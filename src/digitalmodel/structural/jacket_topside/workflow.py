@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 from .joint_checks import ChordLoads, JointGeometry, JointLoads, joint_strength_uc
@@ -159,10 +160,14 @@ class JacketChecksWorkflow:
         output_cfg: dict[str, str],
         result: dict[str, Any],
     ) -> None:
-        paths = [_resolve_path(cfg, output_cfg[key]).resolve()
+        # Same resolved path, case-only aliases and existing hard links are
+        # all one file; refuse them before any output is opened.
+        paths = [_resolve_path(cfg, output_cfg[key])
                  for key in ("summary_json", "members_csv", "joints_csv") if key in output_cfg]
-        if len(set(paths)) != len(paths):
-            raise ValueError("jacket output paths must be distinct")
+        try:
+            validate_output_paths(*paths)
+        except ValueError as exc:
+            raise ValueError("jacket output paths must be distinct") from exc
         outputs = cfg.setdefault("outputs", {})
         if "summary_json" in output_cfg:
             path = _resolve_path(cfg, output_cfg["summary_json"])

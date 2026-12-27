@@ -474,7 +474,9 @@ def joint_strength_uc(
         fyc = min(float(chord_fy), 0.8 * _positive("chord_fu", chord_fu))
 
     if geometry.gap is not None and _finite("gap", geometry.gap) < 0:
-        raise ValueError("negative gap: overlapping joints are outside scope (Sec. 4.4)")
+        raise ValueError(
+            "negative gap: overlapping joints are outside scope (Sec. 4.4, "
+            "clause attribution assumed, not confirmed in the published text)")
     fractions = _load_fractions(geometry, classification)
     if fractions is not None:
         candidates = list(fractions)

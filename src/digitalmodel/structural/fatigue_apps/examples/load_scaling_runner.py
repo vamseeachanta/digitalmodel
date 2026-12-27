@@ -38,8 +38,9 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+from digitalmodel.common import validate
 from digitalmodel.structural.fatigue_apps.load_scaling import (
-    LoadScalingProcessor as ScalingWorkflow, _number, coincident_samples,
+    LoadScalingProcessor as ScalingWorkflow, coincident_samples,
 )
 
 
@@ -122,13 +123,22 @@ class LoadScalingProcessor:
         return time, tension
     
     def calculate_scaling_factors(self, fatigue_conditions: pd.DataFrame) -> pd.DataFrame:
-        """Calculate all scaling factors for fatigue conditions"""
+        """Calculate all scaling factors for fatigue conditions.
+
+        Accepted domain, per row: wind speed and Hs finite and >= 0; Row a
+        finite whole number (NumPy integers included). Checked through
+        ``digitalmodel.common.validate``: booleans, None, text, complex and
+        time values raise TypeError; NaN, infinity and negatives raise
+        ValueError. Row IDs must be unique after numeric conversion (1 and
+        1.0 are one condition) because each ID names the FCnnn output files;
+        a duplicate is refused before any file is written.
+        """
         scaling_data = []
         
         for idx, row in fatigue_conditions.iterrows():
-            wind_speed = _number(row['Wind Speed (m/s)'], "Wind Speed")
-            hs = _number(row['Hs (m)'], "Hs")
-            row_id = _number(row['Row'], "Row")
+            wind_speed = validate.non_negative("Wind Speed", row['Wind Speed (m/s)'])
+            hs = validate.non_negative("Hs", row['Hs (m)'])
+            row_id = validate.finite("Row", row['Row'])
             if not row_id.is_integer():
                 raise ValueError("Row must be an integer")
             
@@ -148,6 +158,13 @@ class LoadScalingProcessor:
             })
         
         scaling_df = pd.DataFrame(scaling_data)
+        if not scaling_df.empty:
+            repeated = scaling_df['condition_id'][scaling_df['condition_id'].duplicated()]
+            if not repeated.empty:
+                raise ValueError(
+                    f"Duplicate Row (condition) IDs {sorted(set(repeated.tolist()))}: "
+                    "each ID names one set of output files"
+                )
         
         # Save scaling factors
         scaling_path = self.output_dir / "scaling_factors.csv"

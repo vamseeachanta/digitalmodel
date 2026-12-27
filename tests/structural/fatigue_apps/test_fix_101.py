@@ -182,3 +182,90 @@ def test_sorted_distribution(plots):
     line = plots.plot_rainflow_results([20, 10], [1, 3]).axes[1].lines[0]
     np.testing.assert_array_equal(line.get_xdata(), [10, 20])
     np.testing.assert_array_equal(line.get_ydata(), [75, 100])
+
+
+def test_runner_duplicate_numeric_ids(example, tmp_path):
+    # Review round 2, point 2: rows 1 and 1.0 at 20 and 10 m/s give 900 and
+    # 300 kN; both would write FC001_Strut*_combined.csv.
+    (tmp_path / "fatigue_seastates_sample.csv").write_text(
+        "Row,Wind Speed (m/s),Hs (m),Occurrence (%)\n1,20,0.5,50\n1.0,10,0.5,50\n")
+    example.load_time_series = lambda c, k, s: (
+        np.array([0.0]), np.array([200.0 if k.startswith("wind") else 100.0]))
+    with pytest.raises(ValueError, match="Duplicate"):
+        example.process_all_conditions("A")
+    assert not list(tmp_path.rglob("*combined.csv"))
+    assert not (tmp_path / "scaling_factors.csv").exists()
+
+
+def test_runner_distinct_ids_scale(example, tmp_path):
+    # (20/10)^2 x 200 + 0.5/0.5 x 100 = 900 kN; (10/10)^2 x 200 + 100 = 300 kN.
+    (tmp_path / "fatigue_seastates_sample.csv").write_text(
+        "Row,Wind Speed (m/s),Hs (m),Occurrence (%)\n1,20,0.5,50\n2,10,0.5,50\n")
+    example.load_time_series = lambda c, k, s: (
+        np.array([0.0]), np.array([200.0 if k.startswith("wind") else 100.0]))
+    summary = example.process_all_conditions("A")
+    assert sorted(set(summary.max_tension)) == [300, 900]
+    assert pd.read_csv(tmp_path / "A/FC001_Strut1_combined.csv").effective_tension.tolist() == [900]
+
+
+@pytest.mark.parametrize("field,value,error", [
+    ("Row", np.nan, ValueError), ("Row", True, TypeError), ("Row", "1", TypeError),
+    ("Hs (m)", np.timedelta64(1, "s"), TypeError), ("Wind Speed (m/s)", 1 + 0j, TypeError),
+    ("Wind Speed (m/s)", None, TypeError)])
+def test_runner_unusual_inputs(example, field, value, error):
+    row = {"Row": 1, "Wind Speed (m/s)": 10.0, "Hs (m)": .5, "Occurrence (%)": 100}
+    row[field] = value
+    with pytest.raises(error):
+        example.calculate_scaling_factors(pd.DataFrame([row], dtype=object))
+
+
+def test_runner_numpy_integer_row(example):
+    frame = pd.DataFrame({"Row": np.array([7], dtype=np.int32), "Wind Speed (m/s)": np.int32(10),
+                          "Hs (m)": .5, "Occurrence (%)": 100})
+    assert example.calculate_scaling_factors(frame).condition_id.tolist() == [7]
+
+
+def test_batch_case_alias(tmp_path):
+    # Review round 2, point 3: FC001 and fc001 name one file on Windows.
+    conv = converter(tmp_path)
+    for folder, stem, value in [("A", "FC001", 100), ("B", "fc001", 20)]:
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / f"{stem}_cycles.csv").write_text(f"range,cycles\n{value},1\n")
+    with pytest.raises(ValueError, match="collision"):
+        conv.process_batch(str(tmp_path), "*/*_cycles.csv")
+    assert not list((tmp_path / "out").glob("*"))
+
+
+def test_batch_hard_link_alias(tmp_path):
+    conv = converter(tmp_path)
+    for stem in ("FC001", "FC002"):
+        (tmp_path / f"{stem}_cycles.csv").write_text("range,cycles\n100,1\n")
+    out = tmp_path / "out"
+    out.mkdir(exist_ok=True)
+    (out / "FC001_cycles_stress.csv").write_text("keep\n")
+    (out / "FC002_cycles_stress.csv").hardlink_to(out / "FC001_cycles_stress.csv")
+    with pytest.raises(ValueError, match="collision"):
+        conv.process_batch(str(tmp_path), "*_cycles.csv")
+    assert (out / "FC001_cycles_stress.csv").read_text() == "keep\n"
+
+
+@pytest.mark.parametrize("ranges,counts", [
+    ([20, 10], [1, 3, 96]), ([20, 10, 5], [1, 3]), ([], []), ([[20, 10]], [[1, 3]])])
+def test_rainflow_shapes(plots, ranges, counts):
+    # Review round 2, point 5: [20, 10] with [1, 3, 96] dropped 96 cycles.
+    with pytest.raises(ValueError):
+        plots.plot_rainflow_results(ranges, counts)
+
+
+@pytest.mark.parametrize("counts", [
+    [1, np.nan], [1, -3], [True, 3], np.ma.masked_array([1, 3], mask=[0, 1]), ["1", "3"],
+    np.array([1, 3], dtype="timedelta64[s]"), [1 + 0j, 3], [None, 3]])
+def test_rainflow_counts_domain(plots, counts):
+    with pytest.raises(ValueError, match="counts"):
+        plots.plot_rainflow_results([20, 10], counts)
+
+
+def test_rainflow_numpy_integers(plots):
+    line = plots.plot_rainflow_results(np.array([20, 10], dtype=np.int32),
+                                       np.array([1, 3], dtype=np.int32)).axes[1].lines[0]
+    np.testing.assert_array_equal(line.get_ydata(), [75, 100])

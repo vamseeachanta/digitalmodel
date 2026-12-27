@@ -129,12 +129,18 @@ class PanelBucklingCriterion:
     def __post_init__(self):
         for name in ("panel", "standard", "clause", "edition"):
             _text(f"criterion {name}", getattr(self, name))
+        # Only the reference the mapped ABS module cites is accepted:
+        # ABS MVR 2024, 3-2-A4/9.1 (abs_buckling_workflow docstring). That
+        # attribution is assumed: the clause number has not been confirmed
+        # against the published 2024 text (the module's clauses were read
+        # in the 2023 text). Any other standard is refused, not mapped.
         if (self.standard not in {"ABS", "ABS MVR", "ABS Rules for Building and Classing Marine Vessels"}
                 or self.edition != "2024"
                 or self.clause not in {"3-2-A4/9.1", "Part 3, 3-2-A4/9.1",
                                        "Part 3, Chapter 2, Appendix 4, 9.1"}):
             raise ValueError(f"unsupported panel criterion for {self.panel}: "
-                             f"{self.standard} {self.edition} {self.clause}")
+                             f"{self.standard} {self.edition} {self.clause} (accepted: "
+                             f"ABS 2024 3-2-A4/9.1, clause attribution assumed)")
 
 
 def _stress_row(i: int, r: object) -> tuple[str, dict[str, float]]:

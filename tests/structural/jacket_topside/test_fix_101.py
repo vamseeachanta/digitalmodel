@@ -133,3 +133,18 @@ def test_outputs(tmp_path):
         JacketChecksWorkflow().router({"_config_dir_path": tmp_path, "jacket_checks": {"output": outputs}})
     assert path.read_text() == "prior evidence"
     assert not (tmp_path / "summary.json").exists()
+
+
+@pytest.mark.parametrize("alias", ["hard_link", "case"])
+def test_output_aliases(tmp_path, alias):
+    # Review round 2, point 4: members.csv and a hard link joints.csv are one file.
+    members = tmp_path / "members.csv"
+    members.write_text("prior evidence")
+    if alias == "hard_link":
+        (tmp_path / "joints.csv").hardlink_to(members)
+        outputs = {"members_csv": "members.csv", "joints_csv": "joints.csv"}
+    else:
+        outputs = {"members_csv": "members.csv", "joints_csv": "MEMBERS.csv"}
+    with pytest.raises(ValueError, match="distinct"):
+        JacketChecksWorkflow().router({"_config_dir_path": tmp_path, "jacket_checks": {"output": outputs}})
+    assert members.read_text() == "prior evidence"

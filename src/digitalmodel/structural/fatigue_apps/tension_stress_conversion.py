@@ -33,6 +33,7 @@ from datetime import datetime
 import json
 from scipy import interpolate
 
+from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.common import validate
 
 # Set up logging
@@ -419,6 +420,9 @@ class TensionStressConverter:
             FileNotFoundError: input_dir does not exist, or no file in it
                 matches pattern (nothing is written then).
             NotADirectoryError: input_dir is not a directory.
+            ValueError: two output files would be the same file: equal or
+                case-only different stems, or existing hard links
+                (nothing is written then).
         """
         if isinstance(input_dir, os.PathLike):
             input_dir = os.fspath(input_dir)
@@ -442,8 +446,17 @@ class TensionStressConverter:
             raise FileNotFoundError(
                 f"no file matching '{pattern}' in {input_dir}")
 
-        if len({p.stem for p in files}) != len(files):
-            raise ValueError("stress output collision: duplicate cycle file stems")
+        # One output per input stem, plus the summary and report. Case-only
+        # aliases (FC001 / fc001 name one file on Windows and default macOS
+        # volumes) and existing hard links are refused before any write.
+        destinations = [self.output_dir / f"{p.stem}_stress.csv" for p in files]
+        destinations += [self.output_dir / "stress_conversion_summary.csv",
+                         self.output_dir / "stress_conversion_report.txt"]
+        try:
+            validate_output_paths(*destinations)
+        except ValueError as exc:
+            raise ValueError(
+                "stress output collision: two outputs name the same file") from exc
         logger.info(f"Processing {len(files)} cycle files from {input_dir}")
         
         results = []

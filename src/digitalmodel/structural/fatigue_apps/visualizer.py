@@ -15,6 +15,8 @@ from typing import Dict, List, Optional, Tuple, Any
 import json
 import logging
 
+from digitalmodel.common import validate
+
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator,
     SNCurveParameters,
@@ -330,11 +332,26 @@ class FatigueVisualizer:
             
         Returns:
             Matplotlib figure object
+
+        Raises:
+            ValueError: from ``validate.non_negative_values`` when a range
+                or count is not a finite value >= 0 (NaN, None, boolean,
+                masked, text, complex or time entries), or when the arrays
+                are not one-dimensional, are empty or differ in length.
+                Checked before sorting, so no count is dropped.
         """
+        ranges = validate.non_negative_values("ranges", ranges)
+        counts = validate.non_negative_values("counts", counts)
+        if ranges.ndim != 1 or counts.ndim != 1:
+            raise ValueError("ranges and counts must be one-dimensional")
+        if ranges.size == 0 or ranges.size != counts.size:
+            raise ValueError(
+                f"ranges and counts must be nonempty and equal in length, "
+                f"got {ranges.size} and {counts.size}")
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
         
-        order = np.argsort(ranges)
-        ranges, counts = np.asarray(ranges)[order], np.asarray(counts)[order]
+        order = np.argsort(ranges, kind="stable")
+        ranges, counts = ranges[order], counts[order]
         # Plot 1: Range-Count histogram
         ax1.bar(ranges, counts, width=0.8*(ranges[1]-ranges[0]) if len(ranges) > 1 else 1,
                color='teal', alpha=0.7, edgecolor='black')

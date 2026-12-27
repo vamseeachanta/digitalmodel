@@ -12,6 +12,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -25,10 +26,8 @@ def router(cfg: dict) -> dict:
     max_od = _optional_float(settings, "max_OD")
     min_od = _optional_float(settings, "min_OD")
 
-    # The router replaces the input block with a result. On resubmission
-    # an explicit fraction supersedes the previous calculated diameters.
-    if "results_csv" in settings and settings.get("ovality_fraction") is not None:
-        max_od = min_od = None
+    if max_od is not None and min_od is not None and _supplied_fraction(settings) is not None:
+        max_od, min_od = _reconcile_fraction(settings, nominal_od, max_od, min_od)
     if max_od is not None or min_od is not None:
         if max_od is None or min_od is None:
             raise ValueError("pipe_ovality requires both max_OD and min_OD")
@@ -70,14 +69,63 @@ def _out_of_roundness(nominal_od: float, max_od: float, min_od: float) -> float:
     return (max_od - min_od) / nominal_od
 
 
-def _required_ovality_fraction(settings: dict[str, Any]) -> float:
-    for key in ("ovality_fraction", "out_of_roundness", "ovality"):
+def _supplied_fraction(settings: dict[str, Any]) -> tuple[str, float] | None:
+    """Return the first supplied fraction key and value, or None.
+
+    A returned result block (it carries ``results_csv``) also carries the
+    calculated ``out_of_roundness``; that is an output, not a new input, so
+    on resubmission only ``ovality_fraction`` or ``ovality`` count.
+    """
+    keys = ("ovality_fraction", "ovality", "out_of_roundness")
+    if "results_csv" in settings:
+        keys = keys[:2]
+    for key in keys:
         if settings.get(key) is not None:
-            value = _number(settings[key], key)
-            if value < 0.0:
-                raise ValueError(f"pipe_ovality {key} must be non-negative")
-            return value
-    raise ValueError("pipe_ovality requires max_OD/min_OD or ovality_fraction")
+            return key, _number(settings[key], key)
+    return None
+
+
+def _reconcile_fraction(
+    settings: dict[str, Any], nominal_od: float, max_od: float, min_od: float
+) -> tuple[float | None, float | None]:
+    """Return the diameters to use when diameters and a fraction are both given.
+
+    Diameters that agree with the fraction are kept. The router replaces its
+    input block with a result, so on resubmission the block still holds the
+    returned diameters and their ``out_of_roundness``. If those two still
+    agree, the diameters are the returned ones and an explicit new fraction
+    supersedes them (``None, None``). Any other disagreement means newly
+    supplied diameters conflict with the fraction, which is refused.
+    """
+    key, fraction = _supplied_fraction(settings)
+    from_diameters = _out_of_roundness(nominal_od, max_od, min_od)
+    if _same_fraction(from_diameters, fraction):
+        return max_od, min_od
+    returned = settings.get("out_of_roundness")
+    if (
+        "results_csv" in settings
+        and returned is not None
+        and _same_fraction(from_diameters, _number(returned, "out_of_roundness"))
+    ):
+        return None, None
+    raise ValueError(
+        f"pipe_ovality max_OD/min_OD give out-of-roundness {from_diameters:.6g} "
+        f"but {key} is {fraction:.6g}; supply one or make them agree"
+    )
+
+
+def _same_fraction(first: float, second: float) -> bool:
+    return math.isclose(first, second, rel_tol=1e-9, abs_tol=1e-12)
+
+
+def _required_ovality_fraction(settings: dict[str, Any]) -> float:
+    supplied = _supplied_fraction(settings)
+    if supplied is None:
+        raise ValueError("pipe_ovality requires max_OD/min_OD or ovality_fraction")
+    key, value = supplied
+    if value < 0.0:
+        raise ValueError(f"pipe_ovality {key} must be non-negative")
+    return value
 
 
 def _results_csv_path(cfg: dict, settings: dict[str, Any]) -> Path:
@@ -142,16 +190,16 @@ def _optional_float(settings: dict[str, Any], name: str) -> float | None:
 
 
 def _number(value: Any, name: str) -> float:
-    """Return a finite float; refuse booleans, text, NaN, infinity and overflow."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"pipe_ovality {name} must be a finite number")
+    """Return a finite real scalar through ``validate.finite``.
+
+    Accepts Python and NumPy real scalars (``np.int32`` included); refuses
+    booleans, text, None, NaN, infinity, overflow, complex, timedelta and
+    datetime values. Every refusal is a ``ValueError`` naming the field.
+    """
     try:
-        number = float(value)
-    except OverflowError as exc:
+        return validate.finite(f"pipe_ovality {name}", value)
+    except (TypeError, ValueError) as exc:
         raise ValueError(f"pipe_ovality {name} must be a finite number") from exc
-    if not math.isfinite(number):
-        raise ValueError(f"pipe_ovality {name} must be a finite number")
-    return number
 
 
 def _display_path(path: Path) -> str:
