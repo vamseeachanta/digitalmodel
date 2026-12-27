@@ -3,6 +3,7 @@
 import math
 import sys
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -230,3 +231,89 @@ def test_screen_cannot_bypass_requested_strength(level, lam, mt, rt, target, pre
     result = _evaluate(data, _cfg((0, lam), (1, mt)), level)
     assert result["MAWPr"] == pytest.approx(pressure)
     assert result["MAWPrEvaluation"] is (pressure < 1000)
+
+
+# --- Round 2: uneven circumferential spacing and Excel cell types -------------
+
+def test_window_offsets_start_at_each_station_and_wrap_round_the_pipe():
+    positions = np.array([1, 1.5, 4, 6, 8, 10])
+    # Period 40: from 10 the next station, 1, lies 40 - 10 + 1 = 31 on.
+    offsets = API579_components._circumferential_offsets(positions, 5, 40.0)
+    assert offsets.tolist() == pytest.approx([0, 31, 31.5, 34, 36, 38])
+    # From 1.5 the next station is 2.5 away, not the 0.5 of the first pair.
+    offsets = API579_components._circumferential_offsets(positions, 1, 40.0)
+    assert offsets.tolist() == pytest.approx([0, 2.5, 4.5, 6.5, 8.5, 39.5])
+
+
+def _uneven_gml(tmp_path, columns, ceiling=0.05):
+    cfg = _gml_cfg(tmp_path, [[0.350, 0.312, 0.350, 0.350, 0.350, 0.350]])
+    cfg.ReadingSets[0]["grid"]["columns"] = columns
+    cfg.default["settings"]["AssessmentLengthCeilingFactor_Circumference"] = ceiling
+    cfg.Geometry["NominalOD"] = 4.0
+    return _gml(cfg)
+
+
+@pytest.mark.parametrize("columns", [
+    [1, 1.5, 4, 6, 8, 10], np.array([2, 3, 8, 12, 16, 20], dtype=np.int32) / 2])
+def test_uneven_spacing_cannot_widen_a_window_past_the_ceiling(tmp_path, columns):
+    # Ceiling 0.05 * pi * 4 = 0.628 inch. Only the 1 to 1.5 pair is that close,
+    # so the 0.312 station at 1.5 stands alone (next reading 2.5 inch on).
+    # Stub MAWP = 1000 t gives 1000 * 0.312 and 1000 * (0.312 - 0.05).
+    result = _uneven_gml(tmp_path, columns)
+    rows = result["GML_MAWP"][0]
+    assert [r["MAWP"] for r in rows] == pytest.approx([312.0, 262.0])
+    assert result["Circumference"][0]["Avg. WT (inch)"] == pytest.approx(0.312)
+
+
+@pytest.mark.parametrize("columns", [[0, 1, 2, 3, 4, 4 * math.pi],
+                                     [0, 1, 2, 3, 4, np.int32(13)]])
+def test_coordinates_cannot_span_the_whole_circumference(tmp_path, columns):
+    with pytest.raises(ValueError, match="circumference"):
+        _uneven_gml(tmp_path, columns)
+
+
+def _xlsx(path, rows):
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    sheet.append([None, 0, 1])
+    for index, row in enumerate(rows):
+        sheet.append([index, *row])
+    book.save(path)
+    return str(path)
+
+
+def _excel_gml(tmp_path, rows):
+    cfg = _gml_cfg(tmp_path, None, reading_sets=[{
+        "Label": "set A", "DataCorrectionFactor": 1, "io": _xlsx(tmp_path / "w.xlsx", rows),
+        "sheet_name": 0, "skiprows": 0, "skipfooter": 0, "index_col": 0}])
+    cfg.default["Analysis"]["GML"]["data_source"] = "xlsx"
+    return _gml(cfg)
+
+
+@pytest.mark.parametrize("cell", [True, False, None, "0.400", "TRUE"])
+def test_excel_gml_cells_are_checked_before_numeric_conversion(tmp_path, cell):
+    # TRUE once became 1.000 inch; a blank cell (a fully missing column) is a gap.
+    with pytest.raises(ValueError, match="wall"):
+        _excel_gml(tmp_path, [[cell, 0.400], [0.625, None if cell is None else 0.625]])
+
+
+def test_excel_gml_numeric_cells_still_assess(tmp_path):
+    # Columns 0 and 1 on a 12.566-inch circumference; tmm 0.400 at FCA 0.
+    rows = _excel_gml(tmp_path, [[0.400, 0.400], [0.450, 0.450]])["GML_MAWP"][0]
+    assert rows[0]["MAWP"] == pytest.approx(400.0)
+
+
+@pytest.mark.parametrize("cell", [True, "0.4"])
+def test_excel_lml_cells_are_checked_before_numeric_conversion(tmp_path, cell):
+    path = _xlsx(tmp_path / "l.xlsx", [[0.3, 0.4], [0.3, 0.4], [0.4, cell]])
+    with pytest.raises(ValueError, match="wall"):
+        _profile(grid=None, io=path, sheet_name=0, sIndex=[0, 2], cIndex=[0, 1])
+
+
+def test_excel_lml_keeps_blank_background_cells_as_gaps(tmp_path):
+    path = _xlsx(tmp_path / "l.xlsx", [[0.3, 0.4], [0.3, 0.4], [0.4, None]])
+    row = _profile(grid=None, io=path, sheet_name=0, sIndex=[0, 2], cIndex=[0, 1])
+    # Background: 0.4, 0.4 and 0.4; the blank cell is left out.
+    assert row["tc"] == pytest.approx(0.4)

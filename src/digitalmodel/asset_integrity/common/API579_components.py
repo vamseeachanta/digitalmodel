@@ -341,7 +341,8 @@ class API579_components():
                 "sheet_name": self.cfg['LML']['LTA'][fileIndex]['sheet_name'],
                 "skiprows": self.cfg['LML']['LTA'][fileIndex]['skiprows'],
                 "skipfooter": self.cfg['LML']['LTA'][fileIndex]['skipfooter'],
-                "index_col": self.cfg['LML']['LTA'][fileIndex]['index_col']
+                "index_col": self.cfg['LML']['LTA'][fileIndex]['index_col'],
+                "dtype": object,
             }
             if self.cfg['LML']['LTA'][fileIndex].get('grid') is not None:
                 df = self._inline_grid_to_dataframe(
@@ -694,7 +695,8 @@ class API579_components():
                 "sheet_name": self.cfg['ReadingSets'][fileIndex]['sheet_name'],
                 "skiprows": self.cfg['ReadingSets'][fileIndex]['skiprows'],
                 "skipfooter": self.cfg['ReadingSets'][fileIndex]['skipfooter'],
-                "index_col": self.cfg['ReadingSets'][fileIndex]['index_col']
+                "index_col": self.cfg['ReadingSets'][fileIndex]['index_col'],
+                "dtype": object,
             }
             df = ExcelRead(customdata)
             df = self._corrected_wall(df, self.cfg['ReadingSets'][fileIndex]['DataCorrectionFactor'])
@@ -726,7 +728,12 @@ class API579_components():
         offsets = validate.finite_values("circumferential coordinates", df.columns)
         if not offsets.size or np.any(np.diff(offsets) <= 0):
             raise ValueError("GML circumferential coordinates must increase")
-        offsets = offsets - offsets[0]
+        period = validate.positive(
+            "Nominal_OD", cfg.Outer_Pipe['Geometry']['Nominal_OD']) * math.pi
+        if offsets[-1] - offsets[0] >= period:
+            raise ValueError(
+                "GML circumferential coordinates span {0} inch, not less than the "
+                "circumference {1} inch".format(offsets[-1] - offsets[0], period))
         # Perform AssementLengthEvaluation for all data
         data = self.GMLAssessmentLengthEvaluation(df.min(), customdata)
         # AssessmentLength determination
@@ -749,12 +756,16 @@ class API579_components():
                 if data['AveragingLength'] > LengthCeilLimit:
                     data['AveragingLength'] = LengthCeilLimit
 
-            AveragingIndexRange = self.get_nearest_vector_index(
-                offsets, data['AveragingLength'])
+            trial_length = data['AveragingLength']
             wt_acceptability_ratios = []
             # Construct thickness profile array
             for MarchingLengthIndex in range(0, len(df)):
                 for MarchingCircumIndex in range(0, len(df.columns)):
+                    # Offsets are measured from this window's own start.
+                    window = self._circumferential_offsets(
+                        offsets, MarchingCircumIndex, period)
+                    AveragingIndexRange = self.get_nearest_vector_index(
+                        window, trial_length)
                     DataArray = [
                         df.iloc[MarchingLengthIndex, (MarchingCircumIndex + i) % len(offsets)]
                         for i in range(AveragingIndexRange)
@@ -771,14 +782,14 @@ class API579_components():
                             data['AveragingLength'] = LengthCeilLimit
 
                     AveragingIndexRange2 = self.get_nearest_vector_index(
-                        offsets, data['AveragingLength'])
+                        window, data['AveragingLength'])
                     # Rebuild the final window independently of the trial window.
                     DataArray = [
                         df.iloc[MarchingLengthIndex, (MarchingCircumIndex + i) % len(offsets)]
                         for i in range(AveragingIndexRange2)
                     ]
                     data = self.GMLAssessmentLengthEvaluation(DataArray, customdata)
-                    data['AveragingLength'] = offsets[AveragingIndexRange2 - 1]
+                    data['AveragingLength'] = window[AveragingIndexRange2 - 1]
 
                     # Variable-length windows can share an end but never a start.
                     ColumnIndex = MarchingCircumIndex
@@ -979,6 +990,19 @@ class API579_components():
         }
 
         return result
+
+    @staticmethod
+    def _circumferential_offsets(positions, start, period):
+        """Distances from ``positions[start]`` to each station in marching order.
+
+        ``positions`` are finite, strictly increasing circumferential
+        coordinates (inch) spanning less than ``period``, the circumference
+        pi * Nominal_OD. Stations before ``start`` are reached by wrapping
+        round the pipe, so they lie ``period`` further on.
+        """
+        order = (start + np.arange(len(positions))) % len(positions)
+        ahead = positions[order]
+        return np.where(order >= start, ahead, ahead + period) - positions[start]
 
     def get_nearest_vector_index(self, array, value):
         vector_index = None
