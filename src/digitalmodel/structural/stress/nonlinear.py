@@ -645,9 +645,9 @@ class NonlinearStressAnalyzer:
                                constitutive_matrix: np.ndarray) -> Dict:
         """Tresca return in principal stresses with face and corner returns.
 
-        Follows the multisurface return of de Souza Neto, Peric and Owen,
-        Computational Methods for Plasticity (2008), section 8.1: try the
-        main face (sigma1 - sigma3 = sigma_y); if the returned stresses leave
+        The Tresca surface is a hexagonal prism in principal stress space
+        (COMSOL 6.4 Structural Mechanics theory, "Elastoplastic Materials").
+        Backward-Euler multisurface return: try the main face (sigma1 - sigma3 = sigma_y); if the returned stresses leave
         the sextant sigma1 >= sigma2 >= sigma3, return to the corner where
         two faces are active. Each active face k adds
         gamma_k (e_i e_i - e_j e_j) of plastic strain, which lowers sigma_i
