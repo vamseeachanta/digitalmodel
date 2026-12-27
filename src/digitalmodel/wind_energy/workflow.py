@@ -442,6 +442,10 @@ SENSITIVITIES = {
 }
 
 
+# Site keys that a resource basis also sets for its own wind record.
+_RECORD_KEYS = ("site.anemometer_height_m", "site.long_term_factor")
+
+
 def _set(cfg: dict, dotted: str, value) -> None:
     keys = dotted.split(".")
     node = cfg
@@ -461,6 +465,11 @@ def run_sensitivities(config: dict | None = None, cases: dict | None = None, *,
         cfg = copy.deepcopy(base_cfg)
         for k, v in changes.items():
             _set(cfg, k, v)
+            # A chosen resource basis carries its own anemometer height and
+            # long-term factor; the energy is computed from that record, so
+            # the change applies to it as well as to the case year (#8861).
+            if k in _RECORD_KEYS and _resource_basis(cfg, resource_basis) is not None:
+                _set(cfg, f"resource_bases.{resource_basis}.{k.split('.', 1)[1]}", v)
         r = run(cfg, resource_basis=resource_basis)
         e = r["energy"]
         out.append({"case": label, "hub_mean_ms": r["resource"]["mean_speed_hub_ms"],

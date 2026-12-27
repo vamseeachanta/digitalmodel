@@ -437,3 +437,43 @@ def test_speeds_without_thrust_pass_the_farm_unchanged(iea):
     u = turbine_speeds(grid_layout(1, 3, 5 * 240.0, 0.0), iea, 270.0, speeds, "gaussian")
     assert (u[0] == 1.0).all() and (u[2] == 30.0).all()
     assert u[1, 0] == 10.0 and u[1, 2] < 10.0
+
+
+def test_mle_narrow_record_does_not_overflow():
+    """A narrow record has k near 140; u**k overflowed to NaN (#8861 round 2).
+
+    Expected values solve the likelihood equation with weights (u/u_max)**k.
+    """
+    import numpy as np
+    from digitalmodel.wind_energy.resource import fit_weibull_mle
+
+    w = fit_weibull_mle([9.9, 10.0, 10.1] * 8)
+    assert w.k == pytest.approx(139.696795, abs=1e-6)
+    assert w.A == pytest.approx(10.040284, abs=1e-6)
+    w32 = fit_weibull_mle(np.array([9, 10, 11] * 8, dtype=np.int32))
+    assert np.isfinite(w32.k) and np.isfinite(w32.A)
+
+
+@pytest.mark.parametrize("bad", [
+    [9.0, True, 11.0],
+    [9.0, None, 11.0],
+    [9.0, float("inf"), 11.0],
+    [9.0 + 0j, 10.0],
+    ["9", "10"],
+    [9.0, __import__("numpy").timedelta64(10, "s")],
+])
+def test_weibull_fits_refuse_hidden_values(bad):
+    from digitalmodel.wind_energy.resource import fit_weibull_mle, fit_weibull_moments
+
+    for fit in (fit_weibull_mle, fit_weibull_moments):
+        with pytest.raises((TypeError, ValueError)):
+            fit(bad)
+
+
+def test_weibull_fits_drop_missing_records():
+    import numpy as np
+    from digitalmodel.wind_energy.resource import fit_weibull_mle
+
+    a = fit_weibull_mle([8.0, 9.0, 11.0, 12.0])
+    b = fit_weibull_mle(np.array([8.0, np.nan, 9.0, 11.0, 12.0]))
+    assert (a.k, a.A) == pytest.approx((b.k, b.A))

@@ -38,9 +38,29 @@ class Weibull:
         return Weibull(self.k, self.A * factor)
 
 
+def _is_missing(cell) -> bool:
+    """A NaN float cell marks a missing record; any other cell is data."""
+    return isinstance(cell, (float, np.floating)) and cell != cell
+
+
 def _clean(speeds) -> np.ndarray:
-    u = np.asarray(speeds, dtype=float)
-    u = u[np.isfinite(u)]
+    """Real wind speeds with missing (NaN) records dropped.
+
+    Accepted domain: a one-dimensional sequence or array of real numbers;
+    a NaN entry marks a missing record and is dropped. Every other entry is
+    checked by ``validate.finite_values``, so an infinity, a boolean, a
+    masked entry, None, a time value (``np.timedelta64`` is a NumPy
+    integer), a complex value or text is refused rather than cast.
+    """
+    if isinstance(speeds, (list, tuple)):
+        kept = [cell for cell in speeds if not _is_missing(cell)]
+    else:
+        array = speeds if np.ma.isMaskedArray(speeds) else np.asarray(speeds)
+        if array.dtype.kind == "f" and not np.ma.isMaskedArray(array):
+            kept = array[~np.isnan(array)]
+        else:
+            kept = array
+    u = _v.finite_values("speeds", kept).ravel()
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
@@ -75,10 +95,14 @@ def fit_weibull_mle(speeds) -> Weibull:
     """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped."""
     u = _clean(speeds)
     u = u[u > 0.0]
+    # Scale by the largest speed so every power (u/u_max)**k lies in (0, 1]:
+    # a narrow record has a large k, and u**k itself overflows to inf (#8861).
+    u_max = u.max()
+    x = u / u_max
     lnu = np.log(u)
     k = fit_weibull_moments(u).k
     for _ in range(100):
-        uk = u**k
+        uk = x**k  # the likelihood equation uses only ratios of these sums
         s0, s1, s2 = uk.sum(), (uk * lnu).sum(), (uk * lnu**2).sum()
         g = s1 / s0 - 1.0 / k - lnu.mean()
         dg = (s2 * s0 - s1**2) / s0**2 + 1.0 / k**2
@@ -86,7 +110,7 @@ def fit_weibull_mle(speeds) -> Weibull:
         k -= step
         if abs(step) < 1e-10:
             break
-    A = ((u**k).mean()) ** (1.0 / k)
+    A = u_max * ((x**k).mean()) ** (1.0 / k)
     return Weibull(k=k, A=A)
 
 

@@ -53,6 +53,30 @@ def test_operating_boundaries():
         np.testing.assert_allclose(table.turbine_power(u, 0)[:, 0], [0, 3000, 0])
 
 
+def test_empty_speed_grid():
+    # Main returned a (4, 0) table; the boundary insertion read speeds[0] (#8861 round 2).
+    table = wake.farm_table(wake.grid_layout(1, 1, 0, 0), PowerCurve.generic(3000, 100, 90),
+                            speeds=[], direction_step_deg=90)
+    assert table.farm_power_kw.shape == (4, 0)
+
+
+def test_unsorted_and_integer_speed_grids():
+    curve = PowerCurve.generic(3000, 100, 90)
+    for speeds in (np.arange(31, dtype=np.int32)[::-1], list(np.arange(31, dtype=np.int64))):
+        table = wake.farm_table(wake.grid_layout(1, 1, 0, 0), curve, speeds=speeds,
+                                direction_step_deg=90)
+        np.testing.assert_allclose(table.farm_power([2.9, 25, 25.5], 0), [0, 3000, 0])
+
+
+@pytest.mark.parametrize("bad", [[5.0, np.nan], [5.0, np.inf], [-1.0, 5.0], [5.0, True],
+                                 [5.0, None], np.array([5, 6], dtype="timedelta64[s]"),
+                                 [5.0 + 0j, 6.0], ["5", "6"]])
+def test_bad_speed_grid_refused(bad):
+    with pytest.raises((TypeError, ValueError)):
+        wake.farm_table(wake.grid_layout(1, 1, 0, 0), PowerCurve.generic(3000, 100, 90),
+                        speeds=bad, direction_step_deg=90)
+
+
 def test_required_direction():
     curve = PowerCurve.generic(3000, 100, 90)
     layout = wake.grid_layout(1, 2, 700, 0)

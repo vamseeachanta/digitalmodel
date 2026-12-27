@@ -77,6 +77,27 @@ def test_zero_frequency_panel():
     assert np.sum((s[1:] + s[:-1]) * np.diff(f) / 2) == pytest.approx(9 / 16)
 
 
+@pytest.mark.parametrize("bad", [
+    np.r_[np.arange(11) / 100, np.nan],
+    np.r_[np.arange(11) / 100, np.inf],
+    np.r_[-0.01, np.arange(11) / 100],
+    [0.0, 0.05, True],
+    [0.0, 0.05, None],
+    np.array([0, 5], dtype="timedelta64[s]"),
+    np.ma.masked_array([0.0, 0.05, 0.1], [0, 1, 0]),
+])
+def test_spectrum_refuses_bad_frequencies(bad):
+    # A NaN made the m0 integral NaN and skipped normalisation (#8861 round 2):
+    # the finite bins integrated to 0.292753 m^2 instead of 9/16.
+    with pytest.raises((TypeError, ValueError)):
+        WaveSpectrumParams().spectral_density(bad)
+
+
+def test_spectrum_integer_grid():
+    s = WaveSpectrumParams().spectral_density(np.arange(0, 51, dtype=np.int32) / 100)
+    assert np.sum((s[1:] + s[:-1]) * 0.01 / 2) == pytest.approx(9 / 16)
+
+
 def test_sling_revalidation():
     with pytest.raises(ValueError):
         SlingConfig(most_loaded_share=0.5, sling_mbl_kN=np.inf).calculate_sling_tension(800)

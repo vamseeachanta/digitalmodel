@@ -262,12 +262,21 @@ def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None =
     A case is often run again with only its cost or wind record changed, so the
     last tables are kept and reused when every input is equal. Their arrays are
     read-only.
+
+    Accepted domain of ``speeds``: None (the default grid) or an array of
+    finite, non-negative real speeds (m/s), checked by
+    ``validate.non_negative_values``; an empty grid gives an empty table.
     """
     # Sample both sides of each discontinuity so no interval smears the step.
-    speeds = np.arange(0.0, curve.cut_out + 0.5, 0.5) if speeds is None else np.asarray(speeds, float)
-    lo, hi = curve.cut_in, curve.cut_out
-    boundaries = [np.nextafter(lo, -np.inf), lo, hi, np.nextafter(hi, np.inf)]
-    speeds = np.union1d(speeds, [u for u in boundaries if speeds[0] <= u <= speeds[-1]])
+    if speeds is None:
+        speeds = np.arange(0.0, curve.cut_out + 0.5, 0.5)
+    else:
+        speeds = _v.non_negative_values("speeds", speeds).ravel()
+    if speeds.size:  # an empty grid has no span to insert boundaries into (#8861)
+        lo, hi = curve.cut_in, curve.cut_out
+        boundaries = [np.nextafter(lo, -np.inf), lo, hi, np.nextafter(hi, np.inf)]
+        u_min, u_max = speeds.min(), speeds.max()
+        speeds = np.union1d(speeds, [u for u in boundaries if u_min <= u <= u_max])
     k = DEFAULT_K[model] if k is None else k
     if type(curve) is not PowerCurve:  # its methods may use more than the table
         return FarmTable(*_tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds))

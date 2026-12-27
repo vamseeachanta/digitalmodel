@@ -149,3 +149,22 @@ def _check_multiyear_values(multi):
     assert rb["lcoe_fcr_spread_usd_per_mwh"]["std"] == pytest.approx(8.6, abs=0.05)
     assert (rb["lcoe_fcr_spread_usd_per_mwh"]["min"], rb["lcoe_fcr_spread_usd_per_mwh"]["max"]) == pytest.approx(
         (93.2, 118.4), abs=0.05)
+
+
+def test_record_sensitivity_applies_to_the_selected_record():
+    """The 5 m anemometer case changes the multi-year energy record (#8861 round 2).
+
+    Expected hub mean and net capacity factor are those of the multi-year
+    checks, which set the 5 m height on the record itself.
+    """
+    from digitalmodel.wind_energy.workflow import SENSITIVITIES, run_sensitivities
+
+    label = "Anemometer height 5.0 m (NDBC metadata)"
+    rows = run_sensitivities(cases={label: SENSITIVITIES[label]}, resource_basis=BASIS)
+    base, five = rows
+    checks = json.loads((ROOT / "examples" / "wind_energy" / "fixed_bottom_multiyear_checks.json").read_text())
+    stored = checks["sensitivities"]["Anemometer height 5.0 m"]
+    assert base["hub_mean_ms"] == pytest.approx(9.507, abs=5e-4)
+    assert five["hub_mean_ms"] == pytest.approx(stored["hub_mean_ms"], abs=5e-4)
+    assert five["net_cf"] == pytest.approx(stored["net_cf"], abs=5e-5)
+    assert five["wake_loss_pct"] == pytest.approx(stored["wake_loss_pct"], abs=5e-3)
