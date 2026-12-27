@@ -720,8 +720,13 @@ class Transform():
                 import utm
                 longitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Longitude']
                 latitude_column = data_set_cfg['gis']['long_lat_to_x_y']['Latitude']
-                points = [utm.from_latlon(_number('Latitude', lat), _number('Longitude', lon))
-                          for lat, lon in zip(df[latitude_column], df[longitude_column])]
+                # The x/y columns share one grid even when a survey crosses a zone boundary.
+                zone = int(data_set_cfg['gis']['zone'])
+                points = [
+                    utm.from_latlon(_number('Latitude', lat), _number('Longitude', lon),
+                                    force_zone_number=zone)
+                    for lat, lon in zip(df[latitude_column], df[longitude_column])
+                ]
                 df['x'] = [point[0] for point in points]
                 df['y'] = [point[1] for point in points]
             elif data_set_cfg['gis']['northing_easting_to_long_lat']['flag']:

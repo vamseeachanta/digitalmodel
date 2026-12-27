@@ -204,6 +204,26 @@ def test_forward_projection_takes_latitude_first():
     assert result.loc[0, ["x", "y"]].tolist() == pytest.approx([500000, 0])
 
 
+@pytest.mark.parametrize(
+    "zone, eastings, northings",
+    [
+        (15, [794059.507, 796027.476], [3100806.648, 3100855.069]),
+        (16, [203972.524, 205940.493], [3100855.069, 3100806.648]),
+    ],
+)
+def test_xy_uses_configured_zone_across_90w(zone, eastings, northings):
+    # PROJ 9.3.0, EPSG:4326 to EPSG:32615 or 32616, in metres.
+    gis = dict(
+        zone=zone,
+        long_lat_to_northing_easting=dict(flag=False),
+        long_lat_to_x_y=dict(flag=True, Longitude="lon", Latitude="lat"),
+    )
+    df = pd.DataFrame(dict(lon=[-90.01, -89.99], lat=[28, 28]))
+    result = Transform().get_gis_converted_df_superseded(dict(gis=gis), df)
+    assert result["x"].tolist() == pytest.approx(eastings, abs=0.001)
+    assert result["y"].tolist() == pytest.approx(northings, abs=0.001)
+
+
 def test_missing_inspection_date_stays_missing():
     df = pd.DataFrame({"inspection": [datetime.datetime(2024, 2, 29), None]})
     result = transform_df_datetime_to_str(df)
