@@ -44,7 +44,10 @@ def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
 # may be off by r = 0.5 % of itself, and a scaled coupling
 # |S_ij| / sqrt(S_ii S_jj) by at most (1 + r) / (1 - r) - 1 = 2r / (1 - r)
 # = 1.005 %. A rank-1 pair (coupling exactly 1) can thus print up to
-# 1.01005; 2e-2 is about twice that. The WEC-Sim WAMIT sphere fixture
+# 1.01005; 2e-2 is an assumed screening tolerance, about twice that, not
+# a derived bound. A coupling inside it may still be negative dissipation:
+# 1.015 on unit diagonals gives v.T S v = 2 - 2 * 1.015 = -0.03 for
+# v = (1, -1). The WEC-Sim WAMIT sphere fixture
 # reaches 1 + 1.3e-5 in its heave-yaw pair, where yaw damping is solver
 # noise (about 2e-13 of heave on an axisymmetric body).
 PASSIVITY_TOLERANCE = 2e-2
@@ -241,9 +244,11 @@ class OutputValidator:
         sources; it is reported without changing the overall status.
 
         A damping matrix whose largest scaled coupling lies in
-        (1, 1 + PASSIVITY_TOLERANCE] is listed in the notes, not the errors:
-        that range is print rounding and discretisation of rank-deficient
-        solver blocks, not negative dissipation.
+        (1, 1 + PASSIVITY_TOLERANCE] is listed in the notes, not the errors.
+        The tolerance is an assumed screening value. Printing and
+        discretisation can contribute to small violations, but the cause of
+        a given violation is not established, and it may be negative
+        dissipation.
         """
         errors: List[str] = []
         not_established: List[str] = []
@@ -318,8 +323,10 @@ class OutputValidator:
                     if largest > 1:
                         notes.append(
                             f"Scaled damping coupling {largest:.6g} at "
-                            f"{matrices[i].frequency:g} rad/s is within the print "
-                            f"tolerance {PASSIVITY_TOLERANCE:g}; not a failure")
+                            f"{matrices[i].frequency:g} rad/s exceeds 1 but is within "
+                            f"the assumed screening tolerance {PASSIVITY_TOLERANCE:g}; "
+                            "printing or discretisation can contribute, but the "
+                            "cause is not established")
             diag = np.diagonal(stack, axis1=-2, axis2=-1)
             if diag.size and np.all(diag == 0.0):
                 errors.append(

@@ -34,7 +34,6 @@ N_FREQ, N_HEAD = 3, 2
 def _native_diffraction() -> MagicMock:
     d = MagicMock()
     d.UnitsConversionFactor.side_effect = {"FF": 0.001, "LL": 1.0}.__getitem__
-    d.ForwardSpeed = 0
     d.angularEncounterFrequencies = None
     d.frequencies = np.array([0.20, 0.10, 0.05])
     d.headings = np.array([0.0, 90.0])
@@ -170,22 +169,40 @@ def test_bm_uses_centroidal_coordinate_moments(tmp_path, offset):
     assert data.bm_longitudinal == pytest.approx(6)
 
 
-def test_head_sea_peak_on_encounter_grid(tmp_path):
-    # OrcaWave forward speed theory. omega_e = 1 + 2 * 1**2 / 10.
+def _forward_speed_box(heading):
+    # OrcaWave forward speed theory: omega_e = omega - k_h . U. Deep water,
+    # g = 10 m/s2, |U| = 2 m/s (speed not read by the code). Intrinsic [1, 0.75, 0.5] rad/s give head-sea
+    # encounter [1.2, 0.825, 0.45] rad/s (1 + 2 * 1**2 / 10 = 1.2).
     d = _box()
     d.frequencies = np.array([1, 0.75, 0.5]) / (2 * np.pi)
-    d.headings = np.array([0, 180])
+    d.headings = np.array([0, heading])
     d.displacementRAOs[1, 0, 3] = 4
-    d.ForwardSpeed = 2.0
-    d.WaterDepth = "Infinity"
-    d.angularEncounterFrequencies = np.array([0.45, 0.7, 0.95, 1.2])
-    d.rollDampingPercentCritical = np.array([[5], [4], [3], [1]])
-    d.addedMass = np.ones((4, 6, 6))
-    d.damping = np.ones((4, 6, 6))
+    d.angularEncounterFrequencies = np.array([0.45, 0.825, 1.2])
+    d.rollDampingPercentCritical = np.array([[5], [4], [1]])
+    d.addedMass = np.ones((3, 6, 6))
+    d.damping = np.ones((3, 6, 6))
+    return d
+
+
+@pytest.mark.parametrize("heading", [180, 270, 90])
+def test_forward_speed_roll_damping_not_evaluated(tmp_path, heading):
+    # The velocity direction is not read, so the encounter frequency of the
+    # peak is not established for any heading: report NOT_EVALUATED rather
+    # than a damping value that may hide a low-damping warning.
+    d = _forward_speed_box(heading)
     data = _extract(tmp_path, d, water_density=1000, gravity=10)
-    assert data.roll_damping.zeta_at_peak == pytest.approx(1)
+    assert np.isnan(data.roll_damping.zeta_at_peak)
     assert data.roll_damping.frequencies_rad_s == pytest.approx(d.angularEncounterFrequencies)
     assert len(data.load_raos.periods_s) == 3
+    assert any(w.startswith("NOT_EVALUATED: radiation roll damping")
+               for w in data.executive_warnings)
+
+
+def test_zero_speed_encounter_grid_reads_peak(tmp_path):
+    d = _forward_speed_box(180)
+    d.angularEncounterFrequencies = np.array([0.5, 0.75, 1.0])
+    data = _extract(tmp_path, d, water_density=1000, gravity=10)
+    assert data.roll_damping.zeta_at_peak == pytest.approx(1)
     assert any("Low radiation roll damping" in w for w in data.executive_warnings)
 
 

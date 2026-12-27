@@ -266,7 +266,8 @@ def test_genuine_wamit_damping_passes(dense_diffraction_results):
     outcome = run_validation(dense_diffraction_results, None, "case")
     assert outcome.verdict == "PASS", outcome.issues
     notes = outcome.report["data_integrity"]["passivity_notes"]
-    assert notes and all("within the print tolerance" in n for n in notes)
+    assert notes and all("assumed screening tolerance" in n
+                     and "cause is not established" in n for n in notes)
 
 
 def test_sphere_largest_coupling_is_heave_yaw_noise():
@@ -379,3 +380,21 @@ def test_passivity_extreme_magnitudes_do_not_overflow():
         warnings.simplefilter("error")
         assert _passivity_problem(np.diag([1e308] * 6)) is None
         assert _passivity_problem(np.diag([5e-324] * 6)) is None
+
+
+def test_screening_note_does_not_assert_cause(dense_diffraction_results):
+    # B = 1000 I with B12 = B21 = 1015: scaled coupling 1.015, inside the
+    # assumed 2e-2 screen, yet v = (1, -1, 0, 0, 0, 0) dissipates
+    # 1000 + 1000 - 2 * 1015 = -30. The note must not attribute it to printing.
+    import numpy as np
+
+    b = 1000 * np.eye(6)
+    b[0, 1] = b[1, 0] = 1015
+    v = np.array([1, -1, 0, 0, 0, 0])
+    assert v @ b @ v == pytest.approx(-30)
+    dense_diffraction_results.damping.matrices[0].matrix = b
+    outcome = run_validation(dense_diffraction_results, None, "case")
+    notes = outcome.report["data_integrity"]["passivity_notes"]
+    assert len(notes) == 1 and "1.015" in notes[0]
+    assert "cause is not established" in notes[0]
+    assert "print tolerance" not in notes[0] and "not a failure" not in notes[0]

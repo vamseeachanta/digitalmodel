@@ -19,6 +19,7 @@ from datetime import datetime
 # #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
 # importing this module never loads the binding before
 # orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 # The proxy resolves on first attribute access, so a host without the binding
@@ -85,6 +86,11 @@ class OrcaWaveConverter:
         if load_model:
             self._load_model()
             self._find_vessel()
+
+        # Load RAOs are published per metre of wave amplitude in model force
+        # units (OrcaFlex vessel type conventions: load per unit wave
+        # amplitude). Refuse a model whose length unit is not the metre.
+        self._require_metre_length()
 
         # Extract data from model
         rao_data = self._extract_rao_data()
@@ -266,6 +272,20 @@ class OrcaWaveConverter:
         )
 
         return rao_set
+
+    def _require_metre_length(self) -> None:
+        """Raise unless OrcFxAPI's SI-to-model length factor is exactly 1.
+
+        Accepted domain: a finite positive real scalar factor
+        (digitalmodel.common.validate.positive), equal to 1.0. Any other
+        length unit (e.g. feet, factor 1/0.3048) raises ValueError.
+        """
+        length = positive("model length conversion factor (LL)",
+                          self.vessel.UnitsConversionFactor("LL"))
+        if length != 1.0:
+            raise ValueError(
+                "OrcaWave load RAO conversion requires metre length units; "
+                f"model length factor LL = {length:g} per metre")
 
     def _matrix_scale(self, *, damping: bool) -> np.ndarray:
         """Invert OrcFxAPI SI-to-model factors for each 3x3 block."""

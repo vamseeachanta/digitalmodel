@@ -368,3 +368,63 @@ def test_model_units_to_si(tmp_path):
     assert converter._build_added_mass_set(inputs, 100).matrices[0].matrix[0, 0] == 100000
     inputs["matrices"] = [10 * np.eye(6)]
     assert converter._build_damping_set(inputs, 100).matrices[0].matrix[0, 0] == 10000
+
+
+def _named_vessel(factors):
+    # Named vessel type, amplitude 5 per unit wave amplitude, period 8 s.
+    vt = types.SimpleNamespace(
+        RAODirection=[90], RAOPeriodOrFrequency=[8], AMDPeriodOrFrequency=[8],
+        WavesReferredToBy="period (s)", RAOPhaseUnitsConvention="degrees",
+    )
+    for i, axis in enumerate(("X", "Y", "Z", "Rx", "Ry", "Rz")):
+        setattr(vt, "AddedMassMatrix" + axis, np.eye(6)[:, i] * 100)
+        setattr(vt, "Damping" + axis, np.eye(6)[:, i] * 10)
+    for dof in ("Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"):
+        setattr(vt, f"RAO{dof}Amplitude", [5])
+        setattr(vt, f"RAO{dof}Phase", [30])
+    return types.SimpleNamespace(
+        VesselType="Type2", Draught="Deep", model={"Type2": vt}, Name="V",
+        UnitsConversionFactor=lambda key: factors[key])
+
+
+def test_us_unit_load_raos_refused(tmp_path):
+    # OrcaFlex US units: feet and kips. 5 kip/ft = 16.404199 kip/m
+    # = 72,969.515 N/m, so labelling 5 as force per metre would understate
+    # the load by 69.52 %. Force and moment RAOs share the one refusal.
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path, vessel_name="V")
+    converter.vessel = _named_vessel(
+        {"LL": 1 / 0.3048, "FF": 1 / 4448.2216152605, "MM": 1 / 14593.903, "TT": 1.0})
+    with pytest.raises(ValueError, match="metre length units"):
+        converter.convert_to_unified_schema(100, load_model=False)
+
+
+def test_si_named_vessel_load_raos_converted(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import (
+        LOAD_RAO_ROTATION_UNIT, LOAD_RAO_TRANSLATION_UNIT, OrcaWaveConverter,
+    )
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path, vessel_name="V")
+    converter.vessel = _named_vessel({"LL": np.int32(1), "FF": 0.001, "MM": 0.001, "TT": 1.0})
+    results = converter.convert_to_unified_schema(100, load_model=False)
+    assert results.raos.surge.magnitude[0, 0] == pytest.approx(5)
+    assert results.raos.surge.unit == LOAD_RAO_TRANSLATION_UNIT
+    assert results.raos.roll.unit == LOAD_RAO_ROTATION_UNIT
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.0, True, np.bool_(True),
+                                 None, "1", 1 + 0j, np.timedelta64(1, "s")])
+def test_length_factor_domain(tmp_path, bad):
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
+
+    path = tmp_path / "test.sim"
+    path.touch()
+    converter = OrcaWaveConverter(path)
+    converter.vessel = types.SimpleNamespace(UnitsConversionFactor=lambda key: bad)
+    with pytest.raises((TypeError, ValueError)):
+        converter._require_metre_length()

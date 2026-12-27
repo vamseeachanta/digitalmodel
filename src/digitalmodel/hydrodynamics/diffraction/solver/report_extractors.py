@@ -246,23 +246,17 @@ def extract_report_data_from_owr(
 
     peak_idx = np.unravel_index(np.argmax(roll_amp_deg), roll_amp_deg.shape)
     peak_period = float(periods_s[peak_idx[0]]) if np.max(roll_amp_deg) > 1e-10 else None
+    # Forward speed makes the encounter frequency of the peak depend on the
+    # heading relative to the velocity vector (OrcaWave theory, forward
+    # speed: omega_e = omega - k_h . U). The velocity direction is not read
+    # here, so the check is reported NOT_EVALUATED (NaN) whenever the
+    # encounter grid differs from the intrinsic grid.
     zeta_at_peak = None
     if peak_period:
-        target = freq_rad_s[peak_idx[0]]
-        speed = getattr(d, "ForwardSpeed", 0.0)
-        if speed:
-            from digitalmodel.hydrodynamics.parametric_hull_analysis.forward_speed import (
-                encounter_frequency,
-            )
-
-            if not _is_finite_positive(gravity):
-                target = np.nan
-            else:
-                target = abs(encounter_frequency(
-                    np.array([target]), speed, np.radians([headings[peak_idx[1]]]),
-                    water_depth=float(d.WaterDepth), g=gravity,
-                )[0, 0])
-        zeta_at_peak = float(np.interp(target, radiation_freq, rdpc, left=np.nan, right=np.nan))
+        zeta_at_peak = float("nan")
+        if (radiation_freq.shape == freq_rad_s.shape
+                and np.allclose(radiation_freq, freq_rad_s, rtol=1e-9, atol=0)):
+            zeta_at_peak = float(rdpc[peak_idx[0]])
 
     roll_damping = RollDampingData(
         frequencies_rad_s=radiation_freq.tolist(),
