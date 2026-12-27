@@ -22,7 +22,7 @@ import argparse
 import csv
 import gzip
 import json
-import math
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -36,6 +36,7 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
     sys.path[:0] = [str(root), str(root / "src")]
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter as scatter
 from digitalmodel.data_systems.engineering_databases import (
     _citation_address,
@@ -107,6 +108,32 @@ def _hour(value: str) -> datetime:
     return stamp
 
 
+# Plain ASCII decimal text as write_csv's ``:g`` gives it. float() alone would
+# also take "nan", "inf", "1_0", " 6" and non-ASCII digits.
+_DECIMAL = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
+
+
+def _observation(name: str, text: str) -> float:
+    """Accepted domain of one nonempty extract cell, matching the extractor.
+
+    Hs (hs_m, wvht_m): finite, 0 <= Hs < 99 m (99 is NDBC's missing marker).
+    Tp (tp_s, dpd_s): finite, 0 < Tp < 99 s; a nonpositive DPD holds no wave
+    period (ndbc_stdmet_wave_hourly.parse drops it).
+    MWD (mwd_deg): finite, 0 to 360 degrees inclusive (999 is missing).
+    Anything but plain decimal text is refused.
+    """
+    if not _DECIMAL.fullmatch(text):
+        raise ValueError(f"{name} must be plain decimal text")
+    value = float(text)
+    if name == "mwd_deg":
+        return validate.in_range(name, value, 0.0, 360.0)
+    if name in ("tp_s", "dpd_s"):
+        number = validate.positive(name, value)
+    else:
+        number = validate.non_negative(name, value)
+    return validate.in_range(name, number, 0.0, extractor.MISSING, high_inclusive=False)
+
+
 def _extract(spec: dict, key: str) -> list[dict]:
     """Check the extractor's complete grid, including explicitly empty hours."""
     relative = Path(spec[key])
@@ -146,16 +173,16 @@ def _extract(spec: dict, key: str) -> list[dict]:
                 )
             if not direction and bool(line[1]) != bool(line[2]):
                 raise ValueError(f"{relative} line {count + 1}: unpaired Hs/Tp")
-            for value in line[1:]:
+            for name, value in zip(header[1:], line[1:]):
                 if not value:
                     continue
-                number = float(value)
-                if not math.isfinite(number) or (
-                    not direction and number >= extractor.MISSING
-                ):
+                try:
+                    _observation(name, value)
+                except (TypeError, ValueError) as exc:
                     raise ValueError(
-                        f"{relative} line {count + 1}: invalid observation {value}"
-                    )
+                        f"{relative} line {count + 1}: invalid observation {value!r}"
+                        f" ({exc})"
+                    ) from exc
         if count != (end - start) // HOUR + 1:
             raise ValueError(
                 f"{relative} does not span the declared observation period"
@@ -286,6 +313,7 @@ def test_histograms_and_coverage(spec, row):
     }
     hs, tp = np.array([(float(h), float(t)) for _, h, t in raw if h and t]).T
     bins = [spec["hs_edges_m"], spec["tp_edges_s"]]
+    assert hs.min() >= 0 and tp.min() > 0
     assert hs.max() < bins[0][-1] and tp.max() < bins[1][-1]
     expected = np.histogram2d(hs, tp, bins=bins)[0]
     assert expected.sum() == sum(present)
