@@ -15,6 +15,7 @@ import math
 import re
 import sys
 from ipaddress import IPv6Address
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -178,6 +179,11 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "f110_friction_bounds":
         if citation["table"] != "Table 4-1":
             raise CatalogueValidationError("F110 friction bound citation table must be Table 4-1")
+        if (citation["catalogue_number"] != "DNV-RP-F110"
+                or not citation["date"].startswith("2007-10-")
+                or not citation["revision"].startswith("October 2007")
+                or citation["source_class"] != "standard_values"):
+            raise CatalogueValidationError("expected DNV-RP-F110, October 2007")
     elif database == "f109_peak_load_coefficients":
         expected = F109_PEAK_COEFFICIENT_TABLES[row["coefficient"]]
         if citation["table"] != expected:
@@ -243,6 +249,7 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
             _check_flex_joint_section(row["flex_joint_section"], row)
         _check_flowline_section(row["flowline_section"], row)
         _check_straked_section(row["straked_section"], row)
+        _check_scr_source_sections(row)
         _check_axial_drag(row["axial_drag"], row)
     elif database == "scr_design_bases":
         _check_scr_design_basis(row)
@@ -409,6 +416,40 @@ def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None
         raise CatalogueValidationError("straked section: Cdn differs from normal_drag for its line type")
 
 
+def _check_scr_source_sections(row: dict[str, Any]) -> None:
+    """Reconcile the A05 section schedule with the four runs from End A to End B.
+
+    The four runs need distinct source line types, so a section maps to one role.
+    """
+    sections = row.get("source_sections")
+    if not sections:
+        raise CatalogueValidationError("SCR source_sections are required")
+    top = row.get("flex_joint_section") or row["stress_joint"]
+    straked, flowline = row["straked_section"], row["flowline_section"]
+    roles = [top["line_type"], straked["line_type"], "Riser Pipe", flowline["line_type"]]
+    if len(set(roles)) != len(roles):
+        raise CatalogueValidationError(
+            f"SCR End A, straked, pipe and flowline line types must differ, got {roles}")
+    first = sections[0]
+    if any(first[key] != top[key] for key in ("line_type", "length_m", "target_segment_length_m")):
+        raise CatalogueValidationError("source_sections must start with the End A section and target")
+    for section in sections:
+        if section["target_segment_length_m"] > section["length_m"]:
+            raise CatalogueValidationError("source_sections target exceeds section length")
+
+    runs = [(name, sum(s["length_m"] for s in run))
+            for name, run in groupby(sections[1:], key=lambda s: s["line_type"])]
+    if [name for name, _ in runs] != [straked["line_type"], "Riser Pipe", flowline["line_type"]]:
+        raise CatalogueValidationError("source_sections must follow End A in straked, pipe, flowline order")
+    for actual, expected in (
+        (runs[0][1], straked["length_m"]),
+        (runs[2][1], flowline["length_m"]),
+        (sum(s["length_m"] for s in sections), row["line_length_m"]),
+    ):
+        if not math.isclose(actual, expected, rel_tol=1e-12):
+            raise CatalogueValidationError("source_sections disagree with the run or total line length")
+
+
 def _check_axial_drag(drag: dict[str, Any], row: dict[str, Any]) -> None:
     """Cdz per line type: finite, the line types of normal_drag in order, straked Cdz as its section."""
     cdz = drag["line_type_cdz"]
@@ -433,7 +474,11 @@ def _check_normal_drag(drag: dict[str, Any]) -> None:
         raise CatalogueValidationError("normal drag: Reynolds numbers and Cdn must be finite and > 0")
     if any(b <= a for a, b in zip(reynolds, reynolds[1:])):
         raise CatalogueValidationError("normal drag: Reynolds numbers must increase")
+    seen = set()
     for entry in drag["line_type_cdn"]:
+        if entry["line_type"] in seen:
+            raise CatalogueValidationError(f"normal drag: duplicate line type {entry['line_type']!r}")
+        seen.add(entry["line_type"])
         value = entry["cdn"]
         if isinstance(value, str):
             if value != table["source_name"]:
@@ -808,6 +853,19 @@ def _join_rows(
         result.append({**row, "citation": citation})
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
+    if database == "f110_friction_bounds":
+        pairs = {(r["design_scenario"], r["axial_bound"], r["lateral_bound"]) for r in rows}
+        if len(pairs) != len(rows):
+            raise CatalogueValidationError("duplicate design scenario bound pair")
+        if pairs != {
+            ("no_global_buckling", "BE", "LB"),
+            ("maybe_global_buckling", "LB", "LB"),
+            ("maybe_global_buckling", "LB", "BE"),
+            ("global_buckling", "LB", "LB"),
+            ("global_buckling", "BE", "BE"),
+            ("global_buckling", "UB", "UB"),
+        }:
+            raise CatalogueValidationError("expected all six F110 Table 4-1 scenario pairs")
     return result
 
 
@@ -958,11 +1016,7 @@ def load_f110_friction_bounds(
     a design scenario of a pipeline left exposed on the seabed. A scenario may
     not list the same pair twice.
     """
-    rows = load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
-    keys = [(row["design_scenario"], row["axial_bound"], row["lateral_bound"]) for row in rows]
-    if len(set(keys)) != len(keys):
-        raise CatalogueValidationError("duplicate design scenario bound pair")
-    return rows
+    return load_database("f110_friction_bounds", directory, allow_synthetic=allow_synthetic)
 
 
 def load_seawater_properties(
@@ -1204,6 +1258,7 @@ def load_scr_configurations(
     carries ``straked_section``, the run of straked sections after End A with
     its coating layers; ``_check_straked_section`` gives the checks applied.
     Every row carries ``axial_drag``, the source Cdz of each line type on the
-    line; ``_check_axial_drag`` gives the checks applied.
+    line; ``_check_axial_drag`` gives the checks applied. The ordered
+    ``source_sections`` retain each length and target segment length in m.
     """
     return load_database("scr_configurations", directory, allow_synthetic=allow_synthetic)

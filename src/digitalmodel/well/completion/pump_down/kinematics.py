@@ -58,7 +58,7 @@ def solve_line_speed(
     static = result.driving_force.to("N").magnitude
     if q == 0:
         return LineSpeed(Q_(0, "m/s"), None, True)
-    if load >= static:
+    if load >= static or math.isclose(load, static, rel_tol=1e-14):
         return LineSpeed(Q_(0, "m/s"), 1.0, True)
     sigma = math.sqrt(load / static)
     speed = q / geometry.casing_area.to("m**2").magnitude * (1 - sigma)

@@ -1,7 +1,7 @@
 """Value-asserting tests for the cooling plant annual energy and water screen (#8045).
 
-Every expected value is re-derived in the test from the closed-form relations
-named in the module docstring, with the inputs written out. The weather bins
+The lift cases use closed-form relations. The EIR cases also check published
+EnergyPlus ratings. The weather bins
 are synthetic, hand-checkable cases, not site data.
 """
 
@@ -16,6 +16,7 @@ from digitalmodel.power.datacenter.cooling_plant_annual import (
     bin_hourly_weather,
     compare_cooling_plants,
     cooling_plant_annual_energy,
+    cooling_plant_annual_energy_eir,
 )
 
 K0 = 273.15
@@ -239,3 +240,176 @@ def test_zero_hour_bins_do_not_set_the_peak():
     r = run("air_cooled", bins)
     assert r["peak"]["dry_bulb_c"] == 30.0
     assert r["peak"] == run("air_cooled", HOT)["peak"]
+
+
+# Assumed plant inputs except for the reference capacities in the two public
+# EnergyPlus v24.2.0 StandardRatings.unit.cc cases. All temperatures in degC.
+EIR_INPUTS = {
+    key: value
+    for key, value in BASE.items()
+    if key
+    not in {
+        "evaporator_approach_k",
+        "air_cooled_condenser_approach_k",
+        "water_cooled_condenser_approach_k",
+        "minimum_lift_k",
+        "carnot_efficiency",
+    }
+}
+
+
+def eir(plant="water_cooled", db=30, wb=16, **over):
+    inputs = dict(
+        EIR_INPUTS,
+        plant=plant,
+        weather_bins=[dict(hours=8760, dry_bulb_c=db, wet_bulb_c=wb)],
+        it_load_kw=283.4015493344,
+        installed_cooling_capacity_kw=471.2,
+        chw_supply_c=8,
+    )
+    return cooling_plant_annual_energy_eir(**(inputs | over))
+
+
+def test_energyplus_water_cooled_published_iplv():
+    # EnergyPlus v24.2.0, StandardRatings.unit.cc, ChillerIPLVTestWaterCooled
+    # and StandardRatings.cc, CalcChillerIPLV / CondenserEnteringFluidTemperature.
+    # The SI fixture evaluates at curve limits (7 -> 7.22, 30 -> 26.67).
+    # Use those effective points explicitly. The annual API must never clamp.
+    # At (7.22, 26.67), CAPFT = 0.8230126815126. Each run has constant load.
+    rated = 471.2 * 0.8230126815126
+    cops = []
+    for fraction, entering in [(1, 26.67), (0.75, 24.5), (0.50, 19), (0.25, 19)]:
+        result = eir(wb=entering - 4, chw_supply_c=7.22, it_load_kw=fraction * rated)
+        cops.append(result["peak"]["cop"])
+    iplv = sum(w * cop for w, cop in zip([0.01, 0.42, 0.45, 0.12], cops))
+    assert iplv == pytest.approx(5.44, abs=0.005)  # published to two decimals
+
+
+def test_eir_water_hand_check():
+    # x = 8, y = 16 + 4 = 20. CAPFT = 1.202892824 and EIRFT = 0.922563168.
+    # Available capacity = 566.8030986688 kW. At half load the power multiplier
+    # is 0.2778889 + 0.2338363/2 + 0.4883748/4 = 0.51690075.
+    r = eir()
+    q = 283.4015493344
+    w = 566.8030986688 / 5.89 * 0.922563168 * 0.51690075
+    assert r["peak"]["cop"] == pytest.approx(q / w, rel=1e-12)
+    assert r["annual_cooling_energy_mwh"] == pytest.approx(
+        (w + 0.02 * q + 0.03 * (q + w)) * 8.76, rel=1e-12
+    )
+    assert r["annual_water_m3"] == pytest.approx(
+        (q + w) * 3.6 / 2450 * 8760 * 4 / 3, rel=1e-12
+    )
+    assert "ChillerIPLVTestWaterCooled" in r["method_references"][0]
+    assert "Carnot" not in str(r["method_references"])
+    assert r["capacity_check"]["passes"] is True
+
+
+def test_eir_air_hand_check_and_hot_bin_shortfall():
+    # x = 7, y = 35. CAPFT = 1.009365046, EIRFT = 0.992318283.
+    # At 100 / 218.022849936 load, cubic gives 35.0047436131 kW input.
+    air = dict(plant="air_cooled", installed_cooling_capacity_kw=216, chw_supply_c=7)
+    r = eir(**air, db=35, it_load_kw=100)
+    assert r["annual_cooling_energy_mwh"] == pytest.approx(359.6408006724)
+    assert r["annual_water_m3"] == 0
+    assert "ChillerIPLVTestAirCooled" in r["method_references"][0]
+    # At 45 C the 216 kW reference falls to 188.878 kW. A nameplate-only
+    # check would incorrectly pass 200 kW. Only one occupied hour fails.
+    bins = [
+        dict(hours=8759, dry_bulb_c=35, wet_bulb_c=16),
+        dict(hours=1, dry_bulb_c=45, wet_bulb_c=16),
+        dict(hours=0, dry_bulb_c=60, wet_bulb_c=16),
+    ]
+    r = eir(**air, weather_bins=bins, it_load_kw=200)
+    assert r["capacity_check"]["passes"] is False
+    assert r["capacity_check"]["margin_kw"] == pytest.approx(-11.122021424)
+    assert r["unmet_cooling_mwh"] == pytest.approx(0.011122021424)
+    assert any("unmet" in warning for warning in r["warnings"])
+
+
+def test_eir_economizer_bypasses_idle_curve_and_scales_partial_load():
+    # WB + 4 + 2 is 8 (off) or 22 (half mechanical for an 8/36 loop).
+    bins = [
+        dict(hours=4380, dry_bulb_c=4, wet_bulb_c=2),
+        dict(hours=4380, dry_bulb_c=30, wet_bulb_c=16),
+    ]
+    r = eir(
+        "water_cooled_economizer",
+        weather_bins=bins,
+        chw_return_c=36,
+        it_load_kw=566.8030986688,
+    )
+    assert r["full_free_cooling_hours"] == r["partial_free_cooling_hours"] == 4380
+    assert r["compressor_energy_mwh"] == pytest.approx(4.38 * 45.8902258824)
+    assert r["annual_water_m3"] > eir()["annual_water_m3"]
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, None, True, "5", 10**400])
+def test_refuse_non_numeric_or_unrepresentable_inputs(bad):
+    with pytest.raises(ValueError, match="it_load_kw"):
+        run("water_cooled", HOT, it_load_kw=bad)
+    with pytest.raises(ValueError, match="wet_bulb_c"):
+        eir(wb=bad)
+    with pytest.raises(ValueError, match="bin_width_k"):
+        bin_hourly_weather([10], [8], bad)
+
+
+@pytest.mark.parametrize(
+    "changes, field",
+    [
+        ({"wb": 22.68}, "wet_bulb_c"),
+        ({"wb": 8.77}, "wet_bulb_c"),
+        ({"plant": "air_cooled", "db": 23.88}, "dry_bulb_c"),
+        ({"plant": "air_cooled", "db": 46.12}, "dry_bulb_c"),
+        ({"chw_supply_c": 7.21}, "chw_supply_c"),
+        ({"chw_supply_c": 12.79}, "chw_supply_c"),
+        ({"weather_bins": True}, "weather_bins"),
+        ({"weather_bins": None}, "weather_bins"),
+        ({"installed_cooling_capacity_kw": "471.2"}, "installed_cooling_capacity_kw"),
+        ({"it_load_kw": 1e308}, "it_load_kw"),
+    ],
+)
+def test_eir_refuses_outside_domain(changes, field):
+    with pytest.raises(ValueError, match=field):
+        eir(**changes)
+
+
+def test_energyplus_air_cooled_published_iplv():
+    # Same v24.2.0 SI calculation, ChillerIPLVTestAirCooled. Below 23.89 C
+    # the fixture uses the CAPFT endpoint but retains the actual EIRFT input.
+    # Test the two fits separately. The annual screen refuses those bins.
+    from digitalmodel.power.datacenter._chiller_eir import AIR
+
+    rated = 216 * 1.009365046  # CAPFT at (7, 35)
+    iplv = 0
+    for share, db, weight in [
+        (1, 35, 0.01),
+        (0.75, 27, 0.42),
+        (0.5, 19, 0.45),
+        (0.25, 13, 0.12),
+    ]:
+        capacity = AIR.available_kw(7, max(23.89, db), 216)
+        load = share * rated
+        iplv += weight * load / AIR.power_kw(7, db, capacity, load)
+    assert iplv == pytest.approx(3.88, abs=0.005)
+
+
+def test_eir_cycles_below_minimum_and_stops_on_full_free_cooling():
+    # 5% load runs for half the time at 10% unloading.
+    low = eir(it_load_kw=0.05 * 566.8030986688)
+    power = 566.8030986688 / 5.89 * 0.922563168 * (0.2778889 + 0.02338363 + 0.004883748)
+    assert low["compressor_energy_mwh"] == pytest.approx(8.76 * 0.5 * power)
+    free = eir("air_cooled_economizer", db=4, wb=2)
+    assert free["compressor_energy_mwh"] == 0
+    assert free["peak"]["cop"] is None
+    assert free["full_free_cooling_hours"] == 8760
+
+
+@pytest.mark.parametrize("bad", [None, True, "1", [], [-273.15]])
+def test_reject_malformed_or_nonphysical_hourly_weather(bad):
+    with pytest.raises(ValueError, match="dry_bulb_c"):
+        bin_hourly_weather(bad, [0], 1)
+
+
+def test_reject_underflowing_circulation_denominator():
+    with pytest.raises(ValueError, match="condenser_water_range_k"):
+        eir(condenser_water_range_k=1e-250, water_specific_heat_kj_per_kgk=1e-250)

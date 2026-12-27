@@ -70,9 +70,42 @@ sections at End B (`07_lines.yml` and `05_line_types.yml`), lengths summed:
 pipe's coating (0.006 m, 57.6 lb/ft3 = 922.663 kg/m3). The loader refuses a
 row without it, an OD other than the riser pipe OD, a bore other than
 `flowline_id_m`, and a flowline that leaves no riser pipe after the End A
-section. The source's target segment lengths along the flowline run (80 ft
-on both semisubmersible lines; 40 ft then 80 ft on the spar line) are not held;
-the modular writer uses the caller's segment length.
+section.
+
+## Reproduce the A05 section boundaries
+
+Each row's `source_sections` preserves the order, line type, length and target
+segment length from End A to End B. The public Orcina A05 models (OrcaFlex
+11.5e, 2026-01-18 conversion) give the units in `01_general.yml` and the
+three columns in `07_lines.yml` under `LineType, Length, TargetSegmentLength`.
+The conversion uses 0.3048 m/ft (international foot assumed, NIST SP 811,
+2008 edition, Appendix B.8, foot).
+
+For a flex-joint row, supply the usual layout without `segment_length_m` and
+call `modular_case(row_id, layout=layout, use_source_segments=True)`.
+The default still takes a caller target after End A and writes four sections.
+The loader checks the top section, the order and lengths of the runs and
+the total length. The End A, straked, pipe and flowline line types must have
+four distinct names, and `modular_case` maps the sections to roles by position
+(End A section, then the three runs), not by name. Targets must be positive and at most the section length
+and 50 m (the modular generator's `RiserSection` limit).
+
+| A05 line | Sections | Hand sum in ft, End A + straked + pipe + flowline | Length (m) |
+|---|---:|---|---:|
+| Semisubmersible, flex joint | 19 | 9 + 4001 + 5200 + 1400 = 10610 | 3233.928 |
+| Semisubmersible, tapered joint | 19 | 30 + 3980 + 5200 + 1400 = 10610 | 3233.928 |
+| Spar, flex joint | 33 | 9 + 4001 + 3790 + 2010 = 9810 | 2990.088 |
+
+Table 2. Section counts and line lengths from the A05 models.
+
+On the semisubmersible flex-joint line, section 13 spans 820 ft × 0.3048
+= 249.936 m. On the spar, section 25 spans 800 ft × 0.3048 = 243.840 m.
+Both have a target of 2 ft × 0.3048 = 0.6096 m. The test
+`tests/data_systems/test_scr_source_sections_7289.py` compares every
+catalogue entry and both generated YAML schedules with A05 to a relative
+tolerance of 1e-12. Actual solver segment counts and mesh convergence are
+not established. The writer still refuses the tapered joint because its
+interpolation is not established.
 
 Published case-study design bases (two semisubmersible, one FPSO; water
 depth, OD and wall only) are in `data/scr_design_bases/`, and
