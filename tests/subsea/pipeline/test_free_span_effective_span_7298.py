@@ -82,3 +82,26 @@ def test_case_uses_recorded_kv_and_kl():
 def test_case_without_recorded_stiffness_is_refused():
     with pytest.raises(ValueError, match="with_soil_stiffness"):
         effective_span_for_case(_case())
+
+
+@pytest.mark.parametrize("beta", [1.999, 6.001, -2.139536])
+def test_beta_outside_figure_6_1_is_refused(beta):
+    # F105 Figure 6-1 (p. 34) plots Leff/L for beta 2 to 6 only. A 0.5 m span of the
+    # hand pipe gives beta -2.139536 and a negative Leff/L from the lower branch.
+    with pytest.raises(ValueError, match="Figure 6-1"):
+        effective_span_ratio(10**beta * EI / L**4, L, EI)
+
+
+def test_beta_at_figure_6_1_ends_is_accepted():
+    assert effective_span_ratio(1e6 * EI / L**4, L, EI)["leff_over_l"] == pytest.approx(
+        4.73 / (-0.066 * 36 + 1.02 * 6 + 0.63), rel=1e-12)
+
+
+def test_short_span_case_is_refused():
+    case = expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT}],
+                        span_lengths_m=[0.5], gaps_m=[0.5], current_velocities_ms=[0.5],
+                        water_depth_m=100.0, content_density_kgm3=0.0)[0]
+    case = with_soil_stiffness(case, soil_stiffness_for_case(
+        case, soil="clay", soil_class="firm", drainage="undrained"))
+    with pytest.raises(ValueError, match="Figure 6-1"):
+        effective_span_for_case(case)
