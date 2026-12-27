@@ -134,6 +134,31 @@
     },
     "zero_bins_refusal": "n_bins must be a positive integer, got 0"
   },
+  "measured": {
+    "bool_window_refusal": "window seconds must be a finite number > 0, got True",
+    "csv": {
+      "heave_now_m": 0.75,
+      "now_s": 10.5,
+      "roll_now_deg": 1.5,
+      "rows": 2
+    },
+    "infinite_time_refusal": "MeasuredMotion.t must be finite (absolute seconds)",
+    "nan_noise_refusal": "noise_std must be finite and >= 0, got nan",
+    "nan_window_refusal": "window seconds must be a finite number > 0, got nan",
+    "negative_noise_refusal": "noise_std must be finite and >= 0, got -0.1",
+    "window": {
+      "dt_s": 1.0,
+      "first_t_s": 140.0,
+      "heave_now_m": 1.6,
+      "n_samples": 21,
+      "now_s": 160.0,
+      "seconds": 20.0,
+      "t_range_s": [
+        100.0,
+        160.0
+      ]
+    }
+  },
   "omega_rad_s": 0.6283185307179586,
   "pitch_at_t0_deg": 0.6779097508549571,
   "rao_heave": {
@@ -178,6 +203,57 @@
   "rao_refusals": {
     "heading": "wave heading 180.0 deg is outside the RAO grid [0, 90] deg, also after a shift of 360 deg (no extrapolation)",
     "period": "wave frequency 0.3141592653589793 rad/s is outside the RAO grid [0.628319, 1.25664] rad/s (no extrapolation)"
+  },
+  "reference_compare": {
+    "bool_amplitude_refusal": "forecast.components[0].amplitude must be a real scalar, got True",
+    "cases": {
+      "flat_sea": {
+        "nrmse": [
+          1.0,
+          1.0
+        ],
+        "scale": 0.0
+      },
+      "half_height": {
+        "nrmse": [
+          0.5,
+          0.5
+        ],
+        "scale": 0.5
+      },
+      "itself": {
+        "nrmse": [
+          0.0,
+          0.0
+        ],
+        "scale": 1.0
+      },
+      "negative": {
+        "nrmse": [
+          2.0,
+          2.0
+        ],
+        "scale": -1.0
+      }
+    },
+    "count": [
+      40,
+      40
+    ],
+    "dt_s": 0.5,
+    "infinite_amplitude_refusal": "forecast.components[0].amplitude must be finite, got inf",
+    "lead_edges_s": [
+      0.0,
+      20.0,
+      40.0
+    ],
+    "lead_s": [
+      10.0,
+      30.0
+    ],
+    "nan_heading_refusal": "forecast.components[0].heading must be finite, got nan",
+    "nan_phase_refusal": "forecast.components[0].phase must be finite, got nan",
+    "period_s": 10.0
   },
   "wave_forecast": {
     "dpz_two_components": {
