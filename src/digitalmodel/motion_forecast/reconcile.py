@@ -61,6 +61,8 @@ def seam_offset(measured: MeasuredMotion, forecast) -> Dict[str, float]:
 
 @dataclass
 class DofError:
+    """Per-DOF overlap error; ``None`` metrics mean too few finite pairs (F23)."""
+
     rmse: Optional[float]
     bias: Optional[float]
     correlation: Optional[float]
