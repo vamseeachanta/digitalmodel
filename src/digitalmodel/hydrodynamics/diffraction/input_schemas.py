@@ -1342,6 +1342,7 @@ class DiffractionSpec(BaseModel):
     # Pydantic includes private attributes in model equality: loading the same
     # fields from YAML and model_validate need not produce equal whole models.
     _source_dir: Path | None = PrivateAttr(default=None)
+    _source_path: Path | None = PrivateAttr(default=None)
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> DiffractionSpec:
@@ -1351,7 +1352,8 @@ class DiffractionSpec(BaseModel):
         with open(path, encoding="utf-8") as f:
             data = yaml.safe_load(f)
         spec = cls.model_validate(data)
-        spec._source_dir = Path(path).resolve().parent
+        spec._source_path = Path(path).resolve()
+        spec._source_dir = spec._source_path.parent
         return spec
 
     def to_yaml(self, path: str | Path) -> Path:

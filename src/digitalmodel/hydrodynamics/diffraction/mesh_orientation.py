@@ -138,11 +138,16 @@ class OrientationReport:
         )
 
 
+def _corners(panel: Sequence[int]) -> list[int]:
+    """DAT stores a triangle with a trailing -1 padding index."""
+    return list(panel[:-1] if len(panel) == 4 and panel[-1] == -1 else panel)
+
+
 def _panel_triangles(
     vertices: np.ndarray, panel: Sequence[int]
 ) -> list[tuple[np.ndarray, np.ndarray]]:
     """Fan-triangulate a panel, returning (vector area, centroid) per triangle."""
-    idx = list(panel)
+    idx = _corners(panel)
     pts = vertices[idx]
     v0 = pts[0]
     out = []
@@ -179,7 +184,7 @@ def panel_vector_areas(
             weight += area
         vec_areas[i] = total
         centroids[i] = (weighted / weight if weight > _AREA_FLOOR
-                        else verts[list(panel)].mean(axis=0))
+                        else verts[_corners(panel)].mean(axis=0))
     return vec_areas, centroids
 
 
@@ -200,7 +205,7 @@ def _triangle_terms(
 
 
 def _directed_edges(panel: Sequence[int]) -> list[tuple[int, int]]:
-    idx = list(panel)
+    idx = _corners(panel)
     edges = []
     for k in range(len(idx)):
         a, b = idx[k], idx[(k + 1) % len(idx)]
@@ -341,7 +346,7 @@ def _waterplane_area(
     verts = np.asarray(vertices, dtype=float)
     total = 0.0
     for p, panel in enumerate(panels):
-        idx = list(panel)
+        idx = _corners(panel)
         if signs[p] < 0:
             idx = idx[::-1]
         for a, b in _directed_edges(idx):
@@ -357,9 +362,12 @@ def orientation_report(
 ) -> OrientationReport:
     """Assess whether a panel mesh is consistently outward-oriented."""
     vertices = np.asarray(mesh.vertices, dtype=float)
-    panels = [list(p) for p in np.asarray(mesh.panels)]
+    panels = [_corners(p) for p in np.asarray(mesh.panels)]
 
     tri_vecs, tri_cens, tri_owner = _triangle_terms(vertices, panels)
+    areas = np.bincount(tri_owner, weights=np.linalg.norm(tri_vecs, axis=1), minlength=len(panels))
+    if np.any(areas <= _AREA_FLOOR):
+        raise UnreliableOrientation("zero-area panel in wetted mesh")
     flip, components, boundary, non_manifold, boundary_keys = _consistency_flips(panels)
 
     signs = np.where(flip, -1.0, 1.0)
@@ -470,7 +478,9 @@ def orient_outward(mesh, strict: bool = True) -> tuple[object, tuple[int, ...]]:
         _refuse_if_unreliable(report)
     panels = np.asarray(mesh.panels).copy()
     for i in report.inverted_panels:
-        if len(panels[i]) == 4:
+        if len(panels[i]) == 4 and panels[i, -1] == -1:
+            panels[i, :3] = panels[i, [0, 2, 1]]
+        elif len(panels[i]) == 4:
             panels[i] = panels[i][[0, 3, 2, 1]]
         else:
             panels[i] = panels[i][::-1]

@@ -119,6 +119,14 @@ class MockVessel:
     VesselType: MockVesselType
 
 
+def _positive_frequency(freq: float) -> float:
+    if (isinstance(freq, (bool, np.bool_))
+            or not isinstance(freq, (int, float, np.integer, np.floating))
+            or not np.isfinite(freq) or freq <= 0):
+        raise ValueError("Expected a finite positive frequency in rad/s")
+    return float(freq)
+
+
 class MockDataGenerator:
     """Generate realistic mock diffraction data for testing"""
 
@@ -142,7 +150,7 @@ class MockDataGenerator:
         if frequencies is None:
             self.frequencies = np.linspace(0.2, 2.0, 17)
         else:
-            self.frequencies = frequencies
+            self.frequencies = np.array([_positive_frequency(w) for w in frequencies])
 
         # Default headings: 0 to 330 degrees in 30 deg increments
         if headings is None:
@@ -168,7 +176,7 @@ class MockDataGenerator:
             RAO magnitude
         """
         # Realistic RAO magnitude models
-        period = 2.0 * np.pi / freq
+        period = 2.0 * np.pi / _positive_frequency(freq)
 
         if dof == 'Surge':
             # Peak around 10-15 second period
@@ -207,6 +215,19 @@ class MockDataGenerator:
 
         return 0.0
 
+    def generate_load_magnitude(self, dof: str, freq: float, heading: float) -> float:
+        """Synthetic loads for a 1 m wave amplitude, kN/m or kN m/m.
+
+        Use a 100 kN/m harmonic excitation at a 5 m arm. The beam
+        component excites roll and the longitudinal component excites pitch.
+        """
+        period = 2 * np.pi / _positive_frequency(freq)
+        force = 100 * np.exp(-((period - 14) ** 2) / 30)
+        beam = force * abs(np.sin(np.radians(heading)))
+        axial = force * abs(np.cos(np.radians(heading)))
+        return {"Surge": axial, "Sway": beam, "Heave": force,
+                "Roll": 5 * beam, "Pitch": 5 * axial, "Yaw": 5 * beam}[dof]
+
     def generate_rao_phase(
         self,
         dof: str,
@@ -220,11 +241,11 @@ class MockDataGenerator:
             Phase in degrees
         """
         # Simple phase model - typically between -180 and 180
-        period = 2.0 * np.pi / freq
+        period = 2.0 * np.pi / _positive_frequency(freq)
 
         # Phase varies with period and heading
         base_phase = -90.0 + 30.0 * np.sin(period / 5.0)
-        heading_variation = 20.0 * np.sin(np.radians(heading / 2.0))
+        heading_variation = 20.0 * np.sin(np.radians((heading % 360) / 2.0))
 
         phase = base_phase + heading_variation
 
@@ -246,6 +267,7 @@ class MockDataGenerator:
         Returns:
             6x6 added mass matrix
         """
+        freq = _positive_frequency(freq)
         matrix = np.zeros((6, 6))
 
         # Frequency-dependent scaling
@@ -277,6 +299,7 @@ class MockDataGenerator:
         Returns:
             6x6 damping matrix
         """
+        freq = _positive_frequency(freq)
         matrix = np.zeros((6, 6))
 
         # Damping increases with frequency
@@ -309,13 +332,13 @@ class MockDataGenerator:
         rao_entries = []
 
         for freq in self.frequencies:
-            period = 2.0 * np.pi / freq
+            period = 2.0 * np.pi / _positive_frequency(freq)
 
             for heading in self.headings:
                 # Generate RAO values for all DOFs
                 raos = {}
                 for dof in ['Surge', 'Sway', 'Heave', 'Roll', 'Pitch', 'Yaw']:
-                    mag = self.generate_rao_magnitude(dof, freq, heading)
+                    mag = self.generate_load_magnitude(dof, freq, heading)
                     phase = self.generate_rao_phase(dof, freq, heading)
 
                     # Convert to complex number
@@ -342,7 +365,7 @@ class MockDataGenerator:
         am_damp_entries = []
 
         for freq in self.frequencies:
-            period = 2.0 * np.pi / freq
+            period = 2.0 * np.pi / _positive_frequency(freq)
 
             # Generate matrices
             am_matrix = self.generate_added_mass_matrix(freq)

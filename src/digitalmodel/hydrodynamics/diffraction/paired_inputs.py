@@ -90,6 +90,10 @@ class BenchmarkInput(BaseModel):
     @model_validator(mode="after")
     def validate_grid(self) -> BenchmarkInput:
         """Apply AQWA frequency and direction limits (sections 10.3 and 10.4)."""
+        # Principal moments are m*k². Each is bounded by the sum of the other two.
+        a, b, c = sorted(k * k for k in self.radii_of_gyration_m)
+        if c > a + b and not math.isclose(c, a + b, rel_tol=1e-12):
+            raise ValueError("Principal inertias violate the triangle inequality")
         if len(set(self.periods_s)) != len(self.periods_s):
             raise ValueError("periods_s must be unique")
         if len(self._directions()) > 41:

@@ -16,6 +16,7 @@ Key gaps bridged:
 from __future__ import annotations
 
 import logging
+from tempfile import TemporaryDirectory
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
@@ -124,7 +125,7 @@ class SpecGeneratorConfig(BaseModel):
         None, description="Override radii of gyration [kxx, kyy, kzz] in metres"
     )
     mass_override: Optional[float] = Field(
-        None, gt=0, description="Override mass in kg"
+        None, strict=True, gt=0, allow_inf_nan=False, description="Override mass in kg"
     )
     estimate_inertia: bool = Field(
         default=False,
@@ -316,10 +317,8 @@ def generate_diffraction_spec(
         "Generated mesh for '%s': %d panels", profile.name, mesh.n_panels
     )
 
-    # 2. Export to GDF
+    # Defer publication until the entire specification validates.
     gdf_path = output_dir / f"{profile.name}.gdf"
-    export_scaled_gdf(mesh, gdf_path)
-    logger.info("Exported GDF: %s", gdf_path)
 
     # 3. Mass / inertia: overrides, or labelled estimates with the opt-in
     estimated: list[str] = []
@@ -359,6 +358,7 @@ def generate_diffraction_spec(
         mass=mass,
         centre_of_gravity=cog,
         radii_of_gyration=radii,
+        inertia_tensor_origin="centre_of_mass",
     )
 
     vessel_spec = VesselSpec(
@@ -399,6 +399,7 @@ def generate_diffraction_spec(
         frequencies=frequencies,
         wave_headings=wave_headings,
     )
+    export_scaled_gdf(mesh, gdf_path)
     # Keep relative mesh names anchored to the directory that owns the GDF.
     spec._source_dir = output_dir.resolve()
     if estimated:
@@ -442,9 +443,26 @@ def generate_spec_yaml(
     Returns:
         Path to the written spec.yml file.
     """
-    spec = generate_diffraction_spec(profile, output_dir, config)
-    yaml_path = Path(output_dir) / f"{profile.name}_spec.yml"
-    spec.to_yaml(yaml_path)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    yaml_path = output_dir / f"{profile.name}_spec.yml"
+    mesh_path = output_dir / f"{profile.name}.gdf"
+    with TemporaryDirectory(dir=output_dir) as folder:
+        stage = Path(folder)
+        spec = generate_diffraction_spec(profile, stage, config)
+        spec.to_yaml(stage / yaml_path.name)
+        backup = stage / "previous.gdf.bak"
+        if mesh_path.is_file():
+            mesh_path.replace(backup)
+        try:
+            (stage / mesh_path.name).replace(mesh_path)
+            (stage / yaml_path.name).replace(yaml_path)
+        except OSError:
+            if backup.exists():
+                backup.replace(mesh_path)
+            elif not (stage / mesh_path.name).exists():
+                mesh_path.unlink(missing_ok=True)
+            raise
     logger.info("Wrote spec YAML: %s", yaml_path)
     return yaml_path
 

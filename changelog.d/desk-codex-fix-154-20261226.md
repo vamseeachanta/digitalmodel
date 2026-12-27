@@ -1,0 +1,1 @@
+- Diffraction mesh packaging and deck generation preserve inputs. OrcaWave checks solver output, units and geometry, and the stability report accounts for coupling to heave.

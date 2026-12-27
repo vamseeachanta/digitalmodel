@@ -251,3 +251,33 @@ class TestHelperMethods:
 
     def test_damping_unit_rotation(self):
         assert OrcaFlexExporter._get_damping_unit(3, 5) == "N.m.s/rad"
+
+
+@pytest.mark.parametrize("method", ["export_raos_csv", "export_excel_workbook"])
+@pytest.mark.parametrize("defect", ["units", "grid", "duplicate"])
+def test_refuse_mislabeled_tables(exporter, method, defect):
+    from copy import deepcopy
+    raos = exporter.results.raos
+    if defect == "units":
+        raos.surge.frequencies.unit = "Hz"
+    elif defect == "grid":
+        raos.heave.headings = deepcopy(raos.heave.headings)
+        raos.heave.headings.values = raos.heave.headings.values[::-1]
+    else:
+        raos.surge.headings.values[1] = raos.surge.headings.values[0]
+    with pytest.raises(ValueError):
+        getattr(exporter, method)()
+
+
+@pytest.mark.parametrize("method", ["export_raos_csv", "export_excel_workbook"])
+def test_distinct_heading_columns(exporter, method):
+    import pandas as pd
+    from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF
+    for dof in DOF:
+        component = exporter.results.raos.get_component(dof)
+        component.headings.values = component.headings.values.astype(float)
+        component.headings.values[:2] = [22.50, 22.54]
+    path = getattr(exporter, method)()
+    columns = (pd.read_csv(path) if path.suffix == ".csv"
+               else pd.read_excel(path, sheet_name="RAOs")).columns
+    assert {"Heave_Mag_H22.5", "Heave_Mag_H22.54"} <= set(columns)

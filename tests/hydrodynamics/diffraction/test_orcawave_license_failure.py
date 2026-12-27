@@ -36,7 +36,10 @@ def _execute_subprocess(spec_path, tmp_path, rc, out, err):
     runner = _runner(spec_path, tmp_path, use_api=False)
     proc = MagicMock(returncode=rc, stdout=out, stderr=err)
     with patch.object(runner, "_detect_executable", return_value=Path("orcawave.exe")):
-        with patch("subprocess.run", return_value=proc):
+        def calculate(cmd, **kwargs):
+            Path(cmd[1]).with_suffix(".owr").write_bytes(b"results")
+            return proc
+        with patch("subprocess.run", side_effect=calculate):
             return runner.execute()
 
 

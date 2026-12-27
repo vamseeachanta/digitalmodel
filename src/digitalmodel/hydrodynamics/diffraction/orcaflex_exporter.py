@@ -45,7 +45,7 @@ _MASS_TABLE = (
 _DAMPING_TABLE = "DampingX, DampingY, DampingZ, DampingRx, DampingRy, DampingRz"
 
 
-def _native_rao_tables(raos: RAOSet) -> list[dict]:
+def _rao_columns(raos: RAOSet) -> list[np.ndarray]:
     """Interleave the six amplitude and phase pairs on one rad/s by degree grid."""
     errors = validate_rao_completeness(raos)
     if errors:
@@ -66,6 +66,15 @@ def _native_rao_tables(raos: RAOSet) -> list[dict]:
             raise ValueError(f"Inconsistent {dof.name} RAO units or grid")
         columns.extend((component.magnitude, component.phase))
 
+    if len(np.unique(headings)) != len(headings):
+        raise ValueError("Duplicate RAO heading")
+    return columns
+
+
+def _native_rao_tables(raos: RAOSet) -> list[dict]:
+    columns = _rao_columns(raos)
+    frequencies = raos.surge.frequencies.values
+    headings = raos.surge.headings.values
     responses = np.stack(columns, axis=-1)
     return [
         {
@@ -290,6 +299,7 @@ class OrcaFlexExporter:
         Returns:
             Path to created CSV file
         """
+        _rao_columns(self.results.raos)
         output_file = self.output_dir / f"{self.vessel_name}_RAOs.csv"
 
         raos = self.results.raos
@@ -304,8 +314,8 @@ class OrcaFlexExporter:
 
         for heading in headings:
             for dof in dof_names:
-                columns.append(f"{dof}_Mag_H{heading:.1f}")
-                columns.append(f"{dof}_Phase_H{heading:.1f}")
+                columns.append(f"{dof}_Mag_H{float(heading)}")
+                columns.append(f"{dof}_Phase_H{float(heading)}")
 
         # Initialize data array
         nfreq = len(freqs)
@@ -430,6 +440,7 @@ class OrcaFlexExporter:
         Returns:
             Path to created Excel file
         """
+        _rao_columns(self.results.raos)
         output_file = self.output_dir / f"{self.vessel_name}_Results.xlsx"
 
         with pd.ExcelWriter(output_file, engine='openpyxl') as writer:
@@ -567,8 +578,8 @@ class OrcaFlexExporter:
             component = raos.get_component(dof_enum)
 
             for h_idx, heading in enumerate(headings):
-                data_dict[f"{dof_name}_Mag_H{heading:.1f}"] = component.magnitude[:, h_idx]
-                data_dict[f"{dof_name}_Phase_H{heading:.1f}"] = component.phase[:, h_idx]
+                data_dict[f"{dof_name}_Mag_H{float(heading)}"] = component.magnitude[:, h_idx]
+                data_dict[f"{dof_name}_Phase_H{float(heading)}"] = component.phase[:, h_idx]
 
         df = pd.DataFrame(data_dict)
         df.to_excel(writer, sheet_name='RAOs', index=False)

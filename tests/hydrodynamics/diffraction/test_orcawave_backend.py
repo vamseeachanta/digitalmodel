@@ -26,6 +26,8 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     FrequencyInputType,
 )
 
+from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBackend
+
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
@@ -923,3 +925,61 @@ def test_gdf_title_encoding_does_not_hide_symmetry_flags(monkeypatch, flags, ref
             _build_body_dict(spec.get_bodies()[0], spec)
     else:
         assert _build_body_dict(spec.get_bodies()[0], spec)["BodyMeshSymmetry"] == "None"
+
+
+def test_preserve_input_deck(tmp_path):
+    spec = _ship_spec()
+    source = tmp_path / f"{spec.vessel.name}.yml"
+    spec.to_yaml(source)
+    original = source.read_bytes()
+    loaded = DiffractionSpec.from_yaml(source)
+    loaded._source_dir = spec._source_dir
+    with pytest.raises(ValueError, match="overwrite"):
+        OrcaWaveBackend().generate_single(loaded, tmp_path)
+    assert source.read_bytes() == original
+
+
+def test_refuse_omitted_morison(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.input_schemas import MorisonElementSpec
+    spec = _multibody_spec()
+    spec.bodies[0].morison_elements.append(
+        MorisonElementSpec(name="member", position=[0, 0, -12], length=10, diameter=1)
+    )
+    with pytest.raises(ValueError, match="morison_elements"):
+        OrcaWaveBackend().generate_single(spec, tmp_path)
+
+
+def test_refuse_unknown_origin(tmp_path):
+    spec = _ship_spec()
+    spec.vessel.inertia.inertia_tensor_origin = "center_of_mass"
+    with pytest.raises(ValueError, match="inertia_tensor_origin"):
+        OrcaWaveBackend().generate_single(spec, tmp_path)
+
+
+def test_mixed_case_restraints(tmp_path):
+    spec = _ship_spec()
+    spec.vessel.fixed_dofs = ["Heave", "ROLL"]
+    body = _load_orcawave_yml(OrcaWaveBackend().generate_single(spec, tmp_path))["Bodies"][0]
+    assert body["BodyFixedDOFz"] is body["BodyFixedDOFRx"] is True
+    spec.vessel.fixed_dofs = ["unknown"]
+    with pytest.raises(ValueError, match="fixed_dofs"):
+        OrcaWaveBackend().generate_single(spec, tmp_path)
+
+
+def test_control_mesh_does_not_remove_irregular_frequencies(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+        ControlSurfaceSpec, IrregularFrequencyMethod,
+    )
+    spec = _ship_spec()
+    spec.vessel.control_surface = ControlSurfaceSpec(type="mesh", mesh_file="control.gdf")
+    spec.solver_options.irregular_frequency_method = IrregularFrequencyMethod.CONTROL_SURFACE
+    with pytest.raises(ValueError, match="control_surface"):
+        OrcaWaveBackend().generate_single(spec, tmp_path)
+
+
+@pytest.mark.parametrize("values", [[], [5, 0], [5, -3], [5, float("nan")]])
+def test_bad_periods_refused(tmp_path, values):
+    spec = _ship_spec()
+    spec.frequencies = spec.frequencies.model_validate({"input_type": "period", "values": values})
+    with pytest.raises(ValueError, match="period"):
+        OrcaWaveBackend().generate_single(spec, tmp_path)

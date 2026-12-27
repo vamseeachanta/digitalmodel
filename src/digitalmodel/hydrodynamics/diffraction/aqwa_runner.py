@@ -732,7 +732,7 @@ class AQWARunner:
             )
             sources.append((body.vessel.name, mesh_source))
 
-        names = _DestinationNames()
+        names = _DestinationNames(output_dir, {path.resolve() for _, path in sources})
         # Reserve the names of sources already in the output directory first.
         for _, source in sources:
             source_resolved = source.resolve()

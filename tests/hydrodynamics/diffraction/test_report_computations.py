@@ -919,3 +919,16 @@ class TestGenerateExecutiveWarnings:
         assert isinstance(warnings, list)
         for w in warnings:
             assert isinstance(w, str)
+
+
+@pytest.mark.parametrize("axis, key", [(3, "gm_transverse"), (4, "gm_longitudinal")])
+def test_free_heave_stability(axis, key):
+    # 40 x 6 x 3 m box with CG at waterline and 3 m flotation offset.
+    # GM = B²/(12 T) - T/2 = -0.5 m, unchanged by reference offset.
+    hs = _make_hydrostatic()
+    hs.volume = 720
+    c = hs.restoring_matrix
+    c[2][2] = RHO * G * 240
+    c[2][axis] = c[axis][2] = 3 * c[2][2]
+    c[axis][axis] = 2.5 * RHO * G * 720
+    assert compute_stability(hs)[key] == pytest.approx(-0.5)

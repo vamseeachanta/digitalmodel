@@ -75,9 +75,8 @@ class TestIrregularFrequencyMethod:
             "mesh_file": "cs.gdf",
         }
         spec = DiffractionSpec.model_validate(data)
-        text = _render_text(spec, tmp_path)
-        assert "BodyAddInteriorSurfacePanels: No" in text
-        assert "BodyControlSurfaceMeshFileName: cs.gdf" in text
+        with pytest.raises(ValueError, match="control_surface"):
+            _render_text(spec, tmp_path)
 
     def test_control_surface_method_without_mesh_fails(self):
         with pytest.raises(ValueError, match="control surface on every body"):

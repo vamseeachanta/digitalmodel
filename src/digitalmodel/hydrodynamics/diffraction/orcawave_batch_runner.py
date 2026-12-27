@@ -141,6 +141,9 @@ class OrcaWaveBatchRunner:
 
     def run(self) -> OrcaWaveBatchReport:
         start = datetime.now()
+        destinations = [self._output_dir(job).resolve() for job in self._config.jobs]
+        if len(set(destinations)) != len(destinations):
+            raise ValueError("Duplicate batch output directory")
         if self._config.execution_mode == ExecutionMode.PARALLEL:
             job_results = self._run_parallel()
         else:
@@ -168,15 +171,16 @@ class OrcaWaveBatchRunner:
 
     # ----- single job processing -----
 
+    def _output_dir(self, job: BatchJobConfig) -> Path:
+        return Path(job.output_dir or self._config.base_output_dir / (job.job_name or job.spec_path.stem))
+
     def _process_single_job(self, job: BatchJobConfig) -> BatchJobResult:
         job_start = time.monotonic()
         job_name = job.job_name or job.spec_path.stem
 
-        output_dir = job.output_dir or (self._config.base_output_dir / job_name)
-        output_dir = Path(output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
-
+        output_dir = self._output_dir(job)
         try:
+            output_dir.mkdir(parents=True, exist_ok=True)
             spec = DiffractionSpec.from_yaml(job.spec_path)
         except Exception as exc:
             return BatchJobResult(
@@ -186,8 +190,13 @@ class OrcaWaveBatchRunner:
                 error_message=f"Failed to load spec: {exc}",
             )
 
-        # Run solver
-        run_result = self._run_solver(spec, job, output_dir)
+        try:
+            run_result = self._run_solver(spec, job, output_dir)
+        except Exception as exc:
+            return BatchJobResult(
+                job_name=job_name, status="error", error_message=str(exc),
+                execution_time=time.monotonic() - job_start,
+            )
 
         # Dry-run shortcut
         if job.dry_run or run_result.status == RunStatus.DRY_RUN:

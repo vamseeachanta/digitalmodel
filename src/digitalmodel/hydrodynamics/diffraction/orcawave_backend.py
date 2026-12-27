@@ -191,6 +191,7 @@ def _periods_from_spec(
     spec: DiffractionSpec, *, high_precision: bool = False
 ) -> list[float]:
     """Get sorted period list from spec, converting from freq if needed."""
+    freqs_rad_s = spec.frequencies.to_frequencies_rad_s()
     if spec.frequencies.input_type == FrequencyInputType.PERIOD:
         if spec.frequencies.values is not None:
             periods = [float(v) for v in spec.frequencies.values]
@@ -208,10 +209,11 @@ def _periods_from_spec(
                     )
                 ]
     else:
-        freqs_rad_s = spec.frequencies.to_frequencies_rad_s()
         periods = [rad_per_s_to_period_s(float(w)) for w in freqs_rad_s if w > 0]
 
     periods = sorted(periods if high_precision else (round(t, 4) for t in periods))
+    if not periods or any(not math.isfinite(t) or t <= 0 for t in periods):
+        raise ValueError("Expected nonempty finite positive periods")
     return periods
 
 
@@ -345,10 +347,7 @@ def _build_body_dict(
     body["BodyMeshLengthUnits"] = geom.length_units
     body["BodyMeshSymmetry"] = mesh_sym
 
-    # Interior surface panels (for irregular frequency removal). The 3-way
-    # method (#501): interior_panels keeps today's emission; none and
-    # control_surface emit No (the control surface itself is emitted below
-    # from the body's control_surface spec).
+    # Only interior free-surface panels provide irregular frequency removal.
     irreg_method = spec.solver_options.irregular_frequency_method
     add_interior = irreg_method is IrregularFrequencyMethod.INTERIOR_PANELS
     body["BodyAddInteriorSurfacePanels"] = _bool_to_yn(add_interior)
@@ -423,9 +422,9 @@ def _build_body_dict(
             "centre_of_mass": "Centre of mass",
         }
         origin = getattr(inertia, "inertia_tensor_origin", "body_origin")
-        body["BodyInertiaTensorOriginType"] = _TENSOR_ORIGIN_MAP.get(
-            origin, "Body origin"
-        )
+        if origin not in _TENSOR_ORIGIN_MAP:
+            raise ValueError(f"Unknown inertia_tensor_origin {origin!r}")
+        body["BodyInertiaTensorOriginType"] = _TENSOR_ORIGIN_MAP[origin]
 
     # External stiffness matrix
     stiffness_key = (
@@ -470,7 +469,9 @@ def _build_body_dict(
     body["BodyIncreaseRollDampingToTarget"] = "No"
 
     # Fixed DOFs
-    fixed = set(vessel.fixed_dofs or [])
+    fixed = {name.strip().lower() for name in vessel.fixed_dofs or []}
+    if unknown := fixed - _DOF_MAP.keys():
+        raise ValueError(f"Unknown fixed_dofs {sorted(unknown)}")
     for dof_name, field_name in _DOF_MAP.items():
         body[field_name] = _bool_to_yn(dof_name in fixed)
 
@@ -675,6 +676,11 @@ def _build_solver_section(spec: DiffractionSpec) -> dict[str, Any]:
     }
 
 
+def _protect_source(spec: DiffractionSpec, dest: Path) -> None:
+    if spec._source_path is not None and dest.exists() and dest.samefile(spec._source_path):
+        raise ValueError("OrcaWave deck would overwrite its source specification")
+
+
 def _check_supported_solver_options(spec: DiffractionSpec) -> None:
     """Reject spec options the generated OrcaWave input cannot honor.
 
@@ -683,6 +689,10 @@ def _check_supported_solver_options(spec: DiffractionSpec) -> None:
     value would be silently ignored by the solver. Fail loud instead of
     generating an input that silently ignores the user's setting (#324).
     """
+    if any(body.morison_elements for body in spec.get_bodies()):
+        raise ValueError("OrcaWave backend cannot emit morison_elements")
+    if spec.solver_options.irregular_frequency_method == IrregularFrequencyMethod.CONTROL_SURFACE:
+        raise ValueError("control_surface cannot establish irregular frequency removal")
     precision = spec.solver_options.precision
     precision_value = getattr(precision, "value", str(precision))
     if precision_value != "double":
@@ -924,6 +934,7 @@ class OrcaWaveBackend:
         # Determine filename
         name = self._analysis_name(spec)
         output_path = output_dir / f"{name}.yml"
+        _protect_source(spec, output_path)
         write_matrix_provenance(spec, output_dir, "orcawave")
         return _write_yml(data, output_path)
 
@@ -966,6 +977,8 @@ class OrcaWaveBackend:
             ("08_outputs.yml", _build_outputs_section(spec)),
         ]
 
+        for filename in ["master.yml", *(name for name, _ in sections)]:
+            _protect_source(spec, output_dir / filename)
         for filename, section_data in sections:
             _write_yml(section_data, output_dir / filename)
 

@@ -458,3 +458,25 @@ class TestExplicitInertia:
         with pytest.raises(ValueError, match="estimate_inertia=True"):
             list(generate(space, catalog, tmp_path))
         assert list(tmp_path.iterdir()) == []
+
+
+def test_estimated_radii_about_cg(tmp_path):
+    spec = generate_diffraction_spec(_make_barge_profile(draft=4, cb=1), tmp_path, _estimating_config())
+    inertia = spec.vessel.inertia
+    assert inertia.inertia_tensor_origin == "centre_of_mass"
+    assert inertia.mass / 1000 * inertia.radii_of_gyration[1] ** 2 == pytest.approx(5125000)
+
+
+def test_failed_regeneration_preserves_pair(tmp_path):
+    path = generate_spec_yaml(_make_barge_profile(), tmp_path, _estimating_config())
+    mesh = tmp_path / "test_barge.gdf"
+    before = mesh.read_bytes(), path.read_bytes()
+    with pytest.raises(ValueError):
+        generate_spec_yaml(_make_barge_profile(length=120), tmp_path, _estimating_config(water_depth=-5))
+    assert (mesh.read_bytes(), path.read_bytes()) == before
+
+
+@pytest.mark.parametrize("mass", [True, float("inf")])
+def test_strict_mass_override(mass):
+    with pytest.raises(ValueError):
+        SpecGeneratorConfig(mass_override=mass)

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterator, NamedTuple
 
@@ -161,16 +162,22 @@ class _DestinationNames:
     references to the same source reuse their name.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, output_dir: Path, sources: set[Path]) -> None:
+        self._output_dir = output_dir
+        self._sources = sources
         self._claimed: dict[str, Path] = {}
 
     def claim(self, base_name: str, source_resolved: Path) -> str:
         candidate = base_name
         counter = 2
         while True:
-            previous = self._claimed.get(candidate)
-            if previous is None or previous == source_resolved:
-                self._claimed[candidate] = source_resolved
+            key = candidate.casefold()
+            previous = self._claimed.get(key)
+            dest = (self._output_dir / candidate).resolve()
+            if (dest not in self._sources or dest == source_resolved) and (
+                previous is None or previous == source_resolved
+            ):
+                self._claimed[key] = source_resolved
                 return candidate
             stem = Path(base_name).stem
             suffix = Path(base_name).suffix
@@ -241,7 +248,7 @@ def package_spec_meshes(
     carries them).
 
     If packaging raises, the conversion staging folder
-    ``_mesh_convert_tmp`` is kept with any partial output, a
+    ``_mesh_convert_tmp_*`` is kept with any partial output, a
     ``mesh_packaging_failed.json`` marker (exception type, message, meshes
     packaged before the failure) is written into it, and the original
     exception is re-raised. On success the staging folder is removed.
@@ -283,8 +290,12 @@ def package_spec_meshes(
     packaged: list[Path] = []
     provenance: list[dict[str, Any]] = []
     gate_results: list[Any] = []
-    dest_names = _DestinationNames()
-    convert_dir = output_dir / "_mesh_convert_tmp"
+    sources = {
+        resolve_mesh_path(slot.mesh_file, spec_dir).resolve()
+        for slot in _iter_mesh_slots(spec)
+    }
+    dest_names = _DestinationNames(output_dir, sources)
+    convert_dir = None
 
     try:
         for slot in _iter_mesh_slots(packaged_spec):
@@ -307,7 +318,8 @@ def package_spec_meshes(
                 # Convert into a staging dir, then move to the (collision-free)
                 # final name: converting straight into output_dir could clobber
                 # an already-packaged mesh with the same stem (#606).
-                convert_dir.mkdir(parents=True, exist_ok=True)
+                if convert_dir is None:
+                    convert_dir = Path(tempfile.mkdtemp(prefix="_mesh_convert_tmp_", dir=output_dir))
                 converted = pipeline.prepare_for_solver(
                     source, solver, convert_dir
                 )
@@ -345,10 +357,11 @@ def package_spec_meshes(
     except BaseException as exc:
         # Keep the staging folder as evidence of the failed conversion
         # (#2124): mark it failed and re-raise the original exception.
-        if convert_dir.is_dir():
+        if convert_dir is not None and convert_dir.is_dir():
             _mark_failed(convert_dir, exc, packaged)
         raise
-    shutil.rmtree(convert_dir, ignore_errors=True)
+    if convert_dir is not None:
+        shutil.rmtree(convert_dir, ignore_errors=True)
 
     if provenance:
         (output_dir / PROVENANCE_FILENAME).write_text(

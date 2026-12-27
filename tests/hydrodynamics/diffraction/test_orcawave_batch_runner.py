@@ -438,3 +438,22 @@ class TestExtractionPath:
         report = runner._build_report([result], datetime.now())
         assert report.failed == 0
         assert report.successful == 1
+
+
+def test_batch_refuses_shared_destinations(tmp_path, ship_raos_spec_path):
+    job = BatchJobConfig(spec_path=ship_raos_spec_path, dry_run=True)
+    config = OrcaWaveBatchConfig(jobs=[job, job], base_output_dir=tmp_path)
+    with pytest.raises(ValueError, match="Duplicate"):
+        OrcaWaveBatchRunner(config).run()
+    assert not list(tmp_path.iterdir())
+
+
+def test_mesh_error_isolated(tmp_path, ship_raos_spec_path):
+    bad = tmp_path / "bad.yml"
+    data = yaml.safe_load(ship_raos_spec_path.read_text())
+    data["vessel"]["geometry"]["mesh_file"] = "empty.gdf"
+    (tmp_path / "empty.gdf").touch()
+    bad.write_text(yaml.safe_dump(data))
+    jobs = [BatchJobConfig(spec_path=p, dry_run=True) for p in (bad, ship_raos_spec_path)]
+    config = OrcaWaveBatchConfig(jobs=jobs, base_output_dir=tmp_path / "batch")
+    assert [j.status for j in OrcaWaveBatchRunner(config).run().job_results] == ["error", "dry_run"]

@@ -426,3 +426,18 @@ def test_committed_unit_box_hydrostatics_are_physical():
     assert r.waterplane_area > 0.0
     k33 = rho * g * r.waterplane_area
     assert k33 == pytest.approx(10051.81625, rel=1e-9)
+
+
+def test_dat_padding_is_not_a_corner():
+    from digitalmodel.hydrodynamics.diffraction.mesh_orientation import panel_vector_areas
+    vertices = np.array([[0, 0, -1], [1, 0, -1], [1, 1, -1], [0, 1, -1]])
+    areas, _ = panel_vector_areas(vertices, [[0, 2, 1, -1], [0, 3, 2, -1]])
+    np.testing.assert_allclose(areas, [[0, 0, -0.5]] * 2)
+
+
+def test_collinear_wetted_panel_refused():
+    from types import SimpleNamespace
+    mesh = SimpleNamespace(vertices=[[0, 0, -1], [0, 0, -0.5], [0, 0, 0]],
+                           panels=[[0, 1, 2, 2]])
+    with pytest.raises(UnreliableOrientation, match="zero-area"):
+        orientation_report(mesh)

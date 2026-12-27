@@ -519,3 +519,32 @@ class TestValidateDiffractionResults:
         assert any(
             "surge" in i.lower() for i in report["consistency"]
         )
+
+
+@pytest.mark.parametrize("field", ["added_mass", "damping", "raos"])
+def test_frequency_units_survive_loading(mock_diffraction_results, field):
+    from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+    data = mock_diffraction_results.to_dict()
+    part = data[field] if field != "raos" else data["raos"]["raos"]["heave"]
+    part["frequencies"]["unit"] = "Hz"
+    with pytest.raises(ValueError, match="rad/s"):
+        DiffractionResults.from_dict(data)
+
+
+@pytest.mark.parametrize("bad", [True, "1.0"])
+def test_reject_non_numeric_response(mock_diffraction_results, bad):
+    from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+    data = mock_diffraction_results.to_dict()
+    data["raos"]["raos"]["heave"]["magnitude"][0][0] = bad
+    with pytest.raises(ValueError, match="numeric"):
+        DiffractionResults.from_dict(data)
+
+
+@pytest.mark.parametrize("field", [None, "raos", "added_mass", "damping"])
+@pytest.mark.parametrize("depth", [-2, 0, True])
+def test_invalid_depth_in_loader(mock_diffraction_results, field, depth):
+    from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+    data = mock_diffraction_results.to_dict()
+    (data[field] if field else data)["water_depth"] = depth
+    with pytest.raises(ValueError, match="water depth"):
+        DiffractionResults.from_dict(data)

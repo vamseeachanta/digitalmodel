@@ -39,6 +39,7 @@ class TestRunDoctorCombinedInstall:
         (root / "11.6").mkdir(parents=True)
         (root / "11.6" / "OrcaWave.exe").touch()
         (root / "11.6" / "OrcaWave64.exe").touch()
+        (root / "11.6" / "OrcaWave64.exe").chmod(0o755)
         monkeypatch.setattr(
             orcawave_runner, "_COMBINED_INSTALL_ROOTS", [root], raising=False
         )
@@ -78,6 +79,7 @@ class TestRunDoctorUnlicensedHost:
     def test_orcawave_path_env_reported(self, tmp_path, monkeypatch):
         exe = tmp_path / "orcawave"
         exe.write_text("")
+        exe.chmod(0o755)
         monkeypatch.setenv("ORCAWAVE_PATH", str(exe))
         checks, capability = run_doctor(output_dir=tmp_path)
         env = _by_name(checks, "ORCAWAVE_PATH")
@@ -140,3 +142,10 @@ class TestCliExitPolicy:
         )
         assert result.exit_code == 1
         assert "Hard failures" in result.output
+
+
+def test_directory_is_not_a_solver(tmp_path, monkeypatch):
+    monkeypatch.setattr(orcawave_doctor, "_orcfxapi_info", lambda: (False, "missing"))
+    checks, capability = run_doctor(executable=tmp_path)
+    assert _by_name(checks, "Explicit executable").status == "FAIL"
+    assert capability == "dry-run-only"

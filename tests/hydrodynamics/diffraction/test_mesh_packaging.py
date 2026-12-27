@@ -401,7 +401,7 @@ class TestConversionFailureKeepsEvidence:
             )
 
         assert caught.value is boom
-        staging = out / "_mesh_convert_tmp"
+        staging, = out.glob("_mesh_convert_tmp_*")
         assert (staging / "hull.gdf").read_text() == "partial"
         marker = json.loads((staging / mesh_packaging.FAILED_MARKER).read_text())
         assert marker["status"] == "failed"
@@ -447,4 +447,21 @@ class TestConversionFailureKeepsEvidence:
         )
         assert [p.name for p in packaged] == ["hull.gdf"]
         assert (out / "hull.gdf").read_text() == "converted"
-        assert not (out / "_mesh_convert_tmp").exists()
+        assert not list(out.glob("_mesh_convert_tmp*"))
+
+
+@pytest.mark.parametrize("first,second", [
+    ("a/hull.gdf", "out/hull.gdf"),
+    ("a/Hull.gdf", "b/hull.gdf"),
+    ("out/_mesh_convert_tmp/source.gdf", "b/hull.gdf"),
+])
+def test_package_preserves_sources(tmp_path, first, second):
+    sources = [tmp_path / first, tmp_path / second]
+    for index, path in enumerate(sources, 1):
+        path.parent.mkdir(parents=True)
+        path.write_text(str(index))
+    spec = DiffractionSpec.model_validate(_multibody_spec_data(first, second))
+    _, paths, _ = package_spec_meshes(spec, tmp_path / "out", tmp_path, quality_gates=False)
+    assert [p.read_text() for p in sources] == ["1", "2"]
+    assert [p.read_text() for p in paths] == ["1", "2"]
+    assert len({p.name.casefold() for p in paths}) == 2

@@ -195,6 +195,8 @@ class OutputValidator:
             n_bad = int(np.count_nonzero(~np.isfinite(phase)))
             if n_bad:
                 errors.append(f"{dof.name}: {n_bad} non-finite RAO phase values")
+            if np.any(mag < 0):
+                errors.append(f"{dof.name}: negative RAO magnitude")
             if np.all(mag == 0.0):
                 all_zero_dofs.append(dof.name)
         if len(all_zero_dofs) == len(DOF):
@@ -208,6 +210,9 @@ class OutputValidator:
             if not matrices:
                 errors.append(f"{label}: no coefficient matrices")
                 continue
+            limit = getattr(mset, "infinite_frequency", None)
+            if limit is not None:
+                matrices.append(limit)
             sources = sorted({str(m.source) for m in matrices})
             if "placeholder" in sources:
                 errors.append(
@@ -220,7 +225,7 @@ class OutputValidator:
             n_bad = int(np.count_nonzero(~np.isfinite(stack)))
             if n_bad:
                 errors.append(f"{label}: {n_bad} non-finite coefficient values")
-            diag = np.diagonal(stack, axis1=-2, axis2=-1)
+            diag = np.diagonal(stack[:len(mset.matrices)], axis1=-2, axis2=-1)
             if diag.size and np.all(diag == 0.0):
                 errors.append(
                     f"{label}: every diagonal coefficient is zero at every "

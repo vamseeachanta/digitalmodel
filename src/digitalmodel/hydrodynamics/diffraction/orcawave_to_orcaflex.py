@@ -130,12 +130,15 @@ def rao_data_to_diffraction_results(
         max_heading=float(np.max(rao.directions)),
     )
 
+    rotation_unit = source.rotation_unit if source is not None else rao.rotation_unit
+    if rotation_unit not in (None, "deg/m", "rad/m"):
+        raise ValueError(f"Unsupported rotation unit {rotation_unit!r}")
     dof_list = [DOF.SURGE, DOF.SWAY, DOF.HEAVE, DOF.ROLL, DOF.PITCH, DOF.YAW]
     components: dict[DOF, RAOComponent] = {}
     for i, dof in enumerate(dof_list):
         unit = "m/m" if i < 3 else "deg/m"
         magnitude = rao.amplitudes[:, :, i]
-        if i >= 3 and source is not None and source.rotation_unit == "rad/m":
+        if i >= 3 and rotation_unit == "rad/m":
             magnitude = radians_to_degrees(magnitude)
         components[dof] = RAOComponent(
             dof=dof,
@@ -167,7 +170,9 @@ def rao_data_to_diffraction_results(
         # The same mass factor applies to every block, including te/s → N.s/m.
         mass, damping = coeffs.added_mass, coeffs.damping
         infinite_mass = coeffs.infinite_added_mass
-        if coeffs.mass_unit == "te":
+        if coeffs.mass_unit not in ("kg", "te", "t"):
+            raise ValueError(f"Unsupported mass unit {coeffs.mass_unit!r}")
+        if coeffs.mass_unit in ("te", "t"):
             mass, damping = tonnes_to_kg(mass), tonnes_to_kg(damping)
             if infinite_mass is not None:
                 infinite_mass = tonnes_to_kg(infinite_mass)

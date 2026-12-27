@@ -299,3 +299,10 @@ def test_buoyancy_not_evaluated_for_an_open_hull(unit_box, tmp_path):
     buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
     assert buoyancy["status"] == "NOT_EVALUATED"
     assert "volume_m3" not in buoyancy
+
+
+def test_principal_moments_must_form_triangle(row):
+    # 1025 * 0.4² = 164 kg m² exceeds 2 * 1025 * 0.2² = 82 kg m².
+    row.update(mass_kg=1025, radii_of_gyration_m=[0.2, 0.2, 0.4])
+    with pytest.raises(ValueError, match="triangle"):
+        BenchmarkInput.model_validate(row)

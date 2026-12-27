@@ -473,6 +473,7 @@ class OrcaWaveRunner:
         output_dir.mkdir(parents=True, exist_ok=True)
         output_dir = output_dir.resolve()
 
+        self._body_count = len(spec.get_bodies())
         spec_name = self._derive_spec_name(spec)
         spec_dir = Path(spec_path).parent if spec_path else None
 
@@ -551,6 +552,13 @@ class OrcaWaveRunner:
                 "set use_api=False to run it",
             )
 
+        if api and self._body_count > 1:
+            self._result.status = RunStatus.FAILED
+            self._result.error_message = "OrcFxAPI result extraction supports only a single body"
+            self._result.failure_kind = "solver_error"
+            self._mark_validation_skipped(self._result.error_message)
+            return self._result
+
         # Try OrcFxAPI Python binding first
         if api:
             return self._execute_via_api(start)
@@ -577,6 +585,10 @@ class OrcaWaveRunner:
                 return self._refuse_launch(start, str(exc))
             self._result.launch_packet = observed.to_dict()
 
+        # A GUI launch can exit successfully without calculating. Batch
+        # drivers must leave a new, nonempty results file beside the deck.
+        results_file = self._result.input_file.with_suffix(".owr")
+        previous = results_file.stat() if results_file.is_file() else None
         self._result.status = RunStatus.RUNNING
         return_code, stdout, stderr = self._invoke_solver(
             executable=exe,
@@ -595,12 +607,19 @@ class OrcaWaveRunner:
         # #7050: a licence denial is its own failure kind and outranks the
         # exit code, so a denial reported with exit code 0 still fails closed.
         licence_error = self._detect_licence_failure(stdout, stderr)
-        if licence_error is None and return_code == 0:
+        current = results_file.stat() if results_file.is_file() else None
+        fresh = current is not None and current.st_size > 0 and (
+            previous is None or current.st_mtime_ns != previous.st_mtime_ns
+            or current.st_ino != previous.st_ino
+        )
+        if licence_error is None and return_code == 0 and fresh:
+            self._result.owr_path = results_file
             self._result.status = RunStatus.COMPLETED
         else:
             self._result.status = RunStatus.FAILED
             self._result.error_message = (
-                licence_error or stderr or f"Exit code {return_code}"
+                licence_error or ("No fresh .owr results. Use OrcFxAPI Calculate or a batch driver."
+                                  if return_code == 0 else stderr or f"Exit code {return_code}")
             )
             self._result.failure_kind = (
                 "license" if licence_error else "solver_error"
@@ -836,11 +855,11 @@ class OrcaWaveRunner:
         attribute is missing or empty, which triggers the .owr fallback.
         """
         freqs = np.asarray(diffraction.frequencies, dtype=float)
-        np.asarray(diffraction.headings, dtype=float)
+        headings = np.asarray(diffraction.headings, dtype=float)
         am = np.asarray(diffraction.addedMass, dtype=float)
-        np.asarray(diffraction.damping, dtype=float)
-        np.asarray(diffraction.displacementRAOs)
-        if freqs.size == 0 or am.size == 0:
+        damping = np.asarray(diffraction.damping, dtype=float)
+        raos = np.asarray(diffraction.displacementRAOs)
+        if any(a.size == 0 for a in (freqs, headings, am, damping, raos)):
             raise ValueError("Live OrcFxAPI result arrays are empty")
 
     def _build_results_from_object(
@@ -858,6 +877,8 @@ class OrcaWaveRunner:
         freq_rad_s = freq_rad_s[sort_idx]
         headings = np.asarray(diffraction.headings, dtype=float)
 
+        if not np.isfinite(headings).all():
+            raise ValueError("Nonfinite OrcaWave headings")
         n_freq = freq_rad_s.size
         n_head = headings.size
 
@@ -883,7 +904,7 @@ class OrcaWaveRunner:
         rao_components: dict[str, RAOComponent] = {}
         for i, dof in enumerate(DOF):
             mag = np.abs(raw_raos[:, :, i])
-            phase = np.angle(raw_raos[:, :, i], deg=True)
+            phase = -np.angle(raw_raos[:, :, i], deg=True)
             if dof in rotation_dofs:
                 # OrcFxAPI rotation RAOs are rad/m; schema expects deg/m.
                 mag = np.asarray(radians_to_degrees(mag), dtype=float)
@@ -999,7 +1020,7 @@ class OrcaWaveRunner:
             # entire matrix by 1000; metre and radian factors stay unchanged.
             # Multiply out of place to preserve the native result array.
             restoring = np.asarray(hs["restoringMatrix"], dtype=float) * 1000.0
-            return HydrostaticResults(
+            hydro = HydrostaticResults(
                 vessel_name=vessel_name,
                 displacement_volume=float(hs["volume"]),
                 mass=tonnes_to_kg(float(hs["mass"])),
@@ -1012,6 +1033,11 @@ class OrcaWaveRunner:
             )
         except Exception:  # noqa: BLE001 - hydrostatics are optional
             return None
+        for value in (hydro.displacement_volume, hydro.mass, hydro.centre_of_gravity,
+                      hydro.centre_of_buoyancy, hydro.waterplane_area, hydro.stiffness_matrix):
+            if not np.isfinite(value).all():
+                raise ValueError("Nonfinite OrcaWave hydrostatics")
+        return hydro
 
     @staticmethod
     def _spec_water_depth(spec: DiffractionSpec) -> float:

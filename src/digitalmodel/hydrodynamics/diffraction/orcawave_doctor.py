@@ -111,13 +111,15 @@ def run_doctor(
         checks.append(DoctorCheck("ORCAWAVE_PATH", "WARN", "not set"))
 
     detected = _detect_executable(executable)
+    if detected and not (detected.is_file() and os.access(detected, os.X_OK)):
+        detected = None
     if executable is not None:
         checks.append(
             DoctorCheck(
                 "Explicit executable",
                 "PASS" if detected else "FAIL",
                 f"'{executable}'"
-                + ("" if detected else " does not exist"),
+                + ("" if detected else " is not an executable file"),
             )
         )
     else:

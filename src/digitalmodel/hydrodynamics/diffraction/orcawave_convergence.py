@@ -97,7 +97,10 @@ def compare_study(output: Path):
         raw = json.loads(path.read_text(encoding="utf-8"))
         result = DiffractionResults.from_dict(raw)
         freq = result.raos.surge.frequencies.values
-        deck_freq = 2 * np.pi / np.asarray(record["periods"])
+        periods = sorted(round(2 * np.pi / w, 4) for w in case.frequencies)
+        if record["periods"] != periods:
+            raise ValueError(f"{directory} periods differ from planned grid")
+        deck_freq = 2 * np.pi / np.asarray(periods)
         if (
             result.vessel_name != manifest["vessel"]
             or require_water_depth(result.water_depth)

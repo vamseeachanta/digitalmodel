@@ -231,6 +231,9 @@ class MeshPipeline:
         # Load the mesh
         mesh = self.load(mesh_path)
 
+        if target_ext == ".dat" and mesh.symmetry_plane:
+            raise ValueError("DAT cannot preserve symmetry. Supply the full mesh.")
+
         # Write in target format
         output_path = output_dir / f"{mesh_path.stem}{target_ext}"
         logger.info(

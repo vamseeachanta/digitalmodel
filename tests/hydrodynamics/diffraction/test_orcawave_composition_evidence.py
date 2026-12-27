@@ -121,3 +121,14 @@ def test_one_panel_on_the_edge_counts():
     out = orcawave_body_domain(_yml(), _gdf(), 'box.gdf')
     assert out['stated_panels'] == 1 and out['cells'] == [[0, 1, 2, 3]]
     assert out['generated'] == [] and out['unit'] == 'm'
+
+
+def test_position_requires_clipping():
+    rows = ["1 0 -1", "1 1 -1", "1 1 0", "1 0 0"]
+    with pytest.raises(ValueError, match="clipping"):
+        orcawave_body_domain(_yml(position="[0, 0, 0.5]"), _gdf(rows=rows), "box.gdf")
+
+
+def test_warp_requires_solver_projection():
+    with pytest.raises(ValueError, match="Nonplanar"):
+        orcawave_body_domain(_yml(), _gdf(rows=[*PANEL[:3], "2 0 -0.8"]), "box.gdf")

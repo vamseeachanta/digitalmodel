@@ -110,6 +110,8 @@ class FrequencyData:
 
     def __post_init__(self):
         """Validate and compute derived quantities"""
+        if self.unit != Unit.FREQUENCY.value:
+            raise ValueError("Expected frequency unit rad/s")
         if self.values is not None:
             self.count = len(self.values)
             self.min_freq = float(np.min(self.values))
@@ -213,7 +215,7 @@ class RAOSet:
         return cls(
             vessel_name=d['vessel_name'],
             analysis_tool=d['analysis_tool'],
-            water_depth=float(d['water_depth']),
+            water_depth=require_water_depth(d['water_depth']),
             created_date=d.get('created_date', ''),
             source_file=d.get('source_file'),
             notes=d.get('notes'),
@@ -400,7 +402,7 @@ class HydrostaticResults:
             centre_of_gravity=list(d['centre_of_gravity']),
             centre_of_buoyancy=list(d['centre_of_buoyancy']),
             waterplane_area=float(d['waterplane_area']),
-            stiffness_matrix=np.asarray(d['stiffness_matrix'], dtype=float),
+            stiffness_matrix=_numeric_samples(d['stiffness_matrix']),
         )
 
 
@@ -462,7 +464,7 @@ class DiffractionResults:
         return cls(
             vessel_name=d['vessel_name'],
             analysis_tool=d['analysis_tool'],
-            water_depth=float(d['water_depth']),
+            water_depth=require_water_depth(d['water_depth']),
             raos=RAOSet.from_dict(d['raos']),
             added_mass=AddedMassSet.from_dict(d['added_mass']),
             damping=DampingSet.from_dict(d['damping']),
@@ -479,8 +481,16 @@ class DiffractionResults:
 
 # from_dict reconstruction helpers (reverse of the to_dict() serializers above) --
 
+def _numeric_samples(values) -> np.ndarray:
+    # Inspect before NumPy promotes mixed Boolean and numeric JSON lists.
+    samples = np.asarray(values, dtype=object)
+    if any(type(v) not in (float, int) for v in samples.flat):
+        raise ValueError("Expected numeric samples")
+    return samples.astype(float)
+
+
 def _frequency_from_dict(d: Dict) -> "FrequencyData":
-    values = np.asarray(d['values'], dtype=float)
+    values = _numeric_samples(d['values'])
     # __post_init__ recomputes count/min/max/periods from values.
     return FrequencyData(values=values, periods=None, count=0,
                          min_freq=0.0, max_freq=0.0,
@@ -488,7 +498,7 @@ def _frequency_from_dict(d: Dict) -> "FrequencyData":
 
 
 def _heading_from_dict(d: Dict) -> "HeadingData":
-    values = np.asarray(d['values'], dtype=float)
+    values = _numeric_samples(d['values'])
     return HeadingData(values=values, count=0, min_heading=0.0, max_heading=0.0,
                        unit=d.get('unit', Unit.HEADING.value))
 
@@ -496,8 +506,8 @@ def _heading_from_dict(d: Dict) -> "HeadingData":
 def _rao_component_from_dict(d: Dict) -> "RAOComponent":
     return RAOComponent(
         dof=DOF[d['dof']],
-        magnitude=np.asarray(d['magnitude'], dtype=float),
-        phase=np.asarray(d['phase'], dtype=float),
+        magnitude=_numeric_samples(d['magnitude']),
+        phase=_numeric_samples(d['phase']),
         frequencies=_frequency_from_dict(d['frequencies']),
         headings=_heading_from_dict(d['headings']),
         unit=d.get('unit', ''),  # Explicit declarations survive reconstruction.
@@ -506,7 +516,7 @@ def _rao_component_from_dict(d: Dict) -> "RAOComponent":
 
 def _matrix_from_dict(d: Dict) -> "HydrodynamicMatrix":
     return HydrodynamicMatrix(
-        matrix=np.asarray(d['matrix'], dtype=float),
+        matrix=_numeric_samples(d['matrix']),
         frequency=float(d['frequency']),
         matrix_type=d['matrix_type'],
         units=d.get('units', {}),
@@ -519,10 +529,9 @@ def _matrix_set_from_dict(cls, d: Dict):
     return cls(
         vessel_name=d['vessel_name'],
         analysis_tool=d['analysis_tool'],
-        water_depth=float(d['water_depth']),
+        water_depth=require_water_depth(d['water_depth']),
         matrices=[_matrix_from_dict(m) for m in d['matrices']],
-        frequencies=_frequency_from_dict(
-            {'values': d['frequencies']['values'], 'unit': Unit.FREQUENCY.value}),
+        frequencies=_frequency_from_dict(d['frequencies']),
         created_date=d.get('created_date', ''),
         source_file=d.get('source_file'),
         notes=d.get('notes'),

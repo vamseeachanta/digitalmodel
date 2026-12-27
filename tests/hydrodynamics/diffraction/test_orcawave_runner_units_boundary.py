@@ -151,3 +151,49 @@ class TestFrequencyHandlingUnchanged:
         # 0.10, 0.20, 0.30 Hz -> ascending rad/s
         assert np.all(np.diff(values) > 0)
         assert np.allclose(values, 2 * np.pi * np.array([0.10, 0.20, 0.30]))
+
+
+def test_imaginary_rao_is_negative_lag():
+    fake = _fake_diffraction()
+    fake.displacementRAOs[:] = 1j
+    results = _runner()._build_results_from_object(fake, [])
+    assert results.phase_convention == "orcina_lag"
+    assert results.raos.surge.phase[0, 0] == pytest.approx(-90)
+
+
+@pytest.mark.parametrize("field", ["headings", "mass", "restoringMatrix"])
+def test_nonfinite_solver_data(field):
+    fake = _fake_diffraction()
+    hs = dict(volume=100, mass=102.5, centreOfMass=[0]*3, centreOfBuoyancy=[0]*3,
+              Awp=100, restoringMatrix=np.eye(6))
+    fake.hydrostaticResults = [hs]
+    if field == "headings":
+        fake.headings[0] = np.nan
+    elif field == "mass":
+        hs[field] = np.nan
+    else:
+        hs[field][2, 2] = np.nan
+    runner = _runner()
+    del runner._extract_hydrostatics
+    with pytest.raises(ValueError, match="Nonfinite"):
+        runner._build_results_from_object(fake, [])
+
+
+def test_load_fixture_moment_per_amplitude():
+    from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import MockDataGenerator
+    generator = MockDataGenerator(frequencies=[np.pi / 7], headings=[90])
+    entry = generator.create_mock_vessel().VesselType.LoadRAOs[0]
+    assert abs(entry.LoadRAORoll) == pytest.approx(100 * 5)  # kN m/m
+
+
+def test_fixture_phase_wraps():
+    from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import MockDataGenerator
+    phase = MockDataGenerator().generate_rao_phase
+    assert phase("Roll", 1, -90) == pytest.approx(phase("Roll", 1, 270))
+
+
+@pytest.mark.parametrize("bad", [0, -1, np.nan, np.inf, True, np.bool_(False)])
+def test_invalid_fixture_frequency(bad):
+    from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import MockDataGenerator
+    with pytest.raises(ValueError, match="frequency"):
+        MockDataGenerator(frequencies=[bad], headings=[90]).create_mock_vessel()

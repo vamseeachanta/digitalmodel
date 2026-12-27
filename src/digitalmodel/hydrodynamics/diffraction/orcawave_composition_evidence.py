@@ -126,6 +126,16 @@ def orcawave_body_domain(yml_text, gdf_text, gdf_name):
         raise ValueError(f'GDF must hold {4 * neqn} vertex lines of three numbers')
     xyz = _numbers('GDF vertices', [f for r in rows for f in r.split()]).reshape(-1, 3)
 
+    # The evidence describes wetted, planar panels. Solver clipping and
+    # projection would change these nodes (OrcaWave, Mesh details).
+    if np.any(xyz[:, 2] + position[2] > 0):
+        raise ValueError('Positioned mesh requires waterline clipping')
+    panels = xyz.reshape(-1, 4, 3)
+    edges = panels[:, 1:] - panels[:, :1]
+    scale = np.max(np.linalg.norm(edges, axis=2), axis=1)
+    if np.any(np.abs(np.linalg.det(edges)) > 1e-10 * scale**3):
+        raise ValueError('Nonplanar panel requires solver projection or subdivision')
+
     copies, generated = [(xyz, False)], []
     for axis, plane in ((0, 'yz'), (1, 'xz')):
         if planes[axis]:

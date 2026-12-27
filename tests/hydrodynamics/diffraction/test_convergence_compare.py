@@ -309,6 +309,14 @@ def test_dry_run_and_compare_exported_cases(
         else:
             assert group["shared_coordinates"] == headings[:2]
 
+    # A stale period must be refused even if the original frequencies match.
+    manifest["cases"][0]["periods"][0] *= 2
+    (out / "study.json").write_text(json.dumps(manifest))
+    refused = runner.invoke(cli, ["compare-study", str(out)])
+    assert refused.exit_code != 0 and "periods" in refused.output
+    manifest["cases"][0]["periods"][0] /= 2
+    (out / "study.json").write_text(json.dumps(manifest))
+
     # a same-length but different frequency grid is refused
     target = out / manifest["cases"][0]["directory"] / "results.json"
     data = json.loads(target.read_text())

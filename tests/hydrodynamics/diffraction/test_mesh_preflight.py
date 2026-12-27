@@ -561,3 +561,32 @@ def test_aqwa_modular_uses_native_crlf(tmp_path):
         content = deck.read_bytes()
         assert b"\r\n" in content
         assert b"\n" not in content.replace(b"\r\n", b"")
+
+
+def test_reflection_preserves_fan_volume():
+    from types import SimpleNamespace
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.mesh_preflight import expand_sector
+    from digitalmodel.hydrodynamics.diffraction.mesh_orientation import _triangle_terms
+
+    mesh = expand_sector(SimpleNamespace(
+        vertices=np.array([[0, 0, -1], [0, 1, -1], [1, 1, -1.6], [1, 0, -1]]),
+        panels=np.array([[0, 1, 2, 3]]), symmetry_flags=(1, 0),
+    ))
+    areas, centres, _ = _triangle_terms(mesh.vertices, mesh.panels)
+    # Two square metres at mean fan depth (1 + 1 + 1.6)/3.
+    assert areas[:, 2] @ centres[:, 2] == pytest.approx(2.4)
+
+
+def test_dat_refuses_symmetry_loss(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+    box_spec(tmp_path, "yz", "1 0", partial=True)
+    with pytest.raises(ValueError, match="symmetry"):
+        MeshPipeline().prepare_for_solver(tmp_path / "box.gdf", "aqwa", tmp_path)
+
+
+def test_negative_sector_refused():
+    import numpy as np
+    from digitalmodel.hydrodynamics.diffraction.mesh_preflight import validate_symmetry
+    with pytest.raises(ValueError, match="positive"):
+        validate_symmetry((1, 0), "yz", np.array([[-1., 0., -1.], [0., 0., 0.]]))
