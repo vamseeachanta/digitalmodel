@@ -26,7 +26,7 @@ validation:
   passes: true
 provenance:
   basename: lifting_lug
-  code_version: 6416ae5a5
+  code_version: 9a56312af
   standards:
   - id: AISC-ASD
     edition: '1989'

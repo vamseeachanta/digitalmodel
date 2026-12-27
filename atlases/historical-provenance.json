@@ -14972,7 +14972,7 @@
     {
       "manifest": "atlases/lifting_lug/b8e3c3353a08/manifest.yaml",
       "workflow_id": "lifting-lug-design",
-      "recorded_code_version": "6416ae5a5",
+      "recorded_code_version": "9a56312af",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
       "content_fingerprint": "b8e3c3353a08b26a7a1fc99f6a2e0f8ca22e69a4c81e33248800044fb0cdc123",
@@ -15031,7 +15031,7 @@
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
       },
       "artifacts": {
-        "atlases/lifting_lug/b8e3c3353a08/manifest.yaml": "beb4d90eb2ca145164dc292e05d468b4561b5fd572bf3032c889006f2145a68c",
+        "atlases/lifting_lug/b8e3c3353a08/manifest.yaml": "62cf519abceb91a4b6af99147f55f13b8292cda8f8ded20e4465eff975fe4200",
         "atlases/lifting_lug/b8e3c3353a08/grid.parquet": "0ef63ad46606b5c20268e6520813816b3f1323d7a6e10691743360f804db92b2",
         "atlases/lifting_lug/b8e3c3353a08/surrogate.json": "68616d595d63800b298fc2b5f0e1af758acaf92397df3472634eb0850350eb25",
         "atlases/lifting_lug/b8e3c3353a08/validation.json": "06f39cd0388c08128a7fcf4c4b8ebace55c95cbd63d979fa3320eba83dfc6b24"
