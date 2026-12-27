@@ -240,7 +240,13 @@ def _environment(env: dict[str, Any], soil: dict[str, Any]) -> dict[str, Any]:
         out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
     raw: dict[str, Any] = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
     if "KinematicViscosity" in raw:
-        raw["KinematicViscosity"] = _number("kinematic_viscosity_m2_s", raw["KinematicViscosity"], positive)
+        raw["KinematicViscosity"] = _number(
+            "environment.kinematic_viscosity_m2_s", raw["KinematicViscosity"], positive)
+    if "ReynoldsNumberCalculation" in raw:
+        mode = raw["ReynoldsNumberCalculation"]
+        if not isinstance(mode, str) or mode not in ("Flow direction", "Cross flow"):
+            raise CaseSpecError(
+                "environment.reynolds_number_calculation: expected 'Flow direction' or 'Cross flow'")
     if "stream_order" in env.get("wave", {}):
         raw["WaveTrains"] = _stream_order_trains(env["wave"])
     if raw:
