@@ -380,14 +380,16 @@ def test_openfoam_grid_convergence_is_read_with_no_row(register):
     assert module not in {row["module"] for row in register["rows"]}
 
 
-def test_openfoam_force_cycle_average_is_a_gap_row(register):
-    """force_cycle_average.py's settling agreement is a local relative error (part of #6960)."""
+def test_openfoam_force_cycle_average_is_a_shared_operator_row(register):
+    """force_cycle_average.py's settling agreement uses the shared relative_error (#9032)."""
     module = "src/digitalmodel/solvers/openfoam/force_cycle_average.py"
     assert module in enumerated_roots(register)
     row = {row["module"]: row for row in register["rows"]}[module]
-    assert row["class"] == "gap" and row["follow_up"] == 9030, row
-    line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
-    assert "agreement <= 2.0" in line, line
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
+    lines = (ROOT / module).read_text(encoding="utf-8").splitlines()
+    line = lines[row["line"] - 1]
+    assert "return SETTLING_AGREEMENT.evaluate(" in line, line
+    assert "cycle_change_pct\"] = float(abs(" in lines[334 - 1], "cycle power gate moved"
 
 
 OPENFOAM_READ_NO_ROW = {
