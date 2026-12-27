@@ -92,3 +92,23 @@ def test_a78_valid_seed_is_three_quarters_of_approximate_depth(depth, seed):
 def test_a78_identical_duplicate_rows_give_one_seed():
     table = _detailed(_seeded([4.0, 4.0]), [0, 0, 0])
     assert table.a.iloc[0] == pytest.approx(3.0)
+
+
+def test_approximate_depth_half_step_preserves_detailed_life():
+    from tests.asset_integrity.test_fail_open_3279_bs7910 import _approximate
+
+    class Growth(_GrowthStub):
+        def get_flaw_fad_properties(self):
+            super().get_flaw_fad_properties()
+            self.K_r = self.flaw.dimensions["a"] / 3.65
+
+    stub = Growth()
+    stub.cfg.default["settings"]["a_array"] = dict(start=2.4, end=3.4, step=0.1)
+    counts = [0, 0, 1280]
+    stub.approximate_flaw_growth_df = _approximate(stub, counts)
+    assert stub.approximate_flaw_growth_df.initial_flaw_depth.iloc[0] == 3.4
+    table = _detailed(stub, counts)
+    # 3.4 x 0.75 rounds to 2.6 mm. Growth = 640 x 1e-8 x 25^3 = 0.1 mm/y.
+    # Year 7 reaches 3.3 mm, the next step (year 11) exceeds 3.65 mm.
+    assert table.a.iloc[0] == 2.6
+    assert table.service_life.iloc[-1] == 7

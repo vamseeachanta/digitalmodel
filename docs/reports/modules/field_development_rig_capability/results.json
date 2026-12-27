@@ -1,0 +1,297 @@
+{
+  "cases": {
+    "heavy_string": {
+      "n_candidates": 4,
+      "n_qualified": 1,
+      "ranked_rigs": [
+        {
+          "contractor": "Patterson-UTI",
+          "dimension_scores": {
+            "_rank": 1,
+            "automation_digital": 1.0,
+            "capability_margin": 0.0,
+            "ht_readiness": 0.2,
+            "pad_mobility": 1.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.59,
+          "model": "Patterson-UTI APEX XC",
+          "qualified": true,
+          "rig_id": "pten_apex",
+          "source": "patenergy.com/services/apex-fleet; 10-K (CIK 0000889900). AC/TD rating not disclosed; assumed AC for XC."
+        },
+        {
+          "contractor": "Helmerich & Payne",
+          "dimension_scores": {},
+          "fail_reasons": [
+            "hookload 750,000 < required 1,000,000 lbf"
+          ],
+          "fit_score": 0.0,
+          "model": "H&P FlexRig (Flex3/Flex5 class)",
+          "qualified": false,
+          "rig_id": "hp_flexrig",
+          "source": "hpinc.com/drilling-automation/flexrig-solutions; FY2025 10-K (CIK 0000046765). Marketing-grade."
+        },
+        {
+          "contractor": "Precision Drilling",
+          "dimension_scores": {},
+          "fail_reasons": [
+            "hookload 825,000 < required 1,000,000 lbf"
+          ],
+          "fit_score": 0.0,
+          "model": "Precision Super Triple ST-1500",
+          "qualified": false,
+          "rig_id": "precision_st1500",
+          "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
+        },
+        {
+          "contractor": "Nabors",
+          "dimension_scores": {},
+          "fail_reasons": [
+            "hookload 750,000 < required 1,000,000 lbf",
+            "pad capability skidding != walking"
+          ],
+          "fit_score": 0.0,
+          "model": "Nabors PACE-X800",
+          "qualified": false,
+          "rig_id": "nabors_pace_x800",
+          "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
+        }
+      ],
+      "required_capability": {
+        "automation": true,
+        "data_interop": true,
+        "drive_type": "AC",
+        "min_drawworks_hp": 1500.0,
+        "min_hookload_lbf": 1000000.0,
+        "min_mud_psi": 7500.0,
+        "pad_capability": "walking",
+        "top_drive": true
+      },
+      "scoring_weights": {
+        "automation_digital": 0.2,
+        "capability_margin": 0.25,
+        "ht_readiness": 0.2,
+        "pad_mobility": 0.2,
+        "power_emissions": 0.15
+      }
+    },
+    "light_string": {
+      "n_candidates": 4,
+      "n_qualified": 3,
+      "ranked_rigs": [
+        {
+          "contractor": "Helmerich & Payne",
+          "dimension_scores": {
+            "_rank": 1,
+            "automation_digital": 1.0,
+            "capability_margin": 0.0,
+            "ht_readiness": 0.5,
+            "pad_mobility": 1.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.65,
+          "model": "H&P FlexRig (Flex3/Flex5 class)",
+          "qualified": true,
+          "rig_id": "hp_flexrig",
+          "source": "hpinc.com/drilling-automation/flexrig-solutions; FY2025 10-K (CIK 0000046765). Marketing-grade."
+        },
+        {
+          "contractor": "Patterson-UTI",
+          "dimension_scores": {
+            "_rank": 2,
+            "automation_digital": 1.0,
+            "capability_margin": 0.2222,
+            "ht_readiness": 0.2,
+            "pad_mobility": 1.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.6456,
+          "model": "Patterson-UTI APEX XC",
+          "qualified": true,
+          "rig_id": "pten_apex",
+          "source": "patenergy.com/services/apex-fleet; 10-K (CIK 0000889900). AC/TD rating not disclosed; assumed AC for XC."
+        },
+        {
+          "contractor": "Precision Drilling",
+          "dimension_scores": {
+            "_rank": 3,
+            "automation_digital": 1.0,
+            "capability_margin": 0.0667,
+            "ht_readiness": 0.3,
+            "pad_mobility": 1.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.6267,
+          "model": "Precision Super Triple ST-1500",
+          "qualified": true,
+          "rig_id": "precision_st1500",
+          "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
+        },
+        {
+          "contractor": "Nabors",
+          "dimension_scores": {},
+          "fail_reasons": [
+            "pad capability skidding != walking"
+          ],
+          "fit_score": 0.0,
+          "model": "Nabors PACE-X800",
+          "qualified": false,
+          "rig_id": "nabors_pace_x800",
+          "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
+        }
+      ],
+      "required_capability": {
+        "automation": true,
+        "data_interop": true,
+        "drive_type": "AC",
+        "min_drawworks_hp": 1500.0,
+        "min_hookload_lbf": 750000.0,
+        "min_mud_psi": 7500.0,
+        "pad_capability": "walking",
+        "top_drive": true
+      },
+      "scoring_weights": {
+        "automation_digital": 0.2,
+        "capability_margin": 0.25,
+        "ht_readiness": 0.2,
+        "pad_mobility": 0.2,
+        "power_emissions": 0.15
+      }
+    },
+    "light_string_any_pad": {
+      "n_candidates": 4,
+      "n_qualified": 4,
+      "ranked_rigs": [
+        {
+          "contractor": "Helmerich & Payne",
+          "dimension_scores": {
+            "_rank": 1,
+            "automation_digital": 1.0,
+            "capability_margin": 0.0,
+            "ht_readiness": 0.5,
+            "pad_mobility": 1.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.65,
+          "model": "H&P FlexRig (Flex3/Flex5 class)",
+          "qualified": true,
+          "rig_id": "hp_flexrig",
+          "source": "hpinc.com/drilling-automation/flexrig-solutions; FY2025 10-K (CIK 0000046765). Marketing-grade."
+        },
+        {
+          "contractor": "Patterson-UTI",
+          "dimension_scores": {
+            "_rank": 2,
+            "automation_digital": 1.0,
+            "capability_margin": 0.2222,
+            "ht_readiness": 0.2,
+            "pad_mobility": 1.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.6456,
+          "model": "Patterson-UTI APEX XC",
+          "qualified": true,
+          "rig_id": "pten_apex",
+          "source": "patenergy.com/services/apex-fleet; 10-K (CIK 0000889900). AC/TD rating not disclosed; assumed AC for XC."
+        },
+        {
+          "contractor": "Precision Drilling",
+          "dimension_scores": {
+            "_rank": 3,
+            "automation_digital": 1.0,
+            "capability_margin": 0.0667,
+            "ht_readiness": 0.3,
+            "pad_mobility": 1.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.6267,
+          "model": "Precision Super Triple ST-1500",
+          "qualified": true,
+          "rig_id": "precision_st1500",
+          "source": "iadc.org/.../2020_Super_Triple_1500HP.pdf (ST-1500 spec sheet). Marketing-grade."
+        },
+        {
+          "contractor": "Nabors",
+          "dimension_scores": {
+            "_rank": 4,
+            "automation_digital": 1.0,
+            "capability_margin": 0.0,
+            "ht_readiness": 0.2,
+            "pad_mobility": 0.0,
+            "power_emissions": 1.0
+          },
+          "fail_reasons": [],
+          "fit_score": 0.39,
+          "model": "Nabors PACE-X800",
+          "qualified": true,
+          "rig_id": "nabors_pace_x800",
+          "source": "nabors.com/.../pace-x/ (PACE-X800: X-Y skid, 2x1500 HP, 7,500 psi, SmartROS). Marketing-grade."
+        }
+      ],
+      "required_capability": {
+        "automation": true,
+        "data_interop": true,
+        "drive_type": "AC",
+        "min_drawworks_hp": 1500.0,
+        "min_hookload_lbf": 750000.0,
+        "min_mud_psi": 7500.0,
+        "pad_capability": "any",
+        "top_drive": true
+      },
+      "scoring_weights": {
+        "automation_digital": 0.2,
+        "capability_margin": 0.25,
+        "ht_readiness": 0.2,
+        "pad_mobility": 0.2,
+        "power_emissions": 0.15
+      }
+    }
+  },
+  "inputs": {
+    "cases": {
+      "heavy_string": {
+        "program": {
+          "well_design": {
+            "heaviest_string_lbf": 800000.0
+          }
+        }
+      },
+      "light_string": {
+        "program": {
+          "well_design": {
+            "heaviest_string_lbf": 500000.0
+          }
+        }
+      },
+      "light_string_any_pad": {
+        "program": {
+          "well_design": {
+            "heaviest_string_lbf": 500000.0
+          }
+        },
+        "required_capability": {
+          "pad_capability": "any"
+        }
+      }
+    },
+    "rigs": [
+      "hp_flexrig",
+      "precision_st1500",
+      "pten_apex",
+      "nabors_pace_x800"
+    ]
+  },
+  "refused_inputs": {
+    "mud_psi_negative": "ValueError: mud_max_circulating_psi must be finite and positive, got -5.0",
+    "walk_speed_nan": "ValueError: walk_speed_ft_hr must be finite, got nan",
+    "weight_nan": "ValueError: scoring_weights.pad_mobility must be finite, got nan"
+  }
+}
