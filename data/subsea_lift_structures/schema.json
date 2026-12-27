@@ -55,6 +55,8 @@
     "drag_coefficient",
     "added_mass_coefficient",
     "slam_area_m2",
+    "slam_coefficient_entry",
+    "slam_coefficient_exit",
     "source_environment",
     "gaps"
    ],
@@ -192,6 +194,30 @@
      ]
     },
     "slam_area_m2": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "slam_coefficient_entry": {
+     "description": "Constant slam force coefficient for water entry (LumpedBuoySlamForceDataEntry) of the slam buoy; null when the row names no slam buoy",
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "slam_coefficient_exit": {
+     "description": "Constant slam force coefficient for water exit (LumpedBuoySlamForceDataExit) of the slam buoy; null when the row names no slam buoy",
      "anyOf": [
       {
        "type": "number",
@@ -483,6 +509,40 @@
         "minimum": 0
        }
       }
+     }
+    }
+   },
+   "$comment": "A row that names a slam buoy carries its slam area and its entry and exit slam coefficients as numbers; a row that names none carries null for all three.",
+   "if": {
+    "properties": {
+     "slam_buoy_name": {
+      "type": "null"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "slam_area_m2": {
+      "type": "null"
+     },
+     "slam_coefficient_entry": {
+      "type": "null"
+     },
+     "slam_coefficient_exit": {
+      "type": "null"
+     }
+    }
+   },
+   "else": {
+    "properties": {
+     "slam_area_m2": {
+      "type": "number"
+     },
+     "slam_coefficient_entry": {
+      "type": "number"
+     },
+     "slam_coefficient_exit": {
+      "type": "number"
      }
     }
    }
