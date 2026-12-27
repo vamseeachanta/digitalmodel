@@ -141,3 +141,15 @@ def test_negative_drag_is_refused_by_the_schema(tmp_path):
     _write_change(target, lambda t, r: t["bare"]["cdn"].__setitem__(5, -0.1))
     with pytest.raises(CatalogueValidationError):
         load_slwr_rows(target)
+
+
+def test_swapped_drag_tables_refused(tmp_path):
+    target = _copy(tmp_path)
+
+    def swap(tables, row):
+        bare, buoyed = tables["bare"], tables["buoyed"]
+        bare["line_types"], buoyed["line_types"] = buoyed["line_types"], bare["line_types"]
+
+    _write_change(target, swap)
+    with pytest.raises(CatalogueValidationError, match="drag"):
+        load_slwr_rows(target)

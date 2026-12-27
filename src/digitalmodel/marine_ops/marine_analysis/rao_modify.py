@@ -96,13 +96,23 @@ def _grid(T) -> np.ndarray:
     T = np.asarray(T, float)
     if T.ndim != 1 or T.size < 2 or not np.all(np.isfinite(T)) or np.any(T <= 0):
         raise ValueError("T must be a 1-D array of at least two positive finite periods")
+    if np.unique(T).size != T.size:
+        raise ValueError("T must contain distinct periods")
     return T
+
+
+def _response(T, values):
+    response = np.asarray(values, complex)
+    if (response.shape != np.shape(T) or response.ndim > 1
+            or np.ma.is_masked(values) or not np.isfinite(response).all()):
+        raise ValueError("expected one finite response per period")
+    return response
 
 
 def fit_roll_sdof(T, roll_rao) -> RollFit:
     """Fit ``(Tn, zeta0)`` to the two grid points at the roll peak (step A1)."""
     T = _grid(T)
-    amp = np.abs(np.asarray(roll_rao, complex))
+    amp = np.abs(_response(T, roll_rao))
     if not np.any(amp > 0):
         return _not_available("zero roll RAO: not modified")
     order = np.argsort(T)
@@ -127,7 +137,8 @@ def fit_roll_sdof(T, roll_rao) -> RollFit:
                 x(tj) / abs(sdof_factor(tj, tn, zeta)) - aj]
 
     sol = fsolve(residuals, [ti, 0.02], xtol=1e-13)
-    tn, zeta = float(sol[0]), float(sol[1])
+    # Magnitude residuals are even in damping. Phase needs the passive root.
+    tn, zeta = float(sol[0]), abs(float(sol[1]))
     # acceptance is the workbook residual test, not the solver's own flag
     if not (sum(abs(r) for r in residuals(sol)) < _FIT_TOLERANCE and tn > 0
             and math.isfinite(zeta)):
@@ -138,7 +149,7 @@ def fit_roll_sdof(T, roll_rao) -> RollFit:
 def static_roll(T, roll_rao, fit: RollFit) -> np.ndarray:
     """Static roll ``X`` in deg/m on the input grid (step A2)."""
     T = _grid(T)
-    roll = np.asarray(roll_rao, complex)
+    roll = _response(T, roll_rao)
     if not fit.available:
         raise ValueError(f"no static roll: {fit.reason}")
     X = roll * sdof_factor(T, fit.Tn, fit.zeta0)
@@ -152,7 +163,7 @@ def static_roll(T, roll_rao, fit: RollFit) -> np.ndarray:
 
 def _interp(T, rao, T_out, phase_wrap: str) -> np.ndarray:
     order = np.argsort(T)
-    t, r = T[order], np.asarray(rao, complex)[order]
+    t, r = T[order], _response(T, rao)[order]
     phase = np.angle(r)
     if phase_wrap == "unwrap":
         phase = np.unwrap(phase)
@@ -184,7 +195,7 @@ def resample_roll(T_in, roll_rao, T_out, fit: RollFit, phase_wrap: str = "workbo
 
 def redamp_roll(T, X, Tn: float, zeta: float) -> np.ndarray:
     """Re-damped roll RAO ``X/sdof_factor(T, Tn, zeta)`` in deg/m (step B1)."""
-    return np.asarray(X, complex) / sdof_factor(T, Tn, zeta)
+    return _response(T, X) / sdof_factor(T, Tn, zeta)
 
 
 def sway_correction(sway, roll_in, roll_new, z_lever: float) -> np.ndarray:
@@ -207,7 +218,7 @@ def spectral_moments(T, rao, spectrum: Callable, extend_s: float = 3.0) -> tuple
     T = _grid(T)
     order = np.argsort(T)
     t = np.append(T[order], T[order][-1] + extend_s)
-    a = np.abs(np.asarray(rao, complex))[order]
+    a = np.abs(_response(T, rao))[order]
     a = np.append(a, a[-1])
     frac = np.array([0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0])
     wfrac = np.array([1.0 / 6.0, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 6.0])
@@ -215,7 +226,12 @@ def spectral_moments(T, rao, spectrum: Callable, extend_s: float = 3.0) -> tuple
     amps = (a[:-1, None] + frac * np.diff(a)[:, None]).ravel()
     weights = (np.abs(np.diff(1.0 / t))[:, None] * wfrac).ravel()
     f = 1.0 / nodes
-    base = weights * np.asarray(spectrum(f), float) * amps**2
+    samples = spectrum(f)
+    density = np.asarray(samples, float)
+    if (density.shape not in ((), f.shape) or np.ma.is_masked(samples)
+            or not np.isfinite(density).all()):
+        raise ValueError("spectrum must give finite density at each frequency")
+    base = weights * density * amps**2
     omega = 2.0 * math.pi * f
     return tuple(float(np.sum(base * omega**n)) for n in (0, 2, 4))
 
@@ -271,6 +287,16 @@ def linearised_roll_amplitude(
         upper *= 2.0
         if upper > 1e6:
             raise ValueError("no roll amplitude found below 1e6 deg")
-    phi = brentq(g, 0.0, upper, xtol=1e-12, rtol=1e-14) if g(0.0) > 0 else 0.0
+    lower = 0.0
+    if p == 0 and np.any(np.asarray(T, float) == Tn):
+        # At resonance the undamped response is singular. Start at the
+        # amplitude tolerance and preserve exact zero for an unforced sea.
+        lower = 1e-12
+        value, stats = s_v(roll_damping(p, q, lower))
+        if value == 0:
+            return 0.0, 0.0, stats
+        while g(lower) < 0:
+            lower *= 0.5
+    phi = brentq(g, lower, upper, xtol=1e-12, rtol=1e-14)
     z = roll_damping(p, q, phi)
     return phi, z, s_v(z)[1]

@@ -41,6 +41,9 @@ python -m pytest tests/data_systems/test_environmental_load_cases_case_spec.py -
   reuse terms, station depths and file hashes. The paired extracts use the same
   record nearest the UTC hour within 30 minutes, with ties going to the earlier
   record. The [extractor](../../../scripts/data/ndbc_stdmet_wave_hourly.py) keeps gaps.
+  It keeps no record time, so the case locator at 00 UTC on 1 January names the
+  yearly file of that year and of the year before. For example, the 42001 case
+  at 2020-01-01 00Z uses the 2019-12-31 23:40 record of 42001h2019.
 - The January–March window is **assumed** non-hurricane. In the
   [dplyr v1.2.0 Atlantic storm data](https://github.com/tidyverse/dplyr/blob/v1.2.0/data-raw/storms.csv),
   filtering years 2019–2023 gives 622 rows with status hurricane across all
