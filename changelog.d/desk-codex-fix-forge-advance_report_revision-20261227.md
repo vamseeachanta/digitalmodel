@@ -1,0 +1,1 @@
+- `advance_report_revision` appends an approved module report revision, runs the builder and checks the delivered history and file digests.

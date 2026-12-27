@@ -212,3 +212,12 @@ def test_timedelta_or_zero_count_refused(count):
 def test_numpy_unsigned_count_accepted():
     rule = PlugRule(np.uint16(2), 100.0, 50.0, 0.0, "b")
     assert flow_zone(RES, {"reservoir": rule}).criteria.required_barriers == 2
+
+
+def test_placement_freezes_validated_scalars():
+    length, ref = np.array(50.), np.array(100.)
+    table = {"shallow": PlugRule(1, length, 10, 5, "field")}
+    zone = PlugZone("S", "shallow", ref)
+    length[...] = ref[...] = np.nan
+    assert zone.reference_md_m == 100
+    assert check_plug_placement(zone, table, 90, 105).defects == ("plug_length",)

@@ -31,6 +31,8 @@ def signed_sections(values: Sequence[float]) -> np.ndarray:
 
 def complex_vector(values: Sequence[complex], count: int, name: str) -> np.ndarray:
     """Real or complex entries; booleans, text, None, times and masks are refused."""
+    if isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < 1:
+        raise ValueError(f"{name} count must be a positive integer")
     if np.ma.isMaskedArray(values) and np.ma.getmask(values).any():
         raise ValueError(f"{name} must not have masked entries")
     if np.ndim(values) != 1 or len(values) != count:
@@ -73,7 +75,10 @@ def sectional_energy(
     power = float(_trapezoid(b * np.abs(v) ** 2, x) / 2)
     if not isfinite(power):
         raise ValueError("sectional power overflowed")
-    return SectionalEnergy(power, power * 2 * pi / encounter_rad_s)
+    cycle = power * 2 * pi / encounter_rad_s
+    if not isfinite(cycle):
+        raise ValueError("sectional energy per cycle overflowed")
+    return SectionalEnergy(power, cycle)
 
 
 def relative_vertical_velocity(
@@ -106,7 +111,19 @@ def relative_vertical_velocity(
     wave = complex_vector(
         incident_vertical_velocity_rao, len(x), "incident velocity RAO"
     )
-    return amplitude_m * (1j * encounter_rad_s * (h + x * p) - speed_m_s * p - wave)
+    with np.errstate(over="ignore", invalid="ignore"):
+        velocity = amplitude_m * (1j * encounter_rad_s * (h + x * p) - speed_m_s * p - wave)
+    if not np.all(np.isfinite(velocity)):
+        raise ValueError("relative vertical velocity overflowed")
+    return velocity
+
+
+def _frequencies(k, gravity, speed, cos_beta):
+    omega = sqrt(gravity * k)
+    encounter = omega + k * speed * cos_beta
+    if not isfinite(omega) or omega <= 0 or not isfinite(encounter):
+        raise ValueError("wave or encounter frequency outside numerical range")
+    return omega, encounter
 
 
 def radiated_energy_resistance(
@@ -152,9 +169,9 @@ def radiated_energy_resistance(
     gravity_m_s2 = _v.positive("gravity", gravity_m_s2)
     k = 2 * pi / wavelength_m
     cos_beta = cos(radians(heading))
-    encounter = sqrt(gravity_m_s2 * k) + k * speed_m_s * cos_beta
+    _, encounter = _frequencies(k, gravity_m_s2, speed_m_s, cos_beta)
     corrected = b - speed_m_s * np.gradient(m, x)
-    resistance = k * cos_beta / (2 * encounter) * float(
+    resistance = k * cos_beta / encounter * 0.5 * float(
         _trapezoid(corrected * np.abs(v) ** 2, x)
     )
     if not isfinite(resistance):
@@ -174,9 +191,8 @@ def wave_frequencies(
     from heading beta, differentiating phase along the ship path adds
     k*U*cos(beta); head seas here are zero, unlike propagation-angle readers.
     """
-    k = 2 * pi / wavelength_m
-    omega = sqrt(ship.gravity_m_s2 * k)
-    return omega, omega + k * point.speed_m_s * cos(radians(point.heading_deg))
+    k = 2 * pi / _v.positive("wavelength", wavelength_m)
+    return _frequencies(k, ship.gravity_m_s2, point.speed_m_s, cos(radians(point.heading_deg)))
 
 
 def radiated_energy_table(

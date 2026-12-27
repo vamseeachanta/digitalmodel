@@ -1,0 +1,1 @@
+- Module report for `field_development/concept_selection.py` (`docs/reports/modules/field_development_concept_selection/`): the five-host ranking for an invented 896 m, 100 MMbbl, 50 km oil case worked by hand (TLP 87.00, FPSO 86.00, Semi 82.34, Subsea_Tieback 75.17, Spar 0.00), and five open findings. No code change.
