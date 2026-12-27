@@ -91,3 +91,16 @@ def test_bad_design_hs_is_refused(bad):
 def test_bad_forecast_level_is_refused(bad):
     with pytest.raises((TypeError, ValueError), match="forecast_level"):
         _alpha(12, 2.0, bad)
+
+
+def test_long_operation_halted_under_b506_uses_b703_period():
+    """B506/B703: an 84 h operation that can be halted, forecasts every 12 h
+    and 6 h to a safe condition, selects alpha with T_POP = 12 + 6 = 18 h,
+    the 24 h row of Table 4-1: 0.76 at 4 m."""
+    from digitalmodel.marine_ops.alpha_factor import wave_alpha_factor
+
+    assert _alpha(12 + 6, 4.0, "C") == pytest.approx(0.76, rel=0, abs=1e-12)
+    doc = " ".join(wave_alpha_factor.__doc__.split())
+    assert "unrestricted" not in doc
+    assert "B506" in doc and "B703" in doc
+    assert "above 72 h is outside these tables" in doc

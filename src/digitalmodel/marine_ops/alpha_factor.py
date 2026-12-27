@@ -44,7 +44,10 @@ def wave_alpha_factor(planned_operation_period_h, design_hs_m, forecast_level="C
     """Return the tabulated wave alpha factor with its citation record.
 
     Accepted domain: ``planned_operation_period_h`` (T_POP) a real number in
-    (0, 72] h; a longer operation is unrestricted (B800) and has no alpha.
+    (0, 72] h; a selection period above 72 h is outside these tables. A longer
+    operation can still be weather restricted (B506) if weather is watched
+    continuously and it can be halted safely; B703 then selects alpha with
+    T_POP = forecast interval + time to a safe condition (12 + 6 = 18 h).
     ``design_hs_m`` a real number of at least 1 m; Note 3 to Table 4-1 gives
     no tabulated value below 1 m. ``forecast_level`` is "C" (Table 4-1),
     "B" (Table 4-2: the highest of two or more recognised forecasts) or "A"

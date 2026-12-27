@@ -114,7 +114,9 @@ forecast level. `alpha_factor.wave_alpha_factor` now selects the wave alpha
 from DNV-OS-H101, October 2011, Sec.4 B702, B705, B707 and B708, Tables 4-1
 to 4-3, checked against the public PDF on rules.dnv.com (values and clause
 numbers only). T_POP in (0, 72] h selects a row; there is no interpolation
-between rows. Design Hs of at least 1 m interpolates linearly between the 1,
+between rows. A selection period above 72 h is outside the tables, but a longer
+operation that can be halted safely may stay weather restricted (B506), with
+T_POP from B703: forecast interval plus time to a safe condition. Design Hs of at least 1 m interpolates linearly between the 1,
 2, 4 and 6 m columns. Forecast level C (one forecast, or the mean of two or
 more) uses Table 4-1, B (highest of two sources) Table 4-2, and A (with a
 meteorologist at site) Table 4-3. The monitoring Tables 4-4 and 4-5 are not
