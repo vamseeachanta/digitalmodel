@@ -5,9 +5,10 @@ All physical quantities in SI units unless noted in field names.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from enum import Enum
+
+from digitalmodel.common import validate
 
 
 class BoundaryConditionF105(Enum):
@@ -173,11 +174,17 @@ class PipeSpanInput:
 
 
 def validated_csf(value: float, name: str = "concrete_stiffness_factor") -> float:
-    """Check the opt-in factor before crediting stiffness or computing stress."""
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value < 0):
-        raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
-    return float(value)
+    """Check the opt-in factor before crediting stiffness or computing stress.
+
+    Accepted domain: a finite real scalar >= 0 (Python or NumPy integer or
+    float), through ``digitalmodel.common.validate.non_negative``. Booleans,
+    None, NaN, infinities, text, complex, datetime and timedelta values are
+    refused with ValueError.
+    """
+    try:
+        return validate.non_negative(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def hydrodynamic_diameter(inp: PipeSpanInput) -> float:

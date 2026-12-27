@@ -7,6 +7,7 @@ the frequency ratio to the steel-only case is therefore exactly sqrt(1 + CSF).
 import copy
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline.free_span.span_cases import (
@@ -79,3 +80,63 @@ def test_bare_case_cannot_take_stiffness_credit(omit):
     case["geometry"]["concrete_stiffness_factor"] = 0.297601531111096
     with pytest.raises(ValueError, match="coatings"):
         evaluate_case(case)
+
+
+def _fbe_only_case():
+    return expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT, "coatings": [FBE]}],
+                        span_lengths_m=[26], gaps_m=[0.5], current_velocities_ms=[0.3])[0]
+
+
+def test_epoxy_only_case_cannot_take_concrete_stiffness_credit():
+    # The second reader's round-2 case: without the guard, CSF 0.2976 lifted the
+    # allowable span from 24.387 m to 26.534 m (+8.80 %) and passed a 26 m span.
+    case = _fbe_only_case()
+    assert evaluate_case(case)["allowable_span_m"] == pytest.approx(24.387, abs=1e-3)
+    case["geometry"]["concrete_stiffness_factor"] = 0.297601531111096
+    with pytest.raises(ValueError, match="concrete coating layer named 'concrete'"):
+        evaluate_case(case)
+    with pytest.raises(ValueError, match="no coating layer named 'concrete'"):
+        concrete_stiffness_for_case(case, layer="concrete", concrete_strength_pa=FCN_PA,
+                                    corrosion_coating="asphalt")
+
+
+def test_named_concrete_layer_is_the_one_credited():
+    case = _case()
+    case["geometry"]["concrete_stiffness_factor"] = 0.297601531111096
+    case["geometry"]["concrete_layer"] = "cwc"
+    with pytest.raises(ValueError, match="named 'cwc'"):
+        evaluate_case(case)
+    case["geometry"]["concrete_layer"] = "concrete"
+    assert evaluate_case(case)["concrete_stiffness_factor"] == 0.297601531111096
+
+
+@pytest.mark.parametrize("bad", [None, "", "  ", 3, True])
+def test_bad_concrete_layer_name_is_refused(bad):
+    case = _case()
+    case["geometry"]["concrete_stiffness_factor"] = 0.3
+    case["geometry"]["concrete_layer"] = bad
+    with pytest.raises(ValueError, match="concrete_layer"):
+        evaluate_case(case)
+
+
+def test_zero_csf_needs_no_concrete_layer():
+    case = _fbe_only_case()
+    case["geometry"]["concrete_stiffness_factor"] = 0.0
+    assert evaluate_case(case)["concrete_stiffness_factor"] == 0.0
+
+
+@pytest.mark.parametrize("bad", [None, np.nan, np.bool_(True), np.timedelta64(1, "s"),
+                                 np.datetime64("2026-01-01"), 0.3 + 0j, np.complex128(0.3),
+                                 np.ma.masked, "nan", [0.3]])
+def test_unusual_case_csf_is_refused(bad):
+    case = _case()
+    case["geometry"]["concrete_stiffness_factor"] = bad
+    with pytest.raises(ValueError, match="concrete_stiffness_factor"):
+        evaluate_case(case)
+
+
+@pytest.mark.parametrize("ok", [np.int32(0), np.float32(0.25), np.int64(1)])
+def test_numpy_numbers_are_accepted_as_csf(ok):
+    case = _case()
+    case["geometry"]["concrete_stiffness_factor"] = ok
+    assert evaluate_case(case)["concrete_stiffness_factor"] == float(ok)

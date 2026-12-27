@@ -54,7 +54,9 @@ added mass, the gap ratio e/D and the onset reduced velocities. Bending
 stiffness is the steel pipe's unless the case carries the opt-in key
 ``geometry.concrete_stiffness_factor`` (CSF, for example the ``csf`` of
 :func:`concrete_stiffness_for_case`); :func:`evaluate_case` then applies it as
-assumed for F105 Sec. 6.7.2. A coated case without the key names the stiffening gap.
+assumed for F105 Sec. 6.7.2. Positive CSF needs a concrete coating layer, named
+by ``geometry.concrete_layer`` (default ``"concrete"``). A coated case without
+the key names the stiffening gap.
 
 :func:`region_sea_states` reads them by region of ``data/regional_metocean``,
 following the region's scatter references. Regions without a scatter raise
@@ -473,13 +475,27 @@ def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
     """The case's opt-in ``geometry.concrete_stiffness_factor`` (CSF), 0 when absent.
 
     A caller input, for example the ``csf`` of :func:`concrete_stiffness_for_case`;
-    the screen accepts finite CSF >= 0 (F105 Sec. 6.2.5 assumed). Positive CSF
-    needs coating layers for mass and hydrodynamic diameter.
+    the screen accepts finite CSF >= 0 (F105 Sec. 6.2.5 assumed), see
+    :func:`~.models.validated_csf`. Positive CSF credits the stiffness of a
+    concrete layer, so it needs one: a coating named by the optional
+    ``geometry.concrete_layer`` (text, default ``"concrete"``), the same name
+    :func:`concrete_stiffness_for_case` takes as ``layer``. A case whose
+    coatings are, for example, fusion-bonded epoxy only is refused.
     """
+    g = case["geometry"]
     name = f"case {case.get('case_id')!r}: geometry.concrete_stiffness_factor"
-    value = validated_csf(case["geometry"].get("concrete_stiffness_factor", 0.0), name)
-    if value > 0 and not case["geometry"].get("coatings"):
-        raise ValueError(f"{name} requires geometry.coatings when positive")
+    value = validated_csf(g.get("concrete_stiffness_factor", 0.0), name)
+    if value > 0:
+        layer = g.get("concrete_layer", "concrete")
+        if not isinstance(layer, str) or not layer.strip():
+            raise ValueError(f"case {case.get('case_id')!r}: geometry.concrete_layer "
+                             f"must be a nonempty layer name, got {layer!r}")
+        coatings = g.get("coatings") or []
+        if not coatings:
+            raise ValueError(f"{name} requires geometry.coatings when positive")
+        if not any(isinstance(c, dict) and c.get("name") == layer for c in coatings):
+            raise ValueError(f"{name} requires a concrete coating layer named {layer!r} "
+                             f"(geometry.concrete_layer) when positive")
     return value
 
 
