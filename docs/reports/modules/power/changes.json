@@ -68,5 +68,10 @@
     "change": "fault_current_point_to_point no longer passes a rating that lies between the equal-angle estimate and the infinite-bus bound, because the unknown utility angle could raise the current above the estimate (FIX 028). The assumed 30,000 A rating lies between 26,834.880 A and 31,377.732 A, so rating_satisfied is now null (unresolved) with a warning. The margin of 3,165.120 A and every current are unchanged.",
     "date": "2026-12-27",
     "revision": "N"
+  },
+  {
+    "change": "Adds protection/arc_flash: public API inventory and the Ralph Lee (1982) case by hand, 34.5 kV, 20 kA, 0.1 s at 914.4 mm: 176.765 J/cm2 (42.248 cal/cm2) and a 5425.60 mm boundary at 1.2 cal/cm2, within 1e-4 of the Inshaw and Wilson (2004) cal/cm2 form. The open-air dispatcher above 15 kV returns the same value. F19 is recorded open: the Lee interface accepts a working distance below the dispatcher's 305 mm floor. The IEEE 1584-2018 VCB path is not evaluated. No code change and no published value change.",
+    "date": "2026-12-27",
+    "revision": "O"
   }
 ]

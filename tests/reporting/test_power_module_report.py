@@ -233,6 +233,38 @@ def test_wrong_grading_value_fails_oracle():
         assert_grading_oracle(case)
 
 
+def assert_arc_oracle(af):
+    """H20: Ralph Lee (1982) incident energy and boundary by hand (revision O)."""
+    numerator = 2.142e6 * 34.5 * 20.0 * 0.1
+    energy = numerator / 914.4**2
+    assert energy == pytest.approx(176.765, rel=1e-5)
+    assert af["lee"]["incident_energy_j_per_cm2"] == pytest.approx(energy, rel=1e-12)
+    assert af["lee"]["incident_energy_cal_per_cm2"] == pytest.approx(energy / 4.184, rel=1e-12)
+    assert af["lee"]["arc_flash_boundary_mm"] == pytest.approx((numerator / (1.2 * 4.184)) ** 0.5, rel=1e-12)
+    assert af["lee"]["within_ieee_1584_voltage_range"] is False
+    # Inshaw and Wilson (2004) eq (9), cal/cm2 constant 5.12e5: agreement to 1e-4.
+    published = 5.12e5 * 34.5 * 20.0 * 0.1 / 914.4**2
+    assert af["lee"]["incident_energy_cal_per_cm2"] == pytest.approx(published, rel=1e-4)
+    # The dispatcher above 15 kV returns the same Lee value with no arcing current.
+    assert af["dispatcher_voa"]["incident_energy_j_per_cm2"] == pytest.approx(energy, rel=1e-12)
+    assert af["dispatcher_voa"]["arcing_current_ka"] is None
+    # F19: the Lee interface takes 100 mm (energy scales with 1/D^2); the dispatcher refuses it.
+    assert af["f19_lee_100_mm_j_per_cm2"] == pytest.approx(energy * (914.4 / 100.0) ** 2, rel=1e-12)
+    assert af["f19_dispatcher_100_mm"].startswith("ValueError: working_distance_mm must be at least 305 mm")
+
+
+def test_arc_oracle_on_committed_and_replayed_results():
+    assert_arc_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["arc_flash"])
+    assert_arc_oracle(builder().calculate()["arc_flash"])
+
+
+def test_wrong_arc_value_fails_oracle():
+    case = builder().calculate()["arc_flash"]
+    case["lee"]["incident_energy_j_per_cm2"] *= 914.4 / 1000.0  # distance read in m x 1000 as 1000 mm once
+    with pytest.raises(AssertionError):
+        assert_arc_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
@@ -272,6 +304,7 @@ def test_report_has_ten_sections_and_revision_table():
     assert "F10, fixed in revision F except PV reactive limits" not in text
     assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
+    assert "<b>F19, open.</b>" in text and "H20" in text
     assert "<b>F14, fixed in revision J.</b>" in text and "<b>F14, open.</b>" not in text and "IAEI Magazine" in text
 
 

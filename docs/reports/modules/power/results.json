@@ -1,4 +1,26 @@
 {
+  "arc_flash": {
+    "dispatcher_voa": {
+      "arcing_current_ka": null,
+      "incident_energy_j_per_cm2": 176.76493686320705
+    },
+    "f19_dispatcher_100_mm": "ValueError: working_distance_mm must be at least 305 mm",
+    "f19_lee_100_mm_j_per_cm2": 14779.8,
+    "inputs": {
+      "bolted_fault_current_ka": 20.0,
+      "clearing_time_s": 0.1,
+      "system_voltage_kv": 34.5,
+      "working_distance_mm": 914.4
+    },
+    "lee": {
+      "arc_flash_boundary_mm": 5425.60056504308,
+      "boundary_energy_j_per_cm2": 5.0208,
+      "incident_energy_cal_per_cm2": 42.24783385831908,
+      "incident_energy_j_per_cm2": 176.76493686320705,
+      "ppe_category": null,
+      "within_ieee_1584_voltage_range": false
+    }
+  },
   "bess": {
     "f11_nan_soc": "ValueError: soc (nan) must be in [0.1, 0.9]",
     "f11_zero_capacity": "ValueError: capacity_kwh (0.0) must be finite and positive",
