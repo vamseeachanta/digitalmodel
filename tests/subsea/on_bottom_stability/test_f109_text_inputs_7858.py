@@ -36,3 +36,9 @@ def test_numbers_still_accepted():
     result = f109.absolute_stability_check(np.float64(1000.0), 100, 50.0, 0.6, 1.1)
     assert result.utilisation == pytest.approx(max(1.1 * (100 + 30) / 600, 1.1 * 50 / 1000))
     assert math.isfinite(result.utilisation)
+
+
+def test_refuse_singleton_demand_array():
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError, match="finite"):
+        f109.absolute_stability_check(1000., np.array([False]), 50., 0.6, 1.1)

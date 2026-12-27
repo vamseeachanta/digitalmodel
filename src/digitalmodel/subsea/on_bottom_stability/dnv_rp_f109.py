@@ -79,6 +79,8 @@ def _finite(name: str, value: float, *, minimum: float | None = None,
     """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite number, not a boolean")
+    if isinstance(value, np.ndarray):
+        raise ValueError(f"{name} must be a finite scalar")
     try:
         finite = math.isfinite(value)
     except TypeError:
