@@ -27,6 +27,14 @@ confirmed in issue #7830). The S-N curve is the caller's; the tests use
 DNV-RP-C203 curve D in seawater with cathodic protection (log a1 11.764, m1 3,
 log a2 15.606, m2 5), whose edition and table number are not established.
 
+Accepted inputs: ``edges`` and ``new_edges`` are one-dimensional sequences of
+finite reals (``common.validate.finite_values``); ``counts`` and
+``new_counts`` are one-dimensional sequences of finite reals >= 0
+(``non_negative_values``). Python and NumPy integers and floats, NumPy arrays
+and pandas Series are accepted. Booleans, NaN, infinity, None, complex, text,
+masked entries, timedelta and datetime values are refused. Scalars are checked
+with ``finite``, ``positive`` or ``non_negative`` from the same module.
+
 Legacy workbook defects corrected here (issue #7830): ``F(e_n) = 1`` exactly
 (the workbook returned 0 at the top edge, giving a negative last count); every
 bin enters the damage sums (the workbook skipped the first); the top of the
@@ -38,8 +46,9 @@ from __future__ import annotations
 import bisect
 import math
 from collections.abc import Sequence
+from fractions import Fraction
 
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import finite, finite_values, non_negative, non_negative_values, positive
 from digitalmodel.fatigue.sn_curve_algebra import segment_cycles, two_slope_knee
 
 __all__ = [
@@ -51,10 +60,24 @@ __all__ = [
 ]
 
 
+# Relative match of two cumulative fractions: each decimal count is stored to
+# within 2**-53 relative, so an exact sum of such counts and the quotient of
+# two sums are each within 2 * 2**-53 of the intended value, and two fractions
+# meant to be equal differ by at most 4 * 2**-53. Twice that is allowed.
+_MATCH_EPS = 8 * 2.0**-53
+
+
+def _values(name: str, values: object, check) -> list[float]:
+    """A one-dimensional sequence checked by ``check`` from common.validate."""
+    array = check(name, values)
+    if array.ndim != 1:
+        raise ValueError(f"{name} must be one-dimensional, got shape {array.shape}")
+    return array.tolist()
+
+
 def _histogram(edges: Sequence[float], counts: Sequence[float]) -> tuple[list[float], list[float]]:
-    edges = [float(e) for e in edges]
-    counts = [float(n) for n in counts]
-    require_inputs(edges=(edges, "finite"), counts=(counts, "nonnegative"))
+    edges = _values("edges", edges, finite_values)
+    counts = _values("counts", counts, non_negative_values)
     if len(counts) < 1 or len(edges) != len(counts) + 1:
         raise ValueError(
             f"edges must have one more entry than counts, got {len(edges)} and {len(counts)}"
@@ -73,6 +96,13 @@ def _cumulative(counts: list[float]) -> list[float]:
     return cum
 
 
+def _exact_cumulative(values: list[float]) -> list[Fraction]:
+    cum = [Fraction(0)]
+    for v in values:
+        cum.append(cum[-1] + Fraction(v))
+    return cum
+
+
 def _fraction(x: float, edges: list[float], cum: list[float]) -> float:
     if x <= edges[0]:
         return 0.0
@@ -86,8 +116,7 @@ def _fraction(x: float, edges: list[float], cum: list[float]) -> float:
 def cumulative_fraction(x: float, edges: Sequence[float], counts: Sequence[float]) -> float:
     """Cumulative fraction of cycles at or below ``x``, linear within each bin."""
     edges, counts = _histogram(edges, counts)
-    require_inputs(x=(x, "finite"))
-    return _fraction(float(x), edges, _cumulative(counts))
+    return _fraction(finite("x", x), edges, _cumulative(counts))
 
 
 def rebin_to_edges(
@@ -101,8 +130,7 @@ def rebin_to_edges(
     total.
     """
     edges, counts = _histogram(edges, counts)
-    new = [float(e) for e in new_edges]
-    require_inputs(new_edges=(new, "finite"))
+    new = _values("new_edges", new_edges, finite_values)
     if len(new) < 2 or any(hi <= lo for lo, hi in zip(new[:-1], new[1:])):
         raise ValueError("new_edges must hold two or more strictly ascending values")
     if new[0] != edges[0]:
@@ -124,33 +152,38 @@ def edges_for_counts(
     ``q_j = sum(n'_0..n'_j) / sum(n')`` locate the upper edges by the inverse
     of :func:`cumulative_fraction`. A positive count ends at the first edge
     reaching its fraction. Zero counts divide the empty interval at that
-    fraction equally and are refused if there is no such interval.
+    fraction equally and are refused if there is no such interval. The
+    cumulative sums are exact rationals, and two fractions within a relative
+    ``8 * 2**-53`` are treated as equal, so decimal counts at any scale reach
+    the same edges.
     """
     edges, counts = _histogram(edges, counts)
-    new_counts = [float(n) for n in new_counts]
-    require_inputs(new_counts=(new_counts, "nonnegative"))
+    new_counts = _values("new_counts", new_counts, non_negative_values)
     if not new_counts or sum(new_counts) <= 0.0:
         raise ValueError("new_counts must hold at least one cycle")
-    cum = _cumulative(counts)
-    fractions = [n / cum[-1] for n in cum]
-    requested = _cumulative(new_counts)
+    # Exact rational prefix sums: a float running sum drifts by a few ulps and
+    # can push a fraction that equals a plateau past the empty interval.
+    cum = _exact_cumulative(counts)
+    fractions = [c / cum[-1] for c in cum]
+    requested = _exact_cumulative(new_counts)
     result = [edges[0]]
     for j, n in enumerate(new_counts, 1):
         q = requested[j] / requested[-1]
-        i = bisect.bisect_left(fractions, q)
-        # Roundoff just above a plateau must not jump across an empty bin.
-        if i and q - fractions[i - 1] <= 2 * math.ulp(q):
-            i = bisect.bisect_left(fractions, fractions[i - 1])
+        # Counts given as decimals are not exact binary values, so a fraction
+        # within _MATCH_EPS (relative) of an original fraction is that fraction.
+        tol = q * _MATCH_EPS
+        i = bisect.bisect_left(fractions, q - tol)
+        hit = fractions[i] - q <= tol
         if n == 0:
             end = bisect.bisect_right(fractions, fractions[i]) - 1
-            if abs(q - fractions[i]) > 2 * math.ulp(q) or end == i:
+            if not hit or end == i:
                 raise ValueError("new_counts: zero count requires an empty interval")
             remaining = bisect.bisect_right(requested, requested[j]) - j
             edge = result[-1] + (edges[end] - result[-1]) / remaining
-        elif abs(q - fractions[i]) <= 2 * math.ulp(q):
+        elif hit:
             edge = edges[i]
         else:
-            ratio = (q - fractions[i - 1]) / (fractions[i] - fractions[i - 1])
+            ratio = float((q - fractions[i - 1]) / (fractions[i] - fractions[i - 1]))
             edge = edges[i - 1] + ratio * (edges[i] - edges[i - 1])
         if edge <= result[-1]:
             raise ValueError("new_counts cannot produce strictly ascending edges")
@@ -161,11 +194,12 @@ def edges_for_counts(
 def _curve(curve: Sequence[float]) -> tuple[float, float, float | None, float | None, float]:
     if len(curve) not in (2, 4):
         raise ValueError("curve must be (log_a1, m1) or (log_a1, m1, log_a2, m2)")
-    log_a1, m1 = float(curve[0]), float(curve[1])
-    require_inputs(log_a1=(log_a1, "finite"), m1=(m1, "positive"))
-    if len(curve) == 2 or float(curve[3]) == m1:
+    log_a1, m1 = finite("log_a1", curve[0]), positive("m1", curve[1])
+    if len(curve) == 2:
         return log_a1, m1, None, None, 0.0
-    log_a2, m2 = float(curve[2]), float(curve[3])
+    log_a2, m2 = finite("log_a2", curve[2]), positive("m2", curve[3])
+    if m2 == m1:
+        return log_a1, m1, None, None, 0.0
     _, s0 = two_slope_knee(log_a1, m1, log_a2, m2)
     return log_a1, m1, log_a2, m2, s0
 
@@ -189,9 +223,10 @@ def histogram_damage(
     edges, counts = _histogram(edges, counts)
     if edges[0] < 0:
         raise ValueError("stress range edges must be nonnegative")
-    require_inputs(k=(k, "nonnegative"), scf=(scf, "positive"),
-                   thickness_factor=(thickness_factor, "positive"),
-                   damage_factor=(damage_factor, "positive"))
+    k = non_negative("k", k)
+    scf = positive("scf", scf)
+    thickness_factor = positive("thickness_factor", thickness_factor)
+    damage_factor = positive("damage_factor", damage_factor)
     if k > 1.0:
         raise ValueError(f"k must be in [0, 1], got {k}")
     log_a1, m1, log_a2, m2, s0 = _curve(curve)
@@ -224,7 +259,8 @@ def fit_representative_factor(
     and ``k = 1``. For a damage-preserving re-bin, pass the damage of the
     original histogram at its ``k0`` as the target.
     """
-    require_inputs(target_damage=(target_damage, "nonnegative"), tol=(tol, "positive"))
+    target_damage = non_negative("target_damage", target_damage)
+    tol = positive("tol", tol)
 
     def damage(k: float) -> float:
         return histogram_damage(edges, counts, k, curve, scf, thickness_factor, damage_factor)

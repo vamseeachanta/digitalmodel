@@ -174,3 +174,92 @@ def test_zero_damage_endpoint():
     assert fit_representative_factor([0, 100], [1e6], 0, CURVE_D_CP) == 0
     with pytest.raises(ValueError, match="outside"):
         fit_representative_factor([10, 100], [1e6], 0, CURVE_D_CP)
+
+
+# Review round 2: 20 requested bins on [0, 10, 90, 100] with 9002.7 and 11003.3
+# cycles. Nine bins hold 9 / 20 = 0.45 of the requested total, exactly the
+# fraction below the empty 10-90 MPa bin (9002.7 / 20006 = 0.45), so the ninth
+# edge is 10 MPa at every scale. Edges: 10 i / 9 up to 10, then 90 + 10 i / 11.
+SPLIT_EDGES = [0, 10, 90, 100]
+SPLIT_COUNTS = [9002.7, 0, 11003.3]
+SPLIT_EXPECTED = [10 * i / 9 for i in range(10)] + [90 + 10 * i / 11 for i in range(1, 12)]
+# Curve D, k = 0.5, 1000.3 cycles a bin, summed by hand from SPLIT_EXPECTED.
+SPLIT_DAMAGE = 0.01509497938
+
+
+@pytest.mark.parametrize("size", [1000.3, 1, 0.1, 7.7, 1e-3, 3.3e5])
+def test_fractional_counts_reach_plateau_at_every_scale(size):
+    edges = edges_for_counts(SPLIT_EDGES, SPLIT_COUNTS, [size] * 20)
+    assert edges[9] == 10
+    _close(edges, SPLIT_EXPECTED, rel=1e-12)
+
+
+def test_fractional_counts_damage_and_fit():
+    requested = [1000.3] * 20
+    edges = edges_for_counts(SPLIT_EDGES, SPLIT_COUNTS, requested)
+    assert histogram_damage(edges, requested, 0.5, CURVE_D_CP) == pytest.approx(
+        SPLIT_DAMAGE, rel=1e-9
+    )
+    # The re-binned damage range holds the original damage, so the fit exists.
+    target = histogram_damage(SPLIT_EDGES, SPLIT_COUNTS, 0.5, CURVE_D_CP)
+    k = fit_representative_factor(edges, requested, target, CURVE_D_CP)
+    assert histogram_damage(edges, requested, k, CURVE_D_CP) == pytest.approx(target, rel=1e-9)
+
+
+def test_explicit_zero_bin_takes_the_empty_interval():
+    requested = [1000.3] * 9 + [0] + [1000.3] * 11
+    edges = edges_for_counts(SPLIT_EDGES, SPLIT_COUNTS, requested)
+    assert edges[9:11] == [10, 90]
+    _close(edges[:10] + edges[11:], SPLIT_EXPECTED, rel=1e-12)
+
+
+def test_numpy_integer_and_pandas_inputs_are_accepted():
+    np = pytest.importorskip("numpy")
+    pd = pytest.importorskip("pandas")
+    edges = edges_for_counts(
+        np.array([0, 10, 20], dtype=np.int32),
+        pd.Series([1, 1], dtype="int32"),
+        np.array([1, 1, 2], dtype=np.int32),
+    )
+    assert edges == [0, 5, 10, 20]
+    assert histogram_damage([0, 100], [1e6], np.int32(1), CURVE_D_CP) > 0
+
+
+def _bad_sequences():
+    np = pytest.importorskip("numpy")
+    pd = pytest.importorskip("pandas")
+    return [
+        [1.0, float("nan")],
+        [1.0, None],
+        [1.0, True],
+        [np.timedelta64(1, "s"), 1.0],
+        np.array([1, 2], dtype="timedelta64[s]"),
+        np.array(["2026-01-01", "2026-01-02"], dtype="datetime64[D]"),
+        [1.0, 1j],
+        ["1", "2"],
+        np.ma.masked_array([1.0, 2.0], mask=[False, True]),
+        pd.Series([float("nan"), float("nan")]),
+        [[1.0, 1.0]],
+    ]
+
+
+@pytest.mark.parametrize("which", ["edges", "counts", "new_counts"])
+def test_edges_for_counts_refuses_bad_sequences(which):
+    for bad in _bad_sequences():
+        args = {"edges": [0, 10, 20], "counts": [1, 1], "new_counts": [1, 1]}
+        args[which] = bad
+        with pytest.raises(ValueError):
+            edges_for_counts(**args)
+
+
+@pytest.mark.parametrize(
+    "bad", [True, float("nan"), None, "0.5", 0.5j, "np.timedelta64"]
+)
+def test_damage_scalars_refused(bad):
+    np = pytest.importorskip("numpy")
+    if bad == "np.timedelta64":
+        bad = np.timedelta64(1, "s")
+    with pytest.raises((TypeError, ValueError)):
+        histogram_damage([0, 100], [1e6], bad, CURVE_D_CP)
+    with pytest.raises((TypeError, ValueError)):
+        cumulative_fraction(bad, [0, 100], [1e6])
