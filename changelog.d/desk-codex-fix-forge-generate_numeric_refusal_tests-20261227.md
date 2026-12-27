@@ -1,0 +1,1 @@
+- Generate parameterized pytest cases from numeric input contracts, including optional arguments and declared boundaries.

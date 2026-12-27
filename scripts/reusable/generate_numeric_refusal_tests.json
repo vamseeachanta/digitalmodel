@@ -1,0 +1,9 @@
+{
+  "name": "generate_numeric_refusal_tests",
+  "need": "Use when a callable needs regression tests for numeric inputs it must refuse.",
+  "replaces": "Handwriting pytest cases for non-finite values, boolean coercion and field-specific limits.",
+  "input": "input_contracts.yml with callables, example arguments, numeric paths, exceptions and allowed or prohibited values",
+  "output": "A standalone parameterized pytest module",
+  "example": "python scripts/reusable/generate_numeric_refusal_tests.py examples/numeric_refusal_tests/input_contracts.yml --output test_numeric_refusals.py",
+  "minutes_saved_per_use": 15
+}

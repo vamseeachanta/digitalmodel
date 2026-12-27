@@ -1,0 +1,58 @@
+# Synthetic examples from test_tool_passage_check_7102 and
+# test_critical_power_capacity_8057. Only the named fields are varied.
+contracts:
+  - callable: digitalmodel.drilling_riser.tool_passage.tool_passage_check
+    kwargs: {riser_id_mm: 480.0, tool_od_mm: 450.0, required_clearance_mm: 12.7}
+    fields:
+      kwargs.required_clearance_mm:
+        raises: ValueError
+        boolean_raises: TypeError
+        accept: [0.0, 15.0]
+        reject:
+          ValueError: [-1.0]
+          TypeError: ["12.7", null]
+
+  - callable: digitalmodel.power.datacenter.critical_power_capacity.critical_power_capacity_screen
+    kwargs:
+      design_it_load_kw: 1350.0
+      topology: N+1
+      path_ratings_kw: [500.0, 500.0, 500.0, 500.0]
+      derating_factors: {ambient: 0.95}
+    fields:
+      kwargs.design_it_load_kw:
+        raises: ValueError
+        reject: {ValueError: [0, null]}
+      kwargs.path_ratings_kw[0]:
+        raises: ValueError
+        reject: {ValueError: [0, null]}
+      kwargs.derating_factors.ambient:
+        raises: ValueError
+        accept: [1]
+        reject: {ValueError: [0, 1.5]}
+
+  - callable: digitalmodel.power.datacenter.critical_power_capacity.capacity_outage_table
+    args: [[100.0, 50.0], [0.1, 0.2]]
+    fields:
+      args[0][0]:
+        raises: ValueError
+        reject: {ValueError: [0, null]}
+      args[1][1]:
+        raises: ValueError
+        accept: [0, 1]
+        reject: {ValueError: [-1, 1.5, null]}
+
+  - callable: digitalmodel.power.datacenter.critical_power_capacity.power_path_availability
+    kwargs:
+      unit_ratings: [500.0, 500.0, 500.0, 500.0]
+      forced_outage_rates: [0.02, 0.02, 0.02, 0.02]
+      load_kw: 1350.0
+      n_plus_k: 1
+    fields:
+      kwargs.load_kw:
+        raises: ValueError
+        reject: {ValueError: [0, null]}
+      kwargs.n_plus_k:
+        raises: ValueError
+        optional: true
+        accept: [0]
+        reject: {ValueError: [null, -1, 0.5]}
