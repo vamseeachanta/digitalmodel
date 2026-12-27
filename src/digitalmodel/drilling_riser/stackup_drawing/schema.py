@@ -448,10 +448,28 @@ class StackupDrawingSpec:
         problems = self.non_finite_fields()
         if problems:
             return problems
+        for name in ("drill_floor_el_m", "msl_el_m"):
+            if getattr(self.datums, name) in (None, NOT_FOUND):
+                problems.append(f"datums.{name} is required for the elevation axis")
+
+        def check_count(name, count):
+            if count not in (None, NOT_FOUND) and (count <= 0 or count != int(count)):
+                problems.append(f"{name}.count must be a positive integer")
+
+        if self.tensioner_system is not None:
+            check_count("tensioner_system", self.tensioner_system.count)
         ids = [c.id for c in self.components]
         if len(ids) != len(set(ids)):
             problems.append("duplicate component ids")
         for comp in self.components:
+            check_count(comp.id, comp.count)
+            if comp.known("wall_thickness_in"):
+                wall = comp.wall_thickness_in
+                if wall <= 0 or (comp.known("od_in") and 2 * wall >= comp.od_in):
+                    problems.append(f"{comp.id}: wall thickness must be positive and below half the OD")
+            if (comp.known("buoyancy_od_in") and comp.known("od_in")
+                    and comp.buoyancy_od_in < comp.od_in):
+                problems.append(f"{comp.id}: buoyancy OD is smaller than pipe OD")
             if comp.nested_in is not None and (
                 comp.nested_in not in ids or comp.nested_in == comp.id
             ):
@@ -770,8 +788,7 @@ def _with_component_id(entries: Any, ids: set[str]) -> list[Any]:
 def open_review_entries(spec: StackupDrawingSpec) -> list[tuple[str, int, dict]]:
     """``(kind, index, entry)`` of every open conflict and gap, conflicts first.
 
-    An entry is open unless its ``status`` says otherwise: a missing status,
-    or one that starts with ``"open"``, is open.
+    Only explicit closed or resolved statuses remove a review entry.
     """
     out = []
     for kind in ("data_conflicts", "gaps"):
@@ -779,7 +796,7 @@ def open_review_entries(spec: StackupDrawingSpec) -> list[tuple[str, int, dict]]
             if not isinstance(entry, dict):
                 continue
             status = str(entry.get("status", "open")).strip().lower()
-            if status.startswith("open"):
+            if status not in ("closed", "resolved"):
                 out.append((kind, i, entry))
     return out
 
