@@ -58,7 +58,7 @@ def router(cfg: dict) -> dict:
     if not basename:
         raise ValueError("parametric_query.atlas (workflow basename) is required")
     point = settings.get("point") or {}
-    policy = settings.get("policy") or {}
+    policy = settings.get("policy", {})
     for name, block in (("point", point), ("policy", policy)):
         if not isinstance(block, Mapping):
             raise ValueError(f"parametric_query.{name} must be a mapping")

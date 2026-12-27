@@ -45,6 +45,10 @@ Limits:
   flex joint has no lining or coating, the straked and bare sections a
   0.01 ft lining; every line type has lateral friction 0.5 and axial 0.3,
   except the buoyed section, whose axial ``~`` means its lateral 0.5.
+  Each case holds its friction once, in ``soil["friction"]``, as its own copy;
+  the bridge reads it from there.
+- Catalogue schema version 2 holds lining thickness and friction per line
+  type. Version 1 held one scalar for each; a version-1 catalogue is refused.
 - Touchdown soil is linear elastic stiffness only; soil type is not
   established. Waves other than the example's own are parametric inputs,
   not site data.
@@ -54,6 +58,7 @@ from __future__ import annotations
 
 import json
 import math
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -73,6 +78,8 @@ from digitalmodel.data_systems.engineering_databases import (
 DATABASE = "steel_lazy_wave_risers"
 ROOT = Path(__file__).resolve().parents[3]
 DATABASE_DIR = ROOT / "data" / DATABASE
+# Version 2: lining thickness and seabed friction per line type (#7372).
+SCHEMA_VERSION = 2
 
 # Exact unit factors: ft, lb (avoirdupois) and kip (1000 lbf).
 FT = 0.3048
@@ -225,7 +232,8 @@ def source_value(source_dir: str | Path, field: str) -> float:
             value = float(value)
         except ValueError:
             raise ValueError(f"{field} must be a number, got {value!r}") from None
-    return _v.finite(field, value) * factor
+    check = _v.positive if field == "water_depth_m" else _v.finite
+    return check(field, value) * factor
 
 
 def source_flex_joint_stiffness(source_dir: str | Path) -> tuple[list[float], list[float]]:
@@ -261,7 +269,6 @@ def source_drag_table(source_dir: str | Path, name: str) -> tuple[list[float], l
 
 def _check_drag_tables(row: dict[str, Any]) -> None:
     tables = row["drag_reynolds_tables"]
-    named: list[str] = []
     for kind in ("bare", "buoyed"):
         table = tables[kind]
         reynolds, cdn = table["reynolds_number"], table["cdn"]
@@ -272,10 +279,9 @@ def _check_drag_tables(row: dict[str, Any]) -> None:
             raise CatalogueValidationError(
                 f"{kind} drag table starts at Cd {cdn[0]}, not drag_subcritical "
                 f"{row['drag_subcritical'][kind]}")
-        named.extend(table["line_types"])
-    if sorted(named) != ["bare", "buoyed", "flex_joint"]:
-        raise CatalogueValidationError(
-            "drag tables shall name flex_joint, bare and buoyed once each")
+        expected = ["bare", "flex_joint"] if kind == "bare" else ["buoyed"]
+        if sorted(table["line_types"]) != expected:
+            raise CatalogueValidationError(f"{kind} drag table must serve {expected}")
     if tables["bare"]["source_name"] == tables["buoyed"]["source_name"]:
         raise CatalogueValidationError("drag table names shall differ")
 
@@ -308,6 +314,10 @@ def load_slwr_rows(directory: str | Path = DATABASE_DIR, *,
         Draft202012Validator.check_schema(schema)
         if schema["properties"]["database"]["const"] != DATABASE:
             raise CatalogueValidationError("schema database does not match request")
+        if schema["properties"]["schema_version"].get("const") != SCHEMA_VERSION:
+            raise CatalogueValidationError(
+                f"catalogue schema version shall be {SCHEMA_VERSION}: version 1 held one "
+                "lining thickness and one friction pair, not one per line type")
         data = json.loads((directory / "data.json").read_text(encoding="utf-8"),
                           object_pairs_hook=_unique_pairs)
         sources = yaml.load((directory / "sources.yml").read_text(encoding="utf-8"),
@@ -437,7 +447,7 @@ def _positive(values: Iterable[float], name: str) -> list[float]:
 
 
 def _tag(value: float) -> str:
-    return f"{value:g}".replace(".", "p")
+    return repr(value).removesuffix(".0").replace(".", "p")
 
 
 def _drag_table_names(row: dict[str, Any]) -> dict[str, str | None]:
@@ -477,10 +487,7 @@ def _line_types(row: dict[str, Any]) -> dict[str, dict[str, Any]]:
         "drag_coefficient": drag["buoyed"],
         "drag_diameter_m": buoyed["drag_diameter_m"],
     }
-    friction = row["seabed"]["friction"]
     for kind, props in types.items():
-        props["seabed_lateral_friction"] = friction[kind]["lateral"]
-        props["seabed_axial_friction"] = friction[kind]["axial"]
         props["drag_table"] = tables[kind]
         props["axial_drag_coefficient"] = row["drag_axial"][kind]
         props["added_mass_coefficient"] = row["added_mass_normal"][kind]
@@ -505,6 +512,7 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
         _positive([wave["height_m"]], "wave height_m")
         _positive([wave["period_s"]], "wave period_s")
     cases = []
+    identifiers = set()
     for row in rows:
         env = row["source_environment"]
         for depth in depths:
@@ -514,9 +522,14 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                 factor = 1.0 if index == 0 and section["line_type"] == "flex_joint" else scale
                 sections.append({"line_type": section["line_type"],
                                  "length_m": section["length_m"] * factor})
-            host_x = row["hang_off"]["host_position_m"][0] + row["hang_off"]["position_on_host_m"][0]
+            hang = row["hang_off"]
+            x, y = hang["position_on_host_m"][:2]
+            heading = math.radians(hang["host_heading_deg"])
+            c, s = math.cos(heading), math.sin(heading)
             anchor = list(row["touchdown_anchor_m"])
-            anchor[0] = host_x + (anchor[0] - host_x) * scale
+            for axis, offset in enumerate((x * c - y * s, x * s + y * c)):
+                origin = hang["host_position_m"][axis] + offset
+                anchor[axis] += (anchor[axis] - origin) * (scale - 1)
             for wave in waves:
                 for condition in contents:
                     density = condition["density_kg_m3"]
@@ -528,15 +541,18 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                         density = _positive([density], "contents density_kg_m3")[0]
                     cited_wave = (wave["height_m"] == env["wave"]["height_m"]
                                   and wave["period_s"] == env["wave"]["period_s"])
+                    case_id = f"{row['id']}_d{_tag(depth)}_{wave['name']}_{condition['name']}"
+                    if case_id in identifiers:
+                        raise ValueError(f"duplicate case_id {case_id}")
+                    identifiers.add(case_id)
                     cases.append({
-                        "case_id": (f"{row['id']}_d{_tag(depth)}_{wave['name']}"
-                                    f"_{condition['name']}"),
+                        "case_id": case_id,
                         "geometry": {
                             "type": "steel_lazy_wave_riser",
                             "host_type": row["host_type"],
-                            "hang_off": dict(row["hang_off"]),
-                            "touchdown_anchor_m": anchor,
-                            "sections": sections,
+                            "hang_off": deepcopy(hang),
+                            "touchdown_anchor_m": anchor.copy(),
+                            "sections": deepcopy(sections),
                             "total_length_m": sum(s["length_m"] for s in sections),
                             "end_a_bending_stiffness": {
                                 "angle_deg": list(row["flex_joint_stiffness"]["angle_deg"]),
@@ -566,7 +582,8 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
                                             else "parametric input, not site data"),
                             "current": "not included",
                         },
-                        "soil": dict(row["seabed"]),
+                        # The case's only friction copy; deep so that edits stay in it.
+                        "soil": deepcopy(row["seabed"]),
                         "load_case": {"type": "regular_wave", "wave": wave["name"],
                                       "contents": condition["name"]},
                         "sources": {"row_id": row["id"], "citation_id": row["citation_id"],
@@ -584,7 +601,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
 
     Each line type takes its own seabed friction coefficients (A05: 0.5
     lateral for all, 0.3 axial except the buoyed section, whose ``~`` means
-    0.5). Friction coefficients shall be finite, non-negative real scalars;
+    0.5), read from ``case["soil"]["friction"][line type]``, the case's one
+    friction record. Friction coefficients shall be finite, non-negative real
+    scalars (``validate.non_negative``);
     the kinematic viscosity shall be positive and the End A table entries
     non-negative. Other values pass to ``ProjectInputSpec`` validation.
     """
@@ -608,9 +627,9 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             "added_mass_coefficient": props["added_mass_coefficient"],
             "axial_added_mass_coefficient": props["axial_added_mass_coefficient"],
             "seabed_lateral_friction": _v.non_negative(
-                f"{name} seabed_lateral_friction", props["seabed_lateral_friction"]),
+                f"{name} seabed_lateral_friction", soil["friction"][name]["lateral"]),
             "seabed_axial_friction": _v.non_negative(
-                f"{name} seabed_axial_friction", props["seabed_axial_friction"]),
+                f"{name} seabed_axial_friction", soil["friction"][name]["axial"]),
             "stress_od": props["stress_od_m"],
             "stress_id": props["stress_id_m"],
         })

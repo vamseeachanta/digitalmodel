@@ -5,6 +5,34 @@ import numpy as np
 from digitalmodel.infrastructure.utils.odbc import mssql_odbc_url
 
 
+def _statistic_time(value, name):
+    from datetime import datetime
+
+    import pandas as pd
+    from dateutil import parser
+
+    if isinstance(value, str):
+        value = parser.parse(value)
+    if not isinstance(value, datetime) or pd.isna(value):
+        raise ValueError(f"{name} must be a valid timestamp")
+    return value
+
+
+def _hour_start(value):
+    """Return the start of the hour of ``value``, with no fractional second left.
+
+    A parsed ``pandas.Timestamp`` keeps nanoseconds below the microsecond, so
+    clearing microseconds alone leaves a residue (SQL Server datetime2 holds
+    100 ns ticks).
+    """
+    import pandas as pd
+
+    fields = {"minute": 0, "second": 0, "microsecond": 0}
+    if isinstance(value, pd.Timestamp):
+        fields["nanosecond"] = 0
+    return value.replace(**fields)
+
+
 def _statistic_cells(column_df, statistic, column_label, as_float, unknown):
     """Return the ``statistic`` cells of ``column_df``; a missing cell stays unknown.
 
@@ -18,10 +46,8 @@ def _statistic_cells(column_df, statistic, column_label, as_float, unknown):
     from digitalmodel.common.validate import finite
 
     values = []
-    import dateutil.parser
 
     for start, item in zip(column_df.StartTime.tolist(), column_df[statistic].tolist()):
-        start = dateutil.parser.parse(start)
         if item is None or item is pd.NA or (
                 isinstance(item, (float, np.floating)) and np.isnan(item)):
             unknown.append({"column": column_label, "StartTime": start,
@@ -493,7 +519,12 @@ class Database():
         import datetime
 
         import pandas as pd
-        from dateutil import parser
+        from digitalmodel.common.validate import positive
+
+        hours = positive("time_interval_in_hours", cfg['time_interval_in_hours'])
+        time_interval = datetime.timedelta(hours=hours)
+        if not time_interval:
+            raise ValueError("time_interval_in_hours is below datetime resolution")
         self.StatisticsClass_df = None
         for table_index in range(0, len(cfg['sets'])):
             # for table_index in range(0, 1):
@@ -508,13 +539,10 @@ class Database():
                 if len(entire_table_statistics_df) > 0:
                     table_column_arrays = cfg['sets'][table_index]['columns']
                     time_column = cfg['sets'][table_index]['time']
-                    min_time = entire_table_statistics_df[entire_table_statistics_df.ColumnName ==
-                                                          time_column].Minimum[0]
-                    max_time = entire_table_statistics_df[entire_table_statistics_df.ColumnName ==
-                                                          time_column].Maximum[0]
-                    min_time = parser.parse(min_time).replace(microsecond=0, second=0, minute=0)
-                    time_interval = datetime.timedelta(hours=cfg['time_interval_in_hours'])
-                    max_time = parser.parse(max_time).replace(microsecond=0, second=0, minute=0) + time_interval
+                    bounds = entire_table_statistics_df.loc[
+                        entire_table_statistics_df.ColumnName == time_column].iloc[0]
+                    min_time = _hour_start(_statistic_time(bounds.Minimum, 'Minimum'))
+                    max_time = _hour_start(_statistic_time(bounds.Maximum, 'Maximum')) + time_interval
                     number_of_time_intervals = int((max_time - min_time) / time_interval)
                     # DEBUG
                     # number_of_time_intervals = 2
@@ -757,12 +785,16 @@ class Database():
         result_df_array = []
         for set_index in range(0, len(cfg_extreme_events['sets'])):
             cfg_setting = cfg_extreme_events['sets'][set_index]
+            count = cfg_setting['number_of_events']
+            if (isinstance(count, (bool, np.timedelta64)) or
+                    not isinstance(count, (int, np.integer)) or count < 0):
+                raise ValueError("number_of_events must be a non-negative integer")
             df = getattr(self, cfg_setting['df'])
             table_name = cfg_setting['table_name']
             temp_df = df[(df.TableName == table_name) & (df.StatisticsClassId == 2)].copy()
             statistics_df = self.format_table_statistics_df_for_extreme_events(cfg_setting, temp_df)
             result_df = statistics_df.sort_values(by=cfg_setting['column_name'] + '_' + cfg_setting['statistic'],
-                                                  ascending=False).head(cfg_setting['number_of_events']).copy()
+                                                  ascending=False).head(int(count)).copy()
             unknown = list(statistics_df.attrs["unknown_statistics"])
             for quantity_index in range(0, len(cfg_setting['related_quantities'])):
                 cfg_related_quantity = cfg_setting['related_quantities'][quantity_index]
@@ -770,6 +802,8 @@ class Database():
                 temp_df = df[(df.TableName == table_name) & (df.StatisticsClassId == 2)].copy()
                 temp_array = []
                 quantity_column_name = cfg_related_quantity['column_name'] + '_' + cfg_related_quantity['statistic']
+                if quantity_column_name in result_df:
+                    raise ValueError(f"Duplicate extreme-event column: {quantity_column_name}")
                 if len(temp_df) > 0:
                     statistics_df = self.format_table_statistics_df_for_extreme_events(cfg_related_quantity, temp_df)
                     unknown += [item for item in statistics_df.attrs["unknown_statistics"]
@@ -806,45 +840,41 @@ class Database():
             import sys
             print("Data not defined for formatting table statstics")
             sys.exit()
-        statistics_df = pd.DataFrame()
+        # Align by measurement time. Equal row counts do not imply equal windows.
+        # A rerun appends the same window again, so the n-th record of a column
+        # at a start time pairs with the n-th record of every other column there.
+        data = temp_df[temp_df.ColumnName.isin(statistics_df_column_array)].copy()
+        data['StartTime'] = [_statistic_time(t, 'StartTime') for t in data.StartTime]
+        data = data.sort_values('StartTime', kind='mergesort')
+        data['_record'] = data.groupby(['ColumnName', 'StartTime']).cumcount()
+        keys = pd.MultiIndex.from_frame(
+            data[['StartTime', '_record']].drop_duplicates()).sort_values()
+        statistics_df = pd.DataFrame(index=range(len(keys)))
         unknown = []
-        for column_index in range(0, len(statistics_df_column_array)):
-            column_name = statistics_df_column_array[column_index]
+        for column_name in statistics_df_column_array:
             if column_name == 'StartTime':
-                import dateutil
-                column_df = temp_df[temp_df.ColumnName == statistics_df_column_array[1]].sort_values(by=['StartTime'])
-                StartTime_array = column_df.StartTime.to_list()
-                StartTime_array = [dateutil.parser.parse(item) for item in StartTime_array]
-                statistics_df[column_name] = StartTime_array
-            else:
-                column_df = temp_df[temp_df.ColumnName == statistics_df_column_array[column_index]].sort_values(
-                    by=['StartTime'])
-                as_float = (len(column_df) > 0) and (column_df.ColumnDataType.iloc[0] == 'float')
-                statistics_df[column_name] = _statistic_cells(
-                    column_df, data_set_cfg['statistic'], column_name, as_float, unknown)
+                statistics_df[column_name] = keys.get_level_values('StartTime')
+                continue
+            column_df = data[data.ColumnName == column_name]
+            as_float = not column_df.empty and column_df.ColumnDataType.iloc[0] == 'float'
+            aligned = column_df.set_index(['StartTime', '_record']).reindex(keys).reset_index()
+            statistics_df[column_name] = _statistic_cells(
+                aligned, data_set_cfg['statistic'], column_name, as_float, unknown)
         statistics_df.attrs["unknown_statistics"] = unknown
         return statistics_df
 
     def format_table_statistics_df_for_extreme_events(self, cfg_setting, temp_df):
-        import pandas as pd
-        statistics_df_column_array = ['StartTime', 'EndTime', cfg_setting['column_name']]
-        statistics_df = pd.DataFrame()
+        column_name = cfg_setting['column_name']
+        column_df = temp_df[temp_df.ColumnName == column_name].copy()
+        for name in ('StartTime', 'EndTime'):
+            column_df[name] = [_statistic_time(t, name) for t in column_df[name]]
+        column_df = column_df.sort_values('StartTime').reset_index(drop=True)
+        statistics_df = column_df[['StartTime', 'EndTime']].copy()
         unknown = []
-        for column_index in range(0, len(statistics_df_column_array)):
-            column_name = statistics_df_column_array[column_index]
-            if column_name in ['StartTime', 'EndTime']:
-                import dateutil
-                column_df = temp_df[temp_df.ColumnName == statistics_df_column_array[2]].sort_values(by=['StartTime'])
-                time_array = column_df[column_name].tolist()
-                time_array = [dateutil.parser.parse(item) for item in time_array]
-                statistics_df[column_name] = time_array
-            else:
-                column_df = temp_df[temp_df.ColumnName == statistics_df_column_array[column_index]].sort_values(
-                    by=['StartTime'])
-                label = column_name + '_' + cfg_setting['statistic']
-                statistics_df[label] = _statistic_cells(
-                    column_df, cfg_setting['statistic'], label,
-                    column_df.ColumnDataType.iloc[0] == 'float', unknown)
+        label = column_name + '_' + cfg_setting['statistic']
+        # Extreme loads must sort numerically even when SQL returns text.
+        statistics_df[label] = _statistic_cells(
+            column_df, cfg_setting['statistic'], label, True, unknown)
         statistics_df.attrs["unknown_statistics"] = unknown
         return statistics_df
 
