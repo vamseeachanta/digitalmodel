@@ -202,8 +202,6 @@ def assess_component(
     reading before the Level 1 wall screen and the Level 2 strength
     assessment; a ligament consumed by the FCA is not evaluated (#3279 A09).
     """
-    if force_type is not None and not isinstance(force_type, str):
-        raise ValueError("force_type must be an assessment type string or None.")
     component_type = str(component.component_type).strip().lower()
     if component_type not in SUPPORTED_COMPONENT_TYPES:
         raise ValueError(

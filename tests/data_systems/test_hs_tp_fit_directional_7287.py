@@ -149,7 +149,7 @@ def test_bad_sectors_are_refused(sectors):
 
 def test_row_without_a_direction_series_is_refused():
     with pytest.raises(CaseSpecError, match="no held hourly direction series"):
-        _fit("ndbc-44008-2023", [0])
+        _fit("ndbc-44008-1999-2007", [0])
 
 
 def test_record_fit_refuses_sectors_without_a_direction_file():
