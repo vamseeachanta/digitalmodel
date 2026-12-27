@@ -13,11 +13,12 @@ connected, liquid-filled lines, fixed interfaces and hydrostatic equilibrium.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from math import fsum, isfinite
+from math import fsum
 from pathlib import Path
 from sys import float_info
 
 from digitalmodel.citations import Citation, CitedValue, validate_citation
+from digitalmodel.common.validate import finite
 from digitalmodel.hydrostatics.fluid_column import FT_TO_M, hydrostatic_pressure
 
 
@@ -90,9 +91,7 @@ def unit_conversion_sidecar() -> dict[str, UnitConversion]:
 
 
 def _finite(value: float, name: str) -> float:
-    if not isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    return float(value)
+    return finite(name, value)
 
 
 @dataclass(frozen=True)

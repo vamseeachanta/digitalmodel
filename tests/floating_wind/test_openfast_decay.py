@@ -271,3 +271,8 @@ def test_period_that_does_not_fit_a_float_refused():
 def test_missing_column_refused(signal, error):
     with pytest.raises(error):
         decay_period(_T, signal)
+
+
+def test_boolean_cannot_supply_a_crossing():
+    with pytest.raises((ValueError, TypeError)):
+        decay_period([0, 1, 2, 3, 4], [-1, 1, -1, True, -1], equilibrium=0)
