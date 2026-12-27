@@ -69,6 +69,11 @@
       "change": "The source pin of the simplified catenary module is refreshed for #6473: its solvers now refuse NaN, infinite, boolean and non-numeric input. This record passes only finite force, weight and depth values; the five static line solutions and acceptance criteria are unchanged. Python 3.12.16 replaces 3.12.15 as run metadata only.",
       "date": "2026-12-24",
       "revision": "R14"
+    },
+    {
+      "change": "The simplified catenary source now rejects Boolean angles before datum conversion. The five static solutions and criteria are unchanged.",
+      "date": "2026-12-27",
+      "revision": "R15"
     }
   ]
 }

@@ -1,4 +1,4 @@
-# Mooring static-line analysis — R14
+# Mooring static-line analysis — R15
 
 Five homogeneous static line solutions are computed at the source page's depths.
 Sixty catenary matrix entries reuse those solutions; sixty taut or hybrid entries
@@ -23,6 +23,7 @@ constrained by prescribed, assumed pretension and is not peak sea-state tension.
 | R12 | 2026-12-22 | The mooring_design.py material-model docstring now cites DNV-OS-E302 (October 2008, amended October 2009) Ch.2 Sec.2 Tables C1, C3 and E1 in place of Table B1, which is the reference list (#5703). The source digest is updated. The five static line solutions and acceptance criteria are unchanged. |
 | R13 | 2026-12-23 | The source pin of citations/registry.py is refreshed for #6067: the anchor screening factor 1.5 is labelled a project assumption, with the DNV-OS-E301 July 2021 clause and factor unverified. This record applies no anchor factor; the five static line solutions and acceptance criteria are unchanged. Python 3.12.15 replaces 3.12.3 as run metadata only. |
 | R14 | 2026-12-24 | The source pin of the simplified catenary module is refreshed for #6473: its solvers now refuse NaN, infinite, boolean and non-numeric input. This record passes only finite force, weight and depth values; the five static line solutions and acceptance criteria are unchanged. Python 3.12.16 replaces 3.12.15 as run metadata only. |
+| R15 | 2026-12-27 | The simplified catenary source now rejects Boolean angles before datum conversion. The five static solutions and criteria are unchanged. |
 
 The human-readable result is [report.html](report.html). Native line components,
 geometry and every matrix entry are retained in [results.json](results.json).
