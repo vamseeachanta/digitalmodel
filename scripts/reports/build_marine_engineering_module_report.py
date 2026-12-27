@@ -54,7 +54,11 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-26", "change":
               "Corrects the CALM input label. Both lines start at their minimum of 1000 kN. "
               "The cycle means are 1100 kN for L1 and 1050 kN for L2. Damage is unchanged."},
-             {"revision": "F", "date": "2026-12-27", "change":
+             {"revision": "F", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 336cbacf (the merge of #8840), "
+              "which holds every bound source byte. The previous revision named 019a6d2c, a commit "
+              "of #8632 that its squash merge left off main. No reported value changes. F2 stays open."},
+             {"revision": "G", "date": "2026-12-27", "change":
               "Rebuilds the CALM example with the updated mooring curve input checks. "
               "The valid stress ranges give the same damage."}],
     readme_intro=("inventories the spread-mooring screen of\n"
