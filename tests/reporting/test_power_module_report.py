@@ -160,7 +160,9 @@ def assert_fault_oracle(case):
     assert b["fault_current_a"] == pytest.approx(100.0 * fla / 5.75, rel=1e-12)
     assert b["source_percent_impedance"] is None and b["short_circuit_kva"] is None
     assert w["rating_margin_a"] == pytest.approx(30000.0 - 100.0 * fla / (5.75 + zs), rel=1e-12)
-    assert w["rating_satisfied"] is True and w["x_over_r"] is None
+    # FIX 028: 30,000 A lies between the estimate and the infinite-bus bound, so unresolved.
+    assert b["fault_current_a"] > 30000.0 > w["fault_current_a"]
+    assert w["rating_satisfied"] is None and w["x_over_r"] is None
     # Published values, from the article's rounded intermediates (0.97 %, 1,804 A).
     assert w["fault_current_a"] == pytest.approx(26845.0, rel=1e-3)
     assert b["fault_current_a"] == pytest.approx(31374.0, rel=1e-3)

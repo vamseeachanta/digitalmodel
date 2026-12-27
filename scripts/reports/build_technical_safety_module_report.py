@@ -41,7 +41,12 @@ SPEC = kit.ReportSpec(
              {"revision": "C", "date": "2026-12-26", "change":
               "The criteria register now links to the public-source audit (#6208). "
               "The source digest changed. All calculation results are unchanged."},
-             {"revision": "D", "date": "2026-12-27", "change":
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 188dc6de (the merge "
+              "of #6208), which holds the bound bytes. Revision C named branch commit "
+              "b558a764, which the squash merge dropped, so the reviewed-revision tests "
+              "failed on main (#8783). No reported value changes."},
+             {"revision": "E", "date": "2026-12-27", "change":
               "Check the pressure and strength breakpoints during heat-up, bound the "
               "thermal step and validate the quantities used for impact and move-off."}],
     readme_intro=("inventories the public screening API of\n"

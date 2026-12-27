@@ -15,8 +15,13 @@
     "revision": "C"
   },
   {
+    "change": "Rebinds the reviewed source revision to main commit 188dc6de (the merge of #6208), which holds the bound bytes. Revision C named branch commit b558a764, which the squash merge dropped, so the reviewed-revision tests failed on main (#8783). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "D"
+  },
+  {
     "change": "Check the pressure and strength breakpoints during heat-up, bound the thermal step and validate the quantities used for impact and move-off.",
     "date": "2026-12-27",
-    "revision": "D"
+    "revision": "E"
   }
 ]

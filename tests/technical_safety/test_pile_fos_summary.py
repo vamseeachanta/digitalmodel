@@ -5,8 +5,11 @@ capacity comes from geotechnical.pile_capacity; the required FOS is a caller
 value with its source, never a module default.
 """
 
+import datetime
 import math
+from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
@@ -234,3 +237,62 @@ def test_refuse_inconsistent_compression_total(tip):
     with pytest.raises(ValueError):
         summarise_pile_fos({"A": 1000}, {"A": capacity},
                            required_fos=1.5, required_fos_source=SOURCE)
+
+
+# #7511 after-merge read, NOTE 2: the note must not state a false inequality.
+# 1499.96 / 1000 = 1.49996 rounds to "1.5" at 4 significant digits, so the old
+# note read "FOS 1.5 < 1.5".
+
+
+@pytest.mark.parametrize(
+    "cap, fn, expected",
+    [
+        (1499.96, summarise_pile_fos, "governs at FOS 1.49996 < 1.5."),
+        (1500.04, summarise_pile_fos, "governs at FOS 1.50004 >= 1.5."),
+        (1500.0, summarise_pile_fos, "governs at FOS 1.5 >= 1.5."),  # equal passes
+        (1499.96, summarise_pile_tension_fos, "governs at FOS 1.49996 < 1.5."),
+        (1717.0, summarise_pile_fos, "governs at FOS 1.717 >= 1.5."),  # 4 digits kept
+    ],
+)
+def test_note_inequality_is_true(cap, fn, expected):
+    s = fn({"P1": 1000.0}, {"P1": cap}, required_fos=1.5, required_fos_source=SOURCE)
+    assert expected in s.note
+    assert "FOS 1.5 < 1.5" not in s.note
+    assert (s.status == "below_required") == (cap / 1000.0 < 1.5) == (" < " in s.note)
+
+
+def test_required_fos_text_reads_back_as_the_value():
+    # ":g" would print 1.4999999 as "1.5"; 1500 / 1000 = 1.5 >= 1.4999999.
+    s = summarise_pile_fos({"P1": 1000.0}, {"P1": 1500.0},
+                           required_fos=1.4999999, required_fos_source=SOURCE)
+    assert "meet FOS 1.4999999;" in s.note and "FOS 1.5 >= 1.4999999." in s.note
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None, np.True_, np.ma.masked, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+        datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1), 1 + 0j,
+        np.complex128(1.0), "1000", np.nan,
+    ],
+)
+def test_other_bad_load_capacity_and_required_are_value_error(bad):
+    for loads, caps, req in (({"P1": bad}, {"P1": 1000.0}, 2.0),
+                             ({"P1": 100.0}, {"P1": bad}, 2.0),
+                             ({"P1": 100.0}, {"P1": 1000.0}, bad)):
+        with pytest.raises(ValueError):
+            summarise_pile_fos(loads, caps, required_fos=req, required_fos_source=SOURCE)
+        with pytest.raises(ValueError):
+            summarise_pile_tension_fos(loads, caps, required_fos=req, required_fos_source=SOURCE)
+
+
+@pytest.mark.parametrize("loads", [None, 100.0, "P1"])
+def test_loads_not_pairs_is_value_error(loads):
+    with pytest.raises(ValueError):
+        summarise_pile_fos(loads, {"P1": 1000.0}, required_fos=2.0, required_fos_source=SOURCE)
+
+
+def test_numpy_integer_and_decimal_inputs_are_read():
+    s = summarise_pile_fos({"P1": np.int64(500)}, {"P1": Decimal("1000")},
+                           required_fos=np.int32(2), required_fos_source=SOURCE)
+    assert s.governing_fos == 2.0 and s.status == "meets_required"
