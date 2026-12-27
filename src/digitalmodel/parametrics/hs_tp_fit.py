@@ -422,6 +422,7 @@ HELD_SERIES = {
 # Hourly mean-wave-direction series held behind the rows with a
 # ``wave_direction`` table, by row id. Read by ``wave_scatter.read_hourly_direction``.
 HELD_DIRECTION = {
+    "ndbc-44008-2023": "NDBC_44008_2023_MWD",
     "ndbc-44008-2019-2023": "NDBC_44008_2019_2023_MWD",
     "ndbc-42002-2019-2023": "NDBC_42002_2019_2023_MWD",
     "ndbc-44008-2015-2018": "NDBC_44008_2015_2018_MWD",

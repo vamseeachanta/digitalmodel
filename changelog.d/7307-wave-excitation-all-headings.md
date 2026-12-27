@@ -1,0 +1,1 @@
+- OC3 spar, ITI barge and MIT/NREL TLP generator data: wave excitation at all 37 WAMIT headings (-180 to 180 deg in 10 deg steps) in `wave_excitation_all_headings.csv`, pinned by SHA-256, with axisymmetry and mirror-symmetry checks (part of #7307).

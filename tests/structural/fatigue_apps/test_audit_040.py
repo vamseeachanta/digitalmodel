@@ -255,3 +255,32 @@ def test_overall_life_int32_weight_and_zero_damage():
              "b": {"weight_pct": np.int32(50), "strut_lives": {"Strut1": float("inf"), "Strut2": float("inf")}}}
     assert batch._overall_life(lives) == pytest.approx(20)  # 1 / (0.5 / 10)
     assert batch._overall_life(lives, ["b FC001 Strut1"]) is None
+
+
+def _same_quote_nested_fstrings(path):
+    """Return lines where an f-string nests one with the same quotes (PEP 701, 3.12+ only)."""
+    import tokenize
+    if not hasattr(tokenize, "FSTRING_START"):  # Python 3.11: compile() is the check
+        compile(path.read_text(encoding="utf-8"), str(path), "exec")
+        return []
+    open_quotes, bad = [], []
+    with path.open("rb") as handle:
+        for tok in tokenize.tokenize(handle.readline):
+            if tok.type == tokenize.FSTRING_START:
+                quote = tok.string.lstrip("rRbBfF")
+                if quote in open_quotes:
+                    bad.append(tok.start[0])
+                open_quotes.append(quote)
+            elif tok.type == tokenize.FSTRING_END:
+                open_quotes.pop()
+    return bad
+
+
+def test_changed_sources_parse_on_python_311():
+    """pyproject declares Python >= 3.11; nested same-quote f-strings need 3.12."""
+    from pathlib import Path
+    package = Path(batch.__file__).resolve().parent
+    for name in ("fatigue_damage_calculator", "file_namer", "integrated_processor",
+                 "integrated_processor_with_naming"):
+        path = package / f"{name}.py"
+        assert _same_quote_nested_fstrings(path) == [], path.name

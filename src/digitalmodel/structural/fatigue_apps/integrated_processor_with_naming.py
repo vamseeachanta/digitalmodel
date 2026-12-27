@@ -209,7 +209,7 @@ class IntegratedFatigueProcessorWithNaming:
                 if result:
                     results.append(result)
                 else:
-                    missing.append(f"{config_name} {f"FC{condition.id:03d}"} Strut{strut_num}")
+                    missing.append(f"{config_name} FC{condition.id:03d} Strut{strut_num}")
         
         # Create configuration summary
         if results:
