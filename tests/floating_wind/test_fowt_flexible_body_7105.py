@@ -114,8 +114,9 @@ def test_f42_zero_mass_part_is_kept():
     np.testing.assert_allclose(centre, [1.0, 0.0, 0.0])
 
 
-@pytest.mark.parametrize("steps", [0, -3, True, np.True_, 2.5],
-                         ids=["zero", "negative", "bool", "numpy-bool", "fraction"])
+@pytest.mark.parametrize("steps", [np.timedelta64(1, "ns"), np.timedelta64("NaT"),
+                                   0, -3, True, np.True_, 2.5],
+                         ids=["duration", "nat", "zero", "negative", "bool", "numpy-bool", "fraction"])
 def test_f43_refuses_step_count(spec, steps):
     with pytest.raises(ValueError, match="steps_per_section"):
         tower_top_deflection(spec, steps_per_section=steps)
@@ -137,3 +138,14 @@ def test_f43_numpy_integer_step_count_accepted(spec):
 def test_f43_boolean_rotation_message_names_booleans(spec):
     with pytest.raises(ValueError, match="not booleans"):
         tower_top_deflection(spec, (True, 0.0, 0.0))
+
+
+def test_one_step_includes_distributed_load_and_tip_force(spec):
+    tower = copy.deepcopy(spec)
+    tower.gravity = 9.81
+    tower.tower.sections[0].mass_per_length = 5
+    tower.rna.mass = 500
+    angle = math.radians(5)
+    expected = 9.81 * math.sin(angle) * (500 * 100**3 / 3 + 5 * 100**4 / 8) / 1e9
+    result = tower_top_deflection(tower, (0, angle, 0), steps_per_section=1)
+    assert result["top_displacement_x"] == pytest.approx(expected, rel=1e-12)
