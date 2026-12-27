@@ -38,5 +38,10 @@
     "change": "Part of F5: checks field_ooip on three synthetic sands with two blank sands (100 MMbbl, a lower bound) and recovery_table on the revision G comparison against hand calculation H7: rows, units, caption below the table, ratio line and caveat. No defect found. Earlier values are unchanged.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "Part of F5: binds the shipped intervention_demand_scenario.yml and checks scenario_rig_days on its three cases against hand calculation H8: low 3178.3 rig-days every year (859 wells x 0.10 x 37), central 6622.55 in 2026 and 6942.65 in 2027, high 13468.0 in 2026 and 20261.2 in 2035. The YAML's committed one-decimal curve agrees. No defect found. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "I"
   }
 ]
