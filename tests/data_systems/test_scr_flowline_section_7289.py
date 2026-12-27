@@ -124,7 +124,10 @@ def test_modular_case_ends_with_the_source_flowline_section(row_id):
     steel = row["steel_density_kg_per_m3"] * math.pi / 4 * (od**2 - bore**2)
     coating = source["coating_density_kg_per_m3"] * math.pi / 4 * ((od + 2 * tc) ** 2 - od**2)
     e = row["youngs_modulus_pa"]
-    assert fl["outer_diameter_m"] == pytest.approx(od, rel=1e-12)
+    # OD over the coating (buoyancy and drag); steel OD and bore for stress
+    assert fl["outer_diameter_m"] == pytest.approx(od + 2 * tc, rel=1e-12)
+    assert fl["stress_od_m"] == pytest.approx(od, rel=1e-12)
+    assert fl["stress_id_m"] == pytest.approx(bore, rel=1e-12)
     assert fl["inner_diameter_m"] == pytest.approx(bore, rel=1e-12)
     assert fl["mass_per_length_te_m"] == pytest.approx((steel + coating) / 1000, rel=1e-12)
     assert fl["axial_stiffness_kn"] == pytest.approx(e * math.pi / 4 * (od**2 - bore**2) / 1000, rel=1e-12)

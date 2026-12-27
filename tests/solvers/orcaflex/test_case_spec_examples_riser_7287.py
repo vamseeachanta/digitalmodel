@@ -5,6 +5,7 @@ Comparator: the cited SCR catalogue row ``a05-semisub-flexjoint`` of
 converted to SI there) and the closed-form steel section of
 ``digitalmodel.data_systems.scr_cases.line_type``. The example changes units
 only (kg to te, N to kN, Pa to kPa, N/m/m2 to kN/m/m2). Spot values: OD
+0.243774976 m over the coating (9.125 in steel + 2 x 0.019685 ft), stress OD
 0.231775 m (9.125 in), ID 0.180975 m, line length 3233.928 m (10610 ft),
 water depth 1999.488 m (6560 ft), wave height 7.62 m (25 ft), period 14 s.
 """
@@ -44,7 +45,12 @@ def test_line_type_equals_the_catalogue_section_in_orcaflex_units():
     row = scr_row("a05-semisub-flexjoint")
     ref = line_type(row)
     (lt,) = _case()["line_types"]
-    assert lt["outer_diameter_m"] == pytest.approx(0.231775, rel=1e-12)
+    # OD over the coating (buoyancy and drag diameter); steel OD as stress OD
+    assert lt["outer_diameter_m"] == pytest.approx(
+        ref["outer_diameter_m"] + 2 * ref["coating_thickness_m"], rel=1e-12)
+    assert lt["outer_diameter_m"] == pytest.approx(0.243774976, rel=1e-12)
+    assert lt["stress_od_m"] == pytest.approx(0.231775, rel=1e-12)
+    assert lt["stress_id_m"] == pytest.approx(0.180975, rel=1e-12)
     assert lt["inner_diameter_m"] == pytest.approx(0.180975, rel=1e-12)
     assert lt["mass_per_length_te_m"] == pytest.approx(
         (ref["steel_mass_kg_per_m"] + ref["coating_mass_kg_per_m"]) / 1e3, rel=1e-9)
@@ -101,7 +107,8 @@ def test_example_is_cited_and_bridges_to_a_modular_spec():
     assert "structure.lines.0.sections.0.segment_length_m" in ex.example_inputs
     spec = to_modular_spec(_case())
     assert spec.metadata.structure == "riser"
-    assert spec.riser.line_types[0].outer_diameter == pytest.approx(0.231775)
+    assert spec.riser.line_types[0].outer_diameter == pytest.approx(0.243774976)
+    assert spec.riser.line_types[0].stress_od == pytest.approx(0.231775)
     assert spec.environment.water.depth == pytest.approx(1999.488)
 
 
