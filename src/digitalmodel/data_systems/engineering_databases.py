@@ -531,6 +531,45 @@ def _jumper_template(row: dict[str, Any]) -> None:
         raise CatalogueValidationError("MJ02 bend tangents overlap")
     sharp_length = 2 * (example["horizontal_m"] + example["dip_m"] + example["leg_height_m"])
     _finite(sharp_length + example["bottom_run_m"])
+    _check_mj02_vertices(row)
+
+
+def _check_mj02_vertices(row: dict[str, Any]) -> None:
+    """Require the template to give the eight MJ02 corners at the example dimensions.
+
+    Accepted domain: a schema-valid M row with an ``example`` whose lengths
+    have passed :func:`_jumper_template` (finite, positive, dip below the
+    hubs). Each evaluated coordinate is checked with
+    ``validate.finite_values``. With L = leg height, h = horizontal run,
+    d = dip and S = 2 h + bottom run, the corners are (0, 0, 0), (0, 0, L),
+    (h, 0, L), (h, 0, L - d), (S - h, 0, L - d), (S - h, 0, L), (S, 0, L)
+    and (S, 0, 0). A coordinate may differ by 1e-9 of S, for rounding only.
+    """
+    example = row["example"]
+    leg, run, dip = example["leg_height_m"], example["horizontal_m"], example["dip_m"]
+    span = 2 * run + example["bottom_run_m"]
+    values = {"span_m": span, "leg_height_m": leg, "horizontal_m": run, "dip_m": dip}
+    expected = [
+        (0, 0, 0), (0, 0, leg), (run, 0, leg), (run, 0, leg - dip),
+        (span - run, 0, leg - dip), (span - run, 0, leg), (span, 0, leg), (span, 0, 0),
+    ]
+    vertices = row["vertices"]
+    if len(vertices) != len(expected):
+        raise CatalogueValidationError(
+            f"MJ02 needs {len(expected)} vertices, the template has {len(vertices)}")
+    tolerance = 1e-9 * span
+    for index, (vertex, corner) in enumerate(zip(vertices, expected, strict=True)):
+        try:
+            point = _v.finite_values("MJ02 vertex", [
+                sum(coefficient * values[name] for name, coefficient in axis.items())
+                for axis in vertex
+            ])
+        except (TypeError, ValueError, OverflowError):
+            raise CatalogueValidationError(
+                f"MJ02 vertex {index} does not evaluate to finite coordinates") from None
+        if any(abs(got - want) > tolerance for got, want in zip(point, corner, strict=True)):
+            raise CatalogueValidationError(
+                f"MJ02 vertex {index} is not at the example corner {corner}")
 
 
 # Exact unit definitions: 1 in = 0.0254 m and 1 ft = 0.3048 m (NIST SP 811,

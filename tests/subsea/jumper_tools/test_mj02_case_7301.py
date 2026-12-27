@@ -101,3 +101,39 @@ def test_invalid_catalogue_example_fails_before_expansion(tmp_path, field, bad):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_families(directory)
+
+
+def _edit_m_vertices(tmp_path, edit):
+    directory = copytree(DEFAULT_CATALOGUE, tmp_path / "catalogue")
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["family"] == "m")
+    edit(row["vertices"])
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return directory
+
+
+def _drop_bottom_leg_height(vertices):
+    for vertex in vertices[3:5]:
+        del vertex[2]["leg_height_m"]
+
+
+@pytest.mark.parametrize("edit", [
+    lambda v: v.pop(),  # second hub missing: five bends ending at (16, 0, 4)
+    _drop_bottom_leg_height,  # bottom run at -6 m, not -2 m
+    lambda v: v[4][0].update(span_m=2),  # wrong coefficient
+    lambda v: v.insert(4, [{"horizontal_m": 1}, {}, {"leg_height_m": 1, "dip_m": -1}]),
+    lambda v: v[2][1].update(span_m=0.5),  # out of plane
+])
+def test_incomplete_or_wrong_m_template_is_refused(tmp_path, edit):
+    directory = _edit_m_vertices(tmp_path, edit)
+    with pytest.raises(CatalogueValidationError, match="MJ02"):
+        load_families(directory)
+    with pytest.raises(CatalogueValidationError, match="MJ02"):
+        mj02_case(catalogue=directory)
+
+
+def test_equivalent_m_template_with_zero_coefficient_is_accepted(tmp_path):
+    directory = _edit_m_vertices(tmp_path, lambda v: v[2][1].update(span_m=0))
+    assert mj02_case(catalogue=directory)["geometry"]["bent_length_m"] == pytest.approx(
+        29.52 + 1.62 * math.pi, abs=1e-12)
