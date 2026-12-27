@@ -610,6 +610,33 @@ class MultiSolverComparator:
                 rao_a: RAOComponent = getattr(res_a.raos, dof_name)
                 rao_b: RAOComponent = getattr(res_b.raos, dof_name)
 
+                phase_b_input = rao_b.phase
+                conventions = (res_a.phase_convention, res_b.phase_convention)
+                if conventions[0] != conventions[1]:
+                    if set(conventions) != {"orcina_lag", "iso_lead"}:
+                        pair_comparisons[dof_name] = PairwiseRAOComparison(
+                            dof=dof,
+                            solver_a=solver_a,
+                            solver_b=solver_b,
+                            magnitude_stats=self._insufficient_data_stats(
+                                rao_a.magnitude.shape,
+                            ),
+                            phase_stats=self._insufficient_data_stats(
+                                rao_a.phase.shape,
+                            ),
+                            max_magnitude_diff=0.0,
+                            max_phase_diff=0.0,
+                            relative_rms_error=None,
+                            refusal_reason=(
+                                "PHASE_CONVENTION: cannot relate "
+                                f"{conventions[0]!r} to {conventions[1]!r}"
+                            ),
+                        )
+                        continue
+                    # A lag angle is the negated lead angle (Orcina vessel
+                    # type conventions); express B in A's convention.
+                    phase_b_input = -np.asarray(rao_b.phase, dtype=float)
+
                 try:
                     alignment = align_responses(
                         rao_a.frequencies.values,
@@ -617,7 +644,7 @@ class MultiSolverComparator:
                         rao_a.phase,
                         rao_b.frequencies.values,
                         rao_b.magnitude,
-                        rao_b.phase,
+                        phase_b_input,
                         config=(
                             self.policy.abscissa_config
                             if self.policy is not None

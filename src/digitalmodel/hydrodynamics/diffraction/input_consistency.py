@@ -24,6 +24,17 @@ from .external_matrix_contract import ORCAWAVE_PER_CANONICAL
 from .mesh_preflight import read_gdf_mesh, validate_symmetry
 
 
+# OrcaWave Help, Data: Model: the SI system fixes g, but the page states no
+# number. 9.80665 m/s2 (standard gravity) is assumed, not read from OrcaWave.
+ORCAWAVE_SI_GRAVITY_M_S2 = 9.80665
+ASSUMED_VALUES = {
+    "orcawave.gravity_m_s2": (
+        "9.80665 m/s2 assumed for OrcaWave SI units; "
+        "OrcaWave Help, Data: Model, gives no numerical value"
+    ),
+}
+
+
 def _signature(panels: list[list[tuple[float, ...]]]) -> dict[str, Any]:
     """Hash ordered panel corners, independent of node numbering and triangle padding."""
     digest = hashlib.sha256()
@@ -76,13 +87,30 @@ def _aqwa_meshes(path: Path) -> dict[str, Any]:
     }
 
 
+def _aqwa_fixed_dofs(path: Path) -> list[bool]:
+    """Read the active fix records of a single-structure AQWA-LINE deck.
+
+    AQWA Reference Manual 2025 R1, section 6.8: a Deck 2 ``FIXD`` record fixes
+    the structure, with the same effect as the ``FIXD`` option on the JOB
+    record. Either fixes all six freedoms. Commented records (``*``) are inactive.
+    """
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("*"):
+            continue
+        if line[6:10] == "FIXD" or (
+            line.startswith("JOB") and "FIXD" in line[3:].split()
+        ):
+            return [True] * 6
+    return [False] * 6
+
+
 def _aqwa(path: Path) -> dict[str, Any]:
     basis = read_aqwa_basis(path)
     return {
         **_aqwa_meshes(path),
-        # The paired AQWA writer emits a free body. Read back any extra
-        # linear forces in N and moments in N m, about the mass centre.
-        "fixed_dofs": [False] * 6,
+        # Read back any extra linear forces in N and moments in N m, about
+        # the mass centre.
+        "fixed_dofs": _aqwa_fixed_dofs(path),
         "external_stiffness": basis.additional_stiffness or np.zeros((6, 6)).tolist(),
         "external_damping": basis.additional_damping or np.zeros((6, 6)).tolist(),
         "gravity_m_s2": basis.gravity,
@@ -155,7 +183,7 @@ def _orcawave(path: Path) -> dict[str, Any]:
         "fixed_dofs": [body["BodyFixedDOF" + axis] for axis in axes],
         "external_stiffness": external("Stiffness"),
         "external_damping": external("Damping"),
-        "gravity_m_s2": 9.80665,  # OrcaWave Data, Model, SI units
+        "gravity_m_s2": ORCAWAVE_SI_GRAVITY_M_S2,
         "mass_kg": tonnes_to_kg(mass),
         "centre_of_gravity_m": body["BodyCentreOfMass"],
         "waterline_z_m": 0.0,
@@ -205,6 +233,7 @@ def compare_models(aqwa: Path, orcawave: Path) -> dict[str, Any]:
         "aqwa": aq,
         "orcawave": ow,
         "aqwa_gap_m": gap,
+        "assumed": dict(ASSUMED_VALUES),
         "lid_note": "AQWA tunes DAMP using GAP. OrcaWave uses constant epsilon."
         if gap
         else None,

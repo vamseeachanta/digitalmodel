@@ -70,6 +70,66 @@ def test_sector_mass(half):
     assert conflict.exit_code == 1 and "symmetry" in conflict.output
 
 
+def _resolve_api(box, **inputs):
+    from digitalmodel.hydrodynamics.diffraction import resolver
+    spec, _ = resolver.resolve("ship_raos", {
+        "mesh_file": str(box), "water_depth": 50, "inertia_mode": "explicit",
+        "estimate_inertia": True, **inputs,
+    })
+    return spec.vessel.inertia.mass
+
+
+@pytest.mark.parametrize("where", ["top", "dimensions", "both"])
+def test_displacement_with_dimensions(box, where):
+    dims = {"loa": 10, "beam": 4, "draft": 2}
+    if where != "top":
+        dims["displacement_t"] = 82
+    extra = {} if where == "dimensions" else {"displacement_t": 82}
+    # 82 t is 82,000 kg; the block estimate 0.65 x 1025 x 10 x 4 x 2 is 53,300 kg.
+    assert _resolve_api(box, dimensions=dims, **extra) == 82000
+
+
+def test_displacement_conflict(box):
+    dims = {"loa": 10, "beam": 4, "draft": 2, "displacement_t": 80}
+    with pytest.raises(ValueError, match="conflicts"):
+        _resolve_api(box, dimensions=dims, displacement_t=82)
+
+
+@pytest.mark.parametrize("value", [True, np.True_, np.nan, np.inf, 0, -1, "82",
+                                   np.timedelta64(82, "s"), 82 + 0j])
+def test_displacement_domain(box, value):
+    with pytest.raises(ValueError):
+        _resolve_api(box, dimensions={"loa": 10, "beam": 4, "draft": 2}, displacement_t=value)
+
+
+@pytest.mark.parametrize("value", [np.int32(82), np.float64(82.0)])
+def test_displacement_numpy(box, value):
+    assert _resolve_api(box, dimensions={"loa": 10, "beam": 4, "draft": 2}, displacement_t=value) == 82000
+
+
+def test_mesh_nan_vertex(box):
+    lines = box.read_text().splitlines()
+    lines[4] = "nan 0 0"
+    box.write_text("\n".join(lines) + "\n")
+    with pytest.raises(ValueError):
+        _resolve_api(box, displacement_t=82)
+
+
+def test_separated_sector_beam(half):
+    # Move the stored half from y = 0-4 m to y = 2-4 m, clear of the xz plane.
+    lines = half.read_text().splitlines()
+    for i in range(4, len(lines)):
+        x, y, z = map(float, lines[i].split())
+        lines[i] = f"{x} {2 + y / 2} {z}"
+    half.write_text("\n".join(lines) + "\n")
+    result = resolve(half, "--displacement", "82")
+    assert result.exit_code == 0, result.output
+    spec = schema.DiffractionSpec.from_yaml(half.with_suffix(".yml"))
+    # Reflection about y = 0 spans y = -4 to 4 m, so the beam is 8 m and
+    # Ixx = 82,000 kg x (0.34 x 8 m)^2 = 606,668.8 kg m2.
+    assert spec.vessel.inertia.inertia_tensor["Ixx"] == pytest.approx(606668.8)
+
+
 @pytest.mark.parametrize("destination", ["mesh", "template", "hardlink"])
 def test_input_preserved(box, destination):
     template = box.with_suffix(".yaml")
@@ -94,6 +154,25 @@ def test_seabed(box, depth, z, pitch):
     path.write_text(yaml.safe_dump(data))
     result = CliRunner().invoke(commands.cli, ["validate-spec", str(path)])
     assert result.exit_code == 1 and "clearance" in result.output, result.output
+
+
+@pytest.mark.parametrize("waterline, ok", [(-0.5, False), (0.0, True)])
+def test_seabed_waterline(box, waterline, ok):
+    assert resolve(box).exit_code == 0
+    path = box.with_suffix(".yml")
+    data = yaml.safe_load(path.read_text())
+    # The box reaches z = -2 m. OrcaWave exports it unshifted, so in 1.8 m of
+    # water its clearance is 1.8 - 2 = -0.2 m whatever waterline_z says;
+    # in 2.2 m it is +0.2 m and the AQWA placement 2.2 - 2 - 0 = +0.2 m.
+    data["environment"]["water_depth"] = 1.8 if not ok else 2.2
+    data["vessel"]["geometry"]["waterline_z"] = waterline
+    path.write_text(yaml.safe_dump(data))
+    result = CliRunner().invoke(commands.cli, ["validate-spec", str(path)])
+    if ok:
+        assert result.exit_code == 0, result.output
+    else:
+        assert result.exit_code == 1, result.output
+        assert "clearance -0.2 m under the OrcaWave placement" in result.output
 
 
 def test_failed_aqwa_validation(tmp_path, monkeypatch, fail_diffraction_results):

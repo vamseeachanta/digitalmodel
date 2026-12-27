@@ -205,13 +205,25 @@ class ResolverInputs(BaseModel):
     """Inputs accepted by the inverse resolver."""
 
     dimensions: Optional[PrincipalDimensions] = None
-    displacement_t: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False, strict=True)
+    # A finite positive real in tonnes, including NumPy scalars; booleans,
+    # NaN, text and timedelta values are refused by validate.positive.
+    displacement_t: Optional[float] = None
     mesh_file: Optional[str] = None
     water_depth: Optional[float | str] = None
     partial_spec: Optional[dict[str, Any]] = None
     hull_id: Optional[str] = None
     inertia_mode: str = "free_floating"
     estimate_inertia: bool = Field(default=False, strict=True)
+
+    @field_validator("displacement_t", mode="before")
+    @classmethod
+    def _positive_displacement(cls, value: Any) -> float | None:
+        if value is None:
+            return None
+        try:
+            return validate.positive("displacement_t", value)
+        except TypeError as exc:  # Report through pydantic's ValidationError.
+            raise ValueError(str(exc)) from exc
 
 
 class ResolverConfig(BaseModel):
@@ -249,7 +261,7 @@ def resolve(
     data = _deep_copy(resolver_inputs.partial_spec or {})
     ledger = AssumptionLedger()
 
-    dims = resolver_inputs.dimensions
+    dims = _with_displacement(resolver_inputs.dimensions, resolver_inputs.displacement_t)
     geometry_data = _nested(data, "vessel", "geometry")
     mesh_file = resolver_inputs.mesh_file or geometry_data.get("mesh_file")
 
@@ -269,6 +281,23 @@ def resolve(
 
     spec = DiffractionSpec.model_validate(data)
     return spec, ledger
+
+
+def _with_displacement(
+    dims: PrincipalDimensions | None, displacement_t: float | None
+) -> PrincipalDimensions | None:
+    """Carry a top-level displacement into supplied dimensions; refuse a conflict."""
+    if dims is None or displacement_t is None:
+        return dims
+    supplied = validate.positive("displacement_t", displacement_t)
+    if dims.displacement_t is None:
+        return dims.model_copy(update={"displacement_t": supplied})
+    if validate.positive("dimensions.displacement_t", dims.displacement_t) != supplied:
+        raise ValueError(
+            f"displacement_t {displacement_t} t conflicts with "
+            f"dimensions.displacement_t {dims.displacement_t} t"
+        )
+    return dims
 
 
 def _resolve_geometry(
@@ -789,16 +818,18 @@ def _derive_dimensions_from_mesh(
     points = _read_mesh_points(Path(mesh_file))
     if not points:
         raise ValueError(f"Cannot derive dimensions: no vertices in {mesh_file}")
-    xs = [p[0] * factor for p in points]
-    ys = [p[1] * factor for p in points]
-    zs = [p[2] * factor for p in points]
+    coordinates = validate.finite_values("mesh vertices", points) * factor
+    xs, ys, zs = (coordinates[:, axis].tolist() for axis in range(3))
     waterline = float(waterline_z) * factor
+    # Reflect the stored panels before taking the bounding box (WAMIT
+    # manual section 6.1: ISX mirrors about x = 0, ISY about y = 0), so a
+    # hull clear of the plane spans both images and the gap between them.
+    if symmetry in (SymmetryType.YZ, SymmetryType.XZ_YZ):
+        xs = xs + [-x for x in xs]
+    if symmetry in (SymmetryType.XZ, SymmetryType.XZ_YZ):
+        ys = ys + [-y for y in ys]
     loa = max(xs) - min(xs)
     beam = max(ys) - min(ys)
-    if symmetry in (SymmetryType.YZ, SymmetryType.XZ_YZ):
-        loa *= 2.0
-    if symmetry in (SymmetryType.XZ, SymmetryType.XZ_YZ):
-        beam *= 2.0
     submerged = [z for z in zs if z <= waterline + 1e-9]
     if not submerged:
         raise ValueError("Cannot derive draft: mesh has no vertices below waterline_z")

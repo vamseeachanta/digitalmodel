@@ -55,6 +55,49 @@ def test_opposite_response(runner, two_identical_results):
     assert report.overall_consensus != "FULL"
 
 
+def _convention_pair(results, phase_b_sign):
+    results["SolverA"].phase_convention = "iso_lead"
+    results["SolverB"].phase_convention = "orcina_lag"
+    for dof in DOF:
+        a = getattr(results["SolverA"].raos, dof.name.lower())
+        b = getattr(results["SolverB"].raos, dof.name.lower())
+        a.phase = np.broadcast_to(np.linspace(89.0, 91.0, a.phase.shape[0])[:, None], a.phase.shape).copy()
+        b.phase = phase_b_sign * a.phase
+
+
+def test_phase_convention_same_angles(runner, two_identical_results):
+    _convention_pair(two_identical_results, 1.0)
+    report = runner._compare(two_identical_results)
+    pair = next(iter(report.pairwise_results.values()))
+    roll_a = two_identical_results["SolverA"].raos.roll
+    # The same lead and lag angles are conjugate phasors.
+    lead = roll_a.magnitude * np.exp(1j * np.deg2rad(roll_a.phase))
+    lag_as_lead = roll_a.magnitude * np.exp(-1j * np.deg2rad(roll_a.phase))
+    expected = np.sqrt(np.mean(np.abs(lead - lag_as_lead) ** 2)) / np.sqrt(
+        (np.mean(np.abs(lead) ** 2) + np.mean(np.abs(lag_as_lead) ** 2)) / 2)
+    assert expected > 1.99
+    assert pair.rao_comparisons["roll"].complex_relative_rms_error == pytest.approx(expected, rel=1e-9)
+    assert report.overall_consensus != "FULL"
+
+
+def test_phase_convention_negated_angles(runner, two_identical_results):
+    _convention_pair(two_identical_results, -1.0)
+    report = runner._compare(two_identical_results)
+    pair = next(iter(report.pairwise_results.values()))
+    assert pair.rao_comparisons["roll"].complex_relative_rms_error == pytest.approx(0.0, abs=1e-12)
+    assert report.overall_consensus == "FULL"
+
+
+def test_phase_convention_unknown_refused(runner, two_identical_results):
+    two_identical_results["SolverA"].phase_convention = "iso_lead"
+    two_identical_results["SolverB"].phase_convention = "unknown"
+    report = runner._compare(two_identical_results)
+    roll = next(iter(report.pairwise_results.values())).rao_comparisons["roll"]
+    assert roll.refusal_reason.startswith("PHASE_CONVENTION")
+    assert roll.complex_relative_rms_error is None
+    assert report.overall_consensus != "FULL"
+
+
 def test_matrix_axes(runner, two_identical_results):
     a = two_identical_results["SolverA"]
     for group, start in [(a.added_mass, 0.8), (a.damping, 0.9)]:
@@ -187,7 +230,7 @@ def test_density_boolean(value):
     (True, None, "_phase1_setup_validation"), (False, "setup", "_phase1_setup_validation"),
     (False, "process", "_phase3_results_processing"), (False, None, "run_complete_workflow"),
 ])
-def test_workflow_routes(monkeypatch, dry, phase, method):
+def test_workflow_routes(monkeypatch, tmp_path, dry, phase, method):
     from importlib import import_module
     orchestrator = import_module("digitalmodel.orcawave.diffraction.orchestrator")
     factory = Mock()
@@ -195,9 +238,44 @@ def test_workflow_routes(monkeypatch, dry, phase, method):
     args = SimpleNamespace(list_vessels=False, config=None, vessel="synthetic",
                            verbose=False, dry_run=dry, phase=phase)
     workflow = factory.return_value
+    workflow.vessel_name = "synthetic"
+    workflow.results_dir = tmp_path
+    (tmp_path / "synthetic").mkdir()
     diffraction_cli.run_orcawave(args)
     assert [call[0] for call in workflow.method_calls] == [method]
     getattr(workflow, method).return_value = False
     with pytest.raises(SystemExit) as error:
         diffraction_cli.run_orcawave(args)
     assert error.value.code == 1
+
+
+@pytest.mark.parametrize("deliverable", [None, "Test_vessel_type.yml"])
+def test_standalone_package(monkeypatch, tmp_path, capsys, deliverable):
+    from importlib import import_module
+    module = import_module("digitalmodel.orcawave.diffraction.orchestrator")
+    real = module.OrcaWaveOrchestrator
+
+    def factory(**kwargs):
+        workflow = real(**kwargs)
+        workflow.results_dir = tmp_path / "results"
+        return workflow
+
+    monkeypatch.setattr(module, "OrcaWaveOrchestrator", factory)
+    vessel = tmp_path / "results" / "Test"
+    vessel.mkdir(parents=True)
+    if deliverable:
+        (vessel / deliverable).write_text("VesselTypes: []\n")
+    config = tmp_path / "config.yml"
+    config.write_text("analysis: {vessel: {name: Test}}\n")
+    args = SimpleNamespace(list_vessels=False, config=str(config), vessel=None,
+                           verbose=False, dry_run=False, phase="package")
+    if deliverable is None:
+        with pytest.raises(SystemExit) as error:
+            diffraction_cli.run_orcawave(args)
+        assert error.value.code == 1
+        assert "no deliverables" in capsys.readouterr().out
+        assert not list(vessel.glob("Test_package_*"))
+    else:
+        diffraction_cli.run_orcawave(args)
+        (package,) = vessel.glob("Test_package_*")
+        assert sorted(p.name for p in package.iterdir()) == ["README.md", deliverable]

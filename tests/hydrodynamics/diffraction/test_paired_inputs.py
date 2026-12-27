@@ -345,6 +345,28 @@ def test_restraints(tmp_path, unit_box, change):
         assert report["orcawave"]["external_" + change][2][2] == 100000
 
 
+def test_orcawave_gravity_assumed(tmp_path, unit_box):
+    paths = generate(tmp_path, unit_box)
+    report = compare_models(paths["aqwa"], paths["orcawave"])
+    assert report["orcawave"]["gravity_m_s2"] == 9.80665
+    assert "assumed" in report["assumed"]["orcawave.gravity_m_s2"]
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_aqwa_fixed_structure(tmp_path, unit_box, active):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    i = next(i for i, line in enumerate(lines) if line[6:10] == "ZLWL")
+    lines.insert(i, ("      " if active else "*     ") + "FIXD")
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["fixed_dofs"] == [active] * 6
+    assert report["consistent"] is (not active)
+    if active:
+        assert "fixed_dofs" in report["differences"]
+
+
 @pytest.mark.parametrize("mass", [True, 0, None, np.inf])
 def test_readback_mass(tmp_path, unit_box, mass):
     paths = generate(tmp_path, unit_box)

@@ -105,7 +105,11 @@ retain the default rounding to four decimal places.
 and `consistency.json`. The report compares the written properties in SI and
 ordered panel corners at AQWA coordinate precision. To check later edits,
 call `input_consistency.compare_models(dat_path, yml_path)` from the diffraction
-package. The CLI exits with status 1 on a mismatch.
+package. The CLI exits with status 1 on a mismatch. An active AQWA Deck 2
+`FIXD` record, or the `FIXD` JOB option, reads back as all six freedoms fixed
+(Aqwa Reference Manual, section 6.8). The OrcaWave gravity of 9.80665 m/s2 is
+assumed for SI units: OrcaWave Help, Data: Model, states that SI fixes g but
+gives no number. The report lists it under `assumed`.
 
 The report's `buoyancy` block compares `mass_kg` with the displaced water mass
 rho*V of the wetted mesh, where V = integral(z n_z dA) over the full body
