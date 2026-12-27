@@ -1,0 +1,1 @@
+- `solve_catenary_dict` refuses a `q` or `X` given with `F` that the force route does not reproduce within 0.0005 m, instead of ignoring it; a consistent value is kept (#7846, finding F2). The mooring screening record (R15), the passing-ship preparation manifest, the analytical riser regression and the marine_analysis module report (revision B) are rebuilt with no result change.

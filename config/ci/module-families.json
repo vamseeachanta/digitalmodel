@@ -6154,6 +6154,7 @@
   "tests/hydrodynamics/test_sloshing_n_modes_6296.py": "hydrodynamics",
   "tests/hydrodynamics/test_utube_tank.py": "hydrodynamics",
   "tests/hydrodynamics/test_vessel_load_coefficients.py": "hydrodynamics",
+  "tests/hydrodynamics/test_vessel_seakeeping_joint_operability.py": "hydrodynamics",
   "tests/hydrodynamics/test_wageningen.py": "hydrodynamics",
   "tests/hydrodynamics/test_wang_passing_ship.py": "hydrodynamics",
   "tests/hydrodynamics/test_wave_mechanics_study_examples.py": "hydrodynamics",
