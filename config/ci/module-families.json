@@ -7166,6 +7166,7 @@
   "tests/reporting/test_process_piping_flexibility_report_7112.py": "ENGINE",
   "tests/reporting/test_process_piping_flexibility_screen_report_7112.py": "ENGINE",
   "tests/reporting/test_process_piping_floater_line_report_7112.py": "ENGINE",
+  "tests/reporting/test_process_piping_list_trim_report_7112.py": "ENGINE",
   "tests/reporting/test_process_piping_module_report.py": "ENGINE",
   "tests/reporting/test_process_piping_reviewed_revision_on_main.py": "ENGINE",
   "tests/reporting/test_production_engineering_module_report.py": "ENGINE",

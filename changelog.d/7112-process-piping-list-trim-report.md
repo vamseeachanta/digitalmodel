@@ -1,0 +1,1 @@
+- The process_piping module report revision AB checks `floater_screen.ballast_list_trim` against hand calculation H23: one synthetic tank on a synthetic hull at half and full fill, with transverse and longitudinal free surface at half fill (GM 2.024876 m, trim -1.503006 m, list 0.70384 deg at half fill), part of #7112. No earlier reported value changes.

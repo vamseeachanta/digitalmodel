@@ -133,5 +133,10 @@
     "change": "Adds fire_water_demand of floater_screen.py: two synthetic deluge zones and two hydrants on a symmetric two-path ring main, with the pump discharge pressure and head for a 700 kPa remote requirement, checked against hand calculation H22. The pump redundancy check, ballast_list_trim, ring_main_network and ring_main_mesh stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
     "date": "2026-12-27",
     "revision": "AA"
+  },
+  {
+    "change": "Adds ballast_list_trim of floater_screen.py: one synthetic tank on a synthetic hull at half and full fill by the small-weight method, with transverse and longitudinal free surface at half fill, checked against hand calculation H23. The hydrostatic_table, centroid_table and free_surface_table options, the list-and-trim option of ballast_time, ring_main_network and ring_main_mesh stay outside the report. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "AB"
   }
 ]
