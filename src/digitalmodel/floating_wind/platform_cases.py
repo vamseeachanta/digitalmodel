@@ -312,6 +312,8 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
         kwargs["wind_speed"] = state["wind_speed_m_s"]
     build = build_spec if builder == "iea15" else build_oc4_spec
     spec = build(basis, data, **kwargs)
+    if "thrust_kN" in kwargs:
+        spec["fowt"]["rotor_thrust"]["heading_deg"] = heading
     spec["environment"].update(_sea_state(state["hs_m"], state["tp_s"], state["gamma"],
                                           heading))
     spec["environment"]["wind"] = {"speed": state["wind_speed_m_s"], "direction": heading}

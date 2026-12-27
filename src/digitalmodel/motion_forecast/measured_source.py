@@ -46,6 +46,8 @@ class SyntheticMMS:
         self._t = np.asarray(truth.t, dtype=float)
         self._dof = {d: np.asarray(truth.dof[d], dtype=float) for d in DOF_NAMES}
         self._noise = float(noise_std)
+        if not np.isfinite(self._noise) or self._noise < 0.0:
+            raise ValueError(f"noise_std must be finite and >= 0, got {noise_std!r}")
         self._seed = int(seed)
 
     def read(self) -> MeasuredMotion:

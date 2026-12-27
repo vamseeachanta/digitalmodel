@@ -17,6 +17,7 @@ the *oldest* sample and computes lead times into the past. Use
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Dict
 
@@ -41,6 +42,8 @@ class MeasuredMotion:
         self.t = np.asarray(self.t, dtype=float)
         if self.t.ndim != 1 or self.t.size < 1:
             raise ValueError("MeasuredMotion.t must be a non-empty 1-D array")
+        if not np.all(np.isfinite(self.t)):
+            raise ValueError("MeasuredMotion.t must be finite (absolute seconds)")
         if self.t.size >= 2 and not np.all(np.diff(self.t) > 0):
             raise ValueError("MeasuredMotion.t must be strictly ascending (shared clock)")
         missing = [d for d in DOF_NAMES if d not in self.dof]
@@ -61,8 +64,9 @@ class MeasuredMotion:
 
     def window(self, seconds: float) -> "MeasuredMotion":
         """Trailing slice of the last ``seconds`` up to now."""
-        if seconds <= 0:
-            raise ValueError("window seconds must be > 0")
+        if (isinstance(seconds, (bool, np.bool_)) or not isinstance(seconds, (int, float, np.number))
+                or not math.isfinite(seconds) or seconds <= 0):
+            raise ValueError(f"window seconds must be a finite number > 0, got {seconds!r}")
         mask = self.t >= (self.now - seconds)
         return MeasuredMotion(
             t=self.t[mask],
