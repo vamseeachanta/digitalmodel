@@ -81,7 +81,7 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import within_limit, within_limit_each
 
 from ..applicability import flagged, merge
 from .grid_parser import (
@@ -91,6 +91,7 @@ from .grid_parser import (
     is_default_unit_range,
 )
 from .level2_engine import Level2Engine
+from .screening_report import numeric_grid
 from digitalmodel.common import validate as _v
 
 # --- Characterization defaults --------------------------------------------
@@ -266,14 +267,21 @@ def characterize_pit_field(
         :class:`PitFieldCharacterization` (all lengths in inches; spacing in
         grid units scaled by the inferred row spacing).
     """
-    values = grid_df.to_numpy(dtype=float)
+    nominal_wt_in = _v.positive("nominal_wt_in", nominal_wt_in)
+    pit_threshold_fraction = _v.in_range(
+        "pit_threshold_fraction", pit_threshold_fraction, 0.0, 1.0, low_inclusive=False,
+    )
+    values = numeric_grid(grid_df)
     valid = np.isfinite(values)
     n_valid = int(valid.sum())
+    # Preserve the unobserved-field result when no finite cell exists.
+    if n_valid and (np.isinf(values).any() or (values < 0).any()):
+        raise ValueError("grid readings must be finite and nonnegative, or NaN if unmeasured")
     threshold = pit_threshold_fraction * nominal_wt_in
     row_spacing, spacing_source = _row_spacing(
         grid_df.index, row_spacing_in, GridParser.axial_coordinate_origin(grid_df))
 
-    pit_mask = valid & (values < threshold)
+    pit_mask = valid & ~within_limit_each(threshold, values)
     labels, n_pits = ndimage.label(pit_mask)  # 4-connectivity default
 
     if n_pits == 0 or n_valid == 0:
@@ -584,6 +592,10 @@ def assess_pitting_level2_equivalent_lta(
         ``pit_couples`` (:func:`pit_couple_data`, reported beside the result).
     """
     c = characterization
+    rt_min = _v.in_range("rt_min", rt_min, 0.0, 1.0, low_inclusive=False)
+    nominal_wt_in = _v.positive("nominal_wt_in", nominal_wt_in)
+    if not math.isclose(c.nominal_wt_in, nominal_wt_in, rel_tol=1e-9):
+        raise ValueError("nominal_wt_in must match the characterized wall")
     net_avg, net_min = _net_pit_walls(c, fca_in)
     if c.pit_count == 0 or net_min <= 0:
         if c.pit_count == 0:
