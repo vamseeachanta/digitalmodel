@@ -3,8 +3,12 @@
 """Immutable, dependency-free geometry exchanged by the CAD readers."""
 
 from dataclasses import dataclass
-from math import isfinite
+from numbers import Integral
 from typing import Literal, cast
+
+import numpy as np
+
+from digitalmodel.common import validate
 
 LengthUnit = Literal["m", "mm", "cm", "in", "ft"]
 Point3D = tuple[float, float, float]
@@ -62,22 +66,59 @@ def normalized_geometry(
     decision: UnitDecision,
     format: CadFormat,
 ) -> CadGeometry:
-    """Apply the resolved length scale and refuse non-finite coordinates."""
+    """Apply the resolved length scale and refuse coordinates outside the domain.
+
+    Accepted domain: ``points`` is a non-empty list of 3-item sequences whose
+    items are finite real scalars (Python or NumPy integers and floats,
+    ``Decimal``, ``Fraction``), checked with ``validate.finite``; the scaled
+    value must also be finite. Booleans, NumPy booleans, masked entries,
+    NaN, infinities, None, complex, time values (``np.timedelta64`` is a NumPy
+    integer) and text, numeric or not, are refused. ``decision.metres_per_unit``
+    must be finite and positive (``validate.positive``). Entity indices are
+    integers (NumPy integers included, booleans and ``np.timedelta64`` not) in
+    ``0 <= i < len(points)``. Every refusal is a ``CadReadError``.
+    """
     if not points or not entities:
         raise CadReadError("Geometry is empty")
-    # Dimensional identity: x_m = x_source * metres_per_unit; unit factors are
-    # sourced in units.py (NIST SP 811, 2008, Appendix B.8 and SI Prefixes).
-    scaled = tuple(
-        tuple(float(value) * decision.metres_per_unit for value in point)
-        for point in points
-    )
-    if any(len(point) != 3 or not all(map(isfinite, point)) for point in scaled):
-        raise CadReadError("Coordinates must be finite world-coordinate triples")
+    try:
+        scale = validate.positive("metres_per_unit", decision.metres_per_unit)
+    except (TypeError, ValueError) as exc:
+        raise CadReadError(str(exc)) from exc
+    scaled = []
+    for n, point in enumerate(points):
+        try:
+            values = tuple(point)
+        except TypeError as exc:
+            raise CadReadError(
+                "Coordinates must be finite world-coordinate triples"
+            ) from exc
+        if isinstance(point, (str, bytes)) or len(values) != 3:
+            raise CadReadError("Coordinates must be finite world-coordinate triples")
+        try:
+            # Dimensional identity: x_m = x_source * metres_per_unit; unit factors
+            # are sourced in units.py (NIST SP 811, 2008, Appendix B.8 and SI Prefixes).
+            scaled.append(
+                tuple(
+                    validate.finite(
+                        f"point {n} coordinate {axis}",
+                        validate.finite(f"point {n} coordinate {axis}", value) * scale,
+                    )
+                    for axis, value in enumerate(values)
+                )
+            )
+        except (TypeError, ValueError) as exc:
+            raise CadReadError(
+                f"Coordinates must be finite world-coordinate triples: {exc}"
+            ) from exc
     for entity in entities:
         if not entity.indices or any(
-            index < 0 or index >= len(scaled) for index in entity.indices
+            isinstance(index, (bool, np.bool_, np.timedelta64))
+            or not isinstance(index, Integral)
+            or index < 0
+            or index >= len(scaled)
+            for index in entity.indices
         ):
             raise CadReadError("Entity contains invalid vertex indices")
     return CadGeometry(
-        cast(tuple[Point3D, ...], scaled), tuple(entities), decision, format
+        cast(tuple[Point3D, ...], tuple(scaled)), tuple(entities), decision, format
     )

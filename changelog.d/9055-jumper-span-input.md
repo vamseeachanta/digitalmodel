@@ -1,0 +1,1 @@
+- Add `build_jumper_span_input`, which fills a free-span `PipeSpanInput` from a stored OrcaFlex SI text model (line type OD, ID, mass per length, E or EIx; summed section lengths) and an environment mapping, without a solver.
