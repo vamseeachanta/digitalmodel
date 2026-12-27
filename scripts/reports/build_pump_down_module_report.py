@@ -29,6 +29,9 @@ CHANGES = [{
         "density because the hanging weight must remain positive. The worked "
         "example uses supplied buoyed weights and its results are unchanged."
     ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": "Convert angle quantities to degrees and enforce the stall, open-bore, static-loss and tool geometry limits.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
