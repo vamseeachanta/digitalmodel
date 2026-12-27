@@ -174,7 +174,7 @@ def sections(data):
         + "</ul>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (partly open). Swaths reject text and byte containers. Individual scalar inputs still allow text and booleans. "
+        "<p>F1 (open). Swaths reject text and byte containers. Individual scalar inputs still allow text and booleans. "
         f"<code>estimate_pitch(\"0.7\", depth_m=\"20\")</code> returns {f1['pitch_from_text_deg']:.6f}°, and <code>depth_m=True</code> is read as 1 m and returns {f1['pitch_with_depth_true_deg']:.6f}°. No error is raised in either case. A later change should refuse <code>str</code>, <code>bytes</code> and <code>bool</code> where a number or a numeric sequence is required.</p>"
         f"<p>F2 (open, message only). <code>synthetic_roll_swaths((-10, 10), depth_m=20, roll_deg=89.99)</code> raises <code>ValueError(\"{html_escape(data['f2_message'])}\")</code>: depth_m = 20 m is valid, and the non-positive value is the generated apparent depth d − y tan r. The refusal is correct; the message names the wrong quantity. The same message comes from <code>correct_roll</code> when a correction drives a depth to zero or below.</p>"
         f"<p>F3 (open). For a synthetic shift of {f3['along_track_shift_m']:g} m and depth of "
