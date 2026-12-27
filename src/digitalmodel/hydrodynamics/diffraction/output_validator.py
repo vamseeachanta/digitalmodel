@@ -42,8 +42,8 @@ def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
 # Fail below -PASSIVITY_TOLERANCE on the scaled damping eigenvalue. Printed
 # solver coefficients (about 7 significant digits) and panel discretisation
 # leave a rank-deficient block slightly indefinite: the WEC-Sim WAMIT sphere
-# fixture (pitch radiation = 2 x surge) reaches -1.32e-5. 1e-3 is about 75
-# times that and still fails a coupling 0.1 % beyond Cauchy-Schwarz.
+# fixture (pitch radiation = 2 x surge) reaches -1.32e-5. 1e-3 is about 76
+# times that and still fails a coupling more than 0.1 % beyond Cauchy-Schwarz.
 PASSIVITY_TOLERANCE = 1e-3
 
 
