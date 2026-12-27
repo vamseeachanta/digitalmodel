@@ -150,6 +150,17 @@ def test_gaps_read_not_established():
     assert any("no queue entry" in w for w in none["warnings"])
 
 
+@pytest.mark.parametrize("field", ["queue_date", "agreement_date", "retrieval_date"])
+@pytest.mark.parametrize("value", ["2024-W01", "2024-W01-1", "20240101"])
+def test_queue_requires_calendar_dates(field, value):
+    entry = dict(ENTRIES[1], queue_date="2024-01-01", agreement_date="2024-01-08")
+    with pytest.raises(ValueError, match=field):
+        if field == "retrieval_date":
+            _screen(retrieval_date=value)
+        else:
+            _screen(queue_entries=[dict(entry, **{field: value})])
+
+
 def test_source_and_retrieval_date_are_returned():
     out = _screen(queue_basis="caller queue export, file q.csv", retrieval_date="2026-12-26")
     assert out["queue_basis"] == "caller queue export, file q.csv"
