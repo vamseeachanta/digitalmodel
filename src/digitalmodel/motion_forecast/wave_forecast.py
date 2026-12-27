@@ -80,6 +80,10 @@ def dpz_horizon(
     measurement aperture; Naaijen 2018). For a unimodal sea (the JONSWAP caller)
     that set is contiguous around the peak; a bimodal sea would span both peaks
     and overstate the group spread.
+
+    Raises:
+        ValueError: ``aperture`` not finite and positive, ``energetic_fraction``
+            outside (0, 1], or no wave energy.
     """
     # #7107 F16: NaN passed ``aperture <= 0`` and gave a NaN horizon; a fraction
     # of 0 kept one component and gave a zero horizon.
@@ -141,6 +145,11 @@ def synthesize_directional_forecast(
     amplitudes. Directional energy split ``a_ij = sqrt(2 S_i dω_i w_j)`` with
     ``sum_j w_j = 1`` preserves variance. Horizon from ``dpz_horizon`` when an
     ``aperture`` is given, else ``coherence_horizon``.
+
+    Raises:
+        ValueError: a non-finite or out-of-range ``hs``, ``tp``, ``gamma``,
+            ``dir_halfwidth``, ``spread_s`` or ``mean_heading``; ``n_freq`` or
+            ``n_dir`` not a whole number of 1 or more.
     """
     # #5364: refuse NaN and values with no physical meaning.
     # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
