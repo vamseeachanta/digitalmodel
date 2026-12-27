@@ -260,10 +260,11 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision C" in text and "NO_RECOVERY_IN_TERM" in text
     assert "margin of -0.100 USD/MMBtu" in text and "1.625 years" in text
     assert "NumPy Financial v1.0.0" in text
-    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "G"
+    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "H"
     assert "[H11]" in text and "742.196 to 1347.354 USD/tpa" in text
     assert "[H14]" in text and "<b>F9, fixed.</b>" in text and "41.905 USD/MWh" in text
     assert "<b>F3, fixed.</b>" in text and "<b>F3, open.</b>" not in text
+    assert "<b>F4, fixed in revision H.</b>" in text and "<b>F4, open.</b>" not in text
 
 
 def test_report_names_every_package_module():
