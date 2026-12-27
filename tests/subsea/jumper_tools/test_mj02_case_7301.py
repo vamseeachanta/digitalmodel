@@ -2,9 +2,11 @@
 
 import json
 import math
+from datetime import datetime, timedelta
 from pathlib import Path
 from shutil import copytree
 
+import numpy as np
 import pytest
 import yaml
 
@@ -174,3 +176,49 @@ def test_table_lengths_are_straights_so_short_runs_fit(tmp_path, field, value, l
     path.write_text(json.dumps(data), encoding="utf-8")
     assert mj02_case(catalogue=directory)["geometry"]["bent_length_m"] == pytest.approx(
         length, abs=1e-9)
+
+
+def test_m_template_without_horizontal_m_expands(tmp_path):
+    """A caller M template with shoulders at span/4 and 3 span/4 (no horizontal_m)."""
+    directory = copytree(DEFAULT_CATALOGUE, tmp_path / "catalogue")
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = next(r for r in data["records"] if r["family"] == "m")
+    del row["example"]
+    row["parameters"] = ["span_m", "leg_height_m", "dip_m"]
+    for index, share in ((2, 0.25), (3, 0.25), (4, 0.75), (5, 0.75)):
+        row["vertices"][index][0] = {"span_m": share}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    (case,) = expand_cases(families=["m"], pipes=[{"name": "p", "od_m": 0.27, "wt_m": 0.03}],
+                           spans_m=[16], leg_heights_m=[4], fixed={"dip_m": 2},
+                           catalogue=directory)
+    g = case["geometry"]
+    # Legs 4 + 4, shoulders 4 + 4, dip sides 2 + 2, bottom 12 - 4 = 8: 28 m.
+    assert g["vertices_m"][3:5] == [[4, 0, 2], [12, 0, 2]]
+    assert g["length_m"] == pytest.approx(28, abs=1e-12)
+    assert g["bend_count"] == 6
+    assert g["mesh_node_count"] == 8
+
+
+_M_DIMS = {"span_m": 16, "leg_height_m": 4, "horizontal_m": 3, "dip_m": 2}
+
+
+@pytest.mark.parametrize("bad", [
+    math.nan, math.inf, None, True, np.bool_(True), "4", 4 + 0j, 0, -1,
+    np.timedelta64(4, "s"), timedelta(seconds=4), datetime(2026, 1, 1),
+    np.ma.masked,
+])
+def test_family_vertices_refuses_bad_dimension(bad):
+    with pytest.raises(ValueError, match="^leg_height_m must be"):
+        family_vertices(load_families()["m"], {**_M_DIMS, "leg_height_m": bad})
+
+
+def test_family_vertices_needs_every_parameter_and_takes_numpy_integers():
+    family = load_families()["m"]
+    with pytest.raises(ValueError, match="needs 'dip_m'"):
+        family_vertices(family, {k: v for k, v in _M_DIMS.items() if k != "dip_m"})
+    typed = {k: np.int32(v) for k, v in _M_DIMS.items()}
+    assert family_vertices(family, typed) == family_vertices(family, _M_DIMS)
+    # Shoulders 2 x 8 = span 16 are still refused when horizontal_m is declared.
+    with pytest.raises(ValueError, match="shorter than span_m"):
+        family_vertices(family, {**_M_DIMS, "horizontal_m": 8})

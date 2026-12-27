@@ -71,32 +71,42 @@ def load_families(directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, dict[s
     return {row["family"]: row for row in load_rigid_jumpers(directory)}
 
 
-def _number(name: str, value: Any, *, positive: bool) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    if value < 0 or (positive and value == 0):
-        raise ValueError(f"{name} must be {'positive' if positive else 'non-negative'}")
-    return float(value)
-
-
 def family_vertices(
     family: Mapping[str, Any], dimensions: Mapping[str, float], *,
     m_dip_position: str = "above_hubs",
 ) -> list[tuple[float, float, float]]:
-    """Evaluate the template, measuring the M dip down from the shoulders."""
+    """Evaluate the template, measuring the M dip down from the shoulders.
+
+    Accepted inputs (any other value raises ``ValueError``):
+
+    - ``family``: a row from :func:`load_families` (a validated catalogue).
+    - ``dimensions``: every name in ``family["parameters"]`` mapped to a
+      finite real above zero (``validate.positive``; Python and NumPy integer
+      and float scalars accepted). Booleans, NaN, infinities, None, timedelta,
+      datetime, complex values and text are refused.
+    - ``m_dip_position``: ``"above_hubs"`` or ``"below_hubs"``.
+
+    For the M family the dip is checked against ``leg_height_m``, and when the
+    template declares ``horizontal_m`` the two shoulders must be shorter than
+    ``span_m`` together. A template that places its shoulders as fractions of
+    ``span_m`` has no ``horizontal_m`` to check.
+    """
     if not isinstance(m_dip_position, str) or m_dip_position not in ("above_hubs", "below_hubs"):
         raise ValueError("m_dip_position must be above_hubs or below_hubs")
     values = {}
     for name in family["parameters"]:
         if name not in dimensions:
             raise ValueError(f"family {family['family']!r} needs {name!r}")
-        values[name] = _number(name, dimensions[name], positive=True)
+        try:
+            values[name] = validate.positive(name, dimensions[name])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
     if family["family"] == "m":
         if m_dip_position == "above_hubs" and values["dip_m"] >= values["leg_height_m"]:
             raise ValueError("dip_m must be less than leg_height_m for above_hubs")
         if m_dip_position == "below_hubs" and values["dip_m"] <= values["leg_height_m"]:
             raise ValueError("dip_m must exceed leg_height_m for below_hubs")
-        if 2 * values["horizontal_m"] >= values["span_m"]:
+        if "horizontal_m" in values and 2 * values["horizontal_m"] >= values["span_m"]:
             raise ValueError("two horizontal runs of horizontal_m must be shorter than span_m")
     if family["family"] == "z_spool" and values["horizontal_m"] >= values["span_m"]:
         raise ValueError("horizontal_m must be shorter than span_m")
