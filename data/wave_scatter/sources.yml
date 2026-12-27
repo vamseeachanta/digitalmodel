@@ -36,9 +36,9 @@ citations:
     publisher: "NOAA National Data Buoy Center"
     url: "https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz"
     catalogue_number: "44008h2023"
-    revision: "Annual historical file, as fetched 17 Dec 2026"
-    date: "2026-12-17"
-    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s); hourly extract in src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz"
+    revision: "Annual historical file, as fetched 17 Dec 2026 (WVHT, DPD) and 27 Dec 2026 (MWD)"
+    date: "2026-12-27"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); hourly extracts in src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz and data/wave_scatter/series/ndbc_44008_2023_hourly_mwd.csv (scripts/data/ndbc_stdmet_wave_hourly.py --mwd)"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
