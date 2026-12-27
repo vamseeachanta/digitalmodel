@@ -24,7 +24,7 @@ from typing import Sequence
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values, in_range, non_negative_values, positive
+from digitalmodel.common.validate import in_range, non_negative_values, positive
 
 from .basis import exceeds, short_of
 
@@ -76,11 +76,11 @@ def assess_cement_bond(
     """Accept the log when the longest bonded run reaches the minimum length.
 
     Accepted input: two or more samples as 1-D real arrays of equal length;
-    depths finite and strictly increasing, bond index finite and in [0, 1].
+    depths non-negative, finite and strictly increasing, bond index finite and in [0, 1].
     """
     if not isinstance(criteria, CementBondCriteria):
         raise TypeError("criteria must be a CementBondCriteria")
-    z = finite_values("depths_md", depths_md)
+    z = non_negative_values("depths_md", depths_md)
     b = non_negative_values("bond_index", bond_index)
     if z.ndim != 1 or b.ndim != 1 or z.size != b.size or z.size < 2:
         raise ValueError("depths_md and bond_index must be 1-D, equal length, >= 2 samples")
