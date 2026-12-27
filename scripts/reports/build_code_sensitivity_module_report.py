@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the code_sensitivity module report: core, towline, splash allowance and tubular column worked examples (#7108)."""
+"""Build the code_sensitivity module report: core, towline, splash allowance, tubular column and lift point worked examples (#7108)."""
 
 import argparse
 import ast
@@ -56,10 +56,23 @@ CHANGES = [{
         "infinite inputs, an unknown buckling curve and a wall of half the diameter or "
         "more; no code change."
     ),
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": (
+        "Review the lift_point adapter and work it by hand: a 40 t offshore lift on one "
+        "lift point, 4000 mm2 net section, S355, DNV 2.7-3 R60 chosen. With the factors "
+        "held in lifting_lug.code_checks, DNVGL-ST-N001 gives a utilisation of 0.749 "
+        "(pass), DNV 2.7-3 1.044 (fail) and API RP 2A-WSD 0.921 (pass), with a gross-mass "
+        "sweep. Its input checks refuse an unknown location or operational class and a "
+        "non-positive mass, net area or yield; no code change."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
-SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, "registry.py", "runners.py")] + [
+LIFT_MODULE = "lift_point.py"
+SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, "registry.py", "runners.py")] + [
+    "src/digitalmodel/lifting_lug/code_checks.py",
+    "tests/code_sensitivity/test_lift_point_codes.py",
     "src/digitalmodel/structural/jacket_topside/member_checks.py",
     "src/digitalmodel/structural/structural_analysis/buckling.py",
     "tests/code_sensitivity/test_tubular_column_codes.py",
@@ -128,6 +141,20 @@ TUBULAR_INVENTORY = {
     "en_1993_1_1": ("Tube inputs (mm, m, MPa, kN).", "Utilisation of ColumnBucklingAnalyzer.check_column_buckling; a class 4 tube (d/t above 90 eps^2) raises NotAvailable."),
     "TUBULAR_COLUMN": ("-", "The tubular_column_compression ModuleEntry."),
 }
+LIFT_INVENTORY = {
+    "N001": ("-", "Label DNVGL-ST-N001 (2016-06)."),
+    "D273": ("-", "Label DNV 2.7-3 (2011-05)."),
+    "API": ("-", "Label API RP 2A-WSD (21st edition)."),
+    "INPUTS": ("-", "Lift inputs: gross_mass_t, net_area_mm2 and yield_strength_mpa (required); location 'offshore', operational_class 'R60'."),
+    "UNITS": ("-", "Lift input units."),
+    "check_inputs": ("Lift inputs.", "Refuses a location other than onshore, inshore or offshore, an operational class other than R60, R45 or R30 and a non-positive mass, net area or yield."),
+    "run": ("Code label.", "Runner: static load (t x 9.81 kN) times the code's total factor from lifting_lug.code_checks, over the net area, against the code's stress limit times yield."),
+    "LIFT_POINT_TENSION": ("-", "The lift_point_tension ModuleEntry."),
+}
+# [H] synthetic lift: one lift point carries the whole lift, chosen for a verdict that changes; not a lift on file.
+LIFT = {"inputs": {"gross_mass_t": 40.0, "net_area_mm2": 4000.0, "yield_strength_mpa": 355.0},
+        "chosen_code": "DNV 2.7-3 (2011-05)",
+        "sweep_gross_mass_t": [10.0, 25.0, 40.0, 50.0, 100.0]}
 # [H] synthetic tube: hot-finished S355, chosen for a verdict that changes; not a member on file.
 TUBULAR = {"inputs": {"outside_diameter_mm": 610.0, "wall_thickness_mm": 20.0, "effective_length_m": 20.0,
                       "yield_strength_mpa": 355.0, "axial_force_kn": 4500.0},
@@ -193,6 +220,7 @@ def calculate():
         except ValueError as exc:
             errors[key] = str(exc)
     return {"inputs": i, "codes": rows, "splash": calculate_splash(), "tubular": calculate_tubular(),
+            "lift_point": calculate_lift(),
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
             "codes_with_another_verdict": r["codes_with_another_verdict"], "not_comparable": r["not_comparable"],
@@ -258,6 +286,39 @@ def calculate_tubular():
             "class4": {"wall_thickness_mm": t["class4_wall_thickness_mm"], "reason": reason}}
 
 
+def calculate_lift():
+    """Call the public API on the synthetic lift."""
+    from digitalmodel.code_sensitivity import code_sensitivity
+
+    module, chosen, t = "lift_point_tension", LIFT["chosen_code"], LIFT
+    r = code_sensitivity(module, t["inputs"], chosen)
+    rows = [{k: c[k] for k in ("code", "value", "verdict", "ratio_to_chosen", "main_cause", "basis", "notes")}
+            | {"total_factor": c["steps"]["total load factor on the static load"]["value"],
+               "limit_over_yield": c["steps"]["stress limit over yield"]["value"],
+               "design_tension_kn": c["steps"]["design tension"]["value"],
+               "stress_mpa": c["steps"]["design stress"]["value"],
+               "allowable_mpa": c["steps"]["allowable stress"]["value"]} for c in r["codes"]]
+    sweep = []
+    for mass in t["sweep_gross_mass_t"]:
+        s = code_sensitivity(module, {**t["inputs"], "gross_mass_t": mass}, chosen)
+        sweep.append({"gross_mass_t": mass, "spread_ratio": s["spread_ratio"],
+                      "most_onerous_code": s["most_onerous_code"], "verdict_changes": s["verdict_changes"],
+                      "utilisation": {c["code"]: c["value"] for c in s["codes"]}})
+    refusals = {}
+    for key, probe in (("location", {"location": "harbour"}), ("operational_class", {"operational_class": "R90"}),
+                       ("net_area_mm2", {"net_area_mm2": 0.0})):
+        try:
+            code_sensitivity(module, {**t["inputs"], **probe}, chosen)
+            refusals[key] = "accepted"
+        except ValueError as exc:
+            refusals[key] = str(exc)
+    return {"inputs": t["inputs"], "chosen_code": chosen, "codes": rows,
+            "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
+            "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
+            "codes_with_another_verdict": r["codes_with_another_verdict"],
+            "not_comparable": r["not_comparable"], "sweep": sweep, "refusals": refusals}
+
+
 def _public_names(module):
     tree = ast.parse((ROOT / PACKAGE / module).read_text(encoding="utf-8"))
     names = []
@@ -291,6 +352,16 @@ def tubular_inventory_rows():
     return "".join(
         f"<tr><td><code>{html.escape(m[:-3])}.{html.escape(n)}</code></td><td>{html.escape(TUBULAR_INVENTORY[n][0])}</td>"
         f"<td>{html.escape(TUBULAR_INVENTORY[n][1])} [S]</td></tr>" for m, n in names)
+
+
+def lift_inventory_rows():
+    """Bind the lift inventory to the public top-level names of lift_point.py."""
+    names = _public_names(LIFT_MODULE)
+    if {n for _, n in names} != set(LIFT_INVENTORY):
+        raise ValueError(f"Lift API inventory has drifted from the module: {sorted({n for _, n in names} ^ set(LIFT_INVENTORY))}")
+    return "".join(
+        f"<tr><td><code>{html.escape(m[:-3])}.{html.escape(n)}</code></td><td>{html.escape(LIFT_INVENTORY[n][0])}</td>"
+        f"<td>{html.escape(LIFT_INVENTORY[n][1])} [S]</td></tr>" for m, n in names)
 
 
 def inventory_rows():
@@ -369,6 +440,23 @@ def render(data):
         + "".join(f"<td>{p['utilisation'][c]:.4f}</td>" for c in tube_labels)
         + f"<td>{p['spread_ratio']:.4f}</td><td>{esc(p['most_onerous_code'])}</td>"
         f"<td>{'yes' if p['verdict_changes'] else 'no'}</td></tr>" for p in tb["sweep"])
+    lf = data["lift_point"]
+    lr = {r["code"]: r for r in lf["codes"]}
+    ln, ld, la = lr["DNVGL-ST-N001 (2016-06)"], lr["DNV 2.7-3 (2011-05)"], lr["API RP 2A-WSD (21st edition)"]
+    if any(type(r["verdict"]) is not bool for r in lf["codes"]):
+        raise ValueError("The lift worked example needs a verdict for each code")
+    li = lf["inputs"]
+    lift_rows = "".join(
+        f"<tr><td>{esc(r['code'])}</td><td>{r['total_factor']:.6f}</td><td>{r['limit_over_yield']:.6f}</td>"
+        f"<td>{r['design_tension_kn']:.3f}</td><td>{r['stress_mpa']:.3f}</td><td>{r['allowable_mpa']:.3f}</td>"
+        f"<td>{r['value']:.4f}</td><td>{'pass' if r['verdict'] else 'fail'}</td><td>{r['ratio_to_chosen']:.5f}</td>"
+        f"<td>{esc(r['main_cause'] or '-')}</td></tr>" for r in lf["codes"])
+    lift_labels = [r["code"] for r in lf["codes"]]
+    lift_sweep = "".join(
+        f"<tr><td>{p['gross_mass_t']:g}</td>"
+        + "".join(f"<td>{p['utilisation'][c]:.4f}</td>" for c in lift_labels)
+        + f"<td>{p['spread_ratio']:.4f}</td><td>{esc(p['most_onerous_code'])}</td>"
+        f"<td>{'yes' if p['verdict_changes'] else 'no'}</td></tr>" for p in lf["sweep"])
     labels = [r["code"] for r in data["codes"]]
     sweep_rows = "".join(
         f"<tr><td>{p['bollard_pull_t']:.0f}</td>" + "".join(f"<td>{p['required_mbl_t'][c]:.3f}</td>" for c in labels)
@@ -388,11 +476,12 @@ nav a {{ margin-right: 1em; }}
 <p>For a 60 t bollard pull and a 150 t towline, the three class rules held by <code>tug.towline</code> require {d20['value']:.3f} t (DNVGL-RU-SHIP 2020, the chosen code), {d10['value']:.3f} t (DNV 2010) and {ab['value']:.3f} t (ABS 2014). The spread is {data['spread_ratio']:.4f} and DNV 2010 is the most onerous. The 150 t line falls short by {d10['value'] - i['selected_mbl_t']:.3f} t under DNV 2010. Its margins under DNV 2020 and ABS are +{i['selected_mbl_t'] - d20['value']:.3f} t and +{i['selected_mbl_t'] - ab['value']:.3f} t. The cause is the class factor alone, since the design load is the same 60 t in every rule. Unrounded results agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [H, S, T].</p>
 <p>For a 25-year carbon-steel structure with a thin coating and an {provided:.3f} mm splash-zone allowance, NORSOK M-001 (the chosen code) requires {nk['value']:.3f} mm. The DNV-OS-J101 rate bounds require {jl['value']:.3f} mm (0.3 mm/yr) and {jh['value']:.3f} mm (0.5 mm/yr). The allowance passes NORSOK and the lower bound and fails the upper bound by {jh['value'] - provided:.3f} mm. The spread is {sp['spread_ratio']:.4f} and the main cause is the corrosion rate [H, S, T].</p>
 <p>For a {ti['outside_diameter_mm']:.0f} x {ti['wall_thickness_mm']:.3f} mm S355 tube with a {ti['effective_length_m']:.0f} m effective length and {ti['axial_force_kn']:.0f} kN unfactored, API RP 2A-WSD 3.2.2 (the chosen code) gives a unity check of {api['value']:.4f}, a fail. EN 1993-1-1 6.3.1.2 on curve a, with a load factor of 1.35 and gamma_M1 = 1.0, gives {ec3['value']:.4f}, a pass. The spread is {tb['spread_ratio']:.4f} and API RP 2A-WSD is the most onerous. The first differing step that is not an intermediate result is the safety or partial resistance factor (1.912 against 1.0); the column strength over yield also differs (0.607 against 0.497) [H, S, T].</p>
+<p>For a {li['gross_mass_t']:.0f} t offshore lift on one lift point with a {li['net_area_mm2']:.0f} mm2 net section in S355, DNV 2.7-3 R60 (the chosen code) gives a net-section utilisation of {ld['value']:.4f}, a fail. DNVGL-ST-N001 gives {ln['value']:.4f} and API RP 2A-WSD {la['value']:.4f}, both passes. The spread is {lf['spread_ratio']:.4f} and DNV 2.7-3 is the most onerous. The main cause is the total load factor on the static load ({ld['total_factor']:.3f} against {ln['total_factor']:.3f} and {la['total_factor']:.3f}); the stress limit over yield also differs (0.850, 0.870 and 0.600) [H, S, T].</p>
 <p>Screening result. Verify with a qualified engineer before use. Confirm the governing rule and the line condition before selection. Section 8 covers the input checks and comparison limits.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and three complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C) and <code>tubular_column.py</code> (revision D). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>berthing</code>, <code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>lift_point</code>, <code>morison</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
+<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and four complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D) and <code>lift_point.py</code> (revision E). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>berthing</code>, <code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>morison</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The inputs are synthetic and chosen for clean hand arithmetic [H]; they are not a tug or a towline on file. The rule factors are those that <code>tug.towline</code> holds, with the rule, edition and clause it names [S]; no text of the rules is reproduced.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -409,6 +498,11 @@ nav a {{ margin-right: 1em; }}
 <tr><td>API RP 2A-WSD (21st edition) 3.2.2, Eq. 3.2.2-1 and 3.2.2-2</td><td>Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS, FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5 for KL/r below Cc; 12 pi^2 E / (23 (KL/r)^2) above</td><td>MPa</td><td>[S] jacket_topside.member_checks</td></tr>
 <tr><td>EN 1993-1-1 (2005) 6.3.1.2, eq. 6.49; Table 6.1 (curve a imperfection factor); Table 5.2 (class 3 limit d/t 90 eps^2)</td><td>chi = 1 / (Phi + (Phi^2 - lambda^2)^0.5), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2], alpha = 0.21</td><td>-</td><td>[S] structural_analysis.buckling</td></tr>
 <tr><td>Tube sweep effective lengths</td><td>{", ".join(f"{x:g}" for x in TUBULAR['sweep_effective_length_m'])}</td><td>m</td><td>[H]</td></tr>
+<tr><td>Lift case: gross mass; net area; yield; location; operational class; lift points</td><td>{li['gross_mass_t']:.1f}; {li['net_area_mm2']:.1f}; {li['yield_strength_mpa']:.1f}; offshore; R60; 1</td><td>t; mm2; MPa; -; -; -</td><td>[H]</td></tr>
+<tr><td>DNVGL-ST-N001 (2016-06): Table 16-1 offshore dynamic factor up to 100 t; skew; Table 16-5 consequence (lift points); 16.8.2.4 load factor; 5.9.8.4 material factor</td><td>1 + 0.25 (100 / mass)^0.5; 1.0; 1.3; 1.3; 1.15</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
+<tr><td>DNV 2.7-3 (2011-05): Table 3-4 R60 design factor below 50 t; 3.5.4 single lift-point factor; 3.4.3 stress limit</td><td>1.4 + 0.8 (50 / mass)^0.5; 1.4; 0.85 x yield</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
+<tr><td>API RP 2A-WSD (21st edition): 2.4.2.c offshore lift-point factor; 2.4.2.d and 3.2.1 basic tension allowable</td><td>2.0; 0.6 x yield</td><td>-</td><td>[S] lifting_lug.code_checks</td></tr>
+<tr><td>Gravity on the static load; lift sweep gross masses</td><td>9.81; {", ".join(f"{x:g}" for x in LIFT['sweep_gross_mass_t'])}</td><td>m/s2; t</td><td>[S] code_checks.G_M_S2; [H]</td></tr>
 <tr><td>Sweep bollard pulls</td><td>{", ".join(f"{b:g}" for b in i['sweep_bollard_pull_t'])}</td><td>t</td><td>[H]</td></tr>
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
@@ -420,6 +514,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Public top-level names of <code>splash_allowance</code>.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{tubular_inventory_rows()}</tbody></table>
 <p class="caption">Table 5. Public top-level names of <code>tubular_column</code>.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{lift_inventory_rows()}</tbody></table>
+<p class="caption">Table 6. Public top-level names of <code>lift_point</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Design load: 60 t x dynamic factor 1.0 = 60 t for every rule. DNV 2020: Tb = 60 x 9.80665 = 588.399 kN, between 200 and 1000 kN, so K = 2.625 - 588.399 / 1600 = 2.257251. The required minimum breaking load is 60 x 2.257251 = 135.435 t, and 150 t is enough. DNV 2010: 60 t is between 40 and 90 t, so the factor is 3.64 - 0.8 x 60 / 50 = 2.680. It requires 160.800 t, and 150 t fails. ABS 2014: factor 2.0, 120.000 t required, pass [H].</p>
 <p>Comparison with DNV 2020 chosen: ratio 160.8 / 135.435 = 1.18729 for DNV 2010 and 120 / 135.435 = 0.88603 for ABS. Spread 160.8 / 120 = 1.34000, most onerous DNV 2010 (higher is more onerous). The only step that differs is the class factor; the design load is equal and is an intermediate result, so it cannot be the main cause. One code gives another verdict, so <code>verdict_changes</code> is {str(data['verdict_changes']).lower()} [H]. Lloyd's Register is listed as not comparable: "{esc(data['not_comparable'][0]['reason'])}" [S].</p>
@@ -429,23 +525,30 @@ nav a {{ margin-right: 1em; }}
 <h3>5.3 Tubular column in axial compression</h3>
 <p>Section: A = pi / 4 x (610^2 - 570^2) = 37070.8 mm2, r = ((610^2 + 570^2) / 16)^0.5 = 208.716 mm, KL/r = 20000 / 208.716 = 95.824. Axial stress 4500 kN / A = 121.389 MPa. API RP 2A-WSD: Cc = (2 pi^2 x 210000 / 355)^0.5 = 108.06, so Eq. 3.2.2-1 applies (KL/r below Cc). With KL/r / Cc = 0.88677, the column strength over yield is 1 - 0.88677^2 / 2 = 0.60682. The safety factor is 5/3 + 3/8 x 0.88677 - 0.88677^3 / 8 = 1.91204, so Fa = 0.60682 x 355 / 1.91204 = 112.665 MPa. The unity check is 121.389 / 112.665 = 1.0774, a fail. D/t = 30.5 is below 60, so Fy is not reduced for local buckling [H].</p>
 <p>EN 1993-1-1: lambda = 95.824 / (pi x (210000 / 355)^0.5) = 95.824 / 76.409 = 1.25409. On curve a, Phi = 0.5 x [1 + 0.21 x (1.25409 - 0.2) + 1.25409^2] = 1.39705 and chi = 1 / (1.39705 + (1.39705^2 - 1.25409^2)^0.5) = 0.49685. N_b,Rd = 0.49685 x 37070.8 x 355 / 1.0 = 6538.7 kN against N_Ed = 1.35 x 4500 = 6075 kN: utilisation 0.9291, a pass. d/t = 30.5 is within the class 3 limit 90 x 235 / 355 = 59.58. With API chosen the ratio is 0.9291 / 1.0774 = 0.86232 and the spread is 1.15966 [H].</p>
-<p>Of the swept lengths only 20 m changes the verdict (Table 11): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. An 8.000 mm wall (d/t = 76.25) is class 4, and EN 1993-1-1 is listed as not comparable: "{esc(tb['class4']['reason'][:150])}..." [S].</p>
+<p>Of the swept lengths only 20 m changes the verdict (Table 12): at 10 and 15 m both codes pass, and at 25 m and above both fail. From 25 m, KL/r is above Cc and API uses Eq. 3.2.2-2. An 8.000 mm wall (d/t = 76.25) is class 4, and EN 1993-1-1 is listed as not comparable: "{esc(tb['class4']['reason'][:150])}..." [S].</p>
+<h3>5.4 Lift-point member in axial tension</h3>
+<p>Static load 40 x 9.81 = 392.400 kN on the one lift point. DNVGL-ST-N001: dynamic factor 1 + 0.25 x (100 / 40)^0.5 = 1.395285, skew 1.0, consequence 1.3 and load factor 1.3 give 2.358031; design tension 925.291 kN, stress 925.291 kN / 4000 mm2 = 231.323 MPa against 355 / 1.15 = 308.696 MPa, utilisation 0.7494, a pass. DNV 2.7-3 R60: design factor 1.4 + 0.8 x (50 / 40)^0.5 = 2.294427 and single lift-point factor 1.4 give 3.212198; 1260.467 kN, 315.117 MPa against 0.85 x 355 = 301.750 MPa, utilisation 1.0443, a fail. API RP 2A-WSD: lift-point factor 2.0; 784.800 kN, 196.200 MPa against 0.6 x 355 = 213.000 MPa, utilisation 0.9211, a pass [H].</p>
+<p>With DNV 2.7-3 chosen the ratios are 0.7494 / 1.0443 = 0.71757 (N001) and 0.9211 / 1.0443 = 0.88205 (API); the spread is 1.0443 / 0.7494 = 1.39359. The first differing step that is not an intermediate result is the total load factor, so it is the main cause. Two codes give another verdict, so <code>verdict_changes</code> is {str(lf['verdict_changes']).lower()} [H]. The gross-mass sweep is in Table 14. The adapter refuses an unknown location ("{esc(lf['refusals']['location'][:110])}"), an unknown operational class ("{esc(lf['refusals']['operational_class'][:110])}") and a zero net area ("{esc(lf['refusals']['net_area_mm2'][:110])}") [S].</p>
 <p>Refusals: a boolean wind speed now raises "{esc(data['wind_boolean_refusals']['speed_m_s'])}". The towline module refuses an unknown code ("{esc(data['refusals']['unknown_code'][:120])}...") and an unknown input ("{esc(data['refusals']['unknown_input'][:110])}..."). A module with fewer than two codes raises "{esc(data['refusals']['one_code'][:110])}..." [S].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Code</th><th>Class factor [-]</th><th>Required MBL [t]</th><th>150 t line</th><th>Ratio to chosen</th><th>Main cause</th><th>Basis returned</th></tr></thead><tbody>{code_rows}</tbody></table>
-<p class="caption">Table 6. Towline comparison at a 60 t bollard pull, DNVGL-RU-SHIP 2020 chosen.</p>
+<p class="caption">Table 7. Towline comparison at a 60 t bollard pull, DNVGL-RU-SHIP 2020 chosen.</p>
 <table><thead><tr><th>Bollard pull [t]</th>{"".join(f"<th>{esc(c)} [t]</th>" for c in labels)}<th>Spread</th><th>Lowest</th><th>Most onerous</th></tr></thead><tbody>{sweep_rows}</tbody></table>
-<p class="caption">Table 7. Required minimum breaking load over bollard pull, dynamic factor 1.0. The DNV 2010 factor is continuous at 40 t (3.0) and 90 t (2.2).</p>
+<p class="caption">Table 8. Required minimum breaking load over bollard pull, dynamic factor 1.0. The DNV 2010 factor is continuous at 40 t (3.0) and 90 t (2.2).</p>
 <table><thead><tr><th>Code</th><th>Rate [mm/yr]</th><th>Coating credit [yr]</th><th>Required allowance [mm]</th><th>{provided:.3f} mm allowance</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{splash_rows}</tbody></table>
-<p class="caption">Table 8. Splash-zone allowance at a 25-year design life, thin coating, NORSOK M-001 chosen.</p>
+<p class="caption">Table 9. Splash-zone allowance at a 25-year design life, thin coating, NORSOK M-001 chosen.</p>
 <table><thead><tr><th>Design life [yr]</th><th>Coating</th>{"".join(f"<th>{esc(c)} [mm]</th>" for c in splash_labels)}<th>Spread</th><th>Most onerous</th></tr></thead><tbody>{splash_sweep}</tbody></table>
-<p class="caption">Table 9. Required splash-zone allowance over design life; DNV-OS-J101 does not depend on the coating input.</p>
+<p class="caption">Table 10. Required splash-zone allowance over design life; DNV-OS-J101 does not depend on the coating input.</p>
 <table><thead><tr><th>Code</th><th>KL/r [-]</th><th>Column strength over yield [-]</th><th>Safety or partial factor [-]</th><th>Load factor [-]</th><th>Axial stress [MPa]</th><th>Allowable or design stress [MPa]</th><th>Utilisation [-]</th><th>Verdict</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{tube_rows}</tbody></table>
-<p class="caption">Table 10. Tubular column at a 20 m effective length and 4500 kN unfactored, API RP 2A-WSD chosen.</p>
+<p class="caption">Table 11. Tubular column at a 20 m effective length and 4500 kN unfactored, API RP 2A-WSD chosen.</p>
 <table><thead><tr><th>Effective length [m]</th>{"".join(f"<th>{esc(c)} [-]</th>" for c in tube_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{tube_sweep}</tbody></table>
-<p class="caption">Table 11. Column utilisation over effective length at 4500 kN unfactored.</p>
+<p class="caption">Table 12. Column utilisation over effective length at 4500 kN unfactored.</p>
+<table><thead><tr><th>Code</th><th>Total load factor [-]</th><th>Stress limit over yield [-]</th><th>Design tension [kN]</th><th>Design stress [MPa]</th><th>Allowable stress [MPa]</th><th>Utilisation [-]</th><th>Verdict</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{lift_rows}</tbody></table>
+<p class="caption">Table 13. Lift-point net-section tension for a 40 t offshore lift on one lift point, 4000 mm2, S355, DNV 2.7-3 R60 chosen.</p>
+<table><thead><tr><th>Gross mass [t]</th>{"".join(f"<th>{esc(c)} [-]</th>" for c in lift_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{lift_sweep}</tbody></table>
+<p class="caption">Table 14. Lift-point utilisation over gross mass, 4000 mm2 net section, S355, offshore, R60. The N001 dynamic factor and the 2.7-3 design factor fall with mass; API's factor is constant.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -453,10 +556,12 @@ nav a {{ margin-right: 1em; }}
 <li><b>F2, fixed.</b> The pipe comparisons now check numeric inputs before unit conversion. Previously a boolean could enter the calculation as a pressure. <code>required_wall_thickness</code> checks the zone and requires internal pressure to exceed external pressure. <code>propagating_buckle</code> also checks numeric inputs. Two entries, <code>on_bottom_stability</code> and <code>tubular_joints</code>, have no codes and refuse comparison [S, T].</li>
 <li><b>F3, fixed.</b> The result and its steps use the same relative tolerance of 1e-9. Round-off alone no longer sets <code>cause_not_separable</code> [S, T].</li>
 <li><b>F4, fixed.</b> If the chosen code gives no verdict, <code>verdict_changes</code> still records disagreement among comparable codes. The list of verdicts differing from the chosen code stays empty [S, T].</li>
-<li><b>F5, tie.</b> At 120 t, DNV 2020 and ABS both require 240 t (Table 7). The API returns the first listed code for a tied minimum or maximum, here DNV 2020 for the minimum [S, T].</li>
-<li><b>F6, open.</b> A thick coating above 17.5 years gets (life - 10) x 0.4 mm with no minimum: 4.000 mm at 20 years (Table 9), below the 5 mm thin-coating minimum. Whether NORSOK M-001 4.3.4 sets a thick-coating minimum is not established; the register holds none (to verify). The rule lives in <code>corrosion_allowance.allowance</code>, not in the adapter [S, T].</li>
+<li><b>F5, tie.</b> At 120 t, DNV 2020 and ABS both require 240 t (Table 8). The API returns the first listed code for a tied minimum or maximum, here DNV 2020 for the minimum [S, T].</li>
+<li><b>F6, open.</b> A thick coating above 17.5 years gets (life - 10) x 0.4 mm with no minimum: 4.000 mm at 20 years (Table 10), below the 5 mm thin-coating minimum. Whether NORSOK M-001 4.3.4 sets a thick-coating minimum is not established; the register holds none (to verify). The rule lives in <code>corrosion_allowance.allowance</code>, not in the adapter [S, T].</li>
 <li>The splash adapter refuses boolean, NaN and infinite inputs through the shared finite-number check, a coating other than thin or thick and a coating credit outside 0 to the design life; this revision found no defect in it [S].</li>
 <li>The tubular_column adapter refuses boolean, NaN and infinite inputs, an unknown buckling curve and a wall of half the outside diameter or more. It runs EN 1993-1-1 for class 1 to 3 tubes only, and it shares Young's modulus (210 000 MPa by default against API's own 29 000 ksi, 199 948 MPa). This revision found no defect in it [S].</li>
+<li>The lift_point adapter refuses an unknown location or operational class and a non-positive (or boolean, NaN or infinite) mass, net area or yield. It compares one lift point carrying the whole lift and net-section tension only. This revision found no defect in it [S].</li>
+<li>NOT_EVALUATED: the lifting factors of DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD against their editions (held by <code>lifting_lug.code_checks</code>; the editions were not available for review), lifts on more than one lift point, bending and weld checks.</li>
 <li>NOT_EVALUATED: which code applies to a project, the equation forms of API RP 2A-WSD 3.2.2 and EN 1993-1-1 6.3.1.2 against the editions (held by the engine functions; the editions were not available for review), the rule factors against the rule texts (held by <code>tug.towline</code>), the dynamic factor for a given speed or sea state, and the line's condition and splice efficiency.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -465,7 +570,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s10">10. References and evidence</h2>
 <ul>
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
-<li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code> and in <code>data/corrosion_basis_register.yml</code>; digests below.</li>
+<li>[S] Module source, including the rule, edition and clause named in <code>src/digitalmodel/tug/towline.py</code>, in <code>data/corrosion_basis_register.yml</code> and in <code>src/digitalmodel/lifting_lug/code_checks.py</code>; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>
 <p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
@@ -478,13 +583,16 @@ nav a {{ margin-right: 1em; }}
 README = f"""# Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `{PACKAGE}` and works three comparisons by hand: the towline (three
+rules of `{PACKAGE}` and works four comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
 (API RP 2A-WSD 3.2.2 and EN 1993-1-1 6.3.1.2 for a 610 x 20.000 mm tube at
-20 m and 4500 kN, one verdict that changes). The sweeps show how the results
-and their spread change with pull, design life and effective length.
+20 m and 4500 kN, one verdict that changes), and a lift-point member in tension
+(DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD for a 40 t offshore lift on a
+4000 mm2 net section, one verdict that changes). The sweeps show how the
+results and their spread change with pull, design life, effective length and
+gross mass.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
 Rebuild from the repository root:
