@@ -1,0 +1,121 @@
+"""Lumped-part depth normal to the tangent plane of a sloped surface (#7305).
+
+Source: Orcina, "6D buoy theory: Overview", section "Buoyancy", "Lumped
+buoys" (https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Overview.htm,
+retrieved 27 Dec 2026). The lumped-buoy model is "equivalent to considering
+the buoy, for buoyancy purposes, as a cylinder of the given volume and
+height, which pivots about its centre of volume such that its axis is always
+normal to the instantaneous water surface tangent plane". The centre of
+wetted volume is (1 - PW) h/2 from the centre of volume, on that axis.
+
+Comparator: a hand calculation from the F01 Manifold block inputs, written
+out here without importing the code under test. Block B: centre of volume
+x 1.7 m, z -1.0 m in the Main Buoy axes, height 4 m. With the surface
+eta = 0.1 x and the parent 0.5 m above still water, the vertical depth of
+Block B is -0.5 + 1.0 + 0.17 = 0.67 m. The tangent plane at x = 1.7 m has
+the upward unit normal n = (-0.1, 0, 1) / sqrt(1.01); the distance from the
+centre to that plane along n is 0.67 / sqrt(1.01) = 0.666683 m.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.marine_ops.installation.lift_structure_cases import (
+    airy_surface_elevation,
+    airy_surface_slope,
+    assembly_lumped_hydrodynamics,
+)
+from digitalmodel.wave_loads.theory import AiryWave
+
+ROOT = Path(__file__).resolve().parents[3]
+MANIFOLD = ROOT / "docs/domains/orcaflex/examples/modular/F01/F01 Manifold block"
+NORM = math.sqrt(1.01)
+
+
+def _sloped(**kwargs):
+    return assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy", parent_depth_m=-0.5,
+                                         surface_elevation_m=lambda x, y: 0.1 * x, **kwargs)
+
+
+def _block_b(hydro):
+    return next(p for p in hydro["lumped_drag_parts"] if p["name"] == "Block B")
+
+
+def test_normal_depth_of_block_b_by_hand():
+    hydro = _sloped(surface_slope=lambda x, y: (0.1, 0.0))
+    depth = 0.67 / NORM
+    assert depth == pytest.approx(0.666683, abs=1e-6)
+    wet = (2.0 + depth) / 4.0
+    assert hydro["proportion_wet_by_part"]["Block B"] == pytest.approx(wet, abs=1e-12)
+    assert hydro["surface_slope_by_part"]["Block B"] == [0.1, 0.0]
+    # Centre of wetted volume: (1 - PW) h/2 from the centre, along -n.
+    offset = (1.0 - wet) * 2.0
+    point = _block_b(hydro)["load_point_m"]
+    assert point == pytest.approx([1.7 + offset * 0.1 / NORM, 0.0, -1.0 - offset / NORM],
+                                  abs=1e-12)
+
+
+def test_vertical_depth_kept_without_a_slope():
+    hydro = _sloped()
+    assert hydro["proportion_wet_by_part"]["Block B"] == pytest.approx(0.6675, abs=1e-12)
+    assert hydro["surface_slope_by_part"] is None
+    assert any("vertical depth" in s for s in hydro["not_established"])
+
+
+def test_zero_slope_equals_the_vertical_depth():
+    vertical = _sloped()
+    normal = _sloped(surface_slope=lambda x, y: (0.0, 0.0))
+    assert normal["proportion_wet_by_part"] == vertical["proportion_wet_by_part"]
+    assert _block_b(normal)["load_point_m"] == _block_b(vertical)["load_point_m"]
+
+
+def test_normal_basis_named_in_not_established():
+    hydro = _sloped(surface_slope=lambda x, y: (0.1, 0.0))
+    text = " ".join(hydro["not_established"])
+    assert "vertical depth" not in text
+    assert "normal to the tangent plane" in text
+
+
+def test_slope_needs_a_surface_elevation():
+    with pytest.raises(ValueError, match="surface_slope"):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy", parent_depth_m=-0.5,
+                                      surface_slope=lambda x, y: (0.0, 0.0))
+
+
+@pytest.mark.parametrize("bad", [(float("nan"), 0.0), (0.0, float("inf")), (True, 0.0),
+                                 ("0.1", 0.0), (0.1,), None, 0.1])
+def test_rejects_a_bad_slope_value(bad):
+    with pytest.raises(ValueError, match="surface_slope"):
+        _sloped(surface_slope=lambda x, y: bad)
+
+
+def test_rejects_a_non_callable_slope():
+    with pytest.raises(ValueError, match="surface_slope"):
+        _sloped(surface_slope=(0.1, 0.0))
+
+
+def test_airy_slope_by_hand():
+    # eta = H/2 cos(k x cos b + k y sin b - w t); d eta/dx = -H/2 k sin(theta) cos b.
+    wave = AiryWave(height=2.0, period=8.0, depth=100.0, stretching="none")
+    slope = airy_surface_slope(wave, heading_deg=30.0, time_s=1.5)
+    x, y = 12.0, -4.0
+    b = math.radians(30.0)
+    theta = wave.k * (x * math.cos(b) + y * math.sin(b)) - wave.omega * 1.5
+    amplitude = -1.0 * wave.k * math.sin(theta)
+    assert slope(x, y) == pytest.approx((amplitude * math.cos(b), amplitude * math.sin(b)),
+                                        abs=1e-15)
+
+
+def test_airy_slope_matches_the_elevation_derivative():
+    wave = AiryWave(height=2.0, period=8.0, depth=100.0, stretching="none")
+    eta = airy_surface_elevation(wave, heading_deg=30.0, time_s=1.5)
+    slope = airy_surface_slope(wave, heading_deg=30.0, time_s=1.5)
+    step = 1e-5
+    x, y = 12.0, -4.0
+    dx = (eta(x + step, y) - eta(x - step, y)) / (2 * step)
+    dy = (eta(x, y + step) - eta(x, y - step)) / (2 * step)
+    assert slope(x, y) == pytest.approx((dx, dy), abs=1e-8)
