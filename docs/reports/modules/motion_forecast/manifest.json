@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "07591d1189a541073d050d9a6581274c71fd436c574593474ddff99b2d35912e",
-    "changes.json": "b3e1e6660cb2f57b8793911474053e94b213bc1f2eeb3699f109ddd6fc31820c",
-    "index.html": "e2c187b93b2edf2335d63740a2bfc2e4772f5e8425b30310c7ed17365ffa8360",
-    "results.json": "b5c3e77fb8feeda1d4dd0d8aa68b3a4c791c83bdde58afb02ce095efe9b1f775"
+    "README.md": "929e7c43543b4d510914c907617a2ebe0f095f365ae8cf4bc99c2c7783f0603c",
+    "changes.json": "c35cc3e08c472e0d43f9e4b13659727dd8bf7414f6b80efe9c16a17215cee5b6",
+    "index.html": "6ace85a9aad9bea7d8b2171d90bb830c17a19af971a201e8e7cc79ae6b6914be",
+    "results.json": "0810e440288a4face2c1ddb11118ed3ee6ca5075626da7e3293c1e3e31307a72"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_motion_forecast_module_report.py": "7fbe262fd78d2ce932e6e1ff873683203de26da3d714d02e41561e82d50a03bf",
+    "scripts/reports/build_motion_forecast_module_report.py": "9aa1be025d320b6660ad843412380b67810e5748ed679de866f28403deb5c1aa",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/common/validate.py": "2fffad9d96fdf04e3b623b167ab776beb55695d9f37880f4045055d8247c0e62",
     "src/digitalmodel/decision_spine.py": "956e9e38d9cf72c5cb718fc71f85ef47be28c3b4c2aaf181e17bc8b6236709b2",
@@ -28,6 +28,7 @@
     "src/digitalmodel/motion_forecast/rao_adapter.py": "951f4e1ac9039dfe0e787d9c3dbdc859d8cd23477324e433042d56dcdfd9886d",
     "src/digitalmodel/motion_forecast/reconcile.py": "bc955c7507edddd77bd8748579184d25e90c0c34a4adf0a7722b87f766a39abe",
     "src/digitalmodel/motion_forecast/reconstruct.py": "0bc4a7fc60efc8ad151ba7c9a04346965f5277b24c480836194815fd516cf185",
+    "src/digitalmodel/motion_forecast/reference_compare.py": "0c861ec540cee87539108ed060d22f9a2eda02b5202bea758cd49860776477d6",
     "src/digitalmodel/motion_forecast/skill.py": "7c23f933db08725f7bab0aceab60bfacd18fe59164d73473875a970875577193",
     "src/digitalmodel/motion_forecast/wave_forecast.py": "5fbf932f29e572cf5019a17bc0eb8a0b646f78e2e4e5dcaa17398709226a5d8b",
     "src/digitalmodel/motion_forecast/wave_source.py": "6f82479e8276f21bff6c99746ebcf6ea26a4de8da21750955d2ee754cf28866d",
@@ -39,10 +40,11 @@
     "tests/motion_forecast/test_rao_file.py": "baff92902b71543dfb145a6bdc4fd50e73b958dc8ee623fd16b6703bb86dd5e7",
     "tests/motion_forecast/test_rao_mirror_7107.py": "4c987be440f7fa796efac7cb0ce997d577a9ae1162bab43952072b1cafac3e8a",
     "tests/motion_forecast/test_reconstruct.py": "f460554a2f8c7dc9902fa424ae03d15d4a89e8708b1fa1ae91c74de204c29c12",
+    "tests/motion_forecast/test_reference_compare_inputs_7107.py": "b3d41b0bbbf4cfa816964da37feeec04383edaa0ba7193fb3247b4d44a5a9a17",
     "tests/motion_forecast/test_skill.py": "958e5e5b916a6a23862e3c031771b3c0c2eff171c78c030c24378d628e7a1348",
     "tests/motion_forecast/test_skill_feedback_inputs_7107.py": "79809271897ecfef91ac51e4675e2a36f5e17d3fac77c054c7ce77db03b7c605",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py": "ce2a44478767042c1832856cb7543aa6251fa5ef6bf92b0d473f31d99a7daba2",
     "tests/motion_forecast/test_wave_source_inputs_7107.py": "33eb2c917637030dcf3a80d2ab008c75d3a437d7d8beef117dd70efc631944f6",
-    "tests/reporting/test_motion_forecast_module_report.py": "790b8fb99e2120fbee7d1a64caaa53501ccdc18e22b778b696103c960683fcb8"
+    "tests/reporting/test_motion_forecast_module_report.py": "8b31a8dc996c0349ad4482a127495ac5ffc6693dedbf18997ee38e085d53bf5d"
   }
 }
