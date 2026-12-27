@@ -109,7 +109,7 @@ def test_head_displacement_at_a_working_load():
 @pytest.mark.parametrize("bad", [0.0, -1.0, math.nan, math.inf, True, "1e7"])
 def test_invalid_stiffness_is_refused(bad):
     segments, tip = _linear_pile(1.0e4, 10.0, 3.0, 0.0, n=5)
-    with pytest.raises(ValueError, match="axial_stiffness_kn"):
+    with pytest.raises((TypeError, ValueError), match="axial_stiffness_kn"):
         load_displacement_curve(segments, tip, axial_stiffness_kn=bad)
 
 
@@ -157,7 +157,7 @@ def test_free_length_is_carried_into_the_head_displacement_at_load():
 @pytest.mark.parametrize("bad", [-1.0, float("nan"), float("inf"), True, "10"])
 def test_free_length_must_be_finite_and_not_negative(bad):
     segments, tip = _linear_pile(2.0e4, 30.0, 3.0, 0.0, n=10)
-    with pytest.raises(ValueError, match="free_length_m"):
+    with pytest.raises((TypeError, ValueError), match="free_length_m"):
         load_displacement_curve(segments, tip, axial_stiffness_kn=2.0e7,
                                 tip_displacements_m=[0.001], free_length_m=bad)
 
@@ -247,3 +247,82 @@ def test_yield_inside_the_first_element_matches_the_plastic_top_solution():
     assert answer["status"] == "established"
     expected = _closed_form_plastic_top_head_displacement(360.0)
     assert answer["head_displacement_m"] == pytest.approx(expected, rel=2e-4)
+
+
+def _closed_form_elastic_plastic_head(ea, k, t_max, perimeter, length, tip_z, tip_kn):
+    # Linear t = k z up to the yield displacement u_y = t_max / k, then t = t_max.
+    # Elastic zone from the tip: w = w0 cosh(lam x) + b sinh(lam x), b = Q / (EA lam); it
+    # yields at x_y where w = u_y with N_y = EA lam sqrt(u_y^2 - w0^2 + b^2). The plastic zone
+    # of length Lp = L - x_y adds t_max p Lp of load and (N_y Lp + t_max p Lp^2 / 2) / EA.
+    lam = math.sqrt(k * perimeter / ea)
+    u_y, b = t_max / k, tip_kn / (ea * lam)
+    root = math.sqrt(u_y ** 2 - tip_z ** 2 + b ** 2)
+    x_y = math.log((u_y + root) / (tip_z + b)) / lam
+    n_y = ea * lam * root
+    plastic = length - x_y
+    return x_y, n_y + t_max * perimeter * plastic, \
+        u_y + (n_y * plastic + 0.5 * t_max * perimeter * plastic ** 2) / ea
+
+
+@pytest.mark.parametrize("h", [10.0, 0.02])
+def test_yield_far_above_a_long_tip_element_is_placed_by_the_exact_solution(h):
+    # Second-reader case: D 0.3 m, four 10 m sand elements, EA 950000 kN. A midpoint estimate
+    # put yield 9.909 m above the tip (3312.904 kN, 62.561 mm); it is 23.037 m above it.
+    from digitalmodel.geotechnical.pile_load_transfer import mobilised, qz_curve, tz_curve
+    d, ea = 0.3, 950000.0
+    curve = tz_curve("sand", d, 100.0)
+    tip = qz_curve(d, 5000.0 * math.pi * d ** 2 / 4.0)
+    n = round(40.0 / h)
+    segments = [{"thickness_m": h, "perimeter_m": math.pi * d, "tz_kpa": curve}] * n
+    point = load_displacement_curve(segments, tip, ea)["points"][0]
+    tip_z = point["tip_displacement_m"]
+    x_y, load, head = _closed_form_elastic_plastic_head(
+        ea, 100.0 / curve[-1][0], 100.0, math.pi * d, 40.0, tip_z, mobilised(tip, tip_z))
+    assert x_y == pytest.approx(23.037, abs=5e-4)
+    assert load == pytest.approx(2075.619, abs=5e-4)
+    assert head == pytest.approx(0.025329, abs=5e-7)
+    assert point["head_load_kn"] == pytest.approx(load, rel=1e-9)
+    assert point["head_displacement_m"] == pytest.approx(head, rel=1e-9)
+
+
+_REFUSED = [True, np.bool_(True), None, "1.0", 1 + 2j, math.nan, np.timedelta64(1, "s"),
+            datetime.timedelta(1), datetime.datetime(2026, 1, 1), np.ma.masked]
+
+
+@pytest.mark.parametrize("field", ["axial_stiffness_kn", "thickness_m", "perimeter_m",
+                                   "tip_displacements_m", "tz_kpa", "tip_qz_kn"])
+@pytest.mark.parametrize("bad", _REFUSED)
+def test_every_input_refuses_non_real_values(field, bad):
+    segments, tip = _linear_pile(2.0e4, 30.0, 3.0, 0.0, n=3)
+    kwargs = {"axial_stiffness_kn": 2.0e7, "tip_displacements_m": [0.001]}
+    if field == "axial_stiffness_kn":
+        kwargs[field] = bad
+    elif field == "tip_displacements_m":
+        kwargs[field] = [bad]
+    elif field == "tz_kpa":
+        segments[1] = {**segments[1], "tz_kpa": [(0.0, 0.0), (10.0, bad)]}
+    elif field == "tip_qz_kn":
+        tip = [(0.0, 0.0), (bad, 1.0)]
+    else:
+        segments[1] = {**segments[1], field: bad}
+    with pytest.raises((TypeError, ValueError)):
+        load_displacement_curve(segments, tip, **kwargs)
+
+
+def test_an_empty_or_one_column_spring_is_refused():
+    segments, _ = _linear_pile(2.0e4, 30.0, 3.0, 0.0, n=3)
+    for tip in ([], [(0.0,), (1.0,)]):
+        with pytest.raises(ValueError, match="tip_qz_kn"):
+            load_displacement_curve(segments, tip, 2.0e7, [0.001])
+
+
+def test_numpy_integer_inputs_match_float_inputs():
+    from digitalmodel.geotechnical.pile_load_transfer import qz_curve, tz_curve
+    curve = tz_curve("sand", 1.0, 100.0)
+    tip = qz_curve(1.0, 5000.0 * math.pi / 4.0)
+    as_float = load_displacement_curve(
+        [{"thickness_m": 10.0, "perimeter_m": 3.0, "tz_kpa": curve}] * 4, tip, 1.0e6, [0.001])
+    as_int = load_displacement_curve(
+        [{"thickness_m": np.int32(10), "perimeter_m": np.int64(3), "tz_kpa": curve}] * 4, tip,
+        np.int32(1000000), [0.001], free_length_m=np.int32(0))
+    assert as_int["points"] == as_float["points"]
