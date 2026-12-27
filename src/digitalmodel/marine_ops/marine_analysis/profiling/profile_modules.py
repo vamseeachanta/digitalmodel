@@ -51,6 +51,7 @@ except ImportError:
         return max(mem_after, mem_before)
 
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     OCIMFDatabase, EnvironmentalForces, EnvironmentalConditions,
@@ -94,7 +95,7 @@ def timing_status(row):
             raise ValueError(f"Invalid measurement for {key}")
     if row["target_time_ms"] == 0:
         raise ValueError("Expected a positive target_time_ms")
-    return row["execution_time_ms"] < row["target_time_ms"]
+    return not within_limit(row["target_time_ms"], row["execution_time_ms"])
 
 
 def summarize(rows):
@@ -200,7 +201,7 @@ class PerformanceProfiler:
 
         # Target: <10ms
         target_ms = 10.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="wave_spectra",
@@ -267,7 +268,7 @@ class PerformanceProfiler:
 
         # Target: <1ms
         target_ms = 1.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="environmental_loading",
@@ -340,7 +341,7 @@ class PerformanceProfiler:
 
         # Target: <10ms per line
         target_ms = 10.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="catenary",
@@ -432,7 +433,7 @@ class PerformanceProfiler:
 
         # Target: <5ms
         target_ms = 5.0
-        meets_target = avg_time_ms < target_ms
+        meets_target = not within_limit(target_ms, avg_time_ms)
 
         metrics = PerformanceMetrics(
             module_name="hydrodynamic_coefficients",

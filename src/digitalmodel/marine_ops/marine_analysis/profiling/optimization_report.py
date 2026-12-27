@@ -437,7 +437,7 @@ def get_initial_guess(length, span, weight):
             if row["module_name"] in scenarios:
                 label, count, target = scenarios[row["module_name"]]
                 estimate = count * row["execution_time_ms"]
-                status = "[OK]" if estimate < target else "[FAIL]"
+                status = "[OK]" if not within_limit(target, estimate) else "[FAIL]"
                 section.append(f"- {status} {label} ({row['test_name']}) "
                                f"estimated at {estimate:.2f} ms against a target below {target} ms.")
         return "\n".join(section)

@@ -480,9 +480,9 @@ def history_damage(
     The area must be a positive finite number, and ranges and counts must be of
     one length with every value finite and >= 0; otherwise ValueError.
     """
-    curve = _sourced_curve(curve)
     area_mm2 = _positive(area_mm2, "area_mm2")
     ranges_kN, counts = _paired_cycles(ranges_kN, counts)
+    curve = _sourced_curve(curve)
     if ranges_kN.size == 0:
         return 0.0
     stress_MPa = ranges_kN * 1000.0 / area_mm2
