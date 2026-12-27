@@ -121,6 +121,63 @@
       "soc_after": 0.25
     }
   },
+  "commissioning": {
+    "at_limit": {
+      "errors": [],
+      "failed": 0,
+      "not_run": 5,
+      "passed": 1
+    },
+    "below_limit": {
+      "errors": [],
+      "failed": 1,
+      "not_run": 5,
+      "passed": 0
+    },
+    "below_limit_punch": [
+      "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"
+    ],
+    "f20_duplicate": {
+      "errors": [],
+      "failed": 1,
+      "not_run": 5,
+      "passed": 1
+    },
+    "fat_001_criterion": "R >= 100 MOhm",
+    "fat_dependencies": [
+      [],
+      [
+        "FAT-001"
+      ],
+      [
+        "FAT-002"
+      ],
+      [
+        "FAT-003"
+      ],
+      [
+        "FAT-004"
+      ],
+      [
+        "FAT-005"
+      ]
+    ],
+    "fat_step_ids": [
+      "FAT-001",
+      "FAT-002",
+      "FAT-003",
+      "FAT-004",
+      "FAT-005",
+      "FAT-006"
+    ],
+    "inputs": {
+      "at_limit": "0.1 GOhm",
+      "below_limit": "99.9 MOhm",
+      "subsystems": [
+        "UPS"
+      ]
+    }
+  },
   "fault": {
     "infinite_bus": {
       "fault_current_a": 31377.732021175314,
