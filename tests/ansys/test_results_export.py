@@ -24,6 +24,7 @@ TABLES = {
     "linearised_stress": [(1, 120.5, 180.25)],
     "element_stress": [(7, 95.125)],
     "buckling": [(1, 3.75)],
+    "panel_stress": [(1, 2.0e6, 2.4e8, -1.0e8, 3.0e7)],
 }
 
 
@@ -33,7 +34,8 @@ def export(tmp_path, tables=TABLES, meta=META):
 
 
 def test_round_trip_every_table_with_units_and_load_case(tmp_path):
-    out = rx.parse_results(export(tmp_path, meta=dict(META, linearised_measure="EQV")),
+    out = rx.parse_results(export(tmp_path, meta=dict(META, linearised_measure="EQV",
+                                                       panel_1="DECK_A rsys 11")),
                            tables=tuple(rx.TABLES))
     assert (out.load_case, out.mesh_level, out.deck_hash) == ("LC1", 2, "ab" * 32)
     assert out.units == "mm-N-MPa"
@@ -543,3 +545,152 @@ def test_linearised_block_snapshot_and_unchanged_defaults():
     # The default and element-stress blocks keep their digests.
     default = rx.results_export_block("LC1", 2, "0" * 64)
     assert "linearised" not in default and "PRSECT" not in default
+
+
+PAN = rx.STATIC_TABLES + ("panel_stress",)
+
+
+def test_panel_writer_sums_volume_weighted_membrane_stress_per_component():
+    block = rx.results_export_block("LC1", 0, "a" * 64, tables=PAN,
+                                    panels=[("DECK_A", 11), ("bhd.2", 0)])
+    lines = block.splitlines()
+    assert "('panel_1,DECK_A rsys 11')" in lines and "('panel_2,bhd.2 rsys 0')" in lines
+    assert "('panel,volume[mm3],vsx[N.mm],vsy[N.mm],vsxy[N.mm]')" in lines
+    # Mid-surface (TOP/BOT average) and the deck's RSYS saved before, restored after.
+    save, mid, sabs, open_ = (lines.index(x) for x in (
+        "*GET,DMXPRSYS,ACTIVE,0,RSYS", "SHELL,MID", "SABS,0", "*CFOPEN,panel_stress,csv"))
+    assert save < mid < sabs < open_
+    for k, (name, kcn) in enumerate([("DECK_A", 11), ("bhd.2", 0)], start=1):
+        start = lines.index(f"! panel {k}: component {name}, results system {kcn}")
+        # RSYS before ETABLE: component results are rotated when ETABLE fills the table.
+        assert lines[start + 1:start + 12] == [
+            f"CMSEL,S,{name}", f"RSYS,{kcn}", "ETABLE,DMXPV,VOLU",
+            "ETABLE,DMXPSX,S,X", "ETABLE,DMXPSY,S,Y", "ETABLE,DMXPSXY,S,XY",
+            "SMULT,DMXPVX,DMXPSX,DMXPV", "SMULT,DMXPVY,DMXPSY,DMXPV",
+            "SMULT,DMXPVXY,DMXPSXY,DMXPV", "SSUM", f"DMXPV0={rx.SENTINEL:.15E}"]
+        assert lines[start + 12] == "*GET,DMXPV0,SSUM,0,ITEM,DMXPV"
+        assert lines[start + 13:start + 19] == [
+            f"DMXPX={rx.SENTINEL:.15E}", "*GET,DMXPX,SSUM,0,ITEM,DMXPVX",
+            f"DMXPY={rx.SENTINEL:.15E}", "*GET,DMXPY,SSUM,0,ITEM,DMXPVY",
+            f"DMXPXY={rx.SENTINEL:.15E}", "*GET,DMXPXY,SSUM,0,ITEM,DMXPVXY"]
+        assert lines[start + 19:start + 22] == [
+            f"DMXK={k}", "*VWRITE,DMXK,DMXPV0,DMXPX,DMXPY,DMXPXY",
+            "(F10.0,',',E24.16,',',E24.16,',',E24.16,',',E24.16)"]
+    assert lines[-3:] == ["*CFCLOS", "RSYS,DMXPRSYS", "FINISH"]
+    assert not any("/" in line for line in lines if line.startswith(("DMX", "*GET")))  # no APDL division
+    assert {w for _, w in parse_deck(block).writes} >= {"results_meta.csv", "panel_stress.csv"}
+    assert max(map(len, lines)) <= 80
+    # ETABLE and SMULT labels have at most eight characters (PyMAPDL 0.74.1 etable docstring).
+    labels = {line.split(",")[1] for line in lines if line.startswith(("ETABLE", "SMULT"))}
+    assert labels and max(map(len, labels)) <= 8
+
+
+def test_panel_writer_sets_algebraic_values_before_every_product_and_sum():
+    # A deck that leaves SABS,1 active would make SMULT and SSUM use absolute
+    # values (PyMAPDL 0.74.1 sabs, smult and ssum docstrings): a compressed
+    # panel would export positive SX/SY and opposite signs would not cancel.
+    deck = "/PREP7\nSABS,1\n/SOLU\nSOLVE\n"
+    lines = rx.append_results_export(deck, "LC1", 0, tables=PAN,
+                                     panels=[("P1", 0), ("P2", 11)]).splitlines()
+    sabs = [i for i, line in enumerate(lines) if line.upper().startswith("SABS")]
+    assert [lines[i] for i in sabs] == ["SABS,1", "SABS,0"]
+    first_op = min(i for i, line in enumerate(lines) if line.startswith(("SMULT", "SSUM")))
+    assert sabs[0] < lines.index("SET,LAST") < sabs[1] < first_op
+    assert lines.index("SHELL,MID") < sabs[1] < lines.index("CMSEL,S,P1")
+
+
+def test_panel_writer_runs_last_after_element_stress_and_linearised_stress():
+    lines = rx.results_export_block(
+        "LC1", 0, "a" * 64, tables=rx.STATIC_TABLES + rx._OPTIONAL, paths=[(1, 2)],
+        panels=[("P1", 0)]).splitlines()
+    assert (lines.index("PRSECT") < lines.index("ETABLE,DMXSEQV,S,EQV")
+            < lines.index("SHELL,MID") < lines.index("CMSEL,S,P1"))
+    # SHELL,MID must not reach the element_stress table, which keeps the deck's layer.
+    assert lines.index("*CFCLOS", lines.index("ETABLE,DMXSEQV,S,EQV")) < lines.index("SHELL,MID")
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(tables=PAN),                                    # no panels
+    dict(tables=PAN, panels=[]),
+    dict(tables=PAN, panels=[("1DECK", 0)]),             # must begin with a letter
+    dict(tables=PAN, panels=[("ALL", 0)]),               # reserved component names
+    dict(tables=PAN, panels=[("dmxesel", 0)]),
+    dict(tables=PAN, panels=[("A" * 33, 0)]),
+    dict(tables=PAN, panels=[("DECK A", 0)]),
+    dict(tables=PAN, panels=[("DECK", 1)]),              # global cylindrical, not Cartesian
+    dict(tables=PAN, panels=[("DECK", 10)]),
+    dict(tables=PAN, panels=[("DECK", True)]),
+    dict(tables=PAN, panels=[("DECK", 11.0)]),
+    dict(tables=PAN, panels=[("DECK", 0), ("deck", 11)]),  # duplicate component
+    dict(tables=PAN, panels=[("DECK",)]),
+    dict(panels=[("DECK", 0)]),                          # panels without the table
+    dict(tables=PAN + ("element_stress",), panels=[("DECK", 0)]),   # out of order
+    dict(tables=PAN + ("panel_stress",), panels=[("DECK", 0)]),
+])
+def test_panel_writer_refuses_bad_panels_and_options(kwargs):
+    with pytest.raises(rx.ResultsExportError):
+        rx.results_export_block("LC1", 0, "a" * 64, **kwargs)
+
+
+def test_appended_panel_block_round_trips_and_gives_volume_weighted_means(tmp_path):
+    deck = APDLGenerator().generate_full_script(APDLScriptConfig())
+    full = rx.append_results_export(deck, "LC1", 2, tables=PAN, panels=[("DECK_A", 11)])
+    assert full.endswith(rx.results_export_block("LC1", 2, hashlib.sha256(deck.encode()).hexdigest(),
+                                                 tables=PAN, panels=[("DECK_A", 11)]))
+    # Two 500 x 500 x 10 mm shells (2.5e6 mm3 each) at SX 100 and 140 MPa, SY -20 and -60 MPa,
+    # SXY 30 and 10 MPa: hand means 120, -40 and 20 MPa. Fake output in the *VWRITE format.
+    export(tmp_path, meta=dict(META, panel_1="DECK_A rsys 11"))
+    (tmp_path / "panel_stress.csv").write_text(
+        "panel,volume[mm3],vsx[N.mm],vsy[N.mm],vsxy[N.mm]\n"
+        "        1.,  0.5000000000000000E+07,  0.6000000000000000E+09,"
+        " -0.2000000000000000E+09,  0.1000000000000000E+09\n")
+    out = rx.parse_results(tmp_path, tables=("panel_stress",))
+    assert out.panels == ((1, "DECK_A", 11),)
+    (mean,) = rx.panel_mean_stress(out)
+    assert mean == {"panel": 1, "component": "DECK_A", "rsys": 11, "volume_mm3": 5.0e6,
+                    "sx_mpa": 120.0, "sy_mpa": -40.0, "sxy_mpa": 20.0}
+
+
+def test_panel_means_from_unequal_element_volumes():
+    # Thickness 10 mm and 20 mm, equal area 1e4 mm2, SX 90 and 120 MPa:
+    # (90 x 1e5 + 120 x 2e5) / 3e5 = 110 MPa (the plain average would be 105 MPa).
+    out = rx.ResultsExport("LC1", 0, "a" * 64, rx.UNITS,
+                           {"panel_stress": ((1.0, 3.0e5, 3.3e7, 0.0, -6.0e6),)},
+                           panels=((1, "P", 0),))
+    (mean,) = rx.panel_mean_stress(out)
+    assert (mean["sx_mpa"], mean["sy_mpa"], mean["sxy_mpa"]) == pytest.approx((110.0, 0.0, -20.0))
+
+
+@pytest.mark.parametrize("row", [(1, 0.0, 0.0, 0.0, 0.0),           # empty component
+                                 (1, -5.0e6, 1.0, 1.0, 1.0),
+                                 (1, f"{rx.SENTINEL:.15E}", 1.0, 1.0, 1.0),   # unretrieved sum
+                                 (1, 5.0e6, f"{rx.SENTINEL:.15E}", 1.0, 1.0),
+                                 (1, 5.0e6, "nan", 1.0, 1.0), (1, 5.0e6, "", 1.0, 1.0)])
+def test_panel_row_with_no_volume_or_bad_cell_fails(tmp_path, row):
+    rx.write_export(tmp_path, dict(META, panel_1="P rsys 0"), {"panel_stress": [row]})
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path, tables=("panel_stress",))
+
+
+@pytest.mark.parametrize("meta", [META,                                     # no panel metadata
+                                  dict(META, panel_1="P rsys 0", panel_2="Q rsys 0"),
+                                  dict(META, panel_1="P rsys 5"),           # not 0 or > 10
+                                  dict(META, panel_1="P"),
+                                  dict(META, panel_one="P rsys 0")])
+def test_panel_rows_must_match_panel_metadata(tmp_path, meta):
+    rx.write_export(tmp_path, meta, {"panel_stress": [(1, 5.0e6, 1.0, 1.0, 1.0)]})
+    with pytest.raises(rx.ResultsExportError, match="panel"):
+        rx.parse_results(tmp_path, tables=("panel_stress",))
+
+
+def test_panel_mean_stress_refuses_a_missing_table():
+    out = rx.ResultsExport("LC1", 0, "a" * 64, rx.UNITS, {"reactions": ((1.0, 0.0, 0.0, 0.0),)})
+    with pytest.raises(rx.ResultsExportError, match="panel_stress"):
+        rx.panel_mean_stress(out)
+
+
+def test_panel_block_snapshot_and_unchanged_earlier_blocks():
+    pan = rx.results_export_block("LC1", 2, "0" * 64, tables=PAN, panels=[("DECK_A", 11)])
+    assert hashlib.sha256(pan.encode()).hexdigest()[:16] == "8774122d6b338335"  # SABS,0 added (#6787)
+    default = rx.results_export_block("LC1", 2, "0" * 64)
+    assert "panel" not in default and "SHELL" not in default

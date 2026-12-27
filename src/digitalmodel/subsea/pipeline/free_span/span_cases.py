@@ -22,7 +22,9 @@ at the pipe centre (gap + OD/2) from the existing engine
 theory), with the same elevation convention as ``FreespanVIVFatigue``.
 
 :func:`effective_span_for_case` gives Leff/L of Sec. 6.7.9 from the recorded
-KV and KL (:func:`effective_span_ratio`); it is reported, not applied.
+KV and KL (:func:`effective_span_ratio`). :func:`seabed_span_frequency_for_case`
+applies it in the Table 6-1 single span on seabed frequencies (C1 3.56, C2 4.0);
+the other screens still use L and the caller boundary condition.
 
 Not established in this slice (see #7298): the use of the shoulder soil
 stiffness in the boundary condition, so every case is ``incomplete`` and its
@@ -609,6 +611,8 @@ def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict
 
 
 EFFECTIVE_SPAN_SOURCE = f"{STANDARD} Sec. 6.7.9, p. 33 (after Hobbs, 1986)"
+#: beta range plotted in F105 (2006) Figure 6-1, p. 34; outside it Leff/L is refused.
+EFFECTIVE_SPAN_BETA_RANGE = (2.0, 6.0)
 _EFFECTIVE_SPAN_GAPS = (
     f"{NOT_ESTABLISHED}: Leff/L here uses the dynamic stiffness of Sec. 7.4.10; "
     f"{STANDARD} Sec. 6.7.6, Sec. 6.7.7 and Table 6-1 note 4 require the static soil "
@@ -632,6 +636,8 @@ def effective_span_ratio(
     stiffness per unit length (vertical or horizontal, static or dynamic) in
     N/m/m; ``Leff/L = 4.73 / (-0.066 beta^2 + 1.02 beta + 0.63)`` for
     beta >= 2.7 and ``4.73 / (0.036 beta^2 + 0.61 beta + 1.0)`` below.
+    beta outside Figure 6-1 (2 to 6, p. 34) is refused: below it the lower
+    branch reaches negative lengths, for example a 0.5 m span.
     """
     for name, value in (("soil_stiffness_n_per_m2", soil_stiffness_n_per_m2),
                         ("span_length_m", span_length_m),
@@ -645,6 +651,12 @@ def effective_span_ratio(
         raise ValueError(f"concrete_stiffness_factor must be a finite number >= 0, got {csf!r}")
     beta = math.log10(soil_stiffness_n_per_m2 * span_length_m**4
                       / ((1.0 + csf) * bending_stiffness_nm2))
+    low, high = EFFECTIVE_SPAN_BETA_RANGE
+    if not low - 1e-9 <= beta <= high + 1e-9:
+        raise ValueError(
+            f"beta {beta:.6f} is outside {STANDARD} Figure 6-1 (p. 34, beta {low:g} to "
+            f"{high:g}); Leff/L is {NOT_ESTABLISHED} there (the lower branch turns "
+            "negative below beta -1.84 and the upper branch rises again above 7.73)")
     if beta >= 2.7:
         ratio = 4.73 / (-0.066 * beta**2 + 1.02 * beta + 0.63)
     else:
@@ -678,6 +690,68 @@ def effective_span_for_case(case: dict[str, Any]) -> dict[str, Any]:
                           "leff_m": res["leff_over_l"] * span}
     out["source"] = EFFECTIVE_SPAN_SOURCE
     out["gaps"] = list(_EFFECTIVE_SPAN_GAPS)
+    return out
+
+
+#: F105 (2006) Table 6-1, row "single span on seabed": C1 and C2 (Sec. 6.7.2).
+SEABED_SPAN_C1 = 3.56
+SEABED_SPAN_C2 = 4.0
+SEABED_SPAN_SOURCE = (f"{STANDARD} Sec. 6.7.2 and Table 6-1 (single span on seabed, "
+                      f"C1 3.56, C2 4.0); Leff from {EFFECTIVE_SPAN_SOURCE}")
+_SEABED_SPAN_GAPS = (
+    _EFFECTIVE_SPAN_GAPS[0],
+    f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
+    "held, so a case with sag is refused",
+    f"{NOT_ESTABLISHED}: the allowable span, onset and fatigue screens still use the "
+    "caller boundary condition and L, not Leff",
+    f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
+)
+
+
+def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Natural frequencies of a single span on the seabed with Leff, F105 (2006).
+
+    Sec. 6.7.2: ``f1 = C1 sqrt(1 + CSF) sqrt(EI / (me Leff^4)) sqrt(1 + Seff / Pcr)``
+    with ``Pcr = (1 + CSF) C2 pi^2 EI / Leff^2`` and the Table 6-1 single span on
+    seabed row, C1 = 3.56 and C2 = 4.0. Leff is that of
+    :func:`effective_span_for_case`: from KV for cross-flow and from KL for in-line.
+    me is the effective mass of :class:`SpanNaturalFrequency` (Sec. 6.9.1 added mass).
+    The case boundary condition is not used. A case with sag is refused, because
+    C3 of that row is not held; a span at or beyond Pcr is refused.
+    """
+    if case["geometry"]["sag_m"] > 0:
+        raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
+                         f"span on seabed is {NOT_ESTABLISHED} here")
+    leff = effective_span_for_case(case)
+    # me does not depend on Seff; Seff 0 keeps the caller-BC stability check out.
+    unloaded = {**case, "load_case": {**case["load_case"], "effective_axial_force_n": 0.0}}
+    freq = SpanNaturalFrequency(_span_input(unloaded)).compute()
+    ei, me = leff["bending_stiffness_nm2"], freq.m_effective_kgm
+    csf = leff["concrete_stiffness_factor"]
+    s_eff = case["load_case"]["effective_axial_force_n"]
+    out: dict[str, Any] = {
+        "case_id": case["case_id"], "status": "incomplete",
+        "boundary_condition": "single span on seabed",
+        "c1": SEABED_SPAN_C1, "c2": SEABED_SPAN_C2,
+        "concrete_stiffness_factor": csf, "bending_stiffness_nm2": ei,
+        "m_effective_kgm": me, "effective_axial_force_n": s_eff,
+    }
+    for direction in ("cross_flow", "in_line"):
+        le = leff[direction]["leff_m"]
+        p_cr = (1.0 + csf) * SEABED_SPAN_C2 * math.pi**2 * ei / le**2
+        axial = 1.0 + s_eff / p_cr
+        if axial <= 0:
+            raise ValueError(
+                f"case {case['case_id']!r}: Seff {s_eff} N reaches Pcr {p_cr} N "
+                f"({direction}, Leff {le} m); the span has buckled")
+        fn = (SEABED_SPAN_C1 * math.sqrt(1.0 + csf) * math.sqrt(ei / (me * le**4))
+              * math.sqrt(axial))
+        out[direction] = {**leff[direction], "critical_buckling_load_n": p_cr,
+                          "fn_hz": fn}
+    out["fn_CF_hz"] = out["cross_flow"]["fn_hz"]
+    out["fn_IL_hz"] = out["in_line"]["fn_hz"]
+    out["source"] = SEABED_SPAN_SOURCE
+    out["gaps"] = list(_SEABED_SPAN_GAPS)
     return out
 
 
