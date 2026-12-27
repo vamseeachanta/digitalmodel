@@ -10,9 +10,12 @@ two results with their criteria:
 - Stiffener web bottom edge: sigma_xx at one (x, web plane), the mean of the
   two web faces, for the mesh-ladder change.
 - Plate faces: one stress component at one (x, y) on the top and bottom
-  faces, split into membrane and bending parts. For the test deck the plate
-  bay-centre sigma_yy changes by more than 2 % from per_bay 4 to 8, and by
-  2 % or less from 8 to 16, so the plate needs the ladder extended to 16.
+  faces, split into membrane and bending parts. For the test deck (two bays,
+  one stiffener at y = 500 mm, free edges y = 0 and 1000 mm) the bottom-face
+  sigma_yy at the centre of the outer bay (x = 500, y = 250 mm, between the
+  free edge and the stiffener) changes by more than 2 % from per_bay 4 to 8,
+  and by 2 % or less from 8 to 16, so that point needs the ladder extended to
+  16. A bay bounded by two stiffeners is not covered by this check.
 
 The FRD stresses are read at the shell's expanded 3D nodes (the deck's
 default ``*NODE FILE`` / ``*EL FILE`` output). Faces lie at mid-surface
@@ -29,6 +32,8 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+
+from digitalmodel.common import validate
 
 from .deck_patch import DeckPatch, build_mesh, write_calculix
 
@@ -224,17 +229,38 @@ def plate_face_stress(patch: DeckPatch, xyz, stress, x: float, y: float,
 
     Returns both faces, the membrane part (their mean) and the bending part
     (half of top minus bottom). ``component`` is one of sxx, syy or sxy.
+
+    Accepted inputs: ``patch`` a DeckPatch; ``xyz`` an (n, 3) array of finite
+    reals (mm) and ``stress`` an (n, 6) array of finite reals (MPa), n >= 1,
+    one row per node (``validate.finite_values``); ``x`` and ``y`` finite real
+    scalars, mm (``validate.finite``). Booleans, masked entries, NaN, None,
+    time, complex and text values are refused. Exactly one node must lie at
+    (x, y, +t/2) and exactly one at (x, y, -t/2), within 0.01 mm; web or
+    girder face nodes that share one of those points make it ambiguous and
+    are refused.
     """
     if not isinstance(patch, DeckPatch):
         raise ValueError("needs a DeckPatch")
-    if component not in _PLATE_COMPONENTS:
+    if not isinstance(component, str) or component not in _PLATE_COMPONENTS:
         raise ValueError(f"component must be one of {sorted(_PLATE_COMPONENTS)}, got {component!r}")
-    xyz, stress = np.asarray(xyz, float), np.asarray(stress, float)
-    sel = ((np.abs(xyz[:, 0] - x) < _TOL) & (np.abs(xyz[:, 1] - y) < _TOL)
-           & (np.abs(np.abs(xyz[:, 2]) - patch.plate_t / 2) < _TOL))
-    if sel.sum() != 2:
-        raise ValueError(f"expected the two plate-face nodes at x = {x}, y = {y}")
-    z, s = xyz[sel, 2], stress[sel, _PLATE_COMPONENTS[component]]
-    top, bottom = float(s[np.argmax(z)]), float(s[np.argmin(z)])
-    return {"component": component, "top_mpa": top, "bottom_mpa": bottom,
-            "membrane_mpa": (top + bottom) / 2, "bending_mpa": (top - bottom) / 2}
+    x, y = validate.finite("x", x), validate.finite("y", y)
+    xyz = validate.finite_values("xyz", xyz)
+    stress = validate.finite_values("stress", stress)
+    if xyz.ndim != 2 or xyz.shape[1] != 3 or len(xyz) == 0:
+        raise ValueError(f"xyz must be an (n, 3) array with n >= 1, got shape {xyz.shape}")
+    if stress.ndim != 2 or stress.shape[1] != 6:
+        raise ValueError(f"stress must be an (n, 6) array, got shape {stress.shape}")
+    if len(stress) != len(xyz):
+        raise ValueError(f"xyz and stress need the same rows, got {len(xyz)} and {len(stress)}")
+    at = (np.abs(xyz[:, 0] - x) < _TOL) & (np.abs(xyz[:, 1] - y) < _TOL)
+    half = patch.plate_t / 2
+    top = at & (np.abs(xyz[:, 2] - half) < _TOL)
+    bottom = at & (np.abs(xyz[:, 2] + half) < _TOL)
+    if top.sum() != 1 or bottom.sum() != 1:
+        raise ValueError(f"expected the two plate-face nodes at x = {x}, y = {y}, one at "
+                         f"z = +{half} and one at z = -{half}; found {int(top.sum())} "
+                         f"and {int(bottom.sum())}")
+    k = _PLATE_COMPONENTS[component]
+    s_top, s_bottom = float(stress[top, k][0]), float(stress[bottom, k][0])
+    return {"component": component, "top_mpa": s_top, "bottom_mpa": s_bottom,
+            "membrane_mpa": (s_top + s_bottom) / 2, "bending_mpa": (s_top - s_bottom) / 2}

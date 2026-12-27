@@ -75,9 +75,10 @@ def _assert_passing_ship(cfg: dict, case_dir: Path) -> None:
     assert summary["separation_m"] == pytest.approx(100.0)
     assert summary["stagger_m"] == pytest.approx(50.0)
     assert summary["velocity_m_s"] == pytest.approx(4.0)
-    assert summary["forces"]["surge_N"] == pytest.approx(106667.508431)
-    assert summary["forces"]["sway_N"] == pytest.approx(146542.545189)
-    assert summary["forces"]["yaw_Nm"] == pytest.approx(-4165048.806963)
+    # Independent 80 by 80 Gauss-Legendre quadrature, Varyani et al. (2003), 2.4–2.6.
+    assert summary["forces"]["surge_N"] == pytest.approx(25464.991851)
+    assert summary["forces"]["sway_N"] == pytest.approx(69968.911320)
+    assert summary["forces"]["yaw_Nm"] == pytest.approx(2526976.979521)
 
     assert len(results) == 1
     assert row["surge_N"] == pytest.approx(summary["forces"]["surge_N"])
