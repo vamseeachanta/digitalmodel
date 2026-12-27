@@ -91,14 +91,14 @@
       "extremes": {},
       "scatter_diagrams": [],
       "current_profiles": [],
-      "not_established": "waves (the ISD platform record holds no wave height or period), current profiles, extremes by return period, water depth at the platform (not read from a source), other North Sea and Norwegian Sea sites (MET Norway hindcasts not read; thredds.met.no is refused from the cloud), NORSOK N-003 values",
+      "not_established": "waves (UA1 wave statistics not extracted or validated), current profiles, extremes by return period, water depth at the platform (not read from a source), other North Sea and Norwegian Sea sites (MET Norway hindcasts not read), NORSOK N-003 values",
       "wind_resource": {
         "citation_id": "isd_014033_ekofisk",
         "locator": "file data/regional_metocean/isd_014033_ekofisk_hourly.csv.gz, columns wspd_ms and wdir_deg; processing in scripts/data/wind_isd_014033_hourly.py; completeness table in sources.yml",
         "series_file": "data/regional_metocean/isd_014033_ekofisk_hourly.csv.gz",
         "height_m": null,
         "height_status": "not established: the ISD records give an elevation of 10 m and isd-history.csv gives 48.8 m; no anemometer height is stated, and none was read from any other source",
-        "averaging": "not established: the ISD record does not state the averaging period of the FM-13 (SYNOP) wind",
+        "averaging": "not established: the ISD record does not state the averaging period of the FM-13 (SHIP) wind",
         "speed_resolution_m_s": 0.1,
         "years_used": [2018, 2019, 2020, 2021, 2023, 2024],
         "record_hours": 47260,
@@ -643,7 +643,36 @@
         "weibull_moments_all": {"k": 2.0349, "scale_m_s": 7.511},
         "direction_sector_count": 12,
         "sector_frequencies": [0.0635, 0.0636, 0.0815, 0.0677, 0.0455, 0.0488, 0.08, 0.1602, 0.1037, 0.0887, 0.1077, 0.089],
-        "not_established": "hub-height or 10 m wind (no shear measured at the buoy), turbulence intensity (hourly values only), extremes by return period, a joint wind-wave distribution, and the direction of 16,290 non-calm hours (WDIR missing: 27 in 2019, 2,527 in 2020, 4,984 in 2021 and 8,752 of 8,759 in 2022), so the sector frequencies describe mainly 2015 to 2021; 2015 holds 6,044 hours (the record starts on 23 April)"
+        "not_established": "hub-height or 10 m wind (no shear measured at the buoy), turbulence intensity (hourly values only), extremes by return period, and the direction of 16,290 non-calm hours (WDIR missing: 27 in 2019, 2,527 in 2020, 4,984 in 2021 and 8,752 of 8,759 in 2022), so the sector frequencies describe mainly 2015 to 2021; 2015 holds 6,044 hours (the record starts on 23 April)"
+      },
+      "joint_wind_wave": {
+        "wind_citation_id": "ndbc_44025_stdmet_2015_2022_wind",
+        "wave_citation_id": "ndbc_44025_stdmet_2015_2022",
+        "wind_series_file": "data/regional_metocean/ndbc_44025_2015_2022_wind_hourly.csv.gz",
+        "wave_series_file": "data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv",
+        "pairing": "an hour counts when the wind extract holds WSPD and the wave extract holds WVHT for the same time_utc key; each extract keeps its own record nearest the top of the hour within 30 minutes (scripts/data/ndbc_stdmet_wind_hourly.py and ndbc_stdmet_wave_hourly.py), so the two records of a pair can be up to 60 minutes apart",
+        "wspd_edges_m_s": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0],
+        "hs_edges_m": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0],
+        "joint_hours": 65815,
+        "wind_only_hours": 340,
+        "wave_only_hours": 2645,
+        "pearson_r": 0.6866,
+        "counts": [
+          [572, 2159, 912, 223, 50, 13, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [1392, 6618, 2578, 642, 193, 58, 15, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [933, 8753, 4176, 1077, 309, 124, 22, 1, 4, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [152, 5565, 5304, 1704, 546, 211, 59, 12, 7, 8, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [8, 1246, 4794, 2490, 953, 338, 124, 22, 7, 10, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 91, 1544, 2543, 1210, 488, 229, 73, 14, 4, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 1, 132, 934, 1090, 533, 302, 181, 49, 23, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 12, 86, 364, 328, 237, 174, 110, 27, 12, 4, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 4, 36, 115, 111, 92, 85, 38, 13, 5, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 2, 5, 10, 11, 12, 10, 10, 11, 2, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 1, 3, 2, 3, 6, 8, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "not_established": "wind speed at 10 m or hub height (the bins are of the buoy WSPD, anemometer height not established), wind-sea and swell separation (WVHT is the total Hs), joint Hs-Tp-wind or directional joint tables, and a fitted joint model or contours; the 340 wind-only and 2,645 wave-only hours are not counted"
       }
     }
   ],

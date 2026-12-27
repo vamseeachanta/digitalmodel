@@ -156,7 +156,16 @@ def test_inner_string_gap_is_an_assumption_with_its_bias_named():
     line = _screen().not_established[0]
     assert "carry no tension change)" not in line
     assert "inner strings are assumed to carry no tension change" in line
-    assert "the stretch is overstated and the stroke and tension are understated" in line
+    # Equal strain increases EA by the tubing contribution in the hand quadratic.
+    shared_e = E * (1 + _ann(*TUBING[0]) / _ann(OD, WT))
+    assert _screen().screen.top_tension_n < _isothermal_hand(0.0, shared_e)[1]
+    lift = _screen(host_set_down_m=3.59).screen
+    shared_tf = _isothermal_hand(3.59, shared_e)[1] / (_w() * L)
+    assert lift.tension_factor == pytest.approx(1.300404)
+    assert shared_tf == pytest.approx(1.299544)
+    assert shared_tf < lift.minimum_tension_factor < lift.tension_factor
+    assert "understates top tension during gas compression" in line
+    assert "overstates it during expansion" in line
 
 
 def test_bad_inputs_are_refused():

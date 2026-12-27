@@ -21,7 +21,7 @@ from digitalmodel.solvers.openfoam.validation.referent_free_resistance import (
     grid_uncertainty,
 )
 from digitalmodel import verification
-from digitalmodel.verification import GridConvergenceError
+from digitalmodel.verification import GridConvergenceError, grid_convergence, mesh_independence
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -323,11 +323,110 @@ def test_alternating_quadratic_order(h):
     ([1, 2, 4], [1, 2, 4], True),
 ])
 def test_grid_refuses_boolean(h, f, fs):
-    with pytest.raises(GridConvergenceError):
+    with pytest.raises((TypeError, ValueError)):
         verification.grid_convergence(h, f, fs=fs)
 
 
 @pytest.mark.parametrize("first,target", [(True, 1), (1, True)])
 def test_recommendation_refuses_boolean(first, target):
-    with pytest.raises(GridConvergenceError):
+    with pytest.raises((TypeError, ValueError)):
         verification.mesh_independence([1, 2, 4], [first, 1.005, 1.015], target_gci_pct=target)
+
+
+# Refinement ratio exactly on the 1.1 limit, built from decimal sizes (#9059).
+
+# 1.21 / 1.1 = 1.0999999999999999 in floating point: on the limit, not below.
+H_LIMIT = [1.0, 1.1, 1.21]
+F_LIMIT = [2.0, 2.21, 2.4641]
+
+
+def test_grid_convergence_accepts_ratio_on_the_limit():
+    assert H_LIMIT[2] / H_LIMIT[1] < 1.1  # the rounding the fix must absorb
+    study = grid_convergence(H_LIMIT, F_LIMIT)
+    assert math.isclose(study.r32, 1.1, rel_tol=1e-9)
+    assert study.r21 == 1.1
+    assert study.p > 0 and math.isfinite(study.gci_fine_pct)
+
+
+def test_mesh_independence_accepts_ratio_on_the_limit():
+    study = mesh_independence(H_LIMIT, F_LIMIT, target_gci_pct=100)
+    assert study.h == (1.0, 1.1, 1.21)
+    assert math.isfinite(study.f_ext)
+
+
+@pytest.mark.parametrize("coarse", [1.0999 * 1.1, 1.1 * 1.1 * (1 - 1e-8)])
+def test_ratio_just_below_the_limit_is_still_refused(coarse):
+    with pytest.raises(GridConvergenceError):
+        grid_convergence([1.0, 1.1, coarse], F_LIMIT)
+    with pytest.raises(GridConvergenceError):
+        mesh_independence([1.0, 1.1, coarse], F_LIMIT, target_gci_pct=1)
+
+
+def test_numpy_integer_and_array_inputs():
+    study = grid_convergence(np.array([1, 2, 4], dtype=np.int32), np.array([125, 126, 128]))
+    assert study.r21 == 2.0 and study.p == pytest.approx(1)
+    assert mesh_independence(
+        np.array([1, 2, 4], dtype=np.int32), [125, 126, 128], target_gci_pct=10
+    ).recommended_h == 2
+
+
+@pytest.mark.parametrize(
+    "h, f",
+    [
+        ([1.0, True, 4.0], [1.0, 2.0, 4.0]),
+        ([1.0, 2.0, 4.0], [1.0, np.bool_(True), 4.0]),
+        ([1.0, 2.0, 4.0], [125.0, math.nan, 128.0]),
+        ([1.0, 2.0, 4.0], [125.0, 126.0, 1 + 2j]),
+        ([1.0, "2", 4.0], [125.0, 126.0, 128.0]),
+        ([1.0, 2.0, 4.0], [125.0, None, 128.0]),
+        (np.ma.masked_array([1.0, 2.0, 4.0], [0, 1, 0]), [125.0, 126.0, 128.0]),
+        (np.array([1, 2, 4], dtype="timedelta64[s]"), [125.0, 126.0, 128.0]),
+    ],
+)
+def test_malformed_values_are_refused(h, f):
+    with pytest.raises((TypeError, ValueError)):
+        grid_convergence(h, f)
+    with pytest.raises((TypeError, ValueError)):
+        mesh_independence(h, f, target_gci_pct=10)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, "1.25", 1 + 0j, math.nan])
+def test_malformed_scalars_are_refused(bad):
+    with pytest.raises((TypeError, ValueError)):
+        grid_convergence([1, 2, 4], [125, 126, 128], fs=bad)
+    with pytest.raises((TypeError, ValueError)):
+        mesh_independence([1, 2, 4], [125, 126, 128], target_gci_pct=bad)
+
+
+def test_nan_stays_a_grid_convergence_error_for_callers():
+    # openfoam.convergence_guard and grid_convergence catch only this class.
+    with pytest.raises(GridConvergenceError):
+        grid_convergence([1, 2, 4], [125, math.nan, 128])
+    with pytest.raises(GridConvergenceError):
+        grid_convergence([1, 2, 4], [125, 126, 128], fs=math.nan)
+    with pytest.raises(GridConvergenceError):
+        mesh_independence([1, 2, 4], [125, math.inf, 128], target_gci_pct=1)
+    from digitalmodel.solvers.openfoam.convergence_guard import Triplet, repository_gci
+
+    assert repository_gci(Triplet("x", (1, 2, 4), (125, math.nan, 128)))["status"] == "NOT_ESTABLISHED"
+
+
+@pytest.mark.parametrize("h", [[0.1, 0.11, 0.121], [15 * 0.1, 15 * 0.11, 15 * 0.121]])
+def test_decimal_triplets_on_the_limit_recover_second_order(h):
+    assert min(b / a for a, b in zip(h, h[1:])) < 1.1
+    assert grid_convergence(h, [1 + x**2 for x in h]).p == pytest.approx(2, rel=1e-9)
+
+
+def test_last_unpaired_ratio_on_the_limit_in_a_four_mesh_study():
+    h = [0.5, 1.0, 1.1, 1.21]  # last pair 1.21 / 1.1 = 1.0999999999999999
+    assert h[3] / h[2] < 1.1
+    study = mesh_independence(h, [1 + x**2 for x in h], target_gci_pct=100)
+    assert study.p == pytest.approx(2) and len(study.gci_pct) == 3
+
+
+def test_gmsh_mesh_convergence_passes_the_on_limit_triplet_through():
+    from digitalmodel.solvers.gmsh_meshing.convergence import mesh_convergence
+
+    result = mesh_convergence(H_LIMIT[::-1], F_LIMIT[::-1])
+    assert result.sizes_used == (1.0, 1.1, 1.21)
+    assert result.convergence_class == "monotone"

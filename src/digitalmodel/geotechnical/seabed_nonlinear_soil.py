@@ -33,6 +33,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from scipy.optimize import brentq
 
 from digitalmodel.common import validate
 
@@ -216,8 +217,9 @@ def uplift_resistance_kn_per_m(
     The uplift runs from ``start_penetration_m`` (z0 > 0, resistance P0)
     upwards, so 0 <= z <= z0 <= zmax. ``suction_start_penetration_m`` is
     zP=0; ``None`` means suction has not started, which is accepted only
-    while the unbounded resistance is not negative. P0 must exceed Pu-suc(z)
-    so that A_UL is positive. Returns the bounded and unbounded resistance,
+    while the unbounded resistance is not negative. After reversal under
+    suction, A_UL may change sign as Pu-suc approaches zero. Eq (6) needs
+    a positive denominator. Returns the bounded and unbounded resistance,
     the bound and whether it governs.
     """
     d, su0, rho = _soil(contact_diameter_m, su_mudline_kpa, su_gradient_kpa_per_m)
@@ -236,12 +238,11 @@ def uplift_resistance_kn_per_m(
     pu_suc = ultimate_suction_resistance_kn_per_m(penetration_m=z, f_suc=f_suc, **soil)
     pu_z0 = ultimate_penetration_resistance_kn_per_m(penetration_m=z0, **soil)
     span = p0 - pu_suc
-    if span <= 0.0:
-        raise SeabedSoilModelError(
-            f"start_resistance_kn_per_m {p0!r} must exceed the ultimate suction "
-            f"{pu_suc!r} kN/m at this penetration (A_UL would not be positive)")
     a_ul = span / pu_z0
     dzeta = (z0 - z) * k_max / d
+    if p0 < -f_suc * pu_z0 or a_ul + dzeta <= 0.0:
+        raise SeabedSoilModelError(
+            "uplift needs a start resistance within the suction limit and a positive Eq (6) denominator")
     unbounded = p0 - dzeta / (a_ul + dzeta) * span
     if z_p0 is None:
         if unbounded < 0.0:
@@ -371,28 +372,42 @@ NOT_IN_CONTACT = "not_in_contact"
 INITIAL_PENETRATION = "initial_penetration"
 UPLIFT = "uplift"
 REPENETRATION = "repenetration"
-_ROOT_ITERATIONS = 200
 
 
-def _suction_start_in_step(uplift_args: dict, z_upper: float, z_lower: float) -> float:
-    """Penetration in (z_lower, z_upper] where the unbounded uplift resistance is 0.
+def _suction_start_in_step(args: dict, upper: float, lower: float) -> float | None:
+    """Find the deepest crossing even if suction ends before the sample."""
+    z0, p0 = args["start_penetration_m"], args["start_resistance_kn_per_m"]
+    if p0 < 0 or not args["f_suc"] or lower >= upper:
+        return None  # Already in suction, no suction capacity or no motion.
+    if p0 == 0:
+        return z0
 
-    The unbounded resistance, Eqs (5)-(7), does not depend on zP=0; bisection
-    to the float resolution of the step.
-    """
+    d, su, rho = args["contact_diameter_m"], args["su_mudline_kpa"], args["su_gradient_kpa_per_m"]
+    pu0 = ultimate_penetration_resistance_kn_per_m(
+        penetration_m=z0, contact_diameter_m=d, su_mudline_kpa=su,
+        su_gradient_kpa_per_m=rho, a=args["a"], b=args["b"])
+    c = p0 * d / (pu0 * args["k_max"])
+    limit = z0 - c
+
     def unbounded(z):
-        return uplift_resistance_kn_per_m(penetration_m=z, **uplift_args)["unbounded_kn_per_m"]
+        return uplift_resistance_kn_per_m(penetration_m=z, **args)["unbounded_kn_per_m"]
 
-    hi, lo = z_upper, z_lower  # unbounded(hi) >= 0 > unbounded(lo)
-    for _ in range(_ROOT_ITERATIONS):
-        mid = 0.5 * (hi + lo)
-        if mid in (hi, lo):
-            break
-        if unbounded(mid) >= 0.0:
-            hi = mid
-        else:
-            lo = mid
-    return 0.5 * (hi + lo)
+    def slope(z, power):
+        # Derivative of (limit - z) Pu(z), scaled by z / Pu(z).
+        strength_term = rho * z / (su + rho * z) if su else 1.0
+        return (limit - z) * (power + strength_term) - z
+
+    # Eqs (5)-(7): suction iff (limit - z) f_suc Pu(z) > c P0.
+    # On each bearing-factor branch the left side has a single maximum.
+    # Bracket the first zero on its deeper side, starting with the deep branch.
+    edge = _SHALLOW_Z_OVER_D * d
+    for lo, hi, power in ((max(lower, edge), upper, args["b"]), (lower, min(upper, edge), 0.5)):
+        if hi <= lo or lo >= limit or slope(hi, power) >= 0:
+            continue
+        peak = lo if slope(lo, power) <= 0 else brentq(slope, lo, hi, args=(power,))
+        if unbounded(peak) < 0 <= unbounded(hi):
+            return brentq(unbounded, peak, hi, xtol=1e-15)
+    return None
 
 
 def penetration_history_response(
@@ -419,10 +434,8 @@ def penetration_history_response(
     has started during uplift, located inside the step where the unbounded
     uplift resistance crosses zero. Repenetration before any suction has
     started is refused, because Eq (14) needs zP=0 and the paper defines it
-    only after suction has started (not established). zP=0 is found from
-    the signs of the unbounded resistance at the two ends of a step, so a
-    step that passes into suction and out again, or lifts off in one step,
-    does not record it: steps should be small against D/Kmax.
+    only after suction has started (not established). The search for zP=0
+    includes the in-contact part of a step that ends out of contact.
 
     ``penetrations_m`` is a non-empty array of finite values (negative
     means above the mudline). The soil extra buoyancy, Eq (15), is not
@@ -476,8 +489,6 @@ def penetration_history_response(
             elif mode == UPLIFT and z > z_prev:
                 mode = REPENETRATION
                 z0, p0 = z_prev, p_prev
-            if mode == UPLIFT and z <= 0.0:
-                mode = NOT_IN_CONTACT
 
             if mode == NOT_IN_CONTACT:
                 p = 0.0
@@ -489,13 +500,15 @@ def penetration_history_response(
                 args = dict(start_penetration_m=z0, start_resistance_kn_per_m=p0,
                             max_penetration_m=z_max, suction_start_penetration_m=z_max,
                             k_max=k_max, f_suc=f_suc, lambda_suc=lambda_suc, **soil)
-                upper = uplift_resistance_kn_per_m(penetration_m=z_prev, **args)
-                here = uplift_resistance_kn_per_m(penetration_m=z, **args)
-                if here["unbounded_kn_per_m"] < 0.0 <= upper["unbounded_kn_per_m"]:
-                    start = _suction_start_in_step(args, z_prev, z)
-                    z_p0 = start if z_p0 is None else max(z_p0, start)
-                args["suction_start_penetration_m"] = z_p0
-                p = uplift_resistance_kn_per_m(penetration_m=z, **args)["resistance_kn_per_m"]
+                start = _suction_start_in_step(args, z_prev, max(z, z_p0 or 0.0))
+                if start is not None:
+                    z_p0 = start
+                if z <= 0.0:
+                    mode = NOT_IN_CONTACT
+                    p = 0.0
+                else:
+                    args["suction_start_penetration_m"] = z_p0
+                    p = uplift_resistance_kn_per_m(penetration_m=z, **args)["resistance_kn_per_m"]
             else:  # REPENETRATION
                 if z_p0 is None:
                     raise SeabedSoilModelError(
