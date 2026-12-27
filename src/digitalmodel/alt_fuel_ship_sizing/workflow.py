@@ -80,7 +80,9 @@ required (wind-assist design point and trade-study reference). Sea-leg power
 is unassisted. Explicit leg power takes precedence. Otherwise the workflow
 uses the speed-power curve or, without a curve, scales reference power by
 the leg-to-service speed ratio raised to ``power_speed_exponent`` (default 3).
-Wind savings use each leg's speed and power. The trade study sweeps the
+Wind savings use each leg's speed and power. ``wind_assist.enabled`` and
+``trade_study.wind_assist`` take only booleans (text such as ``"false"`` is
+refused). A speed-power curve may not give two powers at one speed. The trade study sweeps the
 aggregate sea distance as a *single passage*, excluding port dwell.
 
 Outputs (CSV, under ``output_dir``): ``<stem>_fuel_chain_summary.csv``;
@@ -96,9 +98,11 @@ from __future__ import annotations
 import csv
 from dataclasses import asdict, replace
 from pathlib import Path
-from shutil import copy2
-from tempfile import TemporaryDirectory
+from shutil import copy2, rmtree
+from tempfile import mkdtemp
 from typing import Any
+
+import numpy as np
 
 from digitalmodel.alt_fuel_ship_sizing.constants import METHANOL_NBP_K
 from digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain import (
@@ -163,7 +167,10 @@ def router(cfg: dict) -> dict:
     tank = _tank_parameters(_mapping(settings, "tank"))
 
     wind_settings = settings.get("wind_assist") or {}
-    wind_enabled = bool(wind_settings.get("enabled", bool(wind_settings)))
+    wind_enabled = (
+        _flag(wind_settings["enabled"], "wind_assist.enabled")
+        if "enabled" in wind_settings else bool(wind_settings)
+    )
     wind_inputs = _wind_inputs(wind_settings) if wind_enabled else None
 
     economics = settings.get("economics") or {}
@@ -187,6 +194,10 @@ def router(cfg: dict) -> dict:
         wind=wind_inputs,
         fuel_price_per_kg=fuel_price,
     )
+    if inputs.speed_power_curve is not None:
+        # Check the whole curve (domain, conflicting powers) even when no
+        # leg or trade-study speed uses it.
+        shaft_power_at_speed(inputs, inputs.speed_power_curve[0][0])
 
     # --- design point: wind assist first, then the fuel chain -------------
     wind_result = None
@@ -402,7 +413,14 @@ def _bool_list(source: dict[str, Any], name: str, label: str) -> list[bool]:
     value = source.get(name)
     if not isinstance(value, list) or not value:
         raise ValueError(f"{_LABEL} {label} must be a non-empty list")
-    return [bool(v) for v in value]
+    return [_flag(v, f"{label}[{i}]") for i, v in enumerate(value)]
+
+
+def _flag(value: object, label: str) -> bool:
+    """Accept only a YAML/Python or NumPy boolean; text such as "false" is refused."""
+    if not isinstance(value, (bool, np.bool_)):
+        raise TypeError(f"{_LABEL} {label} must be true or false, got {value!r}")
+    return bool(value)
 
 
 def _powered_leg(leg: VoyageLeg, inputs: TradeStudyInputs) -> VoyageLeg:
@@ -578,28 +596,51 @@ def _input_stem(cfg: dict) -> str:
 
 
 def _publish_csvs(outputs: dict[Path, list[dict]]) -> None:
-    """Stage the whole run beside its targets and roll back failed replacements."""
+    """Stage the whole run beside its targets and roll back failed replacements.
+
+    Each restoration is attempted independently. If any original cannot be put
+    back, the staging folder and its ``.bak`` copies are kept and the error
+    names each unrestored target with its recovery path.
+    """
     directory = next(iter(outputs)).parent
     directory.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=directory) as tmp:
-        stage = Path(tmp)
+    stage = Path(mkdtemp(prefix=".publish-", dir=directory))
+    keep_stage = False
+    try:
         backups = {}
         for path, rows in outputs.items():
             _write_csv(stage / path.name, rows)
             if path.exists():
-                backups[path] = copy2(path, stage / (path.name + ".bak"))
+                backups[path] = Path(copy2(path, stage / (path.name + ".bak")))
         published = []
         try:
             for path in outputs:
                 (stage / path.name).replace(path)
                 published.append(path)
-        except OSError:
+        except OSError as exc:
+            unrestored = []
             for path in reversed(published):
-                if path in backups:
-                    backups[path].replace(path)
-                else:
-                    path.unlink()
+                try:
+                    if path in backups:
+                        backups[path].replace(path)
+                    else:
+                        path.unlink()
+                except OSError as restore_exc:
+                    recovery = backups.get(path)
+                    unrestored.append(
+                        f"{path} (original kept at {recovery}: {restore_exc})"
+                        if recovery else f"{path} (new file, not removed: {restore_exc})"
+                    )
+            if unrestored:
+                keep_stage = True
+                raise OSError(
+                    f"{_LABEL} publication failed ({exc}); rollback incomplete for "
+                    + "; ".join(unrestored)
+                ) from exc
             raise
+    finally:
+        if not keep_stage:
+            rmtree(stage, ignore_errors=True)
 
 
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:

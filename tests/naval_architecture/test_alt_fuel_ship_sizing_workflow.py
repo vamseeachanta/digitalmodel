@@ -11,6 +11,7 @@ override) -> 330 kg/h, 121000 kg voyage fuel, 1856.34 m3 gross tank.
 import csv
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -449,3 +450,102 @@ def test_failed_csv_replacement_rolls_back_earlier_files(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="trade file locked"):
         router(cfg)
     assert {p: p.read_bytes() for p in files} == files
+
+
+@pytest.mark.parametrize("flag", ["false", "true", 0, 1, None, np.int32(0)])
+@pytest.mark.parametrize("where", ["enabled", "trade_study"])
+def test_textual_wind_flags_rejected_before_assistance(tmp_path, flag, where):
+    # Main gave 7,260 kg = (900 / 0.9 + 100) x 6.6; "false" read as True gave
+    # 5,562.33 kg by applying 231.5 kW of wind saving to the explicit leg.
+    cfg = _passage(tmp_path, wind=True)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["route"]["legs"][0]["shaft_power_kw"] = 900
+    if where == "enabled":
+        s["wind_assist"]["enabled"] = flag
+    else:
+        s["trade_study"]["wind_assist"] = [False, flag]
+    with pytest.raises(TypeError, match="true or false"):
+        router(cfg)
+
+
+def test_numpy_false_wind_flag_keeps_unassisted_explicit_leg(tmp_path):
+    cfg = _passage(tmp_path, wind=True)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["route"]["legs"][0]["shaft_power_kw"] = 900
+    s["wind_assist"]["enabled"] = np.bool_(False)
+    s["trade_study"]["wind_assist"] = [np.bool_(False)]
+    summary = router(cfg)["alt_fuel_ship_sizing"]["summary"]
+    assert summary["required_fuel_mass_kg"] == pytest.approx((900 / 0.9 + 100) * 6.6)
+
+
+@pytest.mark.parametrize("point", [
+    dict(speed_kn=10, shaft_power_kw=True), dict(speed_kn=True, shaft_power_kw=900),
+    dict(speed_kn=10, shaft_power_kw=np.bool_(True)),
+    dict(speed_kn=10, shaft_power_kw=np.timedelta64(900, "s")),
+    dict(speed_kn=10, shaft_power_kw=float("nan")),
+    dict(speed_kn=10, shaft_power_kw=None),
+])
+def test_speed_curve_rejects_non_numeric_points(tmp_path, point):
+    # True as 1 kW sized the 10 kn leg at (1 / 0.9 + 100) x 6.6 = 667.33 kg.
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    del s["trade_study"]
+    s["powering"]["speed_power_curve"] = [point, dict(speed_kn=12, shaft_power_kw=1600)]
+    with pytest.raises((TypeError, ValueError), match="speed_power_curve"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("trade", [True, False])
+def test_speed_curve_rejects_conflicting_powers_at_one_speed(tmp_path, trade):
+    # Sorting put 450 kW first: (450 / 0.9 + 100) x 6.6 = 3,960 kg.
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    if not trade:
+        del s["trade_study"]
+        s["route"]["legs"][0]["shaft_power_kw"] = 900  # curve unused by the leg
+    s["powering"]["speed_power_curve"] = [
+        dict(speed_kn=10, shaft_power_kw=900), dict(speed_kn=10, shaft_power_kw=450),
+        dict(speed_kn=12, shaft_power_kw=1600),
+    ]
+    with pytest.raises(ValueError, match="900.0 and 450.0 kW at 10.0 kn"):
+        router(cfg)
+
+
+def test_speed_curve_identical_repeat_and_int32_points(tmp_path):
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["powering"]["speed_power_curve"] = [
+        dict(speed_kn=np.int32(10), shaft_power_kw=np.int32(900)),
+        dict(speed_kn=10, shaft_power_kw=900.0), dict(speed_kn=12, shaft_power_kw=1600),
+    ]
+    summary = router(cfg)["alt_fuel_ship_sizing"]["summary"]
+    assert summary["required_fuel_mass_kg"] == pytest.approx(7260)
+
+
+def test_failed_rollback_keeps_recovery_copies(tmp_path, monkeypatch):
+    router(_passage(tmp_path))
+    old = {p.name: p.read_bytes() for p in (tmp_path / "results").glob("*.csv")}
+    replace = Path.replace
+
+    def locked(self, target):
+        # Trade-study target locked; voyage-legs target locked after it is replaced.
+        if self.name.endswith("_trade_study.csv"):
+            raise OSError("trade file locked")
+        if self.name.endswith("_voyage_legs.csv.bak"):
+            raise OSError("voyage file locked")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    cfg = _passage(tmp_path)
+    cfg["alt_fuel_ship_sizing"]["route"]["legs"][0]["distance_nm"] = 2000
+    with pytest.raises(OSError, match="rollback incomplete") as err:
+        router(cfg)
+    results = tmp_path / "results"
+    # The summary was restored even though the voyage-legs restoration failed.
+    summary = next(n for n in old if n.endswith("_fuel_chain_summary.csv"))
+    assert (results / summary).read_bytes() == old[summary]
+    voyage = next(n for n in old if n.endswith("_voyage_legs.csv"))
+    assert (results / voyage).read_bytes() != old[voyage]
+    backups = list(results.glob(".publish-*/*_voyage_legs.csv.bak"))
+    assert len(backups) == 1 and backups[0].read_bytes() == old[voyage]
+    assert str(backups[0]) in str(err.value)
