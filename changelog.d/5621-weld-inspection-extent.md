@@ -1,0 +1,1 @@
+- `fatigue.weld_fsrf.WeldQuality` replaces free-text `inspection` with required `inspection_method` and `inspection_extent_percent`. The screen requires a declared smooth-bar curve and reports the supplied factor as assumed. A nozzle example checks two inspection extents (#5621).
