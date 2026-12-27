@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "Repeated histories now close at the largest peak. The H6 histories already contain whole cycles, so both damage values are unchanged. The fatigue route rejects incomplete scatter histories, duplicate line names and invalid probabilities. Rebinds the reviewed source revision to the merge of main into the #9153 branch, which holds every bound source byte.",
+    "change": "Repeated histories now close at the largest peak. The H6 histories already contain whole cycles, so both damage values are unchanged. The fatigue route rejects incomplete scatter histories, duplicate line names and invalid probabilities. Rebinds the reviewed source revision to e026b072, the merge of main into the #9153 branch, which holds every bound source byte.",
     "date": "2026-12-27",
     "revision": "H"
   }

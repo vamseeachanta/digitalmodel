@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="9a5fb4f790c3f0725541039dbe4dd6c578ffc406",
+    reviewed_revision="e026b072f0c531cfb47513484cf47b527700cbb7",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -68,7 +68,7 @@ SPEC = kit.ReportSpec(
               "Repeated histories now close at the largest peak. The H6 histories already "
               "contain whole cycles, so both damage values are unchanged. The fatigue route "
               "rejects incomplete scatter histories, duplicate line names and invalid probabilities. "
-              "Rebinds the reviewed source revision to the merge of main into the #9153 branch, which holds every bound source byte."}],
+              "Rebinds the reviewed source revision to e026b072, the merge of main into the #9153 branch, which holds every bound source byte."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
