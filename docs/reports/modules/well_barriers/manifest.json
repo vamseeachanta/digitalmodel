@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "4559485771487007c38a5f521d61c05350451650d2014f5f2500ac2d2e382e79",
-    "changes.json": "7ee7d675073189a5e714138ccb1f5051eebf983cc801a250339e5c45319ac635",
-    "index.html": "f42803e9d636ee49c565b512755cbc2fcab3af9e15635bf5b084a32a22f57739",
-    "results.json": "9938c99284b4c39707220f17103a7af701bae16590946a8b92313155c5b47bc0"
+    "changes.json": "5c48ead80d2143130dab4280735ec22a5ad8d05187eff13b00121473a1c4b770",
+    "index.html": "dba95619ce4c5da45c9729bb68e7d63136f80fc630b40da8fde0918abe432be0",
+    "results.json": "43b54fdb72c73ef8ece4ce615e2c5cb89b13db200a2fd78e0931ec27339312b9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_well_barriers_module_report.py": "69c774ce8445d6b3aee5382eae2bbbff11b93b3bc474b5994455815e9bc368b1",
+    "scripts/reports/build_well_barriers_module_report.py": "ce502ab09ba07a7c861f9e8a5267d90711ea034538c8dae1c14b62a38a7c575d",
     "src/digitalmodel/well/barriers/__init__.py": "99b725d642e53456741123582e17cc4a2c93479dac239f3903325070b858ce58",
     "src/digitalmodel/well/barriers/basis.py": "1a2240918aca4451044c35ebf109dd98c44ef5e5eb7afdabf3923cd0d882471a",
     "src/digitalmodel/well/barriers/cement_bond.py": "b435b692295d4917211a5e2388fb31698c44487ba297165ab8b892de7357cbc1",
@@ -20,7 +20,7 @@
     "src/digitalmodel/well/barriers/plug_placement.py": "c36611a6ed67bd66fe9a712a270896a96c2d2f5fa0850c25e877f52e25b5e1e0",
     "src/digitalmodel/well/barriers/pressure_test.py": "eb4977e24457f4754c6fb13f53c4a8be852c0de25b847b0f778db1414b5b716c",
     "src/digitalmodel/well/barriers/two_barrier.py": "3d5edd56d7811485592df0adb64692fade473ae7dacdaf82b17634221b1c15e2",
-    "tests/reporting/test_well_barriers_module_report.py": "06a3576c16259b10da2752f2f114047bcf530bf4321e0152268d44fe91333732",
+    "tests/reporting/test_well_barriers_module_report.py": "9c7c4f027c59bd2557036d9597c3bb7cc65e40e300d990ec5cd8ffa6f195bd46",
     "tests/well/barriers/test_cement_bond.py": "bd9736039e70c91bf8a774fdb7f11adc2db64dc36916ac3a7fe64fb41950ab9d",
     "tests/well/barriers/test_leak_path.py": "90218fd03028e14705b8c07bf8a9d78d951e1f18307c111373dc099765cb7809",
     "tests/well/barriers/test_permanent.py": "78e44cba08746296897dffc1dcc0757dc7ac4a383c54d79363ad555ed9706345",

@@ -457,6 +457,7 @@
           "required_barriers": 2
         }
       },
+      "shallow_feasible_reference_md_m": 20.0,
       "shallow_reference_md_m": 10.0,
       "zones": [
         {
@@ -1698,6 +1699,7 @@
           "required_barriers": 2
         }
       },
+      "shallow_feasible_reference_md_m": 20.0,
       "shallow_reference_md_m": 10.0,
       "zones": [
         {
@@ -1722,7 +1724,11 @@
         2970.0,
         3000.0
       ]
-    }
+    },
+    "shallow_feasible": [
+      0.0,
+      30.0
+    ]
   },
   "pressure_decline_sweep": [
     {
