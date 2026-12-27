@@ -1,0 +1,1 @@
+- `register_ndbc_scatter_series` builds a standalone wave scatter catalogue, cited registrations and independent tests from NDBC hourly extracts and approved bins.

@@ -1,0 +1,86 @@
+# Inputs from data/wave_scatter/data.json and sources.yml. CSV paths start at the repository root.
+series:
+- id: ndbc-44008-1996-1998
+  station:
+    publisher_id: '44008'
+    latitude_deg: 40.5
+    longitude_deg: -69.25
+    water_depth_m: 73.0
+  start_utc: '1996-01-01T00:00:00Z'
+  end_utc: '1998-12-31T23:00:00Z'
+  hourly_csv: data/wave_scatter/series/ndbc_44008_1996_1998_hourly.csv
+  hs_edges_m: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0]
+  tp_edges_s: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0]
+  not_established:
+  - 'pooling with ndbc-44008-1982-1995 or ndbc-44008-1999-2007: DPD here is the reciprocal of a 0.01
+    Hz frequency step, against a 0.1 s step in 1982-1995; whether the eras may share one row is not established'
+  - the hour at DPD 25.00 s with Hs 0.02 m (1996-07-09T17 UTC) is held as published; whether it is a
+    valid sea state is not established
+  - 'wave direction distribution: MWD is missing (999) in every line of 44008h1996 to 44008h1998'
+  - 'partial years: 1996, 1997 and 1998 hold 4,674, 6,133 and 6,826 of 8,784, 8,760 and 8,760 hours with
+    both Hs and Tp'
+  - 'deployment positions and hull type during 1996-1998: the stdmet files hold neither; the station-page
+    position used by the 2019-2023 row is kept'
+  - 'storm extremes and return-period values: the largest hourly Hs, 9.35 m on 1996-09-02, is a measured
+    value, not a design extreme'
+  citation_id: ndbc-44008-stdmet-1996-1998
+  citation:
+    title: Station 44008 (Nantucket) historical standard meteorological data, 1996 to 1998
+    publisher: NOAA National Data Buoy Center
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    catalogue_number: 44008h1996, 44008h1997, 44008h1998 (YY header, two-digit years)
+    revision: Annual historical files, as fetched 26 Dec 2026
+    date: '2026-12-26'
+    page: 'columns WVHT (significant wave height, m) and DPD (dominant wave period, s, two decimals in
+      these files, each the reciprocal of a frequency on a 0.01 Hz step), at the positions named by each
+      file''s header line; hourly extract in data/wave_scatter/series/ndbc_44008_1996_1998_hourly.csv
+      built by scripts/data/ndbc_stdmet_wave_hourly.py; 14 lines of 1996 with DPD 0.00 are gaps; MWD
+      is 999 in every line; file sha256: 4897bfdabf02df1f186790df947d6c7c0cbee72cc23dde1e5cbd3e34602ed0ec
+      1996; 0d882b63724f9fbfb38d7fa341ee8781a046a9c0209e006406851aba3abf04cb 1997; 9a8f735ecb0b745e439c490a60ad5b57d942d7ac3c0f44d084df8aaab5d2706d
+      1998'
+    table: null
+    source_class: public_agency_report
+    reuse_terms: United States Government work, public domain (https://www.weather.gov/disclaimer).
+- id: ndbc-44008-2008-2013
+  station:
+    publisher_id: '44008'
+    latitude_deg: 40.5
+    longitude_deg: -69.25
+    water_depth_m: 73.0
+  start_utc: '2008-01-01T00:00:00Z'
+  end_utc: '2013-12-31T23:00:00Z'
+  hourly_csv: data/wave_scatter/series/ndbc_44008_2008_2013_hourly.csv
+  direction_csv: data/wave_scatter/series/ndbc_44008_2008_2013_hourly_mwd.csv
+  hs_edges_m: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0]
+  tp_edges_s: [2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0]
+  not_established:
+  - 'long-term statistics before 2008: 1999-2007 are counted in their own row, ndbc-44008-1999-2007,
+    1996-1998 in ndbc-44008-1996-1998 and 1982-1995 in ndbc-44008-1982-1995'
+  - 'partial years: 2010 holds 6,041 of 8,760 hours with both Hs and Tp and 2013 holds 1,603 (the 44008h2013
+    file ends on 2013-03-26); 2008, 2009, 2011 and 2012 hold 8,413, 8,105, 8,201 and 8,089 of 8,784,
+    8,760, 8,760 and 8,784'
+  - 'deployment positions and hull type during 2008-2013: the stdmet files hold neither; the station-page
+    position used by the 2019-2023 row is kept'
+  - 'storm extremes and return-period values: the largest hourly Hs, 10.97 m on 2012-10-29, is a measured
+    value, not a design extreme'
+  - 'wind-sea/swell split and direction at periods other than DPD: MWD is the direction at DPD only;
+    no spectral directional data are counted'
+  citation_id: ndbc-44008-stdmet-2008-2013
+  citation:
+    title: Station 44008 (Nantucket) historical standard meteorological data, 2008 to 2013
+    publisher: NOAA National Data Buoy Center
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    catalogue_number: 44008h2008, 44008h2009, 44008h2010, 44008h2011, 44008h2012, 44008h2013 (44008h2013
+      ends 2013-03-26; no 44008h2014 file is published)
+    revision: Annual historical files, as fetched 26 Dec 2026
+    date: '2026-12-26'
+    page: 'columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction
+      the waves at DPD come from, degT); hourly extracts in data/wave_scatter/series/ndbc_44008_2008_2013_hourly.csv
+      and ndbc_44008_2008_2013_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with
+      --mwd); file sha256: 7fdb167c509084172f51f553a7519eda68d7211f87439d5b749bfd6d6d6fed5c 2008; 4dc6f931d50f0f9f862407f98e19f159780c5950ae205b0fff36cd1c7a9ae324
+      2009; 42074251e06ab84a343973155c06ef858259ad547bbac040f90312797062044f 2010; b67451adbf163dcff555d4752066b26cb4d122a7618ecddce9aece4907443d09
+      2011; 9e455183e7e7428e9795790cf2635385bfad979aa6f8ad736e616babd99f9a28 2012; 081b11722faef39a37ef36583c86a8bca1a64f83ab973b2a5773016cd27d82ea
+      2013'
+    table: null
+    source_class: public_agency_report
+    reuse_terms: United States Government work, public domain (https://www.weather.gov/disclaimer).
