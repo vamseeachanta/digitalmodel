@@ -85,7 +85,7 @@ def _check_manifest(spec: dict, manifest: dict) -> None:
         if number < 0:
             raise ValueError(f"{name} must be nonnegative")
 
-    for case in manifest["cases"]:
+    for case in manifest.get("cases", ()):
         peaks = case["peak_force_n"]
         for peak in (peaks["surge_n"], peaks["sway_n"], case["peak_yaw_nm"]):
             magnitude("applied peak", peak)
