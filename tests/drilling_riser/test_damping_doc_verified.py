@@ -98,3 +98,12 @@ class TestModalDampingEquivalent:
         d1 = modal_damping_equivalent(0.02, 0.01, 0.5)
         d2 = modal_damping_equivalent(0.02, 0.05, 0.5)
         assert d2 > d1
+
+def test_extreme_frequencies_do_not_return_nonfinite_damping():
+    import math
+
+    # Equal target frequencies give alpha = zeta * omega and beta = zeta / omega.
+    alpha, beta = rayleigh_damping_coefficients(1e308, 1e308, 0.05)
+    assert alpha == pytest.approx(5e306)
+    assert beta == pytest.approx(5e-310, abs=0)
+    assert modal_damping_equivalent(0.1, 0.01, 1e308) == pytest.approx(math.pi * 1e306)

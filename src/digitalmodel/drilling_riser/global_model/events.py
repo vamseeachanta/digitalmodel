@@ -18,7 +18,8 @@ convention; wind, waves and current collinear, ASSUMED):
 
 Masses: displacement x (1 + added mass) per direction. The riser's own restoring force on the vessel is neglected
 (two orders below the vessel inertia and environment loads over the event). The trajectory is integrated
-(semi-implicit Euler) and then prescribed to the OrcaFlex vessel, with the first-order RAO motion superimposed.
+(explicit Euler for velocity, trapezoidal for position) and then prescribed to the OrcaFlex vessel, with the
+first-order RAO motion superimposed.
 
 **Anti-recoil.** After the LMRP unlatches, the tensioner anti-recoil valves isolate the accumulators: the tension
 falls linearly from the pre-disconnect value to the hold tension over the closure time and is then held (the
