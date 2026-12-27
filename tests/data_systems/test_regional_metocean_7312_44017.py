@@ -101,4 +101,7 @@ def test_region_gaps_are_stated(catalogue, wind):
     assert region["scatter_diagrams"] == [{"database": "wave_scatter",
                                            "record_id": "ndbc-44017-2015-2022"}]
     assert wind["height_m"] is None and wind["height_status"].startswith(NOT_ESTABLISHED)
-    assert "joint wind-wave record" in region["not_established"]
+    # The joint table is held since #7312 from the NDBC 2015-2022 wind (test_joint_wind_wave_44017_7312.py);
+    # the ISD 2003-2004 wind years still do not overlap the waves, so the joint wind is not this block's.
+    assert "joint wind-wave record" not in region["not_established"]
+    assert region["joint_wind_wave"]["wind_citation_id"] != wind["citation_id"]

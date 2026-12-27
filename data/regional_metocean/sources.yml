@@ -95,6 +95,43 @@ sources:
       4.1 m above site elevation, is from the station page
       https://www.ndbc.noaa.gov/station_page.php?station=44025 read 26 Dec 2026
       and is not established for the 2015-2022 deployments.
+  ndbc_44017_stdmet_2015_2022:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 44017 (Montauk Point, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    edition_or_date: "Annual historical files 44017h2015, 44017h2016, 44017h2017, 44017h2018, 44017h2019, 44017h2020, 44017h2021 and 44017h2022, as fetched 26 Dec 2026"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      us_east_montauk_44017: "data/wave_scatter row ndbc-44017-2015-2022: column WVHT, hourly extract data/wave_scatter/series/ndbc_44017_2015_2022_hourly.csv (the wave side of joint_wind_wave)"
+    retrieved: "2026-12-26"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      The region's waves are the data/wave_scatter row ndbc-44017-2015-2022,
+      whose citation (same source, with file hashes and the station page read
+      for position and depth) is in data/wave_scatter/sources.yml. The files
+      fetched again on 27 Dec 2026 have the same sha256, and
+      scripts/data/ndbc_stdmet_wave_hourly.py rebuilds the held hourly extract
+      byte for byte from them.
+  ndbc_44017_stdmet_2015_2022_wind:
+    publisher: NOAA National Data Buoy Center
+    title: "Station 44017 (Montauk Point, 3 m foam buoy) historical standard meteorological data, 2015 to 2022: wind columns"
+    edition_or_date: "Annual historical files 44017h2015 to 44017h2022, as fetched 27 Dec 2026 (sha256 as listed for ndbc-44017-stdmet-2015-2022 in data/wave_scatter/sources.yml, checked equal on 27 Dec 2026)"
+    url: https://www.ndbc.noaa.gov/data/historical/stdmet/
+    locators:
+      us_east_montauk_44017: "file data/regional_metocean/ndbc_44017_2015_2022_wind_hourly.csv.gz, columns wspd_ms and wdir_deg (stdmet WSPD and WDIR); processing in scripts/data/ndbc_stdmet_wind_hourly.py; used by joint_wind_wave only"
+    retrieved: "2026-12-27"
+    licence: United States Government work, public domain (https://www.weather.gov/disclaimer)
+    note: >-
+      WSPD is the wind speed averaged over an eight-minute period for buoys
+      (NDBC, Measurement Descriptions and Units,
+      https://www.ndbc.noaa.gov/faq/measdes.shtml); 99.0 marks a missing value.
+      Hours with WSPD and calm hours per year, printed by the script: 2015 5966
+      (1 calm), 2016 8685 (6), 2017 1414 (17), 2018 7223 (2), 2019 5556 (9),
+      2020 4757 (4), 2021 8602 (15), 2022 8756 (7); 50,959 hours from 173,617
+      records. The largest hourly speed, 22.0 m/s at 2016-01-23T16:00Z, is the
+      record 2016 01 23 15 50 (WDIR 68, WVHT 5.03 m). The anemometer height of
+      the 2015-2022 deployments is not established. The region's wind_resource
+      block stays on the ISD 996330 record of 2003 and 2004; no wind statistics
+      are computed from this extract.
   ndbc_42001_stdmet_2019_2023:
     publisher: NOAA National Data Buoy Center
     title: "Station 42001 (Mid Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
