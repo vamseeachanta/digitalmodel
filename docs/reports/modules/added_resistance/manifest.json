@@ -2,12 +2,12 @@
   "artifacts": {
     "README.md": "04477bc63584678d5aa52d4598bd294762c63a46b285cba72e6048828442c2ed",
     "changes.json": "7d7b501ac874e0d2ca08abd6d81b324da13ef3f2b051e0168d09d9bbb277b44a",
-    "index.html": "d9723404f69285d96315caf757f319946dde17193e0c43dbcd032b32e29bfa83",
+    "index.html": "eb17327ca2d107d56abe566f7b92f62239a3ffe15f6a04a4824029ef8f0bc2f0",
     "results.json": "37aa6e02a53d37e5443bbdb0a51bae30b9c018e1804bf6235ae7f5e1058451c1"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_added_resistance_module_report.py",
-  "generator_sha256": "19a9bd6e6fffa67936d66785f38c10db8c3ec6a8adf47d6839e4acf924a83b38",
+  "generator_sha256": "4c085fb55bcf209a948103242ce9b70f4fd88ef3b085d7704146f918769dcb2e",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "abb64db60808bd33786cf56ef18a051955d9408d",
@@ -23,7 +23,7 @@
     "src/digitalmodel/hydrodynamics/added_resistance/propulsion.py": "4bdbe019d8dd019b1596ce0fde93e09ba228c059bbef86f2cebcc14c9d9e5e91",
     "src/digitalmodel/hydrodynamics/added_resistance/reflection.py": "c6de693408a1beb7bac8c21c3995e3cc0393d723d08853b5ab2cecb9cc4ffd75",
     "src/digitalmodel/hydrodynamics/added_resistance/spectra.py": "4fe5b50fb225b6fec35027ccb6a6302c890851f253920484039bccb529aea073",
-    "tests/reporting/test_added_resistance_module_report.py": "17b4b01af6bfffbb0ea39a41c913fe8f74c4f8d916b907cfe91e89e488f9b3c6",
+    "tests/reporting/test_added_resistance_module_report.py": "3410b9953d2fc6a39be82bb4cece8677dce866051e2493ddbf286d70c78ef7f2",
     "tests/unit/hydrodynamics/added_resistance/test_energy.py": "8380d5d7b6adc238af6127a2ebefcd9e34dfcd309b58bffde093222a3525d971",
     "tests/unit/hydrodynamics/added_resistance/test_example.py": "98620cdb7313964e369216bcc1b45d4965a82548aaec43702d8955b65eb4e04c",
     "tests/unit/hydrodynamics/added_resistance/test_models.py": "12e9c3254b6f4e5a122e50a8632eac0b24b570ef60e9c26e11f3f42e2701a65a",

@@ -67,6 +67,8 @@ INPUTS = {
 
 # SailSim M7, tow_at, head seas, 12 m wavelength, 0.1 m amplitude.
 # Diagnostics at the force sum, rounded to ten significant digits. Columns:
+# The q column is assumed: it comes from the writer's own run of tow_at and
+# has not been reproduced independently.
 # x (m), interpolated b (N s/m²), m (kg/m), time mean of v_rel² (m²/s²).
 # Section 10 gives the extraction procedure and immutable public source.
 M7_STATIONS = [
@@ -231,9 +233,9 @@ def sections(data):
         ("Work per encounter, zero added mass", hand["energy_per_cycle_j"], "J", "[E, H5]"),
         ("Head-sea force, zero added mass", hand["zero_mass_resistance_n"], "N", "[E, H5]"),
         ("Head-sea force, linear added mass", hand["linear_mass_resistance_n"], "N", "[E, H5]"),
-        ("M7 head-sea force", m7["resistance_n"], "N", "[E, M7, H6]"),
+        ("M7 head-sea force", m7["resistance_n"], "N", "[E, M7, H6]; q assumed"),
         ("M7 published energy-method force", m7["published_n"], "N", "[M7]"),
-        ("M7 computed minus published", m7["difference_n"], "N", "[M7, H6]"),
+        ("M7 computed minus published", m7["difference_n"], "N", "[M7, H6]; q assumed"),
     ])
     for label, state in (("A", first), ("B", second)):
         numbers.extend(kit.number_rows([
@@ -256,6 +258,7 @@ def sections(data):
     return [
         f"<p>Use these calculations for screening only. The head-sea energy calculation gives "
         f"{m7['resistance_n']:.3f} N against {m7['published_n']} N published to the nearest newton [M7, H6]. "
+        "Its mean-square velocities q are assumed (writer's own SailSim run, not reproduced independently). "
         "The bundled example lacks sectional inputs. Its reflection estimates exclude radiated resistance, "
         "so total added resistance and design margins remain NOT_EVALUATED. "
         "Screening result. Verify with a qualified engineer before use.</p>"
@@ -273,7 +276,7 @@ def sections(data):
             ("Propulsion", "η 0.7; R0 at U 0, 3, 6, 9 m/s = 0, 50 000, 200 000, 450 000 N; tolerance 1e-10 m/s, 200 iterations", "Synthetic"),
             ("H5 sections", "x = 0, 2, 4 m. b = 2, 4, 2 N·s/m². m = 0 throughout or 0, 1, 2 kg/m", "assumed [X]"),
             ("H5 wave and motion", "Head seas, λ = 2π m, a = 1 m, g = 4 m/s², U = 1 m/s. Heave 1 m/m, pitch 0.5 rad/m. Incident velocity per metre of amplitude = −1.5+3i, −0.5+4i, 0.5+9i s⁻¹", "assumed"),
-            ("H6 head wave", "λ = 12 m, a = 0.1 m, U = 5 × 0.5144 = 2.572 m/s, g = 9.81 m/s². Station inputs in results.json under sailsim_m7", "[M7]"),
+            ("H6 head wave", "λ = 12 m, a = 0.1 m, U = 5 × 0.5144 = 2.572 m/s, g = 9.81 m/s². Station inputs in results.json under sailsim_m7", "[M7]; q assumed (writer's own run)"),
             ("H7 example", "Lpp 200 m, B = L_BWL = 32 m, ρ = 1000 kg/m³, g = 10 m/s², U = 10 m/s, η = 0.5, head seas. A and B have Hs = 1 and 2 m, Tp = 4 and 5 s, bow acceleration = 0.1 and 0.2 m/s²", "assumed [X]"),
         ], "Table 3.1. Inputs and sources."),
         "<p>[R] STAWAVE-1 (ITTC 7.5-04-01-01.1, 2024 rev. 08, Appendix G.1, Eq. G-1): R = C·Hs² with C = ρ g B √(B/L_BWL)/16. It is evaluated only when |heading| ≤ 45°, the bow acceleration is below 0.05 g, Hs ≤ 2.25 √(Lpp/100) for a measured height (1.5 for an observed one, section 6.3) and short waves are confirmed externally. The equivalent regular table uses K = 8C, from Hs = 4√m0 and R̄ = 2K m0. [S] R̄ = 2∫S(ω)·R/a² dω (ITTC 7.5-02-07-02.2, 2024 rev. 07, Eq. 19), trapezoidal, with cutoffs equal to the grid ends; the PM band is normalised so that its trapezoidal m0 equals Hs²/16, and the omitted fraction is exp(−1.25(ωp/ω_min)⁴) + 1 − exp(−1.25(ωp/ω_max)⁴). [P] Added shaft power R·U/η; speed loss bisects (R0(U) + R_add(U))·U/η = R0(U0)·U0/η on [0, U0] (ITTC 7.5-02-07-02.8, 2024 rev. 02, section 2.5.4). No resistance factor or margin is applied.</p>"
@@ -292,7 +295,7 @@ def sections(data):
         f"and R = 12π/(2π) = {hand['zero_mass_resistance_n']:.3f} N. With dm/dx = 0.5 kg/m², "
         f"I = 1.5 + 2 × 14 + 1.5 = 31 W, so R = 31/6 = {hand['linear_mass_resistance_n']:.6f} N.</p>"
         "<p>[H6] The public M7 calculation uses 12 strip centres at spacing Δx = 0.75 m. Set |v|² to twice "
-        "each simulated mean square q to preserve mean power. Add a zero-work point one spacing beyond each "
+        "each simulated mean square q to preserve mean power. The q values are assumed: they come from the writer's own run of tow_at and were not reproduced independently. Add a zero-work point one spacing beyond each "
         "end with zero mass. This gives every centre full trapezoid weight and a centred mass derivative. "
         "With k = π/6 and ωₑ = 3.613082 rad/s, summing 2Δx qᵢ[bᵢ − U(mᵢ₊₁ − mᵢ₋₁)/(2Δx)] "
         f"gives 4124.129 W. Multiplication by k/(2ωₑ) gives {m7['resistance_n']:.6f} N, "
@@ -332,7 +335,8 @@ def sections(data):
         "at(x,3), mass(i) and square at the force sum after 12 settling and 8 averaging periods "
         "(174 steps per period at 0.01 s). Values retained to ten significant digits. "
         "The isolated tow used assumed zeros for disabled sail and drag tables. Replacing them with "
-        "ones produced identical diagnostics. The report rebuild uses only these saved station inputs.</li>"
+        "ones produced identical diagnostics (assumed: writer's own run, not reproduced independently). "
+        "The report rebuild uses only these saved station inputs.</li>"
         f"<li>[X] {kit.source_link(PACKAGE + '/example.py')} and {kit.source_link(ANALYSIS)}, "
         "revision 2, Inputs, Methods and applicability, and Results.</li>"
         f"<li>[T] {kit.source_link('tests/unit/hydrodynamics/added_resistance/test_reflection.py')}, {kit.source_link('tests/unit/hydrodynamics/added_resistance/test_spectra.py')}, {kit.source_link('tests/unit/hydrodynamics/added_resistance/test_propulsion.py')}, {kit.source_link('tests/unit/hydrodynamics/added_resistance/test_models.py')}: module tests.</li>"

@@ -171,3 +171,13 @@ def test_rendered_hand_steps_match_independent_values():
         "9.304293 and 7.385607 m/s",
     ):
         assert text in section, text
+
+
+def test_m7_mean_squares_are_marked_assumed():
+    """The M7 q values and the sail/drag clause come from the writer's own run."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    h6 = page.split("<p>[H6]", 1)[1].split("</p>", 1)[0]
+    assert "The q values are assumed" in h6
+    m7 = page.split("<li>[M7]", 1)[1].split("</li>", 1)[0]
+    assert "identical diagnostics (assumed: writer's own run" in m7
+    assert "mean-square velocities q are assumed" in page
