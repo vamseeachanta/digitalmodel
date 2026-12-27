@@ -66,26 +66,27 @@ def _get_vessels(generic: dict) -> list[dict]:
     return generic.get("vessels", []) or []
 
 
-def _get_connection_data(line: dict) -> list[list]:
-    """Extract [EndA, EndB] connection rows from a line's properties.
+def _get_connection_data(line: dict) -> list[dict]:
+    """Return [EndA, EndB, ...] connection rows keyed by their column names.
 
-    The connection key is a compound YAML key like:
-      Connection, ConnectionX, ConnectionY, ConnectionZ, ...
-    Each value is a list of two rows (EndA, EndB).
+    The connection key is a compound YAML key such as
+    ``Connection, ConnectionX, ConnectionY, ConnectionZ``; Orcina text data
+    files allow its columns in any order, so each value is read by header.
     """
     props = line.get("properties", {}) or {}
     for key, val in props.items():
-        if isinstance(key, str) and key.startswith("Connection,"):
-            if isinstance(val, list) and len(val) >= 2:
-                return val
+        if not isinstance(key, str):
+            continue
+        columns = [c.strip() for c in key.split(",")]
+        if "Connection" in columns and isinstance(val, list) and len(val) >= 2:
+            return [dict(zip(columns, row)) if isinstance(row, list) else {} for row in val]
     return []
 
 
-def _connection_name(row: list) -> str:
-    """Return the connection name (first element) of a connection row."""
-    if isinstance(row, list) and len(row) > 0:
-        return str(row[0])
-    return ""
+def _connection_name(row: dict) -> str:
+    """Return the ``Connection`` value of a connection row."""
+    value = row.get("Connection") if isinstance(row, dict) else None
+    return "" if value is None else str(value)
 
 
 def _metres_per_unit(generic: dict) -> float:
@@ -99,21 +100,32 @@ def _metres_per_unit(generic: dict) -> float:
     return 1.0
 
 
-def _connection_z(row: list, spec: dict) -> float | None:
-    """Global elevation for a flat bed or an upright vessel with known position."""
-    if len(row) < 4:
+def _connection_z(row: dict, spec: dict) -> float | None:
+    """Global elevation in metres of a connection row, or None when not established.
+
+    ``ConnectionZ`` is read by its column name. An ``Anchored`` end is
+    seabed-relative, so it is resolved only on a demonstrably flat bed
+    (``SeabedType`` absent or ``Flat`` and zero slope); a profile or sloping
+    bed returns None because its local elevation is not resolved here. A
+    vessel end is resolved only for an upright vessel with a known position.
+    Accepted input: finite real ``ConnectionZ``, vessel z and WaterSurfaceZ
+    and a finite positive depth; anything else raises.
+    """
+    if "ConnectionZ" not in row:
         return None
     generic = _get_generic(spec)
     scale = _metres_per_unit(generic)
-    local = finite("ConnectionZ", row[3])
+    local = finite("ConnectionZ", row["ConnectionZ"])
     name = _connection_name(row)
     if name == "Anchored":
         environment = spec.get("environment") or {}
         water = environment.get("water") or {}
         bed = environment.get("seabed") or {}
-        if water.get("depth") is None or bed.get("slope", 0):
-            return None
         raw = environment.get("raw_properties") or {}
+        # Orcina Seabed data: a Profile bed's elevation varies with position.
+        if (water.get("depth") is None or bed.get("slope", 0)
+                or raw.get("SeabedType", "Flat") != "Flat"):
+            return None
         surface = finite("WaterSurfaceZ", raw.get("WaterSurfaceZ", water.get("surface_z", 0)))
         return (surface - positive("depth", water["depth"]) + local) * scale
     for vessel in _get_vessels(generic):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.common import fast_yaml
@@ -272,3 +273,60 @@ def test_riser_span_with_offset_origins():
     env = {"water": {"depth": 100}, "raw_properties": {"WaterSurfaceZ": 5}}
     result = detect_model_type({"generic": generic, "environment": env})
     assert any("87.0m" in item for item in result.evidence)
+
+
+def _riser_spec(key, rows, environment=None):
+    line = {"name": "L", "properties": {key: rows}}
+    generic = {"vessels": [{"name": "V", "initial_position": [0, 0, 0]}], "lines": [line]}
+    env = {"water": {"depth": 100}} if environment is None else environment
+    return detect_model_type({"generic": generic, "environment": env})
+
+
+@pytest.mark.parametrize("key, rows", [
+    ("Connection, ConnectionX, ConnectionY, ConnectionZ", [["V", 0, 0, -10], ["Anchored", 0, 0, 0]]),
+    ("Connection, ConnectionX, ConnectionZ, ConnectionY", [["V", 0, -10, 0], ["Anchored", 0, 0, 0]]),
+    ("ConnectionZ, Connection, ConnectionX, ConnectionY", [[-10, "V", 0, 0], [0, "Anchored", 0, 0]]),
+])
+def test_riser_span_reads_connection_z_by_header(key, rows):
+    """Review round 2, point 5: vessel -10 m, anchor at the 100 m flat bed: 100 - 10 = 90 m."""
+    assert any("spans 90.0m" in item for item in _riser_spec(key, rows).evidence)
+
+
+def test_riser_span_absent_without_connection_z():
+    result = _riser_spec("Connection, ConnectionX, ConnectionY", [["V", 0, 0], ["Anchored", 100, 0]])
+    assert not any("spans" in item for item in result.evidence)
+
+
+@pytest.mark.parametrize("raw", [{"SeabedType": "Profile"}, {"SeabedType": "flat"}])
+def test_profile_seabed_supplies_no_span(raw):
+    """Review round 2, point 6: a profile bed's elevation at the anchor is not resolved."""
+    env = {"water": {"depth": 100}, "seabed": {"slope": 0}, "raw_properties": raw}
+    result = _riser_spec("Connection, ConnectionX, ConnectionY, ConnectionZ",
+                         [["V", 0, 0, 0], ["Anchored", 100, 0, 0]], env)
+    assert not any("spans" in item for item in result.evidence)
+
+
+def test_flat_seabed_still_supplies_span():
+    env = {"water": {"depth": 100}, "seabed": {"slope": 0}, "raw_properties": {"SeabedType": "Flat"}}
+    result = _riser_spec("Connection, ConnectionX, ConnectionY, ConnectionZ",
+                         [["V", 0, 0, 0], ["Anchored", 100, 0, 0]], env)
+    assert any("spans 100.0m" in item for item in result.evidence)
+
+
+@pytest.mark.parametrize("z", [float("nan"), None, True, "~", np.timedelta64(1, "s"), 1 + 0j])
+def test_invalid_connection_z_is_refused(z):
+    with pytest.raises((ValueError, TypeError)):
+        _riser_spec("Connection, ConnectionX, ConnectionY, ConnectionZ", [["V", 0, 0, z], ["Anchored", 0, 0, 0]])
+
+
+@pytest.mark.parametrize("z", [np.int32(-10), np.float64(-10.0)])
+def test_numpy_connection_z_is_accepted(z):
+    result = _riser_spec("Connection, ConnectionX, ConnectionY, ConnectionZ", [["V", 0, 0, z], ["Anchored", 0, 0, 0]])
+    assert any("spans 90.0m" in item for item in result.evidence)
+
+
+def test_reviewer_reordered_header_gives_100_m():
+    # Z column holds 0 for the vessel (Y holds -10): 0 - (0 - 100 + 0) = 100 m.
+    result = _riser_spec("Connection, ConnectionX, ConnectionZ, ConnectionY",
+                         [["V", 0, 0, -10], ["Anchored", 0, 0, 0]])
+    assert any("spans 100.0m" in item for item in result.evidence)
