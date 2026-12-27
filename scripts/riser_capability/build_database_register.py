@@ -68,6 +68,7 @@ INPUTS = (
     ("Flexible riser configurations", "data/flexible_riser_configurations/data.json", "records",
      "configuration records"),
     ("Hybrid riser towers", "data/hybrid_riser_towers/data.json", "records", "riser tower records"),
+    ("SLOR and buoyancy-supported risers", "data/slor_bsr_configurations/data.json", "records", "assumed configurations"),
     ("Soil", "data/pipe_soil_dynamic_stiffness/data.json", "records", "soil classes"),
     ("S-N, SCF, DFF", "data/fatigue/sn_curves.yaml", "curves", "curves"),
     ("S-N, SCF, DFF", "data/riser_database/material_sn_scf_dff.csv", "", "rows"),
@@ -657,7 +658,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| 42 | 2026-12-26 | Count the published top-tensioned riser design bases (#7292); resolve each record citation_id in sources.yml. |",
              "| 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |",
              "| 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |",
-             "| 45 | 2026-12-26 | Count the GSW-Python v3.6.23 seawater reference profiles (#7314) under Metocean. |", "",
+             "| 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |",
+             "| 46 | 2026-12-26 | Count the GSW-Python v3.6.23 seawater reference profiles (#7314) under Metocean. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

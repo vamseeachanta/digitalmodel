@@ -599,3 +599,28 @@ class TestConceptSelectionWithBenchmarks:
             benchmark_projects=bench_projects,
         )
         assert result.selected_host == result.ranked_options[0].host_type
+
+
+def test_no_feasible_host_beyond_depth_limits():
+    result = concept_selection(3100, 300, 80, "oil")
+    assert result.selected_host is None
+    assert "No feasible" in result.summary
+
+
+def test_no_tieback_without_receiver():
+    result = concept_selection(1500, 30, None, "oil")
+    assert result.selected_host == HostType.TLP
+    assert result.ranked_options[0].score == 72
+
+
+@pytest.mark.parametrize("p", [45, -0.1, float("nan"), True])
+def test_empirical_weights_are_probabilities(p):
+    with pytest.raises(ValueError, match="empirical"):
+        concept_selection(1500, 300, 80, "oil", {"FPSO": p})
+    result = concept_selection(1500, 300, 80, "oil", {"FPSO": 0.45})
+    assert next(o.score for o in result.ranked_options if o.host_type == HostType.FPSO) == 89.1
+
+
+def test_stones_production_host():
+    # SBM Offshore Turritella CoCP, p. 1.
+    assert "Stones (FPSO, 2900 m)" in concept_selection(1500, 300, 80, "oil").summary

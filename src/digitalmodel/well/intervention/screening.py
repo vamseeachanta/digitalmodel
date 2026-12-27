@@ -26,6 +26,8 @@ import math
 import numbers
 from typing import Sequence
 
+import numpy as np
+
 from digitalmodel.well.completion.pump_down._validation import finite, scalar
 
 
@@ -283,7 +285,7 @@ def screen_economics(
     q0 = scalar(baseline_bopd, "bbl/day", "baseline oil rate")
     horizon = scalar(horizon_days, "day", "horizon", positive=True)
     # A bool or text would pass float() silently (True -> 1 USD/bbl).
-    if isinstance(net_price_usd_per_bbl, bool) or not isinstance(
+    if isinstance(net_price_usd_per_bbl, (bool, np.timedelta64)) or not isinstance(
         net_price_usd_per_bbl, numbers.Real
     ):
         raise ValueError("net price must be a finite real number in USD/bbl")

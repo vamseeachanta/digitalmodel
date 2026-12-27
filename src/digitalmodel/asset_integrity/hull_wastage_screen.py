@@ -74,6 +74,8 @@ def _number(name: str, value: float, *, positive: bool = False) -> None:
 
 
 def _scope_flags(scope: SurveyScope, *, global_check: bool) -> tuple[str, ...]:
+    if not isinstance(scope, SurveyScope):
+        raise ValueError("scope must be a SurveyScope")
     _number("age_years", scope.age_years)
     for name in ("classed_under_csr", "in_operation", "special_survey",
                  "simple_section_confirmed"):
@@ -95,6 +97,8 @@ def _scope_flags(scope: SurveyScope, *, global_check: bool) -> tuple[str, ...]:
 
 def _citations(citation: Citation, sections: tuple[str, ...],
                wiki_root: Path | None) -> tuple[Citation, ...]:
+    if not isinstance(citation, Citation):
+        raise ValueError("citation must be a Citation")
     if (citation.code_id, citation.publisher, citation.revision) != (
         "IACS-CSR", "IACS", "2025-07-01",
     ) or citation.source_sibling != "generic" or citation.source_project is not None:
@@ -151,6 +155,8 @@ def screen_local_corrosion(
 
 def _validate_plates(plates: tuple[HullPlate, ...], depth_m: float) -> None:
     _number("depth_m", depth_m, positive=True)
+    if not isinstance(plates, (tuple, list)) or not all(isinstance(p, HullPlate) for p in plates):
+        raise ValueError("plates must contain HullPlate records")
     if not plates or {p.zone for p in plates} != {"deck", "bottom", "neutral"}:
         raise ValueError("deck, bottom and neutral contributing plates are required")
     if len({p.name for p in plates}) != len(plates) or any(not p.name for p in plates):
