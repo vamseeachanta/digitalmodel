@@ -691,3 +691,25 @@ def test_response_change_equal_to_limit_in_written_decimals_fails_9150():
     )
     assert receipt["response"]["maximum_absolute_change"] == 0.3
     assert receipt["response"]["criterion"]["status"] == "FAIL"
+
+
+def test_response_source_with_surrounding_whitespace_9150():
+    """#9150 review: a source with a trailing newline still gives a receipt."""
+    before, after = effective_pair()
+    measured = response(before, after, criterion_source=" caller note\n")
+    receipt = verify(before, after, {f"{LOCAL}/maxCo": 0.4}, response=measured)
+    assert receipt["status"] == "EXECUTED"
+    assert receipt["response"]["criterion"]["criterion"]["source"] == "caller note"
+
+
+def test_integer_samples_beyond_float_precision_stay_exact_9150():
+    """#9150 review: |(2**53 + 1) - 2**53| = 1 s > 0 s; a float round trip gives 0."""
+    before = snapshot(scheme="Euler", adjust="no")
+    after = snapshot(scheme="Euler", adjust="no", overrides={f"{CD}/deltaT": "0.005"})
+    measured = response(
+        before, after, metric="deltaT",
+        before_values=(2**53,), after_values=(2**53 + 1,), minimum_change=0,
+    )
+    receipt = verify(before, after, {f"{CD}/deltaT": 0.005}, response=measured)
+    assert check(receipt, "response")["status"] == "PASS"
+    assert receipt["response"]["criterion"]["metric"] == {"numerator": "1", "denominator": "1"}
