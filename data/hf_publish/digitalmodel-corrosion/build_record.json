@@ -1,14 +1,14 @@
 {
-  "commit": "ad75bd76f116bd7f0c8cbe0d007c0ddedb27fd45",
+  "commit": "a0cdaf5b5c6ac3fe5c431914f6ae40878d8ae953",
   "dataset": "aceengineer/digitalmodel-corrosion",
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "files": {
-    "README.md": "7ac2dce8f0c95b1cdc6a7bca9e6d74b940f600de8afb00c7783b92c4ca0e228b",
+    "README.md": "8d837851a527a6d374f5ddbd968806a525112a97508ebe4f514cceffa7ec64d8",
     "cathodic_protection/train.jsonl": "8813c1c9158038c0d38072e165f730ad0e183df5747eb48d2a81e65796003512",
-    "galvanic_compatibility/train.jsonl": "cc2579672084cb2a6025acca2491131373584a825770f52a73f5c82d752baa18",
-    "manifest.json": "0a9bb5b5e35381cb22f445225e51d5715a2b9bfc99cdf935ffc1a53ee10fc58e",
+    "galvanic_compatibility/train.jsonl": "5c2741470ba15727d07a908e1c981edb604f12a9ef2d5d63f89843dfb414109e",
+    "manifest.json": "76a81343f4bf2d171ff1d27db0463344ed9c9be113392eee4a97b5b1fd0ba730",
     "sources/cathodic_protection.json": "e653d8e90e6450d4e92e33fe28c12681a42edb007dcafcbd8774008fadd845aa",
-    "sources/galvanic_compatibility.json": "a7496b8f8a6df3744a13ab103cf6791538108530b55442cea1306e72523efaaf"
+    "sources/galvanic_compatibility.json": "fab4f59d36219a4ae1a392bce8d7eacc96a2e197a7f9346b61f83b61b5c93842"
   },
   "standards": [
     {
@@ -18,8 +18,8 @@
       "table": "cathodic_protection"
     },
     {
-      "edition": "not stated in scripts/corrosion/build_galvanic_explorer.py",
-      "id": "MIL-STD-889",
+      "edition": "D, Table VI (preliminary index heuristic, passive stainless ranges based on Dexter Table 1)",
+      "id": "MIL-F-14072",
       "table": "galvanic_compatibility"
     }
   ]
