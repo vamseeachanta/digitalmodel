@@ -269,3 +269,61 @@ def test_rainflow_numpy_integers(plots):
     line = plots.plot_rainflow_results(np.array([20, 10], dtype=np.int32),
                                        np.array([1, 3], dtype=np.int32)).axes[1].lines[0]
     np.testing.assert_array_equal(line.get_ydata(), [75, 100])
+
+
+# Closing round, open point 1: the integrated selector on this branch, with
+# main's _number and _direction_distance helpers (from ed027c370b, #8745).
+# Wave score = 0.7 * direction difference / 180 + 0.3 * |Tp - Tp_ref| / 10.
+REFS = pd.DataFrame({
+    "env reference": ["wind01", "wind02", "wave01", "wave02", "wave03"],
+    "Wind Dir [deg]": [0, 45, None, None, None],
+    "Wave Dir [deg]": [None, None, 0, 45, 45],
+    "Tp [s]": [None, None, 2.7, 6, 2.7]})
+
+
+@pytest.mark.parametrize("wind,wave,tp,expected", [
+    # wave01 0.7*45/180 = 0.175, wave02 0.3*3.3/10 = 0.099, wave03 0
+    (45, 45, 2.7, ("wind02", "wave03")),
+    # wave02 0, wave03 0.3*3.3/10 = 0.099, wave01 0.175 + 0.099 = 0.274
+    (45, 45, 6, ("wind02", "wave02")),
+    # -315 deg is 45 deg; 350 deg is 10 deg from wave01 (0.0389) and 55 deg from wave03 (0.2139)
+    (-315, 350, 2.7, ("wind02", "wave01")),
+    # 20 deg is 20 from wind01 and 25 from wind02
+    (20, 0, 2.7, ("wind01", "wave01")),
+])
+def test_integrated_selector_scores(wind, wave, tp, expected):
+    from digitalmodel.structural.fatigue_apps.load_scaling import LoadScalingProcessor
+    state = pd.Series({"Wind Dir (deg)": wind, "Wave Dir (deg)": wave, "Tp (s)": tp})
+    assert LoadScalingProcessor.select_references(REFS, state) == expected
+    # The instance method on main delegates to the same selection.
+    processor = object.__new__(LoadScalingProcessor)
+    processor.reference_metadata = REFS
+    assert processor.select_reference_conditions(state) == expected
+
+
+def test_runner_documented_ids_select_and_require_history(example, tmp_path):
+    # The documented WD02 and W02 IDs map to wind02 and wave02 and are selected.
+    (tmp_path / "reference_seastates.csv").write_text(
+        "reference_id,wind_direction,wave_direction,tp\n"
+        "WD01,0,,\nWD02,45,,\nW01,,0,2.7\nW02,,45,6\n")
+    refs = example.load_reference_definitions(tmp_path / "reference_seastates.csv")
+    state = pd.Series({"Wind Dir (deg)": 45, "Wave Dir (deg)": 45, "Tp (s)": 6})
+    assert runner.ScalingWorkflow.select_references(refs, state) == ("wind02", "wave02")
+    # A directional run never substitutes synthetic data for a missing history.
+    example.reference_metadata = refs
+    with pytest.raises(FileNotFoundError):
+        example.load_time_series("A", "wind02", 1)
+
+
+# Closing round, open point 2: native Matplotlib rendering (Agg), no savefig stub.
+def test_rainflow_native_render(tmp_path):
+    fig = FatigueVisualizer(tmp_path).plot_rainflow_results([20, 10], [1, 3])
+    try:
+        png = tmp_path / "rainflow_results.png"
+        assert png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        bars = fig.axes[0].patches
+        assert [b.get_x() + b.get_width() / 2 for b in bars] == pytest.approx([10, 20])
+        assert [b.get_height() for b in bars] == [3, 1]
+        np.testing.assert_array_equal(fig.axes[1].lines[0].get_ydata(), [75, 100])
+    finally:
+        plt.close(fig)

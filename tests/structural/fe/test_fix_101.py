@@ -96,3 +96,27 @@ def test_zero_reference(mz):
     for key in ("peak_rel_diff", "node_peak_rel_diff", "max_node_dev_rel",
                 "node_dev_harmonics_rel", "node_dev_residual_rel"):
         assert out[key] is None
+
+
+def test_native_eigen_solve_matches_euler(beam):
+    # Closing round, open point 2: SciPy's generalized eigen solve, not a stub.
+    # Euler, cantilever K = 2: pi^2 * 2e11 * 5e-6 / (2 * 2)^2 = 616,850.275 N.
+    import scipy.linalg
+
+    from digitalmodel.infrastructure.base_solvers.structural.buckling import elastic_buckling
+    assert elastic_buckling.eig is scipy.linalg.eig
+    euler = math.pi**2 * 2e11 * 5e-6 / (2 * 2) ** 2
+    assert euler == pytest.approx(616850.275, abs=1e-3)
+    beam["reference"] = {"length": 2, "effective_length_factor": 2, "euler_tolerance": .001}
+    result = router({"elastic_buckling": beam})["elastic_buckling"]
+    assert result["euler_reference_load"] == pytest.approx(euler, rel=1e-12)
+    # Four cubic beam elements: 616,870.487 N, 3.3e-5 above Euler.
+    assert result["first_critical_load"] == pytest.approx(616870.487, rel=1e-6)
+    assert result["euler_relative_error"] == pytest.approx(3.2766e-5, rel=1e-3)
+    # Default K = 1: Euler 2,467,401.100 N, so the error is (2,467,401 - 616,870) / 2,467,401 = 0.75.
+    beam["reference"] = {"length": 2, "euler_tolerance": .7499}
+    with pytest.raises(ValueError, match="first critical load"):
+        router({"elastic_buckling": beam})
+    beam["reference"]["euler_tolerance"] = .7501
+    assert router({"elastic_buckling": beam})["elastic_buckling"]["euler_relative_error"] == pytest.approx(
+        1 - 616870.487 / 2467401.100, rel=1e-6)
