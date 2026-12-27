@@ -14867,12 +14867,12 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: &a1a85d7c360 rao_spectral_fatigue/workflow.py
-    file_sha256: bb4fc93b0231c54cbf8bd8ac15d80e726292b4ad4b917c07340393e999bb6108
+    file_sha256: 35961dc86a8bfbd9d6c97a1f3b01f4faa7c69e4196edf212a48ee97af2651d5f
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/rao_spectral_fatigue/workflow.py:L120-L202'
-    body_sha256: 673feb4b19c8a63f09e8cfb9cab8b2802adba6a37a42d90217d63c39d8969c4b
+      evidence: 'src/digitalmodel/rao_spectral_fatigue/workflow.py:L120-L213'
+    body_sha256: a95d34e74f0dd86ec6bb8df24f8e8011a65974929261275d7fa7c31542226a9d
   - path: *ac11b72e9b0
     symbol: run_orcaflex
     line: 67
@@ -18884,7 +18884,7 @@ families:
     signals: *a799f0be845
     relation: caller
     module: *a1a85d7c360
-    file_sha256: bb4fc93b0231c54cbf8bd8ac15d80e726292b4ad4b917c07340393e999bb6108
+    file_sha256: 35961dc86a8bfbd9d6c97a1f3b01f4faa7c69e4196edf212a48ee97af2651d5f
     delegates_to:
     - *a98516755c9
     body_sha256: 1c99c2d0b83d4354803beeeb80b4f23cde580a082e3e693ff60f41fbc7af5e88
@@ -31737,7 +31737,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aa14d8977f7
   symbol: _wave_spectrum
-  line: 334
+  line: 368
   reason: *a0957e52299
   families: [wave-spectra]
 - path: src/digitalmodel/riser_database/loader.py
