@@ -17,8 +17,12 @@ calibration of the same clay formulation; ``openpile/core/misc.py``
 The Cowden till calibration (p, m, H_B and M_B) was later re-read first-hand
 from Byrne et al. (2020), Geotechnique 70(11), 1030-1047,
 doi:10.1680/jgeot.18.P.255, Table 4, second-stage column, p. 1040: every
-held value matches (``CALIBRATION_SOURCES``). The Bothkennar and Dunkirk
-calibrations are still cited through OpenPile only. This module is written
+held value matches (``CALIBRATION_SOURCES``). The General Dunkirk Sand Model
+(p, m, H_B and M_B) was re-read first-hand from Burd et al. (2020),
+Geotechnique 70(11), 1048-1066, doi:10.1680/jgeot.18.P.277, Table 6, p. 1060:
+every held value matches. Table 6 is calibrated for 2 <= L/D <= 6,
+5 <= h/D <= 15 and 45% <= DR <= 90%; inputs outside that range are not
+refused here. The Bothkennar calibration is still cited through OpenPile only. This module is written
 from the equations; no OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
@@ -37,6 +41,9 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Sequence
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.py_curves import Curve
 
 CALIBRATION_SOURCES: dict[str, str] = {
@@ -44,7 +51,10 @@ CALIBRATION_SOURCES: dict[str, str] = {
                     "doi:10.1680/jgeot.18.P.255, Table 4, second-stage calibration, p. 1040 "
                     "(read first-hand; matches OpenPile 1.0.3 cowden_clay)"),
     "bothkennar_clay": "Burd et al. (2020) as cited by OpenPile 1.0.3 bothkennar_clay",
-    "dunkirk_sand": "Burd et al. (2020) as cited by OpenPile 1.0.3 dunkirk_sand",
+    "dunkirk_sand": ("Burd et al. (2020), Geotechnique 70(11), 1048-1066, "
+                     "doi:10.1680/jgeot.18.P.277, Table 6, GDSM relative density functions, p. 1060, "
+                     "calibrated for 2 <= L/D <= 6, 5 <= h/D <= 15, 45% <= DR <= 90% "
+                     "(read first-hand; matches OpenPile 1.0.3 dunkirk_sand)"),
 }
 
 # Cowden till, Byrne et al. (2020) Table 4 second stage (p. 1040), as in OpenPile 1.0.3.
@@ -73,8 +83,8 @@ BOTHKENNAR_CLAY: dict[str, float] = {
     "p_u_decay": -0.8456,
 }
 
-# General Dunkirk Sand Model, Burd et al. (2020), as in OpenPile 1.0.3
-# dunkirk_sand. Each parameter is "<name>_0 + <name>_dr * Dr", Dr a fraction.
+# General Dunkirk Sand Model, Burd et al. (2020) Table 6 (p. 1060), as in
+# OpenPile 1.0.3 dunkirk_sand. Each parameter is "<name>_0 + <name>_dr * Dr", Dr a fraction.
 DUNKIRK_SAND: dict[str, float] = {
     "v_pu_0": 146.1,
     "v_pu_dr": -92.11,
@@ -176,14 +186,28 @@ def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float
     return y_u * 2.0 * c / (-b + math.sqrt(b * b - 4.0 * a * c))
 
 
-def _check_fractions(fractions: Sequence[float]) -> None:
-    if any(not (0 < f <= 1) for f in fractions) or list(fractions) != sorted(set(fractions)):
-        raise ValueError("normalized_displacements must be increasing fractions in (0, 1]")
+def _check_fractions(fractions: Sequence[float]) -> tuple[float, ...]:
+    """Return the grid of fractions of the ultimate deformation as floats.
+
+    Accepted domain: a non-empty one-dimensional sequence or array of real,
+    finite numbers (Python or NumPy integers and floats), strictly increasing,
+    each in (0, 1]. ``validate.finite_values`` refuses booleans, NumPy
+    booleans, masked entries, NaN, infinities, None, time values, complex
+    values and text. An empty grid is refused: it would give a one-point
+    spring of zero resistance at every deformation (#7436 after-merge read).
+    """
+    message = "normalized_displacements must be a non-empty grid of increasing fractions in (0, 1]"
+    values = validate.finite_values("normalized_displacements", fractions)
+    if values.ndim != 1 or values.size == 0:
+        raise ValueError(message)
+    if (values <= 0.0).any() or (values > 1.0).any() or (np.diff(values) <= 0.0).any():
+        raise ValueError(message)
+    return tuple(float(f) for f in values)
 
 
 def _curve(v_u: float, n: float, k: float, p_u: float, displacement_scale: float,
            resistance_scale: float, fractions: Sequence[float]) -> Curve:
-    _check_fractions(fractions)
+    fractions = _check_fractions(fractions)
     xs = [0.0] + [f * v_u for f in fractions]
     ys = [0.0] + [pisa_conic(x, x_u=v_u, n=n, k=k, y_u=p_u) for x in xs[1:]]
     return Curve(tuple(x * displacement_scale for x in xs),
@@ -296,7 +320,7 @@ _COMPONENTS = {
 def _spring(component: str, x_u: float, n: float, k: float, y_u: float,
             deformation_scale: float, resistance_scale: float,
             fractions: Sequence[float], where: str) -> PisaSpring:
-    _check_fractions(fractions)
+    fractions = _check_fractions(fractions)
     if not (x_u > 0 and y_u > 0 and 0.0 <= n < 1.0 and k >= (y_u / x_u) * (1.0 - 1e-12)):
         raise ValueError(
             f"not established: {component} calibration gives x_u={x_u:.4g}, n={n:.4g}, "

@@ -1,0 +1,1 @@
+- Asset integrity screening rejects invalid grid inputs and nonphysical pipe walls, preserves unmeasured CSV stations and axial label provenance, and withholds Level 3 clearance for invalid strength or applicability records.

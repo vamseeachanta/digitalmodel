@@ -17,6 +17,8 @@ from collections.abc import Mapping
 from datetime import date, datetime, timezone
 import math
 
+from digitalmodel.common.limits import within_limit
+
 
 # Kinds express data representation and geometric signs, not code acceptance.
 # Units are explicit; no pressure-to-stress or toughness correlation is assumed.
@@ -181,11 +183,11 @@ def _consistency_issues(observed, issues, as_of):
     if a is not None and t is not None and position != "through_wall":
         if a >= t:
             issue("flaw.depth_mm", "A sub-wall flaw requires depth less than wall thickness.")
-        elif uncertainty is not None and a + uncertainty >= t:
+        elif uncertainty is not None and within_limit(t, a + uncertainty):
             issue("flaw.sizing_uncertainty_mm", "Depth plus sizing uncertainty reaches the wall.")
         ligament = observed.get("flaw.ligament_mm")
         if position == "embedded" and ligament is not None:
-            if a + ligament + (uncertainty or 0) >= t:
+            if within_limit(t, a + ligament + (uncertainty or 0)):
                 issue("flaw.ligament_mm", "Embedded flaw requires a positive far ligament.")
     sy, su = observed.get("material.yield_mpa"), observed.get("material.ultimate_mpa")
     if sy is not None and su is not None and su < sy:
