@@ -32,9 +32,10 @@ the mooring proxy can defer to the FOWT watch-circle check in
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.floating_wind.floaters import (
     FloaterArchetype,
@@ -59,7 +60,11 @@ __all__ = [
 
 def _refuse_bool(value: Any) -> Any:
     """A boolean is not a number here: True would read as 1 s or 1 m."""
-    if isinstance(value, bool):
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value[()]
+    if isinstance(value, (bool, np.bool_)) or (
+        isinstance(value, np.ndarray) and value.dtype.kind == "b"
+    ):
         raise ValueError("must be a number, not a boolean")
     return value
 
@@ -90,6 +95,9 @@ class LoadCase(BaseModel):
         return _refuse_bool(value)
 
 
+_BandEnd = Annotated[float, BeforeValidator(_refuse_bool)]
+
+
 class ScreeningCriteria(BaseModel):
     """Acceptance thresholds for the four screening checks.
 
@@ -113,7 +121,7 @@ class ScreeningCriteria(BaseModel):
     damping_ratio: float = Field(
         0.05, gt=0.0, lt=1.0, description="Rigid-body damping ratio for the DAF proxy"
     )
-    modal_band_s: tuple[float, float] = Field(
+    modal_band_s: tuple[_BandEnd, _BandEnd] = Field(
         (5.0, 16.0),
         description="Energetic wave-period band the natural periods must avoid (s); "
         "semis/spars target periods above it, TLPs below it",
@@ -127,13 +135,11 @@ class ScreeningCriteria(BaseModel):
     )
 
     @field_validator(
-        "gm_min_m", "daf_limit", "damping_ratio", "modal_band_s",
+        "gm_min_m", "daf_limit", "damping_ratio",
         "mooring_stiffness_kN_per_m", "max_offset_m", mode="before",
     )
     @classmethod
     def _no_bool(cls, value: Any) -> Any:
-        if isinstance(value, (tuple, list)):
-            return type(value)(_refuse_bool(x) for x in value)
         return _refuse_bool(value)
 
     @model_validator(mode="after")

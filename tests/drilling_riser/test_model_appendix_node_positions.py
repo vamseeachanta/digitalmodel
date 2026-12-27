@@ -7,6 +7,8 @@ Shared end nodes appear once in the line list.
 
 import json
 
+import pytest
+
 from digitalmodel.drilling_riser import model_data_appendix as appendix
 from tests.drilling_riser.test_model_data_appendix import build, component
 
@@ -49,8 +51,9 @@ def test_unresolved_component_leaves_itself_and_below_not_evaluated():
     assert table["line_node_position_status"] == "NOT_EVALUATED"
 
 
-def test_missing_length_above_leaves_lower_positions_not_evaluated():
-    table = c5(component(length_m=None),
+@pytest.mark.parametrize("length", [None, 0.0, -0.0])
+def test_missing_length_above_leaves_lower_positions_not_evaluated(length):
+    table = c5(component(length_m=length),
                component("lower", 5, 0, length_m=1.0, segment_length_m=0.5))
     assert table["rows"][1]["node_arc_length_from_line_top_m"] is None
     assert table["rows"][1]["node_position_reason"]

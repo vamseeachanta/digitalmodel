@@ -147,7 +147,7 @@ import gzip
 import json
 import math
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -549,6 +549,11 @@ def build_record(path: str | Path = NDBC_44008_2023,
     44008h2023, whose Hs/Tp extract equals the held file hour by hour.
     """
     rows = read_hourly(path)
+    if any(row["time_utc"].year != 2023 for row in rows):
+        raise ValueError("the 44008 citation covers only 2023")
+    summary = record_summary(rows)
+    if not summary["valid_hours"]:
+        raise ValueError("44008 needs at least one valid Hs/Tp pair")
     direction_rows = read_hourly_direction(direction_path)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
@@ -558,7 +563,7 @@ def build_record(path: str | Path = NDBC_44008_2023,
         "station": {"publisher_id": "44008", "latitude_deg": 40.5, "longitude_deg": -69.25,
                     "water_depth_m": 73.0},
         "period_basis": "dominant_wave_period_dpd",
-        "record": record_summary(rows),
+        "record": summary,
         "hs_edges_m": list(HS_EDGES_M),
         "tp_edges_s": list(TP_EDGES_S),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
@@ -1457,8 +1462,18 @@ def expand_matrix(
 
     Axis values are study inputs, not catalogue values: each case keeps them in
     ``parameters`` and its basis status is ``synthetic``. A varied water depth
-    means the station's depth no longer applies to the case.
+    means the station's depth no longer applies to the case. The measured
+    Hs/Tp bin, its centres and its occurrence must stay together.
     """
+    fixed = ("environment.occurrence", "environment.wave.hs_m", "environment.wave.tp_s",
+             "environment.wave.hs_bin_m", "environment.wave.tp_bin_s")
+    if isinstance(axes, Mapping):
+        for path in axes:
+            if isinstance(path, str) and any(
+                path == key or path.startswith(key + ".") or key.startswith(path + ".")
+                for key in fixed
+            ):
+                raise ValueError(f"{path} would replace measured scatter data")
     cases = []
     for base in sea_state_cases(row_id, directory, min_probability=min_probability):
         base["basis"] = {"status": "synthetic", "statement": (
