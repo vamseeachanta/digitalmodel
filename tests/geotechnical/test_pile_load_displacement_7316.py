@@ -239,3 +239,102 @@ def test_head_load_accepts_numpy_integers():
     answer = head_displacement_at_load(result, np.int32(9000))
     assert answer["status"] == "established"
     assert math.isclose(answer["head_load_kn"], 9000.0, rel_tol=1e-9)
+
+
+# --- #7350 after-merge read (fix-forward) ---------------------------------------
+UNPLUGGED = dict(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0],
+                 soil_profiles=[SAND], wall_thickness_ratio=0.02)
+
+
+def test_unplugged_pile_inner_friction_on_the_shaft_springs():
+    # Point 1. Near-rigid pile, z = 2.54 mm: outer + inner shaft fully mobilised,
+    # 4335.398 * (1 + 0.96) = 8497.380 kN; tip on the annulus 1108.354 kN at
+    # Q/Qp = 0.25 * (0.00254 / 1.5) / 0.002 = 0.211667: 234.602 kN; head 8731.981 kN.
+    # Main put 0.211667 * 5270.336 = 1115.56 kN on the tip and 4335.398 kN on the shaft.
+    (case,) = expand_cases(**UNPLUGGED)
+    static = evaluate_case(case)
+    result = case_load_displacement(case, axial_stiffness_kn=1.0e12,
+                                    tip_displacements_m=[0.00254, 0.15])
+    first, last = result["points"]
+    assert first["shaft_kn"] == pytest.approx(8497.380, abs=1e-3)
+    assert first["tip_kn"] == pytest.approx(234.602, abs=1e-3)
+    assert first["head_load_kn"] == pytest.approx(8731.981, abs=1e-3)
+    assert last["head_load_kn"] == pytest.approx(static["total_capacity_kn"], rel=1e-9)
+    assert last["tip_kn"] == pytest.approx(1108.354, abs=1e-3)
+
+
+def test_unplugged_working_load_head_displacement():
+    # Regression pin (solver checked against the closed form above): EA 1.0e7 kN,
+    # load 0.5 * 9605.734 = 4802.867 kN. Main gave 8.565 mm (tip 790.45 kN); with the
+    # inner friction on t-z springs the head settles 6.111 mm and the tip carries
+    # 65.34 kN, Q/Qp = 65.34 / 1108.354 = 0.0589, z = 0.0589 / 0.25 * 0.002 * 1.5 = 0.71 mm.
+    (case,) = expand_cases(**UNPLUGGED)
+    static = evaluate_case(case)
+    result = case_load_displacement(case, axial_stiffness_kn=1.0e7)
+    answer = head_displacement_at_load(result, 0.5 * static["total_capacity_kn"])
+    assert answer["status"] == "established"
+    assert answer["head_displacement_m"] == pytest.approx(0.0061113, rel=1e-4)
+    assert answer["tip_kn"] == pytest.approx(65.3371, rel=1e-4)
+    assert answer["tip_displacement_m"] == pytest.approx(0.0007074, rel=1e-3)
+    assert answer["head_load_kn"] == pytest.approx(answer["shaft_kn"] + answer["tip_kn"],
+                                                   rel=1e-12)
+
+
+def test_zero_su_layer_case_load_displacement_runs():
+    # Point 2: a 2 m Su = 0 clay layer over dense sand.
+    profile = {"name": "lay", "status": "s", "basis": "g", "type": "layered", "layers": [
+        {"type": "clay", "thickness_m": 2, "submerged_unit_weight_kn_m3": 6,
+         "su_top_kpa": 0, "su_gradient_kpa_per_m": 0},
+        {"type": "sand", "thickness_m": 30, "submerged_unit_weight_kn_m3": 10,
+         "relative_density": "dense"}]}
+    (case,) = expand_cases(water_depths_m=[100], diameters_m=[1.5], penetrations_m=[20],
+                           soil_profiles=[profile], tip_condition="plugged")
+    result = case_load_displacement(case, axial_stiffness_kn=1.0e12, residual_ratio=0.8,
+                                    tip_displacements_m=[0.15])
+    assert result["points"][0]["head_load_kn"] == pytest.approx(
+        evaluate_case(case)["total_capacity_kn"], rel=1e-9)
+
+
+@pytest.mark.parametrize("kwargs,message", [
+    (dict(soil_profiles=[{"name": "cpt", "status": "s", "basis": "g", "type": "cpt",
+                          "depth_m": [0, 10, 25], "qc_kpa": [5000, 15000, 20000],
+                          "submerged_unit_weight_kn_m3": 10}], tip_condition="closed"), "CPT"),
+    (dict(soil_profiles=[SAND], load_direction="tension"), "tension"),
+    (dict(soil_profiles=[SAND], tip_condition="open_lower_bound"), "lower bound"),
+])
+def test_case_types_without_springs_are_refused(kwargs, message):
+    (case,) = expand_cases(water_depths_m=[100], diameters_m=[1.5], penetrations_m=[20],
+                           **kwargs)
+    with pytest.raises(ValueError, match=message):
+        case_load_displacement(case, axial_stiffness_kn=1.0e7)
+
+
+BAD = [True, np.bool_(True), math.nan, None, "4", 4 + 0j, np.timedelta64(4),
+       datetime.timedelta(1), datetime.datetime(2026, 1, 1), math.inf, -1.0]
+
+
+@pytest.mark.parametrize("bad", BAD)
+@pytest.mark.parametrize("name", ["axial_stiffness_kn", "free_length_m", "subdivisions"])
+def test_case_load_displacement_refuses_unusual_scalars(name, bad):
+    (case,) = expand_cases(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0],
+                           soil_profiles=[SAND], tip_condition="plugged")
+    kwargs = {"axial_stiffness_kn": 1.0e7, name: bad}
+    with pytest.raises((TypeError, ValueError)):
+        case_load_displacement(case, **kwargs)
+
+
+@pytest.mark.parametrize("bad", [0, 0.0, 2.5])
+def test_subdivisions_must_be_a_positive_integer(bad):
+    (case,) = expand_cases(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0],
+                           soil_profiles=[SAND], tip_condition="plugged")
+    with pytest.raises(ValueError, match="subdivisions"):
+        case_load_displacement(case, axial_stiffness_kn=1.0e7, subdivisions=bad)
+
+
+def test_case_load_displacement_accepts_numpy_integers():
+    (case,) = expand_cases(water_depths_m=[100.0], diameters_m=[1.5], penetrations_m=[20.0],
+                           soil_profiles=[SAND], tip_condition="plugged")
+    a = case_load_displacement(case, axial_stiffness_kn=np.int64(10_000_000),
+                               subdivisions=np.int32(4), free_length_m=np.int64(0))
+    b = case_load_displacement(case, axial_stiffness_kn=1.0e7)
+    assert a["points"] == b["points"]

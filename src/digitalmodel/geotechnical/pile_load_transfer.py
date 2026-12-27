@@ -15,14 +15,30 @@ Sec. 6.7.3 and Figure 6.7.3-1 (Q-z). Only values are held here, no text.
 - Q-z: Q/Qp 0.25, 0.50, 0.75, 0.90 and 1.00 at z/D 0.002, 0.013, 0.042, 0.073
   and 0.100; Q stays at Qp beyond.
 
-tmax is the unit shaft friction and Qp the end bearing of the static capacity
-(Sec. 8.1), so the curves of a case end at the capacity that
+tmax is the unit shaft friction and Qp the end bearing q Ap of the static
+capacity (Sec. 8.1), so the curves of a case end at the capacity that
 :func:`digitalmodel.geotechnical.pile_axial_cases.evaluate_case` gives.
 
-Not covered here (see #7316): curves from CPT-based methods, cyclic
-degradation, tension (the standard's t-z applies to tension and compression;
-tension capacity itself is not computed by this package yet). The springs are
-integrated along the pile by :mod:`digitalmodel.geotechnical.pile_load_displacement`.
+Unplugged open-ended pile (#7350 after-merge read): the static tip value of
+Sec. 8.1.2 is the annulus bearing plus the internal shaft friction. The
+internal friction is friction on the inner wall, so it mobilises on the t-z
+curve of each slice, over the inner perimeter pi Di, with the same unit
+friction as the outer wall (Sec. 8.1.3 and 8.1.4) and the same curve (D the
+outer diameter). Only the annulus bearing is Qp on the Q-z curve. Each slice
+carries ``perimeter_m``, pi (D + Di) for an unplugged pile and pi D otherwise,
+and the springs still add up to the capacity. A ``tip_condition`` of
+"open_lower_bound" is refused: its tip value is a lower bound of the
+capacity, not an end bearing, so it has no Q-z curve.
+
+Su = 0 in a clay slice (accepted by ``evaluate_case``) gives a zero t-z
+curve, and Su = 0 at the tip a zero Q-z curve.
+
+Not covered here (see #7316), and refused by :func:`case_load_transfer`:
+CPT cases (``soil.type: cpt``, Unified CPT-based method; no load-transfer
+curves are built for it here) and tension cases (``static_axial_tension``:
+no end bearing, so no Q-z curve; the shaft t-z in tension is not built here).
+Cyclic degradation is not covered either. The springs are integrated along
+the pile by :mod:`digitalmodel.geotechnical.pile_load_displacement`.
 """
 
 from __future__ import annotations
@@ -32,6 +48,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.pile_axial_cases import DEFAULT_CATALOGUE, _layers, evaluate_case
 from digitalmodel.geotechnical.piles import (
     _layer_sand_parameters,
@@ -56,14 +73,6 @@ QZ_ORDINATES = ((0.0, 0.0), (0.002, 0.25), (0.013, 0.50),
                 (0.042, 0.75), (0.073, 0.90), (0.100, 1.00))
 
 
-def _positive(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number")
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
-    return float(value)
-
-
 def tz_curve(
     soil_type: str,
     diameter_m: float,
@@ -79,29 +88,44 @@ def tz_curve(
         residual_ratio: t_res/tmax for clay, 0.70 to 0.90; not used for sand.
 
     Beyond the last point the value stays constant (see :func:`mobilised`).
+
+    Accepted inputs: ``soil_type`` exactly "clay" or "sand" (a str);
+    ``diameter_m`` a finite real scalar > 0; ``t_max_kpa`` a finite real
+    scalar >= 0 (0 gives a zero curve, as for a clay slice with Su = 0);
+    ``residual_ratio`` None or a finite real scalar in [0.70, 0.90], checked
+    whenever given, also for sand, where it is not used. Real scalars are
+    Python or NumPy ints and floats (checked by
+    :mod:`digitalmodel.common.validate`); booleans, None, NaN, infinities,
+    text, complex, timedelta and datetime values are refused (TypeError for a
+    wrong type, ValueError for a value outside the domain).
     """
-    diameter = _positive("diameter_m", diameter_m)
-    t_max = _positive("t_max_kpa", t_max_kpa)
+    if not isinstance(soil_type, str) or soil_type not in ("clay", "sand"):
+        raise ValueError(f"soil_type must be 'clay' or 'sand', got {soil_type!r}")
+    diameter = validate.positive("diameter_m", diameter_m)
+    t_max = validate.non_negative("t_max_kpa", t_max_kpa)
+    low, high = TZ_CLAY_RESIDUAL_RANGE
+    ratio = None if residual_ratio is None else validate.in_range(
+        "residual_ratio", residual_ratio, low, high)
     if soil_type == "sand":
         return [(0.0, 0.0), (SAND_TZ_PEAK_DISPLACEMENT_M, t_max)]
-    if soil_type != "clay":
-        raise ValueError(f"soil_type must be 'clay' or 'sand', got {soil_type!r}")
-    if residual_ratio is None:
+    if ratio is None:
         raise ValueError("clay needs residual_ratio (t_res/tmax, 0.70 to 0.90); "
                          "API RP 2GEO Sec. 8.4 gives a range, not a value")
-    ratio = _positive("residual_ratio", residual_ratio)
-    low, high = TZ_CLAY_RESIDUAL_RANGE
-    if not low <= ratio <= high:
-        raise ValueError(f"residual_ratio must be 0.70 to 0.90, got {ratio:g}")
     curve = [(z * diameter, t * t_max) for z, t in TZ_CLAY_ORDINATES]
     curve.append((TZ_CLAY_RESIDUAL_Z_OVER_D * diameter, ratio * t_max))
     return curve
 
 
 def qz_curve(diameter_m: float, q_max: float) -> list[tuple[float, float]]:
-    """Tip Q-z curve as (displacement m, tip resistance) points, in the units of q_max."""
-    diameter = _positive("diameter_m", diameter_m)
-    q_max = _positive("q_max", q_max)
+    """Tip Q-z curve as (displacement m, tip resistance) points, in the units of q_max.
+
+    Accepted inputs: ``diameter_m`` a finite real scalar > 0 and ``q_max`` a
+    finite real scalar >= 0 (0 gives a zero curve, as for Su = 0 at the tip),
+    checked by :mod:`digitalmodel.common.validate`; booleans, None, NaN,
+    infinities, text, complex, timedelta and datetime values are refused.
+    """
+    diameter = validate.positive("diameter_m", diameter_m)
+    q_max = validate.non_negative("q_max", q_max)
     return [(z * diameter, q * q_max) for z, q in QZ_ORDINATES]
 
 
@@ -126,10 +150,42 @@ def case_load_transfer(
     """t-z curve of every slice and the tip Q-z curve (kN) of one case spec.
 
     The slices are those of :func:`evaluate_case`, so the peak shaft friction
-    and the tip resistance add up to its static capacity. For clay,
+    (outer and, for an unplugged pile, inner wall) and the tip resistance add
+    up to its static capacity: sum(t_max_kpa * perimeter_m * thickness_m) +
+    q_max_kn = total_capacity_kn. For an unplugged pile ``tip`` also gives
+    ``inner_diameter_m`` and ``internal_friction_kn``; ``q_max_kn`` is then the
+    annulus bearing only (see the module notes). For clay,
     ``residual_ratio`` is required (0.70 to 0.90).
+
+    Accepted inputs: ``case`` a compression spec from
+    :func:`pile_axial_cases.expand_cases` with an API RP 2GEO profile
+    (uniform or layered sand or clay) and a tip basis of
+    ``wall_thickness_ratio`` or ``tip_condition`` "closed" or "plugged".
+    Refused with ValueError: CPT profiles, tension cases and
+    ``tip_condition="open_lower_bound"``. ``residual_ratio`` None or a finite
+    real scalar in [0.70, 0.90] (:func:`digitalmodel.common.validate.in_range`);
+    booleans, NaN, text, complex and time values are refused whatever the soil.
     """
-    diameter = case["geometry"]["outer_diameter_m"]
+    if case["soil"]["type"] == "cpt":
+        raise ValueError("load-transfer curves for a CPT case (Unified CPT-based method) are "
+                         "not established here; the API RP 2GEO t-z and Q-z curves are built "
+                         "for sand and clay profiles only")
+    if case["load_case"]["type"] == "static_axial_tension":
+        raise ValueError("a tension case has no end bearing, so no Q-z curve, and tension "
+                         "t-z curves are not built here; give a compression case")
+    if case["geometry"]["tip_condition"] == "open_lower_bound":
+        raise ValueError("tip_condition 'open_lower_bound' gives a lower bound of the "
+                         "capacity, not an end bearing, so it has no Q-z curve; give "
+                         "wall_thickness_ratio, or tip_condition 'closed' or 'plugged'")
+    if residual_ratio is not None:
+        residual_ratio = validate.in_range("residual_ratio", residual_ratio,
+                                           *TZ_CLAY_RESIDUAL_RANGE)
+    static = evaluate_case(case, catalogue_directory)
+    diameter = validate.positive("outer_diameter_m", case["geometry"]["outer_diameter_m"])
+    inner_ratio = 0.0
+    if static["tip_basis"] == "unplugged":
+        inner_ratio = 1.0 - 2.0 * case["geometry"]["wall_thickness_m"] / diameter
+    perimeter = math.pi * diameter * (1.0 + inner_ratio)
     layers = _layers(case, catalogue_directory)
     slices = []
     top = 0.0
@@ -143,15 +199,21 @@ def case_load_transfer(
             "depth_mid_m": top + layer["thickness_m"] / 2,
             "thickness_m": layer["thickness_m"],
             "t_max_kpa": t_max,
+            "perimeter_m": perimeter,
             "tz_kpa": tz_curve(layer["type"], diameter, t_max, residual_ratio),
         })
         top += layer["thickness_m"]
-    static = evaluate_case(case, catalogue_directory)
-    q_max = static["end_bearing_kn"]
+    # Unplugged (Sec. 8.1.2): end_bearing_kn = annulus bearing + Qf * Di / D.
+    internal = static["skin_friction_kn"] * inner_ratio
+    q_max = static["end_bearing_kn"] - internal
+    tip = {"q_max_kn": q_max, "tip_basis": static["tip_basis"],
+           "qz_kn": qz_curve(diameter, q_max)}
+    if inner_ratio:
+        tip["inner_diameter_m"] = diameter * inner_ratio
+        tip["internal_friction_kn"] = internal
     return {
         "case_id": case["case_id"],
         "slices": slices,
-        "tip": {"q_max_kn": q_max, "tip_basis": static["tip_basis"],
-                "qz_kn": qz_curve(diameter, q_max)},
+        "tip": tip,
         "method": SOURCE,
     }

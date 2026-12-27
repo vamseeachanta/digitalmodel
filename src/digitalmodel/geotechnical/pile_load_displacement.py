@@ -29,7 +29,8 @@ against it.
 
 The springs come from :mod:`digitalmodel.geotechnical.pile_load_transfer`
 (API RP 2GEO (2011) Sec. 8.4). Not covered: cyclic degradation, residual driving stresses, group effects and tension
-loading (tension capacity is not established in this package).
+loading (:func:`case_load_displacement` refuses tension and CPT cases, see
+:func:`digitalmodel.geotechnical.pile_load_transfer.case_load_transfer`).
 """
 
 from __future__ import annotations
@@ -225,19 +226,32 @@ def case_load_displacement(
     The springs are those of :func:`pile_load_transfer.case_load_transfer`;
     each soil slice is split into ``subdivisions`` elements. ``residual_ratio``
     is required for clay (0.70 to 0.90, API RP 2GEO Sec. 8.4). ``free_length_m``
-    is the unsupported length above the mudline (see the module notes).
+    is the unsupported length above the mudline (see the module notes). For an
+    unplugged pile each element carries the friction of the outer and inner
+    walls (perimeter pi (D + Di)) and the tip spring only the annulus bearing.
+
+    Accepted inputs, checked by :mod:`digitalmodel.common.validate`:
+    ``axial_stiffness_kn`` a finite real scalar > 0; ``free_length_m`` a
+    finite real scalar >= 0; ``subdivisions`` a positive integral real scalar
+    (Python or NumPy integer, or an integral float); ``residual_ratio`` and
+    ``case`` as for :func:`case_load_transfer` (CPT, tension and
+    open_lower_bound cases are refused). Booleans, None, NaN, infinities,
+    text, complex, timedelta and datetime values are refused.
     """
-    if isinstance(subdivisions, bool) or not isinstance(subdivisions, int) or subdivisions < 1:
-        raise ValueError("subdivisions must be a positive integer")
+    ea = validate.positive("axial_stiffness_kn", axial_stiffness_kn)
+    free = validate.non_negative("free_length_m", free_length_m)
+    count = validate.positive("subdivisions", subdivisions)
+    if count != math.floor(count):
+        raise ValueError(f"subdivisions must be a positive integer, got {subdivisions!r}")
+    count = int(count)
     transfer = case_load_transfer(case, residual_ratio, catalogue_directory)
-    perimeter = math.pi * case["geometry"]["outer_diameter_m"]
     segments = []
     for layer in transfer["slices"]:
-        h = layer["thickness_m"] / subdivisions
-        segments.extend({"thickness_m": h, "perimeter_m": perimeter, "tz_kpa": layer["tz_kpa"]}
-                        for _ in range(subdivisions))
-    result = load_displacement_curve(segments, transfer["tip"]["qz_kn"], axial_stiffness_kn,
-                                     tip_displacements_m, free_length_m)
+        h = layer["thickness_m"] / count
+        segments.extend({"thickness_m": h, "perimeter_m": layer["perimeter_m"],
+                         "tz_kpa": layer["tz_kpa"]} for _ in range(count))
+    result = load_displacement_curve(segments, transfer["tip"]["qz_kn"], ea,
+                                     tip_displacements_m, free)
     result["case_id"] = case["case_id"]
     result["tip_basis"] = transfer["tip"]["tip_basis"]
     result["method"] = f"{METHOD}; {transfer['method']}"
