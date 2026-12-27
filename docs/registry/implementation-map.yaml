@@ -27253,73 +27253,73 @@ families:
   implementations:
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_clay
-    line: 196
+    line: 200
     kind: function
     what: Calculates clay shaft resistance from adhesion and undrained strength.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
+    file_sha256: d410b996ecc7880c5bd97588d19c89ba1bf51e18b49ee7b5297a8e35ce987fd4
     body_sha256: b9d594f36cb33a28fead88313fa0db214451d679bcfd8de30f81068083bfabe0
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_sand
-    line: 243
+    line: 247
     kind: function
     what: Calculates sand shaft resistance from effective stress and interface friction.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
-    body_sha256: a7e852a173e604ed6da390b72c2f3eb6c0b8fc428cf61d7eeb1c96e3bebc6f3d
+    file_sha256: d410b996ecc7880c5bd97588d19c89ba1bf51e18b49ee7b5297a8e35ce987fd4
+    body_sha256: 91d8824accbd18d4ee7f508cfbf09566f1357ae04536d690108e4b039756839f
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_clay
-    line: 266
+    line: 272
     kind: function
     what: Calculates pile-tip bearing in clay.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
+    file_sha256: d410b996ecc7880c5bd97588d19c89ba1bf51e18b49ee7b5297a8e35ce987fd4
     body_sha256: aac8ba27266ca795954c606c0ca70fe59a457e767232bd4ad6129fab479871a1
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_sand
-    line: 293
+    line: 299
     kind: function
     what: Calculates pile-tip bearing in sand.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
-    body_sha256: 00db8d18843e0ad2db2a6eb2949614aa337fedabeeb1010ccbc763e8589dbfac
+    file_sha256: d410b996ecc7880c5bd97588d19c89ba1bf51e18b49ee7b5297a8e35ce987fd4
+    body_sha256: 5452ec50e3ff57c81e4728fa93be7aa77143be3ce3f0771e4fcd6e114e40cc14
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: axial_capacity
-    line: 403
+    line: 414
     kind: function
     what: Combines shaft and tip resistance with supplied factors.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 80d9295a8803b9a5b6f7d16203b6625a1f63fe0f1ea40183778d9762a9cc39ce
-    body_sha256: ac9a2d4bf1a594fd8d55291d0c9026128fc77e03e5f0e5491c729ab65012846b
+    file_sha256: d410b996ecc7880c5bd97588d19c89ba1bf51e18b49ee7b5297a8e35ce987fd4
+    body_sha256: 42ffbbef4f20afbfec5ea04e90d9ac902bd89348969a947c6dbf7af6e00db8cf
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity
-    line: 57
+    line: 65
     kind: function
     what: Routes a single-layer clay pile calculation to shared pile kernels.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 0e3293e909670267000965abb8424b0366066f11da246cdf6a03af43629f92a3
-    body_sha256: 2fe16a1dfa6eccb59feb483d9a4e6b4d1f536b1dd0092b817910e3e1529e4e39
+    file_sha256: e2a76fc125d6651f3d5bd5a58a11669274ca04ab94ff71388a83089644ae388e
+    body_sha256: 455e1b22d52b9281acaa07db87436c6b87f947fbdce03829f84fe1ec31ccffd4
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity_multilayer
-    line: 130
+    line: 129
     kind: function
     what: Accumulates layer shaft contributions and tip bearing.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 0e3293e909670267000965abb8424b0366066f11da246cdf6a03af43629f92a3
-    body_sha256: 07005a0ae1bd7c98db435294243f6ad2861b0bd6dc5d631942f95cbc55fbf0cc
+    file_sha256: e2a76fc125d6651f3d5bd5a58a11669274ca04ab94ff71388a83089644ae388e
+    body_sha256: 0044b96c7c0427ba55afa2865c94fce6ce3a2488740ea2f3e28e9243753f0947
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
@@ -27348,7 +27348,7 @@ families:
     what: Evaluates the existing bearing-capacity factor expressions.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: 373ed2bea64e63c6be661fd0071042fdc915d681660efcb6415ee50f460f7a95
+    file_sha256: 04c0620fdeaba6470ff8367a9508d462e8f66d5b2ddea15025548dcac71bb724
     body_sha256: 62a16e9d337eb22ee0596b586b032652bbbda38050c4a61c316a58cc42833e8f
     signals: []
   - path: src/digitalmodel/geotechnical/mudmat.py
@@ -27358,58 +27358,58 @@ families:
     what: Evaluates effective-area bearing and base-sliding capacity.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: 373ed2bea64e63c6be661fd0071042fdc915d681660efcb6415ee50f460f7a95
-    body_sha256: 571a88a9a9f71f20c48637ef4e1a8e6f0c3cad8fbc47b8a69e8e45790645f5cd
+    file_sha256: 04c0620fdeaba6470ff8367a9508d462e8f66d5b2ddea15025548dcac71bb724
+    body_sha256: 24e877a0c3e1709fda8a4745e6b77de11096357a27a99339d96f7187460da743
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
-    line: 81
+    line: 82
     kind: function
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    file_sha256: 25609d59a2ccb8bee958ed987716d94c09d066d06444824d51d1d152c336c691
     body_sha256: 8d57325e379ecbb7bec60e3c033a52563ffe842e48948f5a020e2c663cfba457
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: magnitude_scaling_factor
-    line: 94
+    line: 95
     kind: function
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    file_sha256: 25609d59a2ccb8bee958ed987716d94c09d066d06444824d51d1d152c336c691
     body_sha256: db61b8af69733c32d26979c3bc9a309dac9b6584c4c5aa71e20afc98546d68eb
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_stress_ratio
-    line: 100
+    line: 101
     kind: function
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
-    body_sha256: 9e0ab8ee091dc3bd5a0d13313482c9237417d3a656a38ce1d7775a634d0b1e7f
+    file_sha256: 25609d59a2ccb8bee958ed987716d94c09d066d06444824d51d1d152c336c691
+    body_sha256: 8dabafcbd77ffb04df5a751fb97dcb6d0d87dc5a9c0b2f7bac9b267099fcca9b
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_resistance_ratio_75
-    line: 112
+    line: 115
     kind: function
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
+    file_sha256: 25609d59a2ccb8bee958ed987716d94c09d066d06444824d51d1d152c336c691
     body_sha256: 9056f93621a077c2bc2478d8fe9c4aabd03d67c15f90f4a4d63e78183f9dad1e
     signals: []
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: assess_liquefaction
-    line: 125
+    line: 128
     kind: function
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: d58b6868b3ad3aaf7a6a1d549100f65684e34b850fdcff3702689800b1e8f0a2
-    body_sha256: aa523a794b6174093cf10a759933c763a840a6dbc010199a34fbd25455558c4d
+    file_sha256: 25609d59a2ccb8bee958ed987716d94c09d066d06444824d51d1d152c336c691
+    body_sha256: 18f2d9212f8916a186480c6808f36ce8f965c35bfcc932bdbe602713ed199781
     signals: []
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router
@@ -37587,19 +37587,19 @@ rejected_candidates:
   reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: LiquefactionResult
-  line: 68
+  line: 69
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/pile_capacity.py
   symbol: LayerFriction
-  line: 29
+  line: 30
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/pile_capacity.py
   symbol: PileCapacityResult
-  line: 41
+  line: 42
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
@@ -50364,14 +50364,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_stress_ratio
-  line: 100
+  line: 101
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: cyclic_resistance_ratio_75
-  line: 112
+  line: 115
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -54494,14 +54494,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/monopile_scour_lateral.py
   symbol: solve_head_load
-  line: 172
+  line: 196
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: _resolve
-  line: 110
+  line: 112
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59142,21 +59142,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/mudmat_vhm.py
   symbol: evaluate_case
-  line: 473
+  line: 503
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pile_axial_cases.py
   symbol: evaluate_case
-  line: 272
+  line: 431
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pile_drivability.py
   symbol: _path_force
-  line: 205
+  line: 207
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62208,14 +62208,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: Seabed
-  line: 88
+  line: 90
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/pipe_soil_inputs.py
   symbol: seabed_spec_from_case
-  line: 427
+  line: 577
   families:
   - linear-wave-kinematics
   disposition: needs_review
