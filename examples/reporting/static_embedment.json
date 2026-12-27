@@ -1,0 +1,8 @@
+{
+  "diameter_m": 0.5,
+  "submerged_weight_kn_per_m": 2.0,
+  "drainage": "undrained",
+  "gamma_submerged_kn_per_m3": 6.0,
+  "su_mudline_kpa": 1.0,
+  "su_gradient_kpa_per_m": 1.5
+}
