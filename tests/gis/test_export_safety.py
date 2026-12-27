@@ -19,6 +19,7 @@ from digitalmodel.gis.integrations.plotly_maps import PlotlyMapBuilder
 from digitalmodel.gis.integrations.qgis_export import QGISExporter
 from digitalmodel.gis.integrations.qgis_script_generator import QGISScriptGenerator
 from digitalmodel.gis.integrations.temporal_export import TemporalExporter
+from digitalmodel.gis.io.geojson_handler import GeoJSONHandler
 from digitalmodel.gis.layers.well_layer import WellLayer
 
 
@@ -71,6 +72,26 @@ def test_project_features(tmp_path):
     points = gpd.read_file(tmp_path / path, layer=table)
     assert list(zip(points.geometry.x, points.geometry.y)) == [(-90, 28), (-89, 28)]
     assert points.well_name.tolist() == ["A", "B"]
+
+
+def test_geojson_blank_depth(tmp_path):
+    layer = wells(depth_m=[40, None])
+    path = GeoJSONHandler.write(layer.to_geojson(), tmp_path / "wells.geojson")
+    features = GeoJSONHandler.read(path)["features"]
+    assert [f["properties"]["depth_m"] for f in features] == [40, None]
+    assert gpd.read_file(path).well_name.tolist() == ["A", "B"]
+
+
+def test_empty_project(tmp_path):
+    layer = wells(depth_m=[40, 50]).filter_by_depth_range(min_depth_m=100)
+    project = QGISExporter.write_project(layer, tmp_path / "empty.qgs")
+    root = ET.parse(project)
+    path, table = root.findtext(".//datasource").split("|layername=")
+    points = gpd.read_file(tmp_path / path, layer=table)
+    assert points.empty and "well_name" in points and points.crs.to_epsg() == 4326
+    assert pyogrio.read_info(tmp_path / path, layer=table)["geometry_type"] == "Point"
+    extent = {el.tag: float(el.text) for el in root.findall(".//mapcanvas/*")}
+    assert extent == {"xmin": -180, "ymin": -90, "xmax": 180, "ymax": 90}
 
 
 def records(layer):

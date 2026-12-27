@@ -123,7 +123,9 @@ def _to_xml_string(root: ET.Element) -> str:
 
 
 def _build_extent_from_layer(layer: FeatureLayer) -> dict[str, float]:
-    """Return min/max lon/lat extent for the layer with a small buffer."""
+    """Return buffered bounds, or the WGS84 world extent for an empty layer."""
+    if not layer:
+        return {"xmin": -180, "ymin": -90, "xmax": 180, "ymax": 90}
     bbox = layer.bounding_box
     buffer = 0.1  # degrees
     return {
@@ -234,10 +236,14 @@ class QGISExporter:
 
         # A unique sibling keeps an earlier project's data intact on failure.
         package = filepath.with_name(f"wells-{uuid.uuid4().hex}.gpkg")
-        frame = gpd.GeoDataFrame.from_features(layer.to_geojson(), crs="EPSG:4326")
+        if layer:
+            frame = gpd.GeoDataFrame.from_features(layer.to_geojson(), crs="EPSG:4326")
+        else:
+            attributes = layer.data.drop(columns=[layer.lon_col, layer.lat_col])
+            frame = gpd.GeoDataFrame(attributes, geometry=[], crs="EPSG:4326")
         source = f"./{package.name}|layername=wells"
         project = cls.generate_project(layer, datasource=source)
-        frame.to_file(package, driver="GPKG", layer="wells", index=False)
+        frame.to_file(package, driver="GPKG", layer="wells", index=False, geometry_type="Point")
         filepath.write_text(project, encoding="utf-8")
         return filepath.resolve()
 

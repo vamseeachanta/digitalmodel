@@ -94,3 +94,11 @@ def test_depth_screen():
         layer.filter_by_depth_range(0, 2)
     with pytest.raises(ValueError, match="max_depth_m"):
         layer.filter_by_depth_range(0, True)
+
+
+def test_unbounded_depth_range_keeps_unknown_depth():
+    data = pd.DataFrame(dict(longitude=[0, 1], latitude=[0, 0], water_depth_m=[40, None]))
+    layer = WellLayer(data, "wells")
+    pd.testing.assert_frame_equal(layer.filter_by_depth_range().data, data)
+    assert layer.filter_by_depth_range(min_depth_m=40).data.longitude.tolist() == [0]
+    assert layer.filter_by_depth_range(max_depth_m=40).data.longitude.tolist() == [0]

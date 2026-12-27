@@ -17,6 +17,17 @@ from digitalmodel.gis.io._properties import _properties
 logger = logging.getLogger(__name__)
 
 
+def _null_missing_properties(feature: dict) -> dict:
+    """Replace missing scalar attributes without altering geometry or caller data."""
+    if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
+        return feature
+    properties = {
+        key: None if pd.api.types.is_scalar(value) and pd.isna(value) else value
+        for key, value in feature["properties"].items()
+    }
+    return {**feature, "properties": properties}
+
+
 class GeoJSONHandler:
     """Handles reading, writing, and conversion of GeoJSON data."""
 
@@ -58,6 +69,11 @@ class GeoJSONHandler:
         """
         path = Path(file_path)
         path.parent.mkdir(parents=True, exist_ok=True)
+
+        if data.get("type") == "FeatureCollection":
+            data = {**data, "features": [_null_missing_properties(f) for f in data["features"]]}
+        elif data.get("type") == "Feature":
+            data = _null_missing_properties(data)
 
         stream = NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False)
         temporary = Path(stream.name)
