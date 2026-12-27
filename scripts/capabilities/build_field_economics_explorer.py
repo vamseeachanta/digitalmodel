@@ -74,7 +74,7 @@ def build_study() -> dict:
             "capex": [int(c) for c in _CAPEX_MM], "price": [int(p) for p in _PRICE],
             "field": (f"Reference deepwater Spar · 100 kbopd · EUR 60 MMbbl · "
                       f"OPEX ${base.opex_usd_per_bbl:g}/bbl · 10% discount · {basis}"),
-            "standard": "Discounted cash flow (Arps decline)",
+            "standard": "Discounted cash flow (production limited to recoverable oil)",
         },
         "series": series, "breakeven": breakeven,
     }
@@ -124,8 +124,8 @@ _HTML = """<!DOCTYPE html>
 </style></head><body>
 <h1>Field-development economics &mdash; NPV vs oil price</h1>
 <p class="sub">Discounted-cash-flow value of a reference deepwater development against oil
-price, on the field_development DCF engine (Arps decline). Pick a CAPEX level and drag the oil price
-to watch NPV cross break-even. Every point is a live <code>evaluate_economics</code> run.</p>
+price, with production capped at 60 MMbbl. Pick a CAPEX level and move the oil price
+slider to check whether NPV reaches zero. Each point comes from <code>evaluate_economics</code>.</p>
 <div class="spec" id="spec"></div>
 
 <div class="panel">

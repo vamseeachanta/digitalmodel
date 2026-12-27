@@ -153,8 +153,7 @@ def part5_folias_mt(lam: float) -> float:
     unqualified implementation range. Edition-specific qualification is open.
     The endpoint test verifies arithmetic, not a sourced validity limit.
     """
-    if lam < 0:
-        raise ValueError(f"shell parameter lambda={lam} must be >= 0.")
+    lam = non_negative("lambda", lam)
     if lam > _PART5_LAMBDA_MAX:
         raise ValueError(
             f"lambda={lam:.3f} exceeds the M_t polynomial implementation "
@@ -168,10 +167,8 @@ def part5_folias_mt(lam: float) -> float:
 
 def part5_shell_parameter(D: float, Tc: float, s: float) -> float:
     """API 579-1 Part 5 shell parameter ``lambda = 1.285 s / sqrt(D Tc)``."""
-    if D <= 0 or Tc <= 0:
-        raise ValueError(f"Invalid geometry: D={D}, Tc={Tc} (need both > 0).")
-    if s < 0:
-        raise ValueError(f"axial flaw length s={s} must be >= 0.")
+    D, Tc = positive("D", D), positive("Tc", Tc)
+    s = non_negative("s", s)
     return _PART5_LAMBDA_COEFF * s / math.sqrt(D * Tc)
 
 
@@ -217,14 +214,16 @@ def api579_part5_longitudinal_rsf(
     if tmm > Tc:
         raise ValueError(
             f"measured LTA thickness tmm={tmm} exceeds the reference wall Tc={Tc}.")
-    if tmm - FCA <= 0:
+    # Unsigned readings can wrap a consumed ligament to a positive thickness.
+    ligament = float(tmm) - float(FCA)
+    if ligament <= 0:
         raise ValueError(
-            f"effective remaining ligament tmm - FCA = {tmm - FCA} must be > 0; "
+            f"effective remaining ligament tmm - FCA = {ligament} must be > 0; "
             "a consumed ligament is a through-wall / repair condition.")
-    if tmm - FCA < Tc and s <= 0:
+    if ligament < Tc and s <= 0:
         raise ValueError(
             f"axial flaw length s={s} must be > 0 for a real metal-loss flaw "
-            f"(tmm - FCA = {tmm - FCA} < Tc = {Tc}).")
+            f"(tmm - FCA = {ligament} < Tc = {Tc}).")
     if not _is_finite_number(rsf_allowable) or not 0 < rsf_allowable <= 1:
         raise ValueError(
             f"rsf_allowable={rsf_allowable!r} must be finite and in (0, 1].")
@@ -233,7 +232,7 @@ def api579_part5_longitudinal_rsf(
 
     lam = part5_shell_parameter(D, Tc, s)
     Mt = part5_folias_mt(lam)
-    Rt = (tmm - FCA) / Tc
+    Rt = ligament / Tc
     # Part 5 Level-1/2 longitudinal-extent RSF.
     rsf = Rt / (1.0 - (1.0 / Mt) * (1.0 - Rt))
     acceptable = within_limit(rsf_allowable, rsf)
@@ -305,8 +304,8 @@ def api579_part5_circumferential_netsection(
     ):
         if not _is_finite_number(value):
             raise ValueError(f"{name}={value!r} must be a finite number.")
-    if Dm <= 0 or t <= 0:
-        raise ValueError(f"Invalid geometry: Dm={Dm}, t={t} (need both > 0).")
+    if Dm <= t or t <= 0:
+        raise ValueError(f"Invalid geometry: Dm={Dm}, t={t} (need 0 < t < Dm for a bore).")
     if not (0.0 <= d <= t):
         raise ValueError(f"flaw depth d={d} must be in [0, t={t}].")
     if c < 0:
