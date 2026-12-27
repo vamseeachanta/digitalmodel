@@ -134,6 +134,67 @@ def test_base_of_riser_pressure_from_simple_path():
     assert r["base_of_riser_pressure_psi"] == pytest.approx(end + friction + 0.433 * 30.0)
 
 
+@pytest.mark.parametrize("field", ["supervised_monitored", "hose_from_tank"])
+@pytest.mark.parametrize("value", ["false", math.nan, None, 0, 1])
+def test_tank_reductions_require_boolean_flags(field, value):
+    with pytest.raises(ValueError, match=field):
+        fire_water_demand_screen("ordinary_1", **{field: value})
+
+
+@pytest.mark.parametrize("missing", ["equivalent_length_ft", "elevation_ft"])
+def test_path_needs_explicit_fitting_length_and_rise(missing):
+    path = dict(length_ft=200, diameter_in=4.026, c_factor=120,
+                equivalent_length_ft=0, elevation_ft=0)
+    head = dict(sprinkler_k=5.6, sprinkler_coverage_ft2=130)
+    r = fire_water_demand_screen("ordinary_1", path=path, **head)
+    assert r["base_of_riser_pressure_psi"] == pytest.approx((19.5 / 5.6)**2 + 200 * 0.0163853)
+    del path[missing]
+    with pytest.raises(ValueError, match=missing):
+        fire_water_demand_screen("ordinary_1", path=path, **head)
+
+
+def test_full_path_flow_bounds_only_friction_at_fixed_inputs():
+    path = dict(length_ft=540, diameter_in=4.026, c_factor=120,
+                equivalent_length_ft=0, elevation_ft=0)
+    r = fire_water_demand_screen("ordinary_1", path=path, sprinkler_k=5.6,
+                                 sprinkler_coverage_ft2=124)
+    # 13 heads at 18.6 gpm need 241.8 gpm through the first 500 ft alone.
+    feed_loss = 500 * 4.52 * 241.8**1.85 / (120**1.85 * 4.026**4.87)
+    assert r["base_of_riser_pressure_psi"] < (18.6 / 5.6)**2 + feed_loss
+    assert any("friction only" in w and "flow, bore and C" in w for w in r["warnings"])
+
+
+def test_deluge_needs_simultaneous_flow():
+    with pytest.raises(ValueError, match="sprinkler_flow_gpm"):
+        fire_water_demand_screen("ordinary_1", system_type="deluge")
+    r = fire_water_demand_screen("ordinary_1", system_type="deluge",
+                                 sprinkler_flow_gpm=20 * 100 * 0.15)
+    assert r["tank_volume_gal"] == (300 + 250) * 90
+
+
+def test_hydraulic_flow_must_supply_at_least_the_remote_head():
+    head = dict(sprinkler_k=5.6, sprinkler_coverage_ft2=130)
+    with pytest.raises(ValueError, match="sprinkler_flow_gpm"):
+        fire_water_demand_screen("ordinary_1", sprinkler_flow_gpm=15, **head)
+    r = fire_water_demand_screen("ordinary_1", sprinkler_flow_gpm=19.5, **head)
+    assert r["tank_volume_gal"] == (19.5 + 250) * 90
+
+
+@pytest.mark.parametrize("system", ["dry", "preaction_double"])
+def test_adjusted_area_inherits_assumed_factor(system):
+    r = fire_water_demand_screen("ordinary_1", system_type=system)
+    assert r["design_area_ft2"] == 1950
+    assert r["value_status"]["density_area"].startswith("assumed")
+
+
+def test_single_source_ufc_values_and_external_requirements_are_unverified():
+    r = fire_water_demand_screen("ordinary_1", criteria="ufc_3_600_01", ceiling_height_ft=30)
+    assert r["tank_volume_gal"] == (500 + 250) * 60
+    for key in ("density_area", "hose_duration"):
+        assert r["value_status"][key].startswith("assumed")
+    assert all("not established" in item for item in r["requirements_set_elsewhere"])
+
+
 def test_data_center_flags_and_references():
     r = fire_water_demand_screen("ordinary_1")
     text = " ".join(r["requirements_set_elsewhere"])

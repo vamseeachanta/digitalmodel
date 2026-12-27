@@ -94,6 +94,7 @@
     }
   ],
   "worked": {
+    "attitude_mass_kg": 151144.8513905277,
     "centre_sounding_m": 2.262727334052312,
     "centre_volume_m3": 181.01818672418494,
     "corrected_depth_m": 2.2625,

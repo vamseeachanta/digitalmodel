@@ -1,0 +1,1 @@
+- Economics module report revision E checks the `lng_terminal_cost` prediction interval by hand on a case with known residuals (part of #8241).

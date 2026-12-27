@@ -8,30 +8,22 @@ OrcaFlex units (m, te, kN):
 * one line hanging from the host at the caller's hook elevation (End A,
   vessel connection, vertical) to a free lower end (End B), of the case's
   string length; the lower end must lie above the seabed;
-* a line type whose mass per metre is
-  ``rho_s A_s + (rho_w - rho_o) A_o``, with ``A_s`` the steel area, ``A_o``
-  the area over the OD, ``rho_o`` the annulus fluid and ``rho_w`` seawater.
-  OrcaFlex adds the contents over the bore and seawater buoyancy over the OD
-  of a line, so the line carries the ledger's effective weight per metre
-  ``g (rho_s A_s + rho_i A_i - rho_o A_o)`` of
-  :mod:`digitalmodel.drilling_riser.landing_string` although the annulus
-  fluid itself is not modelled. ``EA = E A_s``, ``EI = E pi (OD^4 - ID^4) / 64``;
+* a static equivalent line carrying the ledger weight per metre
+  ``g (rho_s A_s + rho_i A_i - rho_o A_o)``. For an entirely submerged
+  string the annulus correction is in the line mass and the bore carries
+  the fluid. For a hook above mean water level (MWL), the dry and wet
+  sections include contents in their line masses, with zero separate
+  contents density. Only the wet section adds ``rho_w A_o`` to offset
+  seawater buoyancy. Both have the same steel EA and EI.
 * the effective payload as one clump at End B of the caller's displaced volume
   ``V`` and mass ``payload / g + rho_w V``, so that its weight less seawater
   buoyancy is the effective payload of the case.
 
-The mapping is exact only over the wetted length. OrcaFlex applies buoyancy
-only up to the water surface, so above mean water level (MWL) the line weighs
-``g (m + rho_i A_i)``, which is ``w_e + rho_w g A_o`` per metre: the dry length
-is over-weighted by ``rho_w g A_o`` per metre (#7694 after-merge read). A dry
-length cannot be given the right mass instead, because
-``rho_s A_s - rho_o A_o`` is negative for dense annulus fluid. The static top
-effective tension of the written model is therefore
-
-    ``w_e L + payload + rho_w g A_o min(max(hook_z, 0), L)``,
-
-which is the ledger's hook load less the overpull, ``w_e L + payload``, only
-when the hook is at or below MWL. The clump type is aligned with the line
+The split uses the vertical unstretched length above MWL. Static top
+effective tension at this geometry equals the ledger hook load less
+overpull. Changes in wetted length due to motion or stretch and the
+contents pressure gradient in a split line are outside this check.
+The clump type is aligned with the line
 axes, and End B is vertical, so the clump is centred on End B and spans
 ``bottom_z +/- payload_height_m / 2`` (OrcaFlex help, Attachments: Clumps,
 https://www.orcina.com/webhelp/OrcaFlex/Content/html/Attachments,Clumps.htm:
@@ -54,7 +46,7 @@ refused as not a real scalar, and NaN or infinity as not finite):
   non-negative; ``hook_elevation_m`` finite, with
   ``L - depth < hook_z < L - payload_height_m / 2`` (lower end above the
   seabed, top of the clump centred on the lower end below MWL);
-* case: string length, water depth, gravity, OD, steel density, Young's
+* case: gravity fixed at 9.80665 m/s2. String length, water depth, OD, steel density, Young's
   modulus and seawater density positive; ID in (0, OD); inside and outside
   fluid densities and payload non-negative; ``line_types`` not empty.
 """
@@ -72,11 +64,10 @@ BRIDGE_KEYS = ("segment_length_m", "hook_elevation_m", "payload_volume_m3",
                "seabed_shear_stiffness_kn_m_m2")
 
 MODULAR_BRIDGE_GAPS = (
-    "static equilibrium is not run (no OrcaFlex licence); the top effective tension is the "
-    "closed form w_e L + payload + rho_w g A_o min(max(hook_z, 0), L), not a solver result",
-    "above mean water level the line carries no seawater buoyancy, so the mapping over-weights "
-    "the dry length by rho_w g A_o per metre: the written model's top effective tension exceeds "
-    "the ledger's hook load less the overpull by rho_w g A_o min(max(hook_z, 0), L)",
+    "static equilibrium is not run. At the specified geometry the top effective tension "
+    "is w_e L + payload. The dry length above mean water level is fixed before stretch",
+    "split lines include contents in the line masses. Internal pressure and dynamic "
+    "contents effects are not represented",
     "the overpull is not written: it is a hook-side load, so the hook load of the ledger is "
     "the top tension plus the overpull",
     "the surface pressure is not written: the contents pressure of the line is left at zero "
@@ -143,6 +134,8 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
     length = validate.positive("string_length_m", _field(s, "structure", "string_length_m"))
     depth = validate.positive("water_depth_m", _field(env, "environment", "water_depth_m"))
     g = validate.positive("gravity_m_per_s2", _field(env, "environment", "gravity_m_per_s2"))
+    if g != 9.80665:
+        raise ValueError("gravity_m_per_s2 must match the solver default of 9.80665")
     rho_w = validate.positive("seawater_density_kg_per_m3",
                               _field(env, "environment", "seawater_density_kg_per_m3"))
     rho_i = validate.non_negative("inside_fluid_density_kg_per_m3",
@@ -177,7 +170,27 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                          f"fluid {rho_o} kg/m3 is too dense for the seawater-buoyancy mapping")
     clump_kg = payload / g + rho_w * volume
     ei = e * math.pi / 64.0 * (od**4 - bore**4)
-    seg = min(seg_in, length)
+    dry = max(hook_z, 0.0)
+    if dry:
+        # The bare dry mapping can have negative mass. Carry the contents
+        # in both line types so each section has its own static weight.
+        mass_kg_m += rho_i * math.pi / 4 * bore**2
+        rho_i = 0.0
+    wet = {
+        "name": "landing_string", "outer_diameter": od, "inner_diameter": bore,
+        "mass_per_length": mass_kg_m / 1000.0,
+        "bending_stiffness": ei / 1000.0, "axial_stiffness": e * a_s / 1000.0,
+    }
+    types = [wet]
+    sections = [{"line_type": wet["name"], "length": length - dry,
+                 "segment_length": min(seg_in, length - dry)}]
+    if dry:
+        dry_mass = mass_kg_m - rho_w * a_o
+        if dry_mass <= 0:
+            raise ValueError("dry line mass per metre must be positive")
+        types.append({**wet, "name": "landing_string_dry", "mass_per_length": dry_mass / 1000})
+        sections.insert(0, {"line_type": "landing_string_dry", "length": dry,
+                            "segment_length": min(seg_in, dry)})
     name = line_name
     return {
         "metadata": {"name": case["case_id"],
@@ -196,15 +209,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                        "position": [0.0, 0.0, 0.0], "orientation": [0, 0, 0],
                        "primary_motion": "None", "superimposed_motion": "None",
                        "included_in_statics": "None"},
-            "line_types": [{
-                "name": "landing_string",
-                "description": f"Landing string OD {od:.4f} m, annulus fluid {rho_o:g} kg/m3 "
-                               "carried in the mass per metre",
-                "outer_diameter": od, "inner_diameter": bore,
-                "mass_per_length": mass_kg_m / 1000.0,
-                "bending_stiffness": ei / 1000.0,
-                "axial_stiffness": e * a_s / 1000.0,
-            }],
+            "line_types": types,
             "clump_types": [{
                 "name": "payload",
                 "mass": clump_kg / 1000.0,
@@ -218,8 +223,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any]) -> dict[str
                           "declination": 180},
                 "end_b": {"type": "free", "position": [0.0, 0.0, bottom_z],
                           "declination": 180},
-                "sections": [{"line_type": "landing_string", "length": length,
-                              "segment_length": seg}],
+                "sections": sections,
                 "contents": {"density": rho_i / 1000.0},
                 "clump_attachments": {"clump_type": "payload", "start_arc_length": length,
                                       "end_arc_length": length, "spacing": length},

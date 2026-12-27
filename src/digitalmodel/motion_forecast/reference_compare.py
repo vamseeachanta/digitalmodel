@@ -30,7 +30,8 @@ def error_vs_lead(
     times (s), none earlier than ``forecast.origin_time``; ``reference`` finite
     surface elevations (m), same shape as ``t``; ``lead_edges`` at least two
     finite, non-negative, strictly increasing lead times (s). Booleans, NaN,
-    masked entries, None, complex, time types and text are refused.
+    masked entries, None, complex, time types and text are refused, and so
+    is a component whose amplitude, phase or heading is not a finite number.
 
     Lead is ``t - origin_time``; bin ``i`` holds leads in
     ``[edges[i], edges[i+1])`` (the last bin also takes its upper edge).
@@ -60,7 +61,14 @@ def error_vs_lead(
     lead = t - origin
     if np.any(lead < 0):
         raise ValueError("t must not be earlier than forecast.origin_time")
-    m0 = float(sum(0.5 * c.amplitude**2 for c in forecast.components))
+    # F20 (#7107): a NaN phase or heading, an infinite amplitude or a boolean one gave
+    # NaN (or a silent 1 m) in a bin with samples, which reads like an empty bin.
+    amplitudes = []
+    for i, c in enumerate(forecast.components):
+        amplitudes.append(finite(f"forecast.components[{i}].amplitude", c.amplitude))
+        finite(f"forecast.components[{i}].phase", c.phase)
+        finite(f"forecast.components[{i}].heading", c.heading)
+    m0 = float(sum(0.5 * a**2 for a in amplitudes))
     if not m0 > 0:
         raise ValueError("forecast has no wave energy to normalize by")
 

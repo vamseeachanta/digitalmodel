@@ -1,0 +1,1 @@
+- Preserve all 71 section lengths and segment targets from the public A05 SCR examples and let the modular writer use the original sections for either flex-joint line (#7289).

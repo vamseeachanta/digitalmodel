@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import re
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -282,7 +283,7 @@ def _load_table(
             reason=f"fingerprint mismatch: manifest {expected_sha256[:12]}… "
             f"!= file {digest[:12]}…",
         )
-    reader = csv.DictReader(raw.decode("utf-8").splitlines())
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8"), newline=""))
     expected_columns = [f.name for f in fields(row_type)]
     if list(reader.fieldnames or []) != expected_columns:
         raise RiserDatabaseError(

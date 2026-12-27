@@ -141,3 +141,12 @@ def test_native_reference_masses():
     assert lumped.pop("Main Buoy") == [0, 0, 0]
     assert len(lumped) == 57
     assert all(mass == [None] * 3 for mass in lumped.values())
+
+
+def test_child_attitude_cannot_default_to_zero(manifold_inputs):
+    _, buoys = manifold_inputs
+    block = next(b for b in buoys if b["Name"] == "Block B")
+    block["AddedMassCoefficient"] = [0.2, 0.5, 1.1]
+    del block["InitialAttitude"]
+    with pytest.raises(ValueError, match="Block B.*InitialAttitude"):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")

@@ -11,7 +11,7 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
-Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above. Main `6c087bbd1` also has `api_5c3_collapse.py`, which this pack does not cover.
 
 ## 1. Purpose and scope
 

@@ -49,7 +49,8 @@ def unlisted_modules(register, markers, root=ROOT):
     listed = {row["module"] for row in register["rows"]}
     missing = []
     for sub in sorted(enumerated_roots(register)):
-        for path in sorted((root / sub).rglob("*.py")):
+        base = root / sub
+        for path in [base] if base.is_file() else sorted(base.rglob("*.py")):
             text = path.read_text(encoding="utf-8")
             if any(marker in text for marker in markers):
                 rel = path.relative_to(root).as_posix()
@@ -68,7 +69,9 @@ def test_header_records_search_and_all_seven_packages(register):
             assert package["enumerated_paths"], package
             for sub in package["enumerated_paths"]:
                 assert sub.startswith(package["path"] + "/"), sub
-                assert (ROOT / sub).is_dir(), sub
+                # A sub-package, or one module file read on its own.
+                assert (ROOT / sub).is_dir() or (
+                    sub.endswith(".py") and (ROOT / sub).is_file()), sub
         else:
             assert "enumerated_paths" not in package, package
 
@@ -81,7 +84,8 @@ def test_rows_cite_existing_module_and_line_in_enumerated_package(register):
     for row in register["rows"]:
         path = ROOT / row["module"]
         assert path.is_file(), row["module"]
-        assert any(row["module"].startswith(p + "/") for p in enumerated), row["module"]
+        assert any(row["module"] == p or row["module"].startswith(p + "/")
+                   for p in enumerated), row["module"]
         n_lines = len(path.read_text(encoding="utf-8").splitlines())
         assert isinstance(row["line"], int) and 1 <= row["line"] <= n_lines, row
         assert row["operator"].strip()
@@ -216,6 +220,7 @@ VALIDATION_VERDICT_MODULES = {
     "__init__.py": "def within_tolerance(",
     "cylinder_stats.py": "settled = ",
     "double_body_form_factor.py": "stable = ",
+    "floating_body.py": "monotone = all(p2 <= p1 * 1.05",
     "free_surface_closed_form.py": "verdict = PASS if",
     "kcs_step1.py": '"passed": abs(actual - expected) <= bound',
     "maccamy_fuchs.py": "within_force = ",
@@ -225,6 +230,12 @@ VALIDATION_VERDICT_MODULES = {
     "wave_excited_body.py": '"rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE)',
     "wave_excited_body_rao.py": '"within_band": bool(rel_err <= band)',
 }
+
+
+def test_wave_tank_exclusion_identifies_the_input_check():
+    source = (ROOT / VALIDATION / "wave_tank.py").read_text().splitlines()
+    assert "0.0 < kh < SHALLOW_WATER_KH_LIMIT" in source[157]
+    assert "wave_tank.py:158" in REGISTER.read_text()
 
 
 def test_openfoam_validation_is_enumerated(register):
@@ -292,3 +303,117 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
         assert row["class"] == cls, row
+
+
+def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
+    """diffraction/solver extracts solver results and evaluates no criterion (part of #2122).
+
+    Its hits are complex magnitudes (np.abs, abs(rao_value)) and period and heading
+    matching (orcawave_data_extraction.py:158, :159, :231, :290), which the header excludes.
+    """
+    sub = "src/digitalmodel/hydrodynamics/diffraction/solver"
+    assert sub in enumerated_roots(register)
+    status = {p["path"]: p["status"] for p in register["packages"]}
+    assert status["src/digitalmodel/hydrodynamics/diffraction"] == "partly-enumerated"
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+
+
+def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(register):
+    """modular_input_validation checks model inputs and evaluates no response criterion.
+
+    Its hits compare model inputs (Hs, Tp, line MBL, buoy and safety-factor values)
+    with project data and CALM buoy reference ranges, which the header excludes as
+    input validation (part of #2122).
+    """
+    sub = "src/digitalmodel/solvers/orcaflex/modular_input_validation"
+    assert sub in enumerated_roots(register)
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+    header = REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+    excluded = {
+        "utils.py": (93, "diff_percent <= tolerance_percent"),
+        "config.py": (59, "0 < self.tolerance_percent <= 100"),
+        "level_3_physical.py": (672, "abs(mbl_diff) < 5.0"),
+    }
+    for module, (line, text) in excluded.items():
+        assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module
+        assert text in (ROOT / sub / module).read_text(encoding="utf-8").splitlines()[line - 1], module
+
+
+OPENFOAM_TOP_LEVEL_ROWS = {
+    "src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py": ("signed-by-design", "passed = record.severe_faces <= limit"),
+    "src/digitalmodel/solvers/openfoam/vent_runup.py": ("shared-operator", 'statuses = {criterion.evaluate(Quantity(_exact(v), "m3"), reference).status'),
+    "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("gap", "passed = drifts[i_max] <= tol"),
+    "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("gap", "if worst > DT_RATIO_TOL:"),
+    "src/digitalmodel/solvers/openfoam/heat_run_monitor.py": ("gap", '"pass" if last <= tol else "fail"'),
+}
+
+
+def test_openfoam_top_level_gate_modules_have_rows(register):
+    """Five top-level openfoam gate modules are listed at their verdict line (part of #6960)."""
+    assert set(OPENFOAM_TOP_LEVEL_ROWS) <= enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for module, (cls, text) in OPENFOAM_TOP_LEVEL_ROWS.items():
+        row = rows[module]
+        assert row["class"] == cls, row
+        line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (module, line)
+
+
+OPENFOAM_READ_ROWS = {
+    "src/digitalmodel/solvers/openfoam/near_wall_acceptance.py": (
+        "signed-by-design", "y_pass = (lower <= Fraction(str(measurement.y_plus_min))"),
+    "src/digitalmodel/solvers/openfoam/convergence_audit.py": (
+        "shared-operator", "return ASYMPTOTE_AGREEMENT.evaluate(_force(aitken_total), _force(fit_total))"),
+}
+
+
+def test_openfoam_near_wall_and_audit_modules_have_rows(register):
+    """Two more top-level openfoam modules are listed at their verdict line (part of #6960)."""
+    assert set(OPENFOAM_READ_ROWS) <= enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for module, (cls, text) in OPENFOAM_READ_ROWS.items():
+        row = rows[module]
+        assert row["class"] == cls, row
+        line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (module, line)
+
+
+def test_openfoam_grid_convergence_is_read_with_no_row(register):
+    """grid_convergence.py reports a two-window drift and sets no verdict (part of #6960)."""
+    module = "src/digitalmodel/solvers/openfoam/grid_convergence.py"
+    assert module in enumerated_roots(register)
+    assert module not in {row["module"] for row in register["rows"]}
+
+
+def test_openfoam_force_cycle_average_is_a_shared_operator_row(register):
+    """force_cycle_average.py's settling agreement uses the shared relative_error (#9032)."""
+    module = "src/digitalmodel/solvers/openfoam/force_cycle_average.py"
+    assert module in enumerated_roots(register)
+    row = {row["module"]: row for row in register["rows"]}[module]
+    assert row["class"] == "shared-operator" and "follow_up" not in row, row
+    lines = (ROOT / module).read_text(encoding="utf-8").splitlines()
+    line = lines[row["line"] - 1]
+    assert "return SETTLING_AGREEMENT.evaluate(" in line, line
+    assert "cycle_change_pct\"] = float(abs(" in lines[334 - 1], "cycle power gate moved"
+
+
+OPENFOAM_READ_NO_ROW = {
+    "src/digitalmodel/solvers/openfoam/domain_builder.py": "geo_depth = abs(bb_min[2])",
+    "src/digitalmodel/solvers/openfoam/hull_placement.py": "if short_lo <= tol and short_hi <= tol:",
+    "src/digitalmodel/solvers/openfoam/partial_fill.py": "adjusted = abs(snapped_level - fill_level) > 1e-9",
+    "src/digitalmodel/solvers/openfoam/results_models.py": "return float(np.max(np.abs(self.total_fx)))",
+}
+
+
+def test_openfoam_modules_read_with_no_row(register):
+    """Four more top-level openfoam modules are read and set no response verdict (part of #6960)."""
+    listed = {row["module"] for row in register["rows"]}
+    header = " ".join(REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+                      .replace("#", "").split())
+    for module, text in OPENFOAM_READ_NO_ROW.items():
+        assert module in enumerated_roots(register), module
+        assert module not in listed, module
+        assert module.rsplit("/", 1)[1] in header, module
+        assert text in (ROOT / module).read_text(encoding="utf-8"), module

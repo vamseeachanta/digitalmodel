@@ -270,27 +270,30 @@ def stack_bases(stack: Stack, reg: Register) -> list[BenchmarkBasis]:
     cf_asce = co.interpolate(slenderness, reg["loads.asce7.chimney_cf"].require())
     rho_asce = 2.0 * reg["loads.asce7.q_constant"].require()
 
-    v3 = models["durst"].convert(stack.wind.speed, stack.wind.period, "3 s")
+    def asce_regime(speed: float, q: float) -> None:
+        # The 5.3 (m, N/m2) threshold is assumed pending verification of
+        # ASCE 7-02 Figure 6-19 (#8838 after-merge read, point 6).
+        if stack.diameter * math.sqrt(q) <= 5.3:
+            raise ValueError("ASCE 7-02 Fig. 6-19 registered chimney Cf requires D sqrt(q) > 5.3 "
+                             "(threshold assumed pending verification)")
 
     def asce_build(e: Element):
-        q = 0.5 * rho_asce * asce.kz(e.height) * v3**2
-        if stack.diameter * math.sqrt(q) <= 5.3:
-            raise ValueError("ASCE 7-02 Fig. 6-19 registered chimney Cf requires D sqrt(q) > 5.3")
         return WindBasis("ASCE 7-02", "3 s", models["durst"], rho_asce, cf_asce, asce,
-                         {"Gf": dyn.gust_factor}), e.height
+                         {"Gf": dyn.gust_factor}, regime=asce_regime), e.height
 
     cf_dnv = (co.dnv_cylinder_cds(reg, reg["cylinder.dnv.roughness_m"].require()["new_uncoated"]
                                   / stack.diameter)
               * co.dnv_finite_length(reg, 2.0 * slenderness))  # 5.4.3: one end abutting, l/d doubled
 
-    u0 = models["dnv"].reference_speed(stack.wind.speed, stack.wind.period, stack.wind.height)
+    nu_dnv = reg["viscosity.dnv"].require()
+
+    def dnv_regime(speed: float, q: float) -> None:
+        if speed * stack.diameter / nu_dnv <= 1e6:
+            raise ValueError("DNV-RP-C205 6.7.1.5 registered cylinder drag requires Re > 1e6")
 
     def dnv_build(e: Element):
-        speed = models["dnv"].speed(u0, gust_period, e.height)
-        if speed * stack.diameter / reg["viscosity.dnv"].require() <= 1e6:
-            raise ValueError("DNV-RP-C205 6.7.1.5 registered cylinder drag requires Re > 1e6")
         return WindBasis("DNV-RP-C205", gust_period, models["dnv"], reg["loads.dnv.air_density"],
-                         cf_dnv), e.height
+                         cf_dnv, regime=dnv_regime), e.height
 
     cf_api = reg["loads.api.shape"].require()["cylindrical_sections"]
 

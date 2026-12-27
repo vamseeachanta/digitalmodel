@@ -15,6 +15,24 @@ BASE = dict(rack_weight_kn=12.0, footprint_m=(1.2, 0.6), aisle_pitch_m=3.0,
             slab_span_m=6.0, live_load_allowance_kpa=7.2, slab_thickness_m=0.3)
 
 
+def test_three_racks_overload_span_despite_individual_checks_passing():
+    r = rack_floor_load_screen(10, (1.2, 0.8), 2.4, 2.4, 5.4, 0.15)
+    assert r["uniform_utilisation"] < 1 and r["concentrated_utilisation"] < 1
+    # Centres at 0.4, 1.2, 2.0 m. Each reaction is 15 kN.
+    assert r["row_utilisation"] == pytest.approx((15 * 1.2 - 10 * 0.8) / 9.3312)
+    assert r["detailed_analysis_required"] is True
+    assert r["reasons"] == ["rack row moment above allowance moment"]
+
+
+def test_even_row_peak_can_be_off_centre():
+    # Two 10 kN racks at 0.75 and 1.75 m on a 2.5 m span. Each rack
+    # fits fully and the left reaction is 10 kN at this centred placement.
+    r = rack_floor_load_screen(10, (1, 1), 2, 2.5, 5, 0.15)
+    # Moving both 0.25 m right gives 8 kN at the left and 8 kN m at x=1.
+    assert r["row_utilisation"] == pytest.approx(8 / 7.8125)
+    assert r["detailed_analysis_required"] is True
+
+
 def test_hand_checked_case():
     r = rack_floor_load_screen(**BASE)
     assert r["equivalent_uniform_kpa"] == pytest.approx(12.0 / 1.8, rel=1e-12)

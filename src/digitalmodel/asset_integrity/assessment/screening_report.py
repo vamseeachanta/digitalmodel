@@ -7,6 +7,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+def numeric_grid(grid):
+    """Check reading types before a mixed grid can promote True to 1.0."""
+    import numpy as np
+    import pandas as pd
+
+    raw = grid.to_numpy() if isinstance(grid, pd.DataFrame) else np.asarray(grid, dtype=object)
+    if pd.api.types.infer_dtype(raw.ravel(), skipna=True) not in {
+        "integer", "floating", "mixed-integer-float", "decimal", "empty",
+    }:
+        raise ValueError("grid readings must be numeric measurements, not strings or booleans")
+    if isinstance(grid, pd.DataFrame):
+        return grid.to_numpy(dtype=float, na_value=np.nan)
+    return raw.astype(float, copy=False)
+
+
 def finite_number(block: dict, key: str, *, default=None, positive=True) -> float:
     """Read an explicit, finite engineering scalar; reject booleans and unknowns."""
     value = block.get(key, default)

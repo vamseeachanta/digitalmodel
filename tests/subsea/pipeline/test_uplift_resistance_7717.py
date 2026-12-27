@@ -1,9 +1,11 @@
 """Sand uplift resistance of a buried pipe, DNV-RP-F110 (October 2007) App. B.3 (#7717).
 
-Comparators: Table B-1 of DNV-RP-F110 (October 2007) gives E[f] = 0.29, 0.47 and
-0.62 for loose (30 deg, K0), medium (35 deg, KP, r = -1.00) and dense (40 deg,
-KP, r = -0.97) sand. These are PROBAN means with COV(tan phi) = 0.10, so the
-deterministic Eq. (B.5)/(B.6) values at the mean angle are compared to 0.005.
+Comparators: Table B-1 of DNV-RP-F110 (October 2007) is read as giving E[f] =
+0.29, 0.47 and 0.62 for loose (30 deg, K0), medium (35 deg, KP, r = -1.00) and
+dense (40 deg, KP, r = -0.97) sand. That they are PROBAN means with
+COV(tan phi) = 0.10, and the table and equation numbers, are assumed and TO
+CONFIRM against the edition; the deterministic Eq. (B.5)/(B.6) values at the
+mean angle are compared to 0.005.
 The resistance comparators are hand expansions of Eq. (B.1) and (B.3).
 """
 
@@ -68,7 +70,8 @@ def test_kp_without_roughness_not_established():
 
 @pytest.mark.parametrize("bad", [0.0, -5.0, 90.0, float("nan"), True])
 def test_bad_friction_angle_rejected(bad):
-    with pytest.raises(ValueError):
+    # digitalmodel.common.validate refuses a boolean with TypeError (#7808 read).
+    with pytest.raises((TypeError, ValueError)):
         sand_uplift_factors(bad)
 
 

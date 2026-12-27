@@ -1,0 +1,1 @@
+- The `dotwa-exmouth-2006-2009` wave scatter row gains `component_direction`: swell and wind-sea Hs by 30-degree peak-direction sector (magnetic north) from the Waverider FV01 files of deployment EXM52 (part of #7313).

@@ -229,8 +229,20 @@ def test_rack_floor_aci_minimum_thickness():
     assert r["deflection_check_needed"] is True  # 0.30 m > 0.25 m
 
 
+def test_rack_floor_pitch_equal_to_calculated_depth():
+    r = rack_floor_load_screen(12.0, (0.6, 12 * 0.1), 1.2, 6.0, 20.0)
+    assert r["uniform_load_kpa"] == pytest.approx(12 / 0.72)
+    assert r["footprint_pressure_kpa"] == pytest.approx(12 / 0.72)
+    with pytest.raises(ValueError, match="aisle_pitch_m"):
+        rack_floor_load_screen(12.0, (0.6, 1.2), 1.199, 6.0, 20.0)
+
+
 def test_rack_floor_flags_detailed_analysis():
-    ok = rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 12.0, slab_thickness_m=0.35,
+    local = rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 12.0, slab_thickness_m=0.35,
+                                  concentrated_load_allowance_kn=4.45)
+    assert local["footprint_utilisation"] == pytest.approx(1 / 0.72)
+    assert local["detailed_analysis_needed"] is True
+    ok = rack_floor_load_screen(12.0, (0.6, 1.2), 3.0, 6.0, 20.0, slab_thickness_m=0.35,
                                 concentrated_load_allowance_kn=4.45)
     assert ok["detailed_analysis_needed"] is False
     assert ok["concentrated_utilisation"] == pytest.approx(3.0 / 4.45)

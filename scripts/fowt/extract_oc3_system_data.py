@@ -144,7 +144,8 @@ def components(raw: Path, files: dict[str, str] | None = None) -> list[dict]:
          "centre": [value(ed, "PtfmCMxt"), value(ed, "PtfmCMyt"), value(ed, "PtfmCMzt")],
          "inertia": [[rx, 0, 0], [0, ry, 0], [0, 0, rz]],
          "source": src("elastodyn", "PtfmMass, PtfmCMxt, PtfmCMyt, PtfmCMzt, PtfmRIner, "
-                                    "PtfmPIner, PtfmYIner; products of inertia not given")},
+                                    "PtfmPIner, PtfmYIner. PtfmXYIner, PtfmYZIner and "
+                                    "PtfmXZIner are zero")},
         {"name": "tower", "mass": tower_mass, "centre": [0.0, 0.0, tower_zc],
          "inertia": [[tower_iyy, 0, 0], [0, tower_iyy, 0], [0, 0, 0.0]],
          "source": src("tower", "AdjTwMa x HtFract,TMassDen integrated between TowerBsHt and "

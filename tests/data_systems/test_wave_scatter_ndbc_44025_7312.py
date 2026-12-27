@@ -125,7 +125,8 @@ def test_region_references_the_44025_scatter(row):
     }
     assert region["applicability"]["wave_min_water_depth_m"] == station["water_depth_m"]
     assert region["return_periods_years"] == [] and region["extremes"] == {}
-    assert region["current_profiles"] == [] and "wind_resource" not in region
+    # The wind resource was added later from the WSPD column of the same files (#7312).
+    assert region["current_profiles"] == [] and region["wind_resource"]["record_hours"] == 66155
     source = catalogue.sources[region["citation_id"]]
     assert source["publisher"] == "NOAA National Data Buoy Center"
     assert "44025h2015" in source["edition_or_date"] and "44025h2022" in source["edition_or_date"]
@@ -134,7 +135,8 @@ def test_region_references_the_44025_scatter(row):
     for case in cases:
         assert case["environment"]["water_depth_m"] == 40.2
         assert case["load_case"]["region"] == REGION
-        assert case["environment"]["wind"]["value"] == NOT_ESTABLISHED
+        assert case["environment"]["wind"]["mean_m_s"] == 6.655
+        assert case["environment"]["wind"]["associated_with_sea_state"].startswith(NOT_ESTABLISHED)
         validate_case_spec(case)
     with pytest.raises(RegionalMetoceanError):
         extreme_values(catalogue, REGION, 100)

@@ -29,6 +29,8 @@ from dataclasses import dataclass, field
 from math import isfinite
 from numbers import Real
 
+from digitalmodel.common._screening import at_limit, decimal_fraction
+
 # Source: project acceptance criteria of issue #6800 (owner-set; no standard).
 TOLERANCES = {
     "reaction_sum": 0.001,  # reaction sums
@@ -75,7 +77,7 @@ class TwinCheck:
             raise ValueError("a check needs at least one twin column")
         for column, cls in self.tolerances.items():
             _text(column, "twin column")
-            if cls not in TOLERANCES:
+            if not isinstance(cls, str) or cls not in TOLERANCES:
                 raise ValueError(
                     f"unknown tolerance class {cls!r}; use one of {sorted(TOLERANCES)}"
                 )
@@ -91,7 +93,10 @@ class TwinPlan:
 
     def __post_init__(self) -> None:
         _text(self.subpart, "subpart")
-        checks = tuple(self.checks)
+        try:
+            checks = tuple(self.checks)
+        except TypeError as exc:
+            raise ValueError("checks must be an iterable of TwinCheck") from exc
         if not checks or not all(isinstance(c, TwinCheck) for c in checks):
             raise ValueError("a plan needs at least one TwinCheck")
         if len({c.name for c in checks}) != len(checks):
@@ -196,6 +201,8 @@ def compare_twins(
         for name in values:
             if (name, column) not in declared:
                 raise ValueError(f"({name!r}, {column!r}) not declared in the plan")
+    if explanations is not None and not isinstance(explanations, Mapping):
+        raise ValueError("explanations must be a mapping")
     explanations = explanations or {}
     rows = []
     for check in plan.checks:
@@ -207,7 +214,10 @@ def compare_twins(
             tol = TOLERANCES[cls]
             rel, status, finding = None, "NOT COMPARED", None
             if ref is not None and twin is not None and ref != 0.0:
-                rel = abs(twin - ref) / abs(ref)
+                # Compare the reported decimals without widening either limit.
+                base = decimal_fraction(ref)
+                difference = abs((decimal_fraction(twin) - base) / base)
+                rel = at_limit(difference, tol, AGREEMENT)
                 if rel > tol:
                     status = "MISS"
                     finding = explanations.get((check.name, column)) or "unexplained"

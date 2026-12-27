@@ -8,6 +8,9 @@ margin subtracts the supplied minimum. Zero is the algebraic comparison boundary
 not a selected engineering criterion. Annual labels identify samples only.
 ``screen_wave_in_deck`` adds a silhouette drag screen with caller-supplied
 coefficients when the crest rises above the lowered deck underside.
+``screen_remediation_options`` gives the deck raise that restores the supplied
+minimum over the supplied samples of a target life, beside continue and
+decommission; it does not choose between them.
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 from math import isfinite
-from typing import Sequence
+from typing import Iterable, Sequence
 
 from digitalmodel.common.limits import within_limit
 
@@ -118,11 +121,14 @@ def calculate_air_gap(basis: AirGapBasis, subsidence_m: float) -> AirGapResult:
             or derived arithmetic is nonfinite.
     """
     _validate_air_gap_inputs(basis, subsidence_m)
-    clearance = (
-        basis.deck_underside.value_m - subsidence_m
-        - basis.still_water.value_m - basis.crest_height_m
-    )
-    margin = clearance - basis.required_clearance_m
+    # Use the same exact elevation differences as the inundation screen.
+    gap = (Fraction(basis.deck_underside.value_m) - Fraction(subsidence_m)
+           - Fraction(basis.still_water.value_m) - Fraction(basis.crest_height_m))
+    try:
+        clearance = float(gap)
+        margin = float(gap - Fraction(basis.required_clearance_m))
+    except OverflowError as exc:
+        raise ValueError("clearance and margin must be finite") from exc
     _finite_number(clearance, "clearance")
     _finite_number(margin, "margin")
     return AirGapResult(
@@ -150,12 +156,14 @@ def evaluate_sampled_air_gap(
         ValueError: Samples are empty, labels are invalid, duplicated or unordered,
             or any sample fails the scalar input contract.
     """
-    if not samples:
-        raise ValueError("At least one subsidence sample is required")
+    if not isinstance(samples, Iterable):
+        raise ValueError("samples must contain subsidence records")
     rows = []
     previous = None
     first_breach = None
     for sample in samples:
+        if not isinstance(sample, SubsidenceSample):
+            raise ValueError("Each sample must be a SubsidenceSample")
         label = sample.date_label
         if isinstance(label, bool) or not isinstance(label, int):
             raise ValueError("Each annual date label must be an integer")
@@ -166,6 +174,8 @@ def evaluate_sampled_air_gap(
         if first_breach is None and not result.meets_required_clearance:
             first_breach = label
         previous = label
+    if not rows:
+        raise ValueError("At least one subsidence sample is required")
     return SampledAirGap(tuple(rows), first_breach)
 
 
@@ -267,4 +277,141 @@ def screen_wave_in_deck(
         area_m2=area,
         force_kN=force_kn,
         force_elevation=elevation,
+    )
+
+
+@dataclass(frozen=True)
+class RemediationOption:
+    """One remediation option and what the supplied geometry establishes for it.
+
+    ``air_gap_sufficient`` is True or False when the arithmetic decides it and
+    None when this screen does not establish it.
+    """
+
+    name: str
+    air_gap_sufficient: bool | None
+    note: str
+
+
+@dataclass(frozen=True)
+class RemediationScreen:
+    """Geometric screen of the remediation options; the go/no-go is not made here.
+
+    ``required_lift_m`` is the smallest uniform raise of the deck underside that
+    meets the supplied minimum at every supplied sample up to ``through_label``.
+    """
+
+    datum: str
+    through_label: int
+    first_sampled_breach: int | None
+    required_lift_m: float
+    governing_label: int | None
+    lift_capacity_m: float | None
+    options: tuple[RemediationOption, ...]
+    decision: str = (
+        "not established: the choice between the options is an economic and "
+        "operational decision outside this screen"
+    )
+    screening_only: bool = True
+
+
+def screen_remediation_options(
+    basis: AirGapBasis,
+    samples: Sequence[SubsidenceSample],
+    through_label: int,
+    lift_capacity_m: float | None = None,
+) -> RemediationScreen:
+    """Screen continue, raise-topside and decommission against supplied samples.
+
+    The samples are evaluated with :func:`evaluate_sampled_air_gap`; only those
+    with a label at or before ``through_label`` (the end of the target life)
+    enter the screen. Raising the deck underside by L adds L to every sampled
+    clearance, so the required lift is the largest sampled shortfall:
+
+    ``required_lift = max(0, max(required clearance - clearance))``
+
+    No subsidence rate is fitted and no sample is extrapolated: the target life
+    must be covered by a supplied sample.
+
+    Args:
+        basis: Fixed caller-supplied air-gap basis.
+        samples: Supplied subsidence samples, labels strictly increasing.
+        through_label: Last annual label of the target life; a supplied sample
+            must carry this label.
+        lift_capacity_m: Optional positive raise height the caller's jacking
+            scheme can deliver, in metres. None leaves the raise option's
+            sufficiency not established.
+
+    Returns:
+        The required lift, its governing label and the three options. The
+        continue option is decided on air gap only: a breach means it needs a
+        wave-in-deck and platform assessment, which this screen does not make.
+
+    Raises:
+        ValueError: An input is invalid, no supplied sample carries
+            ``through_label``, or the lift capacity is not a positive number.
+    """
+    if isinstance(through_label, bool) or not isinstance(through_label, int):
+        raise ValueError("through_label must be an integer annual label")
+    if lift_capacity_m is not None:
+        _finite_number(lift_capacity_m, "lift_capacity_m", nonnegative=True)
+        if lift_capacity_m == 0:
+            raise ValueError("lift_capacity_m requires a positive value")
+    sampled = evaluate_sampled_air_gap(basis, samples)
+    rows = [row for row in sampled.samples if row.date_label <= through_label]
+    if not rows or rows[-1].date_label != through_label:
+        raise ValueError(
+            "A supplied sample must carry through_label; no extrapolation is made"
+        )
+
+    shortfalls = [(-row.air_gap.margin_m, row.date_label) for row in rows]
+    worst, worst_label = max(shortfalls, key=lambda item: item[0])
+    breaches = [row for row in rows if not row.air_gap.meets_required_clearance]
+    first_breach = breaches[0].date_label if breaches else None
+    if first_breach is None:
+        required_lift, governing = 0.0, None
+    else:
+        required_lift, governing = max(0.0, worst), worst_label
+
+    if first_breach is None:
+        cont = RemediationOption(
+            "continue", True,
+            "every supplied sample through the target meets the supplied minimum",
+        )
+    else:
+        cont = RemediationOption(
+            "continue", False,
+            f"sampled breach from {first_breach}: continued operation needs a "
+            "wave-in-deck and platform assessment with manning or shut-in "
+            "limits, not established by this screen",
+        )
+    if first_breach is None:
+        raise_option = RemediationOption("raise_topside", True, "no lift required")
+    elif lift_capacity_m is None:
+        raise_option = RemediationOption(
+            "raise_topside", None,
+            f"lift of {required_lift:.3f} m required (governing sample "
+            f"{governing}); jacking capacity not supplied, so sufficiency is "
+            "not established",
+        )
+    else:
+        enough = within_limit(required_lift, lift_capacity_m)
+        raise_option = RemediationOption(
+            "raise_topside", enough,
+            f"lift of {required_lift:.3f} m required (governing sample "
+            f"{governing}) against a supplied capacity of {lift_capacity_m:.3f} m; "
+            "structural, jacking and lift feasibility are not established",
+        )
+    decommission = RemediationOption(
+        "decommission", None,
+        "no air-gap condition applies; timing and cost are not established",
+    )
+    return RemediationScreen(
+        datum=basis.deck_underside.datum,
+        through_label=through_label,
+        first_sampled_breach=first_breach,
+        required_lift_m=required_lift,
+        governing_label=governing,
+        lift_capacity_m=lift_capacity_m,
+        options=(cont, raise_option, decommission),
     )

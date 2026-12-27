@@ -45,9 +45,10 @@ and the row's flex-joint moment-angle table at End A
 (``structure.end_stiffness_tables``, moment N.m to kN.m; End A names it by
 ``bending_stiffness_table``, as the source line's End A names its
 "Flexjoint Stiffness" table).
-The layout (vessel and end positions, azimuths, End B declination, segment
-length, added-mass coefficient, wave heading, time step) is caller input,
-because the catalogue holds none of it. With the layout of example
+With ``use_source_segments=True``, the writer instead preserves every A05
+section boundary and target segment length from ``source_sections``.
+The vessel and end positions, azimuths, End B declination, added-mass
+coefficient, wave heading and time step remain caller inputs. With the layout of example
 ``orcaflex_scr_a05_semisub_bare_pipe`` of ``data/case_spec_examples`` the
 writer gives that example's riser pipe line type, End B and environment; the
 example has no flex-joint, straked or flowline section.
@@ -82,8 +83,7 @@ section 7.2. The screen flags the Orcina A05 semisubmersible rows (7 deg,
 vessel axes) as 1 deg below the assumed range.
 
 Not covered (see #7289): as-built field configurations, TLP hosts,
-site soil at a named field, ranges wider than those design bases, and in the modular writer the source's
-segment lengths along the straked, riser pipe and flowline runs,
+site soil at a named field, ranges wider than those design bases, and in the modular writer
 current, vessel motions and the tapered stress-joint row (the source table
 holds two points of the profile, and the shape between them is not
 established).
@@ -94,6 +94,7 @@ from __future__ import annotations
 import copy
 import math
 from functools import partial
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -111,8 +112,6 @@ LAYOUT_KEYS = ("vessel_name", "vessel_type_name", "vessel_position_m", "end_a_po
 
 MODULAR_CASE_NOT_ESTABLISHED = (
     "current is not carried",
-    "the source's segment lengths are not carried; the caller's segment length "
-    "applies to every section after the End A section",
     "vessel motions and the source's vessel trim are not carried",
     "static equilibrium and dynamics are not run (no OrcaFlex licence)",
 )
@@ -366,14 +365,48 @@ def expand_matrix(
     return cases
 
 
-def _positive(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
-    return float(value)
+def _checked_layout(layout: dict[str, Any], use_source_segments: bool) -> dict[str, Any]:
+    """Require exactly one mesh specification and respect the modular schema bounds."""
+    if not isinstance(use_source_segments, bool):
+        raise ValueError("use_source_segments must be a boolean")
+    if not isinstance(layout, dict) or not all(isinstance(k, str) for k in layout):
+        raise ValueError("layout must be an object with string keys")
+    expected = set(LAYOUT_KEYS)
+    if use_source_segments:
+        expected.remove("segment_length_m")
+    missing, unknown = expected - layout.keys(), layout.keys() - expected
+    if missing or unknown:
+        raise ValueError(f"layout keys missing {sorted(missing)}, unknown {sorted(unknown)}")
+
+    out = dict(layout)
+    try:
+        for key in ("vessel_name", "vessel_type_name"):
+            _FREE_TEXT(key, layout[key])
+        for key in ("vessel_position_m", "end_a_position_m", "end_b_position_m"):
+            point = layout[key]
+            if not isinstance(point, (list, tuple)) or len(point) != 3:
+                raise ValueError(f"{key} must have three coordinates")
+            out[key] = [validate.finite(key, v) for v in point]
+        out["wave_heading_deg"] = validate.finite("wave_heading_deg", layout["wave_heading_deg"])
+        for key in ("end_a_azimuth_deg", "end_b_azimuth_deg"):
+            out[key] = validate.in_range(key, layout[key], 0, 360, high_inclusive=False)
+        out["end_b_declination_deg"] = validate.in_range(
+            "end_b_declination_deg", layout["end_b_declination_deg"], 0, 180)
+        out["added_mass_coefficient"] = validate.non_negative(
+            "added_mass_coefficient", layout["added_mass_coefficient"])
+        out["time_step_s"] = validate.in_range("time_step_s", layout["time_step_s"], 0, 1,
+                                               low_inclusive=False)
+        if not use_source_segments:
+            out["segment_length_m"] = validate.in_range(
+                "segment_length_m", layout["segment_length_m"], 0, 50, low_inclusive=False)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    return out
 
 
 def modular_case(row_id: str, *, layout: dict[str, Any],
-                 directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
+                 directory: str | Path = DEFAULT_CATALOGUE,
+                 use_source_segments: bool = False) -> dict[str, Any]:
     """Write one flex-joint catalogue row as a bare-pipe OrcaFlex case spec.
 
     The result goes to ``case_spec_orcaflex.to_modular_spec``. Row values
@@ -383,26 +416,23 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
 
     Args:
         row_id: A row of ``data/scr_configurations`` with a flex-joint top.
-        layout: Every key of ``LAYOUT_KEYS`` and no other; positions in m
-            (three values), angles in degrees, time step in s. No value is
-            defaulted.
+        layout: Keys of ``LAYOUT_KEYS``. Positions in m (three values),
+            azimuths in [0, 360) deg, finite heading, declination in [0, 180] deg,
+            nonnegative added mass coefficient, time step in (0, 1] s.
+        use_source_segments: If true, omit ``segment_length_m`` from layout.
+            Use the A05 section lengths and targets from 07_lines.yml.
+            Otherwise supply a target in (0, 50] m for the three runs after End A.
 
     Raises:
-        ValueError: The row has a tapered stress joint, or a layout key is
-            missing or unknown, or the segment length or time step is not
-            positive.
+        ValueError: The row has a tapered stress joint, the layout is invalid
+            or the mesh selection is ambiguous.
     """
     row = scr_row(row_id, directory)
     if row["top_termination"] != "flex_joint":
         raise ValueError(
             f"row {row_id!r} has a {row['top_termination']} top: the source holds two points of the "
             "stress-joint profile and the shape between them is not established")
-    keys = set(layout)
-    missing, unknown = set(LAYOUT_KEYS) - keys, keys - set(LAYOUT_KEYS)
-    if missing or unknown:
-        raise ValueError(f"layout keys missing {sorted(missing)}, unknown {sorted(unknown)}")
-    segment = _positive("segment_length_m", layout["segment_length_m"])
-    _positive("time_step_s", layout["time_step_s"])
+    layout = _checked_layout(layout, use_source_segments)
     lt = line_type(row)
     name = "riser_pipe"
     flowline = row["flowline_section"]
@@ -428,6 +458,8 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
     table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
              "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
+    if "normal_drag" not in row:
+        raise ValueError(f"row {row_id!r} has no normal_drag block")
     drag = row["normal_drag"]
     cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
     sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
@@ -443,18 +475,44 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     drag_table = {"name": drag["reynolds_table"]["source_name"],
                   "reynolds_number": list(drag["reynolds_table"]["reynolds_number"]),
                   "drag_coefficient": list(drag["reynolds_table"]["cdn"])}
+    gaps = list(MODULAR_CASE_NOT_ESTABLISHED)
+    case_id = f"orcaflex-scr-{row['id']}-bare-pipe"
+    if use_source_segments:
+        # Map by position, End A section then the three runs, not by source
+        # name: the roles stay right even if two source names coincide.
+        first, *rest = row["source_sections"]
+        runs = [list(run) for _, run in groupby(rest, key=lambda item: item["line_type"])]
+        if len(runs) != 3:
+            raise ValueError(f"row {row_id!r} source_sections must hold three runs after End A")
+        roles = [("flex_joint", [first])] + list(zip(("straked", name, "flowline"), runs))
+        sections = [
+            {"line_type": role, "length_m": item["length_m"],
+             "segment_length_m": item["target_segment_length_m"]}
+            for role, run in roles for item in run
+        ]
+        case_id += "-source-segments"
+        mesh = "section boundaries and target segment lengths from 07_lines.yml"
+    else:
+        segment = layout["segment_length_m"]
+        pipe_length = row["line_length_m"] - section["length_m"] - straked["length_m"] - flowline["length_m"]
+        sections = [
+            {"line_type": "flex_joint", "length_m": section["length_m"],
+             "segment_length_m": section["target_segment_length_m"]},
+            {"line_type": "straked", "length_m": straked["length_m"], "segment_length_m": segment},
+            {"line_type": name, "length_m": pipe_length, "segment_length_m": segment},
+            {"line_type": "flowline", "length_m": flowline["length_m"], "segment_length_m": segment},
+        ]
+        mesh = "one section per line type with caller target length after End A"
+        gaps.append("the source's segment lengths after End A are replaced by the caller's target")
     return {
-        "case_id": f"orcaflex-scr-{row['id']}-bare-pipe",
+        "case_id": case_id,
         "basis": {
             "status": "synthetic",
             "statement": (f"bare-pipe simplification of data/scr_configurations row {row['id']} "
-                          f"({_source(row)}): the row's End A flex-joint section and flex-joint table, "
-                          "the straked section with its coating and strake layers, then "
-                          "one section of the riser pipe and the End B flowline section over the rest "
-                          "of the cited line length, "
-                          "with the row's Reynolds-number drag table, "
-                          "without current or vessel motions; "
-                          "the layout is caller input, not a design"),
+                          f"({_source(row)}, {row['citation']['revision']}): "
+                          "End A flex-joint section and flex-joint table, straked pipe, riser pipe "
+                          f"and End B flowline with {mesh}, the row's Reynolds-number drag table, "
+                          "caller layout, without current or vessel motions"),
         },
         "structure": {
             "type": "riser",
@@ -475,18 +533,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                 "end_b": {"type": "anchor", "position_m": list(layout["end_b_position_m"]),
                           "azimuth_deg": layout["end_b_azimuth_deg"],
                           "declination_deg": layout["end_b_declination_deg"]},
-                "sections": [
-                    {"line_type": "flex_joint", "length_m": section["length_m"],
-                     "segment_length_m": section["target_segment_length_m"]},
-                    {"line_type": "straked", "length_m": straked["length_m"],
-                     "segment_length_m": segment},
-                    {"line_type": name,
-                     "length_m": (row["line_length_m"] - section["length_m"] - straked["length_m"]
-                                  - flowline["length_m"]),
-                     "segment_length_m": segment},
-                    {"line_type": "flowline", "length_m": flowline["length_m"],
-                     "segment_length_m": segment},
-                ],
+                "sections": sections,
                 "contents": {"density_te_m3": row["contents_density_kg_per_m3"] / 1000.0,
                              "pressure_kpa": row["contents_pressure_pa"] / 1000.0},
                 "statics_method": "Catenary",
@@ -568,7 +615,7 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
                  "status": f"linear seabed stiffness only, from row {row['id']}"},
         "load_case": {"name": "regular_wave", "type": "dynamic"},
         "analysis": {"solver": "orcaflex", "time_step_s": layout["time_step_s"]},
-        "not_established": list(MODULAR_CASE_NOT_ESTABLISHED),
+        "not_established": gaps,
     }
 
 

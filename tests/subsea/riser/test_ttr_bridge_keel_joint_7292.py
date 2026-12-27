@@ -90,10 +90,10 @@ def test_hinge_keeps_the_sections_weight_and_tension_of_the_continuous_line():
     hinged, continuous = _spec(HINGE)["riser"], _spec(KEEL)["riser"]
     rows = [(s["line_type"], s["length"]) for line in hinged["lines"] for s in line["sections"]]
     cont = continuous["lines"][0]["sections"]
-    # The keel cut splits the uniform casing section in two; the joint steps are unchanged.
+    # Both models have a casing boundary at the keel and the same joint steps.
     assert rows[0] == ("ttr_casing", pytest.approx(LENGTH - ZK, rel=1e-12))
     assert rows[1] == ("ttr_casing", pytest.approx(ZK - JOINT["length_m"], rel=1e-12))
-    assert rows[2:] == [(s["line_type"], s["length"]) for s in cont[1:]]
+    assert rows == [(s["line_type"], s["length"]) for s in cont]
     assert hinged["tensioners"] == continuous["tensioners"]
     assert hinged["links"] == continuous["links"]
 

@@ -65,7 +65,9 @@ def check(screen):
     assert screen["wall_ok"] is True
     assert screen["flexibility_ok"] is True  # 65.637 MPa against S_A = 205 MPa
     assert screen["eq16_assessed"] is True
-    assert screen["formal_stress_analysis_required"] is False  # eq. (16) 54.698 <= K1 213.2
+    assert screen["eq16_value"] < screen["eq16_limit"]
+    assert screen["formal_stress_analysis_required"] is True  # No edition-confirmed factor.
+    assert any("assumed" in w for w in screen["warnings"])
 
 
 def test_delivered_results_match_h19():
@@ -86,4 +88,6 @@ def test_report_binds_flexibility_screen_as_revision_x():
     assert "[H19]" in html
     assert "<code>flexibility_screen.py</code> and <code>floater_screen.py</code> are outside" not in html
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "X"
+    revisions = [entry["revision"] for entry in changes]
+    assert "X" in revisions and revisions[-1] == "AB"
+    assert "requires formal stress analysis because the factor" in html

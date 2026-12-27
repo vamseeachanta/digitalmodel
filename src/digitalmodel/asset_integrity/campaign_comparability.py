@@ -48,6 +48,7 @@ from __future__ import annotations
 import math
 import statistics as st
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Iterable, Mapping, Sequence
 from digitalmodel.common import validate as _v
 
@@ -91,6 +92,8 @@ def t_quantile_95(df: int) -> float:
     because a single article cannot estimate a variance and the caller must
     not be handed a finite number that conceals that.
     """
+    if isinstance(df, bool) or not isinstance(df, Integral):
+        raise ValueError("df must be an integer")
     if df < 1:
         return float("inf")
     if df in _T95:
@@ -153,15 +156,20 @@ def gauge_from_short_interval(differences: Sequence[float]) -> GaugeEstimate:
         whatever length unit the caller is working in.
     :raises ValueError: fewer than two articles.
     """
+    values = _v.finite_values("differences", differences)
+    if values.ndim != 1:
+        raise ValueError("differences must be a sequence of readings")
+    differences = values.tolist()
     n = len(differences)
     if n < 2:
         raise ValueError("need at least two articles to estimate scatter")
-    from scipy.stats import chi2
+    from scipy.stats import chi2, t
 
     mean = st.mean(differences)
     sd = st.stdev(differences)
     df = n - 1
-    half = t_quantile_95(df) * sd / math.sqrt(n)
+    # Rounding a critical value to three decimals can exclude zero.
+    half = float(t.ppf(0.975, df)) * sd / math.sqrt(n)
     ci = (mean - half, mean + half)
 
     # NIST/SEMATECH e-Handbook, online edition accessed 2026-10-19,
@@ -205,6 +213,14 @@ class InvarianceRow:
     reference_minus_campaign_offset: tuple[float, ...]
 
 
+def _finite(name: str, value: object) -> float:
+    """Use Python floats for arithmetic, including for fixed-width instrument data."""
+    try:
+        return _v.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def invariance_family(
     contrasts: Mapping[int, float],
     elapsed: Mapping[int, float],
@@ -231,16 +247,18 @@ def invariance_family(
     :raises ValueError: if the two mappings do not cover the same campaigns,
         or if any value is not finite.
     """
+    if not isinstance(contrasts, Mapping) or not isinstance(elapsed, Mapping):
+        raise ValueError("contrasts and elapsed must be mappings")
     if set(contrasts) != set(elapsed):
         raise ValueError("contrasts and elapsed must cover the same campaigns")
-    for name, m in (("contrasts", contrasts), ("elapsed", elapsed)):
-        if not all(math.isfinite(v) for v in m.values()):
-            raise ValueError(f"{name} must be finite")
+    contrasts = {k: _finite("contrasts", v) for k, v in contrasts.items()}
+    elapsed = {k: _finite("elapsed", v) for k, v in elapsed.items()}
+    if not isinstance(rates, Iterable):
+        raise ValueError("rates must be an iterable")
     keys = sorted(contrasts)
     rows = []
     for r in rates:
-        if not math.isfinite(r):
-            raise ValueError("assumed rates must be finite")
+        r = _finite("rates", r)
         rows.append(InvarianceRow(
             assumed_rate=r,
             campaigns=tuple(keys),
@@ -291,11 +309,16 @@ def reference_set_size(
     :raises ValueError: non-positive scatter or tolerance, or a requirement
         that cannot be met within ``max_articles``.
     """
-    if max_articles is not None:
-        _v.positive("max_articles", max_articles)
-    if not math.isfinite(difference_sd) or difference_sd <= 0.0:
+    if not isinstance(sd_is_estimated, bool):
+        raise ValueError("sd_is_estimated must be boolean")
+    if isinstance(max_articles, bool) or not isinstance(max_articles, Integral):
+        raise ValueError("max_articles must be a positive integer")
+    max_articles = int(max_articles)
+    difference_sd = _finite("difference_sd", difference_sd)
+    tolerance = _finite("tolerance", tolerance)
+    if difference_sd <= 0.0:
         raise ValueError("difference_sd must be positive and finite")
-    if not math.isfinite(tolerance) or tolerance <= 0.0:
+    if tolerance <= 0.0:
         raise ValueError("tolerance must be positive and finite")
     if max_articles < 1:
         raise ValueError("max_articles must be at least one")
@@ -308,9 +331,12 @@ def reference_set_size(
                 f"beyond the limit of {max_articles}")
         return m
 
+    # Use the unrounded Student quantile to decide the integer count.
+    from scipy.special import stdtrit
+
     # Two articles is the floor: one cannot estimate a variance at all.
     for m in range(2, max_articles + 1):
-        if t_quantile_95(m - 1) * difference_sd / math.sqrt(m) <= tolerance:
+        if stdtrit(m - 1, 0.975) * difference_sd / math.sqrt(m) <= tolerance:
             return m
     raise ValueError(
         f"a tolerance of {tolerance:g} at a scatter of {difference_sd:g} "
@@ -333,9 +359,9 @@ def minimum_detectable_rate(
 
     A true effect sitting exactly at the significance threshold is detected
     about half the time. Reliable detection needs ``(z_alpha + z_beta)``
-    standard errors, not ``z_alpha`` alone -- at 95% and 80% power that is 2.80
-    rather than 1.96, so ignoring power understates the detectable rate by
-    about 40%.
+    standard errors for a one-sided test. For two tails this approximates
+    the required shift. At 95% and 80% power it is 2.80 rather than 1.96,
+    so ignoring power understates the detectable rate by about 40%.
 
     And estimating the offset does not make it known. With the offset taken
     from ``n_reference`` articles the corrected mean carries both variances,
@@ -347,19 +373,22 @@ def minimum_detectable_rate(
     assumes a perfectly known offset; it is useful only as an upper bound on
     what a programme could ever achieve.
 
+    At or below the 5% false-positive probability, zero shift already meets
+    the requested rejection probability.
+
     :raises ValueError: non-positive inputs, or a power outside (0, 1).
     """
-    if not (math.isfinite(difference_sd) and math.isfinite(interval)):
-        raise ValueError("difference_sd and interval must be finite")
+    difference_sd = _finite("difference_sd", difference_sd)
+    interval = _finite("interval", interval)
+    power = _finite("power", power)
+    if not isinstance(two_sided, bool):
+        raise ValueError("two_sided must be boolean")
     if difference_sd <= 0.0 or interval <= 0.0:
         raise ValueError("difference_sd and interval must be positive")
     if not isinstance(n_articles, int) or isinstance(n_articles, bool) or n_articles < 1:
         raise ValueError("n_articles must be a positive integer")
     if not 0.0 < power < 1.0:
         raise ValueError("power must lie strictly between 0 and 1")
-    z_alpha = 1.96 if two_sided else 1.645
-    # Normal quantile for the power term, via a compact rational approximation.
-    z_beta = _normal_quantile(power)
     var = 1.0 / n_articles
     if n_reference is not None:
         if (not isinstance(n_reference, int) or isinstance(n_reference, bool)
@@ -367,7 +396,19 @@ def minimum_detectable_rate(
             raise ValueError("n_reference must be a positive integer when supplied")
         var += 1.0 / n_reference
     se = difference_sd * math.sqrt(var)
-    return (z_alpha + z_beta) * se / interval
+    if power <= 0.05:
+        return 0.0
+    z = st.NormalDist().inv_cdf(0.975 if two_sided else 0.95)
+    shift = z + _normal_quantile(power)
+    if two_sided:
+        from scipy.optimize import brentq
+        from scipy.special import ndtr
+
+        # P(-z < N(shift, 1) < z) = 1 - power. Use the central probability
+        # to retain precision when the requested power approaches one.
+        shift = brentq(lambda d: ndtr(z - d) - ndtr(-z - d) - (1 - power),
+                       0.0, 2 * z + abs(shift))
+    return shift * se / interval
 
 
 def _normal_quantile(p: float) -> float:
@@ -428,8 +469,8 @@ def variance_budget(observed_sd: float, gauge_sd: float) -> VarianceBudget:
 
     :raises ValueError: negative or non-finite standard deviations.
     """
-    if not (math.isfinite(observed_sd) and math.isfinite(gauge_sd)):
-        raise ValueError("standard deviations must be finite")
+    observed_sd = _finite("observed_sd", observed_sd)
+    gauge_sd = _finite("gauge_sd", gauge_sd)
     if observed_sd < 0.0 or gauge_sd < 0.0:
         raise ValueError("standard deviations must be non-negative")
     resid_var = max(0.0, observed_sd ** 2 - gauge_sd ** 2)
