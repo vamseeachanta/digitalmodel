@@ -1,0 +1,1 @@
+- Code sensitivity report revision H: the `bracelet_anode` adapter worked by hand for a 10 km, 323.9 mm coated pipeline at 60 degC (DNV-RP-F103 2010 156.271 kg, pass at 180 kg; DNVGL-RP-F103 2019 195.338 kg, fail; spread 1.25, mean current density the only differing step). No code change; existing published values are unchanged.
