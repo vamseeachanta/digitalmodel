@@ -1,26 +1,32 @@
 {
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
-    "changes.json": "97f86a2a85e68cda5107896e42f15a63e96feb7b73d0f13db45b83685f6fb5df",
-    "index.html": "dd92a1ae2c91bf6d4d7c284e96f2293d8203ce74f40bff974f4206022d1f6dc5",
+    "changes.json": "ba8948e3fab417bcfc6883c421c2170959f34369ac793cb00d32128ef9712ab6",
+    "index.html": "c56e51825cee8f0a41abb3d492720ec4f5816b905cef36718d35eda521755cfc",
     "results.json": "5a6f47ab678ea19feb13351166276f0f7ffb9d78df606c0dd62b83fa80d4dc9c"
   },
-  "calculation_source": "The reviewed revision holds the package files listed under sources, including revision D (#6112).",
+  "calculation_source": "The reviewed revision holds the calculation of revisions A to D, including revision D (#6112). The sources are hashed at the commit that carries this manifest; sources_differing_from_baseline lists each hashed file whose bytes differ from the reviewed revision.",
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "bedd9be73f52ac124ebb287881fd6b3129226c31",
-  "reviewed_source_revision_role": "holds the bound package sources",
+  "reviewed_source_revision_role": "calculation baseline of revisions A to D",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_structural_analysis_module_report.py": "44a47afe5217a6959867ac8af2fd44c829d3a65515999cd4593dbaafd9ef5afa",
+    "scripts/reports/build_structural_analysis_module_report.py": "029e7f0f0712e20594f1e8ae38782b535dafaba223e86c06238ae9e1955e07e2",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
     "src/digitalmodel/structural/analysis/wall_thickness.py": "69c4986c5955bdbc3f58b24c51a61188471b8ff25680816f02266e566817c242",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "9e0407a79ce5e57bca05e22c240c0e3f693ad7d33448489050b9652dbe3eca96",
-    "tests/reporting/test_structural_analysis_module_report.py": "c92c7a243aed291a3440d0a066c641512d9f1e65f376c0613149443377fbbbb9",
+    "tests/reporting/test_structural_analysis_module_report.py": "e8c9d7ac6fb741f1d906ab664d379e51ca1477cdb6cc26e1b9c472a6e1dce3f9",
     "tests/structural/analysis/test_wall_thickness_material_domain.py": "29fd00de1f0d1b9ed176a438b2f22657dda7662be037a0ca5ede0a3dd169fc46"
+  },
+  "sources_basis": "current bytes at the commit that carries this manifest",
+  "sources_differing_from_baseline": {
+    "scripts/reports/build_structural_analysis_module_report.py": "report tooling",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "#8970 PipeGeometry input validation; no calculation change",
+    "tests/reporting/test_structural_analysis_module_report.py": "report tooling"
   }
 }
