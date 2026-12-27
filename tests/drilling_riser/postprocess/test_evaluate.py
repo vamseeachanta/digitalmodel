@@ -347,3 +347,18 @@ def test_invalid_profile(samples):
     doc = static_doc()
     doc["channels"]["w5"]["range_graphs"]["Riser"].update(arc1_m=[0, 5], te=samples)
     assert evaluate_case({None: doc}, ROW_TEFF, CTX).status == "NOT_EVALUATED"
+
+
+def test_truncated_stress_envelope_is_not_a_pass():
+    # 400 MPa / 371.85 MPa = 1.076 FAIL on the full envelope. Dropping the last
+    # stress while keeping the 3-station axis must not hide it (200 / 371.85 = 0.538).
+    from digitalmodel.drilling_riser.global_model.w5_channels import missing_channels
+    doc = static_doc()
+    doc["channels"]["w5"]["range_graphs"]["Riser"].update(
+        arc1_m=[0, 10, 20], vm=[100000, 200000, 400000])
+    r = evaluate_case({None: doc}, ROW_VM, CTX)
+    assert r.status == "FAIL" and r.u == pytest.approx(400 / 371.85)
+    doc["channels"]["w5"]["range_graphs"]["Riser"]["vm"] = [100000, 200000]
+    assert "range_graphs.Riser.vm" in missing_channels(doc["channels"]["w5"], foundation=False)
+    r = evaluate_case({None: doc}, ROW_VM, CTX)
+    assert r.status == "NOT_EVALUATED" and r.missing_channel == "range_graphs.Riser.vm"

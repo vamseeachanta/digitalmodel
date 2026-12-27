@@ -84,6 +84,29 @@ def _num(x):
     return round(float(x), 3)
 
 
+def _slack_point(snap: TelemetrySnapshot, off_pct: float, t0) -> dict:
+    """Allow-listed track dict for a snapshot with no positive lower-joint tension."""
+    return {
+        "t": round((snap.timestamp - t0).total_seconds(), 1),
+        "offset_m": round(snap.vessel_offset_m, 3),
+        "offset_pct": round(off_pct, 4),
+        "operability_uc": None,
+        "light": "INOPERABLE",
+        "flexjoint_uc": None,
+        "measured_angle_deg": None,
+        "predicted_angle_deg": None,
+        "corrected_angle_deg": None,
+        "decision_angle_deg": None,
+        "wh_moment_knm": None,
+        "r_watch_m": None,
+        "watch_frac": None,
+        "time_to_limit_s": None,
+        "lead_time_margin_s": None,
+        "point_of_disconnect_m": None,
+        "drift_status": "escalate",
+    }
+
+
 def evaluate_point(
     snap: TelemetrySnapshot,
     *,
@@ -104,7 +127,10 @@ def evaluate_point(
 ) -> dict:
     """Compose the five gauges for one telemetry snapshot into the allow-listed track dict.
 
-    A change in measured tension requires a direct envelope calculation.
+    A change in measured tension requires a direct envelope calculation. A measured
+    top tension that leaves the lower joint at or below zero tension (top tension at
+    or below the stack-up apparent weight) returns a fail-closed INOPERABLE point with
+    no physics values, which rolls up to NO-GO.
     ``tension_n`` is the upper and
     ``bottom_tension_n`` the lower flex-joint tension of the stack-up (#4860).
     """
@@ -113,6 +139,11 @@ def evaluate_point(
     if snap.top_tension_n is not None and snap.top_tension_n != tension_n:
         bottom_tension_n += snap.top_tension_n - tension_n
         tension_n = snap.top_tension_n
+        if not bottom_tension_n > 0.0:
+            # Measured top tension at or below the stack-up weight leaves the lower
+            # joint slack or in compression: no envelope exists, so the snapshot
+            # fails closed (NO-GO) and the rest of the replay continues.
+            return _slack_point(snap, off_pct, t0)
         stack, mode = token.split("__", 1)
         scr = screen_operability_direct(
             section=section, water_depth_m=water_depth_m, length_m=length_m,

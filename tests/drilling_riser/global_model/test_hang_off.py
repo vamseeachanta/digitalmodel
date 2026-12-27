@@ -142,7 +142,8 @@ def test_hang_off_w5_channel_set_completeness():
 
     pts = {k: {"static": {"te": 1.0, "ez_angle_deg": 0.1}} for k in ("ufj", "riser_top", "riser_bottom")}
     doc = {"riser_kind": "hang_off", "with_lmrp": False, "analysis": "statics", "points": pts,
-           "range_graphs": {"InnerBarrel": {"vm": [1]}, "Riser": {"vm": [1]}}, "stroke": {}, "ring": {}, "top_load": {}}
+           "range_graphs": {"InnerBarrel": {"arc1_m": [0], "vm": [1]}, "Riser": {"arc1_m": [0], "vm": [1]}},
+           "stroke": {}, "ring": {}, "top_load": {}}
     assert w5.missing_channels(doc, foundation=False) == []
     doc["with_lmrp"] = True
     miss = w5.missing_channels(doc, foundation=False)

@@ -158,7 +158,9 @@ def _input_stem(cfg: dict) -> str:
 
 def _write_profile_csv(path: Path, profile: list[tuple[float, float]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    stream = NamedTemporaryFile("w", dir=path.parent, newline="", delete=False)
+    stream = NamedTemporaryFile(
+        "w", encoding="utf-8", dir=path.parent, newline="", delete=False
+    )
     temp = Path(stream.name)
     try:
         with stream:

@@ -217,7 +217,11 @@ def missing_channels(doc: dict, *, foundation: bool) -> list[str]:
     for line, graph in doc.get("range_graphs", {}).items():
         if line in ("Riser", "InnerBarrel", "Upper"):
             try:
-                _samples(key, graph.get(key, []))
+                samples = _samples(key, graph.get(key, []))
+                axis = (graph.get((graph.get("axis_of") or {}).get(key, "arc1_m"))
+                        or graph.get("arc1_m") or [])
+                if len(axis) != len(samples):
+                    raise ValueError(f"{key} has {len(samples)} samples on {len(axis)} stations")
             except (TypeError, ValueError):
                 miss.append(f"range_graphs.{line}.{key}")
     return miss

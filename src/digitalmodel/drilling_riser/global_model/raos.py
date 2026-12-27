@@ -6,7 +6,9 @@ The layout is a plain-text export with one block per wave direction::
     <header rows>
     <direction> <frequency> <surge amp> <surge phase> <sway amp> ... <yaw phase>
 
-Rows are whitespace separated; header and separator rows are skipped. Only the numbers are
+Rows are whitespace separated. Inside a direction block a row with no numeric field is a
+header or separator and is skipped; any row with a numeric field is a data row and must hold
+14 finite numbers, otherwise the table is refused (``ValueError``). Only the numbers are
 read here: units and sign/phase/direction conventions are not stated reliably in such exports
 and must be established and recorded by the caller (see ``spec.DisplacementRAOs``).
 """
@@ -44,8 +46,10 @@ def parse_direction_grouped_rao_text(text: str) -> dict[str, Any]:
         tokens = line.split()
         if current is None or not tokens:
             continue
-        if _floats(tokens[:1]) is None and (len(tokens) != 14 or _floats(tokens[1:2]) is None):
-            continue  # header or separator
+        if not any(_floats([t]) is not None for t in tokens):
+            continue  # header or separator: no numeric field at all
+        # Any line with a numeric field is a data row and must be complete: a damaged
+        # row (e.g. "N/A N/A ... 2.5 ..." or a merged "0,.6") is refused, never skipped.
         vals = _floats(tokens)
         if vals is None or len(vals) != 14 or not all(map(math.isfinite, vals)):
             raise ValueError(f"malformed RAO row for direction {current}")

@@ -241,3 +241,15 @@ def test_malformed_rao_peak(phase):
              row.format(.5, .2, 0), row.format(.6, 2.5, phase), row.format(.7, .2, 0)]
     with pytest.raises(ValueError):
         parse_direction_grouped_rao_text("\n".join(table))
+
+
+@pytest.mark.parametrize("damaged", [
+    "N/A N/A 0 0 0 0 2.5 0 0 0 0 0 0 0",  # damaged heading and frequency
+    "0,.6 0 0 0 0 2.5 0 0 0 0 0 0 0",     # merged first field (13 tokens)
+])
+def test_damaged_rao_row_is_not_a_header(damaged):
+    row = "0 {} 0 0 0 0 {} 0 0 0 0 0 0 0"
+    table = ["RAO for direction 0 deg", "heading frequency amplitudes",
+             row.format(.5, .2), damaged, row.format(.7, .2)]
+    with pytest.raises(ValueError, match="malformed"):
+        parse_direction_grouped_rao_text("\n".join(table))

@@ -93,6 +93,11 @@ def extreme_row(w: dict[str, Any], point: str, driver: str, kind: str) -> dict[s
     return None
 
 
+#: Range-graph variables that are stress envelopes: each sample must sit on its own
+#: arc-length station, so sample and axis lengths must match.
+STRESS_ENVELOPES = ("vm", "zz_range")
+
+
 def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tuple[float | None, float]]:
     """(arc length, value) pairs of a range graph along ``line``: dynamics read ``<var>_max`` / ``<var>_min``
     (envelope over the main stage), statics read ``<var>``."""
@@ -104,7 +109,11 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
     if key not in rg:
         raise MissingChannel(f"range_graphs.{line}.{key}")
     axis = rg.get((rg.get("axis_of") or {}).get(key, "arc1_m")) or rg.get("arc1_m") or []
-    if var == "te" and kind == "min" and axis and (rg[key] is None or len(axis) != len(rg[key])):
+    stress = var in STRESS_ENVELOPES
+    if ((stress or (var == "te" and kind == "min" and axis))
+            and (rg[key] is None or len(axis) != len(rg[key]))):
+        # A stress envelope (or the minimum-tension envelope) with fewer samples than
+        # its arc-length axis has lost stations: it cannot support a verdict.
         raise MissingChannel(f"range_graphs.{line}.{key}")
     validate = _v.non_negative if var == "zz_range" else _v.finite
     try:

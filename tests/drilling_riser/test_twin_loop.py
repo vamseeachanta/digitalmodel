@@ -233,3 +233,15 @@ def test_paired_streams():
     assert run_twin_loop(mets, track)[0]["go_no_go"] == "NO-GO"
     with pytest.raises(ValueError):
         run_twin_loop(mets, track[1:])
+
+
+@pytest.mark.parametrize("top_kn", [2300, 2400, np.int32(2300)])
+def test_slack_lower_joint_is_no_go(top_kn):
+    # Stack-up weighs 2400 kN: 2300 kN leaves -100 kN, 2400 kN leaves 0 kN at the
+    # lower joint. The snapshot is NO-GO and the replay continues.
+    mets = [dict(_MET[0], current_speed_mps=0, wave_hs_m=.8)] * 2
+    track = [{**_TRACK[0], "top_tension_kn": top_kn, "vessel_offset_m": 15},
+             {**_TRACK[0], "top_tension_kn": 2500, "vessel_offset_m": 15}]
+    slack, live = run_twin_loop(mets, track)
+    assert (slack["go_no_go"], slack["light"], slack["r_watch_m"]) == ("NO-GO", "INOPERABLE", None)
+    assert (live["r_watch_m"], live["lead_time_s"], live["go_no_go"]) == (7.5, -60, "NO-GO")

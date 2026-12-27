@@ -22,6 +22,7 @@ def _doc(analysis="statics", **drop):
            "range_graphs": {k: {} for k in ("Upper", "Riser", "Stack")}, "frame": {}, "top_tension": {}, "stroke": {}}
     for line in ("Upper", "Riser"):
         doc["range_graphs"][line]["vm" if analysis == "statics" else "vm_max"] = [1.0]
+        doc["range_graphs"][line]["arc1_m"] = [0.0]
     for k in drop:
         doc.pop(k, None)
     return doc
