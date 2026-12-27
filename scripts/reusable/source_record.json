@@ -1,0 +1,9 @@
+{
+  "name": "source_record",
+  "need": "Use this when a coefficient, table or dataset needs a traceable source or a Python module needs a list of unrecorded numbers.",
+  "replaces": "Copying source details by hand, computing and comparing hashes, and matching numeric literals to review records.",
+  "input": "A relative data or Python file path, a Python selector when writing module records, and source, edition, locator, retrieval date, licence state and reviewer ID.",
+  "output": "A sibling .sources.json file with SHA-256 digests, a JSON preview with --dry, or missing and stale records with --check.",
+  "example": "python scripts/reusable/source_record.py data/f109_soil_friction/data.json --source DNV-RP-F109 --edition 2010-10 --locator 'Clause 3.4.6' --retrieved 2026-12-26 --licence restricted --checked-by repo-audit --dry",
+  "minutes_saved_per_use": 10
+}
