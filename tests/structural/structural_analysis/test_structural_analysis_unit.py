@@ -236,7 +236,10 @@ class TestColumnBuckling:
         """Test reduction factor for stocky column"""
         chi = analyzer.reduction_factor(lambda_bar=0.5, buckling_curve='b')
 
-        # EN 1993-1-1 curve b, alpha = 0.34:
+        # Curve b, alpha = 0.34 (imperfection factor confirmed on the SCI
+        # steelconstruction.info Member design page). The phi/chi form below
+        # is the helper's own and is 'assumed' to match EN 1993-1-1 6.3.1.2
+        # (standard not freely available; formula text not checked):
         # phi = 0.5*(1 + 0.34*(0.5 - 0.2) + 0.25) = 0.676
         # chi = 1/(0.676 + sqrt(0.676**2 - 0.25)) = 0.8842154
         # The old band 0.8 < chi <= 1 also passed curve a's alpha (0.9243).
@@ -246,7 +249,10 @@ class TestColumnBuckling:
         """Test reduction factor for slender column"""
         chi = analyzer.reduction_factor(lambda_bar=2.0, buckling_curve='b')
 
-        # EN 1993-1-1 curve b, alpha = 0.34:
+        # Curve b, alpha = 0.34 (imperfection factor confirmed on the SCI
+        # steelconstruction.info Member design page). The phi/chi form below
+        # is the helper's own and is 'assumed' to match EN 1993-1-1 6.3.1.2
+        # (standard not freely available; formula text not checked):
         # phi = 0.5*(1 + 0.34*(2.0 - 0.2) + 4.0) = 2.806
         # chi = 1/(2.806 + sqrt(2.806**2 - 4.0)) = 0.2094611
         # The old band 0 < chi < 0.5 also passed curve a's alpha (0.2229).
