@@ -238,7 +238,11 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
             raise RegionalMetoceanError(
                 f"{rid}: region holds no extremes, scatter, wind statistics or current profile")
         _check_citation(known, rid, region["citation_id"], region["locator"])
+        scatter_ids = set()
         for ref in region["scatter_diagrams"]:
+            if ref["record_id"] in scatter_ids:
+                raise RegionalMetoceanError(f"{rid}: duplicate scatter record {ref['record_id']}")
+            scatter_ids.add(ref["record_id"])
             _check_scatter_reference(rid, ref)
         wind = region.get("wind_resource")
         if wind is not None:
@@ -265,6 +269,9 @@ def _check_citation(known: Mapping[str, Any], rid: str, citation_id: str, locato
     source = known.get(citation_id)
     if source is None:
         raise RegionalMetoceanError(f"{rid}: citation {citation_id} not in sources.yml")
+    for field in ("title", "edition_or_date"):
+        if not isinstance(source.get(field), str) or not source[field].strip():
+            raise RegionalMetoceanError(f"{rid}: citation {citation_id} needs {field}")
     if source.get("locators", {}).get(rid) != locator:
         raise RegionalMetoceanError(
             f"{rid}: sources.yml locator does not match the region ({locator})")
