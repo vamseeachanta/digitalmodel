@@ -240,3 +240,16 @@ def test_signed_moment_and_tension_still_accepted():
     loads = wt.DesignLoads(internal_pressure=10e6, external_pressure=5e6,
                            bending_moment=-2e5, effective_tension=-1e6)
     assert loads.bending_moment == -2e5 and loads.effective_tension == -1e6
+
+
+def test_f201_clause_mapping_marked_assumed():
+    """The catalogue confirms the edition only; clause locators stay assumed."""
+    from pathlib import Path
+
+    import yaml
+
+    manifest = Path(wt.__file__).parent / "wall_thickness_codes" / "manifest.yaml"
+    entries = [e for e in yaml.safe_load(manifest.read_text(encoding="utf-8"))["functions"]
+               if e["name"].startswith("DnvStF201Strategy.")]
+    assert len(entries) == 2
+    assert all(e.get("clause_basis", "").startswith("assumed:") for e in entries)

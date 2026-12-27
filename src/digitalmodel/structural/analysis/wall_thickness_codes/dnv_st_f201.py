@@ -29,6 +29,11 @@ logger = logging.getLogger(__name__)
 # 2010). The pressure-containment (bursting) limit state is checked in the
 # Load and Resistance Factor Design (LRFD) format of Sec. 5.
 #
+# Assumed attribution: the publisher's catalogue confirms the edition and its
+# amendment date only. The section, clause and equation locators in this
+# module are not verified against the amended edition's text; treat them as
+# assumed until checked against a licensed copy.
+#
 # Burst / pressure-containment limit state (DNV-ST-F201 Sec. 5, "Bursting"):
 #
 #     (p_li - p_e) <= p_b(t1) / (gamma_m * gamma_SC)

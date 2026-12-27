@@ -37,6 +37,7 @@ functions:
     inputs: [PipeGeometry, PipeMaterial, DesignLoads, DesignFactors]
     outputs: [Dict of utilisation results]
     assumed_factors: "alpha_U=0.96, gamma_m=1.15, gamma_dyn=1.0, gamma_SC={low:1.046, normal:1.138, high:1.308} (all overridable)"
+    clause_basis: "assumed: the publisher's catalogue confirms the edition and amendment date only; the clause and equation locators above are not verified against the amended edition's text"
   - name: DnvStF201Strategy._check_combined
     standard: "DNV-ST-F201 (January 2020, amended October 2021), DNV-OS-F201 (2010)"
     clause: "Sec. 5, combined loading clause D; DNV-ST-F101 Eq. 5.9 for characteristic collapse, Eq. 5.12 for plastic pressure"
@@ -45,3 +46,4 @@ functions:
     inputs: [PipeGeometry, PipeMaterial, DesignLoads, DesignFactors]
     outputs: [utilisation, details]
     assumed_factors: "alpha_U=0.96; gamma_m=1.15; combined gamma_SC={low:1.04, normal:1.14, high:1.26}, medium maps to normal; zero temperature de-rating; collapse p_p uses f_y=SMYS*alpha_U, consistent with p_b/Mk/Tk; F101 default ovality, material alpha_fab; gamma_dyn applies only to burst demand"
+    clause_basis: "assumed: the publisher's catalogue confirms the edition and amendment date only; the combined-loading clause and equation locators above are not verified against the amended edition's text"
