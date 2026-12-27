@@ -8,7 +8,6 @@ the received config and hashes both artefacts by reading the written files.
 
 import hashlib
 import json
-import os
 import re
 import shutil
 from importlib import metadata
@@ -31,12 +30,14 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
     ``TypeError`` from the write). Neither input is numeric, so no
     ``digitalmodel.common.validate`` check applies.
 
-    Publication replaces the input, then the manifest. If either step fails
-    or is interrupted, the previous input is restored; the input path holds
-    the previous or the new bytes at every moment. If the restore also fails
-    (for example a reader holds the file open on Windows), the staging folder
-    beside the summary is kept and a note on the raised error names the copy
-    of the previous input.
+    Publication replaces the manifest, then the input, each by one atomic
+    rename from a staging folder beside the summary. Nothing is rolled back
+    and no writer deletes or restores a published file, so a failing writer
+    cannot remove another writer's input (#8944 review round 4, point 1).
+    The input is replaced last: if publication fails or is interrupted, the
+    previous input stays at its own path and verification reports the
+    mismatch (fails closed). Concurrent writers are not serialized; the last
+    rename of each file wins and verification reports any mismatched pair.
     """
     summary_path = Path(summary_path)
     input_path = summary_path.with_name(summary_path.name + ".input.json")
@@ -52,11 +53,7 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
         tool_revision = metadata.version("digitalmodel")
     except metadata.PackageNotFoundError:
         tool_revision = "NOT_EVALUATED"
-    # The staging folder is removed only after publication or a completed
-    # rollback. If the rollback itself fails, it keeps the previous input and
-    # the error names where (#8944 review round 3, point 1).
     directory = Path(mkdtemp(prefix=summary_path.name + ".staging-", dir=summary_path.parent))
-    keep = False
     try:
         staged_input = directory / input_path.name
         staged_manifest = directory / manifest_path.name
@@ -78,35 +75,10 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
             json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
             encoding="utf-8",
         )
-        # The previous input is copied, not moved, so its own path holds it
-        # until the atomic replace swaps in the new bytes: an interruption at
-        # any point leaves either the previous or the new input there.
-        previous = None
-        if input_path.exists():
-            previous = directory / "previous"
-            try:
-                os.link(input_path, previous)
-            except OSError:
-                shutil.copy2(input_path, previous)
-        try:
-            staged_input.replace(input_path)
-            staged_manifest.replace(manifest_path)
-        except BaseException as error:
-            try:
-                if previous is not None:
-                    previous.replace(input_path)
-                else:
-                    input_path.unlink(missing_ok=True)
-            except BaseException:
-                keep = True
-                if previous is not None:
-                    error.add_note(f"rollback failed; previous input kept at {previous}")
-                else:
-                    error.add_note(f"rollback failed; staging folder kept at {directory}")
-            raise
+        staged_manifest.replace(manifest_path)
+        staged_input.replace(input_path)
     finally:
-        if not keep:
-            shutil.rmtree(directory, ignore_errors=True)
+        shutil.rmtree(directory, ignore_errors=True)
     return manifest_path
 
 

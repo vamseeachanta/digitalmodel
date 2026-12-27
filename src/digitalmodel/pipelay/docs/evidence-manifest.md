@@ -179,7 +179,9 @@ nested keys fail closed. Both changed artefacts can be reported together.
 Retain the whole bundle and use a fresh output destination for each issue. The
 existing destination overwrite behaviour is unchanged. Issuance is not a
 transactional archive: an interrupted write can leave an incomplete bundle,
-which verification refuses. A test-only hash in a test file is not an issued
+which verification refuses. The manifest is replaced before the input and
+nothing is rolled back, so a failed write keeps the previous input file and never
+deletes another writer's files. A test-only hash in a test file is not an issued
 manifest. The unsigned manifest cannot detect coordinated replacement of the
 manifest and its artefacts. No signer identity, timestamp, original source
 revision or protected chain of custody is established.
