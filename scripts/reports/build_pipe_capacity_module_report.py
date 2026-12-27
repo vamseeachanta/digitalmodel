@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="7b434eb4ded08a52c121bd37975f2119a723cb2c",
+    reviewed_revision="96fb0c8d98c3192a1376da18bea1a23c7cc18f9b",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -32,7 +32,9 @@ SPEC = kit.ReportSpec(
               "(burst functions refuse a wall outside 0 < t < OD/2), open findings F2 and F3."},
              {"revision": "B", "date": "2026-12-23", "change":
               "Label the RP 1111 outputs f_d × P_b, not the minimum burst pressure P_b of "
-              "Eqs. (4) and (5); 30 and 60 MPa are synthetic targets for that product. Values unchanged."}],
+              "Eqs. (4) and (5); 30 and 60 MPa are synthetic targets for that product. Values unchanged."},
+             {"revision": "C", "date": "2026-12-27", "change":
+              "Refresh sizing and pressure sources after the wall, load case and strength corrections. The synthetic burst and collapse examples are unchanged."}],
     readme_intro=("inventories the public pressure-capacity API of\n"
                   "`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the\n"
                   "API RP 1111 and modified Barlow burst routes and the collapse-wall inverse\n"

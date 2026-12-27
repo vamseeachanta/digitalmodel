@@ -1,25 +1,25 @@
 {
   "artifacts": {
     "README.md": "a889a30f546369f8ea6761b105898257f3b05a96b48844a955c0360a24dc8d69",
-    "changes.json": "748e5f7914e84f1bc5794cfab1c084af6886b9a4200bd39d3e6a36a20f0858a2",
-    "index.html": "b90e8372d53147dde602dd91c3c8d81427cdc5c15107df1963ec345821e456f7",
+    "changes.json": "1310599269716c1c90d14fbdea11ee0c06cc0125d1bf386d244c1323d673beb1",
+    "index.html": "8f64a93ab8185334ef4cdfcd719b2d50dcb4502f04816b2847fae449c78c82a5",
     "results.json": "9a8e0f9ded66316936027ab6af7ac365795d368d04b78df18c8a7e755ddea70f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_parachute_module_report.py",
-  "generator_sha256": "2ab917d22052efd110250b9476f06017c32d69007a64ecf6175b8ba159cb04d2",
-  "reviewed_source_revision": "5751a9c1ab6253081cda0ff87cd2dd22de6c48d2",
+  "generator_sha256": "4725671dcf8a0cd8f2af7369125974cc44a7e9637eb75b63c3f7da46b7d97d15",
+  "reviewed_source_revision": "96fb0c8d98c3192a1376da18bea1a23c7cc18f9b",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/parachute/docs/worked-synthetic-canopy-drag.md": "81e5cc90afa1a2c5bd0697c67bdc296cdb959fc04f318b463d386e394987826d",
-    "src/digitalmodel/structural/parachute/frame_geometry_3d.py": "53a3050803a00fe26c4f4c7532c04c713be03c1d39d2f0aa1e10aa12e801a540",
+    "src/digitalmodel/structural/parachute/frame_geometry_3d.py": "0e8fa226e84f9b62ce26cd2b46da1e08993bc1edc55f99fd42c2298e6fcf1354",
     "src/digitalmodel/structural/parachute/frame_model.py": "2a161d4b9ee8651d0fdcbbd37dbdb41a152a114ee36330be1e75b668a7f2a7fd",
-    "src/digitalmodel/structural/parachute/frame_solver.py": "3752781cb66925f4403d06ea99bfda62264f1b4a997e0e9403457fd1e7158954",
-    "src/digitalmodel/structural/parachute/member_check.py": "ce333f7f42dd39aa6586abb25ddad2e1e4778fe44730a68632cc581c6d09ffda",
+    "src/digitalmodel/structural/parachute/frame_solver.py": "e1a018773d2a5d4bf1d5c8f444d939996ebbc02f12a5551d1b30491cb35ee579",
+    "src/digitalmodel/structural/parachute/member_check.py": "e62ecf7439084e3b638d17b4eb81f0ac77903114c7d0dc26d2471026c61172aa",
     "src/digitalmodel/structural/parachute/parachute_drag.py": "090a724c21264a1d99c33832344868cd41b704888c259dab0eef1d56e4456534",
-    "tests/reporting/test_parachute_module_report.py": "c611fe7c6278ed7af3be03da1ac50705a29abcddcdac841e32db6368274fa1c3",
+    "tests/reporting/test_parachute_module_report.py": "ca7237e34f74614036740907cebe252ef5e1dc66594eea5f62dac954103b1659",
     "tests/structural/parachute/test_frame_solver.py": "d02d2e38eb99d6361e2417122f21035ffb1b4bf7caa2552a714b0426fea398e0"
   }
 }

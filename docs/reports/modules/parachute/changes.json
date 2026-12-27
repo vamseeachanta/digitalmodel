@@ -13,5 +13,10 @@
     "change": "Rebinds the reviewed source revision to main commit 5751a9c1 (the merge of #5456), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Refresh frame and stress sources after the support, bend and end-action corrections. The synthetic drag and cantilever results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

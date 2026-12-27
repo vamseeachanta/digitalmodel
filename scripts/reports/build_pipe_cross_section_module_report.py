@@ -23,6 +23,9 @@ CHANGES = [{
         "a positive, meaningless mass. Steel-only section properties promised "
         "by the calculator docstring are added."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Include bore contents in mass and buoyancy. The empty-bore example is unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -33,6 +36,7 @@ SOURCES = [
     "scripts/reports/build_pipe_cross_section_module_report.py",
     "tests/reporting/test_pipe_cross_section_module_report.py",
     "tests/structural/pipe_cross_section/test_section_properties.py",
+    "tests/structural/pipe_cross_section/test_mass_inputs.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -50,7 +54,7 @@ INVENTORY = {
         "Result record; to_dict rounds for display.",
     ),
     "CoatingType": ("-", "Layer classification enum."),
-    "InternalContents": ("-", "Contents label enum; no value enters a mass (finding F4)."),
+    "InternalContents": ("-", "Contents label. The supplied fluid density determines mass (F4)."),
     "inch_to_mm": ("Length [in].", "Length [mm], 1 in = 25.4 mm exactly."),
     "mm_to_inch": ("Length [mm].", "Length [in]."),
     "PipeCrossSection": (
@@ -258,13 +262,13 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F1, fixed.</b> A wall thicker than the radius gave a negative bore; the annulus area squares the radii, so the steel mass came out positive for a section that cannot exist (OD 100 mm, wall 60 mm gave a bore of −20 mm and 59.19 kg/m). A negative coating thickness was silently omitted, and <code>from_dict</code> without an OD or wall built a zero pipe. Impossible geometry and non-finite or non-positive densities now raise ValueError; a wall of exactly D / 2 is accepted as a solid bar [S, T].</li>
 <li><b>F2, fixed.</b> The calculator docstring listed section properties (area, moment of inertia) that no function returned. Steel-only A, I, J, Z, Zp and r<sub>g</sub> are added with <code>get_section_properties()</code> [S, T].</li>
 <li><b>F3, open.</b> The kN/m outputs use g = 9.81 m/s², 0.034 % above standard gravity 9.80665 m/s² [G]. The kg/m mass-equivalent outputs are unaffected. A change would move every kN/m value and existing pinned tests, so it is left for a decision.</li>
-<li><b>F4, open.</b> <code>internal_contents</code> and <code>internal_fluid_density</code> are stored and exported but enter no mass. Submerged weight of a flooded or product-filled pipe is NOT_EVALUATED; <code>is_buoyant</code> applies to a sealed, empty bore only [S].</li>
+<li><b>F4, fixed.</b> The mass per unit length now includes bore area times <code>internal_fluid_density</code>. The contents label alone selects no density. With 500 mm steel OD, 10.000 mm wall and 1025 kg/m³ inside and outside, the synthetic submerged mass is 105.063 kg/m [T].</li>
 <li><b>F5, open.</b> The default densities (steel 7850, coating 1100, concrete 3000, water 1025 kg/m³) carry no cited source in the module [S]. Callers should supply project values.</li>
 <li><b>F6, open.</b> The package docstring lists DNV-ST-F101, API 5L and ISO 21809 under "Standards Compliance", but no clause of any of them is implemented; the module computes geometry and mass only [S].</li>
 <li>NOT_EVALUATED: pressure containment, collapse, local buckling, bending capacity, ovality, corrosion allowance, fabrication tolerance, coating stiffness contribution, water absorption of concrete, on-bottom stability and any code acceptance check.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 and F4 need a decision on intended behaviour before results change: standard gravity for kN/m outputs, and a contents mass term for flooded and operating cases. F6 is recommended to be reworded to a context statement. Code checks that need the section properties (bending, combined loading) belong in the structural analysis modules, which should read them from this module rather than recompute them.</p>
+<p>F3 remains open pending a decision on standard gravity for kN/m outputs. F6 is recommended to be reworded to a context statement. Code checks that need the section properties (bending, combined loading) belong in the structural analysis modules, which should read them from this module rather than recompute them.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

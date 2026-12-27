@@ -202,7 +202,7 @@ def assert_manifest(directory):
     assert manifest["sources"], REBUILD
     for name, digest in manifest["sources"].items():
         assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest, f"{name}; {REBUILD}"
-    assert manifest["reviewed_source_revision"] == "5751a9c1ab6253081cda0ff87cd2dd22de6c48d2"
+    assert manifest["reviewed_source_revision"] == "96fb0c8d98c3192a1376da18bea1a23c7cc18f9b"
 
 
 def test_manifest_binds_delivered_bytes(tmp_path):
