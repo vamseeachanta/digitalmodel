@@ -8,6 +8,7 @@ import pytest
 from digitalmodel.reservoir import cutoffs as co
 from digitalmodel.reservoir import facies_analysis as fa
 from digitalmodel.reservoir import well_correlation as wc
+from digitalmodel.reservoir.stratigraphic import plot_facies_track
 
 D = np.arange(1000.0, 1010.0, 1.0)  # 10 samples, 1 m each (first/last half-weight)
 
@@ -240,7 +241,6 @@ def test_facies_mesh(check):
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.colors import to_rgba
-    from digitalmodel.reservoir.stratigraphic import plot_facies_track
 
     fig = Figure()
     ax = fig.subplots()

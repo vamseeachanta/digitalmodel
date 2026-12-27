@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "2f8b428b0ef1d0cc9473f1a5cc2c09e9ad40663457265c73f2a69f4421bfaa9a",
     "changes.json": "c9ba097178a470b1f8558fd4483e427915335e54b77e0c6f45bf8119558a8b9b",
-    "index.html": "d5637b5a58ebc21a39e15c6718dc3b9e926f994659c9dd095fc6f1f0929dd16f",
+    "index.html": "b3bc15f7e1929d029a9ffd112c6bb9895336311305b70c0a6033ae65db942a08",
     "results.json": "4f14b3a2960a50608e2d1f5e3239a587a5f949ad133ff18ee60815e6e4f98c99"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -18,7 +18,7 @@
     "src/digitalmodel/reservoir/volumetrics.py": "eb274764e891a298592fcdcec8acc84735f3353bc0a9d9fa99dbd16d52bc2d0d",
     "src/digitalmodel/reservoir/well_correlation.py": "7f6ff6e5fd2290a0bedc5bba99c6980dccae474a80b36c0b0424be91f1c632ab",
     "tests/reporting/test_reservoir_module_report.py": "be2a6c8c07200552900a602ce2cc7c196d7983408a16abc39f5855000028e3fb",
-    "tests/reservoir/test_reservoir_expansion.py": "d618ca44422626ec443c8f5534ac8c60d1013532c2c00481c3c570b17fadb27a",
+    "tests/reservoir/test_reservoir_expansion.py": "580d4c186d03bcddd32a743f0d8d38b25ef86b5a9229765d35d31b373fafcb79",
     "tests/reservoir/test_volumetrics.py": "adfb0e2eadf54373dce1a225ce476b8601f749d1354dff4cf5c17fba2f70ef3c"
   }
 }
