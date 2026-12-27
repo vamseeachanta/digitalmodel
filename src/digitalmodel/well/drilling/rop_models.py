@@ -1,6 +1,12 @@
 """Bourgoyne–Young and fitted power-law penetration rates.
 
-The eight-factor model uses field units (SPE 4238, factors 1–8).
+The eight-factor model uses field units. Bourgoyne and Young (1974),
+SPE 4238, wrote the hydraulic factor f8 with Eckel's hydraulic Reynolds
+number. This module uses the later jet-impact-force power law of
+Bourgoyne, Millheim, Chenevert and Young, Applied Drilling Engineering,
+SPE Textbook Series vol. 2 (1986). The reference values below (4 klbf/in,
+100 rpm, 1000 lbf, 9 ppg) are assumed from that textbook form; they were
+not checked against the licensed text.
 The separate empirical power law retains the legacy WarrenROP API name.
 Warren (1987), SPE 13259, treats cutting generation and removal separately.
 """
@@ -41,6 +47,9 @@ class BourgoineYoungROP:
     pore_gradient_ppg : formation gradient, required for nonzero a3
     threshold_klb_in : minimum drilling weight per inch, default zero
     jet_force_lbf : impact force, required for nonzero a8
+
+    a1-a8 must be finite int, float or NumPy real scalars; NaN, inf, None,
+    booleans, complex values, timedelta and text are refused.
     """
 
     def __init__(
@@ -58,14 +67,12 @@ class BourgoineYoungROP:
         threshold_klb_in: float = 0.0,
         jet_force_lbf: float | None = None,
     ) -> None:
-        self.a1 = a1
-        self.a2 = a2
-        self.a3 = a3
-        self.a4 = a4
-        self.a5 = a5
-        self.a6 = a6
-        self.a7 = a7
-        self.a8 = a8
+        # Every coefficient is a finite real scalar; 1.0 ** nan is 1.0, so a
+        # missing exponent would otherwise vanish at a reference condition.
+        self.a1, self.a2, self.a3, self.a4, self.a5, self.a6, self.a7, self.a8 = (
+            finite(f"a{i}", value)
+            for i, value in enumerate((a1, a2, a3, a4, a5, a6, a7, a8), start=1)
+        )
         self.threshold = non_negative("threshold_klb_in", threshold_klb_in)
         if self.threshold >= 4:
             raise ValueError("threshold_klb_in must be below 4")

@@ -7,10 +7,10 @@ from digitalmodel.common.validate import real
 
 def scalar(value, unit: str, name: str, *, minimum=0.0, positive=False) -> float:
     """Convert a quantity to a finite scalar; bare values use the stated unit."""
-    # Unit conversion can coerce a Boolean or text magnitude into a number.
-    number = real(name, getattr(value, "magnitude", value))
     if hasattr(value, "to"):
-        number = real(name, value.to(unit).magnitude)
+        real(name, value.magnitude)
+        value = value.to(unit).magnitude
+    number = real(name, value)
     if (
         not math.isfinite(number)
         or number < minimum

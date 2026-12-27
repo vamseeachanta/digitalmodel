@@ -124,7 +124,7 @@
       "fault_current_infinite_source_a": 31377.732021175314,
       "full_load_current_a": 1804.2195912175807,
       "rating_margin_a": 3165.1202368665618,
-      "rating_satisfied": true,
+      "rating_satisfied": null,
       "short_circuit_kva": 154097.09624778785,
       "source_percent_impedance": 0.9734122423617917,
       "total_percent_impedance": 6.723412242361792,

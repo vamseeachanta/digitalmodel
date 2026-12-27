@@ -1,0 +1,1 @@
+- The data-center annual cooling screen can use EnergyPlus 24.2 air- and water-cooled chiller curves and report unmet cooling when capacity falls short (#8045).

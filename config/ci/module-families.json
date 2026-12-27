@@ -5155,6 +5155,7 @@
   "tests/drilling_riser/stackup_drawing/__init__.py": "subsea",
   "tests/drilling_riser/stackup_drawing/conftest.py": "subsea",
   "tests/drilling_riser/stackup_drawing/test_decision_ids_dd_width.py": "subsea",
+  "tests/drilling_riser/stackup_drawing/test_engineering_inputs.py": "subsea",
   "tests/drilling_riser/stackup_drawing/test_reconcile_adversarial.py": "subsea",
   "tests/drilling_riser/stackup_drawing/test_reconcile_grammar.py": "subsea",
   "tests/drilling_riser/stackup_drawing/test_reconcile_layers.py": "subsea",

@@ -136,3 +136,35 @@ def test_unknown_frac(pressure):
     well = ProductionCasingWell(10000, 10, 0, 3000, 6000, 8.4, pressure, 8.4)
     with pytest.raises(ValueError):
         check_production_casing(pipe, 23, well)
+
+
+@pytest.mark.parametrize("override", [
+    {"burst": float("nan")}, {"burst_low_sicp": -1.1}, {"burst_low_sicp": 0},
+    {"burst": True}, {"triaxial": None}, {"collapse": float("inf")},
+    {"tension": "1.4"}, {"compression": complex(1.2, 0)},
+    {"sicp_threshold_psi": float("nan")}, {"sicp_threshold_psi": -1},
+    {"burst": np.timedelta64(1, "s")}, {"burst": np.bool_(True)},
+])
+def test_design_factors_refuse_invalid_minimums(override):
+    # A NaN, zero or negative minimum used to rank the leak case as governing
+    # and report a false burst PASS, or to divide by zero.
+    with pytest.raises((TypeError, ValueError)):
+        DesignFactors(**override)
+
+
+def test_design_factors_accept_numpy_integers():
+    factors = DesignFactors(burst=np.int32(2), sicp_threshold_psi=np.int64(0))
+    assert factors.burst == 2.0 and type(factors.burst) is float
+    assert factors.sicp_threshold_psi == 0.0
+
+
+def test_nan_burst_minimum_cannot_pass_frac_case():
+    pipe = casing("P110", od_in=5.5, weight_ppf=23)
+    well = ProductionCasingWell(10000, 10, 0, 3000, 5500, 8.4, 12000, 8.4)
+    with pytest.raises(ValueError, match="burst"):
+        check_production_casing(pipe, 23, well, DesignFactors(burst=float("nan")))
+    # The frac DF 14,520 / 12,000 = 1.210 fails the 1.25 minimum.
+    burst = check_production_casing(pipe, 23, well)["burst"]
+    assert burst.min_design_factor == pytest.approx(14520 / 12000)
+    assert burst.required_design_factor == 1.25
+    assert not burst.passes

@@ -429,12 +429,48 @@ def test_by_negative_depth_raises():
 
 
 def test_by_nan_coefficient_raises_instead_of_zero():
-    """A NaN coefficient made the product NaN, which max(0, NaN) turned into 0."""
-    model = BourgoineYoungROP(float("nan"), 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0, jet_force_lbf=1000)
-    with pytest.raises(ValueError, match="not finite"):
-        model.predict(**_BY_INPUTS)
+    """A NaN coefficient made the product NaN, which max(0, NaN) turned into 0.
+
+    The coefficient is now refused when the model is built.
+    """
+    with pytest.raises(ValueError, match="a1"):
+        BourgoineYoungROP(float("nan"), 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0, jet_force_lbf=1000)
 
 
 def test_by_nan_wob_sensitivity_raises():
     with pytest.raises(ValueError, match="wob_klb"):
         _by_issue_model().sensitivity_wob(**dict(_BY_INPUTS, wob_klb=float("nan")))
+
+
+# ---------------------------------------------------------------------------
+# Coefficient domain (second-reader round 2, point 2)
+# ---------------------------------------------------------------------------
+
+_BASE = [.5, 0, 0, .00001, .5, .6, .5, .3]
+
+
+@pytest.mark.parametrize("index", range(8))
+@pytest.mark.parametrize("bad", [
+    float("nan"), float("inf"), None, True, "0.5", complex(.5, 0),
+])
+def test_every_coefficient_must_be_finite_real(index, bad):
+    # 1.0 ** nan is 1.0, so a NaN a5 or a8 at the reference weight or jet
+    # force used to give a finite ROP instead of an error.
+    coefficients = list(_BASE)
+    coefficients[index] = bad
+    with pytest.raises((TypeError, ValueError)):
+        BourgoineYoungROP(*coefficients, pore_gradient_ppg=10, jet_force_lbf=1000)
+
+
+def test_nan_a8_at_reference_jet_force_is_refused():
+    with pytest.raises(ValueError, match="a8"):
+        BourgoineYoungROP(.5, 0, 0, .00001, .5, .6, .5, float("nan"), jet_force_lbf=1000)
+
+
+def test_numpy_integer_coefficients_accepted():
+    import numpy as np
+
+    model = BourgoineYoungROP(np.int32(0), 0, 0, 0, np.int64(1), 1, 0, 0)
+    assert model.a5 == 1.0 and type(model.a5) is float
+    # Reference conditions: every factor is 1 and a1 = 0, so ROP = 1 ft/h.
+    assert model.predict(10000, 34, 100, 8.5, 0, 0).rop_ft_hr == pytest.approx(1.0)
