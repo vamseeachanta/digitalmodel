@@ -40,6 +40,8 @@ CHANGES = [
      "The GDF reader stores the mirrored axes as the symmetry label (x, y or xy) "
      "and refuses malformed vertex lines and panel-count mismatches (issue #4979, "
      "AQ-20). Section 5.3 and the findings give the corrected labels."},
+    {"revision": "D", "date": "2026-12-27", "change":
+     "Use half or quarter wetted surfaces for GDF symmetry examples, read packed coordinates and invalidate failed open-surface orientation checks."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/validators/causality_checker.py",
@@ -98,16 +100,25 @@ def causal_pair(w):
 BOX = {"length_m": 4.0, "beam_m": 2.0, "draft_m": 1.0}
 
 
-def box_faces(inward_sides=False):
+def box_faces(inward_sides=False, *, mirror_x=False, mirror_y=False):
     """Bottom and four sides of a box below z = 0; normals out of the body."""
     x0, x1 = -BOX["length_m"] / 2, BOX["length_m"] / 2
     y0, y1 = -BOX["beam_m"] / 2, BOX["beam_m"] / 2
+    if mirror_x:
+        x0 = 0.0
+    if mirror_y:
+        y0 = 0.0
     t = -BOX["draft_m"]
     bottom = [(x0, y0, t), (x0, y1, t), (x1, y1, t), (x1, y0, t)]
     sides = [[(x0, y0, 0), (x0, y0, t), (x1, y0, t), (x1, y0, 0)],
              [(x0, y1, 0), (x1, y1, 0), (x1, y1, t), (x0, y1, t)],
              [(x0, y0, 0), (x0, y1, 0), (x0, y1, t), (x0, y0, t)],
              [(x1, y0, 0), (x1, y0, t), (x1, y1, t), (x1, y1, 0)]]
+    # Symmetry cuts expose no additional wetted panels.
+    if mirror_x:
+        del sides[2]
+    if mirror_y:
+        del sides[0]
     if inward_sides:
         sides = [face[::-1] for face in sides]
     return [bottom] + sides
@@ -182,9 +193,12 @@ def calculate(scratch):
     symmetry_rows = []
     for flags, mirrored in (("1 0", "x = 0"), ("0 1", "y = 0"), ("1 1", "x = 0 and y = 0")):
         path = scratch / f"box_flags_{flags.replace(' ', '')}.gdf"
-        path.write_text(gdf_text(box_faces(), flags), encoding="utf-8")
+        faces = box_faces(mirror_x=flags[0] == "1", mirror_y=flags[-1] == "1")
+        path.write_text(gdf_text(faces, flags), encoding="utf-8")
+        supplied = handler.read(path)
         symmetry_rows.append({"flags": flags, "mirror_planes": mirrored,
-                              "reader_label": handler.read(path).symmetry_plane})
+                              "supplied_area_m2": sig(supplied.total_area),
+                              "reader_label": supplied.symmetry_plane})
 
     validator = CoefficientValidator()
     diag = [v for v in VALIDATOR_DIAGONAL if v is not None]
@@ -240,8 +254,8 @@ def render(data):
                   for r in data["mesh"]],
                  f'Table 2. Open-box GDF read, quality report and write; hand area '
                  f'{data["box_hand_area_m2"]:.3f} m2 [B-D, H].')
-    sym = table(["ISX ISY", "Mirror planes per WAMIT v7.4 s6.1 [G]", "Reader label [B]"],
-                [[r["flags"], r["mirror_planes"], r["reader_label"]]
+    sym = table(["ISX ISY", "Mirror planes per WAMIT v7.4 s6.1 [G]", "Reader label [B]", "Supplied area (m2)"],
+                [[r["flags"], r["mirror_planes"], r["reader_label"], r["supplied_area_m2"]]
                  for r in data["gdf_symmetry"]],
                 "Table 3. GDF symmetry flags and the label the reader stores [B, F, G].")
     val = table(["Heave added mass (kg)", "Tolerated below zero (kg)", "Result"],
@@ -319,6 +333,7 @@ def render(data):
 {mesh}
 <p>Reversing the four side panels changes the normal check to inconsistent, makes the mesh invalid and lowers the score from {m_out["quality_score"]:.1f} to {m_in["quality_score"]:.1f}; area is unchanged because it uses the cross-product magnitude [C, D].</p>
 <h3>5.3 GDF symmetry flags</h3>
+<p>Each flag halves the supplied wetted area by retaining the positive side of its axis. The cuts add no end panels [G].</p>
 {sym}
 <h3>5.4 Coefficient validator</h3>
 {val}

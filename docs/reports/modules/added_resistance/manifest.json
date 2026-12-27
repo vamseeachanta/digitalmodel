@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "04477bc63584678d5aa52d4598bd294762c63a46b285cba72e6048828442c2ed",
-    "changes.json": "7d7b501ac874e0d2ca08abd6d81b324da13ef3f2b051e0168d09d9bbb277b44a",
-    "index.html": "eb17327ca2d107d56abe566f7b92f62239a3ffe15f6a04a4824029ef8f0bc2f0",
-    "results.json": "37aa6e02a53d37e5443bbdb0a51bae30b9c018e1804bf6235ae7f5e1058451c1"
+    "changes.json": "ea7c58c318dbf4cbe50193c6cb191d28be40fc78de248457f51d7e863d93064f",
+    "index.html": "558b6b029d7ab86f17b7cf9de843278898ea3705645ae79e3d1c85c56f7a8747",
+    "results.json": "0514898fed8b39a9ea4610f00dd27101776ae1e1655445d0f56e4baacecfe98a"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_added_resistance_module_report.py",
-  "generator_sha256": "4c085fb55bcf209a948103242ce9b70f4fd88ef3b085d7704146f918769dcb2e",
+  "generator_sha256": "f3ca6dea3e67b5c3d4546b439954b66d770d87ca4de859df9286423b3a2f070d",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "abb64db60808bd33786cf56ef18a051955d9408d",
+  "reviewed_source_revision": "e78f5efca31de5cb1c5a0ea54ff4f9737d2f8439",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -21,14 +21,14 @@
     "src/digitalmodel/hydrodynamics/added_resistance/example.py": "98f8cc331add68d23ec4bb65ec94ffeb4d42dd0968c69cb98d129513f18c345e",
     "src/digitalmodel/hydrodynamics/added_resistance/models.py": "7c2a533e9358a420e33e8119360107d7245d98994a4f02bfffae8e446575265f",
     "src/digitalmodel/hydrodynamics/added_resistance/propulsion.py": "4bdbe019d8dd019b1596ce0fde93e09ba228c059bbef86f2cebcc14c9d9e5e91",
-    "src/digitalmodel/hydrodynamics/added_resistance/reflection.py": "c6de693408a1beb7bac8c21c3995e3cc0393d723d08853b5ab2cecb9cc4ffd75",
+    "src/digitalmodel/hydrodynamics/added_resistance/reflection.py": "bcdc2d6d149293747e5d71d52557ed99f3a25626c1e056a2b9e53b02bd669a2f",
     "src/digitalmodel/hydrodynamics/added_resistance/spectra.py": "4fe5b50fb225b6fec35027ccb6a6302c890851f253920484039bccb529aea073",
-    "tests/reporting/test_added_resistance_module_report.py": "3410b9953d2fc6a39be82bb4cece8677dce866051e2493ddbf286d70c78ef7f2",
+    "tests/reporting/test_added_resistance_module_report.py": "428ba450f4677afefc1952c5e6f750a069fed266db1b91c923f45dbb3bb5e159",
     "tests/unit/hydrodynamics/added_resistance/test_energy.py": "8380d5d7b6adc238af6127a2ebefcd9e34dfcd309b58bffde093222a3525d971",
     "tests/unit/hydrodynamics/added_resistance/test_example.py": "98620cdb7313964e369216bcc1b45d4965a82548aaec43702d8955b65eb4e04c",
     "tests/unit/hydrodynamics/added_resistance/test_models.py": "12e9c3254b6f4e5a122e50a8632eac0b24b570ef60e9c26e11f3f42e2701a65a",
     "tests/unit/hydrodynamics/added_resistance/test_propulsion.py": "5ab1eb941c9844d1d9775b7275b3412fd042d0a7f851a9fca1717903a844dcb3",
-    "tests/unit/hydrodynamics/added_resistance/test_reflection.py": "6d7fd586a42201fc24916f48e2b0ff86d1e8d49290fe3534a2cc8bc422975302",
-    "tests/unit/hydrodynamics/added_resistance/test_spectra.py": "15c90925984755b07855e4883a75e0826963df964176a69300bc50b8c1e4f991"
+    "tests/unit/hydrodynamics/added_resistance/test_reflection.py": "d0242fd77927ac6d6ae040032f7457859f0969962ccfa5e74e4569f97458438d",
+    "tests/unit/hydrodynamics/added_resistance/test_spectra.py": "0f4f06e3dad7850f7fd80dff1a1ae4eccd76e9791a04b86c4d833dafdc7163c4"
   }
 }

@@ -19,17 +19,20 @@
     {
       "flags": "1 0",
       "mirror_planes": "x = 0",
-      "reader_label": "x"
+      "reader_label": "x",
+      "supplied_area_m2": 10.0
     },
     {
       "flags": "0 1",
       "mirror_planes": "y = 0",
-      "reader_label": "y"
+      "reader_label": "y",
+      "supplied_area_m2": 10.0
     },
     {
       "flags": "1 1",
       "mirror_planes": "x = 0 and y = 0",
-      "reader_label": "xy"
+      "reader_label": "xy",
+      "supplied_area_m2": 5.0
     }
   ],
   "inputs": {

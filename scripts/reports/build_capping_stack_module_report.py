@@ -14,14 +14,15 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "f81c9b5221f289e0986b92272084f71e04ffb9b5"
+REVIEWED_REVISION = "2d9b50d1725d7b0b1d6f5247bb06a787b9f60eb8"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
 }, {
     "revision": "B", "date": "2026-12-26",
     "change": "Rebinds the reviewed source revision to main commit f81c9b52 (the merge of #5344), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
-}]
+}, {"revision": "C", "date": "2026-12-27", "change":
+    "State the shared comparison tolerance for containment, lift and wave height and bind the comparison source."}]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "containment_capacity.py", "interface_check.py",
@@ -29,6 +30,7 @@ SOURCES = [
         "docs/worked-static-containment.md",
     )
 ] + [
+    "src/digitalmodel/common/limits.py",
     "scripts/reports/build_capping_stack_module_report.py",
     "tests/reporting/test_capping_stack_module_report.py",
     "docs/api/_assets/brand.css",
@@ -216,7 +218,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>The public capping-stack API reproduces the synthetic scalar pressure boundaries and submerged-weight ratio derived below [H, S]. The pressure comparison accepts equality and rejects exceedance. These are arithmetic checks against supplied limits; they establish no equipment or operating qualification.</p>
+<p>The public capping-stack API reproduces the synthetic scalar pressure boundaries and submerged-weight ratio derived below [H, S]. The pressure, lift and wave-height checks use a relative equality tolerance of 1e-9 [S]. These are arithmetic checks against supplied limits; they establish no equipment or operating qualification.</p>
 <p>The calculated wet-to-dry force ratio is {data['lift']['wet_dry_ratio']:.1%} [H, S]. Raising only the supplied sea state changes the returned governing constraint while hook load remains unchanged. The report inventories the wider package without evaluating its interface or inflow/transient methods.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
@@ -234,8 +236,9 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Exact unrounded input values follow; suffixes specify SI units. Reservoir and comparison pressures share the atmospheric gauge reference stated in the payload. The upper datum maps to the mudline argument only as a scalar fixture; no external seawater pressure is subtracted.</p>
 <pre>{escape(json_text(data['inputs']))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
-<p>For z positive downward from the upper datum, a static fluid element gives A dp = ρ A g dz. Integration gives p_res − p_wh,raw = ∫ρg dz = ρgh for constant density. The implementation then uses p_screen = max(p_res − ρgh, 0), U = p_screen/R, and is_contained = (p_screen ≤ R) [H, S]. Pressure units are kg/(m s²), or Pa. The zero clamp is an implementation policy; it is not evidence of flow direction or absolute vacuum.</p>
-<p>Buoyancy force is the weight of displaced fluid. Net downward force W = (m − ρV)g, hook force F = DAF × W, lift utilisation = F/SWL, and the returned scalar flag requires both F/SWL ≤ unity and Hs ≤ Hs_limit [H, S]. DAF means supplied dynamic amplification factor, Hs means significant wave height and SWL means the supplied crane load limit.</p>
+<p>For all three comparisons, <code>within_limit</code> accepts demand ≤ limit or |demand − limit| ≤ 1e-9 × max(|demand|, |limit|). The absolute tolerance is zero. This allowance covers numerical roundoff [S].</p>
+<p>For z positive downward from the upper datum, a static fluid element gives A dp = ρ A g dz. Integration gives p_res − p_wh,raw = ∫ρg dz = ρgh for constant density. The implementation then uses p_screen = max(p_res − ρgh, 0), U = p_screen/R, and is_contained = within_limit(p_screen, R) [H, S]. Pressure units are kg/(m s²), or Pa. The zero clamp is an implementation policy; it is not evidence of flow direction or absolute vacuum.</p>
+<p>Buoyancy force is the weight of displaced fluid. Net downward force W = (m − ρV)g, hook force F = DAF × W, lift utilisation = F/SWL, and the returned scalar flag requires both within_limit(F/SWL, 1) and within_limit(Hs, Hs_limit) [H, S]. DAF means supplied dynamic amplification factor, Hs means significant wave height and SWL means the supplied crane load limit.</p>
 <table><thead><tr><th>Public function / source</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p>Public types: ContainmentResult; PressureClass (including its pascals property), ConnectorClass, WellheadSpec, CappingStackSpec, InterfaceResult; CappingStack, DeploymentScenario, DeploymentResult; FlowOperatingPoint, StagedContainment, TransientContainment. The pressure property converts the enum using PSI_TO_PA. Exported GAS_COLUMN_DENSITY, OIL_COLUMN_DENSITY, BRINE_COLUMN_DENSITY and PSI_TO_PA are convenience inputs, not qualified data. The private root-finding helper is implementation support, not a public entry point [S].</p>
 <h2 id="s5">5. Worked calculation</h2>

@@ -169,7 +169,8 @@
       "bow_acceleration_m_s2": 0.2,
       "height_basis": "measured",
       "hs_m": 1.5,
-      "short_waves_confirmed": true
+      "short_waves_confirmed": true,
+      "spectrum_measured": true
     },
     "operating_point": {
       "heading_deg": 0.0,

@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Asset integrity assessment module analysis",
     subtitle="Paris-law crack growth integration and the Level 1 wall-thickness screen",
     package=PACKAGE,
-    reviewed_revision="ea4649d4b34468d98e684c48c85a65e07323227b",
+    reviewed_revision="e78f5efca31de5cb1c5a0ea54ff4f9737d2f8439",
     builder="scripts/reports/build_assessment_module_report.py",
     report_test="tests/reporting/test_assessment_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "fe_crack_growth", "level1_screener")]
@@ -34,7 +34,9 @@ SPEC = kit.ReportSpec(
               "Adds level1_screener: B31.8, B31.4 and ASME VIII Div 1 UG-27(c)(1) minimum "
               "thickness worked by hand (H5 to H7), the ACCEPT boundary at equality, input "
               "refusals (H8) and finding F2 (UG-27 with R = OD/2 instead of the inside radius). "
-              "F1 narrows to fifteen modules."}],
+              "F1 narrows to fifteen modules."},
+             {"revision": "C", "date": "2026-12-27", "change":
+              "Solve UG-27 with the inside radius expressed as OD/2 minus wall thickness. Show six decimals for arrest depth in metres."}],
     readme_intro=("inventories `fe_crack_growth` (exact Paris-law integration of a\n"
                   "supplied piecewise-linear ΔK(a) table, with threshold arrest) and\n"
                   "`level1_screener` (Level 1 minimum measured thickness against the B31.8, B31.4\n"
@@ -135,14 +137,14 @@ def sections(data):
         ("Minimum ΔK/threshold", data["base_minimum_threshold_ratio"], "dimensionless", "[G, H1]"),
         ("Growth life, ΔK × 2", data["doubled_cycles"], "cycles", "[G, H2]"),
         ("Growth life, m = 1", data["m1_cycles"], "cycles", "[G, H3]"),
-        ("Arrest depth", data["arrest_a_m"], "m", "[G, H4]"),
+        ("Arrest depth", f"{data['arrest_a_m']:.6f}", "m", "[G, H4]"),
         ("Cycles to arrest", data["arrest_cycles_to_arrest"], "cycles", "[G, H4]"),
         ("ΔK interpolated at 3 mm", data["interpolated_k_at_3mm"], "MPa√m", "[G, H1]"),
         ("B31.8 t_min", l1["b31_8"]["t_min_in"], "in", "[L, H5]"),
         ("B31.8 margin, t_mm 0.250 in", l1["b31_8"]["margin_in"], "in", "[L, H5]"),
         ("B31.4 t_min", l1["b31_4_equal"]["t_min_in"], "in", "[L, H6]"),
         ("B31.4 margin, t_mm 0.250 in", l1["b31_4_equal"]["margin_in"], "in", "[L, H6]"),
-        ("UG-27(c)(1) t_min, R = OD/2", l1["asme_viii"]["t_min_in"], "in", "[L, H7]"),
+        ("UG-27(c)(1) t_min, Ro = OD/2", l1["asme_viii"]["t_min_in"], "in", "[L, H7]"),
         ("UG-27(c)(1) margin, t_mm 0.200 in", l1["asme_viii"]["margin_in"], "in", "[L, H7]"),
         ("UG-27(c)(1) t, R = OD/2 − t", l1["asme_viii_inside_radius_t_in"], "in", "[H7]"),
     ])
@@ -151,7 +153,7 @@ def sections(data):
         ("level1_screener", "design code, OD (in), pressure (psi), SMYS or allowable stress (psi), design and joint factors, t_mm (in) → t_min (in), margin (in), ACCEPT or FAIL_LEVEL_1"),
     ])
     return [
-        f"<p><code>fe_crack_growth.growth_life</code> integrates a supplied piecewise-linear ΔK(a) history exactly and reproduces independent hand values: {_n(data['base_cycles'])} cycles for a rising-then-constant history with C = 1e-11 and m = 3 [H1]; {_n(data['doubled_cycles'], 1)} cycles with ΔK doubled, a factor of 2³ [H2]; {_n(data['m1_cycles'], 1)} cycles in the m = 1 logarithmic limit [H3]; and arrest at {data['arrest_a_m']:.6f} m after {_n(data['arrest_cycles_to_arrest'])} cycles where a falling ΔK reaches the threshold [H4]. Extrapolation beyond the table is refused. <code>level1_screener</code> reproduces the hand minimum thicknesses: {l1['b31_8']['t_min_in']:.3f} in for B31.8 (ACCEPT at t_mm 0.250 in) [H5], {l1['b31_4_equal']['t_min_in']:.3f} in for B31.4, which accepts a t_mm equal to it [H6], and {l1['asme_viii']['t_min_in']:.3f} in for ASME VIII Div 1 UG-27(c)(1) (FAIL_LEVEL_1 at t_mm 0.200 in) [H7]. It refuses a missing SMYS or allowable stress, S E ≤ 0.6 P and a factor above 1 [H8]. No defect was found in either module. Finding F2: UG-27(c)(1) is evaluated with R = OD/2, not the inside radius; for the H7 vessel this gives {(l1['asme_viii']['t_min_in'] / l1['asme_viii_inside_radius_t_in'] - 1) * 100:.1f} % more thickness than R = OD/2 − t. Open finding F1: the other fifteen modules of the package are not covered. Material data and code acceptance are NOT_EVALUATED.</p>",
+        f"<p><code>fe_crack_growth.growth_life</code> integrates a supplied piecewise-linear ΔK(a) history exactly and reproduces independent hand values: {_n(data['base_cycles'])} cycles for a rising-then-constant history with C = 1e-11 and m = 3 [H1]; {_n(data['doubled_cycles'], 1)} cycles with ΔK doubled, a factor of 2³ [H2]; {_n(data['m1_cycles'], 1)} cycles in the m = 1 logarithmic limit [H3]; and arrest at {data['arrest_a_m']:.6f} m after {_n(data['arrest_cycles_to_arrest'])} cycles where a falling ΔK reaches the threshold [H4]. Extrapolation beyond the table is refused. <code>level1_screener</code> reproduces the hand minimum thicknesses: {l1['b31_8']['t_min_in']:.3f} in for B31.8 (ACCEPT at t_mm 0.250 in) [H5], {l1['b31_4_equal']['t_min_in']:.3f} in for B31.4, which accepts a t_mm equal to it [H6], and {l1['asme_viii']['t_min_in']:.3f} in for ASME VIII Div 1 UG-27(c)(1) (FAIL_LEVEL_1 at t_mm 0.200 in) [H7]. It refuses a missing SMYS or allowable stress, S E ≤ 0.6 P and a factor above 1 [H8]. The corrected pressure screen uses the inside radius (F2). Open finding F1: the other fifteen modules of the package are not covered. Material data and code acceptance are NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. <code>asset_integrity/assessment</code> holds seventeen modules: the API 579-style fitness-for-service screeners and router (<code>level1_screener</code>, <code>level2_engine</code>, <code>level3_escalation</code>, <code>ffs_*</code>), pitting, the crack FAD, the FE crack screen, grid parsing, measurement sufficiency, the screening report and <code>fe_crack_growth</code>. This revision covers <code>fe_crack_growth</code> and <code>level1_screener</code>; neither takes a licensed table value, and the design factors are caller inputs. The rest are follow-ups (F1).</p>{inventory}",
         "<p>All inputs are synthetic. The Paris constants are illustrative magnitudes, not material data for any steel. The pipe and vessel strengths are illustrative inputs, not values taken from a material specification.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -164,20 +166,20 @@ def sections(data):
             ("ASME VIII vessel (H7)", "OD 48 in, P 150 psi, S 20 000 psi, E 0.85, t_mm 0.200 in", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
         "<p>[G] Paris law da/dN = C ΔK^m (AFGROW Handbook for Damage Tolerant Design, 2002, section 2.2.5, Eq. 2.2.7). With ΔK linear in a on each segment, slope s = (K1 − K0)/Δa, the cycles are N = (K1^(1−m) − K0^(1−m))/(C s (1 − m)), ln(K1/K0)/(C s) for m = 1 and Δa/(C K^m) for constant ΔK. The multiplier and the E ratio scale every ΔK. ΔK at or below the threshold arrests growth; on a linear segment the arrest depth is a0 + Δa (K0 − K_th)/(K0 − K1). No near-threshold law, retardation or load interaction is modelled.</p>"
-        "<p>[L] Level 1 accepts when t_mm ≥ t_min, with equality judged to 1e-9 relative (<code>common.limits.within_limit</code>), and reports the margin t_mm − t_min. t_min is P D/(2 SMYS F E T) for B31.8 (§841.1.1, T = 1 and E = 1 fixed), P D/(2 SMYS F E) for B31.4 (§403.2.1, E = 1 fixed) and P R/(S E − 0.6 P) for ASME VIII Div 1 UG-27(c)(1) with R = OD/2, as cited in the module. The pressure equations only: corrosion allowance, mill tolerance, future corrosion and the other API 579-1 Level 1 criteria (for example the averaged thickness and the remaining strength factor) are not part of this screen.</p>",
+        "<p>[L] Level 1 accepts when t_mm ≥ t_min, with equality judged to 1e-9 relative (<code>common.limits.within_limit</code>), and reports the margin t_mm − t_min. t_min is P D/(2 SMYS F E T) for B31.8 (§841.1.1, T = 1 and E = 1 fixed), P D/(2 SMYS F E) for B31.4 (§403.2.1, E = 1 fixed) and P R/(S E − 0.6 P) for ASME VIII Div 1 UG-27(c)(1) with inside radius R = OD/2 − t. Solving gives t = P (OD/2)/(S E + 0.4 P). The pressure equations only: corrosion allowance, mill tolerance, future corrosion and the other API 579-1 Level 1 criteria (for example the averaged thickness and the remaining strength factor) are not part of this screen.</p>",
         "<p>[H1] Segment 1: s = (20 − 10)/0.004 = 2500 MPa√m/m; N1 = (20⁻² − 10⁻²)/(1e-11 × 2500 × (−2)) = 0.0075/5e-8 = 150 000 cycles. Segment 2, constant ΔK: N2 = 0.005/(1e-11 × 20³) = 62 500 cycles. N = 212 500 cycles. The minimum ΔK/threshold is 10/2 = 5. ΔK at 3 mm interpolates to 15 MPa√m.</p>"
         "<p>[H2] Doubling ΔK multiplies every ΔK^m by 2³: 212 500/2³ = 26 562.5 cycles.</p>"
         f"<p>[H3] m = 1: ln 2/(1e-11 × 2500) + 0.005/(1e-11 × 20) = 27 725 887.2 + 25 000 000 = {_n(data['m1_cycles'], 1)} cycles.</p>"
         f"<p>[H4] ΔK falls from 4 to 1 over 0.002 m and reaches the 2 MPa√m threshold at a = 0.001 + 0.002 × (4 − 2)/(4 − 1) = 0.002333 m. s = −1500 MPa√m/m; N = (2⁻² − 4⁻²)/(1e-11 × (−1500) × (−2)) = 0.1875/3e-8 = {_n(data['arrest_cycles_to_arrest'])} cycles. The last depth is not reached, so the life to it is left empty.</p>"
         f"<p>[H5] B31.8: t = 1000 × 12.75/(2 × 52 000 × 0.72) = 12 750/74 880 = 0.170 in. Margin = 0.250 − {l1['b31_8']['t_min_in']:.6f} = {l1['b31_8']['margin_in']:.3f} in; ACCEPT.</p>"
         "<p>[H6] B31.4: t = 1800 × 10/(2 × 50 000 × 0.72) = 0.250 in. t_mm = t_min, margin 0.000 in; equality is ACCEPT.</p>"
-        f"<p>[H7] UG-27(c)(1), R = 48/2 = 24 in: t = 150 × 24/(20 000 × 0.85 − 0.6 × 150) = 3600/16 910 = 0.213 in. Margin = 0.200 − {l1['asme_viii']['t_min_in']:.6f} = {l1['asme_viii']['margin_in']:.3f} in; FAIL_LEVEL_1. With the inside radius R = Ro − t, t = P (Ro − t)/(S E − 0.6 P) solves to t = P Ro/(S E + 0.4 P) = 3600/17 060 = 0.211 in.</p>"
+        f"<p>[H7] UG-27(c)(1), Ro = 48/2 = 24 in gives t = 150 × 24/(20 000 × 0.85 + 0.4 × 150) = 3600/17 060 = 0.211 in. Margin = 0.200 − {l1['asme_viii']['t_min_in']:.6f} = {l1['asme_viii']['margin_in']:.3f} in; FAIL_LEVEL_1.</p>"
         "<p>[H8] Each probe raises ValueError: ASME VIII with no allowable stress; S E − 0.6 P = 1000 × 0.6 − 0.6 × 1000 = 0; B31.8 with no SMYS; a design factor of 1.1.</p>",
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H8 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong growth life and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover input refusal, threshold equality and divergent arrest; [T2] covers the Level 1 input refusals of #3279.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
         "<p>F1 (open). The Level 2 engine, Level 3 escalation, the fitness-for-service router, coordinator, decision, report and workflow, pitting, the crack FAD, the FE crack screen, grid parsing, measurement sufficiency and the screening report are not reviewed here. Their results are not established by this report.</p>"
-        "<p>F2 (recorded, no change). <code>level1_screener</code> evaluates UG-27(c)(1) with R = OD/2, as its docstring states, where the equation takes the inside radius. The H7 result is 0.9 % thicker than the inside-radius value. A caller holding the inside radius cannot pass it. Whether to take an inside radius or the outside-radius form is a design decision for the module owner.</p>"
+        "<p>F2 (fixed). The pressure screen now accounts for the wall thickness when deriving the inside radius from the nominal OD [L, H7].</p>"
         "<p>NOT_EVALUATED: Paris constants and thresholds for any material; SMYS, allowable stresses, design factors, location class and joint factors for any real pipe or vessel; the ΔK(a) history, which the caller supplies from FE or handbook solutions; near-threshold and short-crack behaviour; code acceptance under API 579-1/ASME FFS-1, BS 7910 or DNV-RP-C210.</p>",
         "<p>The next revision should extend the report to <code>level2_engine</code>, then <code>crack_fad</code> and <code>fe_crack_screen</code>, then the other fitness-for-service modules one at a time (F1).</p>",
         f"<ul><li>[G] {kit.source_link(PACKAGE + '/fe_crack_growth.py')}: piecewise-linear Paris integration; AFGROW Handbook for Damage Tolerant Design (2002), section 2.2.5, Eq. 2.2.7, as cited in the module.</li>"
