@@ -1,1 +1,1 @@
-- well_access: `access_multiplier_from_supply_ratio` refuses a misspelt `supply_scope` and a NaN utilisation ratio, which both returned full access; module report revision J checks `wed_calibration` on the shipped snapshot by hand (#7860).
+- well_access: `access_multiplier_from_supply_ratio` refuses a misspelt `supply_scope` and a NaN utilisation ratio, which both returned full access; module report revision J checks `wed_calibration` on the shipped snapshot by hand: 820.8 against 511.0 rig-days per year, m_access 0.6227 for the 500-3,000 ft band (#7860).
