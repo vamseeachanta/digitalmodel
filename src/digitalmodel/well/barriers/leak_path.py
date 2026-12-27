@@ -1,7 +1,7 @@
 """Directed leak-path screening with explicit failure events and consequence policy.
 
 Probability basis: NRC NUREG-0492 (1981), chapter XI pp.12-13 and eq.XI-24;
-Boolean operations: chapter VII. PFDavg = lambda_DU * tau / 2, independent
+Boolean operations: chapter VII. Constant failure rates, independent
 events, perfect periodic proof tests, instantaneous restoration, uniform demand
 time and independent random test phases. These assumptions are not established
 for an installed well by running this calculation. No annual leak frequency,
@@ -52,7 +52,7 @@ rate band or proof-test interval; those fields apply only to unfailed events.
 
     event_id: str
     mode: str
-    rate: RateBand
+    rate: RateBand | None
     proof_test_interval_h: float
     common_cause_group: str | None = None
     known_failed: bool = False
@@ -141,7 +141,7 @@ _MODES = ("leak_in_closed_position", "failure_to_close", "external_leak")
 
 
 def pfd_average(rate: RateBand, proof_test_interval_h: float) -> ProbabilityBand:
-    """PFDavg = lambda_DU[/h] * tau[h] / 2, dimensionless.
+    """Mean of 1 - exp(-lambda_DU * t) over one test interval.
 
 NUREG-0492 (1981), chapter XI pp.12-13, periodically tested components.
 The upper lambda*tau must be <=0.1; no clipping conceals invalid intervals.
@@ -149,6 +149,8 @@ Perfect full proof tests and restoration are required. Zero interval is invalid;
 an explicit zero rate is valid. This is not an abandonment lifetime probability.
 """
     citation("nureg")
+    if not isinstance(rate, RateBand):
+        raise ValueError("unfailed events require a RateBand")
     if rate.source_record is not None:
         if rate.source_record != "pds":
             raise ValueError("unknown public rate source_record")
@@ -161,8 +163,16 @@ an explicit zero rate is valid. This is not an abandonment lifetime probability.
         raise ValueError("rate band must be ordered low <= nominal <= high")
     number("proof_test_interval_h", proof_test_interval_h, positive=True)
     if values[2] * proof_test_interval_h > 0.1:
-        raise ValueError("lambda*tau exceeds the 0.1 rare-event approximation limit")
-    return ProbabilityBand(*(v * proof_test_interval_h / 2 for v in values))
+        raise ValueError("lambda*tau exceeds the 0.1 screening limit")
+
+    def average(x: float) -> float:
+        if x == 0:
+            return 0.0
+        if x < 1e-4:  # Avoid cancellation against 1 for rare failures.
+            return x * (0.5 - x / 6 + x * x / 24)
+        return 1 + math.expm1(-x) / x
+
+    return ProbabilityBand(*(average(v * proof_test_interval_h) for v in values))
 
 
 def _minimal(terms: Sequence[frozenset[str]]) -> tuple[frozenset[str], ...]:
@@ -366,12 +376,13 @@ causes and synchronized tests remain limitations, named on every result.
             used = sorted(set().union(*terms)) if terms else []
             if any(event_map[e].known_failed for e in used):
                 flags.append("known_failed_event")
-            source_records = sorted({event_map[e].rate.source_record for e in used
-                                     if event_map[e].rate.source_record is not None})
+            rates = {e: event_map[e].rate for e in used if not event_map[e].known_failed}
+            source_records = sorted({r.source_record for r in rates.values()
+                                     if r.source_record is not None})
             citations = (citation("nureg"),) + tuple(citation(key) for key in source_records)
             rows.append(RankedLeakRisk(
                 source, sink_id, label, weight, band, risk, tuple(paths), tuple(flags),
                 independence_basis, policy.basis,
-                tuple((e, event_map[e].rate.basis) for e in used), citations,
+                tuple((e, r.basis) for e, r in rates.items()), citations,
             ))
     return tuple(sorted(rows, key=lambda r: (-r.risk.nominal, r.source_id, r.sink_id)))
