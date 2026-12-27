@@ -135,7 +135,7 @@ def _mc_kwargs(**overrides):
         passing=MC_PASSING,
         velocity=MC_U,
         density=MC_RHO,
-        depth=MC_DEPTH,
+        depth=MC_DEPTH, n_images=10,
     )
     kwargs.update(overrides)
     return kwargs
@@ -202,7 +202,7 @@ class TestWorkbookCase:
             velocity=WB_U, density=WB_RHO,
         )
         infinite = wang_passing_forces(stagger, depth=None, **common)
-        finite = wang_passing_forces(stagger, depth=WB_DEPTH, **common)
+        finite = wang_passing_forces(stagger, depth=WB_DEPTH, n_images=10, **common)
         return infinite, finite
 
     @pytest.mark.parametrize(

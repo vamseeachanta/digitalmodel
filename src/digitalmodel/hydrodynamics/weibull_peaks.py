@@ -110,10 +110,16 @@ def solve_weibull_shape(
     The left side decreases monotonically with the shape, so the root is
     unique when it lies inside ``[lower, upper]``.
     """
+    std = _finite("std", std)
     if std <= 0:
         raise ValueError("std must be > 0 for a finite shape")
     f_lo = weibull_shape_residual(lower, mean, std)
     f_hi = weibull_shape_residual(upper, mean, std)
+    # Cancellation in the log moments can leave a few ulps at an exact root.
+    if abs(f_lo) <= 1e-14:
+        return lower
+    if abs(f_hi) <= 1e-14:
+        return upper
     if f_lo * f_hi > 0:
         raise ValueError("shape root not bracketed; widen [lower, upper]")
     lo, hi = lower, upper

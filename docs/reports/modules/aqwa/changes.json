@@ -8,5 +8,10 @@
     "revision": "B",
     "date": "2026-12-23",
     "change": "After-merge read. Finding F1 and the summary now separate the two failure paths: (on, off) and (off, off) returned None to the CSV writer, while (off, on) raised AttributeError in the acceleration step; the revision A entry is corrected to match. Table 1 credits the 1 m wave amplitude to the builder [G] and only the peak-amplitude convention to the damping basis [B], which states the motion X = 1 m, not the wave amplitude. The checks in [H] now cover every value in results.json, including all damping totals and the six natural periods and effective masses. F2 now states that the four-decimal rounding loss depends on frequency, with a worked case. No value in results.json changed."
+  },
+  {
+    "revision": "C",
+    "date": "2026-12-27",
+    "change": "LIS velocity and acceleration retain small responses. Deck 6 and damping checks reject inconsistent grids. Complex harmonic responses use their magnitudes."
   }
 ]

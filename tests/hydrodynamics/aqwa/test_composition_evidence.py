@@ -108,3 +108,10 @@ def test_incomplete_or_inverted_lid_block_refuses(text):
 
 def test_lis_without_lid_returns_empty_list():
     assert aqwa_generated_lids('NO LID HERE\n') == []
+
+
+def test_end_field_keeps_second_triangle():
+    nodes = NODES + [_node(4, '1.', '1.', '-1.')]
+    final = ' END 1TPPL DIFF   16(1)(    2)(    4)(    3)'
+    domain = aqwa_panel_domain(_deck(nodes, (PANEL, final)))
+    assert domain['cells'] == [[0, 1, 2], [1, 3, 2]]  # two half-square-metre panels

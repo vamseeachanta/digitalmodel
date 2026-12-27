@@ -179,16 +179,20 @@ def run_analysis(config: dict, verbose: bool = False):
         print("=" * 70 + "\n")
 
     # Validate required fields
-    if 'Analysis' not in config or 'analysis_root_folder' not in config['Analysis']:
+    analysis = config.get('Analysis') if isinstance(config, dict) else None
+    folder = analysis.get('analysis_root_folder') if isinstance(analysis, dict) else None
+    if not isinstance(folder, str) or not folder.strip():
         print("Error: Configuration missing 'Analysis.analysis_root_folder'")
         sys.exit(1)
 
-    if 'analysis_settings' not in config or 'method' not in config['analysis_settings']:
+    settings = config.get('analysis_settings')
+    method = settings.get('method') if isinstance(settings, dict) else None
+    if not isinstance(method, str) or not method.strip():
         print("Error: Configuration missing 'analysis_settings.method'")
         sys.exit(1)
 
     # Verify analysis folder exists
-    analysis_folder = Path(config['Analysis']['analysis_root_folder'])
+    analysis_folder = Path(folder)
     if not analysis_folder.exists():
         print(f"Error: Analysis folder not found: {analysis_folder}")
         sys.exit(1)

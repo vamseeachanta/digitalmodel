@@ -45,7 +45,10 @@ def parse_frequency_grids(lines: Iterable[str]) -> dict[int, tuple[list[float], 
         if card == "DIRN":
             if any(abs(v) > 180 for v in values):
                 raise ValueError("DIRN directions must be in [-180, 180] degrees")
-            directions.extend(values)
+            for direction in values:
+                if directions and direction <= directions[-1]:
+                    raise ValueError("DIRN directions must be strictly increasing")
+                directions.append(direction)
             continue
         for value in values:
             if value <= 0:
@@ -63,8 +66,11 @@ def record_values(line, previous_count):
     """Read I5/I5 indices and up to six F10 values; support generated ranges."""
     try:
         first, last = int(line[10:15].strip() or "0"), int(line[15:20])
+        limit = 41 if line[6:10].strip().upper() == "DIRN" else 100
+        if last > limit or len(line.rstrip()) > 80:
+            raise ValueError("Deck-6 grid or field count exceeds card limits")
         values = [float(line[i:i+10].replace("D", "E"))
-                  for i in range(20, len(line), 10) if line[i:i+10].strip()]
+                  for i in range(20, len(line.rstrip()), 10)]
     except ValueError as exc:
         raise ValueError(f"Malformed deck-6 card: {line.strip()}") from exc
     if not values or not all(math.isfinite(v) for v in values):

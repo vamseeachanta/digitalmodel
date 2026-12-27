@@ -53,6 +53,8 @@ class Ship:
     def __post_init__(self):
         for name, value in vars(self).items():
             finite(value, name, positive=True)
+            if isinstance(value, np.generic):
+                object.__setattr__(self, name, float(value))
         if self.bow_length_m > self.length_pp_m:
             raise ValueError("bow length cannot exceed length between perpendiculars")
 

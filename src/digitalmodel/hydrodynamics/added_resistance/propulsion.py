@@ -31,7 +31,7 @@ def added_shaft_power(
     finite(resistance_n, "added resistance")
     finite(speed_m_s, "speed")
     efficiency_check(propulsive_efficiency)
-    power = resistance_n * speed_m_s / propulsive_efficiency
+    power = float(resistance_n) * float(speed_m_s) / float(propulsive_efficiency)
     finite(power, "shaft power")
     return power
 
@@ -56,9 +56,9 @@ class CalmWaterCurve:
             raise ValueError("a calm-water curve needs at least two paired samples")
         if speeds[0] != 0 or forces[0] != 0:
             raise ValueError("calm-water curve must start at zero speed and force")
-        if np.any(np.diff(speeds) <= 0):
+        if np.any(np.diff(np.asarray(speeds, dtype=float)) <= 0):
             raise ValueError("calm-water speeds must be strictly increasing")
-        if np.any(np.diff(forces) < 0):
+        if np.any(np.diff(np.asarray(forces, dtype=float)) < 0):
             raise ValueError("calm-water resistance must be nondecreasing")
         object.__setattr__(self, "speed_m_s", speeds)
         object.__setattr__(self, "resistance_n", forces)

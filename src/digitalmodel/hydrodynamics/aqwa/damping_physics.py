@@ -21,6 +21,8 @@ def citation_sidecar():
 
 
 def positive(value, name):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"{name} cannot be boolean")
     value = float(value)
     if not np.isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
@@ -46,7 +48,10 @@ def motion_amplitudes(raos, dof, length, wave_amplitude, required):
     allowed = {"m/m": 1.0} if dof == "heave" else {"rad/m": 1.0, "deg/m": np.pi / 180}
     if unit not in allowed:
         raise ValueError(f"{dof} RAO unit must be one of {tuple(allowed)}")
-    values = np.asarray(entry.get("amplitude"), dtype=float)
+    amplitudes = entry.get("amplitude")
+    if np.iscomplexobj(amplitudes):
+        amplitudes = np.abs(amplitudes)
+    values = np.asarray(amplitudes, dtype=float)
     if values.ndim == 1:
         values = values[:, None]
     if values.ndim != 2 or values.shape[0] != length or not values.shape[1]:
@@ -91,6 +96,7 @@ def resonance(omega, effective_mass, stiffness, dof):
 
 def critical_dof(omega, damping, inertia, stiffness, added_mass, dof):
     """E4-E5: evaluate damping at the solved natural frequency."""
+    omega = frequency_grid(omega)
     inertia = positive(inertia, f"{dof} inertia")
     stiffness = positive(stiffness, f"{dof} restoring")
     added_mass = np.broadcast_to(np.asarray(added_mass, dtype=float), omega.shape)

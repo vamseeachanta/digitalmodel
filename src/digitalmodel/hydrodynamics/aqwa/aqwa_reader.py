@@ -4,6 +4,7 @@ import itertools
 import logging
 import os
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 
 # Third party imports
@@ -210,7 +211,7 @@ class AqwaReader:
                 reference = values[-1]
                 values = [value - reference for value in values]
             elif change_of_data["reference"] == "mean":
-                reference = values.mean()
+                reference = np.mean(values)
                 values = [value - reference for value in values]
             elif change_of_data["reference"] == "transform":
                 result_keys = list(result_plt_1d_item.keys())
@@ -253,7 +254,8 @@ class AqwaReader:
 
     def get_args_for_data(self, input_file, cfg, plt_1d_array, result_format="stdout"):
         basename = Path(input_file).stem
-        csv_output = basename + "_" + "".join([str(x) for x in plt_1d_array])
+        case = sha256(os.fsencode(os.path.abspath(input_file))).hexdigest()[:16]
+        csv_output = f"{basename}_{case}_" + "_".join(map(str, plt_1d_array))
         workdir = cfg["Analysis"]["result_folder"]
 
         argStrings = []

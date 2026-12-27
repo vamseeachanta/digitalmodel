@@ -75,7 +75,7 @@ def test_image_sum_exceeds_the_placeholder():
     for n in range(1, 11):
         y_n = math.hypot(y, 2 * n * h)
         total += 2 * (y / y_n) * deep(y_n)
-    assert wang_sway(-50.0, y, hull, hull, 3.0, 1025.0, depth=h) == pytest.approx(total)
+    assert wang_sway(-50.0, y, hull, hull, 3.0, 1025.0, depth=h, n_images=10) == pytest.approx(total)
     assert total / deep(y) > 4.0
     placeholder = formulations.finite_depth_correction(
         h, 12.0, 200.0, y, "sway", accept_placeholder=True

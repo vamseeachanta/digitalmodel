@@ -54,10 +54,10 @@ def applicability(
     """Return all violated method gates, or an empty string if evaluated."""
     reasons = []
     # ITTC 2024 rev. 08, Appendix G.1: bow sector +/-45 degrees, inclusive.
-    if abs(point.heading_deg) > 45:
+    if abs(float(point.heading_deg)) > 45:
         reasons.append("heading outside the +/-45 degree bow sector")
     # Same clause: bow vertical acceleration strictly less than 0.05*g.
-    if evidence.bow_acceleration_m_s2 >= 0.05 * ship.gravity_m_s2:
+    if 20 * float(evidence.bow_acceleration_m_s2) >= ship.gravity_m_s2:
         reasons.append("bow acceleration is not below 0.05*g")
     # ITTC 2024 rev. 08, section 6.3: height <= factor*sqrt(Lpp/100).
     factor = 2.25 if evidence.height_basis == "measured" else 1.5

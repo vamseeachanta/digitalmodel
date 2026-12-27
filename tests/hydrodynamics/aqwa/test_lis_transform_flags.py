@@ -70,10 +70,8 @@ def test_a_fully_missing_column_is_refused_when_a_transform_is_on(missing):
     assert list(kept.columns) == list(frame.columns)
 
 
-def test_four_decimal_rounding_depends_on_frequency():
-    # Finding F2: X = 1e-5 gives 5e-6 and 2.5e-6 at 0.5 rad/s, both rounded to
-    # zero; at 4 rad/s velocity 4e-5 rounds to zero, acceleration 1.6e-4 to 0.0002.
-    frame = pd.DataFrame({"freq": [0.5, 4.0], "heave": [1e-5, 1e-5]})
+def test_small_responses_preserve_velocity_and_acceleration():
+    frame = pd.DataFrame({"freq": [0.5, 4.0, 0.2, 0.5], "heave": [1e-5, 1e-5, 0.001, 0.001]})
     result = AqwaLISFiles().get_output_transformed_data(frame, config(True, True))
-    assert list(result["heave_vel"]) == [0.0, 0.0]
-    assert list(result["heave_acc"]) == [0.0, 0.0002]
+    assert list(result["heave_vel"]) == pytest.approx([5e-6, 4e-5, 2e-4, 5e-4])
+    assert list(result["heave_acc"]) == pytest.approx([2.5e-6, 1.6e-4, 4e-5, 2.5e-4])

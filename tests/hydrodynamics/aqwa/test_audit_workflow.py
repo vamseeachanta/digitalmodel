@@ -155,3 +155,40 @@ def test_multibody_lis_requires_and_honours_structure_selector(tmp_path):
         assert not np.array_equal(first["raos"]["heave"]["amplitude"], second["raos"]["heave"]["amplitude"])
         with pytest.raises(AQWAFileError, match="structure"):
             parser.parse_lis_file(str(path), structure=3)
+
+
+def test_mixed_drag_members(tmp_path):
+    module, dataset, config = case(tmp_path)
+    module.lis_parser.extract_drag_table = lambda path: [
+        {"structure_id": sid, "centroid": (1, 1, 0), "area": 10, "cd_normal": 1}
+        for sid in (1, 2)
+    ]
+    with pytest.raises(ValueError, match="structure"):
+        module._process_case(dataset, config)
+
+
+def test_duplicate_input_names_before_copy(tmp_path):
+    for folder in ("base", "retrofit"):
+        (tmp_path / folder).mkdir()
+        for ext in ("DAT", "LIS"):
+            (tmp_path / folder / f"model.{ext}").write_text(folder)
+    cfg = {"id": "pair", "files": ["*/model.*"]}
+    with pytest.raises(ValueError, match="duplicate"):
+        ViscousDampingDetermination()._prepare_case_dataset(cfg, tmp_path, tmp_path / "out")
+    assert not list((tmp_path / "out").rglob("model.*"))
+
+
+def test_dat_lis_mismatch(tmp_path):
+    module, dataset, config = case(tmp_path)
+    with dataset["manifest"][0]["dat"].open("a") as stream:
+        stream.write("\nDECK 6\n      FREQ    1    3       0.3       0.6       0.9\n")
+    with pytest.raises(ValueError, match="Frequency grids"):
+        module._process_case(dataset, config)
+
+
+@pytest.mark.parametrize("field", ["fluid_density", "wave_amplitude"])
+def test_boolean_physical_input(tmp_path, field):
+    module, dataset, config = case(tmp_path)
+    config["context"][field] = True if field == "fluid_density" else {"value": True, "unit": "m"}
+    with pytest.raises(ValueError, match=field.replace("_", " ")):
+        module._process_case(dataset, config)

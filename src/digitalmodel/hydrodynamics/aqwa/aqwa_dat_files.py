@@ -16,6 +16,7 @@ from assetutilities.common.utilities import is_file_valid_func
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
+from digitalmodel.common.validate import positive
 from digitalmodel.hydrodynamics.aqwa.aqwa_utilities import AqwaUtilities
 
 try:
@@ -77,6 +78,7 @@ class DATInspectionResult:
     inertia: Dict[str, float] = field(default_factory=dict)
     restoring: Dict[str, float] = field(default_factory=dict)
     frequency_grids: Dict[int, DATFrequencyGrid] = field(default_factory=dict)
+    added_mass_matrix: Optional[DATDragMatrix] = None
 
 
 class AqwaDATFiles:
@@ -225,12 +227,19 @@ class AqwaDATFiles:
         raw_data = dc_cfg["data"]["raw"]
         element_type = dc_cfg["data"]["element_type"]
         body = []
-        period_array = raw_data["period"]
-        period_array.sort(reverse=True)
-        for body_item_idx in range(0, len(period_array)):
-            period = raw_data["period"][body_item_idx]
-            frequency = 1 / period
-            frequency = f"{frequency:.3e}"
+        if element_type not in {"HRTZ", "FREQ", "PERD"}:
+            raise ValueError("Expected HRTZ, FREQ or PERD")
+        try:
+            periods = [positive("period", item) for item in raw_data["period"]]
+        except TypeError as exc:
+            raise ValueError("period must be a positive real number") from exc
+        for body_item_idx, period in enumerate(sorted(periods, reverse=True)):
+            value = period if element_type == "PERD" else (
+                2 * math.pi if element_type == "FREQ" else 1
+            ) / period
+            frequency = f"{value:.8g}"
+            if len(frequency) > 10:
+                frequency = f"{value:.4e}"
             body_item_str = f"{white_space:>1s}{white_space:>3s}{body_item_idx+1:>2d}{element_type:>4s}{body_item_idx+1:>5d}{body_item_idx+1:>5d}{frequency:>10s}"
             body.append(body_item_str)
 
@@ -532,6 +541,11 @@ class AqwaDATFiles:
         if total_mass:
             inertia_map.setdefault("I33", total_mass)
         restoring_map = self._parse_deck5(decks.get(5, []))
+        stiffness = self._parse_deck7(decks.get(7, []), "LSTF")
+        if stiffness is not None:
+            for index in (2, 3, 4):
+                if f"LSTF_{index + 1}" in stiffness.row_labels:
+                    restoring_map[f"C{index + 1}{index + 1}"] = stiffness.matrix[index, index]
 
         return DATInspectionResult(
             dat_path=dat_path,
@@ -543,6 +557,7 @@ class AqwaDATFiles:
                 directions_deg=values[1])
                 for key, values in parse_frequency_grids(decks.get(6, [])).items()},
             drag_matrix=drag_matrix,
+            added_mass_matrix=self._parse_deck7(decks.get(7, []), "FIAM"),
             deck_one=deck_one,
             mass=total_mass,
             inertia=inertia_map,
@@ -596,14 +611,13 @@ class AqwaDATFiles:
 
     def _parse_options(self, decks: Dict[int, List[str]]) -> Dict[str, bool]:
         options: Dict[str, bool] = {}
-        for lines in decks.values():
-            for line in lines:
-                if "OPTIONS" in line.upper():
-                    tokens = line.upper().split()
-                    for token in tokens:
-                        if token in {"OPTIONS", "OPTION"}:
-                            continue
-                        options[token] = True
+        for line in decks.get(0, []):
+            tokens = line.upper().split()
+            if tokens and tokens[0] == "OPTIONS":
+                for token in tokens[1:]:
+                    if token == "END":
+                        break
+                    options[token] = True
         return options
 
     def _parse_deck6(self, deck_lines: Iterable[str], structure: int = 1) -> DATFrequencyGrid:
@@ -612,7 +626,7 @@ class AqwaDATFiles:
                                 periods=[2*math.pi / w for w in frequencies],
                                 directions_deg=directions)
 
-    def _parse_deck7(self, deck_lines: Iterable[str]) -> Optional[DATDragMatrix]:
+    def _parse_deck7(self, deck_lines: Iterable[str], keyword: str = "FIDP") -> Optional[DATDragMatrix]:
         if np is None:
             return None
 
@@ -621,18 +635,18 @@ class AqwaDATFiles:
         row_labels: List[str] = []
 
         for line in deck_lines:
+            if line.lstrip().startswith("*"):
+                continue
             tokens = line.split()
-            if len(tokens) < 8:
+            if line[6:10].upper() == keyword and len(line) >= 80:
+                tokens = [keyword, line[15:20]] + [line[i:i+10] for i in range(20, 80, 10)]
+            if not tokens or tokens[0].upper() != keyword:
                 continue
-            label = tokens[0].strip()
-            try:
-                row_idx = int(tokens[1]) - 1
-            except ValueError:
-                continue
-            try:
-                values = [float(value) for value in tokens[2:8]]
-            except ValueError:
-                continue
+            if len(tokens) != 8:
+                raise ValueError(f"Expected six coefficients for {keyword}")
+            label = keyword
+            row_idx = int(tokens[1]) - 1
+            values = [self._to_float(value) for value in tokens[2:]]
             if 0 <= row_idx < len(dof_labels):
                 matrix[row_idx, : len(values)] = values
                 row_labels.append(f"{label}_{row_idx + 1}")
@@ -668,6 +682,11 @@ class AqwaDATFiles:
             stripped = line.strip()
             if not stripped or stripped.startswith("*"):
                 continue
+            # AQWA 7.3: the node and mass may fill both adjacent fields.
+            if (len(line.rstrip()) == 30 and line[:4].isspace()
+                    and line[4:6].strip().isdigit() and line[6:15].isspace()
+                    and line[15:20].strip().isdigit()):
+                line = line[:20] + " " + line[20:]
             record = self._DECK3_RECORD.match(line)
             if record:
                 mass_val = self._to_float(record.group(4))

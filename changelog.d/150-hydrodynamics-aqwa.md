@@ -1,0 +1,1 @@
+- Correct Weibull fits, passing-ship loads, propeller power, spectral coverage and added resistance. Preserve AQWA input and output files, enforce grid and solver checks, and correct body forces, damping and response transforms.

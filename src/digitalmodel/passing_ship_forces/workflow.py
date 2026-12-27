@@ -4,13 +4,10 @@ Wires the ported legacy Wang closed-form calculator
 (``digitalmodel.hydrodynamics.wang_passing_ship``) into a registry
 workflow: parabolic-sectional-area slender-body forces (surge, sway, yaw)
 on a moored ship over a passing-ship stagger sweep, deep water or finite
-depth via the legacy 21-image bottom correction.
+depth via a converged image sum or a specified number of image pairs.
 
-This complements ``passing_ship`` (the spec-era package with its own
-configuration/CLI stack): the ``passing_ship_forces`` chain reproduces the
-legacy VBA/MathCAD tool's arithmetic exactly — closed-form inner
-integrals, image-method depth correction — so results are traceable to
-the validated legacy calculator.
+Set n_images to 10 for the legacy VBA and MathCAD truncation. The default
+checks convergence of each load component and reports n_images as "adaptive".
 
 Config schema (YAML basename ``passing_ship_forces``)::
 
@@ -24,7 +21,7 @@ Config schema (YAML basename ``passing_ship_forces``)::
       # Optional ``beam`` in both vessel mappings: the hulls are then checked
       # for overlap; without it ``hull_overlap_check`` is not_evaluated.
       water_depth: 55.0              # optional; omit for deep water
-      n_images: 10                   # optional (legacy default 10)
+      n_images: 10                   # optional fixed count (omit for convergence)
       stagger:                       # either explicit values ...
         values: [-1882.2, 0.0, 1882.2]
       # ... or a generated range (normalized multiplies by moored length):
@@ -61,8 +58,8 @@ def router(cfg: dict) -> dict:
     separation = _positive_float(settings, "separation_distance")
     velocity = _finite_float(settings, "passing_velocity")
     depth = _optional_positive_float(settings, "water_depth")
-    n_images = int(settings.get("n_images", DEFAULT_N_IMAGES))
-    if n_images < 1:
+    n_images = settings.get("n_images", DEFAULT_N_IMAGES)
+    if n_images is not None and n_images < 1:
         raise ValueError("passing_ship_forces n_images must be >= 1")
     n_nodes = int(settings.get("quadrature_nodes", DEFAULT_QUAD_NODES))
     stagger = _stagger(settings, moored)
@@ -137,7 +134,7 @@ def _summary(result, depth, n_images, separation) -> dict[str, Any]:
     return {
         "method": "wang_1975_slender_body",
         "depth_mode": "deep" if depth is None else "finite_image_method",
-        "n_images": None if depth is None else n_images,
+        "n_images": None if depth is None else ("adaptive" if n_images is None else n_images),
         "n_stagger": int(stagger.size),
         "peak_surge_force": peak_surge,
         "peak_surge_stagger": at_surge,

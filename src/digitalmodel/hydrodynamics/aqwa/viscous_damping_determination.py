@@ -96,6 +96,9 @@ class ViscousDampingDetermination(AqwaRAOs):
         inputs_dir.mkdir(parents=True, exist_ok=True)
 
         file_pairs = self._resolve_file_pairs(analysis_root, case_cfg.get("files", []))
+        ids = [dat.stem.casefold() for dat, _ in file_pairs]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate input names would overwrite a case in scratch")
         manifest: List[Dict[str, Any]] = []
 
         for dat_path, lis_path in file_pairs:
@@ -192,7 +195,7 @@ class ViscousDampingDetermination(AqwaRAOs):
         hydro_cfg = config.get("hydrostatics", {})
         inertia_defaults = hydro_cfg.get("inertia", {})
         restoring_defaults = hydro_cfg.get("restoring", {})
-        density = float(config.get("context", {}).get("fluid_density", 1025.0))
+        density = config.get("context", {}).get("fluid_density", 1025.0)
 
         for record in dataset["manifest"]:
             dat_path: Path = record["dat"]
@@ -209,6 +212,10 @@ class ViscousDampingDetermination(AqwaRAOs):
 
             lis_basic = self.lis_parser.parse_lis_file(str(lis_path))
             frequencies = lis_basic["frequencies"]
+            structure = lis_basic.get("structure", 1)
+            dat_grid = inspection.frequency_grids.get(structure)
+            if dat_grid and dat_grid.frequencies:
+                self._validate_frequency_alignment(frequencies, dat_grid.as_array())
             declared_units = config.get("context", {}).get("rao_units", {})
             for dof, entry in lis_basic["raos"].items():
                 if dof in declared_units:
@@ -232,6 +239,8 @@ class ViscousDampingDetermination(AqwaRAOs):
             added_mass_infinite = added_mass_inf.get("diagonal", {})
             restoring_from_lis = self._extract_restoring_diagonal(restoring_section)
 
+            if any(row.get("structure_id", structure) != structure for row in drag_table):
+                raise ValueError("Drag members must belong to the RAO structure")
             drag_properties = self._build_drag_properties(drag_table, inspection)
             viscous_components = self.damping_analyzer.derive_viscous_damping_statistical(
                 frequencies,

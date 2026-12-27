@@ -8,6 +8,8 @@ from collections import Counter, defaultdict
 import pandas as pd
 from tabulate import tabulate
 
+from digitalmodel.ansys.runner import aqwa_license_failure_excerpt
+
 
 class MesFiles:
     def __init__(self) -> None:
@@ -44,7 +46,10 @@ class MesFiles:
                     warning_match = warning_pattern.search(line)
                     error_match = error_pattern.search(line)
 
-                    if warning_match:
+                    if aqwa_license_failure_excerpt(line):
+                        errors["LICENSE"][line.strip()][mes_file] += 1
+                        file_warnings_errors += 1
+                    elif warning_match:
                         warning_type, warning_message = warning_match.groups()
                         warnings[warning_type.strip()][warning_message.strip()][
                             mes_file

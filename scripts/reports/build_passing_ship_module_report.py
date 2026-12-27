@@ -44,6 +44,10 @@ CHANGES = [{
 }, {
     "revision": "E", "date": "2026-12-26",
     "change": "Corrected deep-water force coefficients and the yaw integral. The finite-depth placeholder remains unqualified.",
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": "The Wang reference now doubles the image count until the load change "
+              "is within 0.01%. The 12 m abeam sway changes from 95198.67 to 95447.29 N.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

@@ -50,6 +50,8 @@ def aqwa_panel_domain(dat_text):
         if banner:
             deck = int(banner.group(1))
             continue
+        if deck == 2 and line[1:4] == 'END':
+            line = line[:1] + '   ' + line[4:]
         body = line.strip()
         if deck not in (1, 2) or not body or body.startswith('*'):
             continue

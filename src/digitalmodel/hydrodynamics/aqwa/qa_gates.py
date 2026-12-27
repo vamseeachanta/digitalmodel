@@ -60,6 +60,7 @@ def validate_input_binding(gate, evidence, expected_inputs):
 def validate_native_result(result, *, expected_inputs=None):
     """AQ-04: native completion, MES status and declared body counts all agree."""
     if (not isinstance(result, dict) or result.get("returncode") != 0
+            or result.get("failure_kind") is not None
             or result.get("mes_status") != "PASS" or result.get("errors") != []
             or result.get("warnings") != [] or not isinstance(result.get("body_count"), int)
             or result["body_count"] <= 0 or result["body_count"] != result.get("expected_body_count")):

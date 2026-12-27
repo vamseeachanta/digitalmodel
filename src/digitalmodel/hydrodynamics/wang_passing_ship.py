@@ -53,6 +53,10 @@ images: with ``eta_n = sqrt(eta^2 + 4 n^2 h^2)`` and image count
     Y_h = eta * sum_n Y(xi, eta_n) / eta_n
     N_h = eta * sum_n N(xi, eta_n) / eta_n
 
+With no explicit count, both paths double N from 10 until successive
+loads agree within 0.01% (absolute tolerance 1e-7 in the working units).
+An explicit count reproduces a fixed truncation without a convergence test.
+
 Sign conventions (legacy): positive sway = moored ship attracted toward
 the passing ship (peak attraction near zero stagger); surge and yaw are
 odd functions of stagger for symmetric hulls.
@@ -105,9 +109,8 @@ __all__ = [
     "wang_forces_scalar",
 ]
 
-# Number of bottom images on each side of n = 0 used for the finite-depth
-# correction (legacy VBA and MathCAD both sum n = -10..10, 21 terms).
-DEFAULT_N_IMAGES = 10
+# None checks convergence. Pass 10 to reproduce the legacy 21-term sum.
+DEFAULT_N_IMAGES = None
 
 # Gauss-Legendre nodes for the outer (moored-ship) integral of the
 # production path.  96 nodes resolves the legacy validation cases to
@@ -291,16 +294,26 @@ def _yaw_deep(xi, eta, moored, passing, velocity, density, n_nodes):
     return integral * density * velocity**2 * eta / math.pi
 
 
-def _image_etas(separation: float, depth: float, n_images: int):
-    """(eta_n, n) pairs for the method of images, n = -N..N."""
+def _sum_images(term, separation, depth, n_images):
+    """Sum equal +/- image pairs. Double the cutoff unless explicitly fixed."""
     if not depth > 0.0:
         raise ValueError("depth must be positive (or None for deep water)")
-    # HY-07: a negative count gives an empty image sum, i.e. zero force.
-    _require_int(n_images, "n_images", minimum=0)
-    return [
-        math.sqrt(separation**2 + 4.0 * n**2 * depth**2)
-        for n in range(-n_images, n_images + 1)
-    ]
+    if n_images is not None:
+        _require_int(n_images, "n_images", minimum=0)
+    limit = 10 if n_images is None else int(n_images)
+    total = term(separation)
+    start = 1
+    while True:
+        previous = total.copy()
+        for n in range(start, limit + 1):
+            total += 2 * term(math.hypot(separation, 2.0 * n * depth))
+        if n_images is not None or (
+            start > 1 and np.allclose(total, previous, rtol=1e-4, atol=1e-7)
+        ):
+            return total
+        if limit >= 2560:
+            raise ValueError("Finite-depth image sum did not converge")
+        start, limit = limit + 1, limit * 2
 
 
 def _depth_sum(
@@ -317,13 +330,11 @@ def _depth_sum(
     lateral_weighting: bool,
 ):
     """Image sum. ``lateral_weighting`` applies eta/eta_n (sway, yaw)."""
-    total = np.zeros_like(xi)
-    for eta_n in _image_etas(separation, depth, n_images):
-        term = deep_func(xi, eta_n, moored, passing, velocity, density, n_nodes)
-        if lateral_weighting:
-            term = term * (separation / eta_n)
-        total += term
-    return total
+    def term(eta_n):
+        value = deep_func(xi, eta_n, moored, passing, velocity, density, n_nodes)
+        return value * (separation / eta_n) if lateral_weighting else value
+
+    return _sum_images(term, separation, depth, n_images)
 
 
 def _component(
@@ -336,7 +347,7 @@ def _component(
     velocity: float,
     density: float,
     depth: Optional[float],
-    n_images: int,
+    n_images: Optional[int],
     n_nodes: int,
 ):
     _validate_scalars(separation, velocity, density)
@@ -362,7 +373,7 @@ def wang_surge(
     velocity: float,
     density: float,
     depth: Optional[float] = None,
-    n_images: int = DEFAULT_N_IMAGES,
+    n_images: Optional[int] = DEFAULT_N_IMAGES,
     n_nodes: int = DEFAULT_QUAD_NODES,
 ):
     """Surge force on the moored ship (deep water, or finite ``depth``)."""
@@ -380,7 +391,7 @@ def wang_sway(
     velocity: float,
     density: float,
     depth: Optional[float] = None,
-    n_images: int = DEFAULT_N_IMAGES,
+    n_images: Optional[int] = DEFAULT_N_IMAGES,
     n_nodes: int = DEFAULT_QUAD_NODES,
 ):
     """Sway force on the moored ship (positive = toward passing ship)."""
@@ -398,7 +409,7 @@ def wang_yaw(
     velocity: float,
     density: float,
     depth: Optional[float] = None,
-    n_images: int = DEFAULT_N_IMAGES,
+    n_images: Optional[int] = DEFAULT_N_IMAGES,
     n_nodes: int = DEFAULT_QUAD_NODES,
 ):
     """Yaw moment on the moored ship about its midship point."""
@@ -416,7 +427,7 @@ def wang_passing_forces(
     velocity: float,
     density: float,
     depth: Optional[float] = None,
-    n_images: int = DEFAULT_N_IMAGES,
+    n_images: Optional[int] = DEFAULT_N_IMAGES,
     n_nodes: int = DEFAULT_QUAD_NODES,
     beams: Optional[Tuple[float, float]] = None,
 ) -> WangForceResult:
@@ -548,7 +559,7 @@ def wang_forces_scalar(
     velocity: float,
     density: float,
     depth: Optional[float] = None,
-    n_images: int = DEFAULT_N_IMAGES,
+    n_images: Optional[int] = DEFAULT_N_IMAGES,
 ):
     """Scalar reference path: legacy adaptive Gauss-Lobatto quadrature.
 
@@ -562,10 +573,9 @@ def wang_forces_scalar(
         raise ValueError(f"stagger must be finite, got {stagger!r}")
     if depth is None:
         return _scalar_deep(xi, separation, moored, passing, velocity, density)
-    surge = sway = yaw = 0.0
-    for eta_n in _image_etas(separation, depth, n_images):
+
+    def term(eta_n):
         s, w, n = _scalar_deep(xi, eta_n, moored, passing, velocity, density)
-        surge += s
-        sway += w * (separation / eta_n)
-        yaw += n * (separation / eta_n)
-    return surge, sway, yaw
+        return np.array([s, w * (separation / eta_n), n * (separation / eta_n)])
+
+    return tuple(map(float, _sum_images(term, separation, depth, n_images)))

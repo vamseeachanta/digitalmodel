@@ -108,3 +108,64 @@ def test_committed_deck6_examples_and_validators():
     # were moved to the private data repository.
     assert count == 22
     assert accepted == {"LDRG": 0, "CoG": 21}
+
+
+def test_adjacent_node_mass_fields():
+    parser = AqwaDATFiles()
+    raw = [{"structure": 1, "node": 98000, "mass": 38940000}]
+    assert parser._parse_deck3(parser.get_dc_03_body({}, {"data": {"raw": raw}})) == 38940000
+
+
+@pytest.mark.parametrize("card", ["FREQ", "PERD", "HRTZ"])
+def test_ten_second_roundtrip(card):
+    parser = AqwaDATFiles()
+    data = {"raw": {"period": [10]}, "element_type": card}
+    lines = parser.get_dc_06_body({}, {"data": data})
+    assert parser._parse_deck6(lines).periods == pytest.approx([10], rel=1e-6)
+
+
+@pytest.mark.parametrize("period", [0, -10, True, np.nan])
+def test_invalid_writer_period(period):
+    data = {"raw": {"period": [period]}, "element_type": "HRTZ"}
+    with pytest.raises(ValueError, match="period"):
+        AqwaDATFiles().get_dc_06_body({}, {"data": data})
+
+
+def test_deck7_matrix_types(tmp_path):
+    path = tmp_path / "matrices.dat"
+
+    def matrix(card, scale):
+        return "".join(f"      {card}{i:10d}" + "".join(
+            f"{i * scale if j == i else 0:10.1f}" for j in range(1, 7)
+        ) + "\n" for i in range(1, 7))
+
+    stiffness = "DECK 7\n" + matrix("LSTF", 10000)
+    path.write_text(stiffness)
+    parser = AqwaDATFiles()
+    result = parser.inspect_dat_file(path)
+    assert result.drag_matrix is None
+    assert result.restoring == {"C33": 30000, "C44": 40000, "C55": 50000}
+    path.write_text(stiffness + matrix("FIDP", 100) + matrix("FIAM", 1000))
+    result = parser.inspect_dat_file(path)
+    assert result.drag_matrix.matrix[2, 2] == 300
+    assert result.added_mass_matrix.matrix[2, 2] == 3000
+
+
+def test_inactive_ldrg(tmp_path):
+    path = tmp_path / "options.dat"
+    path.write_text("DECK 0\n* OPTIONS LDRG END\nOPTIONS END\n")
+    with pytest.raises(ValueError, match="LDRG"):
+        AqwaDATFiles().validate_ldrg_option(path)
+
+
+@pytest.mark.parametrize("lines", [
+    ["      FREQ    1    2       0.2                 0.8"],
+    ["      FREQ    1    7" + "".join(f"{n:10d}" for n in range(1, 8))],
+    ["      FREQ    0  101       0.2       1.2"],
+    ["      DIRN    0   43      -180       180"],
+    ["      DIRN    1    2       -90         0", "      DIRN    3    4         0        90"],
+])
+def test_invalid_deck6_layout_or_grid(lines):
+    # AQWA Reference Manual 2025 R1, 10.3 and 10.4.
+    with pytest.raises(ValueError):
+        AqwaDATFiles()._parse_deck6(lines)

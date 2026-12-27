@@ -146,7 +146,6 @@ class WaveSpectra:
     def _check_band_coverage(
         self,
         frequencies: np.ndarray,
-        spectrum: np.ndarray,
         tp: float,
         raw_shape,
     ) -> None:
@@ -170,7 +169,10 @@ class WaveSpectra:
             0.0, _REFERENCE_BAND_PEAK_MULTIPLE * omega_p, _REFERENCE_BAND_POINTS
         )
         full_m0 = self.spectral_moment(reference, raw_shape(reference), n=0)
-        band_m0 = self.spectral_moment(frequencies, spectrum, n=0)
+        # Resolve the band independently of the caller's sampling of the peak.
+        interior = reference[(reference > f_lo) & (reference < f_hi)]
+        band = np.concatenate(([f_lo], interior, [f_hi]))
+        band_m0 = self.spectral_moment(band, raw_shape(band), n=0)
         if not (full_m0 > 0.0):
             return  # zero-energy sea state; handled by the normalisation
         fraction = band_m0 / full_m0
@@ -200,7 +202,7 @@ class WaveSpectra:
         """
         target_m0 = hs**2 / 16.0
         if raw_shape is not None and tp is not None and target_m0 > 0.0:
-            self._check_band_coverage(frequencies, spectrum, tp, raw_shape)
+            self._check_band_coverage(frequencies, tp, raw_shape)
         if target_m0 <= 0.0:
             return np.zeros_like(spectrum)
 
@@ -508,6 +510,8 @@ class WaveSpectra:
         xp = np.ma if masked else np
         w = xp.asarray(frequencies, dtype=float)
         s = xp.asarray(spectrum, dtype=float)
+        if w.ndim != 1 or s.shape != w.shape:
+            raise ValueError("Spectrum frequencies and densities must be matching vectors")
         # A bin masked in either array is outside the integral, so neither value is checked.
         used = ~(np.ma.getmaskarray(w) | np.ma.getmaskarray(s))
         w_used, s_used = np.ma.getdata(w)[used], np.ma.getdata(s)[used]
@@ -517,6 +521,9 @@ class WaveSpectra:
             raise ValueError("Spectrum frequencies must be finite")
         if np.any(np.diff(w_used) < 0.0):
             raise ValueError("Spectrum frequencies must be in ascending order")
+        adjacent = used[:-1] & used[1:]
+        if not np.any(np.diff(np.ma.getdata(w))[adjacent] > 0):
+            raise ValueError("Spectrum needs an interval between two distinct usable frequencies")
         if n < 0:
             # omega**n is unbounded at omega <= 0: a bin with no energy adds nothing,
             # energy there makes the inverse moment undefined.

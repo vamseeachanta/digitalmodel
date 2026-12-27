@@ -61,11 +61,11 @@ def test_router_matches_library(tmp_path):
         assert row["sway_force"] == pytest.approx(fy, rel=1e-12)
         assert row["yaw_moment"] == pytest.approx(mz, rel=1e-12)
     assert result["depth_mode"] == "finite_image_method"
-    assert result["n_images"] == 10
+    assert result["n_images"] == "adaptive"
 
 
 def test_router_peak_summary(tmp_path):
-    cfg = router(_cfg(tmp_path))
+    cfg = router(_cfg(tmp_path, n_images=10))
     result = cfg["passing_ship_forces"]
     sway = [row["sway_force"] for row in cfg["passing_ship_forces"]["forces"]]
     assert result["max_sway_attraction"] == pytest.approx(max(sway), rel=1e-12)

@@ -2,7 +2,7 @@
 
 [index.html](index.html) reviews the readers and damping utilities of
 `digitalmodel.hydrodynamics.aqwa`: module inventory, code-review findings F1 to
-F4 (F1 fixed), five worked examples from synthetic inputs and their limits
+F4 (F1 and F4 fixed), five worked examples from synthetic inputs and their limits
 (issue #3314). Agreement of the readers with a licensed AQWA run is not
 established; no solver output or measured data is used.
 
