@@ -169,6 +169,11 @@ class ElevationTransform:
 
     @classmethod
     def build(cls, spec: StackupDrawingSpec, lay: Layout) -> "ElevationTransform":
+        for name in ("px_per_m", "px_per_in", "condensed_height"):
+            scale = getattr(lay, name)
+            if (isinstance(scale, bool) or not isinstance(scale, (int, float))
+                    or not math.isfinite(scale) or scale <= 0):
+                raise ValueError(f"{name} must be finite and positive")
         d = spec.datums
         stacked = [
             c
@@ -184,10 +189,13 @@ class ElevationTransform:
         low_candidates = [float(c.bottom_el_m) for c in stacked]
         if d.mudline_el_m not in (None, NOT_FOUND):
             low_candidates.append(float(d.mudline_el_m))
-        z_lo = min(low_candidates) - lay.below_lowest_m
+        z_lo = min(low_candidates, default=d.msl_el_m) - lay.below_lowest_m
         runs = [c for c in stacked if c.type in RUN_TYPES and _int(c.count, 0) >= 2]
         zones: list[dict[str, float]] = []
         y = lay.top_margin
+        spans = [(z_hi, z_lo, lay.px_per_m, "true")]
+        if any(c.length_m <= 0 for c in runs):
+            raise ValueError("repeated joint run requires a positive elevation span")
         if runs:
             first, last = runs[0], runs[-1]
             b1 = float(first.top_el_m) - min(
@@ -196,14 +204,12 @@ class ElevationTransform:
             b2 = float(last.bottom_el_m) + min(
                 lay.run_margin_m, 0.3 * float(last.length_m)
             )
-            mid_scale = lay.condensed_height / (b1 - b2)
-            spans = [
-                (z_hi, b1, lay.px_per_m, "true"),
-                (b1, b2, mid_scale, "condensed"),
-                (b2, z_lo, lay.px_per_m, "true"),
-            ]
-        else:
-            spans = [(z_hi, z_lo, lay.px_per_m, "true")]
+            if (b1 - b2) * lay.px_per_m > lay.condensed_height:
+                spans = [
+                    (z_hi, b1, lay.px_per_m, "true"),
+                    (b1, b2, lay.condensed_height / (b1 - b2), "condensed"),
+                    (b2, z_lo, lay.px_per_m, "true"),
+                ]
         for i, (hi, lo, s, kind) in enumerate(spans):
             zones.append(
                 {
@@ -373,7 +379,7 @@ def _num(
     factor: float = 1.0,
     cls: Optional[str] = None,
 ) -> list[tuple[str, dict]]:
-    if value == NOT_FOUND:
+    if value in (None, NOT_FOUND):
         return [("n/a", {"class": "na", "data-field": field})]
     v = float(value) * factor
     d = _decimals_for(v) if decimals is None else decimals
@@ -614,22 +620,12 @@ class _Renderer:
         d, T, lay, cx = self.s.datums, self.T, self.lay, self.cx
         g = ['<g data-role="decor">']
         y0 = T.y(0.0)
-        yml = (
-            T.y(float(d.mudline_el_m))
-            if d.mudline_el_m != NOT_FOUND
-            else self.y_draw_bottom
-        )
         xr = lay.label_x - 24
-        g.append(svg_rect(lay.axis_x + 1, y0, xr - lay.axis_x - 1, yml - y0, "water"))
-        g.append(
-            svg_rect(
-                lay.axis_x + 1,
-                yml,
-                xr - lay.axis_x - 1,
-                self.y_draw_bottom - yml,
-                "soil",
-            )
-        )
+        if d.mudline_el_m not in (None, NOT_FOUND):
+            yml = T.y(float(d.mudline_el_m))
+            width = xr - lay.axis_x - 1
+            g.append(svg_rect(lay.axis_x + 1, y0, width, yml - y0, "water"))
+            g.append(svg_rect(lay.axis_x + 1, yml, width, self.y_draw_bottom - yml, "soil"))
         # sea surface waves
         pts, x = [], lay.axis_x + 1
         while x <= xr:
@@ -694,7 +690,7 @@ class _Renderer:
             )
             + "</g>"
         )
-        if d.mudline_el_m != NOT_FOUND:
+        if d.mudline_el_m not in (None, NOT_FOUND):
             yml = T.y(float(d.mudline_el_m))
             g.append(
                 f'<g data-role="datum" data-datum="mudline_el_m" data-el-m="{d.mudline_el_m}">'
@@ -849,18 +845,15 @@ class _Renderer:
         if (
             ts is None
             or ring is None
-            or ts.sheave_el_m == NOT_FOUND
+            or ts.sheave_el_m in (None, NOT_FOUND)
+            or ts.sheave_radius_m in (None, NOT_FOUND)
             or not ring.known("top_el_m")
         ):
             return
         T, cx = self.T, self.cx
         ys = T.y(float(ts.sheave_el_m))
         yr = T.y(float(ring.top_el_m))
-        r_px = (
-            self.w(float(ts.sheave_radius_m) * IN_PER_M)
-            if ts.sheave_radius_m != NOT_FOUND
-            else 110.0
-        )
+        r_px = self.w(float(ts.sheave_radius_m) * IN_PER_M)
         ring_half = self.w(self.draw_width_in(ring)) / 2
         yf = T.y(float(self.s.datums.drill_floor_el_m))
         g = [
@@ -1416,6 +1409,8 @@ class _Renderer:
             if c.joint_length_m != NOT_FOUND:
                 lft = float(c.joint_length_m) * M2FT
                 dec = 0 if abs(lft - round(lft)) < 0.05 else 1
+                while dec < 4 and abs(round(lft, dec) - lft) > .005 * abs(lft):
+                    dec += 1
             out.append(("qty_x", [_txt("×")]))
             out.append(
                 (
@@ -1858,7 +1853,7 @@ class _Renderer:
             + _num(
                 (
                     float(d.water_depth_m) + float(d.air_gap_m)
-                    if NOT_FOUND not in (d.water_depth_m, d.air_gap_m)
+                    if all(v not in (None, NOT_FOUND) for v in (d.water_depth_m, d.air_gap_m))
                     else NOT_FOUND
                 ),
                 "derived.wd_plus_air_gap_m",
@@ -1871,11 +1866,11 @@ class _Renderer:
         if "closure_residual_m" in rt:
             # An adapter-computed residual restates the data; it is not an
             # independent source, so the drawing must not call it one.
-            tail = (
-                " (not established: adapter-derived, string incomplete)."
-                if rt["closure_residual_m"].basis == "adapter"
-                else " (source-flagged)."
-            )
+            tail = {
+                "adapter": " (not established: adapter-derived, string incomplete).",
+                "assumed": " (assumed).",
+                "derived": " (derived).",
+            }.get(rt["closure_residual_m"].basis, " (source-flagged).")
             closure += (
                 [_txt("; residual ")]
                 + self._ref("closure_residual_m", 2, " m", signed=True)
@@ -1917,7 +1912,7 @@ class _Renderer:
                 ("n/a", {"class": "na", "data-field": f"reference_totals.{key}.value"})
             ]
         spans = _num(rv.value, f"reference_totals.{key}.value", "m", dec, signed=signed)
-        if rv.value == NOT_FOUND:
+        if rv.value in (None, NOT_FOUND):
             return spans
         return self._inline_dd(spans + [_txt(suffix)])
 
