@@ -30,6 +30,12 @@ grid, the hourly match is 62.5 % and 10 t CO2e are avoided at an assumed
 direct sums overflowed; it is now taken in log space there, and a value above
 the largest float is refused.
 
+Revision G reviews `energy_tech_screen` on a synthetic plant at a zero cost
+of capital: CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed
+O&M, 3 USD/MWh variable and 7.5 x 4 = 30 USD/MWh fuel give 53.000 USD/MWh;
+the capacity-factor and WACC rows span 43.000 to 73.000 USD/MWh. No code
+changed.
+
 Rebuild from the repository root:
 
 ```sh
