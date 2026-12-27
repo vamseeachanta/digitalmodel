@@ -240,3 +240,20 @@ def test_cannot_bypass_csv_check_by_removing_the_read(tmp_path):
     path.write_text(json.dumps(reread), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_hosts(target)
+
+
+def test_design_article_concept_dimensions_are_recorded_not_held(hosts):
+    # Offshore, 1 Nov 2006, 'PRD12,000 characteristics' table (article image
+    # th_0611off_64.png): length perpendiculars 145.0 m, breadth 29.0 m,
+    # depth 13.3 m, design draught 8.25 m. These describe the 2006 design
+    # concept; the rig's CSV line 1200 gives LOA 187.45 m and beam 39.01 m,
+    # so the concept draught cannot stand in for the rig's operating draft.
+    row = hosts[DRILLSHIP]
+    note = row["reread"]["note"]
+    assert "no principal dimensions" not in note
+    for value in ("145.0 m", "29.0 m", "13.3 m", "8.25 m"):
+        assert value in note
+    assert row["principal_dimensions"]["draft_m"] is None
+    readme = (DATA / "README.md").read_text(encoding="utf-8")
+    assert "gives no principal dimensions" not in readme
+    assert "8.25 m" in readme

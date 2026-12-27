@@ -296,7 +296,7 @@
         }
       },
       "in_source_not_held": {},
-      "note": "RIG_DESIGN and DRAFT_M are blank. The PRD12000 class link is assumed. Operating draft is not established. The Offshore design article describes the moonpool and supplies no principal dimensions."
+      "note": "RIG_DESIGN and DRAFT_M are blank. The PRD12000 class link is assumed. Operating draft is not established. The Offshore design article (1 Nov 2006) gives, in its 'PRD12,000 characteristics' table image, the design concept's length perpendiculars 145.0 m, breadth 29.0 m, depth 13.3 m and design draught 8.25 m. These concept values do not match this rig's LOA 187.45 m and beam 39.01 m, so none is held and the concept draught does not stand in for operating draft."
     }
   },
   "not_reread": {}

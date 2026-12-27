@@ -47,9 +47,12 @@ The PRD12000 class link is **assumed** because `RIG_DESIGN` is blank.
 Operating draft is **not established**. The CSV has no `DRAFT_M` value and
 the [former draft source](https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/offshore_assets/curated/drilling_rigs.csv.md)
 no longer supplies public data. The [public source review](https://github.com/vamseeachanta/digitalmodel/issues/7304#issuecomment-8096397666)
-reports that the Offshore article (1 Nov 2006, moonpool description) covers
-the design but gives no principal dimensions. Its water depth rating cannot
-stand in for operating draft.
+cites the Offshore article (1 Nov 2006, moonpool description) for the
+design. Its "PRD12,000 characteristics" table image gives the 2006 design
+concept's length perpendiculars 145.0 m, breadth 29.0 m, depth 13.3 m and
+design draught 8.25 m. These do not match this rig's LOA 187.45 m and beam
+39.01 m, so none is held, and the concept draught does not stand in for
+operating draft. Nor does the article's water depth rating.
 
 `expand_cases` requires a known positive operating draft and water depth
 strictly greater than draft. It rejects both this drillship and Terra Nova
