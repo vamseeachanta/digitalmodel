@@ -50,6 +50,10 @@ class FlawApplicabilityError(ValueError):
     """Flaw dimensions outside the solution's code limits (#3279 A72)."""
 
 
+class _WallReached(FlawApplicabilityError):
+    """The part-wall solution ends here, even if earlier depths fit."""
+
+
 def _not_assessed(stage, flaw, flaw_length, error):
     """Record of a swept flaw length that is not assessed; no allowable flaw."""
     return {'stage': stage, 'flaw_location': flaw.location,
@@ -341,7 +345,13 @@ class BS7910_2013():
             for a_index in range(0, a_nsteps):
                 a = a_start + a_index * a_step
                 self.flaw.dimensions['a'] = a
-                self.get_flaw_fad_properties()
+                try:
+                    self.get_flaw_fad_properties()
+                except _WallReached:
+                    if a_index == 0:
+                        raise
+                    # No part-wall FAD exists here. Select from earlier rows.
+                    break
                 self.get_K_r_allowable()
                 self.fad_properties_df.loc[len(self.fad_properties_df)] = [
                     self.flaw.geometry, self.flaw.orientation,
@@ -1127,10 +1137,12 @@ class BS7910_2013():
                 self.p = positive('p', self.flaw.dimensions['p'])
                 self.B_dash = 2 * self.a + 2 * self.p
             extent = 2 * self.a + self.p if self.flaw.location == 'embedded' else self.a
-            if extent >= self.B:
-                raise ValueError(f"extent {extent} mm reaches wall thickness {self.B} mm")
         except (ValueError, TypeError) as exc:
             raise FlawApplicabilityError(f"Invalid flaw geometry: {exc}") from exc
+        if extent >= self.B:
+            raise _WallReached(
+                f"Invalid flaw geometry: extent {extent} mm reaches wall thickness {self.B} mm"
+            )
 
     # TODO combine approximate and actual flaw growth functions (get_approximate_flaw_growth_due_to_histograms, get_flaw_growth_due_to_histograms)
     def get_approximate_flaw_growth_due_to_histograms(self, histograms,
@@ -1319,6 +1331,20 @@ class BS7910_2013():
             'flaw_growth', self._flaw_growth_for_flaw_lengths, *args)
         return self.flaw_growth_for_single_flaw_location_df
 
+    def _grow_and_assess(self, counts, midpoints, duration, f_o_s,
+                         bin_unit_per_mpa, bending_factor):
+        """Assess each active bin's starting flaw and the final grown flaw."""
+        for count, midpoint in zip(counts, midpoints, strict=True):
+            number_of_cycles = (count / 2) * duration * f_o_s
+            if number_of_cycles > 0:
+                self.delta_P_m = 0
+                self.delta_P_b = midpoint / bin_unit_per_mpa * bending_factor
+                self.get_flaw_growth_from_one_cycle()
+                self.flaw.dimensions['a'] += self.delta_a_per_cycle_stress * number_of_cycles
+
+        self.get_flaw_fad_properties()
+        self.get_K_r_allowable()
+
     def _flaw_growth_for_flaw_lengths(self, bending_factor, component_index,
                                       f_o_s, histograms, location_item,
                                       flaw_orientation, c_values,
@@ -1384,24 +1410,12 @@ class BS7910_2013():
                         'service_life']['solution_step']
 
                 service_life = service_life + solution_step
-                for histogram_row_index in range(0, len(histograms)):
-                    number_of_cycles = (histograms.iloc[histogram_row_index][
-                        histograms.columns[component_index]] /
-                                        2) * solution_step * f_o_s
-                    if number_of_cycles > 0:
-                        self.delta_P_m = 0
-                        self.delta_P_b = (
-                            midpoints[histogram_row_index]
-                        ) / bin_unit_per_mpa * bending_factor
-                        self.get_flaw_growth_from_one_cycle()
-
-                        delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
-                        self.flaw.dimensions[
-                            'a'] = self.flaw.dimensions['a'] + delta_a_per_bin
-                        self.flaw.dimensions['c'] = self.flaw.dimensions['c']
-
-                self.get_flaw_fad_properties()
-                self.get_K_r_allowable()
+                try:
+                    self._grow_and_assess(
+                        histograms[component_name], midpoints, solution_step, f_o_s,
+                        bin_unit_per_mpa, bending_factor)
+                except _WallReached:
+                    break
 
                 if not (math.isfinite(self.K_r) and
                         math.isfinite(self.K_r_allowable)):
@@ -1582,25 +1596,14 @@ class BS7910_2013():
             for a_index in range(0, a_nsteps):
                 a = a_start + a_index * a_step
                 self.flaw.dimensions['a'] = a
-                for histogram_row_index in range(0, len(histograms)):
-                    number_of_cycles = (histograms.iloc[histogram_row_index][
-                        histograms.columns[component_index]] /
-                                        2) * service_life * f_o_s
-                    if number_of_cycles > 0:
-                        self.delta_P_m = 0
-                        self.delta_P_b = (
-                            midpoints[histogram_row_index]
-                        ) / bin_unit_per_mpa * bending_factor
-                        self.get_flaw_growth_from_one_cycle()
-
-                        delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
-                        self.flaw.dimensions[
-                            'a'] = self.flaw.dimensions['a'] + delta_a_per_bin
-                        self.flaw.dimensions['c'] = self.flaw.dimensions['c']
-
-                # K_r and L_r of the grown flaw, as in the detailed growth loop.
-                self.get_flaw_fad_properties()
-                self.get_K_r_allowable()
+                try:
+                    self._grow_and_assess(
+                        histograms[component_name], midpoints, service_life, f_o_s,
+                        bin_unit_per_mpa, bending_factor)
+                except _WallReached:
+                    if a_index == 0:
+                        raise
+                    break
                 self.approximate_flaw_growth_for_single_flaw_location_and_length_df.loc[
                     len(self.
                         approximate_flaw_growth_for_single_flaw_location_and_length_df

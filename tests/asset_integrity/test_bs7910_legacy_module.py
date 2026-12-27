@@ -7,18 +7,20 @@ range fixes, so the modernisation is behaviour-preserving.  Methods are
 exercised unbound on stubs carrying only the attributes each one reads; the
 class constructor needs external solution tables and is not run here.
 
-Expected values are derived by hand from the algorithm as written, not by
-calling the code.
+The wall-crossing regressions compare against the shorter in-wall grids
+and the geometric limit. Other worked values are derived by hand.
 """
 
 from __future__ import annotations
 
 import logging
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+import yaml
 
 from digitalmodel.asset_integrity.common.BS7910_critical_flaw_limits import (
     AttributeDict,
@@ -276,6 +278,101 @@ def test_each_angle_uses_the_full_depth_grid(pipe, angles):
     pipe.iterate_flaw_length_for_unstable_limits_for_single_c_value(7, 1, 1, 8)
     # At 0 degrees Kr = 0.8708 < 0.9307 at 3 mm and 1.1306 > 0.9270 at 4 mm.
     assert pipe.critical_allowable_flaw_df.set_index("theta").flaw_depth.to_dict() == {0: 3, 90: 1}
+
+
+@pytest.fixture
+def embedded():
+    """Default fracture_mechanics.yml pipe without external workbooks."""
+    path = Path(__file__).parent / "test_data" / "fracture_mechanics.yml"
+    cfg = AttributeDict(yaml.safe_load(path.read_text(encoding="utf-8")))
+    geometry = cfg.Outer_Pipe["Geometry"]
+    od = geometry["Nominal_OD"]
+    cfg.pipe_properties = {"geometry": dict(Nominal_OD=od, Nominal_ID=od - 2 * geometry["Design_WT"])}
+    cfg.default["settings"]["stress_intensity_factor_solution"] = "constant_values"
+    cfg.loading["histograms"]["from_xlsx"][0]["component_index"] = [1]
+    solver = BS7910_2013.__new__(BS7910_2013)
+    solver.cfg = cfg
+    solver.flaw = AttributeDict(cfg.flaw)
+    solver.flaw.update(location="embedded", orientation="circumferential")
+    solver.init_assign_key_properties()
+    return solver
+
+
+def test_embedded_limit_grid_stops_at_wall(embedded):
+    # p + 2a < B gives a < (25.4 - 1) / 2 = 12.2 mm. At c = 5 the
+    # wall governs. The other three FAD limits are from the 12 mm grid.
+    embedded.iterate_flaw_length_for_unstable_limits()
+    depths = embedded.critical_allowable_flaw_df.set_index("flaw_length").flaw_depth
+    assert depths.to_dict() == pytest.approx({5: 12.1, 20: 7.2, 100: 3.9, 200: 3.5})
+    assert embedded.not_assessed_flaws == []
+
+
+@pytest.mark.parametrize("start, expected", [(9, 9), (10, None)])
+def test_surface_limit_at_wall(pipe, start, expected):
+    pipe.flaw.location = "external_surface"
+    pipe.cfg.default["settings"].update(
+        orientation_array=["circumferential"], c_array=[10], a_array=dict(start=start, end=12, step=1)
+    )
+    if expected is None:
+        with pytest.raises(ValueError, match="reaches wall thickness"):
+            pipe.iterate_flaw_length_for_unstable_limits()
+    else:
+        pipe.iterate_flaw_length_for_unstable_limits()
+        assert pipe.critical_allowable_flaw_df.flaw_depth.tolist() == [expected]
+
+
+@pytest.mark.parametrize("end", [9, 10])
+def test_grown_depth_reaching_wall_preserves_life_results(embedded, end):
+    settings = embedded.cfg.default["settings"]
+    settings["c_array"] = [20]
+    settings["a_array"]["end"] = end
+    # Synthetic 100 MPa midpoint. At 10 mm the five-year extent exceeds
+    # 25.4 mm. Both grids must retain the 9 mm grid's life selections.
+    histogram = pd.DataFrame({"bins": [0, 200000], "A": [4000, 0]})
+    args = (1, 1, settings["factor_of_safety"], histogram, "embedded")
+    embedded.approximate_flaw_growth_df = (
+        embedded.get_approximate_flaw_growth_solution_for_single_flaw_location(
+            *args, 5, "circumferential"
+        )
+    )
+    embedded.flaw_growth_df = embedded.get_flaw_growth_for_single_flaw_location(
+        *args, "circumferential"
+    )
+    embedded.get_initial_allowable_flaw_for_life(histogram)
+    depths = embedded.initial_allowable_flaw_df.set_index("service_life").final_flaw_depth
+    assert depths.to_dict() == pytest.approx({2: 6.414369, 5: 5.395564}, abs=1e-6)
+
+
+def test_smallest_grown_depth_reaches_wall(embedded):
+    settings = embedded.cfg.default["settings"]
+    settings["c_array"] = [20]
+    settings["a_array"]["start"] = 10
+    histogram = pd.DataFrame({"bins": [0, 200000], "A": [4000, 0]})
+    # At a = 10 mm, 30,000 cycles add 30,000 * 8.289e-5 = 2.487 mm.
+    with pytest.raises(ValueError, match="reaches wall thickness"):
+        embedded.get_approximate_flaw_growth_solution_for_single_flaw_location(
+            1, 1, 3, histogram, "embedded", 5, "circumferential"
+        )
+
+
+def test_detailed_growth_stops_between_bins_at_wall(embedded):
+    embedded.cfg.default["settings"]["c_array"] = [20]
+    embedded.cfg.default["settings"]["service_life"]["solution_step"] = 1
+    embedded.cfg.loading["primary_membrane_stress"]["value"] = 0
+    embedded.cfg.loading["secondary_membrane_stress"]["stress_to_yield"]["circumferential"] = 0
+    embedded.approximate_flaw_growth_df = pd.DataFrame(
+        [["A", "embedded", "circumferential", 20, 8]],
+        columns="component flaw_location flaw_orientation initial_flaw_length initial_flaw_depth".split(),
+    )
+    # Seed = 0.75 * 8 = 6 mm. The first bin in year two grows the flaw
+    # beyond 12.2 mm before the next nonzero bin can be evaluated.
+    histogram = pd.DataFrame({"bins": [0, 200000], "A": [40000, 2]})
+    rows = embedded.get_flaw_growth_for_single_flaw_location(
+        1, 1, 3, histogram, "embedded", "circumferential"
+    )
+    assert rows.service_life.tolist() == [0, 1]
+    assert rows.final_flaw_depth.tolist() == pytest.approx([6, 9.47454])
+    assert rows.attrs["not_assessed"] == []
 
 
 def test_decimal_depth_grid_includes_last_point(pipe):
