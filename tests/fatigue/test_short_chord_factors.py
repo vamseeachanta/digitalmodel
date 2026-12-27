@@ -188,6 +188,17 @@ def test_short_chord_results_qualify_edition():
     ):
         assert "DNV-RP-C203 (October 2011) App. B Table B-1" in result.method
         assert "2021" in result.method and "assumed" in result.method
+        # #4068 round 2: the October 2011 equation attribution itself is not
+        # re-verified against the edition text, so it is marked assumed too.
+        assert "October 2011 equation attribution assumed" in result.method
+
+
+def test_opb_small_brace_method_marks_2011_attribution_assumed():
+    result = scf.efthymiou_ty_opb(
+        scf.TubularJointGeometry(D=1000, T=50, d=300, t=15)
+    )
+    assert "October 2011 equation attribution assumed" in result.method
+    assert "2021 equivalence assumed" in result.method
 
 
 def test_general_fixity_half_equals_pinned():

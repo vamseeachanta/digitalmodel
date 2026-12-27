@@ -126,8 +126,12 @@ class SCFResult(BaseModel):
 # Efthymiou SCF equations — T/Y joints
 # ---------------------------------------------------------------------------
 
+# The October 2011 edition and its Appendix B are confirmed; the exact
+# equations and F1/F2/F3 were not re-checked against that edition's text,
+# so the equation attribution is marked assumed (#4068).
 _TY_SOURCE = (
     "DNV-RP-C203 (October 2011) App. B Table B-1, "
+    "October 2011 equation attribution assumed, "
     "2021 equivalence assumed"
 )
 
@@ -149,7 +153,8 @@ def _require_factor_inputs(
 def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
     """Efthymiou short-chord correction factor F1 (axial saddle terms).
 
-    DNV-RP-C203 (October 2011) Appendix B, Table B-1. The 2021 match is assumed.
+    Attributed to DNV-RP-C203 (October 2011) Appendix B, Table B-1; the
+    equation match to that edition and to 2021 is assumed (not re-checked).
     For short chords (``alpha < 12``) the brace-**axial** *saddle* SCFs — chord
     saddle (Eqn. 1) and brace saddle (Eqn. 3) — are reduced by F1 for
     **fixed chord ends**::
@@ -180,8 +185,9 @@ def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
 def short_chord_factor_f2(beta: float, gamma: float, alpha: float) -> float:
     """Axial saddle F2 for general/pinned chord-end fixity.
 
-    DNV-RP-C203 (October 2011) Appendix B, Table B-1, axial load, general
-    fixity. The 2021 match is assumed. The short-chord factor is::
+    Attributed to DNV-RP-C203 (October 2011) Appendix B, Table B-1, axial
+    load, general fixity; the equation match to that edition and to 2021 is
+    assumed (not re-checked). The short-chord factor is::
 
         F2 = 1 - (1.43*beta - 0.97*beta^2 - 0.03) * gamma^0.04
                  * exp(-0.71 * gamma^(-1.38) * alpha^2.5)
@@ -200,8 +206,9 @@ def short_chord_factor_f2(beta: float, gamma: float, alpha: float) -> float:
 def short_chord_factor_f3(beta: float, gamma: float, alpha: float) -> float:
     """OPB saddle short-chord factor F3.
 
-    DNV-RP-C203 (October 2011) Appendix B, Table B-1, out-of-plane bending.
-    The 2021 match is assumed. The short-chord factor is::
+    Attributed to DNV-RP-C203 (October 2011) Appendix B, Table B-1,
+    out-of-plane bending; the equation match to that edition and to 2021 is
+    assumed (not re-checked). The short-chord factor is::
 
         F3 = 1 - 0.55*beta^1.8 * gamma^0.16
                  * exp(-0.49 * gamma^(-0.89) * alpha^1.8)
@@ -345,7 +352,8 @@ def efthymiou_ty_axial(
 
     General fixity (``chord_ends="general"``, ``fixity=C``, ``0.5 <= C <=
     1.0``, typically 0.7), DNV-RP-C203 (October 2011) App. B Table B-1,
-    Eqns 5, 6a, (3) and 7a, checked against the public October 2011 text::
+    Eqns 5, 6a, (3) and 7a, as recorded from the October 2011 text (match
+    to that edition assumed, not re-checked)::
 
         chord saddle = [Eqn 1 + C1 (0.8 alpha - 6) tau beta^2
                         (1 - beta^2)^0.5 sin^2(2 theta)] * F2      (5)
@@ -439,8 +447,8 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     4 ≤ α ≤ 40, 20° ≤ θ ≤ 90°. Non-finite or non-positive dimensions, a
     negative ``L`` and values outside the range raise ``ValueError`` naming
     the input; a non-real value assigned after construction raises
-    ``TypeError`` (#6778). The model itself turns ``True`` into 1.0, which
-    then fails the box. Eqns 8-9 do not use α, but α is still checked.
+    ``TypeError`` (#6778). Booleans and numeric text are refused when the
+    geometry is built. Eqns 8-9 do not use α, but α is still checked.
 
     Worked case: D 1000, T 50, d 500, t 25 mm, theta 90 deg gives chord
     1.838 and brace 2.249 (``tests/fatigue/test_scf_library.py``).

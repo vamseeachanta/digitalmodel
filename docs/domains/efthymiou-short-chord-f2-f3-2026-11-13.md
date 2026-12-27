@@ -9,10 +9,13 @@ The OPB brace saddle governs at 2.119 in the small-brace example below.
 The general-fixity chord crown governs at 3.823 in the oblique example.
 Both SCFs are dimensionless. Neither is a fatigue acceptance check.
 
-The equation basis is DNV-RP-C203 (October 2011), Appendix B, Table B-1,
-as recorded in [#5761](https://github.com/vamseeachanta/digitalmodel/pull/5761)
+The equations are attributed to DNV-RP-C203 (October 2011), Appendix B,
+Table B-1, as recorded in [#5761](https://github.com/vamseeachanta/digitalmodel/pull/5761)
 and [#6780](https://github.com/vamseeachanta/digitalmodel/pull/6780).
-Agreement with the 2021 amendment is **assumed**. A direct comparison
+That edition and its Appendix B exist (DNV archive), but the exact equations
+and F1/F2/F3 were not re-checked against its text, so the October 2011
+equation attribution is **assumed**. Every T/Y result `method` says so.
+Agreement with the 2021 amendment is also **assumed**. A direct comparison
 of Eqns 5, 6a, 7a, 10 and 11 and factors F2 and F3 with that amendment
 is **not established**. The public record supports the arithmetic checks
 below. It provides no independent 2021 benchmark.
@@ -83,6 +86,7 @@ source-verified here and is not introduced as a calculation or a golden.
 | 8 | 2026-11-15 | The revision 7 date was corrected to match its commit date in UTC; calculation and test evidence are unchanged. |
 | 9 | 2026-12-24 | OPB brace-saddle values replace the superseded Table 3 brace column; general fixity and input refusals are recorded (#4068). |
 | 10 | 2026-12-26 | Added governing Eqn 11 and 6a checks, input limits and the 2021 evidence gap (#4068). |
+| 11 | 2026-12-26 | Marked the October 2011 equation attribution as assumed (#4068). |
 
 Table 1a. Validation-record revisions.
 
@@ -280,9 +284,9 @@ implements Eqns 5, 6a and 7a with `C1 = 2(C - 0.5)`, `C2 = C/2` and
 C = 1.0. At C = 1.0 the brace crown (Eqn 7a, 2.53777) governs the brace.
 C = 0.5 reproduces the pinned path.
 
-Source status: the equation forms match the record of the check against
-the public October 2011 edition of DNV-RP-C203, App. B, Table B-1. The source
-was not re-opened for revision 9; the publisher host was unreachable from
+Source status (assumed): the equation forms match an earlier record of a
+check against the October 2011 edition of DNV-RP-C203, App. B, Table B-1.
+That record could not be inspected and the source was not re-opened; the publisher host was unreachable from
 the build environment. The goldens above are independent evaluations of
 those recorded forms, not a fresh source check.
 
