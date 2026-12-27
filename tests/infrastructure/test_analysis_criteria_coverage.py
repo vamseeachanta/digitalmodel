@@ -378,3 +378,33 @@ def test_openfoam_grid_convergence_is_read_with_no_row(register):
     module = "src/digitalmodel/solvers/openfoam/grid_convergence.py"
     assert module in enumerated_roots(register)
     assert module not in {row["module"] for row in register["rows"]}
+
+
+def test_openfoam_force_cycle_average_is_a_gap_row(register):
+    """force_cycle_average.py's settling agreement is a local relative error (part of #6960)."""
+    module = "src/digitalmodel/solvers/openfoam/force_cycle_average.py"
+    assert module in enumerated_roots(register)
+    row = {row["module"]: row for row in register["rows"]}[module]
+    assert row["class"] == "gap" and row["follow_up"] == 9030, row
+    line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+    assert "agreement <= 2.0" in line, line
+
+
+OPENFOAM_READ_NO_ROW = {
+    "src/digitalmodel/solvers/openfoam/domain_builder.py": "geo_depth = abs(bb_min[2])",
+    "src/digitalmodel/solvers/openfoam/hull_placement.py": "if short_lo <= tol and short_hi <= tol:",
+    "src/digitalmodel/solvers/openfoam/partial_fill.py": "adjusted = abs(snapped_level - fill_level) > 1e-9",
+    "src/digitalmodel/solvers/openfoam/results_models.py": "return float(np.max(np.abs(self.total_fx)))",
+}
+
+
+def test_openfoam_modules_read_with_no_row(register):
+    """Four more top-level openfoam modules are read and set no response verdict (part of #6960)."""
+    listed = {row["module"] for row in register["rows"]}
+    header = " ".join(REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+                      .replace("#", "").split())
+    for module, text in OPENFOAM_READ_NO_ROW.items():
+        assert module in enumerated_roots(register), module
+        assert module not in listed, module
+        assert module.rsplit("/", 1)[1] in header, module
+        assert text in (ROOT / module).read_text(encoding="utf-8"), module
