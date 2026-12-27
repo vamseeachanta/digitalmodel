@@ -36,11 +36,36 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from digitalmodel.common.validate import finite  # noqa: E402
 from digitalmodel.lookup import NoNaN, check, lookup, read_csv, save, sweep  # noqa: E402
+
+# YAML 1.1 reads 12:30 as 750 (base 60), 050 as 40 (octal), 0x10 as 16 and
+# 1_000 as 1000. Only plain decimal integers and floats are accepted.
+PLAIN_INT = re.compile(r"[-+]?(?:0|[1-9][0-9]*)")
+PLAIN_FLOAT = re.compile(
+    r"[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"
+    r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)"
+)
 
 
 class ConfigLoader(yaml.SafeLoader):
-    """Refuse ambiguous input before YAML can silently replace keys."""
+    """Refuse ambiguous input before YAML can silently convert or replace it."""
+
+    def _plain(self, node, pattern):
+        if not pattern.fullmatch(node.value):
+            mark = node.start_mark
+            raise ValueError(
+                f"ambiguous YAML number {node.value!r} at line {mark.line + 1},"
+                f" column {mark.column + 1}: write a plain decimal number"
+            )
+
+    def construct_yaml_int(self, node):
+        self._plain(node, PLAIN_INT)
+        return super().construct_yaml_int(node)
+
+    def construct_yaml_float(self, node):
+        self._plain(node, PLAIN_FLOAT)
+        return super().construct_yaml_float(node)
 
     def construct_mapping(self, node, deep=False):
         data = super().construct_mapping(node, deep)
@@ -52,6 +77,12 @@ class ConfigLoader(yaml.SafeLoader):
         if self.check_event(yaml.AliasEvent):
             raise ValueError("YAML aliases are not supported")
         return super().compose_node(parent, index)
+
+
+ConfigLoader.add_constructor("tag:yaml.org,2002:int", ConfigLoader.construct_yaml_int)
+ConfigLoader.add_constructor(
+    "tag:yaml.org,2002:float", ConfigLoader.construct_yaml_float
+)
 
 
 def require_keys(data, expected, label):
@@ -66,13 +97,8 @@ def require_keys(data, expected, label):
 
 
 def number(value, name):
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, Real)
-        or not math.isfinite(value)
-    ):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
+    """Accept a finite real scalar (Python or NumPy); refuse bool, NaN, text, time."""
+    return finite(name, value)
 
 
 def grid_from_config(cfg):

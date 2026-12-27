@@ -1,9 +1,11 @@
 """End-to-end checks against hand cases in tests/contracts/mcp_ported_functions.yaml."""
 
+import datetime
 import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -95,6 +97,15 @@ def test_three_axes_and_independent_midpoint_error(tmp_path):
         ),
         ("nonstructural_seismic_force", "unknown", "contracts"),
         ("sds: 1.0", "sds: !!python/name:builtins.print ''", "constructor"),
+        # YAML 1.1 would silently read these as 750, 36000, 40, 16 and 10.
+        ("h_m: 10", "h_m: 12:30", "ambiguous YAML number '12:30'"),
+        ("h_m: 10", "h_m: 10:00:00", "ambiguous YAML number"),
+        ("min: 50", "min: 050", "ambiguous YAML number '050'"),
+        ("h_m: 10", "h_m: 0x10", "ambiguous YAML number"),
+        ("h_m: 10", "h_m: 1_0", "ambiguous YAML number"),
+        ("sds: 1.0", "sds: 1:0.5", "ambiguous YAML number"),
+        ("sds: 1.0", "sds: 1_0.5", "ambiguous YAML number"),
+        ("h_m: 10", "h_m: 09:30", "h_m"),
     ],
 )
 def test_bad_config_writes_nothing(tmp_path, capsys, old, new, message):
@@ -157,3 +168,49 @@ def test_refuse_unrelated_files(tmp_path):
         builder.main([str(SEISMIC), "--out", str(tmp_path)])
     assert list(tmp_path.iterdir()) == [sentinel]
     assert sentinel.read_bytes() == b"original"
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("0", 0),
+        ("-3", -3),
+        ("+2", 2),
+        ("10", 10),
+        ("1.0", 1.0),
+        (".5", 0.5),
+        ("-1.5e+3", -1500.0),
+        ("2.", 2.0),
+        ("007.5", 7.5),
+    ],
+)
+def test_plain_decimal_numbers_still_load(text, value):
+    loaded = yaml.load(f"x: {text}", Loader=builder.ConfigLoader)["x"]
+    assert loaded == value and type(loaded) is type(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(False),
+        None,
+        float("nan"),
+        np.float32("inf"),
+        1j,
+        np.timedelta64(5, "s"),
+        np.datetime64("2026-01-01"),
+        "10",
+        datetime.date(2026, 1, 1),
+        datetime.timedelta(seconds=5),
+        np.ma.masked,
+    ],
+)
+def test_number_refuses_non_real_values(value):
+    with pytest.raises((TypeError, ValueError), match="h_m"):
+        builder.number(value, "h_m")
+
+
+def test_number_accepts_numpy_scalars():
+    assert builder.number(np.int32(10), "h_m") == 10.0
+    assert builder.number(np.float32(2.5), "h_m") == 2.5
