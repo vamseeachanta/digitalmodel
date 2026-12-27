@@ -5467,6 +5467,7 @@
   "tests/floating_wind/test_tradespace_economics.py": "energy-production",
   "tests/floating_wind/test_tradespace_economics_report_7105.py": "energy-production",
   "tests/floating_wind/test_tradespace_report_7105.py": "energy-production",
+  "tests/floating_wind/test_wave_excitation_all_headings_7307.py": "energy-production",
   "tests/floating_wind/test_worked_example.py": "energy-production",
   "tests/floating_wind/test_workflow.py": "energy-production",
   "tests/geotechnical/__init__.py": "structural",
