@@ -160,6 +160,21 @@ def test_walking_mu_0_5_force_is_capped_at_mu_w_l():
         assert "friction-limited" in r["restraint"]
 
 
+def test_walking_line_reaches_full_restraint_and_is_susceptible_below_the_cap():
+    # 12 K, mu_a 0.5: fully restrained 329 836 N is below the cap
+    # 0.5 * 296.757 * 3000 = 445 136 N, so full restraint is reached
+    # 329 836 / (0.5 * 296.757) = 2 222.94 m from the free end, inside 3 000 m.
+    # It still exceeds the 312 734 N critical force: utilisation 1.054686.
+    (result,) = [evaluate_case(c) for c in _walking(0.5, (12.0,))]
+    assert result["fully_restrained_force_N"] == pytest.approx(329_836, abs=1)
+    assert result["driving_force_N"] == result["fully_restrained_force_N"]
+    assert result["restraint"].startswith("fully restrained")
+    assert result["driving_force_N"] / (0.5 * W_HAND) == pytest.approx(2_222.94, abs=0.01)
+    assert result["critical_force_N"] == pytest.approx(312_734, abs=1)
+    assert result["utilisation"] == pytest.approx(1.054686, abs=1e-6)
+    assert result["susceptible"] is True
+
+
 def test_lateral_buckling_model_stays_fully_restrained():
     (case,) = m01_cases(gravity_m_s2=G, temperature_rises_K=[40.0],
                         internal_pressures_pa=[0.0], axial_frictions=[0.2],

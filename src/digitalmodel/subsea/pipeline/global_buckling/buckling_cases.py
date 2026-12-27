@@ -11,8 +11,10 @@ with the existing engine: the fully restrained effective axial force by
 :func:`effective_driving_force` against the snap-through force of every
 finite mode by :func:`screen_modes`. A spec whose geometry gives the line
 length and both end conditions (``line_length_m``, ``end_a``, ``end_b``) has
-that force capped by :func:`friction_limited_force`: a line with a free end
-cannot be fully restrained (#7468 after-merge read).
+that force capped by :func:`friction_limited_force`. A line with a free end
+reaches the fully restrained force only where the friction length from the
+free end suffices (mu_a * W * L is at least that force); otherwise the cap
+governs (#7468 after-merge read).
 
 Expansion refuses a catalogue whose coefficients differ from the engine's
 ``MODE_CONSTANTS``, so the cases and the engine cannot drift apart.
@@ -363,9 +365,14 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
 
     The driving force is the fully restrained effective axial force, capped
     by :func:`friction_limited_force` when the geometry gives
-    ``line_length_m``, ``end_a`` and ``end_b`` (all three or none). The cap
-    is the largest force anywhere along the line, so a case under it is not
-    susceptible anywhere; the force at a given buckle site may be lower.
+    ``line_length_m``, ``end_a`` and ``end_b`` (all three or none). The
+    driving force is min(fully restrained force, cap); the line is fully
+    restrained over part of its length whenever the cap is at least the fully
+    restrained force. Susceptibility compares this driving force with the
+    critical snap-through force: a case is susceptible when the driving force
+    reaches the critical force, whichever of the two forces set it. The
+    driving force is the largest along the line; the force at a given buckle
+    site may be lower.
 
     Domain: the friction coefficients are finite positive real scalars; the
     pipe, material and load values are checked by :class:`PipeSection` and

@@ -181,8 +181,11 @@ def m01_cases(
     ranges. Each case's geometry carries ``line_length_m``, ``end_a`` and
     ``end_b``, so :func:`buckling_cases.evaluate_case` caps the walking
     model's driving force at mu_a * W * L: anchored at End A and free at
-    End B, that line cannot reach the fully restrained force (#7468
-    after-merge read). The lateral buckling model is anchored at both ends.
+    End B, that line reaches the fully restrained force only when
+    mu_a * W * L is at least that force, i.e. at distance (fully restrained
+    force) / (mu_a * W) from End B, within the line (#7468 after-merge
+    read). Susceptibility compares the capped driving force with the
+    critical force. The lateral buckling model is anchored at both ends.
 
     Domain: ``gravity_m_s2`` as :func:`m01_pipe`. The four ranges are
     one-dimensional, non-empty sequences or arrays of finite real numbers
