@@ -44,7 +44,9 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
            {"revision": "K", "date": "2026-12-19", "change":
             "The workflow summary now carries the upper operability bound, the not-evaluated share, its reason and a status, and each sea-state row carries the reason. The report checks the full key set and refuses bounded results; the example is fully evaluated, so its operability values are unchanged."},
            {"revision": "L", "date": "2026-12-19", "change":
-            "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."}]
+            "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."},
+           {"revision": "M", "date": "2026-12-27", "change":
+            "The response calculation promotes integer amplitudes before squaring and checks spectral samples, occurrence probabilities and peak periods. The example results are unchanged."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
            "src/digitalmodel/hydrodynamics/seakeeping.py",

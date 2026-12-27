@@ -274,7 +274,7 @@ OFFLINE = ["issue-001-hull-roll-screening", "issue-001-sloshing-frequency"]
 @pytest.mark.parametrize("folder", OFFLINE)
 @pytest.mark.parametrize("revision", ["candidate", "pinned"])
 def test_offline_eval_passes(folder, revision, tmp_path):
-    """Candidate regression (this checkout) and historical reproduction (code.commit) both pass."""
+    """Reproduce the publication at its pin and check the current calculation."""
     if revision == "pinned":
         record = tmp_path / "replayed.json"
         out = subprocess.run(
@@ -289,6 +289,24 @@ def test_offline_eval_passes(folder, revision, tmp_path):
         assert replayed["context"]["sha256"] == original["context"]["sha256"]
         adapter_digest = _kit().sha256_text(EVALS / "replay_pinned.py")
         assert replayed["context"]["replay_adapter_sha256"] == adapter_digest
+    elif folder == "issue-001-hull-roll-screening":
+        # The newsletter predates the common forcing correction. Preserve
+        # every published comparator and check exactly which values changed.
+        record = tmp_path / "candidate.json"
+        out = _run(folder, "--revision", revision, "--out", str(record))
+        result = json.loads(record.read_bytes())
+        assert out.returncode == 1 and result["grade"] == "FAIL" and not result["errors"]
+        corrected = {
+            f"reduction_18s_{damping}pct_alpha{alpha:03d}": value
+            for damping, values in [(2, [26.8, 49.3, 63.6, 67.5, 68.4]),
+                                    (5, [11.8, 25.7, 40.7, 47.9, 50.5])]
+            for alpha, value in zip([2, 5, 10, 15, 20], values)
+        }
+        rows = result["results"]
+        assert len(rows) == 15
+        assert {r["id"]: r["got"] for r in rows if r["status"] == "MISMATCH"} == corrected
+        assert sum(r["status"] == "MATCH" for r in rows) == 5
+        return
     else:
         out = _run(folder, "--revision", revision)
     assert out.returncode == 0 and "GRADE: PASS" in out.stdout, out.stdout + out.stderr

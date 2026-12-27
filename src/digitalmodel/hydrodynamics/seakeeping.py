@@ -40,14 +40,14 @@ SPECTRUM_STEP_PER_PEAK = 0.01
 def _rao_values(values) -> np.ndarray:
     """Preserve phase and promote integer samples before taking powers."""
     if not np.iscomplexobj(values):
-        return validate.finite_values("rao_amplitudes", values)
+        return validate.finite_values("rao_amplitudes for response moment", values)
     if np.ma.is_masked(values) or (not hasattr(values, "dtype") and any(
         isinstance(x, (bool, np.bool_)) for x in np.asarray(values, dtype=object).flat
     )):
         raise ValueError("RAO samples must be numeric and unmasked")
     samples = np.asarray(values, dtype=complex)
     if not np.all(np.isfinite(samples)):
-        raise ValueError("rao_amplitudes must be finite")
+        raise ValueError("rao_amplitudes for response moment must be finite")
     return samples
 
 

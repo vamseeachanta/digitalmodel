@@ -58,5 +58,10 @@
     "revision": "L",
     "date": "2026-12-19",
     "change": "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."
+  },
+  {
+    "revision": "M",
+    "date": "2026-12-27",
+    "change": "The response calculation promotes integer amplitudes before squaring and checks spectral samples, occurrence probabilities and peak periods. The example results are unchanged."
   }
 ]
