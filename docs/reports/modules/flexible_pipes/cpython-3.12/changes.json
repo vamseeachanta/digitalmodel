@@ -13,5 +13,10 @@
     "revision": "C",
     "date": "2026-12-22",
     "change": "Rebuilt on the current main branch: source digests refreshed and the report directory retained by the module-report ignore rules; calculated values are unchanged."
+  },
+  {
+    "revision": "D",
+    "date": "2026-12-27",
+    "change": "Tensile wire mass and metallic stiffness now include helical projection. The full-wall example is unchanged."
   }
 ]

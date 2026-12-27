@@ -19,7 +19,7 @@ mooring:
   anchor_holding_capacity: 6500.0
   material: chain_r3_102
   line_length: 650.0
-  pretension: 200.0
+  pretension: 0.0  # derived from the specified geometry
 
 environment:
   wave_hs: 3.0

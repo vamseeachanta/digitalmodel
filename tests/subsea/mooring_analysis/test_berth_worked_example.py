@@ -65,14 +65,14 @@ def test_steepest_line_by_hand(res):
     # Aft breast chock (-88, 15.5, 18.7) above keel, ballast draft 6.0 m with 0.5 deg trim by the stern, to the
     # aft barge bitt at (-95, 36), 2.0 m above the water (2.5 m draft, bitt 4.5 m above keel).
     s, c = math.sin(math.radians(0.5)), math.cos(math.radians(0.5))
-    x = c * -88.0 - s * 12.7
-    z = s * -88.0 + c * 12.7
+    x = c * -88.0 - s * 18.7
+    z = s * -88.0 + c * 18.7 - 6
     plan = math.hypot(-95.0 - x, 36.0 - 15.5)
     angle = math.degrees(math.atan2(z - 2.0, plan))
     g = res["governing_angle"]
     assert g.name == "Aft breast"
     assert g.vertical_angle_deg == pytest.approx(angle, abs=1e-9)
-    assert angle == pytest.approx(24.66, abs=0.005)
+    assert angle == pytest.approx(24.68, abs=0.005)
     # The chock schematic gives the same angle from drop and plan length.
     assert res["lead"].vertical_angle_deg == pytest.approx(angle, abs=1e-9)
 
@@ -110,18 +110,20 @@ def test_pretension_balanced_in_range_and_ship_in_equilibrium(res, rope, case):
 def test_key_results(res):
     pp = _case(res, "PP/PET 80 t", "ballast, MHWS")
     hm = _case(res, "HMPE 80 t + tail", "ballast, MHWS")
-    assert pp.balance.load.toward_berth_kn == pytest.approx(330.3, abs=0.1)
+    assert pp.balance.load.toward_berth_kn == pytest.approx(326.6, abs=0.1)
     worst = max(pp.checks, key=lambda k: k.line_utilisation)
     assert worst.name == "Forward breast"
-    assert worst.line_utilisation == pytest.approx(0.784, abs=0.002)
-    # Utilisation is tension over 0.50 x 784.5 kN; brake holding load 0.60 x 640 = 384 kN.
-    assert worst.line_utilisation == pytest.approx(worst.tension_kn / (0.5 * 80 * 9.80665), rel=1e-12)
+    assert worst.line_utilisation == pytest.approx(0.965, abs=0.002)
+    # Utilisation is tension over 0.50 x 640 kN; brake holding load 0.60 x 640 = 384 kN.
+    assert worst.line_utilisation == pytest.approx(worst.tension_kn / (0.5 * 640), rel=1e-12)
     assert worst.brake_utilisation == pytest.approx(worst.tension_kn / 384.0, rel=1e-12)
-    assert all(k.passes for c in res["cases"] for k in c.checks)
-    assert pp.static.sway_m == pytest.approx(-3.91, abs=0.02)
-    assert hm.static.sway_m == pytest.approx(-1.61, abs=0.02)
+    assert [(c.rope, c.case, k.name) for c in res["cases"] for k in c.checks if not k.passes] == [
+        ("HMPE 80 t + tail", "ballast, MHWS", "Forward breast")
+    ]
+    assert pp.static.sway_m == pytest.approx(-3.93, abs=0.02)
+    assert hm.static.sway_m == pytest.approx(-1.62, abs=0.02)
     # The stiffer rope moves the ship less but carries the same order of peak tension.
-    assert max(k.line_utilisation for k in hm.checks) == pytest.approx(0.818, abs=0.002)
+    assert max(k.line_utilisation for k in hm.checks) == pytest.approx(1.008, abs=0.002)
 
 
 def test_highest_utilisation_over_all_cases_is_the_headline(ex, res):
@@ -130,7 +132,7 @@ def test_highest_utilisation_over_all_cases_is_the_headline(ex, res):
     assert len(res["cases"]) == 4
     top = max(every)
     assert top[1:] == ("Forward breast", "HMPE 80 t + tail", "ballast, MHWS")
-    assert top[0] == pytest.approx(0.818, abs=0.0005)
+    assert top[0] == pytest.approx(1.008, abs=0.0005)
     case, check = ex.highest_line_utilisation(res)
     assert (check.line_utilisation, check.name, case.rope, case.case) == top
     # The rendered summary and the committed report quote that value, and the docs headline states it.
@@ -188,12 +190,12 @@ def test_report_has_one_summary_page_sign_off_and_appendix(ex, res):
     html = ex.render(res)
     assert html.count('class="summary"') == 1 and html.count('class="appendix"') == 1
     assert "Sign-off" in html and "<svg" in html
-    assert "Every line passes" in html
+    assert "Forward breast (HMPE 80 t + tail, ballast, MHWS, line)" in html
     committed = ex.REPORT.read_text(encoding="utf-8")
-    assert "Every line passes" in committed and "Sign-off" in committed
+    assert "Forward breast (HMPE 80 t + tail, ballast, MHWS, line)" in committed and "Sign-off" in committed
 
 
 def test_docs_page_quotes_the_script_numbers():
     text = DOC.read_text(encoding="utf-8")
-    for number in ("640.0", "1523", "24.66", "0.784", "330.3", "25.28"):
+    for number in ("640.0", "1523", "24.68", "0.965", "326.6", "25.28"):
         assert number in text, number

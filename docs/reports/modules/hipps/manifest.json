@@ -1,28 +1,29 @@
 {
   "artifacts": {
     "README.md": "dcaef15e74fadc11de63c815b9e96d0a7b1d14d7c750aad5c896dcecb4f0b308",
-    "changes.json": "7c521a863e2ece4d9ef2cd684513e40cfddfcd52573ae45cf5f4edfb0b2bc035",
-    "index.html": "884695e47039c6211336f03c2e9b66d1e64d9c0f067755fc08b1420f9cdfcdbe",
-    "results.json": "bcb605b28299d4e370c0d93c2810fc8f46073c1526a6bcc6499254b2015fdc05"
+    "changes.json": "59d0df81506eae10fce476ef066dc0032fd7b94cfa099973c9bcea987beeb5ed",
+    "index.html": "1804c5938e261c3661969bfda3245f5a7b9ef480d3b57431ada2320ee0c0b094",
+    "results.json": "a2dda13503b63cff4ad2bb455952c3a61d78090359cc623362dcb69c76a9a979"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_hipps_module_report.py",
-  "generator_sha256": "a6439c4779a3b664dee6fb2e9d926d62429612745d7006be30d32d3509031a51",
+  "generator_sha256": "5e62749ca16d86a2f916553ddd73219b2cd81e0f5ff1dcea86ced07ede3efb6d",
   "reviewed_source_revision": "4b244f982ac422d329dbbdd56d2213230d9324c9",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/subsea/_validation.py": "ebefe53f9efe4694e2cbaef57fadac17909dba95a72963b94fbc341287fcbf44",
     "src/digitalmodel/subsea/hipps/__init__.py": "c7ac4c8f037c70ff3763ec9dd1ee0fdf071c909cf112ed2991b19c7b6784b5b9",
-    "src/digitalmodel/subsea/hipps/docs/agent-pack.md": "f3d25f935f0aab7a577af8fe39654a9670896ff1f06a34eb90864513bae99e82",
-    "src/digitalmodel/subsea/hipps/overpressure.py": "fa95c5032454439072c04fff5a4d202c74b9b0b87ed05bb89bf38cd055caf861",
-    "src/digitalmodel/subsea/hipps/pressure_surge.py": "e5a9c708ff5dc5dff92ff5108c2ca65718b9ed6edcca38b959c0a682ff1cde6a",
-    "src/digitalmodel/subsea/hipps/sil_analysis.py": "ab385e7887a5174a86f447f08b23974100ccaede87882fa72b0f9e40cdeff731",
-    "src/digitalmodel/subsea/hipps/valve_sizing.py": "26b188df45c920691974c5252efa21cc6b2faaacf6d1489cf801a24727def15b",
+    "src/digitalmodel/subsea/hipps/docs/agent-pack.md": "1a98d32e9f30ea155a6319774995eb06d76d57e5b9ca1b9acac9e5395682c76c",
+    "src/digitalmodel/subsea/hipps/overpressure.py": "fa96dc0a6dcf43362fe1fda0dc124de47c079e5e92a3e76db9ad5d9dcaed5347",
+    "src/digitalmodel/subsea/hipps/pressure_surge.py": "3013fc9e7fa18b0e92bae1f72004eaf8086d79dc47758a421d0bd41d855c270e",
+    "src/digitalmodel/subsea/hipps/sil_analysis.py": "dd9e46869cff731544298f56bdf68dfe4eb4093a238cb023a9bbc9c8a70a8f4c",
+    "src/digitalmodel/subsea/hipps/valve_sizing.py": "89e5d5254f865741d04612f61ff2c9ad00682680b76dfb038826ba1826a22b4c",
     "tests/reporting/test_hipps_module_report.py": "8371d162c6c8768f565a2c73175ec774c19df82cf6f1ebba19e0cb0ed274498d",
-    "tests/subsea/hipps/test_agent_pack_examples.py": "788da1fb991465a40b1c7578a1e0aefd2ff00882c5c602a6d565a652decfd258",
-    "tests/subsea/hipps/test_flow_hydraulics.py": "6f88bdebe1bba85ac36d64b0cbd3c1663d76edaca332469e7bace7461b0f3464",
+    "tests/subsea/hipps/test_agent_pack_examples.py": "03e13ee3b10338fd8278d3b93df0718f28a21008891f47bd856b6955c62adbcf",
+    "tests/subsea/hipps/test_flow_hydraulics.py": "1d44ec82134d105b9d86aa3c3478e4c4aa0d84e87c71d55e5863acc99deec88f",
     "tests/subsea/hipps/test_review_fixes_3340.py": "3d48e696af2fbf7bfa8c4d4239d03d020cbe8cb11216ad148b4ff2282f9c3c6b"
   }
 }

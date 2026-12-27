@@ -498,7 +498,8 @@ def berth_line_meg4(inputs: Mapping[str, Any]) -> CodeRun:
     from digitalmodel.subsea.mooring_analysis.berth_limits import MEG4_EXAMPLE_LIMITS, line_working_limit_kn
 
     fraction = MEG4_EXAMPLE_LIMITS[f"line_fraction_{inputs['material']}"]
-    allowed = line_working_limit_kn(inputs["line_mbl_kn"], fraction)
+    allowed = line_working_limit_kn(inputs["line_mbl_kn"], fraction,
+                                    ship_design_mbl_kn=inputs["ship_design_mbl_kn"])
     brake = MEG4_EXAMPLE_LIMITS["brake_fraction_of_ship_mbl"]
     hold = _brake_hold_kn(inputs, brake)
     notes = [

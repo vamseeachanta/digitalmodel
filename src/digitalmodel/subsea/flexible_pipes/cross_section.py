@@ -40,9 +40,9 @@ contribution is
 and the bending contribution of a thin armour cylinder of mean radius ``R``
 treated as a smeared shell of equivalent wall area ``A_metallic`` is
 
-    EI_layer = E * A_metallic * R^2 / 2 * cos(alpha)                (3)
+    EI_layer = E * A_metallic * R^2 / 2 * cos^3(alpha)              (3)
 
-(the ``cos(alpha)`` accounts for the helical projection; the ``/2`` is the
+(the no-slip projection is the same as in eq. 2; the ``/2`` is the
 mean-of-sin^2 distribution of wires around the circumference).  These are
 *indicative* smeared-property estimates — detailed flexible-pipe analysis
 solves the full layer-interaction problem; equations (2)-(3) give a
@@ -53,8 +53,12 @@ material density ``rho`` (treated as a full cylindrical shell of that wall):
 
     m_layer = rho * pi * D_m * t          [kg/m]                    (4)
 
+For tensile armour with net wire area, use rho * A_metallic / cos(alpha)
+for the wire length per axial metre instead of the full shell.
+
 References
 ----------
+* Wang and Ji (2017), https://html.rhhz.net/jmsa/html/20170210.html
 * API 17B, Recommended Practice for Flexible Pipe.
 * API 17J / ISO 13628-2, Unbonded flexible pipe specification.
 """
@@ -62,9 +66,11 @@ References
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import List, Optional
+
+from digitalmodel.subsea._validation import finite, non_negative, positive
 
 WATER_DENSITY = 1025.0  # kg/m^3, seawater
 GRAVITY = 9.80665       # m/s^2
@@ -102,8 +108,8 @@ class Layer:
         structural layers (pressure / tensile armour, carcass).
     metallic_area : float, optional
         Net metallic cross-sectional area of the layer [m^2] (sum of all
-        wires, eq. 1).  If omitted, the full annular wall area is used
-        (appropriate for solid polymer sheaths, not wound armour).
+        wires, eq. 1). Required for tensile-armour capacity and stiffness.
+        Without it, mass uses a full annular shell.
     lay_angle_deg : float, optional
         Helix lay angle measured from the pipe axis [deg].  0 for an
         axial element, ~90 for a pure hoop element.  Tensile armours are
@@ -119,6 +125,11 @@ class Layer:
     lay_angle_deg: float = 0.0
 
     def __post_init__(self) -> None:
+        angle = finite("lay_angle_deg", self.lay_angle_deg)
+        if abs(angle) > 90 or (self.layer_type == LayerType.TENSILE_ARMOUR and abs(angle) == 90):
+            raise ValueError("lay_angle_deg outside the layer domain")
+        if self.metallic_area is not None:
+            positive("metallic_area", self.metallic_area)
         if self.inner_diameter <= 0:
             raise ValueError("inner_diameter must be positive")
         if self.thickness <= 0:
@@ -146,32 +157,29 @@ class Layer:
     @property
     def structural_area(self) -> float:
         """Metallic area used for stiffness (eq. 1), else annular area."""
+        if self.layer_type == LayerType.TENSILE_ARMOUR and self.metallic_area is None:
+            raise ValueError("tensile armour requires net metallic_area")
         return self.metallic_area if self.metallic_area is not None else self.annular_area
 
     def mass_per_length(self) -> float:
-        """Dry mass per unit length [kg/m] (eq. 4, full-wall shell)."""
+        """Dry mass per unit length [kg/m] (wire length or eq. 4)."""
+        if self.layer_type == LayerType.TENSILE_ARMOUR and self.metallic_area is not None:
+            return self.density * self.metallic_area / math.cos(math.radians(self.lay_angle_deg))
         return self.density * math.pi * self.mean_diameter * self.thickness
 
     def axial_stiffness(self) -> float:
         """EA contribution of this layer [N] (eq. 2)."""
-        if self.youngs_modulus <= 0:
+        if self.youngs_modulus <= 0 or self.layer_type not in (
+            LayerType.CARCASS, LayerType.PRESSURE_ARMOUR, LayerType.TENSILE_ARMOUR
+        ):
             return 0.0
         alpha = math.radians(self.lay_angle_deg)
         return self.youngs_modulus * self.structural_area * math.cos(alpha) ** 3
 
     def bending_stiffness(self) -> float:
         """EI contribution of this layer [N.m^2] (eq. 3)."""
-        if self.youngs_modulus <= 0:
-            return 0.0
-        alpha = math.radians(self.lay_angle_deg)
         radius = self.mean_diameter / 2.0
-        return (
-            self.youngs_modulus
-            * self.structural_area
-            * radius * radius
-            / 2.0
-            * math.cos(alpha)
-        )
+        return self.axial_stiffness() * radius**2 / 2.0
 
 
 @dataclass
@@ -216,12 +224,12 @@ class FlexiblePipeSection:
     def displaced_mass_per_length(self, fluid_density: float = WATER_DENSITY) -> float:
         """Mass of fluid displaced by the pipe outer envelope [kg/m]."""
         ro = self.outer_diameter / 2.0
-        return fluid_density * math.pi * ro * ro
+        return non_negative("fluid_density", fluid_density) * math.pi * ro * ro
 
     def content_mass_per_length(self, content_density: float = 0.0) -> float:
         """Mass of bore contents per unit length [kg/m]."""
         rb = self.bore_diameter / 2.0
-        return content_density * math.pi * rb * rb
+        return non_negative("content_density", content_density) * math.pi * rb * rb
 
     def submerged_weight_per_length(
         self,
@@ -244,7 +252,7 @@ class FlexiblePipeSection:
         return sum(
             layer.structural_area
             for layer in self.layers
-            if layer.layer_type is LayerType.TENSILE_ARMOUR
+            if layer.layer_type == LayerType.TENSILE_ARMOUR
         )
 
     def axial_stiffness(self) -> float:

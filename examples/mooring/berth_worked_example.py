@@ -328,10 +328,10 @@ def _worst(c: CaseResult):
 def render(res: dict) -> str:
     cases = res["cases"]
     fails = [(c, k) for c in cases for k in c.checks if not k.passes]
-    decision = ("Every line passes the OCIMF MEG4 (2018) example limits (50 % of line MBL, brake at 60 % of ship "
+    decision = ("Every line passes the OCIMF MEG4 (2018) example limits (50 % of ship design MBL, brake at 60 % of ship "
                 "design MBL, 25 degree vertical angle) in both ropes and both design cases."
                 if not fails else
-                f"{len(fails)} line checks fail the OCIMF MEG4 (2018) example limits: "
+                f"Failed OCIMF MEG4 (2018) line checks ({len(fails)}) include "
                 + "; ".join(f"{k.name} ({c.rope}, {c.case}, {k.governing})" for c, k in fails) + ".")
     top_case, top = highest_line_utilisation(res)
     rows = []
@@ -353,7 +353,7 @@ def render(res: dict) -> str:
         'dolphins, head, breast and stern lines to two spudded barges. Every input is generic; see the appendix.</p>',
         f'<h2>Decision</h2><p><b>{_e(decision)}</b></p>',
         f'<p class="highest">Highest line utilisation of all cases: {top.line_utilisation:.3f} ({_e(top.name)}, '
-        f'{_e(top_case.rope)}, {_e(top_case.case)}) against 50 % of line MBL.</p>',
+        f'{_e(top_case.rope)}, {_e(top_case.case)}) against 50 % of ship design MBL.</p>',
         f'<p>Lines: {sum(k for *_, k in LINES)} lines of {LINE_MBL_T:.0f} t ({LINE_MBL_KN:.1f} kN) MBL. Ship design '
         f'MBL {mbl:.1f} kN (IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1, side area {SIDE_AREA_M2:.0f} m2, '
         f'ILLUSTRATIVE). Ropes from rope.csv: {_e(pp.label)} ({pp.mbl_kn:.1f} kN) and {_e(hm.label)} '

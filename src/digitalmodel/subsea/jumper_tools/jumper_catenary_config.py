@@ -48,19 +48,18 @@ def calculate_catenary_config(
     This sagging catenary requires downward submerged weight w > 0; buoyant
     sections with negative weight and neutrally buoyant sections are rejected.
     """
-    for name, value in (
-        ("horizontal_tension_n", horizontal_tension_n),
-        ("submerged_weight_n_m", submerged_weight_n_m),
-        ("total_length_m", total_length_m),
-    ):
-        finite_value(name, value, positive=True)
-    finite_value("rise_m", rise_m)
+    horizontal_tension_n = finite_value("horizontal_tension_n", horizontal_tension_n, positive=True)
+    submerged_weight_n_m = finite_value("submerged_weight_n_m", submerged_weight_n_m, positive=True)
+    total_length_m = finite_value("total_length_m", total_length_m, positive=True)
+    rise_m = finite_value("rise_m", rise_m)
     a = horizontal_tension_n / submerged_weight_n_m
     finite_value("catenary parameter", a, positive=True)
     # Catenary Curve (2019), (9)-(10): s²=h*(h+2a). Factoring limits overflow.
     suspended = math.sqrt(rise_m) * math.hypot(
         math.sqrt(rise_m), math.sqrt(a) * math.sqrt(2)
     )
+    if 0 < suspended - total_length_m <= 4 * math.ulp(total_length_m):
+        suspended = total_length_m
     # (10): x=a*asinh(s/a), retaining nearly flat spans without acosh(1+h/a).
     span = a * math.asinh(suspended / a)
     vertical = submerged_weight_n_m * suspended

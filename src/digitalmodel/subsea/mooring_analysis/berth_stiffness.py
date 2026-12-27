@@ -416,6 +416,8 @@ def berth_stiffness(
         raise ValueError("reference must be two finite plan coordinates")
     k = np.zeros((3, 3))
     for ln in lines:
+        if ln.pretension_kn == 0:
+            raise ValueError("bilateral stiffness requires positive pretension on every line")
         u = ln.direction
         up = u[:2]
         n = ln.count

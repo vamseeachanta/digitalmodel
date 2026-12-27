@@ -2,9 +2,9 @@
 
 For each line the table gives the tension, the utilisation of the line and of the winch brake, the vertical
 angle, and the check that governs. Utilisation is demand over limit: 1.0 is exactly at the limit, and a line
-passes when it is at or below 1.0.
+passes when each utilisation is at or below 1.0 and the brake-to-line ratio is strictly below 1.0.
 
-* Line: tension / (fraction x line MBL). The fraction depends on the line material.
+* Line: tension / (fraction x applicable MBL). MEG4 uses ship design MBL, UFC uses line strength.
 * Brake: tension / brake holding load, where the holding load is a fraction of the ship design MBL. The
   brake should render before the line parts, so its holding load must also be below the line MBL:
   ``brake_to_line_ratio`` is reported and must be below 1.0.
@@ -36,6 +36,7 @@ class Limit:
 
     value: float
     source: str
+    uses_ship_design_mbl: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.value, bool) or not math.isfinite(self.value) or self.value <= 0:
@@ -46,8 +47,8 @@ class Limit:
 
 #: Paraphrased MEG4 values, see docs/domains/mooring/berth-pretension.md tables 3 and 4. Check the book first.
 MEG4_EXAMPLE_LIMITS = {
-    "line_fraction_synthetic": Limit(0.50, "OCIMF MEG4 (2018), pp. 97 and 153, working limit of a synthetic line"),
-    "line_fraction_wire": Limit(0.55, "OCIMF MEG4 (2018), p. 97, working limit of a steel wire line"),
+    "line_fraction_synthetic": Limit(0.50, "OCIMF MEG4 (2018), pp. 97 and 153, working limit of a synthetic line", uses_ship_design_mbl=True),
+    "line_fraction_wire": Limit(0.55, "OCIMF MEG4 (2018), p. 97, working limit of a steel wire line", uses_ship_design_mbl=True),
     "brake_fraction_of_ship_mbl": Limit(0.60, "OCIMF MEG4 (2018), 6.3.4.1, p. 157, winch brake holding load"),
     "vertical_angle_deg": Limit(25.0, "OCIMF MEG4 (2018), 3.4.2, vertical angle guideline"),
 }
@@ -72,10 +73,20 @@ PIANC_WG153B_LIMITS = {
 }
 
 
-def line_working_limit_kn(mbl_kn: float, fraction: Limit, strength_factor: Limit | None = None) -> float:
+def line_working_limit_kn(
+    mbl_kn: float, fraction: Limit, strength_factor: Limit | None = None, *,
+    ship_design_mbl_kn: float | None = None,
+) -> float:
     """Highest steady tension a code allows in one line: fraction x MBL, times a strength reduction if given."""
     if isinstance(mbl_kn, bool) or not math.isfinite(mbl_kn) or mbl_kn <= 0:
         raise ValueError("the line MBL must be a finite positive number")
+    if fraction.value > 1 or (strength_factor and strength_factor.value > 1):
+        raise ValueError("working fraction and reduction factor must be in (0, 1]")
+    # OCIMF STS Mooring Load Guide (2022), p. 5.
+    if fraction.uses_ship_design_mbl:
+        if ship_design_mbl_kn is None or not math.isfinite(ship_design_mbl_kn) or ship_design_mbl_kn <= 0:
+            raise ValueError("positive ship_design_mbl_kn required for the working limit")
+        mbl_kn = ship_design_mbl_kn
     return fraction.value * mbl_kn * (strength_factor.value if strength_factor else 1.0)
 
 
@@ -87,6 +98,11 @@ class Limits:
     brake_fraction_of_ship_mbl: Limit | None = None
     ship_design_mbl_kn: Limit | None = None
     vertical_angle_deg: Limit | None = None
+
+    def __post_init__(self) -> None:
+        for fraction in (self.line_fraction_of_mbl, self.brake_fraction_of_ship_mbl):
+            if fraction and fraction.value > 1:
+                raise ValueError("line and brake fractions must be in (0, 1]")
 
 
 @dataclass(frozen=True)
@@ -121,7 +137,10 @@ def check_lines(
         angle = ln.vertical_angle_deg
         line_u = brake_u = ratio = angle_u = None
         if limits.line_fraction_of_mbl:
-            line_u = t / (limits.line_fraction_of_mbl.value * ln.mbl_kn)
+            ship = limits.ship_design_mbl_kn
+            line_u = t / line_working_limit_kn(
+                ln.mbl_kn, limits.line_fraction_of_mbl, ship_design_mbl_kn=ship.value if ship else None
+            )
         if limits.brake_fraction_of_ship_mbl and limits.ship_design_mbl_kn:
             hold = limits.brake_fraction_of_ship_mbl.value * limits.ship_design_mbl_kn.value
             brake_u = t / hold
@@ -137,7 +156,7 @@ def check_lines(
         scored = {k: v for k, v in scored.items() if v is not None}
         if scored:
             governing = max(scored, key=scored.get)
-            passes = all(v <= 1 + _TOL for v in scored.values())
+            passes = all(v <= 1 + _TOL for v in scored.values()) and (ratio is None or ratio < 1)
         else:
             governing, passes = "none: no limit given", None
         out.append(

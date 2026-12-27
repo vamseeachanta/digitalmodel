@@ -27,8 +27,12 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-22",
     "change": "Rebuilt on the current main branch: source digests refreshed and the report directory retained by the module-report ignore rules; calculated values are unchanged.",
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": "Tensile wire mass and metallic stiffness now include helical projection. The full-wall example is unchanged.",
 }]
 SOURCE_PATHS = {
+    "V": ("src/digitalmodel/subsea/_validation.py", "Scalar input validation"),
     "G": (NOTE, "Synthetic inputs, circle geometry and independent hand calculation"),
     "E": (EXAMPLE, "Public build_section interface and explicit fluid densities"),
     "C": ("src/digitalmodel/subsea/flexible_pipes/cross_section.py", "Geometry, full-wall mass and section interfaces"),
@@ -224,7 +228,7 @@ External and bore fluid densities are explicitly supplied; library defaults are 
 <h2 id="s4">4. Method and equation sources</h2>
 <p>Elementary circle geometry is used as the independent basis: r_inner = D_inner / 2; r_outer = r_inner + t;
 A_wall = π(r_outer² − r_inner²); m_layer = ρ A_wall. The diameter factor is definitional [G].</p>
-<p>The production mass expression uses mean diameter: m_layer = ρ π D_mean t. The comparator instead subtracts squared radii.
+<p>For this full-wall case the mass expression uses mean diameter. m_layer = ρ π D_mean t. The comparator instead subtracts squared radii.
 Total dry mass is the sum of layer masses. Displaced mass is external density times the entire outer-envelope circle;
 content mass is bore density times the bore circle [G, C].</p>
 <p>No standard factors or empirical coefficients are adopted. The source register identifies repository methods and the synthetic basis;
@@ -242,8 +246,8 @@ Displayed relative differences use one decimal in scientific notation; decisions
 compares separate builds, resolves local links, and perturbs a returned mass to expose stale rendering [T]. A clean rebuild establishes reproducibility only.</p>
 <h2 id="s7">7. Correctness findings and known limitations</h2>
 <p>No geometry or full-wall mass defect is established by this case. The following interface findings limit broader use and are separate from the arithmetic comparison.</p>
-<ul><li>Layer mass uses the full annular wall even when metallic_area is supplied; structural_area uses the metallic override. Wound-wire mass and void fractions therefore require another basis [C].</li>
-<li>Missing minimum bend radius gives zero curvature utilisation in verify_flexible_pipe, although the result docstring describes an infinite value when absent.
+<ul><li>Tensile armour with supplied wire area uses the helical wire length for mass. Its capacity requires net area. This full-wall example does not qualify wire properties [C].</li>
+<li>Missing minimum bend radius gives zero curvature utilisation in verify_flexible_pipe, with the omitted check identified in the result.
 An omitted check cannot establish bend-radius acceptance [D].</li>
 <li>Non-finite values are not explicitly rejected by the layer input comparisons. The present case supplies finite positive dimensions and densities [C, G].</li></ul>
 <p>The concentric full walls omit interlocked layers, wire helices, gaps, friction, ovalisation and manufacturing tolerances.

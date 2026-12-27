@@ -56,6 +56,9 @@ def extract_formulas(path: str | Path) -> WorkbookExtraction:
             for sheet, values in zip(
                 formulas.worksheets, cached.worksheets, strict=True
             ):
+                # Producers can understate the used range in worksheet metadata.
+                sheet.reset_dimensions()
+                values.reset_dimensions()
                 for row, value_row in zip(
                     sheet.iter_rows(), values.iter_rows(), strict=True
                 ):

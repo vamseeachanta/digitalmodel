@@ -3,5 +3,10 @@
     "change": "Initial module report: code review, a synthetic four-well gathering manifold worked by hand through every public screen, and the catalogue filter. aggregate_flow now refuses a NaN or infinite phase rate and a NaN or infinite header capacity; a NaN rate had returned a NaN header total, and an infinite capacity had read as within capacity for any total.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Mixed gas and liquid capacity checks require a common basis. Transitional flow cannot establish feasibility. Corrected energy and pressure arithmetic.",
+    "date": "2026-12-27",
+    "revision": "B"
   }
 ]

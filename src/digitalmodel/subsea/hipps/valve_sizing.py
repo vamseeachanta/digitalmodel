@@ -81,7 +81,7 @@ def liquid_capacity(
         unit_constant: N1 for the selected coefficient, flow and pressure units.
         piping_factor: Fp, including attached fittings.
         recovery_factor: FLP, including attached fittings.
-        critical_pressure_ratio: FF from a qualified fluid-property basis.
+        critical_pressure_ratio: FF in [0.68, 0.96] for the Fisher liquid correlation.
         vapor_pressure: Absolute vapor pressure in the same pressure units.
 
     Returns:
@@ -101,6 +101,9 @@ def liquid_capacity(
         raise ValueError("forward flow and a liquid inlet are required")
     pressure_head = p_upstream - critical_pressure_ratio * vapor_pressure
     _positive(choked_pressure_drop=pressure_head)
+    # Fisher Control Valve Handbook (2023), §5.8.2. FF = 0.96 - 0.28 sqrt(Pv/Pc).
+    if not 0.68 <= critical_pressure_ratio <= 0.96:
+        raise ValueError("critical_pressure_ratio must be in [0.68, 0.96]")
     # Squared FLP/Fp: Handbook, 6th ed. (2023), §5.8.2, p. 113.
     # Emerson, Control Valve Sourcebook — Oil & Gas (2013), ch. 3, p. 3-5:
     # dp_max = (FLP/Fp)^2 * (p1-FF*pv). Keep the square's exponent separate

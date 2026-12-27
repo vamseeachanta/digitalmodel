@@ -59,15 +59,15 @@
     {
       "analysis_method": "quasi_static",
       "case": "damaged",
-      "load_increase_factor": 1.3333333333333333,
-      "max_tension_kn": 1438.8,
+      "load_increase_factor": 1.0,
+      "max_tension_kn": 1079.1,
       "mbl_kn": 3000.0,
       "n_results": 3,
       "passes": true,
       "required_factor": 1.43,
-      "safety_factor": 2.08507089241,
+      "safety_factor": 2.78009452321,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.4796
+      "utilization": 0.3597
     },
     {
       "analysis_method": "quasi_static",
@@ -85,15 +85,15 @@
     {
       "analysis_method": "quasi_static",
       "case": "damaged",
-      "load_increase_factor": 1.3333333333333333,
-      "max_tension_kn": 1438.8,
+      "load_increase_factor": 1.0,
+      "max_tension_kn": 1079.1,
       "mbl_kn": 1700.0,
       "n_results": 3,
-      "passes": false,
+      "passes": true,
       "required_factor": 1.43,
-      "safety_factor": 1.18154017237,
+      "safety_factor": 1.57538689649,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.846352941176
+      "utilization": 0.634764705882
     }
   ],
   "stiffness": {

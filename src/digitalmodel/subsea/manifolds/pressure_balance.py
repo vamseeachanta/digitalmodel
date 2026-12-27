@@ -41,8 +41,9 @@ differentials in the same unit).  No unit conversion is performed.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
+
+from digitalmodel.subsea._validation import non_negative
 
 
 @dataclass(frozen=True)
@@ -126,18 +127,11 @@ def well_balance(
     WellBalance
         Per-well balance outcome (eqs. 1-3).
     """
-    for name, value in (("p_tree", p_tree), ("p_header", p_header),
-                        ("dp_jumper", dp_jumper), ("dp_choke_max", dp_choke_max)):
-        if value is not None and not math.isfinite(value):
-            raise ValueError(f"{name} must be finite, got {value}")
-    if p_tree < 0:
-        raise ValueError("p_tree must be >= 0")
-    if p_header < 0:
-        raise ValueError("p_header must be >= 0")
-    if dp_jumper < 0:
-        raise ValueError("dp_jumper must be >= 0")
-    if dp_choke_max is not None and dp_choke_max < 0:
-        raise ValueError("dp_choke_max must be >= 0 when provided")
+    p_tree = non_negative("p_tree", p_tree)
+    p_header = non_negative("p_header", p_header)
+    dp_jumper = non_negative("dp_jumper", dp_jumper)
+    if dp_choke_max is not None:
+        dp_choke_max = non_negative("dp_choke_max", dp_choke_max)
 
     p_arrival = p_tree - dp_jumper          # eq. 1
     dp_choke = p_arrival - p_header         # eq. 3
@@ -184,13 +178,10 @@ def manifold_balance(
     results = tuple(
         well_balance(
             well_id=str(w["well_id"]),
-            p_tree=float(w["p_tree"]),
+            p_tree=w["p_tree"],
             p_header=p_header,
-            dp_jumper=float(w.get("dp_jumper", 0.0)),
-            dp_choke_max=(
-                None if w.get("dp_choke_max") is None
-                else float(w["dp_choke_max"])
-            ),
+            dp_jumper=w.get("dp_jumper", 0.0),
+            dp_choke_max=w.get("dp_choke_max"),
         )
         for w in wells
     )

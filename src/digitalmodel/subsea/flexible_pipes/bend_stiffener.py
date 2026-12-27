@@ -51,6 +51,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.subsea._validation import positive
 
 
 @dataclass(frozen=True)
@@ -81,12 +82,9 @@ def developed_min_radius(
     deflection_angle : float
         Imposed end rotation theta [rad] (> 0).
     """
-    if bending_stiffness <= 0:
-        raise ValueError("bending_stiffness must be positive")
-    if effective_tension <= 0:
-        raise ValueError("effective_tension must be positive")
-    if deflection_angle <= 0:
-        raise ValueError("deflection_angle must be positive")
+    bending_stiffness = positive("bending_stiffness", bending_stiffness)
+    effective_tension = positive("effective_tension", effective_tension)
+    deflection_angle = positive("deflection_angle", deflection_angle)
     return math.sqrt(bending_stiffness / effective_tension) / deflection_angle
 
 
@@ -99,12 +97,9 @@ def required_effective_ei(
 
     Equation (2).
     """
-    if target_radius <= 0:
-        raise ValueError("target_radius must be positive")
-    if effective_tension <= 0:
-        raise ValueError("effective_tension must be positive")
-    if deflection_angle <= 0:
-        raise ValueError("deflection_angle must be positive")
+    target_radius = positive("target_radius", target_radius)
+    effective_tension = positive("effective_tension", effective_tension)
+    deflection_angle = positive("deflection_angle", deflection_angle)
     return effective_tension * (deflection_angle * target_radius) ** 2
 
 
@@ -120,8 +115,7 @@ def screen_bend_stiffener(
     the MBR (eq. 2) and the curvature utilisation (eq. 3).  Passes when the
     developed radius is at least the MBR.
     """
-    if minimum_bend_radius <= 0:
-        raise ValueError("minimum_bend_radius must be positive")
+    minimum_bend_radius = positive("minimum_bend_radius", minimum_bend_radius)
     r_min = developed_min_radius(bending_stiffness, effective_tension, deflection_angle)
     ei_req = required_effective_ei(minimum_bend_radius, effective_tension, deflection_angle)
     u_curv = minimum_bend_radius / r_min

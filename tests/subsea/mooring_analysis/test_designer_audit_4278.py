@@ -22,7 +22,7 @@ def designer():
     )
     line = MooringLine(
         line_id="ML1", segments=[segment], fairlead_location=(50, 0, 0),
-        anchor=AnchorProperties("pile", 4000, (200, 0, -100)), pretension=100,
+        anchor=AnchorProperties("pile", 4000, (200, 0, -100)), pretension=0,
     )
     vessel = VesselParticulars("test", length=20, beam=10, draft=5,
                                displacement=1000, windage_area=1025 / 1.225)

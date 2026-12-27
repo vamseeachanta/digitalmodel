@@ -23,6 +23,9 @@ CHANGES = [{
         "NaN or infinite header capacity; a NaN rate had returned a NaN header "
         "total, and an infinite capacity had read as within capacity for any total."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Mixed gas and liquid capacity checks require a common basis. Transitional flow cannot establish feasibility. Corrected energy and pressure arithmetic.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -30,6 +33,7 @@ SOURCES = [
         "design_checks.py", "manifold_catalog.py", "chemical_injection.py",
     )
 ] + [
+    "src/digitalmodel/subsea/_validation.py",
     "src/digitalmodel/subsea/umbilicals/chemical_flow.py",
     "docs/subsea/manifold-chemical-distribution.md",
     "scripts/reports/build_manifolds_module_report.py",
@@ -40,7 +44,7 @@ SOURCES = [
 ]
 INVENTORY = {
     "AggregateResult": ("-", "Header phase rates, liquid and total rate, water cut, GOR and the capacity verdict."),
-    "aggregate_flow": ("Per-well q_oil, q_gas, q_water; optional header capacity; caller units.", "AggregateResult (sums, eqs. 1-5)."),
+    "aggregate_flow": ("Per-well q_oil, q_gas, q_water; optional header capacity. Confirm common_basis for gas and liquid capacity checks using one volumetric unit, pressure and temperature.", "AggregateResult (sums, eqs. 1-5)."),
     "ManifoldBalanceResult": ("-", "Header pressure, per-well results, balanced flag and infeasible count."),
     "WellBalance": ("-", "Arrival pressure, choke differential, feasible, back-pressured and choke over-ranged flags."),
     "manifold_balance": ("Per-well well_id, p_tree, dp_jumper, dp_choke_max; header pressure; caller units.", "ManifoldBalanceResult."),
@@ -159,7 +163,7 @@ def calculate():
     chem_out["hydraulically_feasible"] = chem.hydraulically_feasible
     return {
         "inputs": i,
-        "flow": dataclasses.asdict(aggregate_flow(i["flow_wells"], i["flow_capacity"])),
+        "flow": dataclasses.asdict(aggregate_flow(i["flow_wells"], i["flow_capacity"], common_basis=True)),
         "balance": dataclasses.asdict(manifold_balance(i["balance_wells"], i["p_header"])),
         "mudmat": plain(mudmat_screen(**i["mudmat"])),
         "header_operating": plain(header_screen(**i["header_operating"])),
@@ -252,14 +256,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic four-well gathering manifold of section 3, the header gathers {f['q_oil']:.0f} oil, {f['q_water']:.0f} water and {f['q_gas']:.0f} gas in caller units, a water cut of {f['water_cut']:.6f} and a gas-oil ratio of {f['gor']:.3f}; the summed total {f['q_total']:.0f} is within the supplied capacity {i['flow_capacity']:.0f} [H, S]. At a header pressure of {i['p_header']:.0f}, {b['n_infeasible']} of 4 wells cannot commingle: W1 needs a choke differential of 50 against an authority of 40, and W4 arrives 3 below the header [H, S]. The mudmat bearing utilisation is {m['bearing_utilisation']:.3f} with a settlement of {m['settlement_m'] * 1000:.3f} mm against 50.000 mm; the operating header hoop utilisation is {ho['hoop_utilisation']:.4f} and the shut-in external utilisation {hs['external_utilisation']:.3f}; the largest load-case utilisation is {max(lc['installation_utilisation'], lc['trawl_utilisation'], lc['impact_utilisation']):.3f}; each against the synthetic capacities supplied [H, S]. The third chemical branch has a pressure deficit of {ch['wells'][2]['pressure_deficit_pa'] / 1000:.3f} kPa, so the distribution is not hydraulically feasible [H, S]. All values agree with the closed forms in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed: <code>aggregate_flow</code> accepted a NaN or infinite phase rate and a NaN or infinite header capacity; a NaN rate returned a NaN header total and water cut, and an infinite capacity read as within capacity for any total. Both now raise ValueError. Four findings are recorded in section 8 without a change in method. No clause of API 17P is implemented; every capacity is a caller input.</p>
+<p>For the synthetic four-well gathering manifold of section 3, the header gathers {f['q_oil']:.0f} oil, {f['q_water']:.0f} water and {f['q_gas']:.0f} gas in m³/d at header conditions, a water cut of {f['water_cut']:.6f} and a gas-oil ratio of {f['gor']:.3f}; the summed total {f['q_total']:.0f} is within the supplied capacity {i['flow_capacity']:.0f} [H, S]. At a header pressure of {i['p_header']:.0f}, {b['n_infeasible']} of 4 wells cannot commingle: W1 needs a choke differential of 50 against an authority of 40, and W4 arrives 3 below the header [H, S]. The mudmat bearing utilisation is {m['bearing_utilisation']:.3f} with a settlement of {m['settlement_m'] * 1000:.3f} mm against 50.000 mm; the operating header hoop utilisation is {ho['hoop_utilisation']:.4f} and the shut-in external utilisation {hs['external_utilisation']:.3f}; the largest load-case utilisation is {max(lc['installation_utilisation'], lc['trawl_utilisation'], lc['impact_utilisation']):.3f}; each against the synthetic capacities supplied [H, S]. The third chemical branch has a pressure deficit of {ch['wells'][2]['pressure_deficit_pa'] / 1000:.3f} kPa, so the distribution is not hydraulically feasible [H, S]. All values agree with the closed forms in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>Capacity checks reject nonfinite rates and require a confirmed common volume basis when gas and liquids are combined. Every capacity is a caller input. API 17P qualification is not established.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
 <p>The package <code>{PACKAGE}</code> holds five modules: additive flow gathering, a well-to-header nodal pressure balance, mudmat, header and load-case screens against supplied capacities, an empty source-bearing equipment catalogue, and proportional chemical allocation through a shared umbilical tube [S]. This report covers the public names in the package <code>__all__</code> and one worked manifold that passes through every function. The <a href="../../../subsea/manifold-chemical-distribution.md">chemical distribution worked example</a> documents the chemical sources and an independent two-well case [W]; this report adds a three-well case with a pressure deficit.</p>
 <h2 id="s3">3. Input basis</h2>
-<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a product, a field, a code capacity or a design case. Flow rates and pressures in the gathering and balance functions are in consistent caller units; the structural and chemical functions use SI units.</p>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a product, a field, a code capacity or a design case. Phase rates and capacity are in m³/d at header conditions, and balance pressures share one unit; the structural and chemical functions use SI units.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
 <tr><td>Header capacity (total rate)</td><td>{i['flow_capacity']:.0f}</td><td>caller rate unit</td><td>[H]</td></tr>
 <tr><td>Header pressure; choke authority per well</td><td>{i['p_header']:.0f}; 40</td><td>caller pressure unit</td><td>[H]</td></tr>
@@ -307,14 +311,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>aggregate_flow</code> checked only that rates were not negative. A NaN rate passed that check and returned a NaN header total and water cut; an infinite capacity reported within capacity for any total, and a NaN capacity reported not within capacity without an error. Non-finite rates and capacity now raise ValueError [S, T].</li>
-<li><b>F2, open.</b> <code>q_total</code> adds the gas rate to the liquid rate, and the module docstring gives stb/d with Mscf/d as an example of consistent units. That sum mixes a liquid and a gas volume, so the capacity verdict is meaningful only when the caller states the capacity on the same mixed basis. A change would alter the API; it is left for a decision.</li>
+<li><b>F2, fixed.</b> For a gas and liquid capacity verdict, the caller must confirm that all phase rates and capacity share a volumetric unit, pressure and temperature. The function performs no conversions.</li>
 <li><b>F3, open.</b> <code>header_screen</code> takes the hoop stress on the outside diameter, D / (2t), which is larger than the mean-diameter form; for the header of section 5 it is 10.3 % above (D − t) / (2t). Thin-wall applicability is the caller's; the screen does not establish a wall-sizing check [S].</li>
 <li><b>F4, open.</b> The chemical head uses g = 9.81 m/s² from the umbilicals module, 0.034 % above standard gravity 9.80665 m/s² [G]. It raises the node pressure of section 5 by 3.350 kPa.</li>
 <li><b>F5, open.</b> The catalogue checks that each source is a public HTTPS locator but does not verify it, and it ships empty; equipment ratings, footprints and masses are not established [S].</li>
 <li>NOT_EVALUATED: any API 17P clause and edition, multiphase or transient network hydraulics, choke sizing, erosion, header wall sizing and collapse, mudmat eccentric loading and consolidation, dynamic amplification, impact response, trawl interaction and chemical dosage adequacy.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 needs a decision: report liquid and gas capacities separately, or document the mixed basis on the capacity argument. Code capacities for the structural screens should come from qualified analyses outside this package and be cited where the screens are called. The balance and gathering functions are candidates for one Deckhand tool once F2 is decided.</p>
+<p>Code capacities for the structural screens should come from qualified analyses outside this package and be cited where the screens are called. The balance and gathering functions are candidates for one Deckhand tool.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

@@ -18,17 +18,18 @@ is apparent mass. The source locator is retained, not independently verified.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from urllib.parse import urlsplit
+
+from digitalmodel.subsea._validation import finite, positive
 
 
 KINDS = ("gathering", "template", "multi-slot", "plem-integrated")
 
 
 def _positive(*values: float) -> None:
-    if any(not math.isfinite(value) or value <= 0 for value in values):
-        raise ValueError("values must be finite and positive")
+    for value in values:
+        positive("catalogue quantity", value)
 
 
 @dataclass(frozen=True)
@@ -55,8 +56,7 @@ class ManifoldEntry:
         if len(self.footprint_m) != 2:
             raise ValueError("two footprint dimensions required")
         _positive(self.header_bore_m, self.rating_pa, self.dry_mass_kg, *self.footprint_m)
-        if not math.isfinite(self.wet_mass_kg):
-            raise ValueError("wet mass must be finite")
+        finite("wet_mass_kg", self.wet_mass_kg)
         locator = urlsplit(self.source)
         if locator.scheme != "https" or not locator.hostname or locator.username:
             raise ValueError("a public HTTPS source is required")

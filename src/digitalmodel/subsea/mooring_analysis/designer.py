@@ -16,6 +16,7 @@ import logging
 
 from digitalmodel.citations.registry import MooringCondition, mooring_strength_factor_details
 from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.subsea._validation import non_negative, positive
 
 from .models import (
     CatenaryResult,
@@ -151,7 +152,7 @@ class MooringDesigner:
             raise ValueError(
                 f"wave_drift_reflection must be in [0, 1], got {wave_drift_reflection}"
             )
-        Hs = environment.wave_hs
+        Hs = non_negative("wave_hs", environment.wave_hs)
         B = vessel.beam
         F_wave_drift = rho_water * g * Hs**2 * B * R**2 / 16.0 / 1000  # kN
 
@@ -161,14 +162,14 @@ class MooringDesigner:
         draft = vessel.draft
         A_current = Lpp * draft  # Submerged lateral area
         Cd_current = 1.0         # Current drag coefficient
-        V_current = environment.current_speed
+        V_current = non_negative("current_speed", environment.current_speed)
         F_current = 0.5 * rho_water * Cd_current * A_current * V_current**2 / 1000  # kN
 
         # Wind force
         # F_wind = 0.5 * rho_air * Cd * A_wind * V²
         A_wind = vessel.windage_area
         Cd_wind = 1.0  # Wind drag coefficient
-        V_wind = environment.wind_speed
+        V_wind = non_negative("wind_speed", environment.wind_speed)
         F_wind = 0.5 * rho_air * Cd_wind * A_wind * V_wind**2 / 1000  # kN
 
         headings = [environment.wave_direction, environment.current_direction,
@@ -219,8 +220,9 @@ class MooringDesigner:
         Raises:
             ValueError: If a uniform grounded catenary cannot match the line geometry.
         """
+        self.resolve_analysis_method(dynamic_factor)
         result, _, _ = self._grounded_line(line, vessel_offset)
-        max_tension = result.fairlead_tension * dynamic_factor
+        max_tension = result.fairlead_tension * float(dynamic_factor)
         if not np.isfinite(max_tension):
             raise ValueError(f"Line {line.line_id} returned a nonfinite tension")
         return float(max_tension)
@@ -258,8 +260,8 @@ class MooringDesigner:
         if not line.segments:
             raise ValueError(f"Line {line.line_id} requires at least one segment")
 
-        # The geometry sets the line tension here. The pretension input is not used
-        # in the solve, so reject a value that no line of this strength can carry.
+        for part in line.segments:
+            positive("segment MBL", part.mbl)
         if not 0 <= line.pretension < line.min_mbl:
             raise ValueError(
                 f"Line {line.line_id} pretension {line.pretension:g} kN must be nonnegative "
@@ -327,6 +329,14 @@ class MooringDesigner:
         result = self.analyzer.solve_catenary(segment, horizontal_tension, z)
         if not isclose(result.grounded_length + result.horizontal_distance, h_dist):
             raise ValueError(f"Line {line.line_id} grounded catenary reach did not close")
+        # A stated pretension is the static fairlead load at zero vessel offset.
+        # Zero leaves the load to geometry. Check the reference reach even
+        # when the prescribed offset changes the operating tension.
+        if line.pretension:
+            h0 = line.pretension - w * z
+            neutral = np.hypot(*(anchor[:2] - fairlead[:2]))
+            if not 0 < h0 <= h_liftoff or not isclose(reach(h0), neutral, abs_tol=1e-6):
+                raise ValueError(f"Line {line.line_id} pretension conflicts with zero-offset geometry")
         return result, segment, float((anchor[0] - x) / h_dist)
 
     @classmethod
@@ -444,7 +454,7 @@ class MooringDesigner:
         analysis_method: Optional[str] = None,
     ) -> List[MooringDesignResult]:
         """
-        Analyze mooring system with one line failed.
+        Check survivors at the prescribed offset. A new equilibrium is not solved.
 
         Args:
             load_case: Design load case with damaged_line_id specified
@@ -485,21 +495,15 @@ class MooringDesigner:
         ]
 
         if not remaining_lines:
-            logger.error("No remaining lines after damage")
-            return results
-
-        # Load increase factor (simplified redistribution)
-        load_increase_factor = len(self.system.lines) / len(remaining_lines)
+            raise ValueError("No remaining lines after damage")
 
         for line in remaining_lines:
-            # Calculate line tension with increased loading
-            base_tension = self.analyze_line_tension(
+            # At a prescribed offset each survivor retains its own geometry.
+            max_tension = self.analyze_line_tension(
                 line,
                 vessel_offset,
                 dynamic_factor
             )
-
-            max_tension = base_tension * load_increase_factor
 
             # Get minimum MBL
             actual_mbl = line.min_mbl
@@ -529,7 +533,7 @@ class MooringDesigner:
                     'condition': 'damaged',
                     **strength_details,
                     'failed_line': load_case.damaged_line_id,
-                    'load_increase_factor': load_increase_factor,
+                    'load_increase_factor': 1.0,
                     'analysis_method': method,
                     'strength_factor': sf_required,
                     'dynamic_factor': dynamic_factor,

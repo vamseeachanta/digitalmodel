@@ -39,10 +39,10 @@ seconds, ``dpdt`` in MPa/s).  No unit conversion is performed.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.subsea._validation import non_negative, positive
 
 
 @dataclass(frozen=True)
@@ -106,12 +106,12 @@ def overpressure_envelope(
     ValueError
         For nonfinite inputs, nonpositive design pressure or negative pressure, rate or time.
     """
-    if not math.isfinite(p_design) or p_design <= 0.0:
-        raise ValueError("p_design must be finite and > 0")
-    for name, val in (("p_initial", p_initial), ("dpdt", dpdt), ("t_close", t_close),
-                      ("t_detect", t_detect), ("t_logic", t_logic)):
-        if not math.isfinite(val) or val < 0.0:
-            raise ValueError(f"{name} must be finite and >= 0")
+    p_design = positive("p_design", p_design)
+    p_initial = non_negative("p_initial", p_initial)
+    dpdt = non_negative("dpdt", dpdt)
+    t_close = non_negative("t_close", t_close)
+    t_detect = non_negative("t_detect", t_detect)
+    t_logic = non_negative("t_logic", t_logic)
 
     t_response = t_detect + t_logic + t_close          # eq. (1)
     p_at_close = p_initial + dpdt * t_response          # eq. (2)

@@ -252,6 +252,8 @@ def equal_pretension_shift(
         ]
         return net_load(moved, [1.0] * len(moved)).along_kn
 
+    if math.isclose(along(0.0), 0.0, abs_tol=1e-12):
+        return 0.0
     low, high = along(-search_m), along(search_m)
     if low * high > 0:
         raise ValueError(

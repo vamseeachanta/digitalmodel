@@ -17,9 +17,9 @@ No dosage, resistance, design factor or equipment rating is supplied.
 Rates are proposed, not a pressure-driven network solution; feasibility only
 screens pressure and does not certify dosage. Inactive branches are isolated.
 Zero flow bypasses the shared model's undefined zero-Reynolds calculation.
+Transitional friction cannot establish hydraulic feasibility.
 Unrepresentable derived quantities raise ValueError instead of returning a
-misleading isolated branch or feasibility result. No engineering cutoff is
-introduced. API 17P qualification is NOT_EVALUATED: edition/clauses and
+misleading isolated branch or feasibility result. API 17P qualification is NOT_EVALUATED: edition/clauses and
 upstream gravity/regime/correlation provenance remain OPEN. See
 ``docs/subsea/manifold-chemical-distribution.md`` for sources and worked cases.
 """
@@ -27,9 +27,13 @@ upstream gravity/regime/correlation provenance remain OPEN. See
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 
+from digitalmodel.subsea._validation import finite, non_negative
 from digitalmodel.subsea.umbilicals.chemical_flow import (
+    LAMINAR_RE,
+    TURBULENT_RE,
     ChemicalFluid,
     DeliveryResult,
     UmbilicalTube,
@@ -46,8 +50,8 @@ def _finite(stage: str, *values: float) -> None:
 def _nonnegative(*values: float) -> None:
     # Nonnegative domain: docs/subsea/manifold-chemical-distribution.md,
     # Input domain (slice 1); zero is not a standard acceptance limit.
-    if any(not math.isfinite(value) or value < 0 for value in values):
-        raise ValueError("values must be finite and nonnegative")
+    for value in values:
+        non_negative("value", value)
 
 
 @dataclass(frozen=True)
@@ -106,7 +110,11 @@ class ChemicalDistribution:
 
     @property
     def hydraulically_feasible(self) -> bool:
-        """Return whether every active branch has a nonnegative pressure margin."""
+        """Require a qualified flow regime and nonnegative active branch margins."""
+        # The shared model holds laminar friction through transition. Its
+        # pressure estimate cannot establish delivery in this interval.
+        if self.delivery and LAMINAR_RE < self.delivery.reynolds <= TURBULENT_RE:
+            return False
         # Zero deficit means pressure demand is met: DOE HT-03 (1992), pp. 25–26.
         return all(well.pressure_deficit_pa == 0 for well in self.wells)
 
@@ -142,7 +150,7 @@ def _well_dose(demand: InjectionDemand, rate: float, node_pressure: float) -> We
 
 def distribute_chemical(
     total_rate_m3_s: float,
-    demands: tuple[InjectionDemand, ...],
+    demands: Iterable[InjectionDemand],
     tube: UmbilicalTube,
     fluid: ChemicalFluid,
     available_pressure_pa: float,
@@ -154,14 +162,16 @@ def distribute_chemical(
     conditions. Branches share node elevation; their resistance is independently
     qualified. Arithmetic range checks are computational, not design limits.
     """
+    demands = tuple(demands)
     _nonnegative(total_rate_m3_s, available_pressure_pa)
     if not available_pressure_pa or not demands:
         raise ValueError("positive available pressure and at least one well required")
     _nonnegative(tube.inner_diameter, tube.length, fluid.density, fluid.viscosity)
     if not all((tube.inner_diameter, tube.length, fluid.density, fluid.viscosity)):
         raise ValueError("tube and fluid properties must be positive")
-    if not math.isfinite(vertical_drop_m):
-        raise ValueError("vertical drop must be finite")
+    vertical_drop_m = finite("vertical_drop_m", vertical_drop_m)
+    if abs(vertical_drop_m) > tube.length:
+        raise ValueError("vertical drop cannot exceed tube length")
     try:
         target = math.fsum(demand.target_rate_m3_s for demand in demands)
     except OverflowError as exc:

@@ -93,7 +93,7 @@ def assert_hand_balance(data):
     expected = []
     for mbl in (3000.0, 1700.0):
         expected.append((mbl, "intact", 4, e["t_top"], 2.00))
-        expected.append((mbl, "damaged", 3, e["t_top"] * 4 / 3, 1.43))
+        expected.append((mbl, "damaged", 3, e["t_top"], 1.43))
     assert len(data["screens"]) == 4
     for row, (mbl, case, n, tension, factor) in zip(data["screens"], expected):
         assert (row["mbl_kn"], row["case"], row["n_results"]) == (mbl, case, n)
@@ -103,7 +103,7 @@ def assert_hand_balance(data):
         assert row["required_factor"] == factor
         assert row["analysis_method"] == "quasi_static"
         assert row["passes"] is (mbl / tension >= factor)
-    assert [r["passes"] for r in data["screens"]] == [True, True, False, False]
+    assert [r["passes"] for r in data["screens"]] == [True, True, False, True]
     close(data["drift"]["wave_drift_force_kn"], 1025 * 9.81 * 4.0**2 * 40.0 / 16 / 1000)
     close(data["drift"]["wave_drift_force_kn"], 402.21)
     close(data["finding_f2"]["elastic_full_length_kn_m"], EA / L)

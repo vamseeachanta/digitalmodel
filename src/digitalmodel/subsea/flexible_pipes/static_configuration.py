@@ -228,7 +228,8 @@ def supported_shape(depth, weight, *, horizontal_n=None, lower_m=None,
         advance(h, 0, start, -uplift_n_m)
     advance(h, start, 0, weight)
     sag = points[-1][1]
-    if sag <= 0 or hog >= depth:
+    # Opposite vertical excursions can cancel to a few ulps of the span.
+    if sag <= 8 * math.ulp(hog) or hog >= depth:
         raise ValueError("sag or hog crosses a boundary")
     top = h + weight*(depth-sag)
     vertical = math.sqrt((top-h)*(top+h))

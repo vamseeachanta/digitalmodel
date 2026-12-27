@@ -72,7 +72,7 @@ def test_choked_valve_relation_composes_with_operating_point():
     inputs["choke_capacity"] = lambda p: liquid_capacity(
         coefficient=0.01, p_upstream=p, p_downstream=0,
         specific_gravity=1, unit_constant=1, piping_factor=1,
-        recovery_factor=0.5, critical_pressure_ratio=1, vapor_pressure=0,
+        recovery_factor=0.5, critical_pressure_ratio=0.96, vapor_pressure=0,
     ).rate
     result = solve_operating_point(opening=1.0, **inputs)
     # Choked q=0.005*sqrt(p_wh), so 4*q^2+q-1=0.

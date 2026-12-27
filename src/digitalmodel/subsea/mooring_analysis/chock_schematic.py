@@ -92,7 +92,7 @@ def _panel(ox: float, kind: str, g: LeadGeometry, bulwark_m: float, bitt_m: floa
     if kind == "closed_chock":
         top = deck_y - 52
         h.append(f'<rect x="{side_x - 8}" y="{top}" width="8" height="{deck_y - top}" fill="#c7ced3" stroke="{ink}"/>')
-        h.append(_t(side_x + 12, top + 2, f"bulwark, at least {bulwark_m:.1f} m (ICLL Reg. 25)", 11))
+        h.append(_t(side_x + 12, top + 2, f"bulwark {bulwark_m:g} m (ICLL Reg. 25 general minimum {LOAD_LINE_MIN_BULWARK_M:.1f} m)", 11))
         cy = deck_y - 26
         h.append(f'<ellipse cx="{side_x - 4}" cy="{cy}" rx="7" ry="11" fill="#fff" stroke="{ink}" stroke-width="2"/>')
         lead_x, lead_y = side_x, cy

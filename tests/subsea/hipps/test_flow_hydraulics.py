@@ -31,7 +31,7 @@ def test_liquid_choking_and_inverse():
     inputs = dict(p_upstream=100.0, p_downstream=0.0,
                   specific_gravity=1.0, unit_constant=1.0,
                   piping_factor=1.0, recovery_factor=0.5,
-                  critical_pressure_ratio=1.0, vapor_pressure=0.0)
+                  critical_pressure_ratio=0.96, vapor_pressure=0.0)
     result = liquid_capacity(coefficient=2.0, **inputs)
     assert result.choked
     assert result.effective_drop == 25.0

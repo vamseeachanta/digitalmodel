@@ -189,7 +189,7 @@ def default_line_length(reach: float, rise: float) -> float:
 @click.option('--material', type=str, default='chain_r3_84', help='Line material from library')
 @click.option('--line-length', type=float, default=None,
               help='Total line length (m) [default: midway between the taut and slack limits]')
-@click.option('--pretension', type=float, default=500.0, help='Pretension (kN)')
+@click.option('--pretension', type=float, default=0.0, help='Static fairlead pretension (kN), 0 derives it from geometry')
 @click.option('--wave-hs', type=float, default=8.0, help='Significant wave height (m)')
 @click.option('--current-speed', type=float, default=1.0, help='Current speed (m/s)')
 @click.option('--wind-speed', type=float, default=20.0, help='Wind speed (m/s)')

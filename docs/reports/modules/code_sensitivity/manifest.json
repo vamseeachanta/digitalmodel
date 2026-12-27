@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "2f25c092d439bf11eb60abf066179eadc1dfeda5196728c1be9086e889d35440",
     "changes.json": "7e45a7c4f3a6a21b1e41096325a20bce9ab0f646285b944dcec3c86283b4ff69",
-    "index.html": "8676c40f5c5123eb9f23c765bf676c72a98da0cd7fb2d0a358c0c05c1d3ccfe8",
+    "index.html": "c495fa90c314134cb4fa565272eaa2addd2fd1b1923c1630d810e5041238b5cf",
     "results.json": "466fcbfbbd65bbf637c40f0d878f0d4bebbaa83e254cbfe5952ad578d0ee7f04"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,8 +15,8 @@
     "src/digitalmodel/code_sensitivity/berthing.py": "2cc2b7b0afc0fa08a6e32321da5c45d6d07339f7ad392f10c7c2d68565cc0292",
     "src/digitalmodel/code_sensitivity/core.py": "0cd014f52ddb9a9034d06de7ebcca1e5f9b866b3a9040e85a1b66fdadf180e92",
     "src/digitalmodel/code_sensitivity/lift_point.py": "72aa0d8bb4a6e2f5b1f11886bac93428f4d757baa0087e26d8440097a007ebfa",
-    "src/digitalmodel/code_sensitivity/registry.py": "5e7cde35b0a0aaf3b775bb5f02763f00a83c438d4f08cc0d638e4967923ce96f",
-    "src/digitalmodel/code_sensitivity/runners.py": "18ce16c7144b3dec57523a6c6b2a30df28ecb2f9a3f4f0fe06d336cca183fa55",
+    "src/digitalmodel/code_sensitivity/registry.py": "99b244cfe263299fe7f66e10b91c10c5a162571c4a8ae232ca20f4bcc7050bf1",
+    "src/digitalmodel/code_sensitivity/runners.py": "65599dee6ad9d2ff1379239604d7e1b7ff21fad825b23e7221adc8c971df2b5d",
     "src/digitalmodel/code_sensitivity/splash_allowance.py": "750e67c382e71d02dfd8b63489a6fa93588e7036939eba368d9616dc3965d2f1",
     "src/digitalmodel/code_sensitivity/towline.py": "fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491",
     "src/digitalmodel/code_sensitivity/tubular_column.py": "366e83e7a040ac4d005508a23322d6f837e840867dc7c9c5491aee7745242a02",

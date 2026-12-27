@@ -34,6 +34,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.subsea._validation import finite, non_negative, positive
+
 EXAMPLE = (Path(__file__).resolve().parents[4] / "docs" / "domains" / "orcaflex"
            / "examples" / "modular" / "F06" / "F06 Spool piece manoeuvring")
 SOURCE = ("Orcina example F06, Spool piece manoeuvring (modular YAML in the model library: "
@@ -63,32 +65,44 @@ def read_f06_spool(example: str | Path = EXAMPLE) -> dict[str, Any]:
     line = _named(_part(folder, "07_lines.yml")["Lines"], "Spool")
     types = _part(folder, "05_line_types.yml")["LineTypes"]
     rows = line[_SECTIONS_KEY]
+    if not rows:
+        raise ValueError("spool requires at least one section")
     names = {row[0] for row in rows}
     pipe_types = [_named(types, name) for name in sorted(names)]
     keys = ("OD", "ID", "MaterialDensity", "E", "PoissonRatio", "CoatingThickness",
             "APIRP2RDSMYS")
-    if any(t[k] != pipe_types[0][k] for t in pipe_types for k in keys):
-        raise ValueError("spool line types differ in section or material")
     pipe_type = pipe_types[0]
+    if pipe_type["CoatingThickness"]:
+        keys += ("CoatingMaterialDensity",)
+    for pipe in pipe_types:
+        od = positive("OD", pipe["OD"])
+        id_ = positive("ID", pipe["ID"])
+        if id_ >= od:
+            raise ValueError("ID must be below OD")
+        coating = non_negative("CoatingThickness", pipe["CoatingThickness"])
+        if coating:
+            positive("CoatingMaterialDensity", pipe.get("CoatingMaterialDensity"))
+        if any(pipe.get(k) != pipe_type[k] for k in keys):
+            raise ValueError("spool line types differ in section or material")
     legs = []
     for row in rows:
-        length = float(row[1])
-        angle = float(row[3]) if len(row) > 3 and row[3] is not None else 0.0
+        length = positive("section length", row[1])
+        angle = non_negative("bend angle", row[3]) if len(row) > 3 and row[3] is not None else 0.0
         if angle == 0.0:
             legs.append({"kind": "straight", "length_m": length})
         else:
             legs.append({"kind": "bend", "length_m": length, "bend_angle_deg": angle,
-                         "bend_axis_direction_deg": float(row[4]),
+                         "bend_axis_direction_deg": finite("bend axis direction", row[4]),
                          "bend_radius_m": length / math.radians(angle)})
-    od, id_ = float(pipe_type["OD"]), float(pipe_type["ID"])
     radii = {round(leg["bend_radius_m"], 9) for leg in legs if leg["kind"] == "bend"}
     if line["ContentsMethod"] != "Free flooding":
         raise ValueError("F06 reader expects free-flooding contents")
     return {
         "source": SOURCE,
         "pipe": {"od_m": od, "id_m": id_, "wt_m": (od - id_) / 2.0,
-                 "coating_thickness_m": float(pipe_type["CoatingThickness"])},
+                 "coating_thickness_m": coating},
         "material": {
+            "coating_density_kg_m3": pipe_type["CoatingMaterialDensity"] * _TE if coating else 0.0,
             "steel_density_kg_m3": float(pipe_type["MaterialDensity"]) * _TE,
             "youngs_modulus_pa": float(pipe_type["E"]) * _KPA,
             "poisson_ratio": float(pipe_type["PoissonRatio"]),
@@ -114,11 +128,14 @@ def f06_section(row: dict[str, Any], *, gravity_m_s2: float) -> dict[str, Any]:
             or not math.isfinite(gravity_m_s2) or gravity_m_s2 <= 0:
         raise ValueError("gravity_m_s2 must be a positive finite number")
     water = row["seawater_density_kg_m3"]
+    coating = non_negative("coating_thickness_m", row["pipe"]["coating_thickness_m"])
     return {
         "source": row["source"],
-        "coating_thickness_m": row["pipe"]["coating_thickness_m"],
+        "coating_thickness_m": coating,
         "pipe_density_kg_m3": row["material"]["steel_density_kg_m3"],
-        "coating_density_kg_m3": 0.0,
+        "coating_density_kg_m3": positive(
+            "coating_density_kg_m3", row["material"].get("coating_density_kg_m3")
+        ) if coating else 0.0,
         "contents_density_kg_m3": water,
         "water_density_kg_m3": water,
         "youngs_modulus_pa": row["material"]["youngs_modulus_pa"],
