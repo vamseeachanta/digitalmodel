@@ -55,6 +55,8 @@
     "drag_coefficient",
     "added_mass_coefficient",
     "slam_area_m2",
+    "slam_coefficient_entry",
+    "slam_coefficient_exit",
     "source_environment",
     "gaps"
    ],
@@ -192,6 +194,30 @@
      ]
     },
     "slam_area_m2": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "slam_coefficient_entry": {
+     "description": "Constant slam force coefficient for water entry (LumpedBuoySlamForceDataEntry) of the slam buoy; null when the row names no slam buoy",
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "slam_coefficient_exit": {
+     "description": "Constant slam force coefficient for water exit (LumpedBuoySlamForceDataExit) of the slam buoy; null when the row names no slam buoy",
      "anyOf": [
       {
        "type": "number",
