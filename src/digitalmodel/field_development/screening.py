@@ -61,6 +61,7 @@ from typing import Any, Optional
 import yaml
 
 from digitalmodel.materials.line_pipe import line_pipe
+from digitalmodel.common import validate
 from digitalmodel.common.limits import display_round, within_limit
 
 from .layout_model import FieldLayoutModel, RoutedConnection
@@ -229,8 +230,10 @@ def size_cable(
     are swept ascending; ``selected`` is the smallest passing size (``None``
     if none passes).
     """
-    if load_kw <= 0 or line_voltage_v <= 0:
-        raise ValueError("load_kw and line_voltage_v must be > 0")
+    load_kw = validate.positive("load_kw", load_kw)
+    line_voltage_v = validate.positive("line_voltage_v", line_voltage_v)
+    length_m = validate.positive("length_m", length_m)
+    power_factor = validate.in_range("power_factor", power_factor, 0, 1, low_inclusive=False)
     cfg = defaults or load_screening_defaults()
     cable_cfg = cfg["cable_screening"]
     materials = cfg["conductors"]["materials"]
@@ -675,7 +678,13 @@ def screening_report(results: dict[str, Any], path: str | Path) -> str:
         if (flowlines or cables)
         else False
     )
-    lines.append(f"**Overall: {_flag(overall)}**")
+    skipped = results.get("skipped_connections", [])
+    if skipped:
+        lines.append("## Connections not assessed")
+        lines.extend(f"- {c['id']} — {c['reason']}" for c in skipped)
+        lines.append("")
+    verdict = "INCOMPLETE" if skipped else _flag(overall)
+    lines.append(f"**Overall: {verdict}**")
     lines.append("")
 
     dest = Path(path)
