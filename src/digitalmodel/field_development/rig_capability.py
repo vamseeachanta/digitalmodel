@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 
 # --- super-spec defaults (H&P FY2025 10-K numeric definition) ---------------
 SUPERSPEC_MIN_HOOKLOAD_LBF = 750_000.0
@@ -161,14 +162,24 @@ def _as_bool(value: Any) -> bool:
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
-        return value.strip().lower() in {"1", "true", "yes", "required", "y"}
-    return bool(value)
+        flag = value.strip().lower()
+        if flag in {"1", "true", "yes", "required", "y"}:
+            return True
+        if flag in {"0", "false", "no", "optional", "n"}:
+            return False
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    raise ValueError(f"invalid equipment flag {value!r}")
 
 
 def derive_required_capability(cfg: dict[str, Any]) -> RequiredCapability:
     """Stage 1 — required capability from explicit overrides, else well design."""
     explicit = cfg.get("required_capability") or {}
     well = cfg.get("program", {}).get("well_design", {})
+
+    for key in ("min_hookload_lbf", "min_drawworks_hp", "min_mud_psi"):
+        if key in explicit:
+            positive(key, explicit[key])
 
     heaviest = float(well.get("heaviest_string_lbf", 0.0) or 0.0)
     derived_hookload = heaviest * DEFAULT_HOOKLOAD_DESIGN_FACTOR
