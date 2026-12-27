@@ -1712,7 +1712,7 @@
         }
       ]
     },
-    "refusal": "ValueError: rule for kind 'reservoir' cannot be met below MD 0: required top -20.0 m (reference 10.0 m, min_above 15.0 m, min_length 30.0 m)",
+    "refusal": "ValueError: rule for kind 'reservoir' cannot be met below MD 0: reference 10.0 m is shallower than min_above 15.0 m",
     "required": {
       "lt-1": [
         1985.0,
