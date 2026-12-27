@@ -18,7 +18,7 @@ topside tubulars exposed to wind:
    :func:`~digitalmodel.wind.vortex.scruton_number`);
 4. band screen for in-line and cross-flow lock-in (:func:`screen_vortex_bands`),
    the band limits being inputs read from the chosen code (for example the
-   DNV 1977 rules, Appendix B: in-line ``1.7 <= V_r < 3.2`` with ``K_s < 1.8``,
+   DNV 1977 rules, Appendix B, endpoints assumed pending verification: in-line ``1.7 <= V_r < 3.2`` with ``K_s < 1.8``,
    cross-flow ``4.7 <= V_r < 8.0`` with ``K_s < 25``);
 5. for a member that may lock in: Reynolds number, critical (resonance) speed
    ``U_cr = f_n D / St`` (:func:`~digitalmodel.wind.vortex.critical_speed`),
@@ -38,6 +38,8 @@ from __future__ import annotations
 import math
 from typing import Mapping, Sequence
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.wind.sources import as_number, non_negative_number, positive_number
 from digitalmodel.wind.averaging import FroyaTypeModel
 
 #: First-mode eigenvalues ``(beta_1 L)^2`` of a uniform Euler-Bernoulli beam.
@@ -56,21 +58,13 @@ FIRST_MODE_EIGENVALUES: Mapping[str, float] = {
 
 def _positive(**values: float) -> None:
     for name, value in values.items():
-        if not (math.isfinite(value) and value > 0.0):
-            raise ValueError(f"{name} must be finite and positive, got {value}")
-
-
-def _finite(**values: float) -> None:
-    for name, value in values.items():
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite, got {value}")
+        positive_number(value, name)
 
 
 def _band(name: str, band: Sequence[float]) -> tuple[float, float]:
-    limits = [float(v) for v in band]
-    if len(limits) != 2:
-        raise ValueError(f"{name} must be (low, high), got {band!r}")
-    _finite(**{f"{name}[0]": limits[0], f"{name}[1]": limits[1]})
+    limits = [positive_number(v, name) for v in band]
+    if len(limits) != 2 or limits[0] >= limits[1]:
+        raise ValueError(f"{name} must have two strictly increasing endpoints")
     return limits[0], limits[1]
 
 
@@ -126,18 +120,20 @@ def froya_profile_coefficient(model: FroyaTypeModel, u0: float) -> float:
     form of DNV-RP-C205 2.3.2.12 it is in m/s. The model coefficients carry the
     unit (see :class:`~digitalmodel.wind.averaging.FroyaTypeModel`).
     """
+    u0 = non_negative_number(u0, "u0")
     return model.c0 * (1.0 + model.c1 * u0) ** model.c2
 
 
 def froya_turbulence_intensity(model: FroyaTypeModel, u0: float, z: float) -> float:
     """Turbulence intensity ``I_u(z) = i0 (1 + i1 U0) (z / z_ref)^(-i2)``."""
-    _positive(z=z)
+    u0 = non_negative_number(u0, "u0")
+    z = model.checked_height(z)
     return model.i0 * (1.0 + model.i1 * u0) * (z / model.z_ref) ** (-model.i2)
 
 
 def reynolds_number(speed: float, diameter: float, kinematic_viscosity: float) -> float:
     """``Re = U D / nu``."""
-    _finite(speed=speed)
+    speed = non_negative_number(speed, "speed")
     _positive(diameter=diameter, kinematic_viscosity=kinematic_viscosity)
     return speed * diameter / kinematic_viscosity
 
@@ -155,20 +151,23 @@ def screen_vortex_bands(
 
     A member may lock in when ``low <= V_r < high`` for a band and its
     stability parameter is below that band's limit. The band limits are code
-    inputs, for example the DNV 1977 rules (Appendix B): in-line (1.7, 3.2)
+    inputs, for example the DNV 1977 rules (Appendix B; endpoints assumed
+    pending verification): in-line (1.7, 3.2)
     with ``K_s < 1.8`` and cross-flow (4.7, 8.0) with ``K_s < 25``.
 
     Every input must be finite: a NaN would make each band comparison false
     and so read as a clear screen (#6238).
     """
-    _finite(reduced_velocity=reduced_velocity, stability_parameter=stability_parameter,
-            in_line_max_stability=in_line_max_stability,
-            cross_flow_max_stability=cross_flow_max_stability)
+    reduced_velocity = non_negative_number(reduced_velocity, "reduced_velocity")
+    stability_parameter = non_negative_number(stability_parameter, "stability_parameter")
+    _positive(in_line_max_stability=in_line_max_stability, cross_flow_max_stability=cross_flow_max_stability)
     lo_il, hi_il = _band("in_line_band", in_line_band)
     lo_cf, hi_cf = _band("cross_flow_band", cross_flow_band)
-    if lo_il <= reduced_velocity < hi_il and stability_parameter < in_line_max_stability:
+    if (within_limit(lo_il, reduced_velocity) and reduced_velocity < hi_il
+            and stability_parameter < in_line_max_stability):
         return "in-line"
-    if lo_cf <= reduced_velocity < hi_cf and stability_parameter < cross_flow_max_stability:
+    if (within_limit(lo_cf, reduced_velocity) and reduced_velocity < hi_cf
+            and stability_parameter < cross_flow_max_stability):
         return "cross-flow"
     return None
 
@@ -176,7 +175,8 @@ def screen_vortex_bands(
 def lift_load_per_length(air_density: float, lift_coefficient: float, diameter: float,
                          speed: float, dynamic_amplification: float = 1.0) -> float:
     """Oscillating lift per unit length ``DAF * 0.5 rho C_L D U^2`` (N/m)."""
-    _finite(lift_coefficient=lift_coefficient, speed=speed)
+    lift_coefficient = as_number(lift_coefficient, "lift_coefficient")
+    speed = non_negative_number(speed, "speed")
     _positive(air_density=air_density, diameter=diameter, dynamic_amplification=dynamic_amplification)
     return dynamic_amplification * 0.5 * air_density * lift_coefficient * diameter * speed**2
 
@@ -188,11 +188,13 @@ def span_moment(load_per_length: float, length: float, divisor: float) -> float:
     clamped end moment; ``k = 10`` is a common compromise for partly fixed
     bracing.
     """
+    load_per_length = as_number(load_per_length, "load_per_length")
     _positive(length=length, divisor=divisor)
     return load_per_length * length**2 / divisor
 
 
 def tube_bending_stress(moment: float, diameter: float, second_moment: float) -> float:
     """Extreme-fibre bending stress ``M (D / 2) / I``."""
+    moment = as_number(moment, "moment")
     _positive(diameter=diameter, second_moment=second_moment)
     return moment * diameter / (2.0 * second_moment)
