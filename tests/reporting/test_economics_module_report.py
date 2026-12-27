@@ -200,7 +200,9 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision C" in text and "NO_RECOVERY_IN_TERM" in text
     assert "margin of -0.100 USD/MMBtu" in text and "1.625 years" in text
     assert "NumPy Financial v1.0.0" in text
-    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "C"
+    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "E"
+    assert "[H11]" in text and "742.196 to 1347.354 USD/tpa" in text
+    assert "<b>F3, fixed.</b>" in text and "<b>F3, open.</b>" not in text
 
 
 def test_report_names_every_package_module():
@@ -221,3 +223,19 @@ def test_module_list_drift_refuses_build(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="drifted"):
         module.build(tmp_path)
     assert not any(tmp_path.iterdir())
+
+
+def test_lng_prediction_interval_matches_the_hand_calculation():
+    """Revision E (H11): 2 dof, s^2 = 0.02, variance 0.025, t = 0.8 / sqrt(0.18)."""
+    import math
+
+    li = builder().calculate_lng_interval()
+    assert (li["n"], li["p"]) == (10, 8)
+    assert li["residual_variance"] == pytest.approx(0.02, rel=1e-12)
+    for pid, e in {"b1": 0.1, "b2": -0.1, "b3": 0.1, "b4": -0.1}.items():
+        assert li["residuals"][pid] == pytest.approx(e, abs=1e-12)
+    half = 0.8 / math.sqrt(0.18) * math.sqrt(0.025)
+    assert half == pytest.approx(0.298142, abs=1e-6)
+    assert li["usd_per_tpa"] == pytest.approx(1000.0, rel=1e-12)
+    assert li["low_usd_per_tpa"] == pytest.approx(1000.0 * math.exp(-half), rel=1e-9)  # 742.196
+    assert li["high_usd_per_tpa"] == pytest.approx(1000.0 * math.exp(half), rel=1e-9)  # 1347.354
