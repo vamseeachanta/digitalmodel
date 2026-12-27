@@ -229,6 +229,21 @@ def test_e301_2021_splits_the_mean(mean, pre, dynamic, capacity):
     assert row(result, code)["verdict"] is False
 
 
+@pytest.mark.parametrize("pre", [500, 650, 700])
+def test_leeward_pretension_preserves_independent_checks(pre):
+    case = dict(mean_tension_kn=450, dynamic_tension_kn=200, pretension_kn=pre,
+                mbs_kn=1200, characteristic_capacity_kn=1000)
+    result = code_sensitivity("mooring_strength", case, "API RP 2SK (2005)")
+    # API 2SK Table 5, E301 (2010) D202 and E301 (2021) Ch.2 Sec.2 Table 1, CC1.
+    assert row(result, "API RP 2SK (2005)")["value"] == pytest.approx(650 / (0.60 * 1200))
+    assert row(result, "DNV-OS-E301 (2010)")["value"] == pytest.approx(1.3 * 650 / 1000)
+    latest = row(result, "DNV-OS-E301 (2021)")
+    if pre > 650:
+        assert not latest["available"] and latest["verdict"] is None
+    else:
+        assert latest["value"] == pytest.approx((1.2 * pre + 1.45 * (650 - pre)) / 1000)
+
+
 @pytest.mark.parametrize("module,count", [("sn_fatigue", "design_cycles"), ("sn_fatigue_damage", "block_cycles")])
 @pytest.mark.parametrize("field,bad", [("stress_range_mpa", True), ("stress_range_mpa", 0),
                                        ("cycles", True), ("cycles", float("inf")), ("thickness_mm", True)])

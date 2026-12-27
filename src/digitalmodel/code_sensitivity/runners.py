@@ -354,7 +354,9 @@ def mooring_e301_2021(inputs: Mapping[str, Any]) -> CodeRun:
     pre = inputs.get("pretension_kn")
     if pre is None:
         raise NotAvailable("give pretension_kn separately from mean tension for E301 (2021)")
-    environmental = inputs["mean_tension_kn"] - pre + inputs["dynamic_tension_kn"]
+    environmental = inputs["mean_tension_kn"] + inputs["dynamic_tension_kn"] - pre
+    if environmental < 0:
+        raise NotAvailable("pretension_kn exceeds peak tension, giving negative environmental tension for E301 (2021)")
     screen = dnv_e301_strength(pretension_kn=pre, environmental_tension_kn=environmental, capacity_kn=capacity,
                                consequence_class=inputs["consequence_class"], limit_state=_e301_condition(inputs))
     return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs, capacity is not None), screen.basis)

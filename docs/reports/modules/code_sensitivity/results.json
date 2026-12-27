@@ -912,7 +912,7 @@
         "load_factor": 1.35,
         "main_cause": "safety or partial resistance factor",
         "notes": [
-          "buckling curve a (Table 6.2: hot-finished a, S460 a0 at 460 MPa, cold-formed c); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
+          "buckling curve a (Table 6.2: hot-finished a, cold-formed c, hot-finished S460 a0 assumed at 460 MPa or 430 MPa for 40 < t <= 80 mm); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
           "load factor 1.35 on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 for permanent and 1.5 for variable actions; the national annex sets it)",
           "gamma_M1 = 1 (EN 1993-1-1 6.1 recommends 1.00; the national annex sets it)"
         ],

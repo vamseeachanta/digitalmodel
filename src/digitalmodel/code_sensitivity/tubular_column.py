@@ -30,7 +30,10 @@ def _curve(inputs: Mapping[str, Any]) -> str:
         return "c"
     if inputs["manufacturing_route"] != "hot_finished":
         raise ValueError("manufacturing_route must be hot_finished or cold_formed")
-    return "a0" if inputs["yield_strength_mpa"] == 460 else "a"
+    # EN 1993-1-1 (2005) Table 3.1: the thicker S460 wall has a reduced yield.
+    fy = inputs["yield_strength_mpa"]
+    thick_s460 = fy == 430 and 40 < inputs["wall_thickness_mm"] <= 80
+    return "a0" if fy == 460 or thick_s460 else "a"
 
 
 INPUTS: dict[str, Any] = {
@@ -127,7 +130,8 @@ def en_1993_1_1(inputs: Mapping[str, Any]) -> CodeRun:
     res = ColumnBucklingAnalyzer(material).check_column_buckling(
         design_force, area, inertia, inputs["effective_length_m"] * 1000, _curve(inputs), gamma_m)
     chi = res.critical_stress * gamma_m / fy
-    notes = (f"buckling curve {_curve(inputs)} (Table 6.2: hot-finished a, S460 a0 at 460 MPa, cold-formed c); "
+    notes = (f"buckling curve {_curve(inputs)} (Table 6.2: hot-finished a, cold-formed c, hot-finished S460 a0 "
+             "assumed at 460 MPa or 430 MPa for 40 < t <= 80 mm); "
              f"chi = {chi:.4g}; d/t = {d / t:.4g} against the class 3 limit {limit:.4g}",
              f"load factor {gamma_f:g} on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 "
              "for permanent and 1.5 for variable actions; the national annex sets it)",

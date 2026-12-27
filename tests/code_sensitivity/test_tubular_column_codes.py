@@ -128,6 +128,22 @@ def test_ec3_curve_depends_on_grade_and_route():
         run(manufacturing_route="cold_formed", ec3_buckling_curve="a")
 
 
+@pytest.mark.parametrize("curve", ["auto", "a0"])
+def test_thick_hot_finished_s460_uses_a0(curve):
+    # EN 1993-1-1 (2005) Tables 3.1 and 6.2, 6.3.1.2: alpha = 0.13,
+    # A = 71942.47 mm², lambda_bar = 1.061116, chi = 0.67840063.
+    e = row(run(wall_thickness_mm=50, effective_length_m=12, yield_strength_mpa=430,
+                axial_force_kn=15000, ec3_buckling_curve=curve), EC3)
+    assert e["value"] == pytest.approx(1.35 * 15e6 / (0.67840063 * 71942.47 * 430))
+    assert e["verdict"] is True
+
+
+@pytest.mark.parametrize("wall,curve", [(40, "a"), (80, "a0"), (81, "a")])
+def test_430_mpa_curve_follows_the_wall_band(wall, curve):
+    e = row(run(wall_thickness_mm=wall, yield_strength_mpa=430), EC3)
+    assert e["notes"][0].startswith(f"buckling curve {curve} ")
+
+
 def test_api_inclusive_dt_limit_in_metric_units():
     result = run(outside_diameter_mm=3300, wall_thickness_mm=11, yield_strength_mpa=355, axial_force_kn=3200)
     assert row(result, API)["value"] == pytest.approx(.198838, abs=1e-6)

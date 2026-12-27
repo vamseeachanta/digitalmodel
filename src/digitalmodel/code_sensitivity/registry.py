@@ -253,9 +253,9 @@ SN_FATIGUE_KNEE = ModuleEntry(
 
 def _check_mooring(inputs: Mapping[str, Any]) -> None:
     if inputs["pretension_kn"] is not None:
-        mean = _number("mean_tension_kn", inputs["mean_tension_kn"])
-        if not 0 <= _number("pretension_kn", inputs["pretension_kn"]) <= mean:
-            raise ValueError("pretension_kn must lie between zero and mean_tension_kn")
+        for name in ("mean_tension_kn", "pretension_kn"):
+            if _number(name, inputs[name]) < 0:
+                raise ValueError(f"{name} must be nonnegative")
     if inputs["condition"] not in ("intact", "damaged", "transient"):
         raise ValueError("condition must be 'intact', 'damaged' or 'transient'")
     if inputs["analysis"] not in ("quasi-static", "dynamic"):
