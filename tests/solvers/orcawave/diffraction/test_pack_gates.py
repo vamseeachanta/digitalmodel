@@ -1039,3 +1039,35 @@ def test_g0_geometry_existing_directory_reaches_validation(
     monkeypatch.setattr(orchestrator.subprocess, "run", fake_run)
     assert workflow._validate_geometry_files() is True
     assert calls[0][calls[0].index("--path") + 1] == str(geometry_dir)
+
+
+@pytest.mark.parametrize("prior", [False, True])
+def test_g5_dry_run_does_not_record_solver_execution(workflow, monkeypatch, prior):
+    """G5-STATE (S006): a dry run skips the solver, so phase 2 passes without
+    recording `orcawave_executed`, and clears a stale True from a prior run."""
+    workflow.dry_run = True
+    workflow.workflow_state["orcawave_executed"] = prior
+
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("dry run reached the solver subprocess")
+
+    monkeypatch.setattr(orchestrator.subprocess, "run", unexpected_run)
+    assert workflow._phase2_orcawave_execution() is True
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind is None
+
+
+def test_g5_failed_run_clears_stale_solver_execution(workflow, monkeypatch, tmp_path):
+    """G5-STATE (S006): a failed solver run after a successful one leaves
+    `orcawave_executed` False instead of keeping the earlier True."""
+    workflow.dry_run = False
+    workflow.scripts_dir = tmp_path
+    (tmp_path / "run_diffraction_analysis.bat").write_text("", encoding="utf-8")
+    workflow.workflow_state["orcawave_executed"] = True
+    monkeypatch.setattr(
+        orchestrator.subprocess, "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 1, "", "solver error"),
+    )
+    assert workflow._phase2_orcawave_execution() is False
+    assert workflow.workflow_state["orcawave_executed"] is False
+    assert workflow.failure_kind == "solver_error"
