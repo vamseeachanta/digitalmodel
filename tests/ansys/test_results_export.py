@@ -457,6 +457,13 @@ def test_linearised_writer_defines_each_path_by_nodes_and_reads_section_results(
             f"DMXK={k}", "*VWRITE,DMXK,DMXM,DMXB", "(F10.0,',',E24.16,',',E24.16)"]
     assert {w for _, w in parse_deck(block).writes} >= {"results_meta.csv", "linearised_stress.csv"}
     assert lines.index("ALLSEL,ALL") < lines.index("PRSECT") and lines[-1] == "FINISH"
+    # Linearisation runs in a rectangular results system; the deck's RSYS is restored after.
+    save, rect, close = (lines.index(x) for x in ("*GET,DMXRSYS,ACTIVE,0,RSYS", "RSYS,0",
+                                                  "*CFOPEN,linearised_stress,csv"))
+    assert save < rect < close < lines.index("PRSECT")
+    assert lines.index("PRSECT") < lines.index("RSYS,DMXRSYS") < lines.index("FINISH", save)
+    assert not any(line.startswith("RSYS") for line in
+                   rx.results_export_block("LC1", 0, "a" * 64).splitlines())
     assert max(map(len, lines)) <= 80
 
 
@@ -532,7 +539,7 @@ def test_membrane_equal_to_membrane_bending_passes(tmp_path):
 
 def test_linearised_block_snapshot_and_unchanged_defaults():
     lin = rx.results_export_block("LC1", 2, "0" * 64, tables=LIN, paths=[(10, 20)])
-    assert hashlib.sha256(lin.encode()).hexdigest()[:16] == "9de7554024172d72"
+    assert hashlib.sha256(lin.encode()).hexdigest()[:16] == "42e4f7f560912951"
     # The default and element-stress blocks keep their digests.
     default = rx.results_export_block("LC1", 2, "0" * 64)
     assert "linearised" not in default and "PRSECT" not in default

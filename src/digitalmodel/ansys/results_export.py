@@ -71,7 +71,14 @@ membrane-plus-bending end values, i.e. the governing surface. The measure is
 written to the metadata as ``linearised_measure``. ``PRSECT`` runs with its
 defaults (plane or 3D section, ``RHO`` = 0), with every element selected and
 the path interpolated in the active display coordinate system (``DSYS``),
-which the block does not change. Which measure and which category a design
+which the block does not change. ``PRSECT`` integrates the stress components
+in the active results coordinate system and its notes say the calculation
+should be done in a rectangular system, so the block saves the active system
+(``*GET,Par,ACTIVE,0,RSYS``), issues ``RSYS,0`` (global Cartesian) for the
+paths and restores the saved value afterwards (PyMAPDL 0.74.1 ``prsect``,
+``rsys`` and ``get`` docstrings). The value that ``*GET`` returns for
+``RSYS,SOLU`` or ``RSYS,-1``, and so their restoration, is not established by
+a licensed run. Which measure and which category a design
 code requires is the caller's decision; the block does not apply a code.
 
 Invariant checked by the parser: both measures are seminorms of the stress
@@ -196,7 +203,9 @@ def _paths(paths, measure, wanted: bool) -> tuple:
 
 
 def _linearised_lines(paths, measure) -> list[str]:
-    lines = ["*CFOPEN,linearised_stress,csv", "*VWRITE",
+    # PRSECT integrates components in the active RSYS, which should be rectangular:
+    # save it, linearise in the global Cartesian system and restore it afterwards.
+    lines = ["*GET,DMXRSYS,ACTIVE,0,RSYS", "RSYS,0", "*CFOPEN,linearised_stress,csv", "*VWRITE",
              f"('{','.join(TABLES['linearised_stress'])}')"]
     for k, (inside, outside) in enumerate(paths, start=1):
         lines += [f"! path {k}: node {inside} (inside) to node {outside} (outside)",
@@ -207,7 +216,7 @@ def _linearised_lines(paths, measure) -> list[str]:
         # The governing surface; an unretrieved end stays at the sentinel and fails the parse.
         lines += ["DMXB=DMXB1", "*IF,DMXB2,GT,DMXB1,THEN", "DMXB=DMXB2", "*ENDIF",
                   f"DMXK={k}", "*VWRITE,DMXK,DMXM,DMXB", _ROW3_FMT]
-    return lines + ["*CFCLOS"]
+    return lines + ["*CFCLOS", "RSYS,DMXRSYS"]
 
 
 def results_export_block(load_case: str, mesh_level: int, deck_hash: str,
