@@ -51,6 +51,110 @@
         "tmm_in": 0.25
       }
     },
+    "level2": {
+      "consumed": {
+        "fca_in": 0.02,
+        "grid": [
+          [
+            0.02,
+            0.5
+          ],
+          [
+            0.5,
+            0.5
+          ]
+        ],
+        "nominal_od_in": 12.0,
+        "nominal_wt_in": 0.5,
+        "rsf_a": 0.9,
+        "t_min_in": 0.25
+      },
+      "equal": {
+        "fca_in": 0.0,
+        "grid": [
+          [
+            0.2,
+            0.25
+          ]
+        ],
+        "nominal_od_in": 12.0,
+        "nominal_wt_in": 0.5,
+        "rsf_a": 0.9,
+        "t_min_in": 0.25
+      },
+      "local": {
+        "fca_in": 0.0,
+        "grid": [
+          [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.5,
+            0.5,
+            0.3,
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.5,
+            0.5,
+            0.32,
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ]
+        ],
+        "nominal_od_in": 12.75,
+        "nominal_wt_in": 0.5,
+        "row_spacing_in": 1.0,
+        "rsf_a": 0.9,
+        "t_min_in": 0.1702724358974
+      },
+      "long": {
+        "fca_in": 0.0,
+        "flaw_length_in": 25.0,
+        "grid": [
+          [
+            0.5,
+            0.47
+          ]
+        ],
+        "nominal_od_in": 12.75,
+        "nominal_wt_in": 0.55,
+        "rsf_a": 0.9,
+        "t_min_in": 0.1702724358974
+      }
+    },
     "multiplier": 2.0,
     "rising_table": [
       [
@@ -90,6 +194,81 @@
       "b31_8_without_smys": true,
       "factor_above_one": true,
       "se_not_above_0_6p": true
+    }
+  },
+  "level2": {
+    "consumed": {
+      "flags": [],
+      "not_evaluated": {},
+      "rsf": 1.0,
+      "rsf_a": 0.9,
+      "rsf_minus_limit": 0.1,
+      "t_am_in": 0.36,
+      "t_mm_in": 0.0,
+      "verdict": "FAIL_LEVEL_2"
+    },
+    "equal": {
+      "flags": [],
+      "not_evaluated": {
+        "minimum_thickness": "API 579-1/ASME FFS-1 (2021) Part 4 minimum thickness check remains NOT_EVALUATED. The net minimum is below t_min. The local limit is not established for this edition."
+      },
+      "rsf": 0.9,
+      "rsf_a": 0.9,
+      "rsf_minus_limit": 0.0,
+      "t_am_in": 0.225,
+      "t_mm_in": 0.2,
+      "verdict": "NOT_EVALUATED"
+    },
+    "local": {
+      "flags": [],
+      "flaw_length_in": 2.0,
+      "folias_factor": 1.581268993775,
+      "lambda": 1.76800949203,
+      "not_evaluated": {
+        "circumferential_extent": "Circumferential extent of the local metal loss is not assessed (no circumferential criterion or supplemental loads are evaluated); the longitudinal RSF alone does not clear the component when t_mm < t_c."
+      },
+      "projection_in": [
+        0.0,
+        0.3
+      ],
+      "rsf": 0.8031713363041,
+      "rsf_a": 0.9,
+      "rsf_by_t_c_basis": {
+        "t_min": 1.0,
+        "t_rd - FCA": 0.8031713363041
+      },
+      "rsf_minus_limit": -0.09682866369586,
+      "rt": 0.6,
+      "t_am_in": 0.4894444444444,
+      "t_c_basis": "t_rd - FCA",
+      "t_c_in": 0.5,
+      "t_mm_in": 0.3,
+      "verdict": "FAIL_LEVEL_2"
+    },
+    "long": {
+      "flags": [
+        "API579_FOLIAS_LAMBDA_GT_20"
+      ],
+      "flaw_length_in": 25.0,
+      "folias_factor": 13.89244398945,
+      "lambda": 22.10011865037,
+      "not_evaluated": {
+        "circumferential_extent": "Circumferential extent of the local metal loss is not assessed (no circumferential criterion or supplemental loads are evaluated); the longitudinal RSF alone does not clear the component when t_mm < t_c."
+      },
+      "projection_in": null,
+      "rsf": 0.9440773705676,
+      "rsf_a": 0.9,
+      "rsf_by_t_c_basis": {
+        "t_min": 1.0,
+        "t_rd - FCA": 0.9440773705676
+      },
+      "rsf_minus_limit": 0.04407737056756,
+      "rt": 0.94,
+      "t_am_in": 0.485,
+      "t_c_basis": "t_rd - FCA",
+      "t_c_in": 0.5,
+      "t_mm_in": 0.47,
+      "verdict": "NOT_EVALUATED"
     }
   },
   "m1_cycles": 52725887.2224
