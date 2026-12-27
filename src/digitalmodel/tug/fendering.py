@@ -81,9 +81,21 @@ def optimize_fender_height(
     """
     if not fleet:
         raise ValueError("fleet must contain at least one vessel")
+    search_step_m = _number("search_step_m", search_step_m)
+    fender_face_height_m = _number("fender_face_height_m", fender_face_height_m)
+    if search_step_m <= 0:
+        raise ValueError("search_step_m must be positive")
     if fender_face_height_m <= 0:
         raise ValueError("fender_face_height_m must be positive")
 
+    bands = []
+    for vessel in fleet:
+        low = _number("contact_low_m", vessel.contact_low_m)
+        high = _number("contact_high_m", vessel.contact_high_m)
+        if low >= high:
+            raise ValueError("contact_low_m must be less than contact_high_m")
+        bands.append(AssistedVessel(vessel.name, low, high))
+    fleet = bands
     lo_bound = min(v.contact_low_m for v in fleet)
     hi_bound = max(v.contact_high_m for v in fleet)
     half = fender_face_height_m / 2.0

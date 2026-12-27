@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 from digitalmodel.tug.constants import GRAVITY_M_S2
 from digitalmodel.common.limits import within_limit
-from digitalmodel.tug._inputs import _number
+from digitalmodel.tug._inputs import _finite, _number
 
 
 def _dnv_2020_factor(bollard_pull_t: float) -> float:
@@ -232,7 +232,11 @@ def snapback_recoil_energy(
             tension only; U = P^2 / 2k holds for P >= 0), or if a line
             property is not finite and positive.
     """
-    if not (math.isfinite(line_load_t) and line_load_t >= 0):
+    line_load_t = _finite("line_load_t", line_load_t)
+    line_length_m = _number("line_length_m", line_length_m)
+    line_mbl_t = _number("line_mbl_t", line_mbl_t)
+    elongation_at_break = _number("elongation_at_break", elongation_at_break)
+    if line_load_t < 0:
         raise ValueError(
             f"line_load_t must be finite and >= 0 (tension), got {line_load_t!r}"
         )
@@ -241,7 +245,6 @@ def snapback_recoil_energy(
         ("line_mbl_t", line_mbl_t),
         ("elongation_at_break", elongation_at_break),
     ):
-        # `value <= 0` is False for NaN, so test finiteness explicitly (#6028).
         if not (math.isfinite(value) and value > 0):
             raise ValueError(f"{name} must be finite and positive, got {value!r}")
 
@@ -278,10 +281,10 @@ def bridle_forces(
 
     Baker and Haynes (2020), Engineering Statics, §3.5, 3D Particle Equilibrium.
     """
-    if not all(
-        math.isfinite(v) for v in (tow_force_t, padeye_spacing_m, reach_m, rise_m)
-    ):
-        raise ValueError("bridle load and dimensions must be finite")
+    tow_force_t = _finite("tow_force_t", tow_force_t)
+    padeye_spacing_m = _finite("padeye_spacing_m", padeye_spacing_m)
+    reach_m = _finite("reach_m", reach_m)
+    rise_m = _finite("rise_m", rise_m)
     if tow_force_t < 0 or padeye_spacing_m <= 0 or reach_m <= 0:
         raise ValueError("pull must be nonnegative and spacing and reach positive")
 
