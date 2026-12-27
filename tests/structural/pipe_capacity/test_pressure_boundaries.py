@@ -39,16 +39,39 @@ def test_corroded_external_envelope():
 
 
 def test_corroded_external_tension():
-    # 800 psi: Ty sqrt(0.25 - (800 / 1803.10)^2) = 1204.04 kN; Ty = pi/4 (12² - 11²) in² x 65 ksi.
+    # 800 psi, CA 0.125 in: remaining area pi/4 (12² - 11.25²) = 13.695518 in², Ty = 65 ksi x
+    # 13.695518 = 890.209 kip = 3959.81 kN; sqrt(0.25 - (800 / 1803.098)²) = 0.230535;
+    # Tlimit = 912.883 kN. The nominal area pi/4 (12² - 11²) gave 1204.089 kN (31.9 % high).
     data = pipe_data()
     data.update(CorrosionAllowance=np.int32(0), externalPressure=800)
     _, frame = api.nominalWTAPISTD2RDMethod1({}, data)
     data = pipe_data()
     data.update(CorrosionAllowance=.125, externalPressure=800)
     _, corroded = api.nominalWTAPISTD2RDMethod1({}, data)
-    ty = math.pi / 4 * 23 * 65 * 4.4482216
-    assert -corroded.TArray.iloc[0] == pytest.approx(ty * math.sqrt(.25 - (800 / 1803.10)**2), abs=.5)
+    ty = math.pi / 4 * (144 - 11.25**2) * 65 * 4.4482216152605
+    assert -corroded.TArray.iloc[0] == pytest.approx(ty * math.sqrt(.25 - (800 / 1803.098)**2),
+                                                     abs=.5)
+    assert -corroded.TArray.iloc[0] == pytest.approx(912.883, abs=.01)
     assert -corroded.TArray.iloc[0] < -frame.TArray.iloc[0]
+    # The same remaining section entered directly gives the same envelope and moment.
+    direct = pipe_data()
+    direct.update(t=.375, ID=11.25, externalPressure=800)
+    direct_result, same = api.nominalWTAPISTD2RDMethod1({}, direct)
+    assert -same.TArray.iloc[0] == pytest.approx(-corroded.TArray.iloc[0], rel=1e-12)
+    assert data["My"] == pytest.approx(direct_result["My"], rel=1e-12)
+    assert data["PcCorroded"] == pytest.approx(direct_result["Pc"], rel=1e-12)
+
+
+def test_corroded_internal_tension():
+    # Internal overpressure 500 psi, CA 0.125 in: the remaining-wall Pb and the remaining-wall
+    # Ty apply together, so the envelope equals the remaining section entered directly.
+    data = pipe_data()
+    data.update(CorrosionAllowance=.125, externalPressure=0, internalPressure=500)
+    _, corroded = api.nominalWTAPISTD2RDMethod1({}, data)
+    direct = pipe_data()
+    direct.update(t=.375, ID=11.25, externalPressure=0, internalPressure=500)
+    _, same = api.nominalWTAPISTD2RDMethod1({}, direct)
+    assert -corroded.TArray.iloc[0] == pytest.approx(-same.TArray.iloc[0], rel=1e-12)
 
 
 @pytest.mark.parametrize("change", [dict(CorrosionAllowance=-.1), dict(CorrosionAllowance=.5),

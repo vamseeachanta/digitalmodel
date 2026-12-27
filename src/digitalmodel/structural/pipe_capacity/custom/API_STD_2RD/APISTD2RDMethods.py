@@ -134,22 +134,32 @@ def APISTD2RDMethod1(data):
     # Moment Used in method 1
     # SigmaA = (data["AllowableStressFac"])*(data["S"])
     # Tension Check
-    Ty = Q_((data["S"] * data["A"]) / 1000, 'kip').to('kN').magnitude  # kN
+    # Ty, My and the pressure resistance all use the wall left after corrosion:
+    # internal loss, so OD stays, the bore becomes ID + 2 CA and the wall t - CA,
+    # as Pb (ID + 2 CA) and PcCorroded (t - CA) do. Domain: 0 <= CA < t.
+    allowance = validate.in_range(
+        "CorrosionAllowance", data.get("CorrosionAllowance", 0), 0, data["t"],
+        high_inclusive=False,
+    )
+    wall = data["t"] - allowance
+    area = math.pi / 4 * (data["OD"] ** 2 - (data["ID"] + 2 * allowance) ** 2)
+    Ty = Q_((data["S"] * area) / 1000, 'kip').to('kN').magnitude  # kN
     # Ta = SigmaA*data["A"]/1000
     # Te = (Ta-data["internalPressure"]*data["Ai"]+data["externalPressure"]*data["Ao"])/1000 # Unit lbs
     My = (
         math.pi
         / 4
-        * (data["S"] * (data["OD"] - data["t"]) ** 2 * data["t"])
+        * (data["S"] * (data["OD"] - wall) ** 2 * wall)
         / 1000
         / 12
         * 1.355818
     )  # Unit kN.m
+    data.update({"ACorroded": area, "tCorroded": wall, "Ty": Ty, "My": My})
     Mp = (4 / math.pi) * My
 
     # Method 1 Calculation
-    # Both resistances are at the corroded wall: Pb from ID + 2 CA and, for
-    # external overpressure, PcCorroded (Pc when no allowance was evaluated).
+    # The pressure resistance is at the corroded wall too: Pb from ID + 2 CA
+    # and, for external overpressure, PcCorroded (Pc when no allowance was evaluated).
     delta = (validate.finite("internalPressure", data["internalPressure"])
              - validate.finite("externalPressure", data["externalPressure"]))
     if delta >= 0:

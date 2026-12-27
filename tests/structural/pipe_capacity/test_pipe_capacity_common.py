@@ -1297,8 +1297,11 @@ class TestASMEB314Methods:
         }
         result = OtherMethodsTobeIncorporated.ASMEB314InternalPressure(data)
         stress_hoop = 65000 * 0.72 * 1.0 * 1.0
-        expected_t = (5000 - 500) * 6.0 / (2 * stress_hoop)  # 0.288462 in
+        # Gauge design pressure, no external-pressure credit: 5000 x 6 / 93600 = 0.320513 in.
+        expected_t = 5000 * 6.0 / (2 * stress_hoop)
         assert abs(result["MinimumWallThickness_Pressure"] - expected_t) < 1e-6
+        # 2 x 46800 x 0.3 / 6 = 4680 psi < 5000 psi: the 0.300 in wall is not adequate.
+        assert result["MaximumDesignPressure"] == pytest.approx(4680)
 
     def test_longitudinal_stress_restrained_thin_wall(self):
         data = {
@@ -1416,8 +1419,11 @@ class TestASMEB318Methods:
         }
         result = OtherMethodsTobeIncorporated.ASMEB318InternalPressure(data)
         s_allow = 52000 * 0.72 * 1.0 * 1.0
-        expected_t = (4000 - 300) * 6.0 / (2 * s_allow)  # 0.296474 in
+        # Gauge design pressure, no external-pressure credit: 4000 x 6 / 74880 = 0.320513 in.
+        expected_t = 4000 * 6.0 / (2 * s_allow)
         assert abs(result["MinimumWallThickness"] - expected_t) < 1e-6
+        # 2 x 37440 x 0.3 / 6 = 3744 psi < 4000 psi: the 0.300 in wall is not adequate.
+        assert result["MaximumDesignPressure"] == pytest.approx(3744)
 
     def test_longitudinal_stress_restrained_thin_wall(self):
         data = {

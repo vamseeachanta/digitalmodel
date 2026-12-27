@@ -53,15 +53,23 @@ class PressureResults:
         result.setdefault("Design_WT_Max_Pressure", {})[custom_tag] = pressure
         result.setdefault("minimum_thickness", {})[custom_tag] = minimum_thickness
 
-    def _check_demands(self, pipe_flag, load_condition_index):
+    def _check_demands(self, pipe_flag, load_condition_index,
+                       keys=("InternalPressure", "ExternalPressure")):
         """Refuse a missing or invalid pressure demand before any search.
 
-        Accepted domain: a real, finite, nonnegative number (no Booleans, NaN,
-        None, text, complex or time values), or a fluid-column mapping that
-        resolves to one.
+        ``keys`` names the demands the calculation uses: both pressures for
+        internal pressure (burst), ExternalPressure alone for external pressure
+        (collapse) and collapse propagation. Each one is required. Accepted
+        domain: a real, finite, nonnegative number (no Booleans, NaN, None,
+        text, complex or time values), or a fluid-column mapping that resolves
+        to one.
         """
         design = self.cfg["Design"][load_condition_index]
-        for key in ("InternalPressure", "ExternalPressure"):
+        for key in keys:
+            if key not in design or not isinstance(design[key], dict) \
+                    or pipe_flag not in design[key]:
+                raise ValueError(
+                    f"Design[{load_condition_index}].{key}.{pipe_flag} is required")
             value = design[key][pipe_flag]
             name = f"Design[{load_condition_index}].{key}.{pipe_flag}"
             if isinstance(value, dict):
@@ -158,7 +166,6 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
                     )
 
     def internal_pressure(self, pipe_flag, specification_code, load_condition_index):
-        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -200,7 +207,6 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
         )
 
     def collapse_propagation(self, pipe_flag, specification_code, load_condition_index):
-        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -242,7 +248,6 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
         )
 
     def external_pressure(self, pipe_flag, specification_code, load_condition_index):
-        self._check_demands(pipe_flag, load_condition_index)
         remaining = self._assessed_wall(pipe_flag)
         thickness = self.cfg[pipe_flag]["Geometry"]["Design_WT"]
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -286,6 +291,11 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def internal_pressure_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
+        # Refuse a missing or invalid demand before any search, also when this
+        # evaluator is called directly; only the pressures this check uses.
+        self._check_demands(
+            pipe_flag, load_condition_index, ("InternalPressure", "ExternalPressure")
+        )
         if "ASME B31" in specification_code:
             pressure = self.evaluate_burst_pressure_modified_burlow_equation(
                 pipe_flag, specification_code, load_condition_index, thickness
@@ -479,6 +489,9 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def external_pressure_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
+        # Refuse a missing or invalid demand before any search, also when this
+        # evaluator is called directly; only the pressures this check uses.
+        self._check_demands(pipe_flag, load_condition_index, ("ExternalPressure",))
         if "API STD 2RD-2013" in specification_code:
             minimum_thickness = self.evaluate_collapse_minimum_thickness_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index
@@ -521,6 +534,9 @@ class PipeCapacity(PressureResults, APIStd2RDCollapseInverse):
     def collapse_propagation_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
+        # Refuse a missing or invalid demand before any search, also when this
+        # evaluator is called directly; only the pressures this check uses.
+        self._check_demands(pipe_flag, load_condition_index, ("ExternalPressure",))
         if (
             "API STD 2RD-2013" in specification_code
             or "API RP 1111-2009" in specification_code

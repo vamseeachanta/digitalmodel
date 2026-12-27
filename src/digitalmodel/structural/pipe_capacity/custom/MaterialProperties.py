@@ -50,15 +50,9 @@ class MaterialProperties:
                 supplied = self._supplied_derating(condition, pipe_flag, code)
                 if supplied is not None:
                     inputs["temperature_derating"] = supplied
-                if "B31.8" in code and condition.get("Temperature") is not None:
-                    temperatures = condition["Temperature"]
-                    if isinstance(temperatures, dict):
-                        values = [row[pipe_flag] for row in temperatures.values()
-                                  if isinstance(row, dict) and pipe_flag in row]
-                        if not values:
-                            raise ValueError("Temperature requires finite pipe temperatures in degF")
-                        temperatures = max(validate.finite("Temperature", t) for t in values)
-                    inputs["temperature"] = temperatures
+                if "B31.8" in code and "Temperature" in condition:
+                    inputs["temperature"] = self._governing_temperature(
+                        condition["Temperature"], pipe_flag)
                 result = self.temperatureDerating(inputs)
                 pending.append((condition, code, result["temperature_derating"], supplied))
 
@@ -74,6 +68,32 @@ class MaterialProperties:
                 "Material: Temperature derate check performed for %s, per code %s",
                 pipe_flag, code,
             )
+
+    @staticmethod
+    def _governing_temperature(temperatures, pipe_flag):
+        """Highest supplied pipe temperature in degF; every supplied row is required.
+
+        Omitting ``Temperature`` from the design case is allowed: no derating
+        by temperature applies. A ``Temperature`` that is given must be either
+        one number or a mapping of rows (for example Operating, Maximum), each
+        a mapping with a value for this pipe. Accepted domain for every value:
+        real and finite (no Booleans, NaN, None, text, complex, date or time
+        values); temperatureDerating then requires -459.67 to 450 degF. A null
+        ``Temperature``, an empty mapping, or a row that is null, empty or has
+        no value for this pipe is refused, so a missing maximum can never be
+        replaced by a lower operating temperature.
+        """
+        if not isinstance(temperatures, dict):
+            return validate.finite("Temperature", temperatures)
+        if not temperatures:
+            raise ValueError("Temperature is empty: give pipe temperatures in degF")
+        values = []
+        for name, row in temperatures.items():
+            if not isinstance(row, dict) or pipe_flag not in row:
+                raise ValueError(
+                    f"Temperature.{name} has no {pipe_flag} value in degF")
+            values.append(validate.finite(f"Temperature.{name}.{pipe_flag}", row[pipe_flag]))
+        return max(values)
 
     @staticmethod
     def _supplied_derating(condition, pipe_flag, code):

@@ -166,6 +166,28 @@ class TestExportResultsYaml:
         assert abs(data["governing_force_lbs"] - governing.drag_force_lbs) < 1.0
 
 
+    @pytest.mark.parametrize("force", [float("nan"), None, -1.0, True, "52730.7"])
+    def test_incomplete_force_refused(self, force):
+        # Case 3 complete gives 52,730.7 lbf; with it unknown, case 2 (37,966.1 lbf) was exported.
+        results = assess_all_load_cases(
+            vehicle_weight_lbs=3600.0, single_chute_diameter_ft=12.0,
+            dual_chute_diameter_ft=10.0, cd_single=1.4, cx=1.5, rho=RHO,
+        )
+        assert yaml.safe_load(export_results_yaml(3600, results))[
+            "governing_force_lbs"] == pytest.approx(52730.7, abs=.05)
+        results[2].drag_force_lbs = force
+        results[2].drag_force_n = force
+        with pytest.raises((ValueError, TypeError), match="case 3"):
+            export_results_yaml(3600, results)
+
+    @pytest.mark.parametrize("weight", [0, float("nan"), None, True])
+    def test_bad_weight_or_empty(self, weight):
+        with pytest.raises((ValueError, TypeError)):
+            export_results_yaml(weight, _r35_load_cases())
+        with pytest.raises(ValueError, match="empty"):
+            export_results_yaml(3600, [])
+
+
 class TestTransientDeploymentModel:
     """Reduced-order transient deployment model for WRK-5095."""
 

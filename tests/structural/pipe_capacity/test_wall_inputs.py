@@ -326,3 +326,93 @@ def test_numpy_demand(module):
     module.PipeCapacity(cfg).evaluate_pipe_wall()
     result = cfg["Result"][PIPE][LOAD]["30 CFR Part 250"]
     assert result["minimum_thickness"][NOMINAL] == pytest.approx(1000 * 12 / 2 / (65000 * .72))
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("demand", [math.nan, None, "missing", np.timedelta64(1, "s")])
+def test_direct_evaluator_demand(module, demand):
+    # The direct evaluator once returned (0.7265625, 3877.869): a search ceiling for a NaN demand.
+    code = "API RP 16Q-2017"
+    cfg = config(code, 1000)
+    if demand == "missing":
+        del cfg["Design"][0]["InternalPressure"][PIPE]
+    else:
+        cfg["Design"][0]["InternalPressure"][PIPE] = demand
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    with pytest.raises((ValueError, TypeError), match="InternalPressure"):
+        module.PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+            0, PIPE, code, .375)
+
+
+def external_only(code, condition, factors):
+    cfg = config(code)
+    case = cfg["Design"][0]
+    case["Load Condition"][PIPE] = condition
+    del case["InternalPressure"]
+    case["ExternalPressure"][PIPE] = np.int32(444)
+    cfg["DesignFactors"][code] = {condition: factors}
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    return cfg
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("code, condition, factors, expected", [
+    # Collapse: Fd Pc(t) = 444 psi solved for t, 12 in OD, 65 ksi, E 30e6, nu 0.3.
+    ("API STD 2RD-2013", "external_pressure", {"Fd": .6}, .271613),
+    # Propagation: 12 x (444 / 0.8 / 24 / 65000)^(1/2.4) = 0.438700 in.
+    ("API RP 1111-2009 Risers", "collapse_propagation", {"Fp": .8}, .438700),
+])
+def test_external_only(module, code, condition, factors, expected):
+    cfg = external_only(code, condition, factors)
+    module.PipeCapacity(cfg).evaluate_pipe_wall()
+    result = cfg["Result"][PIPE][condition][code]
+    assert result["minimum_thickness"][NOMINAL] == pytest.approx(expected, abs=1e-6)
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("demand", [math.nan, None, "missing", -444, True])
+def test_external_only_demand(module, demand):
+    cfg = external_only("API STD 2RD-2013", "external_pressure", {"Fd": .6})
+    if demand == "missing":
+        del cfg["Design"][0]["ExternalPressure"]
+    else:
+        cfg["Design"][0]["ExternalPressure"][PIPE] = demand
+    with pytest.raises((ValueError, TypeError), match="ExternalPressure"):
+        module.PipeCapacity(cfg).evaluate_pipe_wall()
+
+
+def swept(maximum):
+    cfg = config(GAS, 2800)
+    case = cfg["Design"][0]
+    case.pop("Material")
+    case["Temperature"] = {"Operating": {PIPE: 150}, "Maximum": maximum}
+    return cfg
+
+
+def test_missing_maximum_temperature():
+    # 400 degF: 0.900 x 2 x 65000 x 0.375 / 12 x 0.72 = 2632.50 psi < 2800 psi.
+    cfg = swept({PIPE: np.int32(400)})
+    PipeComponents().evaluate_pipe_capacity(cfg)
+    assert cfg["Result"][PIPE][LOAD][GAS]["Design_WT_Max_Pressure"][NOMINAL] == pytest.approx(
+        2632.5)
+    # A null or empty maximum once gave 2925 psi (factor 1.0 from 150 degF alone).
+    for maximum in (None, {}, {"Inner_Pipe": 400}, {PIPE: None}, {PIPE: math.nan}):
+        cfg = swept(maximum)
+        with pytest.raises((ValueError, TypeError), match="Temperature"):
+            PipeComponents().evaluate_pipe_capacity(cfg)
+        assert "Result" not in cfg
+
+
+@pytest.mark.parametrize("temperatures", [None, {}, "400", True, np.timedelta64(1, "s")])
+def test_supplied_temperature_domain(temperatures):
+    cfg = config()
+    cfg["Design"][0]["Temperature"] = temperatures
+    with pytest.raises((ValueError, TypeError)):
+        MaterialProperties(cfg).set_up_temperature_derating(PIPE)
+
+
+def test_omitted_temperature():
+    cfg = config()
+    cfg["Design"][0]["Material"]["temperature_derating"][PIPE][GAS] = .95
+    MaterialProperties(cfg).set_up_temperature_derating(PIPE)
+    assert cfg["Design"][0]["Material"]["temperature_derating"][PIPE][GAS] == .95

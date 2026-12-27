@@ -1,11 +1,20 @@
 """ASME B31.4 and B31.8 pressure and restrained pipe checks, consistent units.
 
 Accepted domain: real, finite D, t, S, Pi, Po (no Booleans, NaN, None or text);
-0 < t < D/2; S > 0; F, WeldFactor and T in (0, 1]. Pressure and required wall
-use the outside diameter D at every D/t, as the published formulas
-P = (2 S t / D) F E T of 49 CFR 192.105 (B31.8 Sec. 841.1.1) and
-P = (2 S t / D) E F of 49 CFR 195.106 (B31.4 Sec. 403.2.1) do. The hoop stress
-of the restrained check, S_H = P D / (2 t), uses D as well.
+0 < t < D/2; S > 0; Pi >= 0 and Po >= 0 (gauge); F, WeldFactor and T in (0, 1].
+Pressure and required wall use the outside diameter D at every D/t, as the
+published formulas P = (2 S t / D) F E T of 49 CFR 192.105 and
+P = (2 S t / D) E F of 49 CFR 195.106 do. The B31.8 Sec. 841.1.1 and
+B31.4 Sec. 403.2.1 equivalence is assumed: the licensed clauses were not checked.
+The hoop stress of the restrained check, S_H = P D / (2 t), uses D as well.
+
+Both CFR sections define P as the gauge design pressure. These checks therefore
+give no credit for external pressure Po: the design pressure limit is
+2 S t / D x F E T and the required wall is Pi D / (2 S F E T). Po is validated
+and kept in the data but not used. No differential-pressure (Pi - Po)
+assessment is made here; such a check would need its own basis, for example
+the external-pressure terms of API RP 1111 or DNV-ST-F101, which these
+functions do not claim.
 """
 
 import math
@@ -17,6 +26,8 @@ def _allowable(data):
     for key in ("D", "t", "S", "Pi", "Po"):
         validate.finite(key, data[key])
     validate.positive("S", data["S"])
+    validate.non_negative("Pi", data["Pi"])
+    validate.non_negative("Po", data["Po"])
     validate.in_range("t", data["t"], 0, data["D"] / 2, low_inclusive=False,
                       high_inclusive=False)
     for key in ("F", "WeldFactor", "T"):
@@ -24,21 +35,21 @@ def _allowable(data):
     return data["S"] * data["F"] * data["WeldFactor"] * data["T"]
 
 
-def _required_wall(diameter, stress_hoop, net_pressure):
-    """t = (Pi - Po) D / (2 S); zero when there is no net internal pressure."""
-    if net_pressure <= 0:
+def _required_wall(diameter, stress_hoop, pressure):
+    """t = Pi D / (2 S) with gauge design pressure Pi; zero when Pi is zero."""
+    if pressure <= 0:
         return 0.0
-    wall = net_pressure * diameter / (2 * stress_hoop)
+    wall = pressure * diameter / (2 * stress_hoop)
     if wall >= diameter / 2:
-        raise ValueError("net pressure needs a wall of at least D/2: no pipe meets it")
+        raise ValueError("design pressure needs a wall of at least D/2: no pipe meets it")
     return wall
 
 
 def _pressure(data, wall_key):
     allowable = _allowable(data)
     data.update({
-        "MaximumDesignPressure": 2 * data["t"] * allowable / data["D"] + data["Po"],
-        wall_key: _required_wall(data["D"], allowable, data["Pi"] - data["Po"]),
+        "MaximumDesignPressure": 2 * data["t"] * allowable / data["D"],
+        wall_key: _required_wall(data["D"], allowable, data["Pi"]),
     })
     return data
 
@@ -72,7 +83,7 @@ def _restrained(data, equivalent):
     else:
         hoop = (limit - thermal) / nu
         mode, key = "Longitudinal", "Stress_Logitudinal"
-    wall = _required_wall(data["D"], hoop, data["Pi"] - data["Po"])
+    wall = _required_wall(data["D"], hoop, data["Pi"])
     data.update({
         f"MinimumWallThickness_{mode}": wall, key: limit, "Stress_Hoop": hoop,
         "Stress_Elongation": thermal, "Stress_Axial": 0, "Stress_Moment": 0,

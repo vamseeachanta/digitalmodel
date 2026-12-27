@@ -62,8 +62,15 @@ def test_exhausted(methods):
             check(case(T1=20, T2=240))
 
 
-def test_external_pressure(methods):
-    assert wall(methods[0](case(Po=1600))) == 0
+def test_external_pressure_gives_no_credit(methods):
+    # 49 CFR 192.105 / 195.106 use gauge design pressure: Po changes neither result.
+    # 1200 x 12 / 72000 = 0.2 in; 2 x 36000 x 0.25 / 12 = 1500 psi.
+    for po in (0, 500, 1600):
+        result = methods[0](case(Po=po))
+        assert wall(result) == pytest.approx(.2)
+        assert result["MaximumDesignPressure"] == pytest.approx(1500)
+    for check in methods[1:]:
+        assert check(case(Po=1600)) == check(case(Po=0)) | {"Po": 1600}
 
 
 def test_numpy_integers(methods):
@@ -74,7 +81,7 @@ def test_numpy_integers(methods):
 @pytest.mark.parametrize("values", [
     dict(t=0), dict(t=math.nan), dict(F=72), dict(T=True), dict(t=6), dict(S=None),
     dict(Pi="1200"), dict(Po=np.timedelta64(1, "s")), dict(D=np.bool_(True)),
-    dict(WeldFactor=1j),
+    dict(WeldFactor=1j), dict(Pi=-1), dict(Po=-1), dict(Pi=np.timedelta64(5, "s")),
 ])
 def test_bad_domain(methods, values):
     for check in methods:

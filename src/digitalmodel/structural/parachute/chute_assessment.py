@@ -17,6 +17,7 @@ from digitalmodel.structural.parachute.stroud_sizing import (
     StroudRecommendation,
     recommend_stroud_chute,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.inputs import require_inputs
 
 
@@ -308,7 +309,20 @@ def export_results_yaml(
     cases: list[LoadCaseResult],
     wrk_ref: str = "WRK-1362",
 ) -> str:
-    """Export load case results as YAML for downstream WRKs (1363/1364/1365)."""
+    """Export load case results as YAML for downstream WRKs (1363/1364/1365).
+
+    Accepted domain: a real, finite, positive ``vehicle_weight_lbs`` and at
+    least one case, each with a real, finite, nonnegative ``drag_force_lbs``
+    and ``drag_force_n`` (no Booleans, NaN, None, text, complex or time
+    values). A case with an unknown force is refused, so the governing load
+    is never chosen from the known cases alone.
+    """
+    validate.positive("vehicle_weight_lbs", vehicle_weight_lbs)
+    if not cases:
+        raise ValueError("cases is empty: no governing design load")
+    for case in cases:
+        for name in ("drag_force_lbs", "drag_force_n"):
+            validate.non_negative(f"case {case.case_id} {name}", getattr(case, name))
     governing = max(cases, key=lambda case: case.drag_force_lbs)
     load_case_dicts = []
     for c in cases:
