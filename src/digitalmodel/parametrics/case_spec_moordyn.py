@@ -506,12 +506,51 @@ def to_moordyn_wave_frequencies(case: dict[str, Any]) -> str | None:
     return "\n".join(rows) + "\n"
 
 
+def _publish_companion(target: Path, content: str) -> None:
+    """Create ``target`` holding ``content``, or check the one another writer made.
+
+    The text is written to a staged file first and then hard-linked to the
+    companion name, which fails if the name exists, so no writer sees a
+    partly written companion. A companion that appeared after the conflict
+    checks of :func:`write_moordyn_input` is read again and must match
+    (#8944 review round 3, point 2).
+    """
+    fd, staged_name = tempfile.mkstemp(prefix="." + target.name + ".", dir=target.parent)
+    staged = Path(staged_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+        try:
+            os.link(staged, target)
+            return
+        except FileExistsError:
+            pass
+        except OSError:
+            # No hard links on this file system: create exclusively instead.
+            try:
+                with target.open("x", encoding="utf-8") as stream:
+                    stream.write(content)
+                return
+            except FileExistsError:
+                pass
+        if target.read_text(encoding="utf-8") != content:
+            raise CaseSpecError(f"conflicting {target.name}, use a separate case directory")
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def write_moordyn_input(case: dict[str, Any], path: str | Path) -> Path:
     """Write :func:`to_moordyn_input` to ``path``.
 
     A case with a current also gets ``current_profile.txt``, and a case with a
     wave ``wave_frequencies.txt``, in the same folder, where MoorDyn looks for
-    them.
+    them. A companion that already exists, or that another writer creates
+    during this call, must hold the same text; otherwise ``CaseSpecError``
+    is raised and the deck is not written.
+
+    Accepted inputs: ``case`` is a case spec that :func:`to_moordyn_input`
+    accepts (its numeric fields are checked there); ``path`` is a str or
+    path-like naming a file whose folder exists.
     """
     path = Path(path)
     deck = to_moordyn_input(case)
@@ -528,9 +567,8 @@ def write_moordyn_input(case: dict[str, Any], path: str | Path) -> Path:
         if content is not None and target.exists() and target.read_text(encoding="utf-8") != content:
             raise CaseSpecError(f"conflicting {target.name}, use a separate case directory")
     for target, content in companions.items():
-        if content is not None and not target.exists():
-            with target.open("x", encoding="utf-8") as stream:
-                stream.write(content)
+        if content is not None:
+            _publish_companion(target, content)
     path.write_text(deck, encoding="utf-8")
     return path
 

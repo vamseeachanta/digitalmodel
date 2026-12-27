@@ -250,3 +250,68 @@ def test_directory_at_destination_is_refused_and_kept(tmp_path, suffix):
         evidence.write_evidence_manifest(summary, b"{}")
     assert (blocker / "original.txt").read_text(encoding="utf-8") == "keep"
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["bend.json", blocker.name])
+
+
+def _files_holding(root, data):
+    return [p for p in root.rglob("*") if p.is_file() and p.read_bytes() == data]
+
+
+@pytest.mark.parametrize("hard_links", [True, False])
+def test_failed_rollback_keeps_previous_input(tmp_path, monkeypatch, hard_links):
+    # #8944 review round 3, point 1: manifest publication and the rollback
+    # both fail (a reader holds the files open on Windows). The previous
+    # input must survive on disk, not be deleted with the staging folder.
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    prior = manifest.read_bytes()
+    input_path = tmp_path / "bend.json.input.json"
+    replace = Path.replace
+    published = []
+
+    def locked(path, dest):
+        dest = Path(dest)
+        if dest == manifest:
+            raise PermissionError("manifest held open")
+        if dest == input_path and published:
+            raise PermissionError("input held open")
+        result = replace(path, dest)
+        if dest == input_path:
+            published.append(True)
+        return result
+
+    monkeypatch.setattr(Path, "replace", locked)
+    if not hard_links:
+        def no_link(*args):
+            raise PermissionError("no hard links on this file system")
+
+        monkeypatch.setattr(evidence.os, "link", no_link)
+    with pytest.raises(PermissionError) as raised:
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    kept = _files_holding(tmp_path, b'{"radius":10}')
+    assert kept, "previous input deleted"
+    assert any(str(kept[0]) in note for note in getattr(raised.value, "__notes__", []))
+    assert manifest.read_bytes() == prior
+
+
+def test_interrupted_publication_keeps_previous_input(tmp_path, monkeypatch):
+    # #8944 review round 3, point 1: an interruption before the new input is
+    # published must leave the previous input at its own path.
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    input_path = tmp_path / "bend.json.input.json"
+    replace = Path.replace
+
+    def interrupt(path, dest):
+        if Path(dest) == input_path and Path(path).read_bytes() == b'{"radius":9}':
+            raise KeyboardInterrupt
+        return replace(path, dest)
+
+    monkeypatch.setattr(Path, "replace", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    assert input_path.read_bytes() == b'{"radius":10}'
+    assert evidence.verify_evidence_manifest(manifest)["ok"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        ["bend.json", input_path.name, manifest.name])
