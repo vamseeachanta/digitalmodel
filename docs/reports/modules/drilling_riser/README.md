@@ -39,7 +39,8 @@ unchecked tensioner counts, densities and factors, F35; unchecked shedding
 inputs, F36; a riser string with a NaN, infinite or boolean length or a NaN or
 negative depth or height, F42; an infinite tension budget, F43; unchecked joint
 properties, F44; a NaN current-profile depth or ratio, F45; a depth share above
-1, F3, and a fractional joint count, F4, revision U) and seven open findings. The other drilling_riser modules are not covered yet.
+1, F3, and a fractional joint count, F4, revision U; no clearance criterion in
+tool_passage, F11, revision V) and six open findings. The other drilling_riser modules are not covered yet.
 
 Rebuild from the repository root:
 
