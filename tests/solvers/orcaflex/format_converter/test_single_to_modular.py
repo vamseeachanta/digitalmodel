@@ -1,7 +1,9 @@
 """Tests for single_to_modular converter."""
 
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -276,3 +278,70 @@ class TestSingleToModularConverter:
 
         # Known sections do not trigger the unknown-section warning
         assert not any("BrowserGroups" in w for w in report.warnings)
+
+
+class TestWaveTrainsForms:
+    """#9068: WaveTrains may be a list or a mapping keyed by train name."""
+
+    _TRAIN = {"WaveType": "Dean stream", "WaveHeight": 7.0, "WavePeriod": 8.0}
+
+    @staticmethod
+    def _params(wave_trains: object) -> dict:
+        converter = SingleToModularConverter(Path("unused.yml"))
+        return converter._extract_input_parameters(
+            {"Environment": {"WaterDepth": 100, "WaveTrains": wave_trains}}
+        )
+
+    def test_list_and_mapping_give_equal_parameters(self):
+        as_list = self._params([{"Name": "Wave1", **self._TRAIN}])
+        as_mapping = self._params({"Wave1": dict(self._TRAIN)})
+        assert as_mapping == as_list
+        assert as_mapping["hs"] == 7.0
+        assert as_mapping["tp"] == 8.0
+        assert as_mapping["wave_type"] == "Dean stream"
+
+    def test_mapping_takes_first_train_in_file_order(self):
+        params = self._params(
+            {
+                "Wave1": dict(self._TRAIN),
+                "Wave2": {"WaveType": "Airy", "WaveHeight": 1.0,
+                          "WavePeriod": 2.0},
+            }
+        )
+        assert params["hs"] == 7.0
+        assert params["tp"] == 8.0
+
+    def test_mapping_read_from_yaml_text(self, tmp_path: Path):
+        source = tmp_path / "model.yml"
+        source.write_text(
+            "Environment:\n"
+            "  WaterDepth: 100\n"
+            "  WaveTrains:\n"
+            "    Wave1:\n"
+            "      WaveType: Dean stream\n"
+            "      WaveHeight: 7.0\n"
+            "      WavePeriod: 8.0\n",
+            encoding="utf-8",
+        )
+        out = tmp_path / "modular"
+        report = SingleToModularConverter(source, out).convert()
+        assert report.success
+        params = yaml.safe_load((out / "inputs" / "parameters.yml").read_text())
+        assert params["hs"] == 7.0
+        assert params["tp"] == 8.0
+
+    @pytest.mark.parametrize(
+        "bad",
+        ["Wave1", "", 0, 7, 7.0, True, False, ("Wave1",), float("nan"),
+         1 + 2j, np.int32(7), np.bool_(True), datetime(2026, 1, 1),
+         timedelta(seconds=1)],
+    )
+    def test_other_types_refused_naming_the_field(self, bad):
+        with pytest.raises(ValueError, match="WaveTrains"):
+            self._params(bad)
+
+    @pytest.mark.parametrize("empty", [None, [], {}])
+    def test_absent_or_empty_trains_give_no_wave_parameters(self, empty):
+        params = self._params(empty)
+        assert "hs" not in params
+        assert "tp" not in params

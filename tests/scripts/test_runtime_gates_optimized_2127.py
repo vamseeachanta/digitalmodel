@@ -113,7 +113,12 @@ def test_relay_probe_refuses_wrong_hand_margin_under_optimize(tmp_path):
     result = run_optimized(
         tmp_path,
         """
+        import hashlib
         probe = load("scripts/validation/protection_relay_probe.py", "probe_2127")
+        # The evidence pin names the pre-#9074 source; pin the bytes in use so the
+        # margin gate, not the digest gate, is the check under test.
+        probe.SOURCE_SHA256 = hashlib.sha256(
+            Path(probe.relay.__file__).read_bytes()).hexdigest()
         real = probe.relay.coordination_check
 
         def shifted(*args, **kwargs):
@@ -130,6 +135,23 @@ def test_relay_probe_refuses_wrong_hand_margin_under_optimize(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "REFUSED" in result.stdout and "margin_s" in result.stdout
+
+
+def test_relay_probe_refuses_source_other_than_its_pin_under_optimize(tmp_path):
+    """The retained probe record pins one calculation source; other bytes refuse."""
+    result = run_optimized(
+        tmp_path,
+        """
+        probe = load("scripts/validation/protection_relay_probe.py", "probe_pin_2127")
+        probe.SOURCE_SHA256 = "0" * 64
+        try:
+            probe.run_probes()
+        except RuntimeError as error:
+            print("REFUSED", error)
+        """,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "REFUSED" in result.stdout and "digest" in result.stdout
 
 
 def test_forecast_chart_refuses_misaligned_series_under_optimize(tmp_path):
