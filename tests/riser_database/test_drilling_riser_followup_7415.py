@@ -18,6 +18,7 @@ import datetime
 import json
 import math
 import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -71,6 +72,17 @@ def test_no_published_text_still_says_the_flex_joint_stiffness_is_not_establishe
     text = (drs.DATABASE_DIR / "data.json").read_text(encoding="utf-8")
     assert "infinite connection bending stiffness\"" not in text
     assert "flex_joint_stiffness" not in text
+
+
+def test_no_pending_changelog_entry_says_the_flex_joint_stiffness_is_not_established():
+    """The release fold publishes ``changelog.d``; it must not repeat the old gap."""
+    fragments = Path(__file__).resolve().parents[2] / "changelog.d"
+    for fragment in fragments.glob("*.md"):
+        text = fragment.read_text(encoding="utf-8")
+        if "drilling_riser_stackups" in text and "not established" in text:
+            assert "flex-joint stiffness" not in text, fragment.name
+    followup = (fragments / "7415-flex-joint-followup.md").read_text(encoding="utf-8")
+    assert "drilling_riser_stackups" in followup and "120" in followup
 
 
 # --- 2. gap keys the functions read are required ------------------------------
