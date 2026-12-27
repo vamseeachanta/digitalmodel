@@ -51,7 +51,8 @@ def hand(case, key):
                  for v, g in ((hook, hook_gate), (hp, 1_500.0), (mud, 7_500.0))) / 3
     dims = {"capability_margin": round(margin, 4), "pad_mobility": round(min(1.0, walk / 100.0), 4),
             "automation_digital": 1.0, "power_emissions": 1.0, "ht_readiness": ht}
-    return True, [], round(sum(WEIGHTS[k] * v for k, v in dims.items()), 4), dims
+    unrounded = {**dims, "capability_margin": margin, "pad_mobility": min(1.0, walk / 100.0)}
+    return True, [], round(sum(WEIGHTS[k] * v for k, v in unrounded.items()), 4), dims
 
 
 def assert_oracle(data):
@@ -68,10 +69,12 @@ def assert_oracle(data):
             assert row["qualified"] is qualified, (case, key)
             assert row["fail_reasons"] == fails, (case, key)
             assert row["fit_score"] == pytest.approx(fit, abs=1e-12), (case, key)
-            got = {k: v for k, v in row["dimension_scores"].items() if k != "_rank"}
+            got = row["dimension_scores"]
             assert got == pytest.approx(dims, abs=1e-12), (case, key)
         fits = [r["fit_score"] for r in out["ranked_rigs"] if r["qualified"]]
         assert fits == sorted(fits, reverse=True)
+        assert [r["rank"] for r in out["ranked_rigs"]] == (
+            list(range(1, len(fits) + 1)) + [None] * (len(out["ranked_rigs"]) - len(fits)))
     # Numbers written out in the report.
     light = [(r["rig_id"], r["fit_score"]) for r in data["cases"]["light_string"]["ranked_rigs"]]
     assert light[:3] == [("hp_flexrig", 0.65), ("pten_apex", 0.6456), ("precision_st1500", 0.6267)]
