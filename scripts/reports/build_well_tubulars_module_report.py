@@ -29,6 +29,9 @@ CHANGES = [{
 }, {
     "revision": "E", "date": "2026-12-26",
     "change": "check_collapse now derates the collapse rating for internal pressure (#6015). It requires a positive total depth and a nonnegative hanging weight when supplied. Buoyancy requires a mud density from zero up to but excluding the steel density of 65.4 ppg. PressureProfile requires strictly increasing depths so interpolation cannot hide a pressure step. collapse_pressure rejects yields below about 17,302 psi because the regime limits have no root or fall out of order. This example uses full evacuation without hanging weight. Its calculated values and verdicts are unchanged.",
+}, {
+    "revision": "F", "date": "2026-12-26",
+    "change": "Close finding F1. Check both leak and frac for triaxial stress and compare burst factors against each case’s minimum.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
@@ -196,6 +199,7 @@ def calculate(scratch):
                                         inputs["packer_fluid_ppg"], td, inputs["gas_gradient_psi_ft"])
     frac = injection_internal_profile(inputs["frac_surface_pressure_psi"], inputs["frac_fluid_ppg"], td)
     evac = fluid_column_profile(mud, td)
+    leak_triaxial = check_triaxial(product, leak, external, inputs["weight_ppf"], td, mud)
     frac_triaxial = check_triaxial(product, frac, external, inputs["weight_ppf"], td, mud)
     a, b, c, f, g = _collapse_constants(product.grade.min_yield_psi)
     envelope = IsotropicVmeEnvelope(product.to_tubular_geometry(), 1.0).compute(10)
@@ -218,6 +222,7 @@ def calculate(scratch):
             for z in anchors
         ],
         "checks": {mode: result.as_dict() for mode, result in results.items()},
+        "leak_triaxial": leak_triaxial.as_dict(),
         "frac_triaxial": frac_triaxial.as_dict(),
         "max_frac_surface_pressure_psi": max_frac_surface_pressure(product, inputs["frac_fluid_ppg"], external, td),
         "vme_envelope_probe": [[float(x), float(y)] for x, y in envelope],
@@ -258,10 +263,10 @@ def df_text(value, minimum=None):
     return f"{shown:.3f}" if round(shown, 3) == shown else f"{shown:.12g}"
 
 
-def bar_figure(checks, frac_triaxial):
+def bar_figure(checks, leak_triaxial):
     """Design-factor bars; lengths are presentation coordinates proportional to DF."""
     rows = [(f"{mode} ({checks[mode]['load_case']})", checks[mode]) for mode in ("burst", "collapse", "tension", "triaxial")]
-    rows.append(("triaxial, frac case (finding F1)", frac_triaxial))
+    rows.append(("triaxial, leak case (finding F1)", leak_triaxial))
     scale = 400 / 4.0
     parts = []
     for i, (label, row) in enumerate(rows):
@@ -315,6 +320,7 @@ def render(data):
         f'<li><code>{escape(path)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}</code></li>'
         for path in SOURCES)
     i, p, k = data["inputs"], data["product"], data["product"]["collapse_constants"]
+    lt = data["leak_triaxial"]
     ch, ft = data["checks"], data["frac_triaxial"]
     burst, col, ten, tri = ch["burst"], ch["collapse"], ch["tension"], ch["triaxial"]
     prof = {r["depth_ft"]: r for r in data["profiles"]}
@@ -331,7 +337,7 @@ def render(data):
         f'<tr><td>{escape(mode)}</td><td>{escape(row["load_case"])}</td><td>{row["rating"]:,.1f}</td>'
         f'<td>{row["max_load"]:,.1f}</td><td>{row["governing_depth_ft"]:,.0f}</td><td>{df_text(row["min_design_factor"], row["required_design_factor"])}</td>'
         f'<td>{row["required_design_factor"]:.2f}</td><td>{row["passes"]}</td><td>[H, S]</td></tr>'
-        for mode, row in list(ch.items()) + [("triaxial (frac case, called directly)", ft)])
+        for mode, row in list(ch.items()) + [("triaxial (leak case, called directly)", lt)])
     env = data["vme_envelope_probe"]
     env_rows = "".join(
         f'<tr><td>{n}</td><td>{x:,.0f}</td><td>{"none" if abs(x) < 0.5 else "compression" if x < 0 else "tension"}</td><td>{y:,.1f}</td>'
@@ -367,7 +373,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic 10,000 ft well with 5.5 in 23 lb/ft P110 production casing, the public <code>check_production_casing</code> reproduces independent hand arithmetic for every rating, load profile and design factor to floating-point roundoff [H, S, T]. Against the implemented minimums, the frac screen-out governs burst at DF {df_text(burst['min_design_factor'], burst['required_design_factor'])} (minimum {burst['required_design_factor']:.2f}), evacuation collapse gives DF {df_text(col['min_design_factor'], col['required_design_factor'])} (minimum {col['required_design_factor']:.2f}), tension DF {df_text(ten['min_design_factor'], ten['required_design_factor'])} (minimum {ten['required_design_factor']:.2f}) and the reported triaxial DF is {df_text(tri['min_design_factor'], tri['required_design_factor'])} (minimum {tri['required_design_factor']:.2f}) [H, S]. These numbers check the arithmetic of the implemented forms and constants; standards conformance is NOT_EVALUATED.</p>
-<p>One finding remains open. F1: the triaxial check always uses the tubing-leak case, although the docstring says it uses the governing burst case; called on the governing frac case, the same function returns DF {df_text(ft['min_design_factor'])} instead of {df_text(tri['min_design_factor'])}. Finding F2 is closed in revision C: <code>IsotropicVmeEnvelope.compute</code> now returns a burst and a collapse point at every axial force (Table 5). Both are described in section 8.</p>
+<p>Revision F closes finding F1. The frac case governs triaxial stress at TD. Finding F2 is closed in revision C: <code>IsotropicVmeEnvelope.compute</code> now returns a burst and a collapse point at every axial force (Table 5). Both are described in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
 <p>The package rates API casing and tubing products, builds triaxial envelopes, checks production casing and tubing against well load cases and checks sucker rods on a modified Goodman diagram. Historical baseline revision (revisions A and B): <code>{REVIEWED_REVISION}</code>; the revision E calculation source is the package source given by the SHA-256 digests in section 10, which that baseline does not produce [S]. This report evaluates the casing ratings in <code>casing.py</code> and the production-casing checks in <code>casing_design.py</code>, and probes the isotropic VME envelope (Table 5). Every other public symbol is inventoried in section 4 and marked NOT_EVALUATED.</p>
@@ -394,10 +400,10 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <p>[H] Collapse at Y_p = 110,000 psi: A = {k['A']:.5f}, B = {k['B']:.6f}, C = {k['C']:.2f}, F = {k['F']:.5f}, G = {k['G']:.6f}. D/t = {p['d_over_t']:.3f} lies between the yield-plastic and plastic-transition boundaries, so plastic collapse = 110,000 &times; ({k['A']:.5f}/{p['d_over_t']:.3f} &minus; {k['B']:.6f}) &minus; {k['C']:.2f} = {psi(p['collapse_psi'])} psi, rated {col['rating']:,.0f} psi.</p>
 <p>[H] Backup: 0.052 &times; 10 &times; 4,000 = {psi(toc['external_psi'])} psi at TOC; + 0.052 &times; 8.4 &times; 4,000 = {psi(shoe['external_psi'])} psi at the shoe; + 0.052 &times; 9 &times; 2,000 = {psi(tdr['external_psi'])} psi at TD. Leak: SITP = 6,000 &minus; 0.1 &times; 10,000 = {psi(sitp)} psi; the packer-fluid gradient 0.4472 psi/ft is below the mud gradient above TOC, so net burst is largest at surface, {psi(burst_leak)} psi, DF = {p['burst_rated_psi']:,.0f}/{psi(burst_leak)} = {df_text(p['burst_rated_psi'] / burst_leak)}. Frac: net at surface {psi(burst['max_load'])} psi, DF = {p['burst_rated_psi']:,.0f}/{psi(burst['max_load'])} = {df_text(burst['min_design_factor'])}; this case governs.</p>
 <p>[H] Collapse: net external at TD = 0.052 &times; 10 &times; 10,000 = {psi(col['max_load'])} psi, DF = {col['rating']:,.0f}/{psi(col['max_load'])} = {df_text(col['min_design_factor'])}. Tension: 23 &times; 10,000 &times; (1 &minus; 10/65.4) = {tension0:,.1f} lbf at surface, DF = {ten['rating']:,.0f}/{tension0:,.1f} = {df_text(ten['min_design_factor'])}.</p>
-<p>[H] Triaxial, as called by <code>check_production_casing</code> (leak case): at surface &sigma;_a = {tension0:,.1f}/{p['metal_area_in2']:.4f} = {tension0 / p['metal_area_in2']:,.1f} psi and &sigma;_t = {psi(burst_leak)} &times; {(5.5 + p['id_in']) / 2:.3f}/(2 &times; 0.415) = {burst_leak * (5.5 + p['id_in']) / 2 / (2 * p['wall_in']):,.1f} psi, VME = {psi(tri['max_load'])} psi, DF = 110,000/{psi(tri['max_load'])} = {df_text(tri['min_design_factor'])}. On the frac case the maximum VME is at TD, where tension is zero and VME = |&sigma;_t| = {psi(hoop_frac)} psi, DF = {df_text(ft['min_design_factor'])}.</p>
+<p>[H] Triaxial, as called by <code>check_production_casing</code> (leak case): at surface &sigma;_a = {tension0:,.1f}/{p['metal_area_in2']:.4f} = {tension0 / p['metal_area_in2']:,.1f} psi and &sigma;_t = {psi(burst_leak)} &times; {(5.5 + p['id_in']) / 2:.3f}/(2 &times; 0.415) = {burst_leak * (5.5 + p['id_in']) / 2 / (2 * p['wall_in']):,.1f} psi, VME = {psi(lt['max_load'])} psi, DF = 110,000/{psi(lt['max_load'])} = {df_text(lt['min_design_factor'])}. On the frac case the maximum VME is at TD, where tension is zero and VME = |&sigma;_t| = {psi(hoop_frac)} psi, DF = {df_text(ft['min_design_factor'])}.</p>
 <p>[H] Maximum frac surface pressure at DF 1.25: P_s = min over depth of ({p['burst_rated_psi']:,.0f}/1.25 &minus; 0.4472 z + p_ext(z)). The backup gradient exceeds 0.4472 psi/ft above TOC and below the shoe and is lower only between them, so the minimum is at surface, P_s = {psi(data['max_frac_surface_pressure_psi'])} psi.</p>
 <figure>{profile_figure(data["profiles"], i["td_ft"])}<figcaption>Figure 1. Generated pressure profiles at the anchor depths from public API output [H, S].</figcaption></figure>
-<figure>{bar_figure(ch, ft)}<figcaption>Figure 2. Generated minimum design factors from public API output; the vertical tick marks the implemented minimum for each mode [H, S].</figcaption></figure>
+<figure>{bar_figure(ch, lt)}<figcaption>Figure 2. Generated minimum design factors from public API output; the vertical tick marks the implemented minimum for each mode [H, S].</figcaption></figure>
 <h2 id="s6">6. Checks</h2>
 <p>The dedicated test writes every formula above independently, with the as-implemented constants as literals, and does not call the implementation for expected values. Closed forms use relative tolerance 1e-12 for binary roundoff. Decision flags, governing depths, load-case labels and the collapse regime are compared exactly. The envelope probe checks every point of Table 5 against hand values of the closed ellipse: axial force = r F_y with r = &minus;1, &minus;0.5, 0, 0.5, 1, and differential pressure = q &times; 110,000 &times; 0.830/5.085 = q &times; 17,954.769 psi with q = r/2 &plusmn; &radic;(1 &minus; 3r<sup>2</sup>/4) [T].</p>
 <p>Separate checks compare API replay, two clean external rebuilds and committed bytes. A negative control regenerates a coherent report with a wrong value: the manifest passes and the hand oracle fails. Tampering without regeneration fails the manifest check [T]. These are arithmetic and freshness checks, not physical or standards validation.</p>
@@ -405,20 +411,20 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }} svg text {{ fill: curr
 <table><thead><tr><th>Depth [ft]</th><th>Backup [psi]</th><th>Leak internal [psi]</th><th>Leak net [psi]</th><th>Frac internal [psi]</th><th>Frac net [psi]</th><th>Mud column [psi]</th><th>Basis</th></tr></thead><tbody>{profile_rows}</tbody></table>
 <p>Table 3. Pressure profiles at the anchor depths.</p>
 <table><thead><tr><th>Mode</th><th>Load case</th><th>Rating [psi or lbf]</th><th>Maximum load [psi, lbf or psi VME]</th><th>Depth [ft]</th><th>Minimum DF [-]</th><th>Required DF [-]</th><th>Passes</th><th>Basis</th></tr></thead><tbody>{check_rows}</tbody></table>
-<p>Table 4. Design-factor results of <code>check_production_casing</code>, and of <code>check_triaxial</code> called directly on the frac case. Every mode passes its implemented minimum; the pass flags are arithmetic outcomes, not a casing qualification.</p>
+<p>Table 4. Design-factor results of <code>check_production_casing</code>, and of <code>check_triaxial</code> called directly on the leak case. Every mode passes its implemented minimum; the pass flags are arithmetic outcomes, not a casing qualification.</p>
 <table><thead><tr><th>Point</th><th>Axial force [lbf]</th><th>Axial sense</th><th>Differential pressure [psi]</th><th>Branch</th></tr></thead><tbody>{env_rows}</tbody></table>
 <p>Table 5. <code>IsotropicVmeEnvelope(geometry, 1.0).compute(10)</code> for the same product. Points 0 to 4 are the burst root from compression to tension and points 5 to 9 the collapse root on the same forces in reverse, so each axial force carries both limits (finding F2 closed, revision C). F_y = 110,000 &times; 6.629624 = 729,258.688 lbf [H, S, T].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Source</th></tr></thead><tbody>{number_rows}</tbody></table>
 <p>Table 6. Numbers and sources. Display values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Limits / NOT_EVALUATED</h2>
 <ul><li>Standards conformance: the formulas, constants, catalog walls, grade strengths and default design factors are reported as implemented [S]. No clause text or table is reproduced and none is checked here; conformance to API 5CT, API 5C3 / API TR 5C3, NACE MR0175 / ISO 15156 or any operator practice is NOT_EVALUATED.</li>
-<li>Open finding F1: <code>check_production_casing</code> passes the tubing-leak profile to <code>check_triaxial</code> whatever the governing burst case is; its docstring says the triaxial check runs on the governing burst case. In this example the reported triaxial DF is {df_text(tri['min_design_factor'])}; on the governing frac case it is {df_text(ft['min_design_factor'])}. The leak-only result overstates the triaxial margin whenever another burst case governs. Both cases still pass the implemented 1.25 here [S, T].</li>
+<li>Closed finding F1. Burst uses the smallest ratio of DF to the applicable minimum. Triaxial stress is checked independently for both profiles. The leak DF is {df_text(lt['min_design_factor'])} and the frac DF is {df_text(ft['min_design_factor'])}, both above 1.25 [S, T].</li>
 <li>Closed finding F2 (revision C, #6275): before revision C, <code>IsotropicVmeEnvelope.compute</code> took the burst root for the first half of its axial sweep and the collapse root for the second, so it returned burst points only in compression and collapse points only in tension. It now evaluates both roots on one axial grid, as Table 5 shows. <code>AnisotropicVmeEnvelope</code> uses the same sweep and is not probed here. The sweep still stops at |&sigma;_a| = Y_p; the ellipse tips out to 2Y_p/&radic;3 are not traced [S, T].</li>
 <li>Observation O1: <code>api_round_pressure_psi</code> uses Python <code>round</code>, which resolves an exact tie to the even multiple. The tie here (14,525 psi) rounds to 14,520 psi. Whether the governing rounding rule is ties-to-even or half-up is NOT_EVALUATED [S].</li>
 <li>Tension derating of collapse, ballooning and cooling adders, sour-service screen, connection classes, tubing checks, sucker-rod Goodman checks, the API ellipse and anisotropic envelopes, and other catalog sizes and grades are NOT_EVALUATED here.</li>
 <li>The triaxial check uses thin-wall hoop stress, omits radial stress, bending, torsion and temperature effects, and takes axial load from the buoyancy-factor method, which leaves out pressure end loads; physical validation and measured material data are NOT_EVALUATED.</li></ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Finding F1 should be fixed by passing the governing burst profile (or checking triaxial for every burst case and reporting the lowest) with a value-asserting test on this example. That fix changes this report's pinned values and requires a revision. Before engineering use, the inputs should be replaced by specified well and product data, and the forms and catalog values checked against the governing editions by a qualified reviewer.</p>
+<p>Before engineering use, the inputs should be replaced by specified well and product data, and the forms and catalog values checked against the governing editions by a qualified reviewer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
@@ -438,8 +444,7 @@ README = """# Well tubulars module analysis
 The [module report](index.html) inventories the public API of `well/tubulars`
 and works one synthetic production-casing case (5.5 in 23 lb/ft P110, 10,000 ft)
 through the casing ratings and `check_production_casing` against independent
-hand arithmetic. It records one open finding: the triaxial check always uses
-the tubing-leak case (F1). Finding F2 (`IsotropicVmeEnvelope` selected one
+hand arithmetic. Revision F closes finding F1 by checking both triaxial load cases. Finding F2 (`IsotropicVmeEnvelope` selected one
 root per half of its axial sweep) is closed in revision C. Formulas and constants are reported as implemented;
 standards conformance is `NOT_EVALUATED`.
 

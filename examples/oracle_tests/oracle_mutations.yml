@@ -1,0 +1,20 @@
+# Deliberately wrong inputs to the existing hand checks, copied from each
+# report's negative control. These are never reference values.
+mutations:
+  - id: pressure_hold
+    calculation: scripts.reports.build_well_barriers_module_report:calculate
+    assertion: tests.reporting.test_well_barriers_module_report:assert_oracle
+    path: [pressure_hold_sweep, 1, end_pressure]
+    add: 0.01
+
+  - id: depth_verdict
+    calculation: scripts.reports.build_field_development_depth_workability_module_report:calculate
+    assertion: tests.reporting.test_field_development_depth_workability_module_report:assert_oracle
+    path: [map, 1, status]
+    replace: optimal
+
+  - id: catenary_span
+    calculation: scripts.reports.build_marine_analysis_module_report:calculate
+    assertion: tests.reporting.test_marine_analysis_module_report:assert_hand_values
+    path: [force_horizontal_distance_m]
+    replace: 120.0
