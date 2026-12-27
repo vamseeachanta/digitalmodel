@@ -177,6 +177,10 @@ class EndConnection(BaseModel):
             tower" give it (#8207 after-merge read).
     """
 
+    # JSON writes an infinite stiffness as Infinity, not null, so a fixed end
+    # or an infinite twisting stiffness survives model_dump_json and reload.
+    model_config = ConfigDict(ser_json_inf_nan="constants")
+
     type: ConnectionType = Field(..., description="Connection type")
     name: str | None = Field(default=None, description="Connected object name")
     position: list[float] = Field(

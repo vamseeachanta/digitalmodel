@@ -300,3 +300,15 @@ def test_extract_tower_refuses_nonzero_gamma_on_a_torsion_line(tmp_path):
     source = _a03_copy(tmp_path, lambda inc: _set_tower_twist(inc, "Infinity", gamma=15))
     with pytest.raises(ValueError, match="ConnectionGamma"):
         extract_tower(source, "Top Can")
+
+
+# Follow-up (JSON): an infinite end stiffness survives model_dump_json.
+
+def test_infinite_end_stiffness_survives_json():
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import EndConnection
+
+    end = EndConnection(type="fixed", position=[0, 0, 0], bending_stiffness=math.inf,
+                        twisting_stiffness=math.inf)
+    back = EndConnection.model_validate_json(end.model_dump_json())
+    assert back.twisting_stiffness == math.inf
+    assert back.bending_stiffness == math.inf
