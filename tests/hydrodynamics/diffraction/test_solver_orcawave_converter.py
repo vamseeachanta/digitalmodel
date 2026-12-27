@@ -355,18 +355,22 @@ class TestAnalysisDate:
         assert converter._get_analysis_date() is None
 
 
-def test_model_units_to_si(tmp_path):
+@pytest.mark.parametrize("factor", [1.0, 1000.0], ids=["te-kN", "kg-N"])
+def test_model_units_to_si(tmp_path, factor):
     from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
 
     path = tmp_path / "test.sim"
     path.touch()
     converter = OrcaWaveConverter(path)
     converter.vessel = MagicMock()
-    # OrcFxAPI UnitsConversionFactor maps SI to model units, t and kN.
-    converter.vessel.UnitsConversionFactor.side_effect = {"MM": 0.001, "FF": 0.001, "LL": 1.0, "TT": 1.0}.__getitem__
-    inputs = {"frequencies": np.array([1.0]), "matrices": [100 * np.eye(6)]}
+    # Orcina K01 PythonController and K02 BladedControllerWrapper convert
+    # N m to kN m before applying the model factor. OrcaFlex SI uses te, kN.
+    converter.vessel.UnitsConversionFactor.side_effect = {
+        "MM": factor, "FF": factor, "LL": 1.0, "TT": 1.0,
+    }.__getitem__
+    inputs = {"frequencies": np.array([1.0]), "matrices": [100 * factor * np.eye(6)]}
     assert converter._build_added_mass_set(inputs, 100).matrices[0].matrix[0, 0] == 100000
-    inputs["matrices"] = [10 * np.eye(6)]
+    inputs["matrices"] = [10 * factor * np.eye(6)]
     assert converter._build_damping_set(inputs, 100).matrices[0].matrix[0, 0] == 10000
 
 
@@ -397,7 +401,7 @@ def test_us_unit_load_raos_refused(tmp_path):
     path.touch()
     converter = OrcaWaveConverter(path, vessel_name="V")
     converter.vessel = _named_vessel(
-        {"LL": 1 / 0.3048, "FF": 1 / 4448.2216152605, "MM": 1 / 14593.903, "TT": 1.0})
+        {"LL": 1 / 0.3048, "FF": 1000 / 4448.2216152605, "MM": 1000 / 14593.903, "TT": 1.0})
     with pytest.raises(ValueError, match="metre length units"):
         converter.convert_to_unified_schema(100, load_model=False)
 
@@ -410,7 +414,7 @@ def test_si_named_vessel_load_raos_converted(tmp_path):
     path = tmp_path / "test.sim"
     path.touch()
     converter = OrcaWaveConverter(path, vessel_name="V")
-    converter.vessel = _named_vessel({"LL": np.int32(1), "FF": 0.001, "MM": 0.001, "TT": 1.0})
+    converter.vessel = _named_vessel({"LL": np.int32(1), "FF": 1.0, "MM": 1.0, "TT": 1.0})
     results = converter.convert_to_unified_schema(100, load_model=False)
     assert results.raos.surge.magnitude[0, 0] == pytest.approx(5)
     assert results.raos.surge.unit == LOAD_RAO_TRANSLATION_UNIT

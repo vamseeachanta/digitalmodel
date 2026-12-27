@@ -4,8 +4,8 @@ Covers the five run-contract verdicts produced by ``run_validation``:
 PASS, WARNING, FAIL, ERROR, SKIPPED — plus issue flattening, canonical
 verdict-string preservation (no WARN aliasing), and JSON report export.
 
-All tests are CI-safe: no solver, no OrcFxAPI, only synthetic
-DiffractionResults fixtures.
+All tests are CI-safe: no solver, no OrcFxAPI, synthetic results and
+public solver fixtures.
 """
 
 from __future__ import annotations
@@ -336,6 +336,46 @@ def _aqwa_results(lis):
     from digitalmodel.hydrodynamics.diffraction.aqwa_converter import AQWAConverter
 
     return AQWAConverter(lis.parent, lis.stem, lis_file=lis).convert_to_unified_schema(water_depth=100.0)
+
+
+@pytest.mark.parametrize("workbook,count", [("test01_unit_box", 50), ("L02_OC4_semi_sub", 32)])
+def test_orcawave_damping_screen(workbook, count):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.hull_library.rao_extractor import xlsx_to_hydro_coefficients
+    from tests.hydrodynamics.diffraction.test_orcawave_runner_units_boundary import _runner
+
+    path = Path(__file__).resolve().parents[2] / "fixtures" / "solver" / f"{workbook}.xlsx"
+    data = xlsx_to_hydro_coefficients(path)
+    # Feed the workbook matrices through the runner with synthetic nonzero RAOs.
+    native = SimpleNamespace(
+        frequencies=data.frequencies / (2 * np.pi), headings=[0, 90],
+        addedMass=data.added_mass, damping=data.damping,
+        displacementRAOs=np.full((2, count, 6), 0.01 + 0j),
+    )
+    results = _runner()._build_results_from_object(native, [workbook])
+    assert len(results.damping.matrices) == count
+    errors = run_validation(results, None, workbook).report["data_integrity"]["errors"]
+    if workbook == "test01_unit_box":
+        # At 3.6 rad/s the symmetric surge-pitch block gives
+        # 0.006059675 / sqrt(2.451139 * 1.282604e-5) = 1.08073 > 1.02.
+        assert len(errors) == 2
+        assert "1.04406" in errors[0] and "3.5 rad/s" in errors[0]
+        assert "1.08073" in errors[1] and "3.6 rad/s" in errors[1]
+    else:
+        assert errors == []
+
+
+@pytest.mark.parametrize("listing,count", [
+    ("L02_barge_benchmark/source_data/aqwa/WRK-031_3WAY_BENCHMARK.LIS", 19),
+    ("L03_ship_benchmark/source_data/aqwa/001_SHIP_RAOS_REV2.LIS", 10),
+])
+def test_aqwa_benchmark_damping_screen(listing, count):
+    results = _aqwa_results(AQWA_EXAMPLES.parents[1] / "orcawave" / listing)
+    assert len(results.damping.matrices) == count
+    assert run_validation(results, None, "case").report["data_integrity"]["errors"] == []
 
 
 def test_aqwa_spar_damping_is_not_negative_dissipation():

@@ -25,6 +25,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_laz
 # The proxy resolves on first attribute access, so a host without the binding
 # imports this module and gets ModuleNotFoundError at the call site instead.
 
+from digitalmodel.hydrodynamics.diffraction.diffraction_units import tonnes_to_kg
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults, RAOSet, AddedMassSet, DampingSet,
     RAOComponent, HydrodynamicMatrix,
@@ -288,7 +289,7 @@ class OrcaWaveConverter:
                 f"model length factor LL = {length:g} per metre")
 
     def _matrix_scale(self, *, damping: bool) -> np.ndarray:
-        """Invert OrcFxAPI SI-to-model factors for each 3x3 block."""
+        """Invert OrcFxAPI factors to te or kN s/m, then convert to kg or N s/m."""
         factor = self.vessel.UnitsConversionFactor
         length = float(factor("LL"))
         # Translation/translation has dimensions M or F T/L. Each rotation
@@ -296,7 +297,7 @@ class OrcaWaveConverter:
         base = (length / (float(factor("FF")) * float(factor("TT")))
                 if damping else 1 / float(factor("MM")))
         axes = np.array([1.0] * 3 + [1.0 / length] * 3)
-        return base * np.outer(axes, axes)
+        return tonnes_to_kg(base) * np.outer(axes, axes)
 
     def _build_added_mass_set(self, am_data: Dict, water_depth: float) -> AddedMassSet:
         """Build AddedMassSet from extracted data"""

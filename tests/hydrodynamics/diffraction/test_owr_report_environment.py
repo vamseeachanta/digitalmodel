@@ -33,7 +33,7 @@ N_FREQ, N_HEAD = 3, 2
 
 def _native_diffraction() -> MagicMock:
     d = MagicMock()
-    d.UnitsConversionFactor.side_effect = {"FF": 0.001, "LL": 1.0}.__getitem__
+    d.UnitsConversionFactor.side_effect = {"FF": 1.0, "LL": 1.0}.__getitem__
     d.angularEncounterFrequencies = None
     d.frequencies = np.array([0.20, 0.10, 0.05])
     d.headings = np.array([0.0, 90.0])
@@ -208,8 +208,7 @@ def test_zero_speed_encounter_grid_reads_peak(tmp_path):
 
 def test_gm_newton_model(tmp_path):
     d = _box()
-    d.UnitsConversionFactor.side_effect = None
-    d.UnitsConversionFactor.return_value = 1.0
+    d.UnitsConversionFactor.side_effect = {"FF": 1000.0, "LL": 1.0}.__getitem__
     d.hydrostaticResults[0]["restoringMatrix"] *= 1000
     assert _extract(tmp_path, d, water_density=1000, gravity=10).gm_transverse == pytest.approx(0.5)
 
@@ -217,7 +216,9 @@ def test_gm_newton_model(tmp_path):
 def test_load_amplitude_in_newtons(tmp_path):
     d = _box()
     d.loadRAOsDiffraction[:] = 3 + 4j
-    assert _extract(tmp_path, d).load_raos.amplitude["surge"][0][0] == 5000
+    amplitude = _extract(tmp_path, d).load_raos.amplitude
+    assert amplitude["surge"][0][0] == 5000
+    assert amplitude["roll"][0][0] == 5000
 
 
 @pytest.mark.parametrize("rho,g", [(True, 10), (1000, True)])

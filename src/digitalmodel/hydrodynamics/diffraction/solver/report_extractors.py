@@ -97,6 +97,7 @@ def _round_2d(arr: np.ndarray, decimals: int = 6) -> List[List[float]]:
     return [[round(float(v), decimals) for v in row] for row in arr]
 
 
+_N_PER_KN = 1000.0
 GM_NOT_EVALUATED_WARNING = (
     "GM NOT_EVALUATED: the input water density (kg/m3) and gravity (m/s2) "
     "are required, finite and positive, and the displaced volume must be "
@@ -184,8 +185,8 @@ def extract_report_data_from_owr(
     d = api.Diffraction()
     d.LoadResults(str(Path(owr_path).resolve()))
 
-    # OrcFxAPI converts from SI to model units. Invert for the report.
-    force_to_newtons = 1.0 / d.UnitsConversionFactor("FF")
+    # Orcina K01 and K02 controllers use model force units per kN for FF.
+    force_to_newtons = _N_PER_KN / d.UnitsConversionFactor("FF")
     if d.UnitsConversionFactor("LL") != 1.0:
         raise ValueError("The OrcaWave report requires metre length units")
 

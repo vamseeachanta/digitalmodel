@@ -11390,69 +11390,69 @@ families:
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: ec0f3fccf8d926e0a6135472a1a6ecd507c2b0f8f85de33c41d1b231374cbf71
+    file_sha256: 65274ff92ffad0ba9ffb5740beb246b4276ab2104b8364c71992c92e2837b270
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/reverse_parsers.py:L479-L542'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/reverse_parsers.py:L512-L575'
     body_sha256: 8789d85498062789e13aac5179da5879b4775db68d9868816988e06519b528a7
   - path: &a060ce4b856 src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py
     symbol: OrcaWaveConverter._extract_rao_data
-    line: 156
+    line: 157
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: caller
     module: *a37c5301771
-    file_sha256: fb1c0616d1ca43817a8e191370dee47174d8ab496d7d07241bbe358c4c501747
+    file_sha256: 6ea068cb6528f7fdc4a24a8ebcda4f44c9a9b612c85536317e538c043fcf74f7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L156-L180'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L157-L181'
     delegates_to:
     - {path: &a26f687154c src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_data_extraction.py, symbol: extract_all_rao_data}
     body_sha256: eabdb3bf358c0dc542c0827257d06b7a1106d02060cc41f5467c4a93d8c852f5
   - path: *a060ce4b856
     symbol: OrcaWaveConverter._build_rao_set
-    line: 218
+    line: 219
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: *a37c5301771
-    file_sha256: fb1c0616d1ca43817a8e191370dee47174d8ab496d7d07241bbe358c4c501747
+    file_sha256: 6ea068cb6528f7fdc4a24a8ebcda4f44c9a9b612c85536317e538c043fcf74f7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L218-L274'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L219-L275'
     body_sha256: b1871a3df9b3b35686fa38c582620744e30fccc3ded3fadd88c04f5991b96628
   - path: *a060ce4b856
     symbol: OrcaWaveConverter._build_added_mass_set
-    line: 301
+    line: 302
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: fb1c0616d1ca43817a8e191370dee47174d8ab496d7d07241bbe358c4c501747
+    file_sha256: 6ea068cb6528f7fdc4a24a8ebcda4f44c9a9b612c85536317e538c043fcf74f7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L301-L334'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L302-L335'
     body_sha256: 492d0933f88fda2e5b554871e135e9deca5db7ab1e2bb248304bc6ee21bcef56
   - path: *a060ce4b856
     symbol: OrcaWaveConverter._build_damping_set
-    line: 336
+    line: 337
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *a37c5301771
-    file_sha256: fb1c0616d1ca43817a8e191370dee47174d8ab496d7d07241bbe358c4c501747
+    file_sha256: 6ea068cb6528f7fdc4a24a8ebcda4f44c9a9b612c85536317e538c043fcf74f7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L336-L369'
+      evidence: 'src/digitalmodel/hydrodynamics/diffraction/solver/orcawave_converter.py:L337-L370'
     body_sha256: a81de4493618a8f1c365188c38197ae587b9175aec58cc1c6b5ab4b52714a917
   - path: *a26f687154c
     symbol: OrcaWaveDataExtractor.extract_rao_frequencies
@@ -13212,10 +13212,10 @@ families:
     signals: *a968cdae6e9
     relation: test_helper
     module: tests
-    file_sha256: abc226491d128df98a0e82b147a66df25f6310fa42c20279e55b949889e4ddca
+    file_sha256: c8043fef482204fc0c371987d0b9ae1494c8a236790b8e23be409a8caabde7ad
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'tests/hydrodynamics/diffraction/test_solver_report_extractors.py:L53-L110'}
-    body_sha256: 73cb25f30f31acc378028438feb71c69d12d44e0f75ab4c1c13ae8359a8482d4
+    body_sha256: 963449451938abd133e51b6fa0fa0b32558fbf55ffd987428f1b4ef9df05eeaf
   - path: tests/hydrodynamics/hull_library/test_rao_fixture_metadata.py
     symbol: repository_pair
     line: 136
@@ -13771,7 +13771,7 @@ families:
     signals: *a3c0cecf927
     relation: independent
     module: *a37c5301771
-    file_sha256: ec0f3fccf8d926e0a6135472a1a6ecd507c2b0f8f85de33c41d1b231374cbf71
+    file_sha256: 65274ff92ffad0ba9ffb5740beb246b4276ab2104b8364c71992c92e2837b270
     body_sha256: cc4f27b5d45d93a98c2ed7da6175505a5ddc0d8a41305bb84a2123fb57b7921c
   - path: *ab05e19d1ed
     symbol: OrcaWaveInputParser._parse_solver_options
@@ -13781,7 +13781,7 @@ families:
     signals: *a3c0cecf927
     relation: independent
     module: *a37c5301771
-    file_sha256: ec0f3fccf8d926e0a6135472a1a6ecd507c2b0f8f85de33c41d1b231374cbf71
+    file_sha256: 65274ff92ffad0ba9ffb5740beb246b4276ab2104b8364c71992c92e2837b270
     body_sha256: 2c39eb8b6d12a2d49ad7ed6649338c6ce8854292515529bea47d448302f8de6b
   - path: &ad10bc0d1d1 src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py
     symbol: export_gdf
@@ -55243,7 +55243,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/solver/report_extractors.py
   symbol: build_report_data_from_solver_results
-  line: 369
+  line: 370
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
