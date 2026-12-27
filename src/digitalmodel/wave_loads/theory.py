@@ -132,18 +132,42 @@ def apparent_period(period: float, depth: float, current: float | Callable[[floa
     current, as does a profile whose effective in-line speed is not finite.
     """
     period, depth = _positive(period, "period"), _positive(depth, "depth")
-    if not callable(current):
-        current = _finite(current, "current")
     omega = 2.0 * math.pi / period
+    if callable(current):
+        def residual(k: float) -> float:
+            if k == 0:
+                return -omega
+            vi = effective_inline_current(current, k, depth)
+            return math.sqrt(G * k * math.tanh(k * depth)) + k * vi - omega
 
-    def speed(k: float) -> float:
-        return effective_inline_current(current, k, depth) if callable(current) else current
+        k = _profile_root(residual, period, depth, omega)
+        vi = effective_inline_current(current, k, depth)
+        sigma = omega - k * vi
+        if sigma <= 0 or abs(sigma - math.sqrt(G * k * math.tanh(k * depth))) > tol * omega:
+            raise ValueError("current dispersion did not converge")
+        return 2.0 * math.pi / sigma, k, vi
 
-    def residual(k: float) -> float:
-        if k == 0:
-            return -omega
-        return math.sqrt(G * k * math.tanh(k * depth)) + k * speed(k) - omega
+    # Uniform current: keep the vectorised bracket used by the lookup tables.
+    vi = _finite(current, "current")
 
+    def f(kk: float) -> float:
+        return (omega - kk * vi) ** 2 - G * kk * math.tanh(kk * depth)
+
+    k_max = omega / vi * (1 - 1e-12) if vi > 0 else 50.0 * omega**2 / G + 50.0 / depth
+    grid = np.geomspace(1e-9 / depth, k_max, 2000)
+    vals = (omega - grid * vi) ** 2 - G * grid * np.tanh(grid * depth)
+    neg = np.nonzero(vals <= 0)[0]
+    if neg.size == 0:
+        raise ValueError("current opposes the wave strongly enough to block it")
+    i = int(neg[0])
+    k = _brent(f, grid[i - 1], grid[i])
+    sigma = omega - k * vi
+    if sigma <= 0:
+        raise ValueError("current opposes the wave strongly enough to block it")
+    return 2.0 * math.pi / sigma, k, vi
+
+
+def _profile_root(residual: Callable[[float], float], period: float, depth: float, omega: float) -> float:
     # First positive-intrinsic-frequency root. Near blocking both roots can
     # lie between samples, so refine a local maximum before ruling it out.
     left = middle = 0.0
@@ -165,12 +189,7 @@ def apparent_period(period: float, depth: float, current: float | Callable[[floa
         right *= 1.2
     else:
         raise ValueError("current opposes the wave strongly enough to block it")
-    k = _brent(residual, middle, right)
-    vi = speed(k)
-    sigma = omega - k * vi
-    if sigma <= 0 or abs(sigma - math.sqrt(G * k * math.tanh(k * depth))) > tol * omega:
-        raise ValueError("current dispersion did not converge")
-    return 2.0 * math.pi / sigma, k, vi
+    return _brent(residual, middle, right)
 
 
 def _brent(f: Callable[[float], float], a: float, b: float) -> float:
