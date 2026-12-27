@@ -157,6 +157,48 @@ def test_flow_style_reference_inside_folder_is_hashed(tmp_path):
     assert pr.input_digest(tmp_path / "master.yml", case) != before
 
 
+@pytest.mark.parametrize("master", (
+    "{IncludeFile: ../outside.yml, IncludeFile: local.yml}\n",
+    "{IncludeFile: local.yml, IncludeFile: ../outside.yml}\n",
+    "Lines: [{IncludeFile: local.yml, 'IncludeFile': ../outside.yml}]\n",
+    "a: &x {IncludeFile: local.yml, IncludeFile: ../outside.yml}\nb: *x\n",
+))
+def test_repeated_flow_style_includes_refuse_external_file(tmp_path, master):
+    """Review round 3, point 1: a repeated key must not hide an outside IncludeFile (100 m, then 200 m)."""
+    model = tmp_path / "model"
+    model.mkdir()
+    (tmp_path / "outside.yml").write_text("Environment: {WaterDepth: 100}\n", encoding="utf-8")
+    (model / "local.yml").write_text("General: {}\n", encoding="utf-8")
+    (model / "master.yml").write_text(master, encoding="utf-8")
+    with pytest.raises(ValueError, match="outside the model folder"):
+        pr.input_digest(model / "master.yml", {"case_id": "C1", "analysis": "statics"})
+
+
+@pytest.mark.parametrize("value", ("3", "true", "1.5", "[a.yml]", "{x: 1}"))
+def test_repeated_reference_with_non_text_value_is_refused(tmp_path, value):
+    (tmp_path / "local.yml").write_text("General: {}\n", encoding="utf-8")
+    (tmp_path / "master.yml").write_text(
+        f"{{IncludeFile: local.yml, IncludeFile: {value}}}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="not a file name"):
+        pr.input_digest(tmp_path / "master.yml", {"case_id": "C1", "analysis": "statics"})
+
+
+def test_repeated_includes_inside_folder_hash_both_files(tmp_path):
+    (tmp_path / "a.yml").write_text("Environment: {WaterDepth: 100}\n", encoding="utf-8")
+    (tmp_path / "b.yml").write_text("General: {}\n", encoding="utf-8")
+    (tmp_path / "master.yml").write_text("{IncludeFile: a.yml, IncludeFile: b.yml, IncludeFile: ~}\n",
+                                         encoding="utf-8")
+    case = {"case_id": "C1", "analysis": "statics"}
+    before = pr.input_digest(tmp_path / "master.yml", case)
+    (tmp_path / "a.yml").write_text("Environment: {WaterDepth: 200}\n", encoding="utf-8")
+    assert pr.input_digest(tmp_path / "master.yml", case) != before
+
+
+def test_recursive_anchor_does_not_loop(tmp_path):
+    (tmp_path / "master.yml").write_text("a: &x [1, *x]\n", encoding="utf-8")
+    assert len(pr.input_digest(tmp_path / "master.yml", {"case_id": "C1", "analysis": "statics"})) == 64
+
+
 def test_input_digest_refuses_absolute_reference_outside(tmp_path):
     model = tmp_path / "model"
     model.mkdir()

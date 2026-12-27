@@ -20,7 +20,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from digitalmodel.common import fast_yaml
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite, finite_values, in_range, non_negative, positive
 from loguru import logger
 
 # Optional OrcaFlex API access.
@@ -316,6 +316,34 @@ class PipelineSchematicGenerator:
             arc = node_arcs[-1] - distance if end == "End B" else distance
             return int(np.argmin(np.abs(node_arcs - arc))), arc
 
+        angles = None
+
+        def node_point(node, dx, dy, what):
+            """Global position of local offset (dx, dy) in metres from a node, in its node axes.
+
+            Orcina object connections and line attachments: x and y are offsets relative to
+            the node axes, which follow the starting-shape azimuth, declination and gamma.
+            Accepted input: finite real offsets; a nonzero offset also needs the orientation
+            columns. Booleans, NaN, None, text, complex and time values raise.
+            """
+            nonlocal angles
+            dx = finite(f"{what} x offset (m)", dx)
+            dy = finite(f"{what} y offset (m)", dy)
+            origin = np.array([path_x[node], path_y[node], path_z[node]], dtype=float)
+            if dx == 0 and dy == 0:
+                return tuple(float(v) for v in origin)
+            if angles is None:
+                angles = _table(pipeline, ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma"))
+            if not angles:
+                raise ValueError("pipeline offsets require starting shape orientation")
+            az, dec, gamma = np.radians([finite(k, angles[node][k]) for k in
+                                         ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma")])
+            x = dx * np.cos(gamma) - dy * np.sin(gamma)
+            y = dx * np.sin(gamma) + dy * np.cos(gamma)
+            origin = origin + x * np.array([np.cos(az) * np.cos(dec), np.sin(az) * np.cos(dec), -np.sin(dec)])
+            origin = origin + y * np.array([-np.sin(az), np.cos(az), 0])
+            return tuple(float(v) for v in origin)
+
         connections = _table(pipeline, ("Connection",)) or []
         end_a = pipeline.get("EndAConnection", connections[0]["Connection"] if connections else None)
         if end_a in ("Free", "Fixed", "Anchored"):
@@ -347,7 +375,6 @@ class PipelineSchematicGenerator:
         elif isinstance(buoys_6d, list):
             buoy_list = buoys_6d
 
-        angles = None
         for buoy in buoy_list:
             if isinstance(buoy, dict):
                 name = buoy.get("Name", "")
@@ -367,20 +394,7 @@ class PipelineSchematicGenerator:
 
                 if connection.lower() == "pipeline":
                     node, _ = nearest_node(pos[2], buoy.get("ConnectionzRelativeTo", "End A"))
-                    origin = np.array([path_x[node], path_y[node], path_z[node]])
-                    if pos[0] or pos[1]:
-                        # Orcina line axes at the connected node, in azimuth, declination, gamma order.
-                        if angles is None:
-                            angles = _table(pipeline, ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma"))
-                        if not angles:
-                            raise ValueError("pipeline offsets require starting shape orientation")
-                        az, dec, gamma = np.radians([angles[node][k] for k in
-                                                    ("StartingShapeAzm", "StartingShapeDec", "StartingShapeGamma")])
-                        x = pos[0] * np.cos(gamma) - pos[1] * np.sin(gamma)
-                        y = pos[0] * np.sin(gamma) + pos[1] * np.cos(gamma)
-                        origin = origin + x * np.array([np.cos(az) * np.cos(dec), np.sin(az) * np.cos(dec), -np.sin(dec)])
-                        origin = origin + y * np.array([-np.sin(az), np.cos(az), 0])
-                    pos = tuple(origin)
+                    pos = node_point(node, pos[0], pos[1], f"6D buoy {name}")
 
                 # Determine BC type based on name, connection, and properties
                 name_lower = name.lower()
@@ -461,18 +475,26 @@ class PipelineSchematicGenerator:
                     att_pos = att.get("AttachmentPosition", [0, 0, 0])
                     if len(att_pos) >= 3:
                         end = att_pos[3] if len(att_pos) > 3 else att.get("AttachmentzRelativeTo", "End A")
-                        arc_positions.append(nearest_node(att_pos[2], end))
+                        node, arc = nearest_node(att_pos[2], end)
+                        offset = (finite("attachment x offset (m)", att_pos[0]),
+                                  finite("attachment y offset (m)", att_pos[1]))
+                        arc_positions.append((node, arc, offset))
 
                 if arc_positions:
-                    min_node, min_arc = min(arc_positions, key=lambda item: item[1])
-                    max_node, max_arc = max(arc_positions, key=lambda item: item[1])
+                    min_node, min_arc, min_offset = min(arc_positions, key=lambda item: item[1])
+                    max_node, max_arc, max_offset = max(arc_positions, key=lambda item: item[1])
                     count = len(arc_positions)
 
-                    # Start and end are the nodes carrying the first and last module;
-                    # the middle marker is the node nearest the mid reference arc.
+                    # Start and end are the modules at the first and last reference arc, placed
+                    # at their node plus their local (x, y) offset in node axes. The middle marker
+                    # is the node nearest the mid reference arc, with the modules' offset when they
+                    # all share one and on the line centreline otherwise.
                     mid_node, _ = nearest_node((min_arc + max_arc) / 2, "End A")
-                    for i, node in enumerate((min_node, mid_node, max_node)):
-                        pos = (float(path_x[node]), float(path_y[node]), float(path_z[node]))
+                    offsets = {item[2] for item in arc_positions}
+                    mid_offset = next(iter(offsets)) if len(offsets) == 1 else (0.0, 0.0)
+                    for i, (node, offset) in enumerate(((min_node, min_offset), (mid_node, mid_offset),
+                                                         (max_node, max_offset))):
+                        pos = node_point(node, offset[0], offset[1], "attachment")
                         label = ["Start", "Middle", "End"][i]
                         bcs.append(
                             BoundaryCondition(
@@ -564,6 +586,56 @@ class PipelineSchematicGenerator:
         """Get water depth from environment settings."""
         env = self._raw_yaml.get("Environment", {})
         return abs(env.get("SeabedOriginDepth", env.get("WaterDepth", 0)))
+
+    def _seabed_origin(self) -> Tuple[float, float]:
+        """Global (X, Y) of the seabed origin in metres; ``[0, 0]`` when not given."""
+        env = self._raw_yaml.get("Environment", {})
+        origin = finite_values("SeabedOrigin (m)", env.get("SeabedOrigin", [0, 0]))
+        if origin.shape != (2,):
+            raise ValueError(f"SeabedOrigin must hold X and Y, got {env.get('SeabedOrigin')!r}")
+        return float(origin[0]), float(origin[1])
+
+    def _seabed_plane(self) -> Tuple[float, float, float, float]:
+        """(origin elevation, slope gradient, direction cosine, direction sine) of a flat seabed.
+
+        Orcina Environment, Seabed data: a Flat seabed is a plane through the seabed origin,
+        inclined at ``SeabedSlope`` degrees (0 to 45) upwards in ``SeabedSlopeDirection``,
+        measured anticlockwise from global X viewed from above. The origin elevation is
+        ``WaterSurfaceZ - depth``. Accepted input: ``SeabedType`` absent or ``Flat``; finite
+        real WaterSurfaceZ and direction; a finite positive ``SeabedOriginDepth`` (or
+        ``WaterDepth``); slope in [0, 45]. A profiled or 3D seabed, whose local elevation is
+        not resolved here, raises, as do Booleans, NaN, None, text and time values.
+        """
+        env = self._raw_yaml.get("Environment", {})
+        seabed_type = env.get("SeabedType", "Flat")
+        if seabed_type != "Flat":
+            raise ValueError(f"elevation view resolves only a Flat seabed, got SeabedType {seabed_type!r}")
+        surface = finite("WaterSurfaceZ (m)", env.get("WaterSurfaceZ", 0))
+        depth = positive("SeabedOriginDepth (m)", env.get("SeabedOriginDepth", env.get("WaterDepth")))
+        slope = in_range("SeabedSlope (deg)", env.get("SeabedSlope", 0), 0, 45)
+        direction = np.radians(finite("SeabedSlopeDirection (deg)", env.get("SeabedSlopeDirection", 0)))
+        return surface - depth, float(np.tan(np.radians(slope))), float(np.cos(direction)), float(np.sin(direction))
+
+    def _seabed_elevation(self, x: float, y: float) -> float:
+        """Global Z in metres of the flat seabed plane at global (x, y) in metres."""
+        z0, gradient, cos_d, sin_d = self._seabed_plane()
+        x0, y0 = self._seabed_origin()
+        return z0 + gradient * ((x - x0) * cos_d + (y - y0) * sin_d)
+
+    def _seabed_section_y(self, path_y: np.ndarray) -> float:
+        """Global Y at which the X-Z elevation view cuts the seabed plane.
+
+        The seabed line is single valued only when the plane does not vary across the
+        pipeline's Y range: a zero cross-slope (``tan(slope) * sin(direction)`` below
+        1e-12) or a path at one Y. Otherwise the elevation view would misstate clearance,
+        so it raises.
+        """
+        _, gradient, _, sin_d = self._seabed_plane()
+        y = finite_values("pipeline Y (m)", path_y)
+        if abs(gradient * sin_d) < 1e-12 or np.ptp(y) == 0:
+            return float(y[0])
+        raise ValueError("the seabed slopes across the pipeline's Y range; one elevation-view "
+                         "seabed line cannot represent it")
 
     def _calculate_pipeline_length(
         self, x: np.ndarray, y: np.ndarray, z: np.ndarray
@@ -690,12 +762,14 @@ class PipelineSchematicGenerator:
             )
         )
 
-        # 2. Draw seabed
-        seabed_z = surface_z - data.water_depth
+        # 2. Draw seabed: the flat (plane) seabed in the X-Z section of the pipeline
+        seabed_y = self._seabed_section_y(data.path_y)
+        seabed_line = [self._seabed_elevation(x, seabed_y) for x in x_range]
+        seabed_z = self._seabed_elevation(*self._seabed_origin())
         fig.add_trace(
             go.Scatter(
                 x=x_range,
-                y=[seabed_z, seabed_z],
+                y=seabed_line,
                 mode="lines",
                 name="Seabed",
                 line=dict(color="#8B4513", width=3),

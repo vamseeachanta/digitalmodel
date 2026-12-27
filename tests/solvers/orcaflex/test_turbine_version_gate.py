@@ -154,3 +154,31 @@ def test_turbine_in_a_later_document_is_checked(tmp_path):
     path.write_text(OLD_HEADER + "General: {UnitsSystem: SI}\n---\n" + SECTIONS_TURBINE)
     with pytest.raises(TurbineTextFileError):
         check_before_load(path, "12.0")
+
+
+NAMED_SECTIONS = ("General: {UnitsSystem: SI}\n---\n'Turbines':\n  New: T1\n  T1:\n    BladeCount: 3\n"
+                  "    BladeSections:\n      - BladeSectionLength: 5.0\n")
+
+
+def test_named_turbine_with_blade_sections_is_refused(tmp_path):
+    """Review round 3, point 2: Orcina named-object syntax hides BladeSections under T1."""
+    path = tmp_path / "named.yml"
+    path.write_text(NAMED_SECTIONS)
+    assert turbine_version_issue(NAMED_SECTIONS, "12.0")[0] == "error"
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")
+
+
+def test_named_turbine_formats_and_validator_data_route():
+    named = {"Turbines": {"New": "T1", "T1": {"BladeCount": 3, "BladeSections": [{"BladeSectionLength": 5.0}]}}}
+    assert blade_data_format(named) == "pre-12"
+    beam = {"Turbines": {"New": "T1", "T1": {"BladeProfileSpecifiedBy": "Span"}}}
+    assert blade_data_format(beam) == "12"
+    plain = {"Turbines": {"New": "T1", "T1": {"BladeCount": 3}}}
+    assert blade_data_format(plain) is None
+    mixed = {"Turbines": [{"New": "T1", "T1": {"BladeProfileSpecifiedBy": "Span"}},
+                          {"Name": "T2", "BladeCount": 3}]}
+    assert blade_data_format(mixed) is None
+    # the validator passes one parsed document as ``data``
+    assert turbine_version_issue("", "12.0", named)[0] == "error"
+    assert turbine_version_issue("", "12.0", beam) is None

@@ -202,30 +202,44 @@ _REFERENCE_WORD = re.compile(r"(BaseFile|BaseFileNoTracking|IncludeFile|Restarti
 
 
 class _AnyTagLoader(yaml.SafeLoader):
-    """Safe loader that reads an unknown local tag as its untagged node."""
+    """Safe loader used only to compose nodes; an unknown local tag stays on its node."""
 
 
-def _construct_untagged(loader, suffix, node):
+_NULL_TAG = "tag:yaml.org,2002:null"
+_STR_TAG = "tag:yaml.org,2002:str"
+
+
+def _yaml_references(node, found: list[tuple[str, object]], seen: set[int] | None = None) -> None:
+    """Collect (key, value) for every reference key in every mapping node, at any depth.
+
+    Walks the composed node tree, not the constructed mapping: PyYAML keeps only the last of
+    repeated keys when it constructs a dict, so ``{IncludeFile: ../outside.yml, IncludeFile:
+    local.yml}`` would hide the first reference (Orcina permits repeated IncludeFile entries).
+    A null or empty scalar is collected as None; a text scalar (or a scalar under an unknown
+    local tag) as its text; any other scalar, sequence or mapping value as a (tag, value) pair,
+    which the caller refuses because it is not a file name.
+    """
+    seen = set() if seen is None else seen
+    if id(node) in seen:
+        return
+    seen.add(id(node))
     if isinstance(node, yaml.MappingNode):
-        return loader.construct_mapping(node, deep=True)
-    if isinstance(node, yaml.SequenceNode):
-        return loader.construct_sequence(node, deep=True)
-    return loader.construct_scalar(node)
-
-
-_AnyTagLoader.add_multi_constructor("!", _construct_untagged)
-
-
-def _yaml_references(node, found: list[tuple[str, object]]) -> None:
-    """Collect (key, value) for every reference key in every mapping, at any depth."""
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if isinstance(key, str) and key.strip().casefold() in {k.casefold() for k in _REFERENCE_KEYS}:
-                found.append((key.strip(), value))
-            _yaml_references(value, found)
-    elif isinstance(node, list):
-        for item in node:
-            _yaml_references(item, found)
+        keys = {k.casefold() for k in _REFERENCE_KEYS}
+        for key, value in node.value:
+            if (isinstance(key, yaml.ScalarNode) and isinstance(key.value, str)
+                    and key.value.strip().casefold() in keys):
+                if isinstance(value, yaml.ScalarNode) and value.tag == _NULL_TAG:
+                    found.append((key.value.strip(), None))
+                elif isinstance(value, yaml.ScalarNode) and (value.tag == _STR_TAG or value.tag.startswith("!")):
+                    found.append((key.value.strip(), value.value))
+                else:  # a number, Boolean, sequence or mapping names no file
+                    found.append((key.value.strip(), (value.tag, getattr(value, "value", None)
+                                                      if isinstance(value, yaml.ScalarNode) else "collection")))
+            _yaml_references(key, found, seen)
+            _yaml_references(value, found, seen)
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            _yaml_references(item, found, seen)
 
 
 def _check_reference_target(root: Path, base: Path, path: Path, where: str, key: str, value: str) -> None:
@@ -268,7 +282,7 @@ def _check_reference_closure(root: Path, files: list[Path]) -> None:
                 continue
             _check_reference_target(root, base, path, f"{rel}:{number}", key, value)
         try:
-            documents = list(yaml.load_all(text, Loader=_AnyTagLoader))  # noqa: S506 - safe loader subclass
+            documents = list(yaml.compose_all(text, Loader=_AnyTagLoader))  # noqa: S506 - safe loader subclass
         except yaml.YAMLError as exc:
             if unmatched:
                 raise ValueError(f"{rel}:{unmatched[0]}: a file reference outside a block-style line in YAML "

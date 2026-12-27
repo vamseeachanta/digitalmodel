@@ -573,3 +573,126 @@ def test_invalid_attachment_distance_is_refused(straight_pipe, value):
     _rewrite(straight_pipe, "AttachmentPosition: [0, 0, 25, End B]", f"AttachmentPosition: [0, 0, {value}, End B]")
     with pytest.raises((ValueError, TypeError)):
         straight_pipe.parse_model()
+
+
+SLOPED = "Environment: {WaterSurfaceZ: 5, WaterDepth: 100, SeabedOrigin: [0, 0], SeabedType: Flat, " \
+         "SeabedSlope: 5, SeabedSlopeDirection: %s}"
+
+
+def test_sloping_seabed_is_drawn_sloping(straight_pipe):
+    """Review round 3, point 4: at X = 100 m the bed is -95 + 100 tan(5 deg) = -86.2511 m."""
+    _rewrite(straight_pipe, "Environment: {WaterSurfaceZ: 5, SeabedOriginDepth: 20}", SLOPED % 0)
+    view = straight_pipe.create_elevation_view()
+    bed = view.data[1]
+    x_range = list(bed.x)
+    assert x_range == [-100, 300]  # min X - 100, max X + 200
+    assert straight_pipe._seabed_elevation(100, 0) == pytest.approx(-86.2511, abs=1e-4)
+    assert list(bed.y) == pytest.approx([-95 - 100 * np.tan(np.radians(5)), -95 + 300 * np.tan(np.radians(5))])
+    assert bed.y[0] == pytest.approx(-103.7489, abs=1e-4)
+
+
+def test_seabed_slope_direction_and_origin(straight_pipe):
+    # Direction 180: up-slope towards -X, so at X = 100 m the bed is 8.7489 m deeper than at the origin.
+    _rewrite(straight_pipe, "Environment: {WaterSurfaceZ: 5, SeabedOriginDepth: 20}",
+             (SLOPED % 180).replace("SeabedOrigin: [0, 0]", "SeabedOrigin: [50, 0]"))
+    straight_pipe.parse_model()
+    assert straight_pipe._seabed_elevation(100, 0) == pytest.approx(-95 - 50 * np.tan(np.radians(5)))
+    assert straight_pipe._seabed_elevation(50, 0) == pytest.approx(-95)
+
+
+def test_cross_slope_is_drawn_at_the_pipeline_y(straight_pipe):
+    # Direction 90 with every node at Y = 0: the section through Y = 0 is level at -95 m.
+    _rewrite(straight_pipe, "Environment: {WaterSurfaceZ: 5, SeabedOriginDepth: 20}", SLOPED % 90)
+    assert list(straight_pipe.create_elevation_view().data[1].y) == pytest.approx([-95, -95])
+
+
+def test_cross_slope_over_varying_y_is_refused(straight_pipe):
+    _rewrite(straight_pipe, "Environment: {WaterSurfaceZ: 5, SeabedOriginDepth: 20}", SLOPED % 90)
+    _rewrite(straight_pipe, "[50, 0, -20, 0, 90, 0]", "[50, 3, -20, 0, 90, 0]")
+    with pytest.raises(ValueError, match="slopes across"):
+        straight_pipe.create_elevation_view()
+
+
+@pytest.mark.parametrize("old, new", [
+    ("SeabedType: Flat", "SeabedType: Profile"),
+    ("SeabedType: Flat", "SeabedType: 3D"),
+    ("SeabedSlope: 5,", "SeabedSlope: 46,"),
+    ("SeabedSlope: 5,", "SeabedSlope: -1,"),
+    ("SeabedSlope: 5,", "SeabedSlope: .nan,"),
+    ("SeabedSlope: 5,", "SeabedSlope: true,"),
+    ("SeabedSlope: 5,", "SeabedSlope: ~,"),
+    ("SeabedSlope: 5,", "SeabedSlope: '5',"),
+    ("WaterDepth: 100", "WaterDepth: .nan"),
+    ("WaterDepth: 100", "WaterDepth: 0"),
+    ("WaterDepth: 100,", ""),
+    ("SeabedOrigin: [0, 0]", "SeabedOrigin: [0, .nan]"),
+    ("SeabedOrigin: [0, 0]", "SeabedOrigin: [0, 0, 0]"),
+    ("SeabedOrigin: [0, 0]", "SeabedOrigin: [true, 0]"),
+    ("SeabedSlopeDirection: 0", "SeabedSlopeDirection: .inf"),
+    ("WaterSurfaceZ: 5", "WaterSurfaceZ: false"),
+])
+def test_unsupported_bathymetry_is_refused(straight_pipe, old, new):
+    _rewrite(straight_pipe, "Environment: {WaterSurfaceZ: 5, SeabedOriginDepth: 20}", SLOPED % 0)
+    _rewrite(straight_pipe, old, new)
+    with pytest.raises((ValueError, TypeError)):
+        straight_pipe.create_elevation_view()
+
+
+@pytest.mark.parametrize("value", [np.int32(5), np.float64(5.0)])
+def test_numpy_seabed_slope_is_accepted(straight_pipe, value):
+    straight_pipe.parse_model()
+    straight_pipe._raw_yaml["Environment"].update(SeabedSlope=value, SeabedSlopeDirection=np.int32(0))
+    assert straight_pipe._seabed_elevation(100, 0) == pytest.approx(-15 + 100 * np.tan(np.radians(5)))
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(5, "s"), np.bool_(True), 5 + 0j, None])
+def test_odd_seabed_slope_is_refused(straight_pipe, value):
+    straight_pipe.parse_model()
+    straight_pipe._raw_yaml["Environment"]["SeabedSlope"] = value
+    with pytest.raises((ValueError, TypeError)):
+        straight_pipe._seabed_elevation(100, 0)
+
+
+def _bm_with_offset(generator):
+    """Review round 3, point 3: BM parent at x = -1.25 m (buoyancy_builder.py, lines_builder.py)."""
+    _rewrite(generator, "InitialPosition: [0, 0, 25]", "InitialPosition: [-1.25, 0, 25]")
+    _rewrite(generator, "AttachmentPosition: [0, 0, 25, End B]", "AttachmentPosition: [-1.25, 0, 75, End A]")
+    _rewrite(generator, "  pipeline:\n", "  pipeline:\n    IncludeTorsion: Yes\n")
+
+
+def test_cloned_buoyancy_module_keeps_transverse_offset(straight_pipe):
+    # Local x points down at azimuth 0, declination 90, gamma 0: -20 - (-1.25) = -18.75 m.
+    _bm_with_offset(straight_pipe)
+    assert _marker(straight_pipe, "Buoyancy - float").position == pytest.approx((25, 0, -18.75))
+    for zone in ("Start", "Middle", "End"):
+        assert _marker(straight_pipe, f"Buoyancy Zone {zone}").position == pytest.approx((75, 0, -18.75))
+
+
+def test_attachment_offset_rotates_with_gamma(straight_pipe):
+    # Gamma 90: x = -1.25 cos 90 = 0 along node x, y = -1.25 sin 90 = -1.25 along node y (global Y).
+    _bm_with_offset(straight_pipe)
+    _rewrite(straight_pipe, "[75, 0, -20, 0, 90, 0]", "[75, 0, -20, 0, 90, 90]")
+    assert _marker(straight_pipe, "Buoyancy Zone Start").position == pytest.approx((75, -1.25, -20))
+
+
+def test_mixed_attachment_offsets_put_middle_on_centreline(straight_pipe):
+    _rewrite(straight_pipe, "        AttachmentPosition: [0, 0, 25, End B]\n",
+             "        AttachmentPosition: [-1.25, 0, 25, End A]\n"
+             "      - AttachmentType: BM\n        AttachmentPosition: [0, 2, 75, End A]\n")
+    assert _marker(straight_pipe, "Buoyancy Zone Start").position == pytest.approx((25, 0, -18.75))
+    assert _marker(straight_pipe, "Buoyancy Zone Middle").position == pytest.approx((50, 0, -20))
+    assert _marker(straight_pipe, "Buoyancy Zone End").position == pytest.approx((75, 2, -20))
+
+
+@pytest.mark.parametrize("value", [".nan", "true", "~", "'1'", ".inf"])
+def test_invalid_attachment_offset_is_refused(straight_pipe, value):
+    _rewrite(straight_pipe, "AttachmentPosition: [0, 0, 25, End B]", f"AttachmentPosition: [{value}, 0, 25, End B]")
+    with pytest.raises((ValueError, TypeError)):
+        straight_pipe.parse_model()
+
+
+@pytest.mark.parametrize("value", [".nan", "true", "~"])
+def test_invalid_buoy_offset_is_refused(straight_pipe, value):
+    _rewrite(straight_pipe, "InitialPosition: [0, 0, 25]", f"InitialPosition: [0, {value}, 25]")
+    with pytest.raises((ValueError, TypeError)):
+        straight_pipe.parse_model()

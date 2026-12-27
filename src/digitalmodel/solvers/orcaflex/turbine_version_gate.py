@@ -78,20 +78,56 @@ def _merged_turbines(documents: Any) -> dict:
     return {"Turbines": turbines} if turbines else {}
 
 
+#: Keys of an Orcina named-object block that are commands, not object data.
+_NAMED_COMMANDS = frozenset({"New", "Delete", "Select", "Edit", "Rename"})
+
+
+def _turbine_objects(section: Any) -> list[dict]:
+    """The individual turbine mappings of a ``Turbines`` section, in either Orcina syntax.
+
+    List form: each list item is one turbine. Named-object form: a mapping such as
+    ``{New: T1, T1: {...}}`` whose mapping values are the named turbines. An item whose
+    only non-mapping keys are named-object commands (``New``, ``Delete`` ...) is such a
+    block; any other mapping is itself a turbine.
+    """
+    items = section if isinstance(section, list) else [section]
+    objects: list[dict] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        named = [value for value in item.values() if isinstance(value, dict)]
+        plain = {key for key, value in item.items() if not isinstance(value, dict)}
+        if named and plain <= _NAMED_COMMANDS:
+            objects.extend(named)
+        else:
+            objects.append(item)
+    return objects
+
+
+def _has_key(node: Any, key: str) -> bool:
+    """True when *key* names a mapping entry anywhere below *node*."""
+    if isinstance(node, dict):
+        return key in node or any(_has_key(value, key) for value in node.values())
+    if isinstance(node, list):
+        return any(_has_key(item, key) for item in node)
+    return False
+
+
 def blade_data_format(data: Any) -> str | None:
     """``"pre-12"``, ``"12"`` or None, from the blade data names of the turbines.
 
     Before 12.0 a blade is a list of segmented ``BladeSections``. The 12.0 beam
     blade is given by profile stations (``BladeProfileSpecifiedBy``, read from
-    the OrcFxAPI 12.0 turbine data list, #4820). Any turbine with
-    ``BladeSections`` makes the file pre-12; all turbines with
-    ``BladeProfileSpecifiedBy`` and none with sections make it 12.
+    the OrcFxAPI 12.0 turbine data list, #4820). ``BladeSections`` anywhere in
+    the section, under a list item or a named object, makes the file pre-12;
+    all turbines with ``BladeProfileSpecifiedBy`` and none with sections make it 12.
     """
     if not contains_turbines(data):
         return None
-    turbines = [t for t in data["Turbines"] if isinstance(t, dict)]
-    if any("BladeSections" in t for t in turbines):
+    section = data["Turbines"]
+    if _has_key(section, "BladeSections"):
         return "pre-12"
+    turbines = _turbine_objects(section)
     if turbines and all("BladeProfileSpecifiedBy" in t for t in turbines):
         return "12"
     return None
