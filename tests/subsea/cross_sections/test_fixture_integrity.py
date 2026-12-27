@@ -70,6 +70,31 @@ def test_edited_density_cannot_replace_valid_fixture(tmp_path, suffix):
     assert path.read_bytes() == before
 
 
+
+@pytest.mark.parametrize("suffix", [".json", ".yaml"])
+@pytest.mark.parametrize("bad", [float("nan"), None, True, -1.0])
+def test_edited_nested_model_in_mapping_cannot_replace_fixture(tmp_path, suffix, bad):
+    path = tmp_path / ("pipe" + suffix)
+    section = pipe()
+    dump_cross_section_fixture(section, path)
+    before = path.read_bytes()
+    section.radial_layers[0].density.value = bad
+    edited = dict(section)  # top-level mapping that still holds nested models
+    assert not validate_cross_section(edited).is_valid
+    with pytest.raises(ValueError):
+        dump_cross_section_fixture(edited, path)
+    assert path.read_bytes() == before
+    assert load_cross_section_fixture(path).radial_layers[0].density.value == 7850
+
+
+@pytest.mark.parametrize("definition", [None, ["pipe"], "pipe: x"])
+def test_non_mapping_definition_is_refused(tmp_path, definition):
+    path = tmp_path / "pipe.json"
+    assert not validate_cross_section(definition).is_valid
+    with pytest.raises(TypeError):
+        dump_cross_section_fixture(definition, path)
+    assert not path.exists()
+
 def test_linear_mass_is_not_density():
     layer = pipe().radial_layers[0]
     assert calculate_annular_layer(layer).mass_per_length_kg_m == pytest.approx(46.856854)

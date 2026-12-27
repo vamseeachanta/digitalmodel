@@ -24,7 +24,8 @@ diameter ``D_i`` at internal pressure ``p`` (API 17D / 17R hub thrust):
 
     F_endcap = p * A_seal = p * (pi/4) * D_s^2                       (1)
 
-where ``D_s`` is the effective seal diameter or the welded bore.  The total separating (tensile) demand on the connector is
+where ``D_s`` is the effective seal diameter, or the welded bore for a welded
+connection (a seal diameter supplied for a welded connection is refused).  The total separating (tensile) demand on the connector is
 
     F_sep = F_endcap + F_axial_applied                              (2)
 
@@ -151,18 +152,21 @@ def verify_connector(
     material : ConnectorMaterial
         Body material (SMYS in Pa).
     internal_pressure : float
-        Bore design pressure p [Pa].
+        Bore design pressure p [Pa], finite real.
     applied_axial : float
-        Externally applied axial load F_axial [N], tension positive.
+        Externally applied axial load F_axial [N], finite real, tension positive.
     applied_moment : float
-        Applied bending moment M [N.m].
+        Applied bending moment M [N.m], finite real, either sign.
     preload : float
-        Make-up preload F_preload [N] (clamp/bolt or collet seating).  For a
-        ``WELDED`` connector this is ignored (seal check skipped).
+        Make-up preload F_preload [N] (clamp/bolt or collet seating), finite
+        and nonnegative.  For a ``WELDED`` connector it is checked, then not used.
     seal_seating_force : float
-        Minimum residual contact force to keep the seal energised [N].
+        Minimum residual contact force to keep the seal energised [N], finite
+        and nonnegative.
     seal_mean_diameter : float, optional
-        Seal mean diameter D_s [m]. Required for pressurised seal acceptance.
+        Seal mean diameter D_s [m], finite and positive. Required for
+        pressurised seal acceptance of an unwelded connector; refused for
+        ``WELDED``, where the welded bore sets D_s in Eq. (1).
     usage_factor : float
         eta in f_d = eta * SMYS (default 0.67, ISO 13628-1 normal operation).
     connector_type : ConnectorType
@@ -175,6 +179,19 @@ def verify_connector(
     notes: list = []
     smys = _v.positive("smys", material.smys)
     usage_factor = _v.in_range("usage_factor", usage_factor, 0, 1, low_inclusive=False)
+    internal_pressure = _v.finite("internal_pressure", internal_pressure)
+    applied_axial = _v.finite("applied_axial", applied_axial)
+    applied_moment = _v.finite("applied_moment", applied_moment)
+    preload = _v.non_negative("preload", preload)
+    seal_seating_force = _v.non_negative("seal_seating_force", seal_seating_force)
+    if not isinstance(connector_type, ConnectorType):
+        raise TypeError(f"connector_type must be a ConnectorType, got {connector_type!r}")
+    if seal_mean_diameter is not None:
+        seal_mean_diameter = _v.positive("seal_mean_diameter", seal_mean_diameter)
+        if connector_type is ConnectorType.WELDED:
+            # A welded joint has no seal: the welded bore closes the pressure end.
+            raise ValueError("seal_mean_diameter does not apply to a welded connector; "
+                             "the welded bore sets the end-cap thrust")
     d_s = seal_mean_diameter if seal_mean_diameter is not None else section.inner_diameter
 
     # --- (1)-(2) end-cap thrust and total separating demand ---
@@ -202,8 +219,6 @@ def verify_connector(
         u_seal = 0.0
         notes.append("Welded connector: no make-up preload; seal check skipped.")
     else:
-        preload = _v.non_negative("preload", preload)
-        seal_seating_force = _v.non_negative("seal_seating_force", seal_seating_force)
         f_residual = preload - f_separation
         if f_residual <= 0.0:
             u_seal = float("inf")

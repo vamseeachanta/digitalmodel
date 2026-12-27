@@ -12,6 +12,7 @@ connector, X65, 5000 psi):
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.connectors import (
@@ -262,3 +263,40 @@ def test_boolean_bending_modulus(section):
 def test_boolean_dimensions(od, wall):
     with pytest.raises(ValueError):
         PipeSection(od, wall)
+
+
+def test_welded_bore_sets_end_cap_thrust():
+    loads = dict(pressure=45e6, wall=0.02, applied_axial=-1250000,
+                 connector_type=ConnectorType.WELDED)
+    result = _check_steel(**loads)
+    # Closed-end Lamé at the 160 mm bore: end-cap stress equals C = 80 MPa, so
+    # sigma_a - C = -1.25e6/(0.0036 pi) and hoop - radial term sqrt(3)*125 MPa.
+    expected = math.hypot(1.25e6 / (0.0036 * math.pi), math.sqrt(3) * 125e6)
+    assert result.sigma_vm == pytest.approx(expected)
+    assert result.sigma_vm / 1e6 == pytest.approx(243.086, abs=1e-3)
+    assert not result.passed
+    # A 198 mm "seal" would add 480.805 kN of thrust and report 226.937 MPa PASS.
+    with pytest.raises(ValueError, match="welded"):
+        _check_steel(**loads, seal_mean_diameter=0.198)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("applied_axial", math.nan), ("applied_axial", True), ("applied_moment", math.inf),
+    ("applied_moment", None), ("pressure", np.bool_(True)), ("pressure", 1e6 + 0j),
+    ("pressure", np.timedelta64(5)), ("preload", np.datetime64("2026")),
+    ("preload", "2e6"), ("seal_seating_force", np.ma.masked),
+    ("seal_mean_diameter", math.nan), ("seal_mean_diameter", True),
+    ("seal_mean_diameter", 0.0), ("connector_type", "welded"),
+])
+def test_connector_input_domain(key, value):
+    inputs = dict(pressure=10e6, preload=2e6, seal_mean_diameter=0.184)
+    inputs[key] = value
+    with pytest.raises((TypeError, ValueError)):
+        _check_steel(**inputs)
+
+
+def test_numpy_integer_inputs_match_python():
+    inputs = dict(applied_axial=600000, applied_moment=40000, preload=2000000)
+    numpy_inputs = {k: np.int32(v) if v < 2**31 else np.int64(v) for k, v in inputs.items()}
+    assert _check_steel(np.int32(10), **numpy_inputs).sigma_vm == (
+        _check_steel(10, **inputs).sigma_vm)

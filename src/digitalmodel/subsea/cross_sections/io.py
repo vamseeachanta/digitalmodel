@@ -10,6 +10,7 @@ from typing import Any
 from ruamel.yaml import YAML
 
 from digitalmodel.subsea.cross_sections.schema import CrossSectionDefinition
+from digitalmodel.subsea.cross_sections.validation import revalidated_definition
 
 
 def _read_data(path: Path) -> dict[str, Any]:
@@ -32,11 +33,16 @@ def load_cross_section_fixture(path: str | Path) -> CrossSectionDefinition:
 def dump_cross_section_fixture(
     definition: CrossSectionDefinition | dict[str, Any], path: str | Path
 ) -> None:
-    """Dump a validated definition to stable YAML or JSON."""
+    """Dump a validated definition to stable YAML or JSON.
 
-    if isinstance(definition, CrossSectionDefinition):
-        definition = definition.model_dump()
-    data = CrossSectionDefinition.model_validate(definition).to_serializable_dict()
+    ``definition`` is a ``CrossSectionDefinition`` or a mapping, possibly
+    holding nested models. Its fully materialized snapshot is validated before
+    any file is written; anything else raises ``TypeError``.
+    """
+
+    # Revalidate a plain snapshot so nested models edited after construction,
+    # including those inside a mapping, cannot replace a valid fixture.
+    data = revalidated_definition(definition).to_serializable_dict()
     output_path = Path(path)
     # A sibling temporary file keeps replacement on one filesystem. Close it
     # before replacement so Windows can rename it.

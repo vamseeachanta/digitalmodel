@@ -23,6 +23,9 @@ Lamé pressure stresses. The R1 example with a supplied 233 mm seal gives body u
 0.78634. A pressurised mechanical or clamped connection needs a supplied seal diameter
 for acceptance. The bending check includes MBR/R when the caller supplies
 `minimum_bend_radius`. Otherwise the verdict covers stress only.
+A welded connection uses its welded bore in the end-cap thrust and refuses a supplied
+seal diameter. `verify_connector` refuses nonfinite pressure, axial load and moment,
+negative preload or seating force, and Boolean, NaN, None, complex or time values.
 See [the worked checks](../../../../../tests/subsea/connectors/test_connector_design.py).
 
 ## 1. Purpose and scope

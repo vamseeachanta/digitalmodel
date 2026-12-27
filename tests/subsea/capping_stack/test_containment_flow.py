@@ -5,6 +5,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 
@@ -183,7 +184,10 @@ def test_native_first_step_matches_joukowsky_at_valve():
     )
     velocity = result.flow_rate_m3_s[0] / (math.pi * inputs["bore_diameter"]**2 / 4)
     expected_rise = inputs["column_density"] * 1000 * velocity
-    assert result.wellhead_pressure_pa[1] - result.wellhead_pressure_pa[0] == pytest.approx(
+    # Full closure at 0.01 s, well before the 2L/a = 2 s reflection.
+    closed = min(range(len(result.time_s)), key=lambda i: abs(result.time_s[i] - 0.01))
+    assert result.time_s[closed] == pytest.approx(0.01)
+    assert result.wellhead_pressure_pa[closed] - result.wellhead_pressure_pa[0] == pytest.approx(
         expected_rise, rel=0.05
     )
 
@@ -268,3 +272,66 @@ def test_unresolved_knot_withholds_peak():
     with pytest.raises(ValueError, match="closure knot"):
         _linear_well(1000, 37.80665e6, 18e6, 1, time_s=[0, 2.251],
                      openings=[1, 0], cells=2, duration=3)
+
+
+def _peak_between_knots(cells):
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    area = math.pi * 0.1**2 / 4
+    pi = 3 * area / 1e6
+    return transient_shut_in(
+        time_s=[0, 0.1, 0.5], openings=[1, 0.2, 0], acoustic_speed=1000, cells=cells,
+        duration=0.5, reverse_productivity=pi, rated_working_pressure=10e6,
+        reservoir_pressure=8661330, outlet_pressure=3e6, vertical_depth=200,
+        bore_length=200, bore_diameter=0.1, column_density=1000, gravity=9.80665,
+        friction_factor=0, inflow=lambda p: pi * max(8661330 - p, 0),
+        choke_capacity=lambda p: 8 * area * (p - 3e6) / 1e6,
+    )
+
+
+@pytest.mark.parametrize("cells", [2, 4, 20])
+def test_peak_between_knots_is_grid_resolved(cells):
+    result = _peak_between_knots(cells)
+    # Characteristic value at 0.47 s: 3 + 8.08165728 / 1.12 = 10.215765 MPa.
+    # The 2-cell grid alone samples 9.598 MPa at 0.5 s and would pass.
+    assert result.peak_pressure_pa == pytest.approx(10.215765e6, rel=2e-4)
+    assert 0.46 < result.peak_time_s < 0.48
+    assert not result.peak_containment.is_contained
+
+
+def test_unconverged_peak_is_withheld(monkeypatch):
+    from digitalmodel.subsea.capping_stack import containment_flow
+
+    monkeypatch.setattr(containment_flow, "PEAK_GRID_HALVINGS", 2)
+    with pytest.raises(ValueError, match="not grid-resolved"):
+        _peak_between_knots(2)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("cells", True), ("cells", np.bool_(True)), ("cells", np.timedelta64(20)),
+    ("cells", 20.5), ("cells", "20"), ("cells", None),
+    ("acoustic_speed", float("nan")), ("acoustic_speed", np.timedelta64(1000)),
+    ("acoustic_speed", 1000 + 0j), ("duration", None), ("duration", np.ma.masked),
+    ("reverse_productivity", True), ("rated_working_pressure", np.datetime64("2026")),
+    ("time_s", [0, True]), ("time_s", [0, float("nan")]), ("openings", [1, np.bool_(False)]),
+    ("openings", [1.5, 0]), ("openings", [None, 0]),
+])
+def test_transient_input_domain(key, value):
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    inputs = dict(time_s=[0, 0.01], openings=[1, 0], acoustic_speed=1000,
+                  cells=20, duration=2, reverse_productivity=1e-6,
+                  rated_working_pressure=20e6, **transient_case())
+    inputs[key] = value
+    with pytest.raises((TypeError, ValueError)):
+        transient_shut_in(**inputs)
+
+
+def test_numpy_integer_cells_accepted():
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    common = dict(time_s=[0, 0.01], openings=[1, 0], acoustic_speed=1000,
+                  duration=2, reverse_productivity=1e-6,
+                  rated_working_pressure=20e6, **transient_case())
+    assert transient_shut_in(cells=np.int32(20), **common).peak_pressure_pa == (
+        transient_shut_in(cells=20, **common).peak_pressure_pa)
