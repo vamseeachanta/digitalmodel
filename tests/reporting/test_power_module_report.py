@@ -216,7 +216,7 @@ def test_report_has_ten_sections_and_revision_table():
     assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
     assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
-    assert "<b>F14, open.</b>" in text and "IAEI Magazine" in text
+    assert "<b>F14, fixed in revision J.</b>" in text and "<b>F14, open.</b>" not in text and "IAEI Magazine" in text
 
 
 def test_f10_load_flow_flags_low_voltage_and_drops_non_converged_values():

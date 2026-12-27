@@ -5,7 +5,8 @@
 (revisions A and B), analysis/load_flow (revision C) and
 microgrid/bess_controller (revisions D and E); revision G adds the droop
 no-load setting (F7); revision H completes F7 with isochronous saturation;
-revision I reviews protection/fault_current against a published example."""
+revision I reviews protection/fault_current against a published example;
+revision J fixes F14 (the rating check uses within_limit)."""
 
 import argparse
 import ast
@@ -117,6 +118,16 @@ CHANGES = [{
         "source): 1804.220 A full load, 0.973 % source impedance and 26,835 A at the "
         "bus, against 26,845 A published from rounded intermediates; 31,378 A on an "
         "infinite bus. No code change; one open finding (F14)."
+    ),
+}, {
+    "revision": "J", "date": "2026-12-27",
+    "change": (
+        "Fixes F14: fault_current_point_to_point set rating_satisfied from "
+        "margin >= 0, so a rating one floating-point step below the computed "
+        "26,834.880 A read as failing. The check now uses common.limits.within_limit "
+        "(equality to 1e-9 relative), as other code checks in the repository do; a "
+        "rating 1e-6 relative below the current still fails. The reported margin "
+        "is unchanged."
     ),
 }]
 SOURCES = [
@@ -505,7 +516,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F11, fixed.</b> <code>BESSController</code> accepted a NaN SOC, because NaN fails both <code>soc &lt; soc_min</code> and <code>soc &gt; soc_max</code>. It also accepted zero capacity (a division by zero at the first step), negative or infinite power, and SOC limits outside 0 to 1. Each is now refused (<code>{esc(bd['f11_nan_soc'])}</code>; <code>{esc(bd['f11_zero_capacity'])}</code>) [S, T].</li>
 <li><b>F12, fixed.</b> A NaN request failed <code>requested_kw &gt;= 0</code>, took the charge branch and returned a NaN setpoint. In <code>update_soc</code> a NaN power or time step set SOC to soc_max, because min(0.9, NaN) is 0.9, and a negative time step ran the battery backwards. These are now refused (<code>{esc(bd['f12_nan_request'])}</code>; <code>{esc(bd['f12_negative_dt'])}</code>) [S, T].</li>
 <li><b>F13, fixed in revision E.</b> <code>update_soc</code> clamped SOC to its limits and returned nothing. 50 kW for 2 h from 0.50 SOC asks {bw['f13_energy_asked_kwh']:.0f} kWh, but only {bw['f13_energy_available_kwh']:.0f} kWh lie above soc_min; SOC ends at {bw['f13_soc_after']:.2f}, and the shortfall was not reported. <code>update_soc</code> now returns the energy actually delivered, {bw['f13_energy_delivered_kwh']:.3f} kWh here (positive = discharge), so the caller can compare it with the energy asked [S, T].</li>
-<li><b>F14, open.</b> <code>fault_current_point_to_point</code> sets <code>rating_satisfied</code> from <code>margin &gt;= 0</code>. Other checks in the repository judge equality to a relative 1e-9 through <code>common.limits.within_limit</code>, so a rating equal to the computed current can read as failing by float rounding here [S].</li>
+<li><b>F14, fixed in revision J.</b> <code>fault_current_point_to_point</code> set <code>rating_satisfied</code> from <code>margin &gt;= 0</code>, so a rating one floating-point step below the computed current read as failing. The check now uses <code>common.limits.within_limit</code>, which judges equality to a relative 1e-9 as other checks in the repository do; a rating 1e-6 relative below the current still fails, and the reported margin is unchanged [S, T].</li>
 <li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>commissioning</code>, <code>datacenter</code>, the rest of <code>microgrid</code>, <code>protection</code> other than <code>fault_current</code>, and <code>protocols</code>. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -566,6 +577,10 @@ example: 1804.220 A full load, 0.973 % source impedance and 26,835 A at the
 480 V bus (26,845 A published from rounded intermediates); 31,378 A on an
 infinite bus. No code change; F14 (the rating check does not use
 `within_limit`) is open.
+
+Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
+rating equal to the computed fault current within 1e-9 relative is satisfied.
+The reported margin is unchanged.
 
 Rebuild from the repository root:
 
