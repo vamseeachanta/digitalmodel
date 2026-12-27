@@ -129,6 +129,27 @@ class _UniqueLoader(yaml.SafeLoader):
             raise ValueError("compare_tool YAML source has duplicate keys")
         return mapping
 
+    # YAML 1.1 reads a bare time such as 12:30:00 as a base-60 number
+    # (45000); refuse it so a time is never compared as a load.
+    def construct_yaml_int(self, node):
+        _refuse_sexagesimal(node)
+        return super().construct_yaml_int(node)
+
+    def construct_yaml_float(self, node):
+        _refuse_sexagesimal(node)
+        return super().construct_yaml_float(node)
+
+
+def _refuse_sexagesimal(node) -> None:
+    if ":" in str(node.value):
+        raise ValueError(
+            f"compare_tool YAML source has a base-60 or time value: {node.value!r}"
+        )
+
+
+_UniqueLoader.add_constructor("tag:yaml.org,2002:int", _UniqueLoader.construct_yaml_int)
+_UniqueLoader.add_constructor("tag:yaml.org,2002:float", _UniqueLoader.construct_yaml_float)
+
 
 def _read_yaml_source(path: Path, key: str, value: str) -> pd.DataFrame:
     data = yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueLoader)

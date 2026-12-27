@@ -117,6 +117,9 @@ def test_zero_baseline_keeps_difference_and_flags_ratio(tmp_path):
     "1: 1+2j\n2: 120\n", "1: 100\n2: .nan\n",
     "- {id: 1, load: 2026-12-27 00:00:00}\n- {id: 2}\n",
     "- {id: 1}\n- {id: 2}\n",
+    # Round 3: YAML 1.1 reads a bare time as base 60 (12:30:00 -> 45000).
+    "1: 12:30:00\n2: 120\n", "1: 12:30\n2: 120\n", "1: 190:20:30.15\n2: 120\n",
+    "- {id: 1, load: '12:30'}\n- {id: 2, load: 120}\n",
 ])
 def test_temporal_text_or_missing_measurement_is_rejected(tmp_path, content):
     (tmp_path / "a.csv").write_text("id,load\n1,100\n2,120\n")
