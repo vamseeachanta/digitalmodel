@@ -5626,6 +5626,7 @@
   "tests/geotechnical/test_pisa_bothkennar_7317.py": "structural",
   "tests/geotechnical/test_pisa_cowden_byrne2020_7317.py": "structural",
   "tests/geotechnical/test_pisa_dunkirk_burd2020_7317.py": "structural",
+  "tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py": "structural",
   "tests/geotechnical/test_pisa_grid_7436_followup.py": "structural",
   "tests/geotechnical/test_pisa_moment_base_7317.py": "structural",
   "tests/geotechnical/test_pisa_py_7317.py": "structural",
