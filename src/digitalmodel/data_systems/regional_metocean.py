@@ -577,6 +577,9 @@ def compute_joint_wind_wave(
     suv = sum((a - mu) * (b - mv) for a, b in zip(u, v))
     suu = sum((a - mu) ** 2 for a in u)
     svv = sum((b - mv) ** 2 for b in v)
+    if suu == 0.0 or svv == 0.0:
+        raise RegionalMetoceanError(
+            "pearson_r is undefined: the paired wind speeds or Hs values do not vary")
     return {
         "wspd_edges_m_s": wspd_edges,
         "hs_edges_m": hs_edges,

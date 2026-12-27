@@ -114,3 +114,15 @@ def test_loader_refuses_counts_that_do_not_sum_to_joint_hours(tmp_path):
     (tmp_path / "data.json").write_text(json.dumps(bad), encoding="utf-8")
     with pytest.raises(RegionalMetoceanError, match="joint counts sum"):
         load_regional_metocean(tmp_path)
+
+
+def test_constant_series_is_refused_rather_than_divided_by_zero(tmp_path):
+    wind = tmp_path / "wind.csv.gz"
+    wave = tmp_path / "wave.csv"
+    with gzip.open(wind, "wt", encoding="utf-8") as handle:
+        handle.write("time_utc,wspd_ms,wdir_deg\n"
+                     "2021-01-01T00:00:00Z,0.0,\n2021-01-01T01:00:00Z,0.0,\n")
+    wave.write_text("time_utc,hs_m,tp_s\n2021-01-01T00:00:00Z,1.0,8\n"
+                    "2021-01-01T01:00:00Z,2.0,8\n", encoding="utf-8")
+    with pytest.raises(RegionalMetoceanError, match="pearson_r is undefined"):
+        compute_joint_wind_wave(wind, wave, [0.0, 2.0, 26.0], [0.0, 0.5, 12.0])
