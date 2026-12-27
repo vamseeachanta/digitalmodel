@@ -69,6 +69,47 @@ def test_non_wf_section_type_is_refused():
         parse_sacinp(text)
 
 
-def test_full_deck_is_still_refused_at_member2_local_offsets():
-    with pytest.raises(SacsInputError, match="local axes"):
-        parse_sacinp(DECK)
+def test_member2_local_offsets_match_the_readme_hand_case():
+    """README "Local offsets by hand": x = (0.6, 0.8, 0), y = (-0.8, 0.6, 0), z = (0, 0, 1)."""
+    model = parse_sacinp(DECK)
+    member = model.find_member("101", "102")
+    assert member.offset_a_m == pytest.approx((0.04, 0.22, 0.05), abs=1e-12)  # 20x + 10y + 5z cm
+    assert member.offset_b_m == pytest.approx((-0.10, -0.30, -0.05), abs=1e-12)  # -30x - 10y - 5z cm
+    end_a, end_b = model.member_ends(member)
+    assert end_a == pytest.approx((0.04, 0.22, 0.05), abs=1e-12)
+    assert end_b == pytest.approx((2.90, 3.70, -0.05), abs=1e-12)
+    length = (4.5**2 + 0.2**2 + 0.1**2) ** 0.5
+    assert model.member_length(member) == pytest.approx(length, rel=1e-12)  # 4.50555213 m
+    total = sum(model.member_mass_t(m) for m in model.members)
+    assert total == pytest.approx(7.85e-4 * (57 * length + 28.5 * 4), rel=1e-12)  # 0.2910909301 t
+
+
+def _deck_with(member_card: str, offsets_card: str | None = None) -> str:
+    lines = DECK.read_text(encoding="ascii").splitlines()
+    out = []
+    for line in lines:
+        if line.startswith("MEMBER2"):
+            line = member_card
+        elif line.startswith("MEMBER OFFSETS") and offsets_card is not None:
+            line = offsets_card
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def test_member2_on_a_vertical_member_is_refused():
+    # 102-103 is vertical; the local y axis of a vertical member is not established.
+    text = _deck_with("MEMBER2 102 103 DIM").replace("MEMBER  102 103 PRP", "MEMBER  101 102 PRP")
+    with pytest.raises(SacsInputError, match="vertical member 102-103"):
+        parse_sacinp(text)
+
+
+def test_member2_with_a_roll_angle_is_refused():
+    card = "MEMBER2 101 102 DIM".ljust(35) + "  30.0"  # roll in columns 36-41
+    with pytest.raises(SacsInputError, match="roll"):
+        parse_sacinp(_deck_with(card))
+
+
+def test_member2_with_global_offsets_card_differs_from_flag_1():
+    # The same six numbers read in global axes (flag 1) give other end points.
+    flag1 = parse_sacinp(_deck_with("MEMBER1 101 102 DIM"))
+    assert flag1.find_member("101", "102").offset_a_m == pytest.approx((0.20, 0.10, 0.05), abs=1e-12)
