@@ -20,8 +20,8 @@ from pathlib import Path
 from digitalmodel.power.protection import relay_coordination as relay
 
 
-SOURCE_REVISION = "8c1e33b48861a603d2805bb2018e1ac5b7876370"
-SOURCE_SHA256 = "2910ed28ce8d451ca0c903bff79891d85d77c02903a1ba55626d0c34dc0509e7"
+SOURCE_REVISION = "90d5992ca3fd6c7a607f17d1edbc52b6a3dbefe7"
+SOURCE_SHA256 = "8cf7493038526115821ec32022548ce25b0b4795ef123716875937aa55453c48"
 
 
 def require(condition: object, message: str) -> None:
@@ -68,17 +68,17 @@ def run_probes():
         return False
 
     nan_pickup = refused(replace, upstream, pickup_current_A=math.nan)
-    nan_minimum = relay.DifferentialRelay("nan-minimum", 20.0, math.nan, 100.0)
+    nan_minimum = refused(relay.DifferentialRelay, "nan-minimum", 20.0, math.nan, 100.0)
     negative_time = refused(relay.inverse_time_curve,
         500.0, 100.0, -0.5, relay.CurveType.DEFINITE_TIME
     )
-    negative_restraint = relay.DifferentialRelay("negative-restraint", 20.0, 10.0, -1.0)
+    negative_restraint = refused(relay.DifferentialRelay, "negative-restraint", 20.0, 10.0, -1.0)
     negative_margin = refused(relay.coordination_check, downstream, upstream, 500.0, -2.0)
     observed = {
         "nan_overcurrent_pickup_rejected": nan_pickup,
-        "nan_differential_minimum_accepted": math.isnan(nan_minimum.minimum_operate_current_A),
+        "nan_differential_minimum_rejected": nan_minimum,
         "negative_direct_definite_time_rejected": negative_time,
-        "negative_restraint_accepted": negative_restraint.restraint_current_A == -1.0,
+        "negative_restraint_rejected": negative_restraint,
         "negative_requested_margin_rejected": negative_margin,
     }
     require(all(observed.values()), 'check failed: all(observed.values())')
@@ -176,7 +176,8 @@ def run_probes():
                             "minimum_operate_current_A": "NaN", "restraint_current_A": 100.0},
             "negative_time": {"pickup_current_A": 100.0, "time_dial_setting": -0.5,
                               "curve_type": "DEFINITE_TIME"},
-            "negative_restraint": settings(negative_restraint),
+            "negative_restraint": {"relay_id": "negative-restraint", "slope_percent": 20.0,
+                                   "minimum_operate_current_A": 10.0, "restraint_current_A": -1.0},
             "negative_margin": {"upstream": "base_downstream", "downstream": "base_upstream",
                                 "min_margin_s": -2.0, "rejected": negative_margin},
             "observations": observed,

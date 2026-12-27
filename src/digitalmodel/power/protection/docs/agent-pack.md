@@ -15,7 +15,7 @@
 
 The tables below describe the historical code revision in the header. The
 [regenerated diagnostics](evidence/protection-relay-probes.json) supersede
-its D1–D3 observations for the calculation source at `8c1e33b48`.
+its D1–D3 observations for the calculation source at `90d5992ca`.
 
 - D1 now verifies rejection of nonfinite pickup, negative time dial,
   negative grading margin, NaN differential minimum and negative restraint

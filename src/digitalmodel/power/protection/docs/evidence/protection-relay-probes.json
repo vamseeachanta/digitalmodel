@@ -42,11 +42,11 @@
       "time_dial_setting": -0.5
     },
     "observations": {
-      "nan_differential_minimum_accepted": true,
+      "nan_differential_minimum_rejected": true,
       "nan_overcurrent_pickup_rejected": true,
       "negative_direct_definite_time_rejected": true,
       "negative_requested_margin_rejected": true,
-      "negative_restraint_accepted": true
+      "negative_restraint_rejected": true
     }
   },
   "D2": {
@@ -262,8 +262,8 @@
   "display": "Results rounded to one decimal place; assertions use unrounded values.",
   "qualification": "Diagnostic reproductions only; no independent numerical qualification.",
   "script_path": "scripts/validation/protection_relay_probe.py",
-  "script_sha256": "ff2836965b4909c88dbeae1d52419bb553676594b865905b8de750887ff73f0c",
+  "script_sha256": "ae2c6a96ebf2f6b6185907afa31ac3809d8d65365f0d8bb729849cb2c17f4b61",
   "source_path": "src/digitalmodel/power/protection/relay_coordination.py",
-  "source_revision": "8c1e33b48861a603d2805bb2018e1ac5b7876370",
-  "source_sha256": "2910ed28ce8d451ca0c903bff79891d85d77c02903a1ba55626d0c34dc0509e7"
+  "source_revision": "90d5992ca3fd6c7a607f17d1edbc52b6a3dbefe7",
+  "source_sha256": "8cf7493038526115821ec32022548ce25b0b4795ef123716875937aa55453c48"
 }
