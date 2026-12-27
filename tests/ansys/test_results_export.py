@@ -33,9 +33,11 @@ def export(tmp_path, tables=TABLES, meta=META):
 
 
 def test_round_trip_every_table_with_units_and_load_case(tmp_path):
-    out = rx.parse_results(export(tmp_path), tables=tuple(rx.TABLES))
+    out = rx.parse_results(export(tmp_path, meta=dict(META, linearised_measure="EQV")),
+                           tables=tuple(rx.TABLES))
     assert (out.load_case, out.mesh_level, out.deck_hash) == ("LC1", 2, "ab" * 32)
     assert out.units == "mm-N-MPa"
+    assert out.linearised_measure == "EQV"
     for name, rows in TABLES.items():
         assert out.tables[name] == tuple(tuple(float(v) for v in r) for r in rows)
     assert rx.TABLES["linearised_stress"] == ("path", "membrane[MPa]", "membrane_bending[MPa]")
@@ -431,3 +433,113 @@ def test_element_stress_keeps_the_deck_element_selection():
     # The default block neither saves nor restores a selection.
     default = rx.results_export_block("LC1", 0, "a" * 64).splitlines()
     assert not any(line.startswith(("CM,", "CMSEL")) for line in default)
+
+
+LIN = rx.STATIC_TABLES + ("linearised_stress",)
+
+
+def test_linearised_writer_defines_each_path_by_nodes_and_reads_section_results():
+    block = rx.results_export_block("LC1", 0, "a" * 64, tables=LIN, paths=[(10, 20), (31, 42)])
+    lines = block.splitlines()
+    assert "('linearised_measure,EQV')" in lines
+    assert "('path,membrane[MPa],membrane_bending[MPa]')" in lines
+    for k, (inside, outside) in enumerate([(10, 20), (31, 42)], start=1):
+        start = lines.index(f"! path {k}: node {inside} (inside) to node {outside} (outside)")
+        assert lines[start + 1:start + 5] == ["PATH,DMXLP,2", f"PPATH,1,{inside}",
+                                              f"PPATH,2,{outside}", "PRSECT"]
+        # MEMBRANE is valid only with INSIDE; SUM is read at both ends (PyMAPDL 0.74.1 *GET SECTION).
+        assert lines[start + 5:start + 11] == [
+            f"DMXM={rx.SENTINEL:.15E}", "*GET,DMXM,SECTION,MEMBRANE,INSIDE,S,EQV",
+            f"DMXB1={rx.SENTINEL:.15E}", "*GET,DMXB1,SECTION,SUM,INSIDE,S,EQV",
+            f"DMXB2={rx.SENTINEL:.15E}", "*GET,DMXB2,SECTION,SUM,OUTSIDE,S,EQV"]
+        assert lines[start + 11:start + 18] == [
+            "DMXB=DMXB1", "*IF,DMXB2,GT,DMXB1,THEN", "DMXB=DMXB2", "*ENDIF",
+            f"DMXK={k}", "*VWRITE,DMXK,DMXM,DMXB", "(F10.0,',',E24.16,',',E24.16)"]
+    assert {w for _, w in parse_deck(block).writes} >= {"results_meta.csv", "linearised_stress.csv"}
+    assert lines.index("ALLSEL,ALL") < lines.index("PRSECT") and lines[-1] == "FINISH"
+    # Linearisation runs in a rectangular results system; the deck's RSYS is restored after.
+    save, rect, close = (lines.index(x) for x in ("*GET,DMXRSYS,ACTIVE,0,RSYS", "RSYS,0",
+                                                  "*CFOPEN,linearised_stress,csv"))
+    assert save < rect < close < lines.index("PRSECT")
+    assert lines.index("PRSECT") < lines.index("RSYS,DMXRSYS") < lines.index("FINISH", save)
+    assert not any(line.startswith("RSYS") for line in
+                   rx.results_export_block("LC1", 0, "a" * 64).splitlines())
+    assert max(map(len, lines)) <= 80
+
+
+def test_linearised_writer_stress_intensity_option_and_order_with_element_stress():
+    block = rx.results_export_block("LC1", 0, "a" * 64,
+                                    tables=rx.STATIC_TABLES + ("element_stress", "linearised_stress"),
+                                    paths=[(1, 2)], measure="INT")
+    lines = block.splitlines()
+    assert "('linearised_measure,INT')" in lines
+    assert "*GET,DMXB2,SECTION,SUM,OUTSIDE,S,INT" in lines
+    # Paths are linearised while every element is selected, before the deck selection returns.
+    assert lines.index("ALLSEL,ALL") < lines.index("PRSECT") < lines.index("CMSEL,S,DMXESEL")
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(tables=LIN),                                   # no paths
+    dict(tables=LIN, paths=[]),
+    dict(tables=LIN, paths=[(5, 5)]),                   # zero-length path
+    dict(tables=LIN, paths=[(0, 5)]),
+    dict(tables=LIN, paths=[(True, 5)]),
+    dict(tables=LIN, paths=[(1.0, 5)]),
+    dict(tables=LIN, paths=[(1, 2, 3)]),
+    dict(tables=LIN, paths="12"),
+    dict(tables=LIN, paths=[(1, 2)], measure="TOTAL"),
+    dict(paths=[(1, 2)]),                               # paths without the table
+    dict(measure="INT"),
+    dict(tables=rx.STATIC_TABLES + ("linearised_stress", "element_stress"), paths=[(1, 2)]),
+])
+def test_linearised_writer_refuses_bad_paths_and_options(kwargs):
+    with pytest.raises(rx.ResultsExportError):
+        rx.results_export_block("LC1", 0, "a" * 64, **kwargs)
+
+
+def test_appended_linearised_block_round_trips_through_the_parser(tmp_path):
+    deck = APDLGenerator().generate_full_script(APDLScriptConfig())
+    full = rx.append_results_export(deck, "LC1", 2, tables=LIN, paths=[(10, 20)])
+    assert full.endswith(rx.results_export_block("LC1", 2, hashlib.sha256(deck.encode()).hexdigest(),
+                                                 tables=LIN, paths=[(10, 20)]))
+    # Fake solver output in the block's *VWRITE format (F10.0 id, E24.16 values).
+    export(tmp_path, meta=dict(META, linearised_measure="INT"))
+    (tmp_path / "linearised_stress.csv").write_text(
+        "path,membrane[MPa],membrane_bending[MPa]\n"
+        "        1.,  0.1205000000000000E+03,  0.1802500000000000E+03\n"
+        "        2.,  0.0000000000000000E+00,  0.6400000000000000E+02\n")   # pure bending
+    out = rx.parse_results(tmp_path, tables=("linearised_stress",))
+    assert out.tables["linearised_stress"] == ((1.0, 120.5, 180.25), (2.0, 0.0, 64.0))
+    assert out.linearised_measure == "INT"
+
+
+@pytest.mark.parametrize("meta", [META, dict(META, linearised_measure="TOTAL")])
+def test_linearised_table_needs_a_known_measure(tmp_path, meta):
+    rx.write_export(tmp_path, meta, {"linearised_stress": [(1, 120.5, 180.25)]})
+    with pytest.raises(rx.ResultsExportError, match="linearised_measure"):
+        rx.parse_results(tmp_path, tables=("linearised_stress",))
+
+
+@pytest.mark.parametrize("row", [(1, 180.25, 120.5),            # columns swapped
+                                 (1, -1.0, 10.0), (1, 0.0, -1.0),
+                                 (1, 10.0, f"{rx.SENTINEL:.15E}"), (1, "", 10.0)])
+def test_membrane_above_membrane_bending_or_bad_cell_fails(tmp_path, row):
+    # f(M) <= max(f(M + B), f(M - B)) for a seminorm f (von Mises or Tresca intensity).
+    rx.write_export(tmp_path, dict(META, linearised_measure="EQV"), {"linearised_stress": [row]})
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path, tables=("linearised_stress",))
+
+
+def test_membrane_equal_to_membrane_bending_passes(tmp_path):
+    # Zero bending: membrane-plus-bending equals membrane exactly.
+    rx.write_export(tmp_path, dict(META, linearised_measure="EQV"), {"linearised_stress": [(1, 75.0, 75.0)]})
+    assert rx.parse_results(tmp_path, tables=("linearised_stress",)).tables["linearised_stress"] == (
+        (1.0, 75.0, 75.0),)
+
+
+def test_linearised_block_snapshot_and_unchanged_defaults():
+    lin = rx.results_export_block("LC1", 2, "0" * 64, tables=LIN, paths=[(10, 20)])
+    assert hashlib.sha256(lin.encode()).hexdigest()[:16] == "42e4f7f560912951"
+    # The default and element-stress blocks keep their digests.
+    default = rx.results_export_block("LC1", 2, "0" * 64)
+    assert "linearised" not in default and "PRSECT" not in default
