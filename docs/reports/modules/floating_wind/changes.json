@@ -163,5 +163,10 @@
     "change": "Corrects the TLP mass balance and pitch inertia (H12), longitudinal barge pitch (H13) and integration of tower bending (H30). The mass comparison keeps the published component sum fixed. Screening now uses the deepest modal incursion. The barge keeps a separate beam-based roll radius of gyration (H13), and the 1.0 m GM screening default is marked assumed.",
     "date": "2026-12-26",
     "revision": "AG"
+  },
+  {
+    "change": "Refuses NumPy booleans and boolean modal band endpoints (F8, F9), accepts named tuples for the band and limits the motion result to H10 (F11).",
+    "date": "2026-12-27",
+    "revision": "AH"
   }
 ]
