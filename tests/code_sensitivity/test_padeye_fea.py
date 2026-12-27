@@ -618,3 +618,58 @@ def test_solution_evidence_for_another_file_does_not_certify_prepared_input():
     doc = render_report(case, **parts)
     assert "Prepared FE input (not solved)" in doc
     assert "was solved for the values above" not in doc
+
+
+def test_load_specific_results_need_the_solved_load():
+    # second reader, round 2, point 1: the saved 40 t decks were solved at 925.291 kN (N001) and
+    # 1260.467 kN (2.7-3); a 20 t rotating-pin case has N001 516.936 kN and 2.7-3 731.998 kN
+    case = code_sensitivity("lifting_padeye", dict(PADEYE, gross_mass_t=20, padeye_use="pin_rotates"), N001)
+    design = {r["code"]: r["steps"]["design load"]["value"] for r in case["codes"] if r["available"]}
+    assert design[N001] == pytest.approx(516.936, abs=1e-3)
+    parts = report_parts(results(), case)
+    screens = [r for r in parts["fea"] if r.kind == FEA and ("5.2.2 format" in r.basis
+                                                              or r.basis.startswith("Screen only"))]
+    assert len(screens) == 4 and not any(r.established for r in screens)
+    assert all("solved at" in r.status for r in screens)
+    assert any("925.3 kN" in r.status for r in screens) and any("1260.5 kN" in r.status for r in screens)
+    load_line = next(a for a in parts["preparation"].assumptions if a.startswith("Load:"))
+    assert "925.3 kN" in load_line and "516.9 kN" in load_line and "not this case's" in load_line
+    text = " ".join(parts["fea_detail"].findings)
+    assert "MPa at the N001 load" not in text and "solved load 925.3 kN" in text
+    comparison = {row[0]: row for row in parts["fea_detail"].comparison}
+    for name in ("Bearing at the hole", "Tear-out above the hole", "Net section beside the hole",
+                 "Peak stress in the plate"):
+        assert all("not solved at this load" in comparison[name][i] for i in (2, 4))
+    assert "925.3 kN" in parts["fea_detail"].convergence_caption
+    assert "at the solved load" in parts["fea_detail"].plastic[0][-1]
+    doc = render_report(case, **parts)
+    assert "925.3 kN by force" in doc
+
+
+def test_matching_load_keeps_the_load_specific_results():
+    parts = report_parts(results(), code_sensitivity("lifting_padeye", PADEYE, N001))
+    screens = [r for r in parts["fea"] if r.kind == FEA and "5.2.2 format" in r.basis]
+    assert len(screens) == 2 and all(r.established for r in screens)
+    load_line = next(a for a in parts["preparation"].assumptions if a.startswith("Load:"))
+    assert load_line.startswith("Load: the N001 design load 925.3 kN by force")
+
+
+@pytest.mark.parametrize("load", [math.nan, None, True, np.bool_(True), np.timedelta64(925, "s"), -925., "925", "drop"])
+def test_solved_load_must_be_a_positive_real(load):
+    data = results()
+    run = next(r for r in data["runs"] if r["code"] == N001 and r["load_model"] == "contact" and r["element_mm"] == 1)
+    if isinstance(load, str) and load == "drop":
+        del run["load_kn"]
+    else:
+        run["load_kn"] = load
+    with pytest.raises((ValueError, TypeError)):
+        report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+
+
+def test_narrow_integer_solved_load_is_compared_as_a_number():
+    data = results()
+    for run in data["runs"]:
+        run["load_kn"] = np.int32(round(run["load_kn"]))  # 925 kN and 1260 kN, not the design loads
+    parts = report_parts(data, code_sensitivity("lifting_padeye", PADEYE, N001))
+    screens = [r for r in parts["fea"] if r.kind == FEA and "5.2.2 format" in r.basis]
+    assert screens and all(not r.established and "solved at 925.0 kN" in r.status for r in screens[:1])

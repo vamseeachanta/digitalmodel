@@ -76,7 +76,7 @@ class Check:
             # An exact fraction above unity can round to 1.0 on conversion.
             if self.governing is None or any(v is not None and v > 1 for v in supplied):
                 raise ValueError("PASS needs a utilisation of at most 1")
-            if any(not _text(v) or v.strip().casefold() in (MISSING, "not established", "nan", "na", "n/a", "#n/a", "null", "none", "<na>")
+            if any(not _text(v) or v.strip().casefold() in (MISSING, "not established", "nan", "nat", "na", "n/a", "#n/a", "null", "none", "<na>")
                    for v in (self.standard, self.edition, self.clause)):
                 raise ValueError("PASS needs the standard, edition and clause")
 

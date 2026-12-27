@@ -815,6 +815,20 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
     def verdict(u):
         return "PASS" if within_limit(u, 1.0) else "FAIL"
 
+    def solved_at(run, code):
+        """True when ``run`` was solved at ``code``'s design load; its stresses then belong to that load."""
+        return math.isclose(_v.positive("solved load_kn", run.get("load_kn")), design[code], rel_tol=1e-6)
+
+    def load_phrase(run, code):
+        if solved_at(run, code):
+            return f"the {_SHORT[code]} load"
+        return (f"the solved load {run['load_kn']:.1f} kN (not this case's {_SHORT[code]} design load "
+                f"{design[code]:.1f} kN)")
+
+    def withheld(run, code):
+        return (f"not solved at this load: the saved deck was solved at {run['load_kn']:.1f} kN, this case's "
+                f"{_SHORT[code]} design load is {design[code]:.1f} kN")
+
     def pct_text(x):
         return "under 0.01 %" if 100 * x < 0.01 else f"{100 * x:.2f} %"
 
@@ -867,7 +881,7 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             "U = P x (fy/S) / P_L; no verdict is drawn", "digitalmodel.code_sensitivity.padeye_fea.limit_utilisation",
             value=umat[code], evidence=plastic_evidence(fine, lim)))
         run = contact[code]
-        u = section_utilisation(run, stress_limit[code])
+        u = section_utilisation(run, stress_limit[code]) if solved_at(run, code) else None
         util[code] = u
         evidence = (f"{run['program']} batch MAPDL, {run['deck']} (SHA-256 {run['deck_sha256'][:16]}...), "
                     f"{run['errors']} errors, solved {results['solved']}; mesh {run['element_mm']:g} mm, "
@@ -879,13 +893,15 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             f"{fn(load)} kN; linearised on the tear-out line above the hole and the net section beside it",
             "Pm <= S; PL + Pb <= 1.5S (5.2.2); S is the code's stress limit, not an ASME II-D value",
             "digitalmodel.code_sensitivity.padeye_fea.apdl_deck and metrics",
-            value=u["value"], evidence=evidence))
+            value=u and u["value"], evidence=evidence if u else "",
+            status="" if u else withheld(run, code)))
         rows.append(CapacityRow(
             FEA, f"Screen only (not a code capacity): elastic peak von Mises / {short} stress limit",
             "Same linear model: largest nodal von Mises stress in the plate",
             "No limit: an elastic peak above yield marks local yielding, not failure",
             "digitalmodel.code_sensitivity.padeye_fea.metrics",
-            value=run["peak_seqv_mpa"] / stress_limit[code], evidence=evidence))
+            value=run["peak_seqv_mpa"] / stress_limit[code] if u else None, evidence=evidence if u else "",
+            status="" if u else withheld(run, code)))
     not_run = "not run; r4 solved an elastic-plastic limit-load comparison (not a 5.2.3 check)"
     for row in PADEYE_ROWS:
         if row.kind == FEA and ("5.2.2" in row.basis or "5.2.3" in row.basis or row.basis.startswith("Screen only")):
@@ -899,6 +915,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
 
     def cell_fea(code, kind):
         run, limit = contact[code], stress_limit[code]
+        if not solved_at(run, code):
+            return withheld(run, code)
         if kind == "bearing":
             return (f"peak contact {run['peak_contact_pressure_mpa']:.0f} MPa over "
                     f"\u00b1{run['contact_half_angle_deg']:.0f}\u00b0; p / limit = "
@@ -929,6 +947,9 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             text += f"; {fr(u523_su[code])} with Su {SU_MIN_MPA:g}"
         return text + " (no code verdict)"
 
+    def screen_text(code):
+        return fr(util[code]["value"]) if util[code] else withheld(contact[code], code)
+
     comparison = (
         ("Check", "N001 code", "FEA at N001 load", "2.7-3 code", "FEA at 2.7-3 load"),
         ("Bearing at the hole", cell_code(n, "pin_bearing"), cell_fea(n, "bearing"),
@@ -946,8 +967,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
          f"1.5 P / P_L: {cell_523(n)}", f"{fr(codes[d]['value'])} {verdict(codes[d]['value'])} ({code_governing(d)})",
          f"1.5 P / P_L: {cell_523(d)}"),
         ("Utilisation, other FEA readings", "",
-         f"code factor {fr(umat[n])}; 5.2.2 elastic screen {fr(util[n]['value'])}", "",
-         f"code factor {fr(umat[d])}; 5.2.2 elastic screen {fr(util[d]['value'])}"),
+         f"code factor {fr(umat[n])}; 5.2.2 elastic screen {screen_text(n)}", "",
+         f"code factor {fr(umat[d])}; 5.2.2 elastic screen {screen_text(d)}"),
     )
     header = ("Load model", "Mesh (mm)", "Elements", "Peak von Mises (MPa)", "Tear-out Pm+Pb (MPa)",
               "Tear-out Pm (MPa)", "Net Pm+Pb (MPa)", "Peak contact (MPa)", "Reaction error")
@@ -971,8 +992,19 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
                 f"{100 * run['reaction_error']:.3f} %"))
 
     plastic_rows = [("Run", "Mesh (mm)", "Yield (MPa)", "Tangent (MPa)", "Elements", "Largest load (kN)",
-                     "Spread, last 1 mm and peak", "Plastic strain at N001 load", "Reaction error at N001 load")]
+                     "Spread, last 1 mm and peak", "Plastic strain at N001 load",
+                     "Reaction error at N001 load" if all(solved_at(r, n) for r in ladder + [r for r in (zero, su) if r])
+                     else "Reaction error at the solved load")]
     shown = ladder + [r for r in (zero, su) if r]
+
+    def strain_at_n001(run):
+        # the saved reading belongs to the solved load; at another load read the curve's force step
+        return run["at_load"]["max_epeq"] if solved_at(run, n) else at_load(run, design[n], "max_epeq")
+
+    def strain_text(run):
+        e = strain_at_n001(run)
+        return "above the largest load" if e is None else f"{100 * e:.1f} %"
+
     previous = None
     for run in shown:
         lr = limit_load(run)
@@ -986,13 +1018,13 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             mesh = " (one mesh only)"
         plastic_rows.append((label, f"{run['element_mm']:g}", fn(run["yield_mpa"]), fn(run["tangent_mpa"]),
                              f"{run['elements']}", f"{fn(lr['limit_kn'])}{mesh}" if lr["limit_kn"] else "not flat",
-                             f"{100 * lr['plateau_change']:.2f} %", f"{100 * run['at_load']['max_epeq']:.1f} %",
+                             f"{100 * lr['plateau_change']:.2f} %", strain_text(run),
                              f"{100 * run['reaction_error']:.3f} %"))
 
     cn = contact[n]
     worst = max(abs(cn["change"][k]) for k in cn["change"] if cn["change"][k] is not None)
     t, dh, rr = inputs["plate_thickness_mm"], inputs["hole_diameter_mm"], inputs["outer_radius_mm"]
-    nominal = 1000.0 * design[n] / (2.0 * (rr - dh / 2.0) * t)
+    nominal = 1000.0 * cn["load_kn"] / (2.0 * (rr - dh / 2.0) * t)
     fy_load = first_yield_kn(fine, fy)
     zero_lim = limit_load(zero)["limit_kn"] if zero else None
     su_ratio = (pl_su / pl) / (su["yield_mpa"] / fy) if pl_su else None
@@ -1034,14 +1066,14 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         "not net-section yield and not bending of the ligament, as an interpretation of this model.",
         (f"First yield at the hole comes at about {fy_load:.0f} kN, {100 * fy_load / design[n]:.0f} % of the N001 "
          "design load. At the N001 load the largest plastic strain, at the edge of the pin contact, is "
-         + ", ".join(f"{100 * r['at_load']['max_epeq']:.1f} %" for r in ladder)
+         + ", ".join(strain_text(r) for r in ladder)
          + " on the " + ", ".join(format(r["element_mm"], "g") for r in ladder) + " mm meshes: it grows as the mesh is "
          "refined, so it is a contact-edge concentration, not a converged strain. The limit load does not "
          "depend on it. The codes do not check local strain."
          if fy_load else "The plate yields locally at the hole below the design loads."),
         f"Pin clearance concentrates the bearing: in the linear model contact covers about "
         f"\u00b1{cn['contact_half_angle_deg']:.0f}\u00b0 of the hole crown, not the \u00b190\u00b0 of a cosine "
-        f"pressure, with a peak contact pressure of {cn['peak_contact_pressure_mpa']:.0f} MPa at the N001 load. "
+        f"pressure, with a peak contact pressure of {cn['peak_contact_pressure_mpa']:.0f} MPa at {load_phrase(cn, n)}. "
         f"The N001 bearing formula gives "
         f"{next(c for c in checks[n] if c['name'] == 'pin_bearing')['demand_mpa']:.0f} MPa (it includes the "
         f"{inputs['padeye_use']} factor beta = {N001_BETA[inputs['padeye_use']]:.1f}) and 2.7-3 gives "
@@ -1051,8 +1083,8 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         f"The load model matters more than the mesh: a cosine pressure under-predicts the elastic tear-out Pm+Pb "
         f"by {100 * (1 - cosine['tearout']['pm_pb_mpa'] / cn['tearout']['pm_pb_mpa']):.0f} % and the peak by "
         f"{100 * (1 - cosine['peak_seqv_mpa'] / cn['peak_seqv_mpa']):.0f} % against the pin-contact model "
-        f"(linear ladder; last refinement {100 * worst:.1f} % or less). The net-section membrane stress, "
-        f"{cn['net']['pm_mpa']:.0f} MPa, is {100 * abs(cn['net']['pm_mpa'] / nominal - 1):.1f} % from the hand "
+        f"(linear ladder; last refinement {100 * worst:.1f} % or less). The net-section membrane stress"
+        f"{'' if solved_at(cn, n) else ' at ' + load_phrase(cn, n)}, {cn['net']['pm_mpa']:.0f} MPa, is {100 * abs(cn['net']['pm_mpa'] / nominal - 1):.1f} % from the hand "
         f"nominal P / (2 (R - D/2) t) = {nominal:.0f} MPa.",
     )
     limits = (
@@ -1140,7 +1172,9 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
             "(digitalmodel.solvers.calculix.stress_linearization)."),
         convergence=tuple(convergence),
         convergence_caption=(
-            f"Linear model, values at the N001 design load {fn(design[n])} kN; brackets: change from the previous "
+            (f"Linear model, values at the N001 design load {fn(design[n])} kN" if solved_at(cn, n) else
+             f"Linear model, values at the solved load {cn['load_kn']:.1f} kN, not this case's N001 design load "
+             f"{design[n]:.1f} kN") + "; brackets: change from the previous "
             "(coarser) mesh. Reaction error: base reaction against the applied half load."),
         findings=findings, limits=limits,
         plastic=tuple(plastic_rows),
@@ -1162,7 +1196,9 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         (f"Geometry of the code checks: t = {t:.3f} mm, pin {inputs['pin_diameter_mm']:g} mm, hole {dh:g} mm, "
          f"R = {rr:g} mm, no cheek plates.",
          f"Plate bilinear: yield {fy:g} MPa, tangent modulus {fine['tangent_mpa']:g} MPa; pin elastic.",
-         f"Load: the N001 design load {design[n]:.1f} kN by force, in plane along the axis, through the pin "
+         (f"Load: the N001 design load {design[n]:.1f} kN by force" if solved_at(fine, n) else
+          f"Load: {fine['load_kn']:.1f} kN by force (not this case's N001 design load {design[n]:.1f} kN)")
+         + ", in plane along the axis, through the pin "
          f"centre; then {fine['pin_travel_mm']:g} mm more pin displacement in {TRAVEL_SUBSTEPS} substeps.",
          "Base fixed 2R below the hole centre; this depth is a modelling choice, not a code input.",
          "The other decks (linear ladder, 4 and 2 mm, and comparison runs) are in "

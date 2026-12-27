@@ -273,6 +273,32 @@ def test_output_collisions_are_refused_before_writes(tmp_path, outputs):
     assert list(tmp_path.iterdir()) == [source]
 
 
+@pytest.mark.parametrize("outputs", [
+    dict(summary_json="case.json", report_html="case.json "), dict(summary_json="case.json", report_html="case.json."),
+    dict(summary_json="case.json", report_html="CASE.JSON"), dict(summary_json="input.json "),
+    dict(report_html="input.json.."), dict(directory="out ", summary_json="a.json"),
+    dict(summary_json="out./case.json"), dict(summary_json="case.json", report_html="sub/../case.json. ")])
+def test_windows_aliases_are_refused_before_writes(tmp_path, outputs):
+    # second reader, round 2, point 2: Windows drops a trailing space or period from each path
+    # component and compares names without case, so these names reach one file there
+    from digitalmodel.code_sensitivity.workflow import router
+
+    source = tmp_path / "input.json"
+    source.write_text("original")
+    with pytest.raises(ValueError):
+        router(_output_case(tmp_path, **outputs))
+    assert source.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [source]
+
+
+def test_dot_components_are_not_windows_aliases(tmp_path):
+    from digitalmodel.code_sensitivity.workflow import router
+
+    router(_output_case(tmp_path, directory="./sub/..", summary_json="./nested/../case.json", report_html="case.html"))
+    assert json.loads((tmp_path / "case.json").read_text())["result"]["module"] == "cathodic_protection"
+    assert (tmp_path / "case.html").read_text().lstrip().startswith("<")
+
+
 @pytest.mark.parametrize("outputs", [dict(summary_json=None), dict(report_html=True), dict(summary_json="")])
 def test_invalid_filenames_are_refused_before_writes(tmp_path, outputs):
     from digitalmodel.code_sensitivity.workflow import router

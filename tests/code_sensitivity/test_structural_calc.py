@@ -284,6 +284,19 @@ def test_invalid_output_request_preserves_existing_report(tmp_path, filename, mo
     assert path.read_text() == "original"
 
 
+@pytest.mark.parametrize("field", range(3))
+@pytest.mark.parametrize("missing", ["NaT", " nat ", "NAT"])
+def test_missing_date_token_cannot_pass(missing, field):
+    # second reader, round 2, point 3: str() of a missing pandas or NumPy datetime is "NaT"
+    from digitalmodel.code_sensitivity.structural_calc import Check
+
+    refs = ["DNV-OS-E301", "2021", "2"]
+    refs[field] = missing
+    with pytest.raises(ValueError, match="standard"):
+        Check("LC1", "bearing", *refs, code=.9, status="PASS")
+    assert Check("LC1", "bearing", "DNV-OS-E301", "2021", "2", code=.9, status="PASS").governing == .9
+
+
 @pytest.mark.parametrize("missing", ["nan", " N/A ", "#N/A", "NULL", "None"])
 def test_missing_reference_tokens_cannot_pass(missing):
     from digitalmodel.code_sensitivity.structural_calc import Check

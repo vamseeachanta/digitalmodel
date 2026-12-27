@@ -1,14 +1,34 @@
 """Validate workflow destinations before creating any output."""
 
-from pathlib import Path
+from pathlib import Path, PurePath
+
+
+def _windows_key(path):
+    """Name Windows uses for ``path``: case folded, trailing spaces and periods dropped per component.
+
+    Win32 path normalisation strips trailing spaces and periods from each component, and NTFS
+    compares names without case, so ``case.json ``, ``case.json.`` and ``CASE.JSON`` reach one file.
+    https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+    """
+    return tuple(part.rstrip(" .").casefold() for part in Path(path).parts)
 
 
 def output_paths(cfg, outputs, default_directory, default_summary, *, html=False):
-    """Return distinct JSON and optional HTML paths, preserving the configuration."""
+    """Return distinct JSON and optional HTML paths, preserving the configuration.
+
+    Accepted names: nonempty strings whose components do not end in a space or a period ("." and
+    ".." stay valid); every destination must differ from the configuration and from each other
+    also under Windows name rules (case and trailing spaces or periods ignored).
+    """
     def name(key, default):
         value = outputs.get(key, default)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{key} must be a nonempty path string")
+        pure = PurePath(value)
+        for part in pure.parts[1 if pure.anchor else 0:]:
+            if part not in (".", "..") and part != part.rstrip(" ."):
+                raise ValueError(f"{key} component {part!r} ends in a space or a period, "
+                                 "which Windows drops; it can alias another file")
         return value
 
     directory = Path(cfg.get("_config_dir_path", Path.cwd())) / name("directory", default_directory)
@@ -21,8 +41,11 @@ def output_paths(cfg, outputs, default_directory, default_summary, *, html=False
         target = path.resolve()
         if target.is_dir() or target == directory.resolve():
             raise ValueError(f"{path} must name a file")
+        key = _windows_key(target)
         for other in paths:
-            if (target == other or target in other.parents or other in target.parents
+            other_key = _windows_key(other)
+            n = min(len(key), len(other_key))
+            if (key[:n] == other_key[:n]
                     or (target.exists() and other.exists() and target.samefile(other))):
                 raise ValueError("configuration and output paths must be distinct")
         paths.append(target)
