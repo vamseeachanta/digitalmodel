@@ -9,6 +9,7 @@ allowance 0.004 m, fabrication fraction 0.2. ``True`` once passed as a
 pipe with a 1 m allowance.
 """
 
+import datetime as dt
 from decimal import Decimal
 
 import numpy as np
@@ -32,9 +33,9 @@ _BASE = dict(
 )
 
 _BAD = [True, False, np.bool_(True), np.bool_(False), 1 + 0j, "0.02", None,
-        np.array([0.02])]
+        np.array([0.02]), np.ma.masked, dt.timedelta(1), dt.datetime(2026, 1, 1)]
 _BAD_IDS = ["true", "false", "np-true", "np-false", "complex", "text", "none",
-            "array"]
+            "array", "masked", "timedelta", "datetime"]
 
 
 @pytest.mark.parametrize("field, label", _FIELDS)
