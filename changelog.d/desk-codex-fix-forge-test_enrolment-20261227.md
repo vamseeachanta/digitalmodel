@@ -1,0 +1,1 @@
+- Added `test_enrolment` to enrol tests in domain gates and reconcile reviewed exceptions against automatic CI selection.

@@ -1,0 +1,9 @@
+{
+  "name": "test_enrolment",
+  "need": "Use this when new tests need a domain gate or an existing reviewed exception group.",
+  "replaces": "Editing test_roots and pytest operands together, checking overlapping changes and reconciling approved orphan paths against automatic CI.",
+  "input": "A reviewed YAML file with domain and paths or selectors mapping paths to gates, or an unselected list with existing issue, reason and exact paths. Stage tests first.",
+  "output": "A checked diff with --dry, otherwise updates .claude/quality-gates.yaml or scripts/ci/orphan_exceptions.toml.",
+  "example": "python scripts/reusable/test_enrolment.py domain test-enrolment.yaml --dry",
+  "minutes_saved_per_use": 5
+}
