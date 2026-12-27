@@ -30,23 +30,29 @@ def test_point_friction_worked_by_hand():
     assert tension[0] == pytest.approx(49.8141, rel=1e-5)
 
 
-def test_large_pipe_pile_matches_the_papers_table_6_simplification():
-    # Table 6 (fully coring, dilation ignored): tau_f = qc / 80; Table 4 gives qc tan 29 / 44.
-    tau = unified_shaft_friction_kpa([8000.0], [0.0], [0.0], 2.0, 1.0)
-    assert tau[0] == pytest.approx(8000.0 / 80.0, rel=0.01)
+def test_fully_coring_pipe_retains_the_area_factor():
+    # Table 4 at h = 0 without dilation. tan(29 deg)/44 is about 1/80,
+    # multiplied by Are^0.3 for a fully coring pipe (PLR = 1).
+    _, are = effective_area_ratio(2.0, 1.9, plug_length_ratio=1.0)
+    assert are == pytest.approx(0.0975)
+    tau = unified_shaft_friction_kpa([8000.0], [0.0], [0.0], 2.0, are)
+    assert tau[0] == pytest.approx(50.1291875)
+    assert tau[0] == pytest.approx(8000.0 / 80.0 * are ** 0.3, rel=0.01)
 
 
-def test_closed_ended_pile_in_uniform_sand_matches_the_closed_form_integral():
+@pytest.mark.parametrize("step", [0.005, 21.5])
+def test_closed_ended_pile_in_uniform_sand_matches_the_closed_form_integral(step):
     # qc 10 MPa, s_v = 10 z, D 1 m, L 20 m, Are = 1. Closed form of Table 4:
     # pi D tan29 [qc/44 (D + D((L/D)^0.6 - 1)/0.6) + 0.1 qc^0.67 10^0.33 (dCPT/D) L^1.33/1.33]
     # = 3973.54 kN; base (0.12 + 0.38) qc pi D^2/4 = 3926.99 kN.
-    result = unified_axial_capacity(*_uniform(), outer_diameter_m=1.0, inner_diameter_m=0.0,
+    profile = _uniform(step=step)
+    result = unified_axial_capacity(*profile, outer_diameter_m=1.0, inner_diameter_m=0.0,
                                     penetration_m=20.0)
     assert (result.plug_length_ratio, result.effective_area_ratio) == (0.0, 1.0)
     assert result.shaft_kn == pytest.approx(3973.54, rel=2e-4)
     assert result.base_kn == pytest.approx(3926.99, rel=1e-6)
     assert result.total_kn == result.shaft_kn + result.base_kn
-    tension = unified_axial_capacity(*_uniform(), outer_diameter_m=1.0, inner_diameter_m=0.0,
+    tension = unified_axial_capacity(*profile, outer_diameter_m=1.0, inner_diameter_m=0.0,
                                      penetration_m=20.0, load_direction="tension")
     assert tension.base_kn == 0.0
     assert tension.shaft_kn == pytest.approx(0.75 * result.shaft_kn, rel=1e-12)
