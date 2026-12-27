@@ -16,7 +16,11 @@ xyz, viscous xyz; x is the flow direction):
   4. Aitken (geometric) extrapolation of the last three extrema of the pressure force to its
      asymptote, and a damped-cosine least-squares fit p(t) = m + A exp(-(t-t0)/tau) cos(w (t-t0) + phi)
      for m with a standard error; predicted settled total = last-window viscous + m;
-  5. the iteration at which the fitted wobble amplitude falls below `--amp-pct` % of the total.
+  5. the iteration at which the fitted wobble amplitude falls below `--amp-pct` % of the total;
+  6. settling verdict: the envelope decays and either the cycle power gate passes or the
+     Aitken total agrees with the fit total (or, with the fit rejected, the latest cycle
+     average) under SETTLING_AGREEMENT: shared relative_error,
+     |aitken - reference| / max(|reference|, 1e-9 N) <= 0.02 (inclusive, as before).
 
 CLI: python -m digitalmodel.solvers.openfoam.force_cycle_average <case-or-force.dat> [--start 500]
      [--central-start ITERATION] [--smooth 25] [--gate-pct 1.0] [--amp-pct 1.0]
@@ -28,9 +32,40 @@ import argparse
 import json
 import math
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, CriterionResult, Quantity
+
+#: The Aitken total agrees with the reference estimator when their relative difference,
+#: referred to the reference, is at most 2 %. The inclusive comparator, the limit and the
+#: 1e-9 N denominator floor keep this module's earlier rule (`agreement <= 2.0` in percent);
+#: they are this module's verdict rule, not an engineering tolerance. convergence_audit
+#: uses a strict `<` for its Aitken-fit agreement; which of the two is intended is not
+#: established.
+SETTLING_AGREEMENT = Criterion(
+    operator="relative_error",
+    comparator="<=",
+    response_unit="N",
+    limit=Quantity("0.02", "1"),
+    source="force_cycle_average settling verdict: Aitken total within 2 % of the reference estimator",
+    reference_floor=Quantity("1E-9", "N"),
+    floor_source="force_cycle_average denominator floor for a zero reference total",
+)
+
+
+def _force(value):
+    """A finite float force as an exact Quantity in N; None for a missing or nonfinite value."""
+    if value is None or not math.isfinite(value):
+        return None
+    return Quantity(Decimal(value), "N")
+
+
+def settling_agreement(aitken_total, reference_total) -> CriterionResult:
+    """Evaluate SETTLING_AGREEMENT on the Aitken total against the reference estimator."""
+    return SETTLING_AGREEMENT.evaluate(_force(aitken_total), _force(reference_total))
 
 
 def load_force(path: Path):
@@ -369,21 +404,22 @@ def analyse(
             if se is None or not math.isfinite(se): reasons.append("infinite standard error")
             if fit["rms_residual"] > max(abs(fit["amplitude"]), 1e-9): reasons.append("residual exceeds amplitude")
             out["fit_reject_reason"] = "; ".join(reasons)
-    agreement = None
+    reference_total = None
     agreement_basis = None
     if "aitken_total" in out and "fit_total" in out and fit_usable:
-        agreement = float(abs(out["aitken_total"] - out["fit_total"]) / max(abs(out["fit_total"]), 1e-9) * 100.0)
+        reference_total = out["fit_total"]
         agreement_basis = "Aitken vs damped-cosine fit"
     elif "aitken_total" in out and out.get("cycles"):
         # Fall back to the two estimators that remain trustworthy.
-        latest_cycle = out["cycles"][0]["total"]
-        agreement = float(abs(out["aitken_total"] - latest_cycle) / max(abs(latest_cycle), 1e-9) * 100.0)
+        reference_total = out["cycles"][0]["total"]
         agreement_basis = "Aitken vs latest cycle average (fit rejected)"
-    out["estimator_agreement_pct"] = agreement
+    agreement = settling_agreement(out.get("aitken_total"), reference_total)
+    out["estimator_agreement"] = agreement.to_record()
+    out["estimator_agreement_pct"] = None if agreement.metric is None else float(agreement.metric * 100)
     out["estimator_agreement_basis"] = agreement_basis
     envelope_ok = out["envelope_verdict"] == "decaying"
     out["settling_verdict"] = "settled" if envelope_ok and (
-        out.get("cycle_power_gate", False) or (agreement is not None and agreement <= 2.0)
+        out.get("cycle_power_gate", False) or agreement.status == "PASS"
     ) else "not settled"
     return out
 

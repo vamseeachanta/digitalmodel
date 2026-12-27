@@ -3708,6 +3708,7 @@
    "src/digitalmodel/base_configs/modules/wall_thickness/wall_thickness.yml",
    "src/digitalmodel/base_configs/workflow_keys.yml",
    "src/digitalmodel/common/input_keys.py",
+   "src/digitalmodel/common/validate.py",
    "src/digitalmodel/engine.py",
    "src/digitalmodel/solvers/orcaflex/output_control.py",
    "src/digitalmodel/structural/wall_thickness_quickcheck.py"
