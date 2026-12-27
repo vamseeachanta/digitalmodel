@@ -513,14 +513,14 @@ rows:
     class: gap
     follow_up: 8984
   - module: src/digitalmodel/solvers/openfoam/force_cycle_average.py
-    line: 386
+    line: 68
     operator: >-
-      agreement <= 2.0, agreement = abs(aitken_total - fit_total) / max(abs(fit_total),
-      1e-9) * 100 (lines 375 and 380; local relative error in percent, inclusive). The
-      cycle power gate (line 300) is abs(...) / abs(...) * 100, non-negative, one-sided
+      SETTLING_AGREEMENT = Criterion(operator=relative_error, comparator=<=, limit 0.02,
+      reference_floor 1E-9 N).evaluate(aitken_total, reference_total), reference the fit
+      total or, with the fit rejected, the latest cycle average (line 416). The cycle
+      power gate (line 334) is abs(...) / abs(...) * 100, non-negative, one-sided
       against the caller gate.
-    class: gap
-    follow_up: 9030
+    class: shared-operator
   - module: src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
     line: 92
     operator: >-
@@ -538,5 +538,5 @@ rows:
       ASYMPTOTE_AGREEMENT = Criterion(operator=relative_error, comparator=<, limit 0.02,
       reference_floor 1E-9 N).evaluate(aitken_total, fit_total); the record is kept in
       each row (#9017). The cycle change (line 86) is abs(...) / abs(...) * 100 from
-      force_cycle_average.py:299, non-negative, one-sided against the caller gate.
+      force_cycle_average.py:334, non-negative, one-sided against the caller gate.
     class: shared-operator
