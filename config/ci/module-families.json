@@ -4474,6 +4474,7 @@
   "tests/benchmarks/test_bench_naval_architecture.py": "platform",
   "tests/benchmarks/test_bench_naval_stability.py": "platform",
   "tests/benchmarks/test_bench_pipeline.py": "platform",
+  "tests/benchmarks/test_bench_process_thermal.py": "platform",
   "tests/benchmarks/test_bench_production_chemistry.py": "platform",
   "tests/benchmarks/test_bench_safety_seismic.py": "platform",
   "tests/benchmarks/test_bench_ship_power.py": "platform",
