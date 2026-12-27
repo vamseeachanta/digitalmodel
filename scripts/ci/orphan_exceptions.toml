@@ -482,6 +482,7 @@ paths = [
     "tests/fire_safety/test_foam_transition_flag_7993.py",
     "tests/fire_safety/test_foam_criteria_library_loader_7993.py",
     "tests/fire_safety/test_pump_common_mode_spelling_7993.py",
+    "tests/fire_safety/test_foam_area_names_8269.py",
 ]
 
 [[divergence]]
