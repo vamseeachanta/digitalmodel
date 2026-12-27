@@ -69,3 +69,22 @@ def test_rejects_missing_key(tmp_path):
             "    caution: 0.2\n    unit: m/s\n    poi_offset: [0,0,0]\n")  # no limit
     with pytest.raises(ValueError, match="malformed"):
         load_criteria(_write(tmp_path, body))
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("limit", "true"), ("limit", ".inf"), ("caution", "'0.2'"),
+    ("alpha", "false"), ("alpha", ".nan"), ("poi_offset", "[0, .inf, 0]"),
+    ("poi_offset", "[false, 0, 0]"), ("poi_offset", "'123'"),
+])
+def test_numeric_criteria_require_finite_numbers(tmp_path, field, value):
+    fields = dict(label="Lift", governing="crane_tip_vertical_velocity",
+                  caution="0.2", limit="0.4", unit="m/s", poi_offset="[0, 0, 0]")
+    fields[field] = value
+    body = "criteria:\n  lift:\n" + "".join(f"    {k}: {v}\n" for k, v in fields.items())
+    with pytest.raises(ValueError, match=field):
+        load_criteria(_write(tmp_path, body))
+
+
+def test_empty_yaml_refuses_missing_criteria(tmp_path):
+    with pytest.raises(ValueError, match="criteria"):
+        load_criteria(_write(tmp_path, ""))

@@ -30,7 +30,7 @@ With `ξ` on the passing ship, `η` on the moored ship, stagger `x`, separation 
 `dx = (x + ξ) − η` and `r = √(dx² + y²)`:
 
 ```
-F(ξ, η) = dS1(ξ; L2) · dS1(η; L1) · y  / r³     (sway, yaw)
+F(ξ, η) = dS1(ξ; L2) · dS1(η; L1) · y  / r³     (sway)
 G(ξ, η) = dS1(ξ; L2) · dS1(η; L1) · dx / r³     (surge)
 ```
 
@@ -42,13 +42,13 @@ With density `ρ`, passing speed `U` (current subtracted), lengths `L1` (moored)
 areas `A1`, `A2`:
 
 ```
-Surge = (2/3) ρ U² A1 A2 ∫∫ G dη dξ
-Sway  = (2/3) ρ U² A1 A2 ∫∫ F dη dξ
-Yaw   = (2/3) ρ U² A1 A2 ∫∫ η F dη dξ
+Surge = 1/(2π) ρ U² A1 A2 ∫∫ G dη dξ
+Sway  = 1/π ρ U² A1 A2 ∫∫ F dη dξ
+Yaw   = 1/π ρ U² A1 A2 ∫∫ [η dS1(η; L1) + S1(η; L1)] dS1(ξ; L2) y/r³ dη dξ
 ```
 
 ξ runs over `[−L2/2, L2/2]`, η over `[−L1/2, L1/2]`. The integrals use `scipy.integrate.dblquad` with
-`epsabs = epsrel = 1e-4`; if the integration raises, the function returns 0.0.
+equal absolute and relative tolerances (calculator default 1e-6). Integration failures raise an error.
 
 Properties seen in the results (parabolic hulls): surge and yaw are 0 at stagger 0 and odd in stagger;
 sway is even in stagger. Force scales with U².
@@ -74,16 +74,15 @@ else:
     if h/T < 1.5:  K *= 1 + 0.5 (1 − (h/T)/1.5)
 ```
 
-The source marks this as a simplified implementation. It is a harmonic series with fixed 10 terms, not the
+The source marks this as a simplified implementation. It is a harmonic series with 10 terms by default, not the
 image-method sum of the legacy calculator (that is in `digitalmodel.hydrodynamics.wang_passing_ship`,
 see [wang-passing-ship-forces.md](../../hydrodynamics/wang-passing-ship-forces.md)).
 
 ## Validation status
 
-- One legacy MathCAD case (infinite hull-pair, imperial inputs) is reproduced for sway within 1 %, with
-  surge and yaw near zero: `tests/hydrodynamics/passing_ship/test_mathcad_validation.py`.
-- An independent double-integration of Wang's equations does not agree with `PassingShipCalculator`: all six
-  comparisons fail, peak differences 15 % to 319 %. See the
+- At 95 ft depth the placeholder gives 36,490 lbf abeam sway, 52.27% below the MathCAD reference.
+- All three deep-water components agree with independent integration within 0.001% of peak.
+  At 12 m the placeholder fails all three comparisons against the image sum. See the
   [cross-check report](../../passing_ship/wang_benchmark/REPORT.md).
 - No published experimental data are compared in the repository tests.
 

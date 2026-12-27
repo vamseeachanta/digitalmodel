@@ -3,8 +3,10 @@
 Called by the engine route before the router, so router files pinned by an
 atlas fingerprint or the implementation map stay unchanged. Each entry maps a
 block to the keys its router reads; a nested mapping declares a nested block.
-``None`` marks a free block (``case`` holds names and notes) or a block whose
-keys are checked downstream. The geotechnical routers use
+``None`` marks a block whose keys this module does not check: a free block
+(``case`` holds names and notes) or one noted beside its entry. Such a block is
+only as strict as its own reader; a Pydantic model without ``extra="forbid"``
+drops an unknown key. The geotechnical routers use
 ``digitalmodel.geotechnical.cfg_inputs``.
 """
 
@@ -15,6 +17,7 @@ from typing import Any
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 _OUTPUTS = {"directory": None, "summary_json": None}
+_VESSEL = dict.fromkeys(("length", "beam", "draft", "block_coefficient", "name"))
 
 BLOCK_KEYS: dict[str, dict[str, Any]] = {
     "weather_window": {
@@ -24,16 +27,25 @@ BLOCK_KEYS: dict[str, dict[str, Any]] = {
         "metocean": {"hs_timeseries_m": None, "time_step_hours": None},
         "outputs": _OUTPUTS,
     },
-    # The ``lug`` and ``load`` keys depend on ``design.standard``.
+    # Not checked here: the ``lug`` and ``load`` keys depend on ``design.standard``,
+    # and their readers do not refuse an unknown key (a known gap, #5415).
     "lifting_lug": {
         "case": None, "lug": None, "load": None,
         "design": {"standard": None},
         "outputs": _OUTPUTS,
     },
-    # The nested blocks are keyword arguments of the passing-ship config
-    # dataclasses, which already refuse an unknown key.
-    "passing_ship": {"moored_vessel": None, "passing_vessel": None,
-                     "environment": None, "calculation": None, "output_dir": None},
+    # The fields of the passing-ship config models. They are Pydantic models
+    # without ``extra="forbid"``, which drop an unknown key (``water_dept`` ran
+    # as infinite depth), so the keys are declared here.
+    "passing_ship": {
+        "moored_vessel": _VESSEL, "passing_vessel": _VESSEL,
+        "environment": dict.fromkeys(("water_depth", "water_density", "current_velocity")),
+        "calculation": dict.fromkeys((
+            "stagger_distance", "lateral_separation", "passing_velocity", "num_points",
+            "integration_tolerance", "max_iterations", "cache_size", "depth_modes",
+            "accept_placeholder_depth_factor")),
+        "output_dir": None,
+    },
     # ``grid`` is checked by the pitting workflow (rectangular, finite, in (0, WT]).
     "api579_pitting_screen": dict.fromkeys((
         "component_id", "nominal_od_in", "nominal_wt_in", "t_min_in",

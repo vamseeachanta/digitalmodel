@@ -5,13 +5,10 @@ Source conventions, UFC 4-159-03 (12 March 2020), values and locators only:
 - 3-5.3 and Figure 3-3: right-hand local system, X forward, Y to port, Z up,
   angle and moment positive counter-clockwise seen from above (bow to port);
 - Figure 3-4: X = 0 at midships;
-- 4-4.2 example (p. 64): at a wind angle of 40 deg "the wind has a longitudinal
-  component on the stern", so the angle is the direction the wind blows toward;
-- Eq. 4-3: the transverse force is positive (to port) for 0 < theta < 180 deg;
-- 4-4.3: the wind yaw moment is taken about the centre of gravity.
+- Eq. 4-3 gives a positive transverse force toward port at 90 deg.
 
-The screen takes the load away from the tugs as positive and the yaw moment
-about midships, bow away from the tugs positive.
+The source readings are assumed. Wind and current act toward the tugs.
+Positive resisting yaw about midships turns the bow away from the tugs.
 """
 
 import math
@@ -24,22 +21,22 @@ from digitalmodel.tug import ufc_beam_coefficients as ufc
 ROW = ufc.WIND_YAW_TABLE_4_5["destroyer"]
 
 
-def test_starboard_tugs_keep_the_ufc_sign_at_90_deg():
+def test_port_tugs_keep_the_ufc_sign_at_90_deg():
     cn = ufc.wind_yaw_coefficient(90.0, **ROW)
     got = ufc.screen_yaw_moment_coefficient(
-        ufc_yaw_coefficient=cn, ufc_lateral_coefficient=0.9, tug_side="starboard",
+        ufc_yaw_coefficient=cn, ufc_lateral_coefficient=0.9, tug_side="port",
         about="midships", cg_forward_of_midships_m=0.0, ship_length_m=150.0)
     assert got == pytest.approx(cn)
 
 
-def test_port_tugs_mirror_to_the_same_screen_coefficient():
+def test_starboard_tugs_mirror_to_the_same_screen_coefficient():
     # Load toward starboard: theta = 270 deg, Fy < 0 and the UFC moment mirrors.
     cn90 = ufc.wind_yaw_coefficient(90.0, **ROW)
-    starboard = ufc.screen_yaw_moment_coefficient(
-        ufc_yaw_coefficient=cn90, ufc_lateral_coefficient=0.9, tug_side="starboard",
-        about="midships", cg_forward_of_midships_m=0.0, ship_length_m=150.0)
     port = ufc.screen_yaw_moment_coefficient(
-        ufc_yaw_coefficient=-cn90, ufc_lateral_coefficient=-0.9, tug_side="port",
+        ufc_yaw_coefficient=cn90, ufc_lateral_coefficient=0.9, tug_side="port",
+        about="midships", cg_forward_of_midships_m=0.0, ship_length_m=150.0)
+    starboard = ufc.screen_yaw_moment_coefficient(
+        ufc_yaw_coefficient=-cn90, ufc_lateral_coefficient=-0.9, tug_side="starboard",
         about="midships", cg_forward_of_midships_m=0.0, ship_length_m=150.0)
     assert port == pytest.approx(starboard)
 
@@ -47,15 +44,15 @@ def test_port_tugs_mirror_to_the_same_screen_coefficient():
 def test_moment_about_cg_transfers_to_midships():
     # M_mid = M_cg + x_g Fy  ->  Cn_mid = Cn_cg + (x_g / L) Cy.
     got = ufc.screen_yaw_moment_coefficient(
-        ufc_yaw_coefficient=0.05, ufc_lateral_coefficient=0.9, tug_side="starboard",
+        ufc_yaw_coefficient=0.05, ufc_lateral_coefficient=0.9, tug_side="port",
         about="centre_of_gravity", cg_forward_of_midships_m=-5.0, ship_length_m=100.0)
     assert got == pytest.approx(0.05 - 0.05 * 0.9)
 
 
-def test_lateral_load_toward_the_tugs_is_refused():
-    with pytest.raises(ValueError, match="away from the tugs"):
+def test_lateral_load_away_from_the_tugs_is_refused():
+    with pytest.raises(ValueError, match="toward the tugs"):
         ufc.screen_yaw_moment_coefficient(
-            ufc_yaw_coefficient=0.05, ufc_lateral_coefficient=0.9, tug_side="port",
+            ufc_yaw_coefficient=0.05, ufc_lateral_coefficient=0.9, tug_side="starboard",
             about="midships", cg_forward_of_midships_m=0.0, ship_length_m=100.0)
 
 
@@ -65,7 +62,7 @@ def test_stern_superstructure_loads_the_aft_tug_more():
     cn = ufc.wind_yaw_coefficient(90.0, **ufc.WIND_YAW_TABLE_4_5["others_stern_superstructure"])
     assert cn < 0
     cn_screen = ufc.screen_yaw_moment_coefficient(
-        ufc_yaw_coefficient=cn, ufc_lateral_coefficient=0.9, tug_side="starboard",
+        ufc_yaw_coefficient=cn, ufc_lateral_coefficient=0.9, tug_side="port",
         about="midships", cg_forward_of_midships_m=0.0, ship_length_m=150.0)
     out = pa.tug_push_alongside(
         ship_length_m=150.0, wind_speed_m_s=20.0, wind_lateral_area_m2=2000.0,

@@ -645,6 +645,117 @@ def test_irregular_layout_end_is_checked_against_the_riser():
     ).layout.end_m == 91.0
 
 
+def _three_excursions(n):
+    return tuple(
+        ExcursionResponse(name, (0.0,) * n, 1.0, 1.0, 1.0, 1.0, 1.0)
+        for name in ("near", "far", "cross")
+    )
+
+
+def test_layout_ending_exactly_at_the_last_station_is_accepted():
+    """Two 0.8 m modules, no gap, from 7.4 m: end 7.4 + 2 * 0.8 + 0 = 9.0 m.
+
+    A running float sum gives 7.4 + 0.8 + 0.0 + 0.8 = 9.000000000000002, one ulp
+    past a 9.0 m last station; #7041 refused this exact fit (after-merge read).
+    """
+    layout = BuoyancyLayout(2, 0.8, 0.0, 100.0, 7.4)
+    response = CandidateResponse(
+        layout, (0.0, 4.5, 9.0), (4.5, 9.0), _three_excursions(3), "s"
+    )
+    assert response.layout.end_m == 9.0
+
+
+def test_module_positions_are_correctly_rounded_sums():
+    """Start 0.1 m, 0.1 m modules, gaps 0.2, 0.6 and 0.1 m (mean 0.9 / 3 = 0.3 m).
+
+    By hand: 0.1; 0.1 + 0.1 + 0.2 = 0.4; 0.4 + 0.1 + 0.6 = 1.1; 1.1 + 0.1 + 0.1
+    = 1.3 m; end 1.3 + 0.1 = 1.4 m. A running float sum gives 1.3000000000000003
+    and 1.4000000000000004; each value here is the exact sum rounded once.
+    """
+    layout = BuoyancyLayout(4, 0.1, 0.3, 100.0, 0.1, module_gaps_m=(0.2, 0.6, 0.1))
+    assert layout.module_starts_m == (0.1, 0.4, 1.1, 1.3)
+    assert layout.end_m == 1.4
+
+
+def test_layout_end_one_ulp_past_a_rounded_station_is_accepted():
+    """A station grid that sums to 9.0 m one ulp low (8.999999999999998) still fits.
+
+    The gap is 1.8e-15 m, 2e-16 relative, inside within_limit's 1e-9.
+    """
+    import math
+
+    last = math.nextafter(9.0, 0.0)
+    layout = BuoyancyLayout(2, 0.8, 0.0, 100.0, 7.4)
+    response = CandidateResponse(
+        layout, (0.0, 4.5, last), (4.5, last), _three_excursions(3), "s"
+    )
+    assert response.arc_length_m[-1] == 8.999999999999998
+
+
+def test_layout_past_the_last_station_is_still_refused():
+    """End 9.0 m against a last station of 8.99999 m: 1.1e-6 relative, refused."""
+    layout = BuoyancyLayout(2, 0.8, 0.0, 100.0, 7.4)
+    with pytest.raises(ValueError, match="beyond"):
+        CandidateResponse(
+            layout, (0.0, 4.5, 8.99999), (4.5, 8.99999), _three_excursions(3), "s"
+        )
+
+
+@pytest.mark.parametrize("bad", [
+    np.bool_(False), True, None, float("nan"), float("inf"), 1 + 0j, "0",
+    np.timedelta64(0, "s"), np.datetime64("2026-01-01"), np.ma.masked,
+])
+@pytest.mark.parametrize("where", ["arc", "interval"])
+def test_station_inputs_refuse_non_real_values(bad, where):
+    """Every refused type, in the first place, where a valid 0.0 would be."""
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    arc, interval = [0.0, 4.5, 9.0], [0.0, 9.0]
+    (arc if where == "arc" else interval)[0] = bad
+    with pytest.raises(ValueError):
+        CandidateResponse(layout, tuple(arc), tuple(interval), _three_excursions(3), "s")
+
+
+@pytest.mark.parametrize("arc", [
+    np.ma.masked_array([0.0, 4.5, 9.0], mask=[False, True, False]),
+    np.array([0, 4, 9], dtype="timedelta64[s]"),
+    np.array([[0.0, 4.5, 9.0]]),
+    "0,4.5,9",
+])
+def test_station_arrays_refuse_masked_time_and_2d_input(arc):
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    with pytest.raises(ValueError):
+        CandidateResponse(layout, arc, (0.0, 9.0), _three_excursions(3), "s")
+
+
+def test_station_inputs_accept_numpy_integers_and_store_floats():
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    response = CandidateResponse(
+        layout, np.array([0, 4, 9], dtype=np.int64), (np.int32(0), np.uint8(9)),
+        _three_excursions(3), "s",
+    )
+    assert response.arc_length_m == (0.0, 4.0, 9.0)
+    assert response.touchdown_interval_m == (0.0, 9.0)
+    assert all(type(v) is float for v in response.arc_length_m)
+
+
+@pytest.mark.parametrize("interval", [(0.0,), (0.0, 4.5, 9.0)])
+def test_touchdown_interval_needs_two_positions(interval):
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    with pytest.raises(ValueError):
+        CandidateResponse(layout, (0.0, 4.5, 9.0), interval, _three_excursions(3), "s")
+
+
+def test_candidate_refuses_a_non_layout_and_non_response_evidence():
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    with pytest.raises(ValueError, match="layout"):
+        CandidateResponse(layout.to_dict(), (0.0, 9.0), (0.0, 9.0), _three_excursions(2), "s")
+    with pytest.raises(ValueError, match="excursions"):
+        CandidateResponse(layout, (0.0, 9.0), (0.0, 9.0), ("near",), "s")
+    with pytest.raises(ValueError, match="spectra"):
+        CandidateResponse(layout, (0.0, 9.0), (0.0, 9.0), _three_excursions(2), "s",
+                          spectra=(None,))
+
+
 def test_irregular_and_uniform_nodes_rank_side_by_side(limits):
     """Same count and mean gap, different distribution: two distinct candidates.
 
@@ -830,3 +941,135 @@ def test_per_module_nodes_rank_and_round_trip(tmp_path, limits):
         ("v", 1, 3.0), ("u", 2, 6.0),
     ]
     assert result.candidates[0].layout == varied
+
+
+def _running_sum_end(layout):
+    """The pre-fix end: a running float sum of start, lengths and gaps (2n - 1 roundings)."""
+    gaps = layout.module_gaps_m or (layout.module_spacing_m,) * (layout.module_count - 1)
+    end = layout.buoyancy_start_m
+    for length, gap in zip(layout.lengths_m, gaps):
+        end = end + length + gap
+    return end + layout.lengths_m[-1]
+
+
+@pytest.mark.parametrize("args, old_end, new_end", [
+    ((10, 1.4, 1.4, 100.0, 255.3), 281.8999999999996, 281.90000000000003),
+    ((100, 1.7, 0.7, 100.0, 499.5), 738.8000000000085, 738.8),
+])
+def test_position_move_grows_with_module_count_within_stated_bound(args, old_end, new_end):
+    """Changelog bound: the move from the running sum is at most 2n x 1.12e-16 relative.
+
+    Recursive summation of 2n nonnegative terms errs by at most (2n - 1) u of the
+    sum (u = 2**-53 = 1.11e-16); the correctly rounded end by at most u. By hand:
+    10 modules, |281.8999999999996 - 281.90000000000003| / 281.9 = 1.61e-15, over
+    the old 1.5e-15 claim, under 20 x 1.12e-16 = 2.24e-15; 100 modules, 8.5e-12 /
+    738.8 = 1.15e-14, under 200 x 1.12e-16 = 2.24e-14.
+    """
+    layout = BuoyancyLayout(*args)
+    assert _running_sum_end(layout) == old_end
+    assert layout.end_m == new_end
+    move = abs(old_end - new_end) / new_end
+    assert move > 1.5e-15
+    assert move <= 2 * args[0] * 1.12e-16
+
+
+@pytest.mark.parametrize("count", [1, 2, 8, 10, 20, 40, 100])
+def test_position_move_bound_holds_over_one_decimal_layouts(count):
+    """Every one-decimal layout on a small grid moves by at most 2n x 1.12e-16 relative."""
+    bound = 2 * count * 1.12e-16
+    for length in (0.1, 0.7, 1.4, 2.3):
+        for spacing in (0.0, 0.3, 1.4, 5.9):
+            for start in (0.0, 0.1, 7.4, 255.3, 999.9):
+                layout = BuoyancyLayout(count, length, spacing, 100.0, start)
+                old = _running_sum_end(layout)
+                assert abs(old - layout.end_m) <= bound * layout.end_m
+
+
+def test_decimal_spectrum_station_matches_its_float_station():
+    """Spectrum at Decimal('0.1') on stations (0, 0.1, 9): matched as the float 0.1."""
+    from decimal import Decimal
+
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    spectrum = StressSpectrum(Decimal("0.1"), (0.0, 1.0), (0.0, 0.0), "s")
+    response = CandidateResponse(
+        layout, (Decimal("0"), Decimal("0.1"), Decimal("9")), (0.0, 9.0),
+        _three_excursions(3), "s", spectra=(spectrum,),
+    )
+    assert response.arc_length_m == (0.0, 0.1, 9.0)
+
+
+@pytest.mark.parametrize("kind", ["decimal", "fraction", "float_grid"])
+def test_non_dyadic_spectrum_stations_are_evaluated(kind):
+    """Stations 0, 0.1, 9 as Decimal or Fraction: damage equals the float case.
+
+    The touchdown interval (0, 9) holds all three stations, each with a PSD of
+    1 MPa²/Hz from 0.1 to 1 Hz. The float-station response gives the reference
+    damage; the same response with Decimal('0.1') or Fraction(1, 10) must give
+    the same damage, not "PSD missing" (second reader, r2 point 1).
+    """
+    from decimal import Decimal
+    from fractions import Fraction
+
+    from digitalmodel.riser_fatigue import buoyancy_screening as bs
+
+    layout = BuoyancyLayout(1, 1.0, 0.0, 100.0, 1.0)
+    basis = SpectralBasis(3.0, 12.0, 3600.0, "synthetic S-N")
+    limits = ConstraintLimits(1.0e9, 0.5, 0.5, 0.5, "synthetic")
+
+    def response(stations, spectrum_stations):
+        spectra = tuple(
+            StressSpectrum(s, (0.1, 1.0), (1.0, 1.0), "s") for s in spectrum_stations
+        )
+        return CandidateResponse(
+            layout, stations, (0.0, 9.0), _three_excursions(3), "s", spectra=spectra
+        )
+
+    floats = (0.0, 0.1, 9.0)
+    exact = {
+        "decimal": (Decimal("0"), Decimal("0.1"), Decimal("9")),
+        "fraction": (Fraction(0), Fraction(1, 10), Fraction(9)),
+        "float_grid": (Decimal("0"), Decimal("0.1"), Decimal("9")),
+    }[kind]
+    stations = floats if kind == "float_grid" else exact
+    reference = bs._evaluate("c1", layout, response(floats, floats), limits, basis)
+    row = bs._evaluate("c1", layout, response(stations, exact), limits, basis)
+    assert reference["spectral_status"] == "EVALUATED_SCREENING"
+    assert row["spectral_status"] == "EVALUATED_SCREENING"
+    assert row["spectral_arc_length_m"] == floats
+    assert row["screen_spectral_damage"] == reference["screen_spectral_damage"]
+    assert all(d > 0 for d in row["screen_spectral_damage"])
+
+
+@pytest.mark.parametrize(
+    "station",
+    [
+        True,
+        np.True_,
+        np.array(True),
+        None,
+        float("nan"),
+        float("inf"),
+        -1.0,
+        1j,
+        "1.0",
+        b"1",
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"),
+        np.ma.masked,
+        np.ma.array(1.0, mask=True),
+    ],
+)
+def test_spectrum_station_refuses_non_numbers(station):
+    """A bool, time, text, masked or non-finite station is refused, not read as 1.0.
+
+    np.True_ equals and hashes like 1.0, so without the check it would match a
+    1.0 m station and be evaluated as a PSD there.
+    """
+    with pytest.raises(ValueError, match="spectrum station"):
+        StressSpectrum(station, (0.0, 1.0), (1.0, 1.0), "s")
+
+
+@pytest.mark.parametrize("station", [np.int32(1), np.float32(1.0), np.array(1.0)])
+def test_spectrum_station_accepts_numpy_reals_as_float(station):
+    spectrum = StressSpectrum(station, (0.0, 1.0), (1.0, 1.0), "s")
+    assert type(spectrum.arc_length_m) is float and spectrum.arc_length_m == 1.0

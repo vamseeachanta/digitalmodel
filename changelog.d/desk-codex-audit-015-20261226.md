@@ -1,0 +1,1 @@
+- FFS field screening now flags tied boundary minima, requires repeat readings at the wall limit and withholds sufficiency for unevaluated strength. Pitting and field checks reject invalid inputs and agree at exactly 10% loss.

@@ -1,9 +1,4 @@
-"""Typical SCR hang-off angle range from MMS TA&R project 572 (#7289).
-
-Source: J P Kenny, Inc., Deepwater Riser Design, Fatigue Life and Standards
-Study Report, 86330-20-R-RP-005 Rev 1 (2007), page 24 of 98, section 7.2:
-hang-off angles "ranging from 8 to 24 degrees are typically used for SCRs".
-"""
+"""Assumed SCR range of 8 to 24 degrees from an assumed vertical axis (#7289)."""
 
 from __future__ import annotations
 
@@ -24,7 +19,10 @@ from digitalmodel.data_systems.scr_cases import (
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_range_is_the_cited_8_to_24_degrees() -> None:
+def test_assumed_range_and_axis() -> None:
+    assert TYPICAL_HANG_OFF_ANGLE_RANGE["status"] == "assumed"
+    assert TYPICAL_HANG_OFF_ANGLE_RANGE["axes_status"] == "assumed"
+    assert "assumed" in typical_hang_off_angle_screen([8])["source"]
     assert TYPICAL_HANG_OFF_ANGLE_RANGE["minimum_deg"] == 8.0
     assert TYPICAL_HANG_OFF_ANGLE_RANGE["maximum_deg"] == 24.0
     assert TYPICAL_HANG_OFF_ANGLE_RANGE["axes"] == "from vertical"

@@ -11,11 +11,12 @@ Method::
 
 The period follows from a single-degree-of-freedom oscillator, omega = sqrt(k/m)
 and T = 2 pi sqrt(m/k) (OpenStax, University Physics Volume 1, section 15.1,
-Eqs. 15.9 and 15.10). With the riser springs in parallel with the waterplane
-and the mass unchanged, T/T0 = sqrt(k_wp / (k_wp + n_r k_r)).
+Eqs. 15.9 and 15.10 assumed pending verification). With the riser springs
+in parallel with the waterplane and the mass unchanged,
+T/T0 = sqrt(k_wp / (k_wp + n_r k_r)).
 
-Units: any consistent set. The stiffness ratio is unit-free, so k_wp and k_r
-only need the same units (the workbook states them in lbf/ft and ft^2).
+Both k_wp and k_r use the same stiffness unit, lbf/ft in the workbook.
+Specific weight times column area gives (lbf/ft^3) * ft^2 = lbf/ft.
 The mass is held constant: added mass and riser mass changes are not modelled.
 """
 
@@ -86,10 +87,10 @@ def deck_air_gap(
     Returns ``{"heave_up", "air_gap", "impact"}``.
     """
     deck = finite("deck_elevation", deck_elevation)
-    d = finite("draft", draft)
+    d = non_negative("draft", draft)
     h = non_negative("H_max", H_max)
-    c = finite("crest", crest)
+    c = non_negative("crest", crest)
     rao = non_negative("heave_rao", heave_rao)
     heave_up = rao * h / 2.0
-    gap = (deck - d) + heave_up - c
+    gap = math.fsum((deck, -d, heave_up, -c))
     return {"heave_up": heave_up, "air_gap": gap, "impact": gap < 0.0}

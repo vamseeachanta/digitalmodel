@@ -1,1 +1,1 @@
-- Tug: `current_transverse_factor` gives ROM 3.1-99 Table 4.2 C_CT from water depth and draft, read from the p. 134 graph for depth/draft 1.2 to 7.0, with the reading uncertainty (#7718).
+- Tug (#7718) reports assumed ROM 3.1-99 Table 4.2 readings pending verification, including C_CT 1.06 at depth/draft 7.0 and 1.00 beyond it. Exact rows retain their uncertainties and the interval covers 1.00 from 5.8.

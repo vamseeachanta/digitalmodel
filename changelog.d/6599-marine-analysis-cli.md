@@ -1,0 +1,1 @@
+- The `marine_analysis` CLI now reports failed hydro and mooring extractions and failed phase 2 validation with a nonzero exit status (#6599).

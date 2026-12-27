@@ -17,6 +17,8 @@ Hand-checked values (arithmetic shown beside each assertion):
 from __future__ import annotations
 
 import math
+from collections import defaultdict
+from itertools import product
 
 import pytest
 
@@ -207,3 +209,161 @@ def test_maintenance_mode_block_reserve_takes_a_share():
 def test_single_unit_maintenance_refused():
     with pytest.raises(ValueError):
         critical_power_capacity_screen(100.0, "N", [500.0], maintenance_mode=True)
+
+
+def test_published_wscc9_outage_example():
+    """pwsyseng, revision 459d869f, lesson 18 §§1–3 (docs/examples/critical-power-outages.md)."""
+    ratings = [60_000] * 3 + [90_000] * 2 + [50_000] * 2
+    percentages = [4] * 3 + [5] * 2 + [7] * 2
+    rates = [p / 100 for p in percentages]
+    result = power_path_availability(ratings, rates, 310_000, n_plus_k=2)
+    table = result["capacity_outage_table"]
+
+    # Independent integer weights for all 128 patterns, denominator 100**7.
+    weights = defaultdict(int)
+    for down in product((False, True), repeat=7):
+        outage = sum(c for c, d in zip(ratings, down) if d)
+        weights[outage] += math.prod(p if d else 100 - p for p, d in zip(percentages, down))
+    assert len(table) == len(weights) == 33
+    for row, out in zip(table, sorted(weights)):
+        tail = sum(w for c, w in weights.items() if c >= out)
+        assert row["capacity_out"] == out
+        assert row["probability"] == pytest.approx(weights[out] / 100**7, rel=1e-13, abs=0)
+        assert row["cumulative_probability"] == pytest.approx(tail / 100**7, rel=1e-13, abs=0)
+
+    # Published to 0.1 percentage point, cells 18_adequacy-004 and -008.
+    assert round(100 * table[0]["probability"], 1) == 69.1
+    at_150 = next(row for row in table if row["capacity_out"] == 150_000)
+    assert round(100 * at_150["cumulative_probability"], 1) == 1.5
+    # At 150 MW out, 460 - 150 = 310 MW exactly carries the load.
+    assert result["loss_of_load_probability"] == pytest.approx(0.005883746176, abs=1e-14)
+    assert result["availability"] == pytest.approx(0.994116253824, abs=1e-14)
+    assert result["meets_n_plus_k"] is False  # two 90 MW losses leave 280 MW
+    assert result["review"] == []
+    assert any("assumed" in ref and "493" in ref for ref in result["references"])
+    above = power_path_availability(ratings, rates, 310_001)
+    assert above["loss_of_load_probability"] == pytest.approx(0.014970593152, abs=1e-14)
+
+
+@pytest.mark.parametrize("rating", [490.0, 700 * 0.7])
+def test_derated_units_carry_exact_load_after_one_outage(rating):
+    # Two 700 kW units at 70% carry 980 kW. As in the MCP hand check
+    # (mcp_ported_functions.yaml), loss requires two or three independent outages.
+    result = power_path_availability([rating] * 3, [0.02] * 3, 980, n_plus_k=1)
+    assert result["units_required_n"] == 2
+    assert result["meets_n_plus_k"] is True
+    # 3 * 0.02**2 * 0.98 + 0.02**3
+    assert result["loss_of_load_probability"] == pytest.approx(0.001184, rel=1e-13)
+
+
+def test_derated_load_boundary():
+    # The adjacent loads on either side of 980 kW must preserve the ordering.
+    ratings = [700 * 0.7] * 3
+    below = power_path_availability(ratings, [0.02] * 3, math.nextafter(980, 0.0), 1)
+    above = power_path_availability(ratings, [0.02] * 3, math.nextafter(980, math.inf), 1)
+    assert below["units_required_n"] == 2
+    assert above["units_required_n"] == 3
+    assert below["loss_of_load_probability"] < above["loss_of_load_probability"]
+
+
+def test_derated_units_beyond_one_float_step_are_short():
+    rating = math.nextafter(700 * 0.7, 0.0)
+    result = power_path_availability([rating] * 3, [0.02] * 3, 980, n_plus_k=1)
+    assert result["units_required_n"] == 3
+    assert result["meets_n_plus_k"] is False
+    # Any outage loses load, P = 1 - 0.98**3.
+    assert result["loss_of_load_probability"] == pytest.approx(0.058808, rel=1e-13)
+
+
+def test_small_deficits_are_failures():
+    load = math.nextafter(1.0, math.inf)
+    result = power_path_availability([1, 1], [0.1, 0.2], load, 1)
+    # Either unit out now loses load, P = 1 - 0.9 * 0.8.
+    assert result["loss_of_load_probability"] == pytest.approx(0.28)
+    assert result["meets_n_plus_k"] is False
+    screen = critical_power_capacity_screen(load, "2N", [1, 2])
+    # Decimal input 1.0000000000000002 kW minus the surviving 1 kW.
+    assert screen["worst_single_failure"]["shortfall_kw"] == 2e-16
+    assert not screen["concurrently_maintainable"]
+    assert not screen["fault_tolerant"]
+
+
+def test_distinct_outages_and_rare_tail():
+    # Two different ratings once rounded to the same outage. Only the larger
+    # unit carries the load. Its outage alone determines LOLP.
+    r = power_path_availability([1, 1.0000000004], [0.1, 0.2], 1.0000000002)
+    assert len(r["capacity_outage_table"]) == 4
+    assert r["loss_of_load_probability"] == pytest.approx(0.2)
+    rare = capacity_outage_table([1] * 10, [0.01] * 10)
+    assert rare[-1]["cumulative_probability"] == pytest.approx(1e-20, rel=1e-13, abs=0)
+
+
+def test_permanently_out_unit_cannot_supply_reserve():
+    result = power_path_availability([1, 1], [0, 1], 1, 1)
+    assert result["availability"] == 1
+    assert not result["meets_n_plus_k"]
+    assert power_path_availability([0.1, 0.2], [0, 0], 0.3)["availability"] == 1
+
+
+def test_unequal_parallel_modules_cannot_cover_declared_reserve():
+    # The largest two modules removed together leave only 100 kW. A single
+    # loss leaves at least 300 kW, so the separate maintenance check holds.
+    result = critical_power_capacity_screen(250, "N+2", [500, 200, 100])
+    assert result["concurrently_maintainable"]
+    assert any("N+2 fails" in w and "150 kW" in w for w in result["warnings"])
+
+
+def test_maintenance_tie_exposes_weaker_survivor():
+    # Both further losses leave zero, but taking B out first leaves 800 - 700 kW short.
+    result = critical_power_capacity_screen(800, "2N", [700, 900], maintenance_mode=True)
+    assert result["maintenance_unit"] == "path B"
+    assert result["normal_shortfall_kw"] == 100
+    assert result["worst_single_failure"]["shortfall_kw"] == 800
+    assert not result["fault_tolerant"]
+
+
+def test_no_serviceable_unit_fails_even_at_tiny_load():
+    result = power_path_availability([1], [1], 1e-12, 0)
+    assert result["units_required_n"] is None
+    assert result["meets_n_plus_k"] is False
+    assert result["loss_of_load_probability"] == 1
+    assert result["availability"] == 0
+    assert result["loss_of_load_h_per_yr"] == 8760
+
+
+@pytest.mark.parametrize("bad", [None, True, "1", math.nan, math.inf, -1])
+def test_refuse_invalid_numbers(bad):
+    with pytest.raises(ValueError, match="unit_ratings"):
+        capacity_outage_table([bad], [0.1])
+    with pytest.raises(ValueError, match="forced_outage_rates"):
+        capacity_outage_table([1], [bad])
+    with pytest.raises(ValueError, match="load_kw"):
+        power_path_availability([1], [0.1], bad)
+    with pytest.raises(ValueError, match="n_plus_k"):
+        power_path_availability([1], [0.1], 1, bad)
+    with pytest.raises(ValueError, match="derating"):
+        critical_power_capacity_screen(1, "N", [1], bad)
+    with pytest.raises(ValueError, match="path_ratings_kw"):
+        critical_power_capacity_screen(1, "N", [bad])
+
+
+@pytest.mark.parametrize("bad", [None, True, "1", b"1", {1: 1}])
+def test_refuse_invalid_sequences(bad):
+    with pytest.raises(ValueError, match="unit_ratings"):
+        capacity_outage_table(bad, [0])
+    with pytest.raises(ValueError, match="forced_outage_rates"):
+        capacity_outage_table([1], bad)
+
+
+def test_refuse_bad_controls_and_overflow():
+    for bad in (None, "false", 1, math.nan):
+        with pytest.raises(ValueError, match="maintenance_mode"):
+            critical_power_capacity_screen(1, "2N", [1, 1], maintenance_mode=bad)
+    with pytest.raises(ValueError, match="topology"):
+        critical_power_capacity_screen(1, "N+0", [1])
+    with pytest.raises(ValueError, match="n_plus_k"):
+        power_path_availability([1], [0], 1, 0.5)
+    with pytest.raises(ValueError, match="unit_ratings"):
+        power_path_availability([1e308, 1e308], [0, 0], 1)
+    with pytest.raises(ValueError, match="unit_ratings"):
+        capacity_outage_table([1e20, 1], [0.5, 0.5])

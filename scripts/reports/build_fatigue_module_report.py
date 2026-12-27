@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="ac9f266d02fc062c277bdf5b0c34a238070bc4f2",
+    reviewed_revision="3767fcee67107e457e5978ce000e01cda5446af6",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -47,12 +47,30 @@ SPEC = kit.ReportSpec(
               "main; revision C named 616f15e, a branch commit the squash merge left "
               "out of main (#7529). Both commits hold the same bound source bytes. "
               "No result changed."},
-             {"revision": "E", "date": "2026-12-25", "change":
+             {"revision": "E", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to 8accf24 (#5433 D6): "
+              "SNDataFitting.fit_power_law no longer sets a fatigue limit from the "
+              "10th-percentile test stress and refuses bad entries; the inventory "
+              "line numbers after it move by 11. No result changed."},
+             {"revision": "F", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to 16d3b96 (#5433 D6). "
+              "SNDataFitting.fit_power_law rejects ambiguous columns, flat or rising "
+              "fits and unrepresentable lives. Later inventory entries move another "
+              "17 lines. No report result changed."},
+             {"revision": "G", "date": "2026-12-26", "change":
+              "Reviewed source revision moved to 3dc40ba (#4275 item U3). "
+              "Response PSD calculations interpolate array power gains from the input "
+              "grid and reject duplicate input frequencies, invalid transfer function "
+              "values and nonfinite results. No report result changed."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
+              "It holds the source files for revision G. All calculated results are unchanged."},
+             {"revision": "I", "date": "2026-12-25", "change":
               "PowerLawSNCurve and BilinearSNCurve get_allowable_cycles refuse a NaN, "
               "infinite, negative or non-numeric stress range (#6564 item 5); a NaN "
               "range gave infinite life or 0 cycles before. Reviewed source revision "
               "moved to the fix commit 56b78f4. No result changed."},
-             {"revision": "F", "date": "2026-12-26", "change":
+             {"revision": "J", "date": "2026-12-26", "change":
               "Reviewed source revision ac9f266 (#6564) rejects byte buffers and "
               "nested masked ranges. Extreme stresses retain representable lives "
               "or raise ValueError when the range or life cannot be represented. "

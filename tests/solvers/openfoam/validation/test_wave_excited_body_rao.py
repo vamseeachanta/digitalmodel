@@ -97,6 +97,29 @@ def test_group_velocity_matches_deep_and_shallow_limits() -> None:
     assert group_velocity(T, 100.0) == pytest.approx(0.5 * c_deep, rel=0.05)
 
 
+def test_group_velocity_finite_depth_and_shallow_limit() -> None:
+    """kh ~ 821 above takes the deep-water shortcut n = 1/2, so the finite-depth
+    branch was never run. Linear theory (USACE Coastal Engineering Manual,
+    EM 1110-2-1100 Part II-1): c_g = n c with n = (1 + 2kh / sinh 2kh) / 2.
+
+    Hand values for T = 1.0 s, h = 0.4 m, g = 9.81 m/s^2: Newton on
+    omega^2 = g k tanh(kh) gives k = 4.29257 1/m, kh = 1.71703, c = omega/k =
+    1.46373 m/s, n = 0.61088, c_g = 0.89417 m/s. In shallow water c_g -> sqrt(g h)
+    = 1.98091 m/s; at T = 20 s, h = 0.4 m (kh = 0.063) c_g is 0.2 % below that.
+    """
+    omega, g, h = 2 * math.pi / 1.0, 9.81, 0.4
+    k = omega**2 / g
+    for _ in range(50):
+        k -= (g * k * math.tanh(k * h) - omega**2) / (
+            g * math.tanh(k * h) + g * k * h / math.cosh(k * h) ** 2
+        )
+    n = 0.5 * (1 + 2 * k * h / math.sinh(2 * k * h))
+    assert k == pytest.approx(4.29257, rel=1e-5)
+    assert group_velocity(1.0, h) == pytest.approx(n * omega / k, rel=1e-9)
+    assert group_velocity(1.0, h) == pytest.approx(0.89417, rel=1e-5)
+    assert group_velocity(20.0, h) == pytest.approx(math.sqrt(g * h), rel=3e-3)
+
+
 def test_sweep_config_keeps_geometry_and_face_alignment() -> None:
     for T in SWEEP_PERIODS:
         cfg = build_sweep_config(T)

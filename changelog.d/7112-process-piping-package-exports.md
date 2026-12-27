@@ -1,0 +1,1 @@
+- `digitalmodel.process_piping` exports all nine names from `pipe_flexibility`. The screen rejects invalid pressure factors, Boolean inputs and results outside the normal floating-point range (#7112).

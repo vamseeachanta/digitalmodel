@@ -8,7 +8,8 @@ Delivered modules:
 - ``tree_catalog``: source-bearing registry for single/dual-bore, HXT/VXT trees.
 - ``pressure_control``: liquid Cv, ideal trim, series losses, choking
   differential without or with attached fittings (supplied FL, or FLP and Fp),
-  the FF equation from vapour and critical pressure, and the choking screen.
+  the FF equation from vapour and critical pressure, Fp and FLP from fitting
+  K values (reducer and Bernoulli coefficients), and the choking screen.
 - ``flow_capacity``: caller-coefficient velocity limits and separate-port handoff.
 
 No seeded public equipment catalogue or verified clause-level citation basis
@@ -39,10 +40,14 @@ from digitalmodel.subsea.trees.flow_capacity import (
 )
 from digitalmodel.subsea.trees.pressure_control import (
     ChokeFlow,
+    bernoulli_coefficient,
+    combined_recovery_factor,
     liquid_choke_flow,
     liquid_critical_drop,
     liquid_critical_drop_with_fittings,
     liquid_critical_pressure_ratio,
+    piping_geometry_factor,
+    reducer_resistance_coefficient,
     series_pressure_drop,
     trim_cv,
     valve_pressure_drop,
@@ -54,6 +59,8 @@ __all__ = [
     "BoreCapacity", "FlowHandoff", "bore_capacity", "flow_handoff",
     "ChokeFlow", "liquid_choke_flow", "liquid_critical_drop",
     "liquid_critical_drop_with_fittings", "liquid_critical_pressure_ratio",
+    "reducer_resistance_coefficient", "bernoulli_coefficient",
+    "piping_geometry_factor", "combined_recovery_factor",
     "series_pressure_drop", "trim_cv",
     "valve_pressure_drop", "TreeCatalog", "TreeEntry",
 ]

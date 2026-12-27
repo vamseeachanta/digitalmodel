@@ -6,8 +6,10 @@ evaluated with synthetic inputs. The workbook converts degrees with
 every intermediate is pinned to 1e-6.
 """
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.production_engineering.gas_well_bhp import (
@@ -89,3 +91,71 @@ def test_invalid_inputs(bad):
     for fn in (gas_bhp_average_tz, gas_bhp_cullender_smith):
         with pytest.raises(ValueError):
             fn(**inp)
+
+
+# Issue #8753 regressions.
+CASE1 = INPUTS[0]
+
+
+def test_cullender_smith_refuses_negative_wellhead_z():
+    # sg 1.2: Tpc = 540 degR, Tpr(hf) = 497/540 = 0.920370 passes, but z(800 psia) < 0
+    # and the old bisection converged on the pole I_mf = -I_hf.
+    with pytest.raises(ValueError, match="not positive"):
+        gas_bhp_cullender_smith(**dict(CASE1, sg=1.2, T_hf=37, p_hf=800))
+
+
+def test_average_tz_keeps_friction_near_horizontal():
+    # s ~ 1e-16: exp(s) - 1 rounds to 0, expm1(s) does not.
+    r = gas_bhp_average_tz(**dict(CASE1, theta=89.99999999999999))
+    assert r.p_wf_psia == pytest.approx(1064.586654, rel=1e-8)
+    # horizontal limit p^2 = p_hf^2 + 6.67e-4 (0.0375 sg L/(T z)) f q_M^2 z^2 T^2/d^5
+    T, z = r.T_avg_R, r.z_avg
+    lim = math.sqrt(1000.0 ** 2 + 6.67e-4 * (0.0375 * 0.65 * 8000 / (T * z)) * r.f_moody
+                    * 3000.0 ** 2 * z * z * T * T / 2.441 ** 5)
+    assert r.p_wf_psia == pytest.approx(lim, rel=1e-9)
+    cs = gas_bhp_cullender_smith(**dict(CASE1, theta=89.99999999999999))
+    assert cs.p_wf_psia == pytest.approx(r.p_wf_psia, rel=1e-3)
+
+
+@pytest.mark.parametrize("fn", [gas_bhp_average_tz, gas_bhp_cullender_smith])
+def test_tpr_refusal_names_colder_end(fn):
+    # Tpr at the bottom = 480/540 = 0.8889
+    with pytest.raises(ValueError, match=r"T_wf = 20\.0 degF Tpr = 0\.8889"):
+        fn(**dict(CASE1, sg=1.2, T_wf=20))
+    with pytest.raises(ValueError, match=r"T_hf = 20\.0 degF"):
+        fn(**dict(CASE1, sg=1.2, T_hf=20, T_wf=200))
+
+
+@pytest.mark.parametrize("fn", [gas_bhp_average_tz, gas_bhp_cullender_smith])
+def test_tpr_on_limit_is_refused(fn):
+    # 0.92 * 540 = 496.8 degR -> 36.8 degF, built from decimals as a caller would
+    with pytest.raises(ValueError, match="Tpr"):
+        fn(**dict(CASE1, sg=1.2, T_hf=36.8, T_wf=36.8 + 0.1 * 3))
+    fn(**dict(CASE1, sg=1.2, T_hf=60, T_wf=80, p_hf=200))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [dict(sg=True), dict(q=np.bool_(True)), dict(theta=None), dict(T_wf=1j),
+     dict(L="8000"), dict(p_hf=np.ma.masked), dict(degrees_per_radian=0.0),
+     dict(degrees_per_radian=math.nan), dict(T_hf=datetime.timedelta(1))],
+)
+def test_refuses_non_real_inputs(bad):
+    for fn in (gas_bhp_average_tz, gas_bhp_cullender_smith):
+        with pytest.raises((TypeError, ValueError)):
+            fn(**dict(CASE1, **bad))
+
+
+def test_numpy_integer_inputs_match_float():
+    ints = dict(CASE1, L=np.int32(8000), theta=np.int64(0), p_hf=np.int32(1000))
+    assert gas_bhp_average_tz(**ints).p_wf_psia == gas_bhp_average_tz(**CASE1).p_wf_psia
+    assert (gas_bhp_cullender_smith(**ints).p_wf_psia
+            == gas_bhp_cullender_smith(**CASE1).p_wf_psia)
+
+
+def test_average_tz_refuses_vanishing_mean_z_instead_of_overflow():
+    # Bisection reaches z -> 0+, where e^s overflowed (OverflowError) on the old code.
+    inp = dict(sg=1.238429, d=3.893384, e_d=0.000392, L=19735.95521, theta=78.903169,
+               p_hf=144.834818, T_hf=60.528663, T_wf=52.395236, q=28.818591)
+    with pytest.raises(ValueError, match="mean pressure"):
+        gas_bhp_average_tz(**inp)

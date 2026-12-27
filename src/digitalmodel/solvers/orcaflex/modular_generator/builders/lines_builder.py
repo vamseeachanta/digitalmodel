@@ -556,7 +556,7 @@ class LinesBuilder(BaseBuilder):
         suspended = math.sqrt(hanging_height**2 + 2 * a * hanging_height)
         suspended_span = a * math.acosh(1 + hanging_height / a)
         length = sum(segment.length for segment in pipe.segments)
-        if arc + suspended >= length:
+        if level + arc + suspended >= length:
             raise ValueError("S-lay seed requires a positive grounded remainder")
         span = radius * math.sin(arc / radius) + suspended_span + length - arc - suspended
         # Round toward shorter spans so numerical roundoff cannot imply extension.

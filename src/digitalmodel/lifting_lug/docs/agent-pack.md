@@ -24,6 +24,7 @@ criteria and applicability remain NOT_EVALUATED.
 | 5 | 2026-12-22 | #5743 review 3: api17d_checks no longer takes factor overrides, so the published Annex G limits cannot be weakened under that name; basis is API Spec 17D 3rd ed. (Oct 2021) with Addendum 1 (Dec 2022). |
 | 6 | 2026-12-24 | #6865: lug_checks counts each cheek plate over its own radius in the net-tension and tear-out area; inputs are checked with common.validate. |
 | 7 | 2026-12-24 | #6503 follow-up: the code checks refuse numpy.timedelta64 (NumPy registers it as an integer); the code_checks.py locators, stale since #6577, are recomputed. No factor or limit changes. |
+| 8 | 2026-12-25 | #7174 (part): add padeye_design_space, five mechanisms on one AISC ASD (1989, assumed) basis and a sample set in which each mechanism governs one design. |
 
 ## 1. Purpose and scope
 
@@ -61,6 +62,7 @@ rows show getter signatures; access those members as attributes.
 | `CheckResult` | `name: str; demand_mpa: float \| None; allowable_mpa: float \| None; utilization: float \| None; status: Status; method_source: str; allowable_source: str; reason: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L129-L139] |
 | `PadeyeAssessment` | `plate: PlateGeometry; load: SlingLoad; allowables: PadeyeAllowables; weld: DirectWeld \| None; design_load_kn: float; checks: tuple[CheckResult, ...]; qualification_checks: tuple[CheckResult, ...]; required_weld_throat_mm: float \| None; screening_status: Status; status: Status` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/assessment.py:L143-L155] |
 | `assess_padeye` | `assess_padeye(plate: PlateGeometry, load: SlingLoad, allowables: PadeyeAllowables, weld: DirectWeld \| None=None)` | PadeyeAssessment | [src/digitalmodel/lifting_lug/assessment.py:L186-L248] |
+| `abs_lifting_appliance_allowables` | `abs_lifting_appliance_allowables(yield_mpa: float, tensile_mpa: float, crane_class: str)` | PadeyeAllowables: ABS Guide for Certification of Lifting Appliances (2007, Aug 2014; superseded 1 July 2016) 2-2/5.5 and 2-2/Table 1 plate allowables; weld left None. | [src/digitalmodel/lifting_lug/abs_lifting_allowables.py:L60-L106] |
 | `PlateDemands` | `pin_bearing: float; net_tension: float; shear_tearout: float` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/mechanics.py:L22-L27] |
 | `plate_demands_mpa` | `plate_demands_mpa(load_kn: float, thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, width_mm: float, centre_to_loaded_edge_mm: float)` | PlateDemands | [src/digitalmodel/lifting_lug/mechanics.py:L30-L73] |
 | `render_report` | `render_report(result: PadeyeAssessment)` | HTML string; no file write. | [src/digitalmodel/lifting_lug/report.py:L18-L161] |
@@ -124,6 +126,9 @@ rows show getter signatures; access those members as attributes.
 | `api17d_weld_stresses` | `api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: float, length: float, thickness: float, height: float, *, static_sling_load_n: float, side_load_fraction: float=0.05, throat_factor: float=0.707)` | Api17dWeldStresses: Stresses on the two-sided base weld group (length `L`, thickness `t`). | [src/digitalmodel/lifting_lug/padeye_checks.py:L443-L489] |
 | `api17d_checks` | `api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses)` | dict[str, bool]: Pass/fail of the API 17D (2021) Annex G tear-out and weld stress limits. | [src/digitalmodel/lifting_lug/padeye_checks.py:L498-L523] |
 | `api17d_workbook_policy_checks` | `api17d_workbook_policy_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *, reusable: bool, reusable_factor: float=0.85, shear_sf: float=1.44, shear_yield_ratio: float=1.0 / math.sqrt(3.0), tension_sf: float=1.67, bending_sf: float=1.52)` | dict[str, bool]: The source workbook's acceptance policy, kept apart from the code check. | [src/digitalmodel/lifting_lug/padeye_checks.py:L526-L554] |
+| `PadeyeDesign` | `name: str; pin_diameter_mm; hole_diameter_mm; plate_thickness_mm; edge_distance_mm; width_mm; base_length_mm; hole_height_mm; cheek_thickness_mm=0.0; cheek_radius_mm=0.0; weld_leg_mm=0.0` | Dataclass record; mm. | [src/digitalmodel/lifting_lug/padeye_design_space.py:L45-L58] |
+| `mechanism_utilisations` | `mechanism_utilisations(design: PadeyeDesign, design_load_kn: float, yield_mpa: float, electrode_mpa: float, *, side_fraction: float=0.05)` | dict: AISC ASD (1989, assumed) utilisation of bearing, tear_out, net_tension, cheek_weld (None without cheeks) and out_of_plane, plus the governing name, chosen at 1 N so it is the same at every load. | [src/digitalmodel/lifting_lug/padeye_design_space.py:L90-L134] |
+| `governing_table` | `governing_table(designs, design_load_kn: float, yield_mpa: float, electrode_mpa: float, *, side_fraction: float=0.05)` | list[dict]: one row per named design in a nonempty iterable with each utilisation and the governing mechanism. | [src/digitalmodel/lifting_lug/padeye_design_space.py:L150-L160] |
 
 Table 1. Public definitions, including methods and properties.
 

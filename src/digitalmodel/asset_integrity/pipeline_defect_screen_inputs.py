@@ -1,5 +1,7 @@
 """Input validation for the pipeline defect screen (inches/psi)."""
 
+from collections.abc import Mapping
+
 import numpy as np
 
 
@@ -14,13 +16,23 @@ def _positive_value(inputs, key):
 def _measurement_array(inputs, key):
     if key not in inputs:
         raise ValueError(f"Missing measurement field: {key}")
-    array = np.asarray(inputs[key])
-    if not np.issubdtype(array.dtype, np.number):
-        raise ValueError(f"{key} requires numerical measurements")
+    values = inputs[key]
+    if np.ma.is_masked(values):
+        raise ValueError(f"{key} contains masked measurements")
+    # NumPy promotes booleans in mixed sequences to 0 or 1 before dtype checks.
+    if not isinstance(values, np.ndarray) and any(
+        isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat
+    ):
+        raise ValueError(f"{key} contains boolean measurements")
+    array = np.asarray(values)
+    if array.dtype.kind not in "iuf":
+        raise ValueError(f"{key} requires real numerical measurements")
     return array.astype(float)
 
 
 def validate(inputs):
+    if not isinstance(inputs, Mapping):
+        raise ValueError("inputs must be a mapping")
     if not isinstance(inputs.get("length_confirmed", False), bool):
         raise ValueError("length_confirmed must be a boolean")
     keys = (

@@ -119,6 +119,13 @@ def api570_corrosion_rates(
 
     long_term = (initial_mm - current_mm) / years_since_initial
     short_term = (previous_mm - current_mm) / years_since_previous
+    return _governing_rates(long_term, short_term)
+
+
+def _governing_rates(long_term: float, short_term: float) -> CorrosionRates:
+    """Apply the same rate selection and wall-gain rule to dated and elapsed inputs."""
+    long_term = _v.finite("long-term rate", long_term)
+    short_term = _v.finite("short-term rate", short_term)
     notes: list[str] = []
     for label, rate in (("long-term", long_term), ("short-term", short_term)):
         if rate < 0.0:
@@ -164,7 +171,7 @@ def plan_inspection(
     previous_mm = None if previous_mm is None else _v.real("previous_mm", previous_mm)
     years_between = None if years_between is None else _v.real("years_between", years_between)
     if required_remaining_life_years is not None:
-        required_remaining_life_years = _v.real(
+        required_remaining_life_years = _v.non_negative(
             "required_remaining_life_years", required_remaining_life_years
         )
     initial_mm = None if initial_mm is None else _v.real("initial_mm", initial_mm)
@@ -174,11 +181,8 @@ def plan_inspection(
         raise ValueError("current_mm and required_mm must be finite and positive")
     if not math.isfinite(code_max_interval_years) or code_max_interval_years <= 0.0:
         raise ValueError("code_max_interval_years must be finite and positive")
-    if (
-        required_remaining_life_years is not None
-        and not math.isfinite(required_remaining_life_years)
-    ):
-        raise ValueError("required_remaining_life_years must be finite")
+    if corrosion_rate is not None and (previous_mm is not None or years_between is not None):
+        raise ValueError("supply corrosion_rate or previous_mm and years_between, not both")
 
     rate_notes: list[str] = []
     unresolved_gain = False
@@ -203,8 +207,22 @@ def plan_inspection(
     if corrosion_rate is not None and (not math.isfinite(corrosion_rate) or corrosion_rate < 0.0):
         raise ValueError("corrosion_rate must be finite and non-negative (metal loss)")
 
-    notes: list[str] = list(rate_notes)
-    allowance_remaining = current_mm - required_mm
+    return _plan_from_margin(
+        current_mm - required_mm, code_max_interval_years, corrosion_rate,
+        required_remaining_life_years, rate_notes, unresolved_gain,
+    )
+
+
+def _plan_from_margin(
+    allowance_remaining: float,
+    code_max_interval_years: float,
+    corrosion_rate: float | None,
+    required_remaining_life_years: float | None,
+    rate_notes: list[str],
+    unresolved_gain: bool,
+) -> InspectionPlan:
+    """Apply the inspection rules to a validated margin and rate history."""
+    notes = list(rate_notes)
 
     if allowance_remaining <= 0.0:
         # Already at or below the minimum required thickness.
@@ -281,10 +299,17 @@ def plan_inspection(
 
 
 def router(cfg: dict) -> dict:
-    settings = cfg.get("inspection_planning") or {}
-    thickness = settings["thickness"]
+    settings = cfg.get("inspection_planning") if isinstance(cfg, dict) else None
+    if not isinstance(settings, dict):
+        raise ValueError("inspection_planning must be a mapping")
+    thickness = settings.get("thickness")
+    if not isinstance(thickness, dict) or not {"current_mm", "required_mm"} <= thickness.keys():
+        raise ValueError("thickness requires current_mm and required_mm")
     corrosion = settings.get("corrosion", {})
     design = settings.get("design", {})
+    for name, section in (("corrosion", corrosion), ("design", design)):
+        if not isinstance(section, dict):
+            raise ValueError(f"{name} must be a mapping")
 
     # Values go to the planner as given: its scalar checks reject a YAML
     # boolean, which float() here would turn into 1.0 or 0.0.

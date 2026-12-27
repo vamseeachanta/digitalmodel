@@ -1,0 +1,1 @@
+- Wave scatter, NDBC 44025 New York Bight (#7312): row `ndbc-44025-2015-2022` in `data/wave_scatter` counts 68,460 of 70,128 hours with Hs and Tp from the NDBC historical stdmet files 2015-2022 (station page 40.258 N 73.175 W, 40.2 m), with an MWD direction table; the new region `us_east_ny_bight_44025` references it. Wind, currents and extremes at the buoy are not established.

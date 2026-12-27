@@ -60,20 +60,21 @@ def test_citation_is_bibliographic_with_the_official_record(catalogue):
     assert "not checked against an API copy" in source["note"]
 
 
-# Point 3: limits from the transcription are marked assumed in data and output.
-def test_applicability_limits_are_marked_assumed(catalogue):
+# Point 3: the limits carry their status in data and output. Since the
+# 2026-12-26 re-read (#7308) the depth and latitude limits are re-read; what
+# remains unchecked stays marked assumed.
+def test_applicability_limits_carry_their_status(catalogue):
     for rid in GOM:
         region = catalogue.regions[rid]
-        assert region["applicability_status"].startswith(
-            "assumed (from the 2026-06-18 transcription, not re-read)")
+        assert region["applicability_status"].startswith("re-read 2026-12-26")
         assert "26N" in region["applicability_status"]
-        assert "assumed" in region["label"]
-        assert "assumed" in region["not_established"]
+        assert "assumed (from the 2026-06-18 transcription, not re-read)" in (
+            region["applicability_status"])
     (case,) = expand_metocean_cases(["gom_west"], return_periods_years=[100],
                                     water_depths_m=[500.0], catalogue=catalogue)
     reason = case["environment"]["wave"]["hs_m"]["reason"]
     assert "1000 m" in reason
-    assert "assumed (from the 2026-06-18 transcription, not re-read)" in reason
+    assert "re-read 2026-12-26" in reason
 
 
 # Point 4: ids never collide; duplicate selections are refused.
@@ -207,9 +208,9 @@ def test_rp_2sk_longitude_clause_is_inside_the_assumed_list(catalogue):
     prefix = "assumed (from the 2026-06-18 transcription, not re-read): "
     for rid in GOM:
         status = catalogue.regions[rid]["applicability_status"]
-        assumed_list = status[len(prefix):]
+        assumed_list = status[status.index(prefix) + len(prefix):]
         assert ";" not in assumed_list
-        assert "and agreement of the longitude bounds with API RP 2SK" in assumed_list
+        assert "agreement of the longitude bounds with API RP 2SK" in assumed_list
         assert "bounds agree with" not in status
     (case,) = expand_metocean_cases(["gom_west"], return_periods_years=[100],
                                     water_depths_m=[500.0], catalogue=catalogue)

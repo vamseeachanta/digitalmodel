@@ -12,6 +12,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +74,7 @@ def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
 
     def wrong(scratch):
         data = copy.deepcopy(original(scratch))
-        data["combined_utilization"] = -0.3286
+        data["combined_utilization"] = 0.3286  # Plausible positive value, still wrong.
         return data
 
     monkeypatch.setattr(module, "calculate", wrong)
@@ -132,14 +133,209 @@ def test_misrounded_hand_step_fails_the_step_check():
         hand_steps(page.replace("= 0.91065.", "= 0.91064."))
 
 
-def test_page_describes_both_combined_routes_6740():
-    """#6740: the page bound to capacity.py names both of its code references."""
+def _f3_text():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    text = "".join(builder().sections(data))
+    start = text.index("<p>F3 (open).")
+    return text[start:text.index("<p>F4 (", start)]
+
+
+def test_f3_quotes_match_the_documentation_in_source():
+    """Every “quoted” documentation text in the F3 paragraph is in the source today."""
+    import re
+
+    sources = "".join(
+        (ROOT / "src/digitalmodel/structural/structural_analysis" / name).read_text(encoding="utf-8")
+        for name in ("buckling.py", "cli.py", "README.md")
+    )
+    quotes = re.findall(r"“([^”]+)”", _f3_text())
+    assert quotes, "F3 paragraph quotes no documentation text"
+    for quote in quotes:
+        assert quote in sources, quote
+
+
+def test_f3_claims_match_the_plate_check():
+    """F3: sigma_y does not move the utilization or passes; it is listed as not evaluated."""
+    from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355, PlateGeometry
+
+    analyzer = PlateBucklingAnalyzer(STEEL_S355)
+    plate = PlateGeometry(2400.0, 800.0, 12.0)
+    base = analyzer.check_plate_buckling(plate, 100.0, 0.0, 30.0, 1.15)
+    for sigma_y in (150.0, -50.0, np.int32(150), np.float32(150.0)):
+        res = analyzer.check_plate_buckling(plate, 100.0, sigma_y, 30.0, 1.15)
+        assert res.utilization == base.utilization
+        assert tuple(res.not_evaluated) == ("sigma_y",)
+        # The Python result still passes on sigma_x and tau alone (#6739).
+        assert res.passes is True and res.passes == base.passes
+    assert tuple(base.not_evaluated) == ()
+    paragraph = _f3_text()
+    assert "rather than as a pass" not in paragraph
+    assert "Only the CLI reports" in paragraph and "<code>passes</code>" in paragraph
+    assert "sigma_y_carried_by_girder=True" in paragraph and "ValueError" in paragraph
+    assert f"{base.utilization:.6f}" in paragraph
+    assert "not_evaluated" in paragraph and "NOT ESTABLISHED" in paragraph
+    assert "disagree" not in paragraph
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), 0, -1, 6739.0, float("nan"), None, "", "<script>"])
+def test_issue_link_refuses_non_issue_numbers(bad):
+    with pytest.raises(ValueError):
+        builder().kit_issue(bad)
+
+
+@pytest.mark.parametrize("number", [1, 10**100, np.int32(6739)])
+def test_issue_link_accepts_positive_integers(number):
+    assert builder().kit_issue(number) == (
+        f'<a href="https://github.com/vamseeachanta/digitalmodel/issues/{number}">#{number}</a>'
+    )
+
+
+def test_f3_panel_without_girder_flag_refuses_sigma_y():
+    """F3 says check_panel refuses a nonzero sigma_y without the girder flag."""
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355
+    from digitalmodel.structural.structural_analysis.panel_buckling import (
+        StiffenedPanelBucklingAnalyzer,
+        StiffenedPanelGeometry,
+        StiffenerGeometry,
+    )
+
+    stiffener = StiffenerGeometry(web_height=200.0, web_thickness=10.0,
+                                  flange_width=0.0, flange_thickness=0.0,
+                                  spacing=800.0, section_type="flatbar")
+    panel = StiffenedPanelGeometry(plate_length=2400.0, plate_thickness=12.0,
+                                   stiffener=stiffener)
+    analyzer = StiffenedPanelBucklingAnalyzer(STEEL_S355)
+    for sigma_y in (50.0, np.int32(50)):
+        with pytest.raises(ValueError):
+            analyzer.check_panel(panel, sigma_x=100.0, sigma_y=sigma_y, tau=30.0)
+    res = analyzer.check_panel(panel, sigma_x=100.0, sigma_y=50.0, tau=30.0,
+                               sigma_y_carried_by_girder=True)
+    assert "sigma_y" in tuple(res.not_evaluated)
+
+
+def test_f3_grillage_passes_depends_on_sigma_y():
+    """F3: sigma_y enters the grillage transverse-frame mode, so passes can flip."""
+    from digitalmodel.structural.structural_analysis.grillage_buckling import (
+        GrillageBucklingAnalyzer,
+        GrillageGeometry,
+    )
+    from digitalmodel.structural.structural_analysis.models import STEEL_S355
+    from digitalmodel.structural.structural_analysis.panel_buckling import StiffenerGeometry
+
+    longitudinal = StiffenerGeometry(web_height=250.0, web_thickness=12.0,
+                                     flange_width=100.0, flange_thickness=15.0,
+                                     spacing=800.0, section_type="tee")
+    transverse = StiffenerGeometry(web_height=150.0, web_thickness=8.0,
+                                   flange_width=0.0, flange_thickness=0.0,
+                                   spacing=2400.0, section_type="flatbar")
+    grillage = GrillageGeometry(7200.0, 4800.0, 12.0, longitudinal, transverse)
+    analyzer = GrillageBucklingAnalyzer(STEEL_S355)
+    base = analyzer.check_grillage(grillage, 60.0, sigma_y=0.0, tau=10.0)
+    assert base.passes is True and tuple(base.not_evaluated) == ()
+    # Transverse flat bar and plate: A = 30000 mm², I = 10153872 mm⁴.
+    # EN 1993-1-1 6.3.1.2 curve c, pinned over 4800 mm, gamma_M = 1.15.
+    lam = 4800 / math.pi * math.sqrt(FY * 30000 / (E * 10153872))
+    phi = (1 + 0.49 * (lam - 0.2) + lam**2) / 2
+    resistance = FY / (1.15 * (phi + math.sqrt(phi**2 - lam**2)))
+    for sigma_y in (50.0, np.int32(50)):
+        res = analyzer.check_grillage(grillage, 60.0, sigma_y=sigma_y, tau=10.0)
+        assert res.passes is False
+        assert res.utilization == pytest.approx(50 / resistance, **EXACT)
+        assert tuple(res.not_evaluated) == ("sigma_y",)
+        # The plate-field mode still ignores sigma_y.
+        assert res.plate_utilization == base.plate_utilization
+    with pytest.raises(ValueError):
+        analyzer.check_grillage(grillage, 60.0, sigma_y=float("nan"), tau=10.0)
+    paragraph = _f3_text()
+    assert "transverse-frame mode" in paragraph and "stiffener-tripping mode" in paragraph
+    assert "assess_panel_uniform_loss" in paragraph
+    # The grillage and panel passes are not described as sigma_x and tau alone.
+    for sentence in paragraph.split(". "):
+        if "from σ_x and τ alone" in sentence:
+            assert "grillage" not in sentence and "panel" not in sentence, sentence
+
+
+def test_page_describes_all_combined_routes_6740():
+    """#6740: the page bound to capacity.py names all three code references."""
     from digitalmodel.structural.structural_analysis.capacity import (
-        COMBINED_CURVE_REFERENCE, COMBINED_SCREEN_REFERENCE,
+        COMBINED_CURVE_REFERENCE, COMBINED_INTERACTION_REFERENCE, COMBINED_SCREEN_REFERENCE,
     )
     page = (REPORT / "index.html").read_text(encoding="utf-8")
-    for label in (COMBINED_SCREEN_REFERENCE, COMBINED_CURVE_REFERENCE):
+    for label in (COMBINED_SCREEN_REFERENCE, COMBINED_CURVE_REFERENCE,
+                  COMBINED_INTERACTION_REFERENCE):
         assert label in page, label
     assert "F4 (open)" not in page
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert any(c["revision"] == "C" and "#6740" in c["change"] for c in changes)
+
+
+def test_combined_inventory_and_axial_limit():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    inventory = page.split('<h2 id="s2">')[1].split('<h2 id="s3">')[0]
+    for option in ("buckling_curve_y", "buckling_curve_z", "interaction", "section",
+                   "C_my", "C_mz", "gamma_m0"):
+        assert option in inventory
+    assert "axial_buckling" in page
+
+
+def test_report_revision_matches_reviewed_sources():
+    module = builder()
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    try:
+        module.kit.check_reviewed_revision(module.SPEC, manifest)
+    except LookupError as exc:
+        pytest.skip(str(exc))  # The pinned commit is absent in a shallow checkout.
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, None, True, np.bool_(False), "1", "", [], 0, -1, 10**400])
+def test_sections_refuse_invalid_worked_results(bad):
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    with pytest.raises(ValueError, match="plate_utilization"):
+        builder().sections(dict(data, plate_utilization=bad))
+
+
+def test_sections_refuse_negative_combined_result():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    with pytest.raises(ValueError, match="combined_utilization"):
+        builder().sections(dict(data, combined_utilization=-0.3286))
+
+
+def test_sections_refuse_missing_results():
+    with pytest.raises(ValueError, match="von_mises_MPa"):
+        builder().sections({})
+
+
+def test_f4_axial_example_matches_current_routes():
+    """S355, equal Euler loads, EN 1993-1-1 6.3.1.2 curve b on both axes."""
+    from digitalmodel.structural.structural_analysis import MemberCapacityChecker, STEEL_S355
+
+    checker = MemberCapacityChecker(STEEL_S355)
+    args = (1.5e6, 0, 0, 6000, 5e5, 2e5, 3e6, 3e6)
+    screen = checker.check_combined_loading(*args)
+    assert screen.passes and screen.details["chi"] == 1
+    assert screen.utilization == pytest.approx(1500 / 2130, **EXACT)
+    lam = math.sqrt(2130 / 3000)
+    phi = (1 + 0.34 * (lam - 0.2) + lam**2) / 2
+    chi = 1 / (phi + math.sqrt(phi**2 - lam**2))
+    for route in (None, "annex_b"):
+        result = checker.check_combined_loading(
+            *args, buckling_curve_y="b", buckling_curve_z="b", interaction=route,
+        )
+        assert result.details["chi"] == pytest.approx(chi, **EXACT)
+        assert result.utilization == pytest.approx(1500 / (2130 * chi), **EXACT)
+        assert not result.passes
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    sections = builder().sections(data)
+    assert "F4 (closed on the annex_b route" in sections[7]
+    assert f"utilization {screen.utilization:.3f} (pass)" in sections[7]
+    assert f"λ̄ = {lam:.3f}, χ = {chi:.3f} and utilization {result.utilization:.3f} (fail)" in sections[7]
+    assert "should then gain" not in sections[8]
+
+
+def test_evidence_identifies_secondary_checks():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    evidence = builder().sections(data)[9]
+    assert "ANYbuckling" in evidence and "Metku" in evidence
+    assert "assumed" in evidence and "not established" in evidence
+    assert "“" not in evidence and "”" not in evidence

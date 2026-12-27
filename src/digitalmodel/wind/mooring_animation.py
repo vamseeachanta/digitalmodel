@@ -41,7 +41,7 @@ def animation_data(seed: int = 0, dt: float = 0.5) -> dict:
     speed, rows = averaging_trace(seed, dt)
     t0, t1 = ZOOM
     k0, k1 = int(round((t0 - PRE)/dt)), int(round(t1/dt))
-    return dict(dt=dt, u0=round(rows[0]["formula_m_s"], 6), t0=t0, t1=t1, pre=PRE, lo=LO, hi=HI,
+    return dict(seed=seed, dt=dt, u0=round(rows[0]["formula_m_s"], 6), t0=t0, t1=t1, pre=PRE, lo=LO, hi=HI,
                 speed=[round(float(v), DIGITS) for v in speed[k0:k1]],
                 periods=[dict(key=r["period"], seconds=r["seconds"], colour=PERIOD_COLOURS[r["period"]],
                               formula=round(r["formula_m_s"], 6), peak=round(r["record_m_s"], 6),
@@ -72,7 +72,7 @@ def final_peaks(data: dict) -> dict[str, tuple[float, float, float]]:
     """
     out = {}
     for p in data["periods"]:
-        if p["key"] in EVENTS:
+        if p["key"] in EVENTS and data["t0"] < p["end"] <= data["t1"]:
             run = _running(data, p["seconds"])
             best = max(range(len(run)), key=lambda i: (run[i][1], -i))
             end, value = run[best]
@@ -94,16 +94,13 @@ def svg(data: dict) -> str:
     sx, sy = _scale(t0, t1, A["left"], A["right"]), _scale(LO, HI, A["bottom"], A["top"])
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" id="wind-anim-svg" width="{WIDTH}" height="{HEIGHT}" '
            f'viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-labelledby="wind-anim-title wind-anim-desc">',
-           '<title id="wind-anim-title">Animation: the strongest gusts of the hour and their averaging periods, at 10 m</title>',
-           '<desc id="wind-anim-desc">The 500 s of the Figure 1 record that hold the largest 1 min, 30 s and 3 s means of '
-           'the hour draw themselves with the running 1 min and 30 s means. Each largest mean appears when the trace '
-           'reaches the end of its window. The hourly mean and the largest 10 min mean are fixed references. The right '
-           'panel divides each largest mean by the hourly mean and squares it to give the force ratio. The last frame '
-           'matches the zoom of Figure 1 and Table 1.</desc>',
+           '<title id="wind-anim-title">Wind record and largest means of the hour at 10 m</title>',
+           '<desc id="wind-anim-desc">The record and its running means appear over time. '
+           'Bars mark peak windows in view. The right panel compares full-hour peaks with the hourly mean.</desc>',
            '<rect width="100%" height="100%" fill="#fbfcfd"/>', _STYLE,
-           _text(15, 26, f"The strongest gusts of the hour: {t0:g} s to {t1:g} s of the Figure 1 record (m/s at 10 m)", "t"),
-           _text(15, 46, f"NPD (Froya) spectrum about the hourly mean of {u0:.3f} m/s, seed 0, 0.5 s steps. Simulated, "
-                 "not measured. The largest 1 min, 30 s and 3 s means of the whole hour all fall in this view.", "s")]
+           _text(15, 26, f"Wind record from {t0:g} s to {t1:g} s and largest means of the hour (m/s at 10 m)", "t"),
+           _text(15, 46, f"Simulated NPD (Froya) spectrum about the hourly mean of {u0:.3f} m/s, "
+                 f"seed {data['seed']}, {dt:g} s steps. The peak windows may fall outside this interval.", "s")]
     for u in range(20, 40, 5):
         out.append(f'<line x1="{A["left"]}" x2="{A["right"]}" y1="{sy(u):.1f}" y2="{sy(u):.1f}" stroke="{GRID}"/>')
         out.append(_text(A["left"]-8, sy(u)+4, f"{u}", "s", "end"))
@@ -135,6 +132,8 @@ def svg(data: dict) -> str:
     # Largest mean of the hour on each short period: shown once its window is complete.
     for key in EVENTS:
         p = by[key]
+        if not t0 < p["end"] <= t1:
+            continue
         y, x0, x1 = sy(p["peak"]), sx(p["start"]), sx(p["end"])
         c = p["colour"]
         out.append(f'<g class="wa-peak" data-key="{key}" data-end="{p["end"]:g}">'
@@ -180,8 +179,8 @@ def svg(data: dict) -> str:
                    + _text(C["left"]-8, y+26, f"{g:.2f} \u2192 {g*g:.2f}", "s", "end") +
                    f'<title>Largest {escape(key)} mean over the hourly mean: speed {g:.3f}, force {g*g:.3f}</title></g>')
     out.append(f'<text id="wa-now" x="{A["left"]}" y="{A["bottom"]+44}" class="b">'
-               'All three largest short means of the hour are marked.</text>')
-    out.append(_text(15, HEIGHT-46, "Pale: the record, 0.5 s samples. Solid: running 1 min mean; dashed: running 30 s mean, each "
+               'The right panel shows the largest means of the hour.</text>')
+    out.append(_text(15, HEIGHT-46, f"Pale: the record, {dt:g} s samples. Solid: running 1 min mean; dashed: running 30 s mean, each "
                      "drawn at the end of its window. Long dashes: hourly mean and largest 10 min mean.", "s"))
     out.append(_text(15, HEIGHT-30, "Thick bar: the window of the largest mean of the hour on that period, at its level. "
                      "Triangle at the right edge: conversion formula.", "s"))
@@ -232,7 +231,7 @@ clip.setAttribute('width',(x-L+2).toFixed(1));cursor.setAttribute('x1',x);cursor
 var said='Watch for the largest 1 min, 30 s and 3 s means of the hour.';
 ev.forEach(function(p){var on=t>=p.end;marks(p.key).forEach(function(m){m.classList.toggle('off',!on);});
 if(on)said='Largest '+p.key+' mean of the hour: '+p.peak.toFixed(2)+' m/s, '+p.start+' to '+p.end+' s.';});
-if(t>=t1)said='All three largest short means of the hour are marked.';
+if(t>=t1)said='The right panel shows the largest means of the hour.';
 nowt.textContent=said;scrub.value=t;out.textContent=Math.round(t)+' s';cur=t;}
 var cur=t1,playing=false,last=0,raf=0,rate=(t1-t0)/(DUR*1000);
 function stop(){playing=false;play.textContent='Play';play.setAttribute('aria-pressed','false');cancelAnimationFrame(raf);}

@@ -5,6 +5,7 @@
 
 import math
 import logging
+from dataclasses import replace
 from typing import Dict, List, Tuple
 
 from digitalmodel.structural.analysis.wall_thickness import (
@@ -27,6 +28,14 @@ class ApiStd2rdStrategy:
       SLS: F_d(int)=0.80, F_d(ext)=0.60
       ULS: F_d(int)=0.80, F_d(ext)=0.60
       ALS: F_d(int)=1.00, F_d(ext)=1.00
+
+    Pressure capacities (burst p_b and collapse p_c) are computed on the wall
+    after corrosion allowance, t_min = t_nom - t_corr (``geometry.t2``); yield
+    tension T_y and the moment capacity stay on the nominal wall. This follows
+    the public Orcina description of its code check for this standard
+    (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Codechecks,APISTD2RD.htm,
+    as read in issue #8922; the standard itself was not inspected) and the
+    Method 2 pressure capacity of ``wall_thickness_mt_report``.
     """
 
     code_name = "API-STD-2RD"
@@ -80,13 +89,21 @@ class ApiStd2rdStrategy:
         A = math.pi / 4 * (D**2 - d_i**2)
         return A * material.smys
 
-    def _check_burst(self, geometry, material, loads):
-        """Burst check: p_b = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t)).
+    @staticmethod
+    def _pressure_geometry(geometry):
+        """Geometry on t_min = t_nom - t_corr, for p_b and p_c (#8922)."""
+        return replace(
+            geometry, wall_thickness=geometry.t2, corrosion_allowance=0.0,
+        )
 
-        Design factor F_d = 0.80 (SLS/ULS internal pressure).
+    def _check_burst(self, geometry, material, loads):
+        """Burst check: p_b = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2 t_min)).
+
+        t_min = t_nom - t_corr. Design factor F_d = 0.80 (SLS/ULS internal
+        pressure).
         """
         D = geometry.outer_diameter
-        t = geometry.wall_thickness
+        t = geometry.t2
         smys = material.smys
         smts = material.smts
 
@@ -103,6 +120,7 @@ class ApiStd2rdStrategy:
             utilisation = p_net / p_b_design
 
         details = {
+            "t_min": t,
             "p_b": p_b,
             "f_d": f_d,
             "p_b_design": p_b_design,
@@ -130,11 +148,13 @@ class ApiStd2rdStrategy:
         return p_el, p_y, p_c
 
     def _check_collapse(self, geometry, material, loads):
-        """Collapse check: transition formula.
+        """Collapse check: transition formula on t_min = t_nom - t_corr.
 
         Design factor F_d = 0.60 (SLS/ULS external pressure).
         """
-        p_el, p_y, p_c = self._collapse_pressures(geometry, material)
+        p_el, p_y, p_c = self._collapse_pressures(
+            self._pressure_geometry(geometry), material,
+        )
         f_c = 0.60
         p_c_design = f_c * p_c
 
@@ -146,6 +166,7 @@ class ApiStd2rdStrategy:
             utilisation = p_e / p_c_design
 
         details = {
+            "t_min": geometry.t2,
             "p_el": p_el,
             "p_y": p_y,
             "p_c": p_c,
@@ -169,14 +190,16 @@ class ApiStd2rdStrategy:
         utilisation, then the tension and moment demands are normalised by
         their first-yield capacities:
 
-            p_b           = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t))
+            p_b           = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2 t_min))
             p_capacity    = p_b for p_i >= p_e, otherwise p_c (Eq. 19)
+                            (both on t_min = t_nom - t_corr)
             pressure_ratio= (p_i - p_e) / p_capacity
             F_d_corr      = sqrt(max(F_d^2 - pressure_ratio^2, 0))
             T_y           = SMYS * A
             M_y           = (pi/4) * SMYS * (D - t)^2 * t
             utilisation   = (|T|/T_y + |M|/M_y) / F_d_corr
 
+        T_y and M_y use the nominal wall t.
         Pressure outside the interaction domain gives infinite utilisation.
         At the pressure limit, only zero mechanical demand can pass.
 
@@ -199,11 +222,14 @@ class ApiStd2rdStrategy:
         T_y = A * smys
         M_y = self.compute_yield_moment(geometry, material)
 
-        p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * t))
+        t_min = geometry.t2
+        p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * t_min))
         p_net = loads.internal_pressure - loads.external_pressure
         p_capacity = p_b
         if p_net < 0:
-            _, _, p_capacity = self._collapse_pressures(geometry, material)
+            _, _, p_capacity = self._collapse_pressures(
+                self._pressure_geometry(geometry), material,
+            )
         pressure_ratio = p_net / p_capacity if p_capacity > 0 else 0.0
 
         if f_d is None:
@@ -226,6 +252,7 @@ class ApiStd2rdStrategy:
             utilisation = demand / f_d_corr
 
         details = {
+            "t_min": t_min,
             "p_b": p_b,
             "p_net": p_net,
             "pressure_ratio": pressure_ratio,

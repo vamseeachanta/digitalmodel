@@ -4,8 +4,10 @@ The model coefficients below are synthetic (a test fixture, not a site fit).
 The values asserted are closed-form inverses of the stated distributions:
 3-parameter Weibull F(h) = 1 - exp(-((h - gamma) / alpha) ** beta) and a
 log-normal Tp given Hs with mu(h) = a0 + a1 h ** a2 and
-sigma(h) = b0 + b1 exp(b2 h), the conditional form of Bitner-Gregersen and
-Haver (1991). Stratification follows McKay, Beckman and Conover (1979).
+sigma(h) = b0 + b1 exp(b2 h) (form attributed to Bitner-Gregersen and Haver
+(1991), Proceedings of the First International Offshore and Polar Engineering
+Conference, Edinburgh; assumed: the publisher's text was not seen).
+Stratification follows McKay, Beckman and Conover (1979).
 """
 import copy
 import math
@@ -119,3 +121,26 @@ def test_non_positive_sigma_at_a_sample_is_refused():
 def test_quantile_refuses_probabilities_outside_open_interval(u_hs, u_tp):
     with pytest.raises(CaseSpecError, match="probabilit"):
         hs_tp_conditional_quantile(MODEL, u_hs, u_tp)
+
+
+def test_unread_source_attribution_is_marked_assumed():
+    # After-merge read of #7478: the 1991 paper was not seen, so every place
+    # that names it must say the attribution is assumed, not state it as fact.
+    import re
+    import sys
+
+    from digitalmodel.parametrics import case_spec, hs_tp_fit
+
+    texts = {
+        "case_spec docstring": case_spec.__doc__,
+        "hs_tp_fit docstring": hs_tp_fit.__doc__,
+        "hs_tp_fit.METHOD": hs_tp_fit.METHOD,
+        "test docstring": sys.modules[__name__].__doc__,
+    }
+    for name, text in texts.items():
+        flat = " ".join(text.split())
+        hits = [m.start() for m in re.finditer("Bitner-Gregersen and Haver", flat)]
+        assert hits, name
+        for start in hits:
+            window = flat[max(0, start - 40):start + 220]
+            assert "attributed" in window and "assumed" in window, (name, window)

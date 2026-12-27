@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from math import isfinite
 
-from ._basis import _isfinite, is_real, nonnegative, positive
+from ._basis import _isfinite, as_python, is_real, nonnegative, positive
 
 GRAVITY_M_S2 = 9.80665
 
@@ -63,17 +63,27 @@ def npsh_available(
     )
     nonnegative(suction_loss_m=suction_loss_m)
     _finite(surface_height_m=surface_height_m)
+    surface_pressure_pa_abs, vapour_pressure_pa_abs, density_kg_m3 = (
+        as_python(surface_pressure_pa_abs),
+        as_python(vapour_pressure_pa_abs),
+        as_python(density_kg_m3),
+    )
+    surface_height_m, suction_loss_m = as_python(surface_height_m), as_python(suction_loss_m)
     if vapour_pressure_pa_abs > surface_pressure_pa_abs:
         raise ValueError(
             "vapour_pressure_pa_abs exceeds surface_pressure_pa_abs: "
             "the liquid boils at the surface"
         )
-    rho_g = float(density_kg_m3) * GRAVITY_M_S2
-    npsha = (
-        (float(surface_pressure_pa_abs) - float(vapour_pressure_pa_abs)) / rho_g
-        + float(surface_height_m)
-        - float(suction_loss_m)
-    )
+    rho_g = density_kg_m3 * GRAVITY_M_S2
+    _no_overflow(rho_g=rho_g)
+    # Subtract before rounding. Above 2**53 even a two-unit difference
+    # can double if the individual readings are converted to float first.
+    pressure = Fraction(surface_pressure_pa_abs) - Fraction(vapour_pressure_pa_abs)
+    static = Fraction(surface_height_m) - Fraction(suction_loss_m)
+    try:
+        npsha = float(pressure) / rho_g + float(static)
+    except OverflowError:
+        raise ValueError("npsha_m overflowed a float") from None
     _no_overflow(npsha_m=npsha, pressure_head_m=float(surface_pressure_pa_abs) / rho_g)
     return npsha
 
@@ -101,6 +111,10 @@ def check_suction(
         raise ValueError("required_ratio must be at least 1 (NPSHa/NPSHr)")
     if not isinstance(required_ratio_basis, str) or not required_ratio_basis.strip():
         raise ValueError("required_ratio_basis must state the source of the margin")
+    # Python numbers before Fraction: a NumPy integer numerator overflows
+    # int64 in the exact comparison, and a NumPy float32 is refused by it.
+    npshr_m, required_ratio = as_python(npshr_m), as_python(required_ratio)
+    surface_height_m, suction_loss_m = as_python(surface_height_m), as_python(suction_loss_m)
     npsha = npsh_available(
         surface_pressure_pa_abs=surface_pressure_pa_abs,
         vapour_pressure_pa_abs=vapour_pressure_pa_abs,
@@ -108,19 +122,21 @@ def check_suction(
         surface_height_m=surface_height_m,
         suction_loss_m=suction_loss_m,
     )
-    rho_g = density_kg_m3 * GRAVITY_M_S2
+    rho_g = as_python(density_kg_m3) * GRAVITY_M_S2
     ratio = npsha / npshr_m
+    margin = npsha - npshr_m
+    _no_overflow(margin_ratio=ratio, margin_m=margin)
     notes = ["NPSHr taken at the duty flow from the pump maker; not checked here."]
     if npsha <= 0:
         notes.append("NPSHa is not positive: the pump cannot be fed at this duty.")
     return SuctionNPSH(
-        pressure_head_m=surface_pressure_pa_abs / rho_g,
-        vapour_head_m=vapour_pressure_pa_abs / rho_g,
+        pressure_head_m=as_python(surface_pressure_pa_abs) / rho_g,
+        vapour_head_m=as_python(vapour_pressure_pa_abs) / rho_g,
         static_head_m=surface_height_m,
         loss_head_m=suction_loss_m,
         npsha_m=npsha,
         npshr_m=npshr_m,
-        margin_m=npsha - npshr_m,
+        margin_m=margin,
         margin_ratio=ratio,
         required_ratio=required_ratio,
         required_ratio_basis=required_ratio_basis,

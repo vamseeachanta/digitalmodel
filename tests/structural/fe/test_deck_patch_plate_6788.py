@@ -4,8 +4,11 @@ Reader tests use a synthetic FRD and run everywhere; the native test solves
 with ccx and skips without it.
 """
 
+import datetime
+import math
 import shutil
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.fe.deck_patch import DeckPatch
@@ -62,7 +65,9 @@ def test_plate_face_stress_takes_sxx_and_refuses_a_missing_point(tmp_path):
 
 @pytest.mark.skipif(shutil.which("ccx") is None, reason="needs CalculiX (ccx)")
 def test_native_plate_bay_centre_converges_on_the_extended_ladder(tmp_path):
-    # Bay centre between the stiffeners at y = 0 and 500 mm. CalculiX 2.23
+    # Centre of the outer bay, between the free edge y = 0 and the one
+    # stiffener at y = 500 mm (webs only at s * bay_spacing, s = 1 .. n_bays - 1).
+    # It is not a bay bounded by two stiffeners. CalculiX 2.23
     # bottom-face syy: 155.147, 102.743, 94.158, 92.564 MPa at per_bay 2, 4, 8, 16.
     patch = _patch()
     faces = {}
@@ -75,4 +80,96 @@ def test_native_plate_bay_centre_converges_on_the_extended_ladder(tmp_path):
 
     assert change(4, 8) > 2.0          # the (2, 4, 8) ladder does not converge here
     assert change(8, 16) <= 2.0
-    assert faces[16] > 0               # plate bottom face between stiffeners: tension
+    assert faces[16] > 0               # outer-bay plate bottom face: tension
+
+
+# After-merge read of #8413: one node on each signed face, finite real inputs.
+
+def _write(tmp_path, rows):
+    path = tmp_path / "p.frd"
+    path.write_text(_frd(rows))
+    return read_frd_stress(path)
+
+
+def test_plate_face_stress_refuses_two_nodes_on_the_lower_face(tmp_path):
+    # Second reader's repro: web (y = 505) and girder (x = 505) face nodes
+    # meet at z = -10 = -plate_t / 2; there is no top-face node.
+    from dataclasses import replace
+    p = replace(_patch(), plate_t=20, web_t=10, girder_x=(500,), girder_h=200, girder_t=10)
+    xyz, stress = _write(tmp_path, [(1, (505, 505, -10), (0, 12, 0, 0, 0, 0)),
+                                    (2, (505, 505, -10), (0, 34, 0, 0, 0, 0))])
+    with pytest.raises(ValueError, match="two plate-face nodes"):
+        plate_face_stress(p, xyz, stress, 505, 505)
+
+
+def test_plate_face_stress_refuses_two_nodes_on_the_upper_face(tmp_path):
+    xyz, stress = _write(tmp_path, [(1, (500, 250, 5), (0, 12, 0, 0, 0, 0)),
+                                    (2, (500, 250, 5), (0, 34, 0, 0, 0, 0))])
+    with pytest.raises(ValueError, match="two plate-face nodes"):
+        plate_face_stress(_patch(), xyz, stress, 500, 250)
+
+
+def test_plate_face_stress_refuses_a_third_node_on_one_face(tmp_path):
+    rows = _plate_rows(top=-94.0, bottom=96.0) + [(4, (500, 250, -5), (0, 7, 0, 0, 0, 0))]
+    with pytest.raises(ValueError, match="two plate-face nodes"):
+        plate_face_stress(_patch(), *_write(tmp_path, rows), 500, 250)
+
+
+def test_plate_face_stress_takes_numpy_integer_query_and_sxy(tmp_path):
+    rows = [(1, (500, 250, -5), (0, 0, 0, 3, 0, 0)), (2, (500, 250, 5), (0, 0, 0, -1, 0, 0))]
+    s = plate_face_stress(_patch(), *_write(tmp_path, rows), np.int64(500), np.int32(250),
+                          component="sxy")
+    assert (s["top_mpa"], s["bottom_mpa"]) == (-1.0, 3.0)
+    assert (s["membrane_mpa"], s["bending_mpa"]) == (1.0, -2.0)   # (-1+3)/2, (-1-3)/2
+
+
+@pytest.mark.parametrize("bad", [True, np.True_, None, np.timedelta64(500, "ms"),
+                                 np.datetime64("2026-01-01"), datetime.timedelta(1),
+                                 datetime.datetime(2026, 1, 1), 500 + 0j, "500",
+                                 np.ma.masked])
+def test_plate_face_stress_refuses_non_real_query(tmp_path, bad):
+    xyz, stress = _write(tmp_path, _plate_rows(top=-94.0, bottom=96.0))
+    with pytest.raises(TypeError):
+        plate_face_stress(_patch(), xyz, stress, bad, 250.0)
+    with pytest.raises(TypeError):
+        plate_face_stress(_patch(), xyz, stress, 500.0, bad)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_plate_face_stress_refuses_non_finite_query(tmp_path, bad):
+    xyz, stress = _write(tmp_path, _plate_rows(top=-94.0, bottom=96.0))
+    with pytest.raises(ValueError, match="finite"):
+        plate_face_stress(_patch(), xyz, stress, bad, 250.0)
+
+
+def test_plate_face_stress_refuses_non_finite_stress(tmp_path):
+    xyz, stress = _write(tmp_path, _plate_rows(top=-94.0, bottom=96.0))
+    stress[0, 1] = math.nan                     # the selected bottom-face syy
+    with pytest.raises(ValueError, match="finite"):
+        plate_face_stress(_patch(), xyz, stress, 500.0, 250.0)
+    stress[0, 1], stress[2, 4] = 96.0, math.inf  # an unrelated node and component
+    with pytest.raises(ValueError, match="finite"):
+        plate_face_stress(_patch(), xyz, stress, 500.0, 250.0)
+
+
+def test_plate_face_stress_refuses_a_missing_column(tmp_path):
+    xyz, stress = _write(tmp_path, _plate_rows(top=-94.0, bottom=96.0))
+    with pytest.raises(ValueError, match="stress"):
+        plate_face_stress(_patch(), xyz, stress[:, :2], 500.0, 250.0)   # syy still present
+    with pytest.raises(ValueError, match="xyz"):
+        plate_face_stress(_patch(), xyz[:, :2], stress, 500.0, 250.0)
+    with pytest.raises(ValueError, match="rows"):
+        plate_face_stress(_patch(), xyz, stress[:2], 500.0, 250.0)
+
+
+def test_plate_face_stress_refuses_boolean_masked_complex_and_text_arrays(tmp_path):
+    xyz, stress = _write(tmp_path, _plate_rows(top=-94.0, bottom=96.0))
+    masked = np.ma.masked_array(stress, mask=np.zeros_like(stress, bool))
+    masked.mask[2, 0] = True
+    for bad_stress in (stress.astype(bool), masked, stress.astype(complex),
+                       stress.astype(str), stress.astype("m8[ms]")):
+        with pytest.raises(ValueError, match="stress must be finite"):
+            plate_face_stress(_patch(), xyz, bad_stress, 500.0, 250.0)
+    for bad_xyz in (xyz.astype(complex), xyz.astype(str), xyz.astype("m8[ms]")):
+        with pytest.raises(ValueError, match="xyz must be finite"):
+            plate_face_stress(_patch(), bad_xyz, stress, 500.0, 250.0)

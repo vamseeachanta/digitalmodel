@@ -114,6 +114,9 @@ class Row:
 
 
 def _row(d: dict, industry: str, asset: str, design: bool = False) -> Row:
+    for key in ("codes", "parts", "engines", "tiers"):
+        if key in d and not isinstance(d[key], (list, tuple)):
+            raise CatalogError(f"{industry} / {asset}: {key} must be a list")
     return Row(
         industry=industry,
         asset=asset,
@@ -233,6 +236,8 @@ def load(
     """Load the three catalogs. Structural shape is checked here; cross-reference rules are in ``validate``."""
     ffs_text = Path(ffs_path).read_text(encoding="utf-8")
     ffs = yaml.safe_load(ffs_text)
+    if not isinstance(ffs, dict):
+        raise CatalogError(f"{ffs_path}: expected a mapping at top level")
     design = _read_yaml(Path(design_path))
     crosswalk = _read_yaml(Path(crosswalk_path))
     for key in ("codes", "engines", "industries", "tiers", "sources"):
@@ -266,7 +271,7 @@ def _check_engine(
     repo: Path,
 ) -> list[str]:
     out: list[str] = []
-    if eng.get("status") not in STATUSES:
+    if not isinstance(eng.get("status"), str) or eng["status"] not in STATUSES:
         return [f"{key}: unknown engine status {eng.get('status')!r}"]
     if eng["status"] in ENGINE_STATUSES_NEEDING_MODULE:
         if "module" not in eng:
@@ -297,7 +302,7 @@ def _check_engine(
         )
     if eng["status"] in {"live", "validated"}:
         rec = eng.get("validation")
-        if not rec or not (repo / rec).exists():
+        if not isinstance(rec, (str, Path)) or not (repo / rec).is_file():
             out.append(f"{key}: {eng['status']} needs an existing validation record")
     if (
         "workflow" in eng
@@ -387,17 +392,16 @@ def _check_row_status(r: Row, engines: dict) -> list[str]:
     if not r.engines:
         return [f"{r.where}: status {r.status} without engines"]
     out: list[str] = []
-    strongest = max(ORDER[engines[e]["status"]] for e in r.engines)
-    if ORDER[r.status] > strongest:
+    statuses = {str(engines[e].get("status")) for e in r.engines}
+    if r.status not in STATUSES or not statuses <= STATUSES:
+        return out  # Unknown statuses are reported by the row and engine checks.
+    if ORDER[r.status] > max(ORDER[s] for s in statuses):
         out.append(f"{r.where}: row status stronger than its engines")
-    if r.status == "planned" and not (
-        any(engines[e]["status"] == "planned" for e in r.engines)
-        or isinstance(r.issue, int)
-    ):
+    elif r.status in {"workflow", "validated"} and not statuses & {r.status, "live"}:
+        out.append(f"{r.where}: no engine supports row status {r.status}")
+    if r.status == "planned" and "planned" not in statuses and not isinstance(r.issue, int):
         out.append(f"{r.where}: planned row without a planned engine or issue")
-    if r.status == "live" and not all(
-        engines[e]["status"] in {"live", "validated"} for e in r.engines
-    ):
+    if r.status == "live" and not statuses <= {"live", "validated"}:
         out.append(f"{r.where}: live row leans on an unvalidated engine")
     return out
 
@@ -459,16 +463,23 @@ def check_crosswalk(cat: Catalog) -> list[str]:
     parts = set(cat.ffs["codes"]["api-579-1"]["parts"])
     xw = cat.crosswalk
     out: list[str] = []
-    if xw.get("taxonomy") not in cat.ffs["codes"] or xw.get("target") != "api-579-1":
+    if (xw.get("taxonomy") != "api-rp-571" or "api-rp-571" not in cat.ffs["codes"]
+            or xw.get("target") != "api-579-1"):
         out.append(
             "crosswalk taxonomy/target must be catalog codes (api-rp-571 -> api-579-1)"
         )
     seen: Counter = Counter()
+    if not isinstance(xw["categories"], list) or not xw["categories"]:
+        return out + ["crosswalk requires a nonempty list of categories"]
     for group in xw["categories"]:
-        for m in group.get("mechanisms", []):
+        mechanisms = group.get("mechanisms")
+        if not isinstance(mechanisms, list) or not mechanisms:
+            out.append(f"crosswalk {group.get('name')}: nonempty mechanisms list required")
+            continue
+        for m in mechanisms:
             seen[m["name"]] += 1
-            bad = [p for p in m.get("parts", []) if p not in parts]
-            if not m.get("parts") or bad:
+            ids = m.get("parts")
+            if not isinstance(ids, list) or not ids or any(p not in parts for p in ids):
                 out.append(
                     f"crosswalk {m['name']}: parts {m.get('parts')} not all in API 579 parts"
                 )

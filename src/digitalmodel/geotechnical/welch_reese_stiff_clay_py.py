@@ -21,12 +21,26 @@ Static procedure (b = pile diameter, x = depth, c = undrained strength):
 
 The manual states that the unit weight "should reflect the position of the
 water table" (p. 336), so above the water table it is the total unit weight.
-The cyclic procedure (Eqs. 3.28-3.29: C = 9.6 (p/p_u)**4 and
-y_c = y_s + y50 C log N) is not built here: the manual does not print the
-base of the logarithm. Units: kPa, kN/m3, m, kN/m.
+
+Cyclic procedure (FHWA Eqs. 3.28-3.29), read from the page images of Welch
+and Reese (1972), Laterally Loaded Behavior of Drilled Shafts, Research Report
+89-10, Center for Highway Research, The University of Texas at Austin:
+
+- Eq. 9.6 (p. 89): C = 9.6 R**4, R = p / p_u
+- Eq. 10.8 (p. 103): y_c = y_s + y50 C log N, N the number of load cycles
+- Eq. 9.8 (p. 89): with Eq. 3.27 this is y_c = y_s (1 + 0.6 log N)
+
+The report fits Eq. 9.4 (p. 86) as straight lines on semi-log plots and does
+not name the base in words. Base 10 is inferred from its data: in Fig. 7.15d
+(p. 67) the p/p_u = 0.487 line rises by about 0.67 y50 from N = 1 to N = 20,
+which is C = 0.52 per log10(20) against 9.6 R**4 = 0.54 and Fig. 9.2a (p. 87)
+C1 near 0.5; a natural logarithm would give C = 0.22. Units: kPa, kN/m3, m,
+kN/m.
 """
 
 from __future__ import annotations
+
+import math
 
 from dataclasses import dataclass
 from typing import Sequence
@@ -41,6 +55,7 @@ Y50_FACTOR = 2.5             # Eq. 3.10
 HALF = 0.5                   # Eq. 3.27
 EXPONENT = 0.25              # Eq. 3.27
 PLATEAU_RATIO = 16.0         # p. 338 step 5
+CYCLIC_FACTOR = 9.6          # Welch and Reese (1972) Eq. 9.6
 
 
 @dataclass(frozen=True)
@@ -96,5 +111,38 @@ def welch_reese_1972_stiff_clay_static_py(
             values.append(pu)
         else:
             values.append(HALF * pu * (y / y50) ** EXPONENT)           # Eq. 3.27
+    curve = Curve(tuple(displacements_m), tuple(values), "kN/m", True)
+    return WelchReeseStiffClayPY(curve, pu, y50)
+
+
+def welch_reese_1972_stiff_clay_cyclic_py(
+    soil: WelchReeseStiffClay,
+    *,
+    depth_m: float,
+    diameter_m: float,
+    displacements_m: Sequence[float],
+    cycles: float,
+    average_su_kpa: float | None = None,
+    vertical_stress_kpa: float | None = None,
+) -> WelchReeseStiffClayPY:
+    """p-y curve after ``cycles`` load cycles in kN/m (Eqs. 9.6 and 10.8).
+
+    Each static point (y_s, p) moves to y_c = y_s + y50 9.6 R**4 log10 N.
+    Below the plateau y_s = 16 y50 R**4, so y_c = y50 R**4 (16 + 9.6 log10 N)
+    and the curve is sampled in closed form at the caller's displacements;
+    p = p_u beyond y50 (16 + 9.6 log10 N). N = 1 returns the static curve.
+    """
+    n = _number(cycles, "cycles", positive=True)
+    if n < 1:
+        raise ValueError("cycles must be at least 1")
+    static = welch_reese_1972_stiff_clay_static_py(
+        soil, depth_m=depth_m, diameter_m=diameter_m, displacements_m=(0.0, 1.0),
+        average_su_kpa=average_su_kpa, vertical_stress_kpa=vertical_stress_kpa)
+    pu, y50 = static.ultimate_kn_m, static.y50_m
+    reach = y50 * (PLATEAU_RATIO + CYCLIC_FACTOR * math.log10(n))      # Eq. 10.8
+    values = []
+    for displacement in displacements_m:
+        y = abs(_number(displacement, "displacement_m"))
+        values.append(pu if y >= reach else pu * (y / reach) ** EXPONENT)
     curve = Curve(tuple(displacements_m), tuple(values), "kN/m", True)
     return WelchReeseStiffClayPY(curve, pu, y50)

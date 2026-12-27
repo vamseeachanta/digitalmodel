@@ -1,1 +1,2 @@
-- Plate face stress reader for the stiffened deck patch; the plate bay-centre stress converges within 2 % from per_bay 8 to 16, not on the (2, 4, 8) ladder (#6788).
+- Plate face stress reader for the stiffened deck patch; the plate stress at the centre of the outer bay (between the free edge y = 0 and the stiffener at y = 500 mm) converges within 2 % from per_bay 8 to 16, not on the (2, 4, 8) ladder (#6788).
+- The plate face reader now requires exactly one node on each signed face, z = +t/2 and -t/2, and refuses non-finite, boolean, time, complex, text and masked inputs (#6788, after-merge read of #8413).

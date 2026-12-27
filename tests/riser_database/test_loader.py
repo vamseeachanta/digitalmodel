@@ -238,7 +238,7 @@ def _rehash(root: Path, table: str, rows: object = "count") -> None:
     table_file = root / manifest["tables"][table]["file"]
     manifest["tables"][table]["sha256"] = hashlib.sha256(table_file.read_bytes()).hexdigest()
     if rows == "count":
-        rows = len(table_file.read_text().splitlines()) - 1
+        rows = len(list(csv.DictReader(table_file.read_text().splitlines(keepends=True))))
     manifest["tables"][table]["rows"] = rows
     manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=True))
 
@@ -261,7 +261,7 @@ def _set_cell(root: Path, column: str, text: str) -> None:
 @pytest.mark.parametrize(
     "text",
     ["nan", "NaN", "inf", "-inf", "Infinity", "1e999", "1_000", "1,000", "1.000,5",
-     " 12", "12 ", "+-1", "1e", ".", "0x10", "1j"],
+     " 12", "12 ", "12\n7", "+-1", "1e", ".", "0x10", "1j"],
 )
 def test_malformed_or_nonfinite_cell_refused(tmp_path, text):
     root = _copy_db(tmp_path)

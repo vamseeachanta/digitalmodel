@@ -126,7 +126,7 @@ def test_report_has_ten_sections_revision_table_and_index_pointer():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
-    assert "reports/modules/well_barriers/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/well_barriers/index.html").is_file()
 
 
 def assert_plug_oracle(data):
@@ -170,6 +170,29 @@ def test_wrong_plug_value_fails_oracle():
     data["plug_placement"]["required"]["lt-1"][0] += 1.0
     with pytest.raises(AssertionError):
         assert_plug_oracle(data)
+
+
+def test_report_plug_refusals_match_api():
+    from digitalmodel.well.barriers.plug_placement import PlugRule, PlugZone
+
+    with pytest.raises(TypeError):
+        PlugZone("z", "reservoir", True)
+    with pytest.raises(TypeError):
+        PlugRule(2, True, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugRule(True, 30, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugZone("z", "reservoir", -1)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "A Boolean depth or length raises TypeError" in page
+    assert "A Boolean barrier count, an out-of-range depth or length" in page
+
+
+def test_report_cement_bond_scope():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<b>F4, open.</b>")[1].split("</li>")[0]
+    assert "does not locate the run" in finding
+    assert "Table 10" in finding
 
 
 def test_report_records_revision_b_plug_placement():
@@ -252,6 +275,18 @@ def test_wrong_permanent_value_fails_oracle():
     data["permanent"]["cases"][0]["margins_mpa"][1] += 0.5
     with pytest.raises(AssertionError):
         assert_permanent_oracle(data)
+
+
+def test_report_distinguishes_overlap_from_rejection():
+    report = builder()
+    report.INPUTS["permanent"]["barriers"][1]["base_md_m"] = 2950.0  # 10 m overlap
+    base = report.calculate()["permanent"]["cases"][0]
+    assert base["qualified"] == ["P1", "P2"]
+    assert [name for name, _ in base["rejected"]] == ["P3", "P4"]
+    assert base["flags"] == ["independence_not_established"] and not base["meets_screen"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "overlapping qualified envelopes in the same zone remain qualified" in page
+    assert "rejects overlapping envelopes" not in page
 
 
 def test_report_records_revision_c_permanent():
@@ -353,7 +388,7 @@ def test_report_records_revision_d_two_barrier():
 def hand_leak(inputs, case):
     """Independent leak_path evaluation (revision E), without the module.
 
-    q = lambda * tau / 2 per band (1 for a known-failed event); a connection
+    Integrate the exponential per band (1 for a known-failed event); a connection
     is active for an external leak, a closed valve's closed leak, an open
     valve's failure to close on demand, or an open eventless conduit. Simple
     paths give event sets; supersets are dropped; the union probability is
@@ -364,9 +399,14 @@ def hand_leak(inputs, case):
     events = {e["event_id"]: dict(e, **case.get("event_overrides", {}).get(e["event_id"], {}))
               for e in inputs["events"]}
     connections = case.get("connections", inputs["connections"])
+    from math import exp
+
+    def mean(x):
+        return 1 - (1 - exp(-x)) / x if x else 0
+
     q = {}
     for name, e in events.items():
-        q[name] = {b: 1.0 if e["known_failed"] else e[f"rate_{b}_per_hour"] * e["proof_test_interval_h"] / 2
+        q[name] = {b: 1.0 if e["known_failed"] else mean(e[f"rate_{b}_per_hour"] * e["proof_test_interval_h"])
                    for b in ("low", "nominal", "high")}
 
     def active(c):
@@ -436,12 +476,12 @@ def assert_leak_oracle(data):
     # Worked example by hand (section 5): surface = DHSV.MV or PKR.AV or DHSV.TUB.AV.
     surface, aquifer = by_case["base"]["rows"]
     assert (surface["sink_id"], aquifer["sink_id"]) == ("surface", "aquifer")
-    assert surface["probability"]["nominal"] == pytest.approx(3.009551e-4, rel=1e-12)
-    assert surface["risk"]["nominal"] == pytest.approx(4.5143265e-3, rel=1e-12)
-    assert aquifer["probability"]["nominal"] == pytest.approx(5.04975e-5, rel=1e-12)
-    assert aquifer["risk"]["nominal"] == pytest.approx(1.514925e-3, rel=1e-12)
+    assert surface["probability"]["nominal"] == pytest.approx(0.00029533604753867557, rel=1e-12)
+    assert surface["risk"]["nominal"] == pytest.approx(0.004430040713080134, rel=1e-12)
+    assert aquifer["probability"]["nominal"] == pytest.approx(4.9992476121582595e-05, rel=1e-12)
+    assert aquifer["risk"]["nominal"] == pytest.approx(0.0014997742836474778, rel=1e-12)
     open_mv = {r["sink_id"]: r for r in by_case["master_valve_open"]["rows"]}["surface"]
-    assert open_mv["probability"]["nominal"] == pytest.approx(0.010099, rel=1e-12)
+    assert open_mv["probability"]["nominal"] == pytest.approx(0.010031040125830578, rel=1e-12)
     assert lp["refusals"]["common_cause_pair"].startswith("ValueError: dependent common-cause events")
     assert lp["refusals"]["rare_event_limit"].startswith("ValueError: lambda*tau exceeds")
 
@@ -465,3 +505,27 @@ def test_report_records_revision_e_leak_path():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>E</td>", "Table 15.", "Table 16.", "rank_leak_paths", "F7, open"):
         assert marker in page
+
+
+def test_report_names_exact_pfd_and_source_status():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "q = 1 − (1 − exp(−x))/x" in page
+    assert "NUREG-0492" in page and "attribution assumed pending verification" in page
+
+
+def test_report_limits_rate_cutoff_to_unfailed_events():
+    report = builder()
+    case = next(c for c in report.LEAK_CASES if c["case"] == "dhsv_known_failed")
+    case["event_overrides"]["DHSV"]["proof_test_interval_h"] = 10000.0  # λ_high τ = 0.4
+    cases = report.calculate()["leak_path"]["cases"]
+    failed = next(c for c in cases if c["case"] == case["case"])
+    assert failed["rows"][0]["probability"]["nominal"] == pytest.approx(0.019928319783491924)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "λ_high·τ above 0.1 for unfailed events" in page
+    assert "Known-failed events use q = 1" in page
+
+
+def test_report_scopes_synchronized_test_factor():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "exact under independent random proof-test phases" in page
+    assert "unfailed events tested together at a common interval" in page

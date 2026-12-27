@@ -1,0 +1,9 @@
+{
+  "name": "replay_regression_tests",
+  "need": "Use this when a pull request needs evidence that new tests expose a bug and pass after the fix.",
+  "replaces": "Checking out two revisions, copying the new tests, running pytest twice and transcribing results into a pull request.",
+  "input": "regression.yaml with a local base revision, tests (relative pytest file paths), optional changed revision (default HEAD) and optional pytest_args list.",
+  "output": "Markdown counts and individual pytest outcomes for both revisions on stdout or in the requested .md file.",
+  "example": "python scripts/reusable/replay_regression_tests.py regression.yaml -o evidence.md",
+  "minutes_saved_per_use": 10
+}

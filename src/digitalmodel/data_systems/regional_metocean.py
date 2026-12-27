@@ -1,6 +1,6 @@
 # ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309),
 # ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313), Brazil and West Africa (#7310). Loads extremes, scatter references, wind statistics
-# ABOUTME: and measured current profiles; expands solver-neutral cases.
+# ABOUTME: measured current profiles and joint wind-wave tables; expands solver-neutral cases.
 """Regional metocean criteria.
 
 ``data/regional_metocean`` holds one schema shared by all regions: extremes by
@@ -45,7 +45,16 @@ statistics attached. ``python -m digitalmodel.data_systems.regional_metocean
 --check`` recomputes the wind statistics and fails when ``data.json`` differs.
 
 A second US East Coast region, ``us_east_montauk_44017``, holds wind
-statistics only, from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017.
+statistics from the 2003 and 2004 ISD 996330 record of NDBC buoy 44017 and
+references the 2015-2022 NDBC 44017 Hs-Tp scatter of ``data/wave_scatter``
+(48 m). The wind and wave years do not overlap, so no joint wind-wave
+distribution is held.
+
+A third US East Coast region, ``us_east_ny_bight_44025`` (#7312), holds no
+wind, current or extremes. It references the 2015-2022 NDBC 44025 Hs-Tp
+scatter of ``data/wave_scatter`` (New York Bight, 30 NM south of Islip, NY,
+40.2 m), so :func:`operational_cases` gives one sea-state case per scatter bin
+with the wind ``not established``.
 
 Western Australia buoy scatters (#7313): the regions
 ``sw_australia_rottnest_island_02``, ``nw_australia_exmouth`` and
@@ -68,6 +77,14 @@ Brazil (#7310): the region ``brazil_campos_albacora_p25`` holds wind
 statistics only, from the 2020 to 2024 ISD 868905 record of the Albacora P-25
 platform (Campos Basin) held in ``data/regional_metocean``. The anemometer
 height is ``null`` (not established) and is carried into cases as such.
+
+West Africa (#7310): the region ``west_africa_pirata_6s8e`` holds no extremes
+or waves. It carries the daily current means of the PIRATA 6S 8E mooring
+(:func:`summarise_daily_current_file`) and its daily 4 m wind means
+(:func:`summarise_daily_wind_file`, 2,061 days in 2006-2019), both held in
+``data/regional_metocean``. The wind block sets ``series_format`` to
+``gtmba_erddap_daily_wind`` so the ``--check`` run reads it with the daily
+reader. Hourly winds and gusts are not established.
 """
 
 from __future__ import annotations
@@ -227,6 +244,9 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
         if wind is not None:
             _check_citation(known, rid, wind["citation_id"], wind["locator"])
             _check_wind_resource(rid, wind)
+        joint = region.get("joint_wind_wave")
+        if joint is not None:
+            _check_joint_wind_wave(known, rid, joint)
         for profile in region["current_profiles"]:
             _check_citation(known, rid, profile["citation_id"], profile["locator"])
             _check_current_profile(rid, profile)
@@ -283,6 +303,19 @@ def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
                 raise RegionalMetoceanError(f"{rid}: month {month} sector row does not match direction_sector_count")
             if abs(sum(row) - 1.0) > 1e-3:
                 raise RegionalMetoceanError(f"{rid}: month {month} sector frequencies sum to {sum(row):.4f}, not 1")
+
+
+def _check_joint_wind_wave(known: Mapping[str, Any], rid: str, joint: Mapping[str, Any]) -> None:
+    for key in ("wind_citation_id", "wave_citation_id"):
+        if joint[key] not in known:
+            raise RegionalMetoceanError(f"{rid}: citation {joint[key]} not in sources.yml")
+    counts = joint["counts"]
+    rows, columns = len(joint["wspd_edges_m_s"]) - 1, len(joint["hs_edges_m"]) - 1
+    if len(counts) != rows or any(len(row) != columns for row in counts):
+        raise RegionalMetoceanError(f"{rid}: joint counts are not {rows} by {columns}")
+    if sum(map(sum, counts)) != joint["joint_hours"]:
+        raise RegionalMetoceanError(f"{rid}: joint counts sum to {sum(map(sum, counts))}, "
+                                    f"not joint_hours {joint['joint_hours']}")
 
 
 def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
@@ -485,33 +518,183 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     standard deviation and the method-of-moments Weibull. The maximum
     likelihood Weibull is fitted to the non-calm hours only (it cannot take a
     zero speed); the calm share is reported beside it. Direction sectors are
-    centred on north and count the hours that carry a direction.
+    centred on north and count the hours that carry a direction. The four-decimal
+    frequencies support 1 to 10,000 sectors.
     """
-    from digitalmodel.wind_energy.resource import (
-        fit_weibull_mle,
-        fit_weibull_moments,
-        sector_frequencies,
-    )
-
     speeds, directions, years = [], [], set()
     with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             if row["wspd_ms"] == "":
                 continue
             speeds.append(float(row["wspd_ms"]))
-            years.add(int(row["time_utc"][:4]))
+            years.add(datetime.fromisoformat(row["time_utc"]).year)
             if row["wdir_deg"] != "":
                 directions.append(float(row["wdir_deg"]))
-    if len(speeds) < 2:
-        raise RegionalMetoceanError("the wind series has fewer than two speeds")
-    mle = fit_weibull_mle(speeds)
-    moments = fit_weibull_moments(speeds)
+    return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=1)
+
+
+def _joint_bin(value: float, edges: list[float], label: str) -> int:
+    if not math.isfinite(value) or value < edges[0] or value >= edges[-1]:
+        raise RegionalMetoceanError(
+            f"{label} {value} lies outside the bin edges [{edges[0]}, {edges[-1]})")
+    return max(i for i, edge in enumerate(edges[:-1]) if value >= edge)
+
+
+def compute_joint_wind_wave(
+    wind_path: str | Path,
+    wave_path: str | Path,
+    wspd_edges_m_s: Iterable[float],
+    hs_edges_m: Iterable[float],
+) -> dict[str, Any]:
+    """Joint counts of hourly wind speed and Hs, paired on the ``time_utc`` key.
+
+    ``wind_path`` is an hourly gzip CSV with ``time_utc, wspd_ms`` (the
+    ``isd_hourly_csv_gz`` layout); ``wave_path`` a plain CSV with
+    ``time_utc, hs_m`` (the ``data/wave_scatter/series`` layout). An hour counts
+    when both values are present. Bins are ``[edge_i, edge_i+1)``; a value
+    outside the outer edges is refused, not dropped. ``pearson_r`` is the
+    linear correlation of the paired values, to four decimals.
+    """
+    wspd_edges = [float(e) for e in wspd_edges_m_s]
+    hs_edges = [float(e) for e in hs_edges_m]
+    for label, edges in (("wind speed", wspd_edges), ("Hs", hs_edges)):
+        if len(edges) < 2 or any(b <= a for a, b in zip(edges, edges[1:])):
+            raise RegionalMetoceanError(f"{label} edges must be at least two increasing values")
+    with gzip.open(Path(wind_path), "rt", encoding="utf-8", newline="") as handle:
+        wind = {r["time_utc"]: float(r["wspd_ms"]) for r in csv.DictReader(handle) if r["wspd_ms"]}
+    with open(Path(wave_path), encoding="utf-8", newline="") as handle:
+        wave = {r["time_utc"]: float(r["hs_m"]) for r in csv.DictReader(handle) if r["hs_m"]}
+    keys = sorted(set(wind) & set(wave))
+    counts = [[0] * (len(hs_edges) - 1) for _ in range(len(wspd_edges) - 1)]
+    for key in keys:
+        counts[_joint_bin(wind[key], wspd_edges, "wind speed")][
+            _joint_bin(wave[key], hs_edges, "Hs")] += 1
+    if len(keys) < 2:
+        raise RegionalMetoceanError("a joint table needs at least two paired hours")
+    u = [wind[k] for k in keys]
+    v = [wave[k] for k in keys]
+    mu, mv = sum(u) / len(u), sum(v) / len(v)
+    suv = sum((a - mu) * (b - mv) for a, b in zip(u, v))
+    suu = sum((a - mu) ** 2 for a in u)
+    svv = sum((b - mv) ** 2 for b in v)
+    if suu == 0.0 or svv == 0.0:
+        raise RegionalMetoceanError(
+            "pearson_r is undefined: the paired wind speeds or Hs values do not vary")
+    return {
+        "wspd_edges_m_s": wspd_edges,
+        "hs_edges_m": hs_edges,
+        "joint_hours": len(keys),
+        "wind_only_hours": len(wind) - len(keys),
+        "wave_only_hours": len(wave) - len(keys),
+        "pearson_r": round(suv / math.sqrt(suu * svv), 4),
+        "counts": counts,
+    }
+
+
+def check_joint_wind_wave(catalogue: RegionalMetocean | None = None) -> list[str]:
+    """Regions whose stored joint wind-wave table differs from a recomputation."""
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    drifted = []
+    for rid, region in catalogue.regions.items():
+        joint = region.get("joint_wind_wave")
+        if joint is None:
+            continue
+        computed = compute_joint_wind_wave(_ROOT / joint["wind_series_file"],
+                                           _ROOT / joint["wave_series_file"],
+                                           joint["wspd_edges_m_s"], joint["hs_edges_m"])
+        if any(joint[key] != value for key, value in computed.items()):
+            drifted.append(rid)
+    return drifted
+
+
+def summarise_daily_wind_file(path: str | Path, n_sectors: int = 12) -> dict[str, Any]:
+    """Wind statistics from a GTMBA daily wind CSV (ERDDAP ``pmelTaoDyW``).
+
+    Reads the tabledap CSV response (columns ``time``, ``WU_422``, ``WV_423``,
+    ``WS_401`` in m/s and ``QWS_5401``, ``QWD_5410``; the second line holds the
+    units). Only quality codes 1 to 3 are used, as the ``QWS_5401`` and
+    ``QWD_5410`` descriptions advise. ``WD_410`` is the direction the wind
+    blows toward (it equals ``atan2(WU_422, WV_423)``), so the sectors use the
+    direction the wind blows from, ``atan2(-WU_422, -WV_423)``, as the hourly
+    ISD series do. Each daily mean counts as 24 record hours; the statistics
+    describe daily means, which smooth hourly peaks and gusts. The held format
+    uses noon UTC stamps and 0.1 m/s precision. Calm vectors have no bearing.
+    As for hourly wind, n_sectors is an integer from 1 to 10,000.
+    """
+    speeds, directions, days = [], [], set()
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
+        rows = csv.DictReader(handle)
+        units = next(rows, {})
+        if units.get("time") != "UTC" or any(
+            units.get(key) != "m s-1" for key in ("WU_422", "WV_423", "WS_401")
+        ):
+            raise RegionalMetoceanError("expected ERDDAP wind units in UTC and m s-1")
+        for row in rows:
+            if float(row["QWS_5401"]) not in (1, 2, 3):
+                continue
+            day = datetime.strptime(row["time"], "%Y-%m-%dT12:00:00Z").date()
+            if day in days:
+                raise RegionalMetoceanError(f"duplicate daily wind speed for {day}")
+            days.add(day)
+            speed = float(row["WS_401"])
+            speeds.append(speed)
+            if float(row["QWD_5410"]) in (1, 2, 3):
+                u, v = float(row["WU_422"]), float(row["WV_423"])
+                # Each printed component and speed can round by 0.05 m/s.
+                if not math.isclose(math.hypot(u, v), speed, rel_tol=0.0,
+                                    abs_tol=0.05 * (1 + math.sqrt(2))):
+                    raise RegionalMetoceanError(f"{day}: WU_422 and WV_423 disagree with WS_401")
+                if speed > 0 and (u or v):
+                    directions.append(math.degrees(math.atan2(-u, -v)) % 360.0)
+    years = {day.year for day in days}
+    return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=24)
+
+
+def _wind_statistics(
+    speeds: list[float], directions: list[float], years: set[int], n_sectors: int,
+    *, hours_per_sample: int,
+) -> dict[str, Any]:
+    from digitalmodel.wind_energy.resource import (
+        fit_weibull_mle,
+        fit_weibull_moments,
+        sector_frequencies,
+    )
+
+    if type(hours_per_sample) is not int or hours_per_sample not in (1, 24):
+        raise RegionalMetoceanError("hours_per_sample must be 1 or 24")
+    if not years or any(type(y) is not int or not 1900 <= y <= 9999 for y in years):
+        raise RegionalMetoceanError("years must contain calendar years from 1900 onwards")
+    # At four decimal places a uniform sector share is 0.0001 for 10,000 sectors.
+    if type(n_sectors) is not int or not 1 <= n_sectors <= 10_000:
+        raise RegionalMetoceanError("n_sectors must be an integer from 1 to 10000")
+    speed_values = validate.non_negative_values("speeds", speeds)
+    bearings = validate.non_negative_values("directions", directions)
+    if bearings.ndim != 1 or not bearings.size or (bearings > 360).any():
+        raise RegionalMetoceanError("directions must contain bearings from 0 to 360 degrees")
+    positive = speed_values[speed_values > 0]
+    if speed_values.ndim != 1 or positive.size < 2 or positive.min() == positive.max():
+        raise RegionalMetoceanError("the wind series needs two distinct positive speeds")
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            mle = fit_weibull_mle(speed_values)
+            moments = fit_weibull_moments(speed_values)
+    except ArithmeticError as exc:
+        raise RegionalMetoceanError("speeds outside the Weibull fit range") from exc
     mean = sum(speeds) / len(speeds)
     std = math.sqrt(sum((u - mean) ** 2 for u in speeds) / len(speeds))
+    # The moments solver uses a finite search interval. A clipped shape
+    # need not reproduce the observed spread. See scipy.stats.weibull_min
+    # for the two-parameter raw moments with location fixed at zero.
+    fitted_std = moments.A * math.sqrt(math.gamma(1 + 2 / moments.k)
+                                      - math.gamma(1 + 1 / moments.k) ** 2)
+    if not math.isclose(std, fitted_std, rel_tol=0.01):
+        raise RegionalMetoceanError("speeds outside the Weibull moments fit range")
+    if any(not math.isfinite(x) or round(float(x), 3) <= 0 for x in (mean, std, mle.A, moments.A)):
+        raise RegionalMetoceanError("speeds cannot be represented at catalogue precision")
     return {
         "years_used": sorted(years),
-        "record_hours": len(speeds),
-        "calm_hours": sum(1 for u in speeds if u == 0.0),
+        "record_hours": len(speeds) * hours_per_sample,
+        "calm_hours": sum(1 for u in speeds if u == 0.0) * hours_per_sample,
         "mean_m_s": round(mean, 3),
         "std_m_s": round(std, 3),
         "max_m_s": round(max(speeds), 3),
@@ -860,9 +1043,17 @@ def check_wind_resources(
         if wind is None:
             continue
         path = series.get(rid, _ROOT / wind["series_file"])
-        computed = compute_wind_resource(path, wind["direction_sector_count"])
-        if "monthly" in wind:
-            computed["monthly"] = compute_monthly_wind(path, wind["direction_sector_count"])
+        series_format = wind.get("series_format", "isd_hourly_csv_gz")
+        if series_format == "gtmba_erddap_daily_wind":
+            if "monthly" in wind:
+                raise RegionalMetoceanError(f"{rid}: monthly wind requires hourly data")
+            computed = summarise_daily_wind_file(path, wind["direction_sector_count"])
+        elif series_format == "isd_hourly_csv_gz":
+            computed = compute_wind_resource(path, wind["direction_sector_count"])
+            if "monthly" in wind:
+                computed["monthly"] = compute_monthly_wind(path, wind["direction_sector_count"])
+        else:
+            raise RegionalMetoceanError(f"{rid}: unknown wind series_format")
         if any(wind[key] != value for key, value in computed.items()):
             drifted.append(rid)
     return drifted
@@ -877,7 +1068,11 @@ def main(argv: list[str] | None = None) -> int:
     if drifted:
         print("wind statistics differ from the series: " + ", ".join(drifted))
         return 1
-    print("regional metocean: dataset valid; wind statistics match their series")
+    drifted = check_joint_wind_wave()
+    if drifted:
+        print("joint wind-wave tables differ from the series: " + ", ".join(drifted))
+        return 1
+    print("regional metocean: dataset valid; wind statistics and joint tables match their series")
     return 0
 
 
