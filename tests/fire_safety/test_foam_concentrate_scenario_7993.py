@@ -79,3 +79,9 @@ def test_sum_policy_names_all_areas_and_gives_no_scenario_warning():
     conc = concentrate_quantity(demand, 3.0, 0.0)
     assert conc.concentrate_area == "all areas (simultaneous)"
     assert conc.warnings == ()
+
+
+def test_generator_hoses_contribute_to_storage():
+    demand = foam_demand([HELI, FLOOR], (hose for hose in HOSES), "max")
+    assert demand.design_solution_flow_lpm == 3400
+    assert concentrate_quantity(demand, 3, 100).total_concentrate_l == (39000 + 800 * 20) * 0.03 * 2

@@ -154,9 +154,9 @@ def _entry(key: str, item: Any, library_path: Path) -> LibraryEntry:
         note = f"{note} [{VERIFY_MARKER}]" if note else f"[{VERIFY_MARKER}]"
     try:
         citation = Citation(
-            standard=_clean(citation_cfg.get("standard", "")),
-            edition=_clean(citation_cfg.get("edition", "")),
-            clause=_clean(citation_cfg.get("clause", "")),
+            standard=_clean(_req(citation_cfg, "standard", f"{label}.citation")),
+            edition=_clean(_req(citation_cfg, "edition", f"{label}.citation")),
+            clause=_clean(_req(citation_cfg, "clause", f"{label}.citation")),
             note=note,
         )
         criterion = FoamCriterion(

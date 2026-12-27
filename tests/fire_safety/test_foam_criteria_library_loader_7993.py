@@ -59,3 +59,15 @@ def test_null_note_is_empty_not_none(tmp_path):
                                        {"key": "b", "note": "null", "verify": "true"}))
     assert lib["a"].criterion.citation.note == ""
     assert lib["b"].criterion.citation.note == f"[{VERIFY_MARKER}]"
+
+
+@pytest.mark.parametrize("field", ["standard", "edition", "clause"])
+def test_null_mandatory_citation_is_refused(tmp_path, field):
+    import yaml
+
+    path = _write(tmp_path, {"key": "deck"})
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["criteria"]["deck"]["citation"][field] = None
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match=field):
+        load_criteria_library(path)
