@@ -190,7 +190,16 @@ class EndConnection(BaseModel):
             riser (nonlinear moment against deflection angle), emitted in
             place of the constant stiffness. Leave ``bending_stiffness`` at 0
             when it is given.
+        twisting_stiffness: End twisting stiffness (kN.m/rad), used by OrcaFlex
+            only when the line has ``include_torsion``. Default None (written
+            blank, as before); ``math.inf`` is written as ``Infinity``, as the
+            tower lines of the public Orcina example A03 "Jumper to high
+            tower" give it (#8207 after-merge read).
     """
+
+    # JSON writes an infinite stiffness as Infinity, not null, so a fixed end
+    # or an infinite twisting stiffness survives model_dump_json and reload.
+    model_config = ConfigDict(ser_json_inf_nan="constants")
 
     type: ConnectionType = Field(..., description="Connection type")
     name: str | None = Field(default=None, description="Connected object name")
@@ -212,6 +221,10 @@ class EndConnection(BaseModel):
         default=None, min_length=1,
         description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
     )
+    twisting_stiffness: float | None = Field(
+        default=None, ge=0,
+        description="End twisting stiffness (kN.m/rad); used only with include_torsion",
+    )
 
     @model_validator(mode="after")
     def validate_one_stiffness(self) -> "EndConnection":
@@ -223,6 +236,24 @@ class EndConnection(BaseModel):
                 f"bending_stiffness_table={self.bending_stiffness_table!r})"
             )
         return self
+
+    @field_validator("twisting_stiffness", mode="before")
+    @classmethod
+    def validate_twisting_stiffness(cls, v):
+        """None, ``math.inf`` or a real, finite value >= 0 (kN.m/rad).
+
+        Checked before pydantic's float coercion, which reads True as 1.0 and
+        False as 0.0 (a YAML ``Yes`` would become a finite restraint).
+        Booleans, NumPy booleans, masked entries, NaN, -inf, complex and time
+        values are refused; text is left to pydantic's float parsing, which
+        refuses malformed text.
+        """
+        if v is None or isinstance(v, str):
+            return v
+        number = _v.real("twisting_stiffness", v)
+        if number == math.inf:
+            return number
+        return _v.non_negative("twisting_stiffness", number)
 
     @field_validator("position", mode="before")
     @classmethod
