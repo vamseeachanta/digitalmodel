@@ -78,7 +78,7 @@ from digitalmodel.geotechnical.welch_reese_stiff_clay_py import (
     welch_reese_1972_stiff_clay_cyclic_py,
     welch_reese_1972_stiff_clay_static_py,
 )
-from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
+from digitalmodel.geotechnical.weak_rock_py import K_RM_RANGE, reese_1997_weak_rock_py
 
 CASE_SCHEMA = "lateral-pile-case/1"
 _DATA = Path(__file__).resolve().parents[3] / "data" / "lateral_pile"
@@ -332,7 +332,7 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         return _sand_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                             numerics, bool(spec["load_case"].get("cyclic", False)))
     if method == "reese_1997_weak_rock":
-        return _weak_rock_curves(soil["layers"], depths, float(geometry["diameter_m"]))
+        return _weak_rock_curves(soil["layers"], depths, geometry["diameter_m"])
     if method == "bhattacharya_2006_stiff_clay_cyclic":
         if not bool(spec["load_case"].get("cyclic", False)):
             raise ValueError(f"{method} is a cyclic curve; for static loading use "
@@ -387,12 +387,27 @@ PISA_NOT_ESTABLISHED = (
     "PISA distributed lateral load springs only and do not reproduce a PISA "
     "monopile analysis"
 )
-PISA_ALL_NOT_ESTABLISHED = (
-    "the four PISA components are solved together, but the calibrations are read "
-    "through OpenPile 1.0.3 and not from Byrne et al. (2020) or Burd et al. (2020); "
-    "no comparison with a published field test or 3D finite element benchmark is "
-    "made, and the relative-density calibration range is not established"
-)
+_PISA_ALL_COMMON = (
+    "no comparison with a published field test or 3D finite element benchmark "
+    "is made; the beam is Euler-Bernoulli (the PISA 1D model uses Timoshenko "
+    "elements), and the calibration range is not enforced")
+# Scope of a four-component run, by method: where its calibration was read and
+# which published response it has been compared with.
+PISA_ALL_NOT_ESTABLISHED = {
+    "pisa_cowden_clay_py": (
+        "the four PISA components are solved together with the calibration read "
+        "first-hand from Byrne et al. (2020) Table 4; no published pile response "
+        "is compared; " + _PISA_ALL_COMMON),
+    "pisa_bothkennar_clay_py": (
+        "the four PISA components are solved together, but the calibration is read "
+        "through OpenPile 1.0.3 and not first-hand from Burd et al. (2020); "
+        + _PISA_ALL_COMMON),
+    "pisa_dunkirk_sand_py": (
+        "the four PISA components are solved together with the calibration read "
+        "first-hand from Burd et al. (2020) Table 6; the response matches the "
+        "published 1D model of Burd et al. (2020) Table 7 (piles C1 and C4, "
+        "DR 75 %) within 1.7 %; " + _PISA_ALL_COMMON),
+}
 
 
 def _layer_at(ordered: Sequence[Mapping[str, Any]], depth: float, method: str) -> Mapping[str, Any]:
@@ -640,19 +655,38 @@ def _weak_rock_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, 
 
     x_r is the depth below the mudline: every layer of this method is rock,
     so a soil overburden above the rock is not represented.
+
+    Accepted domain, checked with ``digitalmodel.common.validate`` before any
+    curve is built: ``diameter_m`` finite and positive; the layer bounds as
+    in ``_ordered_layers``; in every layer ``initial_modulus_kpa`` and
+    ``ucs_kpa`` finite and positive, ``rqd_percent`` in [0, 100] and ``k_rm``
+    in [0.00005, 0.0005]; ``depths`` finite and non-negative. Booleans,
+    masked values, NaN, None, time values, complex values and text (also
+    numeric text such as "5000") are refused.
     """
     method = "reese_1997_weak_rock"
+    diameter = validate.positive("geometry.diameter_m", diameter_m)
     ordered = _ordered_layers(layers, method)
-    for layer in ordered:
+    inputs = {}
+    for i, layer in enumerate(layers):
         missing = [name for name in _WEAK_ROCK_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        name = f"{method} layers[{i}]"
+        inputs[id(layer)] = {
+            "initial_modulus_kpa": validate.positive(f"{name}.initial_modulus_kpa",
+                                                     layer["initial_modulus_kpa"]),
+            "ucs_kpa": validate.positive(f"{name}.ucs_kpa", layer["ucs_kpa"]),
+            "rqd_percent": validate.in_range(f"{name}.rqd_percent", layer["rqd_percent"],
+                                             0.0, 100.0),
+            "k_rm": validate.in_range(f"{name}.k_rm", layer["k_rm"], *K_RM_RANGE),
+        }
+    validate.non_negative_values("depths", depths)
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
-        curves.append(reese_1997_weak_rock_py(
-            depth_below_rock_m=depth, diameter_m=diameter_m,
-            **{name: float(layer[name]) for name in _WEAK_ROCK_INPUTS}))
+        curves.append(reese_1997_weak_rock_py(depth_below_rock_m=depth, diameter_m=diameter,
+                                              **inputs[id(layer)]))
     return tuple(curves)
 
 
@@ -741,6 +775,10 @@ def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float
         missing = [name for name in _WELCH_REESE_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        # Even layers between nodes contribute to integrated strength and stress.
+        validate.positive("su_kpa", layer["su_kpa"])
+        validate.positive("eps50", layer["eps50"])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
@@ -985,7 +1023,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
             "soil_reaction_kn_m": list(result.soil_reaction_kn_m),
             "element_rotation_rad": rotations,
             "distributed_moment_kn_m_per_m": list(result.distributed_moment_kn_m_per_m),
-            "not_established": (PISA_ALL_NOT_ESTABLISHED if components == "all"
+            "not_established": (PISA_ALL_NOT_ESTABLISHED[method] if components == "all"
                                 else PISA_NOT_ESTABLISHED),
         }
     return output

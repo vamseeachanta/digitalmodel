@@ -22,6 +22,14 @@ foundation real constant directly. The generated script runs on a licensed MAPDL
 via the fail-closed ANSYS runner (#940); this module needs no license (it only
 writes text).
 
+Results export (#6787): with ``export_load_case`` set, the deck is followed by
+the :mod:`digitalmodel.ansys.results_export` block (reactions, applied nodal
+forces and nodal rotation angles). The deck applies no ``F`` command and
+rotates no node; its two pressures reach
+:func:`~digitalmodel.ansys.results_export.equilibrium_gate` as
+``distributed_loads`` from :func:`mudmat_distributed_loads`. The option is
+off by default, so the default deck is unchanged.
+
 Honesty: a SHELL181 plate on a linear Winkler foundation is a screening
 idealisation. It assumes the soil is a bed of linear springs that can take
 **tension as well as compression** (no uplift / no contact separation), no soil
@@ -35,6 +43,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+
+from digitalmodel.ansys.results_export import append_results_export
 
 
 @dataclass
@@ -91,8 +101,50 @@ class MudmatGeometry:
         return issues
 
 
-def generate_mudmat_apdl(geom: MudmatGeometry) -> str:
-    """Return a complete MAPDL ``.inp`` script for the mudmat screening FE."""
+def generate_mudmat_apdl(geom: MudmatGeometry, *, export_load_case: str | None = None,
+                         export_mesh_level: int = 0) -> str:
+    """Return a complete MAPDL ``.inp`` script for the mudmat screening FE.
+
+    With ``export_load_case`` set, the results-export block of #6787 is
+    appended for that load case and mesh level; without it the deck is
+    unchanged. The deck's loads are two pressures, so its ``applied_loads``
+    table holds no force: pass :func:`mudmat_distributed_loads` to
+    :func:`~digitalmodel.ansys.results_export.equilibrium_gate`.
+    """
+    deck = _mudmat_deck(geom)
+    if export_load_case is None:
+        return deck
+    return append_results_export(deck, export_load_case, export_mesh_level)
+
+
+def mudmat_distributed_loads(geom: MudmatGeometry) -> dict[str, tuple[float, float, float]]:
+    """Global resultants (N) of the deck's two pressures, for ``equilibrium_gate``.
+
+    ``applied_field_pressure`` is the uniform-plus-gradient field on face 1,
+    p_uniform * L * B (the moment gradient integrates to zero force), and
+    ``soil_reaction_pressure`` is q = V / A_eff over the effective patch on
+    face 2, q * A_eff. Both equal V. Their directions are the ones the deck
+    intends (field downward, -Z; patch upward, +Z); the SFE face sign
+    convention is not established from the held command reference, so a patch
+    acting on the wrong face shows as a reaction of 2V and the gate fails. The
+    totals are the intended ones: if the meshed patch (elements selected by
+    centroid) covers a different area, the gate also fails. The overturning
+    moment is not gated (the gate checks forces only).
+    """
+    issues = geom.validate()
+    if issues:
+        raise ValueError("invalid mudmat geometry: " + "; ".join(issues))
+    v_n = geom.vertical_load_kn * 1000.0
+    mat_l, mat_b = geom.mat_length_mm, geom.mat_width_mm
+    a_eff = (mat_l - 2.0 * (geom.moment_kNm * 1.0e6) / v_n) * mat_b
+    p_uniform, q_soil = v_n / (mat_l * mat_b), v_n / a_eff  # MPa, as written to the deck
+    applied, soil = p_uniform * mat_l * mat_b, q_soil * a_eff
+    return {"applied_field_pressure": (0.0, 0.0, -applied),
+            "soil_reaction_pressure": (0.0, 0.0, soil)}
+
+
+def _mudmat_deck(geom: MudmatGeometry) -> str:
+    """The mudmat deck without the results-export block."""
     issues = geom.validate()
     if issues:
         raise ValueError("invalid mudmat geometry: " + "; ".join(issues))
@@ -271,9 +323,12 @@ FINISH
 """
 
 
-def write_mudmat_inp(geom: MudmatGeometry, path: Path | str) -> Path:
+def write_mudmat_inp(geom: MudmatGeometry, path: Path | str, *,
+                     export_load_case: str | None = None, export_mesh_level: int = 0) -> Path:
     """Write the generated APDL script to ``path`` and return it."""
     out = Path(path)
+    text = generate_mudmat_apdl(geom, export_load_case=export_load_case,
+                                export_mesh_level=export_mesh_level)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(generate_mudmat_apdl(geom), encoding="utf-8", newline="\n")
+    out.write_text(text, encoding="utf-8", newline="\n")
     return out
