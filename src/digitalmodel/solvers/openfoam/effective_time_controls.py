@@ -12,9 +12,12 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import PurePosixPath, PureWindowsPath
 from types import MappingProxyType
 from typing import Mapping
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 
 # OpenCFD OpenFOAM v2312 (2023), interFoam.C lines 81-103 selects LTS/global.
@@ -294,6 +297,11 @@ class TimeStepResponse:
         object.__setattr__(self, "after_values", tuple(self.after_values))
 
 
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as the caller wrote it (0.3, not 0.2999...)."""
+    return Decimal(repr(float(value)))
+
+
 def _response_check(
     response: TimeStepResponse | None,
     before: SettingsSnapshot,
@@ -335,13 +343,31 @@ def _response_check(
         or not response.criterion_source.strip()
     ):
         return "NOT_EVALUATED", "missing_or_invalid_response_criterion", None
-    # Independent observation arithmetic: D = max_i |after_i - before_i|.
+    # Independent observation arithmetic: D = max_i |after_i - before_i|, each
+    # pair through the shared absolute_residual operator on the written decimals.
     # The strict D > caller limit is this API's explicit evidence criterion;
     # it is not a CFD stability bound, solver prediction or causal attribution.
-    difference = max(abs(right - left) for left, right in zip(old, new))
+    units = "1/s" if metric == "rDeltaT" else "s"
+    criterion = Criterion(
+        "absolute_residual",
+        ">",
+        units,
+        Quantity(_exact(limit), units),
+        response.criterion_source,
+    )
+    result = max(
+        (
+            criterion.evaluate(
+                Quantity(_exact(right), units), Quantity(_exact(left), units)
+            )
+            for left, right in zip(old, new)
+        ),
+        key=lambda item: item.metric,
+    )
+    difference = float(result.metric)
     record = {
         "metric": metric,
-        "units": "1/s" if metric == "rDeltaT" else "s",
+        "units": units,
         "before_values": list(old),
         "after_values": list(new),
         "before_snapshot_sha256": response.before_snapshot_sha256,
@@ -349,8 +375,9 @@ def _response_check(
         "minimum_change": limit,
         "criterion_source": response.criterion_source,
         "maximum_absolute_change": difference,
+        "criterion": result.to_record(),
     }
-    if difference <= limit:
+    if result.status != "PASS":
         return "FAIL", "response_change_not_above_threshold", record
     return "PASS", "measured_time_step_response_changed", record
 
