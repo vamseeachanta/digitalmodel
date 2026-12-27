@@ -239,16 +239,60 @@ def _cited(data: dict[str, Any], sources: dict[str, Any], key: str, *,
     return result
 
 
+# Row fields the code reads, checked against every catalogue whatever schema
+# its directory supplies: an older catalogue (no ``flex_joint`` record, gaps
+# without ``buoyancy`` or ``lmrp_bop``) declares the same schema_version, so
+# its own schema would pass it and ``base_case_spec`` would fail later.
+_GAP_TEXT = {"type": "string", "pattern": "^not established: \\S"}
+_ROW_FIELDS_READ = {
+    "type": "object",
+    "required": ["flex_joint", "gaps"],
+    "properties": {
+        "flex_joint": {
+            "type": "object",
+            "required": ["source_line", "upper_end",
+                         "lower_end_bending_stiffness_kn_m_per_deg", "stiffness_unit_basis"],
+            "properties": {
+                "source_line": {"type": "string", "pattern": "\\S"},
+                "upper_end": {"type": "string", "pattern": "^(rigid|not established): \\S"},
+                "lower_end_bending_stiffness_kn_m_per_deg": {"anyOf": [
+                    {"type": "number", "exclusiveMinimum": 0}, _GAP_TEXT]},
+                "stiffness_unit_basis": {"type": "string",
+                                         "pattern": "^(assumed|confirmed): \\S"},
+            },
+        },
+        "gaps": {"type": "object", "required": ["buoyancy", "lmrp_bop"],
+                 "properties": {"buoyancy": _GAP_TEXT, "lmrp_bop": _GAP_TEXT}},
+    },
+}
+
+
+def _check_fields_read(row: dict[str, Any]) -> None:
+    try:
+        Draft202012Validator(_ROW_FIELDS_READ).validate(row)
+    except ValidationError as exc:
+        location = ".".join(str(part) for part in exc.absolute_path) or "row"
+        detail = f" ({exc.message})" if exc.validator == "required" else ""
+        raise CatalogueValidationError(
+            f"row {row.get('id')!r} {location}: {exc.validator} validation failed{detail} "
+            "(a catalogue before the flex_joint record needs migrating)") from None
+
+
 def load_stackups(directory: str | Path = DATABASE_DIR, *,
                   allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation``.
 
+    Besides the directory's own schema, every row must carry the fields the
+    case generators read (``_ROW_FIELDS_READ``), so a catalogue written before
+    the ``flex_joint`` record is refused here rather than failing later.
+
     Raises:
-        CatalogueValidationError: files, schema or citations fail.
+        CatalogueValidationError: files, schema, citations or the fields read fail.
     """
     data, sources = _read_catalogue(Path(directory))
     rows = _cited(data, sources, "records", allow_synthetic=allow_synthetic)
     for row in rows:
+        _check_fields_read(row)
         for key in ("riser_pipe", "slip_joint", "choke_and_kill", "drill_pipe"):
             if row[key]["inner_diameter_m"] >= row[key]["outer_diameter_m"]:
                 raise CatalogueValidationError(f"{key} inner diameter must be below outer diameter")

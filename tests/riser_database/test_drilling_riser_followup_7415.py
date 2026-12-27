@@ -107,6 +107,75 @@ def test_a_flex_joint_gap_instead_of_a_value_loads_and_writes_a_case(tmp_path):
         "not established")
 
 
+def _previous_catalogue(tmp_path):
+    """The catalogue as on main before this follow-up, with its own schema.
+
+    Undoes this PR's catalogue change: no ``flex_joint`` record or unit, the
+    flex-joint gap text back in ``gaps``, and a schema that neither declares
+    nor requires ``flex_joint`` nor requires the two gap keys. Both versions
+    declare ``schema_version: 1``.
+    """
+    directory, data = _copy(tmp_path)
+    schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
+    row = data["records"][0]
+    del row["flex_joint"]
+    del data["units"]["connection_bending_stiffness"]
+    row["gaps"] = {
+        "buoyancy": row["gaps"]["buoyancy"],
+        "lmrp_bop": row["gaps"]["lmrp_bop"],
+        "flex_joint_stiffness": "not established: the example riser ends have infinite "
+                                "connection bending stiffness",
+        "riser_joint_rating": row["gaps"]["riser_joint_rating"],
+    }
+    record = schema["$defs"]["record"]
+    record["required"].remove("flex_joint")
+    del record["properties"]["flex_joint"]
+    del record["properties"]["gaps"]["required"]
+    (directory / "data.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+    (directory / "schema.json").write_text(json.dumps(schema, indent=2), encoding="utf-8")
+    assert data["schema_version"] == 1
+    return directory
+
+
+def test_previous_catalogue_with_its_own_schema_is_refused_at_load(tmp_path):
+    directory = _previous_catalogue(tmp_path)
+    with pytest.raises(CatalogueValidationError, match="flex_joint"):
+        drs.load_stackups(directory)
+
+
+def test_previous_catalogue_never_reaches_the_case_generators_as_a_key_error(tmp_path):
+    directory = _previous_catalogue(tmp_path)
+    with pytest.raises(CatalogueValidationError, match="flex_joint"):
+        drs.base_case_spec(ROW, directory)
+    with pytest.raises(CatalogueValidationError, match="flex_joint"):
+        drs.expand_matrix(ROW, directory=directory, water_depths_m=[1020],
+                          mud_densities_kg_m3=[2200], wave_heights_m=[1.5])
+
+
+@pytest.mark.parametrize("key", ["buoyancy", "lmrp_bop"])
+def test_supplied_schema_without_required_gaps_still_refuses_a_missing_gap(tmp_path, key):
+    directory, data = _copy(tmp_path)
+    schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
+    del schema["$defs"]["record"]["properties"]["gaps"]["required"]
+    del data["records"][0]["gaps"][key]
+    (directory / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match=key):
+        drs.load_stackups(directory)
+
+
+@pytest.mark.parametrize("value", [0, -120.0, None, True, "120", "not established:"])
+def test_supplied_schema_without_flex_joint_rules_still_checks_the_stiffness(tmp_path, value):
+    directory, data = _copy(tmp_path)
+    schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
+    schema["$defs"]["record"]["properties"]["flex_joint"] = {"type": "object"}
+    data["records"][0]["flex_joint"]["lower_end_bending_stiffness_kn_m_per_deg"] = value
+    (directory / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
+    (directory / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError):
+        drs.load_stackups(directory)
+
+
 def test_hand_built_row_without_a_gap_gives_a_value_error_not_a_key_error():
     row = copy.deepcopy(drs.stackup_row(ROW))
     del row["gaps"]["buoyancy"]
