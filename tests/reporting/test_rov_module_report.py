@@ -66,6 +66,21 @@ def test_api_replay_matches_hand_calculation():
     assert_oracle(builder().calculate())
 
 
+def test_scatter_figure_shows_only_sampled_points():
+    from digitalmodel.subsea.rov import scatter_operability
+
+    report = builder()
+    data = report.calculate()
+    inputs = data["inputs"]
+    # At 1.875 and 2.375 m only the first three and four cells qualify.
+    for alpha, expected in [(0.75, 60.0), (0.95, 80.0)]:
+        result = scatter_operability(inputs["scatter"], inputs["hs_limit_m"], alpha)
+        close(result.operability_pct, expected)
+    figure = report.render(data).split('aria-label="Scatter operability against alpha"')[1].split("</svg>")[0]
+    assert figure.count("<circle ") == 5
+    assert "<polyline" not in figure
+
+
 def test_wrong_value_fails_oracle():
     data = builder().calculate()
     data["scatter"]["operability_pct"] *= 1.001

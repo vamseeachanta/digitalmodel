@@ -252,7 +252,8 @@ class SpanNaturalFrequency:
         self.require_axial_stability()
         inp = self._inp
         C1 = _C1[inp.bc]
-        # F105 (2006) Sec. 6.7.2: delta/D with D the outer diameter including coating.
+        # delta/D with D the outer diameter including coating: DNV-RP-F105 (2006)
+        # Sec. 6.7.2 (p. 32) and the Sec. 1.14 symbol list (p. 11).
         sag_ratio = inp.sag_m / hydrodynamic_diameter(inp)
         sag_factor = math.sqrt(max(0.0, 1.0 + ce * sag_ratio**2))
         # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)

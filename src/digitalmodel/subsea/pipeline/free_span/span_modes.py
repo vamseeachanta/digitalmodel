@@ -391,8 +391,9 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
     # Sec. 2.3.3: Uc / alpha with alpha floored at 0.6 is min(Uc + Uw, Uc / 0.6).
     # _in_line_demand takes this velocity in place of the Uc + Uw its docstring names.
     velocity_il = min(velocity, inp.current_velocity_ms / _ALPHA_MIN)
-    # F105 (2006) Sec. 2.3.3 (p.15): D in L/D includes the coating.
-    length_factor = max(0.0, 1.0 - inp.span_length_m / (_LD_DIVISOR * hydrodynamic_diameter(inp)))
+    # L/D with D including coating, F105 (2006) Sec. 2.3.3 (p. 15).
+    length_factor = max(
+        0.0, 1.0 - inp.span_length_m / (_LD_DIVISOR * hydrodynamic_diameter(inp)))
     required_il = inp.gamma_IL * _in_line_demand(inp, velocity_il) * length_factor
     required_cf = inp.gamma_CF * _cross_flow_demand(inp, velocity)
     ratio_il = lowest["IL"] / required_il if required_il > 0.0 else math.inf

@@ -295,9 +295,7 @@ class SpanAllowableLength:
         if velocity <= 0.0:
             return math.inf
         demand = _in_line_demand(inp, velocity)
-        # F105 (2006) Sec. 2.3.3 (p.15): D in (1 - (L/D)/250) is the outer diameter
-        # including coating, as in the 1/D term; Ds would denote the steel diameter.
-        ld_limit = _LD_DIVISOR * hydrodynamic_diameter(inp)
+        ld_limit = _LD_DIVISOR * hydrodynamic_diameter(inp)  # Sec. 2.3.3: D incl. coating
 
         def margin(length: float) -> float:
             return self._frequency(length, 0) / inp.gamma_IL - demand * (1.0 - length / ld_limit)
@@ -375,6 +373,9 @@ class SpanAllowableLength:
         stiffness = self._EI * (1.0 + self._inp.concrete_stiffness_factor)
         a = coefficient * self._W_sub / stiffness
         b = self._inp.effective_axial_force_N / (_EULER_FACTORS[self._inp.bc] * stiffness)
+        # Steel od_m: F105 (2006) ties no clause to this one-diameter sag length,
+        # so whether it takes the coated D (as delta/D in Sec. 6.7.2) is not
+        # established (#7298).
         d = self._inp.od_m
         if b == 0.0:
             return (d / a) ** 0.25
