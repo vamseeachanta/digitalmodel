@@ -23,5 +23,10 @@
     "change": "Review wave_forecast, the short-crested phased forecast and its horizons, and work the predictable-zone width by hand: two equal components at 0.5 and 1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with no components (F14); a NaN or infinite mean heading was put on every component or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN aperture and 0 s for an energetic fraction of 0 (F16). All are now refused with ValueError.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "Fix F7: GridRAO takes mirror_xz for a hull symmetric about its xz plane. A 0-180 deg grid is extended to -180-180 deg by the reflection y -> -y (heading beta to -beta): surge, heave and pitch keep their sign, sway, roll and yaw change it (derived here). Worked by hand on a three-heading grid: yaw at 270 deg is minus yaw at 90 deg. The option is off by default, and a grid that does not run from 0 to 180 deg is refused.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]
