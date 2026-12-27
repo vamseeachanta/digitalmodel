@@ -247,11 +247,10 @@ these negative tests. This is inventory consistency, not equation verification.
 - Supplying a bollard-pull factor does not override astern/transverse fractions.
   A comparison flag does not establish an operating limit or class compliance.
   [src/digitalmodel/tug/bollard_pull.py:L80-L97]
-- Fender search requires an ordered finite contact-band basis and positive
-  finite resolution from the caller. Zero resolution divides by zero; negative
-  resolution does not define a meaningful search. Tied optima retain the first
-  scanned centre; no continuous optimum is established.
-  [src/digitalmodel/tug/fendering.py:L85-L111]
+- Fender search rejects nonpositive or nonfinite resolution and unordered
+  or nonfinite bands. Tied optima retain the first scanned centre.
+  A continuous optimum is not established.
+  [src/digitalmodel/tug/fendering.py:L82-L127]
 - Girting needs ordered, nonempty, physically qualified GZ samples. The critical
   load depends on sampled bounds and interpolation; equality at the deck edge
   has no positive margin. A last-sample angle returned without a crossing is

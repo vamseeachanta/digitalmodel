@@ -136,6 +136,8 @@ def resolve_access_multiplier(
     Returns the dict plus a basis string flagging assumption status for FrPS.
     """
     key = access_class.value
+    if access_class is AccessClass.SUBSEA_HUB_SPOKE and key not in multiplier_table:
+        raise ValueError(f"Missing access multipliers for {key}")
     table = multiplier_table.get(key, {})
     if access_class is AccessClass.DRY_TREE_FRPS:
         basis = (

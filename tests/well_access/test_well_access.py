@@ -1245,3 +1245,12 @@ def test_wed_unknown_fleet_refused(tmp_path):
     }
     with pytest.raises(ValueError, match="moduu"):
         router(cfg)
+
+
+def test_subsea_needs_its_own_access_entry():
+    program = replace(PROGRAM, access_class=SUB)
+    # A valid dry-tree key alone cannot establish subsea access.
+    with pytest.raises(ValueError, match=SUB.value):
+        run_lifecycle(program, CALIBRATION, {DRY.value: {"lwi": 1.0}}, SUB_POOLS, 90)
+    result = run_lifecycle(program, CALIBRATION, ACCESS, SUB_POOLS, 90)
+    assert result.total_deferred_events == 10 * 20 * 0.2 * (1 - 0.6)
