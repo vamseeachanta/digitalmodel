@@ -1,10 +1,10 @@
 # Added resistance module analysis
 
-[index.html](index.html) inventories the screening core of
-`src/digitalmodel/hydrodynamics/added_resistance` (STAWAVE-1 reflection with its
-gates, the spectral mean, added shaft power and constant-power speed loss), works a
-synthetic ship against hand calculations, records finding F1 as fixed in revision B and F2 as open. The
-Gerritsma-Beukelman radiated-energy route is outside this revision. Physical
+[index.html](index.html) covers the screening API, including the Gerritsma-Beukelman
+force calculation and the bundled example. Revision C compares the
+head-sea result with the published SailSim M7 calculation and checks
+both reflection examples by hand. Without sectional inputs the example
+retains `NOT_EVALUATED` for radiated resistance. Physical
 validation is `NOT_EVALUATED`.
 
 ## Rebuild
