@@ -24,9 +24,7 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.common import validate
-
-from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
+from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter, validated_csf
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
 
 # Fixed-pinned C4 from Euler-Bernoulli beam theory (assumed; not in Table 6-1).
@@ -182,10 +180,7 @@ class SpanVIVAmplitude:
         E is taken as EI / I_steel so that it matches the supplied EI.
         """
         inp = self._inp
-        try:
-            csf = validate.non_negative("concrete_stiffness_factor", inp.concrete_stiffness_factor)
-        except TypeError as exc:
-            raise ValueError(str(exc)) from exc
+        csf = validated_csf(inp.concrete_stiffness_factor)
         if A_over_D <= 0.0:
             return 0.0
         c4 = _C4_TABLE_6_1.get(inp.bc, _C4_TABLE_6_1[BoundaryConditionF105.PINNED_PINNED])

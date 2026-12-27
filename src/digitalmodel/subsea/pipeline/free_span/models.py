@@ -5,6 +5,7 @@ All physical quantities in SI units unless noted in field names.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -169,6 +170,14 @@ class PipeSpanInput:
     # and Sec. 6.7.5, A = C4 (1 + CSF) D (Ds - t) E / Leff^2. EI stays the steel
     # value. Check field-joint bending separately (Sec. 6.2.5 assumed).
     concrete_stiffness_factor: float = 0.0
+
+
+def validated_csf(value: float, name: str = "concrete_stiffness_factor") -> float:
+    """Check the opt-in factor before crediting stiffness or computing stress."""
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0):
+        raise ValueError(f"{name} must be a finite number >= 0, got {value!r}")
+    return float(value)
 
 
 def hydrodynamic_diameter(inp: PipeSpanInput) -> float:

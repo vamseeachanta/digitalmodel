@@ -79,7 +79,7 @@ from digitalmodel.geotechnical.f105_soil_stiffness import (
 )
 
 from .concrete_stiffening import concrete_stiffness_factor
-from .models import BoundaryConditionF105, PipeSpanInput
+from .models import BoundaryConditionF105, PipeSpanInput, validated_csf
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
 from .wave_velocity import compute_wave_velocity, jonswap_gamma
@@ -465,15 +465,12 @@ def case_concrete_stiffness_factor(case: dict[str, Any]) -> float:
     the screen accepts finite CSF >= 0 (F105 Sec. 6.2.5 assumed). Positive CSF
     needs coating layers for mass and hydrodynamic diameter.
     """
-    value = case["geometry"].get("concrete_stiffness_factor", 0.0)
-    if (isinstance(value, bool) or not isinstance(value, (int, float))
-            or not math.isfinite(value) or value < 0):
-        raise ValueError(f"case {case['case_id']!r}: geometry.concrete_stiffness_factor "
-                         f"must be a finite number >= 0, got {value!r}")
+    value = validated_csf(case["geometry"].get("concrete_stiffness_factor", 0.0),
+                          f"case {case['case_id']!r}: geometry.concrete_stiffness_factor")
     if value > 0 and not case["geometry"].get("coatings"):
         raise ValueError(f"case {case['case_id']!r}: positive geometry.concrete_stiffness_factor "
                          "requires geometry.coatings")
-    return float(value)
+    return value
 
 
 def coating_mass_kg_per_m(case: dict[str, Any]) -> float:
