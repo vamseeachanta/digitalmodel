@@ -1,0 +1,1 @@
+- Add `refresh_registers` to refresh source references, method inventories, reviewed comparisons, regression bindings and operability atlas pins.
