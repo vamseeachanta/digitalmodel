@@ -48,11 +48,25 @@ def _is_missing(cell) -> bool:
 def _clean(speeds) -> np.ndarray:
     """Finite speeds of a record, with missing entries (NaN, None) dropped.
 
-    The kept entries are checked by :func:`digitalmodel.common.validate.finite_values`,
-    so booleans, masked entries, infinities, time values (``timedelta64``,
-    ``datetime64``, ``datetime``), complex values and text are refused, not cast.
+    Accepted input: a sequence or a 1-D or wider array of real numbers (Python
+    or NumPy integers, including ``int32``, and floats), in which None and NaN
+    mark a missing entry; an object-dtype array is filtered cell by cell the
+    same way as a list. The kept entries are checked by
+    :func:`digitalmodel.common.validate.finite_values`, so booleans, masked
+    entries (a masked array, or a list holding masked rows or
+    ``np.ma.masked``), infinities, time values (``timedelta64``,
+    ``datetime64``, ``datetime``), complex values and text are refused, not
+    cast. At least two finite entries must remain.
     """
-    if np.ma.isMaskedArray(speeds) or (hasattr(speeds, "dtype") and speeds.dtype.kind != "f"):
+    if isinstance(speeds, (list, tuple)) and any(np.ma.isMaskedArray(row) for row in speeds):
+        # The object cast below would drop each row's mask and read the hidden
+        # value, so a masked entry in any row is refused here, before the cast.
+        # A row with nothing masked is read as plain data (its NaN is dropped
+        # as missing and its values go through finite_values below).
+        if any(np.ma.getmaskarray(row).any() for row in speeds if np.ma.isMaskedArray(row)):
+            raise ValueError("speeds must not hold masked entries")
+        speeds = [np.ma.getdata(row) if np.ma.isMaskedArray(row) else row for row in speeds]
+    if np.ma.isMaskedArray(speeds) or (hasattr(speeds, "dtype") and speeds.dtype.kind not in "fO"):
         kept = speeds  # a masked, boolean, time or text array is refused whole
     else:
         cells = np.asarray(speeds) if hasattr(speeds, "dtype") else np.asarray(speeds, dtype=object)

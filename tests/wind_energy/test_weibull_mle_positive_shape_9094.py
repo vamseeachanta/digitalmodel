@@ -127,3 +127,68 @@ def test_missing_records_are_dropped(u):
     fit = resource.fit_weibull_mle(u)
     ref = resource.fit_weibull_mle([4.0, 6.0])
     assert (fit.k, fit.A) == (ref.k, ref.A)
+
+
+# Round 3: object arrays keep the missing-entry filter; masked rows are refused.
+
+_FIT_5_10 = (3.46154085, 8.39338707)  # main's fit of [5, None, 10] and of [5, 10]
+
+
+@pytest.mark.parametrize("missing", [None, np.nan, float("nan")])
+def test_object_array_missing_entry_is_dropped_mle(missing):
+    w = resource.fit_weibull_mle(np.array([5, missing, 10], dtype=object))
+    assert (w.k, w.A) == pytest.approx(_FIT_5_10, rel=1e-7)
+
+
+@pytest.mark.parametrize("missing", [None, np.nan])
+def test_object_array_missing_entry_is_dropped_moments(missing):
+    got = resource.fit_weibull_moments(np.array([5, missing, 10], dtype=object))
+    ref = resource.fit_weibull_moments([5.0, 10.0])
+    assert (got.k, got.A) == pytest.approx((ref.k, ref.A), rel=1e-12)
+
+
+def test_object_array_int32_cells_with_missing():
+    cells = np.array([np.int32(5), None, np.int32(10)], dtype=object)
+    w = resource.fit_weibull_mle(cells)
+    assert (w.k, w.A) == pytest.approx(_FIT_5_10, rel=1e-7)
+
+
+@pytest.mark.parametrize(
+    "cells",
+    [
+        [5.0, True, 10.0],
+        [5.0, np.timedelta64(3, "s"), 10.0],
+        [5.0, "7", 10.0],
+        [5.0, 1 + 2j, 10.0],
+        [5.0, np.inf, 10.0],
+        [None, None, None],
+        [np.nan, 5.0, None],
+    ],
+)
+def test_object_array_bad_cells_still_refused(cells):
+    with pytest.raises((TypeError, ValueError)):
+        resource.fit_weibull_mle(np.array(cells, dtype=object))
+
+
+@pytest.mark.parametrize("fit", [resource.fit_weibull_mle, resource.fit_weibull_moments])
+def test_list_of_masked_rows_is_refused(fit):
+    rows = [np.ma.array([5.0, 5.0, 5.01], mask=[0, 0, 1])]
+    with pytest.raises((TypeError, ValueError)):
+        fit(rows)
+
+
+def test_list_with_masked_constant_is_refused():
+    with pytest.raises((TypeError, ValueError)):
+        resource.fit_weibull_mle([5.0, np.ma.masked, 10.0])
+
+
+def test_list_of_unmasked_masked_rows_is_accepted():
+    rows = [np.ma.array([5.0, 10.0], mask=[0, 0])]
+    w = resource.fit_weibull_mle(rows)
+    assert (w.k, w.A) == pytest.approx(_FIT_5_10, rel=1e-7)
+
+
+def test_list_of_unmasked_row_drops_nan_like_a_list():
+    rows = [np.ma.array([5.0, np.nan, 10.0], mask=[0, 0, 0])]
+    w = resource.fit_weibull_mle(rows)
+    assert (w.k, w.A) == pytest.approx(_FIT_5_10, rel=1e-7)
