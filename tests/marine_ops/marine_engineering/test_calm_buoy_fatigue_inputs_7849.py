@@ -73,10 +73,21 @@ def test_f5_cycles_to_failure_refuses_nan():
     assert CURVE.cycles_to_failure(0.0) == math.inf
 
 
-@pytest.mark.parametrize("bad", [True, np.bool_(False), -1, math.inf, -math.inf, 1e308])
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(False), -1, math.inf, -math.inf, 1e308, None, "100", 1 + 2j,
+    np.timedelta64(5, "s"), np.datetime64("2026-01-01"), np.ma.masked,
+])
 def test_invalid_range_cannot_report_fatigue_life(bad):
     with pytest.raises(ValueError, match="stress_range"):
         CURVE.cycles_to_failure(bad)
+
+
+@pytest.mark.parametrize("stress, expected", [
+    (0, math.inf), (1, 1e12), (100, 1e6), (np.int32(100), 1e6), (np.float32(100), 1e6),
+])
+def test_hand_curve_cycles_to_failure(stress, expected):
+    # N = K / S**m with K = 1e12, m = 3: 1e12 / 100**3 = 1e6.
+    assert SNcurve("hand", 1e12, 3).cycles_to_failure(stress) == expected
 
 
 @pytest.mark.parametrize("bad", [

@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "f6c3ba0ed8b7516ab0f16090db1f970d63a15346ac601d55f26f6660daa82290",
     "changes.json": "f2aa9f09260e46c8c12ea58b314f2ce8c390b44f1cebe92f87fea9bf913172e5",
-    "index.html": "3983803bb141a98413a08a6766eed75ac18f2a7177b28839e7cde23f67d8200a",
+    "index.html": "dced6a70ef96df832df393d764ebeba53a35fa6a7d2dd6a7eb978cf0a7125c47",
     "results.json": "69538b0cd5ce852793ac6be85a4eae7d30c82fc7fe1ad825fc9faef9526e1353"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -22,7 +22,7 @@
     "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/spread_mooring_screen.py": "56bd1cc51e550e07632a39b86906d5fa741a9211758d02a62c7029be97ba3a07",
     "src/digitalmodel/mooring_fatigue/curves.py": "ba71aa692fc9b01624f590f9c3374d46f7041591c48677fb0080a0e55533dd0e",
     "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py": "092a69840a0b0d78fe2dd8b9ec180d64dc50a28f7d4e5796bc4a2f19dbaf0418",
-    "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py": "dd1579c8abe723533e57f07990af389d8c02b974a33ca669cc4cddd1044ee18e",
+    "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py": "e7e0abff082c147df1e318dc5384a905b47b1bf13678676c7f1efa7e455f5eb5",
     "tests/marine_ops/marine_engineering/test_spread_independent.py": "fabb63ac0fad3e010400a60d567f4c5c87a4f98c9b80db256abcd2b873f6212b",
     "tests/marine_ops/marine_engineering/test_spread_mooring_screen.py": "3b59917e832036d024bad0c6b9c4791a3503730aca43316cfdfaeff6f4f33036",
     "tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py": "7f8b5d7865ad1ec39edd370d30212ace594911541d26edd146c4fc9e369d3047",
