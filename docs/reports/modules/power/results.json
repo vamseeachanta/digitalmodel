@@ -92,11 +92,67 @@
       "discharge_after_kw": 50.0,
       "f13_energy_asked_kwh": 100.0,
       "f13_energy_available_kwh": 40.0,
+      "f13_energy_delivered_kwh": 40.0,
       "f13_soc_after": 0.1,
       "island_discharge_after_kw": 0.0,
       "setpoint_kw": 50.0,
       "soc_after": 0.25
     }
+  },
+  "fault": {
+    "infinite_bus": {
+      "fault_current_a": 31377.732021175314,
+      "fault_current_infinite_source_a": 31377.732021175314,
+      "full_load_current_a": 1804.2195912175807,
+      "rating_margin_a": null,
+      "rating_satisfied": null,
+      "short_circuit_kva": null,
+      "source_percent_impedance": null,
+      "total_percent_impedance": 5.75,
+      "x_over_r": null
+    },
+    "inputs": {
+      "equipment_rating_a": 30000.0,
+      "primary_short_circuit_a": 6740.0,
+      "primary_volts_ll": 13200.0,
+      "secondary_volts_ll": 480.0,
+      "transformer_kva": 1500.0,
+      "transformer_percent_z": 5.75
+    },
+    "with_source": {
+      "fault_current_a": 26834.87976313344,
+      "fault_current_infinite_source_a": 31377.732021175314,
+      "full_load_current_a": 1804.2195912175807,
+      "rating_margin_a": 3165.1202368665618,
+      "rating_satisfied": true,
+      "short_circuit_kva": 154097.09624778785,
+      "source_percent_impedance": 0.9734122423617917,
+      "total_percent_impedance": 6.723412242361792,
+      "x_over_r": null
+    }
+  },
+  "grading": {
+    "downstream_time_s": 0.6890808080808081,
+    "f17_nan_margin": "ValueError: min_margin_s must be finite",
+    "f17_negative_margin": "ValueError: min_margin_s must not be negative",
+    "f18_nan_minimum_operate": "ValueError: minimum_operate_current_A must be finite",
+    "f18_negative_restraint": "ValueError: restraint_current_A must not be negative",
+    "f18_zero_instantaneous": "ValueError: instantaneous_pickup_A must be positive",
+    "inputs": {
+      "downstream": {
+        "pickup_a": 200.0,
+        "tds": 1.0
+      },
+      "fault_current_a": 2000.0,
+      "upstream": {
+        "pickup_a": 400.0,
+        "tds": 2.0
+      }
+    },
+    "margin_s": 1.9270858585858583,
+    "min_margin_s": 0.3,
+    "pass": true,
+    "upstream_time_s": 2.6161666666666665
   },
   "inputs": {
     "a": {
@@ -131,6 +187,37 @@
       0.4
     ]
   },
+  "island": {
+    "f15_unequal_lengths": "ValueError: timestamps and frequencies must have the same length",
+    "f16_equal_times": "ValueError: timestamps must hold at least two distinct times",
+    "f16_nan_angle": "ValueError: angle_prev must be finite",
+    "f16_nan_frequency": "ValueError: frequencies must be finite",
+    "inputs": {
+      "angle_curr_deg": 10.0,
+      "angle_prev_deg": 350.0,
+      "frequencies_hz": [
+        60.0,
+        59.9,
+        59.85,
+        59.7
+      ],
+      "timestamps_s": [
+        0.0,
+        0.1,
+        0.2,
+        0.3
+      ]
+    },
+    "rocof_hz_per_s": -0.9499999999999887,
+    "rocof_tripped": false,
+    "thresholds": {
+      "rocof_hz_per_s": 1.0,
+      "vector_shift_deg": 10.0
+    },
+    "tripped": true,
+    "vector_shift_deg": 20.0,
+    "vector_shift_tripped": true
+  },
   "load_flow": {
     "cases": [
       {
@@ -149,20 +236,32 @@
             "angle_deg": 0.0,
             "bus_id": 1,
             "p_net_pu": 0.9999999984111843,
+            "q_gen_pu": 0.10102050718417921,
+            "q_limit": null,
             "q_net_pu": 0.10102050718417921,
-            "v_pu": 1.0
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
           },
           {
             "angle_deg": -5.768479503108474,
             "bus_id": 2,
             "p_net_pu": -0.9999999984111843,
+            "q_gen_pu": 6.785231931871749e-09,
+            "q_limit": null,
             "q_net_pu": 6.785231931871749e-09,
-            "v_pu": 0.9949361537104304
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.9949361537104304,
+            "v_status": "ok"
           }
         ],
         "converged": true,
         "iterations": 4,
-        "p_load_pu": 1.0
+        "p_load_pu": 1.0,
+        "q_limited_buses": [],
+        "voltage_violations": []
       },
       {
         "branch_results": [
@@ -180,20 +279,32 @@
             "angle_deg": 0.0,
             "bus_id": 1,
             "p_net_pu": 1.9999999999995433,
+            "q_gen_pu": 0.41742430504316097,
+            "q_limit": null,
             "q_net_pu": 0.41742430504316097,
-            "v_pu": 1.0
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
           },
           {
             "angle_deg": -11.789089239097102,
             "bus_id": 2,
             "p_net_pu": -1.9999999999995433,
+            "q_gen_pu": 7.354117315117037e-13,
+            "q_limit": null,
             "q_net_pu": 7.354117315117037e-13,
-            "v_pu": 0.9789063129307919
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.9789063129307919,
+            "v_status": "ok"
           }
         ],
         "converged": true,
         "iterations": 5,
-        "p_load_pu": 2.0
+        "p_load_pu": 2.0,
+        "q_limited_buses": [],
+        "voltage_violations": []
       },
       {
         "branch_results": [
@@ -211,20 +322,32 @@
             "angle_deg": 0.0,
             "bus_id": 1,
             "p_net_pu": 2.999999998261724,
+            "q_gen_pu": 0.9999999963046324,
+            "q_limit": null,
             "q_net_pu": 0.9999999963046324,
-            "v_pu": 1.0
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
           },
           {
             "angle_deg": -18.43494880590479,
             "bus_id": 2,
             "p_net_pu": -2.999999998261724,
+            "q_gen_pu": 1.9133299389295644e-09,
+            "q_limit": null,
             "q_net_pu": 1.9133299389295644e-09,
-            "v_pu": 0.9486832983461181
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.9486832983461181,
+            "v_status": "ok"
           }
         ],
         "converged": true,
         "iterations": 5,
-        "p_load_pu": 3.0
+        "p_load_pu": 3.0,
+        "q_limited_buses": [],
+        "voltage_violations": []
       },
       {
         "branch_results": [
@@ -242,20 +365,34 @@
             "angle_deg": 0.0,
             "bus_id": 1,
             "p_net_pu": 3.99999999999738,
+            "q_gen_pu": 1.999999999993193,
+            "q_limit": null,
             "q_net_pu": 1.999999999993193,
-            "v_pu": 1.0
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
           },
           {
             "angle_deg": -26.565051177043472,
             "bus_id": 2,
             "p_net_pu": -3.99999999999738,
+            "q_gen_pu": 1.9912960169676808e-12,
+            "q_limit": null,
             "q_net_pu": 1.9912960169676808e-12,
-            "v_pu": 0.8944271910004077
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.8944271910004077,
+            "v_status": "low"
           }
         ],
         "converged": true,
         "iterations": 6,
-        "p_load_pu": 4.0
+        "p_load_pu": 4.0,
+        "q_limited_buses": [],
+        "voltage_violations": [
+          2
+        ]
       },
       {
         "branch_results": [
@@ -273,20 +410,34 @@
             "angle_deg": 0.0,
             "bus_id": 1,
             "p_net_pu": 4.899999970679891,
+            "q_gen_pu": 4.005012352088764,
+            "q_limit": null,
             "q_net_pu": 4.005012352088764,
-            "v_pu": 1.0
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 1.0,
+            "v_status": "ok"
           },
           {
             "angle_deg": -39.2608283675291,
             "bus_id": 2,
             "p_net_pu": -4.899999970679891,
+            "q_gen_pu": 1.3215887051387654e-08,
+            "q_limit": null,
             "q_net_pu": 1.3215887051387654e-08,
-            "v_pu": 0.7742730565586744
+            "v_max_pu": 1.1,
+            "v_min_pu": 0.9,
+            "v_pu": 0.7742730565586744,
+            "v_status": "low"
           }
         ],
         "converged": true,
         "iterations": 7,
-        "p_load_pu": 4.9
+        "p_load_pu": 4.9,
+        "q_limited_buses": [],
+        "voltage_violations": [
+          2
+        ]
       },
       {
         "converged": false,
@@ -294,6 +445,34 @@
         "p_load_pu": 5.5
       }
     ],
+    "f10_low_voltage": {
+      "p_load_pu": 3.0,
+      "v_min_pu": 0.95,
+      "v_pu": 0.9486832983461181,
+      "v_status": "low",
+      "voltage_violations": [
+        2
+      ]
+    },
+    "f10_not_converged": {
+      "branch_results": [],
+      "bus_results": [],
+      "converged": false,
+      "p_load_pu": 6.0
+    },
+    "f10_q_limit": {
+      "q_gen_pu": 0.3000000000003258,
+      "q_limit": "max",
+      "q_limited_buses": [
+        2
+      ],
+      "q_load_pu": 0.5,
+      "q_max_pu": 0.3,
+      "q_min_pu": -0.3,
+      "slack_q_pu": 0.20416847668693983,
+      "v_pu": 0.979583152331306,
+      "v_set_pu": 1.0
+    },
     "f8_self_loop": "ValueError: branch 2-2: both ends on the same bus",
     "f8_unknown_bus": "ValueError: branch 1-9: bus 9 is not in the network",
     "f9_nan_tap": "ValueError: branch 1-2: tap_ratio must be finite, got nan",

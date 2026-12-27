@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import numpy as np
 from pathlib import Path
 import re
 
@@ -55,7 +56,8 @@ def assert_oracle(data):
     assert w["f1_negative_n_fail"].startswith("ValueError") and "n_fail" in w["f1_negative_n_fail"]
     assert w["f1_negative_demand"].startswith("ValueError")
     assert w["f2_fractional_n_fail"].startswith("ValueError")
-    close(w["f3_depth_share_1_5_kn"], -200.0)
+    assert w["f3_depth_share_1_5"].startswith("ValueError: depth_factor")
+    assert w["f4_fractional_count"].startswith(("ValueError", "TypeError")) and "count" in w["f4_fractional_count"]
     for p in data["mud_sweep"]:
         t_sr, t_min, capacity, util = chain(p["mud_density_kn_m3"])
         close(p["t_srmin_kn"], t_sr)
@@ -752,3 +754,114 @@ def test_report_records_revision_r_and_f44_f45_fixed():
                    "<td>R</td>"):
         assert marker in text
     assert "F44, open" not in text and "F45, open" not in text
+
+
+def _item(text, anchor):
+    start = text.index(anchor)
+    return text[start:text.index("</li>", start)]
+
+
+def _slip_ring_kn(length_m, seawater=1025.0, drill_floor_m=25.0):
+    """ABS 2017 Eq. (3.2) slip-ring tension by hand for the revision Q foam string [kN]."""
+    g = 9.80665
+    sub = 480.0 * g * (1.0 - seawater / 7850.0)
+    wet = 1017.0 - 18.0
+    steel = sub * wet + 480.0 * g * (length_m - wet)
+    lift = 0.9 * sub * wet
+    bore = math.pi / 4.0 * (0.5334 - 2 * 0.022225) ** 2 + 0.0286
+    mud = bore * g * (1440.0 * (1017.0 + drill_floor_m - 18.0) - seawater * wet)
+    return (1.05 * steel - 0.96 * lift + mud) / 1e3
+
+
+def test_report_f42_distinguishes_pre_fix_outcomes():
+    """Revision T: F42 pre-fix outcomes were NaN, inf or finite, not all NaN."""
+    # Hand values: base 1,000 m string; True read as 1 m adds 501 m of dry steel,
+    # 1.05 * 480 * 9.80665 * 501 = 2,476.218 kN; a -2,000 m drill floor.
+    base, boolean, floor = _slip_ring_kn(1000.0), _slip_ring_kn(1501.0), _slip_ring_kn(1000.0, drill_floor_m=-2000.0)
+    assert (round(base, 3), round(boolean, 3), round(floor, 3)) == (1721.464, 4197.682, -4465.803)
+    assert round(_slip_ring_kn(1000.0, seawater=-1.0), 3) == 4010.606
+    # The current API with an explicit 1 m joint gives the boolean-as-1 tension.
+    from digitalmodel.drilling_riser import operations_envelope as oe
+    d = builder().OPENV
+    foam = oe.JointType("foam", d["outer_diameter_m"], d["wall_thickness_m"], d["dry_mass_kg_m"],
+                        d["drag_diameter_m"], d["drag_coefficient"], d["foam_lift_fraction"],
+                        d["auxiliary_bore_area_m2"])
+    s = oe.RiserString(joints=((foam, 1.0), (foam, 1500.0)), water_depth_m=1017.0,
+                       lower_flex_joint_height_m=18.0, drill_floor_height_m=25.0)
+    got = oe.minimum_tension(s, 1440.0, tensioners=6, failed=1, reduction_factor=0.95)
+    assert got.slip_ring_minimum_n / 1e3 == pytest.approx(boolean, rel=1e-12)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    item = _item(text, "<b>F42, fixed (revision Q).</b>")
+    for value in (boolean, base, floor):
+        assert f"{value:,.3f} kN" in item
+    assert "returned NaN tensions" not in item
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "minimum_tension then returned NaN." not in body
+        assert f"{boolean:,.3f} kN" in body
+
+
+def test_report_f36_records_zero_frequency_for_infinite_diameter():
+    """Revision T: before #8275 St U / D gave 0.0 Hz for an infinite diameter."""
+    assert 0.2 * 1.0 / math.inf == 0.0
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    item = _item(text, "<b>F36, fixed (revision Q).</b>")
+    assert "a silent 0.0 Hz for an infinite diameter" in item
+    assert "NaN or inf for a NaN or infinite speed or diameter" not in text
+
+
+def test_report_revision_q_states_the_current_profile_checks_it_had():
+    """Revision T: CurrentProfileShape checked lengths and order at revision Q."""
+    from digitalmodel.drilling_riser import operations_envelope as oe
+    for depths, ratios in (((0.0, 1.0), (1.0,)), ((1.0, 0.0), (1.0, 0.0)), ((0.0,), (1.0,))):
+        with pytest.raises(ValueError):
+            oe.CurrentProfileShape("c", depths, ratios)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "CurrentProfileShape check no inputs" not in body
+        assert "CurrentProfileShape</code> checked no inputs" not in body
+        assert "at least two entries and increasing depths" in body
+    assert "<td>T</td>" in text
+
+
+def test_slip_ring_oracle_cites_abs_eq_3_2():
+    """ABS 2017 Sec. 3: Eq. (3.1) is the top tension T_MIN, Eq. (3.2) the slip-ring T_SRmin."""
+    assert "Eq. (3.2) slip-ring tension" in _slip_ring_kn.__doc__
+    assert "Eq. (3.1)" not in _slip_ring_kn.__doc__
+
+
+@pytest.mark.parametrize("ratios", [(1.0, False), (1.0, np.False_), (1.0, math.nan)])
+def test_current_profile_refuses_boolean_and_nan_ratios(ratios):
+    """Revision T: revision Q read ratios 1.0 and False as 1.0 and 0.0 (0.0 at 10 m)."""
+    from digitalmodel.drilling_riser import operations_envelope as oe
+    with pytest.raises(ValueError):
+        oe.CurrentProfileShape("c", (0.0, 10.0), ratios)
+
+
+def test_report_revision_t_states_missing_type_checks():
+    """Revision T: revision Q lacked checks for non-finite values and invalid types."""
+    assert float(np.interp(10.0, (0.0, 10.0), (1.0, False))) == 0.0
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    for body in (text, changes):
+        assert "only finiteness was missing" not in body
+        assert "but not finiteness." not in body
+        assert "lacked checks for non-finite values and invalid types" in body
+        assert "ratios 1.0 and False gave 0.0 at 10 m" in body
+    assert "ratios 1.0 and False were used as 1.0 and 0.0, giving 0.0 at 10 m" in _item(
+        text, "<b>F45, fixed (revision R).</b>")
+
+
+def test_report_f36_and_f42_state_boolean_outcomes_by_input():
+    """Revision T: before #8275 only True speeds and diameters were read as 1.0."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    f36 = _item(text, "<b>F36, fixed (revision Q).</b>")
+    assert "read booleans as 1.0" not in f36
+    assert "<code>False</code> speed as 0.0 (0.0 Hz)" in f36
+    assert "<code>False</code> diameter was refused" in f36
+    assert "<code>True</code> Strouhal number raised <code>TypeError</code>" in f36
+    # (True, 1500.0) with True read as 1 m is 1 + 1,500 = 1,501 m of string.
+    assert "made a 1,501 m string" in _item(text, "<b>F42, fixed (revision Q).</b>")
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    assert "True and 1,500 m, a 1,501 m string" in changes

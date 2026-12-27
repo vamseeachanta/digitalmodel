@@ -250,6 +250,7 @@ def build_oc3_spec(basis: dict, data: dict, **kwargs) -> dict:
     kwargs.setdefault("name", "oc3_hywind_lc0_statics")
     spec = build_spec(basis, data, design=design, **kwargs)
     spec["fowt"]["hull"]["other_linear_damping"] = damping
-    spec["fowt"]["hull"]["other_quadratic_damping"] = member_quadratic_damping(
-        data, spec["environment"]["water"]["density"])
+    hull = spec["fowt"]["hull"]
+    drag = member_quadratic_damping(data, spec["environment"]["water"]["density"])
+    hull["other_quadratic_damping"] = [a + b for a, b in zip(hull["other_quadratic_damping"], drag)]
     return spec
