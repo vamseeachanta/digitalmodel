@@ -3,8 +3,8 @@
 
 """Hand checks and delivery integrity of the added_resistance module report (#7868).
 
-Expected values are the hand calculations H1 to H4 of the report, section 5,
-never builder output.
+Expected values come from section 5 hand calculations and the public M7
+head-sea tow, independently summed below.
 """
 import copy
 import importlib.util
@@ -62,6 +62,50 @@ def assert_hand_values(data):
     # F1 (fixed in revision B): booleans are refused, not read as 1.
     assert "boolean" in data["f1_boolean_shaft_power_refusal"]
     assert "f1_boolean_shaft_power_w" not in data
+    # H5: Bordogna (2013) A.52–53, A.55–57. I=36 W or 31 W, omega_e=3.
+    hand = data["sectional_hand_case"]
+    assert (hand["omega_rad_s"], hand["encounter_rad_s"]) == (2, 3)
+    assert hand["velocity_real_m_s"] == [1, 0, -1]
+    assert hand["velocity_imag_m_s"] == [0, 2, 0]
+    assert hand["mean_power_w"] == 18
+    assert hand["energy_per_cycle_j"] == pytest.approx(12 * math.pi, **EXACT)
+    assert hand["zero_mass_resistance_n"] == pytest.approx(6, **EXACT)
+    assert hand["linear_mass_resistance_n"] == pytest.approx(31 / 6, **EXACT)
+    assert_m7(data["sailsim_m7"])
+    # H7: solve the two local power quadratics in kW (R in kN).
+    roots = ((60 + math.sqrt(60**2 + 4*18*1000)) / 36,
+             (-32 + math.sqrt(32**2 + 4*14*1000)) / 28)
+    for state, force, speed in zip(data["example"]["sea_states"], [20000, 80000], roots, strict=True):
+        assert state["reflection_n"] == pytest.approx(force, **EXACT)
+        assert state["spectral_reflection_n"] == pytest.approx(force, **EXACT)
+        assert state["added_shaft_power_w"] == pytest.approx(20 * force, **EXACT)
+        assert state["reduced_speed_m_s"] == pytest.approx(speed, abs=1e-8)
+        assert state["speed_loss_m_s"] == pytest.approx(10 - speed, abs=1e-8)
+        assert state["radiated_energy_status"] == "NOT_EVALUATED"
+        assert state["radiated_energy_n"] is None
+
+
+def assert_m7(case):
+    """SailSim 0ecfde7, docs/m7_bericht.md, 5 kn head tow, Energie column."""
+    assert (case["wavelength_m"], case["amplitude_m"], case["heading_deg"]) == (12, 0.1, 0)
+    assert case["speed_m_s"] == pytest.approx(2.572)
+    assert case["gravity_m_s2"] == 9.81
+    assert case["section_x_m"] == [-4.125 + 0.75*i for i in range(12)]
+    # Sum mean power over centres directly. No gradient or trapezoid library,
+    # harmonic conversion or intermediate force from the package.
+    mass = [0, *case["added_mass_kg_m"], 0]
+    assert len(mass) == 14
+    power = sum(0.75 * q * (b - 2.572 * (right - left) / 1.5)
+                for b, q, left, right in zip(case["damping_n_s_m2"],
+                                             case["mean_square_velocity_m2_s2"],
+                                             mass[:-2], mass[2:], strict=True))
+    assert power == pytest.approx(2062.064401, abs=1e-6)
+    k = math.pi / 6
+    expected = power / (math.sqrt(9.81/k) + 2.572)
+    assert case["resistance_n"] == pytest.approx(expected, **EXACT)
+    assert case["published_n"] == 299
+    assert case["difference_n"] == pytest.approx(expected - 299, abs=1e-9)
+    assert abs(case["resistance_n"] - 299) < 0.5
 
 
 def test_public_functions_match_hand_values(tmp_path):
@@ -70,6 +114,23 @@ def test_public_functions_match_hand_values(tmp_path):
 
 def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_m7_outside_published_precision_stops_report(tmp_path):
+    module = builder()
+    data = module.calculate(tmp_path / "scratch")
+    data["sailsim_m7"]["resistance_n"] = 299.5
+    with pytest.raises(ValueError, match="M7"):
+        module.sections(data)
+
+
+def test_reviewed_sources_match_commit():
+    module = builder()
+    manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    try:
+        module.kit.check_reviewed_revision(module.SPEC, manifest)
+    except LookupError as exc:
+        pytest.skip(str(exc))
 
 
 def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
@@ -105,5 +166,18 @@ def test_rendered_hand_steps_match_independent_values():
         f"0.894427 = {c:.3f} N/m²",
         f"R = {c:.3f} × 1.5² = {c * HS**2:.3f} N",
         f"K = 8C = {8 * c:.3f} N/m²",
+        "31/6 = 5.166667 N",
+        "298.829221 N",
+        "9.304293 and 7.385607 m/s",
     ):
         assert text in section, text
+
+
+def test_m7_mean_squares_are_marked_assumed():
+    """The M7 q values and the sail/drag clause come from the writer's own run."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    h6 = page.split("<p>[H6]", 1)[1].split("</p>", 1)[0]
+    assert "The q values are assumed" in h6
+    m7 = page.split("<li>[M7]", 1)[1].split("</li>", 1)[0]
+    assert "identical diagnostics (assumed: writer's own run" in m7
+    assert "mean-square velocities q are assumed" in page

@@ -1,0 +1,1 @@
+- Add openpile cross-checks for the PISA distributed moment, base shear and base moment springs (Cowden clay and Dunkirk sand), run out of process; a depth built from decimal steps that lands on the pile base now counts as on it.
