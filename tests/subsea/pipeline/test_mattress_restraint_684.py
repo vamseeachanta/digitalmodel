@@ -179,3 +179,32 @@ def test_no_transferred_uplift_when_line_lift_below_weight():
     assert r["mattress_normal_force_kn"] == pytest.approx(40.0, rel=1e-12)
     assert r["uplift_spacing_limit_m"] is None
     assert r["max_spacing_m"] == pytest.approx(40.0, rel=1e-12)
+
+
+def test_line_uplift_without_horizontal_load_still_checks_mattress_sliding():
+    # Codex review of aceengineer-website #686: H_l = 0 leaves q = 0, but the line's
+    # net uplift p = 2500 - 500 = 2000 N/m still loads each mattress. At 24 m:
+    # N = 50 - 2.0 x 24 = 2 kN; friction 0.5 x 2 = 1 kN < its own 5 kN: it slides.
+    # Limit mu_m (W_m - p s) - H_m = 0  ->  s = (25 - 5) x 1000 / (0.5 x 2000) = 20 m.
+    args = dict(LINE, line_horizontal_load_n_per_m=0.0, line_lift_n_per_m=2500.0,
+                mattress_horizontal_load_kn=5.0, mattress_lift_kn=0.0)
+    r = mattress_restraint_spacing(**args, spacing_m=24.0)
+    assert r["unrestrained_line_load_n_per_m"] == 0.0
+    assert r["mattress_normal_force_kn"] == pytest.approx(2.0, rel=1e-12)
+    assert r["max_spacing_m"] == pytest.approx(20.0, rel=1e-12)
+    assert r["utilisation"] == pytest.approx(1.2, rel=1e-12)
+    assert r["status"] == "fail"
+    assert not any("no mattress is needed" in w for w in r["warnings"])
+    ok = mattress_restraint_spacing(**args, spacing_m=16.0)
+    assert ok["utilisation"] == pytest.approx(0.8, rel=1e-12)
+    assert ok["status"] == "pass"
+
+
+def test_no_line_load_and_no_uplift_needs_no_mattress():
+    r = mattress_restraint_spacing(
+        **dict(LINE, line_horizontal_load_n_per_m=100.0),
+        mattress_horizontal_load_kn=0.0, mattress_lift_kn=0.0, spacing_m=30.0,
+    )
+    assert r["max_spacing_m"] is None
+    assert r["utilisation"] == 0.0
+    assert r["status"] == "pass"
