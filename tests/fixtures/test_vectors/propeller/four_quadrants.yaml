@@ -1,0 +1,61 @@
+source_type: paper
+source_description: Right-hand propeller kinematics for synthetic signed advance and shaft speeds.
+category: propeller
+extracted_date: "2026-12-25"
+
+case: &case
+  use_as_test: true
+  provenance_type: closed_form_evaluation
+  tolerance_kind: relative
+  tolerance: 1.0e-12
+  tolerance_basis: Rounding in atan2 and hypot. The absolute angle limit includes the zero-degree axis.
+  source: A. J. Häusler et al., A Novel Four-Quadrant Propeller Model
+  source_version: Fourth International Symposium on Marine Propulsors (2015)
+  source_url: https://www.marinepropulsors.com/proceedings/2015/TB4-3.pdf
+  source_section: Section 1.1, Eqs. (3a,b) and the right-hand advance angle definition
+  formula: v_p = 0.7 pi n D, beta = atan2(V_A, v_p) in [0, 360) degrees, V_R = hypot(V_A, v_p)
+  input_units: {V_A: m/s, n: rev/s, D: m}
+  output_units: {angle: deg, speed: m/s}
+  absolute_tolerance: {angle: 1.0e-10}
+
+worked_examples:
+  - <<: *case
+    id: smp15_ahead
+    description: Ahead
+    inputs: {V_A: 6, n: 2, D: 4}
+    outputs: {angle: 18.83175303746459, speed: 18.58792064804889}
+  - <<: *case
+    id: smp15_braking
+    description: Braking
+    inputs: {V_A: 6, n: -1, D: 4}
+    outputs: {angle: 145.7023905415799, speed: 10.64789643565998}
+  - <<: *case
+    id: smp15_astern
+    description: Astern
+    inputs: {V_A: -3, n: -2, D: 4}
+    outputs: {angle: 189.6771753419181, speed: 17.84687070660182}
+  - <<: *case
+    id: smp15_recovery
+    description: Recovery
+    inputs: {V_A: -3, n: 1, D: 4}
+    outputs: {angle: 341.1682469625354, speed: 9.293960324024445}
+  - <<: *case
+    id: smp15_bollard
+    description: Bollard
+    inputs: {V_A: 0, n: 2, D: 3}
+    outputs: {angle: 0.0, speed: 13.19468914507713}
+  - <<: *case
+    id: smp15_stopped_shaft
+    description: Stopped shaft
+    inputs: {V_A: 5, n: 0, D: 3}
+    outputs: {angle: 90.0, speed: 5.0}
+  - <<: *case
+    id: smp15_reverse_bollard
+    description: Reverse bollard
+    inputs: {V_A: 0, n: -2, D: 3}
+    outputs: {angle: 180.0, speed: 13.19468914507713}
+  - <<: *case
+    id: smp15_reverse_flow
+    description: Reverse flow
+    inputs: {V_A: -5, n: 0, D: 3}
+    outputs: {angle: 270.0, speed: 5.0}

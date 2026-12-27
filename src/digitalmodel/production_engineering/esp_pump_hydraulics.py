@@ -16,7 +16,8 @@ selected pump's per-stage curve values:
 
 The screen passes when the required stages fit the pump housing, the brake
 power is within the motor rating, and the design rate is inside the pump's
-recommended operating range.
+recommended operating range. The rate utilization is the larger of
+rate / maximum and minimum / rate, and a failing check governs (#7109).
 
 Hazen-Williams (SI): hf = 10.67 * L * Q^1.852 / (C^1.852 * d^4.87), with Q in
 m^3/s, d and L in m, hf in m.
@@ -164,7 +165,10 @@ def size_esp(
             lower=min_rate_m3_per_day,
         ),
     ]
-    governing = max(checks, key=lambda c: c["utilization"])
+    # A failing check governs; a range check failing at its lower bound has a
+    # low demand/upper ratio and must not hand the result to a passing check.
+    failing = [c for c in checks if not c["passes"]]
+    governing = max(failing or checks, key=lambda c: c["utilization"])
     passes = all(c["passes"] for c in checks)
 
     return ESPResult(
@@ -191,8 +195,12 @@ def _check(
 ) -> dict[str, Any]:
     utilization = demand / allowable if allowable > 0 else float("inf")
     passes = within_limit(demand, allowable)
-    if lower is not None and not within_limit(lower, demand):
-        passes = False
+    if lower is not None:
+        # Range check: the nearer bound governs, lower / demand below it.
+        if lower > 0:
+            utilization = max(utilization, lower / demand if demand > 0 else float("inf"))
+        if not within_limit(lower, demand):
+            passes = False
     return {
         "name": name,
         "demand": demand,

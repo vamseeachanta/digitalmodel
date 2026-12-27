@@ -100,6 +100,13 @@ def test_risk_from_likelihood_consequence_negative_rejected():
         risk_from_likelihood_consequence(-1.0, 0.5)
 
 
+def test_risk_from_likelihood_consequence_overflow_rejected():
+    # 1e200 * 1e200 overflows a float; an infinite risk must not reach
+    # classify_risk as an ordinary number (module report safety_case, F1).
+    with pytest.raises(ValueError, match="finite"):
+        risk_from_likelihood_consequence(1e200, 1e200)
+
+
 # --------------------------------------------------------------------------- #
 # Gross-disproportion cost-benefit check
 # --------------------------------------------------------------------------- #

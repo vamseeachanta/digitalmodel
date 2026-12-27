@@ -10,11 +10,11 @@ engineering tasks.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 # ASME PCC-2-2026 (7th edition), issue #4924. The standard text is not held; the
 # notes below rest on public summaries of the 2026 changes (C. D. Rodery,
@@ -70,6 +70,8 @@ class CompositeRepairParameters:
     allow_steam_service: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.allow_steam_service) is not bool:
+            raise ValueError("allow_steam_service must be an explicit boolean")
         for name in (
             "default_temperature_f",
             "default_repair_life_yr",
@@ -144,6 +146,8 @@ class RepairContext:
         """
         if isinstance(value, cls):
             return value
+        if value is not None and not isinstance(value, Mapping):
+            raise ValueError("repair_context must be a RepairContext or mapping")
         data = dict(value or {})
         missing = [name for name in REQUIRED_CONTEXT_FIELDS if data.get(name) is None]
         if missing:
@@ -161,6 +165,8 @@ class RepairContext:
                 raise TypeError(
                     f"{name} must be an explicit boolean, got {getattr(self, name)!r}"
                 )
+        if not isinstance(self.defect_type, str) or not self.defect_type.strip():
+            raise ValueError("defect_type must be a nonempty string")
         if not isinstance(self.service, str):
             raise TypeError(f"service must be a string, got {self.service!r}")
         if self.service.lower() not in {"water", "oil", "gas", "steam"}:
@@ -213,7 +219,6 @@ def recommend_from_ffs_result(
     """
     if str(getattr(result, "verdict", "")).upper() != "REPAIR":
         return None
-    params = params or CompositeRepairParameters()
     return recommend_composite_repair(repair_context, params=params)
 
 
@@ -223,7 +228,10 @@ def recommend_composite_repair(
     params: CompositeRepairParameters | None = None,
 ) -> CompositeRepairRecommendation:
     """Screen candidate repair classes from defect and operating context."""
-    params = params or CompositeRepairParameters()
+    if params is None:
+        params = CompositeRepairParameters()
+    elif not isinstance(params, CompositeRepairParameters):
+        raise ValueError("params must be CompositeRepairParameters")
     context = RepairContext.from_mapping(repair_context, params)
     iso_type = _iso_defect_type(context)
     pool, excluded = _class_pool(context)
@@ -268,7 +276,7 @@ def _class_pool(context: RepairContext) -> tuple[list[str], dict[str, str]]:
             "D": "load-transfer class does not seal active through-wall loss",
             "E": "structural class does not seal pressure boundary leaks",
         }
-    if context.defect_type.lower() == "structural_only":
+    if context.defect_type.strip().lower() == "structural_only":
         return ["E"], {
             "A": "through-wall leak repair class not required",
             "B": "axial pressure-boundary reinforcement not required",
@@ -317,12 +325,14 @@ def _summary(candidates: list[str], reinspection_interval_yr: float) -> str:
     classes = ", ".join(candidates) if candidates else "none"
     return (
         f"REPAIR {EM_DASH} candidate repair class(es): {classes}, "
-        f"re-inspection interval {reinspection_interval_yr:.1f} yr "
+        f"re-inspection interval {float(reinspection_interval_yr)} yr "
         "per repair-life design"
     )
 
 
 def _validate_class_limits(name: str, values: Mapping[str, float]) -> None:
+    if not isinstance(values, Mapping):
+        raise ValueError(f"{name} must be a mapping of repair classes to limits")
     missing = set(REPAIR_CLASS_ORDER) - set(values)
     if missing:
         raise ValueError(f"{name} missing classes: {sorted(missing)}")
@@ -336,9 +346,8 @@ def _validate_class_limits(name: str, values: Mapping[str, float]) -> None:
 
 
 def _is_finite_number(value: Any) -> bool:
-    if isinstance(value, bool):
-        return False
     try:
-        return math.isfinite(value)
-    except TypeError:
+        finite("value", value)
+    except (TypeError, ValueError):
         return False
+    return True

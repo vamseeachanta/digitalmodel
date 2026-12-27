@@ -12,7 +12,7 @@ from bisect import bisect_left
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from digitalmodel.wind.sources import Register
+from digitalmodel.wind.sources import Register, positive_number
 
 FT = 0.3048  #: metres per foot (definition)
 
@@ -160,6 +160,7 @@ def dnv_frame_ce(register: Register, solidity: float, reynolds: float | None = N
     if reynolds is None:
         values = c["flat"]
     else:
+        reynolds = positive_number(reynolds, "reynolds")
         values = c["round_low" if reynolds < c["re_limit"] else "round_high"]
     return interpolate(solidity, list(zip(c["phi"], values)))
 

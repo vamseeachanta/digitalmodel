@@ -1,0 +1,1 @@
+- Plate anchor static resistance in two-layer clay with su,mean of DNV-RP-E302 (2002) Sec. 3.2.4 Eqs. (3.5), (3.7) and (3.8) (#7320).

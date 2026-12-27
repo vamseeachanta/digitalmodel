@@ -229,7 +229,7 @@ remain fixed visibly; no arbitrary new parameter combination is computed.
 ## Execution, ownership and remaining gates
 
 Execution used a Windows workstation, Python 3.11.15; exact host is in the private
-owner manifest. ace-linux-2 registry identifies a
+owner manifest. The second Linux development workstation's registry identifies a
 sim-worker, but strict SSH probe failed for absent trusted host key. Trust remains
 unchanged. No GPU/licensed/heavy job ran. Lightweight Windows work was retained.
 

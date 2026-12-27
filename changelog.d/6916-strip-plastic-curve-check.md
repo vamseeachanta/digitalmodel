@@ -1,0 +1,1 @@
+- CalculiX plane-stress strip: `write_strip_deck` now refuses the flow curves `write_bar_deck` refuses (empty, first strain not zero, stress at or below zero, negative strain, strain not rising, stress falling), through the shared `inp_writer.plastic_curve` check; decks for accepted curves are unchanged (follow-up to #6916).

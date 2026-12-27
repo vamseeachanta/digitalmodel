@@ -1,0 +1,1 @@
+- drilling_riser module report revision G: `drift_off` worked by hand on the generic drillship config (904.798 kN, 45.000 m watch circle, 115.163 s to limit); fix F15, a negative lead-time margin now gives status escalate instead of drift_off; F16 (a sweep that never reaches a limit reports its end as the watch circle) recorded open (#7102).

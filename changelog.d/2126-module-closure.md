@@ -1,0 +1,1 @@
+- Shared provenance helper `check_module_closure` refuses a runtime module inventory that omits a parent package or the module of an executable entrypoint (#2126).

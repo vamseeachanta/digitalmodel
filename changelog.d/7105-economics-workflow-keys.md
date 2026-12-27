@@ -1,0 +1,2 @@
+- floating_wind module report revision K: `economics_workflow`, the router summary of the synthetic project checked against closed forms; the router refuses a key under `floating_wind_economics` that no part of the workflow reads (F25) and an empty `reliability` block or a `sensitivities` block that is not a list (F26), part of #7105.
+  The report `results.json` gains the `economics_workflow` block (synthetic-project LCOE 126.911 $/MWh) and `manifest.json` takes the new file digests; no existing value changes.

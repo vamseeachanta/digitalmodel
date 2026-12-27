@@ -1,0 +1,127 @@
+{
+  "candidate": {
+    "candidate": true,
+    "measured_bopd": 400.0,
+    "predicted_bopd": 500.0,
+    "reason": "persistent_shortfall",
+    "shortfall_fraction": 0.19999999999999996
+  },
+  "coiled_tubing_reference": {
+    "duration_days": [
+      4.0,
+      14.0
+    ],
+    "readiness": "public_reference_only",
+    "sources": [
+      "https://edx.netl.doe.gov/dataset/coiled-tubing-drilling-and-intervention-systems-using-cost-effective-vessel/resource/7268bc40-e7ec-4743-9b39-012b107490f0/download",
+      "https://journal.iatmi.or.id/index.php/ojs/article/download/309/316",
+      "https://www.sdbeyondpetro.com/workover-rigs-explained-types-uses-buyer-s-guide-2026"
+    ]
+  },
+  "economics": {
+    "deferred_oil_bbl": [
+      1600.0,
+      5600.0
+    ],
+    "incremental_oil_bbl": [
+      11950.0,
+      34500.0
+    ],
+    "net_cash_usd": [
+      97500.0,
+      1425000.0
+    ],
+    "payback_after_restart_days": [
+      76.0,
+      312.0
+    ],
+    "payback_from_start_days": [
+      80.0,
+      326.0
+    ],
+    "pays_out_in_all_cases": true
+  },
+  "fit_rates_bopd": [
+    625.0,
+    555.5555555555555,
+    500.0
+  ],
+  "inputs": {
+    "economics": {
+      "baseline_bopd": 400.0,
+      "cost_usd": [
+        300000.0,
+        500000.0
+      ],
+      "duration_days": [
+        4.0,
+        14.0
+      ],
+      "horizon_days": 365.0,
+      "net_price_usd_per_bbl": 50.0
+    },
+    "fit": {
+      "b": 1.0,
+      "di_per_day": 0.002,
+      "qi_bopd": 1000.0
+    },
+    "history": [
+      [
+        300,
+        500.0
+      ],
+      [
+        400,
+        440.0
+      ],
+      [
+        500,
+        400.0
+      ]
+    ],
+    "recovery_fraction": [
+      0.5,
+      1.0
+    ],
+    "screen": {
+      "as_of_day": 510,
+      "consecutive_points": 3,
+      "max_age_days": 30.0,
+      "max_gap_days": 120.0,
+      "shortfall_fraction": 0.15
+    },
+    "start_date": "2026-01-01"
+  },
+  "sand_options_subsea": [
+    {
+      "access": [
+        "riserless_light_well_intervention_vessel",
+        "riser_based_intervention",
+        "subsea_rig"
+      ],
+      "method": "slickline",
+      "purpose": "limited-volume bailing after access confirmation"
+    },
+    {
+      "access": [
+        "riserless_light_well_intervention_vessel",
+        "riser_based_intervention",
+        "subsea_rig"
+      ],
+      "method": "e_line",
+      "purpose": "powered cleaning after tool qualification"
+    },
+    {
+      "access": [
+        "riser_based_intervention",
+        "subsea_rig"
+      ],
+      "method": "coiled_tubing",
+      "purpose": "circulate and wash fill"
+    }
+  ],
+  "uplift_bopd": [
+    50.0,
+    100.0
+  ]
+}

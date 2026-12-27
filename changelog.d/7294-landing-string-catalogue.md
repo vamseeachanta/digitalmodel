@@ -1,0 +1,1 @@
+- Added the landing-string catalogue `data/landing_strings` with the drill string of the public OrcaFlex example B01, neutral case specs, an 18-case payload x overpull x annulus-fluid matrix and a static runner over `drilling_riser.landing_string` (#7294).

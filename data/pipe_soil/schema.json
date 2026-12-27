@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pipe-soil interaction seabed inputs",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "description", "seabeds", "methods"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "pipe_soil"},
+    "description": {"type": "string"},
+    "seabeds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "soil_type", "description", "parameters", "not_established"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "soil_type": {"enum": ["clay", "sand"]},
+          "description": {"type": "string", "minLength": 1},
+          "parameters": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {"type": "string", "pattern": "^P[0-9]{2}$"}
+          },
+          "not_established": {
+            "type": "object",
+            "additionalProperties": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    },
+    "methods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "quantity", "reference", "status", "gap"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "quantity": {"type": "string", "minLength": 1},
+          "reference": {"type": "string", "minLength": 1},
+          "status": {"enum": ["not established", "implemented"]},
+          "gap": {"type": "string"}
+        }
+      }
+    }
+  }
+}

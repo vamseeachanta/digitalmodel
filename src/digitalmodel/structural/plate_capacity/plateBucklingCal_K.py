@@ -62,7 +62,8 @@ x6=3.14159**2*E_I/12/(1-p_I**2) # PI()^2*G38/12/(1-G37^2)
 
 # Usage factor for serviceability check, Simply Supported
 ηsx_simp=σK_xx/σscrx_simp
-FALSE=σK_yy/σscry_simp
+ηsy_simp=σK_yy/σscry_simp
+FALSE=ηsy_simp  # former name of ηsy_simp
 ηsz_simp=τ_K/σscrz_simp
 ηse_simp=σ_e1/σescr_simp
 
@@ -94,10 +95,10 @@ else:
     print("The value of σeucr_simp2 is",σeucr_simp2)
 
 # Usage factor for ultimate check, , Simply Supported
-ηux_simp=σK_xx/σucrx_simp1
-ηuy_simp=σK_yy/σucry_simp2
-ηuz_simp=τ_K/σucrz_simp1
-ηue_simp=σ_e1/σeucr_simp2
+ηux_simp=σK_xx/(σucrx_simp1 if λx_simp<1 else σucrx_simp2)  # resistance chosen by the λx_simp test above
+ηuy_simp=σK_yy/(σucry_simp1 if λy_simp<1 else σucry_simp2)  # resistance chosen by the λy_simp test above
+ηuz_simp=τ_K/(σucrz_simp1 if λτ_simp<1 else σucrz_simp2)  # resistance chosen by the λτ_simp test above
+ηue_simp=σ_e1/(σeucr_simp1 if λe_simp<1 else σeucr_simp2)  # resistance chosen by the λe_simp test above
 
 
 # Sides clamped - Uniform Loading
@@ -160,10 +161,10 @@ else:
 
 
 # Usage factor for ultimate check, Sides Clamped
-ηux_side=σK_xx/σucrx_side1
-ηuy_side=σK_yy/σucry_side2
-ηuz_side=τ_K/σucrz_side1
-ηue_side=σ_e1/σeucr_side2
+ηux_side=σK_xx/(σucrx_side1 if λx_side<1 else σucrx_side2)  # resistance chosen by the λx_side test above
+ηuy_side=σK_yy/(σucry_side1 if λy_side<1 else σucry_side2)  # resistance chosen by the λy_side test above
+ηuz_side=τ_K/(σucrz_side1 if λτ_side<1 else σucrz_side2)  # resistance chosen by the λτ_side test above
+ηue_side=σ_e1/(σeucr_side1 if λe_side<1 else σeucr_side2)  # resistance chosen by the λe_side test above
 
 
 # Buckling resistance stress in longitudinal direction

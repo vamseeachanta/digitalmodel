@@ -110,6 +110,17 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
     """Run the full-factorial buckling sweep.
 
     Returns one dict per case. Analyzers are built once per grade and reused.
+
+    ``check_plate_buckling`` has no biaxial interaction, so a nonzero
+    ``sigma_y`` does not enter the utilization. Each row's ``not_evaluated``
+    field is ``"sigma_y"`` for such a case (``""`` otherwise): plate buckling
+    under that load is not established (#6739). No utilization or status
+    changes.
+
+    Accepted load inputs: ``sigma_x``, ``sigma_y`` and ``tau`` real and
+    finite, ``gamma_m`` real, finite and > 0 (checked with
+    ``digitalmodel.common.validate`` in ``check_plate_buckling``). Bool,
+    NumPy bool, None, NaN, infinity, complex and text are refused.
     """
     rows: list[dict] = []
 
@@ -159,6 +170,8 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
                 else None,
                 "governing": "plate_buckling",
                 "status": "PASS" if within_limit(res.utilization, 1.0) else "FAIL",
+                # Applied inputs the plate check did not evaluate (#6739).
+                "not_evaluated": ";".join(res.not_evaluated),
             }
         )
 
@@ -176,6 +189,10 @@ def utility_curves(
     For each grade, at the reference width/length/load, produce ordered series
     of utilization vs thickness, critical_stress vs thickness, and utilization
     vs slenderness beta.
+
+    ``curves["reference"]["not_evaluated"]`` lists ``"sigma_y"`` when the
+    reference load has a nonzero ``sigma_y``, which the plate check does not
+    evaluate (#6739). The input domain is that of :func:`run_sweep`.
     """
     sigma_x, sigma_y, tau = ref_load
     curves: dict[str, Any] = {
@@ -185,9 +202,11 @@ def utility_curves(
             "sigma_x": sigma_x,
             "sigma_y": sigma_y,
             "tau": tau,
+            "not_evaluated": [],
         },
         "grades": {},
     }
+    not_evaluated: dict[str, None] = {}
 
     thicknesses = sorted(cfg.thicknesses)
 
@@ -207,6 +226,7 @@ def utility_curves(
             res = analyzer.check_plate_buckling(
                 plate, sigma_x=sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=cfg.gamma_m
             )
+            not_evaluated.update(dict.fromkeys(res.not_evaluated))
             thk_series.append(_round(t, 2))
             util_series.append(_round(res.utilization, 4))
             crit_series.append(_round(res.critical_stress, 2))
@@ -220,6 +240,7 @@ def utility_curves(
             "slenderness_beta": beta_series,
         }
 
+    curves["reference"]["not_evaluated"] = list(not_evaluated)
     return curves
 
 
@@ -278,6 +299,8 @@ def write_outputs(
             "units": {"stress": "MPa", "length": "mm"},
             "generated_by": "buckling_parametric",
             "preliminary": False,
+            # Cases whose sigma_y the plate check did not evaluate (#6739).
+            "n_not_evaluated": sum(1 for r in rows if r.get("not_evaluated")),
         },
         "lookup": rows,
         "index": index_util,

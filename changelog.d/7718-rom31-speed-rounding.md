@@ -1,0 +1,1 @@
+- `ahead_thrust_at_speed` returns the 55 % station for `speed_fraction=0.55`; the speed percent is rounded, so floating-point residue no longer moves a station into the band (part of #7718).

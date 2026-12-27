@@ -1,0 +1,1 @@
+- Floating-wind module report: revision S checks the surge equilibrium of the three-line spread under a steady thrust against an independent bisection solve; `equilibrium` takes a list or integer hub as floats and refuses a NaN, infinite, boolean, text or misshapen one (#7105).

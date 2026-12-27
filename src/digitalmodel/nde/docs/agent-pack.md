@@ -3,8 +3,8 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/nde` |
-| Code pin | Revision 3: `8a09b66fe02784410d9e5124ad3c51b662709323` (#6498 merge). Revision 4: the working tree of the follow-up to #6498; locators are checked against the working tree by `check_pack` |
-| Revision / status | 4 / DRAFT; engineering qualification UNVERIFIED |
+| Code pin | Revision 3: `8a09b66fe02784410d9e5124ad3c51b662709323` (#6498 merge). Revision 4: the working tree of the follow-up to #6498. Revision 5: the working tree of #7997; locators are checked against the working tree by `check_pack` |
+| Revision / status | 5 / DRAFT; engineering qualification UNVERIFIED |
 | Analysis family | EC (engineering calculation; proposed for these APIs) |
 
 Pinned knowledge for isolated sampled-pulse timing and the optional acoustic-scattering loader. Synthetic receiver traces test timing arithmetic; mocked dataset items establish wrapper behavior only. No ultrasonic inspection qualification or real dataset execution is claimed.
@@ -17,6 +17,7 @@ Pinned knowledge for isolated sampled-pulse timing and the optional acoustic-sca
 | 2 | 2026-10-25 | Correct the numeric-literal ledger to describe pulse timing and bookkeeping without an unrelated IPR qualification. |
 | 3 | 2026-12-23 | Issue #6284: loader uses the_well 1.2.0 keywords and dataset names and validates n_steps; loader locators refreshed to the working tree. |
 | 4 | 2026-12-24 | Follow-up to #6498 (after-merge read): n_steps also rejects numpy.timedelta64 (NaT read the whole split); backend-compatibility row and basic-variant description corrected; code pin and revision updated; loader locators refreshed. |
+| 5 | 2026-12-25 | Issue #7997 (module report): pulse_peak_time raises ValueError for an integer beyond the float range (was OverflowError) and TypeError for booleans and non-real samples (`[False, True]` had returned 1.0); pulse_timing locators refreshed. |
 
 ## 1. Purpose and scope
 
@@ -28,7 +29,7 @@ Locally defined public classes/functions/properties and literal `__all__` export
 
 | Public symbol | Inputs and defaults (omitted default means required) | Units and validation | Output contract | Code-pin evidence |
 |---|---|---|---|---|
-| `pulse_timing.pulse_peak_time` | `time_s: Sequence[float], pressure: Sequence[float]` | Seconds relative to caller emission reference; pressure in any consistent signed unit. Equal nonempty finite arrays; times strictly increasing; nonzero unique absolute maximum required, else ValueError. | float timestamp in seconds of unique absolute sample peak; sample resolution only | [src/digitalmodel/nde/pulse_timing.py:L9-L51] |
+| `pulse_timing.pulse_peak_time` | `time_s: Sequence[float], pressure: Sequence[float]` | Seconds relative to caller emission reference; pressure in any consistent signed unit. Equal nonempty finite arrays; times strictly increasing; nonzero unique absolute maximum required, else ValueError (an integer beyond the float range included). Booleans and non-real samples raise TypeError. | float timestamp in seconds of unique absolute sample peak; sample resolution only | [src/digitalmodel/nde/pulse_timing.py:L29-L73] |
 | `well_acoustic.__init__.AcousticScatteringLoader` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
 | `well_acoustic.__init__.WELL_AVAILABLE` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
 | `well_acoustic.__init__.THE_WELL_ATTRIBUTION` | Re-export; defining-symbol contract in this table (constants below) | No extra validation/defaults/unit conversion | Same object as imported definition | [src/digitalmodel/nde/well_acoustic/__init__.py:L31-L35] |
@@ -64,7 +65,7 @@ This ledger records implementation values, not accepted engineering limits. The 
 
 | File | Literal and source line(s) | Status |
 |---|---|---|
-| `src/digitalmodel/nde/pulse_timing.py` | `0` [src/digitalmodel/nde/pulse_timing.py:L47-L47]; `1` [src/digitalmodel/nde/pulse_timing.py:L42-L42], [src/digitalmodel/nde/pulse_timing.py:L49-L49] | NOT_EVALUATED unless sourced above; implementation evidence only |
+| `src/digitalmodel/nde/pulse_timing.py` | `0` [src/digitalmodel/nde/pulse_timing.py:L69-L69]; `1` [src/digitalmodel/nde/pulse_timing.py:L64-L64], [src/digitalmodel/nde/pulse_timing.py:L71-L71] | NOT_EVALUATED unless sourced above; implementation evidence only |
 | `src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py` | `10` [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L121-L121]; `1` (minimum n_steps) [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L154-L154] | NOT_EVALUATED unless sourced above; implementation evidence only |
 
 ## 4. Worked examples with independent expected values
@@ -82,7 +83,7 @@ These are synthetic nondispersive isolated pulses with an exactly sampled unique
 | Gate | Test node ID | Evidence limit |
 |---|---|---|
 | Synthetic timing | `tests/nde/test_agent_pack_values.py::test_peak_travel_time_literal`; `tests/nde/test_agent_pack_values.py::test_peak_emission_offset_literal`; `tests/nde/test_agent_pack_values.py::test_negative_peak_literal` | Literal seconds from section 4. |
-| Invalid traces | `tests/nde/test_pulse_timing.py::test_invalid_or_ambiguous_trace_rejected` | Empty/mismatched/nonfinite/unordered/zero/tied traces raise. |
+| Invalid traces | `tests/nde/test_pulse_timing.py::test_invalid_or_ambiguous_trace_rejected`; `tests/nde/test_pulse_timing.py::test_integer_overflow_rejected_as_nonfinite`; `tests/nde/test_pulse_timing.py::test_non_real_samples_rejected` | Empty/mismatched/nonfinite/unordered/zero/tied traces and integer overflow raise ValueError; booleans and non-real samples raise TypeError. |
 | Mocked stream | `tests/nde/test_nde.py::TestStreamSample::test_stream_sample_mocked` | Result structure and item cap only; no live backend API test. |
 | Invalid n_steps | `tests/nde/test_acoustic_scattering_upstream.py::test_invalid_n_steps_rejected`; `tests/nde/test_acoustic_scattering_upstream.py::test_numpy_non_integer_n_steps_type_error` | Non-integer requests, including numpy.timedelta64 and NaT, raise TypeError before the backend is built; counts below 1 raise ValueError. |
 | Public inventory | `tests/docs/test_production_nde_agent_packs.py::test_pack_public_functions_and_locators[nde]` | Local public names and symbol-specific locators. |
@@ -95,7 +96,7 @@ Collection includes sections 4 and 5 through `tests/docs/test_production_nde_age
 
 | File and code-pin lines | Actual failure mode / implication | Follow-up |
 |---|---|---|
-| [src/digitalmodel/nde/pulse_timing.py:L9-L51] | Unique sampled peak need not be first arrival; caller must isolate and baseline-correct pulse. Negative origins and single samples are accepted. No speed/distance/schema is inferred. | Qualify receiver extraction, units, noise and pulse window independently. |
+| [src/digitalmodel/nde/pulse_timing.py:L29-L73] | Unique sampled peak need not be first arrival; caller must isolate and baseline-correct pulse. Negative origins and single samples are accepted. No speed/distance/schema is inferred. | Qualify receiver extraction, units, noise and pulse window independently. |
 | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L44-L50] | ImportError marks dependency unavailable; other import failures propagate. Successful import proves neither dataset availability nor compatible API. | Add separately scoped versioned integration evidence. |
 | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L66-L72] | Mapped names are checked against the_well 1.2.0 WELL_DATASETS only when that package is installed. | Re-check names on a backend upgrade. |
 | [src/digitalmodel/nde/well_acoustic/acoustic_scattering_loader.py:L113-L119] | Keywords match the_well 1.2.0 WellDataset; the real-signature test skips when the package is absent. Dataset iteration items may be windows rather than individual frames. | Explicitly define item schema. |

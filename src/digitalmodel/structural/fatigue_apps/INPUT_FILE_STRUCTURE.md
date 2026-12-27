@@ -142,8 +142,25 @@ tension_kn,stress_mpa
 2000,500.0
 ```
 
+Headers may carry units, such as `Tension (kN)` or `Stress Range (MPa)`. A unit
+other than kN for tension, or other than MPa (or N/mm2 or N/mm^2) for stress, is refused,
+whether it is written before or after the word tension or stress. Besides the
+unit, a header may hold only the words range, ranges, effective, hot and spot, so
+`Effective Tension (kN)` and `Hot-spot stress (MPa)` load and `Pretension (kN)`
+is refused.
+Tensions outside the table are extrapolated linearly; the output file records
+how many were (`# Extrapolated ranges:`).
+
 #### 2. `input/stress_concentration_factors.csv` (Optional)
-SCF values for different locations.
+SCF values for different locations. The `location` and `scf` headers are matched
+without regard to case; two `location` or two `scf` columns are refused. Each
+SCF must be finite and positive. Locations are matched as text after one
+normalisation: surrounding spaces are dropped, and numeric ids written as 3 or
+3.0 (pandas writes 1, 2, NaN as 1.0, 2.0 and a blank) both name location `3`, so
+a location argument of 3, `np.int64(3)`, 3.0 or `"3"` finds it. A row with a
+blank location is skipped with a warning; a location listed twice is refused. A named SCF file
+that is missing, or a location not listed in it, is refused. With no SCF file,
+the SCF is 1.0. The output file records the SCF applied (`# SCF:`).
 
 ```csv
 location,scf,description
@@ -191,18 +208,18 @@ fsts_l095_125km3_l000_pb,3.75,FSTs Full + LNGC Light
 ```
 
 #### 2. `config/sn_curve_parameters.yml`
-S-N curve parameters (optional - defaults are built-in).
+Not read by `fatigue_damage.py`: its curves are built in and chosen with `--sn-curve`. For reference, the built-in ABS E in-air curve is:
 
 ```yaml
 sn_curve:
   type: ABS_E_in_air
   parameters:
-    log_a1: 12.018
+    log_a1: 12.017
     m1: 3.0
-    log_a2: 16.000
+    log_a2: 15.362
     m2: 5.0
-    threshold_cycles: 1.0e6
-    endurance_limit: 52.0  # MPa
+    threshold_cycles: 10000000
+    endurance_limit: 0.0  # MPa; no endurance limit is applied
 
 design_criteria:
   design_life_years: 25.0

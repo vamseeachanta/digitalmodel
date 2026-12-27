@@ -1,4 +1,4 @@
-"""Cummins radiation-memory equation for one DOF (digitalmodel #1358).
+"""Cummins radiation-memory equation, one DOF and coupled (digitalmodel #1358).
 
 The time-domain equation of motion of a floating body in one DOF is::
 
@@ -12,8 +12,13 @@ Symposium on Naval Hydrodynamics)::
     K(t)  = (2/pi) * integral_0^inf B(w) cos(w t) dw
     A_inf = A(w) + (1/w) * integral_0^inf K(t) sin(w t) dt
 
-Coupling between DOFs (matrix A_inf, K and C) and a state-space fit of the
-kernel are not part of this module.
+:func:`cummins_forecast` feeds it the wave excitation force of a phased
+forecast, transferred through an excitation-force RAO the same way
+:mod:`.reconstruct` transfers a motion RAO. :func:`retardation_kernel_matrix`
+and :func:`simulate_cummins_coupled` solve the same equation with coupled
+DOFs (matrix M, A_inf, C and K), and :func:`cummins_forecast_coupled`
+drives that solver with the excitation force of each DOF. A state-space
+fit of the kernel is not part of this module.
 """
 
 from __future__ import annotations
@@ -21,6 +26,9 @@ from __future__ import annotations
 import numpy as np
 
 from digitalmodel.common import validate
+
+from .models import DOF_NAMES, ROTATION_DOFS, MotionForecast, WaveForecast
+from .reconstruct import wavenumber
 
 
 def _trapezoid(y: np.ndarray, x: np.ndarray, axis: int = -1) -> np.ndarray:
@@ -118,3 +126,216 @@ def simulate_cummins(
         x[j] = xp + dt * dt / 4.0 * acc[j]
         v[j] = vp + dt / 2.0 * acc[j]
     return x
+
+
+def retardation_kernel_matrix(omega: object, damping: object, t: object) -> np.ndarray:
+    """Retardation kernel matrix ``K(t)`` from the damping matrix ``B(omega)``.
+
+    Accepted input: ``omega`` as in :func:`retardation_kernel`; ``damping``
+    finite, shape ``(len(omega), n, n)`` (off-diagonal terms may be
+    negative); ``t`` (s) a 1-D array of finite non-negative times. Returns
+    ``K`` with shape ``(len(t), n, n)``.
+    """
+    w = _grid("omega", omega)
+    b = validate.finite_values("damping", damping)
+    if b.ndim != 3 or b.shape[0] != w.size or b.shape[1] != b.shape[2]:
+        raise ValueError(f"damping must have shape (len(omega), n, n), got {b.shape}")
+    times = _vector("t", t, non_negative=True)
+    weights = np.moveaxis(b, 0, -1)[None] * np.cos(np.outer(times, w))[:, None, None, :]
+    return 2.0 / np.pi * _trapezoid(weights, w)
+
+
+def _square(name: str, values: object, n: int) -> np.ndarray:
+    array = validate.finite_values(name, values)
+    if array.shape != (n, n):
+        raise ValueError(f"{name} must be a square ({n}, {n}) matrix, got {array.shape}")
+    return array
+
+
+def simulate_cummins_coupled(
+    mass: object, a_inf: object, stiffness: object, kernel: object, dt: object, force: object,
+) -> np.ndarray:
+    """Displacements of coupled DOFs from the Cummins equation, starting at rest.
+
+    Solves ``(M + A_inf) x'' + int_0^t K(t - s) x'(s) ds + C x = F`` with
+    the same Newmark average-acceleration scheme as :func:`simulate_cummins`;
+    with diagonal matrices it gives the one-DOF result for each DOF.
+
+    Accepted input: ``mass`` an ``(n, n)`` finite, symmetric, positive
+    definite matrix; ``a_inf`` and ``stiffness`` ``(n, n)`` finite matrices
+    (not required symmetric); ``kernel`` finite, shape ``(nk, n, n)`` with
+    ``nk >= 1``, sampled at ``0, dt, 2 dt, ...`` and zero after its last
+    sample; ``dt`` (s) finite and > 0; ``force`` finite, shape ``(nt, n)``
+    with ``nt >= 2``. ``M + A_inf`` and the Newmark matrix must be
+    non-singular. Returns ``x`` with shape ``(nt, n)``.
+    """
+    m = validate.finite_values("mass", mass)
+    if m.ndim != 2 or m.shape[0] != m.shape[1]:
+        raise ValueError(f"mass must be a square matrix, got shape {m.shape}")
+    n = m.shape[0]
+    if not np.allclose(m, m.T, rtol=1e-9, atol=0.0):
+        raise ValueError("mass must be symmetric")
+    if np.any(np.linalg.eigvalsh(m) <= 0.0):
+        raise ValueError("mass must be positive definite")
+    m_tot = m + _square("a_inf", a_inf, n)
+    c = _square("stiffness", stiffness, n)
+    k = validate.finite_values("kernel", kernel)
+    if k.ndim != 3 or k.shape[0] < 1 or k.shape[1:] != (n, n):
+        raise ValueError(f"kernel must have shape (nk >= 1, {n}, {n}), got {k.shape}")
+    dt = validate.positive("dt", dt)
+    f = validate.finite_values("force", force)
+    if f.ndim != 2 or f.shape[0] < 2 or f.shape[1] != n:
+        raise ValueError(f"force must have shape (nt >= 2, {n}), got {f.shape}")
+    nt = f.shape[0]
+    k0 = k[0]
+    try:
+        acc0 = np.linalg.solve(m_tot, f[0])
+        eff_inv = np.linalg.inv(m_tot + (c + k0) * dt * dt / 4.0)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("M + A_inf or the Newmark matrix is singular") from exc
+    x, v, acc = np.zeros((nt, n)), np.zeros((nt, n)), np.zeros((nt, n))
+    acc[0] = acc0
+    lag = np.zeros((nt, n, n))
+    lag[: min(nt, k.shape[0])] = k[: min(nt, k.shape[0])]
+    for i in range(nt - 1):
+        j = i + 1
+        # Memory from v_0 .. v_i; v_j's share 0.5*dt*K0*v_j is implicit.
+        hist = dt * (np.einsum("mab,mb->a", lag[j - 1:0:-1], v[1:j]) + 0.5 * lag[j] @ v[0])
+        xp = x[i] + dt * v[i] + dt * dt / 4.0 * acc[i]
+        vp = v[i] + dt / 2.0 * acc[i]
+        acc[j] = eff_inv @ (f[j] - c @ xp - 0.5 * dt * k0 @ vp - hist)
+        x[j] = xp + dt * dt / 4.0 * acc[j]
+        v[j] = vp + dt / 2.0 * acc[j]
+    return x
+
+
+def _to_forecast_units(dof: str, x: np.ndarray) -> np.ndarray:
+    """Solver output to the MotionForecast convention: rotations rad -> deg."""
+    return np.rad2deg(x) if dof in ROTATION_DOFS else x
+
+
+def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object,
+                      asset_location: object):
+    """Excitation force of each DOF in ``dofs`` at the asset, on the forecast grid.
+
+    Validates the forecast, ``dt`` and ``asset_location`` as
+    :func:`cummins_forecast` documents. Returns ``(t, force, loc, t0,
+    horizon)`` with ``force`` of shape ``(len(t), len(dofs))``.
+    """
+    dt = validate.positive("dt", dt)
+    loc = validate.finite_values("asset_location", asset_location)
+    if loc.shape != (2,):
+        raise ValueError(f"asset_location must be (x, y), got {asset_location!r}")
+    if not forecast.components:
+        raise ValueError("forecast has no wave components")
+    t0 = validate.finite("origin_time", forecast.origin_time)
+    horizon = validate.positive("horizon", forecast.horizon)
+    ref = validate.finite_values("phase_reference_location",
+                                 forecast.phase_reference_location)
+    n = int(np.floor(horizon / dt + 1e-9)) + 1
+    if n < 2:
+        raise ValueError(f"horizon {horizon} s is shorter than one dt = {dt} s")
+    t = t0 + dt * np.arange(n)
+    force = np.zeros((n, len(dofs)))
+    for c in forecast.components:
+        omega = validate.non_negative("component omega", c.omega)
+        amp, phase, heading = (validate.finite(f"component {f}", getattr(c, f))
+                               for f in ("amplitude", "phase", "heading"))
+        brad = np.deg2rad(heading)
+        proj = np.cos(brad) * (loc[0] - ref[0]) + np.sin(brad) * (loc[1] - ref[1])
+        arg = omega * t + phase - wavenumber(omega, forecast.water_depth) * proj
+        for j, dof in enumerate(dofs):
+            h = complex(force_rao.H(dof, omega, heading))
+            if not np.isfinite(h):
+                raise ValueError(f"force RAO for {dof} must be finite at omega={omega}")
+            force[:, j] += amp * abs(h) * np.cos(arg + np.angle(h))
+    return t, force, loc, t0, horizon
+
+
+def cummins_forecast(
+    forecast: WaveForecast, force_rao, dof: str, *, mass: object, a_inf: object,
+    stiffness: object, kernel: object, dt: object,
+    asset_location: object = (0.0, 0.0),
+) -> MotionForecast:
+    """One-DOF motion from the Cummins equation driven by a phased forecast.
+
+    The excitation force at the asset is::
+
+        F(t) = sum_i a_i |H_F(w_i, b_i)| cos(w_i t + phi_i - k_i d_i + arg H_F)
+
+    with ``d_i`` the reference-to-asset offset projected on heading ``b_i``
+    (deg, going-to) and ``k_i`` from :func:`.reconstruct.wavenumber`. It is
+    sampled at ``origin_time + n dt`` up to the horizon and passed to
+    :func:`simulate_cummins`. The body starts at rest at ``origin_time``, so
+    the first part of the record holds the start-up transient; metadata
+    flags this with ``starts_at_rest``.
+
+    Accepted input: ``forecast`` with at least one component whose
+    ``omega`` is finite and >= 0 and ``amplitude``, ``phase`` and
+    ``heading`` are finite, ``origin_time`` finite and ``horizon`` finite
+    and >= ``dt``; ``force_rao.H(dof, omega, heading)`` finite (force per
+    metre of wave amplitude); ``dof`` one of ``DOF_NAMES``;
+    ``asset_location`` two finite numbers (m); ``mass``, ``a_inf``,
+    ``stiffness``, ``kernel`` and ``dt`` as in :func:`simulate_cummins`.
+    A rotation is solved in radians and returned in degrees, as
+    :class:`MotionForecast` holds rotations.
+    """
+    if dof not in DOF_NAMES:
+        raise ValueError(f"unknown dof {dof!r}; expected one of {DOF_NAMES}")
+    t, force, loc, t0, horizon = _excitation_force(forecast, force_rao, (dof,), dt,
+                                                    asset_location)
+    force = force[:, 0]
+    x = simulate_cummins(mass, a_inf, stiffness, kernel, dt, force)
+    return MotionForecast(
+        t=t, dof={dof: _to_forecast_units(dof, x)}, origin_time=t0, horizon=horizon,
+        metadata={"method": "cummins", "starts_at_rest": True, "force": force,
+                  "asset_location": (float(loc[0]), float(loc[1])),
+                  "n_components": len(forecast.components)},
+    )
+
+
+def cummins_forecast_coupled(
+    forecast: WaveForecast, force_rao, dofs, *, mass: object, a_inf: object,
+    stiffness: object, kernel: object, dt: object,
+    asset_location: object = (0.0, 0.0),
+) -> MotionForecast:
+    """Coupled-DOF motion from the Cummins equation driven by a phased forecast.
+
+    Builds the excitation force of each DOF in ``dofs`` as
+    :func:`cummins_forecast` does, stacks them in the order of ``dofs`` and
+    passes them to :func:`simulate_cummins_coupled`. Row and column ``j`` of
+    ``mass``, ``a_inf``, ``stiffness`` and ``kernel`` belong to ``dofs[j]``.
+    The body starts at rest at ``origin_time`` (``starts_at_rest`` in
+    metadata). The matrices and force RAO are in consistent SI units, with
+    rotations in radians (moments in N m, rotational stiffness in N m/rad);
+    rotations in the returned :class:`MotionForecast` are converted to
+    degrees, its unit convention.
+
+    Accepted input: ``dofs`` a non-empty sequence of distinct names from
+    ``DOF_NAMES`` (not a bare string); ``forecast``, ``force_rao``,
+    ``asset_location`` and ``dt`` as in :func:`cummins_forecast`; ``mass``,
+    ``a_inf``, ``stiffness`` and ``kernel`` as in
+    :func:`simulate_cummins_coupled` with ``n = len(dofs)``.
+    """
+    if isinstance(dofs, (str, bytes)):
+        raise TypeError("dofs must be a sequence of DOF names, not a string")
+    names = tuple(dofs)
+    if not names:
+        raise ValueError("dofs must name at least one DOF")
+    for name in names:
+        if not isinstance(name, str) or name not in DOF_NAMES:
+            raise ValueError(f"unknown dof {name!r}; expected one of {DOF_NAMES}")
+    if len(set(names)) != len(names):
+        raise ValueError(f"dofs must be distinct, got {names}")
+    t, force, loc, t0, horizon = _excitation_force(forecast, force_rao, names, dt,
+                                                    asset_location)
+    x = simulate_cummins_coupled(mass, a_inf, stiffness, kernel, dt, force)
+    return MotionForecast(
+        t=t, dof={name: _to_forecast_units(name, x[:, j]) for j, name in enumerate(names)},
+        origin_time=t0, horizon=horizon,
+        metadata={"method": "cummins_coupled", "starts_at_rest": True,
+                  "force": {name: force[:, j] for j, name in enumerate(names)},
+                  "dofs": names,
+                  "asset_location": (float(loc[0]), float(loc[1])),
+                  "n_components": len(forecast.components)},
+    )

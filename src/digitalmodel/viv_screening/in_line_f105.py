@@ -90,8 +90,13 @@ class InLineResponse:
         """Largest (A_Y / D) over a range of V_R.
 
         The curve rises to V_R,1 and does not rise after it, so the maximum is
-        at the point of the range nearest to V_R,1.
+        at the point of the range nearest to V_R,1. Reversed or non-finite
+        bounds are refused: they gave the amplitude at the wrong end (#7121).
         """
+        if not (math.isfinite(v_r_low) and math.isfinite(v_r_high)):
+            raise ValueError(f"V_R range must be finite, got {v_r_low}, {v_r_high}")
+        if v_r_low > v_r_high:
+            raise ValueError(f"v_r_low {v_r_low} must not exceed v_r_high {v_r_high}")
         low, high = v_r_low * self.gamma_f, v_r_high * self.gamma_f
         peak = self.v_onset + 10 * self.a_1
         return self.amplitude(min(high, max(low, peak)))

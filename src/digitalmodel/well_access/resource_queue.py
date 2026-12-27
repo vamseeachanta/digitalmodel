@@ -16,6 +16,8 @@ resource pressure; it is NOT a commitment-grade logistics/scheduling model.
 
 from __future__ import annotations
 
+from digitalmodel.common.validate import finite, non_negative, positive
+
 from .models import EventExpectation, InterventionType, ResourceDemand, ResourcePool
 
 
@@ -42,49 +44,67 @@ def compute_resource_demand(
     -------
     list[ResourceDemand]
         One per pool, sorted by resource_class for deterministic output.
-    """
-    dur_by_type = {t.name: t.duration_days for t in intervention_types}
-    class_by_type = {t.name: t.resource_class for t in intervention_types}
-    realized_by_type = {e.intervention_type: e.realized for e in events}
 
-    # demand-days and event-count per resource class
+    Notes
+    -----
+    Durations, annual pool capacity and life must be positive. Realized
+    counts and leads may be zero. A pool can include multiple vessels.
+    An empty pool list requests no resource assessment.
+    """
+    life = positive("field_life_years", field_life_years)
+    types = {}
+    for intervention in intervention_types:
+        name = intervention.name
+        if name in types:
+            raise ValueError(f"duplicate intervention type {name!r}")
+        duration = positive(f"duration_days of {name}", intervention.duration_days)
+        types[name] = (intervention.resource_class, duration)
+
     demand_days: dict[str, float] = {}
     event_counts: dict[str, float] = {}
-    for tname, realized in realized_by_type.items():
-        rclass = class_by_type.get(tname, "modu")
-        demand_days[rclass] = demand_days.get(rclass, 0.0) + realized * dur_by_type.get(
-            tname, 0.0
-        )
+    for event in events:
+        name = event.intervention_type
+        if name not in types:
+            raise ValueError(f"unknown intervention type {name!r}")
+        rclass, duration = types[name]
+        realized = non_negative(f"realized events of {name}", event.realized)
+        demand_days[rclass] = demand_days.get(rclass, 0.0) + realized * duration
         event_counts[rclass] = event_counts.get(rclass, 0.0) + realized
+
+    classes = {pool.resource_class for pool in pools}
+    if len(classes) != len(pools):
+        raise ValueError("duplicate resource_class in pools")
+    if pools and (missing := demand_days.keys() - classes):
+        raise ValueError(f"missing resource pools for {sorted(missing)}")
 
     results: list[ResourceDemand] = []
     for pool in sorted(pools, key=lambda p: p.resource_class):
         rclass = pool.resource_class
-        base_demand = demand_days.get(rclass, 0.0)
-        n_events = event_counts.get(rclass, 0.0)
+        annual = positive(f"available_days_per_year of {rclass}", pool.available_days_per_year)
+        lead = non_negative(f"mobilisation_lead_days of {rclass}", pool.mobilisation_lead_days)
+        if not isinstance(pool.batch_campaign, bool):
+            raise ValueError(f"batch_campaign of {rclass} must be boolean")
+        n_events = finite("event count", event_counts.get(rclass, 0.0))
+        campaigns = min(n_events, life) if pool.batch_campaign else n_events
+        mob_days = campaigns * lead
+        demand = finite("demand_days", demand_days.get(rclass, 0.0) + mob_days)
+        capacity = positive("available_days", annual * life)
+        rho = finite("rho", demand / capacity)
+        wait = max(0.0, demand - capacity)
 
-        # Mobilisation overhead: lead per campaign. With batching, campaigns are
-        # bounded by life (one per year max); without, one mob per event.
-        if pool.batch_campaign:
-            campaigns = min(n_events, float(field_life_years))
-        else:
-            campaigns = n_events
-        mob_days = round(campaigns * pool.mobilisation_lead_days, 2)
-
-        demand_total = round(base_demand + mob_days, 2)
-        available = round(pool.available_days_per_year * field_life_years, 2)
-        rho = round(demand_total / available, 4) if available > 0 else float("inf")
-        # Deterministic screening waiting time: excess demand beyond capacity.
-        wait_days = round(max(0.0, demand_total - available), 2)
-
+        # Keep the usual precision unless rounding would erase an overload.
+        hides_excess = wait > 0 and (round(rho, 4) <= 1 or round(wait, 2) == 0)
+        if not hides_excess and round(capacity, 2) > 0:
+            demand, capacity = round(demand, 2), round(capacity, 2)
+            rho, wait = round(rho, 4), round(wait, 2)
         results.append(
             ResourceDemand(
                 resource_class=rclass,
-                demand_days=demand_total,
-                available_days=available,
+                demand_days=demand,
+                available_days=capacity,
                 rho=rho,
-                wait_days=wait_days,
-                mobilisation_days=mob_days,
+                wait_days=wait,
+                mobilisation_days=round(mob_days, 2),
             )
         )
     return results

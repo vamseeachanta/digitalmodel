@@ -7,6 +7,11 @@ compared is the design energy times the method's capacity divisor: the rated
 energy a catalogue fender must have. Only PIANC WG211 has a divisor (its
 material factor); it is 1.0 in the others. The runner applies no coefficient
 of its own.
+
+A case the ship, berth or keel clearance makes impossible is refused before any
+method runs. A method whose own table does not cover the ship (for example the
+EAU 2012 velocities, held from 5,000 DWT only) raises ``NotAvailable`` with the
+method's reason, so the other methods are still compared (#7108, finding F7).
 """
 from __future__ import annotations
 
@@ -14,7 +19,7 @@ import math
 from typing import Any, Mapping
 
 from .core import (DEFAULT_VALUE, LOAD_FACTOR, MATERIAL_FACTOR, REQUIRED, RESULT, CodeEntry, CodeRun,
-                   ModuleEntry, OtherCode, Step, _number)
+                   ModuleEntry, NotAvailable, OtherCode, Step, _number)
 
 _FD = "digitalmodel.hydrodynamics.fender_design"
 PIANC2002, WG211, BS6349 = "PIANC WG33 (2002)", "PIANC WG211 (2024)", "BS 6349-4:2014"
@@ -54,7 +59,13 @@ def check_inputs(inputs: Mapping[str, Any]) -> None:
     rated = inputs["fender_rated_energy_knm"]
     if rated is not None and not _number("fender_rated_energy_knm", rated) > 0:
         raise ValueError("fender_rated_energy_knm must be positive or None")
-    _case(inputs)  # Ship, Berth and Case refuse what the methods cannot take, with the reason
+    from digitalmodel.hydrodynamics import fender_design as fd
+
+    case = _case(inputs)  # Ship, Berth and Case refuse what the methods cannot take, with the reason
+    # Errors of the case itself, common to every method: no keel clearance, a first contact off the ship
+    # or on the end further from the berth. Refused here, so a method's NotAvailable never hides them.
+    fd.added_mass_factor(case.ship, case.berth.water_depth_m, "pianc2002")
+    fd.eccentricity(case.ship, case.berth)
 
 
 def run(code: str):
@@ -62,8 +73,11 @@ def run(code: str):
         from digitalmodel.common.limits import within_limit
         from digitalmodel.hydrodynamics.fender_design import energy_by_method
 
-        res = energy_by_method(_case(inputs), method=METHOD_KEY[code], factor_position=inputs["factor_position"],
-                               citations="off")
+        try:
+            res = energy_by_method(_case(inputs), method=METHOD_KEY[code], factor_position=inputs["factor_position"],
+                                   citations="off")
+        except ValueError as exc:  # the method's own table or fit does not cover this case
+            raise NotAvailable(f"{code}: {exc}") from exc
         required = res.design_energy_knm * res.capacity_divisor
         steps = {
             "berthing velocity": Step(res.velocity_m_s.value, DEFAULT_VALUE, "m/s"),

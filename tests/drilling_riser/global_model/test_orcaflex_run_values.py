@@ -277,3 +277,11 @@ def test_window_mean_includes_both_ends_of_the_window():
     assert orun.window_mean(t, y, 2.0, 1.0) == pytest.approx(3.0)
     with pytest.raises(ValueError, match="no samples"):
         orun.window_mean(t, y, 10.0, 1.0)
+
+@pytest.mark.parametrize("dt", [float("nan"), float("inf"), None, True, "1", "", 0, -1])
+def test_invalid_time_step_leaves_settings_untouched(dt):
+    m = FakeModel()
+    m.general.ImplicitUseVariableTimeStep = "Yes"
+    with pytest.raises((ValueError, TypeError), match="dt_s"):
+        orun.set_time_step(m, dt)
+    assert m.general.ImplicitUseVariableTimeStep == "Yes"

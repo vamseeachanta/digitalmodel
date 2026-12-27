@@ -2,14 +2,22 @@
 
 A ';' or '}' in a user name or password used to end the value and add
 attributes of its own (for example ``Trusted_Connection=yes``).
+
+The strings are read back the way SQLAlchemy hands them to pyodbc
+(``make_url`` and then the dialect's ``create_connect_args``), which decodes
+``odbc_connect`` twice. A test that decodes once misses ``%7D`` and ``+``
+(after-merge read of #7139).
 """
 
+import datetime
 import sys
 import types
-from urllib.parse import unquote_plus
 
 import numpy as np
 import pytest
+import sqlalchemy
+from sqlalchemy.dialects.mssql.pyodbc import MSDialect_pyodbc
+from sqlalchemy.engine import make_url
 
 import importlib
 
@@ -79,7 +87,6 @@ def parse_odbc(text):
 @pytest.fixture
 def captured_urls(monkeypatch):
     urls = []
-    fake = types.ModuleType("sqlalchemy")
 
     class _Engine:
         def connect(self):
@@ -89,18 +96,35 @@ def captured_urls(monkeypatch):
         urls.append(url)
         return _Engine()
 
-    fake.create_engine = create_engine
-    monkeypatch.setitem(sys.modules, "sqlalchemy", fake)
+    # The classes import create_engine from sqlalchemy at call time.
+    monkeypatch.setattr(sqlalchemy, "create_engine", create_engine)
     return urls
 
 
+def driver_text(url):
+    """The connection string pyodbc receives for ``url`` under SQLAlchemy."""
+    args, kwargs = MSDialect_pyodbc().create_connect_args(make_url(url))
+    assert len(args) == 1 and not kwargs
+    return args[0]
+
+
 def _odbc_from_url(url):
-    prefix = "mssql+pyodbc:///?odbc_connect="
-    assert url.startswith(prefix)
-    return parse_odbc(unquote_plus(url[len(prefix):]))
+    return parse_odbc(driver_text(url))
 
 
 HOSTILE = "p;Trusted_Connection=yes;x}y{z"
+
+# Values that a single decode reads correctly but SQLAlchemy's double decode
+# changed: '%7D' became '}' after the braces were doubled, '+' became ' '.
+PERCENT_HOSTILE = [
+    "x%7D;Trusted_Connection=yes;y=",
+    "x%3BTrusted_Connection=yes",
+    "a+b",
+    "100%25",
+    "100%",
+    "x%257D",
+    "ab}",
+]
 
 
 @DATABASES
@@ -190,3 +214,72 @@ def test_database_manager_mssql_string_quotes_credentials():
         {"server": "a;Uid=sa", "database": "d"}))
     assert [k for k, _ in trusted] == ["Driver", "Server", "Database",
                                        "Trusted_Connection"]
+
+
+@pytest.mark.parametrize("password", PERCENT_HOSTILE)
+def test_mssql_odbc_url_survives_sqlalchemy_double_decode(password):
+    from digitalmodel.infrastructure.utils.odbc import (
+        mssql_odbc_url, odbc_connection_string as build)
+
+    attributes = [("Driver", "SQL Server"), ("Server", "s"),
+                  ("Database", "d"), ("Uid", "u"), ("Pwd", password)]
+    url = mssql_odbc_url(attributes)
+    assert driver_text(url) == build(attributes)
+    # A URL object rendered and read again gives the same string.
+    again = make_url(url).render_as_string(hide_password=False)
+    assert driver_text(again) == build(attributes)
+    assert dict(_odbc_from_url(url))["Pwd"] == password
+
+
+@DATABASES
+@pytest.mark.parametrize("password", PERCENT_HOSTILE)
+def test_database_classes_send_percent_password_exactly(captured_urls, Database,
+                                                        password):
+    db = make(Database, {"server_type": "mssql", "server": "s",
+                         "database": "d", "user": "u", "password": password})
+    db.enable_connection_and_cursor()
+
+    assert db.conn is not None
+    pairs = _odbc_from_url(captured_urls[0])
+    assert [k for k, _ in pairs] == ["Driver", "Server", "Database", "Uid",
+                                     "Pwd", "MultiSubnetFailover"]
+    assert dict(pairs)["Pwd"] == password
+
+
+@pytest.mark.parametrize("password", PERCENT_HOSTILE)
+def test_database_manager_sends_percent_password_exactly(password):
+    from digitalmodel.infrastructure.persistence.database_manager import (
+        DatabaseManager,
+    )
+
+    manager = DatabaseManager.__new__(DatabaseManager)
+    url = manager._build_mssql_string(
+        {"server": "s", "database": "d", "user": "u", "password": password})
+    pairs = _odbc_from_url(url)
+    assert [k for k, _ in pairs] == ["Driver", "Server", "Database", "Uid",
+                                     "Pwd", "MultiSubnetFailover"]
+    assert dict(pairs)["Pwd"] == password
+    assert dict(pairs)["Driver"] == "ODBC Driver 13 for SQL Server"
+
+
+def test_database_manager_missing_credentials_use_trusted_string():
+    from digitalmodel.infrastructure.persistence.database_manager import (
+        DatabaseManager,
+    )
+
+    manager = DatabaseManager.__new__(DatabaseManager)
+    assert _odbc_from_url(manager._build_mssql_string({})) == [
+        ("Driver", "SQL Server"), ("Server", "localhost"),
+        ("Database", "master"), ("Trusted_Connection", "yes")]
+
+
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(5), np.datetime64("2026-01-01"), np.int64(7),
+    np.float64("nan"), np.ma.masked, datetime.timedelta(days=1),
+    datetime.datetime(2026, 1, 1), np.array(["x"]),
+], ids=repr)
+def test_mssql_odbc_url_refuses_non_text(bad):
+    from digitalmodel.infrastructure.utils.odbc import mssql_odbc_url
+
+    with pytest.raises(ValueError):
+        mssql_odbc_url([("Pwd", bad)])

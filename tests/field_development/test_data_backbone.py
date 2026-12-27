@@ -4,16 +4,20 @@
 
 import math
 import sys
+from datetime import date
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from digitalmodel.field_development.benchmarks import SubseaProject
 from digitalmodel.field_development.data_backbone import (
     BasinSuccess,
+    FieldHistory,
     FieldMetadata,
+    OilMonth,
     TypeCurvePoint,
     basin_success_rates,
     bsee_tie_in_points,
@@ -276,3 +280,70 @@ def test_bsee_rejects_invalid_coordinates_and_duplicate_endpoints():
         bsee_tie_in_points(
             [platform, platform], [], [], project_m=Mock(return_value=(0, 0))
         )
+
+
+def _history(name, *samples):
+    return FieldHistory(FieldMetadata("gom", name, "West", 100),
+                        tuple(OilMonth(date(2024, m, 1), q, "example") for m, q in samples), None)
+
+
+def test_duplicate_fields_cannot_bias_statistics():
+    rows = [_history("A", (1, 1000)), _history("B", (1, 200)), _history(" a ", (2, 1000))]
+    with pytest.raises(ValueError, match="duplicate"):
+        basin_success_rates(rows, minimum_peak_bopd=900)
+    with pytest.raises(ValueError, match="duplicate"):
+        build_type_curves(rows)
+
+
+@pytest.mark.parametrize("flag", ["False", math.nan])
+def test_activity_must_be_confirmed(flag):
+    p = SimpleNamespace(is_active=flag, structure_key="P", segment_num=7, point_num=1,
+                        longitude=-88, latitude=28)
+    assert bsee_tie_in_points([p], [p], [p], project_m=lambda x, y: (x, y)) == ()
+
+
+def test_missing_rate_cannot_hide_peak():
+    history = _history("A", (1, math.nan), (2, 1000))
+    assert history.peak_bopd == 1000
+    assert basin_success_rates([history], minimum_peak_bopd=900)["West"].rate == 1
+
+
+@pytest.mark.parametrize("year,month", [(2024, True), (True, 2)])
+def test_boolean_calendar_refused(year, month):
+    with pytest.raises(ValueError, match="year|month"):
+        field_histories(frame(("gom", "A", year, month, 31000, "bsee")),
+                        [FieldMetadata("gom", "A", "West", 100)])
+
+
+def test_direct_history_is_chronological():
+    curves = build_type_curves([_history("A", (2, 800), (1, 1000))])
+    assert next(iter(curves.values())) == (TypeCurvePoint(0, 1000, 1), TypeCurvePoint(1, 800, 1))
+    with pytest.raises(ValueError, match="duplicate"):
+        _history("A", (1, 800), (1, 1000))
+
+
+@pytest.mark.parametrize("a,b,expected", [(np.int16(30000), np.int16(32000), 31000),
+                                          (np.float16(40000), np.float16(60000), 50000)])
+def test_median_uses_wide_arithmetic(a, b, expected):
+    curves = build_type_curves([_history("A", (1, a)), _history("B", (1, b))])
+    assert next(iter(curves.values()))[0].median_bopd == expected
+
+
+def test_nearest_peak_with_half_precision_target():
+    a, b = _history("A", (1, 100000)), _history("B", (1, 80000))
+    assert select_analogs([a, b], basin="West", water_depth_m=100,
+                          target_peak_bopd=np.float16(50000)) == [b, a]
+
+
+def test_half_precision_ages_preserve_yearly_decline():
+    profile = fit_profile([TypeCurvePoint(np.float16(t), np.float16(q), 1)
+                           for t, q in [(0, 30000), (12, 15000)]])
+    assert profile.decline_rate_per_day == pytest.approx(math.log(2) / 365.25)
+    assert profile.rate_at_time(365.25) == pytest.approx(15000)
+
+
+def test_unsigned_peak_errors_do_not_wrap():
+    a, b = _history("A", (1, np.uint16(1000))), _history("B", (1, np.uint16(30000)))
+    # Absolute errors are 49000 and 20000 bopd. Unsigned subtraction reverses them.
+    assert select_analogs([a, b], basin="West", water_depth_m=100,
+                          target_peak_bopd=np.uint16(50000)) == [b, a]

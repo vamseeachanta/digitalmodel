@@ -4,7 +4,9 @@
 
 import json
 
+import numpy as np
 import pandas as pd
+import pytest
 
 from digitalmodel.asset_integrity.assessment.ffs_decision import FFSDecision
 from digitalmodel.asset_integrity.assessment.ffs_coordinator import FFSAssessmentResult
@@ -211,3 +213,51 @@ def test_repair_recommendation_report_section_and_summary_are_rendered():
     assert "2.5 yr" in html
     assert "ISO 24817 (composite repairs for pipework)" in html
     assert "ASME PCC-2-2026, non-metallic composite repair articles" in html
+
+
+@pytest.mark.parametrize("flag", ["false", 1, None, np.nan])
+def test_steam_override_requires_explicit_boolean(flag):
+    with pytest.raises(ValueError, match="allow_steam_service"):
+        recommend_composite_repair(
+            _repair_context(service="steam"),
+            params=CompositeRepairParameters(allow_steam_service=flag),
+        )
+
+
+@pytest.mark.parametrize("value", [None, "", "   ", True])
+def test_defect_type_requires_a_label(value):
+    with pytest.raises(ValueError, match="defect_type"):
+        recommend_composite_repair(_repair_context(defect_type=value))
+
+
+def test_structural_label_whitespace_cannot_enable_pressure_classes():
+    # Class E has a 0 psi limit, so the 900 psi case has no candidate.
+    r = recommend_composite_repair(_repair_context(defect_type=" structural_only "))
+    assert r.candidate_classes == []
+
+
+def test_reinspection_fraction_is_not_a_numpy_flag():
+    with pytest.raises(ValueError, match="reinspection_fraction"):
+        CompositeRepairParameters(reinspection_fraction_of_repair_life=np.bool_(True))
+
+
+def test_invalid_repair_inputs_do_not_select_defaults():
+    with pytest.raises(ValueError, match="params"):
+        recommend_composite_repair(_repair_context(), params=False)
+
+
+def test_invalid_repair_context_is_refused():
+    with pytest.raises(ValueError, match="repair_context"):
+        recommend_composite_repair(float("nan"))
+
+
+def test_missing_repair_class_limits_are_refused():
+    with pytest.raises(ValueError, match="max_pressure"):
+        CompositeRepairParameters(max_pressure_psi_by_class=None)
+
+
+@pytest.mark.parametrize("life, interval", [(0.52, 0.26), (0.04, 0.02)])
+def test_summary_preserves_half_life_interval(life, interval):
+    r = recommend_composite_repair(_repair_context(repair_life_yr=life))
+    assert r.reinspection_interval_yr == interval
+    assert f"interval {interval} yr" in r.summary

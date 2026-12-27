@@ -25,19 +25,24 @@ def square_plate_elastic_buckling_stress(
     All inputs are required. Thin-plate applicability and elastic behavior shall
     be established separately; no thickness cutoff, yield check, safety factor,
     imperfection allowance or design acceptance is supplied by this function.
-    Invalid physical inputs or an unrepresentable result raise ValueError.
+    Invalid physical inputs, booleans or an unrepresentable result raise
+    ValueError.
     """
     for name, value in (
         ("youngs_modulus", youngs_modulus),
         ("thickness", thickness),
         ("side_length", side_length),
     ):
-        if not isfinite(value) or value <= 0:
+        if isinstance(value, bool) or not isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive")
 
     # Positive bulk and shear moduli: MIT 2.080J (2013), Lecture 4,
     # Eqs. 4.14 and 4.16: K=E/[3(1-2*nu)], G=E/[2(1+nu)].
-    if not isfinite(poisson_ratio) or not -1 < poisson_ratio < 0.5:
+    if (
+        isinstance(poisson_ratio, bool)
+        or not isfinite(poisson_ratio)
+        or not -1 < poisson_ratio < 0.5
+    ):
         raise ValueError("poisson_ratio must be finite and between -1 and 0.5")
 
     # MIT 2.080J (2013), Lecture 11, Eqs. 11.15-11.16: square a=b,

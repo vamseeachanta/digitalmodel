@@ -7,8 +7,9 @@ tidy table with a per-variant verdict.
 
 Checks (closed-form / licence-free first tier)
 ----------------------------------------------
-1. **Stability** -- intact ``GM`` against a caller-set minimum (default 1.0 m;
-   DNV-OS-C301 (April 2011) states no GM minimum, see ``ScreeningCriteria``).
+1. **Stability** -- intact ``GM`` against a caller-set minimum (default 1.0 m,
+   an assumed screening value with no confirmed standard clause; see
+   ``ScreeningCriteria``).
 2. **Motion** -- a dynamic-amplification proxy: the rigid-body natural period vs
    the load-case peak wave period ``Tp``. A hull resonant with the sea state
    amplifies; one well separated does not.
@@ -33,12 +34,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.floating_wind.floaters import (
     FloaterArchetype,
     FloaterProperties,
     TurbineTopside,
+    _ARCHETYPE_MODELS,
     build_floater,
 )
 from digitalmodel.orcaflex.batch_parametric import ParameterSweep, ParametricStudy
@@ -55,8 +57,22 @@ __all__ = [
 ]
 
 
+def _refuse_bool(value: Any) -> Any:
+    """A boolean is not a number here: True would read as 1 s or 1 m."""
+    if isinstance(value, bool):
+        raise ValueError("must be a number, not a boolean")
+    return value
+
+
 class LoadCase(BaseModel):
-    """A site sea state (+ steady environmental load) to screen against."""
+    """A site sea state (+ steady environmental load) to screen against.
+
+    Values must be finite: an infinite ``tp_s`` gives a dynamic amplification
+    of 1.0 and would pass the motion check without a sea state.
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid", validate_assignment=True,
+                              revalidate_instances="always")
 
     name: str
     hs_m: float = Field(..., gt=0.0, description="Significant wave height (m)")
@@ -68,16 +84,28 @@ class LoadCase(BaseModel):
         "current drag) for the mooring offset proxy (kN)",
     )
 
+    @field_validator("hs_m", "tp_s", "steady_load_kN", mode="before")
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        return _refuse_bool(value)
+
 
 class ScreeningCriteria(BaseModel):
-    """Acceptance thresholds for the four screening checks."""
+    """Acceptance thresholds for the four screening checks.
+
+    Limits must be finite and not boolean; an infinite limit would make its
+    check vacuous. The modal band needs 0 < low < high. The mooring offset
+    check needs both its stiffness and its allowable offset, or neither.
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     gm_min_m: float = Field(
         1.0,
-        description=("Minimum intact metacentric height (m). Default 1.0 m: Noble Denton "
-                     "0030/ND (Rev 6.1) 10.2.4 normally requires about 1.0 m for marine "
-                     "transportations; DNV-OS-C301 (April 2011) states no GM minimum. "
-                     "Set the floor that the governing floating-wind standard gives."),
+        description=("Minimum intact metacentric height (m). Default 1.0 m is an "
+                     "assumed screening value; no standard clause for it has been "
+                     "confirmed from an official edition. Set the floor that the "
+                     "governing floating-wind standard gives."),
     )
     daf_limit: float = Field(
         2.0, gt=1.0, description="Max acceptable dynamic-amplification factor"
@@ -95,8 +123,30 @@ class ScreeningCriteria(BaseModel):
         description="Horizontal mooring stiffness for the offset proxy (kN/m)",
     )
     max_offset_m: float | None = Field(
-        None, description="Allowable steady horizontal offset (m)"
+        None, gt=0.0, description="Allowable steady horizontal offset (m)"
     )
+
+    @field_validator(
+        "gm_min_m", "daf_limit", "damping_ratio", "modal_band_s",
+        "mooring_stiffness_kN_per_m", "max_offset_m", mode="before",
+    )
+    @classmethod
+    def _no_bool(cls, value: Any) -> Any:
+        if isinstance(value, (tuple, list)):
+            return type(value)(_refuse_bool(x) for x in value)
+        return _refuse_bool(value)
+
+    @model_validator(mode="after")
+    def _check_band_and_mooring(self) -> "ScreeningCriteria":
+        low, high = self.modal_band_s
+        if not 0.0 < low < high:
+            raise ValueError(
+                f"modal_band_s must satisfy 0 < low < high, got ({low!r}, {high!r})")
+        if (self.mooring_stiffness_kN_per_m is None) != (self.max_offset_m is None):
+            raise ValueError(
+                "mooring_stiffness_kN_per_m and max_offset_m must be given together; "
+                "with one alone the offset check would be skipped")
+        return self
 
 
 class CheckResult(BaseModel):
@@ -126,14 +176,15 @@ def _daf(natural_period_s: float, tp_s: float, zeta: float) -> float:
 
 
 def _stability_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
-    margin = p.GM_m - c.gm_min_m
+    limit = c.gm_min_m if p.tendon_stabilised else max(0.0, c.gm_min_m)
+    margin = p.GM_m - limit
     return CheckResult(
         name="stability",
         value=p.GM_m,
-        limit=c.gm_min_m,
-        passed=within_limit(c.gm_min_m, p.GM_m),
+        limit=limit,
+        passed=(p.tendon_stabilised or p.GM_m > 0) and within_limit(limit, p.GM_m),
         margin=margin,
-        basis="intact GM vs caller-set minimum (default 1.0 m, 0030/ND 10.2.4; DNV-OS-C301 states none)",
+        basis="intact GM positive without tendons and meets minimum (default 1.0 m, assumed)",
     )
 
 
@@ -162,7 +213,7 @@ def _modal_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
     ]
     if inside:
         # Negative margin = how far inside the band the worst period sits.
-        worst = min(inside, key=lambda per: min(per - low, high - per))
+        worst = max(inside, key=lambda per: min(per - low, high - per))
         margin = -min(worst - low, high - worst)
         passed = False
         value = worst
@@ -265,6 +316,8 @@ def _screen_one(
 ) -> VariantScreening:
     floater = build_floater(archetype, **params)
     props = floater.properties(topside)
+    # Keep supplied fields only, with the numeric types used for calculation.
+    params = floater.model_dump(include=set(params))
 
     checks: list[CheckResult] = [_stability_check(props, criteria)]
     checks.append(_modal_check(props, criteria))
@@ -315,6 +368,20 @@ def screen_concept(
     """
     arch = FloaterArchetype(archetype)
     criteria = criteria or ScreeningCriteria()
+    if not load_cases:
+        raise ValueError("screen_concept needs at least one load case")
+
+    load_cases = [LoadCase.model_validate(case) for case in load_cases]
+    fields = _ARCHETYPE_MODELS[arch].model_fields
+    units = {"steel_mass_t": "t", "pontoon_volume": "m3", "tendon_EA_N": "N",
+             "n_columns": "1", "n_tendons": "1", "steel_vcg_frac": "1", "ca_heave": "1",
+             "ca_pitch": "1", "block_coeff": "1", "waterplane_coeff": "1"}
+    for sweep in sweeps:
+        if sweep.name not in fields:
+            raise ValueError(f"unknown {arch.value} sweep field {sweep.name!r}")
+        expected = units.get(sweep.name, "m")
+        if sweep.unit and sweep.unit.replace("³", "3") != expected:
+            raise ValueError(f"{sweep.name} sweep requires {expected}, got {sweep.unit!r}")
 
     study = ParametricStudy(
         name=study_name, parameters=sweeps, base_config=dict(base_params)

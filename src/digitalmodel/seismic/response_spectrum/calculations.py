@@ -7,6 +7,7 @@ the SDOF equation of motion; Newmark EoM integration belongs to a later slice.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import cumulative_trapezoid
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.seismic.baseline import polynomial_detrend, pre_event_mean
 from digitalmodel.seismic.readers.ascii import AccelerogramRecord
 from digitalmodel.signal_processing.signal_analysis.filters.frequency import (
@@ -21,15 +23,112 @@ from digitalmodel.signal_processing.signal_analysis.filters.frequency import (
 )
 
 
-@dataclass(frozen=True)
+_COLUMNS = (
+    "time_s",
+    "acceleration_m_s2",
+    "corrected_acceleration_m_s2",
+    "filtered_acceleration_m_s2",
+    "velocity_m_s",
+    "displacement_m",
+)
+_RETAINED = ("timeseries", "summary", "processing_chain")
+
+
+@dataclass(frozen=True, eq=False)
 class KinematicResult:
-    """Computed preprocessing result for one accelerogram."""
+    """Computed preprocessing result for one accelerogram.
+
+    The time series, summary and processing chain are private copies, and
+    each read returns a fresh copy, so neither caller aliases nor edits to a
+    read can make them drift apart (#2313). The constructor accepts only a
+    plain ``pd.DataFrame`` with the six kinematic columns, each of integer
+    or float dtype with one finite value per record sample (checked with
+    ``digitalmodel.common.validate.finite_values``), whose ``time_s`` and
+    ``acceleration_m_s2`` columns equal the record's samples, and a summary
+    equal to the one computed from the record. Copy, deepcopy and pickle
+    reconstruct through the constructor.
+    """
 
     record: AccelerogramRecord
     timeseries: pd.DataFrame
     summary: dict[str, Any]
     processing_chain: list[dict[str, Any]]
     method: str = "kinematic_cumtrapz"
+
+    def __post_init__(self) -> None:
+        get = object.__getattribute__
+        record, frame = get(self, "record"), get(self, "timeseries")
+        summary, chain = get(self, "summary"), get(self, "processing_chain")
+        if not isinstance(record, AccelerogramRecord):
+            raise TypeError("KinematicResult record must be an AccelerogramRecord")
+        if type(frame) is not pd.DataFrame:
+            raise TypeError("KinematicResult timeseries must be a plain pd.DataFrame")
+        if tuple(frame.columns) != _COLUMNS:
+            raise ValueError(f"KinematicResult timeseries columns must be {_COLUMNS}")
+        if len(frame) != record.npts:
+            raise ValueError(
+                f"KinematicResult timeseries has {len(frame)} rows, "
+                f"the record {record.npts} samples"
+            )
+        columns = {}
+        for name in _COLUMNS:
+            column = frame[name].to_numpy(copy=True)
+            if column.dtype.kind not in "iuf":
+                # An object column would let text such as "1.0" cast to a float.
+                raise ValueError(
+                    f"KinematicResult timeseries {name} must have an integer "
+                    f"or float dtype, got {column.dtype}"
+                )
+            finite_values(f"KinematicResult timeseries {name}", column)
+            columns[name] = column
+        for name, samples in (
+            ("time_s", record.time_s),
+            ("acceleration_m_s2", record.acceleration_m_s2),
+        ):
+            if not np.array_equal(columns[name], samples):
+                raise ValueError(f"KinematicResult timeseries {name} must equal the record")
+        if type(summary) is not dict:
+            raise TypeError("KinematicResult summary must be a dict")
+        if summary != _summary(record):
+            raise ValueError("KinematicResult summary must equal the record's summary")
+        if type(chain) is not list or not all(type(step) is dict for step in chain):
+            raise TypeError("KinematicResult processing_chain must be a list of dicts")
+        if not isinstance(get(self, "method"), str):
+            raise TypeError("KinematicResult method must be text")
+        object.__setattr__(self, "timeseries", pd.DataFrame(columns, index=frame.index.copy()))
+        object.__setattr__(self, "summary", copy.deepcopy(summary))
+        object.__setattr__(self, "processing_chain", copy.deepcopy(chain))
+
+    def __getattribute__(self, name: str):
+        value = object.__getattribute__(self, name)
+        if name == "timeseries":
+            return value.copy(deep=True)
+        if name in _RETAINED:
+            return copy.deepcopy(value)
+        return value
+
+    def __eq__(self, other):
+        if self is other:
+            return True
+        if type(self) is not type(other):
+            return NotImplemented
+        get = object.__getattribute__
+        return (
+            self.record == other.record
+            and get(self, "timeseries").equals(get(other, "timeseries"))
+            and get(self, "summary") == get(other, "summary")
+            and get(self, "processing_chain") == get(other, "processing_chain")
+            and self.method == other.method
+        )
+
+    def __reduce__(self):
+        # Python pickle reference, object.__reduce__: rebuild through the
+        # constructor; copy and deepcopy use the same protocol.
+        # https://docs.python.org/3/library/pickle.html#object.__reduce__
+        return type(self), (
+            self.record, self.timeseries, self.summary,
+            self.processing_chain, self.method,
+        )
 
 
 def compute_kinematics(

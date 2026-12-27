@@ -345,3 +345,22 @@ def test_future_inspection_rejection_is_stable_before_the_inspection_date(inspec
     second = assess_inspection(inspection, as_of=date(2026, 10, 23))
     assert first["measurement_sufficiency"]["status"] == "INSUFFICIENT_DATA"
     assert first == second
+
+
+@pytest.mark.parametrize("position,depth,field", [
+    ("external_surface", 8.2, "flaw.sizing_uncertainty_mm"),
+    ("embedded", 4.1, "flaw.ligament_mm"),
+])
+def test_decimal_wall_contact(inspection, position, depth, field):
+    # Hand check in mm: 8.2 + 0.1 = 4.1 + 4.1 + 0.1 = 8.300. No wall remains.
+    inspection["geometry"]["thickness_mm"] = 8.3
+    inspection["flaw"].update(position=position, depth_mm=depth, sizing_uncertainty_mm=0.1)
+    if position == "embedded":
+        inspection["flaw"]["ligament_mm"] = 4.1
+    result = assess_inspection(inspection)
+    assert result["verdict"] == "NOT_EVALUATED"
+    assert result["measurement_sufficiency"]["status"] == "INSUFFICIENT_DATA"
+    assert [item["field"] for item in result["measurement_sufficiency"]["issues"]] == [field]
+    # A 0.001 mm ligament remains when the uncertainty is reduced to 0.099 mm.
+    inspection["flaw"]["sizing_uncertainty_mm"] = 0.099
+    assert assess_inspection(inspection)["measurement_sufficiency"]["issues"] == []

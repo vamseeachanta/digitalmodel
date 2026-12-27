@@ -1,10 +1,12 @@
 """Hand checks for the DP capability polar plot (#3929, fourth slice)."""
 
 import math
+from pathlib import Path, PurePosixPath
 
 import numpy as np
 import pytest
 
+from digitalmodel.common.figure_path import figure_path
 from digitalmodel.marine_ops.dp_capability import CapabilityPoint, Thruster, capability_polar
 from digitalmodel.marine_ops.dp_capability_plot import plot_capability_polar, polar_curves
 
@@ -87,3 +89,60 @@ def test_plot_refuses_non_text_labels(tmp_path, kwargs):
         plot_capability_polar({"case": [CapabilityPoint(0.0, 1.0, True, {})]},
                               tmp_path / "polar.png", **kwargs)
     assert not (tmp_path / "polar.png").exists()
+
+
+# #6919 after-merge read, point 1: a path with no extension made matplotlib
+# write "<path>.png" while the function returned the path it was given.
+@pytest.mark.parametrize("name", ["polar", "polar.", ".png", ""])
+def test_plot_refuses_a_path_without_a_format_extension(tmp_path, monkeypatch, name):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="figure format extension"):
+        plot_capability_polar({"case": [CapabilityPoint(0.0, 4.0, True, {})]},
+                              tmp_path / name if name else name)
+    assert sorted(p.name for p in tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("name", ["polar.PNG", "polar.pdf", "polar.v1.svg"])
+def test_plot_returns_the_file_it_wrote(tmp_path, name):
+    out = plot_capability_polar({"case": [CapabilityPoint(0.0, 4.0, True, {})]},
+                                np.str_(str(tmp_path / name)))
+    assert out == tmp_path / name and out.is_file()
+    assert sorted(p.name for p in tmp_path.iterdir()) == [name]
+
+
+@pytest.mark.parametrize("out_path, error", [
+    (None, TypeError), (np.int64(3), TypeError), (b"polar.png", TypeError),
+    (math.nan, TypeError), ("polar.xyz", ValueError)])
+def test_plot_refuses_bad_out_paths_before_drawing(tmp_path, monkeypatch, out_path, error):
+    import matplotlib.pyplot as plt
+
+    monkeypatch.chdir(tmp_path)
+    before = set(plt.get_fignums())
+    with pytest.raises(error):
+        plot_capability_polar({"case": [CapabilityPoint(0.0, 4.0, True, {})]}, out_path)
+    assert set(plt.get_fignums()) == before
+    assert list(tmp_path.iterdir()) == []
+
+
+# The shared extension check (common/figure_path.py) on its own.
+class _BytesPath:
+    def __fspath__(self):
+        return b"plot.png"
+
+
+@pytest.mark.parametrize("value", ["plot.png", Path("a/plot.SVG"), np.str_("plot.pdf"),
+                                   PurePosixPath("plot.v2.png")])
+def test_paths_with_a_figure_extension_are_returned_as_path(value):
+    assert figure_path(value) == Path(str(value))
+
+
+@pytest.mark.parametrize("value", ["plot", "plot.", ".png", "", "dir.png/plot", "plot.xyz"])
+def test_paths_matplotlib_would_rename_or_refuse_raise_value_error(value):
+    with pytest.raises(ValueError, match="figure format extension"):
+        figure_path(value)
+
+
+@pytest.mark.parametrize("value", [None, 3, np.int64(3), math.nan, b"plot.png", _BytesPath()])
+def test_non_text_paths_raise_type_error(value):
+    with pytest.raises(TypeError):
+        figure_path(value)

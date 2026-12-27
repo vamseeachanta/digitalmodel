@@ -147,3 +147,95 @@ def test_negative_damping_time_and_shape_mismatch_refused():
         added_mass_infinite([1.0, 2.0], [0.1, 0.1], [0.0, 1.0], [0.1, 0.0, 0.0])
     with pytest.raises(ValueError, match="must match"):
         added_mass_infinite([1.0, 2.0], [0.1, 0.1, 0.1], [0.0, 1.0], [0.1, 0.0])
+
+
+# --- Wave excitation force from a phased forecast into the Cummins equation ---
+
+from digitalmodel.motion_forecast.cummins import cummins_forecast  # noqa: E402
+from digitalmodel.motion_forecast.models import WaveComponent, WaveForecast  # noqa: E402
+from digitalmodel.motion_forecast.reconstruct import wavenumber  # noqa: E402
+
+HF = 3.0 * np.exp(0.4j)  # excitation force per metre of wave amplitude
+
+
+class _ForceRAO:
+    def H(self, dof, omega, heading):
+        return HF if dof == "heave" else 0.0
+
+
+def _forecast(horizon=300.0, amp=2.0, omega=0.8, phase=0.3, t0=0.0):
+    return WaveForecast([WaveComponent(omega, amp, phase, 0.0)], horizon=horizon,
+                        origin_time=t0, phase_reference_location=(0.0, 0.0))
+
+
+def _kernel(dt):
+    return retardation_kernel(W, _b(W), np.arange(0.0, 15.0, dt))
+
+
+def test_forecast_force_gives_frequency_domain_amplitude_and_phase():
+    # Hand check at w = 0.8, a = 2 m, |HF| = 3: amplitude 2 * 3 * 4.1456 =
+    # 24.874; phase 0.3 - k*50 + 0.4 + arg G with k = 0.64/9.80665 = 0.065262,
+    # arg G = -atan2(0.18059, 0.15992) = -0.84593.
+    w, dt, dx = 0.8, 0.05, 50.0
+    res = cummins_forecast(_forecast(), _ForceRAO(), "heave", mass=M, a_inf=A_INF,
+                           stiffness=C, kernel=_kernel(dt), dt=dt,
+                           asset_location=(dx, 0.0))
+    g = 1.0 / (C - w**2 * (M + _a(w)) + 1j * w * _b(w))
+    amp = 2.0 * abs(HF) * abs(g)
+    assert amp == pytest.approx(24.874, abs=2e-3)
+    assert wavenumber(w) == pytest.approx(0.065262, abs=1e-6)
+    assert np.angle(g) == pytest.approx(-0.84593, abs=1e-4)
+    expected = amp * np.cos(w * res.t + 0.3 - wavenumber(w) * dx + 0.4 + np.angle(g))
+    tail = res.t > 200.0
+    assert np.max(np.abs(res.dof["heave"][tail] - expected[tail])) < 0.005 * amp
+    assert res.t[0] == 0.0 and res.t[-1] == pytest.approx(300.0, rel=1e-9)
+    assert res.metadata["method"] == "cummins" and res.metadata["starts_at_rest"]
+
+
+def test_forecast_grid_on_horizon_edge_and_origin_offset():
+    # Horizon 0.3 s at dt 0.1 (built from decimals): 4 samples, last on the edge.
+    res = cummins_forecast(_forecast(horizon=0.1 + 0.1 + 0.1, t0=np.int32(5)),
+                           _ForceRAO(), "heave", mass=np.int32(1), a_inf=0.0,
+                           stiffness=0, kernel=[0.0], dt=0.1)
+    assert res.t.size == 4 and res.t[0] == 5.0
+    assert math.isclose(res.t[-1], 5.3, rel_tol=1e-9)
+    assert res.dof["heave"][0] == 0.0
+
+
+@pytest.mark.parametrize("field", ["omega", "amplitude", "phase", "heading"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, None, "1", 1j], ids=repr)
+def test_forecast_bad_component_refused(field, bad):
+    vals = {"omega": 0.8, "amplitude": 1.0, "phase": 0.0, "heading": 0.0, field: bad}
+    fc = WaveForecast([WaveComponent(**vals)], horizon=1.0)
+    with pytest.raises((TypeError, ValueError)):
+        cummins_forecast(fc, _ForceRAO(), "heave", mass=1.0, a_inf=0.0,
+                         stiffness=1.0, kernel=[0.0], dt=0.1)
+
+
+@pytest.mark.parametrize("bad", BAD + [0.0, -1.0], ids=repr)
+def test_forecast_bad_horizon_and_dt_refused(bad):
+    for fc, dt in ((_forecast(horizon=bad), 0.1), (_forecast(horizon=1.0), bad)):
+        with pytest.raises((TypeError, ValueError)):
+            cummins_forecast(fc, _ForceRAO(), "heave", mass=1.0, a_inf=0.0,
+                             stiffness=1.0, kernel=[0.0], dt=dt)
+
+
+def test_forecast_other_bad_inputs_refused():
+    kw = dict(mass=1.0, a_inf=0.0, stiffness=1.0, kernel=[0.0], dt=0.1)
+    with pytest.raises(ValueError, match="unknown dof"):
+        cummins_forecast(_forecast(horizon=1.0), _ForceRAO(), "bogus", **kw)
+    with pytest.raises(ValueError, match="no wave components"):
+        cummins_forecast(WaveForecast([], horizon=1.0), _ForceRAO(), "heave", **kw)
+    with pytest.raises(ValueError, match="shorter than one"):
+        cummins_forecast(_forecast(horizon=0.05), _ForceRAO(), "heave", **kw)
+    for loc in [(np.nan, 0.0), (0.0,), (True, 0.0), ("0", "0")]:
+        with pytest.raises((TypeError, ValueError)):
+            cummins_forecast(_forecast(horizon=1.0), _ForceRAO(), "heave",
+                             asset_location=loc, **kw)
+
+    class _NanRAO:
+        def H(self, dof, omega, heading):
+            return complex("nan")
+
+    with pytest.raises(ValueError, match="force RAO"):
+        cummins_forecast(_forecast(horizon=1.0), _NanRAO(), "heave", **kw)

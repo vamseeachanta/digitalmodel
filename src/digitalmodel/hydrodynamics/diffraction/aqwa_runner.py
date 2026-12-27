@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from digitalmodel.ansys.runner import license_failure_excerpt
+from digitalmodel.ansys.runner import aqwa_license_failure_excerpt
 from digitalmodel.hydrodynamics.diffraction.export_contract import (
     ExportDisposition,
     describe_exports,
@@ -211,8 +211,10 @@ class AQWARunResult:
     return_code: int | None = None
     duration_seconds: float | None = None
     error_message: str | None = None
-    # #7050: "license" for a licence denial, "solver_error" for any other
-    # FAILED run; None unless the solver was launched and failed.
+    # #7050: "license" for a licence denial in the solver output,
+    # "solver_error" for any other solver failure, "launch_packet" when the
+    # approved packet refused the launch (#7183). None otherwise, including a
+    # FAILED run set by strict validation (return code -2).
     failure_kind: str | None = None
     # C1 (#7049): the verified launch packet (to_dict()); None when unbound.
     launch_packet: dict | None = None
@@ -861,13 +863,16 @@ class AQWARunner:
     ) -> str | None:
         """Return a licence-failure message from AQWA output, or None.
 
-        Uses the ANSYS runner's licence-failure class (#7050). A false
-        positive only fails a run closed; it never passes one.
+        Uses the ANSYS runner's licence-failure class (#7050) without AQWA
+        information lines, so the serial fall-back ``I? No parallel licenses
+        available - Continue in serial`` does not fail a finished run.
+        Accepted inputs: three ``str`` values (empty allowed); any other type,
+        None included, raises ``TypeError``.
         """
         for where, text in (
             ("stdout", stdout), ("stderr", stderr), ("LIS", lis_content)
         ):
-            excerpt = license_failure_excerpt(text or "")
+            excerpt = aqwa_license_failure_excerpt(text)
             if excerpt is not None:
                 return f"AQWA {where} reported a licence failure: {excerpt!r}"
         return None

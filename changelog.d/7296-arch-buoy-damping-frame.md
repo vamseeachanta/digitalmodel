@@ -1,0 +1,1 @@
+- The A02 Arch buoy rows record the damping frame (`DampingRelativeTo`, Fluid in both A02 examples), and the typed lumped buoy and the steep-S writer emit it after `Connection` (#7296).

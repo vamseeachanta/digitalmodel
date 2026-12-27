@@ -53,10 +53,12 @@ def _curve_points(
     n_max: float = 1e9,
     n_points: int = 200,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Generate (N, S) arrays for an S-N curve."""
+    """Generate (N, S) arrays for an S-N curve, without zero ranges."""
     N = np.logspace(math.log10(n_min), math.log10(n_max), n_points)
     S = curve.get_stress_range(N)
-    return N, S
+    # Past a cycle cap with no fatigue limit the range is 0 (#6738).
+    keep = S > 0
+    return N[keep], S[keep]
 
 
 def _build_plotly_html(traces_json: str, layout_json: str) -> str:

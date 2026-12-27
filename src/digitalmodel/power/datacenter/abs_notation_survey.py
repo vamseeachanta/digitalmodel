@@ -14,18 +14,25 @@ Flags must be Python booleans. Booleans in numeric inputs, None, strings,
 complex, datetime, timedelta, masked values, NaN and infinity raise TypeError
 or ValueError.
 
-Assumed readings (the edition text was not re-read for this module):
-"within 5 NM" includes 5 NM; "up to Special Periodical Survey No. 4 or 20
-years of age" means both limits hold (whichever comes first).
+Readings: "within 5 NM" includes 5 NM; "up to and including Special
+Periodical Survey No. 4 or 20 years of age, whichever comes first" means both
+limits hold. 1/7 applies the IGC criteria when capacity *exceeds* 40 % of
+deadweight, so a capacity equal to 40 % (within float round-off) does not.
+The UWILD allowance of 4/3.3.2 belongs to the Part 7B route for units meant
+to stay on station five years or longer; other barges follow the Part 7
+surveys of 4/3.1.2 and 4/3.2.2 and get no allowance from this clause.
 """
 
 from __future__ import annotations
+
+import math
 
 from digitalmodel.common import validate
 
 BARGE_MAX_DISTANCE_NM = 5.0  # 2/2.1
 BARGE_MAX_PERSONS = 36  # 2/2.1 to 2/2.3
 IGC_FUEL_SHARE_OF_DWT = 0.40  # 1/7, applies above this
+IGC_LIMIT_REL_TOL = 1e-12  # round-off band at the 1/7 limit, relative
 LIFERAFT_CAPACITY_SHARE = 1.00  # 2/19, of persons on board
 PART_7B_MIN_YEARS_ON_STATION = 5.0  # 4/3.3.2
 UWILD_MAX_SPECIAL_SURVEY = 4  # 4/3.3.2
@@ -53,7 +60,11 @@ def barge_notation_ok(
     sleeping_accommodation: bool = False,
     helideck: bool = False,
 ) -> bool:
-    """True when a data-centre barge meets the notation limits of 2/2.
+    """True when a data-centre barge meets the four notation conditions of 2/2.1.
+
+    The extra 2/2.2 jetty-moored conditions (power source, no onboard
+    liquefied-gas storage or regasification) and the 2/2.3 river-barge
+    special consideration are not modelled.
 
     The barge is within 5 NM of shore (or in protected waters), carries at
     most 36 persons and has no sleeping accommodation and no helideck.
@@ -74,7 +85,10 @@ def igc_stability_applies(low_flashpoint_fuel_capacity_t: float, deadweight_t: f
     """
     capacity = validate.non_negative("low_flashpoint_fuel_capacity_t", low_flashpoint_fuel_capacity_t)
     deadweight = validate.positive("deadweight_t", deadweight_t)
-    return capacity > IGC_FUEL_SHARE_OF_DWT * deadweight
+    limit = IGC_FUEL_SHARE_OF_DWT * deadweight
+    # 0.4 * 19996.6 is 7998.639999999999 in binary: a capacity written as
+    # exactly 40 % must not read as above it.
+    return capacity > limit and not math.isclose(capacity, limit, rel_tol=IGC_LIMIT_REL_TOL, abs_tol=0.0)
 
 
 def liferaft_capacity_ok(liferaft_capacity_persons: int, persons_on_board: int) -> bool:
@@ -90,14 +104,19 @@ def part_7b_surveys_apply(years_on_station: float) -> bool:
     return years >= PART_7B_MIN_YEARS_ON_STATION
 
 
-def uwild_in_lieu_of_drydocking(special_survey_number: int, age_years: float) -> bool:
-    """True when UWILD may count as drydocking (4/3.3.2).
+def uwild_in_lieu_of_drydocking(
+    special_survey_number: int, age_years: float, *, years_on_station: float
+) -> bool:
+    """True when UWILD may count as drydocking under 4/3.3.2.
 
-    Accepted up to Special Periodical Survey No. 4 and up to 20 years of age
-    (assumed: both limits hold).
+    The allowance comes with the Part 7B surveys, so the unit must be meant to
+    stay on station five years or longer (``part_7b_surveys_apply``). Then it
+    holds up to and including Special Periodical Survey No. 4 and 20 years of
+    age, whichever comes first.
     """
     survey = _whole("special_survey_number", special_survey_number)
     if survey < 1:
         raise ValueError(f"special_survey_number must be 1 or more, got {special_survey_number!r}")
     age = validate.non_negative("age_years", age_years)
-    return survey <= UWILD_MAX_SPECIAL_SURVEY and age <= UWILD_MAX_AGE_YEARS
+    long_term = part_7b_surveys_apply(years_on_station)
+    return long_term and survey <= UWILD_MAX_SPECIAL_SURVEY and age <= UWILD_MAX_AGE_YEARS

@@ -1,0 +1,1 @@
+- SCR modular case carries the row's Reynolds-number normal drag table ("Generic Drag"), each line type's source Cdn, the kinematic viscosity (1.3935456e-6 m2/s) and the Reynolds-number basis; the riser schema gains `drag_tables`, written as `VariableData` `Dragcoefficient` (#7289).

@@ -116,6 +116,14 @@ No engineering report is generated. Shared-engine execution is covered by
 execution requires the engine dependencies to be installed; it was exercised
 successfully in this environment by that registry test.
 
+`PYTHONPATH=src uv run --no-sources python -m digitalmodel.subsea.on_bottom_stability.cli checked --config <input.yml> --ledger-out <ledger.json>`
+runs the same table through `checked_e305_from_yaml`: the assumption ledger,
+the calculation and the recomputed output checks (#689). The result is printed
+as JSON only after every check passes; the `outputs` block is ignored, so no
+result file is written. `synthetic_ledger.json` is the committed ledger of the
+supplied example: the 8 `Case` defaults (`duplicate_current` and
+`phase_count`) that its two segments by two cases leave out.
+
 `PYTHONPATH=src uv run --no-sources python scripts/subsea/convert_e305_workbook.py <workbook.xlsx> --map <cell-map.json> --output <fixture.json>`
 converts cached workbook cells. All three paths are external to the public
 repository. Zero expected results in the parity comparison require exact zero.

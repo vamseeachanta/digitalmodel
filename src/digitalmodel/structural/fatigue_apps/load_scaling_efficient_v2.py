@@ -14,7 +14,7 @@ Output Structure:
   - file_metadata_mapping.csv: Maps each file to its metadata ID
 """
 
-import os
+from numbers import Real
 import pandas as pd
 import numpy as np
 import logging
@@ -78,9 +78,25 @@ class EfficientOutputWriterV2:
             Dictionary with file information
         """
         
-        # Create metadata key for deduplication
-        metadata_key = f"{wind_factor:.6f}_{wave_factor:.6f}_{wind_reference}_{wave_reference}"
-        
+        for name, values in (("time_series", time_series), ("scaled_tension", scaled_tension)):
+            if (not pd.api.types.is_list_like(values)
+                    or pd.api.types.infer_dtype(values, skipna=False) not in
+                    {"integer", "floating", "mixed-integer-float"}
+                    or not np.isfinite(np.asarray(values, dtype=float)).all()):
+                raise ValueError(f"Expected finite samples in {name}")
+        times = np.asarray(time_series)
+        if (not len(times) or len(times) != len(scaled_tension)
+                or not np.all(times[1:] > times[:-1])):
+            raise ValueError("Expected paired samples with strictly increasing time")
+        for name, factor in (("wind_factor", wind_factor), ("wave_factor", wave_factor)):
+            if (not isinstance(factor, Real) or isinstance(factor, bool)
+                    or not np.isfinite(factor) or factor < 0):
+                raise ValueError(f"Invalid {name}")
+
+        # Keep a JSON-compatible key without rounding or ambiguous ID separators.
+        metadata_key = json.dumps([float(wind_factor), float(wave_factor),
+                                   wind_reference, wave_reference])
+
         # Check if this metadata combination already exists
         if metadata_key not in self.metadata_index:
             # Assign new metadata ID
@@ -112,7 +128,7 @@ class EfficientOutputWriterV2:
         })
         
         # Write to CSV
-        tension_df.to_csv(tension_path, index=False, float_format='%.6f')
+        tension_df.to_csv(tension_path, index=False)
         
         # Add to file-metadata mapping
         self.file_metadata_mapping.append({
@@ -295,7 +311,10 @@ class EfficientDataReaderV2:
         if not metadata_file.exists():
             raise FileNotFoundError(f"Metadata lookup not found: {metadata_file}")
         
-        self.metadata_df = pd.read_csv(metadata_file)
+        self.metadata_df = pd.read_csv(
+            metadata_file, dtype={"wind_reference": str, "wave_reference": str},
+            keep_default_na=False, float_precision="round_trip",
+        )
         self.metadata_dict = self.metadata_df.set_index('metadata_id').to_dict('index')
         
         logger.info(f"Loaded {len(self.metadata_dict)} metadata entries")
@@ -307,7 +326,7 @@ class EfficientDataReaderV2:
         if not mapping_file.exists():
             raise FileNotFoundError(f"File mapping not found: {mapping_file}")
         
-        self.mapping_df = pd.read_csv(mapping_file)
+        self.mapping_df = pd.read_csv(mapping_file, dtype={"config": str}, keep_default_na=False)
         
         # Create quick lookup dictionary
         self.file_mapping = {}
@@ -350,7 +369,7 @@ class EfficientDataReaderV2:
         if not tension_path.exists():
             raise FileNotFoundError(f"Tension file not found: {tension_path}")
         
-        tension_df = pd.read_csv(tension_path)
+        tension_df = pd.read_csv(tension_path, float_precision="round_trip")
         
         # Get metadata
         if metadata_id not in self.metadata_dict:

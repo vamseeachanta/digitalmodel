@@ -19,7 +19,7 @@ NAN, INF = math.nan, math.inf
 
 @pytest.mark.parametrize("bad", [NAN, INF, 0.0, -0.5])
 def test_natick_h_refuses_bad_velocity(bad):
-    with pytest.raises(ValueError, match="u"):
+    with pytest.raises(ValueError, match="current"):
         h_external_axial(bad, 12.2)
 
 

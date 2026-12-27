@@ -6,6 +6,8 @@ All values are synthetic SI choices. The step-load history is the closed-form
 modal solution, not another time integrator.
 """
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -94,3 +96,35 @@ def test_refuses_out_of_domain_inputs(kwargs):
     args.update(kwargs)
     with pytest.raises(ValueError):
         integrate_mdof(args.pop("time_s"), args.pop("ground_acceleration_m_s2"), **args)
+
+
+# After-merge read of #7028: arithmetic that overflows float64 must give the
+# promised ValueError, also when warnings are errors (as in the pytest config).
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        # M r = [2.5e308, 2.5e308] overflows float64 (max about 1.798e308).
+        ({"mass_kg": [[1.5e308, 1e308], [1e308, 1.5e308]],
+          "ground_acceleration_m_s2": np.sin(3.0 * T)}, "floating-point range"),
+        # 1e308 - (-1e308) = 2e308 overflows in the time step.
+        ({"time_s": [-1e308, 1e308], "ground_acceleration_m_s2": [0.0, 0.0]},
+         "time_s must be strictly increasing with finite steps"),
+        # |1.7e308 - (-1.7e308)| = 3.4e308 overflows in the symmetry test.
+        ({"mass_kg": [[1e308, 1.7e308], [-1.7e308, 1e308]]}, "mass_kg must be symmetric"),
+    ],
+)
+@pytest.mark.parametrize("warning_mode", ["error", "ignore"])
+def test_float_overflow_is_value_error(kwargs, message, warning_mode):
+    args = {"time_s": T, "ground_acceleration_m_s2": G, "mass_kg": M, "stiffness_n_m": K}
+    args.update(kwargs)
+    with warnings.catch_warnings():
+        warnings.simplefilter(warning_mode)
+        with pytest.raises(ValueError, match=message):
+            integrate_mdof(args.pop("time_s"), args.pop("ground_acceleration_m_s2"), **args)
+
+
+def test_result_time_is_not_the_callers_array():
+    time = np.linspace(0.0, 1.0, 11)
+    result = integrate_mdof(time, G, mass_kg=M, stiffness_n_m=K)
+    assert not np.shares_memory(result.time_s, time)
+    np.testing.assert_array_equal(result.time_s, time)

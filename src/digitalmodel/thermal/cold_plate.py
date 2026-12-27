@@ -22,26 +22,58 @@ from dataclasses import dataclass, field
 MM = 1e-3
 
 
+def _number(name: str, value: object, *, positive: bool | None = True) -> float:
+    """Finite real number (not a boolean or text): > 0 if ``positive``, >= 0 if False, any sign if None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a real number, not {type(value).__name__}")
+    try:
+        x = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} is too large for a float") from exc
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if positive and x <= 0.0:
+        raise ValueError(f"{name} must be > 0, got {value!r}")
+    if positive is False and x < 0.0:
+        raise ValueError(f"{name} must be >= 0, got {value!r}")
+    return x
+
+
+def _aspect(alpha: object) -> float:
+    """Aspect ratio folded to (0, 1]: the fits are symmetric in w/h and h/w."""
+    a = _number("alpha", alpha)
+    return min(a, 1.0 / a)
+
+
 def fre_rect(alpha: float) -> float:
     """Fanning f*Re for fully developed laminar flow in a rectangular duct (alpha <= 1)."""
-    a = min(alpha, 1.0 / alpha)
+    a = _aspect(alpha)
     return 24.0 * (1 - 1.3553 * a + 1.9467 * a**2 - 1.7012 * a**3 + 0.9564 * a**4 - 0.2537 * a**5)
 
 
 def k_inf_rect(alpha: float) -> float:
     """Incremental pressure drop number K(inf) for hydrodynamic entry (Shah and London)."""
-    a = min(alpha, 1.0 / alpha)
+    a = _aspect(alpha)
     return 0.6796 + 1.2197 * a + 3.3089 * a**2 - 9.5921 * a**3 + 8.9089 * a**4 - 2.9959 * a**5
 
 
 def nu_h1_rect(alpha: float) -> float:
     """Fully developed Nusselt number, H1 boundary condition, four walls heated."""
-    a = min(alpha, 1.0 / alpha)
+    a = _aspect(alpha)
     return 8.235 * (1 - 2.0421 * a + 3.0853 * a**2 - 2.4765 * a**3 + 1.0578 * a**4 - 0.1861 * a**5)
 
 
 def spreading_resistance(a: float, b: float, t: float, k: float, h: float) -> tuple[float, float]:
-    """(R_spread_avg, R_spread_max) for a central circular source radius a on a plate radius b."""
+    """(R_spread_avg, R_spread_max) for a central circular source radius a on a plate radius b.
+
+    Raises:
+        ValueError: a non-positive or non-finite input, or a source radius above the plate radius.
+    """
+    a, b, t, k, h = (_number(n, v) for n, v in
+                     (("source radius a", a), ("plate radius b", b), ("thickness t", t),
+                      ("conductivity k", k), ("film coefficient h", h)))
+    if a > b:
+        raise ValueError(f"source radius a = {a!r} exceeds plate radius b = {b!r}")
     eps, tau, bi = a / b, t / b, h * b / k
     lam = math.pi + 1.0 / (math.sqrt(math.pi) * eps)
     th = math.tanh(lam * tau)
@@ -74,6 +106,22 @@ class ColdPlate:
     k_cu: float = 390.0
     water: dict = field(default_factory=lambda: {"rho": 995.0, "cp": 4178.0, "mu": 7.5e-4, "k": 0.62})
 
+    def _check(self) -> None:
+        """Refuse inputs that gave complex, negative or non-finite results (F12, #7116)."""
+        _number("power_w", self.power_w, positive=False)
+        _number("t_in_c", self.t_in_c, positive=None)
+        for name in ("flow_lpm", "die_l", "die_w", "die_t", "tim_t", "base_t", "fin_h", "channel_w",
+                     "fin_t", "plate_l", "k_si", "k_tim", "k_cu"):
+            _number(name, getattr(self, name))
+        if isinstance(self.n_channels, bool) or not isinstance(self.n_channels, int) or self.n_channels < 1:
+            raise ValueError(f"n_channels must be a positive integer, got {self.n_channels!r}")
+        if not isinstance(self.water, dict) or set(self.water) != {"rho", "cp", "mu", "k"}:
+            raise ValueError("water must give exactly rho, cp, mu and k")
+        for key, value in self.water.items():
+            _number(f"water[{key!r}]", value)
+        if self.die_l > self.plate_l or self.die_w > self.plate_w:
+            raise ValueError("the die must fit within the plate footprint")
+
     @property
     def pitch(self) -> float:
         return self.channel_w + self.fin_t
@@ -87,6 +135,7 @@ class ColdPlate:
         return self.flow_lpm / 60000.0 * self.water["rho"]
 
     def network(self) -> dict:
+        self._check()
         w = self.water
         q = self.power_w
         a_die = self.die_l * self.die_w
@@ -119,6 +168,9 @@ class ColdPlate:
         t_case = self.t_in_c + q * r_case
         t_j = self.t_in_c + q * r_j
         t_j_max = t_j + q * (r_sp_max - r_sp)
+        for name, value in (("t_junction_max_c", t_j_max), ("dp_pa", dp_dev)):
+            if not math.isfinite(value):
+                raise ValueError(f"{name} is not finite for these inputs")
         return {
             "inputs": {"power_w": q, "flow_lpm": self.flow_lpm, "t_in_c": self.t_in_c,
                        "die_mm": [self.die_l / MM, self.die_w / MM, self.die_t / MM],

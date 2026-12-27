@@ -12,6 +12,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.floating_wind import openfast_decay_deck
 from digitalmodel.floating_wind.openfast_decay_deck import (
     DECAY_DOFS,
     read_value,
@@ -92,7 +93,7 @@ def test_seastate_carries_wavemod_and_potfile_kept(case, tmp_path):
     ss = (tmp_path / read_value(text, "SeaStFile")).read_text()
     assert read_value(ss, "WaveMod") == "0"
     hd = (tmp_path / read_value(text, "HydroFile")).read_text()
-    assert read_value(hd, "WaveMod") == "2"  # pre-3.5 key, unused by HydroDyn here
+    assert read_value(hd, "WaveMod") == "2"  # pre-4.0 key, unused by HydroDyn here
     assert read_value(hd, "PotFile") == "../5MW_Baseline/HydroData/marin_semi"
     ed = (tmp_path / read_value(text, "EDFile")).read_text()
     assert read_value(ed, "PtfmHeave") == "-3.0" and read_value(ed, "PtfmSurge") == "0"
@@ -165,3 +166,108 @@ def test_set_value_needs_exactly_one_line():
         set_value("1 TMax\n2 TMax\n", "TMax", "3")
     with pytest.raises(ValueError, match="found 0"):
         read_value("TMax 1\n", "TMax")
+
+
+@pytest.mark.parametrize("root", ["", ".", "./", "..", np.str_(""), "wamit_dir", "wamit_dir/"])
+def test_folder_as_wamit_root_refused(case, tmp_path, monkeypatch, root):
+    # "" and "." resolve to the working directory, which would be written as
+    # PotFile; an existing directory is a folder, not a WAMIT root.
+    fst = case()
+    (tmp_path / "wamit_dir").mkdir()
+    monkeypatch.chdir(tmp_path)
+    before = sorted(p.name for p in tmp_path.iterdir())
+    with pytest.raises(ValueError, match="wamit_root"):
+        write_decay_case(fst, "pitch", 1.0, tmax_s=60, wamit_root=root)
+    with pytest.raises(ValueError, match="wamit_root"):
+        write_decay_case(fst, "pitch", 1.0, tmax_s=60, wamit_root=tmp_path / root)
+    assert sorted(p.name for p in tmp_path.iterdir()) == before  # nothing written
+
+
+@pytest.mark.parametrize("root", [math.nan, 5, np.int64(5), b"oc4"])
+def test_non_path_wamit_root_refused(case, root):
+    with pytest.raises(TypeError):
+        write_decay_case(case(), "pitch", 1.0, tmax_s=60, wamit_root=root)
+
+
+def test_relative_wamit_root_written_absolute(case, tmp_path, monkeypatch):
+    fst = case()
+    monkeypatch.chdir(tmp_path)
+    out = write_decay_case(fst, "pitch", 1.0, tmax_s=60, wamit_root="wamit/oc4")
+    hd = (tmp_path / read_value(out.read_text(), "HydroFile")).read_text()
+    assert read_value(hd, "PotFile") == (tmp_path / "wamit" / "oc4").resolve().as_posix()
+
+
+def test_docstring_gives_seastate_version():
+    # SeaState first shipped in OpenFAST v4.0.0 (release notes; FAST_Subs.f90
+    # has no CompSeaSt at v3.5.3).
+    doc = openfast_decay_deck.__doc__
+    assert "(OpenFAST 4.0 and later) SeaState" in doc
+    assert "(OpenFAST before 4.0)" in doc
+    assert "3.5" not in doc
+
+
+def test_decay_destinations_cannot_replace_inputs(case, tmp_path):
+    fst = case()
+    source = tmp_path / "OC4_decay_pitch_HydroDyn.dat"
+    (tmp_path / "OC4_HydroDyn.dat").rename(source)
+    fst.write_text(fst.read_text().replace("OC4_HydroDyn.dat", source.name))
+    original = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError):
+        write_decay_case(fst, "pitch", 5, tmax_s=240)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+
+MOORING_LINES = (
+    "            3   CompMooring     - Compute mooring system (switch)\n"
+    '"{name}"    MooringFile     - Name of file containing mooring system input parameters (quoted string)\n'
+)
+
+
+def _add_mooring(fst, name="OC4_MoorDyn.dat"):
+    fst.write_text(fst.read_text() + MOORING_LINES.format(name=name))
+
+
+def test_linked_output_cannot_replace_mooring_input(case, tmp_path):
+    fst = case()
+    _add_mooring(fst)
+    mooring = tmp_path / "OC4_MoorDyn.dat"
+    mooring.write_text("MoorDyn input\n")
+    (tmp_path / "OC4_decay_pitch_HydroDyn.dat").symlink_to(mooring)
+    original = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError, match="replace an input"):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
+    assert mooring.read_text() == "MoorDyn input\n"
+
+
+@pytest.mark.parametrize("output", ["OC4_decay_pitch_HydroDyn.dat", "OC4_decay_pitch.fst",
+                                    "OC4_decay_pitch_ElastoDyn.dat"])
+def test_directly_named_output_cannot_replace_input(case, tmp_path, output):
+    fst = case()
+    _add_mooring(fst, output)
+    (tmp_path / output).write_text("MoorDyn input\n")
+    original = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+
+def test_file_named_by_a_module_input_is_protected(case, tmp_path):
+    fst = case()
+    (tmp_path / "OC4_ElastoDyn.dat").write_text(
+        ED + '"OC4_decay_pitch_HydroDyn.dat"    TwrFile     - Tower file\n')
+    (tmp_path / "OC4_decay_pitch_HydroDyn.dat").write_text("tower input\n")
+    with pytest.raises(FileExistsError):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert (tmp_path / "OC4_decay_pitch_HydroDyn.dat").read_text() == "tower input\n"
+
+
+def test_unrelated_mooring_input_still_writes(case, tmp_path):
+    fst = case()
+    _add_mooring(fst)
+    (tmp_path / "OC4_MoorDyn.dat").write_text("MoorDyn input\n")
+    out = write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert read_value(out.read_text(), "MooringFile") == "OC4_MoorDyn.dat"
+    assert (tmp_path / "OC4_MoorDyn.dat").read_text() == "MoorDyn input\n"
+    # A second run may overwrite its own earlier outputs.
+    assert write_decay_case(fst, "pitch", 8, tmax_s=600) == out

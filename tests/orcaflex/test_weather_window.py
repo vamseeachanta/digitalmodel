@@ -184,6 +184,17 @@ class TestWoW:
             wow.operation_duration_hours + result["design_wow_hours"]
         )
 
+    @pytest.mark.parametrize("pct", [1e-310, 5e-324])
+    def test_wow_subnormal_operability_refused(self, pct):
+        """#8420: 1e-310 % overflowed to inf; 5e-324 % raised ZeroDivisionError."""
+        with pytest.raises(ValueError, match="operability_pct"):
+            WoWEstimate(operability_pct=pct).estimate_wow_hours()
+
+    def test_wow_small_operability_stays_finite(self):
+        """(1 / 1e-5 - 1) * 72 h = 7,199,928 h at 0.001 % operability."""
+        wow = WoWEstimate(operation_duration_hours=72.0, operability_pct=1e-3, contingency_factor=1.0)
+        assert wow.estimate_wow_hours()["base_wow_hours"] == pytest.approx(7_199_928.0)
+
     def test_replay_clustered_storm(self):
         """metocean-stats WeatherWindow 1.3, waiting_time to next feasible start."""
         wow = WoWEstimate(operation_duration_hours=6, contingency_factor=1, operability_pct=50)

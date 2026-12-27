@@ -1,0 +1,1 @@
+- Environmental load cases can take their governing extremes (Hs, Tp, 1-hour wind at 10 m, surface current) from a cited region of `data/regional_metocean` (API Bulletin 2INT-MET Gulf of Mexico tables) through `regional_events`, with the citation and locator in each case's provenance; associated values remain caller inputs (#7288).

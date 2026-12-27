@@ -1,0 +1,76 @@
+{
+  "allowable_damage_by_class": {
+    "high": 0.1,
+    "low": 0.3333333333333333,
+    "normal": 0.16666666666666666
+  },
+  "capacity_basis": {
+    "(none held)": 5,
+    "per_unit": 3,
+    "system": 1,
+    "unconfirmed": 1
+  },
+  "config_riser_types": {
+    "SCR": 1,
+    "SLWR": 1,
+    "TTR": 1,
+    "catenary": 3,
+    "drilling": 4,
+    "flexible": 1,
+    "lazy_s": 2,
+    "lazy_wave": 2,
+    "lift": 1,
+    "pipe_section": 20,
+    "pliant_s": 1,
+    "pliant_wave": 1,
+    "running_bop": 1,
+    "steep_s": 1,
+    "steep_wave": 1,
+    "tower_jumper": 1
+  },
+  "crosswalk_code_ids": [
+    "amjig-2000",
+    "api-rp-16q",
+    "api-std-2rd",
+    "dnv-os-f201",
+    "dnv-rp-c203"
+  ],
+  "dff_by_class": {
+    "high": 10.0,
+    "low": 3.0,
+    "normal": 6.0
+  },
+  "f_bt": 0.96,
+  "f_wt": 1.05,
+  "flexjoint_max_deg": 4.0,
+  "flexjoint_mean_deg": 2.0,
+  "gamma_sc_by_class": {
+    "high": 1.26,
+    "low": 1.04,
+    "normal": 1.14
+  },
+  "inputs": {
+    "design_life_years": 25.0,
+    "fatigue_damage_per_year": 0.003,
+    "smys_mpa": 450.0
+  },
+  "life_damage": 0.075,
+  "life_damage_ratio_by_class": {
+    "high": 0.75,
+    "low": 0.22499999999999998,
+    "normal": 0.44999999999999996
+  },
+  "row_counts": {
+    "config_catalog": 42,
+    "material_sn_scf_dff": 3,
+    "rig_riser_interface": 10,
+    "riser_stackup": 84,
+    "standards_crosswalk": 5
+  },
+  "scf": 1.0,
+  "stackups_rig_ref_resolved": 32,
+  "stackups_with_rig_ref": 32,
+  "von_mises_allowable_mpa": 301.5,
+  "von_mises_allowable_two_thirds_mpa": 300.0,
+  "von_mises_design_factor": 0.67
+}

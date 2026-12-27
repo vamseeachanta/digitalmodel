@@ -213,3 +213,124 @@ def test_table_refuses_bad_depths(bad):
 def test_table_refuses_bad_hosts(bad):
     with pytest.raises((TypeError, ValueError)):
         depth_workability_table([1000.0], hosts=bad)
+
+
+# --- depth_workability_figure: the article figure ---------------------------
+
+from digitalmodel.field_development.depth_workability import (  # noqa: E402
+    depth_workability_figure,
+)
+
+
+def _spans(ax, gid):
+    out = []
+    for p in ax.patches:
+        if p.get_gid() == gid:
+            x0 = p.get_x() if hasattr(p, "get_x") else min(p.get_xy()[:, 0])
+            w = p.get_width() if hasattr(p, "get_width") else np.ptp(p.get_xy()[:, 0])
+            out.append((x0, x0 + w))
+    return sorted(out)
+
+
+def test_figure_bars_are_the_concept_selection_bands():
+    import matplotlib.pyplot as plt
+
+    fig = depth_workability_figure(hosts=_DRY_TREE)
+    try:
+        (ax,) = fig.axes[:1]
+        assert _spans(ax, "TLP:hard") == [(300.0, 1800.0)]
+        assert _spans(ax, "TLP:optimal") == [(500.0, 1600.0)]
+        assert _spans(ax, "Spar:hard") == [(1200.0, 3000.0)]
+        assert _spans(ax, "Spar:optimal") == [(1500.0, 2500.0)]
+        assert [t.get_text() for t in ax.get_yticklabels()] == [h.value for h in _DRY_TREE]
+        assert ax.get_xlim() == pytest.approx((0.0, 3300.0))  # 1.1 x deepest hard edge
+    finally:
+        plt.close(fig)
+
+
+def test_figure_shades_the_depths_no_listed_host_has_optimal():
+    import matplotlib.pyplot as plt
+
+    # Dry-tree optimal bands 500-1600, 1500-2500, 1100-2400 m: gaps 0-500 and 2500-end.
+    fig = depth_workability_figure(hosts=_DRY_TREE, max_depth_m=4000.0)
+    try:
+        gaps = _spans(fig.axes[0], "gap")
+        assert gaps == [pytest.approx((0.0, 500.0)), pytest.approx((2500.0, 4000.0))]
+        # Every gap midpoint is uncovered, every point between gaps is covered.
+        for lo, hi in gaps:
+            assert uncovered_depths([(lo + hi) / 2], hosts=_DRY_TREE) != []
+        assert uncovered_depths([500.0, 1550.0, 2500.0], hosts=_DRY_TREE) == []
+    finally:
+        plt.close(fig)
+
+
+def test_figure_limit_on_a_band_edge_shades_only_below_it_int32(tmp_path):
+    import matplotlib.pyplot as plt
+
+    out = tmp_path / "map.png"
+    # Subsea tieback optimal band 100-2000 m; limit exactly on the band edge.
+    fig = depth_workability_figure(hosts=["Subsea_Tieback"], max_depth_m=np.int32(2000),
+                                   output_path=out)
+    try:
+        assert _spans(fig.axes[0], "gap") == [pytest.approx((0.0, 100.0))]
+        assert out.stat().st_size > 0
+    finally:
+        plt.close(fig)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [0.0, -1.0, float("nan"), float("inf"), True, np.bool_(True), "3000",
+     3000 + 1j, datetime.timedelta(1), np.datetime64("2026-01-01"), [3000.0]],
+)
+def test_figure_refuses_a_bad_max_depth(bad):
+    with pytest.raises((TypeError, ValueError)):
+        depth_workability_figure(max_depth_m=bad)
+
+
+@pytest.mark.parametrize("bad", [["Barge"], [True], "TLP", [], ["TLP", "TLP"], [None]])
+def test_figure_refuses_bad_hosts(bad):
+    with pytest.raises((TypeError, ValueError)):
+        depth_workability_figure(hosts=bad)
+
+
+def test_figure_limit_built_from_0_1_m_steps_near_the_last_band_edge_adds_no_sliver():
+    import matplotlib.pyplot as plt
+
+    top = 2500.0 * (1 + 1e-12)  # a rounding step past the Spar optimal edge
+    assert top > 2500.0
+    fig = depth_workability_figure(hosts=_DRY_TREE, max_depth_m=top)
+    try:
+        assert _spans(fig.axes[0], "gap") == [pytest.approx((0.0, 500.0))]
+    finally:
+        plt.close(fig)
+    step = 0.0
+    for _ in range(25000):
+        step += 0.1  # 2499.99999999882 m, just short of the edge
+    fig = depth_workability_figure(hosts=_DRY_TREE, max_depth_m=step)
+    try:
+        assert _spans(fig.axes[0], "gap") == [pytest.approx((0.0, 500.0))]
+    finally:
+        plt.close(fig)
+
+
+def test_figure_limit_past_the_edge_beyond_rel_1e_9_is_shaded():
+    import matplotlib.pyplot as plt
+
+    fig = depth_workability_figure(hosts=_DRY_TREE, max_depth_m=2500.01)
+    try:
+        gaps = _spans(fig.axes[0], "gap")
+        assert gaps[-1] == pytest.approx((2500.0, 2500.01))
+    finally:
+        plt.close(fig)
+
+
+def test_figure_limit_inside_the_first_gap_shades_up_to_the_limit():
+    import matplotlib.pyplot as plt
+
+    fig = depth_workability_figure(hosts=_DRY_TREE, max_depth_m=400.0)
+    try:
+        assert _spans(fig.axes[0], "gap") == [pytest.approx((0.0, 400.0))]
+        assert fig.axes[0].get_xlim() == pytest.approx((0.0, 400.0))
+    finally:
+        plt.close(fig)

@@ -156,7 +156,7 @@ def test_out_of_bounds_and_wrong_symbol_locators_are_detected(tmp_path):
     package = ROOT / "src/digitalmodel/nde"
     text = (package / "docs/agent-pack.md").read_text()
     copy = tmp_path / "agent-pack.md"
-    copy.write_text(text.replace("pulse_timing.py:L9-L51", "pulse_timing.py:L1-L99999"))
+    copy.write_text(text.replace("pulse_timing.py:L29-L73", "pulse_timing.py:L1-L99999"))
     problems = check_pack(copy, package)
     assert any("locator bounds" in item for item in problems)
     assert "wrong symbol locator pulse_timing.pulse_peak_time" in problems

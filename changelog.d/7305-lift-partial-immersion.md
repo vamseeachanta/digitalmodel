@@ -1,0 +1,1 @@
+- Subsea lift structures: submerged weight at a partial immersion of a spar-stack row, for splash-zone hand checks (part of #7305).

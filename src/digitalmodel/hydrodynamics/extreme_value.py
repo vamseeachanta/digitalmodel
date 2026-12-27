@@ -39,25 +39,27 @@ from fractions import Fraction
 import numpy as np
 from scipy.stats import genextreme, kstest, norm
 
+from digitalmodel.common.validate import finite, finite_values
+from digitalmodel.common.validate import positive as positive_value
+
 
 def _finite_array(
     values: object, name: str, shape: tuple[int, ...] | None = None,
 ) -> np.ndarray:
-    """Convert numeric inputs and reject non-finite or malformed arrays."""
-    try:
-        result: np.ndarray = np.asarray(values, dtype=float)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must contain finite numbers") from exc
-    if not np.isfinite(result).all() or (shape is not None and result.shape != shape):
+    """Return a float array of finite reals, refusing booleans, text and masks."""
+    result = finite_values(name, values)
+    if shape is not None and result.shape != shape:
         raise ValueError(f"{name} must contain finite numbers with shape {shape}")
     return result
 
 
-def _scalar(value: float, name: str, *, positive: bool = False) -> float:
-    result = float(_finite_array(value, name, shape=()))
-    if positive and result <= 0:
-        raise ValueError(f"{name} must be finite and positive")
-    return result
+def _scalar(value: object, name: str, *, positive: bool = False) -> float:
+    """Return a finite real scalar; booleans, text, None and complex raise ValueError."""
+    check = positive_value if positive else finite
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a finite real number") from exc
 
 
 def _period(value: float) -> float:

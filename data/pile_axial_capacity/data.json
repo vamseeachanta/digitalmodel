@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "database": "pile_axial_capacity",
+  "units": {
+    "beta": "1",
+    "limiting_friction_kpa": "kPa",
+    "nq": "1",
+    "limiting_bearing_kpa": "kPa"
+  },
+  "records": [
+    {
+      "id": "api-2geo-t1-medium-dense-sand-silt",
+      "status": "cited",
+      "citation_id": "api-rp-2geo-2011-table-1",
+      "method": "api_main_text_sand",
+      "pile_type": "open_ended_pipe_driven_unplugged",
+      "soil": "sand-silt",
+      "relative_density": "medium dense",
+      "beta": 0.29,
+      "limiting_friction_kpa": 67.0,
+      "nq": 12.0,
+      "limiting_bearing_kpa": 3000.0
+    },
+    {
+      "id": "api-2geo-t1-medium-dense-sand",
+      "status": "cited",
+      "citation_id": "api-rp-2geo-2011-table-1",
+      "method": "api_main_text_sand",
+      "pile_type": "open_ended_pipe_driven_unplugged",
+      "soil": "sand",
+      "relative_density": "medium dense",
+      "beta": 0.37,
+      "limiting_friction_kpa": 81.0,
+      "nq": 20.0,
+      "limiting_bearing_kpa": 5000.0
+    },
+    {
+      "id": "api-2geo-t1-dense-sand-silt",
+      "status": "cited",
+      "citation_id": "api-rp-2geo-2011-table-1",
+      "method": "api_main_text_sand",
+      "pile_type": "open_ended_pipe_driven_unplugged",
+      "soil": "sand-silt",
+      "relative_density": "dense",
+      "beta": 0.37,
+      "limiting_friction_kpa": 81.0,
+      "nq": 20.0,
+      "limiting_bearing_kpa": 5000.0
+    },
+    {
+      "id": "api-2geo-t1-dense-sand",
+      "status": "cited",
+      "citation_id": "api-rp-2geo-2011-table-1",
+      "method": "api_main_text_sand",
+      "pile_type": "open_ended_pipe_driven_unplugged",
+      "soil": "sand",
+      "relative_density": "dense",
+      "beta": 0.46,
+      "limiting_friction_kpa": 96.0,
+      "nq": 40.0,
+      "limiting_bearing_kpa": 10000.0
+    },
+    {
+      "id": "api-2geo-t1-very-dense-sand-silt",
+      "status": "cited",
+      "citation_id": "api-rp-2geo-2011-table-1",
+      "method": "api_main_text_sand",
+      "pile_type": "open_ended_pipe_driven_unplugged",
+      "soil": "sand-silt",
+      "relative_density": "very dense",
+      "beta": 0.46,
+      "limiting_friction_kpa": 96.0,
+      "nq": 40.0,
+      "limiting_bearing_kpa": 10000.0
+    },
+    {
+      "id": "api-2geo-t1-very-dense-sand",
+      "status": "cited",
+      "citation_id": "api-rp-2geo-2011-table-1",
+      "method": "api_main_text_sand",
+      "pile_type": "open_ended_pipe_driven_unplugged",
+      "soil": "sand",
+      "relative_density": "very dense",
+      "beta": 0.56,
+      "limiting_friction_kpa": 115.0,
+      "nq": 50.0,
+      "limiting_bearing_kpa": 12000.0
+    }
+  ]
+}

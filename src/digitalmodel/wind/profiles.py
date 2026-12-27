@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from digitalmodel.wind.sources import Source, SourcedValue
+from digitalmodel.wind.sources import Source, SourcedValue, as_number
 from digitalmodel.wind_energy.atmosphere import log_law, power_law
 
 
@@ -27,8 +27,8 @@ def _resolve(value: float | SourcedValue, item: str | None, name: str) -> tuple[
             if item not in raw:
                 raise KeyError(f"{value.key}: no entry {item!r}; entries are {sorted(raw)}")
             raw = raw[item]
-        return float(raw), value.source
-    return float(value), None
+        return as_number(raw, name), value.source
+    return as_number(value, name), None
 
 
 @dataclass(frozen=True)

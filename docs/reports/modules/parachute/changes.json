@@ -8,5 +8,10 @@
     "change": "Computed outputs use 13 significant digits to remove backend roundoff from delivered bytes; input precision and independent arithmetic checks are retained.",
     "date": "2026-10-28",
     "revision": "B"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 5751a9c1 (the merge of #5456), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

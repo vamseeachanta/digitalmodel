@@ -32,29 +32,27 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
-from digitalmodel.wind.sources import SourcedValue, as_number
+from digitalmodel.wind.sources import SourcedValue, as_number, non_negative_number, positive_number
 from digitalmodel.common.limits import within_limit
 
 
 def log_decrement_from_damping_ratio(zeta: float) -> float:
     """delta = 2*pi*zeta / sqrt(1 - zeta**2) for viscous damping, 0 <= zeta < 1."""
+    zeta = as_number(zeta, "damping ratio")
     if not (0.0 <= zeta < 1.0):
         raise ValueError("damping ratio must be in [0, 1)")
     return 2.0 * math.pi * zeta / math.sqrt(1.0 - zeta * zeta)
 
 
 def _require_positive(**values: float) -> None:
-    # NaN fails every ordered comparison, so test "finite and > 0" positively (#6237).
     for name, value in values.items():
-        if not (math.isfinite(value) and value > 0.0):
-            raise ValueError(f"{name} must be finite and > 0, got {value}")
+        positive_number(value, name)
 
 
 def shedding_frequency(strouhal: float | SourcedValue, speed: float, diameter: float) -> float:
     st = as_number(strouhal, "strouhal")
     _require_positive(diameter=diameter, strouhal=st)
-    if not (math.isfinite(speed) and speed >= 0.0):
-        raise ValueError(f"speed must be finite and >= 0, got {speed}")
+    speed = non_negative_number(speed, "speed")
     return st * speed / diameter
 
 
@@ -68,8 +66,7 @@ def scruton_number(mass_per_length: float, log_decrement: float, rho: float | So
                    diameter: float) -> float:
     rho_v = as_number(rho, "rho")
     _require_positive(mass_per_length=mass_per_length, rho=rho_v, diameter=diameter)
-    if not (math.isfinite(log_decrement) and log_decrement >= 0.0):
-        raise ValueError(f"log_decrement must be finite and >= 0, got {log_decrement}")
+    log_decrement = non_negative_number(log_decrement, "log_decrement")
     return 2.0 * mass_per_length * log_decrement / (rho_v * diameter * diameter)
 
 
@@ -105,26 +102,25 @@ def vortex_check(
     """Shedding frequency, critical speed, Scruton number and lock-in flag."""
     if (log_decrement is None) == (damping_ratio is None):
         raise ValueError("give exactly one of log_decrement or damping_ratio")
-    if not math.isfinite(speed) or speed < 0.0:
-        raise ValueError(f"speed must be finite and >= 0, got {speed}")
-    # NaN fails every ordered comparison (<, <=, >, >=), so test "finite and > 0"
-    # positively (#6018): a NaN diameter or frequency must not become "no lock-in",
-    # and a NaN mass must not become a NaN Scruton number.
-    for name, value in (("diameter", diameter), ("natural_frequency", natural_frequency),
-                        ("mass_per_length", mass_per_length)):
-        if not (math.isfinite(value) and value > 0.0):
-            raise ValueError(f"{name} must be finite and > 0, got {value}")
+    if diameter is None:
+        raise TypeError("diameter is required")
+    speed = non_negative_number(speed, "speed")
+    diameter = positive_number(diameter, "diameter")
+    natural_frequency = positive_number(natural_frequency, "natural_frequency")
     delta = log_decrement if log_decrement is not None else log_decrement_from_damping_ratio(damping_ratio)
-    if not (math.isfinite(delta) and delta >= 0.0):
-        raise ValueError(f"log_decrement must be finite and >= 0, got {delta}")
     band = lock_in_band.require() if isinstance(lock_in_band, SourcedValue) else lock_in_band
-    lo, hi = (float(v) for v in band)
+    lo, hi = band
+    lo = positive_number(lo, "lock-in band lower bound")
+    if hi != math.inf:  # An open upper end represents all speeds above onset.
+        hi = positive_number(hi, "lock-in band upper bound")
     if not (0.0 < lo <= hi):
         raise ValueError("lock-in band must satisfy 0 < low <= high")
     vr = speed / (natural_frequency * diameter)
     sc = scruton_number(mass_per_length, delta, rho, diameter)
-    limit = None if scruton_limit is None else as_number(scruton_limit, "scruton_limit")
-    in_band = lo <= vr <= hi
+    limit = None if scruton_limit is None else non_negative_number(scruton_limit, "scruton_limit")
+    in_band = within_limit(lo, vr) and within_limit(vr, hi)
+    if scruton_limit_min_reynolds is not None:
+        scruton_limit_min_reynolds = non_negative_number(scruton_limit_min_reynolds, "scruton_limit_min_reynolds")
     onset_re = None
     if kinematic_viscosity is not None:
         nu = as_number(kinematic_viscosity, "kinematic_viscosity")
@@ -135,7 +131,7 @@ def vortex_check(
     if limit is not None and scruton_limit_min_reynolds is not None:
         if onset_re is None:
             raise ValueError("a Reynolds-number gate on the Scruton limit needs kinematic_viscosity")
-        applied = onset_re >= as_number(scruton_limit_min_reynolds, "scruton_limit_min_reynolds")
+        applied = onset_re >= scruton_limit_min_reynolds
     return VortexCheck(
         speed=speed,
         shedding_frequency=shedding_frequency(strouhal, speed, diameter),

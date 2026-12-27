@@ -1,0 +1,54 @@
+"""Required download for a buried pipe: one input form, read in N/m.
+
+Shared by ``upheaval_buckling.py`` (``pipeline.required_download``) and the
+buried pipe cover screen (``cover_screen.py``), so a demand given to one is read
+the same way by the other. The input is ``{value: ..., unit: N/m}`` or
+``unit: lbf/in``. The demand itself is not calculated here: DNV-RP-F110
+(October 2007) Sec. 8.3 derives it from the pipe configuration.
+
+Pure Python: no pandas or plotting imports, so a Deckhand tool can use it.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Mapping
+
+#: 1 lbf = 4.4482216152605 N and 1 in = 0.0254 m, both exact.
+LBF_PER_IN_TO_N_PER_M = 4.4482216152605 / 0.0254
+
+#: Units accepted for a required download, with their factor to N/m.
+DOWNLOAD_UNITS = {"N/m": 1.0, "lbf/in": LBF_PER_IN_TO_N_PER_M}
+
+
+def required_download_n_per_m(
+    demand: Mapping | None, name: str = "required_download"
+) -> float | None:
+    """Return the demand ``{value, unit}`` in N/m, or None when it is not given.
+
+    The value must be a positive finite number: leave the demand out if it has
+    not been calculated. ``name`` labels the input in error messages.
+    """
+    if demand is None:
+        return None
+    if not isinstance(demand, Mapping) or set(demand) != {"value", "unit"}:
+        raise ValueError(
+            f"{name} must hold a value and a unit, for example {{value: 5000, unit: N/m}}"
+        )
+    unit = demand["unit"]
+    if unit not in DOWNLOAD_UNITS:
+        raise ValueError(
+            f"{name}.unit {unit!r} is not supported; use one of {list(DOWNLOAD_UNITS)}"
+        )
+    value = demand["value"]
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise ValueError(
+            f"{name}.value must be a positive number; "
+            "leave required_download out if the demand has not been calculated"
+        )
+    return value * DOWNLOAD_UNITS[unit]

@@ -106,6 +106,48 @@ def test_minimum_route_radius_invalid():
         minimum_route_radius(100_000.0, 0.5, 0.0)
 
 
+# Issue #7834 golden cases: (F [N], S, W [N/m], F_R [N/m], gamma, R_min, R_min with 2W).
+CURVED_LAY_CASES = [
+    (100_000.0, 0.5, 1000.0, 0.0, 1.0, 200.0, 100.0),
+    (80_000.0, 0.6, 500.0, 200.0, 1.3, 208.0, 130.0),
+    (250_000.0, 0.4, 2000.0, 100.0, 1.2, 333.333333, 176.470588),
+    (40_000.0, 0.8, 300.0, 50.0, 1.5, 206.896552, 113.207547),
+]
+
+
+@pytest.mark.parametrize("f, s, w, f_r, gamma, r_min, r_min_2w", CURVED_LAY_CASES)
+def test_minimum_route_radius_passive_resistance_and_safety_factor(
+    f, s, w, f_r, gamma, r_min, r_min_2w
+):
+    # R_min = gamma * F / (S * W + F_R)
+    kwargs = {"passive_resistance_per_length": f_r, "safety_factor": gamma}
+    assert minimum_route_radius(f, s, w, **kwargs) == pytest.approx(r_min, rel=1e-6)
+    assert minimum_route_radius(f, s, 2 * w, **kwargs) == pytest.approx(r_min_2w, rel=1e-6)
+
+
+def test_minimum_route_radius_defaults_unchanged():
+    assert minimum_route_radius(100_000.0, 0.5, 1000.0) == 200.0
+    assert minimum_route_radius(
+        100_000.0, 0.5, 1000.0, passive_resistance_per_length=0.0, safety_factor=1.0
+    ) == minimum_route_radius(100_000.0, 0.5, 1000.0)
+
+
+@pytest.mark.parametrize(
+    "kwargs, name",
+    [
+        ({"passive_resistance_per_length": -1.0}, "passive_resistance_per_length"),
+        ({"passive_resistance_per_length": math.inf}, "passive_resistance_per_length"),
+        ({"passive_resistance_per_length": math.nan}, "passive_resistance_per_length"),
+        ({"safety_factor": 0.99}, "safety_factor"),
+        ({"safety_factor": math.inf}, "safety_factor"),
+        ({"safety_factor": math.nan}, "safety_factor"),
+    ],
+)
+def test_minimum_route_radius_rejects_bad_resistance_and_factor(kwargs, name):
+    with pytest.raises(ValueError, match=name):
+        minimum_route_radius(100_000.0, 0.5, 1000.0, **kwargs)
+
+
 def test_route_radius_factor_of_safety():
     # planned 150 / min 100 = 1.5
     assert route_radius_factor_of_safety(150.0, 100.0) == pytest.approx(1.5)

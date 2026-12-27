@@ -236,11 +236,19 @@ def risk_from_likelihood_consequence(likelihood: float, consequence: float) -> f
     -------
     float
         ``likelihood * consequence``.
+
+    Raises
+    ------
+    ValueError
+        A negative input, or a product that overflows to infinity.
     """
     _require_finite(likelihood=likelihood, consequence=consequence)
     if likelihood < 0 or consequence < 0:
         raise ValueError("likelihood and consequence must be non-negative.")
-    return likelihood * consequence
+    risk = likelihood * consequence
+    if not math.isfinite(risk):
+        raise ValueError(f"likelihood * consequence must be finite, got {risk!r}.")
+    return risk
 
 
 def gross_disproportion_check(

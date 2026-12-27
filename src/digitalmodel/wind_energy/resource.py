@@ -86,10 +86,11 @@ def fit_weibull_mle(speeds) -> Weibull:
 
 def sector_index(direction_deg, n_sectors: int = 12) -> np.ndarray:
     """Sector number 0..n-1, sector 0 centred on north."""
-    _v.finite("direction_deg", direction_deg) if not hasattr(direction_deg, "__len__") else None
+    # A NaN in an array cast to a large negative integer: a wrong sector (#7852).
+    d = _v.finite_values("direction_deg", direction_deg)
     _v.positive("n_sectors", n_sectors)
     width = 360.0 / n_sectors
-    d = np.mod(np.asarray(direction_deg, dtype=float) + width / 2.0, 360.0)
+    d = np.mod(d + width / 2.0, 360.0)
     return np.floor(d / width).astype(int) % n_sectors
 
 

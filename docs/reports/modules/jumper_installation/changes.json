@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review of the five-phase load screen, a synthetic jumper worked by hand phase by phase, and Hs and water-depth sweeps. A negative water depth made the wire self-weight term negative, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Each now raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,0 +1,1 @@
+- `scripts/data/ndbc_stdmet_wave_hourly.py` reads the two-digit years of NDBC stdmet files before 1999 (`YY` header, for example 44008h1982 to 44008h1998) as 19YY instead of the year YY, and refuses a year of any other width (#7313).

@@ -1,0 +1,1 @@
+- `field_development` adds a module report for `hp_modu_supply.py`: a synthetic three-class fleet worked by hand gives a 2028 crossover at or above 20,000 psi and 2029 at or above 15,000 and 10,000 psi, which a class-alone comparison misses. No code change; three open findings are recorded (#7104).

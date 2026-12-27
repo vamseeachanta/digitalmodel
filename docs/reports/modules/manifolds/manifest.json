@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "b53e912f2e4e3b645be59cd166641548bbee403ff309c2a44626fe1b252488ab",
+    "changes.json": "2913f23cb64dba4213dedd247198c95621de6e6e3b3b98182ba4020ee0945bdc",
+    "index.html": "a1fadd372c9cfc652bf6dc2e1372ed710f497ef5254059fe504480e81b76d349",
+    "results.json": "5b3e5f1b049d3892a14af4389ec45934dafec2745ba2c09b618e17bdac153a39"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "docs/subsea/manifold-chemical-distribution.md": "0c9d2e4833dc0e7ef0df134cbede37d25b9cd3a7136270c77d4f5f1f6f41db9b",
+    "scripts/reports/build_manifolds_module_report.py": "fa110f759e1c9ec211900e55d508748af486f7bcd19dede5a4ffaa58f9bca310",
+    "src/digitalmodel/subsea/manifolds/__init__.py": "e4cf1a6058a4c0d33bcaeb1836543b3da24016e9d4ec2ed534d40f51d49d77e1",
+    "src/digitalmodel/subsea/manifolds/chemical_injection.py": "ac5369ec903b811d3f5f1f04817e7d399e2c15be281c5bcb4fd7ce02ad851520",
+    "src/digitalmodel/subsea/manifolds/design_checks.py": "fb38aaf12b0e53d2c394dfdda5608dbad94ba37ff2fa4348f0f915dff3e93146",
+    "src/digitalmodel/subsea/manifolds/flow_aggregator.py": "6f203d318fa854cde36dd65c7353dba4b8f3d2126e5d20fe91d1d5fd0c1ef947",
+    "src/digitalmodel/subsea/manifolds/manifold_catalog.py": "e960ab511cce24dc3127ee4deaa15c7099f8624b6a9f783e1db609d2e3e537b5",
+    "src/digitalmodel/subsea/manifolds/pressure_balance.py": "66e6e758bc563b69d8e3f487732c4ae41570512ff78dbac046d1fafe7aa952c0",
+    "src/digitalmodel/subsea/umbilicals/chemical_flow.py": "f98ff6d0101379dad49687516f0ad8160636adbbb21f7060ed0df914b1059c66",
+    "tests/reporting/test_manifolds_module_report.py": "52702fbd1f01abe466965f40830e85af9c2d9c7e32a711f2f4ac9c2f7c9a2083",
+    "tests/subsea/manifolds/test_aggregate_finite_7871.py": "de91ad98c669463e9874e8a2c3c1752b4d859e824f2e349b425afe7c6a9d5e8e"
+  }
+}

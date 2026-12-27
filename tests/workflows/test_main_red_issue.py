@@ -68,3 +68,47 @@ def test_workflow_routes_the_red_run_through_the_script():
     assert "scripts/ci/main_red_issue.py" in issue and "--dry-run" not in issue
     assert "--search 'in:title \"main red\"'" in issue and "--label main-red" in issue
     assert "main-red-tests.txt" in found["Write the main-red report"]["run"]
+
+
+def test_long_ids_stay_distinct_and_route_back_to_the_same_issue(tmp_path):
+    prefix = "tests.a::test[" + "x" * 250
+    first, second = prefix + "a]", prefix + "b]"
+    created, = dry_run(tmp_path, [first], [])
+    listed = created["body"].split("- `")[1].split("`")[0]
+    assert len(listed) == 250
+    issues = [{"number": 1, "title": created["title"], "body": created["body"]}]
+    comment, new = dry_run(tmp_path, [first, second], issues)
+    assert comment["action"] == "comment" and listed in comment["body"]
+    assert new["action"] == "create" and listed not in new["body"]
+
+
+def test_comment_limits_apply_after_matching_all_test_ids(tmp_path):
+    tests = [str(i).zfill(250) for i in range(201)]
+    tracked = [{"number": 1, "title": "main red: old", "body": "".join(f"- `{t}`\n" for t in tests)}]
+    comment, new = dry_run(tmp_path, tests + ["new"], tracked)
+    assert comment["body"].count("\n- `") == 200 and "and 1 more" in comment["body"]
+    assert tests[199] in comment["body"] and tests[200] not in comment["body"]
+    assert new["title"] == "main red: new"
+
+
+def test_backtick_in_parameter_routes_to_the_existing_issue(tmp_path):
+    tests = ["module::test_value[a`b]"]
+    created, = dry_run(tmp_path, tests, [])
+    action, = dry_run(tmp_path, tests, [dict(created, number=1)])
+    assert action["action"] == "comment" and action["issue"] == 1
+
+
+def test_invalid_test_lists_cannot_become_issue_actions():
+    import pytest
+    from scripts.ci.main_red_issue import bullets, display_id, plan
+
+    for value in (float("nan"), None, True, False, "text", "", 0, -1, 10**100):
+        with pytest.raises(ValueError, match="failed"):
+            plan(value, [], SHA, REPORT)
+        with pytest.raises(ValueError, match="tests"):
+            bullets(value)
+    for value in (float("nan"), None, True, False, "", "id\n", [], 0, -1, 10**100):
+        with pytest.raises(ValueError, match="test"):
+            display_id(value)
+    assert bullets([]) == ""
+    assert display_id("text") == "text"

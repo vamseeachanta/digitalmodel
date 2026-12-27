@@ -195,10 +195,19 @@ class NodalSolver:
 
         if r_low * r_high > 0:
             # Same sign — adjust bracket by scanning
-            for q_test in range(10, int(q_high), int(q_high / 20)):
+            step = max(1, int(q_high / 20))
+            for q_test in range(10, int(q_high), step):
                 r_test = residual_fn(float(q_test))
                 if r_test * r_low < 0:
                     q_high = float(q_test)
                     break
+            else:
+                # #7109 F11: a step of 0 raised "range() arg 3 must not be
+                # zero" below 20 bopd, and otherwise brentq's sign error.
+                raise ValueError(
+                    f"no IPR/VLP intersection for rates {q_low} to {q_high:.1f} bopd: "
+                    "the well does not flow at this wellhead pressure, or the "
+                    "operating point lies above q_search_max_bopd"
+                )
 
         return q_low, q_high

@@ -6,6 +6,8 @@ RAO-based significant wave height limits, and watch circle calculations.
 
 from __future__ import annotations
 
+import math
+
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common import validate as _v
 
@@ -32,9 +34,12 @@ def significant_wave_height_limit(
     float
         Limiting significant wave height [m].
     """
-    _v.positive("rao_amplitude", rao_amplitude)
-    _v.non_negative("allowable_motion_m", allowable_motion_m)
-    return allowable_motion_m / rao_amplitude
+    rao = _v.positive("rao_amplitude", rao_amplitude)
+    allowable = _v.non_negative("allowable_motion_m", allowable_motion_m)
+    return _finite_result("significant wave height limit", allowable / rao)
+
+
+_EMPTY_SCATTER = "hs_scatter must hold at least one sea state: an empty scatter is not established (F30)"
 
 
 def operability_fraction(
@@ -55,13 +60,25 @@ def operability_fraction(
     Returns
     -------
     float
-        Operability fraction [0-1].
+        Operability fraction [0-1]. Every entry counts once; occurrence
+        probabilities are not applied.
+
+    Raises
+    ------
+    ValueError
+        For a NaN, infinite, negative or boolean entry (F28), and for an
+        empty scatter, whose fraction is not established (F30).
     """
-    _v.non_negative("hs_limit", hs_limit)
-    if not hs_scatter:
-        return 0.0
-    count_operable = sum(1 for hs in hs_scatter if within_limit(hs, hs_limit))
-    return count_operable / len(hs_scatter)
+    limit = _v.non_negative("hs_limit", hs_limit)
+    if isinstance(hs_scatter, (list, tuple)) and len(hs_scatter) == 0:
+        raise ValueError(_EMPTY_SCATTER)
+    if isinstance(hs_scatter, (list, tuple)) and any(isinstance(hs, bool) for hs in hs_scatter):
+        raise ValueError("hs_scatter must not hold a boolean")
+    values = _v.non_negative_values("hs_scatter", hs_scatter).ravel()
+    if values.size == 0:
+        raise ValueError(_EMPTY_SCATTER)
+    count_operable = sum(1 for hs in values if within_limit(float(hs), limit))
+    return count_operable / values.size
 
 
 def watch_circle_radius_m(
@@ -84,6 +101,13 @@ def watch_circle_radius_m(
     float
         Watch circle radius [m].
     """
-    _v.non_negative("offset_pct", offset_pct)
-    _v.non_negative("water_depth_m", water_depth_m)
-    return (offset_pct / 100.0) * water_depth_m
+    offset = _v.non_negative("offset_pct", offset_pct)
+    depth = _v.non_negative("water_depth_m", water_depth_m)
+    return _finite_result("watch circle radius", (offset / 100.0) * depth)
+
+
+def _finite_result(name: str, value: float) -> float:
+    """Refuse a result that left the float range (F29)."""
+    if not math.isfinite(value):
+        raise ValueError(f"{name} is not finite for these inputs, got {value!r}")
+    return value

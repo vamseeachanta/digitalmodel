@@ -79,6 +79,28 @@ def test_publish_matrix_refuses_wrong_external_review_pin(tmp_path, monkeypatch)
         publish_matrix(package, data['baseline'], manifest, owner, data['resolver'], review_sha256='a'*64)
 
 
+def test_later_change_to_other_case_is_not_routed_to_replay_check(tmp_path, monkeypatch):
+    """Case 8 stays a replay; only case 3 changes, so no transition owns it (#2125)."""
+    import digitalmodel.ansys.analysis_replay as replay
+    data = full_fixture(tmp_path, monkeypatch)
+    replayed = prepared(data)
+    owner, manifest = publication_paths(data)
+    publish_matrix(replayed, data['baseline'], manifest, owner, data['resolver'],
+                   review_sha256=data['review_sha256'])
+    study = deepcopy(replayed)
+    study.pop('package_hash')
+    for case in study['cases']:
+        case.pop('row_hash')
+    study.update(revision='synthetic-later', previous_package_hash=replayed['package_hash'])
+    study['cases'][3]['author'] = 'changed'
+    later = build_package(study, data['resolver'])
+    monkeypatch.setattr(replay, 'validate_replay_transition', lambda *a, **k: None)
+    with pytest.raises(ValueError, match='historical case payload changed'):
+        publish_matrix(later, replayed, manifest, owner, data['resolver'],
+                       review_sha256=data['review_sha256'])
+    assert load_package(manifest) == replayed
+
+
 def test_replay_preserves_six_historical_failed_responses(tmp_path, monkeypatch):
     data = full_fixture(tmp_path, monkeypatch)
     study = deepcopy(data['baseline'])

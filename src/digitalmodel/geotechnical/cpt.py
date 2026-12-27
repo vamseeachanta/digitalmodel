@@ -15,6 +15,8 @@ from math import hypot, isfinite, log10, sqrt
 from numbers import Real
 from typing import Iterable, Sequence
 
+from digitalmodel.common.validate import non_negative
+
 from .database_schema import GRADES, LICENCES, ParameterRow, Source
 
 
@@ -31,7 +33,10 @@ def _number(name: str, value: float, *, minimum: float | None = None) -> float:
         result = float(value)
     except (OverflowError, ValueError) as error:
         raise ValueError(f"{name} must be finite") from error
-    if not isfinite(result) or (minimum is not None and result < minimum):
+    if minimum is None:
+        if not isfinite(result):
+            raise ValueError(f"{name} must be finite")
+    elif not isfinite(result) or result < minimum:
         raise ValueError(f"{name} must be finite and >= {minimum}")
     return result
 
@@ -455,21 +460,35 @@ def assess_drainage(
 class DrainageCorrection:
     """Measured resistance retained separately from an unavailable corrected value."""
 
-    measured_resistance_pa: float
+    measured_resistance_pa: float | None
     corrected_resistance_pa: float | None
     status: str
     reason: str
 
 
 def correct_partial_drainage(
-    resistance_pa: float, assessment: DrainageAssessment
+    resistance_pa: float | None, assessment: DrainageAssessment
 ) -> DrainageCorrection:
     """Expose the unresolved backbone correction without fabricating a fit.
 
     The 2012 partial-consolidation paper was located but its fit was not readable.
     A regime flag alone cannot identify a correction, even at a limiting velocity.
+
+    ``resistance_pa`` is None (a row without qn, reported NOT_EVALUATED with no
+    measured value) or a finite real scalar >= 0 Pa; booleans, NaN, infinity,
+    complex values, text and masked entries are refused. A nonzero resistance
+    must remain nonzero as a float. ``assessment`` must be a ``DrainageAssessment``.
     """
-    measured = _number("resistance_pa", resistance_pa, minimum=0)
+    if not isinstance(assessment, DrainageAssessment):
+        raise TypeError("assessment must be a DrainageAssessment")
+    if resistance_pa is None:
+        reason = "qn is unavailable"
+        if assessment.status != EVALUATED:
+            reason += "; " + assessment.reason
+        return DrainageCorrection(None, None, NOT_EVALUATED, reason)
+    measured = non_negative("resistance_pa", resistance_pa)
+    if measured == 0 and resistance_pa != 0:
+        raise ValueError("resistance_pa underflows to zero as a float")
     reason = "published backbone fit and its calibration are unavailable"
     if assessment.status != EVALUATED:
         reason += "; " + assessment.reason
@@ -580,12 +599,15 @@ def sand_state(point: NormalisedCPT, *, conditions: SandConditions) -> SandState
     if missing:
         return unavailable("sand applicability not confirmed: " + ", ".join(missing))
     qtn = _number("Qtn", point.qtn, minimum=0)
+    # A NaN Ic compares False with the Ic<1.6 gate below, so it is refused here
+    # (review finding F22, #7103: a NaN Ic returned Dr as EVALUATED).
+    ic = _number("Ic", point.ic)
     if qtn == 0:
         return unavailable("Qtn must be positive")
     density = sqrt(qtn / 350)  # G22 p. 49, simple young clean sand equation.
     phi = 17.6 + 11 * log10(qtn)  # G22 p. 53, clean rounded quartz equation.
     dr_reason = ""
-    if point.ic >= 1.6:  # G22 p. 49 states Ic<1.6 for this simplified equation.
+    if ic >= 1.6:  # G22 p. 49 states Ic<1.6 for this simplified equation.
         dr_reason = "Ic is outside the simple clean-sand range (Ic<1.6)"
     elif not 0 < density <= 1:  # Relative density definition: G22 p. 48.
         dr_reason = "relative density outside the physical fraction interval"

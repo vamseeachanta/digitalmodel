@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subsea manifolds module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Subsea manifolds module report</h1>
+<p>Gathering, commingling pressure balance, elementary structural screens, catalogue filter and chemical distribution of a subsea manifold; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic four-well gathering manifold of section 3, the header gathers 2800 oil, 2000 water and 1400 gas in caller units, a water cut of 0.416667 and a gas-oil ratio of 0.500; the summed total 6200 is within the supplied capacity 6500 [H, S]. At a header pressure of 100, 2 of 4 wells cannot commingle: W1 needs a choke differential of 50 against an authority of 40, and W4 arrives 3 below the header [H, S]. The mudmat bearing utilisation is 0.500 with a settlement of 15.000 mm against 50.000 mm; the operating header hoop utilisation is 0.4368 and the shut-in external utilisation 0.300; the largest load-case utilisation is 0.400; each against the synthetic capacities supplied [H, S]. The third chemical branch has a pressure deficit of 976.928 kPa, so the distribution is not hydraulically feasible [H, S]. All values agree with the closed forms in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed: <code>aggregate_flow</code> accepted a NaN or infinite phase rate and a NaN or infinite header capacity; a NaN rate returned a NaN header total and water cut, and an infinite capacity read as within capacity for any total. Both now raise ValueError. Four findings are recorded in section 8 without a change in method. No clause of API 17P is implemented; every capacity is a caller input.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report: code review, a synthetic four-well gathering manifold worked by hand through every public screen, and the catalogue filter. aggregate_flow now refuses a NaN or infinite phase rate and a NaN or infinite header capacity; a NaN rate had returned a NaN header total, and an infinite capacity had read as within capacity for any total.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/manifolds</code> holds five modules: additive flow gathering, a well-to-header nodal pressure balance, mudmat, header and load-case screens against supplied capacities, an empty source-bearing equipment catalogue, and proportional chemical allocation through a shared umbilical tube [S]. This report covers the public names in the package <code>__all__</code> and one worked manifold that passes through every function. The <a href="../../../subsea/manifold-chemical-distribution.md">chemical distribution worked example</a> documents the chemical sources and an independent two-well case [W]; this report adds a three-well case with a pressure deficit.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a product, a field, a code capacity or a design case. Flow rates and pressures in the gathering and balance functions are in consistent caller units; the structural and chemical functions use SI units.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Header capacity (total rate)</td><td>6500</td><td>caller rate unit</td><td>[H]</td></tr>
+<tr><td>Header pressure; choke authority per well</td><td>100; 40</td><td>caller pressure unit</td><td>[H]</td></tr>
+<tr><td>Mudmat load, area, bearing capacity, subgrade modulus, settlement limit</td><td>1.2e6; 40; 6.0e4; 2.0e6; 0.050</td><td>N; m²; Pa; Pa/m; m</td><td>[H]</td></tr>
+<tr><td>Header OD and wall</td><td>273.100; 25.400</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Header internal pressure (operating; shut-in) and external pressure</td><td>34.5; 0; 15.0</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Allowable hoop stress; collapse capacity</td><td>240; 50</td><td>MPa</td><td>[H]; not a material grade or code value</td></tr>
+<tr><td>Installation and trawl forces; capacities</td><td>8.0e5, 2.0e5; 2.0e6, 5.0e5</td><td>N</td><td>[H]</td></tr>
+<tr><td>Dropped mass, velocity; absorbed-energy capacity</td><td>1000, 5.0; 5.0e4</td><td>kg, m/s; J</td><td>[H]</td></tr>
+<tr><td>Chemical supply rate; tube bore and length</td><td>5.0e-5; 12.700, 20000</td><td>m³/s; mm, m</td><td>[H]</td></tr>
+<tr><td>Chemical density; viscosity</td><td>1000; 0.01</td><td>kg/m³; Pa s</td><td>[H]</td></tr>
+<tr><td>Supply pressure; vertical drop</td><td>20.0; 1000</td><td>MPa; m</td><td>[H]</td></tr>
+<tr><td>Gravity in the hydrostatic head</td><td>9.81</td><td>m/s²</td><td>[S] umbilicals module constant; finding F4</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources. Per-well inputs are in Tables 4, 5 and 7.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Gathering: q<sub>p</sub> = Σ q<sub>i,p</sub> for each phase, liquid = oil + water, total = liquid + gas, water cut = water / liquid, GOR = gas / oil; within capacity when total ≤ capacity [S]. Balance: p<sub>arrival</sub> = p<sub>tree</sub> − Δp<sub>jumper</sub>, Δp<sub>choke</sub> = p<sub>arrival</sub> − p<sub>header</sub>; a well is back-pressured when p<sub>arrival</sub> &lt; p<sub>header</sub> and over-ranged when Δp<sub>choke</sub> exceeds its authority [S]. Mudmat: q = V / A, utilisation q / q<sub>ult</sub>, settlement q / k. Header: σ<sub>h</sub> = max(p<sub>i</sub> − p<sub>o</sub>, 0) D / (2t), external utilisation max(p<sub>o</sub> − p<sub>i</sub>, 0) / p<sub>c</sub>. Dropped object: E = m v² / 2 [S]. Chemical: demand d = W c, allocation q = Q d / Σ d; shared tube laminar for Re ≤ 2300 with Darcy f = 64 / Re, which reduces to the Hagen-Poiseuille drop Δp = 128 μ L Q / (π d⁴); node pressure = supply + ρ g H − Δp; branch margin = node − backpressure − R q²; restriction = margin / q² when the margin is not negative, else a deficit [S, W].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>AggregateResult</code></td><td>-</td><td>Header phase rates, liquid and total rate, water cut, GOR and the capacity verdict. [S]</td></tr><tr><td><code>aggregate_flow</code></td><td>Per-well q_oil, q_gas, q_water; optional header capacity; caller units.</td><td>AggregateResult (sums, eqs. 1-5). [S]</td></tr><tr><td><code>ManifoldBalanceResult</code></td><td>-</td><td>Header pressure, per-well results, balanced flag and infeasible count. [S]</td></tr><tr><td><code>WellBalance</code></td><td>-</td><td>Arrival pressure, choke differential, feasible, back-pressured and choke over-ranged flags. [S]</td></tr><tr><td><code>manifold_balance</code></td><td>Per-well well_id, p_tree, dp_jumper, dp_choke_max; header pressure; caller units.</td><td>ManifoldBalanceResult. [S]</td></tr><tr><td><code>well_balance</code></td><td>One well as above.</td><td>WellBalance (p_arrival = p_tree - dp_jumper; dp_choke = p_arrival - p_header). [S]</td></tr><tr><td><code>ManifoldCatalog</code></td><td>Immutable ManifoldEntry tuple, unique keys; empty by default.</td><td>get(key) and select(kind, slots, pressure [Pa]). [S]</td></tr><tr><td><code>ManifoldEntry</code></td><td>Kind, slots, header bore [m], rating [Pa], footprint [m], dry and wet mass [kg], tie-in, public HTTPS source.</td><td>Validated record; no built-in entries. [S]</td></tr><tr><td><code>MudmatScreen</code></td><td>-</td><td>Bearing utilisation, settlement [m] and its limit; passed. [S]</td></tr><tr><td><code>HeaderScreen</code></td><td>-</td><td>Tensile hoop and external-pressure utilisations; passed. [S]</td></tr><tr><td><code>LoadCaseScreen</code></td><td>-</td><td>Installation, trawl and dropped-object utilisations; passed. [S]</td></tr><tr><td><code>mudmat_screen</code></td><td>Vertical load [N], area [m²], bearing capacity [Pa], subgrade modulus [Pa/m], settlement limit [m].</td><td>MudmatScreen (q = V/A; s = q/k). [S]</td></tr><tr><td><code>header_screen</code></td><td>Internal and external pressure [Pa], OD and wall [m], allowable hoop [Pa], collapse capacity [Pa].</td><td>HeaderScreen (thin-wall hoop on the outside diameter). [S]</td></tr><tr><td><code>load_case_screen</code></td><td>Installation and trawl force [N], dropped mass [kg] and velocity [m/s], three capacities.</td><td>LoadCaseScreen (E = m v²/2). [S]</td></tr><tr><td><code>ChemicalDistribution</code></td><td>-</td><td>Shared-tube delivery result, node pressure [Pa] and per-well doses; hydraulically_feasible. [S]</td></tr><tr><td><code>InjectionDemand</code></td><td>Water rate [m³/s], chemical/water volume ratio, backpressure [Pa], branch resistance [Pa s²/m⁶].</td><td>Validated demand; target_rate_m3_s = W c. [S]</td></tr><tr><td><code>WellDose</code></td><td>-</td><td>Rate [m³/s], delivered fraction, dose ratio, balancing restriction and pressure deficit [Pa]. [S]</td></tr><tr><td><code>distribute_chemical</code></td><td>Total rate [m³/s], demands, tube, fluid, supply pressure [Pa], vertical drop [m].</td><td>ChemicalDistribution (proportional allocation, Darcy-Weisbach shared tube). [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Gathering: oil 1000 + 800 + 600 + 400 = 2800, gas 500 + 400 + 300 + 200 = 1400, water 200 + 400 + 600 + 800 = 2000. Liquid 4800, total 6200 ≤ 6500. Water cut 2000 / 4800 = 0.416667; GOR 1400 / 2800 = 0.500 [H].</p>
+<p>Balance at header 100: arrivals 150, 125, 115, 97; choke differentials 50, 25, 15, −3. W1 exceeds its authority of 40; W4 is back-pressured; 2 wells are infeasible [H].</p>
+<p>Mudmat: q = 1.2e6 / 40 = 30 000 Pa; utilisation 30 000 / 60 000 = 0.500; settlement 30 000 / 2.0e6 = 0.015 m ≤ 0.050 m [H]. Header, operating: σ<sub>h</sub> = (34.5 − 15.0) MPa × 0.2731 / (2 × 0.0254) = 104.832 MPa; utilisation 104.832 / 240 = 0.4368. Shut-in: external 15.0 / 50 = 0.300 [H]. Load cases: 8.0e5 / 2.0e6 = 0.400; 2.0e5 / 5.0e5 = 0.400; E = 1000 × 5² / 2 = 12 500 J, 12 500 / 5.0e4 = 0.250 [H].</p>
+<p>Chemical: demands 10, 20 and 30 × 10⁻⁶ m³/s sum to 60 × 10⁻⁶; the supply 50 × 10⁻⁶ is allocated 8.3333, 16.6667 and 25.0000 × 10⁻⁶ m³/s, each a dose ratio of 50 / 60 = 0.8333. Tube: v = 5.0e-5 / (π × 0.0127² / 4) = 0.39470 m/s, Re = 1000 × 0.39470 × 0.0127 / 0.01 = 501.3, laminar. Δp = 128 × 0.01 × 20000 × 5.0e-5 / (π × 0.0127⁴) = 15.662 MPa. Head 1000 × 9.81 × 1000 = 9.810 MPa. Node = 20.000 + 9.810 − 15.662 = 14.148 MPa. Branch C3: R q² = 1.0e15 × (2.5e-5)² = 0.625 MPa; margin 14.148 − 14.500 − 0.625 = −0.977 MPa, a deficit [H].</p>
+<table><thead><tr><th>Well</th><th>Oil</th><th>Gas</th><th>Water</th></tr></thead><tbody><tr><td>W1</td><td>1000</td><td>500</td><td>200</td></tr><tr><td>W2</td><td>800</td><td>400</td><td>400</td></tr><tr><td>W3</td><td>600</td><td>300</td><td>600</td></tr><tr><td>W4</td><td>400</td><td>200</td><td>800</td></tr><tr><td>Header</td><td>2800</td><td>1400</td><td>2000</td></tr></tbody></table>
+<p class="caption">Table 4. Gathering inputs and header totals from the public API (caller units).</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_manifolds_module_report.py</code> recomputes every result in section 5 from closed forms written out in the test, including the Hagen-Poiseuille drop, which does not call the Darcy friction factor, and checks them against the committed <a href="results.json">results.json</a> and a fresh API replay. It also rebuilds the report byte for byte and checks the manifest digests. <code>tests/subsea/manifolds/test_aggregate_finite_7871.py</code> pins the input fix [T]. The comparator class is closed-form hand calculation; no measured or cross-solver comparison exists for this module.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Well</th><th>p<sub>tree</sub></th><th>Δp<sub>jumper</sub></th><th>p<sub>arrival</sub></th><th>Δp<sub>choke</sub></th><th>Authority</th><th>Back-pressured</th><th>Over-ranged</th><th>Feasible</th></tr></thead><tbody><tr><td>W1</td><td>160</td><td>10</td><td>150</td><td>50</td><td>40</td><td>no</td><td>yes</td><td>no</td></tr><tr><td>W2</td><td>140</td><td>15</td><td>125</td><td>25</td><td>40</td><td>no</td><td>no</td><td>yes</td></tr><tr><td>W3</td><td>120</td><td>5</td><td>115</td><td>15</td><td>40</td><td>no</td><td>no</td><td>yes</td></tr><tr><td>W4</td><td>105</td><td>8</td><td>97</td><td>-3</td><td>40</td><td>yes</td><td>no</td><td>no</td></tr></tbody></table>
+<p class="caption">Table 5. Commingling balance at header pressure 100 (caller pressure unit); balanced: no.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Choke differential per well"><line x1="80" y1="150" x2="660" y2="150" stroke="currentColor"/><line x1="80" y1="50" x2="660" y2="50" stroke="currentColor" stroke-dasharray="4 3"/><text x="600" y="44">authority 40</text><text x="600" y="145">header 0</text><rect x="110" y="25.0" width="60" height="125.0" fill="var(--brand)"/><text x="125" y="195">W1</text><text x="120" y="19.0">50</text><rect x="240" y="87.5" width="60" height="62.5" fill="var(--brand)"/><text x="255" y="195">W2</text><text x="250" y="81.5">25</text><rect x="370" y="112.5" width="60" height="37.5" fill="var(--brand)"/><text x="385" y="195">W3</text><text x="380" y="106.5">15</text><rect x="500" y="150.0" width="60" height="7.5" fill="var(--brand)"/><text x="515" y="195">W4</text><text x="510" y="173.5">-3</text></svg><figcaption>Figure 1. Choke differential per well from the public API, with the header floor at 0 and the authority of 40 dashed [H, S].</figcaption></figure>
+<table><thead><tr><th>Screen</th><th>Utilisation</th><th>Passed</th></tr></thead><tbody>
+<tr><td>Mudmat bearing; settlement 15.000 mm against 50.000 mm</td><td>0.500</td><td>yes</td></tr>
+<tr><td>Header operating, hoop; external</td><td>0.4368; 0.000</td><td>yes</td></tr>
+<tr><td>Header shut-in, hoop; external</td><td>0.000; 0.300</td><td>yes</td></tr>
+<tr><td>Installation; trawl; dropped object</td><td>0.400; 0.400; 0.250</td><td>yes</td></tr>
+</tbody></table>
+<p class="caption">Table 6. Structural screens against the synthetic capacities of Table 2; not API 17P checks.</p>
+<table><thead><tr><th>Branch</th><th>Water [m³/s]</th><th>Demand [10⁻⁶ m³/s]</th><th>Allocated [10⁻⁶ m³/s]</th><th>Dose ratio [-]</th><th>Backpressure [MPa]</th><th>Restriction [Pa s²/m⁶]</th><th>Deficit [Pa]</th></tr></thead><tbody><tr><td>C1</td><td>0.010</td><td>10.0</td><td>8.3333</td><td>0.8333</td><td>12.00</td><td>2.9932e+16</td><td>0.0</td></tr><tr><td>C2</td><td>0.020</td><td>20.0</td><td>16.6667</td><td>0.8333</td><td>12.00</td><td>6.7331e+15</td><td>0.0</td></tr><tr><td>C3</td><td>0.030</td><td>30.0</td><td>25.0000</td><td>0.8333</td><td>14.50</td><td>-</td><td>976927.6</td></tr></tbody></table>
+<p class="caption">Table 7. Chemical distribution: shared tube Re = 501.3 (laminar), friction drop 15.662 MPa, node pressure 14.148 MPa; hydraulically feasible: no.</p>
+<table><thead><tr><th>Entry</th><th>Kind</th><th>Slots</th><th>Rating [MPa]</th><th>Selected</th></tr></thead><tbody><tr><td>SYNTHETIC-G4</td><td>gathering</td><td>4</td><td>34.5</td><td>no</td></tr><tr><td>SYNTHETIC-G6</td><td>gathering</td><td>6</td><td>69.0</td><td>yes</td></tr><tr><td>SYNTHETIC-T4</td><td>template</td><td>4</td><td>69.0</td><td>no</td></tr></tbody></table>
+<p class="caption">Table 8. Catalogue filter for a gathering manifold of at least 4 slots rated at least 50 MPa; entries are SYNTHETIC, not equipment records.</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>aggregate_flow</code> checked only that rates were not negative. A NaN rate passed that check and returned a NaN header total and water cut; an infinite capacity reported within capacity for any total, and a NaN capacity reported not within capacity without an error. Non-finite rates and capacity now raise ValueError [S, T].</li>
+<li><b>F2, open.</b> <code>q_total</code> adds the gas rate to the liquid rate, and the module docstring gives stb/d with Mscf/d as an example of consistent units. That sum mixes a liquid and a gas volume, so the capacity verdict is meaningful only when the caller states the capacity on the same mixed basis. A change would alter the API; it is left for a decision.</li>
+<li><b>F3, open.</b> <code>header_screen</code> takes the hoop stress on the outside diameter, D / (2t), which is larger than the mean-diameter form; for the header of section 5 it is 10.3 % above (D − t) / (2t). Thin-wall applicability is the caller's; the screen does not establish a wall-sizing check [S].</li>
+<li><b>F4, open.</b> The chemical head uses g = 9.81 m/s² from the umbilicals module, 0.034 % above standard gravity 9.80665 m/s² [G]. It raises the node pressure of section 5 by 3.350 kPa.</li>
+<li><b>F5, open.</b> The catalogue checks that each source is a public HTTPS locator but does not verify it, and it ships empty; equipment ratings, footprints and masses are not established [S].</li>
+<li>NOT_EVALUATED: any API 17P clause and edition, multiphase or transient network hydraulics, choke sizing, erosion, header wall sizing and collapse, mudmat eccentric loading and consolidation, dynamic amplification, impact response, trawl interaction and chemical dosage adequacy.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 needs a decision: report liquid and gas capacities separately, or document the mixed basis on the capacity argument. Code capacities for the structural screens should come from qualified analyses outside this package and be cited where the screens are called. The balance and gathering functions are candidates for one Deckhand tool once F2 is decided.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, a synthetic four-well gathering manifold worked by hand through every public screen, and the catalogue filter. aggregate_flow now refuses a NaN or infinite phase rate and a NaN or infinite header capacity; a NaN rate had returned a NaN header total, and an infinite capacity had read as within capacity for any total.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[G] <a href="https://physics.nist.gov/cgi-bin/cuu/Value?gn">NIST, standard acceleration of gravity</a>, g = 9.80665 m/s² (exact).</li>
+<li>[S] Module source; digests below.</li>
+<li>[W] <a href="../../../subsea/manifold-chemical-distribution.md">Manifold chemical distribution worked example</a>, with its OpenStax and DOE-HDBK-1012/3-92 locators.</li>
+<li>[T] The two test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/manifolds/__init__.py</code>; SHA-256: <code>e4cf1a6058a4c0d33bcaeb1836543b3da24016e9d4ec2ed534d40f51d49d77e1</code></li><li><code>src/digitalmodel/subsea/manifolds/flow_aggregator.py</code>; SHA-256: <code>6f203d318fa854cde36dd65c7353dba4b8f3d2126e5d20fe91d1d5fd0c1ef947</code></li><li><code>src/digitalmodel/subsea/manifolds/pressure_balance.py</code>; SHA-256: <code>66e6e758bc563b69d8e3f487732c4ae41570512ff78dbac046d1fafe7aa952c0</code></li><li><code>src/digitalmodel/subsea/manifolds/design_checks.py</code>; SHA-256: <code>fb38aaf12b0e53d2c394dfdda5608dbad94ba37ff2fa4348f0f915dff3e93146</code></li><li><code>src/digitalmodel/subsea/manifolds/manifold_catalog.py</code>; SHA-256: <code>e960ab511cce24dc3127ee4deaa15c7099f8624b6a9f783e1db609d2e3e537b5</code></li><li><code>src/digitalmodel/subsea/manifolds/chemical_injection.py</code>; SHA-256: <code>ac5369ec903b811d3f5f1f04817e7d399e2c15be281c5bcb4fd7ce02ad851520</code></li><li><code>src/digitalmodel/subsea/umbilicals/chemical_flow.py</code>; SHA-256: <code>f98ff6d0101379dad49687516f0ad8160636adbbb21f7060ed0df914b1059c66</code></li><li><code>docs/subsea/manifold-chemical-distribution.md</code>; SHA-256: <code>0c9d2e4833dc0e7ef0df134cbede37d25b9cd3a7136270c77d4f5f1f6f41db9b</code></li><li><code>scripts/reports/build_manifolds_module_report.py</code>; SHA-256: <code>fa110f759e1c9ec211900e55d508748af486f7bcd19dede5a4ffaa58f9bca310</code></li><li><code>tests/reporting/test_manifolds_module_report.py</code>; SHA-256: <code>52702fbd1f01abe466965f40830e85af9c2d9c7e32a711f2f4ac9c2f7c9a2083</code></li><li><code>tests/subsea/manifolds/test_aggregate_finite_7871.py</code>; SHA-256: <code>de91ad98c669463e9874e8a2c3c1752b4d859e824f2e349b425afe7c6a9d5e8e</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"balance": {"balanced": false, "n_infeasible": 2, "p_header": 100.0, "wells": [{"back_pressured": false, "choke_over_ranged": true, "dp_choke": 50.0, "feasible": false, "p_arrival": 150.0, "well_id": "W1"}, {"back_pressured": false, "choke_over_ranged": false, "dp_choke": 25.0, "feasible": true, "p_arrival": 125.0, "well_id": "W2"}, {"back_pressured": false, "choke_over_ranged": false, "dp_choke": 15.0, "feasible": true, "p_arrival": 115.0, "well_id": "W3"}, {"back_pressured": true, "choke_over_ranged": false, "dp_choke": -3.0, "feasible": false, "p_arrival": 97.0, "well_id": "W4"}]}, "catalog_selected": ["SYNTHETIC-G6"], "chemical": {"delivery": {"available_pressure": 20000000.0, "flow_rate": 5e-05, "flow_regime": "laminar", "friction_drop": 15661927.639526203, "friction_factor": 0.12767432544188917, "is_feasible": true, "required_pressure": 5851927.639526203, "reynolds": 501.2754113130563, "static_pressure": 9810000.0, "utilisation": 0.29259638197631016, "velocity": 0.3947050482779971}, "hydraulically_feasible": false, "node_pressure_pa": 14148072.360473797, "wells": [{"delivered_fraction": 0.0008333333333333335, "dose_ratio": 0.8333333333333335, "pressure_deficit_pa": 0, "rate_m3_s": 8.333333333333335e-06, "restriction_pa_s2_m6": 2.9932241990822656e+16}, {"delivered_fraction": 0.0008333333333333335, "dose_ratio": 0.8333333333333335, "pressure_deficit_pa": 0, "rate_m3_s": 1.666666666666667e-05, "restriction_pa_s2_m6": 6733060497705664.0}, {"delivered_fraction": 0.0008333333333333334, "dose_ratio": 0.8333333333333334, "pressure_deficit_pa": 976927.6395262033, "rate_m3_s": 2.5e-05, "restriction_pa_s2_m6": null}]}, "flow": {"gor": 0.5, "n_wells": 4, "q_gas": 1400.0, "q_liquid": 4800.0, "q_oil": 2800.0, "q_total": 6200.0, "q_water": 2000.0, "water_cut": 0.4166666666666667, "within_capacity": true}, "header_operating": {"external_utilisation": 0.0, "hoop_utilisation": 0.436798720472441, "passed": true}, "header_shut_in": {"external_utilisation": 0.3, "hoop_utilisation": 0.0, "passed": true}, "inputs": {"balance_wells": [{"dp_choke_max": 40.0, "dp_jumper": 10.0, "p_tree": 160.0, "well_id": "W1"}, {"dp_choke_max": 40.0, "dp_jumper": 15.0, "p_tree": 140.0, "well_id": "W2"}, {"dp_choke_max": 40.0, "dp_jumper": 5.0, "p_tree": 120.0, "well_id": "W3"}, {"dp_choke_max": 40.0, "dp_jumper": 8.0, "p_tree": 105.0, "well_id": "W4"}], "catalog": [{"dry_mass_kg": 120000.0, "footprint_m": [12.0, 8.0], "header_bore_m": 0.2223, "key": "SYNTHETIC-G4", "kind": "gathering", "rating_pa": 34500000.0, "slots": 4, "source": "https://example.org/SYNTHETIC-G4", "tie_in": "vertical", "wet_mass_kg": 104000.0}, {"dry_mass_kg": 180000.0, "footprint_m": [15.0, 9.0], "header_bore_m": 0.2223, "key": "SYNTHETIC-G6", "kind": "gathering", "rating_pa": 69000000.0, "slots": 6, "source": "https://example.org/SYNTHETIC-G6", "tie_in": "horizontal", "wet_mass_kg": 156000.0}, {"dry_mass_kg": 300000.0, "footprint_m": [20.0, 16.0], "header_bore_m": 0.2223, "key": "SYNTHETIC-T4", "kind": "template", "rating_pa": 69000000.0, "slots": 4, "source": "https://example.org/SYNTHETIC-T4", "tie_in": "vertical", "wet_mass_kg": 260000.0}], "catalog_query": {"kind": "gathering", "pressure_pa": 50000000.0, "slots": 4}, "chemical": {"available_pressure_pa": 20000000.0, "demands": [{"backpressure_pa": 12000000.0, "branch_resistance_pa_s2_m6": 1000000000000000.0, "target_fraction": 0.001, "water_rate_m3_s": 0.01}, {"backpressure_pa": 12000000.0, "branch_resistance_pa_s2_m6": 1000000000000000.0, "target_fraction": 0.001, "water_rate_m3_s": 0.02}, {"backpressure_pa": 14500000.0, "branch_resistance_pa_s2_m6": 1000000000000000.0, "target_fraction": 0.001, "water_rate_m3_s": 0.03}], "fluid_density_kg_m3": 1000.0, "fluid_viscosity_pa_s": 0.01, "total_rate_m3_s": 5e-05, "tube_inner_diameter_m": 0.0127, "tube_length_m": 20000.0, "vertical_drop_m": 1000.0}, "flow_capacity": 6500.0, "flow_wells": [{"q_gas": 500.0, "q_oil": 1000.0, "q_water": 200.0}, {"q_gas": 400.0, "q_oil": 800.0, "q_water": 400.0}, {"q_gas": 300.0, "q_oil": 600.0, "q_water": 600.0}, {"q_gas": 200.0, "q_oil": 400.0, "q_water": 800.0}], "header_operating": {"allowable_hoop_pa": 240000000.0, "collapse_capacity_pa": 50000000.0, "external_pressure_pa": 15000000.0, "internal_pressure_pa": 34500000.0, "outer_diameter_m": 0.2731, "wall_thickness_m": 0.0254}, "header_shut_in": {"allowable_hoop_pa": 240000000.0, "collapse_capacity_pa": 50000000.0, "external_pressure_pa": 15000000.0, "internal_pressure_pa": 0.0, "outer_diameter_m": 0.2731, "wall_thickness_m": 0.0254}, "load_case": {"absorbed_energy_capacity_j": 50000.0, "dropped_mass_kg": 1000.0, "impact_velocity_m_s": 5.0, "installation_capacity_n": 2000000.0, "installation_force_n": 800000.0, "trawl_capacity_n": 500000.0, "trawl_force_n": 200000.0}, "mudmat": {"area_m2": 40.0, "bearing_capacity_pa": 60000.0, "settlement_limit_m": 0.05, "subgrade_modulus_pa_m": 2000000.0, "vertical_load_n": 1200000.0}, "p_header": 100.0}, "load_case": {"impact_utilisation": 0.25, "installation_utilisation": 0.4, "passed": true, "trawl_utilisation": 0.4}, "mudmat": {"bearing_utilisation": 0.5, "passed": true, "settlement_limit_m": 0.05, "settlement_m": 0.015}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, a synthetic four-well gathering manifold worked by hand through every public screen, and the catalogue filter. aggregate_flow now refuses a NaN or infinite phase rate and a NaN or infinite header capacity; a NaN rate had returned a NaN header total, and an infinite capacity had read as within capacity for any total.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

@@ -1,0 +1,690 @@
+{
+ "note": "Deckhand MCP tool jtube_pull_in, a JavaScript port of digitalmodel jtube_pull_in, called by this script over JSON-RPC on 2026-12-23 at 12 lookup table nodes. Values are the tool's own output, unrounded.",
+ "server": {
+  "server": "aceengineer 1.0.0",
+  "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "source": "https://github.com/vamseeachanta/aceengineer-website/blob/c6f946f914a353106bfc9ce883aae396c6fa74b7/mcp-server/tools/jtube-pull-in.js",
+  "ported_from": {
+   "package": "digitalmodel",
+   "functions": [
+    "digitalmodel.marine_ops.installation.jtube_pull_in.jtube_pull_in",
+    "digitalmodel.marine_ops.installation.jtube_pull_in.check_bending"
+   ]
+  }
+ },
+ "cells": [
+  {
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 90.0,
+    "bend_radius_m": 3.0,
+    "mu": 0.25,
+    "w_kn_m": 1.0,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 100.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 3.0,
+      "start_inclination_deg": 0.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 50.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 54.71238898038469,
+      "submerged_weight_kn_m": 1.0
+     }
+    ],
+    "friction_coefficient": 0.25,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 100.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 200.60572411793487,
+   "components_kn": {
+    "back_tension": 100,
+    "submerged_weight": 53,
+    "straight_friction": 7.654042494670958e-16,
+    "bend_friction": 47.60572411793487
+   },
+   "max_bend_contact_kn_m": 50.201908039311625,
+   "rise_m": 53,
+   "path_length_m": 54.71238898038469,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": false,
+     "contact_switch_inclinations_deg": []
+    }
+   ],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 90.0,
+    "bend_radius_m": 10.0,
+    "mu": 0.5,
+    "w_kn_m": 5.0,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 1.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 10.0,
+      "start_inclination_deg": 0.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 50.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 65.70796326794897,
+      "submerged_weight_kn_m": 5.0
+     }
+    ],
+    "friction_coefficient": 0.5,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 1.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 325.29878958607355,
+   "components_kn": {
+    "back_tension": 1,
+    "submerged_weight": 300,
+    "straight_friction": 7.654042494670958e-15,
+    "bend_friction": 24.29878958607356
+   },
+   "max_bend_contact_kn_m": 7.529878958607355,
+   "rise_m": 60,
+   "path_length_m": 65.70796326794897,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": true,
+     "contact_switch_inclinations_deg": [
+      50.55196763200731
+     ]
+    }
+   ],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 30.0,
+    "bend_radius_m": 300.0,
+    "mu": 1.0,
+    "w_kn_m": 20.0,
+    "tube_length_m": 1000.0,
+    "back_tension_kn": 10.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 300.0,
+      "start_inclination_deg": 60.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 1000.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 1157.0796326794896,
+      "submerged_weight_kn_m": 20.0
+     }
+    ],
+    "friction_coefficient": 1.0,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 10.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 23881.016285023965,
+   "components_kn": {
+    "back_tension": 10,
+    "submerged_weight": 22999.999999999996,
+    "straight_friction": 1.224646799147353e-12,
+    "bend_friction": 871.0162850239703
+   },
+   "max_bend_contact_kn_m": 12.936720950079899,
+   "rise_m": 1150,
+   "path_length_m": 1157.0796326794898,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": true,
+     "contact_switch_inclinations_deg": [
+      73.74163022466408
+     ]
+    }
+   ],
+   "warnings": [
+    "Check the unit of friction_coefficient. It is read in (no unit), and the value, read as 1 (no unit), is above the ordinary range of 0.03 to 0.8 (no unit) (lubricated or plastic liners give about 0.05 and dry or corroded steel about 0.6). A coefficient in percent must be divided by 100.",
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 45.0,
+    "bend_radius_m": 10.0,
+    "mu": 0.0,
+    "w_kn_m": 1.0,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 10.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 10.0,
+      "start_inclination_deg": 45.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 50.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 57.853981633974485,
+      "submerged_weight_kn_m": 1.0
+     }
+    ],
+    "friction_coefficient": 0.0,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 10.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 67.07106781186548,
+   "components_kn": {
+    "back_tension": 10,
+    "submerged_weight": 57.071067811865476,
+    "straight_friction": 0,
+    "bend_friction": 8.881784197001252e-16
+   },
+   "max_bend_contact_kn_m": 1.7071067811865475,
+   "rise_m": 57.071067811865476,
+   "path_length_m": 57.853981633974485,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": false,
+     "contact_switch_inclinations_deg": []
+    }
+   ],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict.",
+    "friction_coefficient is 0, so the pull force holds no friction. It is a lower bound."
+   ]
+  },
+  {
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 60.0,
+    "bend_radius_m": 30.0,
+    "mu": 2.0,
+    "w_kn_m": 0.0,
+    "tube_length_m": 1.0,
+    "back_tension_kn": 1000.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 30.0,
+      "start_inclination_deg": 30.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 1.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 32.415926535897924,
+      "submerged_weight_kn_m": 0.0
+     }
+    ],
+    "friction_coefficient": 2.0,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 1000.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 8120.527396669779,
+   "components_kn": {
+    "back_tension": 1000,
+    "submerged_weight": 0,
+    "straight_friction": 0,
+    "bend_friction": 7120.527396669779
+   },
+   "max_bend_contact_kn_m": 270.6842465556593,
+   "rise_m": 26.980762113533146,
+   "path_length_m": 32.41592653589794,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": false,
+     "contact_switch_inclinations_deg": []
+    }
+   ],
+   "warnings": [
+    "Check the unit of friction_coefficient. It is read in (no unit), and the value, read as 2 (no unit), is above the ordinary range of 0.03 to 0.8 (no unit) (lubricated or plastic liners give about 0.05 and dry or corroded steel about 0.6). A coefficient in percent must be divided by 100.",
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 5.0,
+    "bend_radius_m": 1.0,
+    "mu": 0.05,
+    "w_kn_m": 0.1,
+    "tube_length_m": 1.0,
+    "back_tension_kn": 10000.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 1.0,
+      "start_inclination_deg": 85.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 1.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 1.0872664625997164,
+      "submerged_weight_kn_m": 0.1
+     }
+    ],
+    "friction_coefficient": 0.05,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 10000.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 10043.837278369576,
+   "components_kn": {
+    "back_tension": 10000,
+    "submerged_weight": 0.10871557427476582,
+    "straight_friction": 3.0616169978683835e-19,
+    "bend_friction": 43.72856279530074
+   },
+   "max_bend_contact_kn_m": 10043.737278369576,
+   "rise_m": 1.0871557427476581,
+   "path_length_m": 1.0872664625997164,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": false,
+     "contact_switch_inclinations_deg": []
+    }
+   ],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "jtube",
+   "inputs": {
+    "bend_angle_deg": 1.0,
+    "bend_radius_m": 30.0,
+    "mu": 0.1,
+    "w_kn_m": 0.01,
+    "tube_length_m": 1000.0,
+    "back_tension_kn": 0.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 30.0,
+      "start_inclination_deg": 89.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 1000.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 1000.5235987755983,
+      "submerged_weight_kn_m": 0.01
+     }
+    ],
+    "friction_coefficient": 0.1,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 0.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 10.005240292319606,
+   "components_kn": {
+    "back_tension": 0,
+    "submerged_weight": 10.005235721931186,
+    "straight_friction": 6.123233995736766e-17,
+    "bend_friction": 4.5703884201291414e-06
+   },
+   "max_bend_contact_kn_m": 0.0001746764106535057,
+   "rise_m": 1000.5235721931185,
+   "path_length_m": 1000.5235987755983,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": true,
+     "contact_switch_inclinations_deg": [
+      89.49980098995032
+     ]
+    }
+   ],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict.",
+    "back_tension_kn is 0. Any tension at the bellmouth is multiplied by the friction in the bends, so the pull force is a lower bound."
+   ]
+  },
+  {
+   "table": "jtube_buoyant",
+   "inputs": {
+    "bend_angle_deg": 60.0,
+    "bend_radius_m": 10.0,
+    "mu": 0.5,
+    "w_kn_m": -0.1,
+    "tube_length_m": 50.0,
+    "back_tension_kn": 10.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 10.0,
+      "start_inclination_deg": 30.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 50.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 60.47197551196598,
+      "submerged_weight_kn_m": -0.1
+     }
+    ],
+    "friction_coefficient": 0.5,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 10.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 11.12852300464332,
+   "components_kn": {
+    "back_tension": 10,
+    "submerged_weight": -5.866025403784438,
+    "straight_friction": 1.5308084989341916e-16,
+    "bend_friction": 6.994548408427758
+   },
+   "max_bend_contact_kn_m": 1.612852300464332,
+   "rise_m": 58.66025403784438,
+   "path_length_m": 60.47197551196598,
+   "bend_contact": [
+    {
+     "intrados_contact": true,
+     "extrados_contact": false,
+     "contact_switch_inclinations_deg": []
+    }
+   ],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "jtube_buoyant",
+   "inputs": {
+    "bend_angle_deg": 90.0,
+    "bend_radius_m": 3.0,
+    "mu": 0.1,
+    "w_kn_m": -1.0,
+    "tube_length_m": 200.0,
+    "back_tension_kn": 10.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "bend",
+      "radius_m": 3.0,
+      "start_inclination_deg": 0.0,
+      "end_inclination_deg": 90.0
+     },
+     {
+      "kind": "straight",
+      "length_m": 200.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 204.7123889803847,
+      "submerged_weight_kn_m": -1.0
+     }
+    ],
+    "friction_coefficient": 0.1,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 10.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": "Input refused. path.1: the line would have to carry compression there. It is modelled as a string, which carries tension only. Increase back_tension_kn, or check the inclinations and submerged weights of the path and line. Received: back_tension_kn 10 kN."
+  },
+  {
+   "table": "itube",
+   "inputs": {
+    "inclination_deg": 60.0,
+    "mu": 0.25,
+    "w_kn_m": 1.0,
+    "tube_length_m": 200.0,
+    "back_tension_kn": 100.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "straight",
+      "length_m": 200.0,
+      "inclination_deg": 60.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 200.0,
+      "submerged_weight_kn_m": 1.0
+     }
+    ],
+    "friction_coefficient": 0.25,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 100.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 298.2050807568877,
+   "components_kn": {
+    "back_tension": 100,
+    "submerged_weight": 173.20508075688772,
+    "straight_friction": 25.000000000000007,
+    "bend_friction": 0
+   },
+   "max_bend_contact_kn_m": null,
+   "rise_m": 173.20508075688772,
+   "path_length_m": 200,
+   "bend_contact": [],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "itube",
+   "inputs": {
+    "inclination_deg": 90.0,
+    "mu": 0.5,
+    "w_kn_m": 5.0,
+    "tube_length_m": 1000.0,
+    "back_tension_kn": 1000.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "straight",
+      "length_m": 1000.0,
+      "inclination_deg": 90.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 1000.0,
+      "submerged_weight_kn_m": 5.0
+     }
+    ],
+    "friction_coefficient": 0.5,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 1000.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 6000,
+   "components_kn": {
+    "back_tension": 1000,
+    "submerged_weight": 5000,
+    "straight_friction": 1.5308084989341916e-13,
+    "bend_friction": 0
+   },
+   "max_bend_contact_kn_m": null,
+   "rise_m": 1000,
+   "path_length_m": 1000,
+   "bend_contact": [],
+   "warnings": [
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict."
+   ]
+  },
+  {
+   "table": "itube",
+   "inputs": {
+    "inclination_deg": 0.0,
+    "mu": 1.0,
+    "w_kn_m": 20.0,
+    "tube_length_m": 10.0,
+    "back_tension_kn": 0.0
+   },
+   "tool_args": {
+    "path": [
+     {
+      "kind": "straight",
+      "length_m": 10.0,
+      "inclination_deg": 0.0
+     }
+    ],
+    "line": [
+     {
+      "name": "line",
+      "length_m": 10.0,
+      "submerged_weight_kn_m": 20.0
+     }
+    ],
+    "friction_coefficient": 1.0,
+    "friction_basis": "lookup table node, not a design value",
+    "back_tension_kn": 0.0,
+    "back_tension_basis": "lookup table node, not a design value",
+    "radial_clearance_m": 0.0,
+    "radial_clearance_basis": "lookup table node, not a design value"
+   },
+   "refused": null,
+   "top_tension_kn": 200,
+   "components_kn": {
+    "back_tension": 0,
+    "submerged_weight": 0,
+    "straight_friction": 200,
+    "bend_friction": 0
+   },
+   "max_bend_contact_kn_m": null,
+   "rise_m": 0,
+   "path_length_m": 10,
+   "bend_contact": [],
+   "warnings": [
+    "Check the unit of friction_coefficient. It is read in (no unit), and the value, read as 1 (no unit), is above the ordinary range of 0.03 to 0.8 (no unit) (lubricated or plastic liners give about 0.05 and dry or corroded steel about 0.6). A coefficient in percent must be divided by 100.",
+    "NOT EVALUATED: no line section with diameters and EI lies in a bend, so there is no bending stress and no verdict.",
+    "back_tension_kn is 0. Any tension at the bellmouth is multiplied by the friction in the bends, so the pull force is a lower bound."
+   ]
+  }
+ ]
+}

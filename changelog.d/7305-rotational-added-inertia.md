@@ -1,0 +1,1 @@
+- `lift_structure_cases.assembly_rotational_added_moment` gives the rotational added inertia moment of the lumped parts, -Ca^r PW I_ref omega' (Orcina lumped-buoy theory, diagonal values); `assembly_lumped_hydrodynamics` now returns each part's and the total `rotational_added_inertia_tensor_kg_m2` and refuses a `~` reference inertia (#7305).

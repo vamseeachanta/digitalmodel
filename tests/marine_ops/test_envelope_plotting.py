@@ -241,3 +241,14 @@ def test_rendering_error_closes_figure(
 
     assert caught.value is error
     assert set(plt.get_fignums()) == existing
+
+
+@pytest.mark.parametrize("name", ["envelope", "envelope.", ".png"])
+def test_path_without_format_extension_is_refused(pyplot, envelopes, tmp_path, name):
+    """#6919 after-merge read: savefig wrote '<name>.png' and the old
+    function returned '<name>', a file that did not exist."""
+    plt, existing = pyplot
+    with pytest.raises(ValueError, match="figure format extension"):
+        plot_envelopes(envelopes, tmp_path / name)
+    assert list(tmp_path.iterdir()) == []
+    assert set(plt.get_fignums()) == existing

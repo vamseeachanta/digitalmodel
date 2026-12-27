@@ -1,0 +1,1 @@
+- mudmat V-H-M: optional skirt side resistance in sliding (API RP 2GEO form as in groundhog 0.15.0) (#7319)

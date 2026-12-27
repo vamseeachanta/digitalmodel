@@ -64,6 +64,26 @@ def test_missing_extra_or_falsely_sourced_strength_inputs_are_rejected():
         module.allowable_inventory(settings, forged)
 
 
+def test_s11_report_and_demo_cite_the_implementation(tmp_path):
+    from digitalmodel.naval_architecture.hull_girder_strength import S11_EDITION
+
+    builder().build(tmp_path)
+    html = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert f"{S11_EDITION} S11.2.2.1-S11.2.2.2" in html
+    assert "catalogue edition differs" not in html
+    results = json.loads((tmp_path / "results.json").read_text())
+    stress = next(row for row in results["allowables"] if row["key"] == "permissible_stress")
+    citation = stress["citation"]
+    assert citation["implementation_edition"] == citation["edition"] == "Rev.10, December 2020"
+    assert citation["clause"] == "S11.3.1.1"
+    assert stress["label"] == "not established"
+    demo = (DEMO / "input.yml").read_text(encoding="utf-8")
+    for text in (html, demo, (DEMO / "screening_input.yml").read_text()):
+        assert "Rev.7" not in text
+        assert "S11.2.2.1-S11.2.2.2" in text
+    assert "Figs. 2-4" in demo
+
+
 def test_unsourced_strength_cannot_produce_a_strength_acceptance(tmp_path):
     module = builder()
     module.build(tmp_path)

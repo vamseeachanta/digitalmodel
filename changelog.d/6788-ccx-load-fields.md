@@ -1,0 +1,1 @@
+- CalculiX decks write *CLOAD, *DLOAD and *BOUNDARY values in at most 20 characters, so a pure-moment pedestal load solves; the pedestal far-field check reports the circumferential harmonics of the node deviation (#6788).

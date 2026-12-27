@@ -89,7 +89,19 @@ against the supplied illustrative criterion:
 {
   "allowable_reeling_strain": 0.02,
   "applied_defaults": {
-    "pipe.poissons_ratio": 0.3
+    "pipe.poissons_ratio": 0.3,
+    "units.angle": "degree",
+    "units.density": "kg/m**3",
+    "units.force": "kN",
+    "units.length": "m",
+    "units.stress": "Pa"
+  },
+  "input_units": {
+    "angle": "degree",
+    "density": "kg/m**3",
+    "force": "kN",
+    "length": "m",
+    "stress": "Pa"
   },
   "method": "Reel-Lay",
   "min_stinger_radius_m": 50.0,
@@ -120,7 +132,7 @@ The issued manifest is read back without modifying its fields:
   },
   "output": {
     "file": "screening.json",
-    "sha256": "10da38fe5c1ed88f847e2c587e22cecaa2b5bb972050e8981d77b5190c8efc97"
+    "sha256": "d560cb0dff509ebdce36cd534257677960c27aa7ec3bea6c36dc24c722ead87f"
   },
   "schema_version": 1,
   "tool_revision": "NOT_EVALUATED"

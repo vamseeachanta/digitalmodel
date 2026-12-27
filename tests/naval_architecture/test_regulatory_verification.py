@@ -64,13 +64,14 @@ def test_allowable_fluid_kg_by_draft():
             wind_pressure_t_m2=pressure,
             windage_area_m2=length * (profile_top - draft),
             windage_lever_m=(profile_top + draft) / 2 - draft / 2,
-            max_heel_deg=min(14, math.degrees(math.atan(freeboard / beam))),
+            max_heel_deg=14.0,
             citation=Citation("46 CFR", "2025", "170.170(a)(1)"),
         )
         sines = [math.sin(math.radians(angle)) for angle in heels]
         kn = [row.km_m * s + 0.8 * s**3 for s in sines]
         limits = max_kg_screening(
-            heels, kn, row.km_m, row.displacement_t, weather=weather, tolerance_m=1e-8
+            heels, kn, row.km_m, row.displacement_t, weather=weather, tolerance_m=1e-8,
+            half_freeboard_immersion_deg=math.degrees(math.atan(freeboard / beam)),
         )
         governing = governing_kg_limit(limits)
         assert governing.key == "cfr_170_170_weather_gm"

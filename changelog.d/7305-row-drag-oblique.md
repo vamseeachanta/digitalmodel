@@ -1,0 +1,1 @@
+- `drag_force_n` of the lift structure catalogue uses the OrcaFlex theory-page drag forms for oblique flow: the whole speed on a lumped row, and cross-flow on a spar row (part of #7305).

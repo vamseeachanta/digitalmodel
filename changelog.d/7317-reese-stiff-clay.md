@@ -1,0 +1,1 @@
+- Reese et al. (1975) stiff clay below the water surface, static p-y (FHWA-SA-91-048 Eqs. 3.14-3.22), as a lateral pile method; the cyclic curve is not established (part of #7317).

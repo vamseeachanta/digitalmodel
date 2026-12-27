@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "c5c34f2be21df23abdeff546dc5296f5199f99b5bb89bc063a698067c054903f",
+    "changes.json": "99bbabbabb88e60ae949b9b4e9fb50d786da6d884dcbb715e6050d2db1aba448",
+    "index.html": "83c5617e6c8dd06f432387fd7e64173c5a1967a28b40701e94bc6d78a77a58ef",
+    "results.json": "45313567a06d3338dcbae29ad240299e437c2eff16339abe7bbd48577f593fb1"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "data/bha_database/examples.yml": "25acda962acf4f7f6017205612c1a14584f0c54fd631fd8716f6aab58b53908c",
+    "data/bha_database/manifest.yaml": "39372cb1f6f05d52f3aae02f7e91a76eb0fdf9adef406fdecca6aa046f1d0a47",
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_bha_database_module_report.py": "ce91bf358e1b4a494d5b1fbcd8a53017f1c9295b4c191064c49c2a8f8e20c632",
+    "src/digitalmodel/bha_database/__init__.py": "f97c70ed7a3ceb300468d6d51610b8ecac3f0d33cb2fc445d7c1db03db69171c",
+    "src/digitalmodel/bha_database/__main__.py": "399d05ef75a9d9b9deab8fc586626c763723992db68a7f20613f7f79b234859a",
+    "src/digitalmodel/bha_database/calcs.py": "e9adaeb63ba4c4fc8de656ea2462018d3022fee44abf1be96f2f89de7c53bf59",
+    "src/digitalmodel/bha_database/checks.py": "2a633daa0e17b88c1397a187e98933cbbe781639f585ee9e9952516ae668f7c9",
+    "src/digitalmodel/bha_database/iso_table14.py": "afe078744eee2b07ad2a7b1adadfc6d2db498c36a0eb0580386564f1ca508f30",
+    "src/digitalmodel/bha_database/loader.py": "f573937f9ba273b10173de4069720dd684b4b8e4045053b45fdfc4ef7fe53050",
+    "src/digitalmodel/bha_database/schema.py": "0f860173e3466253df458198d4274c97998228ed477cf8d05be459adcb0b1d6c",
+    "tests/bha_database/test_wob_weight_scope.py": "9ef623831f4226ddc59a702b1f24e1c53f2e44eb955039a81456e93b938eb012",
+    "tests/reporting/test_bha_database_module_report.py": "23a59a90839837f6b6503777d911a10426bb5aca2ca56bd4a0c88246fb68ef12"
+  }
+}

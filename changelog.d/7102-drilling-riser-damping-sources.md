@@ -1,0 +1,1 @@
+- The drilling_riser report marks the publication status of the F19 and F31 sources and the link to the ISOPE 2012 test as assumptions. The six damping ratios remain unverified (#7102).

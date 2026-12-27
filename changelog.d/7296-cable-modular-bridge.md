@@ -1,0 +1,1 @@
+- Dynamic power cable cases: `cable_cases.to_modular_spec` writes a free-hanging cable case as a modular-generator spec that carries the source mass in seawater (part of #7296).

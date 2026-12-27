@@ -6,12 +6,14 @@ import math
 from decimal import Decimal
 from fractions import Fraction
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.ffs_acceptance_curves import (
     _pipe_safe_pressure,
     general_metal_loss_curves,
     pipe_acceptance_curve,
+    pipe_pressure_wall_screen,
     plate_acceptance_curve,
 )
 from digitalmodel.asset_integrity.ffs_lookup import barlow_maop_psi
@@ -226,3 +228,85 @@ def test_general_curves_numpy_scalar_walls_keep_finite_life(kwargs):
         general_metal_loss_curves(12.0, t, "X52", t_min,
                                   current_t_in=kwargs["current_t_in"],
                                   corrosion_rates_in_yr=[1e-309])
+
+
+def test_b31g_limit_stays_on_passing_side_of_long_flaw_step():
+    curve = pipe_acceptance_curve(24, .5, "X52", "b31g", maop_psi=1200, depth_fracs=[.4])
+    length, = curve["max_acceptable_length_in"]
+    # L²/(Dt) > 20 switches to 2*1.1*52000*.5*.6/(24*1.39) = 1028.78 psi.
+    assert length == pytest.approx(math.sqrt(240), abs=1e-12)
+    assert length**2 / 12 <= 20
+    assert _pipe_safe_pressure("b31g", 24, .5, .2, length, "X52") == pytest.approx(1344.340901)
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(method=None), dict(grade="X50"), dict(depth_fracs=True),
+    dict(maop_psi="1"), dict(maop_psi=np.bool_(True)),
+])
+def test_pipe_curve_rejects_invalid_inputs(kwargs):
+    with pytest.raises(ValueError):
+        pipe_acceptance_curve(24, .5, **({"grade": "X52"} | kwargs))
+
+
+def test_pipe_depth_sweep_survives_validation():
+    curve = pipe_acceptance_curve(24, .5, "X52", depth_fracs=iter([.4]))
+    assert curve["depth_in"] == [.2]
+
+
+@pytest.mark.parametrize("length", [True, None, "1"])
+def test_rstreng_screen_requires_numeric_length(length):
+    with pytest.raises(ValueError, match="axial_length_in"):
+        pipe_pressure_wall_screen(20, .5, "X52", "rstreng", axial_length_in=length,
+                                  pressure_psi=1700, safety_factor=1.39)
+
+
+@pytest.mark.parametrize("values", [[], False])
+def test_plate_curve_does_not_invent_stress_cases(values):
+    with pytest.raises(ValueError, match="sigma_x_values"):
+        plate_acceptance_curve("AH36", 2400, 800, 16, sigma_x_values=values)
+
+
+def test_plate_curve_requires_known_grade():
+    with pytest.raises(ValueError, match="grade"):
+        plate_acceptance_curve("X52", 2400, 800, 16)
+
+
+def test_plate_loss_limit_leaves_a_ligament_at_zero_stress():
+    curve = plate_acceptance_curve("AH36", 2400, 800, 16, sigma_x_values=[0])
+    # The solver retains 1e-6 of the thickness at the perforation limit.
+    assert curve["max_acceptable_loss_mm"][0] == pytest.approx(16 * (1 - 1e-6), abs=1e-10)
+    assert curve["max_acceptable_loss_pct"][0] == pytest.approx(99.9999, abs=1e-10)
+
+
+def test_rerating_uses_measured_wall_before_future_loss():
+    curve = general_metal_loss_curves(20, .5, "X52", .2, current_t_in=.3,
+                                     fca_values_in=[0, .1, .3])
+    # Barlow pressure = 2 * 52000 * .72 * (.3 - FCA) / 20 psi.
+    assert curve["mawp_psi"] == pytest.approx([1123.2, 748.8, 0])
+
+
+@pytest.mark.parametrize("kwargs", [dict(D=1), dict(current_t_in=12), dict(t_min_in=10),
+                                    dict(design_factor=72)])
+def test_rerating_rejects_impossible_bore_or_factor(kwargs):
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(**(dict(D=20, t=.5, grade="X52", t_min_in=.2) | kwargs))
+
+
+def test_short_remaining_life_is_not_rounded_up_to_tenths():
+    curve = general_metal_loss_curves(20, .5, "X52", .2, current_t_in=.203,
+                                     corrosion_rates_in_yr=[.05])
+    assert curve["remaining_life_yr"] == pytest.approx([.003 / .05])
+
+
+@pytest.mark.parametrize("field", ["D", "t", "pressure_psi", "safety_factor", "max_depth_fraction"])
+def test_wall_screen_refuses_missing_scalars(field):
+    inputs = dict(D=20, t=.5, grade="X52", method="rstreng", axial_length_in=10,
+                  pressure_psi=1700, safety_factor=1.39)
+    with pytest.raises(ValueError, match=field):
+        pipe_pressure_wall_screen(**{**inputs, field: None})
+
+
+@pytest.mark.parametrize("field", ["fca_values_in", "corrosion_rates_in_yr"])
+def test_general_loss_requires_a_sweep_for_supplied_values(field):
+    with pytest.raises(ValueError, match=field):
+        general_metal_loss_curves(20, .5, "X52", .2, **{field: False})

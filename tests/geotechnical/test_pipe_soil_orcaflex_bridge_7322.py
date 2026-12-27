@@ -1,0 +1,94 @@
+"""Neutral pipe-soil case to a modular-generator ``environment.seabed`` (#7322).
+
+The generator's seabed is elastic: normal and shear stiffness in kN/m/m2 and an
+optional pipeline lateral friction coefficient. The neutral case carries soil
+strength and weight, not stiffness, and the stiffness and friction methods of
+DNV-RP-F114 are not established in this repository. The bridge therefore takes
+the stiffness (and any friction coefficient) from the caller with a named
+source, validates it with the generator schema and keeps the case's gaps.
+
+Spot values: the GoM clay case carries su at the mudline 3830.42 Pa
+(S03 Fig. 3, 80 psf; pinned in test_pipe_soil_inputs.py). The stiffness
+values below are illustrative caller inputs, not design values.
+"""
+
+import pytest
+
+from digitalmodel.geotechnical.pipe_soil_inputs import (
+    PipeSoilInputError,
+    pipe_soil_case_matrix,
+    seabed_spec_from_case,
+)
+from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import Seabed
+
+STIFFNESS_SOURCE = "caller input for the worked example, not a design value"
+
+
+def case(seabed="gom_generic_nc_clay"):
+    pipes = [{"id": "od324", "outer_diameter_m": 0.32385,
+              "submerged_weight_n_per_m": {"empty": 500.0}}]
+    return pipe_soil_case_matrix(pipes, seabed_ids=[seabed], load_cases=("empty",))[0]
+
+
+def test_seabed_validates_against_the_generator_schema():
+    out = seabed_spec_from_case(case(), normal_stiffness_kn_per_m_per_m2=100.0,
+                                shear_stiffness_kn_per_m_per_m2=50.0,
+                                stiffness_source=STIFFNESS_SOURCE)
+    assert out["seabed"] == {"slope": 0.0,
+                             "stiffness": {"normal": 100.0, "shear": 50.0},
+                             "friction_coefficient": None}
+    assert Seabed(**out["seabed"]).stiffness.normal == 100.0
+    assert out["case_id"] == "od324-gom_generic_nc_clay-empty"
+
+
+def test_soil_values_and_gaps_travel_with_the_seabed():
+    out = seabed_spec_from_case(case(), normal_stiffness_kn_per_m_per_m2=100.0,
+                                shear_stiffness_kn_per_m_per_m2=50.0,
+                                stiffness_source=STIFFNESS_SOURCE)
+    soil = out["provenance"]["soil"]
+    assert soil["values"]["su_mudline_pa"]["value"] == pytest.approx(3830.42, rel=1e-5)
+    assert soil["values"]["su_mudline_pa"]["locator"] == "Fig. 3"
+    assert out["provenance"]["stiffness"]["source"] == STIFFNESS_SOURCE
+    # Friction not given: the generator keeps its line-type default (0.5),
+    # and the lateral friction method stays a gap.
+    assert out["provenance"]["friction_coefficient"]["value"] == "not established"
+    assert out["status"] == "incomplete"
+    assert {"lateral_friction", "touchdown_stiffness"} <= set(out["gaps"])
+
+
+def test_friction_coefficient_needs_a_source():
+    with pytest.raises(PipeSoilInputError, match="friction_source"):
+        seabed_spec_from_case(case(), normal_stiffness_kn_per_m_per_m2=100.0,
+                              shear_stiffness_kn_per_m_per_m2=50.0,
+                              stiffness_source=STIFFNESS_SOURCE,
+                              friction_coefficient=0.3)
+    out = seabed_spec_from_case(case(), normal_stiffness_kn_per_m_per_m2=100.0,
+                                shear_stiffness_kn_per_m_per_m2=50.0,
+                                stiffness_source=STIFFNESS_SOURCE,
+                                friction_coefficient=0.3, friction_source="caller input")
+    assert out["seabed"]["friction_coefficient"] == 0.3
+    assert out["provenance"]["friction_coefficient"] == {"value": 0.3, "source": "caller input"}
+
+
+@pytest.mark.parametrize("kwargs, match", [
+    ({"normal_stiffness_kn_per_m_per_m2": 0.0}, "normal_stiffness"),
+    ({"normal_stiffness_kn_per_m_per_m2": float("nan")}, "normal_stiffness"),
+    ({"shear_stiffness_kn_per_m_per_m2": -1.0}, "shear_stiffness"),
+    ({"normal_stiffness_kn_per_m_per_m2": True}, "normal_stiffness"),
+    ({"stiffness_source": ""}, "stiffness_source"),
+    ({"slope_deg": 95.0}, "slope_deg"),
+    ({"friction_coefficient": 2.0, "friction_source": "x"}, "friction_coefficient"),
+])
+def test_unusable_inputs_are_refused(kwargs, match):
+    base = dict(normal_stiffness_kn_per_m_per_m2=100.0,
+                shear_stiffness_kn_per_m_per_m2=50.0, stiffness_source=STIFFNESS_SOURCE)
+    base.update(kwargs)
+    with pytest.raises(PipeSoilInputError, match=match):
+        seabed_spec_from_case(case(), **base)
+
+
+def test_a_case_from_elsewhere_is_refused():
+    with pytest.raises(PipeSoilInputError, match="pipe_soil_case_matrix"):
+        seabed_spec_from_case({"case_id": "x"}, normal_stiffness_kn_per_m_per_m2=100.0,
+                              shear_stiffness_kn_per_m_per_m2=50.0,
+                              stiffness_source=STIFFNESS_SOURCE)

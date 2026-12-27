@@ -205,9 +205,7 @@ class SumProfile(CurrentProfile):
 
     def _integrals(self, s1: float, s2: float) -> tuple[float, float]:
         breaks = {s1, s2}
-        for c in self.components:
-            if isinstance(c, TabulatedProfile):
-                breaks.update(z for z in c.depths if s1 < z < s2)
+        breaks.update(z for z in _breakpoints(self) if s1 < z < s2)
         nodes = sorted(breaks)
         x, w = np.polynomial.legendre.leggauss(64)
         i0 = i1 = 0.0
@@ -220,3 +218,12 @@ class SumProfile(CurrentProfile):
                 i0 += 0.5 * (hi - lo) * float(np.sum(w * v2))
                 i1 += 0.5 * (hi - lo) * float(np.sum(w * s * v2))
         return i0, i1
+
+
+def _breakpoints(profile: CurrentProfile) -> set[float]:
+    """Kink depths of a profile, through nested sums (#7986 F1)."""
+    if isinstance(profile, TabulatedProfile):
+        return set(profile.depths)
+    if isinstance(profile, SumProfile):
+        return set().union(*(_breakpoints(c) for c in profile.components))
+    return set()

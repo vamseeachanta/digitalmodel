@@ -163,3 +163,20 @@ def test_router_refuses_target_line_missing_from_model() -> None:
     group["target_pretension"]["tensions"]["Line9"] = 500.0
     with pytest.raises(ValueError, match="Line9"):
         router(cfg)
+
+
+def test_router_reports_a_line_without_final_tension_as_not_converged(monkeypatch) -> None:
+    """#8173: line_converged refuses NaN; the router passes NaN for a missing line."""
+    from digitalmodel.solvers.orcaflex.mooring_tension_iteration import workflow
+
+    original = workflow.MooringTensionIterator.iterate_to_targets
+
+    def drop_final(self):
+        result = original(self)
+        result.final_tensions.clear()
+        return result
+
+    monkeypatch.setattr(workflow.MooringTensionIterator, "iterate_to_targets", drop_final)
+    line = router(_cfg())["mooring_tension_iteration"]["result"]["lines"][0]
+    assert math.isnan(line["final_tension_kN"])
+    assert line["converged"] is False

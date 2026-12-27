@@ -1,0 +1,1 @@
+- Accept scientific notation in voyage inputs and size each sea leg at its own speed. Reject atmospheric methanol storage at or above its boiling point. Correct flaw growth seeds, extreme event selection and lift appraisal reports. Reject invalid diffraction evidence and padeye geometry, and preserve earlier voyage CSVs on a failed rerun.

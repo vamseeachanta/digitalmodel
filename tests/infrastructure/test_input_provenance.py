@@ -15,11 +15,13 @@ import pytest
 from digitalmodel.infrastructure.input_provenance import (
     bounded_leaves,
     check_closed_fields,
+    check_module_closure,
     check_stable_closure,
     descendant_closure,
     load_bounded_json,
     load_bounded_yaml,
     verify_payload_inventory,
+    verify_retained_package,
 )
 
 
@@ -546,3 +548,176 @@ def test_reused_pid_with_new_parent_refuses():
 def test_stability_needs_a_list_of_two_or_more_samples(samples):
     with pytest.raises(ValueError, match="samples"):
         check_stable_closure(samples, seeds={10})
+
+
+# Retained replay package: two committed sources, a derived case and the
+# check receipt the replay generates. The derived case emits references to
+# both source IDs and to the receipt ID; all four must resolve in the package.
+SOURCES = {"src-a": b"alpha\n", "src-b": b"beta\n"}
+PACKAGE = SOURCES | {"case": b"derived", "receipt-1": b"{}"}
+SOURCE_PINS = {key: hashlib.sha256(raw).hexdigest()
+               for key, raw in SOURCES.items()}
+EMITTED = ["src-a", "src-b", "receipt-1"]
+
+
+def test_retained_package_with_resolving_references_verifies():
+    """Two pinned sources retained, three distinct emitted references."""
+    assert verify_retained_package(dict(PACKAGE), dict(SOURCE_PINS),
+                                   list(EMITTED)) == {
+        "integrity": "VERIFIED", "retention": "VERIFIED",
+        "references": "VERIFIED", "source_count": 2, "reference_count": 3,
+        "reproducibility": "NOT_EVALUATED", "source_rights": "NOT_EVALUATED",
+        "engineering_qualification": "NOT_EVALUATED"}
+
+
+def test_pin_without_retained_bytes_refuses_as_not_retained():
+    """A pin alone prevents substitution but keeps no evidence (first or last)."""
+    for missing in ("src-a", "src-b"):
+        package = {k: v for k, v in PACKAGE.items() if k != missing}
+        with pytest.raises(ValueError, match="not retained"):
+            verify_retained_package(package, SOURCE_PINS, ["case"])
+
+
+def test_retained_byte_drift_refuses_as_digest_mismatch():
+    with pytest.raises(ValueError, match="digest mismatch"):
+        verify_retained_package(PACKAGE | {"src-b": b"beta"}, SOURCE_PINS,
+                                EMITTED)
+
+
+@pytest.mark.parametrize("emitted", [["receipt-2"], ["src-a", "src-c"],
+                                     ("case", "receipt-1", "")])
+def test_unresolved_emitted_reference_refuses(emitted):
+    """An unresolved receipt ID, source ID or empty ID (last element)."""
+    with pytest.raises(ValueError, match="Unresolved"):
+        verify_retained_package(PACKAGE, SOURCE_PINS, emitted)
+
+
+def test_repeated_reference_counts_once_and_empty_list_is_admitted():
+    receipt = verify_retained_package(PACKAGE, SOURCE_PINS,
+                                      ["src-a", "src-a"])
+    assert receipt["reference_count"] == 1
+    assert verify_retained_package(PACKAGE, SOURCE_PINS, [])[
+        "reference_count"] == 0
+
+
+@pytest.mark.parametrize("bad", [
+    True, np.bool_(True), None, float("nan"), np.int32(1), complex(1, 0),
+    bytearray(b"alpha\n"), memoryview(b"alpha\n"), "alpha\n"])
+def test_non_bytes_retained_payload_refuses(bad):
+    with pytest.raises(ValueError, match="bytes"):
+        verify_retained_package(PACKAGE | {"src-a": bad}, SOURCE_PINS, [])
+
+
+@pytest.mark.parametrize("pin", [
+    None, True, "A" * 64, SOURCE_PINS["src-a"].upper(),
+    SOURCE_PINS["src-a"][:-1], SOURCE_PINS["src-a"] + "0", np.str_("0" * 64)])
+def test_malformed_pin_refuses(pin):
+    with pytest.raises(ValueError, match="pin"):
+        verify_retained_package(PACKAGE, SOURCE_PINS | {"src-a": pin}, [])
+
+
+@pytest.mark.parametrize("key", [np.str_("src-z"), 1, None, True, "", "  "])
+def test_invalid_ids_refuse_in_package_pins_and_references(key):
+    with pytest.raises(ValueError, match="ID"):
+        verify_retained_package(PACKAGE | {key: b"x"}, SOURCE_PINS, [])
+    with pytest.raises(ValueError, match="ID"):
+        verify_retained_package(PACKAGE, SOURCE_PINS | {key: "0" * 64}, [])
+    with pytest.raises(ValueError, match="ID|Unresolved"):
+        verify_retained_package(PACKAGE, SOURCE_PINS, ["src-a", key])
+
+
+@pytest.mark.parametrize("args", [
+    ({}, SOURCE_PINS, []), (PACKAGE, {}, []), (list(PACKAGE), SOURCE_PINS, []),
+    (PACKAGE, None, []), (PACKAGE, SOURCE_PINS, "src-a"),
+    (PACKAGE, SOURCE_PINS, None), (PACKAGE, SOURCE_PINS, {"src-a"})])
+def test_container_types_and_empty_inventories_refuse(args):
+    with pytest.raises(ValueError):
+        verify_retained_package(*args)
+
+
+# Runtime module inventories: parent packages and executable entrypoints.
+# Every expected count below is enumerated by hand from the literal sets.
+
+_MODULES = frozenset({"solver", "solver.io", "solver.io.yaml_in", "solver.run"})
+
+
+def test_inventory_with_parents_and_entrypoints_closes():
+    """Four modules; entrypoints 'solver.run:main' and 'solver.io' = 2."""
+    assert check_module_closure(
+        _MODULES, entrypoints={"solver.run:main", "solver.io"}) == {
+        "parent_modules": "CLOSED", "entrypoints": "RESOLVED",
+        "module_count": 4, "entrypoint_count": 2,
+        "attributes": "NOT_EVALUATED", "module_origins": "NOT_EVALUATED",
+        "bytecode_identity": "NOT_EVALUATED"}
+
+
+@pytest.mark.parametrize("missing", ["solver", "solver.io"])
+def test_omitted_parent_module_refuses(missing):
+    with pytest.raises(ValueError, match=f"Parent module not inventoried: {missing}$"):
+        check_module_closure(_MODULES - {missing}, entrypoints={"solver.run:main"})
+
+
+@pytest.mark.parametrize("entry", ["solver.cli:main", "solver.cli", "other",
+                                   "solver.run.main:go"])
+def test_entrypoint_outside_inventory_refuses(entry):
+    with pytest.raises(ValueError, match="Entrypoint module not inventoried"):
+        check_module_closure(_MODULES, entrypoints={entry})
+
+
+def test_single_top_level_module_with_dotted_attribute_closes():
+    """First and last element of a one-module inventory are the same module."""
+    receipt = check_module_closure({"tool"}, entrypoints={"tool:App.main"})
+    assert receipt["module_count"] == 1 and receipt["entrypoint_count"] == 1
+
+
+@pytest.mark.parametrize("bad", [
+    "", " ", "solver.", ".solver", "solver..io", "solver io", "1solver",
+    "solver-io", "solver:", ":main", "solver:main:x", "solver:main.",
+    "solver.run:1x", "solver\n", "\u00b2",
+])
+def test_malformed_names_refuse_as_entrypoints(bad):
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES, entrypoints={bad})
+
+
+@pytest.mark.parametrize("bad", ["", "solver.", "a b", "solver:main", "1x"])
+def test_malformed_module_names_refuse(bad):
+    with pytest.raises(ValueError, match="Invalid module name"):
+        check_module_closure(_MODULES | {bad}, entrypoints={"solver.run:main"})
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.int32(1), 1.0,
+                                 float("nan"), None, 1j, b"solver"])
+def test_non_text_names_refuse_in_both_roles(bad):
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES | {bad}, entrypoints={"solver.run:main"})
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES, entrypoints={bad})
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"modules": ["solver"], "entrypoints": {"solver"}},
+    {"modules": {"solver"}, "entrypoints": ["solver"]},
+    {"modules": "solver", "entrypoints": {"solver"}},
+    {"modules": {"solver": b""}, "entrypoints": {"solver"}},
+    {"modules": frozenset(), "entrypoints": {"solver"}},
+    {"modules": {"solver"}, "entrypoints": set()},
+])
+def test_containers_must_be_nonempty_sets(kwargs):
+    modules = kwargs.pop("modules")
+    with pytest.raises(ValueError, match="nonempty set"):
+        check_module_closure(modules, **kwargs)
+
+
+def test_malformed_name_refuses_before_any_missing_parent():
+    """'a.b' lacks parent 'a', but the malformed '1x' is reported first."""
+    with pytest.raises(ValueError, match="Invalid module name: '1x'"):
+        check_module_closure({"a.b", "1x"}, entrypoints={"a.b"})
+    with pytest.raises(ValueError, match="Invalid entrypoint attribute name"):
+        check_module_closure({"a.b"}, entrypoints={"a.b", "x:"})
+
+
+@pytest.mark.parametrize("bad", ["solver.class", "class", "solver.run:None"])
+def test_keyword_segments_refuse(bad):
+    with pytest.raises(ValueError, match="Invalid"):
+        check_module_closure(_MODULES, entrypoints={bad})

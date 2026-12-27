@@ -80,6 +80,13 @@ def _real(name: str, value) -> float:
     return x
 
 
+def _finite_result(name: str, value: float) -> float:
+    """Refuse a result that overflowed or lost meaning from finite inputs (#7116, F10)."""
+    if not isfinite(value):
+        raise ValueError(f"{name} is not finite ({value!r}) for these finite inputs")
+    return value
+
+
 def _positive(name: str, value) -> float:
     x = _real(name, value)
     if x <= 0:
@@ -96,11 +103,12 @@ def coolant_flow(
 ) -> CoolantFlow:
     """Mass and volume flow that carry ``heat_load_w`` from supply to return temperature."""
     q = _positive("heat_load_w", heat_load_w)
-    dt = _real("return_c", return_c) - _real("supply_c", supply_c)
+    dt = _finite_result("temperature rise", _real("return_c", return_c) - _real("supply_c", supply_c))
     if dt <= 0:
         raise ValueError(f"return_c must be above supply_c, got a rise of {dt!r} K")
-    m = q / (_positive("cp_j_kgk", cp_j_kgk) * dt)
-    v = m / _positive("density_kg_m3", density_kg_m3)
+    m = _finite_result("mass flow", q / (_positive("cp_j_kgk", cp_j_kgk) * dt))
+    v = _finite_result("volume flow", m / _positive("density_kg_m3", density_kg_m3))
+    _finite_result("volume flow in L/min", v * 60_000.0)
     return CoolantFlow(delta_t_k=dt, mass_flow_kg_s=m, volume_flow_m3_s=v, volume_flow_lpm=v * 60_000.0)
 
 
@@ -140,15 +148,17 @@ def log_mean_temperature_difference(
         )
     # Larger gap first so that r >= 0: with the smaller gap first r rounds towards -1
     # and log1p loses the ratio (review of #5926, point 1).
+    _finite_result("terminal temperature difference", d1)
+    _finite_result("terminal temperature difference", d2)
     hi, lo = (d1, d2) if d1 >= d2 else (d2, d1)
     r = (hi - lo) / lo
     if r == 0:
         return hi  # equal ends: the 0/0 limit
     if isinf(r):
         # lo is so small (subnormal) that hi / lo overflows; the logs stay finite.
-        return (hi - lo) / (log(hi) - log(lo))
+        return _finite_result("LMTD", (hi - lo) / (log(hi) - log(lo)))
     # (hi - lo) / ln(hi / lo) with ln(1 + r) keeps digits when hi ~ lo.
-    return (hi - lo) / log1p(r)
+    return _finite_result("LMTD", (hi - lo) / log1p(r))
 
 
 def cdu_exchanger(
@@ -169,7 +179,7 @@ def cdu_exchanger(
     return ExchangerDuty(
         arrangement=arrangement,
         lmtd_k=lmtd,
-        ua_w_k=q / lmtd,
+        ua_w_k=_finite_result("UA", q / lmtd),
         approach_k=float(hot_out_c) - float(cold_in_c),
     )
 
@@ -191,7 +201,11 @@ def branch_resistance(
     k = _real("minor_loss_k", minor_loss_k)
     if k < 0:
         raise ValueError(f"minor_loss_k must not be negative, got {minor_loss_k!r}")
-    return (f * length / d + k) * 8.0 / (GRAVITY_M_S2 * pi**2 * d**4)
+    try:
+        r = (f * length / d + k) * 8.0 / (GRAVITY_M_S2 * pi**2 * d**4)
+    except (ZeroDivisionError, OverflowError):
+        r = float("inf")  # D^4 underflowed to zero or a term overflowed
+    return _finite_result("branch resistance", r)
 
 
 def parallel_branch_split(total_flow_m3_s: float, resistances_s2_m5: Iterable[float]) -> BranchSplit:
@@ -206,9 +220,15 @@ def parallel_branch_split(total_flow_m3_s: float, resistances_s2_m5: Iterable[fl
     conductance = [1.0 / sqrt(ri) for ri in r]
     total = fsum(conductance)
     flows = tuple(q * c / total for c in conductance)
+    if min(flows) == 0:
+        raise ValueError("a branch flow underflowed to zero, so the imbalance ratio is not finite")
     mean = q / len(flows)
+    try:
+        head = (q / total) ** 2
+    except OverflowError:
+        head = float("inf")
     return BranchSplit(
-        head_loss_m=(q / total) ** 2,
+        head_loss_m=_finite_result("head loss", head),
         branch_flows_m3_s=flows,
         imbalance_ratio=max(flows) / min(flows),
         max_deviation=max(abs(x - mean) for x in flows) / mean,
@@ -226,4 +246,5 @@ def pump_power(flow_m3_s: float, head_m: float, density_kg_m3: float, efficiency
         * _positive("flow_m3_s", flow_m3_s)
         * _positive("head_m", head_m)
     )
-    return PumpPower(hydraulic_power_w=hydraulic, shaft_power_w=hydraulic / eta)
+    _finite_result("hydraulic power", hydraulic)
+    return PumpPower(hydraulic_power_w=hydraulic, shaft_power_w=_finite_result("shaft power", hydraulic / eta))

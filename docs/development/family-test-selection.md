@@ -5,16 +5,29 @@ which recorded families and test files a change would select. It also reports
 the existing domain detector's selection for comparison. It does not run tests,
 write an inventory, emit a CI matrix or change the active domain gates.
 
-The family inventory referenced by #2845 and #3181 is absent from the current
-default branch. Supply an existing version-one inventory with
-`--families-file`; the command fails explicitly if that file is unavailable.
-This change does not restore or generate the inventory.
+The default inventory is `config/ci/module-families.json`. It is generated
+from tracked Git paths by `scripts/ci/generate_module_families.py`, using the
+short longest-prefix rules in `config/ci/module-family-rules.json`. Every
+tracked `src/digitalmodel/**/*.py` module and `tests/**/*.py` file has exactly
+one family. After adding, moving or deleting such a file, or editing the rules,
+regenerate the map and commit it:
+
+```sh
+python scripts/ci/generate_module_families.py          # write the map
+python scripts/ci/generate_module_families.py --check  # exit 1 on drift
+```
+
+ENGINE holds the root package `digitalmodel` (exact name only) and, with their
+descendants, `__main__`, `_compat`, `citations`, `common.assumption_ledger`,
+`engine`, `infrastructure.utils.private_paths`, `reporting`, `run_contract` and
+`units`. This is the boundary proposed in #2845. Dependencies are not yet
+measured, so each application family lists every ENGINE module and an ENGINE
+change selects every family.
 
 Run from the repository root. To explain two revision endpoints:
 
 ```sh
 python scripts/ci/select_family_tests.py \
-  --families-file path/to/module-families.json \
   --base origin/main --head HEAD
 ```
 
@@ -25,7 +38,6 @@ For changes that are not committed, supply repository-relative paths directly:
 
 ```sh
 python scripts/ci/select_family_tests.py \
-  --families-file path/to/module-families.json \
   --changed-path src/digitalmodel/engine.py \
   --changed-path tests/test_engine.py
 ```

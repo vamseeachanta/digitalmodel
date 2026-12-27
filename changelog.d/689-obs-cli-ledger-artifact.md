@@ -1,0 +1,1 @@
+- On-bottom stability gains a command line, `python -m digitalmodel.subsea.on_bottom_stability.cli checked`, that runs the E305 segment table with its assumption ledger and output checks; `--ledger-out` saves the ledger, and the synthetic example ledger is committed as a demo artifact (part of #689).

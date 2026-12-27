@@ -120,3 +120,80 @@ def test_single_post_axis_refused(tmp_path):
     )
     with pytest.raises(ValueError, match="2 x 2"):
         build_terrain(_spec("g.asc"), tmp_path)
+
+
+# --- follow-up to #7037 (after-merge read) ---------------------------------
+
+
+@pytest.mark.parametrize("nodata", [-3.4e38, -99999.9])
+def test_geotiff_nodata_not_exact_in_float32_refused(tmp_path, nodata):
+    # GDAL writes the tag as "%.17g" of the double and masks a Float32 band
+    # where pixel == float32(nodata); neither value is exact in float32.
+    assert float(np.float32(nodata)) != nodata
+    rows = np.full((2, 3), 500.0, dtype=np.float32)
+    rows[0, 1] = np.float32(nodata)
+    _write_tif(tmp_path / "d.tif", rows, nodata="%.17g" % nodata)
+    with pytest.raises(ValueError, match="1 cell\\(s\\) hold NODATA"):
+        build_terrain(_spec("d.tif"), tmp_path)
+
+
+def test_geotiff_inexact_nodata_tag_keeps_clean_band(tmp_path):
+    _write_tif(tmp_path / "d.tif", [[130, 140, 150], [100, 110, 120]], nodata="%.17g" % -99999.9)
+    assert build_terrain(_spec("d.tif"), tmp_path).elevation_at(150.0, 50.0) == pytest.approx(130.0)
+
+
+def test_geotiff_integer_band_nodata_refused(tmp_path):
+    Image.fromarray(np.array([[1, -32768], [1, 1]], dtype=np.int32), mode="I").save(
+        tmp_path / "i.tif", tiffinfo={42113: "-32768"}
+    )
+    with pytest.raises(ValueError, match="NODATA"):
+        build_terrain(_spec("i.tif"), tmp_path)
+
+
+@pytest.mark.parametrize("mode", ["1", "P"])
+def test_geotiff_bilevel_or_palette_band_refused(tmp_path, mode):
+    # A 1-bit band is boolean and a palette band holds colour indices, not heights.
+    Image.new(mode, (3, 2)).save(tmp_path / "m.tif")
+    with pytest.raises(ValueError, match="mode"):
+        build_terrain(_spec("m.tif"), tmp_path)
+
+
+@pytest.mark.parametrize("cells", ["130 -9999 150", "130 -9999.0 150", "130 -9.999e3 150"])
+def test_ascii_grid_without_nodata_line_defaults_to_minus_9999(tmp_path, cells):
+    # Esri ASCII raster format: NODATA_value is optional, default -9999.
+    (tmp_path / "g.asc").write_text(
+        f"ncols 3\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 100\n{cells}\n100 110 120\n"
+    )
+    with pytest.raises(ValueError, match="1 cell\\(s\\) hold NODATA_value -9999"):
+        build_terrain(_spec("g.asc"), tmp_path)
+
+
+def test_ascii_grid_without_nodata_line_accepts_clean_grid(tmp_path):
+    (tmp_path / "g.asc").write_text(
+        "ncols 3\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 100\n130 140 150\n100 110 120\n"
+    )
+    assert build_terrain(_spec("g.asc"), tmp_path).elevation_at(0.0, 100.0) == pytest.approx(130.0)
+
+
+def test_ascii_grid_whole_column_of_nodata_refused(tmp_path):
+    (tmp_path / "g.asc").write_text(
+        "ncols 3\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 100\nNODATA_value -1\n"
+        "130 140 -1\n100 110 -1\n"
+    )
+    with pytest.raises(ValueError, match="2 cell\\(s\\)"):
+        build_terrain(_spec("g.asc"), tmp_path)
+
+
+@pytest.mark.parametrize("cells", ["130 nan 150", "130 inf 150"])
+def test_ascii_grid_nonfinite_with_default_nodata_refused(tmp_path, cells):
+    (tmp_path / "g.asc").write_text(
+        f"ncols 3\nnrows 2\nxllcorner 0\nyllcorner 0\ncellsize 100\n{cells}\n100 110 120\n"
+    )
+    with pytest.raises(ValueError, match="elevations must be finite"):
+        build_terrain(_spec("g.asc"), tmp_path)
+
+
+@pytest.mark.parametrize("path", [float("nan"), None, True, np.bool_(True), np.int64(3), 3 + 0j])
+def test_non_path_refused(tmp_path, path):
+    with pytest.raises(ValueError, match="terrain.path"):
+        build_terrain({"kind": "dem_file", "path": path, **EXTENT}, tmp_path)

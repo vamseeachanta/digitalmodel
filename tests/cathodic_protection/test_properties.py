@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
 from digitalmodel.cathodic_protection import _kernels as kernel
@@ -144,24 +144,54 @@ class TestCoatingBreakdown:
         assert kernel.coating_breakdown_mean(a, b, T) <= kernel.coating_breakdown_final(a, b, T)
 
 
+def _counts_as(n: int, quotient: float) -> bool:
+    """True when ``quotient`` lies within the kernel's count tolerance of ``n``."""
+    return math.isclose(
+        quotient, n, rel_tol=kernel.COUNT_RELATIVE_TOLERANCE, abs_tol=0.0
+    )
+
+
+def _covers(n: int, quotient: float) -> bool:
+    """``n`` anodes cover the quotient, a value within the tolerance counting."""
+    return n >= quotient or _counts_as(n, quotient)
+
+
+#: Hypothesis falsifying example from #7508: M / m_a = 1.0000000000009095,
+#: within COUNT_RELATIVE_TOLERANCE of 1, so the count is 1 and not 2.
+_NEAR_ONE = {"M": 2.0, "m_a": 1.999999999998181}
+
+
 class TestAnodeCount:
     @PROPERTY
     @given(M=_finite(0.0, 1e6), m_a=positive)
+    @example(**_NEAR_ONE)
     def test_count_covers_mass(self, M, m_a):
-        """n = ceil(M / m_a): n m_a >= M and n is the smallest such integer."""
+        """n is the smallest integer covering M / m_a, within the tolerance."""
+        q = M / m_a
         n = kernel.anode_count(M, m_a)
-        assert n >= M / m_a
-        assert n == math.ceil(M / m_a)
+        assert _covers(n, q)
+        assert n == 0 or not _covers(n - 1, q)
         assert n == number_of_anodes(M, m_a, edition=EDITION)
 
     @PROPERTY
     @given(M=_finite(0.0, 1e6), m_a=positive)
+    @example(**_NEAR_ONE)
     def test_even_rounding_is_at_least_the_ceiling(self, M, m_a):
         n = kernel.anode_count(M, m_a)
         n_even = kernel.anode_count(M, m_a, round_to_even=True)
-        assert n_even >= n >= M / m_a
+        assert n_even >= n
+        assert _covers(n, M / m_a)
         assert n_even % 2 == 0
         assert n_even - n <= 1
+
+    @pytest.mark.parametrize("k", [1, 2, 3, 7, 1000])
+    @pytest.mark.parametrize("m_a", [0.7, 1.999999999998181, 225.0])
+    def test_quotient_edge_of_the_tolerance(self, k, m_a):
+        """Just inside the tolerance counts as k; well outside it adds one."""
+        tol = kernel.COUNT_RELATIVE_TOLERANCE
+        assert kernel.anode_count(k * m_a * (1.0 + 0.5 * tol), m_a) == k
+        assert kernel.anode_count(k * m_a * (1.0 + 10.0 * tol), m_a) == k + 1
+        assert kernel.anode_count(k * m_a * (1.0 - 10.0 * tol), m_a) == k
 
 
 class TestProtectedLength:

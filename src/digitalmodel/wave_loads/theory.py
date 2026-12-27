@@ -29,6 +29,7 @@ from typing import Callable
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import _G as G
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersion
 
@@ -51,16 +52,16 @@ class StreamFunctionOrderWarning(UserWarning):
 def _real(value: float, name: str) -> float:
     """Return ``value`` as a finite float; refuse anything that is not a real number.
 
-    Accepts ``int``, ``float`` and NumPy integer/floating scalars. Refuses
-    ``bool``/``numpy.bool_`` (not read as 0 or 1, issue 6378), ``None``,
-    strings and NaN/infinity with ``ValueError``.
+    Accepts ``int``, ``float``, NumPy integer/floating scalars (``dtype.kind``
+    in ``iuf``) and a 0-d numeric array, through
+    :func:`digitalmodel.common.validate.finite`. Refuses ``bool``/``numpy.bool_``
+    (issue 6378), ``numpy.timedelta64``/``datetime64`` (issue 7493), complex,
+    ``None``, strings and NaN/infinity with ``ValueError``.
     """
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
-        raise ValueError(f"{name} must be a finite number, not {type(value).__name__}")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite")
-    return value
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a finite number, not {type(value).__name__}") from exc
 
 
 def _positive(value: float, name: str) -> float:
@@ -71,13 +72,8 @@ def _positive(value: float, name: str) -> float:
 
 
 def _finite(value: float, name: str) -> float:
-    """Finite real number (int, float or NumPy real scalar); refuse bool, text, None, NaN, inf."""
-    if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
-        raise ValueError(f"{name} must be a finite real number")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite real number")
-    return value
+    """Finite real number (see :func:`_real`); refuse bool, timedelta, text, None, NaN, inf."""
+    return _real(value, name)
 
 
 def wave_number(period: float, depth: float) -> float:
@@ -331,7 +327,9 @@ class StreamFunctionWave:
     def __post_init__(self) -> None:
         h, T, d = (_positive(self.height, "height"), _positive(self.period, "period"),
                    _positive(self.depth, "depth"))
-        if isinstance(self.order, (bool, np.bool_)) or not isinstance(self.order, (int, np.integer)):
+        if isinstance(self.order, bool) or not (
+                isinstance(self.order, int)
+                or (isinstance(self.order, np.integer) and self.order.dtype.kind in "iu")):
             raise ValueError(f"order must be an integer >= 2, not {type(self.order).__name__}")
         N = int(self.order)
         if N < 2:

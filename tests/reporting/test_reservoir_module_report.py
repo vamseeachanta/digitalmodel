@@ -119,3 +119,21 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_barrel_conversion_and_bias_are_stated_from_the_exact_barrel():
+    # [H] 1 bbl = 42 US gal x 231 in3 = 9,702 in3 = 5.614583 ft3 (NIST SP 811 B.9).
+    barrel_ft3 = 42 * 231 / 1728
+    exact = 43560 / barrel_ft3
+    bias = 7758 / exact - 1
+    assert exact == pytest.approx(7758.367346938776, rel=1e-15)
+    assert bias == pytest.approx(-4.734848484855281e-05, rel=1e-12)
+    from digitalmodel.reservoir.volumetrics import BBL_PER_ACRE_FT
+    assert BBL_PER_ACRE_FT == round(exact)
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    for wrong in ("5.615 ft&sup3;/bbl", "7,757.79", "OOIP is high by"):
+        assert wrong not in text, wrong
+    assert f"{barrel_ft3:.6f} ft&sup3;/bbl" in text
+    assert f"{exact:,.2f}" in text
+    assert "OOIP is low by " + f"{-bias:.1e}".replace("e-05", "e-5") in text
+    assert "nist-guide-si-appendix-b9" in text

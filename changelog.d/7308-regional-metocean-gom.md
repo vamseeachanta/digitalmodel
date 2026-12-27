@@ -1,0 +1,1 @@
+- Regional metocean criteria (#7308): `data/regional_metocean` defines one schema for all regions and holds the Western and West-Central Gulf of Mexico hurricane extremes (API Bulletin 2INT-MET 2007, Tables 4.5.1-1A and 4.5.2-1A); `expand_metocean_cases` builds solver-neutral environment cases with water-depth applicability.

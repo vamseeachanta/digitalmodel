@@ -193,8 +193,13 @@ class TestPipeStressAnalyzer:
         assert not math.isnan(tension_pos)
         assert not math.isnan(tension_neg)
 
-        # They should have opposite signs for tension/compression
-        assert tension_pos * tension_neg <= 0
+        # Full outer-fibre bending stress 4.6e5 * 0.123825 / 1.35582e-4
+        # = 420.1 MPa exceeds the 367.6 MPa allowable, so no tension is
+        # admissible and the upper root is negative (#6316).
+        assert tension_pos < 0
+        # The compression limit is the mirror, so no axial force of either
+        # sign is admissible (round 3): tension_pos < 0 < tension_neg.
+        assert tension_neg == -tension_pos
 
     def test_interaction_envelope_generation(self):
         """Test tension-moment interaction envelope"""

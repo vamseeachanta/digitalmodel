@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On-bottom stability module analysis: absolute static check</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>On-bottom stability module analysis: absolute static check</h1><p>Submerged weight, diameter-mean current, peak loads and the no-slip lateral and uplift checks with caller-supplied factors; draft for technical review</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic 300.000 mm steel pipe with a 15.000 mm wall and a 50.000 mm concrete coating, empty, the public API gives a submerged weight of 1058.48 N/m [H, S]. With synthetic peak coefficients C<sub>H</sub> = 1.5 and C<sub>Z</sub> = 1.0, a 1.0 m/s wave amplitude and a 0.5 m/s current, the peak horizontal and lift loads are 691.875 and 415.125 N/m. With μ = 0.6 and γ = 1.1 (synthetic placeholders, not table values) the lateral utilisation is 1.6298 and the pipe fails the no-slip check; the required submerged weight is 1725.075 N/m [H, S]. Every value matches the hand calculation of section 5 to a relative tolerance of 1e-12 [T].</p><p>The code review fixed one defect (F1: text or None raised TypeError, not ValueError) and records four open findings in section 8. This report covers <code>dnv_rp_f109</code>; the <code>e305_*</code> modules and <code>stability_cases</code> are listed for follow-up reports.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for #7858: public API inventory, a synthetic concrete-coated pipe checked by hand through submerged weight, diameter-mean current, peak loads, the no-slip check and the required weight, a concrete thickness sweep, fix F1 (text, None and containers raise ValueError, not TypeError) and open findings F2 to F5.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <a href="../../../../src/digitalmodel/subsea/on_bottom_stability/__init__.py">src/digitalmodel/subsea/on_bottom_stability</a> holds static on-bottom stability checks of a pipeline on the seabed [S]. <a href="../../../../src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py">dnv_rp_f109</a> is the canonical surface: submerged weight, log-profile current, peak loads from caller-supplied coefficients and the absolute no-slip check with its weight inversion. <a href="../../../../src/digitalmodel/subsea/on_bottom_stability/simplified.py">simplified</a> keeps older kN wrappers. The scope here is the canonical static check. Generalised displacement and dynamic methods are not implemented in the package.</p>
+<h2 id="s3">3. Input basis</h2>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Steel outside diameter</td><td>300.000</td><td>mm</td><td>[H]</td></tr><tr><td>Steel wall</td><td>15.000</td><td>mm</td><td>[H]</td></tr><tr><td>Concrete coating thickness</td><td>50.000</td><td>mm</td><td>[H]</td></tr><tr><td>Steel; coating; contents density</td><td>7800; 2400; 0</td><td>kg/m³</td><td>[H]; empty pipe</td></tr><tr><td>Water density</td><td>1025.000</td><td>kg/m³</td><td>[H]</td></tr><tr><td>Gravity in submerged weight</td><td>9.81</td><td>m/s²</td><td>[S] module constant</td></tr><tr><td>Reference current; height; roughness</td><td>0.6; 3.0; 0.0001</td><td>m/s; m; m</td><td>[H]</td></tr><tr><td>Current heading to pipe axis</td><td>90</td><td>deg</td><td>[H]</td></tr><tr><td>Wave amplitude; period; current</td><td>1.0; 10.0; 0.5</td><td>m/s; s; m/s</td><td>[H]</td></tr><tr><td>C_H; C_Z</td><td>1.5; 1.0</td><td>-</td><td>[H] placeholders, not table values</td></tr><tr><td>Load reduction, horizontal; vertical</td><td>1.0; 0.9</td><td>-</td><td>[H]</td></tr><tr><td>Friction μ; factor γ</td><td>0.6; 1.1</td><td>-</td><td>[H] placeholders, not table values</td></tr></tbody></table><p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method</h2>
+<p>Submerged weight: w = g π/4 [ρ<sub>s</sub>(D² − D<sub>i</sub>²) + ρ<sub>c</sub>(D<sub>c</sub>² − D²) + ρ<sub>i</sub>D<sub>i</sub>² − ρ<sub>w</sub>D<sub>c</sub>²], g = 9.81 m/s². Diameter-mean current: V<sub>D</sub> = V sinθ [(1 + 1/x) ln(1 + x) − 1] / ln(1 + z<sub>r</sub>/z<sub>0</sub>), x = D<sub>c</sub>/z<sub>0</sub>. Peak loads: q = ½ ρ<sub>w</sub> D<sub>c</sub> (U + V)², F<sub>H</sub> = r<sub>H</sub> C<sub>H</sub> q, F<sub>Z</sub> = r<sub>Z</sub> C<sub>Z</sub> q, KC = U T / D<sub>c</sub>. No-slip check: η<sub>h</sub> = γ (F<sub>H</sub> + μ F<sub>Z</sub>) / (μ w + F<sub>R</sub>) and η<sub>z</sub> = γ F<sub>Z</sub> / w, both ≤ 1. Required weight = max((γ(F<sub>H</sub> + μ F<sub>Z</sub>) − F<sub>R</sub>)/μ, γ F<sub>Z</sub>) [S]. Equation numbers are those cited in the module docstrings; no standard text is reproduced.</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py">dnv_rp_f109</a></td><td><code>StabilityResult [line 23]<br>AbsoluteStabilityMargin [line 31]<br>AbsolutePeakLoads [line 52]<br>hydrodynamic_force_per_meter(rho_w_kg_m3, D_outer_m, U_m_s, a_m_s2, C_D, C_M) [line 95]<br>lift_force_per_meter(rho_w_kg_m3, D_outer_m, U_m_s, C_L) [line 118]<br>transverse_current_at_height(V_ref_m_s, height_m, reference_height_m, roughness_m, heading_rad) [line 133]<br>diameter_mean_current(V_ref_m_s, D_outer_m, reference_height_m, roughness_m, heading_rad) [line 156]<br>load_reduction_factor(permeability, penetration, trench) [line 177]<br>absolute_peak_loads(rho_w_kg_m3, D_outer_m, U_extreme_m_s, T_extreme_s, V_extreme_m_s, C_H, C_Z, reduction_horizontal, reduction_vertical) [line 194]<br>low_kc_horizontal_coefficient(KC_extreme, KC_anchor, C_H_anchor) [line 223]<br>submerged_weight_per_meter(D_outer_m, t_wall_m, rho_steel_kg_m3, rho_coat_kg_m3, t_coat_m, rho_contents_kg_m3, rho_w_kg_m3) [line 238]<br>absolute_stability_check(W_s_N_m, F_H_N_m, F_L_N_m, mu_soil, gamma_SC, F_R_N_m, passive_resistance_basis) [line 277]<br>absolute_stability_margin(W_s_N_m, F_H_N_m, F_L_N_m, mu_soil, gamma_SC, F_R_N_m, passive_resistance_basis) [line 335]<br>generalized_stability_check(W_s_N_m, F_H_N_m, F_L_N_m, mu_soil, F_R_N_m, gamma_SC, passive_resistance_basis) [line 370]</code></td><td>SI: m, kg/m³, m/s, s, N/m → N/m, m/s, -; utilisation and margins</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/on_bottom_stability/simplified.py">simplified</a></td><td><code>SubmergedWeightResult [line 35]<br>HydrodynamicLoadResult [line 44]<br>StabilityResult [line 54]<br>StabilityResult.utilisation() [line 69]<br>VerticalStabilityResult [line 75]<br>VerticalStabilityResult.utilisation() [line 83]<br>submerged_weight(od_steel_m, wt_steel_m, coating_thickness_m, rho_steel, rho_coating, rho_contents, rho_seawater) [line 88]<br>hydrodynamic_loads(od_total_m, water_velocity_m_s, water_acceleration_m_s2, rho_seawater, cd, cm, cl) [line 139]<br>drag_force_per_meter(current_velocity_ms, pipe_od_m, water_density_kg_m3, drag_coeff) [line 182]<br>lift_force_per_meter(current_velocity_ms, pipe_od_m, water_density_kg_m3, lift_coeff) [line 203]<br>inertia_force_per_meter(acceleration_ms2, pipe_od_m, water_density_kg_m3, inertia_coeff) [line 231]<br>lateral_stability_check(submerged_weight_n_per_m, horizontal_force_n_per_m, lift_force_n_per_m, friction_coefficient, safety_factor) [line 252]<br>check_lateral_stability(submerged_weight_per_meter_kn, horizontal_load_per_meter_kn, lift_load_per_meter_kn, friction_coeff, safety_factor) [line 294]<br>check_vertical_stability(submerged_weight_per_meter_kn, lift_load_per_meter_kn, safety_factor) [line 329]</code></td><td>SI and kN/m wrappers (inventory only)</td></tr></tbody></table><p class="caption">Table 3. Public functions and classes, read from source.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>Weight. D<sub>i</sub> = 0.270 m, D<sub>c</sub> = 0.400 m. Bracket: 7800 × 0.0171 + 2400 × 0.07 + 0 − 1025 × 0.16 = 133.38 + 168 − 164 = 137.38 kg/m per π/4; w = 9.81 × π/4 × 137.38 = 1058.479 N/m [H].</p><p>Current. x = 0.4/0.0001 = 4000; (1 + 1/4000) ln 4001 − 1 = 7.296373; / ln 30001 = 0.707768; V<sub>D</sub> = 0.42466 m/s [H]. The peak-load case below takes the synthetic 0.5 m/s directly.</p><p>Peak loads. q = 0.5 × 1025 × 0.4 × 1.5² = 461.250 N/m; F<sub>H</sub> = 1.5 q = 691.875 N/m; F<sub>Z</sub> = 0.9 × 1.0 q = 415.125 N/m; KC = 1.0 × 10/0.4 = 25.0; M = 0.5 [H].</p><p>Check. Demand 1.1 × (691.875 + 0.6 × 415.125) = 1035.0450 N/m; capacity 0.6 w = 635.088 N/m; η<sub>h</sub> = 1.6298; η<sub>z</sub> = 1.1 × 415.125 / w = 0.4314; governing absolute_lateral. Required weight 1035.0450/0.6 = 1725.075 N/m, against uplift 1.1 × 415.125 = 456.6375 N/m [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><a href="../../../../tests/reporting/test_on_bottom_stability_module_report.py">tests/reporting/test_on_bottom_stability_module_report.py</a> asserts the section 5 values from closed forms written with numbers, recomputes the sweep, and rebuilds the report byte for byte with a manifest check [T]. <a href="../../../../tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py">tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py</a> holds fix F1; the existing package tests (583 in <code>tests/subsea/on_bottom_stability</code>) pass with it. The comparator class is closed-form hand calculation; no measured or cross-solver comparison is made.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Concrete [mm]</th><th>D_c [mm]</th><th>w [N/m]</th><th>F_H [N/m]</th><th>F_Z [N/m]</th><th>η_h</th><th>η_z</th><th>Required w [N/m]</th><th>Result</th></tr></thead><tbody><tr><td>50.000</td><td>400.000</td><td>1058.48</td><td>691.88</td><td>415.12</td><td>1.6298</td><td>0.4314</td><td>1725.08</td><td>fails</td></tr><tr><td>75.000</td><td>450.000</td><td>1508.73</td><td>778.36</td><td>467.02</td><td>1.2863</td><td>0.3405</td><td>1940.71</td><td>fails</td></tr><tr><td>100.000</td><td>500.000</td><td>2011.94</td><td>864.84</td><td>518.91</td><td>1.0718</td><td>0.2837</td><td>2156.34</td><td>fails</td></tr><tr><td>125.000</td><td>550.000</td><td>2568.13</td><td>951.33</td><td>570.80</td><td>0.9236</td><td>0.2445</td><td>2371.98</td><td>no slip</td></tr><tr><td>150.000</td><td>600.000</td><td>3177.29</td><td>1037.81</td><td>622.69</td><td>0.8144</td><td>0.2156</td><td>2587.61</td><td>no slip</td></tr></tbody></table><p class="caption">Table 4. Concrete thickness sweep. Coating adds weight and also raises the loads through D_c; coefficients held fixed.</p><p>Displayed values are rounded; results.json keeps 13 significant digits.</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<ul><li><b>F1, fixed.</b> <code>_finite</code> refused booleans but passed text, None and containers to <code>math.isfinite</code>, which raised TypeError. Every public function now raises ValueError for them; refused in this run: &#x27;1000&#x27;, None [S, T].</li><li><b>F2, open.</b> The sweep holds C<sub>H</sub> and C<sub>Z</sub> fixed although KC and the current ratio change with D<sub>c</sub>; the coefficients are lookups the caller must redo per diameter. The module does not warn when the coordinates move.</li><li><b>F3, open.</b> <code>submerged_weight_per_meter</code> takes one coating layer; multilayer coatings (corrosion coat plus concrete) and concrete water absorption are NOT_EVALUATED.</li><li><b>F4, open.</b> Gravity is fixed at 9.81 m/s² in the weight [S]; callers cannot supply a different value.</li><li><b>F5, open.</b> <code>generalized_stability_check</code> is a deprecated alias of the absolute check; the generalised displacement and dynamic methods are not implemented [S].</li><li>NOT_EVALUATED: factor and coefficient selection from the standard tables, soil passive resistance, displacement, flotation, trench and penetration reductions beyond the supplied multipliers, and any code acceptance.</li></ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F2 could be closed by returning KC and M with a flag when a sweep moves them. Follow-up reports are recommended for the <code>e305_*</code> simplified-method modules, <code>checked_e305</code> and <code>stability_cases</code> (#7297).</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[H] Synthetic inputs and the arithmetic of section 5.</li><li>[S] Module source and its docstring clause locators; digests below.</li><li>[T] The test files named in section 6.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/subsea/on_bottom_stability/__init__.py">src/digitalmodel/subsea/on_bottom_stability/__init__.py</a>; SHA-256: <code>42ab6093c70d7d8a4b3791f74f1530d278c3822c9cb66ec77d17241be6f943ff</code></li><li><a href="../../../../src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py">src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py</a>; SHA-256: <code>b62485b7be6ce18673a90687f7239d50c95f235a7e5ab9ba70ff1828b2fd84b0</code></li><li><a href="../../../../src/digitalmodel/subsea/on_bottom_stability/simplified.py">src/digitalmodel/subsea/on_bottom_stability/simplified.py</a>; SHA-256: <code>b540e83a8d2de82e86837ef5ed42833305403eb1b16f1e01b4817fd07a7d6da7</code></li><li><a href="../../../../tests/subsea/on_bottom_stability/test_dnv_rp_f109.py">tests/subsea/on_bottom_stability/test_dnv_rp_f109.py</a>; SHA-256: <code>4456e58be4cda5ee1cf01aedaddc1571de8792b2a4383fa3ef186e82fd2163f0</code></li><li><a href="../../../../tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py">tests/subsea/on_bottom_stability/test_f109_text_inputs_7858.py</a>; SHA-256: <code>2154db5186e091aec03e57ee97007ca9a7c667992f1d2b220a6105b3f0d81bc8</code></li><li><a href="../../../../tests/reporting/test_on_bottom_stability_module_report.py">tests/reporting/test_on_bottom_stability_module_report.py</a>; SHA-256: <code>1fca07c4d6372525dc4d2dee9fe4750eabe2ee832bc6d015bf9d1662b7c35125</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;V_D_m_s&quot;: 0.4246609621013,
+  &quot;f1_refused_weights&quot;: [
+    &quot;&#x27;1000&#x27;&quot;,
+    &quot;None&quot;
+  ],
+  &quot;inputs&quot;: {
+    &quot;C_H&quot;: 1.5,
+    &quot;C_Z&quot;: 1.0,
+    &quot;D_steel_m&quot;: 0.3,
+    &quot;T_extreme_s&quot;: 10.0,
+    &quot;U_extreme_m_s&quot;: 1.0,
+    &quot;V_extreme_m_s&quot;: 0.5,
+    &quot;V_ref_m_s&quot;: 0.6,
+    &quot;gamma_SC&quot;: 1.1,
+    &quot;heading_rad&quot;: 1.570796326795,
+    &quot;mu_soil&quot;: 0.6,
+    &quot;reduction_horizontal&quot;: 1.0,
+    &quot;reduction_vertical&quot;: 0.9,
+    &quot;reference_height_m&quot;: 3.0,
+    &quot;rho_coat&quot;: 2400.0,
+    &quot;rho_contents&quot;: 0.0,
+    &quot;rho_steel&quot;: 7800.0,
+    &quot;rho_w&quot;: 1025.0,
+    &quot;roughness_m&quot;: 0.0001,
+    &quot;sweep_t_coat_m&quot;: [
+      0.05,
+      0.075,
+      0.1,
+      0.125,
+      0.15
+    ],
+    &quot;t_coat_m&quot;: 0.05,
+    &quot;t_wall_m&quot;: 0.015
+  },
+  &quot;sweep&quot;: [
+    {
+      &quot;W_s_N_m&quot;: 1058.479376935,
+      &quot;check&quot;: {
+        &quot;capacity_N_m&quot;: 635.0876261609,
+        &quot;demand_N_m&quot;: 1035.045,
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: false,
+        &quot;lateral_utilisation&quot;: 1.62976722796,
+        &quot;utilisation&quot;: 1.62976722796,
+        &quot;vertical_utilisation&quot;: 0.4314089721071
+      },
+      &quot;coated_diameter_m&quot;: 0.4,
+      &quot;margin&quot;: {
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: false,
+        &quot;lateral_utilisation&quot;: 1.62976722796,
+        &quot;required_lateral_weight_N_m&quot;: 1725.075,
+        &quot;required_vertical_weight_N_m&quot;: 456.6375,
+        &quot;required_weight_N_m&quot;: 1725.075,
+        &quot;supplied_weight_N_m&quot;: 1058.479376935,
+        &quot;vertical_utilisation&quot;: 0.4314089721071,
+        &quot;weight_margin_N_m&quot;: -666.5956230652,
+        &quot;weight_margin_ratio&quot;: 0.6135845554163
+      },
+      &quot;peaks&quot;: {
+        &quot;KC_extreme&quot;: 25.0,
+        &quot;current_ratio&quot;: 0.5,
+        &quot;dynamic_pressure_N_m&quot;: 461.25,
+        &quot;horizontal_N_m&quot;: 691.875,
+        &quot;lift_N_m&quot;: 415.125
+      },
+      &quot;t_coat_m&quot;: 0.05
+    },
+    {
+      &quot;W_s_N_m&quot;: 1508.726054687,
+      &quot;check&quot;: {
+        &quot;capacity_N_m&quot;: 905.2356328123,
+        &quot;demand_N_m&quot;: 1164.425625,
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: false,
+        &quot;lateral_utilisation&quot;: 1.286323232088,
+        &quot;utilisation&quot;: 1.286323232088,
+        &quot;vertical_utilisation&quot;: 0.3404973261408
+      },
+      &quot;coated_diameter_m&quot;: 0.45,
+      &quot;margin&quot;: {
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: false,
+        &quot;lateral_utilisation&quot;: 1.286323232088,
+        &quot;required_lateral_weight_N_m&quot;: 1940.709375,
+        &quot;required_vertical_weight_N_m&quot;: 513.7171875,
+        &quot;required_weight_N_m&quot;: 1940.709375,
+        &quot;supplied_weight_N_m&quot;: 1508.726054687,
+        &quot;vertical_utilisation&quot;: 0.3404973261408,
+        &quot;weight_margin_N_m&quot;: -431.9833203128,
+        &quot;weight_margin_ratio&quot;: 0.7774095772002
+      },
+      &quot;peaks&quot;: {
+        &quot;KC_extreme&quot;: 22.22222222222,
+        &quot;current_ratio&quot;: 0.5,
+        &quot;dynamic_pressure_N_m&quot;: 518.90625,
+        &quot;horizontal_N_m&quot;: 778.359375,
+        &quot;lift_N_m&quot;: 467.015625
+      },
+      &quot;t_coat_m&quot;: 0.075
+    },
+    {
+      &quot;W_s_N_m&quot;: 2011.942929822,
+      &quot;check&quot;: {
+        &quot;capacity_N_m&quot;: 1207.165757893,
+        &quot;demand_N_m&quot;: 1293.80625,
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: false,
+        &quot;lateral_utilisation&quot;: 1.071771827141,
+        &quot;utilisation&quot;: 1.071771827141,
+        &quot;vertical_utilisation&quot;: 0.2837043071845
+      },
+      &quot;coated_diameter_m&quot;: 0.5,
+      &quot;margin&quot;: {
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: false,
+        &quot;lateral_utilisation&quot;: 1.071771827141,
+        &quot;required_lateral_weight_N_m&quot;: 2156.34375,
+        &quot;required_vertical_weight_N_m&quot;: 570.796875,
+        &quot;required_weight_N_m&quot;: 2156.34375,
+        &quot;supplied_weight_N_m&quot;: 2011.942929822,
+        &quot;vertical_utilisation&quot;: 0.2837043071845,
+        &quot;weight_margin_N_m&quot;: -144.4008201778,
+        &quot;weight_margin_ratio&quot;: 0.9330344152328
+      },
+      &quot;peaks&quot;: {
+        &quot;KC_extreme&quot;: 20.0,
+        &quot;current_ratio&quot;: 0.5,
+        &quot;dynamic_pressure_N_m&quot;: 576.5625,
+        &quot;horizontal_N_m&quot;: 864.84375,
+        &quot;lift_N_m&quot;: 518.90625
+      },
+      &quot;t_coat_m&quot;: 0.1
+    },
+    {
+      &quot;W_s_N_m&quot;: 2568.13000234,
+      &quot;check&quot;: {
+        &quot;capacity_N_m&quot;: 1540.878001404,
+        &quot;demand_N_m&quot;: 1423.186875,
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: true,
+        &quot;lateral_utilisation&quot;: 0.9236207368158,
+        &quot;utilisation&quot;: 0.9236207368158,
+        &quot;vertical_utilisation&quot;: 0.2444878420983
+      },
+      &quot;coated_diameter_m&quot;: 0.55,
+      &quot;margin&quot;: {
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: true,
+        &quot;lateral_utilisation&quot;: 0.9236207368158,
+        &quot;required_lateral_weight_N_m&quot;: 2371.978125,
+        &quot;required_vertical_weight_N_m&quot;: 627.8765625,
+        &quot;required_weight_N_m&quot;: 2371.978125,
+        &quot;supplied_weight_N_m&quot;: 2568.13000234,
+        &quot;vertical_utilisation&quot;: 0.2444878420983,
+        &quot;weight_margin_N_m&quot;: 196.1518773399,
+        &quot;weight_margin_ratio&quot;: 1.082695483265
+      },
+      &quot;peaks&quot;: {
+        &quot;KC_extreme&quot;: 18.18181818182,
+        &quot;current_ratio&quot;: 0.5,
+        &quot;dynamic_pressure_N_m&quot;: 634.21875,
+        &quot;horizontal_N_m&quot;: 951.328125,
+        &quot;lift_N_m&quot;: 570.796875
+      },
+      &quot;t_coat_m&quot;: 0.125
+    },
+    {
+      &quot;W_s_N_m&quot;: 3177.28727224,
+      &quot;check&quot;: {
+        &quot;capacity_N_m&quot;: 1906.372363344,
+        &quot;demand_N_m&quot;: 1552.5675,
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: true,
+        &quot;lateral_utilisation&quot;: 0.8144093619132,
+        &quot;utilisation&quot;: 0.8144093619132,
+        &quot;vertical_utilisation&quot;: 0.2155789487417
+      },
+      &quot;coated_diameter_m&quot;: 0.6,
+      &quot;margin&quot;: {
+        &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+        &quot;is_stable&quot;: true,
+        &quot;lateral_utilisation&quot;: 0.8144093619132,
+        &quot;required_lateral_weight_N_m&quot;: 2587.6125,
+        &quot;required_vertical_weight_N_m&quot;: 684.95625,
+        &quot;required_weight_N_m&quot;: 2587.6125,
+        &quot;supplied_weight_N_m&quot;: 3177.28727224,
+        &quot;vertical_utilisation&quot;: 0.2155789487417,
+        &quot;weight_margin_N_m&quot;: 589.6747722402,
+        &quot;weight_margin_ratio&quot;: 1.227883723796
+      },
+      &quot;peaks&quot;: {
+        &quot;KC_extreme&quot;: 16.66666666667,
+        &quot;current_ratio&quot;: 0.5,
+        &quot;dynamic_pressure_N_m&quot;: 691.875,
+        &quot;horizontal_N_m&quot;: 1037.8125,
+        &quot;lift_N_m&quot;: 622.6875
+      },
+      &quot;t_coat_m&quot;: 0.15
+    }
+  ],
+  &quot;worked&quot;: {
+    &quot;W_s_N_m&quot;: 1058.479376935,
+    &quot;check&quot;: {
+      &quot;capacity_N_m&quot;: 635.0876261609,
+      &quot;demand_N_m&quot;: 1035.045,
+      &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+      &quot;is_stable&quot;: false,
+      &quot;lateral_utilisation&quot;: 1.62976722796,
+      &quot;utilisation&quot;: 1.62976722796,
+      &quot;vertical_utilisation&quot;: 0.4314089721071
+    },
+    &quot;coated_diameter_m&quot;: 0.4,
+    &quot;margin&quot;: {
+      &quot;governing_check&quot;: &quot;absolute_lateral&quot;,
+      &quot;is_stable&quot;: false,
+      &quot;lateral_utilisation&quot;: 1.62976722796,
+      &quot;required_lateral_weight_N_m&quot;: 1725.075,
+      &quot;required_vertical_weight_N_m&quot;: 456.6375,
+      &quot;required_weight_N_m&quot;: 1725.075,
+      &quot;supplied_weight_N_m&quot;: 1058.479376935,
+      &quot;vertical_utilisation&quot;: 0.4314089721071,
+      &quot;weight_margin_N_m&quot;: -666.5956230652,
+      &quot;weight_margin_ratio&quot;: 0.6135845554163
+    },
+    &quot;peaks&quot;: {
+      &quot;KC_extreme&quot;: 25.0,
+      &quot;current_ratio&quot;: 0.5,
+      &quot;dynamic_pressure_N_m&quot;: 461.25,
+      &quot;horizontal_N_m&quot;: 691.875,
+      &quot;lift_N_m&quot;: 415.125
+    },
+    &quot;t_coat_m&quot;: 0.05
+  }
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #7858: public API inventory, a synthetic concrete-coated pipe checked by hand through submerged weight, diameter-mean current, peak loads, the no-slip check and the required weight, a concrete thickness sweep, fix F1 (text, None and containers raise ValueError, not TypeError) and open findings F2 to F5.&quot;,
+    &quot;date&quot;: &quot;2026-12-25&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "V_D_m_s": 0.4246609621013,
+  "f1_refused_weights": [
+    "'1000'",
+    "None"
+  ],
+  "inputs": {
+    "C_H": 1.5,
+    "C_Z": 1.0,
+    "D_steel_m": 0.3,
+    "T_extreme_s": 10.0,
+    "U_extreme_m_s": 1.0,
+    "V_extreme_m_s": 0.5,
+    "V_ref_m_s": 0.6,
+    "gamma_SC": 1.1,
+    "heading_rad": 1.570796326795,
+    "mu_soil": 0.6,
+    "reduction_horizontal": 1.0,
+    "reduction_vertical": 0.9,
+    "reference_height_m": 3.0,
+    "rho_coat": 2400.0,
+    "rho_contents": 0.0,
+    "rho_steel": 7800.0,
+    "rho_w": 1025.0,
+    "roughness_m": 0.0001,
+    "sweep_t_coat_m": [
+      0.05,
+      0.075,
+      0.1,
+      0.125,
+      0.15
+    ],
+    "t_coat_m": 0.05,
+    "t_wall_m": 0.015
+  },
+  "sweep": [
+    {
+      "W_s_N_m": 1058.479376935,
+      "check": {
+        "capacity_N_m": 635.0876261609,
+        "demand_N_m": 1035.045,
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.62976722796,
+        "utilisation": 1.62976722796,
+        "vertical_utilisation": 0.4314089721071
+      },
+      "coated_diameter_m": 0.4,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.62976722796,
+        "required_lateral_weight_N_m": 1725.075,
+        "required_vertical_weight_N_m": 456.6375,
+        "required_weight_N_m": 1725.075,
+        "supplied_weight_N_m": 1058.479376935,
+        "vertical_utilisation": 0.4314089721071,
+        "weight_margin_N_m": -666.5956230652,
+        "weight_margin_ratio": 0.6135845554163
+      },
+      "peaks": {
+        "KC_extreme": 25.0,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 461.25,
+        "horizontal_N_m": 691.875,
+        "lift_N_m": 415.125
+      },
+      "t_coat_m": 0.05
+    },
+    {
+      "W_s_N_m": 1508.726054687,
+      "check": {
+        "capacity_N_m": 905.2356328123,
+        "demand_N_m": 1164.425625,
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.286323232088,
+        "utilisation": 1.286323232088,
+        "vertical_utilisation": 0.3404973261408
+      },
+      "coated_diameter_m": 0.45,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.286323232088,
+        "required_lateral_weight_N_m": 1940.709375,
+        "required_vertical_weight_N_m": 513.7171875,
+        "required_weight_N_m": 1940.709375,
+        "supplied_weight_N_m": 1508.726054687,
+        "vertical_utilisation": 0.3404973261408,
+        "weight_margin_N_m": -431.9833203128,
+        "weight_margin_ratio": 0.7774095772002
+      },
+      "peaks": {
+        "KC_extreme": 22.22222222222,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 518.90625,
+        "horizontal_N_m": 778.359375,
+        "lift_N_m": 467.015625
+      },
+      "t_coat_m": 0.075
+    },
+    {
+      "W_s_N_m": 2011.942929822,
+      "check": {
+        "capacity_N_m": 1207.165757893,
+        "demand_N_m": 1293.80625,
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.071771827141,
+        "utilisation": 1.071771827141,
+        "vertical_utilisation": 0.2837043071845
+      },
+      "coated_diameter_m": 0.5,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": false,
+        "lateral_utilisation": 1.071771827141,
+        "required_lateral_weight_N_m": 2156.34375,
+        "required_vertical_weight_N_m": 570.796875,
+        "required_weight_N_m": 2156.34375,
+        "supplied_weight_N_m": 2011.942929822,
+        "vertical_utilisation": 0.2837043071845,
+        "weight_margin_N_m": -144.4008201778,
+        "weight_margin_ratio": 0.9330344152328
+      },
+      "peaks": {
+        "KC_extreme": 20.0,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 576.5625,
+        "horizontal_N_m": 864.84375,
+        "lift_N_m": 518.90625
+      },
+      "t_coat_m": 0.1
+    },
+    {
+      "W_s_N_m": 2568.13000234,
+      "check": {
+        "capacity_N_m": 1540.878001404,
+        "demand_N_m": 1423.186875,
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.9236207368158,
+        "utilisation": 0.9236207368158,
+        "vertical_utilisation": 0.2444878420983
+      },
+      "coated_diameter_m": 0.55,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.9236207368158,
+        "required_lateral_weight_N_m": 2371.978125,
+        "required_vertical_weight_N_m": 627.8765625,
+        "required_weight_N_m": 2371.978125,
+        "supplied_weight_N_m": 2568.13000234,
+        "vertical_utilisation": 0.2444878420983,
+        "weight_margin_N_m": 196.1518773399,
+        "weight_margin_ratio": 1.082695483265
+      },
+      "peaks": {
+        "KC_extreme": 18.18181818182,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 634.21875,
+        "horizontal_N_m": 951.328125,
+        "lift_N_m": 570.796875
+      },
+      "t_coat_m": 0.125
+    },
+    {
+      "W_s_N_m": 3177.28727224,
+      "check": {
+        "capacity_N_m": 1906.372363344,
+        "demand_N_m": 1552.5675,
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.8144093619132,
+        "utilisation": 0.8144093619132,
+        "vertical_utilisation": 0.2155789487417
+      },
+      "coated_diameter_m": 0.6,
+      "margin": {
+        "governing_check": "absolute_lateral",
+        "is_stable": true,
+        "lateral_utilisation": 0.8144093619132,
+        "required_lateral_weight_N_m": 2587.6125,
+        "required_vertical_weight_N_m": 684.95625,
+        "required_weight_N_m": 2587.6125,
+        "supplied_weight_N_m": 3177.28727224,
+        "vertical_utilisation": 0.2155789487417,
+        "weight_margin_N_m": 589.6747722402,
+        "weight_margin_ratio": 1.227883723796
+      },
+      "peaks": {
+        "KC_extreme": 16.66666666667,
+        "current_ratio": 0.5,
+        "dynamic_pressure_N_m": 691.875,
+        "horizontal_N_m": 1037.8125,
+        "lift_N_m": 622.6875
+      },
+      "t_coat_m": 0.15
+    }
+  ],
+  "worked": {
+    "W_s_N_m": 1058.479376935,
+    "check": {
+      "capacity_N_m": 635.0876261609,
+      "demand_N_m": 1035.045,
+      "governing_check": "absolute_lateral",
+      "is_stable": false,
+      "lateral_utilisation": 1.62976722796,
+      "utilisation": 1.62976722796,
+      "vertical_utilisation": 0.4314089721071
+    },
+    "coated_diameter_m": 0.4,
+    "margin": {
+      "governing_check": "absolute_lateral",
+      "is_stable": false,
+      "lateral_utilisation": 1.62976722796,
+      "required_lateral_weight_N_m": 1725.075,
+      "required_vertical_weight_N_m": 456.6375,
+      "required_weight_N_m": 1725.075,
+      "supplied_weight_N_m": 1058.479376935,
+      "vertical_utilisation": 0.4314089721071,
+      "weight_margin_N_m": -666.5956230652,
+      "weight_margin_ratio": 0.6135845554163
+    },
+    "peaks": {
+      "KC_extreme": 25.0,
+      "current_ratio": 0.5,
+      "dynamic_pressure_N_m": 461.25,
+      "horizontal_N_m": 691.875,
+      "lift_N_m": 415.125
+    },
+    "t_coat_m": 0.05
+  }
+}
+</script>
+</main></body></html>

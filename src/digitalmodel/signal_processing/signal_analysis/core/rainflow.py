@@ -30,10 +30,19 @@ class RainflowCounter:
         Parameters
         ----------
         method : str, default='astm'
-            Counting method: 'astm', 'simplified', 'half_cycle', 'full_cycle'
+            'half_cycle' splits closed cycles. Other nonblank names count as 'astm'.
         bin_count : int, optional
-            Number of bins for histogram generation
+            Positive integer number of bins for histogram generation
         """
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("method must be a nonblank string")
+        if bin_count is not None and (
+            isinstance(bin_count, (bool, np.timedelta64))
+            or not isinstance(bin_count, (int, np.integer))
+            # The byte size of the n + 1 floating-point edges must fit np.intp.
+            or not 0 < int(bin_count) < np.iinfo(np.intp).max // np.dtype(float).itemsize
+        ):
+            raise ValueError("bin_count must be a positive integer with representable bin edges")
         self.method = method
         self.bin_count = bin_count
         self.cycles = None
@@ -177,7 +186,8 @@ class RainflowCounter:
         """
         Check this counter against the ASTM E1049-85 worked signal.
 
-        Counts ``[-2, 1, -3, 5, -1, 3, -4, 4, -2]`` and compares every
+        Counts ``[-2, 1, -3, 5, -1, 3, -4, 4, -2]`` with this counter's own
+        ``count_cycles`` (a subclass is checked) and compares every
         ``(range, mean, count)`` row with the hand-derived table
         ``CONTRACT_EXACT`` in :mod:`digitalmodel.fatigue.counting_contract`
         (counts by range: 3 -> 0.5, 4 -> 1.5, 6 -> 0.5, 8 -> 1.0, 9 -> 0.5).
@@ -195,7 +205,9 @@ class RainflowCounter:
         -------
         bool
             True when every row matches, False otherwise (each difference
-            is logged as a warning).
+            is logged as a warning). Also False when the count has no
+            ``range``, ``mean`` or ``count`` column, a nonfinite range, mean
+            or count, or a negative count.
         """
         if signal is not None:
             raise TypeError(
@@ -213,7 +225,26 @@ class RainflowCounter:
             df = self.count_cycles(CONTRACT_EXACT["signal"], extract_info=False)
         finally:
             self.cycles = stored
-        result = CycleCount(ranges=df["range"], counts=df["count"], means=df["mean"])
+        if not {"range", "mean", "count"} <= set(getattr(df, "columns", ())):
+            logger.warning("ASTM E1049-85 check: count has no range, mean or count column")
+            return False
+        columns = {
+            name: pd.to_numeric(df[name], errors="coerce").to_numpy(dtype=float)
+            for name in ("range", "mean", "count")
+        }
+        # The table comparison passes a NaN count (abs(nan - w) > tol is
+        # False), so refuse nonfinite rows here.
+        if not all(np.isfinite(values).all() for values in columns.values()):
+            logger.warning("ASTM E1049-85 check: nonfinite range, mean or count")
+            return False
+        # A negative count is never valid, and summing would let it offset
+        # a spurious positive count at the same (range, mean).
+        if (columns["count"] < 0).any():
+            logger.warning("ASTM E1049-85 check: negative cycle count")
+            return False
+        result = CycleCount(
+            ranges=columns["range"], counts=columns["count"], means=columns["mean"]
+        )
         violations = check_exact_distribution(result, CONTRACT_EXACT["expected"])
         for violation in violations:
             logger.warning("ASTM E1049-85 check: %s", violation)

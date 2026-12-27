@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the vortex shedding core: code review, hand-calculated shedding frequency, Reynolds number and profile statistics, and a velocity sweep. analyze_with_profile now passes a surface condition to the automatic Strouhal selection; it always took the smooth value. shedding_frequency now refuses booleans; True was taken as 1 and gave a frequency.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

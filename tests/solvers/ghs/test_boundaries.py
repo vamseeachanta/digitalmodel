@@ -180,3 +180,70 @@ def test_pre_launch_stage_failure_still_raises_without_attempt(tmp_path,monkeypa
         (Path(stage['work'])/'canary.pf').write_bytes(b'stale');real(stage,geometry)
     monkeypatch.setattr(runner,'_verify_stage',broken)
     with pytest.raises(ValueError):runner.run_synthetic_capture(p,*args,tmp_path/'stage',forbidden)
+
+
+_MALFORMED=[None,True,'exit',{'kind':None},{'kind':'stdout'},{'kind':'stdout','data':'text'},
+    {'kind':'stdout','data':float('nan')},{'kind':'stdout','data':1j},{'kind':'stdout','data':b'x','extra':1},
+    {'kind':'exit','returncode':True},{'kind':'exit','returncode':float('nan')},{'kind':'exit','returncode':None},
+    {'kind':'exit','returncode':'0'},{'kind':'exit','returncode':2147483648},{'kind':'unknown'},
+    {'kind':'timeout','extra':1}]
+
+
+def _numpy_int32_exit():
+    np=pytest.importorskip('numpy')
+    return {'kind':'exit','returncode':np.int32(0)}
+
+
+def _time_exit(which):
+    import datetime
+    return {'kind':'exit','returncode':datetime.timedelta(0) if which=='td' else datetime.datetime(2026,1,1)}
+
+
+@pytest.mark.parametrize('bad',[*_MALFORMED,'np_int32','td','dt'])
+def test_malformed_event_returns_failed_outcome_with_partial_hashes(bad):
+    import hashlib
+    if bad=='np_int32':bad=_numpy_int32_exit()
+    elif bad in ('td','dt'):bad=_time_exit(bad)
+    result=runner.inspect_synthetic_events([{'kind':'stdout','data':b'partial'},bad,{'kind':'exit','returncode':0}])
+    assert result['state']=='capture_failed' and result['attempts']==1
+    assert result['failure_reasons']==['malformed_event']
+    assert result['artifact_hashes']['stdout']==hashlib.sha256(b'partial').hexdigest()
+    assert result['byte_counts']['stdout']==7
+
+
+@pytest.mark.parametrize('position',['first','last'])
+def test_malformed_first_or_last_event(position):
+    good=[{'kind':'stdout','data':b''}]*3
+    events=[None,*good] if position=='first' else [*good,None]
+    assert runner.inspect_synthetic_events(events)['failure_reasons']==['malformed_event']
+
+
+def test_malformed_event_on_event_limit_edges():
+    edge=[{'kind':'stdout','data':b''}]*(runner.MAX_EVENTS-1)
+    assert runner.inspect_synthetic_events([*edge,None])['failure_reasons']==['malformed_event']
+    full=[{'kind':'stdout','data':b''}]*runner.MAX_EVENTS
+    assert runner.inspect_synthetic_events([*full,None])['failure_reasons']==['event_limit']
+
+
+def test_exit_returncode_range_edges_are_accepted():
+    for code in (-2147483648,2147483647):
+        assert runner.inspect_synthetic_events([{'kind':'exit','returncode':code}])['failure_reasons']==['nonzero_exit']
+    assert runner.inspect_synthetic_events([{'kind':'exit','returncode':-2147483649}])['failure_reasons']==['malformed_event']
+
+
+def test_malformed_backend_events_keep_consumed_attempt_outcome(tmp_path):
+    args=inputs();p=c.prepare_canary(*args)
+    def backend(**kwargs):return [{'kind':'stdout','data':'not bytes'},{'kind':'exit','returncode':0}]
+    result=runner.run_synthetic_capture(p,*args,tmp_path/'stage',backend)
+    assert result['state']=='capture_failed' and result['failure_reasons']==['malformed_event']
+    assert result['packet_sha256']==p['packet_sha256'] and result['argv_sha256']==p['argv_sha256']
+
+
+def test_malformed_events_then_failed_stage_check_keeps_both(tmp_path):
+    args=inputs();p=c.prepare_canary(*args)
+    def backend(**kwargs):
+        (Path(kwargs['stage']['work'])/'canary.rf').write_bytes(b'wrong')
+        return [{'kind':'exit','returncode':True}]
+    result=runner.run_synthetic_capture(p,*args,tmp_path/'stage',backend)
+    _assert_failed_after_attempt(result,p)
+    assert result['failure_reasons']==['malformed_event','stage_verification_failed']

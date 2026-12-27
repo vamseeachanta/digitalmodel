@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, a synthetic pulse travel time worked by hand and a sampling-interval sweep. pulse_peak_time now raises ValueError for an integer beyond the float range (it raised OverflowError, outside its documented contract) and TypeError for booleans and non-real samples ([False, True] had returned 1.0 s).",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,0 +1,1266 @@
+{
+ "schema_version": 1,
+ "database": "jacket_frames",
+ "units": {
+  "water_depth_m": "m",
+  "x_m": "m",
+  "y_m": "m",
+  "z_m": "m, positive up from still water level",
+  "youngs_modulus_pa": "Pa",
+  "shear_modulus_pa": "Pa",
+  "density_kg_m3": "kg/m3",
+  "outer_diameter_m": "m",
+  "wall_thickness_m": "m"
+ },
+ "records": [
+  {
+   "id": "nrel5-oc4-jacket",
+   "status": "cited",
+   "citation_id": "openfast-rtest-oc4-jacket",
+   "support_type": "jacket",
+   "turbine": "NREL 5 MW reference turbine",
+   "water_depth_m": 50.0,
+   "water_depth_citation_id": "openfast-rtest-oc4-jacket-fst",
+   "joints": [
+    {
+     "id": 1,
+     "x_m": 6.0,
+     "y_m": 6.0,
+     "z_m": -45.5
+    },
+    {
+     "id": 2,
+     "x_m": 6.0,
+     "y_m": 6.0,
+     "z_m": -45.0
+    },
+    {
+     "id": 3,
+     "x_m": 5.967,
+     "y_m": 5.967,
+     "z_m": -44.001
+    },
+    {
+     "id": 4,
+     "x_m": 5.939,
+     "y_m": 5.939,
+     "z_m": -43.127
+    },
+    {
+     "id": 5,
+     "x_m": 5.333,
+     "y_m": 5.333,
+     "z_m": -24.614
+    },
+    {
+     "id": 6,
+     "x_m": -6.0,
+     "y_m": 6.0,
+     "z_m": -45.5
+    },
+    {
+     "id": 7,
+     "x_m": -6.0,
+     "y_m": 6.0,
+     "z_m": -45.0
+    },
+    {
+     "id": 8,
+     "x_m": -5.967,
+     "y_m": 5.967,
+     "z_m": -44.001
+    },
+    {
+     "id": 9,
+     "x_m": -5.939,
+     "y_m": 5.939,
+     "z_m": -43.127
+    },
+    {
+     "id": 10,
+     "x_m": -5.333,
+     "y_m": 5.333,
+     "z_m": -24.614
+    },
+    {
+     "id": 11,
+     "x_m": -6.0,
+     "y_m": -6.0,
+     "z_m": -45.5
+    },
+    {
+     "id": 12,
+     "x_m": -6.0,
+     "y_m": -6.0,
+     "z_m": -45.0
+    },
+    {
+     "id": 13,
+     "x_m": -5.967,
+     "y_m": -5.967,
+     "z_m": -44.001
+    },
+    {
+     "id": 14,
+     "x_m": -5.939,
+     "y_m": -5.939,
+     "z_m": -43.127
+    },
+    {
+     "id": 15,
+     "x_m": -5.333,
+     "y_m": -5.333,
+     "z_m": -24.614
+    },
+    {
+     "id": 16,
+     "x_m": 6.0,
+     "y_m": -6.0,
+     "z_m": -45.5
+    },
+    {
+     "id": 17,
+     "x_m": 6.0,
+     "y_m": -6.0,
+     "z_m": -45.0
+    },
+    {
+     "id": 18,
+     "x_m": 5.967,
+     "y_m": -5.967,
+     "z_m": -44.001
+    },
+    {
+     "id": 19,
+     "x_m": 5.939,
+     "y_m": -5.939,
+     "z_m": -43.127
+    },
+    {
+     "id": 20,
+     "x_m": 5.333,
+     "y_m": -5.333,
+     "z_m": -24.614
+    },
+    {
+     "id": 21,
+     "x_m": 4.82,
+     "y_m": 4.82,
+     "z_m": -8.922
+    },
+    {
+     "id": 22,
+     "x_m": 4.385,
+     "y_m": 4.385,
+     "z_m": 4.378
+    },
+    {
+     "id": 23,
+     "x_m": 4.016,
+     "y_m": 4.016,
+     "z_m": 15.651
+    },
+    {
+     "id": 24,
+     "x_m": 4.0,
+     "y_m": 4.0,
+     "z_m": 16.15
+    },
+    {
+     "id": 25,
+     "x_m": -4.82,
+     "y_m": 4.82,
+     "z_m": -8.922
+    },
+    {
+     "id": 26,
+     "x_m": -4.385,
+     "y_m": 4.385,
+     "z_m": 4.378
+    },
+    {
+     "id": 27,
+     "x_m": -4.016,
+     "y_m": 4.016,
+     "z_m": 15.651
+    },
+    {
+     "id": 28,
+     "x_m": -4.0,
+     "y_m": 4.0,
+     "z_m": 16.15
+    },
+    {
+     "id": 29,
+     "x_m": -4.82,
+     "y_m": -4.82,
+     "z_m": -8.922
+    },
+    {
+     "id": 30,
+     "x_m": -4.385,
+     "y_m": -4.385,
+     "z_m": 4.378
+    },
+    {
+     "id": 31,
+     "x_m": -4.016,
+     "y_m": -4.016,
+     "z_m": 15.651
+    },
+    {
+     "id": 32,
+     "x_m": -4.0,
+     "y_m": -4.0,
+     "z_m": 16.15
+    },
+    {
+     "id": 33,
+     "x_m": 4.82,
+     "y_m": -4.82,
+     "z_m": -8.922
+    },
+    {
+     "id": 34,
+     "x_m": 4.385,
+     "y_m": -4.385,
+     "z_m": 4.378
+    },
+    {
+     "id": 35,
+     "x_m": 4.016,
+     "y_m": -4.016,
+     "z_m": 15.651
+    },
+    {
+     "id": 36,
+     "x_m": 4.0,
+     "y_m": -4.0,
+     "z_m": 16.15
+    },
+    {
+     "id": 37,
+     "x_m": 5.62,
+     "y_m": 0.0,
+     "z_m": -33.373
+    },
+    {
+     "id": 38,
+     "x_m": -5.62,
+     "y_m": 0.0,
+     "z_m": -33.373
+    },
+    {
+     "id": 39,
+     "x_m": 0.0,
+     "y_m": 5.62,
+     "z_m": -33.373
+    },
+    {
+     "id": 40,
+     "x_m": 0.0,
+     "y_m": -5.62,
+     "z_m": -33.373
+    },
+    {
+     "id": 41,
+     "x_m": 5.064,
+     "y_m": 0.0,
+     "z_m": -16.371
+    },
+    {
+     "id": 42,
+     "x_m": -5.064,
+     "y_m": 0.0,
+     "z_m": -16.371
+    },
+    {
+     "id": 43,
+     "x_m": 0.0,
+     "y_m": 5.064,
+     "z_m": -16.371
+    },
+    {
+     "id": 44,
+     "x_m": 0.0,
+     "y_m": -5.064,
+     "z_m": -16.371
+    },
+    {
+     "id": 45,
+     "x_m": 4.592,
+     "y_m": 0.0,
+     "z_m": -1.958
+    },
+    {
+     "id": 46,
+     "x_m": -4.592,
+     "y_m": 0.0,
+     "z_m": -1.958
+    },
+    {
+     "id": 47,
+     "x_m": 0.0,
+     "y_m": 4.592,
+     "z_m": -1.958
+    },
+    {
+     "id": 48,
+     "x_m": 0.0,
+     "y_m": -4.592,
+     "z_m": -1.958
+    },
+    {
+     "id": 49,
+     "x_m": 4.193,
+     "y_m": 0.0,
+     "z_m": 10.262
+    },
+    {
+     "id": 50,
+     "x_m": -4.193,
+     "y_m": 0.0,
+     "z_m": 10.262
+    },
+    {
+     "id": 51,
+     "x_m": 0.0,
+     "y_m": 4.193,
+     "z_m": 10.262
+    },
+    {
+     "id": 52,
+     "x_m": 0.0,
+     "y_m": -4.193,
+     "z_m": 10.262
+    },
+    {
+     "id": 53,
+     "x_m": 4.0,
+     "y_m": 4.0,
+     "z_m": 20.15
+    },
+    {
+     "id": 54,
+     "x_m": -4.0,
+     "y_m": 4.0,
+     "z_m": 20.15
+    },
+    {
+     "id": 55,
+     "x_m": 4.0,
+     "y_m": -4.0,
+     "z_m": 20.15
+    },
+    {
+     "id": 56,
+     "x_m": -4.0,
+     "y_m": -4.0,
+     "z_m": 20.15
+    },
+    {
+     "id": 57,
+     "x_m": 6.0,
+     "y_m": -6.0,
+     "z_m": -49.5
+    },
+    {
+     "id": 58,
+     "x_m": 6.0,
+     "y_m": 6.0,
+     "z_m": -49.5
+    },
+    {
+     "id": 59,
+     "x_m": -6.0,
+     "y_m": -6.0,
+     "z_m": -49.5
+    },
+    {
+     "id": 60,
+     "x_m": -6.0,
+     "y_m": 6.0,
+     "z_m": -49.5
+    },
+    {
+     "id": 61,
+     "x_m": 6.0,
+     "y_m": -6.0,
+     "z_m": -50.001
+    },
+    {
+     "id": 62,
+     "x_m": 6.0,
+     "y_m": 6.0,
+     "z_m": -50.001
+    },
+    {
+     "id": 63,
+     "x_m": -6.0,
+     "y_m": -6.0,
+     "z_m": -50.001
+    },
+    {
+     "id": 64,
+     "x_m": -6.0,
+     "y_m": 6.0,
+     "z_m": -50.001
+    }
+   ],
+   "members": [
+    {
+     "id": 1,
+     "joint_1": 1,
+     "joint_2": 2,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 2,
+     "joint_1": 2,
+     "joint_2": 3,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 3,
+     "joint_1": 3,
+     "joint_2": 4,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 4,
+     "joint_1": 4,
+     "joint_2": 5,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 5,
+     "joint_1": 6,
+     "joint_2": 7,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 6,
+     "joint_1": 7,
+     "joint_2": 8,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 7,
+     "joint_1": 8,
+     "joint_2": 9,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 8,
+     "joint_1": 9,
+     "joint_2": 10,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 9,
+     "joint_1": 11,
+     "joint_2": 12,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 10,
+     "joint_1": 12,
+     "joint_2": 13,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 11,
+     "joint_1": 13,
+     "joint_2": 14,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 12,
+     "joint_1": 14,
+     "joint_2": 15,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 13,
+     "joint_1": 16,
+     "joint_2": 17,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 14,
+     "joint_1": 17,
+     "joint_2": 18,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 15,
+     "joint_1": 18,
+     "joint_2": 19,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 16,
+     "joint_1": 19,
+     "joint_2": 20,
+     "section_1": 2,
+     "section_2": 2
+    },
+    {
+     "id": 17,
+     "joint_1": 5,
+     "joint_2": 21,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 18,
+     "joint_1": 21,
+     "joint_2": 22,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 19,
+     "joint_1": 22,
+     "joint_2": 23,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 20,
+     "joint_1": 23,
+     "joint_2": 24,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 21,
+     "joint_1": 10,
+     "joint_2": 25,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 22,
+     "joint_1": 25,
+     "joint_2": 26,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 23,
+     "joint_1": 26,
+     "joint_2": 27,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 24,
+     "joint_1": 27,
+     "joint_2": 28,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 25,
+     "joint_1": 15,
+     "joint_2": 29,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 26,
+     "joint_1": 29,
+     "joint_2": 30,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 27,
+     "joint_1": 30,
+     "joint_2": 31,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 28,
+     "joint_1": 31,
+     "joint_2": 32,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 29,
+     "joint_1": 20,
+     "joint_2": 33,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 30,
+     "joint_1": 33,
+     "joint_2": 34,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 31,
+     "joint_1": 34,
+     "joint_2": 35,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 32,
+     "joint_1": 35,
+     "joint_2": 36,
+     "section_1": 3,
+     "section_2": 3
+    },
+    {
+     "id": 33,
+     "joint_1": 8,
+     "joint_2": 3,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 34,
+     "joint_1": 13,
+     "joint_2": 8,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 35,
+     "joint_1": 13,
+     "joint_2": 18,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 36,
+     "joint_1": 18,
+     "joint_2": 3,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 37,
+     "joint_1": 4,
+     "joint_2": 37,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 38,
+     "joint_1": 37,
+     "joint_2": 20,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 39,
+     "joint_1": 19,
+     "joint_2": 37,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 40,
+     "joint_1": 37,
+     "joint_2": 5,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 41,
+     "joint_1": 9,
+     "joint_2": 38,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 42,
+     "joint_1": 38,
+     "joint_2": 15,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 43,
+     "joint_1": 14,
+     "joint_2": 38,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 44,
+     "joint_1": 38,
+     "joint_2": 10,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 45,
+     "joint_1": 4,
+     "joint_2": 39,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 46,
+     "joint_1": 39,
+     "joint_2": 10,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 47,
+     "joint_1": 9,
+     "joint_2": 39,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 48,
+     "joint_1": 39,
+     "joint_2": 5,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 49,
+     "joint_1": 19,
+     "joint_2": 40,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 50,
+     "joint_1": 40,
+     "joint_2": 15,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 51,
+     "joint_1": 14,
+     "joint_2": 40,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 52,
+     "joint_1": 40,
+     "joint_2": 20,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 53,
+     "joint_1": 5,
+     "joint_2": 41,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 54,
+     "joint_1": 41,
+     "joint_2": 33,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 55,
+     "joint_1": 20,
+     "joint_2": 41,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 56,
+     "joint_1": 41,
+     "joint_2": 21,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 57,
+     "joint_1": 10,
+     "joint_2": 42,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 58,
+     "joint_1": 42,
+     "joint_2": 29,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 59,
+     "joint_1": 15,
+     "joint_2": 42,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 60,
+     "joint_1": 42,
+     "joint_2": 25,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 61,
+     "joint_1": 5,
+     "joint_2": 43,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 62,
+     "joint_1": 43,
+     "joint_2": 25,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 63,
+     "joint_1": 10,
+     "joint_2": 43,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 64,
+     "joint_1": 43,
+     "joint_2": 21,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 65,
+     "joint_1": 20,
+     "joint_2": 44,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 66,
+     "joint_1": 44,
+     "joint_2": 29,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 67,
+     "joint_1": 15,
+     "joint_2": 44,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 68,
+     "joint_1": 44,
+     "joint_2": 33,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 69,
+     "joint_1": 21,
+     "joint_2": 45,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 70,
+     "joint_1": 45,
+     "joint_2": 34,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 71,
+     "joint_1": 33,
+     "joint_2": 45,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 72,
+     "joint_1": 45,
+     "joint_2": 22,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 73,
+     "joint_1": 25,
+     "joint_2": 46,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 74,
+     "joint_1": 46,
+     "joint_2": 30,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 75,
+     "joint_1": 29,
+     "joint_2": 46,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 76,
+     "joint_1": 46,
+     "joint_2": 26,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 77,
+     "joint_1": 21,
+     "joint_2": 47,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 78,
+     "joint_1": 47,
+     "joint_2": 26,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 79,
+     "joint_1": 25,
+     "joint_2": 47,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 80,
+     "joint_1": 47,
+     "joint_2": 22,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 81,
+     "joint_1": 33,
+     "joint_2": 48,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 82,
+     "joint_1": 48,
+     "joint_2": 30,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 83,
+     "joint_1": 29,
+     "joint_2": 48,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 84,
+     "joint_1": 48,
+     "joint_2": 34,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 85,
+     "joint_1": 22,
+     "joint_2": 49,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 86,
+     "joint_1": 49,
+     "joint_2": 35,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 87,
+     "joint_1": 34,
+     "joint_2": 49,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 88,
+     "joint_1": 49,
+     "joint_2": 23,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 89,
+     "joint_1": 26,
+     "joint_2": 50,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 90,
+     "joint_1": 50,
+     "joint_2": 31,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 91,
+     "joint_1": 30,
+     "joint_2": 50,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 92,
+     "joint_1": 50,
+     "joint_2": 27,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 93,
+     "joint_1": 22,
+     "joint_2": 51,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 94,
+     "joint_1": 51,
+     "joint_2": 27,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 95,
+     "joint_1": 26,
+     "joint_2": 51,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 96,
+     "joint_1": 51,
+     "joint_2": 23,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 97,
+     "joint_1": 34,
+     "joint_2": 52,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 98,
+     "joint_1": 52,
+     "joint_2": 31,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 99,
+     "joint_1": 30,
+     "joint_2": 52,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 100,
+     "joint_1": 52,
+     "joint_2": 35,
+     "section_1": 1,
+     "section_2": 1
+    },
+    {
+     "id": 101,
+     "joint_1": 24,
+     "joint_2": 53,
+     "section_1": 4,
+     "section_2": 4
+    },
+    {
+     "id": 102,
+     "joint_1": 28,
+     "joint_2": 54,
+     "section_1": 4,
+     "section_2": 4
+    },
+    {
+     "id": 103,
+     "joint_1": 32,
+     "joint_2": 56,
+     "section_1": 4,
+     "section_2": 4
+    },
+    {
+     "id": 104,
+     "joint_1": 36,
+     "joint_2": 55,
+     "section_1": 4,
+     "section_2": 4
+    },
+    {
+     "id": 105,
+     "joint_1": 58,
+     "joint_2": 1,
+     "section_1": 5,
+     "section_2": 5
+    },
+    {
+     "id": 106,
+     "joint_1": 57,
+     "joint_2": 16,
+     "section_1": 5,
+     "section_2": 5
+    },
+    {
+     "id": 107,
+     "joint_1": 60,
+     "joint_2": 6,
+     "section_1": 5,
+     "section_2": 5
+    },
+    {
+     "id": 108,
+     "joint_1": 59,
+     "joint_2": 11,
+     "section_1": 5,
+     "section_2": 5
+    },
+    {
+     "id": 109,
+     "joint_1": 62,
+     "joint_2": 58,
+     "section_1": 6,
+     "section_2": 6
+    },
+    {
+     "id": 110,
+     "joint_1": 61,
+     "joint_2": 57,
+     "section_1": 6,
+     "section_2": 6
+    },
+    {
+     "id": 111,
+     "joint_1": 64,
+     "joint_2": 60,
+     "section_1": 6,
+     "section_2": 6
+    },
+    {
+     "id": 112,
+     "joint_1": 63,
+     "joint_2": 59,
+     "section_1": 6,
+     "section_2": 6
+    }
+   ],
+   "cross_sections": [
+    {
+     "id": 1,
+     "youngs_modulus_pa": 210000000000.0,
+     "shear_modulus_pa": 80769000000.0,
+     "density_kg_m3": 7850.0,
+     "outer_diameter_m": 0.8,
+     "wall_thickness_m": 0.02
+    },
+    {
+     "id": 2,
+     "youngs_modulus_pa": 210000000000.0,
+     "shear_modulus_pa": 80769000000.0,
+     "density_kg_m3": 7850.0,
+     "outer_diameter_m": 1.2,
+     "wall_thickness_m": 0.05
+    },
+    {
+     "id": 3,
+     "youngs_modulus_pa": 210000000000.0,
+     "shear_modulus_pa": 80769000000.0,
+     "density_kg_m3": 7850.0,
+     "outer_diameter_m": 1.2,
+     "wall_thickness_m": 0.035
+    },
+    {
+     "id": 4,
+     "youngs_modulus_pa": 210000000000.0,
+     "shear_modulus_pa": 80769000000.0,
+     "density_kg_m3": 7850.0,
+     "outer_diameter_m": 1.2,
+     "wall_thickness_m": 0.04
+    },
+    {
+     "id": 5,
+     "youngs_modulus_pa": 210000000000.0,
+     "shear_modulus_pa": 80769000000.0,
+     "density_kg_m3": 3339.12,
+     "outer_diameter_m": 2.082,
+     "wall_thickness_m": 0.491
+    },
+    {
+     "id": 6,
+     "youngs_modulus_pa": 210000000000.0,
+     "shear_modulus_pa": 80769000000.0,
+     "density_kg_m3": 7850.0,
+     "outer_diameter_m": 2.082,
+     "wall_thickness_m": 0.06
+    }
+   ],
+   "reaction_joints": [
+    61,
+    62,
+    63,
+    64
+   ],
+   "interface_joints": [
+    24,
+    28,
+    32,
+    36,
+    53,
+    54,
+    55,
+    56
+   ],
+   "locator": "NRELOffshrBsline5MW_OC4Jacket_SubDyn.dat: STRUCTURE JOINTS (NJoints 64), BASE REACTION JOINTS (NReact 4), INTERFACE JOINTS (NInterf 8), MEMBERS (NMembers 112), CIRCULAR BEAM CROSS-SECTION PROPERTIES (NPropSetsCyl 6); coordinates in the SubDyn SS system, z positive up from still water level",
+   "gaps": "PropSet 5 is the file's equivalent tube for the grouted pile-leg connection (density 3339.12 kg/m3), not a steel section; hydrodynamic coefficients and marine growth (HydroDyn file), transition piece, tower and soil are not established in this catalogue"
+  }
+ ]
+}

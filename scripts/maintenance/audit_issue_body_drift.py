@@ -60,7 +60,7 @@ def classify(issue: dict, repo: str | None = None) -> dict | None:
     """Return a drift record if the issue body looks machine-overwritten.
 
     `repo` is the repo that was asked for. GitHub follows a transferred issue
-    to its new repo (digitalmodel#18 -> assethold#81), so a record whose own
+    to its new repo (for example digitalmodel#1 -> example-target#2), so a record whose own
     repo differs gets a `transferred:<owner/name>` flag.
     """
     body = issue.get("body") or ""

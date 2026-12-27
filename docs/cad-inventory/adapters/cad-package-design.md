@@ -35,8 +35,11 @@ Table 1. Roles of the plan mapped to modules on main.
 - Lengths are returned in metres. A file without a declared unit needs the caller's unit;
   a contradiction between the two is refused (`units.py`).
 - Optional kernels are imported lazily. A missing one raises `ImportError` naming the extra.
-- Every input is checked with `digitalmodel.common.validate`. Booleans, None, NaN,
-  complex and text are refused.
+- Inputs are refused when non-finite or of the wrong type: booleans, None, NaN,
+  complex and text. New modules check them with `digitalmodel.common.validate`.
+  `models.normalized_geometry`, through which the DXF, mesh, exchange and STEP mesh
+  readers pass their coordinates, checks each coordinate with `validate.finite` and
+  raises `CadReadError`; `export._exact` keeps its own check.
 - Topological validity, geometric fidelity and physical validation are reported
   separately (`.claude/rules/geometry-validation.md`). A valid B-rep proves topology only.
 

@@ -16,16 +16,18 @@ from digitalmodel.subsea.pipeline.buckling_common import (
     CommonBucklingCaculations,
     submerged_weight_per_length,
 )
+from digitalmodel.subsea.pipeline.download_demand import (
+    LBF_PER_IN_TO_N_PER_M,
+    required_download_n_per_m,
+)
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.units import MPA_PER_PSI
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
 
-# The module works in inches and pounds-force. 1 lbf = 4.4482216152605 N and
-# 1 in = 0.0254 m, both exact.
-LBF_PER_IN_TO_N_PER_M = 4.4482216152605 / 0.0254
-_DOWNLOAD_UNITS = {"N/m": 1.0, "lbf/in": LBF_PER_IN_TO_N_PER_M}
+# The module works in inches and pounds-force; LBF_PER_IN_TO_N_PER_M converts
+# its download to N/m (download_demand.py holds the exact factor).
 
 
 class UpheavalBuckling:
@@ -132,32 +134,9 @@ class UpheavalBuckling:
                 "in lbf/in despite its name. Give pipeline.required_download with "
                 "a value and a unit (N/m or lbf/in; 1 lbf/in = 175.13 N/m)"
             )
-        demand = pipeline_cfg.get("required_download")
-        if demand is None:
-            return None
-        if not isinstance(demand, dict) or set(demand) != {"value", "unit"}:
-            raise ValueError(
-                "pipeline.required_download must hold a value and a unit, "
-                "for example {value: 5000, unit: N/m}"
-            )
-        unit = demand["unit"]
-        if unit not in _DOWNLOAD_UNITS:
-            raise ValueError(
-                f"pipeline.required_download.unit {unit!r} is not supported; "
-                f"use one of {list(_DOWNLOAD_UNITS)}"
-            )
-        value = demand["value"]
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-            or value <= 0
-        ):
-            raise ValueError(
-                "pipeline.required_download.value must be a positive number; "
-                "leave required_download out if the demand has not been calculated"
-            )
-        return value * _DOWNLOAD_UNITS[unit]
+        return required_download_n_per_m(
+            pipeline_cfg.get("required_download"), name="pipeline.required_download"
+        )
 
     def get_cover_check(self, available_download, required_download):
         """Compare the available download with the demand, both in N/m.

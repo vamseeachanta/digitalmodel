@@ -1,0 +1,1 @@
+- Pile axial cases: `load_direction="tension"` gives the static pullout capacity as the shaft friction Qf with no end bearing (API RP 2A-WSD 21st ed., pullout clause; locator assumed, not read from a licensed copy, and corrected from Sec. 6.4.1, the compression clause, by the #7427 after-merge read), and lists the gaps it leaves open (#7316).

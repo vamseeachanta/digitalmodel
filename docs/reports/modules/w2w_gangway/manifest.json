@@ -1,0 +1,22 @@
+{
+  "artifacts": {
+    "README.md": "72bb05f53636a61e898c07e9aaef84ca599b137888dcc8bddd64921fb6e5f9ee",
+    "changes.json": "7face7bcecb6bc9e4ff0c3b55bc19f68c9627d212f8015b0ea1b06067c076a09",
+    "index.html": "10dc1a3f8a980e1836c6a15fad28e30ae4033813f9037fe56a307635db723b07",
+    "results.json": "302b524ca93d1dd83652c1127821db2e666d3549d4c8b4ebde0906f8b51441ea"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_w2w_gangway_module_report.py": "74d13f0d96f5c15ca30cf22b94b7926a0dfc060d82bf5732f884d131dd9488e3",
+    "src/digitalmodel/marine_ops/envelope_numerics.py": "97054140659d17a3cfeb41fb523ab6c0da1cd8ee1de1bd32ab099d103074a418",
+    "src/digitalmodel/marine_ops/w2w_gangway/__init__.py": "1a5faf727e875d3f1623d2eea65178da65e01db539b4c69b50536b50fb9607e9",
+    "src/digitalmodel/marine_ops/w2w_gangway/gangway_models.py": "0ebc7e7064d9f45ca78c7038dc8593e15e05c6703697455e0fce56b5d5fb1917",
+    "src/digitalmodel/marine_ops/w2w_gangway/operability.py": "d3315f80307a51d10a3fe3417f696da392e99d1ec91121b52774d7cb266c5e12",
+    "src/digitalmodel/marine_ops/w2w_gangway/relative_motion.py": "c3d67733a76239cff8f96ec95d7d99d8e5d0e120b0426c2f6e18a8cab94cb2d3",
+    "tests/marine_ops/w2w_gangway/test_operability.py": "1220133b71d3d3a38ea69e53c29cd198ba69233f23a9052ee9a417aa187a955f",
+    "tests/reporting/test_w2w_gangway_module_report.py": "aaf736816d49e11131692f9a8f539254d05c99f826cf99d451ed41c1b1574661"
+  }
+}

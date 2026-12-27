@@ -1,0 +1,32 @@
+# Row citation contract: schema.json#/$defs/citation defines every field.
+# Each data row references a key below through citation_id. Both keys cite the
+# same public report at different pages. Only numbers, names and block
+# designations are recorded; no text, figure or table is reproduced.
+# The report prints "Garden Bank block 426"; the BOEM protraction area is
+# Garden Banks (GB). tests/data_systems/test_scr_field_installations_7289.py
+# checks every value.
+schema_version: 1
+citation_schema: "schema.json#/$defs/citation"
+citations:
+  mms-tar-572-auger:
+    title: "Deepwater Riser Design, Fatigue Life and Standards Study Report"
+    publisher: "J P Kenny, Inc., prepared for the US Department of the Interior, Minerals Management Service"
+    url: "https://www.bsee.gov/sites/bsee.gov/files/research-reports/572aa.pdf"
+    catalogue_number: "MMS TA&R project 572; document 86330-20-R-RP-005"
+    revision: "Revision 1, issue for MMS approval; retrieved 2026-12-25"
+    date: "2007-10-22"
+    page: "Page 23 of 98, section 7.1 (Pipeline Riser Overview - SCR Systems, Introduction)"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Report prepared for a US federal agency and published without login on bsee.gov. No licence statement is printed in the report; only numerical values, names and block designations are recorded here with their locators."
+  mms-tar-572-independence-hub:
+    title: "Deepwater Riser Design, Fatigue Life and Standards Study Report"
+    publisher: "J P Kenny, Inc., prepared for the US Department of the Interior, Minerals Management Service"
+    url: "https://www.bsee.gov/sites/bsee.gov/files/research-reports/572aa.pdf"
+    catalogue_number: "MMS TA&R project 572; document 86330-20-R-RP-005"
+    revision: "Revision 1, issue for MMS approval; retrieved 2026-12-25"
+    date: "2007-10-22"
+    page: "Page 92 of 98, literature review summary of Mekha, OTC 18584 (2007); water depth also page 23 of 98, section 7.1"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Report prepared for a US federal agency and published without login on bsee.gov. No licence statement is printed in the report; only numerical values, names and block designations are recorded here with their locators."

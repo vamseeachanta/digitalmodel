@@ -151,7 +151,7 @@ gives 0.07244 Ω fresh and 0.10548 Ω final. The counts are 2 by initial current
 final current. Final output governs at 17 anodes for these two zones under the router's
 unadjusted stand-off resistance. The source specifies the 1.3 proximity factor for its
 150–300 mm clearance. Provenance flag for the 2005 edition:
-`verified-2005-tables`. The tabulated source values are left as extracted.
+`shared-2005-2010-tables` (one extraction serves the 2005 and 2010 tokens; not verified edition by edition). The tabulated source values are left as extracted.
 
 ### Current Demand per Structural Unit (14" Water Injection Riser — Table 5.7)
 | Structural Unit | Initial (A) | Mean (A) | Final (A) | Net Mass (kg) |
