@@ -140,9 +140,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "36fd6cde3cbe220699aa6a6f10f4f18da0f545c33e1f2f813cf073d1a7daea09"
+    "sha256": "640ed9f0fbb5ddfb24c81fa338e5bb0dcc12e345cd71a2b72d4a8a3ce7b31ac9"
   },
-  "commit": "1f69c5fb4254d626df799a31c82305db03031365",
+  "commit": "25a01e0c49da61796446fb3f4b396f8c50f9232f",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -3556,7 +3556,7 @@
     },
     {
       "path": "src/digitalmodel/materials/grades.py",
-      "sha256": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90"
+      "sha256": "45fb84436b8228a9d4a6b94b28be851afffad24131e3f5f85a0e952fee6c76ec"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness.py",
@@ -3580,7 +3580,7 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_mt_report.py",
-      "sha256": "f1e6c71fdd0a049311c99089a37881c7c444908cc0bf334345e05b529c7efae2"
+      "sha256": "9d242314a3c540e48333de403e32329c4e861b130f2b74f55cdcce007ee7e9f8"
     },
     {
       "path": "tests/riser_study/test_wall_basis_table.py",
