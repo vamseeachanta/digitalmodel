@@ -7483,6 +7483,7 @@
   "tests/scripts/test_full_suite.py": "platform",
   "tests/scripts/test_gen_native_batches.py": "platform",
   "tests/scripts/test_generate_module_families.py": "platform",
+  "tests/scripts/test_generate_numeric_refusal_tests.py": "platform",
   "tests/scripts/test_generate_report_oracle_tests.py": "platform",
   "tests/scripts/test_git_manager.py": "platform",
   "tests/scripts/test_input_sweep.py": "platform",
