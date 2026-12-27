@@ -61,9 +61,10 @@ def seam_offset(measured: MeasuredMotion, forecast) -> Dict[str, float]:
 
 @dataclass
 class DofError:
-    rmse: float
-    bias: float
+    rmse: Optional[float]
+    bias: Optional[float]
     correlation: Optional[float]
+    dropped_samples: int = 0
 
 
 def overlap_residuals(
@@ -105,19 +106,33 @@ def overlap_error(
     """Per-DOF RMSE / bias / correlation of forecast vs measured on their overlap.
 
     Correlation is ``None`` on a zero-variance window (RMSE/bias remain defined).
+    A sample whose measured or forecast value is not finite (an MRU dropout) is
+    dropped from that DOF, as ``aggregate_skill`` does, and counted in
+    ``dropped_samples``. A DOF left with fewer than ``min_overlap_samples``
+    finite pairs (an unrecorded DOF) gets ``None`` RMSE, bias and correlation,
+    as ``aggregate_skill`` reports an empty pool (#7107 F23).
     Thin wrapper over :func:`overlap_residuals`.
     """
     _tq, res = overlap_residuals(measured, forecast, min_overlap_samples=min_overlap_samples)
     out: Dict[str, DofError] = {}
     for d in DOF_NAMES:
         m, fc, err = res[d]
+        finite = np.isfinite(m) & np.isfinite(fc)
+        kept = int(finite.sum())
+        dropped = int(finite.size - kept)
+        if kept < min_overlap_samples:
+            out[d] = DofError(rmse=None, bias=None, correlation=None,
+                              dropped_samples=dropped)
+            continue
+        m, fc, err = m[finite], fc[finite], err[finite]
         rmse = float(np.sqrt(np.mean(err**2)))
         bias = float(np.mean(err))
         if np.std(m) > 0 and np.std(fc) > 0:
             corr = float(np.corrcoef(m, fc)[0, 1])
         else:
             corr = None
-        out[d] = DofError(rmse=rmse, bias=bias, correlation=corr)
+        out[d] = DofError(rmse=rmse, bias=bias, correlation=corr,
+                          dropped_samples=dropped)
     return out
 
 
