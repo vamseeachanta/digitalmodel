@@ -19,6 +19,7 @@ tests = [
   "tests/asset_integrity/test_api579_calculations_standalone.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_audit_001.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_campaign_comparability.py",
@@ -42,6 +43,7 @@ tests = [
   "tests/asset_integrity/test_ffs_coordinator.py",
   "tests/asset_integrity/test_ffs_decision_asset_classes.py",
   "tests/asset_integrity/test_ffs_evidence_boundaries.py",
+  "tests/asset_integrity/test_ffs_field_and_pit_boundaries.py",
   "tests/asset_integrity/test_ffs_field_dashboard.py",
   "tests/asset_integrity/test_ffs_input_validation.py",
   "tests/asset_integrity/test_ffs_lookup.py",
@@ -103,6 +105,8 @@ tests = [
   "tests/engineering_validation/pipe_sizing/test_production_validation.py",
   "tests/engineering_validation/pipe_sizing/test_property_based.py",
   "tests/lookup/test_b401_lookup.py",
+  "tests/lookup/test_free_span_lookup.py",
+  "tests/lookup/test_surrogate.py",
   "tests/materials/test_audit_regressions.py",
   "tests/materials/test_database.py",
   "tests/materials/test_ffs_material_library.py",
@@ -110,6 +114,9 @@ tests = [
   "tests/materials/test_line_pipe.py",
   "tests/materials/test_psl1_example.py",
   "tests/pipelines/test_api_rp_1102.py",
+  "tests/pipelines/test_api_rp_1102_fatigue.py",
+  "tests/pipelines/test_api_rp_1102_loads.py",
+  "tests/pipelines/test_api_rp_1102_report.py",
   "tests/process_piping/test_bolting.py",
   "tests/process_piping/test_example.py",
   "tests/process_piping/test_line_sizing.py",
@@ -253,6 +260,7 @@ extras = [
 tests = [
   "tests/citations/test_depth_band_reference.py",
   "tests/citations/test_hydrostatic_value.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
   "tests/citations/test_registry.py",
   "tests/citations/test_resolver.py",
   "tests/citations/test_resolver_link_boundaries.py",
@@ -301,6 +309,7 @@ tests = [
   "tests/docs/test_diffraction_benchmark_readiness.py",
   "tests/docs/test_digitalmodel_routing_contract.py",
   "tests/docs/test_drive_off_research_note.py",
+  "tests/docs/test_engineering_example_links.py",
   "tests/docs/test_ffs_api_579_parts_8_11_13_14_public_source_review.py",
   "tests/docs/test_ffs_fixed_platform_damaged_member_screen.py",
   "tests/docs/test_ffs_hull_structure_wastage_screen.py",
@@ -374,6 +383,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -755,13 +765,18 @@ extras = [
 
 [shards.infrastructure-core]
 tests = [
+  "tests/benchmarks/test_bench_drilling_window.py",
+  "tests/benchmarks/test_bench_process_thermal.py",
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/benchmarks/test_bench_signal_statistics.py",
+  "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_benchmark_classification.py",
   "tests/benchmarks/test_catenary_closed_form_inputs.py",
   "tests/benchmarks/test_cp_benchmarks.py",
   "tests/benchmarks/test_example_model_benchmark.py",
   "tests/benchmarks/test_seed_equivalence_metrics.py",
   "tests/benchmarks/test_wall_thickness_benchmarks.py",
+  "tests/common/test_optimize.py",
   "tests/data_systems/data/test_catalog.py",
   "tests/data_systems/data/test_migration.py",
   "tests/data_systems/data_procurement/metocean/test_cmems_offline.py",
@@ -840,6 +855,7 @@ tests = [
   "tests/reporting/test_design_data_layout.py",
   "tests/reporting/test_engine_golden.py",
   "tests/reporting/test_envelope_dashboard.py",
+  "tests/reporting/test_field_development_economics_module_report.py",
   "tests/reporting/test_gtm_pack_retirement.py",
   "tests/reporting/test_hse_section.py",
   "tests/reporting/test_knowledge_pack_acceptance.py",
@@ -1110,6 +1126,7 @@ tests = [
   "tests/naval_architecture/test_holtrop_reproduction.py",
   "tests/naval_architecture/test_hull_cap.py",
   "tests/naval_architecture/test_hull_form.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_hull_girder_screening.py",
   "tests/naval_architecture/test_hull_girder_screening_workflow.py",
   "tests/naval_architecture/test_hull_girder_smith.py",
@@ -1199,6 +1216,7 @@ tests = [
   "tests/orcaflex/test_report_builder.py",
   "tests/orcaflex/test_riser_config.py",
   "tests/orcaflex/test_riser_input_schema.py",
+  "tests/orcaflex/test_sacs_wf_local.py",
   "tests/orcaflex/test_synthetic_rope_design.py",
   "tests/orcaflex/test_viv_input_domains.py",
   "tests/orcaflex/test_viv_screening.py",
@@ -1578,6 +1596,8 @@ tests = [
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
   "tests/geotechnical/test_geotech_database.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_geotechnical.py",
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
@@ -1606,6 +1626,7 @@ tests = [
   "tests/geotechnical/test_soft_clay_example.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/gis/test_blender_export.py",
   "tests/gis/test_blender_point_script_contract.py",
@@ -1708,6 +1729,7 @@ tests = [
   "tests/test_pygmt_integration.py",
   "tests/test_pyvista_integration.py",
   "tests/test_skill_resolver.py",
+  "tests/thermal/test_package_die_edge_8060.py",
   "tests/visualization/design_tools/test_design_table.py",
   "tests/visualization/design_tools/test_design_table_fem.py",
   "tests/visualization/design_tools/test_freecad_hull.py",
@@ -1949,6 +1971,7 @@ tests = [
   "tests/structural/fatigue_analysis/test_fatigue_cli.py",
   "tests/structural/fatigue_analysis/test_rainflow_counter.py",
   "tests/structural/fatigue_analysis/test_reference_seastate_processor.py",
+  "tests/structural/fatigue_apps/test_doc_code_fences.py",
   "tests/structural/fatigue_apps/test_tension_stress_conversion_hand_calcs.py",
   "tests/structural/fe/test_elastic_buckling_workflow.py",
   "tests/structural/fe/test_von_mises_workflow.py",
@@ -2224,6 +2247,7 @@ tests = [
   "tests/subsea/pipeline/test_pipeline_upheaval_buckling.py",
   "tests/subsea/pipeline/test_pressure_loss_benchmark.py",
   "tests/subsea/pipeline/test_reliability.py",
+  "tests/subsea/pipeline/test_rock_uplift_7717.py",
   "tests/subsea/pipeline/test_thermal_expansion.py",
   "tests/subsea/pipeline/test_wave_velocity.py",
   "tests/subsea/pipeline/test_weibull_current.py",
@@ -2469,6 +2493,7 @@ tests = [
   "tests/capabilities/",
   "tests/cathodic_protection/",
   "tests/citations/",
+  "tests/common/test_optimize.py",
   "tests/compat/",
   "tests/contracts/",
   "tests/corrosion/",
@@ -2488,6 +2513,7 @@ tests = [
   "tests/integration/",
   "tests/lifting_lug/",
   "tests/lookup/",
+  "tests/lookup/test_surrogate.py",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2604,6 +2630,7 @@ tests = [
   "tests/capabilities/",
   "tests/cathodic_protection/",
   "tests/citations/",
+  "tests/common/test_optimize.py",
   "tests/compat/",
   "tests/contracts/",
   "tests/corrosion/",
@@ -2623,6 +2650,7 @@ tests = [
   "tests/integration/",
   "tests/lifting_lug/",
   "tests/lookup/",
+  "tests/lookup/test_surrogate.py",
   "tests/marine_ops/",
   "tests/materials/",
   "tests/motion_forecast/",
@@ -2732,6 +2760,7 @@ tests = [
   "tests/installation/test_shore_pull_in.py",
   "tests/installation/test_shore_pull_in_geometry.py",
   "tests/installation/test_shore_pull_in_sources.py",
+  "tests/lookup/test_free_span_lookup.py",
   "tests/marine_ops/installation/",
   "tests/motion_forecast/",
   "tests/solvers/orcaflex/modular_generator/test_gom_tieback_jumper_pipeline.py",
@@ -3166,6 +3195,7 @@ tests = [
   "tests/asset_integrity/test_alarp_demonstration.py",
   "tests/asset_integrity/test_api579_coverage.py",
   "tests/asset_integrity/test_applicability.py",
+  "tests/asset_integrity/test_audit_001.py",
   "tests/asset_integrity/test_bs7910_legacy_module.py",
   "tests/asset_integrity/test_calculations.py",
   "tests/asset_integrity/test_campaign_comparability.py",
@@ -3188,6 +3218,7 @@ tests = [
   "tests/asset_integrity/test_ffs_coordinator.py",
   "tests/asset_integrity/test_ffs_decision_asset_classes.py",
   "tests/asset_integrity/test_ffs_evidence_boundaries.py",
+  "tests/asset_integrity/test_ffs_field_and_pit_boundaries.py",
   "tests/asset_integrity/test_ffs_input_validation.py",
   "tests/asset_integrity/test_ffs_lookup.py",
   "tests/asset_integrity/test_ffs_published_examples.py",
@@ -3272,6 +3303,7 @@ tests = [
   "tests/asset_integrity/test_ffs_coordinator.py",
   "tests/asset_integrity/test_ffs_decision_asset_classes.py",
   "tests/asset_integrity/test_ffs_evidence_boundaries.py",
+  "tests/asset_integrity/test_ffs_field_and_pit_boundaries.py",
   "tests/asset_integrity/test_ffs_lookup.py",
   "tests/asset_integrity/test_ffs_validation.py",
   "tests/asset_integrity/test_level3_escalation.py",
@@ -3349,6 +3381,7 @@ tests = [
   "tests/asset_integrity/test_qra_mooring_failure.py",
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
 ]
 
 [sources."src/digitalmodel/base_configs/"]
@@ -3540,6 +3573,8 @@ tests = [
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
   "tests/asset_integrity/test_shell_distortion_screen.py",
+  "tests/benchmarks/test_bench_ship_power.py",
+  "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_cp_benchmarks.py",
   "tests/cathodic_protection/test_abs_ships_rebuild.py",
   "tests/cathodic_protection/test_abs_tables.py",
@@ -3905,6 +3940,7 @@ tests = [
   "tests/asset_integrity/test_ffs_coordinator.py",
   "tests/asset_integrity/test_ffs_decision_asset_classes.py",
   "tests/asset_integrity/test_ffs_evidence_boundaries.py",
+  "tests/asset_integrity/test_ffs_field_and_pit_boundaries.py",
   "tests/asset_integrity/test_ffs_lookup.py",
   "tests/asset_integrity/test_ffs_published_examples.py",
   "tests/asset_integrity/test_ffs_showcase.py",
@@ -3985,11 +4021,17 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/test_workflow.py",
   "tests/asset_integrity/test_api579_coverage.py",
+  "tests/asset_integrity/test_audit_001.py",
+  "tests/asset_integrity/test_ffs_field_and_pit_boundaries.py",
   "tests/asset_integrity/test_mooring_chain_degradation.py",
+  "tests/asset_integrity/test_part9_inspection.py",
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
   "tests/asset_integrity/test_pipeline_ffs_assessment.py",
+  "tests/benchmarks/test_bench_drilling_window.py",
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/benchmarks/test_bench_signal_statistics.py",
+  "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_cp_benchmarks.py",
   "tests/cathodic_protection/test_abs_ships_rebuild.py",
   "tests/cathodic_protection/test_abs_tables.py",
@@ -4052,6 +4094,8 @@ tests = [
   "tests/cathodic_protection/test_sensitivity.py",
   "tests/cathodic_protection/test_stray_current.py",
   "tests/cathodic_protection/test_test_vectors.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
+  "tests/common/test_optimize.py",
   "tests/docs/test_standards_citation_audit.py",
   "tests/drilling_riser/global_model/test_fatigue_channels.py",
   "tests/drilling_riser/stackup_drawing/test_workflow.py",
@@ -4071,6 +4115,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -4091,9 +4136,12 @@ tests = [
   "tests/field_development/test_visualization.py",
   "tests/field_development/test_workflow.py",
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/bemrosetta/test_cli.py",
   "tests/hydrodynamics/bemrosetta/test_converters.py",
@@ -4118,6 +4166,8 @@ tests = [
   "tests/integration/",
   "tests/lifting_lug/",
   "tests/lookup/test_b401_lookup.py",
+  "tests/lookup/test_free_span_lookup.py",
+  "tests/lookup/test_surrogate.py",
   "tests/marine_ops/fowt_quasi_static/test_report.py",
   "tests/marine_ops/marine_analysis/test_cli_exit_status_6599.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
@@ -4133,11 +4183,13 @@ tests = [
   "tests/marine_ops/test_operation_envelope.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_vessel_fleet_adapter.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/orcawave/test_spec_validation.py",
   "tests/pipelines/",
   "tests/power/commissioning/",
+  "tests/power/microgrid/",
   "tests/report_pack/test_alt_fuel_report_pack_demo.py",
   "tests/report_pack/test_foam_report_pack.py",
   "tests/report_pack/test_hull_girder_report_pack_demo.py",
@@ -4156,12 +4208,14 @@ tests = [
   "tests/reporting/test_layout_audit.py",
   "tests/reporting/test_output_destinations.py",
   "tests/reporting/test_pdf.py",
+  "tests/reporting/test_power_module_report.py",
   "tests/reporting/test_provenance.py",
   "tests/reporting/test_provenance_contract.py",
   "tests/reporting/test_reference_jacket_analysis.py",
   "tests/reporting/test_reporting_library.py",
   "tests/reporting/test_riser_fatigue_view.py",
   "tests/reporting/test_router_hook.py",
+  "tests/reporting/test_signal_processing_module_report.py",
   "tests/reporting/test_skeleton.py",
   "tests/reporting/test_spec.py",
   "tests/reporting/test_svg_audit.py",
@@ -4224,6 +4278,7 @@ tests = [
   "tests/subsea/pipeline/test_pipeline_lateral_buckling.py",
   "tests/subsea/pipeline/test_pipeline_pressure_loss.py",
   "tests/subsea/pipeline/test_pipeline_upheaval_buckling.py",
+  "tests/subsea/pipeline/test_rock_uplift_7717.py",
   "tests/subsea/pipeline/test_thermal_expansion.py",
   "tests/subsea/viv_analysis/test_audit_regressions.py",
   "tests/subsea/viv_analysis/test_frequency_analytic_limits.py",
@@ -4239,6 +4294,7 @@ tests = [
   "tests/test_pyvista_integration.py",
   "tests/test_restructure_compat.py",
   "tests/test_spectral_fatigue_validation.py",
+  "tests/thermal/test_package_die_edge_8060.py",
   "tests/unit/hull_library/",
   "tests/unit/hydrodynamics/test_g4_acceptance.py",
   "tests/unit/hydrodynamics/test_rectangular_drag_elements.py",
@@ -4599,6 +4655,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -4637,6 +4694,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -4662,6 +4720,7 @@ tests = [
 
 [sources."src/digitalmodel/floating_wind/"]
 tests = [
+  "tests/benchmarks/test_bench_wind.py",
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_physics.py",
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_routing.py",
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_type.py",
@@ -4677,6 +4736,11 @@ tests = [
   "tests/report_pack/test_foam_report_pack.py",
 ]
 
+[sources."src/digitalmodel/foam_system/data/"]
+tests = [
+  "tests/citations/test_provision_source_check_safety_subsea.py",
+]
+
 [sources."src/digitalmodel/geotechnical/"]
 tests = [
   "tests/ansys/test_mudmat.py",
@@ -4686,6 +4750,8 @@ tests = [
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
   "tests/geotechnical/test_geotech_database.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_geotechnical.py",
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
@@ -4711,6 +4777,7 @@ tests = [
   "tests/geotechnical/test_slope_workflow.py",
   "tests/geotechnical/test_soil_sensitivity.py",
   "tests/geotechnical/test_spudcan.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/geotechnical/test_weak_pocket.py",
   "tests/test_geotechnical_anchors.py",
   "tests/test_geotechnical_piles.py",
@@ -4777,6 +4844,11 @@ tests = [
   "tests/naval_architecture/test_hull_girder_screening_workflow.py",
 ]
 
+[sources."src/digitalmodel/hull_girder_screening/docs/"]
+tests = [
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
+]
+
 [sources."src/digitalmodel/hull_wastage_screen/"]
 tests = [
   "tests/asset_integrity/hull_wastage_screen/",
@@ -4810,6 +4882,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -5136,6 +5209,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -5560,6 +5634,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -6001,6 +6076,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -6171,6 +6247,7 @@ tests = [
 [sources."src/digitalmodel/lifting_lug/"]
 tests = [
   "tests/benchmarks/test_bench_signal_statistics.py",
+  "tests/citations/test_provision_source_check_safety_subsea.py",
   "tests/lifting_lug/",
   "tests/workflows/test_durable_workflows.py",
   "tests/workflows/test_lifting_lug_design.py",
@@ -6216,6 +6293,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -6578,6 +6656,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -6646,6 +6725,7 @@ tests = [
 [sources."src/digitalmodel/marine_ops/marine_engineering/"]
 tests = [
   "tests/fatigue/test_rainflow_invariants.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/marine_ops/marine_analysis/test_cli_exit_status_6599.py",
   "tests/marine_ops/marine_analysis/test_ocimf_charts.py",
   "tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py",
@@ -6713,6 +6793,7 @@ tests = [
   "tests/asset_integrity/test_rstreng_2d.py",
   "tests/asset_integrity/test_safety_case_example.py",
   "tests/asset_integrity/test_uniform_loss_diagnostic.py",
+  "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_catenary_closed_form_inputs.py",
   "tests/benchmarks/test_wall_thickness_benchmarks.py",
   "tests/capabilities/test_wall_thickness_3d.py",
@@ -6750,6 +6831,7 @@ tests = [
   "tests/field_development/test_cost_assumption_contract.py",
   "tests/field_development/test_decline_sensitivity.py",
   "tests/field_development/test_economics.py",
+  "tests/field_development/test_economics_screen_7104.py",
   "tests/field_development/test_facility_sizing.py",
   "tests/field_development/test_field_development.py",
   "tests/field_development/test_layout_model.py",
@@ -6924,6 +7006,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/",
   "tests/asset_integrity/test_hull_wastage_screen.py",
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/naval_architecture/test_array_integrity.py",
   "tests/naval_architecture/test_ballast_transfer_screen.py",
   "tests/naval_architecture/test_brep_tessellate.py",
@@ -6950,6 +7033,7 @@ tests = [
   "tests/naval_architecture/test_holtrop_power_example.py",
   "tests/naval_architecture/test_hull_cap.py",
   "tests/naval_architecture/test_hull_form.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_hull_girder_screening.py",
   "tests/naval_architecture/test_hull_girder_screening_workflow.py",
   "tests/naval_architecture/test_hull_girder_smith.py",
@@ -7000,6 +7084,7 @@ tests = [
   "tests/naval_architecture/test_vessel_stability_screening_workflow.py",
   "tests/naval_architecture/test_wigley_geometry.py",
   "tests/naval_architecture/test_yaw_moment_sweep.py",
+  "tests/report_pack/test_hull_allowable_report.py",
   "tests/solvers/openfoam/test_calm_water_study_record.py",
   "tests/solvers/openfoam/test_hull_case.py",
   "tests/solvers/openfoam/test_hull_manifest.py",
@@ -7025,11 +7110,14 @@ tests = [
 
 [sources."src/digitalmodel/naval_architecture/tank_gauging/"]
 tests = [
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
+  "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_tank_calibration.py",
   "tests/naval_architecture/test_tank_contents.py",
   "tests/naval_architecture/test_tank_corrections.py",
   "tests/naval_architecture/test_tank_free_surface.py",
+  "tests/report_pack/test_hull_allowable_report.py",
 ]
 
 [sources."src/digitalmodel/nde/"]
@@ -7063,6 +7151,7 @@ tests = [
   "tests/asset_integrity/test_qra_mooring_failure.py",
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
+  "tests/benchmarks/test_bench_wind.py",
   "tests/contracts/test_force_units_boundary_contract.py",
   "tests/data_systems/data_procurement/metocean/test_cmems_offline.py",
   "tests/drilling_riser/test_drift_off.py",
@@ -7132,6 +7221,13 @@ tests = [
   "tests/workflows/test_sweep_catalog.py",
 ]
 
+[sources."src/digitalmodel/orcaflex/data/"]
+tests = [
+  "tests/data_systems/data_procurement/test_catalogue_consistency_5426.py",
+  "tests/orcaflex/test_sacs_wf_local.py",
+  "tests/scripts/test_detect_touched_domains.py",
+]
+
 [sources."src/digitalmodel/orcaflex/reporting/"]
 tests = [
   "tests/asset_integrity/test_alarp_demonstration.py",
@@ -7139,6 +7235,7 @@ tests = [
   "tests/asset_integrity/test_qra_mooring_failure.py",
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
+  "tests/benchmarks/test_bench_wind.py",
   "tests/contracts/test_force_units_boundary_contract.py",
   "tests/data_systems/data_procurement/metocean/test_cmems_offline.py",
   "tests/drilling_riser/test_drift_off.py",
@@ -7374,6 +7471,7 @@ tests = [
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
   "tests/asset_integrity/test_pipeline_ffs_assessment.py",
+  "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_cp_benchmarks.py",
   "tests/cathodic_protection/test_abs_ships_rebuild.py",
   "tests/cathodic_protection/test_abs_tables.py",
@@ -7692,6 +7790,7 @@ tests = [
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/reporting/test_router_hook.py",
+  "tests/reporting/test_signal_processing_module_report.py",
   "tests/riser_fatigue/test_riser_fatigue_workflow.py",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_select_family_tests.py",
@@ -7772,6 +7871,7 @@ tests = [
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/reporting/test_router_hook.py",
+  "tests/reporting/test_signal_processing_module_report.py",
   "tests/riser_fatigue/test_riser_fatigue_workflow.py",
   "tests/scripts/test_closure_selection.py",
   "tests/scripts/test_select_family_tests.py",
@@ -9285,9 +9385,12 @@ tests = [
   "tests/drilling_riser/test_tsj_workflow.py",
   "tests/fatigue/",
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
@@ -9303,6 +9406,7 @@ tests = [
   "tests/reporting/test_riser_pipe_comparison.py",
   "tests/reporting/test_riser_pipe_source_coverage.py",
   "tests/reporting/test_router_hook.py",
+  "tests/reporting/test_signal_processing_module_report.py",
   "tests/riser_capability/test_database_register.py",
   "tests/riser_fatigue/",
   "tests/scripts/test_closure_selection.py",
@@ -9646,7 +9750,10 @@ tests = [
 [sources."src/digitalmodel/structural/stress/"]
 tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_liquefaction_hand_values.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
 ]
 
 [sources."src/digitalmodel/structural/structural_analysis/"]
@@ -9687,6 +9794,7 @@ tests = [
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
   "tests/cathodic_protection/test_engine_adapter.py",
+  "tests/common/test_optimize.py",
   "tests/contracts/test_force_units_boundary_contract.py",
   "tests/docs/test_agent_pack_functions.py",
   "tests/docs/test_rov_agent_pack.py",
@@ -9709,6 +9817,8 @@ tests = [
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
+  "tests/lookup/test_free_span_lookup.py",
+  "tests/lookup/test_surrogate.py",
   "tests/marine_ops/marine_engineering/test_adapter_manual.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
@@ -9799,6 +9909,7 @@ tests = [
   "tests/subsea/pipeline/test_pipeline_upheaval_buckling.py",
   "tests/subsea/pipeline/test_pressure_loss_benchmark.py",
   "tests/subsea/pipeline/test_reliability.py",
+  "tests/subsea/pipeline/test_rock_uplift_7717.py",
   "tests/subsea/pipeline/test_thermal_expansion.py",
   "tests/subsea/pipeline/test_wave_velocity.py",
   "tests/subsea/pipeline/test_weibull_current.py",
@@ -10015,6 +10126,7 @@ tests = [
   "tests/asset_integrity/test_part9_workflow.py",
   "tests/asset_integrity/test_pipeline_defect_screen.py",
   "tests/cathodic_protection/test_engine_adapter.py",
+  "tests/common/test_optimize.py",
   "tests/drilling_riser/stackup_drawing/test_workflow.py",
   "tests/drilling_riser/test_riser_stackup_workflow.py",
   "tests/drilling_riser/test_tsj_workflow.py",
@@ -10027,6 +10139,8 @@ tests = [
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
+  "tests/lookup/test_free_span_lookup.py",
+  "tests/lookup/test_surrogate.py",
   "tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py",
   "tests/orcaflex/test_fowt_mooring_workflow.py",
   "tests/reporting/test_router_hook.py",
@@ -10075,6 +10189,7 @@ tests = [
   "tests/subsea/pipeline/test_pipeline_upheaval_buckling.py",
   "tests/subsea/pipeline/test_pressure_loss_benchmark.py",
   "tests/subsea/pipeline/test_reliability.py",
+  "tests/subsea/pipeline/test_rock_uplift_7717.py",
   "tests/subsea/pipeline/test_thermal_expansion.py",
   "tests/subsea/pipeline/test_wave_velocity.py",
   "tests/subsea/pipeline/test_weibull_current.py",
@@ -10283,6 +10398,11 @@ tests = [
   "tests/asset_integrity/test_safety_case_example.py",
 ]
 
+[sources."src/digitalmodel/technical_safety/data/"]
+tests = [
+  "tests/citations/test_provision_source_check_safety_subsea.py",
+]
+
 [sources."src/digitalmodel/tests/"]
 tests = [
   "tests/repo_structure/test_repo_structure_contract.py",
@@ -10322,6 +10442,7 @@ tests = [
   "tests/asset_integrity/test_ffs_coordinator.py",
   "tests/asset_integrity/test_ffs_decision_asset_classes.py",
   "tests/asset_integrity/test_ffs_evidence_boundaries.py",
+  "tests/asset_integrity/test_ffs_field_and_pit_boundaries.py",
   "tests/asset_integrity/test_ffs_lookup.py",
   "tests/asset_integrity/test_ffs_validation.py",
   "tests/asset_integrity/test_fracture_mechanics_entry.py",
@@ -10366,6 +10487,7 @@ tests = [
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
+  "tests/geotechnical/test_suction_caisson_cases_7318.py",
   "tests/hydrodynamics/aqwa/test_offline_imports.py",
   "tests/hydrodynamics/rao_analysis/test_rao_analysis.py",
   "tests/infrastructure/installation/",
@@ -10493,6 +10615,11 @@ tests = [
   "tests/visualization/test_reporting_models.py",
 ]
 
+[sources."src/digitalmodel/viv_lock_in_bands.py"]
+tests = [
+  "tests/benchmarks/test_bench_wind.py",
+]
+
 [sources."src/digitalmodel/weather_window/"]
 tests = [
   "tests/workflows/test_durable_workflows.py",
@@ -10537,6 +10664,7 @@ tests = [
 
 [sources."src/digitalmodel/well/"]
 tests = [
+  "tests/benchmarks/test_bench_drilling_window.py",
   "tests/capabilities/test_pore_pressure_explorer.py",
   "tests/well/barriers/test_leak_path.py",
   "tests/well/barriers/test_permanent.py",
@@ -10569,6 +10697,7 @@ tests = [
 
 [sources."src/digitalmodel/well/drilling/"]
 tests = [
+  "tests/benchmarks/test_bench_drilling_window.py",
   "tests/capabilities/test_pore_pressure_explorer.py",
   "tests/well/barriers/test_leak_path.py",
   "tests/well/barriers/test_permanent.py",
@@ -10603,6 +10732,11 @@ tests = [
 tests = [
   "tests/well/completion/",
   "tests/well/intervention/",
+]
+
+[sources."src/digitalmodel/wind_energy/"]
+tests = [
+  "tests/benchmarks/test_bench_wind.py",
 ]
 
 [sources."src/digitalmodel/workflow_api/"]

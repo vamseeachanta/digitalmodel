@@ -1,0 +1,1 @@
+- Free-span cases (#7298): `soil_stiffness_for_case` gives the DNV-RP-F105 (2006) Sec. 7.4.10 shoulder stiffness KV and KL of a case from its outer diameter and specific mass ratio rs, and `with_soil_stiffness` records it under `soil.dynamic_stiffness`. The screens do not apply it yet; the gap now names the boundary-condition step.

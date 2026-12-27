@@ -53,7 +53,7 @@ starboard it is right-handed only with +z down:
 
 | Python | VBA | Role | Physics |
 |--------|-----|------|---------|
-| `f_kernel` | `funcF` / `funcFInt` | Velocity potential interaction | Used for sway force and yaw moment |
+| `f_kernel` | `funcF` / `funcFInt` | Velocity potential interaction | Used for sway force |
 | `g_kernel` | `funcG` / `funcGInt` | Stream function interaction | Used for surge force |
 
 ## Sectional Area Functions
@@ -63,21 +63,13 @@ Both implementations use a parabolic distribution:
 - Python `s1_function` returns **dimensionless** [0,1]; multiplied by area externally
 - VBA `SecArea1` returns **dimensional** (includes area factor)
 
-## Force Scaling Differences
+## Deep-water force scaling
 
-| Force | Python coefficient | VBA coefficient | Note |
-|-------|-------------------|-----------------|------|
-| Surge | `(2/3)·ρU²·A1·A2·∬ g_kernel` | `ρU² / (2π)` | Different scaling — verify in benchmarks |
-| Sway | `(2/3)·ρU²·A1·A2·∬ f_kernel` | `ρU²η / π` | VBA multiplies by η outside integral |
-| Yaw | `(2/3)·ρU²·A1·A2·∬ η·f_kernel` | `ρU²η / π` | Python puts the moment arm η inside the integral |
-
-The Python column is what `formulations.py` computes
-(`calculate_surge_force_infinite`, `calculate_sway_force_infinite`,
-`calculate_yaw_moment_infinite`); A1 and A2 are the midship section areas of
-the moored and passing ships. The 2/3 prefactor carries no citation in the
-code.
-
-**These scaling differences are the primary source of potential numerical mismatches** and must be verified in Phase 1d benchmarks.
+For unit parabolic shapes and dimensional midship areas A₁ and A₂, the
+surge integral carries ρU²A₁A₂/(2π). Sway and yaw carry ρU²A₁A₂/π.
+Yaw uses the derivative of the moored coordinate times its sectional
+shape. See the [Wang cross-check](../../../../docs/domains/passing_ship/wang_benchmark/REPORT.md)
+for the signed comparison and the finite-depth limitation.
 
 ## Unit System
 
