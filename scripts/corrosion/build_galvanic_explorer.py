@@ -146,14 +146,15 @@ only draws. Hover a cell for ΔV and the anodic (sacrificial) member.</p>
 
 <p class="note"><b>Basis.</b> The gold-relative index heuristic traces to
 MIL-F-14072D Table VI. MIL-STD-889D requires corrosion-rate evidence.
-For passive 304 and 316 we use a common flowing-seawater screening envelope
-based on Dexter, Table 1. Assumed potentials are −0.10 to 0 V vs SCE for passive
-steel and −0.36 to −0.28 V for copper. We align the midpoints to the copper
-index and use the widest separation for dissimilar pairs involving passive
-steel. The table shows nominal indices. Screening limits are
+For index comparisons, the metal with the larger index is anodic.
+Only copper against passive 304 or 316 in harsh marine and normal industrial
+service uses assumed flowing-seawater ranges (Dexter, Table 1). Copper
+(−0.36 to −0.28 V vs SCE) is anodic to passive stainless (−0.10 to 0 V).
+The widest separation governs at 0.36 V. All other pairs and controlled
+indoor service use the nominal indices below. Screening limits are
 <b>0.15&nbsp;V</b> harsh/marine, <b>0.25&nbsp;V</b> normal industrial,
-<b>0.50&nbsp;V</b> controlled indoor environments. The metal with the larger
-anodic index is anodic (sacrificial). <b>Area ratio:</b> a small anode coupled to
+<b>0.50&nbsp;V</b> controlled indoor environments.
+<b>Area ratio:</b> a small anode coupled to
 a large cathode can suffer concentrated attack. Proportional area scaling
 requires cathodic control, similar current density and a conductive electrolyte.
 <b>Practice caution:</b> series positions can invert in specific chemistries and

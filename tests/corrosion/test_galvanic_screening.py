@@ -69,9 +69,33 @@ class TestScreenCouple:
         r = screen_couple(steel, "copper")
         assert r.anodic == "copper" and r.cathodic == steel
         assert r.delta_v == pytest.approx(.36)  # widest separation, 0 - (-0.36)
-        assert screen_couple(steel, "copper", "normal_industrial").verdict != "OK"
+        assert "flowing-seawater" in " ".join(r.notes)
+        assert "MIL-F-14072D" not in " ".join(r.notes)
+        assert screen_couple(steel, "copper", "normal_industrial").verdict == "PROTECT"
         assert r.verdict == "PROTECT"
         assert compatibility_matrix().loc["copper", steel] == "PROTECT"
+
+    @pytest.mark.parametrize("steel", ["stainless_316_passive", "stainless_304_passive"])
+    @pytest.mark.parametrize("env", ["harsh_marine", "normal_industrial"])
+    @pytest.mark.parametrize("metal, gap", [("gold", 0.50), ("silver", 0.35)])
+    def test_noble_metals_use_stainless_group_index(self, steel, env, metal, gap):
+        # MIL-F-14072D Table VI heuristic: 0.50 minus 0.00 or 0.15 V.
+        r = screen_couple(steel, metal, env)
+        assert r.delta_v == pytest.approx(gap)
+        assert r.verdict == "PROTECT"
+        assert (r.anodic, r.cathodic) == (steel, metal)
+
+    @pytest.mark.parametrize("steel", ["stainless_316_passive", "stainless_304_passive"])
+    @pytest.mark.parametrize("metal, gap", [
+        ("carbon_steel", 0.35), ("cast_iron", 0.35),
+        ("aluminum_alloy", 0.40), ("cadmium_plated", 0.45), ("copper", 0.15),
+    ])
+    def test_indoor_stainless_uses_group_index(self, steel, metal, gap):
+        # Table VI group differences from 0.50 V, all within the indoor limit.
+        r = screen_couple(steel, metal, "controlled_indoor")
+        assert r.delta_v == pytest.approx(gap)
+        assert r.verdict == "OK"
+        assert "flowing-seawater" not in " ".join(r.notes)
 
     def test_marginal_band(self):
         # dV = 0.20 V: 0.05 V over the harsh-marine allowable -> MARGINAL,
@@ -93,11 +117,19 @@ class TestScreenCouple:
         ranks = [verdict_rank(r.verdict) for r in results]
         assert ranks == sorted(ranks)
 
-    def test_anodic_member_has_larger_index(self):
+    @pytest.mark.parametrize("env", ENVS)
+    def test_anodic_member_matches_screening_basis(self, env):
         for a, b in itertools.combinations(METALS, 2):
-            r = screen_couple(a, b, "harsh_marine")
-            if r.anodic is not None:
-                assert ANODIC_INDEX_V[r.anodic] > ANODIC_INDEX_V[r.cathodic]
+            r = screen_couple(a, b, env)
+            if env != "controlled_indoor" and {a, b} in (
+                {"copper", "stainless_304_passive"}, {"copper", "stainless_316_passive"}
+            ):
+                assert r.anodic == "copper"
+                assert r.delta_v == pytest.approx(0.36)
+            else:
+                assert r.delta_v == pytest.approx(abs(ANODIC_INDEX_V[a] - ANODIC_INDEX_V[b]))
+                if r.anodic is not None:
+                    assert ANODIC_INDEX_V[r.anodic] > ANODIC_INDEX_V[r.cathodic]
 
     def test_area_ratio_note_present_for_dissimilar(self):
         r = screen_couple("aluminum_alloy", "stainless_316_passive",

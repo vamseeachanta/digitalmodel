@@ -5,9 +5,9 @@ MIL-STD-889D assesses anodic corrosion rates. This voltage screen cannot
 establish compliance or predict penetration. Indices are engineering groups,
 not measured potentials for a particular joint.
 
-For passive stainless, use the largest separation across the screening
-ranges below. Other pairs use the absolute difference of nominal indices.
-The allowable difference depends on the service environment.
+Only copper against passive 304/316 in harsh marine or normal industrial
+service uses the largest separation of assumed flowing-seawater potentials.
+All other screens use the absolute difference of nominal group indices.
 
 ======================  ==================  =======================
 Environment class       Allowable ``dV``    Typical description
@@ -22,8 +22,8 @@ Environment class       Allowable ``dV``    Typical description
 
 Couples over the allowable difference need protection: electrical isolation,
 coating (coat the **cathode** — coating only the anode concentrates attack at
-coating defects), or cathodic protection. The metal with the **larger** anodic
-index is the anodic (sacrificial) member of the couple.
+coating defects), or cathodic protection. For index comparisons, the larger
+index identifies the anodic (sacrificial) member of the couple.
 
 A small anode facing a large cathode can suffer concentrated attack.
 Proportional scaling requires cathodic control, similar cathodic current
@@ -47,11 +47,11 @@ import pandas as pd
 
 from digitalmodel.common.validate import non_negative
 
-# Screening indices relative to gold. For passive 304 and 316 use a common
-# envelope, assuming -0.10 to 0 V vs SCE and copper -0.36 to -0.28 V.
-# Anchor the two midpoints to copper's existing index: 0.35 - (0.32 - 0.05).
+# Dexter Table 1 screening assumptions (V vs SCE): copper -0.36 to -0.28,
+# passive 304/316 -0.10 to 0. Keep these separate from gold-relative indices.
 _PASSIVE = ("stainless_316_passive", "stainless_304_passive")
-_HALF_RANGE_V = {"copper": 0.04, **dict.fromkeys(_PASSIVE, 0.05)}
+_COPPER_PASSIVE_MAX_V = 0.00 - (-0.36)
+
 ANODIC_INDEX_V: Dict[str, float] = {
     "gold": 0.00,
     "silver": 0.15,
@@ -61,8 +61,8 @@ ANODIC_INDEX_V: Dict[str, float] = {
     "cupronickel": 0.35,          # copper-nickel alloys (grouped with copper)
     "brass": 0.40,                # brasses (brass-and-bronze group)
     "bronze": 0.45,               # high brasses and bronzes group
-    "stainless_316_passive": 0.08,
-    "stainless_304_passive": 0.08,
+    "stainless_316_passive": 0.50,
+    "stainless_304_passive": 0.50,
     "carbon_steel": 0.85,         # plain carbon and low-alloy steels
     "cast_iron": 0.85,            # iron, wrought/gray/malleable (same group)
     "aluminum_alloy": 0.90,       # wrought Al other than 2000-series; Si-type castings
@@ -173,16 +173,19 @@ def screen_couple(
     """
     idx_a, idx_b = _lookup(metal_a), _lookup(metal_b)
     allow = _allowable(environment, environments)
-    delta_v = abs(idx_a - idx_b)
-    ranged = metal_a != metal_b and (metal_a in _PASSIVE or metal_b in _PASSIVE)
-    if ranged:
-        delta_v += _HALF_RANGE_V.get(metal_a, 0) + _HALF_RANGE_V.get(metal_b, 0)
+    copper_passive = environment in ("harsh_marine", "normal_industrial") and (
+        (metal_a == "copper" and metal_b in _PASSIVE)
+        or (metal_b == "copper" and metal_a in _PASSIVE)
+    )
+    delta_v = _COPPER_PASSIVE_MAX_V if copper_passive else abs(idx_a - idx_b)
     try:
         verdict = verdict_for_delta(delta_v, allow, marginal_band_v)
     except ValueError as exc:
         raise ValueError(f"{environment}: {exc}") from exc
 
-    if idx_a != idx_b:
+    if copper_passive:
+        anodic, cathodic = "copper", metal_b if metal_a == "copper" else metal_a
+    elif idx_a != idx_b:
         # larger anodic index = more active = anodic (sacrificial) member
         anodic, cathodic = (
             (metal_a, metal_b) if idx_a > idx_b else (metal_b, metal_a)
@@ -190,11 +193,13 @@ def screen_couple(
     else:
         anodic = cathodic = None
 
-    notes = ["Preliminary screening based on MIL-F-14072D Table VI. "
-             "MIL-STD-889D compatibility requires corrosion-rate evidence."]
-    if ranged:
-        notes.append("Maximum screening separation using the assumed flowing-seawater "
-                     "envelope for passive stainless. Verify service potentials.")
+    if copper_passive:
+        notes = ["Preliminary screening uses the widest assumed flowing-seawater "
+                 "separation for copper and passive stainless (Dexter Table 1). "
+                 "Verify service potentials."]
+    else:
+        notes = ["Preliminary screening based on MIL-F-14072D Table VI."]
+    notes.append("MIL-STD-889D compatibility requires corrosion-rate evidence.")
     if anodic is not None:
         notes.append(
             f"{anodic} is the anodic (sacrificial) member; {cathodic} is "

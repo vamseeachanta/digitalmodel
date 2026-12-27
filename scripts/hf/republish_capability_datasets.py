@@ -69,7 +69,9 @@ def _corrosion_standards() -> list[dict]:
         {"table": "cathodic_protection", "id": "DNV-RP-B401",
          "edition": DEFAULT_EDITION, "reference": standard_for_edition(DEFAULT_EDITION)},
         {"table": "galvanic_compatibility", "id": "MIL-F-14072",
-         "edition": "D, Table VI (preliminary index heuristic, passive stainless ranges based on Dexter Table 1)"},
+         "edition": ("D, Table VI (preliminary index heuristic). Only marine and industrial "
+                     "copper/passive stainless pairs use assumed flowing-seawater ranges "
+                     "(Dexter Table 1)")},
     ]
 
 
