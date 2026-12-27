@@ -101,6 +101,7 @@ True anomaly or unknown observation holds the screen for investigation; this
 hold is a screening policy, not a gas-migration diagnostic or standard limit.
 """
     source = citation("norsok")
+    zones, barriers = tuple(zones), tuple(barriers)
     if not zones:
         raise ValueError("at least one flow zone is required")
     zone_ids: set[str] = set()
@@ -111,6 +112,8 @@ hold is a screening policy, not a gas-migration diagnostic or standard limit.
         zone_ids.add(zone.zone_id)
         number("top_md_m", zone.top_md_m)
         c = zone.criteria
+        if not isinstance(c, BarrierCriteria):
+            raise TypeError("zone criteria must be BarrierCriteria")
         positive_integer("required_barriers", c.required_barriers)
         number("min_plug_length_md_m", c.min_plug_length_md_m, positive=True)
         number("min_above_zone_md_m", c.min_above_zone_md_m)

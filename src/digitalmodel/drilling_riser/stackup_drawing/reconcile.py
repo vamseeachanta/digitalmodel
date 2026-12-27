@@ -715,6 +715,16 @@ def _min_decimals(v: float, max_dec: int = 3) -> int:
     return max_dec
 
 
+def _joint_decimals(metres: float) -> int:
+    """Use the usual whole/tenth foot unless that loses over 0.5 percent."""
+    feet = metres * M2FT
+    start = 0 if abs(feet - round(feet)) < 0.05 else 1
+    for digits in range(start, MAX_DECIMALS):
+        if abs(round(feet, digits) - feet) <= 0.005 * abs(feet):
+            return digits
+    return MAX_DECIMALS
+
+
 def _precision_rule(fld: str, value: float) -> Optional[dict[str, set[int]]]:
     """Allowed ``{unit: {decimals}}`` for a printed field, fixed by field type."""
     last = fld.split(".")[-2] if fld.endswith(".value") else fld.split(".")[-1]
@@ -723,7 +733,7 @@ def _precision_rule(fld: str, value: float) -> Optional[dict[str, set[int]]]:
     if fld.startswith("derived.") and not last.endswith("_m"):
         return {"ratio": {1}}
     if last == "joint_length_m":
-        return {"ft": {0, 1}, "m": {2}}
+        return {"ft": {_joint_decimals(value)}, "m": {2}}
     if last == "wall_thickness_in":
         return {"in": {3}}
     if last.endswith("_in"):
@@ -1412,8 +1422,7 @@ def _expected_cells(spec: StackupDrawingSpec, key: str) -> dict[str, tuple]:
     else:
         dec = 1
         if _known(c.joint_length_m):
-            lft = float(c.joint_length_m) * M2FT
-            dec = 0 if abs(lft - round(lft)) < 0.05 else 1
+            dec = _joint_decimals(float(c.joint_length_m))
         out["qty_x"] = ("×", None)
         out["qty_len"] = _cell(c.joint_length_m, "joint_length_m", dec, factor=M2FT)
     out["top"] = _cell(c.top_el_m, "top_el_m", 2, True)
@@ -1841,6 +1850,8 @@ def reconcile(spec: StackupDrawingSpec, svg_text: str) -> dict[str, Any]:
     )
 
     # (b) positions ---------------------------------------------------------------
+    for problem in _title_problems(by_role.get("titleblock", []), W, y_title):
+        fail("b_positions", problem)
     for problem in _axis_correspondence(root, zones):
         fail("b_positions", problem)
 
@@ -1909,9 +1920,8 @@ def reconcile(spec: StackupDrawingSpec, svg_text: str) -> dict[str, Any]:
                         f"expected [{et:.2f}, {eb:.2f}] (|d|={dev:.2f} px)",
                     )
         # joint seams (verifies count x length inside the condensed break too)
-        if c.type in (CT.RISER_JOINT_BARE, CT.RISER_JOINT_BUOYANT) and _known(
-            c.joint_length_m
-        ):
+        if (c.type in (CT.RISER_JOINT_BARE, CT.RISER_JOINT_BUOYANT)
+                and c.known("joint_length_m") and c.known("count")):
             n = int(c.count)
             tag = NS + ("line" if c.type == CT.RISER_JOINT_BUOYANT else "rect")
             seams = sorted(
@@ -1976,7 +1986,12 @@ def reconcile(spec: StackupDrawingSpec, svg_text: str) -> dict[str, Any]:
         for cc in g.iter(NS + "circle")
         if cc.get("data-part") == "sheave"
     ]
-    if spec.tensioner_system is not None:
+    ts = spec.tensioner_system
+    if ts is not None and not (_known(ts.sheave_el_m) and _known(ts.sheave_radius_m)):
+        open_item("b_positions", "sheave geometry not established")
+        if sheaves:
+            fail("b_positions", "sheaves drawn without known elevation and radius")
+    elif ts is not None:
         for cc in sheaves:
             cy = _float_attr(cc, "cy")
             exp_y = T.y(float(spec.tensioner_system.sheave_el_m))
@@ -2073,7 +2088,7 @@ def reconcile(spec: StackupDrawingSpec, svg_text: str) -> dict[str, Any]:
             if txt == NA:
                 if fld is not None:
                     exp = _resolve(fld, cid, comps, sd, derived)
-                    if exp != NOT_FOUND:
+                    if _known(exp):
                         fail(
                             "e_not_found",
                             f"{cid or ''}:{fld} shown as n/a but spec value is {exp!r}",
@@ -2585,6 +2600,23 @@ def _check_design_data(spec, root, texts, rows, role_of, fail, note, open_item):
             continue
         want, _ = ids_of(None, fields)
         check_printed(f"{r} text {''.join(t.itertext())[:40]!r}", printed, want)
+        if r == "titleblock":
+            # Paired metric/imperial values share one citation. Each new
+            # field in a note must cite its own item before the next field.
+            pending = None
+            for sp in t:
+                fld = sp.get("data-field")
+                if fld in fields:
+                    did = getattr(_prov_for(spec, None, fld), "design_data_id", None)
+                    if pending and pending != (fld, did):
+                        fail(k, f"{pending[0]} missing adjacent citation {pending[1]}")
+                    pending = (fld, did) if did else None
+                if sp.get("data-dd") is not None:
+                    if not pending or pending[1] != sp.get("data-dd"):
+                        fail(k, f"incorrect adjacent citation {sp.get('data-dd')}")
+                    pending = None
+            if pending:
+                fail(k, f"{pending[0]} missing adjacent citation {pending[1]}")
     for f in sorted(missing):
         msg = f"{f}: printed value has no design_data_id"
         if has_register:
@@ -2605,6 +2637,33 @@ def _check_design_data(spec, root, texts, rows, role_of, fail, note, open_item):
     )
 
 
+def _title_problems(groups, width, y_title):
+    """Match each field to its heading at the independently computed cell."""
+    cells = [
+        ("DOCUMENT", "title_block.report_document_no", width - 192, 15),
+        ("WATER DEPTH", "datums.water_depth_m", 22, 62),
+        ("DRILL FLOOR (RKB) ABOVE MSL", "datums.air_gap_m", 22 + (width - 24) / 4, 62),
+        ("STACK-UP LENGTH, TOP TO MUDLINE", "reference_totals.stackup_length_m.value",
+         22 + (width - 24) / 2, 62),
+        ("RISER LENGTH, UFJ TO LFJ", "reference_totals.riser_length_ufj_lfj_m.value",
+         22 + 3 * (width - 24) / 4, 62),
+    ]
+    for cls, dy in (("tb-hdr", 0), ("tb-val", 20)):
+        texts = [t for g in groups for t in g if t.get("class") == cls]
+        if len(texts) != len(cells):
+            yield f"title block requires {len(cells)} {cls} cells"
+        for heading, field, x, y in cells:
+            at = [t for t in texts if abs(_fnan(t, "x") - x) <= PX_TOL
+                  and abs(_fnan(t, "y") - y_title - y - dy) <= PX_TOL]
+            if len(at) != 1:
+                yield f"title block {heading} missing or misplaced {cls}"
+            elif cls == "tb-hdr" and "".join(at[0].itertext()) != heading:
+                yield f"title block expected heading {heading}"
+            elif cls == "tb-val" and {sp.get("data-field") for sp in at[0]
+                                      if sp.get("data-field")} != {field}:
+                yield f"title block {heading} requires {field}"
+
+
 def _axis_correspondence(root: ET.Element, zones: list[dict]) -> list[str]:
     """The drawn axis segments and break marks must match the zone table."""
     out = []
@@ -2619,6 +2678,45 @@ def _axis_correspondence(root: ET.Element, zones: list[dict]) -> list[str]:
                 axis_breaks.append(el)
             elif role == "break" and el.tag == NS + "polyline" and "break" in cls:
                 zone_breaks.append(el)
+    if axis_segs:
+        axis = [el for g in root if g.get("data-role") == "axis" for el in g]
+        x = _fnan(axis_segs[0], "x1")
+        headers = [t for t in axis if t.get("class") == "axis-hdr"]
+        if len(headers) != 2:
+            out.append("axis needs both unit headings")
+        for side, heading in ((-1, "EL m"), (1, "ft")):
+            if not any("".join(t.itertext()) == heading
+                       and abs(_fnan(t, "x") - x - side * 8) <= PX_TOL
+                       and abs(_fnan(t, "y") - zones[0]["y_top"] - 6) <= PX_TOL
+                       for t in headers):
+                out.append(f"axis heading {heading} missing or misplaced")
+        ticks = {}
+        for line in axis:
+            if line.get("class") != "tick":
+                continue
+            unit = line.get("data-unit")
+            key = (line.get("data-tick-el-m"), unit)
+            side = -1 if unit == "m" else 1
+            y = _fnan(line, "y1")
+            if (key in ticks or not abs(_fnan(line, "x1") - x) <= PX_TOL
+                    or not abs(_fnan(line, "x2") - x - side * 6) <= PX_TOL
+                    or not abs(_fnan(line, "y2") - y) <= PX_TOL):
+                out.append(f"axis tick {key} duplicated or misplaced")
+            ticks[key] = (side, y)
+        for t in axis:
+            if t.get("class") != "tick-lbl" or "".join(t.itertext()) == "MSL":
+                continue
+            key = (t[0].get("data-tick-el-m"), t[0].get("data-unit")) if len(t) == 1 else None
+            if key not in ticks:
+                out.append(f"axis label {key} has no corresponding tick")
+                continue
+            side, y = ticks.pop(key)
+            if (not abs(_fnan(t, "x") - x - side * 8) <= PX_TOL
+                    or not abs(_fnan(t, "y") - y - 3.8) <= PX_TOL
+                    or t.get("text-anchor") != ("end" if side < 0 else "start")):
+                out.append(f"axis label {key} displaced from tick")
+        if ticks:
+            out.append("axis ticks missing labels")
     segs = sorted((_fnan(e, "y1"), _fnan(e, "y2")) for e in axis_segs)
     exp_segs = [(zn["y_top"], _T.y_bot(zn)) for zn in zones]
     if len(segs) != len(exp_segs) or any(
@@ -2678,6 +2776,18 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
     d_ = spec.datums
     rt = spec.reference_totals
     k = "d_totals"
+    offset_keys = ("tj_ib_tensioned_m", "tj_ib_mid_stroke_m", "tj_offset_from_mid_m")
+    for suffix in ("", "_workbook"):
+        keys = [key + suffix for key in offset_keys]
+        if all(key in rt and _known(rt[key].value) for key in keys):
+            tensioned, mid, offset = (rt[key].value for key in keys)
+            if abs(tensioned - mid - offset) > LEN_TOL_M:
+                fail(k, f"{keys[2]} {offset} m != tensioned minus mid-stroke {tensioned - mid:.4f} m")
+    for c in spec.components:
+        for field in ("count", "top_el_m", "bottom_el_m"):
+            if not c.known(field):
+                fail(k, f"{c.id}: {field} unavailable, closure not established")
+                return
     # per component: count x joint length == elevation span
     for c in spec.components:
         if all(
@@ -2756,17 +2866,22 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
         open_item(k, "mudline NOT_FOUND: stack-up totals not established")
         return
     mud = float(d_.mudline_el_m)
-    above = [
-        c
-        for c in stacked
-        if _known(c.bottom_el_m) and float(c.bottom_el_m) >= mud - 1e-6
-    ]
-    sum_el = sum(float(c.top_el_m) - float(c.bottom_el_m) for c in above)
-    sum_len = sum(
-        int(c.count) * float(c.joint_length_m)
-        for c in above
-        if _known(c.joint_length_m) and _known(c.count)
-    )
+    # Top-down union above mudline. Deduct the same trimmed length from
+    # each independent sum so count/length discrepancies remain visible.
+    sum_el = sum_len = 0.0
+    previous_bottom = math.inf
+    for c in stacked:
+        top, bottom = float(c.top_el_m), float(c.bottom_el_m)
+        exposed = max(0.0, min(top, previous_bottom) - max(bottom, mud))
+        previous_bottom = min(previous_bottom, bottom)
+        if exposed == 0:
+            continue
+        if not c.known("joint_length_m"):
+            open_item(k, f"{c.id}: joint length unavailable, closure not established")
+            return
+        sum_el += exposed
+        trimmed = top - bottom - exposed
+        sum_len += int(c.count) * float(c.joint_length_m) - trimmed
     res[k]["values"] = vals = {
         "sum_component_lengths_m": round(sum_len, 4),
         "sum_elevation_spans_m": round(sum_el, 4),
