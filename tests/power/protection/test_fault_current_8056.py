@@ -111,18 +111,24 @@ def test_the_rating_check_reports_the_margin(rating, margin, satisfied):
 
 def test_a_rating_equal_to_the_fault_current_within_rounding_is_satisfied():
     # F14 (#7106): the check is judged through common.limits.within_limit, so a rating
-    # one floating-point step below the computed current (equal to 1e-9 relative)
-    # passes, while a rating 1e-6 relative below it does not. The margin is reported
-    # unchanged.
-    fault = fault_current_point_to_point(**EXAMPLE).fault_current_a
+    # one floating-point step below a bound (equal to 1e-9 relative) counts as equal,
+    # while a rating 1e-6 relative below it does not. The margin is reported unchanged.
+    # FIX 028: with a source, equality with the estimate is unresolved (the utility
+    # angle is unknown); equality with the infinite-bus bound passes.
+    r0 = fault_current_point_to_point(**EXAMPLE)
+    fault, infinite = r0.fault_current_a, r0.fault_current_infinite_source_a
     at_rounding = math.nextafter(fault, 0.0)
     r = fault_current_point_to_point(**EXAMPLE, equipment_rating_a=at_rounding)
     assert r.rating_margin_a == at_rounding - fault < 0.0
-    assert r.rating_satisfied is True
+    assert r.rating_satisfied is None
     below = fault_current_point_to_point(**EXAMPLE, equipment_rating_a=fault * (1.0 - 1e-6))
     assert below.rating_satisfied is False
     exact = fault_current_point_to_point(**EXAMPLE, equipment_rating_a=fault)
-    assert exact.rating_margin_a == 0.0 and exact.rating_satisfied is True
+    assert exact.rating_margin_a == 0.0 and exact.rating_satisfied is None
+    bound = fault_current_point_to_point(**EXAMPLE, equipment_rating_a=math.nextafter(infinite, 0.0))
+    assert bound.rating_satisfied is True
+    short = fault_current_point_to_point(**EXAMPLE, equipment_rating_a=infinite * (1.0 - 1e-6))
+    assert short.rating_satisfied is None
 
 
 def test_without_a_rating_the_check_is_not_made():
