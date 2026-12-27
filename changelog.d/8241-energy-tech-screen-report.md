@@ -1,1 +1,1 @@
-- economics: module report revision G for `energy_tech_screen` (technology LCOE), with a synthetic plant at a zero cost of capital checked by hand (53.000 USD/MWh, sensitivity band 43.000 to 73.000 USD/MWh); no code change (#8241).
+- economics: module report revision G for `energy_tech_screen` (technology LCOE), with a synthetic plant at a zero cost of capital checked by hand (53.000 USD/MWh; capacity-factor rows 73.000 and 43.000 USD/MWh, 10 % WACC row 71.482 USD/MWh); no code change (#8241).
