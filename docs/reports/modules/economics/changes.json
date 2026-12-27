@@ -3,5 +3,35 @@
     "change": "Initial module report on pipeline_cost_model: public API inventory, a synthetic 24 m pipe priced by hand through the steel, coating and weld base and the eight installed-cost categories, and a wall thickness sweep. estimate_pipeline_capex dropped a mobilisation_cost given without the vessel inputs, and a tie_in_ends given without a per-end cost, so the total left out an input the caller supplied (F1, F2); both now raise ValueError.",
     "date": "2026-12-26",
     "revision": "A"
+  },
+  {
+    "change": "Adds lng_terminal_cost: public API inventory and a synthetic reference class of ten projects built on chosen multipliers, so that the fit, the 10 mtpa estimate, the scale exponent, the exclusions and the overrun quantiles are checked by hand. load_reference_class read a NaN or infinite capacity, and a NaN, zero or negative cost or escalation factor, as given, so the fit returned NaN coefficients or a log domain error that named no row (F5); it now raises ValueError naming the project and the column.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
+    "change": "Adds lng_export_economics. A synthetic cargo loses money and a lower fee misses discounted recovery. F6 rejects invalid cited values, partial grid inputs and out-of-range shares. F7 bounds payback by the contract, including zero-rate discounting. F8 withholds margin when a route omits port costs.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Fixes F3: capex_sensitivity passed case keys through, so a misspelt key such as vesel_day_rate raised TypeError from estimate_pipeline_cost. A key that neither estimate_pipeline_capex nor estimate_pipeline_cost accepts now raises ValueError naming the key and the case index.",
+    "date": "2026-12-26",
+    "revision": "D"
+  },
+  {
+    "change": "Checks the lng_terminal_cost prediction interval by hand on a case with known residuals: six one-factor rows and four base rows with residuals +0.1, -0.1, +0.1, -0.1 leave 2 degrees of freedom, s^2 = 0.02 and a prediction variance of 0.025 at the base case. With the closed-form Student t on 2 degrees of freedom (1.885618 at 0.9) the 80 % interval is 742.196 to 1347.354 USD/tpa about 1000 USD/tpa. No code change.",
+    "date": "2026-12-27",
+    "revision": "E"
+  },
+  {
+    "change": "Adds ppa_vs_grid_screen: public API inventory and a synthetic two-year contract checked by hand (levelised 88 / 2.1 = 41.905 USD/MWh against a 50 USD/MWh grid, a 62.5 % hourly match and 10 t CO2e avoided). levelised_escalating_price returned NaN or inf where its direct sums overflowed, for example 240 USD/MWh by the geometric series returned as NaN for 2000 years at 50 % and 60 % (F9). It now takes the same ratio in log space, and a levelised price above the largest float raises ValueError.",
+    "date": "2026-12-27",
+    "revision": "F"
+  },
+  {
+    "change": "Adds energy_tech_screen: public API inventory and a synthetic plant checked by hand at a zero cost of capital (CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed O&M, 3 variable and 7.5 x 4 = 30 fuel: 53.000 USD/MWh), with the capacity-factor and WACC sensitivity rows (43.000 to 73.000 USD/MWh). No code change; the review found no defect.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]

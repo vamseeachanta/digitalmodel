@@ -19,6 +19,8 @@ import os
 import warnings
 from decimal import Decimal
 from fractions import Fraction
+from itertools import pairwise
+from numbers import Real
 
 # Issue deprecation warning
 warnings.warn(
@@ -50,11 +52,129 @@ dm = DataManagement()
 viz_templates = VisualizationTemplates()
 
 
-def _is_integer_sample(v):
-    # NumPy treats timedeltas as integers and booleans as non-integers.
-    return isinstance(v, (numbers.Integral, np.bool_)) and not isinstance(
-        v, np.timedelta64
+class _SampleError(TypeError, ValueError):
+    """A sample that is no real stress reading.
+
+    #5957 refuses such a sample with TypeError and the #5966 follow-up with
+    ValueError; both contracts hold.
+    """
+
+
+def _finite_sample(index, value):
+    """Sample ``index`` of a trace as an exact Python int or a finite float, else raise.
+
+    rainflow 3.2.0 finds a reversal from the sign of the product of successive
+    differences. With NumPy fixed-width integers that product wraps (int16:
+    200 x -200 = -40,000 becomes +25,536), so the peak of [0, 200, 0] is lost
+    and the trace gives no cycle. A NaN compares false and loses its reversal
+    the same way, so a missing reading would count as zero damage (#5957
+    round 3). Booleans and text are not stresses.
+
+    Integers stay exact Python ints: as floats, 2**53 and 2**53 + 1 are equal
+    and their cycles vanish (#5957 round 4). Complex is refused before any
+    conversion: NumPy's float() of a complex scalar only warns and keeps the
+    real part, even when the imaginary part is NaN (#5957 round 4).
+
+    A 0-D array is unwrapped to its scalar first, so the checks below see
+    its true type: float() of np.array(2**53 + 1) would round it, and of
+    np.array(True) or np.array("5") would pass it (#5957 round 5). An array
+    with any dimension is not one sample.
+    """
+    if isinstance(value, np.ndarray):
+        if value.ndim != 0:
+            raise _SampleError(
+                f"time series sample {index} is an array, not a number "
+                f"(time_series must be a 1-D sequence): {value!r}"
+            )
+        value = value[()]
+    if isinstance(value, (complex, np.complexfloating)):
+        raise _SampleError(
+            f"time series sample {index} is not a number: "
+            f"time_series must hold real numbers, not complex values ({value!r})"
+        )
+    if value is None or value is pd.NA or value is pd.NaT:
+        raise _SampleError(
+            f"time series sample {index} is not a number: time_series must not "
+            f"contain NaN or infinite values (first at index {index})"
+        )
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, (Real, Decimal)):
+        raise _SampleError(
+            f"time series sample {index} is not a number: "
+            f"time_series must hold real numbers (got {value!r} at index {index})"
+        )
+    try:
+        sample = float(value)
+    except OverflowError:
+        sample = math.inf
+    except (TypeError, ValueError) as error:
+        raise _SampleError(
+            f"time series sample {index} is not a number: "
+            f"time_series must hold real numbers (got {value!r} at index {index})"
+        ) from error
+    if not math.isfinite(sample):
+        raise ValueError(_not_finite(index, value))
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    # Extended precision readings may differ by a whole cycle even
+    # when their nearest binary64 values coincide.
+    if isinstance(value, (Decimal, np.longdouble)):
+        if value == int(value):
+            return int(value)
+        if value != sample and Decimal(str(value)) != Decimal(str(sample)):
+            raise ValueError(
+                f"time series sample {index} loses precision as a time_series float"
+            )
+    if sample == 0 and value != 0:
+        raise ValueError(
+            f"time series sample {index} underflows to zero as a time_series float"
+        )
+    return sample
+
+
+def _not_finite(index, value):
+    return (
+        f"time series sample {index} is not finite: time_series must not contain "
+        f"NaN or infinite values (first at index {index}): {value!r}"
     )
+
+
+def _check_reversals(series):
+    """Refuse a reversal whose slope product rounds to zero (#5957).
+
+    rainflow tests the product of consecutive slopes. A negative product
+    rounded to -0.0 silently erases a reversal.
+    """
+    previous = 0
+    for a, b in pairwise(series):
+        delta = b - a
+        if delta:
+            # An overflowing product keeps its sign; only underflow erases it.
+            with np.errstate(over="ignore"):
+                lost = previous and (previous < 0) != (delta < 0) and previous * delta == 0
+            if lost:
+                raise ValueError("rainflow reversal underflows to zero")
+            previous = delta
+
+
+def _exact_trace(time_series):
+    """The trace as finite samples whose differences are exact or floats.
+
+    A trace of integers stays integral. In a trace that mixes integers and
+    floats, each integer is compared with a float; one that has no exact float
+    (beyond 2**53) is refused rather than rounded (#5957 round 4).
+    """
+    if isinstance(time_series, (str, bytes, bytearray)):
+        raise TypeError("time series must contain real stress samples")
+    series = [_finite_sample(i, x) for i, x in enumerate(time_series)]
+    if any(isinstance(x, float) for x in series):
+        for i, x in enumerate(series):
+            if isinstance(x, int) and float(x) != x:
+                raise ValueError(
+                    f"time series sample {i} ({x}) has no exact float; "
+                    "give the whole trace as integers or as floats"
+                )
+        _check_reversals(series)
+    return series
 
 
 # Inputs that already carry a dtype; everything else is materialized as a list.
@@ -88,7 +208,8 @@ def _cycle_samples(time_series):
     use object arrays to retain the original values.
     """
     if isinstance(time_series, (str, bytes, bytearray)):
-        raise ValueError(
+        raise _SampleError(
+            "time series must contain real stress samples: "
             "time_series must be a sequence of real numbers, not text or bytes"
         )
     if isinstance(time_series, (collections.abc.Mapping, collections.abc.Set)):
@@ -113,48 +234,34 @@ def _cycle_samples(time_series):
             f"time_series must be a 1-D sequence (got {raw.ndim} dimensions)"
         )
     kind = raw.dtype.kind
+    if kind == "b" and raw.size:
+        # Booleans are not stresses (#5957).
+        raise _SampleError(
+            f"time series sample 0 is not a number: "
+            f"time_series must hold real numbers (got {raw[0]!r} at index 0)"
+        )
     if kind in "iub":
         return [int(v) for v in raw.tolist()]
     if kind == "c":
-        raise ValueError("time_series must hold real numbers, not complex values")
+        raise _SampleError(
+            "time series sample 0 is not a number: "
+            "time_series must hold real numbers, not complex values"
+        )
     if kind == "f":
         finite = np.isfinite(raw)
+        if not finite.all():
+            bad = int(np.flatnonzero(~finite)[0])
+            raise ValueError(_not_finite(bad, raw[bad]))
         samples = raw.astype(np.promote_types(raw.dtype, np.float64), copy=False)
-    else:
-        samples = []
-        finite = np.ones(raw.shape, dtype=bool)
-        float_dtype = None
-        needs_exact = False
-        for i, v in enumerate(raw):
-            if isinstance(v, (complex, np.complexfloating)):
-                raise ValueError(
-                    "time_series must hold real numbers, not complex values"
-                )
-            if _is_integer_sample(v):
-                v = int(v)
-                needs_exact |= abs(v) >= 2**53
-            elif v is None or v is pd.NA or v is pd.NaT:
-                finite[i] = False
-            elif isinstance(v, (float, np.floating)):
-                finite[i] = np.isfinite(v)
-                float_dtype = np.promote_types(float_dtype or np.float64, type(v))
-            elif isinstance(v, (Decimal, Fraction)):
-                finite[i] = not isinstance(v, Decimal) or v.is_finite()
-                needs_exact = True
-                float_dtype = float_dtype or np.float64
-            else:
-                raise ValueError(
-                    f"time_series must hold real numbers (got {v!r} at index {i})"
-                )
-            samples.append(v)
-        if float_dtype is not None and finite.all():
-            samples = np.asarray(samples, dtype=object if needs_exact else float_dtype)
-    if not finite.all():
-        bad = np.flatnonzero(~finite)
-        raise ValueError(
-            "time_series must not contain NaN or infinite values "
-            f"(first at index {int(bad[0])})"
-        )
+        _check_reversals(samples)
+        return samples
+    # Each sample is checked by _finite_sample (#5957): an exact int, a finite
+    # float, or refused. A trace mixing floats with integers that have no
+    # exact float is refused, and so is a reversal lost to underflow.
+    samples = _exact_trace(list(raw))
+    if any(isinstance(v, float) for v in samples):
+        needs_exact = any(isinstance(v, int) and abs(v) >= 2**53 for v in samples)
+        samples = np.asarray(samples, dtype=object if needs_exact else np.float64)
     return samples
 
 
@@ -764,7 +871,11 @@ class TimeSeriesComponents:
         logging.debug("Rainflow count from time series ... BEGIN")
 
         # A NaN sample corrupts the ranges that cross it (#5966), so refuse
-        # non-finite input as fatigue.rainflow_count does.
+        # non-finite input as fatigue.rainflow_count does. The input is
+        # materialized once: an iterator would be used up by rainflow, leaving
+        # nothing for the two-point check below (#5957 round 2). Each sample
+        # becomes an exact int or a finite float (#5957 rounds 3-4), see
+        # _finite_sample and _exact_trace.
         values = _cycle_samples(time_series)
 
         df_columns = ["range", "mean", "count", "i_start", "i_end"]
@@ -814,6 +925,24 @@ class TimeSeriesComponents:
                 df = df.astype(dict(zip(df_columns, types)))
             except (FloatingPointError, OverflowError) as exc:
                 raise ValueError("time_series cycle result exceeds float limits") from exc
+        # A zero range is no stress cycle, and 0 ** -m has no fatigue life:
+        # rainflow 3.2.0 emits one for [5, 5, 5], and 3.3.0 also for [5, 5].
+        df = df[df["range"] != 0].reset_index(drop=True)
+        if df.empty and len(values) == 2 and values[0] != values[1]:
+            # rainflow 3.2.0 reversals() yields the last point only after a
+            # third sample, so a two-point series lost its one excursion: a
+            # residual half cycle (#5913 follow-up).
+            first, last = values[0], values[1]
+            with np.errstate(over="ignore", invalid="ignore"):
+                row = (abs(last - first), 0.5 * (first + last), 0.5, 0, 1)
+            df = pd.DataFrame([row], columns=df_columns, dtype=object)
+            df = df.astype(dict(zip(df_columns, types)))
+        for r, m in zip(df["range"], df["mean"]):
+            if not (isinstance(r, int) or np.isfinite(r)) or not np.isfinite(m):
+                raise ValueError(
+                    "time_series cycle result exceeds float limits: "
+                    "nonfinite rainflow range or mean"
+                )
         logging.debug("Rainflow count from time series ... END")
 
         return df, df.to_dict()

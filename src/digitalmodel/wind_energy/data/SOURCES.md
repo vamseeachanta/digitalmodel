@@ -48,7 +48,8 @@ Installation in the same basis (all read 19 Dec 2026):
 - Missing value codes (99, 999, 9999) removed; missing fields stay empty.
 - One record per hour: for each field, the valid record nearest the top of the
   hour within 30 minutes. Wind uses the :00 record; waves in 2023 were reported
-  at :10 and :40, so wave values come from :10.
+  at :10 and :40, so wave values come from :10, else from the :40 record of
+  the previous hour.
 - Columns: `time_utc, wspd_ms, wdir_deg, wvht_m, dpd_s` (wind at anemometer
   height, direction the wind comes from, significant wave height, dominant
   period).

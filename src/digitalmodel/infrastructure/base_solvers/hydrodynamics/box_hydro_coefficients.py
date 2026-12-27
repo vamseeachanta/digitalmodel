@@ -55,11 +55,25 @@ in Table A-2 and the workbook names no source. For r < 1, P_up(r) tracks Lamb's
 k' for a prolate spheroid rotating about an equatorial diameter, taken against
 r = b/a (Lamb, Hydrodynamics, 6th ed., 1932, Art. 115, Eq. (8) and table,
 p. 155): within 0.0085 of every printed row from a/b = 1.50 to 9.97, within
-0.0095 of Eq. (8) for r = 0.10 to 0.99, and P_up(1) = 0.0035 against k' = 0 for a sphere. That P_up is a fit of Lamb's k'
-is inferred from this agreement, not stated by a source. Not established: the
-P_up branch for 1 <= r < 1.6, the source of P_lo, and whether the workbook's
-axis mapping (a' along the rotation axis i) matches Lamb's, whose a is the
-semi-axis of symmetry and whose rotation is about an equatorial diameter.
+0.0095 of Eq. (8) for r = 0.10 to 0.99. P_up(1) = 0.0035 against zero
+for a sphere.
+
+Axis check. With Lamb's a = a' and b = b', axis i is the spheroid's
+symmetry axis. Spin about i drives no normal velocity in ideal flow and
+has zero added inertia. Lamb's equatorial rotation is perpendicular to i.
+For example, L = 4, W = pi, H = 1 m gives r_x = 0.5 and CArot_x = 0.238228
+against Lamb's equatorial 0.240. The axes differ despite the agreement.
+The box fit remains assumed. A physical justification for applying the
+equatorial coefficient about i is not established.
+
+Oblate comparison. Continuing Eq. (8) to b/a > 1 gives an independent
+shape check. On r = 1.00 to 1.59 in steps of 0.01 the largest absolute
+P_up difference is 0.026547 at 1.59. At r = 2 the scaled P_lo gives
+0.315770 against 0.338578. Removing the scale factor, P_lo(s) differs
+from k' s(1 + s^2)/2 by at most 0.007404 on s = 1/r from 0.001 to
+0.625 in steps of 0.001. As r grows, CArot/r tends to 2 P_lo(0) =
+0.4188 against 4/(3 pi) = 0.424413. The connection of either polynomial
+to Lamb is assumed. Their published source is not established.
 
 Lookups interpolate linearly and refuse a ratio outside the table (the
 workbook returns #N/A there); they never clip.
@@ -70,9 +84,8 @@ and ``rotation_branch_ratio`` finite and positive; ``perforation_pct`` in
 numeric arrays are accepted. A bool, None, text, complex, datetime, timedelta or
 masked value raises TypeError; NaN, an infinity or a value outside its domain
 raises ValueError. A value within ``math.isclose(rel_tol=1e-9)`` of a table end,
-of the perforation limits 5, 34 and 50 or of the rotation threshold counts as on
-it, so ratios built from decimals (L/sqrt(W H) = 0.6/sqrt(0.4 * 0.9)) are not
-refused or moved to the other branch by a rounding step.
+of the perforation limits 5, 34 and 50 or of the default rotation threshold
+1.6 counts as on that edge. Other rotation thresholds use a strict comparison.
 """
 
 from __future__ import annotations
@@ -165,6 +178,18 @@ LAMB_1932_PROLATE_K_ROT = {
 }
 
 
+def _near_sphere_k(q: float) -> float:
+    """Eq. (8) near the sphere, with signed q = 1 - (b/a)^2."""
+    # Expand atanh(sqrt(q))/sqrt(q) before subtracting the shape factors.
+    # (beta0 - alpha0)/q has the same real series on both sides of zero.
+    # Both aspect ratios up to 1.04 give |q| < 0.1, so the omitted
+    # tail after 16 terms is below 1e-18.
+    scaled_diff = 0.0
+    for n in range(16, 0, -1):
+        scaled_diff = scaled_diff * q + 6 / ((2 * n + 1) * (2 * n + 3))
+    return q**2 * scaled_diff / ((2 - q) * (2 - (2 - q) * scaled_diff))
+
+
 def lamb_prolate_rotational_k(aspect_ratio: float) -> float:
     """Lamb's k' for a prolate spheroid, ``aspect_ratio`` = a/b >= 1.
 
@@ -176,8 +201,8 @@ def lamb_prolate_rotational_k(aspect_ratio: float) -> float:
     ratio = validate.finite("aspect_ratio", aspect_ratio)
     if ratio < 1.0:
         raise ValueError(f"aspect_ratio must be >= 1 (a/b); got {ratio}")
-    if ratio == 1.0:
-        return 0.0
+    if ratio <= 1.04:
+        return _near_sphere_k((ratio - 1) * (ratio + 1) / ratio**2)
     # Written in s = b/a so that 1 - e^2 = s^2 is exact and
     # log((1 + e)/(1 - e)) = 2 log((1 + e)/s) stays finite when e rounds to 1.
     s = 1.0 / ratio
@@ -191,9 +216,35 @@ def lamb_prolate_rotational_k(aspect_ratio: float) -> float:
     return e2**2 * diff / ((2.0 - e2) * (2.0 * e2 - (2.0 - e2) * diff))
 
 
+def lamb_oblate_rotational_k(aspect_ratio: float) -> float:
+    """Equatorial k' for an oblate spheroid, aspect_ratio = b/a >= 1.
+
+    Dimensionless, relative to displaced-fluid equatorial inertia. Derived
+    from Lamb, Hydrodynamics, 6th ed. (1932), Arts. 114-115, Eq. (8) on
+    p. 155 by continuing e^2 = 1 - (b/a)^2 below zero. With s = a/b,
+    t = 1 - s^2, atanh(i x) = i atan(x) gives alpha0 = 2(1 - s u)/t,
+    u = acos(s)/sqrt(t). For d = alpha0 - beta0 = 1.5 alpha0 - 1,
+    k' = t^2 d / ((1 + s^2) (2 t - (1 + s^2) d)).
+    This comparison is separate from the workbook calculation.
+    """
+    ratio = validate.finite("aspect_ratio", aspect_ratio)
+    if ratio < 1.0:
+        raise ValueError(f"aspect_ratio must be >= 1 (b/a); got {ratio}")
+    if ratio <= 1.04:
+        return _near_sphere_k((1 - ratio) * (1 + ratio))
+    s = 1.0 / ratio
+    s2 = s * s
+    t = 1.0 - s2
+    u = math.acos(s) / math.sqrt(t)
+    # Factor s out of the denominator before cancellation in the disk limit.
+    numerator = t**2 * (2 + s2 - 3 * s * u)
+    denominator = (1 + s2) * (3 * (1 + s2) * u - s * (7 - s2))
+    return (numerator / denominator) * ratio
+
+
 def rotational_polynomial_upper(r: float) -> float:
-    """The workbook's P_up(r), the CArot branch used for r below the threshold."""
-    return _poly(_P_UP, validate.finite("r", r))
+    """Workbook P_up for 0 < r <= 1.6, including its left limit at the switch."""
+    return _poly(_P_UP, validate.in_range("r", r, 0, 1.6, low_inclusive=False))
 
 
 def _dims(length_m: float, width_m: float, height_m: float) -> dict:
@@ -234,7 +285,10 @@ def box_drag(*, length_m: float, width_m: float, height_m: float,
 def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: float,
                    width_m: float, height_m: float, perforation_pct: float,
                    rotation_branch_ratio: float = 1.6, **_ignored) -> dict:
-    """Translational added mass [te] and rotational added inertia [te m^2]."""
+    """Translational added mass [te] and rotational added inertia [te m^2].
+
+    A negative rotational fit raises ValueError.
+    """
     d = _dims(length_m, width_m, height_m)
     p = _perforation(perforation_pct)
     m_disp = _displaced_mass(weight_air_te, weight_water_te)
@@ -255,10 +309,13 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
         a_half = d[axis] / 2.0
         b_eq = math.sqrt(d[j] * d[k] / math.pi)
         r = b_eq / a_half
-        if r < threshold and not _on(r, threshold):
+        if r < threshold and not (threshold == 1.6 and _on(r, threshold)):
             carot = _poly(_P_UP, r)
         else:
             carot = _poly(_P_LO, 1.0 / r) * 2.0 * b_eq**3 / (a_half * (a_half**2 + b_eq**2))
+        if carot < 0.0:
+            raise ValueError(f"negative CArot on {axis} axis at r={r:.6g}, "
+                             f"rotation_branch_ratio={threshold}")
         out["CA_plate"][axis] = ca
         out["lambda"][axis] = lam
         out["A"][axis] = added
@@ -271,7 +328,11 @@ def box_added_mass(*, weight_air_te: float, weight_water_te: float, length_m: fl
 def box_mass_inertia(*, weight_air_te: float, length_m: float, width_m: float,
                      height_m: float, xg_m: float, yg_m: float, zg_m: float,
                      **_ignored) -> dict:
-    """Mass inertia [te m^2] about the box centre and about the axes through the CoG offset."""
+    """Mass inertia [te m^2] about parallel axes through the box centre and bottom-face centre.
+
+    I_bottom includes the parallel-axis shift from the supplied CoG position.
+    I_cog is a legacy alias for I_bottom and includes the same shift.
+    """
     d = _dims(length_m, width_m, height_m)
     w_air = _positive("weight_air_te", weight_air_te)
     cog = {"x": _finite("xg_m", xg_m), "y": _finite("yg_m", yg_m),
@@ -281,7 +342,7 @@ def box_mass_inertia(*, weight_air_te: float, length_m: float, width_m: float,
         j, k = _others(axis)
         centre[axis] = w_air * (d[j] ** 2 + d[k] ** 2) / 12.0
         about[axis] = centre[axis] + w_air * (cog[j] ** 2 + cog[k] ** 2)
-    return {"I_centre": centre, "I_cog": about}
+    return {"I_centre": centre, "I_bottom": about, "I_cog": about}
 
 
 def box_hydro_coefficients(*, weight_air_te: float, weight_water_te: float, length_m: float,
@@ -306,10 +367,14 @@ def box_hydro_coefficients(*, weight_air_te: float, weight_water_te: float, leng
         "units": {"mass": "te", "length": "m", "inertia": "te m^2", "area": "m^2"},
         "assumptions": [
             f"sea-water density {RHO_TE_PER_M3} te/m^3 (workbook value)",
-            "zg is measured from the box mid-height; inertia axes pass through the "
-            "bottom-face centre (zg + H/2)",
-            f"rotational branch threshold r < {rotation_branch_ratio} (workbook formula; "
-            "its label reads 1/6)",
+            "zg is measured from mid-height. I_bottom uses axes through the bottom-face "
+            "centre (zg + H/2). I_cog is a legacy alias for I_bottom.",
+            f"rotational branch threshold r < {rotation_branch_ratio} "
+            f"({'default' if rotation_branch_ratio == 1.6 else 'caller override'}). "
+            "The workbook formula r < 1.6 differs from the label r < 1/6",
+            "CArot is an assumed legacy workbook fit. The box axis follows the "
+            "symmetry semi-axis, perpendicular to Lamb's equatorial rotation axis "
+            "(Hydrodynamics, 6th ed., 1932, Art. 115, Eq. (8)).",
             "the lambda correction of DNV-RP-H103 4.6.3.3 is stated for heave; the "
             "workbook also applies it in x and y",
         ],

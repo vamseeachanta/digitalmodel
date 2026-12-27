@@ -249,12 +249,11 @@ def test_narrow_float_scalars_in_object_array_are_widened(tsc):
     [[True, False, True], np.array([True, False, True]), pd.Series([True, False, True])],
     ids=["list", "array", "series"],
 )
-def test_boolean_samples_count_as_one_and_zero(tsc, history):
-    # As in #6086 (float cast): True is 1, False is 0. Two half cycles of
-    # range |0 - 1| = 1, mean 0.5. NumPy boolean subtraction raised TypeError.
-    df, _ = tsc.count_cycles(history)
-    assert df["range"].tolist() == [1, 1]
-    assert df["mean"].tolist() == [0.5, 0.5]
+def test_boolean_samples_are_refused(tsc, history):
+    # Booleans are not stresses: main's #5957 refuses them, and that contract
+    # replaced this PR's earlier count of True as 1 and False as 0.
+    with pytest.raises(TypeError, match="sample 0 is not a number"):
+        tsc.count_cycles(history)
 
 
 def test_nested_list_raises(tsc):
@@ -360,17 +359,17 @@ def test_decimal_history_still_counts(tsc):
 
 @pytest.mark.parametrize("make", [list, lambda xs: np.array(xs, dtype=object)])
 def test_float_neighbours_do_not_round_an_integer_peak(tsc, make):
-    # Both endpoints are exactly 2**53. The integer peak is one unit higher.
-    df, _ = tsc.count_cycles(make([float(PEAK), PEAK + 1, float(PEAK)]))
-    assert df["range"].tolist() == [1, 1]
-    assert df["count"].tolist() == [0.5, 0.5]
+    # Both endpoints are exactly 2**53. The integer peak 2**53 + 1 has no
+    # exact float, so main's #5957 refuses the mixed trace instead of rounding.
+    with pytest.raises(ValueError, match="sample 1 .* has no exact float"):
+        tsc.count_cycles(make([float(PEAK), PEAK + 1, float(PEAK)]))
 
 
-def test_float64_slope_product_underflow_keeps_reversal(tsc):
-    # The product -2**-1200 rounds to zero, but the peak and mean are exact.
-    df, _ = tsc.count_cycles([0.0, 2.0**-600, 0.0])
-    assert df["range"].tolist() == [2.0**-600] * 2
-    assert df["mean"].tolist() == [2.0**-601] * 2
+def test_float64_slope_product_underflow_is_refused(tsc):
+    # The slope product -2**-1200 rounds to zero and would erase the reversal;
+    # main's #5957 refuses it.
+    with pytest.raises(ValueError, match="rainflow reversal underflows"):
+        tsc.count_cycles([0.0, 2.0**-600, 0.0])
 
 
 @pytest.mark.parametrize("peak", [1.5 * 2.0**1023, 3 * 2**1022])
@@ -393,10 +392,14 @@ def test_unrepresentable_float_result_raises(tsc, history):
 
 def test_fractional_range_does_not_round_integer_range_in_output(tsc):
     # The two outer steps span the integer peak. The inner full cycle spans 0.5.
-    peak = PEAK + 1
+    # 2**53 + 2 has an exact float, so main's #5957 lets it mix with floats.
+    peak = PEAK + 2
     df, data = tsc.count_cycles([0.0, peak, 0.0, 0.5, 0.0])
     assert df["range"].tolist() == [peak, 0.5, peak]
     assert list(data["range"].values()) == [peak, 0.5, peak]
+    # 2**53 + 1 has none, and is refused rather than rounded.
+    with pytest.raises(ValueError, match="has no exact float"):
+        tsc.count_cycles([0.0, PEAK + 1, 0.0, 0.5, 0.0])
 
 
 def test_integer_range_can_exceed_float_maximum(tsc):
@@ -426,11 +429,22 @@ def test_nonzero_decimal_range_cannot_silently_become_zero(tsc):
 @pytest.mark.skipif(
     np.finfo(np.longdouble).maxexp <= 1024, reason="no wider exponent range"
 )
-@pytest.mark.parametrize("limit", ["tiny", "smallest_subnormal", "max"])
-def test_wide_float_reversal_at_exponent_limits(tsc, limit):
+def test_wide_float_reversal_at_exponent_limits(tsc):
     # For a triangular history both ranges equal the peak, even if squaring
-    # the peak overflows or underflows when looking for a reversal.
-    peak = getattr(np.finfo(np.longdouble), limit)
+    # the peak overflows when looking for a reversal.
+    peak = np.finfo(np.longdouble).max
     df, _ = tsc.count_cycles(np.array([0, peak, 0]))
     assert df["range"].tolist() == [peak, peak]
     assert df["count"].tolist() == [0.5, 0.5]
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).maxexp <= 1024, reason="no wider exponent range"
+)
+@pytest.mark.parametrize("limit", ["tiny", "smallest_subnormal"])
+def test_wide_float_reversal_lost_to_underflow_is_refused(tsc, limit):
+    # Squaring the peak underflows to zero, which would erase the reversal;
+    # main's #5957 refuses it.
+    peak = getattr(np.finfo(np.longdouble), limit)
+    with pytest.raises(ValueError, match="rainflow reversal underflows"):
+        tsc.count_cycles(np.array([0, peak, 0]))

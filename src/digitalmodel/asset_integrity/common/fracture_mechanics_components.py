@@ -105,7 +105,7 @@ class FractureMechanicsComponents():
             self.bs7910_2013_flaw_growth.flaw_growth_df, growth_not_assessed,
             'flaw_growth', 'c')
 
-        # Time Marching minimum flaw solution
+        # Full time history
         file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
             'Analysis']['file_name'] + '_flaw_growth.csv'
         flaw_growth_table.to_csv(file_name)
@@ -113,7 +113,9 @@ class FractureMechanicsComponents():
         # Time Marching minimum flaw solution
         file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
             'Analysis']['file_name'] + '_time_marching_min_initial_flaw.csv'
-        flaw_growth_table.to_csv(file_name)
+        with_not_assessed_rows(
+            self.bs7910_2013_flaw_growth.initial_allowable_flaw_df,
+            growth_not_assessed, 'flaw_growth', 'c').to_csv(file_name)
 
     def create_visualizations(self):
         self.create_viz_fatigue_assessment_diagrams()
@@ -440,6 +442,10 @@ class FractureMechanicsComponents():
             'pipe']
 
     def make_initial_flaw_monotonous(self, df, variable='final_flaw_length'):
+        from digitalmodel.common.validate import non_negative_values
+
+        non_negative_values(variable, df[variable])
+        non_negative_values('final_flaw_depth', df.final_flaw_depth)
         df.sort_values(by=[variable], ascending=True, inplace=True)
         df.reset_index(inplace=True, drop=True)
         for row_index in range(0, len(df) - 1):

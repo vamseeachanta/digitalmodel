@@ -1,0 +1,1 @@
+- Asset integrity screening preserves RBI class boundaries and numeric register rankings, retains full riser flaw limits and counts only observed joints. Invalid condition data, collapse inputs and margins below one no longer qualify equipment.

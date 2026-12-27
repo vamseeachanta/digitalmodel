@@ -171,6 +171,12 @@ class TestEstimateCapexScaling:
             water_depth=2800,
         )
         assert est_deep.base_usd_bn >= est_shallow.base_usd_bn
+        # ">=" also held with no depth effect at all (5.0 >= 5.0). Hand values
+        # from the module's stated (unsourced, so assumed) rule: Spar base
+        # 5.0 USD bn at 1500 m; depth factor 1 + (2800 - 1500) * 0.00015
+        # = 1.195 -> 5.975 USD bn.
+        assert est_shallow.base_usd_bn == pytest.approx(5.0, abs=1e-9)
+        assert est_deep.base_usd_bn == pytest.approx(5.975, abs=1e-9)
 
     def test_tlp_cheaper_than_fpso_comparable_scenario(self):
         """TLP baseline is cheaper than FPSO for same capacity/depth."""
@@ -337,3 +343,20 @@ class TestTiebackDepthIndependence:
         assert _depth_scale(1500.0, HostType.SPAR) == 1.0
         # 1 + (2500 - 1500) * 0.00015 = 1.15
         assert _depth_scale(2500.0, HostType.SPAR) == pytest.approx(1.15, rel=1e-12)
+
+
+def test_serialized_tieback_keeps_distance_cost():
+    # Reference capacity. 0.85 bn plus 10 km at 0.020 bn/km.
+    assert estimate_capex("Subsea_Tieback", 100000, 900, 30).base_usd_bn == pytest.approx(1.05)
+
+
+def test_public_benchmarks_match_host_and_distance_model():
+    from digitalmodel.field_development import capex_estimator
+
+    # Shell Whale production announcement, January 2025.
+    doc = capex_estimator.__doc__
+    assert "Whale" in next(line for line in doc.splitlines() if "Semi:" in line)
+    assert "2600 m" in doc
+    near = estimate_capex(HostType.SUBSEA_TIEBACK, 100000, 900, 5)
+    assert near.low_usd_bn == 0.1
+    assert "$100" in doc

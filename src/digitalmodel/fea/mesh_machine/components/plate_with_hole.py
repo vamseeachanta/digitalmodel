@@ -78,7 +78,10 @@ class MeshStudy:
     ``digitalmodel.verification.observed_order``) and
     Kt_ext = (r^p Kt1 - Kt2) / (r^p - 1), with mesh 1 the finest. They are
     None for fewer than three meshes, for differences that change sign, and
-    for differences that grow under refinement (p <= 0).
+    for differences that grow under refinement (p <= 0). Leaving out a
+    sign change is this screen's reporting policy: Celik's Eqs. 3a-3c take
+    |e32 / e21| and a sign term and do give an order for oscillatory
+    convergence.
     """
 
     rim_sizes_mm: tuple[float, ...]

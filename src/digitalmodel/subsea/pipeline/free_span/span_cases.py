@@ -9,7 +9,7 @@ reads the fatigue criteria eta (Table 2-2) and gamma_f by free-span type
 sections and parameter ranges into solver-neutral case specs (geometry,
 material, environment, soil, load case, criteria). ``evaluate_case`` screens
 one spec with the existing engine: natural frequencies by
-:class:`SpanNaturalFrequency` (Sec. 6.7.2, fundamental mode) and the allowable span by
+:class:`SpanNaturalFrequency` (fundamental mode, Sec. 6.7.2 assumed) and the allowable span by
 :class:`SpanAllowableLength` (Sec. 2.3).
 
 Pipe sections, steel and content densities, span lengths, gaps, currents and
@@ -21,14 +21,26 @@ at the pipe centre (gap + OD/2) from the existing engine
 :func:`~.wave_velocity.compute_wave_velocity` (JONSWAP spectrum, linear wave
 theory), with the same elevation convention as ``FreespanVIVFatigue``.
 
-Not established in this slice (see #7298): dynamic soil stiffness at the span
-shoulders (the F105 soil tables were not read here), so every case is
-``incomplete`` and its boundary condition is a caller choice; sea states by
+:func:`effective_span_for_case` gives Leff/L of Sec. 6.7.9 from the recorded
+KV and KL (:func:`effective_span_ratio`). :func:`seabed_span_frequency_for_case`
+applies it in the Table 6-1 single span on seabed frequencies (C1 3.56, C2 4.0);
+the other screens still use L and the caller boundary condition.
+
+Not established in this slice (see #7298): the use of the shoulder soil
+stiffness in the boundary condition, so every case is ``incomplete`` and its
+boundary condition is a caller choice. :func:`soil_stiffness_for_case` gives
+the Sec. 7.4.10 dynamic stiffness KV and KL of a case (from
+``data/pipe_soil_dynamic_stiffness``, Tables 7-5 and 7-6) and
+:func:`with_soil_stiffness` records it under ``soil``; the screens do not
+apply it. Sea states by
 region beyond the one cited scatter. The catalogue holds Table 2-2 for safety
 classes low, normal and high (gamma_k and eta by class; gamma_s and gamma_on
 for all) and Table 2-3 gamma_f by class and free-span type. The cases carry
 the screening factors and the allowable fatigue damage eta under ``criteria``.
-No fatigue damage is computed here. ``gamma_f_from_catalogue`` reads the
+``evaluate_case`` computes no fatigue damage; :func:`fatigue_screen_case`
+does, for a caller span type and exposure: gamma_f on the natural frequency
+in the response (Table 2-3), the Sec. 2.6.2 damage and the Sec. 2.4.1
+criterion eta T_life >= T_exposure. ``gamma_f_from_catalogue`` reads the
 frequency factor separately when the span type is known.
 
 :func:`to_modular_spec` writes a pinned-pinned case as a modular-generator
@@ -66,11 +78,16 @@ import numpy as np
 from digitalmodel.common import validate
 from digitalmodel.data_systems import wave_scatter
 from digitalmodel.data_systems.engineering_databases import load_free_span
+from digitalmodel.geotechnical.f105_soil_stiffness import (
+    f105_soil_stiffness,
+    soil_class_from_strength,
+)
 
 from .concrete_stiffening import concrete_stiffness_factor
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
+from .span_onset_screening import SpanOnsetScreening
 from .wave_velocity import compute_wave_velocity, jonswap_gamma
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[5] / "data" / "free_span"
@@ -259,7 +276,7 @@ def expand_cases(
     spans = _numbers("span_lengths_m", span_lengths_m, positive=True)
     gaps = _numbers("gaps_m", gaps_m, positive=False)
     currents = _numbers("current_velocities_ms", current_velocities_ms, positive=False)
-    # An empty pipe (content density 0, the as-laid phase of F105 Sec. 2.3.1)
+    # An empty pipe (as-laid interpretation of F105 Sec. 2.3.1 assumed)
     # is a valid case, as in the engine; steel and water must be positive.
     steel_density_kgm3 = validate.positive("steel_density_kgm3", steel_density_kgm3)
     content_density_kgm3 = validate.non_negative("content_density_kgm3", content_density_kgm3)
@@ -307,7 +324,7 @@ def expand_cases(
             "criteria": {"safety_class": safety_class,
                          **{name: dict(factors[name]) for name in CRITERIA}},
             "method": f"{STANDARD} Sec. 2.3 screening, "
-                      "Sec. 6.7.2 natural frequency (fundamental mode)",
+                      "Sec. 6.7.2 natural frequency (fundamental mode, clause assumed)",
         })
     return cases
 
@@ -522,6 +539,258 @@ def concrete_stiffness_for_case(
     raise ValueError(f"case {case['case_id']!r} has no coating layer named {layer!r}")
 
 
+_SOIL_APPLIED_GAP = (
+    f"{NOT_ESTABLISHED}: the shoulder soil stiffness under soil.dynamic_stiffness "
+    f"({STANDARD} Sec. 7.4.10) is recorded, not applied; the boundary condition "
+    "and the natural frequency coefficients do not depend on it here"
+)
+
+
+def specific_mass_ratio(case: dict[str, Any]) -> float:
+    """rs of F105 Sec. 7.4.10: pipe mass without added mass over displaced water mass.
+
+    The pipe mass is steel, contents and coating layers per metre (the mass
+    that bears on the shoulders, assumed: F105 names the pipe mass without
+    defining contents); the displaced water is that of the outer (coated) diameter.
+    """
+    g, m, env, load = case["geometry"], case["material"], case["environment"], case["load_case"]
+    od, wt = g["od_m"], g["wt_m"]
+    mass = (math.pi / 4 * (od**2 - (od - 2 * wt) ** 2) * m["steel_density_kgm3"]
+            + math.pi / 4 * (od - 2 * wt) ** 2 * load["content_density_kgm3"]
+            + coating_mass_kg_per_m(case))
+    diameter = g.get("outer_diameter_m", od)
+    return mass / (math.pi / 4 * diameter**2 * env["water_density_kgm3"])
+
+
+def soil_stiffness_for_case(
+    case: dict[str, Any],
+    *,
+    soil: str,
+    drainage: str,
+    soil_class: str | None = None,
+    strength: float | None = None,
+    sand_lateral_as_loose: bool = True,
+) -> dict[str, Any]:
+    """F105 Sec. 7.4.10 shoulder stiffness KV, KL (kN/m/m) for the case's pipe.
+
+    Give exactly one of ``soil_class`` (Table 7-5 or 7-6) or ``strength``
+    (friction angle in degrees for sand, su in kPa for clay; class from
+    Table 7-1 or 7-2). D is the outer (coated) diameter and rs is
+    :func:`specific_mass_ratio`; outside 1.2 < rs < 2.0 the stiffness is
+    refused, as Sec. 7.4.10 limits its validity.
+    """
+    if (soil_class is None) == (strength is None):
+        raise ValueError("give exactly one of soil_class or strength")
+    if strength is not None:
+        soil_class = soil_class_from_strength(soil, strength)
+    ratio = specific_mass_ratio(case)
+    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    out = f105_soil_stiffness(soil, soil_class, diameter, ratio, drainage=drainage,
+                              sand_lateral_as_loose=sand_lateral_as_loose)
+    return {**out, "specific_mass_ratio": ratio, "outer_diameter_m": diameter,
+            "drainage": drainage}
+
+
+def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict[str, Any]:
+    """Copy of ``case`` with ``stiffness`` recorded under ``soil.dynamic_stiffness``.
+
+    The stiffness must come from :func:`soil_stiffness_for_case` on a case of
+    the same outer diameter and rs. The screens still use the caller boundary
+    condition; the case stays ``incomplete``.
+    """
+    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
+        raise ValueError("stiffness must be a soil_stiffness_for_case result")
+    if stiffness.get("outer_diameter_m") != diameter:
+        raise ValueError(f"case {case['case_id']!r}: stiffness outer diameter "
+                         f"{stiffness.get('outer_diameter_m')!r} m differs from {diameter} m")
+    if not math.isclose(stiffness.get("specific_mass_ratio", math.nan),
+                        specific_mass_ratio(case), rel_tol=1e-12):
+        raise ValueError(f"case {case['case_id']!r}: stiffness rs differs from the case")
+    updated = {**case, "soil": {**case["soil"], "dynamic_stiffness": dict(stiffness)}}
+    return updated
+
+
+EFFECTIVE_SPAN_SOURCE = f"{STANDARD} Sec. 6.7.9, p. 33 (after Hobbs, 1986)"
+#: beta range plotted in F105 (2006) Figure 6-1, p. 34; outside it Leff/L is refused.
+EFFECTIVE_SPAN_BETA_RANGE = (2.0, 6.0)
+_EFFECTIVE_SPAN_GAPS = (
+    f"{NOT_ESTABLISHED}: Leff/L here uses the dynamic stiffness of Sec. 7.4.10; "
+    f"{STANDARD} Sec. 6.7.6, Sec. 6.7.7 and Table 6-1 note 4 require the static soil "
+    "stiffness for the static bending moment, the static deflection and C5, and no "
+    "static stiffness is held",
+    f"{NOT_ESTABLISHED}: Leff/L is reported, not applied; the natural frequency and "
+    "allowable span screens still use the caller boundary condition",
+)
+
+
+def effective_span_ratio(
+    soil_stiffness_n_per_m2: float,
+    span_length_m: float,
+    bending_stiffness_nm2: float,
+    *,
+    concrete_stiffness_factor: float = 0.0,
+) -> dict[str, Any]:
+    """Leff/L of a single span on the seabed, F105 (2006) Sec. 6.7.9, p. 33.
+
+    ``beta = log10(K L^4 / ((1 + CSF) E I))`` with K the relevant soil
+    stiffness per unit length (vertical or horizontal, static or dynamic) in
+    N/m/m; ``Leff/L = 4.73 / (-0.066 beta^2 + 1.02 beta + 0.63)`` for
+    beta >= 2.7 and ``4.73 / (0.036 beta^2 + 0.61 beta + 1.0)`` below.
+    beta outside Figure 6-1 (2 to 6, p. 34) is refused: below it the lower
+    branch reaches negative lengths, for example a 0.5 m span.
+    """
+    for name, value in (("soil_stiffness_n_per_m2", soil_stiffness_n_per_m2),
+                        ("span_length_m", span_length_m),
+                        ("bending_stiffness_nm2", bending_stiffness_nm2)):
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0):
+            raise ValueError(f"{name} must be a finite number > 0, got {value!r}")
+    csf = concrete_stiffness_factor
+    if (isinstance(csf, bool) or not isinstance(csf, (int, float))
+            or not math.isfinite(csf) or csf < 0):
+        raise ValueError(f"concrete_stiffness_factor must be a finite number >= 0, got {csf!r}")
+    beta = math.log10(soil_stiffness_n_per_m2 * span_length_m**4
+                      / ((1.0 + csf) * bending_stiffness_nm2))
+    low, high = EFFECTIVE_SPAN_BETA_RANGE
+    if not low - 1e-9 <= beta <= high + 1e-9:
+        raise ValueError(
+            f"beta {beta:.6f} is outside {STANDARD} Figure 6-1 (p. 34, beta {low:g} to "
+            f"{high:g}); Leff/L is {NOT_ESTABLISHED} there (the lower branch turns "
+            "negative below beta -1.84 and the upper branch rises again above 7.73)")
+    if beta >= 2.7:
+        ratio = 4.73 / (-0.066 * beta**2 + 1.02 * beta + 0.63)
+    else:
+        ratio = 4.73 / (0.036 * beta**2 + 0.61 * beta + 1.0)
+    return {"beta": beta, "leff_over_l": ratio, "source": EFFECTIVE_SPAN_SOURCE}
+
+
+def effective_span_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Leff/L and Leff of a case from its recorded KV (cross-flow) and KL (in-line).
+
+    The case must carry ``soil.dynamic_stiffness`` from :func:`with_soil_stiffness`.
+    EI is the steel pipe's; the case CSF (:func:`case_concrete_stiffness_factor`)
+    enters beta as in Sec. 6.7.9. The screens are not changed (see ``gaps``).
+    """
+    stiffness = case["soil"].get("dynamic_stiffness")
+    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
+        raise ValueError(f"case {case['case_id']!r} has no recorded soil stiffness; "
+                         "record it with with_soil_stiffness first")
+    g, m = case["geometry"], case["material"]
+    od, wt, span = g["od_m"], g["wt_m"], g["span_length_m"]
+    ei = m["e_modulus_pa"] * math.pi / 64.0 * (od**4 - (od - 2 * wt) ** 4)
+    csf = case_concrete_stiffness_factor(case)
+    out: dict[str, Any] = {"case_id": case["case_id"], "bending_stiffness_nm2": ei,
+                           "concrete_stiffness_factor": csf,
+                           "stiffness_basis": "dynamic (Sec. 7.4.10)"}
+    for direction, key in (("cross_flow", "kv_kn_m_m"), ("in_line", "kl_kn_m_m")):
+        k = stiffness[key]
+        res = effective_span_ratio(k * 1e3, span, ei, concrete_stiffness_factor=csf)
+        out[direction] = {"soil_stiffness_kn_m_m": k, "beta": res["beta"],
+                          "leff_over_l": res["leff_over_l"],
+                          "leff_m": res["leff_over_l"] * span}
+    out["source"] = EFFECTIVE_SPAN_SOURCE
+    out["gaps"] = list(_EFFECTIVE_SPAN_GAPS)
+    return out
+
+
+#: F105 (2006) Table 6-1, row "single span on seabed": C1 and C2 (Sec. 6.7.2).
+SEABED_SPAN_C1 = 3.56
+SEABED_SPAN_C2 = 4.0
+SEABED_SPAN_SOURCE = (f"{STANDARD} Sec. 6.7.2 and Table 6-1 (single span on seabed, "
+                      f"C1 3.56, C2 4.0); Leff from {EFFECTIVE_SPAN_SOURCE}")
+_SEABED_SPAN_GAPS = (
+    _EFFECTIVE_SPAN_GAPS[0],
+    f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
+    "held, so a case with sag is refused",
+    f"{NOT_ESTABLISHED}: the allowable span and fatigue screens still use the "
+    "caller boundary condition and L, not Leff (seabed_span_onset_for_case applies "
+    "Leff to the onset screen)",
+    f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
+)
+
+
+def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Natural frequencies of a single span on the seabed with Leff, F105 (2006).
+
+    Sec. 6.7.2: ``f1 = C1 sqrt(1 + CSF) sqrt(EI / (me Leff^4)) sqrt(1 + Seff / Pcr)``
+    with ``Pcr = (1 + CSF) C2 pi^2 EI / Leff^2`` and the Table 6-1 single span on
+    seabed row, C1 = 3.56 and C2 = 4.0. Leff is that of
+    :func:`effective_span_for_case`: from KV for cross-flow and from KL for in-line.
+    me is the effective mass of :class:`SpanNaturalFrequency` (Sec. 6.9.1 added mass).
+    The case boundary condition is not used. A case with sag is refused, because
+    C3 of that row is not held; a span at or beyond Pcr is refused.
+    """
+    if case["geometry"]["sag_m"] > 0:
+        raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
+                         f"span on seabed is {NOT_ESTABLISHED} here")
+    leff = effective_span_for_case(case)
+    # me does not depend on Seff; Seff 0 keeps the caller-BC stability check out.
+    unloaded = {**case, "load_case": {**case["load_case"], "effective_axial_force_n": 0.0}}
+    freq = SpanNaturalFrequency(_span_input(unloaded)).compute()
+    ei, me = leff["bending_stiffness_nm2"], freq.m_effective_kgm
+    csf = leff["concrete_stiffness_factor"]
+    s_eff = case["load_case"]["effective_axial_force_n"]
+    out: dict[str, Any] = {
+        "case_id": case["case_id"], "status": "incomplete",
+        "boundary_condition": "single span on seabed",
+        "c1": SEABED_SPAN_C1, "c2": SEABED_SPAN_C2,
+        "concrete_stiffness_factor": csf, "bending_stiffness_nm2": ei,
+        "m_effective_kgm": me, "effective_axial_force_n": s_eff,
+    }
+    for direction in ("cross_flow", "in_line"):
+        le = leff[direction]["leff_m"]
+        p_cr = (1.0 + csf) * SEABED_SPAN_C2 * math.pi**2 * ei / le**2
+        axial = 1.0 + s_eff / p_cr
+        if axial <= 0:
+            raise ValueError(
+                f"case {case['case_id']!r}: Seff {s_eff} N reaches Pcr {p_cr} N "
+                f"({direction}, Leff {le} m); the span has buckled")
+        fn = (SEABED_SPAN_C1 * math.sqrt(1.0 + csf) * math.sqrt(ei / (me * le**4))
+              * math.sqrt(axial))
+        out[direction] = {**leff[direction], "critical_buckling_load_n": p_cr,
+                          "fn_hz": fn}
+    out["fn_CF_hz"] = out["cross_flow"]["fn_hz"]
+    out["fn_IL_hz"] = out["in_line"]["fn_hz"]
+    out["source"] = SEABED_SPAN_SOURCE
+    out["gaps"] = list(_SEABED_SPAN_GAPS)
+    return out
+
+
+SEABED_SPAN_ONSET_SOURCE = (f"{STANDARD} Sec. 4.3.5 (in-line) and Sec. 4.4.6 "
+                            f"(cross-flow) onset, fn from {SEABED_SPAN_SOURCE}")
+
+
+def seabed_span_onset_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """VIV onset screen of a single span on the seabed with the Leff frequencies.
+
+    The onset reduced velocities are those of :class:`SpanOnsetScreening`
+    (Sec. 4.3.5 in-line, Sec. 4.4.6 cross-flow, with the case's gamma_k,
+    gamma_on_IL and gamma_on_CF); ``Ur = (Uc + Uw) / (fn D)`` uses fn,IL and
+    fn,CF of :func:`seabed_span_frequency_for_case`, not the caller boundary
+    condition. That function's refusals (sag, Seff at or beyond Pcr, beta
+    outside Figure 6-1) apply here.
+    """
+    freq = seabed_span_frequency_for_case(case)
+    # Axial stability was checked against the Leff Pcr above; Seff 0 keeps the
+    # caller-BC check of SpanOnsetScreening out (Ks and Ur do not use Seff).
+    unloaded = {**case, "load_case": {**case["load_case"], "effective_axial_force_n": 0.0}}
+    flags = SpanOnsetScreening(_span_input(unloaded), freq["fn_IL_hz"], freq["fn_CF_hz"],
+                               freq["m_effective_kgm"]).screening_flags()
+    return {
+        "case_id": case["case_id"], "status": "incomplete",
+        "boundary_condition": freq["boundary_condition"],
+        "fn_IL_hz": freq["fn_IL_hz"], "fn_CF_hz": freq["fn_CF_hz"],
+        "leff_IL_m": freq["in_line"]["leff_m"], "leff_CF_m": freq["cross_flow"]["leff_m"],
+        "m_effective_kgm": freq["m_effective_kgm"],
+        "Ks": flags.Ks, "Ur_IL": flags.Ur_IL, "Ur_CF": flags.Ur_CF,
+        "Ur_onset_IL": flags.Ur_onset_IL, "Ur_onset_CF": flags.Ur_onset_CF,
+        "il_viv_onset": bool(flags.il_viv_onset), "cf_viv_onset": bool(flags.cf_viv_onset),
+        "source": SEABED_SPAN_ONSET_SOURCE,
+        "gaps": list(freq["gaps"]),
+    }
+
+
 _COATING_GAP = (
     f"{NOT_ESTABLISHED}: concrete stiffening of the coating ({STANDARD} Sec. 6.2, CSF); "
     "bending stiffness is the steel pipe's, while the coating mass and the coated "
@@ -542,7 +811,6 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     requires the ULS check of Sec. 2.5, which is not made here.
     """
     inp = _span_input(case)
-    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
     freq = SpanNaturalFrequency(inp).compute()
     weight = submerged_weight_n_per_m(case)
     limits = SpanAllowableLength(inp, submerged_weight_N_m=max(weight, 0.0)).limits()
@@ -557,11 +825,116 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "allowable_span_m": limits.allowable_m,
         "governing_criterion": limits.criterion,
         "span_within_screen": case["geometry"]["span_length_m"] <= limits.allowable_m,
-        "gaps": [case["soil"]["dynamic_stiffness"],
-                 f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
-        + ([csf_gap] if case["geometry"].get("coatings")
-           or inp.concrete_stiffness_factor > 0 else []),
+        "gaps": _case_gaps(case, inp),
         "method": case["method"],
+    }
+
+
+def _case_gaps(case: dict[str, Any], inp: PipeSpanInput) -> list[str]:
+    """Gaps shared by every screen of a case: soil, ULS and coating stiffness."""
+    csf_gap = _CSF_GAP if inp.concrete_stiffness_factor > 0 else _COATING_GAP
+    soil = case["soil"]["dynamic_stiffness"]
+    return ([soil if isinstance(soil, str) else _SOIL_APPLIED_GAP,
+             f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5"]
+            + ([csf_gap] if case["geometry"].get("coatings")
+               or inp.concrete_stiffness_factor > 0 else []))
+
+
+_FATIGUE_GAPS = (
+    "single state: the case's current (and sea state, when given) is taken to act for the "
+    f"whole exposure; the long-term integration over current and scatter of {STANDARD} "
+    "Sec. 2.4.8 is not made here",
+    "cross-flow cycle rate is the still-water fn,CF, not the response frequency "
+    f"fn,CF-RES of {STANDARD} Sec. 4.2.4; cross-flow induced in-line motion "
+    "(fv = 2 fn,CF-RES, Sec. 4.2.3) is not included",
+    "structural and hydrodynamic damping ratios are the PipeSpanInput defaults, "
+    "not case inputs",
+)
+
+
+def fatigue_screen_case(
+    case: dict[str, Any],
+    *,
+    span_type: str,
+    exposure_years: float,
+    sn_curve_class: str,
+    sn_environment: str,
+) -> dict[str, Any]:
+    """VIV fatigue screen of one case against the DNV-RP-F105 (2006) criterion.
+
+    Reads eta (Table 2-2) and gamma_f (Table 2-3) for the case's safety class
+    and ``span_type`` (one of ``SPAN_TYPES``) through
+    :func:`fatigue_criteria_from_catalogue`. gamma_f divides the natural
+    frequency where the response is read (Table 2-3 comments), so the IL and
+    CF amplitudes come at the design reduced velocity ``V_Rd = V_R gamma_f``
+    (Sec. 4.3.4 and 4.4 guidance notes); the cycle rate stays the unfactored
+    ``fn`` (Sec. 2.6.2, ``f_v`` of Sec. 4.2.3). gamma_s and gamma_k are the
+    case's own criteria. The damage over the exposure is
+    ``T_exposure * (D_IL + D_CF)`` per year, checked against the Sec. 2.4.1
+    criterion ``eta * T_life >= T_exposure``.
+
+    ``exposure_years``, ``sn_curve_class`` (DNV-RP-C203 class) and
+    ``sn_environment`` (``"in_air"`` or ``"seawater_cp"``) are caller
+    inputs; none is defaulted. The status stays ``incomplete`` (see ``gaps``).
+    """
+    from dataclasses import replace
+
+    from . import FreespanVIVFatigue
+    from .models import EnvironmentType
+    from .span_fatigue_damage import SpanFatigueDamage
+
+    if isinstance(exposure_years, bool):
+        raise ValueError("exposure_years must be a number of years")
+    exposure_years = validate.positive("exposure_years", exposure_years)
+    if not isinstance(sn_curve_class, str) or not sn_curve_class.strip():
+        raise ValueError("sn_curve_class must be a DNV-RP-C203 class name")
+    try:
+        environment = EnvironmentType(sn_environment)
+    except ValueError as exc:
+        raise ValueError(f"sn_environment {sn_environment!r}: use 'in_air' or "
+                         "'seawater_cp'") from exc
+    criteria = fatigue_criteria_from_catalogue(case["criteria"]["safety_class"], span_type)
+    gamma_f, eta = criteria["gamma_f"]["value"], criteria["eta"]["value"]
+
+    inp = replace(_span_input(case), sn_curve_class=sn_curve_class, environment=environment)
+    freq = SpanNaturalFrequency(inp).compute()
+    env = case["environment"]
+    uc, uw = env["current_velocity_ms"], env["wave_velocity_ms"]
+    diameter = case["geometry"].get("outer_diameter_m", case["geometry"]["od_m"])
+    alpha = uc / (uc + uw) if uc + uw > 0.0 else 1.0
+    kc = uw * env.get("wave_period_tu_s", 0.0) / diameter
+    design = FreespanVIVFatigue(
+        inp, max(submerged_weight_n_per_m(case), 0.0), alpha=alpha, KC=kc,
+        natural_frequencies=(freq.fn_IL_hz / gamma_f, freq.fn_CF_hz / gamma_f),
+    ).assess()
+    d_il = SpanFatigueDamage(inp, freq.fn_IL_hz, design.il_stress_mpa).damage_per_year()
+    d_cf = SpanFatigueDamage(inp, freq.fn_CF_hz, design.cf_stress_mpa).damage_per_year()
+    per_year = d_il + d_cf
+    life = 1.0 / per_year if per_year > 0.0 else math.inf
+    return {
+        "case_id": case["case_id"],
+        "status": "incomplete",
+        "criteria": {name: dict(value) for name, value in criteria.items()},
+        "span_type": span_type,
+        "exposure_years": exposure_years,
+        "sn_curve_class": sn_curve_class,
+        "sn_environment": environment.value,
+        "fn_IL_hz": freq.fn_IL_hz,
+        "fn_CF_hz": freq.fn_CF_hz,
+        "design_reduced_velocity_IL": design.Ur_IL,
+        "design_reduced_velocity_CF": design.Ur_CF,
+        "il_A_over_D": design.il_A_over_D,
+        "cf_A_over_D": design.cf_A_over_D,
+        "il_stress_range_mpa": design.il_stress_mpa,
+        "cf_stress_range_mpa": design.cf_stress_mpa,
+        "damage_per_year": per_year,
+        "fatigue_life_years": life,
+        "exposure_damage": per_year * exposure_years,
+        "utilisation": per_year * exposure_years / eta,
+        "meets_fatigue_criterion": bool(eta * life >= exposure_years),
+        "gaps": [*_case_gaps(case, inp), *_FATIGUE_GAPS],
+        "method": f"{STANDARD} Sec. 2.4.1 criterion, Sec. 2.6.2 damage with gamma_f on "
+                  "the natural frequency (Table 2-3), Sec. 4 response models",
     }
 
 
@@ -812,7 +1185,7 @@ def predicted_statics(spec: dict[str, Any]) -> dict[str, Any]:
         "sag_lateral_m": lateral,
         "midspan_moment_n_m": moment,
         "seabed_clearance_m": gap - vertical,
-        "touches_seabed": bool(vertical > gap),
+        "touches_seabed": bool(vertical >= gap),
         "method": "extensible pinned-pinned beam-column, EI v'''' - T v'' = q, "
                   "odd sine series",
         "gaps": list(STATICS_GAPS),
