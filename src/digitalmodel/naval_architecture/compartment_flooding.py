@@ -806,7 +806,9 @@ def flooded_compartment_at(comp: Compartment, normal: Sequence[float], offset_m:
     return FloodedCompartment(
         name=comp.name, volume_m3=cut.volume_m3, permeability=comp.permeability,
         vcg_m=float(c[2]), lcg_m=float(c[0] - x_ap), tcg_m=float(c[1]), fsm_t_m=fsm,
-        free_communication=fsm > 0.0)
+        free_communication=fsm > 0.0,
+        waterplane_area_m2=cut.waterplane.area_m2 if cut.waterplane is not None else None,
+        surface_tcg_m=float(cut.waterplane.centroid[1]) if cut.waterplane is not None else None)
 
 
 @dataclass(frozen=True)
@@ -888,7 +890,7 @@ def added_weight_equilibrium_from_geometry(
             break
     else:
         raise MeshContractError(f"added-weight iteration did not converge in {max_iter} steps")
-    fsc = sum(fc.fsm_t_m for fc in flood) / w2
+    fsc = sum(fc.corrected_fsm(rho) for fc in flood) / w2
     gm_aw = pos.gm_m(kg2) - fsc
     return AddedWeightComparison(
         lost_buoyancy=lb, added_weight=pos, floodwater=tuple(flood), displacement_aw_t=w2,

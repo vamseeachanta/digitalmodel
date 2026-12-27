@@ -73,6 +73,7 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         wind_input["heeling_arm_m"],
         vessel["displacement_t"],
         gm_m,
+        draught_m=wind_input.get("draught_m"),
     )
     stability = asdict(check_intact_stability(platform_type, gm_m, gz_curve, wind))
     return {

@@ -89,7 +89,7 @@ def _damage_section(**overrides):
                         "lcg_m": 30.0,
                         "tcg_m": 4.0,
                         "fsm_t_m": 451.0,
-                        "free_communication": True,
+                        "free_communication": False,  # trapped floodwater
                     }
                 ],
                 "downflooding_angle_deg": 30.0,
@@ -392,12 +392,13 @@ def test_router_free_surface_dims_for_floodwater(tmp_path):
     damage = _damage_section()
     comp = damage["cases"][0]["compartments"][0]
     del comp["fsm_t_m"]
+    comp["free_communication"] = True
     # rho*l*b^3/12 = 1.025*12*8^3/12 = 524.8 t*m (floodwater density default)
     comp["free_surface"] = {"length_m": 12.0, "breadth_m": 8.0}
     cfg = router(_cfg(tmp_path, damage_cases=damage))
     row = cfg["vessel_stability_screening"]["damage_case_results"][0]
-    # FSC' = (410 + 524.8)/8610 -> KG'_f = 4.7642276 + 0.1085714 = 4.8727990
-    assert row["kg_fluid_m"] == pytest.approx(4.7642276 + 934.8 / 8610.0, abs=1e-6)
+    # Parallel-axis term = 1.025 * 0.8 * 96 * 4² = 1259.52 t m.
+    assert row["kg_fluid_m"] == pytest.approx(4.7642276 + (934.8 + 1259.52) / 8610.0, abs=1e-6)
     assert row["status"] == "pass"
 
 

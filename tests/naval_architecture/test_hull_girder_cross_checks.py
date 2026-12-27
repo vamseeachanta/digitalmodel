@@ -96,8 +96,8 @@ def test_still_water_case(section, condition, sign, limit, status):
     """Check a balanced 120 m hull against distinct hog and sag limits.
 
     For hogging, averaging adjacent net loads over each 20 m interval gives
-    shear increments of 300, 0, -300, -300, 0, 300 tf. Trapezoids under
-    those shears give the signed moment diagram. Sagging reverses the load.
+    shear increments of 300, 0, -300, -300, 0, 300 tf. Each bending increment is
+    SF_left * 20 + (2*q_left + q_right) * 400/6. Sagging reverses the load.
     """
     x = np.arange(0.0, 121.0, 20.0)
     buoyancy = np.array([40, 60, 80, 90, 80, 60, 40])
@@ -110,7 +110,7 @@ def test_still_water_case(section, condition, sign, limit, status):
         sign * np.array([0, 300, 300, 0, -300, -300, 0])
     )
     assert case.bending_moment_t_m == pytest.approx(
-        sign * np.array([0, 3000, 9000, 12000, 9000, 3000, 0])
+        sign * np.array([0, 10000/3, 10000, 40000/3, 10000, 10000/3, 0])
     )
 
     permissible = screening.AllowableCurve(
@@ -123,7 +123,7 @@ def test_still_water_case(section, condition, sign, limit, status):
         allowable_bm=permissible,
     )
     assert mid.bending_allowable_t_m == limit
-    assert mid.bending_utilization == pytest.approx(12000 / limit)
+    assert mid.bending_utilization == pytest.approx((40000/3) / limit)
     assert mid.status == status
 
     props = screening.section_properties(section, depth_m=DEPTH_M)
@@ -135,9 +135,9 @@ def test_still_water_case(section, condition, sign, limit, status):
         sm_source="scantlings",
     )
     deck = next(s for s in screens if s.location == "deck" and s.condition == condition)
-    assert deck.moment_kn_m == pytest.approx(sign * 12000 * 9.81)
+    assert deck.moment_kn_m == pytest.approx(sign * (40000/3) * 9.81)
     assert deck.check.stress_mpa == pytest.approx(
-        12000 * 9.81 / (1000 * SM_MIN_M3), rel=1e-12
+        (40000/3) * 9.81 / (1000 * SM_MIN_M3), rel=1e-12
     )
     required = strength.required_section_modulus_m3(
         deck.moment_kn_m, deck.check.stress_mpa

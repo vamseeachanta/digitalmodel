@@ -32,6 +32,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     build_weight_curve,
     buoyancy_box,
     still_water_sf_bm,
+    utilization_at_frames,
 )
 
 CURVES = {
@@ -131,6 +132,7 @@ def _calculate(settings: dict, basis: dict) -> dict:
     )])
     buoyancy, equilibrium = buoyancy_box(x, weights)
     result = still_water_sf_bm(x, weights, buoyancy, equilibrium=equilibrium)
+    frames = utilization_at_frames(result, [("frame", f["x_m"]) for f in settings["frames"]])
     comparisons = []
     for quantity, actual, reference, tolerance in (
         ("Shear magnitude", abs(result.max_shear_t), block["weight_t"] / 4,
@@ -158,11 +160,10 @@ def _calculate(settings: dict, basis: dict) -> dict:
         "closure_tolerance": DEFAULT_CLOSURE_TOLERANCE,
         "analytical_comparisons": comparisons,
         "x_m": list(result.x_m), "bending_moment_t_m": list(result.bending_moment_t_m),
-        "frames": [{"x_m": float(f["x_m"]),
-                    "shear_t": float(np.interp(f["x_m"], x, result.shear_force_t)),
-                    "bending_t_m": float(np.interp(f["x_m"], x, result.bending_moment_t_m)),
+        "frames": [{"x_m": row.x_m, "shear_t": row.shear_force_t,
+                    "bending_t_m": row.bending_moment_t_m,
                     "allowable": None, "utilization": None}
-                   for f in settings["frames"]],
+                   for row in frames],
     }
 
 
@@ -339,8 +340,8 @@ def _render(results: dict, inventory: list, basis: dict, revisions: dict) -> str
               'displacement for shear and displacement times length for moment.</p>'
               '<p>With x measured from the aft end, q(x) = w(x) − b(x), '
               'V(x) = ∫q(x)dx (4.1), and M(x) = ∫V(x)dx (4.2). '
-              'Positive moment denotes hogging and negative moment sagging. Trapezoidal '
-              'integration uses cell-averaged weights. The continuous central-block '
+              'Positive moment denotes hogging and negative moment sagging. Each linear load segment '
+              'is integrated exactly using cell-averaged weights. The continuous central-block '
               'comparator is |V|max = W/4 (4.3), |M|max = WL/16 (4.4) '
               '<a href="#i2">[I2]</a>. No wave or strength calculation is performed.</p>')
     sections = [

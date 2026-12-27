@@ -294,3 +294,12 @@ def test_transfer_explicit_opt_out_is_recorded():
     assert r.citations == []
     assert r.cited is False
     assert any("citation" in s.lower() for s in r.omitted_corrections)
+
+
+def test_transferred_total_must_be_positive():
+    common = dict(re_model=1e6, re_ship=1e9, fn_model=.2, fn_ship=.2, form_factor_k=.2,
+                  ca_model=0, delta_cf=0, cite=False)
+    with pytest.raises(ValueError, match="ct_ship"):
+        transfer_model_to_ship(ct_model=.003, ca_ship=0, **common)
+    with pytest.raises(ValueError, match="ct_model"):
+        transfer_ship_to_model(ct_ship=.001, ca_ship=.005, **common)

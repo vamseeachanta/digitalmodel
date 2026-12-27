@@ -218,11 +218,17 @@ def hydrostatics(triangles: Dict[str, np.ndarray], draft_z: float, section_x: Se
         "waterplane_area": 2.0 * float(-np.sum(va[:, 2])),
         "wetted_surface": 2.0 * float(np.sum(np.linalg.norm(va, axis=1))),
     }
-    out["lcb_x"] = float(
-        -np.sum((draft_z - cz) * va[:, 2] * wet[:, :, 0].mean(axis=1)) * 2.0 / out["volume"]
-    )
+    # Triangle averages of barycentric products are 1/6 on the diagonal
+    # and 1/12 off it. Integrate x * depth, including their covariance.
+    x = wet[:, :, 0]
+    depth = draft_z - wet[:, :, 2]
+    xd = (x.sum(axis=1) * depth.sum(axis=1) + (x * depth).sum(axis=1)) / 12
+    out["lcb_x"] = float(-2 * np.dot(xd, va[:, 2]) / out["volume"])
     for xs in section_x:
         fwd = _clip_all(wet, 0, xs)
+        if len(wet) and xs == wet[:, :, 0].max():
+            # Leave out the closing face at the last station.
+            fwd = fwd[~np.all(fwd[:, :, 0] == xs, axis=1)]
         fva = _vector_area(fwd)
         area = 2.0 * float(-np.sum(fva[:, 0]))
         moment = 2.0 * float(-np.sum(fwd[:, :, 2].mean(axis=1) * fva[:, 0]))
@@ -242,10 +248,13 @@ def waterline_extent(triangles: Dict[str, np.ndarray], draft_z: float) -> Dict[s
     for k in range(3):
         p, q = allt[:, k], allt[:, (k + 1) % 3]
         fp, fq = p[:, 2] - draft_z, q[:, 2] - draft_z
-        cross = (fp <= 0) != (fq <= 0)
+        pts.append(p[fp == 0])
+        cross = ((fp < 0) & (fq > 0)) | ((fq < 0) & (fp > 0))
         s = fp[cross] / (fp[cross] - fq[cross])
         pts.append(p[cross] + s[:, None] * (q[cross] - p[cross]))
     pts = np.concatenate(pts)
+    if not len(pts):
+        raise ValueError("waterline does not intersect the hull")
     return {"x_fwd": float(pts[:, 0].min()), "x_aft": float(pts[:, 0].max()),
             "half_breadth_max": float(pts[:, 1].max())}
 
@@ -263,6 +272,9 @@ def transverse_section(triangles: Dict[str, np.ndarray], x: float, draft_z: floa
     if not len(allt):
         return {"area": 0.0, "zc": float("nan")}
     f = allt[:, :, 0] - x
+    # At the first station take the right-hand limit. Elsewhere take the left.
+    if x == allt[:, :, 0].min():
+        f = -f
     normal = _vector_area(allt)
     area = 0.0
     moment = 0.0
@@ -284,7 +296,6 @@ def transverse_section(triangles: Dict[str, np.ndarray], x: float, draft_z: floa
         y1, z1, y2, z2 = p[1], p[2], q[1], q[2]
         area += 0.5 * (y1 + y2) * (z2 - z1)
         moment += (z2 - z1) * (2 * y1 * z1 + y1 * z2 + y2 * z1 + 2 * y2 * z2) / 6.0
-    area, moment = abs(2.0 * area), 2.0 * moment
     if area == 0.0:
         return {"area": 0.0, "zc": float("nan")}
-    return {"area": area, "zc": abs(moment) / area}
+    return {"area": abs(2 * area), "zc": moment / area}

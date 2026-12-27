@@ -287,6 +287,7 @@ def transfer_model_to_ship(
     )
     cr = ct_m - (1.0 + k) * cf_m - allow["ca_model"].value
     ct_s = (1.0 + k) * cf_s + cr + allow["ca_ship"].value + allow["delta_cf"].value
+    _positive("ct_ship", ct_s)
     return TransferResult(
         ct_model=ct_m, ct_ship=ct_s, cr=cr, cf_model=cf_m, cf_ship=cf_s, form_factor_k=k,
         re_model=float(re_model), re_ship=float(re_ship), fn_model=fn_m, fn_ship=fn_s,
@@ -323,6 +324,7 @@ def transfer_ship_to_model(
     )
     cr = ct_s - (1.0 + k) * cf_s - allow["ca_ship"].value - allow["delta_cf"].value
     ct_m = (1.0 + k) * cf_m + cr + allow["ca_model"].value
+    _positive("ct_model", ct_m)
     return TransferResult(
         ct_model=ct_m, ct_ship=ct_s, cr=cr, cf_model=cf_m, cf_ship=cf_s, form_factor_k=k,
         re_model=float(re_model), re_ship=float(re_ship), fn_model=fn_m, fn_ship=fn_s,

@@ -247,3 +247,26 @@ class TestStabilityCriteria:
         barge = STABILITY_CRITERIA[PlatformType.BARGE]
         assert fpso.min_gm_m == barge.min_gm_m
         assert fpso.min_gz_at_30deg == barge.min_gz_at_30deg
+
+
+WIND_CURVE = [(0, 0), (10, .16), (16, .20), (20, .22), (30, .31), (40, .29)]
+
+
+def test_wind_lever_includes_underwater_reaction():
+    wind = compute_wind_heel(.504, 2000, 10, 5000, 1, draught_m=8)
+    assert wind.heeling_arm_m == 14
+    assert wind.heel_angle_deg == pytest.approx(16.721, abs=.001)
+    assert not wind.passing
+
+
+def test_intact_requires_stable_wind_intersection():
+    wind = compute_wind_heel(.504, 2000, 12, 5000, 1)
+    result = check_intact_stability("barge", 1, WIND_CURVE, wind)
+    assert not result.intact
+    assert result.wind_equilibrium_deg == pytest.approx(22.956, abs=.001)
+
+
+@pytest.mark.parametrize("flag", ["False", float("nan")])
+def test_wind_pass_is_boolean(flag):
+    with pytest.raises(ValueError, match="passing"):
+        check_intact_stability("barge", 1, WIND_CURVE, WindHeelResult(11.859, .504, 10, flag))

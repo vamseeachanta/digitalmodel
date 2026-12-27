@@ -5,42 +5,42 @@
       "sha256": "df6d78a8d3c8082d28224ad7b0d30515b0deb192af7057471c323424a5ccd37a"
     },
     "examples/workflows/hull-girder-report-pack/build_report.py": {
-      "bytes": 27253,
-      "sha256": "4912c14e0af506b93c319738ef65437bfe4f4411f4e09f2b3280ca0b311fdf29"
+      "bytes": 27292,
+      "sha256": "3cf599425fecfc5107028d9ec3238319364d95efc26816b167bf39243d67fa83"
     },
     "examples/workflows/hull-girder-report-pack/revisions.json": {
-      "bytes": 1210,
-      "sha256": "b42821853b5fbd067db2ce77a97ebf4604fd5b1297841cbba97c022ea52a2be3"
+      "bytes": 1435,
+      "sha256": "8ce3433370f155eca6088072d18d542405792171218db0a252fcae36f0933e3e"
     },
     "examples/workflows/hull-girder-report-pack/screening_input.yml": {
       "bytes": 2598,
       "sha256": "6c8fd6ba161d524d26d75eac45a21ab666b14552c00c0ea90cd15fdb2a3c3212"
     },
     "src/digitalmodel/naval_architecture/hull_girder_screening.py": {
-      "bytes": 46001,
-      "sha256": "113c1d9d496e48848fc4092a039eb16c3a3dfd9a74fb2eb6079cb182801be6b8"
+      "bytes": 48124,
+      "sha256": "6079f92e6ca3f0a3382bfb90324ab1fb99d8273faa9897a98ad8b109074c9b2e"
     },
     "src/digitalmodel/naval_architecture/hull_girder_strength.py": {
-      "bytes": 24697,
-      "sha256": "3762a2a37367f1fd1e0c9f1ff9eb332e74985455b228164a43c274cfe02b6a49"
+      "bytes": 24763,
+      "sha256": "c28a3dcb5686a73d4dd5872f9142151143fd5322b4fbf2a57b5beb1af58fa1df"
     },
     "tests/naval_architecture/test_hull_girder_screening.py": {
-      "bytes": 20449,
-      "sha256": "9670ba72d2f62fee4126419217deb680cf7fa3678782904d36bacba1ef5a4022"
+      "bytes": 22042,
+      "sha256": "cf81e17c05c96e32b67c7dc56aa2f68216fba43ef3a2eefa12021ee893a3a881"
     }
   },
   "outputs": {
     "report.html": {
-      "bytes": 21795,
-      "sha256": "7d4628aac42bd35040c1c3d1ef1414a7dde079b754e12c1ff2487daac2f95b30"
+      "bytes": 22026,
+      "sha256": "c0cf84b26f3c7fd4279f050745bbd56e4199331229c35278a57ed369a79d8d05"
     },
     "results.json": {
-      "bytes": 15796,
-      "sha256": "aed15966f1284e2ddaa5fb3cdabdeceb3962f785293efe246c89676c9f5914e6"
+      "bytes": 17762,
+      "sha256": "a0d4fe99f638224b2dacbdce1714661e19739da20468257ee53b9adfadba7ae6"
     }
   },
   "project_version": "2.1.0",
-  "report_revision": "4",
+  "report_revision": "5",
   "reporting_conventions": {
     "revision": "P6",
     "source_commit": "3f829f2c5df735b7f2a7a65f542eac83da99c9db",

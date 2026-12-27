@@ -130,6 +130,8 @@ class HullGirderElement:
             ``-capacity * (r + (1-r) * eps_u/|strain|)`` toward the residual
             fraction ``r`` of the capacity as shortening grows.
         """
+        if isinstance(strain, bool) or not math.isfinite(strain):
+            raise ValueError("strain must be a finite measurement")
         E = self.youngs_modulus_mpa
         if strain >= 0.0:
             return min(E * strain, self.fy_mpa)
@@ -368,26 +370,45 @@ def _first_yield_curvature(elements, z_c) -> float:
 
 def _march(elements, curvatures, z_lo, z_hi) -> List[MomentCurvaturePoint]:
     """Build a moment-curvature branch over a list of (signed) curvatures."""
-    points: List[MomentCurvaturePoint] = []
     z_c = section_centroid_m(elements)
-    for kappa in curvatures:
+
+    def evaluate(kappa):
         if kappa == 0.0:
-            points.append(MomentCurvaturePoint(0.0, 0.0, z_c))
-            continue
+            return MomentCurvaturePoint(0.0, 0.0, z_c)
         z_na = _solve_neutral_axis(elements, kappa, z_lo, z_hi)
-        moment = _moment_kn_m(elements, kappa, z_na)
-        points.append(MomentCurvaturePoint(kappa, moment, z_na))
+        return MomentCurvaturePoint(kappa, _moment_kn_m(elements, kappa, z_na), z_na)
+
+    points = [evaluate(kappa) for kappa in curvatures]
+    # A buckling cusp can lie between two sampled curvatures. Bracket
+    # each local maximum and retain the best point on the refined branch.
+    if any(el.buckles for el in elements):
+        for left, peak, right in zip(points[:-2], points[1:-1], points[2:]):
+            best = abs(peak.moment_kn_m)
+            if best <= abs(left.moment_kn_m) or best <= abs(right.moment_kn_m):
+                continue
+            lo, hi = left.curvature, right.curvature
+            candidate = peak
+            for _ in range(32):
+                a = lo + (hi - lo) / 3
+                b = hi - (hi - lo) / 3
+                pa, pb = evaluate(a), evaluate(b)
+                candidate = max((candidate, pa, pb), key=lambda p: abs(p.moment_kn_m))
+                if abs(pa.moment_kn_m) < abs(pb.moment_kn_m):
+                    lo = a
+                else:
+                    hi = b
+            if candidate is not peak:
+                points.append(candidate)
+        points.sort(key=lambda p: abs(p.curvature))
     return points
 
 
 def _peak_reached(curve: List[MomentCurvaturePoint]) -> bool:
-    """True when |M| does not rise over the last step by more than 0.1 %.
-
-    The tolerance accepts the plastic plateau, which the moment of a section
-    without buckling approaches from below and never passes.
-    """
+    """Require a downturn or a plateau over at least the last 10% of curvature."""
     moments = [abs(p.moment_kn_m) for p in curve]
-    return moments[-1] <= max(moments[:-1]) * 1.001
+    end = abs(curve[-1].curvature)
+    earlier = max(m for p, m in zip(curve, moments) if abs(p.curvature) <= .9 * end)
+    return moments[-1] < max(moments[:-1]) or moments[-1] <= earlier * (1 + 1e-8)
 
 
 def smith_ultimate(
@@ -408,7 +429,7 @@ def smith_ultimate(
         ``None`` it defaults to ``curvature_factor`` times the first-yield
         curvature of the extreme fibre.
     num_steps
-        Number of curvature increments per branch (excludes the zero point).
+        Number of initial increments per branch before local peak refinement.
     curvature_factor
         Multiplier on the first-yield curvature used when ``max_curvature`` is
         not given.

@@ -410,8 +410,11 @@ class TestEstimateVesselHydrostatics:
 class TestCurvesOfFormHook:
     def test_ddg51_curves_still_work(self):
         from digitalmodel.naval_architecture.curves_of_form import displacement_at_draft
-        disp = displacement_at_draft("DDG-51", 20.0)
-        assert disp == pytest.approx(7200, abs=200)
+        # EN400 Example 3.5. The former 20 ft point implied more than 504 x 66.5 ft².
+        assert displacement_at_draft("DDG-51", 20.75) == 8443
+        for draft in (19, 20, 20.5):
+            with pytest.raises(ValueError):
+                displacement_at_draft("DDG-51", draft)
 
     def test_registered_vessel_estimated_displacement(self):
         from digitalmodel.naval_architecture.ship_data import register_fleet_vessels
@@ -880,3 +883,21 @@ class TestDrillingRigHullValidationCSV:
 
         assert added == 138
         assert skipped == 0
+
+
+@pytest.mark.parametrize("draft", [True, None, "1"])
+def test_draft_requires_real_measurement(draft):
+    from digitalmodel.naval_architecture.curves_of_form import displacement_at_draft
+
+    with pytest.raises(ValueError):
+        displacement_at_draft("FFG-7", draft)
+
+
+def test_registered_gyradii_use_measured_dimensions(monkeypatch):
+    from digitalmodel.naval_architecture import ship_data, gyradius
+
+    row = dict(loa_ft=220/.3048, beam_ft=40/.3048, draft_ft=14/.3048,
+               vessel_type="fpso", displacement_lt=100000/1.01605)
+    monkeypatch.setattr(ship_data, "get_ship", lambda _: row)
+    r = gyradius.gyradius_for_fleet_vessel("test")
+    assert (r.roll, r.pitch, r.yaw, r.heave) == pytest.approx((16, 55, 55, 3.5))

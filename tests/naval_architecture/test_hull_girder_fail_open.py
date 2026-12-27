@@ -230,13 +230,13 @@ def test_section_wave_block_has_the_same_length_range(tmp_path):  # H18
 
 @pytest.mark.parametrize("yield_mpa, k", [  # H19
     (235.0, 1.00), (300.0, 1.00), (314.9, 1.00), (315.0, 0.78), (345.0, 0.78),
-    (355.0, 0.72), (360.0, 0.72), (500.0, 0.62),
+    (355.0, 0.72), (360.0, 0.72), (390.0, 0.68),
 ])
 def test_yield_never_takes_a_stronger_grade(yield_mpa, k):
     assert material_factor_k(yield_mpa) == k
 
 
-@pytest.mark.parametrize("yield_mpa", [1.0, 234.9, math.nan, math.inf])  # H19
+@pytest.mark.parametrize("yield_mpa", [1.0, 234.9, 460, 500, math.nan, math.inf])  # H19
 def test_unsupported_yield_is_refused(tmp_path, yield_mpa):
     with pytest.raises(ValueError, match="yield_mpa must be finite"):
         material_factor_k(yield_mpa)

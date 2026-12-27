@@ -86,13 +86,13 @@ class TestInterpolateWaterDensity:
         # Between 62 (1.9379) and 63 (1.9377)
         assert 1.9377 <= rho <= 1.9379
 
-    def test_below_range_returns_first_value(self):
-        rho = interpolate_water_density(40.0, water="freshwater")
-        assert rho == pytest.approx(1.9400, rel=1e-4)
+    @pytest.mark.parametrize("temp", [40, 100, 180, True, float("nan"), float("inf")])
+    def test_outside_density_table(self, temp):
+        with pytest.raises(ValueError):
+            interpolate_water_density(temp)
 
-    def test_above_range_returns_last_value(self):
-        rho = interpolate_water_density(100.0, water="freshwater")
-        assert rho == pytest.approx(1.9333, rel=1e-4)
+    def test_mass_per_volume_unit(self):
+        assert "slug/ft³" in interpolate_water_density.__doc__
 
     def test_saltwater_raises(self):
         with pytest.raises(NotImplementedError):

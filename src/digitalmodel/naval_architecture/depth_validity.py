@@ -21,6 +21,8 @@ def turning_depth_warning(water_depth_m: float | None, draft_m: float | None) ->
     required when depth is supplied. Passing this screen does not validate
     hydrodynamic coefficients, bank effects or the other IMO trial conditions.
     """
+    if isinstance(water_depth_m, bool) or isinstance(draft_m, bool):
+        raise ValueError("water_depth_m and draft_m cannot be booleans")
     try:
         if water_depth_m is not None:
             water_depth_m = float(water_depth_m)

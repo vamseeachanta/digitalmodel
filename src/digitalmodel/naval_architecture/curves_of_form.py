@@ -27,14 +27,17 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
         ValueError: Nonfinite or nonpositive draft, or a draft outside the
             table. The table is not extrapolated.
     """
-    if not (isfinite(draft_ft) and draft_ft > 0):
-        raise ValueError(f"draft_ft must be finite and > 0, got {draft_ft}")
+    draft_ft = _offset_number(draft_ft, "draft_ft")
     from digitalmodel.naval_architecture.ship_data import (
         get_curves_of_form, get_ship, estimate_vessel_hydrostatics,
     )
 
     cof = get_curves_of_form(vessel)
     if cof is not None:
+        if "gap_ft" in cof:
+            lower, upper = cof["gap_ft"]
+            if lower < draft_ft < upper:
+                raise ValueError("draft_ft falls in an unverified hydrostatic interval")
         drafts = cof["drafts_ft"]
         disps = cof["displacement_lt"]
         return _interpolate(drafts, disps, draft_ft)

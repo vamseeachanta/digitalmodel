@@ -24,7 +24,12 @@
       "revision": "4",
       "date": "2026-12-26",
       "change": "The wave and bending stress references now identify the implemented IACS UR S11 Rev.10 clauses. Still-water demand and the evidence gaps for strength acceptance are unchanged."
+    },
+    {
+      "revision": "5",
+      "date": "2026-12-27",
+      "change": "Integrate each linear load segment exactly and evaluate still-water demand at the reporting frames. Strength acceptance remains unestablished."
     }
   ],
-  "revision": "4"
+  "revision": "5"
 }

@@ -51,7 +51,6 @@ _MATERIAL_FACTOR_K = {
     315: 0.78,   # HT32
     355: 0.72,   # HT36 / AH36
     390: 0.68,   # HT40 / EH40
-    460: 0.62,   # HT47
 }
 
 # IACS UR S11A (June 2015) partial safety factors: S11A.5.2 load side and
@@ -381,12 +380,13 @@ def combined_bending_moment(
 def material_factor_k(yield_mpa: float) -> float:
     """IACS material factor ``k`` for a specified minimum yield (MPa).
 
-    Exact for the tabulated yields (235/315/355/390/460). Any other yield takes
-    the highest tabulated grade it reaches, never a stronger one. A yield below
-    the lowest grade has no factor and raises.
+    Use the lower listed grade between 235, 315, 355 and 390 MPa.
+    Values outside the tabulated range require separate approval.
     """
     yield_mpa = _s11_scalar("yield_mpa", yield_mpa)
     reached = [grade for grade in _MATERIAL_FACTOR_K if grade <= yield_mpa]
+    if yield_mpa > max(_MATERIAL_FACTOR_K):
+        raise ValueError("yield_mpa must be finite and <= 390 MPa without an approved factor (UR S4 Rev.4)")
     if not reached:
         raise ValueError(
             f"yield_mpa must be finite and at least {min(_MATERIAL_FACTOR_K)} MPa; "
@@ -419,9 +419,9 @@ class SectionModulusCheck:
 
 def bending_stress_mpa(moment_kn_m: float, section_modulus_m3: float) -> float:
     """Hull-girder bending stress (MPa) for a moment (kN·m) and Z (m^3)."""
-    if not isfinite(moment_kn_m):
-        raise ValueError("moment_kn_m must be finite")
-    if not isfinite(section_modulus_m3) or section_modulus_m3 <= 0.0:
+    moment_kn_m = _s11_scalar("moment_kn_m", moment_kn_m)
+    section_modulus_m3 = _s11_scalar("section_modulus_m3", section_modulus_m3)
+    if section_modulus_m3 <= 0.0:
         raise ValueError("section_modulus_m3 must be finite and positive")
     return abs(moment_kn_m) / (section_modulus_m3 * _KNM_PER_MPA_M3)
 

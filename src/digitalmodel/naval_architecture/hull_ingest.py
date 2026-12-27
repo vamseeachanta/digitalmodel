@@ -51,6 +51,10 @@ import copy
 import hashlib
 import json
 import math
+import shutil
+from contextlib import contextmanager
+from numbers import Real
+from tempfile import TemporaryDirectory
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
@@ -274,6 +278,8 @@ def infer_units(
     ``force`` skips the plausibility gate for a caller who genuinely has a
     model-scale or otherwise unusual hull.
     """
+    if not isinstance(force, bool):
+        raise ValueError("force must be boolean")
     if override is not None:
         chosen, source = override, "caller"
     elif declared is not None:
@@ -429,22 +435,24 @@ def infer_orientation(
     centre_tran = 0.5 * (lo[axis_tran] + hi[axis_tran])
     axis_name = _AXIS_NAMES[axis_long]
 
+    def offsets_at(station):
+        for triangle in tris:
+            for a, b in zip(triangle, triangle[1:] + triangle[:1]):
+                x, y = a[axis_long], b[axis_long]
+                if x == station:
+                    yield abs(a[axis_tran] - centre_tran)
+                elif min(x, y) < station < max(x, y):
+                    t = (station - x) / (y - x)
+                    yield abs(a[axis_tran] + t * (b[axis_tran] - a[axis_tran]) - centre_tran)
+
     readings: List[Tuple[float, float, str, float, float]] = []
     for band in bands:
         cut = band * length
-        half_lo = half_hi = 0.0
-        n_lo = n_hi = 0
-        for tri in tris:
-            for p in tri:
-                offset = abs(p[axis_tran] - centre_tran)
-                if p[axis_long] <= lo[axis_long] + cut:
-                    half_lo = max(half_lo, offset)
-                    n_lo += 1
-                if p[axis_long] >= hi[axis_long] - cut:
-                    half_hi = max(half_hi, offset)
-                    n_hi += 1
-        if n_lo < _MIN_BAND_POINTS or n_hi < _MIN_BAND_POINTS:
+        low = list(offsets_at(lo[axis_long] + cut))
+        high = list(offsets_at(hi[axis_long] - cut))
+        if min(len(low), len(high)) < _MIN_BAND_POINTS:
             continue
+        half_lo, half_hi = max(low), max(high)
         wider = max(half_lo, half_hi)
         if wider <= 0.0:
             continue
@@ -1142,6 +1150,73 @@ def _tessellate_breps_of(
 #  The stage
 # --------------------------------------------------------------------------- #
 
+def _require_separate_shells(tris: Sequence[Tri]) -> None:
+    """Reject possible double counting when closed shell bounds overlap."""
+    # The welded, closed surface has two faces per edge. Find each shell
+    # without making the pure Python ingestion path depend on SciPy.
+    neighbors = [[] for _ in tris]
+    edges = {}
+    for i, tri in enumerate(tris):
+        # Match check_surface's coordinate precision.
+        a, b, c = (tuple(round(value, 9) for value in point) for point in tri)
+        for u, v in ((a, b), (b, c), (c, a)):
+            edge = (u, v) if u < v else (v, u)
+            j = edges.pop(edge, None)
+            if j is None:
+                edges[edge] = i
+            else:
+                neighbors[i].append(j)
+                neighbors[j].append(i)
+
+    remaining = set(range(len(tris)))
+    bounds = []
+    while remaining:
+        stack = [remaining.pop()]
+        shell = []
+        while stack:
+            i = stack.pop()
+            shell.append(tris[i])
+            for j in neighbors[i]:
+                if j in remaining:
+                    remaining.remove(j)
+                    stack.append(j)
+        if not bounds and not remaining:
+            return
+        low, high = _bounds(shell)
+        for lo, hi in bounds:
+            if all(low[k] < hi[k] and lo[k] < high[k] for k in range(3)):
+                raise HullIngestError("shell bounds overlap, separate volumes are unverified")
+        bounds.append((low, high))
+
+
+@contextmanager
+def _staged_outputs(out: Path):
+    """Finish every file before publishing. Restore earlier files on a failed replace."""
+    out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out) as directory:
+        stage = Path(directory)
+        yield stage
+        files = sorted(stage.iterdir(), key=lambda p: p.suffix == ".json")
+        backup = stage / "previous"
+        backup.mkdir()
+        published = []
+        try:
+            for source in files:
+                target = out / source.name
+                if target.exists():
+                    shutil.copy2(target, backup / source.name)
+                source.replace(target)
+                published.append(target)
+        except OSError:
+            for target in reversed(published):
+                previous = backup / target.name
+                if previous.exists():
+                    previous.replace(target)
+                else:
+                    target.unlink()
+            raise
+
+
 def ingest_triangles(
     triangles: Sequence[Tri],
     out_dir: Path | str,
@@ -1198,6 +1273,19 @@ def ingest_triangles(
     See ``hull_regions``. Capping applies to the HULL only; an already-closed
     appendage has no boundary loop to cap.
     """
+    for name, flag in (("force", force), ("force_units", force_units),
+                       ("cap_open_boundaries", cap_open_boundaries),
+                       ("cap_below_waterline", cap_below_waterline)):
+        if not isinstance(flag, bool):
+            raise ValueError(f"{name} must be boolean")
+    if draft_m is not None and (
+        isinstance(draft_m, bool) or not isinstance(draft_m, Real)
+        or not math.isfinite(draft_m) or draft_m <= 0
+    ):
+        raise ValueError("draft_m must be finite and positive")
+    for name in (stl_name, *(appendages or {})):
+        if not name or Path(name).name != name:
+            raise HullIngestError("region names must be plain file names")
     tris: List[Tri] = [tuple(tri) for tri in triangles]  # type: ignore[misc]
     if not tris:
         raise HullIngestError("no triangles to ingest")
@@ -1321,6 +1409,7 @@ def ingest_triangles(
         )
 
     if watertight:
+        _require_separate_shells(tris)
         tris = orient_consistently(tris)
     else:
         note_list.append(
@@ -1372,8 +1461,9 @@ def ingest_triangles(
 
     # --- measure ----------------------------------------------------------- #
     wet = _waterline_points(tris, waterline_z)
+    line = [p[0] for p in wet if p[2] == waterline_z]
     if wet:
-        lpp = max(p[0] for p in wet) - min(p[0] for p in wet)
+        lpp = max(line) - min(line) if line else hi[0] - lo[0]
         beam = max(p[1] for p in wet) - min(p[1] for p in wet)
     else:  # pragma: no cover
         lpp = hi[0] - lo[0]
@@ -1384,92 +1474,92 @@ def ingest_triangles(
     lo, hi = _bounds(tris)
 
     # --- emit -------------------------------------------------------------- #
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    stl_path = write_stl(tris, out / f"{stl_name}.stl", name=stl_name)
+    with _staged_outputs(Path(out_dir)) as out:
+        stl_path = write_stl(tris, out / f"{stl_name}.stl", name=stl_name)
 
-    # The placement, recorded exactly as applied. x_ap was measured after the
-    # y/z translation, but neither of those touches x, so the three shifts
-    # compose into one vector without approximation.
-    transform = HullTransform(
-        scale_to_m=unit_decision.scale_to_m,
-        forward=orientation.forward,
-        offset=(-x_ap, -centre_y, -keel_z),
-    )
-    regions_block = None
-    if appendages:
-        from digitalmodel.naval_architecture import (  # noqa: PLC0415
-            hull_regions,
+        # The placement, recorded exactly as applied. x_ap was measured after the
+        # y/z translation, but neither of those touches x, so the three shifts
+        # compose into one vector without approximation.
+        transform = HullTransform(
+            scale_to_m=unit_decision.scale_to_m,
+            forward=orientation.forward,
+            offset=(-x_ap, -centre_y, -keel_z),
         )
+        regions_block = None
+        if appendages:
+            from digitalmodel.naval_architecture import (  # noqa: PLC0415
+                hull_regions,
+            )
 
-        regions_block = hull_regions.ingest_appendages(
-            appendages,
-            out_dir=out,
-            transform=transform,
-            hull_triangles=tris,
-            hull_name=stl_name,
-            hull_stl_file=stl_path.name,
-            hull_check=check,
-            waterline_z=waterline_z,
-            weld_tolerance=tolerance,
-            force=force,
-            subdivision_depth=subdivision_depth,
+            regions_block = hull_regions.ingest_appendages(
+                appendages,
+                out_dir=out,
+                transform=transform,
+                hull_triangles=tris,
+                hull_name=stl_name,
+                hull_stl_file=stl_path.name,
+                hull_check=check,
+                waterline_z=waterline_z,
+                weld_tolerance=tolerance,
+                force=force,
+                subdivision_depth=subdivision_depth,
+            )
+            note_list.extend(regions_block["union"]["notes"])  # type: ignore[index]
+
+        manifest = HullManifest(
+            source_file=resolved_name,
+            source_sha256=digest,
+            units_in=unit_decision.units,
+            scale_to_m=unit_decision.scale_to_m,
+            orientation=dict(OUTPUT_ORIENTATION),
+            origin=OUTPUT_ORIGIN,
+            lpp_m=lpp,
+            beam_m=beam,
+            draft_m=waterline_z,
+            wetted_surface_m2=wetted,
+            displacement_m3=displacement,
+            watertight=watertight,
+            n_triangles=len(tris),
+            bbox_min_m=[lo[0], lo[1], lo[2]],
+            bbox_max_m=[hi[0], hi[1], hi[2]],
+            units_source=unit_decision.source,
+            units_note=unit_decision.note,
+            orientation_source=orientation.source,
+            forward_axis_in=orientation.forward,
+            orientation_note=orientation.note,
+            origin_method=origin_method,
+            draft_source=draft_source,
+            length_measure=(
+                "waterline length at the stated draft, used as a proxy for Lpp"
+                if line else "fully submerged hull length, no waterline intersection"
+            ),
+            open_edge_count=check.open_edge_count,
+            nonmanifold_edge_count=check.nonmanifold_edge_count,
+            degenerate_removed=dropped,
+            weld_tolerance_m=tolerance,
+            forced=bool(force and not watertight),
+            capped=bool(cap_result is not None and cap_result.n_caps),
+            cap_triangles_added=(
+                cap_result.n_cap_triangles if cap_result is not None else 0
+            ),
+            cap_area_m2=cap_result.cap_area if cap_result is not None else 0.0,
+            cap_below_waterline=(
+                bool(cap_result.below_waterline) if cap_result is not None else False
+            ),
+            cap_loops=(
+                cap_result.loop_records(z_datum=cap_datum)
+                if cap_result is not None
+                else []
+            ),
+            stl_file=stl_path.name,
+            source_layers=list(source_layers or []),
+            notes=note_list,
+            regions=regions_block,
+            transform=transform.to_dict(),
+            tessellation=copy.deepcopy(tessellation),
+            appendage_tessellation=copy.deepcopy(appendage_tessellation or {}),
         )
-        note_list.extend(regions_block["union"]["notes"])  # type: ignore[index]
-
-    manifest = HullManifest(
-        source_file=resolved_name,
-        source_sha256=digest,
-        units_in=unit_decision.units,
-        scale_to_m=unit_decision.scale_to_m,
-        orientation=dict(OUTPUT_ORIENTATION),
-        origin=OUTPUT_ORIGIN,
-        lpp_m=lpp,
-        beam_m=beam,
-        draft_m=min(waterline_z, depth),
-        wetted_surface_m2=wetted,
-        displacement_m3=displacement,
-        watertight=watertight,
-        n_triangles=len(tris),
-        bbox_min_m=[lo[0], lo[1], lo[2]],
-        bbox_max_m=[hi[0], hi[1], hi[2]],
-        units_source=unit_decision.source,
-        units_note=unit_decision.note,
-        orientation_source=orientation.source,
-        forward_axis_in=orientation.forward,
-        orientation_note=orientation.note,
-        origin_method=origin_method,
-        draft_source=draft_source,
-        length_measure=(
-            "waterline length at the stated draft, used as a proxy for Lpp"
-        ),
-        open_edge_count=check.open_edge_count,
-        nonmanifold_edge_count=check.nonmanifold_edge_count,
-        degenerate_removed=dropped,
-        weld_tolerance_m=tolerance,
-        forced=bool(force and not watertight),
-        capped=bool(cap_result is not None and cap_result.n_caps),
-        cap_triangles_added=(
-            cap_result.n_cap_triangles if cap_result is not None else 0
-        ),
-        cap_area_m2=cap_result.cap_area if cap_result is not None else 0.0,
-        cap_below_waterline=(
-            bool(cap_result.below_waterline) if cap_result is not None else False
-        ),
-        cap_loops=(
-            cap_result.loop_records(z_datum=cap_datum)
-            if cap_result is not None
-            else []
-        ),
-        stl_file=stl_path.name,
-        source_layers=list(source_layers or []),
-        notes=note_list,
-        regions=regions_block,
-        transform=transform.to_dict(),
-        tessellation=copy.deepcopy(tessellation),
-        appendage_tessellation=copy.deepcopy(appendage_tessellation or {}),
-    )
-    manifest.write(out / f"{stl_name}_manifest.json")
+        manifest.write(out / f"{stl_name}_manifest.json")
     return manifest
 
 

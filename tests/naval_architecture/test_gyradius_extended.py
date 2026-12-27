@@ -255,10 +255,9 @@ class TestPlatformShapeInvariants:
         r = gyradius_for_platform_type("fpso", 100000)
         assert r.pitch > r.roll
 
-    def test_fpso_pitch_gt_yaw(self):
-        """FPSO: pitch (about transverse axis) > yaw (about vertical)."""
+    def test_fpso_pitch_and_yaw_scale_with_length(self):
         r = gyradius_for_platform_type("fpso", 100000)
-        assert r.pitch > r.yaw
+        assert r.pitch == pytest.approx(r.yaw)
 
     def test_spar_roll_equals_yaw(self):
         """Spar is cylindrical: roll ≈ yaw."""
@@ -306,7 +305,7 @@ class TestGyradiusRatios:
         ratios = GYRADIUS_RATIOS[ptype]
         assert "kx_beam" in ratios
         assert "ky_length" in ratios
-        assert "kz_beam" in ratios
+        assert "kz_beam" in ratios or "kz_length" in ratios
 
     @pytest.mark.parametrize("ptype", ALL_PLATFORM_TYPES)
     def test_ratios_positive(self, ptype):

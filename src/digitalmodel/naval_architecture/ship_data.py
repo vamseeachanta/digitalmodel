@@ -91,10 +91,13 @@ _DDG51_CROSS_CURVES = {
 # ── DDG-51 Curves of Form (EN400 table, p.130) ──────────────────
 
 _DDG51_CURVES_OF_FORM = {
-    "drafts_ft": [16.0, 16.25, 18.0, 20.0, 20.75, 22.0],
-    "displacement_lt": [3992, 4092, 5500, 7200, 8443, 9100],
-    "tpi_lt_per_in": [33.0, 33.2, 34.5, 36.0, 36.5, 37.0],
-    "lcf_ft_aft_mid": [24.03, 24.09, 23.5, 22.8, 22.5, 22.0],
+    # EN400 Example 3.5 gives 8443 LT at 20.75 ft. From 16.25 ft even
+    # 504 x 66.5 ft at every draft adds only 4309 LT, below 8443 - 4092.
+    "gap_ft": (16.25, 20.75),
+    "drafts_ft": [16.0, 16.25, 20.75, 22.0],
+    "displacement_lt": [3992, 4092, 8443, 9100],
+    "tpi_lt_per_in": [33.0, 33.2, 36.5, 37.0],
+    "lcf_ft_aft_mid": [24.03, 24.09, 22.5, 22.0],
 }
 
 _CROSS_CURVES: dict[str, dict] = {

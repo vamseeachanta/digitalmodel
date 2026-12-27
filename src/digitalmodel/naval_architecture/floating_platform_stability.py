@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+import numpy as np
+
 from digitalmodel.naval_architecture._checks import finite, positive
 from digitalmodel.common.limits import within_limit
 from digitalmodel.naval_architecture.reference_constants import IMO_AREA_30_40_MIN
@@ -120,6 +122,7 @@ class StabilityResult:
     flooding_angle_deg: Optional[float] = None  # Flooding angle used, deg
     gz_at_or_beyond_30_m: Optional[float] = None  # Largest GZ at 30 deg or more, m
     heel_at_gz_beyond_30_deg: Optional[float] = None  # Heel of that GZ, deg
+    wind_equilibrium_deg: Optional[float] = None
 
 
 @dataclass
@@ -129,6 +132,8 @@ class WindHeelResult:
     wind_pressure_kpa: float  # Design wind pressure
     heeling_arm_m: float      # Heeling moment arm
     passing: bool              # Within allowable limit
+    wind_arm_m: Optional[float] = None  # moment divided by displacement weight
+    limit_deg: float = 16.0
 
 
 def compute_gm(
@@ -311,6 +316,7 @@ def compute_wind_heel(
     gm_m: float,
     *,
     deck_edge_immersion_deg: Optional[float] = None,
+    draught_m: Optional[float] = None,
 ) -> WindHeelResult:
     """Compute steady wind heel angle.
 
@@ -320,7 +326,9 @@ def compute_wind_heel(
     Args:
         wind_pressure_kpa: design wind pressure
         projected_area_m2: projected area above water
-        heeling_arm_m: vertical distance from center of wind pressure to waterplane
+        heeling_arm_m: full separation of wind and underwater pressure centres.
+            With draught_m supplied, give the height above the waterplane.
+        draught_m: optional draft for a reaction at half draft (IS Code A 2.3.2).
         displacement_t: displacement
         gm_m: metacentric height
         deck_edge_immersion_deg: heel at which the deck edge immerses, deg.
@@ -344,6 +352,9 @@ def compute_wind_heel(
         if not math.isfinite(value) or value <= 0.0:
             raise ValueError(f"{name} must be finite and positive, got {value}")
 
+    if draught_m is not None:
+        positive(draught_m=draught_m)
+        heeling_arm_m += draught_m / 2
     wind_load_n = wind_pressure_kpa * projected_area_m2 * 1e3  # convert kPa to N
     heeling_moment_nm = wind_load_n * heeling_arm_m
 
@@ -369,6 +380,8 @@ def compute_wind_heel(
         wind_pressure_kpa=wind_pressure_kpa,
         heeling_arm_m=heeling_arm_m,
         passing=passing,
+        wind_arm_m=heeling_moment_nm / displacement_n,
+        limit_deg=limit_deg,
     )
 
 
@@ -483,7 +496,26 @@ def check_intact_stability(
     )
     max_gz_ok = within_limit(criteria.max_gz_m, max_gz)
     angle_max_ok = within_limit(criteria.min_angle_max_gz, heel_at_max)
+    if not isinstance(wind_result.passing, (bool, np.bool_)):
+        raise ValueError("wind_result.passing must be boolean")
     wind_ok = bool(wind_result.passing) and within_limit(abs(wind_result.heel_angle_deg), 16.0)
+    equilibrium = None
+    arm = wind_result.wind_arm_m
+    if arm is None:
+        # Legacy wind screens recorded the GM-based equilibrium only.
+        arm = gm_m * math.sin(math.radians(abs(wind_result.heel_angle_deg)))
+    if arm == 0:
+        equilibrium = 0.0
+    else:
+        for (a, g0), (b, g1) in zip(curve, curve[1:]):
+            if g0 <= arm < g1:
+                angle = a + (arm - g0) * (b - a) / (g1 - g0)
+                if angle >= 0:
+                    equilibrium = angle
+                    break
+        wind_ok = wind_ok and equilibrium is not None and within_limit(
+            equilibrium, min(16.0, wind_result.limit_deg)
+        )
 
     intact = (
         covers_range and within_limit(criteria.min_gm_m, gm_m)
@@ -507,6 +539,7 @@ def check_intact_stability(
         area_0_to_30=area_30,
         area_0_to_40=area_40,
         wind_criterion_ok=wind_ok,
+        wind_equilibrium_deg=equilibrium,
         intact=bool(intact),
         area_30_to_40=area_30_40,
         area_limit_deg=limit,

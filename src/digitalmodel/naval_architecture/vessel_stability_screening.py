@@ -1052,7 +1052,7 @@ def _first_down_crossing(
     net, from_deg: float, to_deg: float, steps: int = 2000,
     knots: tuple[float, ...] = (),
 ) -> float | None:
-    """First heel after ``from_deg`` where the net arm drops below 0.
+    """First heel after ``from_deg`` where the net arm falls to zero.
 
     ``knots`` adds the table angles to the search, so a dip narrower than one
     step is found.
@@ -1062,13 +1062,13 @@ def _first_down_crossing(
     points.update(phi for phi in knots if start < phi < to_deg)
     prev = from_deg
     for phi in [*sorted(points), to_deg]:
-        if net(phi) < 0.0:
-            lo, hi = prev, phi  # net >= 0 at lo, < 0 at hi
+        if net(phi) <= 0.0:
+            lo, hi = prev, phi
             for _ in range(60):
                 if hi - lo < 1e-4:
                     break
                 mid = 0.5 * (lo + hi)
-                if net(mid) < 0.0:
+                if net(mid) <= 0.0:
                     hi = mid
                 else:
                     lo = mid

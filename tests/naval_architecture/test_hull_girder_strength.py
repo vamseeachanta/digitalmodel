@@ -442,3 +442,9 @@ def test_wave_shear_force_refuses_boolean_naming_the_input(name):
              "x_over_l": 0.5}
     with pytest.raises(ValueError, match=name):
         wave_shear_force(**{**valid, name: True})
+
+
+@pytest.mark.parametrize("moment, modulus, fy", [(2700000, 10, 460), (False, 10, 235), (150000, True, 235)])
+def test_yield_requires_supported_grade_and_real_measurements(moment, modulus, fy):
+    with pytest.raises(ValueError):
+        section_modulus_check(moment, modulus, fy)

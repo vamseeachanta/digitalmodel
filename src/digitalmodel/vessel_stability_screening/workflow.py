@@ -99,7 +99,7 @@ Config schema (YAML basename ``vessel_stability_screening``)::
             compartments:
               - {name: wing tank, volume_m3: 500.0, permeability: 0.8,
                  vcg_m: 2.0, lcg_m: 30.0, tcg_m: 4.0, fsm_t_m: 451.0,
-                 free_communication: true}
+                 free_communication: true, waterplane_area_m2: 100}
                  # or free_surface: {length_m, breadth_m}  (floodwater rho)
             downflooding_angle_deg: 30.0 # per-case; else vessel-level value
             margin_line_immersion_deg: 32.0          # optional
@@ -1069,6 +1069,11 @@ def _compartment(item: Any, label: str, rho: float) -> FloodedCompartment:
             tcg_m=_req_float(item, "tcg_m", f"{label}.tcg_m"),
             fsm_t_m=fsm,
             free_communication=item["free_communication"],
+            surface_tcg_m=item.get("surface_tcg_m"),
+            waterplane_area_m2=(
+                float(fs["length_m"]) * float(fs["breadth_m"])
+                if fs is not None else item.get("waterplane_area_m2")
+            ),
         )
     except ValueError as exc:
         raise ValueError(f"vessel_stability_screening {label}: {exc}") from exc

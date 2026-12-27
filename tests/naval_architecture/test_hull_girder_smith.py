@@ -2,6 +2,8 @@
 # ABOUTME: method — stocky->plastic/first-yield limit, buckling reduction, convergence.
 import math
 
+import pytest
+
 from digitalmodel.naval_architecture.hull_girder_smith import (
     CODE_REFERENCE,
     HullGirderElement,
@@ -358,3 +360,23 @@ def test_case3_slender_flange_buckling_knockdown():
     # Sagging knocked down to sigma_u*Z = 513,347 kN.m.
     assert math.isclose(res.ultimate_moment_sagging_kn_m, 513_347.0, rel_tol=1e-3)
     assert res.ultimate_moment_sagging_kn_m < 587_500.0
+
+
+def test_peak_at_compression_capacity_between_steps():
+    r = smith_ultimate([HullGirderElement(.1, z, 355, 106.5) for z in (0, 10)])
+    expected = 106.5 * .1 * 10 * 1000
+    assert r.ultimate_moment_hogging_kn_m == pytest.approx(expected, rel=1e-5)
+    assert r.ultimate_moment_sagging_kn_m == pytest.approx(expected, rel=1e-5)
+
+
+def test_inner_elements_still_elastic():
+    elements = [HullGirderElement(.1, z, 355, 355) for z in (0, 4, 6, 10)]
+    r = smith_ultimate(elements, curvature_factor=1.5)
+    assert not r.hogging_peak_reached and not r.sagging_peak_reached
+    assert smith_ultimate(elements).ultimate_moment_hogging_kn_m == pytest.approx(426000)
+
+
+@pytest.mark.parametrize("strain", [float("nan"), float("inf"), False])
+def test_strain_requires_finite_measurement(strain):
+    with pytest.raises(ValueError, match="strain"):
+        HullGirderElement(.1, 0, 355, 355).stress(strain)

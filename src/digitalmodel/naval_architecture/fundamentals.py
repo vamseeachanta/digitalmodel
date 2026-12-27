@@ -27,7 +27,7 @@ GAMMA_SW = 64.0  # lb/ft³, specific weight of salt water
 GAMMA_FW = 62.4  # lb/ft³, specific weight of fresh water
 LT_TO_LB = 2240.0  # 1 long ton = 2240 lb
 
-# Fresh water density table (slug/ft⁴) by temperature (°F)
+# Fresh water density table (slug/ft³) by temperature (°F)
 _FW_DENSITY_TABLE = {
     50: 1.9400,
     55: 1.9393,
@@ -107,7 +107,7 @@ def displaced_volume_to_weight_lt(
 def interpolate_water_density(
     temp_f: float, water: str = "freshwater"
 ) -> float:
-    """Interpolate water density (slug/ft⁴) at a given temperature.
+    """Interpolate water density (slug/ft³) at a given temperature.
 
     Linear interpolation between table values.
     """
@@ -115,10 +115,9 @@ def interpolate_water_density(
         raise NotImplementedError("Only freshwater density table available")
 
     temps = sorted(_FW_DENSITY_TABLE.keys())
-    if temp_f <= temps[0]:
-        return _FW_DENSITY_TABLE[temps[0]]
-    if temp_f >= temps[-1]:
-        return _FW_DENSITY_TABLE[temps[-1]]
+    if (isinstance(temp_f, bool) or not isinstance(temp_f, Real)
+            or not temps[0] <= temp_f <= temps[-1]):
+        raise ValueError(f"temp_f must be in [{temps[0]}, {temps[-1]}] °F")
 
     for i in range(len(temps) - 1):
         if temps[i] <= temp_f <= temps[i + 1]:

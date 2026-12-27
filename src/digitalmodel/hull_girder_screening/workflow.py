@@ -206,7 +206,7 @@ def router(cfg: dict) -> dict:
     total_envelope = (
         total_utilization_at_frames(
             result, wave,
-            assessment_grid(result, allowable_sf_total, allowable_bm_total),
+            assessment_grid(result, allowable_sf_total, allowable_bm_total, wave=wave),
             allowable_sf_total, allowable_bm_total, utilization_limit=limit,
         )
         if wave is not None

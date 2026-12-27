@@ -62,7 +62,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from math import isfinite
+from bisect import bisect_right
+from math import isfinite, sqrt
 
 import numpy as np
 
@@ -322,6 +323,7 @@ class StillWaterResult:
     closure_correction_applied: bool
     closure_ok: bool
     equilibrium: dict = field(default_factory=dict)  # mode-specific extras
+    interior_extrema_m: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -440,17 +442,63 @@ def _cumtrapz(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     return out
 
 
+def _moment(q, x, shear=None):
+    """Exact second integral of piecewise linear load, including load jumps."""
+    if shear is None:
+        shear = _cumtrapz(q, x)
+    dx = np.diff(x)
+    increments = shear[:-1] * dx + dx**2 * (2*q[:-1] + q[1:]) / 6
+    return np.r_[0., np.cumsum(increments)]
+
+
+def _segment(sf, bm, q, slope, d):
+    """Shear and moment at distance d along a linear-load segment."""
+    return (sf + d * (q + slope*d/2),
+            bm + d * (sf + d * (q/2 + slope*d/6)))
+
+
+def _at(result, position):
+    x = result.x_m
+    i = max(0, bisect_right(x, position) - 1)
+    sf, bm = result.shear_force_t[i], result.bending_moment_t_m[i]
+    if position <= x[i] or i == len(x) - 1:
+        return sf, bm
+    q = result.weight_per_m_t[i] - result.buoyancy_per_m_t[i]
+    q1 = result.weight_per_m_t[i+1] - result.buoyancy_per_m_t[i+1]
+    return _segment(sf, bm, q, (q1 - q)/(x[i+1] - x[i]), position - x[i])
+
+
+def _extrema(x, load, sf, bm):
+    """Interior extrema occur at zero load or zero shear."""
+    for i, dx in enumerate(np.diff(x)):
+        if dx <= 0:
+            continue
+        q = load[i]
+        slope = (load[i+1] - q) / dx
+        roots = []
+        if slope:
+            roots.append(-q/slope)
+            disc = q*q - 2*slope*sf[i]
+            if disc >= 0:
+                roots.extend(((-q + sqrt(disc))/slope, (-q - sqrt(disc))/slope))
+        elif q:
+            roots.append(-sf[i]/q)
+        for d in roots:
+            if 0 < d < dx:
+                yield (float(x[i] + d), *_segment(sf[i], bm[i], q, slope, d))
+
+
 def _linear_closure(
     x: np.ndarray, force_target: float, moment_target: float
 ) -> np.ndarray:
-    """Linear curve ``a + c*(x - L/2)`` whose *discrete* trapezoidal integral
+    """Linear curve ``a + c*(x - L/2)`` whose integral
     and double integral equal the targets (loading_computer closure device)."""
     phi = x - 0.5 * (x[0] + x[-1])
     ones = np.ones_like(x)
     a1 = _cumtrapz(ones, x)[-1]
     p1 = _cumtrapz(phi, x)[-1]
-    a2 = _cumtrapz(_cumtrapz(ones, x), x)[-1]
-    p2 = _cumtrapz(_cumtrapz(phi, x), x)[-1]
+    a2 = _moment(ones, x)[-1]
+    p2 = _moment(phi, x)[-1]
     det = a1 * p2 - p1 * a2
     if abs(det) < 1e-12:
         raise ValueError("degenerate station grid for closure correction")
@@ -478,6 +526,8 @@ def build_weight_curve(
     """
     length = float(x[-1] - x[0])
     dx = float(x[1] - x[0])
+    if dx <= 0 or not np.allclose(np.diff(x), dx, rtol=1e-9, atol=0):
+        raise ValueError("weight cells require a uniform increasing station grid")
     w = np.zeros_like(x, dtype=float)
 
     def add(density_at, x_start: float, x_end: float) -> None:
@@ -530,7 +580,7 @@ def buoyancy_box(x: np.ndarray, w_per_m: np.ndarray) -> tuple[np.ndarray, dict]:
     """Linear (trimmed box waterplane) buoyancy pinned to discrete closure."""
     _check_stations(x, w_per_m=w_per_m)
     force = _cumtrapz(w_per_m, x)[-1]
-    moment = _cumtrapz(_cumtrapz(w_per_m, x), x)[-1]
+    moment = _moment(w_per_m, x)[-1]
     b = _linear_closure(x, force, moment)
     if float(np.min(b)) < 0.0:
         raise ValueError(
@@ -576,7 +626,7 @@ def solve_waterline(
     def residuals(t_aft: float, t_fwd: float) -> tuple[float, float]:
         b = buoyancy(t_aft, t_fwd)
         total = _cumtrapz(b, x)[-1]
-        lcb = _cumtrapz(b * x, x)[-1] / total if total > 0 else 0.0
+        lcb = x[-1] - _moment(b, x)[-1] / total if total > 0 else 0.0
         return total - displacement_t, total * lcb - displacement_t * lcg_m
 
     # Initial guess: even-keel draft by bisection on the mean immersed area.
@@ -630,7 +680,7 @@ def buoyancy_hydrostatics_table(
     rho_t_m3: float = RHO_SEAWATER_T_M3,
 ) -> tuple[np.ndarray, dict]:
     displacement = _cumtrapz(w_per_m, x)[-1]
-    lcg = _cumtrapz(w_per_m * x, x)[-1] / displacement
+    lcg = x[-1] - _moment(w_per_m, x)[-1] / displacement
     b, t_aft, t_fwd = solve_waterline(stations, displacement, lcg, x, rho_t_m3)
     return b, {
         "method": "hydrostatics_table",
@@ -733,11 +783,11 @@ def still_water_sf_bm(
     b = np.asarray(b_per_m, dtype=float)
     length = float(x[-1] - x[0])
     displacement = float(_cumtrapz(w, x)[-1])
-    lcg = float(_cumtrapz(w * x, x)[-1] / displacement)
+    lcg = float(x[-1] - _moment(w, x)[-1] / displacement)
 
     q_raw = w - b
     sf_raw = _cumtrapz(q_raw, x)
-    bm_raw = _cumtrapz(sf_raw, x)
+    bm_raw = _moment(q_raw, x, sf_raw)
     frac_sf = float(sf_raw[-1] / displacement)
     frac_bm = float(bm_raw[-1] / (displacement * length))
     closure_ok = abs(frac_sf) <= closure_tolerance and abs(frac_bm) <= closure_tolerance
@@ -745,13 +795,17 @@ def still_water_sf_bm(
     if closure_correction:
         b = b + _linear_closure(x, sf_raw[-1], bm_raw[-1])
         sf = _cumtrapz(w - b, x)
-        bm = _cumtrapz(sf, x)
+        bm = _moment(w - b, x, sf)
+        # The linear correction enforces the free-end boundary exactly.
+        sf[-1] = bm[-1] = 0.0
     else:
         sf, bm = sf_raw, bm_raw
 
-    i_sf = int(np.argmax(np.abs(sf)))
-    i_hog = int(np.argmax(bm))
-    i_sag = int(np.argmin(bm))
+    interior = list(_extrema(x, w - b, sf, bm))
+    candidates = list(zip(x, sf, bm)) + interior
+    x_sf, peak_sf, _ = max(candidates, key=lambda p: abs(p[1]))
+    x_hog, _, hog = max(candidates, key=lambda p: p[2])
+    x_sag, _, sag = min(candidates, key=lambda p: p[2])
     return StillWaterResult(
         x_m=tuple(float(v) for v in x),
         weight_per_m_t=tuple(float(v) for v in w),
@@ -760,17 +814,18 @@ def still_water_sf_bm(
         bending_moment_t_m=tuple(float(v) for v in bm),
         displacement_t=displacement,
         lcg_m=lcg,
-        max_shear_t=float(sf[i_sf]),
-        x_max_shear_m=float(x[i_sf]),
-        max_hogging_t_m=max(float(bm[i_hog]), 0.0),
-        x_max_hogging_m=float(x[i_hog]),
-        max_sagging_t_m=min(float(bm[i_sag]), 0.0),
-        x_max_sagging_m=float(x[i_sag]),
+        max_shear_t=float(peak_sf),
+        x_max_shear_m=float(x_sf),
+        max_hogging_t_m=max(float(hog), 0.0),
+        x_max_hogging_m=float(x_hog),
+        max_sagging_t_m=min(float(sag), 0.0),
+        x_max_sagging_m=float(x_sag),
         closure_shear_fraction=frac_sf,
         closure_moment_fraction=frac_bm,
         closure_correction_applied=bool(closure_correction),
         closure_ok=bool(closure_ok),
         equilibrium=dict(equilibrium or {}),
+        interior_extrema_m=tuple(p[0] for p in interior),
     )
 
 
@@ -778,17 +833,18 @@ def still_water_sf_bm(
 # Utilisation vs allowables at frames
 # --------------------------------------------------------------------------- #
 def assessment_grid(
-    result: StillWaterResult, *curves: AllowableCurve | None
+    result: StillWaterResult, *curves: AllowableCurve | None, wave: WaveLoads | None = None
 ) -> list[tuple[str, float]]:
-    """Every station and allowable knot on the hull, as ``(name, x)`` frames.
-
-    Demand and allowable are both linear between these points, so the largest
-    utilisation on the hull occurs at one of them. Reporting frames alone can
-    miss it.
-    """
+    """Sample stations, still-water extrema, allowable knots and rule breakpoints."""
     _check_stations(result.x_m)
     first, last = result.x_m[0], result.x_m[-1]
-    positions = set(result.x_m)
+    positions = set(result.x_m).union(result.interior_extrema_m)
+    if wave is not None:
+        # UR S11 Rev.10 bending and both shear distribution breakpoints.
+        for fraction in (.2, .3, .4, .6, .65, .7, .85, 1.0):
+            knot = first + fraction * wave.length_m
+            if knot <= last:
+                positions.add(knot)
     for curve in curves:
         if curve is not None:
             positions.update(x for x in curve.x_m if first <= x <= last)
@@ -812,14 +868,11 @@ def utilization_at_frames(
     """Interpolate SF/BM and the allowable curves at the reporting frames."""
     _require_utilization_limit(utilization_limit)
     x = np.asarray(result.x_m)
-    sf = np.asarray(result.shear_force_t)
-    bm = np.asarray(result.bending_moment_t_m)
     rows: list[FrameUtilization] = []
     for name, xf in frames:
         if not (x[0] - 1e-9 <= xf <= x[-1] + 1e-9):
             raise ValueError(f"frame {name!r} at x={xf} lies outside the hull")
-        sf_f = float(np.interp(xf, x, sf))
-        bm_f = float(np.interp(xf, x, bm))
+        sf_f, bm_f = _at(result, xf)
         sf_allow = allowable_sf.limit_for(xf, sf_f) if allowable_sf else None
         bm_allow = allowable_bm.limit_for(xf, bm_f) if allowable_bm else None
         sf_util = abs(sf_f) / sf_allow if sf_allow else None
@@ -891,7 +944,7 @@ def rule_wave_loads(
     bm_sag_amid = -0.11 * c * length**2 * beam_m * (cb + 0.7)        # kN·m
     sf_base = 0.30 * c * length * beam_m * (cb + 0.7)                # kN
 
-    xi = np.clip((x - x[0]) / span, 0.0, 1.0)
+    xi = np.clip((x - x[0]) / length, 0.0, 1.0)
     m_factor = np.array([bending_distribution_factor(v) for v in xi])
     f1 = np.array([shear_distribution_factor_f1(v, cb) for v in xi])
     f2 = np.array([shear_distribution_factor_f2(v, cb) for v in xi])
@@ -941,12 +994,12 @@ def total_utilization_at_frames(
     x = np.asarray(result.x_m)
     if wave.x_m != result.x_m:
         raise ValueError("wave loads must be sampled on the still-water grid")
-    sf = np.asarray(result.shear_force_t)
-    bm = np.asarray(result.bending_moment_t_m)
-    wv_hog = np.asarray(wave.hogging_t_m)
-    wv_sag = np.asarray(wave.sagging_t_m)
-    wv_sf_pos = np.asarray(wave.shear_positive_t)
-    wv_sf_neg = np.asarray(wave.shear_negative_t)
+    # Evaluate the rule on the requested positions, even for a single strip.
+    frames = list(frames)
+    grid = np.unique([x[0], *(xf for _, xf in frames), x[-1]])
+    if grid[0] < x[0] or grid[-1] > x[-1]:
+        raise ValueError("frame lies outside the hull")
+    sampled = rule_wave_loads(grid, wave.beam_m, wave.block_coefficient, wave.length_m)
 
     def _governing(
         x_f: float,
@@ -973,9 +1026,10 @@ def total_utilization_at_frames(
         if not (x[0] - 1e-9 <= xf <= x[-1] + 1e-9):
             raise ValueError(f"frame {name!r} at x={xf} lies outside the hull")
 
-        sf_f = float(np.interp(xf, x, sf))
-        sf_wv_pos = float(np.interp(xf, x, wv_sf_pos))
-        sf_wv_neg = float(np.interp(xf, x, wv_sf_neg))
+        sf_f, bm_f = _at(result, xf)
+        j = int(np.searchsorted(grid, xf))
+        sf_wv_pos = sampled.shear_positive_t[j]
+        sf_wv_neg = sampled.shear_negative_t[j]
         sf_tot_pos = sf_f + sf_wv_pos
         sf_tot_neg = sf_f + sf_wv_neg
         sf_util, sf_gov = _governing(
@@ -984,9 +1038,8 @@ def total_utilization_at_frames(
             allowable_sf_total,
         )
 
-        bm_f = float(np.interp(xf, x, bm))
-        bm_wv_hog = float(np.interp(xf, x, wv_hog))
-        bm_wv_sag = float(np.interp(xf, x, wv_sag))
+        bm_wv_hog = sampled.hogging_t_m[j]
+        bm_wv_sag = sampled.sagging_t_m[j]
         bm_tot_hog = bm_f + bm_wv_hog
         bm_tot_sag = bm_f + bm_wv_sag
         bm_util, bm_gov = _governing(

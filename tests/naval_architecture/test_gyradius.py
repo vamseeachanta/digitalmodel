@@ -172,3 +172,10 @@ class TestGyradiusForPlatformType:
         r = gyradius_for_platform_type("spar", 80000)
         assert r.mass_kg == pytest.approx(80e6, rel=1e-6)
         assert r.displacement_t == 80000.0
+
+
+@pytest.mark.parametrize("kind", ["fpso", "barge"])
+def test_platform_inertia_triangle(kind):
+    r = gyradius_for_platform_type(kind, 100000)
+    assert r.ixx + r.izz >= r.iyy
+    assert r.yaw == pytest.approx(r.pitch)

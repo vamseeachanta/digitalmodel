@@ -26,7 +26,7 @@ mirrors the governance posture of the loading-computer screening lane.
    linear-density trapezoids over their longitudinal extent, pinned to total
    weight and LCG (an LCG outside the middle third of the extent is rejected
    — subdivide the block). Point weights are smeared over a short extent.
-   Stations carry the cell-averaged density over their tributary cell, so
+   Uniformly spaced stations carry the cell-averaged density over their tributary cell, so
    grid-aligned uniform blocks integrate exactly under the trapezoidal rule.
 2. **Buoyancy** in one of three modes:
    * `box` — rectangular barge: linear (trimmed-waterplane) distribution
@@ -38,7 +38,7 @@ mirrors the governance posture of the loading-computer screening lane.
    * `direct` — a buoyancy-per-metre curve exported from a hydrostatics
      program (GHS, ShipLoad, ...).
 3. **Still-water SF/BM.** Load curve `q(x) = w(x) − b(x)`; `SF = ∫ q dx`;
-   `BM = ∫ SF dx` (cumulative trapezoidal). **Positive BM = hogging.**
+   `BM = ∫ SF dx`. Both integrals are exact for each linear load segment. **Positive BM = hogging.**
    In equilibrium both integrals vanish at the free ends: the *raw* end
    residuals are reported as fractions of displacement (and
    displacement x length) and gated against a closure tolerance (default
@@ -48,7 +48,8 @@ mirrors the governance posture of the loading-computer screening lane.
 4. **Utilisation vs allowables.** Allowable SF (positive/negative) and BM
    (hogging/sagging) magnitude curves are linearly interpolated; utilisation
    is `|value| / allowable` against a configurable limit. The pass/fail result
-   and the summary maxima use every station and allowable knot on the hull.
+   and the summary maxima include stations, allowable knots, interior still-water
+   extrema and, for total loads, wave distribution breakpoints.
    The reporting frames (default: the allowable-curve knots) only select the
    rows of the utilisation tables.
 5. **IACS UR S11 wave loads + total utilisation (optional, `wave_loads`).**

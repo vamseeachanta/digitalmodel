@@ -1,0 +1,1 @@
+- Naval architecture screens now account for off-centre flooding, wind equilibrium, between-station girder loads and overlapping hulls. Hull ingestion preserves earlier files on a failed rerun.

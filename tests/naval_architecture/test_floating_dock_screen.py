@@ -111,3 +111,8 @@ def test_rejects_draft_above_walls_and_wide_ship(dock, ship):
     wide = DockedShip(150.0, 33.0, 12000.0, 9.0, 1.5)
     with pytest.raises(ValueError):
         dock_stage(dock, wide, 5.0, 1.0, 0.0)
+
+
+def test_pontoon_awash_needs_transition_analysis(dock, ship):
+    with pytest.raises(ValueError, match="awash"):
+        dock_stage(dock, ship, 4, 1, 0)

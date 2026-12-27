@@ -39,6 +39,7 @@ from digitalmodel.naval_architecture.hull_ingest import (
     UNIT_SCALE_TO_M,
     AmbiguousOrientationError,
     AmbiguousUnitsError,
+    HullIngestError,
     ImplausibleScaleError,
     MissingCadDependencyError,
     NotWatertightError,
@@ -609,3 +610,74 @@ def test_real_3dm_ingests_to_a_manifest(tmp_path: Path) -> None:
     assert manifest.n_triangles > 0
     assert manifest.lpp_m > 0.0
     assert (tmp_path / "case" / "hull_manifest.json").exists()
+
+
+def _shift_box(beam, dx, dy, dz):
+    return [tuple((x + dx, y + dy, z + dz) for x, y, z in face)
+            for face in box_hull(10, beam, 2)]
+
+
+def _ingest(tris, out, draft=1, **kwargs):
+    return ingest_triangles(tris, out, units_in="m", forward="+x", draft_m=draft, **kwargs)
+
+
+def test_overlapping_shells_do_not_sum_displacements(out_dir):
+    # Summing 40 + 20 would count the 5 x 3 x 0.5 m intersection twice.
+    with pytest.raises(HullIngestError, match="overlap"):
+        _ingest(box_hull(10, 4, 2) + _shift_box(4, 5, 1, .5), out_dir)
+
+
+def test_symmetric_taper_with_asymmetric_tessellation():
+    stations = [(0, 1), (10, 4), (90, 4), (95, 2.5), (98, 1.6), (99, 1.3), (100, 1)]
+    with pytest.raises(AmbiguousOrientationError):
+        infer_orientation(prismatic_hull(stations))
+
+
+def test_waterline_length_excludes_submerged_overhang(out_dir):
+    hull = [tuple((x - z if x else 0, y, z) for x, y, z in face)
+            for face in box_hull(10, 4, 2)]
+    assert _ingest(hull, out_dir).lpp_m == pytest.approx(9)
+
+
+@pytest.mark.parametrize("flag", ["force", "force_units", "cap_open_boundaries", "cap_below_waterline"])
+def test_text_overrides_refused(out_dir, flag):
+    with pytest.raises(ValueError, match=flag):
+        _ingest(box_hull(10, 4, 2), out_dir, **{flag: "false"})
+
+
+@pytest.mark.parametrize("draft", [float("nan"), float("inf"), True, 0, -1])
+def test_invalid_draft_refused_before_measurement(out_dir, draft):
+    with pytest.raises(ValueError, match="draft"):
+        _ingest(box_hull(10, 4, 2), out_dir, draft)
+
+
+def test_manifest_keeps_draft_above_hull(out_dir):
+    rudder = [tuple((x, y, z + 2.2) for x, y, z in face) for face in box_hull(2, 1, 1)]
+    r = _ingest(box_hull(10, 4, 2), out_dir, 3, appendages={"rudder": rudder})
+    assert r.draft_m == r.regions["waterline_z_m"] == 3
+    assert r.regions["regions"][1]["displaced_volume_m3"] == pytest.approx(1.6)
+    assert r.displacement_m3 == pytest.approx(80)
+
+
+def test_failed_rerun_preserves_stl_and_manifest(out_dir):
+    _ingest(box_hull(10, 4, 2), out_dir)
+    before = {p.name: p.read_bytes() for p in out_dir.iterdir()}
+    with pytest.raises(HullIngestError):
+        _ingest(box_hull(20, 4, 2), out_dir, appendages={"rudder": []})
+    assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == before
+
+
+def test_publish_error_rolls_back_hull(out_dir, monkeypatch):
+    _ingest(box_hull(10, 4, 2), out_dir)
+    before = {p.name: p.read_bytes() for p in out_dir.iterdir()}
+    replace = Path.replace
+
+    def fail_manifest(source, target):
+        if target.suffix == ".json":
+            raise OSError("manifest unavailable")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_manifest)
+    with pytest.raises(OSError, match="manifest unavailable"):
+        _ingest(box_hull(20, 4, 2), out_dir)
+    assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == before

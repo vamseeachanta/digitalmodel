@@ -341,3 +341,14 @@ def test_no_compartments_reduces_to_intact_float(hull):
     b = hh.float_at(hull, W, 12.0, lcg_m=L / 2, vcg_m=KG, rho_t_m3=RHO)
     assert a.kn_m == pytest.approx(b.kn_m, abs=1e-10)
     assert a.plane_offset_m == pytest.approx(b.plane_offset_m, abs=1e-10)
+
+
+def test_open_wing_pair_preserves_righting_moment(hull):
+    wings = [
+        cf.Compartment(str(y), cf.hull_trimmed_box(hull, x=(-5, 5), y=(y-1, y+1)), 1)
+        for y in (-4, 4)
+    ]
+    result = cf.added_weight_equilibrium_from_geometry(
+        hull, wings, W, lcg_m=L/2, kg_fluid_m=KG, rho_t_m3=RHO
+    )
+    assert result.righting_moment_aw_t_m == pytest.approx(result.righting_moment_lb_t_m, rel=1e-8)

@@ -338,3 +338,10 @@ def test_nb23_fully_submerged_hull_is_refused():
 def test_nb23_inputs(options):
     with pytest.raises(ValueError, match="draft_m|water_density_t_m3"):
         trim_hydrostatics.hydrostatics_at(_box(0, 50, -5, 5, 0, 10), **options)
+
+
+def test_boolean_turning_draft():
+    from digitalmodel.naval_architecture.depth_validity import turning_depth_warning
+
+    with pytest.raises(ValueError):
+        turning_depth_warning(20, True)
