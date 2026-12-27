@@ -120,6 +120,8 @@ def test_a_rating_equal_to_the_fault_current_within_rounding_is_satisfied():
     assert r.rating_satisfied is True
     below = fault_current_point_to_point(**EXAMPLE, equipment_rating_a=fault * (1.0 - 1e-6))
     assert below.rating_satisfied is False
+    exact = fault_current_point_to_point(**EXAMPLE, equipment_rating_a=fault)
+    assert exact.rating_margin_a == 0.0 and exact.rating_satisfied is True
 
 
 def test_without_a_rating_the_check_is_not_made():
