@@ -205,6 +205,9 @@ def weight_factor_t(unit: str, gravity: float = G_N) -> float:
         return _LONG_TON_T
     if unit == "ST":
         return _SHORT_TON_T
+    gravity = _number(gravity, "gravity")
+    if gravity <= 0:
+        raise ValueError("gravity must be positive")
     return 1.0 / gravity
 
 
@@ -474,7 +477,10 @@ class Reconciliation:
         """(sum of weight changes, sums of centre effects) over all items."""
         dw = math.fsum(i.delta_weight for i in self.items)
         sums = []
-        for k in range(3):
+        for k, delta in enumerate(self.delta_centres):
+            if delta is None:
+                sums.append(None)
+                continue
             vals = [i.effects[k] for i in self.items]
             sums.append(None if any(v is None for v in vals) else math.fsum(vals))
         return dw, tuple(sums)
@@ -645,7 +651,14 @@ def read_weight_csv(path: str | Path, **kwargs: Any) -> WeightList:
     """:func:`weight_list_from_rows` on a CSV file with a header row."""
     path = Path(path)
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        rows = list(csv.DictReader(handle))
+        reader = csv.DictReader(handle)
+        rename = kwargs.get("column_map") or {}
+        headers = [rename.get(k, k) for k in reader.fieldnames or ()]
+        if len(set(headers)) != len(headers):
+            raise ValueError("duplicate weight CSV header")
+        rows = list(reader)
+        if any(None in row for row in rows):
+            raise ValueError("surplus weight CSV fields")
     kwargs.setdefault("label", path.name)
     return weight_list_from_rows(rows, **kwargs)
 
@@ -716,7 +729,7 @@ def read_weight_lines(
                 f"transverse_positive must be 'port' or 'stbd', got {transverse_positive!r}"
             )
     entries = []
-    for n, line in enumerate(str(text).splitlines(), start=1):
+    for n, line in enumerate(str(text).removeprefix("\ufeff").splitlines(), start=1):
         m = _WEIGHT_LINE.match(line)
         if not m:
             continue
@@ -940,16 +953,48 @@ def reconcile_weight_lists(
             else:
                 free[side].append(r)
 
+    def same_w(wa: float, wb: float) -> bool:
+        return abs(wb - wa) <= tol.weight_abs + tol.weight_rel * abs(wa)
+
+    def same_x(xa: tuple, xb: tuple) -> bool:
+        return all(abs(p - q) <= tol.length_abs for p, q in zip(xa, xb))
+
+    def distance(ra: _Row, rb: _Row) -> float | None:
+        if not (same_w(ra.w, rb.w) and same_x(ra.x, rb.x)):
+            return None
+
+        def part(d: float, t: float) -> float:
+            return 0.0 if d == 0.0 else (min(1.0, d / t) if t > 0.0 else 1.0)
+
+        wt = tol.weight_abs + tol.weight_rel * abs(ra.w)
+        return part(abs(rb.w - ra.w), wt) + sum(
+            part(abs(p - q), tol.length_abs) for p, q in zip(ra.x, rb.x)
+        )
+
     # 2. names repeated in one list more often than in the other
     count_a = Counter(r.key for r in free["a"] if r.named)
     count_b = Counter(r.key for r in free["b"] if r.named)
+    pairs: list[tuple[_Row, _Row, list[str]]] = []
+    paired = {"a": set(), "b": set()}
+    for key in count_a:
+        if not count_b[key] or count_a[key] == count_b[key] == 1:
+            continue
+        a_group = [r for r in free["a"] if r.named and r.key == key]
+        b_group = [r for r in free["b"] if r.named and r.key == key]
+        for i, j in _value_pairs(a_group, b_group, distance):
+            ra, rb = a_group[i], b_group[j]
+            pairs.append((ra, rb, []))
+            paired["a"].add(ra.index)
+            paired["b"].add(rb.index)
     kept = {"a": [], "b": []}
     for side, rows, mine, other in (
         ("a", free["a"], count_a, count_b),
         ("b", free["b"], count_b, count_a),
     ):
-        seen: Counter[str] = Counter()
+        seen = Counter(r.key for r in rows if r.index in paired[side])
         for r in rows:
+            if r.index in paired[side]:
+                continue
             if not r.named:
                 kept[side].append(r)
                 continue
@@ -972,8 +1017,7 @@ def reconcile_weight_lists(
             )
         )
 
-    # 3. match by name, then by value
-    pairs: list[tuple[_Row, _Row, list[str]]] = []
+    # 3. match remaining rows by name, then by value
     left_b = list(kept["b"])
     left_a: list[_Row] = []
     for ra in kept["a"]:
@@ -987,24 +1031,6 @@ def reconcile_weight_lists(
         else:
             left_b.remove(hit)
             pairs.append((ra, hit, []))
-
-    def same_w(wa: float, wb: float) -> bool:
-        return abs(wb - wa) <= tol.weight_abs + tol.weight_rel * abs(wa)
-
-    def same_x(xa: tuple, xb: tuple) -> bool:
-        return all(abs(p - q) <= tol.length_abs for p, q in zip(xa, xb))
-
-    def distance(ra: _Row, rb: _Row) -> float | None:
-        if not (same_w(ra.w, rb.w) and same_x(ra.x, rb.x)):
-            return None
-
-        def part(d: float, t: float) -> float:
-            return 0.0 if d == 0.0 else (min(1.0, d / t) if t > 0.0 else 1.0)
-
-        wt = tol.weight_abs + tol.weight_rel * abs(ra.w)
-        return part(abs(rb.w - ra.w), wt) + sum(
-            part(abs(p - q), tol.length_abs) for p, q in zip(ra.x, rb.x)
-        )
 
     matched = _value_pairs(left_a, left_b, distance)
     used_a = {i for i, _ in matched}

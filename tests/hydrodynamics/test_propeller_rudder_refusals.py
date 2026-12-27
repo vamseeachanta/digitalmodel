@@ -138,3 +138,30 @@ def test_refused_rows_are_written_blank(tmp_path):
     with open(paths["csv"], encoding="utf-8", newline="") as stream:
         (row,) = csv.DictReader(stream)
     assert row["F_sway_N"] == "" and row["force_status"] == "NOT_EVALUATED"
+
+
+def test_narrow_propeller_scalars():
+    import numpy as np
+
+    vessel = VesselPropulsion(np.uint8(4), (0.25,), 0.2, 0.2, 0.5)
+    rudder = RudderGeometry(10, 2, 40)
+    point, = driveoff_sweep(5, [np.uint8(2)], 10, vessel, rudder)
+    assert point.T == 1025 * 2**2 * 4**4 * 0.25
+    assert point.primary.F_yaw == pytest.approx(1147374.06)
+    assert point.fallback == driveoff_sweep(5, [2], 10, replace(vessel, D=4.0), rudder)[0].fallback
+
+
+@pytest.mark.parametrize("path", [
+    "sweep.ship_speeds.values", "sweep.shaft_speeds_rev_s", "sweep.rudder_angles_deg",
+    "propulsion.kt_coeffs", "propulsion.open_water.kq_coeffs",
+])
+@pytest.mark.parametrize("bad", ["15", [True]])
+def test_sequence_fields(path, bad):
+    payload = _payload(speeds=[5], shafts=[2])
+    *keys, field = path.split(".")
+    target = payload
+    for key in keys:
+        target = target[key]
+    target[field] = bad
+    with pytest.raises(ValueError):
+        validate_propeller_rudder_input(payload)

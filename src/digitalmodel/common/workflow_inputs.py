@@ -36,3 +36,13 @@ def inputs_not_used(where: str, block: Any, reasons: Mapping[str, str]) -> list[
         for key, reason in reasons.items()
         if key in block
     ]
+
+
+def numeric_sequence(name: str, values: object) -> list[float]:
+    """Validate a nonempty, one-dimensional numeric workflow field."""
+    from digitalmodel.common.validate import finite_values
+
+    numbers = finite_values(name, values)
+    if numbers.ndim != 1 or not numbers.size:
+        raise ValueError(f"{name} must be a nonempty numeric sequence")
+    return numbers.tolist()

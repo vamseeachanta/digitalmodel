@@ -343,3 +343,27 @@ def test_native_interval_covers_force_history(spec, tmp_path, times_s, campaign_
         assert (start, finish) == (times[0], times[-1])
         assert general["FirstStage"] == 1
         assert general["RampStartTime"] < general["RampFinishTime"] < start
+
+
+def test_repeated_yaml_limit(tmp_path):
+    path = tmp_path / "spec.yml"
+    path.write_text(INPUT.read_text().replace(
+        "criteria: {}", "criteria: {line_a: {allowable_kn: 100, allowable_kn: 200, source: test}}"
+    ))
+    with pytest.raises(ValueError, match="allowable_kn"):
+        load_spec(path)
+
+
+@pytest.mark.parametrize("flag", ["False", math.nan])
+def test_environmental_switch(spec, flag):
+    case = build_campaign(spec)[0]
+    case["wind"] = flag
+    with pytest.raises(ValueError, match="wind"):
+        prepare_history(spec, case, force_function=lambda x, *_: [[0, 0, 0]] * len(x))
+
+
+def test_initial_reach_below_fender_table(spec):
+    spec["fenders"][0].update(anchor_m=[-30, -11, 0],
+                              length_force_kn=[[1.5, -100], [2, 0], [3, 0]])
+    with pytest.raises(ValueError, match="domain"):
+        validate_spec(spec)

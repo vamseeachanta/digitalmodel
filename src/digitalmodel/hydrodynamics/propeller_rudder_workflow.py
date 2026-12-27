@@ -30,7 +30,7 @@ import math
 from pathlib import Path
 from typing import Any, Iterable
 
-from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
+from digitalmodel.common.workflow_inputs import inputs_not_used, numeric_sequence, refuse_unknown_keys
 from digitalmodel.hydrodynamics.propeller_rudder import (
     RudderForces,
     RudderGeometry,
@@ -183,7 +183,7 @@ def _validate_open_water(value: Any) -> dict[str, Any] | None:
     if missing:
         raise ValueError(f"propulsion.open_water lacks {missing}")
     kq_coeffs = tuple(
-        _validate_finite("propulsion.open_water.kq_coeffs", c) for c in value["kq_coeffs"]
+        numeric_sequence("propulsion.open_water.kq_coeffs", value["kq_coeffs"])
     )
     J_min = _validate_nonnegative("propulsion.open_water.J_min", value["J_min"])
     J_max = _validate_finite("propulsion.open_water.J_max", value["J_max"])
@@ -219,12 +219,7 @@ def validate_propeller_rudder_input(payload: dict[str, Any]) -> PropellerRudderI
             f"unsupported method '{method}'; expected one of {sorted(SUPPORTED_METHODS)}"
         )
 
-    kt_coeffs = tuple(
-        _validate_finite("propulsion.kt_coeffs", c)
-        for c in propulsion["kt_coeffs"]
-    )
-    if not kt_coeffs:
-        raise ValueError("propulsion.kt_coeffs must contain at least one coefficient")
+    kt_coeffs = tuple(numeric_sequence("propulsion.kt_coeffs", propulsion["kt_coeffs"]))
 
     vessel = VesselPropulsion(
         D=_validate_positive("propulsion.D_m", propulsion["D_m"]),
@@ -249,9 +244,10 @@ def validate_propeller_rudder_input(payload: dict[str, Any]) -> PropellerRudderI
 
     speeds = sweep["ship_speeds"]
     speed_units = speeds.get("units")
-    speed_values = [_validate_nonnegative("ship_speed", v) for v in speeds["values"]]
-    if not speed_values:
-        raise ValueError("sweep.ship_speeds.values must contain at least one value")
+    speed_values = [
+        _validate_nonnegative("ship_speed", v)
+        for v in numeric_sequence("sweep.ship_speeds.values", speeds["values"])
+    ]
     if speed_units == "kn":
         ship_speeds_kn = speed_values
         ship_speeds_m_s = [v * KNOT_TO_M_PER_S for v in speed_values]
@@ -263,16 +259,9 @@ def validate_propeller_rudder_input(payload: dict[str, Any]) -> PropellerRudderI
 
     shaft_speeds_rev_s = [
         _validate_nonnegative("shaft_speed_rev_s", v)
-        for v in sweep["shaft_speeds_rev_s"]
+        for v in numeric_sequence("sweep.shaft_speeds_rev_s", sweep["shaft_speeds_rev_s"])
     ]
-    if not shaft_speeds_rev_s:
-        raise ValueError("sweep.shaft_speeds_rev_s must contain at least one value")
-
-    rudder_angles_deg = [
-        _validate_finite("rudder_angle_deg", v) for v in sweep["rudder_angles_deg"]
-    ]
-    if not rudder_angles_deg:
-        raise ValueError("sweep.rudder_angles_deg must contain at least one value")
+    rudder_angles_deg = numeric_sequence("sweep.rudder_angles_deg", sweep["rudder_angles_deg"])
 
     table_formats = tuple(outputs.get("tables", ("csv", "json")))
     unsupported = sorted(set(table_formats) - SUPPORTED_TABLE_FORMATS)

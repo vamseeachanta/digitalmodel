@@ -195,3 +195,11 @@ def test_sequent_depth_of_tiny_discharge_is_positive():
     y2 = sequent_depth(1e-8, 1.0)
     assert y2 == pytest.approx(2.03873598369e-17, rel=1e-11)
     assert sequent_depth(1e-8, y2) == pytest.approx(1.0, rel=1e-9)
+
+
+@pytest.mark.parametrize("tol", [True, math.nan, math.inf, 1])
+def test_jump_tolerance(tol):
+    with pytest.raises((TypeError, ValueError), match="rel_tol"):
+        jump_head_loss(6, 1, rel_tol=tol)
+    # Belanger sequent depth 2.25490 m
+    assert jump_head_loss(6, 1) == pytest.approx(0.21910, abs=1e-5)

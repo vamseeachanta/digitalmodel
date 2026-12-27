@@ -259,3 +259,78 @@ def test_nb14_hull_seakeeping_does_not_publish_zero_for_empty_spectrum():
     case["wave"]["spectrum_values"] = []
     with pytest.raises(ValueError):
         run_hull_seakeeping(case)
+
+
+def _barge_case():
+    return dict(
+        platform_type="barge",
+        vessel=dict(displacement_t=10250, kg_m=7, kb_m=3, waterplane_area_m2=1800,
+                    waterplane_inertia_m4=50000),
+        gz_curve=dict(heel_angles_deg=[0, 10, 20, 30, 40]),
+        wind=dict(wind_pressure_kpa=1, projected_area_m2=2000, heeling_arm_m=10),
+    )
+
+
+def test_workflow_cross_curves():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    case = _barge_case()
+    case["gz_curve"].update(kn_angles_deg=[0, 10, 20, 30, 40],
+                            kn_values=[0, 1.39, 2.59, 3.64, 4.54])
+    result = run_platform_stability(case)
+    assert result["gz_at_30deg"] == pytest.approx(3.64 - 7 * 0.5)
+    assert not result["intact"]
+
+
+def test_workflow_flooding_area():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    # MSC.267(85), Part A 2.2, trapezoid truncated at flooding.
+    result = run_platform_stability(dict(_barge_case(), flooding_angle_deg=32))
+    assert result["area_30_to_40"] == pytest.approx(0.017952, abs=1e-6)
+    assert not result["intact"]
+
+
+def test_workflow_deck_edge():
+    from digitalmodel.naval_architecture.workflow_calculations import run_platform_stability
+
+    case = _barge_case()
+    case["wind"]["deck_edge_immersion_deg"] = 10
+    result = run_platform_stability(case)
+    assert result["wind_heel_angle_deg"] > 0.8 * 10  # MSC.267(85), Part A 2.3.1.2
+    assert not result["wind_criterion_ok"] and not result["intact"]
+
+
+def test_workflow_encounter_resonance():
+    raw = yaml.safe_load((REPO / "examples/workflows/hull-seakeeping/input.yml").read_text())
+    case = raw["naval_arch"]["hull_seakeeping"]
+    case["vessel"].update(displacement_tonnes=10055.25, waterplane_area_m2=1000, speed_ms=3.065625)
+    result = run_hull_seakeeping(case)
+    assert result["encounter_frequency_rad_s"] == pytest.approx(1)
+    assert result["simple_heave_rao"] == pytest.approx(1 / (2 * 0.05))
+
+
+def test_workflow_cp_matches_geometry():
+    case = _hull_resistance_case()
+    case["hull"].update(lwl_m=150, beam_m=22, draft_m=8, displacement_m3=16800,
+                        midship_area_m2=168, waterplane_area_m2=2700, cp=0.55, lcb_pct=0)
+    case["operating"]["speed_ms"] = 10
+    with pytest.raises(ValueError, match="cp"):
+        run_hull_resistance(case)
+    case["hull"]["cp"] = 16800 / (150 * 168)
+    assert run_hull_resistance(case)["total_resistance_N"] == pytest.approx(722305, abs=1)
+
+
+@pytest.mark.parametrize("field", ["outputs", "naval_arch"])
+def test_invalid_workflow_keeps_summary(tmp_path, field):
+    from digitalmodel.naval_architecture.workflow import NavalArchitectureWorkflow
+
+    case = _barge_case()
+    case["outputs"] = {"directory": str(tmp_path)}
+    cfg = dict(naval_arch=dict(calculation="platform_stability", platform_stability=case))
+    cfg[field] = None
+    summary = tmp_path / "platform_stability_summary.json"
+    summary.write_text("previous")
+    with pytest.raises(ValueError):
+        NavalArchitectureWorkflow().router(cfg)
+    assert summary.read_text() == "previous"

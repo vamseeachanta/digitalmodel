@@ -6,6 +6,7 @@ Oil Companies International Marine Forum guidelines.
 
 import numpy as np
 from typing import Dict, Tuple, Optional
+from digitalmodel.common.validate import finite, non_negative
 from .models import VesselProperties, EnvironmentalConditions
 
 
@@ -81,7 +82,8 @@ class OCIMFLoading:
             air_density = self.rho_air
 
         # Convert direction to radians
-        theta = np.deg2rad(wind_direction)
+        wind_speed = non_negative("wind_speed", wind_speed)
+        theta = np.deg2rad(finite("wind_direction", wind_direction))
 
         # Estimate wind areas if not provided; the basis is reported (HY-06)
         area_basis = "declared wind areas"
@@ -168,8 +170,8 @@ class OCIMFLoading:
         """
         if water_density is None:
             water_density = self.rho_water
-        if not np.isfinite(current_direction):
-            raise ValueError("current_direction must be finite")
+        current_speed = non_negative("current_speed", current_speed)
+        current_direction = finite("current_direction", current_direction)
 
         # Wrap to [-180, 180): 270 degrees used to take the head-current branch (HY-16)
         theta = np.deg2rad((current_direction + 180.0) % 360.0 - 180.0)

@@ -66,15 +66,24 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         vessel["waterplane_area_m2"],
         waterplane_inertia_m4=vessel.get("waterplane_inertia_m4"),
     )
-    gz_curve = compute_gz_curve(gm_m, input_payload["gz_curve"]["heel_angles_deg"])
+    curve = input_payload["gz_curve"]
+    gz_curve = compute_gz_curve(
+        gm_m, curve["heel_angles_deg"],
+        kg_m=vessel["kg_m"] if curve.get("kn_values") is not None else None,
+        kn_values=curve.get("kn_values"), kn_angles_deg=curve.get("kn_angles_deg"),
+    )
     wind = compute_wind_heel(
         wind_input["wind_pressure_kpa"],
         wind_input["projected_area_m2"],
         wind_input["heeling_arm_m"],
         vessel["displacement_t"],
         gm_m,
+        deck_edge_immersion_deg=wind_input.get("deck_edge_immersion_deg"),
     )
-    stability = asdict(check_intact_stability(platform_type, gm_m, gz_curve, wind))
+    stability = asdict(check_intact_stability(
+        platform_type, gm_m, gz_curve, wind,
+        flooding_angle_deg=input_payload.get("flooding_angle_deg"),
+    ))
     return {
         **stability,
         "kz_m": vessel["kg_m"],
@@ -206,6 +215,9 @@ def _hull_form_coefficients(hull: dict[str, Any]) -> dict[str, float]:
         hull["waterplane_area_m2"], hull["lwl_m"], hull["beam_m"]
     )
     cp_from_cb_cm = prismatic_coefficient(cb, cm)
+    # Allow Cp rounded to the nearest hundredth.
+    if "cp" in hull and not math.isclose(hull["cp"], cp_from_cb_cm, abs_tol=0.005):
+        raise ValueError("cp disagrees with displacement / (lwl_m * midship_area_m2)")
     return {
         "cb": cb,
         "cm": cm,
@@ -292,6 +304,9 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
         vessel["displacement_tonnes"], vessel["waterplane_area_m2"]
     )
     natural_heave_frequency = 2.0 * math.pi / heave_period_s
+    encounter = encounter_frequency(
+        wave["frequency_rad_s"], vessel["speed_ms"], wave["heading_deg"]
+    )
     result: dict[str, Any] = {
         "natural_roll_period_s": natural_roll_period(
             vessel["beam_m"], vessel["gm_m"], inertia=rigid
@@ -303,11 +318,9 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
             vessel["displacement_tonnes"],
             inertia=rigid,
         ),
-        "encounter_frequency_rad_s": encounter_frequency(
-            wave["frequency_rad_s"], vessel["speed_ms"], wave["heading_deg"]
-        ),
+        "encounter_frequency_rad_s": encounter,
         "simple_heave_rao": simple_heave_rao(
-            wave["frequency_rad_s"], natural_heave_frequency, wave["damping_ratio"]
+            abs(encounter), natural_heave_frequency, wave["damping_ratio"]
         ),
         "motion_sickness_incidence_pct": motion_sickness_incidence(
             wave["vertical_accel_rms_g"], wave["exposure_hours"]

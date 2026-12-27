@@ -1,8 +1,8 @@
 """Analytic Wigley parabolic hull as a watertight STL, for solver verification.
 
 The Wigley hull is the standard analytic test hull for wave resistance: its
-offsets are a closed-form function, so the geometry carries no CAD or
-tessellation uncertainty and a resistance result can be compared against the
+offsets are a closed-form function, so tessellation error can be measured
+against the analytic hull. Resistance results can be compared against the
 1983 cooperative towing experiments (Kajitani et al.) and decades of
 published computations.
 
@@ -23,6 +23,7 @@ x from the aft perpendicular forward (0 .. L), y to port, z up from the keel
 
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import json
 import struct
@@ -31,6 +32,8 @@ from pathlib import Path
 from typing import Iterator
 
 import numpy as np
+
+from digitalmodel.common.validate import positive
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -57,8 +60,7 @@ class WigleyHull:
 
     def __post_init__(self) -> None:
         for name in ("length", "beam", "draft", "freeboard"):
-            if getattr(self, name) <= 0:
-                raise ValueError(f"{name} must be positive")
+            positive(name, getattr(self, name))
         if self.nx < 4 or self.nz_wet < 2 or self.nz_dry < 1:
             raise ValueError("station counts too small to close the surface")
 
@@ -94,7 +96,7 @@ def wigley_offsets(hull: WigleyHull, x: np.ndarray, z: np.ndarray) -> np.ndarray
 
 
 def _grid(hull: WigleyHull) -> tuple[np.ndarray, np.ndarray]:
-    x = np.linspace(0.0, hull.length, hull.nx + 1)
+    x = np.linspace(0.0, hull.length, hull.nx + hull.nx % 2 + 1)
     # cluster z near the waterline where curvature is highest
     zw = hull.draft * (1.0 - np.cos(np.linspace(0.0, np.pi / 2, hull.nz_wet + 1)))
     zd = hull.draft + hull.freeboard * np.linspace(0.0, 1.0, hull.nz_dry + 1)[1:]
@@ -171,9 +173,34 @@ def wigley_stl(hull: WigleyHull, path: Path, solid_name: str = "hull") -> int:
 def wigley_manifest(hull: WigleyHull, stl_path: Path, n_triangles: int) -> dict:
     """A ``hull_manifest.json`` for the analytic hull (see ``hull_manifest.py``)."""
     stl_path = Path(stl_path)
+    data = stl_path.read_bytes()
+    if not n_triangles or len(data) != 84 + 50 * n_triangles:
+        raise ValueError("invalid STL file size")
+    if struct.unpack_from("<I", data, 80)[0] != n_triangles:
+        raise ValueError("invalid STL triangle count")
+    records = np.frombuffer(data, dtype="V12,(3,3)<f4,V2", offset=84)
+    triangles = records["f1"].astype(float)
+    if len(triangles) != n_triangles or not np.isfinite(triangles).all():
+        raise ValueError("invalid STL triangles")
+    edges = Counter()
+    for face in triangles:
+        a, b, c = map(tuple, face)
+        for edge in ((a, b), (b, c), (c, a)):
+            edges[tuple(sorted(edge))] += 1
+    if set(edges.values()) != {2}:
+        raise ValueError("STL is not closed")
+    # The grid has a waterline row. With the origin there, the planar
+    # waterline cap contributes zero to the signed tetrahedron sum.
+    waterline = float(np.float32(hull.draft))
+    wet = triangles[triangles[:, :, 2].max(axis=1) <= waterline]
+    wet[:, :, 2] -= waterline
+    a, b, c = wet.transpose(1, 0, 2)
+    volume = np.einsum("ij,ij->", a, np.cross(b, c)) / 6
+    if not np.isclose(volume, hull.displacement, rtol=0.01, atol=0):
+        raise ValueError("STL displacement differs by more than 1%, refine the grid")
     return {
         "source_file": stl_path.name,
-        "source_sha256": hashlib.sha256(stl_path.read_bytes()).hexdigest(),
+        "source_sha256": hashlib.sha256(data).hexdigest(),
         "units_in": "m",
         "scale_to_m": 1.0,
         "orientation": {"x": "forward", "y": "port", "z": "up"},
@@ -190,7 +217,7 @@ def wigley_manifest(hull: WigleyHull, stl_path: Path, n_triangles: int) -> dict:
         "provenance": {
             "generator": "digitalmodel.naval_architecture.wigley_geometry",
             "definition": "y = (B/2)(1-(2x'/L)^2)(1-(zeta/T)^2); waterline section extruded to the freeboard; deck capped",
-            "stations": {"nx": hull.nx, "nz_wet": hull.nz_wet, "nz_dry": hull.nz_dry},
+            "stations": {"nx": hull.nx + hull.nx % 2, "nz_wet": hull.nz_wet, "nz_dry": hull.nz_dry},
             "freeboard_m": hull.freeboard,
         },
     }

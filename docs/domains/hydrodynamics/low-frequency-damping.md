@@ -51,7 +51,7 @@ Figure 1. Sway damping from radiated waves. Table 2 is the table view.
 | 10 | 20.00 | 1.00 | 1.11 | 60.7 | 365 | 1.9 | 0.4 |
 | 10 | 30.00 | 2.00 | 0.77 | 55.6 | 155 | 0.9 | 0.5 |
 
-Table 2. Hull 180 x 30 m, block coefficient 0.80, mooring stiffness 1,000 kN/m, open water. [Full table](low-frequency-damping.csv). At 10 m draft the damping force grows 12.3 times from a clearance of 200% to 5% of draft, while the share of critical goes from 0.9 to 6.1%.
+Table 2. Hull 180 x 30 m, block coefficient 0.80, mooring stiffness 1,000 kN/m, open water. [Full table](low-frequency-damping.csv). At 10 m draft the damping coefficient grows 12.3 times from a clearance of 200% to 5% of draft, while the share of critical goes from 0.9 to 6.1%.
 
 ## What else changes it
 

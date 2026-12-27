@@ -115,7 +115,7 @@ def test_yaw_moment_uses_keyword_call_to_rudder_normal_force(monkeypatch):
     )
 
     assert captured == BASE_RUDDER_KWARGS
-    assert result.yaw_moment_Nm == pytest.approx(-135.0)
+    assert result.yaw_moment_Nm == pytest.approx(-135.0 * math.cos(math.radians(10)))
 
 
 def test_load_packaged_typical_ship_yaml_with_importlib_resources():
@@ -250,3 +250,27 @@ def test_invalid_inputs_rejected(field, value):
     kwargs[field] = value
     with pytest.raises(ValueError):
         rudder_yaw_moment(**kwargs)
+
+
+def test_yaw_uses_transverse_projection():
+    from digitalmodel.naval_architecture.yaw_moment import rudder_yaw_moment
+
+    # Pollalis et al. (2016), section 2.3, normal force projected onto y.
+    result = rudder_yaw_moment(
+        **{**BASE_RUDDER_KWARGS, "rudder_angle_deg": 30}, x_rudder_from_cg_m=-45
+    )
+    assert result.yaw_moment_Nm == pytest.approx(-45 * 280502.232 * math.cos(math.pi / 6))
+
+
+@pytest.mark.parametrize("values", ["10", [], [True], ["10"]])
+@pytest.mark.parametrize("field", ["speeds", "rudder_angles_deg"])
+def test_yaw_numeric_sweep(field, values):
+    from digitalmodel.naval_architecture import yaw_moment as yaw
+
+    payload = yaw.load_packaged_typical_ship_yaml().raw
+    if field == "speeds":
+        payload["sweep"][field]["values"] = values
+    else:
+        payload["sweep"][field] = values
+    with pytest.raises(ValueError):
+        yaw.validate_yaw_moment_input(payload)

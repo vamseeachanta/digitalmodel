@@ -11,6 +11,8 @@ from pathlib import Path
 
 from digitalmodel.hydrodynamics.berth_mooring import (
     SOURCE_URLS,
+    _number,
+    build_campaign,
     drag_load,
     input_digest,
     load_spec,
@@ -74,11 +76,24 @@ def _check_manifest(spec: dict, manifest: dict) -> None:
     """
     if manifest["input_sha256"] != input_digest(spec):
         raise ValueError("manifest input digest does not match the report input")
+
+    def magnitude(name, value):
+        try:
+            number = _number(value)
+        except ValueError as exc:
+            raise ValueError(f"{name} must be finite and nonnegative") from exc
+        if number < 0:
+            raise ValueError(f"{name} must be nonnegative")
+
+    for case in manifest["cases"]:
+        peaks = case["peak_force_n"]
+        for peak in (peaks["surge_n"], peaks["sway_n"], case["peak_yaw_nm"]):
+            magnitude("applied peak", peak)
     for row in manifest["response"]:
         label = f"response row {row['case']} / {row['object']}"
         peak = row["peak_kn"]
-        if peak is not None and not (math.isfinite(peak) and peak >= 0):
-            raise ValueError(f"{label}: peak_kn must be finite and nonnegative")
+        if peak is not None:
+            magnitude(f"{label}: peak_kn", peak)
         criterion = spec["criteria"].get(row["object"])
         allowable = None if criterion is None else criterion["allowable_kn"]
         source = None if criterion is None else criterion["source"]
@@ -92,6 +107,8 @@ def _check_manifest(spec: dict, manifest: dict) -> None:
         if row["status"] != status:
             raise ValueError(f"{label}: stored status {row['status']}, recomputed {status}")
         stored = row["utilisation"]
+        if stored is not None:
+            magnitude(f"{label}: utilisation", stored)
         if (stored is None) != (utilisation is None) or (
             stored is not None and not math.isclose(stored, utilisation, rel_tol=1e-9)
         ):
@@ -127,7 +144,7 @@ def build_report(spec: dict, manifest: dict) -> ReportSpec:
     rows = [
         [
             c["name"],
-            f"{c['speed_m_s']:.1f}",
+            str(float(c["speed_m_s"])),
             f"{c['separation_m']:.1f}",
             str(c["wind"]),
             str(c["current"]),
@@ -155,7 +172,7 @@ def build_report(spec: dict, manifest: dict) -> ReportSpec:
     version = manifest["solver_version"] or "not supplied"
     expected = {
         (case["name"], item["name"])
-        for case in manifest["cases"]
+        for case in build_campaign(spec)
         for item in spec["lines"] + spec["fenders"]
     }
     response_status, governing_response = _response_summary(manifest["response"], expected)
@@ -413,6 +430,14 @@ def write_example(
     """Build the campaign, case table and report without any solver binding."""
     spec = load_spec(input_path)
     destination = Path(destination)
+    names = ["manifest.json", "case-table.csv", "report.html"]
+    for case in build_campaign(spec):
+        names.extend([case["name"] + ".yml", case["name"] + ".csv"])
+    source = Path(input_path).resolve()
+    for name in names:
+        target = destination / name
+        if target.resolve() == source or (target.exists() and target.samefile(source)):
+            raise ValueError(f"berth output {name} would overwrite the input")
     manifest = write_campaign(spec, destination, stored=stored)
     with (destination / "case-table.csv").open("w", newline="") as stream:
         fields = [

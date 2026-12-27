@@ -18,6 +18,7 @@ from digitalmodel.naval_architecture.weight_list_reconcile import (
     WeightList,
     length_factor_m,
     main,
+    read_weight_csv,
     read_weight_lines,
     reconcile_weight_lists,
     weight_factor_t,
@@ -395,7 +396,7 @@ def test_both_lists_empty():
     assert r.items == ()
     assert r.a.weight == r.b.weight == 0.0
     assert r.delta_centres == (None, None, None)
-    assert r.effect_sums() == (0.0, (0.0, 0.0, 0.0))
+    assert r.effect_sums() == (0.0, (None, None, None))
     assert "(none)" in r.to_markdown()
 
 
@@ -1010,3 +1011,33 @@ def test_r4_cluster_tries_shorter_windows():
     value, n = _cluster(values, 1e-3)
     assert n == 4
     assert sum(abs(v - value) <= 1e-3 for v in values) == 4
+
+
+@pytest.mark.parametrize("extra", ["", ",weight"])
+def test_weight_csv_ambiguous_columns(tmp_path, extra):
+    path = tmp_path / "list.csv"
+    path.write_text(f"name,weight,lcg,tcg,vcg{extra}\nTank,1,200,10,0,4\n")
+    with pytest.raises(ValueError):
+        read_weight_csv(path)
+
+
+def test_weight_bom_keeps_first_moment():
+    rows = read_weight_lines(
+        "\ufeffWEIGHT 100,10,0,4,Tank\nWEIGHT 10,5,0,1,Pump", longitudinal_positive="fwd"
+    )
+    total = reconcile_weight_lists(rows, rows).a
+    assert total.weight == 110
+    assert total.lcg == pytest.approx(1050 / 110)
+
+
+def test_repeated_names_do_not_reverse_datum():
+    rows = tuple(WeightEntry("Pump", 10, x, 0, 1) for x in (10, 20, 30, 40))
+    result = reconcile_weight_lists(WeightList(rows), WeightList(rows[::-1]))
+    assert not result.datum_findings
+    assert all(i.effects == (0, 0, 0) for i in result.items)
+
+
+@pytest.mark.parametrize("gravity", [True, 0, -9.81, math.nan, math.inf])
+def test_force_conversion_needs_gravity(gravity):
+    with pytest.raises(ValueError, match="gravity"):
+        weight_factor_t("kN", gravity)

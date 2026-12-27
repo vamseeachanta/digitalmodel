@@ -76,6 +76,8 @@ class HydrodynamicMatrix:
     @property
     def is_positive_definite(self) -> bool:
         """Check if matrix is positive definite"""
+        if not self.is_symmetric:
+            return False
         try:
             np.linalg.cholesky(self.matrix)
             return True
@@ -148,8 +150,13 @@ class VesselProperties:
     @property
     def estimated_wetted_surface(self) -> float:
         """Estimated wetted surface area (m²)"""
-        # Simplified formula
-        return 1.7 * self.length_overall * (2 * self.draft + self.beam)
+        length, beam, draft = map(float, (self.length_overall, self.beam, self.draft))
+        if self.block_coefficient == 1:
+            # Rectangular prism, excluding the waterplane.
+            return length * beam + 2 * (length + beam) * draft
+        if self.block_coefficient is not None and not 0 < self.block_coefficient < 1:
+            raise ValueError("block_coefficient must be in (0, 1]")
+        return 1.7 * length * (2 * draft + beam)
 
     def to_dict(self) -> dict:
         """Convert to dictionary"""
@@ -340,6 +347,8 @@ class RAOData:
         """Validate RAO data structure"""
         n_freq = len(self.frequencies)
         n_dir = len(self.directions)
+        if not np.isfinite(self.directions).all():
+            raise ValueError("RAO directions must be finite")
 
         expected_shape = (n_freq, n_dir, 6)
 
@@ -357,6 +366,7 @@ class RAOData:
 
     def direction_distances(self, direction: float) -> np.ndarray:
         """Return the shortest angular distance in degrees to each RAO heading."""
+        _check_finite("Direction", direction)
         delta = np.asarray(self.directions, dtype=float) - direction
         return np.abs((delta + 180.0) % 360.0 - 180.0)
 
@@ -378,7 +388,6 @@ class RAOData:
                 f"Frequency {frequency!r} rad/s is outside the tabulated RAO range "
                 f"[{low:g}, {high:g}] rad/s"
             )
-        _check_finite("Direction", direction)
 
         # Find nearest frequency
         freq_idx = np.argmin(np.abs(self.frequencies - frequency))

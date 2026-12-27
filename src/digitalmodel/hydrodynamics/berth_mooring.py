@@ -76,9 +76,21 @@ def drag_load(load: dict) -> list[float]:
     return result
 
 
+class _SpecLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        result = {}
+        for key_node, value_node in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in result:
+                raise ValueError(f"duplicate berth input key {key!r}")
+            result[key] = self.construct_object(value_node, deep=deep)
+        return result
+
+
 def load_spec(path: Path) -> dict:
     """Load the generic preparation input and validate before any calculation."""
-    spec = yaml.safe_load(Path(path).read_text())
+    spec = yaml.load(Path(path).read_text(), Loader=_SpecLoader)
     validate_spec(spec)
     return spec
 
@@ -183,8 +195,8 @@ def validate_spec(spec: dict) -> None:
                     "fender must finish with two zero-force rows to prevent tensile extrapolation"
                 )
             reach = math.dist(item["fairlead_m"], item["anchor_m"])
-            if reach > table[-1][0]:
-                raise ValueError("initial fender length exceeds table domain")
+            if not table[0][0] <= reach <= table[-1][0]:
+                raise ValueError("initial fender length outside table domain")
         if set(spec["criteria"]) - set(names):
             raise ValueError("criterion supplied for unknown object")
         for criterion in spec["criteria"].values():
@@ -227,6 +239,9 @@ def prepare_history(
     current-passage interaction and moving-hull feedback are excluded.
     """
     validate_spec(spec)
+    for key in ("wind", "current"):
+        if not isinstance(case.get(key), bool):
+            raise ValueError(f"{key} must be a boolean")
     speed = _number(case["speed_m_s"], positive=True)
     separation = _number(case["separation_m"], positive=True)
     if separation <= (spec["moored"]["beam_m"] + spec["passing"]["beam_m"]) / 2:

@@ -101,3 +101,26 @@ def test_constant_moment_does_not_bias_damping_between_samples():
     roll = 0.1 * np.sin(omega * t)
     moment = offset - b44 * 0.1 * omega * np.cos(omega * t)
     assert forced_roll_coefficients(t, roll, moment, omega).damping == pytest.approx(b44, rel=2e-2)
+
+
+def test_rounded_decay_extrema():
+    t = np.arange(0, 60.01, 0.1)
+    omega = 2 * math.pi / 10
+    fit = decay_coefficients(t, np.round(10 * np.exp(-0.03*t) * np.cos(omega*t), 2))
+    assert fit.period == pytest.approx(10, rel=0.005)
+    assert fit.r == pytest.approx(0.03 / math.hypot(0.03, omega), rel=0.01)
+
+
+def test_interrupted_harmonic_with_constant_moment():
+    t = np.delete(np.linspace(0, 60, 601), np.s_[300:310])
+    omega = 2 * math.pi / 10
+    result = forced_roll_coefficients(
+        t, 0.1 * np.sin(omega*t), 1000 - 10 * omega * np.cos(omega*t), omega
+    )
+    assert result.damping == pytest.approx(10 / 0.1)
+
+
+def test_stationary_roll():
+    t = np.linspace(0, 60, 601)
+    with pytest.raises(ForcedRollDataError, match="first-harmonic"):
+        forced_roll_coefficients(t, np.full_like(t, 0.1), np.full_like(t, 50), math.pi / 5)

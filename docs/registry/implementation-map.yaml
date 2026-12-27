@@ -11868,90 +11868,90 @@ families:
     body_sha256: 0800aff97ef5d48519b8201cfb3e1174d9031b37b5fc79a44f2989d1473ac6b5
   - path: &a8440c1e67e src/digitalmodel/hydrodynamics/interpolator.py
     symbol: CoefficientsInterpolator.load_raos
-    line: 207
+    line: 208
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: &a508c5ffa46 hydrodynamics/interpolator.py
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L207-L214'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L208-L215'
     body_sha256: 63c32b39cef2acf1258dc533e323b35f8c5d0c99303c1ac6b17448fb19b54d1b
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.interpolate_rao_1d
-    line: 216
+    line: 217
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L216-L260'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L217-L261'
     body_sha256: 402fefc78dd3e9ba921555b4a2de0c1b3fae8680acb5817eb04a37af51184b37
   - path: *a8440c1e67e
     symbol: &a67e1a27384 CoefficientsInterpolator.interpolate_rao_2d
-    line: 262
+    line: 263
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L262-L322'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L263-L323'
     body_sha256: c21e4f3cf8443e350e46d26d642efe9b5c9fb08d49d8e1e1c36728ddf542da13
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.interpolate_all_dofs
-    line: 363
+    line: 364
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: caller
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L363-L407'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L364-L408'
     delegates_to:
     - {path: *a8440c1e67e, symbol: *a67e1a27384}
     body_sha256: 7702ca9c1f44bc138445af56d7964ed8050f5b6df9d0ffeb37923813ffe2fee0
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.extract_rao_at_frequency
-    line: 430
+    line: 431
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L430-L467'
-    body_sha256: e760af4ffad1648a3ec2eb0ef159a9842e3169b818fe9275272a77265ab665d9
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L431-L470'
+    body_sha256: e3c84a2ad2a728cb2dfe9ae9422093faea085704e30819899daf17b35c2f9c5a
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.extract_rao_at_direction
-    line: 469
+    line: 472
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 08244ec0ba64f76d40b075024dd1d820ee10bcd80137a61ef63eae466c24daa7
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L469-L507'
-    body_sha256: d7878e09616fbb7eae3418e0433eb9662ad15ffcfeac31e51e3577660fc845ed
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L472-L511'
+    body_sha256: 3d28cc4c767c3ce4668207c0b56e12195ee3c6fe9edc1e607332cfd9b516e9f9
   - path: &a4593fff753 src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py
     symbol: run_parametric_sweep
     line: 27
@@ -30798,17 +30798,17 @@ rejected_candidates:
   families: [*a39dabc73ba]
 - path: *aa99baea5b2
   symbol: OCIMFLoading.wind_load
-  line: 54
+  line: 55
   reason: *a0957e52299
   families: [*a39dabc73ba]
 - path: *aa99baea5b2
   symbol: OCIMFLoading.combined_environmental_load
-  line: 229
+  line: 231
   reason: *a0957e52299
   families: [*a39dabc73ba]
 - path: *aa99baea5b2
   symbol: OCIMFLoading.newman_drift_force
-  line: 308
+  line: 310
   reason: *a0957e52299
   families: *a00f36e86af
 - path: src/digitalmodel/hydrodynamics/passing_ship/calculator.py
@@ -44211,7 +44211,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/berth_mooring.py
   symbol: validate_spec
-  line: 86
+  line: 98
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -46269,35 +46269,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/workflow_calculations.py
   symbol: _validate_hull_resistance_hull
-  line: 116
+  line: 125
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/yaw_moment.py
   symbol: _validate_finite
-  line: 89
+  line: 91
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/yaw_moment.py
   symbol: _validate_positive
-  line: 108
+  line: 110
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/yaw_moment.py
   symbol: _validate_nonnegative
-  line: 115
+  line: 117
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/yaw_moment.py
   symbol: validate_yaw_moment_input
-  line: 242
+  line: 245
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50406,14 +50406,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa99baea5b2
   symbol: OCIMFLoading
-  line: 38
+  line: 39
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa99baea5b2
   symbol: OCIMFLoading.current_load
-  line: 139
+  line: 141
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -55383,7 +55383,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a8440c1e67e
   symbol: CoefficientsInterpolator._resolve_interp1d_kind
-  line: 35
+  line: 36
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -55425,7 +55425,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
   symbol: _resolve_dir
-  line: 470
+  line: 459
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -56426,7 +56426,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/naval_architecture/weight_list_reconcile.py
   symbol: reconcile_weight_lists.resolve
-  line: 901
+  line: 914
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59436,28 +59436,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
   symbol: ForcedRollDataError
-  line: 50
+  line: 47
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
   symbol: ForcedRollCoefficients
-  line: 54
+  line: 51
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
   symbol: forced_roll_coefficients
-  line: 91
+  line: 88
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
   symbol: ForcedRollCase
-  line: 205
+  line: 207
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59478,7 +59478,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aa99baea5b2
   symbol: OCIMFLoading.newman_drift_force
-  line: 308
+  line: 310
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59639,14 +59639,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/propeller_rudder.py
   symbol: ad_flat_plate_forces
-  line: 231
+  line: 232
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/propeller_rudder_workflow.py
   symbol: _force_point
-  line: 335
+  line: 324
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62348,7 +62348,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/forced_roll_damping.py
   symbol: ForcedRollCase.omega
-  line: 232
+  line: 234
   families:
   - linear-wave-kinematics
   disposition: needs_review

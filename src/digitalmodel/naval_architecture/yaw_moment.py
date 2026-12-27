@@ -19,6 +19,8 @@ from typing import Any, Iterable
 
 import yaml
 
+from digitalmodel.common.workflow_inputs import numeric_sequence
+
 from digitalmodel.naval_architecture.maneuverability import rudder_normal_force
 
 KNOT_TO_M_PER_S = 0.514444
@@ -165,6 +167,7 @@ def rudder_yaw_moment(
         if positive_force_direction == "port"
         else -scalar_normal_force_N
     )
+    transverse_force_N *= math.cos(math.radians(rudder_angle_deg))
     yaw_moment_Nm = x_rudder_from_cg_m * transverse_force_N
     return YawMomentResult(
         scalar_normal_force_N=scalar_normal_force_N,
@@ -269,7 +272,10 @@ def validate_yaw_moment_input(payload: dict[str, Any]) -> YawMomentInput:
 
     speeds = sweep["speeds"]
     speed_units = speeds.get("units")
-    speed_values = [_validate_nonnegative("speed", v) for v in speeds["values"]]
+    speed_values = [
+        _validate_nonnegative("speed", v)
+        for v in numeric_sequence("speed", speeds["values"])
+    ]
     if speed_units == "kn":
         speeds_kn = speed_values
         speeds_m_s = [v * KNOT_TO_M_PER_S for v in speed_values]
@@ -312,10 +318,7 @@ def validate_yaw_moment_input(payload: dict[str, Any]) -> YawMomentInput:
         ),
         speeds_m_s=speeds_m_s,
         speeds_kn=speeds_kn,
-        rudder_angles_deg=[
-            _validate_finite("rudder_angle_deg", value)
-            for value in sweep["rudder_angles_deg"]
-        ],
+        rudder_angles_deg=numeric_sequence("rudder_angle_deg", sweep["rudder_angles_deg"]),
         positive_force_direction=positive_force_direction,
         output_directory=str(outputs.get("directory", "results/yaw_moment")),
         table_formats=table_formats,

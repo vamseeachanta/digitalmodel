@@ -565,3 +565,35 @@ def test_hy14_rao_lookup_outside_the_table_is_refused():
             rao.get_rao(outside, 0.0, MatrixDOF.HEAVE)
     assert rao.get_rao(0.2, 0.0, MatrixDOF.HEAVE)[0] == pytest.approx(0.99)
     assert rao.get_rao(1.0, 0.0, MatrixDOF.HEAVE)[0] == pytest.approx(0.01)
+
+
+@pytest.mark.parametrize("method", ["extract_rao_at_frequency", "extract_rao_at_direction"])
+@pytest.mark.parametrize("value,tolerance", [(NAN, 1), (0.5, NAN), (0.5, math.inf)])
+def test_missing_rao_query(method, value, tolerance):
+    interp = _rao([0.5, 0.6, 0.7, 0.8], [0, 90], lambda f, d: f)
+    with pytest.raises(ValueError):
+        getattr(interp, method)(value, tolerance)
+
+
+def test_missing_rao_heading_1d():
+    interp = _rao([0.5], [0, 90], lambda f, d: 0.1)
+    with pytest.raises(ValueError):
+        interp.interpolate_rao_1d(np.array([0.5]), NAN, MatrixDOF.HEAVE)
+
+
+def test_missing_rao_table_heading():
+    with pytest.raises(ValueError):
+        _rao([1], [0, NAN], lambda f, d: 3 if d == 0 else 1)
+
+
+def test_matrix_asymmetry():
+    from digitalmodel.hydrodynamics.models import HydrodynamicMatrix
+
+    damping = np.eye(6)
+    damping[0, 1] = 4  # quadratic form on (1,-1,0,...) is -2
+    assert not HydrodynamicMatrix(1, damping, "damping").is_positive_definite
+
+
+def test_box_wetted_area():
+    box = VesselProperties("Box", 100, 20, 5, 10250, block_coefficient=1)
+    assert box.estimated_wetted_surface == 100 * 20 + 2 * (100 + 20) * 5

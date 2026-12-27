@@ -34,9 +34,6 @@ from typing import Sequence
 
 import numpy as np
 
-# NumPy 1.26 has no trapezoid.
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
-
 __all__ = [
     "DecayFit",
     "ForcedRollCase",
@@ -123,24 +120,20 @@ def forced_roll_coefficients(
         raise ForcedRollDataError("fewer than one whole cycle after the start-up window")
     end = start + cycles * period
     end = min(end, t[-1])
-    inside = t[(t > start) & (t < end)]
-    if len(inside) < 14:
+    # Fit the mean with the harmonic. Gaps make the constant, sine and
+    # cosine columns non-orthogonal even over a whole number of periods.
+    window = (t >= start) & (t < end)
+    phase = omega * t[window]
+    if len(phase) < 15:
         raise ForcedRollDataError("too few samples in the analysis window")
-    # Whole cycles exactly: samples rarely fall on the window ends, and a
-    # shorter window lets a constant moment leak into the first harmonic.
-    tw = np.concatenate(([start], inside, [end]))
-    s, c = np.sin(omega * tw), np.cos(omega * tw)
-    span = end - start
-
-    def project(y: np.ndarray) -> complex:
-        a = 2.0 / span * _trapezoid(y * s, tw)
-        b = 2.0 / span * _trapezoid(y * c, tw)
-        return complex(a, b)  # y ~ a sin + b cos
-
-    phi = project(np.interp(tw, t, roll))
-    mom = project(np.interp(tw, t, moment))
+    basis = np.column_stack((np.ones_like(phase), np.sin(phase), np.cos(phase)))
+    signals = np.column_stack((roll[window], moment[window]))
+    coef, _, rank, _ = np.linalg.lstsq(basis, signals, rcond=None)
+    if rank < 3:
+        raise ForcedRollDataError("insufficient phase coverage")
+    phi, mom = coef[1] + 1j * coef[2]
     amp = abs(phi)
-    if amp == 0.0:
+    if amp <= np.finfo(float).eps * len(phase) * np.max(np.abs(roll[window])):
         raise ForcedRollDataError("roll has no first-harmonic content at omega")
     # phi = amp sin(omega t + theta); velocity unit vector cos(omega t + theta).
     unit = phi / amp
@@ -177,9 +170,20 @@ def decay_coefficients(t: Sequence[float], roll: Sequence[float]) -> DecayFit:
     """
     t, roll = _arrays(t, roll)
     y = roll
-    idx = [i for i in range(1, len(y) - 1) if (y[i] - y[i - 1]) * (y[i + 1] - y[i]) < 0.0]
+    # Consecutive nonzero slopes bracket a single peak or a rounded plateau.
+    slopes = np.diff(y)
+    changes = np.flatnonzero(slopes)
     peaks_t, peaks = [], []
-    for i in idx:
+    for left, right in zip(changes, changes[1:]):
+        if np.sign(slopes[left]) == np.sign(slopes[right]):
+            continue
+        i = left + 1
+        if y[i] * slopes[left] <= 0:
+            raise ForcedRollDataError("successive extrema must alternate about zero")
+        if i != right:
+            peaks_t.append((t[i] + t[right]) / 2)
+            peaks.append(abs(y[i]))
+            continue
         y0, y1, y2 = y[i - 1], y[i], y[i + 1]
         den = y0 - 2 * y1 + y2
         off = 0.5 * (y0 - y2) / den if den != 0 else 0.0
@@ -189,8 +193,6 @@ def decay_coefficients(t: Sequence[float], roll: Sequence[float]) -> DecayFit:
     if len(peaks) < 3:
         raise ForcedRollDataError("a decay needs at least three extrema")
     peaks = np.asarray(peaks)
-    keep = peaks > 0.0
-    peaks, peaks_t = peaks[keep], np.asarray(peaks_t)[keep]
     delta = np.log(peaks[:-1] / peaks[1:])
     zetas = delta / np.sqrt(math.pi**2 + delta**2)
     amps = 0.5 * (peaks[:-1] + peaks[1:])

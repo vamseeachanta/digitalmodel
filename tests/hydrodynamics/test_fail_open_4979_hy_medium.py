@@ -201,3 +201,69 @@ def test_hy21_iteration_that_does_not_converge_raises(monkeypatch):
     monkeypatch.setattr(rhl, "NATURAL_FREQUENCY_ITERATIONS", 1)
     with pytest.raises(rhl.rdc.RollDampingComponentError, match="did not converge"):
         rhl.evaluate(hull, 0.1, panels=40)
+
+
+def test_database_asymmetric_coupling():
+    db = CoefficientDatabase()
+    mass = np.eye(6)
+    mass[0, 1] = 3  # x=(1,-1,0,...) gives 1 - 3 + 1 = -1
+    db.store("v", 1, mass, np.eye(6))
+    assert not db.check_positive_definite("v", 1)["added_mass_positive_definite"]
+
+
+@pytest.mark.parametrize("entry", [math.nan, None])
+def test_invalid_import_preserves_database(tmp_path, database, entry):
+    import json
+
+    path = tmp_path / "db.json"
+    database.save_to_file(path)
+    data = json.loads(path.read_text())
+    damping = data["v"]["damping"]
+    if entry is None:
+        damping["1.000000"] = [[1]]
+    else:
+        damping["1.000000"][0][0] = entry
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        database.load_from_file(path)
+    np.testing.assert_array_equal(database.get_matrix("v", 1, "damping"), 30 * np.eye(6))
+
+
+def test_atomic_save(tmp_path, database, monkeypatch):
+    import json
+
+    path = tmp_path / "db.json"
+    database.save_to_file(path)
+    database.store("v", np.float32(0.75), np.eye(6), np.eye(6))
+    database.save_to_file(path)
+    saved = path.read_bytes()
+    assert json.loads(saved)["v"]["frequencies_rad_s"] == [0.2, 0.5, 0.75, 1]
+
+    def interrupted(data, stream, **kwargs):
+        stream.write("{")
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(json, "dump", interrupted)
+    with pytest.raises(OSError):
+        database.save_to_file(path)
+    assert path.read_bytes() == saved
+
+
+def test_independent_grids():
+    db = CoefficientDatabase()
+    for f in (0.5, 1.5):
+        db.store_matrix("v", f, 20 * f * np.eye(6), "added_mass")
+        db.store_matrix("v", f + 0.5, np.eye(6), "damping")
+    np.testing.assert_allclose(db.get_matrix("v", 1, "added_mass"), 20 * np.eye(6))
+    np.testing.assert_allclose(db.get_infinite_frequency_added_mass("v"), 30 * np.eye(6))
+
+
+def test_single_precision_heading():
+    vessel = VesselProperties("Box", 100, 20, 5, 10250)
+    assert OCIMFLoading().current_load(vessel, 2, np.float32(180))["Fy_sway_N"] == 0
+
+
+def test_integer_wind():
+    vessel = VesselProperties("Box", 100, 20, 5, 10250, freeboard=4)
+    load = OCIMFLoading().wind_load(vessel, np.int8(20), 90)
+    assert load["Fy_sway_N"] == pytest.approx(0.5 * 1.225 * 20**2 * 400 * 0.95)

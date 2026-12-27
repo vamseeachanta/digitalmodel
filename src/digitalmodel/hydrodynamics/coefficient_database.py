@@ -7,6 +7,9 @@ ABOUTME: Hydrodynamic coefficient database for storing and retrieving frequency-
 import numpy as np
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from digitalmodel.common.validate import finite_values
 from typing import Dict, List, Tuple, Optional
 from .models import HydrodynamicMatrix
 
@@ -123,7 +126,7 @@ class CoefficientDatabase:
             raise KeyError(f"Vessel '{vessel_name}' not in database")
 
         vessel_data = self.data[vessel_name]
-        available_freqs = vessel_data['frequencies']
+        available_freqs = self._matrix_frequencies(vessel_name, matrix_type)
 
         if not available_freqs:
             raise ValueError(f"No frequency data for vessel '{vessel_name}'")
@@ -143,6 +146,10 @@ class CoefficientDatabase:
         return self._interpolate_matrix(
             vessel_name, frequency, matrix_type, available_freqs
         )
+
+    def _matrix_frequencies(self, vessel_name: str, matrix_type: str) -> List[float]:
+        data = self.data[vessel_name]
+        return sorted(f for f in data['frequencies'] if f"{f:.6f}" in data[matrix_type])
 
     def _interpolate_matrix(
         self,
@@ -256,7 +263,7 @@ class CoefficientDatabase:
         Returns:
             6×6 added mass matrix at the highest stored frequency
         """
-        freqs = self.get_frequencies(vessel_name)
+        freqs = self._matrix_frequencies(vessel_name, 'added_mass')
 
         if len(freqs) == 0:
             raise ValueError(f"No frequency data for '{vessel_name}'")
@@ -276,13 +283,20 @@ class CoefficientDatabase:
 
         for vessel_name, vessel_data in self.data.items():
             output[vessel_name] = {
-                'frequencies_rad_s': vessel_data['frequencies'],
+                'frequencies_rad_s': [float(f) for f in vessel_data['frequencies']],
                 'added_mass': vessel_data['added_mass'],
                 'damping': vessel_data['damping'],
             }
 
-        with open(filepath, 'w') as f:
-            json.dump(output, f, indent=2)
+        target = Path(filepath)
+        stream = NamedTemporaryFile(dir=target.parent, mode="w", delete=False)
+        temporary = Path(stream.name)
+        try:
+            with stream:
+                json.dump(output, stream, indent=2, allow_nan=False)
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def load_from_file(self, filepath: str) -> None:
         """
@@ -294,14 +308,18 @@ class CoefficientDatabase:
         with open(filepath, 'r') as f:
             input_data = json.load(f)
 
-        self.data = {}
-
+        data = {}
         for vessel_name, vessel_data in input_data.items():
-            self.data[vessel_name] = {
+            for kind in ("added_mass", "damping"):
+                for key, values in vessel_data[kind].items():
+                    HydrodynamicMatrix(float(key), finite_values(kind, values), kind)
+            data[vessel_name] = {
                 'frequencies': vessel_data['frequencies_rad_s'],
                 'added_mass': vessel_data['added_mass'],
                 'damping': vessel_data['damping'],
             }
+
+        self.data = data
 
     def list_vessels(self) -> List[str]:
         """Get list of all vessels in database"""
@@ -345,16 +363,11 @@ class CoefficientDatabase:
         """
         added_mass, damping = self.get_matrices(vessel_name, frequency)
 
-        def is_pd(matrix):
-            try:
-                np.linalg.cholesky(matrix)
-                return True
-            except np.linalg.LinAlgError:
-                return False
-
         return {
-            'added_mass_positive_definite': is_pd(added_mass),
-            'damping_positive_definite': is_pd(damping),
+            f"{kind}_positive_definite": HydrodynamicMatrix(
+                frequency, matrix, kind
+            ).is_positive_definite
+            for kind, matrix in (("added_mass", added_mass), ("damping", damping))
         }
 
     def summary(self, vessel_name: str) -> Dict:

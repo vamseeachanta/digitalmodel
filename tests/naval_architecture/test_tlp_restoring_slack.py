@@ -105,3 +105,10 @@ def test_slack_record_counts_zero_and_negative():
 def test_invalid_records(samples, error):
     with pytest.raises(error):
         tendon_slack_check(samples)
+
+
+def test_tendon_mapping_keys_are_not_samples():
+    record = {1: 1000000, 2: 0, 3: -20000}
+    with pytest.raises(TypeError):
+        tendon_slack_check(record)
+    assert tendon_slack_check(record.values()).slack_sample_count == 2

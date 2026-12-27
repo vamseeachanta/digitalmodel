@@ -309,3 +309,65 @@ def test_report_refuses_a_manifest_from_another_input(report_data):
     spec["wind"]["coefficient"] *= 2
     with pytest.raises(ValueError, match="digest"):
         build_report(spec, manifest)
+
+
+def _complete_manifest(spec, manifest):
+    spec["criteria"] = {
+        item["name"]: {"allowable_kn": 100, "source": "synthetic limit"}
+        for item in spec["lines"] + spec["fenders"]
+    }
+    _stored_manifest(spec, manifest)
+
+
+def test_missing_combined_case_cannot_pass(report_data):
+    spec, manifest = report_data
+    _complete_manifest(spec, manifest)
+    removed = manifest["cases"].pop()
+    manifest["response"] = [r for r in manifest["response"] if r["case"] != removed["name"]]
+    assert "Line/fender response: **NOT_EVALUATED**" in _summary(build_report(spec, manifest))
+
+
+@pytest.mark.parametrize("field", ["peak_kn", "utilisation"])
+def test_boolean_response(report_data, field):
+    spec, manifest = report_data
+    _complete_manifest(spec, manifest)
+    row = manifest["response"][0]
+    row.update(peak_kn=0, utilisation=0)
+    row[field] = False
+    with pytest.raises(ValueError):
+        build_report(spec, manifest)
+
+
+@pytest.mark.parametrize("value", [-50000, True, float("nan"), float("inf")])
+def test_applied_peak_magnitude(report_data, value):
+    spec, manifest = report_data
+    manifest["cases"][0]["peak_force_n"]["sway_n"] = value
+    with pytest.raises(ValueError, match="peak"):
+        build_report(spec, manifest)
+
+
+def test_passage_speed_precision(report_data):
+    spec, manifest = report_data
+    for i, speed in enumerate((1.54, 1.50)):
+        spec["passages"][i]["speed_m_s"] = speed
+        for case in manifest["cases"][4*i:4*i+4]:
+            case["speed_m_s"] = speed
+    manifest["input_sha256"] = input_digest(spec)
+    tables = [b for s in build_report(spec, manifest).sections for b in s.blocks
+              if isinstance(b, TableBlock)]
+    assert [float(tables[3].rows[i][1]) for i in (0, 4)] == [1.54, 1.5]
+
+
+def test_example_source_collision(tmp_path):
+    import yaml
+
+    spec = load_spec(INPUT)
+    spec["sampling"].update(time_step_s=100, times_s=[0, 100, 200])
+    spec["passages"] = spec["passages"][:1]
+    path = tmp_path / "case_1_w1_c1.yml"
+    original = yaml.safe_dump(spec)
+    path.write_text(original)
+    with pytest.raises(ValueError, match="input"):
+        write_example(path, tmp_path)
+    assert path.read_text() == original
+    assert list(tmp_path.iterdir()) == [path]
