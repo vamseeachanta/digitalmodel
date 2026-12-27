@@ -20,7 +20,7 @@ TRANSCRIPTION = """P01	Unit I, weathered clay crust	Total unit weight	17.5	kN/m3
 P02	Unit II clay (and top of Unit IV)	Total unit weight	16.2	kN/m3	As P01	Onsøy	approx. 1 m to 8 m (south-central) or 10.5 m (south-east corner)	S01	Sec 4.2	BY	A
 P03	Unit III clay	Total unit weight	around 17.8	kN/m3	As P01	Onsøy	below Unit II; about 5.5 m thick (south-central), about 9 m (south-east)	S01	Sec 4.2	BY	A
 P04	All units	Unit weight of solid particles	27.1 (best estimate)	kN/m3	Laboratory	Onsøy	whole profile	S01	Sec 4.3	BY	A
-P05	Unit II clay	Plasticity index	typically around 44	%	Atterberg limits	Onsøy	as P02	S01	Sec 3 (stratigraphy text, Fig. 8)	BY	A
+P05	Unit II clay	Plasticity index	typically around 44	%	Atterberg limits	Onsøy	as P02	S01	Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4	BY	A
 P06	Unit II clay	Water content	typically 70	%	Laboratory	Onsøy	as P02	S01	Sec 3	BY	A
 P07	Unit III clay	Plasticity index	typically about 27	%	Atterberg limits	Onsøy	as P03	S01	Sec 3	BY	A
 P08	Unit III clay	Water content	about 45	%	Laboratory	Onsøy	as P03	S01	Sec 3	BY	A
@@ -45,10 +45,10 @@ P26	Unit II sandy silty soil	Peak friction angle	37 to 40	degrees	Anisotropicall
 P27	Unit II sand	Critical-state friction angle	about 34	degrees	Large-strain end of the same tests	Øysand	Unit II	S02	Sec 8.1	BY	A
 P28	Sandy-silty soil	Hydraulic conductivity	1e-7 to 1e-3	m/s	Hazen's formula on gradings (silt content 0 to 70 %)	Øysand	profile	S02	Hydraulic conductivity discussion (Hazen and slug tests)	BY	B
 P29	Sand	Ageing coefficient used for K0 estimate	0.005 (sand deposited hundreds to thousands of years ago); 0.002 (freshly deposited)	-	Literature value adopted in the paper	Øysand	profile	S02	Sec 9.2	BY	B
-P30	Generic normally consolidated clay	Undrained strength at mudline (intercept)	80	psf	Generic design profile for a deepwater study	Gulf of Mexico (generic)	mudline	S03	Fig. 3	NS	C
-P31	Generic normally consolidated clay	Undrained strength gradient	10	psf/ft	As P30	Gulf of Mexico (generic)	below mudline	S03	Fig. 3 and text	NS	C
-P32	Generic normally consolidated clay	Plastic limit	25	%	As P30	Gulf of Mexico (generic)	profile	S03	Fig. 3	NS	C
-P33	Generic normally consolidated clay	Liquid limit	70	%	As P30	Gulf of Mexico (generic)	profile	S03	Fig. 3	NS	C
+P30	Generic normally consolidated clay	Undrained strength at mudline (intercept)	80	psf	Generic design profile for a deepwater study	Gulf of Mexico (generic; assumed)	mudline	S03	Fig. 3	NS	C
+P31	Generic normally consolidated clay	Undrained strength gradient	10	psf/ft	As P30	Gulf of Mexico (generic; assumed)	below mudline	S03	Fig. 3 and text	NS	C
+P32	Generic normally consolidated clay	Plastic limit	25	%	As P30	Gulf of Mexico (generic; assumed)	profile	S03	Fig. 3	NS	C
+P33	Generic normally consolidated clay	Liquid limit	70	%	As P30	Gulf of Mexico (generic; assumed)	profile	S03	Fig. 3	NS	C
 P34	Normally consolidated clay, suction caisson wall	Side-shear adhesion factor, recommended with P35	on the order of 0.8	-	Calibration against 25 pullout tests	Generic	n/a	S03	"Calibration of Suction Caisson Design Method"	NS	B
 P35	Normally consolidated clay, caisson tip	Reverse end-bearing factor, recommended with P34	12	-	As P34	Generic	n/a	S03	Same section	NS	B
 P36	Normally consolidated clay	Adhesion factor range used by designers for suction caissons	0.6 to 0.8	-	Reported practice	Generic	n/a	S03	"Capacity for Axial (Uplift) Loading"	NS	B
@@ -93,16 +93,29 @@ S14	"Suction Caissons: Finite Element Studies", MMS Project 362 (only the header
 S15	Marine Data Exchange (UK offshore wind survey data), terms-of-use page	https://www.marinedataexchange.co.uk/content/info/terms-of-use	Bespoke: "non-exclusive non-transferable licence (without the right to sublicense)"; digital copies must not be provided to third parties. Not redistributable
 S16	EMODnet Geology landing page	https://emodnet.ec.europa.eu/en/geology	Terms page could not be opened (HTTP 403): "terms not stated" until someone reads it
 S17	WSDOT Geotechnical Design Manual M 46-03, Chapter 5	wsdot.wa.gov	Read; no typical-value tables were found in the extracted text, so it supplies no rows"""
+GOM_ASSUMED = ("S03 Fig. 3 names no region; Gulf of Mexico is assumed from the "
+               "report's site data (after-merge read of #7450)")
 DEVIATIONS = [
     {"row_id": "P57", "field": "test_or_derivation_method",
      "reason": "source terms forbid copying text"},
     {"row_id": "P60", "field": "value_or_range",
      "reason": "source terms forbid copying tables"},
-]
+    # After-merge read of #7450: corrections to the research note, checked against the sources.
+    {"row_id": "P05", "field": "locator",
+     "reason": 'the note\'s "Sec 3" is wrong; the value is printed in Sec 2.4 and Sec 4.4 '
+               "(after-merge read of #7450)"},
+] + [{"row_id": row, "field": "site_or_region", "reason": GOM_ASSUMED}
+     for row in ("P30", "P31", "P32", "P33")]
 # Original-cell digests preserve the comparison without retaining restricted wording.
 NOTE_CELL_DIGESTS = {
     ('P57', 'test_or_derivation_method'): "3c57518dfee7a20e2b2ef8a22867c3c458029afae629cb1d35b97ea9219358cc",
     ('P60', 'value_or_range'): "5d50f6a4a8f896a2ffe4087af89b3f4ee281f4f7ad9e6c185af5c2b02f7a1c5e",
+    # Research-note cells corrected after the read of #7450 (P05 locator, P30-P33 region).
+    ('P05', 'locator'): "da33558d0e6924701698b52cb391e8ae3452641dae38c85b1f6c85cec3dad3dc",
+    ('P30', 'site_or_region'): "78808cfc8f8e7c2eff1fe06515cea7edd14aeff0bad903602ceecd3eb7d54554",
+    ('P31', 'site_or_region'): "78808cfc8f8e7c2eff1fe06515cea7edd14aeff0bad903602ceecd3eb7d54554",
+    ('P32', 'site_or_region'): "78808cfc8f8e7c2eff1fe06515cea7edd14aeff0bad903602ceecd3eb7d54554",
+    ('P33', 'site_or_region'): "78808cfc8f8e7c2eff1fe06515cea7edd14aeff0bad903602ceecd3eb7d54554",
 }
 PRINTED_UNITS = {"kN/m3", "%", "-", "kPa", "degrees", "m/s", "psf", "psf/ft",
                  "pcf", "%; blows/ft; degrees", "Pa"}
