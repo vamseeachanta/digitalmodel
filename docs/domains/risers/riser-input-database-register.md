@@ -71,6 +71,7 @@ DFF categories require caller-supplied values and citations. No default factors 
 | 43 | 2026-12-26 | Count the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness classes (#7315) under Soil. |
 | 44 | 2026-12-26 | Check each cited anchor method locator against sources.yml (#7320). |
 | 45 | 2026-12-26 | Include the assumed SLOR and buoyancy-supported riser examples (#7295). |
+| 46 | 2026-12-26 | Count the three Task 49 dynamic array cable designs (#7296). |
 
 Table 1. Register revision history.
 
@@ -141,6 +142,7 @@ Table 1. Register revision history.
 | Subsea structures for lifting and installation | `data/subsea_lift_structures/data.json` | json | 3 | structure records | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 6 | umbilical line types | populated | citation_id per row resolved in sources.yml | none |
 | Umbilicals and dynamic power cables | `data/umbilicals/data.json` | json | 7 | umbilical configurations | populated | citation_id per row resolved in sources.yml | none |
+| Umbilicals and dynamic power cables | `data/dynamic_cables/data.json` | json | 3 | dynamic array cables | populated | citation_ids per row resolved in sources.yml | none |
 | Metocean | `data/vessels/raw/support__metocean.json` | json | 7 | metocean records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/floating__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/floating__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |
