@@ -105,5 +105,12 @@ named GRUP cards of this deck (#6154 item 2), with the DIM and PRP values
 above. It also reads the MEMBER2 local offsets of 101-102 and places the ends
 at (0.04, 0.22, 0.05) and (2.90, 3.70, −0.05) m, as in "Local offsets by
 hand". It takes the axes above for a non-vertical member with zero roll and
-refuses flag 2 on a vertical member or with a roll angle. The registry entry
-for this deck is not yet added.
+refuses flag 2 on a vertical member or with a roll angle.
+
+The General conversion is the registry entry `sacs-wf-local` in
+`structural_model_registry.yml`: 21 matched-case checks pass, none fail. The
+check compares EA, mass per metre, GJ and the Poisson ratio of each WF line
+type one to one, and EIx, EIy as a sorted pair with E Iy, E Iz, because the
+axis assignment is not established. The pipe conversion is not tallied: its
+OD and ID are written to six decimals, so area and mass differ from the
+section by more than the checker's relative 1e-6.
