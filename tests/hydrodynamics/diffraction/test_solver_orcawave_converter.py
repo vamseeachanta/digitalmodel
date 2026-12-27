@@ -402,19 +402,19 @@ def test_us_unit_load_raos_refused(tmp_path):
         converter.convert_to_unified_schema(100, load_model=False)
 
 
-def test_si_named_vessel_load_raos_converted(tmp_path):
-    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import (
-        LOAD_RAO_ROTATION_UNIT, LOAD_RAO_TRANSLATION_UNIT, OrcaWaveConverter,
-    )
+@pytest.mark.parametrize("ll", [1.0, np.int32(1)])
+def test_named_vessel_type_refused_not_published(tmp_path, ll):
+    # Second reader r7: vessel length 121 m on a 100 m type would need
+    # R = 1.21 scaling (8 s -> 8.8 s, surge load 5 -> 7.3205). The named
+    # path is cut (#9221), so conversion refuses instead of publishing 5.
+    from digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter import OrcaWaveConverter
 
     path = tmp_path / "test.sim"
     path.touch()
     converter = OrcaWaveConverter(path, vessel_name="V")
-    converter.vessel = _named_vessel({"LL": np.int32(1), "FF": 0.001, "MM": 0.001, "TT": 1.0})
-    results = converter.convert_to_unified_schema(100, load_model=False)
-    assert results.raos.surge.magnitude[0, 0] == pytest.approx(5)
-    assert results.raos.surge.unit == LOAD_RAO_TRANSLATION_UNIT
-    assert results.raos.roll.unit == LOAD_RAO_ROTATION_UNIT
+    converter.vessel = _named_vessel({"LL": ll, "FF": 0.001, "MM": 0.001, "TT": 1.0})
+    with pytest.raises(ValueError, match="not supported"):
+        converter.convert_to_unified_schema(100, load_model=False)
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -1.0, True, np.bool_(True),

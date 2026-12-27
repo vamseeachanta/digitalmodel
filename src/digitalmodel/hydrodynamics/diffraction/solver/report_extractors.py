@@ -44,6 +44,8 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import non_negative
+
 # OrcFxAPI is only needed by ``extract_report_data_from_owr`` (which calls
 # ``OrcFxAPI.Diffraction()``). The module's other public function,
 # ``build_report_data_from_solver_results``, has a minimal path that does
@@ -152,6 +154,7 @@ def extract_report_data_from_owr(
     *,
     water_density: Optional[float] = None,
     gravity: Optional[float] = None,
+    forward_speed: Optional[float] = None,
 ) -> DiffractionReportData:
     """Extract all report data from an OrcaWave results file (.owr).
 
@@ -162,6 +165,15 @@ def extract_report_data_from_owr(
             GM is reported only when both are given (finite, positive);
             otherwise GM is ``None`` and an executive warning says it was
             not evaluated. No default environment is assumed (#2550).
+        forward_speed: Forward speed of the diffraction input (m/s), as
+            stated by the caller; it is not read from the file. ``None``
+            means not stated. Otherwise a finite real scalar >= 0
+            (``digitalmodel.common.validate.non_negative``); booleans,
+            NaN, infinities, text, complex values, timedelta and datetime
+            raise. Radiation roll damping at the roll RAO peak
+            (``zeta_at_peak``) is read only for a stated speed of 0 with
+            matching intrinsic and encounter grids; otherwise it is NaN and
+            the report says NOT_EVALUATED.
 
     Returns:
         DiffractionReportData populated from the results.
@@ -181,6 +193,8 @@ def extract_report_data_from_owr(
             "in this module instead (e.g. build_report_data_from_solver_results "
             "without an owr_path argument)."
         )
+    if forward_speed is not None:
+        forward_speed = non_negative("forward speed (m/s)", forward_speed)
     d = api.Diffraction()
     d.LoadResults(str(Path(owr_path).resolve()))
 
@@ -246,15 +260,17 @@ def extract_report_data_from_owr(
 
     peak_idx = np.unravel_index(np.argmax(roll_amp_deg), roll_amp_deg.shape)
     peak_period = float(periods_s[peak_idx[0]]) if np.max(roll_amp_deg) > 1e-10 else None
-    # Forward speed makes the encounter frequency of the peak depend on the
+    # With forward speed the encounter frequency of the peak depends on the
     # heading relative to the velocity vector (OrcaWave theory, forward
-    # speed: omega_e = omega - k_h . U). The velocity direction is not read
-    # here, so the check is reported NOT_EVALUATED (NaN) whenever the
-    # encounter grid differs from the intrinsic grid.
+    # speed: omega_e = omega - k_h . U), and the encounter grid is chosen
+    # independently, so equal grids prove nothing. The intrinsic peak index
+    # is used only when the caller states zero speed; otherwise NaN
+    # (NOT_EVALUATED).
     zeta_at_peak = None
     if peak_period:
         zeta_at_peak = float("nan")
-        if (radiation_freq.shape == freq_rad_s.shape
+        if (forward_speed == 0.0
+                and radiation_freq.shape == freq_rad_s.shape
                 and np.allclose(radiation_freq, freq_rad_s, rtol=1e-9, atol=0)):
             zeta_at_peak = float(rdpc[peak_idx[0]])
 
@@ -373,6 +389,7 @@ def build_report_data_from_solver_results(
     *,
     water_density: Optional[float] = None,
     gravity: Optional[float] = None,
+    forward_speed: Optional[float] = None,
 ) -> DiffractionReportData:
     """Build a DiffractionReportData from multi-solver results.
 
@@ -387,6 +404,7 @@ def build_report_data_from_solver_results(
         vessel_name: Override vessel name (falls back to first solver's).
         water_density: Input water density (kg/m3), passed to the .owr path.
         gravity: Input gravity (m/s2), passed to the .owr path.
+        forward_speed: Input forward speed (m/s), passed to the .owr path.
 
     Returns:
         Populated DiffractionReportData.
@@ -394,6 +412,7 @@ def build_report_data_from_solver_results(
     if owr_path is not None:
         data = extract_report_data_from_owr(
             Path(owr_path), water_density=water_density, gravity=gravity,
+            forward_speed=forward_speed,
         )
         data.solver_names = list(solver_results.keys())
         if vessel_name:
