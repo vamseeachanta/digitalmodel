@@ -63,6 +63,9 @@ def fit_correction(records: Sequence[SkillRecord], *, var_eps: float = 1e-12) ->
 
     Zero-variance guard: when the forecast DOF is ~constant over the overlap,
     fall back to bias-only (``gain = 1``) instead of dividing by ~0.
+    Raises ``ValueError`` naming the DOF when its overlaps hold no finite
+    measured/forecast pair (F21, #7107); ``holdout_report`` does the same for
+    its test split.
     """
     gain: Dict[str, float] = {}
     bias: Dict[str, float] = {}
