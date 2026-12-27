@@ -265,6 +265,7 @@ def test_keyword_mock_preserves_result(api, tmp_path, monkeypatch):
     assert _cli(monkeypatch, tmp_path, "mock=true", "models=a.yml") == 0
     assert not api.made and result.read_text() == MODEL_TEXT
     assert _cli(monkeypatch, tmp_path, "mock=maybe", "models=a.yml") != 0
+    assert _cli(monkeypatch, tmp_path, "mock=true", "mock=false", "models=a.yml") != 0
     assert not api.made
 
 

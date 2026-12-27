@@ -341,7 +341,7 @@ class UniversalOrcaFlexRunner:
             report = Path(report_path).resolve()
             protected = set(model_files)
             if config_file:
-                protected.add(Path(config_file))
+                protected.add(self.path_resolver.resolve_path(config_file))
             for model in model_files:
                 sim = output_dir / f"{model.stem}.sim"
                 protected.add(sim)
@@ -355,12 +355,11 @@ class UniversalOrcaFlexRunner:
         if kwargs.pop('test_mode', False):
             model_files = model_files[:3]
         status_reporter = kwargs.pop('status_reporter', self.status_reporter)
-        if hasattr(status_reporter, 'reset'):
-            status_reporter.reset()
-        if status_reporter is not None:
-            status_reporter.excluded_models = excluded
-        
         if not model_files:
+            if hasattr(status_reporter, 'reset'):
+                status_reporter.reset()
+            if status_reporter is not None:
+                status_reporter.excluded_models = excluded
             logger.warning("No models found to process")
             return RunResults(total=0, excluded=excluded)
         
@@ -435,6 +434,8 @@ class UniversalOrcaFlexRunner:
 
         results = []
         if status_reporter is not None:
+            if hasattr(status_reporter, 'reset'):
+                status_reporter.reset()
             status_reporter.total = len(model_files)
             status_reporter.start_time = time.time()
         

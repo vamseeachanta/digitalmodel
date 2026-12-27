@@ -325,6 +325,11 @@ class SensitivityAnalysisService:
             'std_error': fit.stderr if len(rows) > 2 else None,
             'status': 'ok',
         })
+        if len(rows) == 2:
+            result['not_evaluated'] = {
+                'p_value': 'no_residual_degrees_of_freedom',
+                'std_error': 'no_residual_degrees_of_freedom',
+            }
         return result
 
     def generate_response_surface(
@@ -1152,9 +1157,10 @@ class SensitivityAnalysisService:
                         all_sensitivities[result.parameter] = []
                     all_sensitivities[result.parameter].append(result.sensitivity_index)
         
-        # Calculate average sensitivity for each parameter
+        # Ignore roundoff in unit conversions when comparing dimensionless
+        # scores. Keep the unrounded indices in the individual results.
         avg_sensitivities = {
-            param: np.mean(sensitivities)
+            param: round(float(np.mean(sensitivities)), 14)
             for param, sensitivities in all_sensitivities.items()
         }
         
@@ -1162,7 +1168,7 @@ class SensitivityAnalysisService:
         sorted_params = sorted(avg_sensitivities.items(), key=lambda x: x[1], reverse=True)
         
         if sorted_params:
-            top_param = sorted_params[0][0]
+            top_param = ", ".join(p for p, score in sorted_params if score == sorted_params[0][1])
             recommendations.append(f"Focus design optimization on {top_param} - highest overall sensitivity")
             
             # Recommend monitoring for top 3 parameters

@@ -125,12 +125,17 @@ Examples:
         'recursive', 'parallel', 'exclude_patterns', 'analysis_type', 'simulation_time',
         'mock', 'mock_mode', 'verbose', 'workers', 'max_workers',
     }
+    seen = set()
     for arg in unknown:
         key, sep, value = arg.partition('=')
-        if key not in allowed or not sep or not value.strip():
+        if key not in allowed or key in seen or not sep or not value.strip():
             print(f"Invalid argument: {arg}")
             return 1
+        seen.add(key)
     kwargs = parse_kwargs(unknown)
+    if 'pattern' in kwargs and not isinstance(kwargs['pattern'], str):
+        print("pattern must be a filename pattern")
+        return 1
     if args.pattern is not None:
         if not args.pattern or 'pattern' in kwargs:
             print("Supply exactly one nonempty pattern")

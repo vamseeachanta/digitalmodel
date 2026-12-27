@@ -494,6 +494,7 @@ class ComparativeAnalysisService:
                     'mean_difference': mean_diff,
                     'percent_difference': percent_diff,
                     'statistical_test': {
+                        'status': 'ok' if np.isfinite(p_value) else 'undefined',
                         'test_statistic': stat,
                         'p_value': p_value,
                         'is_significant': is_significant

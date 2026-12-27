@@ -52,11 +52,21 @@ def test_no_finite_evaluations(service):
 def test_standardized_response(service):
     # Orthogonal inputs with unit SD. Dividing by response SD cancels the scale.
     x, w = np.array([1, 1, 3, 3]), [1, 3, 1, 3]
+    cases = {str(i): {"x": a, "w": b} for i, (a, b) in enumerate(zip(x, w))}
+    ranges = {k: ParameterRange(k, 1, 3, 2) for k in ("x", "w")}
+    advice = []
     for factor in (10, .01):
-        frame = pd.DataFrame({"x": x, "w": w, "y": factor * x, "z": w})
+        responses = {k: pd.DataFrame({"y": [factor * v["x"]], "z": [v["w"]]})
+                     for k, v in cases.items()}
+        out = service.perform_parameter_sensitivity_analysis(
+            cases, responses, ranges, ["y", "z"], method="regression"
+        )
         for key, param in [("y", "x"), ("z", "w")]:
-            top = service._regression_sensitivity(frame, ["x", "w"], key)[0]
+            top = out["sensitivity_results"][key][0]
             assert top.parameter == param and top.sensitivity_index == pytest.approx(1)
+        advice.append(out["recommendations"])
+    assert advice[0] == advice[1]
+    assert "x, w" in advice[0][0]
 
 
 def _effect(service, base):

@@ -22,6 +22,7 @@ def test_benchmark_needs_evidence_of_equivalence():
         )
         row = out["benchmark_results"]["x"]
         assert row["percent_difference"] == (50 if len(a) == 1 else 0)
+        assert row["statistical_test"]["status"] == ("undefined" if len(a) == 1 else "ok")
         assert "inconclusive" in row["interpretation"].lower()
         assert out["overall_assessment"]["equivalent_metrics"] == 0
         assert out["overall_assessment"]["inconclusive_metrics"] == 1
@@ -73,7 +74,8 @@ def test_comparison_confidence(bad):
     samples = ([100, 101, 102], [150, 151, 152])
     with pytest.raises((TypeError, ValueError)):
         _compare(*samples, confidence=bad)
-    assert _compare(*samples)["pairwise_comparisons"][0].is_significant
+    pair = _compare(*samples)["pairwise_comparisons"][0]
+    assert pair.is_significant and pair.p_value == pytest.approx(4.2591e-7, rel=1e-4)
 
 
 @pytest.mark.parametrize("bad", [False, np.inf])
