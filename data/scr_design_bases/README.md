@@ -22,7 +22,8 @@ Source: Granherne Inc, *New Touch Down Zone (TDZ) Solutions for Steel Catenary
 Risers (SCRs)*, JIP summary report to the United States Minerals Management Service and
 PHMSA, Revision 0, March 2008, BSEE Technical Assessment Program file
 `494aa.pdf` (`sources.yml`). The Gulf of Mexico production riser also carries
-its 20 deg hang-off angle (Figure 4.1 caption, page 4-2) and its 10,000 psi
+a 20 deg hang-off angle for the configuration with a 100 m titanium segment
+(Figure 4.2, page 4-2) and its 10,000 psi
 internal pressure (section 4.2, page 4-1). The report gives neither for the
 other two rows, so they hold `null`.
 

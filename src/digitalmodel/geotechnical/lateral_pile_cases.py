@@ -696,6 +696,10 @@ def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float
         missing = [name for name in _WELCH_REESE_INPUTS if name not in layer]
         if missing:
             raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        # Even layers between nodes contribute to integrated strength and stress.
+        validate.positive("su_kpa", layer["su_kpa"])
+        validate.positive("eps50", layer["eps50"])
+        validate.non_negative("effective_unit_weight_kn_m3", layer["effective_unit_weight_kn_m3"])
     curves = []
     for depth in depths:
         layer = _layer_at(ordered, depth, method)

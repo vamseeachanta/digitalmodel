@@ -122,8 +122,9 @@ def edges_for_counts(
 
     The new counts are used as given; their cumulative fractions
     ``q_j = sum(n'_0..n'_j) / sum(n')`` locate the upper edges by the inverse
-    of :func:`cumulative_fraction`. Original bins with zero count are skipped,
-    so the last edge is the upper edge of the last non-zero original bin.
+    of :func:`cumulative_fraction`. A positive count ends at the first edge
+    reaching its fraction. Zero counts divide the empty interval at that
+    fraction equally and are refused if there is no such interval.
     """
     edges, counts = _histogram(edges, counts)
     new_counts = [float(n) for n in new_counts]
@@ -131,21 +132,29 @@ def edges_for_counts(
     if not new_counts or sum(new_counts) <= 0.0:
         raise ValueError("new_counts must hold at least one cycle")
     cum = _cumulative(counts)
-    total, new_total = cum[-1], sum(new_counts)
-    last = max(i for i, n in enumerate(counts) if n > 0.0)
+    fractions = [n / cum[-1] for n in cum]
+    requested = _cumulative(new_counts)
     result = [edges[0]]
-    running = 0.0
-    for n in new_counts:
-        running += n
-        target = total * running / new_total
-        if running >= new_total:
-            result.append(edges[last + 1])
-            continue
-        for i, ni in enumerate(counts):
-            if ni > 0.0 and cum[i] < target <= cum[i + 1]:
-                lo, hi = edges[i], edges[i + 1]
-                result.append(lo + (hi - lo) * (target - cum[i]) / ni)
-                break
+    for j, n in enumerate(new_counts, 1):
+        q = requested[j] / requested[-1]
+        i = bisect.bisect_left(fractions, q)
+        # Roundoff just above a plateau must not jump across an empty bin.
+        if i and q - fractions[i - 1] <= 2 * math.ulp(q):
+            i = bisect.bisect_left(fractions, fractions[i - 1])
+        if n == 0:
+            end = bisect.bisect_right(fractions, fractions[i]) - 1
+            if abs(q - fractions[i]) > 2 * math.ulp(q) or end == i:
+                raise ValueError("new_counts: zero count requires an empty interval")
+            remaining = bisect.bisect_right(requested, requested[j]) - j
+            edge = result[-1] + (edges[end] - result[-1]) / remaining
+        elif abs(q - fractions[i]) <= 2 * math.ulp(q):
+            edge = edges[i]
+        else:
+            ratio = (q - fractions[i - 1]) / (fractions[i] - fractions[i - 1])
+            edge = edges[i - 1] + ratio * (edges[i] - edges[i - 1])
+        if edge <= result[-1]:
+            raise ValueError("new_counts cannot produce strictly ascending edges")
+        result.append(edge)
     return result
 
 
@@ -178,6 +187,8 @@ def histogram_damage(
     nothing.
     """
     edges, counts = _histogram(edges, counts)
+    if edges[0] < 0:
+        raise ValueError("stress range edges must be nonnegative")
     require_inputs(k=(k, "nonnegative"), scf=(scf, "positive"),
                    thickness_factor=(thickness_factor, "positive"),
                    damage_factor=(damage_factor, "positive"))
@@ -213,7 +224,7 @@ def fit_representative_factor(
     and ``k = 1``. For a damage-preserving re-bin, pass the damage of the
     original histogram at its ``k0`` as the target.
     """
-    require_inputs(target_damage=(target_damage, "positive"), tol=(tol, "positive"))
+    require_inputs(target_damage=(target_damage, "nonnegative"), tol=(tol, "positive"))
 
     def damage(k: float) -> float:
         return histogram_damage(edges, counts, k, curve, scf, thickness_factor, damage_factor)
@@ -224,6 +235,8 @@ def fit_representative_factor(
             f"target_damage {target_damage} is outside the damage range "
             f"[{d_lo}, {d_hi}] for k in [0, 1]"
         )
+    if target_damage == d_lo:
+        return 0.0
     lo, hi = 0.0, 1.0
     while hi - lo > tol:
         mid = 0.5 * (lo + hi)

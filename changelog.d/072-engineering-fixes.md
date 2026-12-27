@@ -1,0 +1,1 @@
+- Preserve mirrored environmental cases and empty fatigue bins, reject invalid load, stress and soil inputs, accept attainable zero damage, and correct the riser and pile references.

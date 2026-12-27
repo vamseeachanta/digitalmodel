@@ -139,3 +139,38 @@ def test_new_edges_must_start_at_original_lower_edge():
 def test_k_outside_unit_interval_raises():
     with pytest.raises(ValueError, match="k"):
         histogram_damage(EDGES, COUNTS, 1.5, CURVE_D_CP)
+
+
+def test_fractional_counts_keep_left_edge_of_empty_interval():
+    n = 100002.2
+    counts = [n, n]
+    for requested in ([1, 1], counts):
+        edges = edges_for_counts([0, 10, 90, 100], [n, 0, n], requested)
+        assert edges == [0, 10, 100]
+        # Curve D at 5 and 55 MPa, both below the knee.
+        expected = n * (5**5 + 55**5) / 10**15.606
+        assert histogram_damage(edges, counts, 0.5, CURVE_D_CP) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("counts", [[0, 1, 1], [1, 0, 1], [1, 1, 0]])
+def test_zero_count_uses_empty_interval(counts):
+    edges = [0, 10, 20, 30]
+    assert edges_for_counts(edges, counts, counts) == edges
+    with pytest.raises(ValueError, match="new_counts"):
+        edges_for_counts(edges, [1, 1, 1], counts)
+
+
+def test_consecutive_zero_counts_share_the_empty_interval():
+    assert edges_for_counts([0, 10, 90, 100], [1, 0, 1], [1, 0, 0, 1]) == [0, 10, 50, 90, 100]
+
+
+def test_negative_stress_is_invalid_only_for_damage():
+    assert cumulative_fraction(-50, [-100, 0], [1e6]) == 0.5
+    with pytest.raises(ValueError, match="stress"):
+        histogram_damage([-100, 0], [1e6], 0.5, CURVE_D_CP)
+
+
+def test_zero_damage_endpoint():
+    assert fit_representative_factor([0, 100], [1e6], 0, CURVE_D_CP) == 0
+    with pytest.raises(ValueError, match="outside"):
+        fit_representative_factor([10, 100], [1e6], 0, CURVE_D_CP)

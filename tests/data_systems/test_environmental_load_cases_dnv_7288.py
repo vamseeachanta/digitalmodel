@@ -134,3 +134,65 @@ def test_dnv_citations_carry_edition_and_page_locators():
     b507 = citations["dnv-os-e301-2010-ch2-sec1-b507"]
     assert (a205["revision"], a205["page"]) == ("October 2010", "18")
     assert (b507["revision"], b507["page"]) == ("October 2010", "26-27")
+
+
+def _cases(rules, cited):
+    return elc.generate_cases(
+        rules=rules, rule_id="permanent-mooring-uls", return_period_years=100,
+        events=EVENTS, headings=[90.0], alignments=cited["alignments"],
+        basis_id="synthetic", alignment_rules=cited)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("alignments", {"wind_deg": 30, "current_deg": 40}),
+    ("wave_relative_to_bow_deg", 15),
+    ("wave_relative_to_bow_deg", None),
+    ("wave_relative_to_bow_deg", float("nan")),
+    ("bases", "edited"),
+])
+def test_edited_alignment_cannot_certify_itself(field, value):
+    rules = elc.load_rules()
+    cited = elc.cited_alignments(rules)
+    cited[field]["dnv-os-e301-b507-non-collinear"] = value
+    with pytest.raises(ValueError, match="alignment"):
+        _cases(rules, cited)
+
+
+def test_mirrored_bows_have_distinct_files(tmp_path):
+    rules = elc.load_rules()
+    cases = [case for side in (1, -1)
+             for case in _cases(rules, elc.cited_alignments(rules, side=side))]
+    paths = elc.write_case_specs(cases, tmp_path)
+    assert len(set(paths)) == len(cases) == 12
+    assert {case["provenance"]["wave_relative_to_bow_deg"] for case in cases} == {0, 15, 345}
+
+
+def test_case_writer_preserves_existing_file(tmp_path):
+    rules = elc.load_rules()
+    case = _cases(rules, elc.cited_alignments(rules))[0]
+    path = tmp_path / f"{case['case_id']}.yml"
+    path.write_text("original", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        elc.write_case_specs([case], tmp_path)
+    assert path.read_text(encoding="utf-8") == "original"
+
+
+@pytest.mark.parametrize("table", ["alignment_rules", "associated_return_period_rules"])
+def test_synthetic_rows_cannot_supply_cited_values(table, tmp_path):
+    root = tmp_path / "rules"
+    shutil.copytree(DIRECTORY, root)
+    path = root / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    row = data[table][-1]
+    row["status"] = "synthetic"
+    if table == "alignment_rules":
+        row["current_relative_to_wave_deg"] = 10
+    else:
+        row["return_periods_years"] = {"wave": 10, "wind": 10, "current": 1}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    rules = elc.load_rules(root)
+    with pytest.raises(ValueError, match="synthetic"):
+        if table == "alignment_rules":
+            elc.cited_alignments(rules)
+        else:
+            elc.combination_return_periods(rules, row["id"])
