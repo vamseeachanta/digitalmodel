@@ -196,6 +196,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-rottnest-island-02-waverider-fv01-2005-2010:
+    title: "Waverider buoys measurements at Rottnest Island 02 (deployment RDW47), delayed-mode FV01 files 2004-12-31 to 2010-12-31"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/Waverider_Buoys/DELAYED/Rottnest_Island_02/RDW47/"
+    catalogue_number: "DOT-WA_W_20041231T164500Z_RDW47_WAVERIDER_FV01_END-20051231T153700Z.nc to DOT-WA_W_20091231T161000Z_RDW47_WAVERIDER_FV01_END-20101231T153800Z.nc"
+    revision: "FV01 files as fetched 27 Dec 2026"
+    date: "2026-12-27"
+    page: "variables SWSSH and WWSSH (swell and wind-wave significant height, m), SWPD and WWPD (swell and wind-wave from direction at variance spectral density maximum, degree, reference_datum magnetic north, positive clockwise); the files carry no quality-flag variable; hourly extract in data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_components_hourly.csv built by scripts/data/dotwa_waverider_components_hourly.py with --start 2005-01-01T00:00:00Z --end 2010-12-31T15:00:00Z; file sha256 (with the file start time): 5d71e2197acd5467d927e954f463d048daa335f1f16052b91beb48719e3bb57e 20041231T164500Z; c2729ef2dc2517aaa4d176700a4d917a5d4afb4cf5bb0dc18f3c62ff53405d4e 20051231T160700Z; d6e7848aca5eb618f08c74a8530894c7787aa89af3eab4b84d78b779f6c87456 20061231T160400Z; 3d9f080425e64454b78b89d8bdf5ad3b8afc99e2c807d9d7a7720735f92219f7 20071231T161000Z; e833efdf60ff7abbacfe196a2431ca31216223bcbe9f78fedfffbb3bdbc5e316 20081231T160700Z; 81129895c1446af2ffbdcec5aabeae3093291181b115aaa64b7a23e94c264522 20091231T161000Z"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
   dotwa-cape-naturaliste-02-2011-2020:
     title: "Wave buoys measurements at Cape Naturaliste 02, delayed-mode wave parameters, files 2010-12-31 to 2020-12-31"
     publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
