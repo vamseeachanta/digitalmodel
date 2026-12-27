@@ -165,7 +165,8 @@ each WBE/mode pair has one event ID even when used on several connections.
 Assigning independent IDs to repeated appearances of the same physical failure
 would understate shared-event probability. Topology completeness and omitted
 failure modes require external review.</p>
-<pre>PFDavg = lambda_DU [1/h] * proof_test_interval [h] / 2
+<pre>x = lambda_DU [1/h] * proof_test_interval [h]
+PFDavg = 1 - (1 - exp(-x)) / x for x > 0, or 0 at x = 0
 P(path) = product of distinct event probabilities on that path
 P(sink | source demand) = Boolean union of minimal event sets
 ranking score = P(sink | source demand) * supplied consequence weight</pre>
@@ -181,8 +182,7 @@ AC, the result is qA*(qB+qC-qB*qC), rather than a sum of path probabilities.
 Each minimal set retains one representative geometric route and its own PFD.
 Traversal and graph limits raise an error rather than return a partial ranking.</p>
 <p>Known failed elements use <code>known_failed=True</code> and probability 1.
-Their rate band and proof-test interval are retained as input metadata but are
-not evaluated; an observation of failure supersedes the rate approximation.
+Their observed state supersedes rate estimates. The ranking omits unused rate citations.
 Unknown data must not be entered as zero. Distinct event IDs require an explicit
 <code>independence_basis</code>. Repeated IDs remain shared. Distinct events
 with the same declared common-cause group are rejected; a specified common
