@@ -66,21 +66,32 @@ def fit_weibull_moments(speeds) -> Weibull:
 
 
 def fit_weibull_mle(speeds) -> Weibull:
-    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped."""
+    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped.
+
+    Accepts what :func:`_clean` accepts. The shape equation has one root on
+    k > 0 (it rises with k there); a Newton step that would reach k <= 0 is
+    halved until k stays positive, so a wide record cannot settle on the
+    negative root (#9094). Powers are taken of ``u / max(u)``, which leaves
+    the ratios s1/s0 and s2/s0 unchanged and keeps ``u**k`` finite.
+    """
     u = _clean(speeds)
     u = u[u > 0.0]
-    lnu = np.log(u)
     k = fit_weibull_moments(u).k
+    u_max = u.max()
+    x = u / u_max
+    lnu = np.log(u)
     for _ in range(100):
-        uk = u**k
-        s0, s1, s2 = uk.sum(), (uk * lnu).sum(), (uk * lnu**2).sum()
+        xk = x**k
+        s0, s1, s2 = xk.sum(), (xk * lnu).sum(), (xk * lnu**2).sum()
         g = s1 / s0 - 1.0 / k - lnu.mean()
         dg = (s2 * s0 - s1**2) / s0**2 + 1.0 / k**2
         step = g / dg
+        while k - step <= 0.0:
+            step *= 0.5
         k -= step
         if abs(step) < 1e-10:
             break
-    A = ((u**k).mean()) ** (1.0 / k)
+    A = u_max * ((x**k).mean()) ** (1.0 / k)
     return Weibull(k=k, A=A)
 
 
