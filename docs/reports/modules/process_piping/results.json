@@ -40,6 +40,39 @@
     ],
     "thinnest_nominal_thickness_m": 0.008296593730602
   },
+  "ballast_rate": {
+    "basis": "constant flow per pump; no pump curve, tank venting or head change",
+    "list_and_trim": {
+      "gap": "list_trim (hydrostatics, tanks, fill_fractions) not supplied",
+      "status": "not established"
+    },
+    "number_of_pumps": 2,
+    "pump_flow_m3_h": 200.0,
+    "suction": {
+      "margin_m": 7.165742089808,
+      "margin_ratio": 3.388580696603,
+      "npsha_m": 10.16574208981,
+      "npshr_m": 3.0,
+      "required_margin": "not established",
+      "suction_loss_m": 1.21555672522,
+      "suction_velocity_m_s": 1.768388256577
+    },
+    "time_h": 3.0,
+    "tool": "ballast_time",
+    "volume_m3": 1200.0
+  },
+  "ballast_target": {
+    "basis": "constant flow per pump; no pump curve, tank venting or head change",
+    "list_and_trim": {
+      "gap": "list_trim (hydrostatics, tanks, fill_fractions) not supplied",
+      "status": "not established"
+    },
+    "number_of_pumps": 2,
+    "pump_flow_m3_h": 150.0,
+    "time_h": 4.0,
+    "tool": "ballast_time",
+    "volume_m3": 1200.0
+  },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
     "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
@@ -297,6 +330,33 @@
       ]
     }
   },
+  "floater_line": {
+    "elevation_change_m": 4.0,
+    "friction_factor": 0.01649514120224,
+    "friction_head_m": 0.6575073612173,
+    "head_loss_m": 1.21555672522,
+    "minor_head_m": 0.5580493640027,
+    "pressure_drop_kpa": 12.21855284336,
+    "references": [
+      "Darcy-Weisbach with Colebrook-White friction factor (process_piping.hydraulics)",
+      "Swamee and Jain (1976), J. Hydraulics Div. 102(5), 657-664, doi:10.1061/JYCEAJ.0004542",
+      "Laminar f = 64/Re (Hagen-Poiseuille)"
+    ],
+    "regime": "turbulent",
+    "reynolds": 297208.110349,
+    "swamee_jain_friction_factor": 0.01656221914705,
+    "swamee_jain_spread_percent": 0.4066527469707,
+    "tool": "line_pressure_drop",
+    "total_head_m": 5.21555672522,
+    "total_pressure_drop_kpa": 52.42581784336,
+    "velocity_check": {
+      "limit_m_s": 3.0,
+      "status": "within",
+      "utilisation": 0.5894627521922
+    },
+    "velocity_m_s": 1.768388256577,
+    "warnings": []
+  },
   "inputs": {
     "b31_1": {
       "allowable_stress_pa": 130000000.0,
@@ -326,6 +386,28 @@
       "pressure_pa": 10000000.0,
       "smts_pa": 455000000.0,
       "smys_pa": 358000000.0
+    },
+    "ballast_rate": {
+      "density_kg_m3": 1025.0,
+      "npshr_m": 3.0,
+      "number_of_pumps": 2,
+      "pump_flow_m3_h": 200.0,
+      "suction_line": {
+        "inner_diameter_m": 0.2,
+        "kinematic_viscosity_m2_s": 1.19e-06,
+        "length_m": 50.0,
+        "minor_loss_k": 3.5,
+        "roughness_m": 4.6e-05
+      },
+      "surface_height_m": 1.5,
+      "surface_pressure_pa_abs": 101325.0,
+      "vapour_pressure_pa_abs": 2000.0,
+      "volume_m3": 1200.0
+    },
+    "ballast_target": {
+      "number_of_pumps": 2,
+      "target_time_h": 4.0,
+      "volume_m3": 1200.0
     },
     "bolt_up": {
       "bolt_area_m2": 0.0001,
@@ -450,6 +532,17 @@
       "mill_tolerance_fraction": 0.125,
       "outside_diameter_mm": 168.3,
       "wall_thickness_mm": 7.11
+    },
+    "floater_line": {
+      "density_kg_m3": 1025.0,
+      "elevation_change_m": 4.0,
+      "flow_m3_h": 200.0,
+      "inner_diameter_m": 0.2,
+      "kinematic_viscosity_m2_s": 1.19e-06,
+      "length_m": 50.0,
+      "minor_loss_k": 3.5,
+      "roughness_m": 4.6e-05,
+      "velocity_limit_m_s": 3.0
     },
     "gas_flows_m3_s": {
       "gas_isothermal": 0.1,

@@ -19,6 +19,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import positive
+
 from .assessment.ffs_coordinator import FFSComponent, assess_component
 from .corroded_pipe import SMYS_PSI
 
@@ -38,10 +40,14 @@ def diagnose_case(*, od_in: float, nominal_wall_in: float,
     for deep loss. The shallow-loss segmentation discrepancy remains visible.
     Width is physically encoded in coordinates but not assessed by the engine.
     """
-    values = (od_in, nominal_wall_in, axial_length_in, width_fraction,
-              remaining_fraction)
-    if not all(math.isfinite(value) and value > 0 for value in values):
-        raise ValueError('Inputs must be finite and positive')
+    try:
+        od_in = positive('od_in', od_in)
+        nominal_wall_in = positive('nominal_wall_in', nominal_wall_in)
+        axial_length_in = positive('axial_length_in', axial_length_in)
+        width_fraction = positive('width_fraction', width_fraction)
+        remaining_fraction = positive('remaining_fraction', remaining_fraction)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if 2 * nominal_wall_in >= od_in or width_fraction > 1 or remaining_fraction > 1:
         raise ValueError('Invalid pipe geometry or fraction')
     smys = SMYS_PSI['X52']
@@ -162,16 +168,29 @@ def run_preliminary_pressure_study() -> dict:
 
 def plot_preliminary_pressure_study(result: dict, output: Path) -> None:
     """Static scientific plot, with censoring gaps and explicit limited scope."""
-    if any(row['status'] not in {'PRELIMINARY_THRESHOLD', 'LOWER_BOUND_CENSORED'}
-           for row in result['cases']):
+    cases = result.get('cases') if isinstance(result, dict) else None
+    if not isinstance(cases, (list, tuple)) or not all(isinstance(row, dict) for row in cases):
+        raise ValueError('Expected pressure study cases')
+    if any(row.get('status') not in {'PRELIMINARY_THRESHOLD', 'LOWER_BOUND_CENSORED'}
+           for row in cases):
         raise ValueError('Plot supports threshold/censored cells only; inspect other dispositions in JSON')
+    methods = ('b31g', 'modified_b31g', 'rstreng')
+    expected = {(od, wall, method, length) for od, wall in GEOMETRIES
+                for method in methods for length in LENGTHS}
+    try:
+        actual = {(row['inputs']['od_in'], row['inputs']['nominal_wall_in'],
+                   row['method'], row['inputs']['axial_length_in']) for row in cases}
+    except (KeyError, TypeError) as exc:
+        raise ValueError('Invalid pressure study cases') from exc
+    if actual != expected or len(cases) != len(expected):
+        raise ValueError('Plot requires complete pressure study cases')
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     fig, axes = plt.subplots(2, 2, figsize=(12, 8), sharex=True)
     for ax, (diameter, wall) in zip(axes.flat, GEOMETRIES):
-        for method in ('b31g', 'modified_b31g', 'rstreng'):
-            rows = [row for row in result['cases']
+        for method in methods:
+            rows = [row for row in cases
                     if row['inputs']['od_in'] == diameter and row['method'] == method]
             line, = ax.plot([r['inputs']['axial_length_in'] for r in rows],
                     [r['preliminary_remaining_wall_in']
