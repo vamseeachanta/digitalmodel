@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="63d50dde256acb6c43b65b9f639a3bc88590d164",
+    reviewed_revision="b6c152bebf28a6da149eb8b3af992c510e11306a",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -68,6 +68,8 @@ SPEC = kit.ReportSpec(
               "Binds the #6365 change to SNcurve.cycles_to_failure: a negative, infinite or boolean range, "
               "or one whose cycle count overflows, now raises ValueError; before, a negative range returned "
               "infinite life. A zero range still returns infinite life and NaN is still refused. "
+              "Rebinds the reviewed source revision to b6c152be, the #6365 branch commit that holds every "
+              "bound source byte; a rebind to the squash commit follows the merge. "
               "No reported value changes. F2 stays open."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"

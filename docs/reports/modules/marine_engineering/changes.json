@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "Binds the #6365 change to SNcurve.cycles_to_failure: a negative, infinite or boolean range, or one whose cycle count overflows, now raises ValueError; before, a negative range returned infinite life. A zero range still returns infinite life and NaN is still refused. No reported value changes. F2 stays open.",
+    "change": "Binds the #6365 change to SNcurve.cycles_to_failure: a negative, infinite or boolean range, or one whose cycle count overflows, now raises ValueError; before, a negative range returned infinite life. A zero range still returns infinite life and NaN is still refused. Rebinds the reviewed source revision to b6c152be, the #6365 branch commit that holds every bound source byte; a rebind to the squash commit follows the merge. No reported value changes. F2 stays open.",
     "date": "2026-12-27",
     "revision": "H"
   }
