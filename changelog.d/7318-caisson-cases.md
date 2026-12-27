@@ -1,0 +1,1 @@
+- Generate solver-neutral plain-skirt suction caisson installation cases from the generic clay profile, with an 18-case example that flags excess pressure and plug contact (#7318).
