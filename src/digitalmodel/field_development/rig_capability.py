@@ -313,7 +313,14 @@ def score_rig(
 
 
 def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
-    """Run stages 1-4 and return a JSON-able summary."""
+    """Run stages 1-4 and return a JSON-able summary.
+
+    Each ``ranked_rigs`` entry holds ``qualified``, ``rank`` (1 = best fit among
+    the qualified rigs, ``None`` if disqualified), ``fit_score`` in [0, 1] (the
+    weighted mean of the unrounded dimension scores, rounded to 4 decimals),
+    ``dimension_scores`` (the five scores in [0, 1], each rounded to 4 decimals;
+    empty if disqualified), ``fail_reasons`` and ``source``.
+    """
     req = derive_required_capability(cfg_params)
     weights = {**DEFAULT_SCORING_WEIGHTS, **(cfg_params.get("scoring_weights") or {})}
     # #7104 F3: a NaN, infinite or negative weight gave a NaN or unbounded fit score.
