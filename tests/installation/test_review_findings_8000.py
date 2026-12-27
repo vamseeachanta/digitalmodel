@@ -54,3 +54,76 @@ def test_valid_depth_and_hs_are_unchanged():
     assert out["static_tension_kn"] == pytest.approx(60.0, abs=1e-9)
     shallow = jc.calc_phase_4_lowering(JUMPER, COMMON, VESSEL, 0.0, 1.0, config=CONFIG)
     assert shallow["static_tension_kn"] == pytest.approx(10.0, abs=1e-9)
+
+
+@pytest.fixture
+def sweep_settings():
+    from pathlib import Path
+    import yaml
+
+    path = Path("src/digitalmodel/base_configs/modules/jumper_installation/jumper_installation.yml")
+    settings = yaml.safe_load(path.read_text())["jumper_installation"]
+    settings["constants"]["daf_liftoff"] = 1.5
+    settings["vessels"]["selected"] = ["V"]
+    settings["jumpers"]["lengths_m"] = [40]
+    settings["sweep"] = {"depths_m": [1000], "hs_m": [2]}
+    return settings
+
+
+PIPE = dict(COMMON, od_m=.2, i_steel_m4=.00005, youngs_modulus_pa=200e9, smys_pa=350e6,
+            weight_per_meter={"air_n_per_m": 980.665, "submerged_n_per_m": 700})
+SPAN = dict(id="A", name="A", length_m=40, configuration={"horizontal_span_m": 30})
+SHIP = dict(VESSEL, name="V", id="V", crane_main={"swl_max_te": 13.5, "main_wire_mbl_te": 25})
+
+
+def test_sweep_rigging():
+    result = jc.calc_phase_4_lowering(SPAN, PIPE, SHIP, 3000, 2)
+    # Submerged steel mass = 5000 (1 - 1025/7850) kg.
+    assert result["max_tension_te"] == pytest.approx(23.15, abs=.01)
+    assert result["utilisation"] > 1
+
+
+def test_sweep_duplicate_selection(sweep_settings):
+    from digitalmodel.installation.jumper_installation.workflow import _workflow_config
+
+    other = dict(SPAN, id="B", configuration={"horizontal_span_m": 20})
+    with pytest.raises(ValueError, match="ambiguous"):
+        jc.run_parametric_sweep([SHIP], PIPE, [SPAN, other], _workflow_config(sweep_settings))
+
+
+def test_sweep_unrounded_summary(sweep_settings, tmp_path):
+    from digitalmodel.installation.jumper_installation import workflow
+
+    sweep_settings["constants"]["rigging_mass_kg"] = 5000.3
+    config = workflow._workflow_config(sweep_settings)
+    results, _ = jc.run_parametric_sweep([SHIP], PIPE, [SPAN], config)
+    summary = workflow._summary(results, [workflow._case_row(results[0])], tmp_path, tmp_path, config)
+    assert summary["max_utilisation"] == pytest.approx(9000.3 * 1.5 / 13500)
+    assert summary["screening_status"] == "fail"
+
+
+@pytest.mark.parametrize("section,key,value", [
+    ("constants", "wire_allowable_factor", 1.5),
+    ("constants", "daf_splash", 0),
+    ("lift_span_model", "lift_span_m", True),
+    ("tiein_span_model", "include_self_weight", "false"),
+])
+def test_sweep_config(sweep_settings, section, key, value):
+    from digitalmodel.installation.jumper_installation.workflow import _workflow_config
+
+    sweep_settings[section][key] = value
+    with pytest.raises(ValueError):
+        _workflow_config(sweep_settings)
+
+
+@pytest.mark.parametrize("swl", [-10, 0])
+def test_sweep_invalid_capacity(sweep_settings, swl):
+    from digitalmodel.installation.jumper_installation import workflow
+
+    config = workflow._workflow_config(sweep_settings)
+    vessel = dict(SHIP, crane_main=dict(SHIP["crane_main"], swl_max_te=swl))
+    with pytest.raises(ValueError, match="SWL"):
+        jc.calc_phase_1_liftoff(SPAN, PIPE, vessel, config)
+    results, _ = jc.run_parametric_sweep([vessel], PIPE, [SPAN], config)
+    with pytest.raises(ValueError, match="SWL"):
+        workflow._case_row(results[0])

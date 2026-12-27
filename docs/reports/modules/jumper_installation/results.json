@@ -6,14 +6,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0225,
-        "splash_zone": 0.0527,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.027590788965623773,
+        "splash_zone": 0.05272913926454415,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -25,7 +25,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -37,16 +37,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 3.82,
+          "max_tension_te": 4.69,
           "phase": "lowering",
-          "static_tension_kn": 35.0,
+          "static_tension_kn": 43.53,
           "status": "PASS",
-          "utilisation": 0.0225,
+          "utilisation": 0.027590788965623773,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -57,7 +57,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 9.97,
           "status": "PASS",
-          "utilisation": 0.0527,
+          "utilisation": 0.05272913926454415,
           "v_rel_ms": 1.611,
           "v_wave_ms": 1.111
         },
@@ -70,7 +70,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 5.66,
@@ -84,14 +84,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0375,
-        "splash_zone": 0.0527,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.042586615627063895,
+        "splash_zone": 0.05272913926454415,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -103,7 +103,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -115,16 +115,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 6.37,
+          "max_tension_te": 7.24,
           "phase": "lowering",
-          "static_tension_kn": 60.0,
+          "static_tension_kn": 68.53,
           "status": "PASS",
-          "utilisation": 0.0375,
+          "utilisation": 0.042586615627063895,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -135,7 +135,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 9.97,
           "status": "PASS",
-          "utilisation": 0.0527,
+          "utilisation": 0.05272913926454415,
           "v_rel_ms": 1.611,
           "v_wave_ms": 1.111
         },
@@ -148,7 +148,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 5.66,
@@ -162,14 +162,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0525,
-        "splash_zone": 0.0527,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.05758244228850402,
+        "splash_zone": 0.05272913926454415,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -181,7 +181,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -193,16 +193,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 8.92,
+          "max_tension_te": 9.79,
           "phase": "lowering",
-          "static_tension_kn": 85.0,
+          "static_tension_kn": 93.53,
           "status": "PASS",
-          "utilisation": 0.0525,
+          "utilisation": 0.05758244228850402,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -213,7 +213,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 9.97,
           "status": "PASS",
-          "utilisation": 0.0527,
+          "utilisation": 0.05272913926454415,
           "v_rel_ms": 1.611,
           "v_wave_ms": 1.111
         },
@@ -226,7 +226,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 5.66,
@@ -240,14 +240,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0675,
-        "splash_zone": 0.0527,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.07257826894994415,
+        "splash_zone": 0.05272913926454415,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -259,7 +259,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -271,16 +271,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 11.47,
+          "max_tension_te": 12.34,
           "phase": "lowering",
-          "static_tension_kn": 110.0,
+          "static_tension_kn": 118.53,
           "status": "PASS",
-          "utilisation": 0.0675,
+          "utilisation": 0.07257826894994415,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -291,7 +291,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 9.97,
           "status": "PASS",
-          "utilisation": 0.0527,
+          "utilisation": 0.05272913926454415,
           "v_rel_ms": 1.611,
           "v_wave_ms": 1.111
         },
@@ -304,7 +304,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 5.66,
@@ -313,19 +313,19 @@
       "water_depth_m": 2000.0
     },
     {
-      "governing_phase": "in_air_bending",
+      "governing_phase": "lowering",
       "hs_m": 2.0,
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08757409561138427,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0825,
-        "splash_zone": 0.0527,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.08757409561138427,
+        "splash_zone": 0.05272913926454415,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -337,7 +337,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -349,16 +349,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 14.02,
+          "max_tension_te": 14.89,
           "phase": "lowering",
-          "static_tension_kn": 135.0,
+          "static_tension_kn": 143.53,
           "status": "PASS",
-          "utilisation": 0.0825,
+          "utilisation": 0.08757409561138427,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -369,7 +369,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 9.97,
           "status": "PASS",
-          "utilisation": 0.0527,
+          "utilisation": 0.05272913926454415,
           "v_rel_ms": 1.611,
           "v_wave_ms": 1.111
         },
@@ -382,7 +382,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 5.66,
@@ -396,14 +396,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0975,
+      "max_utilisation": 0.1025699222728244,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0975,
-        "splash_zone": 0.0527,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.1025699222728244,
+        "splash_zone": 0.05272913926454415,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -415,7 +415,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -427,16 +427,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 16.57,
+          "max_tension_te": 17.44,
           "phase": "lowering",
-          "static_tension_kn": 160.0,
+          "static_tension_kn": 168.53,
           "status": "PASS",
-          "utilisation": 0.0975,
+          "utilisation": 0.1025699222728244,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -447,7 +447,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 9.97,
           "status": "PASS",
-          "utilisation": 0.0527,
+          "utilisation": 0.05272913926454415,
           "v_rel_ms": 1.611,
           "v_wave_ms": 1.111
         },
@@ -460,7 +460,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 5.66,
@@ -476,14 +476,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0375,
-        "splash_zone": 0.0479,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.042586615627063895,
+        "splash_zone": 0.04792839697139947,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -495,7 +495,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -507,16 +507,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 6.37,
+          "max_tension_te": 7.24,
           "phase": "lowering",
-          "static_tension_kn": 60.0,
+          "static_tension_kn": 68.53,
           "status": "PASS",
-          "utilisation": 0.0375,
+          "utilisation": 0.042586615627063895,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -527,7 +527,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 6.35,
           "status": "PASS",
-          "utilisation": 0.0479,
+          "utilisation": 0.04792839697139947,
           "v_rel_ms": 1.285,
           "v_wave_ms": 0.785
         },
@@ -540,7 +540,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 4.0,
@@ -554,14 +554,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0375,
-        "splash_zone": 0.0504,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.042586615627063895,
+        "splash_zone": 0.05039935422829285,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -573,7 +573,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -585,16 +585,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 6.37,
+          "max_tension_te": 7.24,
           "phase": "lowering",
-          "static_tension_kn": 60.0,
+          "static_tension_kn": 68.53,
           "status": "PASS",
-          "utilisation": 0.0375,
+          "utilisation": 0.042586615627063895,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -605,7 +605,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 8.21,
           "status": "PASS",
-          "utilisation": 0.0504,
+          "utilisation": 0.05039935422829285,
           "v_rel_ms": 1.462,
           "v_wave_ms": 0.962
         },
@@ -618,7 +618,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 4.9,
@@ -632,14 +632,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0375,
-        "splash_zone": 0.0527,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.042586615627063895,
+        "splash_zone": 0.05272913926454415,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -651,7 +651,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -663,16 +663,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 6.37,
+          "max_tension_te": 7.24,
           "phase": "lowering",
-          "static_tension_kn": 60.0,
+          "static_tension_kn": 68.53,
           "status": "PASS",
-          "utilisation": 0.0375,
+          "utilisation": 0.042586615627063895,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -683,7 +683,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 9.97,
           "status": "PASS",
-          "utilisation": 0.0527,
+          "utilisation": 0.05272913926454415,
           "v_rel_ms": 1.611,
           "v_wave_ms": 1.111
         },
@@ -696,7 +696,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 5.66,
@@ -710,14 +710,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0375,
-        "splash_zone": 0.055,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.042586615627063895,
+        "splash_zone": 0.054968707472132,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -729,7 +729,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -741,16 +741,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 6.37,
+          "max_tension_te": 7.24,
           "phase": "lowering",
-          "static_tension_kn": 60.0,
+          "static_tension_kn": 68.53,
           "status": "PASS",
-          "utilisation": 0.0375,
+          "utilisation": 0.042586615627063895,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -761,7 +761,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 11.66,
           "status": "PASS",
-          "utilisation": 0.055,
+          "utilisation": 0.054968707472132,
           "v_rel_ms": 1.742,
           "v_wave_ms": 1.242
         },
@@ -774,7 +774,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 6.32,
@@ -788,14 +788,14 @@
       "jumper_id": "SYN-J20",
       "jumper_name": "Synthetic 20 m jumper",
       "length_m": 20.0,
-      "max_utilisation": 0.0872,
+      "max_utilisation": 0.08717022222222222,
       "overall_status": "GO",
       "phase_utilisations": {
-        "in_air_bending": 0.0872,
-        "lift_off": 0.036,
-        "lowering": 0.0375,
-        "splash_zone": 0.0571,
-        "tie_in": 0.0004
+        "in_air_bending": 0.08717022222222222,
+        "lift_off": 0.036000000000000004,
+        "lowering": 0.042586615627063895,
+        "splash_zone": 0.05714419187827739,
+        "tie_in": 0.00040321433600000017
       },
       "phases": {
         "in_air_bending": {
@@ -807,7 +807,7 @@
           "lift_span_m": 8.0,
           "phase": "in_air_bending",
           "status": "PASS",
-          "utilisation": 0.0872,
+          "utilisation": 0.08717022222222222,
           "w_eff_n_per_m": 1176.8,
           "weight_per_m_n": 980.66
         },
@@ -819,16 +819,16 @@
           "mass_total_kg": 3000.0,
           "phase": "lift_off",
           "status": "PASS",
-          "utilisation": 0.036
+          "utilisation": 0.036000000000000004
         },
         "lowering": {
           "allowable_te": 170.0,
           "dynamic_load_kn": 2.47,
-          "max_tension_te": 6.37,
+          "max_tension_te": 7.24,
           "phase": "lowering",
-          "static_tension_kn": 60.0,
+          "static_tension_kn": 68.53,
           "status": "PASS",
-          "utilisation": 0.0375,
+          "utilisation": 0.042586615627063895,
           "wire_mbl_te": 200.0
         },
         "splash_zone": {
@@ -839,7 +839,7 @@
           "phase": "splash_zone",
           "slamming_force_kn": 13.3,
           "status": "PASS",
-          "utilisation": 0.0571,
+          "utilisation": 0.05714419187827739,
           "v_rel_ms": 1.86,
           "v_wave_ms": 1.36
         },
@@ -852,7 +852,7 @@
           "status": "PASS",
           "tiein_span_m": 4.48,
           "tolerance_mm": 50.0,
-          "utilisation": 0.0004
+          "utilisation": 0.00040321433600000017
         }
       },
       "tp_s": 6.93,
@@ -950,14 +950,14 @@
     "jumper_id": "SYN-J20",
     "jumper_name": "Synthetic 20 m jumper",
     "length_m": 20.0,
-    "max_utilisation": 0.0872,
+    "max_utilisation": 0.08717022222222222,
     "overall_status": "GO",
     "phase_utilisations": {
-      "in_air_bending": 0.0872,
-      "lift_off": 0.036,
-      "lowering": 0.0375,
-      "splash_zone": 0.0527,
-      "tie_in": 0.0004
+      "in_air_bending": 0.08717022222222222,
+      "lift_off": 0.036000000000000004,
+      "lowering": 0.042586615627063895,
+      "splash_zone": 0.05272913926454415,
+      "tie_in": 0.00040321433600000017
     },
     "phases": {
       "in_air_bending": {
@@ -969,7 +969,7 @@
         "lift_span_m": 8.0,
         "phase": "in_air_bending",
         "status": "PASS",
-        "utilisation": 0.0872,
+        "utilisation": 0.08717022222222222,
         "w_eff_n_per_m": 1176.8,
         "weight_per_m_n": 980.66
       },
@@ -981,16 +981,16 @@
         "mass_total_kg": 3000.0,
         "phase": "lift_off",
         "status": "PASS",
-        "utilisation": 0.036
+        "utilisation": 0.036000000000000004
       },
       "lowering": {
         "allowable_te": 170.0,
         "dynamic_load_kn": 2.47,
-        "max_tension_te": 6.37,
+        "max_tension_te": 7.24,
         "phase": "lowering",
-        "static_tension_kn": 60.0,
+        "static_tension_kn": 68.53,
         "status": "PASS",
-        "utilisation": 0.0375,
+        "utilisation": 0.042586615627063895,
         "wire_mbl_te": 200.0
       },
       "splash_zone": {
@@ -1001,7 +1001,7 @@
         "phase": "splash_zone",
         "slamming_force_kn": 9.97,
         "status": "PASS",
-        "utilisation": 0.0527,
+        "utilisation": 0.05272913926454415,
         "v_rel_ms": 1.611,
         "v_wave_ms": 1.111
       },
@@ -1014,7 +1014,7 @@
         "status": "PASS",
         "tiein_span_m": 4.48,
         "tolerance_mm": 50.0,
-        "utilisation": 0.0004
+        "utilisation": 0.00040321433600000017
       }
     },
     "tp_s": 5.66,

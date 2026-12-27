@@ -3,8 +3,7 @@
 The [module report](index.html) reviews the load screen of
 `src/digitalmodel/installation/jumper_installation` (`calculations.py`),
 works one synthetic 20 m jumper by hand through the five installation phases,
-and sweeps Hs and water depth. It records one fixed defect (negative depth
-and zero Hs accepted) and seven open findings. It is a closed-form screen, not
+and sweeps Hs and water depth. It records three corrections and five open findings. It is a closed-form screen, not
 a dynamic lift analysis or a code acceptance.
 
 Rebuild from the repository root:

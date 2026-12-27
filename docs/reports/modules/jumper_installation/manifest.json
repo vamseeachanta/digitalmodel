@@ -1,21 +1,22 @@
 {
   "artifacts": {
-    "README.md": "f46741c002413c09d61a642a2bbfca559ed78b06d065f0c6ae8cdf9b2fdc2e68",
-    "changes.json": "33d50bd901d1f6f1369ddf43435afb5ba96f38575e3f3fb800296bf910e8c50b",
-    "index.html": "84c42dd2de9dc0dbe10459cd058934c98a693a6b27201cc1599aea3265945bf0",
-    "results.json": "1bf85c5065d628f7a3a66e6bb8e4895d2fb29066c2b60dbf1b8e04445e6f3bb8"
+    "README.md": "1d7e8821b9e3c5b548e575d53d3586e75a250a9bda8dd9e2415c98cdd4184df1",
+    "changes.json": "dfb445efce35f8f34b18e912a1b39f8809415fd8e50bf3ca43a6464a697cd767",
+    "index.html": "8a385cf4ed9a2aa0dc4c2ab6e8cc6c955746a16734c6e9e85be0a3fb1374955b",
+    "results.json": "f8dc9477e230d96f3289d5e1e22c8a9645a450a5f0a1b9c0efaaf0da0455b9fa"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_jumper_installation_module_report.py": "c2c15dd66576d7981174ff85a5cd3a7d11a22bcfa93bab4b3eda0f77785eab29",
+    "scripts/reports/build_jumper_installation_module_report.py": "dd7a212903b61a49d31ba807684f7ffbb992f43579d9283bf9f1476d547640ce",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/installation/jumper_installation/__init__.py": "439ebc86b59651ea0269694339c1e1928426f5dd3a889bb548ff982fc1a990ac",
-    "src/digitalmodel/installation/jumper_installation/calculations.py": "c5bdfa2b4e9c04e90c111bff6afa45e67bea3404ccbd745b8d3ef76689fe2824",
+    "src/digitalmodel/installation/jumper_installation/calculations.py": "43a040feef537d7bba2692d46dcdce29345482a870762e96f590f7d175dcf821",
+    "src/digitalmodel/installation/jumper_installation/workflow.py": "5f27f6e24dbf485d0331d1b42f86697de269ac8239611ee17dcf59de043a0b25",
     "src/digitalmodel/lifting_lug/code_checks.py": "759d7bc9965af9a9841198589d4523b49f8280f8d75d6d6a654157fcfe9e70fb",
-    "tests/installation/test_review_findings_8000.py": "241b8ce60eb05a162c4d3365ba5875dcefc0ee68a89099580e3fa1ed2eaf81d0",
-    "tests/reporting/test_jumper_installation_module_report.py": "099f3d34c8cd0e24d287cf1d6b96389b34e3ce4f842d257f10fec73cbde87082"
+    "tests/installation/test_review_findings_8000.py": "3418f186b987bafe1970087b3f41f56935dc8bbc1eebfdfeffb0c90c1892cdbd",
+    "tests/reporting/test_jumper_installation_module_report.py": "7e57e2aad5c6710f05aef7e0fdfcd1f511922fa4f24d7869f69ff2f2b3bb216a"
   }
 }

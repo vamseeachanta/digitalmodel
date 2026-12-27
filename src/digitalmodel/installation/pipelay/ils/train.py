@@ -55,16 +55,24 @@ def _table(path: Path, workers: int) -> dict[str, tuple[np.ndarray, np.ndarray, 
         found = [_features_of(r) for r in rows]
     rows = [r for r, f in zip(rows, found) if f is not None]
     found = [f for f in found if f is not None]
+    if not rows:
+        raise ValueError(f"{path.name} has no usable rows")
     out = {}
     for j, target in enumerate(TARGETS):
         a = np.array([f[j] for f in found])
-        out[target] = (a[:, :-1], a[:, -1],
-                       np.array([r[f"ils_{target}_strain"] for r in rows]))
+        strain = np.array([r[f"ils_{target}_strain"] for r in rows])
+        if not np.all(np.isfinite(strain)) or np.any(strain <= 0):
+            raise ValueError(f"Solved {target} strains must be finite and positive")
+        out[target] = (a[:, :-1], a[:, -1], strain)
+    cases = [case_from_sample(row) for row in rows]
+    out["axial"] = np.array([c.tension_n / c.section.axial_stiffness_n for c in cases])
     out["smys"] = np.array([r["smys_pa"] for r in rows])
     return out
 
 
 def _errors(predicted: np.ndarray, strain: np.ndarray) -> dict[str, float]:
+    if not strain.size:
+        raise ValueError("No usable strains within the fitted range")
     e = predicted / strain - 1
     return {"cases": int(e.size), "rms": float(np.sqrt(np.mean(e**2))),
             "mean": float(e.mean()), "p95_abs": float(np.percentile(np.abs(e), 95)),
@@ -73,9 +81,11 @@ def _errors(predicted: np.ndarray, strain: np.ndarray) -> dict[str, float]:
 
 def _cross_validate(x, base, strain, target, degree, seed=0) -> np.ndarray:
     """Out-of-fold predictions."""
+    if len(strain) < 3:
+        raise ValueError("Cross-validation needs at least three usable training rows")
     fold = np.random.default_rng(seed).permutation(len(strain)) % FOLDS
     out = np.empty(len(strain))
-    for k in range(FOLDS):
+    for k in range(min(FOLDS, len(strain))):
         a = fold != k
         part = fit_target(x[a], base[a], strain[a], target, degree=degree, ridge=RIDGE,
                           maximum_strain=MAXIMUM_STRAIN[target])
@@ -129,6 +139,8 @@ def train(directory: Path, *, workers: int = 1, compare_boosting: bool = True) -
         hx, hbase, hstrain = held[target]
         predicted = hbase * correction(part, hx)
         usable, true_inside = predicted <= maximum, hstrain <= maximum
+        if not usable.any():
+            raise ValueError("No usable predictions within the fitted range")
         upper = predicted * part["upper_factor"]
         part["degree"] = degree
         part["cross_validation"] = {str(d): s[0] for d, s in scores.items()}
@@ -138,7 +150,8 @@ def train(directory: Path, *, workers: int = 1, compare_boosting: bool = True) -
             "worst_above_upper": float((hstrain[usable] / upper[usable]).max()),
             "end_equation_only": _errors(hbase[true_inside], hstrain[true_inside])}
         if target == "hog":
-            fails, accepted = hstrain > limit, usable & (upper <= limit)
+            fails = hstrain + held["axial"] > limit
+            accepted = usable & (upper + held["axial"] <= limit)
             part["held_out"].update(
                 static_limit_failures=int(fails.sum()),
                 failures_accepted=int((fails & accepted).sum()),

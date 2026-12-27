@@ -240,6 +240,8 @@ def pipe_properties(case: Case) -> PipelayPipeProperties:
 
 def submerged_weight(case: Case, contents: str) -> float:
     """Wet weight [N/m]; a flooded bore adds the weight of the seawater it holds."""
+    if contents not in _CONTENTS:
+        raise CaseInputError("contents must be empty or flooded")
     pipe = pipe_properties(case)
     weight = pipe.submerged_weight_per_m
     if contents == "flooded":
@@ -295,13 +297,16 @@ def checks(case: Case, weight: float, touchdown_distance: float,
     ``sagbend_stress`` models an empty pipe (no internal pressure), so a flooded
     pipe gets no sagbend check here; :func:`run_case` reports it NOT EVALUATED.
     """
+    if contents not in _CONTENTS:
+        raise CaseInputError("contents must be empty or flooded")
     geo = catenary(case, weight, touchdown_distance)
     sec = section(case)
     horizontal = geo.top_tension_n - weight * suspended_height(case)
     result = [
         sagbend_check(SAGBEND, bending_strain=geo.sagbend_strain,
                       effective_tension_n=horizontal,
-                      depth_m=case.si("environment", "water_depth"), section=sec),
+                      depth_m=case.si("environment", "water_depth"), section=sec,
+                      seawater_weight_n_per_m3=case.si("environment", "seawater_density") * 9.80665),
         overbend_check("Overbend strain", bending_strain=geo.overbend_strain,
                        tension_n=geo.top_tension_n, section=sec, grade=case.grade,
                        analysis="static"),
@@ -427,12 +432,12 @@ def answer(result: CaseResult) -> str:
     near_fail, far_fail = lim.beyond_near.failed, lim.beyond_far.failed
     failing = [(lc, row) for lc, row in result.load_cases if not row.passes]
     lines = [
-        f"**The synthetic S-lay case can be laid with touchdown between "
-        f"{_f(lim.near.position_m, 1)} m and {_f(lim.far.position_m, 1)} m from the stinger tip "
-        f"(static, natural catenary, {_f(lim.step_m, 1)} m resolution).**",
+        f"**For empty pipe only, the static checks pass for touchdown between "
+        f"{lim.near.position_m} m and {lim.far.position_m} m from the stinger tip "
+        f"(static, natural catenary, {lim.step_m} m resolution).**",
         f"The near limit is set by {', '.join(near_fail).lower()} at "
-        f"{_f(lim.beyond_near.position_m, 1)} m. The far limit is set by "
-        f"{', '.join(far_fail).lower()} at {_f(lim.beyond_far.position_m, 1)} m.",
+        f"{lim.beyond_near.position_m} m. The far limit is set by "
+        f"{', '.join(far_fail).lower()} at {lim.beyond_far.position_m} m.",
     ]
     for lc, row in failing:
         reasons = "; ".join(
@@ -462,7 +467,7 @@ def build_spec(result: CaseResult, case_bytes: bytes, runtime_s: float):
     status = []
     for lc, row in result.load_cases:
         gov = row.governing
-        detail = (f"Touchdown {_f(row.position_m, 1)} m, wet weight "
+        detail = (f"Touchdown {row.position_m} m, wet weight "
                   f"{_f(result.weights[lc.contents], 1)} N/m. Highest utilisation "
                   f"{_f(gov.utilisation, 3)} ({gov.name.lower()}).")
         status.append(StatusBlock(
@@ -479,7 +484,7 @@ def build_spec(result: CaseResult, case_bytes: bytes, runtime_s: float):
               for lc, row in result.load_cases])
 
     def lay_rows(rows):
-        return [[_f(r.position_m, 1), _f(r.values["horizontal_tension_kn"], 1),
+        return [[str(r.position_m), _f(r.values["horizontal_tension_kn"], 1),
                  _f(r.values["departure_angle_deg"], 2), *_check_cells(r), _verdict(r)]
                 for r in rows]
 
@@ -491,7 +496,7 @@ def build_spec(result: CaseResult, case_bytes: bytes, runtime_s: float):
         title="Limit search: last passing and first failing positions",
         columns=["Row", "Touchdown", "Highest UC", "Governing criterion", "Result"],
         units=["", "m from tip", "-", "", ""],
-        rows=[[name, _f(r.position_m, 1), _f(r.governing.utilisation, 3),
+        rows=[[name, str(r.position_m), _f(r.governing.utilisation, 3),
                r.governing.name, _verdict(r)] for name, r in (
             ("Beyond near", lim.beyond_near), ("Near limit", lim.near), ("Base", lim.base),
             ("Far limit", lim.far), ("Beyond far", lim.beyond_far))])
@@ -533,8 +538,7 @@ def build_spec(result: CaseResult, case_bytes: bytes, runtime_s: float):
     pipe = pipe_properties(case)
     base = lim.base
     h = suspended_height(case)
-    flooded = next((dict(r.values) for lc, r in result.load_cases if lc.contents == "flooded"),
-                   {})
+    flooded_kn = result.weights["flooded"] * (base.values["sagbend_radius_m"] + h) / 1e3
     hand = TextBlock(markdown="\n".join([
         "`tests/installation/test_pipelay_lay_report.py` checks these values by hand:",
         "",
@@ -544,11 +548,11 @@ def build_spec(result: CaseResult, case_bytes: bytes, runtime_s: float):
         f"{_f(pipe.seawater_density * pipe.total_od**2 * math.pi / 4, 3)} kg/m) x g = "
         f"{_f(result.weights['empty'], 1)} N/m.",
         f"- Base row: a = H/w = {_f(base.values['sagbend_radius_m'], 3)} m gives touchdown "
-        f"a asinh(sqrt(h(h + 2a))/a) = {_f(base.position_m, 1)} m with h = {_f(h, 1)} m, and "
+        f"a asinh(sqrt(h(h + 2a))/a) = {base.position_m} m with h = {_f(h, 1)} m, and "
         f"top tension H + w h = {_f(base.values['top_tension_kn'], 1)} kN.",
         f"- Flooded case at the same touchdown: T = w_flooded (a + h) = "
         f"{_f(result.weights['flooded'], 1)} N/m x {_f(base.values['sagbend_radius_m'] + h, 3)} m"
-        f" = {_f(flooded.get('top_tension_kn', float('nan')), 1)} kN.",
+        f" = {_f(flooded_kn, 1)} kN.",
         "",
         "The tests also show that a wrong unit and a missing input stop the run "
         "and name the key.",

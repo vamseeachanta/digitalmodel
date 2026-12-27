@@ -25,9 +25,13 @@ CHANGES = [{
         "divided by a zero peak period; booleans were read as 1. Each now "
         "raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Include submerged steel rigging in static lowering tension. Use unrounded "
+              "utilisations for decisions and reject invalid inputs before export.",
 }]
 SOURCES = [
-    f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py")
+    f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py", "workflow.py")
 ] + [
     "src/digitalmodel/lifting_lug/code_checks.py",
     "src/digitalmodel/common/limits.py",
@@ -224,7 +228,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic 20 m jumper at 1000 m water depth and Hs 2.0 m, the public API gives phase utilisations of {p1['utilisation']:.4f} (lift-off), {p2['utilisation']:.4f} (in-air bending), {p3['utilisation']:.4f} (splash zone), {p4['utilisation']:.4f} (lowering) and {p5['utilisation']:.4f} (tie-in). The governing phase is {esc(w['governing_phase'])} and the screen status is {esc(w['overall_status'])} against the MARGINAL threshold 0.85 and the NO_GO threshold 1.0 that the synthetic settings supply [H, S]. Every phase value agrees with the hand calculation in section 5 within the module's own display rounding [T].</p>
-<p>The code review found one defect, now fixed (F1): a negative water depth gave a negative wire self-weight, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Seven further findings are recorded in section 8 without a change in method. The screen is a set of closed-form estimates; it is not a dynamic lift analysis, and no code acceptance is established by it.</p>
+<p>The code review found one defect, now fixed (F1): a negative water depth gave a negative wire self-weight, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Section 8 records the rigging and export corrections and five open findings. The screen is a set of closed-form estimates; it is not a dynamic lift analysis, and no code acceptance is established by it.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -251,14 +255,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Lift-off: static mass m = μL + m<sub>r</sub>; hook load = m × DAF / 1000 [te]; utilisation = hook load / SWL. In-air bending: the jumper is a simply supported beam over the lift span l = f × span under w × DAF, so M = w DAF l² / 8 and σ = M (D/2) / I; utilisation = σ / (k × SMYS). Splash zone: Tp = c √Hs; wave particle velocity amplitude v<sub>w</sub> = π Hs / Tp (that of a regular wave of height Hs); v<sub>rel</sub> = v<sub>lower</sub> + v<sub>w</sub>; slamming F<sub>s</sub> = ½ ρ C<sub>s</sub> A v<sub>rel</sub>² and drag F<sub>d</sub> = ½ ρ C<sub>d</sub> A v<sub>lower</sub>² on the projected area A = D × min(L, l<sub>sub</sub>); hook load = (m g + F<sub>s</sub> + F<sub>d</sub>) × DAF<sub>splash</sub> / (1000 g). Lowering: static tension T<sub>s</sub> = w<sub>sub</sub> L + w<sub>wire</sub> × depth; dynamic load T<sub>d</sub> = (m + m<sub>a</sub>) ω² RAO Hs/2 with m<sub>a</sub> = ρ π D² L C<sub>a</sub> / 4 and ω = 2π / Tp; utilisation = (T<sub>s</sub> + T<sub>d</sub>) / (1000 g × k<sub>wire</sub> × MBL). Tie-in: current line load q = ½ ρ C<sub>d</sub> D v<sub>c</sub>² over the unsupported span l<sub>t</sub> = f<sub>t</sub> × span, deflection δ = 5 q l<sub>t</sub>⁴ / (384 E I); utilisation = δ / tolerance [S].</p>
+<p>Lift-off: static mass m = μL + m<sub>r</sub>; hook load = m × DAF / 1000 [te]; utilisation = hook load / SWL. In-air bending: the jumper is a simply supported beam over the lift span l = f × span under w × DAF, so M = w DAF l² / 8 and σ = M (D/2) / I; utilisation = σ / (k × SMYS). Splash zone: Tp = c √Hs; wave particle velocity amplitude v<sub>w</sub> = π Hs / Tp (that of a regular wave of height Hs); v<sub>rel</sub> = v<sub>lower</sub> + v<sub>w</sub>; slamming F<sub>s</sub> = ½ ρ C<sub>s</sub> A v<sub>rel</sub>² and drag F<sub>d</sub> = ½ ρ C<sub>d</sub> A v<sub>lower</sub>² on the projected area A = D × min(L, l<sub>sub</sub>); hook load = (m g + F<sub>s</sub> + F<sub>d</sub>) × DAF<sub>splash</sub> / (1000 g). Lowering: static tension T<sub>s</sub> = w<sub>sub</sub> L + w<sub>wire</sub> × depth + m<sub>r</sub> g (1 − ρ/7850) for solid steel rigging at 7850 kg/m³. The dynamic load T<sub>d</sub> = (m + m<sub>a</sub>) ω² RAO Hs/2 with m<sub>a</sub> = ρ π D² L C<sub>a</sub> / 4 and ω = 2π / Tp; utilisation = (T<sub>s</sub> + T<sub>d</sub>) / (1000 g × k<sub>wire</sub> × MBL). Tie-in: current line load q = ½ ρ C<sub>d</sub> D v<sub>c</sub>² over the unsupported span l<sub>t</sub> = f<sub>t</sub> × span, deflection δ = 5 q l<sub>t</sub>⁴ / (384 E I); utilisation = δ / tolerance [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Lift-off: m = 100 × 20 + 1000 = {mass:.0f} kg; hook load = 3000 × 1.2 / 1000 = 3.60 te; utilisation = 3.60 / 100 = 0.0360 [H]. In-air bending: l = 0.5 × 16 = 8 m; w DAF = 980.665 × 1.2 = 1176.798 N/m; M = 1176.798 × 64 / 8 = 9414.38 N·m; σ = 9414.38 × 0.125 / 5e-5 = 23.536 MPa; allowable 0.6 × 450 = 270 MPa; utilisation = 0.0872 [H].</p>
 <p>Splash zone: Tp = 4 √2 = {tp:.2f} s; v<sub>w</sub> = π × 2 / 5.65685 = 1.1107 m/s; v<sub>rel</sub> = 1.6107 m/s; A = 0.25 × 10 = 2.5 m²; F<sub>s</sub> = 0.5 × 1025 × 3 × 2.5 × 1.6107² = 9.973 kN; F<sub>d</sub> = 0.5 × 1025 × 1.2 × 2.5 × 0.25 = 0.384 kN; weight = 3000 × 9.80665 = 29.420 kN; hook load = (29.420 + 9.973 + 0.384) × 1.3 / 9.80665 = 5.27 te; utilisation = 0.0527 [H].</p>
-<p>Lowering: T<sub>s</sub> = 500 × 20 + 50 × 1000 = 60.000 kN; m<sub>a</sub> = 1025 × π × 0.0625 × 20 / 4 = 1006.29 kg; ω = 2π / 5.65685 = 1.1107 rad/s; T<sub>d</sub> = (3000 + 1006.29) × 1.1107² × 0.5 × 1.0 = 2.471 kN; maximum tension = 62.471 / 9.80665 = 6.37 te; allowable 0.85 × 200 = 170 te; utilisation = 0.0375 [H]. Tie-in: l<sub>t</sub> = 0.28 × 16 = 4.48 m; q = 0.5 × 1025 × 1.2 × 0.25 × 0.25 = 38.4375 N/m; δ = 38.4375 × 4.48⁴ / (76.8 × 2e11 × 5e-5) = 0.0202 mm; utilisation = 0.0004 [H].</p>
-<p>The governing phase is in-air bending at {p2['utilisation']:.4f}, below 0.85, so the status is GO [H, S]. The API rounds each phase utilisation to four decimals and each force to two; the test compares with the hand values after the same rounding.</p>
+<p>Lowering: T<sub>s</sub> = (500 × 20 + 50 × 1000 + 1000 × 9.80665 × (1 − 1025/7850)) / 1000 = 68.526 kN; m<sub>a</sub> = 1025 × π × 0.0625 × 20 / 4 = 1006.29 kg; ω = 2π / 5.65685 = 1.1107 rad/s; T<sub>d</sub> = (3000 + 1006.29) × 1.1107² × 0.5 × 1.0 = 2.471 kN; maximum tension = 70.997 / 9.80665 = 7.24 te; allowable 0.85 × 200 = 170 te; utilisation = 0.0426 [H]. Tie-in: l<sub>t</sub> = 0.28 × 16 = 4.48 m; q = 0.5 × 1025 × 1.2 × 0.25 × 0.25 = 38.4375 N/m; δ = 38.4375 × 4.48⁴ / (76.8 × 2e11 × 5e-5) = 0.0202 mm; utilisation = 0.0004 [H].</p>
+<p>The governing phase is in-air bending at {p2['utilisation']:.4f}, below 0.85, so the status is GO [H, S]. The verdict uses full precision. The table displays four decimal places for utilisation.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_jumper_installation_module_report.py</code> recomputes every phase of the worked example and of both sweeps from the formulas written out with numbers, independently of the module, and compares them with the committed <a href="results.json">results.json</a> and with a fresh API call; it rebuilds the report byte for byte and checks the manifest digests. <code>tests/installation/test_review_findings_8000.py</code> holds the F1 regression [T]. The comparator class is closed-form hand calculation of the same formulas; no dynamic lift analysis, measured lift record or cross-solver comparison exists for this module, so the screen's agreement with a real lift is not established.</p>
 <h2 id="s7">7. Results</h2>
@@ -273,17 +277,17 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>calc_phase_4_lowering</code> accepted a negative water depth; the wire term w<sub>wire</sub> × depth then reduced the static tension (depth −1000 m removed 50 kN in the synthetic case), so the lowering phase could read GO. Hs = 0 divided by a zero Tp in the splash phase; NaN or infinite depth and boolean depth or Hs were accepted. Depth must now be finite and non-negative, and Hs finite and positive, in <code>hs_to_tp</code>, the splash and the lowering phases; booleans are refused [S, T].</li>
-<li><b>F2, open.</b> The lowering static tension uses the jumper submerged weight and the wire, but not the rigging, whose mass enters the dynamic term. In the synthetic case the 1000 kg rigging adds no static load; its submerged weight is NOT_EVALUATED because no rigging density is an input [S].</li>
+<li><b>F2, fixed.</b> The submerged weight of 1000 kg of solid steel rigging adds 8.526 kN to the static tension [H, S].</li>
 <li><b>F3, open.</b> Phase 2 reads the air weight per length from the input, while phases 1 and 3 build the weight from mass per length and g. Inconsistent inputs are not detected; the synthetic case sets air weight = mass × g [S].</li>
 <li><b>F4, open.</b> The splash drag uses the lowering speed alone, while the slamming term uses lowering plus wave velocity; the drag term on the relative velocity is NOT_EVALUATED [S].</li>
 <li><b>F5, open.</b> The module defaults (DAF<sub>splash</sub> 1.30, C<sub>s</sub> = π, C<sub>d</sub> 1.2, C<sub>a</sub> 1.0, wire factor 0.85, bending factor 0.6, Tp = 4 √Hs, 5000 kg rigging) carry no cited source in the module [S]. Callers should supply project values; this report supplies every setting.</li>
-<li><b>F6, open.</b> <code>run_parametric_sweep</code> records a failed case as ERROR with the exception text in the governing-phase field. The workflow <code>router</code> then stops with KeyError 'phase_utilisations' while it builds the case rows, so a sweep with one bad case fails without naming the case or its cause [S].</li>
+<li><b>F6, fixed.</b> The router stops before writing the sweep if a case returns ERROR and reports the calculation error [S].</li>
 <li><b>F7, open.</b> The tie-in check compares a current-induced deflection of a simply supported span with a position tolerance; it is not a connector load, stroke or seal check [S].</li>
 <li><b>F8, open.</b> The lowering dynamic load uses one peak heave RAO for every sea state and ω = 2π / Tp with Tp = c √Hs, so ω² Hs/2 = 2π² / c² does not depend on Hs: in Table 5 the lowering utilisation stays at the same value from Hs 1.0 m to 3.0 m. The sea-state dependence of the lowered-load dynamics is NOT_EVALUATED; a period-dependent RAO and a response spectrum are needed for it [S, H].</li>
 <li>NOT_EVALUATED: dynamic lift analysis, snap loads and slack wire, resonance of the lowered system, crane curve against radius, sling and padeye loads, landing reaction, connector loads, fatigue, and any code acceptance check (DNVGL-ST-N001 is used only for the optional lift DAF table, which this report does not exercise).</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2, F4 and F8 change reported values and need a decision on intended behaviour before they are fixed. F5 should be closed by citing each default or removing it so the caller must supply it. F6 is recommended to become a clean refusal in the workflow summary. The workflow and metrology sub-modules should get their own report sections, listed on the issue.</p>
+<p>F4 and F8 change reported values and need a decision on intended behaviour before they are fixed. F5 should be closed by citing each default or removing it so the caller must supply it. The workflow and metrology sub-modules should get their own report sections, listed on the issue.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -304,8 +308,7 @@ README = """# Jumper installation module report
 The [module report](index.html) reviews the load screen of
 `src/digitalmodel/installation/jumper_installation` (`calculations.py`),
 works one synthetic 20 m jumper by hand through the five installation phases,
-and sweeps Hs and water depth. It records one fixed defect (negative depth
-and zero Hs accepted) and seven open findings. It is a closed-form screen, not
+and sweeps Hs and water depth. It records three corrections and five open findings. It is a closed-form screen, not
 a dynamic lift analysis or a code acceptance.
 
 Rebuild from the repository root:

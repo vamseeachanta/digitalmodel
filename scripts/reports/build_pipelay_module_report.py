@@ -32,7 +32,10 @@ SOURCES = [f"{PACKAGE}/{name}.py" for name in ["__init__", *REVIEWED_MODULES]] +
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3312: public stress and integrity API inventory, "
             "hand-checked synthetic S-lay values, and review finding F1 (compressive wall "
-            "force subtracted from the bending stress) corrected."}]
+            "force subtracted from the bending stress) corrected."},
+           {"revision": "B", "date": "2026-12-26", "change":
+            "Reject infeasible weld repairs, crushing factors below one and boolean stress "
+            "inputs. Clarify wall force and area units."}]
 # Synthetic S-lay case in SI units (N, m, Pa reported as MPa); not a project pipe.
 INPUTS = {
     "outer_diameter_m": 0.3239,
@@ -248,14 +251,14 @@ def render(data):
 <p>All inputs are synthetic and in SI units: a 323.9 mm × 15.9 mm steel line pipe with 50 mm of concrete coating, laid in 50 m of sea water. Wall forces are passed in MN with the area in m² so that stresses are in MPa, consistent with E and SMYS. The 0.85 and 0.72 SMYS fractions are the package defaults, described in [S] as typical values; the crushing strain, strain concentration factor, friction coefficient and weld fraction are screening inputs, not measured or cited values.</p>
 <table><thead><tr><th>Input</th><th>Value</th></tr></thead><tbody>{inputs}</tbody></table>
 <h2 id="s4">4. Method</h2>
-<p>[S] Bending stress E (OD/2)/R; axial stress N/A; governing outer-fibre stress |N/A| + E (OD/2)/R, compared with f × SMYS; minimum pure-bending radius E (OD/2)/(f SMYS). [I] Steel bending strain (OD/2)/R amplified by the strain concentration factor and compared with crushing strain / FoS (Verley and Ness limiting-strain form, strict inequality); displaced weight ρ g π/4 D²; submerged weight w_dry − displaced; catenary horizontal tension H = w R and top tension w (R + d); minimum stable route radius F/(S w); weld-repair length max(f π OD, 50 mm) and acceptance between the minimum and the fractional limit.</p>
+<p>[S] Bending stress E (OD/2)/R; axial stress N/A; governing outer-fibre stress |N/A| + E (OD/2)/R, compared with f × SMYS; minimum pure-bending radius E (OD/2)/(f SMYS). [I] Steel bending strain (OD/2)/R amplified by the strain concentration factor and compared with crushing strain / FoS (Verley and Ness limiting-strain form, strict inequality); displaced weight ρ g π/4 D²; submerged weight w_dry − displaced; catenary horizontal tension H = w R and top tension w (R + d); minimum stable route radius F/(S w); weld-repair length between 50 mm and f π OD when that interval exists.</p>
 <h2 id="s5">5. Worked calculation</h2>
 <p>[H1] ID = 0.3239 − 2 × 0.0159 = 0.2921 m; A = π/4 (0.3239² − 0.2921²) m². Overbend: N/A = 0.4/A MPa; E (OD/2)/R = 207000 × 0.16195/150 MPa; governing stress is their sum; allowable 0.85 × 450 = 382.5 MPa; R_min = 207000 × 0.16195/382.5 m.</p>
 <p>[H2] Sagbend: N/A = −0.4/A MPa; E (OD/2)/R = 207000 × 0.16195/600 MPa; governing stress 0.4/A + 207000 × 0.16195/600 MPa at the compression fibre (F1); allowable 0.72 × 450 = 324 MPa; R_min = 207000 × 0.16195/324 m.</p>
 <p>[H3] Steel strain 0.16195/150; concrete strain 1.2 × 0.16195/150; allowable 0.002/1.0; utilisation 1.2 × 0.16195/(150 × 0.002).</p>
 <p>[H4] Displaced weight 1025 × 9.80665 × π/4 × 0.4239² N/m; submerged weight 2600 minus that; H = w × 600 N; top tension w × 650 N.</p>
 <p>[H5] R_min = 200000/(0.5 w) m; factor of safety 1000/R_min.</p>
-<p>[H6] Weld length π × 0.3239 m; allowable max(0.30 × π × 0.3239, 0.05) m; a 0.25 m repair lies between 0.05 m and the fractional limit, so it is accepted.</p>
+<p>[H6] Weld length π × 0.3239 m; maximum 0.30 × π × 0.3239 m; a 0.25 m repair lies between 0.05 m and the fractional limit, so it is accepted.</p>
 <h2 id="s6">6. Checks</h2>
 <p>The report tests [Q] compare the canonical results and a fresh run of the public functions with H1 to H6 at relative tolerance 1e-12, which covers floating-point and 13-digit serialization roundoff; absolute tolerance is zero. A negative control changes a delivered value, regenerates an internally consistent report and manifest, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Finding F1 has its own tests [F], which fail on the reviewed revision.</p>
 <h2 id="s7">7. Results</h2>
@@ -265,16 +268,16 @@ def render(data):
 <p>Verdicts against the screening criteria of [S] and [I]: overbend {_verdict(ob["passes"])}, sagbend {_verdict(sb["passes"])}, concrete crushing {_verdict(cr["passes"])}, weld repair of {i["weld_repair_length_m"]} m {"accepted" if wd["repair_accepted"] else "rejected"}.</p>
 <details><summary>Canonical calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
-<p>Corrected in this revision, with a test that fails on the reviewed revision [F]:</p>
+<p>Corrected in revision A, with a test that fails on the reviewed revision [F]:</p>
 <ul><li>F1. <code>smys_stress_check</code> formed <code>N/A + E (OD/2)/R</code> with the signed wall force. A compressive force therefore reduced the reported stress, although it adds to the bending stress at the compression fibre. With 300 MPa of bending and −200 MPa of axial stress the function reported 100 MPa and a pass against 0.72 × 450 = 324 MPa; the compression fibre carries 500 MPa. The check now uses |N/A| + E (OD/2)/R. The existing test that pinned the signed sum was corrected with it. No other package caller passes a compressive force.</li></ul>
-<p>Open items: the 0.85 and 0.72 SMYS fractions and the 30 % / 20 % / 50 mm weld-repair figures have no verified standard edition and clause in the package, so DNV-ST-F101 compliance is not established. The weld-repair interpretation where the fractional limit falls below the 50 mm minimum is unresolved and recorded as a strict expected failure in [T2]. The crushing check uses the steel outer-fibre strain and an input strain concentration factor; the composite-section derivation of that factor is NOT_EVALUATED. The catenary tension ignores bending stiffness and stinger reaction. Strain-based, displacement-controlled and local-buckling checks are outside these functions (see the screening module).</p>
+<p>Open items: the 0.85 and 0.72 SMYS fractions and the 30 % / 20 % / 50 mm weld-repair figures have no verified standard edition and clause in the package, so DNV-ST-F101 compliance is not established. A fractional maximum below the specified minimum leaves no feasible repair [T2]. The crushing check uses the steel outer-fibre strain and an input strain concentration factor; the composite-section derivation of that factor is NOT_EVALUATED. The catenary tension ignores bending stiffness and stinger reaction. Strain-based, displacement-controlled and local-buckling checks are outside these functions (see the screening module).</p>
 <h2 id="s9">9. Way forward</h2>
 <p>A verified edition and clause for the installation %SMYS fractions and the weld-repair limits should be bound to the defaults by a citation sidecar before they carry a compliance verdict. A measured or published Verley and Ness strain concentration factor should replace the input value before the crushing verdict is used for a project.</p>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[S] {source_link(f"{PACKAGE}/stress.py")}: overbend and sagbend %SMYS check.</li>
 <li>[I] {source_link(f"{PACKAGE}/integrity.py")}: crushing, route radius, weld repair and lay tension.</li>
 <li>[T1] {source_link(STRESS_TEST)}: stress-check hand values, including the corrected signed-force row.</li>
-<li>[T2] {source_link(INTEGRITY_TEST)}: integrity hand values and the unresolved weld-repair interpretation.</li>
+<li>[T2] {source_link(INTEGRITY_TEST)}: integrity hand values and infeasible weld-repair checks.</li>
 <li>[F] {source_link(FIX_TEST)}: tests of finding F1.</li>
 <li>[A] {source_link(PACK)}: module knowledge pack.</li>
 <li>[Q] {source_link(REPORT_TEST)}: hand checks, negative control, links and byte rebuild.</li>

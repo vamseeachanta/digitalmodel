@@ -74,6 +74,8 @@ class PipeSection:
         """Stress and tangent modulus for non-negative strain."""
         e = self.youngs_modulus_pa
         strain = np.asarray(strain, dtype=float)
+        if not np.all(np.isfinite(strain)) or np.any(strain < 0):
+            raise ValueError("strain must be finite and nonnegative")
         if self.hardening_exponent is None:
             return e * strain, np.full_like(strain, e)
         n, sy = self.hardening_exponent, self.smys_pa

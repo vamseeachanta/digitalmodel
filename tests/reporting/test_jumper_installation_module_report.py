@@ -41,7 +41,7 @@ def hand(depth, hs):
     slam = 0.5 * RHO * 3.0 * area * v_rel**2
     drag = 0.5 * RHO * 1.2 * area * 0.5**2
     splash = (mass * G + slam + drag) * 1.3 / (G * 1000.0) / 100.0
-    static = 500.0 * 20.0 + 50.0 * depth
+    static = 500.0 * 20.0 + 50.0 * depth + 1000 * G * (1 - RHO / 7850)
     added = RHO * math.pi / 4.0 * 0.25**2 * 20.0 * 1.0
     dynamic = (mass + added) * (2.0 * math.pi / tp) ** 2 * 0.5 * (hs / 2.0)
     lowering = (static + dynamic) / (G * 1000.0) / (0.85 * 200.0)
@@ -57,8 +57,7 @@ def hand(depth, hs):
 def assert_case(result, depth, hs):
     utils, parts = hand(depth, hs)
     for phase, value in utils.items():
-        # The module rounds utilisations to four decimals.
-        assert result["phase_utilisations"][phase] == pytest.approx(value, abs=5.0001e-5), phase
+        assert result["phase_utilisations"][phase] == pytest.approx(value, rel=1e-12), phase
     phases = result["phases"]
     assert phases["splash_zone"]["slamming_force_kn"] == pytest.approx(parts["slam_kn"], abs=5.0001e-3)
     assert phases["lowering"]["static_tension_kn"] == pytest.approx(parts["static_kn"], abs=5.0001e-3)
@@ -74,7 +73,7 @@ def assert_oracle(data):
     case = data["inputs"]["case"]
     assert (case["depth_m"], case["hs_m"]) == (1000.0, 2.0)
     assert_case(data["worked"], 1000.0, 2.0)
-    assert data["worked"]["phases"]["lowering"]["static_tension_kn"] == pytest.approx(60.0, abs=1e-9)
+    assert data["worked"]["phases"]["lowering"]["static_tension_kn"] == pytest.approx(68.53, abs=1e-9)
     for hs, row in zip(data["inputs"]["sweep_hs_m"], data["hs_sweep"], strict=True):
         assert_case(row, 1000.0, hs)
     for depth, row in zip(data["inputs"]["sweep_depth_m"], data["depth_sweep"], strict=True):
@@ -130,9 +129,12 @@ def test_figure_scale_recovers_both_series():
     data = module.calculate()
     svg = module.render(data).split("<svg")[1].split("</svg>")[0]
     top = float(re.search(r'y="34">([0-9.]+)</text>', svg)[1])
-    assert top == pytest.approx(0.06281)
+    assert top == pytest.approx(max(hand(1000, hs)[0]["splash_zone"]
+                                    for hs in data["inputs"]["sweep_hs_m"]) * 1.1, abs=5e-6)
     lines = re.findall(r'<polyline points="([^"]+)"', svg)
     for phase, line in zip(("lowering", "splash_zone"), lines, strict=True):
         for row, point in zip(data["hs_sweep"], line.split(), strict=True):
             y = float(point.split(",")[1])
-            assert round(top * (170 - y) / 140, 4) == row["phase_utilisations"][phase]
+            # Axis label to five decimals and ordinate to one decimal.
+            assert top * (170 - y) / 140 == pytest.approx(
+                row["phase_utilisations"][phase], abs=5e-6 + top * .05 / 140)

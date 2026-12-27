@@ -147,3 +147,35 @@ def test_allowable_bend_radius_consistent_with_check():
 def test_allowable_bend_radius_invalid():
     with pytest.raises(ValueError):
         allowable_bend_radius(0.5, 200000.0, 450.0, 1.5)
+
+
+def test_review_wall_force():
+    import math
+    from digitalmodel.installation.pipelay import stress
+
+    assert "N = T_eff + p_i A_i - p_o A_o" in stress.__doc__
+    wall = 500000 - 15e6 * math.pi * .5**2 / 4
+    check = smys_stress_check(.5, 250, 200e9, 400e6, .72, wall, .02)
+    assert check.longitudinal_stress == pytest.approx(322.262e6, rel=1e-5)
+    assert not check.passes
+
+
+def test_review_stress_units():
+    from digitalmodel.installation.pipelay import stress
+
+    assert "MPa with N in newtons and A in mm^2" in stress.__doc__
+    assert smys_stress_check(.5, 250, 200000, 400, .72, 500000, 20000).longitudinal_stress == 225
+
+
+@pytest.mark.parametrize("index", range(7))
+def test_review_boolean_stress(index):
+    import numpy as np
+
+    for flag in (True, np.bool_(True)):
+        args = [.5, 150, 200000, 400, .72, 500000, 20000]
+        args[index] = flag
+        with pytest.raises(TypeError):
+            smys_stress_check(*args)
+        if index in (0, 2, 3, 4):
+            with pytest.raises(TypeError):
+                allowable_bend_radius(args[0], *args[2:5])

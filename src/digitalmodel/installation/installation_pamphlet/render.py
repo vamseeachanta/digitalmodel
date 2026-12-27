@@ -48,8 +48,7 @@ function hsLimitAt(op, tp){
   const at = t => { const k=t.toFixed(1);
     return e[k] != null && (!status || status[k]==='evaluated') ? e[k] : NaN; };
   for(const t of ks){ if(tp===t) return at(t); }
-  if(tp<=ks[0]) return at(ks[0]);
-  if(tp>=ks[ks.length-1]) return at(ks[ks.length-1]);
+  if(tp<=0 || tp<ks[0] || tp>ks[ks.length-1]) return NaN;
   for(let i=0;i<ks.length-1;i++){ if(tp>=ks[i]&&tp<=ks[i+1]){
     const a=at(ks[i]), b=at(ks[i+1]);
     return a+(b-a)*(tp-ks[i])/(ks[i+1]-ks[i]); } }
@@ -83,12 +82,12 @@ function nearestIdx(times){ const now=Date.now(); let bi=0,bd=1e18;
   times.forEach((t,i)=>{const dd=Math.abs(new Date(t).getTime()-now); if(dd<bd){bd=dd;bi=i;}}); return bi; }
 
 async function fetchLive(lat, lon){
-  const m = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_period&forecast_days=3`;
-  const a = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=wind_speed_10m&wind_speed_unit=ms&forecast_days=3`;
+  const m = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_peak_period&timeformat=unixtime&forecast_days=3`;
+  const a = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=wind_speed_10m&wind_speed_unit=ms&timeformat=unixtime&forecast_days=3`;
   const [mr,ar] = await Promise.all([fetch(m),fetch(a)]);
   const mj = await mr.json(), aj = await ar.json();
-  const t = mj.hourly.time;
-  return { times:t, hs:mj.hourly.wave_height, tp:mj.hourly.wave_period, wind:aj.hourly.wind_speed_10m };
+  const t = mj.hourly.time.map(seconds=>seconds*1000);
+  return { times:t, hs:mj.hourly.wave_height, tp:mj.hourly.wave_peak_period ?? [], wind:aj.hourly.wind_speed_10m };
 }
 function render(cur){ // cur = {hs,tp,wind,cur,times?,series?}
   const lims = { heavy_lift:+document.getElementById('limHL').value,
@@ -233,6 +232,8 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
         R = v["crane_radii_m"]
         C = v["crane_caps_te"]
         W, H, ml, mr, mt, mb = 460, 230, 52, 14, 16, 34
+        if not R or max(R) <= 0:
+            return "<p>Radius data unavailable</p>"
         rmax = max(R) * 1.05
         cmax = max(C) * 1.08
 
@@ -272,6 +273,8 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
         hmax = 1.2
 
         def X(t):
+            if tmin == tmax:
+                return (ml + W - mr) / 2
             return ml + (t - tmin) / (tmax - tmin) * (W - ml - mr)
 
         def Y(h):
@@ -466,6 +469,8 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
         hmax = max(hmax, 0.5)
 
         def X(t):
+            if tmin == tmax:
+                return (ml + W - mr) / 2
             return ml + (t - tmin) / (tmax - tmin) * (W - ml - mr)
 
         def Y(h):
@@ -602,7 +607,18 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
         )
 
     lift_class, lift_summary = lift_note()
-    script = _live_monitor_script(d["envelopes"], TP, DPCLASS)
+    # The monitor has one lift verdict, so every listed structure must qualify.
+    monitor = dict(d["envelopes"])
+    if SZ and "heavy_lift" in monitor:
+        heavy = monitor["heavy_lift"]
+        limits = {}
+        for key, vessel_limit in heavy["hs_by_tp"].items():
+            values = [vessel_limit] + [
+                s.get("combined_hs_by_tp", s["hs_by_tp"]).get(key) for s in SZ
+            ]
+            limits[key] = None if None in values else min(values)
+        monitor["heavy_lift"] = dict(heavy, hs_by_tp=limits)
+    script = _live_monitor_script(monitor, TP, DPCLASS)
 
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

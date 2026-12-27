@@ -121,20 +121,18 @@ def router(cfg: dict) -> dict:
 def _resolve_vessel(settings: dict[str, Any]) -> dict[str, Any]:
     from digitalmodel.marine_ops.vessel_db.loader import installation_vessels
 
-    match = str(settings.get("vessel", "HLV-A")).lower()
+    match = str(settings.get("vessel", "HLV-A")).strip().lower()
+    if not match:
+        raise ValueError("vessel must be nonblank")
     vlib = installation_vessels()
 
     def disp(key, info):
         return info.get("_display") or key
 
-    try:
-        key, info = next(
-            (k, i) for k, i in vlib.items() if match in disp(k, i).lower()
-        )
-    except StopIteration as exc:  # pragma: no cover - config error path
-        raise ValueError(
-            f"installation_pamphlet: no vessel matching '{match}' in vessel database"
-        ) from exc
+    matches = [(k, i) for k, i in vlib.items() if match in disp(k, i).lower()]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one vessel matching '{match}', found {len(matches)}")
+    key, info = matches[0]
 
     name = disp(key, info)
     cc = info["crane_curve"]
@@ -153,6 +151,8 @@ def _resolve_vessel(settings: dict[str, Any]) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- lift items
 def _resolve_lifts(cfg: dict, settings: dict[str, Any]) -> list[dict[str, Any]]:
+    from digitalmodel.common.validate import positive
+
     items = settings.get("lift_items") or []
     catalogs = settings.get("catalogs") or {}
     mud_cache: dict[str, dict[str, Any]] | None = None
@@ -162,25 +162,25 @@ def _resolve_lifts(cfg: dict, settings: dict[str, Any]) -> list[dict[str, Any]]:
     for it in items:
         row = {"item": it["item"], "kind": it.get("kind")}
         if it.get("mass_air_te") is not None:
-            row["mass_air_te"] = float(it["mass_air_te"])
+            row["mass_air_te"] = positive("mass_air_te", it["mass_air_te"])
         elif it.get("source") == "mudmat":
             if mud_cache is None:
                 mud_cache = calc.load_mudmats(_config_path(cfg, catalogs["mudmats"]))
             rec = mud_cache[it["id"]]
-            row["mass_air_te"] = float(rec["mass_properties"]["mass_air_te"])
+            row["mass_air_te"] = positive("mass_air_te", rec["mass_properties"]["mass_air_te"])
             row["catalog_record"] = rec  # feeds the per-structure splash-zone envelope (T5)
         elif it.get("source") == "structure":
             if str_cache is None:
                 str_cache = calc.load_structures(_config_path(cfg, catalogs["structures"]))
             rec = str_cache[it["id"]]
-            row["mass_air_te"] = float(rec["mass_properties"]["mass_air_te"])
+            row["mass_air_te"] = positive("mass_air_te", rec["mass_properties"]["mass_air_te"])
             row["source"] = "structure"  # flips provenance T8 to the real catalog
             row["catalog_record"] = rec  # feeds the per-structure splash-zone envelope (T5)
         elif it.get("source") == "jumper":
             if jmp_cache is None:
                 jmp_cache = calc.load_jumpers(_config_path(cfg, catalogs["jumpers"]))
             rec = jmp_cache[it["id"]]
-            row["mass_air_te"] = float(rec["total_mass_air_te"])
+            row["mass_air_te"] = positive("mass_air_te", rec["total_mass_air_te"])
         else:  # pragma: no cover - config error path
             raise ValueError(
                 f"installation_pamphlet: lift item '{it.get('item')}' needs mass_air_te or a catalog source/id"

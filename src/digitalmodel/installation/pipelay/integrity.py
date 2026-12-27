@@ -150,6 +150,8 @@ def concrete_crushing_check(
         Strains, allowable, utilisation and pass/fail flag.
     """
     _positive(factor_of_safety=factor_of_safety, crushing_strain_limit=crushing_strain_limit)
+    if factor_of_safety < 1:
+        raise ValueError("factor_of_safety must be at least 1")
     eps_bend = bending_strain_from_radius(outer_diameter, bend_radius)
     eps_conc = concrete_crushing_strain(eps_bend, strain_concentration_factor)
     allowable = crushing_strain_limit / factor_of_safety
@@ -277,9 +279,8 @@ def weld_repair_allowable_length(
 ) -> float:
     """Allowable weld-repair (cut-out) length.
 
-    The allowable length is the larger of the fractional limit and the absolute
-    minimum repair length (you cannot make a useful repair shorter than the
-    minimum, so the minimum governs the *floor* of the allowable length).
+    The fractional maximum must reach the minimum repair length for a
+    feasible repair.
 
     Parameters
     ----------
@@ -297,7 +298,10 @@ def weld_repair_allowable_length(
         Allowable weld-repair length [length].
     """
     _validate_weld(total_weld_length, allowable_fraction, minimum_repair_length)
-    return max(allowable_fraction * total_weld_length, minimum_repair_length)
+    maximum = allowable_fraction * total_weld_length
+    if not within_limit(minimum_repair_length, maximum):
+        raise ValueError("Fractional maximum is below the minimum repair length")
+    return maximum
 
 
 def is_weld_repair_acceptable(

@@ -8,7 +8,9 @@ checked against an allowable expressed as a percentage of the steel's Specified
 Minimum Yield Strength (SMYS).
 
 The outer-fibre longitudinal stress combines the axial (membrane) stress from
-effective/wall tension and the bending stress from curvature:
+signed wall force and the bending stress from curvature. Convert effective
+tension using N = T_eff + p_i A_i - p_o A_o, where the pressures act on
+the bore area and the full outside area respectively.
 
     sigma_axial = N / A
     sigma_bend  = E * (OD / 2) / R          (= E * curvature * neutral-axis dist)
@@ -32,7 +34,7 @@ some methods use:
     eps_long <= (allowable_fraction * SMYS) / E
 
 All functions are unit-consistent: pass E, SMYS and the resulting stresses in
-the same unit system (e.g. MPa with N in newtons and A in m^2, or psi with N in
+the same unit system (e.g. MPa with N in newtons and A in mm^2, or psi with N in
 lbf and A in in^2). No internal unit conversion is performed.
 
 References
@@ -43,9 +45,9 @@ References
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 
 # Common installation %SMYS acceptance values (fractions, not percentages).
@@ -56,14 +58,12 @@ DEFAULT_SAGBEND_FRACTION: float = 0.72
 def _require_finite(**quantities: float) -> None:
     """Reject nonfinite quantities with their input or result name."""
     for name, value in quantities.items():
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite")
+        _v.finite(name, value)
 
 
 def _validate_bending_inputs(outer_diameter: float, youngs_modulus: float) -> None:
     for name, value in (("outer_diameter", outer_diameter), ("youngs_modulus", youngs_modulus)):
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
+        _v.positive(name, value)
 
 
 def bending_stress_from_radius(

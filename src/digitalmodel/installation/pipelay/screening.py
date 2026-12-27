@@ -264,13 +264,17 @@ def pressure_screen(
     All pressures use one datum; pmin must be sustainable. Internal
     overpressure, lined/clad pipe and current-edition qualification are excluded.
     """
-    _positive(outer_diameter_m=outer_diameter_m, wall_thickness_m=wall_thickness_m,
-              yield_strength_pa=yield_strength_pa, youngs_modulus_pa=youngs_modulus_pa,
-              fabrication_factor=fabrication_factor)
-    _nonnegative(ovality=ovality, external_pressure_pa=external_pressure_pa,
-                 minimum_internal_pressure_pa=minimum_internal_pressure_pa)
-    _real({"poisson_ratio": poisson_ratio})
-    _require_finite(poisson_ratio=poisson_ratio)
+    outer_diameter_m = _v.positive("outer_diameter_m", outer_diameter_m)
+    wall_thickness_m = _v.positive("wall_thickness_m", wall_thickness_m)
+    yield_strength_pa = _v.positive("yield_strength_pa", yield_strength_pa)
+    youngs_modulus_pa = _v.positive("youngs_modulus_pa", youngs_modulus_pa)
+    fabrication_factor = _v.positive("fabrication_factor", fabrication_factor)
+    ovality = _v.non_negative("ovality", ovality)
+    external_pressure_pa = _v.non_negative("external_pressure_pa", external_pressure_pa)
+    minimum_internal_pressure_pa = _v.non_negative("minimum_internal_pressure_pa", minimum_internal_pressure_pa)
+    poisson_ratio = _v.finite("poisson_ratio", poisson_ratio)
+    gamma_m = _v.finite("gamma_m", gamma_m)
+    gamma_sc = _v.finite("gamma_sc", gamma_sc)
     _factors(gamma_m=gamma_m, gamma_sc=gamma_sc)
     if not -1 < poisson_ratio < 0.5:
         raise ValueError("poisson_ratio must satisfy -1 < nu < 0.5")
@@ -278,7 +282,8 @@ def pressure_screen(
         raise ValueError("fabrication_factor must be <= 1")
     if ovality >= 1:
         raise ValueError("ovality must be < 1")
-    if not 15 < outer_diameter_m / wall_thickness_m < 45:
+    ratio = outer_diameter_m / wall_thickness_m
+    if not 15 + math.ulp(15.) < ratio < 45 - math.ulp(45.):
         raise ValueError("pressure screen requires 15 < D/t < 45")
     net = external_pressure_pa - minimum_internal_pressure_pa
     if net < 0:
@@ -408,11 +413,12 @@ def ar_cable_tension(
     weight, no current drag, seabed friction, sheaves, snap loads or buoyant head.
     Compare design demand with separately qualified cable/winch/rigging limits.
     """
-    _nonnegative(horizontal_end_force_n=horizontal_end_force_n,
-                 downward_end_force_n=downward_end_force_n,
-                 cable_submerged_weight_n_per_m=cable_submerged_weight_n_per_m,
-                 submerged_head_weight_n=submerged_head_weight_n)
-    _positive(suspended_cable_length_m=suspended_cable_length_m)
+    horizontal_end_force_n = _v.non_negative("horizontal_end_force_n", horizontal_end_force_n)
+    downward_end_force_n = _v.non_negative("downward_end_force_n", downward_end_force_n)
+    cable_submerged_weight_n_per_m = _v.non_negative("cable_submerged_weight_n_per_m", cable_submerged_weight_n_per_m)
+    submerged_head_weight_n = _v.non_negative("submerged_head_weight_n", submerged_head_weight_n)
+    suspended_cable_length_m = _v.positive("suspended_cable_length_m", suspended_cable_length_m)
+    dynamic_factor = _v.finite("dynamic_factor", dynamic_factor)
     _factors(dynamic_factor=dynamic_factor)
     vertical = (downward_end_force_n + submerged_head_weight_n
                 + cable_submerged_weight_n_per_m * suspended_cable_length_m)

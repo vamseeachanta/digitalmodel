@@ -91,7 +91,9 @@ class SlayCase:
         return self.water_depth_m + self.firing_line_height_m
 
     def line(self) -> LayLine:
-        return lay_line(tension_n=self.tension_n, top_height_m=self.top_height_m,
+        air = self.weight_in_air_n_per_m or self.submerged_weight_n_per_m
+        extra = (air - self.submerged_weight_n_per_m) * self.firing_line_height_m
+        return lay_line(tension_n=self.tension_n - extra, top_height_m=self.top_height_m,
                         submerged_weight_n_per_m=self.submerged_weight_n_per_m,
                         stinger_radius_m=self.stinger_radius_m)
 
@@ -130,6 +132,9 @@ class SlayModel:
     """Solve a case with or without the structure at a given position."""
 
     def __init__(self, case: SlayCase, *, fine_m: float = 0.5, coarse_m: float = 4.0) -> None:
+        for name, step in (("fine_m", fine_m), ("coarse_m", coarse_m)):
+            if not math.isfinite(step) or step <= 0:
+                raise ValueError(f"{name} must be finite and positive")
         self.case = case
         self.line = case.line()
         pipe, line = case.section, self.line
@@ -203,7 +208,10 @@ class SlayModel:
             pts = [a]
             while pts[-1] < b:
                 here = pts[-1]
-                pts.append(here + min(size(here), size(here + size(here))))
+                following = here + min(size(here), size(here + size(here)))
+                if not following > here:
+                    raise ValueError("Mesh step does not advance")
+                pts.append(following)
             scale = (b - a) / (pts[-1] - a)
             return [a + (p - a) * scale for p in pts]
 
@@ -280,7 +288,7 @@ class SlayModel:
         return self.case.section.bending_strain(self.case.section.curvature(m))
 
     def _lift_off_deg(self, state: BeamState) -> float:
-        on_arc = (state.contact > 0) & (state.y > self.case.top_height_m / 2) & (state.x > 0)
+        on_arc = state.stinger_contact > 0
         if not on_arc.any():
             return 0.0
         i = np.flatnonzero(on_arc)[-1]
@@ -288,6 +296,10 @@ class SlayModel:
         return math.degrees(math.atan2(state.x[i], state.y[i] - yc))
 
     def position(self, centre: float) -> PositionResult:
+        if self.case.structure is None:
+            raise ValueError("position needs an in-line structure")
+        if centre is None or not math.isfinite(centre):
+            raise ValueError("centre must be finite")
         _, state = self.solve(centre)
         i0, i1 = self._ends
         section = self.case.section
@@ -309,6 +321,9 @@ class SlayModel:
         """
         if self.case.structure is None:
             raise ValueError("a sweep needs an in-line structure")
+        if (isinstance(sagbend_points, bool) or not isinstance(sagbend_points, (int, np.integer))
+                or sagbend_points <= 0):
+            raise ValueError("sagbend_points must be a positive integer")
         _, state = self.solve(None)
         bare = self.strains(state)
         angle = self._lift_off_deg(state)
