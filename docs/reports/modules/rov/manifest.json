@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "99623544c0e84c413fbe6563901224ea81935521ef48f12903e119a6c8f88dab",
     "changes.json": "d1864184b048f632dd13cc8bd990fd10a16ca4d3d3be5622943562689c4ee041",
-    "index.html": "ff2b87aa209579c80e48a9f00f2399a5e81c7740ea832e5a6b6bd8dc91a2006c",
+    "index.html": "30d3cb13a39c577882af36fa1f039879a5a1e75dce811720525a3ea65d434540",
     "results.json": "5727dd5f2c473c9fea8afda7a293ba54d895b95a0bfd9fd467e4c003c140c181"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
     "src/digitalmodel/subsea/rov/__init__.py": "c60a0408a66e4cffac180e4d902635a73e3f0dce459eb0e3105f2f8c82cd140d",
     "src/digitalmodel/subsea/rov/interface_checks.py": "93b7817100fdbd30bcadf5fa9814ad07b65c951e47bc66824cdd2c4ac383f4d3",
     "src/digitalmodel/subsea/rov/intervention_sequence.py": "385904db2c85527502ac4237c572f24cbb0762ff1c4ff4d35d19ae5d3f077575",
-    "src/digitalmodel/subsea/rov/seastate_limits.py": "4ab40972d8268dd4f5b63aad93ba2e0453bdd9a9482816c7c9f0673961c70246",
+    "src/digitalmodel/subsea/rov/seastate_limits.py": "7ec825515595c4d09badeb5554ae989cc052f1cb2ff1b13fd7b59bcf6df3971c",
     "src/digitalmodel/subsea/rov/tool_library.py": "94e8e6211d236189d6cf81fadbdcbe1a9346748580f12e6d83815a52a2a43792",
     "tests/reporting/test_rov_module_report.py": "e12e3bc94909897eb311aea16e444f7fb36d2d17ab2622d92f85d9dd52edc6c7",
     "tests/subsea/rov/test_review_7988.py": "db0f979b63d1e323df5fe6b927e377649a9731fb575ec67e299e3b2025454d34"
