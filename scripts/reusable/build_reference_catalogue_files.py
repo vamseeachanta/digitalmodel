@@ -16,9 +16,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import mkdtemp
 
 import yaml
 from jsonschema import Draft202012Validator, SchemaError, ValidationError
@@ -276,6 +277,52 @@ def build(spec):
     }
 
 
+def replace_together(changes, output):
+    """Replace every target or restore the previous file set.
+
+    Each existing target is copied, with its timestamps, before the first
+    replacement. If any replacement fails, replaced targets get their copies
+    back and newly created targets are removed. If a restore also fails, the
+    copies are kept and their folder is named in the error.
+    """
+    stage = Path(mkdtemp(dir=output, prefix=".catalogue-"))
+    keep = False
+    try:
+        backups = {}
+        for target, content in changes.items():
+            (stage / target.name).write_bytes(content)
+            if target.exists():
+                backups[target] = stage / f"{target.name}.previous"
+                shutil.copy2(target, backups[target])
+        done = []
+        try:
+            for target in changes:
+                (stage / target.name).replace(target)
+                done.append(target)
+        except OSError as failure:
+            problems = []
+            for target in reversed(done):
+                try:
+                    if target in backups:
+                        backups[target].replace(target)
+                    else:
+                        target.unlink()
+                except OSError as exc:
+                    problems.append(f"{target.name}: {exc}")
+            if problems:
+                keep = True
+                raise OSError(
+                    f"replacement failed ({failure}) and restore failed "
+                    f"({'; '.join(problems)}); previous files kept in {stage}"
+                ) from failure
+            raise OSError(
+                f"replacement failed, previous files restored: {failure}"
+            ) from failure
+    finally:
+        if not keep:
+            shutil.rmtree(stage, ignore_errors=True)
+
+
 def generate(source: Path, output: Path, dry: bool):
     if not source.is_file():
         raise ValueError(f"missing catalogue file: {source}")
@@ -297,11 +344,7 @@ def generate(source: Path, output: Path, dry: bool):
             changes[target] = encoded
     if changes and not dry:
         output.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=output) as stage:
-            for target, content in changes.items():
-                (Path(stage) / target.name).write_bytes(content)
-            for target in changes:
-                (Path(stage) / target.name).replace(target)
+        replace_together(changes, output)
     print("Would update" if dry else "Updated", len(changes), "files in", output)
 
 
