@@ -514,7 +514,7 @@ def _top_down_rows(
 ) -> tuple[TopDownSeat, ...]:
     design = screen.casing_design("conventional", step_ft=step_ft)
     # Same grid as casing_design; the screen does not expose it publicly.
-    grid = screen._open_hole_grid(step_ft)
+    grid = sorted(set(screen._open_hole_grid(step_ft) + design.seat_depths_ft))
     rows = []
     start = 0
     for seat, mud in zip(design.seat_depths_ft, design.section_mud_weights_ppg):
@@ -552,7 +552,7 @@ def _top_down_rows(
                     f"weight {max_lo:.2f} ppg"
                 )
         rows.append(TopDownSeat(seat, section[0], mud, criterion, reason))
-        start = j + 1
+        start = j
     return tuple(rows)
 
 

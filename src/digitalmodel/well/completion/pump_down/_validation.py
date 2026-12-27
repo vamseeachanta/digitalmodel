@@ -2,14 +2,15 @@
 
 import math
 
-from digitalmodel.units import Q_
+from digitalmodel.common.validate import real
 
 
 def scalar(value, unit: str, name: str, *, minimum=0.0, positive=False) -> float:
     """Convert a quantity to a finite scalar; bare values use the stated unit."""
-    number = float(
-        value.to(unit).magnitude if hasattr(value, "to") else Q_(value, unit).magnitude
-    )
+    # Unit conversion can coerce a Boolean or text magnitude into a number.
+    number = real(name, getattr(value, "magnitude", value))
+    if hasattr(value, "to"):
+        number = real(name, value.to(unit).magnitude)
     if (
         not math.isfinite(number)
         or number < minimum

@@ -1,11 +1,11 @@
 {
   "artifacts": {
-    "README.md": "915cd761ac34293f2b4d1495410a13c38dfc8fdf7e57ad4d89d71c34f52eb025",
-    "changes.json": "2224be961909b632d9bf0ef8026e27679c980ca03c897be9e7400232c5710b2f",
-    "index.html": "e2077208829af7a4171b5c74826f4715011a5e7260986c690c33becf972f752e",
-    "results.json": "5042e1bb620163a547f24c50f75ef0140a87340b3d23679aa444ef27ee202614"
+    "README.md": "f79172f6d7496a39b4be568353ea0c9196a40b685468ddeec2e6a0544b7869f8",
+    "changes.json": "e99448c617c904e5a3b3ceb5036e58d03cfb00be3c43b6806afa8e9ee84a8416",
+    "index.html": "16a6a4856f39c0f823d6bbf5d7fc6d9a80e22955dac8813b781b5fb37ed8d25b",
+    "results.json": "3e3aabaab0a1c3ced3d532558002b901dd58d95043220f83da1aaba19ff95c4a"
   },
-  "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275), revision D (#7859, #7909) and revision E (#6015).",
+  "calculation_source": "The files and digests under sources identify the source: the baseline plus later main changes, including revision C (#6275), revision D (#7859, #7909) revision E (#6015) and revision F (load cases).",
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "141aa9fad546739326081a121d16454ac96e5be7",
   "reviewed_source_revision_role": "historical baseline",
@@ -13,15 +13,15 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_well_tubulars_module_report.py": "e9d1474644e71c24b42e3f45eb962437d7f29cb0d73171546ee5add24fabca06",
+    "scripts/reports/build_well_tubulars_module_report.py": "eef09658fbbb51f93543ea84e30e44c3502911bd43887b4cf4da23b331619be8",
     "src/digitalmodel/well/tubulars/__init__.py": "04cf3a9f7dc7e523bcd3b91b56777bd06f4053037192416c4e8872e1f858976f",
-    "src/digitalmodel/well/tubulars/api_5c3_collapse.py": "f425b5fb7ea8b0d0a8c4fa8c17df2719b87574165e7c6e0d1499f711bcf614a4",
-    "src/digitalmodel/well/tubulars/burst_collapse_limits.py": "3c957397b1f5728c6fdceade8a52c3d9cb54b39a77359e0d7e136351e4f78876",
-    "src/digitalmodel/well/tubulars/casing.py": "6684970fb7be298f946aac6b63c6e066977fbf8e1a4ed2c2b52674ebf1bf14e3",
-    "src/digitalmodel/well/tubulars/casing_design.py": "dbab9bc662b64d8efdb8d0d07dea61a604a0047f625ffa515514d4879162e7a3",
-    "src/digitalmodel/well/tubulars/design_envelope.py": "a46a8b85cd56d66c7b2818131acbd3d2476c30c6adfb65d3e9a83a3af6d262ec",
-    "src/digitalmodel/well/tubulars/sucker_rod.py": "5266057ceb649e1d71ff88c8aca1cbaa105c1ba156a28b11e025e5e3d8af79b6",
+    "src/digitalmodel/well/tubulars/api_5c3_collapse.py": "50faa4ec4e0130abbd9b07bc2e54fa75a0dd89972c6765cd874bfab9e82f7e88",
+    "src/digitalmodel/well/tubulars/burst_collapse_limits.py": "5abadb059126c526e49535341af9dcd2679744638b57f7b28443dec8ec5e61d3",
+    "src/digitalmodel/well/tubulars/casing.py": "24a809824b14ff54a8f01629cf484404ec4c0340942520ac2ced9ae413f8c26a",
+    "src/digitalmodel/well/tubulars/casing_design.py": "55d13027b243e626d6f2681a2ddc20066e78bfc469f1fc541fb0bc578c74573d",
+    "src/digitalmodel/well/tubulars/design_envelope.py": "e12f1a65d9ee706b296d82924eba08469743174f50876e9ba6bc7a2494024850",
+    "src/digitalmodel/well/tubulars/sucker_rod.py": "94593a5b581494291399aefd3449a9d738ab66382a9d1ea9635809b21341ff8d",
     "src/digitalmodel/well/tubulars/tubing_design.py": "9ae96cf5679a1d5d5c040aa42d59cb426c13cca7de56588974569b7a6f4b1ef6",
-    "tests/reporting/test_well_tubulars_module_report.py": "2de6f028ae4b2de2e2a3a2011c9f37fcaf21413ced19f558b95549a3c878bdf2"
+    "tests/reporting/test_well_tubulars_module_report.py": "b7f43a7948f5a6bdd03c1d8eaeb0a00a4df791184d81d1f94d1465dcfb292eba"
   }
 }

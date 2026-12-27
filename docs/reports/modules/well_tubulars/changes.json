@@ -23,5 +23,10 @@
     "change": "check_collapse now derates the collapse rating for internal pressure (#6015). It requires a positive total depth and a nonnegative hanging weight when supplied. Buoyancy requires a mud density from zero up to but excluding the steel density of 65.4 ppg. PressureProfile requires strictly increasing depths so interpolation cannot hide a pressure step. collapse_pressure rejects yields below about 17,302 psi because the regime limits have no root or fall out of order. This example uses full evacuation without hanging weight. Its calculated values and verdicts are unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Closed finding F1. Triaxial design now uses the lower factor across tubing leak and frac screen-out. Burst compares each factor with its own minimum. The example still passes both checks.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]

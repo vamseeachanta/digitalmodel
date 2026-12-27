@@ -10,17 +10,18 @@ default:
 rop_analysis:
   case:
     id: registry_rop_analysis
-    description: Bourgoyne-Young and Warren ROP comparison
+    description: Bourgoyne-Young and fitted power-law ROP comparison
   bourgoyne_young:
     parameters:
       a1: 0.5
       a2: 0.0
       a3: 0.0
-      a4: 0.3
+      a4: 0.00001
       a5: 0.5
       a6: 0.6
       a7: 0.5
       a8: 0.3
+      jet_force_lbf: 1000.0
     inputs:
       depth_ft: 5000.0
       wob_klb: 20.0

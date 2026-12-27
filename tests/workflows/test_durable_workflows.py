@@ -1681,9 +1681,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["rop_analysis"]["result"]
         by = result["bourgoyne_young"]
         warren = result["warren"]
-        assert by["rop_ft_hr"] == pytest.approx(5.636893157)
-        assert by["sensitivity_wob_ft_hr_per_klb"] == pytest.approx(0.140933341)
-        assert by["sensitivity_rpm_ft_hr_per_rpm"] == pytest.approx(0.033829259)
+        # Reference jet force, depth and wear factors. 500 psi overbalance
+        # and WOB per inch normalized by 4 klbf/in.
+        expected = math.exp(2.303 * (.5 - 1e-5 * 500 / .052)) * math.sqrt(20 / 34)
+        assert by["rop_ft_hr"] == pytest.approx(expected)
+        assert by["sensitivity_wob_ft_hr_per_klb"] == pytest.approx(0.048603597)
+        assert by["sensitivity_rpm_ft_hr_per_rpm"] == pytest.approx(0.011666676)
         assert warren["rop_ft_hr"] == pytest.approx(167.096226327)
     elif workflow["id"] == "tubular-design-envelope":
         summary = cfg["tubular_design"]["summary"]

@@ -53,19 +53,19 @@ def test_displacement_and_velocity_from_independent_area_balance(
 
 
 def test_newtonian_pressure_is_linear_in_speed_viscosity_and_length():
-    """Newtonian limiting invariant; nonzero absolute pressure is unqualified.
+    """Laminar Newtonian limiting invariant; nonzero absolute pressure is unqualified.
 
     Doubling speed, viscosity or column length separately doubles friction
     when supplied yield point is zero. Relative 1e-12 covers arithmetic.
     """
     calc = _section()
-    baseline = calc.pressure(160.0)
+    baseline = calc.pressure(16.0)
     assert baseline > 0
-    assert calc.pressure(320.0) == pytest.approx(2 * baseline, rel=1e-12)
-    assert _section(plastic_viscosity=40.0).pressure(160.0) == pytest.approx(
+    assert calc.pressure(32.0) == pytest.approx(2 * baseline, rel=1e-12)
+    assert _section(plastic_viscosity=40.0).pressure(16.0) == pytest.approx(
         2 * baseline, rel=1e-12,
     )
-    assert _section(tvd=4_000.0).pressure(160.0) == pytest.approx(
+    assert _section(tvd=4_000.0).pressure(16.0) == pytest.approx(
         2 * baseline, rel=1e-12,
     )
 
@@ -96,7 +96,7 @@ def test_inverse_newtonian_speed_scales_with_available_margin():
     benchmark. Its dimensional normalization remains NOT_EVALUATED.
     Relative 1e-12 covers operations in the inverse calculation.
     """
-    calc = _section()
+    calc = _section(plastic_viscosity=300.0)  # Both margins stay laminar.
     first = calc.max_safe_trip_speed(11.5, 13.0)
     doubled = calc.max_safe_trip_speed(11.0, 14.0)
     assert first.governing_ft_min > 0

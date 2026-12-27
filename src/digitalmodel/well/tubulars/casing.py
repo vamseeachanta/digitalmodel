@@ -150,6 +150,7 @@ def pipe_body_yield_strength(od_in: float, wt_in: float,
                              min_yield_psi: float) -> float:
     """API 5C3 pipe-body yield strength in axial tension, lbf."""
     _check_pipe(od_in, wt_in, min_yield_psi)
+    od_in, wt_in = float(od_in), float(wt_in)
     id_in = od_in - 2.0 * wt_in
     area = math.pi / 4.0 * (od_in ** 2 - id_in ** 2)
     return min_yield_psi * area
@@ -203,20 +204,7 @@ def table_collapse_pressure(od_in: float, wt_in: float,
     return _collapse_at_dt(dt, min_yield_psi)
 
 
-def _collapse_at_dt(dt: float, yp: float) -> tuple[float, str]:
-    """Collapse pressure (psi) and regime at slenderness ``dt`` and yield ``yp``."""
-    dt = finite("D/t", dt)
-    if dt <= 2.0:
-        raise ValueError("D/t must exceed 2 for a hollow pipe")
-    # A Python float: a NumPy int32 yield (the default int on Windows with
-    # NumPy 1.x) would wrap in yp ** 2 and yp ** 3 (PR #6075 review, round 5).
-    yp = positive("min_yield_psi", yp)
-    try:
-        a, b, c, f, g = _collapse_constants(yp)
-    except (OverflowError, ZeroDivisionError) as exc:
-        raise ValueError("min_yield_psi is outside the collapse factor range") from exc
-    positive("collapse factor A for min_yield_psi", a)
-
+def _regime_limits(yp, a, b, c, f, g) -> tuple[float, float, float]:
     # Regime boundaries on D/t.  Real grades (40 ksi and up) give ordered
     # limits; a derated Ypa (tension or internal pressure) can go far lower.
     bc = b + c / yp
@@ -235,7 +223,24 @@ def _collapse_at_dt(dt: float, yp: float) -> tuple[float, str]:
             f"API 5C3 collapse regime limits are undefined at yield "
             f"{yp:.1f} psi (below about 17,302 psi); outside the supported "
             f"range")
+    return dt_yp, dt_pt, dt_te
 
+
+def _collapse_at_dt(dt: float, yp: float) -> tuple[float, str]:
+    """Collapse pressure (psi) and regime at slenderness ``dt`` and yield ``yp``."""
+    dt = finite("D/t", dt)
+    if dt <= 2.0:
+        raise ValueError("D/t must exceed 2 for a hollow pipe")
+    # A Python float: a NumPy int32 yield (the default int on Windows with
+    # NumPy 1.x) would wrap in yp ** 2 and yp ** 3 (PR #6075 review, round 5).
+    yp = positive("min_yield_psi", yp)
+    try:
+        a, b, c, f, g = _collapse_constants(yp)
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("min_yield_psi is outside the collapse factor range") from exc
+    positive("collapse factor A for min_yield_psi", a)
+
+    dt_yp, dt_pt, dt_te = _regime_limits(yp, a, b, c, f, g)
     if dt <= dt_yp:
         p = 2.0 * yp * ((dt - 1.0) / dt ** 2)
         regime = "yield"
@@ -271,8 +276,8 @@ class Casing:
     drift_in: Optional[float] = None
 
     def __post_init__(self) -> None:
-        finite("od_in", self.od_in)
-        finite("wt_in", self.wt_in)
+        object.__setattr__(self, "od_in", finite("od_in", self.od_in))
+        object.__setattr__(self, "wt_in", finite("wt_in", self.wt_in))
         if self.od_in <= 0 or self.wt_in <= 0 or self.wt_in >= self.od_in / 2.0:
             raise ValueError(
                 f"invalid geometry od={self.od_in}, wt={self.wt_in}")

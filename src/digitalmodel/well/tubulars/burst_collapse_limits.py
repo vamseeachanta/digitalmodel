@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.well.tubulars.casing import internal_yield_pressure
 
 E_PSI = 30.0e6
@@ -79,7 +79,7 @@ def burst_limits(
     positive("uts_psi", su)
     if su < yield_psi:
         raise ValueError(f"uts_psi must be >= yield_psi, got {su!r} < {yield_psi!r}")
-    sy = yield_psi
+    sy = float(yield_psi)
     x = od / wt
     ro = od / 2.0
     ri = ro - wt
@@ -141,7 +141,8 @@ def timoshenko_collapse(
     ``yield_psi`` is the axial-stress-equivalent yield ``Ypa``.
     """
     _check_collapse(d_over_t, yield_psi)
-    finite("ovality_pct", ovality_pct)
+    ovality_pct = non_negative("ovality_pct", ovality_pct)
+    nu = in_range("nu", nu, -1, .5, low_inclusive=False, high_inclusive=False)
     positive("E", E)
     x = d_over_t
     py = 2.0 * yield_psi / x
@@ -169,8 +170,9 @@ def tamano_collapse(
     ``yield_psi`` is the axial-stress-equivalent yield ``Ypa``.
     """
     _check_collapse(d_over_t, yield_psi)
-    finite("ovality_pct", ovality_pct)
-    finite("eccentricity_pct", eccentricity_pct)
+    ovality_pct = non_negative("ovality_pct", ovality_pct)
+    nu = in_range("nu", nu, -1, .5, low_inclusive=False, high_inclusive=False)
+    eccentricity_pct = non_negative("eccentricity_pct", eccentricity_pct)
     finite("residual_stress_psi", residual_stress_psi)
     positive("E", E)
     x = d_over_t

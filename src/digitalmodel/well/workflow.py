@@ -49,14 +49,14 @@ def run_well_bore_design(cfg: dict[str, Any]) -> dict[str, Any]:
     params = cfg.get("well_bore_design", {})
     design = WellDesign(
         hole_type=str(params["hole_type"]),
-        water_depth_m=float(params["water_depth_m"]),
+        water_depth_m=params["water_depth_m"],
     )
     casing_program = [asdict(casing) for casing in design.casing_program()]
     cost = asdict(design.estimate_cost())
     risk = design.risk_assessment()
     objective = str(params.get("objective", "development"))
     recommended = design.recommend_hole_type(
-        water_depth_m=float(params["water_depth_m"]),
+        water_depth_m=params["water_depth_m"],
         objective=objective,
     )
 
@@ -149,6 +149,7 @@ def run_swab_surge(cfg: dict[str, Any]) -> dict[str, Any]:
 
     calc = SwabSurge(
         **numeric_section,
+        md=section.get("md"),
         pipe_config=section.get("pipe_config", "closed"),
     )
 
@@ -213,7 +214,7 @@ def run_swab_surge(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_rop_analysis(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Run configured Bourgoyne-Young and Warren ROP predictions."""
+    """Run configured Bourgoyne-Young and fitted power-law ROP predictions."""
     params = cfg.get("rop_analysis", {})
 
     by_cfg = params["bourgoyne_young"]

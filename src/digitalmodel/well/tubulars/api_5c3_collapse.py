@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 
 from digitalmodel.common import validate as _v
-from digitalmodel.well.tubulars.casing import _ELASTIC_K, _collapse_constants
+from digitalmodel.well.tubulars.casing import _ELASTIC_K, _collapse_constants, _regime_limits
 
 CODE_REFERENCE = "API Bulletin 5C3, 6th edition (1994)"
 
@@ -65,7 +65,7 @@ def formula_factors(yield_psi: float) -> tuple[float, float, float]:
     Returns:
         Tuple (A, B, C); A and B dimensionless, C in psi.
     """
-    _v.positive("yield_psi", yield_psi)
+    yield_psi = _v.positive("yield_psi", yield_psi)
     a, b, c, _f, _g = _collapse_constants(yield_psi)
     return a, b, c
 
@@ -96,9 +96,9 @@ def transition_factors(yield_psi: float, a: float, b: float) -> tuple[float, flo
 
 
 def _dt(d_over_t: float) -> float:
-    _v.finite("d_over_t", d_over_t)
-    if d_over_t <= 1.0:
-        raise ValueError(f"d_over_t must be greater than 1, got {d_over_t}")
+    d_over_t = _v.finite("d_over_t", d_over_t)
+    if d_over_t <= 2.0:
+        raise ValueError(f"d_over_t must be greater than 2, got {d_over_t}")
     return d_over_t
 
 
@@ -139,13 +139,12 @@ def collapse_regime_limits(yield_psi: float, a: float, b: float, c: float,
         Dict with ``yield_plastic`` (D/t)yp, ``plastic_transition`` (D/t)PT
         and ``transition_elastic`` (D/t)TE.
     """
-    _v.positive("yield_psi", yield_psi)
-    bc = b + c / yield_psi
-    return {
-        "yield_plastic": (math.sqrt((a - 2.0) ** 2 + 8.0 * bc) + (a - 2.0)) / (2.0 * bc),
-        "plastic_transition": yield_psi * (a - f) / (c + yield_psi * (b - g)),
-        "transition_elastic": (2.0 + b / a) / (3.0 * b / a),
-    }
+    yp, pt, te = _regime_limits(
+        _v.positive("yield_psi", yield_psi), _v.positive("a", a),
+        _v.positive("b", b), _v.finite("c", c), _v.positive("f", f),
+        _v.positive("g", g),
+    )
+    return {"yield_plastic": yp, "plastic_transition": pt, "transition_elastic": te}
 
 
 def collapse_pressure_from_factors(d_over_t: float, yield_psi: float, a: float,
@@ -173,8 +172,8 @@ def pipe_end_areas(od: float, wt: float) -> tuple[float, float]:
 
     Any consistent length unit; returns (A_o, A_i) in that unit squared.
     """
-    _v.positive("od", od)
-    _v.positive("wt", wt)
+    od = _v.positive("od", od)
+    wt = _v.positive("wt", wt)
     if 2.0 * wt >= od:
         raise ValueError(f"wt ({wt}) must be less than od / 2 ({od / 2.0})")
     return math.pi / 4.0 * od ** 2, math.pi / 4.0 * (od - 2.0 * wt) ** 2
@@ -235,8 +234,10 @@ def burst_pressure(od: float, wt: float, yield_strength: float,
     The Bulletin rating uses the 12.5 % API wall tolerance (factor 0.875);
     other tolerances are given as a fraction. Any consistent units.
     """
-    _v.positive("od", od)
-    _v.positive("wt", wt)
+    od = _v.positive("od", od)
+    wt = _v.positive("wt", wt)
+    if od <= 2.0 * wt:
+        raise ValueError("od must exceed twice wt")
     _v.positive("yield_strength", yield_strength)
     _v.in_range("wall_tolerance", wall_tolerance, 0.0, 1.0, high_inclusive=False)
     return 2.0 * yield_strength * (1.0 - wall_tolerance) * wt / od

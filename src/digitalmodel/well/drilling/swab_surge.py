@@ -26,9 +26,14 @@ The mud's effective annular velocity from pipe motion uses Burkhardt's mud
 ``V_e`` is fed into the same Bingham-Plastic annular friction model as
 :class:`digitalmodel.well.drilling.hydraulics.WellboreHydraulics`::
 
-    dp = [ PV * V_e / (59850 * D_eq^2) + YP / (200 * D_eq) ] * TVD      [psi]
+    dp = [ PV * V_e / (59850 * D_eq^2) + YP / (200 * D_eq) ] * MD      [psi]
 
-and converted to an equivalent mud-weight swing ``dEMW = dp / (0.052 * TVD)``.
+for laminar flow. Measured length MD defaults to TVD for a vertical section.
+Above generalized Reynolds number 2100 the screen uses the larger of the
+laminar loss and smooth-wall Fanning loss (Lubricants 14(11), 420, equations
+33, 38–39 and 58). The Bingham apparent viscosity approximation uses the
+slot shear rate 8 V_e / D_eq. Roughness and eccentricity are excluded.
+Pressure is converted to an equivalent mud-weight swing ``dEMW = dp / (0.052 * TVD)``.
 
 Closed-form screening tool (API RP 13D class). The separate transient_pressure
 method adds a Joukowsky acoustic magnitude screen using an explicit wave speed
@@ -45,7 +50,7 @@ import math
 
 import numpy as np
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, positive
 
 __all__ = ["SwabSurgeResult", "TripSpeedLimit", "SwabSurge"]
 
@@ -148,6 +153,7 @@ class SwabSurge:
         yield_point: float,
         clinging_constant: float = 0.45,
         pipe_config: str = "closed",
+        md: float | None = None,
     ) -> None:
         pipe_od = finite("pipe_od", pipe_od)
         pipe_id = finite("pipe_id", pipe_id)
@@ -173,6 +179,9 @@ class SwabSurge:
         self.hole_diameter = float(hole_diameter)
         self.mud_weight = float(mud_weight)
         self.tvd = float(tvd)
+        self.md = tvd if md is None else positive("md", md)
+        if self.md < tvd:
+            raise ValueError("md must be at least tvd")
         self.plastic_viscosity = float(plastic_viscosity)
         self.yield_point = float(yield_point)
         self.clinging_constant = kc
@@ -202,7 +211,7 @@ class SwabSurge:
     # -- pressures ---------------------------------------------------------
 
     def pressure(self, trip_speed_ft_min: float) -> float:
-        """Swab/surge frictional pressure magnitude over TVD, psi."""
+        """Swab/surge frictional pressure magnitude over measured length, psi."""
         v_e = self.effective_velocity(trip_speed_ft_min)
         if v_e == 0.0:
             return 0.0
@@ -211,7 +220,23 @@ class SwabSurge:
             self.plastic_viscosity * v_e / (_K_VISCOUS * d_eq**2)
             + self.yield_point / (_K_YIELD * d_eq)
         )
-        return dp_per_ft * self.tvd
+        laminar = dp_per_ft * self.md
+        if not laminar:
+            return 0.0
+        # SI units for generalized Reynolds number and smooth-wall friction.
+        velocity = v_e * .3048 / 60
+        gap = d_eq * .0254
+        rho = self.mud_weight * 119.82643
+        viscosity = self.plastic_viscosity * .001 + self.yield_point * .478803 * gap / (8 * velocity)
+        reynolds = 4 * rho * velocity * gap / (3 * viscosity)
+        if reynolds <= 2100:
+            return laminar
+        # Prandtl-Karman relation in terms of 1/sqrt(Fanning f).
+        inverse = 10.0
+        for _ in range(16):
+            inverse = 4 * math.log10(reynolds / inverse) - .4
+        turbulent = 2 * rho * velocity**2 * (self.md * .3048) / (gap * inverse**2)
+        return max(laminar, turbulent / 6894.757)
 
     def _demw(self, pressure_psi: float) -> float:
         return pressure_psi / (_PSI_PER_PPG_FT * self.tvd)
@@ -280,17 +305,25 @@ class SwabSurge:
     def _speed_for_pressure(self, target_pressure_psi: float) -> float:
         """Trip speed (ft/min) giving the target swab/surge pressure.
 
-        ``dp(Vp) = a*Vp + b`` with viscous slope ``a`` and yield offset ``b``.
-        Returns 0.0 if the yield offset alone already exceeds the target (no
-        nonzero speed is safe) or the section has no viscous slope.
+        The laminar inverse bounds speed from above. Bisect the forward
+        pressure law on its feasible side if turbulence limits speed first.
         """
         d_eq = self.hole_diameter - self.pipe_od
         factor = self.clinging_constant + self.displacement_factor()
-        a = self.plastic_viscosity * factor / (_K_VISCOUS * d_eq**2) * self.tvd
-        b = self.yield_point / (_K_YIELD * d_eq) * self.tvd
+        a = self.plastic_viscosity * factor / (_K_VISCOUS * d_eq**2) * self.md
+        b = self.yield_point / (_K_YIELD * d_eq) * self.md
         if target_pressure_psi <= b or a <= 0.0:
             return 0.0
-        return (target_pressure_psi - b) / a
+        low, high = 0.0, (target_pressure_psi - b) / a
+        if self.pressure(high) <= target_pressure_psi:
+            return high
+        for _ in range(56):
+            mid = (low + high) / 2
+            if self.pressure(mid) <= target_pressure_psi:
+                low = mid
+            else:
+                high = mid
+        return low
 
     def max_safe_trip_speed(
         self, pore_pressure_emw_ppg: float, fracture_emw_ppg: float
@@ -300,8 +333,10 @@ class SwabSurge:
         Swab limit: pulling out must not drop EMW below the pore pressure.
         Surge limit: running in must not raise EMW above the fracture gradient.
         """
-        pore_pressure_emw_ppg = finite("pore_pressure_emw_ppg", pore_pressure_emw_ppg)
-        fracture_emw_ppg = finite("fracture_emw_ppg", fracture_emw_ppg)
+        pore_pressure_emw_ppg = positive("pore_pressure_emw_ppg", pore_pressure_emw_ppg)
+        fracture_emw_ppg = positive("fracture_emw_ppg", fracture_emw_ppg)
+        if fracture_emw_ppg <= pore_pressure_emw_ppg:
+            raise ValueError("fracture_emw_ppg must exceed pore_pressure_emw_ppg")
         swab_margin_ppg = self.mud_weight - pore_pressure_emw_ppg
         surge_margin_ppg = fracture_emw_ppg - self.mud_weight
         swab_dp = max(0.0, swab_margin_ppg) * _PSI_PER_PPG_FT * self.tvd

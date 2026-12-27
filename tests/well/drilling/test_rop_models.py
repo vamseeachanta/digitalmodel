@@ -24,11 +24,12 @@ def _by_default() -> BourgoineYoungROP:
         a1=0.5,   # formation strength (lower = harder)
         a2=0.0,   # compaction (normally pressured)
         a3=0.0,   # compaction (transition zone)
-        a4=0.3,   # overbalance penalty
+        a4=1e-5,   # overbalance penalty
         a5=0.5,   # WOB exponent
         a6=0.6,   # RPM exponent
         a7=0.5,   # tooth wear
         a8=0.3,   # jet impact
+        jet_force_lbf=1000,
     )
 
 
@@ -342,39 +343,17 @@ class TestWarrenROPFit:
 
 
 # ---------------------------------------------------------------------------
-# PR #6324 review round 2: f8 is a constant exp(a8), not a jet-force term
-# ---------------------------------------------------------------------------
-
-class TestF8IsConstant:
-    def test_a8_scales_rop_by_exp_a8_and_text_says_so(self):
-        from pathlib import Path
-
-        import numpy as np
-
-        import digitalmodel.well.drilling.rop_models as rm
-
-        base = BourgoineYoungROP(1, 0, 0, 0, 0.5, 0.6, 0, 0)
-        with_a8 = BourgoineYoungROP(1, 0, 0, 0, 0.5, 0.6, 0, 1)
-        args = (10000.0, 20.0, 100.0, 8.5, 0.0, 0.0)
-        ratio = with_a8.predict(*args).rop_ft_hr / base.predict(*args).rop_ft_hr
-        assert ratio == pytest.approx(math.exp(1.0))  # 2.71828, no force input
-        # intercept exp(2.303 x a1) = 10.00415 at a1 = 1
-        assert math.exp(2.303 * 1.0) == pytest.approx(10.00415, abs=1e-5)
-        int_args = (10000.0, np.int32(20), np.int32(100), 8.5, 0.0, 0.0)
-        assert with_a8.predict(*int_args).rop_ft_hr == pytest.approx(
-            with_a8.predict(*args).rop_ft_hr
-        )
-
-        src = Path(rm.__file__).read_text(encoding="utf-8")
-        assert "f8(jet_impact)" not in src
-        assert "jet enhancement" not in src
-        assert "* f7(bit_wear) * exp(a8)" in src
-        assert "simplified implementation" in src
-        pack = (Path(rm.__file__).parent / "docs" / "agent-pack.md").read_text(encoding="utf-8")
-        row = next(line for line in pack.splitlines() if line.startswith("| Exponential ROP"))
-        assert "jet enhancement" not in row
-        assert "`exp(a8)` a constant" in row
-        assert "Simplified implementation" in row
+def test_jet_impact_and_formation_factors():
+    args = (10000, 34, 100, 8.5, .052, .5)
+    with pytest.raises(ValueError, match="jet_force"):
+        BourgoineYoungROP(0, 0, 0, 0, 0, 0, 0, 1)
+    with pytest.raises(ValueError, match="pore_gradient"):
+        BourgoineYoungROP(0, 0, .001, 0, 0, 0, 0, 0)
+    model = BourgoineYoungROP(0, 0, .001, .0001, 1, 0, 1, .5,
+                              jet_force_lbf=4000, pore_gradient_ppg=10, threshold_klb_in=1)
+    expected = 2 * math.exp(2.303 * (.001 * 10000**.69 - .1) - .5)
+    assert model.predict(*args).rop_ft_hr == pytest.approx(expected)
+    assert model.predict(10000, 8.5, 100, 8.5, 0, 0).rop_ft_hr == 0
 
 
 # ---------------------------------------------------------------------------
@@ -393,15 +372,15 @@ _BY_INPUTS = {
 
 def _by_issue_model() -> BourgoineYoungROP:
     """The coefficients of the #6421 reproduction: a1=1, a5=0.5, a6=0.6, a8=1."""
-    return BourgoineYoungROP(1.0, 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0)
+    return BourgoineYoungROP(1.0, 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0, jet_force_lbf=1000)
 
 
 def test_by_issue_case_matches_hand_value():
-    """exp(2.303) * sqrt(20/8.5) * e = 10.0042 * 1.53393 * 2.71828 = 41.714 ft/hr."""
-    expected = math.exp(2.303) * math.sqrt(20.0 / 8.5) * math.exp(1.0)
+    """The normalized bit weight is 20/(8.5*4) and jet ratio is one."""
+    expected = math.exp(2.303) * math.sqrt(20.0 / 34)
     result = _by_issue_model().predict(**_BY_INPUTS)
     assert result.rop_ft_hr == pytest.approx(expected, rel=1e-12)
-    assert result.rop_ft_hr == pytest.approx(41.714, abs=5e-4)
+    assert result.rop_ft_hr == pytest.approx(7.673, abs=.001)
 
 
 @pytest.mark.parametrize("name", sorted(_BY_INPUTS))
@@ -451,7 +430,7 @@ def test_by_negative_depth_raises():
 
 def test_by_nan_coefficient_raises_instead_of_zero():
     """A NaN coefficient made the product NaN, which max(0, NaN) turned into 0."""
-    model = BourgoineYoungROP(float("nan"), 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0)
+    model = BourgoineYoungROP(float("nan"), 0.0, 0.0, 0.0, 0.5, 0.6, 0.0, 1.0, jet_force_lbf=1000)
     with pytest.raises(ValueError, match="not finite"):
         model.predict(**_BY_INPUTS)
 

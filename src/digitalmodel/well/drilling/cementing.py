@@ -217,14 +217,15 @@ class PrimaryCementing:
             _nonnegative(name, value)
             if value == 0.0:
                 raise ValueError(f"{name} must be > 0")
-        toc = target_top_of_cement_ft
-        mud_ft = toc - spacer_length_ft
+        toc = float(target_top_of_cement_ft)
+        mud_ft = toc - float(spacer_length_ft)
 
         def annulus(depth_ft: float) -> float:
             layers = ((0.0, mud_ft, mud_ppg), (mud_ft, toc, spacer_ppg),
                       (toc, self.shoe_depth_ft, slurry_ppg))
             return PSI_PER_PPG_FT * math.fsum(
-                ppg * max(0.0, min(depth_ft, bottom) - top) for top, bottom, ppg in layers
+                float(ppg) * max(0.0, float(min(depth_ft, bottom)) - top)
+                for top, bottom, ppg in layers
             )
 
         annulus_shoe = annulus(self.shoe_depth_ft)

@@ -424,18 +424,17 @@ def test_methods_differ_with_governing_criteria_hand_check():
     # Top-down, grid from 1,250 ft in 250 ft steps, bounds pore+0.5, FG-0.5:
     # section 1: FG limit at 1,250 ft = 11.0 + 0.75 - 0.5 = 11.25 ppg;
     #   pore + 0.5 = 9.5 + (D - 6,000)/1,000 <= 11.25 gives D <= 7,750 ft.
-    # section 2 from 8,000 ft: FG limit 15.6 - 0.5 = 15.1 ppg; D <= 11,600 ft,
-    #   last grid depth 11,500 ft, MW = 15.0 ppg.
-    # section 3: 11,750 ft to TD, MW = 15.5 ppg.
-    assert [r.seat_ft for r in result.top_down] == [7750.0, 11500.0, 12000.0]
-    assert [r.section_top_ft for r in result.top_down] == [1250.0, 8000.0, 11750.0]
+    # At the shared shoe, FG limit = 14.6 + 1.75/2 - .5 = 14.975.
+    # The next crossing is 6000 + 1000 * (14.975 - 9.5) = 11,475 ft.
+    assert [r.seat_ft for r in result.top_down] == pytest.approx([7750, 11475, 12000])
+    assert [r.section_top_ft for r in result.top_down] == pytest.approx([1250, 7750, 11475])
     assert [r.mud_weight_ppg for r in result.top_down] == pytest.approx(
-        [11.25, 15.0, 15.5])
+        [11.25, 14.975, 15.5])
     assert [r.criterion for r in result.top_down] == [
         "pore_side", "pore_side", "td"]
     assert "11.50 ppg" in result.top_down[0].reason
     assert "11.25 ppg at 1,250 ft" in result.top_down[0].reason
-    assert "15.10 ppg at 8,000 ft" in result.top_down[1].reason
+    assert "14.97 ppg at 7,750 ft" in result.top_down[1].reason
     assert len(result.differences) == 4
     assert result.differences[0].startswith("top-down seat 7,750 ft")
     assert "nearest bottom-up seat is 8,800 ft" in result.differences[0]
@@ -494,7 +493,7 @@ def test_committed_synthetic_example_reports_both_methods():
     example = runpy.run_path(str(root / "examples/well/casing_seats.py"))
     out = example["worked_example"]()
     assert [r["seat_ft"] for r in out["bottom_up"]] == [1000.0, 3000.0, 8800.0]
-    assert [r["seat_ft"] for r in out["top_down"]] == [7750.0, 11500.0, 12000.0]
+    assert [r["seat_ft"] for r in out["top_down"]] == pytest.approx([7750, 11475, 12000])
     # 3,000 to 8,800 ft, KI 0: H = 3,000 x 0.5 / 10.3 = 145.6 ft;
     # capacity (12.25^2 - 5^2) / 1029.4 = 0.12149 bbl/ft, volume 17.7 bbl.
     rows = {(r["shoe_ft"], r["design_kick_intensity_ppg"]): r

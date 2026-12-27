@@ -309,6 +309,8 @@ def _depth_grid(td_ft: float, profiles: Sequence[PressureProfile],
     """A depth grid including every profile anchor (kinks are candidates)."""
     pts = set(np.linspace(0.0, td_ft, n).tolist())
     for prof in profiles:
+        if prof.depths_ft[0] > 0 or prof.depths_ft[-1] < td_ft:
+            raise ValueError(f"pressure profile {prof.label!r} must cover surface to TD")
         pts.update(d for d in prof.depths_ft if 0.0 <= d <= td_ft)
     return np.array(sorted(pts))
 
@@ -815,10 +817,9 @@ def check_production_casing(
 ) -> dict[str, ModeCheckResult]:
     """Run the standard production-casing design checks for one product.
 
-    Returns the governing (lowest-DF) burst check across the tubing-leak and
-    frac screen-out load cases, the full-evacuation collapse check, the
-    buoyed-weight tension check, and the triaxial check on the governing
-    burst case.
+    Burst is governed by the smallest achieved-to-required factor ratio.
+    Triaxial stress governs independently across the same pressure cases.
+    Collapse assumes full evacuation and tension uses buoyed weight.
     """
     external = burst_external_profile(
         well.mud_ppg, well.toc_ft, well.outer_shoe_ft, well.td_ft,
@@ -829,16 +830,21 @@ def check_production_casing(
         well.td_ft, gas_gradient_psi_ft=well.gas_gradient_psi_ft)
     sicp = shut_in_tubing_pressure(well.reservoir_pressure_psi, well.td_ft,
                                    well.gas_gradient_psi_ft)
-    burst_cases = [
-        check_burst(casing_product, leak, external, well.td_ft, factors,
-                    sicp_psi=sicp),
-    ]
-    if well.frac_surface_pressure_psi > 0.0:
-        frac = injection_internal_profile(well.frac_surface_pressure_psi,
-                                          well.frac_fluid_ppg, well.td_ft)
-        burst_cases.append(
-            check_burst(casing_product, frac, external, well.td_ft, factors))
-    governing_burst = min(burst_cases, key=lambda r: r.min_design_factor)
+    profiles = [(leak, sicp)]
+    pressure = _v.non_negative("frac_surface_pressure_psi", well.frac_surface_pressure_psi)
+    if pressure > 0:
+        profiles.append((injection_internal_profile(pressure, well.frac_fluid_ppg,
+                                                     well.td_ft), None))
+    governing_burst = min(
+        (check_burst(casing_product, profile, external, well.td_ft, factors,
+                     sicp_psi=shut_in) for profile, shut_in in profiles),
+        key=lambda r: r.min_design_factor / r.required_design_factor,
+    )
+    governing_triaxial = min(
+        (check_triaxial(casing_product, profile, external, weight_ppf, well.td_ft,
+                        well.mud_ppg, factors=factors) for profile, _ in profiles),
+        key=lambda r: r.min_design_factor,
+    )
 
     collapse_external = fluid_column_profile(well.mud_ppg, well.td_ft,
                                              label="mud to surface")
@@ -848,9 +854,6 @@ def check_production_casing(
                                    well.td_ft, factors=factors),
         "tension": check_tension(casing_product, weight_ppf, well.td_ft,
                                  well.mud_ppg, factors=factors),
-        "triaxial": check_triaxial(
-            casing_product,
-            leak, external, weight_ppf, well.td_ft, well.mud_ppg,
-            factors=factors),
+        "triaxial": governing_triaxial,
     }
     return results

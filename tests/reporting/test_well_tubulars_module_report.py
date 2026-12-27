@@ -155,8 +155,8 @@ def assert_hand_balance(data):
     close(ten["max_load"], h["t0"])
     close(ten["min_design_factor"], h["tension_df"])
     assert ten["required_design_factor"] == DF_TENSION and ten["passes"] is True
-    tri = ch["triaxial"]
-    # Finding F1: the triaxial check uses the tubing-leak case, not the governing burst case.
+    # F1 checks both direct calls and the governing result.
+    tri = data["leak_triaxial"]
     assert tri["load_case"] == "tubing leak (SITP on packer fluid)"
     assert tri["governing_depth_ft"] == 0.0 and tri["rating"] == YP
     close(tri["max_load"], h["vme_leak"])
@@ -167,6 +167,7 @@ def assert_hand_balance(data):
     close(ft["max_load"], h["vme_frac"])
     close(ft["min_design_factor"], h["frac_triaxial_df"])
     assert ft["min_design_factor"] < tri["min_design_factor"]
+    assert ch["triaxial"] == ft
     close(data["max_frac_surface_pressure_psi"], h["max_frac"])
     env = data["vme_envelope_probe"]
     assert len(env) == 10
@@ -205,7 +206,7 @@ def test_public_api_matches_hand_arithmetic():
     close(results["burst"].min_design_factor, h["burst_df"])
     close(results["collapse"].min_design_factor, h["collapse_df"])
     close(results["tension"].min_design_factor, h["tension_df"])
-    close(results["triaxial"].min_design_factor, h["triaxial_df"])
+    close(results["triaxial"].min_design_factor, h["frac_triaxial_df"])
     envelope = IsotropicVmeEnvelope(product.to_tubular_geometry(), 1.0).compute(10)
     # Finding F2 fixed (#6275): tension and compression each carry burst and collapse.
     for side in (envelope[:, 0] < 0, envelope[:, 0] > 0):

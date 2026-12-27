@@ -47,7 +47,8 @@ class RodGrade:
 #: API 11B sucker-rod grades.
 API_11B_ROD_GRADES: dict[str, RodGrade] = {
     "C": RodGrade("C", 90_000, 115_000, "AISI 1536 carbon; medium loads"),
-    "K": RodGrade("K", 85_000, 115_000, "AISI 4623 alloy; corrosive service"),
+    # LUFKIN Grade K rod data sheet (2022), p. 2.
+    "K": RodGrade("K", 90_000, 115_000, "AISI 4623 alloy; corrosive service"),
     "D": RodGrade("D", 115_000, 140_000, "carbon/alloy; high loads"),
 }
 
@@ -128,6 +129,10 @@ class SuckerRod:
         Returns the min/max/allowable stresses, the loading (utilisation =
         Smax / SA) and a ``passes`` flag.
         """
+        peak_load_lbf = _v.finite("peak_load_lbf", peak_load_lbf)
+        min_load_lbf = _v.finite("min_load_lbf", min_load_lbf)
+        if peak_load_lbf < min_load_lbf:
+            raise ValueError("peak_load_lbf must be at least min_load_lbf")
         s_max = self.stress_psi(peak_load_lbf)
         s_min = self.stress_psi(min_load_lbf)
         s_allow = self.allowable_stress_psi(s_min)

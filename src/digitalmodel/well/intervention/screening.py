@@ -28,6 +28,7 @@ from typing import Sequence
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.well.completion.pump_down._validation import finite, scalar
 
 
@@ -197,7 +198,10 @@ def candidate_screen(
             reason = "zero_rate_requires_diagnosis"
         elif any(q <= 0 for q in forecasts):
             reason = "zero_forecast"
-        elif all(p.rate_bopd < q * (1 - threshold) for p, q in zip(tail, forecasts)):
+        elif all(
+            not within_limit((q - p.rate_bopd) / q, threshold)
+            for p, q in zip(tail, forecasts)
+        ):
             reason = "persistent_shortfall"
     return CandidateResult(
         reason == "persistent_shortfall",
@@ -231,7 +235,9 @@ def uplift_from_shortfall(candidate: CandidateResult, recovery_fraction: Band) -
         raise ValueError("recovery fraction must be between 0 and 1")
     if candidate.predicted_bopd is None or candidate.measured_bopd is None:
         raise ValueError("a measured and predicted oil rate are required")
-    gap = max(candidate.predicted_bopd - candidate.measured_bopd, 0)
+    predicted = scalar(candidate.predicted_bopd, "bbl/day", "predicted rate")
+    measured = scalar(candidate.measured_bopd, "bbl/day", "measured rate")
+    gap = max(predicted - measured, 0)
     return Band(gap * recovery_fraction.low, gap * recovery_fraction.high)
 
 

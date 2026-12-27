@@ -49,7 +49,8 @@ Method point estimates are combined into a normal distribution whose spread
 carries (a) the *between-method* disagreement and (b) an assumed *within-method*
 model uncertainty ``model_sigma``. P10/P50/P90 follow from the standard-normal
 quantiles (z = +/-1.2816). A simple **calibration** shifts or scales the
-distribution to honour a measured point (offset-well RFT/MDT or LOT/FIT).
+distribution to honour a measured pore pressure (offset-well RFT/MDT).
+LOT and FIT constrain formation strength. Without pore data keep the prediction.
 
 Safe drilling window
 --------------------
@@ -303,7 +304,7 @@ def eaton_pore_pressure(
     pp = overburden_emw_ppg - (
         overburden_emw_ppg - normal_pressure_emw_ppg
     ) * (ratio ** n)
-    return pp
+    return _v.positive("Eaton pore pressure", pp)
 
 
 def bowers_pore_pressure(
@@ -365,7 +366,7 @@ def bowers_pore_pressure(
     pp_emw = pp_psi / (_PSI_PER_PPG_FT * tvd_ft)
     # Floor at the fluid (normal) line is not enforced here; the caller may
     # clamp. Cap at overburden to keep it physical.
-    return min(pp_emw, overburden_emw_ppg)
+    return _v.positive("Bowers pore pressure", min(pp_emw, overburden_emw_ppg))
 
 
 # ---------------------------------------------------------------------------
@@ -415,17 +416,17 @@ def calibrate(
     measured_emw_ppg: float,
     mode: str = "shift",
 ) -> PorePressureDistribution:
-    """Calibrate a distribution to a measured pore pressure (RFT/MDT, LOT/FIT).
+    """Calibrate a distribution to a measured pore pressure (RFT/MDT).
 
     ``mode='shift'`` translates the distribution so its P50 hits the measured
     value (offset bias). ``mode='scale'`` multiplies by ``measured / P50``
     (proportional correction). ``mode='none'`` returns the input unchanged.
     The calibration delta/factor is recorded on the returned object.
-    For 'shift' and 'scale', ``measured_emw_ppg`` must be a finite real scalar.
+    For 'shift' and 'scale', ``measured_emw_ppg`` must be finite and positive.
     """
     if mode == "none":
         return dist
-    measured_emw_ppg = _v.finite("measured_emw_ppg", measured_emw_ppg)
+    measured_emw_ppg = _v.positive("measured_emw_ppg", measured_emw_ppg)
     if mode == "shift":
         delta = measured_emw_ppg - dist.p50
         out = dist.shifted(delta)
@@ -486,6 +487,7 @@ def safe_drilling_window(
     kick_margin_ppg = _v.non_negative("kick_margin_ppg", kick_margin_ppg)
     loss_margin_ppg = _v.non_negative("loss_margin_ppg", loss_margin_ppg)
 
+    _v.positive("pore_pressure.p50", pore_pressure.p50)
     static_low = pore_pressure.p90 + kick_margin_ppg
     static_high = fracture.p10 - loss_margin_ppg
     dynamic_low = static_low
@@ -618,7 +620,7 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     if calib_cfg and calib_cfg.get("mode", "none") != "none":
         dist = calibrate(
             dist,
-            measured_emw_ppg=float(calib_cfg["measured_pore_pressure_emw_ppg"]),
+            measured_emw_ppg=calib_cfg["measured_pore_pressure_emw_ppg"],
             mode=calib_cfg.get("mode", "shift"),
         )
 

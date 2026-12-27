@@ -627,3 +627,39 @@ def test_unusable_bit_balling_baseline_warns_without_losing_kick():
     assert [(e.dysfunction_type, e.start_time) for e in events] == [
         (DysfunctionType.KICK, 80.0)
     ]
+
+
+def test_initial_flow_excess():
+    df = _make_df(2)
+    df.loc[0, "flow_out"] = 660
+    assert [(e.dysfunction_type, e.start_time) for e in _detector().detect(df)] == [
+        (DysfunctionType.KICK, 0)
+    ]
+
+
+def test_zero_torque_preserves_kick():
+    df = _make_df(10, torque=0., string_weight=200000.)
+    df.loc[5:, ["torque", "string_weight", "flow_out"]] = [5000, 220000, 660]
+    events = _detector().detect(df)
+    assert (DysfunctionType.KICK, 5) in [(e.dysfunction_type, e.start_time) for e in events]
+    assert all(e.dysfunction_type != DysfunctionType.WELLBORE_INSTABILITY for e in events)
+
+
+def test_elapsed_windows():
+    df = _make_df(60)
+    df["time_s"] *= 2
+    df["torque"] = [3000, 7000] * 30
+    assert [(e.dysfunction_type, e.start_time) for e in _detector().detect(df)] == [
+        (DysfunctionType.STICK_SLIP, 0)
+    ]
+    df["time_s"] /= 10
+    assert _detector().detect(df) == []
+
+
+def test_elapsed_mse_baseline():
+    df = _make_df(100)
+    df["time_s"] *= 2
+    df.loc[30:, "rop"] = 10
+    assert [(e.dysfunction_type, e.start_time) for e in _detector().detect(df)] == [
+        (DysfunctionType.BIT_BALLING, 60)
+    ]
