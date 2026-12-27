@@ -782,6 +782,24 @@ def _mudmat_vhm_capacity(fn):
     return result
 
 
+def _mattress_restraint_spacing(fn):
+    # aceengineer-website#684: line 400 N/m horizontal, 200 N/m lift, 500 N/m submerged,
+    # friction 0.5; mattress 50 kN, friction 0.5; SF 1.5.
+    case1 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5)
+    assert math.isclose(case1["unrestrained_line_load_n_per_m"], 250.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["mattress_restraint_kn"], 25.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["max_spacing_m"], 25000.0 / 375.0, rel_tol=REL_TOL)
+    case2 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 5.0, 10.0, 0.5, 1.5)
+    assert math.isclose(case2["mattress_restraint_kn"], 15.0, rel_tol=REL_TOL)
+    assert math.isclose(case2["max_spacing_m"], 40.0, rel_tol=REL_TOL)
+    # Follow-up: lift 2500 N/m above the weight; the net uplift 2000 N/m loads the mattress.
+    result = fn(400.0, 2500.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5, spacing_m=40.0)
+    assert math.isclose(result["utilisation"], 2.56, rel_tol=REL_TOL)
+    assert math.isclose(result["mattress_normal_force_kn"], -30.0, rel_tol=REL_TOL)
+    assert math.isclose(result["uplift_spacing_limit_m"], 25.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
