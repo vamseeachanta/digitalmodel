@@ -31,7 +31,7 @@ EI = 207e9 * math.pi / 64 * (OD**4 - (OD - 2 * WT) ** 4)
 def _case():
     return expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT}],
                         span_lengths_m=[L], gaps_m=[0.5], current_velocities_ms=[0.5],
-                        water_depth_m=100.0)[0]
+                        water_depth_m=100.0, content_density_kgm3=0.0)[0]
 
 
 def test_upper_branch_hand_value():
