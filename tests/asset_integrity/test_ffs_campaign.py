@@ -288,3 +288,39 @@ def test_unused_repair_inputs_are_named_one_by_one(campaign):
     # The repair route stays exercised by the example: PIPE-04 reaches it.
     assert result["repair_recommendations"]["PIPE-04"]["candidate_classes"] == ["A"]
     assert not any("PIPE-04" in e["input"] for e in result["inputs_not_used"])
+
+
+@pytest.mark.parametrize("row", [None, {}, {"component": None}])
+def test_campaign_requires_component_records(campaign, row):
+    with pytest.raises(ValueError, match="component"):
+        run_campaign(dict(campaign, components=[row]))
+
+
+def test_campaign_requires_a_mapping():
+    with pytest.raises(ValueError, match="campaign"):
+        run_campaign(None)
+
+
+@pytest.mark.parametrize("field", ["input_units", "design_code", "grid"])
+def test_campaign_requires_a_grid_with_units_and_design_code(campaign, field):
+    row = campaign["components"][0]
+    if field == "grid":
+        del row[field]
+    elif field == "design_code":
+        row["component"][field] = None
+    else:
+        row[field] = None
+    with pytest.raises(ValueError, match=field):
+        run_campaign(campaign)
+
+
+def test_campaign_refuses_misspelled_breach_flag(campaign):
+    campaign["components"][0]["repair_context"] = {"active_leak_typo": True}
+    with pytest.raises(ValueError, match="active_leak_typo"):
+        run_campaign(campaign)
+
+
+def test_campaign_rejects_malformed_repair_record(campaign):
+    campaign["components"][0]["repair_context"] = False
+    with pytest.raises(ValueError, match="repair_context"):
+        run_campaign(campaign)
