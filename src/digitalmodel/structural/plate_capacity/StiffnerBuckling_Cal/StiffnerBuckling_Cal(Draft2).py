@@ -57,7 +57,7 @@ Z_Gp=Y_GA-(t_G/2)
 
 Z_Gt=HW_G+TF_G-(Z_Gp-t_G/2)
 
-EIe_Gx=(TW_G*HW_G**3/12)+(B_G*TF_G**3/12)+(s_G*t_G**3/12)+A_Gp*(YG_COG_plate-Y_GA)**2+A_Gw*(YG_COG_Web-Y_GA)**2+A_Gf*(Y_COG_Flange-Z_Gp)**2
+EIe_Gx=(TW_G*HW_G**3/12)+(B_G*TF_G**3/12)+(s_G*t_G**3/12)+A_Gp*(YG_COG_plate-Y_GA)**2+A_Gw*(YG_COG_Web-Y_GA)**2+A_Gf*(Y_COG_Flange-Y_GA)**2
 
 Ie_Gx=1/12*A_Gf*B_G**2+ef_G*(A_Gf/(1+A_Gf/A_Gw))
 
@@ -88,8 +88,8 @@ Ax_Ge=Ax_Gp+Ax_Gw+Ax_Gf           #78
 
 Xx_GCOG=0                         #79
 
-# (G75*G71+G75*G72+G76*G73)/G78
-Y_GGA=(Ax_Gw*YGx_COG_plate+Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/Ax_Ge
+# (G74*G71+G75*G72+G76*G73)/G78
+Y_GGA=(Ax_Gp*YGx_COG_plate+Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/Ax_Ge
 
 eY_GGB=(Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/(Ax_Gw+Ax_Gf)
 
@@ -99,9 +99,9 @@ z_GGp=Y_GGA-t_G/2
 
 z_GGt=hwG_G+tf_G-(z_GGp-t_G/2)
 
-EIe_GGx=(tw_G*hwG_G**3/12)+(tf_G*b_G**3/12)+(t_G*s_G**3/12)+Ax_Gp*(YGx_COG_plate-Y_GGA)**2+Ax_Gw*(YGx_COG_Web-Y_GGA)**2+Ax_Gf*(Yx_COG_Flange-Y_GGA)**2
+EIe_GGx=(tw_G*hwG_G**3/12)+(b_G*tf_G**3/12)+(s_G*t_G**3/12)+Ax_Gp*(YGx_COG_plate-Y_GGA)**2+Ax_Gw*(YGx_COG_Web-Y_GGA)**2+Ax_Gf*(Yx_COG_Flange-Y_GGA)**2
 
-Ie_GGx=1/12*A_Gf*b_G**2+ef_GG*(A_Gf/(1+A_Gf/Ax_Gw))
+Ie_GGx=1/12*Ax_Gf*b_G**2+ef_GG*(Ax_Gf/(1+Ax_Gf/Ax_Gw))
 
 Ie_GG=sqrt(EIe_GGx/Ax_Ge)
 
@@ -202,7 +202,9 @@ if(x3<1):
 else:
     print(x4)
     
-C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-x3)
+if x3 > 1:
+    print("Plate stress exceeds resistance, ratio", x3)
+C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-min(x3, x4))
 
 Beta_G=(3*C133_G+0.2)/(C133_G+0.2)
 
@@ -254,7 +256,9 @@ fe_GGp=fy_G*Ksi_G/sqrt(1+λe_GG**2)
 
 x9=σj_GGsd/fe_GGp #c145
 
-C146_G=hwG_G/s_G*(t_G/tw_G)**3*sqrt(1-x9)
+if x9 > 1:
+    print("Girder plate stress exceeds resistance, ratio", x9)
+C146_G=hwG_G/s_G*(t_G/tw_G)**3*sqrt(1-min(x9, 1))
 
 Beta_GG=(3*C146_G+0.2)/(C146_G+0.2)
 
@@ -313,7 +317,7 @@ else:
 
             # Girder - Torsional Buckling Strength
                                                                                             
-fE_GGT=(A1_GG+(TF_G/tw_G)**2*Ax_Gf)/(A1_GG+3*A1_GG)*Beta_GG*(G_G*Ksi_G*(tw_G/hwG_G)**2)+3.14**2*E_G*Ksi_G*Ie_GGx/((A1_GG/3+Ax_Gf)*Lt_G**2)
+fE_GGT=(Ax_Gw+(tf_G/tw_G)**2*Ax_Gf)/(Ax_Gw+3*Ax_Gf)*Beta_GG*(G_G*Ksi_G*(tw_G/hwG_G)**2)+3.14**2*E_G*Ksi_G*Ie_GGx/((Ax_Gw/3+Ax_Gf)*Lt_G**2)
 
 λT_GG=sqrt(fy_G*Ksi_G/fE_GGT) #173
 
@@ -341,7 +345,7 @@ fk1_G=fr_G
 
 fk2_G=(1+μgp_G+λ_Gbar1**2-sqrt((1+μgp_G+λ_Gbar1**2)**2-4*λ_Gbar1**2))/(2*λ_Gbar1**2)*fr_G
 
-fk3_G=fk1_G
+fk3_G=fk2_G if λ_Gbar1 > 0.2 else fk1_G
 
 if(λ_Gbar1>0.2):
     print(fk2_G)
@@ -375,7 +379,7 @@ f1k_G=fy_G*Ksi_G
 
 f2k_G=(1+μ1_G+λ_Gbar2**2-sqrt((1+μ1_G+λ_Gbar2**2)**2-4*λ_Gbar2**2))/(2*λ_Gbar2**2)*fr1_G
 
-f3k_G=f1k_G
+f3k_G=f2k_G if λ_Gbar2 > 0.2 else f1k_G
 
 if(λ_Gbar2>0.2):
     print(f2k_G)
@@ -458,11 +462,11 @@ TRd=float("nan") if any(isnan(v) for v in _TRd_all) else min(_TRd_all)
 
                # Stiffener Resistance
 
-NRd_G=((A_Ge+(Lt_G*t_G))*fy_G)*Ksi_G/ym_G
+NRd_G=(A_Ge*fy_G)*Ksi_G/ym_G
 
-NRd1_G=(A_Ge+Lt_G*t_G)*(fk3_G/ym_G)
+NRd1_G=A_Ge*(fk3_G/ym_G)
 
-NRd2_G=(A_Ge+Lt_G*t_G)*(f3k_G/ym_G)
+NRd2_G=A_Ge*(f3k_G/ym_G)
 
 WeP_G=(EIe_Gx/Z_Gp)
 
@@ -481,7 +485,7 @@ NE_G=(3.14**2)*E_G*Ksi_G*A_Ge/(Ik1/Ie_G)**2
 
            #Stiffener Loading 
 
-NSd_G=σxsd*(A_Ge+s_G*B_G)+τsd*s_G*B_G
+NSd_G=σxsd*A_Ge
 
 M1sd_G=Qsd_G*((L_G/1000)**2)/12
 
@@ -501,7 +505,7 @@ UT3_G=NSd_G/NRd1_G-2*NSd_G/NRd_G+(M1sd_G-NSd_G*Z1_G)/(MpRd1_G*(1-NSd_G/NE_G))+U1
 
 UT4_G=NSd_G/NRd2_G+(M1sd_G-NSd_G*Z1_G)/(Ms1Rd_G*(1-M1sd_G/NE_G))+U1_G
 
-UMT1_G=max(UT1_G,UT4_G)
+UMT1_G=max(UT1_G,UT2_G,UT3_G,UT4_G)
 
 
 # Stiffener Combined Loading Utilization, Lateral Pressure on Stiffener side
@@ -516,7 +520,7 @@ U3T_G=NSd_G/NRd2_G+(M1sd_G-NSd_G*Z1_G)/(Ms1Rd_G*(1-M1sd_G/NE_G))+U1_G
 
 U4T_G=NSd_G/NRd1_G-2*NSd_G/NRd_G+(M1sd_G-NSd_G*Z1_G)/(MpRd1_G*(1-NSd_G/NE_G))+U1_G
 
-UMT2_G=max(U1T_G,U4T_G)
+UMT2_G=max(U1T_G,U2T_G,U3T_G,U4T_G)
 
 
 # Girder Resistance
@@ -570,7 +574,11 @@ M1SD_GG=qsd_GG*((LG_G/1000)**2)/12
 
 M2SD_GG=qsd_GG*((LG_G/1000)**2)/24
 
-U12_GG=(τsd/Psd_GG)**2
+# Girder shear stress resistance (MPa) from the critical stress above.
+TRd_GG=(τCrg1_G if λτ_G < 1 else τCrg2_G)/ym_G
+if TRd_GG <= 0:
+    raise ValueError("TRd_GG must be positive")
+U12_GG=(τsd/TRd_GG)**2
 
 # Girder Combined Loading Utilization, Lateral Pressure on Plate side
        
@@ -582,19 +590,11 @@ UT31_G=NYSD_GG/NRd2_GG-2*NYSD_GG/NRd_GG+(M2SD_GG+NYSD_GG*Z_GG/1000)/(MstRd_GG*(1
 
 UT41_G=NYSD_GG/NRd2_GG+(M2SD_GG+NYSD_GG*Z_GG/1000)/(MpRd1_GG*(1-NYSD_GG/NE_GG))+U12_GG
 
-UMT11_G=NYSD_GG/NRd2_GG+(M2SD_GG+NYSD_GG*Z_GG/1000)/(MpRd1_GG*(1-NYSD_GG/NE_GG))+U12_GG
+UMT11_G=max(UT11_G,UT21_G,UT31_G,UT41_G)
 
-# Girder Combined Loading Utilization, Lateral Pressure on Stiffener side
-
-UT11_G=NYSD_GG/NRd2_GG-2*NYSD_GG/NRd_GG+(M2SD_GG+NYSD_GG*Z_GG/1000)/(MstRd_GG*(1-NYSD_GG/NE_GG))+U12_GG
-
-UT11_G=NYSD_GG/NRd2_GG+(M2SD_GG+NYSD_GG*Z_GG/1000)/(MpRd1_GG*(1-NYSD_GG/NE_GG))+U12_GG
-
-UT11_G=NYSD_GG/NRd2_GG+(M1SD_GG-NYSD_GG*Z_GG/1000)/(Ms1Rd_GG*(1-NYSD_GG/NE_GG))+U12_GG
-
-UT11_G=NYSD_GG/NRd1_GG-2*NYSD_GG/NRd_GG+(M1SD_GG-NYSD_GG*Z_GG/1000)/(MpRd1_GG*(1-NYSD_GG/NE_GG))+U12_GG
-
-UTM1_G=max(UT11_G,UT11_G)
+# Stiffener-side pressure reverses the order of the same four checks.
+UT12_G, UT22_G, UT32_G, UT42_G = UT31_G, UT41_G, UT11_G, UT21_G
+UTM1_G=max(UT12_G,UT22_G,UT32_G,UT42_G)
 
 
 

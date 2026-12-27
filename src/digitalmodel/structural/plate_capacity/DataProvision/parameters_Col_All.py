@@ -3,7 +3,17 @@
 # Plate1 data is obtained from workbook: a project plate-buckling template workbook (held privately);
 # worksheet: "Standard Buckling Calculations" ; Column (G-H-I-J-K)
 
+from math import sqrt
+
 import munch
+
+from digitalmodel.infrastructure.calculations.plate_buckling import dnv_c201_kappa
+
+
+def _kappa(plate):
+    ratio = plate["PlateBreadth"] / plate["PlateThickness"]
+    return dnv_c201_kappa(1.1 * ratio * sqrt(plate["YieldStrength"] / plate["YoungsModulus"]))
+
 
 plateGData1 = {'PlateLength': 2.69, 'PlateLength_unit' : 'm',
                   'PlateBreadth' : 0.70, 'PlateBreadth_unit' : 'm',
@@ -112,7 +122,7 @@ plateHLoading1 = {'LongtudinalStress' : 0.3, 'LongtudinalStress_unit' : 'ksi',
                 'ShearStress' : 1.0, 'ShearStress_unit' : 'ksi'}
 
 
-constantHvalue1 = {'BucklingFactor' : 0.15,
+constantHvalue1 = {'BucklingFactor' : _kappa(plateHDataFT1),
                    'BCedges_simplysupported_long': 4,
                    'BC_sideclamped_long' : 7.00,
                    'Resulting material factor': 1.15,
@@ -202,7 +212,7 @@ plateILoading1 = {'LongtudinalStress' : 0.6, 'LongtudinalStress_unit' : 'ksi',
 
 
 
-constantIvalue1 = {'BucklingFactor' : 0.15,
+constantIvalue1 = {'BucklingFactor' : _kappa(plateIDataFT1),
                    'BCedges_simplysupported_long': 4,
                    'BC_sideclamped_long' : 7.00,
                    'Resulting material factor': 1.15,
@@ -276,9 +286,9 @@ plateJData1 = {'PlateLength': 1.65, 'PlateLength_unit' : 'm',
                   'YoungsModulus' : 30450, 'YoungsModulus_unit' : 'ksi'}
 
 
-plateJDataFT1 = {'PlateLength': 5.43, 'PlateLength_unit' : 'ft',
-                  'PlateBreadth' : 2.30, 'PlateBreadth_unit' : 'ft',
-                  'PlateThickness' : 0.043, 'PlateThickness_unit' : 'ft',
+plateJDataFT1 = {'PlateLength': plateJData1['PlateLength'] / 0.3048, 'PlateLength_unit' : 'ft',
+                  'PlateBreadth': plateJData1['PlateBreadth'] / 0.3048, 'PlateBreadth_unit' : 'ft',
+                  'PlateThickness': plateJData1['PlateThickness'] / 0.3048, 'PlateThickness_unit' : 'ft',
                   'AverageWaterDepth' : 131.23, 'AverageWaterDepth_unit' : 'ft',
                   'YieldStrength' : 34 , 'YieldStrength_unit' : 'ksi',
                   'PoissionsRatio' : 0.30,
@@ -362,9 +372,9 @@ plateKData1 = {'PlateLength': 1.84, 'PlateLength_unit' : 'm',
                   'YoungsModulus' : 30450, 'YoungsModulus_unit' : 'ksi'}
 
 
-plateKDataFT1 = {'PlateLength': 6.03, 'PlateLength_unit' : 'ft',
-                  'PlateBreadth' : 2.30, 'PlateBreadth_unit' : 'ft',
-                  'PlateThickness' : 0.039, 'PlateThickness_unit' : 'ft',
+plateKDataFT1 = {'PlateLength': plateKData1['PlateLength'] / 0.3048, 'PlateLength_unit' : 'ft',
+                  'PlateBreadth': plateKData1['PlateBreadth'] / 0.3048, 'PlateBreadth_unit' : 'ft',
+                  'PlateThickness': plateKData1['PlateThickness'] / 0.3048, 'PlateThickness_unit' : 'ft',
                   'AverageWaterDepth' : 131.23, 'AverageWaterDepth_unit' : 'ft',
                   'YieldStrength' : 34 , 'YieldStrength_unit' : 'ksi',
                   'PoissionsRatio' : 0.30,

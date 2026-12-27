@@ -1,0 +1,1 @@
+- Legacy plate and stiffener checks now use the governing resistances, section properties and load interactions. Structural stress calculations correct plastic flow, hardening, work and principal strain, reject impossible load steps and preserve the sign of bore pressure.

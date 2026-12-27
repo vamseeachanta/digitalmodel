@@ -57,7 +57,7 @@ Z_Gp=Y_GA-(t_G/2)
 
 Z_Gt=HW_G+TF_G-(Z_Gp-t_G/2)
 
-EIe_Gx=(TW_G*HW_G**3/12)+(B_G*TF_G**3/12)+(s_G*t_G**3/12)+A_Gp*(YG_COG_plate-Y_GA)**2+A_Gw*(YG_COG_Web-Y_GA)**2+A_Gf*(Y_COG_Flange-Z_Gp)**2
+EIe_Gx=(TW_G*HW_G**3/12)+(B_G*TF_G**3/12)+(s_G*t_G**3/12)+A_Gp*(YG_COG_plate-Y_GA)**2+A_Gw*(YG_COG_Web-Y_GA)**2+A_Gf*(Y_COG_Flange-Y_GA)**2
 
 Ie_Gx=1/12*A_Gf*B_G**2+ef_G*(A_Gf/(1+A_Gf/A_Gw))
 
@@ -88,8 +88,8 @@ Ax_Ge=Ax_Gp+Ax_Gw+Ax_Gf           #78
 
 Xx_GCOG=0                         #79
 
-# (G75*G71+G75*G72+G76*G73)/G78
-Y_GGA=(Ax_Gw*YGx_COG_plate+Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/Ax_Ge
+# (G74*G71+G75*G72+G76*G73)/G78
+Y_GGA=(Ax_Gp*YGx_COG_plate+Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/Ax_Ge
 
 eY_GGB=(Ax_Gw*YGx_COG_Web+Ax_Gf*Yx_COG_Flange)/(Ax_Gw+Ax_Gf)
 
@@ -99,9 +99,9 @@ z_GGp=Y_GGA-t_G/2
 
 z_GGt=hwG_G+tf_G-(z_GGp-t_G/2)
 
-EIe_GGx=(tw_G*hwG_G**3/12)+(tf_G*b_G**3/12)+(t_G*s_G**3/12)+Ax_Gp*(YGx_COG_plate-Y_GGA)**2+Ax_Gw*(YGx_COG_Web-Y_GGA)**2+Ax_Gf*(Yx_COG_Flange-Y_GGA)**2
+EIe_GGx=(tw_G*hwG_G**3/12)+(b_G*tf_G**3/12)+(s_G*t_G**3/12)+Ax_Gp*(YGx_COG_plate-Y_GGA)**2+Ax_Gw*(YGx_COG_Web-Y_GGA)**2+Ax_Gf*(Yx_COG_Flange-Y_GGA)**2
 
-Ie_GGx=1/12*A_Gf*b_G**2+ef_GG*(A_Gf/(1+A_Gf/Ax_Gw))
+Ie_GGx=1/12*Ax_Gf*b_G**2+ef_GG*(Ax_Gf/(1+Ax_Gf/Ax_Gw))
 
 Ie_GG=sqrt(EIe_GGx/Ax_Ge)
 
@@ -192,7 +192,9 @@ if(x3<1):
 else:
     print(x4)
     
-C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-x3)
+if x3 > 1:
+    print("Plate stress exceeds resistance, ratio", x3)
+C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-min(x3, x4))
 
 Beta_G=(3*C133_G+0.2)/(C133_G+0.2)
 
@@ -244,7 +246,9 @@ fe_GGp=fy_G*Ksi_G/sqrt(1+λe_GG**2)
 
 x9=σj_GGsd/fe_GGp #c145
 
-C146_G=hwG_G/s_G*(t_G/tw_G)**3*sqrt(1-x9)
+if x9 > 1:
+    print("Girder plate stress exceeds resistance, ratio", x9)
+C146_G=hwG_G/s_G*(t_G/tw_G)**3*sqrt(1-min(x9, 1))
 
 Beta_GG=(3*C146_G+0.2)/(C146_G+0.2)
 
@@ -303,7 +307,7 @@ else:
 
             # Girder - Torsional Buckling Strength
                                                                                             
-fE_GGT=(A1_GG+(TF_G/tw_G)**2*Ax_Gf)/(A1_GG+3*A1_GG)*Beta_GG*(G_G*Ksi_G*(tw_G/hwG_G)**2)+3.14**2*E_G*Ksi_G*Ie_GGx/((A1_GG/3+Ax_Gf)*Lt_G**2)
+fE_GGT=(Ax_Gw+(tf_G/tw_G)**2*Ax_Gf)/(Ax_Gw+3*Ax_Gf)*Beta_GG*(G_G*Ksi_G*(tw_G/hwG_G)**2)+3.14**2*E_G*Ksi_G*Ie_GGx/((Ax_Gw/3+Ax_Gf)*Lt_G**2)
 
 λT_GG=sqrt(fy_G*Ksi_G/fE_GGT) #173
 
@@ -331,7 +335,7 @@ fk1_G=fr_G
 
 fk2_G=(1+μgp_G+λ_Gbar1**2-sqrt((1+μgp_G+λ_Gbar1**2)**2-4*λ_Gbar1**2))/(2*λ_Gbar1**2)*fr_G
 
-fk3_G=fk1_G
+fk3_G=fk2_G if λ_Gbar1 > 0.2 else fk1_G
 
 if(λ_Gbar1>0.2):
     print(fk2_G)
@@ -365,7 +369,7 @@ f1k_G=fy_G*Ksi_G
 
 f2k_G=(1+μ1_G+λ_Gbar2**2-sqrt((1+μ1_G+λ_Gbar2**2)**2-4*λ_Gbar2**2))/(2*λ_Gbar2**2)*fr1_G
 
-f3k_G=f1k_G
+f3k_G=f2k_G if λ_Gbar2 > 0.2 else f1k_G
 
 if(λ_Gbar2>0.2):
     print(f2k_G)
