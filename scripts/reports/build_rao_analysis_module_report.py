@@ -24,6 +24,13 @@ CHANGES = [{
         "judged implausible. check_phases now refuses a boolean "
         "minimum_heading_factor (F1: True was read as 1)."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Displacement RAO plots are written inside the result folder; the folder "
+        "and file stem were concatenated without a separator (#711). No checked "
+        "value changes."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "rao_analysis.py", "rao_checks.py")

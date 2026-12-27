@@ -3,5 +3,10 @@
     "change": "Initial module report: public API inventory and the five vessel-type RAO checks worked by hand on a synthetic long-wave row (T 40 s, heading 45 deg, deep water), with a short-period row screened out and a 20 % heave error judged implausible. check_phases now refuses a boolean minimum_heading_factor (F1: True was read as 1).",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "Displacement RAO plots are written inside the result folder; the folder and file stem were concatenated without a separator (#711). No checked value changes.",
+    "date": "2026-12-27",
+    "revision": "B"
   }
 ]

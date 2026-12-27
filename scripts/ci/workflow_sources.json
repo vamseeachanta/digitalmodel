@@ -2693,6 +2693,16 @@
    "src/digitalmodel/parametric/refresh.py",
    "src/digitalmodel/solvers/orcaflex/output_control.py"
   ],
+  "rao-read-across": [
+   "src/digitalmodel/_compat.py",
+   "src/digitalmodel/base_configs/modules/rao_analysis/rao_analysis.yml",
+   "src/digitalmodel/base_configs/workflow_keys.yml",
+   "src/digitalmodel/common/input_keys.py",
+   "src/digitalmodel/engine.py",
+   "src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py",
+   "src/digitalmodel/hydrodynamics/rao_analysis/rao_checks.py",
+   "src/digitalmodel/solvers/orcaflex/output_control.py"
+  ],
   "rao-spectral-fatigue": [
    "src/digitalmodel/_compat.py",
    "src/digitalmodel/base_configs/modules/rao_spectral_fatigue/rao_spectral_fatigue.yml",
