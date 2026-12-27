@@ -15,6 +15,8 @@ Method and locators (values and clause numbers only)
   ``M = q_allow aisle_pitch L^2 / 8``. Utilisation
   ``2 P / (q_allow aisle_pitch L)``. The rack footprint pressure
   ``W / (depth x width)`` is reported for information.
+- Row moment uses the same strip and point loads, with as many adjacent
+  racks as fit fully along the span. The row may shift between supports.
 - ``live_load_allowance_kpa`` is a user input (for example the uniform live
   load of ASCE 7-16 Table 4.3-1 for the occupancy; not held here).
 - Deflection flag: ACI 318-19 Table 7.3.1.1 minimum thickness of solid
@@ -59,6 +61,19 @@ def _exceeds(value: float, limit: float) -> bool:
     return value > limit and not math.isclose(value, limit, rel_tol=1e-9)
 
 
+def _row_moment(weight: float, width: float, span: float, count: int) -> float:
+    """Peak simply supported moment under the middle rack or either central rack."""
+    # For an even row the left central rack starts half a width left of
+    # midspan. Peak moment occurs when it and the row centroid straddle
+    # midspan equally, limited by the clearance to the end of the span.
+    offset = 0.0 if count % 2 else width / 2
+    shift = min(offset / 2, max(0.0, span - count * width) / 2)
+    x = span / 2 - offset + shift
+    reaction = count * weight * (0.5 - shift / span)
+    left = (count - 1) // 2
+    return reaction * x - weight * width * left * (left + 1) / 2
+
+
 def rack_floor_load_screen(
     rack_weight_kn: float,
     footprint_m: Sequence[float],
@@ -95,6 +110,11 @@ def rack_floor_load_screen(
     q_eq = w / (width * pitch)
     u_uniform = q_eq / q_allow
     u_conc = 2.0 * w / (q_allow * pitch * span)
+    # Include exact fits such as 2.4 / 0.8 rounded just below three.
+    count = math.floor(span / width + 1e-9)
+    u_row = u_conc
+    if count >= 2:
+        u_row = _row_moment(w, width, span, count) / (q_allow * pitch * span**2 / 8)
 
     factor = 1.0 if fy is None else 0.4 + fy * 1e6 / PSI_TO_PA / 100000.0
     h_min = span / ACI_318_ONE_WAY_SPAN_DEPTH[support] * factor
@@ -110,6 +130,8 @@ def rack_floor_load_screen(
     reasons = []
     if _exceeds(u_uniform, 1.0):
         reasons.append("uniform load above allowance")
+    elif count >= 2 and _exceeds(u_row, 1.0):
+        reasons.append("rack row moment above allowance moment")
     if _exceeds(u_conc, 1.0):
         reasons.append("concentrated moment above allowance moment")
     if deflection["passes"] is False:
@@ -122,6 +144,7 @@ def rack_floor_load_screen(
         "footprint_pressure_kpa": w / (depth * width),
         "uniform_utilisation": u_uniform,
         "concentrated_utilisation": u_conc,
+        "row_utilisation": u_row,
         "deflection": deflection,
         "detailed_analysis_required": bool(reasons),
         "reasons": reasons,

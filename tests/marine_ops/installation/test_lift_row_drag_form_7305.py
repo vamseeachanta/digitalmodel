@@ -11,8 +11,9 @@ Comparators, the public OrcaFlex theory pages (Orcina, retrieved 25 Dec 2026):
   f_Dz = -1/2 p rho Cda Aa v_z |v_z| along the axis;
   https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Sparbuoyandtowedfishdrag.htm
 The hand values below use the row's Cd and area with ``math`` only; p = 1
-(fully submerged). The force is along the flow, opposite in sign to the
-theory page's force on the buoy for v the buoy velocity relative to the fluid.
+(fully submerged). The tests reverse the velocity convention to fluid relative
+to structure. Each nonzero force component has the sign of the corresponding
+relative velocity component. The resultant need not be parallel to the flow.
 """
 
 from __future__ import annotations
@@ -84,3 +85,11 @@ def test_case_drag_check_is_half_rho_cd_a_per_axis(rows):
         cd, area = row["drag_coefficient"], row["drag_area_m2"]
         assert check == pytest.approx(
             [0.5 * RHO * cd[i] * area[i] for i in range(3)], rel=1e-12)
+
+
+def test_cone_drag_is_not_parallel_to_oblique_flow(rows):
+    fx, fy, fz = drag_force_n(rows["orcina-f01-lowered-cone"], [1, 2, -2])
+    assert (fx, fy, fz) == pytest.approx((68610.9375, 137221.875, -270491.76))
+    assert fz / fx == pytest.approx(-3.9424)
+    for doc in (__doc__, drag_force_n.__doc__):
+        assert "along the flow" not in doc

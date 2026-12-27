@@ -254,6 +254,8 @@ FIXED_REGRESSIONS = {
     "S018": ("test_uncomputed_checks_never_pass",),
     "S019": ("test_uncomputed_checks_never_pass",),
     "S020": ("test_uncomputed_checks_never_pass",),
+    "S011": ("test_g0_geometry_setting_refused_before_subprocess",),
+    "S012": ("test_g0_geometry_setting_refused_before_subprocess",),
     "S033": ("test_g0_components_missing_sources_rejected_before_allocation",),
     "S034": ("test_g0_components_missing_sources_rejected_before_allocation",),
     "S073": ("test_g0_geometry_absence_refused_before_work",),
