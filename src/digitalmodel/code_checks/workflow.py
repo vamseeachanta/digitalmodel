@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.code_check_engine import (
     APIRP2RDInput,
@@ -51,9 +52,11 @@ def router(cfg: dict) -> dict:
     rows, not_evaluated, unused_inputs = _run_check(code, inputs)
     criterion_pass = all(bool(row["pass"]) for row in rows)
     csv_path = _results_csv_path(cfg, settings)
-    _write_results_csv(csv_path, rows)
+    governing = max(rows, key=lambda row: row["_unrounded"])
+    for row in rows:
+        del row["_unrounded"]
+    _write_results_csv(csv_path, rows, not_evaluated)
 
-    governing = max(rows, key=lambda row: float(row["utilisation"]))
     if not criterion_pass:
         status = "fail"
     elif not_evaluated:
@@ -145,6 +148,9 @@ def _run_dnv_os_f201(inputs: dict[str, Any]) -> CheckOutput:
     # The engine refuses nonzero pressure; it is listed as not evaluated below.
     results = check_dnv_os_f201(pipe, arc_lengths, tensions, moments)
     rows = _result_rows(CodeStandard.DNV_OS_F201, results)
+    for i, row in enumerate(rows):
+        row["external_pressure_MPa"] = None if external_pressure is None else float(external_pressure[i])
+        row["internal_pressure_MPa"] = None if internal_pressure is None else float(internal_pressure[i])
     not_evaluated = _unevaluated_pressure(
         CodeStandard.DNV_OS_F201,
         {
@@ -215,7 +221,11 @@ def _code_standard(raw_code: Any) -> CodeStandard:
 
 def _model_input_fields(model_type: Any, inputs: dict[str, Any]) -> dict[str, Any]:
     fields = getattr(model_type, "model_fields", getattr(model_type, "__fields__", {}))
-    return {name: inputs[name] for name in fields if name in inputs}
+    selected = {name: inputs[name] for name in fields if name in inputs}
+    for name, value in selected.items():
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError(f"code_check inputs.{name} must not be a boolean")
+    return selected
 
 
 def _require_known_inputs(
@@ -302,17 +312,9 @@ def _array_like(value: Any, size: int, display_name: str) -> np.ndarray:
 
 
 def _float_array(value: Any, display_name: str) -> np.ndarray:
-    if isinstance(value, np.ndarray):
-        values = value
-    elif isinstance(value, (list, tuple)):
-        values = np.array(value, dtype=float)
-    else:
-        values = np.array([value], dtype=float)
-    values = values.astype(float)
+    values = np.atleast_1d(finite_values(f"code_check inputs.{display_name}", value))
     if values.ndim != 1:
         raise ValueError(f"code_check inputs.{display_name} must be one-dimensional")
-    if not np.isfinite(values).all():
-        raise ValueError(f"code_check inputs.{display_name} must be finite")
     return values
 
 
@@ -324,16 +326,21 @@ def _required_float(
     value = _first_value(inputs, aliases)
     if value is None:
         raise ValueError(f"code_check inputs.{display_name} is required")
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError(f"code_check inputs.{display_name} must be numeric, got a boolean")
-    return float(value)
+    number = finite_values(f"code_check inputs.{display_name}", value)
+    if number.ndim:
+        raise ValueError(f"code_check inputs.{display_name} must be a scalar")
+    return float(number)
 
 
 def _first_value(inputs: dict[str, Any], aliases: tuple[str, ...]) -> Any:
-    for alias in aliases:
-        if inputs.get(alias) is not None:
-            return inputs[alias]
-    return None
+    supplied = [name for name in aliases if inputs.get(name) is not None]
+    if not supplied:
+        return None
+    first = inputs[supplied[0]]
+    for name in supplied[1:]:
+        if not np.array_equal(finite_values(supplied[0], first), finite_values(name, inputs[name])):
+            raise ValueError(f"conflicting code_check inputs {supplied[0]} and {name}")
+    return first
 
 
 def _result_rows(code: CodeStandard, results: list[Any]) -> list[dict[str, Any]]:
@@ -341,6 +348,7 @@ def _result_rows(code: CodeStandard, results: list[Any]) -> list[dict[str, Any]]
     for result in results:
         row = _model_dump(result)
         row = {"code": code.value, **row}
+        row["_unrounded"] = getattr(result, "unrounded_utilisation", row["utilisation"])
         rows.append(row)
     if not rows:
         raise ValueError(f"code_check {code.value} returned no results")
@@ -379,8 +387,15 @@ def _input_stem(cfg: dict) -> str:
     return str(cfg.get("basename", "code_check"))
 
 
-def _write_results_csv(path: Path, rows: list[dict[str, Any]]) -> None:
+def _write_results_csv(path: Path, rows: list[dict[str, Any]], not_evaluated: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    if not_evaluated:
+        rows = [
+            {**row, "criterion_pass": row["pass"], "pass": False,
+             "status": "not_evaluated" if row["pass"] else "fail",
+             "not_evaluated": " | ".join(not_evaluated)}
+            for row in rows
+        ]
     fieldnames = list(rows[0].keys())
     for row in rows[1:]:
         for key in row:

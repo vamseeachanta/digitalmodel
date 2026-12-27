@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
+import yaml
+
 _WIKI_PATH_PREFIX = "wikis/"
 _FORBIDDEN_SEGMENTS = ("..", "")
 
@@ -107,19 +109,12 @@ def _read_frontmatter(path: Path) -> Mapping[str, Any]:
     m = _FRONTMATTER_RE.match(text)
     if not m:
         return {}
-    # Minimal YAML-frontmatter parser covering the fields this validator needs.
-    # Avoids adding a yaml dependency for the pilot; the three fields are flat scalars.
-    fm: dict[str, str] = {}
-    for line in m.group(1).splitlines():
-        if ":" not in line or line.lstrip().startswith("#"):
-            continue
-        key, _, rest = line.partition(":")
-        key = key.strip()
-        value = rest.strip()
-        if value.startswith('"') and value.endswith('"'):
-            value = value[1:-1]
-        fm[key] = value
-    return fm
+    # BaseLoader preserves revision strings (including dates) without constructing objects.
+    try:
+        fm = yaml.load(m.group(1), Loader=yaml.BaseLoader)
+    except yaml.YAMLError:
+        return {}
+    return fm if isinstance(fm, dict) else {}
 
 
 def _join_with_layout_detection(base: Path, wiki_path: str) -> Path:

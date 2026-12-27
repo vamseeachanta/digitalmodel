@@ -199,3 +199,9 @@ def test_nonfinite_calculated_values_are_rejected(overrides):
     inputs.update(overrides)
     with pytest.raises(ValueError, match="finite numeric range"):
         stored_energy(**inputs)
+
+
+def test_liquid_energy_just_over_threshold():
+    result = stored_energy(4.249, 493, "liquid", pressure_unit="bar", threshold_j=2347080)
+    assert result.energy_j == pytest.approx(2347080.002273, abs=1e-6)
+    assert result.exceeds_threshold is True

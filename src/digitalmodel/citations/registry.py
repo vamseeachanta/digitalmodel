@@ -83,6 +83,8 @@ def mooring_strength_factor_details(
     condition: Optional[MooringCondition], factor: float
 ) -> dict:
     """Return a validated basis and serializable citation for a matching factor."""
+    if condition is not None:
+        condition = MooringCondition(condition)
     if condition is None or factor != _MOORING_SAFETY_FACTORS[condition][0]:
         return {"strength_factor_basis": "Unsourced scalar line-strength check",
                 "strength_factor_citation": None}
@@ -155,8 +157,10 @@ def get_mooring_safety_factor(
 
     When repo_root is None, defers to the resolver (LLM_WIKI_PATH precedence chain).
     """
-    if condition not in _MOORING_SAFETY_FACTORS:
-        raise ValueError(f"Unknown mooring condition: {condition!r}")
+    try:
+        condition = MooringCondition(condition)
+    except ValueError:
+        raise ValueError(f"Unknown mooring condition: {condition!r}") from None
     value, section = _MOORING_SAFETY_FACTORS[condition]
     citation = Citation(
         section=section,

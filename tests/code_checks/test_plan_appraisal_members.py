@@ -88,7 +88,7 @@ def test_submitted_ratio_on_unevaluated_check_is_undetermined():
     case["submitted"] = {"hydrostatic_collapse": 0.3, "bending": 0.4}
     result = run_appraisal({**packet(), "load_cases": [case]})
     # Ratios were submitted, so the comparison is not "nothing to compare".
-    assert (result["submitted_checks"], result["submission_agrees"]) == (2, True)
+    assert (result["submitted_checks"], result["submission_agrees"]) == (2, None)
     assert rows(result)["hydrostatic_collapse"]["discrepancy"] is None
     report = appraisal_markdown(result)
     assert ("- Submission agrees: not determined (utilisation not computed for "
@@ -102,7 +102,9 @@ def test_submitted_ratio_on_unevaluated_check_is_undetermined():
 def test_only_unevaluated_ratio_submitted_reads_not_determined():
     case = {k: v for k, v in CASE.items() if k != "hydrostatic_pressure"}
     case["submitted"] = {"hydrostatic_collapse": 0.3}
-    report = appraisal_markdown(run_appraisal({**packet(), "load_cases": [case]}))
+    result = run_appraisal({**packet(), "load_cases": [case]})
+    assert result["submission_agrees"] is None
+    report = appraisal_markdown(result)
     assert "- Submission agrees: not determined (utilisation not computed for" in report
 
 

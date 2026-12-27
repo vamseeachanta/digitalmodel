@@ -39,14 +39,11 @@ def _key(standard: str) -> str:
     return re.sub(r"^DNV-(OS|ST|OS/ST)-", "DNV-OS/ST-", s)
 
 
-def _year(edition: str | int) -> str:
-    m = re.search(r"(19|20)\d\d", str(edition))
-    return m.group(0) if m else str(edition)
-
-
 def edition_record(standard: str, edition: str | int) -> Mapping | None:
     """The record covering ``standard`` at ``edition``, or ``None``."""
-    key, year = _key(standard), _year(edition)
+    if not isinstance(standard, str) or not isinstance(edition, (str, int)):
+        return None
+    key, year = _key(standard), str(edition).strip()
     for record in edition_records():
         if _key(record["standard"]) == key and str(record["edition"]) == year:
             return record

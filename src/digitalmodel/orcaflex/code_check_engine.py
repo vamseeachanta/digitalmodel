@@ -143,6 +143,7 @@ class APIRP2RDResult(BaseModel):
     bending_moment_kNm: float = Field(..., description="Bending moment (kN.m)")
     pressure_diff_MPa: float = Field(0.0, description="External-internal pressure difference (MPa)")
     utilisation: float = Field(..., description="Combined utilisation (0-1)")
+    unrounded_utilisation: float | None = Field(None, exclude=True)
     pass_: bool = Field(..., alias="pass", description="Pass/fail")
 
 
@@ -203,6 +204,7 @@ def check_api_rp_2rd(
             bending_moment_kNm=float(M),
             pressure_diff_MPa=0.0,
             utilisation=round(util, 4),
+            unrounded_utilisation=util,
             **{"pass": within_limit(util, 1.0)},
         ))
 
@@ -266,6 +268,7 @@ class DNVOSF201Result(BaseModel):
     tension_kN: float = Field(..., description="Design tension (kN)")
     bending_moment_kNm: float = Field(..., description="Design bending moment (kN.m)")
     utilisation: float = Field(..., description="Combined utilisation (0-1)")
+    unrounded_utilisation: float | None = Field(None, exclude=True)
     pass_: bool = Field(..., alias="pass", description="Pass/fail")
 
 
@@ -332,6 +335,7 @@ def check_dnv_os_f201(
             tension_kN=float(T),
             bending_moment_kNm=float(M),
             utilisation=round(util, 4),
+            unrounded_utilisation=util,
             **{"pass": within_limit(util, 1.0)},
         ))
 

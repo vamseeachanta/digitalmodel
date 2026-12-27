@@ -248,7 +248,7 @@ def tank_report(
 ) -> ReportSpec:
     """Expose arithmetic and evidence gaps; never turn missing sources into PASS."""
     validate_number("water unit weight", water_unit_weight_kn_m3)
-    if not pressure_source.strip():
+    if not isinstance(pressure_source, str) or not pressure_source.strip():
         raise ValueError("pressure source is required")
     inputs = json.loads(json.dumps(asdict(result.inputs), allow_nan=False))
     inputs.update(

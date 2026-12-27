@@ -180,6 +180,9 @@ class Tank:
     height_m: float
     column_perimeters_m: tuple[float, ...] = ()
 
+    def __post_init__(self):
+        object.__setattr__(self, "column_perimeters_m", tuple(self.column_perimeters_m))
+
     @property
     def volume_m3(self) -> float:
         """Gross cylinder capacity pi D² H/4; no operating ullage allowance."""
@@ -234,6 +237,17 @@ class IFRTCase:
     freely_vented: bool = True
     stable_stock: bool = True
     intact_seals: bool = True
+
+    def __post_init__(self):
+        if isinstance(self.fittings, (str, bytes, Mapping)):
+            raise ValueError("fittings must be a collection of DeckFitting entries")
+        try:
+            fittings = tuple(self.fittings)
+        except TypeError as exc:
+            raise ValueError("fittings must be iterable") from exc
+        if not all(isinstance(item, DeckFitting) for item in fittings):
+            raise ValueError("each fitting must be a DeckFitting")
+        object.__setattr__(self, "fittings", fittings)
 
 
 @dataclass(frozen=True)
@@ -304,9 +318,13 @@ def estimate_losses(case: IFRTCase, *, wiki_root: Path | None = None) -> LossRes
         "annual_net_throughput_m3", case.annual_net_throughput_m3, zero=True
     )
     if case.seam_length_m is not None:
-        validate_number("seam_length_m", case.seam_length_m, zero=True)
+        validate_number("seam_length_m", case.seam_length_m, zero=case.deck_type == "welded")
     _factor(case.rim_seal, "lbmol/(ft*year)", wiki_root)
     _factor(case.clingage, "bbl/(1000*ft^2)", wiki_root)
+    if liquid.product == "crude" and case.clingage.citation.wiki_path == _SOURCE_PATH and (
+        case.clingage.citation.section.startswith("Table 7.1-10: gasoline,")
+    ):
+        raise ValueError("gasoline clingage is incompatible with crude oil")
     values = [("KRa", case.rim_seal), ("CS", case.clingage)]
     fitting_sum = 0.0
     for fitting in case.fittings:
@@ -502,6 +520,12 @@ def check_normal_venting(
     roof invalidates this module's routine AP-42 emission method even when
     this independent vent comparison passes.
     """
+    if not isinstance(basis, NormalVentingBasis):
+        raise ValueError("normal venting basis is required")
+    if not isinstance(pressure_vent, RatedVent):
+        raise ValueError("pressure_vent is required")
+    if not isinstance(vacuum_vent, RatedVent):
+        raise ValueError("vacuum_vent is required")
     _resolve(basis.citation, wiki_root)
     for name, value in (("fill_m3_h", fill_m3_h), ("withdrawal_m3_h", withdrawal_m3_h)):
         validate_number(name, value, zero=True)

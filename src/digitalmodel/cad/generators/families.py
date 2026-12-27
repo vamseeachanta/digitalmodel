@@ -53,6 +53,16 @@ def _revolve_profile(b, pts):
 # ---------------------------------------------------------------- flanges
 
 
+def _check_hub_bore(bore, hub_base_d, hub_weld_d):
+    if not 0 <= bore < min(hub_base_d, hub_weld_d):
+        raise ValueError("bore must be nonnegative and smaller than both hub diameters")
+
+
+def _check_bolt_circle(od, bore, bolt_circle, n_bolts, bolt_hole_d):
+    if n_bolts and not bore + bolt_hole_d < bolt_circle < od - bolt_hole_d:
+        raise ValueError("bolt holes must clear the bore and outer edge")
+
+
 def weld_neck_flange(od, thickness, hub_base_d, hub_weld_d, length_thru_hub, bolt_circle, n_bolts,
                      bolt_hole_d, bore, raised_face_d=None, raised_face_h=0.0):
     """Weld neck flange. Flange face on z = 0, hub towards +z.
@@ -62,6 +72,8 @@ def weld_neck_flange(od, thickness, hub_base_d, hub_weld_d, length_thru_hub, bol
     ``raised_face_h`` of the thickness, with diameter ``raised_face_d``.
     """
     b = _b3d()
+    _check_hub_bore(bore, hub_base_d, hub_weld_d)
+    _check_bolt_circle(od, bore, bolt_circle, n_bolts, bolt_hole_d)
     rf = raised_face_h if raised_face_d else 0.0
     rb = bore / 2
     pts = [(rb, 0.0)]
@@ -90,6 +102,8 @@ def weld_neck_flange_volume(od, thickness, hub_base_d, hub_weld_d, length_thru_h
     v = float(n_bolts)
     if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
         raise ValueError(f"n_bolts must be a whole number >= 0, got {n_bolts!r}")
+    _check_hub_bore(bore, hub_base_d, hub_weld_d)
+    _check_bolt_circle(od, bore, bolt_circle, n_bolts, bolt_hole_d)
     rf = raised_face_h if raised_face_d else 0.0
     disk = math.pi / 4 * od ** 2 * (thickness - rf)
     face = math.pi / 4 * raised_face_d ** 2 * rf if rf > 0 else 0.0
@@ -113,6 +127,7 @@ def asme_b16_5_weld_neck(nps, pressure_class, bore, unit="mm", raised_face_d=Non
 
 def plate_flange(od, bore, thickness, bolt_circle, n_bolts, bolt_hole_d):
     """Flat ring flange (slip-on plate or blind when bore = 0) with a bolt circle."""
+    _check_bolt_circle(od, bore, bolt_circle, n_bolts, bolt_hole_d)
     b = _b3d()
     part = b.Cylinder(od / 2, thickness, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
     if bore > 0:
@@ -128,6 +143,7 @@ def plate_flange_volume(od, bore, thickness, bolt_circle, n_bolts, bolt_hole_d):
     v = float(n_bolts)
     if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
         raise ValueError(f"n_bolts must be a whole number >= 0, got {n_bolts!r}")
+    _check_bolt_circle(od, bore, bolt_circle, n_bolts, bolt_hole_d)
     return math.pi / 4 * thickness * (od ** 2 - bore ** 2 - n_bolts * bolt_hole_d ** 2)
 
 
@@ -192,12 +208,18 @@ def _end_chamfer_loss(r, c):
     return math.pi * r * r * c - math.pi * c / 3 * (r * r + r * (r - c) + (r - c) ** 2)
 
 
+def _check_countersink(csk_d, csk_angle):
+    if csk_d and (csk_angle is None or not 0 < csk_angle < 180):
+        raise ValueError("csk_angle must be between 0 and 180 degrees")
+
+
 def hex_nut(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.0, csk_d=None, csk_angle=90.0):
     """Hex nut without thread: hexagon prism with a bore of the thread diameter.
 
     ``chamfer_d``: corner chamfer on both faces starting at that diameter, ``chamfer_angle``
     from the face. ``csk_d``: countersink of the bore on both faces, ``csk_angle`` included angle.
     """
+    _check_countersink(csk_d, csk_angle)
     b = _b3d()
     part = _hexagon(b, across_flats, thickness)
     if chamfer_d:
@@ -214,8 +236,7 @@ def hex_nut(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.
 
 
 def hex_nut_volume(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.0, csk_d=None, csk_angle=90.0):
-    # #5364: refuse NaN and values with no physical meaning.
-    # #5364: refuse NaN and values with no physical meaning.
+    _check_countersink(csk_d, csk_angle)
     v = float(thread_d)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"thread_d must be finite and > 0, got {thread_d!r}")
@@ -364,6 +385,9 @@ def padeye(base_width, hole_height, thickness, hole_d, cheek_d=0.0, cheek_t=0.0)
             b.Rectangle(base_width, hole_height)
         with b.Locations((0, hole_height)):
             b.Circle(r)
+        if hole_height < r:
+            with b.Locations((0, -r)):
+                b.Rectangle(base_width, 2 * r, mode=b.Mode.SUBTRACT)
     part = b.extrude(sk.sketch, amount=thickness / 2, both=True)
     if cheek_d > 0 and cheek_t > 0:
         for z0 in (thickness / 2, -thickness / 2 - cheek_t):
@@ -442,11 +466,11 @@ def clamp_segment_volume(inner_d, outer_d, length, lug_width, lug_thickness, bol
         raise ValueError(f"lug_thickness must be finite and > 0, got {lug_thickness!r}")
     ri, ro, t = inner_d / 2, outer_d / 2, lug_thickness
 
-    def strip(r):  # area of the disc of radius r with 0 <= y <= t, x >= 0
-        return 0.5 * (t * math.sqrt(r * r - t * t) + r * r * math.asin(t / r))
-
     shell = math.pi / 2 * (ro * ro - ri * ri)
-    overlap = strip(ro) - ri * t  # shell area already inside one lug block (block starts at x = ri)
+    # Above the intersection with x = ri the shell no longer overlaps the lug.
+    y = min(t, math.sqrt(ro * ro - ri * ri))
+    strip = 0.5 * (y * math.sqrt(ro * ro - y * y) + ro * ro * math.asin(y / ro))
+    overlap = strip - ri * y
     lug = (ro + lug_width - ri) * t
     area = shell + 2 * (lug - overlap)
     holes = 2 * n_bolts_per_lug * math.pi / 4 * bolt_hole_d ** 2 * t if bolt_hole_d > 0 else 0.0
@@ -462,6 +486,8 @@ def _pipe_path(points, bend_radii):
     Each corner is a tangent arc of its bend radius, or a mitre when the radius is 0.
     """
     pts = [tuple(float(c) for c in p) for p in points]
+    if not all(math.isfinite(c) for p in pts for c in p):
+        raise ValueError("pipe coordinates must be finite")
     if len(pts) < 2:
         raise ValueError("a pipe run needs at least 2 points")
     n = len(pts) - 2
@@ -537,6 +563,8 @@ def pipe_run(od, points, bore=0.0, bend_radii=0.0):
 
 def pipe_run_volume(od, points, bore=0.0, bend_radii=0.0):
     """Section area times centreline length. Exact for bends (Pappus) and for mitres (cut on the bisector)."""
+    if not 0 <= bore < od:
+        raise ValueError("bore must be at least 0 and smaller than od")
     pieces, _ = _pipe_path(points, bend_radii)
     length = sum(math.dist(p[1], p[2]) if p[0] == "line" else p[4] * p[5] for p in pieces)
     return math.pi / 4 * (od ** 2 - bore ** 2) * length

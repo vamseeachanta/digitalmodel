@@ -396,3 +396,19 @@ def test_orphan_citations_still_resolve_fail_closed(tank, tmp_path, field, citat
     basis = replace(tank.basis, **{field: None, citation_field: citation})
     with pytest.raises(CitationResolutionError):
         design_shell(replace(tank, basis=basis), wiki_root=tmp_path)
+
+
+@pytest.mark.parametrize("field", ["material", "basis"])
+@pytest.mark.parametrize("missing_object", [True, False])
+def test_missing_shell_basis_or_source(tank, field, missing_object):
+    obj = None if missing_object else replace(getattr(tank, field), source=None)
+    with pytest.raises(ValueError):
+        design_shell(replace(tank, **{field: obj}))
+
+
+def test_level_equals_sum_of_six_courses(tank):
+    result = design_shell(replace(tank, course_heights_m=(1.4,) * 6,
+                                  design_level_m=8.4, test_level_m=8.4,
+                                  corrosion_allowance_mm=0))
+    # 4.9 * 30 * (8.4 - .3) / 150 = 7.938 mm.
+    assert result.courses[0].selected_mm == 8

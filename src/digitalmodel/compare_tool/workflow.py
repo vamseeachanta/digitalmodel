@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import math
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +20,14 @@ def router(cfg: dict) -> dict:
     value = _required_text(settings, "value")
     sources = _sources(settings)
 
+    paths = [_source_path(cfg, source) for source in sources]
+    csv_path = _comparison_csv_path(cfg, settings)
+    if any(csv_path.resolve() == path.resolve() or
+           (csv_path.exists() and csv_path.samefile(path)) for path in paths):
+        raise ValueError("comparison output would overwrite a source file")
     tables = [
-        _read_source(_source_path(cfg, source), source, key, value)
-        for source in sources
+        _read_source(path, source, key, value)
+        for path, source in zip(paths, sources)
     ]
     comparison = tables[0]
     for table in tables[1:]:
@@ -29,20 +36,24 @@ def router(cfg: dict) -> dict:
 
     baseline_label = str(sources[0]["label"])
     baseline_column = f"{baseline_label}_{value}"
+    baseline = comparison[baseline_column]
+    zero = baseline.eq(0)
     max_abs_delta = {}
     for source in sources[1:]:
         label = str(source["label"])
         source_column = f"{label}_{value}"
-        delta_column = f"{label}_minus_{baseline_label}"
-        ratio_column = f"{label}_ratio"
+        delta_column = _available_column(comparison, f"{label}_minus_{baseline_label}")
         comparison[delta_column] = (
             comparison[source_column] - comparison[baseline_column]
         )
-        comparison[ratio_column] = comparison[source_column] / comparison[baseline_column]
+        ratio_column = _available_column(comparison, f"{label}_ratio")
+        comparison[ratio_column] = comparison[source_column] / baseline.mask(zero)
+        if zero.any():
+            flag = _available_column(comparison, f"{ratio_column}_undefined")
+            comparison[flag] = zero
         max_delta = comparison[delta_column].abs().max()
         max_abs_delta[label] = None if pd.isna(max_delta) else float(max_delta)
 
-    csv_path = _comparison_csv_path(cfg, settings)
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     comparison.to_csv(csv_path, index=False)
 
@@ -58,10 +69,28 @@ def router(cfg: dict) -> dict:
     return cfg
 
 
+def _available_column(table: pd.DataFrame, name: str) -> str:
+    candidate = name
+    suffix = 2
+    while candidate in table.columns:
+        candidate = f"{name}_{suffix}"
+        suffix += 1
+    return candidate
+
+
 def _read_source(path: Path, source: dict[str, Any], key: str, value: str) -> pd.DataFrame:
     label = str(source["label"])
     if path.suffix.lower() == ".csv":
-        table = pd.read_csv(path)
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            reader = csv.reader(stream, strict=True)
+            header = next(reader, [])
+            if any(header.count(name) > 1 for name in (key, value)):
+                raise ValueError(f"compare_tool source {label} has duplicate headers")
+            for row in reader:
+                if len(row) != len(header):
+                    raise ValueError(f"compare_tool source {label} has wrong field count at line {reader.line_num}")
+            stream.seek(0)
+            table = pd.read_csv(stream)
     elif path.suffix.lower() in {".yml", ".yaml"}:
         table = _read_yaml_source(path, key, value)
     else:
@@ -70,15 +99,31 @@ def _read_source(path: Path, source: dict[str, Any], key: str, value: str) -> pd
     missing = [column for column in (key, value) if column not in table.columns]
     if missing:
         raise ValueError(f"compare_tool source {label} missing column(s): {missing}")
+    if table[key].isna().any() or table[key].astype(str).str.strip().eq("").any():
+        raise ValueError(f"compare_tool source {label} has missing identifiers")
     if table[key].duplicated().any():
         raise ValueError(f"compare_tool source {label} has duplicate key values")
 
+    if any(isinstance(v, bool) for v in table[value]):
+        raise ValueError(f"compare_tool source {label} has boolean measurements")
+    numbers = pd.to_numeric(table[value], errors="raise")
+    if not numbers.map(math.isfinite).all():
+        raise ValueError(f"compare_tool source {label} requires finite measurements")
+    table[value] = numbers.astype(float)
     value_column = f"{label}_{value}"
     return table[[key, value]].rename(columns={value: value_column})
 
 
+class _UniqueLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise ValueError("compare_tool YAML source has duplicate keys")
+        return mapping
+
+
 def _read_yaml_source(path: Path, key: str, value: str) -> pd.DataFrame:
-    data = yaml.safe_load(path.read_text())
+    data = yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueLoader)
     if isinstance(data, list):
         return pd.DataFrame(data)
     if isinstance(data, dict):

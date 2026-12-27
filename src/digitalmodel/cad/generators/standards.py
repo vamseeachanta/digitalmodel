@@ -134,6 +134,8 @@ def weld_neck_dims(nps: str, pressure_class: int, unit: str = "mm") -> dict:
     except KeyError as exc:
         raise KeyError(f"no tabulated weld neck flange for NPS {nps} class {pressure_class}; "
                        f"classes {sorted(_WN)}, NPS {list(_WN_150)}") from exc
+    if unit not in ("mm", "in"):
+        raise ValueError("unit must be 'mm' or 'in'")
     k = INCH if unit == "mm" else 1.0
     out = {f: (v if f == "n_bolts" else v * k) for f, v in zip(_WN_FIELDS, row)}
     out.update(unit=unit, source=WELD_NECK_SOURCE[int(pressure_class)], standard=WELD_NECK_STANDARD)
@@ -146,6 +148,8 @@ def heavy_hex_nut_dims(size: str, unit: str = "mm") -> dict:
         f, c, t = _HEAVY_HEX_NUT[str(size)]
     except KeyError as exc:
         raise KeyError(f"no tabulated heavy hex nut for size {size}; sizes {list(_HEAVY_HEX_NUT)}") from exc
+    if unit not in ("mm", "in"):
+        raise ValueError("unit must be 'mm' or 'in'")
     k = INCH if unit == "mm" else 1.0
     return {"across_flats": f * k, "across_corners_max": c * k, "thickness": t * k,
             "thread_d": _frac(size) * k, "unit": unit, "source": HEAVY_HEX_NUT_SOURCE,

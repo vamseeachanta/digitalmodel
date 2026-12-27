@@ -81,6 +81,7 @@ def test_registry_canonical_wiki_path_form_is_wikis_no_prefix():
 
 @pytest.mark.parametrize("field, wrong", [
     ("code_id", "DNV-OS-E301"), ("publisher", "DNV"), ("revision", "2021-07"),
+    ("revision", "2019-01\nhistory:\n  revision: 2022-04"),
 ])
 def test_abs_factor_rejects_mismatched_wiki_metadata(tmp_path, field, wrong):
     relative = Path("knowledge/wikis/engineering-standards/wiki/standards/abs-position-mooring.md")
@@ -115,3 +116,10 @@ def test_dnv_f103_reference_with_broken_repo_root_fails_closed(tmp_path):
         registry.get_dnv_f103_reference("Table 5-1", repo_root=tmp_path)
     assert exc.value.code_id == "dnv-rp-f103"
     assert exc.value.reason == "page_missing"
+
+
+def test_serialized_mooring_condition(monkeypatch):
+    monkeypatch.setenv("LLM_WIKI_PATH", str(_repo_root() / "knowledge"))
+    assert get_mooring_safety_factor("intact-dynamic").value == 1.67
+    details = registry.mooring_strength_factor_details("intact-dynamic", 1.67)
+    assert details["strength_factor_citation"]["revision"] == "2022-04"

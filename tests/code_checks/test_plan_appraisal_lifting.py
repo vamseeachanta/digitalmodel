@@ -137,3 +137,19 @@ def test_malformed_packets_refused(mutate, field):
 def test_code_case_insensitive_and_report_renders():
     text = appraisal_markdown(run_appraisal({**packet(), "code": " dnvgl-st-n001 "}))
     assert "DNVGL-ST-N001" in text and "P.2.8" in text
+
+
+@pytest.mark.parametrize("radius", [25, 26])
+def test_hole_must_leave_cheek_material(radius):
+    p = packet(dict(plate_thickness=30, pin_diameter=50, hole_diameter=52,
+                    outer_radius=150, cheek_thickness=15, cheek_radius=radius),
+               static_load_kN=600)
+    with pytest.raises(ValueError, match="cheek_radius"):
+        run_appraisal(p)
+
+
+def test_duplicate_lift_names_cannot_replace_governing_load():
+    p = packet(name="A", static_load_kN=400)
+    p["load_cases"].append(dict(CASE, name="A", static_load_kN=100))
+    with pytest.raises(ValueError, match="duplicate"):
+        run_appraisal(p)

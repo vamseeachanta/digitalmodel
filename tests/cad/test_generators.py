@@ -20,7 +20,7 @@ import math
 
 import pytest
 
-from digitalmodel.cad.generators import expected_volume, heavy_hex_nut_dims, weld_neck_dims
+from digitalmodel.cad.generators import expected_volume, families, heavy_hex_nut_dims, weld_neck_dims
 from digitalmodel.cad.generators.standards import heavy_hex_nut_sizes, weld_neck_sizes
 
 HAND = {
@@ -225,3 +225,47 @@ def test_pipe_run_refuses_a_bend_that_does_not_fit_its_leg(points, radii, match)
         expected_volume("pipe_run", od=2, points=points, bend_radii=radii)
     # The same path with bends that fit (radius 5: 5 per 90 deg corner) is accepted.
     assert expected_volume("pipe_run", od=2, points=points, bend_radii=5) > 0
+
+
+@pytest.mark.parametrize("lookup, args", [(weld_neck_dims, ("4", 150)), (heavy_hex_nut_dims, ("1",))])
+def test_unsupported_length_unit(lookup, args):
+    with pytest.raises(ValueError, match="unit"):
+        lookup(*args, unit="cm")
+
+
+def test_short_padeye_starts_at_base():
+    pytest.importorskip("build123d")
+    solid = families.padeye(200, 60, 20, 50)
+    assert solid.bounding_box().min.Y == pytest.approx(0, abs=1e-6)
+    assert solid.volume == pytest.approx((200 * 60 + math.pi * (5000 - 625)) * 20)
+
+
+def test_tall_lug_overlap_stops_at_circle_intersection():
+    # Two overlaps together form the circular segment beyond x = 50.
+    segment = 53**2 * math.acos(50 / 53) - 50 * math.sqrt(309)
+    expected = 100 * (309 * math.pi / 2 + 2 * 23 * 35 - segment)
+    assert families.clamp_segment_volume(100, 106, 100, 20, 35) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("circle", [80, 118, 182, 200])
+def test_bolt_holes_must_clear_both_edges(circle):
+    with pytest.raises(ValueError, match="bolt"):
+        families.plate_flange_volume(200, 100, 20, circle, 8, 18)
+
+
+@pytest.mark.parametrize("y,bore", [(math.nan, 90), (math.inf, 90), (0, 100), (0, 110)])
+def test_invalid_pipe_volume(y, bore):
+    with pytest.raises(ValueError):
+        families.pipe_run_volume(100, [(0, 0, 0), (1000, y, 0)], bore)
+
+
+@pytest.mark.parametrize("bore", [114.3, 120])
+def test_weld_neck_requires_positive_wall(bore):
+    with pytest.raises(ValueError, match="bore"):
+        expected_volume("weld_neck_flange", **{**HAND["weld_neck_flange"][0], "bore": bore})
+
+
+@pytest.mark.parametrize("angle", [0, 180, None])
+def test_active_countersink_angle(angle):
+    with pytest.raises(ValueError, match="csk_angle"):
+        families.hex_nut_volume(16, 8, 10, csk_d=12, csk_angle=angle)

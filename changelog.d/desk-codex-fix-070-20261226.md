@@ -1,0 +1,1 @@
+- FIX 070 corrects CAD volumes, pipe resistance, tank losses and governing loads, rejects ambiguous sources and inputs, and prevents comparison exports from overwriting measurements.

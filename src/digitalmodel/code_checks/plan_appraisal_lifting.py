@@ -90,6 +90,8 @@ def _padeye(block: Any) -> tuple[Padeye, str]:
         raise ValueError("padeye.cheek_radius is required with cheek plates")
     dims = {k: _required(p, k, "padeye") for k in ("plate_thickness", "pin_diameter",
             "hole_diameter", "outer_radius", "yield_strength")}  # fmt: skip
+    if cheek_t > 0 and radius <= dims["hole_diameter"] / 2:
+        raise ValueError("padeye.cheek_radius must exceed the hole radius")
     if dims["pin_diameter"] > dims["hole_diameter"]:
         raise ValueError("padeye.pin_diameter must not exceed padeye.hole_diameter")
     use = _choice(p, "use", "padeye", N001_BETA)
@@ -128,6 +130,8 @@ def run_lifting_appraisal(packet: dict) -> dict[str, Any]:
     if not isinstance(cases, list) or not cases:
         raise ValueError("load_cases must be a non-empty list")
     parsed = [_case(case, i) for i, case in enumerate(cases)]
+    if len({case[0] for case in parsed}) != len(parsed):
+        raise ValueError("duplicate load case name")
 
     rows, load_factors, design_loads = [], {}, {}
     for name, static, factors, submitted in parsed:
