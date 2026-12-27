@@ -23,7 +23,8 @@ probability, ``joint_table_sample`` draws seeded cases from the same table, and
 ``correlated_latin_hypercube`` reorders each Latin hypercube column so the
 samples carry a target rank correlation while every stratum keeps exactly one
 sample (Iman and Conover (1982), Communications in Statistics - Simulation and
-Computation 11(3), 311-334, section 3, van der Waerden scores).
+Computation 11(3), 311-334; section and score choice assumed: the publisher's
+text was not seen, and the code uses van der Waerden scores).
 
 Parametric joint model: ``parametric_joint_sample`` draws Hs from a
 3-parameter Weibull and Tp from a log-normal conditional on Hs, with
@@ -249,8 +250,8 @@ def latin_hypercube(
 def _check_count_seed(n_samples: Any, seed: Any) -> None:
     if isinstance(n_samples, bool) or not isinstance(n_samples, int) or n_samples < 1:
         raise CaseSpecError("n_samples must be a positive integer")
-    if isinstance(seed, bool) or not isinstance(seed, int):
-        raise CaseSpecError("seed must be an integer")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise CaseSpecError("seed must be an integer of at least zero")
 
 
 def _finite(value: Any) -> bool:
@@ -319,7 +320,8 @@ def correlated_latin_hypercube(
     """Latin hypercube cases whose ranges carry the target rank ``correlation``.
 
     ``correlation`` is a symmetric positive-definite matrix with one row per
-    range, in range order. The Iman-Conover (1982) method builds van der
+    range, in range order. The Iman-Conover (1982) method, as coded here
+    (the paper's score choice is assumed, not checked), builds van der
     Waerden scores ``Phi^-1(i / (n + 1))`` in independent random orders,
     corrects their sample correlation ``E`` to the target ``C`` with
     ``T = S (Q^-1)^T P^T`` (``P``, ``Q`` the lower Cholesky factors of ``C``
@@ -354,13 +356,26 @@ def correlated_latin_hypercube(
 
 
 def _check_table(table: Any) -> tuple[list[str], list[tuple[list[Any], float]]]:
+    """Return the table's paths and its occupied cells with probabilities.
+
+    Domain: ``paths`` is a non-empty list of distinct variable paths. Each cell
+    holds one value per path and a weight. Every value must be one
+    ``_plain_value`` accepts (as for ``full_factorial``): a finite real scalar,
+    non-numeric text, or a list or mapping of these. NaN, None, booleans,
+    numeric text, dates, times, time spans, complex and masked values are
+    refused. A weight must be a finite real scalar of at least zero
+    (``validate.non_negative``), so booleans and time spans are refused as
+    well. Cells are compared with numbers as ``float``, so ``1`` and ``1.0``
+    are one cell. Weights of any finite size give probabilities: when the sum
+    overflows, the weights are first scaled by a power of two.
+    """
     if not isinstance(table, dict) or not isinstance(table.get("paths"), list):
         raise CaseSpecError("table needs 'paths' (a list) and 'cells'")
     paths = table["paths"]
-    if not paths or len(set(paths)) != len(paths):
-        raise CaseSpecError("table paths must be distinct and not empty")
     for path in paths:
         _parts(path)
+    if not paths or len(set(paths)) != len(paths):
+        raise CaseSpecError("table paths must be distinct and not empty")
     cells = table.get("cells")
     if not isinstance(cells, list) or not cells:
         raise CaseSpecError("table needs at least one cell")
@@ -370,18 +385,30 @@ def _check_table(table: Any) -> tuple[list[str], list[tuple[list[Any], float]]]:
             else (None, None)
         if not isinstance(values, list) or len(values) != len(paths):
             raise CaseSpecError(f"cell {index}: needs one value per path ({len(paths)})")
-        if not _finite(weight) or weight < 0:
-            raise CaseSpecError(f"cell {index}: weight must be finite and not negative")
-        values = _plain_value(f"cell {index}", values)
+        values = [_plain_value(f"cell {index} value {k}", v) for k, v in enumerate(values)]
+        try:
+            weight = validate.non_negative(f"cell {index} weight", weight)
+        except (TypeError, ValueError) as exc:
+            raise CaseSpecError(f"cell {index} weight must be a finite real number "
+                                f"of at least zero ({exc})") from None
+        # Numeric equality, so [1, 6.0] and [1.0, 6.0] are the same cell.
         key = _value_key(values)
         if key in seen:
             raise CaseSpecError(f"cell {index}: repeats the values of an earlier cell")
         seen.add(key)
         if weight > 0:
-            occupied.append((values, float(weight)))
-    total = math.fsum(w for _, w in occupied)
-    if total <= 0:
+            occupied.append((values, weight))
+    if not occupied:
         raise CaseSpecError("table weights sum to zero")
+    try:
+        total = math.fsum(w for _, w in occupied)
+    except OverflowError:
+        # Only weights near the float limit (about 1.8e308) get here. The
+        # power-of-two scale brings the largest below 1; it is exact for every
+        # weight that stays at least 2**-1022 (a weight of at least 4 before).
+        shift = -math.frexp(max(w for _, w in occupied))[1]
+        occupied = [(values, math.ldexp(w, shift)) for values, w in occupied]
+        total = math.fsum(w for _, w in occupied)
     return paths, [(values, w / total) for values, w in occupied]
 
 
@@ -390,7 +417,10 @@ def joint_table_cases(base: dict[str, Any], table: dict[str, Any]) -> list[dict[
 
     ``table`` is ``{"paths": [...], "cells": [{"values": [...], "weight": w}]}``.
     Weights are occurrence counts or probabilities; they are divided by their
-    sum. Cells of zero weight give no case. Cell order is kept.
+    sum. Cells of zero weight give no case. Cell order is kept. The accepted
+    values and weights are those of ``_check_table``: NaN, None, booleans,
+    numeric text, dates, times, time spans, complex and masked entries are
+    refused with a ``CaseSpecError``.
     """
     validate_case_spec(base)
     paths, occupied = _check_table(table)
@@ -408,7 +438,9 @@ def joint_table_sample(
     """``n_samples`` cases drawn from the table's cells with their probabilities.
 
     Draws use ``numpy.random.default_rng(seed).choice``; a cell can repeat, so
-    each ``case_id`` includes the sample index.
+    each ``case_id`` includes the sample index. The table is checked as for
+    ``joint_table_cases``; ``n_samples`` is a positive ``int`` and ``seed`` an
+    ``int`` of at least zero (booleans and NumPy scalars are refused).
     """
     validate_case_spec(base)
     _check_count_seed(n_samples, seed)

@@ -142,3 +142,12 @@ def test_tighter_policy_invalidates_anchor(monkeypatch):
     row["parametric"]["tolerance"]["threshold"] = .01
     monkeypatch.setattr(refresh, "_row", lambda _: row)
     assert refresh.refresh_status("anchor-capacity")["stale"]
+
+
+@pytest.mark.parametrize("policy", [False, [], 0, "", None])
+def test_false_valued_policy_cannot_return_a_pass(tmp_path, policy):
+    cfg = {"parametric_query": {"atlas": "fowt_mooring", "output_dir": str(tmp_path),
+                                "point": {"watch_circle_radius": 12.5, "mbr_limit_m": 5.0},
+                                "policy": policy}}
+    with pytest.raises(ValueError, match="parametric_query.policy must be a mapping"):
+        query.router(cfg)
