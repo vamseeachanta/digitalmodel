@@ -127,3 +127,11 @@ def test_a88_failed_enabled_check_leaves_no_evaluated_status(components):
         fracture_mechanics(cfg)
 
     assert cfg["Result"] == {}
+
+
+@pytest.mark.parametrize("flag", ["false", float("nan"), None, 1])
+def test_invalid_flag_never_dispatches_solver(components, flag):
+    cfg = {"default": {"Analysis": {"fracture_mechanics": {"flaw_limits": flag}}}}
+    with pytest.raises(ValueError, match="flaw_limits"):
+        fracture_mechanics(cfg)
+    components.assert_not_called()

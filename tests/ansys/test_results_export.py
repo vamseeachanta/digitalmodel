@@ -415,5 +415,19 @@ def test_element_stress_and_buckling_snapshots():
     # Any change to these block texts is deliberate and updates the digests.
     static = rx.results_export_block("LC1", 2, "0" * 64, tables=rx.STATIC_TABLES + ("element_stress",))
     buckle = rx.buckling_export_block("LC1", 2, "0" * 64)
-    assert hashlib.sha256(static.encode()).hexdigest()[:16] == "34c76b1b37318280"
+    assert hashlib.sha256(static.encode()).hexdigest()[:16] == "77ed87d10ac2bfa5"
     assert hashlib.sha256(buckle.encode()).hexdigest()[:16] == "c1ce37a8036eafc8"
+
+
+def test_element_stress_keeps_the_deck_element_selection():
+    # ALLSEL,ALL for the nodal tables must not widen the element table: the deck's
+    # element selection is saved first and restored before ETABLE (Codex review on #8914).
+    block = rx.results_export_block("LC1", 0, "a" * 64,
+                                    tables=rx.STATIC_TABLES + ("element_stress",))
+    lines = block.splitlines()
+    save, allsel = lines.index("CM,DMXESEL,ELEM"), lines.index("ALLSEL,ALL")
+    restore, etable = lines.index("CMSEL,S,DMXESEL"), lines.index("ETABLE,DMXSEQV,S,EQV")
+    assert lines.index("SET,LAST") < save < allsel < restore == etable - 1
+    # The default block neither saves nor restores a selection.
+    default = rx.results_export_block("LC1", 0, "a" * 64).splitlines()
+    assert not any(line.startswith(("CM,", "CMSEL")) for line in default)
