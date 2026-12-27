@@ -10,6 +10,7 @@ import multiprocessing
 import subprocess
 import sys
 from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -1071,3 +1072,74 @@ def test_g5_failed_run_clears_stale_solver_execution(workflow, monkeypatch, tmp_
     assert workflow._phase2_orcawave_execution() is False
     assert workflow.workflow_state["orcawave_executed"] is False
     assert workflow.failure_kind == "solver_error"
+
+
+def final_report(workflow, capsys):
+    """Write the final report and return its text from the results file."""
+    workflow._generate_final_report()
+    capsys.readouterr()
+    report, = workflow.results_dir.glob("final_report_*.txt")
+    return report.read_text()
+
+
+@pytest.mark.parametrize("start_time", [None, float("nan"), float("inf"), True,
+                                        "1700000000", datetime(2026, 1, 1)])
+def test_final_report_duration_not_recorded_without_start_time(
+    workflow, capsys, start_time
+):
+    """S021: an absent or unusable start time is not reported as zero minutes."""
+    workflow.start_time = start_time
+    text = final_report(workflow, capsys)
+    assert "Duration: not recorded" in text
+    assert "0.0 minutes" not in text
+
+
+@pytest.mark.parametrize("start_offset", [0, np.int64(0), np.float32(0)])
+def test_final_report_duration_from_recorded_start(workflow, capsys, monkeypatch, start_offset):
+    monkeypatch.setattr(orchestrator.time, "time", lambda: 1000.0 + 90.0)
+    workflow.start_time = 1000 + start_offset
+    assert "Duration: 1.5 minutes" in final_report(workflow, capsys)
+
+
+@pytest.mark.parametrize("grid,count", [
+    ({"start": 0, "end": 180, "increment": 15}, 13),
+    ({"start": 0, "end": 90, "increment": 30}, 4),
+    ({"start": 0, "end": 1.5, "increment": 0.1}, 16),
+    ({"start": 0, "end": 0.3, "increment": 0.1}, 4),
+    ({"start": -90, "end": 90, "increment": 45}, 5),
+    ({"start": 30, "end": 30, "increment": 15}, 1),
+    ({"start": np.int32(0), "end": np.int32(60), "increment": np.int32(20)}, 4),
+])
+def test_final_report_heading_count_from_configured_grid(workflow, capsys, grid, count):
+    """S022: the heading count is read from the configured grid, ends inclusive."""
+    workflow.config = {"wave_directions": grid}
+    assert f"Directions: {count} points" in final_report(workflow, capsys)
+
+
+@pytest.mark.parametrize("wave_directions", [
+    None, {}, [0, 15, 30], "0:180:15",
+    {"start": 0, "end": 180},
+    {"start": 0, "increment": 15},
+    {"end": 180, "increment": 15},
+    {"start": 0, "end": 180, "increment": 0},
+    {"start": 0, "end": 180, "increment": -15},
+    {"start": 180, "end": 0, "increment": 15},
+    {"start": 0, "end": 100, "increment": 15},
+    {"start": 0, "end": 180, "increment": float("nan")},
+    {"start": float("-inf"), "end": 180, "increment": 15},
+    {"start": 0, "end": 180, "increment": 1e-320},
+    {"start": 0, "end": 180, "increment": True},
+    {"start": np.bool_(False), "end": 180, "increment": 15},
+    {"start": 0, "end": "180", "increment": 15},
+    {"start": 0, "end": 180, "increment": None},
+    {"start": 0, "end": 180 + 0j, "increment": 15},
+    {"start": 0, "end": timedelta(180), "increment": 15},
+    {"start": datetime(2026, 1, 1), "end": 180, "increment": 15},
+    {"start": 0, "end": np.ma.masked, "increment": 15},
+])
+def test_final_report_heading_count_refuses_unusable_grid(workflow, capsys, wave_directions):
+    """S022: without a usable configured grid no heading count is reported."""
+    workflow.config = {} if wave_directions is None else {"wave_directions": wave_directions}
+    text = final_report(workflow, capsys)
+    assert "Directions: not established" in text
+    assert "13 points" not in text

@@ -1,0 +1,1 @@
+- Technical safety module report revision D binds main commit 188dc6de, which holds the bound source bytes; revision C named a branch commit the squash merge dropped (#8783).

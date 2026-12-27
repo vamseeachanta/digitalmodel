@@ -9,7 +9,7 @@ is optional. It is not a dependency of digitalmodel. Run with::
 
     uv run --no-project --python 3.12 --no-sources \
         --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' \
-        --with 'wkhtmltopdf==0.2' --with-editable '.[test]' --with fatpack==0.8.3 \
+        --with 'wkhtmltopdf==0.2' --with-editable '.[test]' --with fatpack==1.3.0 \
         python scripts/oss_pilots/fatpack_matched_cases.py [--timing] [--long N]
 
 Independence. The fatpack side uses its own rainflow kernel
@@ -27,8 +27,9 @@ broadband cases (:func:`hand_miner`, tabulated segments).
 Conventions. ``digitalmodel.fatigue.rainflow_count`` counts closed loops as
 full cycles and the residue as half cycles (ASTM E1049-85 Sec. 5.4.4).
 :func:`fatpack_exact` does the same with fatpack's kernel. fatpack's default
-``find_rainflow_ranges`` classifies into 64 classes and closes the residue as
-full cycles (repeated history); that convention is reported separately.
+``find_rainflow_ranges`` classifies into ``k`` classes (default 5000 since
+fatpack 1.0, 64 before) and closes the residue as full cycles (repeated
+history); that convention is reported separately.
 
 S-N curves. DNV-RP-C203 (2011) Tables 2-1 (in air), 2-2 (seawater with
 cathodic protection) and 2-3 (free corrosion), values from
@@ -49,9 +50,10 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.fatigue import c203_sn_tables as c203
 
-FATPACK_VERSION_TESTED = "0.8.3"
+FATPACK_VERSION_TESTED = "1.3.0"
 
 #: ASTM E1049-85 (Reapproved 2017) Fig. 6 history and its Sec. 5.4.4 table,
 #: range -> cycles. Hand count shown in the report.
@@ -479,7 +481,7 @@ def timing(lengths=(10_000, 100_000, 1_000_000), repeat: int = 3, compare: bool 
             "n": n,
             "digitalmodel_rainflow_count_s": best(lambda: rainflow_count(y)),
             "fatpack_exact_s": best(lambda: fatpack_exact(y)),
-            "fatpack_default_k64_s": best(lambda: fp.find_rainflow_ranges(y)),
+            "fatpack_default_k64_s": best(lambda: fp.find_rainflow_ranges(y, k=64)),
         })
         if compare:
             out[-1]["tables_identical"] = tables_equal(table_with_means(ours_rows(y)),
@@ -491,10 +493,22 @@ def all_rows() -> list[Row]:
     return counting_rows() + sn_rows() + miner_rows()
 
 
-def astm_fatpack_default() -> tuple[np.ndarray, np.ndarray]:
-    """fatpack's default call on the ASTM history: (k = 64 ranges, exact full-residue ranges)."""
+def astm_fatpack_default(k=None) -> tuple[np.ndarray, np.ndarray]:
+    """fatpack's binned call on the ASTM history: (binned ranges, exact full-residue ranges).
+
+    ``k`` is the number of load classes, a positive whole number (Python or
+    NumPy integer, or a whole float); ``None`` (default) uses fatpack's own
+    default, 5000 in fatpack 1.x and 64 in 0.8.x. Booleans, NaN, text and
+    fractional values are refused.
+    """
     fp = _fatpack()
-    return (np.sort(fp.find_rainflow_ranges(np.asarray(ASTM_FIG6))),
+    kwargs = {}
+    if k is not None:
+        kf = validate.positive("k", k)
+        if not kf.is_integer():
+            raise ValueError(f"k must be a whole number, got {k!r}")
+        kwargs["k"] = int(kf)
+    return (np.sort(fp.find_rainflow_ranges(np.asarray(ASTM_FIG6), **kwargs)),
             np.sort(fatpack_exact_full_residue(ASTM_FIG6)))
 
 
@@ -542,8 +556,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     rows = all_rows()
     print(f"fatpack {fp.__version__}; {summary(rows)}")
-    k64, full = astm_fatpack_default()
-    print(f"ASTM Fig. 6, fatpack default k=64 full residue: {k64.tolist()}; exact full residue: {full.tolist()}")
+    binned, full = astm_fatpack_default()
+    print(f"ASTM Fig. 6, fatpack default call (binned, full residue): {binned.tolist()}; "
+          f"exact full residue: {full.tolist()}")
     if "--json" in argv:
         print(json.dumps([asdict(r) for r in rows], indent=2, default=str))
     else:

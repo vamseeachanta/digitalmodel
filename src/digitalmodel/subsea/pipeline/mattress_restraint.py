@@ -14,10 +14,12 @@ static force balance with Coulomb friction (aceengineer-website #684):
     utilisation at s_g   u   = s_g / s                               [-]
 
 When the line's lift exceeds its submerged weight, the mattress holds the net
-uplift p over the spacing down, and its normal force falls to
+uplift p over the spacing down, also when the line's own friction holds its
+horizontal load (q = 0, then s = R / (mu_m p)), and its normal force falls to
 N = W_m - L_m - p s; the spacing limit solves mu_m N - H_m = SF q s. With
 p = 0 it is R / (SF q), and u = SF q s_g / R. The mattress lifts off at
-s = (W_m - L_m) / p. The safety factor is applied to the line's horizontal
+s = (W_m - L_m) / p, which is the largest spacing when no horizontal load acts
+on the line or the mattress and the mattress has no friction. The safety factor is applied to the line's horizontal
 load only, as given.
 
 W, H and L are the submerged weight, horizontal load and lift; mu the friction
@@ -115,11 +117,17 @@ def mattress_restraint_spacing(
     normal_free_kn = max(w_m - l_m, 0.0)
     uplift_limit = None if p == 0.0 else normal_free_kn * 1000.0 / p
 
-    if q == 0.0:
+    if q == 0.0 and p == 0.0:
         max_spacing = None
         utilisation = 0.0 if s_given is not None else None
         status = "pass"
         warnings.append("the line's own friction holds its horizontal load: no mattress is needed")
+    elif q == 0.0 and h_m == 0.0 and restraint_n == 0.0 and normal_free_kn > 0.0:
+        # No horizontal load on line or mattress and no mattress friction: no
+        # sliding demand, so the net line uplift alone limits the spacing.
+        max_spacing = uplift_limit
+        utilisation = None if s_given is None else s_given / max_spacing
+        status = "pass" if utilisation is None or utilisation <= 1.0 else "fail"
     elif restraint_n <= 0.0:
         max_spacing = None
         utilisation = None
