@@ -1,7 +1,11 @@
 """DTMB 5415 screen. Hand checks in docs/examples/dtmb5415-tank.md."""
 
+import hashlib
+import importlib.util
 import json
 import math
+import os
+from pathlib import Path
 
 import pytest
 
@@ -108,3 +112,53 @@ def test_source_provenance_and_repeats():
     )
     assert [row["ct"] for row in runs if row["froude"] == 0.3] == [0.00445, 0.00443]
     assert [row["ct"] for row in runs if row["froude"] == 0.4] == [0.00635, 0.00632]
+
+
+# Verbatim source lines of olivieri_ct.csv at commit 3e1ee8ae (read back
+# 27 Dec 2026, file SHA-256 b3cbe628...db307 matched sources.yml).
+SOURCE_LINES = {
+    1: "Fr,CTM,Re,CF",
+    11: "0.100,4.02E-03,4.27E+06,3.50E-03",
+    24: "0.200,3.95E-03,8.55E+06,3.08E-03",
+    29: "0.250,4.07E-03,1.07E+07,2.97E-03",
+    33: "0.280,4.23E-03,1.19E+07,2.91E-03",
+    35: "0.300,4.45E-03,1.28E+07,2.88E-03",
+    36: "0.300,4.43E-03,1.28E+07,2.88E-03",
+    42: "0.350,4.84E-03,1.49E+07,2.80E-03",
+    52: "0.400,6.35E-03,1.71E+07,2.74E-03",
+    53: "0.400,6.32E-03,1.71E+07,2.74E-03",
+    54: "0.410,6.67E-03,1.75E+07,2.73E-03",
+}
+
+
+def _reader():
+    path = Path(__file__).resolve().parents[2] / "scripts/validation/read_dtmb5415_tank.py"
+    spec = importlib.util.spec_from_file_location("read_dtmb5415_tank", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_runs_match_verbatim_source_lines():
+    sources, runs = dp.tank_records()
+    assert sources["tank"]["lines"] == [n for n in SOURCE_LINES if n > 1]
+    expected = []
+    for line in sources["tank"]["lines"]:
+        fr, ct, re, cf = (float(v) for v in SOURCE_LINES[line].split(","))
+        expected.append(
+            {"line": line, "froude": fr, "ct": ct, "reynolds": re, "cf": cf}
+        )
+    assert runs == expected
+
+
+@pytest.mark.skipif(
+    not os.environ.get("DTMB5415_CSV"), reason="DTMB5415_CSV not set"
+)
+def test_pinned_csv_rerun_matches_runs():
+    """Set DTMB5415_CSV to the downloaded olivieri_ct.csv (sources.yml url)."""
+    data = Path(os.environ["DTMB5415_CSV"]).read_bytes()
+    sources, runs = dp.tank_records()
+    assert hashlib.sha256(data).hexdigest() == sources["tank"]["sha256"]
+    lines = data.decode("ascii").splitlines()
+    assert {n: lines[n - 1] for n in SOURCE_LINES} == SOURCE_LINES
+    assert _reader().extract(data) == runs
