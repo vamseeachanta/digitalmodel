@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "The report now cites 3767fce, the merge of #6818 on main. The previous reference was lost in the squash merge. All nine source digests and the calculated results are unchanged.",
+    "change": "The reviewed revision is 3767fce, the squash merge of #6818 on main. It holds the source files for revision G. All calculated results are unchanged.",
     "date": "2026-12-26",
     "revision": "H"
   }

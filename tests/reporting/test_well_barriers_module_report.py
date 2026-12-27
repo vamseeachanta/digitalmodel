@@ -172,6 +172,29 @@ def test_wrong_plug_value_fails_oracle():
         assert_plug_oracle(data)
 
 
+def test_report_plug_refusals_match_api():
+    from digitalmodel.well.barriers.plug_placement import PlugRule, PlugZone
+
+    with pytest.raises(TypeError):
+        PlugZone("z", "reservoir", True)
+    with pytest.raises(TypeError):
+        PlugRule(2, True, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugRule(True, 30, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugZone("z", "reservoir", -1)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "A Boolean depth or length raises TypeError" in page
+    assert "A Boolean barrier count, an out-of-range depth or length" in page
+
+
+def test_report_cement_bond_scope():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<b>F4, open.</b>")[1].split("</li>")[0]
+    assert "does not locate the run" in finding
+    assert "Table 10" in finding
+
+
 def test_report_records_revision_b_plug_placement():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>B</td>", "Table 10.", "required_plug_interval", "cannot be met below MD 0"):
@@ -252,6 +275,18 @@ def test_wrong_permanent_value_fails_oracle():
     data["permanent"]["cases"][0]["margins_mpa"][1] += 0.5
     with pytest.raises(AssertionError):
         assert_permanent_oracle(data)
+
+
+def test_report_distinguishes_overlap_from_rejection():
+    report = builder()
+    report.INPUTS["permanent"]["barriers"][1]["base_md_m"] = 2950.0  # 10 m overlap
+    base = report.calculate()["permanent"]["cases"][0]
+    assert base["qualified"] == ["P1", "P2"]
+    assert [name for name, _ in base["rejected"]] == ["P3", "P4"]
+    assert base["flags"] == ["independence_not_established"] and not base["meets_screen"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "overlapping qualified envelopes in the same zone remain qualified" in page
+    assert "rejects overlapping envelopes" not in page
 
 
 def test_report_records_revision_c_permanent():
@@ -465,3 +500,27 @@ def test_report_records_revision_e_leak_path():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>E</td>", "Table 15.", "Table 16.", "rank_leak_paths", "F7, open"):
         assert marker in page
+
+
+def test_report_names_first_order_pfd_and_source_status():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "first-order approximation q ≈ λ·τ/2" in page
+    assert "NUREG-0492" in page and "attribution assumed pending verification" in page
+
+
+def test_report_limits_rate_cutoff_to_unfailed_events():
+    report = builder()
+    case = next(c for c in report.LEAK_CASES if c["case"] == "dhsv_known_failed")
+    case["event_overrides"]["DHSV"]["proof_test_interval_h"] = 10000.0  # λ_high τ = 0.4
+    cases = report.calculate()["leak_path"]["cases"]
+    failed = next(c for c in cases if c["case"] == case["case"])
+    assert failed["rows"][0]["probability"]["nominal"] == pytest.approx(0.02019551)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "λ_high·τ above 0.1 for unfailed events" in page
+    assert "Known-failed events use q = 1" in page
+
+
+def test_report_scopes_synchronized_test_factor():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "exact under independent random proof-test phases" in page
+    assert "unfailed events tested together at a common interval" in page

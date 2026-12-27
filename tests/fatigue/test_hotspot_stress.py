@@ -436,3 +436,8 @@ class TestRecommendedReadoutDistances:
         """Unknown method raises ValueError."""
         with pytest.raises(ValueError):
             recommended_readout_distances(25.0, method="invalid")
+
+@pytest.mark.parametrize("thickness", [True, np.bool_(True)])
+def test_readout_rejects_boolean_thickness(thickness):
+    with pytest.raises((ValueError, TypeError), match="plate_thickness"):
+        recommended_readout_distances(thickness)

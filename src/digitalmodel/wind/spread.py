@@ -38,13 +38,14 @@ from __future__ import annotations
 import math
 import statistics
 from dataclasses import dataclass, replace
-from typing import Callable, Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
+from digitalmodel.common import validate
 from digitalmodel.wind import benchmarks as bm
 from digitalmodel.wind.averaging import ConversionModel, FroyaTypeModel, period_seconds
 from digitalmodel.wind.comparison import DesignWind, WindBasis, evaluate_basis
 from digitalmodel.wind.profiles import PowerLawProfile
-from digitalmodel.wind.sources import Register, as_number, load_register
+from digitalmodel.wind.sources import Register, as_number, load_register, positive_number
 
 RHO0 = bm.RHO0
 
@@ -227,11 +228,24 @@ def crossed_build(basis_build: Callable[[bm.Element], tuple[WindBasis, float]], 
 
 
 def decompose(basis_build: Callable[[bm.Element], tuple[WindBasis, float]], design: DesignWind,
-              elements: Sequence[bm.Element]) -> tuple[float, dict[str, float], float]:
+              elements: Iterable[bm.Element]) -> tuple[float, dict[str, float], float]:
     """Force (N), step multipliers and averaging period (s) of one run.
 
     Raises if the product of the steps does not give the phase 1 runner's force.
+
+    Accepted inputs: ``design.speed`` a finite real scalar above zero; ``elements``
+    any iterable (a list, a tuple or a one-shot iterator) of elements whose
+    projected areas are finite and at least zero, at least one above zero.
+    Booleans, NaN, None, time values, complex numbers and text are refused for
+    the speed and for every area (``digitalmodel.common.validate``). The
+    elements are read once into a tuple before any check, so an iterator gives
+    the force of the same list (#8838 after-merge read).
     """
+    validate.positive("design speed", design.speed)
+    elements = tuple(elements)
+    areas = [validate.non_negative(f"{e.name} projected area", e.projected_area) for e in elements]
+    if not any(a > 0 for a in areas):
+        raise ValueError("elements must provide positive projected area")
     stages = [0.0] * (len(STEPS) + 1)
     period = math.nan
     for element in elements:
@@ -254,7 +268,9 @@ def decompose(basis_build: Callable[[bm.Element], tuple[WindBasis, float]], desi
         if not math.isclose(running, row["F_N"], rel_tol=1e-9):
             raise AssertionError(f"{basis.name}: the steps do not reproduce the runner force")
         period = period_seconds(basis.period)
-    multipliers = {s: (stages[k + 1] / stages[k] if stages[k] else 1.0) for k, s in enumerate(STEPS)}
+    if any(value <= 0 for value in stages):
+        raise ValueError("spread ratios require positive forces at every stage")
+    multipliers = {s: stages[k + 1] / stages[k] for k, s in enumerate(STEPS)}
     return stages[-1], multipliers, period
 
 
@@ -311,6 +327,7 @@ SHIP_PERIODS = (("30 s (MEG4, UFC)", "30 s"), ("1 min", "1 min"), ("1 h", "1 h")
 def ship_structure(reg: Register, ship: bm.MooredShip | None = None) -> Structure:
     """The averaging period is the basis; no model is paired with a period (``native`` is ``None``)."""
     ship = ship or bm.MooredShip()
+    bm.require_reference_height(ship.wind)
     flat = PowerLawProfile("inside Cyw", 0.0)  # UFC Eq. 4-2 holds the profile in Cyw
     placeholder = averaging_models(reg)[0].model  # replaced in every run
 
@@ -365,22 +382,25 @@ class UnitBasis:
 def unit_bases(reg: Register) -> list[UnitBasis]:
     from digitalmodel.wind import coefficients as co
 
-    peak = reg["gust.en1991.peak"].require()
+    def coefficient(key: str) -> float:
+        return positive_number(reg[key], key)
+
+    peak = coefficient("gust.en1991.peak")
     api_period = reg["loads.api.gust_period"].require()
     out = []
     for category, setting in (("II", ONSHORE), ("0", OFFSHORE)):
         profile = co.EN1991Profile.from_register(reg, category)
         ce = (1.0 + peak * profile.turbulence_intensity(10.0)) * profile.roughness_factor(10.0) ** 2
         out.append(UnitBasis(f"EN 1991-1-4, category {category}", setting, "10 min",
-                             reg["loads.en1991.air_density"].require(), lambda u, ce=ce: ce,
+                             coefficient("loads.en1991.air_density"), lambda u, ce=ce: ce,
                              "peak velocity pressure qp(10 m); cs cd = 1"))
     asce = co.ASCE7Profile.from_register(reg)
-    g = reg["gust.asce7.rigid"].require()
-    out.append(UnitBasis("ASCE 7-02, exposure C", ONSHORE, "3 s", 2.0 * reg["loads.asce7.q_constant"].require(),
+    g = coefficient("gust.asce7.rigid")
+    out.append(UnitBasis("ASCE 7-02, exposure C", ONSHORE, "3 s", 2.0 * coefficient("loads.asce7.q_constant"),
                          lambda u: asce.kz(10.0) * g, "q = 0.613 Kz V^2 with G = 0.85 (rigid)"))
     out.append(UnitBasis("UFC 4-159-03 (mooring)", "both", reg["ship.ufc.period"].require(),
-                         reg["loads.ufc.air_density"].require(), lambda u: 1.0, "30 s mean at 10 m"))
-    rho_api, rho_dnv = reg["loads.api.air_density"].require(), reg["loads.dnv.air_density"].require()
+                         coefficient("loads.ufc.air_density"), lambda u: 1.0, "30 s mean at 10 m"))
+    rho_api, rho_dnv = coefficient("loads.api.air_density"), coefficient("loads.dnv.air_density")
     for label, key in (("member", "member"), ("global, with waves, dynamic", "with_wave_dynamic"),
                        ("global, with waves, static", "with_wave_static")):
         out.append(UnitBasis(f"API RP 2A-WSD, {label}", OFFSHORE, api_period[key], rho_api, lambda u: 1.0,
@@ -403,8 +423,11 @@ class LookupRow:
 
 def unit_force_factor(unit: UnitBasis, model: ConversionModel, speed: float, stated: str) -> float:
     """``F / (0.5 rho0 U^2 x 1 m2)`` for the speed ``U`` stated as a ``stated`` mean at 10 m."""
+    speed = positive_number(speed, "speed")
     u_ref = model.convert(speed, stated, unit.period, 10.0)
-    return unit.rho / RHO0 * (u_ref / speed) ** 2 * unit.factor(u_ref)
+    rho = positive_number(unit.rho, "rho")
+    factor = positive_number(unit.factor(u_ref), "gust factor")
+    return rho / RHO0 * (u_ref / speed) ** 2 * factor
 
 
 def lookup_table(reg: Register | None = None, speeds: Sequence[float] = LOOKUP_SPEEDS,

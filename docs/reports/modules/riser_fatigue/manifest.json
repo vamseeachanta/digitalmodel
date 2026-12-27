@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "23c7cb482844e3ad609694609356758c4e2f0f4b60fef50328e6a6c612cc3299",
     "changes.json": "39906a5220eeeaadfd6f9c8e2c9c92c14ee074a7c605b510dfb86385dc236783",
-    "index.html": "70f40011958ee4bde3c7c0f0dc55c04fd593c8176b8b8e3decd9e23e58d0cc43",
+    "index.html": "55c9864fc67e5e9a500085a84517fda8f2ac53b712be5c0dfb2fd63b30c8f7ce",
     "results.json": "6ccd45a40ef6cc3fa15394e1fd07c60d268d7187e6e2ac8ed5ce4073b963e793"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -16,7 +16,7 @@
     "src/digitalmodel/fatigue/c203_sn_tables.py": "c2986dc8b56ec8a0e018f0dbdb522c05a5d81ab9028a5cf1ad7c17798589df6e",
     "src/digitalmodel/fatigue/damage.py": "8922ecb09f80fd647091ae9eef6ae407ed1b81389abbd13c28536f11c54ab666",
     "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
-    "src/digitalmodel/riser_database/getters.py": "1504e4d8b7bd3ef68cdb82a9265ca212a32c9b2f04d71719da9da951c377cfe9",
+    "src/digitalmodel/riser_database/getters.py": "4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7",
     "src/digitalmodel/riser_fatigue/__init__.py": "d92d7ae893836ef295b1668c368bc166c97628dab8e5afb7ebdfa39f4c5383db",
     "src/digitalmodel/riser_fatigue/touchdown.py": "c62ba24d32528fffb6df1624735503b877bc40aa12f864b92f926290bcbb335b",
     "src/digitalmodel/riser_fatigue/validation.py": "fe887a35be2542052d48f65d43379b7d78aadabc48261e2b5da57c715ec389b0",

@@ -71,8 +71,9 @@ class TestRayleighDampingCoefficients:
         assert beta == pytest.approx(1e199)
 
     def test_nonfinite_coefficients_rejected(self):
+        # Equal frequencies give alpha = zeta*w = 1e318, beyond binary64.
         with pytest.raises(ValueError):
-            rayleigh_damping_coefficients(0.3, 1.5, 1e308)
+            rayleigh_damping_coefficients(1e10, 1e10, 1e308)
 
     def test_alpha_positive(self):
         """Mass-proportional coefficient must be positive."""
@@ -120,8 +121,9 @@ class TestModalDampingEquivalent:
         assert modal_damping_equivalent(1e308, 0, 1e308 / (2 * math.pi)) == pytest.approx(0.5)
 
     def test_modal_damping_overflow(self):
+        # beta*pi*f = 1e10 * pi * 1e308 exceeds binary64.
         with pytest.raises(ValueError):
-            modal_damping_equivalent(0.01, 0.02, 1e308)
+            modal_damping_equivalent(0.01, 1e10, 1e308)
 
     def test_modal_damping_increases_with_alpha(self):
         """Higher mass-proportional damping increases modal damping."""
@@ -134,3 +136,12 @@ class TestModalDampingEquivalent:
         d1 = modal_damping_equivalent(0.02, 0.01, 0.5)
         d2 = modal_damping_equivalent(0.02, 0.05, 0.5)
         assert d2 > d1
+
+def test_extreme_frequencies_do_not_return_nonfinite_damping():
+    import math
+
+    # Equal target frequencies give alpha = zeta * omega and beta = zeta / omega.
+    alpha, beta = rayleigh_damping_coefficients(1e308, 1e308, 0.05)
+    assert alpha == pytest.approx(5e306)
+    assert beta == pytest.approx(5e-310, abs=0)
+    assert modal_damping_equivalent(0.1, 0.01, 1e308) == pytest.approx(math.pi * 1e306)
