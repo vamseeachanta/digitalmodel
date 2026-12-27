@@ -188,6 +188,24 @@ def test_flush_cover_reports_no_berm():
     assert screen(**BERM)["berm"]["height_m"] == 0.0
 
 
+@pytest.mark.parametrize("options", [{}, BERM])
+def test_decimal_flush_stack_has_no_berm(options):
+    result = screen(trench_depth_m=1.2, bedding_thickness_m=0.1,
+                    layers=[dict(LAYERS[0], thickness_m=1.1)], **options)
+    assert result["berm"] == {"status": "none", "height_m": 0.0}
+    q = result["quantities_per_km_m3"]
+    # Trapezoid of depth 1.2 m and widths 1 and 4.6 m.
+    assert q["bedding"] + q["sand backfill"] + q["pipe"] == pytest.approx(3360.0)
+
+
+def test_bedding_stops_at_seabed_even_with_berm():
+    with pytest.raises(ValueError, match="bedding"):
+        screen(trench_depth_m=0.1, layers=LAYERS[:1], **BERM)
+    q = screen(trench_depth_m=0.2, layers=LAYERS[:1], **BERM)["quantities_per_km_m3"]
+    assert q["bedding"] == pytest.approx(260.0)
+    assert q["sand backfill"] + q["pipe"] == pytest.approx(0.8 * (5.2 + 2) / 2 * 1000)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [

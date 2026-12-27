@@ -1,7 +1,10 @@
 """Tests for spectral fatigue -- DNV-RP-C203 spectral method."""
 import math
 
+import numpy as np
 import pytest
+
+from digitalmodel.structural import spectral_fatigue as sf
 
 
 class TestSpectralMoments:
@@ -147,3 +150,38 @@ class TestNarrowBandDamage:
             sn_log_a=12.164, sn_m=3.0,
         )
         assert r2.damage > r1.damage
+
+
+@pytest.mark.parametrize("freqs, psd, n", [
+    ([0, 2, 1], [1, 1, 1], 0), ([0, 1, 1, 2], [1, 1, 3, 3], 0),
+    ([0, 1], [1, False], 0), (None, [1, 1], 0), ([0, 1], [1, 1], 0.5),
+    ([1, 10], [1, 1], 400),
+])
+def test_invalid_spectral_grid_or_order(freqs, psd, n):
+    with pytest.raises(ValueError):
+        sf.spectral_moment(freqs, psd, n)
+
+
+def test_spectral_arithmetic_promotes_integers():
+    # Unit bandwidth at density 100. N = 20, RMS range = 4, Gamma(2) = 1.
+    assert sf.spectral_moment([0, 1], np.array([100, 100], dtype=np.int8)) == 100
+    result = sf.narrow_band_damage(2, 5, 100, np.int64(20), 2)
+    assert result.damage == pytest.approx(20 * 16 / 1e20, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("function, args", [
+    (sf.zero_crossing_period, (1, math.inf)),
+    (sf.zero_crossing_period, (True, 0.04)),
+    (sf.zero_crossing_period, (1, None)),
+    (sf.bandwidth_parameter, (True, 1, 1)),
+    (sf.bandwidth_parameter, (1, 2, 1)),  # Cauchy-Schwarz requires 4 <= 1 here.
+    (sf.narrow_band_damage, (False, 5, 100, 3, 2)),
+    (sf.narrow_band_damage, (2, 5, 100, math.inf, 2)),
+    (sf.narrow_band_damage, (2, 5, 100, None, 2)),
+    (sf.narrow_band_damage, (2, 5, 100, 400., 2)),
+    (sf.narrow_band_damage, (2, 5, 100, -400., 2)),
+    (sf.narrow_band_damage, (2, 5, 100, 3, 400)),
+])
+def test_invalid_moments_and_damage_inputs(function, args):
+    with pytest.raises(ValueError):
+        function(*args)

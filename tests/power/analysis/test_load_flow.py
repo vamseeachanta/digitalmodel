@@ -137,7 +137,8 @@ class TestNetwork:
             Bus(bus_id=1, bus_type=BusType.SLACK),
             Bus(bus_id=1, bus_type=BusType.PQ),
         ]
-        branches = [Branch(from_bus=1, to_bus=1, r_pu=0.01, x_pu=0.1)]
+        # No branch: a 1-1 branch is itself refused as a self-loop (#7106 F8).
+        branches: list[Branch] = []
         with pytest.raises(ValueError, match="duplicate bus_id"):
             Network(buses=buses, branches=branches, base_mva=100.0)
 
@@ -362,7 +363,8 @@ class TestResultFormat:
     def test_bus_result_keys(self) -> None:
         net = _make_3bus_network()
         result = solve_power_flow(net)
-        expected_keys = {"bus_id", "v_pu", "angle_deg", "p_net_pu", "q_net_pu"}
+        expected_keys = {"bus_id", "v_pu", "angle_deg", "p_net_pu", "q_net_pu",
+                         "q_gen_pu", "v_min_pu", "v_max_pu", "v_status", "q_limit"}
         for br in result.bus_results:
             assert set(br.keys()) == expected_keys
 

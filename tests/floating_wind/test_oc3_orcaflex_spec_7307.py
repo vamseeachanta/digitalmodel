@@ -80,6 +80,8 @@ def test_every_value_carries_unit_and_pinned_source(system):
 
 def test_platform_component_spot_values_from_elastodyn(system):
     platform = system["system"]["components"][0]
+    # ElastoDyn lines 94-96 give all three products as zero.
+    assert "PtfmXYIner, PtfmYZIner and PtfmXZIner are zero" in platform["source"]
     assert platform["mass"] == 7466330.0  # PtfmMass, ElastoDyn line 90
     assert platform["centre"] == [0.0, 0.0, -89.9155]  # PtfmCMzt, line 69
     assert platform["inertia"] == [[4.22923e9, 0, 0], [0, 4.22923e9, 0], [0, 0, 164230000.0]]
@@ -130,6 +132,14 @@ def test_three_lines_at_120_degree_from_the_map_input(system):
     assert azimuths == pytest.approx([0.0, 120.0, 240.0], abs=1e-9)
 
 
+@pytest.mark.parametrize("endpoints", ["anchors", "fairleads"])
+def test_missing_line_endpoint_is_refused(sources, endpoints):
+    basis, data = copy.deepcopy(sources)
+    basis["mooring"][endpoints]["value"].pop(0)
+    with pytest.raises(ValueError, match=endpoints):
+        build_oc3_spec(basis, data)
+
+
 def test_spec_carries_the_sources(spec, system):
     hull = spec["fowt"]["hull"]
     assert hull["name"] == "OC3-Hywind" and hull["length"] == 9.4
@@ -147,6 +157,23 @@ def test_source_note_states_the_yaw_spring_departure(spec):
     note = spec["fowt"]["source_note"]
     assert "9.834e+07 N m/rad, is not modelled" in note
     assert "not established" in note and "dd5feaa" in note
+
+
+def test_finite_period_radiation_symmetry_is_disclosed(spec):
+    note = spec["fowt"]["source_note"]
+    row = spec["fowt"]["hull"]["radiation"][1]
+    assert row["period"] == 1.25664
+    assert row["added_mass"][1][1] == pytest.approx(1.025 * 7550.665)
+    assert "assumed symmetry for both A and B" in note
+    assert "22 = 11, 44 = 55, 24 = -15" in note
+
+
+def test_extracted_wave_loads_are_omitted(spec, sources):
+    _, data = sources
+    headings = data["hydrodynamics"]["wave_excitation_by_heading_nondimensional"]["value"]
+    assert len(headings) == 7 and all(len(row["value"]) == 100 for row in headings)
+    assert "Spar.3 is extracted" in spec["fowt"]["source_note"]
+    assert "omits first-order wave loads" in spec["fowt"]["source_note"]
 
 
 def test_spec_validates_and_generates(spec, tmp_path):
@@ -226,6 +253,15 @@ def test_surge_and_pitch_damping_match_strip_theory_by_hand(sources):
     assert b[4] == pytest.approx(pitch, rel=1e-6)
     assert b[1] == b[0] and b[3] == b[4]
     assert b[2] == 0.0 and b[5] == 0.0
+
+
+def test_member_drag_adds_to_existing_quadratic_damping(sources):
+    basis, data = copy.deepcopy(sources)
+    data["hydrodynamics"]["additional_quadratic_damping"]["value"][0][0] = 100000
+    spec = build_oc3_spec(basis, data)
+    surge, _ = _hand(spec["environment"]["water"]["density"])
+    damping = spec["fowt"]["hull"]["other_quadratic_damping"]
+    assert damping[:2] == pytest.approx([surge + 100.0, surge])
 
 
 def test_spec_carries_the_member_drag(sources):
