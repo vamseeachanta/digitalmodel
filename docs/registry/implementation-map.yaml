@@ -3852,7 +3852,7 @@ families:
     body_sha256: 1654565169ae3275ac50d253c5aba19c41bc6fe88e3a5482f14122c9847b6642
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 67
+    line: 68
     kind: function
     what: Uses the J-lay sagbend calculation for top tension and strain utilisation.
     signals: *ac227a1b9d3
@@ -6951,13 +6951,13 @@ families:
     body_sha256: 52e8528bf24228757aa50d36b6b982e34bb4d30fe4d0bb3ec6668344b60240ae
   - path: src/digitalmodel/parametric/query.py
     symbol: _write_result
-    line: 651
+    line: 667
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: parametric/query.py
-    file_sha256: 006f43a2e8a581cf8d6f8997c7cd70f74e69435b4455135a1344c4d03537d067
+    file_sha256: 8fd041c303a569719748f4a234816a924dc69ba9e7c6d1312b4a4635e8f6b5a7
     body_sha256: efc68fe20aadd207789413a655319678a630ab0c101e261b6e7c095624af3880
   - path: &ac40d73cf52 src/digitalmodel/parametrics/pilots.py
     symbol: orcawave_depth_sweep.runner
@@ -27606,13 +27606,13 @@ families:
   implementations:
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: router
-    line: 198
+    line: 199
     kind: function
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: 6e181e57f03ebb3ea963918cddd6c72c8ebebd877e56fb08fa3dd17ad59ae60f
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: 8593757ba638bb80fa13c8ace2bb0be7f119f924684ba0c7ac0007de46750e3c
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27623,12 +27623,12 @@ families:
       symbol: calculate_stinger_radius
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_jlay
-    line: 67
+    line: 68
     kind: function
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27638,13 +27638,13 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: run_reel_lay
-    line: 102
+    line: 103
     kind: function
     what: Requests the residual curvature screen, optional lay-only operability and, when an aligner radius is given, the reeling-cycle ECA inputs from reeling_stages (outside this family's source paths).
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: b795c1f5e3dd78f4d79bb17c6e79ebbc307e29b99beab2a11d78e302024b2b1c
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: fcf9624ceaeb33bc4fcd82cd483fd76166e892c25e38f3444fafc6e4d0570509
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27653,23 +27653,23 @@ families:
       symbol: _operability
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _reel_result
-    line: 148
+    line: 147
     kind: function
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: 167d2cf16aaca1db6b87d9643030cb810c7cb35007d83539e833460cc0cb021a
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
     symbol: _operability
-    line: 54
+    line: 52
     kind: function
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 98e6064f4796df0583b8d84695d0d727e2189fc8ae479ab82b4661b82ae4b2f7
-    body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
+    file_sha256: db75e82645fd4f4157b0dbb90ca4ed495edcb0fa9f01cef1c17547c52ec82b22
+    body_sha256: 5aacb81f25e86b0161cdeb1c51f29f2ecdb0c4b578a7095f50aa6cdd6d9aa368
     signals: []
     delegates_to:
     - path: src/digitalmodel/orcaflex/pipelay_analysis.py
@@ -35772,7 +35772,7 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: tests/parametrics/test_pilots.py
   symbol: test_orcaflex_fowt_sweep_returns_real_results
-  line: 42
+  line: 44
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: tests/reporting/test_cp_evidence.py
@@ -46402,42 +46402,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametrics/case_spec.py
   symbol: validate_case_spec
-  line: 88
+  line: 95
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/evidence.py
   symbol: _validate_manifest
-  line: 67
+  line: 84
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_outputs
-  line: 52
+  line: 57
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_units
-  line: 70
+  line: 75
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_cycle
-  line: 91
+  line: 96
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_settings
-  line: 106
+  line: 111
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50658,35 +50658,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametrics/case_spec_moordyn.py
   symbol: to_moordyn_current_profile
-  line: 464
+  line: 471
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/reeling_stages.py
   symbol: straightener_curvature_for_zero_residual_cycle
-  line: 389
+  line: 388
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/reeling_stages.py
   symbol: reeling_cycle_report
-  line: 440
+  line: 439
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/reeling_stages.py
   symbol: reeling_cycle_eca_inputs
-  line: 516
+  line: 515
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/pipelay/validation.py
   symbol: validate_cycle
-  line: 91
+  line: 96
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -52604,14 +52604,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _utilisation_result
-  line: 388
+  line: 400
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _handle_utilisation
-  line: 409
+  line: 421
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -60528,7 +60528,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _handle_capacity_demand
-  line: 442
+  line: 454
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -62502,7 +62502,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametrics/case_spec_moordyn.py
   symbol: wave_kinematics
-  line: 640
+  line: 655
   families:
   - linear-wave-kinematics
   disposition: needs_review
