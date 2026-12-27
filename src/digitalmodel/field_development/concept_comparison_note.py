@@ -61,6 +61,7 @@ def weight_sensitivity_sweep(
     bsee_benchmark: Optional[float] = None,
     dominant_weight: float = 0.55,
     capex_override: Optional[dict] = None,
+    weights: Optional[dict[str, float]] = None,
 ) -> list[SensitivityRow]:
     """Re-rank the prospect under each axis made dominant, one at a time.
 
@@ -74,14 +75,16 @@ def weight_sensitivity_sweep(
     # Base case first.
     base = screen_concepts(
         spec, params_path=params_path, bsee_benchmark=bsee_benchmark,
-        capex_override=capex_override,
+        capex_override=capex_override, weights=weights,
     )
+    if base.selected is None:
+        return []
     rows.append(
         SensitivityRow(
             scenario="base weights",
             weights=dict(base.weights),
             winner=base.ranked[0].host_type.value,
-            runner_up=base.ranked[1].host_type.value if len(base.ranked) > 1 else "-",
+            runner_up=base.ranked[1].host_type.value if len(base.ranked) > 1 and not base.ranked[1].gated else "-",
         )
     )
 
@@ -97,7 +100,7 @@ def weight_sensitivity_sweep(
                 scenario=f"{dom}-dominant",
                 weights=w,
                 winner=res.ranked[0].host_type.value,
-                runner_up=res.ranked[1].host_type.value if len(res.ranked) > 1 else "-",
+                runner_up=res.ranked[1].host_type.value if len(res.ranked) > 1 and not res.ranked[1].gated else "-",
             )
         )
     return rows
@@ -189,6 +192,10 @@ def render_comparison_note(
         )
     lines.append("")
 
+    if result.selected is None:
+        lines.append("No feasible concept. All candidates are gated.")
+        return "\n".join(lines)
+
     # CAPEX line items for the top concept
     top = result.ranked[0]
     lines.append(f"## CAPEX driver breakdown — {top.host_type.value} (recommended)")
@@ -203,7 +210,7 @@ def render_comparison_note(
     # Governing trade-off
     lines.append("## Governing trade-off")
     lines.append("")
-    runner = result.ranked[1].host_type.value if len(result.ranked) > 1 else "-"
+    runner = result.ranked[1].host_type.value if len(result.ranked) > 1 and not result.ranked[1].gated else "-"
     lines.append(
         f"Recommended concept: **{top.host_type.value}** "
         f"(composite {top.composite:.2f}/100). The axis that most separates it from "
@@ -225,7 +232,7 @@ def render_comparison_note(
             )
         lines.append("")
         winners = {row.winner for row in sensitivity}
-        if len(winners) == 1:
+        if winners == {top.host_type.value}:
             lines.append(
                 f"The recommendation (**{top.host_type.value}**) is **robust** — it wins "
                 "under every single-axis-dominant weighting tested."
@@ -263,7 +270,7 @@ def build_comparison_note(
     sweep = (
         weight_sensitivity_sweep(
             spec, params_path=params_path, bsee_benchmark=bsee_benchmark,
-            capex_override=capex_override,
+            capex_override=capex_override, weights=result.weights,
         )
         if with_sensitivity
         else None
