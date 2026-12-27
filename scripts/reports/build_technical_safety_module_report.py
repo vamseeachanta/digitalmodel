@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle="Ship impact energy, emergency move-off, fire heat load, blowdown need, "
              "wall heat-up to rupture, tubular denting and fender energy",
     package=PACKAGE,
-    reviewed_revision="188dc6de30e30f0875615a58c266caf41be47984",
+    reviewed_revision="f2d62ddb679ec0555beb5476094e57f57b0ac566",
     builder="scripts/reports/build_technical_safety_module_report.py",
     report_test="tests/reporting/test_technical_safety_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES]
@@ -45,7 +45,10 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 188dc6de (the merge "
               "of #6208), which holds the bound bytes. Revision C named branch commit "
               "b558a764, which the squash merge dropped, so the reviewed-revision tests "
-              "failed on main (#8783). No reported value changes."}],
+              "failed on main (#8783). No reported value changes."},
+             {"revision": "E", "date": "2026-12-27", "change":
+              "Accept full fender and dent energies at floating-point precision. State the "
+              "unmanned volume exemption and the scope of edition checks."}],
     readme_intro=("inventories the public screening API of\n"
                   "`src/digitalmodel/technical_safety`, works one synthetic example of each\n"
                   "screen against independent hand calculations and records fixes F1 and F2.\n"
@@ -197,7 +200,7 @@ def sections(data):
     ])
     return [
         f"<p>The public screens of <code>technical_safety</code> reproduce independent hand values for every number in this report: ship-impact kinetic energy {ship['energy_MJ']:.3f} MJ [H1], move-off time {move['time_to_reach_s']:.3f} s [H2], fire-type selection [H3], blowdown need [H4], a lumped wall heat-up to rupture at {rup['time_to_rupture_s']:.3f} s [H5], DNV-RP-C204 (2010) Eq. (3.6) denting [H6] and fender energy [H7]. The code review found two defects in <code>fender_response</code>, both fixed here (section 8): F1, a 7 % deflection error on a near-flat force segment from cancellation in the quadratic root; F2, a raw <code>math domain error</code> when the energy equals the capacity of a segment that falls to zero force. Every criterion in this report is synthetic; standard values and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens accidental loads for offshore installations: vessel kinetic energy, emergency move-off kinematics, credible fire types with cited fluxes, blowdown need and the time to rupture of a heated wall, and the energy absorbed by tubular denting or a fender. Each screen reads its limit from an edition-keyed <code>EditionCriteria</code> set; superseded values need an explicit test opt-in. The worked page in <code>docs/domains/fire_safety/technical-safety-screens.html</code> is not repeated here.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package screens accidental loads for offshore installations: vessel kinetic energy, emergency move-off kinematics, credible fire types with cited fluxes, blowdown need and the time to rupture of a heated wall, and the energy absorbed by tubular denting or a fender. Screens using <code>EditionCriteria.require()</code> need an explicit test opt-in for superseded criteria. Standalone heat flux inputs carry no edition check, even when taken directly from a criteria set. The worked page in <code>docs/domains/fire_safety/technical-safety-screens.html</code> is not repeated here.</p>{inventory}",
         "<p>All inputs and criteria are synthetic and chosen so every result is a short closed form. The criteria set has status <code>project</code> and the citation “Synthetic report basis, R0”; the bundled NORSOK S-DP-001 Rev. 2 (1996) set is not used.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Vessel", "5000 t, 2.0 m/s, C_a = 0.1", "Synthetic"),
@@ -212,7 +215,7 @@ def sections(data):
         + kit.table(["Criterion key", "Value", "Unit"],
                     [(html_code(k), f"{v:.3f}", u) for k, (v, u) in CRITERIA.items()],
                     "Table 3.2. Synthetic criteria set (status project)."),
-        "<p>[A] E = (m + C_a m) v²/2 (RISP JIP report v2, 2023, ST-16725-2 section 3.4). [M] t_reach = t_release + d/v; d(T) = max(0, T − t_release) v. [F] A pressurised release selects a jet fire; a credible liquid pool adds the pool case for the stated ventilation (Fire and Explosion Guidance issue 2, 2018, 2.10.1–2.10.2). [B] Depressuring is required when the inventory reaches the threshold; a manual start adds the cited delay. Wall: ρ c t dT/dt = α q − ε σ (T⁴ − T_s⁴) − h (T − T_s) (Incropera et al., 6th ed., 2007, 5.3), RK4; hoop stress p (D − t)/(2t) (Roark 7th ed., Table 13.1); rupture at the first time the stress reaches the strength. [D] R = k c1 R_c (w_d/D)^c2, R_c = f_y t²/4 √(D/t), c1 = 22 + 1.2 B/D, c2 = 1.925/(3.5 + B/D) (DNV-RP-C204, October 2010, Sec. 3.6, Eq. (3.6)); dent energy is its integral. Fender: trapezoidal energy of a piecewise-linear curve; on the segment holding the energy the deflection u solves (f0 + s u/2) u = e.</p>",
+        "<p>[A] E = (m + C_a m) v²/2 (RISP JIP report v2, 2023, ST-16725-2 section 3.4). [M] t_reach = t_release + d/v; d(T) = max(0, T − t_release) v. [F] A pressurised release selects a jet fire; a credible liquid pool adds the pool case for the stated ventilation (Fire and Explosion Guidance issue 2, 2018, 2.10.1–2.10.2). [B] For Table 3.2, the segment is exempt if normally unmanned and volume ≤ 5 m³. Otherwise an inventory of at least 1 t requires depressuring. Manual initiation adds the cited delay. Wall: ρ c t dT/dt = α q − ε σ (T⁴ − T_s⁴) − h (T − T_s) (Incropera et al., 6th ed., 2007, 5.3), RK4; hoop stress p (D − t)/(2t) (Roark 7th ed., Table 13.1); rupture at the first time the stress reaches the strength. [D] R = k c1 R_c (w_d/D)^c2, R_c = f_y t²/4 √(D/t), c1 = 22 + 1.2 B/D, c2 = 1.925/(3.5 + B/D) (DNV-RP-C204, October 2010, Sec. 3.6, Eq. (3.6)); dent energy is its integral. Fender: trapezoidal energy of a piecewise-linear curve; on the segment holding the energy the deflection u solves (f0 + s u/2) u = e.</p>",
         "<p>[H1] E = 0.5 × 5 × 10⁶ × 1.1 × 2.0² / 10⁶ = 11.000 MJ; margin 20 − 11 = 9.000 MJ.</p>"
         "<p>[H2] t_reach = 120 + 200/0.5 = 520.000 s; d(600) = (600 − 120) × 0.5 = 240.000 m; margin 80.000 s; required speed 200/480 = 0.417 m/s.</p>"
         "<p>[H3] Pressurised: jet, 300 kW/m². Pool possible, enclosed, ventilation-controlled: pool_ventilation_controlled, 200 kW/m². No water credit is claimed.</p>"

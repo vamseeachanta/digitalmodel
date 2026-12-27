@@ -30,7 +30,7 @@ SPEC = kit.ReportSpec(
     title="Structural analysis buckling and capacity module analysis",
     subtitle="Von Mises stress, plate and column buckling, tension and combined member checks",
     package=PACKAGE,
-    reviewed_revision="f111c88ff43854375d85d69f7d08af7db62451ee",
+    reviewed_revision="f2d62ddb679ec0555beb5476094e57f57b0ac566",
     builder="scripts/reports/build_structural_analysis_buckling_module_report.py",
     report_test="tests/reporting/test_structural_analysis_buckling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -67,7 +67,10 @@ SPEC = kit.ReportSpec(
               "F3 (#6739) identifies which modes use transverse stress and which leave it unchecked "
               "(#6815, #6885, #6923, #6943). F4 (#6740) compares the default and curve-based axial "
               "results after revision D. Section 10 records the source checks and their limits. "
-              "The worked results are unchanged."}],
+              "The worked results are unchanged."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "Reject negative column compression. Show the column cap, the linear screen "
+              "factor and both shear branches. The worked results are unchanged."}],
     readme_intro=("inventories the stress, buckling and capacity API of\n"
                   "`src/digitalmodel/structural/structural_analysis` (the `structural/analysis`\n"
                   "wall-thickness report is in `../structural_analysis/`), works a synthetic S355\n"
@@ -176,7 +179,7 @@ def sections(data):
             ("Tension member", "N 1500 kN, A_gross 6000 mm², A_net 5000 mm², γ_M0 1.0, γ_M2 1.25", "Synthetic"),
             ("Combined member", "N 500 kN, M_y −100 kN·m, W_pl,y 5 × 10⁵ mm³, W_pl,z 2 × 10⁵ mm³, N_cr 5000 and 4000 kN", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[M] von Mises √(½[(σx − σy)² + (σy − σz)² + (σz − σx)²] + 3τ²); maximum shear (σ1 − σ3)/2. [B] Plate: σ_e = k π² E/(12(1 − ν²)) (t/b)², k = 4 for a/b ≥ 1; Johnson-Ostenfeld σ_cr = σ_e for σ_e ≤ f_y/2, else f_y(1 − f_y/(4σ_e)); shear k_τ = 5.34 + 4(b/a)² against τ_y = f_y/√3; utilization σ_x/(σ_cr/γ_M) + (τ/(τ_cr/γ_M))². Column: EN 1993-1-1 6.3.1.2, λ̄ = (L/i)/(π√(E/f_y)), Φ = ½[1 + α(λ̄ − 0.2) + λ̄²], χ = 1/(Φ + √(Φ² − λ̄²)), α = 0.34 for curve b. [C] Tension: min(A f_y/γ_M0, 0.9 A_net f_u/γ_M2); combined: N/(χ N_Rk) + |M_y|/M_y,Rk + |M_z|/M_z,Rk, a linear screening sum.</p>",
+        "<p>[M] von Mises √(½[(σx − σy)² + (σy − σz)² + (σz − σx)²] + 3τ²); maximum shear (σ1 − σ3)/2. [B] Plate: σ_e = k π² E/(12(1 − ν²)) (t/b)², k = 4 for a/b ≥ 1; Johnson-Ostenfeld σ_cr = σ_e for σ_e ≤ f_y/2, else f_y(1 − f_y/(4σ_e)); shear k_τ = 5.34 + 4(b/a)² for a ≥ b and 4 + 5.34(b/a)² for a &lt; b [W] against τ_y = f_y/√3; utilization σ_x/(σ_cr/γ_M) + (τ/(τ_cr/γ_M))². Column: EN 1993-1-1 6.3.1.2, λ̄ = (L/i)/(π√(E/f_y)), Φ = ½[1 + α(λ̄ − 0.2) + λ̄²], χ = min(1, 1/(Φ + √(Φ² − λ̄²))), α = 0.34 for curve b. [C] Tension: min(A f_y/γ_M0, 0.9 A_net f_u/γ_M2); combined: γ_M1 [N/(χ N_Rk) + |M_y|/M_y,Rk + |M_z|/M_z,Rk], a linear screening sum with γ_M1 = 1 in H5.</p>",
         "<p>[H1] √(½(150² + 50² + 100²) + 3 × 30²) = √20 200 = 142.127 MPa. Principal stresses in the x-y plane: 25 ± √(75² + 30²) = 105.777 and −55.777 MPa, σ3 = −55.777, so maximum shear 80.777 MPa.</p>"
         "<p>[H2] σ_e = 4π² × 210 000/(12 × 0.91) × (12/800)² = 170.820 MPa ≤ 177.5 MPa, so σ_cr = σ_e. k_τ = 5.34 + 4/9; τ_e = (k_τ/4) σ_e = 247.025 MPa; τ_y = 204.959 MPa; τ_cr = τ_y(1 − τ_y/(4τ_e)) = 162.445 MPa. Utilization 100 × 1.15/170.820 + (30 × 1.15/162.445)² = 0.673223 + 0.045105 = 0.718328.</p>"
         "<p>[H3] i = √(2 × 10⁷/6000) = 57.735 mm; λ̄ = 86.603/76.409 = 1.13341; Φ = ½[1 + 0.34(λ̄ − 0.2) + λ̄²] = 1.30098; χ = 0.51555; χ f_y = 183.019 MPa; utilization 10⁶/(6000 × 355 × χ) = 0.91065.</p>"

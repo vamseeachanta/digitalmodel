@@ -280,9 +280,10 @@ def test_report_links_and_required_sections():
         assert all(html_value in page for html_value in (change["revision"], change["date"]))
         assert change["change"].replace("'", "&#x27;") in page
     changes = json.loads((REPORT / "changes.json").read_text())
-    assert changes[-3]["revision"] == "D" and "#6112" in changes[-3]["change"]
-    assert changes[-2]["revision"] == "E" and "#8557" in changes[-2]["change"]
-    assert changes[-1]["revision"] == "F" and "#8970" in changes[-1]["change"]
+    assert changes[-4]["revision"] == "D" and "#6112" in changes[-4]["change"]
+    assert changes[-3]["revision"] == "E" and "#8557" in changes[-3]["change"]
+    assert changes[-2]["revision"] == "F" and "#8970" in changes[-2]["change"]
+    assert changes[-1]["revision"] == "G" and "2005 collapse" in changes[-1]["change"]
     assert "a commit of main that holds the package files hashed" not in page
     assert "Calculation baseline: <code>" + REVISION in page
     assert "differs from the baseline: #8970" in page
@@ -347,3 +348,51 @@ def test_embedded_values_are_escaped(tmp_path, monkeypatch):
     assert "&lt;/script&gt;" in page
     embedded = re.search(r'<script id="calculation" type="application/json">(.*?)</script>', page, re.S)
     assert json.loads(embedded[1])["inputs"]["pressure_reference"].startswith("</script>")
+
+
+@pytest.mark.parametrize("code,check,ratio", [
+    (DesignCode.DNV_ST_F101, "pressure_containment", 1.045101),
+    (DesignCode.API_RP_1111, "burst", 1.075132),
+])
+def test_recheck_corrosion_at_analysis(code, check, ratio):
+    pipe = PipeGeometry(D, T, C)
+    analyzer = WallThicknessAnalyzer(
+        pipe, PipeMaterial("synthetic", SMYS, SMTS), DesignLoads(45e6, P_E),
+        DesignFactors(), code,
+    )
+    # 38 MPa divided by the worked design resistances of 36.360 and 35.344 MPa.
+    assert analyzer.perform_analysis().checks[check] == pytest.approx(ratio)
+    pipe.corrosion_allowance = -C
+    with pytest.raises(ValueError, match="Corrosion allowance"):
+        analyzer.perform_analysis()
+
+
+def test_collapse_2005_exception():
+    result = WallThicknessAnalyzer(
+        PipeGeometry(D, T, C), PipeMaterial("synthetic", SMYS, SMTS),
+        DesignLoads(P_I, P_E), DesignFactors(), DesignCode.DNV_ST_F101, edition=2005,
+    ).perform_analysis()
+    assert result.checks["collapse"] == pytest.approx(P_E * 1.1 * GAMMA_OTHER / collapse_root(T - C)[2])
+    page = (REPORT / "index.html").read_text()
+    assert "2013 collapse" in page and "2005 collapse uses t2" in page and "divisor 1.1" in page
+
+
+@pytest.mark.parametrize("key", [2007, 2021])
+def test_legacy_factor_mapping(key):
+    from digitalmodel.citations.edition_evidence import EditionLabelWarning
+
+    with pytest.warns(EditionLabelWarning):
+        result = WallThicknessAnalyzer(
+            PipeGeometry(D, T, C), PipeMaterial("synthetic", SMYS, SMTS),
+            DesignLoads(P_I, P_E), DesignFactors(), DesignCode.DNV_ST_F101, edition=key,
+        ).perform_analysis()
+    assert result.code_reference == "DNV-OS-F101 (2013)"
+    assert result.max_utilisation == pytest.approx(0.962474)
+    assert "2007 and 2021 warn and run as DNV-OS-F101 (2013)" in (REPORT / "index.html").read_text()
+
+
+def test_pipe_capacity_overlap():
+    linked = json.loads((REPORT.parent / "pipe_capacity/results.json").read_text())
+    burst = linked["rp1111_burst_MPa"]["15"]
+    assert burst == pytest.approx(0.9**2 * 985 * 15 / 285)
+    assert f"API RP 1111 burst ({burst:.3f} MPa" in (REPORT / "index.html").read_text()

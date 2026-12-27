@@ -8,5 +8,10 @@
     "change": "Separate level and offset gauge masses. Preserve zero depth under decimal corrections and protect existing output files.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Read padded YAML 1.2 integers as decimal. Refuse ambiguous padded integers, NumPy boolean quantities and temperatures below absolute zero.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]

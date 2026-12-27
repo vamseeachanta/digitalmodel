@@ -28,5 +28,10 @@
     "change": "#8970: PipeGeometry refuses boolean, complex, text, masked, timedelta and datetime fields. The source digests are now the current bytes of the commit that carries this report; bedd9be7 stays the calculation baseline of revisions A to D, and its wall_thickness.py differs from the hashed file by that input validation only. No reported value changes.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "Recheck pipe geometry at analysis time. Identify the 2005 collapse exception, the 2013 factor mapping and the overlapping pressure example.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]

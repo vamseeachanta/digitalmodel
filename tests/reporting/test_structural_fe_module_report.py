@@ -186,3 +186,49 @@ def test_buckling_rows_accept_numpy_and_integer_loads(monkeypatch, cast):
     assert row["first_critical_load"] == 616860.0
     # |616860 - 616850.2751| / 616850.2751 = 9.7249 / 616850.2751 = 1.5765414060e-05
     assert row["euler_relative_error"] == 1.576541406e-05
+
+
+def test_one_pin_has_zero_rigid_rotation_energy(tmp_path):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    loads = [{"node": 4, "direction": "x", "magnitude": -1.0}]
+    block = builder()._block(4, loads, {"pinned_nodes": [0]}, tmp_path)
+    block.update(axial_force=1.0, reference={"euler_tolerance": 0.01})
+    with pytest.raises(ValueError, match="rigid"):
+        elastic_buckling_workflow.router({"elastic_buckling": block})
+
+
+def test_cantilever_euler_default(tmp_path):
+    from digitalmodel.structural.fe import elastic_buckling_workflow
+
+    loads = [{"node": 4, "direction": "x", "magnitude": -1.0}]
+    block = builder()._block(4, loads, {"fixed_nodes": [0]}, tmp_path)
+    block.update(axial_force=1.0)
+    result = elastic_buckling_workflow.router({"elastic_buckling": block})["elastic_buckling"]
+    assert result["euler_reference_load"] == pytest.approx(math.pi**2 * EI / (2 * 2)**2)
+
+
+def test_undeclared_section_cannot_receive_rectangle_credit(tmp_path):
+    from digitalmodel.structural.fe import von_mises_workflow
+
+    loads = [{"node": 4, "direction": "y", "magnitude": -18000}]
+    block = builder()._block(4, loads, {"fixed_nodes": [0]}, tmp_path)
+    for item in block["elements"]:
+        item.update(A=math.pi * 0.05**2, I=math.pi * 0.05**4 / 4)
+        item.pop("section", None)
+    # Mc/I = 366.69 MPa > 355 MPa for the 100 mm diameter solid circle.
+    with pytest.raises(ValueError, match="section"):
+        von_mises_workflow.router({"von_mises": block})
+
+
+def test_near_repeated_modes_match_report():
+    from digitalmodel.structural.fe.elastic_buckling_workflow import _validate_distinct_modes
+
+    _validate_distinct_modes([2468664.756410295, 2468664.756410299])
+    assert "Nearly equal modes can pass" in (REPORT / "index.html").read_text()
+
+
+def test_fixed_free_upper_bound():
+    page = (REPORT / "index.html").read_text()
+    bound = float(page.split("fixed-free column within ")[1].split()[0])
+    assert 100 * (616851.5459 / 616850.2751 - 1) <= bound <= 0.00021
