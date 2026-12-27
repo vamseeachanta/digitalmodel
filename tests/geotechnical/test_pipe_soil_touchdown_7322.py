@@ -159,6 +159,27 @@ def test_generate_and_read_back_riser_seabed(inputs, tmp_path):
         apply_seabed_to_spec(spec, record)
 
 
+@pytest.mark.parametrize("bad", ["missing", *INVALID, 0, -1.025, np.timedelta64(1, "s"),
+                                 np.ma.masked])
+def test_nonlinear_record_needs_its_water_density(inputs, bad):
+    path = ORCAFLEX_ROOT / "library/model_library/a01_lazy_wave_riser/spec.yml"
+    spec = yaml.safe_load(path.read_text())
+    record = nonlinear_seabed_spec_from_case(case(inputs), **BRIDGE)
+    assert record["water_density_te_m3"] == 1.025
+    spec["environment"]["water"]["density"] = 1.025
+    apply_seabed_to_spec(spec, record)  # matching density accepted
+    spec["environment"]["water"]["density"] = 1.0
+    if bad == "missing":
+        del record["water_density_te_m3"]
+    else:
+        record["water_density_te_m3"] = bad
+    with pytest.raises(ValueError, match="water density"):
+        apply_seabed_to_spec(spec, record)
+    spec["environment"]["water"]["density"] = 1.025
+    with pytest.raises(ValueError, match="water density"):
+        apply_seabed_to_spec(spec, record)
+
+
 @pytest.mark.parametrize("bad", INVALID)
 def test_invalid_numbers_refused_even_without_contact(bad):
     for name in HISTORY.keys() - {"source", "penetrations_m"}:
