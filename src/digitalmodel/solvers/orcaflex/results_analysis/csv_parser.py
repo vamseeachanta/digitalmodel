@@ -204,7 +204,7 @@ class CSVParser:
                 if match:
                     heading = float(match.group(1))
                     if 0 <= heading < 360:
-                        heading_columns.append((col, heading))
+                        heading_columns.append((col, heading, match))
             
             if not heading_columns:
                 self.logger.debug("No polar heading columns found")
@@ -213,17 +213,19 @@ class CSVParser:
             # Sort by heading
             heading_columns.sort(key=lambda x: x[1])
             
-            # Group columns by parameter (everything before the heading)
+            # Remove only the heading and trailing unit, retaining Max/Min etc.
+            from .component_classifier import classify_quantity
             param_groups = {}
-            for col, heading in heading_columns:
-                # Extract parameter name by removing heading part
-                param_match = re.search(r'^(.+?)\s+\d{1,3}(?:\.\d+)?\s*(?:deg|°)', col, re.IGNORECASE)
-                if param_match:
-                    param_name = param_match.group(1).strip()
-                    if param_name not in param_groups:
-                        param_groups[param_name] = []
-                    param_groups[param_name].append((col, heading))
-            
+            for col, heading, match in heading_columns:
+                prefix, suffix = col[:match.start()].strip(), col[match.end():].strip()
+                label = f"{prefix} {suffix}".strip()
+                info = classify_quantity(label)
+                if info.unit and suffix:
+                    suffix = re.sub(r'[\[(]?\s*' + re.escape(info.unit) + r'\s*[\])]?$',
+                                    '', suffix).strip()
+                key = f"{prefix} {suffix}".strip()
+                param_groups.setdefault(key, []).append((col, heading, info))
+
             # Process each parameter group
             for param_name, columns in param_groups.items():
                 if len(columns) < 12:  # Need reasonable number of points
@@ -232,14 +234,21 @@ class CSVParser:
                 headings = []
                 values = []
                 
-                for col, heading in columns:
+                reference = columns[0][2]
+                for col, heading, info in columns:
+                    scale = 1.0
+                    if info.unit != reference.unit:
+                        if (info.quantity != reference.quantity or info.to_base is None
+                                or reference.to_base is None):
+                            raise ValueError(f"Incompatible polar units for {param_name}")
+                        scale = info.to_base / reference.to_base
                     try:
                         # Use the last non-NaN value for summary data
                         col_data = df[col].dropna()
                         if len(col_data) > 0:
                             value = col_data.iloc[-1]  # Last value for summary
+                            values.append(float(value) * scale)
                             headings.append(heading)
-                            values.append(float(value))
                     except (ValueError, IndexError) as e:
                         self.logger.debug(f"Skipping column {col}: {e}")
                         continue
@@ -251,12 +260,14 @@ class CSVParser:
                     polar_data[param_name] = PolarData(
                         headings=np.array(headings),
                         values=np.array(values),
-                        units=parsed_col.unit,
+                        units=reference.unit,
                         parameter=parsed_col.parameter
                     )
                     
                     self.logger.debug(f"Extracted polar data for {param_name}: {len(headings)} points")
         
+        except ValueError:
+            raise
         except Exception as e:
             self.logger.error(f"Error extracting polar data: {e}")
             
@@ -425,7 +436,10 @@ class CSVParser:
         try:
             # Check completeness
             expected_set = set(expected_headings)
-            actual_set = set(np.round(polar_data.headings))
+            if len(polar_data.headings) != len(polar_data.values):
+                validation['is_valid'] = False
+                validation['issues'].append("Heading and response counts differ")
+            actual_set = set(np.round(polar_data.headings[:len(polar_data.values)]))
             missing_headings = expected_set - actual_set
             extra_headings = actual_set - expected_set
             
@@ -493,19 +507,19 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
         else:
             return {'error': 'No time column found'}
     
-    time_data = df[time_col].dropna()
+    times = pd.to_numeric(df[time_col], errors='coerce')
+    time_data = times[df[time_col].notna()]
+    if not np.isfinite(time_data).all():
+        return {'error': 'Invalid timestamps'}
     if len(time_data) < 2:
         return {'error': 'Insufficient time data'}
-    
-    dt = np.mean(np.diff(time_data))  # Average time step
-    T = time_data.iloc[-1] - time_data.iloc[0]  # Total time
     
     numeric_cols = df.select_dtypes(include=[np.number]).columns
     numeric_cols = [col for col in numeric_cols if col != time_col]
     
     for col in numeric_cols:
         try:
-            data = df[col].dropna()
+            data = df[col].dropna().astype(float)
             if len(data) > 0:
                 # Basic statistics
                 col_stats = {
@@ -518,10 +532,12 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
                 }
                 
                 # Additional statistics for time series
-                if len(data) == len(time_data):
-                    # Can calculate proper RMS over time
-                    col_stats['time_rms'] = float(np.sqrt(_trapezoid(data**2, time_data) / T))
-                
+                paired = times.notna() & df[col].notna()
+                t = times[paired].to_numpy(dtype=float)
+                if len(t) >= 2 and t[-1] > t[0]:
+                    y = df.loc[paired, col].to_numpy(dtype=float)
+                    col_stats['time_rms'] = float(np.sqrt(_trapezoid(y**2, t) / (t[-1] - t[0])))
+
                 stats[col] = col_stats
                 
         except Exception as e:

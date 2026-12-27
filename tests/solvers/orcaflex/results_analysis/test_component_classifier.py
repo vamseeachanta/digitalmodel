@@ -11,11 +11,6 @@ Tests cover:
 - classify_file: grouping, sorting, empty DataFrame
 - get_component_summary, validate_classification, get_component_hierarchy
 
-Note on word-boundary matching:
-    The classifier uses regex \\b which treats underscore as a word character.
-    Therefore 'fst1_fx' does NOT match r'fst1\\b', but 'fst1 fx' DOES.
-    Tests use space-separated column names to exercise component patterns.
-
 Note on unit-based classification:
     _classify_by_unit uses substring matching ('m' in column_name).
     Since 'm' appears in many words, columns containing the letter 'm'
@@ -229,10 +224,9 @@ class TestClassifyColumnComponent:
         comp, _, _ = classifier.classify_column(col)
         assert comp == expected_type
 
-    def test_underscore_names_do_not_match_component(self, classifier):
-        """Underscore-separated names fail \\b matching, yielding UNKNOWN."""
+    def test_underscore_is_a_component_separator(self, classifier):
         comp, _, _ = classifier.classify_column("fst1_fx")
-        assert comp == ComponentType.UNKNOWN
+        assert comp == ComponentType.FST1
 
 
 # ===========================================================================

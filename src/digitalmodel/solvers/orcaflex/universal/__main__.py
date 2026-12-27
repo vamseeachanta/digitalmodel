@@ -55,6 +55,7 @@ def parse_kwargs(args_list):
 def main():
     """Main entry point for module execution."""
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         prog='python -m digitalmodel.solvers.orcaflex.universal',
         description='Universal OrcaFlex Simulation Runner - Module Interface',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -98,6 +99,7 @@ Examples:
     )
     
     # Add basic options
+    parser.add_argument('--pattern', help='Model filename pattern')
     parser.add_argument('--all', action='store_true',
                        help='Process all matching files')
     parser.add_argument('--test', action='store_true',
@@ -118,7 +120,32 @@ Examples:
     args, unknown = parser.parse_known_args()
     
     # Parse keyword arguments
+    allowed = {
+        'models', 'pattern', 'input_directory', 'output_directory', 'config_file',
+        'recursive', 'parallel', 'exclude_patterns', 'analysis_type', 'simulation_time',
+        'mock', 'mock_mode', 'verbose', 'workers', 'max_workers',
+    }
+    for arg in unknown:
+        key, sep, value = arg.partition('=')
+        if key not in allowed or not sep or not value.strip():
+            print(f"Invalid argument: {arg}")
+            return 1
     kwargs = parse_kwargs(unknown)
+    if args.pattern is not None:
+        if not args.pattern or 'pattern' in kwargs:
+            print("Supply exactly one nonempty pattern")
+            return 1
+        kwargs['pattern'] = args.pattern
+    if 'mock' in kwargs:
+        if 'mock_mode' in kwargs:
+            print("Supply only one mock setting")
+            return 1
+        kwargs['mock_mode'] = kwargs.pop('mock')
+    if 'mock_mode' in kwargs and not isinstance(kwargs['mock_mode'], bool):
+        print("mock must be true or false")
+        return 1
+    if args.report:
+        kwargs['report_path'] = Path(args.report)
     
     # Handle standard arguments
     if args.mock:

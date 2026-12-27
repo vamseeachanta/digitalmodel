@@ -91,7 +91,10 @@ class ModelDiscovery:
         is_regex = self._is_regex_pattern(pattern)
         
         # Find matching files
-        if recursive:
+        literal = directory / pattern
+        if Path(pattern).name == pattern and literal.is_file():
+            models = [literal]
+        elif recursive:
             models = self._find_recursive(directory, pattern, is_regex)
         else:
             models = self._find_non_recursive(directory, pattern, is_regex)

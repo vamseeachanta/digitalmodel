@@ -198,8 +198,6 @@ class TestDecodeFromFilename:
         assert result.loading_phase == LoadingPhase.APPROACH
 
     def test_emergency_phase_detected(self, decoder):
-        # 'disconnect' contains 'conn' which matches CONNECTED first.
-        # Use 'emergency' alone to avoid that ordering artefact.
         result = decoder.decode_from_filename(Path("/data/emergency case.dat"))
         assert result.loading_phase == LoadingPhase.EMERGENCY
 
@@ -410,3 +408,52 @@ class TestGetConditionSummary:
         summary = decoder.get_condition_summary(cond)
         assert "Hs=3.0m" in summary
         assert "Tp=9.0s" in summary
+
+
+def test_transfer_disallowed_in_ballast(decoder):
+    case = decoder.decode_from_filename(Path("hwl ballast pb transfer.csv"))
+    assert case.loading_phase == LoadingPhase.TRANSFER
+    assert not decoder.validate_conditions(case)["is_valid"]
+    case = decoder.decode_from_filename(Path("hwl_180km3_pb_emergency_disconnect.csv"))
+    assert case.loading_phase == LoadingPhase.EMERGENCY
+
+
+@pytest.mark.parametrize("token", ["150km3", "125m3", "180m3"])
+def test_only_supported_volumes(decoder, token):
+    case = decoder.decode_from_filename(Path(f"hwl_{token}_pb_run.csv"))
+    assert case.volume_condition == VolumeCondition.UNKNOWN
+
+
+def test_scalar_units(decoder):
+    frame = pd.DataFrame({"Hs (ft)": [6], "Wind speed (km/h)": [36], "Current speed (cm/s)": [4]})
+    env = decoder.decode_from_data(frame).environmental
+    # International foot = 0.3048 m, 3600 s per hour and 100 cm per metre.
+    assert (env.wave_height, env.wind_speed, env.current_speed) == pytest.approx((1.8288, 10, .04))
+    with pytest.raises(ValueError):
+        decoder.decode_from_data(pd.DataFrame({"Hs (yards)": [2]}))
+
+
+def test_scalar_speed_precedes_components(decoder):
+    frame = pd.DataFrame({"Wind X velocity (m/s)": [3], "Wind Y velocity (m/s)": [4]})
+    assert decoder.decode_from_data(frame).environmental.wind_speed is None
+    frame["Wind speed (m/s)"] = 5
+    assert decoder.decode_from_data(frame).environmental.wind_speed == 5
+
+
+def test_signed_direction(decoder):
+    case = decoder.decode_from_filename(Path("wave_dir_-30deg.csv"))
+    assert case.environmental.wave_direction == 330
+
+
+@pytest.mark.parametrize("key, value", [("Hs (m)", -2), ("Tp (s)", -8), ("Wind Speed", True)])
+def test_invalid_scalar(decoder, key, value):
+    with pytest.raises(ValueError):
+        decoder.decode_from_data(pd.DataFrame({key: [value]}))
+
+
+@pytest.mark.parametrize("hs, tp", [(2, 0), (np.nan, 8), (-2, 8), ("bad", 8)])
+def test_invalid_sea_state(decoder, hs, tp):
+    case = decoder.decode_from_filename(Path("hwl_180km3_pb_Hs2m_Tp0s.csv"))
+    case.environmental.wave_height = hs
+    case.environmental.wave_period = tp
+    assert not decoder.validate_conditions(case)["is_valid"]

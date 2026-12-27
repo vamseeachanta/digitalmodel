@@ -29,6 +29,31 @@ logger = logging.getLogger(__name__)
 VALID_ANALYSIS_TYPES = ('static', 'dynamic', 'both')
 
 
+def split_output_collisions(model_files: List[Path]):
+    """Keep the first model per output name; fail the others (#4957).
+
+    Every model writes ``<stem>.sim`` in one output folder, so a second
+    model with the same stem would replace the first result.
+    """
+    kept, failed, owner = [], [], {}
+    for model in model_files:
+        first = owner.get(model.stem.lower())
+        if first is None:
+            owner[model.stem.lower()] = model
+            kept.append(model)
+            continue
+        failed.append({
+            'model': model.name,
+            'input': str(model),
+            'success': False,
+            'sim_file': None,
+            'error': (f"not run: {model.stem}.sim is also the output of {first}; "
+                      "rename one model or use separate output folders"),
+            'duration': 0,
+        })
+    return kept, failed
+
+
 def record_result(status_reporter: Any, result: Dict, model_name: str) -> None:
     """Record one model result on a status reporter (both run paths)."""
     if hasattr(status_reporter, 'log_result'):
@@ -137,6 +162,8 @@ def solve_model(model_path: Path,
             if analysis_type in ('dynamic', 'both'):
                 model.RunSimulation()
                 check_simulation(model, context=str(model_path))
+                if not model.simulationComplete:
+                    raise RuntimeError("Simulation stopped before completion")
                 try:
                     result['stage_durations'] = stage_durations(model['General'])
                 except Exception as e:
@@ -223,6 +250,8 @@ class BatchProcessor:
         Returns:
             List of result dictionaries
         """
+        if hasattr(status_reporter, 'reset'):
+            status_reporter.reset()
         if not models:
             logger.warning("No models to process")
             return []
@@ -253,6 +282,9 @@ class BatchProcessor:
         # Determine processing function
         if processor_func is None:
             processor_func = self._default_processor
+            models, collisions = split_output_collisions(models)
+        else:
+            collisions = []
         
         # Process in chunks if specified
         if self.chunk_size:
@@ -266,6 +298,10 @@ class BatchProcessor:
                 optimal_workers, status_reporter, **kwargs
             )
         
+        for failure in collisions:
+            self._handle_result(failure, Path(failure['input']), status_reporter)
+            results.append(failure)
+
         # Final summary
         total_time = time.time() - self.start_time
         self._display_summary(total_time)

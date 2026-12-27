@@ -334,7 +334,29 @@ class UniversalOrcaFlexRunner:
             for entry in excluded:
                 logger.warning(f"Not run: {entry['model']} ({entry['reason']})")
         
+        report_path = kwargs.pop('report_path', None)
+        if report_path is not None:
+            from ..core.mock_artifacts import mock_artifact_path
+
+            report = Path(report_path).resolve()
+            protected = set(model_files)
+            if config_file:
+                protected.add(Path(config_file))
+            for model in model_files:
+                sim = output_dir / f"{model.stem}.sim"
+                protected.add(sim)
+                if self.mock_mode:
+                    protected.add(mock_artifact_path(sim))
+            if any(report == path.resolve() or
+                   (report.exists() and path.exists() and report.samefile(path))
+                   for path in protected):
+                raise ValueError("Report path conflicts with an input or simulation output")
+
+        if kwargs.pop('test_mode', False):
+            model_files = model_files[:3]
         status_reporter = kwargs.pop('status_reporter', self.status_reporter)
+        if hasattr(status_reporter, 'reset'):
+            status_reporter.reset()
         if status_reporter is not None:
             status_reporter.excluded_models = excluded
         
@@ -351,7 +373,8 @@ class UniversalOrcaFlexRunner:
         
         # Process models.  Both paths use the same solve function
         # (batch_processor.solve_model) and update the status reporter (#4957).
-        model_files, collisions = self._split_output_collisions(model_files)
+        from .batch_processor import split_output_collisions
+        model_files, collisions = split_output_collisions(model_files)
         if parallel and len(model_files) > 1:
             results = self.batch_processor.process_batch(
                 models=model_files,
@@ -365,6 +388,9 @@ class UniversalOrcaFlexRunner:
                 model_files, output_dir, status_reporter=status_reporter, **kwargs
             )
         
+        if status_reporter is not None:
+            status_reporter.excluded_models = excluded
+
         # Models left out because their .sim would replace another model's
         results = list(results) + collisions
         if status_reporter is not None and collisions:
@@ -382,30 +408,6 @@ class UniversalOrcaFlexRunner:
         self._display_summary(run_results)
         
         return run_results
-    
-    @staticmethod
-    def _split_output_collisions(model_files: List[Path]):
-        """Keep the first model per output name; fail the others (#4957).
-
-        Every model writes ``<stem>.sim`` in one output folder, so a second
-        model with the same stem would replace the first result.
-        """
-        kept, failed, owner = [], [], {}
-        for model in model_files:
-            first = owner.setdefault(model.stem.lower(), model)
-            if first is model:
-                kept.append(model)
-                continue
-            failed.append({
-                'model': model.name,
-                'input': str(model),
-                'success': False,
-                'sim_file': None,
-                'error': (f"not run: {model.stem}.sim is also the output of {first}; "
-                          "rename one model or use separate output folders"),
-                'duration': 0,
-            })
-        return kept, failed
     
     def _load_config(self, config_file: Union[str, Path]) -> Dict:
         """Load configuration from YAML file."""

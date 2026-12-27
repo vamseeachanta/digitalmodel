@@ -447,7 +447,7 @@ class TestInterpretBenchmarkResult:
 
     def test_not_significant(self, service):
         result = service._interpret_benchmark_result(20.0, 1.0, False)
-        assert "equivalent" in result.lower()
+        assert "inconclusive" in result.lower()
 
     def test_within_five_percent(self, service):
         result = service._interpret_benchmark_result(3.0, 0.3, True)
@@ -533,7 +533,7 @@ class TestGenerateOverallBenchmarkAssessment:
         result = service._generate_overall_benchmark_assessment(bench)
         assert result["overall_assessment"] == "mixed"
 
-    def test_not_significant_counted_as_equivalent(self, service):
+    def test_not_significant_is_inconclusive(self, service):
         bench = {
             "m1": {
                 "percent_difference": 50.0,
@@ -541,7 +541,7 @@ class TestGenerateOverallBenchmarkAssessment:
             },
         }
         result = service._generate_overall_benchmark_assessment(bench)
-        assert result["equivalent_metrics"] == 1
+        assert result["inconclusive_metrics"] == 1
         assert result["better_metrics"] == 0
 
     def test_significant_but_within_five_percent(self, service):
@@ -553,7 +553,7 @@ class TestGenerateOverallBenchmarkAssessment:
             },
         }
         result = service._generate_overall_benchmark_assessment(bench)
-        assert result["equivalent_metrics"] == 1
+        assert result["inconclusive_metrics"] == 1
 
 
 # ===========================================================================

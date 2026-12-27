@@ -1,0 +1,1 @@
+- Correct OrcaFlex channel units, statistical decisions and sensitivity rankings. Reject incomplete runs and protect model and simulation files from conflicting writes.

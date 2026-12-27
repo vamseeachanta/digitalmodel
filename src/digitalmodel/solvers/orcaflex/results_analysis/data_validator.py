@@ -153,7 +153,7 @@ class DataValidator:
         Args:
             validation_level: Level of validation strictness
         """
-        self.validation_level = validation_level
+        self.validation_level = ValidationLevel(validation_level)
         self.logger = logging.getLogger(f"{__name__}.{self.__class__.__name__}")
         
         # Validation statistics
@@ -180,7 +180,7 @@ class DataValidator:
         import time
         start_time = time.time()
         
-        level = validation_level or self.validation_level
+        level = self.validation_level if validation_level is None else ValidationLevel(validation_level)
         issues = []
         category_scores = {}
         total_checks = 0
@@ -378,10 +378,9 @@ class DataValidator:
         total_checks = 0
         passed_checks = 0
         
-        numeric_cols = df.select_dtypes(include=[np.number]).columns
         not_evaluated = []
-        
-        for col in numeric_cols:
+
+        for col in df.columns:
             data = df[col].dropna()
             
             if len(data) == 0:
@@ -434,6 +433,20 @@ class DataValidator:
                     metadata={'quantity': info.quantity, 'unit': info.unit},
                 ))
                 continue
+            if not pd.api.types.is_numeric_dtype(data) or data.dtype.kind == 'b':
+                numeric = pd.to_numeric(data, errors='coerce')
+                invalid = numeric.isna() | data.map(lambda x: isinstance(x, (bool, np.bool_)))
+                if invalid.any():
+                    total_checks += 1
+                    issues.append(ValidationIssue(
+                        category=ValidationCategory.ENGINEERING_LIMITS,
+                        severity=Severity.ERROR,
+                        message=f"Column '{col}' contains invalid measurements",
+                        column=col,
+                    ))
+                data = numeric[~invalid]
+                if data.empty:
+                    continue
             data = data * info.to_base  # to the base unit of the limit
             base_unit = self.LIMIT_BASE_UNITS[param_type]
             
@@ -744,7 +757,16 @@ class DataValidator:
                 'passed_checks': 0
             }
         
-        time_data = pd.to_numeric(df[time_col], errors='coerce').dropna()
+        time_data = pd.to_numeric(df[time_col].dropna(), errors='coerce')
+        if not np.isfinite(time_data).all():
+            total_checks += 1
+            issues.append(ValidationIssue(
+                category=ValidationCategory.TIME_SERIES,
+                severity=Severity.ERROR,
+                message=f"Column '{time_col}' contains invalid timestamps",
+                column=time_col,
+            ))
+            time_data = time_data[np.isfinite(time_data)]
         
         # Check time series properties
         total_checks += 1

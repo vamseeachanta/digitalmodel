@@ -1,0 +1,139 @@
+"""Hand checks for OrcaFlex channels, comparisons and time integration."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.solvers.orcaflex.results_analysis import comparative_analysis as ca
+from digitalmodel.solvers.orcaflex.results_analysis.component_classifier import (
+    ComponentClassifier, ComponentType, classify_quantity,
+)
+from digitalmodel.solvers.orcaflex.results_analysis.csv_parser import (
+    CSVParser, PolarData, extract_time_series_stats,
+)
+from digitalmodel.solvers.orcaflex.results_analysis.data_validator import quick_validate
+
+
+def test_benchmark_needs_evidence_of_equivalence():
+    service = ca.ComparativeAnalysisService()
+    for a, b in [([150], [100]), ([50, 150], [99, 101])]:
+        out = service.benchmark_performance(
+            pd.DataFrame({"x": a}), pd.DataFrame({"x": b}), ["x"], preference={"x": "lower"}
+        )
+        row = out["benchmark_results"]["x"]
+        assert row["percent_difference"] == (50 if len(a) == 1 else 0)
+        assert "inconclusive" in row["interpretation"].lower()
+        assert out["overall_assessment"]["equivalent_metrics"] == 0
+        assert out["overall_assessment"]["inconclusive_metrics"] == 1
+    close = pd.DataFrame({"x": [99, 100, 101]})
+    out = service.benchmark_performance(close, close, ["x"])
+    assert out["overall_assessment"]["equivalent_metrics"] == 1
+
+
+def test_acceleration_exponent_is_not_floater_number():
+    assert ComponentClassifier().classify_column(
+        "Floater 1 X acceleration (m/s2)"
+    )[0] == ComponentType.FST1
+
+
+def test_si_force_prefixes():
+    # NIST SI prefixes, milli and mega.
+    assert classify_quantity("FST1 Fx (mN)").to_base == 1e-3
+    assert classify_quantity("FST1 Fx (MN)").to_base == 1e6
+
+
+def test_both_tension_channels_survive():
+    frame = pd.DataFrame({"FST1_Tension_kN": [300], "FST2_Tension_kN": [100]})
+    classifier = ComponentClassifier()
+    groups = classifier.classify_file({"dataframe": frame, "column_metadata": {}})
+    assert {g.name: frame[g.columns[0]].item() for g in groups} == {"fst1": 300, "fst2": 100}
+    assert not classifier.validate_classification([])["is_valid"]
+
+
+def _compare(*samples, confidence=0.95):
+    frames = {str(i): pd.DataFrame({"x": a}) for i, a in enumerate(samples)}
+    return ca.ComparativeAnalysisService().compare_loading_conditions(
+        frames, ["x"], confidence, "parametric"
+    )["comparison_results"]["x"]
+
+
+def test_anova_zero_residual_degrees():
+    group = _compare([100], [110], [120])["group_comparison"]
+    assert np.isnan(group.test_statistic) and np.isnan(group.p_value)
+    assert not group.is_significant
+
+
+def test_exact_zero_variance():
+    assert ca.cohens_d([0.3] * 3, [0.1] * 3) is None
+    assert _compare(*([[0.1, 0.1]] * 3))["group_comparison"].effect_size is None
+
+
+@pytest.mark.parametrize("bad", [95, True, np.nan])
+def test_comparison_confidence(bad):
+    samples = ([100, 101, 102], [150, 151, 152])
+    with pytest.raises((TypeError, ValueError)):
+        _compare(*samples, confidence=bad)
+    assert _compare(*samples)["pairwise_comparisons"][0].is_significant
+
+
+@pytest.mark.parametrize("bad", [False, np.inf])
+def test_two_valid_environment_pairs(bad):
+    env = {str(i): {"Hs": x} for i, x in enumerate([bad, 1, 2])}
+    responses = {k: pd.DataFrame({"T": [10 * (int(k) + 1)]}) for k in env}
+    result = ca.ComparativeAnalysisService().compare_environmental_conditions(env, responses, ["T"])
+    row = result["sensitivity_analysis"]["T"]
+    assert row["most_influential"] is None
+    assert "2 given" in row["not_evaluated"]["Hs"]
+
+
+def test_mixed_text_does_not_hide_overload():
+    out = quick_validate(pd.DataFrame({"Tension (MN)": ["1", "120", "bad"]}))
+    assert not out.is_valid()
+    assert any(i.value_range == (1e6, 120e6) for i in out.issues)
+
+
+def test_polar_units():
+    frame = pd.DataFrame({"Tension 0 deg (kN)": [900], **{
+        f"Tension {h} deg (MN)": [2] for h in range(15, 360, 15)
+    }})
+    curve = CSVParser().extract_polar_data(frame)["Tension"]
+    assert curve.units == "kN" and max(curve.values) == 2000
+
+
+def test_square_after_promotion():
+    frame = pd.DataFrame({"time": [0, 1, 2], "T": np.full(3, 70000, dtype=np.int32)})
+    row = extract_time_series_stats(frame)["T"]
+    assert row["rms"] == row["time_rms"] == 70000
+
+
+def test_paired_time_rms():
+    frame = pd.DataFrame({"time": [0, 1, np.nan, 2], "T": [10, np.nan, 0, 0]})
+    assert extract_time_series_stats(frame)["T"]["time_rms"] == pytest.approx(np.sqrt(50))
+
+
+def test_text_level():
+    frame = pd.DataFrame({"time": [0, 1], "Tension (MN)": [1, 120]})
+    assert not quick_validate(frame, "strict").is_valid()
+    with pytest.raises(ValueError):
+        quick_validate(frame, "unknown")
+
+
+def test_invalid_time():
+    frame = pd.DataFrame({"time": ["0", "bad", "1"], "Tension (N)": [0, 2, 5]})
+    assert not quick_validate(frame).is_valid()
+    assert "error" in extract_time_series_stats(frame)
+
+
+def test_polar_qualifiers():
+    frame = pd.DataFrame({f"Tension {h} deg {kind} (kN)": [v]
+                          for h in range(0, 360, 15) for kind, v in [("Max", 100), ("Min", 1)]})
+    curves = CSVParser().extract_polar_data(frame)
+    assert {k: (len(c.values), c.values.mean()) for k, c in curves.items()} == {
+        "Tension Max": (24, 100), "Tension Min": (24, 1),
+    }
+
+
+def test_missing_polar_values():
+    curve = PolarData(np.arange(0, 360, 15), np.array([100]))
+    out = CSVParser().validate_polar_data(curve)
+    assert not out["is_valid"] and out["completeness"] == pytest.approx(1 / 24)

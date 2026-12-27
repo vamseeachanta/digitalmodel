@@ -1,0 +1,80 @@
+"""Analytic sensitivities and validation of the cases used to compute them."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.solvers.orcaflex.results_analysis.sensitivity_analysis import (
+    ParameterRange, SensitivityAnalysisService,
+)
+
+
+@pytest.fixture
+def service():
+    return SensitivityAnalysisService()
+
+
+def test_surface_derivatives(service):
+    ranges = {"x": ParameterRange("x", 1, 5, 3), "t": ParameterRange("t", 6, 12, 9)}
+    out = service.generate_response_surface(
+        "x", "t", "F", ranges, lambda p: 2 * p["x"] + 5 * p["t"], grid_size=3
+    )
+    np.testing.assert_allclose(out["gradient_param1"], 2)
+    np.testing.assert_allclose(out["gradient_param2"], 5)
+    np.testing.assert_allclose(out["gradient_magnitude"], np.sqrt(29))
+
+
+def _analysis(service, metric="y", keys="ABCD", nominal=2, method="correlation"):
+    return service.perform_parameter_sensitivity_analysis(
+        {k: {"x": i} for i, k in enumerate("ABCD", 1)},
+        {k: pd.DataFrame({metric: [v]}) for k, v in zip(keys, [1, 3, 3, 1])},
+        {"x": ParameterRange("x", 1, 4, nominal)}, [metric], method,
+    )
+
+
+def test_duplicate_axis_name(service):
+    with pytest.raises(ValueError):
+        _analysis(service, metric="x")
+
+
+def test_different_cases(service):
+    with pytest.raises(ValueError):
+        _analysis(service, keys="ABCE")
+
+
+def test_no_finite_evaluations(service):
+    with pytest.raises(ValueError, match="No successful"):
+        service.perform_monte_carlo_sensitivity(
+            {"x": ParameterRange("x", 0, 1, .5)}, lambda p: {"y": np.nan}, ["y"], 8
+        )
+
+
+def test_standardized_response(service):
+    # Orthogonal inputs with unit SD. Dividing by response SD cancels the scale.
+    x, w = np.array([1, 1, 3, 3]), [1, 3, 1, 3]
+    for factor in (10, .01):
+        frame = pd.DataFrame({"x": x, "w": w, "y": factor * x, "z": w})
+        for key, param in [("y", "x"), ("z", "w")]:
+            top = service._regression_sensitivity(frame, ["x", "w"], key)[0]
+            assert top.parameter == param and top.sensitivity_index == pytest.approx(1)
+
+
+def _effect(service, base):
+    out = service.perform_environmental_load_case_analysis(
+        {"x": base}, pd.DataFrame({"x": [1, 2], "y": [100, 200]}), {"x": [1, 2]}, ["y"]
+    )
+    return out["load_case_analysis"]["y"]["parameter_effects"]["x"]
+
+
+def test_two_points_define_slope_only(service):
+    item = _effect(service, 1.5)
+    assert item["sensitivity_coefficient"] == pytest.approx(100 * 1.5 / 150)
+    assert item["p_value"] is None and item["std_error"] is None
+
+
+@pytest.mark.parametrize("bad", [True, np.nan])
+def test_invalid_normalization(service, bad):
+    with pytest.raises((ValueError, TypeError)):
+        _effect(service, bad)
+    with pytest.raises((ValueError, TypeError)):
+        _analysis(service, nominal=bad, method="one_at_a_time")

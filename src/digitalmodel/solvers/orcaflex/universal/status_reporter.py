@@ -53,15 +53,7 @@ class StatusReporter:
         Args:
             enable_colors: Enable colored terminal output
         """
-        self.total = 0
-        self.completed = 0
-        self.success = 0
-        self.failed = 0
-        self.current_model = ""
-        self.failed_list = []
-        self.excluded_models = []  # found but not run, each with the reason
-        self.sim_files_created = []
-        self.start_time = None
+        self.reset()
         self.enable_colors = enable_colors and self._supports_colors()
         
         # Terminal colors
@@ -76,10 +68,22 @@ class StatusReporter:
             self.GREEN = self.RED = self.YELLOW = self.BLUE = self.RESET = self.BOLD = ''
         
         # Track processing details
-        self.model_times = []
-        self.last_update_time = 0
         self.update_interval = 0.1  # Update display every 0.1 seconds
         
+    def reset(self):
+        """Clear per-run counts and file lists, retaining display preferences."""
+        self.total = 0
+        self.completed = 0
+        self.success = 0
+        self.failed = 0
+        self.current_model = ""
+        self.failed_list = []
+        self.excluded_models = []  # found but not run, each with the reason
+        self.sim_files_created = []
+        self.start_time = None
+        self.model_times = []
+        self.last_update_time = 0
+
     def _supports_colors(self) -> bool:
         """Check if terminal supports colors."""
         # Windows terminal color support

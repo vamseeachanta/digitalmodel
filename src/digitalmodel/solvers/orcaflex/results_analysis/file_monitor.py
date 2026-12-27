@@ -368,6 +368,17 @@ class FileMonitor:
             
             # Skip if too small
             if file_size < self.config.min_file_size:
+                with self._lock:
+                    tracked = self.monitored_files.get(file_path)
+                    if tracked is None:
+                        return
+                    tracked.size = file_size
+                    tracked.last_modified = datetime.fromtimestamp(file_stat.st_mtime)
+                    tracked.checksum = None
+                    tracked.status = FileStatus.IGNORED
+                event.file_size = file_size
+                if self.event_callback:
+                    await self.event_callback(event)
                 return
             
             # Update file tracking

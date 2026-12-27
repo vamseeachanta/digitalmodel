@@ -47,6 +47,8 @@ class _Model:
         self.calls.append("statics")
         self.state = SimpleNamespace(name="InStaticState")
 
+    simulationComplete = True
+
     def RunSimulation(self):
         self.calls.append("dynamics")
         self.state = SimpleNamespace(name="SimulationStopped")
@@ -240,3 +242,78 @@ def test_mock_statics_does_not_claim_convergence(tmp_path):
     assert result["mock"] is True
     assert result["converged"] is None and result["iterations"] is None
 
+
+
+def test_paused_run_is_not_saved(api, monkeypatch, tmp_path):
+    monkeypatch.setattr(api, "simulationComplete", False, raising=False)
+    result = solve_model(_file(tmp_path), tmp_path, "dynamic", simulation_time=120)
+    assert not result["success"]
+    assert not (tmp_path / "a.sim").exists()
+
+
+def _cli(monkeypatch, tmp_path, *args):
+    from digitalmodel.solvers.orcaflex.universal.__main__ import main
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["universal", *args])
+    return main()
+
+
+def test_keyword_mock_preserves_result(api, tmp_path, monkeypatch):
+    _file(tmp_path)
+    result = _file(tmp_path / "sim", "a.sim")
+    assert _cli(monkeypatch, tmp_path, "mock=true", "models=a.yml") == 0
+    assert not api.made and result.read_text() == MODEL_TEXT
+    assert _cli(monkeypatch, tmp_path, "mock=maybe", "models=a.yml") != 0
+    assert not api.made
+
+
+def test_direct_collision(api, tmp_path):
+    from digitalmodel.solvers.orcaflex.universal.batch_processor import BatchProcessor
+
+    models = [_file(tmp_path / name) for name in ("north", "south")]
+    results = BatchProcessor(max_workers=1).process_batch(models, tmp_path)
+    assert len(results) == 2 and sum(r["success"] for r in results) == 1
+    assert len(api.made) == 1
+
+
+def test_pattern_does_not_fall_back_to_all(api, tmp_path, monkeypatch):
+    _file(tmp_path)
+    assert _cli(monkeypatch, tmp_path, "--pattern", "Z*.yml") == 1
+    assert _cli(monkeypatch, tmp_path, "--patern", "Z*.yml") != 0
+    assert not api.made
+
+
+def test_limit_before_solving(api, tmp_path, monkeypatch):
+    files = [_file(tmp_path, f"{x}.yml").name for x in "ABCD"]
+    assert _cli(monkeypatch, tmp_path, "--test", "models=" + ",".join(files)) == 0
+    assert len(api.made) == 3 and not (tmp_path / "sim/D.sim").exists()
+
+
+def test_literal_parentheses(api, tmp_path):
+    _file(tmp_path, "Case 1.yml")
+    _file(tmp_path, "Case (1).yml")
+    out = UniversalOrcaFlexRunner(base_dir=tmp_path).run(pattern="Case (1).yml")
+    assert [r["model"] for r in out.results] == ["Case (1).yml"]
+
+
+def test_reporter_reuse(api, tmp_path):
+    from digitalmodel.solvers.orcaflex.universal.batch_processor import BatchProcessor
+
+    reporter = StatusReporter()
+    processor = BatchProcessor(max_workers=1)
+    models = [_file(tmp_path)]
+    processor.process_batch(models, tmp_path, status_reporter=reporter)
+    processor.process_batch(models, tmp_path, status_reporter=reporter,
+                            processor_func=lambda *a, **kw: {"success": False, "error": "unstable"})
+    out = reporter.generate_report()
+    assert out["execution_summary"]["success_rate"] == 0
+    assert out["output_files"]["files"] == []
+
+
+@pytest.mark.parametrize("report", ["a.yml", "sim/a.sim"])
+def test_report_collision(api, tmp_path, monkeypatch, report):
+    model = _file(tmp_path)
+    result = _file(tmp_path / "sim", "a.sim")
+    assert _cli(monkeypatch, tmp_path, "--mock", "models=a.yml", "--report", report) != 0
+    assert model.read_text() == result.read_text() == MODEL_TEXT

@@ -9,6 +9,8 @@ Provides comprehensive statistical analysis capabilities including:
 - Distribution analysis
 """
 
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -22,6 +24,55 @@ from dataclasses import dataclass
 from enum import Enum
 
 logger = logging.getLogger(__name__)
+
+
+def _confidence(confidence_level):
+    try:
+        confidence_level = float(confidence_level)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            "confidence_level must be finite and between 0 and 1"
+        ) from exc
+    if not np.isfinite(confidence_level) or not 0 < confidence_level < 1:
+        raise ValueError("confidence_level must be finite and between 0 and 1")
+    return confidence_level
+
+
+def _direction(slope, positive="increasing", negative="decreasing"):
+    if slope == 0:
+        return "flat"
+    return positive if slope > 0 else negative
+
+
+@lru_cache(maxsize=8)
+def _normal_null(n, test):
+    """Simulate the location-scale invariant null, refitting each normal sample.
+
+    Batch the draws to bound memory. A local seed makes the Monte Carlo
+    tail reproducible without changing the caller's random sequence.
+    """
+    rng = np.random.default_rng(42)
+    draws = min(99999, max(999, 2_000_000 // n))
+    batch = max(1, 200_000 // n)
+    null = np.empty(draws)
+    for start in range(0, draws, batch):
+        part = null[start:start + batch]
+        x = rng.standard_normal((len(part), n))
+        if test == "kstest":
+            x -= x.mean(axis=1, keepdims=True)
+            x /= x.std(axis=1, ddof=1, keepdims=True)
+            # Two-sided KS distance at both sides of each empirical jump.
+            cdf = stats.norm.cdf(np.sort(x, axis=1))
+            gap = cdf - np.arange(n) / n
+            part[:] = np.maximum(gap.max(axis=1), 1 / n - gap.min(axis=1))
+        else:
+            part[:] = stats.jarque_bera(x, axis=1).statistic
+    return null
+
+
+def _normal_tail(n, test, observed):
+    null = _normal_null(n, test)
+    return (1 + np.count_nonzero(null >= observed)) / (len(null) + 1)
 
 
 class AnalysisType(Enum):
@@ -94,10 +145,14 @@ class StatisticalAnalysisService:
         """
         try:
             # Validate input
+            confidence_level = _confidence(confidence_level)
+            if not isinstance(method, str) or method.lower() not in ("pearson", "spearman"):
+                raise ValueError("method must be pearson or spearman")
+            method = method.lower()
             if data.empty:
                 raise ValueError("Input data is empty")
             
-            numeric_data = data.select_dtypes(include=[np.number])
+            numeric_data = data.select_dtypes(include=[np.number]).astype(float)
             if numeric_data.empty:
                 raise ValueError("No numeric columns found in data")
             
@@ -139,6 +194,17 @@ class StatisticalAnalysisService:
                             corr, p_val = pearsonr(numeric_data[col1], numeric_data[col2])
                         else:
                             corr, p_val = spearmanr(numeric_data[col1], numeric_data[col2])
+                            if n_samples <= 8 and np.isfinite(corr):
+                                # With fixed ranks the denominator is invariant.
+                                # Count both tails, including tied permutations.
+                                x = stats.rankdata(numeric_data[col1])
+                                y = stats.rankdata(numeric_data[col2])
+                                y -= y.mean()
+                                p_val = stats.permutation_test(
+                                    (x,), lambda a, axis: np.abs(np.sum(a * y, axis=axis)),
+                                    permutation_type="pairings", n_resamples=np.inf,
+                                    alternative="greater",
+                                ).pvalue
                         
                         correlation_matrix[i, j] = float(corr)
                         p_value_matrix[i, j] = float(p_val)
@@ -209,14 +275,7 @@ class StatisticalAnalysisService:
                 raise ValueError("X and Y data must have the same length")
 
             # Student quantile domain: NIST e-Handbook (2012), section 1.3.6.7.2.
-            try:
-                confidence_level = float(confidence_level)
-            except (TypeError, ValueError, OverflowError) as exc:
-                raise ValueError(
-                    "confidence_level must be finite and between 0 and 1"
-                ) from exc
-            if not np.isfinite(confidence_level) or not 0 < confidence_level < 1:
-                raise ValueError("confidence_level must be finite and between 0 and 1")
+            confidence_level = _confidence(confidence_level)
 
             # Remove NaN values
             valid_indices = ~(np.isnan(x_data) | np.isnan(y_data))
@@ -323,6 +382,8 @@ class StatisticalAnalysisService:
         """
         try:
             # Remove NaN values
+            confidence_level = _confidence(confidence_level)
+            data = np.asarray(data, dtype=float)
             clean_data = data[~np.isnan(data)]
             
             if len(clean_data) == 0:
@@ -387,6 +448,8 @@ class StatisticalAnalysisService:
             # Clean data
             clean_data = time_series_data.dropna(subset=[time_column, value_column])
             
+            if trend_method == "moving_average":
+                clean_data = clean_data.sort_values(time_column, kind="stable")
             if len(clean_data) < 3:
                 raise ValueError("Need at least 3 data points for trend analysis")
             
@@ -405,7 +468,7 @@ class StatisticalAnalysisService:
                 )
                 
                 trend_strength = abs(regression_result.slope)
-                trend_direction = 'increasing' if regression_result.slope > 0 else 'decreasing'
+                trend_direction = _direction(regression_result.slope)
                 
                 result = {
                     'method': 'linear',
@@ -438,7 +501,7 @@ class StatisticalAnalysisService:
                     'slope': ma_regression.slope,
                     'r_squared': ma_regression.r_squared,
                     'moving_average': moving_avg.tolist(),
-                    'trend_direction': 'increasing' if ma_regression.slope > 0 else 'decreasing'
+                    'trend_direction': _direction(ma_regression.slope)
                 }
             
             else:
@@ -470,6 +533,7 @@ class StatisticalAnalysisService:
                 distribution_tests = ['shapiro', 'kstest', 'jarque_bera']
             
             # Remove NaN values
+            data = np.asarray(data, dtype=float)
             clean_data = data[~np.isnan(data)]
             
             if len(clean_data) == 0:
@@ -520,6 +584,7 @@ class StatisticalAnalysisService:
             if 'kstest' in distribution_tests and not constant:
                 stat, p_val = stats.kstest(clean_data, 'norm', 
                                          args=(basic_stats['mean'], basic_stats['std_dev']))
+                p_val = _normal_tail(len(clean_data), "kstest", stat)
                 test_results['kolmogorov_smirnov'] = {
                     'statistic': stat,
                     'p_value': p_val,
@@ -528,6 +593,8 @@ class StatisticalAnalysisService:
             
             if 'jarque_bera' in distribution_tests and not constant:
                 stat, p_val = stats.jarque_bera(clean_data)
+                if len(clean_data) < 2000:
+                    p_val = _normal_tail(len(clean_data), "jarque_bera", stat)
                 test_results['jarque_bera'] = {
                     'statistic': stat,
                     'p_value': p_val,
@@ -613,7 +680,8 @@ class StatisticalAnalysisService:
                 reg_data = analysis_results['regression']
                 report['summary']['r_squared'] = reg_data.get('r_squared', 0)
                 report['summary']['trend_direction'] = (
-                    'positive' if reg_data.get('slope', 0) > 0 else 'negative'
+                    _direction(reg_data['slope'], 'positive', 'negative')
+                    if reg_data.get('slope') is not None else 'not evaluated'
                 )
             
             # Generate recommendations

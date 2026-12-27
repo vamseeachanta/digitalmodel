@@ -552,15 +552,13 @@ class TestGenerateParameterSamples:
         values = [s["x"] for s in samples]
         assert all(0 <= v <= 10 for v in values)
 
-    def test_unknown_distribution_defaults_to_uniform(self, service):
+    def test_unsupported_distribution_is_rejected(self, service):
         ranges = {
             "x": ParameterRange(name="x", min_value=0, max_value=10,
                                 nominal_value=5, distribution="lognormal"),
         }
-        np.random.seed(42)
-        samples = service._generate_parameter_samples(ranges, 50)
-        values = [s["x"] for s in samples]
-        assert all(0 <= v <= 10 for v in values)
+        with pytest.raises(ValueError, match="lognormal"):
+            service._generate_parameter_samples(ranges, 50)
 
     def test_multiple_parameters(self, service, basic_parameter_ranges):
         np.random.seed(42)

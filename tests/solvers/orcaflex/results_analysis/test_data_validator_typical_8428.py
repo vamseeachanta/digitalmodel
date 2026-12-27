@@ -79,8 +79,12 @@ def test_complex_column_is_refused_not_judged():
     assert issues[0].severity == Severity.INFO
 
 
-@pytest.mark.parametrize("values", [[True, False], [np.nan, np.nan]])
-def test_boolean_and_all_nan_columns_are_not_checked(values):
-    issues, _, stats = _check("Fx_kN", values)
+def test_boolean_measurements_are_invalid():
+    issues, _, _ = _check("Fx_kN", [True, False])
+    assert issues[0].severity == Severity.ERROR
+
+
+def test_all_nan_columns_are_not_checked():
+    issues, _, stats = _check("Fx_kN", [np.nan, np.nan])
     assert issues == []
     assert stats["total_checks"] == 0

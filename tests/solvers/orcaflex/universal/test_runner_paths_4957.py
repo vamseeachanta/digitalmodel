@@ -45,6 +45,8 @@ class _StandInModel:
         self.calls.append("statics")
         self.state = SimpleNamespace(name="InStaticState")
 
+    simulationComplete = True
+
     def RunSimulation(self):
         self.calls.append("dynamics")
         self.state = SimpleNamespace(name="SimulationStopped")

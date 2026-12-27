@@ -10,6 +10,7 @@ Provides environmental sensitivity analysis capabilities including:
 """
 
 import numpy as np
+from digitalmodel.common.validate import finite
 import pandas as pd
 from scipy import stats
 from scipy.optimize import minimize_scalar
@@ -63,7 +64,7 @@ class ParameterRange:
     nominal_value: float
     units: Optional[str] = None
     description: Optional[str] = None
-    distribution: str = 'uniform'  # 'uniform', 'normal', 'lognormal'
+    distribution: str = 'uniform'  # 'uniform' or 'normal'
 
 
 @dataclass
@@ -132,11 +133,13 @@ class SensitivityAnalysisService:
         """
         try:
             # Validate inputs
-            if len(environmental_data) != len(response_data):
+            if environmental_data.keys() != response_data.keys():
                 raise ValueError("Environmental and response data must have matching cases")
             
             case_names = list(environmental_data.keys())
             env_params = list(parameter_ranges.keys())
+            if set(env_params).intersection(response_metrics) or 'case_name' in env_params + list(response_metrics):
+                raise ValueError("Parameter, response and case_name columns must be distinct")
             
             # Build data matrix
             analysis_data = self._build_analysis_matrix(
@@ -285,6 +288,8 @@ class SensitivityAnalysisService:
             result['undefined_reason'] = f"base_case_data has no value for {param}"
             return result
 
+        base_value = finite(param, base_value)
+        base_response = finite(metric, base_response)
         rows = response_data[[param, metric]].dropna()
         param_values = rows[param].astype(float).tolist()
         response_values = rows[metric].astype(float).tolist()
@@ -316,8 +321,8 @@ class SensitivityAnalysisService:
         result.update({
             'sensitivity_coefficient': fit.slope * (base_value / base_response),
             'correlation': fit.rvalue,
-            'p_value': fit.pvalue,
-            'std_error': fit.stderr,
+            'p_value': fit.pvalue if len(rows) > 2 else None,
+            'std_error': fit.stderr if len(rows) > 2 else None,
             'status': 'ok',
         })
         return result
@@ -396,7 +401,7 @@ class SensitivityAnalysisService:
             }
             
             # Calculate gradients (sensitivity)
-            grad_param1, grad_param2 = np.gradient(response_surface)
+            grad_param2, grad_param1 = np.gradient(response_surface, param2_values, param1_values)
             
             # Find steepest gradient locations
             gradient_magnitude = np.sqrt(grad_param1**2 + grad_param2**2)
@@ -473,6 +478,10 @@ class SensitivityAnalysisService:
                 for params, future in zip(parameter_samples, futures):
                     result = future.result()
                     if result is not None:
+                        try:
+                            result = {key: finite(key, result[key]) for key in response_metrics}
+                        except (KeyError, TypeError, ValueError):
+                            continue
                         response_samples.append(result)
                         evaluated_parameters.append(params)
             
@@ -761,7 +770,8 @@ class SensitivityAnalysisService:
 
         std = X.std(axis=0)  # population standard deviation, as StandardScaler
         design_rank = np.linalg.matrix_rank(np.column_stack([np.ones(n), X - X.mean(axis=0)]))
-        if np.any(std == 0) or design_rank < p + 1:
+        constant_response = np.all(y == y[0])
+        if constant_response or np.any(std == 0) or design_rank < p + 1:
             return [
                 SensitivityResult(
                     parameter=param, response=response_metric,
@@ -770,7 +780,8 @@ class SensitivityAnalysisService:
                     additional_metrics={'coefficient': None, 'r_squared': None,
                                         'sample_size': n,
                                         'variance_inflation_factor': None},
-                    status='undefined', undefined_reason='rank_deficient_design',
+                    status='undefined', undefined_reason=(
+                        'constant_response' if constant_response else 'rank_deficient_design'),
                 )
                 for param in X_cols
             ]
@@ -786,6 +797,7 @@ class SensitivityAnalysisService:
         s2 = sse / dof
         coef_se = np.sqrt(s2 * np.diag(xtx_inv))[1:]
         coefs = beta[1:]
+        response_sd = y.std()
 
         if p > 1:
             vif = np.diag(np.linalg.inv(np.corrcoef(X, rowvar=False)))
@@ -796,6 +808,7 @@ class SensitivityAnalysisService:
         results = []
         for i, param in enumerate(X_cols):
             coef = float(coefs[i])
+            index = abs(coef) / response_sd
             metrics = {
                 'coefficient': coef,
                 'r_squared': r_squared,
@@ -819,10 +832,10 @@ class SensitivityAnalysisService:
             results.append(SensitivityResult(
                 parameter=param,
                 response=response_metric,
-                sensitivity_index=abs(coef),
+                sensitivity_index=index,
                 confidence_interval=conf_int,
                 p_value=p_value,
-                effect_size=self._classify_effect_size(abs(coef)),
+                effect_size=self._classify_effect_size(index),
                 ranking=None,
                 method='regression',
                 additional_metrics=metrics,
@@ -948,7 +961,7 @@ class SensitivityAnalysisService:
                 continue
 
             group = max(groups, key=len)
-            nominal = parameter_ranges[param].nominal_value
+            nominal = finite(param, parameter_ranges[param].nominal_value)
             param_range = float(group[param].max() - group[param].min())
             response_range = float(group[response_metric].max() - group[response_metric].min())
             baseline_response = float(group[response_metric].median())
@@ -998,9 +1011,8 @@ class SensitivityAnalysisService:
                     # Clip to bounds
                     value = np.clip(value, param_range.min_value, param_range.max_value)
                 else:
-                    # Default to uniform
-                    value = np.random.uniform(param_range.min_value, param_range.max_value)
-                
+                    raise ValueError(f"Unsupported distribution: {param_range.distribution}")
+
                 sample[param_name] = value
             
             samples.append(sample)

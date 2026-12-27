@@ -96,6 +96,8 @@ def cohens_d(sample_1: np.ndarray, sample_2: np.ndarray) -> Optional[float]:
     n1, n2 = a.size, b.size
     if n1 + n2 - 2 < 1 or n1 == 0 or n2 == 0:
         return None
+    if np.all(a == a[0]) and np.all(b == b[0]):
+        return None
     ss1 = np.sum((a - a.mean()) ** 2)
     ss2 = np.sum((b - b.mean()) ** 2)
     pooled = np.sqrt((ss1 + ss2) / (n1 + n2 - 2))
@@ -199,6 +201,9 @@ class ComparativeAnalysisService:
             Comprehensive comparison analysis results
         """
         try:
+            confidence_level = finite("confidence_level", confidence_level)
+            if not 0 < confidence_level < 1:
+                raise ValueError("confidence_level must be between 0 and 1")
             preference = _check_preference(preference)
             if len(results_data) < 2:
                 raise ValueError("Need at least 2 loading conditions for comparison")
@@ -304,7 +309,10 @@ class ComparativeAnalysisService:
                 case_env = []
                 for param in env_params:
                     value = environmental_data[case].get(param)
-                    case_env.append(np.nan if value is None else float(value))
+                    try:
+                        case_env.append(finite(param, value))
+                    except (TypeError, ValueError):
+                        case_env.append(np.nan)
                 env_matrix.append(case_env)
             env_matrix = np.array(env_matrix, dtype=float)
             
@@ -319,7 +327,10 @@ class ComparativeAnalysisService:
                         metric_data = response_data[case][metric].dropna()
                         if len(metric_data) > 0:
                             # Use mean response for correlation analysis
-                            response_values.append(metric_data.mean())
+                            if any(isinstance(v, (bool, np.bool_)) for v in metric_data):
+                                response_values.append(np.nan)
+                            else:
+                                response_values.append(metric_data.mean())
                             valid_cases.append(case)
                 
                 if len(response_values) < 3:
@@ -336,7 +347,7 @@ class ComparativeAnalysisService:
                 not_evaluated = {}
                 for i, param in enumerate(env_params):
                     column = valid_env_matrix[:, i]
-                    present = ~np.isnan(column)
+                    present = np.isfinite(column) & np.isfinite(response_array)
                     env_values = column[present]
                     resp_values = response_array[present]
 
@@ -464,7 +475,20 @@ class ComparativeAnalysisService:
                 performance_category = self._assess_performance(
                     percent_diff, effect_size, direction)
                 
+                # Two one-sided pooled t tests at 5%: the entire 90% CI
+                # must lie inside the module's band around the observed baseline.
+                equivalent = False
+                if np.isfinite(p_value) and percent_diff is not None and effect_size is not None:
+                    n, m = len(current_values), len(benchmark_values)
+                    ss = sum(np.sum((x - x.mean()) ** 2) for x in (current_values, benchmark_values))
+                    se = np.sqrt(ss / (n + m - 2) * (1 / n + 1 / m))
+                    bound = abs(mean_diff) + stats.t.ppf(0.95, n + m - 2) * se
+                    equivalent = equivalence_band(100 * bound / abs(benchmark_stats['mean'])) == "inside"
+                if performance_category == "equivalent" and not equivalent:
+                    performance_category = "inconclusive"
+
                 benchmark_results[metric] = {
+                    'equivalent': equivalent,
                     'current_statistics': current_stats,
                     'benchmark_statistics': benchmark_stats,
                     'mean_difference': mean_diff,
@@ -478,7 +502,7 @@ class ComparativeAnalysisService:
                     'preference': direction,
                     'performance_category': performance_category,
                     'interpretation': self._interpret_benchmark_result(
-                        percent_diff, effect_size, is_significant, direction
+                        percent_diff, effect_size, is_significant, direction, equivalent
                     )
                 }
             
@@ -583,7 +607,10 @@ class ComparativeAnalysisService:
 
         # Constant input makes the usual test statistics undefined; resolve
         # those cases analytically instead of letting scipy warn or raise.
-        degenerate = self._constant_input_statistic(values, use_parametric, metric)
+        if use_parametric and sum(map(len, values)) <= len(values):
+            degenerate = (np.nan, np.nan)
+        else:
+            degenerate = self._constant_input_statistic(values, use_parametric, metric)
 
         if degenerate is not None:
             stat, p_value = degenerate
@@ -598,7 +625,7 @@ class ComparativeAnalysisService:
         
         # Eta squared, 1 - SS_within / SS_total; undefined when nothing varies
         pooled = np.concatenate(values)
-        ss_total = np.sum((pooled - np.mean(pooled)) ** 2)
+        ss_total = 0 if self._is_constant(pooled) else np.sum((pooled - np.mean(pooled)) ** 2)
         ss_within = sum(np.sum((g - np.mean(g)) ** 2) for g in values)
         effect_size = float(1 - ss_within / ss_total) if ss_total > 0 else None
         
@@ -728,8 +755,8 @@ class ComparativeAnalysisService:
                 'count': len(group_data),
                 'mean': np.mean(group_data),
                 'median': np.median(group_data),
-                'std': np.std(group_data, ddof=1),
-                'variance': np.var(group_data, ddof=1),
+                'std': np.std(group_data, ddof=1) if len(group_data) > 1 else np.nan,
+                'variance': np.var(group_data, ddof=1) if len(group_data) > 1 else np.nan,
                 'min': np.min(group_data),
                 'max': np.max(group_data),
                 'q25': np.percentile(group_data, 25),
@@ -937,14 +964,17 @@ class ComparativeAnalysisService:
         effect_size: Optional[float],
         is_significant: bool,
         preference: Optional[str] = None,
+        equivalent: bool = False,
     ) -> str:
         """Interpret benchmark comparison result.
 
         Better/worse is stated only with a ``preference`` ('higher'/'lower');
         otherwise the result says higher or lower than the benchmark.
         """
+        if equivalent:
+            return "The 90% confidence interval lies within the 5% benchmark band"
         if not is_significant:
-            return "Performance is statistically equivalent to benchmark"
+            return "Inconclusive comparison. Equivalence is not established."
         
         if percent_diff is None:
             return f"Statistically different from benchmark; {NO_PERCENTAGE}"
@@ -973,6 +1003,7 @@ class ComparativeAnalysisService:
         better_count = 0
         worse_count = 0
         equivalent_count = 0
+        inconclusive_count = 0
         
         significant_improvements = []
         significant_degradations = []
@@ -984,7 +1015,9 @@ class ComparativeAnalysisService:
             is_significant = results['statistical_test']['is_significant']
             preference = results.get('preference')
             
-            if is_significant and percent_diff is None:
+            if results.get('equivalent'):
+                equivalent_count += 1
+            elif is_significant and percent_diff is None:
                 no_percentage.append(metric)
             elif is_significant and equivalence_band(percent_diff) == "outside":
                 if preference is None:
@@ -996,11 +1029,11 @@ class ComparativeAnalysisService:
                     worse_count += 1
                     significant_degradations.append(metric)
             else:
-                equivalent_count += 1
+                inconclusive_count += 1
         
         # Overall assessment: a metric that differs without a stated direction
         # cannot be counted as better or worse.
-        if no_direction or no_percentage:
+        if no_direction or no_percentage or inconclusive_count:
             overall = "not evaluated"
         elif better_count > worse_count:
             overall = "improved"
@@ -1015,6 +1048,7 @@ class ComparativeAnalysisService:
             'better_metrics': better_count,
             'worse_metrics': worse_count,
             'equivalent_metrics': equivalent_count,
+            'inconclusive_metrics': inconclusive_count,
             'significant_improvements': significant_improvements,
             'significant_degradations': significant_degradations,
             'differing_metrics_without_direction': no_direction,
