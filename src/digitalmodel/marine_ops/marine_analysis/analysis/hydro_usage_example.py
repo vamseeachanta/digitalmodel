@@ -25,14 +25,14 @@ def example_1_basic_extraction():
         output_dir='data/marine_engineering/hydrodynamic'
     )
 
-    # Extract from Excel (will use sample data if file not found)
+    # Read only measured coefficients from this workbook.
     extractor.extract_from_excel(sheet_name='Damping')
 
     # Save to CSV
     extractor.save_data_to_csv()
 
     print(f"\nExtracted {len(extractor.frequencies)} frequency points")
-    print(f"Frequency range: {extractor.frequencies[0]:.3f} - {extractor.frequencies[-1]:.3f} rad/s")
+    print(f"Frequency range: {min(extractor.frequencies):.3f} - {max(extractor.frequencies):.3f} rad/s")
 
 
 def example_2_custom_visualizations():
@@ -43,7 +43,7 @@ def example_2_custom_visualizations():
 
     extractor = HydrodynamicCoefficientExtractor(
         excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic'
+        output_dir='data/marine_engineering/hydrodynamic/demo'
     )
 
     extractor.create_sample_data()
@@ -74,7 +74,7 @@ def example_3_analyze_specific_frequency():
 
     extractor = HydrodynamicCoefficientExtractor(
         excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic'
+        output_dir='data/marine_engineering/hydrodynamic/demo'
     )
 
     extractor.create_sample_data()
@@ -113,7 +113,7 @@ def example_4_compare_frequencies():
 
     extractor = HydrodynamicCoefficientExtractor(
         excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic'
+        output_dir='data/marine_engineering/hydrodynamic/demo'
     )
 
     extractor.create_sample_data()
@@ -144,7 +144,7 @@ def example_5_export_for_analysis():
 
     extractor = HydrodynamicCoefficientExtractor(
         excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic'
+        output_dir='data/marine_engineering/hydrodynamic/demo'
     )
 
     extractor.create_sample_data()
@@ -175,7 +175,7 @@ def example_5_export_for_analysis():
     df = pd.DataFrame(data)
 
     # Save to CSV
-    output_file = 'data/marine_engineering/hydrodynamic/diagonal_coefficients_vs_frequency.csv'
+    output_file = 'data/marine_engineering/hydrodynamic/demo/diagonal_coefficients_vs_frequency.csv'
     df.to_csv(output_file, index=False)
 
     print(f"\nExported diagonal coefficients to: {output_file}")
@@ -195,7 +195,7 @@ def example_6_create_animations():
 
     extractor = HydrodynamicCoefficientExtractor(
         excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic'
+        output_dir='data/marine_engineering/hydrodynamic/demo'
     )
 
     extractor.create_sample_data()
@@ -221,15 +221,15 @@ def example_7_complete_pipeline():
 
     extractor = HydrodynamicCoefficientExtractor(
         excel_path='sample_data.xlsx',
-        output_dir='data/marine_engineering/hydrodynamic'
+        output_dir='data/marine_engineering/hydrodynamic/demo'
     )
 
     # Run complete extraction with all outputs
-    extractor.run_complete_extraction()
+    extractor.run_complete_extraction(demo=True)
 
     print("\nComplete pipeline executed!")
     print("Check the following outputs:")
-    print("  - CSV data files: data/marine_engineering/hydrodynamic/")
+    print("  - CSV data files: data/marine_engineering/hydrodynamic/demo/")
     print("  - Visualization charts: docs/charts/phase2/")
     print("  - HTML report: docs/hydro_coefficients_extraction_report.html")
 

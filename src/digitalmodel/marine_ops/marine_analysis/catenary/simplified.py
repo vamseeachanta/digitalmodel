@@ -377,7 +377,7 @@ def solve_catenary_dict(data: dict) -> dict:
     if angle_from_vertical_deg is None:
         angle_from_vertical_deg = data.get("q")
         if angle_from_vertical_deg is not None and axis == "horizontal":
-            angle_from_vertical_deg = 90.0 - angle_from_vertical_deg
+            angle_from_vertical_deg = 90.0 - _finite("q", angle_from_vertical_deg)
 
     # Determine which method to use.
     if data.get("F") is not None:
@@ -444,7 +444,7 @@ def _legacy_geometry_angle_from_vertical(solver, data):
                 and math.isclose(geometry.arc_length, data["S"],
                                  rel_tol=1e-9, abs_tol=_LEGACY_GEOMETRY_ABS_TOL_M))
 
-    q = data["q"]
+    q = _finite("q", data["q"])
     if fits(q):
         return q
     if fits(90.0 - q):
@@ -498,7 +498,7 @@ def calculate_forces_dict(data: dict) -> dict:
     ):
         angle_from_vertical_deg = _legacy_geometry_angle_from_vertical(solver, data)
     if angle_from_vertical_deg is not None:
-        angle_from_horizontal_deg = 90.0 - angle_from_vertical_deg
+        angle_from_horizontal_deg = 90.0 - _finite("q", angle_from_vertical_deg)
     else:
         angle_from_horizontal_deg = data["q"]
 

@@ -296,7 +296,7 @@ class UnifiedRAOReader:
 
     def _read_orcaflex_yml(self, path: Path) -> UnifiedRAOData:
         """Internal method to read OrcaFlex YAML file."""
-        return self.orcaflex_parser.parse_yml_file(str(path))
+        return self.orcaflex_parser.parse_yml_file(str(path), validate_data=self.validate_data)
 
     def get_info(self, file_path: str) -> Dict[str, Any]:
         """Get information about RAO file without fully parsing it.

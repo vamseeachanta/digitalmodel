@@ -13,13 +13,13 @@ from pathlib import Path
 
 
 def analysis_output_path(filepath) -> Path:
-    """Return ``<stem>_analysis.json`` beside the workbook (#2315).
+    """Return ``<filename>_analysis.json`` beside the workbook (#2315).
 
     Suffix-aware: the old ``filepath.replace('.xlsm', ...)`` left an
     ``.xlsx`` or ``.XLSM`` path unchanged, so the JSON overwrote the workbook.
     """
     source = Path(filepath)
-    output = source.with_name(f"{source.stem}_analysis.json")
+    output = source.with_name(f"{source.name}_analysis.json")
     if output.resolve() == source.resolve():
         raise ValueError(f"analysis output would overwrite the input: {source}")
     return output
@@ -44,7 +44,7 @@ def analyze_excel_file(filepath):
             'marine_features': [],
             'vba_present': False,
             'named_ranges': [],
-            'charts': []
+            'charts': [sheet.title for sheet in wb.chartsheets]
         }
 
         # 1. WORKSHEET ANALYSIS
@@ -52,8 +52,8 @@ def analyze_excel_file(filepath):
         print("1. WORKSHEETS PRESENT")
         print("=" * 80)
 
-        for idx, sheet_name in enumerate(wb.sheetnames, 1):
-            sheet = wb[sheet_name]
+        for idx, sheet in enumerate(wb.worksheets, 1):
+            sheet_name = sheet.title
 
             # Get sheet dimensions
             max_row = sheet.max_row
@@ -89,8 +89,8 @@ def analyze_excel_file(filepath):
         print("2. FORMULAS AND CALCULATIONS")
         print("=" * 80)
 
-        for sheet_name in wb.sheetnames:
-            sheet = wb[sheet_name]
+        for sheet in wb.worksheets:
+            sheet_name = sheet.title
             formulas = []
 
             for row in sheet.iter_rows(min_row=1, max_row=min(sheet.max_row, 1000)):
@@ -134,8 +134,8 @@ def analyze_excel_file(filepath):
 
         feature_matches = defaultdict(list)
 
-        for sheet_name in wb.sheetnames:
-            sheet = wb[sheet_name]
+        for sheet in wb.worksheets:
+            sheet_name = sheet.title
 
             # Search in cell values
             for row in sheet.iter_rows(min_row=1, max_row=min(sheet.max_row, 100),
@@ -339,6 +339,7 @@ def analyze_excel_file(filepath):
         # Convert defaultdict to regular dict for JSON serialization
         analysis_for_json = {
             'worksheets': analysis['worksheets'],
+            'charts': analysis['charts'],
             'formulas_count_by_sheet': {k: len(v) for k, v in analysis['formulas_by_sheet'].items()},
             'marine_features_count': {k: len(v) for k, v in analysis['marine_features'].items()},
             'named_ranges_count': len(analysis['named_ranges']),

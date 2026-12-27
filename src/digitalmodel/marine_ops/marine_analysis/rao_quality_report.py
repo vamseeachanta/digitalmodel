@@ -21,7 +21,8 @@ from .rao_validators import (
     PeakDetectionResult,
     VesselType,
     VESSEL_CHARACTERISTICS,
-    LONG_PERIOD_EXPECTATIONS,
+    PhaseConvention,
+    get_long_period_expectations,
 )
 
 
@@ -29,10 +30,14 @@ NOT_EVALUATED = "not evaluated"
 
 
 def _num(value: Any, spec: str, suffix: str = "") -> str:
-    """Format a check value; None or NaN reads "not evaluated" (#5438)."""
-    if value is None or (isinstance(value, float) and math.isnan(value)):
+    """Format a check value; None or a nonfinite number reads "not evaluated" (#5438)."""
+    if value is None or not math.isfinite(value):
         return NOT_EVALUATED
     return format(value, spec) + suffix
+
+
+def _heading(value: float) -> str:
+    return str(float(value)).removesuffix(".0")
 
 
 def _status_text(status: str) -> str:
@@ -79,6 +84,17 @@ class RAOQualityReportGenerator:
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
+    def _new_report(self, name, extension):
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        index = 0
+        while True:
+            suffix = f"_{index}" if index else ""
+            path = self.output_dir / f"{name}_{stamp}{suffix}.{extension}"
+            try:
+                return path.open("x", encoding="utf-8", newline="")
+            except FileExistsError:
+                index += 1
+
     def generate_html_report(
         self,
         quality_report: DisplacementRAOQualityReport,
@@ -95,22 +111,12 @@ class RAOQualityReportGenerator:
         Returns:
             Path to generated HTML report
         """
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        if report_name:
-            filename = f"{report_name}_{timestamp}.html"
-        else:
-            filename = f"rao_quality_report_{timestamp}.html"
-
-        report_path = self.output_dir / filename
-
         # Generate HTML content
         html_content = self._generate_html_content(quality_report, rao_data)
 
-        # Write report
-        with open(report_path, 'w', encoding='utf-8') as f:
+        with self._new_report(report_name or "rao_quality_report", "html") as f:
             f.write(html_content)
-
-        return report_path
+            return Path(f.name)
 
     def export_csv_summary(
         self,
@@ -126,15 +132,8 @@ class RAOQualityReportGenerator:
         Returns:
             Path to generated CSV file
         """
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        if report_name:
-            filename = f"{report_name}_{timestamp}.csv"
-        else:
-            filename = f"rao_quality_summary_{timestamp}.csv"
-
-        csv_path = self.output_dir / filename
-
-        with open(csv_path, 'w', newline='', encoding='utf-8') as f:
+        with self._new_report(report_name or "rao_quality_summary", "csv") as f:
+            csv_path = Path(f.name)
             writer = csv.writer(f)
 
             # Header
@@ -159,7 +158,7 @@ class RAOQualityReportGenerator:
             for check in quality_report.phase_checks:
                 writer.writerow([
                     check.dof.upper(),
-                    _num(check.heading, ".1f"),
+                    _heading(check.heading),
                     _num(check.period, ".1f"),
                     _num(check.actual_amplitude, ".4f"),
                     _num(check.expected_amplitude, ".4f"),
@@ -184,12 +183,12 @@ class RAOQualityReportGenerator:
             for check in quality_report.peak_checks:
                 writer.writerow([
                     check.dof.upper(),
-                    _num(check.heading, ".1f"),
+                    _heading(check.heading),
                     _peak_period_text(check),
                     _num(check.peak_amplitude, ".4f"),
                     f"({check.expected_range[0]:.1f}, {check.expected_range[1]:.1f})",
                     'Yes' if check.is_within_expected_range else 'No',
-                    _num(check.amplification_factor, ".2f"),
+                    _num(check.amplification_factor, ".3f"),
                     check.status,
                     check.message
                 ])
@@ -202,6 +201,16 @@ class RAOQualityReportGenerator:
         rao_data: Any = None
     ) -> str:
         """Generate complete HTML content for the report."""
+
+        convention = report.phase_convention
+        label = ("ISO 6954 (phase lead)" if convention == PhaseConvention.ISO_6954
+                 else "Orcina (phase lag)")
+        fallback = sorted({c.period for c in report.phase_checks
+                           if c.period is not None and c.period < report.long_period_threshold})
+        coverage = ""
+        if fallback:
+            values = ", ".join(f"{period:g} s" for period in fallback)
+            coverage = f"Fallback at {values} — insufficient long-period coverage."
 
         # Status colors
         status_colors = {
@@ -440,8 +449,8 @@ class RAOQualityReportGenerator:
         <div class="section">
             <h2 class="section-title">Long Period Phase Angle Checks</h2>
             <p style="margin-bottom: 20px; color: #666;">
-                Phase angles checked at longest available period (T &gt; {report.long_period_threshold:.0f}s).
-                Expected values based on Orcina convention (phase lag from wave crest).
+                Longest period per heading shown below. Threshold T &ge; {report.long_period_threshold:g} s.
+                {coverage} Phase convention: {label}.
             </p>
             <div id="phaseChart" class="chart-container"></div>
             {self._generate_phase_table_html(report.phase_checks)}
@@ -463,12 +472,12 @@ class RAOQualityReportGenerator:
             <p style="margin-bottom: 20px; color: #666;">
                 Expected RAO amplitudes and phases at long periods (quasi-static regime).
             </p>
-            {self._generate_expectations_table_html()}
+            {self._generate_expectations_table_html(convention)}
         </div>
 
         <footer>
             <p>Generated by Digital Model RAO Quality Checker</p>
-            <p>Phase convention: Orcina (phase lag from wave crest)</p>
+            <p>Phase convention: {label}</p>
         </footer>
     </div>
 
@@ -578,10 +587,10 @@ class RAOQualityReportGenerator:
         for dof in dofs:
             dof_checks = [c for c in peak_checks if c.dof == dof]
 
-            x = [f"{dof.upper()} @ {c.heading:.0f}°" for c in dof_checks]
+            x = [f"{dof.upper()} @ {_heading(c.heading)}°" for c in dof_checks]
             y = [c.peak_period for c in dof_checks]
             marker_colors = [colors.get(c.status, '#6c757d') for c in dof_checks]
-            text = [f"Peak: {c.peak_period:.1f}s<br>Expected: {c.expected_range[0]:.1f}-{c.expected_range[1]:.1f}s<br>Amp Factor: {c.amplification_factor:.1f}x" for c in dof_checks]
+            text = [f"Peak: {_peak_period_text(c)}s<br>Expected: {c.expected_range[0]:.1f}-{c.expected_range[1]:.1f}s<br>Amp Factor: {_num(c.amplification_factor, '.3f', 'x')}" for c in dof_checks]
 
             traces.append({
                 'type': 'bar',
@@ -668,7 +677,7 @@ class RAOQualityReportGenerator:
             rows += f"""
             <tr>
                 <td>{check.dof.upper()}</td>
-                <td>{check.heading:.0f}°</td>
+                <td>{_heading(check.heading)}°</td>
                 <td>{_num(check.period, ".1f")}</td>
                 <td>{_num(check.actual_amplitude, ".4f")}</td>
                 <td>{_num(check.expected_amplitude, ".4f")}</td>
@@ -714,12 +723,12 @@ class RAOQualityReportGenerator:
             rows += f"""
             <tr>
                 <td>{check.dof.upper()}</td>
-                <td>{check.heading:.0f}°</td>
+                <td>{_heading(check.heading)}°</td>
                 <td>{_peak_period_text(check)}</td>
                 <td>{_num(check.peak_amplitude, ".4f")}</td>
                 <td>({check.expected_range[0]:.1f}, {check.expected_range[1]:.1f})</td>
                 <td>{in_range}</td>
-                <td>{_num(check.amplification_factor, ".2f", "x")}</td>
+                <td>{_num(check.amplification_factor, ".3f", "x")}</td>
                 <td><span class="badge {badge_class}">{check.status}</span></td>
             </tr>
             """
@@ -744,15 +753,16 @@ class RAOQualityReportGenerator:
         </table>
         """
 
-    def _generate_expectations_table_html(self) -> str:
+    def _generate_expectations_table_html(self, convention) -> str:
         """Generate reference table for expected long period values."""
         rows = ""
 
+        expectations = get_long_period_expectations(convention)
         for dof in ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']:
-            if dof not in LONG_PERIOD_EXPECTATIONS:
+            if dof not in expectations:
                 continue
 
-            for heading, exp in sorted(LONG_PERIOD_EXPECTATIONS[dof].items()):
+            for heading, exp in sorted(expectations[dof].items()):
                 active = "Yes" if exp.is_active else "No"
                 if exp.is_active:
                     amp_str = f"{exp.expected_amplitude:.2f}"
@@ -787,7 +797,6 @@ class RAOQualityReportGenerator:
             </tbody>
         </table>
         <p style="margin-top: 15px; font-size: 0.9rem; color: #666;">
-            <strong>Phase Convention:</strong> Phase lag from wave crest to maximum positive excursion (Orcina convention).<br>
             <strong>Amplitude Units:</strong> m/m for translations, normalized to wave slope for rotations.
         </p>
         """

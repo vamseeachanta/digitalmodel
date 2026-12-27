@@ -8,7 +8,7 @@ Excel Structure (ACTUAL):
 - Wind CXw: Rows 5-17 (13 angles)
 - Wind CYw: Rows 23-35 (13 angles)
 - Wind CMw: Rows 42-54 (13 angles, labeled "Cxyw")
-- Current CXc: Rows 60-161 (102 angles)
+- Current CXc: Rows 60-108
 - Current CYc: Rows 110-145 (36 angles)
 - Current CMc: Rows 149-184 (36 angles, labeled "CxYw")
 """
@@ -61,7 +61,7 @@ def extract_wind_coefficients(ws) -> pd.DataFrame:
                     'CXw': float(value)
                 })
 
-    df_cxw = pd.DataFrame(data)
+    df_cxw = pd.DataFrame(data, columns=['vessel_type', 'heading', 'displacement_ratio', 'CXw'])
 
     # Section 2: CYw (rows 23-35)
     data_cyw = []
@@ -94,7 +94,7 @@ def extract_wind_coefficients(ws) -> pd.DataFrame:
                     'CYw': float(value)
                 })
 
-    df_cyw = pd.DataFrame(data_cyw)
+    df_cyw = pd.DataFrame(data_cyw, columns=['vessel_type', 'heading', 'displacement_ratio', 'CYw'])
 
     # Section 3: CMw (rows 42-54)
     data_cmw = []
@@ -125,7 +125,7 @@ def extract_wind_coefficients(ws) -> pd.DataFrame:
                     'CMw': float(value)
                 })
 
-    df_cmw = pd.DataFrame(data_cmw)
+    df_cmw = pd.DataFrame(data_cmw, columns=['vessel_type', 'heading', 'displacement_ratio', 'CMw'])
 
     # Merge wind coefficients
     df_wind = df_cxw.merge(df_cyw, on=['vessel_type', 'displacement_ratio', 'heading'], how='outer')
@@ -138,11 +138,11 @@ def extract_current_coefficients(ws) -> pd.DataFrame:
     """Extract current coefficients (CXc, CYc, CMc)."""
     data = []
 
-    # Section 1: CXc (rows 60-161)
+    # Section 1: CXc (rows 60-108)
     # Header row 59 has vessel types
     vessel_types_row59 = [ws.cell(59, j).value for j in range(2, 7)]
 
-    for row in range(60, 162):  # Rows 60-161
+    for row in range(60, 109):  # Rows 60-108
         angle = ws.cell(row, 1).value
         if angle is None or not isinstance(angle, (int, float)):
             continue
@@ -159,7 +159,7 @@ def extract_current_coefficients(ws) -> pd.DataFrame:
                     'CXc': float(value)
                 })
 
-    df_cxc = pd.DataFrame(data)
+    df_cxc = pd.DataFrame(data, columns=['vessel_type', 'heading', 'CXc'])
 
     # Section 2: CYc (rows 110-145)
     data_cyc = []
@@ -182,7 +182,7 @@ def extract_current_coefficients(ws) -> pd.DataFrame:
                     'CYc': float(value)
                 })
 
-    df_cyc = pd.DataFrame(data_cyc)
+    df_cyc = pd.DataFrame(data_cyc, columns=['vessel_type', 'heading', 'CYc'])
 
     # Section 3: CMc (rows 149-184)
     data_cmc = []
@@ -205,7 +205,7 @@ def extract_current_coefficients(ws) -> pd.DataFrame:
                     'CMc': float(value)
                 })
 
-    df_cmc = pd.DataFrame(data_cmc)
+    df_cmc = pd.DataFrame(data_cmc, columns=['vessel_type', 'heading', 'CMc'])
 
     # Merge current coefficients
     df_current = df_cxc.copy()
@@ -239,14 +239,7 @@ def extract_ocimf_database(excel_path: str, output_csv: str) -> pd.DataFrame:
     print(f"  Unique vessels: {df_current['vessel_type'].nunique()}")
 
     # Combine wind and current data
-    # Strategy: Create unified database by averaging current coefficients per heading
-    print("\nMerging wind and current coefficients...")
-
-    # Average current coefficients by heading
-    df_current_avg = df_current.groupby('heading')[['CXc', 'CYc', 'CMc']].mean().reset_index()
-
-    # Merge with wind data
-    df_merged = df_wind.merge(df_current_avg, on='heading', how='left')
+    df_merged = df_wind.merge(df_current, on=['vessel_type', 'heading'], how='outer')
 
     # Add displacement column (estimate based on displacement ratio)
     # Assume typical VLCC displacement of ~300,000 tonnes for ratio = 1.0

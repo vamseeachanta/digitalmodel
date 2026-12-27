@@ -281,7 +281,7 @@ python -m digitalmodel.marine_ops.marine_analysis analyze [OPTIONS]
 
 Options:
   --input PATH    Excel workbook to analyze (required); the JSON report is
-                  written beside it as <stem>_analysis.json
+                  written beside it as <filename>_analysis.json
 
 Examples:
   python -m digitalmodel.marine_ops.marine_analysis analyze --input vessel_data.xlsx

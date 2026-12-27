@@ -35,6 +35,9 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.optimize import brentq
 
+from digitalmodel.marine_ops.marine_analysis.catenary.simplified import _finite
+from digitalmodel.marine_ops.marine_analysis.catenary.utils import validate_catenary_inputs
+
 
 @dataclass
 class CatenaryInput:
@@ -104,14 +107,13 @@ class CatenarySolver:
             If inputs are invalid or solution cannot be found
         """
         # Validate
-        if params.length <= 0:
-            raise ValueError("Length must be positive")
-        if params.horizontal_span <= 0:
-            raise ValueError("Horizontal span must be positive")
-        if params.weight_per_length <= 0:
-            raise ValueError("Weight per length must be positive")
-        if params.ea_stiffness <= 0:
-            raise ValueError("EA stiffness must be positive")
+        valid, message = validate_catenary_inputs(
+            params.length, params.horizontal_span, params.vertical_span,
+            params.weight_per_length, params.ea_stiffness,
+        )
+        if not valid:
+            raise ValueError(message)
+        _finite("seabed_friction", params.seabed_friction)
         if params.seabed_friction != 0.0:
             # The free-hanging solve has no grounded segment for friction to act on.
             raise ValueError(
@@ -120,7 +122,7 @@ class CatenarySolver:
             )
 
         if params.water_depth is not None:
-            depth = params.water_depth
+            depth = _finite("water_depth", params.water_depth)
             if not np.isfinite(depth) or depth <= 0.0:
                 raise ValueError("water_depth must be finite and positive")
             if not 0.0 < params.vertical_span <= depth * (1.0 + 1e-12):
@@ -130,16 +132,6 @@ class CatenarySolver:
                     f"vertical_span {params.vertical_span} m must lie in "
                     f"(0, water_depth={depth}] m with the anchor on the seabed"
                 )
-
-        straight_dist = np.sqrt(params.horizontal_span**2 + params.vertical_span**2)
-        # A finite-EA line stretches, so its chord may exceed the unstretched
-        # length (NREL/TP-500-41958 Eq. 2-35a, #4278 item 2).
-        if np.isinf(params.ea_stiffness) and params.length < straight_dist:
-            raise ValueError(f"Length {params.length}m < straight distance {straight_dist:.2f}m")
-        if np.isinf(params.ea_stiffness) and params.length == straight_dist:
-            raise ValueError(
-                "Length must exceed straight distance for an inextensible catenary"
-            )
 
         # Solve for H and signed low-point geometry.
         H_solution, u_anchor, u_fairlead, converged, iterations = (
@@ -204,7 +196,14 @@ class CatenarySolver:
             xtol=1e-15 * H_high,
             rtol=4.0 * np.finfo(float).eps,
         )
-        if self._grounded_span_error(H_top, params) < 0.0:
+        top_error = self._grounded_span_error(H_top, params)
+        if -self.tolerance * max(L, 1.0) <= top_error <= 0.0:
+            # Touchdown coincides with the anchor, V = wL.
+            a = H_top / w
+            return self._compute_results(
+                params, H_top, 0.0, a * np.arcsinh(L / a), True, 0
+            )
+        if top_error < 0.0:
             raise ValueError(
                 "Grounded catenary does not close: the line lifts off the bed"
             )
@@ -325,6 +324,14 @@ class CatenarySolver:
             full_output=True
         )
 
+        # At small spans the length can be very sensitive to a.
+        if abs(self._length_error_for_a(root, params)) > self.tolerance * max(params.length, 1.0):
+            iterations += result.iterations
+            root, result = brentq(
+                lambda a: self._length_error_for_a(a, params), a_low, a_high,
+                xtol=np.finfo(float).eps * root,
+                maxiter=self.max_iterations, full_output=True,
+            )
         _, u_anchor, u_fairlead = self._geometry_for_a(root, params)
         H_sol = root * params.weight_per_length
         return (
@@ -473,6 +480,7 @@ class CatenarySolver:
         closure = np.hypot(x[-1] - params.horizontal_span,
                            y[-1] - params.vertical_span)
         converged = bool(converged and np.isfinite(closure)
+                         and abs(s[-1] - params.length) <= self.tolerance * max(params.length, 1.0)
                          and closure <= self.tolerance * max(params.length, 1.0))
 
         # Tension distribution

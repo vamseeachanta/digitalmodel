@@ -50,7 +50,7 @@ class OrcaFlexYMLParser:
         # DOF names in OrcaFlex
         self.dof_names = ['Surge', 'Sway', 'Heave', 'Roll', 'Pitch', 'Yaw']
 
-    def parse_yml_file(self, file_path: str) -> UnifiedRAOData:
+    def parse_yml_file(self, file_path: str, *, validate_data: bool = True) -> UnifiedRAOData:
         """Parse OrcaFlex YAML file and extract RAO data.
 
         Args:
@@ -81,7 +81,13 @@ class OrcaFlexYMLParser:
         rao_data_raw = self._extract_displacement_raos_raw(draught_data)
 
         # Parse RAO structure
-        frequencies, headings, dof_arrays = self._parse_orcaflex_rao_structure(rao_data_raw)
+        conventions = {**data, **vessel_data, **draught_data, **rao_data_raw}
+        try:
+            frequencies, headings, dof_arrays = self._parse_orcaflex_rao_structure(
+                conventions, validate_data
+            )
+        except (ValueError, TypeError) as exc:
+            raise OrcaFlexParseError(str(exc)) from exc
 
         # Create metadata
         metadata = RAOMetadata(
@@ -201,7 +207,7 @@ class OrcaFlexYMLParser:
 
         return draught_data[self.displacement_raos_key]
 
-    def _parse_orcaflex_rao_structure(self, rao_data_raw: Any) -> Tuple[np.ndarray, np.ndarray, Dict]:
+    def _parse_orcaflex_rao_structure(self, rao_data_raw: Any, validate_data=True) -> Tuple[np.ndarray, np.ndarray, Dict]:
         """Parse OrcaFlex RAO data structure.
 
         Returns:
@@ -220,7 +226,20 @@ class OrcaFlexYMLParser:
         dof_arrays = create_empty_rao_arrays(n_freq, n_head)
 
         # Fill arrays from OrcaFlex structure
-        self._fill_rao_values(rao_data_raw, frequencies, headings, dof_arrays)
+        self._fill_rao_values(rao_data_raw, frequencies, headings, dof_arrays, validate_data)
+
+        # Orcina vessel type conventions specify rotation and phase independently.
+        for key, names, field in (
+            ("RAOResponseUnits", ("roll", "pitch", "yaw"), "amplitude"),
+            ("RAOPhaseUnitsConvention", dof_arrays, "phase"),
+        ):
+            unit = rao_data_raw.get(key, "degrees").strip().lower()
+            if unit == "radians":
+                for name in names:
+                    values = getattr(dof_arrays[name], field)
+                    np.rad2deg(values, out=values)
+            elif unit != "degrees":
+                raise OrcaFlexParseError(f"Unsupported {key}: {unit}")
 
         return np.array(frequencies), np.array(headings), dof_arrays
 
@@ -251,6 +270,15 @@ class OrcaFlexYMLParser:
 
         return sorted(headings)
 
+    @staticmethod
+    def _frequency(value, rao_data):
+        unit = rao_data.get("WavesReferredToBy", "period (s)").strip().lower()
+        if unit == "period (s)":
+            return rao_period_to_frequency(float(value))
+        if unit not in ("frequency (hz)", "frequency (rad/s)"):
+            raise OrcaFlexParseError(f"Unsupported wave unit: {unit}")
+        return float(value) * (2 * np.pi if unit == "frequency (hz)" else 1)
+
     def _extract_frequencies(self, rao_data: Dict) -> List[float]:
         """Extract frequency values from RAO data."""
         frequencies = []
@@ -269,7 +297,7 @@ class OrcaFlexYMLParser:
                             if isinstance(row, list) and len(row) > 0:
                                 periods_set.add(row[0])
 
-            frequencies = [rao_period_to_frequency(p) for p in periods_set]
+            frequencies = [self._frequency(p, rao_data) for p in periods_set]
 
         if not frequencies:
             raise OrcaFlexParseError("No frequencies found in RAO data")
@@ -280,7 +308,7 @@ class OrcaFlexYMLParser:
                         rao_data: Dict,
                         frequencies: List[float],
                         headings: List[float],
-                        dof_arrays: Dict) -> None:
+                        dof_arrays: Dict, validate_data=True) -> None:
         """Fill DOF arrays from OrcaFlex RAO structure."""
         # Build lookup table
         data_lookup = {}  # {heading: {frequency: {dof: {'amplitude': amp, 'phase': phase}}}}
@@ -306,26 +334,21 @@ class OrcaFlexYMLParser:
             data_rows = rao_direction[data_key]
 
             for row in data_rows:
-                if isinstance(row, list) and len(row) >= 13:
-                    # Row: [period, surge_amp, surge_phase, sway_amp, sway_phase, ...]
-                    period = row[0]
-                    frequency = rao_period_to_frequency(period)
-
-                    if heading not in data_lookup:
-                        data_lookup[heading] = {}
-
-                    data_lookup[heading][frequency] = {
-                        'surge': {'amplitude': row[1], 'phase': row[2]},
-                        'sway': {'amplitude': row[3], 'phase': row[4]},
-                        'heave': {'amplitude': row[5], 'phase': row[6]},
-                        'roll': {'amplitude': row[7], 'phase': row[8]},
-                        'pitch': {'amplitude': row[9], 'phase': row[10]},
-                        'yaw': {'amplitude': row[11], 'phase': row[12]}
-                    }
+                if not isinstance(row, list) or len(row) < 13:
+                    raise OrcaFlexParseError(f"Incomplete RAO row at heading {heading}")
+                if validate_data and not np.isfinite(np.asarray(row[1:13], dtype=float)).all():
+                    raise OrcaFlexParseError(f"Nonfinite RAO data at heading {heading}")
+                frequency = self._frequency(row[0], rao_data)
+                data_lookup.setdefault(heading, {})[frequency] = {
+                    name.lower(): {"amplitude": row[1 + 2*i], "phase": row[2 + 2*i]}
+                    for i, name in enumerate(self.dof_names)
+                }
 
         # Fill arrays
         for i, freq in enumerate(frequencies):
             for j, heading in enumerate(headings):
+                if validate_data and freq not in data_lookup.get(heading, {}):
+                    raise OrcaFlexParseError(f"Missing RAO data at {heading} degrees, {freq} rad/s")
                 if (heading in data_lookup and
                     freq in data_lookup[heading]):
 
