@@ -50,13 +50,21 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-27", "change":
               "The reviewed source revision moves from revision A's commit to the revision D merge "
               "on main (#8792, dd571f0c), which holds every bound source byte for byte. A test "
-              "checks this against main. Values are unchanged."}],
+              "checks this against main. Values are unchanged."},
+             {"revision": "F", "date": "2026-12-26", "change":
+              "After-merge read of #8669. A calibration without base rates or age bands is "
+              "refused, so a capacity verdict always rests on established demand. The queue "
+              "assesses unrounded realized counts, so display rounding cannot hide an overload, "
+              "and reads demand within 1e-9 of capacity, relative, as equal to it. Values in "
+              "this report are unchanged. The manifest hashes identify the updated sources "
+              "pending a new main revision."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
                   "subsea access against hand calculations and records findings F1 to F5 (F1\n"
                   "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open;\n"
-                  "revision E names the revision D merge on main as the reviewed source). The\n"
+                  "revision E names the revision D merge on main as the reviewed source;\n"
+                  "revision F applies the after-merge read of #8669). The\n"
                   "demand projection, calibration, recovery comparison and router modules are\n"
                   "outside this revision. Calibration against field history is `NOT_EVALUATED`."),
 )

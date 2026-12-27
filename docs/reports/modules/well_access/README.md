@@ -5,7 +5,8 @@
 loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and
 subsea access against hand calculations and records findings F1 to F5 (F1
 fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open;
-revision E names the revision D merge on main as the reviewed source). The
+revision E names the revision D merge on main as the reviewed source;
+revision F applies the after-merge read of #8669). The
 demand projection, calibration, recovery comparison and router modules are
 outside this revision. Calibration against field history is `NOT_EVALUATED`.
 

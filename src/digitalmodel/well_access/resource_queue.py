@@ -16,9 +16,22 @@ resource pressure; it is NOT a commitment-grade logistics/scheduling model.
 
 from __future__ import annotations
 
+import math
+
 from digitalmodel.common.validate import finite, non_negative, positive
 
 from .models import EventExpectation, InterventionType, ResourceDemand, ResourcePool
+
+# Demand within this relative distance of capacity counts as equal to it. The
+# sum of a few products has an error of a few ulps (about 1e-16 relative):
+# 0.1 events x 24 days is 2.4000000000000004 against 2.4 available. The
+# smallest overload the tests keep is 0.001 in 192 days, about 5e-6 relative.
+_EQUAL_REL_TOL = 1e-9
+
+
+def _text(name: str, value: object) -> None:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be nonempty text, got {value!r}")
 
 
 def compute_resource_demand(
@@ -47,14 +60,24 @@ def compute_resource_demand(
 
     Notes
     -----
-    Durations, annual pool capacity and life must be positive. Realized
-    counts and leads may be zero. A pool can include multiple vessels.
-    An empty pool list requests no resource assessment.
+    Accepted domain: durations, annual pool capacity and life are finite and
+    > 0; realized counts and leads are finite and >= 0; ``batch_campaign`` is a
+    Python bool; intervention names and resource classes are nonempty text.
+    Numbers are checked with ``digitalmodel.common.validate``, so booleans,
+    None, NaN, text, complex, datetime and timedelta values raise ``TypeError``
+    or ``ValueError``. A pool can include multiple vessels. An empty pool list
+    requests no resource assessment.
+
+    Pass unrounded realized counts: rounding them first can hide an overload.
+    Demand within a relative 1e-9 of capacity is read as equal to it (rho = 1,
+    no wait), so floating-point noise does not report a false overload.
     """
     life = positive("field_life_years", field_life_years)
     types = {}
     for intervention in intervention_types:
         name = intervention.name
+        _text("intervention type name", name)
+        _text(f"resource_class of {name}", intervention.resource_class)
         if name in types:
             raise ValueError(f"duplicate intervention type {name!r}")
         duration = positive(f"duration_days of {name}", intervention.duration_days)
@@ -71,6 +94,8 @@ def compute_resource_demand(
         demand_days[rclass] = demand_days.get(rclass, 0.0) + realized * duration
         event_counts[rclass] = event_counts.get(rclass, 0.0) + realized
 
+    for pool in pools:
+        _text("resource_class", pool.resource_class)
     classes = {pool.resource_class for pool in pools}
     if len(classes) != len(pools):
         raise ValueError("duplicate resource_class in pools")
@@ -89,6 +114,9 @@ def compute_resource_demand(
         mob_days = campaigns * lead
         demand = finite("demand_days", demand_days.get(rclass, 0.0) + mob_days)
         capacity = positive("available_days", annual * life)
+        if math.isclose(demand, capacity, rel_tol=_EQUAL_REL_TOL, abs_tol=0.0):
+            # Floating-point noise at exact equality is not an overload.
+            demand = capacity
         rho = finite("rho", demand / capacity)
         wait = max(0.0, demand - capacity)
 

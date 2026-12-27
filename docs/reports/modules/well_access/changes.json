@@ -23,5 +23,10 @@
     "change": "The reviewed source revision moves from revision A's commit to the revision D merge on main (#8792, dd571f0c), which holds every bound source byte for byte. A test checks this against main. Values are unchanged.",
     "date": "2026-12-27",
     "revision": "E"
+  },
+  {
+    "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a capacity verdict always rests on established demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]
