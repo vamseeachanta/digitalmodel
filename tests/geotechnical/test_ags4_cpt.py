@@ -643,3 +643,22 @@ def test_reader_asks_python_ags4_not_to_rename_headings(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "python_ags4", fake)
     read_ags4_cpt(tmp_path / "x.ags", loca_id="CPT01")
     assert seen.get("rename_duplicate_headers") is False
+
+
+@pytest.mark.parametrize("marker", ["", "BAD", " DATA "])
+def test_populated_record_marker(marker):
+    tables = _tables(rows=[["CPT01", "1", z, qc, 30, 50]
+                           for z, qc in enumerate([2.5, .3, 2.5], 1)])
+    tables["SCPT"].loc[2, "HEADING"] = marker
+    if marker.strip() == "DATA":
+        assert cpt_from_ags4_tables(tables, loca_id="CPT01").qc_pa[1] == 300000
+    else:
+        with pytest.raises(AGS4CPTError, match="HEADING"):
+            cpt_from_ags4_tables(tables, loca_id="CPT01")
+
+
+def test_digit_separator_is_not_a_measurement():
+    tables = _tables()
+    tables["SCPT"].loc[1, "SCPT_RES"] = "1_0"
+    with pytest.raises(AGS4CPTError, match="SCPT_RES"):
+        cpt_from_ags4_tables(tables, loca_id="CPT01")

@@ -100,7 +100,7 @@ def test_clay_springs_are_the_pisa_curves_of_each_layer():
     spec = clay_case()
     depths = (0.0, 6.0, 12.0, 20.0, L)
     curves = _curves(spec, depths, DEFAULT_NUMERICS)
-    # Interfaces belong to the upper layer, as in the api_sand builder.
+    # Interfaces belong to the upper layer for PISA.
     for depth, su in zip(depths, (80.0, 80.0, 80.0, 120.0, 120.0)):
         assert curves[depths.index(depth)] == pisa_cowden_clay_py(
             depth_m=depth, su_kpa=su, g0_kpa=G0, diameter_m=D)
@@ -108,7 +108,7 @@ def test_clay_springs_are_the_pisa_curves_of_each_layer():
 
 def test_pisa_sampling_is_recorded_in_generated_specs():
     case = expand_case_matrix(clay_case(), {"geometry.diameter_m": [8.0]})[0]
-    assert case["numerics"]["pisa_normalized_displacements"][0] == 0.0001
+    assert case["numerics"]["pisa_normalized_displacements"][0] == 1e-8
     assert case["numerics"]["pisa_normalized_displacements"][-1] == 1.0
 
 

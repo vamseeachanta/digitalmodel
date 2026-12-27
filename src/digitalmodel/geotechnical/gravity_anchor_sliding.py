@@ -162,9 +162,10 @@ def drained_reaction_factor(phi_deg: float) -> float:
 def drained_front_resistance(reaction_factor: float, submerged_unit_weight: float, depth: float,
                              width: float) -> float:
     """Front-face resistance ``1/2 K_rd gamma' D^2 B``."""
-    gamma, depth, width = _check_nonnegative(submerged_unit_weight=submerged_unit_weight, depth=depth,
-                                             width=width)
-    return 0.5 * _finite("reaction_factor", reaction_factor) * gamma * depth**2 * width
+    reaction, gamma, depth, width = _check_nonnegative(
+        reaction_factor=reaction_factor, submerged_unit_weight=submerged_unit_weight,
+        depth=depth, width=width)
+    return 0.5 * reaction * gamma * depth**2 * width
 
 
 def undrained_sliding_resistance(undrained_shear_strength: float, effective_area: float) -> float:

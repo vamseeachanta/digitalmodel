@@ -71,8 +71,9 @@ class ClayPoint:
         )
         for field in fields(self):
             object.__setattr__(self, field.name, float(getattr(self, field.name)))
-        if self.effective_unit_weight_n_per_m3 == self.empirical_j_one == 0:
-            raise ValueError("transition depth requires positive unit weight or J")
+        # OpenPile 1.0.3, matlock_1970.
+        if not 0.25 <= self.empirical_j_one <= 0.50:
+            raise ValueError("Matlock J must be in [0.25, 0.50]")
 
 
 def clay_characteristic_displacement_m(point: ClayPoint) -> float:

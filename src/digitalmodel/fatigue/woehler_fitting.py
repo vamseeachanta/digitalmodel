@@ -122,6 +122,10 @@ def _to_pylife_format(test_data: pd.DataFrame) -> pd.DataFrame:
 
     df["cycles"] = test_data["cycles"].astype(float)
 
+    for flag in ("runout", "fracture"):
+        if flag in test_data and not all(isinstance(v, (bool, np.bool_)) for v in test_data[flag]):
+            raise ValueError(f"{flag} entries must be boolean")
+
     # Map fracture/runout column
     if "runout" in test_data.columns:
         df["fracture"] = ~test_data["runout"].astype(bool)
@@ -235,9 +239,15 @@ def fit_woehler_curve(
                 fixed_parameters=fixed_params if fixed_params else {}
             )
 
+        if result["SD"] == 0:
+            if method == "maxlike" and fixed_params:
+                raise ValueError("zero knee stress")
+            return _fallback_log_regression(test_data)
         return result
 
     except (ValueError, KeyError) as exc:
+        if method == "maxlike" and fixed_params:
+            raise ValueError("cannot fit with the requested fixed parameters") from exc
         warnings.warn(
             f"pyLife {method} fitting failed ({exc}); "
             "falling back to log-log regression.",
@@ -281,7 +291,7 @@ def design_curve(
     result = fitted_params.copy()
     TN = result.get("TN", np.nan)
 
-    if np.isnan(TN) or TN <= 1.0:
+    if np.isnan(TN) or TN < 1.0:
         warnings.warn(
             "TN scatter not available or invalid; returning unshifted curve.",
             RuntimeWarning,

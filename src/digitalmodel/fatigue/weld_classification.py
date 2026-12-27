@@ -6,7 +6,7 @@ Given a textual description of a weld geometry, return the appropriate
 fatigue detail class (S-N curve) per:
 
 - DNV-RP-C203 (2021), Appendix A (Tables A-1 to A-10)
-- AWS D1.1 (2020), Table 2.5
+- AWS D1.1 (2020), Table 4.5
 - BS 7608:2014, Table 2
 
 The classification is rule-based with keyword matching and provides
@@ -16,7 +16,7 @@ References
 ----------
 - DNV-RP-C203 (2021), Appendix A (Tables A-1 to A-10) — detail classification;
   Table 2-3 — tubular joints (T-curve)
-- AWS D1.1/D1.1M:2020, Table 2.5
+- AWS D1.1/D1.1M:2020, Table 4.5
 - BS 7608:2014+A1:2015, Table 2
 """
 
@@ -137,6 +137,15 @@ def _is_plated_joint(d: "WeldDetail") -> bool:
 # Keywords are lower case. "requires_keyword" rules never match on joint type
 # alone; an "overrides" rule wins whenever one of its keywords is present.
 _RULES: List[dict] = [
+    # Machine-cut or sheared edges govern over the rolled stock description.
+    {
+        "keywords": ["gas-cut edge", "gas cut edge", "sheared edge"],
+        "joint_types": [],
+        "requires_keyword": True, "overrides": True,
+        "conditions": _is_base_material,
+        "dnv": "B2", "aws": "A", "bs": "B",
+        "table": _APPENDIX_A, "note": "Base material with cut edges",
+    },
     # Base material
     {
         "keywords": [
@@ -338,6 +347,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     'C'
     """
     desc_lower = _NO_BACKING.sub(" ", detail.description.lower())
+    desc_lower = re.sub(r"\b(?:no|without)\s+(?:machine\s+)?(?:gas[- ]cut|sheared) edges?\b",
+                        " ", desc_lower)
+    desc_lower = re.sub(r"\bpartial[-\s]+pen", "partial pen", desc_lower)
     jt = detail.joint_type.lower()
     if _has(desc_lower, "partial pen") and detail.full_penetration:
         detail = detail.model_copy(update={"full_penetration": False})
@@ -355,7 +367,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
         score = 2 * hits + (3 if joint_match else 0) + 1
         # The T-curve has the class D coefficients.
         curve = BILINEAR["D" if rule["dnv"] == "T" else rule["dnv"]]
-        rank = (bool(rule.get("overrides")), score, -curve.log_a1_air)
+        root = (rule["dnv"] == "W3" and "fillet" in rule["joint_types"]
+                and (_has(desc_lower, "root failure") or _has(desc_lower, "fillet weld root")))
+        rank = (bool(rule.get("overrides")), root, score, -curve.log_a1_air)
         if best_rank is None or rank > best_rank:
             best_match, best_rank, best_score = rule, rank, score
 

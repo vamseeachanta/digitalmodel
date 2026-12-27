@@ -107,6 +107,10 @@ def _curve(curve: SNCurveRecord | str) -> SNCurveRecord:
             f"{curve_id}: pass a smooth-bar SNCurveRecord whose source has been "
             "checked; a curve id string is not accepted (#5621)."
         )
+    for name in ("m1", "m2"):
+        slope = getattr(curve, name)
+        if slope is not None and (not math.isfinite(slope) or slope <= 0):
+            raise WeldFactorInputError(f"{name} must be finite and positive")
     return curve
 
 

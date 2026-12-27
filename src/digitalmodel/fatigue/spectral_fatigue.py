@@ -35,6 +35,8 @@ import numpy as np
 from scipy import special
 from pydantic import BaseModel
 
+from digitalmodel.common.validate import non_negative_values
+
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
@@ -134,8 +136,10 @@ def compute_spectral_moments(
         Angular-frequency moments: m_n = integral (2*pi*f)**n S_f df.
         The density and integration axis remain per Hz and Hz, respectively.
     """
-    f = np.asarray(frequency, dtype=float)
-    S = np.asarray(psd, dtype=float)
+    f = non_negative_values("frequency", frequency)
+    S = non_negative_values("psd", psd)
+    if f.ndim != 1 or S.ndim != 1 or f.size < 2 or np.any(np.diff(f) <= 0):
+        raise ValueError("expected one-dimensional samples at strictly increasing frequencies")
     if len(f) != len(S):
         raise ValueError("frequency and psd must have equal length")
 
@@ -180,6 +184,7 @@ def narrow_band_damage(
     -------
     SpectralFatigueResult
     """
+    _check_sn_inputs(sn_slope, sn_intercept, duration)
     m = sn_slope
     A = 10.0 ** sn_intercept
     nu0 = moments.nu_0
@@ -277,17 +282,7 @@ def _is_real(value) -> bool:
     )
 
 
-def _check_dirlik_inputs(
-    moments: SpectralMoments,
-    sn_slope: float,
-    sn_intercept: float,
-    duration: float,
-) -> None:
-    """Raise ValueError naming the input for unusable Dirlik inputs."""
-    if not isinstance(moments, SpectralMoments):
-        raise ValueError(
-            f"moments must be a SpectralMoments, got {type(moments).__name__}"
-        )
+def _check_sn_inputs(sn_slope: float, sn_intercept: float, duration: float) -> None:
     # Same slope bound as benasciutti_tovo_damage; S-N slopes of DNV-RP-C203
     # Table 2-1 to 2-4 are 3 to 5.
     if not _is_real(sn_slope) or not math.isfinite(sn_slope) or sn_slope < 1.0:
@@ -305,6 +300,20 @@ def _check_dirlik_inputs(
             "sn_intercept is log10(a), not a: it must be finite and at most "
             f"{_MAX_LOG10_INTERCEPT:g}, got {sn_intercept!r}"
         )
+
+
+def _check_dirlik_inputs(
+    moments: SpectralMoments,
+    sn_slope: float,
+    sn_intercept: float,
+    duration: float,
+) -> None:
+    """Raise ValueError naming the input for unusable Dirlik inputs."""
+    if not isinstance(moments, SpectralMoments):
+        raise ValueError(
+            f"moments must be a SpectralMoments, got {type(moments).__name__}"
+        )
+    _check_sn_inputs(sn_slope, sn_intercept, duration)
     m0, m1, m2, m4 = moments.m0, moments.m1, moments.m2, moments.m4
     if not all(math.isfinite(v) and v > 0 for v in (m0, m1, m2, m4)):
         raise ValueError("moments must be finite and positive")
@@ -505,10 +514,7 @@ def benasciutti_tovo_damage(
         moments.m0, moments.m1, moments.m2, moments.m4,
     )):
         raise ValueError("moments must be finite and positive")
-    if not math.isfinite(sn_slope) or sn_slope < 1.0:
-        raise ValueError("sn_slope must be finite and at least unity")
-    if not math.isfinite(sn_intercept):
-        raise ValueError("sn_intercept must be finite")
+    _check_sn_inputs(sn_slope, sn_intercept, duration)
 
     # Metals (2021), Eq. (2): dimensionless moment ratios. Separate square
     # roots avoid overflowing products of otherwise representable moments.

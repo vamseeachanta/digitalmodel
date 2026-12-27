@@ -229,3 +229,31 @@ class TestDesignCurve:
         expected = WoehlerCurve(reference).transform_to_failure_probability(0.023)
         assert dc["SD"] == pytest.approx(float(expected.SD), rel=1e-12)
         assert dc["ND"] == pytest.approx(float(expected.ND), rel=1e-12)
+
+
+def test_independent_stress_scatter_with_unit_life_scatter():
+    median = pd.Series(dict(k_1=3., k_2=np.inf, SD=100., ND=1e6, TN=1., TS=1.44,
+                            failure_probability=.5))
+    design = design_curve(median, .1)
+    assert design.SD == pytest.approx(100 / np.sqrt(1.44))
+    assert WoehlerCurve(design).cycles(90.) == pytest.approx(1e6 * (100 / 90)**3)
+
+
+def test_fractures_only_finite_life():
+    data = pd.DataFrame(dict(load=[200, 125, 100], cycles=[125000, 500000, 1000000]))
+    # Least squares in log10 coordinates, log N = 11.979944 - 2.992206 log S.
+    assert WoehlerCurve(fit_woehler_curve(data)).cycles(100.) == pytest.approx(989767, rel=1e-5)
+
+
+def test_failed_fixed_fit_is_not_relaxed():
+    data = pd.DataFrame(dict(load=[200, 100], cycles=[125000, 1000000]))
+    with pytest.raises(ValueError, match="fixed"):
+        fit_woehler_curve(data, method="maxlike", fixed_params={"k_1": 4})
+
+
+@pytest.mark.parametrize("column,bad", [("fracture", "False"), ("runout", np.nan)])
+def test_flag_type(column, bad):
+    data = pd.DataFrame(dict(load=[200, 125, 100, 50], cycles=[125000, 512000, 1000000, 80000000]))
+    data[column] = [column == "fracture"] * 3 + [bad]
+    with pytest.raises(ValueError, match=column):
+        fit_woehler_curve(data)

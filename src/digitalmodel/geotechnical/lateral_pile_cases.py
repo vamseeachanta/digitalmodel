@@ -99,6 +99,13 @@ DEFAULT_NUMERICS: dict[str, Any] = {
 }
 
 
+def _numerics_defaults(soil: Mapping[str, Any]) -> dict[str, Any]:
+    if soil.get("method") == "matlock_1970_soft_clay":
+        # Add four decades below the old first knot, keeping the upper range.
+        return DEFAULT_NUMERICS | {"grid_first_m": 1e-9, "grid_points": 166}
+    return DEFAULT_NUMERICS
+
+
 def load_py_methods(directory: Path | str | None = None) -> dict[str, dict[str, Any]]:
     """Load and validate the p-y method catalogue; key rows by method id."""
     folder = Path(directory) if directory is not None else _DATA
@@ -245,7 +252,7 @@ def expand_case_matrix(base: Mapping[str, Any],
     template = copy.deepcopy(dict(base))
     for key in ("schema", "case_id", "matrix"):
         template.pop(key, None)
-    template["numerics"] = DEFAULT_NUMERICS | dict(template.get("numerics", {}))
+    template["numerics"] = _numerics_defaults(template.get("soil", {})) | dict(template.get("numerics", {}))
     paths = list(axes)
     columns = []
     for path in paths:
@@ -306,6 +313,8 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         raise ValueError(f"unknown p-y method {method}")
     if row["status"] != "implemented":
         raise ValueError(f"{method}: {row['gap']}")
+    if (method in _PISA_INPUTS or method == "reese_1997_weak_rock") and spec["load_case"].get("cyclic"):
+        raise ValueError(f"{method} has no cyclic curve")
     if method == "linear_winkler":
         k = float(soil["modulus_kn_m2"])
         if not math.isfinite(k) or k <= 0:
@@ -594,39 +603,30 @@ def _sand_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
         weight = float(layer["effective_unit_weight_kn_m3"])
         if not math.isfinite(weight) or weight <= 0:
             raise ValueError("api_sand effective_unit_weight_kn_m3 must be positive and finite")
-    ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
-    if float(ordered[0]["top_m"]) != 0.0:
-        raise ValueError("api_sand layers must be contiguous from the mudline (top_m = 0)")
-    for upper, lower in zip(ordered, ordered[1:]):
-        if float(lower["top_m"]) != float(upper["bottom_m"]):
-            raise ValueError("api_sand layers must be contiguous: top_m of each layer "
-                             "equals bottom_m of the layer above (no gaps or overlaps)")
-
-    def stress_kpa(depth: float) -> float:
-        total = 0.0
-        for item in ordered:
-            top, bottom = float(item["top_m"]), float(item["bottom_m"])
-            if depth > top:
-                total += float(item["effective_unit_weight_kn_m3"]) * (min(depth, bottom) - top)
-        return total
-
+    ordered = _ordered_layers(layers, "api_sand")
     grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
                           for i in range(int(numerics["grid_points"])))
     curves = []
-    for depth in depths:
-        layer = next((item for item in ordered
-                      if float(item["top_m"]) <= depth <= float(item["bottom_m"])), None)
-        if layer is None:
-            raise ValueError(f"api_sand layers do not cover depth {depth:g} m")
-        # SandPoint forms gamma' z; an equivalent unit weight sigma'_v / z
-        # reproduces sigma'_v exactly (at the mudline both are zero).
-        gamma = (stress_kpa(depth) / depth if depth > 0
+    for i, depth in enumerate(depths):
+        layer = _layer_at(ordered, depth, "api_sand")
+        # Use the integrated stress at the node for each material in its tributary.
+        gamma = (_effective_stress_kpa(ordered, depth) / depth if depth > 0
                  else float(layer["effective_unit_weight_kn_m3"]))
-        point = SandPoint(depth, diameter_m, gamma * 1e3,
-                          float(layer["c1"]), float(layer["c2"]), float(layer["c3"]),
-                          float(layer["subgrade_modulus_kn_m3"]) * 1e3)
-        resistances = tuple(sand_resistance_n_per_m(point, y, cyclic=cyclic) / 1e3
-                            for y in grid)
+        top = (depths[i - 1] + depth) / 2 if i else depth
+        bottom = (depth + depths[i + 1]) / 2 if i + 1 < len(depths) else depth
+        points = []
+        for item in ordered:
+            width = min(bottom, float(item["bottom_m"])) - max(top, float(item["top_m"]))
+            if width <= 0 and not (top == bottom and item is layer):
+                continue
+            fraction = width / (bottom - top) if bottom > top else 1.0
+            point = SandPoint(depth, diameter_m, gamma * 1e3,
+                              float(item["c1"]), float(item["c2"]), float(item["c3"]),
+                              float(item["subgrade_modulus_kn_m3"]) * 1e3)
+            points.append((fraction, point))
+        resistances = tuple(
+            sum(f * sand_resistance_n_per_m(point, y, cyclic=cyclic) for f, point in points) / 1e3
+            for y in grid)
         curves.append(Curve(grid, resistances, "kN/m", True))
     return tuple(curves)
 
@@ -859,7 +859,7 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
     raw = spec.get("numerics", {})
     if not isinstance(raw, Mapping):
         raise TypeError(f"numerics must be a mapping, got {raw!r}")
-    numerics = DEFAULT_NUMERICS | dict(raw)
+    numerics = _numerics_defaults(soil) | dict(raw)
     numerics["nodes"] = _whole("numerics.nodes", numerics["nodes"], 5)
     numerics["max_iterations"] = _whole("numerics.max_iterations", numerics["max_iterations"], 1)
     numerics["grid_points"] = _whole("numerics.grid_points", numerics["grid_points"], 1)
@@ -922,7 +922,7 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     length, ei = geometry["embedded_length_m"], geometry["ei_kn_m2"]
     shear, head_moment = load["head_shear_kn"], load["head_moment_kn_m"]
     nodes = numerics["nodes"]
-    depths = tuple(length * i / (nodes - 1) for i in range(nodes))
+    depths = tuple(length * i / (nodes - 1) for i in range(nodes - 1)) + (length,)
     curves = _curves(spec, depths, numerics)
     method = spec["soil"]["method"]
     pisa = method in _PISA_INPUTS

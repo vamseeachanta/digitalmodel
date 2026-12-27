@@ -42,8 +42,11 @@ import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Sequence
+
+from digitalmodel.common.validate import non_negative
 
 from .piles import (
     end_bearing_clay,
@@ -137,8 +140,7 @@ class LateralCase:
         for name in ("diameter_m", "embedded_length_m", "lateral_load_kn", "ei_kn_m2",
                      "su_kpa", "effective_unit_weight_kn_m3", "eps50", "j"):
             _positive(name, getattr(self, name))
-        if not math.isfinite(self.load_height_m) or self.load_height_m < 0:
-            raise ValueError("load_height_m must be finite and nonnegative")
+        non_negative("load_height_m", self.load_height_m)
 
 
 @dataclass(frozen=True)
@@ -172,8 +174,8 @@ def ours_lateral_head(case: LateralCase, *, nodes: int = 241, curve: str = "matl
     length, e, load = case.embedded_length_m, case.load_height_m, case.lateral_load_kn
     depths = [length * i / (nodes - 1) for i in range(nodes)]
     y50 = 2.5 * case.eps50 * case.diameter_m
-    grid = [0.0] + [y50 * f for f in (0.01, 0.03, 0.1, 0.3, 0.6, 1, 1.5, 2, 3, 4, 6, 8,
-                                     10, 13, 16, 20, 30, 50, 100, 1000)]
+    # Resolve the cube-root branch to the plateau at 8 y50.
+    grid = [0.0] + [y50 * 10**(i / 20) for i in range(-160, 19)] + [8 * y50, 1000 * y50]
     soil = SoftClay(case.su_kpa, case.effective_unit_weight_kn_m3, case.eps50, case.j)
     if curve not in ("matlock", "api_table"):
         raise ValueError("curve must be 'matlock' or 'api_table'")
@@ -298,6 +300,12 @@ class AxialResult:
         return self.shaft_kn + self.base_kn
 
 
+def _slice_count(slices: int) -> int:
+    if isinstance(slices, bool) or not isinstance(slices, Integral) or slices < 1:
+        raise ValueError("slices must be a positive integer")
+    return int(slices)
+
+
 def _slices(length_m: float, count: int) -> list[float]:
     step = length_m / count
     return [step * (i + 0.5) for i in range(count)]
@@ -318,6 +326,7 @@ def axial_clay(
     """
     d, length = _positive("diameter_m", diameter_m), _positive("length_m", length_m)
     su, gamma = _positive("su_kpa", su_kpa), _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
+    slices = _slice_count(slices)
     step = length / slices
     if library == "digitalmodel":
         unit = [skin_friction_clay(su, gamma * z).unit_friction_kpa for z in _slices(length, slices)]
@@ -345,6 +354,7 @@ def axial_sand(
     gamma = _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
     if rp2geo_class not in RP2GEO_SAND_CLASSES:
         raise ValueError(f"rp2geo_class must be one of {RP2GEO_SAND_CLASSES}")
+    slices = _slice_count(slices)
     step = length / slices
     if library == "digitalmodel":
         parameters = sand_design_parameters(rp2geo_class)

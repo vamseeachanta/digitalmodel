@@ -145,10 +145,8 @@ DUNKIRK_SAND_MB: dict[str, float] = {
     "m_u1_0": 0.09981, "m_u1_dr": 0.3710, "m_u2_0": 0.01998, "m_u2_dr": -0.09041,
 }
 
-DEFAULT_NORMALIZED_DISPLACEMENTS: tuple[float, ...] = (
-    0.0001, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5,
-    0.6, 0.7, 0.8, 0.9, 1.0,
-)
+# Resolve the early change in conic slope at small fractions of v_pu.
+DEFAULT_NORMALIZED_DISPLACEMENTS = tuple(10 ** (i / 20) for i in range(-160, 1))
 
 
 def _positive(value: float, name: str) -> float:

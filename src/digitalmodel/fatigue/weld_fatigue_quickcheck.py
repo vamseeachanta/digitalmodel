@@ -20,8 +20,8 @@ A self-contained, unit-testable quick-check for welded-joint fatigue:
 This module is a thin orchestration layer over the already-validated
 ``digitalmodel.fatigue`` engine and does NOT re-implement the S-N math:
 
-    * S-N class parameters  -> ``get_sn_curve`` (DNV-RP-C203 Table 2-1 /
-      Table 2-2), checked for the class and environment.
+    * S-N class parameters  -> ``get_sn_curve`` (DNV-RP-C203 (2011)
+      Tables 2-1 to 2-3), checked for the class and environment.
     * allowable cycles      -> the shared curve of ``fatigue.sn_library``
       (log a1 at and above the knee stress, the tabulated log a2 below it), so
       both segments give the table value (#5433). The one-knee pyLife curve
@@ -51,6 +51,7 @@ References
 DNV-RP-C203 "Fatigue design of offshore steel structures":
   - Table 2-1  S-N curves in air.
   - Table 2-2  S-N curves in seawater with cathodic protection.
+  - Table 2-3  Free corrosion.
   - Sec. 2.4   thickness effect  S = S0 * (t/t_ref)^k, t_ref = 25 mm.
 BS 7608 uses the same N = a * S^(-m) form (different class names /
 constants); the weld-class letters used here follow DNV-RP-C203.
@@ -64,9 +65,10 @@ from typing import Sequence
 import pandas as pd
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, positive
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from . import c203_sn_tables as _c203
+from .c203_editions import DNV_RP_C203_RESULT_EDITION, c203_label, c203_sn_table
 from .sn_curves import get_sn_curve
 from .sn_library import get_library_curve
 from .damage import miner_damage, thickness_correction
@@ -203,8 +205,10 @@ def weld_fatigue_quickcheck(
                 "cycles": [b.cycles for b in histogram],
             }
         )
-    hist["stress_range"] = hist["stress_range"].astype(float)
-    hist["cycles"] = hist["cycles"].astype(float)
+    for name in ("stress_range", "cycles"):
+        # YAML can supply scientific notation such as 1.0e5 as text.
+        values = [float(v) if isinstance(v, str) else v for v in hist[name]]
+        hist[name] = finite_values(name, values)
     if (hist["stress_range"] <= 0).any():
         raise ValueError("all stress ranges must be > 0 MPa")
     if (hist["cycles"] < 0).any():
@@ -319,7 +323,7 @@ def run_from_config(config: dict) -> WeldFatigueResult:
     for i, row in enumerate(cfg["histogram"]):
         refuse_unknown_keys(f"weld_fatigue.histogram[{i}]", row, BIN_KEYS)
     bins = [
-        StressBin(float(row["stress_range"]), float(row["cycles"]))
+        StressBin(row["stress_range"], row["cycles"])
         for row in cfg["histogram"]
     ]
     return weld_fatigue_quickcheck(
@@ -396,8 +400,7 @@ def result_to_html(result: WeldFatigueResult) -> str:
 {rows}
 <h2>Notes</h2><ul>{notes}</ul>
 <p style="color:#57606a;font-size:.85rem">
- S-N class parameters: DNV-RP-C203 Table 2-1 (air) / Table 2-2
- (seawater with cathodic protection). N = a·S<sup>-m</sup>.</p>
+ S-N class parameters: {c203_label(DNV_RP_C203_RESULT_EDITION)} {c203_sn_table(result.environment, DNV_RP_C203_RESULT_EDITION)}. N = a·S<sup>-m</sup>.</p>
 </body></html>"""
 
 

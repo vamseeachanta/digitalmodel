@@ -153,6 +153,9 @@ class SoftClay:
         _number(self.effective_unit_weight_kn_m3, "effective_unit_weight_kn_m3")
         _number(self.eps50, "eps50", positive=True)
         _number(self.j, "j", positive=True)
+        # OpenPile 1.0.3, matlock_1970.
+        if not 0.25 <= self.j <= 0.50:
+            raise ValueError("Matlock j must be in [0.25, 0.50]")
 
 
 @dataclass(frozen=True)
