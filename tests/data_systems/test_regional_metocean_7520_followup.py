@@ -54,6 +54,14 @@ def test_site_depth_range_is_the_deployment_metadata(catalogue):
     assert "200-208 m" in catalogue.regions[REGION]["label"]
 
 
+def test_region_name_keeps_the_published_200_m_mooring_title(catalogue):
+    # FV01 global attribute title of PIL200-1202, 1208 and 1301 (AODN THREDDS .das,
+    # read 2026-12-27): "IMOS Pilbara Transect - 200m Mooring. Deployed ...".
+    name = catalogue.regions[REGION]["transcribed_region"]
+    assert "Pilbara 200 m mooring" in name
+    assert "deployment depths 200 to 208 m" in name
+    assert "not a published depth" not in name
+
 def test_cases_carry_the_assumed_depth_basis(catalogue):
     (case,) = current_profile_cases(REGION, statistics=["p90_m_s"], directions_deg=[90],
                                     catalogue=catalogue)

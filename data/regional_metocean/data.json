@@ -188,7 +188,7 @@
     {
       "id": "nw_australia_pilbara_pil200",
       "label": "North West Australia, Pilbara shelf, IMOS mooring PIL200 (19.436S 115.915E, 200-208 m water depth)",
-      "transcribed_region": "IMOS ANMN site PIL200 (Pilbara mooring; the site code is not a published depth), North West Shelf, Western Australia",
+      "transcribed_region": "IMOS ANMN site PIL200 (Pilbara 200 m mooring, as titled in FV01 files of deployments PIL200-1202, 1208 and 1301; deployment depths 200 to 208 m), North West Shelf, Western Australia",
       "bounds": {"west_lon_deg": 115.9153, "east_lon_deg": 115.9153, "north_of_lat_deg": -19.4355, "south_of_lat_deg": -19.4355},
       "basis": "measured current speed statistics by depth bin from moored ADCPs (single site, not a regional extreme)",
       "citation_id": "imos_anmn_pil200_velocity_hourly",
