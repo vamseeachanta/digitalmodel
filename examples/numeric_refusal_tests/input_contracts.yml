@@ -1,5 +1,6 @@
 # Synthetic examples from test_tool_passage_check_7102 and
 # test_critical_power_capacity_8057. Only the named fields are varied.
+# Needs main with tool_passage_check (PR 9105) and the n_plus_k checks (PR 8646).
 contracts:
   - callable: digitalmodel.drilling_riser.tool_passage.tool_passage_check
     kwargs: {riser_id_mm: 480.0, tool_od_mm: 450.0, required_clearance_mm: 12.7}

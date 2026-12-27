@@ -1,1 +1,1 @@
-- Generate parameterized pytest cases from numeric input contracts, including optional arguments and declared boundaries.
+- Generate parameterized pytest cases from numeric input contracts, including optional arguments and declared boundaries. Boundaries keep their numeric type (4 and 4.0 are separate cases), and non-decimal YAML numbers such as 12:30 or 01350 are refused.

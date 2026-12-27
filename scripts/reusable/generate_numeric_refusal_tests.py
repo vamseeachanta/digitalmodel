@@ -8,6 +8,9 @@ applies to NaN, both infinities and both booleans unless boolean_raises is set.
 List valid boundaries (including null if allowed) in accept. Map exception
 names to additional forbidden values in reject. optional tests omission of a
 keyword separately from explicit null. No other limits are inferred.
+Cases compare values by type and text, so 4 and 4.0 are separate cases. Plain
+YAML numbers must be decimal: sexagesimal (12:30), octal (01350), hex,
+underscores and yes/no/on/off are refused, never converted.
 """
 
 import argparse
@@ -65,6 +68,40 @@ class Loader(yaml.SafeLoader):
         if len(mapping) != len(node.value):
             raise ValueError(f"duplicate key in mapping at {node.start_mark}")
         return mapping
+
+
+# YAML 1.1 reads 12:30:00 as 45000, 01350 as 744, 1_0 as 10 and on as True.
+# Accept only plain decimal numbers and true/false; refuse the rest by name.
+PLAIN = {
+    "int": r"[-+]?(?:0|[1-9][0-9]*)",
+    "float": r"[-+]?(?:(?:0|[1-9][0-9]*)?\.[0-9]*(?:[eE][-+]?[0-9]+)?|\.(?:inf|Inf|INF))"
+    r"|\.(?:nan|NaN|NAN)",
+    "bool": r"true|True|TRUE|false|False|FALSE",
+}
+
+
+def _plain(kind, pattern):
+    tag = f"tag:yaml.org,2002:{kind}"
+    base = yaml.SafeLoader.yaml_constructors[tag]
+
+    def construct(loader, node):
+        if not re.fullmatch(pattern, node.value):
+            raise ValueError(
+                f"ambiguous {kind} {node.value!r} at {node.start_mark}: "
+                "write a plain decimal number, true/false, or quote the text"
+            )
+        return base(loader, node)
+
+    Loader.add_constructor(tag, construct)
+
+
+for _kind, _pattern in PLAIN.items():
+    _plain(_kind, _pattern)
+
+
+def same(value):
+    """Key that keeps 4 and 4.0 (and 0.0 and -0.0) apart, unlike ==."""
+    return type(value), repr(value)
 
 
 def signature(target):
@@ -183,17 +220,18 @@ def cases(contract, example):
                 **{k: v for k, v in contract.kwargs.items() if k != keys[1]},
             )
             yield keys, "OMIT", None, f"{path}-omitted"
+        seen = {same(original)}
         for value in rule.accept:
-            if value != original:
+            if same(value) not in seen:
+                seen.add(same(value))
                 yield keys, repr(value), None, f"{path}-accept-{value!r}"
-        seen = [original, *rule.accept]
         for error, values in rule.reject.items():
             for value in values:
-                if isinstance(value, bool) or value in seen:
+                if isinstance(value, bool) or same(value) in seen:
                     raise ValueError(
                         f"conflicting or automatic value at {path}: {value!r}"
                     )
-                seen.append(value)
+                seen.add(same(value))
                 yield keys, repr(value), error, f"{path}-reject-{value!r}"
 
 

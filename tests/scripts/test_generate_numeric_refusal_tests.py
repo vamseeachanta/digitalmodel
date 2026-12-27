@@ -99,8 +99,8 @@ contracts:
         ("tool_passage_check\n", "missing_function\n", "missing_function"),
         ("required_clearance_mm: 12.7", "other: 12.7", "required_clearance_mm"),
         ("accept: [0.0, 15.0]", "optional: true", "required_clearance_mm"),
-        ("accept: [0.0, 15.0]", "accept: [-1]", "conflicting"),
-        ('["12.7", null]', "[-1]", "conflicting"),
+        ("accept: [0.0, 15.0]", "accept: [-1.0]", "conflicting"),
+        ('["12.7", null]', "[-1.0]", "conflicting"),
         ("raises: ValueError", "raises: Exception", "raises"),
         (
             "raises: ValueError",
@@ -108,6 +108,15 @@ contracts:
             "duplicate",
         ),
         ("raises: ValueError", "raises: !!python/name:os.system", "constructor"),
+        # YAML 1.1 would pass these as 45000, 750, 744, 1350, 1350 and 1.0 kW.
+        ("design_it_load_kw: 1350.0", "design_it_load_kw: 12:30:00", "ambiguous"),
+        ("design_it_load_kw: 1350.0", "design_it_load_kw: 12:30", "ambiguous"),
+        ("design_it_load_kw: 1350.0", "design_it_load_kw: 01350", "ambiguous"),
+        ("design_it_load_kw: 1350.0", "design_it_load_kw: 1_350", "ambiguous"),
+        ("design_it_load_kw: 1350.0", "design_it_load_kw: 0x546", "ambiguous"),
+        ("accept: [1]", "accept: [1:00]", "ambiguous"),
+        ("n_plus_k: 1", "n_plus_k: !!int 0o1", "ambiguous"),
+        ("topology: N+1", "topology: on", "ambiguous"),
     ],
 )
 def test_bad_contract_fails_before_writing(tmp_path, old, new, message):
@@ -131,3 +140,53 @@ def test_missing_input_and_unrelated_output(tmp_path):
     assert result.returncode != 0
     assert "overwrite" in result.stderr
     assert output.read_text(encoding="utf-8") == "# handwritten\n"
+
+
+def test_float_boundary_equal_to_integer_example_is_tested(tmp_path, monkeypatch):
+    """4.0 == 4, but a whole-number argument may refuse 4.0; both are cases."""
+    monkeypatch.setattr(generator, "ROOT", tmp_path)
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "whole.py").write_text(
+        """
+import math
+
+def count(n, offset):
+    if type(n) is not int or n < 0:
+        raise ValueError
+    if not math.isfinite(offset) or isinstance(offset, bool):
+        raise ValueError
+    return math.copysign(1.0, offset)
+""",
+        encoding="utf-8",
+    )
+    code = generator.generate("""
+contracts:
+  - callable: whole.count
+    args: [4, 0.0]
+    fields:
+      args[0]: {raises: ValueError, accept: [4.0, 4, 0]}
+      args[1]: {raises: ValueError, accept: [-0.0]}
+""")
+    assert "id='args[0]-accept-4.0'" in code
+    assert "id='args[0]-accept-4'" not in code
+    assert "id='args[1]-accept--0.0'" in code
+    # A float rejection beside an integer example is a distinct value, not a conflict.
+    generator.generate("""
+contracts:
+  - callable: whole.count
+    args: [4, 0.0]
+    fields:
+      args[0]: {raises: ValueError, reject: {ValueError: [4.0, 2.5]}}
+""")
+    (src / "test_whole.py").write_text(code, encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:randomly", "test_whole.py"],
+        cwd=src,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "1 failed, 13 passed" in result.stdout
+    assert "args[0]-accept-4.0" in result.stdout
