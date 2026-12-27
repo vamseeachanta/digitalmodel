@@ -1,0 +1,1 @@
+- Fatigue load scaling compares signed bearings on a circle, converts N and MN to kN and rejects invalid factors and histories. The output retains small ranges and case identifiers. Rainflow counting rejects invalid gates and samples. Grouped runs retain failed tasks across all groups.
