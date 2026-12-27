@@ -177,7 +177,8 @@ def test_numpy_and_nan_masses(tmp_path):
     [
         ("LDOPT +Y", "vertical axis"),
         ("GRUP LEG W24X55 120.00 3.500 20.00 8.00", "named section"),
-        ("MEMBER2 101 201 LEG", "local axes"),
+        # Flag-2 local offsets are read (#6154); a roll angle on them is not.
+        ("MEMBER2 101 201 LEG".ljust(35) + "  30.0", "roll angle"),
         ("LOAD    201       0.000  0.000-500.00                       LOCL JOIN   TOPS", "GLOB only"),
     ],
 )
