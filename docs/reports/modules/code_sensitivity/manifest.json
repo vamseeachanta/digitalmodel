@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "2f25c092d439bf11eb60abf066179eadc1dfeda5196728c1be9086e889d35440",
     "changes.json": "7e45a7c4f3a6a21b1e41096325a20bce9ab0f646285b944dcec3c86283b4ff69",
-    "index.html": "01aac48ccb2583419fd7cac873a29c673610cf9e70b5403b08bec13a0068dfde",
+    "index.html": "b9e16aa2382c01d81bb2e1e23b567234fe68ab2269cde8a59643a85c11075096",
     "results.json": "466fcbfbbd65bbf637c40f0d878f0d4bebbaa83e254cbfe5952ad578d0ee7f04"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -24,7 +24,7 @@
     "src/digitalmodel/corrosion_allowance/allowance.py": "861a72cf8cf353a33f16f571ca17d38e94ee5b6f1c7b485401dfd0f214d06218",
     "src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml": "a6611200d2b4afaf698909a1b6279316feeb76ce4b7d360b2261ea284f4fa70f",
     "src/digitalmodel/hydrodynamics/berthing_energy.py": "3024de009745704c59ef8ff22c1ecfecbf2d8284e6f1d1b1f5fdd11671fed8d3",
-    "src/digitalmodel/hydrodynamics/fender_design.py": "07934725d67fcf4337e26be5edd1e8dab23cc08c991cbc0fc1f491abb5a56c89",
+    "src/digitalmodel/hydrodynamics/fender_design.py": "bb1ff9742dd46429ee9cb27ee1309006f14f65e69776782eaec321c6a6b4ba51",
     "src/digitalmodel/lifting_lug/code_checks.py": "759d7bc9965af9a9841198589d4523b49f8280f8d75d6d6a654157fcfe9e70fb",
     "src/digitalmodel/structural/jacket_topside/member_checks.py": "ed998e6e98ef180176285d86abcb1f63e189e58a09a66cf3f0462d32bc1fb907",
     "src/digitalmodel/structural/structural_analysis/buckling.py": "b429109ed11db6e258c70cf896bff7ed5a81b01aa91d2b754a71a7ec81a957af",
