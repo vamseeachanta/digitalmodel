@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.solvers.orcaflex.turbine_version_gate import (
     TurbineTextFileError,
@@ -182,3 +183,62 @@ def test_named_turbine_formats_and_validator_data_route():
     # the validator passes one parsed document as ``data``
     assert turbine_version_issue("", "12.0", named)[0] == "error"
     assert turbine_version_issue("", "12.0", beam) is None
+
+
+# Review round 4, point 2: Orcina applies successive named-object edits in file order;
+# PyYAML keeps only the last duplicate key, so the gate reads the raw mapping entries.
+SEQUENTIAL_EDITS = [
+    "Turbines:\n  New: T1\n  T1:\n    BladeSections:\n      - BladeSectionLength: 5.0\n"
+    "  T1:\n    BladeCount: 3\n",
+    "Turbines: {New: T1, T1: {BladeCount: 3}}\nT1:\n  BladeSections:\n    - BladeSectionLength: 5.0\n",
+    "Turbines:\n  - Name: T1\n    BladeSections: [{BladeSectionLength: 5.0}]\n"
+    "Turbines:\n  - Name: T1\n    BladeCount: 3\n",
+    "General: {UnitsSystem: SI}\n---\nTurbines: {New: T1}\n---\nT1:\n  BladeSections: []\n",
+    "Turbines:\n  New: T1\n  T1: &blade\n    BladeSections: [{BladeSectionLength: 5.0}]\n"
+    "  T1: {BladeCount: 3}\n",
+]
+
+
+@pytest.mark.parametrize("text", SEQUENTIAL_EDITS)
+def test_sequential_named_turbine_edits_are_refused(tmp_path, text):
+    path = tmp_path / "edits.yml"
+    path.write_text(text)
+    assert turbine_version_issue(text, "12.0")[0] == "error"
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")
+
+
+def test_raw_scan_also_applies_to_the_validator_data_route():
+    text = SEQUENTIAL_EDITS[0]
+    data = yaml.safe_load(text)  # the first T1 is already gone
+    assert turbine_version_issue(text, "12.0", data)[0] == "error"
+
+
+def test_blade_sections_without_turbines_and_beam_edits_pass():
+    assert turbine_version_issue("T1:\n  BladeSections: []\nLines: []\n", "12.0") is None
+    beam = ("Turbines:\n  New: T1\n  T1: {BladeProfileSpecifiedBy: Span}\n"
+            "  T1: {BladeProfileSpecifiedBy: Span}\n")
+    assert turbine_version_issue(beam, "12.0") is None
+    assert turbine_version_issue("Turbines: []\nTurbines: ~\n", "12.0") is None
+
+
+def test_recursive_alias_does_not_hang():
+    text = "Turbines: &t\n  New: T1\n  T1: [*t]\n"
+    assert turbine_version_issue(text, "12.0")[0] == "warning"
+
+
+@pytest.mark.parametrize("target", [True, None, float("nan"), 12.0, (True, False), (12.5, 0),
+                                    (float("nan"), 0), (12, -1), "12", "", 3 + 0j, b"12.0"])
+def test_malformed_target_versions_are_refused(target):
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue(SECTIONS_TURBINE, target)
+
+
+def test_numpy_integer_target_tuple_is_accepted():
+    import numpy as np
+    assert turbine_version_issue(SECTIONS_TURBINE, (np.int32(12), np.int64(0)))[0] == "error"
+    assert turbine_version_issue(SECTIONS_TURBINE, (np.int32(11), np.int32(6))) is None
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue(SECTIONS_TURBINE, (np.timedelta64(12), 0))
+    with pytest.raises((TypeError, ValueError)):
+        turbine_version_issue(SECTIONS_TURBINE, (np.bool_(True), 0))

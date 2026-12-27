@@ -62,7 +62,9 @@ from .resource_audit import evaluate_budget
 
 DEFAULT_MAX_WORKERS = 57  # owner decision W325: 90 % of the 64 cores of the licensed host
 ANALYSES = ("statics", "dynamics")
-CASE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+# 1-128 characters; no trailing '.', which Windows strips from a path, so "LC1."
+# and "LC1" would share work/LC1 and the second run would delete the first (R4.1).
+CASE_ID = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$")
 RETRYABLE = {"licence_fault", "infra_fault"}
 MAX_POOL_RESTARTS = 3  # a worker pool that breaks more often than this ends the batch cleanly
 _make_pool = ProcessPoolExecutor  # executor factory; tests inject a thread pool
@@ -165,7 +167,8 @@ def check_cases(cases: Iterable[dict], *, qa: AdmissionContext | None = None,
     for c in cases:
         cid = c.get("case_id", "")
         if not isinstance(cid, str) or not CASE_ID.fullmatch(cid):
-            raise ValueError(f"case_id {cid!r}: letters, digits, '.', '_' and '-' only")
+            raise ValueError(f"case_id {cid!r}: letters, digits, '.', '_' and '-' only, "
+                             "not ending in '.'")
         if cid.casefold() in seen:
             raise ValueError(f"duplicate case_id {cid!r}")
         seen.add(cid.casefold())

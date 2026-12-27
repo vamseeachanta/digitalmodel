@@ -832,6 +832,19 @@ def test_case_filename_collision():
         pr.check_cases([{"case_id": cid, "analysis": "statics"} for cid in ("LC1", "lc1")])
 
 
+@pytest.mark.parametrize("cid", ["LC1.", "LC1..", "A.", "x" * 127 + "."])
+def test_case_id_trailing_period_refused(cid):
+    # Windows drops a trailing period from a path, so LC1. and LC1 share work/LC1 (R4.1).
+    with pytest.raises(ValueError, match="letters, digits"):
+        pr.check_cases([{"case_id": cid, "analysis": "statics"}])
+
+
+@pytest.mark.parametrize("cid", ["LC1", "LC1.5", "a.b_c-d", "A", "x" * 128])
+def test_case_id_interior_period_admitted_by_syntax(cid):
+    assert pr.CASE_ID.fullmatch(cid)
+    assert not pr.CASE_ID.fullmatch("x" * 129)
+
+
 def test_no_retry_over_unmoved_evidence(monkeypatch, tmp_path):
     (tmp_path / "failed").touch()
     rec = _run_test_extract(monkeypatch, tmp_path, error=OSError("transient"))

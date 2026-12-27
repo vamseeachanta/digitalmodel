@@ -20,6 +20,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate
+
 # libyaml when present: the held turbine files run to several MB.
 _SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
@@ -41,12 +43,25 @@ class TurbineTextFileError(ValueError):
 
 
 def parse_version(value: Any) -> tuple[int, int] | None:
-    """``"11.6b"``, ``"12.0.1"`` or ``(12, 0)`` -> ``(major, minor)``; else None."""
-    if value is None:
-        return None
+    """``"11.6b"``, ``"12.0.1"`` or ``(12, 0)`` -> ``(major, minor)``; else None.
+
+    Accepted: a text version (``str``) or a tuple of two or more whole,
+    nonnegative Python or NumPy integers. A tuple element that is a bool, NumPy
+    bool, timedelta, NaN, fraction, negative or complex value is refused with
+    ``TypeError``/``ValueError`` (``digitalmodel.common.validate``); text that is
+    not ``<major>.<minor>...`` and any other type give None.
+    """
     if isinstance(value, tuple) and len(value) >= 2:
-        return int(value[0]), int(value[1])
-    match = _VERSION_RE.match(str(value))
+        parts = []
+        for name, part in zip(("major", "minor"), value[:2]):
+            number = validate.non_negative(f"OrcaFlex {name} version", part)
+            if number != int(number):
+                raise ValueError(f"OrcaFlex {name} version must be a whole number, got {part!r}")
+            parts.append(int(number))
+        return parts[0], parts[1]
+    if not isinstance(value, str):
+        return None
+    match = _VERSION_RE.match(value)
     if match is None:
         return None
     return int(match.group(1)), int(match.group(2))
@@ -105,12 +120,57 @@ def _turbine_objects(section: Any) -> list[dict]:
 
 
 def _has_key(node: Any, key: str) -> bool:
-    """True when *key* names a mapping entry anywhere below *node*."""
-    if isinstance(node, dict):
-        return key in node or any(_has_key(value, key) for value in node.values())
-    if isinstance(node, list):
-        return any(_has_key(item, key) for item in node)
+    """True when *key* names a mapping entry anywhere below *node* (alias cycles safe)."""
+    seen: set[int] = set()
+    stack = [node]
+    while stack:
+        item = stack.pop()
+        if not isinstance(item, (dict, list)) or id(item) in seen:
+            continue
+        seen.add(id(item))
+        if isinstance(item, dict):
+            if key in item:
+                return True
+            stack.extend(item.values())
+        else:
+            stack.extend(item)
     return False
+
+
+def _raw_scan(text: str) -> tuple[bool, bool]:
+    """``(has_turbines, has_blade_sections)`` from the raw YAML entries of *text*.
+
+    Orcina applies repeated named-object edits (``T1:`` twice, or a top-level
+    ``T1:`` after ``Turbines: {New: T1}``) in file order, while PyYAML keeps only
+    the last duplicate key. The composed node graph keeps every entry, so this
+    looks there: a non-empty top-level ``Turbines`` entry in any document, and a
+    ``BladeSections`` key anywhere in the file. The whole file counts, with no
+    tracking of which object an edit names: ``BladeSections`` is turbine blade
+    data, so in a turbine file it marks pre-12 blades wherever it appears.
+    """
+    has_turbines = has_sections = False
+    seen: set[int] = set()
+    stack: list[Any] = []
+    for document in yaml.compose_all(text, Loader=_SAFE_LOADER):
+        if isinstance(document, yaml.MappingNode):
+            for key, value in document.value:
+                if key.value == "Turbines" and value.value not in ("", [], None) and not (
+                        isinstance(value, yaml.ScalarNode) and value.tag.endswith(":null")):
+                    has_turbines = True
+        stack.append(document)
+    while stack:
+        node = stack.pop()
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                if isinstance(key, yaml.ScalarNode) and key.value == "BladeSections":
+                    has_sections = True
+                stack.extend((key, value))
+        elif isinstance(node, yaml.SequenceNode):
+            stack.extend(node.value)
+    return has_turbines, has_sections
 
 
 def blade_data_format(data: Any) -> str | None:
@@ -148,11 +208,14 @@ def turbine_version_issue(
         raise ValueError(f"target OrcaFlex version not understood: {target_version!r}")
     if target < TURBINE_TEXT_BREAK:
         return None
+    if not isinstance(text, str):
+        raise TypeError(f"text must be str, got {type(text).__name__}")
+    raw_turbines, raw_sections = _raw_scan(text)
     if data is None:
         data = _merged_turbines(yaml.load_all(text, Loader=_SAFE_LOADER))
-    if not contains_turbines(data):
+    if not (raw_turbines or contains_turbines(data)):
         return None
-    blades = blade_data_format(data)
+    blades = "pre-12" if raw_sections else blade_data_format(data)
     if blades == "12":
         return None
     writer_text = written_by(text)
