@@ -1,4 +1,4 @@
-"""Uplift resistance of a pipe buried in sand: DNV-RP-F110 (October 2007) App. B.3.
+"""Uplift in sand, rock and clay, DNV-RP-F110 (October 2007) App. B.3 and B.4.
 
 Part of issue 7717, shaped for the Deckhand tool ``buried_pipe_cover_screen``.
 Source: DNV-RP-F110 "Global buckling of submarine pipelines", October 2007,
@@ -137,6 +137,23 @@ def sand_uplift_resistance(
     h = _positive("cover_height_m", cover_height_m, allow_zero=True)
     g = _positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
     f = _positive("uplift_factor", uplift_factor, allow_zero=True)
+    return {
+        **_vertical_slip(d, h, g, f),
+        "mobilisation_displacement_m": [MOBILISATION_FRACTION[0] * h, MOBILISATION_FRACTION[1] * h],
+        "basis": f"{F110} App. B.3.2 Eq. (B.1), App. B.3.3 Eq. (B.3)",
+    }
+
+
+#: Rock limits, DNV-RP-F110 (October 2007) App. B.3.5, under Table B-2, p. 46.
+ROCK_H_OVER_D = (2.0, 8.0)
+ROCK_PARTICLE_MM = (25.0, 75.0)
+#: Relative tolerance on the computed H/D, so a cover typed as exactly 2 D or
+#: 8 D is not refused for a one-ulp subtraction residual.
+ROCK_H_OVER_D_RTOL = 1e-9
+
+
+def _vertical_slip(d: float, h: float, g: float, f: float) -> dict:
+    """F110 App. B.3 resistance terms shared by sand and rock."""
     hc = h + d / 2.0
     weight = g * h * d + g * d * d * (0.5 - math.pi / 8.0)
     shear = f * g * hc * hc
@@ -145,8 +162,70 @@ def sand_uplift_resistance(
         "shear_term_n_per_m": shear,
         "eq_b1_n_per_m": weight + shear,
         "eq_b3_n_per_m": (1.0 + f * hc / d) * g * hc * d,
-        "mobilisation_displacement_m": [MOBILISATION_FRACTION[0] * h, MOBILISATION_FRACTION[1] * h],
-        "basis": f"{F110} App. B.3.2 Eq. (B.1), App. B.3.3 Eq. (B.3)",
+    }
+
+
+def rock_uplift(
+    *,
+    pipe_outer_diameter_m: float,
+    cover_height_m: float,
+    submerged_unit_weight_n_per_m3: float,
+    particle_size_mm: float | None = None,
+) -> dict:
+    """Screen a uniform rock fill with H measured from the crown, in SI units.
+
+    Accepted domain: D and the unit weight finite and positive, H finite and
+    non-negative, ``particle_size_mm`` None or finite and positive (checked
+    with ``digitalmodel.common.validate``). Bools, NaN, None for a required
+    input, text, complex, datetime and timedelta values are refused.
+
+    F110 App. B.3.5 (p. 46) gives rock f in [0.5, 0.8] in Table B-2 and,
+    directly under it, 2.0 <= H/OD <= 8.0 and 25 mm <= d_eqv <= 75 mm.
+    Robert and Thusyanthan (2015), Table 1, repeats the particle-size range.
+    The H/D limits are inclusive within a relative tolerance of 1e-9, so a
+    cover of exactly 2 D or 8 D survives the subtraction that forms H. A
+    grading outside 25 to 75 mm (compared exactly) gives ``not established``;
+    with no grading the 25 to 75 mm range is stated as an assumption.
+    No extrapolation, sand mobilisation distance or design factor is applied.
+    """
+    d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
+    h = _v.non_negative("cover_height_m", cover_height_m)
+    g = _v.positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
+    size = (None if particle_size_mm is None
+            else _v.positive("particle_size_mm", particle_size_mm))
+    ratio = _v.finite("H/D", h / d)
+    basis = (f"{F110} App. B.3.2 Eq. (B.1), B.3.3 Eq. (B.3), and B.3.5 Table B-2 "
+             f"with its limits (p. 46): rock f 0.5 to 0.8, "
+             f"{ROCK_H_OVER_D[0]:g} <= H/D <= {ROCK_H_OVER_D[1]:g} and particle "
+             f"sizes of {ROCK_PARTICLE_MM[0]:g} to {ROCK_PARTICLE_MM[1]:g} mm. "
+             "Particle-size range also in Robert and Thusyanthan (2015), Table 1")
+    result = {"model": "rock", "basis": basis, "h_over_d": ratio,
+              "particle_size_mm": size,
+              "particle_size_range_mm": list(ROCK_PARTICLE_MM)}
+    lo, hi = ROCK_H_OVER_D
+    if not lo * (1.0 - ROCK_H_OVER_D_RTOL) <= ratio <= hi * (1.0 + ROCK_H_OVER_D_RTOL):
+        return {**result, "status": "not established",
+                "reason": "rock uplift requires 2 <= H/D <= 8"}
+    if size is not None and not ROCK_PARTICLE_MM[0] <= size <= ROCK_PARTICLE_MM[1]:
+        return {**result, "status": "not established",
+                "reason": f"rock particle size {size!r} mm is outside the 25 to 75 mm "
+                          "range of the published rock factors"}
+    if size is None:
+        result["assumption"] = ("rock particle size assumed within 25 to 75 mm, the range "
+                                "of the published rock factors; no grading supplied")
+
+    def bound(f: float) -> dict:
+        terms = _vertical_slip(d, h, g, f)
+        if not all(math.isfinite(x) and x > 0 for x in terms.values()):
+            raise ValueError("rock uplift terms must be finite and positive")
+        return {"uplift_factor": f, **terms}
+
+    low, high = bound(0.5), bound(0.8)
+    return {
+        **result, "status": "assumed", "low": low, "high": high,
+        "max_over_min": high["eq_b1_n_per_m"] / low["eq_b1_n_per_m"],
+        "safety_factor": "none applied (F110 Sec. 8.3). Download excludes shear.",
+        "notice": "Screening result. Verify with a qualified engineer before use.",
     }
 
 

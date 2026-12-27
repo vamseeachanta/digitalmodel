@@ -10,6 +10,7 @@ import math
 import pytest
 
 from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
+from digitalmodel.geotechnical.pile_axial_cases import TENSION_SOURCE
 from digitalmodel.technical_safety.pile_fos_summary import (
     summarise_pile_fos,
     summarise_pile_tension_fos,
@@ -124,7 +125,8 @@ def _hand_shaft_kn():
 
 
 def test_pile_capacity_result_gives_shaft_friction_only_in_tension():
-    # API RP 2A-WSD 21st ed. Sec. 6.4.1: pullout capacity not above Qf (#3840, #7316).
+    # API RP 2A-WSD 21st ed., pullout clause (locator assumed): pullout capacity not
+    # above Qf (#3840, #7316, #7427 after-merge read).
     cap = alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
     assert round(_hand_shaft_kn(), 2) == 2221.44
     s = summarise_pile_tension_fos({"B1": 1000.0, "B2": 1200.0}, {"B1": cap, "B2": cap},
@@ -136,7 +138,9 @@ def test_pile_capacity_result_gives_shaft_friction_only_in_tension():
     # B2: 2221.44 / 1200 = 1.851 < 2.0; with the 2574.87 kN total it would read 2.146.
     assert s.governing_id == "B2" and s.status == "below_required"
     assert s.governing_fos == pytest.approx(_hand_shaft_kn() / 1200.0, rel=1e-12)
-    assert "no end bearing" in row.capacity_basis and "6.4.1" in row.capacity_basis
+    assert "no end bearing" in row.capacity_basis and TENSION_SOURCE in row.capacity_basis
+    assert "6.4.1" not in row.capacity_basis
+    assert any("pullout clause locator" in g and "assumed" in g for g in row.not_established)
     assert any("pile weight" in g for g in row.not_established)
     assert any("not established" in g for g in row.not_established)
 
@@ -171,7 +175,8 @@ def test_pile_axial_cases_tension_result_is_accepted():
     assert s.rows[0].capacity_kn == pytest.approx(res["skin_friction_kn"], rel=1e-12)
     assert s.rows[0].fos == pytest.approx(res["skin_friction_kn"] / 500.0, rel=1e-12)
     assert s.rows[0].not_established == tuple(res["not_established"])
-    assert "6.4.1" in s.rows[0].capacity_basis
+    assert TENSION_SOURCE in s.rows[0].capacity_basis
+    assert "6.4.1" not in s.rows[0].capacity_basis
 
 
 def test_pile_axial_cases_compression_result_is_refused_for_tension():
