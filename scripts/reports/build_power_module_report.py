@@ -7,7 +7,8 @@ microgrid/bess_controller (revisions D and E); revision G adds the droop
 no-load setting (F7); revision H completes F7 with isochronous saturation;
 revision I reviews protection/fault_current against a published example;
 revision J fixes F14 (the rating check uses within_limit); revision K
-completes F10 with PV reactive limits in the load flow."""
+completes F10 with PV reactive limits in the load flow; revision L reviews
+microgrid/island_detector and fixes F15 and F16."""
 
 import argparse
 import ast
@@ -23,6 +24,7 @@ MODULE = "microgrid/droop_control"
 MODULE_C = "analysis/load_flow"
 MODULE_D = "microgrid/bess_controller"
 MODULE_I = "protection/fault_current"
+MODULE_L = "microgrid/island_detector"
 FAULT_SOURCE = "https://iaeimagazine.org/magazine/topics/short-circuit-calculations"
 OUT = "docs/reports/modules/power"
 CHANGES = [{
@@ -142,6 +144,18 @@ CHANGES = [{
         "add q_gen_pu and q_limit, and the result lists the held buses. Without "
         "limits every earlier result is unchanged."
     ),
+}, {
+    "revision": "L", "date": "2026-12-27",
+    "change": (
+        "Adds microgrid/island_detector: public API inventory, a four-sample "
+        "least-squares ROCOF of -0.95 Hz/s and a 350 to 10 degree vector shift of "
+        "20 degrees by hand. compute_rocof counted every timestamp but zip paired "
+        "only as many as the shorter list, so unequal lists gave a wrong slope "
+        "(F15: three times against two frequencies). A NaN frequency or angle "
+        "gave a NaN ROCOF or shift, which never reaches a threshold, and equal "
+        "timestamps returned 0 Hz/s, so a bad record read as no trip (F16). "
+        "Each is now refused with ValueError. Valid inputs give the same results."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -149,6 +163,9 @@ SOURCES = [
     f"{PACKAGE}/{MODULE_D}.py",
     f"{PACKAGE}/{MODULE_I}.py",
     "tests/power/protection/test_fault_current_8056.py",
+    f"{PACKAGE}/{MODULE_L}.py",
+    "tests/power/microgrid/test_island_detector.py",
+    "tests/power/microgrid/test_island_inputs_7106.py",
     "scripts/reports/build_power_module_report.py",
     "tests/reporting/test_power_module_report.py",
     "tests/power/microgrid/test_droop_control.py",
@@ -195,6 +212,16 @@ INVENTORY_I = {
     "fault_current_point_to_point": ("Rating [kVA], %Z, secondary voltage [V]; optional source pair, %R and %X pair, equipment rating [A].", "FaultCurrentResult at the secondary bus; ValueError on half a pair or invalid numbers."),
     "as_dict": ("FaultCurrentResult.", "JSON-serialisable dict for a Deckhand tool port."),
 }
+INVENTORY_L = {
+    "DetectionResult": ("-", "Trip flag, ROCOF [Hz/s], vector shift [deg] and the trip flag of each method."),
+    "IslandDetector": (
+        "ROCOF threshold [Hz/s], positive; vector shift threshold [deg] in (0, 180].",
+        "Detector; compute_rocof (least-squares slope [Hz/s]), compute_vector_shift (smaller angle "
+        "[deg], 0 to 180) and detect (trip at or above either threshold). ValueError on invalid numbers."),
+}
+# [H] synthetic samples, chosen for clean hand arithmetic; not a measured record.
+ISLAND = {"timestamps_s": [0.0, 0.1, 0.2, 0.3], "frequencies_hz": [60.0, 59.9, 59.85, 59.7],
+          "angle_prev_deg": 350.0, "angle_curr_deg": 10.0}
 # [P] IAEI Magazine, July/August 2018 worked example; the rating is [H].
 FAULT = {"transformer_kva": 1500.0, "transformer_percent_z": 5.75, "secondary_volts_ll": 480.0,
          "primary_volts_ll": 13200.0, "primary_short_circuit_a": 6740.0}
@@ -281,6 +308,7 @@ def calculate():
         "load_flow": calculate_load_flow(),
         "fault": calculate_fault(),
         "bess": calculate_bess(),
+        "island": calculate_island(),
     }
 
 
@@ -291,6 +319,34 @@ def refused(make):
     except ValueError as exc:
         return f"ValueError: {exc}"
     return "accepted"
+
+
+def stem(make):
+    """A refusal without the echoed value, whose repr depends on the NumPy version."""
+    return refused(make).split(", got")[0]
+
+
+def calculate_island():
+    """Revision L: ROCOF and vector shift by hand, the default trip, and F15 and F16."""
+    from digitalmodel.power.microgrid.island_detector import IslandDetector
+
+    i = ISLAND
+    det = IslandDetector()
+    result = det.detect(i["timestamps_s"], i["frequencies_hz"], i["angle_prev_deg"], i["angle_curr_deg"])
+    nan = float("nan")
+    return {
+        "inputs": i,
+        "thresholds": {"rocof_hz_per_s": det.rocof_threshold, "vector_shift_deg": det.vector_shift_threshold},
+        "rocof_hz_per_s": result.rocof_value,
+        "vector_shift_deg": result.vector_shift_value,
+        "rocof_tripped": result.rocof_tripped,
+        "vector_shift_tripped": result.vector_shift_tripped,
+        "tripped": result.tripped,
+        "f15_unequal_lengths": stem(lambda: det.compute_rocof([0.0, 0.5, 1.0], [60.0, 59.0])),
+        "f16_nan_frequency": stem(lambda: det.compute_rocof([0.0, 0.5, 1.0], [60.0, nan, 58.0])),
+        "f16_equal_times": stem(lambda: det.compute_rocof([1.0, 1.0, 1.0], [60.0, 59.0, 58.0])),
+        "f16_nan_angle": stem(lambda: det.detect([0.0, 1.0], [60.0, 60.0], nan, 0.0)),
+    }
 
 
 def calculate_bess():
@@ -450,6 +506,7 @@ def render(data):
     lf_rows = "".join(lf_row(c) for c in lfd["cases"])
     bd = data["bess"]
     bw = bd["worked"]
+    il = data["island"]
     bess_rows = "".join(
         f"<tr><td>{r['soc']:.2f}</td><td>{r['max_discharge_kw']:.3f}</td>"
         f"<td>{r['max_discharge_island_kw']:.3f}</td><td>{r['max_charge_kw']:.3f}</td></tr>"
@@ -505,6 +562,9 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_I}</code> (revision I) puts the transformer and the utility source in series on the transformer base: I<sub>FL</sub> = 1000 kVA / (√3 V<sub>LL</sub>), %Z<sub>source</sub> = 100 kVA / kVA<sub>SC</sub> with kVA<sub>SC</sub> = √3 V<sub>LL,primary</sub> I<sub>SC,primary</sub> / 1000, and I<sub>SC</sub> = 100 I<sub>FL</sub> / (%Z + %Z<sub>source</sub>), or 100 I<sub>FL</sub> / %Z on an infinite bus [S, P]. The margin is the caller's equipment rating less I<sub>SC</sub>. X/R, conductor runs, motor contribution and asymmetrical current are not established by the module [S]. Inputs: the published 1500 kVA, 5.75 %, 480 V transformer on a 13.2 kV source of 6740 A [P], and an assumed 30,000 A rating [H].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_I, INVENTORY_I)}</tbody></table>
 <p class="caption">Table 5a. Module-level public names of <code>{MODULE_I}</code>.</p>
+<p><code>{MODULE_L}</code> (revision L) fits f(t) = a + b t to the samples by least squares and reports ROCOF = b = (n &Sigma;tf − &Sigma;t &Sigma;f) / (n &Sigma;t² − (&Sigma;t)²). The vector shift is the smaller angle between two voltage phasor angles, (&theta;<sub>2</sub> − &theta;<sub>1</sub>) mod 360 folded into 0 to 180°. A trip occurs when |ROCOF| or the shift is at or above its threshold. The defaults, 1.0 Hz/s and 10°, are assumed values; a basis in IEEE 1547.4-2011 §6.4 is not established [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_L, INVENTORY_L)}</tbody></table>
+<p class="caption">Table 5b. Module-level public names of <code>{MODULE_L}</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Curve: generator A at 59 Hz gives 1000 &times; 1 / (60 &times; 0.04) = {w['curve_a_kw']:.3f} kW. AVR: 600 &times; (480 - 470.4) / (480 &times; 0.04) = 600 &times; 9.6 / 19.2 = {w['reactive_kvar']:.3f} kVAR [H].</p>
 <p>Sharing: below saturation &Sigma;P = &Delta;f / f<sub>nom</sub> &times; (1000 / 0.04 + 500 / 0.05) = 35,000 &Delta;f / 60. For 900 kW: &Delta;f = 900 &times; 60 / 35,000 = 1.542857 Hz, f = 58.457143 Hz, P<sub>A</sub> = 25,000 &times; 1.542857 / 60 = 642.857 kW and P<sub>B</sub> = 257.143 kW. The API gives {d['frequency_hz']:.6f} Hz, {pa:.3f} kW and {pb:.3f} kW [H, S]. A reaches its rating at &Delta;f = 2.4 Hz, where the load is 1400 kW. Above that, B alone takes the increment, and the full 1500 kW is reached at 57.0 Hz. At 1450 kW, B carries 450 kW and the frequency is 60 &minus; 3 &times; 450 / 500 = 57.3 Hz.</p>
@@ -512,6 +572,7 @@ nav a {{ margin-right: 1em; }}
 <p>Load flow: with r = 0, the received power at bus 2 is P = V<sub>2</sub> sin &delta; / x and the received reactive power is Q<sub>2</sub> = (V<sub>2</sub> cos &delta; − V<sub>2</sub>²) / x, with &delta; the angle of bus 1 over bus 2 and V<sub>1</sub> = 1. Unity power factor sets Q<sub>2</sub> = 0, so V<sub>2</sub> = cos &delta; and P = sin 2&delta; / (2x) = 5 sin 2&delta;. Hence &delta; = 0.5 asin(P / 5), and with C = cos 2&delta; = (1 − (P/5)²)<sup>0.5</sup>, V<sub>2</sub> = ((1 + C) / 2)<sup>0.5</sup>. The slack supplies Q<sub>1</sub> = (1 − V<sub>2</sub> cos &delta;) / x = 10 sin² &delta; = 5 (1 − C), which is also the series loss |I|² x [H]. At P = 3 pu, C = 0.8, V<sub>2</sub> = 0.9<sup>0.5</sup> = 0.948683 pu and Q<sub>1</sub> = 1 pu; at P = 4 pu, C = 0.6, V<sub>2</sub> = 0.8<sup>0.5</sup> = 0.894427 pu and Q<sub>1</sub> = 2 pu. The transfer limit is 1 / (2x) = 5 pu at &delta; = 45°. Below it a second, low-voltage root exists (for 3 pu, C = −0.8 and V<sub>2</sub> = 0.1<sup>0.5</sup> = 0.316228 pu); the flat start reaches the high-voltage root. At 5.5 pu no real solution exists [H].</p>
 <p>Battery: at 0.12 SOC the discharge margin is 0.02, so the limit is 50 &times; 0.02 / 0.05 = 20 kW; in island mode the floor is 0.30, so 0.32 SOC also gives 20 kW. At 0.87 SOC the charge margin is 0.03, so the limit is 30 kW and an 80 kW charge request becomes {bw['charge_request_kw']:.3f} kW. From 0.50 SOC an 80 kW request is clamped to 50 kW; 50 kW for 0.5 h is 25 kWh, or 0.25 of 100 kWh, so SOC falls to 0.25 [H].</p>
 <p>[H17] Fault current (revision I): I<sub>FL</sub> = 1,500,000 / (√3 × 480) = {fs['full_load_current_a']:.3f} A. kVA<sub>SC</sub> = √3 × 13,200 × 6740 / 1000 = {fs['short_circuit_kva']:,.1f} kVA, so %Z<sub>source</sub> = 100 × 1500 / {fs['short_circuit_kva']:,.1f} = {fs['source_percent_impedance']:.5f} %. The total is {fs['total_percent_impedance']:.5f} %, and I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / {fs['total_percent_impedance']:.5f} = {fs['fault_current_a']:,.1f} A. The article prints 26,845 A because it carries 0.97 % and 1,804 A; the difference is 0.04 %. On an infinite bus I<sub>SC</sub> = 100 × {fs['full_load_current_a']:.3f} / 5.75 = {fi['fault_current_a']:,.1f} A against 31,374 A printed. A 30,000 A rating leaves {fs['rating_margin_a']:,.1f} A.</p>
+<p>[H18] Island detection (revision L): for t = 0, 0.1, 0.2, 0.3 s and f = 60.00, 59.90, 59.85, 59.70 Hz, the means are 0.15 s and 59.8625 Hz. The deviations give S<sub>tt</sub> = 0.15² + 0.05² + 0.05² + 0.15² = 0.05 s² and S<sub>tf</sub> = −0.15 × 0.1375 − 0.05 × 0.0375 + 0.05 × (−0.0125) + 0.15 × (−0.1625) = −0.0475 Hz s, so ROCOF = −0.0475 / 0.05 = −0.95 Hz/s; the module gives {il['rocof_hz_per_s']:.6f} Hz/s. |−0.95| is below the 1.0 Hz/s default, so ROCOF does not trip. From 350° to 10°: (10 − 350) mod 360 = 20°, at or above the 10° default, so the vector shift trips; the module gives {il['vector_shift_deg']:.3f}° [H, S].</p>
 <h2 id="s6">6. Checks</h2>
 <p>For revision G, <code>tests/power/microgrid/test_droop_no_load_7106.py</code> checks the no-load setting against the hand cases of F7 and its input limits.</p>
 <p>For revision H, <code>tests/power/microgrid/test_droop_iso_saturation_7106.py</code> checks isochronous saturation by hand: 500 kW isochronous with a 1000 kW, 5 % droop unit at 1200 kW gives 700 kW on the droop unit at 60 − 3 × 0.7 = 57.9 Hz, and 59.4 Hz with the droop unit set to 61.5 Hz; at 1800 kW, 300 kW is unserved with both units at rating. An isochronous-only group and a load within the isochronous rating keep their earlier results.</p>
@@ -519,6 +580,7 @@ nav a {{ margin-right: 1em; }}
 <p>For revision C, <code>tests/power/analysis/test_load_flow.py</code> and <code>test_reference_cases.py</code> cover Y, the tap convention and a solved three-bus case. <code>tests/power/analysis/test_load_flow_inputs_7106.py</code> covers F8 and F9, and <code>test_load_flow_q_limits_7106.py</code> covers the PV reactive limits of revision K against the hand cases at q<sub>max</sub> and q<sub>min</sub>. The report test checks each converged two-bus case against the closed form to 1e-5 (the solver stops at a 1e-6 pu mismatch), the zero active loss, and that 5.5 pu does not converge [T].</p>
 <p>For revision D, <code>tests/power/microgrid/test_bess_controller.py</code> covers the derating, clamping and SOC update, and <code>test_bess_inputs_7106.py</code> covers F11 to F13. The report test checks every row of Table 8 against the hand limits to 1e-9 kW, the worked step and the F13 case [T].</p>
 <p>For revision I, <code>tests/power/protection/test_fault_current_8056.py</code> checks the published example (1,804 A, 154,097 kVA, 0.97 %, 26,845 A and 31,374 A to the article's rounding), the X/R reporting, the rating margin and the refusals. The report test repeats H17 to a relative 1e-12 [T, P].</p>
+<p>For revision L, <code>tests/power/microgrid/test_island_detector.py</code> covers the ROCOF slope, the vector shift wrap and the trip logic at and above the thresholds. <code>test_island_inputs_7106.py</code> checks H18 to a relative 1e-9 and the refusals of F15 and F16. The report test repeats H18 [T].</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Load [kW]</th><th>Frequency [Hz]</th><th>A [kW]</th><th>B [kW]</th><th>Unserved [kW]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 6. Load sweep, generators A and B in droop, 60 Hz nominal.</p>
@@ -528,6 +590,11 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 8. Battery power limits against SOC: 100 kWh, 50 kW, SOC 0.10 to 0.90 [H, S].</p>
 <table><thead><tr><th>Fault quantity</th><th>Module</th><th>Hand form and published value</th></tr></thead><tbody>{fault_rows}</tbody></table>
 <p class="caption">Table 9. Three-phase bolted fault current at the 480 V bus of the IAEI example [H17, S, P]. X/R is not established because no %R and %X split is given.</p>
+<table><thead><tr><th>Quantity</th><th>Module</th><th>Hand value</th><th>Default threshold</th><th>Trip</th></tr></thead><tbody>
+<tr><td>ROCOF [Hz/s]</td><td>{il['rocof_hz_per_s']:.6f}</td><td>−0.950000 [H18]</td><td>{il['thresholds']['rocof_hz_per_s']:.1f}</td><td>{'yes' if il['rocof_tripped'] else 'no'}</td></tr>
+<tr><td>Vector shift [deg]</td><td>{il['vector_shift_deg']:.3f}</td><td>20.000 [H18]</td><td>{il['thresholds']['vector_shift_deg']:.1f}</td><td>{'yes' if il['vector_shift_tripped'] else 'no'}</td></tr>
+</tbody></table>
+<p class="caption">Table 10. Island detection on the synthetic samples of H18; the detector trips: {'yes' if il['tripped'] else 'no'} [H, S].</p>
 <p>Frequency falls linearly at 60 / 35,000 Hz per kW until A saturates at 1400 kW. From there it falls faster, at 0.006 Hz per kW, because only B responds. At 1500 kW and above the frequency is not unique: every frequency at or below 57.0 Hz gives 1500 kW. The solver reports one point in that range, and the load above 1500 kW is unserved. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -545,7 +612,9 @@ nav a {{ margin-right: 1em; }}
 <li><b>F12, fixed.</b> A NaN request failed <code>requested_kw &gt;= 0</code>, took the charge branch and returned a NaN setpoint. In <code>update_soc</code> a NaN power or time step set SOC to soc_max, because min(0.9, NaN) is 0.9, and a negative time step ran the battery backwards. These are now refused (<code>{esc(bd['f12_nan_request'])}</code>; <code>{esc(bd['f12_negative_dt'])}</code>) [S, T].</li>
 <li><b>F13, fixed in revision E.</b> <code>update_soc</code> clamped SOC to its limits and returned nothing. 50 kW for 2 h from 0.50 SOC asks {bw['f13_energy_asked_kwh']:.0f} kWh, but only {bw['f13_energy_available_kwh']:.0f} kWh lie above soc_min; SOC ends at {bw['f13_soc_after']:.2f}, and the shortfall was not reported. <code>update_soc</code> now returns the energy actually delivered, {bw['f13_energy_delivered_kwh']:.3f} kWh here (positive = discharge), so the caller can compare it with the energy asked [S, T].</li>
 <li><b>F14, fixed in revision J.</b> <code>fault_current_point_to_point</code> set <code>rating_satisfied</code> from <code>margin &gt;= 0</code>, so a rating one floating-point step below the computed current read as failing. The check now uses <code>common.limits.within_limit</code>, which judges equality to a relative 1e-9 as other checks in the repository do; a rating 1e-6 relative below the current still fails, and the reported margin is unchanged [S, T].</li>
-<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>commissioning</code>, <code>datacenter</code>, the rest of <code>microgrid</code>, <code>protection</code> other than <code>fault_current</code>, and <code>protocols</code>. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
+<li><b>F15, fixed in revision L.</b> <code>compute_rocof</code> took n from the timestamps but summed over <code>zip</code>, which stops at the shorter list. Three times against two frequencies therefore gave a slope from mismatched sums instead of an error. Unequal lists are now refused (<code>{esc(il['f15_unequal_lengths'])}</code>) [S, T].</li>
+<li><b>F16, fixed in revision L.</b> A NaN frequency gave a NaN ROCOF, and a NaN angle a NaN shift; <code>abs(NaN) &gt;= threshold</code> is false, so a bad record read as no trip. Timestamps that were all equal returned 0 Hz/s, which also reads as a steady grid. Each is now refused (<code>{esc(il['f16_nan_frequency'])}</code>; <code>{esc(il['f16_equal_times'])}</code>; <code>{esc(il['f16_nan_angle'])}</code>) [S, T].</li>
+<li>NOT_EVALUATED: dynamics (inertia, governor time constants), reactive-power sharing between parallel machines, frequency limits of any grid code, phase-shifting transformers in the load flow, and the sub-packages <code>commissioning</code>, <code>datacenter</code>, <code>microgrid_ems</code> and the rest of <code>microgrid</code>, <code>protection</code> other than <code>fault_current</code>, and <code>protocols</code>. For <code>fault_current</code>: X/R, conductor runs, motor contribution and the transformer impedance tolerance, which the module states are not established.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>For the load flow, PV reactive limits should be applied (F10). The other sub-packages should each receive a report revision. A frequency study for a real island should use the governor settings from the generator data sheets.</p>
@@ -609,6 +678,12 @@ infinite bus. No code change; F14 (the rating check does not use
 Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
 rating equal to the computed fault current within 1e-9 relative is satisfied.
 The reported margin is unchanged.
+
+Revision L reviews `{MODULE_L}`: a four-sample least-squares ROCOF of
+-0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees are worked by
+hand. It fixes F15 (ROCOF from time and frequency lists of unequal length) and
+F16 (a NaN sample or angle, or equal timestamps, read as no trip); both are
+now refused with ValueError.
 
 Rebuild from the repository root:
 

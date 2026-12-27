@@ -164,6 +164,37 @@
       0.4
     ]
   },
+  "island": {
+    "f15_unequal_lengths": "ValueError: timestamps and frequencies must have the same length",
+    "f16_equal_times": "ValueError: timestamps must hold at least two distinct times",
+    "f16_nan_angle": "ValueError: angle_prev must be finite",
+    "f16_nan_frequency": "ValueError: frequencies must be finite",
+    "inputs": {
+      "angle_curr_deg": 10.0,
+      "angle_prev_deg": 350.0,
+      "frequencies_hz": [
+        60.0,
+        59.9,
+        59.85,
+        59.7
+      ],
+      "timestamps_s": [
+        0.0,
+        0.1,
+        0.2,
+        0.3
+      ]
+    },
+    "rocof_hz_per_s": -0.9499999999998462,
+    "rocof_tripped": false,
+    "thresholds": {
+      "rocof_hz_per_s": 1.0,
+      "vector_shift_deg": 10.0
+    },
+    "tripped": true,
+    "vector_shift_deg": 20.0,
+    "vector_shift_tripped": true
+  },
   "load_flow": {
     "cases": [
       {

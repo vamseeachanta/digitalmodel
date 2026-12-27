@@ -53,5 +53,10 @@
     "change": "Completes F10: PV reactive limits. A Bus takes optional q_min_pu and q_max_pu; a PV bus whose generator would leave them is held at the limit as a PQ bus and the load flow is solved again (MATPOWER pf.enforce_q_lims). A PV bus held at 1 pu through x = 0.1 pu with a 0.5 pu reactive load and q_max 0.3 pu now solves to 0.979583 pu, (1 + 0.92^0.5) / 2 by hand, with 0.3 pu from its generator. Bus results add q_gen_pu and q_limit, and the result lists the held buses. Without limits every earlier result is unchanged.",
     "date": "2026-12-27",
     "revision": "K"
+  },
+  {
+    "change": "Adds microgrid/island_detector: public API inventory, a four-sample least-squares ROCOF of -0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees by hand. compute_rocof counted every timestamp but zip paired only as many as the shorter list, so unequal lists gave a wrong slope (F15: three times against two frequencies). A NaN frequency or angle gave a NaN ROCOF or shift, which never reaches a threshold, and equal timestamps returned 0 Hz/s, so a bad record read as no trip (F16). Each is now refused with ValueError. Valid inputs give the same results.",
+    "date": "2026-12-27",
+    "revision": "L"
   }
 ]

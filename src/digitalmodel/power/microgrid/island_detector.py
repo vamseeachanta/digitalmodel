@@ -3,14 +3,16 @@
 Implements rate-of-change-of-frequency (ROCOF) via linear regression
 and voltage vector shift detection. A basis in IEEE 1547.4-2011 §6.4
 for the trip settings is not established. Both thresholds must be finite
-and positive. A trip occurs at or above either threshold.
+and positive. A trip occurs at or above either threshold. Samples and
+angles must be finite, the two sample lists of one length, and the times
+not all equal: a NaN would read as no trip (#7106 F15, F16).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from digitalmodel.common.validate import in_range, positive
+from digitalmodel.common.validate import finite, finite_values, in_range, positive
 
 
 @dataclass
@@ -83,19 +85,28 @@ class IslandDetector:
         Raises
         ------
         ValueError
-            If fewer than 2 samples provided.
+            If fewer than 2 samples, lists of unequal length, a non-finite
+            sample, or timestamps that are all equal.
         """
-        n = len(timestamps)
+        times = finite_values("timestamps", timestamps).ravel()
+        freqs = finite_values("frequencies", frequencies).ravel()
+        n = times.size
         if n < 2:
             raise ValueError(f"Need at least 2 samples, got {n}")
+        if freqs.size != n:
+            raise ValueError(
+                f"timestamps and frequencies must have the same length, got {n} and {freqs.size}"
+            )
+        timestamps = [float(t) for t in times]
+        frequencies = [float(f) for f in freqs]
+        if min(timestamps) == max(timestamps):
+            raise ValueError("timestamps must hold at least two distinct times")
         # Linear regression: slope = (n*Σxy - Σx*Σy) / (n*Σx² - (Σx)²)
         sum_t = sum(timestamps)
         sum_f = sum(frequencies)
         sum_tf = sum(t * f for t, f in zip(timestamps, frequencies))
         sum_t2 = sum(t * t for t in timestamps)
         denom = n * sum_t2 - sum_t * sum_t
-        if denom == 0.0:
-            return 0.0
         return (n * sum_tf - sum_t * sum_f) / denom
 
     @staticmethod
@@ -119,7 +130,14 @@ class IslandDetector:
         -------
         float
             Absolute angular shift [degrees], in [0, 180].
+
+        Raises
+        ------
+        ValueError
+            If either angle is not finite.
         """
+        angle_prev = finite("angle_prev", angle_prev)
+        angle_curr = finite("angle_curr", angle_curr)
         diff = (angle_curr - angle_prev) % 360.0
         if diff > 180.0:
             diff = 360.0 - diff
