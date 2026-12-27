@@ -31,7 +31,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from digitalmodel.common.validate import finite_values, positive
+from digitalmodel.common import validate
+from digitalmodel.common.validate import positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 # Field -> unit suffix of the neutral key; None means the key carries no unit.
@@ -134,7 +135,7 @@ def _map(obj: Any, table: dict[str, str | None], where: str, *,
         if field in numeric and value is not None:
             # Check scalars and vector entries before the schema can coerce booleans.
             try:
-                finite_values(f"{where}.{key}", value)
+                validate.finite_values(f"{where}.{key}", value)
             except ValueError as exc:
                 raise CaseSpecError(str(exc)) from None
         out[field] = value
