@@ -30,12 +30,11 @@ the record taken as linear between samples, integrated exactly: with the
 state z = (u, u', ag, ag'), z' = M z is linear with constant coefficients
 over each step h, so z(t + h) = expm(M h) z(t). That gives
 (u, u')[k+1] = A (u, u')[k] + B0 ag[k] + B1 ag[k+1], from rest at the first
-sample. The Newmark average-acceleration step of
-:func:`digitalmodel.seismic.sdof.integrate_sdof` shifts the period by about
-3 % at h = T/10, more than the half-bandwidth of a lightly damped
-oscillator, so matching its PSA would leave the record's true PSA off by
-far more than tolerance_ln. The peak is taken at the samples, as in
-:func:`digitalmodel.seismic.spectrum.elastic_response_spectrum`; between
+sample. A single average-acceleration step per interval would shift
+the period by about 3 % at h = T/10, more than the half-bandwidth of
+a lightly damped oscillator. ``integrate_sdof`` now uses the same exact propagator.
+Matching uses only the recorded sample times.
+The elastic spectrum also searches free vibration and between samples. Between
 samples the response can peak higher (about 5 % at h = T/10 for a
 harmonic response; not a bound).
 """
@@ -126,8 +125,8 @@ def match_to_target_spectrum(
     infinity, None and text are refused for every input.
 
     PSA is w² max|u| over the samples, with u integrated exactly for the
-    record taken as linear between samples (module docstring), not with
-    the Newmark step; ``psa_m_s2`` is on that basis.
+    record taken as linear between samples (module docstring);
+    ``psa_m_s2`` is on that basis.
 
     Returns the last iterate even when not converged; check ``converged``.
 
@@ -159,8 +158,8 @@ def match_to_target_spectrum(
             raise ValueError("time step exceeds T/10 for the shortest period")
     if acc.ndim == 1 and acc.size and not np.any(acc):
         raise ValueError("ground_acceleration_m_s2 must not be zero at every sample")
-    # One Newmark run checks the record's shape, spacing and range exactly as
-    # integrate_sdof does; the match itself uses the exact recurrence.
+    # One integrate_sdof run checks the record's shape, spacing and range
+    # exactly as integrate_sdof does; the match itself uses the exact recurrence.
     integrate_sdof(time, acc, natural_period_s=float(periods.min()), damping_ratio=zeta)
     acc = acc.copy()
     iterations = 0

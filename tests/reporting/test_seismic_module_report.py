@@ -34,7 +34,7 @@ def assert_oracle(data):
     assert (s["dt_s"], s["samples"], s["natural_period_s"]) == (0.005, 401, 1.0)
     omega = 2.0 * math.pi
     static = 1.0 / omega ** 2
-    theta = 2.0 * math.atan(omega * 0.005 / 2.0)
+    theta = 32 * 2.0 * math.atan(omega * (0.005 / 32) / 2.0)
     # Closed form of the average-acceleration recurrence: u_n = -(a/w²)(1 - cos n theta).
     trough = min(math.cos(n * theta) for n in range(401))
     close(w["step_undamped_min_displacement_m"], -static * (1.0 - trough), rel=1e-10)

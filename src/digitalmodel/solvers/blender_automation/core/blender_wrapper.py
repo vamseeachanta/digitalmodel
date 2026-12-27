@@ -90,7 +90,7 @@ class BlenderWrapper:
         if blend_file:
             cmd.append(str(blend_file))
 
-        cmd.extend(["--python-expr", script])
+        cmd.extend(["--python-exit-code", "1", "--python-expr", script])
 
         if output_file:
             cmd.extend(["--render-output", str(output_file)])
@@ -141,7 +141,8 @@ class BlenderWrapper:
         self,
         file_path: Path,
         file_format: str,
-        output_blend: Optional[Path] = None
+        output_blend: Optional[Path] = None,
+        *, scale: float = 1.0,
     ) -> Dict[str, Any]:
         """
         Import a file into Blender.
@@ -167,6 +168,12 @@ class BlenderWrapper:
         if format_lower not in import_functions:
             raise ValueError(f"Unsupported format: {file_format}")
 
+        from digitalmodel.common.validate import positive
+
+        scale = positive("scale", scale)
+        if scale != 1 and format_lower not in {"obj", "stl", "fbx", "ply"}:
+            raise ValueError(f"scale is unsupported for {format_lower}")
+        scale_arg = f", global_scale={scale!r}" if scale != 1 else ""
         script = f"""
 import bpy
 
@@ -174,12 +181,12 @@ import bpy
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # Import file
-{import_functions[format_lower]}(filepath='{file_path}')
+{import_functions[format_lower]}(filepath={str(file_path)!r}{scale_arg})
 
 # Save if output specified
 """
         if output_blend:
-            script += f"\nbpy.ops.wm.save_as_mainfile(filepath='{output_blend}')"
+            script += f"\nbpy.ops.wm.save_as_mainfile(filepath={str(output_blend)!r})"
 
         return self.run_script(script, background=True)
 
@@ -217,12 +224,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
             raise ValueError(f"Unsupported format: {file_format}")
 
         # Build options string
-        options_str = f"filepath='{output_path}'"
+        options_str = f"filepath={str(output_path)!r}"
         for key, value in export_options.items():
-            if isinstance(value, str):
-                options_str += f", {key}='{value}'"
-            else:
-                options_str += f", {key}={value}"
+            options_str += f", {key}={value!r}"
 
         script = f"""
 import bpy
@@ -258,3 +262,10 @@ def BlenderContext(
         yield wrapper
     finally:
         pass  # Cleanup if needed
+
+
+def require_success(result):
+    """Stop dependent work when a Blender operation failed."""
+    if isinstance(result, dict) and result.get("success") is False:
+        raise RuntimeError(result.get("error") or result.get("stderr") or "operation failed")
+    return result

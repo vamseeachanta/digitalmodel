@@ -180,7 +180,19 @@ def select_suite(
         raise ValueError(
             f"count {size} exceeds the {len(eligible)} eligible records"
         )
-    chosen = sorted(eligible, key=lambda i: fits[i].mse_ln)[:size]
+    ranked = sorted(eligible, key=lambda i: fits[i].mse_ln)
+    # Group roundoff ties against the lowest score in each group.
+    chosen = []
+    start = 0
+    while len(chosen) < size:
+        end = start + 1
+        while end < len(ranked) and np.isclose(
+            fits[ranked[start]].mse_ln, fits[ranked[end]].mse_ln, rtol=1e-13, atol=0
+        ):
+            end += 1
+        chosen.extend(sorted(ranked[start:end]))
+        start = end
+    chosen = chosen[:size]
     scaled = np.array([fits[i].scaled_sa for i in chosen])
     mean = np.exp(np.mean(np.log(scaled), axis=0))
     # Every row's fit has already validated target_sa and weights.

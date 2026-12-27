@@ -5,10 +5,10 @@
 The equation is M*u'' + C*u' + K*u = -M*r*ag, where u is relative to the
 moving base and r is the influence vector (ones for a shear building
 excited along its storey axis). It extends ``sdof.integrate_sdof`` to
-coupled matrices with the same implicit average-acceleration Newmark step
-(gamma = 1/2, beta = 1/4; see the ``sdof`` module docstring and the OpenSees
-"Newmark Method" page cited there). Each step solves
-(M + gamma*h*C + beta*h²*K) a[n+1] = -M*r*ag[n+1] - C*v_pred - K*u_pred.
+coupled matrices with the same exact step: the ground acceleration is
+linear between samples, so the state (u, v, ag, slope) advances by
+exp(A*h) with the M^-1 K, M^-1 C and r blocks of A (``sdof._ramp_step``;
+see the ``sdof`` module docstring).
 The solver starts from rest; the initial acceleration is -r*ag[0].
 Full-FEA runs through AQWA/ANSYS are outside this module (issue #1187).
 """
@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from digitalmodel.common.validate import finite_values
+from digitalmodel.seismic.sdof import _ramp_step
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,8 @@ def integrate_mdof(
     n = mass.shape[0]
     try:
         np.linalg.cholesky(mass)
+        if np.linalg.matrix_rank(mass / np.max(np.abs(mass))) < n:
+            raise ValueError("mass_kg must be positive definite")
     except np.linalg.LinAlgError as exc:
         raise ValueError("mass_kg must be positive definite") from exc
     stiffness = _symmetric("stiffness_n_m", stiffness_n_m, n)
@@ -95,22 +98,19 @@ def integrate_mdof(
         raise ValueError(f"influence must have length {n}")
 
     h = steps[0]
-    gamma, beta = 0.5, 0.25
     u = np.zeros((time.size, n))
     v = np.zeros((time.size, n))
-    a = np.zeros((time.size, n))
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             load = mass @ r
-            a[0] = -r * ground[0]
-            effective = mass + gamma * h * damping + beta * h * h * stiffness
+            step = _ramp_step(np.linalg.solve(mass, stiffness),
+                              np.linalg.solve(mass, damping), r, h)
             for i in range(1, time.size):
-                u_pred = u[i - 1] + h * v[i - 1] + (0.5 - beta) * h * h * a[i - 1]
-                v_pred = v[i - 1] + (1.0 - gamma) * h * a[i - 1]
-                rhs = -load * ground[i] - damping @ v_pred - stiffness @ u_pred
-                a[i] = np.linalg.solve(effective, rhs)
-                u[i] = u_pred + beta * h * h * a[i]
-                v[i] = v_pred + gamma * h * a[i]
+                slope = (ground[i] - ground[i-1]) / h
+                state = step @ np.concatenate((u[i-1], v[i-1], [ground[i-1], slope]))
+                u[i], v[i] = state[:n], state[n:]
+            rhs = -np.outer(ground, load) - v @ damping.T - u @ stiffness.T
+            a = np.linalg.solve(mass, rhs.T).T
             absolute = a + np.outer(ground, r)
     except (FloatingPointError, OverflowError) as exc:
         raise ValueError("inputs exceed the floating-point range") from exc
@@ -129,6 +129,6 @@ def _symmetric(name: str, value, n: int | None) -> np.ndarray:
         symmetric = np.allclose(matrix, matrix.T, rtol=0.0, atol=1e-12 * scale)
     if not symmetric:
         raise ValueError(f"{name} must be symmetric")
-    if np.min(np.linalg.eigvalsh(matrix)) < -1e-12 * scale:
+    if np.any(np.diag(matrix) < 0) or np.min(np.linalg.eigvalsh(matrix)) < -1e-12 * scale:
         raise ValueError(f"{name} must be positive semi-definite")
     return matrix

@@ -40,6 +40,7 @@ else:
     )
     from ..openfoam_runtime import resolve_openfoam
 from . import cases
+from .compare import UNKNOWN_VERSION
 from .runner import Case
 
 _now = time.perf_counter
@@ -219,7 +220,7 @@ def aqwa_version() -> str | None:
         return None
     # ...\ANSYS Inc\v261\aqwa\bin\winx64\Aqwa.exe -> v261
     return next((part for part in Path(exe).parts if part.lower().startswith("v")
-                 and part[1:].isdigit()), "unknown")
+                 and part[1:].isdigit()), UNKNOWN_VERSION)
 
 
 def run_aqwa(work_dir: Path, variant: int) -> dict:
@@ -289,7 +290,7 @@ def mapdl_version() -> str | None:
     if not exe:
         return None
     return next((part for part in Path(exe).parts if part.lower().startswith("v")
-                 and part[1:].isdigit()), "unknown")
+                 and part[1:].isdigit()), UNKNOWN_VERSION)
 
 
 def _mapdl_cores(cores) -> int:
@@ -462,6 +463,8 @@ def run_openfoam(work_dir: Path, n_procs: int) -> dict:
     shutil.rmtree(case / "0", ignore_errors=True)
     shutil.copytree(case / "0.orig", case / "0")
     check = _foam(case, env, "checkMesh -constant", "checkMesh")
+    if "Mesh OK." not in check or re.search(r"Failed\s+[1-9]\d*\s+mesh checks?", check):
+        raise ValueError("mesh verification failed or incomplete")
     mesh_s = _now() - start
 
     t0 = _now()
@@ -483,6 +486,8 @@ def run_openfoam(work_dir: Path, n_procs: int) -> dict:
     if not coeff:
         raise ValueError("forceCoeffs output missing")
     forces = cases.parse_force_coeffs(coeff[0])
+    if forces["iterations"] != last:
+        raise ValueError(f"drag coefficient missing at iteration {last}")
     return {
         "ok": True,
         **foam.metadata,

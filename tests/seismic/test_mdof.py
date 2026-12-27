@@ -128,3 +128,11 @@ def test_result_time_is_not_the_callers_array():
     result = integrate_mdof(time, G, mass_kg=M, stiffness_n_m=K)
     assert not np.shares_memory(result.time_s, time)
     np.testing.assert_array_equal(result.time_s, time)
+
+
+@pytest.mark.parametrize("mass, stiffness", [
+    (np.full((2, 2), 2.), 1e5 * np.eye(2)), (np.eye(2), np.diag([1e12, -1])),
+])
+def test_invalid_mode(mass, stiffness):
+    with pytest.raises(ValueError):
+        integrate_mdof([0, .01, .02], [0, 1, 0], mass_kg=mass, stiffness_n_m=stiffness)

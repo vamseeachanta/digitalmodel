@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import env
+from . import compare, env
 
 PACK_VERSION = "1"
 
@@ -78,14 +78,12 @@ def sanitise(text: str) -> str:
 
 
 def _finite_fingerprint(fp) -> str | None:
-    """Reason the fingerprint is unusable, or None when it is valid."""
+    """Name the unusable measurement, using the comparison rules."""
     if not isinstance(fp, dict) or not fp:
         return "fingerprint missing"
     for key, value in fp.items():
-        values = value if isinstance(value, list) else [value]
-        for v in values:
-            if not isinstance(v, (int, float)) or not math.isfinite(v):
-                return f"fingerprint {key} is not finite: {v!r}"
+        if not compare._finite_fingerprint({key: value}):
+            return f"fingerprint {key} must contain finite numeric measurements"
     return None
 
 
@@ -305,8 +303,8 @@ def run_pack(cases, work_root: Path, *, machine_label: str, repeats: int = 3,
             raise ValueError(f"{name} must be None or a whole number >= 1, got {value!r}")
     work_root = Path(work_root)
     work_root.mkdir(parents=True, exist_ok=True)
-    cores = cores or os.cpu_count() or 1
-    physical = min(physical_cores or env._physical_cores() or cores, cores)
+    cores = int(cores or os.cpu_count() or 1)
+    physical = min(int(physical_cores or env._physical_cores() or cores), cores)
     started = _dt.datetime.now(_dt.timezone.utc)
     results = []
     for case in cases:

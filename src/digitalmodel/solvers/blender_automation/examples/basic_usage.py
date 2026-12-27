@@ -4,6 +4,8 @@ Demonstrates common operations: import, export, scene creation, rendering.
 """
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from digitalmodel.blender_automation.core.blender_wrapper import require_success
 from digitalmodel.blender_automation import (
     BlenderWrapper,
     BlenderContext,
@@ -37,24 +39,22 @@ f 1 2 3 4
 
     # Import to Blender
     blend_file = output_dir / "scene.blend"
-    result = blender.import_file(obj_file, "obj", blend_file)
+    result = require_success(blender.import_file(obj_file, "obj", blend_file))
 
     if result["success"]:
         print(f"✓ Imported {obj_file} successfully")
 
         # Export to STL
         stl_file = output_dir / "output.stl"
-        export_result = blender.export_file(
+        export_result = require_success(blender.export_file(
             blend_file,
             stl_file,
             "stl",
-            binary=True
-        )
+            ascii_format=False
+        ))
 
         if export_result["success"]:
             print(f"✓ Exported to {stl_file}")
-    else:
-        print(f"✗ Import failed: {result.get('error')}")
 
 
 def example_scene_creation():
@@ -69,43 +69,43 @@ def example_scene_creation():
 
     # 1. Create empty scene
     print("Creating empty scene...")
-    manager.create_empty_scene(blend_file)
+    require_success(manager.create_empty_scene(blend_file))
 
     # 2. Add geometry
     print("Adding geometry...")
-    manager.add_object(
+    require_success(manager.add_object(
         blend_file,
         "mesh",
         location=(0, 0, 0),
         scale=(1, 1, 1),
         name="MainCube",
         output_file=blend_file
-    )
+    ))
 
     # 3. Setup camera
     print("Setting up camera...")
-    manager.setup_camera(
+    require_success(manager.setup_camera(
         blend_file,
         location=(7, -7, 5),
         look_at=(0, 0, 0),
         lens=50.0,
         output_file=blend_file
-    )
+    ))
 
     # 4. Setup lighting
     print("Setting up lighting...")
-    manager.setup_lighting(
+    require_success(manager.setup_lighting(
         blend_file,
         light_type="SUN",
         location=(5, 5, 10),
         energy=2.0,
         color=(1.0, 0.95, 0.9),
         output_file=blend_file
-    )
+    ))
 
     # 5. Apply material
     print("Applying material...")
-    manager.apply_material(
+    require_success(manager.apply_material(
         blend_file,
         "MainCube",
         "GoldMaterial",
@@ -113,20 +113,20 @@ def example_scene_creation():
         metallic=0.8,
         roughness=0.3,
         output_file=blend_file
-    )
+    ))
 
     print(f"✓ Scene created: {blend_file}")
 
     # 6. Render
     print("Rendering scene...")
     output_image = output_dir / "render.png"
-    render_result = manager.render_image(
+    render_result = require_success(manager.render_image(
         blend_file,
         output_image,
         resolution_x=1280,
         resolution_y=720,
         samples=64
-    )
+    ))
 
     if render_result["success"]:
         print(f"✓ Rendered to {output_image}")
@@ -161,12 +161,12 @@ endsolid test
 """)
 
     blend_file = output_dir / "imported_cad.blend"
-    result = importer.import_file(
+    result = require_success(importer.import_file(
         stl_file,
         output_blend=blend_file,
         scale=1.0,
         cleanup=True
-    )
+    ))
 
     if result["success"]:
         print(f"✓ Imported {stl_file}")
@@ -178,30 +178,26 @@ def example_batch_conversion():
 
     processor = BatchProcessor(max_workers=2)
 
-    # Create input directory with test files
-    input_dir = Path("examples/input")
-    input_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory() as temp:
+        input_dir = Path(temp)
 
-    # Create some test OBJ files
-    for i in range(3):
-        obj_file = input_dir / f"model_{i}.obj"
-        obj_file.write_text(f"""
-v {i} 0 0
-v {i+1} 0 0
-v {i} 1 0
-f 1 2 3
-""")
+        # Create some test OBJ files
+        for i in range(3):
+            obj_file = input_dir / f"model_{i}.obj"
+            obj_file.write_text(f"v {i} 0 0\nv {i+1} 0 0\nv {i} 1 0\nf 1 2 3\n")
 
-    # Convert all OBJ to FBX
-    output_dir = Path("examples/output/converted")
-    result = processor.convert_directory(
-        input_dir,
-        output_dir,
-        "obj",
-        "fbx",
-        parallel=True
-    )
+        # Convert all OBJ to FBX
+        output_dir = Path("examples/output/converted")
+        result = processor.convert_directory(
+            input_dir,
+            output_dir,
+            "obj",
+            "fbx",
+            parallel=True
+        )
 
+    if result["failed"]:
+        raise RuntimeError(f"Failed to convert {result['failed']} files")
     print(f"✓ Converted {result['successful']}/{result['total_files']} files")
     print(f"  Duration: {result['duration_seconds']:.2f} seconds")
 
@@ -243,13 +239,13 @@ bpy.context.scene.camera = bpy.context.active_object
 bpy.ops.object.light_add(type='SUN', location=(10, 10, 20))
 
 # Save
-output_file = '{output_dir / "parametric.blend"}'
+output_file = {str(output_dir / "parametric.blend")!r}
 bpy.ops.wm.save_as_mainfile(filepath=output_file)
 
 print("Parametric surface created!")
 """
 
-    result = blender.run_script(script, background=True)
+    result = require_success(blender.run_script(script, background=True))
 
     if result["success"]:
         print("✓ Parametric surface created")
@@ -278,18 +274,18 @@ f 1 2 3
 
         # Import
         blend_file = output_dir / "context_scene.blend"
-        result = blender.import_file(obj_file, "obj", blend_file)
+        result = require_success(blender.import_file(obj_file, "obj", blend_file))
 
         if result["success"]:
             print(f"✓ Imported via context manager")
 
         # Export
         stl_file = output_dir / "context_output.stl"
-        export_result = blender.export_file(
+        export_result = require_success(blender.export_file(
             blend_file,
             stl_file,
             "stl"
-        )
+        ))
 
         if export_result["success"]:
             print(f"✓ Exported via context manager")
@@ -315,7 +311,9 @@ def main():
         print(f"\n✗ Error running examples: {e}")
         import traceback
         traceback.print_exc()
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

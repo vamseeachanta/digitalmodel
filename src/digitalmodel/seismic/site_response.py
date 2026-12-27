@@ -211,7 +211,103 @@ def _padded_record(record, time_step_s, thickness_m, shear_wave_speed_m_s, dampi
     if samples.size + pad > _MAX_FFT_SIZE:
         raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples")
     size = 1 << (samples.size + math.ceil(pad) - 1).bit_length()
+    size = _converged_size(size, samples.size, step, column)
     return samples, step, size, column
+
+
+_WRAP_FRACTION = 1e-6
+
+
+def _converged_size(size, length, step, column):
+    """Return the first FFT size, doubling from ``size``, at which the column has rung down.
+
+    With an FFT of size N, output sample n < ``length`` also receives the
+    impulse response h at lags m = n - j +/- N, so |m| lies between
+    N - length + 1 and N + length - 1. The response is computed on a grid
+    of 2N, tapered by cos**2 towards the Nyquist frequency, and N is
+    accepted when those lags hold at most ``_WRAP_FRACTION`` of sum|h|.
+    This tracks the decay of the whole column, trapped multiple reflections
+    included. The taper removes the band-edge part of h: a delay that is not
+    a whole number of samples makes H jump at the Nyquist frequency, and the
+    untapered h then decays only as 1/m. That part is not bounded here.
+    ``propagate_outcrop_record`` removes it and checks its own output
+    (``_band_limited``); ``layer_strain_stress`` uses this size as it is.
+    """
+    thickness, speed, damping, density = column
+    while True:
+        frequency = np.fft.rfftfreq(2 * size, step)
+        transfer = layered_column_transfer(
+            frequency, thickness_m=thickness, shear_wave_speed_m_s=speed,
+            damping_ratio=damping, density_kg_m3=density)
+        taper = np.cos(0.5 * np.pi * frequency / frequency[-1]) ** 2
+        response = np.abs(np.fft.irfft(transfer * taper, 2 * size))
+        wrapped = float(np.sum(response[size - length + 1: size + length]))
+        if wrapped <= _WRAP_FRACTION * float(np.sum(response)):
+            return size
+        size *= 2
+        if size > _MAX_FFT_SIZE:
+            raise ValueError(f"record plus padding exceeds {_MAX_FFT_SIZE} samples "
+                             "before the column response decays")
+
+
+_OUTPUT_TOLERANCE = 1e-6
+
+
+def _band_limited(samples, step, transfer, size, outputs):
+    """Apply ``transfer`` to a record as a band-limited linear filter, without wrap-around.
+
+    The record is the band-limited signal through its samples, so output
+    sample n is sum_j x_j h(n - j) with h the inverse transform of H over
+    |f| < 1/(2*step). A delay of a fractional number of samples makes H(f)
+    and conj(H(-f)) differ at the Nyquist frequency, so h decays only as
+    1/m and an FFT of size N wraps an error of order 1/N onto the output.
+    That edge is split off as g(f) = A*exp(-2i*pi*f*step*d), with
+    A = |H(fN)| and d the delay in samples, congruent to -arg H(fN)/pi
+    modulo 2 and nearest the group delay at fN. Its response is exact in
+    the time domain, A*sinc(m - d) at every lag the record reaches, and
+    needs no FFT size. The remainder H - g vanishes at fN, so its impulse
+    response decays faster; it is applied by FFT from ``size`` upwards,
+    doubling N until the returned record changes by at most
+    ``_OUTPUT_TOLERANCE`` of the larger of its own peak and the record's
+    peak from N to 2N. The 2N result is returned; with an error that falls
+    as 1/N**p, p >= 1, its error is at most that change. Returns the first
+    ``outputs`` samples.
+    """
+    nyquist = 0.5 / step
+    probe = transfer(np.array([nyquist * (1 - 1e-6), nyquist, nyquist * (1 + 1e-6)]))
+    amplitude = float(abs(probe[1]))
+    delay = 0.0
+    if amplitude > 0.0:
+        # Group delay in samples: -d(arg H)/d(theta), theta = 2*pi*f*step.
+        group = -float(np.angle(probe[2] / probe[0])) / (2 * np.pi * 2e-6 * nyquist * step)
+        base = -float(np.angle(probe[1])) / np.pi
+        delay = base + 2.0 * round((group - base) / 2.0)
+    length = samples.size
+    lags = np.arange(-(length - 1), outputs, dtype=float)
+    kernel = amplitude * np.sinc(lags - delay)
+    full = 1 << (length + kernel.size - 2).bit_length()
+    edge = np.fft.irfft(np.fft.rfft(samples, full) * np.fft.rfft(kernel, full), full)
+    edge = edge[length - 1: length - 1 + outputs]
+
+    def remainder(n):
+        frequency = np.fft.rfftfreq(n, step)
+        rest = transfer(frequency) - amplitude * np.exp(-2j * np.pi * frequency * step * delay)
+        return np.fft.irfft(np.fft.rfft(samples, n) * rest, n)[:outputs]
+
+    size = max(size, 1 << (outputs + length - 1).bit_length())
+    # The padded size is already accepted; the check may double it once more.
+    limit = max(_MAX_FFT_SIZE, size)
+    scale = float(np.max(np.abs(samples)))
+    coarse = remainder(size)
+    while size <= limit:
+        size *= 2
+        fine = remainder(size)
+        result = edge + fine
+        bound = _OUTPUT_TOLERANCE * max(float(np.max(np.abs(result))), scale)
+        if np.max(np.abs(fine - coarse)) <= bound:
+            return result
+        coarse = fine
+    raise ValueError(f"surface motion does not converge within {2 * limit} samples")
 
 
 def _scale(samples: np.ndarray) -> tuple[np.ndarray, int]:
@@ -237,13 +333,16 @@ def propagate_outcrop_record(
 ) -> np.ndarray:
     """Return the surface motion of a layered column for a rock-outcrop record.
 
-    The record is zero-padded to the first power of two that holds the record
-    plus the longer of its own length and ten two-way travel times of the
-    column (20*sum(h/vs)), so motion delayed past the record end is cut off
-    rather than wrapped onto its start; a lightly damped column that rings
-    beyond that padding can still leave a small wrapped tail. The surface
-    record is the first ``len(record)`` samples. The Nyquist bin, when
-    present, keeps only its real part.
+    The record is treated as the band-limited signal through its samples,
+    and the surface record is that signal filtered by the column, at the
+    same sample times (first ``len(record)`` samples, no wrap-around). The
+    Nyquist-frequency part of the transfer function, which a delay of a
+    fractional number of samples turns into a slowly decaying sinc, is
+    applied exactly in the time domain; the rest is applied by FFT. The FFT
+    size starts where the column's tapered impulse response has rung down
+    (``_converged_size``) and doubles until the returned record changes by
+    at most 1e-6 of the larger of its peak and the record's peak between
+    sizes N and 2N (``_band_limited``).
 
     Args:
         record: 1-D, at least two finite real samples (acceleration, velocity
@@ -259,18 +358,23 @@ def propagate_outcrop_record(
 
     Raises:
         ValueError: An input is not finite, not real, out of its domain or
-            of the wrong shape, the padded length exceeds 2**26 samples, a
-            phase overflows, or the surface motion exceeds the float range.
+            of the wrong shape, the padded length exceeds 2**26 samples, the
+            output does not converge within 2**26 samples, a phase
+            overflows, or the surface motion exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
-    samples, step, size, _ = _padded_record(
+    samples, step, size, column = _padded_record(
         record, time_step_s, thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
-    frequency = np.fft.rfftfreq(size, step)
-    transfer = layered_column_transfer(
-        frequency, thickness_m=thickness_m, shear_wave_speed_m_s=shear_wave_speed_m_s,
-        damping_ratio=damping_ratio, density_kg_m3=density_kg_m3)
+    thickness, speed, damping, density = column
+
+    def transfer(frequency):
+        return layered_column_transfer(
+            frequency, thickness_m=thickness, shear_wave_speed_m_s=speed,
+            damping_ratio=damping, density_kg_m3=density)
+
     scaled, exponent = _scale(samples)
-    surface = np.fft.irfft(np.fft.rfft(scaled, size) * transfer, size)[: samples.size]
+    with np.errstate(over="ignore", invalid="ignore"):
+        surface = _band_limited(scaled, step, transfer, size, samples.size)
     with np.errstate(over="ignore"):
         surface = np.ldexp(surface, exponent)
     if not np.isfinite(surface).all():
@@ -322,6 +426,12 @@ def layer_strain_stress(
             phase overflows, or the strain or stress exceeds the float range.
         TypeError: The time step or a damping ratio is not a real number.
     """
+    return _strain_history(acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s,
+                           damping_ratio, density_kg_m3, include_tail=False)
+
+
+def _strain_history(acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s,
+                    damping_ratio, density_kg_m3, *, include_tail):
     samples, step, size, column = _padded_record(
         acceleration_m_s2, time_step_s, thickness_m, shear_wave_speed_m_s, damping_ratio, density_kg_m3)
     thickness, speed, damping, density = column
@@ -344,8 +454,9 @@ def layer_strain_stress(
                         0.5 * (up * (1.0 - ratio) + down * delay**2 * (1.0 + ratio)))
             delays.append(delay)
         below = np.ones(omega.shape, dtype=complex)
-        strain = np.empty((layers, samples.size))
-        stress = np.empty((layers, samples.size))
+        length = size if include_tail else samples.size
+        strain = np.empty((layers, length))
+        stress = np.empty_like(strain)
         safe = np.where(omega > 0.0, omega, 1.0)
         mass_above = np.cumsum(density[:-1] * thickness) - 0.5 * density[:-1] * thickness
         for m in range(layers - 1, -1, -1):
@@ -356,8 +467,8 @@ def layer_strain_stress(
             # w = 0: quasi-static strain of a constant acceleration, a0*M_m/G*_m.
             gamma[0] = (spectrum[0] * mass_above[m] / modulus).real
             tau[0] = spectrum[0].real * mass_above[m]
-            strain[m] = np.fft.irfft(gamma, size)[: samples.size]
-            stress[m] = np.fft.irfft(tau, size)[: samples.size]
+            strain[m] = np.fft.irfft(gamma, size)[:length]
+            stress[m] = np.fft.irfft(tau, size)[:length]
             below = below * delays[m]
     if not (np.isfinite(strain).all() and np.isfinite(stress).all()):
         raise ValueError("phase 2*pi*f*h/vs exceeds floating-point range")
@@ -414,7 +525,7 @@ def equivalent_linear_column(
 
     Starts from the small-strain column. Each iteration runs
     ``layer_strain_stress`` with the current properties, takes the
-    effective strain of layer m as ``strain_ratio * max|gamma_m|``, and
+    effective strain, including delayed peaks in the padding, of layer m as ``strain_ratio * max|gamma_m|``, and
     reads G/Gmax and the damping ratio from the curves by linear
     interpolation in log10(strain), holding the end values outside the
     curve (a zero strain reads the first point). The new soil speed is
@@ -465,10 +576,10 @@ def equivalent_linear_column(
     xi_used = damping.copy()
     for iteration in range(1, int(count) + 1):
         speed = np.append(speed_max[:-1] * np.sqrt(g_used), speed_max[-1])
-        strain, stress = layer_strain_stress(
-            samples, step, thickness_m=thickness, shear_wave_speed_m_s=speed,
-            damping_ratio=xi_used, density_kg_m3=density)
+        strain, stress = _strain_history(samples, step, thickness, speed, xi_used, density,
+                                         include_tail=True)
         effective = ratio * np.max(np.abs(strain), axis=1)
+        strain, stress = strain[:, :samples.size].copy(), stress[:, :samples.size].copy()
         with np.errstate(divide="ignore"):
             log_effective = np.where(effective > 0.0, np.log10(np.maximum(effective, 1e-300)), -np.inf)
         g_new = np.array([np.interp(log_effective[m], log_strain, g_curve[m]) for m in range(layers)])

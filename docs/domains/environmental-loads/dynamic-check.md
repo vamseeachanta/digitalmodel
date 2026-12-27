@@ -24,7 +24,7 @@ or modal mass is inferred from these synthetic normalization choices.
 
 The equation is m x'' + c x' + k x = F(t). The existing
 `digitalmodel.seismic.sdof.integrate_sdof` average-acceleration Newmark
-solver is reused by supplying ground acceleration -F/m. Only its displacement
+solver uses 32 substeps per input interval with ground acceleration -F/m. Only its displacement
 output is used; its base-motion absolute acceleration is not applicable to
 this force mapping. Linear superposition supplies the combined response.
 No second time-integration engine is added.
@@ -68,18 +68,18 @@ The CSVs retain signed means, absolute peaks, sample SD, minimum and maximum.
 <!-- generated:dynamic-summary -->
 | Case | T (s) | Damping | Mean x (m) | Peak x (m) | Peak/static peak, mean +/- SD | Peak/static 30 s, mean +/- SD |
 |---|---:|---:|---:|---:|---:|---:|
-| wind | 16 | 1% | 2.4921 | 10.275 | 1.8965 +/- 0.1801 | 2.7154 +/- 0.1957 |
-| wave_current | 16 | 1% | 342.67 | 8619.1 | 16.6543 +/- 0.0000 | 2277.6939 +/- 0.0000 |
-| combined | 16 | 1% | 345.17 | 8627.7 | 16.5204 +/- 0.0085 | 2279.9761 +/- 0.3794 |
-| wind | 16 | 20% | 2.4921 | 5.29 | 0.9742 +/- 0.0520 | 1.3979 +/- 0.0893 |
-| wave_current | 16 | 20% | 342.68 | 760.9 | 1.4703 +/- 0.0000 | 201.0771 +/- 0.0000 |
-| combined | 16 | 20% | 345.17 | 765.72 | 1.4662 +/- 0.0007 | 202.3505 +/- 0.0917 |
-| wind | 200 | 1% | 389.4 | 1326.9 | 1.5676 +/- 0.1243 | 2.2441 +/- 0.1086 |
-| wave_current | 200 | 1% | 53543 | 53708 | 0.6642 +/- 0.0000 | 90.8354 +/- 0.0000 |
-| combined | 200 | 1% | 53933 | 55023 | 0.6743 +/- 0.0007 | 93.0585 +/- 0.0986 |
+| wind | 16 | 1% | 2.4921 | 10.31 | 1.9032 +/- 0.1868 | 2.7246 +/- 0.2005 |
+| wave_current | 16 | 1% | 342.67 | 8647.5 | 16.7092 +/- 0.0000 | 2285.2048 +/- 0.0000 |
+| combined | 16 | 1% | 345.17 | 8656.1 | 16.5749 +/- 0.0084 | 2287.4875 +/- 0.3889 |
+| wind | 16 | 20% | 2.4921 | 5.2913 | 0.9745 +/- 0.0519 | 1.3983 +/- 0.0893 |
+| wave_current | 16 | 20% | 342.68 | 760.92 | 1.4703 +/- 0.0000 | 201.0814 +/- 0.0000 |
+| combined | 16 | 20% | 345.17 | 765.74 | 1.4662 +/- 0.0007 | 202.3549 +/- 0.0920 |
+| wind | 200 | 1% | 389.4 | 1326.9 | 1.5677 +/- 0.1243 | 2.2441 +/- 0.1086 |
+| wave_current | 200 | 1% | 53543 | 53708 | 0.6642 +/- 0.0000 | 90.8356 +/- 0.0000 |
+| combined | 200 | 1% | 53933 | 55023 | 0.6743 +/- 0.0007 | 93.0588 +/- 0.0986 |
 | wind | 200 | 20% | 389.4 | 621.67 | 0.7349 +/- 0.0886 | 1.0514 +/- 0.0975 |
-| wave_current | 200 | 20% | 53543 | 53708 | 0.6642 +/- 0.0000 | 90.8352 +/- 0.0000 |
-| combined | 200 | 20% | 53933 | 54327 | 0.6658 +/- 0.0006 | 91.8814 +/- 0.0966 |
+| wave_current | 200 | 20% | 53543 | 53708 | 0.6642 +/- 0.0000 | 90.8354 +/- 0.0000 |
+| combined | 200 | 20% | 53933 | 54327 | 0.6658 +/- 0.0006 | 91.8816 +/- 0.0966 |
 <!-- /generated:dynamic-summary -->
 
 Table 1. Selected seed means; +/- denotes sample SD, not a confidence interval.
@@ -87,7 +87,7 @@ Displacements are metres. Huge displacements under weak synthetic stiffness
 show where this linear normalization ceases to represent a physical member.
 They cannot be used as predictions of actual geometry or clearance.
 
-At 16 s and 1% damping, the wave-current dynamic/static-peak ratio is 16.654.
+At 16 s and 1% damping, the wave-current dynamic/static-peak ratio is 16.709.
 The nonzero current mean explains why the total-force ratio differs from
 the pure harmonic resonance factor 1/(2 zeta) = 50. At 200 s, the same
 water-force ratio is 0.664: rapid wave fluctuations are filtered while the

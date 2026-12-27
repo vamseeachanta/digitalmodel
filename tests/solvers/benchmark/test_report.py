@@ -313,3 +313,50 @@ def test_report_subcommand_writes_one_self_contained_file(tmp_path, capsys):
     for external in ("<script", "<link", "<img", "http://", "https://"):
         assert external not in html
     assert "report:" in capsys.readouterr().out
+
+
+def test_html_cannot_replace_receipt(tmp_path):
+    path = tmp_path / "receipt.json"
+    original = json.dumps(_receipt("synthetic", [_entry()]))
+    path.write_text(original)
+    with pytest.raises(ValueError):
+        report.write_report([path], path)
+    assert path.read_text() == original
+
+
+def test_ram_binary_unit():
+    receipt = _receipt("synthetic", [_entry()])
+    receipt["environment"]["ram_gb"] = 16  # 16777216 KiB / 2**20
+    assert "RAM (GiB)" in report.render_html(report.build_report([receipt]))
+
+
+@pytest.mark.parametrize("missing", [None, "", "  ", 2312])
+def test_unknown_version_is_reported_not_claimed_equal(missing):
+    model, html = _both([
+        _receipt("fleet-a", [_entry(sv="v2312", fp={"cd": 0.42})]),
+        _receipt("fleet-b", [_entry(sv=missing, fp={"cd": 0.84})])])
+    agreement = _variant(model)["agreement"]
+    assert agreement["status"] == report.DIFFER
+    assert "same solver version" not in agreement["detail"]
+    assert "same solver version" not in html
+    assert "solver version is not recorded for fleet-b" in agreement["detail"]
+
+
+def test_known_equal_versions_are_named_in_a_mismatch():
+    model, _ = _both([
+        _receipt("fleet-a", [_entry(sv="v2312", fp={"cd": 0.42})]),
+        _receipt("fleet-b", [_entry(sv="v2312", fp={"cd": 0.84})])])
+    detail = _variant(model)["agreement"]["detail"]
+    assert "ran the same solver version (v2312) and differ in cd" in detail
+
+
+@pytest.mark.parametrize("versions", [("v2312", "unknown"), ("unknown", "unknown")])
+def test_unknown_sentinel_is_reported_as_not_recorded(versions):
+    model, html = _both([
+        _receipt("fleet-a", [_entry(sv=versions[0], fp={"cd": 0.42})]),
+        _receipt("fleet-b", [_entry(sv=versions[1], fp={"cd": 0.84})])])
+    agreement = _variant(model)["agreement"]
+    assert agreement["status"] == report.DIFFER
+    assert "same solver version" not in agreement["detail"]
+    assert "same solver version" not in html
+    assert "solver version is not recorded for" in agreement["detail"]

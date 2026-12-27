@@ -591,3 +591,66 @@ def test_module_cli_rejects_before_output(base_spec_data, tmp_path, option, valu
     assert result.returncode != 0
     assert "error:" in result.stderr
     assert not output.exists()
+
+
+def test_cli_preserves_base_even_at_last_coordinate(base_spec_data, tmp_path):
+    from digitalmodel.solvers.parametric_spec_generator import main
+
+    base = tmp_path / "spec_base_h0-1.yml"
+    original = yaml.safe_dump(base_spec_data)
+    base.write_text(original)
+    with pytest.raises(SystemExit, match="2"):
+        main(["--base", str(base), "--output-dir", str(tmp_path), "--heading-sweep", "45:135:2"])
+    assert base.read_text() == original
+    assert list(tmp_path.iterdir()) == [base]
+
+
+@pytest.mark.parametrize("path, values", [
+    ("vessel.inertia.mass_kg", [2000, 3000]),
+    ("vessel.inertia.mass", "1255"),
+    ("vessel.inertia.mass", [True]),
+])
+def test_invalid_mass_axis(base_spec_data, path, values):
+    generator, _, _, hull = _get_generator()
+    with pytest.raises(ValueError):
+        generator(base_spec_data, hull_sweeps=[hull(path, values)]).generate()
+
+
+@pytest.mark.parametrize("axis", ["frequency", "heading", "hull"])
+def test_overlapping_axes(base_spec_data, axis):
+    generator, freq, headings, hull = _get_generator()
+    sweep = {"frequency": freq(.1, 2, 2), "heading": headings([[0], [90]]),
+             "hull": hull("vessel.inertia.mass", [1000, 2000])}[axis]
+    with pytest.raises(ValueError):
+        generator(base_spec_data, **{axis + "_sweeps": [sweep, sweep]}).generate()
+
+
+def test_symmetric_frequency_clipping():
+    _, freq, _, _ = _get_generator()
+    # Symmetric half-width limited by 0.1 - 0.01 rad/s.
+    assert freq(.1, 2, 5).generate_ranges()[0] == pytest.approx([.01, .055, .1, .145, .19])
+
+
+def test_logical_axes(base_spec_data):
+    generator, freq, headings, _ = _get_generator()
+    with pytest.raises(ValueError):
+        freq(True, 2, 2)
+    with pytest.raises(ValueError):
+        generator(base_spec_data, heading_sweeps=[headings([[False]])]).generate()
+
+
+@pytest.mark.parametrize("values", [[0], [-1], [float("nan")], []])
+def test_invalid_unswept_frequencies(base_spec_data, tmp_path, values):
+    generator, _, headings, _ = _get_generator()
+    base_spec_data["frequencies"]["values"] = values
+    with pytest.raises(ValueError):
+        generator(base_spec_data, heading_sweeps=[headings([[0]])]).generate_to_yaml(tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_single_step_requires_equal_endpoints():
+    from digitalmodel.solvers.parametric_spec_generator import _validate_range
+
+    with pytest.raises(ValueError):
+        _validate_range(0, 180, 1)
+    _validate_range(90, 90, 1)

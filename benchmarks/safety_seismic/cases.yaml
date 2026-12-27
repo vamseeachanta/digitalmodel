@@ -44,9 +44,9 @@
 # confirmable from a public primary source; cases that use them are assumed.
 #
 # Tolerances: closed-form evaluation in double precision gets rel 1e-9.
-# Newmark average-acceleration integration gets a tolerance from its period
-# error: the discrete frequency satisfies tan(w' h / 2) = w h / 2, so the
-# relative phase error after time t is about (w h)^2 / 12 x w t. Trapezoid
+# Linear SDOF stepping uses the exact propagator exp(A h) for a ground
+# acceleration that is linear between samples, so it adds no period error;
+# the remaining error is the timing of a sampled peak (stated per case). Trapezoid
 # integrals of piecewise-smooth records get h^2/12 per kink (stated per case).
 
 cases:
@@ -602,38 +602,39 @@ cases:
   hand_calculation: The bundled jet peak 250 kW/m2 is returned unchanged.
 
 # ===========================================================================
-# Linear SDOF, Newmark average acceleration (seismic.sdof)
+# Linear SDOF, exact ramp propagator exp(A h) (seismic.sdof)
 #   u'' + 2 zeta w u' + w^2 u = -ag,  w = 2 pi / T
 # ===========================================================================
 - id: sdof-free-undamped-discrete-n20
   function: digitalmodel.seismic.sdof:integrate_sdof
   adapter: sdof
   inputs: {T: 1.0, zeta: 0.0, dt: 0.05, duration: 10.0, ground: zero, u0: 0.1, t_out: 1.0}
-  expected: {u: 0.09987035866937442}
+  expected: {u: 0.1}
   tolerance: {rel: 1.0e-9}
   units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
   source:
     type: textbook
-    ref: Newmark (1959), J. Eng. Mech. Div. ASCE 85(EM3); average-acceleration amplification matrix with eigenvalues exp(+-i theta), cos theta = (1 - W^2/4)/(1 + W^2/4)
+    ref: Chopra, Dynamics of Structures (4th ed., 2012), Sec. 2.1, u(t) = u0 cos(w t)
   hand_calculation: >-
-    Undamped free vibration from rest (v0 = 0, a0 = -w^2 u0) is exactly u_n = u0 cos(n theta) in the
-    average-acceleration recursion. W = w h = 2 pi x 0.05 = 0.3141593; q = (W/2)^2 = (pi/20)^2 = 0.0246740110;
-    cos theta = (1 - q)/(1 + q) = 0.9518402717; theta = 0.3116130 (= 2 atan(W/2)).
-    n = 20: u = 0.1 cos(6.232260) = 0.0998703587 m (exact u0 cos(2 pi) = 0.1; the deficit is period elongation).
+    Undamped free vibration from rest is u(t) = u0 cos(w t). The step is the exact propagator exp(A h),
+    so each sample advances the phase by w h = 2 pi x 0.05 = 0.3141593 rad with no period error.
+    At sample 20, t = 1 s = T, u = 0.1 cos(2 pi) = 0.1 m. For comparison, one Newmark
+    average-acceleration step would give cos theta = (1 - q)/(1 + q) = 0.9518402717 with
+    q = (pi/20)^2 = 0.0246740110, against cos(pi/10) = 0.9510565163.
 
 - id: sdof-free-undamped-discrete-n200
   function: digitalmodel.seismic.sdof:integrate_sdof
   adapter: sdof
   inputs: {T: 1.0, zeta: 0.0, dt: 0.05, duration: 10.0, ground: zero, u0: 0.1, t_out: 10.0}
-  expected: {u: 0.0873108891573669}
+  expected: {u: 0.1}
   tolerance: {rel: 1.0e-8}
   units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
   source:
     type: textbook
-    ref: Newmark (1959); average-acceleration method conserves energy (|eigenvalue| = 1)
+    ref: Chopra (2012) Sec. 2.1, u(t) = u0 cos(w t)
   hand_calculation: >-
-    n = 200: u = 0.1 cos(200 x 0.3116130) = 0.1 cos(62.32260) = 0.0873108892 m. The amplitude stays 0.1
-    (no numerical damping); only the phase drifts. rel 1e-8 for 200 steps of roundoff.
+    At sample 200, t = 10 s = 10 T, u = 0.1 cos(20 pi) = 0.1 m. The exact propagator
+    accumulates no phase drift over the ten periods.
 
 - id: sdof-free-undamped-fine-step
   function: digitalmodel.seismic.sdof:integrate_sdof
@@ -646,8 +647,7 @@ cases:
     type: textbook
     ref: Chopra, Dynamics of Structures (4th ed., 2012), Sec. 2.1, u(t) = u0 cos(w t)
   hand_calculation: >-
-    t = T/4: u = 0.05 cos(pi/2) = 0. Phase error (w h)^2/12 x w t = (3.14e-3)^2/12 x 1.571 = 1.3e-6 rad
-    -> |u| < 0.05 x 1.3e-6 = 6.5e-8 m; abs 1e-6 m.
+    t = T/4: u = 0.05 cos(pi/2) = 0. The exact propagator leaves rounding only (about 1e-16 m); abs 1e-6 m.
 
 - id: sdof-initial-velocity-undamped
   function: digitalmodel.seismic.sdof:integrate_sdof
@@ -661,9 +661,7 @@ cases:
     ref: Chopra (2012) Sec. 2.1, u(t) = (v0 / w) sin(w t)
   hand_calculation: >-
     t = T/4: u = v0 / w = 1 / (2 pi) = 0.1591549431 m. Phase error at the peak is second order in the
-    amplitude. The discrete undamped solution from rest at u0 = 0 is exactly u_n = (v0 / w) sin(n theta),
-    theta = 2 atan(w h / 2): the amplitude is unchanged, only the phase shifts. n theta = pi/2 - delta,
-    delta = (w h)^2/12 x w t = 8.2e-7 x 1.571 = 1.3e-6 rad -> rel error delta^2/2 = 8e-13; rel 1e-6.
+    amplitude. The exact propagator gives u_n = (v0 / w) sin(w t_n) to rounding; rel 1e-6.
 
 - id: sdof-free-damped-5pct
   function: digitalmodel.seismic.sdof:integrate_sdof
@@ -678,7 +676,7 @@ cases:
   hand_calculation: >-
     w = 2 pi, wD = 2 pi sqrt(0.9975) = 6.27532641; t = 0.5: e^(-0.05 x 2 pi x 0.5) = 0.85463600;
     wD t = 3.13766321, cos = -0.99999228, (0.05/0.99874922) sin = 0.05006262 x 0.00392944 = 1.96718e-4;
-    bracket = -0.99979556; u = 0.1 x 0.85463600 x (-0.99979556) = -0.0854461279 m. Newmark error (w h)^2/12 ~ 8e-7 per radian; rel 1e-5.
+    bracket = -0.99979556; u = 0.1 x 0.85463600 x (-0.99979556) = -0.0854461279 m. The exact propagator leaves rounding only; rel 1e-5.
 
 - id: sdof-free-critical-damping
   function: digitalmodel.seismic.sdof:integrate_sdof
@@ -692,19 +690,19 @@ cases:
     ref: Chopra (2012) Sec. 2.2.1, critically damped free vibration u = u0 (1 + w t) e^(-w t)
   hand_calculation: >-
     w t = 2 pi: u = (1 + 6.283185) e^(-6.283185) = 7.283185 x 0.0018674 = 0.0136009 m. The solution is
-    a small difference of decaying terms, so the h^2 truncation is ~1e-5 relative; rel 1e-4.
+    a small difference of decaying terms; the exact propagator leaves rounding only; rel 1e-4.
 
 - id: sdof-numpy-int64-period
   function: digitalmodel.seismic.sdof:integrate_sdof
   adapter: sdof
   inputs: {T: {new: "numpy:int64", args: [1]}, zeta: 0.0, dt: 0.05, duration: 1.0, ground: zero, u0: 0.1, t_out: 1.0}
-  expected: {u: 0.09987035866937442}
+  expected: {u: 0.1}
   tolerance: {rel: 1.0e-9}
   units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", u0: m, t_out: s, u: m}
   source:
     type: textbook
-    ref: Newmark (1959) discrete solution as sdof-free-undamped-discrete-n20
-  hand_calculation: T = numpy.int64(1) s is the same period; u_20 = 0.1 cos(20 x 0.3116130) = 0.0998703587 m.
+    ref: Chopra (2012) Sec. 2.1, as sdof-free-undamped-discrete-n20
+  hand_calculation: T = numpy.int64(1) s is the same period; u_20 = 0.1 cos(2 pi) = 0.1 m.
 
 - id: sdof-nan-period-refused
   function: digitalmodel.seismic.sdof:integrate_sdof
@@ -736,7 +734,7 @@ cases:
   units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, time_axis: "-", raises: "-"}
   source:
     type: hand_calculation
-    ref: The fixed-step Newmark recursion assumes one step h
+    ref: The fixed-step propagator exp(A h) assumes one step h
   hand_calculation: Second sample moved by 0.3 dt -> steps 0.013 and 0.007 s; a fixed-step solver must refuse.
 
 # ===========================================================================
@@ -756,10 +754,8 @@ cases:
     u_st = A / w^2 = 1 / 39.478418 = 0.0253303 m; SD = 2 u_st = 0.0506606 m; PSA = w^2 SD = 2.0 m/s2;
     SA = max|u'' + ag| = w^2 SD = 2.0 when zeta = 0; PSV = w SD = 0.3183099 m/s.
     Discrete check: the relative equation u'' + 2 zeta w u' + w^2 u = -ag puts -A on the right, so
-    from rest under the +A step u_n = -u_st (1 - cos(n theta)) exactly in the
-    average-acceleration recursion (|u_n| peaks at 2 u_st; u_500 = -0.0506606 m), theta = 2 atan(w h / 2) = w h (1 - 3.3e-6) at h = 1 ms. At
-    n = 500, n theta = pi (1 - 3.3e-6), so 1 - cos = 2 - 5e-11: the sampled peak is 2 u_st to
-    rel 3e-11; rel 1e-6.
+    from rest under the +A step u_n = -u_st (1 - cos(w t_n)), exact to rounding with the
+    propagator exp(A h). At n = 500 and h = 1 ms, w t = pi, so the peak is 2 u_st.
 
 - id: spectrum-step-5pct-overshoot
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
@@ -773,7 +769,7 @@ cases:
     ref: Chopra (2012) Sec. 4.3; damped step response peak u_max / u_st = 1 + exp(-pi zeta / sqrt(1 - zeta^2))
   hand_calculation: >-
     zeta = 0.05: exp(-0.05 pi / 0.998749) = exp(-0.157276) = 0.854468; ratio 1.854468 = PSA / A.
-    Newmark period error (w h)^2/12 = 3.3e-6 and sample-peak error ~1e-6; rel 1e-5.
+    The propagator is exact; the peak sampled at 1 ms is 1.8544655 (rel -1.27e-6); rel 1e-5.
 
 - id: spectrum-step-20pct-overshoot
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
@@ -793,9 +789,9 @@ cases:
     b = sqrt(1 - zeta^2)
     = 0.9797959, phi = asin zeta = 0.2013579 rad. Its peak is at wD t = pi - 2 phi, so
     t = (pi - 2 asin zeta) / (w b) = 0.4448945 s, where cos(wD t + phi) = -b and SA / A =
-    1 + exp(-zeta w t) = 1 + exp(-0.5590709) = 1.5717400. Average-acceleration stepping at 1 ms
-    gives 1.5717420 at 0.445 s (rel 1.26e-6); reporting PSA as SA gives 1.5266218 (rel -2.87e-2)
-    and fails.
+    1 + exp(-zeta w t) = 1 + exp(-0.5590709) = 1.5717400. Exact stepping sampled at 1 ms
+    gives 1.5717399 at 0.445 s. Reporting PSA as SA gives about 1.52662
+    (rel -2.87e-2) and fails.
 
 - id: spectrum-step-negative-ground
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
@@ -823,17 +819,17 @@ cases:
     ref: Chopra (2012) Sec. 3.2, steady-state resonant amplitude u0 = (A / w^2) / (2 zeta)
   hand_calculation: >-
     At w_g = w the steady amplitude is A / (2 zeta w^2), so PSA / A = 1 / (2 x 0.05) = 10. Transient
-    decays as e^(-zeta w t) = e^(-18.85) at 60 s. Trapezoidal stepping detunes the stiffness and the
-    damping term together: a harmonic sequence gives r = tan(pi h / Tg) / (pi h / Tg) = 1.000329117,
-    so the discrete steady PSA / A = 1 / hypot(1 - r^2, 2 zeta r) = 9.996493, a loss of 3.51e-4
-    before sampling. Stepping from rest for 6,000 intervals gives a sampled peak of 9.996277
-    (loss 3.72e-4); rel 2e-3.
+    decays as e^(-zeta w t) = e^(-18.85) at 60 s. A single trapezoidal step per sample would detune
+    both stiffness and damping: with r = tan(pi h / Tg) / (pi h / Tg) = 1.000329117, the steady
+    PSA / A = 1 / hypot(1 - r^2, 2 zeta r) = 9.996493, a loss of 3.51e-4. The exact propagator adds
+    no detuning, so the loss is the linear interpolation of the sine between samples, 1 - sinc(h/Tg)^2 = 3.29e-4
+    where sinc(x) = sin(pi x)/(pi x). The sampled peak is 9.99671.
 
 - id: spectrum-rigid-limit-sa-equals-pga
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
   adapter: response_spectrum
   inputs: {T: 0.02, zeta: 0.05, dt: 0.001, duration: 10.0, ground: sine, A: 2.0, Tg: 1.0}
-  expected: {SA_over_A: 1.0004001584624307}
+  expected: {SA_over_A: 1.0005147325530952}
   tolerance: {rel: 2.0e-5}
   units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, Tg: s, SA_over_A: "-"}
   source:
@@ -841,10 +837,11 @@ cases:
     ref: Chopra (2012) Sec. 3.6 transmissibility TR = sqrt(1 + (2 zeta r)^2) / sqrt((1 - r^2)^2 + (2 zeta r)^2); Sec. 6.8 (SA -> PGA as T -> 0)
   hand_calculation: >-
     r = Tn / Tg = 0.02, (2 zeta r)^2 = (2 x 0.05 x 0.02)^2 = 4e-6, (1 - r^2)^2 = 0.9996^2 = 0.99920016:
-    TR = sqrt(1 + 4e-6) / sqrt(0.99920016 + 4e-6) = 1.0000020 / 0.9996020 = 1.0004002. Independent
-    average-acceleration stepping gives 1.0004003274 (peak at 0.750 s), rel 1.7e-7. Sampling a 1 s
-    sine at 1 ms loses at most 1 - cos(pi x 0.001) = 4.9e-6 at the crest; rel 2e-5 holds both and
-    rejects the shortcut SA = PGA (ratio 1, rel error 4.0e-4).
+    TR = sqrt(1 + 4e-6) / sqrt(0.99920016 + 4e-6) = 1.0004002 in steady state.
+    From rest the first crest includes the decaying transient. On each ramp with slope m,
+    add the particular displacement -ag/w^2 + 2 zeta m/w^3 to the damped free solution,
+    matching displacement and velocity at the start. At 0.25234375 s the absolute
+    acceleration divided by A is 1.00051473. The rel 2e-5 band excludes SA = PGA.
 
 - id: spectrum-numpy-int-periods
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum

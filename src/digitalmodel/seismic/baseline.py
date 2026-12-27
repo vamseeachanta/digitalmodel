@@ -6,6 +6,8 @@ from numbers import Integral
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 
 def _require_integer(value: object, name: str) -> int:
     """Return ``value`` as an int; refuse bools, durations, floats and other non-integers.
@@ -26,9 +28,9 @@ def pre_event_mean(
 ) -> tuple[np.ndarray, float]:
     """Remove the mean of the first ``samples`` acceleration values."""
 
-    values = np.asarray(acceleration_m_s2, dtype=float)
-    if not np.all(np.isfinite(values)):
-        raise ValueError("acceleration_m_s2 must be finite (no NaN or inf)")
+    values = finite_values("acceleration_m_s2", acceleration_m_s2)
+    if values.ndim != 1:
+        raise ValueError("acceleration_m_s2 must be 1-D")
     samples = _require_integer(samples, "pre_event_mean samples")
     if samples <= 0:
         raise ValueError("pre_event_mean samples must be positive")
@@ -46,19 +48,22 @@ def polynomial_detrend(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Subtract a fitted polynomial trend from acceleration."""
 
-    time = np.asarray(time_s, dtype=float)
-    values = np.asarray(acceleration_m_s2, dtype=float)
-    if time.size != values.size:
-        raise ValueError("time_s and acceleration_m_s2 must have the same length")
-    if not np.all(np.isfinite(time)):
-        raise ValueError("time_s must be finite (no NaN or inf)")
-    if not np.all(np.isfinite(values)):
-        raise ValueError("acceleration_m_s2 must be finite (no NaN or inf)")
+    time = finite_values("time_s", time_s)
+    values = finite_values("acceleration_m_s2", acceleration_m_s2)
+    if time.ndim != 1 or values.shape != time.shape:
+        raise ValueError("time_s and acceleration_m_s2 must be 1-D and have the same length")
     order = _require_integer(order, "polynomial order")
     if order < 0:
         raise ValueError("polynomial order must be non-negative")
     if values.size <= order:
         raise ValueError("record length must exceed polynomial order")
-    coefficients = np.polyfit(time, values, order)
-    trend = np.polyval(coefficients, time)
+    # Evaluate in local time, but retain descending powers of seconds for callers.
+    if order == 0:
+        coefficients = np.array([values.mean()])
+        return values - coefficients[0], coefficients
+    if np.unique(time).size <= order:
+        raise ValueError("not enough distinct time_s for polynomial order")
+    fit = np.polynomial.Polynomial.fit(time, values, order)
+    trend = fit(time)
+    coefficients = fit.convert().coef[::-1]
     return values - trend, coefficients

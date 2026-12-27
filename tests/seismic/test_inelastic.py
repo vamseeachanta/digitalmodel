@@ -17,6 +17,7 @@ from digitalmodel.seismic.inelastic import (
     integrate_elastoplastic_sdof,
 )
 from digitalmodel.seismic.sdof import integrate_sdof
+from digitalmodel.seismic.mdof import integrate_mdof
 
 
 def _free(duration=3.0, dt=1e-4):
@@ -409,3 +410,101 @@ def test_bilinear_constant_ductility_matches_energy_balance(mu, alpha):
     fybar = mu / (2.0 * mu - 1.0 + alpha * (mu - 1.0) ** 2)
     assert s.strength_ratio[0] == pytest.approx(fybar, rel=2e-3)
     assert s.achieved_ductility[0] == pytest.approx(mu, rel=1e-6)
+
+
+def test_resonant_ramps_yield():
+    t = .02 * np.arange(101)
+    w = 10 * np.pi
+    ag = np.sin(w * t)
+    # Ten cycles, with the triangular interpolation kernel's sinc² attenuation.
+    psa = w * np.sinc(.1)**2
+    for r in (integrate_sdof(t, ag, natural_period_s=.2),
+              integrate_mdof(t, ag, mass_kg=[[1]], stiffness_n_m=[[w*w]])):
+        assert float(r.relative_displacement_m.ravel()[-1]) * w*w == pytest.approx(psa, rel=.001)
+    r = integrate_elastoplastic_sdof(t, ag, natural_period_s=.2,
+                                     yield_displacement_m=.025, damping_ratio=0)
+    assert r.ductility_demand == pytest.approx(1.0482, rel=.001)  # 64 subdivisions
+    assert np.any(r.plastic_displacement_m)
+
+
+def test_strongest_crossing():
+    t = .01 * np.arange(501)
+    ag = np.sin(8 * np.pi * t)
+    s = constant_ductility_spectrum(t, ag, [.2], target_ductility=5)
+    assert s.achieved_ductility[0] == pytest.approx(5, rel=1e-6)
+    # A 64-substep scan on [0.15, 0.22] spaced by 0.000025 gives 0.1541.
+    assert s.strength_ratio[0] == pytest.approx(.1541, rel=.001)
+    assert s.yield_pseudo_acceleration_m_s2[0] == pytest.approx(.5711, rel=.001)
+    direct = integrate_elastoplastic_sdof(t, ag, natural_period_s=.2, damping_ratio=.05,
+                                         yield_displacement_m=s.yield_displacement_m[0])
+    assert direct.ductility_demand == pytest.approx(5, rel=1e-6)
+
+
+def test_scan_returns_the_strongest_crossing_on_a_fine_grid():
+    # The returned strength is the largest at which mu = 5 is reached: no
+    # strength between it and the elastic one reaches mu on a 1001-point grid.
+    # An independent 64-substep integration crosses at Ay = 0.57117037 m/s2.
+    from digitalmodel.seismic import inelastic
+    t = .01 * np.arange(501)
+    ag = np.sin(8*np.pi*t)
+    s = constant_ductility_spectrum(t, ag, [.2], target_ductility=5)
+    assert s.yield_pseudo_acceleration_m_s2[0] == pytest.approx(.57117037, rel=3e-5)
+    u0 = s.elastic_sd_m[0]
+    ratios = np.linspace(s.strength_ratio[0] * (1 + 1e-6), 1, 1001)
+    demand = inelastic._response(ag, .01, .2, .05, ratios*u0, 0.) / (ratios*u0)
+    assert demand.max() < 5
+
+
+def _fine_newmark(ground, dt, period, zeta, uy, alpha, refine):
+    """Independent check: main's one-step return mapping on refined ramps."""
+    g = np.interp(np.arange((len(ground)-1)*refine + 1) / refine,
+                  np.arange(len(ground)), ground)
+    h = dt / refine
+    w = 2*np.pi/period
+    k, c, fy = w*w, 2*zeta*w, w*w*uy
+    a_eff = 4/h**2 + 2*c/h
+    x = v = up = peak = 0.
+    a = -g[0]
+    samples = [0.]
+    for i in range(1, len(g)):
+        u_pred, v_pred = x + h*v + .25*h*h*a, v + .5*h*a
+        rhs = -g[i] - c*v_pred + a_eff*u_pred
+        x = (rhs + k*up) / (a_eff + k)
+        offset = k*(x - up) - alpha*k*x
+        if abs(offset) > (1-alpha)*fy:
+            side = (1-alpha)*np.copysign(fy, offset)
+            x = (rhs - side) / (a_eff + alpha*k)
+            up = x - (alpha*k*x + side)/k
+        a = (x - u_pred) / (.25*h*h)
+        v = v_pred + .5*h*a
+        peak = max(peak, abs(x))
+        if i % refine == 0:
+            samples.append(x)
+    return peak / uy, np.array(samples)
+
+
+def test_yielding_history_matches_a_fine_independent_integration():
+    # Round 3, point 1: the event-located exact branches agree with a
+    # 1024-fold refined Newmark integration (phase error ~1e-8 rad).
+    t = .02 * np.arange(101)
+    ag = np.sin(10*np.pi*t)
+    r = integrate_elastoplastic_sdof(t, ag, natural_period_s=.2, yield_displacement_m=.025)
+    mu, history = _fine_newmark(ag, .02, .2, 0., .025, 0., 1024)
+    assert r.ductility_demand == pytest.approx(mu, rel=1e-6)
+    assert np.max(np.abs(r.relative_displacement_m - history)) < 1e-7
+
+
+def test_linear_history_is_consistent_with_the_yield_decision():
+    # Round 3, point 1: near resonance over 1200 cycles the response, the
+    # yield decision and the ductility come from one phase-exact history.
+    t = .005 * np.arange(12001)
+    ag = .01 * np.sin(2*np.pi*1199.5*t/60)
+    uy = .0015
+    r = integrate_elastoplastic_sdof(t, ag, natural_period_s=.05, yield_displacement_m=uy)
+    linear = integrate_sdof(t, ag, natural_period_s=.05)
+    k = (2*np.pi/.05)**2
+    assert r.ductility_demand < 1
+    assert not np.any(r.plastic_displacement_m)
+    assert np.max(np.abs(r.relative_displacement_m)) <= r.ductility_demand * uy
+    assert np.max(np.abs(r.restoring_force_per_mass_m_s2)) <= k * uy
+    assert np.max(np.abs(r.relative_displacement_m - linear.relative_displacement_m)) < 1e-9 * uy

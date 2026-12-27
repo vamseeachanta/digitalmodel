@@ -48,7 +48,7 @@ STATUS_LABEL = {
 _STATUS_ORDER = (AGREE, DIFFER, VERSION, INPUT, NOT_COMPARED, ONE_MACHINE)
 _ENV_FIELDS = (("os", "Operating system"), ("cpu_model", "CPU"),
                ("logical_cores", "Logical cores"), ("physical_cores", "Physical cores"),
-               ("ram_gb", "RAM (GB)"))
+               ("ram_gb", "RAM (GiB)"))
 _MISSING = "not recorded"
 
 
@@ -201,7 +201,17 @@ def _agreement(rows: list) -> dict:
                     f"in {where}; with different solver versions this is reported, "
                     f"not counted as a disagreement.")
             else:
-                sentences.append(f"{names} ran the same solver version and differ in {where}.")
+                unknown = [r["machine"] for r in (a, b)
+                           if not compare.version_recorded(r["solver_version"])]
+                if unknown:
+                    sentences.append(
+                        f"{names} differ in {where}. The solver version is "
+                        f"{_MISSING} for {' and '.join(unknown)}, so a version "
+                        f"change is not established and the difference is counted "
+                        f"as a disagreement.")
+                else:
+                    sentences.append(f"{names} ran the same solver version "
+                                     f"({a['solver_version']}) and differ in {where}.")
     result["differing_keys"] = _unique(keys)
 
     compared = ", ".join(result["machines"])
@@ -683,8 +693,11 @@ def render_html(model: dict) -> str:
 
 def write_report(paths, out) -> dict:
     """Read receipt files, write the HTML report to ``out`` and return the model."""
-    model = build_report(load_receipts(paths))
+    paths = list(paths)
     out = Path(out)
+    if out.exists() and any(out.samefile(path) for path in paths):
+        raise ValueError("report destination would overwrite a receipt")
+    model = build_report(load_receipts(paths))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render_html(model), encoding="utf-8", newline="\n")
     return model

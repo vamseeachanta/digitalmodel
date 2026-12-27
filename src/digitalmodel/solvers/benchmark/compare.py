@@ -10,6 +10,8 @@ from __future__ import annotations
 import math
 
 SLOWER_RATIO = 1.20
+# Written by solvers.*_version() when the install path carries no vNNN part.
+UNKNOWN_VERSION = "unknown"
 
 
 def _positive(value) -> bool:
@@ -52,8 +54,14 @@ def _matches(new: dict, base: dict, rel: float, ab: float) -> bool:
 
 def tolerances(new: dict, base: dict) -> tuple[float, float]:
     """Relative and absolute tolerance for a pair of entries (the looser of each)."""
-    return (max(base.get("rel_tol", 1e-6), new.get("rel_tol", 1e-6)),
-            max(base.get("abs_tol", 0.0), new.get("abs_tol", 0.0)))
+    def limit(key, default):
+        values = [entry.get(key, default) for entry in (base, new)]
+        if any(isinstance(x, bool) or not isinstance(x, (float, int))
+               or not math.isfinite(x) or x < 0 for x in values):
+            raise ValueError(f"{key} must be finite and nonnegative")
+        return max(values)
+
+    return limit("rel_tol", 1e-6), limit("abs_tol", 0.0)
 
 
 def differing_keys(new: dict, base: dict) -> list:
@@ -65,19 +73,32 @@ def differing_keys(new: dict, base: dict) -> list:
             or not _matches({key: fn[key]}, {key: fb[key]}, rel, ab)]
 
 
+def version_recorded(version) -> bool:
+    """True for a solver-version string that names a version.
+
+    None, numbers, blanks and the solvers' own ``UNKNOWN_VERSION`` sentinel
+    (any case, surrounding blanks ignored) are missing evidence.
+    """
+    return (isinstance(version, str) and bool(version.strip())
+            and version.strip().casefold() != UNKNOWN_VERSION)
+
+
 def fingerprint_status(new: dict, base: dict) -> str:
     """FAILED, INPUT_CHANGED, MATCH, VERSION_CHANGED or MISMATCH for two entries."""
-    if (not new.get("n_ok") or not _finite_fingerprint(new.get("fingerprint"))
-            or not _finite_fingerprint(base.get("fingerprint"))
-            or not new.get("fingerprint_consistent", True)
-            or not new.get("complete", True)):
-        return "FAILED"
+    for entry in (new, base):
+        count = entry.get("n_ok")
+        if (type(count) is not int or count <= 0
+                or not _finite_fingerprint(entry.get("fingerprint"))
+                or entry.get("fingerprint_consistent") is not True
+                or entry.get("complete", True) is not True):
+            return "FAILED"
     if new.get("input_sha256") != base.get("input_sha256"):
         return "INPUT_CHANGED"
     rel, ab = tolerances(new, base)
     if _matches(new["fingerprint"], base["fingerprint"], rel, ab):
         return "MATCH"
-    if new.get("solver_version") != base.get("solver_version"):
+    versions = new.get("solver_version"), base.get("solver_version")
+    if all(map(version_recorded, versions)) and versions[0] != versions[1]:
         return "VERSION_CHANGED"
     return "MISMATCH"
 
@@ -113,6 +134,9 @@ def compare(new: dict, base: dict, slower_ratio: float = SLOWER_RATIO) -> dict:
         row = {"case": b["case"], "variant": b["variant"]}
         if n is None:
             row.update(fingerprint="MISSING", timing="-")
+        elif any("repeats" in receipt and entry.get("n_ok") != receipt["repeats"]
+                 for receipt, entry in ((base, b), (new, n))):
+            row.update(fingerprint="FAILED", timing="-")
         elif (status := fingerprint_status(n, b)) in ("FAILED", "INPUT_CHANGED"):
             row.update(fingerprint=status, timing="-")
         else:

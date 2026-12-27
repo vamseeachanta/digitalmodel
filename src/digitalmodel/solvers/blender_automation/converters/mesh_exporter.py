@@ -23,12 +23,11 @@ class MeshExporter:
 
     SUPPORTED_FORMATS = {
         "stl": {
-            "binary": True,
-            "ascii": True,
+            "ascii_format": False,
             "use_scene_unit": True
         },
         "obj": {
-            "forward_axis": "-Z",
+            "forward_axis": "NEGATIVE_Z",
             "up_axis": "Y",
             "export_materials": True,
             "export_uv": True
@@ -40,7 +39,7 @@ class MeshExporter:
         },
         "gltf": {
             "export_format": "GLB",  # or GLTF_SEPARATE
-            "export_draco": False,
+            "export_draco_mesh_compression_enable": False,
             "export_materials": "EXPORT"
         },
         "dae": {  # Collada
@@ -106,10 +105,28 @@ class MeshExporter:
         default_options.update(format_options)
 
         # Add common options
-        if 'use_selection' in default_options:
-            default_options['use_selection'] = selection_only
-        if 'apply_modifiers' in default_options:
-            default_options['apply_modifiers'] = apply_modifiers
+        if file_format in {"obj", "stl", "ply"}:
+            default_options["export_selected_objects"] = selection_only
+            default_options["apply_modifiers"] = apply_modifiers
+        if file_format == "obj":
+            axis = default_options["forward_axis"]
+            if axis.startswith("-"):
+                default_options["forward_axis"] = "NEGATIVE_" + axis[1:]
+        if file_format == "stl":
+            binary = default_options.pop("binary", True)
+            ascii_requested = default_options.pop("ascii", False)
+            if ascii_requested or not binary:
+                default_options["ascii_format"] = True
+        if file_format == "gltf":
+            if "export_draco" in default_options:
+                default_options["export_draco_mesh_compression_enable"] = default_options.pop("export_draco")
+            default_options["use_selection"] = selection_only
+            default_options["export_apply"] = apply_modifiers
+        if file_format == "fbx":
+            default_options["use_mesh_modifiers"] = apply_modifiers
+            default_options["use_selection"] = selection_only
+        if file_format == "dae":
+            default_options["apply_modifiers"] = apply_modifiers
 
         return self.blender.export_file(
             blend_file,
@@ -262,6 +279,9 @@ class MeshExporter:
 
         results = []
 
+        from ..utils.file_utils import check_batch_destinations
+
+        check_batch_destinations(blend_files, output_dir, file_format)
         for blend_file in blend_files:
             try:
                 output_file = output_dir / f"{blend_file.stem}.{file_format}"

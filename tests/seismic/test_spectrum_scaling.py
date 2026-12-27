@@ -274,3 +274,9 @@ def test_suite_refuses_bad_weights():
         select_suite(SUITE, [1.0, 1.0], 1, weights=[0.0, 0.0])
     with pytest.raises(ValueError):
         select_suite(SUITE, [1.0, 1.0], 1, weights=[1.0, float("nan")])
+
+
+def test_permuted_scale_ratios_keep_input_order():
+    selected = select_suite([[.25, .25], [.5, .125]], [.5, .25], 1)
+    assert selected.indices.tolist() == [0]
+    assert selected.mse_ln[0] == pytest.approx(np.log(2)**2 / 4)

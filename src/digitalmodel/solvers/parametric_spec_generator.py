@@ -80,13 +80,13 @@ class FrequencySweep:
     def generate_ranges(self) -> list[list[float]]:
         """Return a list of frequency value lists, one per sweep step."""
         centers = np.linspace(self.start, self.end, self.steps)
-        # Build a small band around each center (±10% of spacing)
+        # Limit both sides equally near the low-frequency floor.
         spacing = (self.end - self.start) / max(self.steps - 1, 1)
         half_band = max(spacing * 0.4, 0.05)
         ranges = []
         for c in centers:
-            lo = max(c - half_band, 0.01)
-            hi = c + half_band
+            width = min(half_band, c - min(0.01, c / 2))
+            lo, hi = c - width, c + width
             vals = list(np.linspace(lo, hi, 5))
             ranges.append([round(v, 6) for v in vals])
         return ranges
@@ -157,10 +157,19 @@ class ParametricSpecGenerator:
             if not any("sweep" in t.lower() or "parametric" in t.lower() for t in tags):
                 tags.append(f"parametric-sweep-{i}")
             meta["tags"] = tags
-            specs.append(DiffractionSpec(**data))
+            spec = DiffractionSpec(**data)
+            if not spec.frequencies.to_frequencies_rad_s():
+                raise ValueError("frequencies must be nonempty")
+            for sweep in self._hull_sweeps:
+                field = spec
+                for key in sweep.parameter.split("."):
+                    if key not in getattr(type(field), "model_fields", {}):
+                        raise ValueError(f"unknown sweep parameter: {sweep.parameter}")
+                    field = getattr(field, key)
+            specs.append(spec)
         return specs
 
-    def generate_to_yaml(self, output_dir: Path) -> list[Path]:
+    def generate_to_yaml(self, output_dir: Path, *, source: Path | None = None) -> list[Path]:
         """Validate all specs before creating output, then write coordinate names.
 
         Filenames use the neutral metadata description, falling back to
@@ -177,7 +186,7 @@ class ParametricSpecGenerator:
         slug = slug[:64].rstrip("-")
         axes = self._axes()
         paths = []
-        for i, spec in enumerate(specs):
+        for i in range(len(specs)):
             remainder = i
             coordinates = []
             # _expand makes the first axis vary fastest; decode in that order.
@@ -186,18 +195,32 @@ class ParametricSpecGenerator:
                 remainder //= length
             suffix = "_".join(coordinates) or "base"
             fname = output_dir / f"spec_{slug}_{suffix}.yml"
+            if source is not None and fname.exists() and fname.samefile(source):
+                raise ValueError("sweep destination would overwrite the base spec")
+            paths.append(fname)
+        for fname, spec in zip(paths, specs):
             fname.write_text(
                 yaml.safe_dump(spec.model_dump(mode="json", exclude_none=True),
                                default_flow_style=False, sort_keys=False),
                 encoding="utf-8", newline="\n",
             )
-            paths.append(fname)
         return paths
 
     # ----- internals -----
 
     def _axes(self) -> list[tuple[str, int]]:
         """Describe axis sizes without generating ranges or copying variants."""
+        targets = (["frequencies"] * len(self._freq_sweeps)
+                   + ["wave_headings"] * len(self._heading_sweeps)
+                   + [s.parameter for s in self._hull_sweeps])
+        targets.sort()
+        for a, b in zip(targets, targets[1:]):
+            if a == b or b.startswith(a + "."):
+                raise ValueError(f"overlapping sweep targets: {a}, {b}")
+        for sweep in [*self._heading_sweeps, *self._hull_sweeps]:
+            if not isinstance(sweep.values, (list, tuple)):
+                raise ValueError("sweep values must be a sequence of cases")
+            _reject_bool(sweep.values)
         axes = []
         for i, sweep in enumerate(self._freq_sweeps):
             # Sweep dataclasses are mutable: revalidate at generation time.
@@ -299,10 +322,23 @@ def _check_spec_count(count: int, limit: int) -> None:
         raise ValueError(f"Sweep product {count} exceeds max_specs={limit}")
 
 
+def _reject_bool(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("boolean sweep value")
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, (list, tuple, np.ndarray)):
+        for item in value:
+            _reject_bool(item)
+
+
 def _validate_range(start: float, end: float, steps: int) -> None:
     """Validate an inclusive linear range before any sample allocation."""
     if isinstance(steps, bool) or not isinstance(steps, int) or steps <= 0:
         raise ValueError("range steps must be a positive integer")
+    _reject_bool((start, end))
+    if steps == 1 and start != end:
+        raise ValueError("distinct endpoints require at least two steps")
     if not math.isfinite(start) or not math.isfinite(end) or end < start:
         raise ValueError("range endpoints must be finite and nondecreasing")
 
@@ -349,7 +385,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             base, frequency_sweeps=[frequency] if frequency else None,
             heading_sweeps=[headings] if headings else None, max_specs=args.max_specs,
         )
-        paths = generator.generate_to_yaml(args.output_dir)
+        paths = generator.generate_to_yaml(args.output_dir, source=args.base)
     except (ValueError, OSError, yaml.YAMLError) as exc:
         parser.error(str(exc))
     print(f"Generated {len(paths)} specs.")

@@ -171,7 +171,7 @@ def _apply_baseline(
     if method == "none":
         return record.acceleration_m_s2.copy(), {"step": "baseline", "method": "none"}
     if method == "pre_event_mean":
-        samples = int(config.get("samples", min(10, record.npts)))
+        samples = config.get("samples", min(10, record.npts))
         corrected, offset = pre_event_mean(record.acceleration_m_s2, samples=samples)
         return corrected, {
             "step": "baseline",
@@ -180,7 +180,7 @@ def _apply_baseline(
             "offset_m_s2": offset,
         }
     if method in {"polynomial", "poly"}:
-        order = int(config.get("order", 1))
+        order = config.get("order", 1)
         corrected, coefficients = polynomial_detrend(
             record.time_s,
             record.acceleration_m_s2,

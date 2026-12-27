@@ -504,3 +504,104 @@ def test_cli_default_temp_root_keeps_failed_evidence_only(tmp_path, monkeypatch,
         assert code == 0 and retained == []
         assert not scratch.exists()
         assert "failed work retained" not in out
+
+
+def test_missing_version_cannot_excuse_doubled_drag():
+    base = _receipt([_entry("drag", 2, {"cd": .42}, sv="v2312")])
+    new = _receipt([_entry("drag", 2, {"cd": .84}, sv=None)])
+    assert not compare.compare(new, base)["ok"]
+
+
+@pytest.mark.parametrize("bad", [True, math.inf, None, -1, math.nan])
+@pytest.mark.parametrize("key", ["rel_tol", "abs_tol"])
+def test_invalid_tolerance(key, bad):
+    entry = _entry("drag", 2, {"cd": .42})
+    with pytest.raises(ValueError, match=key):
+        compare.compare(_receipt([{**entry, key: bad, "fingerprint": {"cd": .84}}]),
+                        _receipt([entry]))
+
+
+@pytest.mark.parametrize("bad", [{"n_ok": 0}, {"n_ok": True}, {"n_ok": 2},
+                                 {"complete": False}, {"fingerprint_consistent": False}])
+def test_ineligible_evidence_despite_flag(bad):
+    entry = _entry("drag", 2, {"cd": .42}, n_ok=3)
+    base = dict(_receipt([{**entry, **bad}]), repeats=3)
+    assert not compare.compare(_receipt([entry]), base)["ok"]
+
+
+@pytest.mark.parametrize("bad", [[], True])
+def test_empty_or_logical_fingerprint(tmp_path, bad):
+    receipt = _run([_case("drag", [_ok(3, bad)])], tmp_path, repeats=1)
+    assert not receipt["ok"] and not receipt["results"][0]["baseline_eligible"]
+
+
+def test_float_core_count_still_checks_proof(tmp_path):
+    case = _case("drag", [_ok(3, .42)])
+    case.variants = ["all"]
+    receipt = _run([case], tmp_path, repeats=1, cores=4.0)
+    assert not receipt["ok"] and not receipt["results"][0]["baseline_eligible"]
+
+
+def test_linux_guest_ticks_already_in_user(monkeypatch):
+    # Linux /proc/stat includes guest in user and guest_nice in nice.
+    monkeypatch.setattr(env.Path, "read_text", lambda _: "cpu0 8 0 0 92 0 0 0 0 8 0")
+    assert env._proc_stat() == [(100, 92)]
+
+
+@pytest.mark.parametrize("mesh,iteration,reason", [
+    ("Failed 1 mesh checks.", 100, "mesh"),
+    ("Mesh OK.", 90, "iteration"),
+])
+def test_openfoam_requires_valid_mesh_and_current_drag(tmp_path, monkeypatch, mesh, iteration, reason):
+    from types import SimpleNamespace
+    from digitalmodel.solvers.benchmark import solvers
+
+    foam = SimpleNamespace(root=tmp_path, environment=dict, version="test", metadata={})
+    monkeypatch.setattr(solvers, "resolve_openfoam", lambda: foam)
+    tutorial = tmp_path / "tutorials" / solvers.cases.OPENFOAM_TUTORIAL
+    for directory in ("0.orig", "constant/polyMesh", "postProcessing/forceCoeffs/0"):
+        (tutorial / directory).mkdir(parents=True)
+    (tutorial / "postProcessing/forceCoeffs/0/coefficient.dat").touch()
+    geometry = tmp_path / "tutorials/resources/geometry"
+    geometry.mkdir(parents=True)
+    (geometry / "motorBike.obj.gz").touch()
+    monkeypatch.setattr(solvers.cases, "prepare_openfoam_case", lambda *_: None)
+    monkeypatch.setattr(solvers.cases, "parse_force_coeffs",
+                        lambda _: {"iterations": iteration, "cd": .423})
+
+    def run(case, env, command, log, **kwargs):
+        if log == "checkMesh":
+            return "cells: 100\n" + mesh
+        if log == "simpleFoam":
+            return "nProcs : 8\nTime = 100\nEnd"
+        return ""
+
+    monkeypatch.setattr(solvers, "_foam", run)
+    with pytest.raises(ValueError, match=reason):
+        solvers.run_openfoam(tmp_path / "work", 8)
+
+
+# ------------------------------------------------- code-review r3 finding 3
+
+
+def _sentinel_version(monkeypatch):
+    """The version the MAPDL probe returns for an install under vLatest."""
+    from digitalmodel.solvers.benchmark import solvers
+
+    monkeypatch.setattr(solvers, "mapdl_executable",
+                        lambda: "/ansys_inc/vLatest/ansys/bin/mapdl")
+    return solvers.mapdl_version()
+
+
+@pytest.mark.parametrize("pair", [("v261", "SENTINEL"), ("SENTINEL", "v261"),
+                                  ("SENTINEL", "SENTINEL"), ("v261", " Unknown ")])
+def test_unknown_version_sentinel_does_not_waive_a_mismatch(pair, monkeypatch):
+    sentinel = _sentinel_version(monkeypatch)
+    assert sentinel == compare.UNKNOWN_VERSION
+    new_v, base_v = (sentinel if v == "SENTINEL" else v for v in pair)
+    base = _receipt([_entry("a", 10, {"x": 0.42}, sv=base_v)])
+    new = _receipt([_entry("a", 10, {"x": 0.84}, sv=new_v)])
+    result = compare.compare(new, base)
+    assert result["rows"][0]["fingerprint"] == "MISMATCH"
+    assert result["ok"] is False
+    assert not compare.version_recorded(sentinel)

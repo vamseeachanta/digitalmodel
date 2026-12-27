@@ -23,9 +23,11 @@ Intensity measures, all from the supplied acceleration without filtering:
   Effects on Structures, EERI). PSV is evaluated at 0.01 s steps.
 Integrals use the trapezoidal rule on the samples.
 
-The Newmark average-acceleration step elongates the period; this module
-requires dt <= T/10 for every requested period and refuses coarser steps
-rather than returning a degraded spectrum.
+Each sample step is exact for the record taken as linear between samples
+(``sdof._ramp_step``), so no period error accumulates. This module still
+requires dt <= T/10 for every requested period, so that the samples
+resolve the oscillator response, and refuses coarser steps rather than
+returning a degraded spectrum.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from digitalmodel.common.validate import finite_values, non_negative, positive
-from digitalmodel.seismic.sdof import integrate_sdof
+from digitalmodel.seismic.sdof import _ramp_step, integrate_sdof
 
 STANDARD_GRAVITY_M_S2 = 9.80665  # CGPM (1901) conventional value
 # Housner (1952) period band, 0.1 s to 2.5 s, sampled every 0.01 s.
@@ -79,7 +81,7 @@ def elastic_response_spectrum(
         raise ValueError("periods_s must contain at least one period")
     if not np.all(np.isfinite(periods)) or np.any(periods <= 0.0):
         raise ValueError("periods_s must be positive and finite")
-    time = np.asarray(time_s, dtype=float)
+    time = finite_values("time_s", time_s)
     if time.ndim == 1 and time.size >= 2:
         dt = float(time[1] - time[0])
         # Allow roundoff at equality: 1.1 - 1.0 evaluates above 0.1.
@@ -88,15 +90,34 @@ def elastic_response_spectrum(
                 f"time step {dt:g} s exceeds T/10 for the shortest period "
                 f"{periods.min():g} s; resample the record or drop that period"
             )
+    ground = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2)
     sd = np.empty_like(periods)
     sa = np.empty_like(periods)
     for i, period in enumerate(periods):
         result = integrate_sdof(
-            time_s, ground_acceleration_m_s2,
+            time, ground,
             natural_period_s=float(period), damping_ratio=damping_ratio,
         )
-        sd[i] = np.max(np.abs(result.relative_displacement_m))
-        sa[i] = np.max(np.abs(result.absolute_acceleration_m_s2))
+        # Resolve intersample extrema and the subsequent free response. A
+        # free underdamped peak recurs every half damped period. Sample
+        # two natural periods of free decay after the final ground load.
+        w = 2 * np.pi / period
+        u, v = result.relative_displacement_m, result.relative_velocity_m_s
+        peak_u, peak_a = np.max(np.abs(u)), np.max(np.abs(result.absolute_acceleration_m_s2))
+        subdivisions = int(np.ceil(512 * dt / period))
+        if subdivisions > 1:
+            state = np.stack((u[:-1], v[:-1], ground[:-1], np.diff(ground) / dt))
+            for j in range(1, subdivisions):
+                step = _ramp_step(w*w, 2*damping_ratio*w, np.ones(1), dt*j/subdivisions)
+                x, speed = step @ state
+                peak_u = max(peak_u, np.max(np.abs(x)))
+                peak_a = max(peak_a, np.max(np.abs(w*w*x + 2*damping_ratio*w*speed)))
+        tail = integrate_sdof(
+            np.linspace(0, 2*period, 513), np.zeros(513), natural_period_s=period,
+            damping_ratio=damping_ratio, initial_displacement_m=u[-1], initial_velocity_m_s=v[-1],
+        )
+        sd[i] = max(peak_u, np.max(np.abs(tail.relative_displacement_m)))
+        sa[i] = max(peak_a, np.max(np.abs(tail.absolute_acceleration_m_s2)))
     omega = 2.0 * np.pi / periods
     return ResponseSpectrum(
         period_s=periods,

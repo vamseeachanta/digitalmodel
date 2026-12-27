@@ -184,13 +184,28 @@ def test_kinematics_nan_case_reaches_compute_kinematics(monkeypatch):
 
 
 def test_rigid_limit_rejects_returning_pga():
-    """SA = PGA (ratio 1) is the shortcut; rel error 4.0e-4 must fail."""
+    """SA = PGA (ratio 1) is the shortcut; rel error 5.1e-4 must fail."""
     case = BY_ID["spectrum-rigid-limit-sa-equals-pga"]
     expected = case["expected"]["SA_over_A"]
     tol = run._tolerance_for(case, "SA_over_A")
     assert not run._within(1.0, expected, tol)[0]
-    # Independent average-acceleration integration gives 1.0004003274 (rel 1.69e-7).
-    assert run._within(1.0004003274153224, expected, tol)[0]
+    # Exact ramp solution from rest, through the first crest. The transient
+    # is still measurable even though the natural period is only 20 ms.
+    w, z, h = 100 * math.pi, .05, .001
+    d, wd = z*w, w*math.sqrt(1-z*z)
+    u = v = 0.
+    for i in range(253):
+        g = math.sin(2*math.pi*i*h)
+        m = (math.sin(2*math.pi*(i+1)*h) - g) / h
+        dt = h if i < 252 else 11*h/32
+        p, q = -g/w**2 + 2*z*m/w**3, -m/w**2
+        a = u - p
+        b = (v - q + d*a) / wd
+        c, s = math.cos(wd*dt), math.sin(wd*dt)
+        free = math.exp(-d*dt) * (a*c + b*s)
+        u = p + dt*q + free
+        v = q - d*free + wd*math.exp(-d*dt)*(b*c - a*s)
+    assert run._within(abs(w*w*u + 2*d*v), expected, tol)[0]
 
 
 def test_fire_water_flags_are_listed_independently_of_the_model():
@@ -293,7 +308,9 @@ def test_damped_step_derivation_states_the_relative_equation_sign():
     t = np.arange(5001) * dt
     r = integrate_sdof(t, np.ones(t.size), natural_period_s=1.0, damping_ratio=z)
     restoring = w * w * r.relative_displacement_m + 2 * z * w * r.relative_velocity_m_s
-    assert restoring[445] == pytest.approx(-1.57174201, rel=1e-7)
+    b = math.sqrt(1 - z*z)
+    expected = math.exp(-z*w*.445) * math.cos(w*b*.445 + math.asin(z)) / b - 1
+    assert restoring[445] == pytest.approx(expected, rel=1e-7)
     assert r.relative_acceleration_m_s2[445] + 1.0 == pytest.approx(-restoring[445], rel=1e-9)
     text = " ".join(str(v) for v in BY_ID["spectrum-step-20pct-overshoot"]["source"].values())
     text += " " + BY_ID["spectrum-step-20pct-overshoot"]["hand_calculation"]
@@ -331,14 +348,13 @@ def test_undamped_step_derivation_states_the_displacement_sign():
     w, h = 2 * math.pi, 0.001
     t = np.arange(5001) * h
     r = integrate_sdof(t, np.ones(t.size), natural_period_s=1.0, damping_ratio=0.0)
-    theta = 2 * math.atan(w * h / 2)
     u_st = 1.0 / w**2
     assert r.relative_displacement_m[500] == pytest.approx(
-        -u_st * (1 - math.cos(500 * theta)), rel=1e-9)
+        -u_st * (1 - math.cos(500 * w * h)), rel=1e-12)
     assert r.relative_displacement_m[500] == pytest.approx(-0.050660591820, rel=1e-10)
     text = BY_ID["spectrum-step-undamped-daf2"]["hand_calculation"]
-    assert "u_n = -u_st (1 - cos(n theta))" in text
-    assert "u_n = u_st (1 - cos(n theta))" not in text
+    assert "u_n = -u_st (1 - cos(w t_n))" in text
+    assert "u_n = u_st (1 - cos(w t_n))" not in text
 
 
 # Review round 5, point 2: the trapezoidal rule detunes both the stiffness
@@ -357,7 +373,7 @@ def test_resonance_error_budget_includes_the_damping_term():
     t = np.arange(6001) * h
     res = integrate_sdof(t, np.sin(2 * math.pi * t), natural_period_s=1.0, damping_ratio=z)
     peak = (2 * math.pi) ** 2 * np.nanmax(np.abs(res.relative_displacement_m))
-    assert 1 - peak / 10 == pytest.approx(3.72311e-4, rel=1e-4)
+    assert 1 - peak / 10 == pytest.approx(1 - np.sinc(h)**2, rel=1e-4)
     text = BY_ID["spectrum-resonance-5pct"]["hand_calculation"]
-    assert "3.51e-4" in text and "3.72e-4" in text
+    assert "3.51e-4" in text and "3.29e-4" in text
     assert "~ 2e-5" not in text

@@ -313,3 +313,23 @@ def test_undamped_energy_remains_bounded_with_coarse_steps():
         result.relative_velocity_m_s**2 + 4.0 * result.relative_displacement_m**2
     )
     np.testing.assert_allclose(energy_per_half_mass, 0.4, rtol=0, atol=1e-13)
+
+
+@pytest.mark.parametrize("name", ["natural_period_s", "damping_ratio", "mass_kg",
+                                  "initial_displacement_m", "initial_velocity_m_s"])
+@pytest.mark.parametrize("bad", [np.timedelta64(1), np.datetime64("2020"), np.ma.masked,
+                                 True, np.bool_(False), None, 1 + 0j, "1.0"])
+def test_scalar_inputs_refuse_time_and_non_real_values(name, bad):
+    # np.timedelta64 is a NumPy integer; np.float64() would read it as 1.0.
+    t = .01 * np.arange(21)
+    kwargs = {"natural_period_s": .5, name: bad}
+    with pytest.raises(ValueError):
+        integrate_sdof(t, np.sin(t), **kwargs)
+
+
+def test_numpy_int32_scalars_are_accepted():
+    t = np.arange(21, dtype=np.int32)
+    r = integrate_sdof(t, np.ones(21, dtype=np.int32), natural_period_s=np.int32(20),
+                       mass_kg=np.int32(3))
+    ref = integrate_sdof(t.astype(float), np.ones(21), natural_period_s=20.0)
+    assert np.array_equal(r.relative_displacement_m, ref.relative_displacement_m)
