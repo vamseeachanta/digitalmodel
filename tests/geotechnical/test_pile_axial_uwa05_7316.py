@@ -114,3 +114,10 @@ def test_two_point_profile_integrates_the_shaft_between_the_cpt_nodes():
     result = uwa05_axial_capacity(depth, np.full(2, qc), 10.0 * depth, outer_diameter_m=1.0,
                                   inner_diameter_m=0.0, penetration_m=20.0, delta_f_deg=29.0)
     assert result.shaft_kn == pytest.approx(shaft, rel=1e-3)
+
+
+def test_limits_state_that_the_shaft_grid_only_reduces_sampling_dependence():
+    # After-merge read of #8507: the refined grid is not sampling-independent, so the
+    # returned limits must not let a reader assume it is.
+    from digitalmodel.geotechnical.pile_axial_uwa05 import LIMITS
+    assert any("reduces, not removes" in item and "4000-step" in item for item in LIMITS)

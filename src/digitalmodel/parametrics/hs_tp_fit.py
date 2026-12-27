@@ -29,14 +29,15 @@ not established by this fit.
 
 :func:`fit_wave_scatter_row` fits the held hourly series behind a
 ``data/wave_scatter`` row by its id (``HELD_SERIES``). On the NDBC 44008 and
-42002 2019-2023 records the model Hs quantiles from 50 % to 99.9 % lie within
-5 % of the record's; the 1 % quantile does not (tested). The 2006-2009 Exmouth
-record is refused: its sigma(h) fit is not positive at Hs 0.45 m. On the
-NDBC 44008 2015-2018 record the same 5 % holds from 50 % up; the fitted median
-Tp of its 3.0-3.5 m bin is 3.06 % under the record's (tested).
+42002 2019-2023 records and NDBC 44008 2015-2018 the model Hs quantiles at
+50 %, 90 %, 99 % and 99.9 % lie within 5 % of the record's. The 1 % quantile
+falls outside that tolerance. For 44008 in 2015-2018 the fitted median Tp
+in the 3.0-3.5 m bin is 3.05 % below the geometric mean of the recorded periods.
+The 2006-2009 Exmouth record is refused because its sigma(h) fit is not
+positive at Hs 0.45 m.
 
 ``months`` fits one season. On the three NDBC rows the winter (12, 1, 2) and
-summer (6, 7, 8) fits hold their season's Hs quantiles from 50 % to 99 %
+summer (6, 7, 8) fits hold their season's Hs quantiles at 50 %, 90 % and 99 %
 within 5 %. The 44008 2019-2023 winter median is 2.00 m, the summer median
 1.02 m, so a pooled fit does not describe either season (tested).
 
@@ -45,16 +46,18 @@ with a held ``*_hourly_mwd.csv`` series (``HELD_DIRECTION``). A sector is named
 by its centre, 0 to 330 degrees, and holds directions as
 ``wave_scatter.count_direction_table`` counts them, so the pair count of a
 sector equals that sector's column of the row's committed ``wave_direction``
-table (tested). The direction is where the waves come from, measured clockwise
-from true north. A sector fit is of the hours in that sector only; the
-directional distribution of extremes is not established by it.
+table (tested). NDBC MWD gives the direction waves at the dominant wave
+period (DPD) come from, measured clockwise from true north. A sector fit
+covers only that sector. The directional distribution of extremes is not
+established by it.
 
 ``lower_tail_join_probability`` p replaces the Weibull below its quantile at p
 with a log-normal tail joined there: ``Hs(u) = eta exp(s (Phi^-1(u) - Phi^-1(p)))``,
 eta the Weibull quantile at p. The slope s is the least-squares fit through
 the origin of ``ln(record quantile / eta)`` on ``Phi^-1(u) - Phi^-1(p)`` at
 u = 0.005, 0.010, ... below p (``lower_tail_slope="record"``, the default).
-The distribution function is continuous at eta; the density is not, and
+The distribution function is continuous at eta. Density continuity is
+not guaranteed. The diagnostic
 ``lower_tail.density_ratio_at_join`` gives the tail density just below eta
 over the Weibull density just above it. ``lower_tail_slope="density"`` sets
 instead ``s = phi(Phi^-1(p)) / (eta f_W(eta))``, f_W the Weibull density, so
@@ -62,9 +65,9 @@ the density is continuous at eta too; the tail is then not fitted to the
 record quantiles below p. A log-normal lower body joined to a Weibull upper tail is
 the hybrid form of Haver (1985), Applied Ocean Research 7(2), 85-92; the
 anchored slope fit is this module's own and not from that paper. With p = 0.5
-the 1 % quantile of the NDBC 44008 and 42002 2019-2023 fits moves from +25.5 %
-and +47.0 % to -7.5 % and -5.4 % of the record's; quantiles at and above p
-are those of the Weibull (tested).
+the relative errors in the 1 % Hs quantile for NDBC 44008 and 42002 in
+2019-2023 change from +25.5 % and +47.0 % to -7.5 % and -5.4 % with the record
+slope. Quantiles at and above p are those of the Weibull (tested).
 """
 
 from __future__ import annotations
@@ -228,11 +231,10 @@ def fit_hs_tp_joint_model(
 def _tail_gaps(tail: dict[str, Any]) -> list[str]:
     if tail["slope_basis"] == "density":
         return ["Hs lower-tail quantiles: the slope makes the density continuous at the "
-                "join and is not fitted to the record below it; the density's slope "
-                "is not continuous there"]
-    return [f"Hs density at the join: the log-normal tail and the Weibull meet in "
-            f"value, not in slope, so the density jumps there (tail over Weibull "
-            f"{tail['density_ratio_at_join']:.3f})"]
+                "join and is not fitted to the record below it. Continuity of the "
+                "density derivative is not guaranteed."]
+    return ["Hs density continuity at the join is not guaranteed "
+            f"(tail over Weibull {tail['density_ratio_at_join']:.3f})"]
 
 
 def _lower_tail(h: np.ndarray, weibull: dict[str, float], join: float,
@@ -307,6 +309,8 @@ def _sector_of(deg: float) -> float:
     from digitalmodel.data_systems.wave_scatter import DIRECTION_SECTOR_WIDTH_DEG as width
 
     # The rule of wave_scatter.count_direction_table.
+    if not math.isfinite(deg) or not 0 <= deg <= 360:
+        raise CaseSpecError(f"direction {deg} lies outside 0 to 360 degrees")
     return width * int(((deg + width / 2.0) % 360.0) // width)
 
 
@@ -340,17 +344,23 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
         raise CaseSpecError("sectors need a direction_path holding hourly MWD")
     rows = wave_scatter.read_hourly(path)
     every = [r for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
-    direction: dict[Any, float | None] = {}
+    if season is not None or heading is not None:
+        # The catalogue check counts every complete pair, including excluded hours.
+        _pairs([r["hs_m"] for r in every], [r["tp_s"] for r in every])
+    sector: dict[Any, float | None] = {}
     if heading is not None:
         direction_rows = wave_scatter.read_hourly_direction(direction_path)
         if [r["time_utc"] for r in rows] != [r["time_utc"] for r in direction_rows]:
             raise CaseSpecError(f"{direction_path}: direction file hours differ from {path}")
-        direction = {r["time_utc"]: r["mwd_deg"] for r in direction_rows}
-    missing = sum(1 for r in every if heading is not None and direction[r["time_utc"]] is None)
+        for row in direction_rows:
+            hour, deg = row["time_utc"], row["mwd_deg"]
+            if hour in sector:
+                raise CaseSpecError(f"{direction_path}: duplicate direction timestamp {hour}")
+            sector[hour] = None if deg is None else _sector_of(deg)
+    missing = sum(1 for r in every if heading is not None and sector[r["time_utc"]] is None)
     pairs = [(r["hs_m"], r["tp_s"]) for r in every
              if (season is None or r["time_utc"].month in season)
-             and (heading is None or (direction[r["time_utc"]] is not None
-                                      and _sector_of(direction[r["time_utc"]]) in heading))]
+             and (heading is None or sector[r["time_utc"]] in heading)]
     if not pairs:
         raise CaseSpecError(f"{path}: no hour holds both Hs and Tp"
                             + ("" if season is None else f" in months {season}")
@@ -383,9 +393,8 @@ def fit_hs_tp_record(path: str | Path, *, hs_path: str, tp_path: str,
                 if item.startswith("wave direction and season") else item
                 for item in diag["not_established"]
             ) if not item.startswith("wave direction")
-        ] + [f"direction: sectors centred on {names} degrees only (MWD, the mean "
-             "direction of the whole sea state, not of swell or wind sea apart); "
-             "the fit does not describe the other sectors"]
+        ] + [f"direction: sectors centred on {names} degrees only (MWD). "
+             "The fit does not describe the other sectors."]
     return fit
 
 
@@ -402,9 +411,11 @@ HELD_SERIES = {
     "ndbc-44008-2008-2013": "NDBC_44008_2008_2013",
     "ndbc-44008-1999-2007": "NDBC_44008_1999_2007",
     "ndbc-44008-1982-1995": "NDBC_44008_1982_1995",
+    "ndbc-44008-1996-1998": "NDBC_44008_1996_1998",
     "ndbc-42001-2019-2023": "NDBC_42001_2019_2023",
     "ndbc-42040-2019-2023": "NDBC_42040_2019_2023",
     "ndbc-44017-2015-2022": "NDBC_44017_2015_2022",
+    "ndbc-44025-2015-2022": "NDBC_44025_2015_2022",
 }
 
 
@@ -418,6 +429,7 @@ HELD_DIRECTION = {
     "ndbc-42001-2019-2023": "NDBC_42001_2019_2023_MWD",
     "ndbc-42040-2019-2023": "NDBC_42040_2019_2023_MWD",
     "ndbc-44017-2015-2022": "NDBC_44017_2015_2022_MWD",
+    "ndbc-44025-2015-2022": "NDBC_44025_2015_2022_MWD",
 }
 
 
@@ -463,4 +475,9 @@ def fit_wave_scatter_row(row_id: str, *, hs_path: str, tp_path: str,
         raise CaseSpecError(f"{row_id}: {diag['n_pairs_all_months']} pairs in the series, "
                             f"{row['record']['valid_hours']} valid hours in the row")
     diag.update(row_id=row_id, citation_id=row["citation_id"], period_basis=row["period_basis"])
+    if sectors is not None and row_id.startswith("ndbc-"):
+        diag["direction_definition"] = (
+            "NDBC MWD is the direction waves at the dominant wave period (DPD) come from, "
+            "clockwise from true north."
+        )
     return fit
