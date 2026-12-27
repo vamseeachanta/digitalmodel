@@ -97,7 +97,7 @@ _DERIVED_PATHS = tuple(
     [f"line_types.0.{key}" for key in (
         "name", "wall_thickness_m", "smys_pa", "smys_note", "steel_mass_kg_per_m",
         "displaced_mass_kg_per_m", "axial_stiffness_n", "bending_stiffness_n_m2")]
-    + ["structure.tensioner_set_tension_n", "structure.tensioner_note"])
+    + ["structure.tensioner_set_tension_n", "structure.tensioner_note", "structure.contents_note"])
 
 
 def load_pipelay_installation(
@@ -161,11 +161,7 @@ def load_pipelay_installation(
                 "a spreading exponent is given exactly when the sea has more than one "
                 "spectral direction")
         method = row.get("contents_method", "uniform")
-        if method == "free_flooding" and row["contents_density_kg_m3"] is not None:
-            raise CatalogueValidationError(
-                "free flooding contents take the sea water density; give no contents density")
-        if method == "uniform" and row["contents_density_kg_m3"] is None:
-            raise CatalogueValidationError("uniform contents need a contents density")
+        _check_contents(method, row["contents_density_kg_m3"])
         stinger = row["stinger"]
         if (stinger["radius_m"] is None) != (stinger["curved_length_m"] is None):
             raise CatalogueValidationError("stinger radius and curved length are given together")
@@ -182,6 +178,19 @@ def load_pipelay_installation(
     if used != set(citations):
         raise CatalogueValidationError("unreferenced citation")
     return result
+
+
+def _check_contents(method: str, density: float | None) -> None:
+    if method == "free_flooding":
+        if density is not None:
+            raise CatalogueValidationError(
+                "free flooding contents take the sea water density; give no contents density")
+    elif method == "uniform":
+        if density is None:
+            raise CatalogueValidationError("uniform contents need a contents density")
+        validate.non_negative("contents_density_kg_per_m3", density)
+    else:
+        raise CatalogueValidationError("contents_method must be uniform or free_flooding")
 
 
 def _check_pipe_tensioners(row: dict[str, Any]) -> None:
@@ -429,11 +438,12 @@ def expand_matrix(
     >= 1, with a spreading exponent > 0 exactly when it is given and above 1.
     A wave without ``spectral_directions`` is long-crested (one direction), so
     it may not carry a spreading exponent; the four-key wave ``type``,
-    ``hs_m``, ``tz_s``, ``direction_deg`` stays valid;
-    the line type inputs as ``line_type`` states; each pipe tensioner's set
-    tension > 0, its connection arc lengths a non-empty list in [0, line
-    length] (the case's line length before a depth axis drops it), and the
-    winch names unique. No two axes may overlap (one path a part of the
+    ``hs_m``, ``tz_s``, ``direction_deg`` stays valid.
+    Uniform contents require a nonnegative density and free flooding takes
+    no density. The line type inputs follow ``line_type``. Each pipe tensioner
+    needs positive set tension, a unique name and a non-empty list of connection
+    arc lengths in [0, line length] (before a depth axis drops the length).
+    No two axes may overlap (one path a part of the
     other, such as ``structure.pipe_tensioners`` and
     ``structure.pipe_tensioners.0.set_tension_n``). Python and NumPy integers
     are accepted. A missing required field is refused; the optional ones are
@@ -517,6 +527,9 @@ def _derive(case: dict[str, Any], row_id: str, *, drop_length: bool) -> None:
                "pipe": {key: pipe[name] for key, name in _PIPE_INPUTS.items()},
                "seawater_density_kg_m3": env["seawater_density_kg_per_m3"]}
         structure = case["structure"]
+        _check_contents(structure["contents_method"], structure["contents_density_kg_per_m3"])
+        if structure["contents_method"] == "uniform":
+            structure.pop("contents_note", None)
         tension, note = _tension_fields(structure["pipe_tensioners"],
                                         structure["line_length_m"])
     except KeyError as exc:

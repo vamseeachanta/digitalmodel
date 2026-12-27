@@ -68,7 +68,7 @@ from digitalmodel.data_systems.mooring_chain_cases import (
     DEFAULT_CATALOGUE as CHAIN_CATALOGUE,
 )
 from digitalmodel.data_systems.mooring_chain_cases import chain_properties
-from digitalmodel.parametrics.case_spec import validate_case_spec
+from digitalmodel.parametrics.case_spec import _case_id, _plain_value, validate_case_spec
 from digitalmodel.parametrics.case_spec_orcaflex import to_modular_spec
 from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import (
     CHAIN_DATABASE,
@@ -240,9 +240,9 @@ def _spread(segments: list[dict[str, Any]], *, water_depth_m: float, n_legs: int
     if check_length:
         leg = sum(seg["length_m"] for seg in segments)
         reach = math.hypot(r_a - r_f, z_f + depth)
-        if leg <= reach:
-            raise ValueError(f"leg length {leg:g} m is shorter than the anchor-to-fairlead "
-                             f"distance {reach:.1f} m")
+        if leg <= reach or math.isclose(leg, reach, rel_tol=1e-12):
+            raise ValueError(f"leg length {leg:g} m is equal to or shorter than "
+                             f"the anchor-to-fairlead distance {reach:.1f} m")
     neutral = [_neutral_segment(seg) for seg in segments]
     lines, azimuths = [], []
     for i in range(n_legs):
@@ -328,6 +328,12 @@ def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: floa
     straight anchor-to-fairlead distance is refused.
     """
     segments = list(segments)
+    for segment in segments:
+        if segment["segment_type"] == "chain":
+            props = segment["properties"]
+            for field in ("nominal_diameter_mm", "breaking_load_kn", "axial_stiffness_kn",
+                          "mass_in_air_kg_per_m"):
+                validate.positive(field, props.get(field))
     depth = validate.positive("water_depth_m", water_depth_m)
     name = leg_name or "_".join(_segment_label(seg) for seg in segments)
     return _spread(segments, water_depth_m=depth, n_legs=n_legs,
@@ -350,17 +356,38 @@ def _with_wave(case: dict[str, Any], wave: dict[str, Any] | None) -> dict[str, A
     return case
 
 
+def _composite_wave(wave: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(wave, dict):
+        raise ValueError("each sea state must be a wave mapping")
+    if not isinstance(wave.get("theory"), str) or not wave["theory"].strip():
+        raise ValueError("sea state needs a wave theory")
+    return {
+        **_plain_value("wave", wave),
+        "hs_m": validate.non_negative("hs_m", wave.get("hs_m")),
+        "tp_s": validate.positive("tp_s", wave.get("tp_s")),
+        "heading_deg": validate.finite("heading_deg", wave.get("heading_deg")),
+    }
+
+
 def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
                             water_depths_m: list[float],
                             sea_states: list[dict[str, Any]] | None = None,
                             **layout: Any) -> list[dict[str, Any]]:
-    """Every combination of water depth, named leg build and sea state, in that order."""
+    """Combine depth, leg build and sea state in that order.
+
+    Each wave needs a theory, nonnegative Hs, positive Tp and finite heading.
+    The case ID includes a digest of every wave field, including optional gamma.
+    """
     if not legs or not water_depths_m:
         raise ValueError("legs and water_depths_m must not be empty")
-    waves = list(sea_states) if sea_states else [None]
-    cases = [_with_wave(composite_spread_case(legs[name], water_depth_m=depth,
-                                              leg_name=name, **layout), wave)
-             for depth, name, wave in itertools.product(water_depths_m, legs, waves)]
+    waves = [_composite_wave(w) for w in sea_states] if sea_states else [None]
+    cases = []
+    for depth, name, wave in itertools.product(water_depths_m, legs, waves):
+        case = composite_spread_case(legs[name], water_depth_m=depth, leg_name=name, **layout)
+        _with_wave(case, wave)
+        if wave is not None:
+            case["case_id"] = _case_id(case["case_id"], wave)
+        cases.append(case)
     if len({c["case_id"] for c in cases}) != len(cases):
         raise ValueError("repeated inputs give duplicate cases")
     return cases

@@ -194,3 +194,18 @@ def test_native_image_accessor_never_uses_high_level_guess(monkeypatch):
         return value
     result,_=capture(monkeypatch,factory)
     assert all(r['post_table']['status']=='OBSERVED_AFTER_TABLE' for r in result['records'])
+
+
+def test_initial_iterator_can_reuse_one_row(monkeypatch):
+    def rows():
+        row = {}
+        for pid in (1, 2):
+            row.update(initial_row(pid))
+            yield row
+
+    result, calls = capture(monkeypatch, initial={1: 0, 2: 0}, final={1: 0},
+                            rows=rows(), triggers=[2])
+    assert calls == []
+    record, = result['records']
+    assert record['original_row_status'] == 'RETAINED'
+    assert record['initial_identity'] == initial_row(2)

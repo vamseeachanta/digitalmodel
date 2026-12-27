@@ -127,3 +127,63 @@ def test_worked_composite_matrix_has_twelve_cases_and_each_bridges():
     assert {s.mooring.lines[0].segments[1].type.value for s in specs} == {"polyester", "wire_rope"}
     assert all(math.isclose(sum(seg.length for seg in s.mooring.lines[0].segments), 1450.0)
                for s in specs)
+
+
+def test_composite_preserves_studlink_stiffness():
+    leg = _leg()
+    leg[0] = rope.chain_segment("R4", 76, "studlink", length_m=150)
+    # Orcina OrcaFlex help, Chain, studlink EA = 101 d² kN with d in mm.
+    case = rope.composite_spread_case(leg, water_depth_m=300, **LAYOUT)
+    assert rope.to_orcaflex(case).mooring.lines[0].segments[0].axial_stiffness == 583376
+
+
+@pytest.mark.parametrize("field", ["axial_stiffness_kn", "breaking_load_kn",
+                                    "mass_in_air_kg_per_m", "nominal_diameter_mm"])
+@pytest.mark.parametrize("bad", [None, math.nan, math.inf])
+def test_composite_requires_chain_properties(field, bad):
+    leg = _leg()
+    leg[0] = rope.chain_segment("R4", 76, "studlink", length_m=150)
+    leg[0]["properties"][field] = bad
+    with pytest.raises((TypeError, ValueError), match=field):
+        rope.composite_spread_case(leg, water_depth_m=300, **LAYOUT)
+
+
+def test_composite_distinguishes_wave_direction_and_spectrum():
+    waves = [dict(SEA_STATES[0], heading_deg=h, gamma=g)
+             for h, g in [(0, 3.3), (90, 3.3), (90, 4.0)]]
+    inputs = dict(legs={"leg": _leg()}, water_depths_m=[300], **LAYOUT)
+    cases = rope.expand_composite_matrix(sea_states=waves, **inputs)
+    assert len({case["case_id"] for case in cases}) == 3
+    trains = [rope.to_orcaflex(case).environment.waves.trains[0] for case in cases]
+    assert [(t.direction, t.gamma) for t in trains] == [(0, 3.3), (90, 3.3), (90, 4.0)]
+    with pytest.raises(ValueError, match="duplicate"):
+        rope.expand_composite_matrix(sea_states=waves * 2, **inputs)
+
+
+@pytest.mark.parametrize("field,bad", [("heading_deg", None), ("heading_deg", math.nan),
+                                        ("hs_m", -1), ("tp_s", 0), ("theory", "")])
+def test_composite_refuses_invalid_sea_state(field, bad):
+    wave = {**SEA_STATES[0], field: bad}
+    with pytest.raises((TypeError, ValueError), match=field):
+        rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                     sea_states=[wave], **LAYOUT)
+
+
+def test_composite_refuses_decimal_equality_at_straight_reach():
+    # 90.3 times the 5-12-13 triangle gives 451.5, 1083.6 and 1173.9 m.
+    layout = dict(LAYOUT, anchor_radius_m=1123.6, water_depth_m=461.5)
+    leg = _leg()
+    leg[1]["length_m"] = 923.9
+    with pytest.raises(ValueError, match="leg length"):
+        rope.composite_spread_case(leg, **layout)
+    leg[1]["length_m"] += 0.001
+    case = rope.composite_spread_case(leg, **layout)
+    assert case["components"][0]["leg_length_m"] == pytest.approx(1173.901, abs=1e-9)
+
+
+def test_composite_requires_explicit_heading():
+    wave = dict(SEA_STATES[0])
+    del wave["heading_deg"]
+    with pytest.raises((TypeError, ValueError), match="heading_deg"):
+        rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                     sea_states=[wave], **LAYOUT)

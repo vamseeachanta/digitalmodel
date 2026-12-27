@@ -1,0 +1,1 @@
+- MAPDL preserves log paths and streamed parent identities and launches the verified command with an absolute executable path. Composite moorings distinguish sea states and reject incomplete chain or wave inputs and taut legs. Pipelay cases check contents density against the filling method, and the E04 example identifies the wave travel direction.

@@ -195,7 +195,10 @@ def test_spot_values(rows):
     assert e04["contents_density_kg_m3"] is None
     assert e04["tensioner_set_tension_n"] is None
     assert e04["stinger"]["radius_m"] is None
-    # E04 03_environment.yml: JONSWAP Hs 1.5 m, Tz 8 s from 180 deg; current 0.5 m/s at 180 deg.
+    # OrcaFlex Direction conventions and E04 03_environment.yml give propagation
+    # towards 180 degrees, so the wave approaches from 0 degrees.
+    wave_from_deg = 0.0
+    assert (wave_from_deg + 180) % 360 == e04["source_environment"]["wave"]["direction_deg"]
     assert e04["source_environment"]["wave"] == {
         "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0,
         "spectral_directions": 1, "spreading_exponent": None,
@@ -340,3 +343,27 @@ def test_rejects_unresolved_citation_and_bad_units(tmp_path):
 def test_unknown_row_is_refused():
     with pytest.raises(ValueError, match="no pipelay row"):
         pipelay_cases.pipelay_row("j-lay-example", DIRECTORY)
+
+
+def test_e04_matrix_switch_to_uniform_removes_flooding_note():
+    case, = pipelay_cases.expand_matrix("e04-articulated-stinger", {
+        "structure.contents_method": ["uniform"],
+        "structure.contents_density_kg_per_m3": [0.0],
+    })
+    structure = case["structure"]
+    assert structure["contents_density_kg_per_m3"] == 0
+    assert "contents_note" not in structure
+
+
+@pytest.mark.parametrize("field,value", [("contents_method", "uniform"),
+                                         ("contents_method", "unknown"),
+                                         ("contents_density_kg_per_m3", 1025)])
+def test_e04_matrix_refuses_inconsistent_contents(field, value):
+    with pytest.raises(ValueError, match="contents"):
+        pipelay_cases.expand_matrix("e04-articulated-stinger", {f"structure.{field}": [value]})
+
+
+def test_uniform_matrix_refuses_negative_contents_density():
+    with pytest.raises(ValueError, match="contents_density"):
+        pipelay_cases.expand_matrix("e01-simple-stinger", {
+            "structure.contents_density_kg_per_m3": [-1.0]})

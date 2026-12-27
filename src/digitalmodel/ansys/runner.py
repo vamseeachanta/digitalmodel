@@ -318,11 +318,12 @@ class ANSYSRunner:
             self._result.duration_seconds = time.monotonic() - start
             return self._result
 
+        argv = self._solver_command(exe)
         approved = self._config.approved_launch_packet
         if approved is not None:
             try:
                 observed = verify_launch_packet(
-                    approved, self._solver_command(exe), self._staged_inputs(),
+                    approved, argv, self._staged_inputs(),
                     cwd=self._result.output_dir,
                 )
             except (LaunchPacketMismatch, ValueError, TypeError, OSError) as exc:
@@ -334,7 +335,7 @@ class ANSYSRunner:
             self._result.launch_packet = observed.to_dict()
 
         try:
-            self._execute_solver(exe)
+            self._execute_solver(argv)
         except (OSError, subprocess.TimeoutExpired) as exc:
             self._result.status = ANSYSRunStatus.FAILED
             self._result.failure_kind = "invocation"
@@ -343,13 +344,12 @@ class ANSYSRunner:
             self._result.duration_seconds = time.monotonic() - start
         return self._result
 
-    def _execute_solver(self, exe: Path) -> None:
+    def _execute_solver(self, argv: list[str]) -> None:
         """Preserve subprocess metadata before inspecting any produced evidence."""
         assert self._result is not None
         out_file = self._out_file()
         previous_files = self._snapshot_result_files(self._result.output_dir)
         self._result.status = ANSYSRunStatus.RUNNING
-        argv = self._solver_command(exe)
         try:
             proc = _run_solver_process(
                 argv, cwd=str(self._result.output_dir), timeout=self._config.timeout_seconds,
@@ -460,7 +460,7 @@ class ANSYSRunner:
         for env_var in ("ANSYS_MAPDL_PATH", "MAPDL_PATH", "ANSYS_EXECUTABLE"):
             val = os.environ.get(env_var)
             if val and Path(val).is_file():
-                return _describe(Path(val), f"env:{env_var}")
+                return _describe(Path(val).absolute(), f"env:{env_var}")
         for std in _standard_paths():
             return _describe(std, "standard")
         for versioned in _versioned_path_launchers():
@@ -468,7 +468,7 @@ class ANSYSRunner:
         for name in ("mapdl", "ansys", "MAPDL.exe", "ansys.exe"):
             found = shutil.which(name)
             if found:
-                return _describe(Path(found), "path")
+                return _describe(Path(found).absolute(), "path")
         return None
 
     def _detect_error(
