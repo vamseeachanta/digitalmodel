@@ -332,3 +332,71 @@ def test_reference_numbering_independent_of_basis(resistivity):
     text = render_html(spec)
     assert "[2] DNV-RP-B401" in text
     assert not re.search(r"\[1\] DNV-RP-B401", text)
+
+
+def _design_sources(cfg):
+    spec = anode_design_report(run_cathodic_protection(cfg))
+    table = next(b for b in blocks(spec) if getattr(b, "title", "") == "Design data")
+    return {r[0]: r[-1] for r in table.rows}
+
+
+@pytest.mark.parametrize("resistivity", [0.44, np.float32(0.22), 0.2200001])
+def test_input_provenance_independent_of_basis(resistivity):
+    """A changed resistivity does not relabel the paper's mass and length (#9141 R3 P2)."""
+    published = _design_sources(case())
+    cfg = case()
+    cfg["inputs"]["environment"]["seawater_resistivity_ohm_m"] = resistivity
+    changed = _design_sources(cfg)
+    assert published["Anode net mass"] == changed["Anode net mass"] == "[1], p. 242, Section 2"
+    assert published["Anode length"] == changed["Anode length"] == "[1], p. 242, Section 2"
+    assert published["Seawater resistivity"] == "[1], p. 242, Section 2"
+    assert changed["Seawater resistivity"] == "declared input; differs from [1], p. 242, Section 2"
+    assert changed["Anode equivalent radius (fresh)"] == "calculated from declared inputs"
+    assert {k: v for k, v in changed.items() if k != "Seawater resistivity"} == {
+        k: v for k, v in published.items() if k != "Seawater resistivity"}
+
+
+def test_changed_mass_is_declared_input():
+    """Only the changed paper value loses its locator."""
+    cfg = case()
+    cfg["inputs"]["anode"]["individual_anode_mass_kg"] = 330.0
+    sources = _design_sources(cfg)
+    assert sources["Anode net mass"] == "declared input; differs from [1], p. 242, Section 2"
+    assert sources["Anode length"] == "[1], p. 242, Section 2"
+    assert sources["Design life"] == "based on previous project experience"
+
+
+@pytest.mark.parametrize("edition,demand,adequacy", [
+    ("2021", "DNV-RP-B401: I = A", "DNV-RP-B401 Sec. 4.8 "),
+    ("2010", "DNV-RP-B401 Sec. 7.4: I = A", "DNV-RP-B401 Sec. 7.8 "),
+])
+def test_b401_clause_locators_follow_records(edition, demand, adequacy):
+    """2021 cites only clauses in the edition record; no assumed Sec. 4.4 (#9141 R3 P3)."""
+    cfg = case("jacket")
+    cfg["inputs"].setdefault("design_data", {})["edition"] = edition
+    spec = anode_design_report(run_cathodic_protection(cfg))
+    subtitles = {s.key: s.subtitle for s in spec.sections}
+    assert subtitles["current-demand"].startswith(demand)
+    assert subtitles["adequacy"].startswith(adequacy)
+    assert "Sec. 4.4" not in render_html(spec)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), None, True, np.bool_(True), np.timedelta64(1, "s"),
+                                 complex(0.22, 0), "0.22", -0.22, math.inf])
+def test_input_provenance_refuses_bad_resistivity(bad):
+    """The report refuses a malformed stated resistivity rather than labelling it."""
+    from digitalmodel.cathodic_protection.report_adapters import _design_input_provenance
+    result = run_cathodic_protection(case())
+    result["inputs"]["environment"]["seawater_resistivity_ohm_m"] = bad
+    with pytest.raises((TypeError, ValueError)):
+        _design_input_provenance(result["inputs"], result["results"])
+
+
+def test_input_provenance_numpy_integer_length():
+    """A NumPy integer length is a real input; 2 m differs from the paper's 2.02 m."""
+    from digitalmodel.cathodic_protection.report_adapters import _design_input_provenance
+    result = run_cathodic_protection(case())
+    result["inputs"]["anode"]["length_m"] = np.int32(2)
+    sources = _design_input_provenance(result["inputs"], result["results"])
+    assert sources["Anode length"] == "declared input; differs from [1], p. 242, Section 2"
+    assert sources["Anode net mass"] == "[1], p. 242, Section 2"

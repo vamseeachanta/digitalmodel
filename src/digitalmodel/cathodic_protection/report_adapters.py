@@ -607,7 +607,12 @@ def _b401_sections(
     status = _mapping(results.get("status"))
     design_life = float(results.get("design_life_years") or 0.0)
     edition = normalize_edition(str(results.get("edition")))
+    # Clause locators follow the repository's edition records
+    # (b401_structures_phases_schema.RULES: 2021 [4.7.1] anode mass, [4.8.1]-[4.8.5]
+    # output adequacy). No 2021 record locates the current-demand clause, so the 2021
+    # demand subtitle names no clause rather than an assumed Sec. 4.4.
     chapter = 4 if edition == "2021" else 7
+    demand_clause = "" if edition == "2021" else f" Sec. {chapter}.4"
     coating_table = table_label(edition, 4)
     resistance_table = table_label(edition, 7)
     zones = [z for z in areas if z != "total_m2"]
@@ -748,7 +753,7 @@ def _b401_sections(
     current_demand = Section(
         key="current-demand",
         title="Current demand",
-        subtitle=f"DNV-RP-B401 Sec. {chapter}.4: I = A x i x f_c per zone and design phase",
+        subtitle=f"DNV-RP-B401{demand_clause}: I = A x i x f_c per zone and design phase",
         blocks=[
             TableBlock(
                 title="Current density, coating breakdown and demand by zone",
@@ -1835,7 +1840,8 @@ def _b401_report_additions(
         sections[sections.index(by_key["references"])] = _verification_references(inputs, results)
         sections.insert(0, Section(key="summary", title="Summary", blocks=[
             TextBlock(markdown=verification_summary(inputs, results, options_available=any(isinstance(b, TableBlock) for b in options), options=options))]))
-        _verification_presentation(sections, published=published, cited=bool(evidence))
+        _verification_presentation(sections, published=published, cited=bool(evidence),
+                                   provenance=_design_input_provenance(inputs, results))
     if modern:
         caveats = [_verification_wording(str(item), bool(evidence)) for item in caveats]
     return [Section(
@@ -1843,6 +1849,53 @@ def _b401_report_additions(
         label="Appendix A",
         blocks=[TextBlock(markdown="\n\n".join(f"- {item}" for item in caveats))],
     )]
+
+
+# Design-data rows whose value the cited paper prints, keyed to the published basis.
+_PUBLISHED_INPUT_ROWS = {
+    "Seawater resistivity": ("environment", "seawater_resistivity_ohm_m"),
+    "Anode net mass": ("anode", "individual_anode_mass_kg"),
+    "Anode length": ("anode", "length_m"),
+}
+_PUBLISHED_INPUT_LOCATOR = "[1], p. 242, Section 2"
+
+
+def _design_input_provenance(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> dict[str, str]:
+    """Give each Design-data row its source from that input alone.
+
+    The source of an input does not depend on which output calculation governs. A row
+    the cited paper prints keeps its locator while the stated value equals the
+    published basis value exactly; a changed value is a declared input. Without a cited
+    paper every stated input is illustrative. A radius the engine resolved from mass,
+    length and density is calculated.
+
+    Accepted inputs: with a cited paper, the stated resistivity, net mass and length
+    are finite positive real scalars (NumPy integers and floats included). Booleans,
+    NaN, None, infinities, complex, timedelta, datetime and text are refused by
+    :func:`digitalmodel.common.validate.positive`.
+    """
+    from digitalmodel.common import validate
+
+    evidence = _mapping(_mapping(inputs.get("structure")).get("verification_evidence"))
+    basis = _mapping(evidence.get("output_basis"))
+    label = "based on previous project experience" if evidence else "illustrative input"
+    provenance = {"Total surface area": "calculated from declared inputs",
+                  "Utilisation factor source": ""}
+    for row, (group, key) in _PUBLISHED_INPUT_ROWS.items():
+        if not evidence:
+            provenance[row] = label
+            continue
+        stated = validate.positive(f"inputs.{group}.{key}", _mapping(inputs.get(group)).get(key))
+        published = _mapping(basis.get(group)).get(key)
+        same = published is not None and stated == validate.positive(
+            f"verification_evidence.output_basis.{group}.{key}", published)
+        provenance[row] = (_PUBLISHED_INPUT_LOCATOR if same else
+                           f"declared input; differs from {_PUBLISHED_INPUT_LOCATOR}")
+    radius = _mapping(results.get("current_output_verification")).get("radius_source")
+    if radius == "mass" or (evidence and _mapping(inputs.get("anode")).get("radius_m") is None):
+        provenance["Anode equivalent radius (fresh)"] = "calculated from declared inputs"
+    provenance["*"] = label
+    return provenance
 
 
 def _verification_wording(text: str, cited: bool) -> str:
@@ -1963,12 +2016,15 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
 
 
 def _verification_presentation(sections: list[Section], *, published: bool = False,
-                               cited: bool | None = None) -> None:
+                               cited: bool | None = None,
+                               provenance: Mapping[str, str] | None = None) -> None:
     """Apply engineering labels and declared precision only to verification reports.
 
     ``published`` says whether the published outputs govern and selects their labels.
     ``cited`` says whether the published paper is reference [1]; it alone sets the
-    number given to the standard, as in :func:`_verification_references`.
+    number given to the standard, as in :func:`_verification_references`, and the
+    source captions of cited quantities. ``provenance`` gives each Design-data row its
+    source (:func:`_design_input_provenance`).
     """
     cited = published if cited is None else cited
     for section in sections:
@@ -1978,12 +2034,12 @@ def _verification_presentation(sections: list[Section], *, published: bool = Fal
         for block in section.blocks:
             if isinstance(block, FigureBlock):
                 block.caption = _verification_wording(block.caption, cited)
-                if not published and block.figure_id == FIG_DEMAND_VS_TIME:
+                if not cited and block.figure_id == FIG_DEMAND_VS_TIME:
                     block.caption = block.caption.replace(
                         "with declared input basis breakdown constants",
                         "with the declared coating breakdown constants",
                     )
-                if published and block.svg and 'data-type="depth_true"' in block.svg:
+                if cited and block.svg and 'data-type="depth_true"' in block.svg:
                     block.caption += " Criterion input: based on previous project experience."
                 if block.svg:
                     block.svg = re.sub(r">([^<>]+)<", lambda m: ">" + _verification_wording(m[1], cited) + "<", block.svg)
@@ -1991,7 +2047,7 @@ def _verification_presentation(sections: list[Section], *, published: bool = Fal
                     for trace in block.plotly.get("data", []):
                         if "name" in trace:
                             trace["name"] = _verification_wording(str(trace["name"]), cited)
-                if published and block.figure_id == FIG_DEMAND_VS_TIME:
+                if cited and block.figure_id == FIG_DEMAND_VS_TIME:
                     block.caption = "Published effective mean densities are held constant over the assumed design life and connected allowances are added. Initial and final effective densities determine the endpoint checks; no independent coating deterioration is inferred. [1], p. 242, Tables 1–2."
                 if published and block.figure_id == FIG_ANODE_COUNTS:
                     block.title = "Independent estimate: anode counts"
@@ -2001,31 +2057,35 @@ def _verification_presentation(sections: list[Section], *, published: bool = Fal
             elif isinstance(block, StatusBlock):
                 block.detail = _verification_wording(block.detail, cited)
             elif isinstance(block, TableBlock):
-                _verification_table(block, published, cited)
+                _verification_table(block, published, cited, provenance)
 
 
-def _verification_table(block: TableBlock, published: bool, cited: bool | None = None) -> None:
-    """Keep published locators and remove framework cells without changing quantities."""
+def _verification_table(block: TableBlock, published: bool, cited: bool | None = None,
+                        provenance: Mapping[str, str] | None = None) -> None:
+    """Keep published locators and remove framework cells without changing quantities.
+
+    Sources and locators follow ``cited`` and ``provenance``; only the labels of the
+    independent estimates follow ``published`` (whether the published outputs govern).
+    """
+    cited = published if cited is None else cited
     block.source = None
     if block.title == "Design data":
         block.rows = [r for r in block.rows if r[0] not in {"Edition provenance", "Standard"}]
-        label = "based on previous project experience" if published else "illustrative input"
+        label = "based on previous project experience" if cited else "illustrative input"
+        sources = dict(provenance or {})
+        label = sources.pop("*", label)
         for row in block.rows:
             if row[0] == "Utilisation factor source":
                 row[1] = label
-            source = "" if row[0] == "Utilisation factor source" else label
-            if published and row[0] in {"Seawater resistivity", "Anode net mass", "Anode length"}:
-                source = "[1], p. 242, Section 2"
-            elif row[0] == "Total surface area" or (published and row[0] == "Anode equivalent radius (fresh)"):
-                source = "calculated from declared inputs"
-            row.append(source)
+            row.append(sources.get(row[0], label))
         block.columns.append("Source")
         if block.units:
             block.units.append("-")
-    if published:
+    if cited:
         if block.title.startswith("Zones and coating breakdown"):
             block.title = "Published zone areas and effective-density treatment"
-        block.source = "Published quantities: [1], p. 242, Section 2; other inputs: based on previous project experience."
+        if published:
+            block.source = "Published quantities: [1], p. 242, Section 2; other inputs: based on previous project experience."
         if block.title.startswith("Published zone areas"):
             columns = [block.columns.index(c) for c in ("Zone", "Area")]
             block.columns = ["Zone", "Area"]
@@ -2036,11 +2096,11 @@ def _verification_table(block: TableBlock, published: bool, cited: bool | None =
             block.source = "Effective densities: [1], p. 242, Table 2; unity coating multipliers: based on previous project experience; demand is calculated from declared inputs."
         elif block.title.startswith("Measured potentials"):
             block.source = "[1], pp. 243–244, Section 3; day 52 and day 518."
-        elif block.title == "Anode mass and count":
+        elif published and block.title == "Anode mass and count":
             block.title = "Independent estimate: anode mass and count"
-        elif block.title.startswith("Anode resistance"):
+        elif published and block.title.startswith("Anode resistance"):
             block.title = "Independent estimate: anode resistance and output"
-    if not published and (block.title.startswith("Zones and coating") or block.title.startswith("Current density")):
+    if not cited and (block.title.startswith("Zones and coating") or block.title.startswith("Current density")):
         block.source = "illustrative input; demands are calculated from the declared inputs."
         block.title = re.sub(r"\s*\(Table 8-\d+\)", "", block.title)
     for row in block.rows:
