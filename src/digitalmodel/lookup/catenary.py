@@ -32,7 +32,7 @@ The invariants are physical expectations of a grounded catenary:
    one the other way round ("a longer suspended length"); the closed form contradicts
    that wording, and :func:`issue_wording_counts` counts both directions;
 4. an elastic line is never stiffer than an inextensible one: the series horizontal
-   stiffness is not above the geometric (inextensible) stiffness, nor above EA / s.
+   stiffness is not above the geometric (inextensible) stiffness, nor above EA / L.
 
 Every valid cell must also be finite, keep a nonnegative grounded length and a span
 no longer than its arc (``x <= s``).
@@ -295,7 +295,7 @@ def _elastic_not_stiffer(row) -> bool:
 
 def _describe_elastic(row) -> str:
     return (f"k_horizontal {row['k_horizontal_kn_m']:.6g} kN/m above min(k_geometric "
-            f"{row['k_geometric_kn_m']:.6g}, EA/s {row['k_elastic_kn_m']:.6g}) kN/m")
+            f"{row['k_geometric_kn_m']:.6g}, EA/L {row['k_elastic_kn_m']:.6g}) kN/m")
 
 
 def catenary_invariants() -> list:

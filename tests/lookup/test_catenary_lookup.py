@@ -3,7 +3,7 @@
 The hand values use the grounded-catenary closed form written out here, not the
 module: w = m g / 1000, a = H / w, s = sqrt(z^2 + 2 a z),
 x = a ln(1 + r + sqrt(r^2 + 2 r)) with r = z / a, T = sqrt(H^2 + (w s)^2) (which
-equals H + w z), k_geom = w / (acosh(1 + r) - 2 z / s), k_el = EA / s.
+equals H + w z), k_geom = w / (acosh(1 + r) - 2 z / s), k_el = EA / L.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def _hand(wkg, ea, z, h, length):
     v, t = w * s, h + w * z
     xx, xz, zz = (math.asinh(v / h) - v / t) / w, (h / t - 1) / w, v / (t * w)
     det = xx * zz - xz**2
-    kg, ke = zz / det, ea / s
+    kg, ke = zz / det, ea / length
     return {"arc_length_m": s, "span_m": a * ac, "fairlead_tension_kn": math.hypot(h, v),
             "vertical_tension_kn": v, "fairlead_angle_deg": math.degrees(math.atan(v / h)),
             "grounded_fraction": 1 - s / length, "k_vertical_kn_m": xx / det,
@@ -43,15 +43,15 @@ def _hand(wkg, ea, z, h, length):
 # (weight kg/m, EA kN, depth m, H kN, length m) -> values shown in docs/lookup/catenary/README.md
 SPOT = [
     ((100.0, 5.0e5, 100.0, H[4], 1000.0), {"arc_length_m": 462.4647, "fairlead_tension_kn": 1098.1,
-                                           "anchor_offset_m": 985.446908, "k_horizontal_kn_m": 125.076467}),
+                                           "anchor_offset_m": 985.446908, "k_horizontal_kn_m": 110.251399}),
     ((300.0, 5.0e5, 300.0, H[3], 2000.0), {"arc_length_m": 393.027343, "fairlead_tension_kn": 1199.127766,
-                                           "anchor_offset_m": 1822.752816, "k_horizontal_kn_m": 6.082112}),
+                                           "anchor_offset_m": 1822.752816, "k_horizontal_kn_m": 5.965500}),
     ((10.0, 5.0e5, 2000.0, H[2], 4000.0), {"arc_length_m": 2842.089367, "fairlead_tension_kn": 296.2,
-                                           "anchor_offset_m": 2941.004873, "k_horizontal_kn_m": 0.2865423}),
+                                           "anchor_offset_m": 2941.004873, "k_horizontal_kn_m": 0.2863523}),
     ((700.0, 5.0e5, 50.0, H[6], 500.0), {"arc_length_m": 384.868807, "fairlead_tension_kn": 10343.35,
-                                         "anchor_offset_m": 495.654796, "k_horizontal_kn_m": 1015.445778}),
+                                         "anchor_offset_m": 495.654796, "k_horizontal_kn_m": 823.010349}),
     ((30.0, 5.0e5, 1000.0, H[5], 6000.0), {"arc_length_m": 4742.379591, "fairlead_tension_kn": 3456.57766,
-                                           "anchor_offset_m": 5858.149054, "k_horizontal_kn_m": 31.939907}),
+                                           "anchor_offset_m": 5858.149054, "k_horizontal_kn_m": 29.564775}),
 ]
 
 
