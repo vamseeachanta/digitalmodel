@@ -14,7 +14,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/analysis"
-REVIEWED_REVISION = "aef9fa2067443c2f0cee26defc27f41562657030"
+REVIEWED_REVISION = "bedd9be73f52ac124ebb287881fd6b3129226c31"
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": "Initial module report added to expose the input, method and answer chain of the core wall-thickness checks, with PipeMaterial input-domain validation added for non-finite properties and Poisson's ratio outside (-1, 0.5].",
@@ -32,8 +32,18 @@ CHANGES = [{
     "change": "Rebinds the reviewed source revision to main commit bedd9be7 (the merge of #6529), which holds the bound package bytes of revisions A to D. The historical baseline d962227b is not a commit of main (#8557). No reported value changes.",
 }, {
     "revision": "F", "date": "2026-12-27",
-    "change": "Correct the publication dates for the riser references and accept the F201 edition and amendment years. The worked pipe results are unchanged.",
+    "change": "#8970: PipeGeometry refuses boolean, complex, text, masked, timedelta and datetime fields. The source digests are now the current bytes of the commit that carries this report; bedd9be7 stays the calculation baseline of revisions A to D, and its wall_thickness.py differs from the hashed file by that input validation only. No reported value changes.",
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": "Correct the publication dates for the riser references and accept the F201 edition and amendment years. wall_thickness.py now also differs from the baseline by that F201 edition selector. The worked pipe results are unchanged.",
 }]
+# Hashed files whose bytes differ from REVIEWED_REVISION, with the reason.
+# Every other hashed file is byte-identical at REVIEWED_REVISION.
+DIFFERS_FROM_BASELINE = {
+    f"{PACKAGE}/wall_thickness.py": "#8970 PipeGeometry input validation and revision G F201 edition selector; no change to the evaluated checks",
+    "scripts/reports/build_structural_analysis_module_report.py": "report tooling",
+    "tests/reporting/test_structural_analysis_module_report.py": "report tooling",
+}
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "__init__.py", "wall_thickness.py",
@@ -282,7 +292,10 @@ def render(data):
         for row in CHANGES
     )
     provenance = "".join(
-        f'<li><code>{escape(path)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}</code></li>'
+        f'<li><code>{escape(path)}</code>; SHA-256: <code>{hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}</code>; '
+        + (f'differs from the baseline: {escape(DIFFERS_FROM_BASELINE[path])}' if path in DIFFERS_FROM_BASELINE
+           else 'byte-identical at the baseline')
+        + '</li>'
         for path in SOURCES
     )
     inputs = data["inputs"]
@@ -351,7 +364,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>The review found one input-domain defect, now fixed: <code>PipeMaterial</code> accepted non-finite strengths or modulus and a Poisson's ratio of &plusmn;1, which gave a division by zero or a collapse utilisation of order 10<sup>6</sup>. Open findings that need an owner decision are listed in section 8.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Reviewed source revision: <code>{REVIEWED_REVISION}</code> [S], the commit that holds the package files hashed in section 10, revision D (#6112) included. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
+<p>The package checks pipeline and riser wall thickness against nine registered design-code strategies, and adds sweeps, phase runs, code comparisons and HTML reports around them. Calculation baseline: <code>{REVIEWED_REVISION}</code> [S], the commit of main that holds the calculation of revisions A to D (D, #6112). The digests in section 10 are the current source bytes of the commit that carries this report; of the package files, only <code>wall_thickness.py</code> differs from the baseline, by the #8970 input validation and the revision G F201 edition selector, neither of which changes a reported value. This report covers the core public check API in <code>wall_thickness.py</code> and <code>wall_thickness_codes/</code>, and evaluates two strategies; the rest is inventoried in section 4.</p>
 <p>Related evidence is linked, not repeated: the <a href="../pipe_capacity/README.md">pipe-capacity worked example</a> covers section properties only and leaves pressure checks NOT_EVALUATED, so it does not overlap; the <a href="../../../examples/wall-thickness-load-example.html">wall-thickness load-interaction example</a> covers the moment-tension grid; the <a href="../../../../src/digitalmodel/structural/analysis/docs/agent-pack.md">module knowledge pack</a> holds the audit history and QA gates; the <a href="../../../domains/structural/reviews/f101-combined-form-review.md">F101 combined-form review</a> records the status of the combined-loading form [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>[H] defines every input as a synthetic arithmetic value for this calculation only. The material is labelled <code>synthetic</code>; no line-pipe grade, product specification or project case is implied. Young's modulus, Poisson's ratio and fabrication tolerance equal the implementation defaults [S]; they are passed explicitly.</p>
@@ -410,7 +423,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Independent hand arithmetic in section 5 from the stated synthetic inputs; repeated in the dedicated test without importing implementation constants.</li>
-<li>[S] Public package source: reviewed revision <code>{REVIEWED_REVISION}</code>, including revision D (#6112) and the F201 selector update. The exact hashes that follow identify the calculation source. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
+<li>[S] Public package source: calculation baseline <code>{REVIEWED_REVISION}</code>, which holds revisions A to D (D, #6112). The hashes that follow are of the current files, not of the baseline; files that differ from the baseline are marked with the reason. Docstrings and comments are descriptions of code, not evidence of standards conformance.</li>
 <li>[W] Linked repository evidence: pipe-capacity worked example, wall-thickness load-interaction example, module knowledge pack and the F101 combined-form review.</li>
 <li>[T] <code>tests/reporting/test_structural_analysis_module_report.py</code> (independent oracle, negative controls, replay, rebuild, manifest and links) and <code>tests/structural/analysis/test_wall_thickness_material_domain.py</code> (input-domain fix). Test outcomes belong to the delivery record; running the builder does not assert a passing test run.</li></ul>
 <p>No external source is cited: every number is computed by the builder from the public API, derived by hand above, or marked as implemented or NOT_EVALUATED.</p>
@@ -463,8 +476,10 @@ def build(scratch, output_dir):
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
         "schema_version": 1, "reviewed_source_revision": REVIEWED_REVISION,
-        "reviewed_source_revision_role": "holds the bound package sources",
-        "calculation_source": "The reviewed revision holds the package files listed under sources, including revision D (#6112).",
+        "reviewed_source_revision_role": "calculation baseline of revisions A to D",
+        "calculation_source": "The reviewed revision holds the calculation of revisions A to D, including revision D (#6112). The sources are hashed at the commit that carries this manifest; sources_differing_from_baseline lists each hashed file whose bytes differ from the reviewed revision.",
+        "sources_basis": "current bytes at the commit that carries this manifest",
+        "sources_differing_from_baseline": DIFFERS_FROM_BASELINE,
         "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
         "sources": {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in SOURCES},
         "artifacts": {name: hashlib.sha256((output_dir / name).read_bytes()).hexdigest() for name in outputs},

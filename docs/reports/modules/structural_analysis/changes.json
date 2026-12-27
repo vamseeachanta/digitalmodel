@@ -25,8 +25,13 @@
     "revision": "E"
   },
   {
-    "change": "Correct the publication dates for the riser references and accept the F201 edition and amendment years. The worked pipe results are unchanged.",
+    "change": "#8970: PipeGeometry refuses boolean, complex, text, masked, timedelta and datetime fields. The source digests are now the current bytes of the commit that carries this report; bedd9be7 stays the calculation baseline of revisions A to D, and its wall_thickness.py differs from the hashed file by that input validation only. No reported value changes.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "Correct the publication dates for the riser references and accept the F201 edition and amendment years. wall_thickness.py now also differs from the baseline by that F201 edition selector. The worked pipe results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]
