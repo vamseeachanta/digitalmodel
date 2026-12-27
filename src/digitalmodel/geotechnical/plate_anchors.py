@@ -88,6 +88,16 @@ def plate_anchor_bearing_factor(plate_depth_m: float, plate_width_m: float) -> f
     return NC_STRIP * (1.0 + 0.987 * math.atan(min(ratio, DEEP_DEPTH_RATIO)))
 
 
+def _plate_area(width: float, length: float, supplied: float | None) -> float:
+    rectangle = width * length
+    if supplied is None:
+        return rectangle
+    area = positive("plate_area_m2", supplied)
+    if not within_limit(area, rectangle):
+        raise ValueError("plate_area_m2 must be finite, positive and at most plate_width_m times plate_length_m")
+    return area
+
+
 def plate_anchor_static_resistance(
     *,
     plate_width_m: float,
@@ -110,9 +120,7 @@ def plate_anchor_static_resistance(
     depth = positive("plate_depth_m", plate_depth_m)
     su0 = non_negative("su_seabed_kpa", su_seabed_kpa)
     k = non_negative("su_gradient_kpa_per_m", su_gradient_kpa_per_m)
-    area = width * length if plate_area_m2 is None else positive("plate_area_m2", plate_area_m2)
-    if not within_limit(area, width * length):
-        raise ValueError("plate_area_m2 must not exceed plate_width_m times plate_length_m")
+    area = _plate_area(width, length, plate_area_m2)
     eta_value = in_range("eta", eta, 0.0, 1.0, low_inclusive=False)
     if not within_limit(width, length):
         raise ValueError(f"plate_width_m {width} must not exceed plate_length_m {length}: "
@@ -243,9 +251,7 @@ def plate_anchor_static_resistance_layered(
     """
     width = positive("plate_width_m", plate_width_m)
     length = positive("plate_length_m", plate_length_m)
-    area = width * length if plate_area_m2 is None else positive("plate_area_m2", plate_area_m2)
-    if not within_limit(area, width * length):
-        raise ValueError("plate_area_m2 must not exceed plate_width_m times plate_length_m")
+    area = _plate_area(width, length, plate_area_m2)
     eta_value = in_range("eta", eta, 0.0, 1.0, low_inclusive=False)
     if not within_limit(width, length):
         raise ValueError(f"plate_width_m {width} must not exceed plate_length_m {length}: "
