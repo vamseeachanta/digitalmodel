@@ -99,8 +99,9 @@ def assert_hand_values(data):
                               "status": "PASS", "equation": "3.3.1-1"}
     assert m["checks"]["hydrostatic_collapse"]["unity_check"] == 0.0
     assert m["checks"]["axial_pressure"]["unity_check"] == 0.0
-    # F1: default effective length 0 gives 0.6 Fy.
-    assert m["Fa_default_effective_length_ksi"] == pytest.approx(30.0, **EXACT)
+    # F1: only an explicit zero gives 0.6 Fy.
+    assert m["missing_length_status"] == "NOT_EVALUATED"
+    assert m["Fa_zero_length_ksi"] == pytest.approx(30.0, **EXACT)
     for row in m["sweep"]:
         assert row["Fa_ksi"] == pytest.approx(_fa(row["effective_length_in"])[0], **EXACT)
         assert row["combined_uc"] == pytest.approx(_combined(row["effective_length_in"]), **EXACT)

@@ -159,6 +159,10 @@ class JacketChecksWorkflow:
         output_cfg: dict[str, str],
         result: dict[str, Any],
     ) -> None:
+        paths = [_resolve_path(cfg, output_cfg[key]).resolve()
+                 for key in ("summary_json", "members_csv", "joints_csv") if key in output_cfg]
+        if len(set(paths)) != len(paths):
+            raise ValueError("jacket output paths must be distinct")
         outputs = cfg.setdefault("outputs", {})
         if "summary_json" in output_cfg:
             path = _resolve_path(cfg, output_cfg["summary_json"])

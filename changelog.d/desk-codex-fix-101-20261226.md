@@ -1,0 +1,1 @@
+- Structural checks now align fatigue histories, preserve stress factors, validate beam and tubular capacities, and protect result files. Missing compression lengths give NOT_EVALUATED. Offshore monitoring warns at the annual fatigue budget pace.

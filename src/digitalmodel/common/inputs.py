@@ -14,6 +14,15 @@ _RULES = {
 }
 
 
+def require_scalars(**inputs) -> None:
+    """Apply the numeric rules to required real scalar fields before arithmetic."""
+    for name, (value, _) in inputs.items():
+        if (isinstance(value, (bool, np.timedelta64))
+                or not isinstance(value, (int, float, np.integer, np.floating))):
+            raise ValueError(f"{name} must be a real number")
+    require_inputs(**inputs)
+
+
 def require_inputs(**inputs) -> None:
     """Raise ``ValueError`` for the first input outside its rule.
 

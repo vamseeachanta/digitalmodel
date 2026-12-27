@@ -8,6 +8,8 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 from digitalmodel.infrastructure.base_solvers.structural.elements.beam_element import (
     BeamElement,
 )
@@ -96,10 +98,14 @@ def _nodes(raw_nodes: Any, workflow_name: str) -> dict[int, np.ndarray]:
     if isinstance(raw_nodes, list):
         for item in raw_nodes:
             node_id, coords = _node_item(item, workflow_name)
+            if node_id in nodes:
+                raise ValueError(f"{workflow_name} duplicate node ID {node_id}")
             nodes[node_id] = coords
     elif isinstance(raw_nodes, dict):
         for key, value in raw_nodes.items():
             node_id = int(key)
+            if node_id in nodes:
+                raise ValueError(f"{workflow_name} duplicate node ID {node_id}")
             nodes[node_id] = _node_coords(value, workflow_name)
     else:
         raise TypeError(f"{workflow_name} nodes must be a list or mapping")
@@ -147,10 +153,14 @@ def _elements(
         raise ValueError(f"{workflow_name} elements must be a non-empty list")
 
     elements: list[BeamElement] = []
+    seen = set()
     for item in raw_elements:
         if not isinstance(item, dict):
             raise TypeError(f"{workflow_name} element entries must be mappings")
         elem_id = int(item["id"])
+        if elem_id in seen:
+            raise ValueError(f"{workflow_name} duplicate element ID {elem_id}")
+        seen.add(elem_id)
         node1 = int(item["node1"])
         node2 = int(item["node2"])
         _require_node(node1, nodes, workflow_name)
@@ -163,9 +173,9 @@ def _elements(
                 node2=node2,
                 coord1=nodes[node1],
                 coord2=nodes[node2],
-                E=float(item.get("E", material["E"])),
-                I=float(item["I"]),
-                A=float(item["A"]),
+                E=validate.positive("E", item.get("E", material["E"])),
+                I=validate.positive("I", item["I"]),
+                A=validate.positive("A", item["A"]),
             )
         )
     return elements
@@ -225,7 +235,7 @@ def _loads(
             {
                 "node": node,
                 "direction": direction,
-                "magnitude": float(item["magnitude"]),
+                "magnitude": validate.finite("magnitude", item["magnitude"]),
             }
         )
     return loads
@@ -244,6 +254,8 @@ def _material(raw_material: dict[str, Any], workflow_name: str) -> dict[str, Any
 def _required_float(source: dict[str, Any], name: str, workflow_name: str) -> float:
     if source.get(name) is None:
         raise ValueError(f"{workflow_name} material.{name} is required")
+    if name in ("E", "sigma_y"):
+        return validate.positive(name, source[name])
     return float(source[name])
 
 

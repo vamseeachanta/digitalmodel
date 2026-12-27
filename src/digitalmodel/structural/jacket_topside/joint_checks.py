@@ -18,6 +18,7 @@ Unit system: US customary (kips, inches, ksi).
 import math
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Integral
 from typing import Dict, List, Mapping, Optional
 
 from digitalmodel.common.limits import within_limit
@@ -428,6 +429,12 @@ def joint_strength_uc(
         If an input is missing or not finite, or if the joint is outside the
         validity range of Sec. 4.3.1.
     """
+    if not isinstance(one_third_increase, bool):
+        raise ValueError("one_third_increase must be boolean")
+    if not isinstance(geometry.braces_on_same_side, bool):
+        raise ValueError("braces_on_same_side must be boolean")
+    if isinstance(brace_index, bool) or not isinstance(brace_index, Integral):
+        raise ValueError("brace_index must be an integer")
     if brace_index < 0 or brace_index >= geometry.num_braces:
         raise IndexError(
             f"brace_index {brace_index} out of range for joint with "
@@ -442,6 +449,8 @@ def joint_strength_uc(
     T = _positive("chord_wt", geometry.chord_wt)
     d = _positive("brace_od", geometry.brace_ods[brace_index])
     t = _positive("brace_wt", geometry.brace_wts[brace_index])
+    if T >= D / 2 or t >= d / 2:
+        raise ValueError("tubular wall must be less than the radius")
     theta_deg = _finite("brace_angle", geometry.brace_angles[brace_index])
     P = _finite("axial_load", loads.axial_load)
     m_ipb = _finite("ipb_moment", loads.ipb_moment)
@@ -464,6 +473,8 @@ def joint_strength_uc(
     else:
         fyc = min(float(chord_fy), 0.8 * _positive("chord_fu", chord_fu))
 
+    if geometry.gap is not None and _finite("gap", geometry.gap) < 0:
+        raise ValueError("negative gap: overlapping joints are outside scope (Sec. 4.4)")
     fractions = _load_fractions(geometry, classification)
     if fractions is not None:
         candidates = list(fractions)
@@ -482,6 +493,8 @@ def joint_strength_uc(
 
     gap_factor = None
     if JointType.K in candidates:
+        if geometry.num_braces < 2 or not geometry.braces_on_same_side:
+            raise ValueError("K requires a balancing brace on the same face")
         if geometry.gap is None:
             raise ValueError("gap is required for a K joint (API RP 2A-WSD Table 4.3-1 note b)")
         gap_factor = _gap_factor(_finite("gap", geometry.gap) / D, gamma, tau, fyc, brace_fy)

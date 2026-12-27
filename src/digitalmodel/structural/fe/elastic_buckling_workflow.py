@@ -10,6 +10,7 @@ from typing import Any
 from digitalmodel.infrastructure.base_solvers.structural.buckling.elastic_buckling import (
     ElasticBucklingSolver,
 )
+from digitalmodel.common import validate
 from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 from digitalmodel.structural.fe.model_builder import (
     BEAM_MODEL_KEYS,
@@ -53,7 +54,7 @@ def router(cfg: dict) -> dict:
     euler_reference = _euler_reference_load(settings, model)
     relative_error = abs(critical_loads[0] - euler_reference) / euler_reference
     tolerance = settings.get("reference", {}).get("euler_tolerance")
-    if tolerance is not None and relative_error > float(tolerance):
+    if tolerance is not None and relative_error > validate.non_negative("euler_tolerance", tolerance):
         raise ValueError(
             "elastic_buckling first critical load "
             f"{critical_loads[0]:.6g} differs from Euler reference "
@@ -107,7 +108,7 @@ def _buckling_inputs_not_used(settings: dict[str, Any]) -> list[dict[str, str]]:
 
 def _reference_axial_force(settings: dict[str, Any]) -> float:
     axial_force = float(settings.get("axial_force", 0.0))
-    if axial_force <= 0.0:
+    if not math.isfinite(axial_force) or axial_force <= 0.0:
         raise ValueError("elastic_buckling axial_force must be positive compression")
     return axial_force
 
@@ -121,10 +122,10 @@ def _validate_distinct_modes(critical_loads: list[float]) -> None:
 
 def _euler_reference_load(settings: dict[str, Any], model: BeamModel) -> float:
     reference = settings.get("reference", {})
-    length = float(reference.get("length", sum(element.L for element in model.elements)))
-    effective_length_factor = float(reference.get("effective_length_factor", 1.0))
-    if length <= 0.0 or effective_length_factor <= 0.0:
-        raise ValueError("Euler reference length and effective length factor must be positive")
+    length = validate.positive("Euler reference length", reference.get(
+        "length", sum(element.L for element in model.elements)))
+    effective_length_factor = validate.positive(
+        "effective_length_factor", reference.get("effective_length_factor", 1.0))
 
     element = model.elements[0]
     return math.pi**2 * element.E * element.I / (effective_length_factor * length) ** 2

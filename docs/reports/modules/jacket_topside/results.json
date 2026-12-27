@@ -123,8 +123,8 @@
   },
   "member": {
     "Cc": 106.9987902047,
-    "Fa_default_effective_length_ksi": 30.0,
     "Fa_ksi": 26.00288641761,
+    "Fa_zero_length_ksi": 30.0,
     "Fb_ksi": 36.6,
     "Fe_prime_ksi": 99.32742155693,
     "area_in2": 109.9557428756,
@@ -163,6 +163,7 @@
       "unity_check": 0.6944597567065
     },
     "inertia_in4": 16850.71759569,
+    "missing_length_status": "NOT_EVALUATED",
     "radius_of_gyration_in": 12.37941840314,
     "slenderness": 38.77403480266,
     "sweep": [

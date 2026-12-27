@@ -38,6 +38,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+from digitalmodel.structural.fatigue_apps.load_scaling import (
+    LoadScalingProcessor as ScalingWorkflow, _number, coincident_samples,
+)
+
+
 class LoadScalingProcessor:
     """Process load scaling with actual sample data"""
     
@@ -66,6 +71,12 @@ class LoadScalingProcessor:
         # Clean column names
         df.columns = df.columns.str.strip()
         
+        if "reference_id" in df:
+            # The documented WD02 and W02 IDs name wind02 and wave02 histories.
+            df = df.rename(columns={"wind_direction": "Wind Dir [deg]",
+                                    "wave_direction": "Wave Dir [deg]", "tp": "Tp [s]"})
+            df["env reference"] = df["reference_id"].str.replace(
+                r"^WD(?=\d)", "wind", regex=True).str.replace(r"^W(?=\d)", "wave", regex=True)
         logger.info(f"Loaded {len(df)} reference seastate definitions")
         return df
     
@@ -92,6 +103,8 @@ class LoadScalingProcessor:
         filepath = self.sample_data_dir / filename
         
         if not filepath.exists():
+            if hasattr(self, "reference_metadata"):
+                raise FileNotFoundError(filepath)
             logger.warning(f"File not found: {filepath}")
             # Return synthetic data for missing files
             time = np.arange(0, 200, 0.1)
@@ -113,15 +126,18 @@ class LoadScalingProcessor:
         scaling_data = []
         
         for idx, row in fatigue_conditions.iterrows():
-            wind_speed = row['Wind Speed (m/s)']
-            hs = row['Hs (m)']
+            wind_speed = _number(row['Wind Speed (m/s)'], "Wind Speed")
+            hs = _number(row['Hs (m)'], "Hs")
+            row_id = _number(row['Row'], "Row")
+            if not row_id.is_integer():
+                raise ValueError("Row must be an integer")
             
             # Calculate scaling factors
             wind_scale = (wind_speed / self.base_wind_speed) ** 2
             wave_scale = hs / self.base_hs
             
             scaling_data.append({
-                'condition_id': row['Row'],
+                'condition_id': int(row_id),
                 'wind_speed': wind_speed,
                 'hs': hs,
                 'wind_scale_factor': round(wind_scale, 4),
@@ -145,21 +161,20 @@ class LoadScalingProcessor:
                                  config: str,
                                  wind_scale: float,
                                  wave_scale: float,
-                                 strut: int) -> Dict:
+                                 strut: int,
+                                 references: Tuple[str, str] = ("wind01", "wave01")) -> Dict:
         """
         Process a single fatigue condition for one strut
         
         Returns scaled and combined loads
         """
         # Load reference time series
-        time_wind, tension_wind = self.load_time_series(config, 'wind01', strut)
-        time_wave, tension_wave = self.load_time_series(config, 'wave01', strut)
+        time_wind, tension_wind = self.load_time_series(config, references[0], strut)
+        time_wave, tension_wave = self.load_time_series(config, references[1], strut)
         
-        # Ensure same time grid
-        min_len = min(len(tension_wind), len(tension_wave))
-        tension_wind = tension_wind[:min_len]
-        tension_wave = tension_wave[:min_len]
-        time = time_wind[:min_len]
+        time, tension_wind, tension_wave = coincident_samples(
+            time_wind, tension_wind, time_wave, tension_wave
+        )
         
         # Apply scaling
         scaled_wind = tension_wind * wind_scale
@@ -201,9 +216,15 @@ class LoadScalingProcessor:
         
         results_summary = []
         
+        directional = any(c.startswith(("Wind Dir", "Wave Dir", "Tp (")) for c in fatigue_conditions)
+        if directional:
+            self.reference_metadata = self.load_reference_definitions(INPUT_DIR / "reference_seastates.csv")
+
         # Process each fatigue condition
         for idx, condition in fatigue_conditions.iterrows():
-            condition_id = condition['Row']
+            condition_id = scaling_df.loc[idx, 'condition_id']
+            references = (ScalingWorkflow.select_references(self.reference_metadata, condition)
+                          if directional else ("wind01", "wave01"))
             wind_scale = scaling_df.loc[idx, 'wind_scale_factor']
             wave_scale = scaling_df.loc[idx, 'wave_scale_factor']
             
@@ -214,7 +235,7 @@ class LoadScalingProcessor:
             # Process for each strut
             for strut in range(1, 9):
                 result = self.process_fatigue_condition(
-                    condition_id, config, wind_scale, wave_scale, strut
+                    condition_id, config, wind_scale, wave_scale, strut, references
                 )
                 
                 # Save combined tension to file

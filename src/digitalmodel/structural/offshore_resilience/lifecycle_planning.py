@@ -97,6 +97,8 @@ def decom_flags_for_design_choices(
     List[DecomFlag]
         Flags raised, in descending severity order.
     """
+    if not isinstance(has_grouted_connections, bool) or not isinstance(has_mechanical_connectors, bool):
+        raise ValueError("grouted connection and mechanical connector flags must be boolean")
     flags: List[DecomFlag] = []
 
     if has_grouted_connections and not has_mechanical_connectors:
@@ -123,8 +125,9 @@ def decom_flags_for_design_choices(
             ),
             severity=DecomFlagSeverity.HIGH,
             mitigation=(
-                "Specify cut-at-mudline as default strategy; obtain country-specific "
-                "regulatory pre-approval if leave-in-situ is technically justified."
+                "For the US federal offshore default (30 CFR 250.1728), plan removal "
+                "to at least 15 ft (4.572 m) below the mudline. Obtain regulatory "
+                "approval before adopting an alternative. Check local rules elsewhere."
             ),
         ))
     elif pile_removal_strategy == "pull":

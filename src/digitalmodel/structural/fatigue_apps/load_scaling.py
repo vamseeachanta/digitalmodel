@@ -77,6 +77,19 @@ class LoadCase:
     time_vector: np.ndarray
 
 
+def coincident_samples(tw, wind, th, wave):
+    """Trim unmatched ends only. Never drop an interior peak on a different grid."""
+    for times, loads in ((tw, wind), (th, wave)):
+        if (len(times) != len(loads) or not len(times) or not np.isfinite(times).all()
+                or not np.isfinite(loads).all() or not np.all(np.diff(times) > 0)):
+            raise ValueError("Expected finite loads on increasing timestamps")
+    start, end = max(tw[0], th[0]), min(tw[-1], th[-1])
+    iw, ih = (tw >= start) & (tw <= end), (th >= start) & (th <= end)
+    if not iw.any() or not np.array_equal(tw[iw], th[ih]):
+        raise ValueError("Incompatible wind and wave timestamps")
+    return tw[iw], wind[iw], wave[ih]
+
+
 class LoadScalingProcessor:
     """Main processor for load scaling calculations"""
     
@@ -197,6 +210,11 @@ class LoadScalingProcessor:
         Returns:
             Tuple of (wind_reference, wave_reference)
         """
+        return self.select_references(self.reference_metadata, fatigue_state)
+
+    @classmethod
+    def select_references(cls, metadata: pd.DataFrame, fatigue_state: pd.Series) -> Tuple[str, str]:
+        """Select from an explicit reference table, including for the CSV runner."""
         # Extract fatigue parameters
         wind_dir = fatigue_state.get('Wind Dir (deg)', fatigue_state.get('Wind Dir (°)', None))
         if wind_dir is None:
@@ -209,27 +227,28 @@ class LoadScalingProcessor:
         wave_tp = _number(fatigue_state['Tp (s)'], "Tp (s)", positive=True)
         
         # Filter reference metadata for wind and wave conditions
-        wind_refs = self.reference_metadata[
-            self.reference_metadata['env reference'].str.contains('wind', na=False)
+        wind_refs = metadata[
+            metadata['env reference'].str.contains('wind', na=False)
         ].copy()
         
-        wave_refs = self.reference_metadata[
-            self.reference_metadata['env reference'].str.contains('wave', na=False)
+        wave_refs = metadata[
+            metadata['env reference'].str.contains('wave', na=False)
         ].copy()
         
         # Select closest wind reference by direction
-        wind_reference = self._select_closest_by_direction(
+        wind_reference = cls._select_closest_by_direction(
             wind_refs, wind_dir, 'Wind Dir [deg]'
         )
         
         # Select closest wave reference by direction and period
-        wave_reference = self._select_closest_wave_reference(
+        wave_reference = cls._select_closest_wave_reference(
             wave_refs, wave_dir, wave_tp
         )
         
         return wind_reference, wave_reference
         
-    def _select_closest_by_direction(self, refs: pd.DataFrame, target_dir: float, 
+    @staticmethod
+    def _select_closest_by_direction(refs: pd.DataFrame, target_dir: float,
                                      dir_column: str) -> str:
         """Select reference with closest direction match"""
         distance = _direction_distance(refs[dir_column], target_dir)
@@ -237,7 +256,8 @@ class LoadScalingProcessor:
             raise ValueError(f"No valid reference for {dir_column}")
         return refs.loc[distance.idxmin(), 'env reference']
 
-    def _select_closest_wave_reference(self, refs: pd.DataFrame, 
+    @staticmethod
+    def _select_closest_wave_reference(refs: pd.DataFrame,
                                        target_dir: float, target_tp: float) -> str:
         """Select wave reference by direction and period"""
         refs = refs.copy()

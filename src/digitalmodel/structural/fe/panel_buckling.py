@@ -129,6 +129,12 @@ class PanelBucklingCriterion:
     def __post_init__(self):
         for name in ("panel", "standard", "clause", "edition"):
             _text(f"criterion {name}", getattr(self, name))
+        if (self.standard not in {"ABS", "ABS MVR", "ABS Rules for Building and Classing Marine Vessels"}
+                or self.edition != "2024"
+                or self.clause not in {"3-2-A4/9.1", "Part 3, 3-2-A4/9.1",
+                                       "Part 3, Chapter 2, Appendix 4, 9.1"}):
+            raise ValueError(f"unsupported panel criterion for {self.panel}: "
+                             f"{self.standard} {self.edition} {self.clause}")
 
 
 def _stress_row(i: int, r: object) -> tuple[str, dict[str, float]]:

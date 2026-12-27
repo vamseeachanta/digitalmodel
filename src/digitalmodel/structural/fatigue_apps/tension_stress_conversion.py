@@ -21,6 +21,7 @@ Input Files Required:
 - stress_concentration_factors.csv: SCF values per location (optional)
 """
 
+import csv
 import os
 import re
 import pandas as pd
@@ -199,16 +200,18 @@ class TensionStressConverter:
         if not path.exists():
             raise FileNotFoundError(f"SCF file not found: {path}")
         logger.info(f"Loading SCF data from {path}")
-        self.scf_data = pd.read_csv(path, keep_default_na=False)
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            headers = next((row for row in csv.reader(stream) if row), [])
         names = {}
-        for c in self.scf_data.columns:
+        for c in headers:
             names.setdefault(str(c).strip().lower(), []).append(c)
         if 'location' not in names or 'scf' not in names:
             raise ValueError(
-                f"SCF file {path} needs location and scf columns; found {list(self.scf_data.columns)}")
+                f"SCF file {path} needs location and scf columns; found {headers}")
         for name in ('location', 'scf'):
             if len(names[name]) > 1:
                 raise ValueError(f"SCF file {path} needs one {name} column; found {names[name]}")
+        self.scf_data = pd.read_csv(path, keep_default_na=False, dtype=str)
         for loc, raw in zip(self.scf_data[names['location'][0]], self.scf_data[names['scf'][0]]):
             key = _scf_key(str(loc))
             if not key:
@@ -330,7 +333,9 @@ class TensionStressConverter:
         
         # Convert tension ranges to stress ranges
         tension_ranges = df['range'].values
-        cycle_counts = df['cycles'].values
+        cycle_counts = validate.non_negative_values("cycles", df['cycles'].values)
+        if not cycle_counts.any():
+            raise ValueError("cycles must have positive total weight")
         
         stress_ranges = self.convert_tension_to_stress(tension_ranges, location)
         extrapolated = self.extrapolated(tension_ranges)
@@ -437,6 +442,8 @@ class TensionStressConverter:
             raise FileNotFoundError(
                 f"no file matching '{pattern}' in {input_dir}")
 
+        if len({p.stem for p in files}) != len(files):
+            raise ValueError("stress output collision: duplicate cycle file stems")
         logger.info(f"Processing {len(files)} cycle files from {input_dir}")
         
         results = []

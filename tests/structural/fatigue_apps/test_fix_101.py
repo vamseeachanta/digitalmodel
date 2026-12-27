@@ -1,0 +1,184 @@
+"""Coincident load sums, a 2000 mm² stress lookup and fatigue plot values."""
+import numpy as np
+import pandas as pd
+import pytest
+from matplotlib import pyplot as plt
+
+from digitalmodel.structural.fatigue_apps import validate_load_scaling_interactive as checks
+from digitalmodel.structural.fatigue_apps.examples import load_scaling_runner as runner
+from digitalmodel.structural.fatigue_apps.strut_foundation_processor_with_progress import (
+    FatigueCondition, LoadScaler, ProductionDataHandlerWithProgress,
+)
+from digitalmodel.structural.fatigue_apps.tension_stress_conversion import TensionStressConverter
+from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
+
+
+@pytest.fixture
+def handler(tmp_path, monkeypatch):
+    data = ProductionDataHandlerWithProgress(tmp_path)
+    monkeypatch.setattr(LoadScaler, "select_closest_reference", lambda self, config, kind, *args: kind)
+    return data
+
+
+def history(config, kind, strut):
+    if kind.startswith("wind"):
+        return np.array([0, .2, .4]), np.array([100, 200, 100])
+    return np.array([.2, .4, .6]), np.array([100, 0, 0])
+
+
+def test_progress_time(handler, tmp_path):
+    handler.load_strut_data = history
+    fc = FatigueCondition(1, 10, 0, .5, 3, 0, 100)
+    row = handler.process_single_analysis("A", fc, 1, tmp_path)
+    assert row["max_tension"] == 300
+    frame = pd.read_csv(tmp_path / "FC001_Strut1_combined.csv")
+    assert frame.time_s.tolist() == [.2, .4]
+    assert frame.effective_tension_kN.tolist() == [300, 100]
+
+
+@pytest.mark.parametrize("v,hs", [(10, -.5), (-10, .5), (np.nan, .5), (10, np.inf)])
+def test_physical_inputs(handler, tmp_path, v, hs):
+    handler.load_strut_data = history
+    with pytest.raises(ValueError):
+        handler.process_single_analysis("A", FatigueCondition(1, v, 0, hs, 3, 0, 100), 1, tmp_path)
+
+
+def test_duplicate_condition(handler, tmp_path):
+    handler.load_strut_data = history
+    (tmp_path / f"{next(iter(handler.configurations))}_mwl_wind_Strut1.csv").touch()
+    conditions = [FatigueCondition(1, v, 0, .5, 3, 0, 50) for v in (20, 10)]
+    with pytest.raises(ValueError, match="uplicate"):
+        handler.process_all_configurations(conditions, [1], tmp_path)
+    assert not list(tmp_path.rglob("*combined.csv"))
+
+
+def converter(path, scf="location,scf\n007,2\n"):
+    (path / "lookup.csv").write_text("Tension (kN),Stress (MPa)\n0,0\n100,50\n")
+    (path / "scf.csv").write_text(scf)
+    return TensionStressConverter(str(path / "lookup.csv"), str(path / "scf.csv"), str(path / "out"))
+
+
+def test_location(tmp_path):
+    conv = converter(tmp_path)
+    (tmp_path / "FC001_007_cycles.csv").write_text("range,cycles\n100,1\n")
+    summary = conv.process_batch(str(tmp_path), "*cycles.csv", {k: k for k in conv.scf_dict})
+    assert summary.iloc[0]["max_stress_mpa"] == 100
+
+
+def test_duplicate_header(tmp_path):
+    with pytest.raises(ValueError, match="one scf"):
+        converter(tmp_path, "location,scf,scf\nA,1,2\n")
+
+
+def test_batch_collision(tmp_path):
+    conv = converter(tmp_path)
+    for folder, value in [("A", 100), ("B", 20)]:
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "FC001_cycles.csv").write_text(f"range,cycles\n{value},1\n")
+    with pytest.raises(ValueError, match="collision"):
+        conv.process_batch(str(tmp_path), "*/FC001_cycles.csv")
+    assert not list((tmp_path / "out").glob("*stress.csv"))
+
+
+@pytest.mark.parametrize("a,b", [(2, -1), (1, np.nan), (1, np.inf), (0, 0)])
+def test_cycle_weights(tmp_path, a, b):
+    conv = converter(tmp_path)
+    path = tmp_path / "cycles.csv"
+    path.write_text(f"range,cycles\n20,{a}\n100,{b}\n")
+    with pytest.raises(ValueError, match="cycles"):
+        conv.process_rainflow_results(path)
+    path.write_text("range,cycles\n20,1\n100,3\n")
+    assert conv.process_rainflow_results(path)["statistics"]["weighted_mean_stress"] == 40
+
+
+@pytest.mark.parametrize("occurrence", [None, [60], [120, -20], [np.nan]])
+def test_confirmation_cannot_override(tmp_path, monkeypatch, occurrence):
+    monkeypatch.setattr(checks, "wait_for_confirmation", lambda *args: True)
+    validator = checks.LoadScalingValidator()
+    validator.input_dir = validator.sample_data_dir = tmp_path
+    if occurrence is None:
+        (tmp_path / "fsts_l015_mwl_wind01_Strut1.csv").write_text("t,F\n0,100\n1,NaN\n")
+        assert not validator.validate_with_sample_data()
+    else:
+        pd.DataFrame({"Row": 1, "Wind Speed (m/s)": 10, "Hs (m)": .5,
+                      "Occurrence (%)": occurrence}).to_csv(tmp_path / "fatigue_seastates_sample.csv", index=False)
+        assert not validator.validate_scaling_factors()
+    assert not validator.all_steps_passed
+    assert not any(entry["status"] == "PASSED" for entry in validator.validation_log)
+
+
+@pytest.fixture
+def example(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "INPUT_DIR", tmp_path)
+    return runner.LoadScalingProcessor(tmp_path, tmp_path)
+
+
+def test_runner_time(example):
+    example.load_time_series = history
+    result = example.process_fatigue_condition(1, "A", 1, 1, 1)
+    assert result["time"].tolist() == [.2, .4]
+    assert result["combined"].tolist() == [300, 100]
+
+
+def test_runner_references(example, tmp_path):
+    (tmp_path / "reference_seastates.csv").write_text(
+        "env reference,Wind Dir [deg],Wave Dir [deg],Tp [s]\n"
+        "wind01,0,,\nwind02,45,,\nwave01,,0,2.7\nwave02,,45,6\nwave03,,45,2.7\n")
+    (tmp_path / "fatigue_seastates_sample.csv").write_text(
+        "Row,Wind Speed (m/s),Hs (m),Occurrence (%),Wind Dir (deg),Wave Dir (deg),Tp (s),tag\n"
+        "1,10,0.5,100,45,45,2.7,A\n")
+    forces = {"wind01": 110, "wind02": 220, "wave01": 20, "wave02": 30, "wave03": 40}
+    example.load_time_series = lambda c, k, s: (np.array([0]), np.array([forces[k]]))
+    assert example.process_all_conditions("A").max_tension.tolist() == [260] * 8
+
+
+def test_numeric_row(example, tmp_path):
+    csv = tmp_path / "fatigue_seastates_sample.csv"
+    csv.write_text("Row,Wind Speed (m/s),Hs (m),Occurrence (%)\n1,10,.5,100\n")
+    example.load_time_series = history
+    example.process_all_conditions("A")
+    assert (tmp_path / "A/FC001_Strut1_combined.csv").exists()
+    csv.write_text("Row,Wind Speed (m/s),Hs (m),Occurrence (%)\n1.5,10,.5,100\n")
+    with pytest.raises(ValueError, match="Row"):
+        example.process_all_conditions("A")
+
+
+@pytest.mark.parametrize("v,hs", [(-10, .5), (10, -.5), (10, np.nan)])
+def test_runner_inputs(example, v, hs):
+    with pytest.raises(ValueError):
+        example.calculate_scaling_factors(pd.DataFrame(
+            {"Row": [1], "Wind Speed (m/s)": v, "Hs (m)": hs, "Occurrence (%)": 100}))
+
+
+@pytest.fixture
+def plots(tmp_path, monkeypatch):
+    monkeypatch.setattr(plt, "savefig", lambda *args, **kwargs: None)
+    yield FatigueVisualizer(tmp_path)
+    plt.close("all")
+
+
+def test_missing_damage(plots):
+    with pytest.raises(ValueError, match="damage"):
+        plots.plot_damage_histogram(pd.DataFrame({
+            "condition_id": [1], "max_stress_range": 50, "damage": np.nan, "annual_damage": np.nan}))
+
+
+def test_missing_life(plots):
+    configs = [dict(config_name=name, weight_pct=50, min_fatigue_life=10, strut_lives=lives)
+               for name, lives in [("A", {1: 10}), ("B", {1: 10, 2: np.inf})]]
+    fig = plots.plot_configuration_comparison({"configurations": configs, "overall_fatigue_life": 10})
+    values = fig.axes[2].images[0].get_array()
+    assert np.ma.is_masked(values[0, 1])
+    assert values[1, 1] == 1000
+    assert "Safety Factor: 0.50" in fig.axes[3].texts[0].get_text()
+
+
+def test_boolean_target(plots):
+    with pytest.raises(ValueError, match="design life"):
+        plots.plot_configuration_comparison({"design_life_years": True})
+
+
+def test_sorted_distribution(plots):
+    line = plots.plot_rainflow_results([20, 10], [1, 3]).axes[1].lines[0]
+    np.testing.assert_array_equal(line.get_xdata(), [10, 20])
+    np.testing.assert_array_equal(line.get_ydata(), [75, 100])

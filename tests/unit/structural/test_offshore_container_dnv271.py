@@ -162,3 +162,19 @@ def test_more_than_four_pad_eyes_share_as_four():
     five = utilization(**{**HAND, "n_padeyes": 5})
     four = utilization(**HAND)
     assert five.rsl_kN == pytest.approx(four.rsl_kN, rel=1e-12)
+
+
+@pytest.mark.parametrize("field,value", [("tare_fraction", 25), ("usage_factor", True)])
+def test_invalid_factor(field, value):
+    with pytest.raises(ValueError, match=field):
+        DesignFactors(**{field: value})
+    case = utilization(**{**HAND, "rating_kg": 18000})
+    moment = 2.25 * 18000 * G0 * 6 / 16
+    assert case.floor == pytest.approx(moment / MODULUS / ALLOW)
+    assert case.floor > 1
+
+
+@pytest.mark.parametrize("field,value", [("rating_kg", None), ("n_padeyes", "4"), ("length", True)])
+def test_required_scalar(field, value):
+    with pytest.raises(ValueError, match=field):
+        utilization(**{**HAND, field: value})

@@ -344,8 +344,13 @@ class LoadScalingValidator:
             wave_data = 400 + 30 * np.sin(2 * np.pi * 0.3 * time)
         else:
             df = pd.read_csv(sample_file)
-            time = df.iloc[:200, 0].values  # First 200 points (20 seconds)
-            wind_data = df.iloc[:200, 1].values
+            samples = df.iloc[:200, :2].apply(pd.to_numeric, errors="coerce")
+            if samples.empty or samples.shape[1] != 2 or not np.isfinite(samples.values).all():
+                print_error("Expected finite time and wind samples")
+                self.all_steps_passed = False
+                return False
+            time = samples.iloc[:, 0].values  # First 200 points (20 seconds)
+            wind_data = samples.iloc[:, 1].values
             
             # Create synthetic wave data
             wave_data = 400 + 30 * np.sin(2 * np.pi * 0.3 * time)
@@ -386,12 +391,12 @@ class LoadScalingValidator:
         print("SCALING VERIFICATION:")
         
         # Check wind scaling
-        wind_ratio = np.mean(wind_scaled) / np.mean(wind_data)
+        wind_ratio = np.mean(wind_scaled) / np.mean(wind_data) if np.mean(wind_data) else np.nan
         wind_check = abs(wind_ratio - wind_scale) < 0.01
         print(f"Wind: Mean ratio = {wind_ratio:.3f}, Expected = {wind_scale:.3f} {'✓' if wind_check else '✗'}")
         
         # Check wave scaling
-        wave_ratio = np.mean(wave_scaled) / np.mean(wave_data)
+        wave_ratio = np.mean(wave_scaled) / np.mean(wave_data) if np.mean(wave_data) else np.nan
         wave_check = abs(wave_ratio - wave_scale) < 0.01
         print(f"Wave: Mean ratio = {wave_ratio:.3f}, Expected = {wave_scale:.3f} {'✓' if wave_check else '✗'}")
         
@@ -399,6 +404,8 @@ class LoadScalingValidator:
             print_success("Sample data scaling is correct!")
         else:
             print_error("Scaling ratios do not match expected values")
+            self.all_steps_passed = False
+            return False
         
         # Show sample values
         print("\n" + "─" * 50)
@@ -450,6 +457,14 @@ class LoadScalingValidator:
         print(f"{'ID':<5} {'Wind (m/s)':<12} {'Hs (m)':<10} {'Wind Scale':<12} {'Wave Scale':<12} {'Occurrence %':<12}")
         print("─" * 80)
         
+        fields = ["Wind Speed (m/s)", "Hs (m)", "Occurrence (%)"]
+        values = fatigue_df[fields].apply(pd.to_numeric, errors="coerce")
+        if (values.empty or not np.isfinite(values.values).all() or (values < 0).any().any()
+                or (values["Occurrence (%)"] > 100).any()):
+            print_error("Invalid speed, height or occurrence percentage")
+            self.all_steps_passed = False
+            return False
+        fatigue_df[fields] = values
         total_occurrence = 0
         for idx, row in fatigue_df.iterrows():
             wind_speed = row['Wind Speed (m/s)']
@@ -477,7 +492,9 @@ class LoadScalingValidator:
         print(f"1. Total occurrence = {total_occurrence:.2f}% (should be 100%) {status}")
         
         if not occurrence_check:
-            print_warning("Occurrence percentages should sum to 100%")
+            print_error("Occurrence percentages should sum to 100%")
+            self.all_steps_passed = False
+            return False
         
         # Check 2: Scaling factor ranges
         wind_scales = [(row['Wind Speed (m/s)'] / self.base_wind_speed) ** 2 

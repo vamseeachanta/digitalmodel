@@ -25,6 +25,10 @@ def router(cfg: dict) -> dict:
     max_od = _optional_float(settings, "max_OD")
     min_od = _optional_float(settings, "min_OD")
 
+    # The router replaces the input block with a result. On resubmission
+    # an explicit fraction supersedes the previous calculated diameters.
+    if "results_csv" in settings and settings.get("ovality_fraction") is not None:
+        max_od = min_od = None
     if max_od is not None or min_od is not None:
         if max_od is None or min_od is None:
             raise ValueError("pipe_ovality requires both max_OD and min_OD")
@@ -51,6 +55,7 @@ def router(cfg: dict) -> dict:
     cfg["pipe_ovality"] = {
         **row,
         "results_csv": _display_path(csv_path),
+        "output_dir": settings.get("output_dir", "results"),
     }
     return cfg
 

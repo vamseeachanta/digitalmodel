@@ -20,9 +20,11 @@ See issue #5139 for the defects corrected.
 import math
 from dataclasses import dataclass, field
 from sys import float_info
+from enum import Enum
 from typing import Dict, Optional
 
 from digitalmodel.common import validate as _validate
+from digitalmodel.common.inputs import require_scalars
 from digitalmodel.common.limits import within_limit
 
 from . import hydrostatic_checks as _hydro
@@ -31,6 +33,11 @@ from . import hydrostatic_checks as _hydro
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------
+
+class _Length(Enum):
+    # Omitted lengths are allowed for shear. Explicit null remains invalid.
+    OMITTED = "omitted"
+
 
 @dataclass
 class TubularSection:
@@ -55,7 +62,7 @@ class TubularSection:
     wall_thickness: float
     yield_strength: float
     elastic_modulus: float = 29_000.0
-    effective_length: float = 0.0
+    effective_length: float | _Length = _Length.OMITTED
 
     # ------------------------------------------------------------------
     # Derived section properties (computed on demand)
@@ -93,6 +100,8 @@ class TubularSection:
     @property
     def slenderness_ratio(self) -> float:
         """Slenderness ratio kL/r (dimensionless)."""
+        if self.effective_length is _Length.OMITTED:
+            raise ValueError("effective_length is required for slenderness")
         if self.effective_length == 0.0:
             return 0.0
         return self.effective_length / self.radius_of_gyration
@@ -200,19 +209,23 @@ MAX_DT_RATIO = 300.0
 
 
 def _require_nonnegative(**values: float) -> None:
-    for name, value in values.items():
-        if not math.isfinite(value) or value < 0:
-            raise ValueError(f"{name} must be finite and >= 0")
+    require_scalars(**{name: (value, "nonnegative") for name, value in values.items()})
+
+
+def _validate_flags(loads: MemberLoads) -> None:
+    for name in ("is_tension", "one_third_increase"):
+        if not isinstance(getattr(loads, name), bool):
+            raise ValueError(f"{name} must be boolean")
 
 
 def _validate_section(section: TubularSection) -> None:
     for name in ("outer_diameter", "wall_thickness", "yield_strength", "elastic_modulus"):
         value = getattr(section, name)
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
+        require_scalars(**{name: (value, "positive")})
     if section.wall_thickness >= section.outer_diameter / 2:
         raise ValueError("wall_thickness must be less than half the outer_diameter")
-    _require_nonnegative(effective_length=section.effective_length)
+    if section.effective_length is not _Length.OMITTED:
+        _require_nonnegative(effective_length=section.effective_length)
 
 
 def _check_dt_ratio(section: TubularSection) -> float:
@@ -383,6 +396,9 @@ def axial_compression_uc(
     MemberCheckResult
     """
     _require_nonnegative(fa=fa)
+    if section.effective_length is _Length.OMITTED:
+        _validate_section(section)
+        return _not_evaluated("axial_compression", "effective_length is required for compression")
     Fa = _allowable_compression(section)
     uc = fa / Fa
     E = section.elastic_modulus
@@ -468,7 +484,8 @@ def _shear_inputs(
     D = _shear_magnitude("outer_diameter", section.outer_diameter)
     t = _shear_magnitude("wall_thickness", section.wall_thickness)
     _shear_magnitude("elastic_modulus", section.elastic_modulus)
-    _shear_magnitude("effective_length", section.effective_length, zero_ok=True)
+    if section.effective_length is not _Length.OMITTED:
+        _shear_magnitude("effective_length", section.effective_length, zero_ok=True)
     if t >= D / 2.0:
         raise ValueError("wall_thickness must be less than half the outer_diameter")
     return _shear_magnitude(name, load, zero_ok=True), D, t
@@ -594,22 +611,27 @@ def combined_axial_bending_uc(
     -------
     MemberCheckResult
     """
+    _validate_flags(loads)
     _require_nonnegative(fa=loads.fa, fb=loads.fb, Cm=loads.Cm)
     fa = loads.fa
     fb = loads.fb
     Cm = loads.Cm
 
-    Fa = _allowable_compression(section)
     Fb = _allowable_bending(section)
-    E = section.elastic_modulus
-    sl = section.slenderness_ratio
-    Fe = _euler_fe(E, sl)
     Fy = section.yield_strength
+    if loads.is_tension:
+        Fa = 0.6 * Fy
+        Fe = None
+    else:
+        if section.effective_length is _Length.OMITTED:
+            return _not_evaluated("combined", "effective_length is required for compression")
+        Fa = _allowable_compression(section)
+        Fe = _euler_fe(section.elastic_modulus, section.slenderness_ratio)
 
     axial_ratio = fa / Fa
     if loads.is_tension:
         uc_eq1 = None
-        uc_eq2 = fa / (0.6 * Fy) + fb / Fb
+        uc_eq2 = axial_ratio + fb / Fb
         uc_eq3 = None
         uc = uc_eq2
         governing_eq = "3.3.1-2 (Sec. 3.3.2, tension)"
@@ -675,6 +697,7 @@ def member_checks(
     -------
     dict mapping check name → MemberCheckResult, plus key 'governing'.
     """
+    _validate_flags(loads)
     results: Dict[str, MemberCheckResult] = {}
 
     if loads.is_tension:
@@ -715,6 +738,7 @@ def hydrostatic_pressure_checks(
     fb > fa + 0.5 fh, per the note to Sec. 3.3.4).  Without a stated
     pressure both are NOT_EVALUATED.
     """
+    _validate_flags(loads)
     _validate_section(section)
     _require_nonnegative(fa=loads.fa, fb=loads.fb)
     p = loads.hydrostatic_pressure
@@ -728,8 +752,7 @@ def hydrostatic_pressure_checks(
             "hydrostatic_collapse": _not_evaluated("hydrostatic_collapse", reason),
             "axial_pressure": _not_evaluated("axial_pressure", reason),
         }
-    if not math.isfinite(p) or p < 0.0:
-        raise ValueError("hydrostatic_pressure must be finite and >= 0 (ksi)")
+    _require_nonnegative(hydrostatic_pressure=p)
 
     D = section.outer_diameter
     t = section.wall_thickness
@@ -753,8 +776,8 @@ def hydrostatic_pressure_checks(
 
     for name in ("unstiffened_length", "sf_axial_compression"):
         value = getattr(loads, name)
-        if value is not None and (not math.isfinite(value) or value <= 0):
-            raise ValueError(f"{name} must be finite and positive")
+        if value is not None:
+            require_scalars(**{name: (value, "positive")})
     hoop = _hydro.hoop_buckling_uc(
         D, t, Fy, E, p, loads.unstiffened_length, loads.one_third_increase
     )
