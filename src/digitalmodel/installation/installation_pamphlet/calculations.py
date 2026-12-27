@@ -587,7 +587,8 @@ def compute_splashzone_envelope(
             key=lambda x: x[0],
         )[1]
         key = f"{round(tp, 1):.1f}"
-        hs_by_tp[key] = round(hs, 2)
+        # For inertia alone the published centimetre must not exceed W / DAF.
+        hs_by_tp[key] = math.floor(hs * 100) / 100 if a == 0.0 else round(hs, 2)
         gov_by_tp[key] = gov
 
     return {

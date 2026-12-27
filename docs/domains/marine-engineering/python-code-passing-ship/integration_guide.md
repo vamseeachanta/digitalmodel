@@ -55,7 +55,7 @@ is the input to the mooring-response solver.
 |--------|--------|
 | `to_json(path)` | `{"metadata": {...}, "results": ...}` |
 | `to_csv(path)`, `to_dataframe()`, `to_excel(path)` | one row per dict; nested dicts are flattened with `_`; Excel adds a `Metadata` sheet |
-| `to_orcaflex_format(path)` | JSON with `ForceType`, `TimeHistories` (`Time`, `SurgeForce`, `SwayForce`, `YawMoment`), `Units`; a list is indexed 0, 1, 2 … as time |
+| `to_orcaflex_format(path)` | JSON with `ForceType`, `TimeHistories` (`Time`, `SurgeForce`, `SwayForce`, `YawMoment`), `Units`; uses strictly increasing time values in seconds when supplied, otherwise row indices |
 | `to_aqwa_format(path)` | text, one `FORC` and one `MOMT` line per case |
 | `to_summary_report(path)` | markdown with statistics |
 

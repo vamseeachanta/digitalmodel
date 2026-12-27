@@ -84,9 +84,10 @@ pressures do not depend on depth.
 The API ovality is delta = (Dmax - Dmin)/(Dmax + Dmin). With D the mean of Dmax and Dmin, delta =
 f0/2. The module multiplies the pure collapse check by g(delta), which gives a lower allowable
 than the same check without g(delta). Whether API RP 1111 puts an ovality term in the pure
-collapse check is not established here: the BSEE TAP 321 report (Sec. 4.1.1) is assumed as the
-source, and its public PDF is a scan with no text layer that was not re-read. It is the edition
-question already open in #4277 (item U5), so no new issue was opened for it.
+collapse check is not established here. BSEE TAP 321, Report 4 (Bea and Xu, 2000), states the pure
+collapse check in Sec. 4.1.1 (Eqs. 4-4 to 4-6, p. 23) without g(delta). In that report g(delta)
+appears only in Eq. 4.23, the combined bending and external pressure check (Sec. 4.3.1, p. 48).
+It is the edition question already open in #4277 (item U5), so no new issue was opened for it.
 
 ## How to read the table
 
@@ -153,10 +154,8 @@ equals the #6009 hand cell (69.6844 MPa).
 
 ## Sources of the values
 
-Table 4 records the original source checks. The independent numerical review reproduced the
-cubic and its elastic and plastic terms against the published Deckhand implementation
-(`mcp-server/tools/ovality-collapse.js`, c6f946f9). Direct verification against the DNV, BSEE,
-EPRG and TU Delft documents was not established in this review because access was blocked.
+Only values are quoted; no licensed text is kept. The DNV rows were checked against the
+rules.dnv.com PDFs; the Deckhand tool's own references (EPRG 2022, TU Delft 2016) were not checked.
 
 | Value | Source 1 | Source 2 | Status |
 |---|---|---|---|
@@ -164,7 +163,7 @@ EPRG and TU Delft documents was not established in this review because access wa
 | Ovality above 3 % assessed in line with D900 | DNV-OS-F101 (Oct 2013) Sec. 5 C202, p. 68 | - | one source, checked by the second reader |
 | alpha_fab 1.00 / 0.93 / 0.85 | DNV-OS-F101 (Oct 2013) Table 5-5 | DNV-OS-F101 (Aug 2012) Table 5-5, rules.dnv.com public PDF | confirmed by two DNV editions |
 | alpha_U 0.96, gamma_m 1.15, gamma_SC (other) 1.04 / 1.14 / 1.26 | DNV-OS-F101 (Oct 2013) Tables 5-2, 5-3, 5-4 | DNV-OS-F101 (2000) Tables 5-1, 5-4, 5-5 | confirmed |
-| API collapse factor 0.7 (seamless, ERW) and 0.6 (DSAW); shell formula; delta = (Dmax - Dmin)/(Dmax + Dmin) | BSEE TAP 321 report, Sec. 4.1.1, Eqs. 4-4 to 4-6 | - | one public source, assumed (the public PDF is a scan without a text layer, not re-read) |
+| API collapse factor 0.7 (seamless, ERW) and 0.6 (DSAW); shell formula; delta = (Dmax - Dmin)/(Dmax + Dmin) | BSEE TAP 321, Report 4 (Bea and Xu, 2000), Sec. 4.1.1, Eqs. 4-4 to 4-6, p. 23; the delta ratio on p. 22 and with Eq. 4.23 on p. 48 | - | confirmed |
 | API g(delta) = 1/(1 + 20 delta) in the pure collapse check | module docstring (API RP 1111 Eq. 13) | - | not found in a public source, assumed |
 | API 5L SMYS 245, 290, 320, 360, 390, 415, 450, 485, 555 MPa | API 5L / ISO 3183 grade designations L245 to L555 (the number is the SMYS in MPa) | - | by designation; the paid standard was not opened |
 | E 207 GPa, nu 0.3 | module defaults | - | assumed |

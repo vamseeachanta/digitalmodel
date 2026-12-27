@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Assumed static riser configurations in SI (angles in degrees)",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "database", "records"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "slor_bsr_configurations"},
+    "records": {
+      "type": "array", "minItems": 1,
+      "items": {"oneOf": [{"$ref": "#/$defs/slor"}, {"$ref": "#/$defs/bsr"}]}
+    }
+  },
+  "$defs": {
+    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "angle": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 90},
+    "slor": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "citation_id", "status", "inputs", "limits", "flooded_compartments"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^hybrid-slor-[0-9]+m$"},
+        "citation_id": {"const": "slor"},
+        "status": {"const": "assumed"},
+        "flooded_compartments": {"const": [0, 1]},
+        "inputs": {
+          "type": "object", "additionalProperties": false,
+          "required": ["water_depth_m", "tower_length_m", "riser_count", "line_weight_n_m",
+            "drag_diameter_m", "drag_coefficient", "current_speed_m_s", "water_density_kg_m3",
+            "gravity_m_s2", "can_diameter_m", "can_height_m", "can_mass_kg", "compartments",
+            "hang_off_depth_m", "jumper_span_m", "jumper_length_m", "jumper_weight_n_m"],
+          "properties": {
+            "water_depth_m": {"$ref": "#/$defs/positive"},
+            "tower_length_m": {"$ref": "#/$defs/positive"},
+            "riser_count": {"const": 1},
+            "line_weight_n_m": {"$ref": "#/$defs/positive"},
+            "drag_diameter_m": {"$ref": "#/$defs/positive"},
+            "drag_coefficient": {"$ref": "#/$defs/positive"},
+            "current_speed_m_s": {"type": "number", "minimum": 0},
+            "water_density_kg_m3": {"$ref": "#/$defs/positive"},
+            "gravity_m_s2": {"$ref": "#/$defs/positive"},
+            "can_diameter_m": {"$ref": "#/$defs/positive"},
+            "can_height_m": {"$ref": "#/$defs/positive"},
+            "can_mass_kg": {"$ref": "#/$defs/positive"},
+            "compartments": {"type": "integer", "minimum": 1},
+            "hang_off_depth_m": {"type": "number", "minimum": 0},
+            "jumper_span_m": {"$ref": "#/$defs/positive"},
+            "jumper_length_m": {"$ref": "#/$defs/positive"},
+            "jumper_weight_n_m": {"$ref": "#/$defs/positive"}
+          }
+        },
+        "limits": {
+          "type": "object", "additionalProperties": false,
+          "required": ["minimum_tension_factor", "maximum_inclination_deg", "minimum_bend_radius_m", "minimum_submergence_m"],
+          "properties": {
+            "minimum_tension_factor": {"$ref": "#/$defs/positive"},
+            "maximum_inclination_deg": {"$ref": "#/$defs/angle"},
+            "minimum_bend_radius_m": {"$ref": "#/$defs/positive"},
+            "minimum_submergence_m": {"$ref": "#/$defs/positive"}
+          }
+        }
+      }
+    },
+    "bsr": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "citation_id", "status", "inputs", "limits", "uplift_factors"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^bsr-[0-9]+m$"},
+        "citation_id": {"const": "bsr"},
+        "status": {"const": "assumed"},
+        "uplift_factors": {"const": [0.9, 1, 1.1]},
+        "inputs": {
+          "type": "object", "additionalProperties": false,
+          "required": ["depth_m", "buoy_depth_m", "riser_count", "jumper_count", "uplift_n",
+            "scr_weight_n_m", "departure_deg", "host_x_m", "jumper_length_m", "jumper_weight_n_m"],
+          "properties": {
+            "depth_m": {"$ref": "#/$defs/positive"},
+            "buoy_depth_m": {"$ref": "#/$defs/positive"},
+            "riser_count": {"type": "integer", "minimum": 2},
+            "jumper_count": {"type": "integer", "minimum": 1},
+            "uplift_n": {"$ref": "#/$defs/positive"},
+            "scr_weight_n_m": {"$ref": "#/$defs/positive"},
+            "departure_deg": {"$ref": "#/$defs/angle"},
+            "host_x_m": {"$ref": "#/$defs/positive"},
+            "jumper_length_m": {"$ref": "#/$defs/positive"},
+            "jumper_weight_n_m": {"$ref": "#/$defs/positive"}
+          }
+        },
+        "limits": {
+          "type": "object", "additionalProperties": false,
+          "required": ["min_ratio", "max_angle_deg", "allowable_scr_n", "min_radius_m"],
+          "properties": {
+            "min_ratio": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "max_angle_deg": {"$ref": "#/$defs/angle"},
+            "allowable_scr_n": {"$ref": "#/$defs/positive"},
+            "min_radius_m": {"$ref": "#/$defs/positive"}
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "citation_schema", "citations"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "citation_schema": {"const": "schema.json#/$defs/citation"},
+        "citations": {"type": "object", "additionalProperties": {"$ref": "#/$defs/citation"}}
+      }
+    },
+    "citation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["publisher", "title", "revision", "url", "locator", "retrieved", "source_class", "licence"],
+      "properties": {
+        "publisher": {"const": "digitalmodel"},
+        "title": {"type": "string", "pattern": "\\S"},
+        "revision": {"type": "string", "pattern": "\\S"},
+        "url": {"type": "string", "format": "uri"},
+        "locator": {"type": "string", "pattern": "\\S"},
+        "retrieved": {"type": "string", "format": "date"},
+        "source_class": {"const": "public_worked_example"},
+        "licence": {"const": "MIT"}
+      }
+    }
+  }
+}

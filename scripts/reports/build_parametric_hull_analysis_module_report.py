@@ -37,7 +37,10 @@ SPEC = kit.ReportSpec(
               "Fix F5 (passing-ship hull parameters keep underscore keys such as length_scale), "
               "F6 (two passing-ship sweep settings were ignored; corrected on main by #6775, issue #6744 closed), issue #6743 for F2, "
               "passing_ship_sweep added to the inventory, source status of ITTC (2002) and "
-              "DNV-RP-C205 stated; no computed value in this report changed."}],
+              "DNV-RP-C205 stated; no computed value in this report changed."},
+             {"revision": "D", "date": "2026-12-27", "change":
+              "Rebuilt on #6392: wave_number refuses a positive omega whose omega^2, omega^2 / g or "
+              "omega^2 h / g is not a finite normal float; no computed value in this report changed."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/parametric_hull_analysis`, checks the dispersion,\n"
                   "encounter-frequency, depth-class and shallow-water-factor functions against hand\n"

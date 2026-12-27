@@ -112,7 +112,11 @@ def _rao_array(
     value = _first_value(database, (name, "phases" if name == "phases_deg" else name))
     if value is None:
         raise ValueError(f"rao_tabulation rao_database.{name} is required")
+    if any(isinstance(v, (bool, np.bool_)) for v in np.asarray(value, dtype=object).flat):
+        raise ValueError(f"{name} cannot contain booleans")
     values = np.asarray(value, dtype=float)
+    if name == "amplitudes" and np.any(values < 0):
+        raise ValueError("amplitudes must be non-negative")
     expected_shape = (len(frequencies), len(directions), len(DOFS))
     if values.shape != expected_shape:
         raise ValueError(

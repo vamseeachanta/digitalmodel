@@ -1,0 +1,1 @@
+- Global buckling: `restrained_force_profile` takes one internal pressure per route point (caller values) as well as a constant pressure, and lists the pressure per point (#7299).

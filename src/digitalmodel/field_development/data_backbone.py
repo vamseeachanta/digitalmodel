@@ -37,7 +37,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
-from numbers import Real
+from numbers import Integral, Real
 from statistics import median
 from typing import TYPE_CHECKING
 
@@ -109,12 +109,27 @@ class OilMonth:
     bopd: float
     source: str
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.start, date) or self.start.day != 1:
+            raise ValueError("OilMonth start must be the first day of the month")
+        if not pd.isna(self.bopd):
+            if not _nonnegative(self.bopd):
+                raise ValueError("bopd must be finite and nonnegative")
+            object.__setattr__(self, "bopd", float(self.bopd))
+
 
 @dataclass(frozen=True)
 class FieldHistory:
     field: FieldMetadata
     months: tuple[OilMonth, ...]
     concept_type: str | None
+
+    def __post_init__(self) -> None:
+        observed = tuple(sorted((m for m in self.months if not pd.isna(m.bopd)),
+                                key=lambda m: m.start))
+        if len({m.start for m in observed}) != len(observed):
+            raise ValueError("duplicate field-month")
+        object.__setattr__(self, "months", observed)
 
     @property
     def peak_bopd(self) -> float | None:
@@ -184,6 +199,8 @@ def field_histories(
             )
         if not _nonnegative(oil):
             raise ValueError(f"invalid oil_bbl for {key}")
+        if any(isinstance(v, bool) or not isinstance(v, Integral) for v in (year, month)):
+            raise ValueError("year and month must be integers")
         start = date(year, month, 1)
         if start in months[key]:
             raise ValueError(f"duplicate field-month for {key} at {start}")
@@ -193,7 +210,7 @@ def field_histories(
     return tuple(
         FieldHistory(
             field,
-            tuple(sorted(months[key].values(), key=lambda m: m.start)),
+            tuple(months[key].values()),
             concepts.get(key),
         )
         for key, field in inventory.items()
@@ -205,6 +222,16 @@ def _require_positive(value: float) -> None:
         raise ValueError("peak oil rate must be finite and positive")
 
 
+def _unique_histories(histories: Iterable[FieldHistory]) -> Iterable[FieldHistory]:
+    seen = set()
+    for history in histories:
+        key = _key(history.field.region, history.field.field_name)
+        if key in seen:
+            raise ValueError(f"duplicate field history for {key}")
+        seen.add(key)
+        yield history
+
+
 def select_analogs(
     histories: Iterable[FieldHistory],
     *,
@@ -214,9 +241,10 @@ def select_analogs(
 ) -> list[FieldHistory]:
     """Rank producing fields in the same basin and depth band by peak-rate error."""
     _require_positive(target_peak_bopd)
+    target_peak_bopd = float(target_peak_bopd)
     band = _band(water_depth_m)
     candidates = []
-    for history in histories:
+    for history in _unique_histories(histories):
         field = history.field
         if field.basin != basin or _band(field.water_depth_m) != band:
             continue
@@ -246,7 +274,7 @@ def build_type_curves(
     groups: dict[tuple[str, str], dict[int, list[float]]] = defaultdict(
         lambda: defaultdict(list)
     )
-    for history in histories:
+    for history in _unique_histories(histories):
         field = history.field
         group = field.basin, _band(field.water_depth_m)
         first = None
@@ -299,6 +327,8 @@ def fit_profile(curve: Sequence[TypeCurvePoint]) -> FittedProfile:
         if not _nonnegative(point.median_bopd):
             raise ValueError("curve rates must be finite and nonnegative")
         previous_age = point.age_months
+    curve = [TypeCurvePoint(float(p.age_months), float(p.median_bopd), p.field_count)
+             for p in curve]
     days = 365.25 / 12
     peak = max(curve, key=lambda p: p.median_bopd)
     _require_positive(peak.median_bopd)
@@ -344,7 +374,7 @@ def basin_success_rates(
     """
     _require_positive(minimum_peak_bopd)
     peaks: dict[str, list[float | None]] = defaultdict(list)
-    for history in histories:
+    for history in _unique_histories(histories):
         peaks[history.field.basin].append(history.peak_bopd)
     result = {}
     for basin, values in peaks.items():
@@ -383,14 +413,14 @@ def bsee_tie_in_points(
         points[identifier] = PlanarPoint(identifier, project_m(lon, lat), "m")
 
     for platform in platforms:
-        if platform.is_active:
+        if platform.is_active is True:
             add(
                 f"platform:{platform.structure_key}",
                 platform.longitude,
                 platform.latitude,
             )
 
-    active = {p.segment_num for p in permits if p.segment_num and p.is_active}
+    active = {p.segment_num for p in permits if p.segment_num and p.is_active is True}
     for location in locations:
         if location.segment_num in active and location.point_num is not None:
             add(

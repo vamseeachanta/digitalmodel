@@ -18,5 +18,15 @@
     "change": "Binds revision C to main commit 02865036 (the merge of #8203), which holds the same reviewed sources as branch commit e656e188. No reported value changes.",
     "date": "2026-12-26",
     "revision": "D"
+  },
+  {
+    "change": "Records inline SVG output and input checks for marker IDs and control valves and flags blank fail actions and collapsed valve edges (#6324). The worked results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "E"
+  },
+  {
+    "change": "Binds revision E to main commit 2a58a10a (the merge of #6324), which holds the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the reviewed-revision test failed on main (#8905). No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]

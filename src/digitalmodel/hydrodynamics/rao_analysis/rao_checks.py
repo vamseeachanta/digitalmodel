@@ -201,6 +201,8 @@ def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
                 f"frequency column followed by {list(_VALUE_COLUMNS)}"
             )
             continue
+        if not entry[header[0]]:
+            problems.append(f"direction {direction:g} deg has no rows")
         periods_seen: set[float] = set()
         for index, raw in enumerate(entry[header[0]] or []):
             where = f"direction {direction:g} deg, row {index + 1}"
@@ -440,7 +442,10 @@ def check_phases(
         cosine, sine = _components(heading)
         shift = math.degrees(k * (dx * cosine + dy * sine))
         for dof in _CHECKED:
-            if abs(_heading_factor(dof, heading)) < minimum_heading_factor:
+            factor = abs(_heading_factor(dof, heading))
+            if factor < minimum_heading_factor and not math.isclose(
+                factor, minimum_heading_factor, rel_tol=1e-14
+            ):
                 continue
             expected = (expected_phase_lag(dof, heading) + shift) % 360.0
             observed = row[f"{dof}_lag_deg"]

@@ -26,6 +26,13 @@ CHANGES = [{
         "coefficients, areas or volumes now raise instead of dividing by zero "
         "or returning a limit for a non-physical input."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "Round inertia-only limits down to whole centimetres before comparing "
+        "with the vessel limit. Distinguish the force at 8.45 m from the "
+        "balance at the unrounded root and correct the vessel table reference."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -214,14 +221,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a synthetic structure with Cs 3.0, Cd 2.0, Ca 1.0, a 10 m² bottom, 2 m³ displaced volume and 500 kN submerged weight, the splash-zone screen gives a limiting Hs of {env['hs_by_tp']['8.0']:.2f} m at Tp 8 s. At that Hs, slam, drag and inertia sum to the submerged weight divided by the snap DAF 1.30, 384.615 kN, and slam governs [H, S]. Across Tp 6 to 16 s the limit runs from {env['hs_by_tp']['6.0']:.2f} m to {env['hs_by_tp']['16.0']:.2f} m. The public API matches the hand root to the reported 0.01 m, and the force balance closes to rel 1e-12 [T].</p>
-<p>The review found and fixed two defects in <code>compute_splashzone_envelope</code>. F1: with no slam or drag area the condition is linear in Hs, but the function returned 0.00 m; it now returns {lin:.2f} m for the inertia-only case. F2: Tp of 0 s divided by zero, and a negative Tp, a zero DAF or negative coefficients returned a limit for a non-physical input; these now raise. The screen's basis against DNV-RP-H103 is not established in this report (F3), and the returned Hs has no wave-steepness bound (F4). The rest of the package (lift utilisation, vessel envelopes, RAO basis selection, provenance and rendering) is not covered here and is listed as follow-up work (F5).</p>
+<p>For a synthetic structure with Cs 3.0, Cd 2.0, Ca 1.0, a 10 m² bottom, 2 m³ displaced volume and 500 kN submerged weight, the splash-zone screen gives a limiting Hs of {env['hs_by_tp']['8.0']:.2f} m at Tp 8 s. At 8.45 m, slam, drag and inertia total 384.284 kN. Slam governs. At the unrounded root (about 8.454238 m), the total reaches the submerged weight divided by the snap DAF 1.30, or 384.615 kN [H, S]. Across Tp 6 to 16 s the limit runs from {env['hs_by_tp']['6.0']:.2f} m to {env['hs_by_tp']['16.0']:.2f} m. The public API matches the hand root to the reported 0.01 m, and the force balance at the unrounded root closes to rel 1e-12 [T].</p>
+<p>The review found and fixed two defects in <code>compute_splashzone_envelope</code>. F1: with no slam or drag area the condition is linear in Hs, but the function returned 0.00 m; it now returns {lin:.2f} m for the inertia-only case. F2: Zero Tp or DAF caused division by zero. The function now rejects non-positive Tp and DAF and negative coefficients. The screen's basis against DNV-RP-H103 is not established in this report (F3), and the returned Hs has no wave-steepness bound (F4). The rest of the package (lift utilisation, vessel envelopes, RAO basis selection, provenance and rendering) is not covered here and is listed as follow-up work (F5).</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
 <p>The package <code>{PACKAGE}</code> assembles an installation-vessel pamphlet: crane lift utilisation, vessel operation envelopes, operability, provenance and a per-structure splash-zone limit [S]. The package docstring names <code>workflow.router</code> as its public entry point and the package has no <code>__all__</code>. This report covers the closed-form splash-zone core, the only part that is a calculation of its own; the other steps orchestrate other digitalmodel engines and need their own reports.</p>
 <h2 id="s3">3. Input basis</h2>
-<p>The structure is synthetic and chosen for clean hand arithmetic [H]. It is not a catalogue mudmat, PLET or manifold, and its coefficients are not taken from a standard. The vessel heavy-lift limits in Table 5 are synthetic too, chosen so that the minimum switches between the two limits [H]. The module constants are listed as the module states them [S].</p>
+<p>The structure is synthetic and chosen for clean hand arithmetic [H]. It is not a catalogue mudmat, PLET or manifold, and its coefficients are not taken from a standard. The vessel heavy-lift limits in Table 4 are synthetic too, chosen so that the minimum switches between the two limits [H]. The module constants are listed as the module states them [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
 <tr><td>Slamming, drag and added-mass coefficients Cs, Cd, Ca</td><td>{i['Cs']:.1f}; {i['Cd']:.1f}; {i['Ca']:.1f}</td><td>-</td><td>[H]</td></tr>
 <tr><td>Bottom area A</td><td>{i['bottom_m2']:.1f}</td><td>m²</td><td>[H]</td></tr>
@@ -240,7 +247,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s5">5. Worked example</h2>
 <p>k<sub>q</sub> = 0.5 × 1025 × (3 + 2) × 10 = 25 625 kg/m; k<sub>i</sub> = 1025 × 2 × 2 = 4 100 kg; W / DAF = 500 000 / 1.3 = 384 615.385 N [H].</p>
 <p>At Tp = 8 s: c₁ = π / 8 = 0.392699 s⁻¹; c₂ = 2π² / 64 = 0.308425 s⁻². a = 25 625 × 0.392699² = 3 951.697; b = 2 × 25 625 × 0.392699 × 0.5 + 4 100 × 0.308425 = 10 062.91 + 1 264.54 = 11 327.457; c = 25 625 × 0.25 − 384 615.385 = −378 209.135. Hs = (−b + √(b² − 4ac)) / 2a = 8.454 m [H].</p>
-<p>Check by substitution: v<sub>r</sub> = 0.392699 × 8.454 + 0.5 = 3.820 m/s. Slam 0.5 × 1025 × 3 × 10 × 3.820² = 224.355 kN; drag 149.570 kN; inertia 4 100 × 0.308425 × 8.454 = 10.691 kN. The sum is 384.615 kN = W / DAF, and slam governs [H].</p>
+<p>Substitution of the unrounded root gives a relative velocity of 3.820 m/s, slam of 224.355 kN, drag of 149.570 kN and inertia of 10.691 kN. The sum is 384.615 kN = W / DAF, and slam governs [H].</p>
 <p>Inertia only (A = 0): Hs = 384 615.385 / (4 100 × 0.308425) = 304.154 m. The value comes straight from the formula and is far outside any sea state, which shows the missing steepness bound (F4) [H].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/installation/test_splashzone_closed_form.py</code> asserts the hand root, the force balance at the root (rel 1e-12), the linear root and the refusals. <code>tests/reporting/test_installation_pamphlet_module_report.py</code> recomputes the committed <a href="results.json">results.json</a> and a fresh API call from the closed form, shows that a 0.1 % error fails the oracle, rebuilds the report byte for byte and checks the manifest digests [T]. The existing <code>tests/installation/test_installation_pamphlet.py</code> splash-zone goldens on the catalogue structures are unchanged [T]. The comparison is with closed-form hand calculation only. No dynamic lowering analysis or measurement is compared.</p>
@@ -252,11 +259,11 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p class="caption">Table 5. Submerged-weight sweep at Tp 8 s, other inputs as the worked example.</p>
 <table><thead><tr><th>Refused input</th><th>Raised</th></tr></thead><tbody>{refusal_rows}</tbody></table>
 <p class="caption">Table 6. Inputs the splash-zone function refuses after fix F2, with the exception class raised.</p>
-<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the API outputs (the API rounds Hs to 0.01 m).</p>
+<p>The API reports Hs to 0.01 m in <a href="results.json">results.json</a>. It rounds the linear limit down and the quadratic limit to the nearest centimetre.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> When Cs + Cd = 0 or A = 0 the quadratic coefficient is zero and the function returned Hs = 0.00 m. The condition is then linear and the limit is −c / b; the synthetic case gives {lin:.2f} m [S, T].</li>
-<li><b>F2, fixed.</b> Tp = 0 s raised ZeroDivisionError. A negative Tp, a zero or negative DAF, negative Cs, Cd, Ca, area or volume and non-finite values returned a limit for a non-physical input. These now raise ValueError (TypeError for a boolean), and a structure with neither area nor volume is refused [S, T].</li>
+<li><b>F2, fixed.</b> Tp = 0 s or DAF = 0 raised ZeroDivisionError. A negative Tp, a negative DAF, negative Cs, Cd, Ca, area or volume and non-finite values returned a limit for a non-physical input. These now raise ValueError (TypeError for a boolean), and a structure with neither area nor volume is refused [S, T].</li>
 <li><b>F3, open.</b> The module cites DNV-RP-H103 (2011) Sec 4 for the kinematics, the force terms and the snap criterion. This review did not consult that document, so these choices are not established against its clauses: the characteristic amplitude Hs / 2, Tp as the period, the lowering speed of 0.5 m/s and the snap margin of 1.30 [S].</li>
 <li><b>F4, open.</b> The returned Hs has no wave-steepness or breaking bound. The worked limit of {env['hs_by_tp']['6.0']:.2f} m at Tp 6 s and the inertia-only 304.154 m are formula outputs, not sea states. A steepness limit with a cited source is recommended [H].</li>
 <li><b>F5, open.</b> Not covered: <code>assess_lifts</code>, <code>compute_envelopes</code>, <code>compute_envelope_band</code>, <code>compute_operability</code>, RAO basis and artifact selection, provenance, result assembly, the workflow router and the renderer (Table 3).</li>

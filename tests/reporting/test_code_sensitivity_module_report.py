@@ -192,3 +192,77 @@ def test_wrong_splash_value_fails_oracle():
     data["splash"]["codes"][2]["value"] *= 1.001
     with pytest.raises(AssertionError):
         assert_splash_oracle(data)
+
+
+API_2A, EC3 = "API RP 2A-WSD (21st edition)", "EN 1993-1-1 (2005)"
+
+
+def tubular_hand(length_m, force_kn=4500.0, d=610.0, t=20.0, fy=355.0, e=210_000.0, gamma_f=1.35, alpha=0.21):
+    """Hand column checks of one tube (N, mm, MPa).
+
+    API RP 2A-WSD 3.2.2, Eq. 3.2.2-1 (KL/r < Cc): Fa = [1 - (KL/r)^2 / (2 Cc^2)] Fy / FS,
+    FS = 5/3 + 3/8 (KL/r)/Cc - (KL/r)^3 / (8 Cc^3), Cc = (2 pi^2 E / Fy)^0.5, Eq. 3.2.2-2
+    (KL/r >= Cc): Fa = 12 pi^2 E / (23 (KL/r)^2). EN 1993-1-1 6.3.1.2, eq. 6.49: chi =
+    1 / (Phi + (Phi^2 - lambda^2)^0.5), Phi = 0.5 [1 + alpha (lambda - 0.2) + lambda^2],
+    lambda = (KL/r) / (pi (E / fy)^0.5), curve a alpha = 0.21 (Table 6.1), gamma_M1 = 1.
+    """
+    import math
+
+    di = d - 2 * t
+    area = math.pi / 4 * (d**2 - di**2)
+    radius = math.sqrt((d**2 + di**2) / 16)  # I / A of a tube
+    sl = length_m * 1000 / radius
+    cc = math.sqrt(2 * math.pi**2 * e / fy)
+    if sl < cc:
+        r = sl / cc
+        fa = (1 - r**2 / 2) * fy / (5 / 3 + 3 * r / 8 - r**3 / 8)
+    else:
+        fa = 12 * math.pi**2 * e / (23 * sl**2)
+    lam = sl / (math.pi * math.sqrt(e / fy))
+    phi = 0.5 * (1 + alpha * (lam - 0.2) + lam**2)
+    chi = min(1.0, 1 / (phi + math.sqrt(phi**2 - lam**2)))
+    return {"area_mm2": area, "slenderness": sl, "cc": cc, "fa_mpa": fa, "chi": chi,
+            API_2A: force_kn * 1000 / area / fa, EC3: gamma_f * force_kn * 1000 / (chi * area * fy)}
+
+
+def assert_tubular_oracle(data):
+    s = data["tubular"]
+    assert s["inputs"] == {"outside_diameter_mm": 610.0, "wall_thickness_mm": 20.0, "effective_length_m": 20.0,
+                           "yield_strength_mpa": 355.0, "axial_force_kn": 4500.0}
+    assert s["chosen_code"] == API_2A
+    h = tubular_hand(20.0)
+    # Rounded hand figures of the worked example in section 5.3.
+    assert round(h["area_mm2"], 1) == 37070.8 and round(h["slenderness"], 3) == 95.824
+    assert round(h["cc"], 2) == 108.06 and round(h["fa_mpa"], 3) == 112.665 and round(h["chi"], 5) == 0.49685
+    rows = {r["code"]: r for r in s["codes"]}
+    for code in (API_2A, EC3):
+        close(rows[code]["value"], h[code])
+    close(rows[EC3]["chi"], h["chi"])
+    close(rows[API_2A]["allowable_mpa"], h["fa_mpa"])
+    assert [rows[c]["verdict"] for c in (API_2A, EC3)] == [False, True]
+    close(rows[EC3]["ratio_to_chosen"], h[EC3] / h[API_2A])
+    close(s["spread_ratio"], h[API_2A] / h[EC3])
+    assert s["most_onerous_code"] == API_2A
+    assert s["verdict_changes"] is True and s["codes_with_another_verdict"] == [EC3]
+    assert [p["effective_length_m"] for p in s["sweep"]] == [10.0, 15.0, 20.0, 25.0, 30.0, 40.0]
+    for p in s["sweep"]:
+        hp = tubular_hand(p["effective_length_m"])
+        for code in (API_2A, EC3):
+            close(p["utilisation"][code], hp[code])
+    assert s["class4"]["wall_thickness_mm"] == 8.0
+    assert "class 4" in s["class4"]["reason"]
+
+
+def test_committed_tubular_results_match_hand_calculation():
+    assert_tubular_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_api_replay_matches_tubular_hand_calculation():
+    assert_tubular_oracle(builder().calculate())
+
+
+def test_wrong_tubular_value_fails_oracle():
+    data = builder().calculate()
+    data["tubular"]["codes"][1]["value"] *= 1.001
+    with pytest.raises(AssertionError):
+        assert_tubular_oracle(data)

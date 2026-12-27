@@ -240,8 +240,8 @@ def tug_push_alongside(
             "steady beam wind and current act toward the tugs",
             "required push acts away from the tugs, positive resisting yaw turns the bow "
             "away from the tugs about midships",
-            f"air density {rho_a:g} kg/m^3 (default 1.222, DNV-OS-C301 Ch. 2 Sec. 1 "
-            f"B101, as in required_bollard_pull), water density {rho_w:g} kg/m^3",
+            f"air density {rho_a} kg/m^3 (default 1.222, DNV-OS-C301 Ch. 2 Sec. 1 "
+            f"B101, as in required_bollard_pull), water density {rho_w} kg/m^3",
             "1 tf = 9.80665 kN",
         ],
         "method": "drag-form wind and current loads with two-support statics",

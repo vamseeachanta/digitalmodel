@@ -134,11 +134,67 @@
     },
     "zero_bins_refusal": "n_bins must be a positive integer, got 0"
   },
+  "measured": {
+    "bool_window_refusal": "window seconds must be a finite number > 0, got True",
+    "csv": {
+      "heave_now_m": 0.75,
+      "now_s": 10.5,
+      "roll_now_deg": 1.5,
+      "rows": 2
+    },
+    "infinite_time_refusal": "MeasuredMotion.t must be finite (absolute seconds)",
+    "nan_noise_refusal": "noise_std must be finite and >= 0, got nan",
+    "nan_window_refusal": "window seconds must be a finite number > 0, got nan",
+    "negative_noise_refusal": "noise_std must be finite and >= 0, got -0.1",
+    "window": {
+      "dt_s": 1.0,
+      "first_t_s": 140.0,
+      "heave_now_m": 1.6,
+      "n_samples": 21,
+      "now_s": 160.0,
+      "seconds": 20.0,
+      "t_range_s": [
+        100.0,
+        160.0
+      ]
+    }
+  },
   "omega_rad_s": 0.6283185307179586,
   "pitch_at_t0_deg": 0.6779097508549571,
   "rao_heave": {
     "amplitude": 0.8,
     "phase_deg": 29.999999999999996
+  },
+  "rao_mirror": {
+    "headings_deg": [
+      0.0,
+      90.0,
+      180.0
+    ],
+    "heave_270": {
+      "amplitude": 1.0,
+      "phase_deg": 0.0
+    },
+    "nodes_at_90_deg": {
+      "sway": [
+        0.6,
+        40.0
+      ],
+      "yaw": [
+        0.2,
+        100.0
+      ]
+    },
+    "quarter_grid_refusal": "mirror_xz needs a heading grid from 0 to 180 deg, ends included; got [0, 90] deg with 2 headings",
+    "sway_270": {
+      "amplitude": 0.6,
+      "phase_deg": -140.0
+    },
+    "unmirrored_270_refusal": "wave heading 270.0 deg is outside the RAO grid [0, 180] deg, also after a shift of 360 deg (no extrapolation)",
+    "yaw_270": {
+      "amplitude": 0.2,
+      "phase_deg": -80.0
+    }
   },
   "rao_pitch": {
     "amplitude_deg_per_m": 1.5,
@@ -147,6 +203,95 @@
   "rao_refusals": {
     "heading": "wave heading 180.0 deg is outside the RAO grid [0, 90] deg, also after a shift of 360 deg (no extrapolation)",
     "period": "wave frequency 0.3141592653589793 rad/s is outside the RAO grid [0.628319, 1.25664] rad/s (no extrapolation)"
+  },
+  "reference_compare": {
+    "bool_amplitude_refusal": "forecast.components[0].amplitude must be a real scalar, got True",
+    "cases": {
+      "flat_sea": {
+        "nrmse": [
+          1.0,
+          1.0
+        ],
+        "scale": 0.0
+      },
+      "half_height": {
+        "nrmse": [
+          0.5,
+          0.5
+        ],
+        "scale": 0.5
+      },
+      "itself": {
+        "nrmse": [
+          0.0,
+          0.0
+        ],
+        "scale": 1.0
+      },
+      "negative": {
+        "nrmse": [
+          2.0,
+          2.0
+        ],
+        "scale": -1.0
+      }
+    },
+    "count": [
+      40,
+      40
+    ],
+    "dt_s": 0.5,
+    "infinite_amplitude_refusal": "forecast.components[0].amplitude must be finite, got inf",
+    "lead_edges_s": [
+      0.0,
+      20.0,
+      40.0
+    ],
+    "lead_s": [
+      10.0,
+      30.0
+    ],
+    "nan_heading_refusal": "forecast.components[0].heading must be finite, got nan",
+    "nan_phase_refusal": "forecast.components[0].phase must be finite, got nan",
+    "period_s": 10.0
+  },
+  "wave_forecast": {
+    "dpz_two_components": {
+      "amplitude_m": [
+        1.0,
+        1.0
+      ],
+      "aperture_m": 1000.0,
+      "horizon_s": 101.97162129779284,
+      "omega_rad_s": [
+        0.5,
+        1.0
+      ]
+    },
+    "nan_aperture_refusal": "aperture must be finite and > 0 for the DPZ horizon, got nan",
+    "nan_mean_heading_refusal": "mean_heading must be finite, got nan",
+    "zero_fraction_refusal": "energetic_fraction must lie in (0, 1], got 0.0",
+    "zero_frequencies_refusal": "n_freq must be an integer >= 1, got 0"
+  },
+  "wave_source": {
+    "default_bins": {
+      "hs_m": 3.0,
+      "n_components": 48,
+      "tp_s": 10.0,
+      "variance_m2": 0.5624999999999999
+    },
+    "nan_heading_refusal": "heading must be finite, got nan",
+    "one_bin": {
+      "amplitude_m": 0.7071067811865476,
+      "hs_m": 2.0,
+      "omega_rad_s": 0.75,
+      "omega_range_rad_s": [
+        0.5,
+        1.0
+      ],
+      "tp_s": 8.0
+    },
+    "zero_components_refusal": "n_components must be an integer >= 1, got 0"
   },
   "wavenumber_deep_per_m": 0.040256782493876535,
   "wavenumber_finite_depth_per_m": 0.0518372526334133

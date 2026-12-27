@@ -15,7 +15,7 @@ extraction of those rates from BSEE history is the **worldenergydata-side input*
 
 from __future__ import annotations
 
-from typing import Optional
+from dataclasses import replace
 
 from .intervention_rates import (
     build_intervention_types,
@@ -33,14 +33,18 @@ from .uptime_rollup import rollup_uptime
 
 
 def _build_pools(resources_cfg: list[dict]) -> list[ResourcePool]:
+    if not isinstance(resources_cfg, list):
+        raise ValueError("resources_cfg must be a list of pools")
     pools: list[ResourcePool] = []
-    for r in resources_cfg or []:
+    for r in resources_cfg:
+        if not isinstance(r, dict) or not {"resource_class", "available_days_per_year"} <= r.keys():
+            raise ValueError("resources_cfg pools require resource_class and available_days_per_year")
         pools.append(
             ResourcePool(
                 resource_class=str(r["resource_class"]),
-                available_days_per_year=float(r["available_days_per_year"]),
-                mobilisation_lead_days=float(r.get("mobilisation_lead_days", 0.0)),
-                batch_campaign=bool(r.get("batch_campaign", False)),
+                available_days_per_year=r["available_days_per_year"],
+                mobilisation_lead_days=r.get("mobilisation_lead_days", 0.0),
+                batch_campaign=r.get("batch_campaign", False),
             )
         )
     return pools
@@ -61,14 +65,35 @@ def run_lifecycle(
         well_program.access_class, access_multiplier_table
     )
     events = expected_events(well_program, itypes, mult)
+    # WED supplies a single heavy fleet. Limit only the queue to that fleet,
+    # keeping all interventions in the event totals and downtime calculation.
+    queue_events = events
+    unassessed = sorted(
+        {t.resource_class for t in itypes} - {p.resource_class for p in pools}
+    )
+    if len(pools) == 1 and resources_cfg[0].get("_wed_supply_scope") in (
+        "gom_resident", "global"
+    ):
+        fleet = pools[0].resource_class
+        covered = {t.name for t in itypes if t.resource_class == fleet}
+        if not covered:
+            raise ValueError(f"WED resource_class {fleet!r} matches no intervention")
+        queue_events = [e for e in events if e.intervention_type in covered]
     resources = compute_resource_demand(
-        events, itypes, pools, well_program.field_life_years
+        queue_events, itypes, pools, well_program.field_life_years
     )
     uptime = rollup_uptime(
         events, itypes, well_program, deferred_loss_per_event_days
     )
 
     notes: list[str] = [basis]
+    if not resources:
+        notes.append("Resource capacity NOT_EVALUATED. No pools were supplied.")
+    elif unassessed:
+        notes.append(
+            f"Resource capacity and mobilisation NOT_EVALUATED for {', '.join(unassessed)}. "
+            f"WED supply covers only {pools[0].resource_class}."
+        )
     if any(e.low_confidence for e in events):
         notes.append(
             "Some intervention types are LOW-CONFIDENCE (sparse / pooled-analog "
@@ -85,6 +110,7 @@ def run_lifecycle(
         total_realized_events=round(sum(e.realized for e in events), 4),
         total_deferred_events=round(sum(e.deferred for e in events), 4),
         notes=notes,
+        unassessed_resource_classes=unassessed,
     )
 
 
@@ -94,29 +120,58 @@ def compare_architectures(
     subsea_class: AccessClass,
     calibration: dict,
     access_multiplier_table: dict[str, dict[str, float]],
-    resources_cfg: list[dict],
+    resources_cfg: list[dict] | dict[str, list[dict]],
     deferred_loss_per_event_days: float,
 ) -> dict:
-    """Run two architectures (dry-tree vs subsea) and return the comparison block."""
-    from dataclasses import replace
+    """Compare pool lists keyed by dry_tree and subsea, or one shared list.
+
+    The legacy list represents a sensitivity with identical resource terms.
+    Supply both lists to compare architecture-specific mobilisation leads.
+    An empty shared list requests uptime and backlog only. The mobilisation
+    delta is None without pool coverage for all intervention classes.
+    """
+    if isinstance(resources_cfg, dict):
+        if set(resources_cfg) != {"dry_tree", "subsea"}:
+            raise ValueError("resources_cfg requires exactly dry_tree and subsea")
+        dry_pools, sub_pools = resources_cfg["dry_tree"], resources_cfg["subsea"]
+        if not all(isinstance(p, list) and p for p in (dry_pools, sub_pools)):
+            raise ValueError("resources_cfg requires nonempty pool lists for both architectures")
+        basis = "Each architecture uses its own resource pools."
+    else:
+        dry_pools = sub_pools = resources_cfg
+        basis = (
+            "The pools and leads are shared. The mobilisation delta measures "
+            "the effect of event counts alone. Architecture-specific leads are not evaluated."
+        )
 
     dry = run_lifecycle(
         replace(base_program, access_class=dry_tree_class),
         calibration,
         access_multiplier_table,
-        resources_cfg,
+        dry_pools,
         deferred_loss_per_event_days,
     )
     sub = run_lifecycle(
         replace(base_program, access_class=subsea_class),
         calibration,
         access_multiplier_table,
-        resources_cfg,
+        sub_pools,
         deferred_loss_per_event_days,
     )
 
     def _mob(s: LifecycleSummary) -> float:
         return round(sum(r.mobilisation_days for r in s.resources), 2)
+
+    missing = sorted(
+        set(dry.unassessed_resource_classes) | set(sub.unassessed_resource_classes)
+    )
+    if missing or not dry.resources or not sub.resources:
+        gap = f"No pools for {', '.join(missing)}." if missing else "No pools supplied."
+        basis = f"Mobilisation delta NOT_EVALUATED. {gap}"
+        mobilisation_delta = None
+    else:
+        mobilisation_delta = round(_mob(sub) - _mob(dry), 2)
+        basis += " A positive mobilisation delta means more mobilisation days for subsea."
 
     return {
         "dry_tree": {"access_class": dry.access_class.value, "summary": dry},
@@ -128,15 +183,10 @@ def compare_architectures(
             "deferred_backlog_delta_events": round(
                 (sub.total_deferred_events - dry.total_deferred_events), 4
             ),
-            "mobilisation_delta_days": round(_mob(sub) - _mob(dry), 2),
+            "mobilisation_delta_days": mobilisation_delta,
         },
         "interpretation": (
-            "Uptime delta (dry-tree minus subsea): positive favours dry-tree continuous "
-            "access. The deferred-backlog delta (subsea minus dry-tree) is the recovery-cap "
-            "signal: subsea defers more interventions because access is mobilisation-gated. "
-            "Mobilisation delta (subsea minus dry-tree total mob-days) is sign-aware: subsea "
-            "carries a long per-campaign lead, but dry-tree realises every demanded event so "
-            "it can log more total mob-days at much lower per-event overhead — read it with "
-            "the deferred-backlog delta, not alone."
+            f"{basis} Positive uptime delta favours dry tree. "
+            "A positive backlog delta means more deferred events for subsea."
         ),
     }

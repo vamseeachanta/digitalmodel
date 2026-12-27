@@ -100,7 +100,7 @@
     "revision": "T"
   },
   {
-    "change": "Adds the natural periods of a whole fowt_static_checks model: the revision P spread on a synthetic hull with its centre of mass at the origin and a constant added mass, checked against the closed-form heave and yaw periods and the 2x2 surge-pitch eigenvalues with the revision R closed-form mooring stiffness (H28). Two defects are fixed. iterations=0 returned the starting guesses as the periods and a boolean count was taken (F39). Each mode was the eigenvalue nearest a fixed guess, so a hull with a 16 s heave and a 6.6 s pitch reported 16 s for both; the coupled modes are now assigned one to one to surge, heave and pitch by the largest total mass-weighted share, and a non-positive stiffness eigenvalue or a period that does not settle is refused (F40).",
+    "change": "Adds the natural periods of a whole fowt_static_checks model: the revision P spread on a synthetic hull with its centre of mass at the origin and a constant added mass, checked against the closed-form heave and yaw periods and the 2x2 surge-pitch eigenvalues with the revision R closed-form mooring stiffness (H28). Two defects are fixed. iterations=0 returned the starting guesses as the periods and a boolean count was taken (F39). Each mode was the eigenvalue nearest a fixed guess, so the stiff hull reported its heave period for both heave and pitch. The coupled modes are now assigned one to one to surge, heave and pitch by the largest total mass-weighted share, and a non-positive stiffness eigenvalue or a period that does not settle is refused (F40).",
     "date": "2026-12-25",
     "revision": "U"
   },
@@ -130,12 +130,12 @@
     "revision": "Z"
   },
   {
-    "change": "Adds fowt_flexible_body: the parallel-axis combination of two synthetic parts, worked by hand, and the static deflection of a synthetic uniform tower on a hull pitched and rolled 30 deg, checked against the cantilever formulas for a uniform and a tip load. Fixes F42: combine_mass_properties returned a NaN, infinite or negative mass and centre for a NaN, infinite, boolean or negative part mass, a zero total or an infinite centre, and raised ZeroDivisionError on no parts. Fixes F43: tower_top_deflection returned zero deflection for a negative steps_per_section, raised ZeroDivisionError for zero, read True as one step or a 1 rad hull rotation and returned NaN for a NaN rotation. Each is now refused with ValueError; every accepted input gives the same result.",
+    "change": "Adds fowt_flexible_body: the parallel-axis combination of two synthetic parts, worked by hand, and the static deflection of a synthetic uniform tower on a hull pitched and rolled 30 deg, checked against the cantilever formulas for a uniform and a tip load. Fixes F42: combine_mass_properties accepted invalid part masses and centres. At the origin an infinite part gave infinite total mass and equal opposite masses gave zero total mass. Both gave NaN centre and inertia. No parts raised ZeroDivisionError. Fixes F43: tower_top_deflection returned zero deflection for a negative steps_per_section, raised ZeroDivisionError for zero, read True as one step or a 1 rad hull rotation and returned NaN for a NaN rotation. Each is now refused with ValueError; every accepted input gives the same result.",
     "date": "2026-12-26",
     "revision": "AA"
   },
   {
-    "change": "Records F44 in platform_cases (fixed by #8323): to_modular_spec sent any builder name other than 'iea15' to the OC4 builder, so 'orcaflex' on an OC4 case built an OC4 model without a word and 'IEA15' on the IEA case failed with a bare KeyError. A builder other than 'iea15', 'oc4' or None is now refused with ValueError; both known builders build as before.",
+    "change": "Records F44 in platform_cases (fixed by #8323): to_modular_spec sent any builder name other than 'iea15' to the OC4 builder, so 'orcaflex' on an OC4 case built an OC4 model without a word and 'IEA15' on the IEA case failed with a bare KeyError. Only 'iea15' and 'oc4' build modular specs. None marks a neutral-only catalogue case and conversion raises ValueError.",
     "date": "2026-12-26",
     "revision": "AB"
   },
@@ -158,5 +158,10 @@
     "change": "Adds the OC3 spar builder oc3_orcaflex_spec and its member drag integral (H31). F46 covers invalid density, drag coefficients and member geometry. Joint elevations may be negative. F47 covers invalid AddBLin and AddCLin entries. The builders reject invalid inputs with ValueError and retain the packaged results.",
     "date": "2026-12-26",
     "revision": "AF"
+  },
+  {
+    "change": "Corrects the TLP mass balance and pitch inertia (H12), longitudinal barge pitch (H13) and integration of tower bending (H30). The mass comparison keeps the published component sum fixed. Screening now uses the deepest modal incursion. The barge keeps a separate beam-based roll radius of gyration (H13), and the 1.0 m GM screening default is marked assumed.",
+    "date": "2026-12-26",
+    "revision": "AG"
   }
 ]

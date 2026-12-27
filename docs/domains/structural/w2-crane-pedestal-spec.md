@@ -28,7 +28,9 @@ load (2-2/7, 2-2/9 or 2-2/11), not from the `PF`-scaled reactions. The bolt load
 force, and its limit is on bolt tensile stress (`Pb` / area <= Fu, the minimum
 specified ultimate tensile strength of the bolt material). This spec takes the
 tensile stress area `As` (assumed, because 2-2/5.13.3 does not name the area), so
-`Pb` <= Fu As; on the nominal bolt area the limit would be about 1.3 times higher.
+`Pb` <= Fu As. Using nominal area instead multiplies this load limit by
+`πd²/(4As)`, where `d` is the nominal diameter and `As` depends on diameter
+and thread pitch.
 
 Not yet established: the flange bolt shear capacity (2-2/5.11 refers to AISC or
 other recognized standards, not checked here), the pedestal factor of shipboard

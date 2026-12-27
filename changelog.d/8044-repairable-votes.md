@@ -1,0 +1,1 @@
+- The cooling redundancy screen now accounts for roundoff in load margins and unit derating, checks repairable 2-of-3 availability against two published RePyability v0.21 examples, preserves rare outages in annual downtime and rejects invalid inputs and undersized configurations (part of #8044).

@@ -95,9 +95,11 @@ check-register-self-test:
 # check builds its own environment in $(TESTMON_VENV) with that pin overridden.
 # The first run records .testmondata; later runs include previous failures
 # and tests affected by Python changes. Run fast-check as well for data files.
+# The nightly shadow job (.github/workflows/testmon-shadow.yml, #8761) runs it on main.
 .PHONY: testmon-check
 TESTMON_VENV ?= .venv-testmon
 TESTMON_ARGS ?= tests
+TESTMON_WORKERS ?= logical
 testmon-check: export TESTMON_ENV_DIR = $(TESTMON_VENV)
 testmon-check:
 	@set -e; venv="$${TESTMON_ENV_DIR:?TESTMON_VENV cannot be empty}"; \
@@ -110,7 +112,7 @@ testmon-check:
 	    touch "$$venv/.testmon-ready"; \
 	  fi; \
 	  PATH="$$(cd "$$venv/bin" && pwd):$$PATH" "$$venv/bin/python" -m pytest --testmon-forceselect \
-	    -m "not slow" -p no:randomly -n logical $(TESTMON_ARGS)
+	    -m "not slow" -p no:randomly -n $(TESTMON_WORKERS) $(TESTMON_ARGS)
 
 # Git Management Commands (MANDATORY)
 .PHONY: git-sync git-commit git-push git-pr git-clean git-status git-flow

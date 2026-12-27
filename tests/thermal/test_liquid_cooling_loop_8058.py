@@ -140,10 +140,10 @@ def test_unstated_items_are_not_established():
     assert "pump" in joined and "junction" in joined and "approach" in joined
 
 
-def test_glycol_by_name_is_refused_but_stated_properties_are_used():
+def test_unspecified_glycol_is_refused_but_stated_properties_are_used():
     with pytest.raises(ValueError, match="not established"):
         liquid_cooling_loop_screen(
-            it_load_kw=50.0, coolant="pg25", supply_temp_c=30.0, target_dt_c=8.0,
+            it_load_kw=50.0, coolant="glycol", supply_temp_c=30.0, target_dt_c=8.0,
             branch_segments=ONE_BRANCH, k_factors=[2.0],
         )
     stated = {"density_kg_m3": 1020.0, "cp_j_kgk": 3900.0, "dynamic_viscosity_pa_s": 0.0015,
@@ -175,6 +175,39 @@ JUMP = dict(it_load_kw=2.11, coolant="water", supply_temp_c=30.0, target_dt_c=10
             branch_segments=[[{"length_m": 10.0, "diameter_m": 0.025, "roughness_m": 0.0}],
                              [{"length_m": 20.0, "diameter_m": 0.025, "roughness_m": 0.0}]],
             k_factors=[0.0, 0.0])
+
+
+def test_equal_drops_at_re_2300_establish_the_split():
+    args = dict(JUMP, it_load_kw=2.7145141070001135, branch_segments=[JUMP["branch_segments"][0]] * 2)
+    r = liquid_cooling_loop_screen(**args)
+    h = r["hydraulics"]
+    # 35 degC water, Re = 2300 and smooth-pipe Colebrook f = 0.047283314.
+    v = 2300 * 0.000719126 / (994.033 * 0.025)
+    dp = 0.047283314 * (10 / 0.025) * 994.033 * v**2 / 2000
+    for branch in h["branches"]:
+        assert branch["flow_lpm"] == pytest.approx(1.9602576844)
+        assert branch["pressure_drop_kpa"] == pytest.approx(dp)
+    assert h["split_established"] is True
+    assert h["loop_pressure_drop_kpa"] == pytest.approx(dp)
+    assert h["split_max_residual_kpa"] == 0
+    assert any("transitional" in flag for flag in r["flags"])
+
+
+def test_parallel_mixed_return_cannot_establish_chip_headroom():
+    branch = [{"length_m": 1, "diameter_m": 0.006, "roughness_m": 0}]
+    r = liquid_cooling_loop_screen(
+        it_load_kw=1.5, coolant="water", supply_temp_c=30, target_dt_c=10,
+        branch_segments=[branch, branch], k_factors=[1, 1],
+        chip_power_w=1000, coldplate_thermal_resistance_c_per_w=0.03, junction_limit_c=72,
+    )
+    # Equal flow gives 75 W/K per branch. The chip alone implies 73.33 degC
+    # at that branch outlet (30 + 1000/75 + 0.03 * 1000), above the limit.
+    t = r["temperatures"]
+    assert t["return_temp_c"] == 40
+    assert t["junction_temp_c"] is None
+    assert t["junction_headroom_k"] is None
+    assert any("branch heat loads" in item for item in r["not_established"])
+    assert any("junction" in flag for flag in r["flags"])
 
 
 def test_split_on_the_friction_jump_is_not_established():

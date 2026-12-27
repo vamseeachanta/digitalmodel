@@ -19,9 +19,8 @@ pending publisher verification.
   position and loading (p. 130-131).
 - Table 4.2 (p. 133-135), current pressure: R_CP = (gamma_w/2g) C_CT V^2 A_LC at
   90 deg, gamma_w = 1.03 t/m3 salt water and 1.00 fresh, A_LC = Lpp D; C_CT
-  rises from 1.00 in deep water to 6.00 at depth/draft = 1.00 (graph on p. 134,
-  digitised from 1.2 to 7.0 in ``CURRENT_TRANSVERSE_FACTOR_CURVE``; see
-  ``current_transverse_factor``); K_ec = 0 at 90 deg.
+  readings and the deep-water value 1.00 are assumed pending verification
+  of the p. 134 graph and text. See ``current_transverse_factor``. K_ec = 0 at 90 deg.
 - Table 4.3 (p. 135-136), current friction: F_TCF = (gamma_w/2g) C_r V^2 A_TCF
   sin^2 a, C_r = 0.004 in service and 0.001 new, A_TCF = (Lpp + 2D) B.
 - 5.7.3 a) (p. 163): tugs holding a ship under climatic loads balance the
@@ -69,19 +68,14 @@ WIND_ECCENTRICITY_AT_BEAM = {
     "aft": {"ballast": -0.04, "full_load": -0.16},
 }
 
-#: Table 4.2 C_CT range: deep water to depth/draft = 1.00.
+#: Assumed Table 4.2 C_CT range: deep water to depth/draft = 1.00.
 CURRENT_TRANSVERSE_FACTOR_RANGE = (1.0, 6.0)
 
-#: Table 4.2 graph (p. 134), C_CT against water depth / draft, digitised.
-#: Rows are (depth/draft, C_CT, reading uncertainty in C_CT). Read from the
-#: stroke centre of the published curve on its 1-to-7 grid (300 dpi image in
-#: the free puertos.es PDF, sha256 77a5d964...8d88) with
-#: ``scripts/tug/digitise_rom31_cct.py``. One pixel is about 0.016 in C_CT
-#: and 0.015 in depth/draft, so the steep part below 2.0 carries +/-0.10.
-#: Between 5.8 and 7.0 the curve lies on the C_CT = 1 grid line and only its
-#: upper edge is visible, so the read is high: the value lies between 1.00
-#: and the tabulated one. Below 1.2 the graph reads above 6.4 at
-#: 1.07, against the text value 6.00 at 1.00; that range is not tabulated.
+#: Assumed Table 4.2 graph readings (p. 134), pending official verification.
+#: Rows are (depth/draft, C_CT, reading uncertainty in C_CT). The grid mask
+#: in scripts/tug/digitise_rom31_cct.py excludes the endpoint at 7.0, so
+#: 1.06 there is an assumed endpoint. From 5.8 the visible upper edge may
+#: overstate C_CT, so the uncertainty includes the 1.00 grid line.
 CURRENT_TRANSVERSE_FACTOR_CURVE = (
     (1.2, 5.46, 0.10), (1.3, 4.88, 0.10), (1.4, 4.47, 0.10), (1.5, 4.08, 0.10),
     (1.6, 3.78, 0.10), (1.7, 3.46, 0.10), (1.8, 3.18, 0.10), (1.9, 2.87, 0.10),
@@ -139,38 +133,42 @@ def _all_finite(what: str, *values: float) -> None:
 
 
 def current_transverse_factor(*, water_depth_m: float, draft_m: float) -> dict:
-    """Table 4.2 C_CT for a water depth and draft, from the digitised p. 134 graph.
+    """Assumed Table 4.2 C_CT pending verification of the graph and text.
 
-    Linear interpolation in ``CURRENT_TRANSVERSE_FACTOR_CURVE`` for depth/draft
-    1.2 to 7.0 (status ``digitised``). Beyond 7.0 the Table 4.2 text value for
-    deep water, 1.00, is returned (status ``text``). From 1.0 to below 1.2 the
-    value is ``None`` (status ``not established``): the graph and the text
-    disagree there. Depth below the draft is rejected. A ratio within 1e-9
-    relative of 1.0, 1.2 or 7.0 counts as on that edge.
+    Interpolate from 1.2 through the assumed endpoint at 7.0, then use
+    1.00 in deeper water. Below 1.2 the value is not established. Depth
+    below draft is rejected. A ratio within 1e-9 relative of 1.0, 1.2 or
+    7.0 counts as on that edge.
     """
     h = _pos("water_depth_m", water_depth_m)
     d = _pos("draft_m", draft_m)
     ratio = h / d
     if not within_limit(1.0, ratio):
         raise ValueError(f"water depth {h:g} m is less than the draft {d:g} m")
-    ref = f"{REFERENCE}: Table 4.2, C_CT graph (p. 134)"
+    ref = f"{REFERENCE}: Table 4.2, C_CT graph (p. 134), assumed pending verification"
     pts = CURRENT_TRANSVERSE_FACTOR_CURVE
     out = {"depth_draft_ratio": ratio, "references": [ref], "gaps": []}
     if not within_limit(ratio, pts[-1][0]):
-        out.update(value=1.0, uncertainty=None, status="text")
-        out["gaps"].append("depth/draft beyond 7.0, the end of the graph: the Table 4.2 "
-                           "text value 1.00 for deep water is used")
+        out.update(value=1.0, uncertainty=None, status="assumed")
+        out["gaps"].append("Beyond depth/draft 7.0 the deep-water value 1.00 is assumed")
         return out
     if not within_limit(pts[0][0], ratio):
         out.update(value=None, uncertainty=None, status="not established")
-        out["gaps"].append("depth/draft below 1.2: the Table 4.2 text gives 6.00 at 1.00 but "
-                           "the graph reads above 6.4 at 1.07; C_CT is a caller input here")
+        out["gaps"].append("Below 1.2 the reported conflict with 6.00 at 1.00 is unverified")
         return out
     r = min(max(ratio, pts[0][0]), pts[-1][0])
+    if r > pts[-2][0]:
+        out["gaps"].append("C_CT 1.06 at 7.0 is an assumed endpoint outside the sampled stroke")
+    for x, value, uncertainty in pts:
+        if abs(r - x) <= math.ulp(x):
+            out.update(value=value, uncertainty=uncertainty, status="assumed")
+            return out
     for (x0, y0, u0), (x1, y1, u1) in zip(pts, pts[1:]):
-        if x0 <= r <= x1:
+        if x0 < r < x1:
             t = (r - x0) / (x1 - x0)
-            out.update(value=y0 + t * (y1 - y0), uncertainty=max(u0, u1), status="digitised")
+            value = y0 + t * (y1 - y0)
+            uncertainty = max(u0, u1, value - 1.0 if r >= 5.8 else 0.0)
+            out.update(value=value, uncertainty=uncertainty, status="assumed")
             return out
     raise AssertionError("unreachable")  # pragma: no cover
 
@@ -222,8 +220,8 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
 
     ``superstructure`` is ``centred``, ``forward`` or ``aft`` and ``loading`` is
     ``ballast`` or ``full_load`` (Table 4.1 K_ev rows). ``current_transverse_factor``
-    is C_CT from the Table 4.2 graph for the depth/draft ratio (1.00 in deep
-    water); ``current_transverse_factor`` gives it from the digitised curve. Given ``cg_forward_of_midships_m``, the yaw coefficients are moved from
+    is caller-supplied C_CT. The depth curve and 1.00 in deep water are assumed
+    pending verification of Table 4.2. Given ``cg_forward_of_midships_m``, the yaw coefficients are moved from
     the centre of gravity to midships; otherwise they stay about the centre of
     gravity and a gap says so.
     """
@@ -303,8 +301,8 @@ def beam_coefficients(*, wind_lateral_area_m2: float, ship_length_overall_m: flo
             None if x_g is not None else
             "the yaw coefficients are about the centre of gravity (Table 4.1, 4.2); the "
             "transfer to midships needs cg_forward_of_midships_m, which was not given",
-            "C_CT is a caller input within 1.00 to 6.00; current_transverse_factor reads it "
-            "from the digitised Table 4.2 graph (p. 134) for depth/draft 1.2 to 7.0 only",
+            "C_CT is a caller input within 1.00 to 6.00; the Table 4.2 readings and deep-water "
+            "rule in current_transverse_factor are assumed pending verification",
             "Figure 5.05 is assumed to describe ahead thrust. Push fractions in waves "
             "and with speed are not established",
         ) if g],
