@@ -6133,6 +6133,7 @@
   "tests/hydrodynamics/test_seakeeping.py": "hydrodynamics",
   "tests/hydrodynamics/test_seakeeping_audit_4275.py": "hydrodynamics",
   "tests/hydrodynamics/test_seakeeping_closed_form.py": "hydrodynamics",
+  "tests/hydrodynamics/test_seakeeping_motion_limits_9117.py": "hydrodynamics",
   "tests/hydrodynamics/test_section_radiation_2d.py": "hydrodynamics",
   "tests/hydrodynamics/test_shear_flow_loader.py": "hydrodynamics",
   "tests/hydrodynamics/test_shear_flow_values.py": "hydrodynamics",
