@@ -1,1 +1,1 @@
-- `panel_stress` table writer for the ANSYS results export block (#6787): pending.
+- ANSYS results export (#6787): optional `panel_stress` table. Per named element component, the block writes the element volume sum and the volume-weighted sums of SX, SY and SXY at the shell mid-surface in a chosen results coordinate system; `panel_mean_stress` returns the mean stresses. Not yet run on a licensed host.
