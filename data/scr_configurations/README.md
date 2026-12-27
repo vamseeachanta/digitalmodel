@@ -85,7 +85,9 @@ For a flex-joint row, supply the usual layout without `segment_length_m` and
 call `modular_case(row_id, layout=layout, use_source_segments=True)`.
 The default still takes a caller target after End A and writes four sections.
 The loader checks the top section, the order and lengths of the runs and
-the total length. Targets must be positive and at most the section length
+the total length. The End A, straked, pipe and flowline line types must have
+four distinct names, and `modular_case` maps the sections to roles by position
+(End A section, then the three runs), not by name. Targets must be positive and at most the section length
 and 50 m (the modular generator's `RiserSection` limit).
 
 | A05 line | Sections | Hand sum in ft, End A + straked + pipe + flowline | Length (m) |

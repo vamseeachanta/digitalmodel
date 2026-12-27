@@ -143,3 +143,56 @@ def test_invalid_section_lengths_refused(tmp_path, key, bad):
 ])
 def test_inconsistent_section_schedule_refused(tmp_path, edit):
     _reject(tmp_path, edit)
+
+
+def _rename(row, role, name):
+    """Give one source role a new line-type name everywhere the row holds it."""
+    old = row[role]["line_type"]
+    row[role]["line_type"] = name
+    for item in row["source_sections"]:
+        if item["line_type"] == old:
+            item["line_type"] = name
+
+
+@pytest.mark.parametrize("role,name", [
+    # Second reader's repro: End A section named as the riser pipe.
+    ("flex_joint_section", "Riser Pipe"),
+    # Straked and flowline share a name; run order still reads S, pipe, S.
+    ("flowline_section", "Straked"),
+    ("flex_joint_section", "Straked"),
+    ("flex_joint_section", "Flowline"),
+])
+def test_coinciding_source_line_types_refused(tmp_path, role, name):
+    directory = tmp_path / "scr"
+    shutil.copytree(DIRECTORY, directory)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    _rename(next(r for r in data["records"] if r["id"] == SEMI), role, name)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="must differ"):
+        load_scr_configurations(directory)
+
+
+def test_source_sections_map_by_role_not_by_name(tmp_path, monkeypatch):
+    """A row that reaches modular_case unchecked keeps the uncoated End A joint.
+
+    Wrong mapping would put the coated riser pipe (133.409 kg/m) on the 9 ft
+    End A section in place of the bare joint (129.274 kg/m), 3.2 % heavier.
+    """
+    import copy
+
+    from digitalmodel.data_systems import scr_cases
+
+    row = copy.deepcopy(rows()[SEMI])
+    _rename(row, "flex_joint_section", "Riser Pipe")
+    monkeypatch.setattr(scr_cases, "scr_row", lambda *_args, **_kw: row)
+    case = modular_case(SEMI, layout=_source_layout(), use_source_segments=True)
+    sections = case["structure"]["lines"][0]["sections"]
+    assert sections[0] == {"line_type": "flex_joint", "length_m": 2.7432,
+                           "segment_length_m": 0.54864}
+    assert [s["line_type"] for s in sections[1:4]] == ["straked"] * 3
+    assert sections[-1]["line_type"] == "flowline"
+    ModularModelGenerator.from_spec(to_modular_spec(case)).generate(tmp_path)
+    path = tmp_path / "includes" / "07_riser_lines.yml"
+    (line,) = yaml.safe_load(path.read_text(encoding="utf-8"))["Lines"]
+    assert line[TABLE][0] == ["flex_joint", 2.7432, 0.54864]

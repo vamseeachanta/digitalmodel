@@ -94,6 +94,7 @@ from __future__ import annotations
 import copy
 import math
 from functools import partial
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -475,11 +476,17 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
     gaps = list(MODULAR_CASE_NOT_ESTABLISHED)
     case_id = f"orcaflex-scr-{row['id']}-bare-pipe"
     if use_source_segments:
-        names = {source: key for key, source in sources.items()}
+        # Map by position, End A section then the three runs, not by source
+        # name: the roles stay right even if two source names coincide.
+        first, *rest = row["source_sections"]
+        runs = [list(run) for _, run in groupby(rest, key=lambda item: item["line_type"])]
+        if len(runs) != 3:
+            raise ValueError(f"row {row_id!r} source_sections must hold three runs after End A")
+        roles = [("flex_joint", [first])] + list(zip(("straked", name, "flowline"), runs))
         sections = [
-            {"line_type": names[item["line_type"]], "length_m": item["length_m"],
+            {"line_type": role, "length_m": item["length_m"],
              "segment_length_m": item["target_segment_length_m"]}
-            for item in row["source_sections"]
+            for role, run in roles for item in run
         ]
         case_id += "-source-segments"
         mesh = "section boundaries and target segment lengths from 07_lines.yml"

@@ -412,11 +412,19 @@ def _check_straked_section(section: dict[str, Any], row: dict[str, Any]) -> None
 
 
 def _check_scr_source_sections(row: dict[str, Any]) -> None:
-    """Reconcile the A05 section schedule with the four runs from End A to End B."""
+    """Reconcile the A05 section schedule with the four runs from End A to End B.
+
+    The four runs need distinct source line types, so a section maps to one role.
+    """
     sections = row.get("source_sections")
     if not sections:
         raise CatalogueValidationError("SCR source_sections are required")
     top = row.get("flex_joint_section") or row["stress_joint"]
+    straked, flowline = row["straked_section"], row["flowline_section"]
+    roles = [top["line_type"], straked["line_type"], "Riser Pipe", flowline["line_type"]]
+    if len(set(roles)) != len(roles):
+        raise CatalogueValidationError(
+            f"SCR End A, straked, pipe and flowline line types must differ, got {roles}")
     first = sections[0]
     if any(first[key] != top[key] for key in ("line_type", "length_m", "target_segment_length_m")):
         raise CatalogueValidationError("source_sections must start with the End A section and target")
@@ -424,7 +432,6 @@ def _check_scr_source_sections(row: dict[str, Any]) -> None:
         if section["target_segment_length_m"] > section["length_m"]:
             raise CatalogueValidationError("source_sections target exceeds section length")
 
-    straked, flowline = row["straked_section"], row["flowline_section"]
     runs = [(name, sum(s["length_m"] for s in run))
             for name, run in groupby(sections[1:], key=lambda s: s["line_type"])]
     if [name for name, _ in runs] != [straked["line_type"], "Riser Pipe", flowline["line_type"]]:
