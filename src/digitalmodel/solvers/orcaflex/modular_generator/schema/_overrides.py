@@ -93,27 +93,57 @@ def _resolves(d: Any, path: str) -> bool:
     return True
 
 
-def _materialize_path(partial: dict, spec: ProjectInputSpec, path: str) -> None:
-    """Copy the first unset container on ``path`` from the full dump into ``partial``.
+def _authored(value: Any) -> Any:
+    """Authored dump of a default value: set fields only, edits included."""
+    if isinstance(value, BaseModel):
+        copy = value.model_copy(deep=True)
+        _mark_edited_ancestors(copy)
+        return copy.model_dump(exclude_unset=True)
+    if isinstance(value, (list, tuple)):
+        return [_authored(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _authored(item) for key, item in value.items()}
+    return deepcopy(value)
 
-    The walk follows ``path`` through the authored dump. At the first key
-    missing from it, the whole subtree of that key is copied from the full
-    dump, so a sweep of a default-valued field still resolves. Sibling
-    defaults inside that subtree become authored too: overriding
-    ``environment.wind.speed`` with ``wind`` omitted also sets
-    ``wind.direction``. Paths absent from the full dump are left for
-    ``_set_nested_safe`` to report.
+
+def _child(obj: Any, key: str) -> Any:
+    if isinstance(obj, BaseModel):
+        return getattr(obj, key, None) if key in type(obj).model_fields else None
+    if isinstance(obj, dict):
+        return obj.get(key)
+    if isinstance(obj, (list, tuple)) and key.isdigit() and int(key) < len(obj):
+        return obj[int(key)]
+    return None
+
+
+def _materialize_path(partial: dict, spec: ProjectInputSpec, path: str) -> None:
+    """Add the unset containers on ``path`` to ``partial``, authored fields only.
+
+    The walk follows ``path`` through the authored dump. Each key missing from
+    it is added as the authored dump of the spec's default object, so a sweep
+    of a default-valued field still resolves while sibling defaults stay
+    unset: overriding ``simulation.time_step`` with ``simulation`` omitted
+    leaves ``north_direction`` omitted, and overriding
+    ``environment.current.direction`` leaves ``current.speed`` unset, so the
+    builders keep the native values they defer to. The terminal key takes the
+    full value, which the override then replaces. Paths absent from the full
+    dump are left for ``_set_nested_safe`` to report.
     """
     if _resolves(partial, path):
         return
     full: Any = spec.model_dump()
-    for key in path.split("."):
+    obj: Any = spec
+    keys = path.split(".")
+    for position, key in enumerate(keys):
         if isinstance(partial, dict) and isinstance(full, dict):
             if key not in full:
                 return
             if key not in partial:
-                partial[key] = deepcopy(full[key])
-            partial, full = partial[key], full[key]
+                child = _child(obj, key)
+                terminal = position == len(keys) - 1
+                partial[key] = (deepcopy(full[key]) if terminal or child is None
+                                else _authored(child))
+            partial, full, obj = partial[key], full[key], _child(obj, key)
         elif isinstance(partial, list) and isinstance(full, list):
             try:
                 index = int(key)
@@ -121,7 +151,7 @@ def _materialize_path(partial: dict, spec: ProjectInputSpec, path: str) -> None:
                 return
             if not 0 <= index < min(len(partial), len(full)):
                 return
-            partial, full = partial[index], full[index]
+            partial, full, obj = partial[index], full[index], _child(obj, key)
         else:
             return
 

@@ -214,3 +214,91 @@ def test_model_direction_domain(bad):
 def test_model_direction_numpy_integers():
     assert model_direction(np.int32(90), np.int64(0)) == 270
     assert model_direction(np.float32(25), 90) == 65
+
+
+def campaign_env(data, sweeps=None, **axes):
+    """Environment of the one run of a campaign with single-value axes."""
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import CampaignSpec
+
+    sweeps = sweeps or {}
+    campaign = CampaignSpec(base=ProjectInputSpec(**data), campaign={
+        "sweeps": [{"parameter": path, "values": [value], "alias": f"s{i}"}
+                   for i, (path, value) in enumerate(sweeps.items())], **axes},
+        output_naming="{base_name}" + "".join(f"_{{{name}}}" for name in [
+            *(f"s{i}" for i in range(len(sweeps))), *(a[:-1] for a in axes)]))
+    (_, run), = campaign.generate_run_specs()
+    return run, EnvironmentBuilder(run, BuilderContext()).build()["Environment"]
+
+
+def test_direction_sweep_keeps_raw_power_law_speed(tmp_path):
+    """Sweeping the current direction leaves the native 2 m/s surface speed."""
+    data = extract(tmp_path, {"VerticalCurrentVariationMethod": "Power law",
+                              "CurrentSpeedAtSurface": 2, "CurrentSpeedAtSeabed": 0})
+    data["environment"].pop("current", None)
+    run, env = campaign_env(data, {"environment.current.direction": 45})
+    assert "speed" not in run.environment.current.model_fields_set
+    assert (env["CurrentSpeedAtSurface"], env["CurrentSpeedAtSeabed"]) == (2, 0)
+    assert env["RefCurrentDirection"] == 45
+
+
+def test_water_depth_axis_scales_raw_rotation_rows(tmp_path):
+    """Each current row keeps its rotation when the depth axis rescales depths."""
+    data = extract(tmp_path, {"RefCurrentSpeed": 2, "RefCurrentDirection": 0,
+                              PROFILE: [[0, 1, 0], [50, 0.8, 0], [100, 0.5, 180]]})
+    run, env = campaign_env(data, water_depths=[200])
+    # Scale 200 / 100 = 2: depths 0, 50, 100 m become 0, 100, 200 m.
+    assert env[PROFILE] == [[0, 1, 0], [100, 0.8, 0], [200, 0.5, 180]]
+    assert env["WaterDepth"] == 200
+    # The middle row carries 2 x 0.8 = 1.6 m/s at 0 degrees.
+    assert env["RefCurrentSpeed"] * env[PROFILE][1][1] == pytest.approx(1.6)
+
+
+@pytest.mark.parametrize("depth", [float("nan"), True, np.bool_(True), None, "200", 200j,
+                                   np.timedelta64(200, "s"), 0, -50])
+def test_water_depth_axis_refuses_invalid_depth(tmp_path, depth):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import (
+        CampaignMatrix, _apply_overrides)
+
+    spec = ProjectInputSpec(**extract(tmp_path, {"RefCurrentSpeed": 2}))
+    with pytest.raises((TypeError, ValueError), match="water_depth"):
+        _apply_overrides(spec, {"water_depth": depth}, CampaignMatrix(water_depths=[200]))
+
+
+@pytest.mark.parametrize("cell", [float("nan"), True, None, "fifty", np.timedelta64(50, "s")])
+def test_water_depth_axis_refuses_malformed_raw_depth(tmp_path, cell):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import (
+        CampaignMatrix, _apply_overrides)
+
+    spec = ProjectInputSpec(**extract(tmp_path, {"RefCurrentSpeed": 2,
+                                                 PROFILE: [[0, 1, 0], [100, 0.5, 180]]}))
+    spec.environment.raw_properties[PROFILE][1][0] = cell
+    with pytest.raises((TypeError, ValueError), match="row 1 depth"):
+        _apply_overrides(spec, {"water_depth": 200}, CampaignMatrix(water_depths=[200]))
+
+
+def test_water_depth_axis_takes_numpy_integer(tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import (
+        CampaignMatrix, _apply_overrides)
+
+    spec = ProjectInputSpec(**extract(tmp_path, {"RefCurrentSpeed": 2,
+                                                 PROFILE: [[0, 1, 0], [100, 0.5, 180]]}))
+    spec.environment.raw_properties[PROFILE][1][0] = np.int32(100)
+    run = _apply_overrides(spec, {"water_depth": np.int32(300)}, CampaignMatrix(water_depths=[200]))
+    assert run.environment.water.depth == 300
+    assert run.environment.raw_properties[PROFILE] == [[0, 1, 0], [300, 0.5, 180]]
+
+
+@pytest.mark.parametrize("field", ["waves", "current", "wind"])
+@pytest.mark.parametrize("value", [np.bool_(True), np.timedelta64(90, "s"), "east", 90j, float("nan")])
+def test_direction_refuses_non_measurement(tmp_path, field, value):
+    data = extract(tmp_path, {"RefCurrentSpeed": 2})
+    target = {"trains": [{"direction": value}]} if field == "waves" else {"direction": value}
+    data["environment"][field] = target
+    with pytest.raises(ValueError, match="direction"):
+        ProjectInputSpec(**data)
+
+
+def test_direction_takes_numpy_integer(tmp_path):
+    data = extract(tmp_path, {"RefCurrentSpeed": 2})
+    data["environment"]["current"] = {"direction": np.int32(450)}
+    assert ProjectInputSpec(**data).environment.current.direction == 90

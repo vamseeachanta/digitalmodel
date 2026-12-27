@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from ._numbers import Measurement, reject_boolean
+from ._numbers import Measurement, finite_measurement
 
 
 class Water(BaseModel):
@@ -221,7 +221,7 @@ class WaveTrain(BaseModel):
         """Normalize direction to [0, 360)."""
         if v is None:
             return 0
-        return float(reject_boolean(v)) % 360
+        return finite_measurement(v) % 360
 
     @model_validator(mode="after")
     def _reject_unsupported_phase(self) -> "WaveTrain":
@@ -360,7 +360,7 @@ class Current(BaseModel):
         """Normalize direction to [0, 360)."""
         if v is None:
             return 0
-        return float(reject_boolean(v)) % 360
+        return finite_measurement(v) % 360
 
     @field_validator("speed")
     @classmethod
@@ -424,7 +424,7 @@ class Wind(BaseModel):
         """Normalize direction to [0, 360)."""
         if v is None:
             return 0
-        return float(reject_boolean(v)) % 360
+        return finite_measurement(v) % 360
 
     @field_validator("speed")
     @classmethod

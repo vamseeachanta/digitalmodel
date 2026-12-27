@@ -11,11 +11,14 @@ from typing import Any, Iterator
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
 from ._overrides import apply_dotted_override, dump_authored
 from .environment import Current, SeabedStiffness, Waves, Wind
 from .root import ProjectInputSpec
 
 logger = logging.getLogger(__name__)
+_RAW_CURRENT_PROFILE = "CurrentDepth, CurrentFactor, CurrentRotation"
 
 
 class EnvironmentVariation(BaseModel):
@@ -423,8 +426,10 @@ def _apply_overrides(
     their values win if a dotted path overlaps a typed axis's target.
     """
     if "water_depth" in combo:
+        # Domain: a finite positive depth (m); booleans, NaN, None, text,
+        # timedelta and complex values are refused by validate.positive.
         old_depth = spec.environment.water.depth
-        new_depth = combo["water_depth"]
+        new_depth = validate.positive("water_depth", combo["water_depth"])
         spec.environment.water.depth = new_depth
 
         # Scale current profile depths proportionally
@@ -433,6 +438,17 @@ def _apply_overrides(
             spec.environment.current.profile = [
                 [p[0] * scale, p[1]] for p in spec.environment.current.profile
             ]
+            # The raw rows carry each level's rotation and are matched to the
+            # typed rows by depth, so their depths scale with them. Each raw
+            # depth must be a finite nonnegative real (validate.non_negative).
+            raw = spec.environment.raw_properties
+            rows = raw.get(_RAW_CURRENT_PROFILE)
+            if isinstance(rows, list):
+                raw[_RAW_CURRENT_PROFILE] = [
+                    [validate.non_negative(f"{_RAW_CURRENT_PROFILE} row {i} depth", row[0]) * scale,
+                     *row[1:]] if isinstance(row, list) and row else row
+                    for i, row in enumerate(rows)
+                ]
 
     if "route_length" in combo:
         new_total = combo["route_length"]

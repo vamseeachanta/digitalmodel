@@ -9,6 +9,7 @@ independent hand sum of the two authored section lengths.
 
 from copy import deepcopy
 
+import numpy as np
 import pytest
 import yaml
 
@@ -602,3 +603,57 @@ def test_named_end_spring_emits_its_table(single_riser, tmp_path):
     assert native["VariableData"]["Bendingconnectionstiffness"] == [
         {"Name": "springA", "IndependentValue, DependentValue": [[0, 0], [10, 90]]}]
     assert list(native).index("VariableData") < list(native).index("Lines")
+
+
+def campaign_run(spec, sweeps=None, **axes):
+    """The one generated spec of a campaign with single-value axes."""
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import CampaignSpec
+
+    campaign = CampaignSpec(base=ProjectInputSpec(**spec), campaign={
+        "sweeps": [{"parameter": path, "values": [value], "alias": f"s{i}"}
+                   for i, (path, value) in enumerate((sweeps or {}).items())], **axes},
+        output_naming="{base_name}_" + "_".join(f"{{s{i}}}" for i in range(len(sweeps or {}))))
+    (_, run), = campaign.generate_run_specs()
+    return run.model_dump(exclude_unset=True)
+
+
+def test_time_step_sweep_keeps_omitted_north(single_riser, tmp_path):
+    """An omitted North stays omitted, so 90 degrees is written unchanged."""
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    spec["environment"].update(waves={"trains": [{"direction": 90}]},
+                               current={"direction": 90}, wind={"direction": 90})
+    assert "simulation" not in spec
+    run = campaign_run(spec, {"simulation.time_step": 0.2})
+    assert run["simulation"] == {"time_step": 0.2}
+    env = generated_mapping(run, tmp_path / "model")["includes/03_environment.yml"]["Environment"]
+    assert env["WaveTrains"][0]["WaveDirection"] == 90
+    assert env["RefCurrentDirection"] == env["WindDirection"] == 90
+
+
+@pytest.mark.parametrize("field, value, kept, native_kept", [
+    ("density", 1.2, "ContentsPressure", 3000),
+    ("pressure", 5000, "ContentsDensity", 0.8),
+])
+def test_contents_sweep_keeps_other_native_property(single_riser, tmp_path, field, value, kept, native_kept):
+    """A single-field contents sweep leaves the other native value alone."""
+    single_riser["generic"]["lines"][0]["properties"].update(
+        ContentsMethod="Uniform", ContentsPressure=3000)
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    run = campaign_run(spec, {f"riser.lines.0.contents.{field}": value})
+    assert run["riser"]["lines"][0]["contents"] == {field: value}
+    line = generated_mapping(run, tmp_path / "model")["includes/20_generic_objects.yml"]["Lines"][0]
+    edited = "ContentsDensity" if field == "density" else "ContentsPressure"
+    assert (line[edited], line[kept]) == (value, native_kept)
+
+
+@pytest.mark.parametrize("value", [float("nan"), True, np.bool_(True), None, "fast", 0.2j,
+                                   np.timedelta64(1, "s")])
+def test_time_step_sweep_refuses_invalid_value(single_riser, value):
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    with pytest.raises(ValueError, match="simulation.time_step"):
+        campaign_run(spec, {"simulation.time_step": value})
+
+
+def test_time_step_sweep_takes_numpy_integer(single_riser):
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    assert campaign_run(spec, {"simulation.time_step": np.int32(1)})["simulation"] == {"time_step": 1}
