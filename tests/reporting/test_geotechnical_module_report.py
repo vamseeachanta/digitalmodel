@@ -734,6 +734,45 @@ def test_report_records_revision_k_and_f26():
         assert marker in page
 
 
+def test_report_k_red_proof_quadrature_bound_and_shen_source_7700_followup():
+    """After-merge read of #7700: three statements in the revision K text."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    # 1. Revision K's report test file had 32 tests; with the revision J builder
+    #    and docs it gave 6 failed and 26 passed (6 + 26 = 32), not 22 passed.
+    assert "failed on the revision J builder (6 failed, 26 passed)" in page
+    assert "failed on the revision J builder (6 failed, 22 passed)" not in page
+    # 2. The default quadrature is low by up to 0.350 % at 0.3 m below the base
+    #    (0.35009 % against a converged integral), so the bound is 0.36 %.
+    assert "under 0.3 % at the 0.5 m to 19.5 m depths" not in page
+    assert "under 0.35 % at the 0.1 m to 19.5 m depths" not in page
+    assert ("under 0.36 % at the 0.1 m to 19.5 m depths that the Shen pile uses, "
+            "largest (0.350 %) at 0.3 m below the scour base") in page
+    # 3. Tables 2 to 4 hold no load height; "head 3 m" is h = D in Fig. 5b.
+    assert "Shen et al. (2023), Tables 2 to 4 and Fig. 5b: L 24 m, head 3 m" in page
+
+
+def test_shallow_quadrature_error_matches_the_report_bound_7700_followup():
+    # Shen D = 3 m hole (Sd 4.5 m, Sw 6 m, gamma' 10.4): default 200 x 180 steps
+    # against converged stresses at 0.3 m and 0.4 m below the scour base, the
+    # two worst 0.1 m mesh depths. The references agree to 1e-6 kPa between an
+    # adaptive scipy integral in polar coordinates about the pile centre and a
+    # 64000 x 2880 midpoint rule (3.9719310, 5.3394978 kPa); 4000 x 720 steps
+    # are not converged here (3.971612 and 5.339598 kPa). Errors: 0.35009 % and
+    # 0.34475 %, so the report states under 0.36 %, largest 0.350 % at 0.3 m.
+    from digitalmodel.geotechnical.scour import post_scour_vertical_stress_kpa as stress
+
+    kw = dict(effective_unit_weight_kn_m3=10.4, scour_depth_m=4.5, pile_diameter_m=3.0,
+              top_width_m=6.0)
+    converged = {0.3: 3.971930, 0.4: 5.339498}
+    errors = {z: (ref - stress(depth_below_scour_base_m=z, **kw)) / ref * 100.0
+              for z, ref in converged.items()}
+    assert errors[0.3] == pytest.approx(0.35009, abs=5e-5)
+    assert errors[0.4] == pytest.approx(0.34475, abs=5e-5)
+    assert errors[0.3] > errors[0.4]
+    assert 0.35 < errors[0.3] < 0.36
+    assert round(errors[0.3], 3) == 0.350
+
+
 def assert_scour_screen_oracle(data):
     # Revision L, synthetic inputs: tau_cr = theta (rho_s - rho_w) g d50 and
     # u*_cr = sqrt(tau_cr / rho_w) (USACE HEC-RAS v6.4.1, 2023, eq. 132 and
