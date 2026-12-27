@@ -4,7 +4,8 @@
 """Build the economics module report (#8241): revision A, pipeline_cost_model;
 revision B, lng_terminal_cost; revision C, lng_export_economics;
 revision D, the capex_sensitivity key check (F3); revision E, the
-lng_terminal_cost prediction interval; revision F, ppa_vs_grid_screen."""
+lng_terminal_cost prediction interval; revision F, ppa_vs_grid_screen;
+revision G, energy_tech_screen."""
 
 import argparse
 import ast
@@ -21,6 +22,7 @@ MODULE = f"{PACKAGE}/pipeline_cost_model.py"
 MODULE_B = f"{PACKAGE}/lng_terminal_cost.py"
 MODULE_C = f"{PACKAGE}/lng_export_economics.py"
 MODULE_D = f"{PACKAGE}/ppa_vs_grid_screen.py"
+MODULE_G = f"{PACKAGE}/energy_tech_screen.py"
 PAYMENT_SOURCE = "https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py"
 OUT = "docs/reports/modules/economics"
 CHANGES = [{
@@ -85,12 +87,22 @@ CHANGES = [{
         "NaN for 2000 years at 50 % and 60 % (F9). It now takes the same ratio in "
         "log space, and a levelised price above the largest float raises ValueError."
     ),
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": (
+        "Adds energy_tech_screen: public API inventory and a synthetic plant checked "
+        "by hand at a zero cost of capital (CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh "
+        "of capital and fixed O&M, 3 variable and 7.5 x 4 = 30 fuel: 53.000 USD/MWh), "
+        "with the capacity-factor and WACC sensitivity rows (43.000 to 73.000 USD/MWh). "
+        "No code change; the review found no defect."
+    ),
 }]
 SOURCES = [
     MODULE,
     MODULE_B,
     MODULE_C,
     MODULE_D,
+    MODULE_G,
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/field_development/lng_train_energy.py",
     "tests/field_development/test_lng_export_economics.py",
@@ -100,6 +112,7 @@ SOURCES = [
     "tests/field_development/test_lng_terminal_cost.py",
     "tests/field_development/test_lng_terminal_cost_interval_8241.py",
     "tests/field_development/test_ppa_vs_grid_screen_8068.py",
+    "tests/field_development/test_energy_tech_screen_8068.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -312,6 +325,7 @@ def calculate():
         "lng_interval": calculate_lng_interval(),
         "export": calculate_export(),
         "ppa": calculate_ppa(),
+        "tech": calculate_tech(),
     })
 
 
@@ -348,6 +362,37 @@ def calculate_ppa():
             "zero_rate_usd_per_mwh": levelised_escalating_price(40.0, 2, 10.0, 0.0),
             "long_term": {"inputs": PPA_LONG,
                           "usd_per_mwh": round(levelised_escalating_price(**PPA_LONG), 9) + 0.0}}
+
+
+INVENTORY_G = {
+    "HOURS_PER_YEAR": ("-", "8760 h, the non-leap year of published capacity factors."),
+    "NOT_ESTABLISHED": ("-", "Text returned for a cost basis that is not named."),
+    "SCREENING_NOTICE": ("-", "Screening notice returned with every result."),
+    "capital_recovery_factor": ("Real cost of capital [-], plant life [years].", "CRF [1/year]; 1 / n at a zero rate."),
+    "annual_energy_mwh_per_kw": ("Capacity factor (0, 1].", "Net energy [MWh/kW per year]."),
+    "fuel_cost_usd_per_mwh": ("Heat rate [MMBtu/MWh], fuel price [USD/MMBtu].", "Fuel cost [USD/MWh]."),
+    "energy_tech_screen": ("Technology, capacity factor, capex [USD/kW], fixed O&M [USD/kW-yr], variable O&M and fuel [USD/MWh], WACC, life [years], optional TRL, basis and ranges.",
+                           "LCOE and its four components [USD/MWh], CRF, energy, sensitivity rows, band, basis, TRL note and notice."),
+}
+# [H] revision G: synthetic plant at a zero cost of capital, so CRF = 1 / n exactly; not market data.
+TECH_INPUTS = {
+    "technology": "synthetic thermal plant", "capacity_factor": 0.5, "capex_usd_per_kw": 1200.0,
+    "fixed_om_usd_per_kw_yr": 27.6, "variable_om_usd_per_mwh": 3.0, "wacc": 0.0, "life_years": 20.0,
+    "trl": 6, "capacity_factor_range": (0.25, 1.0), "wacc_range": (0.0, 0.1),
+}
+TECH_FUEL = {"heat_rate_mmbtu_per_mwh": 7.5, "fuel_price_usd_per_mmbtu": 4.0}
+
+
+def calculate_tech():
+    """Revision G: the synthetic plant, its fuel cost and the sensitivity rows [H]."""
+    from digitalmodel.economics.energy_tech_screen import energy_tech_screen, fuel_cost_usd_per_mwh
+
+    fuel = fuel_cost_usd_per_mwh(**TECH_FUEL)
+    out = energy_tech_screen(fuel_usd_per_mwh=fuel, **TECH_INPUTS)
+    keys = ("capital_recovery_factor", "annual_energy_mwh_per_kw", "components_usd_per_mwh",
+            "lcoe_usd_per_mwh", "sensitivity", "lcoe_band_usd_per_mwh", "cost_basis", "trl")
+    return {"inputs": {**TECH_INPUTS, **TECH_FUEL}, "fuel_usd_per_mwh": fuel,
+            "screen": {k: out[k] for k in keys}}
 
 
 # [H] revision E: id, region, development type, concept, scope, ln(capacity / 10), residual
@@ -442,7 +487,7 @@ def inventory_rows(module=MODULE, inventory=INVENTORY):
 # Scope of every module in PACKAGE; package_modules() refuses a package whose
 # module files differ from these keys, so the scope text cannot go stale.
 MODULE_SCOPE = {
-    "energy_tech_screen": "#8068",
+    "energy_tech_screen": "G",
     "interconnection_queue_screen": "#8068",
     "lng_export_economics": "C",
     "lng_terminal_cost": "B",
@@ -469,8 +514,9 @@ def scope_text():
     """Section 2 scope sentence and the count of modules not reviewed here."""
     names = package_modules()
     screens = [f"<code>{html.escape(n)}</code>" for n in names if MODULE_SCOPE[n] == "#8068"]
-    listed = ", ".join(screens[:-1]) + " and " + screens[-1]
-    return count_word(len(names)), listed, count_word(len(screens))
+    listed = screens[0] if len(screens) == 1 else ", ".join(screens[:-1]) + " and " + screens[-1]
+    other = f"{count_word(len(screens))} module{'' if len(screens) == 1 else 's'}"
+    return count_word(len(names)), listed, other
 
 
 def money(value):
@@ -485,6 +531,24 @@ def render(data):
     esc = html.escape
     b, c, g = data["base"], data["capex"], data["lng"]
     li = data["lng_interval"]
+    tg = data["tech"]
+    ts = tg["screen"]
+    tc = ts["components_usd_per_mwh"]
+    tech_rows = [
+        ("CRF [1/year]", ts["capital_recovery_factor"], "1 / 20 [H15]"),
+        ("Energy [MWh/kW per year]", ts["annual_energy_mwh_per_kw"], "8760 × 0.5 / 1000 [H15]"),
+        ("Fuel [USD/MWh]", tg["fuel_usd_per_mwh"], "7.5 × 4 [H15]"),
+        ("Capital [USD/MWh]", tc["capital"], "60 / 4.38 [H15]"),
+        ("Fixed O&amp;M [USD/MWh]", tc["fixed_om"], "27.6 / 4.38 [H15]"),
+        ("LCOE [USD/MWh]", ts["lcoe_usd_per_mwh"], "20 + 3 + 30 [H15]"),
+    ]
+    tech_rows += [(f"CF {r['capacity_factor']:.2f} [USD/MWh]", r["lcoe_usd_per_mwh"], hand)
+                  for r, hand in zip(ts["sensitivity"]["capacity_factor"],
+                                     ("87.6 / 2.19 + 33 [H16]", "as reference [H15]", "87.6 / 8.76 + 33 [H16]"))]
+    tech_rows += [(f"WACC {r['wacc']:.2f} [USD/MWh]", r["lcoe_usd_per_mwh"], hand)
+                  for r, hand in zip(ts["sensitivity"]["wacc"],
+                                     ("as reference [H15]", "as reference [H15]", "(1200 CRF<sub>0.1,20</sub> + 27.6) / 4.38 + 33 [H16]"))]
+    tech_results = "".join(f"<tr><td>{a}</td><td>{v:,.3f}</td><td>{h}</td></tr>" for a, v, h in tech_rows)
     pp = data["ppa"]
     ps = pp["screen"]
     ppa_results = "".join(
@@ -573,7 +637,7 @@ pre, code {{ overflow-wrap: anywhere; white-space: pre-wrap; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Economics module report</h1>
-<p>Revision A: the caller-priced pipeline cost model. Revision B covers LNG terminal costs. Revision C covers LNG export economics. Revision F covers the PPA against grid screen. Draft for technical review.</p></header>
+<p>Revision A: the caller-priced pipeline cost model. Revision B covers LNG terminal costs. Revision C covers LNG export economics. Revision F covers the PPA against grid screen. Revision G covers the technology LCOE screen. Draft for technical review.</p></header>
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
@@ -582,10 +646,11 @@ nav a {{ margin-right: 1em; }}
 <p>The code review found two defects, now fixed: <code>estimate_pipeline_capex</code> dropped a <code>mobilisation_cost</code> given without the vessel inputs, and a <code>tie_in_ends</code> given without a per-end cost, so the total left out an input the caller supplied (F1, F2). Both now raise ValueError. Two findings stay open (section 8).</p>
 <p>Revision B checks <code>lng_terminal_cost</code> on a synthetic reference class of ten rows built on chosen multipliers. The fit gives back a base of {g['base_usd_per_tpa']:,.3f} USD/tpa and a scale exponent of {g['scale_exponent']:.3f}; the 10 mtpa North American greenfield case is {g['typical']['total_usd_bn']:,.3f} USD bn, and the like-for-like growth quantiles of five completed rows are P50 {q['P50']:.3f} % and P90 {q['P90']:.3f} % [H, S, T]. The review found one defect, now fixed: <code>load_reference_class</code> read a NaN or infinite capacity, and a NaN, zero or negative cost or escalation factor, as given (F5). It now raises ValueError naming the project and the column. No number in revision B is a market cost; the committed public reference class is not re-read here.</p>
 <p>Revision F checks <code>ppa_vs_grid_screen</code> on a synthetic two-year contract: 40 USD/MWh escalating 10 % a year at a 10 % real rate levelises to {ps['levelised_contract_usd_per_mwh']:.3f} USD/MWh (88 / 2.1), {abs(ps['premium_over_grid_usd_per_mwh']):.3f} USD/MWh below a flat 50 USD/MWh grid price; the four-hour shapes match {ps['match_pct']:.3f} % of the load and avoid {ps['avoided_tco2e']:.3f} t CO2e at an assumed 0.4 t/MWh [H, S, T]. The review found one defect, now fixed: <code>levelised_escalating_price</code> returned NaN or inf where its direct sums overflowed, so a 2000-year term at 50 % escalation and a 60 % rate, whose geometric series gives 240 USD/MWh, came back as NaN (F9). No price or emission factor in revision F is market data.</p>
+<p>Revision G checks <code>energy_tech_screen</code> on a synthetic plant at a zero cost of capital, where the capital recovery factor is 1 / 20 exactly. 1200 USD/kW of capital and 27.6 USD/kW-yr of fixed O&amp;M over 4.38 MWh/kW a year give 20 USD/MWh. With 3 USD/MWh variable O&amp;M and 7.5 × 4 = 30 USD/MWh of fuel, the LCOE is {ts['lcoe_usd_per_mwh']:.3f} USD/MWh. The capacity-factor and WACC rows span {ts['lcoe_band_usd_per_mwh']['low']:.3f} to {ts['lcoe_band_usd_per_mwh']['high']:.3f} USD/MWh [H, S, T]. The review found no defect. No cost in revision G is market data; the cost basis reads "{esc(ts['cost_basis'])}".</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. Revision F reviews <code>ppa_vs_grid_screen</code> (issue #8068): the levelised price of an escalating contract, the hourly carbon-free match and avoided emissions, all from caller inputs [S]. {screens} are under issue #8068 and are not reviewed here.</p>
+<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. Revision F reviews <code>ppa_vs_grid_screen</code> (issue #8068): the levelised price of an escalating contract, the hourly carbon-free match and avoided emissions, all from caller inputs [S]. Revision G reviews <code>energy_tech_screen</code> (issue #8068): the annualised levelised cost of one technology from caller costs [S]. {screens} is under issue #8068 and is not reviewed here.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All project inputs are synthetic and assumed [H]. Section 6 identifies the separate published annuity check [P].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -631,6 +696,9 @@ nav a {{ margin-right: 1em; }}
 <p><code>ppa_vs_grid_screen</code> prices year t at P<sub>1</sub> (1 + g)<sup>t − 1</sup> with equal energy each year and end-of-year discounting at the real rate r, and levelises as L = Σ P<sub>t</sub> (1 + r)<sup>−t</sup> / Σ (1 + r)<sup>−t</sup>. The grid price is levelised the same way. The hourly match is 100 Σ min(load<sub>h</sub>, supply<sub>h</sub>) / Σ load<sub>h</sub>, and avoided emissions are the matched energy times the caller's emission factor. Where the direct sums overflow, the ratio is taken in log space with each sum shifted by its largest term [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_D, INVENTORY_D)}</tbody></table>
 <p class="caption">Table 5b. Public names of <code>ppa_vs_grid_screen</code>.</p>
+<p><code>energy_tech_screen</code> annualises capital with the capital recovery factor CRF = i (1 + i)<sup>n</sup> / ((1 + i)<sup>n</sup> − 1), or 1 / n at i = 0. Energy is E = 8760 CF / 1000 MWh per kW a year, and LCOE = (CRF × capex + fixed O&amp;M) / E + variable O&amp;M + fuel, real and before tax. Each sensitivity row repeats the screen at a low, reference and high capacity factor or WACC, and the band spans every row [S]. Synthetic inputs (revision G): capacity factor 0.5, 1200 USD/kW, 27.6 USD/kW-yr, 3 USD/MWh variable, heat rate 7.5 MMBtu/MWh at 4 USD/MMBtu, WACC 0, 20 years, TRL 6, ranges 0.25 to 1.0 and 0 to 0.1 [H15].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_G, INVENTORY_G)}</tbody></table>
+<p class="caption">Table 5c. Public names of <code>energy_tech_screen</code>.</p>
 <h2 id="s5">5. Worked example</h2>
 <p>[H1] ID = 1 − 2 × 0.1 = 0.8 m; area = π/4 (1 − 0.64) = 0.09 π m². Mass = 24 × 1000 × 0.09 π = 2160 π = 6,785.840 kg; at 2 USD/kg the steel costs 4320 π = 13,571.680 USD.</p>
 <p>[H2] Coating area = π × 1 × 24 = 24 π m²; at 3 USD/m² it costs 72 π = 226.195 USD. Two 12 m sections give one weld, 100 USD. Subtotal = 4392 π + 100 = 13,897.875 USD; per metre 183 π + 100/24 = 579.078 USD/m.</p>
@@ -646,10 +714,13 @@ nav a {{ margin-right: 1em; }}
 <p>[H12] Prices are 40 and 40 × 1.1 = 44 USD/MWh; discount factors are 1 / 1.1 and 1 / 1.21. The numerator is 40 / 1.1 + 44 / 1.21 = 80 / 1.1, the denominator (1.1 + 1) / 1.21 = 2.1 / 1.21, so L = 80 × 1.1 / 2.1 = 88 / 2.1 = 41.905 USD/MWh. The flat grid price levelises to 50, so the premium is 88 / 2.1 − 50 = −8.095 USD/MWh. At a zero rate L is the mean, (40 + 44) / 2 = 42 USD/MWh.</p>
 <p>[H13] By hour, min(load, supply) = 0, 5, 10 and 10 MWh: 25 of 40 MWh, a match of 62.5 %. Avoided emissions are 25 × 0.4 = 10 t CO2e over the four hours.</p>
 <p>[H14] With q = 1.5 / 1.6 = 0.9375 and d = 1 / 1.6 = 0.625, both sums are geometric series: L = 40 [(1 − q<sup>N</sup>) / (1 − q)] / [(1 − d<sup>N</sup>) / (1 − d)]. At N = 2000, q<sup>N</sup> is below 1e-55, so L = 40 × 16 / (8 / 3) = 240 USD/MWh. Before F9 the module returned NaN: 1.5<sup>1999</sup> and 1.6<sup>2000</sup> overflow, and inf × 0 is NaN.</p>
+<p>[H15] At i = 0, CRF = 1 / 20 = 0.05, so capital is 1200 × 0.05 = 60 USD/kW a year. E = 8760 × 0.5 / 1000 = 4.38 MWh/kW. Capital and fixed O&amp;M give (60 + 27.6) / 4.38 = 87.6 / 4.38 = 20 USD/MWh. Fuel is 7.5 × 4 = 30 USD/MWh, so LCOE = 20 + 3 + 30 = 53 USD/MWh.</p>
+<p>[H16] At CF 0.25, E = 2.19 and 87.6 / 2.19 = 40, so 73 USD/MWh; at CF 1.0, E = 8.76 and 87.6 / 8.76 = 10, so 43 USD/MWh. At 10 % over 20 years, CRF = 0.1 × 1.1<sup>20</sup> / (1.1<sup>20</sup> − 1) = 0.117460, so (1200 × 0.117460 + 27.6) / 4.38 + 33 = 71.482 USD/MWh. The band is 43 to 73 USD/MWh.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/field_development/test_pipeline_cost_model.py</code> covers the base arithmetic, input refusals, weld-count boundaries, the category groups and the sensitivity helper; it now also refuses F1, F2 and F3. <code>tests/reporting/test_economics_module_report.py</code> repeats H1 to H4 on the committed <a href="results.json">results.json</a> and on a fresh run, checks that a wrong value fails, rebuilds the report byte for byte and reads back the manifest digests [T]. For revision B it repeats H5 to H7, and <code>tests/field_development/test_lng_terminal_cost.py</code> covers the fit, the interval, the exclusions, the overrun reference, the sensitivity bars and, new, the F5 refusals [T]. The comparator is hand arithmetic; no second cost model is compared.</p>
 <p>Revision C checks H8 to H10 to relative 1e-12 [T]. The independent payment check uses 200,000 USD principal, 180 monthly payments and 7.5% / 12 per period [P]. With assumed unit volume per period and zero operating cost, the fee equals the magnitude of the published payment. This checks the annuity only. <code>tests/field_development/test_lng_export_economics.py</code> checks refusal paths, the term boundary and missing port charges.</p>
 <p>Revision F checks H12 to H14 to relative 1e-12, and H14 to 1e-9, on a fresh run and on the committed results [T]. <code>tests/field_development/test_ppa_vs_grid_screen_8068.py</code> covers the docstring hand check, the refusals and, new, F9: the 2000-year case against its geometric series, a 100,000-year term against the perpetuity ratio 400 / 9, refusal of a levelised price above the largest float and a zero price that stays zero [T]. The comparator is hand arithmetic; no second implementation is compared.</p>
+<p>Revision G checks H15 and H16 to relative 1e-12 on a fresh run and on the committed results [T]. <code>tests/field_development/test_energy_tech_screen_8068.py</code> covers the docstring hand check (30.706 USD/MWh at 7 % over 30 years), the capital recovery factor near a zero rate and the refusals [T]. The comparator is hand arithmetic; no second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Category</th><th>Cost [USD]</th><th>Hand form [USD]</th><th>Status</th></tr></thead><tbody>{breakdown}
 <tr><td>Total</td><td>{money(c['total_cost'])}</td><td>4418.4 π + 3974</td><td>-</td></tr>
@@ -663,6 +734,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 9. Export economics [H8 to H10, S, P]. NO_RECOVERY_IN_TERM means discounted receipts fall short by contract expiry.</p>
 <table><thead><tr><th>PPA quantity</th><th>Module</th><th>Hand form</th></tr></thead><tbody>{ppa_results}</tbody></table>
 <p class="caption">Table 10. PPA against grid screen [H12 to H14, S]. Price and emission bases read "{esc(ps['price_basis'])}" because the inputs name no source.</p>
+<table><thead><tr><th>LCOE quantity</th><th>Module</th><th>Hand form</th></tr></thead><tbody>{tech_results}</tbody></table>
+<p class="caption">Table 11. Technology LCOE screen [H15, H16, S]; TRL {ts['trl']} is echoed and not scored.</p>
 <p>Displayed values are rounded to three decimals; <a href="results.json">results.json</a> keeps 13 significant digits.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -675,10 +748,11 @@ nav a {{ margin-right: 1em; }}
 <li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Recovery at expiry counts. The calculation compares simple payback with the term and discounted receipts with capital, using a relative rounding tolerance of 1e-9 at expiry [S]. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
 <li><b>F8, fixed.</b> An omitted port charge left a potentially positive margin. The margin is now NOT_EVALUATED and the cost excludes that charge [S, T].</li>
 <li><b>F9, fixed.</b> <code>levelised_escalating_price</code> summed P<sub>t</sub> (1 + r)<sup>−t</sup> and (1 + r)<sup>−t</sup> directly. A long or steeply escalating term overflowed: 2000 years at 50 % and 60 % returned NaN where the series gives 240 USD/MWh, and 2000 years at 50 % and 0 % returned inf. The direct result is kept wherever it is finite, so every earlier value is unchanged; otherwise the ratio is taken in log space, and a levelised price above the largest float raises ValueError [S, T].</li>
+<li>NOT_EVALUATED for revision G: any capital, operating or fuel cost, capacity factor or cost of capital (all caller inputs), degradation, tax and the cost effect of technology readiness, which the module echoes and does not score.</li>
 <li>NOT_EVALUATED for revision F: the basis-risk band (the module needs node and hub price series it does not read), and any market price or published emission rate.</li>
 <li>Revision C is an assumed screen. Market validity, construction finance, tax and regulatory compliance are NOT_EVALUATED. A project decision is not established without dated route and contract evidence [H].</li>
 <li>NOT_EVALUATED for revision B: the committed public reference class is not re-read against its sources here. The prediction interval is checked by hand in H11 (revision E) on synthetic rows only.</li>
-<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other {n_other} modules of the package.</li>
+<li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other {n_other} of the package.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
 <p>Project estimates need cited, dated rates.</p>
@@ -728,6 +802,12 @@ grid, the hourly match is 62.5 % and 10 t CO2e are avoided at an assumed
 0.4 t/MWh. It fixes F9: the levelised price returned NaN or inf where its
 direct sums overflowed; it is now taken in log space there, and a value above
 the largest float is refused.
+
+Revision G reviews `energy_tech_screen` on a synthetic plant at a zero cost
+of capital: CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed
+O&M, 3 USD/MWh variable and 7.5 x 4 = 30 USD/MWh fuel give 53.000 USD/MWh;
+the capacity-factor and WACC rows span 43.000 to 73.000 USD/MWh. No code
+changed.
 
 Rebuild from the repository root:
 
