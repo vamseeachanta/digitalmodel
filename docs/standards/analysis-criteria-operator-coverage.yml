@@ -53,6 +53,11 @@
 # :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
 # offset input check (slay_probe.py:87) and node and station searches in
 # slay_readback.py; none compares a response with a limit.
+# hydrodynamics/diffraction is enumerated by sub-package. solver has no row: its hits
+# are complex magnitudes (report_extractors.py:233, :261; orcawave_data_extraction.py:165)
+# and period and heading matching of result entries (orcawave_data_extraction.py:158,
+# :159, :231, :290), which select data and set no verdict. The top-level diffraction
+# modules are not yet enumerated.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -87,7 +92,9 @@ packages:
       - src/digitalmodel/solvers/orcaflex/results_analysis
       - src/digitalmodel/solvers/orcaflex/modular_generator
   - path: src/digitalmodel/hydrodynamics/diffraction
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/hydrodynamics/diffraction/solver
   - path: src/digitalmodel/solvers/openfoam
     status: partly-enumerated
     enumerated_paths:
@@ -353,8 +360,9 @@ rows:
     class: signed-by-design
     reason: >-
       The utilisation is a demand over an allowable, a non-negative ratio against a
-      positive upper limit; the signed comparison is the magnitude comparison. The
-      supplied pass_fail is kept only when it agrees (shown_pass, line 33).
+      positive upper limit. The signed comparison is the magnitude comparison.
+      PASS requires both the utilisation and pass_fail to pass (shown_pass, line 33).
+      Either failure gives FAIL. An omitted pass_fail defaults to the utilisation verdict.
   - module: src/digitalmodel/solvers/orcaflex/reporting/models/mesh.py
     line: 24
     operator: "max_adjacent_ratio < MESH_ADJACENT_RATIO_LIMIT (3.0), PASS or WARNING"
@@ -424,7 +432,7 @@ rows:
     operator: >-
       TABLE_B_CRITERIA (line 16) absolute_residual <= 5 m (lift-off arc) and <= 3 deg
       (departure angle) against Table B, evaluated by criterion.evaluate in _table_b_row
-      (line 300) with a rel_tol 1e-9 edge (#8429, #8455); the wire length band, End A
-      reaction, S1 conformity and grounded tension rows (lines 272-286) are signed
-      bounds
+      (line 300) with absolute round-off of 1e-12 m or 1e-12 deg (#8429, #8455).
+      The wire length band, End A reaction, S1 conformity and grounded tension rows
+      (lines 272-286) are signed bounds.
     class: shared-operator

@@ -104,7 +104,7 @@ def test_catalogue_row_and_case_generator():
     curves = _curves(spec, (X,), DEFAULT_NUMERICS)
     assert curves[0].resistance_at(0.5) == pytest.approx(PU, rel=1e-9)
     spec["load_case"]["cyclic"] = True
-    with pytest.raises(ValueError, match="cyclic"):
+    with pytest.raises(ValueError, match="cycles"):  # N has no default
         _curves(spec, (X,), DEFAULT_NUMERICS)
     spec["load_case"]["cyclic"] = False
     del layer["eps50"]
@@ -195,3 +195,59 @@ def test_cycles_below_one_are_refused(n):
     with pytest.raises(ValueError):
         welch_reese_1972_stiff_clay_cyclic_py(CLAY, depth_m=X, diameter_m=B,
                                               displacements_m=GRID, cycles=n)
+
+
+# --- Cyclic curve in the case generator (#7317) ----------------------------
+
+
+def test_catalogue_row_records_the_cyclic_curve():
+    row = load_py_methods()["welch_reese_1972_stiff_clay"]
+    assert row["constants"]["cyclic_factor"] == 9.6      # Eq. 9.6, report p. 89
+    assert "cycles" in row["required_inputs"]
+    assert "Eq. 10.8" in row["locator"]
+
+
+@pytest.mark.parametrize("n", [1, 20, 100])
+def test_cyclic_case_curve_matches_hand_evaluation(n):
+    spec = {"geometry": {"diameter_m": B},
+            "soil": {"method": "welch_reese_1972_stiff_clay", "layers": [_layer()]},
+            "load_case": {"cyclic": True, "cycles": n}}
+    curve = _curves(spec, (X,), DEFAULT_NUMERICS)[0]
+    # Compared at the case grid nodes, where the curve is sampled exactly.
+    assert len(curve.displacements_m) > 10
+    assert curve.resistances == pytest.approx(
+        tuple(_hand_cyclic(y, n) for y in curve.displacements_m), rel=1e-12, abs=1e-12)
+    assert curve.resistances[-1] == pytest.approx(PU, rel=1e-12)   # plateau reached
+
+
+def test_cycles_without_cyclic_flag_are_refused():
+    spec = {"geometry": {"diameter_m": B},
+            "soil": {"method": "welch_reese_1972_stiff_clay", "layers": [_layer()]},
+            "load_case": {"cyclic": False, "cycles": 20}}
+    with pytest.raises(ValueError, match="cycles"):
+        _curves(spec, (X,), DEFAULT_NUMERICS)
+
+
+@pytest.mark.parametrize("bad", [True, "20", float("nan"), float("inf"), 0.0, -5.0])
+def test_case_runner_refuses_bad_cycles(bad):
+    spec = {"geometry": {"diameter_m": B, "embedded_length_m": 20.0, "ei_kn_m2": 1.0e6},
+            "soil": {"method": "welch_reese_1972_stiff_clay", "layers": [_layer()]},
+            "load_case": {"head_shear_kn": 200.0, "cyclic": True, "cycles": bad}}
+    with pytest.raises((TypeError, ValueError)):
+        run_lateral_pile_case(spec)
+
+
+def test_cyclic_case_is_softer_and_in_equilibrium():
+    def run(load):
+        spec = {"geometry": {"diameter_m": B, "embedded_length_m": 20.0, "ei_kn_m2": 1.0e6},
+                "soil": {"method": "welch_reese_1972_stiff_clay", "layers": [_layer()]},
+                "load_case": {"head_shear_kn": 200.0, **load}}
+        return run_lateral_pile_case(spec)
+    static = run({"cyclic": False})
+    one = run({"cyclic": True, "cycles": 1})
+    many = run({"cyclic": True, "cycles": 100})
+    assert one["head_displacement_m"] == pytest.approx(static["head_displacement_m"],
+                                                       rel=1e-6)
+    assert many["head_displacement_m"] > static["head_displacement_m"]
+    assert abs(many["force_balance_kn"]) < 1e-3
+    assert abs(many["moment_balance_kn_m"]) < 1e-2

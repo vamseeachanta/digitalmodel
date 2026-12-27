@@ -49,14 +49,38 @@ CHANGES = [{
         "returned an empty curve for n_bins 0 or below and read True as one bin, "
         "and now refuses them (F11)."
     ),
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": (
+        "Review wave_source, the synthetic phased-sea fallback, and work it by hand: "
+        "one bin carries the whole variance Hs^2 / 16, so a 2 m sea in one component "
+        "has amplitude 2 / (2 sqrt 2) = 0.707107 m. Two fixes: n_components 0 returned "
+        "an empty forecast for any Hs, and a float or True was not refused with the "
+        "reason (F12); a NaN or infinite heading was put on every component (F13). "
+        "Both are now refused with ValueError."
+    ),
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": (
+        "Review wave_forecast, the short-crested phased forecast and its horizons, and "
+        "work the predictable-zone width by hand: two equal components at 0.5 and "
+        "1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture "
+        "gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with "
+        "no components (F14); a NaN or infinite mean heading was put on every component "
+        "or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN "
+        "aperture and 0 s for an energetic fraction of 0 (F16). All are now refused "
+        "with ValueError."
+    ),
 }]
-LOOP_MODULES = ("skill.py", "feedback.py")
+LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
     "tests/motion_forecast/test_skill_feedback_inputs_7107.py",
+    "tests/motion_forecast/test_wave_source_inputs_7107.py",
+    "tests/motion_forecast/test_wave_forecast_inputs_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
@@ -177,7 +201,55 @@ def calculate():
                      "n_samples": int(len(dec.t))},
         "amplitude_sweep": sweep,
         "loop": calculate_loop(),
+        "wave_source": calculate_wave_source(),
+        "wave_forecast": calculate_wave_forecast(),
     }
+
+
+def calculate_wave_source():
+    """wave_source: one-bin hand case, the default 48-bin variance and F12, F13 [H]."""
+    from digitalmodel.motion_forecast.wave_source import synthesize_forecast
+
+    one = synthesize_forecast(2.0, 8.0, n_components=1, omega_range=(0.5, 1.0))
+    many = synthesize_forecast(3.0, 10.0)
+    out = {"one_bin": {"hs_m": 2.0, "tp_s": 8.0, "omega_range_rad_s": [0.5, 1.0],
+                       "omega_rad_s": one.components[0].omega, "amplitude_m": one.components[0].amplitude},
+           "default_bins": {"hs_m": 3.0, "tp_s": 10.0, "n_components": len(many.components),
+                            "variance_m2": sum(0.5 * c.amplitude ** 2 for c in many.components)}}
+    for key, kwargs in (("zero_components_refusal", {"n_components": 0}),
+                        ("nan_heading_refusal", {"heading": float("nan")})):
+        try:
+            synthesize_forecast(2.0, 8.0, **kwargs)
+            out[key] = "accepted"
+        except ValueError as exc:
+            out[key] = str(exc)
+    return out
+
+
+def calculate_wave_forecast():
+    """wave_forecast: two-component DPZ hand case and refusals F14, F15, F16 [H]."""
+    from digitalmodel.motion_forecast.models import WaveComponent
+    from digitalmodel.motion_forecast.wave_forecast import (
+        dpz_horizon, synthesize_directional_forecast)
+
+    two = [WaveComponent(omega=0.5, amplitude=1.0, phase=0.0, heading=0.0),
+           WaveComponent(omega=1.0, amplitude=1.0, phase=0.0, heading=0.0)]
+    out = {"dpz_two_components": {"omega_rad_s": [0.5, 1.0], "amplitude_m": [1.0, 1.0],
+                                  "aperture_m": 1000.0,
+                                  "horizon_s": dpz_horizon(two, aperture=1000.0)}}
+    cases = (("zero_frequencies_refusal", synthesize_directional_forecast, (2.0, 8.0), {"n_freq": 0}),
+             ("nan_mean_heading_refusal", synthesize_directional_forecast, (2.0, 8.0),
+              {"mean_heading": float("nan"), "n_dir": 1}),
+             ("nan_aperture_refusal", dpz_horizon, (two,), {"aperture": float("nan")}),
+             ("zero_fraction_refusal", dpz_horizon, (two,),
+              {"aperture": 1000.0, "energetic_fraction": 0.0}))
+    for key, func, args, kwargs in cases:
+        try:
+            func(*args, **kwargs)
+            out[key] = "accepted"
+        except ValueError as exc:
+            out[key] = str(exc)
+    return out
 
 
 def calculate_loop():
@@ -263,6 +335,8 @@ def render(data):
         f"<td>{fmt(p['lead_time_to_caution_s'], '.1f')}</td><td>{fmt(p['lead_time_to_no_go_s'], '.1f')}</td></tr>"
         for p in data["amplitude_sweep"])
     lp = data["loop"]
+    ws = data["wave_source"]
+    wf = data["wave_forecast"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -285,7 +359,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The wave-forecast synthesis (<code>wave_source</code>, <code>wave_forecast</code>), the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) and from revision E <code>wave_forecast</code> (section 5.4): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -313,6 +387,10 @@ nav a {{ margin-right: 1em; }}
 <p>Revision C covers <code>skill</code> (<code>SkillRecord</code>, <code>error_vs_lead_time</code>, <code>AggregateSkill</code>, <code>aggregate_skill</code>) and <code>feedback</code> (<code>OperabilitySummary</code>, <code>operability_summary</code>). Two synthetic records of 11 samples over 0 to 10 s each forecast zero motion. The measured heave is +0.5 m in the first and -0.25 m in the second, and yaw is not recorded (NaN) [H].</p>
 <p>Pooled over 22 samples, the heave bias is (11 x 0.5 - 11 x 0.25) / 22 = 0.125 m (API {lp['heave']['bias_m']:.6f} m). The RMSE is sqrt((11 x 0.25 + 11 x 0.0625) / 22) = sqrt(0.15625) = 0.395285 m (API {lp['heave']['rmse_m']:.6f} m). The pooled RMSE is not the mean of the two record RMSEs, (0.5 + 0.25) / 2 = 0.375 m. The residuals are constant, so no correlation is defined, and the median is {'None' if lp['heave']['correlation_median'] is None else lp['heave']['correlation_median']}. Yaw has {lp['yaw']['n_samples']} finite samples, so its RMSE and bias are None (F9) [H, S, T].</p>
 <p>The state sequence {esc(" ".join(lp['states']))} has 5 GO in 8, so 0.625 is operable with a longest run of 3 samples. With MARGINAL counted as operable it is 7 / 8 = 0.875, and the longest run is GO GO GO MARGINAL, 4 samples (Table 5) [H]. The text form of the same states now raises "{esc(lp['text_state_refusal'][:90])}" (F10). A lead-time curve with zero bins raises "{esc(lp['zero_bins_refusal'])}" (F11) [S].</p>
+<h3>5.3 Synthetic phased sea: wave_source</h3>
+<p>Revision D covers <code>wave_source</code> (<code>jonswap_spectrum</code>, <code>bin_spectrum</code>, <code>synthesize_forecast</code>). Each component has amplitude a = (2 S d&omega;)<sup>0.5</sup>, and the bins are scaled so that the sum of a<sup>2</sup> / 2 is Hs<sup>2</sup> / 16. One bin from 0.5 to 1.0 rad/s therefore holds all of it: for Hs = 2 m the component is at the bin centre, 0.75 rad/s (API {ws['one_bin']['omega_rad_s']:.6f} rad/s), with a = (2 x 4 / 16)<sup>0.5</sup> = 0.707107 m (API {ws['one_bin']['amplitude_m']:.6f} m). For Hs = 3 m, Tp = 10 s over the default {ws['default_bins']['n_components']} bins the sum is 9 / 16 = 0.5625 m<sup>2</sup> (API {ws['default_bins']['variance_m2']:.6f} m<sup>2</sup>) [H, T]. Zero components are now refused ("{esc(ws['zero_components_refusal'])}"), and so is a NaN heading ("{esc(ws['nan_heading_refusal'])}") [T].</p>
+<h3>5.4 Short-crested forecast and horizons: wave_forecast</h3>
+<p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -334,10 +412,15 @@ nav a {{ margin-right: 1em; }}
 <li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>
 <li><b>F10, fixed.</b> <code>operability_summary</code> counted any value other than <code>DecisionState.GO</code> as not operable, so the text "GO" gave an operable fraction of 0 with no error. A value that is not a <code>DecisionState</code> now raises ValueError [S, T].</li>
 <li><b>F11, fixed.</b> <code>error_vs_lead_time</code> returned an empty curve for <code>n_bins</code> 0, raised a numpy message for a negative count and read True as one bin. It now refuses any value that is not a positive integer [S, T].</li>
+<li><b>F12, fixed.</b> <code>synthesize_forecast</code> returned a forecast with no components for <code>n_components</code> 0, so a 2 m sea reconstructed as flat water. A negative count raised a numpy message, and a float raised TypeError. It now refuses any value that is not an integer of 1 or more, True included [S, T].</li>
+<li><b>F13, fixed.</b> A NaN or infinite <code>heading</code> was put on every component. It is now refused [S, T].</li>
+<li><b>F14, fixed.</b> <code>synthesize_directional_forecast</code> returned a forecast with no components for <code>n_freq</code> 0, so a 2 m sea had the maximum coherence horizon and no surface. It now refuses any value that is not an integer of 1 or more, True included [S, T].</li>
+<li><b>F15, fixed.</b> With <code>n_dir</code> 1 a NaN or infinite <code>mean_heading</code> was put on every component; with more headings it was reported only as a degenerate spread. It is now refused by name [S, T].</li>
+<li><b>F16, fixed.</b> <code>dpz_horizon</code> passed a NaN <code>aperture</code> through its &gt; 0 check and returned a NaN horizon. An <code>energetic_fraction</code> of 0 kept one component and returned 0 s, and a fraction above 1 was accepted. Both inputs are now checked: the aperture must be finite and positive, and the fraction must lie in (0, 1] [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for the wave-forecast synthesis, the measured-motion loop and the top-tension transfer.</p>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -362,6 +445,15 @@ criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
 finite criteria and endpoint derivatives. Four limitations remain open.
+
+Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
+carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
+(F12: zero or non-integer component counts; F13: a non-finite heading).
+
+Revision E reviews `wave_forecast`: the predictable-zone width of two equal
+components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
+and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
+mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
 
 Rebuild from the repository root:
 
