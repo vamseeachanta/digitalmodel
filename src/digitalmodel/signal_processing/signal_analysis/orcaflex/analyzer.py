@@ -91,7 +91,7 @@ def reserve_path(directory: Path, stem: str, suffix: str) -> Path:
     number = 1
     while True:
         try:
-            with open(path, "x"):
+            with open(path, "x", encoding="utf-8"):
                 return path
         except FileExistsError:
             number += 1
