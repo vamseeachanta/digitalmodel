@@ -1,0 +1,1 @@
+- `scripts/reusable/numbers_diff.py` runs the same numeric cases at two commits and lists each change, its percentage and the direction of safety when recorded. A change above 1% or away from zero returns exit code 1.

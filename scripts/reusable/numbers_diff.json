@@ -1,0 +1,9 @@
+{
+  "name": "numbers_diff",
+  "need": "Use this before reviewing a calculation change to see which golden or example results moved between commits.",
+  "replaces": "Running the same inputs in two checkouts, calculating each percentage and checking the recorded safety direction by hand.",
+  "input": "Two local Git revisions and one YAML or JSON cases list with an id, a public function, inputs and optional output selectors and safe_direction. Repeat --case to select records.",
+  "output": "A table of changed results with case, output, old, new, signed percent, safety direction, threshold status, function and input. Exit 0 within 1%, 1 outside or changed from zero, 2 on error.",
+  "example": "python scripts/reusable/numbers_diff.py HEAD^ HEAD benchmarks/pipeline/cases.yaml --case dnv-system-pressure-test",
+  "minutes_saved_per_use": 10
+}
