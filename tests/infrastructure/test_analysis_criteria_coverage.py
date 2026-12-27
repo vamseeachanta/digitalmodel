@@ -292,3 +292,17 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
         assert row["class"] == cls, row
+
+
+def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
+    """diffraction/solver extracts solver results and evaluates no criterion (part of #2122).
+
+    Its hits are complex magnitudes (np.abs, abs(rao_value)) and period and heading
+    matching (orcawave_data_extraction.py:158, :159, :231, :290), which the header excludes.
+    """
+    sub = "src/digitalmodel/hydrodynamics/diffraction/solver"
+    assert sub in enumerated_roots(register)
+    status = {p["path"]: p["status"] for p in register["packages"]}
+    assert status["src/digitalmodel/hydrodynamics/diffraction"] == "partly-enumerated"
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
