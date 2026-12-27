@@ -167,7 +167,8 @@ class AllVars:
             if not var_data_df.empty:
                 result_folder = cfg["Analysis"]["result_folder"]
                 file_name = cfg["Analysis"]["file_name_for_overwrite"]
-                output_name = f"{file_name}_{object_type}_var_data.csv"
+                file_label = var_data_df["file_label"].iloc[0]
+                output_name = f"{file_name}_{file_label}_{object_type}_var_data.csv"
                 output_file = os.path.join(result_folder, output_name)
                 var_data_df.to_csv(output_file, index=False)
                 logger.info(

@@ -76,6 +76,8 @@ def plastic_table_from_engineering(
         raise ValueError("Young's modulus must be positive")
     if not (math.isfinite(yield_stress) and yield_stress > 0):
         raise ValueError("Yield stress must be positive")
+    if not all(map(math.isfinite, strain)) or not all(map(math.isfinite, stress)):
+        raise ValueError("Engineering strain and stress samples must be finite")
     if any(b <= a for a, b in zip(strain, strain[1:])):
         raise ValueError("Engineering strain must increase")
     uts_index = max(range(len(stress)), key=stress.__getitem__)

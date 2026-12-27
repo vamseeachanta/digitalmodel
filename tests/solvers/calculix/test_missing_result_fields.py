@@ -45,3 +45,14 @@ def test_missing_displacement_field_is_refused(tmp_path):
     # main returned 0.0 for a file with stresses only.
     with pytest.raises(ValueError, match="no DISP field"):
         _parser(tmp_path, STRESS).get_max_displacement()
+
+
+def test_frd_count_detects_missing_peak(tmp_path):
+    # CalculiX frdheader.c places noutloc in columns 25 through 36.
+    header = "  100CL  101 1.00000E+00           2\n"
+    low = " -1         1" + " 2.00000E+01" + " 0.00000E+00" * 5 + "\n"
+    high = " -1         2" + " 3.00000E+02" + " 0.00000E+00" * 5 + "\n"
+    field = header + " -4  STRESS      6    1\n" + low + high + " -3\n"
+    assert _parser(tmp_path, field).get_max_von_mises() == 300
+    with pytest.raises(ValueError, match="count"):
+        _parser(tmp_path, field.replace(high, "")).get_max_von_mises()

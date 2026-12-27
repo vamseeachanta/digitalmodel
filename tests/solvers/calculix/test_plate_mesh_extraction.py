@@ -129,3 +129,45 @@ def test_generated_plate_exports_only_volume_elements(tmp_path):
     ).read_text(encoding="utf-8")
     assert "TYPE=C3D4" in deck
     assert "TYPE=B31" not in deck
+
+
+def test_plate_replacement_invalidates_deck_and_sets(tmp_path):
+    chain = FEMChain(tmp_path)
+    extract(chain, FakeMesh())
+    chain._node_sets["OLD"] = [1]
+    chain._element_sets["OLD"] = [0]
+    chain.setup_analysis(dict(name="STEEL", E=200000, nu=0.3), [], [])
+    extract(chain, FakeMesh())
+    assert chain._inp_path is None
+    assert not chain._node_sets and not chain._element_sets
+
+
+def test_load_axis_and_conflict(tmp_path):
+    chain = FEMChain(tmp_path)
+    extract(chain, FakeMesh())
+    chain._node_sets["LOAD"] = [1]
+    mat = dict(name="STEEL", E=200000, nu=0.3)
+    load = dict(type="cload", node_set="LOAD", dof=3, magnitude=-100)
+    assert "LOAD, 3, -100.0" in chain.setup_analysis(mat, [load], []).read_text()
+    with pytest.raises(ValueError):
+        chain.setup_analysis(mat, [dict(load, direction=(1, 0, 0))], [])
+
+
+def test_reversed_support(tmp_path):
+    chain = FEMChain(tmp_path)
+    extract(chain, FakeMesh())
+    with pytest.raises(ValueError):
+        chain.setup_analysis(dict(name="STEEL", E=200000, nu=0.3), [],
+                             [dict(node_set="FIX", dof_start=3, dof_end=1)])
+
+
+@pytest.mark.parametrize("edge,expected", [(100, None), (25, 300)])
+def test_hole_peak_needs_local_unloaded_nodes(tmp_path, edge, expected):
+    chain = FEMChain(tmp_path)
+    chain._nodes = np.array([[0, 10, 0], [edge, 0, 0]])
+    chain._hole_radius = 10
+    chain._node_sets["LOAD"] = [1]
+    field = {2: {"sxx": 500}}
+    if edge == 25:
+        field[1] = {"sxx": 300}
+    assert chain._max_stress_near_hole(SimpleNamespace(_stresses=field)) == expected

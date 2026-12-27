@@ -120,3 +120,10 @@ def test_runtime_directory_alias_rejected(path):
 def test_legitimate_internal_path_spaces_preserved():
     args=inputs();args[1]['temp_dir']='C:/Synthetic Work/Distinct Temp'
     assert c.build_argv(args[1])[-1]=='/T:C:/Synthetic Work/Distinct Temp'
+
+
+def test_offset_minutes_cannot_roll_over():
+    from digitalmodel.solvers.ghs.contracts import timestamp
+
+    with pytest.raises(ValueError):
+        timestamp("2030-01-01T00:00:00-00:60")

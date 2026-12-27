@@ -140,3 +140,12 @@ class TestCallerToleranceAndZeroValue:
         study.run([1, 2], _seq_evaluator([0.0, 2.0]))
         assert study.levels[1].rel_change == 1.0
         assert study.converged is False
+
+
+@pytest.mark.parametrize("bad", [True, float("inf"), float("nan")])
+@pytest.mark.parametrize("argument", ["tolerance", "reference", "value"])
+def test_invalid_convergence_evidence(argument, bad):
+    with pytest.raises((TypeError, ValueError)):
+        study = MeshConvergenceStudy(bad if argument == "tolerance" else .01,
+                                     bad if argument == "reference" else 1)
+        study.run([1, 2], lambda _: {"value": bad if argument == "value" else 1})

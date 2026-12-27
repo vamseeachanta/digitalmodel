@@ -210,6 +210,8 @@ def test_reader_on_a_recorded_calculix_run():
     dat = Path(__file__).parent / "data" / "elbow_bending_ccx221.dat"
     rotation, moment = moment_rotation(dat, MESH)
     assert rotation == pytest.approx([0.005, 0.01, 0.015, 0.02], rel=1e-6)
+    # Sum x*Fy - y*Fx for the recorded end ring at t = 0.5, N mm.
+    assert moment[1] == pytest.approx(6827398.14, abs=.02)
     assert (moment > 0).all() and (np.diff(moment) > 0).all()
     ei = 200000.0 * math.pi * 100.0**3 * 5.0
     arc = math.pi * 300.0 / 2
@@ -246,3 +248,21 @@ def test_plastic_run_passes_the_peak(tmp_path):
     rotation, moment = _run(tmp_path, "pl", end_rotation=0.3, increments=15,
                             plastic_rows=[(240.0, 0.0), (300.0, 0.05)])
     assert peak_moment(rotation, moment).passed
+
+
+def test_equal_length_histories_must_match_times(tmp_path):
+    path = tmp_path / "e.dat"
+    path.write_text(_dat(0.01, tangential).replace("0.1E+01", "0.5E+00", 1))
+    with pytest.raises(ValueError):
+        moment_rotation(path, MESH)
+
+
+def test_increment_budget_includes_cutbacks():
+    deck = elbow_bending_deck(MESH, **dict(BASE, increments=2000))
+    assert int(deck.split("INC=")[1].splitlines()[0]) > 2000
+
+
+@pytest.mark.parametrize("scale", [1, 1000])
+def test_exact_drop_is_not_beyond_limit(scale):
+    result = peak_moment([0, .01, .02], [0, 60*scale, 59.4*scale], drop_tol=.01)
+    assert not result.passed

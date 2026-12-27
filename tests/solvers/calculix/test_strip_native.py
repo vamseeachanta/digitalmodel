@@ -86,7 +86,8 @@ def test_independent_support_deck(tmp_path, clamped):
     assert len(cells) == 4000
     assert cells[0].tolist() == [0, 10, 11, 1, 2, 12, 13, 3]
     assert not np.intersect1d(cells[:2000], cells[2000:]).size
-    assert text.count("5.00000000E+02,") == 20  # two full end sections
+    nodes = text.split("*NODE\n", 1)[1].split("*", 1)[0].splitlines()
+    assert sum(float(row.split(",")[1]) == 500 for row in nodes) == 20
     assert "SUPPORT, 3, 3, 0.0" in text
     assert "ANCHOR, 1, 1, 0.0" in text
     for name, expected in (

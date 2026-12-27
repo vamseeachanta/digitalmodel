@@ -8,6 +8,8 @@ convergence against a tolerance and optional analytical reference.
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
+from digitalmodel.common.validate import finite, positive
+
 
 @dataclass
 class ConvergenceLevel:
@@ -30,10 +32,8 @@ class MeshConvergenceStudy:
     """
 
     def __init__(self, tolerance: float, reference: Optional[float] = None):
-        if tolerance <= 0:
-            raise ValueError("tolerance must be positive")
-        self.tolerance = tolerance
-        self.reference = reference
+        self.tolerance = positive("tolerance", tolerance)
+        self.reference = None if reference is None else finite("reference", reference)
         self.levels: list[ConvergenceLevel] = []
 
     def run(
@@ -46,7 +46,7 @@ class MeshConvergenceStudy:
         prev: Optional[float] = None
         for lvl in levels:
             res = evaluate(lvl)
-            value = float(res["value"])
+            value = finite("value", res["value"])
             rel = None
             if prev is not None and value != 0:
                 # Undefined (None) when the current value is zero; no fallback.

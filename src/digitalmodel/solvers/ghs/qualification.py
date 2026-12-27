@@ -44,17 +44,29 @@ def account_name():
     return buffer.value
 
 
+def _observed(item):
+    identities = item.get('identities')
+    waits = item.get('wait_signaled_count')
+    return (item.get('passed') is True and item.get('cleanup_confirmed') is True
+            and type(identities) is list and type(waits) is int and waits == len(identities) > 0
+            and all(type(i) is dict and type(i.get('pid')) is int and i['pid'] > 0
+                    and type(i.get('creation_time')) is int and i['creation_time'] > 0
+                    for i in identities))
+
+
 def public_summary(private):
     scenarios=private.get('scenarios',[])
-    valid=(type(scenarios) is list and len(scenarios)==len(SCENARIOS)
-           and all(type(item) is dict for item in scenarios)
-           and {i.get('name') for i in scenarios}==set(SCENARIOS)
-           and all(i.get('passed') is True and i.get('cleanup_confirmed') is True for i in scenarios))
+    if type(scenarios) is not list:
+        scenarios = []
+    valid=(len(scenarios)==len(SCENARIOS)
+           and all(type(item) is dict and item.get('name') in SCENARIOS for item in scenarios)
+           and {i['name'] for i in scenarios}==set(SCENARIOS)
+           and all(_observed(i) for i in scenarios))
     passed=valid and private.get('state')=='sentinel_containment_passed'
     return {'schema_version':1,'state':'sentinel_containment_passed' if passed else ('recovery_required' if private.get('state')=='recovery_required' else 'sentinel_containment_failed'),
             'ghs_launch_allowed':False,'licensed_execution_verified':False,
             'private_evidence_sha256':hashlib.sha256(storage.encoded(private)).hexdigest(),
-            'scenarios':[{'name':i['name'],'passed':i.get('passed') is True}
+            'scenarios':[{'name':i['name'],'passed':_observed(i)}
                          for i in scenarios if type(i) is dict and i.get('name') in SCENARIOS],
             'limitations':['Observed harmless sentinels only; no GHS, license, receipt or storage qualification.',
                            'Evidence is not authorization; changed runtime or context requires a new observation.']}
@@ -67,7 +79,19 @@ def preserve_failed_records(directory):
             path=sub/name
             if path.exists():records[str(path.relative_to(directory))]=storage.read_record(path)
     storage.publish(directory.parent/'failed-scenario-records.json',records)
-    storage.no_reparse(directory);shutil.rmtree(directory)
+    # Remove only archived records. Preserve the entire tree if other evidence exists.
+    storage.no_reparse(directory)
+    control = storage.no_reparse(directory / 'control')
+    archived = {directory / name for name in records}
+    if any(p not in archived and p != control for p in directory.iterdir()):
+        return records
+    if control.exists() and any(p not in archived for p in control.iterdir()):
+        return records
+    for path in archived:
+        path.unlink()
+    if control.exists():
+        control.rmdir()
+    directory.rmdir()
     return records
 
 

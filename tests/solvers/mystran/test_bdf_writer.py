@@ -309,3 +309,52 @@ class TestFloatFormat:
     def test_format_round_trips(self):
         for v in (1.0 / 3.0, 210e9, 8.3333e-6, -2.5e-3, 123456.789):
             assert abs(float(_f(v)) - v) / abs(v) < 1e-7
+
+
+@pytest.mark.parametrize("etype,card,order", [
+    ("Tetrahedron 10", "CTETRA", [1, 2, 3, 4, 5, 6, 7, 8, 10, 9]),
+    ("Hexahedron 20", "CHEXA", [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 10,
+                               11, 13, 15, 16, 17, 19, 20, 18]),
+])
+def test_solid_midpoints_in_nastran_order(tmp_path, etype, card, order):
+    # Gmsh node ordering diagrams vs CTETRA/CHEXA edge sequence.
+    n = len(order)
+    writer = BDFWriter(np.zeros((n, 3)), {etype: {"connectivity": [range(n)]}})
+    writer.add_material("M", 210e9, .3)
+    writer.add_solid_section(etype, "M")
+    rows = [line.split(",") for line in _write(writer, tmp_path) if line.startswith((card, "+"))]
+    grids = rows[0][3:] + [g for row in rows[1:] for g in row[1:]]
+    assert [int(g) for g in grids if not g.startswith("+")] == order
+
+
+def test_load_scale_is_resultant(tmp_path, hex_mesh):
+    writer = BDFWriter(*hex_mesh)
+    writer.add_material("M", 210e9, .3)
+    writer.add_solid_section("Hexahedron 8", "M")
+    writer.add_force([1], 1000, (0, 0, .5))
+    writer.add_moment([1], 100, (0, 3, 4))
+    lines = _write(writer, tmp_path)
+    for card, expected in [("FORCE", 1000), ("MOMENT", 100)]:
+        fields = next(row for row in lines if row.startswith(card)).split(",")
+        assert float(fields[4]) * np.linalg.norm(list(map(float, fields[5:]))) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("direction", [(0, 0, 0), (1, np.nan, 0)])
+def test_invalid_direction(hex_mesh, direction):
+    with pytest.raises(ValueError):
+        BDFWriter(*hex_mesh).add_force([1], 1000, direction)
+
+
+def test_boolean_indices(bar_mesh):
+    with pytest.raises(ValueError):
+        BDFWriter(*bar_mesh).add_force([False, False, True], 1000)
+
+
+def test_fractional_grid_id(tmp_path, tet_mesh):
+    nodes, blocks = tet_mesh
+    blocks["Tetrahedron 4"]["connectivity"] = [[0, 1, 2, 3.5]]
+    writer = BDFWriter(nodes, blocks)
+    writer.add_material("M", 210e9, .3)
+    writer.add_solid_section("Tetrahedron 4", "M")
+    with pytest.raises(ValueError):
+        _write(writer, tmp_path)

@@ -270,7 +270,11 @@ class CalculiXResultParser:
                 i += 1
                 continue
             count, target = specs[label]
+            # CalculiX frdheader.c writes noutloc in columns 25 through 36.
+            header_line = lines[i - 1] if i else ""
             rows, i = self._read_field(lines, i, count)
+            if header_line.lstrip().startswith("100C") and len(rows) != int(header_line[24:36]):
+                raise ValueError("FRD record count differs from the declared count")
             target.clear()
             for node, values in rows.items():
                 if label == "DISP":

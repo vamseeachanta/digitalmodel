@@ -23,6 +23,7 @@ Features:
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import math
@@ -47,6 +48,11 @@ logger = logging.getLogger(__name__)
 
 # Concrete file formats written for each ``output_format`` value.
 _FORMATS_FOR = {'yml': ('yml',), 'dat': ('dat',), 'both': ('yml', 'dat')}
+
+
+def _digest(path: Path) -> bytes:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").digest()
 
 
 class OrcFxAPIUnavailableError(RuntimeError):
@@ -130,6 +136,7 @@ class OrcaFlexConverterEnhanced:
 
         # Conversion tracking
         self.stats = self._zero_stats()
+        self._verified = {}
 
         # Create output directory if specified
         if self.output_dir:
@@ -230,8 +237,21 @@ class OrcaFlexConverterEnhanced:
         for out in outputs:
             out.parent.mkdir(parents=True, exist_ok=True)
 
-        # Check if already converted
-        if all(o.exists() and o.stat().st_size > 0 for o in outputs):
+        # A pre-existing file alone cannot establish which input produced it.
+        key = (input_path.resolve(), *(out.resolve() for out in outputs))
+        try:
+            source = _digest(input_path)
+            existing = any(out.exists() for out in outputs)
+            verified = (key in self._verified
+                        and all(out.is_file() and self._validate_file(out) for out in outputs)
+                        and self._verified[key] == (source, *map(_digest, outputs)))
+        except OSError as error:
+            return self._record_failure(input_path, str(error), attempts=0)
+        if existing:
+            if not verified:
+                return self._record_failure(
+                    input_path, "Cannot verify existing conversion. Choose a new destination.", attempts=0,
+                )
             logger.debug(f"Skipping {input_path.name} - already exists")
             self.stats['skipped'] += 1
             return True, outputs[0], None
@@ -263,8 +283,11 @@ class OrcaFlexConverterEnhanced:
                     # Validate if requested
                     if self.validate and not self._validate_file(out):
                         self.stats['validation_failed'] += 1
-                        logger.warning(f"Validation failed: {out.name}")
+                        return self._record_failure(
+                            input_path, f"Validation failed for {out.name}", attempts=attempt + 1,
+                        )
 
+                self._verified[key] = (source, *map(_digest, outputs))
                 self.stats['successful'] += 1
                 return True, outputs[0], None
 

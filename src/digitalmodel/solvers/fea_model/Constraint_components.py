@@ -64,6 +64,7 @@ class Constraint:
             "RotationalDamping": 0,
         }
 
+        self.update_property_group("get_Stiffness_", connectionStiffness, self.cfg["cfg"])
         return connectionStiffness
 
     def get_CharacteristicProperties(self):

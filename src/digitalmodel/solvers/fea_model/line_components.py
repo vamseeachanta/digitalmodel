@@ -112,6 +112,7 @@ class Line:
             "ContentsFlowRate": 0,
         }
 
+        self.update_property_group("get_contents_", contents, self.cfg["cfg"].get("contents", {}))
         return contents
 
     def get_statics(self):

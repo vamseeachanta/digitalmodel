@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 
 from digitalmodel.common import validate
-from digitalmodel.solvers.calculix.inp_writer import INPWriter
+from digitalmodel.solvers.calculix.inp_writer import INPWriter, _ccx_field
 
 _EDGES = ("x0", "x1", "y0", "y1")
 _APDL_DOF = {1: "UX", 2: "UY", 3: "UZ", 4: "ROTX", 5: "ROTY", 6: "ROTZ"}
@@ -295,7 +295,9 @@ def write_apdl(patch: DeckPatch, mesh: Mesh) -> str:
     n_ped_start = len(mesh.elements) - mesh.n_pedestal
     n_girder_start = n_ped_start - mesh.n_girder
     starts = {0: 1, mesh.n_plate: 2, n_girder_start: 3, n_ped_start: 4}
-    lines += [f"N,{i + 1},{x:.8E},{y:.8E},{z:.8E}" for i, (x, y, z) in enumerate(mesh.nodes)]
+    # Match the coordinate precision of the paired CalculiX deck.
+    lines += [f"N,{i + 1},{_ccx_field(x)},{_ccx_field(y)},{_ccx_field(z)}"
+              for i, (x, y, z) in enumerate(mesh.nodes)]
     for e, conn in enumerate(mesh.elements):
         if e in starts:
             lines.append(f"SECNUM,{starts[e]}")

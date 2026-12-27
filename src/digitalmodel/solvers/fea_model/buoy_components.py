@@ -120,11 +120,12 @@ class Buoy:
             "UnitDampingMoment": [2500, 0],
         }
 
+        cylinder_cfg = cylinder_cfg.copy()
         MarineGrowthThickness = cylinder_cfg.get("MarineGrowthThickness", 0)
         cylinder_cfg["CylinderOuterDiameter"] = (
             cylinder_cfg["CylinderOuterDiameter"] + 2 * MarineGrowthThickness
         ).__round__(3)
-        update_cfg = cylinder_cfg.copy()
+        update_cfg = cylinder_cfg
         calculate_function_prefix = "get_cylinder_"
         property_group = cylinder
         self.update_property_group(
@@ -136,41 +137,27 @@ class Buoy:
     def get_cylinder_DragAreaMoment(self, cfg):
         l = cfg["CylinderLength"]
         b = cfg["CylinderOuterDiameter"]
-        Ixx = b * (l**3) / 12
+        # Normal drag moment integrates b * |z|^3 over the cylinder.
+        Ixx = b * l**4 / 32
         Iyy = 0  # Assume symmetric
         return [Ixx.__round__(3), Iyy.__round__(3)]
 
     def get_inertia_MomentsOfInertia(self, cfg):
-        Mass = [
-            cylinder_item["Mass"] for cylinder_item in cfg["StackedBuoy"]["Cylinders"]
-        ]
-        CylinderMassDiameter = [
-            cylinder_item["CylinderMassDiameter"]
-            for cylinder_item in cfg["StackedBuoy"]["Cylinders"]
-        ]
-        CylinderLength = [
-            cylinder_item["CylinderLength"]
-            for cylinder_item in cfg["StackedBuoy"]["Cylinders"]
-        ]
-
-        Inertia_Z = sum(
-            [
-                mass * (cylinderMassDiameter**2)
-                for mass, cylinderMassDiameter in zip(Mass, CylinderMassDiameter)
-            ]
-        )
-        CentreOfMassEquivalent = self.get_inertia_CentreOfMass(cfg)
-        Inertia_X = (
-            Inertia_Z / 2
-            + sum(Mass)
-            * (abs(CentreOfMassEquivalent[2]) - sum(CylinderLength) / 2) ** 2
-        )
-        Inertia_Y = Inertia_X
-        return [
-            float(Inertia_X).__round__(3),
-            float(Inertia_Y).__round__(3),
-            float(Inertia_Z).__round__(3),
-        ]
+        """Uniform solid cylinders, axes parallel to z, about the stack centroid."""
+        cylinders = cfg["StackedBuoy"]["Cylinders"]
+        total = sum(c["Mass"] for c in cylinders)
+        centre = [sum(c["Mass"] * c["CentreOfMass"][i] for c in cylinders) / total
+                  for i in range(3)]
+        ix = iy = iz = 0.0
+        for c in cylinders:
+            m = c["Mass"]
+            r = c["CylinderMassDiameter"] / 2
+            x, y, z = (a - b for a, b in zip(c["CentreOfMass"], centre))
+            transverse = m * (3 * r**2 + c["CylinderLength"]**2) / 12
+            ix += transverse + m * (y**2 + z**2)
+            iy += transverse + m * (x**2 + z**2)
+            iz += m * (r**2 / 2 + x**2 + y**2)
+        return [round(float(value), 3) for value in (ix, iy, iz)]
 
     def get_inertia_Mass(self, cfg):
         Mass = [
