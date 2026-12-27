@@ -159,10 +159,17 @@ PROBES = [
     ),
     Probe(
         "marine_ops.installation.go_no_go",
-        lambda v: _gate(v, 1.0, True) is gng.CriterionState.PASS,
+        lambda v: _gate(v, 1.0, True) is not gng.CriterionState.FAIL,
         1.5,
         0.5,
         "go_above_safe",
+    ),
+    Probe(
+        "marine_ops.installation.go_no_go",
+        lambda v: _gate(v, 1.0, True) is gng.CriterionState.PASS,
+        1.5,
+        1.05,
+        "go_above_warning",
     ),
     Probe(
         "marine_ops.installation.go_no_go",
