@@ -374,3 +374,39 @@ def test_validator_accepts_numpy_integers_and_refuses_timedelta():
         payload["external_pressure_mpa"] = bad
         with pytest.raises(ValueError):
             _validate_cache(payload, module)
+
+
+def _digitalmodel_imports(path):
+    """Module files (not packages) a file imports by absolute ``digitalmodel`` imports, at any depth."""
+    import ast
+
+    src = REPO_ROOT / "src"
+    found = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        names = []
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and (node.module or "").startswith("digitalmodel"):
+            names = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
+        elif isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names if alias.name.startswith("digitalmodel")]
+        for name in names:
+            base = src.joinpath(*name.split("."))
+            # Package __init__ files load at collection, which the record does not see.
+            if base.with_suffix(".py").is_file():
+                found.add(base.with_suffix(".py").relative_to(REPO_ROOT).as_posix())
+    return found
+
+
+def test_workflow_source_record_matches_router_imports():
+    """The fast gate runs this workflow's reference test when a file in its record changes.
+
+    Each module the router imports must be in the record, and each ``common/``
+    module in the record must be imported by some file of the record (a stale
+    entry left ``common/_screening.py`` in place of ``common/validate.py``)."""
+    record = json.loads((REPO_ROOT / "scripts/ci/workflow_sources.json").read_text(encoding="utf-8"))
+    entry = set(record["workflows"]["wall-thickness-quickcheck"])
+    router = "src/digitalmodel/structural/wall_thickness_quickcheck.py"
+    assert router in entry
+    assert _digitalmodel_imports(REPO_ROOT / router) <= entry
+    imported = set().union(*(_digitalmodel_imports(REPO_ROOT / f) for f in entry if f.endswith(".py")))
+    stale = {f for f in entry if f.startswith("src/digitalmodel/common/") and f not in imported}
+    assert not stale, f"record lists modules nothing in it imports: {sorted(stale)}"
