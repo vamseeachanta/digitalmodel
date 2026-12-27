@@ -28,7 +28,16 @@ def test_exported_bilinear():
     assert damage([(100, 0, 200000)], curve.get_curve_parameters()) == pytest.approx(2)
 
 
-@pytest.mark.parametrize("method,mean", [("goodman", 1000), ("soderberg", 800),
+def test_exported_bilinear_keeps_curve_defaults():
+    # Defaults A = 10¹², m = 3: knee at (10¹²/10⁶)^(1/3) = 100 MPa.
+    # Continuity A2 = 10⁶ · 100⁴ = 10¹⁴, N(50) = 10¹⁴/50⁴ = 1.6e7 cycles,
+    # D = 2e7 / 1.6e7 = 1.25 (the legacy A2 = 10¹⁵ gave 0.125).
+    curve = SNCurve("bilinear", N_transition=1e6, m2=4)
+    assert curve.get_allowable_cycles(50.) == pytest.approx(1.6e7)
+    assert damage([(50, 0, 2e7)], curve.get_curve_parameters()) == pytest.approx(1.25)
+
+
+@pytest.mark.parametrize("method,mean",[("goodman", 1000), ("soderberg", 800),
                                         ("gerber", 1000), ("gerber", -1000)])
 def test_singular_mean(method, mean):
     with pytest.raises(ValueError, match="stress"):

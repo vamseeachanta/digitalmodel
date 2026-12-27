@@ -530,10 +530,23 @@ class SNCurve:
         dict
             Curve parameters
         """
+        params = dict(self.params)
+        if self.curve_type == 'bilinear' and 'curve_id' not in params:
+            # Write the defaults _bilinear uses, so that a reader of the
+            # exported dict (FatigueDamageCalculator) evaluates the same curve
+            # and does not fall back to its legacy A1/m1 defaults.
+            for key, value in self._BILINEAR_DEFAULTS.items():
+                params.setdefault(key, value)
         return {
             'type': self.curve_type,
-            **self.params
+            **params
         }
+
+    # Defaults of _bilinear and _second_segment.
+    _BILINEAR_DEFAULTS = {
+        'A': 1e12, 'm': 3.0, 'N_transition': 1e7, 'm2': 5.0,
+        'fatigue_limit': 0, 'a2_mode': 'continuity',
+    }
 
     @classmethod
     def from_test_data(cls, test_data: pd.DataFrame, 
