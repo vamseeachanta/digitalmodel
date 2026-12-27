@@ -1,0 +1,1 @@
+- `BESSController` refuses a NaN SOC, non-positive capacity, negative or infinite power, SOC limits outside 0 to 1, a NaN request and an invalid time step; power module report revision D covers `microgrid/bess_controller` (#7106).

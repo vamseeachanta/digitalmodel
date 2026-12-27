@@ -2,7 +2,7 @@
 
 Source: Puertos del Estado, ROM 3.1-99 (Spanish edition, free PDF from
 puertos.es, sha256 77a5d964...8d88), 5.4.4, p. 159: T_PF = K_PF W_R / 1000,
-T_PF in t, W_R brake power in CV. The K_PF rows below are the printed values;
+T_PF in t, W_R brake power in CV. The K_PF rows are assumed pending verification.
 1 CV = 75 kgf m/s = 735.49875 W. The comparators are written out here and do
 not import the code under test.
 """
@@ -33,6 +33,7 @@ def test_kpf_table_matches_printed_rows():
 def test_fixed_pitch_1500_cv():
     r = bollard_pull_from_brake_power(brake_power_kw=1500 * CV, propeller="fixed_pitch")
     assert r["status"] == "cited"
+    assert "assumed" in r["references"][0]
     assert r["brake_power_cv"] == pytest.approx(1500.0, rel=1e-12)
     assert r["band_cv"] == "500-2000"
     assert r["bollard_pull_t"]["min"] == pytest.approx(15.0, rel=1e-12)
