@@ -217,7 +217,8 @@ def test_rendered_hand_figures_match_the_closed_forms():
 
 def test_sources_match_the_reviewed_revision_except_the_f6_correction():
     # The manifest binds the corrected bytes. The reviewed main commit holds
-    # revisions A to E. Only F6 changes the package and performance tests.
+    # revisions A to E. F6 changes the package and performance tests; main
+    # #8840 changes the matrix re-read script and its test.
     import hashlib
     import subprocess
 
@@ -232,7 +233,10 @@ def test_sources_match_the_reviewed_revision_except_the_f6_correction():
         pytest.fail(f"Missing reviewed commit {revision}")
     corrected = {"src/digitalmodel/wind_propulsion/performance.py",
                  "tests/naval_architecture/test_wind_propulsion_performance_inputs_7994.py",
-                 "src/digitalmodel/wind_propulsion/sources.py"}
+                 "src/digitalmodel/wind_propulsion/sources.py",
+                 # main #8840 tightened the Appendix 2 re-read checks after revision E
+                 "scripts/wind_propulsion/reread_circ896_matrix.py",
+                 "tests/naval_architecture/test_wind_propulsion_matrix_reread_7994.py"}
     changed = set()
     for path in module.SPEC.sources:
         shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{revision}:{path}"], capture_output=True)
