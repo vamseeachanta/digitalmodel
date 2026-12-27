@@ -117,3 +117,4 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "<b>F4, fixed in revision B.</b>" in text and "<b>F4, open.</b>" not in text
