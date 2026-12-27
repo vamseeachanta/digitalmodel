@@ -4369,6 +4369,7 @@
   "tests/asset_integrity/test_ffs_1094_quickwins.py": "integrity",
   "tests/asset_integrity/test_ffs_acceptance_curves.py": "integrity",
   "tests/asset_integrity/test_ffs_assessment.py": "integrity",
+  "tests/asset_integrity/test_ffs_audit_013.py": "integrity",
   "tests/asset_integrity/test_ffs_below_minimum_wall_4349.py": "integrity",
   "tests/asset_integrity/test_ffs_campaign.py": "integrity",
   "tests/asset_integrity/test_ffs_coordinator.py": "integrity",
