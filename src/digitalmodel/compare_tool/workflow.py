@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Hashable
 from pathlib import Path
 from typing import Any
 
@@ -84,10 +85,11 @@ def _read_source(path: Path, source: dict[str, Any], key: str, value: str) -> pd
     if path.suffix.lower() == ".csv":
         with path.open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.reader(stream, strict=True)
-            header = next(reader, [])
+            rows = (row for row in reader if row)
+            header = next(rows, [])
             if any(header.count(name) > 1 for name in (key, value)):
                 raise ValueError(f"compare_tool source {label} has duplicate headers")
-            for row in reader:
+            for row in rows:
                 if len(row) != len(header):
                     raise ValueError(f"compare_tool source {label} has wrong field count at line {reader.line_num}")
             stream.seek(0)
@@ -123,11 +125,31 @@ def _read_source(path: Path, source: dict[str, Any], key: str, value: str) -> pd
 
 
 class _UniqueLoader(yaml.SafeLoader):
-    def construct_mapping(self, node, deep=False):
-        mapping = super().construct_mapping(node, deep=deep)
-        if len(mapping) != len(node.value):
-            raise ValueError("compare_tool YAML source has duplicate keys")
-        return mapping
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._checked = set()
+
+    def flatten_mapping(self, node):
+        # Check each original mapping once, before PyYAML adds inherited
+        # pairs. An explicit key may override an inherited one.
+        if node in self._checked:
+            return
+        self._checked.add(node)
+        seen = set()
+        merge = object()
+        for key_node, _ in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                key = merge
+            elif key_node.tag == "tag:yaml.org,2002:value":
+                key = "="
+            else:
+                key = self.construct_object(key_node)
+            if not isinstance(key, Hashable):
+                raise ValueError("compare_tool YAML source has an unhashable key")
+            if key in seen:
+                raise ValueError("compare_tool YAML source has duplicate keys")
+            seen.add(key)
+        super().flatten_mapping(node)
 
     # YAML 1.1 reads a bare time such as 12:30:00 as a base-60 number
     # (45000); refuse it so a time is never compared as a load.

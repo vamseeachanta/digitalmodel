@@ -84,8 +84,24 @@ def test_ratio_measurement_preserved(tmp_path):
 
 
 @pytest.mark.parametrize("suffix,content", [
+    ("csv", "\nid,load\n1,110\n\n2,110\n\n"),
+    ("yaml", "- &b {id: 1, load: 110}\n- {<<: *b, id: 2}\n"),
+])
+def test_blank_csv_lines_and_yaml_overrides(tmp_path, suffix, content):
+    (tmp_path / "a.csv").write_text("id,load\n1,100\n2,120\n")
+    b = tmp_path / f"b.{suffix}"
+    b.write_text(content)
+    result = _compare(tmp_path, "a.csv", b.name)
+    table = pd.read_csv(result["comparison_csv"])
+    assert table["B_minus_A"].tolist() == [10, -10]
+
+
+@pytest.mark.parametrize("suffix,content", [
     ("yaml", "1: 160\n1: 100\n"), ("yaml", "- {id: 1, load: 160, load: 100}"),
     ("csv", "id,load\n1,2,120\n2,1,100\n"), ("csv", "id,load,load\n1,100,160\n"),
+    ("yaml", "- {<<: {id: 1}, <<: {load: 100}}"),
+    ("yaml", "- {<<: {id: 1, load: 160, load: 100}, id: 2}"),
+    ("yaml", "- {<<: {id: 1, load: 100}, id: 2, id: 3}"),
     ("csv", "id,load\n,90\n"), ("yaml", "null: 90\n"),
     ("csv", "id,load\n1,NaN\n"), ("csv", "id,load\n1,\n"), ("csv", "id,load\n1,fail\n"),
     ("yaml", "1: null\n"), ("yaml", "1: true\n"), ("yaml", "1: .inf\n"),

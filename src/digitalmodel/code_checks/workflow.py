@@ -332,13 +332,29 @@ def _required_float(
     return float(number)
 
 
+_EXPONENT = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+", re.ASCII)
+
+
+def _yaml_numbers(value: Any) -> Any:
+    """PyYAML leaves exponents such as 5e1 and 1.2e3 as text."""
+    def number(item):
+        if isinstance(item, str) and _EXPONENT.fullmatch(item):
+            return float(item)
+        return item
+
+    if isinstance(value, (list, tuple)):
+        return [number(item) for item in value]
+    return number(value)
+
+
 def _first_value(inputs: dict[str, Any], aliases: tuple[str, ...]) -> Any:
     supplied = [name for name in aliases if inputs.get(name) is not None]
     if not supplied:
         return None
-    first = inputs[supplied[0]]
+    first = _yaml_numbers(inputs[supplied[0]])
     for name in supplied[1:]:
-        if not np.array_equal(finite_values(supplied[0], first), finite_values(name, inputs[name])):
+        other = _yaml_numbers(inputs[name])
+        if not np.array_equal(finite_values(supplied[0], first), finite_values(name, other)):
             raise ValueError(f"conflicting code_check inputs {supplied[0]} and {name}")
     return first
 
