@@ -4136,14 +4136,14 @@ families:
     body_sha256: 515bb0201a8a1e22cc71ace857ef19e39164b9eed76d11938ed3418d2b41ff66
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
-    line: 164
+    line: 185
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693
-    body_sha256: 83ed9519ef04aa2fd3b795fc1ae7092ee2f29eee42328ca35da7b2465e957cbe
+    file_sha256: 1180a01d602631778b93b2af1db8d321133fd9630926c3d0edc9ed88c86e6261
+    body_sha256: 2ce29dca0dc9fcd2b5b17ca9aba27ac56d36080810a7761efb1de4875ef42b31
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
     symbol: DnvStF101Strategy._check_combined_loading
     line: 415

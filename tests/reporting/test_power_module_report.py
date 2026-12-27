@@ -178,6 +178,32 @@ def test_wrong_fault_value_fails_oracle():
         assert_fault_oracle(case)
 
 
+def assert_island_oracle(il):
+    """H18: least-squares ROCOF and the wrapped vector shift, by hand (revision L)."""
+    t, f = il["inputs"]["timestamps_s"], il["inputs"]["frequencies_hz"]
+    tm, fm = sum(t) / len(t), sum(f) / len(f)
+    slope = sum((a - tm) * (b - fm) for a, b in zip(t, f, strict=True)) / sum((a - tm) ** 2 for a in t)
+    assert slope == pytest.approx(-0.95, rel=1e-9)
+    assert il["rocof_hz_per_s"] == pytest.approx(slope, rel=1e-9)
+    assert il["vector_shift_deg"] == pytest.approx(20.0, abs=1e-12)
+    assert il["rocof_tripped"] is False and il["vector_shift_tripped"] is True and il["tripped"] is True
+    assert il["f15_unequal_lengths"].startswith("ValueError: timestamps and frequencies must have the same length")
+    for key in ("f16_nan_frequency", "f16_equal_times", "f16_nan_angle"):
+        assert il[key].startswith("ValueError: "), key
+
+
+def test_island_oracle_on_committed_and_replayed_results():
+    assert_island_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["island"])
+    assert_island_oracle(builder().calculate()["island"])
+
+
+def test_wrong_island_value_fails_oracle():
+    case = builder().calculate()["island"]
+    case["vector_shift_deg"] = 340.0  # the unwrapped angle
+    with pytest.raises(AssertionError):
+        assert_island_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
