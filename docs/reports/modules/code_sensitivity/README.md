@@ -1,7 +1,7 @@
 # Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `src/digitalmodel/code_sensitivity` and works five comparisons by hand: the towline (three
+rules of `src/digitalmodel/code_sensitivity` and works six comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
@@ -10,7 +10,9 @@ bounds for a 25-year structure and an 8 mm allowance) and a tubular column
 (DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD for a 40 t offshore lift on a
 4000 mm2 net section, one verdict that changes), and the fender energy a berth
 needs (six berthing methods for a 50,000 t bulk carrier and a 700 kNm fender,
-one verdict that changes). The sweeps show how the results and their spread
+one verdict that changes), and the Morison base shear on a vertical cylinder
+(DNV-RP-C205, API RP 2A-WSD and ISO 19902 for a 1.5 m cylinder in 40 m with a
+5 m, 9 s wave and 0.6 m/s current; spread 1.6185). The sweeps show how the results and their spread
 change with pull, design life, effective length, gross mass and water depth.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
