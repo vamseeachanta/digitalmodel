@@ -90,23 +90,31 @@ class TouchdownEmbedmentResult:
     note: str = "touchdown load concentration included; dynamic lay effects excluded"
 
 
-def _finite(name: str, value: float, *, positive: bool = False) -> float:
-    if isinstance(value, bool):
-        raise PipeEmbedmentError(f"{name} must be a number, not a boolean")
+# Upper bound on the drained friction angle: assumed (an implementation bound),
+# the top of the range groundhog 0.15.0 ``embedment_drained`` validates
+# (15-50 degrees). Not a DNV-RP-F114 limit; exp(pi tan phi) overflows a float
+# above about 89.746 degrees.
+MAX_FRICTION_ANGLE_DEG = 50.0
+
+
+def _checked(check, name: str, value: object, *args: object, **kwargs: object) -> float:
+    """Run a ``digitalmodel.common.validate`` check; report a refusal as PipeEmbedmentError."""
     try:
-        v = float(value)
+        return check(name, value, *args, **kwargs)
     except (TypeError, ValueError) as exc:
-        raise PipeEmbedmentError(f"{name} must be a number") from exc
-    if not math.isfinite(v) or v < 0 or (positive and v == 0):
-        raise PipeEmbedmentError(
-            f"{name} must be finite and {'> 0' if positive else '>= 0'}, got {value!r}")
-    return v
+        raise PipeEmbedmentError(str(exc)) from exc
 
 
 def contact_width_m(diameter_m: float, penetration_m: float) -> float:
-    """Pipe-soil contact width B: the chord at the seabed, D once z >= D/2."""
-    d = _finite("diameter_m", diameter_m, positive=True)
-    z = _finite("penetration_m", penetration_m)
+    """Pipe-soil contact width B: the chord at the seabed, D once z >= D/2.
+
+    Accepted domain: D a real, finite, positive scalar (``validate.positive``)
+    and z real, finite, non-negative (``validate.non_negative``), Python or
+    NumPy. Booleans, NumPy booleans, masked values, NaN, infinities, None,
+    text, arrays, complex, datetime and timedelta values are refused.
+    """
+    d = _checked(validate.positive, "diameter_m", diameter_m)
+    z = _checked(validate.non_negative, "penetration_m", penetration_m)
     if z >= d / 2:
         return d
     # Close to D/2, roundoff can otherwise put B/D above the domain of asin.
@@ -114,9 +122,12 @@ def contact_width_m(diameter_m: float, penetration_m: float) -> float:
 
 
 def penetrated_area_m2(diameter_m: float, penetration_m: float) -> float:
-    """Displaced soil area Abm: circular segment, then D per metre below D/2."""
-    d = _finite("diameter_m", diameter_m, positive=True)
-    z = _finite("penetration_m", penetration_m)
+    """Displaced soil area Abm: circular segment, then D per metre below D/2.
+
+    Accepted domain as :func:`contact_width_m`.
+    """
+    d = _checked(validate.positive, "diameter_m", diameter_m)
+    z = _checked(validate.non_negative, "penetration_m", penetration_m)
     if z >= d / 2:
         return math.pi * d * d / 8.0 + d * (z - d / 2)
     b = contact_width_m(d, z)
@@ -128,11 +139,17 @@ def undrained_penetration_resistance_kn_per_m(
     diameter_m: float, penetration_m: float, su_invert_kpa: float,
     gamma_submerged_kn_per_m3: float,
 ) -> float:
-    """Undrained soft-clay penetration resistance Qv [kN/m] at penetration z."""
-    d = _finite("diameter_m", diameter_m, positive=True)
-    z = _finite("penetration_m", penetration_m)
-    su = _finite("su_invert_kpa", su_invert_kpa, positive=True)
-    g = _finite("gamma_submerged_kn_per_m3", gamma_submerged_kn_per_m3)
+    """Undrained soft-clay penetration resistance Qv [kN/m] at penetration z.
+
+    Accepted domain: D and su positive, z and gamma' non-negative, each a
+    real, finite Python or NumPy scalar (``validate``); booleans, NumPy
+    booleans, masked values, NaN, infinities, None, text, arrays, complex,
+    datetime and timedelta values are refused.
+    """
+    d = _checked(validate.positive, "diameter_m", diameter_m)
+    z = _checked(validate.non_negative, "penetration_m", penetration_m)
+    su = _checked(validate.positive, "su_invert_kpa", su_invert_kpa)
+    g = _checked(validate.non_negative, "gamma_submerged_kn_per_m3", gamma_submerged_kn_per_m3)
     a, b, c, e_exp, f = _UNDRAINED_COEFFS
     bearing = min(a * (z / d) ** b, c * (10.0 * z / d) ** e_exp)
     buoyancy = f * g * penetrated_area_m2(d, z) / (d * su)
@@ -143,13 +160,19 @@ def drained_penetration_resistance_kn_per_m(
     diameter_m: float, penetration_m: float, gamma_submerged_kn_per_m3: float,
     friction_angle_deg: float,
 ) -> float:
-    """Drained penetration resistance Qv [kN/m] with Vesic N_gamma."""
-    d = _finite("diameter_m", diameter_m, positive=True)
-    z = _finite("penetration_m", penetration_m)
-    g = _finite("gamma_submerged_kn_per_m3", gamma_submerged_kn_per_m3, positive=True)
-    phi_deg = _finite("friction_angle_deg", friction_angle_deg, positive=True)
-    if phi_deg >= 90:
-        raise PipeEmbedmentError("friction_angle_deg must be below 90")
+    """Drained penetration resistance Qv [kN/m] with Vesic N_gamma.
+
+    Accepted domain: D and gamma' positive, z non-negative, friction angle in
+    (0, MAX_FRICTION_ANGLE_DEG] = (0, 50] degrees (upper bound assumed, see
+    the constant), each a real, finite Python or NumPy scalar (``validate``);
+    booleans, NumPy booleans, masked values, NaN, infinities, None, text,
+    arrays, complex, datetime and timedelta values are refused.
+    """
+    d = _checked(validate.positive, "diameter_m", diameter_m)
+    z = _checked(validate.non_negative, "penetration_m", penetration_m)
+    g = _checked(validate.positive, "gamma_submerged_kn_per_m3", gamma_submerged_kn_per_m3)
+    phi_deg = _checked(validate.in_range, "friction_angle_deg", friction_angle_deg,
+                       0.0, MAX_FRICTION_ANGLE_DEG, low_inclusive=False)
     phi = math.radians(phi_deg)
     nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
     n_gamma = 2.0 * (nq + 1.0) * math.tan(phi)
@@ -177,15 +200,27 @@ def static_embedment(
     and is limited to z <= D/2 (the form may understate resistance deeper);
     ``drainage='drained'`` needs ``friction_angle_deg`` and is limited to z <= D.
     A weight that needs a deeper embedment is refused as not established.
+    The D/2 undrained limit follows groundhog 0.15.0 (the form "may underestimate
+    the penetration resistance" beyond half the diameter); the z <= D drained
+    limit is assumed (an implementation bound, no source states it).
+
+    Accepted domain: real, finite Python or NumPy scalars (``validate``):
+    diameter and weight positive; undrained su_mudline positive, su_gradient
+    and gamma' non-negative; drained gamma' positive and friction angle in
+    (0, 50] degrees (upper bound assumed); ``drainage`` exactly 'undrained' or
+    'drained'. Booleans, NumPy booleans, masked values, NaN, infinities, None,
+    text, arrays, complex, datetime and timedelta values are refused for every
+    input the chosen drainage uses; a soil input of the other drainage is not
+    read.
     """
-    d = _finite("diameter_m", diameter_m, positive=True)
-    w = _finite("submerged_weight_kn_per_m", submerged_weight_kn_per_m, positive=True)
+    d = _checked(validate.positive, "diameter_m", diameter_m)
+    w = _checked(validate.positive, "submerged_weight_kn_per_m", submerged_weight_kn_per_m)
     if drainage == "undrained":
         if su_mudline_kpa is None or su_gradient_kpa_per_m is None:
             raise PipeEmbedmentError(
                 "undrained embedment needs su_mudline_kpa and su_gradient_kpa_per_m")
-        su0 = _finite("su_mudline_kpa", su_mudline_kpa, positive=True)
-        k = _finite("su_gradient_kpa_per_m", su_gradient_kpa_per_m)
+        su0 = _checked(validate.positive, "su_mudline_kpa", su_mudline_kpa)
+        k = _checked(validate.non_negative, "su_gradient_kpa_per_m", su_gradient_kpa_per_m)
 
         def qv(z: float) -> float:
             return undrained_penetration_resistance_kn_per_m(
@@ -224,14 +259,6 @@ def static_embedment(
         penetration_m=z, z_over_d=z / d, resistance_kn_per_m=qv(z), drainage=drainage)
 
 
-def _checked(check, name: str, value: object, *args: object) -> float:
-    """Run a ``digitalmodel.common.validate`` check; report a refusal as PipeEmbedmentError."""
-    try:
-        return check(name, value, *args)
-    except (TypeError, ValueError) as exc:
-        raise PipeEmbedmentError(str(exc)) from exc
-
-
 def _lay_factor_form(ei: float, k: float, t0: float) -> float:
     """Raw form 0.6 + 0.4 (EI k / T0^2)^0.25, before the k_lay >= 1 limit."""
     return 0.6 + 0.4 * (ei * k / (t0 * t0)) ** 0.25
@@ -239,8 +266,8 @@ def _lay_factor_form(ei: float, k: float, t0: float) -> float:
 
 def minimum_lay_tension_kn(bending_stiffness_knm2: float, submerged_weight_kn_per_m: float) -> float:
     """Lowest lay tension for which the lay-factor form applies: (3 sqrt(EI) W)^(2/3)."""
-    ei = _finite("bending_stiffness_knm2", bending_stiffness_knm2, positive=True)
-    w = _finite("submerged_weight_kn_per_m", submerged_weight_kn_per_m, positive=True)
+    ei = _checked(validate.positive, "bending_stiffness_knm2", bending_stiffness_knm2)
+    w = _checked(validate.positive, "submerged_weight_kn_per_m", submerged_weight_kn_per_m)
     return (3.0 * math.sqrt(ei) * w) ** (2.0 / 3.0)
 
 
@@ -299,7 +326,7 @@ def touchdown_embedment(
     Accepted domain: real, finite Python or NumPy scalars (``validate``):
     diameter, weight, EI and lay tension positive; undrained su_mudline
     positive, su_gradient and gamma' non-negative; drained gamma' positive and
-    friction angle in (0, 90) degrees; ``drainage`` exactly 'undrained' or
+    friction angle in (0, 50] degrees (upper bound assumed); ``drainage`` exactly 'undrained' or
     'drained'. Booleans, NumPy booleans, masked values, NaN, infinities, None,
     text, complex, datetime and timedelta values are refused for active inputs.
     """
@@ -324,9 +351,8 @@ def touchdown_embedment(
             raise PipeEmbedmentError("drained embedment needs friction_angle_deg")
         gamma = _checked(validate.positive, "gamma_submerged_kn_per_m3",
                          gamma_submerged_kn_per_m3)
-        phi = _checked(lambda n, v: validate.in_range(
-            n, v, 0.0, 90.0, low_inclusive=False, high_inclusive=False),
-            "friction_angle_deg", friction_angle_deg)
+        phi = _checked(validate.in_range, "friction_angle_deg", friction_angle_deg,
+                       0.0, MAX_FRICTION_ANGLE_DEG, low_inclusive=False)
         su0 = grad = None
     static = static_embedment(
         diameter_m=d, submerged_weight_kn_per_m=w, drainage=drainage,

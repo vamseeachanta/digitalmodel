@@ -48,6 +48,8 @@
         "tube_tensile_yield_lbf": 1245800.0,
         "tool_joint_od_in": 8.375,
         "tool_joint_tensile_yield_lbf": 2077000.0,
+        "tool_joint_torsional_yield_lbf_ft": 108800.0,
+        "make_up_torque_max_lbf_ft": 65200.0,
         "burst_psi": 20400.0,
         "collapse_psi": 18300.0
       },
@@ -97,6 +99,8 @@
         "tube_tensile_yield_lbf": 1245800.0,
         "tool_joint_od_in": 8.125,
         "tool_joint_tensile_yield_lbf": 1871200.0,
+        "tool_joint_torsional_yield_lbf_ft": 97200.0,
+        "make_up_torque_max_lbf_ft": 58300.0,
         "burst_psi": 20400.0,
         "collapse_psi": 18300.0
       },

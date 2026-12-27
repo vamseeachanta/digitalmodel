@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.data_systems.regional_metocean import (
     NOT_ESTABLISHED,
@@ -91,12 +92,44 @@ def test_stored_statistics_equal_a_recomputation(catalogue, wind):
     assert check_wind_resources(catalogue) == []
 
 
-def test_script_reads_fm13_reports_only():
+@pytest.fixture
+def script():
     spec = importlib.util.spec_from_file_location(
         "wind_isd_014033", ROOT / "scripts" / "data" / "wind_isd_014033_hourly.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    builder = mod.configured()
+    return mod
+
+
+def test_fm13_report_type_and_2017_transition(script, wind):
+    # NOAA ISD report type at bytes 42-46 and station 014033's 2017 file.
+    sources = yaml.safe_load((SERIES.parent / "sources.yml").read_text())["sources"]
+    for note in (script.__doc__, sources["isd_014033_ekofisk"]["note"]):
+        assert "FM-13 (SHIP)" in note
+        assert "25 May 2017" in note and "7 December 2017" in note
+    assert "FM-13 (SHIP)" in wind["averaging"]
+
+
+def test_waves_are_unassessed_in_the_wind_product(catalogue):
+    # UA1 in the first retained raw report carries 9 s and 3.5 m.
+    assert "wave statistics not extracted or validated" in catalogue.regions[REGION]["not_established"]
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_empty_build_preserves_existing_series(script, tmp_path, missing):
+    src = tmp_path / "input"
+    if not missing:
+        src.mkdir()
+        with gzip.open(src / "014033-99999-2016.gz", "wt") as raw:
+            raw.write(" " * 41 + "FM-15")
+    dest = tmp_path / "wind.csv.gz"
+    dest.write_bytes(SERIES.read_bytes())
+    assert script.main([src, dest]) != 0
+    assert dest.read_bytes() == SERIES.read_bytes()
+
+
+def test_script_reads_fm13_reports_only(script):
+    builder = script.configured()
 
     def line(when, report, wind, lat="+56540", lon="+003220"):
         text = "0051" + "014033" + "99999" + when + "4" + lat + lon + report + "+001099999V020" + wind
