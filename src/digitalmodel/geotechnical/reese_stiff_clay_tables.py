@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import non_negative, positive
 
 _LBF_N = 4.4482216152605
 PSF_KPA = _LBF_N / 0.3048 ** 2 / 1000.0   # 1 lbf/ft^2 in kPa
@@ -102,8 +102,8 @@ def table_average_su_kpa(layers: object, *, diameter_m: object) -> float:
     total = 0.0
     previous = 0.0
     for index, row in enumerate(rows):
-        top = float(row["top_m"])
-        bottom = float(row["bottom_m"])
+        top = non_negative(f"layers[{index}].top_m", row["top_m"])
+        bottom = positive(f"layers[{index}].bottom_m", row["bottom_m"])
         su = positive(f"layers[{index}].su_kpa", row["su_kpa"])
         if index == 0 and top != 0.0:
             raise ValueError(f"layers must start at 0 m (the mudline), got top_m {top!r}")
