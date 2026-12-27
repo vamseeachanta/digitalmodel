@@ -54,7 +54,7 @@ def test_wave_bending_moment_golden():
 
 # --- IACS UR S11 rule Cb floor ------------------------------------------------
 def test_rule_block_coefficient_floor():
-    # S11 2.2.1: Cb not to be taken less than 0.60 in the wave load formulae.
+    # S11.2.2.1 applies a 0.60 floor to the wave-load input.
     assert rule_block_coefficient(0.45) == 0.60
     assert rule_block_coefficient(0.82) == 0.82
     with pytest.raises(ValueError, match="positive"):
@@ -68,7 +68,7 @@ def test_wave_bending_moment_applies_cb_floor():
     assert floored.sagging_kn_m == pytest.approx(at_floor.sagging_kn_m)
 
 
-# --- IACS UR S11 bending distribution factor M (Fig. 1) -----------------------
+# --- IACS UR S11 bending distribution factor M (Fig. 2) -----------------------
 @pytest.mark.parametrize(
     "xi, m",
     [
@@ -90,7 +90,7 @@ def test_bending_distribution_factor_rejects_out_of_range():
         bending_distribution_factor(1.2)
 
 
-# --- IACS UR S11 wave shear force (Figs. 2-3) ---------------------------------
+# --- IACS UR S11 wave shear force (Figs. 3-4) ---------------------------------
 def test_shear_distribution_factors_at_rule_knots():
     cb = 0.8
     aft_hump = 1.59 * cb / (cb + 0.7)    # F1, 0.2L-0.3L
@@ -386,7 +386,7 @@ def test_worked_example_chain():
 
 
 # --- MCP worked case and refused inputs (issue 5060) --------------------------
-# IACS UR S11 (Rev. 7, 2010) 2.2.1, amidships. Hand check for L 200 m, B 32 m,
+# IACS UR S11 Rev.10 (Dec 2020) S11.2.2.1, amidships. Hand check for L 200 m, B 32 m,
 # Cb 0.80: C = 10.75 - ((300 - 200)/100)^1.5 = 9.75;
 # M_hog = 190 * 9.75 * 200^2 * 32 * 0.80 * 1e-3 = 1,896,960 kN*m;
 # M_sag = -110 * 9.75 * 200^2 * 32 * (0.80 + 0.7) * 1e-3 = -2,059,200 kN*m.

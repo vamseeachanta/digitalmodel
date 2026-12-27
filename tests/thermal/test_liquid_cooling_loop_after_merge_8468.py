@@ -48,7 +48,7 @@ TWO_BRANCH = dict(coolant="water", supply_temp_c=30.0, target_dt_c=10.0,
 def test_unestablished_split_at_the_pump_flow_gives_no_pump_point():
     # The bisected pump flow is 3.105214756 L/min. The CDU takes 1 x (3.105214756 / 3)^2
     # = 1.071373187 kPa, leaving 0.028626813 kPa; the 10 m branch then needs 0.041641152 kPa
-    # (Colebrook, Re above 2300) and the 20 m branch 0.028626813 kPa (laminar): no equal drop.
+    # (Colebrook, at Re 2300) and the 20 m branch 0.028626813 kPa (laminar): no equal drop.
     r = liquid_cooling_loop_screen(it_load_kw=2.0, **TWO_BRANCH)
     assert r["pump"] is None
     assert any(f.startswith("parallel split has no equal-drop solution at the pump flow 3.105 L/min")

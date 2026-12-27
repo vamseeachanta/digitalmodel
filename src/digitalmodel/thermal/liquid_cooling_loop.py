@@ -55,10 +55,10 @@ Method
   parallel split at the pump flow is checked as at the design flow; when it
   has no equal-drop solution, the system pressure there is not established
   and neither is the pump point (pump None, flagged).
-* Junction temperature T_j = T_return + R P: the cold-plate resistance R
-  (junction to local coolant) at the highest coolant temperature in the loop,
-  so a chip at the branch outlet is covered. Spreading and flow dependence of R
-  are inside the caller's R.
+* For a single branch, T_j = T_return + R P uses the outlet coolant temperature
+  and the caller's cold-plate resistance, including spreading and flow effects.
+  For parallel branches the mixed return does not establish the hottest outlet.
+  Junction temperature and headroom require individual branch heat loads.
 * ASHRAE TC9.9 liquid-cooling classes W17, W27, W32, W40, W45 and W+ (above
   45 degC), cited by class name: the class number is the upper facility water
   supply temperature in degC. The class is taken for ``facility_supply_temp_c``
@@ -313,7 +313,12 @@ def _split(total_q: float, branches, rho: float, mu: float) -> tuple[list[float]
     dp = _bisect(lambda p: math.fsum(flow_at(p)), total_q, 0.0, dp_hi)
     flows = flow_at(dp)
     scale = total_q / math.fsum(flows)  # close the last rounding so the flows sum to the total
-    return [q * scale for q in flows], dp
+    flows = [q * scale for q in flows]
+    # At Re 2300 the final flows can all land on the other side of the jump.
+    drops = [_branch_dp(q, b, rho, mu) for q, b in zip(flows, branches)]
+    if min(drops) == max(drops):
+        dp = drops[0]
+    return flows, dp
 
 
 def _split_residual(flows: list[float], dp: float, branches, rho: float, mu: float) -> tuple[float, bool]:
@@ -569,7 +574,10 @@ def liquid_cooling_loop_screen(
                                        "curve at the Re 2300 laminar/turbulent friction jump)")
 
     t_j = headroom = None
-    if r_cp is not None and p_chip is not None:
+    if len(branches) > 1 and r_cp is not None and p_chip is not None:
+        flags.append("mixed return temperature cannot establish parallel branch junction headroom")
+        not_established.append("junction temperature and headroom (missing branch heat loads)")
+    elif r_cp is not None and p_chip is not None:
         t_j = t_ret + r_cp * p_chip
         if t_lim is not None:
             headroom = t_lim - t_j
