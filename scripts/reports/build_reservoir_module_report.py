@@ -34,6 +34,12 @@ CHANGES = [{
         "makes OOIP low by 4.7e-5, not high by 2.7e-5 (F4). No computed value "
         "changes."
     ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": (
+        "Allow for midpoint rounding at the inclusive pay thickness limit. "
+        "Fit thickness trends only with at least two distinct finite coordinates."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + [
     "scripts/reports/build_reservoir_module_report.py",

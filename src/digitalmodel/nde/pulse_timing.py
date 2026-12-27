@@ -6,13 +6,16 @@ from collections.abc import Sequence
 from math import isfinite
 from numbers import Real
 
+import numpy as np
+
 
 def _finite_floats(values: Sequence[float]) -> list[float]:
     """Return the samples as floats; refuse booleans, non-real and overflow."""
     out = []
     for value in values:
         # bool is an int subclass; a truth value is not a time or a pressure.
-        if isinstance(value, bool) or not isinstance(value, Real):
+        # A NumPy duration can cast to counts in its native unit.
+        if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
             raise TypeError(
                 f"timestamps and pressure must be real numbers, got {value!r}"
             )

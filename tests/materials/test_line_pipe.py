@@ -15,7 +15,16 @@ from digitalmodel.materials import (
     od_for_nps,
     wt_for_schedule,
 )
-from digitalmodel.materials.grades import MaterialGrade
+from digitalmodel.materials.grades import MaterialGrade, get
+
+
+def test_a25_diameter_limit():
+    # The A25/L175 registry entry limits OD to 141.3 mm. NPS 10 is 273.05 mm.
+    with pytest.raises(ValueError, match="A25"):
+        line_pipe("A25", nps=10, schedule="STD")
+    with pytest.raises(ValueError, match="A25"):
+        LinePipe(10.75, 0.365, get("L175"))
+    assert line_pipe("A25", od_in=141.3 / 25.4, wt_in=0.258).od_mm == pytest.approx(141.3)
 
 
 # --- ASME B36.10M outside diameters -------------------------------------------

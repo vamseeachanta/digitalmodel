@@ -10,6 +10,7 @@ Travel-time basis: OpenStax, College Physics 2e (2022), section 2.3, equation 2.
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,20 @@ def test_manifest_binds_artifacts_and_sources():
         assert hashlib.sha256((REPORT / name).read_bytes()).hexdigest() == digest, name
     for path, digest in manifest["sources"].items():
         assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
+
+
+def test_half_interval_bound_is_specific_to_gaussian_fixture():
+    from digitalmodel.nde.pulse_timing import pulse_peak_time
+
+    # A symmetric pulse with side lobes has |p(6)| > |p(4)| despite a 4.6 us peak.
+    times = range(0, 11, 2)
+    u2 = [(t - 4.6) ** 2 for t in times]
+    peak = pulse_peak_time([t * 1e-6 for t in times], [(1 - 2 * x) * math.exp(-x) for x in u2])
+    assert peak == pytest.approx(6e-6)
+    assert peak - 4.6e-6 > 1e-6
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "For the Gaussian fixture" in page
+    assert "For a pulse with one symmetric maximum" not in page
 
 
 def test_report_has_ten_sections_and_revision_table():

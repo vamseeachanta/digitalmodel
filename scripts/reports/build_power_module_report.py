@@ -199,6 +199,13 @@ CHANGES = [{
         "below the dispatcher's 305 mm floor. The IEEE 1584-2018 VCB path is not "
         "evaluated. No code change and no published value change."
     ),
+}, {
+    "revision": "P", "date": "2026-12-27",
+    "change": (
+        "Subtract unsigned readings as floats and validate each AVR before load sharing. "
+        "Scale the relative power tolerance to the load left after saturated units. "
+        "At 10.3 kW with 10 kW saturated the second unit carries 0.300 kW."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/microgrid/droop_control.py",
@@ -685,7 +692,7 @@ nav a {{ margin-right: 1em; }}
 <tr><td>AVR: rating; droop; nominal voltage; voltage</td><td>600; 4; 480; 470.4</td><td>kVAR; %; V; V</td><td>[H]</td></tr>
 <tr><td>Target split for two 1000 kW machines</td><td>0.6; 0.4</td><td>-</td><td>[H]</td></tr>
 <tr><td>Average droop of recommendations</td><td>5</td><td>%</td><td>[S] module choice, a normalization choice with no design criterion established</td></tr>
-<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] upper bound, also limited to 0.1 % of the load within capacity</td></tr>
+<tr><td>Solver power tolerance</td><td>0.01</td><td>kW</td><td>[S] upper bound, also limited to 0.1 % of demand remaining after saturated units</td></tr>
 <tr><td>Load flow: slack voltage; line r; line x; charging; tap</td><td>1 at 0 rad; 0; 0.1; 0; 1</td><td>pu</td><td>[H] revision C</td></tr>
 <tr><td>Load flow: PQ load at unity power factor</td><td>1, 2, 3, 4, 4.9, 5.5</td><td>pu on 100 MVA</td><td>[H] revision C</td></tr>
 <tr><td>Load flow: mismatch tolerance; iteration cap</td><td>1e-6; 50</td><td>pu; -</td><td>[S] module defaults</td></tr>

@@ -76,7 +76,9 @@ def pay_zones(depth, flag, min_thickness: float = 0.0) -> list[dict]:
             start = i
         elif not on and start is not None:
             top, base = edges[start], edges[i]
-            if base - top >= min_thickness and base > top:
+            # Each midpoint can round by half a unit in its last place.
+            tolerance = np.spacing(max(abs(top), abs(base)))
+            if base - top >= min_thickness - tolerance and base > top:
                 zones.append({"top": float(top), "base": float(base),
                               "thickness": float(base - top)})
             start = None

@@ -27,6 +27,8 @@ def grounded_horizontal_tension(distance: float, rise: float, length: float,
         suspended = math.sqrt(rise**2 + 2*a*rise)
         return suspended-a*math.acosh(1+rise/a)-(length-distance)
     root: float = brentq(residual, 1e-6, 1e7)
+    if math.sqrt(rise**2 + 2*root*rise) > length:
+        raise ValueError("Chain has lifted off the seabed. Use a fully suspended solver.")
     return weight * root
 
 

@@ -205,6 +205,9 @@ class LinePipe:
         if self.wt_in >= self.od_in / 2.0:
             raise ValueError(
                 f"wt_in ({self.wt_in}) must be < od_in/2 ({self.od_in / 2.0})")
+        # Diameter limit from the A25/L175 entry in the grade registry.
+        if isinstance(self.grade, MaterialGrade) and self.grade.name == "A25" and self.od_mm > 141.3:
+            raise ValueError("A25 requires od_mm <= 141.3")
 
     # --- geometry -------------------------------------------------------
     @property

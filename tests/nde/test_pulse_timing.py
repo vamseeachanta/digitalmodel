@@ -13,9 +13,17 @@ floating-point tolerance, not an inspection acceptance criterion.
 import math
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 
 from digitalmodel.nde.pulse_timing import pulse_peak_time
+
+
+def test_nanosecond_durations_are_not_seconds():
+    times = np.array([0, 50, 100], dtype="timedelta64[ns]")
+    with pytest.raises(TypeError):
+        pulse_peak_time(times, [0, -1, 0])
+    assert pulse_peak_time(times / np.timedelta64(1, "s"), [0, -1, 0]) == pytest.approx(50e-9)
 
 
 @pytest.mark.parametrize("polarity", [1.0, -1.0])

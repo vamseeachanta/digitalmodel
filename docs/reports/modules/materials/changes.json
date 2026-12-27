@@ -8,5 +8,10 @@
     "change": "For 3.000 mm ≤ t ≤ 16.000 mm the EN 10025-2 tensile minima are 410 MPa for S275 and 470 MPa for S355 (#5999). S420 is counted separately because its product standard is unresolved.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Apply the A25 outside diameter limit of 141.300 mm from the grade registry to catalog and explicit dimensions. The sweep covers catalog entries only.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]

@@ -31,6 +31,12 @@ CHANGES = [{
         "410 MPa for S275 and 470 MPa for S355 (#5999). S420 is counted "
         "separately because its product standard is unresolved."
     ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": (
+        "Apply the A25 outside diameter limit of 141.300 mm from the grade registry "
+        "to catalog and explicit dimensions. The sweep covers catalog entries only."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "grades.py", "line_pipe.py")
@@ -281,7 +287,7 @@ README = """# Materials module report
 
 The [module report](index.html) reviews `src/digitalmodel/materials` (the
 grade matrix and the API 5L line-pipe catalog), works X52 NPS 10 STD by hand
-and sweeps every NPS 10 schedule. It records three fixed defects (boolean
+and sweeps the NPS 10 schedules listed in the catalog. It records three fixed defects (boolean
 sizes accepted; non-API grades labelled API 5L line pipe; a docstring weight
 coefficient) and five open findings. It stores strengths and geometry only,
 not code capacity.

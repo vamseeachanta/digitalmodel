@@ -25,6 +25,38 @@ def _builder():
     return module
 
 
+def test_grounded_solver_refuses_lift_off():
+    from digitalmodel.marine_ops.fowt_quasi_static.mooring import grounded_horizontal_tension
+
+    # Irvine: at lift-off s = L. The anchor tangent is horizontal.
+    a = (850**2 - 186**2) / (2 * 186)
+    limit = a * math.acosh(1 + 186 / a)
+    assert limit == pytest.approx(822.601, abs=0.001)
+    assert grounded_horizontal_tension(limit, 186, 850, 5846) == pytest.approx(5846 * a)
+    with pytest.raises(ValueError, match="fully suspended"):
+        grounded_horizontal_tension(825, 186, 850, 5846)
+
+
+def test_integer_force_rao_preserves_spectral_energy():
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+
+    omega = np.linspace(0.5, 1, 20001)
+    force = np.full(omega.shape, 70000, dtype=np.int32)
+    stats = wave_statistics(omega, force, np.full_like(omega, 2), 10800)
+    # Unit area under the spectrum, m2/m0 = (1 - 0.5**3) / (3 * 0.5).
+    cycles = 10800 * math.sqrt(7 / 12) / (2 * math.pi)
+    assert stats["rms"] == pytest.approx(70000)
+    assert stats["maximum"] == pytest.approx(70000 * math.sqrt(2 * math.log(cycles)))
+
+
+def test_fixed_draft_reaction_opposes_vertical_resultant(record):
+    # Table 5 uses upward positive. Equilibrium requires the opposite reaction.
+    assert record["hydrostatics"]["vertical_imbalance_n"] == pytest.approx(-1.72245e6)
+    summary = _builder().build(record).split('id="section-2"')[0]
+    assert "downward resultant" in summary and "upward reaction" in summary
+    assert 'data-scale="-1e-06">1.72245</span> MN' in summary
+
+
 def test_grounded_catenary_against_hand_closed_form():
     # Irvine (1981): s = sqrt(z^2 + 2az), x_s = a*acosh(1 + z/a), L - X = s - x_s.
     # a = 1000 m, z = 186 m, L = 850 m: s = sqrt(406596) = 637.6488 m,

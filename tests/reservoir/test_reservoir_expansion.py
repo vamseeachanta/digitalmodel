@@ -62,6 +62,14 @@ def test_pay_zones_intervals():
     assert len(co.pay_zones(D, flag, min_thickness=1.5)) == 1
 
 
+def test_inclusive_minimum_at_depth_precision():
+    # The middle sample runs from 1000.15 to 1000.25 m.
+    args = ([1000.1, 1000.2, 1000.3], [0, 1, 0])
+    zone, = co.pay_zones(*args, min_thickness=0.1)
+    assert zone["thickness"] == pytest.approx(0.1)
+    assert co.pay_zones(*args, min_thickness=0.100001) == []
+
+
 def test_pay_zone_at_edge_uses_log_bounds():
     flag = np.array([1, 1] + [0] * 8, bool)
     z = co.pay_zones(D, flag)
@@ -117,6 +125,14 @@ def test_flatten_on_datum():
     assert f.loc["W1", "A"] == -50.0 and f.loc["W2", "C"] == 80.0
     with pytest.raises(ValueError):
         wc.flatten_on_datum(wc.tops_table(TOPS), "Q")
+
+
+@pytest.mark.parametrize("x", [0, 1000, np.inf])
+def test_trend_requires_distinct_finite_coordinates(x):
+    # With no coordinate spread the least-squares slope is undefined.
+    table = wc.tops_table(TOPS)
+    with pytest.raises(ValueError, match="coordinate"):
+        wc.thickness_trend(table, {"W1": x, "W2": x}, "A", "B")
 
 
 def test_thickness_trend():

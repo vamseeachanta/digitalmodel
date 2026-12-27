@@ -58,7 +58,12 @@ def test_worked_example_matches_hand_arithmetic(results):
 
 
 def test_wall_sweep_rows_follow_the_closed_form(results):
+    from digitalmodel.materials import available_schedules
+
+    readme = (REPORT / "README.md").read_text(encoding="utf-8")
+    assert "NPS 10 schedules listed in the catalog" in readme
     rows = results["wall_sweep"]
+    assert {r["schedule"] for r in rows} == set(available_schedules(10))
     assert {r["schedule"] for r in rows} == {
         "SCH 20", "SCH 30", "SCH 40", "STD", "SCH 60", "XS", "SCH 80",
         "SCH 100", "SCH 120", "SCH 140", "XXS", "SCH 160"}

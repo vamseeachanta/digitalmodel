@@ -162,7 +162,7 @@ def power_at_frequency(governor: GovernorDroop, frequency_hz: float) -> float:
     if governor.droop_percent == 0:
         return 0.0
     f_nom = governor.nominal_freq_hz
-    drop_pct = max(0.0, _no_load_freq(governor) - frequency_hz) / f_nom * 100.0
+    drop_pct = max(0.0, float(_no_load_freq(governor)) - float(frequency_hz)) / f_nom * 100.0
     return governor.rated_power_kw * min(1.0, drop_pct / governor.droop_percent)
 
 
@@ -191,8 +191,8 @@ def reactive_at_voltage(avr: AVRDroop, voltage_v: float) -> float:
         raise ValueError("voltage_v must be finite and >= 0")
     if avr.droop_percent == 0:
         return 0.0
-    v_nom = avr.nominal_voltage_v
-    drop_pct = max(0.0, v_nom - voltage_v) / v_nom * 100.0
+    v_nom = float(avr.nominal_voltage_v)
+    drop_pct = max(0.0, v_nom - float(voltage_v)) / v_nom * 100.0
     return avr.rated_reactive_kvar * min(1.0, drop_pct / avr.droop_percent)
 
 
@@ -264,6 +264,7 @@ def _check_generators(generators: list[Generator]) -> None:
         if not isinstance(g.is_isochronous, bool):
             raise ValueError("is_isochronous must be a boolean")
         _check_governor(g.governor)
+        _check_avr(g.avr)
         if g.governor.nominal_freq_hz != generators[0].governor.nominal_freq_hz:
             raise ValueError("generators must share nominal_freq_hz")
         if g.is_isochronous and g.governor.no_load_freq_hz is not None:
@@ -394,11 +395,13 @@ def _solve_droop_only(
     f_nl_low = min(_no_load_freq(g.governor) for g in generators)
     f_low = max(0.0, f_nl_low - nominal_freq_hz * max_droop_pct / 100.0 - 0.1)
     f_high = max(_no_load_freq(g.governor) for g in generators)
-    # An absolute tolerance alone can exceed the entire load on small systems.
-    tolerance = min(0.01, effective_load * 0.001)
     for _ in range(200):
         freq = f_high if effective_load == 0 else f_low + (f_high - f_low) / 2.0
-        total_gen = sum(power_at_frequency(g.governor, freq) for g in generators)
+        powers = [power_at_frequency(g.governor, freq) for g in generators]
+        total_gen = sum(powers)
+        # Only unsaturated units can adjust to meet the remaining demand.
+        saturated = sum(p for p, g in zip(powers, generators) if p == g.governor.rated_power_kw)
+        tolerance = min(0.01, max(0.0, effective_load - saturated) * 0.001)
         if abs(total_gen - effective_load) <= tolerance:
             break
         if total_gen < effective_load:
@@ -409,8 +412,7 @@ def _solve_droop_only(
         raise ValueError("load sharing did not converge within the power tolerance")
 
     outputs = []
-    for gen in generators:
-        p = power_at_frequency(gen.governor, freq)
+    for gen, p in zip(generators, powers):
         pct = p / gen.governor.rated_power_kw * 100.0
         outputs.append(
             {"gen_id": gen.gen_id, "power_kw": p, "pct_rated": pct}
