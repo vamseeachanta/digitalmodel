@@ -90,6 +90,7 @@
         "record_start": {"$ref": "#/$defs/utc_date_time"},
         "record_end": {"$ref": "#/$defs/utc_date_time"},
         "record_hours": {"type": "integer", "minimum": 1},
+        "sample_hours": {"type": "integer", "minimum": 1},
         "averaging": {"type": "string", "minLength": 1},
         "bin_size_m": {"type": "number", "exclusiveMinimum": 0},
         "min_coverage": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},

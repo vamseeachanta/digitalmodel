@@ -12,6 +12,7 @@ from digitalmodel.data_systems.regional_metocean import (
     RegionalMetoceanError,
     current_profile_cases,
     load_regional_metocean,
+    summarise_daily_current_file,
 )
 
 REGION = "nw_australia_pilbara_pil200"
@@ -177,3 +178,83 @@ def test_cases_refuse_missing_or_wrong_type_inputs(catalogue, kwargs):
     region_id = args.pop("region_id")
     with pytest.raises(RegionalMetoceanError):
         current_profile_cases(region_id, **args)
+
+
+# --- Round 2: daily means count 24 h each, so a contiguous daily record fits its span ---
+
+DAILY_REGION = "west_africa_pirata_6s8e"
+DAILY_PROFILE = "6s8e-10m-2006-2017-daily"
+
+
+def _load_daily_mutated(tmp_path, change):
+    folder = tmp_path / "rm"
+    shutil.copytree(DATA_DIR, folder)
+    data = json.loads((folder / "data.json").read_text(encoding="utf-8"))
+    (region,) = [r for r in data["regions"] if r["id"] == DAILY_REGION]
+    (profile,) = [p for p in region["current_profiles"] if p["id"] == DAILY_PROFILE]
+    change(profile)
+    (folder / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    return load_regional_metocean(folder)
+
+
+def _contiguous_days(days):
+    # Daily means stamped 12:00Z from 2006-06-28: N days span (N - 1) * 24 h between
+    # the first and last stamps and cover N * 24 h (00:00Z of day 1 to 24:00Z of day N).
+    def change(profile):
+        start = dt.datetime(2006, 6, 28, 12, tzinfo=dt.timezone.utc)
+        end = start + dt.timedelta(days=days - 1)
+        profile["record_start"] = start.strftime("%Y-%m-%dT%H:%M:%SZ")
+        profile["record_end"] = end.strftime("%Y-%m-%dT%H:%M:%SZ")
+        profile["record_hours"] = days * 24
+    return change
+
+
+@pytest.mark.parametrize("days", [2, 7, 14, 30])
+def test_loader_accepts_a_contiguous_daily_record(tmp_path, days):
+    catalogue = _load_daily_mutated(tmp_path, _contiguous_days(days))
+    (profile,) = [p for p in catalogue.regions[DAILY_REGION]["current_profiles"]
+                  if p["id"] == DAILY_PROFILE]
+    assert profile["sample_hours"] == 24
+    assert profile["record_hours"] == days * 24
+
+
+def test_first_30_daily_means_are_contiguous_and_give_720_hours(tmp_path):
+    # The first 30 days of the held CSV at 10 m (2006-06-28 to 2006-07-27) are all valid.
+    source = DATA_DIR / "pirata_6s8e_daily_currents.csv"
+    lines = source.read_text(encoding="utf-8").splitlines(keepends=True)
+    head = [ln for ln in lines[2:] if ln.split(",")[3] < "2006-07-28"]
+    clipped = tmp_path / "first30.csv"
+    clipped.write_text("".join(lines[:2] + head), encoding="utf-8")
+    bins, days = summarise_daily_current_file(clipped, depth_m=10.0)
+    assert days == 30
+    assert bins[0]["p90_m_s"] == pytest.approx(0.260, abs=5e-4)
+    _load_daily_mutated(tmp_path, _contiguous_days(days))  # 720 h fits the 30-day span
+
+
+def test_loader_refuses_one_day_more_than_a_daily_span_holds(tmp_path):
+    def change(profile):
+        _contiguous_days(30)(profile)
+        profile["record_hours"] = 31 * 24
+    with pytest.raises(RegionalMetoceanError, match="record_hours"):
+        _load_daily_mutated(tmp_path, change)
+
+
+def test_loader_refuses_record_hours_not_a_whole_number_of_samples(tmp_path):
+    def change(profile):
+        _contiguous_days(30)(profile)
+        profile["record_hours"] = 30 * 24 - 1
+    with pytest.raises(RegionalMetoceanError, match="sample_hours"):
+        _load_daily_mutated(tmp_path, change)
+
+
+@pytest.mark.parametrize("value", [0, -24, 24.5, True, None, "24", float("nan")])
+def test_loader_refuses_a_malformed_sample_interval(tmp_path, value):
+    def change(profile):
+        profile["sample_hours"] = value
+    with pytest.raises(RegionalMetoceanError):
+        _load_daily_mutated(tmp_path, change)
+
+
+def test_hourly_profile_keeps_the_hourly_limit(catalogue):
+    profile = [p for p in catalogue.regions[REGION]["current_profiles"] if p["id"] == PROFILE][0]
+    assert profile.get("sample_hours", 1) == 1

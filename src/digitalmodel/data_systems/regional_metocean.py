@@ -339,7 +339,10 @@ def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
     Domain: ``profile`` is a schema-valid ``current_profile`` mapping.
     ``record_start`` and ``record_end`` are ISO 8601 UTC date-times
     (``YYYY-MM-DDThh:mm:ssZ``) with the end after the start, and
-    ``record_hours`` is at most the whole hours from start to end plus one.
+    ``sample_hours`` (optional, default 1) is a positive integer: the hours
+    each stored sample represents (1 for hourly means, 24 for daily means
+    stamped 12:00Z). ``record_hours`` is a whole number of ``sample_hours``
+    and at most the whole hours from start to end plus one ``sample_hours``.
     ``site_water_depth_m`` and every ``site_depths_at_deployment_m`` entry are
     finite positive reals (``validate.positive``); when the deployment depths
     are listed, the site depth lies within their range and a
@@ -351,11 +354,19 @@ def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
         raise RegionalMetoceanError(
             f"{rid}: record_end {profile['record_end']} must be after record_start "
             f"{profile['record_start']}")
-    span_hours = int((end - start).total_seconds() // 3600) + 1
+    sample_hours = profile.get("sample_hours", 1)
+    _data_positive(rid, "sample_hours", sample_hours)
+    if profile["record_hours"] % sample_hours:
+        raise RegionalMetoceanError(
+            f"{rid}: record_hours {profile['record_hours']} is not a whole number of "
+            f"sample_hours {sample_hours}")
+    # Each sample is stamped at the middle of the sample_hours it represents, so the
+    # record covers the whole hours from the first to the last stamp plus one sample.
+    span_hours = int((end - start).total_seconds() // 3600) + sample_hours
     if profile["record_hours"] > span_hours:
         raise RegionalMetoceanError(
             f"{rid}: record_hours {profile['record_hours']} exceeds the {span_hours} hours "
-            "from record_start to record_end")
+            f"from record_start to record_end ({sample_hours} h per sample)")
     site_depth = profile["site_water_depth_m"]
     _data_positive(rid, "site_water_depth_m", site_depth)
     deployed = profile.get("site_depths_at_deployment_m")
