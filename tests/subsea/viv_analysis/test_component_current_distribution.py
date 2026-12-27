@@ -309,3 +309,52 @@ def test_wave_tied_heights(wave_case):
     frame, settings = wave_case.plotted[0]
     assert settings["y"] == ["exceedance"]
     assert frame["exceedance"].tolist() == pytest.approx([.4, .4, 1])
+
+
+@pytest.mark.parametrize("hs, probability", [
+    ([1, 2], [.8, .6]),                       # total 1.4
+    ([1, 2], [1.1, -.1]),                     # outside [0, 1]
+    ([1, float("nan"), 2], [.2, .6, .2]),     # missing height
+    ([1, 2], [.5, float("inf")]),
+    ([1, 2], [True, False]),                  # booleans
+    ([1, 2], ["0.5", "0.5"]),                 # text
+    ([1, 2], [.5 + 0j, .5]),                  # complex
+    ([1, -2], [.5, .5]),                      # negative height
+    ([pd.Timedelta(1), pd.Timedelta(2)], [.5, .5]),
+])
+def test_wave_invalid_data_writes_nothing(wave_case, hs, probability):
+    """Review r3 #2: no wave CSV or plot from invalid heights or probabilities."""
+    wave_case.component.wave_data = [pd.DataFrame({"Hs": hs, "probability": probability})]
+    with pytest.raises(ValueError):
+        wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+    assert not wave_case.plotted and not wave_case.saved
+
+
+@pytest.mark.parametrize("column", ["Hs", "probability"])
+def test_wave_missing_column_refused(wave_case, column):
+    wave_case.component.wave_data[0] = wave_case.component.wave_data[0].drop(columns=column)
+    with pytest.raises(ValueError, match=column):
+        wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+
+
+def test_wave_invalid_second_dataset_preserves_first(wave_case):
+    wave_case.component.cfg.wave_data["from_xlsx"].append({"label": "second"})
+    wave_case.component.wave_data.append(pd.DataFrame({"Hs": [1, 2], "probability": [.8, .6]}))
+    with pytest.raises(ValueError, match="Wave data 1"):
+        wave_case.component.plot_wave_exceedance()
+    assert not list(wave_case.output.glob("*.csv"))
+
+
+def test_wave_numpy_integer_heights(wave_case):
+    import numpy as np
+
+    wave_case.component.wave_data = [pd.DataFrame({
+        "Hs": np.array([1, 2, 2], dtype=np.int32),
+        "probability": np.array([.6, .1, .3], dtype=np.float64),
+    })]
+    wave_case.component.plot_wave_exceedance()
+    frame, _ = wave_case.plotted[0]
+    assert frame["exceedance"].tolist() == pytest.approx([.4, .4, 1])
+    assert frame["exceedance"].max() <= 1

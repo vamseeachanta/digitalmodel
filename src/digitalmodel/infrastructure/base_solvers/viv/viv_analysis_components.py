@@ -311,22 +311,57 @@ class VIVAnalysisComponents():
                 viz.save_and_close()
 
     def plot_wave_exceedance(self):
+        """Plot and export the inclusive exceedance probability P(Hs >= h).
+
+        Accepted input per wave dataset: an ``Hs`` column of real, finite,
+        non-negative heights and a ``probability`` column of real, finite
+        probabilities in [0, 1] whose total is at most one. A dataset whose
+        probabilities are all or partly missing is skipped, as before.
+        Missing heights, missing columns, booleans, time values, complex
+        values and text are refused. Every dataset is checked before any
+        CSV or plot is written.
+        """
+        import math
+
+        import numpy as np
+
+        from digitalmodel.common.validate import non_negative_values
         from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
 
         base = self.cfg["Analysis"]["result_folder"] + self.cfg["Analysis"]["file_name"] + "_wave_"
+        curves = []
+        for index, dataset in enumerate(self.cfg.wave_data["from_xlsx"]):
+            df = self.wave_data[index]
+            missing = {"Hs", "probability"}.difference(df.columns)
+            if missing:
+                raise ValueError(f"Wave data {index} lacks column(s) {sorted(missing)}")
+            if df.probability.isnull().any():
+                continue
+            heights = non_negative_values(f"Wave data {index} Hs", df.Hs.to_numpy())
+            probabilities = non_negative_values(
+                f"Wave data {index} probability", df.probability.to_numpy()
+            )
+            if (probabilities > 1).any() or math.fsum(probabilities) > 1:
+                raise ValueError(
+                    f"Wave data {index} probabilities must lie in [0, 1] and total at most one"
+                )
+            # Sum each threshold exactly, including all probability tied at h.
+            exceedance = {
+                h: math.fsum(probabilities[heights >= h]) for h in np.unique(heights)
+            }
+            df = df.assign(Hs=heights, probability=probabilities)
+            df = df.sort_values("Hs", ascending=False)
+            df["exceedance"] = df.Hs.map(exceedance)
+            curves.append((index, dataset["label"], df))
+
+        for index, _, df in curves:
+            df.to_csv(f"{base}exceedance_{index}.csv")
         for plot in self.cfg.wave_data["plot"]["exceedance"]:
             viz = Visualization()
             settings = dict(plot, y=["exceedance"], ylabel="Exceedance probability P(Hs >= h)",
                             file_name=base + plot["file_suffix"] + ".png")
-            for index, dataset in enumerate(self.cfg.wave_data["from_xlsx"]):
-                df = self.wave_data[index]
-                if df.probability.isnull().any():
-                    continue
-                df = df.sort_values("Hs", ascending=False)
-                cumulative = df.groupby("Hs").probability.sum().sort_index(ascending=False).cumsum()
-                df["exceedance"] = df.Hs.map(cumulative)
-                df.to_csv(f"{base}exceedance_{index}.csv")
-                viz.from_df_columns(df, dict(settings, label=[dataset["label"]]))
+            for _, label, df in curves:
+                viz.from_df_columns(df, dict(settings, label=[label]))
             viz.add_title_and_axis_labels()
             viz.add_legend()
             viz.save_and_close()
