@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "layout": {
+    "citation_id": "task49",
+    "voltage_kv": 66,
+    "water_depth_m": 300,
+    "seawater_density_kg_m3": 1025,
+    "span_m": 300,
+    "length_m": 486,
+    "bend_stiffener": {
+      "material": "polyurethane",
+      "length_m": 4,
+      "base_diameter_m": 0.7,
+      "tip_diameter_m": 0.38
+    },
+    "buoyancy": {
+      "midpoint_from_a_m": 339.5,
+      "count": 2,
+      "spacing_m": 64.5,
+      "module_length_m": 64.5,
+      "module_diameter_m": 0.39,
+      "module_volume_m3": 5.99
+    }
+  },
+  "records": [
+    {
+      "id": "dyn_cab_300",
+      "citation_ids": [
+        "task49",
+        "fad"
+      ],
+      "conductor_mm2": 300,
+      "volume_diameter_m": 0.1606615242270663,
+      "mass_in_air_kg_m": 36.66419531336287,
+      "submerged_weight_n_m": 155.82772548702889,
+      "axial_stiffness_n": 469622033.24936056,
+      "bending_stiffness_n_m2": 19916.10897643939,
+      "minimum_bend_radius_m": 2.4099228634059946
+    },
+    {
+      "id": "dyn_cab_630",
+      "citation_ids": [
+        "task49",
+        "fad"
+      ],
+      "conductor_mm2": 630,
+      "volume_diameter_m": 0.1839994023880668,
+      "mass_in_air_kg_m": 55.76032503534361,
+      "submerged_weight_n_m": 279.6370013719994,
+      "axial_stiffness_n": 658013418.058403,
+      "bending_stiffness_n_m2": 42465.860390790636,
+      "minimum_bend_radius_m": 2.759991035821002
+    },
+    {
+      "id": "dyn_cab_1000",
+      "citation_ids": [
+        "task49",
+        "fad"
+      ],
+      "conductor_mm2": 1000,
+      "volume_diameter_m": 0.20356832980505138,
+      "mass_in_air_kg_m": 75.7440231734922,
+      "submerged_weight_n_m": 415.78113966445324,
+      "axial_stiffness_n": 854377279.9884987,
+      "bending_stiffness_n_m2": 68729.18743088475,
+      "minimum_bend_radius_m": 3.0535249470757706
+    }
+  ]
+}

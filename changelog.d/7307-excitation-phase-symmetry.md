@@ -1,0 +1,1 @@
+- The wave-excitation phases at all 37 WAMIT headings of the OC3 spar, ITI barge and MIT/NREL TLP are checked against symmetry: x-z mirror for the barge and TLP (phases 1, 3, 5 equal; 2, 4, 6 differ by 180 deg) and axisymmetry for the spar; largest deviation 0.00064 deg against a 0.002 deg print tolerance (#7307).

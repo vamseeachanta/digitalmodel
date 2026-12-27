@@ -1,0 +1,1 @@
+- An invented, labelled example platform (`asset_integrity/data/air_gap_example_platform.yml`) runs through the air-gap history, the end-of-life wave-in-deck screen and the remediation options via `asset_integrity.air_gap_example.screen_example_platform` (first sampled breach 2015, required lift 2.2 m, 2296.0 kN at 2030; all values invented) (#3443).

@@ -87,3 +87,26 @@ def test_without_sea_states_the_cases_are_unchanged():
 def test_bad_sea_states_are_refused(overrides, match):
     with pytest.raises(ValueError, match=match):
         _matrix(**overrides)
+
+
+def test_missing_wave_velocity_cannot_pass_a_30_m_span():
+    case = _matrix()[20]
+    result = evaluate_case(case)
+    assert result["allowable_span_m"] == pytest.approx(21.705915)
+    assert result["span_within_screen"] is False
+    case["environment"]["wave_velocity_ms"] = None
+    with pytest.raises(ValueError, match="wave_velocity_ms"):
+        evaluate_case(case)
+
+
+def test_distinct_periods_cannot_share_a_model_name():
+    with pytest.raises(ValueError, match="case_id"):
+        _matrix(pipes=PIPES[1:], span_lengths_m=[30], gaps_m=[0.5],
+                sea_states=[{"hs_m": 4, "tp_s": tp} for tp in (10.12341, 10.12344)])
+
+
+def test_wave_dominated_result_identifies_modified_screen():
+    result = evaluate_case(_matrix()[20])
+    assert result["wave_velocity_ms"] == pytest.approx(0.44893012)
+    assert "modified" in result["method"] and "Uc + Uw" in result["method"]
+    assert "2.3.3 assumed" in result["method"]

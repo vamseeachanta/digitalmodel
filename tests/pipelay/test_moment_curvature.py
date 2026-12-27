@@ -192,3 +192,13 @@ class TestSpringback:
         assert all(
             b["moment_ratio"] > a["moment_ratio"] for a, b in zip(rows, rows[1:])
         )
+
+
+@pytest.mark.parametrize("bad", ["10", [True], ["10"]])
+def test_numeric_curvature_ratios_only(bad):
+    section = TubeSection(.30, .02, 200e9, 400e6)
+    with pytest.raises(TypeError):
+        moment_curvature_table(section, bad)
+    row, = moment_curvature_table(section, [10])
+    assert row["curvature_1_per_m"] == pytest.approx(10 * .002 / .15)
+    assert row["moment_nm"] == pytest.approx(627064.58)

@@ -26,3 +26,17 @@ def test_projection_and_thickness():
 def test_invalid_inputs():
     with pytest.raises(ValueError):
         BPL.bearing_pressure(1.0, 0.0, 1.0)
+
+
+@pytest.mark.parametrize("fn,args", [
+    (BPL.load_with_contingency, (100, -110)),
+    (BPL.bearing_pressure, (100, True, 5)),
+    (BPL.required_area, (-100, 4)),
+    (BPL.punching_shear_thickness, (-100, 10, 50)),
+    (BPL.cantilever_projection, (8, 10, 1)),
+    (BPL.base_plate_thickness_asd, (-1, 0.36, 36)),
+    (BPL.base_plate_thickness_asd, (2, math.nan, 36)),
+])
+def test_invalid_compression_or_geometry(fn, args):
+    with pytest.raises((TypeError, ValueError)):
+        fn(*args)

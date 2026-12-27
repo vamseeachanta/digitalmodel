@@ -23,5 +23,10 @@
     "change": "Adds leak_path: rank_leak_paths worked by hand for one synthetic well graph (reservoir, tubing, A-annulus, surface and aquifer sinks, six failure events), with the shared DHSV event in two surface paths, a known-failed DHSV, an open master valve without closure credit and two refusals. The review found no defect needing a code change; one open finding (F7, synchronized proof tests) is recorded. Every sub-module of the package is now covered.",
     "date": "2026-12-25",
     "revision": "E"
+  },
+  {
+    "change": "Integrate constant failure rates over the test interval, exclude unused rate evidence and preserve validated plug inputs.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]
