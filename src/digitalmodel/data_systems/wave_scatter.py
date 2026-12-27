@@ -297,6 +297,61 @@ def count_direction_table(
     return counts
 
 
+def count_tp_direction_table(
+    tp_s: Iterable[float],
+    direction_deg: Iterable[float],
+    tp_edges_s: Sequence[float] = TP_EDGES_S,
+    sector_width_deg: float = DIRECTION_SECTOR_WIDTH_DEG,
+) -> list[list[int]]:
+    """Count paired ``(Tp, direction)`` values into ``counts[tp_bin][sector]``.
+
+    Sectors are those of :func:`count_direction_table`. Tp bins are
+    ``[edge_i, edge_i+1)``; a value outside the outer edges is refused.
+
+    Raises:
+        ValueError: unequal lengths, bad edges or width, or a value outside the range.
+    """
+    tp_edges = _strictly_increasing(tp_edges_s, "Tp edges")
+    tp_values, directions = list(tp_s), list(direction_deg)
+    if len(tp_values) != len(directions):
+        raise ValueError("Tp and direction must be paired")
+    # count_direction_table with one [0, 1) Hs bin gives the sector of each
+    # direction under its own rules (width check, 0 to 360 range, wrap at north).
+    sectors = count_direction_table([0.0] * len(directions), directions, [0.0, 1.0],
+                                    sector_width_deg)[0]
+    counts = [[0] * len(sectors) for _ in range(len(tp_edges) - 1)]
+    width = float(sector_width_deg)
+    for tp, deg in zip(tp_values, directions):
+        counts[_bin(float(tp), tp_edges, "Tp")][int(((float(deg) + width / 2.0) % 360.0) // width)] += 1
+    return counts
+
+
+def tp_direction_distribution(rows: Sequence[dict[str, Any]],
+                              direction_rows: Sequence[dict[str, Any]],
+                              tp_edges_s: Sequence[float] = TP_EDGES_S) -> dict[str, Any]:
+    """Tp-by-direction-sector table of the hours that hold Hs, Tp and MWD.
+
+    NDBC's MWD is the direction from which the waves at the dominant period
+    come, so the DPD and MWD of one record are paired; the hour rules are those
+    of :func:`direction_distribution`.
+    """
+    hs_table = direction_distribution(rows, direction_rows)
+    tp, deg = [], []
+    for row, direction in zip(rows, direction_rows):
+        if row["tp_s"] is not None and direction["mwd_deg"] is not None:
+            tp.append(row["tp_s"])
+            deg.append(direction["mwd_deg"])
+    return {
+        "basis": "dominant_period_dpd_by_mwd_from_true_north",
+        "sector_width_deg": hs_table["sector_width_deg"],
+        "sector_centres_deg": hs_table["sector_centres_deg"],
+        "tp_edges_s": [float(edge) for edge in tp_edges_s],
+        "valid_hours": len(tp),
+        "missing_direction_hours": hs_table["missing_direction_hours"],
+        "counts": count_tp_direction_table(tp, deg, tp_edges_s),
+    }
+
+
 def read_hourly_direction(path: str | Path) -> list[dict[str, Any]]:
     """Read an hourly direction file: ``time_utc`` with ``mwd_deg`` or ``None``."""
     with open(path, encoding="utf-8", newline="") as handle:
@@ -998,7 +1053,9 @@ def build_ndbc_44025_2015_2022_record(
     if (rows[0]["time_utc"] != datetime(2015, 1, 1, tzinfo=timezone.utc)
             or rows[-1]["time_utc"] != datetime(2022, 12, 31, 23, tzinfo=timezone.utc)):
         raise ValueError("expected the 2015-2022 UTC record for station 44025")
-    direction = direction_distribution(rows, read_hourly_direction(direction_path))
+    direction_rows = read_hourly_direction(direction_path)
+    direction = direction_distribution(rows, direction_rows)
+    tp_direction = tp_direction_distribution(rows, direction_rows)
     hours = Counter(r["time_utc"].year for r in valid)
     peak = max(valid, key=lambda r: r["hs_m"])
     years = ", ".join(f"{year}: {hours[year]:,}" for year in range(2015, 2023))
@@ -1014,6 +1071,7 @@ def build_ndbc_44025_2015_2022_record(
         "tp_edges_s": list(TP_EDGES_S),
         "counts": count_scatter([r["hs_m"] for r in valid], [r["tp_s"] for r in valid]),
         "wave_direction": direction,
+        "wave_direction_tp": tp_direction,
         "not_established": [
             "long-term statistics outside 2015-2022: other years of the buoy are not"
             " counted",
@@ -1022,8 +1080,8 @@ def build_ndbc_44025_2015_2022_record(
             " the station-page position of 26 Dec 2026 is used",
             f"storm extremes and return-period values: the largest hourly Hs, {peak['hs_m']:g} m on"
             f" {peak['time_utc']:%Y-%m-%d}, is a measured value, not a design extreme",
-            "Tp-by-direction and wind-sea/swell split: MWD is the direction at DPD"
-            " only; no spectral directional data are counted",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
             "the BOEM wind lease areas themselves: the buoy is a point in the New York"
             " Bight, and no transfer of its 40.2 m waves to lease-area depths is made",
         ],
@@ -1123,6 +1181,20 @@ def _check_row(row: dict[str, Any]) -> None:
             raise CatalogueValidationError("direction table total differs from its valid hours")
         if direction["valid_hours"] + direction["missing_direction_hours"] != record["valid_hours"]:
             raise CatalogueValidationError("direction hours do not sum to the valid Hs/Tp hours")
+    tp_table = row.get("wave_direction_tp")
+    if tp_table is not None:
+        if direction is None:
+            raise CatalogueValidationError("a Tp-by-direction table needs the Hs-by-direction table")
+        table = tp_table["counts"]
+        if len(table) != len(tp_table["tp_edges_s"]) - 1 or any(
+            len(line) != len(tp_table["sector_centres_deg"]) for line in table
+        ):
+            raise CatalogueValidationError("Tp-by-direction table shape does not match its bins")
+        if sum(map(sum, table)) != tp_table["valid_hours"] or (
+            tp_table["valid_hours"] != direction["valid_hours"]
+        ):
+            raise CatalogueValidationError(
+                "Tp-by-direction table total differs from the direction table's valid hours")
 
 
 def scatter_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str, Any]:
