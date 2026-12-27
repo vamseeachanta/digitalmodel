@@ -25,6 +25,9 @@ CHANGES = [{
         "sweep. No correctness defect was found in the reviewed functions, so no code "
         "is changed; five open findings are recorded."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Widen production inputs before arithmetic and retain the rate at the economic limit.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "src/digitalmodel/marine_ops/arps.py",
@@ -32,6 +35,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "tests/reporting/test_field_development_module_report.py",
     "tests/field_development/test_production_profile.py",
     "tests/field_development/test_production_schedule.py",
+    "tests/field_development/test_field_recovery_limits.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -221,7 +225,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic well with a {w['ramp_days']:.0f} d linear ramp to {w['plateau_rate']:.0f} bbl/d, a {w['plateau_days']:.0f} d plateau and hyperbolic decline (D = {w['decline_per_day']} 1/d, b = {w['b']}) to an economic limit of {w['limit']:.0f} bbl/d, the EUR is {mm(wk['eur_bbl'])} MMbbl: {mm(wk['ramp_bbl'])} in the ramp, {mm(wk['plateau_bbl'])} on the plateau and {mm(wk['tail_bbl'])} in the tail [H, S]. The well reaches the limit {wk['days_to_limit_after_plateau']:.1f} d after the plateau ends. Across b = 0 to 1 the EUR ranges from {mm(e_min)} to {mm(e_max)} MMbbl, so the Arps exponent changes the recovery by a factor {e_max / e_min:.2f} for the same initial decline [H, S]. Every value agrees with the Arps rate-form closed solution in section 5 to a relative 1e-11 [T].</p>
-<p>The review found no correctness defect in <code>production_profile.py</code>, <code>production_schedule.py</code> or <code>water_production.py</code>, and no code is changed. The reserves categories are a screening quantile split, not a reserves booking (F3). The other field_development modules are listed in section 9 as follow-up work.</p>
+<p>Widen production inputs before arithmetic and retain the rate at the economic limit. The reserves categories are a screening quantile split, not a reserves booking (F3). The other field_development modules are listed in section 9 as follow-up work.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
