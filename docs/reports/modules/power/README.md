@@ -19,6 +19,10 @@ steps) and one open finding (F13: `update_soc` clamps without reporting the
 energy beyond the limit). Revision E fixes F13: `update_soc` now returns the
 energy actually delivered in kWh.
 
+Revision F fixes F10 except PV reactive limits: a non-converged load flow
+returns no bus or branch values, and each bus result reports `v_status`
+against its voltage limits.
+
 Rebuild from the repository root:
 
 ```sh
