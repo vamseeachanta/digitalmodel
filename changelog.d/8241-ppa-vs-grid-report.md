@@ -1,0 +1,1 @@
+- Economics: `levelised_escalating_price` no longer returns NaN or inf when its direct sums overflow on a long or steeply escalating term; it takes the same ratio in log space and refuses a levelised price above the largest float (F9). The economics module report adds revision F, `ppa_vs_grid_screen` checked by hand (part of #8241).

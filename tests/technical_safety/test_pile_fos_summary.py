@@ -5,11 +5,15 @@ capacity comes from geotechnical.pile_capacity; the required FOS is a caller
 value with its source, never a module default.
 """
 
+import datetime
 import math
+from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
+from digitalmodel.geotechnical.pile_axial_cases import TENSION_SOURCE
 from digitalmodel.technical_safety.pile_fos_summary import (
     summarise_pile_fos,
     summarise_pile_tension_fos,
@@ -124,7 +128,8 @@ def _hand_shaft_kn():
 
 
 def test_pile_capacity_result_gives_shaft_friction_only_in_tension():
-    # API RP 2A-WSD 21st ed. Sec. 6.4.1: pullout capacity not above Qf (#3840, #7316).
+    # API RP 2A-WSD 21st ed., pullout clause (locator assumed): pullout capacity not
+    # above Qf (#3840, #7316, #7427 after-merge read).
     cap = alpha_method_capacity(1.0, 20.0, 50.0, 100.0, tip_condition="closed")
     assert round(_hand_shaft_kn(), 2) == 2221.44
     s = summarise_pile_tension_fos({"B1": 1000.0, "B2": 1200.0}, {"B1": cap, "B2": cap},
@@ -136,7 +141,9 @@ def test_pile_capacity_result_gives_shaft_friction_only_in_tension():
     # B2: 2221.44 / 1200 = 1.851 < 2.0; with the 2574.87 kN total it would read 2.146.
     assert s.governing_id == "B2" and s.status == "below_required"
     assert s.governing_fos == pytest.approx(_hand_shaft_kn() / 1200.0, rel=1e-12)
-    assert "no end bearing" in row.capacity_basis and "6.4.1" in row.capacity_basis
+    assert "no end bearing" in row.capacity_basis and TENSION_SOURCE in row.capacity_basis
+    assert "6.4.1" not in row.capacity_basis
+    assert any("pullout clause locator" in g and "assumed" in g for g in row.not_established)
     assert any("pile weight" in g for g in row.not_established)
     assert any("not established" in g for g in row.not_established)
 
@@ -171,7 +178,35 @@ def test_pile_axial_cases_tension_result_is_accepted():
     assert s.rows[0].capacity_kn == pytest.approx(res["skin_friction_kn"], rel=1e-12)
     assert s.rows[0].fos == pytest.approx(res["skin_friction_kn"] / 500.0, rel=1e-12)
     assert s.rows[0].not_established == tuple(res["not_established"])
-    assert "6.4.1" in s.rows[0].capacity_basis
+    assert TENSION_SOURCE in s.rows[0].capacity_basis
+    assert "6.4.1" not in s.rows[0].capacity_basis
+
+
+def test_tension_mapping_rejects_compression_total():
+    case = _tension_case()
+    summary = summarise_pile_tension_fos({"B": 900.0}, {"B": case}, required_fos=2.0,
+                                         required_fos_source=SOURCE)
+    # 20 clay slices give 1587.899 kN on the shaft. The tip adds 353.429 kN.
+    assert summary.governing_fos == pytest.approx(1.764332, abs=1e-6)
+    assert summary.status == "below_required"
+    case["total_capacity_kn"] = _tension_case("compression")["total_capacity_kn"]
+    assert case["total_capacity_kn"] / 900 == pytest.approx(2.157031, abs=1e-6)
+    with pytest.raises(ValueError, match="shaft"):
+        summarise_pile_tension_fos({"B": 900.0}, {"B": case}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
+
+
+@pytest.mark.parametrize("key", ["skin_friction_kn", "end_bearing_kn"])
+@pytest.mark.parametrize("bad", ["missing", None, math.nan, False, -1.0])
+def test_tension_mapping_requires_valid_shaft_and_bearing(key, bad):
+    case = _tension_case()
+    if bad == "missing":
+        del case[key]
+    else:
+        case[key] = bad
+    with pytest.raises(ValueError, match="shaft|end bearing"):
+        summarise_pile_tension_fos({"B": 500.0}, {"B": case}, required_fos=2.0,
+                                   required_fos_source=SOURCE)
 
 
 def test_pile_axial_cases_compression_result_is_refused_for_tension():
@@ -191,3 +226,62 @@ def test_tension_load_must_be_a_positive_magnitude(load):
     with pytest.raises(ValueError):
         summarise_pile_tension_fos({"B1": load}, {"B1": 1200.0}, required_fos=2.0,
                                    required_fos_source=SOURCE)
+
+
+# #7511 after-merge read, NOTE 2: the note must not state a false inequality.
+# 1499.96 / 1000 = 1.49996 rounds to "1.5" at 4 significant digits, so the old
+# note read "FOS 1.5 < 1.5".
+
+
+@pytest.mark.parametrize(
+    "cap, fn, expected",
+    [
+        (1499.96, summarise_pile_fos, "governs at FOS 1.49996 < 1.5."),
+        (1500.04, summarise_pile_fos, "governs at FOS 1.50004 >= 1.5."),
+        (1500.0, summarise_pile_fos, "governs at FOS 1.5 >= 1.5."),  # equal passes
+        (1499.96, summarise_pile_tension_fos, "governs at FOS 1.49996 < 1.5."),
+        (1717.0, summarise_pile_fos, "governs at FOS 1.717 >= 1.5."),  # 4 digits kept
+    ],
+)
+def test_note_inequality_is_true(cap, fn, expected):
+    s = fn({"P1": 1000.0}, {"P1": cap}, required_fos=1.5, required_fos_source=SOURCE)
+    assert expected in s.note
+    assert "FOS 1.5 < 1.5" not in s.note
+    assert (s.status == "below_required") == (cap / 1000.0 < 1.5) == (" < " in s.note)
+
+
+def test_required_fos_text_reads_back_as_the_value():
+    # ":g" would print 1.4999999 as "1.5"; 1500 / 1000 = 1.5 >= 1.4999999.
+    s = summarise_pile_fos({"P1": 1000.0}, {"P1": 1500.0},
+                           required_fos=1.4999999, required_fos_source=SOURCE)
+    assert "meet FOS 1.4999999;" in s.note and "FOS 1.5 >= 1.4999999." in s.note
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None, np.True_, np.ma.masked, np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+        datetime.timedelta(seconds=1), datetime.datetime(2026, 1, 1), 1 + 0j,
+        np.complex128(1.0), "1000", np.nan,
+    ],
+)
+def test_other_bad_load_capacity_and_required_are_value_error(bad):
+    for loads, caps, req in (({"P1": bad}, {"P1": 1000.0}, 2.0),
+                             ({"P1": 100.0}, {"P1": bad}, 2.0),
+                             ({"P1": 100.0}, {"P1": 1000.0}, bad)):
+        with pytest.raises(ValueError):
+            summarise_pile_fos(loads, caps, required_fos=req, required_fos_source=SOURCE)
+        with pytest.raises(ValueError):
+            summarise_pile_tension_fos(loads, caps, required_fos=req, required_fos_source=SOURCE)
+
+
+@pytest.mark.parametrize("loads", [None, 100.0, "P1"])
+def test_loads_not_pairs_is_value_error(loads):
+    with pytest.raises(ValueError):
+        summarise_pile_fos(loads, {"P1": 1000.0}, required_fos=2.0, required_fos_source=SOURCE)
+
+
+def test_numpy_integer_and_decimal_inputs_are_read():
+    s = summarise_pile_fos({"P1": np.int64(500)}, {"P1": Decimal("1000")},
+                           required_fos=np.int32(2), required_fos_source=SOURCE)
+    assert s.governing_fos == 2.0 and s.status == "meets_required"

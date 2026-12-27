@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 from pathlib import Path
 
 MANIFEST_NAME = ".generated-files.json"
@@ -30,34 +31,62 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _linked(path: Path) -> bool:
+    return (path.is_symlink() or getattr(path, "is_junction", lambda: False)()
+            or bool(getattr(path.lstat(), "st_file_attributes", 0)
+                    & stat.FILE_ATTRIBUTE_REPARSE_POINT))
+
+
 def _walk(folder: Path) -> tuple[list[str], list[str], list[Path]]:
     """Return (files, links, directories) below ``folder`` without following links."""
+    if _linked(folder):
+        raise FileExistsError(f"{folder}: refusing a linked package directory")
     files: list[str] = []
     links: list[str] = []
     dirs: list[Path] = []
     for current, dirnames, filenames in os.walk(folder, followlinks=False):
         base = Path(current)
-        for name in dirnames:
+        for name in dirnames.copy():
             path = base / name
-            if path.is_symlink():
+            if _linked(path):
+                dirnames.remove(name)
                 links.append(path.relative_to(folder).as_posix())
             else:
                 dirs.append(path)
         for name in filenames:
             path = base / name
             rel = path.relative_to(folder).as_posix()
-            (links if path.is_symlink() else files).append(rel)
+            (links if _linked(path) else files).append(rel)
     return sorted(files), sorted(links), dirs
 
 
-def record_case_folder(folder: Path) -> None:
-    """Write the manifest of the generated files currently in ``folder``."""
+def record_case_folder(folder: Path, *, generated: set[str] | None = None) -> None:
+    """Record a new package once, refusing undeclared files.
+
+    Supply generator-owned paths relative to the package, with forward slashes.
+    The default covers a standalone model.yml. The modular generator records
+    its own model inputs in model/input-manifest.json.
+    """
     files, links, _ = _walk(folder)
     if links:
         raise FileExistsError(f"{folder}: generated folder holds symbolic links {links}")
-    digests = {rel: _sha256(folder / rel) for rel in files if rel != MANIFEST_NAME}
-    (folder / MANIFEST_NAME).write_text(json.dumps(digests, indent=1, sort_keys=True) + "\n",
-                                        encoding="utf-8", newline="\n")
+    if MANIFEST_NAME in files:
+        raise FileExistsError(f"{folder}: generator manifest already exists")
+    # Standalone callers can record a single model. Package writers identify
+    # their outputs explicitly and the modular generator lists its own inputs.
+    owned = {"model.yml"} if generated is None else set(generated)
+    model_manifest = "model/input-manifest.json"
+    if generated is not None and model_manifest in files:
+        model = json.loads((folder / model_manifest).read_bytes())
+        owned.add(model_manifest)
+        owned.update(f"model/{name}" for name in model["files"])
+    unexpected = set(files) - owned
+    if unexpected:
+        raise FileExistsError(f"{folder}: unowned files {sorted(unexpected)}")
+    digests = {rel: _sha256(folder / rel) for rel in files}
+    with (folder / MANIFEST_NAME).open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(digests, stream, indent=1, sort_keys=True)
+        stream.write("\n")
 
 
 def prepare_case_folder(folder: Path) -> None:

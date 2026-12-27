@@ -26,14 +26,17 @@ def _log_scale(d0, d1, r0, r1):
 def spectrum_chart(api_curves, npd_curve, surge_periods, u0):
     """S(f) against frequency on a log axis: API left with its alpha bounds, NPD right."""
     out = _open("gust-spectra", 1160, 490, f"Gust spectra at 10 m for a {u0:g} m/s one-hour mean: API left, NPD right")
-    top, bottom, smax = 100, 390, 2400
-    y = _scale(0, smax, bottom, top)
+    top, bottom = 100, 390
     freq = np.logspace(-4, 0, 121)
     values = {key: np.asarray(curve(freq), dtype=float) for key, curve in api_curves.items()}
     values["NPD"] = np.asarray(npd_curve(freq), dtype=float)
+    maximum = max(v.max() for v in values.values())
+    tick = max(400, 100 * math.ceil(maximum / 600))
+    smax = 6 * tick
+    y = _scale(0, smax, bottom, top)
     for (x0, x1), name in zip(PANELS, ("API", "NPD")):
         x = _log_scale(1e-4, 1, x0, x1)
-        for s in range(0, smax + 1, 400):
+        for s in range(0, smax + 1, tick):
             out.append(_hline(x0, x1, y(s)))
             out.append(_text(x0 - 6, y(s) + 4, f"{s}", "s", "end"))
         for k in range(-4, 1):
@@ -44,11 +47,11 @@ def spectrum_chart(api_curves, npd_curve, surge_periods, u0):
             out.append(_vline(x(1/t), top, bottom, INK, 0.8, "2 4"))
         out.append(_text(x0, top - 30, TITLES[name], "b"))
         other = values["NPD"] if name == "API" else values[0.025]
-        out.append(_polyline([(x(f), y(min(v, smax))) for f, v in zip(freq, other)], "#9a9a9a", 1.5,
+        out.append(_polyline([(x(f), y(v)) for f, v in zip(freq, other)], "#9a9a9a", 1.5,
                              tip=("NPD" if name == "API" else "API, alpha 0.025") + " shown for reference"))
         if name == "API":
             for alpha, dash in ((0.01, "7 4"), (0.1, "2 3")):
-                pts = [(x(f), y(min(v, smax))) for f, v in zip(freq, values[alpha])]
+                pts = [(x(f), y(v)) for f, v in zip(freq, values[alpha])]
                 out.append(_polyline(pts, SPECTRUM_COLOURS["API"], 1.8, dash,
                                      f"API, alpha = {alpha:g} ({'upper' if alpha == 0.01 else 'lower'} bound of B.16)"))
                 f_label = 2e-4
@@ -58,7 +61,7 @@ def spectrum_chart(api_curves, npd_curve, surge_periods, u0):
         else:
             curve = npd_curve
         curve_values = values[0.025] if name == "API" else values["NPD"]
-        out.append(_polyline([(x(f), y(min(v, smax))) for f, v in zip(freq, curve_values)], SPECTRUM_COLOURS[name], 3,
+        out.append(_polyline([(x(f), y(v)) for f, v in zip(freq, curve_values)], SPECTRUM_COLOURS[name], 3,
                              tip=f"{name} spectrum"))
         for t in surge_periods:
             s = float(curve(1/t))
@@ -85,9 +88,9 @@ def record_chart(records, u0, dt, seed=0):
         for t in range(0, 3601, 600):
             out.append(_vline(x(t), top, bottom))
             out.append(_text(x(t), bottom + 16, f"{t // 60}", "s", "middle"))
-        step = int(round(1/dt))
+        step = max(1, round(1/dt))
         out.append(_polyline([(x(i*dt), y(v)) for i, v in enumerate(speed) if i % step == 0], "#b9b9b9", 0.7,
-                             tip=f"{name} record, plotted every 1 s"))
+                             tip=f"{name} record, plotted every {step*dt:g} s"))
         for label, seconds in (("1 min", 60), ("10 min", 600)):
             n = int(round(seconds/dt))
             mean = np.convolve(speed, np.ones(n)/n, mode="valid")
@@ -103,7 +106,7 @@ def record_chart(records, u0, dt, seed=0):
         out.append(_text(x0, top - 14, TITLES[name], "b"))
         out.append(_text((x0 + x1)/2, bottom + 36, "Time (min)", "b", "middle"))
     out.append(_text(15, 405, "Speed in m/s. Grey: the record. Purple: running 1 min mean. Green: running 10 min mean. "
-                     "Blue dashed: the 1 h mean, 25 m/s. Orange dot: the largest 3 s mean.", "s"))
+                     f"Blue dashed: the 1 h mean, {u0:g} m/s. Orange dot: the largest 3 s mean.", "s"))
     out.append(_text(15, 425, "The NPD record wanders more slowly and further from the mean; the API record carries more "
                      "short, sharp gusts.", "s"))
     return _close(out)

@@ -50,12 +50,12 @@ Connections missing a rate or roughness appear in ``skipped_connections``.
 from __future__ import annotations
 
 import importlib
-import math
 from pathlib import Path
 from typing import Any, Optional
 
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 from .layout_model import (
@@ -178,12 +178,9 @@ def layout(config_path: str | Path, **overrides: Any) -> dict[str, Any]:
 def _positive_cable_input(value: Any, name: str, cable_id: str) -> float:
     """Reject absent, nonfinite or nonpositive electrical screening inputs."""
     try:
-        number = float(value)
+        return validate.positive(name, value)
     except (ValueError, TypeError):
         raise ValueError(f"cable {cable_id!r} needs finite positive {name}") from None
-    if not math.isfinite(number) or number <= 0:
-        raise ValueError(f"cable {cable_id!r} needs finite positive {name}")
-    return number
 
 
 def _electrical_upstream(model: FieldLayoutModel) -> dict[str, set[str]]:
@@ -327,7 +324,7 @@ def _screen_cables(
                 f"cable {spec.get('id')!r} references unknown connection {ref!r}"
             )
         if "length_m" in spec:
-            length_m = float(spec["length_m"])
+            length_m = spec["length_m"]
         elif "connection" in spec:
             length_m = connections[str(spec["connection"])].route_length_m
         else:
@@ -348,10 +345,10 @@ def _screen_cables(
             results.append(result)
             continue
         result = size_cable(
-            load_kw=float(spec["load_kw"]),
-            line_voltage_v=float(spec["line_voltage_v"]),
+            load_kw=spec["load_kw"],
+            line_voltage_v=spec["line_voltage_v"],
             length_m=length_m,
-            power_factor=float(spec["power_factor"]),
+            power_factor=spec["power_factor"],
             defaults=defaults,
         )
         result["id"] = str(spec.get("id", spec.get("connection", "-")))
@@ -467,8 +464,10 @@ def screen(
         flowlines = sweep_layout_flowlines(
             model,
             fluid=fluid,
-            inlet_pressure_kpa=float(inlet_pressure_kpa),
-            target_arrival_pressure_kpa=float(target_arrival_pressure_kpa),
+            inlet_pressure_kpa=validate.finite("inlet_pressure_kpa", inlet_pressure_kpa),
+            target_arrival_pressure_kpa=validate.finite(
+                "target_arrival_pressure_kpa", target_arrival_pressure_kpa
+            ),
             defaults=screening_defaults,
             connection_kinds=connection_kinds,
             skipped_connections=skipped,
@@ -484,7 +483,7 @@ def screen(
         "flowlines": flowlines,
         "cables": cables,
         "skipped_connections": skipped,
-        "passes": all(r["passes"] for r in screened) if screened else False,
+        "passes": bool(screened) and not skipped and all(r["passes"] for r in screened),
         "report_path": None,
     }
     if report_path is not None:
@@ -515,6 +514,7 @@ def screen(
             {
                 "field": model.name,
                 "assumptions": assumptions,
+                "skipped_connections": skipped,
                 "flowlines": flowlines,
                 "cables": cables,
             },

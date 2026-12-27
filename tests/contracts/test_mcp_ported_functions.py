@@ -714,6 +714,80 @@ def _alpha_method_capacity(fn):
     return result
 
 
+def _mudmat_bearing_capacity(fn):
+    # Issue #7319 tool example of mudmat_bearing_capacity: 4 m x 8 m mudmat 0.5 m deep in
+    # undrained clay, su 10 kPa, gamma' 6 kN/m3, V 800 kN, H 100 kN, M 200 kN m about B.
+    result = fn(4.0, 8.0, 0.5, "undrained", 6.0, 800.0, moment_knm=200.0,
+                undrained_shear_strength_kpa=10.0, horizontal_load_kn=100.0)
+    b_eff = 4.0 - 2.0 * 200.0 / 800.0
+    area = b_eff * 8.0
+    assert math.isclose(result.effective_width_m, b_eff, rel_tol=REL_TOL)
+    assert math.isclose(result.effective_area_m2, area, rel_tol=REL_TOL)
+    # Undrained sliding resistance su A'.
+    assert math.isclose(result.sliding_capacity_kn, 10.0 * area, rel_tol=REL_TOL)
+    sc, dc = 1.0 + 0.2 * b_eff / 8.0, 1.0 + 0.4 * 0.5 / b_eff
+    ic = 0.5 + 0.5 * math.sqrt(1.0 - 100.0 / (area * 10.0))
+    assert math.isclose(result.Nc, math.pi + 2.0, rel_tol=REL_TOL)
+    assert math.isclose(result.shape_factors["sc"], sc, rel_tol=REL_TOL)
+    assert math.isclose(result.depth_factors["dc"], dc, rel_tol=REL_TOL)
+    assert math.isclose(result.inclination_factors["ic"], ic, rel_tol=REL_TOL)
+    q_ult = 10.0 * (math.pi + 2.0) * sc * dc * ic + 6.0 * 0.5
+    assert math.isclose(result.q_ult_kpa, q_ult, rel_tol=REL_TOL)
+    return result
+
+
+def _evaluate_case(fn):
+    # Issue #7319 tool example of mudmat_vhm_capacity: 6 m x 10 m mudmat at the mudline on clay
+    # with su 5 kPa rising 1.5 kPa/m; V 800 kN, H 120 kN, M 300 kN m about B and 200 kN m about L.
+    from digitalmodel.geotechnical.mudmat_vhm import expand_cases
+
+    case = expand_cases(
+        widths_m=[6.0], lengths_m=[10.0], embedments_m=[0.0],
+        soil_profiles=[{"name": "gradient", "condition": "undrained", "su_mudline_kpa": 5.0,
+                        "su_gradient_kpa_per_m": 1.5}],
+        load_cases=[{"name": "example", "vertical_kn": 800.0, "horizontal_kn": 120.0,
+                     "moment_knm": 300.0, "moment_other_axis_knm": 200.0}],
+    )[0]
+    result = fn(case)
+    assert math.isclose(result["eccentricity_ratio"], 300.0 / 800.0 / 6.0, rel_tol=REL_TOL)
+    assert math.isclose(result["eccentricity_ratio_l"], 200.0 / 800.0 / 10.0, rel_tol=REL_TOL)
+    # Sliding on the mudline su over B' L' = (6 - 0.75) x (10 - 0.5).
+    area = (6.0 - 2.0 * 300.0 / 800.0) * (10.0 - 2.0 * 200.0 / 800.0)
+    assert math.isclose(result["sliding_utilisation"], 120.0 / (5.0 * area), rel_tol=REL_TOL)
+    assert result["governing"] == "bearing" and result["status"] == "pass"
+    return result
+
+
+def _mudmat_vhm_capacity(fn):
+    # Issue #7319 hand case of mudmat_vhm_capacity: 5 m x 5 m mudmat at the mudline on uniform
+    # clay, su 20 kPa, central V 1000 kN; q = su Nc sc with sc = 1 + 0.2 B/L.
+    result = fn({"width_b_m": 5.0, "length_l_m": 5.0, "embedment_depth_m": 0.0},
+                {"condition": "undrained", "submerged_unit_weight_kn_m3": 6.0,
+                 "undrained_shear_strength_kpa": 20.0}, 1000.0, 0.0, 0.0)
+    assert math.isclose(result.vertical_capacity_kn, 20.0 * (math.pi + 2.0) * 1.2 * 25.0,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result.sliding_capacity_kn, 20.0 * 25.0, rel_tol=REL_TOL)
+    return result
+
+
+def _mattress_restraint_spacing(fn):
+    # aceengineer-website#684: line 400 N/m horizontal, 200 N/m lift, 500 N/m submerged,
+    # friction 0.5; mattress 50 kN, friction 0.5; SF 1.5.
+    case1 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5)
+    assert math.isclose(case1["unrestrained_line_load_n_per_m"], 250.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["mattress_restraint_kn"], 25.0, rel_tol=REL_TOL)
+    assert math.isclose(case1["max_spacing_m"], 25000.0 / 375.0, rel_tol=REL_TOL)
+    case2 = fn(400.0, 200.0, 500.0, 0.5, 50.0, 5.0, 10.0, 0.5, 1.5)
+    assert math.isclose(case2["mattress_restraint_kn"], 15.0, rel_tol=REL_TOL)
+    assert math.isclose(case2["max_spacing_m"], 40.0, rel_tol=REL_TOL)
+    # Follow-up: lift 2500 N/m above the weight; the net uplift 2000 N/m loads the mattress.
+    result = fn(400.0, 2500.0, 500.0, 0.5, 50.0, 0.0, 0.0, 0.5, 1.5, spacing_m=40.0)
+    assert math.isclose(result["utilisation"], 2.56, rel_tol=REL_TOL)
+    assert math.isclose(result["mattress_normal_force_kn"], -30.0, rel_tol=REL_TOL)
+    assert math.isclose(result["uplift_spacing_limit_m"], 25.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
