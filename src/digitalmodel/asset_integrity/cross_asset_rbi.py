@@ -214,6 +214,8 @@ def load_asset_register(
     was written in the file. Every cell is read as text, so ``asset_id``
     "007" keeps its zeros.
 
+    Empty lines are skipped; any other record is kept, so one holding only a
+    quoted empty or blank field (``""``) is refused as a blank ``asset_id``.
     Refused with ValueError naming the asset: a blank or duplicate
     ``asset_id``; a :data:`NUMERIC_COLUMNS` cell that is blank, not a number,
     NaN or infinite (``float`` syntax, so "1,5" and "True" are refused); a
@@ -236,8 +238,12 @@ def load_asset_register(
         warnings.simplefilter("error", pd.errors.ParserWarning)
         try:
             # The C parser silently truncates a field at an embedded NUL.
+            # skip_blank_lines=False: the Python parser would otherwise skip a
+            # record holding one quoted empty or blank field ("" or " ") and
+            # lose it; such a record is refused below as a blank asset_id.
             raw = pd.read_csv(
-                source, dtype=str, keep_default_na=False, index_col=False, engine="python"
+                source, dtype=str, keep_default_na=False, index_col=False,
+                engine="python", skip_blank_lines=False,
             )
         except pd.errors.ParserWarning as exc:
             raise ValueError(
@@ -261,6 +267,9 @@ def load_asset_register(
     missing = [c for c in REQUIRED_COLUMNS if c not in raw.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")
+    # An empty line has no field at all (every cell None) and is skipped; a
+    # record with any field present, even a quoted empty one, is kept.
+    raw = raw[~raw.isna().all(axis=1)]
     if raw.empty:
         raise ValueError("asset register has no rows")
     df = raw.fillna("").apply(lambda col: col.str.strip())
@@ -269,7 +278,8 @@ def load_asset_register(
     classes: list[Union[int, str]] = []
     optional = [c for c in OPTIONAL_NUMERIC_COLUMNS if c in df.columns]
     numbers: dict[str, list[float]] = {c: [] for c in (*NUMERIC_COLUMNS, *optional)}
-    for line, rec in enumerate(df.to_dict("records"), start=2):
+    # The index counts every data line, empty ones included (line 1 is the header).
+    for line, rec in zip(df.index + 2, df.to_dict("records")):
         asset = rec["asset_id"]
         if not asset:
             raise ValueError(f"CSV line {line}: asset_id is blank")
@@ -322,8 +332,14 @@ def prioritize_backlog(
     if not isinstance(register_df, pd.DataFrame):
         raise TypeError("register_df must be a pandas DataFrame")
     needed = list(REQUIRED_COLUMNS)
-    needed += ["age_yr"] if len(age_edges) else []
-    needed += ["effective_inspections"] if len(inspection_edges) else []
+    # Read the edges before len(): len() of a DataFrame counts its rows, so an
+    # empty four-column threshold table would otherwise pass as "no edges".
+    needed += ["age_yr"] if exact_edges("age_yr edges", age_edges) else []
+    needed += (
+        ["effective_inspections"]
+        if exact_edges("effective_inspections edges", inspection_edges)
+        else []
+    )
     missing = [c for c in needed if c not in register_df.columns]
     if missing:
         raise ValueError(f"asset register is missing columns {missing}")

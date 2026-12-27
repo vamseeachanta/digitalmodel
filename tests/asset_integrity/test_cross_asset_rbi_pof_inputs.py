@@ -125,3 +125,56 @@ def test_csv_parses_optional_columns():
     assert list(out["pof_category"]) == [5, 4]
     with pytest.raises(ValueError, match="'WT-1': age_yr"):
         load_asset_register(io.StringIO(text.replace(",8,4", ",nan,4")))
+
+
+# Second-reader round 2, point 1: iterating a DataFrame yields its column
+# labels, so a headerless threshold table granted labels 0, 1, 2, 3 as edges.
+def _headerless_edges():
+    return pd.read_csv(io.StringIO("3,4,6,8\n"), header=None)
+
+
+@pytest.mark.parametrize(
+    "edges",
+    [
+        _headerless_edges(),
+        pd.DataFrame(columns=[0, 1, 2, 3]),  # all four threshold cells missing
+        np.array([[3, 4, 6, 8]]),
+        np.array([[3], [4]], dtype=np.int32),
+    ],
+)
+def test_inspection_threshold_table_refused(edges):
+    with pytest.raises(ValueError, match="one-dimensional"):
+        adjusted_pof_category(5, effective_inspections=2, inspection_edges=edges)
+    with pytest.raises(ValueError, match="one-dimensional"):
+        adjusted_pof_category(5, age_yr=2, age_edges=edges)
+
+
+def test_threshold_table_refused_by_backlog_before_ranking():
+    reg = pd.DataFrame(
+        {
+            "asset_id": ["A", "B"],
+            "asset_class": ["pipe", "pipe"],
+            "condition_rating": [3, 4],
+            "consequence_class": ["E", "E"],
+            "years_since_inspection": [1.0, 1.0],
+            "statutory_interval_yr": [5.0, 5.0],
+            "est_cost": [10.0, 10.0],
+            "effective_inspections": [2, 0],
+        }
+    )
+    # Valid edges [3, 4, 6, 8]: neither count reaches 3, so PoF 5 x CoF 5 = 25
+    # for A and PoF 4 x 5 = 20 for B; a budget of 10 funds A.
+    out = prioritize_backlog(reg, budget=10, inspection_edges=[3, 4, 6, 8])
+    assert dict(zip(out["asset_id"], out["risk_score"])) == {"A": 25, "B": 20}
+    assert list(out.loc[out["funded"], "asset_id"]) == ["A"]
+    for edges in (_headerless_edges(), pd.DataFrame(columns=[0, 1, 2, 3])):
+        with pytest.raises(ValueError, match="one-dimensional"):
+            prioritize_backlog(reg, budget=10, inspection_edges=edges)
+
+
+def test_one_dimensional_series_and_int32_edges_still_accepted():
+    edges = pd.Series([3, 4, 6, 8], dtype="int32")
+    assert adjusted_pof_category(5, effective_inspections=np.int32(4), inspection_edges=edges) == 3
+    assert adjusted_pof_category(5, effective_inspections=2, inspection_edges=edges) == 5
+    with pytest.raises(ValueError):
+        adjusted_pof_category(5, effective_inspections=2, inspection_edges=[3, np.nan])

@@ -357,6 +357,11 @@ def exact_edges(name: str, edges: object) -> tuple[Fraction, ...]:
     """Read ordered numeric cutoffs without treating bytes or keys as values."""
     if isinstance(edges, (str, bytes, bytearray, Mapping, Set)):
         raise ValueError(f"{name} must be an ordered sequence of numbers")
+    # Iterating a DataFrame yields its column labels, not its cells, so a
+    # headerless threshold table would supply 0, 1, 2, ... as edges. Refuse
+    # any table or array that is not one-dimensional before iterating it.
+    if isinstance(edges, pd.DataFrame) or getattr(edges, "ndim", 1) != 1:
+        raise ValueError(f"{name} must be a one-dimensional sequence of numbers")
     try:
         return tuple(exact_value(name, edge) for edge in edges)
     except TypeError as exc:

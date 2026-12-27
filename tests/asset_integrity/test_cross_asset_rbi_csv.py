@@ -198,3 +198,33 @@ def test_missing_column_and_numpy_sources():
 def test_short_csv_row_names_missing_cost():
     with pytest.raises(ValueError, match="BR-1.*est_cost"):
         load_asset_register(_csv(["BR-1,bridge,4,D,1,2"]))
+
+
+# Second-reader round 2, point 2: the Python parser skipped a record holding
+# one quoted empty or blank field as a blank line, losing it silently.
+@pytest.mark.parametrize("field", ["", " ", "\t"])
+def test_quoted_blank_record_refused_not_dropped(field):
+    import csv
+
+    f = io.StringIO()
+    csv.writer(f).writerows(
+        [HEADER.split(","), ["A", "pipe", 7, "E", 2, 1, 10], [field or None]]
+    )
+    f.seek(0)
+    with pytest.raises(ValueError, match="CSV line 3: asset_id is blank"):
+        load_asset_register(f)
+
+
+def test_empty_lines_skipped_and_line_numbers_count_them():
+    reg = load_asset_register(_csv([ROWS[0], "", ROWS[1], "", ""]))
+    assert list(reg["asset_id"]) == ["BR-1", "PL-1"]
+    # Line 1 header, 2 BR-1, 3 empty, 4 the blank record.
+    with pytest.raises(ValueError, match="CSV line 4: asset_id is blank"):
+        load_asset_register(_csv([ROWS[0], "", ",bridge,4,D,1,2,50"]))
+    with pytest.raises(ValueError, match="no rows"):
+        load_asset_register(_csv(["", ""]))
+
+
+def test_embedded_nul_still_refused():
+    with pytest.raises(ValueError, match="condition_rating"):
+        load_asset_register(_csv(["A,pipe,7\x00bad,E,2,1,10"]))
