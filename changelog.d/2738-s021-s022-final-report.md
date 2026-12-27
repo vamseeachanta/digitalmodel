@@ -1,0 +1,1 @@
+- fix(orcawave): the final report reads "Duration: not recorded" without a usable start time and counts headings from the configured `wave_directions` grid, ends included, or reports "not established" for an absent or malformed grid (#2738, S021, S022).

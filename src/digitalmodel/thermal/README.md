@@ -116,7 +116,8 @@ with shear stiffness per area K (shear modulus divided by bond thickness).
 The interface permits slip, holds the layers together and adds negligible
 centroid spacing. The assumed linear range is at most 1% free thermal strain
 in either layer and at most 0.1 for the perfect-bond curvature magnitude times
-the die half diagonal. The screen rejects cases outside these bounds.
+the die half diagonal. Both bounds are inclusive; the rotation check allows
+a relative roundoff of 1e-12. The screen rejects cases outside these bounds.
 
 For layer thicknesses h and moduli E, the centroid spacing d is half the
 total thickness. The summed flexural rigidity D is Σ(E h³/12). Opposing
@@ -141,7 +142,7 @@ The perfect-bond check uses the circular arc and tangent from
 The equal-layer coefficient |κ∞|h_total/|Δ| = 3/2 follows from
 [Timoshenko, JOSA 11 (1925), pp. 233–255](https://doi.org/10.1364/JOSA.11.000233),
 the bimetal curvature equation. For the hyperbolic functions see the online
-[NIST DLMF §4.28(i)](https://dlmf.nist.gov/4.28#i) and
+[NIST DLMF §4.28](https://dlmf.nist.gov/4.28) and
 [§4.33](https://dlmf.nist.gov/4.33). The finite-bond extension is assumed.
 
 The strip omits biaxial stress from Poisson coupling across the die.

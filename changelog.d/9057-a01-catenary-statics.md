@@ -1,0 +1,1 @@
+- Add the A01 catenary statics comparison: the open-source catenary against the committed solver readback (top tension; touchdown not established in the readback).

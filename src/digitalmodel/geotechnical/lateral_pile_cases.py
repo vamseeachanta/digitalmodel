@@ -424,9 +424,10 @@ def _pisa_rotational_springs(method: str, layers: Sequence[Mapping[str, Any]],
     General Dunkirk Sand Model moment spring is built for |p| = 1 kN/m; the
     solver scales it by the element's lateral reaction in each iteration.
     """
-    ordered = _ordered_layers(layers, method)
-    diameter = float(geometry["diameter_m"])
-    length = float(geometry["embedded_length_m"])
+    ordered = _checked_pisa_layers(method, layers)
+    diameter = validate.positive("geometry.diameter_m", geometry["diameter_m"])
+    length = validate.positive("geometry.embedded_length_m", geometry["embedded_length_m"])
+    validate.non_negative_values("depths", depths)
     mids = tuple(0.5 * (a + b) for a, b in zip(depths, depths[1:]))
     toe = _layer_at(ordered, length, method)
     if method in _PISA_CLAY:
@@ -455,9 +456,25 @@ def _pisa_rotational_springs(method: str, layers: Sequence[Mapping[str, Any]],
 
 
 def _ordered_layers(layers: Sequence[Mapping[str, Any]], method: str) -> list[Mapping[str, Any]]:
-    """Sort layers and require them contiguous from the mudline."""
+    """Sort layers and require them contiguous from the mudline, each of positive thickness.
+
+    Accepted domain, checked with ``digitalmodel.common.validate``: ``top_m``
+    finite and non-negative, ``bottom_m`` finite, and the thickness
+    ``bottom_m - top_m`` positive. A zero-thickness layer is refused: an
+    interface node takes the upper layer, so a zero-thickness row would take
+    the node on its boundary.
+    """
     if not layers:
         raise ValueError(f"{method} needs at least one layer")
+    for i, layer in enumerate(layers):
+        missing = [name for name in ("top_m", "bottom_m") if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+        top = validate.non_negative(f"{method} layers[{i}].top_m", layer["top_m"])
+        bottom = validate.finite(f"{method} layers[{i}].bottom_m", layer["bottom_m"])
+        if bottom <= top:
+            raise ValueError(f"{method} layers[{i}] must have bottom_m > top_m "
+                             f"(positive thickness), got top_m {top:g}, bottom_m {bottom:g}")
     ordered = sorted(layers, key=lambda layer: float(layer["top_m"]))
     if float(ordered[0]["top_m"]) != 0.0:
         raise ValueError(f"{method} layers must be contiguous from the mudline (top_m = 0)")
@@ -465,6 +482,36 @@ def _ordered_layers(layers: Sequence[Mapping[str, Any]], method: str) -> list[Ma
         if float(lower["top_m"]) != float(upper["bottom_m"]):
             raise ValueError(f"{method} layers must be contiguous: top_m of each layer "
                              "equals bottom_m of the layer above (no gaps or overlaps)")
+    return ordered
+
+
+def _checked_pisa_layers(method: str,
+                         layers: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Check every PISA layer before any integration; return the ordered layers.
+
+    Every layer is checked, including a thin layer that holds no solver node:
+    sigma'_v below it sums its weight. Accepted domain, checked with
+    ``digitalmodel.common.validate``: the layer bounds as in ``_ordered_layers``;
+    clay ``su_kpa`` and ``g0_kpa`` finite and positive; sand
+    ``effective_unit_weight_kn_m3`` and ``g0_kpa`` finite and positive and
+    ``relative_density`` a fraction in [0, 1]. Booleans, NaN, infinities,
+    None, complex, timedelta/datetime and text are refused.
+    """
+    for layer in layers:
+        missing = [name for name in _PISA_INPUTS[method] if name not in layer]
+        if missing:
+            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
+    ordered = _ordered_layers(layers, method)
+    for layer in ordered:
+        name = f"{method} layer {float(layer['top_m']):g}-{float(layer['bottom_m']):g} m"
+        validate.positive(f"{name} g0_kpa", layer["g0_kpa"])
+        if method in _PISA_CLAY:
+            validate.positive(f"{name} su_kpa", layer["su_kpa"])
+            continue
+        validate.positive(f"{name} effective_unit_weight_kn_m3",
+                          layer["effective_unit_weight_kn_m3"])
+        validate.in_range(f"{name} relative_density (a fraction)",
+                          layer["relative_density"], 0.0, 1.0)
     return ordered
 
 
@@ -479,14 +526,17 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
     ultimate resistance and its displacement are zero: the spring there is a
     zero curve. A node on a layer interface takes the upper layer, as in the
     api_sand builder.
+
+    Accepted domain: every layer as in ``_checked_pisa_layers`` (checked
+    before sigma'_v is integrated, so a thin layer that holds no node is
+    checked too); ``diameter_m`` and ``embedded_length_m`` finite and
+    positive; ``depths`` finite and non-negative, all through
+    ``digitalmodel.common.validate``.
     """
-    for layer in layers:
-        missing = [name for name in _PISA_INPUTS[method] if name not in layer]
-        if missing:
-            raise ValueError(f"{method} layer is missing {', '.join(missing)}; no defaults")
-    ordered = _ordered_layers(layers, method)
-    diameter = float(geometry["diameter_m"])
-    length = float(geometry["embedded_length_m"])
+    ordered = _checked_pisa_layers(method, layers)
+    diameter = validate.positive("geometry.diameter_m", geometry["diameter_m"])
+    length = validate.positive("geometry.embedded_length_m", geometry["embedded_length_m"])
+    validate.non_negative_values("depths", depths)
 
     def stress_kpa(depth: float) -> float:
         total = 0.0
@@ -508,12 +558,7 @@ def _pisa_curves(method: str, layers: Sequence[Mapping[str, Any]], depths: tuple
                                               diameter_m=diameter,
                                               normalized_displacements=fractions))
             continue
-        weight = float(layer["effective_unit_weight_kn_m3"])
-        if not math.isfinite(weight) or weight <= 0:
-            raise ValueError(f"{method} effective_unit_weight_kn_m3 must be positive and finite")
         dr = layer["relative_density"]
-        if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not 0.0 <= dr <= 1.0:
-            raise ValueError(f"{method} relative_density must be a fraction in [0, 1]")
         sigma = stress_kpa(depth)
         if sigma == 0.0:
             curves.append(Curve((0.0, 1.0), (0.0, 0.0), "kN/m", True))
