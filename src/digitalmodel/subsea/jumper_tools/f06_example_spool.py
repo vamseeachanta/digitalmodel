@@ -45,8 +45,16 @@ _KPA = 1000.0  # kPa to Pa
 _SECTIONS_KEY = "LineType, Length, TargetSegmentLength, PreBendBendAngle, PreBendBendAxisDirection"
 
 
+class _F06Loader(yaml.SafeLoader):
+    def resolve(self, kind, value, implicit):
+        # YAML 1.1 would convert a time like 12:30 to the integer 750.
+        if kind is yaml.ScalarNode and ":" in value:
+            return self.DEFAULT_SCALAR_TAG
+        return super().resolve(kind, value, implicit)
+
+
 def _part(folder: Path, name: str) -> dict[str, Any]:
-    return yaml.safe_load((folder / "includes" / name).read_text(encoding="utf-8"))
+    return yaml.load((folder / "includes" / name).read_text(encoding="utf-8"), Loader=_F06Loader)
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -65,8 +73,8 @@ def read_f06_spool(example: str | Path = EXAMPLE) -> dict[str, Any]:
     line = _named(_part(folder, "07_lines.yml")["Lines"], "Spool")
     types = _part(folder, "05_line_types.yml")["LineTypes"]
     rows = line[_SECTIONS_KEY]
-    if not rows:
-        raise ValueError("spool requires at least one section")
+    if not rows or any(not isinstance(row, list) or len(row) < 4 for row in rows):
+        raise ValueError("each spool section requires a length and a pre-bend angle")
     names = {row[0] for row in rows}
     pipe_types = [_named(types, name) for name in sorted(names)]
     keys = ("OD", "ID", "MaterialDensity", "E", "PoissonRatio", "CoatingThickness",
@@ -87,12 +95,14 @@ def read_f06_spool(example: str | Path = EXAMPLE) -> dict[str, Any]:
     legs = []
     for row in rows:
         length = positive("section length", row[1])
-        angle = non_negative("bend angle", row[3]) if len(row) > 3 and row[3] is not None else 0.0
+        angle = non_negative("pre-bend angle", row[3])
+        if angle:
+            axis = finite("pre-bend axis", row[4] if len(row) > 4 else None)
         if angle == 0.0:
             legs.append({"kind": "straight", "length_m": length})
         else:
             legs.append({"kind": "bend", "length_m": length, "bend_angle_deg": angle,
-                         "bend_axis_direction_deg": finite("bend axis direction", row[4]),
+                         "bend_axis_direction_deg": axis,
                          "bend_radius_m": length / math.radians(angle)})
     radii = {round(leg["bend_radius_m"], 9) for leg in legs if leg["kind"] == "bend"}
     if line["ContentsMethod"] != "Free flooding":
