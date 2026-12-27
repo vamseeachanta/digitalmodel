@@ -1,0 +1,1 @@
+- Regional metocean PIL200 (follow-up to #7520): store the 200-208 m deployment site depths and mark the 200 m case depth as assumed; the loader refuses record dates that are not ISO 8601 UTC date-times, an end not after the start and more record hours than the span holds; `current_profile_cases` accepts NumPy integer directions and refuses duplicates and non-real inputs.

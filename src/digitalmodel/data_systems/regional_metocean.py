@@ -95,6 +95,7 @@ import gzip
 import itertools
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime
@@ -318,7 +319,56 @@ def _check_joint_wind_wave(known: Mapping[str, Any], rid: str, joint: Mapping[st
                                     f"not joint_hours {joint['joint_hours']}")
 
 
+_UTC_DATE_TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+
+
+def _utc_date_time(rid: str, key: str, value: Any) -> datetime:
+    """An ISO 8601 UTC date-time ``YYYY-MM-DDThh:mm:ssZ`` (ASCII digits, a real calendar time)."""
+    if not isinstance(value, str) or not _UTC_DATE_TIME.fullmatch(value):
+        raise RegionalMetoceanError(
+            f"{rid}: {key} must be an ISO 8601 UTC date-time YYYY-MM-DDThh:mm:ssZ, got {value!r}")
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        raise RegionalMetoceanError(f"{rid}: {key} {value!r} is not a calendar date-time") from None
+
+
 def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
+    """Check one stored current profile beyond the schema.
+
+    Domain: ``profile`` is a schema-valid ``current_profile`` mapping.
+    ``record_start`` and ``record_end`` are ISO 8601 UTC date-times
+    (``YYYY-MM-DDThh:mm:ssZ``) with the end after the start, and
+    ``record_hours`` is at most the whole hours from start to end plus one.
+    ``site_water_depth_m`` and every ``site_depths_at_deployment_m`` entry are
+    finite positive reals (``validate.positive``); when the deployment depths
+    are listed, the site depth lies within their range and a
+    ``site_water_depth_basis`` states where the site depth comes from.
+    """
+    start = _utc_date_time(rid, "record_start", profile["record_start"])
+    end = _utc_date_time(rid, "record_end", profile["record_end"])
+    if end <= start:
+        raise RegionalMetoceanError(
+            f"{rid}: record_end {profile['record_end']} must be after record_start "
+            f"{profile['record_start']}")
+    span_hours = int((end - start).total_seconds() // 3600) + 1
+    if profile["record_hours"] > span_hours:
+        raise RegionalMetoceanError(
+            f"{rid}: record_hours {profile['record_hours']} exceeds the {span_hours} hours "
+            "from record_start to record_end")
+    site_depth = profile["site_water_depth_m"]
+    _data_positive(rid, "site_water_depth_m", site_depth)
+    deployed = profile.get("site_depths_at_deployment_m")
+    if deployed is not None:
+        for value in deployed:
+            _data_positive(rid, "site_depths_at_deployment_m", value)
+        if not min(deployed) <= site_depth <= max(deployed):
+            raise RegionalMetoceanError(
+                f"{rid}: site_water_depth_m {site_depth:g} is outside the deployment depths "
+                f"{min(deployed):g} to {max(deployed):g} m")
+        if not profile.get("site_water_depth_basis"):
+            raise RegionalMetoceanError(
+                f"{rid}: site_water_depth_basis is required when deployment depths are listed")
     depths = [b["depth_m"] for b in profile["bins"]]
     if depths != sorted(depths) or len(set(depths)) != len(depths):
         raise RegionalMetoceanError(
@@ -396,6 +446,16 @@ def summarise_current_profile(
     return bins, record_hours
 
 
+def _text_free_list(name: str, values: Any) -> list:
+    """A list from a non-text iterable; text, ``None`` and non-iterables are refused."""
+    if isinstance(values, (str, bytes)) or values is None:
+        raise RegionalMetoceanError(f"{name} must be a list, not {values!r}")
+    try:
+        return list(values)
+    except TypeError:
+        raise RegionalMetoceanError(f"{name} must be a list, not {values!r}") from None
+
+
 def current_profile_cases(
     region_id: str,
     *,
@@ -408,33 +468,61 @@ def current_profile_cases(
     The speeds are the stored measured statistics by depth bin, not
     return-period extremes. Direction is a caller input in degrees (the
     direction the current flows towards, 0 to 360): the profile holds speed
-    only.
+    only. The case water depth is the stored ``site_water_depth_m``; its
+    ``water_depth_source`` carries the profile's ``site_water_depth_basis``
+    when one is stored (for PIL200: assumed from the site code, deployments
+    200-208 m).
+
+    Domain: ``region_id`` is a region id string. ``statistics`` is a
+    non-empty, non-text iterable of unique names from
+    :data:`CURRENT_STATISTICS`. ``directions_deg`` is a non-empty, non-text
+    iterable of unique real scalars in [0, 360) degrees, checked with
+    :func:`digitalmodel.common.validate.in_range`: Python and NumPy integers
+    and floats (and zero-dimensional numeric arrays) are accepted; booleans
+    (also ``numpy.bool_``), NaN, infinity, ``None``, masked entries, text,
+    complex values, ``timedelta``/``datetime`` and ``numpy.timedelta64``/
+    ``numpy.datetime64`` are refused. ``catalogue`` is ``None`` (load the
+    stored dataset) or a :class:`RegionalMetocean`. The ``case_id`` writes the
+    direction with up to 15 significant figures and ``-0.0`` as ``0``.
     """
+    if not isinstance(region_id, str):
+        raise RegionalMetoceanError(f"region_id must be a region id string, got {region_id!r}")
+    if catalogue is not None and not isinstance(catalogue, RegionalMetocean):
+        raise RegionalMetoceanError("catalogue must be a RegionalMetocean or None")
+    stats = _text_free_list("statistics", statistics)
+    if not stats or any(not isinstance(s, str) or s not in CURRENT_STATISTICS for s in stats):
+        raise RegionalMetoceanError(f"statistic must be one of {', '.join(CURRENT_STATISTICS)}")
+    if len(set(stats)) != len(stats):
+        raise RegionalMetoceanError("statistics holds a duplicate statistic")
+    directions = []
+    for d in _text_free_list("directions_deg", directions_deg):
+        try:
+            directions.append(validate.in_range("direction_deg", d, 0, 360,
+                                                high_inclusive=False) + 0.0)
+        except (TypeError, ValueError):
+            raise RegionalMetoceanError(
+                f"direction must be a real number in [0, 360) degrees, got {d!r}") from None
+    if not directions:
+        raise RegionalMetoceanError("directions_deg must not be empty")
+    if len(set(directions)) != len(directions):
+        raise RegionalMetoceanError("directions_deg holds a duplicate direction")
     catalogue = catalogue if catalogue is not None else load_regional_metocean()
     region = _region(catalogue, region_id)
     profiles = region["current_profiles"]
     if not profiles:
         raise RegionalMetoceanError(
             f"{region_id}: no current profile ({NOT_ESTABLISHED}: {region['not_established']})")
-    stats = list(statistics)
-    if not stats or any(s not in CURRENT_STATISTICS for s in stats):
-        raise RegionalMetoceanError(f"statistic must be one of {', '.join(CURRENT_STATISTICS)}")
-    directions = []
-    for d in directions_deg:
-        if (isinstance(d, bool) or not isinstance(d, (int, float)) or not math.isfinite(d)
-                or not 0 <= d < 360):
-            raise RegionalMetoceanError("direction must be a number in [0, 360) degrees")
-        directions.append(float(d))
-    if not directions:
-        raise RegionalMetoceanError("directions_deg must not be empty")
     cases = []
     for profile, stat, direction in itertools.product(profiles, stats, directions):
         source = catalogue.sources[profile["citation_id"]]
         cases.append({
-            "case_id": f"{region_id}-{profile['id']}-{stat.removesuffix('_m_s')}-dir{direction:g}",
+            "case_id": (f"{region_id}-{profile['id']}-{stat.removesuffix('_m_s')}"
+                        f"-dir{direction:.15g}"),
             "environment": {
                 "water_depth_m": profile["site_water_depth_m"],
-                "water_depth_source": f"{profile['citation_id']}: site nominal depth",
+                "water_depth_source": (f"{profile['citation_id']}: "
+                                       + profile.get("site_water_depth_basis",
+                                                     "site nominal depth")),
                 "current": {
                     "statistic": stat,
                     "profile": [{"depth_m": b["depth_m"], "speed_m_s": b[stat]}
