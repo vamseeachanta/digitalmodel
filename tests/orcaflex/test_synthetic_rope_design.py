@@ -361,3 +361,44 @@ def test_event_count_requires_integer(events):
 def test_creep_domain(load, years):
     with pytest.raises((TypeError, ValueError), match="mean_load|service_years"):
         creep_elongation("polyester", load, years)
+
+
+@pytest.mark.parametrize("load,expected", [(0, 0.0), (20, 0.7), (100, 3.5)])
+def test_creep_value_and_citation_resolve_together(load, expected):
+    # Closing round #8860: 0.35 %/decade x (20 / 10) x (load / 20) for polyester,
+    # and the same result carries a citation that resolves in the tracked registry.
+    result = creep_elongation("polyester", load, 20)
+    assert result.value == pytest.approx(expected, abs=1e-12)
+    assert result.units == "%"
+    citation = result.citation
+    assert (citation.code_id, citation.publisher, citation.revision, citation.section) == (
+        "api-rp-2sm", "API", "2001+2007", "§5.5")
+    validate_citation(citation)  # raises CitationResolutionError if the page or its ids disagree
+
+
+@pytest.mark.parametrize("material,watch,critical", [
+    ("polyester", 100_000, 1_000_000), ("aramid", 250_000, 2_000_000), ("hmpe", 1_000_000, 5_000_000),
+])
+def test_compression_thresholds_and_citation_resolve_together(material, watch, critical):
+    below = axial_compression_fatigue_check(material, watch - 1)
+    at_watch = axial_compression_fatigue_check(material, watch)
+    at_critical = axial_compression_fatigue_check(material, critical)
+    assert [v.severity for v in (below, at_watch, at_critical)] == [
+        CompressionFatigueSeverity.OK, CompressionFatigueSeverity.WATCH,
+        CompressionFatigueSeverity.CRITICAL]
+    assert at_watch.citation.section == "§5.6"
+    validate_citation(at_watch.citation)
+
+
+@pytest.mark.parametrize("events", ["5", None, float("nan"), -1, 1j])
+def test_event_count_refuses_non_integer_kinds(events):
+    with pytest.raises((TypeError, ValueError)):
+        axial_compression_fatigue_check("polyester", events)
+
+
+def test_event_count_refuses_numpy_time_and_masked_values():
+    import numpy as np
+
+    for events in (np.timedelta64(5, "s"), np.ma.masked, np.bool_(True)):
+        with pytest.raises((TypeError, ValueError)):
+            axial_compression_fatigue_check("polyester", events)

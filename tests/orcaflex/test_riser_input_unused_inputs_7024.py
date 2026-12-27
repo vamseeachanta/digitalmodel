@@ -154,3 +154,32 @@ def test_buoyant_pipe_outside_sizing_domain(kind):
     assert model.to_legacy().pipe.submerged_weight_per_m == pytest.approx(-94.66, abs=.01)
     with pytest.raises(ValueError, match="submerged weight"):
         run_riser_input(model)
+
+
+def test_flexible_example_yaml_module_floats_the_coated_pipe():
+    # Closing round #8860: the complete example file, not a synthetic input.
+    from pathlib import Path
+    import math
+
+    from digitalmodel.orcaflex.riser_input_schema import load_riser_input
+
+    path = Path(__file__).resolve().parents[2] / "examples" / "riser_input" / "riser_flexible.yml"
+    model = load_riser_input(path)
+    design = model.to_legacy()
+    pipe = design.pipe
+    coated_od = pipe.outer_diameter + 2 * pipe.coating_thickness  # 0.30 + 2 x 0.04 = 0.38 m
+    assert coated_od == pytest.approx(0.38)
+
+    def uplift(module_od):
+        # (rho_sw - rho_module) g A_annulus - submerged pipe weight, N/m
+        area = math.pi / 4 * (module_od ** 2 - coated_od ** 2)
+        return ((pipe.seawater_density - design.buoyancy_density) * 9.80665 * area
+                - pipe.submerged_weight_per_m)
+
+    # 575 x 9.80665 x 0.218420 = 1231.63 N/m; minus 1007.98 N/m = +223.65 N/m
+    assert design.buoyancy_od == 0.65
+    assert design.net_uplift_per_m == pytest.approx(uplift(0.65), rel=1e-12)
+    assert design.net_uplift_per_m == pytest.approx(223.65, abs=0.01)
+    # The former 0.60 m module: 575 x 9.80665 x 0.169332 = 954.84; minus 1007.98 = -53.14 N/m
+    assert uplift(0.60) == pytest.approx(-53.14, abs=0.01)
+    assert run_riser_input(model)["results"]["net_uplift_per_m_N"] == 223.7
