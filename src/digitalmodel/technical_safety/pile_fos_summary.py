@@ -19,9 +19,9 @@ tension load, both in kN. The tension capacity is one of:
 - a caller value in kN;
 - a ``PileCapacityResult`` (``geotechnical.pile_capacity``) or an
   ``AxialCapacityResult`` (``geotechnical.piles.axial_capacity``), of which
-  only the shaft friction Qf is taken, with no end bearing. API RP 2A-WSD
-  21st ed. Sec. 6.4.1 states that the pullout capacity should not exceed Qf,
-  so the value is the upper bound of that clause. This is the rule of the
+  only the shaft friction Qf is taken, with no end bearing. The pullout
+  clause of API RP 2A-WSD 21st ed. (locator assumed, not read from a licensed
+  copy) states that the pullout capacity should not exceed Qf, so the value is the upper bound of that clause. This is the rule of the
   tension cases of ``geotechnical.pile_axial_cases`` (#7316);
 - a tension case result of ``geotechnical.pile_axial_cases.evaluate_case``
   (``load_direction`` "tension"); a compression case result is refused.
@@ -50,7 +50,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from digitalmodel.common._screening import require_positive
+from digitalmodel.common._screening import require_finite, require_positive
 from digitalmodel.geotechnical.pile_axial_cases import TENSION_GAPS, TENSION_SOURCE
 from digitalmodel.geotechnical.pile_capacity import PileCapacityResult
 from digitalmodel.geotechnical.piles import AxialCapacityResult
@@ -136,7 +136,7 @@ def summarise_pile_fos(
 
 def _tension_capacity(pile_id: str, value: object) -> tuple[float, str, tuple[str, ...]]:
     if isinstance(value, (PileCapacityResult, AxialCapacityResult)):
-        # API RP 2A-WSD 21st ed. Sec. 6.4.1: pullout capacity not above Qf.
+        # API RP 2A-WSD 21st ed., pullout clause (locator assumed): not above Qf.
         # The end bearing of the compression result is discarded.
         qf = require_positive(f"shaft friction of {pile_id}", value.skin_friction_kn)
         return (qf, f"shaft friction Qf of {value.standard}, no end bearing; {TENSION_SOURCE}",
@@ -147,9 +147,12 @@ def _tension_capacity(pile_id: str, value: object) -> tuple[float, str, tuple[st
                 f"tension capacity of {pile_id}: the pile_axial_cases result is a "
                 f"{value['load_direction']!r} case; evaluate a static_axial_tension case"
             )
-        if value.get("end_bearing_kn", 0.0) != 0.0:
+        if require_finite(f"end bearing of {pile_id}", value.get("end_bearing_kn")) != 0.0:
             raise ValueError(f"tension capacity of {pile_id} carries end bearing")
         cap = require_positive(f"tension capacity of {pile_id}", value.get("total_capacity_kn"))
+        shaft = require_positive(f"shaft friction of {pile_id}", value.get("skin_friction_kn"))
+        if cap != shaft:
+            raise ValueError(f"tension capacity of {pile_id} must equal shaft friction")
         sources = value.get("sources") or [TENSION_SOURCE]
         return (cap, f"pile_axial_cases tension case {value.get('case_id')!r}; "
                 + "; ".join(str(x) for x in sources),

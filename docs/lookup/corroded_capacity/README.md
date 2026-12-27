@@ -66,7 +66,7 @@ Refinement adds a midpoint where a ratio column changes by more than 0.02 (full)
 - RSTRENG (`rstreng_effective_area`) takes a measured depth profile, not one depth and one length.
 - Interacting defects, combined loads, the 2015 Part A tables (which the module marks as not checked), absolute sizing, and other StD values.
 - Check flow stress against the specified tensile strength for the selected grade. For this X80 row, original B31G uses 1.1 × 80 = 88 ksi and Modified B31G uses 80 + 10 = 90 ksi. Both are below the tabulated 90.6 ksi. Applicability to a particular X80 pipe is not established by that comparison.
-- Part B and Part A refuse D/t ≤ 2 (#6250), so the range probe at D/t 1.01 is refused by both DNV functions. `corroded_pipe` (B31G and Modified B31G) still accepts any D/t above 1 and gives a finite pressure there. The table stays within D/t 5 to 150.
+- Part B and Part A refuse D/t ≤ 2 (#6250), and `corroded_pipe` (B31G and Modified B31G) refuses D − 2t ≤ 0, so all four functions refuse the range probe at D/t 1.01. The table stays within D/t 5 to 150.
 
 ## Table 1: 77 invariants across cells and neighbours
 

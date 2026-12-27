@@ -13,6 +13,8 @@ References:
     - Downing, S.D. and Socie, D.F., "Simple rainflow counting algorithms"
 """
 
+from numbers import Real
+
 import numpy as np
 import pandas as pd
 from typing import Tuple, List, Optional, Dict, Any
@@ -53,6 +55,14 @@ class RainflowCounter:
         Returns:
             Tuple of (ranges, counts) arrays
         """
+        gate = self.gate_value
+        if gate is not None and (not isinstance(gate, Real) or isinstance(gate, bool)
+                                 or not np.isfinite(gate) or gate < 0):
+            raise ValueError("gate_value must be finite and non-negative")
+        if not pd.api.types.is_list_like(time_series) or pd.api.types.infer_dtype(
+            time_series, skipna=False
+        ) not in {"integer", "floating", "mixed-integer-float", "empty"}:
+            raise ValueError("time_series must contain real load samples")
         logger.info(f"Starting rainflow counting on {len(time_series)} data points")
         
         # Extract peaks and valleys (reversals)
@@ -63,10 +73,10 @@ class RainflowCounter:
         # Work on a local list: threads can share one counter, and reading back
         # self.cycles here could return another thread's cycles.
         cycles = self._rainflow_algorithm(reversals, reversal_indices)
-        if self.gate_value is not None:
+        if gate is not None:
             cycles = [
                 cycle for cycle in cycles
-                if cycle.range_value >= self.gate_value
+                if cycle.range_value >= gate
             ]
             logger.debug(f"After gate filter: {len(cycles)} cycles remain")
         self.cycles = cycles
@@ -235,9 +245,9 @@ class RainflowCounter:
                 f.write(f"# Total Cycles: {stats['total_cycles']}\n")
                 f.write(f"# Full Cycles: {stats['full_cycles']}\n")
                 f.write(f"# Half Cycles: {stats['half_cycles']}\n")
-                f.write(f"# Max Range: {stats['max_range']:.6f}\n")
-                f.write(f"# Min Range: {stats['min_range']:.6f}\n")
-                f.write(f"# Mean Range: {stats['mean_range']:.6f}\n")
+                f.write(f"# Max Range: {stats['max_range']}\n")
+                f.write(f"# Min Range: {stats['min_range']}\n")
+                f.write(f"# Mean Range: {stats['mean_range']}\n")
             
             df.to_csv(f, index=False)
         
