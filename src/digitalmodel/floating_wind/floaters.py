@@ -176,7 +176,15 @@ class FloaterProperties(BaseModel):
         0.0,
         description="Pitch radius of gyration about the CG, kyy = sqrt(I55/m) (m)",
     )
+    roll_radius_gyration_m: float | None = Field(
+        None,
+        description=(
+            "Roll radius of gyration about the CG, kxx = sqrt(I44/m) (m); "
+            "None means the hull is treated as symmetric (kxx = kyy)"
+        ),
+    )
 
+    tendon_pretension_kN: float = Field(0.0, description="Total vertical tendon force (kN)")
     tendon_stabilised: bool = Field(
         False,
         description="True when vertical stability is tendon- not waterplane-derived (TLP)",
@@ -241,15 +249,16 @@ def _assemble(
     k_horizontal_m: float,
     ca_heave: float,
     ca_pitch: float,
-    tendon_stabilised: bool = False,
     tendon_heave_period_s: float | None = None,
-    tendon_pitch_period_s: float | None = None,
+    tendon_pitch_stiffness: float | None = None,
+    pitch_bm_m: float | None = None,
+    k_roll_horizontal_m: float | None = None,
     extra_notes: tuple[str, ...] = (),
 ) -> FloaterProperties:
     """Close the mass balance and assemble a :class:`FloaterProperties`.
 
-    Ballast makes up the difference between buoyancy and the (steel + topside)
-    light weight. A negative ballast means the concept is too heavy to float at
+    Ballast or TLP tendon force balances buoyancy less light weight.
+    A negative ballast means the concept is too heavy to float at
     the requested draft -> ``feasible = False`` and the ballast is clamped to 0.
     """
     notes = list(extra_notes)
@@ -263,6 +272,15 @@ def _assemble(
             "at this draft"
         )
         ballast_mass_t = 0.0
+
+    tendon_stabilised = tendon_pitch_stiffness is not None
+    pretension = 0.0
+    if tendon_stabilised:
+        pretension = ballast_mass_t * G_STANDARD  # surplus tonnes to kN
+        ballast_mass_t = 0.0
+        if pretension <= 0:
+            feasible = False
+            notes.append("infeasible: no positive tendon pretension")
 
     total_mass_t = steel_mass_t + ballast_mass_t + topside_mass_t
 
@@ -282,7 +300,7 @@ def _assemble(
     # term -- each lumped mass at its height above the CG -- is dominant for a
     # floating-wind unit because the high, heavy turbine has a long lever arm.
     # The horizontal term captures the hull's in-plane mass spread (column
-    # footprint for a semi/TLP, hull breadth for a barge, ~0 for a spar).
+    # footprint for a semi/TLP, hull length for a barge, ~0 for a spar).
     i_vertical = (
         steel_mass_t * (kg_hull_m - kg_m) ** 2
         + ballast_mass_t * (ballast_cg_m - kg_m) ** 2
@@ -291,14 +309,25 @@ def _assemble(
     i_horizontal = total_mass_t * k_horizontal_m**2
     i55_t_m2 = i_vertical + i_horizontal
     kyy_m = math.sqrt(i55_t_m2 / total_mass_t) if total_mass_t > 0 else 0.0
+    # Roll uses the same vertical term and its own in-plane spread (hull beam
+    # for a barge). Symmetric hulls pass None and keep kxx = kyy.
+    kxx_m = None
+    if k_roll_horizontal_m is not None and total_mass_t > 0:
+        kxx_m = math.sqrt(
+            (i_vertical + total_mass_t * k_roll_horizontal_m**2) / total_mass_t
+        )
 
-    if tendon_stabilised:
+    if tendon_pitch_stiffness is not None:
         heave_period = tendon_heave_period_s if tendon_heave_period_s else math.nan
-        pitch_period = tendon_pitch_period_s if tendon_pitch_period_s else math.nan
+        # Same 30% added inertia assumption as for tendon heave.
+        pitch_period = 2 * math.pi * math.sqrt(
+            1.3 * _KG_PER_TONNE * i55_t_m2 / tendon_pitch_stiffness
+        )
     else:
         heave_period = _heave_period(total_mass_t, waterplane_area_m2, ca_heave)
         pitch_period = _pitch_period(
-            i55_t_m2, displacement_t, gm_m, ca_pitch
+            i55_t_m2, displacement_t,
+            gm_m if pitch_bm_m is None else kb_m + pitch_bm_m - kg_m, ca_pitch
         )
         if gm_m <= 0.0:
             notes.append("non-positive GM: statically unstable on waterplane alone")
@@ -319,6 +348,8 @@ def _assemble(
         heave_natural_period_s=heave_period,
         pitch_natural_period_s=pitch_period,
         pitch_radius_gyration_m=kyy_m,
+        roll_radius_gyration_m=kxx_m,
+        tendon_pretension_kN=pretension,
         tendon_stabilised=tendon_stabilised,
         feasible=feasible,
         notes=tuple(notes),
@@ -326,6 +357,14 @@ def _assemble(
 
 
 # --- archetype models --------------------------------------------------------
+
+
+def _check_spacing(n_columns: int, column_radius: float, column_diameter: float) -> None:
+    spacing = 2.0 * column_radius * math.sin(math.pi / n_columns)
+    if spacing <= column_diameter:
+        raise ValueError(
+            "columns overlap: adjacent spacing 2 R sin(pi/n) must exceed column_diameter"
+        )
 
 
 class SemiSubmersible(BaseModel):
@@ -388,11 +427,7 @@ class SemiSubmersible(BaseModel):
             )
         if self.pontoon_height >= self.draft:
             raise ValueError("pontoon_height must be less than draft")
-        spacing = 2.0 * self.column_radius * math.sin(math.pi / self.n_columns)
-        if spacing <= self.column_diameter:
-            raise ValueError(
-                "columns overlap: adjacent spacing 2 R sin(pi/n) must exceed column_diameter"
-            )
+        _check_spacing(self.n_columns, self.column_radius, self.column_diameter)
         return self
 
     def properties(self, topside: TurbineTopside) -> FloaterProperties:
@@ -509,8 +544,7 @@ class TLP(BaseModel):
     ``EA`` (N) over length ``tendon_length`` (the water depth less draft), not
     from the waterplane. Hydrostatic ``GM`` is still reported (it is often small
     or negative -- the tendons carry pitch), and the heave/pitch periods are
-    derived from the tendon stiffness, placing them well below the wave band by
-    design.
+    derived from tendon stiffness and the moving mass including the topside.
 
     Inputs must be finite numbers, not booleans.
     """
@@ -546,6 +580,7 @@ class TLP(BaseModel):
 
     @model_validator(mode="after")
     def _check_geometry(self) -> "TLP":
+        _check_spacing(self.n_columns, self.column_radius, self.column_diameter)
         if self.pontoon_height >= self.draft:
             raise ValueError("pontoon_height must be less than draft")
         return self
@@ -583,8 +618,6 @@ class TLP(BaseModel):
             / 2.0
         )
         kyy = 0.45 * (2.0 * self.column_radius)
-        i_pitch = total_light * _KG_PER_TONNE * kyy**2 * 1.3
-        pitch_period = 2.0 * math.pi * math.sqrt(i_pitch / k_pitch)
 
         return _assemble(
             archetype=FloaterArchetype.TLP,
@@ -600,12 +633,11 @@ class TLP(BaseModel):
             k_horizontal_m=kyy,
             ca_heave=0.0,
             ca_pitch=0.0,
-            tendon_stabilised=True,
             tendon_heave_period_s=heave_period,
-            tendon_pitch_period_s=pitch_period,
+            tendon_pitch_stiffness=k_pitch,
             extra_notes=(
                 "tendon-stabilised: heave/pitch periods set by tendon axial "
-                "stiffness, kept below the wave band by design",
+                "stiffness and light mass without ballast",
             ),
         )
 
@@ -645,18 +677,19 @@ class Barge(BaseModel):
         v = self.length * self.beam * self.draft * self.block_coeff
         displacement_t = RHO_SEAWATER * v / _KG_PER_TONNE
         a_wp = self.length * self.beam * self.waterplane_coeff
-        # Transverse waterplane inertia governs the smaller (roll) GM; use it as
-        # the conservative screening value.
-        i_wp = self.waterplane_coeff * self.length * self.beam**3 / 12.0
-        bm = i_wp / v
+        # Screen the weaker axis for stability, use longitudinal GM for pitch.
+        pitch_bm = a_wp * self.length**2 / (12.0 * v)
+        bm = min(pitch_bm, a_wp * self.beam**2 / (12.0 * v))
         kb = self.draft / 2.0
         kg_hull = self.steel_vcg_frac * self.draft
         topside_cg = self.draft + topside.cg_above_waterline_m()
-        # Roll (beam-governed) is the conservative screening axis; rms ~ B/sqrt(12).
-        k_horiz = self.beam / math.sqrt(12.0)
+        # In-plane spread: length for pitch, beam for roll (rms ~ L/sqrt(12), B/sqrt(12)).
+        k_horiz = self.length / math.sqrt(12.0)
+        k_roll = self.beam / math.sqrt(12.0)
 
         return _assemble(
             archetype=FloaterArchetype.BARGE,
+            pitch_bm_m=pitch_bm,
             draft_m=self.draft,
             displacement_t=displacement_t,
             steel_mass_t=self.steel_mass_t,
@@ -667,6 +700,7 @@ class Barge(BaseModel):
             kg_hull_m=kg_hull,
             topside_cg_above_keel_m=topside_cg,
             k_horizontal_m=k_horiz,
+            k_roll_horizontal_m=k_roll,
             ca_heave=self.ca_heave,
             ca_pitch=self.ca_pitch,
         )

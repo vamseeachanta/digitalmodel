@@ -1,0 +1,1 @@
+- `oracle_tests` generates pytest cases that check whether independent report assertions catch deliberately altered values and verdicts.

@@ -558,7 +558,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Aria
 <text x="522" y="112.84" class="tc" text-anchor="start" data-col="component"><tspan>Upper flex joint (UFJ)</tspan></text>
 <text x="740" y="112.84" class="tc" text-anchor="end" data-col="qty"><tspan data-field="count" data-unit="count" data-decimals="0">1</tspan></text>
 <text x="755" y="112.84" class="tl" text-anchor="middle" data-col="qty_x"><tspan>×</tspan></text>
-<text x="795" y="112.84" class="tc" text-anchor="end" data-col="qty_len"><tspan data-field="joint_length_m" data-unit="ft" data-decimals="1">3.3</tspan></text>
+<text x="795" y="112.84" class="tc" text-anchor="end" data-col="qty_len"><tspan data-field="joint_length_m" data-unit="ft" data-decimals="2">3.28</tspan></text>
 <text x="870" y="112.84" class="tc" text-anchor="end" data-col="top"><tspan data-field="top_el_m" data-unit="m" data-decimals="2">+22.00</tspan></text>
 <text x="944" y="112.84" class="tc" text-anchor="end" data-col="top_ft"><tspan>(</tspan><tspan data-field="top_el_m" data-unit="ft" data-decimals="1">+72.2</tspan><tspan>)</tspan></text>
 <text x="1016" y="112.84" class="tc" text-anchor="end" data-col="bot"><tspan data-field="bottom_el_m" data-unit="m" data-decimals="2">+21.00</tspan></text>
@@ -783,7 +783,7 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Aria
 <text x="522" y="1158.77" class="tc" text-anchor="start" data-col="component"><tspan>Lower flex joint (LFJ)</tspan></text>
 <text x="740" y="1158.77" class="tc" text-anchor="end" data-col="qty"><tspan data-field="count" data-unit="count" data-decimals="0">1</tspan></text>
 <text x="755" y="1158.77" class="tl" text-anchor="middle" data-col="qty_x"><tspan>×</tspan></text>
-<text x="795" y="1158.77" class="tc" text-anchor="end" data-col="qty_len"><tspan data-field="joint_length_m" data-unit="ft" data-decimals="1">3.3</tspan></text>
+<text x="795" y="1158.77" class="tc" text-anchor="end" data-col="qty_len"><tspan data-field="joint_length_m" data-unit="ft" data-decimals="2">3.28</tspan></text>
 <text x="870" y="1158.77" class="tc" text-anchor="end" data-col="top"><tspan data-field="top_el_m" data-unit="m" data-decimals="2">−1,478.50</tspan></text>
 <text x="944" y="1158.77" class="tc" text-anchor="end" data-col="top_ft"><tspan>(</tspan><tspan data-field="top_el_m" data-unit="ft" data-decimals="1">−4,850.7</tspan><tspan>)</tspan></text>
 <text x="1016" y="1158.77" class="tc" text-anchor="end" data-col="bot"><tspan data-field="bottom_el_m" data-unit="m" data-decimals="2">−1,479.50</tspan></text>

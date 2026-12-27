@@ -145,7 +145,7 @@ def main(argv: list[str]) -> int:
         ModularModelGenerator(folder / "spec.yml").generate(folder / "model")
         (folder / "run.md").write_text(run_md(name, spec, x, basis), encoding="utf-8",
                                        newline="\n")
-        record_case_folder(folder)
+        record_case_folder(folder, generated={"spec.yml", "run.md"})
         digest = hashlib.sha256((folder / "model" / "includes" / "20_generic_objects.yml")
                                 .read_bytes()).hexdigest()
         index.append({"case": name, "objects_sha256": digest})
