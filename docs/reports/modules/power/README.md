@@ -23,6 +23,10 @@ Revision F fixes F10 except PV reactive limits: a non-converged load flow
 returns no bus or branch values, and each bus result reports `v_status`
 against its voltage limits.
 
+Revision G fixes F7 except isochronous saturation: a droop governor takes an
+optional no-load frequency setting (`no_load_freq_hz`), so a droop unit can
+carry load at nominal frequency.
+
 Rebuild from the repository root:
 
 ```sh
