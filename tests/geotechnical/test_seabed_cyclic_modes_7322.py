@@ -207,3 +207,15 @@ def test_uplift_refuses_zero_denominator():
     # At the start, zero suction and zero P0 give A_UL + delta_zeta = 0.
     with pytest.raises(SeabedSoilModelError, match="denominator"):
         _uplift(0.35, start_resistance_kn_per_m=0.0, f_suc=0.0)
+
+
+@pytest.mark.parametrize("z, reason", [(0.000104, "denominator"), (0.0001043471, "not established")])
+def test_shallow_uplift_refuses_both_sides_of_eq6_pole(z, reason):
+    # Table 1, Eq (1) shallow branch: Pu(0.0005) = 0.705839 kN/m.
+    # Eqs (5)-(7) give denominators -0.000219004 and +0.000038887.
+    # The latter gives +927.277 kN/m with H_UL > 1, above the decay bound.
+    assert ultimate_penetration_resistance_kn_per_m(
+        penetration_m=0.0005, **SOIL) == pytest.approx(0.705839, abs=5e-7)
+    with pytest.raises(SeabedSoilModelError, match=reason):
+        _uplift(z, start_penetration_m=0.0005, start_resistance_kn_per_m=-0.353,
+                max_penetration_m=0.035, suction_start_penetration_m=0.002)
