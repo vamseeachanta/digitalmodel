@@ -1,0 +1,1 @@
+- Operator coverage register: rows for openfoam near_wall_acceptance.py and convergence_audit.py; grid_convergence.py excluded (#6960).
