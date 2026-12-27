@@ -14,7 +14,9 @@ statuses: [passed, failed, not run]
 machine_classes: rerun-rules.md, Table 2 (A to D). The programme machines map M1, M2 -> C; M3 -> B; M4 -> D.
 reference_uncertainty_default: not stated in the record
 evidence_rule: Each check reads one value from a committed record (`record`, path from the repository root) and
-  compares it with `max_abs`, `min`, `max` or `equals`. Selector segments are separated by dots, or given as a list
+  compares it with `max_abs`, `min`, `max` or `equals`. A `max_abs` check also names the `unit` of the stored value
+  ('%' or '1') and whether the record stores a `signed` error or its `magnitude` (#9148); the bound applies to the
+  magnitude, through the shared absolute_residual operator. Selector segments are separated by dots, or given as a list
   when a key holds a dot; `name[key=value]` picks the one list item whose `key` equals `value`
   (`name[k1=v1,k2=v2]` when one key is not enough).
 
@@ -77,9 +79,9 @@ entries:
       result: mean Nu +2.5 % free and +4.7 % forced on the fine grid; interface heat flow within 0.01 %
       record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json
     evidence:
-      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=free_fine].Nu_error_pct', max_abs: 5.0}
-      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=forced_fine].Nu_error_pct', max_abs: 5.0}
-      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=forced_fine].mismatch_air_copper_pct', max_abs: 1.0}
+      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=free_fine].Nu_error_pct', max_abs: 5.0, unit: '%', stored: signed}
+      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=forced_fine].Nu_error_pct', max_abs: 5.0, unit: '%', stored: signed}
+      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=forced_fine].mismatch_air_copper_pct', max_abs: 1.0, unit: '%', stored: magnitude}
     scope: The air side carries almost all the resistance; conduction in the solid is hardly tested (HT-03 does that).
 
   - id: HT-03
@@ -123,9 +125,9 @@ entries:
       result: fine grid +1.7, +2.4 and +0.4 %; grid uncertainty 1.4, 1.3 and 1.8 %
       record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json
     evidence:
-      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v5.6_fine].error_pct', max_abs: 5.0}
-      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v8.8_fine].error_pct', max_abs: 5.0}
-      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v11.5_fine].error_pct', max_abs: 5.0}
+      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v5.6_fine].error_pct', max_abs: 5.0, unit: '%', stored: signed}
+      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v8.8_fine].error_pct', max_abs: 5.0, unit: '%', stored: signed}
+      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v11.5_fine].error_pct', max_abs: 5.0, unit: '%', stored: signed}
       - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: [grid_uncertainty, '5.6', R_ja, U_fine_pct], max: 3.0}
     scope: Air-cooled heat sink only; 0.5 K/W of the total is a data-sheet junction-to-case value added after the run.
 
@@ -313,7 +315,7 @@ entries:
       result: force 12.12 N against 12.55 N (3.4 % low); phase within 1.9 degrees; one reduced mesh
       record: docs/api/cfd/cases/maccamy_fuchs/mf_results.json
     evidence:
-      - {record: docs/api/cfd/cases/maccamy_fuchs/mf_results.json, select: gate.force_rel_error, max_abs: 0.05}
+      - {record: docs/api/cfd/cases/maccamy_fuchs/mf_results.json, select: gate.force_rel_error, max_abs: 0.05, unit: '1', stored: magnitude}
       - {record: docs/api/cfd/cases/maccamy_fuchs/mf_results.json, select: gate.within_phase_gate, equals: true}
     scope: One condition (ka 0.95), OpenFOAM v2312; programme rule 5.1.1 asks for a re-run on the version used.
 
@@ -337,8 +339,8 @@ entries:
       record: docs/api/cfd/sloshing-spheric.json
     evidence:
       - {record: docs/api/cfd/sloshing-spheric.json, select: comparison.within_experimental_scatter, equals: true}
-      - {record: docs/api/structural/sloshing-cfd-benchmark.json, select: 'free_decay.points[case=freedecay_hl15].rel_error', max_abs: 0.01}
-      - {record: docs/api/structural/sloshing-cfd-benchmark.json, select: 'free_decay.points[case=freedecay_hl30].rel_error', max_abs: 0.01}
+      - {record: docs/api/structural/sloshing-cfd-benchmark.json, select: 'free_decay.points[case=freedecay_hl15].rel_error', max_abs: 0.01, unit: '1', stored: magnitude}
+      - {record: docs/api/structural/sloshing-cfd-benchmark.json, select: 'free_decay.points[case=freedecay_hl30].rel_error', max_abs: 0.01, unit: '1', stored: magnitude}
     scope: Two-dimensional only, OpenFOAM v2312; the three-dimensional programme case has scaling runs only.
 
   - id: WL-01
