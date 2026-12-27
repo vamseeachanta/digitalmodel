@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.custom.API_STD_2RD import APISTD2RDMethods as api
@@ -50,6 +51,34 @@ def test_revised_allowance():
     pipe.pressureContainment("operation")
     assert pipe.incidentPressureContainmentLimits["wall"] == pytest.approx(3.09041, abs=.00001)
     assert not pipe.incidentPressureburstCheckPass
+
+
+@pytest.mark.parametrize("allowance", [-.125, .5, .6, math.nan, math.inf, True, np.bool_(True),
+                                       "0.1", np.timedelta64(1, "s"), .1j])
+def test_bad_allowance(allowance):
+    pipe = make_pipe(pli=4.9, plt=6, ph=7, external=.5)
+    with pytest.raises((ValueError, TypeError)):
+        pipe.updateCorrosionAllowance(allowance)
+    assert pipe.corrosionAllowance == 0 and pipe.thickness1["operation"] == .5
+
+
+def test_negative_allowance_no_false_pass():
+    # The review case: a -0.125 in allowance once raised the 0.5 in wall to 0.625 in.
+    pipe = make_pipe(pli=4.9, plt=6, ph=7, external=.5)
+    with pytest.raises(ValueError):
+        pipe.updateCorrosionAllowance(-.125)
+    pipe.pressureContainment("operation")
+    assert pipe.thickness2["operation"] == .5
+    assert pipe.incidentPressureContainmentLimits["wall"] == pytest.approx(4.16534, abs=.00001)
+    assert not pipe.incidentPressureburstCheckPass
+
+
+def test_allowance_refreshes_thickness():
+    pipe = make_pipe(pli=4.1, plt=4.8, ph=6, external=.5)
+    pipe.updateCorrosionAllowance(np.int32(0))
+    pipe.updateCorrosionAllowance(.125)
+    assert pipe.thickness1["operation"] == pytest.approx(.375)
+    assert pipe.thickness3["operation"] == pytest.approx(.4375)
 
 
 def test_missing_mill_pressure():

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 if __package__:
@@ -151,8 +152,24 @@ class DNVOSF101Pipe(RigidPipe):
 
     # ACTION: Find reference for corrosion allowance per DNV standards or default value
     def updateCorrosionAllowance(self, CorrosionAllowance=None):
-        if CorrosionAllowance is not None:
-            self.corrosionAllowance = CorrosionAllowance
+        """Set the corrosion allowance (in) and refresh derived thicknesses.
+
+        Accepted domain: None (keep the current value) or a real, finite,
+        nonnegative value (no Booleans, NaN, text, complex or time values)
+        below the nominal wall less the fabrication tolerance.
+        """
+        if CorrosionAllowance is None:
+            return
+        allowance = validate.non_negative("CorrosionAllowance", CorrosionAllowance)
+        tolerance = self.thicknessFabricationTolerance or 0.0
+        if allowance >= self.nominalWallThickness - tolerance:
+            raise ValueError(
+                f"CorrosionAllowance {allowance} leaves no wall: nominal "
+                f"{self.nominalWallThickness} less tolerance {tolerance}"
+            )
+        self.corrosionAllowance = allowance
+        if self.thickness1:  # thicknesses derived from the previous allowance
+            self.DNVThickness()
 
     # ACTION: Find reference for Erosion allowance per DNV standards or default value
     def updateErosionAllowance(self, ErosionAllowance=None):
