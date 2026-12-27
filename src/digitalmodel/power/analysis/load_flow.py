@@ -193,16 +193,23 @@ class PowerFlowResult:
         Number of iterations performed.
     bus_results : list[dict[str, Any]]
         Per-bus results with keys: bus_id, v_pu, angle_deg,
-        p_net_pu, q_net_pu.
+        p_net_pu, q_net_pu, v_min_pu, v_max_pu and v_status ("low",
+        "high" or "ok" against the bus's inclusive voltage limits).
+        Empty when ``converged`` is false: the last iterate is not a
+        solution.
     branch_results : list[dict[str, Any]]
         Per-branch results with keys: from_bus, to_bus,
         p_flow_pu, q_flow_pu, p_loss_pu, q_loss_pu.
+        Empty when ``converged`` is false.
+    voltage_violations : list[int]
+        Bus IDs whose solved voltage lies outside [v_min_pu, v_max_pu].
     """
 
     converged: bool
     iterations: int
     bus_results: list[dict[str, Any]]
     branch_results: list[dict[str, Any]]
+    voltage_violations: list[int] = field(default_factory=list)
 
 
 def build_ybus(network: Network) -> np.ndarray:
@@ -397,6 +404,15 @@ def solve_power_flow(
         for ci, i in enumerate(pq_idx):
             v[i] += dx[n_pv_pq + ci]
 
+    if not converged:
+        # F10 (#7106): the last iterate is not a solution; return no values.
+        return PowerFlowResult(
+            converged=False,
+            iterations=iteration,
+            bus_results=[],
+            branch_results=[],
+        )
+
     # Recompute final power injections
     p_calc = np.zeros(n)
     q_calc = np.zeros(n)
@@ -414,13 +430,26 @@ def solve_power_flow(
 
     # Bus results
     bus_results: list[dict[str, Any]] = []
+    voltage_violations: list[int] = []
     for i, bus in enumerate(network.buses):
+        v_pu = float(v[i])
+        if v_pu < bus.v_min_pu:
+            v_status = "low"
+        elif v_pu > bus.v_max_pu:
+            v_status = "high"
+        else:
+            v_status = "ok"
+        if v_status != "ok":
+            voltage_violations.append(bus.bus_id)
         bus_results.append({
             "bus_id": bus.bus_id,
-            "v_pu": float(v[i]),
+            "v_pu": v_pu,
             "angle_deg": float(math.degrees(theta[i])),
             "p_net_pu": float(p_calc[i]),
             "q_net_pu": float(q_calc[i]),
+            "v_min_pu": bus.v_min_pu,
+            "v_max_pu": bus.v_max_pu,
+            "v_status": v_status,
         })
 
     # Branch results
@@ -461,4 +490,5 @@ def solve_power_flow(
         iterations=iteration,
         bus_results=bus_results,
         branch_results=branch_results,
+        voltage_violations=voltage_violations,
     )

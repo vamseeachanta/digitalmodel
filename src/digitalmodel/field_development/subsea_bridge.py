@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common.validate import in_range, positive
+
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -378,7 +380,7 @@ class SubseaFieldCatalog:
             Target production capacity in bopd (must be > 0).
         depth_weight : float
             Weight applied to the depth dimension (default 0.7).
-            Must be in (0, 1).
+            Must be in [0, 1].
         capacity_weight : float
             Weight applied to the capacity dimension (default 0.3).
             Must satisfy ``depth_weight + capacity_weight == 1.0``.
@@ -392,7 +394,7 @@ class SubseaFieldCatalog:
         ------
         ValueError
             If ``water_depth`` or ``production_capacity`` are not positive,
-            or if the weights do not sum to 1.0.
+            or if the weights are outside [0, 1] or do not sum to 1.0.
 
         Examples
         --------
@@ -400,16 +402,12 @@ class SubseaFieldCatalog:
         ...     water_depth=2200, production_capacity=100000
         ... )
         >>> match.field.name
-        'Whale'
+        'Appomattox'
         """
-        if water_depth <= 0:
-            raise ValueError(
-                f"water_depth must be positive, got {water_depth!r}."
-            )
-        if production_capacity <= 0:
-            raise ValueError(
-                f"production_capacity must be positive, got {production_capacity!r}."
-            )
+        water_depth = positive("water_depth", water_depth)
+        production_capacity = positive("production_capacity", production_capacity)
+        depth_weight = in_range("depth_weight", depth_weight, 0, 1)
+        capacity_weight = in_range("capacity_weight", capacity_weight, 0, 1)
         if not math.isclose(depth_weight + capacity_weight, 1.0, rel_tol=1e-6):
             raise ValueError(
                 f"depth_weight ({depth_weight}) + capacity_weight ({capacity_weight}) "

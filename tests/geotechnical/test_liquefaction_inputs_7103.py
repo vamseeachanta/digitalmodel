@@ -15,8 +15,8 @@ Synthetic profile (not a site or a published case), a_max 0.25 g, Mw 7.0:
   z = 25 m, sigma_v 460 kPa, sigma_v' 250 kPa, N 32: rd 0.544, CRR cap 2.0
 
 F35: the public scalar checks read a boolean as a number (True as Mw 1 gives
-MSF 174), returned NaN or 0.0 for a NaN or infinite magnitude, sigma_v' or
-(N1)60cs, raised OverflowError for an integer too large for a float and
+MSF 174), returned NaN or 0.0 for a NaN or positive infinite magnitude or
+sigma_v', NaN for NaN N and CRR 2.0 for positive infinite N, raised OverflowError for an integer too large for a float and
 TypeError for text; assess_liquefaction returned a NaN factor of safety for a
 NaN sigma_v', "fail" for a NaN required factor, and TypeError or KeyError for a
 malformed layer list. Each is now ValueError.
@@ -74,6 +74,19 @@ def test_three_layer_profile_by_hand():
     assert result.governing_depth_m == 6.0
     assert result.governing_factor_of_safety == pytest.approx(0.784572, abs=5e-7)
     assert result.screening_status == "fail"
+
+
+@pytest.mark.parametrize("block, key", [
+    ("seismic", "magnitude"), ("seismic", "pga_g"),
+    ("design", "required_factor_of_safety"), ("design", "k_sigma"),
+])
+def test_workflow_boolean_cannot_become_one(tmp_path, block, key):
+    from digitalmodel.geotechnical.cfg_workflows import LiquefactionWorkflow
+
+    case = {"seismic": {"pga_g": 0.25, "magnitude": 7.0}, "design": {}, "layers": LAYERS}
+    case[block][key] = True
+    with pytest.raises(ValueError, match=key):
+        LiquefactionWorkflow().router({"liquefaction": case, "_config_dir_path": tmp_path})
 
 
 def test_numpy_integer_gives_the_python_number_answer():
