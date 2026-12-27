@@ -148,6 +148,8 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
 
 def dynamic_amplification(omega: float, natural_frequency: float) -> float:
     """Quasi-static dynamic amplification 1/|1 - (w/wn)^2| of an undamped oscillator."""
+    omega = _real(omega, "omega must be real")
+    natural_frequency = _real(natural_frequency, "natural_frequency must be real")
     if not (math.isfinite(omega) and omega >= 0.0):
         raise ValueError(f"omega must be finite and >= 0 rad/s, got {omega!r}")
     if not (math.isfinite(natural_frequency) and natural_frequency > 0.0):
@@ -168,6 +170,9 @@ def expected_rao(mode: str, omega: float, heading_deg: float, depth: float,
     ``natural_frequency`` (rad/s) opts roll/pitch into the hydrostatic-moment-only
     oscillator approximation described above. Otherwise the pure slope limit is returned.
     """
+    heading_deg = _real(heading_deg, "heading_deg must be real")
+    if not math.isfinite(heading_deg):
+        raise ValueError("heading_deg must be finite")
     beta = math.radians(heading_deg)
     sine, cosine = math.sin(beta), math.cos(beta)
     # Cardinal-heading zeros must not depend on trigonometric roundoff.
@@ -232,16 +237,16 @@ def judge(observed: float, expected: float, tolerance: float, *,
     judge on the larger magnitude, with the reference floor applied when supplied.
     """
     inputs = (observed, expected, tolerance, body_length, minimum_wavelength_ratio)
-    if not all(math.isfinite(value) for value in inputs):
+    if not all(math.isfinite(_real(value, "comparison inputs must be real")) for value in inputs):
         raise ValueError("comparison inputs must be finite")
     if tolerance < 0 or body_length <= 0 or minimum_wavelength_ratio <= 1:
         raise ValueError("tolerance must be nonnegative, length positive and wavelength ratio > 1")
     if absolute_tolerance is not None and (
-        not math.isfinite(absolute_tolerance) or absolute_tolerance < 0
+        not math.isfinite(_real(absolute_tolerance, "absolute tolerance must be real")) or absolute_tolerance < 0
     ):
         raise ValueError("absolute tolerance must be finite and nonnegative")
     if reference_amplitude is not None:
-        if not math.isfinite(reference_amplitude) or reference_amplitude <= 0:
+        if not math.isfinite(_real(reference_amplitude, "reference amplitude must be real")) or reference_amplitude <= 0:
             raise ValueError("reference amplitude must be finite and positive")
         if absolute_tolerance is not None:
             raise ValueError("provide either reference amplitude or absolute tolerance")

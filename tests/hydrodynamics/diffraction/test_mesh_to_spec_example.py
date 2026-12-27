@@ -89,7 +89,6 @@ def test_documented_example_records_assumptions(documented_example, monkeypatch)
     defaults = {
         "vessel.name",
         "vessel.geometry.mesh_format",
-        "vessel.geometry.symmetry",
         "vessel.geometry.reference_point",
         "vessel.geometry.waterline_z",
         "vessel.geometry.length_units",
@@ -98,7 +97,8 @@ def test_documented_example_records_assumptions(documented_example, monkeypatch)
         "frequencies.range",
         "wave_headings.range",
     }
-    assert set(rows) == estimated | defaults
+    assert set(rows) == estimated | defaults | {"vessel.geometry.symmetry"}
+    assert "none [estimated_from_data, high]" in rows["vessel.geometry.symmetry"]
     for field in estimated:
         assert "[estimated_from_data, medium]" in rows[field]
     for field in defaults:

@@ -20,6 +20,7 @@ from .diffraction_units import (
     rad_per_s_to_period_s,
     tonnes_to_kg,
 )
+from .external_matrix_contract import ORCAWAVE_PER_CANONICAL
 from .mesh_preflight import read_gdf_mesh, validate_symmetry
 
 
@@ -45,7 +46,8 @@ def _gdf_signature(path: Path) -> dict[str, Any]:
 
 def _aqwa_meshes(path: Path) -> dict[str, Any]:
     """Read COOR, DIFF topology and the section 6.9 VLID group from decks 1 and 2."""
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines()
+             if not line.lstrip().startswith("*")]
     nodes = {}
     groups: dict[int, list] = {}
     group = factor = gap = None
@@ -78,6 +80,12 @@ def _aqwa(path: Path) -> dict[str, Any]:
     basis = read_aqwa_basis(path)
     return {
         **_aqwa_meshes(path),
+        # The paired AQWA writer emits a free body. Read back any extra
+        # linear forces in N and moments in N m, about the mass centre.
+        "fixed_dofs": [False] * 6,
+        "external_stiffness": basis.additional_stiffness or np.zeros((6, 6)).tolist(),
+        "external_damping": basis.additional_damping or np.zeros((6, 6)).tolist(),
+        "gravity_m_s2": basis.gravity,
         "mass_kg": basis.mass,
         "centre_of_gravity_m": basis.centre_of_gravity,
         "waterline_z_m": basis.waterline_z,
@@ -116,7 +124,24 @@ def _orcawave(path: Path) -> dict[str, Any]:
             "Expected SI periods and full metre meshes in the global frame"
         )
     tensor = body["BodyInertiaTensorRx, BodyInertiaTensorRy, BodyInertiaTensorRz"]
-    mass = body["BodyMass"]
+    mass = body.get("BodyMass")
+    if type(mass) not in (int, float) or not math.isfinite(mass) or mass <= 0:
+        raise ValueError("BodyMass must be finite and positive")
+
+    axes = ("x", "y", "z", "Rx", "Ry", "Rz")
+
+    def external(kind):
+        prefix = f"BodyExternal{kind}Matrix"
+        key = ", ".join(prefix + axis for axis in axes)
+        matrix = np.asarray(body[key], dtype=float) / ORCAWAVE_PER_CANONICAL
+        if matrix.shape != (6, 6) or not np.isfinite(matrix).all():
+            raise ValueError(f"Invalid {kind} matrix")
+        if (matrix.any() and any(body["BodyCentreOfMass"])
+                and body[prefix + "OriginType"] != "Centre of mass"):
+            # A nonzero matrix at a different origin cannot prove agreement.
+            return None
+        return matrix.tolist()
+
     if not np.array_equal(tensor, np.transpose(tensor)):
         raise ValueError("Expected a symmetric OrcaWave inertia tensor")
     return {
@@ -127,6 +152,10 @@ def _orcawave(path: Path) -> dict[str, Any]:
         if lid
         else None,
         "damping_factor": data["DampingFactorEpsilon"] if lid else None,
+        "fixed_dofs": [body["BodyFixedDOF" + axis] for axis in axes],
+        "external_stiffness": external("Stiffness"),
+        "external_damping": external("Damping"),
+        "gravity_m_s2": 9.80665,  # OrcaWave Data, Model, SI units
         "mass_kg": tonnes_to_kg(mass),
         "centre_of_gravity_m": body["BodyCentreOfMass"],
         "waterline_z_m": 0.0,

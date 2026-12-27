@@ -299,3 +299,58 @@ def test_buoyancy_not_evaluated_for_an_open_hull(unit_box, tmp_path):
     buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
     assert buoyancy["status"] == "NOT_EVALUATED"
     assert "volume_m3" not in buoyancy
+
+
+def test_exponent_card(tmp_path, unit_box):
+    unit_box.update(mass_kg=1000, water_density_kg_m3=1000, radii_of_gyration_m=[1]*3)
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    aq.write_text(aq.read_text().replace("1000", "1.e3"))
+    report = compare_models(aq, paths["orcawave"])
+    assert report["aqwa"]["radii_of_gyration_m"] == pytest.approx([1]*3)
+    assert report["consistent"], report["differences"]
+
+
+@pytest.mark.parametrize("card, key", [
+    ("QPPL", "hull"), ("ILID", "interior_panels"), ("ACCG", "gravity_m_s2"),
+])
+def test_native_cards(tmp_path, unit_box, card, key):
+    paths = generate(tmp_path, unit_box)
+    aq = paths["aqwa"]
+    lines = aq.read_text().splitlines()
+    for i, line in enumerate(lines):
+        if line[6:10] == card:
+            lines[i] = line[:10] + "         9" if card == "ACCG" else "*" + line[1:]
+    aq.write_text("\n".join(lines) + "\n")
+    report = compare_models(aq, paths["orcawave"])
+    assert key in report["differences"]
+
+
+@pytest.mark.parametrize("change", ["fixed", "stiffness", "damping"])
+def test_restraints(tmp_path, unit_box, change):
+    paths = generate(tmp_path, unit_box)
+    ow = paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    body = data["Bodies"][0]
+    if change == "fixed":
+        body["BodyFixedDOFz"] = True
+    else:
+        key = next(k for k in body if k.startswith("BodyExternal" + change.title() + "Matrixx"))
+        body[key][2][2] = 100
+        body["BodyExternal" + change.title() + "MatrixOriginType"] = "Centre of mass"
+    ow.write_text(yaml.safe_dump(data))
+    report = compare_models(paths["aqwa"], ow)
+    assert not report["consistent"]
+    if change != "fixed":
+        assert report["orcawave"]["external_" + change][2][2] == 100000
+
+
+@pytest.mark.parametrize("mass", [True, 0, None, np.inf])
+def test_readback_mass(tmp_path, unit_box, mass):
+    paths = generate(tmp_path, unit_box)
+    ow = paths["orcawave"]
+    data = yaml.safe_load(ow.read_text())
+    data["Bodies"][0]["BodyMass"] = mass
+    ow.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="BodyMass"):
+        compare_models(paths["aqwa"], ow)

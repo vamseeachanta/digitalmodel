@@ -466,3 +466,21 @@ def test_unspecified_count_floor_is_not_a_failed_screen(checker, cube_mesh):
     limited = GeometryQualityChecker(min_panels=13).generate_report("cube", *cube_mesh)
     assert limited.panel_count_low_status == "WARNING"
     assert limited.overall_status == "WARNING"
+
+
+def test_disconnected_orientation():
+    nodes, panels = _make_cube_mesh()
+    # Signed volumes of +1 and -1 m³ cancel if the hulls are pooled.
+    report = GeometryQualityChecker().generate_report(
+        "cubes", np.vstack([nodes, nodes + [3, 0, 0]]),
+        np.vstack([panels, panels[:, ::-1] + 8]),
+    )
+    assert report.overall_status == "FAIL"
+    assert "inward" in " ".join(report.normal_issues)
+
+
+@pytest.mark.parametrize("index", [-1, 8, 1.5])
+def test_invalid_connectivity(index):
+    nodes, panels = _make_cube_mesh()
+    with pytest.raises(ValueError, match="indices"):
+        GeometryQualityChecker().generate_report("cube", nodes, np.where(panels == 7, index, panels))

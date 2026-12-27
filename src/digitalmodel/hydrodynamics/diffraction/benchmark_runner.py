@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional
 import click
 import numpy as np
 import yaml
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from digitalmodel.hydrodynamics.diffraction.benchmark_plotter import (
     BenchmarkPlotter,
@@ -49,6 +49,7 @@ from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import (
 )
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
+    require_water_depth,
 )
 
 
@@ -121,6 +122,14 @@ class BenchmarkConfig(BaseModel):
     timeout_seconds: int = 7200
     reference_solver: Optional[str] = None
     comparison_order: Optional[list[str]] = None
+
+    @field_validator("solver_relative_uncertainty", "response_absolute_resolution",
+                     "minimum_explained_variance", mode="before")
+    @classmethod
+    def numeric_budget(cls, value):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError("comparison budget requires a number")
+        return value
 
     # UI / Reporting overrides
     report_title: Optional[str] = None
@@ -239,6 +248,8 @@ class BenchmarkRunner:
         solver_results: Dict[str, DiffractionResults],
     ) -> BenchmarkReport:
         """Run multi-solver comparison and return a BenchmarkReport."""
+        for result in solver_results.values():
+            require_water_depth(result.water_depth)
         comparator = MultiSolverComparator(
             solver_results,
             policy=self._build_comparison_policy(),
@@ -418,7 +429,7 @@ class BenchmarkRunner:
             solvers_data[solver_name] = {
                 "vessel_name": dr.vessel_name,
                 "analysis_tool": dr.analysis_tool,
-                "water_depth": _safe_float(dr.water_depth),
+                "water_depth": _safe_float(require_water_depth(dr.water_depth)),
                 "phase_convention": dr.phase_convention,
                 "unit_system": dr.unit_system,
                 "raos": raos_dict,
@@ -426,6 +437,10 @@ class BenchmarkRunner:
                 "damping": damp_matrices,
                 "raw_data_refusals": raw_data_refusals,
             }
+            for label in ("added_mass", "damping"):
+                frequencies = getattr(dr, label).frequencies.values
+                if not np.array_equal(frequencies, dr.raos.surge.frequencies.values):
+                    solvers_data[solver_name][f"{label}_frequencies_rad_s"] = _round_list(frequencies)
             if grid is None:
                 solvers_data[solver_name]["grid"] = grids[solver_name]
 
@@ -449,15 +464,9 @@ class BenchmarkRunner:
                         comp.phase_stats.correlation, 8,
                     ),
                     "phase_quality": comp.phase_stats.quality,
-                    "magnitude_rms": round(
-                        float(comp.magnitude_stats.rms_error), 8,
-                    ),
-                    "max_magnitude_diff": round(
-                        float(comp.max_magnitude_diff), 8,
-                    ),
-                    "max_phase_diff_deg": round(
-                        float(comp.max_phase_diff), 4,
-                    ),
+                    "magnitude_rms": optional_round(comp.magnitude_rms, 8),
+                    "max_magnitude_diff": optional_round(comp.magnitude_max, 8),
+                    "max_phase_diff_deg": optional_round(comp.phase_max, 4),
                 }
 
             am_corrs = {
@@ -829,8 +838,8 @@ class BenchmarkRunner:
                 continue
             mag_r = comp.magnitude_stats.correlation
             phase_r = comp.phase_stats.correlation
-            max_mag_diff = comp.max_magnitude_diff
-            max_phase_diff = comp.max_phase_diff
+            max_mag_diff = "unavailable" if comp.magnitude_max is None else f"{comp.magnitude_max:.4g}"
+            max_phase_diff = "unavailable" if comp.phase_max is None else f"{comp.phase_max:.2f}&deg;"
             near_zero = comp.phase_stats.quality == "NULL_RESPONSE"
 
             signal_label = (
@@ -858,8 +867,8 @@ class BenchmarkRunner:
                 f"<td style='color:{_color(mag_r)};font-weight:600;'>"
                 f"{magnitude_val}</td>"
                 f"<td style='{phase_style}'>{phase_val}</td>"
-                f"<td>{max_mag_diff:.4g}</td>"
-                f"<td>{max_phase_diff:.2f}&deg;</td>"
+                f"<td>{max_mag_diff}</td>"
+                f"<td>{max_phase_diff}</td>"
                 f"<td>{signal_label}</td>"
                 f"</tr>"
             )

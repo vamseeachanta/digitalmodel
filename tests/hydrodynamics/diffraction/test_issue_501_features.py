@@ -74,13 +74,15 @@ class TestIrregularFrequencyMethod:
             "type": "mesh",
             "mesh_file": "cs.gdf",
         }
-        spec = DiffractionSpec.model_validate(data)
-        text = _render_text(spec, tmp_path)
-        assert "BodyAddInteriorSurfacePanels: No" in text
+        with pytest.raises(ValueError, match="irregular_frequency_method"):
+            DiffractionSpec.model_validate(data)
+        data["solver_options"]["irregular_frequency_method"] = "interior_panels"
+        text = _render_text(DiffractionSpec.model_validate(data), tmp_path)
+        assert "BodyAddInteriorSurfacePanels: Yes" in text
         assert "BodyControlSurfaceMeshFileName: cs.gdf" in text
 
     def test_control_surface_method_without_mesh_fails(self):
-        with pytest.raises(ValueError, match="control surface on every body"):
+        with pytest.raises(ValueError, match="irregular_frequency_method"):
             DiffractionSpec.model_validate(
                 _spec_dict(irregular_frequency_method="control_surface")
             )
@@ -129,7 +131,7 @@ class TestIrregularFrequencyMethod:
             )
 
     def test_remove_irregular_frequencies_plus_control_surface_combo_rejected(self):
-        with pytest.raises(ValueError, match="not both"):
+        with pytest.raises(ValueError, match="irregular_frequency_method"):
             DiffractionSpec.model_validate(
                 _spec_dict(
                     remove_irregular_frequencies=True,

@@ -44,7 +44,7 @@
       "data/cfd/calm_water_study/raw/coarse-full-window-coefficients.csv": "d0806c2d85e6436871335cb5a902db92582417e124a5c617344db49ef78aa23a",
       "data/cfd/calm_water_study/raw/medium-full-window-coefficients.csv": "17baadc32b576fa40e5c074fa87cc1b8c178afb41d44921abbf347cee7a6b586",
       "docs/benchmarks/unit_box/benchmark_report.html": "4ea82cd16da672bb42a673866fa76fe0bca8b3aa6871d84ed89e8b252274f70e",
-      "docs/benchmarks/unit_box/benchmark_report.json": "29cb712e76793365fb53763b25b0b3f069151a8f271d8777e095ef3974b1252d",
+      "docs/benchmarks/unit_box/benchmark_report.json": "e78108523d695d4de62e7f50727f4a33cc81e0e8624a9d94599d0e17f2210de8",
       "docs/domains/openfoam/calm-water-resistance-study.html": "c384dafce539fedd11b8f36cece1e231f09adc7a9babfeb067a91a3adbb0c427",
       "docs/reports/padeye-lift-point-analysis.html": "72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959",
       "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
@@ -54,11 +54,11 @@
       "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
       "scripts/cfd/build_calm_water_study.py": "2368f341819b63606155526a892713890a4d0fa91d24ed451b33b63be17509fb",
       "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
-      "src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py": "381fc179cec452e7b3cb93a739e372802921e238439f7769d9f9fcf151417695",
+      "src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py": "8d593e29f78c612934fafe4373c05e945e24aab7d56fabe1e83baf97990b6f7d",
       "src/digitalmodel/lifting_lug/report.py": "28e80f9643dd660cdc1e81e9cded3061db0bcb709ab60040939aedad8e3fbdcf",
       "src/digitalmodel/subsea/cross_sections/reporting.py": "a2644995057ad0634ebb8503afb8071b1a67c9118124b277a6292547af25ce0e",
       "tests/asset_integrity/test_pipeline_ffs_assessment.py": "2c0e4c815341c4c43d2ccb97a8583edcc4c9b41a195ab87794c1efa310c0bc69",
-      "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "0de9c11cf8db9e8fa4a156138b3d916f196cff98f36d01c34a66f9f241082e79",
+      "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "b2461682b3de68d07763c98938942ee8360e5261532bf89d0f1a4b71516ef5a6",
       "tests/hydrodynamics/diffraction/test_unit_box_report_pipeline_labels.py": "43c37403e9b52b2911459ffd2473fdb2dd49dcb449732388a5165bc19325ba55",
       "tests/lifting_lug/test_assessment.py": "71fca544bdba226b4c99d5c542cf16a3832c7628fb04de002956e29feaaee20d",
       "tests/lifting_lug/test_report.py": "b08518ca478814d33b793742761f54223d0caf0735873b91924cc0bb631a9171",
@@ -173,9 +173,9 @@
         "report_path": "docs/benchmarks/unit_box/benchmark_report.html",
         "source_digests": {
           "docs/benchmarks/unit_box/benchmark_report.html": "4ea82cd16da672bb42a673866fa76fe0bca8b3aa6871d84ed89e8b252274f70e",
-          "docs/benchmarks/unit_box/benchmark_report.json": "29cb712e76793365fb53763b25b0b3f069151a8f271d8777e095ef3974b1252d",
-          "src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py": "381fc179cec452e7b3cb93a739e372802921e238439f7769d9f9fcf151417695",
-          "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "0de9c11cf8db9e8fa4a156138b3d916f196cff98f36d01c34a66f9f241082e79",
+          "docs/benchmarks/unit_box/benchmark_report.json": "e78108523d695d4de62e7f50727f4a33cc81e0e8624a9d94599d0e17f2210de8",
+          "src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py": "8d593e29f78c612934fafe4373c05e945e24aab7d56fabe1e83baf97990b6f7d",
+          "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "b2461682b3de68d07763c98938942ee8360e5261532bf89d0f1a4b71516ef5a6",
           "tests/hydrodynamics/diffraction/test_unit_box_report_pipeline_labels.py": "43c37403e9b52b2911459ffd2473fdb2dd49dcb449732388a5165bc19325ba55"
         },
         "test_paths": [
@@ -426,9 +426,9 @@
       "report_path": "docs/benchmarks/unit_box/benchmark_report.html",
       "source_digests": {
         "docs/benchmarks/unit_box/benchmark_report.html": "4ea82cd16da672bb42a673866fa76fe0bca8b3aa6871d84ed89e8b252274f70e",
-        "docs/benchmarks/unit_box/benchmark_report.json": "29cb712e76793365fb53763b25b0b3f069151a8f271d8777e095ef3974b1252d",
-        "src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py": "381fc179cec452e7b3cb93a739e372802921e238439f7769d9f9fcf151417695",
-        "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "0de9c11cf8db9e8fa4a156138b3d916f196cff98f36d01c34a66f9f241082e79",
+        "docs/benchmarks/unit_box/benchmark_report.json": "e78108523d695d4de62e7f50727f4a33cc81e0e8624a9d94599d0e17f2210de8",
+        "src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py": "8d593e29f78c612934fafe4373c05e945e24aab7d56fabe1e83baf97990b6f7d",
+        "tests/hydrodynamics/diffraction/test_unit_box_benchmark.py": "b2461682b3de68d07763c98938942ee8360e5261532bf89d0f1a4b71516ef5a6",
         "tests/hydrodynamics/diffraction/test_unit_box_report_pipeline_labels.py": "43c37403e9b52b2911459ffd2473fdb2dd49dcb449732388a5165bc19325ba55"
       },
       "test_paths": [

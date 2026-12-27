@@ -132,6 +132,15 @@ class OutputComponent(str, Enum):
 # ---------------------------------------------------------------------------
 
 
+def _reject_boolean(value: Any) -> Any:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("physical quantities must not be booleans")
+    return value
+
+
+_Quantity = Annotated[FiniteFloat, BeforeValidator(_reject_boolean)]
+
+
 class VesselGeometry(BaseModel):
     """Geometry and declared body symmetry.
 
@@ -155,7 +164,7 @@ class VesselGeometry(BaseModel):
         SymmetryType.NONE,
         description="Symmetry cuts of the stored mesh sector; GDF flags must agree",
     )
-    buoyancy_relative_tolerance: Optional[float] = Field(
+    buoyancy_relative_tolerance: Optional[_Quantity] = Field(
         default=None, ge=0, allow_inf_nan=False,
         description=(
             "Required relative mass/displaced-water-mass tolerance for the DF2 "
@@ -163,11 +172,11 @@ class VesselGeometry(BaseModel):
             "criterion appropriate to the body; no default is inferred."
         ),
     )
-    reference_point: list[float] = Field(
+    reference_point: list[_Quantity] = Field(
         default=[0.0, 0.0, 0.0],
         description="Reference point [x, y, z] in meters",
     )
-    waterline_z: float = Field(
+    waterline_z: _Quantity = Field(
         default=0.0,
         allow_inf_nan=False,
         description="Z-coordinate of waterline in meters",
@@ -218,25 +227,25 @@ class VesselInertia(BaseModel):
             "from displaced volume by the solver)"
         ),
     )
-    mass: float = Field(
+    mass: _Quantity = Field(
         ..., gt=0, allow_inf_nan=False, description="Vessel mass in kg"
     )
-    centre_of_gravity: list[float] = Field(
+    centre_of_gravity: list[_Quantity] = Field(
         ...,
         description="Centre of gravity [x, y, z] in meters",
     )
-    radii_of_gyration: Optional[list[float]] = Field(
+    radii_of_gyration: Optional[list[_Quantity]] = Field(
         None,
         description="Radii of gyration [kxx, kyy, kzz] in meters",
     )
-    inertia_tensor: Optional[dict[str, float]] = Field(
+    inertia_tensor: Optional[dict[str, _Quantity]] = Field(
         None,
         description=(
             "Full inertia tensor components: "
             "Ixx, Iyy, Izz, Ixy, Ixz, Iyz (kg.m^2)"
         ),
     )
-    cog_z: Optional[float] = Field(
+    cog_z: Optional[_Quantity] = Field(
         None,
         allow_inf_nan=False,
         description=(
@@ -244,7 +253,7 @@ class VesselInertia(BaseModel):
             "Only used in free_floating mode. Defaults to 0.0."
         ),
     )
-    inertia_tensor_origin: str = Field(
+    inertia_tensor_origin: Literal["body_origin", "centre_of_mass"] = Field(
         "body_origin",
         description=(
             "Origin for inertia tensor specification: "
@@ -339,11 +348,11 @@ class VesselSpec(BaseModel):
     )
     geometry: VesselGeometry
     inertia: VesselInertia
-    external_stiffness: Optional[list[list[float]]] = Field(
+    external_stiffness: Optional[list[list[_Quantity]]] = Field(
         None,
         description="Symmetric 6x6 external stiffness; SI force N, length m, angle rad",
     )
-    external_damping: Optional[list[list[float]]] = Field(
+    external_damping: Optional[list[list[_Quantity]]] = Field(
         None,
         description="Symmetric 6x6 external damping; SI force N, length m, time s, angle rad",
     )
@@ -365,6 +374,16 @@ class VesselSpec(BaseModel):
         None,
         description="Control surface mesh for mean drift loads",
     )
+
+    @field_validator("fixed_dofs")
+    @classmethod
+    def normalize_fixed_dofs(cls, values):
+        if values is None:
+            return None
+        names = [name.strip().lower() for name in values]
+        if set(names) - {"surge", "sway", "heave", "roll", "pitch", "yaw"}:
+            raise ValueError("unknown fixed degree of freedom")
+        return names
 
     @model_validator(mode="after")
     def check_external_matrix_contract(self) -> VesselSpec:
@@ -397,12 +416,12 @@ class EnvironmentSpec(BaseModel):
         ...,
         description="Water depth in meters, or 'infinite' for deep water",
     )
-    water_density: float = Field(
+    water_density: _Quantity = Field(
         default=1025.0,
         gt=0,
         description="Water density in kg/m^3",
     )
-    gravity: float = Field(
+    gravity: _Quantity = Field(
         default=9.80665,
         gt=0,
         description="Gravitational acceleration in m/s^2",
@@ -419,7 +438,7 @@ class EnvironmentSpec(BaseModel):
                 f"Invalid water_depth string: {v}. "
                 "Use 'infinite' for deep water."
             )
-        if isinstance(v, (int, float)):
+        if not isinstance(v, bool) and isinstance(v, (int, float)):
             if v == math.inf:
                 return "infinite"
             if not v > 0:  # also refuses NaN
@@ -458,9 +477,9 @@ class EnvironmentSpec(BaseModel):
 class FrequencyRangeSpec(BaseModel):
     """Frequency range specification (alternative to explicit values)."""
 
-    start: float = Field(..., gt=0)
-    end: float = Field(..., gt=0)
-    count: int = Field(..., gt=0)
+    start: _Quantity = Field(..., gt=0)
+    end: _Quantity = Field(..., gt=0)
+    count: int = Field(..., gt=0, strict=True)
     distribution: FrequencyDistribution = Field(
         FrequencyDistribution.LINEAR,
     )
@@ -473,8 +492,8 @@ class FrequencySpec(BaseModel):
         FrequencyInputType.FREQUENCY,
         description="Whether values are periods (s) or frequencies (rad/s)",
     )
-    values: Optional[list[float]] = Field(
-        None,
+    values: Optional[list[Annotated[_Quantity, Field(gt=0)]]] = Field(
+        None, min_length=1,
         description="Explicit list of frequency/period values",
     )
     range: Optional[FrequencyRangeSpec] = Field(
@@ -528,9 +547,9 @@ class FrequencySpec(BaseModel):
 class HeadingRangeSpec(BaseModel):
     """Heading range specification."""
 
-    start: float = Field(default=0.0, allow_inf_nan=False)
-    end: float = Field(default=180.0, allow_inf_nan=False)
-    increment: float = Field(default=15.0, gt=0, allow_inf_nan=False)
+    start: _Quantity = Field(default=0.0)
+    end: _Quantity = Field(default=180.0)
+    increment: _Quantity = Field(default=15.0, gt=0)
 
     @model_validator(mode="after")
     def check_order(self) -> HeadingRangeSpec:
@@ -545,7 +564,7 @@ class HeadingRangeSpec(BaseModel):
 class WaveHeadingSpec(BaseModel):
     """Wave heading specification."""
 
-    values: Optional[list[float]] = Field(
+    values: Optional[list[_Quantity]] = Field(
         None,
         description="Explicit list of headings in degrees",
     )
@@ -597,12 +616,10 @@ class IrregularFrequencyMethod(str, Enum):
     - ``none``: no removal (legacy ``remove_irregular_frequencies: false``)
     - ``interior_panels``: interior surface panels, triangulation method
       (legacy ``remove_irregular_frequencies: true`` and the default)
-    - ``control_surface``: removal via the body's control surface mesh
     """
 
     NONE = "none"
     INTERIOR_PANELS = "interior_panels"
-    CONTROL_SURFACE = "control_surface"
 
 
 class QTFOptions(BaseModel):
@@ -666,8 +683,7 @@ class SolverOptions(BaseModel):
     irregular_frequency_method: IrregularFrequencyMethod = Field(
         default=IrregularFrequencyMethod.INTERIOR_PANELS,
         description=(
-            "Irregular frequency removal method: none | interior_panels | "
-            "control_surface (#501)"
+            "Irregular frequency removal method: none | interior_panels (#501)"
         ),
     )
     remove_irregular_frequencies: Optional[bool] = Field(
@@ -749,8 +765,7 @@ class SolverOptions(BaseModel):
                 )
             warnings.warn(
                 "remove_irregular_frequencies is deprecated; use "
-                "irregular_frequency_method ('interior_panels' | 'none' | "
-                "'control_surface').",
+                "irregular_frequency_method ('interior_panels' | 'none').",
                 DeprecationWarning,
                 stacklevel=2,
             )
@@ -851,18 +866,6 @@ class SolverOptions(BaseModel):
         )
 
 
-def _reject_boolean_field_point_coordinate(value: Any) -> Any:
-    """Reject booleans before float coercion can treat them as coordinates."""
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError("Field point coordinates must not be booleans")
-    return value
-
-
-_FieldPointCoordinate = Annotated[
-    FiniteFloat, BeforeValidator(_reject_boolean_field_point_coordinate)
-]
-
-
 class FieldPointSpec(BaseModel):
     """Named group of field points for wave elevation/pressure output (#501).
 
@@ -873,7 +876,7 @@ class FieldPointSpec(BaseModel):
 
     name: str
     points: list[
-        tuple[_FieldPointCoordinate, _FieldPointCoordinate, _FieldPointCoordinate]
+        tuple[_Quantity, _Quantity, _Quantity]
     ] = Field(
         ...,
         min_length=1,
@@ -1088,7 +1091,7 @@ class FreeSurfaceZoneSpec(BaseModel):
 
 
 class ControlSurfaceSpec(BaseModel):
-    """Control surface for irregular frequency removal."""
+    """Control surface for quadratic load integration."""
 
     type: Literal["auto", "mesh"] = Field(
         default="auto",
@@ -1192,12 +1195,12 @@ class BodySpec(BaseModel):
     """Single body in the analysis (extends VesselSpec for multi-body)."""
 
     vessel: VesselSpec
-    position: list[float] = Field(
-        default=[0.0, 0.0, 0.0],
+    position: list[_Quantity] = Field(
+        default=[0.0, 0.0, 0.0], min_length=3, max_length=3,
         description="Body position [x, y, z]",
     )
-    attitude: list[float] = Field(
-        default=[0.0, 0.0, 0.0],
+    attitude: list[_Quantity] = Field(
+        default=[0.0, 0.0, 0.0], min_length=3, max_length=3,
         description="Body attitude [rx, ry, rz] degrees",
     )
     control_surface: Optional[ControlSurfaceSpec] = Field(
@@ -1311,26 +1314,6 @@ class DiffractionSpec(BaseModel):
             raise ValueError(
                 "Specify either 'vessel' or 'bodies', not both"
             )
-        return self
-
-    @model_validator(mode="after")
-    def _validate_control_surface_method(self) -> "DiffractionSpec":
-        """irregular_frequency_method=control_surface needs a CS mesh (#501)."""
-        if (
-            self.solver_options is not None
-            and self.solver_options.irregular_frequency_method
-            is IrregularFrequencyMethod.CONTROL_SURFACE
-        ):
-            missing = [
-                body.vessel.name
-                for body in self.get_bodies()
-                if body.resolve_control_surface() is None
-            ]
-            if missing:
-                raise ValueError(
-                    "irregular_frequency_method='control_surface' requires a "
-                    f"control surface on every body; missing on: {missing}"
-                )
         return self
 
     def get_bodies(self) -> list[BodySpec]:

@@ -20,6 +20,11 @@ def _non_negative(name: str, v: ArrayLike) -> None:
 
     ``+inf`` passes: an infinite period is the zero-frequency limit.
     """
+    raw = np.asarray(v)
+    if raw.dtype.kind == "b" or (
+        raw.dtype.kind == "O" and any(isinstance(x, (bool, np.bool_)) for x in raw.flat)
+    ):
+        raise ValueError(f"{name} cannot be boolean")
     arr = np.asarray(v, dtype=float)
     if np.any(np.isnan(arr)) or np.any(arr < 0.0):
         raise ValueError(f"v ({name}) must be non-NaN and >= 0, got {v!r}")
@@ -86,16 +91,24 @@ def rad_per_s_to_hz(v: ArrayLike) -> ArrayLike:
     return v / _TWO_PI
 
 
+def _reciprocal(v: ArrayLike) -> ArrayLike:
+    """Return the positive limiting value at either signed zero."""
+    if isinstance(v, (int, float)):
+        return math.inf if v == 0 else _TWO_PI / float(v)
+    with np.errstate(divide="ignore"):
+        return np.divide(_TWO_PI, np.abs(v))
+
+
 def rad_per_s_to_period_s(v: ArrayLike) -> ArrayLike:
     """Convert angular frequency (rad/s) to period (seconds)."""
     _non_negative("angular frequency in rad/s", v)
-    return _TWO_PI / v
+    return _reciprocal(v)
 
 
 def period_s_to_rad_per_s(v: ArrayLike) -> ArrayLike:
     """Convert period (seconds) to angular frequency (rad/s)."""
     _non_negative("period in s", v)
-    return _TWO_PI / v
+    return _reciprocal(v)
 
 
 # ---------------------------------------------------------------------------

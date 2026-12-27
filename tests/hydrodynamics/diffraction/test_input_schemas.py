@@ -212,7 +212,11 @@ class TestFrequencySpec:
     ):
         from digitalmodel.hydrodynamics.diffraction.input_schemas import FrequencySpec
 
-        freq = FrequencySpec(input_type=input_type, values=values)
+        with pytest.raises(ValueError, match="values"):
+            FrequencySpec(input_type=input_type, values=values)
+        # Conversion also checks instances mutated after construction.
+        freq = FrequencySpec(input_type=input_type, values=[1.0])
+        freq.values = values
         with pytest.raises(ValueError):
             freq.to_frequencies_rad_s()
 

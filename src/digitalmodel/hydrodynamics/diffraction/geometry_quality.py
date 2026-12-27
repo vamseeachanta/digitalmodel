@@ -139,6 +139,29 @@ def _boundary_planes(
     return z0, off_plane
 
 
+def _surfaces(panels):
+    """Group panels by shared edges. Contact at a vertex alone is insufficient."""
+    panels = np.asarray(panels)
+    owner = {}
+    adjacent = [[] for _ in panels]
+    for i, panel in enumerate(panels):
+        cycle = _panel_cycle(panel)
+        for a, b in zip(cycle, cycle[1:] + cycle[:1]):
+            j = owner.setdefault((min(a, b), max(a, b)), i)
+            if i != j:
+                adjacent[i].append(j)
+                adjacent[j].append(i)
+    remaining = set(range(len(panels)))
+    while remaining:
+        group = [remaining.pop()]
+        for i in group:
+            for j in adjacent[i]:
+                if j in remaining:
+                    remaining.remove(j)
+                    group.append(j)
+        yield panels[group]
+
+
 def _axis_volumes(nodes: np.ndarray, panels, z0: float) -> np.ndarray:
     """Axis volumes from fan-triangulated panels (divergence theorem)."""
     vols = np.zeros(3)
@@ -200,7 +223,12 @@ class GeometryQualityChecker:
         """
         if not len(panels):
             return 0, []
-        vertices = nodes[np.asarray(panels)]
+        indices = np.asarray(panels)
+        if (indices.dtype.kind not in "iu" or indices.ndim != 2
+                or indices.shape[1] not in (3, 4)
+                or np.any(indices < 0) or np.any(indices >= len(nodes))):
+            raise ValueError("Panel indices must be zero-based integers within the node array")
+        vertices = nodes[indices]
         diagonals = np.cross(
             vertices[:, 2] - vertices[:, 0], vertices[:, -1] - vertices[:, 1]
         )
@@ -317,25 +345,32 @@ class GeometryQualityChecker:
                 "by adjacent panels: inconsistent normals (winding)"
             )
 
-        # Absolute orientation (D1-07): the enclosed volume from the
-        # divergence theorem is negative when normals point inward.
-        boundary = [e for e, count in undirected.items() if count == 1]
-        z0, off_plane = _boundary_planes(nodes, boundary)
-        if off_plane:
-            issues.append(
-                f"Normal orientation not established: {off_plane} boundary "
-                "edge(s) lie off the waterline plane and the x=0/y=0 symmetry "
-                "planes, so the enclosed volume is undefined"
-            )
-        else:
-            vols = _axis_volumes(nodes, panels, z0 if z0 is not None else 0.0)
-            extent = float(np.ptp(nodes, axis=0).max())
+        # Signed volumes from disconnected hulls must never cancel.
+        for surface in _surfaces(panels):
+            edges = undirected if len(surface) == len(panels) else _edge_topology(surface)[0]
+            boundary = [e for e, count in edges.items() if count == 1]
+            z0, off_plane = _boundary_planes(nodes, boundary)
+            vertices = nodes[np.unique(surface)]
+            if z0 is not None and z0 < vertices[:, 2].max():
+                # A submerged opening (e.g. a moonpool with a damping lid)
+                # is not a waterline cap for a separate closed hull.
+                issues.append("Normal orientation not established: opening below surface top")
+                continue
+            if off_plane:
+                issues.append(
+                    f"Normal orientation not established: {off_plane} boundary "
+                    "edge(s) lie off the waterline plane and the x=0/y=0 symmetry "
+                    "planes, so the enclosed volume is undefined"
+                )
+                continue
+            vols = _axis_volumes(nodes, surface, z0 if z0 is not None else 0.0)
+            extent = float(np.ptp(vertices, axis=0).max())
             vol_tol = 1e-9 * max(extent, 1e-12) ** 3
             spread = float(vols.max() - vols.min())
             scale = float(np.abs(vols).max())
             if scale <= vol_tol:
-                pass  # sheet or lid: no enclosed volume, winding check only
-            elif spread > 1e-5 * scale:
+                continue  # sheet or lid: no enclosed volume, winding check only
+            if spread > 1e-5 * scale:
                 failed = True
                 issues.append(
                     "Axis volumes disagree "

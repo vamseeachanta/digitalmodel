@@ -345,10 +345,7 @@ def _build_body_dict(
     body["BodyMeshLengthUnits"] = geom.length_units
     body["BodyMeshSymmetry"] = mesh_sym
 
-    # Interior surface panels (for irregular frequency removal). The 3-way
-    # method (#501): interior_panels keeps today's emission; none and
-    # control_surface emit No (the control surface itself is emitted below
-    # from the body's control_surface spec).
+    # Interior surface panels provide irregular frequency removal.
     irreg_method = spec.solver_options.irregular_frequency_method
     add_interior = irreg_method is IrregularFrequencyMethod.INTERIOR_PANELS
     body["BodyAddInteriorSurfacePanels"] = _bool_to_yn(add_interior)

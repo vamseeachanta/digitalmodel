@@ -113,7 +113,7 @@ class ComparisonPolicy:
             "absolute_rms_floor": self.absolute_rms_floor,
             "null_response_magnitude": self.null_response_magnitude,
             "correlation_minimum": self.correlation_minimum,
-            "phase_verdict_role": "diagnostic_only",
+            "phase_verdict_role": "complex_response_rms",
             "justification": self.justification,
             "abscissa": {
                 "minimum_samples": self.abscissa_config.min_samples,
@@ -157,6 +157,19 @@ class PairwiseRAOComparison:
     max_phase_diff_heading_idx: int = 0  # heading index where max phase diff occurs
     relative_rms_error: Optional[float] = None
     refusal_reason: Optional[str] = None
+    complex_relative_rms_error: Optional[float] = None
+
+    @property
+    def magnitude_rms(self) -> Optional[float]:
+        return None if self.magnitude_stats.quality in REFUSAL_QUALITIES else self.magnitude_stats.rms_error
+
+    @property
+    def magnitude_max(self) -> Optional[float]:
+        return None if self.magnitude_stats.quality in REFUSAL_QUALITIES else self.max_magnitude_diff
+
+    @property
+    def phase_max(self) -> Optional[float]:
+        return None if self.phase_stats.quality in REFUSAL_QUALITIES else self.max_phase_diff
 
 
 @dataclass
@@ -498,9 +511,9 @@ class MultiSolverComparator:
         absolute_floor: float,
     ) -> float:
         """Normalize RMS error without amplifying sub-resolution responses."""
-        rms_error = float(np.sqrt(np.mean((values2 - values1) ** 2)))
+        rms_error = float(np.sqrt(np.mean(np.abs(values2 - values1) ** 2)))
         scale = float(
-            np.sqrt((np.mean(values1 ** 2) + np.mean(values2 ** 2)) / 2.0)
+            np.sqrt((np.mean(np.abs(values1) ** 2) + np.mean(np.abs(values2) ** 2)) / 2.0)
         )
         denominator = max(scale, absolute_floor)
         if denominator == 0.0:
@@ -740,6 +753,7 @@ class MultiSolverComparator:
                     frequencies[max_pd_idx[0]],
                 )
 
+                floor = self.policy.absolute_rms_floor if self.policy else 0.0
                 pair_comparisons[dof_name] = PairwiseRAOComparison(
                     dof=dof,
                     solver_a=solver_a,
@@ -753,13 +767,13 @@ class MultiSolverComparator:
                     max_phase_diff_x=freq_at_max_pd,
                     max_phase_diff_heading_idx=int(max_pd_idx[1]),
                     relative_rms_error=self._symmetric_relative_rms(
+                        magnitude_a, magnitude_b, absolute_floor=floor,
+                    ),
+                    # Rotate both phasors to the first response's frame.
+                    complex_relative_rms_error=self._symmetric_relative_rms(
                         magnitude_a,
-                        magnitude_b,
-                        absolute_floor=(
-                            self.policy.absolute_rms_floor
-                            if self.policy is not None
-                            else 0.0
-                        ),
+                        magnitude_b * np.exp(1j * np.deg2rad(phase_stats.errors)),
+                        absolute_floor=floor,
                     ),
                 )
 
@@ -780,6 +794,7 @@ class MultiSolverComparator:
                             comparison.phase_stats.errors.shape,
                         ),
                         relative_rms_error=None,
+                        complex_relative_rms_error=None,
                         refusal_reason=(
                             "ALL_NULL_RESPONSE: every DOF is a null response "
                             "for both solvers; agreement is not established"
@@ -948,7 +963,6 @@ class MultiSolverComparator:
                 pk = self._pair_key(solver_a, solver_b)
                 comp = rao_comparisons[pk][dof_name]
                 corr = comp.magnitude_stats.correlation
-                relative_rms = comp.relative_rms_error
                 pair_corrs[pk] = corr
 
                 refusal_quality = next(
@@ -1075,8 +1089,8 @@ class MultiSolverComparator:
             comparison.magnitude_stats.correlation is not None
             and comparison.magnitude_stats.correlation
             > self.policy.correlation_minimum
-            and comparison.relative_rms_error is not None
-            and comparison.relative_rms_error
+            and comparison.complex_relative_rms_error is not None
+            and comparison.complex_relative_rms_error
             < self.policy.relative_rms_tolerance
         )
 
@@ -1293,17 +1307,16 @@ class MultiSolverComparator:
                     ),
                     "magnitude_quality": comp.magnitude_stats.quality,
                     "sample_count": comp.magnitude_stats.sample_count,
-                    "magnitude_rms_error": float(
-                        comp.magnitude_stats.rms_error,
-                    ),
+                    "magnitude_rms_error": comp.magnitude_rms,
+                    "complex_relative_rms_error": comp.complex_relative_rms_error,
                     "phase_correlation": (
                         float(comp.phase_stats.correlation)
                         if comp.phase_stats.correlation is not None
                         else None
                     ),
                     "phase_quality": comp.phase_stats.quality,
-                    "max_magnitude_diff": float(comp.max_magnitude_diff),
-                    "max_phase_diff": float(comp.max_phase_diff),
+                    "max_magnitude_diff": comp.magnitude_max,
+                    "max_phase_diff": comp.phase_max,
                     "refusal_reason": comp.refusal_reason,
                 }
             am_corrs = {

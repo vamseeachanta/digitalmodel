@@ -126,7 +126,7 @@ class AqwaBasis:
         return "\n".join(lines)
 
 
-_NUM = r"[-+]?\d*\.?\d+(?:[eEdD][-+]?\d+)?"
+_NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eEdD][-+]?\d+)?"
 
 #: An AQWA data record is column positional, not whitespace delimited: six
 #: columns of structure number, four of keyword, then seven fields of ten.

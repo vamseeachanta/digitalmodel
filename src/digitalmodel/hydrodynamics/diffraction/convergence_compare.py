@@ -22,6 +22,8 @@ UNEVALUATED = "NOT_EVALUATED"
 
 def relative_max_change(previous, current):
     """max |current - previous| / max |current| over one component."""
+    if np.ma.is_masked(previous) or np.ma.is_masked(current):
+        raise ValueError("masked comparison data")
     previous = np.asarray(previous, dtype=complex)
     current = np.asarray(current, dtype=complex)
     if previous.shape != current.shape or not current.size:
@@ -37,14 +39,14 @@ def relative_max_change(previous, current):
     return change
 
 
-def _positive(value):
+def _positive(value, name="criteria"):
     if (
         isinstance(value, bool)
         or not isinstance(value, Real)
         or not isfinite(value)
         or value <= 0
     ):
-        raise ValueError("criteria must be positive finite numbers")
+        raise ValueError(f"{name} must be positive finite numbers")
     return float(value)
 
 
@@ -63,6 +65,8 @@ def _limits(criteria):
 
 
 def _axis(axis, unit):
+    if np.ma.is_masked(axis.values):
+        raise ValueError("masked axis")
     values = np.asarray(axis.values)
     if (
         axis.unit != unit
@@ -94,6 +98,8 @@ def _series(result, excitation, frequencies, headings):
             for m in group.matrices
         ):
             raise ValueError(f"inconsistent {name} matrix type or units")
+        if any(np.ma.is_masked(m.matrix.diagonal()) for m in group.matrices):
+            raise ValueError(f"masked {name} data")
         units[name] = group.matrices[0].units
         if any(m.source == "placeholder" for m in group.matrices):
             missing[name] = "placeholder matrix"
@@ -126,6 +132,8 @@ def _series(result, excitation, frequencies, headings):
             if name == "excitation" and c.unit != ("N/m" if i < 3 else "N.m/m"):
                 raise ValueError(f"invalid excitation unit for {dof}")
             units[name, dof] = c.unit
+            if np.ma.is_masked(c.magnitude) or np.ma.is_masked(c.phase):
+                raise ValueError(f"masked {name} {dof} sample")
             shape = (len(frequencies), len(headings))
             if (
                 c.magnitude.shape != shape
@@ -140,6 +148,8 @@ def _series(result, excitation, frequencies, headings):
     elif result.hydrostatics.vessel_name != result.vessel_name:
         raise ValueError("hydrostatics vessel mismatch")
     else:
+        for key in ("mass", "displacement_volume"):
+            _positive(getattr(result.hydrostatics, key), key)
         for key in HYDRO:
             values["hydrostatics", key] = getattr(result.hydrostatics, key)
     if any(not np.isfinite(v).all() for v in values.values()):

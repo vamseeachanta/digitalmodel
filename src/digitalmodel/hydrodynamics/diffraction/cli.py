@@ -193,6 +193,7 @@ def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, fo
                 click.echo(click.style(f"[WARNING] Validation: {status}", fg='yellow'))
             else:
                 click.echo(click.style(f"[FAIL] Validation: {status}", fg='red'))
+                sys.exit(1)
 
         # Export
         click.echo("\nExporting to OrcaFlex formats...")
@@ -489,6 +490,8 @@ def batch(config_file):
         if report.failed > 0:
             click.echo(click.style(f"Failed: {report.failed}", fg='red'))
         click.echo(f"Total duration: {report.total_duration:.2f} seconds")
+        if report.failed:
+            sys.exit(1)
 
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {str(e)}", fg='red', bold=True))
@@ -636,6 +639,8 @@ def mesh_convert(source, destination):
     try:
         target = pipeline.detect_format(destination)
         mesh = pipeline.load(source)
+        if mesh.symmetry_plane and target.value != "gdf":
+            raise ValueError("Destination does not preserve symmetry. Supply a full mesh.")
         quality = pipeline.validate(mesh)
         if not quality.is_valid:
             raise ValueError("Invalid mesh: " + ", ".join(quality.errors))
@@ -694,6 +699,9 @@ def validate_spec(spec_path):
                 ))
         if quality_failed:
             sys.exit(1)
+        from .mesh_preflight import check_seabed_clearance
+
+        check_seabed_clearance(converter.spec, Path(spec_path).parent)
         click.echo(click.style("[OK] Spec is valid.", fg="green"))
 
     except Exception as e:
@@ -863,6 +871,7 @@ def resolve_cmd(
             outcome,
             ResolverInputs(
                 dimensions=dimensions,
+                displacement_t=displacement if dimensions is None else None,
                 mesh_file=str(Path(mesh_file).resolve()),
                 partial_spec=_resolve_partial_spec(template, mass, cog, radii_of_gyration),
                 estimate_inertia=estimate_inertia,
@@ -872,6 +881,10 @@ def resolve_cmd(
             ),
         )
         out = Path(out_path)
+        for source in (Path(mesh_file), template):
+            if source is not None and (out.resolve() == source.resolve() or
+                                       (out.exists() and source.exists() and out.samefile(source))):
+                raise ValueError("--out must differ from the mesh and template")
         out.parent.mkdir(parents=True, exist_ok=True)
         spec.to_yaml(out)
         click.echo(click.style("[OK] Resolved diffraction spec.", fg="green"))
@@ -1319,6 +1332,8 @@ def batch_aqwa_cmd(config_path, output, mode, dry_run, max_workers):
         report_path = cfg.base_output_dir / "batch_report.json"
         runner.export_report(report, report_path)
         click.echo(f"Report      : {report_path}")
+        if report.failed:
+            sys.exit(1)
 
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {e}", fg="red", bold=True))
@@ -1415,6 +1430,8 @@ def batch_orcawave_cmd(config_path, output, mode, dry_run, max_workers):
         report_path = cfg.base_output_dir / "batch_report.json"
         runner.export_report(report, report_path)
         click.echo(f"Report      : {report_path}")
+        if report.failed:
+            sys.exit(1)
 
     except Exception as e:
         click.echo(click.style(f"\n[ERROR] {e}", fg="red", bold=True))

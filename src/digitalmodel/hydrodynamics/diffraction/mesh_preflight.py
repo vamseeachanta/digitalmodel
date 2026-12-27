@@ -219,6 +219,35 @@ def expand_sector(mesh):
     return SimpleNamespace(vertices=vertices, panels=inverse[panels])
 
 
+def check_seabed_clearance(spec, spec_dir):
+    """Require positive clearance under every placed body in finite water."""
+    from .mesh_packaging import resolve_mesh_path
+    from .mesh_pipeline import MeshPipeline
+    from .resolver import _unit_factor
+
+    depth = spec.environment.water_depth
+    if depth == "infinite":
+        return
+    for body in spec.get_bodies():
+        geometry = body.vessel.geometry
+        path = resolve_mesh_path(geometry.mesh_file, spec_dir)
+        mesh = MeshPipeline().load(path)
+        xyz = mesh.vertices * _unit_factor(geometry.length_units)
+        if any(body.attitude):
+            from scipy.spatial.transform import Rotation
+
+            # Reflect stored sectors in body coordinates before roll, pitch and yaw.
+            for axis, cut in enumerate(FLAGS[geometry.symmetry]):
+                if cut:
+                    reflected = xyz.copy()
+                    reflected[:, axis] *= -1
+                    xyz = np.vstack((xyz, reflected))
+            xyz = Rotation.from_euler("xyz", body.attitude, degrees=True).apply(xyz)
+        clearance = depth + body.position[2] + xyz[:, 2].min() - geometry.waterline_z
+        if clearance <= 0:
+            raise ValueError(f"{body.vessel.name}: seabed clearance {clearance:g} m must be positive")
+
+
 def buoyancy_preflight(spec, spec_dir=None):
     """Return DF2 screens; a supplied criterion makes unreliable evidence fatal.
 

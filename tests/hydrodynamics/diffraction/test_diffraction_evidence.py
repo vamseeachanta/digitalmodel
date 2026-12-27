@@ -1,0 +1,203 @@
+"""Regression cases for incomplete, incompatible and nonphysical evidence."""
+from copy import deepcopy
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import numpy as np
+import pytest
+import yaml
+
+from digitalmodel.hydrodynamics.diffraction import (
+    cross_solver_acceptance as acceptance,
+    diffraction_cli,
+    diffraction_scorer,
+    diffraction_units as units,
+    equilibrium_checks as equilibrium,
+    fleet_decks,
+)
+from digitalmodel.hydrodynamics.diffraction.benchmark_runner import BenchmarkConfig, BenchmarkRunner
+from digitalmodel.hydrodynamics.diffraction.benchmark_verdict import derive_status
+from digitalmodel.hydrodynamics.diffraction.convergence_compare import compare_mesh_variants
+from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF, HydrostaticResults
+from digitalmodel.marine_ops.vessel_db.loader import Record
+
+
+@pytest.fixture
+def runner(tmp_path):
+    return BenchmarkRunner(BenchmarkConfig(
+        output_dir=tmp_path, solver_relative_uncertainty=0.025,
+        response_absolute_resolution=1e-10, minimum_explained_variance=0.9801,
+        comparison_justification="Two 2.5% shares for a synthetic response",
+    ))
+
+
+@pytest.mark.parametrize("field", [
+    "solver_relative_uncertainty", "response_absolute_resolution", "minimum_explained_variance",
+])
+def test_boolean_budget(field):
+    with pytest.raises(ValueError, match=field):
+        BenchmarkConfig(**{field: True})
+
+
+def test_opposite_response(runner, two_identical_results):
+    for dof in DOF:
+        component = getattr(two_identical_results["SolverB"].raos, dof.name.lower())
+        component.magnitude *= 1.01
+        component.phase += 180
+    report = runner._compare(two_identical_results)
+    pair = next(iter(report.pairwise_results.values()))
+    # RMS of opposite phasors, normalized by the pooled RMS amplitude.
+    expected = 2.01 / np.sqrt((1 + 1.01**2) / 2)
+    roll = pair.rao_comparisons["roll"]
+    assert roll.relative_rms_error == pytest.approx(0.0099501256)
+    assert roll.complex_relative_rms_error == pytest.approx(expected)
+    assert pair.overall_agreement == "POOR"
+    assert report.overall_consensus != "FULL"
+
+
+def test_matrix_axes(runner, two_identical_results):
+    a = two_identical_results["SolverA"]
+    for group, start in [(a.added_mass, 0.8), (a.damping, 0.9)]:
+        axis = group.frequencies
+        axis.values = np.geomspace(start, 2, axis.count)
+        axis.periods = 2 * np.pi / axis.values
+        axis.min_freq, axis.max_freq = start, 2
+        for m, w in zip(group.matrices, axis.values):
+            m.frequency = float(w)
+            m.matrix[0, 0] = 1000 * w
+    report = runner._compare(two_identical_results)
+    data = yaml.safe_load(runner._generate_hydro_data_yaml(two_identical_results, report).read_text())
+    result = data["solvers"]["SolverA"]
+    assert result["added_mass_frequencies_rad_s"][0] == 0.8
+    assert result["added_mass"][0][0][0] == 800
+    assert result["damping_frequencies_rad_s"][0] == 0.9
+
+
+def test_unavailable_errors(runner, two_identical_results):
+    for scale, result in enumerate(two_identical_results.values(), 1):
+        c = result.raos.heave
+        axis = c.frequencies
+        axis.values = np.array([1, 1.05, 1.1, 1.15])
+        axis.periods = 2 * np.pi / axis.values
+        axis.min_freq, axis.max_freq, axis.count = 1, 1.15, 4
+        c.phase = c.phase[:4]
+        c.magnitude = scale * axis.values[:, None] * np.ones_like(c.phase)
+    report = runner._compare(two_identical_results)
+    key = next(iter(report.pairwise_results))
+    data = yaml.safe_load(runner._generate_hydro_data_yaml(two_identical_results, report).read_text())
+    row = data["comparison"][key]["rao_correlations"]["heave"]
+    assert row["magnitude_quality"] == "INSUFFICIENT_SAMPLING"
+    assert row["max_magnitude_diff"] is row["max_phase_diff_deg"] is row["magnitude_rms"] is None
+    assert "<td>unavailable</td><td>unavailable</td>" in runner._build_benchmark_executive_html(report)
+
+
+@pytest.mark.parametrize("depth", [0, -1, None])
+def test_benchmark_depth(runner, two_identical_results, depth):
+    report = runner._compare(two_identical_results)
+    for result in two_identical_results.values():
+        result.water_depth = depth
+    with pytest.raises(ValueError, match="water depth"):
+        runner._compare(two_identical_results)
+    with pytest.raises(ValueError, match="water depth"):
+        runner._generate_hydro_data_yaml(two_identical_results, report)
+
+
+def test_missing_source(mock_diffraction_results):
+    matrices = mock_diffraction_results.added_mass.matrices[:2]
+    matrices[0].source, matrices[1].source = "solver", None
+    verdict = derive_status(matrices=matrices, correlation=0.995, quality="COMPARED", consensus="FULL")
+    assert verdict.status == "suspect" and "unknown" in verdict.reason
+
+
+def test_masked_sample(mock_diffraction_results):
+    a = mock_diffraction_results
+    b = deepcopy(a)
+    a.raos.heave.magnitude = np.ma.array(a.raos.heave.magnitude)
+    a.raos.heave.magnitude[0, 0] = np.ma.masked
+    with pytest.raises(ValueError, match="masked"):
+        compare_mesh_variants([("a", a), ("b", b)])
+
+
+@pytest.mark.parametrize("mass, volume", [(-10250, 10), (10250, 0)])
+def test_hydrostatic_convergence(mock_diffraction_results, mass, volume):
+    a = mock_diffraction_results
+    a.hydrostatics = HydrostaticResults(a.vessel_name, volume, mass, [0]*3, [0]*3, 1, np.eye(6))
+    with pytest.raises(ValueError, match="positive"):
+        compare_mesh_variants([("a", a), ("b", deepcopy(a))])
+
+
+@pytest.mark.parametrize("field", ["difference", "residual_a", "residual_b", "fraction"])
+def test_acceptance_boolean(field):
+    category = acceptance.Category.ADDED_MASS
+    args = dict(residual_a=0.04, residual_b=0.03, category=category, basis="grid study")
+    if field == "difference":
+        convergence = acceptance.convergence_from_self_study(**args)
+        with pytest.raises(ValueError):
+            acceptance.evaluate(category, False, convergence, irregular_frequencies_removed=True)
+    else:
+        args[field] = True
+        with pytest.raises(ValueError):
+            acceptance.convergence_from_self_study(**args)
+
+
+def test_fleet_collision(tmp_path, monkeypatch):
+    records = [
+        Record(name="Synthetic " + suffix, scope="floating", layer="particulars",
+               vessel_type="spar", raw_fields=dict(loa_m=80, beam_m=30, draft_m=draft))
+        for suffix, draft in [("Ⅰ", 20), ("Ⅱ", 25)]
+    ]
+    monkeypatch.setattr(fleet_decks, "iter_fleet_records", lambda scopes: records)
+    with pytest.raises(ValueError, match="duplicate"):
+        fleet_decks.generate_fleet_decks(tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_scorer_mapping():
+    with pytest.raises(ValueError, match="sequence"):
+        diffraction_scorer.validate_result(dict(
+            solver="a", periods_s=[5, 10], headings_deg=[0],
+            added_mass={"heave": {5: 100000, 10: 200000}},
+        ))
+
+
+def test_mass_tolerance():
+    with pytest.raises(ValueError):
+        equilibrium.check_mass_displacement(1500000, 1000, 1025, True)
+
+
+@pytest.mark.parametrize("forces", ["100", b"100", {1: 0, 2: 0, 3: 0}, np.array([100+900j, 0, 0])])
+def test_force_vector(forces):
+    with pytest.raises(ValueError):
+        equilibrium.check_force_balance(forces, [100, 0, 0], 0, 0)
+
+
+@pytest.mark.parametrize("convert", [units.rad_per_s_to_period_s, units.period_s_to_rad_per_s])
+def test_reciprocal_limit(convert):
+    assert convert(0.0) == np.inf
+    np.testing.assert_allclose(convert(np.array([-0.0, 2, np.inf])), [np.inf, np.pi, 0])
+
+
+@pytest.mark.parametrize("value", [True, np.array([True, False])])
+def test_density_boolean(value):
+    with pytest.raises(ValueError):
+        units.density_t_m3_to_kg_m3(value)
+
+
+@pytest.mark.parametrize("dry, phase, method", [
+    (True, None, "_phase1_setup_validation"), (False, "setup", "_phase1_setup_validation"),
+    (False, "process", "_phase3_results_processing"), (False, None, "run_complete_workflow"),
+])
+def test_workflow_routes(monkeypatch, dry, phase, method):
+    from importlib import import_module
+    orchestrator = import_module("digitalmodel.orcawave.diffraction.orchestrator")
+    factory = Mock()
+    monkeypatch.setattr(orchestrator, "OrcaWaveOrchestrator", factory)
+    args = SimpleNamespace(list_vessels=False, config=None, vessel="synthetic",
+                           verbose=False, dry_run=dry, phase=phase)
+    workflow = factory.return_value
+    diffraction_cli.run_orcawave(args)
+    assert [call[0] for call in workflow.method_calls] == [method]
+    getattr(workflow, method).return_value = False
+    with pytest.raises(SystemExit) as error:
+        diffraction_cli.run_orcawave(args)
+    assert error.value.code == 1

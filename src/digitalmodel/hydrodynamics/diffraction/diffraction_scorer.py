@@ -211,24 +211,29 @@ def validate_result(result: Mapping[str, Any]) -> None:
     for key in result.get("hydrostatics") or {}:
         if key not in _HYDROSTATICS:
             raise ValueError(f"{result['solver']}: unknown hydrostatics term {key!r}")
-    n_p, n_h = len(result["periods_s"]), len(result["headings_deg"])
+    def size(values):
+        if isinstance(values, (Mapping, str, bytes)):
+            raise ValueError(f"{result['solver']}: expected a numeric sequence")
+        return len(values)
+
+    n_p, n_h = size(result["periods_s"]), size(result["headings_deg"])
     if n_p == 0 or n_h == 0:
         raise ValueError(f"{result['solver']}: empty period or heading grid")
     for block in _SERIES:
         for dof, values in (result.get(block) or {}).items():
             if dof not in DOFS:
                 raise ValueError(f"{result['solver']}: unknown DOF {dof!r} in {block}")
-            if len(values) != n_p:
+            if size(values) != n_p:
                 raise ValueError(f"{result['solver']}: {block}.{dof} has {len(values)} values "
                                  f"for {n_p} periods")
     for block in _GRIDDED:
         for dof, rows in (result.get(block) or {}).items():
             if dof not in DOFS:
                 raise ValueError(f"{result['solver']}: unknown DOF {dof!r} in {block}")
-            if len(rows) != n_h or any(len(r) != n_p for r in rows):
+            if size(rows) != n_h or any(size(r) != n_p for r in rows):
                 raise ValueError(f"{result['solver']}: {block}.{dof} is not {n_h} headings "
                                  f"x {n_p} periods")
-    if "cog_m" in result and len(result["cog_m"]) != 3:
+    if "cog_m" in result and size(result["cog_m"]) != 3:
         raise ValueError(f"{result['solver']}: cog_m needs three coordinates")
 
 
