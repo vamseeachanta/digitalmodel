@@ -201,7 +201,35 @@ def domain(root, data, text, files, ignored):
         text = text[:pos] + insert + text[pos:]
     if read_yaml(text) != expected:
         raise ValueError("gate diff exceeds the requested selector additions")
+    uncovered = unselected_below(root, gates, files, ignored, requests)
+    if uncovered:
+        raise ValueError("pytest excludes " + "; ".join(uncovered))
     return text
+
+
+def unselected_below(root, gates, files, ignored, requests):
+    """Run main's gate check on the edited table and keep findings under requests.
+
+    A directory counts only when every eligible file beneath it runs, apart
+    from paths a validated [[divergence]] entry for that gate allows.
+    """
+    inventory = audit.inventory(root, require_base=False)
+    if inventory["unknown"]:
+        raise ValueError("incomplete CI inventory: " + "; ".join(inventory["unknown"]))
+    automatic = set(inventory["selected"]) - set(inventory["automatic_orphans"])
+    exceptions = audit.load_exceptions(root / EXCEPTIONS)
+    findings = audit.gate_divergence(
+        gates, files, ignored, root, exceptions, automatic
+    )
+    return [
+        finding
+        for finding in findings
+        for name, paths in requests.items()
+        if finding.startswith(name + ": ")
+        and audit.under_roots(
+            {finding[len(name) + 2 :]}, [p.rstrip("/") for p in paths]
+        )
+    ]
 
 
 def group_key(group):
@@ -226,7 +254,9 @@ def render_groups(text, ledger, changes):
         group = next(groups)
         paths = changes[group_key(group)]
         if not paths:
-            parts[i] = ""
+            # Comment lines directly above the next table belong to that table.
+            tail = re.search(r"(?m)(?:^[ \t]*#.*(?:\n|\Z))+\Z", part)
+            parts[i] = tail.group(0) if tail else ""
             continue
         keep.append(group)
         if paths != group["paths"]:

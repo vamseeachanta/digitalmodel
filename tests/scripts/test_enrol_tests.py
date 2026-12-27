@@ -276,3 +276,71 @@ def test_retire_final_exception(repo, capsys):
     )
     result = apply_twice("orphans", repo[1], {"unselected": []}, capsys)
     assert set(tomllib.loads(result)) == {"divergence"}
+
+
+def test_partially_excluded_directory_is_refused(repo, capsys):
+    """Review round 3, point 1: every eligible file under a directory must run."""
+    hidden = Path("tests/more/test_hidden.py")
+    hidden.write_text("def test_case(): pass\n", encoding="utf-8")
+    subprocess.run(["git", "add", str(hidden)], check=True)
+    gate = repo[0]
+    before = gate.read_text(encoding="utf-8").replace(
+        "pytest tests/test_auto.py --tb=line",
+        "pytest tests/test_auto.py --tb=line --ignore=tests/more/test_hidden.py",
+    )
+    gate.write_text(before, encoding="utf-8")
+    Path("review.yaml").write_text(
+        "domain: two\npaths: [tests/more/]", encoding="utf-8"
+    )
+    for args in (["--dry"], []):
+        with pytest.raises(SystemExit) as error:
+            enrol.main(["domain", "review.yaml", *args])
+        assert error.value.code != 0
+        assert "tests/more/test_hidden.py" in capsys.readouterr().err
+        assert gate.read_text(encoding="utf-8") == before
+
+
+def test_divergence_exception_still_allows_directory(repo, capsys):
+    """A validated divergence for the same gate keeps its exclusion allowed."""
+    hidden = Path("tests/more/test_hidden.py")
+    hidden.write_text("def test_case(): pass\n", encoding="utf-8")
+    subprocess.run(["git", "add", str(hidden)], check=True)
+    gate = repo[0]
+    gate.write_text(
+        gate.read_text(encoding="utf-8").replace(
+            "pytest tests/test_auto.py --tb=line",
+            "pytest tests/test_auto.py --tb=line --ignore=tests/more/test_hidden.py",
+        ),
+        encoding="utf-8",
+    )
+    ledger = repo[1]
+    ledger.write_text(
+        ledger.read_text(encoding="utf-8")
+        + '\n[[divergence]]\ngate = "tests-two"\npath = "tests/more/test_hidden.py"\n'
+        'reason = "runs in check"\n',
+        encoding="utf-8",
+    )
+    result = apply_twice("domain", gate, {"domain": "two", "paths": ["tests/more/"]}, capsys)
+    assert yaml.safe_load(result)["gates"]["tests-two"]["test_roots"][-1] == "tests/more/"
+
+
+def test_retiring_group_keeps_next_table_comment(repo, capsys):
+    """Review round 3, point 2: comments before a later table survive."""
+    ledger = repo[1]
+    note = "# This divergence was reviewed separately\n"
+    ledger.write_text(
+        ledger.read_text(encoding="utf-8").replace(
+            "[[divergence]]", note + "[[divergence]]"
+        ),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", str(ledger)], check=True)
+    result = apply_twice(
+        "orphans",
+        ledger,
+        {"unselected": [{"issue": 1, "reason": "first", "paths": ["tests/test_new.py"]}]},
+        capsys,
+    )
+    assert note + "[[divergence]]" in result
+    assert "# keep the review" in result
+    assert 'reason = "second"' not in result
