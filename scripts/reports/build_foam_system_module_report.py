@@ -67,13 +67,19 @@ SPEC = kit.ReportSpec(
               "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
               "criteria library and all other bound sources (#8557). No reported value changes."},
              {"revision": "H", "date": "2026-12-26", "change":
+              "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. "
+              "#8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) "
+              "and named 87afd5a3, a pull request branch commit the squash merge left out of main "
+              "(#8876). No reported value changes."},
+             {"revision": "I", "date": "2026-12-26", "change":
               "Fixes F11, found by the second reader after #8269 merged: the F5 check compared area "
               "names, so two areas named deck (1000 L/min for 10 min and 500 L/min for 30 min, 450 L "
               "at 3 %) gave no warning, and the workflow turned an omitted name into area_2 even when "
               "a given name was area_2. foam_demand now refuses names that differ only in case or "
               "outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity "
-              "compares the governing records. The reviewed revision is the fix commit of the pull "
-              "request; it is to be rebound to the merge commit on main. No reported value changes."}],
+              "compares the governing records. The reviewed revision is 526fc27a, the pull request's "
+              "merge of main that holds this fix and the #8824 sources; it is to be rebound to the "
+              "merge commit on main. No reported value changes."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -337,7 +343,7 @@ def sections(data):
         "<p>F8 (corrected, revision F). <code>load_criteria_library</code> read the YAML with the safe loader, which keeps the last of two entries under one key. An edit that repeated a key therefore replaced a cited rate with no error. The loader now refuses a key written twice and names its line. Tests [T8].</p>"
         "<p>F9 (corrected, revision F). The rate and time went through <code>float()</code>, so a YAML boolean (true, yes, on) loaded as 1.0 and a quoted string as a number. Both are now refused; an integer is still accepted. Tests [T8].</p>"
         f"<p>F10 (corrected, revision F). A null citation note became the text None, which then went into the citation label. A null note is now empty; a flagged row carries only the marker ({lib['null_notes_F10'][0]} here). Tests [T8].</p>"
-        f"<p>F11 (corrected, revision H). The F5 check compared the names of the flow-governing and volume-governing areas, not the areas. Two areas both named deck, one of 1000 L/min for 10 min and one of 500 L/min for 30 min, therefore gave no warning, and the result named deck for both; the workflow also turned an omitted name into area_2 when a given name was already area_2. <code>foam_demand</code> now refuses names that differ only in case or outer spaces ({'refused' if lib['coinciding_area_names_refused_F11'] else 'accepted'} here), <code>ProtectedArea</code> refuses a blank or non-text name and <code>concentrate_quantity</code> compares the governing records. Tests [T11] fail on the revision before the fix.</p>"
+        f"<p>F11 (corrected, revision I). The F5 check compared the names of the flow-governing and volume-governing areas, not the areas. Two areas both named deck, one of 1000 L/min for 10 min and one of 500 L/min for 30 min, therefore gave no warning, and the result named deck for both; the workflow also turned an omitted name into area_2 when a given name was already area_2. <code>foam_demand</code> now refuses names that differ only in case or outer spaces ({'refused' if lib['coinciding_area_names_refused_F11'] else 'accepted'} here), <code>ProtectedArea</code> refuses a blank or non-text name and <code>concentrate_quantity</code> compares the governing records. Tests [T11] fail on the revision before the fix.</p>"
         f"<p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library ({lib['shipped_verify_flagged']} of its {lib['shipped_entries']} rows are flagged VERIFY AGAINST SOURCE); the number of independent systems and the capacity fraction from a current standard (the bundled NORSOK S-DP-001 values are superseded and tests-only); physical separation, start logic and fuel endurance of the pump systems, which the screen does not calculate; the workflow; foam-solution properties other than water-like flow.</p>",
         "<p>A follow-up report should work the routed workflow. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
         f"<ul><li>[Z] {kit.source_link(PACKAGE + '/sizing.py')}: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li>"
@@ -357,6 +363,8 @@ def sections(data):
 
 def build(scratch, output_dir):
     """Write the five deliverables."""
+    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
 

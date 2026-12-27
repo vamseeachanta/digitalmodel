@@ -303,14 +303,21 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
 
 def _check_hub(hub) -> np.ndarray:
     """Three finite real numbers as floats; booleans, text and other shapes are refused."""
-    raw = np.asarray(hub)
-    has_bool = raw.dtype == np.bool_ or (raw.dtype == object) or any(
-        isinstance(x, (bool, np.bool_)) for x in (hub if isinstance(hub, (list, tuple)) else ()))
-    if (raw.shape != (3,) or has_bool or not np.issubdtype(raw.dtype, np.number)
-            or np.issubdtype(raw.dtype, np.complexfloating)
-            or not np.all(np.isfinite(raw))):
-        raise ValueError(f"hub must be three finite real numbers (m, hull axes), got {hub!r}")
-    return raw.astype(float)
+    message = f"hub must be three finite real numbers (m, hull axes), got {hub!r}"
+    if np.ma.is_masked(hub) or (isinstance(hub, (list, tuple)) and any(
+            isinstance(x, (bool, np.bool_)) or np.ma.is_masked(x) for x in hub)):
+        raise ValueError(message)
+    try:
+        raw = np.asarray(hub)
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    if raw.shape != (3,) or raw.dtype.kind not in "iuf":
+        raise ValueError(message)
+    with np.errstate(over="ignore"):
+        values = raw.astype(float)
+    if not np.all(np.isfinite(values)):
+        raise ValueError(message)
+    return values
 
 
 def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: float,
@@ -617,6 +624,10 @@ def _yaw_coupling(total_mass: np.ndarray, stiffness: np.ndarray) -> dict:
     """Yaw column of M + A and K at the yaw frequency, and the terms that couple."""
     mass_terms, stiffness_terms, coupled = {}, {}, []
     for prefix, matrix, terms in (("M", total_mass, mass_terms), ("K", stiffness, stiffness_terms)):
+        missing = np.argwhere(~np.isfinite(matrix))
+        if missing.size:
+            i, j = missing[0]
+            raise ValueError(f"{prefix}{i + 1}{j + 1} must be finite to assess yaw coupling")
         for i in range(5):
             key = f"{prefix}{i + 1}6"
             value = float(matrix[i, 5])
@@ -652,8 +663,9 @@ def run_checks(spec: dict, data: dict, thrust: float | None, hub: list[float] | 
     periods = natural_periods(model, data, still["position"])
     loaded = held = None
     if thrust is not None:
-        loaded = equilibrium(model, thrust, np.array(hub), tilt_deg)
-        held = equilibrium(model, thrust, np.array(hub), 0.0, free=(0,))
+        checked_hub = _check_hub(hub)
+        loaded = equilibrium(model, thrust, checked_hub, tilt_deg)
+        held = equilibrium(model, thrust, checked_hub, 0.0, free=(0,))
     return {
         "still_water": still,
         "natural": periods,

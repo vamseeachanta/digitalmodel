@@ -35,8 +35,13 @@
     "revision": "G"
   },
   {
-    "change": "Fixes F11, found by the second reader after #8269 merged: the F5 check compared area names, so two areas named deck (1000 L/min for 10 min and 500 L/min for 30 min, 450 L at 3 %) gave no warning, and the workflow turned an omitted name into area_2 even when a given name was area_2. foam_demand now refuses names that differ only in case or outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity compares the governing records. The reviewed revision is the fix commit of the pull request; it is to be rebound to the merge commit on main. No reported value changes.",
+    "change": "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. #8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) and named 87afd5a3, a pull request branch commit the squash merge left out of main (#8876). No reported value changes.",
     "date": "2026-12-26",
     "revision": "H"
+  },
+  {
+    "change": "Fixes F11, found by the second reader after #8269 merged: the F5 check compared area names, so two areas named deck (1000 L/min for 10 min and 500 L/min for 30 min, 450 L at 3 %) gave no warning, and the workflow turned an omitted name into area_2 even when a given name was area_2. foam_demand now refuses names that differ only in case or outer spaces, ProtectedArea refuses a blank or non-text name, and concentrate_quantity compares the governing records. The reviewed revision is 526fc27a, the pull request's merge of main that holds this fix and the #8824 sources; it is to be rebound to the merge commit on main. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "I"
   }
 ]
