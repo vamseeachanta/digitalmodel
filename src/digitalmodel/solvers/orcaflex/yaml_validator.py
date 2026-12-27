@@ -9,6 +9,8 @@ docs/domains/orcaflex/CRITICAL_YAML_FORMAT_FINDINGS.md
 
 from __future__ import annotations
 
+import re
+from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -200,19 +202,43 @@ def _scalar_name(value: Any) -> str | None:
     return str(value)
 
 
+_INDEXED_KEY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*\[\s*(\d+)\s*\]\s*$")
+
+
+def _indexed_name(key: Any) -> str | None:
+    """Property name of a native indexed assignment such as ``StageDuration[3]``.
+
+    Orcina, OrcaFlex help, Text data files, Examples of setting data
+    (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles%2CExamplesofsettingdata.htm)
+    sets one table cell with ``Name[index]: value``. Returns None for any other key.
+    """
+    if not isinstance(key, str):
+        return None
+    match = _INDEXED_KEY.match(key)
+    return match.group(1) if match else None
+
+
+def _indexed_values(container: dict, name: str) -> list[tuple[str, Any]]:
+    """(key, value) pairs of every indexed assignment to ``name`` in a mapping."""
+    return [(key, value) for key, value in container.items() if _indexed_name(key) == name]
+
+
 def _line_type_references(line: dict) -> list[str]:
-    """Names in a Line's LineType key or in the LineType column of a combined table.
+    """Names in a Line's LineType key, its indexed ``LineType[n]`` keys or in
+    the LineType column of a combined table.
 
     Orcina's text data files allow a table whose key lists its columns, for
     example ``LineType, Length, TargetSegmentLength``, in any order, with one
-    row per section.
+    row per section, and an indexed assignment ``LineType[1]: Chain``.
     """
     names: list[str] = []
     for key, value in line.items():
         if not isinstance(key, str):
             continue
         columns = [column.strip() for column in key.split(",")]
-        if "LineType" not in columns:
+        if _indexed_name(key) == "LineType":
+            columns = ["LineType"]
+        elif "LineType" not in columns:
             continue
         if len(columns) == 1:
             cells = value if isinstance(value, list) else [value]
@@ -306,7 +332,7 @@ class OrcaFlexYAMLValidator:
                 file=filename, prop="PyModels",
             )
 
-        self._check_include_paths(data, result, path)
+        self._check_include_paths(raw_text, result, path)
         if isinstance(data, dict) and "Turbines" in data and not (
             isinstance(data["Turbines"], list)
             and all(isinstance(t, dict) for t in data["Turbines"])
@@ -480,21 +506,76 @@ class OrcaFlexYAMLValidator:
     # Include-based format validation
     # ------------------------------------------------------------------
 
-    def _check_include_paths(self, data: Any, result: ValidationResult, path: Path) -> None:
-        """Check native nested directives and repository include lists."""
-        if isinstance(data, list):
-            for item in data:
-                self._check_include_paths(item, result, path)
-        elif isinstance(data, dict):
-            for key, value in data.items():
-                if key not in ("IncludeFile", "includefile"):
-                    self._check_include_paths(value, result, path)
-                elif not isinstance(value, str) or not value.strip():
-                    result.add(Severity.ERROR, f"{key} needs a nonblank file path",
-                               file=path.name, prop=key)
-                elif not (path.parent / value).is_file():
-                    result.add(Severity.ERROR, f"Include file not found: {value!r}",
-                               file=path.name, prop=key)
+    def _check_include_paths(self, raw_text: str, result: ValidationResult, path: Path) -> None:
+        """Check every source occurrence of a native or repository include directive.
+
+        Works on the composed YAML node graph, before dictionary construction,
+        so a repeated ``includefile``/``IncludeFile`` in one mapping cannot hide
+        an earlier missing file (second-reader round 3, point 4). Domain of a
+        directive value: a nonblank string naming an existing file relative to
+        the validated file; numbers, booleans, null, collections and blank text
+        are refused. Each node is visited once, so aliases cannot loop.
+        """
+        directives = ("IncludeFile", "includefile")
+
+        def check(key, key_node, value_node):
+            line = key_node.start_mark.line + 1
+            if not (isinstance(value_node, yaml.ScalarNode)
+                    and value_node.tag == "tag:yaml.org,2002:str"
+                    and value_node.value.strip()):
+                result.add(Severity.ERROR, f"{key} needs a nonblank file path",
+                           file=path.name, prop=key, line=line)
+            elif not (path.parent / value_node.value).is_file():
+                result.add(Severity.ERROR, f"Include file not found: {value_node.value!r}",
+                           file=path.name, prop=key, line=line)
+
+        def merge_sources(value_node):
+            if isinstance(value_node, yaml.SequenceNode):
+                return [item for item in value_node.value if isinstance(item, yaml.MappingNode)]
+            return [value_node] if isinstance(value_node, yaml.MappingNode) else []
+
+        # A merge source supplies defaults (yaml.org/type/merge): its directive
+        # is checked at the mapping that inherits it, only when not overridden.
+        stack = [(yaml.compose(raw_text, Loader=yaml.SafeLoader), False)]
+        visited: set[tuple[int, bool]] = set()
+        while stack:
+            node, is_merge_source = stack.pop()
+            if node is None or (id(node), is_merge_source) in visited:
+                continue
+            visited.add((id(node), is_merge_source))
+            if isinstance(node, yaml.SequenceNode):
+                stack.extend((item, False) for item in reversed(node.value))
+                continue
+            if not isinstance(node, yaml.MappingNode):
+                continue
+            pending, explicit, merged = [], set(), False
+            for key_node, value_node in node.value:
+                key = key_node.value if isinstance(key_node, yaml.ScalarNode) else None
+                if key_node.tag == "tag:yaml.org,2002:merge":
+                    merged = True
+                    pending.extend((src, True) for src in merge_sources(value_node))
+                elif key in directives:
+                    explicit.add(key)
+                    if not is_merge_source:
+                        check(key, key_node, value_node)
+                else:
+                    pending.append((value_node, False))
+            missing = [key for key in directives if key not in explicit]
+            if merged and missing and not is_merge_source:
+                effective_root = deepcopy(node)
+                loader = yaml.SafeLoader("")
+                try:
+                    loader.flatten_mapping(effective_root)
+                except yaml.YAMLError:
+                    effective_root.value = []  # Construction reports the bad merge.
+                finally:
+                    loader.dispose()
+                effective = {k.value: (k, v) for k, v in effective_root.value
+                             if isinstance(k, yaml.ScalarNode)}
+                for key in missing:
+                    if key in effective:
+                        check(key, *effective[key])
+            stack.extend(reversed(pending))
 
     def _validate_include_format(
         self, data: list, result: ValidationResult, filename: str,
@@ -536,6 +617,7 @@ class OrcaFlexYAMLValidator:
         _check_water_depth(data, result, filename)
         if "StageDuration" in data:
             self._validate_stage_durations(data["StageDuration"], result, filename)
+        self._validate_indexed_stage_durations(data, result, filename)
 
         # Check for wave properties at top level (valid only inside WaveTrains list)
         for prop in WAVE_TRAIN_ONLY_PROPERTIES:
@@ -555,7 +637,7 @@ class OrcaFlexYAMLValidator:
         # invented properties that OrcaFlex will reject at load time.
         # WARNING (not ERROR) because the whitelists are not exhaustive.
         for key in data:
-            if key in self._FRAGMENT_KNOWN_KEYS:
+            if key in self._FRAGMENT_KNOWN_KEYS or _indexed_name(key) in self._FRAGMENT_KNOWN_KEYS:
                 continue
             if key in WAVE_TRAIN_ONLY_PROPERTIES or key in INVALID_PROPERTIES:
                 continue  # already reported above with a specific message
@@ -611,6 +693,20 @@ class OrcaFlexYAMLValidator:
 
         if "StageDuration" in gen:
             self._validate_stage_durations(gen["StageDuration"], result, filename)
+        self._validate_indexed_stage_durations(gen, result, filename)
+
+    def _validate_indexed_stage_durations(self, container, result, filename):
+        """Each ``StageDuration[n]`` assignment must be finite and positive (s).
+
+        Domain: a real, finite number greater than zero, checked by
+        ``digitalmodel.common.validate.positive``; bool, None, NaN, infinity,
+        text, dates and collections are refused.
+        """
+        for key, value in _indexed_values(container, "StageDuration"):
+            try:
+                positive(key, value)
+            except (TypeError, ValueError) as exc:
+                result.add(Severity.ERROR, str(exc), file=filename, prop="StageDuration")
 
     def _validate_stage_durations(self, durations, result, filename):
         if not isinstance(durations, list) or not durations:

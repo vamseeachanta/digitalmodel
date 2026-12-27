@@ -103,7 +103,15 @@ def _maximum_issue(value, method, mode, ambiguous, placement):
 
 
 def _mapping_issues(node, placement, ambiguous, *, initial_implicit=False):
-    method, mode = None, None
+    return _scan_mapping(node, placement, ambiguous, (None, None, initial_implicit))[0]
+
+
+def _scan_mapping(node, placement, ambiguous, state):
+    """Issues and the (method, mode, initial_implicit) state after this mapping.
+
+    ``state`` is the context active before the mapping's first assignment.
+    """
+    method, mode, initial_implicit = state
     issues = []
     for key_node, value in node.value:
         key = _key(key_node)
@@ -132,7 +140,7 @@ def _mapping_issues(node, placement, ambiguous, *, initial_implicit=False):
             issue = _maximum_issue(value, method, mode, ambiguous, placement)
             if issue:
                 issues.append((*issue, MAXIMUM, key_node.start_mark.line + 1))
-    return issues
+    return issues, (method, mode, initial_implicit)
 
 
 def _mapping_key_issues(node):
@@ -251,14 +259,32 @@ def _depth_source_issue(node, repeated_environment):
     return None
 
 
-def _before_general(root):
-    """Root assignments that precede the General section, in source order."""
-    preceding = []
+def _general_contexts(root):
+    """Solver context active at the start of each root General mapping.
+
+    Orcina, Text data files
+    (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm):
+    data are read in source order, so a repeated General section continues
+    from the method and variable-step mode left by the earlier one, and only a
+    base or include that precedes a section can supply an unknown method.
+    The model starts with the default implicit method.
+    """
+    contexts, state = {}, (None, None, True)
+    if not isinstance(root, MappingNode):
+        return contexts
     for key, value in root.value:
-        if _key(key) == "General":
-            break
-        preceding.append((key, value))
-    return preceding
+        name = _key(key)
+        if name in {"BaseFile", "IncludeFile", "includefile", "<<"}:
+            state = (None, None, False)
+        elif name == "General":
+            if isinstance(value, MappingNode) and id(value) not in contexts:
+                contexts[id(value)] = state
+                state = _scan_mapping(value, "general", False, state)[1]
+            else:
+                # An include list or a reused alias leaves the context unknown.
+                contexts.pop(id(value), None)
+                state = (None, None, False)
+    return contexts
 
 
 def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=False):
@@ -274,6 +300,7 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
     repeated_environment = isinstance(root, MappingNode) and sum(
         _key(key) == "Environment" for key, _ in root.value
     ) > 1
+    general_contexts = _general_contexts(root)
     seen = set()
     profile_failure = bool(issues)
     for node, path in mappings:
@@ -297,13 +324,11 @@ def inspect_source(raw_text, sections, invalid_properties, *, strict_profile=Fal
         if path and path[0] in sections and placement != "general" and KEY_EDGE not in path:
             placement = "wrong"
         ambiguous = _ambiguous(node, counts) or duplicate_general
-        # Orcina, Text data files: data are read in source order, so only a
-        # base or include that precedes General can supply its active method.
-        initial_implicit = placement == "general" and not duplicate_general and not any(
-            _key(key) in {"BaseFile", "IncludeFile", "includefile", "<<"}
-            for key, _ in _before_general(root)
-        )
-        issues.extend(_mapping_issues(node, placement, ambiguous, initial_implicit=initial_implicit))
+        # Orcina, Text data files: data are read in source order, so each
+        # General section starts from the context left by what precedes it.
+        state = (general_contexts.get(id(node), (None, None, False))
+                 if placement == "general" else (None, None, False))
+        issues.extend(_scan_mapping(node, placement, ambiguous, state)[0])
     if failure:
         issues.append(("error", failure, "", None))
     return issues, failure is not None or profile_failure

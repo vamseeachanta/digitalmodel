@@ -639,3 +639,98 @@ def test_later_base_file_cannot_change_earlier_active_method(tmp_path, tmp_yaml,
     )
     result = validate_orcaflex_yaml(earlier, strict_profile=strict)
     assert not any(issue.property == "InnerTimeStep" for issue in result.errors)
+
+
+# Second-reader round 3 ------------------------------------------------------
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text", [
+    # Point 1: an indexed LineType assignment needs a preceding definition.
+    "Lines:\n  - Name: L\n    NumberOfSections: 1\n    LineType[1]: Chain\n"
+    "    Length[1]: 100\nLineTypes:\n  - Name: Chain",
+    "Lines: [{Name: L, 'LineType[ 2 ]': 7}]\nLineTypes: [{Name: 7}]",
+])
+def test_indexed_line_type_before_definition_is_invalid(tmp_yaml, strict, text):
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert not result.valid
+    assert any(i.property == "LineType" and "before its definition" in i.message
+               for i in result.errors)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_indexed_line_type_after_definition_is_valid(tmp_yaml, strict):
+    path = tmp_yaml("LineTypes: [{Name: Chain}]\n"
+                    "Lines: [{Name: L, NumberOfSections: 1, 'LineType[1]': Chain, "
+                    "'Length[1]': 100}]\n")
+    result = validate_orcaflex_yaml(path, strict_profile=strict)
+    assert result.valid, result.errors
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text", [
+    # Point 2: each indexed stage duration must be finite and positive.
+    *[f"General:\n  StageCount: 3\n  StageDuration[3]: {value}"
+      for value in ("-20", ".nan", ".inf", "0", "true", "bad", "~", "2026-01-01", "[1]")],
+    "StageDuration[1]: 0",
+    "StageDuration[1]: .nan",
+])
+def test_indexed_stage_duration_must_be_finite_positive(tmp_yaml, strict, text):
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert not result.valid
+    assert any(i.property == "StageDuration" for i in result.errors)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text", [
+    "General:\n  StageCount: 3\n  StageDuration[1]: 10\n  StageDuration[3]: 0.5",
+    "StageDuration[2]: 20",
+])
+def test_positive_indexed_stage_duration_is_valid(tmp_yaml, strict, text):
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert result.valid, result.errors
+    assert not any(i.property.startswith("StageDuration") for i in result.issues)
+
+
+@pytest.mark.parametrize("text", [
+    # Point 3: the earlier assignment is read under the method active then.
+    "General: {InnerTimeStep: 0.01}\nGeneral: {DynamicsSolutionMethod: Explicit}",
+    "General: {DynamicsSolutionMethod: Implicit}\nGeneral: {InnerTimeStep: 0.01}",
+    "General: {DynamicsSolutionMethod: Explicit}\nGeneral: {ImplicitConstantTimeStep: 0.1}",
+])
+def test_repeated_general_keeps_source_order_context(tmp_yaml, text):
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not result.valid
+    assert any("conflicts with the active solution method" in i.message
+               for i in result.errors)
+
+
+@pytest.mark.parametrize("text", [
+    "General: {DynamicsSolutionMethod: Explicit}\nGeneral: {InnerTimeStep: 0.01}",
+    "General: {DynamicsSolutionMethod: Implicit}\nBaseFile: hull.yml\n"
+    "General: {InnerTimeStep: 0.01}",
+])
+def test_repeated_general_with_consistent_context_has_no_conflict(tmp_path, tmp_yaml, text):
+    (tmp_path / "hull.yml").write_text("Draughts: []\n", encoding="utf-8")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not any("conflicts" in i.message for i in result.issues), result.issues
+
+
+@pytest.mark.parametrize("text", [
+    # Point 4: every source occurrence of an include directive is checked.
+    "includefile: missing.yml\nincludefile: hull.yml",
+    "VesselTypes:\n  - Name: Hull\n    IncludeFile: missing.yml\n    IncludeFile: hull.yml",
+    "- includefile: missing.yml\n  includefile: hull.yml",
+])
+def test_later_include_cannot_hide_missing_earlier_file(tmp_path, tmp_yaml, text):
+    (tmp_path / "hull.yml").write_text("Draughts: []\n", encoding="utf-8")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not result.valid
+    assert any("missing.yml" in i.message for i in result.errors)
+
+
+def test_repeated_existing_includes_remain_valid(tmp_path, tmp_yaml):
+    (tmp_path / "hull.yml").write_text("Draughts: []\n", encoding="utf-8")
+    (tmp_path / "rao.yml").write_text("Draughts: []\n", encoding="utf-8")
+    path = tmp_yaml("VesselTypes:\n  - Name: Hull\n    IncludeFile: hull.yml\n"
+                    "    IncludeFile: rao.yml\n")
+    assert validate_orcaflex_yaml(path).valid

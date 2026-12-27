@@ -28,6 +28,8 @@ class _ManifestLoader(yaml.SafeLoader):
     mappings in place, so a later check would miss ``<<: {id: A, id: B}``
     or misread a legitimate override. An explicit key that overrides an
     inherited one remains allowed (YAML merge key type, yaml.org/type/merge).
+    A repeated merge key ``<<`` is refused like any repeated key; a sequence
+    ``<<: [*a, *b]`` remains the way to merge several sources.
     """
 
     def construct_document(self, node):
@@ -44,11 +46,18 @@ class _ManifestLoader(yaml.SafeLoader):
             if isinstance(node, yaml.SequenceNode):
                 stack.extend(node.value)
             elif isinstance(node, yaml.MappingNode):
-                seen = set()
+                seen, merged = set(), False
                 for key_node, value_node in node.value:
                     stack.append(value_node)
                     if key_node.tag == "tag:yaml.org,2002:merge":
-                        continue  # Its source mappings are checked as nodes.
+                        # Its source mappings are checked as nodes. A second
+                        # merge key would replace the first; YAML 1.1 keys are
+                        # unique and several sources go in one sequence.
+                        if merged:
+                            raise yaml.YAMLError("duplicate manifest key '<<'; "
+                                                 "list merge sources in one sequence")
+                        merged = True
+                        continue
                     key = (self.construct_object(key_node)
                            if isinstance(key_node, yaml.ScalarNode) else None)
                     if not isinstance(key, str):

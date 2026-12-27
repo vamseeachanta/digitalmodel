@@ -209,3 +209,26 @@ def test_explicit_key_overrides_merged_default(tmp_path):
     )
     standard = validate_manifest_file(path).primary_standard
     assert (standard.id, standard.edition, standard.title) == ("DNV-RP-C203", 2021, "Fatigue")
+
+
+@pytest.mark.parametrize("standard", [
+    "  <<: {id: A}\n  <<: {id: B}\n  edition: 2021\n  title: Example\n",
+    "  <<: [{id: A}]\n  <<: {id: B}\n  edition: 2021\n  title: Example\n",
+    "  <<: {<<: {id: A}, <<: {id: B}}\n  edition: 2021\n  title: Example\n",
+])
+def test_repeated_merge_key_rejected(tmp_path, standard):
+    """Second-reader round 3, point 5. YAML 1.1 requires unique mapping keys;
+    a second merge key used to replace the first and return standard B."""
+    path = tmp_path / "manifest.yaml"
+    path.write_text(f"module: m\ndescription: d\nprimary_standard:\n{standard}{_MERGE_FUNCTIONS}",
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate.*<<"):
+        validate_manifest_file(path)
+
+
+def test_sequence_merge_keeps_earlier_source(tmp_path):
+    path = tmp_path / "manifest.yaml"
+    path.write_text("module: m\ndescription: d\nprimary_standard:\n"
+                    "  <<: [{id: A}, {id: B}]\n  edition: 2021\n  title: Example\n"
+                    + _MERGE_FUNCTIONS, encoding="utf-8")
+    assert validate_manifest_file(path).primary_standard.id == "A"
