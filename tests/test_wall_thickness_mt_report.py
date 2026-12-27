@@ -11,14 +11,17 @@ import pytest
 
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
+    DesignLoads,
     PipeGeometry,
     PipeMaterial,
 )
+from digitalmodel.structural.analysis.wall_thickness_codes import ApiStd2rdStrategy
 from digitalmodel.structural.analysis.wall_thickness_mt_report import (
     API_RP_1111_CONDITIONS,
     _compute_capacity_limits,
     _find_limit_bisection,
     _trace_envelope,
+    _trace_envelope_method1,
     _trace_envelope_method2,
     _von_mises_util_single,
     end_thrust,
@@ -605,3 +608,39 @@ def test_mt_fractional_pressure_labels(material):
     for label in ("0.4", "0.6 (+50%)", "0.8 (+100%)"):
         assert f'<td rowspan="4">{label}</td>' in html
         assert f"P_i = {label.split()[0]} MPa" in html
+
+
+def test_mt_method2_exact_limit_point_at_thrust():
+    # p_net = f_d x p_cap gives margin 0: the only point is T_e = 0, T_w = thrust.
+    T, M = _trace_envelope_method2(0.5, 0.02, 0.03, 450e6, 530e6, 0.8, 24e6,
+                                   -1e7, 1e7, 2e6, 1.3e7, p_capacity=30e6,
+                                   thrust=np.int32(4_888_824))
+    assert (T, M) == ([4_888_824.0], [0.0])
+
+
+def test_mt_exact_pressure_limit_point_at_thrust(monkeypatch):
+    # p_b = 0.45 x 980 MPa x ln(500/460) = 36.771290 MPa; p_i = 0.8 p_b.
+    # Thrust = p_i x pi/4 x 0.46^2 = 29.417032 MPa x 0.166190 m^2 = 4888.824 kN.
+    p_b = 0.45 * (450e6 + 530e6) * math.log(0.5 / 0.46)
+    p_i = 0.8 * p_b
+    thrust = p_i * math.pi / 4 * 0.46**2 / 1e3
+    assert thrust == pytest.approx(4888.824, abs=1e-3)
+    traces = _std2rd_traces(monkeypatch, PipeGeometry(0.5, 0.02), p_i, 0)
+    for name in (SLS_M1, SLS_M2):
+        # The chart mirrors the lone point (M and -M), so it appears twice.
+        assert list(traces[name].x) == [pytest.approx(thrust)] * 2
+        assert [abs(m) for m in traces[name].y] == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("T_neg", True), ("T_pos", float("nan")), ("T_neg", None),
+    ("thrust", np.timedelta64(1, "s")), ("n_points", 0), ("n_points", 2.5),
+    ("n_points", np.bool_(True)), ("f_d", float("nan")),
+])
+def test_mt_method1_rejects_bad_inputs(geometry, material, field, value):
+    args = dict(f_d=0.8, T_neg=-1e7, T_pos=1e7, n_points=np.int32(10), thrust=0.0)
+    args[field] = value
+    strategy = ApiStd2rdStrategy()
+    with pytest.raises((TypeError, ValueError), match=field):
+        _trace_envelope_method1(strategy, geometry, material,
+                                DesignLoads(internal_pressure=1e6), **args)

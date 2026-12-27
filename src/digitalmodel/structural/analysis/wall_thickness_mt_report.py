@@ -664,12 +664,19 @@ def _trace_envelope_method1(
 
     The check uses effective tension; ``T_neg`` and ``T_pos`` bound it. Each
     returned tension is wall tension, effective tension plus the finite
-    end ``thrust`` [N] (0 keeps the effective-tension axis).
+    end ``thrust`` [N] (0 keeps the effective-tension axis). At the exact
+    pressure limit the only point is T_e = 0, drawn at T_w = ``thrust``.
+
+    Domain: f_d is finite and positive; T_neg, T_pos and thrust are finite;
+    n_points is a positive integer.
     """
-    for field, tension in (("T_neg", T_neg), ("T_pos", T_pos)):
-        if not math.isfinite(tension):
-            raise ValueError(f"{field} tension must be finite")
+    f_d = positive("f_d", f_d)
+    T_neg, T_pos = finite("T_neg", T_neg), finite("T_pos", T_pos)
     thrust = finite("thrust", thrust)
+    count = positive("n_points", n_points)
+    if count != int(count):
+        raise ValueError(f"n_points must be a whole number, got {n_points!r}")
+    n_points = int(count)
     _, details = strategy._check_combined(geometry, material, loads, f_d=f_d)
     F_d_corr = details["f_d_corrected"]
     T_y = details["yield_tension"]
@@ -683,7 +690,7 @@ def _trace_envelope_method1(
     if T_neg > T_pos:
         return [], []
     if T_limit == 0:
-        return [0.0], [0.0]
+        return [thrust], [0.0]
 
     T_vals = []
     M_vals = []
@@ -711,7 +718,8 @@ def _trace_envelope_method2(
     tension, bounded by ``T_neg`` and ``T_pos``. ``p_cap`` is ``p_capacity``:
     burst for net internal pressure, collapse for net external pressure,
     both on the corroded wall. Without it, burst on ``t`` is used. Each
-    returned tension is wall tension, T_e plus the end ``thrust`` [N].
+    returned tension is wall tension, T_e plus the end ``thrust`` [N]; at
+    the exact pressure limit the only point is T_e = 0, at T_w = ``thrust``.
 
     Domain: D, t (2t < D), A, smys, smts, f_d, M_p, T_y and p_capacity
     are finite and positive; p_net, T_neg, T_pos and thrust are finite;
@@ -742,7 +750,7 @@ def _trace_envelope_method2(
     if T_neg > T_pos:
         return [], []
     if limit == 0:
-        return [0.0], [0.0]
+        return [thrust], [0.0]
 
     T_vals = []
     M_vals = []
