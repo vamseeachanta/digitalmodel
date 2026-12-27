@@ -252,7 +252,10 @@ def test_offset_requires_finite_positive_stiffness(stiffness):
 
 def test_offset_compares_displacement_magnitude():
     load = LoadCase(name="reverse", hs_m=1.0, tp_s=8.0)
-    load.steady_load_kN = -100.0  # Exercise the check with a reversed load.
+    with pytest.raises(ValueError, match="steady_load_kN"):
+        load.steady_load_kN = -100.0
+    # Exercise the magnitude check directly with a reversed load.
+    load = load.model_copy(update={"steady_load_kN": -100.0})
     criteria = ScreeningCriteria(mooring_stiffness_kN_per_m=10.0, max_offset_m=1.0)
     result = _mooring_check(load, criteria)
     assert result.value == 10.0
