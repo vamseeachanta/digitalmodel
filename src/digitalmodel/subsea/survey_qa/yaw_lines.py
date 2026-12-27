@@ -9,8 +9,8 @@ x_f - s*w*tan(yaw). Two adjacent same-heading lines that see the feature in
 different beams w1 and w2 give s*(x1 - x2) = (w2 - w1)*tan(yaw) (NOAA Field
 Procedures Manual, 2020, section 1.5.6.2, adjacent lines past a feature;
 derivation in patch_test_example.md). Pitch, roll and latency are assumed
-already removed. Import from this module: the package ``__init__`` and its
-pinned module report are left unchanged.
+already removed. The package ``__init__`` re-exports the public names of
+this module.
 """
 
 from dataclasses import dataclass

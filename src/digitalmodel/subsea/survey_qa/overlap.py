@@ -8,8 +8,8 @@ no cell. Each cell seen by both lines gives one difference of the two lines'
 mean depths, compared with the depth TVU hypot(a, b*d) at the cell's mean
 depth d (a, b from survey._TVU, IHO S-44 ed. 6.2.0 Table 1). As in
 ``calibrate``, this is a repeatability diagnostic; it does not establish total
-survey uncertainty or S-44 compliance. Import from this module: the package
-``__init__`` and its pinned module report are left unchanged.
+survey uncertainty or S-44 compliance. The package
+``__init__`` re-exports ``OverlapResult`` and ``grid_overlap``.
 """
 
 from dataclasses import dataclass

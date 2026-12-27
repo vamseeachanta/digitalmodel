@@ -9,8 +9,7 @@ On a plane the interpolation is exact. Ends and the inside test use depths
 only, so moving all lines 500 km along track changes no shift beyond float
 spacing (the origin review point on #2955).
 
-Import from this module: the package ``__init__`` and its pinned module report
-are left unchanged.
+The package ``__init__`` re-exports ``slope_samples``.
 """
 
 from math import isclose
