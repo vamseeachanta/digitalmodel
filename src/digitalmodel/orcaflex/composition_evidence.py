@@ -19,6 +19,8 @@ from digitalmodel.common import validate
 
 _KEYS = ('LineType, Length, TargetSegmentLength',
          'LineType, Length, TargetSegmentLength, ClashCheck')
+_UNIQUE_KEYS = {'General', 'UnitsSystem', 'LineTypes', 'Lines', 'Name', 'Representation', *_KEYS}
+_SECTION_FIELDS = {'NumberOfSections', 'LineType', 'Length', 'TargetSegmentLength', 'NumberOfSegments'}
 
 
 _INT, _FLOAT = 'tag:yaml.org,2002:int', 'tag:yaml.org,2002:float'
@@ -38,6 +40,16 @@ _PLAIN = {
 
 class _Loader(yaml.SafeLoader):
     """SafeLoader that never reads a base-60 (``H:MM``) scalar as a number."""
+
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        seen = set()
+        for key, _ in node.value:
+            if isinstance(key, yaml.ScalarNode) and key.value in _UNIQUE_KEYS:
+                if key.value in seen:
+                    raise ValueError(f'duplicate OrcaFlex key {key.value!r}')
+                seen.add(key.value)
+        return super().construct_mapping(node, deep=deep)
 
     def construct_yaml_int(self, node):
         if ':' in str(node.value):
@@ -101,7 +113,8 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     type once, and exactly one line named ``line_name`` (a ``str``) with
     ``Representation: Finite element`` and a non-empty ``LineType, Length,
     TargetSegmentLength`` table (a ``ClashCheck`` column is allowed). Each
-    section names a defined line type; length and target are finite positive
+    section names a defined line type. Duplicate model keys and edits to
+    section data are refused. Length and target are finite positive
     numbers (``~`` targets are refused). ``half_counts`` maps a 1-based
     section number (whole number, NumPy integers allowed) to the segment count
     the solver reported, only for sections whose ratio is k + 0.5 within
@@ -133,20 +146,32 @@ def orcaflex_line_domain(yml_texts, line_name, half_counts=None):
     for data in map(_load, yml_texts):
         if 'General' in data:
             general.append(data['General'])
-        types += data.get('LineTypes') or []
-        lines += [ln for ln in data.get('Lines') or []
-                  if isinstance(ln, dict) and ln.get('Name') == line_name]
+        for key, collection in (('LineTypes', types), ('Lines', lines)):
+            items = data.get(key, [])
+            if not isinstance(items, list):
+                raise ValueError(f'{key} must be a list')
+            for item in items:
+                if not isinstance(item, dict) or not isinstance(item.get('Name'), str):
+                    raise ValueError(f'{key} entries need a text Name')
+                collection.append(item)
     if len(general) != 1 or not isinstance(general[0], dict) \
             or general[0].get('UnitsSystem') != 'SI':
         raise ValueError('the model must state General UnitsSystem: SI exactly once')
-    names = [t.get('Name') if isinstance(t, dict) else None for t in types]
-    if len(names) != len(set(names)) or None in names:
+    names = {t['Name'] for t in types}
+    if len(names) != len(types):
         raise ValueError('each line type must be named exactly once')
+    lines = [line for line in lines if line['Name'] == line_name]
     if len(lines) != 1:
         raise ValueError(f'the model must hold exactly one line named {line_name!r}')
     line = lines[0]
     if line.get('Representation') != 'Finite element':
         raise ValueError('only a finite element line has a segmented domain')
+    # OrcaFlex processes row edits in order. Only a standalone table is supported.
+    for key in line:
+        if not isinstance(key, str) or key in _KEYS:
+            continue
+        if any(field.partition('[')[0].strip() in _SECTION_FIELDS for field in key.split(',')):
+            raise ValueError(f'unsupported section edit {key!r}')
     keys = [k for k in _KEYS if k in line]
     rows = line.get(keys[0]) if len(keys) == 1 else None
     if not isinstance(rows, list) or not rows:

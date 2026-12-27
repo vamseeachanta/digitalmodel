@@ -164,3 +164,32 @@ def test_clash_check_row_and_numpy_integer_half_count():
     # 10/4 = 2.5 (half step); 3 segments of 10/3 each.
     assert out['sections'][0]['segments'] == 3
     assert out['nodes'][-1] == 10.0 and len(out['nodes']) == 4
+
+
+@pytest.mark.parametrize('edit', [
+    'Length[1]: 20', 'TargetSegmentLength[1]: 2', 'NumberOfSections: 1',
+    'LineType[1]: other', 'NumberOfSegments[1]: 5', 'Length, TargetSegmentLength: [[20, 1]]',
+])
+def test_refuses_section_edits_instead_of_reporting_the_original_mesh(edit):
+    deck = _yml('[[pipe, 10, 1], [pipe, 20, 1]]') + f'  {edit}\n'
+    with pytest.raises(ValueError, match='section'):
+        orcaflex_line_domain([deck], 'L1')
+
+
+@pytest.mark.parametrize('deck', [
+    'General: {UnitsSystem: SI}\n' + _yml(),
+    _yml() + '  LineType, Length, TargetSegmentLength: [[pipe, 20, 1]]\n',
+    _yml().replace('UnitsSystem: SI', 'UnitsSystem: Inch, UnitsSystem: SI'),
+])
+def test_refuses_duplicate_model_keys(deck):
+    with pytest.raises(ValueError, match='duplicate'):
+        orcaflex_line_domain([deck], 'L1')
+
+
+@pytest.mark.parametrize('deck', [
+    _yml(types='.nan'), _yml().replace('Lines:\n', 'Lines: .nan\nOther:\n'),
+    _yml(types='[{Name: [pipe]}]'),
+])
+def test_invalid_collections_and_names_raise_value_error(deck):
+    with pytest.raises(ValueError):
+        orcaflex_line_domain([deck], 'L1')

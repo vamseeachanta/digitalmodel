@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 from digitalmodel.parametrics.case_spec import CaseSpecError
-from digitalmodel.parametrics.case_spec_orcaflex import to_modular_spec
+from digitalmodel.parametrics.case_spec_orcaflex import to_modular_dict, to_modular_spec
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 
 from tests.solvers.orcaflex.test_case_spec_bridge_7287 import BASIS
@@ -143,3 +143,26 @@ def test_tether_to_an_undefined_buoy_is_refused():
     del case["structure"]["buoys"]
     with pytest.raises(CaseSpecError, match="refused"):
         to_modular_spec(case)
+
+
+@pytest.mark.parametrize("block, key, value", [
+    ("links", "unstretched_length_m", float("inf")),
+    ("links", "stiffness_kn", float("inf")),
+    ("links", "stiffness_kn", True),
+    ("links", "release_stage", True),
+    ("buoys", "position_m", [-200, False, -100]),
+])
+def test_refuses_invalid_link_and_buoy_numbers(block, key, value):
+    case = copy.deepcopy(BUOY_CASE)
+    case["structure"][block][0][key] = value
+    with pytest.raises(CaseSpecError, match=rf"structure\.{block}\.0\.{key}"):
+        to_modular_spec(case)
+
+
+@pytest.mark.parametrize("convert", [to_modular_dict, to_modular_spec])
+@pytest.mark.parametrize("bad", [["tether"], {}])
+def test_refuses_non_text_link_type(convert, bad):
+    case = copy.deepcopy(BUOY_CASE)
+    case["structure"]["links"][0]["link_type"] = bad
+    with pytest.raises(CaseSpecError, match=r"structure\.links\.0\.link_type"):
+        convert(case)

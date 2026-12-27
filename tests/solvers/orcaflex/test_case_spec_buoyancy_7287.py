@@ -92,3 +92,19 @@ def test_attachment_to_an_undefined_clump_type_is_refused():
                                     "end_arc_length_m": 20, "spacing_m": 2.5})
     with pytest.raises(CaseSpecError, match="refused"):
         to_modular_spec(case)
+
+
+@pytest.mark.parametrize("key, value", [
+    ("spacing_m", True), ("spacing_m", float("inf")), ("start_arc_length_m", False),
+    ("mass_te", False), ("volume_m3", float("inf")), ("drag_coefficient", [True, 1]),
+])
+def test_rejects_invalid_module_numbers_before_coercion(key, value):
+    attachments = {"clump_type": "Module", "start_arc_length_m": 81.25,
+                   "end_arc_length_m": 128.75, "spacing_m": 2.5}
+    case = _case(clump_attachments=attachments)
+    module = dict(MODULE)
+    case["structure"]["clump_types"] = [module]
+    target = attachments if key in attachments else module
+    target[key] = value
+    with pytest.raises(CaseSpecError, match=key):
+        to_modular_spec(case)

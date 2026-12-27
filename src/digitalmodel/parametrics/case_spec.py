@@ -276,7 +276,14 @@ def _cases_from_columns(base: dict[str, Any], ranges: dict[str, Any],
     return cases
 
 
-def _check_correlation(correlation: Any, size: int) -> np.ndarray:
+def _correlation_factor(matrix: np.ndarray) -> np.ndarray:
+    # Cholesky alone can succeed on repeated rows after roundoff.
+    if np.linalg.matrix_rank(matrix) < len(matrix):
+        raise np.linalg.LinAlgError("singular correlation")
+    return np.linalg.cholesky(matrix)
+
+
+def _check_correlation(correlation: Any, size: int) -> tuple[np.ndarray, np.ndarray]:
     try:
         matrix = np.asarray(correlation, dtype=float)
     except (TypeError, ValueError):
@@ -288,10 +295,9 @@ def _check_correlation(correlation: Any, size: int) -> np.ndarray:
     if not np.allclose(np.diag(matrix), 1.0) or not np.allclose(matrix, matrix.T):
         raise CaseSpecError("correlation must be symmetric with a unit diagonal")
     try:
-        np.linalg.cholesky(matrix)
+        return matrix, _correlation_factor(matrix)
     except np.linalg.LinAlgError:
         raise CaseSpecError("correlation must be positive definite") from None
-    return matrix
 
 
 def correlated_latin_hypercube(
@@ -312,19 +318,26 @@ def correlated_latin_hypercube(
     validate_case_spec(base)
     _check_count_seed(n_samples, seed)
     _check_ranges(ranges)
-    target = _check_correlation(correlation, len(ranges))
+    target, p = _check_correlation(correlation, len(ranges))
     if n_samples < len(ranges) + 1:
         raise CaseSpecError("n_samples must exceed the number of ranges")
     rng = np.random.default_rng(seed)
     columns = _lhs_columns(ranges, n_samples, rng)
     normal = NormalDist()
     scores = np.array([normal.inv_cdf(i / (n_samples + 1)) for i in range(1, n_samples + 1)])
-    s = np.column_stack([rng.permutation(scores) for _ in ranges])
-    try:
-        q = np.linalg.cholesky(np.corrcoef(s, rowvar=False).reshape(len(ranges), len(ranges)))
-    except np.linalg.LinAlgError:
-        raise CaseSpecError("score correlation is singular; use more samples") from None
-    t = s @ np.linalg.inv(q).T @ np.linalg.cholesky(target).T
+    # EnvStats simulateMvMatrix, step 5: redraw singular permutations.
+    # Keep the LHS columns and the seeded generator, and bound the retries.
+    for _ in range(64):
+        s = np.column_stack([rng.permutation(scores) for _ in ranges])
+        score_corr = np.atleast_2d(np.corrcoef(s, rowvar=False))
+        try:
+            q = _correlation_factor(score_corr)
+            break
+        except np.linalg.LinAlgError:
+            continue
+    else:
+        raise CaseSpecError("score correlation is singular; use more samples")
+    t = s @ np.linalg.inv(q).T @ p.T
     for j, path in enumerate(ranges):
         ordered = sorted(columns[path])
         ranks = np.argsort(np.argsort(t[:, j], kind="stable"), kind="stable")
@@ -431,7 +444,7 @@ def joint_table_sample(
     picks = rng.choice(len(occupied), size=n_samples, p=probabilities / probabilities.sum())
     cases = []
     for index, pick in enumerate(picks):
-        parameters = dict(zip(paths, occupied[pick][0]))
+        parameters = dict(zip(paths, copy.deepcopy(occupied[pick][0])))
         spec = _make(base, parameters)
         spec["parameters"].update(probability=occupied[pick][1], seed=seed, sample=index)
         spec["case_id"] = _case_id(base["case_id"], {**parameters, "seed": seed, "sample": index})

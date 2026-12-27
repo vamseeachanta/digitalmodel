@@ -140,3 +140,30 @@ def test_correlated_latin_hypercube_rejects_non_positive_definite():
         correlated_latin_hypercube(BASE, three, correlation=matrix, n_samples=20, seed=1)
     base = copy.deepcopy(BASE)
     assert base == BASE
+
+
+def test_repeated_draws_have_independent_parameter_records():
+    path = "environment.wave"
+    table = {"paths": [path], "cells": [{"values": [{"hs_m": 4, "tp_s": 8}], "weight": 1}]}
+    first, second = joint_table_sample(BASE, table, n_samples=2, seed=1)
+    first["parameters"][path]["hs_m"] = 1
+    assert second["parameters"][path]["hs_m"] == 4
+    assert second["environment"]["wave"]["hs_m"] == 4
+
+
+def test_repeated_target_rows_are_singular():
+    ranges = {HS: (1, 9), TP: (6, 16), "environment.wave.heading_deg": (0, 360)}
+    matrix = [[1, .3, .3], [.3, 1, 1], [.3, 1, 1]]
+    with pytest.raises(CaseSpecError, match="positive definite"):
+        correlated_latin_hypercube(BASE, ranges, correlation=matrix, n_samples=20, seed=1)
+
+
+@pytest.mark.parametrize("n, seed", [(3, 3), (4, 24)])
+def test_redraw_singular_scores_preserves_seed_and_strata(n, seed):
+    ranges = {HS: (1, 9), TP: (6, 16)}
+    options = dict(correlation=[[1, -.5], [-.5, 1]], n_samples=n, seed=seed)
+    cases = correlated_latin_hypercube(BASE, ranges, **options)
+    assert cases == correlated_latin_hypercube(BASE, ranges, **options)
+    for path, (lo, hi) in ranges.items():
+        strata = [int(n * (c["parameters"][path] - lo) / (hi - lo)) for c in cases]
+        assert sorted(strata) == list(range(n))

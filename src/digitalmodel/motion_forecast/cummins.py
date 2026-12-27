@@ -175,7 +175,10 @@ def simulate_cummins_coupled(
     n = m.shape[0]
     if not np.allclose(m, m.T, rtol=1e-9, atol=0.0):
         raise ValueError("mass must be symmetric")
-    if np.any(np.linalg.eigvalsh(m) <= 0.0):
+    # Use the same scale-relative cutoff as matrix_rank: a zero mode can
+    # round to a small positive eigenvalue.
+    eigenvalues = np.linalg.eigvalsh(m)
+    if n and eigenvalues[0] <= n * np.finfo(float).eps * eigenvalues[-1]:
         raise ValueError("mass must be positive definite")
     m_tot = m + _square("a_inf", a_inf, n)
     c = _square("stiffness", stiffness, n)
@@ -188,9 +191,12 @@ def simulate_cummins_coupled(
         raise ValueError(f"force must have shape (nt >= 2, {n}), got {f.shape}")
     nt = f.shape[0]
     k0 = k[0]
+    effective = m_tot + (c + k0) * dt * dt / 4.0
     try:
+        if n and (np.linalg.matrix_rank(m_tot) < n or np.linalg.matrix_rank(effective) < n):
+            raise ValueError("M + A_inf or the Newmark matrix is singular")
         acc0 = np.linalg.solve(m_tot, f[0])
-        eff_inv = np.linalg.inv(m_tot + (c + k0) * dt * dt / 4.0)
+        eff_inv = np.linalg.inv(effective)
     except np.linalg.LinAlgError as exc:
         raise ValueError("M + A_inf or the Newmark matrix is singular") from exc
     x, v, acc = np.zeros((nt, n)), np.zeros((nt, n)), np.zeros((nt, n))

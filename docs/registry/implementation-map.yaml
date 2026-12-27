@@ -39087,7 +39087,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/composition_evidence.py
   symbol: orcaflex_line_domain
-  line: 50
+  line: 107
   families:
   - *a4a6997f7bf
   disposition: needs_review
@@ -46381,7 +46381,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametrics/case_spec.py
   symbol: validate_case_spec
-  line: 88
+  line: 97
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -56440,7 +56440,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/orcaflex/composition_evidence.py
   symbol: orcaflex_line_domain
-  line: 50
+  line: 107
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -60276,7 +60276,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/motion_forecast/cummins.py
   symbol: _excitation_force
-  line: 217
+  line: 223
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

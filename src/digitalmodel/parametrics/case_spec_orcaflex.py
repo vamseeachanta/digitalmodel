@@ -31,7 +31,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite_values, positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 # Field -> unit suffix of the neutral key; None means the key carries no unit.
@@ -120,7 +120,8 @@ def _keys(table: dict[str, str | None]) -> dict[str, str]:
     return {(field if unit is None else f"{field}_{unit}"): field for field, unit in table.items()}
 
 
-def _map(obj: Any, table: dict[str, str | None], where: str) -> dict[str, Any]:
+def _map(obj: Any, table: dict[str, str | None], where: str, *,
+         numeric: tuple[str, ...] = ()) -> dict[str, Any]:
     if not isinstance(obj, dict):
         raise CaseSpecError(f"{where}: expected a mapping")
     names = _keys(table)
@@ -129,7 +130,14 @@ def _map(obj: Any, table: dict[str, str | None], where: str) -> dict[str, Any]:
         if key not in names:
             raise CaseSpecError(
                 f"{where}.{key}: unknown key or unit; expected one of {sorted(names)}")
-        out[names[key]] = value
+        field = names[key]
+        if field in numeric and value is not None:
+            # Check scalars and vector entries before the schema can coerce booleans.
+            try:
+                finite_values(f"{where}.{key}", value)
+            except ValueError as exc:
+                raise CaseSpecError(str(exc)) from None
+        out[field] = value
     return out
 
 
@@ -228,11 +236,14 @@ def _link(link: Any, where: str) -> dict[str, Any]:
     if "link_type" not in link:
         raise CaseSpecError(f"{where}.link_type is required (it sets the stiffness unit); "
                             f"one of {sorted(_LINK_STIFFNESS)}")
+    if not isinstance(link["link_type"], str):
+        raise CaseSpecError(f"{where}.link_type must be text")
     unit = _LINK_STIFFNESS.get(link["link_type"])
     if unit is None:
         raise CaseSpecError(f"{where}.link_type {link['link_type']!r}: expected one of "
                             f"{sorted(_LINK_STIFFNESS)}")
-    mapped = _map(link, {**_LINK, "stiffness": unit}, where)
+    mapped = _map(link, {**_LINK, "stiffness": unit}, where,
+                  numeric=("unstretched_length", "stiffness", "release_stage"))
     mapped["connections"] = [_map(c, _LINK_CONNECTION, f"{where}.connections.{j}")
                              for j, c in enumerate(_items(mapped.get("connections"),
                                                           f"{where}.connections"))]
@@ -254,10 +265,12 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
             mapped["contents"] = _map(mapped["contents"], _CONTENTS, f"{where}.contents")
         if "buoyancy_zone" in mapped:
             mapped["buoyancy_zone"] = _map(mapped["buoyancy_zone"], _BUOYANCY_ZONE,
-                                           f"{where}.buoyancy_zone")
+                                           f"{where}.buoyancy_zone",
+                                           numeric=("start_arc_length", "end_arc_length"))
         if "clump_attachments" in mapped:
-            mapped["clump_attachments"] = _map(mapped["clump_attachments"], _CLUMP_ATTACHMENTS,
-                                               f"{where}.clump_attachments")
+            mapped["clump_attachments"] = _map(
+                mapped["clump_attachments"], _CLUMP_ATTACHMENTS, f"{where}.clump_attachments",
+                numeric=("start_arc_length", "end_arc_length", "spacing"))
         lines.append(mapped)
     riser = {
         "vessel": _map(structure.get("vessel"), _VESSEL, "structure.vessel"),
@@ -265,13 +278,16 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
                        for i, lt in enumerate(_items(line_types, "line_types"))],
         "lines": lines,
     }
-    if "clump_types" in structure:
-        riser["clump_types"] = [_map(ct, _CLUMP_TYPE, f"structure.clump_types.{i}")
-                                for i, ct in enumerate(_items(structure["clump_types"],
-                                                              "structure.clump_types"))]
-    for key, table in (("buoys", _BUOY), ("tensioners", _TENSIONER)):
+    for key, table, numeric in (
+        ("clump_types", _CLUMP_TYPE, ("mass", "volume", "height", "drag_area",
+                                      "drag_coefficient", "added_mass_coefficient")),
+        ("buoys", _BUOY, ("position", "attitude", "moments_of_inertia", "centre_of_mass",
+                          "centre_of_volume", "drag_area", "drag_coefficient",
+                          "added_mass_coefficient")),
+        ("tensioners", _TENSIONER, ()),
+    ):
         if key in structure:
-            riser[key] = [_map(item, table, f"structure.{key}.{i}")
+            riser[key] = [_map(item, table, f"structure.{key}.{i}", numeric=numeric)
                           for i, item in enumerate(_items(structure[key], f"structure.{key}"))]
     if "end_stiffness_tables" in structure:
         riser["end_stiffness_tables"] = [
