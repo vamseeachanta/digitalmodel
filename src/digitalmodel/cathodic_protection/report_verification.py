@@ -80,7 +80,8 @@ def aggregate_table(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> Ta
     required = float(req["total_mass_kg"])
     installed = count * float(inputs["anode"]["individual_anode_mass_kg"])
     margin = percentage_text(100 * (installed / required - 1))
-    result = "PASS" if ver["mass_meets_requirement"] is True else "FAIL"
+    mass_ok = within_limit(required, installed) and ver["mass_meets_requirement"] is True
+    result = "PASS" if mass_ok else "FAIL"
     rows.append(["Mass", f"{required:.12g}", "not published", f"{installed:.12g}",
                  margin, result, f"{installed:.12g}", margin, "+0.0%", result, "kg",
                  "[1], p. 242, Section 2; life, capacity and utilisation are declared "

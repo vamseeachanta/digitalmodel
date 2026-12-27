@@ -907,7 +907,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     anode_req = {
         "total_mass_kg": round(total_mass, 3),
         "anode_count": n_mass,
-        "individual_mass_kg": round(m_a, 2),
+        "individual_mass_kg": m_a,
         "anode_material": material_name,
         "anode_type": type_name,
         "electrochemical_capacity_Ah_kg": capacity.value,
@@ -976,7 +976,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
 
     if adequate:
         reason = (
-            f"{n_verified} x {m_a:g} kg {type_name} anodes ({count_source}) meet the "
+            f"{n_verified} x {m_a:.12g} kg {type_name} anodes ({count_source}) meet the "
             f"mass requirement ({round(total_mass, 3):.12g} kg) and the initial "
             f"({total_initial:.1f} A) and final ({total_final:.1f} A) current demands"
         )
@@ -991,7 +991,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
             if not ok
         ]
         reason = (
-            f"{n_verified} x {m_a:g} kg {type_name} anodes ({count_source}) fail the "
+            f"{n_verified} x {m_a:.12g} kg {type_name} anodes ({count_source}) fail the "
             f"{', '.join(failing)} check(s); the {governing} case governs: "
             f"N_mass={n_mass}, N_initial={n_initial}, N_final={n_final}; "
             f"install {recommended} anodes (B401 Sec. {'4.8' if edition == '2021' else '7.8'})"

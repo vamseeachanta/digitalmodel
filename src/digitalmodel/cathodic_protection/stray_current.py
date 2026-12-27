@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import math
 from enum import Enum
+from numbers import Real
 from typing import Callable, Final, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
@@ -832,7 +833,7 @@ def design_drainage_bond(
 
 
 def _finite(value: float, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
         raise ValueError(f"{name} must be a finite number")
     return value
 

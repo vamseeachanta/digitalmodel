@@ -15,7 +15,7 @@ from digitalmodel.cathodic_protection.cp_survey import CISSurveyPoint, analyze_c
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
 from digitalmodel.cathodic_protection.report_adapters import anode_design_report, build_assessment_spec
 from digitalmodel.cathodic_protection.report_elevation import monitoring_conclusion
-from digitalmodel.cathodic_protection.report_reference import reference_zone_rows
+from digitalmodel.cathodic_protection.report_reference import reference_arrangements, reference_zone_rows
 from digitalmodel.reporting.spec import StatusBlock, TableBlock
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -220,6 +220,8 @@ def test_solid_mass_limit():
     cfg = case("reference_jacket_60m_members")
     cfg["inputs"]["anode"].update(count=370, individual_anode_mass_kg=25)
     with pytest.raises(ValueError, match="mass"):
+        reference_arrangements(cfg)
+    with pytest.raises(ValueError, match="mass"):
         report(cfg)
 
 
@@ -244,6 +246,7 @@ def test_installed_mass():
     cfg = case()
     cfg["inputs"]["anode"].update(count=550, individual_anode_mass_kg=321.299)
     cfg = run_cathodic_protection(cfg)
+    assert cfg["results"]["anode_requirements"]["individual_mass_kg"] == 321.299
     table = verification.aggregate_table(cfg["inputs"], cfg["results"])
     assert table.rows[-1][5] == "FAIL"
     assert float(table.rows[-1][3]) == pytest.approx(176714.45, abs=0.001)

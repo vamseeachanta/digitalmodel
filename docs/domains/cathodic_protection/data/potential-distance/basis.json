@@ -8,11 +8,11 @@
     "alloy_density_kg_m3": 2750.0,
     "driving_voltage_v": 0.25,
     "edition": "2021",
-    "input_sha256": "1ceffcaa5cca888b5e967cf716a1cd3154d2898085cf34343b4fe26c4a42595a"
+    "input_sha256": "97a7cb67aa02d590cf2781e415e8c34d12d0619b0803bc732ea9ed5cae237084"
   },
   "input_fixture": "tests/fixtures/cathodic_protection/workflow_inputs/published_jacket_84m.yml",
-  "input_revision": "18c318a49fc8d6ecd7fa43389747b0fc0c8889d1",
-  "input_sha256": "1ceffcaa5cca888b5e967cf716a1cd3154d2898085cf34343b4fe26c4a42595a",
+  "input_revision": "96ed17918900dc666c44b7c3d7edc2f1dc1d2521",
+  "input_sha256": "97a7cb67aa02d590cf2781e415e8c34d12d0619b0803bc732ea9ed5cae237084",
   "published_source": {
     "citation": "Xu (2023), Engineering Advances 3(3), 241-245",
     "doi": "10.26855/ea.2023.06.017",

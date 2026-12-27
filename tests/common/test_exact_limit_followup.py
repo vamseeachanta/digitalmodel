@@ -98,6 +98,7 @@ def _hydrotest(**changes):
 def _ac(**changes):
     values = dict(
         interference_type=stray_current.InterferenceType.AC_POWERLINE, ac_voltage_V=10.0,
+        cathodically_protected=True, protection_potentials_satisfied=True,
         soil_resistivity_ohm_m=10.0, pipeline_od_m=0.5) | changes
     return stray_current.assess_stray_current(
         stray_current.StrayCurrentInput(**values), experimental=True).passes

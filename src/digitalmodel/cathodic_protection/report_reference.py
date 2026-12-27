@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import math
 from typing import Any
 import re
 
@@ -102,7 +103,6 @@ def _axis_overlap(member: Mapping[str, Any], joints: Mapping[int, Any],
 def reference_zone_rows(model: Mapping[str, Any],
                         piles: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Derive class areas in resolved elevation bins and estimated piles."""
-    import math
 
     joints = {j["id"]: j["coordinates_m"] for j in model["joints"]}
     top = max(float(j[2]) for j in joints.values())
@@ -168,11 +168,23 @@ def reference_zone_blocks(model: Mapping[str, Any],
         "[1], pp. 810–811, Soil–structure interaction.")), table, totals]
 
 
+def _check_reference_mass(cfg: Mapping[str, Any]) -> None:
+    """Reject a stated net mass that cannot fit in the fresh cylinder."""
+    from digitalmodel.cathodic_protection import _kernels as kernel
+
+    anode = cfg["inputs"]["anode"]
+    density = anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI)
+    solid_mass = math.pi * anode["radius_m"]**2 * anode["length_m"] * density
+    if not within_limit(anode["individual_anode_mass_kg"], solid_mass):
+        raise ValueError("anode net mass exceeds the solid cylinder mass")
+
+
 def reference_arrangements(cfg: Mapping[str, Any]) -> dict[str, Any]:
     """Evaluate the stated arrangement and recheck a required count increase."""
     from copy import deepcopy
     from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
 
+    _check_reference_mass(cfg)
     evaluated = run_cathodic_protection(deepcopy(dict(cfg)))
     stated = evaluated["results"]
     if stated["status"]["result"] == "PASS":
@@ -218,18 +230,12 @@ def reference_sections(cfg: Mapping[str, Any]) -> list[Any]:
     """Build an analysis with source checks separated from CP adequacy."""
     from digitalmodel.reporting.spec import Section, TextBlock
 
-    from digitalmodel.cathodic_protection import _kernels as kernel
-    import math
-
-    anode = cfg["inputs"]["anode"]
-    density = anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI)
-    solid_mass = math.pi * anode["radius_m"]**2 * anode["length_m"] * density
-    if not within_limit(anode["individual_anode_mass_kg"], solid_mass):
-        raise ValueError("anode net mass exceeds the solid cylinder mass")
     model = cfg["structural_model"]
     try:
         arrangements = reference_arrangements(cfg)
     except (KeyError, TypeError, ValueError, OverflowError):
+        # A missing recheck can fall back to the stated design only if it fits.
+        _check_reference_mass(cfg)
         arrangements = {"stated": cfg["results"], "rechecked": None}
     count = arrangements["stated"]["current_output_verification"]["anode_count"]
     passed = arrangements["stated"]["status"]["result"] == "PASS"

@@ -207,7 +207,7 @@ def _quantities(results: Mapping[str, Any]) -> dict[str, float]:
         values[f"{phase}_count"] = _count(ver[f"count_by_{phase}_current"])
     if values["utilisation"] > 1:
         raise ValueError("recommendation utilisation must not exceed one")
-    # Engine rounding is 3 decimals for demands, 2 for mass and 4 for output.
+    # Routed demands and outputs have 3 and 4 decimals. Older unit masses have 2.
     # The stated ceiling must be possible within those half-digit intervals.
     for count, demand, output, half_digit in (
         (values["mass_count"], values["required_mass"], values["mass"], 0.005),
