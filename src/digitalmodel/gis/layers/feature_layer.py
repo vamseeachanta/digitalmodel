@@ -11,6 +11,8 @@ from typing import Optional
 
 import pandas as pd
 
+from digitalmodel.gis.io._properties import _properties
+
 from digitalmodel.gis.core.geometry import GeoBoundingBox, GeoPoint
 
 
@@ -180,7 +182,7 @@ class FeatureLayer:
             row = {
                 lon_col: float(coords[0]),
                 lat_col: float(coords[1]),
-                **{k: v for k, v in properties.items()},
+                **_properties(properties, {lon_col, lat_col}),
             }
             rows.append(row)
 

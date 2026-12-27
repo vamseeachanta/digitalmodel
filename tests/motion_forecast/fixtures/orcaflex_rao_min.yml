@@ -5,6 +5,7 @@
 #        roll_amp, roll_ph, pitch_amp, pitch_ph, yaw_amp, yaw_ph]  (deg phases).
 VesselTypes:
   - Name: TestVessel
+    RAOPhaseConvention: leads
     Draughts:
       - Name: Loaded
         DisplacementRAOs:

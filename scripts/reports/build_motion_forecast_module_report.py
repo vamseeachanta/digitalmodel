@@ -85,6 +85,8 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
     "tests/motion_forecast/test_criteria.py",
+    "tests/motion_forecast/test_motion_screens.py",
+    "src/digitalmodel/marine_ops/marine_analysis/parsers/orcaflex_yml_parser.py",
     FIXTURE,
     "scripts/reports/build_motion_forecast_module_report.py",
     "tests/reporting/test_motion_forecast_module_report.py",
@@ -96,7 +98,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
 ]
 INVENTORY = {
     "RAOSource": ("-", "Solver of an RAO file: orcaflex, aqwa or canonical."),
-    "normalize_phase_deg": ("RAO phase [deg]; RAOSource.", "Phase [deg] in the canonical lead convention (AQWA negated)."),
+    "normalize_phase_deg": ("RAO phase [deg], RAOSource and leads or lags for OrcaFlex.", "Phase [deg] in the canonical lead convention (lags negated)."),
     "heading_going_to_deg": ("Heading [deg]; coming_from flag.", "Going-to heading [deg] in [0, 360)."),
     "GRAVITY": ("-", "9.80665 m/s2."),
     "DOF_NAMES": ("-", "surge, sway, heave, roll, pitch, yaw."),
@@ -406,7 +408,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F3, open.</b> <code>Criterion.alpha</code> is loaded (0.85 for the crane lift) but <code>rolling_decision</code> never applies it, so the forecast is compared with the full limit. Whether alpha should reduce the limit, as <code>subsea.rov.seastate_limits</code> does with alpha x limit, is a method decision [S].</li>
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
 <li><b>F5, fixed.</b> A single time is valid for displacement. Velocity requires at least two strictly increasing sample times and raises ValueError for a shorter grid [S, T].</li>
-<li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
+<li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture declares leads in degrees relative to a crest. The adapter requires the OrcaFlex phase convention and negates lags [S].</li>
 <li><b>F7, open.</b> A half-symmetric RAO (0-180 deg) is not mirrored for headings strictly between 180 and 360 deg. These queries raise [S].</li>
 <li><b>F8, fixed.</b> The first-order difference gave 0.08120 m/s at t = 0. The three-point endpoint gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s against 0.05698 m/s analytically, a 0.86% difference. With only two times the derivative is the secant slope [H, S, T].</li>
 <li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>

@@ -8,8 +8,11 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import pandas as pd
+
+from digitalmodel.gis.io._properties import _properties
 
 logger = logging.getLogger(__name__)
 
@@ -56,9 +59,14 @@ class GeoJSONHandler:
         path = Path(file_path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        with path.open("w", encoding="utf-8") as f:
-            json.dump(data, f, indent=indent)
-
+        stream = NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False)
+        temporary = Path(stream.name)
+        try:
+            with stream:
+                json.dump(data, stream, indent=indent, allow_nan=False)
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
         logger.info("Wrote GeoJSON file: %s", path)
         return path
 
@@ -91,12 +99,12 @@ class GeoJSONHandler:
                 longitude = coordinates[0]
                 latitude = coordinates[1]
             elif geom_type == "Polygon" and coordinates:
-                longitude, latitude = _polygon_centroid(coordinates[0])
+                longitude, latitude = _polygon_centroid(coordinates)
 
             row = {
                 "longitude": longitude,
                 "latitude": latitude,
-                **properties,
+                **_properties(properties, {"longitude", "latitude"}),
             }
             rows.append(row)
 
@@ -130,7 +138,7 @@ class GeoJSONHandler:
             ]
 
         features = []
-        for _, row in df.iterrows():
+        for row in df.to_dict(orient="records"):
             properties = {col: row[col] for col in properties_cols}
             feature = GeoJSONHandler.create_point_feature(
                 longitude=row[lon_col],
@@ -182,20 +190,12 @@ class GeoJSONHandler:
         }
 
 
-def _polygon_centroid(ring: list[list[float]]) -> tuple[float, float]:
-    """Compute the centroid of a polygon ring as the average of its vertices.
+def _polygon_centroid(rings) -> tuple[float, float]:
+    """Planar area centroid, subtracting each hole regardless of winding."""
+    from shapely.geometry import Polygon
 
-    Args:
-        ring: List of [lon, lat, ...] coordinate arrays forming the
-            outer ring of a polygon.
-
-    Returns:
-        Tuple of (longitude, latitude) representing the centroid.
-    """
-    if not ring:
-        return 0.0, 0.0
-
-    n = len(ring)
-    lon_sum = sum(coord[0] for coord in ring)
-    lat_sum = sum(coord[1] for coord in ring)
-    return lon_sum / n, lat_sum / n
+    polygon = Polygon(rings[0], rings[1:])
+    if polygon.area <= 0:
+        raise ValueError("polygon needs positive area for a centroid")
+    centroid = polygon.centroid
+    return centroid.x, centroid.y

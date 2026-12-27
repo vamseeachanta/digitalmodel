@@ -18,7 +18,7 @@ import yaml
 
 from digitalmodel.common.validate import finite
 
-from .derived import available_governing
+from .derived import _governing_unit, available_governing
 
 Offset = Tuple[float, float, float]
 
@@ -37,6 +37,9 @@ class Criterion:
     basis: str
     poi_offset: Offset
 
+    def __post_init__(self):
+        _validate(self.key, self)
+
     @property
     def warning_factor(self) -> float:
         """caution/limit — maps the two thresholds onto _check_criterion."""
@@ -49,6 +52,8 @@ def _validate(key: str, c: Criterion) -> None:
             f"criterion {key!r}: unknown governing {c.governing!r}; "
             f"available: {', '.join(available_governing())}"
         )
+    if c.unit != _governing_unit(c.governing):
+        raise ValueError(f"criterion {key!r}: unit must be {_governing_unit(c.governing)}")
     if not (0.0 < c.caution <= c.limit):
         raise ValueError(
             f"criterion {key!r}: require 0 < caution ({c.caution}) <= limit ({c.limit})"
@@ -79,7 +84,6 @@ def _parse(raw: Dict) -> Dict[str, Criterion]:
             )
         except (KeyError, TypeError, ValueError) as e:
             raise ValueError(f"criterion {key!r}: malformed ({e})") from e
-        _validate(key, c)
         out[key] = c
     return out
 

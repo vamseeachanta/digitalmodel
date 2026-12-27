@@ -9,7 +9,7 @@ from scipy.optimize import brentq
 
 from digitalmodel.tug.constants import SEAWATER_DENSITY_T_M3
 
-from ._validation import positive
+from ._validation import number, positive
 from .drift_force import Flow, drift_force
 
 
@@ -61,6 +61,9 @@ def simulate_tow(
         max_step_s=max_step_s,
         water_density_kg_m3=water_density_kg_m3,
     )
+    tug_force_n = number("tug_force_n", tug_force_n)
+    tug_speed_m_s = number("tug_speed_m_s", tug_speed_m_s)
+    barge_speed_m_s = number("barge_speed_m_s", barge_speed_m_s)
     if not all(map(math.isfinite, (tug_force_n, tug_speed_m_s, barge_speed_m_s))):
         raise ValueError("thrust and initial speeds must be finite")
     if current.velocity_m_s[1] or wind.velocity_m_s[1]:
@@ -94,6 +97,7 @@ def simulate_tow(
 
     # Resolve the relative mode even with a coarse user sampling limit.
     omega = math.sqrt(stiffness_n_m * (1 / tug_mass_kg + 1 / barge_mass_kg))
+    atol = 1e-10
     solution = solve_ivp(
         rates,
         (0.0, duration_s),
@@ -102,20 +106,23 @@ def simulate_tow(
         dense_output=True,
         max_step=min(max_step_s, math.tau / (40 * omega)),
         rtol=1e-8,
-        atol=1e-10,
+        atol=atol,
     )
     if not solution.success:
         raise RuntimeError(solution.message)
 
     # A brief overlap can begin and end within a single integration step.
     # Check gap extrema for both missed contact and peak spring extension.
-    hit = solution.status == 1
+    hit = solution.status == 1 or solution.y[0, -1] <= atol
     end = float(solution.t[-1])
     peak = 0.0
     for time, (gap, _, _) in zip(solution.t_events[1], solution.y_events[1]):
-        if gap <= 0:
-            start = solution.t[bisect_left(solution.t, time) - 1]
-            end = brentq(lambda t: solution.sol(t)[0], start, time)
+        if gap <= atol:
+            # A tangency within solver tolerance need not bracket a zero.
+            end = time
+            if gap < -atol:
+                start = solution.t[bisect_left(solution.t, time) - 1]
+                end = brentq(lambda t: solution.sol(t)[0], start, time)
             hit = True
             break
         peak = max(peak, float(tension(gap)))

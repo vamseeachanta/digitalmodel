@@ -6,6 +6,7 @@ effect on the complex transfer), not that it matches a real matched dataset.
 """
 
 import numpy as np
+import pytest
 
 from digitalmodel.motion_forecast.conventions import (
     RAOSource,
@@ -16,7 +17,7 @@ from digitalmodel.motion_forecast.rao_adapter import GridRAO
 
 
 def test_phase_sign_rules():
-    assert np.allclose(normalize_phase_deg([90.0], RAOSource.ORCAFLEX), [90.0])
+    assert np.allclose(normalize_phase_deg([90.0], RAOSource.ORCAFLEX, phase_convention="leads"), [90.0])
     assert np.allclose(normalize_phase_deg([90.0], RAOSource.CANONICAL), [90.0])
     assert np.allclose(normalize_phase_deg([90.0], RAOSource.AQWA), [-90.0])
 
@@ -51,7 +52,11 @@ def test_aqwa_normalises_to_orcaflex():
     """AQWA raw phase psi (lag) and OrcaFlex raw phase -psi (lead) -> same H."""
     psi = 37.0
     aqwa = GridRAO(_one_freq_rao(psi), RAOSource.AQWA)
-    orca = GridRAO(_one_freq_rao(-psi), RAOSource.ORCAFLEX)
+    raw = _one_freq_rao(-psi)
+    with pytest.raises(ValueError, match="RAOPhaseConvention"):
+        GridRAO(raw, RAOSource.ORCAFLEX)
+    raw.metadata.additional_info["RAOPhaseConvention"] = "leads"
+    orca = GridRAO(raw, RAOSource.ORCAFLEX)
     Ha = aqwa.H("heave", 0.8, 0.0)
     Ho = orca.H("heave", 0.8, 0.0)
     assert np.isclose(Ha, Ho)

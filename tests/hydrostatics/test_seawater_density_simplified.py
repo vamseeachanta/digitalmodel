@@ -115,3 +115,17 @@ def test_empty_depths_still_validate_grid(t, s):
 def test_profile_rejects_empty_ranges():
     with pytest.raises(ValueError):
         density_profile([0.0], (), (35.0,))
+
+
+@pytest.mark.parametrize("bad", [-999, 0])
+def test_positive_density_stations(bad):
+    with pytest.raises(ValueError, match="densities"):
+        depth_averaged_density([0, 1], [1025, bad])
+
+
+@pytest.mark.parametrize("raw", [b"1025", bytearray(b"1025")])
+def test_binary_stations(raw):
+    with pytest.raises(ValueError):
+        depth_averaged_density(range(4), raw)
+    with pytest.raises(ValueError):
+        depth_averaged_density(b"0123", [1025] * 4)

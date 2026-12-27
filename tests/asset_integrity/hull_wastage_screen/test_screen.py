@@ -390,3 +390,80 @@ def test_horizontal_deck_member_crossing_line_is_allowed():
     data = section_case()
     data["global"]["members"][1]["z_m"] = 1.799
     assess(data)
+
+
+def test_uncertainty_cannot_erase_measured_failure():
+    data = section_case()
+    section = data["global"]
+    section.update(depth_m=10, modulus_fraction=.9, members=[])
+    data["elements"] = []
+
+    def add(key, zone, span, z, orientation="horizontal"):
+        section["members"].append(dict(element_id=key, zone=zone, span_m=span, z_m=z,
+                                       orientation=orientation, gross_offered_mm=12))
+        data["elements"].append(dict(id=key, as_built_mm=12, corrosion_mm=3, voluntary_mm=0,
+                                     measured_mm=10.39 if key == "deck" else 12,
+                                     uncertainty_mm=.5 if key == "inner" else 0))
+
+    add("deck", "deck", 20, 10)
+    add("bottom", "bottom", 20, 0)
+    add("inner", "other", 20, 2.5)
+    for side in ("port", "starboard"):
+        add(side + "A", "bottom", 2.5, 1.25, "vertical")
+        add(side + "B", "neutral_axis", 6, 5.5, "vertical")
+        add(side + "C", "deck", 1.5, 9.25, "vertical")
+    result = assess(data)["checks"]["global"]
+    # Parallel-axis sum I=14.070820, Z=I/(10-4.179780), gross Z=2.688890.
+    assert result["modulus_ratios"]["sm_deck_m3"] == pytest.approx(.899098, abs=1e-6)
+    assert result["status"] == "RENEW"
+
+
+def panel_case(height, stress):
+    data = buckling_case()
+    data["elements"].append(dict(data["elements"][0], id="web", as_built_mm=10, measured_mm=8))
+    data["buckling"].update(length_mm=4000, sigma_x_mpa=stress, stiffener=dict(
+        section_type="flatbar", web_element_id="web", web_height_mm=height))
+    data["buckling"]["material"]["yield_strength"] = 355
+    return data
+
+
+def test_lateral_pressure_not_ignored():
+    data = panel_case(200, 10)
+    data["buckling"]["lateral_pressure"] = .03
+    assert assess(data)["checks"]["buckling"]["status"] == "NOT_EVALUATED"
+
+
+def test_euler_renewal():
+    import json
+
+    result = assess(panel_case(150, 100))["checks"]["buckling"]
+    # 100*(1000*10+150*8) = 1120000 N > pi² E I / L² = 1013562 N.
+    assert result["status"] == "RENEW"
+    assert "NSd" in result["reason"]
+    assert result["utilization"] is None
+    json.dumps(result, allow_nan=False)
+
+
+def test_finite_plate_mode():
+    data = buckling_case()
+    data["buckling"].update(length_mm=1400, sigma_x_mpa=78)
+    result = assess(data)["checks"]["buckling"]
+    # NACA TN 3781, (1), (20): k=(1.4+1/1.4)^2, critical stress 80.8043 MPa.
+    assert result["utilization"] == pytest.approx(78 / 80.8043)
+    assert result["status"] == "ACCEPT"
+
+
+def test_subunity_factor():
+    data = buckling_case()
+    data["buckling"].update(gamma_m=.5, sigma_x_mpa=90)
+    with pytest.raises(ValueError, match="gamma_m"):
+        assess(data)
+
+
+@pytest.mark.parametrize("family", ["CSR", None])
+def test_wrong_local_family(family):
+    from digitalmodel.hull_wastage_screen.screen import local_screen
+
+    item = dict(case()["elements"][0], voluntary_mm=0, measured_mm=8.4, renewal_mm=7)
+    with pytest.raises(ValueError, match="family"):
+        local_screen(item, family, dict(substantial_fraction=.75))

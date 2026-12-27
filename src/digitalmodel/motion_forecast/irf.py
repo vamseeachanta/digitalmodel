@@ -126,7 +126,7 @@ def reconstruct_motion_irf(
     - ``dt``: finite, > 0 and <= ``pi/omega_max`` (s, Nyquist).
     - ``tau_max``, ``omega_max``, ``n_omega``: as in :func:`motion_irf`, with
       ``T = round(tau_max/dt)*dt`` the window half-width used.
-    - ``dofs``: a list or tuple of ``DOF_NAMES`` entries.
+    - ``dofs``: a list or tuple of distinct ``DOF_NAMES`` entries.
     - ``transfer_tol``: in (0, 1]. For every DOF and heading the discrete
       transfer ``D(w_i) = dt * sum_j h_j exp(-1j*w_i*tau_j)`` of the sampled,
       windowed IRF must satisfy ``|D(w_i) - H(w_i)| <= transfer_tol *
@@ -151,6 +151,8 @@ def reconstruct_motion_irf(
     if isinstance(dofs, (str, bytes)) or not isinstance(dofs, (list, tuple)):
         raise TypeError(f"dofs must be a list or tuple of DOF names, got {dofs!r}")
     dofs = tuple(_dof_name(d) for d in dofs)
+    if len(set(dofs)) != len(dofs):
+        raise ValueError("dofs must be distinct")
     loc = validate.finite_values("asset_location", asset_location)
     if loc.shape != (2,):
         raise ValueError(f"asset_location must be (x, y), got {asset_location!r}")

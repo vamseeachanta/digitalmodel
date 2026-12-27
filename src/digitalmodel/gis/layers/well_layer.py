@@ -11,6 +11,8 @@ from typing import Optional
 
 import pandas as pd
 
+from digitalmodel.common.validate import finite, finite_values
+
 from .feature_layer import FeatureLayer
 
 
@@ -135,13 +137,24 @@ class WellLayer(FeatureLayer):
                 f"Available columns: {list(self._data.columns)}"
             )
 
-        mask = pd.Series([True] * len(self._data), index=self._data.index)
-
+        try:
+            if min_depth_m is not None:
+                min_depth_m = finite("min_depth_m", min_depth_m)
+            if max_depth_m is not None:
+                max_depth_m = finite("max_depth_m", max_depth_m)
+            depths = self._data[self._depth_col]
+            mask = depths.notna()
+            measured = finite_values(self._depth_col, depths[mask].to_numpy())
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if min_depth_m is not None and max_depth_m is not None and min_depth_m > max_depth_m:
+            raise ValueError("min_depth_m exceeds max_depth_m")
+        selected = pd.Series(measured, index=depths[mask].index).reindex(depths.index)
         if min_depth_m is not None:
-            mask &= self._data[self._depth_col] >= min_depth_m
+            mask &= selected >= min_depth_m
 
         if max_depth_m is not None:
-            mask &= self._data[self._depth_col] <= max_depth_m
+            mask &= selected <= max_depth_m
 
         filtered = self._data.loc[mask].reset_index(drop=True)
         return WellLayer(

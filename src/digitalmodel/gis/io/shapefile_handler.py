@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from digitalmodel.gis.io._properties import _properties
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -150,7 +152,7 @@ class ShapefileHandler:
             row = {
                 "longitude": longitude,
                 "latitude": latitude,
-                **properties,
+                **_properties(properties, {"longitude", "latitude"}),
             }
             rows.append(row)
 

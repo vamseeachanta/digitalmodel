@@ -47,7 +47,7 @@ class MeasuredMotion:
         if missing:
             raise ValueError(f"MeasuredMotion.dof missing DOFs: {missing}")
         for d in DOF_NAMES:
-            self.dof[d] = np.asarray(self.dof[d], dtype=float)
+            self.dof[d] = np.ma.asarray(self.dof[d], dtype=float).filled(np.nan)
             if self.dof[d].shape != self.t.shape:
                 raise ValueError(f"dof[{d!r}] shape {self.dof[d].shape} != t {self.t.shape}")
 

@@ -239,6 +239,8 @@ def _excitation_force(forecast: WaveForecast, force_rao, dofs: tuple, dt: object
     force = np.zeros((n, len(dofs)))
     for c in forecast.components:
         omega = validate.non_negative("component omega", c.omega)
+        if omega >= np.pi / dt:
+            raise ValueError("component omega must be below the Nyquist frequency pi/dt")
         amp, phase, heading = (validate.finite(f"component {f}", getattr(c, f))
                                for f in ("amplitude", "phase", "heading"))
         brad = np.deg2rad(heading)
@@ -265,7 +267,7 @@ def cummins_forecast(
 
     with ``d_i`` the reference-to-asset offset projected on heading ``b_i``
     (deg, going-to) and ``k_i`` from :func:`.reconstruct.wavenumber`. It is
-    sampled at ``origin_time + n dt`` up to the horizon and passed to
+    sampled at ``origin_time + n dt`` with component frequencies below pi/dt and passed to
     :func:`simulate_cummins`. The body starts at rest at ``origin_time``, so
     the first part of the record holds the start-up transient; metadata
     flags this with ``starts_at_rest``.

@@ -30,6 +30,7 @@ from digitalmodel.decision_spine import (  # noqa: F401
     _first_crossing,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite_values
 
 from .criteria import Criterion
 from .derived import compute_governing
@@ -74,6 +75,11 @@ def rolling_decision(
     say how long until the governing quantity first reaches caution / the limit
     (0 if already there, None if never within the horizon).
     """
+    times = finite_values("time", motion.t)
+    if times.ndim != 1 or not times.size or np.any(np.diff(times) <= 0):
+        raise ValueError("forecast times must be nonempty and strictly increasing")
+    if times[0] != motion.origin_time:
+        raise ValueError("current decision requires a sample at the forecast origin")
     series = compute_governing(motion, criterion.governing, offset or criterion.poi_offset)
     t, v = series.t, series.values
     now = float(t[0])

@@ -8,7 +8,10 @@ from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenedPanelGeometry,
     StiffenerGeometry,
 )
-from digitalmodel.structural.structural_analysis.plate_metal_loss_ffs import assess_plate_uniform_loss
+from digitalmodel.common.limits import within_limit
+from digitalmodel.structural.plate_capacity.classical_elastic_buckling import (
+    rectangular_plate_elastic_buckling_stress,
+)
 
 from .screen import governing_status, not_evaluated, number, source
 
@@ -60,6 +63,10 @@ def _panel(block, local, geometry, material, stress, gamma):
 
     nominal = evaluate("as_built_mm")
     current = evaluate("lower_bound_mm")
+    column = current.details["column_result"]
+    if not column.passes and "reason" in column.details and column.details["N_Sd"] >= column.details["N_E"]:
+        return {"status": "RENEW", "governing_mode": "column", "utilization": None,
+                "reason": column.details["reason"]}
     modes = {"plate_utilization": float(current.plate_utilization),
              "column_utilization": float(current.column_utilization),
              "torsional_utilization": float(current.stiffener_utilization)}
@@ -91,6 +98,8 @@ def plate_screen(block, local):
     sx = number(block, "sigma_x_mpa")
     sy = number(block, "sigma_y_mpa")
     tau = number(block, "tau_mpa")
+    if "lateral_pressure" in block and number(block, "lateral_pressure") != 0:
+        return not_evaluated("Lateral pressure is outside the uniform compression screen")
     if sy != 0:
         return not_evaluated("Existing plate solver does not evaluate transverse compression")
     if tau != 0:
@@ -104,22 +113,28 @@ def plate_screen(block, local):
         return {"status": "RENEW", "reason": "Plate is fully consumed"}
     geometry = PlateGeometry(number(block, "length_mm", positive=True),
                              number(block, "width_mm", positive=True), built)
-    elastic = PlateBucklingAnalyzer(material).elastic_buckling_stress(geometry)
+    def critical(thickness):
+        return rectangular_plate_elastic_buckling_stress(
+            youngs_modulus=material.youngs_modulus, poisson_ratio=material.poissons_ratio,
+            thickness=thickness, length=geometry.length, width=geometry.width)
+
+    elastic = (PlateBucklingAnalyzer(material).elastic_buckling_stress(geometry)
+               if "stiffener" in block else critical(built))
     if elastic > .5 * material.yield_strength:
         return not_evaluated("Nominal or measured inelastic capacity lacks primary citations and independent benchmarks")
     gamma = number(block, "gamma_m", positive=True)
+    if gamma < 1:
+        raise ValueError("gamma_m must be at least one")
     if "stiffener" in block:
         return _panel(block, local, geometry, material, sx, gamma)
-    result = assess_plate_uniform_loss(
-        geometry, material, built - current, fca_mm=0., sigma_x=sx, sigma_y=sy,
-        tau=tau, gamma_m=gamma,
-    )
-    if not math.isfinite(result.utilization):
+    remaining = critical(current)
+    utilization = sx * gamma / remaining
+    if not math.isfinite(utilization):
         raise ValueError("buckling utilization is non-finite")
-    return {"status": "ACCEPT" if result.passes else "RENEW",
-            "utilization": result.utilization,
-            "remaining_thickness_mm": result.remaining_thickness_mm,
-            "capacity_retained_fraction": result.capacity_retained_frac,
+    return {"status": "ACCEPT" if within_limit(utilization, 1.) else "RENEW",
+            "utilization": utilization,
+            "remaining_thickness_mm": current,
+            "capacity_retained_fraction": remaining / elastic,
             "basis": "NACA TN 3781 equations (1), (20), elastic compression only",
             "limitation": "Uniform simply-supported plate only. Combined shear, inelastic capacity, "
                           "stiffener wastage and transverse compression not evaluated"}
@@ -130,7 +145,7 @@ def buckling_screen(block, local):
 
     Accepted domain: None, one case mapping or a nonempty list of them. Each
     case's numbers pass ``number`` (common.validate): sigma_x_mpa >= 0 and,
-    when given, gamma_m > 0; booleans, NaN, None, masked, time and complex
+    when given, gamma_m >= 1; booleans, NaN, None, masked, time and complex
     values and text are refused. The echoed values are those checked floats.
     """
     if block is None:

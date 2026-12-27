@@ -11,6 +11,8 @@ from pathlib import Path
 
 from lxml import etree
 
+from digitalmodel.common.validate import in_range
+
 KML_NS = "http://www.opengis.net/kml/2.2"
 NSMAP = {None: KML_NS}
 
@@ -195,7 +197,11 @@ class GoogleEarthExporter:
 
             linestring = etree.SubElement(placemark, _tag("LineString"))
             coords_el = etree.SubElement(linestring, _tag("coordinates"))
-            coord_tokens = [f"{lon},{lat}" for lon, lat in route["coordinates"]]
+            coord_tokens = []
+            for lon, lat in route["coordinates"]:
+                in_range("longitude", lon, -180, 180)
+                in_range("latitude", lat, -90, 90)
+                coord_tokens.append(f"{lon},{lat}")
             coords_el.text = " ".join(coord_tokens)
 
         tree = etree.ElementTree(kml_root)

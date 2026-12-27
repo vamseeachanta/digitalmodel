@@ -17,6 +17,15 @@ def _tag(local_name: str) -> str:
     return f"{{{KML_NS}}}{local_name}"
 
 
+def _timestamps(df, column):
+    if column not in df:
+        raise ValueError(f"missing timestamp column {column}")
+    times = pd.to_datetime(df[column])
+    if times.isna().any():
+        raise ValueError(f"missing timestamp in {column}")
+    return times
+
+
 class TemporalExporter:
     """Export temporal feature layers to KML, GeoJSON and CSV formats."""
 
@@ -30,13 +39,13 @@ class TemporalExporter:
         filepath.parent.mkdir(parents=True, exist_ok=True)
         kml, document = cls._create_document(layer.name)
 
-        for _, row in layer.data.iterrows():
+        times = _timestamps(layer.data, time_col)
+        for index, row in layer.data.iterrows():
             pm = etree.SubElement(document, _tag("Placemark"))
             if name_col in layer.data.columns:
                 etree.SubElement(pm, _tag("name")).text = str(row[name_col])
-            if time_col in layer.data.columns:
-                ts = etree.SubElement(pm, _tag("TimeStamp"))
-                etree.SubElement(ts, _tag("when")).text = pd.Timestamp(row[time_col]).isoformat()
+            ts = etree.SubElement(pm, _tag("TimeStamp"))
+            etree.SubElement(ts, _tag("when")).text = times.loc[index].isoformat()
             point = etree.SubElement(pm, _tag("Point"))
             etree.SubElement(point, _tag("coordinates")).text = (
                 f"{row[layer.lon_col]},{row[layer.lat_col]}"
@@ -84,17 +93,12 @@ class TemporalExporter:
         """Export frames of GeoJSON FeatureCollections grouped by time period.
 
         Output: ``{"frames": [{"timestamp": "...", "features": {...}}, ...]}``
-        Uses ``layer.animate_frames()`` if available, otherwise manual grouping.
         """
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         df = layer.data.copy()
-        df[time_col] = pd.to_datetime(df[time_col])
-
-        if hasattr(layer, "animate_frames"):
-            raw_frames = layer.animate_frames(freq=freq)
-        else:
-            raw_frames = cls._group_frames(df, layer, time_col, freq)
+        df[time_col] = _timestamps(df, time_col)
+        raw_frames = cls._group_frames(df, layer, time_col, freq)
 
         filepath.write_text(json.dumps({"frames": raw_frames}, default=str), encoding="utf-8")
         return filepath.resolve()

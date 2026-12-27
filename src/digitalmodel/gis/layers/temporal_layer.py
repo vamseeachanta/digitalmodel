@@ -51,10 +51,13 @@ class TemporalLayer(FeatureLayer):
     ) -> None:
         if crs is None:
             crs = CRSDefinition.wgs84()
-        super().__init__(data=data, crs=crs, name=name, lon_col=lon_col, lat_col=lat_col)
+        super().__init__(data=data, name=name, lon_col=lon_col, lat_col=lat_col)
+        self._crs = crs
         self._time_col = time_col
         if time_col in self._data.columns and not self._data.empty:
             self._data[time_col] = pd.to_datetime(self._data[time_col])
+            if self._data[time_col].isna().any():
+                raise ValueError(f"missing timestamp in {time_col}")
 
     # ------------------------------------------------------------------
     # Properties

@@ -1,0 +1,111 @@
+"""Synthetic export checks, including the actual OGR data source."""
+import ast
+import math
+import sys
+import xml.etree.ElementTree as ET
+from types import SimpleNamespace
+
+import geopandas as gpd
+import pandas as pd
+import pyogrio
+import pytest
+
+from digitalmodel.gis.integrations.blender_export import BlenderExporter
+from digitalmodel.gis.integrations.google_earth_export import GoogleEarthExporter
+from digitalmodel.gis.integrations.plotly_maps import PlotlyMapBuilder
+from digitalmodel.gis.integrations.qgis_export import QGISExporter
+from digitalmodel.gis.integrations.qgis_script_generator import QGISScriptGenerator
+from digitalmodel.gis.integrations.temporal_export import TemporalExporter
+from digitalmodel.gis.layers.well_layer import WellLayer
+
+
+def wells(**columns):
+    data = dict(longitude=[-90., -89.], latitude=[28., 28.], well_name=["A", "B"])
+    data.update(columns)
+    return WellLayer(pd.DataFrame(data), "wells", depth_col="depth_m")
+
+
+def buffer(monkeypatch, units):
+    crs = SimpleNamespace(mapUnits=lambda: units, isValid=lambda: True, isGeographic=lambda: units == "degrees")
+    layer = SimpleNamespace(crs=lambda: crs, isValid=lambda: True)
+    core = SimpleNamespace(QgsVectorLayer=lambda *args: layer,
+                           Qgis=SimpleNamespace(DistanceUnit=SimpleNamespace(Meters="m")))
+    params = {}
+    monkeypatch.setitem(sys.modules, "qgis", SimpleNamespace(core=core))
+    monkeypatch.setitem(sys.modules, "qgis.core", core)
+    monkeypatch.setitem(sys.modules, "processing", SimpleNamespace(
+        run=lambda name, args: params.update(args) or args))
+    script = QGISScriptGenerator.generate_buffer_analysis_script("wells.geojson", 100, "out.gpkg")
+    exec(script, {})
+    return params
+
+
+@pytest.mark.parametrize("units", ["degrees", "ft"])
+def test_metric_crs(monkeypatch, units):
+    with pytest.raises(ValueError, match="metre"):
+        buffer(monkeypatch, units)
+
+
+def test_minimum_clearance(monkeypatch):
+    params = buffer(monkeypatch, "m")
+    # Regular polygon apothem and area, four quadrants.
+    n, radius = 4 * params["SEGMENTS"], params["DISTANCE"]
+    assert radius * math.cos(math.pi/n) >= 100
+    assert n * radius**2 * math.sin(2*math.pi/n) / 2 == pytest.approx(math.pi * 100**2, rel=.001)
+
+
+def test_project_features(tmp_path):
+    layer = wells()
+    inline = ET.fromstring(QGISExporter.generate_project(layer))
+    assert inline.findtext(".//provider") == "ogr"
+    points = pyogrio.read_dataframe(inline.findtext(".//datasource"))
+    assert list(zip(points.geometry.x, points.geometry.y)) == [(-90, 28), (-89, 28)]
+    project = QGISExporter.write_project(layer, tmp_path / "points.qgs")
+    root = ET.parse(project)
+    assert root.findtext(".//provider") == "ogr"
+    path, table = root.findtext(".//datasource").split("|layername=")
+    assert path.endswith(".gpkg")
+    points = gpd.read_file(tmp_path / path, layer=table)
+    assert list(zip(points.geometry.x, points.geometry.y)) == [(-90, 28), (-89, 28)]
+    assert points.well_name.tolist() == ["A", "B"]
+
+
+def records(layer):
+    tree = ast.parse(BlenderExporter.generate_well_script(layer))
+    return next(ast.literal_eval(node.value) for node in tree.body
+                if isinstance(node, ast.Assign) and node.targets[0].id == "WELLS")
+
+
+def test_dateline():
+    a, b = records(wells(longitude=[179.99, -179.99], latitude=[0., 0.]))
+    # WGS84 equatorial arc, allow UTM scale distortion.
+    assert math.hypot(a["bx"]-b["bx"], a["by"]-b["by"]) == pytest.approx(
+        6378.137 * math.radians(.02), rel=.002)
+
+
+def test_water_depth_alias():
+    a, b = records(wells(depth_m=[150, None]))
+    assert a["water_depth_m"] == 150
+    assert "water_depth_m" not in b
+
+
+@pytest.mark.parametrize("export", [TemporalExporter.export_temporal_kml,
+                                    TemporalExporter.export_animated_geojson])
+def test_dropout(export, tmp_path):
+    with pytest.raises(ValueError, match="timestamp"):
+        export(wells(timestamp=["2025-01-01", None]), tmp_path / "out")
+
+
+@pytest.mark.parametrize("dtype", ["object", "string"])
+def test_unknown_status(dtype):
+    layer = wells(status=pd.Series(["active", None], dtype=dtype))
+    fig = PlotlyMapBuilder.scatter_map(layer, color_column="status")
+    assert {trace.name: list(trace.lon) for trace in fig.data} == {"active": [-90], "unknown": [-89]}
+
+
+@pytest.mark.parametrize("point", [(-89, 91), (181, 0), (math.nan, 0)])
+def test_route_bounds(tmp_path, point):
+    path = tmp_path / "line.kml"
+    with pytest.raises(ValueError):
+        GoogleEarthExporter.export_pipeline_routes([dict(name="A", coordinates=[(-90, 28), point])], path)
+    assert not path.exists()

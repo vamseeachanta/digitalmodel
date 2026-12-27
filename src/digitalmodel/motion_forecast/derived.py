@@ -35,6 +35,8 @@ class GoverningSeries:
 
 def vertical_velocity_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
     """|d/dt| of vertical motion at a rigid-body point (m/s)."""
+    if offset[0] == offset[1] == 0:
+        return heave_velocity_magnitude(motion)
     z = vertical_motion_at(motion, offset)
     return np.abs(time_derivative(motion.t, z))
 
@@ -64,8 +66,12 @@ _GOVERNING: Dict[str, Tuple[Callable[[MotionForecast, Offset], np.ndarray], str]
     "gangway_tip_excursion": (vertical_excursion_magnitude, "m"),
     "top_connection_vertical_velocity": (vertical_velocity_magnitude, "m/s"),
     "helideck_inclination": (lambda m, off: inclination_deg(m), "deg"),
-    "helideck_heave_velocity": (lambda m, off: heave_velocity_magnitude(m), "m/s"),
+    "helideck_heave_velocity": (vertical_velocity_magnitude, "m/s"),
 }
+
+
+def _governing_unit(governing: str) -> str:
+    return _GOVERNING[governing][1]
 
 
 def available_governing() -> Tuple[str, ...]:

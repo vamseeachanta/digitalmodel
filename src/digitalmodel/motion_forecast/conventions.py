@@ -2,20 +2,17 @@
 
 There is no phase-convention normalisation anywhere in the RAO parsers today —
 ``aqwa_lis_parser`` and ``orcaflex_yml_parser`` both store phase **raw** (deg).
-AQWA and OrcaFlex differ in phase sign (lead vs lag) and heading direction, so a
-forecast that mixes sources, or transfers a wave phased at a sensing point, must
-pin a single internal convention. This module *defines and enforces* it.
+Phase signs and heading conventions can differ by source.
 
-Canonical internal convention (per owner decision 2026-07-04, "normalise
-AQWA -> OrcaFlex"):
+Canonical internal convention:
 
 - Wave elevation:  ``eta = a * cos(omega*t + phi)``  (cosine, phase in rad).
 - RAO transfer:    ``x = a * |H| * cos(omega*t + phi + arg H)`` where
   ``arg H`` is a **phase lead** of the response over the incident wave.
 - Heading:         *going-to*, degrees from +x.
 
-OrcaFlex displacement-RAO phase is taken as the canonical lead. AQWA reports a
-phase **lag**, so AQWA phase is negated to reach the canonical lead.
+OrcaFlex vessel types declare RAOPhaseConvention as leads or lags.
+Negate lags to obtain a lead. AQWA phases are assumed to be lags.
 
 IMPORTANT: the AQWA sign is an explicit, documented assumption pending
 validation against a matched-vessel dataset (no such fixture exists in-repo).
@@ -32,7 +29,7 @@ import numpy as np
 class RAOSource(Enum):
     """Origin of an RAO dataset — selects the phase-normalisation rule."""
 
-    ORCAFLEX = "orcaflex"   # canonical
+    ORCAFLEX = "orcaflex"   # requires RAOPhaseConvention
     AQWA = "aqwa"           # phase lag -> negated to canonical lead
     CANONICAL = "canonical"  # already in internal convention (e.g. analytic)
 
@@ -40,13 +37,14 @@ class RAOSource(Enum):
 # Per-source multiplier applied to the RAO phase to reach the canonical lead.
 # Centralised so a validated correction is a one-line change.
 _PHASE_SIGN = {
-    RAOSource.ORCAFLEX: +1.0,
     RAOSource.AQWA: -1.0,
     RAOSource.CANONICAL: +1.0,
 }
 
 
-def normalize_phase_deg(phase_deg: np.ndarray, source: RAOSource) -> np.ndarray:
+def normalize_phase_deg(
+    phase_deg: np.ndarray, source: RAOSource, *, phase_convention: str | None = None,
+) -> np.ndarray:
     """Return RAO phase (deg) in the canonical lead convention.
 
     Parameters
@@ -55,7 +53,13 @@ def normalize_phase_deg(phase_deg: np.ndarray, source: RAOSource) -> np.ndarray:
         Raw RAO phase array as parsed, in degrees.
     source:
         Which solver produced it (selects the sign rule).
+    phase_convention:
+        For OrcaFlex, supply the vessel type setting ``leads`` or ``lags``.
     """
+    if source == RAOSource.ORCAFLEX:
+        if phase_convention not in ("leads", "lags"):
+            raise ValueError("OrcaFlex RAOPhaseConvention must be leads or lags")
+        return (1 if phase_convention == "leads" else -1) * np.asarray(phase_deg, dtype=float)
     return _PHASE_SIGN[source] * np.asarray(phase_deg, dtype=float)
 
 

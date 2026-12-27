@@ -86,27 +86,27 @@ def ppg_to_kg_m3(density_ppg: ArrayLike) -> ArrayLike:
 
 def ft_to_m(depth_ft: ArrayLike) -> ArrayLike:
     """Convert a depth/length from feet to metres."""
-    return depth_ft * FT_TO_M
+    return finite_values("depth_ft", depth_ft) * FT_TO_M
 
 
 def psi_to_pa(pressure_psi: ArrayLike) -> ArrayLike:
     """Convert pressure from psi to pascals."""
-    return pressure_psi * PSI_TO_PA
+    return finite_values("pressure_psi", pressure_psi) * PSI_TO_PA
 
 
 def pa_to_psi(pressure_pa: ArrayLike) -> ArrayLike:
     """Convert pressure from pascals to psi."""
-    return pressure_pa * PA_TO_PSI
+    return finite_values("pressure_pa", pressure_pa) * PA_TO_PSI
 
 
 def bar_to_psi(pressure_bar: ArrayLike) -> ArrayLike:
     """Convert pressure from bar to psi."""
-    return pressure_bar * BAR_TO_PSI
+    return finite_values("pressure_bar", pressure_bar) * BAR_TO_PSI
 
 
 def psi_to_bar(pressure_psi: ArrayLike) -> ArrayLike:
     """Convert pressure from psi to bar."""
-    return pressure_psi * PSI_TO_BAR
+    return finite_values("pressure_psi", pressure_psi) * PSI_TO_BAR
 
 
 def hydrostatic_pressure(
@@ -135,8 +135,9 @@ def hydrostatic_pressure(
     float or np.ndarray
         Pressure in pascals (Pa).
     """
-    for name, value in (("density", density), ("height", height), ("gravity", gravity)):
-        non_negative_values(name, value)
+    density = non_negative_values("density", density)
+    height = non_negative_values("height", height)
+    gravity = non_negative_values("gravity", gravity)
     return density * gravity * height
 
 
@@ -183,5 +184,5 @@ def seabed_pressure(
         ``"100"``, ``np.timedelta64``), or cannot be converted to float
         (such as ``None``); a negative gauge value is allowed.
     """
-    finite_values("surface_pressure", surface_pressure)
+    surface_pressure = finite_values("surface_pressure", surface_pressure)
     return surface_pressure + hydrostatic_pressure(density, height, gravity)

@@ -83,9 +83,11 @@ class GridRAO:
         self.headings = headings[ho]
         self.source = source
         self._H: Dict[str, np.ndarray] = {}
+        metadata = getattr(rao, "metadata", None)
+        convention = getattr(metadata, "additional_info", {}).get("RAOPhaseConvention")
         for dof in DOF_NAMES:
             d = rao.get_dof_data(dof)
-            phase_rad = np.deg2rad(normalize_phase_deg(d.phase, source))
+            phase_rad = np.deg2rad(normalize_phase_deg(d.phase, source, phase_convention=convention))
             grid = np.asarray(d.amplitude, dtype=float) * np.exp(1j * phase_rad)
             self._H[dof] = grid[np.ix_(fo, ho)]
 

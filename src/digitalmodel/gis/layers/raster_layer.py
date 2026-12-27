@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from digitalmodel.gis.core.crs import CRSDefinition
-from digitalmodel.gis.io.geotiff_handler import GeoTIFFHandler
+from digitalmodel.gis.io.geotiff_handler import GeoTIFFHandler, _is_nodata
 
 logger = logging.getLogger(__name__)
 
@@ -192,7 +192,7 @@ class RasterLayer:
         row = min(row, rows - 1)
 
         value = float(self._data[row, col])
-        if self._nodata is not None and value == self._nodata:
+        if self._nodata is not None and _is_nodata(value, self._nodata):
             return None
         return value
 
@@ -221,7 +221,7 @@ class RasterLayer:
         for row in range(rows):
             for col in range(cols):
                 value = self._data[row, col]
-                if self._nodata is not None and value == self._nodata:
+                if self._nodata is not None and _is_nodata(value, self._nodata):
                     continue
                 x = min_x + (col + 0.5) * x_res
                 y = max_y - (row + 0.5) * y_res
@@ -241,7 +241,7 @@ class RasterLayer:
             Keys: min, max, mean, std, nodata_count.
         """
         if self._nodata is not None:
-            mask = self._data != self._nodata
+            mask = ~_is_nodata(self._data, self._nodata)
             valid = self._data[mask]
             nodata_count = int(np.sum(~mask))
         else:

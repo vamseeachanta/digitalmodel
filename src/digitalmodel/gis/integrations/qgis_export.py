@@ -6,17 +6,13 @@ from a :class:`~digitalmodel.gis.layers.feature_layer.FeatureLayer` (or
 files are valid XML and can be validated with :mod:`xml.etree.ElementTree`
 without requiring a QGIS installation.
 
-The generated project embeds well positions as a virtual memory layer so
-the file is self-contained (no external Shapefile dependency).
-
-Dependencies
-------------
-All generation uses the standard-library :mod:`xml.etree.ElementTree`.
-No QGIS runtime, PyQGIS, or heavy spatial library is required.
+Generated XML uses inline GeoJSON. Saved projects reference a companion
+GeoPackage written with GeoPandas. No QGIS runtime is needed.
 """
 
 from __future__ import annotations
 
+import json
 import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -107,11 +103,10 @@ class QGISExporter:
     # ------------------------------------------------------------------
 
     @classmethod
-    def generate_project(cls, layer: FeatureLayer) -> str:
+    def generate_project(cls, layer: FeatureLayer, *, datasource: str | None = None) -> str:
         """Generate a QGIS project XML string for the given layer.
 
-        The project contains a single memory (virtual) layer with all
-        well point features embedded as WKT geometries.
+        The OGR data source defaults to inline GeoJSON for standalone XML.
 
         Parameters
         ----------
@@ -156,36 +151,11 @@ class QGISExporter:
         )
         ET.SubElement(maplayer, "id").text = layer_id
         ET.SubElement(maplayer, "layername").text = layer.name
-        datasource = ET.SubElement(maplayer, "datasource")
-        datasource.text = cls._build_memory_uri(layer)
-        provider_el = ET.SubElement(maplayer, "provider", attrib={"encoding": "UTF-8"})
-        provider_el.text = "memory"
-
-        # Embed field definitions
-        fields_el = ET.SubElement(maplayer, "fields")
-        df = layer.data
-        for col in df.columns:
-            if col in (layer.lon_col, layer.lat_col):
-                continue
-            field_el = ET.SubElement(fields_el, "field", attrib={"name": col})
-            dtype = str(df[col].dtype)
-            qtype = "double" if "float" in dtype or "int" in dtype else "string"
-            ET.SubElement(field_el, "type").text = qtype
-
-        # Embed features as WKT
-        geometries_el = ET.SubElement(maplayer, "features")
-        for _, row in df.iterrows():
-            lon = float(row[layer.lon_col])
-            lat = float(row[layer.lat_col])
-            feat_el = ET.SubElement(geometries_el, "feature")
-            wkt_el = ET.SubElement(feat_el, "wkt")
-            wkt_el.text = f"POINT ({lon} {lat})"
-            attrs_el = ET.SubElement(feat_el, "attributes")
-            for col in df.columns:
-                if col in (layer.lon_col, layer.lat_col):
-                    continue
-                attr_el = ET.SubElement(attrs_el, "attribute", attrib={"name": col})
-                attr_el.text = str(row[col])
+        if datasource is None:
+            # A pipe separates OGR provider options in QGIS.
+            datasource = json.dumps(layer.to_geojson(), default=lambda v: v.item()).replace("|", "\\u007c")
+        ET.SubElement(maplayer, "datasource").text = datasource
+        ET.SubElement(maplayer, "provider", encoding="UTF-8").text = "ogr"
 
         return _to_xml_string(root)
 
@@ -195,7 +165,7 @@ class QGISExporter:
         layer: FeatureLayer,
         filepath: str | Path,
     ) -> Path:
-        """Write the QGIS project XML to a ``.qgs`` file.
+        """Write a ``.qgs`` project and a companion GeoPackage in the same folder.
 
         Parameters
         ----------
@@ -211,7 +181,15 @@ class QGISExporter:
         """
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
-        filepath.write_text(cls.generate_project(layer), encoding="utf-8")
+        import geopandas as gpd
+
+        # A unique sibling keeps an earlier project's data intact on failure.
+        package = filepath.with_name(f"wells-{uuid.uuid4().hex}.gpkg")
+        frame = gpd.GeoDataFrame.from_features(layer.to_geojson(), crs="EPSG:4326")
+        source = f"./{package.name}|layername=wells"
+        project = cls.generate_project(layer, datasource=source)
+        frame.to_file(package, driver="GPKG", layer="wells", index=False)
+        filepath.write_text(project, encoding="utf-8")
         return filepath.resolve()
 
     # ------------------------------------------------------------------
@@ -315,22 +293,3 @@ class QGISExporter:
             A GeoJSON FeatureCollection.
         """
         return layer.to_geojson()
-
-    # ------------------------------------------------------------------
-    # Internal helpers
-    # ------------------------------------------------------------------
-
-    @classmethod
-    def _build_memory_uri(cls, layer: FeatureLayer) -> str:
-        """Build a QGIS memory layer URI string for the given layer."""
-        df = layer.data
-        fields: list[str] = []
-        for col in df.columns:
-            if col in (layer.lon_col, layer.lat_col):
-                continue
-            dtype = str(df[col].dtype)
-            qtype = "double" if "float" in dtype or "int" in dtype else "string"
-            fields.append(f"field={col}:{qtype}")
-
-        parts = ["Point?crs=EPSG:4326"] + fields
-        return "&".join(parts)

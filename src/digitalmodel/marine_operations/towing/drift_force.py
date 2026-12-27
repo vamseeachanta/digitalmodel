@@ -57,6 +57,10 @@ class DriftForce:
     wind_n: Vector
     wave_drift_n: Vector
 
+    def __post_init__(self) -> None:
+        for name in ("current_n", "wind_n", "wave_drift_n"):
+            object.__setattr__(self, name, vector(name, getattr(self, name)))
+
     @property
     def total_n(self) -> Vector:
         return (

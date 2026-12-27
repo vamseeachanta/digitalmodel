@@ -116,6 +116,8 @@ def lower_bound_mm(measured, uncertainty):
 
 
 def local_screen(item, family, limits):
+    if family not in ("csr", "percentage"):
+        raise ValueError("rule_family must be csr or percentage")
     built = decimal(number(item, "as_built_mm", positive=True))
     measured = number(item, "measured_mm")
     uncertainty = number(item, "uncertainty_mm")
@@ -175,6 +177,7 @@ def global_screen(block, items, local, family):
     corrosion_fraction = fraction(block, "na_corrosion_fraction")
     age = age_applicability(block)
     gross, measured, consumed, na_current, na_required = [], [], [], 0., 0.
+    as_read = []
     zones, seen = set(), set()
     members = block.get("members", [])
     if not isinstance(members, list) or any(not isinstance(m, dict) for m in members):
@@ -215,6 +218,7 @@ def global_screen(block, items, local, family):
             consumed.append(key)
         else:
             measured.append(m)
+            as_read.append(_member(key, orientation, span, z, local[key]["measured_mm"]))
         if zone == "neutral_axis":
             # The zone area resists vertical shear. No projection factor is
             # inferred, so a horizontal plate cannot earn area credit.
@@ -236,7 +240,9 @@ def global_screen(block, items, local, family):
     g = section_properties(gross, depth_m=depth)
     m = section_properties(measured, depth_m=depth)
     # CSR 2025 Ch13 Sec2 [2.2.2 a]: both extreme-fibre moduli must pass.
-    ratios = {key: m[key] / g[key] for key in ("sm_deck_m3", "sm_keel_m3")}
+    # Thinning can shift the neutral axis favourably at either extreme fibre.
+    observed = section_properties(as_read, depth_m=depth)
+    ratios = {key: min(m[key], observed[key]) / g[key] for key in ("sm_deck_m3", "sm_keel_m3")}
     failed = [name for name, key in (("deck_modulus", "sm_deck_m3"),
                                      ("bottom_modulus", "sm_keel_m3"))
               if not within_limit(modulus_fraction, ratios[key])]
@@ -245,6 +251,7 @@ def global_screen(block, items, local, family):
     return {"status": "RENEW" if failed else "ACCEPT", "gross": g,
             "failed_checks": failed, "na_corrosion_fraction": corrosion_fraction,
             "measured": m, "modulus_ratios": ratios,
+            **({"as_read": observed} if observed != m else {}),
             "modulus_fraction": modulus_fraction, "na_area_m2": na_current,
             "na_required_m2": na_required, "source": block["source"],
             "age_applicability": age}
@@ -275,6 +282,11 @@ def _selected_inputs(data, family):
 
             pits = {"pit_threshold_fraction": DEFAULT_PIT_THRESHOLD_FRACTION,
                     "scattered_limit_fraction": .2, **pits}
+    limits = dict(limits)
+    if family == "csr":
+        limits["reserve_mm"] = number(limits, "reserve_mm", positive=True)
+    else:
+        limits["substantial_fraction"] = fraction(limits, "substantial_fraction")
     return limits, section, pits
 
 

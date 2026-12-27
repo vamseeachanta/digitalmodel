@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
 
-from ._validation import nonnegative, positive
+from ._validation import nonnegative, number, positive
 from .bollard_pull import check_bollard_pull
 from .design_checks import TowEquipment, check_towing_gear
 from .towline_analysis import Towline, solve_towline
@@ -97,6 +97,7 @@ def optimize_tow(
     nonnegative(min_span_m=min_span_m, max_sag_m=max_sag_m)
     if minimum_safety_factor < 1:
         raise ValueError("minimum_safety_factor must be at least one")
+    rise_m = number("rise_m", rise_m)
     if not math.isfinite(rise_m):
         raise ValueError("rise_m must be finite")
     capacity = check_bollard_pull(

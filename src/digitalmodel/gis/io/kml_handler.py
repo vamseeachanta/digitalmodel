@@ -14,6 +14,8 @@ from pathlib import Path
 import pandas as pd
 from lxml import etree
 
+from digitalmodel.gis.io._properties import _properties
+
 KML_NS = "http://www.opengis.net/kml/2.2"
 NSMAP = {None: KML_NS}
 
@@ -92,6 +94,8 @@ def _extract_placemark(placemark: etree._Element) -> dict:
         if outer is not None and outer.text:
             feature["geometry_type"] = "Polygon"
             feature["coordinates"] = _parse_coordinate_string(outer.text)
+            for inner in polygon.findall(f"{_tag('innerBoundaryIs')}/{_tag('LinearRing')}/{_tag('coordinates')}"):
+                feature.setdefault("inner_rings", []).append(_parse_coordinate_string(inner.text))
 
     return feature
 
@@ -107,6 +111,12 @@ def _build_placemark(feature: dict) -> etree._Element:
     if feature.get("description"):
         desc_el = etree.SubElement(placemark, _tag("description"))
         desc_el.text = str(feature["description"])
+
+    if feature.get("properties"):
+        extended = etree.SubElement(placemark, _tag("ExtendedData"))
+        for key, value in feature["properties"].items():
+            data = etree.SubElement(extended, _tag("Data"), name=str(key))
+            etree.SubElement(data, _tag("value")).text = None if value is None else str(value)
 
     geometry_type = feature.get("geometry_type", "Point")
     coordinates = feature.get("coordinates", [])
@@ -128,10 +138,12 @@ def _build_placemark(feature: dict) -> etree._Element:
 
     elif geometry_type == "Polygon":
         polygon = etree.SubElement(placemark, _tag("Polygon"))
-        outer = etree.SubElement(polygon, _tag("outerBoundaryIs"))
-        ring = etree.SubElement(outer, _tag("LinearRing"))
-        coords_el = etree.SubElement(ring, _tag("coordinates"))
-        coords_el.text = coord_text
+        for boundary, points in [("outerBoundaryIs", coordinates)] + [
+            ("innerBoundaryIs", hole) for hole in feature.get("inner_rings", [])
+        ]:
+            edge = etree.SubElement(polygon, _tag(boundary))
+            ring = etree.SubElement(edge, _tag("LinearRing"))
+            etree.SubElement(ring, _tag("coordinates")).text = _format_coordinates(points)
 
     return placemark
 
@@ -289,7 +301,7 @@ class KMLHandler:
                     row["altitude"] = coords[0][2]
 
             row["coordinates"] = coords
-            row.update(feature.get("properties", {}))
+            row.update(_properties(feature.get("properties", {}), set(row) | {"longitude", "latitude", "altitude"}))
             rows.append(row)
 
         return pd.DataFrame(rows)
