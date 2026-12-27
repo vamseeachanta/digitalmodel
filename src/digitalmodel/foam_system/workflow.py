@@ -36,7 +36,7 @@ Config schema (YAML basename ``foam_system_sizing``)::
         concentration_percent: 3.0
         reserve_percent: 100.0       # reserve policy from the governing code
       proportioner:                  # optional duty check (vendor data)
-        min_solution_flow_lpm: 500.0
+        min_solution_flow_lpm: 500.0       # optional; missing -> not evaluated
         max_solution_flow_lpm: 4000.0
         max_concentrate_flow_lpm: 150.0     # optional
         rated_concentration_percent: 3.0    # optional
@@ -74,6 +74,9 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.foam_system.sizing import (
     Citation,
@@ -102,9 +105,12 @@ SCREENING_NOTICE = (
 
 
 def router(cfg: dict) -> dict:
-    """Screen one config. Missing optional ratings give unevaluated (None) checks.
+    """Screen one config. Missing proportioner ratings give unevaluated (None) checks.
 
-    A known failure takes precedence over missing ratings. Numeric fields
+    Each of ``min_solution_flow_lpm``, ``max_concentrate_flow_lpm`` and
+    ``rated_concentration_percent`` that is left out makes its check None with
+    a NOT_EVALUATED message, so the proportioner ``ok`` cannot be True. A known
+    failure takes precedence over missing ratings. Numeric fields
     accept finite YAML numbers only. Omit optional fields to use defaults.
     """
     try:
@@ -164,9 +170,11 @@ def _screen(cfg: dict) -> dict:
             "concentrate_flow_ok": prop_result.concentrate_flow_ok,
             "concentration_match_ok": prop_result.concentration_match_ok,
         }
-        for rating, check in (("max_concentrate_flow_lpm", "concentrate_flow_ok"),
+        # A missing minimum is screened as 0 L/min, so only a failing maximum is known.
+        for rating, check in (("min_solution_flow_lpm", "solution_flow_ok"),
+                              ("max_concentrate_flow_lpm", "concentrate_flow_ok"),
                               ("rated_concentration_percent", "concentration_match_ok")):
-            if rating not in prop_cfg:
+            if rating not in prop_cfg and checks[check] is not False:
                 checks[check] = None
                 messages.append(f"{check} NOT_EVALUATED because {rating} is missing")
         prop_summary = {
@@ -492,13 +500,18 @@ def _req_list(settings: dict, name: str, label: str | None = None) -> list:
 
 
 def _number(source: dict, name: str, label: str | None = None, *, default=None) -> float:
+    """Return a finite real number (Python or NumPy int or float) from ``source``.
+
+    Booleans, text, None, NaN, infinities, complex, date, time and timedelta
+    values and integers beyond the float range are refused
+    (``digitalmodel.common.validate.finite``).
+    """
     value = source.get(name, default)
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
+    if not isinstance(value, np.ma.MaskedArray):
         try:
-            if math.isfinite(value):
-                return float(value)
-        except OverflowError:
-            pass  # An arbitrary-precision YAML integer may exceed the float range.
+            return validate.finite(name, value)
+        except (TypeError, ValueError):
+            pass
     raise ValueError(f"foam_system_sizing {label or name} must be a finite number")
 
 

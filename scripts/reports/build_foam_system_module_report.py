@@ -74,7 +74,9 @@ SPEC = kit.ReportSpec(
              {"revision": "H", "date": "2026-12-26", "change":
               "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. "
               "Fixes F11 (input coercion) and F12 (incomplete checks). Earlier values stand. "
-              "The reviewed revision holds the workflow fixes before merge."}],
+              "The reviewed revision holds the workflow fixes and main's pump_redundancy "
+              "bytes from #8824 (H6 values unchanged); it is to be rebound to the merge "
+              "commit on main."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"
@@ -435,10 +437,13 @@ def sections(data):
         f"<p>F10 (corrected, revision F). A null citation note became the text None, which then went into the citation label. A null note is now empty; a flagged row carries only the marker ({lib['null_notes_F10'][0]} here). Tests [T8].</p>"
         "<p>F11 (corrected, revision H). The router converted booleans and text to numbers "
         "and truncated fractional hose counts. It now validates numbers and citation fields "
-        "before writing any CSV. Omit optional numbers to use defaults [T11].</p>"
-        "<p>F12 (corrected, revision H). Missing proportioner ratings or a hydraulic scenario "
-        "below design flow could produce a pass. Affected checks now report null "
-        "(NOT_EVALUATED) with a message. Known failures remain false [T11].</p>"
+        "before writing any CSV; Python and NumPy integers and floats are accepted. Omit "
+        "optional numbers to use defaults [T11].</p>"
+        "<p>F12 (corrected, revision H). A missing proportioner rating "
+        "(min_solution_flow_lpm, max_concentrate_flow_lpm or rated_concentration_percent) "
+        "or a hydraulic scenario below design flow could produce a pass. Affected checks "
+        "now report null (NOT_EVALUATED) with a message, so the proportioner or pump duty "
+        "cannot pass. Known failures remain false [T11].</p>"
         f"<p>NOT_EVALUATED: application rates, discharge times and reserve policies from NFPA 11, the SOLAS II-2 / FSS Code and class rules; the values in the shipped criteria library ({lib['shipped_verify_flagged']} of its {lib['shipped_entries']} rows are flagged VERIFY AGAINST SOURCE); the number of independent systems and the capacity fraction from a current standard (the bundled NORSOK S-DP-001 values are superseded and tests-only); physical separation, start logic and fuel endurance of the pump systems, which the screen does not calculate; foam-solution properties other than water-like flow.</p>",
         "<p>For the four-hose case, review both flow ratings and obtain a pump curve at design flow before selection [H9]. The library's flagged rates need to be checked against the purchased editions before they are used in a deliverable.</p>",
         f"<ul><li>[Z] {kit.source_link(PACKAGE + '/sizing.py')}: demand, concentrate, proportioner, Hazen-Williams, Darcy-Weisbach and the tree network.</li>"

@@ -43,7 +43,9 @@ Application rates and discharge times are **not** hard-coded. They come in
 via the config `criteria` table, and every entry must carry a citation
 (`standard`, `edition`, `clause`; optional `note`). Entries without a full
 citation are rejected — a rate value that cannot be traced to a code
-edition is not usable in a deliverable. Citation strings are echoed into
+edition is not usable in a deliverable. In inline `criteria`, quote the
+edition (`edition: "2021"`); an unquoted YAML year is read as a number and
+refused. Citation strings are echoed into
 the demand CSV so the output is self-documenting.
 
 An **illustrative** example set (values must be verified against the
@@ -136,6 +138,11 @@ regenerate byte-identically and the pack renders and validates).
   `max_concentrate_flow_lpm`; concentrate percentage equal to the
   proportioner rating. Utilization reported. Vendor proportioner curves
   are a client-supplied intake item — only the rated envelope is checked.
+  In the routed workflow, `max_solution_flow_lpm` is required; leaving out
+  `min_solution_flow_lpm`, `max_concentrate_flow_lpm` or
+  `rated_concentration_percent` makes that check null (NOT_EVALUATED, with
+  a message), so the proportioner cannot pass. A design flow above the
+  stated maximum is still reported as a failure.
 - **Hydraulics** (single discharge scenario, all listed terminals
   flowing): run flow = sum of downstream terminal flows;
   - Hazen-Williams (SI): `h_f = 10.67 L Q^1.852 / (C^1.852 d^4.87)`

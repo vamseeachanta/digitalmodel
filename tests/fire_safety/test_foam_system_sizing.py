@@ -45,6 +45,7 @@ import csv
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.foam_system.sizing import (
@@ -469,11 +470,61 @@ def test_router_incomplete_proportioner_cannot_pass(tmp_path, limit, expected):
     cfg["foam_system_sizing"]["proportioner"] = {"max_solution_flow_lpm": limit}
     prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
     # 3400 L/min per the published synthetic deck, foam-system-sizing.md §Validation.
-    assert prop["solution_flow_ok"] is (limit >= 3400)
+    # The minimum is missing too, so only a failing maximum is known (CHANGES 2, round 2).
+    assert prop["solution_flow_ok"] is (None if limit >= 3400 else False)
     assert prop["concentrate_flow_ok"] is None
     assert prop["concentration_match_ok"] is None
     assert prop["ok"] is expected
     assert prop["messages"]
+
+
+@pytest.mark.parametrize(("limit", "flow_ok", "ok"), [(4000, None, None), (3300, False, False)])
+def test_router_missing_proportioner_minimum_cannot_pass(tmp_path, limit, flow_ok, ok):
+    # Design flow 3400 L/min (foam-system-sizing.md §Validation); 3400 x 0.03 = 102 L/min
+    # injection, inside the 150 L/min limit, and the 3 % rating matches.
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"] = {
+        "max_solution_flow_lpm": limit, "max_concentrate_flow_lpm": 150.0,
+        "rated_concentration_percent": 3.0,
+    }
+    prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert prop["solution_flow_ok"] is flow_ok
+    assert prop["concentrate_flow_ok"] is True
+    assert prop["concentration_match_ok"] is True
+    assert prop["ok"] is ok
+    missing = [m for m in prop["messages"] if "min_solution_flow_lpm is missing" in m]
+    assert len(missing) == (1 if flow_ok is None else 0)
+
+
+def test_router_stated_proportioner_minimum_still_passes(tmp_path):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"] = {
+        "min_solution_flow_lpm": 500.0, "max_solution_flow_lpm": 4000.0,
+        "max_concentrate_flow_lpm": 150.0, "rated_concentration_percent": 3.0,
+    }
+    prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert prop["solution_flow_ok"] is True
+    assert prop["ok"] is True
+    assert prop["messages"] == []
+
+
+@pytest.mark.parametrize("cast", [np.int32, np.int64, np.float32, np.float64])
+def test_router_accepts_numpy_reals(tmp_path, cast):
+    # NOTE 3, round 2: NumPy reals are numbers; 4000 L/min max as a NumPy scalar.
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"]["max_solution_flow_lpm"] = cast(4000)
+    prop = router(cfg)["foam_system_sizing"]["proportioner_result"]
+    assert prop["utilization_percent"] == pytest.approx(85.0)  # 3400 / 4000
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(4000, "s"), np.datetime64("2026-12-26"),
+                                 np.bool_(True), np.ma.masked, np.float64("nan"), 4000 + 0j])
+def test_router_refuses_numpy_non_reals(tmp_path, bad):
+    cfg = _base_config(tmp_path)
+    cfg["foam_system_sizing"]["proportioner"]["max_solution_flow_lpm"] = bad
+    with pytest.raises(ValueError, match="max_solution_flow_lpm must be a finite number"):
+        router(cfg)
+    assert not (tmp_path / "results").exists()
 
 
 def test_router_refuses_overflow_before_writing(tmp_path):
