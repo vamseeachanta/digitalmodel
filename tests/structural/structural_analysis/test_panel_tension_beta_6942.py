@@ -116,3 +116,5 @@ def test_grillage_with_transverse_tension_does_not_crash():
                          longitudinal=long, transverse=trans)
     res = GrillageBucklingAnalyzer(STEEL_AH36).check_grillage(g, 80.0, sigma_y=-30.0, tau=-10.0)
     assert math.isfinite(res.utilization)
+    # Transverse tension gives no axial demand in the compression-only mode.
+    assert res.details["transverse_column_result"].utilization == 0.0
