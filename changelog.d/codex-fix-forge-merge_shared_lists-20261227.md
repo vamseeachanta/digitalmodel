@@ -1,0 +1,1 @@
+- `merge_shared_lists` checks both sides of shared list and generated report conflicts before staging resolutions and lists paths that need review.

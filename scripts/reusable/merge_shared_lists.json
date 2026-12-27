@@ -1,0 +1,9 @@
+{
+  "name": "merge_shared_lists",
+  "need": "Use during a Git merge when shared lists or generated registers conflict.",
+  "replaces": "Comparing both sides by hand, rebuilding reports, checking for lost rows and listing unresolved paths.",
+  "input": "A trusted Git checkout with unmerged index entries, selected by --repo.",
+  "output": "Verified resolutions staged by path, row counts for each side and a list of untouched paths. Exit 1 if any remain.",
+  "example": "python scripts/reusable/merge_shared_lists.py --repo . --dry",
+  "minutes_saved_per_use": 10
+}
