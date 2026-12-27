@@ -81,10 +81,22 @@ CHANGES = [{
         "deg is minus yaw at 90 deg. The option is off by default, and a grid that does "
         "not run from 0 to 180 deg is refused."
     ),
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": (
+        "Review measured and measured_source, the measured-motion record and its "
+        "ingest, and work them by hand: a 20 s window on a record from 100 to 160 s at "
+        "1 s keeps t >= 140 s, so 21 samples, and a two-row CSV has now = 10.5 s with "
+        "the second row's values. Three fixes: an infinite time stamp passed the "
+        "ascending check and became now (F17); window(NaN) raised 't must be a "
+        "non-empty 1-D array' and window(True) was read as 1 s (F18); a negative or "
+        "NaN noise_std in SyntheticMMS returned the noiseless truth and an infinite one "
+        "gave infinite motions (F19). All are now refused with ValueError."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "measured_source.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
@@ -92,6 +104,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/motion_forecast/test_wave_source_inputs_7107.py",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py",
     "tests/motion_forecast/test_rao_mirror_7107.py",
+    "tests/motion_forecast/test_measured_inputs_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
@@ -215,6 +228,50 @@ def calculate():
         "wave_source": calculate_wave_source(),
         "wave_forecast": calculate_wave_forecast(),
         "rao_mirror": calculate_rao_mirror(),
+        "measured": calculate_measured(),
+    }
+
+
+def calculate_measured():
+    """measured and measured_source: window and CSV hand cases, refusals F17, F18, F19 [H]."""
+    import tempfile
+
+    import numpy as np
+
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.measured_source import SyntheticMMS, from_csv
+    from digitalmodel.motion_forecast.models import DOF_NAMES
+
+    def record(t):
+        t = np.asarray(t, dtype=float)
+        return MeasuredMotion(t=t, dof={d: (0.01 * t if d == "heave" else np.zeros_like(t))
+                                        for d in DOF_NAMES})
+
+    def refusal(make):
+        try:
+            make()
+            return "accepted"
+        except ValueError as exc:
+            return str(exc)
+
+    w = record(np.arange(100.0, 161.0, 1.0)).window(20.0)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "mru.csv"
+        path.write_text("t,surge,sway,heave,roll,pitch,yaw\n10.0,0,0,0.5,1.0,0,0\n"
+                        "10.5,0,0,0.75,1.5,0,0\n", encoding="utf-8")
+        csv = from_csv(str(path))
+    truth = record([0.0, 1.0, 2.0, 3.0])
+    return {
+        "window": {"t_range_s": [100.0, 160.0], "dt_s": 1.0, "seconds": 20.0,
+                   "n_samples": int(w.t.size), "first_t_s": float(w.t[0]), "now_s": w.now,
+                   "heave_now_m": w.at_now()["heave"]},
+        "csv": {"rows": 2, "now_s": csv.now, "heave_now_m": csv.at_now()["heave"],
+                "roll_now_deg": csv.at_now()["roll"]},
+        "infinite_time_refusal": refusal(lambda: record([0.0, 1.0, float("inf")])),
+        "nan_window_refusal": refusal(lambda: truth.window(float("nan"))),
+        "bool_window_refusal": refusal(lambda: truth.window(True)),
+        "negative_noise_refusal": refusal(lambda: SyntheticMMS(truth, noise_std=-0.1)),
+        "nan_noise_refusal": refusal(lambda: SyntheticMMS(truth, noise_std=float("nan"))),
     }
 
 
@@ -392,6 +449,7 @@ def render(data):
     ws = data["wave_source"]
     wf = data["wave_forecast"]
     rm = data["rao_mirror"]
+    me = data["measured"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -414,7 +472,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) and from revision E <code>wave_forecast</code> (section 5.4): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4) and from revision G <code>measured</code> and <code>measured_source</code> (section 5.6): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -449,6 +507,9 @@ nav a {{ margin-right: 1em; }}
 <h3>5.5 Port-starboard mirror of a half-symmetric RAO: GridRAO</h3>
 <p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with the RAO origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
 <p>On a 0, 90 and 180 deg grid with sway 0.6 at 40 deg and yaw 0.2 at 100 deg at 90 deg, the mirrored transfer at 270 deg is sway {rm['sway_270']['amplitude']:.6f} at {rm['sway_270']['phase_deg']:.6f} deg (hand 0.6 at 40 - 180 = -140 deg) and yaw {rm['yaw_270']['amplitude']:.6f} at {rm['yaw_270']['phase_deg']:.6f} deg (hand 0.2 at -80 deg). Heave keeps {rm['heave_270']['amplitude']:.6f} at {rm['heave_270']['phase_deg']:.6f} deg [H, T]. Without the option the 270 deg query still raises "{esc(rm['unmirrored_270_refusal'][:80])}". A 0 to 90 deg grid is refused for mirroring ("{esc(rm['quarter_grid_refusal'][:72])}"), because its mirror would leave 90 to 270 deg uncovered [T]. The symmetry of the hull is the caller's statement and is not checked.</p>
+<h3>5.6 Measured-motion record and ingest: measured and measured_source</h3>
+<p>Revision G covers <code>measured</code> (<code>MeasuredMotion</code>, <code>now</code>, <code>at_now</code>, <code>window</code>) and <code>measured_source</code> (<code>MeasuredMotionSource</code>, <code>SyntheticMMS</code>, <code>from_csv</code>). A record's now is its last sample. A record from 100 to 160 s at 1 s with heave 0.01 t m, cut to a 20 s window, keeps t &ge; 160 - 20 = 140 s, so 160 - 140 + 1 = 21 samples (API {me['window']['n_samples']}, first {me['window']['first_t_s']:.1f} s, now {me['window']['now_s']:.1f} s), and heave now is 1.600 m (API {me['window']['heave_now_m']:.6f} m) [H, T]. A two-row CSV at 10.0 and 10.5 s has now = 10.5 s (API {me['csv']['now_s']:.1f} s) with the second row's heave 0.75 m and roll 1.5 deg (API {me['csv']['heave_now_m']:.2f} m, {me['csv']['roll_now_deg']:.1f} deg) [H, T].</p>
+<p>An infinite time stamp is now refused ("{esc(me['infinite_time_refusal'])}") (F17). A NaN window length is refused by name ("{esc(me['nan_window_refusal'][:80])}"), and so is True ("{esc(me['bool_window_refusal'][:80])}") (F18). <code>SyntheticMMS</code> refuses a negative noise ("{esc(me['negative_noise_refusal'])}") and a NaN noise ("{esc(me['nan_noise_refusal'])}") (F19) [T]. The seeded noise draw itself is not checked by hand. A NaN in a DOF series is kept as a sensor dropout, which <code>aggregate_skill</code> already excludes (F9).</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -475,10 +536,13 @@ nav a {{ margin-right: 1em; }}
 <li><b>F14, fixed.</b> <code>synthesize_directional_forecast</code> returned a forecast with no components for <code>n_freq</code> 0, so a 2 m sea had the maximum coherence horizon and no surface. It now refuses any value that is not an integer of 1 or more, True included [S, T].</li>
 <li><b>F15, fixed.</b> With <code>n_dir</code> 1 a NaN or infinite <code>mean_heading</code> was put on every component; with more headings it was reported only as a degenerate spread. It is now refused by name [S, T].</li>
 <li><b>F16, fixed.</b> <code>dpz_horizon</code> passed a NaN <code>aperture</code> through its &gt; 0 check and returned a NaN horizon. An <code>energetic_fraction</code> of 0 kept one component and returned 0 s, and a fraction above 1 was accepted. Both inputs are now checked: the aperture must be finite and positive, and the fraction must lie in (0, 1] [S, T].</li>
+<li><b>F17, fixed (revision G).</b> <code>MeasuredMotion</code> refused a NaN time stamp only through its ascending check, and accepted an infinite one, which then became now. Every time stamp must now be finite [S, T].</li>
+<li><b>F18, fixed (revision G).</b> <code>window(NaN)</code> passed the &gt; 0 check and failed later with "t must be a non-empty 1-D array"; <code>window(True)</code> was read as 1 s. The length must now be a finite number above 0, and a boolean is refused [S, T].</li>
+<li><b>F19, fixed (revision G).</b> <code>SyntheticMMS</code> with a negative or NaN <code>noise_std</code> returned the noiseless truth and recorded the bad value in its metadata; an infinite one gave infinite motions. The noise must now be finite and 0 or above [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. The F7 mirror should be checked on a port-starboard pair from a diffraction run of a symmetric hull before it is used on solver output. Follow-up reports are recommended for the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. The F7 mirror should be checked on a port-starboard pair from a diffraction run of a symmetric hull before it is used on solver output. Follow-up reports are recommended for the rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -517,6 +581,11 @@ Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
 to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
 derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
 at 270 deg.
+
+Revision G reviews `measured` and `measured_source`: a 20 s window on a
+record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three
+input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
+window length; F19: a negative, NaN or infinite `noise_std`).
 
 Rebuild from the repository root:
 
