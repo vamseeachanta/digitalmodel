@@ -5060,8 +5060,8 @@ families:
     signals: *a323f369cf7
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
-    body_sha256: b5073a61ffdf3743c597fc78651f71c1527ebab345d1da67469bdfe90f57c411
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
+    body_sha256: b2d71bd23d22998db535dcbaea5e4aa4e0efe89e0bfbd84d722be8df57e98e8a
   - path: tests/workflows/test_viv_screening_workflow.py
     symbol: screening_input
     line: 19
@@ -9462,47 +9462,47 @@ families:
     signals: *a509c5dfbb2
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
-    body_sha256: b5073a61ffdf3743c597fc78651f71c1527ebab345d1da67469bdfe90f57c411
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
+    body_sha256: b2d71bd23d22998db535dcbaea5e4aa4e0efe89e0bfbd84d722be8df57e98e8a
   - path: *a659aa83b10
     symbol: test_synthetic_rope_tn_curve_matches_dnv_os_e301_table_f3
-    line: 2318
+    line: 2328
     kind: writer
     what: *a7503bcdb06
     signals: *a2663f1a1f2
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     body_sha256: 1b9860d86cb04dfec770c0c760b1a8833a362feaf62dc94ba7e73960f1ad59a9
   - path: *a659aa83b10
     symbol: &aadaecd1766 test_spectral_fatigue_workflow_matches_narrow_band_closed_form
-    line: 2385
+    line: 2395
     kind: writer
     what: *a7503bcdb06
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     body_sha256: 7c69227cada135045c5c48e1744d902e4cf22cccab9f3e4309b988a43e31af4e
   - path: *a659aa83b10
     symbol: &a6347a31128 test_rao_spectral_fatigue_constant_rao_matches_fixed_gain_screening
-    line: 2446
+    line: 2456
     kind: writer
     what: *a7503bcdb06
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     body_sha256: 1d590b06e844b404a16d8b33e726b2a7e86ab2d2a3c5e1616909fac0a6783453
   - path: *a659aa83b10
     symbol: &af3ed4452be test_vessel_seakeeping_significant_amplitude_matches_library
-    line: 2531
+    line: 2541
     kind: writer
     what: *a7503bcdb06
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     body_sha256: db7801e854a94b8813d72b0d63ba066cdb0ef9f9ae2253e0854ebaaabc895239
   - path: &adbb4a85e36 tests/workflows/test_installation_instability_diagnostic.py
     symbol: fake
@@ -15722,69 +15722,69 @@ families:
     signals: *abc3c78ebae
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'tests/workflows/test_durable_workflows.py:L252-L2227'
-    body_sha256: b5073a61ffdf3743c597fc78651f71c1527ebab345d1da67469bdfe90f57c411
+      evidence: 'tests/workflows/test_durable_workflows.py:L252-L2237'
+    body_sha256: b2d71bd23d22998db535dcbaea5e4aa4e0efe89e0bfbd84d722be8df57e98e8a
   - path: *a659aa83b10
     symbol: *aadaecd1766
-    line: 2385
+    line: 2395
     kind: function
     what: *a7503bcdb06
     signals: *a653af6d17d
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'tests/workflows/test_durable_workflows.py:L2385-L2443'
+      evidence: 'tests/workflows/test_durable_workflows.py:L2395-L2453'
     body_sha256: 7c69227cada135045c5c48e1744d902e4cf22cccab9f3e4309b988a43e31af4e
   - path: *a659aa83b10
     symbol: *a6347a31128
-    line: 2446
+    line: 2456
     kind: function
     what: *a7503bcdb06
     signals: *ad5eef87bc0
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'tests/workflows/test_durable_workflows.py:L2446-L2528'
+      evidence: 'tests/workflows/test_durable_workflows.py:L2456-L2538'
     delegates_to:
     - {path: *a065d851614, symbol: *a3f7f2a5e42}
     body_sha256: 1d590b06e844b404a16d8b33e726b2a7e86ab2d2a3c5e1616909fac0a6783453
   - path: *a659aa83b10
     symbol: *af3ed4452be
-    line: 2531
+    line: 2541
     kind: function
     what: *a7503bcdb06
     signals: *ad5eef87bc0
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'tests/workflows/test_durable_workflows.py:L2531-L2607'
+      evidence: 'tests/workflows/test_durable_workflows.py:L2541-L2617'
     body_sha256: db7801e854a94b8813d72b0d63ba066cdb0ef9f9ae2253e0854ebaaabc895239
   - path: *a659aa83b10
     symbol: test_esp_pump_hydraulics_tdh_and_sizing_closed_form
-    line: 2875
+    line: 2885
     kind: function
     what: *a7503bcdb06
     signals: *a40fe61f800
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'tests/workflows/test_durable_workflows.py:L2875-L2913'
+      evidence: 'tests/workflows/test_durable_workflows.py:L2885-L2923'
     body_sha256: 11f30b7155027dc131ccc70d731c2751b3d9c63ca4769dae1b9184e59daaacff
   - path: src/digitalmodel/fatigue/fatg.py
     symbol: fatg_significant_stress_range
@@ -17138,10 +17138,10 @@ families:
     signals: *a786da6059f
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     delegates_to: &afd27d2f7c6
     - {path: *a5b46d1b961, symbol: engine}
-    body_sha256: b5073a61ffdf3743c597fc78651f71c1527ebab345d1da67469bdfe90f57c411
+    body_sha256: b2d71bd23d22998db535dcbaea5e4aa4e0efe89e0bfbd84d722be8df57e98e8a
   - path: src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py
     symbol: hydrodynamic_force_per_meter
     line: 95
@@ -21171,29 +21171,29 @@ families:
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     delegates_to: *afd27d2f7c6
-    body_sha256: b5073a61ffdf3743c597fc78651f71c1527ebab345d1da67469bdfe90f57c411
+    body_sha256: b2d71bd23d22998db535dcbaea5e4aa4e0efe89e0bfbd84d722be8df57e98e8a
   - path: *a659aa83b10
     symbol: *aadaecd1766
-    line: 2385
+    line: 2395
     kind: function
     what: *a7503bcdb06
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     delegates_to: *afd27d2f7c6
     body_sha256: 7c69227cada135045c5c48e1744d902e4cf22cccab9f3e4309b988a43e31af4e
   - path: *a659aa83b10
     symbol: *a6347a31128
-    line: 2446
+    line: 2456
     kind: function
     what: *a7503bcdb06
     signals: *a799f0be845
     relation: test_helper
     module: tests
-    file_sha256: 6708084591c540fcf88792f2d9d0de7eeb00ebe986da271182fb4d614cbdabad
+    file_sha256: 0aa7880d4adf55f41b0dd8019ecfc0713a6519dca7b2117c2da61073eccb6ddf
     delegates_to: *afd27d2f7c6
     body_sha256: 1d590b06e844b404a16d8b33e726b2a7e86ab2d2a3c5e1616909fac0a6783453
   - path: src/digitalmodel/structural/fatigue/sn_curves.py
@@ -37396,7 +37396,7 @@ rejected_candidates:
   reason: *aba6a311013
 - path: *a659aa83b10
   symbol: test_wave_spectrum_pierson_moskowitz_engine_textbook_check
-  line: 2278
+  line: 2288
   reason: *a0957e52299
   families: [*a4a6997f7bf, wave-spectra]
 - path: tests/workflows/test_installation_full_report.py
