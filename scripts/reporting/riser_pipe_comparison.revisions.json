@@ -1,5 +1,5 @@
 {
-  "revision": "11",
+  "revision": "12",
   "history": [
     {
       "revision": "0",
@@ -60,8 +60,13 @@
       "revision": "11",
       "date": "2026-12-23",
       "change": "Wall thickness cells, the supplied wall and the minimum passing wall, are shown to three decimals by the engineering register rule 7 (#5438). Comparison values unchanged."
+    },
+    {
+      "revision": "12",
+      "date": "2026-12-27",
+      "change": "API STD 2RD module: p_b and p_c use the corroded wall t_nom - t_corr (#8922). The comparison assumes zero corrosion allowance; comparison values unchanged."
     }
   ],
-  "criteria_sha256": "6baa5214ec98a0493cd6b58276cd879b7c95c00fe33f0e2f1fb80b49a511e023",
+  "criteria_sha256": "5ea364e349392953fc3ea03c844f420e022ce0ecf36ba3bf62c10595496725a6",
   "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }
