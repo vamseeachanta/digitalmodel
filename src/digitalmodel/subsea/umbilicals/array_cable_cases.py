@@ -32,7 +32,8 @@ def _check_properties(row: dict[str, Any], density: float) -> None:
     """Check Task 49 SI interpretation against FAD 487f901, getCableProps L113–126.
 
     cableProps_default.yaml L53–60 gives coefficients in mm, MN and kN.m².
-    The reference example uses g = 9.81 m/s² (getCableProps L68).
+    getCableProps L68 defaults g = 9.81 m/s²; the published Task 49 wet
+    weights back out the same value (see the #7296 tests).
     """
     area = row["conductor_mm2"]
     if row["id"] != f"dyn_cab_{area:g}":

@@ -40,6 +40,23 @@ def test_published_dynamic_types_and_hand_check():
     assert data["citations"]["fad"]["revision"].startswith("487f901e")
 
 
+def test_published_wet_weight_implies_getcableprops_default_gravity():
+    # Task 49 fe881630 published (m, w, d_vol): L881/884/893, L896/899/908,
+    # L941/944/953. FAD 487f901e cable_properties.py L68 defaults g=9.81 and
+    # L119 gives w = (m - pi/4 d^2 rho) g with rho = 1025.
+    published = [
+        (36.66419531336287, 155.82772548702889, 0.1606615242270663),
+        (55.76032503534361, 279.6370013719994, 0.1839994023880668),
+        (75.7440231734922, 415.78113966445324, 0.20356832980505138),
+    ]
+    for m, w, d in published:
+        g = w / (m - math.pi / 4 * d**2 * 1025)
+        assert g == pytest.approx(9.81, rel=1e-12)
+        assert g != pytest.approx(9.80665, rel=1e-6)
+    rows = sorted(load_catalogue()["records"], key=lambda r: r["conductor_mm2"])
+    assert [r["submerged_weight_n_m"] for r in rows] == [w for _, w, _ in published]
+
+
 def test_layout_and_three_by_three_matrix_round_trip(tmp_path):
     cases = expand_cases(bend_radii_m=[2.5, 3, 3.5])
     assert len(cases) == len({c["case_id"] for c in cases}) == 9

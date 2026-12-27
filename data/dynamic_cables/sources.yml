@@ -8,7 +8,8 @@ citations:
       site.general (lines 1–5), dynamic_cable_configs.dynamic_{300,630,1000}
       (833–875), cable_types.dyn_cab_{300,630,1000} (878–908 and 939–953),
       cable_appendages.buoy_0 and bend_stiffener_{300,630,1000} (974–1009).
-      Adjacent OntologyTemplate.yaml lines 265–289 give field units.
+      Adjacent OntologyTemplate.yaml at the same revision, lines 265–289, gives
+      field units. Line numbers checked against the pinned file 2026-12-27.
     retrieved: '2026-12-26'
     licence: Apache-2.0
   fad:
@@ -19,6 +20,7 @@ citations:
     locator: >-
       cableProps_default.yaml dynamic_cable_66 lines 53–60,
       cable_properties.py getCableProps lines 68 and 113–126,
-      dynamic_cable.py lines 876–877 (centre spacing).
+      dynamic_cable.py lines 876–877 (centre spacing); line 68 sets the
+      default g = 9.81. Line numbers checked against the pinned files 2026-12-27.
     retrieved: '2026-12-26'
     licence: BSD-3-Clause
