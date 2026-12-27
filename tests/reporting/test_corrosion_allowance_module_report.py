@@ -113,3 +113,9 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_maximum_applies_to_allowance():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "3.000 mm allowance is below the NORSOK 10.000 mm maximum" in page
+    assert "9.700 mm, below" not in page

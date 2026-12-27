@@ -44,7 +44,10 @@ SPEC = kit.ReportSpec(
              {"revision": "D", "date": "2026-12-25", "change":
               "Review fix F2 (#6749): the batch-processor converters need an explicit "
               "tension-stress table and refuse tension ranges outside it instead of clamping. "
-              "No finding stays open."}],
+              "No finding stays open."},
+             {"revision": "E", "date": "2026-12-27", "change":
+              "Document wave scoring and factor clipping, require supplied SCF mappings "
+              "to match and sum cycle weights in exports."}],
     readme_intro=("inventories the load-scaling, conversion, counting and damage API of\n"
                   "`src/digitalmodel/structural/fatigue_apps`, works one synthetic chain from\n"
                   "reference tensions to Miner damage against hand calculations and records\n"
@@ -182,10 +185,10 @@ def sections(data):
             ("Tension-stress lookup", "(25, 10), (100, 40), (250, 100) kN, MPa: uniform bar of 2500 mm²", "Synthetic [C]"),
             ("S-N curve", "log10 a = 12, m = 3, single slope, SCF 1", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[L] The wind reference is the nearest in direction and the wave reference the nearest in peak period; wind tension scales with (V/V_ref)² and wave tension with Hs/Hs_ref, and the scaled history is their sum. [C] Linear interpolation of the lookup table, extrapolated linearly outside it; each extrapolated range is flagged. [R] Rainflow counting by ASTM E1049-85, residue as half cycles. [D] N = a S^−m and Miner D = Σ n/N.</p>",
-        "<p>[H1] Wind 80° is 10° from wind02 (90°) and 80° from wind01; Tp 7 s is 1 s from wave02 (8 s) and 5 s from wave01. Factors (20/10)² = 4 and 1.0/0.5 = 2.</p>"
+        "<p>[L] The wind reference is the nearest in direction and the wave reference minimizes 0.7 × Δdirection / 180° + 0.3 × |ΔTp| / 10 s using the shortest angular distance. Wind and wave factors (V/V_ref)² and Hs/Hs_ref are each clipped to [0, 10] in this configuration before the scaled histories are added. The wind_clipped and wave_clipped flags identify changes. [C] Linear interpolation of the lookup table, extrapolated linearly outside it; each extrapolated range is flagged. [R] Rainflow counting by ASTM E1049-85, residue as half cycles. [D] N = a S^−m and Miner D = Σ n/N.</p>",
+        "<p>[H1] Wind 80° is 10° from wind02 (90°) and 80° from wind01; Tp 7 s is 1 s from wave02 (8 s) and 5 s from wave01. Both wave directions match, so the scores are 0.03 for wave02 and 0.15 for wave01. At (20/10)² = 4 and 1.0/0.5 = 2 neither factor is clipped.</p>"
         "<p>[H2] 4 × [200, 220, 180] + 2 × [30, 20, 10] = [860, 920, 740] kN at 0, 0.5 and 1.0 s.</p>"
-        "<p>[H3] Reversals 860 → 920 → 740 leave two half cycles: 60 kN and 180 kN.</p>"
+        "<p>[H3] Reversals 860 → 920 → 740 leave two half cycles of 60 kN and 180 kN, totalling one cycle.</p>"
         "<p>[H4] Both ranges lie inside the table; 0.4 MPa per kN gives 24 MPa and 72 MPa.</p>"
         "<p>[H5] N = 10¹² S^−3: 10¹²/13 824 = 7.233796 × 10⁷ and 10¹²/373 248 = 2.679184 × 10⁶. D = 0.5 (24³ + 72³)/10¹² = 0.5 × 387 072/10¹² = 1.93536 × 10⁻⁷.</p>",
         "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H5 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong damage value and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. Fix F1 has its own tests [F], which fail on the reviewed revision; fix F3 has its own tests [G], which fail on the revision before it; fix F2 has its own tests [B], which fail on the reviewed revision. The build also runs both refusals of F2 and records them in results.json.</p>",

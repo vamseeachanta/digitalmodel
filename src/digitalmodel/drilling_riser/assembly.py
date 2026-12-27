@@ -327,7 +327,9 @@ def check_rig_capability(
     """Check a 16Q minimum-top-tension demand against a
     ``RigRiserInterfaceRow``. Missing capability data yields
     ``INSUFFICIENT_DATA`` — never a guessed verdict. ``n_fail`` is
-    caller-supplied (failure allowances are prose-only in the rig table).
+    the number of units to remove from the capacity basis. Use zero for
+    an installed setting from minimum_top_tension_16q, which already
+    accounts for the failure. Use the failed count for a demand on survivors.
 
     ``tensioner_capacity_basis`` (#4866) selects the capacity arithmetic:
     ``per_unit`` gives surviving units x unit capacity; ``system`` gives the
@@ -368,6 +370,7 @@ def check_rig_capability(
                 f"{basis or 'not stated'!s}; per-unit or system rating not established"
             ),
         )
+    capacity_kips = _v.positive("tensioner_capacity_kips", capacity_kips)
     surviving = n_units - n_fail
     if surviving < 1:
         return RigCapabilityCheck(

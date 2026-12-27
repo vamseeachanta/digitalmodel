@@ -34,7 +34,7 @@ def close(actual, expected):
 def chain(mud):
     t_sr = 2000.0 * 1.05 - 1500.0 * 0.96 + 0.18 * (mud * 1500.0 - 10.05 * 1500.0)
     t_min = t_sr * 6.0 / (0.9 * 5.0)
-    capacity = 5 * 150.0 * KIPS_TO_KN
+    capacity = 6 * 150.0 * KIPS_TO_KN
     return t_sr, t_min, capacity, t_min / capacity
 
 
@@ -50,7 +50,7 @@ def assert_oracle(data):
     close(w["utilization"], util)
     assert w["verdict"] == "PASS"
     close(w["flat_screen_kn"], 500.0 * 1.25)
-    close(w["effective_tension_kn"], 2662.0 - 500.0 * 0.5)
+    close(w["effective_tension_kn"], 1996.5 - (500.0 + 0.18 * (15 - 10.05) * 1500) * 0.5)
     close(w["barlow_wall_mm"], 10.0 * 533.4 * 1.5 / (2 * 552.0))
     assert round(w["barlow_wall_mm"], 3) == 7.247
     assert w["f1_negative_n_fail"].startswith("ValueError") and "n_fail" in w["f1_negative_n_fail"]
@@ -207,8 +207,8 @@ def assert_heave_oracle(data):
     close(h["wave"]["amplitude_m"], 10.0 * 1.86 * 0.5 / 2)
     close(h["budget"]["upstroke_m"], 1.0 + 4.65)
     close(h["budget"]["downstroke_m"], 4.65 + 0.7 + 0.3 + 0.5 + 1.0)
-    close(h["budget"]["net_upstroke_m"], 5.65 - 2.5)
-    close(h["stop_margin_m"], 5.0 - 3.15)
+    close(h["budget"]["net_upstroke_m"], 5.65)
+    close(h["stop_margin_m"], 5.0 - 5.65)
     close(h["stretch"]["buoyancy_force_n"], k_w * 0.5)
     close(h["stretch"]["quasi_static_stretch_m"], k_w * 0.5 / 400_000.0)
     close(h["stretch"]["dynamic_load_per_riser_n"], 1.3 * k_w * 0.5 / 4)
@@ -296,15 +296,16 @@ def assert_drift_oracle(data):
     assert rows[0]["f_env_n"] == pytest.approx(force, rel=1e-12)
     a = force / 1.5e8
     r = rows[0]["r_watch_m"]
-    assert r == pytest.approx(0.03 * 1500.0, abs=1e-9)  # 3.00 % on the 0.25 % grid
+    assert r == pytest.approx(0.02 * 1500.0, abs=1e-9)  # 2.00 % on the 0.25 % grid
     t = math.sqrt(2.0 * (r - 5.0) / a)
     for row, t_now in zip(rows, (0.0, 50.0, 100.0)):
         assert row["t_now_s"] == t_now
         assert row["time_to_limit_s"] == pytest.approx(t, rel=1e-12)
         assert row["lead_time_margin_s"] == pytest.approx(t - 60.0 - t_now, rel=1e-12)
     close(rows[0]["point_of_disconnect_m"], 5.0 + 0.5 * a * (t - 60.0) ** 2)
-    assert [row["status"] for row in rows] == ["drift_off", "drift_off", "escalate"]
-    # F15: 115.163 - 60 - 100 < 0 s must escalate, at the 5 m start offset.
+    assert [row["status"] for row in rows] == ["drift_off", "escalate", "escalate"]
+    assert dr["inputs"]["bottom_tension_n"] == 3e6
+    assert rows[1]["lead_time_margin_s"] == pytest.approx(-18.955, abs=0.001)
     assert rows[2]["lead_time_margin_s"] < 0.0
     assert rows[2]["point_of_disconnect_m"] == 5.0
 
@@ -870,3 +871,13 @@ def test_report_f36_and_f42_state_boolean_outcomes_by_input():
     assert "made a 1,501 m string" in _item(text, "<b>F42, fixed (revision Q).</b>")
     changes = (REPORT / "changes.json").read_text(encoding="utf-8")
     assert "True and 1,500 m, a 1,501 m string" in changes
+
+
+def test_wireline_setting_includes_failure_allowance_once():
+    data = builder().calculate()
+    rig = data["inputs"]["rig"]
+    assert rig["tensioner_type"] == "wireline" and rig["n_tension_wires"] == 6
+    mud18 = data["mud_sweep"][4]
+    close(mud18["utilization"], 3742 / (6 * 150 * KIPS_TO_KN))
+    assert mud18["verdict"] == "PASS"
+    assert data["mud_sweep"][5]["verdict"] == "EXCEEDS"

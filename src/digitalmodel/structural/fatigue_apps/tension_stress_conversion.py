@@ -82,8 +82,7 @@ def _location_token(location) -> Optional[str]:
             return None
         if float(location).is_integer():
             return str(int(location))  # pandas reads 1, 2, NaN as 1.0, 2.0, NaN
-    token = str(location).strip()
-    return token or None
+    return _scf_key(str(location)) or None
 
 
 _INTEGER_TEXT = re.compile(r"[+-]?\d+\.0*")
@@ -117,7 +116,7 @@ def match_location(file_name: Union[str, Path], locations: Dict) -> Optional[obj
     The longest matching pattern wins, so FC001_Strut1_top_cycles.csv takes
     Strut1_top over Strut1, and Strut1 never matches FC001_Strut12_cycles.csv.
     """
-    stem = Path(file_name).stem
+    stem = "_".join(_scf_key(part) for part in Path(file_name).stem.split("_"))
     best = None
     for pattern, location in locations.items():
         token = _location_token(pattern)
@@ -125,7 +124,9 @@ def match_location(file_name: Union[str, Path], locations: Dict) -> Optional[obj
             continue
         if best is None or len(token) > len(best[0]):
             best = (token, location)
-    return best[1] if best else None
+    if best is None or best[1] is None:
+        raise ValueError(f"{file_name} matches no SCF location")
+    return best[1]
 
 
 class TensionStressConverter:
@@ -402,7 +403,7 @@ class TensionStressConverter:
             pattern: File pattern to match
             locations: Dictionary mapping file patterns to locations; a
                 pattern matches a whole "_"-separated token of the file stem
-                (see match_location). A file that matches none is logged.
+                (see match_location). An unmatched file raises ValueError.
         
         Returns:
             Summary DataFrame with all results
@@ -410,7 +411,7 @@ class TensionStressConverter:
         Raises:
             TypeError: input_dir is not text or a path, pattern is not
                 text, or locations is not a dict or None.
-            ValueError: pattern is blank.
+            ValueError: pattern is blank or a supplied mapping misses a file.
             FileNotFoundError: input_dir does not exist, or no file in it
                 matches pattern (nothing is written then).
             NotADirectoryError: input_dir is not a directory.
@@ -441,14 +442,9 @@ class TensionStressConverter:
         
         results = []
         
-        for i, file_path in enumerate(files):
-            # Determine location if provided
-            location = None
-            if locations is not None:
-                location = match_location(file_path.name, locations)
-                if location is None:
-                    logger.warning(f"{file_path.name} matches no SCF location; SCF 1.0 is used")
-            
+        matched = [match_location(path.name, locations) if locations is not None else None
+                   for path in files]
+        for i, (file_path, location) in enumerate(zip(files, matched)):
             # Process file
             result = self.process_rainflow_results(file_path, location)
             
@@ -618,8 +614,6 @@ def main():
         # Process single file
         name = Path(args.single_file).name
         location = match_location(name, locations) if locations is not None else None
-        if locations is not None and location is None:
-            logger.warning(f"{name} matches no SCF location; SCF 1.0 is used")
         result = converter.process_rainflow_results(args.single_file, location)
         output_path = Path(args.output_dir) / f"{Path(args.single_file).stem}_stress.csv"
         converter.save_stress_data(result, output_path)

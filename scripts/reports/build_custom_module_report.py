@@ -27,6 +27,9 @@ CHANGES = [{
         "(F1), and the coated and buoyancy legacy chain raised NameError on an "
         "unbound sectionProperties call (F2)."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Check wall geometry, derive missing shear modulus on each evaluation and include strakes with buoyancy.",
 }]
 SOURCES = [
     MODULE, f"{PACKAGE}/MaterialProperties.py", f"{PACKAGE}/PipeCapacity.py",
@@ -194,7 +197,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic 0.200 m by 10.000 mm outer pipe around a 0.100 m by 8.000 mm inner pipe, both steel with E = 200 GPa, ν = 0.3 and ρ = 7800 kg/m³, <code>PipeSizing</code> gives a pipe-in-pipe mass of {y['MassPerUnitLength']:.3f} kg/m, EA = {y['EA'] / 1e6:.2f} MN, EI = {y['EI'] / 1e3:.2f} kN·m² and GJ = {y['GJ'] / 1e3:.2f} kN·m² [H, S]. The coated legacy chain gives {L['mass_kg_m']:.3f} kg/m in air with contents and a submerged weight of {L['weight_N_m']:.2f} N/m for a 10.000 in by 9.000 in steel pipe with a 1.000 in coating [H, S]. All values agree with the closed forms in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found two defects, now fixed. A pipe-in-pipe system raised KeyError because <code>system_properties</code> updated an equivalent-pipe record that did not exist (F1). The coated and buoyancy legacy chain raised NameError on an unbound <code>sectionProperties</code> call (F2). Neither path could have returned a value before this revision. Four further findings are recorded in section 8 without a change in method. The class computes section and stiffness properties only; no pressure, collapse or code check is made here.</p>
+<p>The code review found two defects, now fixed. A pipe-in-pipe system raised KeyError because <code>system_properties</code> updated an equivalent-pipe record that did not exist (F1). The coated and buoyancy legacy chain raised NameError on an unbound <code>sectionProperties</code> call (F2). Neither path could have returned a value before this revision. Revision B corrects F3 to F5. F6 remains open. The class computes section and stiffness properties only; no pressure, collapse or code check is made here.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -234,14 +237,14 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul>
 <li><b>F1, fixed.</b> <code>system_properties</code> with an inner pipe updated <code>cfg['equivalent_pipe']['section_properties']['pipe']</code>, which was never created, so every pipe-in-pipe call raised KeyError. The record is now created before the sums are written [S, T].</li>
 <li><b>F2, fixed.</b> <code>insulationSectionProperties</code> and <code>buoyancySectionProperties</code> called a bare <code>sectionProperties</code>, not the method, so <code>pipeProperties</code> raised NameError for every input. Both now call <code>self.sectionProperties</code> [S, T].</li>
-<li><b>F3, open.</b> Nothing checks the geometry. An ID at or above the OD, a negative wall or two missing dimensions give negative areas or a TypeError, not a ValueError. Callers in <code>common/</code> pass configured records, so the change is left for a decision with those callers.</li>
-<li><b>F4, open.</b> <code>get_fea_properties</code> writes a derived G into the shared material record and uses a bare <code>except</code> to detect its absence; a material record with a misspelt key silently takes the derived value [S].</li>
-<li><b>F5, open.</b> In the legacy chain the buoyancy branch ignores strakes, and the strakes branch ignores buoyancy. A pipe with both is not represented [S].</li>
+<li><b>F3, fixed in B.</b> Supply two dimensions. Three must agree. Clear the derived dimension before changing the other two. The bore may be zero for a solid section [S].</li>
+<li><b>F4, fixed in B.</b> A missing or null G is derived from the current E and Poisson ratio at each evaluation [S].</li>
+<li><b>F5, fixed in B.</b> The legacy calculation adds supplied strake mass and submerged weight with or without buoyancy [S].</li>
 <li><b>F6, open.</b> <code>buoyancyFactorAndDiameter</code> is an empty stub that returns None [S].</li>
 <li>NOT_EVALUATED: composite action between the walls of a pipe-in-pipe, annulus contents and centralisers, the mass of contents in the new-style records, and every pressure, collapse and code check (in <code>PipeCapacity.py</code>, outside this report).</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F3 should be closed with a ValueError on impossible geometry once the two <code>common/</code> callers are checked. The duplicated pipe-section code in <code>structural/pipe_capacity/custom/PipeSizing.py</code> should be compared with this file, and one copy should be retired. Follow-up reports are recommended for <code>MaterialProperties.py</code> and <code>PipeCapacity.py</code>.</p>
+<p>The duplicated pipe-section code in <code>structural/pipe_capacity/custom/PipeSizing.py</code> should be compared with this file, and one copy should be retired. Follow-up reports are recommended for <code>MaterialProperties.py</code> and <code>PipeCapacity.py</code>.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -260,8 +263,8 @@ README = """# Asset integrity custom pipe-sizing module report
 
 The [module report](index.html) reviews the core of `src/digitalmodel/asset_integrity/custom`,
 the `PipeSizing` class. It works a synthetic single pipe, a pipe-in-pipe and a
-coated legacy pipe by hand and sweeps wall thickness. It records two fixed
-defects (pipe-in-pipe KeyError; legacy chain NameError) and four open findings.
+coated legacy pipe by hand and sweeps wall thickness. Revision B checks the section dimensions, recalculates derived G and includes
+strakes on buoyant sections. The buoyancy-factor stub remains open.
 It computes section, mass and stiffness properties only, not code capacity.
 
 Rebuild from the repository root:

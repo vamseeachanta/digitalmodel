@@ -28,6 +28,9 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-26",
     "change": "Widen production inputs before arithmetic and retain the rate at the economic limit.",
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "Distinguish interpolated quantiles from scenario exceedances and document fluid defaults and constant production.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     "src/digitalmodel/marine_ops/arps.py",
@@ -231,7 +234,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s2">2. Context and scope</h2>
 <p><code>src/digitalmodel/field_development</code> has 43 Python files: layout schematics, concept selection and screening, CAPEX and OPEX estimators, an economics facade over worldenergydata, benchmarks, onshore and offshore layout models, rig and supply screens, and the production profile [S]. The package is too large for one report. This report covers the production-profile core that the economics and schedule modules consume: every top-level public name in <code>production_profile.py</code>, <code>production_schedule.py</code> and <code>water_production.py</code>, and the shared Arps kernel <code>marine_ops/arps.py</code> they call.</p>
 <h2 id="s3">3. Input basis</h2>
-<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They describe no field, and the module supplies no default decline, GOR or watercut: every value is a caller input [S].</p>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. Decline is supplied by the caller. Omitting watercut knots gives dry oil. Solution GOR defaults to zero and associated GOR defaults to solution GOR [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
 <tr><td>Ramp duration R</td><td>{w['ramp_days']:.0f}</td><td>d</td><td>[H]</td></tr>
 <tr><td>Plateau duration P</td><td>{w['plateau_days']:.0f}</td><td>d</td><td>[H]</td></tr>
@@ -247,7 +250,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>A well rate rises linearly from zero to qi over R, holds qi for P and then follows the Arps decline, which the module writes as q = qi exp(−x) with x = ln(1 + b D t) / b, and x = D t at b = 0 [S, R1]. Cumulative volume is the analytic integral of each segment: the ramp triangle qi R / 2, the plateau rectangle qi P and the tail integral cut where the rate reaches the economic limit [S, R2]. A field total is the sum of wells, each offset by its start day [S]. Water volume integrates f / (1 − f) against cumulative oil, with f piecewise linear in cumulative oil between the caller's knots; associated and solution gas are oil volume times the caller's GOR; gas-cap production is a separate Arps decline [S]. Reserves categories are the 0.1, 0.5 and 0.9 linear quantiles of the remaining volume over equally likely EUR samples, which the module records as the PRMS exceedance P90, P50 and P10 [S, R3].</p>
+<p>A well rate rises linearly from zero to qi over R, holds qi for P and then follows the Arps decline, which the module writes as q = qi exp(−x) with x = ln(1 + b D t) / b, and x = D t at b = 0 [S, R1]. Cumulative volume is the analytic integral of each segment: the ramp triangle qi R / 2, the plateau rectangle qi P and the tail integral cut where the rate reaches the economic limit [S, R2]. A field total is the sum of wells, each offset by its start day [S]. Water volume integrates f / (1 − f) against cumulative oil, with f piecewise linear in cumulative oil between the caller's knots; associated and solution gas are oil volume times the caller's GOR; gas-cap production is a separate Arps decline [S]. Reserves categories are the 0.1, 0.5 and 0.9 linear quantiles of the remaining volume over equally likely EUR samples. These interpolated estimates do not guarantee discrete exceedance probabilities [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Top-level public names of the three core modules.</p>
 <h2 id="s5">5. Worked example</h2>
@@ -256,7 +259,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <p>Tail, b = 0.5: qi^0.5 = 141.421 and q^0.5 = 38.730 at 1500 bbl/d. Np = 141.421 / (0.5 × 0.0012) × (141.421 − 38.730) = 235 702.3 × 102.692 = {tail_hand:,.0f} bbl. EUR = {mm(wk['eur_bbl'])} MMbbl [H].</p>
 <p>Time to the limit: t = ((qi / q)^b − 1) / (b D) = ((20000 / 1500)^0.5 − 1) / 0.0006 = (3.651 − 1) / 0.0006 = {wk['days_to_limit_after_plateau']:.1f} d after the plateau [H]. Rate at day 1000, 545 d into decline: 20000 / (1 + 0.0006 × 545)^2 = 20000 / 1.761 = {wk['rate_day_1000']:.2f} bbl/d [H].</p>
 <p>Water, with f = f0 + s N: the integral of f / (1 − f) dN is [−ln(1 − f) − f] / s between the two cumulative volumes. Gas cap: Gp = q / D × (1 − exp(−D (t − t0))) for b = 0 [H].</p>
-<p>Reserves: the five b-sweep EURs are used as five equally likely realisations, which is a synthetic illustration only. Remaining volume is EUR minus the {mm(res['produced_bbl'])} MMbbl produced by day 1825. With five sorted samples, the 0.1, 0.5 and 0.9 linear quantiles sit at positions 0.4, 2 and 3.6. 1P = {mm(res['one_p_bbl'])}, 2P = {mm(res['two_p_bbl'])} and 3P = {mm(res['three_p_bbl'])} MMbbl [H, S].</p>
+<p>Reserves: the five b-sweep EURs are used as five equally likely realisations, which is a synthetic illustration only. Remaining volume is EUR minus the {mm(res['produced_bbl'])} MMbbl produced by day 1825. With five sorted samples, the 0.1, 0.5 and 0.9 linear quantiles sit at positions 0.4, 2 and 3.6. 1P = {mm(res['one_p_bbl'])}, 2P = {mm(res['two_p_bbl'])} and 3P = {mm(res['three_p_bbl'])} MMbbl [H, S]. Only 4 of 5 scenarios (80%) reach the interpolated 1P value. A 90% threshold requires all five, giving {mm(min(row['eur_bbl'] for row in data['b_sweep']) - res['produced_bbl'])} MMbbl.</p>
 <p>Type curve: analogs (1, 2, 4, 3) and (10, 5, 2) share three periods. Their shapes are (0.25, 0.5, 1) and (1, 0.5, 0.2), the mean is (0.625, 0.5, 0.6) and the result scaled to a 100 bbl/d peak is ({', '.join(f'{v:.0f}' for v in data['type_curve']['rates'])}) [H, S].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/reporting/test_field_development_module_report.py</code> writes the Arps rate form, the segment areas, the watercut integral and the quantile positions out independently. It checks the worked well, every field period, the b sweep, the reserves and the type curve against the API replay and against the committed <a href="results.json">results.json</a>. A perturbed value must fail the oracle, the report must rebuild byte for byte and the manifest digests must match. <code>tests/field_development/test_production_profile.py</code> and <code>tests/field_development/test_production_schedule.py</code> cover input refusals and segment edges [T]. The comparator is a closed-form hand calculation of the same model. No field history or reservoir simulation is compared.</p>
@@ -271,8 +274,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul>
 <li><b>F1, open.</b> Rates are scalar per well with no facility cap, interference or pressure support; a field total is a plain sum [S]. Plateau length and decline are caller inputs, not derived from reservoir properties.</li>
 <li><b>F2, open.</b> The watercut curve is neither clamped nor extrapolated. A cumulative oil outside the knots is refused, so the caller must extend the last knot past the forecast horizon [S].</li>
-<li><b>F3, open.</b> <code>classify_reserves</code> returns quantiles of caller samples. Commercial eligibility, the dependence between field scenarios and the PRMS clause it cites (§2.2.1.2) were not checked against the PRMS text in this run. The result is a screening split, not a reserves booking [S].</li>
-<li><b>F4, open.</b> Without an end day, <code>optimize_plateau</code> refuses the whole search when any one candidate has an unbounded EUR (zero decline, or a harmonic tail with no economic limit), instead of ranking the bounded candidates. The refusal is fail-closed; the caller must supply an end day or an economic limit [S].</li>
+<li><b>F3, open.</b> <code>classify_reserves</code> returns quantiles of caller samples. Commercial eligibility, the dependence between field scenarios and the PRMS classification criteria [R3] were not checked against the PRMS text in this run. The result is a screening split, not a reserves booking [S].</li>
+<li><b>F4, open.</b> Without an end day, <code>optimize_plateau</code> refuses the whole search when any one candidate has an unbounded EUR (zero decline, or a harmonic tail with no economic limit), instead of ranking the bounded candidates. A declining harmonic tail can be bounded by a positive economic limit. With zero decline, positive constant production requires a finite end day. At 20,000 bbl/d the 1,500 bbl/d cutoff is never reached. Day 1,825 gives 20,000 × (1,825 − 45) = 35.600 MMbbl [S, H].</li>
 <li><b>F5, open.</b> <code>generate_type_curve</code> gives each analog equal weight and uses only the periods that every analog has. A short analog truncates the curve [S].</li>
 <li>NOT_EVALUATED: rate-transient or material-balance forecasting, gas-well deliverability, injection, facility constraints, and reserves booking.</li>
 </ul>
@@ -284,7 +287,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li>[H] Synthetic inputs and the arithmetic in section 5.</li>
 <li>[R1] J. J. Arps, Analysis of Decline Curves, Trans. AIME 160 (1945), <code>https://doi.org/10.2118/945228-G</code>; rate and cumulative forms as cited in <code>marine_ops/arps.py</code>.</li>
 <li>[R2] OpenStax Calculus Volume 1, sections 5.2 and 6.8, as cited in <code>production_profile.py</code>.</li>
-<li>[R3] SPE/WPC/AAPG/SPEE/SEG/SPWLA/EAGE Petroleum Resources Management System, §2.2.1.2 as cited in <code>production_profile.py</code>; not re-checked (F3).</li>
+<li>[R3] SPE/WPC/AAPG/SPEE/SEG/SPWLA/EAGE Petroleum Resources Management System, §2.2.1.2 is outside this screening calculation (F3).</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>
 </ul>

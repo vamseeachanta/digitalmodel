@@ -14,7 +14,7 @@ Formula blocks, one function each:
 * ``wave_heave``: heave range = H * height multiplier * RAO; amplitude = range/2.
 * ``scale_wave_stroke``: stroke * target RAO / reference RAO / height divisor.
 * ``stroke_budget``: upstroke = tide + wave; downstroke = wave + offset +
-  current + surge + tide; net upstroke = upstroke - non-wave downstroke.
+  current + surge + tide; no downward allowance is guaranteed at peak upstroke.
 * ``stop_margin``: up stop - net upstroke; negative means travel past the stop.
 * ``buoyancy_stretch``: F = K_w*z; stretch = F/(n*k); a dynamic factor scales
   the stretch and the load per riser, D*F/n.
@@ -198,7 +198,7 @@ class StrokeBudgetInput:
 
 @dataclass(frozen=True)
 class StrokeBudgetResult:
-    """Excursion magnitudes and the signed net upstroke, in m."""
+    """Directional extremes in m. With no simultaneous offsets, net equals upstroke."""
 
     upstroke_m: float
     downstroke_m: float
@@ -207,7 +207,7 @@ class StrokeBudgetResult:
 
 
 def stroke_budget(data: StrokeBudgetInput) -> StrokeBudgetResult:
-    """Sum allowances by direction; net upstroke subtracts the non-wave downstroke."""
+    """Sum each direction independently. High and low tide cannot coincide."""
     v = {f.name: _check(getattr(data, f.name), f.name) for f in fields(data)}
     up = v["tide_upstroke_m"] + v["wave_upstroke_m"]
     static_down = (v["offset_downstroke_m"] + v["current_downstroke_m"]
@@ -215,7 +215,7 @@ def stroke_budget(data: StrokeBudgetInput) -> StrokeBudgetResult:
     down = v["wave_downstroke_m"] + static_down
     return StrokeBudgetResult(
         _check(up, "upstroke_m"), _check(down, "downstroke_m"),
-        _check(up + down, "total_stroke_m"), up - static_down,
+        _check(up + down, "total_stroke_m"), up,
     )
 
 

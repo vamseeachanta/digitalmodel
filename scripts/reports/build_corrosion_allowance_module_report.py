@@ -24,6 +24,9 @@ CHANGES = [{
         "row holds no minimum, and divided by zero at zero life; a ratio with a "
         "missing term or a zero denominator is now None."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Compare the riser allowance with the allowance limit and report the remaining wall separately.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -212,7 +215,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
-<p>Reference case, L = 25 yr. NORSOK thin: (25 - 5) x 0.4 = 8.000 mm, above the 5.000 mm minimum. NORSOK thick: (25 - 10) x 0.4 = 6.000 mm. DNV-OS-J101: 0.3 x 25 = 7.500 mm and 0.5 x 25 = 12.500 mm. Chain: 0.4 x 25 = 10.000 mm splash, 0.1 x 25 = 2.500 mm submerged. Riser: 3.000 mm minimum, wall left 12.7 - 3.0 = 9.700 mm, below the NORSOK 10.000 mm maximum. Spread 12.5 / 3.0 = 4.167; thin over thick 8 / 6 = 1.333; J101 high over low 0.5 / 0.3 = 1.667 [H].</p>
+<p>Reference case, L = 25 yr. NORSOK thin: (25 - 5) x 0.4 = 8.000 mm, above the 5.000 mm minimum. NORSOK thick: (25 - 10) x 0.4 = 6.000 mm. DNV-OS-J101: 0.3 x 25 = 7.500 mm and 0.5 x 25 = 12.500 mm. Chain: 0.4 x 25 = 10.000 mm splash, 0.1 x 25 = 2.500 mm submerged. Riser: the 3.000 mm allowance is below the NORSOK 10.000 mm maximum. Remaining wall is 12.700 − 3.000 = 9.700 mm. Spread 12.5 / 3.0 = 4.167; thin over thick 8 / 6 = 1.333; J101 high over low 0.5 / 0.3 = 1.667 [H].</p>
 <p>ASME B31.4: t = 10 x 323.9 / (2 x 0.72 x 1.0 x 448) = 3239 / 645.12 = {w['b314_pressure_wall_mm']:.3f} mm; with a 3.000 mm allowance t<sub>n</sub> = {w['b314_nominal_wall_mm']:.3f} mm [H].</p>
 <p>API 570: r = (12.7 - 11.5) / 6 = {w['api570_rate_mm_per_yr']:.3f} mm/yr; remaining life (11.5 - 8.0) / 0.2 = {w['api570_remaining_life_yr']:.3f} yr; interval min(8.75, 10) = {w['api570_interval_yr']:.3f} yr. API 579 FCA to the next inspection 0.2 x 8.75 = {w['api579_fca_mm']:.3f} mm [H].</p>
 <table><thead><tr><th>Zone</th><th>Service</th><th>Code</th><th>Rule</th><th>Rate [mm/yr]</th><th>Allowance [mm]</th><th>Wall left [mm]</th><th>Clause status</th></tr></thead><tbody>{worked_rows}</tbody></table>

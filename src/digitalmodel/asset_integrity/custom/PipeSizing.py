@@ -13,24 +13,28 @@ class PipeSizing():
         if self.cfg['Outer_Pipe'] != None:
             self.pipe_properties(pipe_flag = 'Outer_Pipe')
 
-        if self.cfg['Inner_Pipe'] != None:
+        if self.cfg.get('Inner_Pipe') is not None:
             self.pipe_properties(pipe_flag = 'Inner_Pipe')
 
         self.system_properties()
 
 
     def pipe_properties(self, pipe_flag):
-        if self.cfg[pipe_flag]['Geometry']['Nominal_ID'] == None:
-            self.cfg[pipe_flag]['Geometry']['Nominal_ID'] = self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                                              - 2*self.cfg[pipe_flag]['Geometry']['Design_WT']
-
-        if self.cfg[pipe_flag]['Geometry']['Nominal_OD'] == None:
-            self.cfg[pipe_flag]['Geometry']['Nominal_OD'] = self.cfg[pipe_flag]['Geometry']['Nominal_ID'] \
-                                              + 2*self.cfg[pipe_flag]['Geometry']['Design_WT']
-
-        if self.cfg[pipe_flag]['Geometry']['Design_WT'] == None:
-            self.cfg[pipe_flag]['Geometry']['Design_WT'] = (self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                                              - self.cfg[pipe_flag]['Geometry']['Nominal_ID'])/2
+        geometry = self.cfg[pipe_flag]['Geometry']
+        od, bore, wall = (geometry.get(k) for k in ('Nominal_OD', 'Nominal_ID', 'Design_WT'))
+        if (od, bore, wall).count(None) > 1:
+            raise ValueError("Two pipe dimensions are required")
+        if bore is None:
+            bore = od - 2 * wall
+        elif od is None:
+            od = bore + 2 * wall
+        elif wall is None:
+            wall = (od - bore) / 2
+        elif not math.isclose(od, bore + 2 * wall):
+            raise ValueError("inconsistent Nominal_OD, Nominal_ID and Design_WT")
+        if not 0 <= bore < od or wall <= 0:
+            raise ValueError("Require 0 <= Nominal_ID < Nominal_OD and positive Design_WT")
+        geometry.update(Nominal_OD=od, Nominal_ID=bore, Design_WT=wall)
 
         self.pipe_section_properties(pipe_flag)
         self.get_fea_properties(pipe_flag)
@@ -62,14 +66,14 @@ class PipeSizing():
     def get_fea_properties(self, pipe_flag):
         material = self.cfg[pipe_flag]['Material']['Material']
         material_grade = self.cfg[pipe_flag]['Material']['Material_Grade']
-        try:
-            self.cfg['Material'][material]['G']
-        except:
-            self.cfg['Material'][material]['G'] = self.cfg['Material'][material]['E']/(2*(1+self.cfg['Material'][material]['Poissionsratio']))
+        props = self.cfg['Material'][material]
+        shear_modulus = props.get('G')
+        if shear_modulus is None:
+            shear_modulus = props['E'] / (2 * (1 + props['Poissionsratio']))
         MassPerUnitLength = self.cfg[pipe_flag]['section_properties']['pipe']['A']*self.cfg['Material'][material]['Rho']
         EI = self.cfg[pipe_flag]['section_properties']['pipe']['I']*self.cfg['Material'][material]['E']
         EA = self.cfg[pipe_flag]['section_properties']['pipe']['A']*self.cfg['Material'][material]['E']
-        GJ = self.cfg[pipe_flag]['section_properties']['pipe']['J'] * self.cfg['Material'][material]['G']
+        GJ = self.cfg[pipe_flag]['section_properties']['pipe']['J'] * shear_modulus
 
         self.cfg[pipe_flag]['section_properties']['pipe'].update({"MassPerUnitLength": MassPerUnitLength,
                                                     "EI": EI, "EA": EA, "GJ": GJ, "E": self.cfg['Material'][material]['E'],
@@ -78,7 +82,7 @@ class PipeSizing():
                                                     "PoissonRatio": self.cfg['Material'][material]['Poissionsratio']})
 
     def system_properties(self):
-        if self.cfg['Inner_Pipe'] != None:
+        if self.cfg.get('Inner_Pipe') is not None:
             MassPerUnitLength = self.cfg['Outer_Pipe']['section_properties']['pipe']['MassPerUnitLength'] + \
                                 self.cfg['Inner_Pipe']['section_properties']['pipe']['MassPerUnitLength']
             EI = self.cfg['Outer_Pipe']['section_properties']['pipe']['EI'] + \
@@ -152,40 +156,23 @@ class PipeSizing():
         return data
 
     def equivalentPipe(self, cfg, FluidDensity, Buoyancy = False):
-        if (cfg['geometry']['Strakes']['BaseThickness'] == None and Buoyancy == False):
-            massPerUnitLength = cfg['SteelSection']['A']*cfg['Material']['Steel']['Rho']*(0.0254**2) \
-                            + cfg['InsulationSection']['A']*cfg['Material']['ExternalCoating']['Rho']*(0.0254**2) \
-                            + cfg['SteelSection']['Ai']*FluidDensity*(0.0254**2)
-
-            weightPerUnitLength = (cfg['SteelSection']['A']*cfg['Material']['Steel']['Rho']*(0.0254**2)  \
-                            + cfg['InsulationSection']['A']*cfg['Material']['ExternalCoating']['Rho']*(0.0254**2) \
-                            + cfg['SteelSection']['Ai']*FluidDensity*(0.0254**2)     \
-                            - cfg['InsulationSection']['Ao']*cfg['Material']['SeaWater']['Rho']*(0.0254**2) \
-                            )*cfg['default']['Constants']['g']
-        elif(cfg['geometry']['Strakes']['BaseThickness'] != None and Buoyancy == False):
-            massPerUnitLength = cfg['SteelSection']['A']*cfg['Material']['Steel']['Rho']*(0.0254**2) \
-                            + cfg['InsulationSection']['A']*cfg['Material']['ExternalCoating']['Rho']*(0.0254**2) \
-                            + cfg['Material']['Strakes']['MassPerUnitLength']                           \
-                            + cfg['SteelSection']['Ai']*FluidDensity*(0.0254**2)
-
-            weightPerUnitLength = (cfg['SteelSection']['A']*cfg['Material']['Steel']['Rho']*(0.0254**2)  \
-                            + cfg['InsulationSection']['A']*cfg['Material']['ExternalCoating']['Rho']*(0.0254**2) \
-                            + cfg['SteelSection']['Ai']*FluidDensity*(0.0254**2)     \
-                            - cfg['InsulationSection']['Ao']*cfg['Material']['SeaWater']['Rho']*(0.0254**2) \
-                            )*cfg['default']['Constants']['g']                                  \
-                            + cfg['Material']['Strakes']['WeightPerUnitLength']
-        elif(Buoyancy == True):
-            massPerUnitLength = cfg['SteelSection']['A']*cfg['Material']['Steel']['Rho']*(0.0254**2) \
-                            + cfg['InsulationSection']['A']*cfg['Material']['ExternalCoating']['Rho']*(0.0254**2) \
-                            + cfg['BuoyancySection']['A']*cfg['Material']['Buoyancy']['Rho']*(0.0254**2) \
-                            + cfg['SteelSection']['Ai']*FluidDensity*(0.0254**2)
-
-            weightPerUnitLength = (cfg['SteelSection']['A']*cfg['Material']['Steel']['Rho']*(0.0254**2)  \
-                            + cfg['InsulationSection']['A']*cfg['Material']['ExternalCoating']['Rho']*(0.0254**2) \
-                            + cfg['BuoyancySection']['A']*cfg['Material']['Buoyancy']['Rho']*(0.0254**2) \
-                            + cfg['SteelSection']['Ai']*FluidDensity*(0.0254**2)     \
-                            - cfg['BuoyancySection']['Ao']*cfg['Material']['SeaWater']['Rho']*(0.0254**2) \
-                            )*cfg['default']['Constants']['g']                                  \
+        area_scale = 0.0254 ** 2
+        material = cfg['Material']
+        outer = cfg['InsulationSection']
+        massPerUnitLength = (
+            cfg['SteelSection']['A'] * material['Steel']['Rho'] * area_scale
+            + outer['A'] * material['ExternalCoating']['Rho'] * area_scale
+            + cfg['SteelSection']['Ai'] * FluidDensity * area_scale
+        )
+        if Buoyancy:
+            outer = cfg['BuoyancySection']
+            massPerUnitLength += area_scale * outer['A'] * material['Buoyancy']['Rho']
+        displaced = outer['Ao'] * material['SeaWater']['Rho'] * area_scale
+        weightPerUnitLength = (massPerUnitLength - displaced) * cfg['default']['Constants']['g']
+        if (cfg['geometry'].get('Strakes') or {}).get('BaseThickness') is not None:
+            # Strake weight is already submerged and supplied in force per length.
+            massPerUnitLength += material['Strakes']['MassPerUnitLength']
+            weightPerUnitLength += material['Strakes']['WeightPerUnitLength']
 
         cfg['equivalentPipe'] = {"weightPerUnitLength": weightPerUnitLength, 'massPerUnitLength': massPerUnitLength}
 

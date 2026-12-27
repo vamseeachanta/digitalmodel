@@ -209,7 +209,7 @@ class RainflowCounter:
         half_cycles = sum(1 for c in self.cycles if c.count == 0.5)
         
         return {
-            'total_cycles': len(self.cycles),
+            'total_cycles': sum(c.count for c in self.cycles),
             'full_cycles': full_cycles,
             'half_cycles': half_cycles,
             'max_range': max(ranges),

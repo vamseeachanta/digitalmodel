@@ -109,7 +109,7 @@ def test_page_records_f2_as_corrected_not_open():
     assert "No finding is open." in page
     assert "F2 should be closed" not in page
     history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert [row["revision"] for row in history] == ["A", "B", "C", "D"]
+    assert [row["revision"] for row in history] == ["A", "B", "C", "D", "E"]
 
 
 def test_docs_index_row_records_f2_as_fixed():
@@ -139,4 +139,10 @@ def test_f3_is_corrected_and_f2_links_its_issue():
     assert "F3 (corrected, #6750)" in html and "F3 (open" not in html
     assert '<a href="https://github.com/vamseeachanta/digitalmodel/issues/6749">F2 (corrected, #6749)</a>' in html
     revisions = [c["revision"] for c in json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))]
-    assert revisions == ["A", "B", "C", "D"]
+    assert revisions == ["A", "B", "C", "D", "E"]
+
+
+def test_weighted_wave_choice_and_clipping_are_disclosed():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "0.7 × Δdirection / 180° + 0.3 × |ΔTp| / 10 s" in page
+    assert "clipped to [0, 10]" in page and "neither factor is clipped" in page

@@ -1,11 +1,11 @@
 """Drilling-riser DP drift-off screen (twin C #1375, epic #1372).
 
-A CONSERVATIVE quasi-static screen of the vessel's drift-off after thruster /
+A quasi-static screen of the vessel's drift-off after thruster /
 station-keeping loss: the net environmental force drives the vessel off station
 until it reaches the flex-joint-limited watch circle. Reports the **time-to-limit**
 and the **point-of-disconnect** (the EDS — emergency-disconnect-sequence — window).
 
-Design (per the #1375 T2 review — conservative in the failure regime):
+Design (per the #1375 T2 review):
   * ONE :class:`EnvironmentalConditions` drives BOTH the watch-circle limit
     (``watch_circle_limit`` scans :func:`compute_operating_envelope`) AND the
     environmental force (reusing the public Newman/flat-plate/wind model in
@@ -60,9 +60,9 @@ from digitalmodel.common import validate as _v
 CONFIG_PATH = Path(__file__).with_name("drift_off_config.yml")
 
 SCREENING_DISCLAIMER = (
-    "Quasi-static drift-off screen: a constant-acceleration LOWER BOUND on "
-    "time-to-limit (ignores hull drag/damping, riser lateral restoring and the "
-    "thruster ramp-down — all conservative). NOT a time-domain dynamic result; "
+    "Quasi-static drift-off screen at constant acceleration. A conservative "
+    "watch-circle assessment requires bottom tension. Constant tension can "
+    "overstate the time available. NOT a time-domain dynamic result. "
     "added mass, recoil and coupled vessel-riser dynamics are the deferred "
     "solver tier (a licensed OrcaFlex run)."
 )
@@ -236,7 +236,7 @@ def drift_off_screen(
     bottom_tension_n: Optional[float] = None,
     constant_tension: bool = False,
 ) -> DriftOffResult:
-    """Conservative quasi-static drift-off screen. See the module docstring.
+    """Quasi-static drift-off screen. See the module docstring.
 
     ``bottom_tension_n`` (#4860) is the lower flex-joint effective tension [N];
     with it ``tension_n`` is the top tension and the watch circle uses tension
@@ -274,6 +274,8 @@ def drift_off_screen(
     provenance = {
         "tier": "quasi_static_screening",
         "dynamic": False,
+        "constant_tension": constant_tension,
+        "bottom_tension_n": bottom_tension_n,
         "m_eff_band_kg": [m_eff_low, m_eff_high],
         "m_eff_used_kg": m_eff_low,
         "thrust_efficiency": eta,

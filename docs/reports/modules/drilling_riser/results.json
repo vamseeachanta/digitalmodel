@@ -332,6 +332,7 @@
       "thrust_efficiency": 0.0
     },
     "inputs": {
+      "bottom_tension_n": 3000000.0,
       "current_mps": 0.3,
       "flexjoint_max_deg": 4.0,
       "flexjoint_mean_deg": 2.0,
@@ -362,12 +363,12 @@
         },
         "f_env_n": 904798.125,
         "governing_limit": "flexjoint_angle",
-        "lead_time_margin_s": 55.163479251836094,
-        "point_of_disconnect_m": 14.177697461784918,
-        "r_watch_m": 45.0,
+        "lead_time_margin_s": 31.0447244263365,
+        "point_of_disconnect_m": 7.90673911916362,
+        "r_watch_m": 30.0,
         "status": "drift_off",
         "t_now_s": 0.0,
-        "time_to_limit_s": 115.1634792518361
+        "time_to_limit_s": 91.0447244263365
       },
       {
         "components_kn": {
@@ -377,27 +378,27 @@
         },
         "f_env_n": 904798.125,
         "governing_limit": "flexjoint_angle",
-        "lead_time_margin_s": 5.163479251836094,
-        "point_of_disconnect_m": 14.177697461784918,
-        "r_watch_m": 45.0,
-        "status": "drift_off",
-        "t_now_s": 50.0,
-        "time_to_limit_s": 115.1634792518361
-      },
-      {
-        "components_kn": {
-          "current_kn": 127.305,
-          "wave_drift_kn": 226.243125,
-          "wind_kn": 551.25
-        },
-        "f_env_n": 904798.125,
-        "governing_limit": "flexjoint_angle",
-        "lead_time_margin_s": -44.836520748163906,
+        "lead_time_margin_s": -18.9552755736635,
         "point_of_disconnect_m": 5.0,
-        "r_watch_m": 45.0,
+        "r_watch_m": 30.0,
+        "status": "escalate",
+        "t_now_s": 50.0,
+        "time_to_limit_s": 91.0447244263365
+      },
+      {
+        "components_kn": {
+          "current_kn": 127.305,
+          "wave_drift_kn": 226.243125,
+          "wind_kn": 551.25
+        },
+        "f_env_n": 904798.125,
+        "governing_limit": "flexjoint_angle",
+        "lead_time_margin_s": -68.9552755736635,
+        "point_of_disconnect_m": 5.0,
+        "r_watch_m": 30.0,
         "status": "escalate",
         "t_now_s": 100.0,
-        "time_to_limit_s": 115.1634792518361
+        "time_to_limit_s": 91.0447244263365
       }
     ],
     "vessel": {
@@ -411,7 +412,7 @@
   "heave": {
     "budget": {
       "downstroke_m": 7.15,
-      "net_upstroke_m": 3.1500000000000004,
+      "net_upstroke_m": 5.65,
       "total_stroke_m": 12.8,
       "upstroke_m": 5.65
     },
@@ -421,7 +422,7 @@
       "total_riser_stiffness_n_m": 400000.0,
       "waterplane_to_riser_ratio": 8.040000000000001
     },
-    "stop_margin_m": 1.8499999999999996,
+    "stop_margin_m": -0.6500000000000004,
     "stretch": {
       "buoyancy_force_n": 1608000.0000000002,
       "dynamic_load_per_riser_n": 522600.0000000001,
@@ -591,12 +592,12 @@
       "riser_stiffness_n_m": 100000.0
     },
     "rig": {
-      "n_tension_wires": null,
-      "n_tensioners": 6,
+      "n_tension_wires": 6,
+      "n_tensioners": null,
       "rig_ref": "synthetic",
       "tensioner_capacity_basis": "per_unit",
       "tensioner_capacity_kips": 150.0,
-      "tensioner_type": "direct-acting"
+      "tensioner_type": "wireline"
     },
     "section": {
       "inner_diameter": 0.45,
@@ -866,57 +867,57 @@
   },
   "mud_sweep": [
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 10.05,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 880.0,
       "t_srmin_kn": 660.0,
-      "utilization": 0.2637759223539603,
+      "utilization": 0.21981326862830025,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 12.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 1581.9999999999993,
       "t_srmin_kn": 1186.4999999999995,
-      "utilization": 0.47419716950450574,
+      "utilization": 0.3951643079204214,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 14.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 2301.999999999999,
       "t_srmin_kn": 1726.4999999999995,
-      "utilization": 0.690013833248655,
+      "utilization": 0.5750115277072124,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 16.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 3021.999999999999,
       "t_srmin_kn": 2266.4999999999995,
-      "utilization": 0.9058304969928044,
+      "utilization": 0.7548587474940036,
       "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 18.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 3741.999999999999,
       "t_srmin_kn": 2806.4999999999995,
-      "utilization": 1.1216471607369538,
-      "verdict": "EXCEEDS"
+      "utilization": 0.9347059672807947,
+      "verdict": "PASS"
     },
     {
-      "capacity_kn": 3336.165,
+      "capacity_kn": 4003.398,
       "mud_density_kn_m3": 20.0,
       "system_factor": 1.3333333333333333,
       "t_min_kn": 4461.999999999999,
       "t_srmin_kn": 3346.4999999999995,
-      "utilization": 1.337463824481103,
+      "utilization": 1.1145531870675858,
       "verdict": "EXCEEDS"
     }
   ],
@@ -1135,8 +1136,8 @@
   },
   "worked": {
     "barlow_wall_mm": 7.247282608695652,
-    "capacity_kn": 3336.165,
-    "effective_tension_kn": 2411.999999999999,
+    "capacity_kn": 4003.398,
+    "effective_tension_kn": 1078.2499999999998,
     "f1_negative_demand": "ValueError: min_top_tension_kn must be finite and nonnegative, got -5.0",
     "f1_negative_n_fail": "ValueError: n_fail must be >= 0, got -1",
     "f2_fractional_n_fail": "ValueError: n_fail must be a whole number, got 1.5",
@@ -1147,7 +1148,7 @@
     "system_factor": 1.3333333333333333,
     "t_min_kn": 2661.999999999999,
     "t_srmin_kn": 1996.4999999999995,
-    "utilization": 0.7979221651207297,
+    "utilization": 0.6649351376006081,
     "verdict": "PASS"
   }
 }
