@@ -140,9 +140,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "640ed9f0fbb5ddfb24c81fa338e5bb0dcc12e345cd71a2b72d4a8a3ce7b31ac9"
+    "sha256": "31757f585ea026421791076290f7c390c9f296b6b549dc70e3d9025ae8e8e743"
   },
-  "commit": "25a01e0c49da61796446fb3f4b396f8c50f9232f",
+  "commit": "7dc02431385772efb83361e617172aeef7f46aa4",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -542,6 +542,7 @@
               "p_b": 67921716.47463936,
               "p_b_design": 54337373.17971149,
               "p_net": 20000000.0,
+              "t_min": 0.019399999999999997,
               "utilisation": 0.3680707923412759
             },
             "external_pressure_pa": 0.0,
@@ -561,6 +562,7 @@
               "p_e": 0.0,
               "p_el": 163079374.93129656,
               "p_y": 63932625.411937006,
+              "t_min": 0.019399999999999997,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -581,6 +583,7 @@
               "p_net": 20000000.0,
               "pressure_margin": 34337373.17971149,
               "pressure_ratio": 0.29445663387302073,
+              "t_min": 0.019399999999999997,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 441311.31178216415,
@@ -601,6 +604,7 @@
               "p_b": 67921716.47463936,
               "p_b_design": 54337373.17971149,
               "p_net": -15077724.375,
+              "t_min": 0.019399999999999997,
               "utilisation": -0.27748349787048093
             },
             "external_pressure_pa": 15077724.375,
@@ -620,6 +624,7 @@
               "p_e": 15077724.375,
               "p_el": 163079374.93129656,
               "p_y": 63932625.411937006,
+              "t_min": 0.019399999999999997,
               "utilisation": 0.4221887603797741
             },
             "external_pressure_pa": 15077724.375,
@@ -640,6 +645,7 @@
               "p_net": -15077724.375,
               "pressure_margin": 32539915.852835655,
               "pressure_ratio": -0.2533132562278645,
+              "t_min": 0.019399999999999997,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 441311.31178216415,
@@ -1078,6 +1084,7 @@
               "p_b": 86860298.91505052,
               "p_b_design": 69488239.13204043,
               "p_net": 20000000.0,
+              "t_min": 0.024300000000000002,
               "utilisation": 0.2878184891402461
             },
             "external_pressure_pa": 0.0,
@@ -1097,6 +1104,7 @@
               "p_e": 0.0,
               "p_el": 320488661.3972513,
               "p_y": 80080556.572684,
+              "t_min": 0.024300000000000002,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -1117,6 +1125,7 @@
               "p_net": 20000000.0,
               "pressure_margin": 49488239.132040426,
               "pressure_ratio": 0.2302547913121969,
+              "t_min": 0.024300000000000002,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 531629.9271405332,
@@ -1137,6 +1146,7 @@
               "p_b": 86860298.91505052,
               "p_b_design": 69488239.13204043,
               "p_net": -15077724.375,
+              "t_min": 0.024300000000000002,
               "utilisation": -0.21698239246427806
             },
             "external_pressure_pa": 15077724.375,
@@ -1156,6 +1166,7 @@
               "p_e": 15077724.375,
               "p_el": 320488661.3972513,
               "p_y": 80080556.572684,
+              "t_min": 0.024300000000000002,
               "utilisation": 0.3234511296876008
             },
             "external_pressure_pa": 15077724.375,
@@ -1176,6 +1187,7 @@
               "p_net": -15077724.375,
               "pressure_margin": 47075814.92293572,
               "pressure_ratio": -0.19407067781256052,
+              "t_min": 0.024300000000000002,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 531629.9271405332,
@@ -1616,6 +1628,7 @@
               "p_b": 67854276.02778341,
               "p_b_design": 54283420.82222673,
               "p_net": 20000000.0,
+              "t_min": 0.0229875,
               "utilisation": 0.3684366183461094
             },
             "external_pressure_pa": 0.0,
@@ -1635,6 +1648,7 @@
               "p_e": 0.0,
               "p_el": 162630250.7102441,
               "p_y": 63873880.827415876,
+              "t_min": 0.0229875,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -1655,6 +1669,7 @@
               "p_net": 20000000.0,
               "pressure_margin": 34283420.82222673,
               "pressure_ratio": 0.29474929467688754,
+              "t_min": 0.0229875,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 735655.6843479323,
@@ -1675,6 +1690,7 @@
               "p_b": 67854276.02778341,
               "p_b_design": 54283420.82222673,
               "p_net": -15077724.375,
+              "t_min": 0.0229875,
               "utilisation": -0.27775928905398534
             },
             "external_pressure_pa": 15077724.375,
@@ -1694,6 +1710,7 @@
               "p_e": 15077724.375,
               "p_el": 162630250.7102441,
               "p_y": 63873880.827415876,
+              "t_min": 0.0229875,
               "utilisation": 0.4226807232641953
             },
             "external_pressure_pa": 15077724.375,
@@ -1714,6 +1731,7 @@
               "p_net": -15077724.375,
               "pressure_margin": 32484493.14168171,
               "pressure_ratio": -0.2536084339585171,
+              "t_min": 0.0229875,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 735655.6843479323,
@@ -2152,6 +2170,7 @@
               "p_b": 86668555.37495624,
               "p_b_design": 69334844.299965,
               "p_net": 20000000.0,
+              "t_min": 0.0287625,
               "utilisation": 0.28845525221739193
             },
             "external_pressure_pa": 0.0,
@@ -2171,6 +2190,7 @@
               "p_e": 0.0,
               "p_el": 318570824.69833654,
               "p_y": 79920500.15436864,
+              "t_min": 0.0287625,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -2191,6 +2211,7 @@
               "p_net": 20000000.0,
               "pressure_margin": 49334844.299964994,
               "pressure_ratio": 0.23076420177391355,
+              "t_min": 0.0287625,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 885478.0810951714,
@@ -2211,6 +2232,7 @@
               "p_b": 86668555.37495624,
               "p_b_design": 69334844.299965,
               "p_net": -15077724.375,
+              "t_min": 0.0287625,
               "utilisation": -0.21746243937274715
             },
             "external_pressure_pa": 15077724.375,
@@ -2230,6 +2252,7 @@
               "p_e": 15077724.375,
               "p_el": 318570824.69833654,
               "p_y": 79920500.15436864,
+              "t_min": 0.0287625,
               "utilisation": 0.32417541093099805
             },
             "external_pressure_pa": 15077724.375,
@@ -2250,6 +2273,7 @@
               "p_net": -15077724.375,
               "pressure_margin": 46936949.848021604,
               "pressure_ratio": -0.19450524655859883,
+              "t_min": 0.0287625,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 885478.0810951714,
@@ -2690,6 +2714,7 @@
               "p_b": 67855495.2817048,
               "p_b_design": 54284396.22536384,
               "p_net": 20000000.0,
+              "t_min": 0.015550000000000001,
               "utilisation": 0.3684299981337031
             },
             "external_pressure_pa": 0.0,
@@ -2709,6 +2734,7 @@
               "p_e": 0.0,
               "p_el": 162638363.6920819,
               "p_y": 63874942.94842539,
+              "t_min": 0.015550000000000001,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -2729,6 +2755,7 @@
               "p_net": 20000000.0,
               "pressure_margin": 34284396.22536384,
               "pressure_ratio": 0.2947439985069625,
+              "t_min": 0.015550000000000001,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 227706.27663316496,
@@ -2749,6 +2776,7 @@
               "p_b": 67855495.2817048,
               "p_b_design": 54284396.22536384,
               "p_net": -15077724.375,
+              "t_min": 0.015550000000000001,
               "utilisation": -0.27775429816708697
             },
             "external_pressure_pa": 15077724.375,
@@ -2768,6 +2796,7 @@
               "p_e": 15077724.375,
               "p_el": 162638363.6920819,
               "p_y": 63874942.94842539,
+              "t_min": 0.015550000000000001,
               "utilisation": 0.4226718163767217
             },
             "external_pressure_pa": 15077724.375,
@@ -2788,6 +2817,7 @@
               "p_net": -15077724.375,
               "pressure_margin": 32485495.411771655,
               "pressure_ratio": -0.25360308982603297,
+              "t_min": 0.015550000000000001,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 227706.27663316496,
@@ -3226,6 +3256,7 @@
               "p_b": 86822565.47887895,
               "p_b_design": 69458052.38310316,
               "p_net": 20000000.0,
+              "t_min": 0.0194875,
               "utilisation": 0.28794357621327915
             },
             "external_pressure_pa": 0.0,
@@ -3245,6 +3276,7 @@
               "p_e": 0.0,
               "p_el": 320110707.09202826,
               "p_y": 80049064.35417618,
+              "t_min": 0.0194875,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -3265,6 +3297,7 @@
               "p_net": 20000000.0,
               "pressure_margin": 49458052.38310316,
               "pressure_ratio": 0.23035486097062333,
+              "t_min": 0.0194875,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 274431.5200515898,
@@ -3285,6 +3318,7 @@
               "p_b": 86822565.47887895,
               "p_b_design": 69458052.38310316,
               "p_net": -15077724.375,
+              "t_min": 0.0194875,
               "utilisation": -0.21707669388478146
             },
             "external_pressure_pa": 15077724.375,
@@ -3304,6 +3338,7 @@
               "p_e": 15077724.375,
               "p_el": 320110707.09202826,
               "p_y": 80049064.35417618,
+              "t_min": 0.0194875,
               "utilisation": 0.3235933493184185
             },
             "external_pressure_pa": 15077724.375,
@@ -3324,6 +3359,7 @@
               "p_net": -15077724.375,
               "pressure_margin": 47048498.374460354,
               "pressure_ratio": -0.1941560095910511,
+              "t_min": 0.0194875,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 274431.5200515898,
@@ -3572,7 +3608,7 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-      "sha256": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693"
+      "sha256": "1180a01d602631778b93b2af1db8d321133fd9630926c3d0edc9ed88c86e6261"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
