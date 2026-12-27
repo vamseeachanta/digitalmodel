@@ -43,6 +43,30 @@ Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
 rating equal to the computed fault current within 1e-9 relative is satisfied.
 The reported margin is unchanged.
 
+Revision N: a rating between the equal-angle estimate and the infinite-bus
+bound is unresolved, because the utility angle is unknown. The assumed
+30,000 A rating lies between 26,835 A and 31,378 A, so the check reports null;
+the margin is unchanged.
+
+Revision L reviews `microgrid/island_detector`: a four-sample least-squares ROCOF of
+-0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees are worked by
+hand. It fixes F15 (ROCOF from time and frequency lists of unequal length) and
+F16 (a NaN sample or angle, or equal timestamps, read as no trip); both are
+now refused with ValueError.
+
+Revision M reviews `protection/relay_coordination`: a very-inverse grading case is worked by
+hand (0.689081 s downstream, 2.616167 s upstream at 2000 A). It fixes F17 (a
+negative or NaN required margin, which passed a pair whose upstream relay
+trips first) and F18 (NaN, infinite or negative differential settings and a
+non-positive instantaneous pickup were stored); both are now refused with
+ValueError.
+
+Revision O reviews `protection/arc_flash`: the Lee case at 34.5 kV, 20 kA, 0.1 s and
+914.4 mm is worked by hand (176.765 J/cm2, boundary 5425.60 mm) and agrees
+with the Inshaw and Wilson (2004) cal/cm2 form to 1e-4. F19 is open: the Lee
+interface accepts a working distance below 305 mm. The IEEE 1584-2018 VCB path
+is not evaluated.
+
 Rebuild from the repository root:
 
 ```sh

@@ -43,6 +43,13 @@ def test_mesh_change_and_observed_order_by_hand():
     assert study.status == "NUMERICALLY_CONVERGED"
 
 
+def test_equal_decimal_changes_are_indistinguishable_from_zero_order():
+    # 302, 301 and 300 MPa at 100 MPa nominal give equal changes of 0.01.
+    study = MeshStudy((2.5, 1.25, 0.625), (3.02, 3.01, 3.00))
+    assert study.observed_order is None
+    assert study.extrapolated_kt is None
+
+
 def test_unconverged_and_oscillating_ladders():
     # 3 % over the last two meshes is above the 2 % limit.
     study = MeshStudy((2.5, 1.25, 0.625), (2.70, 2.85, 2.94))

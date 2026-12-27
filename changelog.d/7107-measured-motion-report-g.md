@@ -1,0 +1,1 @@
+- motion_forecast: `MeasuredMotion` refuses infinite time stamps and a NaN or boolean window length, and `SyntheticMMS` refuses a negative or non-finite `noise_std`; module report revision G covers `measured` and `measured_source`, with a 20 s window of 21 samples and a two-row CSV worked by hand (#7107).

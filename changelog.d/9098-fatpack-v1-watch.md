@@ -1,0 +1,1 @@
+- docs/oss-landscape/watch-list.md (#9098): first Sunday release watch over 80 packages. Adds an optional fatpack 1.3.0 `residue="half"` pilot (`scripts/oss_pilots/fatpack_v1_half_residue.py`), whose test skips when fatpack is absent or older than 1.0.

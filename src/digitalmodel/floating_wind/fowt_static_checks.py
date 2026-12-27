@@ -155,6 +155,7 @@ class Model:
     radiation_added_mass: tuple = ()
     # Global seabed elevation (m); None where the anchors are taken to rest on it.
     seabed_z: float | None = None
+    buoyancy_xy: tuple[float, float] = (0.0, 0.0)  # hull axes, m
 
 
 def model_from_spec(spec: dict) -> Model:
@@ -197,7 +198,7 @@ def model_from_spec(spec: dict) -> Model:
         mbl=None if lt.minimum_breaking_load is None else lt.minimum_breaking_load * KILO,
         radiation_added_mass=tuple((entry.period, np.array(entry.added_mass) * KILO)
                                    for entry in hull.radiation),
-        seabed_z=-depth)
+        seabed_z=-depth, buoyancy_xy=tuple(hull.centre_of_buoyancy[:2]))
 
 
 def rotation(rx: float, ry: float, rz: float) -> np.ndarray:
@@ -246,9 +247,11 @@ def mooring_loads(model: Model, q: np.ndarray) -> tuple[np.ndarray, list[dict]]:
 def hydro_and_weight(model: Model, q: np.ndarray) -> np.ndarray:
     """Linear hydrostatic plus weight load about the origin (global axes)."""
     load = np.zeros(6)
-    load[2] = model.rho * model.g * model.volume - model.mass * model.g
-    load[4] = model.mass * model.g * model.cog[0]  # weight lever arm at zero pitch
-    load[3] = -model.mass * model.g * model.cog[1]
+    buoyancy = model.rho * model.g * model.volume
+    weight = model.mass * model.g
+    load[2] = buoyancy - weight
+    load[4] = weight * model.cog[0] - buoyancy * model.buoyancy_xy[0]
+    load[3] = buoyancy * model.buoyancy_xy[1] - weight * model.cog[1]
     restoring = model.k_hydro @ np.array([q[2], q[3], q[4]])
     load[2] -= restoring[0]
     load[3] -= restoring[1]
@@ -300,14 +303,21 @@ def equilibrium(model: Model, thrust: float = 0.0, hub: np.ndarray | None = None
 
 def _check_hub(hub) -> np.ndarray:
     """Three finite real numbers as floats; booleans, text and other shapes are refused."""
-    raw = np.asarray(hub)
-    has_bool = raw.dtype == np.bool_ or (raw.dtype == object) or any(
-        isinstance(x, (bool, np.bool_)) for x in (hub if isinstance(hub, (list, tuple)) else ()))
-    if (raw.shape != (3,) or has_bool or not np.issubdtype(raw.dtype, np.number)
-            or np.issubdtype(raw.dtype, np.complexfloating)
-            or not np.all(np.isfinite(raw))):
-        raise ValueError(f"hub must be three finite real numbers (m, hull axes), got {hub!r}")
-    return raw.astype(float)
+    message = f"hub must be three finite real numbers (m, hull axes), got {hub!r}"
+    if np.ma.is_masked(hub) or (isinstance(hub, (list, tuple)) and any(
+            isinstance(x, (bool, np.bool_)) or np.ma.is_masked(x) for x in hub)):
+        raise ValueError(message)
+    try:
+        raw = np.asarray(hub)
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    if raw.shape != (3,) or raw.dtype.kind not in "iuf":
+        raise ValueError(message)
+    with np.errstate(over="ignore"):
+        values = raw.astype(float)
+    if not np.all(np.isfinite(values)):
+        raise ValueError(message)
+    return values
 
 
 def _equilibrium_step(model: Model, thrust: float, hub: np.ndarray, tilt_deg: float,
@@ -478,6 +488,8 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
             or iterations < 1):
         raise ValueError(f"iterations must be a positive integer, got {iterations!r}")
+    if not isinstance(infinite_frequency_added_mass, bool):
+        raise ValueError("infinite_frequency_added_mass must be boolean")
     check_spec_radiation(model, data)
     if infinite_frequency_added_mass:
         a_inf = model.rho * np.array(
@@ -612,6 +624,10 @@ def _yaw_coupling(total_mass: np.ndarray, stiffness: np.ndarray) -> dict:
     """Yaw column of M + A and K at the yaw frequency, and the terms that couple."""
     mass_terms, stiffness_terms, coupled = {}, {}, []
     for prefix, matrix, terms in (("M", total_mass, mass_terms), ("K", stiffness, stiffness_terms)):
+        missing = np.argwhere(~np.isfinite(matrix))
+        if missing.size:
+            i, j = missing[0]
+            raise ValueError(f"{prefix}{i + 1}{j + 1} must be finite to assess yaw coupling")
         for i in range(5):
             key = f"{prefix}{i + 1}6"
             value = float(matrix[i, 5])
@@ -647,8 +663,9 @@ def run_checks(spec: dict, data: dict, thrust: float | None, hub: list[float] | 
     periods = natural_periods(model, data, still["position"])
     loaded = held = None
     if thrust is not None:
-        loaded = equilibrium(model, thrust, np.array(hub), tilt_deg)
-        held = equilibrium(model, thrust, np.array(hub), 0.0, free=(0,))
+        checked_hub = _check_hub(hub)
+        loaded = equilibrium(model, thrust, checked_hub, tilt_deg)
+        held = equilibrium(model, thrust, checked_hub, 0.0, free=(0,))
     return {
         "still_water": still,
         "natural": periods,
