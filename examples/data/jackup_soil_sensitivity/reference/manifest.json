@@ -34,6 +34,6 @@
   "sources": {
     "examples/domains/geotechnical/jackup_soil_sensitivity.py": "4b4a328d2915ee1e17512fce4019525c8bbb2d1a4137d966974f17ad5d20b60d",
     "src/digitalmodel/geotechnical/soil_sensitivity.py": "f2fea322c22467b6a3542b1c90f67b43d6883fd61fc382a11269a68904b3d9b7",
-    "src/digitalmodel/geotechnical/spudcan.py": "ce23dded84a138f75f62c5ec13c030181d36c07923d3349048f4486706170491"
+    "src/digitalmodel/geotechnical/spudcan.py": "50286793e9adf07b5454c35ff888f6b72fca591498932f07580677fd5fe814e0"
   }
 }

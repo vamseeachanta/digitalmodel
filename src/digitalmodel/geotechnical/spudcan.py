@@ -28,7 +28,7 @@ from typing import Callable, overload
 
 
 def finite(name: str, value: object, *, minimum: float = 0.0, strict: bool = False) -> None:
-    """Reject Boolean, nonfinite and out-of-domain numerical inputs."""
+    """Reject Boolean, nonfinite (also an integer too large for a float) and out-of-domain inputs."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f'{name} must be a finite number')
     try:
