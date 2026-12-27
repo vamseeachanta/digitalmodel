@@ -138,3 +138,34 @@ def test_schema_violation_is_refused(tmp_path):
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(RegionalSoilError, match="validation failed"):
         load_regional_soil_profiles(target)
+
+
+# After-merge read of #7450. S03 (MMS Project 362, pp. 4-6): Fig. 3 is captioned
+# "Generic soil profile." and the text calls it "a generic soil profile"; no region
+# is named for it. Only the report's Fig. 1 site data are Gulf of Mexico.
+def test_gulf_of_mexico_attribution_of_s03_fig3_is_marked_assumed(catalogue):
+    from digitalmodel.geotechnical.database import load_database
+    db = load_database()
+    for row_id in ("P30", "P31", "P32", "P33"):
+        assert db.rows[row_id].site_or_region == "Gulf of Mexico (generic; assumed)"
+    gom = catalogue.profiles["gom_generic_nc_clay"]
+    assert "Fig. 3 names no region (Gulf of Mexico assumed)" in gom.description
+    assert "Gulf of Mexico attribution is assumed" in catalogue.regions["gulf_of_mexico"]["not_established"]
+    # The numbers are unchanged: 80 psf = 3.830 kPa and 10 psf/ft = 1.571 kPa/m.
+    assert gom.values["su_mudline_kpa"].value == pytest.approx(3.8304207, rel=1e-7)
+    assert gom.values["su_gradient_kpa_per_m"].value == pytest.approx(1.5708746, rel=1e-7)
+    root = DATA_DIR.parents[1]
+    for dataset in ("mudmat_soil", "pipe_soil", "pile_axial_soil"):
+        text = (root / "data" / dataset / "data.json").read_text(encoding="utf-8")
+        assert "deepwater clay profile, Gulf of Mexico" not in text, dataset
+        assert "Fig. 3 names no region (Gulf of Mexico assumed)" in text, dataset
+    changelog = (root / "changelog.d" / "7315-regional-soil-profiles.md").read_text(encoding="utf-8")
+    assert "Gulf of Mexico assumed" in changelog
+
+
+def test_p05_locator_names_the_sections_that_print_the_value(catalogue):
+    # S01 Gundersen et al. 2019: "typically around 44%" in Sec 2.4 (Stratigraphy);
+    # "a typical Ip of 44%" in Sec 4.4 (Atterberg limits, Fig. 8). Sec 3 is soil composition.
+    value = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].values["plasticity_index_percent"]
+    assert value.locator == "Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4"
+    assert value.as_dict()["value"] == NOT_ESTABLISHED

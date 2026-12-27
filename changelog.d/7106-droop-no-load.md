@@ -1,0 +1,1 @@
+- Droop governors take an optional no-load frequency setting (`no_load_freq_hz`), so a droop unit can carry load at nominal frequency; power module report revision G (#7106, finding F7).

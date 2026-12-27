@@ -4,6 +4,7 @@ import logging
 import math
 from numbers import Real
 
+from digitalmodel.common import validate
 from ..common.update_deep import update_deep_dictionary
 
 
@@ -82,7 +83,11 @@ class MaterialProperties():
         values = {}
         if isinstance(block, dict):
             for level, entry in block.items():
-                if isinstance(entry, dict) and pipe_flag in entry:
+                if entry is None:
+                    continue  # Optional levels default to null.
+                if not isinstance(entry, dict) or not entry:
+                    raise ValueError(f"design temperature {level} must map pipe names to degF")
+                if pipe_flag in entry:
                     if entry[pipe_flag] is None:
                         raise ValueError(
                             f"design temperature {level} for {pipe_flag} in load "
@@ -108,6 +113,9 @@ class MaterialProperties():
             raise ValueError(
                 f"design temperature {temperature!r} must be a finite number (degF)"
             )
+
+        if temperature < -459.67:
+            raise ValueError("design temperature is below absolute zero (-459.67 degF)")
 
     @staticmethod
     def _check_code(code):
@@ -170,21 +178,22 @@ class MaterialProperties():
         # self.cfg[pipe_flag]['Material'].update(self.cfg['Material'][material])
 
     def evaluate_mass_and_weight_properties(self, pipe_flag):
-        material = self.cfg[pipe_flag]['Material']['Material']
-        material_density = self.cfg['Material'][material]['Rho']
-        for load_condition_index in range(0, len(self.cfg['Design'])):
-            mass = {}
-            mass['pipe'] = self.cfg[pipe_flag]['section_properties']['pipe'][
-                'A'] * material_density * 12
-            mass['Coupling'] = mass['pipe'] * self.cfg[pipe_flag][
-                'Manufacturing']['Coupling Mass Ratio']
-            mass['internal_fluid']= (self.cfg[pipe_flag]['section_properties']['pipe']['Ai'] \
-                          * self.cfg['Design'][load_condition_index]['InternalFluid'][pipe_flag])*12
-            mass['dry'] = mass['pipe'] + mass['Coupling'] + mass[
-                'internal_fluid']
-            mass['buoyancy'] = (self.cfg[pipe_flag]['section_properties']['pipe']['Ao'] \
-            * self.cfg['Design'][load_condition_index]['ExternalFluid'][pipe_flag])*12
+        pipe = self.cfg[pipe_flag]
+        material = pipe['Material']['Material']
+        density = validate.positive('Rho', self.cfg['Material'][material]['Rho'])
+        ratio = validate.non_negative(
+            'Coupling Mass Ratio', pipe['Manufacturing']['Coupling Mass Ratio'])
+        section = pipe['section_properties']['pipe']
+        area = validate.positive('A', section['A'])
+        bore = validate.positive('Ai', section['Ai'])
+        outside = validate.positive('Ao', section['Ao'])
+        for design in self.cfg['Design']:
+            internal = validate.non_negative('InternalFluid', design['InternalFluid'][pipe_flag])
+            external = validate.non_negative('ExternalFluid', design['ExternalFluid'][pipe_flag])
+            # Areas in in² and densities in lb/in³ give lb/ft after multiplying by 12.
+            mass = {'pipe': area * density * 12, 'internal_fluid': bore * internal * 12,
+                    'buoyancy': outside * external * 12}
+            mass['Coupling'] = mass['pipe'] * ratio
+            mass['dry'] = mass['pipe'] + mass['Coupling'] + mass['internal_fluid']
             mass['wet'] = mass['dry'] - mass['buoyancy']
-
-            update_deep_dictionary(self.cfg['Design'][load_condition_index],
-                                   {'mass': mass})
+            update_deep_dictionary(design, {'mass': mass})

@@ -101,7 +101,7 @@ def model_and_data(k33=K33_H, k55=K55_H, inertia=INERTIA, added=ADDED):
     fair = np.array([[R_FAIR * math.cos(a), R_FAIR * math.sin(a), Z_FAIR] for a in angles])
     anch = np.array([[(R_FAIR + span) * math.cos(a), (R_FAIR + span) * math.sin(a),
                       Z_FAIR - rise] for a in angles])
-    row = [50.0, *added, 0.0, 0.0, 0.0, 0.0, 0.0]
+    row = [1.0, *added, 0.0, 0.0, 0.0, 0.0, 0.0]
     a_nd = np.array(_expand(row)[0])
     data = {"hydrodynamics": {
         "radiation_by_period_nondimensional": {"value": [row]},
@@ -112,7 +112,7 @@ def model_and_data(k33=K33_H, k55=K55_H, inertia=INERTIA, added=ADDED):
                   volume=(MASS + len(HEADINGS) * V / G) / RHO,
                   rho=RHO, g=G, k_hydro=np.diag([k33, k55, k55]), fairleads=fair,
                   anchors=anch, length=L, w=W, ea=EA, mbl=None,
-                  radiation_added_mass=((0.0, RHO * a_nd), (50.0, RHO * a_nd)))
+                  radiation_added_mass=((0.0, RHO * a_nd), (row[0], RHO * a_nd)))
     return model, data, span
 
 
