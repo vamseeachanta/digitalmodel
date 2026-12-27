@@ -1,7 +1,8 @@
 """OCIMF convention authority (digitalmodel#616).
 
 Citation-bound source of truth for the OCIMF MEG3/MEG4 Appendix A coordinate
-and sign conventions. Per the plan r1 M1 enforcement: any test that pins
+and sign conventions (Appendix A as in the citations below; the OCIMF text
+itself has not been re-read since 2026-05-20, so the appendix label is assumed). Per the plan r1 M1 enforcement: any test that pins
 arrow direction values derives them from this module, NOT from inline literals
 and NOT from build_coefficient_explorer.py's internal docstring.
 
