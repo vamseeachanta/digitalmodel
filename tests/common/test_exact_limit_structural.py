@@ -296,7 +296,7 @@ PROBES = [
           0.7, 2.0, "recommendations"),
     Probe("structural.fatigue.design_code_report", _summary, 0.7, 2.0, "summary_html"),
     Probe("structural.fatigue.parametric_sweep", _sweep, 0.001, 1e6, "parametric_sweep"),
-    Probe("structural.fatigue.worked_examples", _example, 0.001, 1e6, "worked_example"),
+    Probe("structural.fatigue.worked_examples", _example, 1.0, 1e6, "worked_example"),
     Probe("structural.buckling_parametric", _buckling, 50.0, 500.0, "buckling_sweep"),
     Probe("structural.fatigue_apps.fatigue_damage",
           lambda x: "Overall Status: PASS" in _damage_report(x), 30.0, 20.0, "damage_report"),
