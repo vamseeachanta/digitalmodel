@@ -6,6 +6,9 @@ Examples:
   python scripts/reusable/pr_evidence.py preserve_numeric_change_trailer \
     --base origin/main --review numeric-changes.json --message merge.txt
 
+The gate reports must be newer than selection.json (copy them with cp -p),
+so an interrupted run cannot pass on an earlier selection's results.
+
 Use a trusted, independently reviewed JSON file, outside the PR's control.
 Example schema (synthetic):
   {"approved":true, "declaration":"Numbers-changed: Update fixture count",
@@ -13,7 +16,9 @@ Example schema (synthetic):
 
 Changes map repository paths and check_numeric_text locations to [old, new].
 Use strings for numbers, null for absence and sorted lists for numbers in
-text. Include added and deleted data files. Renames count as delete plus add.
+text. A CSV file with a numeric change also lists each changed row as
+"row N": [old cells, new cells], so the review is bound to the rows' content.
+Include added and deleted data files. Renames count as delete plus add.
 Compare the committed head to its merge base with --base. For a proposed
 merge tree use --base HEAD^1. Missing history requires a deeper checkout. No fetch,
 approval, commit or message editing is performed.
@@ -23,6 +28,8 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import csv
+import io
 import json
 import math
 import os
@@ -161,6 +168,13 @@ def render(args):
         folder / (f"junit-{i}.xml" if i else "junit.xml") for i in range(len(groups))
     ]
     require(set(folder.glob("junit*.xml")) == set(files), "missing or extra JUnit XML")
+    # fast_gate run reads the selection, writes each JUnit file, then the result.
+    # Older reports belong to an earlier selection, even when the counts agree.
+    chosen, done = (os.stat(folder / n).st_mtime_ns for n in ("selection.json", "result.json"))
+    require(
+        all(chosen < os.stat(f).st_mtime_ns <= done for f in files),
+        "reports predate the selection",
+    )
     counts = Counter()
     seen = set()
     codes = []
@@ -265,19 +279,41 @@ class ReviewNumbers(numeric.Numbers):
     """Use the legal scan's location and embedded-token rules without lossy keys."""
 
     def walk(self, node, named, placed, hash_key=False):
-        if isinstance(node, dict):
-            # Keep mapping keys distinct from path separators and synthetic locations.
-            node = {
-                k.replace("~", "~0")
+        if not isinstance(node, dict):
+            super().walk(node, named, placed, hash_key)
+            return
+        require(len({str(k) for k in node}) == len(node), "ambiguous mapping keys")
+        self.keys[placed] = [str(k) for k in node]
+        for i, (k, v) in enumerate(node.items()):
+            key = str(k)
+            # Escape only the location, so key separators stay distinct from paths
+            # and synthetic locations; numbers come from the key as written.
+            name = (
+                key.replace("~", "~0")
                 .replace("/", "~1")
                 .replace("[", "~2")
                 .replace("<", "~3")
-                if isinstance(k, str)
-                else k: v
-                for k, v in node.items()
-            }
-            require(len({str(k) for k in node}) == len(node), "ambiguous mapping keys")
-        super().walk(node, named, placed, hash_key)
+            )
+            if isinstance(k, (int, float)) and not isinstance(k, bool):
+                self.field(
+                    f"{named}/<key {name}>", f"{placed}/<key #{i}>", numeric._value(k)
+                )
+            elif isinstance(k, str):
+                self.string(f"{named}/<key {name}>", f"{placed}/<key #{i}>", k)
+            self.walk(
+                v,
+                f"{named}/{name}",
+                f"{placed}/#{i}",
+                numeric.HASH_KEY.fullmatch(key) is not None,
+            )
+
+
+def csv_rows(ref, path):
+    """Cells of each CSV row, to bind a reviewed numeric change to its rows."""
+    if ref is None:
+        return {}
+    text = git("cat-file", "blob", f"{ref}:{path}")
+    return {f"row {r + 1}": row for r, row in enumerate(csv.reader(io.StringIO(text)))}
 
 
 def values(ref, path):
@@ -323,6 +359,15 @@ def numeric_delta(base, head):
             for k in sorted(old.keys() | new.keys())
             if old.get(k) != new.get(k)
         }
+        if delta and path.lower().endswith(".csv"):
+            # Positions alone cannot tell a changed value from swapped rows.
+            before = csv_rows(None if status == "A" else base, path)
+            after = csv_rows(None if status == "D" else head, path)
+            delta.update(
+                (k, [before.get(k), after.get(k)])
+                for k in sorted(before.keys() | after.keys())
+                if before.get(k) != after.get(k)
+            )
         if delta:
             changes[path] = delta
     return changes

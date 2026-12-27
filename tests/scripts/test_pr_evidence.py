@@ -1,8 +1,10 @@
 """Synthetic gate artifacts and disposable Git history for the PR evidence CLI."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
+import time
 
 import pytest
 
@@ -63,7 +65,23 @@ def gate(tmp_path, monkeypatch):
         "</testsuite></testsuites>",
         encoding="utf-8",
     )
+    # fast_gate run writes the JUnit files after reading the selection, then the result.
+    now = time.time()
+    for age, names in ((30, ["selection.json"]), (20, ["junit.xml", "junit-1.xml"]),
+                       (10, ["result.json"])):
+        for name in names:
+            os.utime(name, (now - age, now - age))
     return ["render_local_gate_evidence", "--reports", "."]
+
+
+@pytest.mark.parametrize("newer", ["selection.json", "junit-1.xml"])
+def test_reports_from_an_earlier_selection_are_refused(gate, newer, capsys):
+    # A new selection (such as one with ``whole`` set) whose run stopped early
+    # leaves the earlier reports in place; their counts still agree.
+    path = Path(newer)
+    path.write_bytes(path.read_bytes())
+    assert cli.main(gate) == 2
+    assert "predate the selection" in capsys.readouterr().err
 
 
 def test_gate_counts_files_once_and_splits_skips(gate, capsys):
@@ -154,7 +172,10 @@ def trailer(tmp_path, monkeypatch):
         "changes": {
             "data.json": {"/count": ["1", "2"]},
             "data.yml": {"doc0/counts/[0]": ["1", "2"]},
-            "data.csv": {"row 1 col 2": ["1", "2"]},
+            "data.csv": {
+                "row 1 col 2": ["1", "2"],
+                "row 1": [["count", "1"], ["count", "2"]],
+            },
         },
     }
     write(Path("numeric-changes.json"), record)
@@ -243,3 +264,45 @@ def test_precision_and_embedded_multiplicity(trailer):
             "/note": [None, ["3", "3"]],
         }
     }
+
+
+def test_csv_review_is_bound_to_rows(trailer, capsys):
+    Path("data.csv").write_text("id,bar\nA,10\nB,20\n", encoding="utf-8")
+    git("commit", "-qam", "Fixture base")
+    Path("data.csv").write_text("id,bar\nA,15\nB,20\n", encoding="utf-8")
+    git("commit", "-qam", "Reviewed change")
+    reviewed = cli.numeric_delta("HEAD^", "HEAD")
+    assert reviewed == {
+        "data.csv": {
+            "row 2 col 2": ["10", "15"],
+            "row 2": [["A", "10"], ["A", "15"]],
+        }
+    }
+    record = {
+        "approved": True,
+        "declaration": "Numbers-changed: Raise A from 10 to 15 bar",
+        "changes": reviewed,
+    }
+    write(Path("numeric-changes.json"), record)
+    assert cli.main(trailer) == 0
+    capsys.readouterr()
+    # Same positional delta (row 2 col 2: 10 -> 15), but A rises to 20 and B falls to 15.
+    Path("data.csv").write_text("id,bar\nB,15\nA,20\n", encoding="utf-8")
+    git("commit", "-q", "--amend", "-am", "Swapped rows")
+    assert cli.numeric_delta("HEAD^", "HEAD")["data.csv"]["row 2 col 2"] == ["10", "15"]
+    assert cli.main(trailer) == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "renewed review" in captured.err
+
+
+@pytest.mark.parametrize(
+    "key, embedded",
+    [("pressure [10]", ["10"]), ("[20]", ["20"]), ("<1", ["1"]), ("a/b~3", ["3"])],
+)
+def test_escaped_keys_keep_their_numbers(trailer, key, embedded):
+    Path("data.json").write_text(json.dumps({key: "x"}), encoding="utf-8")
+    git("commit", "-qam", "Key")
+    delta = cli.numeric_delta("HEAD^", "HEAD")["data.json"]
+    added = {k: v for k, v in delta.items() if k.startswith("/<key ")}
+    assert list(added.values()) == [[None, embedded]]
