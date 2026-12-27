@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
 from digitalmodel.common import validate as _v
@@ -597,6 +598,15 @@ class RiserBuoyAppliedLoad(BaseModel):
         return _vector3(v)
 
 
+def _reject_buoy_boolean(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("Buoy contact and damping values cannot be boolean")
+    return value
+
+
+_BuoyNumber = Annotated[float, BeforeValidator(_reject_buoy_boolean)]
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -679,16 +689,16 @@ class RiserBuoy(BaseModel):
         default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
     added_inertia_coefficient: list[float] | None = Field(
         default=None, description="Added inertia coefficient [x, y, z]")
-    unit_damping_force: list[float] | None = Field(
+    unit_damping_force: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping force [x, y, z] (kN per m/s)")
-    unit_damping_moment: list[float] | None = Field(
+    unit_damping_moment: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
-    slam_area: float | None = Field(default=None, ge=0, description="Slam area (m2)")
-    slam_force_data_entry: float | None = Field(
+    slam_area: _BuoyNumber | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, entry")
-    slam_force_data_exit: float | None = Field(
+    slam_force_data_exit: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, exit")
-    seabed_friction_coefficient: float | None = Field(
+    seabed_friction_coefficient: _BuoyNumber | None = Field(
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
