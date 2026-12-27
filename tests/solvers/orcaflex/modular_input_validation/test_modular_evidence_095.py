@@ -158,3 +158,34 @@ def test_report_collision(tmp_path):
     validator.generate_reports(batch(tmp_path, Status.PASS), timestamp="same")
     assert len(first) == 3 and len(list(tmp_path.glob("validation_*"))) == 6
     assert all(path.read_bytes() == content for path, content in first.items())
+
+
+@pytest.mark.parametrize("part", [
+    "Line: {SafetyFactor: 1.2}",
+    "General: {UnitsSystem: US}",
+])
+def test_local_section_keeps_included_keys(physical, tmp_path, part):
+    # Orcina, Variation models: later data add to earlier data. The local
+    # Line section keeps the included 1.2 factor (minimum 1.5) or US units.
+    (tmp_path / "part.yml").write_text(part)
+    path = tmp_path / "master.yml"
+    path.write_text("includefile: part.yml\nLine: {MBL: 5000}\nGeneral: {}")
+    result = physical[0].validate(path)
+    if "US" in part:
+        assert result.status == Status.INCOMPLETE
+    else:
+        assert result.status == Status.FAIL and result.critical_issues == 1
+
+
+@pytest.mark.parametrize("rows, status", [
+    ({"A": {"mbl": math.nan}, "B": {"mbl": 5000}}, Status.PASS),
+    ({"A": {"mbl": math.nan}}, Status.INCOMPLETE),
+])
+def test_invalid_project_reference(physical, tmp_path, rows, status):
+    validator, refs = physical
+    refs.mooring_line_properties = rows
+    refs.environmental_conditions = {"bad": {"hs": math.inf, "tp": 10}, "sea": {"hs": 2, "tp": 10}}
+    path = tmp_path / "model.yml"
+    path.write_text("Line: {MBL: 5000}\nEnvironment: {WaveHs: 2, WaveTp: 10}")
+    result = validator.validate(path)
+    assert result.status == status

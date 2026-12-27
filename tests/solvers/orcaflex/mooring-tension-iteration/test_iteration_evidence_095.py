@@ -104,3 +104,44 @@ def test_missing_tension(tmp_path, export):
     with pytest.raises(ValueError, match="B"):
         analyzer.export_results(str(path)) if export else analyzer.calculate_residuals()
     assert not path.exists()
+
+
+@pytest.mark.parametrize("sections", [
+    [-1, None, 40], [40, float("nan"), None], [40, None, True], [40, None, None], 40,
+])
+def test_invalid_fixed_sections(sections):
+    # The model keeps [40, 20, 40] m; a bad configured section never reaches it.
+    with pytest.raises((TypeError, ValueError)):
+        cfg = case(sections=sections)
+        interface = OrcaFlexModelInterface(use_mock=True)
+        interface.api = ElasticMockAPI({
+            "A": {"EA": 100000, "sections": [40, 20, 40], "stretched_length": 103},
+        })
+        iterator = MooringTensionIterator(IterationConfig(config_dict=cfg), model_interface=interface)
+        iterator.load_model("synthetic")
+        iterator.iterate_to_targets()
+
+
+def test_variable_length_validated(iterator):
+    # Fixed 40 + 40 m leave nothing of a 70 m total for the variable section.
+    manager = iterator.line_manager
+    with pytest.raises(ValueError, match="variable"):
+        manager._variable_sections(manager.line_properties["A"], 70)
+    with pytest.raises(ValueError):
+        manager._variable_sections(manager.line_properties["A"], float("nan"))
+
+
+def test_builtin_mock_default_sections():
+    # Default sections [None]; the built-in mock lines are [100, None, 100] m.
+    cfg = {"mooring_tension_iteration": {
+        "method": "ea_based",
+        "groups": [{
+            "target_pretension": {"type": "yaml", "tensions": {"Line1": 1000}},
+            "line_properties": {"Line1": {"EA": 100000}},
+        }],
+    }}
+    iterator = MooringTensionIterator(IterationConfig(config_dict=cfg), use_mock=True)
+    iterator.load_model("test.dat")
+    iterator.iterate_to_targets()
+    lengths = iterator.line_manager.current_state["Line1"].sections
+    assert lengths[1] is None and all(s > 0 for s in (lengths[0], lengths[2]))

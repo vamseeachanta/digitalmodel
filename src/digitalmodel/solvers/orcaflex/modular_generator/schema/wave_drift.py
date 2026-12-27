@@ -72,7 +72,10 @@ class VesselTypeWaveDrift(_Strict):
             if (period_1, period_2) in pairs[direction_1, direction_2]:
                 raise ValueError(f"row {number} repeats an earlier pair")
             pairs[direction_1, direction_2].add((period_1, period_2))
-        if len(pairs) != len(headings) ** 2:
+        # Orcina allows unidirectional tables (only equal direction pairs).
+        # Once any row couples two directions, every ordered pair is needed.
+        bidirectional = any(d1 != d2 for d1, d2 in pairs)
+        if bidirectional and len(pairs) != len(headings) ** 2:
             raise ValueError("full QTFs need every ordered direction pair")
         for (direction_1, direction_2), found in pairs.items():
             periods = {p for pair in found for p in pair}

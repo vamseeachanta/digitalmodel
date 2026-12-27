@@ -955,3 +955,43 @@ def test_breached_threshold(service):
         pd.DataFrame({"tension": [40, 90]}), {"tension": limits},
     )
     assert [v.threshold for v in result["violations"]] == [50, 80]
+
+
+@pytest.mark.parametrize("readings", [
+    [60, math.inf], [60, -math.inf], [60, True], [60, "120"], [60, 1 + 1j],
+    pd.to_timedelta([60, 120], unit="s"),
+])
+def test_invalid_tension_reading(service, readings):
+    with pytest.raises((TypeError, ValueError)):
+        service.detect_engineering_limit_violations(
+            pd.DataFrame({"tension": readings}),
+            {"tension": EngineeringLimits("tension", max_value=100)},
+        )
+
+
+@pytest.mark.parametrize("readings, count", [
+    (pd.Series([None]), None),
+    (pd.Series([60, 120, None], dtype=object), 1),
+    (pd.Series([60, 120], dtype=np.int32), 1),
+])
+def test_object_tension_column(service, readings, count):
+    result = service.detect_engineering_limit_violations(
+        pd.DataFrame({"tension": readings}),
+        {"tension": EngineeringLimits("tension", max_value=100)},
+    )
+    if count is None:
+        assert result["limits_unchecked"] == ["tension"]
+    else:
+        assert result["limits_checked"] == ["tension"]
+        assert result["total_violations"] == count
+
+
+@pytest.mark.parametrize("bound", [True, np.int32(100)])
+def test_limit_bound_types(service, bound):
+    limits = {"tension": EngineeringLimits("tension", max_value=bound)}
+    frame = pd.DataFrame({"tension": [60, 120]})
+    if bound is True:
+        with pytest.raises(TypeError):
+            service.detect_engineering_limit_violations(frame, limits)
+    else:
+        assert service.detect_engineering_limit_violations(frame, limits)["total_violations"] == 1

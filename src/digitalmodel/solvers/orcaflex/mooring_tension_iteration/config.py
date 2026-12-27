@@ -72,6 +72,15 @@ class LineProperties:
             raise ValueError(f"EA must be positive for line {self.name}")
         if self.target_tension <= 0:
             raise ValueError(f"Target tension must be positive for line {self.name}")
+        # Sections: a non-empty list of finite positive lengths (m), with at
+        # most one None for the variable section.
+        if not isinstance(self.sections, list) or not self.sections:
+            raise ValueError(f"{self.name}.sections must be a non-empty list")
+        if sum(s is None for s in self.sections) > 1:
+            raise ValueError(f"{self.name}.sections may hold one variable section")
+        for length in self.sections:
+            if length is not None:
+                positive(f"{self.name}.sections", length)
         for field_name in ("min_length", "max_length"):
             bound = getattr(self, field_name)
             if bound is not None:

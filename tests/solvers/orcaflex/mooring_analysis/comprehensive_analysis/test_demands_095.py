@@ -90,3 +90,13 @@ def test_tension_error(line, name, current, supplied):
 def test_filename_units():
     context = ContextExtractor().extract_from_filename("fpso_2km_100yr_loaded_dynamic.csv")
     assert (context.water_depth, context.return_period) == (2000, 100)
+
+
+@pytest.mark.parametrize("name, years", [
+    ("fpso_100.0yr_loaded_dynamic.csv", 100),
+    ("fpso_100.5yr_loaded_dynamic.csv", None),
+    ("fpso_0yr_loaded_dynamic.csv", None),
+    ("fpso_.5yr_loaded_dynamic.csv", None),
+])
+def test_decimal_return_period(name, years):
+    assert ContextExtractor().extract_from_filename(name).return_period == years

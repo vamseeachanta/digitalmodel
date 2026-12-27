@@ -20,6 +20,7 @@ import logging
 from dataclasses import dataclass
 from enum import Enum
 from datetime import datetime
+from digitalmodel.common.validate import finite, finite_values
 
 logger = logging.getLogger(__name__)
 
@@ -303,8 +304,14 @@ class AnomalyDetectionService:
         Detect violations of engineering design limits
         
         Args:
-            data: DataFrame with engineering parameters
-            custom_limits: Custom engineering limits to override defaults
+            data: DataFrame with engineering parameters. In a column that has
+                a limit, missing readings (None, NaN) are left out; every other
+                reading must be a finite real number, or ValueError/TypeError
+                is raised (infinite, Boolean, text, time and complex readings).
+                A column with no reading left, or with no bound, is listed in
+                ``limits_unchecked``.
+            custom_limits: Custom engineering limits to override defaults.
+                Each bound is None or a finite real number.
             
         Returns:
             Dictionary with limit violation results
@@ -320,16 +327,22 @@ class AnomalyDetectionService:
             unchecked = []
             for name, limit in limits.items():
                 for bound in (limit.min_value, limit.max_value, limit.warning_min, limit.warning_max):
-                    if bound is not None and not np.isfinite(bound):
-                        raise ValueError(f"{name} limit must be finite")
+                    if bound is not None:
+                        finite(f"{name} limit", bound)
 
             for column in data.columns:
                 if column not in limits:
                     continue
                 
                 limit = limits[column]
-                column_data = data[column].dropna()
-                column_data = column_data[np.isfinite(column_data)]
+                # Missing readings (None, NaN) are left out; every reading
+                # present must be a finite real number, so an infinite,
+                # Boolean, text, time or complex reading refuses the record.
+                present = data[column][data[column].notna()]
+                column_data = pd.Series(
+                    finite_values(column, present.to_numpy()) if len(present) else [],
+                    index=present.index, dtype=float,
+                )
                 if column_data.empty or all(bound is None for bound in (
                     limit.min_value, limit.max_value, limit.warning_min, limit.warning_max
                 )):

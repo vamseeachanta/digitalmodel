@@ -3,10 +3,11 @@ ABOUTME: Level 3 physical consistency validation
 ABOUTME: Validates YAML parameters against CALM buoy reference data and project-specific values
 """
 
-import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Any
+
+from digitalmodel.common.validate import finite
 
 from ..model_merge import merge_include
 from .models import (
@@ -85,12 +86,8 @@ def _extract_first(content: Any, paths: List[str], default: Any = None) -> Any:
 
 
 def _measurement(value):
-    if isinstance(value, bool):
-        raise ValueError("Boolean measurement")
-    number = float(value)
-    if not math.isfinite(number):
-        raise ValueError("Nonfinite measurement")
-    return number
+    """A finite real number from the model (bool, NaN, inf and text are refused)."""
+    return finite("measurement", value)
 
 
 class Level3PhysicalValidator:
@@ -257,7 +254,9 @@ class Level3PhysicalValidator:
                 if is_include(key):
                     result = merge_include(result, load(resolve_include_path(path, item)))
                 else:
-                    result[key] = expand(item, path)
+                    # A later section adds to an included one of the same
+                    # name, key by key, as OrcaFlex reads text data in order.
+                    result = merge_include(result, {key: expand(item, path)})
             return result
 
         try:
@@ -605,11 +604,18 @@ class Level3PhysicalValidator:
             return checks
 
         mismatches = []
+        invalid = []
         for sea_state_id, conditions in env_conditions.items():
             expected_hs = conditions.get('hs')
             expected_tp = conditions.get('tp')
 
             if expected_hs is None or expected_tp is None:
+                continue
+            try:
+                expected_hs = finite(f"project hs {sea_state_id}", expected_hs)
+                expected_tp = finite(f"project tp {sea_state_id}", expected_tp)
+            except (TypeError, ValueError):
+                invalid.append(f"Invalid project wave reference {sea_state_id}")
                 continue
 
             # Check if within tolerance
@@ -650,6 +656,8 @@ class Level3PhysicalValidator:
 
                 break
 
+        if not checks:
+            self.last_not_checked.extend(invalid)
         return checks or mismatches
 
     def _mismatch(self, parameter, actual, expected):
@@ -691,10 +699,16 @@ class Level3PhysicalValidator:
             return checks
 
         mismatches = []
+        invalid = []
         for line_id, properties in line_properties.items():
             expected_mbl = properties.get('mbl')
 
             if expected_mbl is None:
+                continue
+            try:
+                expected_mbl = finite(f"project mbl {line_id}", expected_mbl)
+            except (TypeError, ValueError):
+                invalid.append(f"Invalid project line reference {line_id}")
                 continue
 
             mbl_within = is_within_tolerance(actual_mbl, expected_mbl, self.config.tolerance_percent)
@@ -717,4 +731,6 @@ class Level3PhysicalValidator:
                     reference_basis="Project-specific mooring data"
                 ))
 
+        if not checks:
+            self.last_not_checked.extend(invalid)
         return checks or mismatches

@@ -100,3 +100,13 @@ def test_invalid_stage(duration):
 def test_boolean_quantities(schema, fields):
     with pytest.raises(ValueError):
         schema(**fields)
+
+
+@pytest.mark.parametrize("retained", [False, True])
+def test_unidirectional_table(retained):
+    # Orcina, Wave drift and sum frequency QTFs: a table may hold equal
+    # direction pairs only. Each heading gives a whole lower triangle.
+    rows = [row(a, b, x, x) for x in (0, 90) for a, b in ((8, 8), (8, 10), (10, 10))]
+    apply(rows, retained=retained)
+    with pytest.raises(ValueError):
+        apply([*rows, row(x=0, y=90)], retained=retained)

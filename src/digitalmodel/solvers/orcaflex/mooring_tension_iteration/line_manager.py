@@ -6,7 +6,7 @@ and stiffness calculations.
 """
 
 import numpy as np
-from digitalmodel.common.validate import non_negative
+from digitalmodel.common.validate import finite, non_negative, positive
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 from loguru import logger
@@ -114,11 +114,21 @@ class LinePropertyManager:
     
     @staticmethod
     def _variable_sections(prop, total):
-        sections = prop.sections.copy()
-        if sections.count(None) != 1:
+        """Configured sections (m) with the one variable section set so they sum to ``total``.
+
+        Accepted input: ``prop.sections`` holds exactly one None (the variable
+        section); every other entry and ``total`` are finite positive reals.
+        The variable length must come out positive. Anything else raises.
+        """
+        if sum(s is None for s in prop.sections) != 1:
             raise ValueError(f"{prop.name}: expected one variable section")
+        sections = [
+            None if s is None else positive(f"{prop.name} fixed section", s)
+            for s in prop.sections
+        ]
+        total = positive(f"{prop.name} total length", total)
         variable = total - sum(s for s in sections if s is not None)
-        if variable <= 0:
+        if not variable > 0:
             raise ValueError(f"{prop.name}: fixed sections leave no variable length")
         sections[sections.index(None)] = variable
         return sections
@@ -220,13 +230,17 @@ class LinePropertyManager:
                 logger.warning(f"No properties for line {line_name}")
                 continue
 
-            strain_change = error / prop.EA  # dimensionless, + lengthens
+            strain_change = finite(f"tension error of {line_name}", error) / prop.EA
             if None in prop.sections and len(prop.sections) == len(state.sections):
                 total = state.total_length * (1.0 + strain_change)
                 updated_lengths[line_name] = self._variable_sections(prop, total)
             else:
+                # Keep the model's own variable-section marker (None).
                 updated_lengths[line_name] = [
-                    max(0.1, length * (1.0 + strain_change)) for length in state.sections
+                    None if length is None else max(
+                        0.1, positive(f"{line_name} section", length) * (1.0 + strain_change)
+                    )
+                    for length in state.sections
                 ]
 
         return updated_lengths

@@ -5,6 +5,8 @@ from typing import Dict, Optional
 import re
 import logging
 
+from digitalmodel.common.validate import positive
+
 from .models import ContextInfo
 
 logger = logging.getLogger(__name__)
@@ -28,11 +30,13 @@ class ContextExtractor:
         self.use_llm = use_llm
         self.patterns = {
             'vessel': r'(?P<vessel>lngc|fsru|fpso|fso)',
-            'depth': r'(?P<depth>\d+(?:\.\d+)?)km(?![a-z0-9])',
+            # A number token starts after neither a digit nor a point, so
+            # the fraction of 100.5yr is never read as a separate 5yr.
+            'depth': r'(?<![\d.])(?P<depth>\d+(?:\.\d+)?)km(?![a-z0-9])',
             'condition': r'(?P<condition>ballast|loaded|pb|sb)',
-            'environment': r'(?P<env>\d+yr|survival|operational)',
+            'environment': r'(?P<env>(?<![\d.])\d+(?:\.\d+)?yr|survival|operational)',
             'analysis': r'(?P<analysis>static|dynamic|statics|dynamics)',
-            'return_period': r'(?P<return>\d+)yr(?![a-z0-9])',
+            'return_period': r'(?<![\d.])(?P<return>\d+(?:\.\d+)?)yr(?![a-z0-9])',
         }
     
     def extract_from_filename(self, filename: str) -> ContextInfo:
@@ -80,15 +84,17 @@ class ContextExtractor:
             return None
     
     def _parse_return_period(self, period_str: Optional[str]) -> Optional[int]:
-        """Parse return period from string."""
+        """Whole positive years from a decimal token such as ``100`` or ``100.0``.
+
+        A fractional (``100.5``), zero or malformed period gives None.
+        """
         if not period_str:
             return None
         try:
-            # Remove 'l' prefix if present
-            period_str = period_str.lstrip('l')
-            return int(period_str)
+            years = positive("return period", float(period_str))
         except ValueError:
             return None
+        return int(years) if years.is_integer() else None
     
     def apply_standards(self, context: ContextInfo) -> Dict:
         """Name the standards usually consulted for the context.
