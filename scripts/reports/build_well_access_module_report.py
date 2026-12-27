@@ -20,7 +20,7 @@ SPEC = kit.ReportSpec(
     title="Well access module analysis",
     subtitle="Age-banded intervention demand, resource-pool loading and lifecycle uptime, dry tree against subsea",
     package=PACKAGE,
-    reviewed_revision="afb48bc57d6e1f6f1e0ec3ab4b6cb1157d4e7161",
+    reviewed_revision="dd571f0c8c3386d68a14023d26873ad63cd23ceb",
     builder="scripts/reports/build_well_access_module_report.py",
     report_test="tests/reporting/test_well_access_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in CORE] + [
@@ -46,12 +46,17 @@ SPEC = kit.ReportSpec(
               "and the router refuses a fractional configured count instead of truncating it. "
               "Section 8 records the three refusals; valid-input values are unchanged. "
               "The reviewed baseline stays at revision C; the manifest hashes identify the "
-              "updated sources pending a new main revision."}],
+              "updated sources pending a new main revision."},
+             {"revision": "E", "date": "2026-12-27", "change":
+              "The reviewed source revision moves from revision A's commit to the revision D merge "
+              "on main (#8792, dd571f0c), which holds every bound source byte for byte. A test "
+              "checks this against main. Values are unchanged."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
                   "subsea access against hand calculations and records findings F1 to F5 (F1\n"
-                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open). The\n"
+                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open;\n"
+                  "revision E names the revision D merge on main as the reviewed source). The\n"
                   "demand projection, calibration, recovery comparison and router modules are\n"
                   "outside this revision. Calibration against field history is `NOT_EVALUATED`."),
 )
@@ -198,7 +203,7 @@ def sections(data):
         f"Uptime is {sub['uptime']['field_uptime']:.4f} subsea and {dry['uptime']['field_uptime']:.4f} "
         "dry tree [H3]. The uptime model excludes queue delays. "
         "Screening result. Verify with a qualified engineer before use.</p>",
-        f"<p>Reviewed source revision (B baseline before F2 and F3): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below. <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p>{inventory}",
+        f"<p>Reviewed source revision (the revision D merge on main, F1 to F4 fixed): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below. <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p>{inventory}",
         "<p>All inputs are assumed and synthetic. They are not calibrated rates, durations or access multipliers of any field or fleet.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Well program", "10 wells, 20-year life, A_facility 0.95", "Synthetic"),
