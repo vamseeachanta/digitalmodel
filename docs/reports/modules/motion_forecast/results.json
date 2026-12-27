@@ -204,6 +204,24 @@
     "heading": "wave heading 180.0 deg is outside the RAO grid [0, 90] deg, also after a shift of 360 deg (no extrapolation)",
     "period": "wave frequency 0.3141592653589793 rad/s is outside the RAO grid [0.628319, 1.25664] rad/s (no extrapolation)"
   },
+  "recalibrate": {
+    "affine_heave": {
+      "bias": 0.5,
+      "gain": 2.0
+    },
+    "affine_surge": {
+      "bias": 0.0,
+      "gain": 1.0
+    },
+    "constant_forecast_heave": {
+      "bias": 1.0,
+      "gain": 1.0
+    },
+    "dt_s": 0.5,
+    "no_finite_overlap_refusal": "heave: no finite measured/forecast pair in the overlaps",
+    "period_s": 10.0,
+    "samples": 40
+  },
   "reference_compare": {
     "bool_amplitude_refusal": "forecast.components[0].amplitude must be a real scalar, got True",
     "cases": {

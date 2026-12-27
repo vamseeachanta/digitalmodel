@@ -1,0 +1,1 @@
+- motion_forecast: `fit_correction` and `holdout_report` refuse a DOF whose overlaps hold no finite measured and forecast pair, which gave NaN gain, bias and RMSE (F21); module report revision I checks `recalibrate` by hand: a measured heave of 2 x + 0.5 against the forecast x gives gain 2 and bias 0.5 (#7107).

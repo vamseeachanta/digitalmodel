@@ -52,6 +52,9 @@ def _pooled_m_fc(records: Sequence[SkillRecord], dof: str) -> Tuple[np.ndarray, 
         fcs.append(fc)
     m_arr, fc_arr = np.concatenate(ms), np.concatenate(fcs)
     finite = np.isfinite(m_arr) & np.isfinite(fc_arr)  # drop MRU dropouts
+    if not finite.any():
+        # F21 (#7107): an empty pool gave NaN gain, bias and RMSE without a word
+        raise ValueError(f"{dof}: no finite measured/forecast pair in the overlaps")
     return m_arr[finite], fc_arr[finite]
 
 

@@ -251,3 +251,20 @@ def test_reference_compare_hand_cases_and_refusals():
 def test_committed_reference_compare_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["reference_compare"]["cases"]["negative"]["nrmse"] == pytest.approx([2.0, 2.0], abs=1e-12)
+
+
+def test_recalibrate_hand_cases_and_refusal():
+    """Revision I: a measured heave of 2 x + 0.5 against the forecast x gives gain 2, bias 0.5."""
+    rk = builder().calculate_recalibrate()
+    assert rk["samples"] == 40
+    assert rk["affine_heave"]["gain"] == pytest.approx(2.0, abs=1e-12)
+    assert rk["affine_heave"]["bias"] == pytest.approx(0.5, abs=1e-12)
+    assert rk["affine_surge"] == pytest.approx({"gain": 1.0, "bias": 0.0}, abs=1e-12)
+    assert rk["constant_forecast_heave"]["gain"] == 1.0
+    assert rk["constant_forecast_heave"]["bias"] == pytest.approx(1.0, abs=1e-12)
+    assert "heave" in rk["no_finite_overlap_refusal"]
+
+
+def test_committed_recalibrate_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["recalibrate"]["affine_heave"]["gain"] == pytest.approx(2.0, abs=1e-12)

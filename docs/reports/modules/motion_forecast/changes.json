@@ -38,5 +38,10 @@
     "change": "Review reference_compare, the forecast-against-reference error by lead time, and work it by hand: a 1 m, 10 s cosine sampled at 0.5 s over two 20 s bins has m0 = 0.5 m2, so a reference of s times the forecast gives nrmse = |1 - s|: 1 against a flat sea, 0 against itself, 2 against its negative and 0.5 at half height, with 40 samples per bin. One fix: a component with a NaN phase or heading, or an infinite or boolean amplitude, returned NaN (or a silent 1 m) in a bin holding samples, which reads like an empty bin (F20). It is now refused by name.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "Review recalibrate, the per-DOF affine output correction gain x + bias, and work it by hand: with the forecast sin(2 pi t / 10) sampled at 0.5 s over 20 s and a measured heave of 2 x + 0.5, least squares gives gain 2 and bias 0.5; a constant forecast falls back to gain 1 and a bias equal to the mean difference. One fix: a DOF whose overlaps hold no finite measured and forecast pair gave NaN gain, bias and RMSE with only a NumPy warning (F21). It is now refused by name.",
+    "date": "2026-12-27",
+    "revision": "I"
   }
 ]
