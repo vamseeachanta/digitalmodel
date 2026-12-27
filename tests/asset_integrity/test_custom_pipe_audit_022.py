@@ -1,7 +1,9 @@
 """Synthetic pipe checks, inches, psi, lb/ft and kN. Hand checks alongside each case."""
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.custom.MaterialProperties import MaterialProperties
@@ -294,3 +296,57 @@ def test_propagation_hand_case():
     result = PipeCapacity(cfg).collapse_propagation_specification_code_based_evaluation(
         0, OUTER, RP, 0.5)
     assert result == pytest.approx((0.5, 560.9775727230998))
+
+
+def inner_pipe(pi=3000, smys=60000):
+    """12 x 0.5 in outer pipe around a 6 x 0.5 in inner pipe with its own grade."""
+    cfg = pipe(pi=0)
+    cfg[INNER] = _make_pipe_cfg(6, 0.5, 60000, 75000, BARLOW, 0.72, 0)[OUTER]
+    cfg[INNER]["Material"]["Material_Grade"] = "Inner"
+    cfg.Material["Steel"]["Grades"]["Inner"] = {"SMYS": smys, "SMUS": 75000}
+    load = cfg.Design[0]
+    load["InternalPressure"][INNER] = pi
+    load["ExternalPressure"][INNER] = 0
+    load["InternalFluid"][INNER] = load["ExternalFluid"][INNER] = 0
+    load["Load Condition"][INNER] = "internal_pressure"
+    load["Code"][0][INNER] = "API RP 16Q-2017"
+    load["Material"]["temperature_derating"][INNER] = {"API RP 16Q-2017": 1}
+    PipeSizing(cfg).evaluate_pipe_system_properties()
+    return cfg
+
+
+def test_inner_pipe_burst_wall_at_design_pressure():
+    # Second reader's search result at 3,000 psi, zero axial force, 0.67 x 60,000 psi.
+    vm = VonMises_Pipe(inner_pipe(), INNER, 0)
+    assert vm.get_burst_minimum_thickness() == pytest.approx(0.212756, abs=5e-7)
+
+
+@pytest.mark.parametrize("override", [True, np.bool_(True), -1000, math.nan, math.inf,
+                                      "3000", 3000j, np.timedelta64(1, "s"),
+                                      datetime.date(2026, 1, 1), np.ma.masked])
+def test_invalid_pressure_override_refused(override):
+    vm = VonMises_Pipe(inner_pipe(), INNER, 0)
+    with pytest.raises(INVALID, match="internal_pressure"):
+        vm.get_burst_minimum_thickness(internal_pressure=override)
+    assert (vm.P_i, vm.t) == (3000, 0.5)
+
+
+def test_pressure_override_accepts_numpy_integer():
+    vm = VonMises_Pipe(inner_pipe(), INNER, 0)
+    assert vm.get_burst_minimum_thickness(internal_pressure=np.int32(3000)) == \
+        pytest.approx(0.212756, abs=5e-7)
+    assert vm.P_i == 3000
+
+
+@pytest.mark.parametrize("smys", [0, -60000, True, np.bool_(True), math.nan, None, "60000", np.ma.masked,
+                                  np.timedelta64(1, "s")])
+def test_invalid_inner_pipe_yield_strength_refused(smys):
+    cfg = inner_pipe(pi=0, smys=smys)
+    cfg.Design[0]["AxialForce"] = 0
+    vm = VonMises_Pipe(cfg, INNER, 0)
+    with pytest.raises(INVALID, match="SMYS"):
+        vm.get_burst_minimum_thickness()
+    with pytest.raises(INVALID, match="SMYS"):
+        vm.get_burst_pressure()
+    with pytest.raises(INVALID, match="SMYS"):
+        PipeCapacity(cfg).evaluate_pipe_wall()

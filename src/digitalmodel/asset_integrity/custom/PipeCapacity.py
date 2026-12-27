@@ -831,6 +831,16 @@ class VonMises_Pipe():
         A_o = math.pi / 4 * self.D_o**2
         return self.T_eff + self.P_i * A_i - self.P_o * A_o
 
+    def _limit_stress(self):
+        """Allowable von Mises stress (psi): ratio in (0, 1] times a finite, positive SMYS.
+
+        Each pipe's grade is checked here, before any search, so a zero, negative,
+        Boolean or non-numeric yield strength cannot return a capacity or a wall.
+        """
+        ratio = _factor('allowable_stress_to_yield_ratio',
+                        self.loads['allowable_stress_to_yield_ratio'])
+        return ratio * validate.positive('SMYS', self.section_properties['SMYS'])
+
     def get_stress(self):
         import copy
 
@@ -872,10 +882,10 @@ class VonMises_Pipe():
 
     def get_burst_minimum_thickness(self, internal_pressure=None):
         import numpy as np
-        x = _factor('allowable_stress_to_yield_ratio',
-                    self.loads['allowable_stress_to_yield_ratio']) * self.section_properties['SMYS']
-        if internal_pressure != None:
-            self.P_i = internal_pressure
+        x = self._limit_stress()
+        if internal_pressure is not None:
+            # Same domain as the load-case pressure: a finite, non-negative real.
+            self.P_i = validate.non_negative('internal_pressure', internal_pressure)
 
         t = []
         sigma = []
@@ -967,8 +977,7 @@ class VonMises_Pipe():
 
     def get_burst_pressure(self, t=None):
         import numpy as np
-        x = _factor('allowable_stress_to_yield_ratio',
-                    self.loads['allowable_stress_to_yield_ratio']) * self.section_properties['SMYS']
+        x = self._limit_stress()
         if t is not None:
             self.t = validate.positive('wall thickness', t)
 
