@@ -19,7 +19,11 @@ from digitalmodel.structural.analysis.wall_thickness import (
     WallThicknessAnalyzer,
     wall_tolerance_os_f101_2005,
 )
-from digitalmodel.structural.analysis.wall_thickness_comparison import CodeComparisonResult, compare_codes
+from digitalmodel.structural.analysis.wall_thickness_comparison import (
+    CodeComparisonResult,
+    _build_comparison_html,
+    compare_codes,
+)
 
 
 def _cfg(output_dir):
@@ -194,3 +198,67 @@ def test_riser_zone_in_both_reports(case, tmp_path):
     assert result["envelope_max_utilisation"] == pytest.approx(30 / resistance)
     assert result["overall_status"] == "FAIL"
     assert "1.077</td>" in (tmp_path / "pipeline_multicode_calcnote.html").read_text()
+
+
+def _rows(missing, check=1.25):
+    passing = CodeComparisonResult(DesignCode.ASME_B31_8, "A", {"burst": 0.8},
+                                   governing_check="burst", max_utilisation=0.8)
+    overloaded = CodeComparisonResult(DesignCode.API_RP_1111, "B", {"burst": check},
+                                      max_utilisation=missing)
+    return [passing, overloaded]
+
+
+def _reports(case, rows):
+    args = (PipeGeometry(**case["geometry"]), PipeMaterial(**case["material"]),
+            DesignLoads(**case["loads"]))
+    return build_compare_note(*args, rows, "Burst"), _build_comparison_html(*args, rows, "Burst")
+
+
+@pytest.mark.parametrize("missing", [None, float("nan"), np.float32("nan")])
+def test_overloaded_row_with_missing_maximum_governs(case, missing):
+    # Review round 2, point 1: B's only check is 1.25 > 1, so B fails and governs.
+    note, html = _reports(case, _rows(missing))
+    assert "**Overall status:** FAIL" in note
+    assert "B governs at utilisation 1.250 (check `burst`)" in note
+    assert "| B | burst | 1.250 | FAIL |" in note
+    assert "nan" not in html.lower()
+    # Plot scale: y_max = 1.2 x 1.25 = 1.5, plot height 200: A 0.8 -> 106.67, B -> 166.67.
+    assert 'height="166.66666666666669" fill="#c62828"' in html
+    assert 'height="106.66666666666667" fill="#1f77b4"' in html
+    assert "<td>1.250</td>\n            <td>burst</td>\n            <td class=\"fail\">FAIL" in html
+
+
+def test_maximum_below_a_check_does_not_hide_it(case):
+    rows = _rows(0.5)
+    note, _ = _reports(case, rows)
+    assert "B governs at utilisation 1.250" in note
+
+
+@pytest.mark.parametrize("value, line", [
+    (np.int32(2), "| B | burst | 2.000 | FAIL |"),
+    (np.float32(1.25), "| B | burst | 1.250 | FAIL |"),
+    # 1 is within the limit, and the missing maximum leaves the row unevaluated.
+    (np.int64(1), "| B | burst | not evaluated | NOT EVALUATED |"),
+])
+def test_numpy_utilisations_are_numbers(case, value, line):
+    note, _ = _reports(case, _rows(None, check=value))
+    assert line in note
+
+
+def test_maximum_above_every_check_has_no_named_check(case):
+    note, _ = _reports(case, _rows(2.0))
+    assert "B governs at utilisation 2.000 (check `not evaluated`)" in note
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(2, "s"), np.datetime64("2026-01-01"),
+                                   1 + 0j, "1.25", np.ma.masked, np.bool_(True)])
+def test_non_real_utilisations_are_refused(case, value):
+    with pytest.raises(TypeError, match="utilisation"):
+        _reports(case, _rows(value))
+
+
+def test_infinite_utilisation_is_drawn_inside_the_plot(case):
+    note, html = _reports(case, _rows(None, check=float("inf")))
+    assert "| B | burst | inf | FAIL |" in note
+    # Finite scale: y_max = max(1.25 x 1.2, 1.1) = 1.5; B is clipped to the plot height 200.
+    assert 'height="200.0" fill="#c62828"' in html
