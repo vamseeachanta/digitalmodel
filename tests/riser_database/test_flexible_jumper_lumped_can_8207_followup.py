@@ -224,3 +224,79 @@ def test_spec_writes_no_nan_drag(case, tower, tmp_path):
     assert lines  # generated
     text = "".join(p.read_text() for p in (tmp_path / "jumper_tower" / "includes").glob("*.yml"))
     assert ".nan" not in text
+
+
+# Fix round 2, point 1: the twisting column is kN.m/degree in OrcaFlex.
+# Hand arithmetic: 10 kN.m/deg x 180/pi = 572.9577951 kN.m/rad;
+# 12.5 kN.m/rad x pi/180 = 0.2181661565 kN.m/deg.
+
+def _set_tower_twist(includes, value, gamma=None):
+    path = includes / "07_lines.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    (line,) = [item for item in data["Lines"] if item["Name"] == "Tower"]
+    key = next(k for k in line if k.startswith("ConnectionxBendingStiffness"))
+    for row in line[key]:
+        row[2] = value
+    if gamma is not None:
+        line[next(k for k in line if k.startswith("Connection,"))][1][6] = gamma
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def test_finite_source_twist_reads_per_degree_and_writes_back(case, tmp_path):
+    source = _a03_copy(tmp_path, lambda inc: _set_tower_twist(inc, 10))
+    t = extract_tower(source, "Top Can")
+    (line,) = [item for item in t["lines"] if item["name"] == "Tower"]
+    for key in ("end_a", "end_b"):
+        assert line[key]["twisting_stiffness"] == pytest.approx(572.9577951, rel=1e-9)
+    lines = _generated_lines(case, t, tmp_path)
+    stiff_key = ("ConnectionxBendingStiffness, ConnectionyBendingStiffness, "
+                 "ConnectionTwistingStiffness, ConnectionDamping")
+    assert [row[2] for row in lines["Tower"][stiff_key]] == pytest.approx([10.0, 10.0])
+
+
+def test_builder_writes_twist_per_degree_like_bending():
+    from digitalmodel.solvers.orcaflex.modular_generator.builders.riser_lines_builder import (
+        RiserLinesBuilder,
+    )
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import EndConnection
+
+    end = EndConnection(type="fixed", position=[0, 0, 0], bending_stiffness=12.5,
+                        twisting_stiffness=12.5)
+    assert RiserLinesBuilder._end_stiffness(end) == pytest.approx(0.2181661565, rel=1e-9)
+    assert RiserLinesBuilder._twisting_stiffness(end) == pytest.approx(0.2181661565, rel=1e-9)
+    inf = EndConnection(type="fixed", position=[0, 0, 0], twisting_stiffness=math.inf)
+    assert RiserLinesBuilder._twisting_stiffness(inf) == "Infinity"
+    blank = EndConnection(type="fixed", position=[0, 0, 0])
+    assert RiserLinesBuilder._twisting_stiffness(blank) is None
+
+
+# Fix round 2, point 2: a boolean is not a twisting stiffness.
+
+@pytest.mark.parametrize("bad", [True, False, np.True_, np.False_, np.ma.masked,
+                                 np.timedelta64(8, "s"), datetime.timedelta(seconds=8),
+                                 datetime.datetime(2026, 1, 1), 8 + 0j, [], math.nan,
+                                 -1.0, -math.inf, "8 m"], ids=repr)
+def test_end_connection_refuses_a_bad_twisting_stiffness(bad):
+    from pydantic import ValidationError
+
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import EndConnection
+
+    with pytest.raises((TypeError, ValueError, ValidationError)):
+        EndConnection(type="fixed", position=[0, 0, 0], twisting_stiffness=bad)
+
+
+@pytest.mark.parametrize("good, expected", [(None, None), (0, 0.0), (np.int32(5), 5.0),
+                                            (math.inf, math.inf), ("12", 12.0)], ids=repr)
+def test_end_connection_accepts_a_twisting_stiffness(good, expected):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import EndConnection
+
+    end = EndConnection(type="fixed", position=[0, 0, 0], twisting_stiffness=good)
+    assert end.twisting_stiffness == expected
+
+
+# Follow-up (gamma): a torsion line with non-zero gamma is refused, not dropped.
+
+def test_extract_tower_refuses_nonzero_gamma_on_a_torsion_line(tmp_path):
+    source = _a03_copy(tmp_path, lambda inc: _set_tower_twist(inc, "Infinity", gamma=15))
+    with pytest.raises(ValueError, match="ConnectionGamma"):
+        extract_tower(source, "Top Can")

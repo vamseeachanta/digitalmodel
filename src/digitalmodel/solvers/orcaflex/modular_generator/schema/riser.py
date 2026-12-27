@@ -213,6 +213,24 @@ class EndConnection(BaseModel):
             )
         return self
 
+    @field_validator("twisting_stiffness", mode="before")
+    @classmethod
+    def validate_twisting_stiffness(cls, v):
+        """None, ``math.inf`` or a real, finite value >= 0 (kN.m/rad).
+
+        Checked before pydantic's float coercion, which reads True as 1.0 and
+        False as 0.0 (a YAML ``Yes`` would become a finite restraint).
+        Booleans, NumPy booleans, masked entries, NaN, -inf, complex and time
+        values are refused; text is left to pydantic's float parsing, which
+        refuses malformed text.
+        """
+        if v is None or isinstance(v, str):
+            return v
+        number = _v.real("twisting_stiffness", v)
+        if number == math.inf:
+            return number
+        return _v.non_negative("twisting_stiffness", number)
+
     @field_validator("position", mode="before")
     @classmethod
     def validate_line_position(cls, v, info):

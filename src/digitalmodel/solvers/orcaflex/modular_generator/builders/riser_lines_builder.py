@@ -263,11 +263,21 @@ class RiserLinesBuilder(BaseBuilder):
 
     @staticmethod
     def _twisting_stiffness(end_conn) -> float | str | None:
-        """End twisting stiffness, ``Infinity`` for an infinite one, or None."""
+        """End twisting stiffness in kN.m/degree, ``Infinity``, or None.
+
+        EndConnection gives kN.m/rad; OrcaFlex connection rows use moment per
+        degree for the whole row (Orcina OrcaFlex 11.6 help,
+        ``Attachments,Flexjoints.htm``: "line end connection stiffness ... is
+        specified in terms of moment per degree"), as ``_end_stiffness`` does
+        for the bending column. Accepted domain: None, ``math.inf`` or a real,
+        finite value >= 0, as the EndConnection field checks it.
+        """
         value = getattr(end_conn, "twisting_stiffness", None)
-        if value is not None and math.isinf(value):
+        if value is None:
+            return None
+        if math.isinf(value):
             return "Infinity"
-        return value
+        return value * _RADIANS_PER_DEGREE
 
     def _format_connection(self, end_conn) -> list:
         """Format an EndConnection as OrcaFlex connection array.

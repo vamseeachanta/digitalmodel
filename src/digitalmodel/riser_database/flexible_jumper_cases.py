@@ -244,13 +244,23 @@ def _axis_pair(name: str, pair: list[Any]) -> dict[str, float]:
             "axial": validate.non_negative(f"{name} axial", _number(axial))}
 
 
+# OrcaFlex connection stiffness is moment per degree (Orcina OrcaFlex 11.6
+# help, ``Attachments,Flexjoints.htm``); the spec uses kN.m/rad.
+_DEGREES_PER_RADIAN = 180.0 / math.pi
+
+
 def _twist(stiffness: Any) -> float | None:
-    """OrcaFlex end twisting stiffness: blank, ``Infinity`` or >= 0 (kN.m/rad)."""
+    """OrcaFlex end twisting stiffness (kN.m/degree) in kN.m/rad.
+
+    Accepted domain: blank (None), ``Infinity`` (``math.inf``), or a real,
+    finite value >= 0, multiplied by 180/pi. Booleans, NaN, other
+    infinities, complex and time values and malformed text are refused.
+    """
     if stiffness is None:
         return None
     if stiffness == "Infinity":
         return math.inf
-    return validate.non_negative("twisting stiffness", _number(stiffness))
+    return validate.non_negative("twisting stiffness", _number(stiffness)) * _DEGREES_PER_RADIAN
 
 
 def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
@@ -262,7 +272,10 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
     to kg, kg/m3 and Pa; nothing is computed.
 
     Each tower line keeps its ``IncludeTorsion`` flag and its end twisting
-    stiffness (kN.m/rad, ``math.inf`` for ``Infinity``, None when blank).
+    stiffness (kN.m/rad, converted from the source's kN.m/degree by 180/pi;
+    ``math.inf`` for ``Infinity``, None when blank). A torsion line must have
+    ConnectionGamma 0 at both ends: gamma sets its zero-torque orientation and
+    is not carried, so a non-zero gamma is refused rather than dropped.
 
     Accepted domain: every numeric source value is a real, finite number
     (text in a numeric field is read with ``float``, so PyYAML's ``212e6``
@@ -333,6 +346,11 @@ def extract_tower(source_dir: str | Path, buoy_name: str) -> dict[str, Any]:
         torsion = line.get("IncludeTorsion", False)
         if not isinstance(torsion, bool):
             raise TypeError(f"{line['Name']} IncludeTorsion must be Yes or No, got {torsion!r}")
+        if torsion:
+            for end in (end_a, end_b):
+                if validate.finite("ConnectionGamma", _number(end[6])) != 0.0:
+                    raise ValueError(f"{line['Name']} includes torsion with ConnectionGamma "
+                                     f"{end[6]!r}; only gamma 0 is supported")
         cdn = lt["Cdn"]
         if isinstance(cdn, str):
             try:
