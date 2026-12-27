@@ -37785,14 +37785,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: displaced_weight_per_length
-  line: 337
+  line: 341
   families:
   - *a60c0aff48e
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 357
+  line: 361
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -40599,7 +40599,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 809
+  line: 811
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -45541,7 +45541,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: _validate_weld
-  line: 265
+  line: 269
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50567,14 +50567,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1278
+  line: 1285
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1889
+  line: 1898
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -59296,7 +59296,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hull_girder_screening/workflow.py
   symbol: _buoyancy
-  line: 365
+  line: 416
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59828,7 +59828,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/installation/pipelay/integrity.py
   symbol: submerged_weight_per_length
-  line: 357
+  line: 361
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -59975,35 +59975,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 809
+  line: 811
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1278
+  line: 1285
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_n
-  line: 1794
+  line: 1803
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_at_immersion_n
-  line: 1860
+  line: 1869
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1889
+  line: 1898
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62460,28 +62460,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy
-  line: 1090
+  line: 1094
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy_phase
-  line: 1098
+  line: 1102
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: airy_surface_elevation
-  line: 1103
+  line: 1107
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_wave_kinematics
-  line: 1188
+  line: 1192
   families:
   - linear-wave-kinematics
   disposition: needs_review

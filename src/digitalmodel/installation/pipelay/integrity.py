@@ -224,11 +224,15 @@ def minimum_route_radius(
     float
         Minimum stable route radius [length].
     """
-    _nonnegative(bottom_tension=bottom_tension,
-                 passive_resistance_per_length=passive_resistance_per_length)
-    _positive(lateral_friction=lateral_friction,
-              submerged_weight_per_length=submerged_weight_per_length,
-              safety_factor=safety_factor)
+    bottom_tension = _v.non_negative("bottom_tension", bottom_tension)
+    passive_resistance_per_length = _v.non_negative(
+        "passive_resistance_per_length", passive_resistance_per_length
+    )
+    lateral_friction = _v.positive("lateral_friction", lateral_friction)
+    submerged_weight_per_length = _v.positive(
+        "submerged_weight_per_length", submerged_weight_per_length
+    )
+    safety_factor = _v.positive("safety_factor", safety_factor)
     if safety_factor < 1.0:
         raise ValueError(f"safety_factor must be >= 1, got {safety_factor}")
     resistance = lateral_friction * submerged_weight_per_length + passive_resistance_per_length

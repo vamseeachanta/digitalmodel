@@ -100,3 +100,15 @@ def test_holtrop_gaps_are_named():
     for name in ("cwp", "abt_m2", "hb_m", "at_m2", "cstern"):
         assert name in gaps
     assert dp.prismatic_coefficient() == pytest.approx(0.507 / 0.821, rel=1e-12)
+
+
+@pytest.mark.parametrize("cid", ["insean_pmm_bare", "iihr_pmm_bare"])
+def test_unestablished_prismatic_coefficient(cid):
+    assert dp.prismatic_coefficient(cid) is None
+
+
+def test_gravity_is_an_assumption():
+    # The rounded published value alone does not establish the gravity used.
+    assert round(30 * KN / math.sqrt(dp.G * 142), 3) == 0.414
+    assert dp.condition("full_scale")["froude_numbers"][-1] == 0.413
+    assert "standard gravity is assumed" in dp.__doc__.lower()

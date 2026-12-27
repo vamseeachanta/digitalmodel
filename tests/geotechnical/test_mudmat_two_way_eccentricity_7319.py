@@ -1,8 +1,9 @@
 """Two-way load eccentricity on a rectangular mudmat (#7319).
 
-Meyerhof (1953) effective area, also the basis of DNV-RP-C212. DNV
-Classification Note 30.4 (1992) 4.4.1.2-4.4.1.3, p.28: B' = B - 2e,
-A' = B'L, with the effective area centred on the load centre, which gives
+Meyerhof (1953) effective area, also the basis of DNV-RP-C212.
+The locator for DNV Classification Note 30.4 (1992), 4.4.1.2-4.4.1.3, p.28,
+is assumed pending verification against the official edition.
+Centring the effective area on the load gives
 B' = B - 2 e_B and L' = L - 2 e_L for two-way eccentricity, with e = M / V
 on each plan axis and A' = B' L'.
 """
@@ -62,10 +63,9 @@ def test_non_finite_second_moment_is_refused(bad):
         mudmat_bearing_capacity(width_b_m=4.0, length_l_m=6.0, moment_other_axis_knm=bad, **BASE)
 
 
-def test_cn304_source_locator_names_clause_4_4_1():
-    """CN 30.4 (1992) Sec. 4.2 is "Soil shear strength" (contents, PDF p.3);
-    the effective area is in 4.4.1.2-4.4.1.3 on p.28. The module docstring is
-    public text, so its locator must name the right clause."""
+def test_cn304_locator_is_qualified():
+    """Neither the clause nor its page has been independently verified."""
     doc = __doc__
     assert "4.4.1.2-4.4.1.3, p.28" in doc
+    assert "assumed" in doc.lower()
     assert "Sec. 4.2" not in doc

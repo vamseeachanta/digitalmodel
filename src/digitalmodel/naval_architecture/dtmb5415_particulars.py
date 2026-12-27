@@ -22,6 +22,7 @@ The page repeats the FORCE model speeds (0.86, 1.75, 2.57 m/s) and Fn for the
 INSEAN (Lpp 5.719 m) and IIHR (Lpp 3.048 m) models. Fn on Lpp and the stated
 speed cannot both hold for those rows; ``speed_fn_consistent`` reports it and
 ``speeds_from_froude`` gives the speeds implied by the stated Fn.
+Standard gravity is assumed for these checks. The geometry page does not state g.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from typing import Dict, List
 
 import yaml
 
-#: Standard gravity [m/s^2], as used for the stated Froude numbers.
+#: Standard gravity [m/s^2], assumed for Froude calculations.
 G = 9.80665
 
 _FIXTURE = ("tests", "fixtures", "test_vectors", "marine",
@@ -96,9 +97,11 @@ def speeds_from_froude(condition_id: str) -> List[float]:
     return [fn * root for fn in row["froude_numbers"]]
 
 
-def prismatic_coefficient(condition_id: str = "full_scale") -> float:
-    """CP = CB / CM from the stated coefficients (derived, not stated)."""
+def prismatic_coefficient(condition_id: str = "full_scale") -> float | None:
+    """Derived CP = CB / CM, or None if either coefficient is not established."""
     row = condition(condition_id)
+    if row["cb"] is None or row["cm"] is None:
+        return None
     return row["cb"] / row["cm"]
 
 

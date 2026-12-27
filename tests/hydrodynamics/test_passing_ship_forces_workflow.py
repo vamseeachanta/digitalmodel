@@ -136,3 +136,54 @@ def test_router_rejects_negative_depth(tmp_path):
     cfg = _cfg(tmp_path, water_depth=-5.0)
     with pytest.raises(ValueError, match="water_depth"):
         router(cfg)
+
+
+def _si_passage(tmp_path, **overrides):
+    vessel = {"length": 200, "beam": 30, "midship_area": 240}
+    settings = dict(moored_vessel=vessel.copy(), passing_vessel=vessel.copy(),
+                    water_density=1025, passing_velocity=3, separation_distance=60,
+                    water_depth=None, stagger={"values": [0]})
+    settings.update(overrides)
+    return router(_cfg(tmp_path, **settings))["passing_ship_forces"]
+
+
+@pytest.mark.parametrize("nodes", [2, 3])
+def test_yaw_needs_resolved_quadrature(tmp_path, nodes):
+    # Independent Simpson integral at 60 m. The two Gauss nodes both null the yaw factor.
+    stagger = {"values": [60]}
+    with pytest.raises(ValueError, match="quadrature_nodes"):
+        _si_passage(tmp_path, stagger=stagger, quadrature_nodes=nodes)
+    assert _si_passage(tmp_path, stagger=stagger)["peak_yaw_moment"] == pytest.approx(2493466.87)
+
+
+def test_stagger_units_require_boolean(tmp_path):
+    sweep = {"start": 40, "stop": 60, "num": 3, "normalized": "false"}
+    with pytest.raises(ValueError, match="normalized"):
+        _si_passage(tmp_path, stagger={"range": sweep})
+    sweep["normalized"] = False
+    assert _si_passage(tmp_path, stagger={"range": sweep})["peak_sway_force"] == pytest.approx(41936.90)
+
+
+@pytest.mark.parametrize("inputs, field", [
+    ({"moored_vessel": {"length": 200, "beam": True, "midship_area": 240},
+      "separation_distance": 20}, "beam"),
+    ({"water_density": True}, "water_density"),
+    ({"stagger": {"values": [False]}}, "stagger"),
+    ({"water_depth": 12, "n_images": 1.9}, "n_images"),
+    ({"water_depth": 12, "n_images": True}, "n_images"),
+    ({"quadrature_nodes": 96.5}, "quadrature_nodes"),
+    ({"stagger": {"range": {"start": -60, "stop": 60, "num": 2.9}}}, "num"),
+    ({"water_depth": 5}, "water_depth"),
+    ({"water_depth": float("inf")}, "water_depth"),
+])
+def test_invalid_passage_inputs(tmp_path, inputs, field):
+    with pytest.raises(ValueError, match=field):
+        _si_passage(tmp_path, **inputs)
+
+
+@pytest.mark.parametrize("positions, absent", [
+    ([0, 10, 20], "max_sway_repulsion"), ([150, 160, 170], "max_sway_attraction"),
+])
+def test_absent_sway_direction_is_zero(tmp_path, positions, absent):
+    result = _si_passage(tmp_path, stagger={"values": positions})
+    assert result[absent] == 0

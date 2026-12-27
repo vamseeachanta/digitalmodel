@@ -233,8 +233,8 @@ def test_router_section_modulus_scantlings(tmp_path):
             "scantlings": {
                 "depth_m": 5.0,
                 "elements": [
-                    {"name": "deck", "breadth_m": 10.0, "thickness_m": 0.02, "z_m": 5.0},
-                    {"name": "bottom", "breadth_m": 10.0, "thickness_m": 0.03, "z_m": 0.0},
+                    {"name": "deck", "breadth_m": 10.0, "thickness_m": 0.02, "z_m": 4.99},
+                    {"name": "bottom", "breadth_m": 10.0, "thickness_m": 0.03, "z_m": 0.015},
                     {"name": "side_p", "height_m": 5.0, "thickness_m": 0.01, "z_m": 2.5},
                     {"name": "side_s", "height_m": 5.0, "thickness_m": 0.01, "z_m": 2.5},
                 ],
@@ -244,7 +244,7 @@ def test_router_section_modulus_scantlings(tmp_path):
     cfg = router(cfg)
     result = cfg["hull_girder_screening"]
     assert result["section_properties"]["neutral_axis_m"] == pytest.approx(
-        25.0 / 12.0, rel=1e-6
+        (0.2 * 4.99 + 0.3 * 0.015 + 0.1 * 2.5) / 0.6, rel=1e-6
     )
     assert result["section_modulus"][0]["sm_source"] == "scantlings"
 
@@ -426,3 +426,101 @@ def test_engine_registers_basename():
         encoding="utf-8"
     )
     assert 'basename == "hull_girder_screening"' in source
+
+
+def _box(tmp_path, cargo=0, shear=3000, moment=80000, **overrides):
+    loads = [{"name": "hull", "weight_t": 2000, "x_start_m": 0, "x_end_m": 100}]
+    if cargo:
+        loads.append({"name": "cargo", "weight_t": cargo, "x_start_m": 25, "x_end_m": 75})
+    return _cfg(tmp_path, weights={"lightship": loads, "tanks": [], "point_weights": []},
+                allowables={
+                    "shear_force": {"x_m": [0, 100], "positive_t": [shear] * 2, "symmetric": True},
+                    "bending_moment": {"x_m": [0, 100], "hogging_t_m": [moment] * 2, "symmetric": True},
+                }, **overrides)
+
+
+@pytest.mark.parametrize("count", [21, 24])
+def test_box_shear_at_load_steps(tmp_path, count):
+    result = router(_box(tmp_path, 4000, shear=975, n_stations=count))["hull_girder_screening"]
+    assert abs(result["max_shear_t"]) == pytest.approx(4000 / 100 * 25)
+    assert result["max_shear_utilization"] == pytest.approx(1000 / 975)
+    assert result["screening_status"] == "fail"
+    assert len(result["stations"]) == count
+
+
+def test_direct_buoyancy_between_stations(tmp_path):
+    x, b = [0], [20]
+    for centre, delta in [(12.5, 10), (37.5, -10), (62.5, -10), (87.5, 10)]:
+        x.extend([centre - 2.5, centre, centre + 2.5])
+        b.extend([20, 20 + delta, 20])
+    direct = {"method": "direct", "x_m": x + [100], "buoyancy_per_m_t": b + [20]}
+    result = router(_box(tmp_path, n_stations=21, moment=500, buoyancy=direct))["hull_girder_screening"]
+    # Two opposite triangles of 25 t each, 25 m apart on the aft half.
+    assert result["max_sagging_t_m"] == pytest.approx(-25 * 25)
+    assert result["screening_status"] == "fail"
+
+
+def test_wave_breakpoint_between_stations(tmp_path):
+    cfg = _box(tmp_path, n_stations=11, wave_loads={"beam_m": 20, "block_coefficient": 0.9},
+               frames=[{"name": "forward", "x_m": 65}])
+    cfg["hull_girder_screening"]["allowables"].update(
+        total_shear_force={"x_m": [0, 100], "positive_t": [2000] * 2, "symmetric": True},
+        total_bending_moment={"x_m": [0, 65, 100], "hogging_t_m": [40000, 27500, 40000],
+                              "symmetric": True})
+    result = router(cfg)["hull_girder_screening"]
+    # S11.2.2.1, M = 1 at 0.65 L.
+    sag = -0.11 * (10.75 - 2**1.5) * 100**2 * 20 * 1.6 / 9.81
+    assert result["total_utilization"][0]["wave_sagging_t_m"] == pytest.approx(sag)
+    assert result["max_total_bending_utilization"] == pytest.approx(-sag / 27500)
+    assert result["screening_status"] == "fail"
+
+
+@pytest.mark.parametrize("element", [
+    {"height_m": 10, "thickness_m": 0.02, "z_m": 5},
+    {"breadth_m": 20, "thickness_m": 0.02, "z_m": 0.008},
+])
+def test_scantling_extremes_outside_section(tmp_path, element):
+    elements = [element, element, {"breadth_m": 20, "thickness_m": 0.016, "z_m": 0.008},
+                {"breadth_m": 20, "thickness_m": 0.016, "z_m": 7.992}]
+    section = {"yield_mpa": 235, "scantlings": {"depth_m": 8, "elements": elements}}
+    with pytest.raises(ValueError, match="depth_m"):
+        router(_box(tmp_path, 8500, section_modulus=section))
+    if "height_m" in element:
+        section["scantlings"]["depth_m"] = 10
+        result = router(_box(tmp_path, 8500, section_modulus=section))["hull_girder_screening"]
+        assert result["section_properties"]["sm_deck_m3"] == pytest.approx(2.45372, rel=1e-5)
+        assert result["screening_status"] == "fail"
+
+
+def test_closure_requires_boolean(tmp_path):
+    direct = {"method": "direct", "x_m": [0, 100], "buoyancy_per_m_t": [19.92] * 2,
+              "closure_correction": "false"}
+    with pytest.raises(ValueError, match="closure_correction"):
+        router(_box(tmp_path, moment=200, buoyancy=direct))
+    direct["closure_correction"] = False
+    result = router(_box(tmp_path, moment=200, buoyancy=direct))["hull_girder_screening"]
+    assert result["max_hogging_t_m"] == pytest.approx(0.08 * 100**2 / 2)
+    assert result["screening_status"] == "fail"
+
+
+@pytest.mark.parametrize("invalid", [False, 0, "", {}])
+def test_tanks_must_be_a_list(tmp_path, invalid):
+    cfg = _box(tmp_path)
+    cfg["hull_girder_screening"]["weights"]["tanks"] = invalid
+    with pytest.raises(ValueError, match="tanks"):
+        router(cfg)
+
+
+def test_boolean_tank_weight_is_not_a_tonne(tmp_path):
+    cfg = _box(tmp_path)
+    cfg["hull_girder_screening"]["weights"]["tanks"].append(
+        {"name": "tank", "weight_t": True, "x_start_m": 49, "x_end_m": 51})
+    with pytest.raises(ValueError, match="weight_t"):
+        router(cfg)
+
+
+def test_duplicate_hydrostatic_positions(tmp_path):
+    stations = [{"x_m": x, "drafts_m": [0, 5], "areas_m2": [0, 100]} for x in [0, 100, 100]]
+    table = {"method": "hydrostatics_table", "stations": stations}
+    with pytest.raises(ValueError, match="duplicate"):
+        router(_box(tmp_path, buoyancy=table))

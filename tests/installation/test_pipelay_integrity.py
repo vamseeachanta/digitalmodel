@@ -230,3 +230,14 @@ def test_top_lay_tension():
 def test_top_lay_tension_equals_wsub_times_R_plus_d():
     w_sub, d, r = 1500.0, 80.0, 220.0
     assert top_lay_tension(w_sub, d, r) == pytest.approx(w_sub * (r + d))
+
+
+def test_route_radius_unsigned_tension_product():
+    import numpy as np
+
+    radius = minimum_route_radius(
+        np.array(40000, dtype=np.uint16), 0.8, 300,
+        passive_resistance_per_length=50, safety_factor=np.array(2, dtype=np.uint16),
+    )
+    assert radius == pytest.approx(80000 / 290)
+    assert route_radius_factor_of_safety(100, radius) == pytest.approx(0.3625)

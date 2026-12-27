@@ -24,6 +24,7 @@ import yaml
 
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
     assembly_lumped_hydrodynamics,
+    assembly_rotating_drag,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -149,4 +150,22 @@ def test_child_attitude_cannot_default_to_zero(manifold_inputs):
     block["AddedMassCoefficient"] = [0.2, 0.5, 1.1]
     del block["InitialAttitude"]
     with pytest.raises(ValueError, match="Block B.*InitialAttitude"):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+
+
+@pytest.mark.parametrize("key", ["DragAreaMoment", "DragMomentCoefficient"])
+def test_rotational_drag_needs_both_vectors(manifold_inputs, key):
+    _, buoys = manifold_inputs
+    block = next(b for b in buoys if b["Name"] == "Block B")
+    buoys[:] = [b for b in buoys if b["Name"] in ("Main Buoy", "Block B")]
+    block.update(InitialAttitude=[0, 0, 90], DragAreaMoment=[1, 1.5, 2.5],
+                 DragMomentCoefficient=[2, 2, 2])
+    hydro = assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy", parent_depth_m=-1)
+    result = assembly_rotating_drag(hydro, fluid_velocity_m_s=[0, 0, 0],
+                                    angular_velocity_rad_s=[0.2, 0, 0])
+    # Half wet, local y aligned with negative parent x.
+    assert result["part_moment_nm"][0] == pytest.approx(-0.25 * RHO * 3 * 0.2**2)
+    assert result["moment_nm"][0] == pytest.approx(-538.220699)
+    del block[key]
+    with pytest.raises(ValueError, match=key):
         assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")

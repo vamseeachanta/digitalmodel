@@ -47,6 +47,7 @@ from digitalmodel.hydrodynamics.wang_passing_ship import (
     DEFAULT_N_IMAGES,
     DEFAULT_QUAD_NODES,
     WangVessel,
+    _require_int,
     wang_passing_forces,
 )
 
@@ -61,25 +62,32 @@ def router(cfg: dict) -> dict:
     separation = _positive_float(settings, "separation_distance")
     velocity = _finite_float(settings, "passing_velocity")
     depth = _optional_positive_float(settings, "water_depth")
-    n_images = int(settings.get("n_images", DEFAULT_N_IMAGES))
-    if n_images < 1:
-        raise ValueError("passing_ship_forces n_images must be >= 1")
-    n_nodes = int(settings.get("quadrature_nodes", DEFAULT_QUAD_NODES))
+    n_images = settings.get("n_images", DEFAULT_N_IMAGES)
+    _require_int(n_images, "n_images", minimum=1)
+    n_nodes = settings.get("quadrature_nodes", DEFAULT_QUAD_NODES)
+    # At order two both Gauss nodes are roots of the yaw integrand's area factor.
+    _require_int(n_nodes, "quadrature_nodes", minimum=3)
     stagger = _stagger(settings, moored)
     beams = _beams(settings)
+    if beams is not None and depth is not None:
+        for vessel, beam in zip((moored, passing), beams):
+            if vessel.midship_area > beam * depth:
+                raise ValueError("midship_area exceeds beam times water_depth")
 
-    result = wang_passing_forces(
-        stagger,
-        separation,
-        moored,
-        passing,
-        velocity,
-        density,
-        depth=depth,
-        n_images=n_images,
-        n_nodes=n_nodes,
-        beams=beams,
-    )
+    def integrate(order):
+        return wang_passing_forces(
+            stagger, separation, moored, passing, velocity, density,
+            depth=depth, n_images=int(n_images), n_nodes=int(order), beams=beams,
+        )
+
+    result = integrate(n_nodes)
+    if n_nodes < DEFAULT_QUAD_NODES:
+        # Check reduced orders against the validated production order.
+        reference = integrate(DEFAULT_QUAD_NODES)
+        for component in ("surge", "sway", "yaw"):
+            if not np.allclose(getattr(result, component), getattr(reference, component),
+                               rtol=1e-3, atol=1e-8):
+                raise ValueError(f"quadrature_nodes does not resolve {component}")
 
     rows = [
         {
@@ -145,8 +153,8 @@ def _summary(result, depth, n_images, separation) -> dict[str, Any]:
         "peak_sway_stagger": at_sway,
         "peak_yaw_moment": peak_yaw,
         "peak_yaw_stagger": at_yaw,
-        "max_sway_attraction": float(np.max(sway)),
-        "max_sway_repulsion": float(np.min(sway)),
+        "max_sway_attraction": max(0.0, float(np.max(sway))),
+        "max_sway_repulsion": min(0.0, float(np.min(sway))),
     }
 
 
@@ -186,44 +194,40 @@ def _stagger(settings: dict[str, Any], moored: WangVessel) -> np.ndarray:
     if values is not None:
         if not isinstance(values, list) or not values:
             raise ValueError("passing_ship_forces stagger.values must be a non-empty list")
-        return np.asarray([float(v) for v in values])
+        return np.asarray([_number(v, "stagger.values") for v in values])
     if not isinstance(rng, dict):
         raise ValueError("passing_ship_forces stagger.range must be a mapping")
     start = _finite_float(rng, "start", "stagger.range.start")
     stop = _finite_float(rng, "stop", "stagger.range.stop")
-    num = int(rng.get("num", 0))
-    if num < 2:
-        raise ValueError("passing_ship_forces stagger.range.num must be >= 2")
-    scale = moored.length if rng.get("normalized", False) else 1.0
-    return np.linspace(start * scale, stop * scale, num)
+    num = rng.get("num")
+    _require_int(num, "stagger.range.num", minimum=2)
+    normalized = rng.get("normalized", False)
+    if not isinstance(normalized, bool):
+        raise ValueError("stagger.range.normalized must be a Boolean")
+    scale = moored.length if normalized else 1.0
+    return np.linspace(start * scale, stop * scale, int(num))
 
 
 def _positive_float(source: dict[str, Any], name: str, label: str | None = None) -> float:
-    label = label or name
-    value = source.get(name)
-    if value is None:
-        raise ValueError(f"passing_ship_forces {label} is required")
-    value = float(value)
+    value = _finite_float(source, name, label)
     if value <= 0.0:
-        raise ValueError(f"passing_ship_forces {label} must be positive")
+        raise ValueError(f"passing_ship_forces {label or name} must be positive")
     return value
 
 
 def _optional_positive_float(source: dict[str, Any], name: str) -> float | None:
-    value = source.get(name)
-    if value is None:
-        return None
-    value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"passing_ship_forces {name} must be positive when given")
-    return value
+    return None if source.get(name) is None else _positive_float(source, name)
 
 
 def _finite_float(source: dict[str, Any], name: str, label: str | None = None) -> float:
-    label = label or name
-    value = source.get(name)
+    return _number(source.get(name), label or name)
+
+
+def _number(value: Any, label: str) -> float:
     if value is None:
         raise ValueError(f"passing_ship_forces {label} is required")
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"passing_ship_forces {label} must be numeric")
     value = float(value)
     if not np.isfinite(value):
         raise ValueError(f"passing_ship_forces {label} must be finite")

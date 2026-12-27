@@ -790,8 +790,10 @@ def assembly_totals(source_dir: str | Path, parent_name: str) -> dict[str, Any]:
 def _hydro_axes(buoy: dict[str, Any], key: str, *, default: Any = ...,
                 nonnegative: bool = False) -> list:
     """Read one local vector. Only reference mass and Cm allow per-axis defaults."""
-    values = buoy.get(key, [default] * 3) if default is not ... else buoy[key]
     name = f"{buoy['Name']} {key}"
+    if default is ... and key not in buoy:
+        raise ValueError(f"{name} is required")
+    values = buoy.get(key, [default] * 3)
     if not isinstance(values, list) or len(values) != 3:
         raise ValueError(f"{name} must hold three values")
     check = validate.non_negative if nonnegative else validate.finite
@@ -870,7 +872,9 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
       Off-diagonal terms can produce transverse drag.
     - ``lumped_drag_parts``: per lumped part its proportion wet, its
       proportion-wet-scaled Cd x drag area tensor (parent axes) and its load
-      point, the centre of wetted volume in parent axes. Orcina, "6D buoy
+      point, the centre of wetted volume in parent axes. Each part requires
+      explicit three-axis ``DragAreaMoment`` and ``DragMomentCoefficient``
+      values, including zeros for absent rotational drag. Orcina, "6D buoy
       theory: Overview": the hydrodynamic loads of a lumped buoy are scaled
       by the proportion wet and applied at the centre of wetted volume, taken
       (1 - PW) h/2 below the specified centre of volume (retrieved
@@ -969,8 +973,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         inertia_ref = _hydro_axes(b, "HydrodynamicInertia", default=0.0, nonnegative=True)
         inertia_ca = _hydro_axes(b, "AddedInertiaCoefficient", default=0.0)
         cm_values = _hydro_axes(b, "FluidAccelerationForceCoefficient", default=None)
-        moment_area = _hydro_axes(b, "DragAreaMoment", default=0.0, nonnegative=True)
-        moment_cd = _hydro_axes(b, "DragMomentCoefficient", default=0.0)
+        moment_area = _hydro_axes(b, "DragAreaMoment", nonnegative=True)
+        moment_cd = _hydro_axes(b, "DragMomentCoefficient")
         for axis in range(3):
             reference = masses[axis]
             mass = displaced if reference is None else reference * 1000.0
@@ -1394,7 +1398,9 @@ def assembly_rotating_drag(hydro: dict[str, Any], *, fluid_velocity_m_s: Iterabl
         speed = math.sqrt(sum(c * c for c in u))
         tensor = part["cd_area_tensor_m2"]
         f = [0.5 * rho * speed * sum(tensor[i][k] * u[k] for k in range(3)) for i in range(3)]
-        rotational = part.get("cd_moment_area_tensor_m5", [[0.0] * 3 for _ in range(3)])
+        rotational = part.get("cd_moment_area_tensor_m5")
+        if rotational is None:
+            raise ValueError("cd_moment_area_tensor_m5 is required for rotational drag")
         m = [-0.5 * rho * spin * sum(rotational[i][k] * omega[k] for k in range(3))
              for i in range(3)]
         for i in range(3):
