@@ -47,8 +47,8 @@ SPEC = kit.ReportSpec(
               "non-text index entry or line number as invalid-tag or invalid-line instead of "
               "crashing (#8459). The tag input checks go through digitalmodel.common.validate, so "
               "importing the package now loads NumPy; section 2 says so. No reported value changes. "
-              "The reviewed revision is the merge commit of the pull request branch; it is to be "
-              "rebound to the merge commit on main."}],
+              "The reviewed revision is branch commit 1afab077, which holds the bound source "
+              "bytes; it is to be rebound to the merge commit on main."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"

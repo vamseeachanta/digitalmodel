@@ -20,7 +20,7 @@
     "revision": "D"
   },
   {
-    "change": "parse_tag and parse_line_number refuse a value that is not text (NaN, a number, a boolean, bytes, None) with TagError; before, None, NaN, numbers and booleans raised AttributeError and bytes raised TypeError. check_sheet reports such an item tag as invalid-tag (None stays missing-tag; 0, False and b'' were missing-tag before), and a non-text index entry or line number as invalid-tag or invalid-line instead of crashing (#8459). The tag input checks go through digitalmodel.common.validate, so importing the package now loads NumPy; section 2 says so. No reported value changes. The reviewed revision is the merge commit of the pull request branch; it is to be rebound to the merge commit on main.",
+    "change": "parse_tag and parse_line_number refuse a value that is not text (NaN, a number, a boolean, bytes, None) with TagError; before, None, NaN, numbers and booleans raised AttributeError and bytes raised TypeError. check_sheet reports such an item tag as invalid-tag (None stays missing-tag; 0, False and b'' were missing-tag before), and a non-text index entry or line number as invalid-tag or invalid-line instead of crashing (#8459). The tag input checks go through digitalmodel.common.validate, so importing the package now loads NumPy; section 2 says so. No reported value changes. The reviewed revision is branch commit 1afab077, which holds the bound source bytes; it is to be rebound to the merge commit on main.",
     "date": "2026-12-26",
     "revision": "E"
   }
