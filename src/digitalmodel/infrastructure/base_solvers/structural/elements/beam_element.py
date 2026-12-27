@@ -7,6 +7,8 @@ import numpy as np
 from typing import Dict, Any, List, Tuple
 import logging
 
+from digitalmodel.common import validate
+
 logger = logging.getLogger(__name__)
 
 
@@ -54,14 +56,25 @@ class BeamElement:
         self.elem_id = elem_id
         self.node1 = node1
         self.node2 = node2
-        self.coord1 = np.array(coord1, dtype=float)
-        self.coord2 = np.array(coord2, dtype=float)
+        # Domain: finite coordinates; E, I and A finite and positive; the
+        # extreme-fibre distance, when given, finite, positive and at least
+        # sqrt(I/A), since I = integral of y^2 dA <= c^2 A for any section.
+        self.coord1 = validate.finite_values("coord1", coord1)
+        self.coord2 = validate.finite_values("coord2", coord2)
 
         # Material and geometric properties
-        self.E = float(E)  # Young's modulus
-        self.I = float(I)  # Second moment of inertia
+        self.E = validate.positive("E", E)  # Young's modulus
+        self.I = validate.positive("I", I)  # Second moment of inertia
+        self.A = validate.positive("A", A)  # Cross-sectional area
+        if extreme_fibre_m is not None:
+            extreme_fibre_m = validate.positive("extreme_fibre_m", extreme_fibre_m)
+            radius_of_gyration = np.sqrt(self.I / self.A)
+            if extreme_fibre_m < radius_of_gyration * (1.0 - 1e-12):
+                raise ValueError(
+                    f"Element {elem_id}: extreme_fibre_m {extreme_fibre_m!r} m is below "
+                    f"sqrt(I/A) = {radius_of_gyration:.6g} m; no section has these properties"
+                )
         self.extreme_fibre_m = extreme_fibre_m
-        self.A = float(A)  # Cross-sectional area
 
         # Compute element length and orientation
         dx = self.coord2[0] - self.coord1[0]

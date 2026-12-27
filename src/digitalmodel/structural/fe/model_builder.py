@@ -186,7 +186,7 @@ def _elements(
                 E=float(item.get("E", material["E"])),
                 I=float(item["I"]),
                 A=float(item["A"]),
-                extreme_fibre_m=_number("c", item["c"], positive=True) if "c" in item else None,
+                extreme_fibre_m=_number("c", item["c"]) if "c" in item else None,
             )
         )
     return elements

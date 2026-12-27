@@ -168,3 +168,45 @@ def test_unusable_beam_input(tmp_path, group, key, value):
     cfg["von_mises"][group][0][key] = value
     with pytest.raises(ValueError):
         von_mises_workflow.router(cfg)
+
+
+def _circle(tmp_path, c):
+    cfg = _unit_beam(tmp_path, -55000)
+    cfg["von_mises"]["elements"][0].update(A=math.pi*0.1**2/4, I=math.pi*0.1**4/64, c=c)
+    return cfg
+
+
+def test_extreme_fibre_below_radius_of_gyration(tmp_path):
+    """Review round 2 point 3: c=0.020 m < sqrt(I/A)=0.025 m gave a false pass."""
+    with pytest.raises(ValueError, match="sqrt"):
+        von_mises_workflow.router(_circle(tmp_path, 0.020))
+
+
+def test_extreme_fibre_at_radius_of_gyration(tmp_path):
+    # Lower bound c = sqrt(I/A) = d/4 = 0.025 m: 55,000 * 0.025 / (pi 0.1^4/64) = 280.113 MPa.
+    result = von_mises_workflow.router(_circle(tmp_path, 0.025))["von_mises"]
+    assert result["max_stress"] == pytest.approx(280.113e6, rel=1e-5)
+    assert result["n_critical"] == 1
+
+
+@pytest.mark.parametrize("c", [0.0, -0.05, math.nan, math.inf, True, None, 1j])
+def test_unusable_extreme_fibre(tmp_path, c):
+    with pytest.raises((ValueError, TypeError)):
+        von_mises_workflow.router(_circle(tmp_path, c))
+
+
+def test_beam_element_domain():
+    import numpy as np
+    from digitalmodel.infrastructure.base_solvers.structural.elements.beam_element import (
+        BeamElement,
+    )
+    def make(**kw):
+        args = dict(elem_id=1, node1=1, node2=2, coord1=[0, 0], coord2=[1, 0],
+                    E=np.int64(200_000_000_000), I=np.int32(2), A=np.int32(8))
+        return BeamElement(**{**args, **kw})
+    assert make(extreme_fibre_m=np.int32(1)).extreme_fibre_m == 1.0  # sqrt(2/8) = 0.5 <= 1
+    for bad in [dict(A=True), dict(I=np.nan), dict(E=np.timedelta64(1, "s")),
+                dict(coord2=[np.nan, 0]), dict(extreme_fibre_m=np.bool_(True)),
+                dict(extreme_fibre_m=0.4)]:
+        with pytest.raises((ValueError, TypeError)):
+            make(**bad)
