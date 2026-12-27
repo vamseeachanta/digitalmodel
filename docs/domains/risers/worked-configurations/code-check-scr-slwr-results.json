@@ -30,28 +30,28 @@
  "factors": [
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 95,
+   "line": 112,
    "name": "burst design factor f_d",
    "status": "cited",
    "unit": "1"
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 138,
+   "line": 158,
    "name": "collapse design factor f_c",
    "status": "cited",
    "unit": "1"
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 38,
+   "line": 47,
    "name": "combined base design factor F_d",
    "status": "cited",
    "unit": "1"
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 93,
+   "line": 110,
    "name": "burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID)",
    "status": "cited",
    "text": "p_b = 0.45 * (smys + smts)",
@@ -60,7 +60,7 @@
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 129,
+   "line": 147,
    "name": "collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2)",
    "status": "cited",
    "text": "p_c = p_el * p_y",
@@ -69,16 +69,16 @@
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 206,
+   "line": 230,
    "name": "combined pressure capacity p_capacity = p_b for p_net \u2265 0, otherwise p_c",
    "status": "cited",
-   "text": "_, _, p_capacity = self._collapse_pressures(geometry, material)",
+   "text": "_, _, p_capacity = self._collapse_pressures(",
    "unit": "Pa",
    "value": null
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 215,
+   "line": 241,
    "name": "combined correction F_d_corr = sqrt(max(0, F_d\u00b2 \u2212 (p_net/p_capacity)\u00b2))",
    "status": "cited",
    "text": "f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))",
@@ -87,7 +87,7 @@
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 199,
+   "line": 222,
    "name": "yield tension T_y = SMYS A",
    "status": "cited",
    "text": "T_y = A * smys",
@@ -96,7 +96,7 @@
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-   "line": 60,
+   "line": 69,
    "name": "first-yield moment M_y = (\u03c0/4) SMYS (OD \u2212 t)\u00b2 t",
    "status": "cited",
    "text": "(math.pi / 4) * smys",
@@ -105,7 +105,7 @@
   },
   {
    "file": "src/digitalmodel/subsea/riser/riser_case_screening.py",
-   "line": 117,
+   "line": 118,
    "name": "utilisation limit 1.0",
    "status": "cited",
    "text": "within_limit(max_util, 1.0)",

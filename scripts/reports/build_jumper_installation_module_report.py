@@ -205,7 +205,7 @@ def render(data):
               f'<line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/>'
               f'<line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/>'
               f'<text x="60" y="190">Hs = 1.0 m</text><text x="580" y="190">Hs = 3.0 m</text>'
-              f'<text x="5" y="34">{top:.2f}</text><text x="40" y="174">0</text>'
+              f'<text x="5" y="34">{top:.5f}</text><text x="40" y="174">0</text>'
               f'<text x="640" y="{xy(3.0, hs_pts[-1][1])[1] + 4:.1f}">lowering</text>'
               f'<text x="640" y="{xy(3.0, hs_pts[-1][2])[1] + 4:.1f}">splash</text>'
               f'<text x="290" y="210">utilisation [-] against Hs [m]</text></svg>')

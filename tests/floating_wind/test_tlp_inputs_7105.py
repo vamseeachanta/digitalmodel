@@ -49,7 +49,9 @@ def test_hand_values():
     k = 4 * 5.0e9 / 175.0
     assert p.heave_natural_period_s == pytest.approx(
         2 * math.pi * math.sqrt(1.3 * light_kg / k), rel=1e-12)
-    kyy = 0.45 * 60.0
+    top = 25 + (1017 * 150 + 1263 * 82.5) / 2280
+    # Parallel-axis contribution of two masses about their common centre.
+    kyy = math.hypot(0.45 * 60, math.sqrt(3000 * 2280) / 5280 * (top - 0.45 * 25))
     assert p.pitch_natural_period_s == pytest.approx(
         2 * math.pi * math.sqrt(1.3 * light_kg * kyy**2 / (k * 30.0**2 / 2)), rel=1e-12)
     assert p.tendon_stabilised is True and p.feasible is True

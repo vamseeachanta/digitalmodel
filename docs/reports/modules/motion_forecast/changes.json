@@ -28,5 +28,15 @@
     "change": "Fix F7: GridRAO takes mirror_xz for a hull symmetric about its xz plane. A 0-180 deg grid is extended to -180-180 deg by the reflection y -> -y (heading beta to -beta): surge, heave and pitch keep their sign, sway, roll and yaw change it (derived here). Worked by hand on a three-heading grid: yaw at 270 deg is minus yaw at 90 deg. The option is off by default, and a grid that does not run from 0 to 180 deg is refused.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "Review measured and measured_source, the measured-motion record and its ingest, and work them by hand: a 20 s window on a record from 100 to 160 s at 1 s keeps t >= 140 s, so 21 samples, and a two-row CSV has now = 10.5 s with the second row's values. Three fixes: an infinite time stamp passed the ascending check and became now (F17); window(NaN) raised 't must be a non-empty 1-D array' and window(True) was read as 1 s (F18); a negative or NaN noise_std in SyntheticMMS returned the noiseless truth and an infinite one gave infinite motions (F19). All are now refused with ValueError.",
+    "date": "2026-12-27",
+    "revision": "G"
+  },
+  {
+    "change": "Review reference_compare, the forecast-against-reference error by lead time, and work it by hand: a 1 m, 10 s cosine sampled at 0.5 s over two 20 s bins has m0 = 0.5 m2, so a reference of s times the forecast gives nrmse = |1 - s|: 1 against a flat sea, 0 against itself, 2 against its negative and 0.5 at half height, with 40 samples per bin. One fix: a component with a NaN phase or heading, or an infinite or boolean amplitude, returned NaN (or a silent 1 m) in a bin holding samples, which reads like an empty bin (F20). It is now refused by name.",
+    "date": "2026-12-27",
+    "revision": "H"
   }
 ]

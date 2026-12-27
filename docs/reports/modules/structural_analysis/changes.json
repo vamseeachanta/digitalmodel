@@ -23,5 +23,10 @@
     "change": "Rebinds the reviewed source revision to main commit bedd9be7 (the merge of #6529), which holds the bound package bytes of revisions A to D. The historical baseline d962227b is not a commit of main (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "#8970: PipeGeometry refuses boolean, complex, text, masked, timedelta and datetime fields. The source digests are now the current bytes of the commit that carries this report; bedd9be7 stays the calculation baseline of revisions A to D, and its wall_thickness.py differs from the hashed file by that input validation only. No reported value changes.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]
