@@ -137,7 +137,49 @@ def test_boolean_gml_readings_are_not_one_inch(tmp_path):
         _gml(cfg)
 
 
-@pytest.mark.parametrize("bad", [True, math.nan])
+def test_gml_still_requires_a_complete_grid(tmp_path):
+    with pytest.raises(ValueError, match="wall"):
+        _gml(_gml_cfg(tmp_path, [[0.4, math.nan, 0.4, 0.4]]))
+
+
+@pytest.mark.parametrize("last, tc, level1, level2", [
+    (0.5, 2.8 / 6, 399.664043, 449.271002),
+    (math.nan, 2.3 / 5, 397.305141, 444.932646),
+])
+def test_lml_averages_only_measured_background_cells(last, tc, level1, level2):
+    # First column is the flaw. The background has two 0.400 readings and
+    # four or three 0.500 readings. Hand check with r = 0.300 / tc and
+    # Mt = 1 + 1.285 L / sqrt(24 tc) for L = 3 (L1) and 1 (first L2 pitch):
+    # P = 1000 tc r Mt / ((Mt - 1 + r) 0.9).
+    row = _profile(grid={"values": [[0.3, 0.4, 0.5], [0.3, 0.4, 0.5], [0.5, 0.5, last]]})
+    assert row["tc"] == pytest.approx(tc)
+    assert row["MAWPr, L1"] == pytest.approx(level1)
+    assert row["MAWPr, L2"] == pytest.approx(level2)
+
+
+def test_lml_scales_measured_walls_and_preserves_gaps():
+    row = _profile(DataCorrectionFactor=0.1, sIndex=[0, 2], grid={
+        "values": [[3, 4], [3, math.nan], [6, 5]], "index": [0, 0.5, 1]})
+    # The third row includes a reference reading in the flaw column.
+    assert row["tc"] == pytest.approx(0.1 * (4 + 6 + 5) / 3)
+    assert row["tmm"] == pytest.approx(0.3)
+
+
+def test_lml_requires_a_measured_background():
+    with pytest.raises(ValueError, match="outside the flaw"):
+        _profile(grid={"values": [[0.3, math.nan], [0.3, math.nan], [0.4, math.nan]]})
+
+
+def test_lml_requires_every_flaw_cell_before_calculating_pressure():
+    cfg = _profile_cfg([0, 1, 2])
+    component = API579_components(cfg)
+    component.getMAWP = lambda *args: pytest.fail("incomplete flaw reached pressure calculation")
+    grid = pd.DataFrame([[0.3, 0.5], [math.nan, 0.5], [0.4, 0.5]])
+    with pytest.raises(ValueError, match="wall"):
+        component.API579LML(grid, cfg, 0)
+
+
+@pytest.mark.parametrize("bad", [True, "0.5", math.inf, -math.inf, -0.1])
 def test_invalid_lml_background_must_not_supply_pressure(bad):
     with pytest.raises(ValueError, match="wall"):
         _profile(grid={"values": [[0.3, 0.4], [0.3, 0.4], [0.4, bad]]})

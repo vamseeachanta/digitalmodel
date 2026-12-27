@@ -59,9 +59,16 @@ class API579_components():
         return values
 
     @staticmethod
-    def _corrected_wall(df, factor):
+    def _corrected_wall(df, factor, *, allow_missing=False):
         # Check before multiplication can turn a boolean reading into 0 or 1.
-        values = validate.non_negative_values("wall readings", df)
+        if allow_missing:
+            # Preserve gaps until LML checks their positions against the flaw.
+            raw = df.to_numpy()
+            measured = pd.notna(raw)
+            values = np.full(df.shape, np.nan)
+            values[measured] = validate.non_negative_values("wall readings", raw[measured])
+        else:
+            values = validate.non_negative_values("wall readings", df)
         return pd.DataFrame(values, index=df.index, columns=df.columns) * validate.positive(
             "DataCorrectionFactor", factor)
 
@@ -342,7 +349,9 @@ class API579_components():
                 )
             else:
                 df = ExcelRead(customdata)
-            df = self._corrected_wall(df, self.cfg['LML']['LTA'][fileIndex]['DataCorrectionFactor'])
+            df = self._corrected_wall(
+                df, self.cfg['LML']['LTA'][fileIndex]['DataCorrectionFactor'],
+                allow_missing=True)
             LMLResults = self.API579LML(df, self.cfg, fileIndex)
             LMLSummaryDF = pd.DataFrame.from_dict(LMLResults)
             self.cfg['Result']['LML'].append(self._to_builtin(LMLResults))
@@ -1007,7 +1016,16 @@ class API579_components():
         outside_ratio = validate.non_negative("FCANonFlawRatio", lta["FCANonFlawRatio"])
         allowances = self._fca_samples(lta['FCA'])
         dfLTA = df.iloc[sIndex0:sIndex1, cIndex0:cIndex1].copy()
-        print(dfLTA)
+
+        # The flaw must be complete. Count each measured background cell once.
+        tmm = validate.non_negative_values("LML flaw wall readings", dfLTA).min()
+        walls = df.to_numpy()
+        outside = pd.notna(walls)
+        outside[sIndex0:sIndex1, cIndex0:cIndex1] = False
+        if not outside.any():
+            raise ValueError("LML needs reference wall readings outside the flaw")
+        trd = validate.non_negative_values(
+            "LML background wall readings", walls[outside]).mean()
 
         source_label = Path(
             cfg['LML']['LTA'][fileIndex].get('io')
@@ -1049,21 +1067,12 @@ class API579_components():
         if self._generate_plots():
             plotContourf(dfLTA, customdata)
 
-        # Only the selected flaw is excluded. Each other reading counts once.
-        walls = validate.non_negative_values("LML wall readings", df)
-        outside = np.ones(walls.shape, dtype=bool)
-        outside[sIndex0:sIndex1, cIndex0:cIndex1] = False
-        if not outside.any():
-            raise ValueError("LML needs reference wall readings outside the flaw")
-        trd = walls[outside].mean()
-
         LMLResults = []
         for FCA in allowances:
             tc = validate.positive("wall after outside FCA", trd - FCA * outside_ratio)
             s = dfLTA.index.max() - dfLTA.index.min() + 1
             c = dfLTA.columns.max() - dfLTA.columns.min() + 1
 
-            tmm = dfLTA.min(axis=0, skipna=True).min()
             Rt = (tmm - FCA) / tc
             cfg.Outer_Pipe['Geometry']['Nominal_ID'] = cfg.Outer_Pipe['Geometry']['Nominal_OD'] - 2 * \
                                                        cfg.Outer_Pipe['Geometry']['Design_WT']
