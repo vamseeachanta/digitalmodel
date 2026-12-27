@@ -27,9 +27,10 @@ from the equations; no OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
-(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four; the
-calibrations are read through OpenPile, and published field-test benchmarks
-are not compared here.
+(M_b-theta). ``py_curves.solve_lateral_pile`` carries all four. The Dunkirk
+sand pile response is compared with the published 1D model of Burd et al.
+(2020) Table 7 in ``tests/geotechnical/test_pisa_dunkirk_burd2020_table7_5773.py``;
+published field-test benchmarks are not compared here.
 
 Units: m, rad, kPa, kN/m, kN*m/m, kN, kN*m.
 """
