@@ -40,6 +40,8 @@ from typing import TYPE_CHECKING, Callable, Optional
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 from .models import CardData
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -285,6 +287,10 @@ def generate_gas_interference_card(seed: int = 0, severity: float = 0.5) -> Card
     return CardData(position=pos.tolist(), load=load.tolist())
 
 
+#: Widest fluid-pound collapse, as a fraction of the stroke.
+_MAX_POUND_WIDTH = 0.21
+
+
 def generate_fluid_pound_card(seed: int = 0, drop_position: float = 0.35) -> CardData:
     """Fluid pound: full fluid load held into the downstroke, then collapsed.
 
@@ -296,9 +302,17 @@ def generate_fluid_pound_card(seed: int = 0, drop_position: float = 0.35) -> Car
 
     Args:
         seed: Random seed.
-        drop_position: Position fraction, 0-1, at which the plunger meets
-            fluid. Lower means poorer fillage.
+        drop_position: Position fraction at which the plunger meets fluid.
+            Lower means poorer fillage. Accepted domain: a finite real in
+            [0.105, 0.895], so the whole collapse, up to 0.21 of the stroke
+            wide, stays inside the stroke.
+
+    Raises:
+        ValueError: If ``drop_position`` is outside that domain.
+        TypeError: If ``drop_position`` is not a real scalar (bool included).
     """
+    lo, hi = _MAX_POUND_WIDTH / 2, 1 - _MAX_POUND_WIDTH / 2
+    drop_position = validate.in_range("drop_position", drop_position, lo, hi)
 
     # Stroke, load and area bounds: not established.
     # Assumed, based on previous experience; see the envelope basis above.
@@ -308,13 +322,11 @@ def generate_fluid_pound_card(seed: int = 0, drop_position: float = 0.35) -> Car
     stroke = rng.uniform(80, 120)
     theta = _crank_phase()
 
-    if not 0 <= drop_position <= 1:
-        raise ValueError("drop_position must be a finite fraction in [0, 1]")
     shelf = rng.uniform(0.74, 0.82)
     # The collapse is abrupt -- under a fifth of the stroke, against better
     # than 0.4 of it for gas interference. That width is the whole difference
     # between the two classes and the reason they are not aliases.
-    width = rng.uniform(0.15, 0.21)
+    width = rng.uniform(0.15, _MAX_POUND_WIDTH)
     hold_to = drop_position + width / 2
     release_at = drop_position - width / 2
 

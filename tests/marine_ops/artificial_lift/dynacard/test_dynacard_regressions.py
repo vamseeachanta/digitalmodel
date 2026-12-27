@@ -169,7 +169,7 @@ def test_coupling_clearance(ctx):
 
 def test_drop_location():
     generate = card_generators.generate_fluid_pound_card
-    assert generate(0, 0.05).load != generate(0, 0.15).load
+    assert generate(0, 0.11).load != generate(0, 0.15).load
     with pytest.raises(ValueError):
         generate(0, np.nan)
 
@@ -581,3 +581,139 @@ def test_efficiency_rates(ctx, oil, theoretical):
         calculate_pump_efficiency(ctx, theoretical)
     with pytest.raises(ValueError):
         calculate_efficiency_from_rates(oil, 60, theoretical)
+
+
+# Second-reader round 2.
+
+
+def reversal(gearbox, dip, moment=None):
+    gearbox.ctx.surface_card = CardData(
+        position=[0, 15, dip, 30, 60, 90, 120, 90, 60, 30],
+        load=[9000, 9900, 9900, 13500, 13500, 13500, 9000, 5400, 5400, 5400],
+    )
+    gearbox.ctx.surface_unit.gear_box_rating = 320000
+    if moment is not None:
+        gearbox.ctx.surface_unit.counterbalance_moment = moment
+    return GearBoxLoadingCalculator(gearbox.ctx).calculate()
+
+
+def test_gearbox_upstroke_dip(gearbox):
+    # The stroke turns at 120 in; a 0.1 in dip at 15 in is still upstroke.
+    dipped, monotone = reversal(gearbox, 14.9), reversal(gearbox, 15.1)
+    assert dipped.optimal_counterbalance_moment == monotone.optimal_counterbalance_moment
+    balanced = dipped.balanced_to_rated_percent.abs_max_torque
+    assert balanced == monotone.balanced_to_rated_percent.abs_max_torque > 100
+    applied = reversal(gearbox, 15.1, dipped.optimal_counterbalance_moment)
+    assert applied.actual_to_rated_percent.abs_max_torque == balanced
+
+
+def test_transfer_stops_before_lower_branch():
+    # Transfer 13,000 -> 5,500 lbf ends at 50 in; the branch below drifts
+    # 125 lbf a sample to the bottom of the stroke. Fillage 50 / 100 in.
+    card = polygon([(0, 3000), (0, 13000), (100, 13000), (55, 13000), (50, 5500)])
+    assert CornerDetector(card).detect_corners() == [0, 20, 40, 80]
+    assert calculations.calculate_pump_fillage(card).fillage == pytest.approx(50)
+
+
+@pytest.mark.parametrize(
+    "drop",
+    [0, 0.01, 0.1, 0.9, 1, np.nan, True, np.bool_(True), None, "0.5",
+     np.timedelta64(1), 0.5 + 0j, np.ma.masked],
+)
+def test_pound_drop_domain(drop):
+    with pytest.raises((TypeError, ValueError)):
+        card_generators.generate_fluid_pound_card(seed=0, drop_position=drop)
+
+
+def test_pound_fillage_follows_drop():
+    fillage = [
+        calculations.calculate_pump_fillage(
+            card_generators.generate_fluid_pound_card(seed=0, drop_position=drop)
+        ).fillage
+        for drop in (0.105, np.float32(0.35), 0.895)
+    ]
+    assert fillage[0] < 10 < fillage[1] < 50 < fillage[2]
+
+
+@pytest.mark.parametrize(
+    "model,code",
+    [
+        ("NEMA Design: D", "NEMA D"),
+        ("NEMA Type D", "NEMA D"),
+        ("NEMA Class D", "NEMA D"),
+        ("NEMA (D)", "NEMA D"),
+        ("NEMA-D", "NEMA D"),
+        ("NEMAD", "NEMA D"),
+        ("NEMA Design B", "NEMA B"),
+        ("NEMA B D300 frame", "NEMA B"),
+    ],
+)
+def test_nema_designations(motor, model, code):
+    motor.ctx.motor.model = model
+    assert motor.calculate().nema_code == code
+
+
+@pytest.mark.parametrize("rating", [0, -1, np.nan, np.inf])
+def test_gearbox_wrapper_reports(gearbox, rating):
+    from digitalmodel.marine_ops.artificial_lift.dynacard.gear_box_loading import (
+        calculate_gear_box_loading,
+    )
+
+    gearbox.ctx.surface_unit.gear_box_rating = rating
+    result = calculate_gear_box_loading(gearbox.ctx)
+    assert result.counterbalance_status.startswith("error")
+    with pytest.raises(ValidationError):
+        calculate_gear_box_loading(gearbox.ctx, raise_on_error=True)
+
+
+def test_gearbox_int32_rating(gearbox):
+    gearbox.ctx.surface_unit.gear_box_rating = np.int32(640000)
+    assert gearbox.calculate().gear_box_rating == 640
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("efficiency_prime_mover", 85), ("efficiency_prime_mover", 0),
+     ("efficiency_pumping_unit", np.nan), ("runtime", 30)],
+)
+def test_power_wrapper_reports(motor, field, value):
+    from digitalmodel.marine_ops.artificial_lift.dynacard.power_consumption import (
+        calculate_power_consumption,
+    )
+
+    target = motor.ctx if field == "runtime" else motor.ctx.calc_params
+    setattr(target, field, value)
+    result = calculate_power_consumption(motor.ctx)
+    assert result.motor_design.startswith("error")
+    with pytest.raises(ValidationError):
+        calculate_power_consumption(motor.ctx, raise_on_error=True)
+
+
+def well_test(rates):
+    return {
+        "WellTestData": rates,
+        "equipmentData": {"WellBore": {"OilApi": 35, "WaterGravity": 1.03}},
+    }
+
+
+@pytest.mark.parametrize(
+    "rates",
+    [{"WaterRate": 90}, {"OilRate": 90}, {"OilRate": None, "WaterRate": 90},
+     {"OilRate": 90, "WaterRate": np.nan}, {"OilRate": -1, "WaterRate": 90},
+     {"OilRate": True, "WaterRate": 90}, {"OilRate": "90", "WaterRate": 90},
+     {"OilRate": np.timedelta64(1), "WaterRate": 90}],
+)
+def test_water_cut_needs_both_rates(rates):
+    with pytest.raises((TypeError, ValueError)):
+        parse_legacy_json(well_test(rates))
+
+
+def test_water_cut_from_rates():
+    # 90 / (90 + 90) = 50 %; int32 rates are accepted.
+    ctx = parse_legacy_json(
+        well_test({"OilRate": np.int32(90), "WaterRate": np.int32(90)})
+    )
+    assert ctx.well_test.water_cut == 50
+    assert ctx.fluid_density == pytest.approx(62.4 * (0.5 * 1.03 + 0.5 * 141.5 / 166.5))
+    explicit = parse_legacy_json(well_test({"WaterRate": 90, "WaterCut": 40}))
+    assert explicit.well_test.water_cut == 40

@@ -4,6 +4,8 @@
 import json
 from pathlib import Path
 from typing import Dict, Any, Optional, Union
+
+from digitalmodel.common import validate
 from .models import (
     DynacardAnalysisContext,
     CardData,
@@ -116,6 +118,15 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
 
     Returns:
         DynacardAnalysisContext
+
+    Raises:
+        ValueError: If ``WellTestData`` lacks ``WaterCut`` and either rate,
+            or a rate used for the cut is negative or not finite.
+        TypeError: If a rate used for the cut is not a real number
+            (bool and text included).
+
+    Accepted domain for the water-cut derivation: ``OilRate`` and
+    ``WaterRate`` both present, each a finite real >= 0 BPD.
     """
     # Extract card details
     card_details = data.get('CardDetails', {})
@@ -212,14 +223,25 @@ def parse_legacy_json(data: Dict[str, Any]) -> DynacardAnalysisContext:
     well_test = None
     if well_test_raw:
         test_runtime = well_test_raw.get("WellTestRuntime")
-        oil = well_test_raw.get('OilRate', 0.0)
-        water = well_test_raw.get('WaterRate', 0.0)
+        oil = well_test_raw.get('OilRate')
+        water = well_test_raw.get('WaterRate')
         cut = well_test_raw.get('WaterCut')
         if cut is None:
-            if any(_finite(rate) is None or float(rate) < 0 for rate in (oil, water)):
-                raise ValueError("Water cut requires finite nonnegative production rates")
-            total = float(oil) + float(water)
-            cut = 100 * float(water) / total if total else 50.0
+            # Water cut = water rate / (oil + water rate). Both rates are
+            # needed: a missing one is not zero production.
+            if oil is None or water is None:
+                raise ValueError(
+                    "WellTestData needs WaterCut, or both OilRate and WaterRate"
+                )
+            oil = validate.non_negative("OilRate (BPD)", oil)
+            water = validate.non_negative("WaterRate (BPD)", water)
+            total = oil + water
+            # No production gives no ratio; keep the 50 % mix used when no
+            # well test is supplied (assumed, as below).
+            cut = 100 * water / total if total else 50.0
+        else:
+            oil = well_test_raw.get('OilRate', 0.0)
+            water = well_test_raw.get('WaterRate', 0.0)
         well_test = WellTestData(
             oil_rate=oil,
             water_rate=water,

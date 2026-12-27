@@ -11,7 +11,9 @@ from .models import (
     CardData,
 )
 from .base import BaseCalculator
-from .exceptions import DynacardException
+from digitalmodel.common import validate
+
+from .exceptions import DynacardException, ValidationError
 
 
 # Cyclic Load Factor (F_CL) lookup table per API RP 11L
@@ -59,8 +61,12 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
         Returns:
             PowerConsumptionAnalysis with HP and energy values
 
+        Accepted domain: each efficiency is a finite real in (0, 1]; the
+        resolved runtime is a finite real in [0, 24] h/day.
+
         Raises:
-            ValidationError: If input validation fails.
+            ValidationError: If input validation fails, including an
+                efficiency or runtime outside its domain.
         """
         # Validate inputs using exception-raising validators
         self.validate_common()
@@ -109,15 +115,23 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
         # Calculate prime mover horsepower
         # P_PM = F_CL * P_PR / (efficiency_pm * efficiency_u)
         factor = f_cl if f_cl_applied else 1.0
-        if not (0 < efficiency_pm <= 1 and 0 < efficiency_u <= 1):
-            raise ValueError("Power efficiencies must be finite fractions in (0, 1]")
+        try:
+            for name, value in (
+                ("efficiency_prime_mover", efficiency_pm),
+                ("efficiency_pumping_unit", efficiency_u),
+            ):
+                validate.in_range(name, value, 0, 1, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(str(exc), field="efficiency") from exc
         average_hp = p_pr / (efficiency_pm * efficiency_u)
         p_pm = factor * average_hp  # Cyclic loading governs motor sizing only.
         p_kw = average_hp * HP_TO_KW
 
         runtime, runtime_source = self._resolve_runtime()
-        if not 0 <= runtime <= 24:
-            raise ValueError("Daily runtime must be in [0, 24] hours")
+        try:
+            validate.in_range("runtime (h/day)", runtime, 0, 24)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(str(exc), field="runtime") from exc
         if runtime_source == 'assumed_default_24h':
             warnings.append(
                 f"Runtime was not supplied by the caller; daily_energy_consumption "
@@ -276,7 +290,11 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
         model = motor.model.upper()
 
-        match = re.search(r"NEMA[\s-]*(?:DESIGN[\s-]*)?([BD])\b", model)
+        # NEMA, an optional DESIGN/TYPE/CLASS word, then the letter, with any
+        # punctuation between them ("NEMA Design: D", "NEMA-D", "NEMAD").
+        match = re.search(
+            r"NEMA[\W_]*(?:(?:DESIGN|TYPE|CLASS)[\W_]*)?([BD])(?![A-Z0-9])", model
+        )
         if match:
             return f"NEMA {match[1]}"
         return 'NEMA D' if 'HIGH' in model and 'D' in model else 'NEMA B'

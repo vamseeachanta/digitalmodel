@@ -10,8 +10,11 @@ from .models import (
     TorqueStatistics,
 )
 from .base import BaseCalculator
+from digitalmodel.common import validate
+
 from .exceptions import (
     DynacardException,
+    ValidationError,
     ConfigurationError,
     ConvergenceError,
 )
@@ -40,15 +43,21 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
         Returns:
             GearBoxLoadingAnalysis with torque statistics and curves
 
+        Accepted domain: ``surface_unit.gear_box_rating`` is a finite real
+        greater than zero, in in·lbf. The stroke turns at the sample of
+        maximum position; a dip before it counts as upstroke.
+
         Raises:
-            ValidationError: If surface unit data is missing.
+            ValidationError: If surface unit data is missing or the gearbox
+                rating is outside its domain.
             ConfigurationError: If pumping unit geometry is invalid.
         """
         # Validate surface unit geometry (raises exceptions on failure)
         self.validate_surface_unit_geometry()
-        rating = self.ctx.surface_unit.gear_box_rating
-        if not math.isfinite(rating) or rating <= 0:
-            raise ValueError("Gearbox rating must be finite and positive in in·lbf")
+        try:
+            validate.positive("gear_box_rating (in·lbf)", self.ctx.surface_unit.gear_box_rating)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(str(exc), field="gear_box_rating") from exc
 
         # Extract and prepare data
         position, load, rotation = self._prepare_card_data()
@@ -197,9 +206,9 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
         for i in range(samples):
             psi[i] = psi_bottom - (position[i] / stroke_length) * (psi_bottom - psi_top)
 
-        # Find top of stroke transition
-        reversals = np.flatnonzero(np.diff(psi) > 0)
-        top_of_stroke = int(reversals[0]) if reversals.size else int(np.argmax(position))
+        # The stroke turns at the maximum position, not at the first local
+        # reversal: a small position dip on the upstroke is still upstroke.
+        top_of_stroke = int(np.argmax(position))
         for i in range(samples):
             direction = rotation if i <= top_of_stroke else -rotation
             E[i] = math.sqrt(C**2 + K**2 - 2 * C * K * math.cos(psi[i]))

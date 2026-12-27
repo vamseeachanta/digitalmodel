@@ -170,16 +170,22 @@ class CornerDetector:
 
         knee_offset = self._reject_untransferred_knee(downstroke, knee_offset)
 
-        # Follow sustained material transfer to its endpoint. Stop when
-        # only gradual lower-branch variation remains.
-        while knee_offset + 1 < len(downstroke):
+        # Follow sustained material transfer to its endpoint; stop at a step
+        # under 1 % of the load span. A run that reaches the bottom of the
+        # stroke is lower-branch drift, not transfer: it would make BR the
+        # BL sample and report a full pump. Such a run is discarded and the
+        # knee is kept.
+        endpoint = knee_offset
+        while endpoint + 1 < len(downstroke):
             taper_drop = (
-                self.load[downstroke[knee_offset]]
-                - self.load[downstroke[knee_offset + 1]]
+                self.load[downstroke[endpoint]]
+                - self.load[downstroke[endpoint + 1]]
             )
             if taper_drop <= 0.01 * load_span:
                 break
-            knee_offset += 1
+            endpoint += 1
+        if self.position[downstroke[endpoint]] > np.min(self.position):
+            knee_offset = endpoint
         return int(downstroke[knee_offset])
 
     #: Fraction of the downstroke's available load drop that must have occurred
