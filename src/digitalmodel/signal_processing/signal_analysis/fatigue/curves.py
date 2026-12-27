@@ -531,10 +531,13 @@ class SNCurve:
             Curve parameters
         """
         params = dict(self.params)
-        if self.curve_type == 'bilinear' and 'curve_id' not in params:
+        if self.curve_type == 'bilinear':
             # Write the defaults _bilinear uses, so that a reader of the
             # exported dict (FatigueDamageCalculator) evaluates the same curve
-            # and does not fall back to its legacy A1/m1 defaults.
+            # and does not fall back to its legacy A1/m1 defaults. Catalogue
+            # curves already carry every key, so setdefault leaves them as
+            # they are; a curve_id naming no record (None, a user label)
+            # must not suppress the defaults.
             for key, value in self._BILINEAR_DEFAULTS.items():
                 params.setdefault(key, value)
         return {
