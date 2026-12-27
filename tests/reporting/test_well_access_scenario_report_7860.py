@@ -67,3 +67,13 @@ def test_report_binds_the_scenario_yaml_as_revision_i():
     assert "[H8]" in (REPORT / "index.html").read_text(encoding="utf-8")
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
     assert "I" in [entry["revision"] for entry in changes]
+
+
+def test_delivered_curve_matches_the_committed_yaml_curve_every_year():
+    results = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    committed = results["scenario_committed_rig_days"]
+    assert set(committed) == {"low", "central", "high"}
+    for case, rows in results["scenario_rig_days"].items():
+        assert len(rows) == len(committed[case]) == 10
+        for row, value in zip(rows, committed[case], strict=True):
+            assert abs(row["rig_days"] - value) <= 0.05 + 1e-9, (case, row["year"])
