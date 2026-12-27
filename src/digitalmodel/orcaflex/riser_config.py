@@ -20,9 +20,9 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.materials import legacy_riser_pipe_grades_mpa
 
 
@@ -253,6 +253,17 @@ class LazyWaveDesignInput(BaseModel):
     sag_bend_clearance: float = Field(50.0, ge=0.0, description="Min clearance above seabed at sag-bend (m)")
     hang_off_elevation: float = Field(0.0, description="Hang-off elevation relative to MSL (m)")
     hang_off_angle_deg: float = Field(8.0, ge=0.0, lt=90.0, description="Hang-off angle from vertical (deg)")
+
+    @field_validator("hang_off_elevation", mode="before")
+    @classmethod
+    def _finite_elevation(cls, value: object) -> float:
+        """Accepted domain: any finite real scalar in m, positive above MSL.
+
+        Python and NumPy integers and floats (including a 0-d array) pass.
+        NaN, infinities, booleans, None, text, complex, timedelta and datetime
+        values are refused before pydantic's lax coercion can read them.
+        """
+        return finite("hang_off_elevation", value)
 
     @property
     def buoyancy_volume_per_m(self) -> float:

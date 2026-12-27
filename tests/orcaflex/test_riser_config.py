@@ -1,6 +1,7 @@
 """Tests for digitalmodel.orcaflex.riser_config module."""
 
 import math
+import numpy as np
 
 import pytest
 
@@ -186,3 +187,21 @@ def test_sag_to_hog_and_seabed_spans():
     assert result["buoyancy_section_length_m"] >= 20
     assert result["lower_catenary_length_m"] == pytest.approx(140 * 1.3)
     assert result["total_riser_length_m"] >= 380 + 20 + 140
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), True, np.bool_(False),
+                                 None, "1.5", 1 + 0j, np.timedelta64(1, "s"),
+                                 np.datetime64("2026-01-01"), np.float64("nan")])
+def test_lazy_wave_hang_off_elevation_must_be_finite_real(bad):
+    # A NaN elevation gave NaN lengths; True was read as +1 m (10,850.5 m total).
+    with pytest.raises((TypeError, ValueError), match="hang_off_elevation"):
+        LazyWaveDesignInput(hang_off_elevation=bad)
+
+
+@pytest.mark.parametrize("elevation", [np.int32(20), np.float32(-5.0), 0, 12.5])
+def test_lazy_wave_hang_off_elevation_accepts_real_scalars(elevation):
+    design = LazyWaveDesignInput(hang_off_elevation=elevation)
+    assert design.hang_off_elevation == float(elevation)
+    # upper drop = 1500 - 50 + elevation; length = 1.1 * drop / cos(8 deg)
+    expected = 1.1 * (1450 + float(elevation)) / math.cos(math.radians(8))
+    assert design.size_buoyancy_section()["upper_catenary_length_m"] == round(expected, 1)

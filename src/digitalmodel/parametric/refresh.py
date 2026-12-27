@@ -65,8 +65,11 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "fpso_mooring_full": [],
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
                      {"id": "DNV-RP-C205", "edition": "2010-10"}],
+    # DNV-RP-H103 April 2011: edition on the title page of DNV's archived PDF
+    # (rules.dnv.com/docs/pdf/DNVPM/codes/docs/2011-04/RP-H103.pdf). No April
+    # 2014 edition is held; a later amendment is not recorded here (unconfirmed).
     "weather_window": [{"id": "DNV-OS-H101", "edition": "2011-10"},
-                       {"id": "DNV-RP-H103", "edition": "2014-04"}],
+                       {"id": "DNV-RP-H103", "edition": "2011-04"}],
     "mudmat_bearing_capacity": [
         {"id": "DNV-RP-C212", "edition": "2019-09", "amendment": "2021-09"},
     ],

@@ -15029,7 +15029,7 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/inspection-planning.yaml": "58b25dbbff7fc7e3ef5ad54ad3ef3e9bb3f5abac3d34c783fa3b1b9ce22baac1",
-        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/refresh.py": "932338d8f0c18650416fec98a1c5c6705f283e6302ec9dd420b92a6a68690808",
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
         "src/digitalmodel/asset_integrity/inspection_planning.py": "79daf4d1a175000c16a74519ccdb5e20c00d66e59e54a83e98a5e1bf586092ca"
@@ -15095,7 +15095,7 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/mudmat-bearing-capacity.yaml": "45209609655c9ee3b60f26c4530c869a0544db87ae26a14ee3e3b2d1dfaeea7f",
-        "src/digitalmodel/parametric/refresh.py": "64efc733d8df543750506a38e10e7f397b78e2a26ced74e6519f7403f6ecb9d9",
+        "src/digitalmodel/parametric/refresh.py": "932338d8f0c18650416fec98a1c5c6705f283e6302ec9dd420b92a6a68690808",
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
         "src/digitalmodel/geotechnical/mudmat.py": "373ed2bea64e63c6be661fd0071042fdc915d681660efcb6415ee50f460f7a95",
@@ -15109,12 +15109,12 @@
       }
     },
     {
-      "manifest": "atlases/weather_window/a7339a8ae503/manifest.yaml",
+      "manifest": "atlases/weather_window/c6fe450a9411/manifest.yaml",
       "workflow_id": "weather-window",
-      "recorded_code_version": "c7f60db6c",
+      "recorded_code_version": "37bb434470",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "a7339a8ae5039d309e4abab7827bac7f75420663a6d865a6c0d431bbe7a0c9b3",
+      "content_fingerprint": "c6fe450a94114ab709665a262a8c31fae761474b0765308b14211613572b0fbd",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -15153,7 +15153,7 @@
           },
           {
             "id": "DNV-RP-H103",
-            "edition": "2014-04"
+            "edition": "2011-04"
           }
         ],
         "input": "examples/workflows/weather-window/input.yml",
@@ -15165,17 +15165,17 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/weather-window.yaml": "4c450b4423aefada4ecc55a0b3a6048ab48acb7a719599cc43a20a7043871250",
-        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/refresh.py": "932338d8f0c18650416fec98a1c5c6705f283e6302ec9dd420b92a6a68690808",
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/weather-window/input.yml": "1ccdca559401cdf7c3d373bb8e8a53819511f19468dc8d6ec002fad82bccb2a7",
         "src/digitalmodel/orcaflex/weather_window.py": "270c0be5359130c1040eb40c4edaba9e4d8565b6f5fbf93fcfbe2c43ce96ed9f",
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
       },
       "artifacts": {
-        "atlases/weather_window/a7339a8ae503/manifest.yaml": "f7f9a8216276d030bda8aa5b4016956c06cf918ec23fbab423afb89700c7afd1",
-        "atlases/weather_window/a7339a8ae503/grid.parquet": "269888cf8a54442f0af0077fe7d8a5672c10d80d43d79311141abb969449a56a",
-        "atlases/weather_window/a7339a8ae503/surrogate.json": "f4db46c8a655b6ac37586c9d1ea9c0116bea91ac92ae15d095d7bbe162408c3f",
-        "atlases/weather_window/a7339a8ae503/validation.json": "9d67c6f6356293c2f3b4053d9067a73de917b2b15d1bbb5916ad4a64e473f904"
+        "atlases/weather_window/c6fe450a9411/manifest.yaml": "c8ab9a062df4eda7532bebdd7b3f40ae0fe4597a461dc1160a245351e49585f2",
+        "atlases/weather_window/c6fe450a9411/grid.parquet": "62bef080a36183b826c67ff7cfd44f7ba4e8db60be508b0c73f6677d5a4949b9",
+        "atlases/weather_window/c6fe450a9411/surrogate.json": "3d6f9e1555332a076c2c5a92013332dc3dddccb159a8c7a8b5d8a7cdc391d962",
+        "atlases/weather_window/c6fe450a9411/validation.json": "9d67c6f6356293c2f3b4053d9067a73de917b2b15d1bbb5916ad4a64e473f904"
       }
     }
   ]
