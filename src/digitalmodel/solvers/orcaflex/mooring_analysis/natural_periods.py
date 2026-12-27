@@ -331,7 +331,13 @@ class NaturalPeriodAnalyzer:
             diagonal = np.sqrt(np.abs(stiffness.diagonal()))
             scale = np.outer(diagonal, diagonal)
             skew = np.abs(stiffness - stiffness.T)
-            if np.any(skew) and np.all(skew <= np.sqrt(np.finfo(float).eps) * scale):
+            # Opposite rounding errors add. Allow 2e-8 of the local scale per
+            # entry (0.005 N/m at 250 kN/m), capped at that absolute error.
+            # Two free DOFs have no diagonal scale. Allow 0.001 SI per entry.
+            rounding = np.minimum(2e-8 * scale, 0.005)
+            rounding[np.logical_and.outer(diagonal == 0, diagonal == 0)] = 0.001
+            tolerance = np.maximum(np.sqrt(np.finfo(float).eps) * scale, 2 * rounding)
+            if np.any(skew) and np.all(skew <= tolerance):
                 stiffness = (stiffness + stiffness.T.conj()) / 2
             if (
                 np.array_equal(stiffness, stiffness.T.conj())
