@@ -955,7 +955,7 @@ FORMULAS = [
                         f"{path}:OtherMethodsTobeIncorporated.{name}",
                         _other_methods(path, name, "MaximumDesignPressure"),
                     )
-                    for path in (AI, CU, CO)
+                    for path in (AI,)
                     for name in ("ASMEB314InternalPressure", "ASMEB318InternalPressure")
                 ],
             ]
@@ -983,6 +983,14 @@ FORMULAS = [
                     f"{CO}:PipeCapacity.evaluate_burst_pressure_modified_burlow_equation",
                     _pc_barlow(CO, 30.0),
                 ),
+                *[
+                    (
+                        f"{path}:OtherMethodsTobeIncorporated.{name}",
+                        _other_methods(path, name, "MaximumDesignPressure"),
+                    )
+                    for path in (CU, CO)
+                    for name in ("ASMEB314InternalPressure", "ASMEB318InternalPressure")
+                ],
             ]
         ),
     ),
