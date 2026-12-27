@@ -18,7 +18,61 @@ import matplotlib.pyplot as plt
 from typing import List, Dict, Optional, Tuple, Union
 from pathlib import Path
 
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis import (
+    _KNEE_COLUMNS,
+    _has_legacy_checkpoint,
+    _legacy_branch_laws,
+)
+
+
+def _missing(value) -> bool:
+    """A blank CSV cell: None or a floating NaN, not a malformed entry."""
+    return value is None or (isinstance(value, (float, np.floating)) and np.isnan(value))
+
+
+def _numeric_cells(curve: Dict) -> Dict:
+    """Parse numeric text cells; pandas keeps a mixed CSV column as text.
+
+    Text that does not spell a number stays text, so the validation of an
+    active field still refuses it. Other cells are returned unchanged.
+    """
+    parsed = {}
+    for key, value in curve.items():
+        if isinstance(value, str):
+            try:
+                value = float(value)
+            except ValueError:
+                pass
+        parsed[key] = value
+    return parsed
+
+
+def _log_branch_laws(curve: Dict, num_slopes: int) -> List[Tuple[float, float]]:
+    """Return [(log10 A, m), ...] with N = A * S**-m, high stress first.
+
+    The plotter reads log10 intercepts under the "Log a~" headings. The
+    first slope is used as a magnitude and later slopes must be positive,
+    as in the fatigue solver. A multi-slope row with the archive's 1 MPa
+    checkpoint holds a linear second intercept and a 10**m2 slope; it is
+    decoded with the solver's legacy convention.
+    """
+    if num_slopes > 1 and _has_legacy_checkpoint(curve):
+        checked = {"a1": positive("a1", curve.get("a1", np.nan)),
+                   "m1": finite("m1", curve.get("m1", np.nan))}
+        for i in range(2, num_slopes + 1):
+            checked[f"Log a{i}~"] = positive(f"Log a{i}~", curve.get(f"Log a{i}~", np.nan))
+            checked[f"m{i}"] = positive(f"m{i}", curve.get(f"m{i}", np.nan))
+        laws = [(float(np.log10(a)), m) for a, m in _legacy_branch_laws(checked, num_slopes)]
+        for i, (_, m) in enumerate(laws, start=1):
+            positive(f"decoded m{i}", m)
+        return laws
+    laws = []
+    for i in range(1, num_slopes + 1):
+        log_a = finite(f"Log a{i}~", curve.get(f"Log a{i}~", np.nan))
+        slope = finite(f"m{i}", curve.get(f"m{i}", np.nan))
+        laws.append((log_a, positive(f"m{i}", abs(slope) if i == 1 else slope)))
+    return laws
 
 
 class SNCurvePlotter:
@@ -97,10 +151,22 @@ class SNCurvePlotter:
             scf: Stress concentration factor (default 1.0)
             include_fatigue_limit: Whether to include fatigue limit (cut-off)
 
+        Accepted inputs: n_min, n_max and scf are finite positive reals with
+        n_min <= n_max; num_points is an integer of at least 2. The curve row
+        needs finite "Log a~" intercepts, positive slopes (the first used as
+        a magnitude), positive increasing knee cycles in the solver's
+        columns ("Transfer Cycles 1", "Transfer Cycles 2", "Cycles at
+        Fatigue Limit") and, when given and applied, a finite non-negative
+        "CAFL (Mpa)". Numeric text cells are parsed. A row with the archive's
+        1 MPa checkpoint is decoded as the fatigue solver decodes it.
+        Booleans, NaN, None, infinity, complex, datetime and timedelta
+        values and malformed text raise ValueError, as does a stress range
+        that overflows.
+
         Returns:
             Tuple of (N_cycles, stress_range_MPa) arrays
         """
-        curve = self.get_curve_data(lookup_index)
+        curve = _numeric_cells(self.get_curve_data(lookup_index))
         try:
             n_min = positive("n_min", n_min)
             n_max = positive("n_max", n_max)
@@ -109,36 +175,44 @@ class SNCurvePlotter:
             raise ValueError(str(exc)) from exc
         if n_max < n_min:
             raise ValueError("n_max must be at least n_min")
-        if not isinstance(num_points, (int, np.integer)) or num_points < 2:
+        if not isinstance(num_points, (int, np.integer)) or isinstance(num_points, np.timedelta64) \
+                or num_points < 2:
             raise ValueError("num_points must be an integer of at least 2")
+
+        try:
+            num_slopes = positive("# of Slopes", curve.get("# of Slopes", np.nan))
+            if not num_slopes.is_integer():
+                raise ValueError("# of Slopes must be an integer")
+            num_slopes = int(num_slopes)
+            laws = _log_branch_laws(curve, num_slopes)
+            # The knee after branch 1, 2 and 3 uses the solver's CSV columns.
+            ends = [
+                positive(column, curve.get(column, np.nan))
+                for column, _ in _KNEE_COLUMNS[:num_slopes - 1]
+            ] + [np.inf]
+            limit = None
+            # In a four-slope row CAFL marks the transition to the fourth branch.
+            if include_fatigue_limit and num_slopes < 4 and not _missing(curve.get("CAFL (Mpa)")):
+                limit = non_negative("CAFL (Mpa)", curve["CAFL (Mpa)"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
         # Sample only the requested interval. A knee separates two power
         # laws and does not imply infinite life at the transfer stress.
-        num_slopes = positive("# of Slopes", curve["# of Slopes"])
-        if not num_slopes.is_integer():
-            raise ValueError("# of Slopes must be an integer")
         cycles = np.geomspace(n_min, n_max, num_points)
         stresses = np.empty_like(cycles)
         start = 0.0
-        for i in range(1, int(num_slopes) + 1):
-            log_a = finite(f"Log a{i}~", curve.get(f"Log a{i}~", np.nan))
-            # The CSV solver accepts a signed first slope and positive later slopes.
-            slope = curve.get(f"m{i}", np.nan)
-            m = positive(f"m{i}", abs(slope) if i == 1 else slope)
-            end = np.inf
-            if i < num_slopes:
-                key = f"Transfer Cycles {i}"
-                end = positive(key, curve.get(key, np.nan))
+        with np.errstate(over="ignore"):
+            for (log_a, m), end in zip(laws, ends):
                 if end <= start:
                     raise ValueError("Transfer cycles must increase")
-            active = (cycles > start) & (cycles <= end)
-            stresses[active] = 10 ** ((log_a - np.log10(cycles[active])) / m)
-            start = end
-
-        limit = curve.get("CAFL (Mpa)")
-        # In a four-slope row CAFL marks the transition to the fourth branch.
-        if include_fatigue_limit and num_slopes < 4 and pd.notna(limit):
-            stresses = np.maximum(stresses, float(limit))
+                active = (cycles > start) & (cycles <= end)
+                stresses[active] = 10 ** ((log_a - np.log10(cycles[active])) / m)
+                start = end
+        if limit is not None:
+            stresses = np.maximum(stresses, limit)
+        # An undecoded encoding (for example a 10**m slope) overflows here.
+        stresses = finite_values("stress range", stresses)
         return cycles, stresses / scf
 
     def plot_curves(

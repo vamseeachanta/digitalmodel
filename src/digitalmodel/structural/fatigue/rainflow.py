@@ -119,7 +119,10 @@ class RainflowCounter:
         Parameters
         ----------
         time_series : array-like
-            Load or stress time series
+            Load or stress time series: a one-dimensional sequence of real
+            numbers. Floating NaN or infinity samples are omitted with a
+            warning. Masked entries, booleans, None, text, complex, datetime
+            and timedelta values raise ValueError.
         time_array : np.ndarray, optional
             Time array corresponding to time series
 
@@ -142,12 +145,21 @@ class RainflowCounter:
             raise ValueError(str(exc)) from exc
 
         # Keep the existing warning and omission policy for floating NaN/inf.
+        # A masked entry is not a NaN: the cast below would drop its mask and
+        # count the hidden value, so finite_values refuses it first.
+        if np.ma.isMaskedArray(time_series) and np.ma.is_masked(time_series):
+            finite_values("time_series", time_series)
         data = np.asarray(time_series)
         if data.ndim != 1:
             raise ValueError("time_series must be one-dimensional")
         if data.dtype.kind == "f" and not np.isfinite(data).all():
             if isinstance(time_series, (list, tuple)):
-                finite_values("time_series", [v for v in time_series if np.isfinite(v)])
+                # Omit only real floating NaN/inf cells. A masked constant also
+                # casts to NaN, so it stays in the checked cells and is refused.
+                finite_values("time_series", [
+                    v for v in time_series
+                    if not (isinstance(v, (float, np.floating)) and not np.isfinite(v))
+                ])
             data = data.astype(np.float64)
         else:
             data = finite_values("time_series", time_series)

@@ -788,3 +788,19 @@ def test_reject_invalid_histogram(default_counter, options):
 def test_refuse_non_numeric_history(history):
     with pytest.raises(ValueError, match="time_series"):
         rainflow_count(history)
+
+
+@pytest.mark.parametrize("history", [
+    np.ma.array([0., 100., 0., np.nan], mask=[0, 1, 0, 0]),
+    np.ma.array([0., 100., 0.], mask=[0, 1, 0]),
+    [0., 100., np.ma.masked, np.nan],
+])
+def test_refuse_masked_sample(history):
+    # A hidden 100 MPa sample must not become one counted cycle.
+    with pytest.raises(ValueError, match="time_series"):
+        rainflow_count(history)
+
+
+def test_unmasked_masked_array_keeps_nan_omission():
+    history = np.ma.array([0., 100., 0., np.nan], mask=False)
+    assert RainflowCounter().count_cycles(history)["counts"].sum() == pytest.approx(1)
