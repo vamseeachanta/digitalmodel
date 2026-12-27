@@ -32,11 +32,21 @@ densities are 7,850 and 1,025 kg/m³.
   760.582409) × 9.81 = **4,792.21 N/m**.
 
 For H2, assume horizontal and lift peaks of 500 and 200 N/m with zero
-passive resistance. DNV-RP-F109 (October 2010) Sec. 3.4.6, Sec. 3.6.2
-Eqs. (3.38)–(3.39) and Sec. 3.6.3 Table 3-6 give a normal-class lateral
-requirement of 1.41 × (500/0.6 + 200) = 1,457 N/m on sand and
-1.50 × (500/0.2 + 200) = 4,050 N/m on clay. These govern over the
-respective uplift requirements of 282 and 300 N/m.
+passive resistance. With these assumptions, the
+[DNV-RP-F109 (October 2010) PDF](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F109.pdf)
+gives a normal-class lateral requirement of 1.41 × (500/0.6 + 200) =
+1,457 N/m on sand and 1.50 × (500/0.2 + 200) = 4,050 N/m on clay.
+These govern over the respective uplift requirements of 282 and 300 N/m.
+The clauses were checked against that PDF on 26 December 2026:
+
+- Sec. 3.4.6, p. 14: concrete-coated friction coefficients of 0.6 on sand
+  and 0.2 on clay.
+- Sec. 3.6.2, p. 17: Eqs. (3.38)–(3.39).
+- Sec. 3.6.3, p. 17: Table 3-6 normal-class safety factors of 1.41 for
+  sand and rock and 1.50 for clay.
+
+Table 3-6 covers winter storms in the Gulf of Mexico and the Southern
+Ocean, so the choice of region is also assumed.
 
 Run `python -m pytest tests/subsea/on_bottom_stability/test_weight_coats_7297.py`
 for both checks and the eight cases from two catalogue sections, two
