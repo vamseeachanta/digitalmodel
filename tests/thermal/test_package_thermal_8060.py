@@ -214,3 +214,16 @@ def test_a_wide_substrate_is_not_refused_for_the_arc_it_does_not_follow():
     with pytest.raises(ValueError, match="arc diameter"):
         package_warpage_screen(*dims, *EQUAL)
     assert package_warpage_screen(*dims, *EQUAL, die_layers=1)["warpage"]["substrate"]["warpage_um"] > 0
+
+
+@pytest.mark.parametrize("field", ["conductivity_w_mk", "tj_limit_c"])
+def test_stack_rejects_durations_in_thermal_inputs(field):
+    # At 5 W/(m K) the 100 W stack reaches 90 degC, 5 K above the limit.
+    control = package_thermal_resistance_stack(100.0, TWO_LAYER, {"rth_k_w": 0.5}, 25.0, 85.0)
+    assert control["margin_k"] == pytest.approx(-5.0)
+    assert control["status"] == "exceeds limit"
+    duration = np.timedelta64(100, "ns")
+    tim = TWO_LAYER[1] if field == "tj_limit_c" else {**TWO_LAYER[1], field: duration}
+    limit = duration if field == "tj_limit_c" else 85.0
+    with pytest.raises(ValueError, match=field):
+        package_thermal_resistance_stack(100.0, [TWO_LAYER[0], tim], {"rth_k_w": 0.5}, 25.0, limit)

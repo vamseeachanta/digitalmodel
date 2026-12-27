@@ -19,7 +19,8 @@ Method
   check of the structure, not as a plant figure.
 - Repairable koon failure frequency (steady state): the subsystem goes down
   from a state with exactly k units up when one of them fails,
-  ``w = C(n, k) A^k (1 - A)^(n - k) k / MTBF``. This is the frequency balance of
+  ``w = C(n, k) A^k (1 - A)^(n - k) k / MTBF``, in log space when a power
+  underflows. This is the frequency balance of
   the binomial state probabilities. The up time per failure ``A_s / w`` equals
   the repairable koon MTBF of Kuo and Zuo, Optimal Reliability Modeling (Wiley,
   2003), eq. (7.131), with ``n - k + 1`` repair facilities; ``koon_mtbf`` gives
@@ -40,7 +41,10 @@ Method
 
 Configuration labels: ``"N"``, ``"N+1"``, ``"N+2"``, ``"2N"``, or
 ``{"n": n, "k": k}`` for distributed redundancy (k of n units carry the load).
-N is ``ceil(load / unit capacity)``.
+N is ``ceil(load / unit capacity)``. A load one float step above its
+15-significant-digit value or a capacity one step below its rating is treated
+as roundoff from applying a load margin or derating. Sizing and reported
+spare capacity use the same corrected values.
 
 Concurrent maintainability (one unit or one header segment out for planned work
 without loss of cooling): a koon subsystem passes when ``n - 1 >= k``; 2N passes
@@ -54,15 +58,19 @@ are not held; the user supplies MTBF and MTTR with their own source.
 and pump rows from US Army TM 5-698-5 (2006) appendix B with page locators,
 which a caller may pass as that source. Without them availability is reported ``None`` ("not established") and
 only unit counts and capacity are given. Common-cause failures, controls and
-power supply, standby start failures and shared repair crews are not modelled;
-each makes the true availability lower than this figure.
+power supply, standby start failures and shared repair crews are not modelled.
+Omitted effects can reduce availability. The direction of error depends on the failure model.
 """
 
 from __future__ import annotations
 
 import math
 import re
+import sys
+from fractions import Fraction
 from typing import Any, Mapping, Sequence
+
+from scipy.special import betainc
 
 from digitalmodel.common import validate
 
@@ -91,6 +99,8 @@ REFERENCES = [
     "US Army TM 5-698-1 (19 Jan 2007, public release): Eq. 4-2 m of n "
     "availability; Eqs. 2-9 and 2-10 series and parallel availability (page 2-9); "
     "worked cases Eqs. 4-1 and 4-3 to 4-5 (pages 4-8 to 4-10)",
+    "RePyability v0.21, docs/guide/repairable.md, Blocks of identical units "
+    "and Junctions (repairable 2-of-3 worked examples)",
     "Steady-state unit availability A = MTBF / (MTBF + MTTR), exponential failure "
     "and repair, independent repair per unit",
     "Failure-rate data: user supplied (IEEE 493 values not held here: not established)",
@@ -99,44 +109,83 @@ REFERENCES = [
 _PLUS = re.compile(r"^N\+(\d+)$")
 
 
-def _positive(name: str, value: float) -> float:
-    if value is None or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be a finite number > 0")
-    return float(value)
+# Bound work for caller-supplied counts and keep all binomial coefficients
+# representable in binary64 (C(n, i) < 2**n). This is a computational limit.
+_MAX_UNITS = 1024
+
+
+def _unit_probabilities(mtbf_h: float, mttr_h: float) -> tuple[float, float]:
+    mtbf = validate.positive("mtbf_h", mtbf_h)
+    mttr = validate.positive("mttr_h", mttr_h)
+    if math.isinf(mtbf + mttr):
+        mtbf, mttr = mtbf / 2, mttr / 2
+    cycle = mtbf + mttr
+    up, down = mtbf / cycle, mttr / cycle
+    if not (0 < up < 1 and 0 < down < 1):
+        raise ValueError("mtbf_h and mttr_h give probabilities outside float precision")
+    return up, down
 
 
 def unit_availability(mtbf_h: float, mttr_h: float) -> float:
     """Steady-state availability of one repairable unit."""
-    _positive("mtbf_h", mtbf_h)
-    _positive("mttr_h", mttr_h)
-    return mtbf_h / (mtbf_h + mttr_h)
+    return _unit_probabilities(mtbf_h, mttr_h)[0]
 
 
-def _check_koon(n: int, k: int) -> None:
-    if int(n) != n or int(k) != k or k < 1 or n < k:
+def _check_koon(n: int, k: int) -> tuple[int, int]:
+    n = validate.in_range("n", n, 1, _MAX_UNITS)
+    k = validate.in_range("k", k, 1, n)
+    if not n.is_integer() or not k.is_integer():
         raise ValueError("need integers 1 <= k <= n")
+    return int(n), int(k)
 
 
 def koon_availability(n: int, k: int, a: float) -> float:
-    """Probability that at least ``k`` of ``n`` independent units are up."""
-    _check_koon(n, k)
-    if not 0.0 <= a <= 1.0:
-        raise ValueError("unit availability must be in [0, 1]")
-    return sum(math.comb(n, i) * a**i * (1.0 - a) ** (n - i) for i in range(k, n + 1))
+    """Probability that at least k of n independent units are up (1 <= k <= n <= 1024)."""
+    n, k = _check_koon(n, k)
+    a = validate.in_range("unit availability", a, 0, 1)
+    # TM 5-698-1 Eq. 4-2 as a binomial tail. Avoid large intermediate powers.
+    return float(betainc(k, n - k + 1, a))
 
 
 def koon_mttf(n: int, k: int, failure_rate_per_h: float) -> float:
     """Non-repairable MTTF of a koon structure of identical units [h]."""
-    _check_koon(n, k)
-    lam = _positive("failure_rate_per_h", failure_rate_per_h)
-    return sum(1.0 / x for x in range(k, n + 1)) / lam
+    n, k = _check_koon(n, k)
+    lam = validate.positive("failure_rate_per_h", failure_rate_per_h)
+    return validate.positive("MTTF", sum(1.0 / x for x in range(k, n + 1)) / lam)
 
 
 def koon_failure_frequency(n: int, k: int, mtbf_h: float, mttr_h: float) -> float:
-    """Steady-state failure frequency of a repairable koon subsystem [1/h]."""
-    _check_koon(n, k)
-    a = unit_availability(mtbf_h, mttr_h)
-    return math.comb(n, k) * a**k * (1.0 - a) ** (n - k) * k / mtbf_h
+    """Steady-state failure frequency of a repairable koon subsystem [1/h].
+
+    ``w = C(n, k) A^k (1 - A)^(n - k) k / MTBF``. When ``A^k`` or
+    ``(1 - A)^(n - k)`` falls below the normal float range (``q**64`` for
+    256 units with k = 192), the product is evaluated in log space, so the
+    power does not underflow before it meets the binomial coefficient.
+
+    Accepted inputs: ``n`` and ``k`` whole real numbers with ``1 <= k <= n <= 1024``
+    (NumPy integers allowed); ``mtbf_h`` and ``mttr_h`` real, finite and > 0.
+    Booleans, NumPy booleans, masked entries, NaN, None, timedelta, datetime,
+    complex values and text are refused (``digitalmodel.common.validate``).
+    A frequency below the smallest positive float is refused.
+    """
+    n, k = _check_koon(n, k)
+    mtbf = validate.positive("mtbf_h", mtbf_h)
+    a, q = _unit_probabilities(mtbf, mttr_h)
+    up_power, down_power = a**k, q ** (n - k)
+    if min(up_power, down_power) >= sys.float_info.min:
+        # Both powers are normal floats, so the direct product keeps full precision.
+        frequency = math.comb(n, k) * up_power * down_power * k / mtbf
+    else:
+        log_frequency = (
+            math.log(math.comb(n, k)) + k * math.log(a) + (n - k) * math.log(q)
+            + math.log(k) - math.log(mtbf)
+        )
+        frequency = math.exp(log_frequency)
+        if frequency == 0.0:
+            raise ValueError(
+                f"failure frequency exp({log_frequency}) per hour is below the float range"
+            )
+    return validate.positive("failure frequency", frequency)
 
 
 def koon_mtbf(n: int, k: int, mtbf_h: float, mttr_h: float) -> float:
@@ -147,19 +196,11 @@ def koon_mtbf(n: int, k: int, mtbf_h: float, mttr_h: float) -> float:
     ``sum_{j=0}^{n-k} C(n, j) g^j / (k lambda C(n, k) g^(n-k))``,
     ``lambda = 1 / mtbf_h``, ``g = mttr_h / mtbf_h``.
 
-    Accepted inputs: ``n`` and ``k`` whole real numbers with ``1 <= k <= n``
+    Accepted inputs: ``n`` and ``k`` whole real numbers with ``1 <= k <= n <= 1024``
     (NumPy integers allowed); ``mtbf_h`` and ``mttr_h`` real, finite and > 0.
     Booleans, NaN, None, complex values and text are refused.
     """
-    counts = []
-    for name, value in (("n", n), ("k", k)):
-        number = validate.positive(name, value)
-        if not number.is_integer():
-            raise ValueError(f"{name} must be a whole number, got {value!r}")
-        counts.append(int(number))
-    n_i, k_i = counts
-    if k_i > n_i:
-        raise ValueError("need integers 1 <= k <= n")
+    n_i, k_i = _check_koon(n, k)
     mtbf = validate.positive("mtbf_h", mtbf_h)
     mttr = validate.positive("mttr_h", mttr_h)
     g = mttr / mtbf
@@ -197,21 +238,32 @@ def parallel_availability(values: Sequence[float]) -> float:
     return 1.0 - math.prod(1.0 - a for a in _availabilities(values))
 
 
+def _rated_kw(name: str, value: float, *, toward: float) -> float:
+    """Correct a one-step load excess or capacity shortfall in kW."""
+    kw = validate.positive(name, value)
+    # A margin can put 700 * 1.1 one step above 770, just as derating
+    # can put 700 * 0.7 one step below 490. Binary64 preserves 15 digits.
+    rating = float(format(kw, ".15g"))
+    if math.isfinite(rating) and rating == math.nextafter(kw, toward):
+        return rating
+    return kw
+
+
 def units_for_configuration(
     load_kw: float, unit_capacity_kw: float, configuration: Any
 ) -> tuple[int, int, int]:
     """Return (units installed, units needed for the load, trains)."""
-    _positive("load_kw", load_kw)
-    _positive("unit_capacity_kw", unit_capacity_kw)
-    n_req = math.ceil(load_kw / unit_capacity_kw - 1e-12)
+    load_kw = _rated_kw("load_kw", load_kw, toward=0.0)
+    unit_capacity_kw = _rated_kw("unit_capacity_kw", unit_capacity_kw, toward=math.inf)
+    # Compare the corrected decimal kW values without an epsilon that could
+    # silently discard an overload or turn a small positive load into zero.
+    n_req = math.ceil(Fraction(str(load_kw)) / Fraction(str(unit_capacity_kw)))
+    validate.in_range("required units", n_req, 1, _MAX_UNITS)
     if isinstance(configuration, Mapping):
-        n, k = configuration.get("n"), configuration.get("k")
-        if k is None:
-            k = n_req
-        _check_koon(n, k)
+        n, k = _check_koon(configuration.get("n"), configuration.get("k", n_req))
         if k < n_req:
             raise ValueError(f"k = {k} units cannot carry the load; at least {n_req} needed")
-        return int(n), int(k), 1
+        return n, k, 1
     label = str(configuration).strip().upper().replace(" ", "")
     if label == "N":
         return n_req, n_req, 1
@@ -219,7 +271,8 @@ def units_for_configuration(
         return 2 * n_req, n_req, 2
     m = _PLUS.match(label)
     if m:
-        return n_req + int(m.group(1)), n_req, 1
+        n, k = _check_koon(n_req + int(m.group(1)), n_req)
+        return n, k, 1
     raise ValueError(f"unknown configuration {configuration!r}; use N, N+1, N+2, 2N or {{'n','k'}}")
 
 
@@ -231,30 +284,35 @@ def _config_label(configuration: Any) -> str:
 
 def _evaluate(load_kw, cap_kw, configuration, mtbf, mttr) -> dict[str, Any]:
     n, k, trains = units_for_configuration(load_kw, cap_kw, configuration)
-    have_data = mtbf is not None and mttr is not None
-    a_unit = unit_availability(mtbf, mttr) if have_data else None
-    freq = None
-    if trains == 2:
-        avail = 1.0 - (1.0 - a_unit**k) ** 2 if have_data else None
-        maintainable = True
-    else:
-        avail = koon_availability(n, k, a_unit) if have_data else None
-        if have_data:
-            freq = koon_failure_frequency(n, k, mtbf, mttr) * HOURS_PER_YEAR
-        maintainable = n - 1 >= k
-    installed = n * cap_kw
+    a_unit = avail = downtime = freq = None
+    if mtbf is not None:
+        a_unit, q_unit = _unit_probabilities(mtbf, mttr)
+        # Evaluate the down states directly. Subtracting a rounded availability
+        # from one can erase small but nonzero annual outages.
+        if trains == 2:
+            train_up = a_unit**k
+            avail = train_up * (2 - train_up)
+            down = koon_availability(k, 1, q_unit) ** 2
+        else:
+            avail = koon_availability(n, k, a_unit)
+            down = koon_availability(n, n - k + 1, q_unit)
+            freq = validate.positive(
+                "failures_per_yr", koon_failure_frequency(n, k, mtbf, mttr) * HOURS_PER_YEAR
+            )
+        downtime = validate.positive("downtime_h_per_yr", down * HOURS_PER_YEAR)
+    installed = validate.positive("installed_capacity_kw", n * cap_kw)
     return {
         "configuration": _config_label(configuration),
         "units_installed": n,
         "units_required": k,
         "trains": trains,
         "installed_capacity_kw": installed,
-        "spare_capacity_kw": installed - load_kw if trains == 1 else installed / 2 - load_kw,
+        "spare_capacity_kw": installed - load_kw,
         "unit_availability": a_unit,
         "availability": avail,
-        "downtime_h_per_yr": None if avail is None else (1.0 - avail) * HOURS_PER_YEAR,
+        "downtime_h_per_yr": downtime,
         "failures_per_yr": freq,
-        "concurrently_maintainable": maintainable,
+        "concurrently_maintainable": trains == 2 or n - 1 >= k,
     }
 
 
@@ -273,11 +331,15 @@ def cooling_redundancy_screen(
     user's reliability source. ``header`` is ``"single"`` or ``"looped"``
     (looped or ring). Header MTBF and MTTR, when given, add the header as a
     series element (a looped header as two independent paths, a screening
-    assumption).
+    assumption). Omit both subsystem time keys for a capacity-only screen.
+    Each k-of-n block is limited to 1024 units, including the N+2 comparison.
+    Downtime is evaluated independently when availability rounds to one.
     """
-    load = _positive("it_load_kw", it_load_kw)
-    if not subsystems:
-        raise ValueError("give at least one subsystem")
+    load = _rated_kw("it_load_kw", it_load_kw, toward=0.0)
+    if not isinstance(subsystems, Sequence) or not subsystems or not all(
+        isinstance(sub, Mapping) for sub in subsystems
+    ):
+        raise ValueError("give a non-empty sequence of subsystem mappings")
     header = str(header).strip().lower()
     if header in ("ring", "loop"):
         header = "looped"
@@ -288,11 +350,14 @@ def cooling_redundancy_screen(
     spof: list[str] = []
     results = []
     plant_a: float | None = 1.0
+    plant_downtime = 0.0
     for sub in subsystems:
         name = str(sub.get("name", "subsystem"))
-        cap = _positive(f"{name} unit_capacity_kw", sub.get("unit_capacity_kw"))
+        cap = _rated_kw(
+            f"{name} unit_capacity_kw", sub.get("unit_capacity_kw"), toward=math.inf
+        )
         mtbf, mttr = sub.get("mtbf_h"), sub.get("mttr_h")
-        if (mtbf is None) != (mttr is None):
+        if ("mtbf_h" in sub or "mttr_h" in sub) and (mtbf is None or mttr is None):
             raise ValueError(f"{name}: give both mtbf_h and mttr_h, or neither")
         row = _evaluate(load, cap, sub.get("configuration", "N"), mtbf, mttr)
         row["name"] = name
@@ -304,6 +369,8 @@ def cooling_redundancy_screen(
             )
             plant_a = None
         elif plant_a is not None:
+            # Series union of outages: add only while earlier stages are up.
+            plant_downtime += plant_a * row["downtime_h_per_yr"]
             plant_a *= row["availability"]
         if row["trains"] == 1 and row["units_installed"] == row["units_required"]:
             spof.append(f"{name}: no redundant unit (configuration {row['configuration']})")
@@ -317,21 +384,26 @@ def cooling_redundancy_screen(
     if (header_mtbf_h is None) != (header_mttr_h is None):
         raise ValueError("give both header_mtbf_h and header_mttr_h, or neither")
     if header_mtbf_h is not None:
-        a_h = unit_availability(header_mtbf_h, header_mttr_h)
-        header_a = a_h if header == "single" else 1.0 - (1.0 - a_h) ** 2
+        a_h, q_h = _unit_probabilities(header_mtbf_h, header_mttr_h)
+        header_a = a_h if header == "single" else a_h * (2 - a_h)
         if header == "looped":
             warnings.append("looped header modelled as two independent paths (screening assumption)")
         if plant_a is not None:
+            header_down = q_h if header == "single" else q_h**2
+            plant_downtime += plant_a * header_down * HOURS_PER_YEAR
             plant_a *= header_a
     else:
         warnings.append("header availability not established (no header MTBF and MTTR); header omitted from the product")
 
+    if plant_a == 1.0 and plant_downtime > 0:
+        warnings.append("availability rounds to one, but expected downtime is positive")
     maintainable = all(r["concurrently_maintainable"] for r in results) and header == "looped"
     if header == "looped":
         warnings.append("looped header assumed to have isolation valves for each segment; valves not checked")
     warnings.append(
         "common-cause failures, controls, power supply and shared repair crews are not "
-        "modelled; the true availability is lower"
+        "modelled. Omitted effects can reduce availability. The direction of error "
+        "depends on the failure model."
     )
     return {
         "it_load_kw": load,
@@ -339,7 +411,7 @@ def cooling_redundancy_screen(
         "subsystems": results,
         "header_availability": header_a,
         "availability": plant_a,
-        "downtime_h_per_yr": None if plant_a is None else (1.0 - plant_a) * HOURS_PER_YEAR,
+        "downtime_h_per_yr": None if plant_a is None else plant_downtime,
         "single_points_of_failure": spof,
         "concurrently_maintainable": maintainable,
         "warnings": warnings,

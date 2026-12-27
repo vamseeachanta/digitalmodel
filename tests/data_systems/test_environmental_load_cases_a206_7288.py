@@ -73,7 +73,20 @@ def test_candidate_with_an_unknown_citation_is_refused(tmp_path):
         elc.load_rules(tmp_path / "rules")
 
 
+def test_synthetic_candidate_cannot_inherit_the_clause(tmp_path):
+    shutil.copytree(DIRECTORY, tmp_path / "rules")
+    path = tmp_path / "rules/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = data["dominant_effect_candidate_rules"]
+    rows.append({**rows[-1], "id": "synthetic-current", "status": "synthetic",
+                 "other_effects": {"basis": "exceedance_probability", "probability": 0.50}})
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(elc.RuleValidationError, match="status"):
+        elc.load_rules(tmp_path / "rules")
+
+
 @pytest.mark.parametrize("other", [
+    {"basis": "exceedance_probability", "probability": float("nan")},
     {"basis": "exceedance_probability", "probability": 1.0},
     {"basis": "return_period", "return_period_years": 0},
     {"basis": "absent"},

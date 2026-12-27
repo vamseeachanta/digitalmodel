@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from datetime import date
+import math
 from pathlib import Path
 import re
 from urllib.parse import urlparse
@@ -10,7 +11,7 @@ import numpy as np
 import pytest
 import yaml
 
-from digitalmodel.common.validate import in_range, positive
+from digitalmodel.common.validate import finite, in_range, positive
 
 DATA_PATH = (
     Path(__file__).resolve().parents[2]
@@ -33,6 +34,10 @@ FLEET_ROW_FIELDS = {
 NOBLE_ROW_FIELDS = {
     "segment", "quarter_ended", "average_rig_utilization_pct",
     "operating_days", "average_dayrate_usd",
+}
+SEADRILL_ROW_FIELDS = {
+    "quarter_ended", "average_rigs_on_contract",
+    "average_contractual_dayrate_usd_thousands", "economic_utilization_pct",
 }
 FLOATER_ROW_FIELDS = {"rig", "rig_type", "design", "year_delivered", "section"}
 FLOATER_OPTIONAL = {"stacked_location", "status_as_published"}
@@ -284,6 +289,38 @@ def validate_noble_statistics(block, sources):
     assert quarters == ["2026-09-30", "2025-09-30", "2026-06-30"]
 
 
+def validate_seadrill_statistics(block, sources):
+    """S10 Seadrill Appendix II, Contract Revenues Supporting Information, two quarters."""
+    assert set(block) == {
+        "contractor", "source_key", "as_published_on", "checked", "scope",
+        "definitions", "rows",
+    }
+    assert block["contractor"] == "Seadrill" and block["source_key"] == "S10"
+    assert "Seadrill" in sources["S10"]["title"]
+    assert block["as_published_on"] == sources["S10"]["published"]
+    iso_date(block["checked"])
+    assert sources["S10"]["checked"] == block["checked"]
+    assert "not a market-wide figure" in block["scope"]
+    assert "Sonadrill" in block["scope"]
+    assert set(block["definitions"]) == SEADRILL_ROW_FIELDS - {"quarter_ended"}
+    quarters = []
+    for row in block["rows"]:
+        assert set(row) == SEADRILL_ROW_FIELDS
+        iso_date(row["quarter_ended"])
+        quarters.append(row["quarter_ended"])
+        whole_number("average_rigs_on_contract", row["average_rigs_on_contract"])
+        whole_number("average_contractual_dayrate_usd_thousands",
+                     row["average_contractual_dayrate_usd_thousands"])
+        utilization = row["economic_utilization_pct"]
+        assert not isinstance(utilization, (bool, np.bool_))
+        utilization = finite("economic_utilization_pct", utilization)
+        for edge in (0.0, 100.0):  # a value on an edge counts as on it
+            if math.isclose(utilization, edge, rel_tol=1e-9, abs_tol=1e-12):
+                utilization = edge
+        in_range("economic_utilization_pct", utilization, 0, 100)
+    assert quarters == ["2026-09-30", "2026-06-30"]
+
+
 def validate_data(data):
     assert list(data)[:5] == [
         "schema_version", "data_class", "source_of_entries", "checked", "limits",
@@ -307,7 +344,7 @@ def validate_data(data):
     assert "must not be read as a census" in limits
     assert "no trend or forecast is implied" in limits
     keys = [source["key"] for source in data["sources"]]
-    assert keys == [f"S{i}" for i in range(1, 10)]
+    assert keys == [f"S{i}" for i in range(1, 11)]
     sources = {source["key"]: source for source in data["sources"]}
     for source in sources.values():
         parsed = urlparse(source["url"])
@@ -315,10 +352,12 @@ def validate_data(data):
         assert not re.search(r"\s", source["url"])
         if source["key"] == "S8":
             assert source["checked"] == data["fleet_operating_statistics"]["checked"]
-        elif source["key"] != "S9":
+        elif source["key"] not in {"S9", "S10"}:
             assert source["checked"] == data["checked"]
     validate_fleet_statistics(data["fleet_operating_statistics"], sources)
     validate_noble_statistics(data["other_contractor_operating_statistics"], sources)
+    validate_seadrill_statistics(
+        data["other_contractor_contract_revenue_statistics"], sources)
     validate_rigs(data["rigs"], sources)
     validate_other_contractor_floaters(data["other_contractor_floaters"], sources)
     drillships = {row["rig"] for row in data["other_contractor_floaters"]["rows"]
@@ -822,3 +861,98 @@ def test_noble_statistic_edges_accepted(data, utilization, days, dayrate):
                             operating_days=days, average_dayrate_usd=dayrate)
     sources = {source["key"]: source for source in data["sources"]}
     validate_noble_statistics(block, sources)
+
+
+# S10 Appendix II as printed: quarter ended -> (average number of rigs on
+# contract, average contractual dayrate in $ thousands, economic utilization %).
+S10_ROWS = {
+    "2026-09-30": (9, 376, 94.5),
+    "2026-06-30": (10, 360, 95.5),
+}
+SEADRILL = "other_contractor_contract_revenue_statistics"
+
+
+def test_seadrill_contract_revenue_values(data):
+    block = data[SEADRILL]
+    printed = {row["quarter_ended"]: (
+        row["average_rigs_on_contract"],
+        row["average_contractual_dayrate_usd_thousands"],
+        row["economic_utilization_pct"]) for row in block["rows"]}
+    assert printed == S10_ROWS
+    source = next(s for s in data["sources"] if s["key"] == "S10")
+    assert source["published"] == "2026-11-03"
+    assert source["url"].endswith(
+        "/1737706/000173770626000029/seadrillpressreleaseq32026.htm")
+
+
+@pytest.mark.parametrize("field, bad", [
+    ("economic_utilization_pct", float("nan")),
+    ("economic_utilization_pct", None),
+    ("economic_utilization_pct", True),
+    ("economic_utilization_pct", np.bool_(True)),
+    ("economic_utilization_pct", "94.5 %"),
+    ("economic_utilization_pct", 100.5),
+    ("economic_utilization_pct", -0.5),
+    ("economic_utilization_pct", complex(94.5, 0)),
+    ("economic_utilization_pct", float("inf")),
+    ("average_rigs_on_contract", 0),
+    ("average_rigs_on_contract", 9.5),
+    ("average_rigs_on_contract", "9"),
+    ("average_rigs_on_contract", np.int32(-9)),
+    ("average_rigs_on_contract", np.bool_(True)),
+    ("average_contractual_dayrate_usd_thousands", None),
+    ("average_contractual_dayrate_usd_thousands", True),
+    ("average_contractual_dayrate_usd_thousands", float("nan")),
+    ("average_contractual_dayrate_usd_thousands", "376"),
+    ("quarter_ended", "2026-09-31"),
+    ("quarter_ended", None),
+])
+def test_invalid_seadrill_statistic_rejected(data, field, bad):
+    validate_data(deepcopy(data))  # the unbroken file passes first
+    broken = deepcopy(data)
+    broken[SEADRILL]["rows"][0][field] = bad
+    with pytest.raises((AssertionError, ValueError, TypeError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("defect", [
+    "missing_column", "missing_block", "market_scope", "wrong_source",
+    "checked_mismatch", "quarter_order", "extra_field", "missing_source",
+])
+def test_seadrill_statistics_layout_rejected(data, defect):
+    validate_data(deepcopy(data))  # the unbroken file passes first
+    broken = deepcopy(data)
+    block = broken[SEADRILL]
+    if defect == "missing_column":
+        for row in block["rows"]:
+            row.pop("economic_utilization_pct")
+    elif defect == "missing_block":
+        broken.pop(SEADRILL)
+    elif defect == "market_scope":
+        block["scope"] = "Market-wide floater utilization."
+    elif defect == "wrong_source":
+        block["source_key"] = "S9"
+    elif defect == "checked_mismatch":
+        block["checked"] = "2026-12-27"
+    elif defect == "quarter_order":
+        block["rows"].reverse()
+    elif defect == "extra_field":
+        block["rows"][0]["average_dayrate_usd"] = 376000
+    else:
+        broken["sources"] = [s for s in broken["sources"] if s["key"] != "S10"]
+    with pytest.raises((AssertionError, KeyError)):
+        validate_data(broken)
+
+
+@pytest.mark.parametrize("utilization, rigs, dayrate", [
+    (0, 1, 1), (100, 1, 1), (0.0, np.int32(9), np.int64(376)),
+    (np.float64(100.0), 10, 360), (100.0 * (1 - 1e-12), 1, 1),
+    (sum([100 / 11] * 11), 9, 376), (sum([-1e-14] * 1), 9, 376),
+])
+def test_seadrill_statistic_edges_accepted(data, utilization, rigs, dayrate):
+    block = deepcopy(data[SEADRILL])
+    block["rows"][-1].update(economic_utilization_pct=utilization,
+                             average_rigs_on_contract=rigs,
+                             average_contractual_dayrate_usd_thousands=dayrate)
+    sources = {source["key"]: source for source in data["sources"]}
+    validate_seadrill_statistics(block, sources)

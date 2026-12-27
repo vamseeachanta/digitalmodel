@@ -2,7 +2,10 @@
 
 The riser and mooring checks rebuild two checked-in modular specs from neutral
 case specs that carry the same numbers. The bridge must give the same validated
-ProjectInputSpec, so it neither drops nor changes a value.
+ProjectInputSpec, so it neither drops nor changes a value. The one exception is
+the wave stream order: the typed template drops its ``stream_order`` (WaveTrain
+has no such field), so the bridge writes it to ``raw_properties`` instead, and
+the riser check compares the built wave train (test_case_spec_stream_order_7379).
 """
 import copy
 from pathlib import Path
@@ -114,7 +117,12 @@ def test_riser_case_rebuilds_the_catenary_template():
     spec = to_modular_spec(RISER)
     reference = _reference(RISER_TEMPLATE)
     assert spec.riser.model_dump() == reference.riser.model_dump()
-    assert spec.environment.model_dump() == reference.environment.model_dump()
+    env, ref_env = spec.environment.model_dump(), reference.environment.model_dump()
+    assert env.pop("raw_properties") == {"WaveTrains": [
+        {"Name": "Wave 1", "WaveOrigin": [0, 0], "WaveTimeOrigin": 0,
+         "WaveStreamFunctionOrder": 5}]}
+    assert ref_env.pop("raw_properties") == {}
+    assert env == ref_env
     assert spec.simulation.model_dump() == reference.simulation.model_dump()
     assert spec.riser.line_types[0].mass_per_length == pytest.approx(0.1842262)
     assert spec.environment.waves.trains[0].period == 7

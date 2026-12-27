@@ -1,13 +1,13 @@
-"""Expected scour span with the Sec. 6.7.7 axial-force term (#7298).
+"""Expected scour span with axial force (#7298).
 
-DNV-RP-F105 (February 2006) Sec. 2.2.2: without better data the expected
-maximum scour span is the length whose static mid-span deflection is one outer
-diameter. Sec. 6.7.7 writes that deflection as
+Attributions to DNV-RP-F105 (February 2006) are assumed pending verification.
+The model uses a one-diameter criterion (Sec. 2.2.2) and axial multiplier
+(Sec. 6.7.7) in the deflection
 
     delta = C6 q L^4 / (EI (1 + CSF)) x 1 / (1 + Seff / Pcr),
 
-with Pcr = (1 + CSF) C2 pi^2 EI / L^2 (Sec. 6.7.2). Tension (Seff > 0) shortens
-the deflection and lengthens the span; compression does the opposite. The
+with Pcr = (1 + CSF) C2 pi^2 EI / L^2 (Sec. 6.7.2). For positive submerged
+weight, tension lengthens the span and compression shortens it. The
 comparators below evaluate that deflection directly, without the module's root.
 Seff and CSF are generic caller inputs.
 """
@@ -63,6 +63,21 @@ def test_compressed_span_stays_below_euler_length(bc):
     inp = dataclasses.replace(BASE, bc=bc, effective_axial_force_N=-150e3)
     length = SpanAllowableLength(inp, W_SUB).expected_scour_span_m()
     assert length < math.sqrt(EULER[bc] * _ei(inp) / 150e3)
+
+
+def test_scour_clause_attributions_are_assumed():
+    doc = SpanAllowableLength.expected_scour_span_m.__doc__
+    for source in (doc, __doc__):
+        assert "assumed" in source.lower()
+        assert all(section in source for section in ("2.2.2", "6.7.7", "6.7.2"))
+
+
+def test_zero_weight_has_no_deflection_root_but_axial_limit_remains():
+    inp = dataclasses.replace(BASE, bc=BC.PINNED_PINNED, effective_axial_force_N=-150e3)
+    span = SpanAllowableLength(inp, 0.0)
+    assert span.expected_scour_span_m() == math.inf
+    assert span.limits().axial_m == pytest.approx(49.913947, abs=1e-6)
+    assert "positive submerged weight" in span.expected_scour_span_m.__doc__
 
 
 def test_pinned_tension_spot_value():

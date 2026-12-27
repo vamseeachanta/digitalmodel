@@ -14,6 +14,8 @@ from typing import Any
 from .base import BaseBuilder
 from .registry import BuilderRegistry
 
+_RADIANS_PER_DEGREE = math.pi / 180.0
+
 
 @BuilderRegistry.register("07_riser_lines.yml", order=92)
 class RiserLinesBuilder(BaseBuilder):
@@ -228,9 +230,11 @@ class RiserLinesBuilder(BaseBuilder):
         # Connection stiffness: the constant end bending stiffness, or the
         # name of a Bendingconnectionstiffness variable-data table
         # (02_var_data.yml), as the A05 "Flexjoint Stiffness" End A.
+        # Twisting stiffness (third column) is blank unless the end gives
+        # one; OrcaFlex uses it only on a line that includes torsion.
         stiffness = [
-            [self._end_stiffness(end_a), None, None],
-            [self._end_stiffness(end_b), None, None],
+            [self._end_stiffness(end_a), None, self._twisting_stiffness(end_a)],
+            [self._end_stiffness(end_b), None, self._twisting_stiffness(end_b)],
         ]
 
         return {
@@ -250,9 +254,30 @@ class RiserLinesBuilder(BaseBuilder):
         table = end_conn.bending_stiffness_table
         if table is not None:
             return table
+        if end_conn.bending_stiffness == 0:
+            return end_conn.bending_stiffness  # Preserve the pinned-end YAML representation.
         if math.isinf(end_conn.bending_stiffness):
             return "Infinity"
-        return end_conn.bending_stiffness
+        # EndConnection uses kN.m/rad. OrcaFlex connection rows use kN.m/degree.
+        return end_conn.bending_stiffness * _RADIANS_PER_DEGREE
+
+    @staticmethod
+    def _twisting_stiffness(end_conn) -> float | str | None:
+        """End twisting stiffness in kN.m/degree, ``Infinity``, or None.
+
+        EndConnection gives kN.m/rad; OrcaFlex connection rows use moment per
+        degree for the whole row (Orcina OrcaFlex 11.6 help,
+        ``Attachments,Flexjoints.htm``: "line end connection stiffness ... is
+        specified in terms of moment per degree"), as ``_end_stiffness`` does
+        for the bending column. Accepted domain: None, ``math.inf`` or a real,
+        finite value >= 0, as the EndConnection field checks it.
+        """
+        value = getattr(end_conn, "twisting_stiffness", None)
+        if value is None:
+            return None
+        if math.isinf(value):
+            return "Infinity"
+        return value * _RADIANS_PER_DEGREE
 
     def _format_connection(self, end_conn) -> list:
         """Format an EndConnection as OrcaFlex connection array.

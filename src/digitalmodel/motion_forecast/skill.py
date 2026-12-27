@@ -8,7 +8,8 @@ Statistical care (per review):
   of per-record RMSEs; note denser-sampled records carry more weight, and
   autocorrelated residuals reduce the effective sample count).
 - Non-finite residuals (e.g. MRU dropouts) are masked out before pooling, so one
-  bad sample cannot poison the batch.
+  bad sample cannot poison the batch. A DOF with no finite residual has no
+  RMSE or bias (``None``, with ``n_samples`` 0), not a perfect 0.0.
 - Correlation does **not** pool (concatenating records with different DC offsets
   is a Simpson artifact) — it is reported as the per-record distribution
   (median + IQR).
@@ -67,8 +68,11 @@ def error_vs_lead_time(
 ) -> Dict[float, float]:
     """RMSE of the pooled residual binned by lead time (the skill-decay curve).
 
-    Returns ``{bin_center: rmse}`` for non-empty bins.
+    Returns ``{bin_center: rmse}`` for non-empty bins. ``n_bins`` must be a
+    positive integer.
     """
+    if isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins < 1:
+        raise ValueError(f"n_bins must be a positive integer, got {n_bins!r}")
     leads, resid = _pooled(records, dof)
     if leads.size == 0:
         return {}
@@ -84,8 +88,8 @@ def error_vs_lead_time(
 
 @dataclass
 class AggregateSkill:
-    rmse: float
-    bias: float
+    rmse: float | None  # None when no finite residual is pooled (n_samples 0)
+    bias: float | None
     n_samples: int
     correlation_median: float | None
     correlation_iqr: float | None
@@ -107,8 +111,8 @@ def aggregate_skill(records: Sequence[SkillRecord]) -> Dict[str, AggregateSkill]
         else:
             cmed = ciqr = None
         out[d] = AggregateSkill(
-            rmse=float(np.sqrt(np.mean(resid**2))) if resid.size else 0.0,
-            bias=float(np.mean(resid)) if resid.size else 0.0,
+            rmse=float(np.sqrt(np.mean(resid**2))) if resid.size else None,
+            bias=float(np.mean(resid)) if resid.size else None,
             n_samples=int(resid.size),
             correlation_median=cmed, correlation_iqr=ciqr,
         )

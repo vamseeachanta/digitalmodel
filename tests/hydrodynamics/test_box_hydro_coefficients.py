@@ -106,14 +106,30 @@ def test_case_3_non_drag_outputs():
     _check(flat, 3, [k for k in GOLDEN if k.rsplit("_", 1)[0] not in DRAG])
 
 
-def test_rotation_threshold_is_a_parameter():
-    # Case 1, x: r = sqrt(W H / pi) / (L / 2) = 0.266; a threshold of 1/6 sends it to
-    # the lower branch and changes the coefficient.
+def test_negative_rotation_fit_is_refused():
+    # Case 1, x: r = sqrt(2/pi)/3. With the label threshold CArot = -4.03385.
     kw = _kwargs(1)
-    default = box_added_mass(**kw)["CArot"]["x"]
-    other = box_added_mass(**kw, rotation_branch_ratio=1 / 6)["CArot"]["x"]
-    assert round(default, 6) == pytest.approx(0.588905, abs=1e-6)
-    assert not math.isclose(default, other)
+    assert box_added_mass(**kw)["CArot"]["x"] == pytest.approx(0.588905, abs=1e-6)
+    with pytest.raises(ValueError, match="negative.*CArot.*x"):
+        box_added_mass(**kw, rotation_branch_ratio=1 / 6)
+
+
+def test_rotation_threshold_override_is_distinct_from_workbook_formula():
+    result = box_hydro_coefficients(**_kwargs(4), rotation_branch_ratio=1 / 6)
+    assert result["added_mass"]["CArot"]["x"] == pytest.approx(0.003030, abs=1e-6)
+    assumptions = " ".join(result["assumptions"])
+    assert "override" in assumptions and str(1 / 6) in assumptions
+    assert "workbook formula r < 1.6" in assumptions and "label r < 1/6" in assumptions
+
+
+def test_bottom_face_inertia_includes_parallel_axis_shift():
+    result = box_hydro_coefficients(**dict(_kwargs(1), zg_m=0.0))
+    inertia = result["mass_inertia"]
+    # 6 (4² + 0.5²) / 12 at the centre, plus 6 (0.5 / 2)² at the bottom.
+    assert inertia["I_centre"]["x"] == 8.125
+    assert inertia["I_bottom"]["x"] == 8.5
+    assert inertia["I_cog"] == inertia["I_bottom"]
+    assert "I_cog is a legacy alias" in " ".join(result["assumptions"])
 
 
 @pytest.mark.parametrize("field,value", [("length_m", 0.0), ("height_m", -1.0),
@@ -223,9 +239,14 @@ def test_perforation_on_34_and_50_counts_as_on_the_edge():
 
 
 def test_rotation_threshold_on_the_edge_takes_the_lower_branch():
-    # Case 1, x: r = 0.266...; a threshold one ulp above r counts as equal to it.
-    kw = _kwargs(1)
-    r = math.sqrt(4.0 * 0.5 / math.pi) / 3.0
-    at = box_added_mass(**kw, rotation_branch_ratio=r)["CArot"]["x"]
-    just_above = box_added_mass(**kw, rotation_branch_ratio=math.nextafter(r, 1.0))["CArot"]["x"]
-    assert just_above == at
+    # Workbook P_lo(1/1.6) with the inertia scale, at and just below r = 1.6.
+    for length in (1.25, math.nextafter(1.25, 2.0)):
+        kw = dict(_kwargs(4), length_m=length, width_m=math.pi, height_m=1.0)
+        assert box_added_mass(**kw)["CArot"]["x"] == pytest.approx(0.145402112, abs=1e-9)
+
+
+def test_custom_rotation_threshold_is_strict():
+    # r_x = 2 sqrt(2.606 * 0.311 / pi) / 6.095 < 1/6. Workbook P_up(r_x).
+    kw = dict(_kwargs(1), length_m=6.095, width_m=2.606, height_m=0.311)
+    mass = box_added_mass(**kw, rotation_branch_ratio=1 / 6)
+    assert mass["CArot"]["x"] == pytest.approx(0.767475758780, abs=1e-12)

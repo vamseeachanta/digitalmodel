@@ -3,8 +3,8 @@
 The comparator is a hand sum of the example's own inputs
 (``docs/domains/orcaflex/examples/modular/F01/F01 Manifold block/includes/08_buoys.yml``),
 written out here without importing the code under test. Every lumped part has
-attitude (0, 0, 0), so its local axes are the Main Buoy axes, and each
-``HydrodynamicMass`` is ``~``: the fully submerged displaced mass, volume x
+attitude (0, 0, 0), so its local axes are the Main Buoy axes, and the 57
+lumped children use ``~`` for displaced mass on each axis, volume x
 water density (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``,
 "Fluid inertia properties"). Water density 1.025 te/m3 (``03_environment.yml``).
 
@@ -12,7 +12,7 @@ water density (``docs/domains/orcaflex/reference/6d-buoys-lumped-properties.md``
   z added-mass coefficient 29.21681168, slam area 1.3125 m2, entry 5, exit 2.5;
 - 24 roof buoys: the same, with V 0.013125 m3;
 - Block B: V 8 m3, drag area 4 m2 on x and y with Cd 1.15, Ca 0.68 on each axis;
-- Main Buoy: zero volume, drag and slam.
+- Main Buoy has explicit zero reference masses, zero volume, drag and slam.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
     assembly_lumped_hydrodynamics,
@@ -72,8 +73,6 @@ def test_spar_parts_are_excluded_and_named(hydro):
 def test_turned_lumped_part_is_read_with_drag_turned(tmp_path):
     import shutil
 
-    import yaml
-
     copy = tmp_path / "manifold"
     shutil.copytree(MANIFOLD, copy)
     path = copy / "includes" / "08_buoys.yml"
@@ -93,3 +92,61 @@ def test_turned_lumped_part_is_read_with_drag_turned(tmp_path):
 def test_unknown_parent_is_refused():
     with pytest.raises(ValueError, match="no buoy named"):
         assembly_lumped_hydrodynamics(MANIFOLD, "No Such Buoy")
+
+
+@pytest.fixture
+def manifold_inputs(monkeypatch):
+    from digitalmodel.marine_ops.installation import lift_structure_cases as cases
+
+    inputs = {name: cases._include(MANIFOLD, name)
+              for name in ("01_general.yml", "03_environment.yml", "08_buoys.yml")}
+    monkeypatch.setattr(cases, "_include", lambda source, name: inputs[name])
+    return inputs["03_environment.yml"]["Environment"], inputs["08_buoys.yml"]["6DBuoys"]
+
+
+def test_duplicate_block_is_not_summed_twice(manifold_inputs):
+    _, buoys = manifold_inputs
+    buoys.append(next(b for b in buoys if b["Name"] == "Block B"))
+    with pytest.raises(ValueError, match="unique"):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+
+
+@pytest.mark.parametrize("density", [0, -1, float("nan"), True])
+def test_invalid_density(manifold_inputs, density):
+    env, _ = manifold_inputs
+    env["Density"] = density
+    with pytest.raises((TypeError, ValueError)):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+
+
+@pytest.mark.parametrize("key, value", [
+    ("Volume", -8), ("Volume", False), ("DragArea", [-1, 2, 3]),
+    ("HydrodynamicMass", [True, None, 0]), ("AddedMassCoefficient", [0, 0, float("inf")]),
+    ("DragForceCoefficient", [0, True, 0]), ("LumpedBuoySlamArea", -1),
+    ("InitialAttitude", []), ("DragArea", "123"), ("HydrodynamicMass", []),
+    ("HydrodynamicMass", [1, 2, 3, 4]), ("CentreOfVolume", [0, 0, 0, 0]),
+    ("LumpedBuoySlamForceDataEntry", True), ("LumpedBuoySlamForceDataExit", float("nan")),
+])
+def test_invalid_lumped_inputs(manifold_inputs, key, value):
+    _, buoys = manifold_inputs
+    name = "MudMat Port 1" if key.startswith("LumpedBuoySlam") else "Block B"
+    next(b for b in buoys if b["Name"] == name)[key] = value
+    with pytest.raises((TypeError, ValueError)):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+
+
+def test_native_reference_masses():
+    buoys = yaml.safe_load((MANIFOLD / "includes/08_buoys.yml").read_text())["6DBuoys"]
+    lumped = {b["Name"]: b["HydrodynamicMass"] for b in buoys if b["BuoyType"] == "Lumped buoy"}
+    assert lumped.pop("Main Buoy") == [0, 0, 0]
+    assert len(lumped) == 57
+    assert all(mass == [None] * 3 for mass in lumped.values())
+
+
+def test_child_attitude_cannot_default_to_zero(manifold_inputs):
+    _, buoys = manifold_inputs
+    block = next(b for b in buoys if b["Name"] == "Block B")
+    block["AddedMassCoefficient"] = [0.2, 0.5, 1.1]
+    del block["InitialAttitude"]
+    with pytest.raises(ValueError, match="Block B.*InitialAttitude"):
+        assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")

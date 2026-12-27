@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>field_development module report: host type by water depth workability</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>field_development module report: host type by water depth workability</h1>
+<p>Whether a water depth lies in a host type's optimal band, its hard band only (marginal) or outside it, the depth gaps a host set leaves, and the screening CAPEX and schedule per in-band row, through the public API; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the dry-tree hosts (TLP, Spar and dry-tree unit) at six synthetic depths from 250 m to 2800 m, every status agrees with a hand comparison against the bands of <code>concept_selection.py</code> [H, S, T]. No dry-tree host has an optimal band at 250, 400, 2,800 m: the TLP optimal band starts at 500 m and the Spar band ends at 2500 m. Only 250 m lies outside every hard band. A TLP at 1700 m is marginal, with a base CAPEX of 4.120 USD bn (4.0 × 1.03) and 350.0 weeks to first oil [H]. The depth bands are generic Gulf of Mexico screening defaults and are not sourced; this report checks the classification and the arithmetic, not the band limits.</p>
+<p>No defect needed a code change. Three open findings are recorded in section 8.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-27</td><td>Initial module report for field_development/depth_workability.py: public API review, a host by depth map for the dry-tree hosts (TLP, Spar, dry-tree unit) at six synthetic depths, the depth gaps it leaves, the band-edge tolerance and the CAPEX and schedule envelope, all worked by hand. No code change and no published value change; three open findings are recorded.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>This report covers <code>depth_workability.py</code> in <code>src/digitalmodel/field_development</code>, one of the follow-up groups listed for issue #7104. It reads <code>_DEPTH_LIMITS</code> and <code>_OPTIMAL_DEPTH</code> from <code>concept_selection.py</code> and adds no depth numbers [S]. The CAPEX of the envelope is <code>estimate_capex</code>, reviewed in <a href="../field_development_cost_estimators/index.html">the cost estimators report</a>; the schedule is <code>estimate_schedule_weeks</code> of <code>concept_screening.py</code> with the shipped <code>concept_params.yml</code>. <code>depth_workability_figure</code> is listed in the inventory and not exercised here.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All cases are synthetic [H]. Host types are passed as strings. The map depths are 250, 400, 1,000, 1,700, 2,450, 2,800 m, chosen to fall below, inside and above the band edges. The envelope uses the TLP and the Spar at 1000 m and 1700 m, 100,000 bopd and 10 wells, with <code>money_year=None</code>.</p>
+<table><thead><tr><th>Host type</th><th>Hard band [m]</th><th>Optimal band [m]</th></tr></thead><tbody><tr><td>TLP</td><td>300 to 1,800</td><td>500 to 1,600</td></tr><tr><td>Spar</td><td>1,200 to 3,000</td><td>1,500 to 2,500</td></tr><tr><td>Dry_Tree_Unit</td><td>900 to 2,600</td><td>1,100 to 2,400</td></tr></tbody></table>
+<p class="caption">Table 2. Screening depth bands from concept_selection.py, both edges inclusive (generic GoM defaults, not sourced) [S].</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>A depth d is <i>outside</i> unless lo ≤ d ≤ hi on the hard band; inside it, <i>optimal</i> when it also lies in the optimal band, otherwise <i>marginal</i>. A depth within a relative 1e-9 of an edge counts as on it [S]. <code>uncovered_depths</code> keeps a depth when no listed host reaches <i>optimal</i> (or, with <code>need="inside"</code>, <i>optimal</i> or <i>marginal</i>) there [S]. The envelope calls <code>estimate_capex</code> and <code>estimate_schedule_weeks</code> for each in-band row only: CAPEX is the table value times (Q / 100,000)<sup>0.6</sup> times 1 + 0.00015 × max(0, d − 1500), and the schedule is 260 weeks × the host multiplier + 9 weeks per well, independent of depth [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>DepthWorkability</code></td><td>-</td><td>Host type, depth [m] and [ft], status and the hard and optimal bands [m]. [S]</td></tr><tr><td><code>depth_workability_map</code></td><td>Depths [m], 1-D; host types or names, optional.</td><td>One DepthWorkability per host and depth, hosts outer. [S]</td></tr><tr><td><code>uncovered_depths</code></td><td>Depths [m]; host types, optional; need &#x27;optimal&#x27; or &#x27;inside&#x27;.</td><td>Depths [m] at which no listed host reaches the need level. [S]</td></tr><tr><td><code>depth_workability_table</code></td><td>Depths [m]; host types, optional.</td><td>Markdown table, one row per host. [S]</td></tr><tr><td><code>DepthEnvelope</code></td><td>-</td><td>Host type, depth [m], status, CAPEX (low, base, high) [USD bn] and schedule [weeks]. [S]</td></tr><tr><td><code>depth_cost_schedule_envelope</code></td><td>Depths [m], capacity [bopd], well count, host types, tieback distance [km].</td><td>One DepthEnvelope per host and depth; None outside the hard band. [S]</td></tr><tr><td><code>depth_workability_figure</code></td><td>Host types, maximum depth [m], output path, all optional.</td><td>matplotlib Figure of the bands and the optimal gaps. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Top-level public names of depth_workability.py.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>TLP at 400 m: 300 ≤ 400 ≤ 1800, so inside the hard band; 400 &lt; 500, so not optimal: marginal [H]. Spar at 2800 m: inside 1200 to 3000 and above 2500: marginal. Dry-tree unit at 2450 m: inside 900 to 2600 and above 2400: marginal [H].</p>
+<p>Gaps: at 250 m and 400 m no dry-tree host is optimal (TLP from 500 m, dry-tree unit from 1100 m, Spar from 1500 m); at 2800 m the Spar and dry-tree unit bands end at 2500 m and 2400 m. At 250 m all three are also outside their hard bands, the shallowest being the TLP at 300 m [H].</p>
+<p>Edge: 3000 additions of 0.1 m give 299.9999999999997 m, below 300 m by 3 × 10<sup>−13</sup> m. It lies within the relative 1e-9 tolerance of the TLP hard-band floor, so it is marginal, not outside [H, S].</p>
+<p>Envelope: TLP at 1700 m, depth factor 1 + 0.00015 × 200 = 1.03 on (2.0, 4.0, 6.0) gives (2.060, 4.120, 6.180) USD bn; schedule 260 × 1.00 + 10 × 9 = 350.0 weeks. Spar at 1700 m: (3.090, 5.150, 7.210) USD bn and 260 × 1.05 + 90 = 363.0 weeks. Spar at 1000 m is outside, so both are None [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/reporting/test_field_development_depth_workability_module_report.py</code> writes the bands out independently of the module and checks every status, both gap lists, the edge case, the envelope and the Markdown table against the API replay and the committed <a href="results.json">results.json</a>. A perturbed status must fail the oracle, the report must rebuild byte for byte and the manifest digests must match [T]. The comparator is a hand classification on the same bands; no published host depth range is compared.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Host type</th><th>250 m (820 ft)</th><th>400 m (1,312 ft)</th><th>1,000 m (3,281 ft)</th><th>1,700 m (5,577 ft)</th><th>2,450 m (8,038 ft)</th><th>2,800 m (9,186 ft)</th></tr></thead><tbody><tr><td>TLP</td><td>outside</td><td>marginal</td><td>optimal</td><td>marginal</td><td>outside</td><td>outside</td></tr><tr><td>Spar</td><td>outside</td><td>outside</td><td>outside</td><td>optimal</td><td>optimal</td><td>marginal</td></tr><tr><td>Dry_Tree_Unit</td><td>outside</td><td>outside</td><td>marginal</td><td>optimal</td><td>marginal</td><td>outside</td></tr></tbody></table>
+<p class="caption">Table 4. Status from depth_workability_map for the dry-tree hosts.</p>
+<table><thead><tr><th>Host type</th><th>Water depth [m]</th><th>Status</th><th>CAPEX low, base, high [USD bn]</th><th>Schedule [weeks]</th></tr></thead><tbody><tr><td>TLP</td><td>1,000</td><td>optimal</td><td>2.000, 4.000, 6.000</td><td>350.0</td></tr><tr><td>TLP</td><td>1,700</td><td>marginal</td><td>2.060, 4.120, 6.180</td><td>350.0</td></tr><tr><td>Spar</td><td>1,000</td><td>outside</td><td>None</td><td>None</td></tr><tr><td>Spar</td><td>1,700</td><td>optimal</td><td>3.090, 5.150, 7.210</td><td>363.0</td></tr></tbody></table>
+<p class="caption">Table 5. Envelope from depth_cost_schedule_envelope at 100,000 bopd and 10 wells, 2024 basis.</p>
+<p><a href="results.json">results.json</a> keeps every map row with its feet value and bands, both gap lists, the edge case and the Markdown table from <code>depth_workability_table</code>.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, open.</b> The schedule of the envelope does not vary with depth, and a Subsea_Tieback CAPEX does not depend on depth either: a marginal row and an optimal row of the same host carry the same schedule. The docstring states this; a reader of the table may still take a marginal row as costed for its depth [S].</li>
+<li><b>F2, open.</b> The relative 1e-9 edge tolerance applies to the band edges only. <code>_depth_score</code> in <code>concept_selection.py</code> still compares strictly, so the map and the concept score can disagree for a depth within 1e-9 of an edge; the module docstring records this [S].</li>
+<li><b>F3, open.</b> <code>depth_workability_table</code> formats the depth with <code>,g</code> (six significant figures), so two depths that differ below that resolution print the same header while the cells hold the unrounded statuses [S].</li>
+<li>NOT_EVALUATED: the band limits themselves (generic GoM screening defaults, not sourced); <code>depth_workability_figure</code> (drawing only).</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A cited source should replace each band edge before the map is used outside screening. F2 should be settled by giving <code>_depth_score</code> the same edge tolerance, with a test. The remaining #7104 groups include <code>cost_estimation.py</code>, the concept-selection modules and <code>rig_capability.py</code>.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for field_development/depth_workability.py: public API review, a host by depth map for the dry-tree hosts (TLP, Spar, dry-tree unit) at six synthetic depths, the depth gaps it leaves, the band-edge tolerance and the CAPEX and schedule envelope, all worked by hand. No code change and no published value change; three open findings are recorded.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The test file named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/field_development/depth_workability.py</code>; SHA-256: <code>4201792a93f6df999bf11cba4f1221fcf153694f7937efca19a407ad746bc195</code></li><li><code>src/digitalmodel/field_development/concept_selection.py</code>; SHA-256: <code>9fe4ead2a859e82e47252614b3ab7399a702a4ad5283a7b3c35e74121d65526f</code></li><li><code>src/digitalmodel/field_development/capex_estimator.py</code>; SHA-256: <code>ed0bff55177e0a5e6d33ac629384f9f1af125a0e7a1e913bbc81e1f0bcf35ff5</code></li><li><code>src/digitalmodel/field_development/data/concept_params.yml</code>; SHA-256: <code>f9c7312e4a557ebc542110c6536755a0a2ec9d45b7bbde5836e6d8fa969b4374</code></li><li><code>scripts/reports/build_field_development_depth_workability_module_report.py</code>; SHA-256: <code>87c6b39edaf1300fd1bce945e74cfd7b86dd74ea1f35e8909e66935c7ea5327b</code></li><li><code>tests/reporting/test_field_development_depth_workability_module_report.py</code>; SHA-256: <code>93b560892e3f25d6ae2595cd8bd8edde1c70126e47d775e621a8ad39d01af18c</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"edge_case": {"depth_m": 299.9999999999997, "host_type": "TLP", "status": "marginal"}, "envelope": [{"capex_usd_bn": [2.0, 4.0, 6.0], "host_type": "TLP", "schedule_weeks": 350.0, "status": "optimal", "water_depth_m": 1000.0}, {"capex_usd_bn": [2.06, 4.12, 6.18], "host_type": "TLP", "schedule_weeks": 350.0, "status": "marginal", "water_depth_m": 1700.0}, {"capex_usd_bn": null, "host_type": "Spar", "schedule_weeks": null, "status": "outside", "water_depth_m": 1000.0}, {"capex_usd_bn": [3.09, 5.15, 7.21], "host_type": "Spar", "schedule_weeks": 363.0, "status": "optimal", "water_depth_m": 1700.0}], "inputs": {"envelope": {"capacity_bopd": 100000, "depths_m": [1000.0, 1700.0], "hosts": ["TLP", "Spar"], "well_count": 10}, "hosts": ["TLP", "Spar", "Dry_Tree_Unit"], "map_depths_m": [250.0, 400.0, 1000.0, 1700.0, 2450.0, 2800.0]}, "map": [{"hard_band_m": [300.0, 1800.0], "host_type": "TLP", "optimal_band_m": [500.0, 1600.0], "status": "outside", "water_depth_ft": 820.2099737532808, "water_depth_m": 250.0}, {"hard_band_m": [300.0, 1800.0], "host_type": "TLP", "optimal_band_m": [500.0, 1600.0], "status": "marginal", "water_depth_ft": 1312.3359580052493, "water_depth_m": 400.0}, {"hard_band_m": [300.0, 1800.0], "host_type": "TLP", "optimal_band_m": [500.0, 1600.0], "status": "optimal", "water_depth_ft": 3280.839895013123, "water_depth_m": 1000.0}, {"hard_band_m": [300.0, 1800.0], "host_type": "TLP", "optimal_band_m": [500.0, 1600.0], "status": "marginal", "water_depth_ft": 5577.427821522309, "water_depth_m": 1700.0}, {"hard_band_m": [300.0, 1800.0], "host_type": "TLP", "optimal_band_m": [500.0, 1600.0], "status": "outside", "water_depth_ft": 8038.057742782152, "water_depth_m": 2450.0}, {"hard_band_m": [300.0, 1800.0], "host_type": "TLP", "optimal_band_m": [500.0, 1600.0], "status": "outside", "water_depth_ft": 9186.351706036745, "water_depth_m": 2800.0}, {"hard_band_m": [1200.0, 3000.0], "host_type": "Spar", "optimal_band_m": [1500.0, 2500.0], "status": "outside", "water_depth_ft": 820.2099737532808, "water_depth_m": 250.0}, {"hard_band_m": [1200.0, 3000.0], "host_type": "Spar", "optimal_band_m": [1500.0, 2500.0], "status": "outside", "water_depth_ft": 1312.3359580052493, "water_depth_m": 400.0}, {"hard_band_m": [1200.0, 3000.0], "host_type": "Spar", "optimal_band_m": [1500.0, 2500.0], "status": "outside", "water_depth_ft": 3280.839895013123, "water_depth_m": 1000.0}, {"hard_band_m": [1200.0, 3000.0], "host_type": "Spar", "optimal_band_m": [1500.0, 2500.0], "status": "optimal", "water_depth_ft": 5577.427821522309, "water_depth_m": 1700.0}, {"hard_band_m": [1200.0, 3000.0], "host_type": "Spar", "optimal_band_m": [1500.0, 2500.0], "status": "optimal", "water_depth_ft": 8038.057742782152, "water_depth_m": 2450.0}, {"hard_band_m": [1200.0, 3000.0], "host_type": "Spar", "optimal_band_m": [1500.0, 2500.0], "status": "marginal", "water_depth_ft": 9186.351706036745, "water_depth_m": 2800.0}, {"hard_band_m": [900.0, 2600.0], "host_type": "Dry_Tree_Unit", "optimal_band_m": [1100.0, 2400.0], "status": "outside", "water_depth_ft": 820.2099737532808, "water_depth_m": 250.0}, {"hard_band_m": [900.0, 2600.0], "host_type": "Dry_Tree_Unit", "optimal_band_m": [1100.0, 2400.0], "status": "outside", "water_depth_ft": 1312.3359580052493, "water_depth_m": 400.0}, {"hard_band_m": [900.0, 2600.0], "host_type": "Dry_Tree_Unit", "optimal_band_m": [1100.0, 2400.0], "status": "marginal", "water_depth_ft": 3280.839895013123, "water_depth_m": 1000.0}, {"hard_band_m": [900.0, 2600.0], "host_type": "Dry_Tree_Unit", "optimal_band_m": [1100.0, 2400.0], "status": "optimal", "water_depth_ft": 5577.427821522309, "water_depth_m": 1700.0}, {"hard_band_m": [900.0, 2600.0], "host_type": "Dry_Tree_Unit", "optimal_band_m": [1100.0, 2400.0], "status": "marginal", "water_depth_ft": 8038.057742782152, "water_depth_m": 2450.0}, {"hard_band_m": [900.0, 2600.0], "host_type": "Dry_Tree_Unit", "optimal_band_m": [1100.0, 2400.0], "status": "outside", "water_depth_ft": 9186.351706036745, "water_depth_m": 2800.0}], "table_markdown": "| Host | 1,000 m (3,281 ft) | 1,700 m (5,577 ft) |\n|---|---|---|\n| TLP | optimal | marginal |\n| Spar | outside | optimal |", "uncovered_inside_m": [250.0], "uncovered_optimal_m": [250.0, 400.0, 2800.0]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for field_development/depth_workability.py: public API review, a host by depth map for the dry-tree hosts (TLP, Spar, dry-tree unit) at six synthetic depths, the depth gaps it leaves, the band-edge tolerance and the CAPEX and schedule envelope, all worked by hand. No code change and no published value change; three open findings are recorded.", "date": "2026-12-27", "revision": "A"}]</script></body></html>

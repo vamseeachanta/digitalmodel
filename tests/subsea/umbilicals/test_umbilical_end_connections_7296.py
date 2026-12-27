@@ -163,3 +163,28 @@ def test_schema_rejects_a_negative_stiffness(tmp_path):
     _write(target, data)
     with pytest.raises(CatalogueValidationError):
         uc.load_umbilicals(target)
+
+
+@pytest.mark.parametrize("row_id", sorted(ROWS))
+def test_a02_rejects_wrong_frame(tmp_path, row_id):
+    target, data = _copy(tmp_path)
+    row = next(c for c in data["configurations"] if c["id"] == row_id)
+    # A02 lower End B is above the seabed (Steep S global z = -100 + 5 m).
+    end = row["end_connections"][0 if row_id.endswith("upper") else 1]
+    end["position_frame"] = "buoy"
+    _write(target, data)
+    with pytest.raises(CatalogueValidationError, match="frame"):
+        uc.load_umbilicals(target)
+
+
+@pytest.mark.parametrize("row_id, field", [
+    (row_id, field) for row_id in ROWS
+    for field in (["end_connections", "host"] if row_id.endswith("upper") else ["end_connections"])
+])
+def test_a02_requires_both_connections_and_upper_host(tmp_path, row_id, field):
+    target, data = _copy(tmp_path)
+    row = next(c for c in data["configurations"] if c["id"] == row_id)
+    del row[field]
+    _write(target, data)
+    with pytest.raises(CatalogueValidationError, match="required"):
+        uc.base_case_spec(row_id, target)

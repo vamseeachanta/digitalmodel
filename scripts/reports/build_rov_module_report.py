@@ -24,6 +24,13 @@ CHANGES = [{
         "NaN or infinite weight and now refuses it, and it counts a cell at the "
         "limit with the same 1e-9 relative tie rule as the single-sea-state check."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "Scatter and single checks multiply the same converted inputs. "
+        "Figure 1 shows only the evaluated points because operability changes "
+        "in steps as each sea state qualifies."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "interface_checks.py", "intervention_sequence.py",
@@ -188,12 +195,11 @@ def render(data):
 
     def xy(a, pct):
         return 70 + 500 * (a - 0.6) / 0.4, 180 - 1.5 * pct
-    poly = " ".join(f"{xy(a, q)[0]:.1f},{xy(a, q)[1]:.1f}" for a, q in pts)
     dots = "".join(f'<circle cx="{xy(a, q)[0]:.1f}" cy="{xy(a, q)[1]:.1f}" r="4" fill="currentColor"/>' for a, q in pts)
     figure = (f'<svg viewBox="0 0 640 215" role="img" aria-label="Scatter operability against alpha">'
               f'<line x1="70" y1="180" x2="570" y2="180" stroke="currentColor"/>'
               f'<line x1="70" y1="30" x2="70" y2="180" stroke="currentColor"/>'
-              f'<polyline points="{poly}" fill="none" stroke="currentColor" stroke-width="2"/>{dots}'
+              f'{dots}'
               f'<text x="60" y="184" text-anchor="end">0 %</text><text x="60" y="34" text-anchor="end">100 %</text>'
               f'<text x="70" y="200">alpha = 0.6</text><text x="520" y="200">1.0</text></svg>')
     page = f'''<!DOCTYPE html>

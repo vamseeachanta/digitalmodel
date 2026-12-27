@@ -145,3 +145,17 @@ def test_report_metadata_is_available_without_persistence():
     assert "report_html" not in result
     assert "NOT_EVALUATED" in cfg["part9_report"]["report_html"]
     assert "written_path" not in cfg["part9_report"]
+
+
+@pytest.mark.parametrize("value", [None, False, 0, "", float("nan"), []])
+def test_router_rejects_non_mapping_configuration(value):
+    with pytest.raises(ValueError, match="cfg"):
+        router(value)
+
+
+@pytest.mark.parametrize("value", [True, float("nan")])
+def test_report_directory_must_be_a_path(value):
+    cfg = config()
+    cfg["part9_report"]["output_dir"] = value
+    with pytest.raises(ValueError, match="output_dir"):
+        router(cfg)

@@ -1,0 +1,1 @@
+- Correct the static shoe breakdown flag and gas pressure drop in short columns. Reject invalid gas states, durations used as net prices and blank intervention report destinations. Clarify the tug assumptions and production comparison.

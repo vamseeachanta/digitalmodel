@@ -24,6 +24,13 @@ CHANGES = [{
         "weight coefficient in the docstring is corrected from 10.68 to the "
         "code's own 10.691."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": (
+        "For 3.000 mm ≤ t ≤ 16.000 mm the EN 10025-2 tensile minima are "
+        "410 MPa for S275 and 470 MPa for S355 (#5999). S420 is counted "
+        "separately because its product standard is unresolved."
+    ),
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "grades.py", "line_pipe.py")
@@ -41,7 +48,7 @@ _ADAPTER = ("-", "Legacy strength dict snapshot, kept verbatim for zero-change r
 INVENTORY = {
     "MaterialGrade": ("Name, standard, SMYS and SMTS [MPa], E [MPa], ν, ρ [kg/m³].",
                       "Frozen grade record with psi views."),
-    "GRADES": ("-", "Registry: 14 API 5L, 16 IACS UR W11, 3 EN 10025-2, 5 ASTM A312 and 2 ASTM A790 grades."),
+    "GRADES": ("-", "Registry: 14 API 5L, 16 IACS UR W11, 2 EN 10025-2, 1 S420 (product standard unresolved), 5 ASTM A312 and 2 ASTM A790 grades."),
     "get": ("Grade name, ISO L-grade, UNS number or alias.", "MaterialGrade; KeyError if unknown."),
     "all_grades": ("-", "All MaterialGrade records in registry order."),
     "by_standard": ("Standard text (substring, case ignored).", "Matching MaterialGrade records (finding F4)."),
@@ -249,7 +256,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F4, open.</b> <code>by_standard</code> matches a substring, so <code>by_standard("")</code> returns all 40 grades and <code>by_standard("A")</code> returns the 37 API 5L, IACS and ASTM grades. An exact-name match would change the documented behaviour; it is left for a decision.</li>
 <li><b>F5, open.</b> <code>PSI_PER_MPA</code> = 145.0377 against 1 / 0.006894757293168 = 145.037738 [N], a relative difference of 2.6e-7. Below display precision; recorded only.</li>
 <li><b>F6, open.</b> Young's moduli (207, 206, 210, 193 and 200 GPa) and densities (7850, 8000, 7800 kg/m³) carry no clause citation in the module [S]. Callers should supply project values where these govern.</li>
-<li><b>F7, open.</b> The strength tables cite API 5L 46th ed., IACS UR W11, EN 10025-2 (t ≤ 16 mm), ASTM A312 and ASTM A790 without an edition check against the publisher copies, which are licensed and not held here. The values are therefore as stored, not established in this report. The module comment on the legacy pipe-database snapshot also names "canonical PSL1 values 530 / 620" for X65 and X80; the stored values are 535 and not listed. The comment is left for the reconciliation in issue 1089.</li>
+<li><b>F7, open.</b> The strength tables cite API 5L 46th ed., IACS UR W11, EN 10025-2 (3.000 mm ≤ t ≤ 16.000 mm), ASTM A312 and ASTM A790 without an edition check against the publisher copies, which are licensed and not held here. The values are therefore as stored, not established in this report. The module comment on the legacy pipe-database snapshot also names "canonical PSL1 values 530 / 620" for X65 and X80; the stored values are 535 and not listed. The comment is left for the reconciliation in issue 1089.</li>
 <li><b>F8, open.</b> <code>LinePipe(grade=None)</code> is accepted (an existing test builds one to check the wall limit). Only <code>line_pipe</code> enforces an API 5L grade.</li>
 <li>NOT_EVALUATED: pressure containment, collapse, propagation buckling, wall tolerance, corrosion allowance, temperature derating, toughness and weldability, and any code acceptance check; the database and FFS library files.</li>
 </ul>

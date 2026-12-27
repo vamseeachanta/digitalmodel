@@ -9,7 +9,7 @@ into solver-neutral case specs with `pipelay_cases.base_case_spec` and
 | Row | Stinger | Water depth (m) | OD (mm) | Wall (mm) | Stinger radius (m) | Tensioner set tension (kN) | Line length (m) |
 |---|---|---|---|---|---|---|---|
 | `e01-simple-stinger` | simple geometry, rigid | 100 | 250 | 15.000 | 150 | not established | 595.000 |
-| `e02-hinged-stinger-piggyback` | rigid, hinged | 100 | 300 | 20.000 | 124 | 240 | 620.000 |
+| `e02-hinged-stinger-piggyback` | rigid, hinged | 100 | 300 | 20.000 | 124 | 480 | 620.000 |
 | `e03-detailed-hinged-stinger` | hinged, built from frame lines | 100 | 250 | 15.000 | not established | 150 | 703.776 |
 | `e04-articulated-stinger` | articulated roller boxes | 100 | 250 | 15.000 | not established | not established | 703.776 |
 | `e01-explicit-stinger` | explicit geometry, rigid | 100 | 250 | 15.000 | not established | not established | 595.000 |
@@ -25,8 +25,11 @@ radius is not established either. The E01 explicit-geometry variant gives
 13 support positions on the vessel (`explicit_support_count`) and states no
 radius, so its radius is not established; its pipe, line and sea state equal
 the simple-geometry row. The
-tension is the winch's specified tension in the example's final stage; it is a
-set point, not a tensioner capacity.
+tension is the sum of the specified tensions, in the example's final stage, of
+every winch connected to `Pipe` (E02: 2 x 240 kN = 480 kN, from `Pipe
+Tensioner1` and `Pipe Tensioner2`; the 200 kN `Cable Tensioner` acts on the
+cable and is left out; E03: one winch, 150 kN). It is a set point, not a
+tensioner capacity.
 
 All five rows come from the public Orcina E-series example models
 (`sources.yml`). They are example inputs, not field lay designs. The E01 rows and E04 fix the
@@ -46,7 +49,10 @@ support path, so their stinger blocks are not established.
 Every row holds its source vessel (`vessel`: vessel type length, Draught1 mass,
 the diagonal of its inertia tensor, centre of mass, initial position and
 orientation). `pipelay_cases.slay_vessel` writes it as the generator's `Vessel`
-block. The source vessel type holds no beam or draft, so the caller gives both.
+block. The [OrcaFlex vessel type length](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CStructure.htm)
+is the length between perpendiculars. The generator uses this 103 m value as
+an assumed `loa` to preserve scaling. Actual length overall is not established.
+The source vessel type holds no beam or draft, so the caller gives both.
 The source RAOs and vessel motion settings are not carried.
 
 Every row holds the source `Pipe` line sections (`line_sections`: line type,

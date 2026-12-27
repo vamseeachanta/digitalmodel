@@ -5,7 +5,31 @@ The [module report](index.html) reviews the core of `src/digitalmodel/motion_for
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
-finite criteria and endpoint derivatives. Four limitations remain open.
+finite criteria and endpoint derivatives. Three limitations remain open.
+
+Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
+carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
+(F12: zero or non-integer component counts; F13: a non-finite heading).
+
+Revision E reviews `wave_forecast`: the predictable-zone width of two equal
+components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
+and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
+mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
+
+Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
+to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
+derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
+at 270 deg.
+
+Revision G reviews `measured` and `measured_source`: a 20 s window on a
+record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three
+input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
+window length; F19: a negative, NaN or infinite `noise_std`).
+
+Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
+itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
+fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
+refused instead of returning NaN in a bin with samples).
 
 Rebuild from the repository root:
 

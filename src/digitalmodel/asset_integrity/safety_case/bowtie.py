@@ -416,15 +416,15 @@ def required_sif(
         message = (
             f"risk reduction {1.0 / pfd:.3g} needed, below the SIL 1 band "
             "(RRF 10 to 100); SIF PFDavg must be <= "
-            f"{pfd:.3g}"
+            f"{pfd}"
         )
     elif pfd < 1e-5:
         message = (
-            f"required PFD {pfd:.3g} is beyond SIL 4 (PFD 1e-5 lower edge); "
+            f"required PFD {pfd} is beyond SIL 4 (PFD 1e-5 lower edge); "
             "one SIF cannot supply it, further layers are needed"
         )
     else:
-        message = f"SIL {int(sil)} band; SIF PFDavg must be <= {pfd:.3g}"
+        message = f"SIL {int(sil)} band; SIF PFDavg must be <= {pfd}"
     return SIFRequirement(
         tolerable_frequency_per_year,
         frequency_without_sif_per_year,

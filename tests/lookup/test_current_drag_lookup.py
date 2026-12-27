@@ -86,6 +86,7 @@ def test_first_speed_interval_uses_v_squared(v):
     direct = cdl.drag_cell(1e-3, float(v), 1.0, 1025.0)
     for c in ("Cd", "f_N_per_m", "Re", "f_over_V2", "f_over_D", "f_over_rho"):
         assert r.values[c] == pytest.approx(direct[c], rel=1e-12, abs=0), c
+    assert "f_over_V2" not in r.nonfinite_mix  # the zero-speed corner was replaced
     assert r.trusted
 
 

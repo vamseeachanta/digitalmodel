@@ -49,18 +49,29 @@ def test_rows_record_operator_comparator_unit_and_source(row, unit, limit):
     assert record["response_unit"] == unit
     assert record["limit"] == {"value": limit, "unit": unit}
     assert "#2560" in record["source"]
-    assert result["rows"][row]["edge_rel_tol"] == 1e-9
+    assert result["rows"][row]["edge_rel_tol"] == 0
+    assert result["rows"][row]["edge_abs_tol"] == 1e-12
     json.dumps(result, allow_nan=False)
 
 
 @pytest.mark.parametrize("row, reading, expected", [
     ("lift_off_arc", 60.3, "PASS"), ("lift_off_arc", 50.3, "PASS"),
+    ("lift_off_arc", 60.300000001, "FAIL"), ("lift_off_arc", 50.299999999, "FAIL"),
     ("lift_off_arc", 55.3 + 5.001, "FAIL"), ("lift_off_arc", 55.3 - 5.001, "FAIL"),
     ("departure_angle", 24.1, "PASS"), ("departure_angle", 18.1, "PASS"),
+    ("departure_angle", 24.100000001, "FAIL"), ("departure_angle", 18.099999999, "FAIL"),
     ("departure_angle", 21.1 + 3.001, "FAIL"), ("departure_angle", 21.1 - 3.001, "FAIL"),
 ])
 def test_limit_edges_both_sides(row, reading, expected):
     assert status(row, **{row: reading}) == expected
+
+
+@pytest.mark.parametrize("row, limit", [("lift_off_arc", 5), ("departure_angle", 3)])
+def test_absolute_round_off_boundary(row, limit):
+    reference = dict(lift_off_arc=0, departure_angle=0)
+    edge = limit + 1e-12
+    assert status(row, reference=reference, **{row: edge}) == "PASS"
+    assert status(row, reference=reference, **{row: math.nextafter(edge, math.inf)}) == "FAIL"
 
 
 def test_round_off_on_the_limit_counts_as_on_it():

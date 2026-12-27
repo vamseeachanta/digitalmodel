@@ -32,19 +32,19 @@
 <text x="470.5" y="96.0" class="b" text-anchor="end">-13.5 %</text>
 <text x="15.0" y="135.0">API RP 2SK (2005) Method 1</text>
 <text x="330.0" y="135.0" class="s">550.9 N</text>
-<text x="930.0" y="135.0" class="s">1 min mean, not 30 s</text>
+<text x="930.0" y="135.0" class="s">60 s mean</text>
 <rect x="549.7" y="122.0" width="50.3" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK (2005) Method 1: 550.9 N, -5.6 %</title></rect>
 <text x="541.7" y="136.0" class="b" text-anchor="end">-5.6 %</text>
 <text x="15.0" y="175.0">PIANC WG 153B (2022), 60 s</text>
 <text x="330.0" y="175.0" class="s">550.9 N</text>
-<text x="930.0" y="175.0" class="s">1 min mean, not 30 s</text>
+<text x="930.0" y="175.0" class="s">60 s mean</text>
 <rect x="549.7" y="162.0" width="50.3" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 60 s: 550.9 N, -5.6 %</title></rect>
 <text x="541.7" y="176.0" class="b" text-anchor="end">-5.6 %</text>
 <text x="15.0" y="215.0">PIANC WG 153B (2022), 30 s</text>
 <text x="330.0" y="215.0" class="s">583.6 N</text>
-<text x="930.0" y="215.0" class="s">same period</text>
+<text x="930.0" y="215.0" class="s">30 s mean</text>
 <path d="M600 201 l8 9 l-8 9 l-8 -9 z" fill="#1b1b1b"><title>PIANC WG 153B (2022), 30 s: 583.6 N, 0 %</title></path>
-<text x="614.0" y="215.0" class="b">0 % (same period)</text>
+<text x="614.0" y="215.0" class="b">0 % (same force)</text>
 <text x="15.0" y="255.0" class="b">OCIMF MEG4 (2018)</text>
 <text x="330.0" y="255.0" class="s">583.6 N</text>
 <text x="930.0" y="255.0" class="s">governing</text>
@@ -61,5 +61,5 @@
 <rect x="600.0" y="322.0" width="267.8" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane: 757.2 N, +29.8 %</title></rect>
 <text x="875.8" y="336.0" class="b">+29.8 %</text>
 <text x="930.0" y="64.0" class="s b">Cause</text>
-<text x="15.0" y="404.0" class="s">Common density 1.225 kg/m3, A = 1 m2, Cf = 1. Blue: lower than the governing code; vermillion: higher. The table below the figure gives the cause of each gap.</text>
+<text x="15.0" y="404.0" class="s">Common density 1.225 kg/m3, A = 1 m2, Cf = 1. Blue indicates a lower force than the governing code. Vermillion indicates a higher force.</text>
 </svg>

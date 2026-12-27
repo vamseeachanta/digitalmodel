@@ -7,8 +7,10 @@ checked with :mod:`digitalmodel.common.validate`. Geometry is synthetic.
 """
 import datetime
 import math
+from collections import deque
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.subsea.jumper_tools.jumper_cases import bend_geometry
@@ -128,3 +130,16 @@ def test_tolerance_clamps_overlap_within_1e_9_of_the_leg():
     assert g["minimum_straight_m"] == 0.0
     with pytest.raises(ValueError, match="overlap"):
         bend_geometry(dip, 2.0 * (1 + 1e-8))
+
+
+@pytest.mark.parametrize("hidden", [0, 4])
+def test_masked_row_in_deque_is_refused(hidden):
+    middle = np.ma.array([3, hidden], mask=[False, True])
+    with pytest.raises(ValueError, match="vertices"):
+        bend_geometry(deque([(0, 0), middle, (3, 8)]), 4.0)
+
+
+def test_duration_row_is_not_a_length():
+    durations = pd.Series(pd.to_timedelta([3, 4], unit="s"))
+    with pytest.raises(ValueError, match="vertices"):
+        bend_geometry([(0.0, 0.0), durations], 1.0)

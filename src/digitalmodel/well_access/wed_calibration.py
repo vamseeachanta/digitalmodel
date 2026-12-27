@@ -36,6 +36,7 @@ Confidence labels from the snapshot are preserved verbatim on the returned objec
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -340,12 +341,21 @@ class WedCalibration:
         indicator, NOT a measured crossover — the result carries
         ``confidence='forward_looking_risk'``.
         """
+        if supply_scope not in ("gom_resident", "global"):
+            raise ValueError(
+                f"supply_scope must be 'gom_resident' or 'global', got {supply_scope!r}"
+            )
         b = self.band(band)
         ratio = (
             b.utilization_ratio_gom_resident_central
             if supply_scope == "gom_resident"
             else b.utilization_ratio_global_central
         )
+        if ratio is not None and math.isnan(ratio):
+            raise ValueError(
+                f"utilization_ratio for {band!r} ({supply_scope}) is NaN; "
+                "an undefined ratio must be null in the snapshot"
+            )
         if ratio is None or ratio <= 0:
             m = 1.0  # no demand (or undefined) -> no access suppression signal
         else:

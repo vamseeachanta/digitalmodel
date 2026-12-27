@@ -23,6 +23,10 @@ CHANGES = [{
         "The code review found no defect that changes a result; one open "
         "finding (numeric strings accepted at the public API) is recorded."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Separate level and offset gauge masses. Preserve zero depth under "
+              "decimal corrections and protect existing output files.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -120,6 +124,7 @@ def calculate():
     centre = tg.centre_sounding(
         h, height, x_gauge_m=i["gauge_x_m"], y_gauge_m=i["gauge_y_m"],
         trim_deg=i["trim_deg"], list_deg=i["list_deg"])
+    centre_volume = sounding_table.volume_at(centre)
     density = tg.density_at_temperature(
         i["reference_density_kg_m3"], i["reference_temperature_c"],
         i["temperature_c"], i["expansion_coefficient_per_c"])
@@ -133,7 +138,8 @@ def calculate():
         "inverse_sounding_m": sounding_table.depth_at_volume(volume),
         "inverse_ullage_m": ullage_table.depth_at_volume(volume),
         "centre_sounding_m": centre,
-        "centre_volume_m3": sounding_table.volume_at(centre),
+        "centre_volume_m3": centre_volume,
+        "attitude_mass_kg": tg.liquid_mass_kg(centre_volume, density),
         "corrected_depth_m": corrected_table.corrected_depth_at(
             h, trim_deg=i["trim_deg"], list_deg=i["list_deg"]),
         "corrected_volume_m3": corrected_table.volume_at_gauge(
@@ -235,8 +241,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For a synthetic prismatic box tank 10 m long, 8 m wide and 5 m high, a sounding of 2.35 m gives an ullage of {w['ullage_m']:.2f} m and a volume of {w['volume_m3']:.3f} m³ from a six-row sounding table; an ullage table of the same tank gives the same volume, and both inverses return the reading [H, S]. At 35 °C a liquid of 850 kg/m³ at 15 °C with β = 9.0 × 10⁻⁴ /°C has a density of {w['density_kg_m3']:.4f} kg/m³ and a mass of {w['mass_kg']:.1f} kg. The slack-tank free-surface moment is {w['free_surface_moment_kg_m']:.1f} kg m, a GM loss of {w['gm_loss_m']:.6f} m on a displacement of 20 000 t [H, S]. Every value agrees with the closed forms of section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found no defect that changes a result. The eight refused inputs in Table 6 each raise ValueError. One open finding is recorded: the public functions accept numeric strings (F1). The module computes geometry, mass and a textbook GM loss only; no stability criterion, custody-transfer correction or real calibration is supplied.</p>
+<p>For a synthetic prismatic box tank 10 m long, 8 m wide and 5 m high, a level reference sounding of 2.35 m gives an ullage of {w['ullage_m']:.2f} m and a volume of {w['volume_m3']:.3f} m³ from a six-row sounding table; an ullage table of the same tank gives the same volume, and both inverses return the reading [H, S]. At 35 °C a liquid of 850 kg/m³ at 15 °C with β = 9.0 × 10⁻⁴ /°C has a density of {w['density_kg_m3']:.4f} kg/m³ and a level reference mass of {w['mass_kg']:.2f} kg. At 0.5° trim and 1° list the same reading at the offset gauge gives {w['centre_volume_m3']:.6f} m³ and {w['attitude_mass_kg']:.2f} kg [H, S]. The slack-tank free-surface moment is {w['free_surface_moment_kg_m']:.1f} kg m, a GM loss of {w['gm_loss_m']:.6f} m on a displacement of 20 000 t [H, S]. Every value agrees with the closed forms of section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The eight refused inputs in Table 6 each raise ValueError. One open finding is recorded: the public functions accept numeric strings (F1). The module computes geometry, mass and a textbook GM loss only; no stability criterion, custody-transfer correction or real calibration is supplied.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -262,9 +268,9 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
-<p>Plan area L B = 10 × 8 = {plan:.0f} m². Sounding table rows V = 80 d. Ullage u = 5 − 2.35 = 2.65 m. Volume at h = 2.35 m, between rows 2 m (160 m³) and 3 m (240 m³): 160 + 0.35 × 80 = 188 m³. The ullage table rows are V = 80 (5 − u); at u = 2.65 m it gives 80 × 2.35 = 188 m³. Inverting 188 m³ returns 2.35 m and 2.65 m [H].</p>
-<p>Gauge correction: tan 0.5° = 0.0087269, tan 1.0° = 0.0174551; h_c = 2.35 − 4 × 0.0087269 − 3 × 0.0174551 = 2.262727 m, a volume of {w['centre_volume_m3']:.4f} m³ [H]. Correction columns: d_ref = 2.35 − 0.05 − 0.0375 = 2.2625 m, a volume of 181.0 m³ [H]. The two corrections are alternatives and are not both applied [S].</p>
-<p>Density: 1 + 9.0e-4 × 20 = 1.018; ρ = 850 / 1.018 = 834.9705 kg/m³; mass 188 × 834.9705 = 156 974.5 kg. Free surface: ρ L B³ / 12 = 834.9705 × 10 × 512 / 12 = 356 254.1 kg m; GM loss = 356 254.1 / 20 000 000 = 0.017813 m. Empty and pressed-full states return 0 [H, S].</p>
+<p>Level reference (zero trim and list). Plan area L B = 10 × 8 = {plan:.0f} m². Sounding table rows V = 80 d. Ullage u = 5 − 2.35 = 2.65 m. Volume at h = 2.35 m, between rows 2 m (160 m³) and 3 m (240 m³): 160 + 0.35 × 80 = 188 m³. The ullage table rows are V = 80 (5 − u); at u = 2.65 m it gives 80 × 2.35 = 188 m³. Inverting 188 m³ returns 2.35 m and 2.65 m [H].</p>
+<p>Offset gauge at the stated attitude. tan 0.5° = 0.0087269, tan 1.0° = 0.0174551; h_c = 2.35 − 4 × 0.0087269 − 3 × 0.0174551 = 2.262727 m, a volume of {w['centre_volume_m3']:.4f} m³ [H]. Correction columns: d_ref = 2.35 − 0.05 − 0.0375 = 2.2625 m, a volume of 181.0 m³ [H]. The two corrections are alternatives and are not both applied [S].</p>
+<p>Density: 1 + 9.0e-4 × 20 = 1.018; ρ = 850 / 1.018 = 834.9705 kg/m³; level mass = 188 × 850 / 1.018 = 156 974.46 kg. The offset gauge gives {w['centre_volume_m3']:.6f} × 850 / 1.018 = {w['attitude_mass_kg']:.2f} kg. The plane stays inside the tank at all four corners [H]. Free surface: ρ L B³ / 12 = 834.9705 × 10 × 512 / 12 = 356 254.1 kg m; GM loss = 356 254.1 / 20 000 000 = 0.017813 m. Empty and pressed-full states return 0 [H, S].</p>
 <table><thead><tr><th>Quantity</th><th>API value</th><th>Unit</th></tr></thead><tbody>
 <tr><td>Ullage</td><td>{w['ullage_m']:.6f}</td><td>m</td></tr>
 <tr><td>Volume, sounding table; ullage table</td><td>{w['volume_m3']:.6f}; {w['ullage_table_volume_m3']:.6f}</td><td>m³</td></tr>
@@ -272,7 +278,8 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <tr><td>Centre sounding; its volume</td><td>{w['centre_sounding_m']:.6f}; {w['centre_volume_m3']:.6f}</td><td>m; m³</td></tr>
 <tr><td>Column-corrected depth; its volume</td><td>{w['corrected_depth_m']:.6f}; {w['corrected_volume_m3']:.6f}</td><td>m; m³</td></tr>
 <tr><td>Density at 35 °C</td><td>{w['density_kg_m3']:.6f}</td><td>kg/m³</td></tr>
-<tr><td>Mass</td><td>{w['mass_kg']:.3f}</td><td>kg</td></tr>
+<tr><td>Level reference mass</td><td>{w['mass_kg']:.3f}</td><td>kg</td></tr>
+<tr><td>Offset gauge mass at 0.5° trim and 1° list</td><td>{w['attitude_mass_kg']:.3f}</td><td>kg</td></tr>
 <tr><td>Free-surface moment; GM loss</td><td>{w['free_surface_moment_kg_m']:.3f}; {w['gm_loss_m']:.6f}</td><td>kg m; m</td></tr>
 </tbody></table>
 <p class="caption">Table 4. Worked-example values from the public API.</p>
@@ -313,8 +320,8 @@ README = """# Tank gauging module report
 The [module report](index.html) reviews `src/digitalmodel/naval_architecture/tank_gauging`,
 works one synthetic box tank by hand from sounding to volume, mass and
 free-surface GM loss, sweeps tank breadth and lists the refused inputs. It
-records no result-changing defect and one open finding (numeric strings
-accepted). It computes geometry and mass only, not a stability verdict.
+separates the level reference from the offset gauge at 0.5° trim and 1° list.
+Numeric strings remain an open finding. It computes geometry and mass only, not a stability verdict.
 
 Rebuild from the repository root:
 
@@ -329,13 +336,36 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 
+def _check_destination(directory, outputs):
+    """Only replace an intact prior delivery from this builder."""
+    manifest = directory / "manifest.json"
+    paths = [directory / name for name in outputs] + [manifest]
+    if not any(path.exists() or path.is_symlink() for path in paths):
+        return
+    conflict = FileExistsError(f"Refusing to overwrite unrelated or modified files in {directory}")
+    if any(path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1 for path in paths):
+        raise conflict
+    try:
+        previous = json.loads(manifest.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise conflict from exc
+    digests = {n: hashlib.sha256((directory / n).read_bytes()).hexdigest() for n in outputs}
+    if (not isinstance(previous, dict) or previous.get("artifacts") != digests
+            or not isinstance(previous.get("sources"), dict)
+            or "scripts/reports/build_tank_gauging_module_report.py" not in previous["sources"]):
+        raise conflict
+
+
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if isinstance(output_dir, str) and not output_dir.strip():
+        raise ValueError("output directory cannot be empty")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    _check_destination(output_dir, outputs)
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
@@ -349,8 +379,14 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    output_dir = parser.parse_args().output_dir
+    if not output_dir.strip():
+        parser.error("--output-dir cannot be empty")
+    try:
+        build(output_dir)
+    except FileExistsError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

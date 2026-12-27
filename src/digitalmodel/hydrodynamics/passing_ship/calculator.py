@@ -296,6 +296,7 @@ class PassingShipCalculator:
                 'environment': self.environment.model_dump(),
                 'tolerance': self.calculation_config.integration_tolerance,
                 'depth_modes': self.calculation_config.depth_modes,
+                'accept_depth': self.calculation_config.accept_placeholder_depth_factor,
             }
             
             cached = self.cache.get(**cache_params)
@@ -361,6 +362,8 @@ class PassingShipCalculator:
         values = {}
         for name, value in (("separation", separation), ("stagger", stagger),
                             ("velocity", velocity)):
+            if isinstance(value, (bool, np.bool_)):
+                raise TypeError(f"{name} must be a real number")
             try:
                 value = float(value)
             except (TypeError, ValueError) as exc:

@@ -100,9 +100,8 @@ def test_airy_wheeler_matches_existing_wind_energy_morison():
     ref = morison_pile_load(H, T, D_W, 1.0, cd=1.05, cm=1.2, n_z=400, n_phase=720)
     ld = morison_member_load(AiryWave(H, T, D_W), 1.0, 1.05, 1.2)
     assert ld.overturning_moment / 1e3 == pytest.approx(ref["mudline_moment_knm"], rel=1e-3)
-    # the existing function reports the shear at the phase of maximum moment, which is <= the maximum shear
-    assert ld.base_shear / 1e3 >= ref["base_shear_kn"] * (1 - 1e-4)
-    assert ld.base_shear / 1e3 == pytest.approx(ref["base_shear_kn"], rel=5e-3)
+    # both report the largest shear over the cycle (issue #6374)
+    assert ld.base_shear / 1e3 == pytest.approx(ref["base_shear_kn"], rel=1e-3)
 
 
 # ------------------------------------------------------------ stream function

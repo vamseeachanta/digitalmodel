@@ -246,3 +246,97 @@ def test_numpy_and_integer_context_values_print_as_numbers_5438(tmp_path):
     import numpy as np
     assert diagnostic._shown(np.int32(7)) == '7' and diagnostic._shown(np.float64(2.5)) == '2.5'
     assert diagnostic._shown(np.bool_(True)) == 'Not recorded'
+
+
+WAVE_REFERENCE = {'WaveDirection': 180, 'WaveOrigin': [2, -3], 'WaveTimeOrigin': 4}
+WAVE_LABELS = ('Wave direction (deg)', 'Wave origin x (m)', 'Wave origin y (m)', 'Wave time origin (s)')
+
+
+def _with_case_settings(paths, settings):
+    data = json.loads(paths[1].read_bytes())
+    data['cases'][0]['settings'] = settings
+    paths[1].write_text(json.dumps(data))
+
+
+def test_saved_wave_reference_fields_show_in_html_and_pdf_8464(tmp_path):
+    # installation_seastates saves a validated wave_reference dict; each field is shown.
+    paths = evidence(tmp_path, 1)
+    _with_case_settings(paths, {'wave_reference': WAVE_REFERENCE})
+    result = render_diagnostic(*paths, tmp_path / 'diagnostic')
+    context = result['html'].read_text(encoding='utf-8').split('<h2>1.')[1].split('</table>')[0]
+    for label, value in zip(WAVE_LABELS, ('180', '2', '-3', '4')):
+        assert f'<th>{label}</th><td>{value}</td>' in context, label
+    assert 'Not recorded' not in context.split('<th>Wave direction')[1]
+    assert '<th>wave_reference</th>' not in context
+    pdf = ' '.join('\n'.join(p.extract_text() for p in PdfReader(result['pdf']).pages).split())
+    for label, value in zip(WAVE_LABELS, ('180', '2', '-3', '4')):
+        assert f'{label} {value}' in pdf, label
+
+
+@pytest.mark.parametrize('bad', [None, float('nan'), True, '180', '', [1], {'x': 1}])
+def test_unusable_wave_reference_field_reads_not_recorded_8464(tmp_path, bad):
+    paths = evidence(tmp_path, 1)
+    _with_case_settings(paths, {'wave_reference': {'WaveDirection': bad, 'WaveOrigin': [bad, 5], 'WaveTimeOrigin': 4}})
+    context = render_diagnostic(*paths, tmp_path / 'diagnostic')['html'].read_text(
+        encoding='utf-8').split('<h2>1.')[1].split('</table>')[0]
+    assert '<th>Wave direction (deg)</th><td>Not recorded</td>' in context
+    assert '<th>Wave origin x (m)</th><td>Not recorded</td>' in context
+    assert '<th>Wave origin y (m)</th><td>5</td>' in context
+    assert '<th>Wave time origin (s)</th><td>4</td>' in context
+
+
+@pytest.mark.parametrize('reference', [None, 'east', [180], {}, {'WaveOrigin': [1]}, {'WaveOrigin': 'qz'}])
+def test_malformed_or_missing_wave_reference_reads_not_recorded_8464(tmp_path, reference):
+    paths = evidence(tmp_path, 1)
+    _with_case_settings(paths, {'wave_reference': reference})
+    context = render_diagnostic(*paths, tmp_path / 'diagnostic')['html'].read_text(
+        encoding='utf-8').split('<h2>1.')[1].split('</table>')[0]
+    for label in WAVE_LABELS:
+        assert f'<th>{label}</th><td>Not recorded</td>' in context, label
+    for word in ('east', 'None', '[180]', '{', 'qz'):
+        assert word not in context
+
+
+def test_wave_reference_numpy_values_are_numbers_8464():
+    import numpy as np
+    rows = dict(diagnostic._wave_reference_rows({'WaveDirection': np.int64(90), 'WaveOrigin': np.array([np.float32(1.5), np.nan]),
+                                                 'WaveTimeOrigin': np.timedelta64(4)}))
+    assert rows == {'Wave direction (deg)': '90', 'Wave origin x (m)': '1.5', 'Wave origin y (m)': 'Not recorded',
+                    'Wave time origin (s)': 'Not recorded'}
+
+
+def test_unequal_saved_integers_beyond_float_precision_print_unequal_8464(tmp_path):
+    # 2**53 + 1 = 9007199254740993 has no float; float() of it is 2**53 = 9007199254740992.
+    from digitalmodel.workflows.installation_replay import compare_metrics
+    fresh = {'channels': {'sling': dict(units='kN', minimum=0, maximum=9007199254740993)}}
+    saved = {'channels': {'sling': dict(units='kN', minimum=0, maximum=9007199254740992)}}
+    settings = {'absolute_tolerance': 0, 'relative_tolerance': 0}
+    comparison = compare_metrics(fresh, saved, settings)
+    row = [r for r in comparison['metrics'] if r['metric'] == 'maximum'][0]
+    assert row['absolute_difference'] == 1 and row['passed'] is False
+    paths = evidence(tmp_path, 1)
+    _set_settings(paths, settings)
+    data = json.loads(paths[2].read_bytes())
+    data['metrics'] = comparison['metrics']
+    paths[2].write_text(json.dumps(data))
+    result = render_diagnostic(*paths, tmp_path / 'diagnostic')
+    unit, reference, fresh_cell, difference, tolerance = _failed_row_cells(
+        result['html'].read_text(encoding='utf-8'), 'maximum')
+    assert (reference, fresh_cell, difference, tolerance) == ('9007199254740992', '9007199254740993', '1', '0')
+    # The narrow PDF column wraps a 16-digit cell, so compare without whitespace: reference then fresh.
+    pdf = ''.join(''.join(p.extract_text() for p in PdfReader(result['pdf']).pages).split())
+    assert 'kN9007199254740992900719925474099310' in pdf
+
+
+def test_distinct_domain_and_exact_fallback_8464():
+    import datetime
+    import numpy as np
+    assert diagnostic._distinct(np.int64(2**53 + 1), np.int64(2**53)) == ('9007199254740993', '9007199254740992')
+    assert diagnostic._distinct(2**53 + 1, float(2**53)) == ('9007199254740993', '9007199254740992.0')
+    assert diagnostic._distinct(0.1, 0.1) == ('0.1', '0.1')
+    for bad in (True, np.bool_(False), None, float('nan'), float('inf'), '1', np.timedelta64(1),
+                datetime.timedelta(1), datetime.datetime(2026, 1, 1), 1j, np.ma.masked):
+        with pytest.raises((TypeError, ValueError)):
+            diagnostic._distinct(bad, 1)
+        with pytest.raises((TypeError, ValueError)):
+            diagnostic._distinct(1, bad)

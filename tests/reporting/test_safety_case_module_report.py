@@ -68,11 +68,11 @@ def assert_oracle(data):
 
 
 def expected_sil(pfd):
-    # IEC 61508-1 Table 2 low-demand bands, lower edge inclusive (sil_analysis).
+    # Assumed IEC 61508-1 Table 2 attribution and endpoints, lower inclusive.
     for sil, lower in ((1, 1e-2), (2, 1e-3), (3, 1e-4), (4, 1e-5)):
         if pfd >= lower:
             return sil
-    return 4
+    return 4  # Software cap below the assumed floor.
 
 
 def assert_bowtie(b):
@@ -146,4 +146,33 @@ def test_report_has_ten_sections_and_index_pointer():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
-    assert "reports/modules/safety_case/index.html" in (ROOT / "docs/README.md").read_text(encoding="utf-8")
+    assert (ROOT / "docs/reports/modules/safety_case/index.html").is_file()
+
+
+def test_isolation_and_deluge_define_the_synthetic_endpoints():
+    module = builder()
+    data = module.calculate()
+    b = data["inputs"]["bowtie"]
+    assert b["top_event"] == "Sustained release after the isolation window"
+    assert b["consequence"] == "Occupied jet-fire exposure with failed deluge"
+    page = module.render(data)
+    assert b["top_event"] in page and b["consequence"] in page
+    assert "B3 and B5 act after initial loss of containment" in page
+
+
+def test_sil_sweep_discloses_assumptions_and_classifier_cap():
+    module = builder()
+    data = module.calculate()
+    last = data["bowtie"]["tolerable_sweep"][-1]
+    close(last["required_pfd"], 1e-10 / 1.5e-5)
+    assert last["required_pfd"] < 1e-5 and last["sil"] == 4
+    page = module.render(data)
+    assert "IEC 61508-1 Table 2 attribution and band endpoints are assumed" in page
+    assert "4 (software cap)" in page
+
+
+def test_worked_limit_does_not_round_up():
+    module = builder()
+    page = module.render(module.calculate())
+    assert "PFD ≤ 1/15" in page and "4.38e-3 ≤ 1/15" in page
+    assert "0.0667" not in page

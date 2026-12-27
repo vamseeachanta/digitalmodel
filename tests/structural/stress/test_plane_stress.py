@@ -104,3 +104,29 @@ def test_thick_wall_assumption_always_stated():
 def test_refuses_bad_input(kwargs):
     with pytest.raises(ValueError):
         plane_stress_state(**kwargs)
+
+
+@pytest.mark.parametrize("shear", [1e-10, math.nextafter(1e-10, 0.0)])
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_nonzero_shear_fixes_direction_at_and_below_old_cutoff(shear, sign):
+    # Equal normal stresses give 2 theta = +/-90 degrees (Lord et al. 12.3).
+    r = plane_stress_state(100, 100, sign * shear)
+    assert r.principal_angle_deg == sign * 45
+    assert not any("every direction" in w for w in r.warnings)
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_zero_determinant_has_no_same_sign_warning(sign):
+    # 1.6 * 25.6 = 6.4**2, so one principal is zero and the other is the trace.
+    r = plane_stress_state(sign * 1.6, sign * 25.6, sign * 6.4)
+    assert (r.sigma_2_mpa if sign > 0 else r.sigma_1_mpa) == 0
+    assert r.max_shear_overall_mpa == r.max_in_plane_shear_mpa == pytest.approx(13.6)
+    assert not any("same sign" in w for w in r.warnings)
+
+
+def test_shear_either_side_of_zero_determinant_keeps_principal_sign():
+    below = plane_stress_state(1.6, 25.6, math.nextafter(6.4, 0))
+    above = plane_stress_state(1.6, 25.6, math.nextafter(6.4, math.inf))
+    assert below.sigma_2_mpa > 0 > above.sigma_2_mpa
+    assert any("same sign" in w for w in below.warnings)
+    assert not any("same sign" in w for w in above.warnings)

@@ -358,6 +358,13 @@ def assert_drainage_oracle(data):
     assert ex["u2_row2"] == "NOT_EVALUATED"
     assert ex["su_row0"] == repr(950e3 / 15.0)
     assert ex["round_trip_equal"] is True
+    # NOT_EVALUATED rows: 5 m and 10 m each lack the backbone and Dr (2 + 2);
+    # 15 m, without u2, lacks u2 1, corrected 4, normalised 5, velocity and
+    # regime 2, backbone 1, Su, Dr and phi' 3 = 16; total 20.
+    assert ex["not_evaluated_rows"] == 2 + 2 + (1 + 4 + 5 + 2 + 1 + 3) == 20
+    # The correction keeps the measured qn at 5 m: qt - sigma_v = 950 kPa.
+    assert dr["correction"]["measured_resistance_pa"] == pytest.approx(950e3, rel=1e-12)
+    assert dr["correction"]["status"] == "NOT_EVALUATED"
 
 
 def test_committed_drainage_matches_hand_values():
@@ -380,6 +387,33 @@ def test_report_records_revision_h():
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("Drainage screen and database export (revision H)", "Table 4i.", "Table 4j."):
         assert marker in text
+
+
+@pytest.mark.parametrize("path, value", [
+    (("export", "not_evaluated_rows"), 19),
+    (("correction", "measured_resistance_pa"), 900e3),
+])
+def test_wrong_drainage_count_or_qn_fails_oracle(path, value):
+    data = builder().calculate()
+    data["cpt_drainage"][path[0]][path[1]] = value
+    with pytest.raises(AssertionError):
+        assert_drainage_oracle(data)
+
+
+def test_section_8_lists_drainage_screen_as_worked():
+    # After-merge read of #7645: section 8 still called the revision H work
+    # "inventoried, not worked".
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert ("(the drainage screen and <code>to_database_rows</code> are inventoried, "
+            "not worked)") not in text
+    section = text.partition('<h2 id="s8">')[2].partition('<h2 id="s9">')[0]
+    limits = section.partition("<li>NOT_EVALUATED:")[2].partition("</li>")[0]
+    assert ("CPT-based methods are not covered), CPT interpretation beyond "
+            "<code>correct_cpt</code>, <code>normalise_cpt</code>, <code>undrained_strength</code>, "
+            "<code>sand_state</code>, <code>assess_drainage</code>, "
+            "<code>correct_partial_drainage</code> and <code>to_database_rows</code>, "
+            "the quantitative partial-drainage correction (no published backbone fit "
+            "is held), published drainage bands") in limits
 
 
 def assert_drivability_oracle(data):
@@ -1064,6 +1098,31 @@ def test_wrong_liquefaction_value_fails_oracle():
         assert_liquefaction_oracle(data)
 
 
+def test_rendered_liquefaction_edges_from_saved_json():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    page = builder().render(data)
+    assert "9.15 m the two forms give 0.9300025 and 0.929695" in page
+    assert "(0.9300025, 0.5599000, 0.5040000)" in page
+
+
+def test_rendered_msf_uses_unrounded_power():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert f"MSF = 174 / 7<sup>2.56</sup> = {174 / 7**2.56:.6f}" in page
+
+
+def test_f35_history_records_positive_infinity_cap():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    history = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    revision = next(row for row in history if row["revision"] == "R")
+    assert "CRR 2.0 for positive infinite N" in revision["change"]
+    assert "CRR 2.0 for positive infinite N" in page.split("<b>F35, fixed")[1].split("</li>")[0]
+
+
+def test_f36_source_is_unverified():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "assumed comparison formula is 10<sup>2.24</sup>" in page
+
+
 def test_report_records_revision_r_f35_and_f36():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F35, fixed (revision R).</b>", "<b>F36, open (revision R).</b>",
@@ -1109,6 +1168,16 @@ def test_committed_gravity_anchor_matches_hand_values():
 
 def test_api_replay_gravity_anchor_matches_hand_values():
     assert_gravity_anchor_oracle(builder().calculate())
+
+
+def test_gravity_anchor_zero_friction_angle():
+    module = builder()
+    case = dict(module.INPUTS["gravity_anchor"], phi_deg=0.0)
+    result = module.gravity_anchor_case({"gravity_anchor": case})
+    # tan²(45°) = 1, so passive and active pressure cancel.
+    assert result["passive_coefficient"] == 1.0
+    assert result["reaction_factor"] == result["base_friction_kn"] == 0.0
+    assert result["front_resistance_kn"] == result["drained_factor_of_safety"] == 0.0
 
 
 def test_wrong_gravity_anchor_value_fails_oracle():
@@ -1472,3 +1541,25 @@ def test_report_records_revision_y_and_f49_to_f51():
                    "<b>F51, fixed (revision Y).</b>", "Table 4aw.", "Table 4ax.",
                    "<td>Y</td>", "validate_profile"):
         assert marker in page
+
+
+def assert_spudcan_oracle(data):
+    """Revision AB: Hu (2015) Eq. 5 at zero sand thickness and the circular-plate sand pressure."""
+    sp = data["spudcan"]
+    assert sp["clay_kpa"] == pytest.approx(6.34 * 20.0 + 0.56 * 1.5 * 10.0, rel=1e-12)
+    assert sp["clay_kpa"] == pytest.approx(135.2, rel=1e-12)
+    assert sp["uniform_clay_kpa"] == pytest.approx(126.8, rel=1e-12)
+    assert sp["sand_nq"] == pytest.approx(18.401122, rel=1e-7)
+    assert sp["sand_ngamma"] == pytest.approx(15.069814, rel=1e-7)
+    assert sp["sand_kpa"] == pytest.approx(1611.3651, rel=1e-7)
+    for key in ("clay su 10**400", "clay diameter 10**400", "sand unit weight 10**400"):
+        assert sp["refusals"][key].startswith("ValueError"), key
+
+
+def test_committed_spudcan_match_hand_values():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert_spudcan_oracle(data)
+
+
+def test_api_replay_spudcan_match_hand_values():
+    assert_spudcan_oracle(builder().calculate())

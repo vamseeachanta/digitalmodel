@@ -1,0 +1,1 @@
+- Horizontal-cylinder modes 2–4 rise in period at low fill. The oval tank screen warns outside 15–75% fill and rejects non-real fill inputs.

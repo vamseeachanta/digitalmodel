@@ -144,7 +144,9 @@ def _pipe_loss(name: str, spec: Any, flow: float, bores, limit, water) -> dict[s
     if "length_m" not in spec or ("roughness_m" not in spec) == ("friction_factor" not in spec):
         raise ValueError(f"{name} needs length_m and one of roughness_m or friction_factor")
     length = positive(f"{name}.length_m", spec["length_m"])
-    k_minor = non_negative(f"{name}.minor_loss_k", spec.get("minor_loss_k", 0.0))
+    if "minor_loss_k" not in spec:
+        raise ValueError(f"{name}.minor_loss_k is required (use zero for no minor losses)")
+    k_minor = non_negative(f"{name}.minor_loss_k", spec["minor_loss_k"])
     # A stated None is refused: it would otherwise fall back to a smooth pipe.
     if "friction_factor" in spec:
         rough, f_fixed = 0.0, positive(f"{name}.friction_factor", _not_none(name, spec, "friction_factor"))
@@ -218,11 +220,21 @@ def chilled_water_plant_screen(
         spec = {k: v for k, v in branch.items() if k != "flow_fraction"}
         branch_r = _pipe_loss("branch", spec, q * frac, candidate_bores_m, velocity_limit_m_s, water)
     legs = [r for r in (main_r, branch_r) if r is not None]
-    for r in legs:
+    loss_references = []
+    for name, spec, r in (("main", main, main_r), ("branch", branch, branch_r)):
+        if r is None:
+            continue
         if r["status"] != "sized":
             warnings.append(r["gap"])
-        elif 2300.0 <= r["reynolds"] < 4000.0:
-            warnings.append(f"Re {r['reynolds']:.0f} is transitional; the turbulent correlation was used")
+            continue
+        if "friction_factor" in spec:
+            method = f"fixed f = {r['friction_factor']}"
+        else:
+            method = "64/Re" if r["reynolds"] < 2300.0 else "Colebrook-White"
+        loss_references.append(f"{name} Darcy-Weisbach with {method} and minor losses "
+                               "(process_piping.hydraulics.pipe_head_loss)")
+        if 2300.0 <= r["reynolds"] < 4000.0:
+            warnings.append(f"{name} Re {r['reynolds']:.0f} is transitional. Used {method}.")
     if all(r["status"] == "sized" for r in legs):
         head = sum(r["head_loss_m"] for r in legs) + head_fixed
         power = pump_power(q, head, water["density_kg_m3"], eta)
@@ -247,8 +259,7 @@ def chilled_water_plant_screen(
         "references": [
             WATER_SOURCE,
             "energy balance Q = m cp dT (thermal.liquid_cooling.coolant_flow)",
-            "Darcy-Weisbach with Colebrook-White and minor losses "
-            "(process_piping.hydraulics.pipe_head_loss)",
+            *loss_references,
             "pump power rho g Q H / eta (thermal.liquid_cooling.pump_power)",
         ],
         "not_established": [

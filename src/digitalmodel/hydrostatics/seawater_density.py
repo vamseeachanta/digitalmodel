@@ -76,7 +76,8 @@ def density_profile(
     with every salinity in ``s_range`` (its 3 x 3 grid of min, median and
     max inputs) and reports the minimum, median and maximum of the results.
     """
-    temps, sals = list(t_range), list(s_range)
+    temps = [in_range("temperature_c", t, *T_RANGE_C) for t in t_range]
+    sals = [in_range("salinity_g_per_l", s, *S_RANGE_G_PER_L) for s in s_range]
     if not temps or not sals:
         raise ValueError("t_range and s_range must each hold at least one value")
     lows: list[float] = []

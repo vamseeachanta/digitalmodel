@@ -23,21 +23,6 @@ from tests.field_development.sibling_repos import (
     sibling_on_path,
 )
 
-# Probe for the worldenergydata DCF bridge so test classes that depend on it
-# can skip on CI (where the sibling repo is not checked out) instead of erroring.
-# The probe and the tests below borrow the neighbouring checkout and then remove
-# it from sys.path and sys.modules again: a leftover import made other tests
-# depend on the order (PRO-163, #5484).
-_HAS_WED_DCF = importable(
-    "worldenergydata.economics.dcf", WORLDENERGYDATA_SRC, ("worldenergydata",)
-)
-
-
-@pytest.fixture(autouse=True)
-def _borrow_worldenergydata():
-    with sibling_on_path(WORLDENERGYDATA_SRC, ("worldenergydata",)):
-        yield
-
 from digitalmodel.field_development.economics import (
     DeclineType,
     EconomicsInput,
@@ -55,6 +40,21 @@ from digitalmodel.field_development.economics import (
     _apply_fiscal_regime,
     _resolve_fiscal_calculator,
 )
+
+# Probe for the worldenergydata DCF bridge so test classes that depend on it
+# can skip on CI (where the sibling repo is not checked out) instead of erroring.
+# The probe and the tests below borrow the neighbouring checkout and then remove
+# it from sys.path and sys.modules again: a leftover import made other tests
+# depend on the order (PRO-163, #5484).
+_HAS_WED_DCF = importable(
+    "worldenergydata.economics.dcf", WORLDENERGYDATA_SRC, ("worldenergydata",)
+)
+
+
+@pytest.fixture(autouse=True)
+def _borrow_worldenergydata():
+    with sibling_on_path(WORLDENERGYDATA_SRC, ("worldenergydata",)):
+        yield
 
 
 # ---------------------------------------------------------------------------
@@ -368,6 +368,10 @@ class TestFiscalRegimePassthrough:
         )
         result = evaluate_economics(inp)
         assert result.fiscal_regime is regime
+        if regime == FiscalRegime.Brazil:
+            assert "Pre-tax only" in result.basis
+            assert "No Brazil participation schedule" in result.basis
+            assert result.metrics.pre_tax_npv_usd_mm is None
 
 
 # ---------------------------------------------------------------------------
@@ -454,13 +458,6 @@ class TestCostPredictorWiring:
             return_value=mock_dataset,
             create=True,
         ):
-            # Since these are lazy imports inside the adapter closure, we need
-            # to patch at the module level where they get imported.
-            import digitalmodel.field_development.economics as econ_mod
-
-            # Capture original
-            orig_resolve = econ_mod._resolve_capex_adapter
-
             # The adapter uses inline imports, so we mock at sys.modules level
             mock_cost_mod = MagicMock()
             mock_cost_mod.CostPredictor = mock_predictor_cls
@@ -1270,6 +1267,11 @@ class TestFiscalRegimeTaxAdjustment:
         import numpy as np
         from digitalmodel.field_development.economics import _build_annual_cashflows
 
+        schedule = None
+        if regime == FiscalRegime.Brazil:
+            from worldenergydata.brazil_anp.analysis.field_economics import ParticipationSchedule
+
+            schedule = ParticipationSchedule("USD", "annual", ((math.inf, 0.1),), "Synthetic")
         inp = EconomicsInput(
             field_name=f"Fiscal {regime.value}",
             water_depth_m=1200.0,
@@ -1279,6 +1281,7 @@ class TestFiscalRegimeTaxAdjustment:
             discount_rate=0.10,
             fiscal_regime=regime,
             field_life_years=15,
+            brazil_participation_schedule=schedule,
             capex_usd_mm=4_000.0,
             opex_usd_per_bbl=20.0,
             abex_usd_mm=280.0,

@@ -72,6 +72,13 @@ sources:
   published: '2026-10-26'
   checked: '2026-12-26'
   note: Not from the research note; read from the filing for the other_contractor_operating_statistics block only.
+- key: S10
+  type: Primary, securities filing (8-K Ex. 99.1)
+  title: Seadrill Announces Third Quarter 2026 Results
+  url: https://www.sec.gov/Archives/edgar/data/1737706/000173770626000029/seadrillpressreleaseq32026.htm
+  published: '2026-11-03'
+  checked: '2026-12-26'
+  note: Not from the research note; read from the filing for the other_contractor_contract_revenue_statistics block only.
 rigs:
 - name: {value: Deepwater Titan, source_key: S4, as_published_on: file dated 2023-12-14}
   owner_manager: {value: Transocean, source_key: S4, as_published_on: file dated 2023-12-14}
@@ -290,6 +297,21 @@ other_contractor_operating_statistics:
   - {segment: Floaters, quarter_ended: '2026-09-30', average_rig_utilization_pct: 63, operating_days: 1398, average_dayrate_usd: 403113}
   - {segment: Floaters, quarter_ended: '2025-09-30', average_rig_utilization_pct: 65, operating_days: 1488, average_dayrate_usd: 423489}
   - {segment: Floaters, quarter_ended: '2026-06-30', average_rig_utilization_pct: 59, operating_days: 1335, average_dayrate_usd: 412650}
+other_contractor_contract_revenue_statistics:
+  contractor: Seadrill
+  source_key: S10
+  as_published_on: '2026-11-03'
+  checked: '2026-12-26'
+  scope: Seadrill fleet only; not a market-wide figure. Appendix II, Contract Revenues Supporting Information (Unaudited), columns "Three months ended" September 30, 2026
+    and June 30, 2026, in print order. Footnote (1) excludes three drillships managed on behalf of Sonadrill (West Gemini, Sonangol Quenguela, Sonangol Libongos). The
+    table does not split rig types and gives no rig list, BOP pressure rating or water depth.
+  definitions:
+    average_rigs_on_contract: Footnote (2). Aggregate days the Company's rigs were on contract during the reporting period divided by the number of days in that period. Printed as a whole number.
+    average_contractual_dayrate_usd_thousands: Footnote (3). Aggregate contractual dayrates during a reporting period divided by the aggregate number of days for the period. Printed in $ thousands.
+    economic_utilization_pct: Footnote (4). Dayrate revenue earned during the period, excluding bonuses, divided by the contractual operating dayrate multiplied by the number of days on contract in the period.
+  rows:
+  - {quarter_ended: '2026-09-30', average_rigs_on_contract: 9, average_contractual_dayrate_usd_thousands: 376, economic_utilization_pct: 94.5}
+  - {quarter_ended: '2026-06-30', average_rigs_on_contract: 10, average_contractual_dayrate_usd_thousands: 360, economic_utilization_pct: 95.5}
 other_contractor_floaters:
   contractor: Valaris
   source_key: S7
