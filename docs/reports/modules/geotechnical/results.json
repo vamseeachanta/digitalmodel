@@ -1425,6 +1425,14 @@
       "strength_exponent": 0.1,
       "su_kpa": 20.0
     },
+    "spudcan": {
+      "diameter_m": 10.0,
+      "gradient_kpa_m": 1.5,
+      "sand_depth_m": 5.0,
+      "sand_gamma_kn_m3": 10.0,
+      "sand_phi_deg": 30.0,
+      "su_kpa": 20.0
+    },
     "sweep_sigma_v": 100.0,
     "tabulated_py": {
       "displacement_ratios": [
@@ -2658,6 +2666,28 @@
       "ultimate_kn_m": 140.0,
       "y50_m": 0.05
     }
+  },
+  "spudcan": {
+    "clay_kpa": 135.2,
+    "inputs": {
+      "diameter_m": 10.0,
+      "gradient_kpa_m": 1.5,
+      "sand_depth_m": 5.0,
+      "sand_gamma_kn_m3": 10.0,
+      "sand_phi_deg": 30.0,
+      "su_kpa": 20.0
+    },
+    "refusals": {
+      "clay diameter 10**400": "ValueError: diameter must be a finite number (too large for a float)",
+      "clay su 10**400": "ValueError: su must be a finite number (too large for a float)",
+      "clay su True": "ValueError: su must be a finite number",
+      "sand depth 11 m on D 10 m": "ValueError: circular sand reference requires phi < 50 degrees and depth/diameter <= 1",
+      "sand unit weight 10**400": "ValueError: submerged unit weight must be a finite number (too large for a float)"
+    },
+    "sand_kpa": 1611.3651166514323,
+    "sand_ngamma": 15.069813895759541,
+    "sand_nq": 18.401122218708668,
+    "uniform_clay_kpa": 126.8
   },
   "tabulated_py": {
     "displacements_m": [
