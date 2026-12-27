@@ -1,0 +1,583 @@
+"""Synthetic regression cases for dynacard calculations and safety checks."""
+
+import json
+import math
+
+import numpy as np
+import pytest
+from click.testing import CliRunner
+
+from digitalmodel.marine_ops.artificial_lift.dynacard import (
+    calculations,
+    card_generators,
+    poc_settings,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.cli import cli
+from digitalmodel.marine_ops.artificial_lift.dynacard.comparison import compare_cards
+from digitalmodel.marine_ops.artificial_lift.dynacard.corners import CornerDetector
+from digitalmodel.marine_ops.artificial_lift.dynacard.data_loader import (
+    parse_legacy_json,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.diagnostics import PumpDiagnostics
+from digitalmodel.marine_ops.artificial_lift.dynacard.exceptions import ValidationError
+from digitalmodel.marine_ops.artificial_lift.dynacard.finite_difference import (
+    FiniteDifferenceSolver,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.gear_box_loading import (
+    GearBoxLoadingCalculator,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.geometry import (
+    calculate_card_area,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card import (
+    generate_ideal_card,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.lift_capacity import (
+    LiftCapacityCalculator,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis import (
+    LoadRatioCalculator,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.models import (
+    AnalysisResults,
+    CardData,
+    DynacardAnalysisContext,
+    InputParameters,
+    PumpProperties,
+    RodSection,
+    SurfaceUnit,
+    SurveyData,
+    WellTestData,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.physics import (
+    DynacardPhysicsSolver,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.power_consumption import (
+    PowerConsumptionCalculator,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency import (
+    calculate_efficiency_from_rates,
+    calculate_pump_efficiency,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.report_sections import (
+    _kpi_section,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.rod_buckling import (
+    calculate_critical_buckling_load,
+    calculate_rod_buckling,
+)
+
+
+def rectangle(loads):
+    return CardData(position=[0, 100, 100, 0], load=loads)
+
+
+@pytest.fixture
+def ctx():
+    return DynacardAnalysisContext(
+        api14="synthetic",
+        spm=6,
+        fluid_density=62.4,
+        pump=PumpProperties(diameter=1.75, depth=3000),
+        rod_string=[RodSection(diameter=1, length=3000)],
+        surface_card=rectangle([12000, 12000, 6000, 6000]),
+    )
+
+
+def test_terminal_taper_needs_a_full_cell(ctx):
+    ctx.rod_string = [
+        RodSection(diameter=0.75, length=4975),
+        RodSection(diameter=1, length=25),
+    ]
+    card = CardData(position=[0] * 5, load=[3000] * 5)
+    with pytest.raises(ValueError, match="taper"):
+        card_generators.surface_card_from_pump_card(card, ctx)
+    resolved = card_generators.surface_card_from_pump_card(card, ctx, n_nodes=401)
+    expected = 3000 + (490 - 62.4) * math.pi * (4975 * 0.75**2 + 25) / 576
+    np.testing.assert_allclose(resolved.load, expected, atol=0.05)
+
+
+def well(runtime):
+    return {
+        "InputParameters": {"RunTime": runtime, "StrokesPerMinute": 6},
+        "equipmentData": {
+            "Rods": [{"Diameter": 1, "TotalLength": 3000}],
+            "Pump": {"Depth": 3000, "Diameter": 1.75},
+        },
+        "cardData": {
+            "Position": [0, 12, 88, 100, 45, 0],
+            "Load": [8000, 12000, 12000, 8000, 7500, 8000],
+        },
+    }
+
+
+def test_cli_preserves_input_and_alias(tmp_path):
+    path = tmp_path / "well.json"
+    original = json.dumps(well(6))
+    path.write_text(original)
+    alias = tmp_path / "alias.json"
+    alias.hardlink_to(path)
+    for output in (path, alias):
+        result = CliRunner().invoke(cli, [str(path), "-o", str(output)])
+        assert result.exit_code and "input" in result.output
+        assert path.read_text() == original
+
+
+def test_stopped_pump(tmp_path):
+    path = tmp_path / "well.json"
+    path.write_text(json.dumps(well(0)))
+    result = CliRunner().invoke(cli, [str(path)])
+    assert result.exit_code == 0, result.output
+    assert (
+        result.output.split("Theoretical Production:")[1]
+        .strip()
+        .startswith("0.0 bbl/day")
+    )
+
+
+def test_closed_rectangle_phase():
+    a = CardData(position=[0, 100, 100, 0, 0], load=[10000, 10000, 5000, 5000, 10000])
+    b = CardData(position=[100, 0, 0, 100, 100], load=[5000, 5000, 10000, 10000, 5000])
+    score = compare_cards(a, b)
+    assert score.load_nrmse_pct == score.position_nrmse_pct == 0
+
+
+def test_unique_last_sample(ctx):
+    def surface(last):
+        card = CardData(position=[0, 50, 100, 50], load=[10000, 14000, 10000, last])
+        return card_generators.surface_card_from_pump_card(card, ctx)
+
+    first, second = surface(1000), surface(6000)
+    assert first.load != second.load
+    assert len(first.load) == 5 and first.load[0] == first.load[-1]
+
+
+def test_forward_vertical_only(ctx):
+    ctx.survey = SurveyData(
+        measured_depth=[0, 3000], inclination=[60, 60], azimuth=[0, 0]
+    )
+    with pytest.raises(ValueError, match="vertical"):
+        card_generators.surface_card_from_pump_card(ctx.surface_card, ctx)
+
+
+def test_coupling_clearance(ctx):
+    with pytest.raises(ValueError, match="coupling"):
+        card_generators.surface_card_from_pump_card(
+            ctx.surface_card, ctx, tubing_id_in=1.4
+        )
+
+
+def test_drop_location():
+    generate = card_generators.generate_fluid_pound_card
+    assert generate(0, 0.05).load != generate(0, 0.15).load
+    with pytest.raises(ValueError):
+        generate(0, np.nan)
+
+
+@pytest.mark.parametrize(
+    "mode,seed,shift,reverse",
+    [
+        ("PUMP_TAGGING_DOWN", 711, 34, True),
+        ("NORMAL", 0, 50, False),
+    ],
+)
+def test_diagnosis_phase(mode, seed, shift, reverse):
+    card = card_generators.ALL_GENERATORS[mode](seed=seed)
+
+    def transform(axis):
+        return np.roll(axis[::-1] if reverse else axis, shift)
+
+    moved = CardData(position=transform(card.position), load=transform(card.load))
+    diag = PumpDiagnostics()
+    assert diag.classify_card(moved) == diag.classify_card(card) == mode
+    if mode == "NORMAL":
+        from digitalmodel.marine_ops.artificial_lift.dynacard.feature_extraction import (
+            FeatureExtractor,
+        )
+
+        assert FeatureExtractor.extract_classifier_vector(moved)[4] == pytest.approx(
+            0.9501, abs=0.0001
+        )
+    assert (
+        diag.classify_with_context(AnalysisResults(downhole_card=moved)).classification
+        == mode
+    )
+
+
+def test_unavailable_diagnosis():
+    diag = PumpDiagnostics()
+    assert "UNAVAILABLE" in diag.generate_troubleshooting_report(AnalysisResults())
+    with pytest.raises(ValueError):
+        diag.classify_card(CardData(position=[], load=[]))
+
+
+def polygon(vertices):
+    points = np.concatenate(
+        [
+            np.linspace(a, b, 20, endpoint=False)
+            for a, b in zip(vertices, vertices[1:] + vertices[:1])
+        ]
+    )
+    return CardData(position=points[:, 0], load=points[:, 1])
+
+
+def test_transfer_endpoint():
+    card = polygon([(0, 3000), (0, 13000), (100, 13000), (90, 8000), (20, 3000)])
+    assert calculations.calculate_pump_fillage(card).fillage == 20
+
+
+def test_no_load_transfer():
+    with pytest.raises(ValueError, match="load span"):
+        calculations.calculate_pump_fillage(rectangle([3000] * 4))
+
+
+def test_rate_derived_water_cut():
+    data = {
+        "WellTestData": {"OilRate": 10, "WaterRate": 90},
+        "equipmentData": {"WellBore": {"OilApi": 35, "WaterGravity": 1.03}},
+    }
+    assert parse_legacy_json(data).fluid_density == pytest.approx(
+        62.4 * (0.9 * 1.03 + 0.1 * 141.5 / 166.5)
+    )
+    data["WellTestData"]["WaterCut"] = 101
+    with pytest.raises(ValueError):
+        parse_legacy_json(data)
+
+
+@pytest.mark.parametrize("runtime", [36, -1, True, np.nan])
+def test_daily_runtime(runtime):
+    with pytest.raises(ValueError):
+        parse_legacy_json(well(runtime))
+
+
+def test_trapezoid():
+    card = polygon([(0, 3000), (5, 9000), (100, 9000), (95, 3000)])
+    assert CornerDetector(card).detect_corners() == [0, 20, 40, 60]
+    assert calculations.calculate_fluid_load(card).fluid_load == 6000
+
+
+def test_valve_timing():
+    # Echometer pumping cycle, Figure 1.
+    assert "Start of upstroke, traveling valve closes" in CornerDetector.__doc__
+    assert "start of downstroke, standing valve closes" in CornerDetector.__doc__
+
+
+@pytest.fixture
+def gearbox(ctx):
+    ctx.surface_card = CardData(
+        position=[0, 30, 60, 90, 120, 90, 60, 30],
+        load=[10000, 15000, 15000, 15000, 10000, 6000, 6000, 6000],
+    )
+    ctx.surface_unit = SurfaceUnit(
+        geometry="CW",
+        dimensional_a=150,
+        dimensional_c=100,
+        dimensional_i=90,
+        dimensional_k=150,
+        dimensional_p=120,
+        radius=40,
+        gear_box_rating=640000,
+    )
+    return GearBoxLoadingCalculator(ctx)
+
+
+def test_gearbox_units(gearbox):
+    assert gearbox.calculate().actual_to_rated_percent.max_torque == round(
+        972300 / 640000 * 100, 1
+    )
+    raw = {"equipmentData": {"SurfaceUnit": {"GearBoxRating": 640}}}
+    assert parse_legacy_json(raw).surface_unit.gear_box_rating == 640000
+
+
+@pytest.fixture
+def fd(ctx):
+    theta = np.linspace(0, 2 * np.pi, 21)
+    ctx.surface_card = CardData(
+        position=60 * (1 - np.cos(theta)), load=10000 + 2000 * np.sin(theta)
+    )
+    ctx.rod_string[0].modulus_of_elasticity = 30e6
+    ctx.fluid_density = 60
+    ctx.calc_params.num_finite_difference_nodes = 100
+    return FiniteDifferenceSolver(ctx)
+
+
+def test_harmonic_inertia(fd):
+    # Uniform undamped wave equation, independent harmonic transfer.
+    k = 0.2 * np.pi / np.sqrt(30e6 * 386.088 * 1728 / 490)
+    amplitude = np.hypot(
+        2000 * np.cos(k * 36000), 60 * 30e6 * np.pi / 4 * k * np.sin(k * 36000)
+    )
+    loads = fd.solve().downhole_card.load
+    assert np.ptp(loads) / 2 == pytest.approx(amplitude, rel=0.01)
+    assert min(loads) == pytest.approx(2964.14 - amplitude, abs=10)
+    assert not fd.detect_buckling()
+
+
+def test_buoyant_weight_once(fd):
+    fd.ctx.surface_card = CardData(position=[0] * 21, load=[10000] * 21)
+    loads = np.array(fd.solve().downhole_card.load)
+    np.testing.assert_allclose(loads, 10000 - 430 * np.pi * 3000 / 576, atol=0.001)
+    fd.ctx.fluid_density = 50
+    np.testing.assert_allclose(
+        loads - fd.solve().downhole_card.load, 10 * np.pi * 3000 / 576, atol=0.001
+    )
+
+
+@pytest.mark.parametrize("rating", [0, np.nan])
+def test_missing_rating(gearbox, rating):
+    gearbox.ctx.surface_unit.gear_box_rating = rating
+    with pytest.raises((ValidationError, ValueError)):
+        gearbox.calculate()
+
+
+def test_torque_datum(gearbox):
+    gearbox.ctx.surface_card.position = [
+        x + 30 for x in gearbox.ctx.surface_card.position
+    ]
+    result = gearbox.calculate()
+    assert result.actual_torque.max_torque == 972.3
+    assert result.actual_torque_curve[0] == pytest.approx(0, abs=.001)
+
+
+def test_first_reversal(gearbox):
+    gearbox.ctx.surface_card.load[1:4] = [10000, 10000, 16000]
+    result = gearbox.calculate()
+    moment = (760.956 + 310.286) / (0.960329 + 0.904436)
+    assert result.optimal_counterbalance_moment == pytest.approx(moment, abs=0.1)
+    assert result.balanced_torque.max_torque == pytest.approx(209.28, abs=0.1)
+
+
+def test_integer_work():
+    x = np.array([0, 120, 120, 0], dtype=np.int16)
+    f = np.array([5000, 5000, 15000, 15000], dtype=np.int16)
+    assert calculate_card_area(x, f) == 120 * 10000
+
+
+@pytest.fixture
+def lift(ctx):
+    ctx.spm = 10
+    ctx.pump.diameter = 2
+    ctx.input_params = InputParameters(strokes_per_minute=10)
+    ctx.surface_unit.stroke_length = 100
+    return LiftCapacityCalculator(ctx)
+
+
+def test_efficiency_selection(lift):
+    lift.ctx.pump.efficiency = 0.8
+    assert lift.calculate().lift_capacity == round(
+        np.pi * 100 * 10 * 1440 / 9702 * 0.8, 2
+    )
+    lift.ctx.input_params.assumed_pump_efficiency = 0
+    assert lift.calculate().lift_capacity == 0
+    lift.ctx.input_params.assumed_pump_efficiency = 85
+    with pytest.raises((ValueError, ValidationError)):
+        lift.calculate()
+
+
+def test_zero_daily_speed(lift):
+    lift.ctx.input_params.spm_24hr_avg = 0
+    with pytest.raises(ValidationError):
+        lift.calculate()
+
+
+@pytest.mark.parametrize("stroke", [-1, np.nan, True])
+def test_invalid_supplied_travel(lift, stroke):
+    with pytest.raises(ValidationError):
+        lift.calculate(stroke)
+
+
+def test_stationary_plunger(lift):
+    assert lift.calculate(0).lift_capacity == 0
+
+
+@pytest.mark.parametrize("fillage", [0, 0.5, 1])
+def test_ideal_energy(ctx, fillage):
+    card = generate_ideal_card(ctx, fillage, 4000)
+    assert card.ideal_surface_card_area == pytest.approx(4000 * 100 * fillage)
+
+
+def test_fiberglass_weight(ctx):
+    ctx.rod_string = [RodSection(diameter=1, length=4000, density=125)]
+    weight = np.pi * 4000 * (125 - 62.4) / 576
+    assert generate_ideal_card(ctx).ideal_surface_min_load == pytest.approx(weight)
+
+
+@pytest.fixture
+def ratios(ctx):
+    ctx.input_params = InputParameters(
+        strokes_per_minute=6, normal_peak_load=10000, normal_min_load=5000
+    )
+    return LoadRatioCalculator(ctx)
+
+
+def test_missing_peak(ratios):
+    with pytest.raises(ValueError):
+        ratios.calculate(rectangle([9000, np.nan, 6000, 6000]))
+
+
+def test_stale_ratio(ratios):
+    previous = ratios.calculate()
+    with pytest.raises(ValueError):
+        ratios.calculate(CardData(position=[], load=[]))
+    assert previous.peak_load_ratio == 1.2
+    assert ratios.result is not previous
+
+
+def test_missing_shutdown_sample():
+    with pytest.raises(ValueError):
+        poc_settings.evaluate_alarms(
+            rectangle([25000, np.nan, 10000, 7000]),
+            poc_settings.recommend_setpoints(20000, 10000),
+        )
+
+
+@pytest.mark.parametrize(
+    "peak,minimum,rating", [(np.nan, 10000, None), (10, 20, None), (20, 10, np.inf)]
+)
+def test_invalid_reference(peak, minimum, rating):
+    with pytest.raises(ValueError):
+        poc_settings.recommend_setpoints(peak, minimum, rating)
+
+
+def test_text_flags():
+    with pytest.raises(ValueError):
+        poc_settings.recommend_setpoints(
+            20000, 10000, gassy_well="false", low_speed_lube="false"
+        )
+
+
+@pytest.mark.parametrize("stroke,speed", [(216, 6.66), (120, 11.99)])
+def test_strict_rod_speed(stroke, speed):
+    settings = poc_settings.recommend_setpoints(20000, 10000, stroke_length_in=stroke)
+    assert settings.vsd_max_spm == speed
+    assert speed * stroke < 1440 <= (speed + 0.01) * stroke
+
+
+def test_exact_structure_cap():
+    settings = poc_settings.recommend_setpoints(20000, 10000, 21357.6)
+    events = poc_settings.evaluate_alarms(
+        rectangle([21357.8, 20000, 10000, 10000]), settings
+    )
+    assert any(e.severity == "shutdown" and e.threshold == 21357.6 for e in events)
+
+
+def test_undefined_reference_change(ctx):
+    with pytest.raises(ValueError):
+        poc_settings.card_area_change_pct(
+            ctx.surface_card, rectangle([10000, 20000, 20000, 10000])
+        )
+
+
+def test_fresh_buckling(ctx):
+    ctx.rod_string = [RodSection(diameter=1, length=4000)]
+    ctx.pump.depth = 4000
+    theta = np.arange(64) * np.pi / 32
+    ctx.surface_card = CardData(
+        position=50 - 50 * np.cos(theta),
+        load=11000 + 1000 * np.sin(theta) + 1800 * np.sin(3 * theta),
+    )
+    solver = DynacardPhysicsSolver(ctx)
+    previous = solver.solve_wave_equation(harmonic_count=3)
+    assert solver.detect_buckling()
+    solver.solve_wave_equation(harmonic_count=1)
+    assert not solver.detect_buckling()
+    assert previous.buckling_detected
+
+
+@pytest.mark.parametrize("diameter", [-1.5, 0, True, np.nan, np.inf])
+def test_invalid_diameter(diameter):
+    with pytest.raises(ValueError):
+        PumpProperties(diameter=diameter, depth=4000)
+
+
+def buckling(ctx, compression=1200, angle=90):
+    return calculate_rod_buckling(
+        ctx,
+        rectangle([-compression, 1000, 1000, 0]),
+        inclination_deg=angle,
+        tubing_id=2.5,
+        load_datum="net_pump_load",
+        raise_on_error=True,
+    )
+
+
+def test_helical_threshold(ctx):
+    # Chen, Lin & Cheatham (1990), helical onset relative to sinusoidal onset.
+    ctx.rod_string = [RodSection(diameter=0.75, length=3000)]
+    result = buckling(ctx)
+    assert result.helical_buckling_detected
+    assert result.helical_critical_load == pytest.approx(688.10, abs=0.01)
+    sine, helix = calculate_critical_buckling_load(
+        0.75, inclination_deg=90, tubing_id=2.5
+    )
+    assert helix == pytest.approx(np.sqrt(2) * sine)
+
+
+def test_invalid_buoyancy(ctx):
+    ctx.fluid_density = np.nan
+    with pytest.raises(ValidationError):
+        buckling(ctx)
+
+
+def test_fiberglass_buckling(ctx):
+    ctx.rod_string = [
+        RodSection(diameter=0.75, length=3000, density=125, modulus_of_elasticity=7e6)
+    ]
+    result = buckling(ctx, 100)
+    assert result.sinusoidal_critical_load == pytest.approx(89.19, abs=0.01)
+    assert result.sinusoidal_buckling_detected
+
+
+def test_report_buckling(ctx):
+    ctx.rod_string = [RodSection(diameter=0.75, length=3000)]
+    result = AnalysisResults(rod_buckling=buckling(ctx, 400, 30))
+    row = next(line for line in _kpi_section(result) if "Buckling detected" in line)
+    assert "True" in row
+    result.rod_buckling.sinusoidal_buckling_detected = None
+    assert "not established" in "".join(_kpi_section(result))
+
+
+@pytest.fixture
+def motor(ctx):
+    ctx.spm = 10
+    ctx.surface_card = CardData(
+        position=[0, 120, 120, 0], load=[9300, 9300, 6000, 6000]
+    )
+    ctx.motor.model = "NEMA B"
+    ctx.runtime = 12
+    ctx.calc_params.efficiency_prime_mover = 0.85
+    ctx.calc_params.efficiency_pumping_unit = 0.90
+    return PowerConsumptionCalculator(ctx)
+
+
+def test_average_energy(motor):
+    # 120 in x 3300 lbf x 10/min = 10 hp.
+    assert motor.calculate().daily_energy_consumption == round(
+        10 * 0.7457 * 12 / 0.765, 2
+    )
+
+
+def test_nema_letter(motor):
+    motor.ctx.motor.model = "NEMA Design B"
+    result = motor.calculate()
+    assert result.nema_code == "NEMA B"
+    assert result.prime_mover_horsepower == round(1.897 * 10 / 0.765, 3)
+
+
+@pytest.mark.parametrize(
+    "runtime,eff", [(-1, 0.85), (30, 0.85), (12, 85), (12, np.nan)]
+)
+def test_power_inputs(motor, runtime, eff):
+    motor.ctx.runtime = runtime
+    motor.ctx.calc_params.efficiency_prime_mover = eff
+    with pytest.raises((ValueError, ValidationError)):
+        motor.calculate()
+
+
+@pytest.mark.parametrize("oil,theoretical", [(-20, 100), (40, 0), (40, np.nan)])
+def test_efficiency_rates(ctx, oil, theoretical):
+    ctx.well_test = WellTestData(oil_rate=oil, water_rate=60)
+    with pytest.raises(ValueError):
+        calculate_pump_efficiency(ctx, theoretical)
+    with pytest.raises(ValueError):
+        calculate_efficiency_from_rates(oil, 60, theoretical)

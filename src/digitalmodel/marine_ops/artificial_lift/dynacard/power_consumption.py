@@ -1,6 +1,8 @@
 # ABOUTME: Power consumption analysis for rod pump systems.
 # ABOUTME: Calculates polished rod HP, prime mover HP, and daily energy consumption.
 
+import re
+
 import numpy as np
 from typing import Optional
 from .models import (
@@ -40,8 +42,8 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
     """
     Calculates power consumption for rod pump systems.
 
-    Uses the polished rod horsepower method based on card area
-    and cyclic load factors per API RP 11L.
+    Card work and efficiency set average power. The cyclic load factor
+    applies only to the motor horsepower required for sizing.
 
     Raises:
         ValidationError: If surface card data is missing or invalid.
@@ -107,16 +109,15 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
         # Calculate prime mover horsepower
         # P_PM = F_CL * P_PR / (efficiency_pm * efficiency_u)
         factor = f_cl if f_cl_applied else 1.0
-        if efficiency_pm * efficiency_u > 0:
-            p_pm = factor * p_pr / (efficiency_pm * efficiency_u)
-        else:
-            p_pm = factor * p_pr / 0.765  # Default 85% * 90%
+        if not (0 < efficiency_pm <= 1 and 0 < efficiency_u <= 1):
+            raise ValueError("Power efficiencies must be finite fractions in (0, 1]")
+        average_hp = p_pr / (efficiency_pm * efficiency_u)
+        p_pm = factor * average_hp  # Cyclic loading governs motor sizing only.
+        p_kw = average_hp * HP_TO_KW
 
-        # Convert to kW
-        p_kw = p_pm * HP_TO_KW
-
-        # Calculate daily consumption
         runtime, runtime_source = self._resolve_runtime()
+        if not 0 <= runtime <= 24:
+            raise ValueError("Daily runtime must be in [0, 24] hours")
         if runtime_source == 'assumed_default_24h':
             warnings.append(
                 f"Runtime was not supplied by the caller; daily_energy_consumption "
@@ -275,15 +276,10 @@ class PowerConsumptionCalculator(BaseCalculator[PowerConsumptionAnalysis]):
 
         model = motor.model.upper()
 
-        if 'NEMA D' in model or 'NEMA-D' in model or 'NEMAD' in model:
-            return 'NEMA D'
-        elif 'NEMA B' in model or 'NEMA-B' in model or 'NEMAB' in model:
-            return 'NEMA B'
-        elif 'D' in model and ('NEMA' in model or 'HIGH' in model):
-            return 'NEMA D'
-        else:
-            # Default to NEMA B
-            return 'NEMA B'
+        match = re.search(r"NEMA[\s-]*(?:DESIGN[\s-]*)?([BD])\b", model)
+        if match:
+            return f"NEMA {match[1]}"
+        return 'NEMA D' if 'HIGH' in model and 'D' in model else 'NEMA B'
 
     def _get_cyclic_load_factor(self, motor_design: str, nema_code: str) -> float:
         """

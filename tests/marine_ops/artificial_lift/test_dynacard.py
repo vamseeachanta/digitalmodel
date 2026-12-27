@@ -128,17 +128,13 @@ def test_router_with_solver_method_override(sample_context):
 
 
 def test_compare_solvers(sample_context):
-    """Disagreement requires explicit opt-in and is measured against the default."""
-    from digitalmodel.marine_ops.artificial_lift.dynacard.exceptions import PhysicsError
-
+    """Both comparison methods meet the fixed envelope on this uniform rod."""
     workflow = DynacardWorkflow(sample_context)
-    with pytest.raises(PhysicsError, match="solver disagreement") as caught:
-        workflow.compare_solvers()
-    comparison = workflow.compare_solvers(allow_divergence=True)
+    comparison = workflow.compare_solvers()
     assert comparison['reference_solver'] == 'everitt_jennings'
     assert comparison['reference_results'].downhole_card is not None
     assert set(comparison['comparisons']) == {'gibbs', 'finite_difference'}
-    assert comparison['within_threshold'] is False
+    assert comparison['within_threshold'] is True
     for metrics in comparison['comparisons'].values():
         assert np.isfinite(metrics['stroke_error_pct'])
         assert np.isfinite(metrics['load_nrmse_pct'])
@@ -146,7 +142,6 @@ def test_compare_solvers(sample_context):
     assert comparison['comparisons']['gibbs']['stroke_error_pct'] < 20.0
     gibbs = comparison['comparisons']['gibbs']
     # The coupled solution now passes this synthetic comparison envelope.
-    # The legacy finite-difference candidate still fails the aggregate gate.
     assert gibbs['load_nrmse_pct'] < comparison['threshold_load_nrmse_pct']
     # Independent uniform lossless rod solution: Applied Mechanics of Solids,
     # undated online edition, section 4.3.3, 1-D Bar subjected to end loading:
@@ -189,8 +184,9 @@ def test_compare_solvers(sample_context):
     expected_metric = compare_cards(hand_card, reference).load_nrmse_pct
     assert gibbs['load_nrmse_pct'] == pytest.approx(expected_metric, rel=0, abs=1e-9)
     assert gibbs['within_threshold'] is True
-    assert comparison['comparisons']['finite_difference']['within_threshold'] is False
-    assert caught.value.details['comparisons']['gibbs'] == gibbs
+    fd = comparison['comparisons']['finite_difference']
+    assert fd['within_threshold'] is True
+    assert fd['load_nrmse_pct'] < comparison['threshold_load_nrmse_pct']
 
 
 def test_perform_well_troubleshooting(sample_context):

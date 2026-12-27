@@ -8,9 +8,9 @@ from .models import (
     DynacardAnalysisContext,
     CardData,
     RodBucklingAnalysis,
+    submerged_weight_per_foot,
 )
 from .base import BaseCalculator
-from .constants import STEEL_DENSITY_LB_PER_FT3
 from .exceptions import DynacardException, ValidationError
 
 LoadDatum = Literal["net_pump_load", "vendor_analysis"]
@@ -37,7 +37,6 @@ class RodBucklingCalculator(BaseCalculator[RodBucklingAnalysis]):
     so no depth can be recovered from it (see _summarise_compression).
     """
 
-    STEEL_DENSITY = STEEL_DENSITY_LB_PER_FT3
     VENDOR_FLUID_LOAD_REL_TOL = 0.01
 
     def _create_result(self) -> RodBucklingAnalysis:
@@ -90,6 +89,14 @@ class RodBucklingCalculator(BaseCalculator[RodBucklingAnalysis]):
             "downhole_card" if downhole_card is not None
             else "surface_card_estimate"
         )
+
+        if not np.isfinite(self.ctx.fluid_density) or self.ctx.fluid_density < 0:
+            raise ValidationError("Fluid density must be finite and nonnegative", field="fluid_density")
+        for section in self.ctx.rod_string:
+            for field in ("modulus_of_elasticity", "density", "diameter", "weight_per_foot", "length"):
+                value = getattr(section, field)
+                if not np.isfinite(value) or value <= 0:
+                    raise ValidationError(f"{field} must be finite and positive", field=field)
 
         # Use provided card or estimate from surface card
         if downhole_card is not None:
@@ -242,25 +249,13 @@ class RodBucklingCalculator(BaseCalculator[RodBucklingAnalysis]):
         """
         Estimate downhole loads from surface card data.
 
-        Uses the simple approximation:
-        F_downhole ≈ F_surface - W_rod (on upstroke)
-        F_downhole ≈ F_surface (on downstroke, after fluid transfer)
+        Subtract the submerged rod weight at every phase.
         """
         surface_loads = np.array(self.ctx.surface_card.load)
         if len(surface_loads) == 0:
             return np.array([])
 
-        # Calculate buoyant rod weight
-        rod_weight = self.ctx.rod_weight
-        fluid_density = self.ctx.fluid_density
-        buoyancy_factor = 1.0 - fluid_density / self.STEEL_DENSITY
-        buoyant_weight = rod_weight * buoyancy_factor
-
-        # Simple approximation: downhole load is surface load minus buoyant weight
-        # This is a rough estimate - full simulation is needed for accuracy
-        downhole_loads = surface_loads - buoyant_weight
-
-        return downhole_loads
+        return surface_loads - self.ctx.submerged_rod_weight
 
     def _calculate_critical_loads(
         self,
@@ -276,7 +271,7 @@ class RodBucklingCalculator(BaseCalculator[RodBucklingAnalysis]):
             F_cr = 2 * sqrt( E * I * w * sin(alpha) / r_c )
 
         with units  psi * in^4 * (lb/in) / in  ->  lb^2, so the square root is
-        a force in pounds. Helical buckling follows at 2*sqrt(2) ~ 2.828 times
+        a force in pounds. Helical buckling follows at sqrt(2) ~ 1.414 times
         the sinusoidal threshold (Chen, Lin & Cheatham, 1990).
 
         Both ``sin(alpha)`` (hole inclination) and ``r_c`` (rod/tubing radial
@@ -330,8 +325,7 @@ class RodBucklingCalculator(BaseCalculator[RodBucklingAnalysis]):
         E = section.modulus_of_elasticity  # psi
 
         # Buoyant weight per unit length
-        buoyancy_factor = 1.0 - self.ctx.fluid_density / self.STEEL_DENSITY
-        W_b = section.weight_per_foot * buoyancy_factor / 12.0  # lbs/in
+        W_b = submerged_weight_per_foot(section, self.ctx.fluid_density) / 12.0  # lbs/in
 
         # Radial clearance between rod body and tubing wall, inches
         r_c = (tubing_id - d) / 2.0
@@ -364,8 +358,8 @@ class RodBucklingCalculator(BaseCalculator[RodBucklingAnalysis]):
             E * inertia * W_b * sin_alpha / r_c
         )
 
-        # Helical buckling threshold = 2*sqrt(2) x sinusoidal (Chen-Lin-Cheatham)
-        F_cr_helical = 2.0 * np.sqrt(2.0) * F_cr_sinusoidal
+        # Helical buckling threshold = sqrt(2) x sinusoidal (Chen-Lin-Cheatham)
+        F_cr_helical = np.sqrt(2.0) * F_cr_sinusoidal
 
         self.result.sinusoidal_critical_load = float(F_cr_sinusoidal)
         self.result.helical_critical_load = float(F_cr_helical)
@@ -616,7 +610,7 @@ def calculate_critical_buckling_load(
         F_cr = 2 * sqrt( E * I * w * sin(alpha) / r_c )
 
     Units: psi * in^4 * (lb/in) / in = lb^2, so the root is a force in pounds.
-    Helical buckling follows at 2*sqrt(2) ~ 2.828 x sinusoidal
+    Helical buckling follows at sqrt(2) ~ 1.414 x sinusoidal
     (Chen, Lin & Cheatham, 1990).
 
     Both hole inclination and rod/tubing radial clearance are required inputs
@@ -658,6 +652,8 @@ def calculate_critical_buckling_load(
             field=non_finite[0],
             details={"non_finite": non_finite},
         )
+    if rod_diameter <= 0 or modulus <= 0 or weight_per_foot < 0 or fluid_density < 0:
+        raise ValidationError("Invalid rod or fluid properties", field="material")
     if not 0.0 <= inclination_deg <= 180.0:
         raise ValidationError(
             "Inclination must be between 0 and 180 degrees",
@@ -674,8 +670,7 @@ def calculate_critical_buckling_load(
         weight_per_foot = np.pi * r ** 2 * steel_density / 144.0
 
     # Buoyant weight per inch
-    buoyancy_factor = 1.0 - fluid_density / 490.0
-    W_b = weight_per_foot * buoyancy_factor / 12.0  # lbs/in
+    W_b = (weight_per_foot - fluid_density * np.pi * r**2 / 144.0) / 12.0  # lbs/in
 
     # Radial clearance between rod body and tubing wall, inches
     r_c = (tubing_id - rod_diameter) / 2.0
@@ -687,6 +682,6 @@ def calculate_critical_buckling_load(
     F_cr_sinusoidal = 2.0 * np.sqrt(
         modulus * inertia * W_b * sin_alpha / r_c
     )
-    F_cr_helical = 2.0 * np.sqrt(2.0) * F_cr_sinusoidal
+    F_cr_helical = np.sqrt(2.0) * F_cr_sinusoidal
 
     return (float(F_cr_sinusoidal), float(F_cr_helical))

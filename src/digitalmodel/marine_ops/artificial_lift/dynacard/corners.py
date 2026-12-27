@@ -13,9 +13,9 @@ class CornerDetector:
     Detects the four characteristic corners of a dynamometer card.
 
     Corner definitions:
-        0 - Bottom Left (BL): Start of upstroke, standing valve closes
+        0 - Bottom Left (BL): Start of upstroke, traveling valve closes
         1 - Top Left (TL): End of upstroke load transfer
-        2 - Top Right (TR): Maximum plunger travel, start of downstroke
+        2 - Top Right (TR): Maximum plunger travel, start of downstroke, standing valve closes
         3 - Bottom Right (BR): Traveling valve opens, effective plunger travel
 
     The corners are critical for:
@@ -44,6 +44,8 @@ class CornerDetector:
         Returns list of 4 indices: [BL, TL, TR, BR]
         """
         # Method 1: Use convex hull to find extreme points
+        if not self.n_points or np.ptp(self.load) == 0:
+            raise ValueError("A nonzero load span is required for distinct corner phases")
         corners = self._detect_via_convex_hull()
 
         # Validate and order corners
@@ -64,6 +66,9 @@ class CornerDetector:
 
         hull_pos = self.position[hull_vertices]
         min_pos_mask = hull_pos <= np.percentile(hull_pos, 25)
+        if np.count_nonzero(min_pos_mask) == 1:
+            # A sloping transfer edge can leave only BL in the first quartile.
+            min_pos_mask = hull_pos <= np.partition(hull_pos, 1)[1]
         max_pos_mask = hull_pos >= np.percentile(hull_pos, 75)
 
         # Bottom Left: min position, min load in that region
@@ -165,16 +170,16 @@ class CornerDetector:
 
         knee_offset = self._reject_untransferred_knee(downstroke, knee_offset)
 
-        # A discretised taper can leave the knee one material load step before
-        # transfer finishes. Include that endpoint without chasing gradual
-        # lower-branch load variation.
-        if knee_offset + 1 < len(downstroke):
+        # Follow sustained material transfer to its endpoint. Stop when
+        # only gradual lower-branch variation remains.
+        while knee_offset + 1 < len(downstroke):
             taper_drop = (
                 self.load[downstroke[knee_offset]]
                 - self.load[downstroke[knee_offset + 1]]
             )
-            if taper_drop > 0.01 * load_span:
-                knee_offset += 1
+            if taper_drop <= 0.01 * load_span:
+                break
+            knee_offset += 1
         return int(downstroke[knee_offset])
 
     #: Fraction of the downstroke's available load drop that must have occurred

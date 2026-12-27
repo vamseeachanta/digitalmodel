@@ -201,7 +201,7 @@ class TestTorqueBalanceCalculator:
                 dimensional_k=100.0,  # Distance to center bearing
                 dimensional_p=88.0,   # Distance to crank pin
                 radius=37.0,          # Crank radius
-                gear_box_rating=456.0,  # M-in-lbs
+                gear_box_rating=456_000.0,  # in-lbf
                 structural_imbalance=1200.0,
                 counterbalance_moment=300.0,
                 phase_angle=0.0,
@@ -256,7 +256,7 @@ class TestCalculateTorqueBalance:
                 dimensional_k=100.0,
                 dimensional_p=88.0,
                 radius=37.0,
-                gear_box_rating=456.0,
+                gear_box_rating=456_000.0,
                 structural_imbalance=1200.0,
                 counterbalance_moment=300.0,
                 geometry="C. Clockwise",
@@ -300,7 +300,7 @@ class TestEstimateOptimalCounterbalance:
                 dimensional_k=100.0,
                 dimensional_p=88.0,
                 radius=37.0,
-                gear_box_rating=456.0,
+                gear_box_rating=456_000.0,
                 structural_imbalance=1200.0,
                 counterbalance_moment=300.0,
                 geometry="C. Clockwise",
@@ -354,7 +354,7 @@ class TestCalculateTorqueObjective:
                 dimensional_k=100.0,
                 dimensional_p=88.0,
                 radius=37.0,
-                gear_box_rating=456.0,
+                gear_box_rating=456_000.0,
                 structural_imbalance=1200.0,
                 counterbalance_moment=300.0,
                 geometry="C. Clockwise",

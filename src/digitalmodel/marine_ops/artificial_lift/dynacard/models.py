@@ -4,7 +4,7 @@
 # ABOUTME: Pydantic data models for dynacard analysis.
 # ABOUTME: Includes surface card, rod string, pump, and analysis result structures.
 
-from typing import List, Optional, Dict, Any, Literal
+from typing import Annotated, List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 import numpy as np
 from .constants import (
@@ -24,11 +24,20 @@ from .constants import (
 )
 
 
+DailyHours = Annotated[float, Field(strict=True, ge=0, le=24, allow_inf_nan=False)]
+
+
 class CardData(BaseModel):
     """Raw position and load data for a dynamometer card."""
     position: List[float]
     load: List[float]
     timestamp: Optional[str] = None
+
+    def validate_measurements(self) -> None:
+        if not self.load or len(self.load) != len(self.position):
+            raise ValueError("Card requires nonempty paired position and load samples")
+        if not np.all(np.isfinite(self.position)) or not np.all(np.isfinite(self.load)):
+            raise ValueError("Card measurements must be finite")
 
     class Config:
         """Pydantic configuration for CardData."""
@@ -70,6 +79,11 @@ class RodSection(BaseModel):
             self.weight_per_foot = np.pi * (r_in ** 2) * self.density / SQUARE_FEET_TO_SQUARE_INCHES
 
 
+def submerged_weight_per_foot(section: RodSection, fluid_density: float) -> float:
+    """Air weight less displaced fluid weight, in lbf per foot of rod."""
+    return section.weight_per_foot - fluid_density * np.pi * section.diameter**2 / 576.0
+
+
 def effective_density_lb_ft3(section: RodSection) -> float:
     """Return dry line weight divided by nominal rod-body area, in lb/ft³.
 
@@ -92,9 +106,9 @@ def effective_density_lb_ft3(section: RodSection) -> float:
 
 class PumpProperties(BaseModel):
     """Downhole pump specifications."""
-    diameter: float  # inches
+    diameter: float = Field(strict=True, gt=0, allow_inf_nan=False)  # inches
     depth: float  # feet (pump setting depth)
-    efficiency: float = DEFAULT_PUMP_EFFICIENCY
+    efficiency: float = Field(default=DEFAULT_PUMP_EFFICIENCY, strict=True, ge=0, le=1)
 
 
 class SurfaceUnit(BaseModel):
@@ -122,8 +136,8 @@ class WellTestData(BaseModel):
     oil_rate: float = 0.0  # BPD
     water_rate: float = 0.0  # BPD
     gas_rate: float = 0.0  # MCF/D
-    water_cut: float = 0.0  # percent
-    runtime: float = 24.0  # hours
+    water_cut: float = Field(default=0.0, ge=0, le=100, strict=True)  # percent
+    runtime: DailyHours = 24.0  # hours
     test_date: Optional[str] = None
 
 
@@ -169,7 +183,7 @@ class InputParameters(BaseModel):
     """Well operating parameters."""
     strokes_per_minute: float
     tubing_pressure: float = 0.0  # psi
-    runtime: float = 24.0  # hours
+    runtime: DailyHours = 24.0  # hours
     load_max_sp: Optional[float] = None
     load_min_sp: Optional[float] = None
     fluid_density: Optional[float] = None  # lbs/ft^3
@@ -181,7 +195,7 @@ class InputParameters(BaseModel):
     normal_min_load: Optional[float] = None  # expected min load (lbs)
     # Lift capacity parameters
     spm_24hr_avg: Optional[float] = None  # 24-hour average SPM
-    assumed_pump_efficiency: float = DEFAULT_PUMP_EFFICIENCY  # for lift capacity calc
+    assumed_pump_efficiency: Optional[float] = Field(default=None, strict=True, ge=0, le=1)
 
 
 class DynacardAnalysisContext(BaseModel):
@@ -194,7 +208,7 @@ class DynacardAnalysisContext(BaseModel):
     motor: MotorProperties = Field(default_factory=MotorProperties)
     spm: float  # strokes per minute
     fluid_density: float = DEFAULT_FLUID_DENSITY_LB_PER_FT3  # lbs/ft^3
-    runtime: float = 24.0  # hours per day
+    runtime: DailyHours = 24.0  # hours per day
     well_test: Optional[WellTestData] = None
     survey: Optional[SurveyData] = None
     input_params: Optional[InputParameters] = None
@@ -213,6 +227,11 @@ class DynacardAnalysisContext(BaseModel):
     def rod_weight(self) -> float:
         """Total rod string weight in lbs."""
         return sum(s.weight_per_foot * s.length for s in self.rod_string)
+
+    @property
+    def submerged_rod_weight(self) -> float:
+        return sum(submerged_weight_per_foot(s, self.fluid_density) * s.length
+                   for s in self.rod_string)
 
     @property
     def pump_area(self) -> float:

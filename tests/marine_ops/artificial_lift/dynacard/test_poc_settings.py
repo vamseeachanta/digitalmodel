@@ -56,7 +56,7 @@ class TestRecommendSetpoints:
         sp = recommend_setpoints(20000.0, 10000.0, stroke_length_in=144.0,
                                  gassy_well=True)
         assert sp.pump_off_strokes == 10
-        assert sp.vsd_max_spm == pytest.approx(10.0)  # 1440 / 144
+        assert sp.vsd_max_spm == pytest.approx(9.99)  # strictly below 1440 / 144
         assert sp.vsd_min_spm == 4.0
         assert recommend_setpoints(20000.0, 10000.0, low_speed_lube=True).vsd_min_spm == 1.0
 

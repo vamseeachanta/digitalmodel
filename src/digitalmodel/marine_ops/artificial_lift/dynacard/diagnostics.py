@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .models import CardData, AnalysisResults, DiagnosticResult
-from .feature_extraction import FeatureExtractor
+from .feature_extraction import FeatureExtractor, _classifier_card
 # PUMP_TAGGING_LOAD_THRESHOLD_LBS is deliberately not imported. It was the
 # peak-load test in _classify_legacy, which could not tell tagging up from
 # tagging down and did not in fact detect either (see _classify_legacy). The
@@ -186,7 +186,7 @@ class PumpDiagnostics:
         )
         if card is None:
             return DiagnosticResult(
-                classification="NORMAL",
+                classification="UNAVAILABLE",
                 confidence=0.0,
                 differential=[],
             )
@@ -240,6 +240,8 @@ class PumpDiagnostics:
         mode = diag.classification
         description = self.FAILURE_MODES.get(mode, "Unknown failure mode.")
 
+        if mode == "UNAVAILABLE":
+            description = "No downhole card is available."
         report = f"Classification: {mode}. {description}"
 
         if diag.confidence > 0 and diag.model_version != "legacy":
@@ -296,6 +298,7 @@ class PumpDiagnostics:
         tagging. Its PUMP_TAGGING alias also resolves to PUMP_TAGGING_UP, so it
         cannot express abstention. See the fallback correction in issue 1952.
         """
+        downhole_card = _classifier_card(downhole_card)
         pos = np.array(downhole_card.position)
         load = np.array(downhole_card.load)
 

@@ -85,6 +85,7 @@ class DynacardPhysicsSolver:
         None retains all; zero retains only static load. The damping-factor
         conversion from a dimensionless coefficient is NOT_EVALUATED.
         """
+        self.results = AnalysisResults()
         u_surf, f_surf = self._validate_inputs()
         closing_sample_dropped = bool(
             u_surf[0] == u_surf[-1] and f_surf[0] == f_surf[-1]
@@ -189,8 +190,9 @@ class DynacardPhysicsSolver:
         if not self.results.downhole_card:
             return False
         loads = np.array(self.results.downhole_card.load)
-        if np.min(loads) < BUCKLING_DETECTION_LOAD_THRESHOLD_LBS:
-            self.results.buckling_detected = True
+        self.results.buckling_detected = bool(
+            np.min(loads) < BUCKLING_DETECTION_LOAD_THRESHOLD_LBS
+        )
         return self.results.buckling_detected
 
     def calculate_fillage(self):

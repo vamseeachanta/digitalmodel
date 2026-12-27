@@ -308,7 +308,8 @@ def generate_fluid_pound_card(seed: int = 0, drop_position: float = 0.35) -> Car
     stroke = rng.uniform(80, 120)
     theta = _crank_phase()
 
-    drop_position = float(np.clip(drop_position, 0.15, 0.85))
+    if not 0 <= drop_position <= 1:
+        raise ValueError("drop_position must be a finite fraction in [0, 1]")
     shelf = rng.uniform(0.74, 0.82)
     # The collapse is abrupt -- under a fifth of the stroke, against better
     # than 0.4 of it for gas interference. That width is the whole difference
@@ -1000,7 +1001,7 @@ def surface_card_from_pump_card(
         pump_card: Downhole card, position in inches and load in pounds --
             typically straight from one of the generators above.
         ctx: Analysis context supplying the rod taper, pump bore, speed,
-            fluid density and survey. Its ``surface_card`` is ignored; that is
+            fluid density and a vertical or omitted survey. Its ``surface_card`` is ignored; that is
             the field being computed.
         tubing_id_in: Tubing inner diameter, inches. Defaults to the solver
             adapter's value. Affects the damping estimate only, but it must
@@ -1014,7 +1015,8 @@ def surface_card_from_pump_card(
             -- and changes nothing else about either card.
 
     Returns:
-        The surface card in oilfield units (inches, pounds).
+        The surface card in oilfield units (inches, pounds), with one
+        closing point appended if the pump record does not repeat its start.
 
     Raises:
         ValueError: If inputs are invalid, the march produces nonfinite
@@ -1048,6 +1050,10 @@ def surface_card_from_pump_card(
         np.all(np.isfinite(pump_position_m)) and np.all(np.isfinite(pump_load_n))
     ):
         raise ValueError("pump position and load must contain only finite values")
+    # The time stencil expects an explicit closing sample.
+    if pump_position_m[-1] != pump_position_m[0] or pump_load_n[-1] != pump_load_n[0]:
+        pump_position_m = np.append(pump_position_m, pump_position_m[0])
+        pump_load_n = np.append(pump_load_n, pump_load_n[0])
     # Three rows supply the two boundaries and an interior recurrence row.
     if (
         isinstance(n_nodes, bool)
@@ -1062,6 +1068,14 @@ def surface_card_from_pump_card(
         tubing_id_in = DEFAULT_TUBING_ID_IN
 
     rods = rod_string_from_context(ctx)
+    if np.min(rods.lengths) < rods.total_length / (n_nodes - 1):
+        raise ValueError("Increase n_nodes to resolve at least one cell per taper")
+    if ctx.survey and any(angle != 0 for angle in ctx.survey.inclination):
+        raise ValueError("The synthetic forward model requires a vertical survey")
+    if not np.isfinite(ctx.pump.diameter) or ctx.pump.diameter <= 0:
+        raise ValueError("Pump diameter must be finite and positive")
+    if not np.isfinite(tubing_id_in) or tubing_id_in * U.IN2M <= max(rods.coupling_diameters):
+        raise ValueError("Tubing ID must exceed every coupling diameter")
     survey = survey_from_context(ctx, rods)
     damping = estimate_damping_profile(
         rod_diameters=rods.diameters,

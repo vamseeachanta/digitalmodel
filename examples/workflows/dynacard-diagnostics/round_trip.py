@@ -30,7 +30,11 @@ def run_example() -> dict:
     load = np.asarray(original.load)
     # NRMSE is RMS(load error) divided by the original peak-to-peak load.
     # This defines a comparison quantity; it supplies no acceptance limit.
-    load_nrmse = np.sqrt(np.mean((np.asarray(recovered["load"]) - load) ** 2)) / np.ptp(load)
+    # Score each supplied sample once, excluding any appended closure.
+    recovered_load = np.asarray(recovered["load"])
+    if len(recovered_load) == len(load) + 1:
+        recovered_load = recovered_load[:-1]
+    load_nrmse = np.sqrt(np.mean((recovered_load - load) ** 2)) / np.ptp(load)
     return {
         "solver": result["results"]["solver_method"],
         "classification": result["artificial_lift"]["classification"],

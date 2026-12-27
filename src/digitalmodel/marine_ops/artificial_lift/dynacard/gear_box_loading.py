@@ -46,6 +46,9 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
         """
         # Validate surface unit geometry (raises exceptions on failure)
         self.validate_surface_unit_geometry()
+        rating = self.ctx.surface_unit.gear_box_rating
+        if not math.isfinite(rating) or rating <= 0:
+            raise ValueError("Gearbox rating must be finite and positive in in·lbf")
 
         # Extract and prepare data
         position, load, rotation = self._prepare_card_data()
@@ -94,7 +97,7 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
             position = np.roll(position, -min_pos_idx)
             load = np.roll(load, -min_pos_idx)
 
-        return position, load, rotation
+        return position - np.min(position), load, rotation
 
     def _build_pumping_unit_dict(self) -> Optional[Dict[str, float]]:
         """Build pumping unit parameter dictionary from context."""
@@ -131,7 +134,7 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
                 'tau': tau,
                 'R1': su.radius,
                 'M': M,
-                'gearboxRating': su.gear_box_rating * 1000.0,  # Convert to in-lbs
+                'gearboxRating': su.gear_box_rating,  # in-lbs
                 'structureRating': su.beam_rating,
                 'maxStrokeLength': su.max_stroke_length,
             }
@@ -195,27 +198,10 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
             psi[i] = psi_bottom - (position[i] / stroke_length) * (psi_bottom - psi_top)
 
         # Find top of stroke transition
-        top_of_stroke = 0
-        direction = rotation
+        reversals = np.flatnonzero(np.diff(psi) > 0)
+        top_of_stroke = int(reversals[0]) if reversals.size else int(np.argmax(position))
         for i in range(samples):
-            if i == 0:
-                direction = rotation
-            elif psi[i] > psi[i - 1]:
-                top_of_stroke = i - 1
-                direction = -rotation
-                break
-
-        # Calculate geometry at each sample point
-        direction = rotation
-        for i in range(samples):
-            # Check for upstroke/downstroke transition
-            if i == 0:
-                direction = rotation
-            elif psi[i] > psi[i - 1]:
-                top_of_stroke = i - 1
-                direction = -rotation
-
-            # Made up dimension E (distance from equalizer bearing to slow speed shaft)
+            direction = rotation if i <= top_of_stroke else -rotation
             E[i] = math.sqrt(C**2 + K**2 - 2 * C * K * math.cos(psi[i]))
 
             # Alpha angle using law of cosines
@@ -259,7 +245,7 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
         )
 
         # Calculate statistics
-        gearbox_rating = pumping_unit.get('gearboxRating', 1000000) / 1000  # M-in-lbs
+        gearbox_rating = pumping_unit['gearboxRating'] / 1000  # M-in-lbs
 
         actual_max = round(float(np.max(actual_torque)), 1)
         actual_min = round(float(np.min(actual_torque)), 1)
@@ -269,12 +255,12 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
         balanced_min = round(float(np.min(balanced_torque)), 1)
         balanced_abs_max = max(balanced_max, -balanced_min)
 
-        actual_to_rated_max = round(actual_max / gearbox_rating * 100, 1) if gearbox_rating > 0 else 0
-        actual_to_rated_min = round(actual_min / gearbox_rating * 100, 1) if gearbox_rating > 0 else 0
+        actual_to_rated_max = round(actual_max / gearbox_rating * 100, 1)
+        actual_to_rated_min = round(actual_min / gearbox_rating * 100, 1)
         actual_to_rated_abs_max = max(actual_to_rated_max, -actual_to_rated_min)
 
-        balanced_to_rated_max = round(balanced_max / gearbox_rating * 100, 1) if gearbox_rating > 0 else 0
-        balanced_to_rated_min = round(balanced_min / gearbox_rating * 100, 1) if gearbox_rating > 0 else 0
+        balanced_to_rated_max = round(balanced_max / gearbox_rating * 100, 1)
+        balanced_to_rated_min = round(balanced_min / gearbox_rating * 100, 1)
         balanced_to_rated_abs_max = max(balanced_to_rated_max, -balanced_to_rated_min)
 
         return {
@@ -332,7 +318,7 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
         """
         import time
 
-        increment = pumping_unit.get('gearboxRating', 1000000)
+        increment = pumping_unit['gearboxRating']
         diff = increment / 1000
         M_opt = 0.0
         status = "converged"
@@ -367,6 +353,8 @@ class GearBoxLoadingCalculator(BaseCalculator[GearBoxLoadingAnalysis]):
                 status = "unconverged"
                 break
 
+        if iteration == 0 or abs(increment) > 1:
+            status = "unconverged"
         return M_opt, status, balanced_torque
 
     @staticmethod

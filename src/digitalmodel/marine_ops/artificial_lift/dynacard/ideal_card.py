@@ -11,7 +11,6 @@ from .models import (
     IdealCardAnalysis,
 )
 from .base import BaseCalculator
-from .constants import STEEL_DENSITY_LB_PER_FT3
 from .exceptions import DynacardException, invalid_value_error
 
 
@@ -294,15 +293,12 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
     - Proper valve operation
     - No rod buckling or pump-off
 
-    The ideal pump card is approximately rectangular:
+    The ideal surface card is rectangular:
     - Upstroke: Rod carries fluid load + buoyant weight
     - Downstroke: Rod carries only buoyant weight
 
     Comparing measured cards to ideal cards helps identify pump problems.
     """
-
-    # Physical constants
-    STEEL_DENSITY = STEEL_DENSITY_LB_PER_FT3
 
     def _create_result(self) -> IdealCardAnalysis:
         return IdealCardAnalysis()
@@ -347,7 +343,7 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
 
         self.result.fillage_assumed = fillage
         self.result.num_time_points = num_points
-        # Provenance: this generator uses closed-form rectangular/ramped cards,
+        # Provenance: this generator uses closed-form rectangular cards,
         # not a wave-equation simulation. Assigned explicitly so the field is
         # not merely a model default that happens to read as provenance.
         self.result.generation_method = "simplified"
@@ -375,14 +371,13 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
         )
 
         # Generate ideal surface card
-        self._generate_ideal_surface_card(
-            fluid_load=fluid_load,
-            buoyant_weight=buoyant_weight,
-            stroke_length=stroke_length,
-            num_points=num_points,
-        )
+        # A constant rod weight changes the surface load datum but does
+        # no net work over the closed ideal cycle.
+        self.result.ideal_surface_position = self.result.ideal_pump_position.copy()
+        self.result.ideal_surface_load = [
+            load + buoyant_weight for load in self.result.ideal_pump_load
+        ]
 
-        # Calculate card metrics
         self._calculate_card_metrics()
 
         # Calculate deviation from measured card
@@ -408,13 +403,7 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
 
     def _calculate_buoyant_weight(self) -> float:
         """Calculate buoyant rod weight."""
-        rod_weight = self.ctx.rod_weight  # lbs
-        fluid_density = self.ctx.fluid_density  # lbs/ft^3
-
-        buoyancy_factor = 1.0 - fluid_density / self.STEEL_DENSITY
-        buoyant_weight = rod_weight * buoyancy_factor
-
-        return float(buoyant_weight)
+        return self.ctx.submerged_rod_weight
 
     def _calculate_stroke_length(self) -> float:
         """Calculate effective stroke length."""
@@ -477,67 +466,6 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
         self.result.ideal_pump_position = pump_positions
         self.result.ideal_pump_load = pump_loads
 
-    def _generate_ideal_surface_card(
-        self,
-        fluid_load: float,
-        buoyant_weight: float,
-        stroke_length: float,
-        num_points: int,
-    ) -> None:
-        """
-        Generate ideal surface card.
-
-        The surface card includes:
-        - Buoyant rod weight (always present)
-        - Fluid load (only during upstroke)
-        - Dynamic effects from wave equation (simplified as smooth transitions)
-        """
-        # Calculate load levels
-        min_load = buoyant_weight  # Downstroke: just rod weight
-        max_load = buoyant_weight + fluid_load  # Upstroke: rod + fluid
-
-        # Generate position array
-        positions = np.linspace(0, stroke_length, num_points // 2)
-
-        # Create ideal surface card with rounded corners
-        surface_positions = []
-        surface_loads = []
-
-        # Upstroke: Increasing load with smooth transition
-        transition_points = max(3, num_points // 10)
-        for i, pos in enumerate(positions):
-            surface_positions.append(float(pos))
-
-            # Smooth transition at start of upstroke
-            if i < transition_points:
-                # Transition from min to max load
-                frac = i / transition_points
-                load = min_load + (max_load - min_load) * frac
-            else:
-                load = max_load
-
-            surface_loads.append(float(load))
-
-        # Downstroke: Decreasing load with smooth transition
-        for i, pos in enumerate(reversed(positions)):
-            surface_positions.append(float(pos))
-
-            if i < transition_points:
-                # Transition from max to min load
-                frac = i / transition_points
-                load = max_load - (max_load - min_load) * frac
-            else:
-                load = min_load
-
-            surface_loads.append(float(load))
-
-        # Close the loop
-        surface_positions.append(surface_positions[0])
-        surface_loads.append(surface_loads[0])
-
-        self.result.ideal_surface_position = surface_positions
-        self.result.ideal_surface_load = surface_loads
-
     def _calculate_card_metrics(self) -> None:
         """
         Calculate scalar metrics for the ideal card.
@@ -571,6 +499,7 @@ class IdealCardCalculator(BaseCalculator[IdealCardAnalysis]):
     @staticmethod
     def _shoelace_area(positions: np.ndarray, loads: np.ndarray) -> float:
         """Enclosed area of a closed card via the shoelace formula (in-lbs)."""
+        loads = loads - loads[0]  # Remove the constant datum before summation.
         n = len(positions)
         area = 0.0
         for i in range(n - 1):

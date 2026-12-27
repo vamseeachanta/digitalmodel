@@ -39,6 +39,8 @@ def cli(json_file: str, solver: str, output: str):
     try:
         # Load well data
         filepath = Path(json_file)
+        if output and Path(output).exists() and filepath.samefile(output):
+            raise ValueError("Output would overwrite the input well record")
         click.echo(f"Loading well data from: {filepath}")
         context = load_from_json_file(filepath)
 

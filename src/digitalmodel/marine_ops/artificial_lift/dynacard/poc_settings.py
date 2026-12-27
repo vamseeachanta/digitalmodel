@@ -124,15 +124,26 @@ def recommend_setpoints(
             VSD operation below 4 SPM.
     """
     notes: List[str] = []
-    high_alarm = peak_load_lbs * (1.0 + HIGH_LOAD_ALARM_FRACTION)
-    high_shutdown = peak_load_lbs * (1.0 + HIGH_LOAD_SHUTDOWN_FRACTION)
+    if type(gassy_well) is not bool or type(low_speed_lube) is not bool:
+        raise ValueError("gassy_well and low_speed_lube must be booleans")
+    if any(isinstance(value, (bool, np.bool_)) for value in (
+        peak_load_lbs, min_load_lbs, structure_rating_lbs, stroke_length_in
+    )):
+        raise ValueError("Loads, ratings and stroke must be numeric")
+    positive(peak_load_lbs=peak_load_lbs)
+    if not math.isfinite(min_load_lbs) or min_load_lbs >= peak_load_lbs:
+        raise ValueError("Reference minimum must be finite and below peak")
+    if structure_rating_lbs is not None:
+        positive(structure_rating_lbs=structure_rating_lbs)
+    high_alarm = round(peak_load_lbs * (1.0 + HIGH_LOAD_ALARM_FRACTION))
+    high_shutdown = round(peak_load_lbs * (1.0 + HIGH_LOAD_SHUTDOWN_FRACTION))
     capped = False
     if structure_rating_lbs is not None and high_shutdown > structure_rating_lbs:
         high_shutdown = structure_rating_lbs
         capped = True
         notes.append(
             "High-load shutdown capped at the unit structure rating "
-            f"({structure_rating_lbs:.0f} lb)."
+            f"({structure_rating_lbs} lb)."
         )
         high_alarm = min(high_alarm, structure_rating_lbs)
     low_alarm = min_load_lbs - LOW_LOAD_ALARM_OFFSET_LBS
@@ -156,8 +167,10 @@ def recommend_setpoints(
         )
     vsd_min = 1.0 if low_speed_lube else VSD_MIN_SPM_NO_LUBE
     vsd_max = None
-    if stroke_length_in:
-        vsd_max = PRV_LIMIT_IN_PER_MIN / stroke_length_in
+    if stroke_length_in is not None:
+        positive(stroke_length_in=stroke_length_in)
+        hundredths = math.ceil(100 * PRV_LIMIT_IN_PER_MIN / stroke_length_in) - 1
+        vsd_max = hundredths / 100
         notes.append(
             "VSD max speed from the polished-rod-velocity limit "
             f"(stroke x SPM < {PRV_LIMIT_IN_PER_MIN:.0f} in/min; "
@@ -166,8 +179,8 @@ def recommend_setpoints(
     return AlarmSetpoints(
         peak_load_reference_lbs=peak_load_lbs,
         min_load_reference_lbs=min_load_lbs,
-        high_load_alarm_lbs=round(high_alarm, 0),
-        high_load_shutdown_lbs=round(high_shutdown, 0),
+        high_load_alarm_lbs=high_alarm,
+        high_load_shutdown_lbs=high_shutdown,
         structure_rating_capped=capped,
         low_load_alarm_lbs=round(low_alarm, 0),
         low_load_shutdown_lbs=round(low_shutdown, 0),
@@ -176,7 +189,7 @@ def recommend_setpoints(
         pump_off_strokes=strokes,
         gassy_well=gassy_well,
         vsd_min_spm=vsd_min,
-        vsd_max_spm=None if vsd_max is None else round(vsd_max, 2),
+        vsd_max_spm=vsd_max,
         notes=notes,
     )
 
@@ -192,6 +205,7 @@ def evaluate_alarms(
     ``setpoints.alarm_debounce_strokes`` consecutive strokes; this function
     evaluates a single card and reports the conditions it trips.
     """
+    card.validate_measurements()
     load = np.asarray(card.load, dtype=float)
     peak = float(load.max())
     mn = float(load.min())
@@ -264,13 +278,14 @@ def card_area_change_pct(card: CardData, reference: CardData) -> float:
     """
 
     def _area(c: CardData) -> float:
+        c.validate_measurements()
         x = np.asarray(c.position, dtype=float)
         y = np.asarray(c.load, dtype=float)
         return float(abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2.0)
 
     ref = _area(reference)
     if ref == 0.0:
-        return 0.0
+        raise ValueError("Percentage change requires a nonzero reference area")
     return round((_area(card) - ref) / ref * 100.0, 1)
 
 

@@ -38,15 +38,8 @@ def _make_sinusoidal_card() -> CardData:
 
 
 def _make_degenerate_card() -> CardData:
-    """Build a degenerate card where all points are identical.
-
-    ConvexHull will fail on identical points, forcing the extrema
-    fallback path.
-    """
-    return CardData(
-        position=[0.0, 0.0, 0.0],
-        load=[100.0, 100.0, 100.0],
-    )
+    """Three collinear points force the extrema fallback without a flat load."""
+    return CardData(position=[0, 1, 2], load=[100, 200, 300])
 
 
 def _make_partial_fillage_card() -> CardData:
@@ -436,13 +429,11 @@ class TestBottomRightCornerUnderSeverePumpOff:
         )
 
     def test_flat_downstroke_does_not_divide_by_zero(self):
-        """A card that transfers no load anywhere has no knee; it must still
-        return a corner rather than raising."""
+        """A flat trace cannot locate a transfer knee."""
         n = 80
         card = CardData(
             position=[float(i % 20) for i in range(n)],
             load=[9000.0] * n,
         )
-        corners, _ = calculate_corners(card)
-        assert len(corners) == 4
-        assert all(0 <= c < n for c in corners)
+        with pytest.raises(ValueError, match="load span"):
+            calculate_corners(card)

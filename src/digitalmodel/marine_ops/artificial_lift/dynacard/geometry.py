@@ -402,7 +402,7 @@ def calculate_card_area(
     if len(position) != len(load) or len(position) < 3:
         return 0.0
 
-    polygon = np.column_stack([position, load])
+    polygon = np.column_stack([position, load]).astype(np.float64, copy=False)
 
     n = len(polygon)
     area = 0.0

@@ -139,7 +139,7 @@ class TestBaseCalculatorValidation:
         """Raises ValidationError when pump diameter is zero."""
         ctx = self._create_test_context()
         calc = ConcreteCalculator(ctx)
-        calc.ctx.pump = PumpProperties(diameter=0.0, depth=4000.0)
+        calc.ctx.pump.diameter = 0.0  # Simulate invalid post-construction input
 
         with pytest.raises(ValidationError) as exc_info:
             calc.validate_pump()
@@ -337,7 +337,7 @@ class TestBaseCalculatorLegacyValidation:
         """Returns error string when pump diameter is zero."""
         ctx = self._create_test_context()
         calc = ConcreteCalculator(ctx)
-        calc.ctx.pump = PumpProperties(diameter=0.0, depth=4000.0)
+        calc.ctx.pump.diameter = 0.0  # Simulate invalid post-construction input
 
         result = calc._validate_pump()
         assert result is not None

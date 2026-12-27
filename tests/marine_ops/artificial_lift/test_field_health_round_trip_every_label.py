@@ -12,7 +12,7 @@ Two contracts are checked separately:
   label. A failure or critical label shall never come back lower.
 * label: the reported classification equals the supplied label.
 
-Measured misses on main (19 Dec 2026, stored 19-feature classifier) are strict
+Measured misses with periodic closure and the stored 19-feature classifier are strict
 xfails: each names the label it comes back as, and the test turns red when a
 miss is repaired or a new one appears. A strict xfail records a known defect;
 it is not evidence that the defect is repaired. These are synthetic
@@ -31,16 +31,13 @@ SEEDS = (0, 7, 42)
 
 # (mode, seed) -> label returned through the default round trip.
 KNOWN_LABEL_MISSES = {
-    ("TUBING_MOVEMENT", 0): "PARAFFIN_RESTRICTION",
+    ("TUBING_MOVEMENT", 0): "NORMAL",
     ("TUBING_MOVEMENT", 7): "NORMAL",
     ("TUBING_MOVEMENT", 42): "NORMAL",
     ("PLUNGER_UNDERTRAVEL", 0): "NORMAL",
     ("PLUNGER_UNDERTRAVEL", 7): "NORMAL",
     ("PLUNGER_UNDERTRAVEL", 42): "NORMAL",
     ("VALVE_LEAK_SV", 0): "NORMAL",
-    ("DELAYED_TV_CLOSURE", 0): "VALVE_LEAK_TV",
-    ("DELAYED_TV_CLOSURE", 7): "VALVE_LEAK_TV",
-    ("DELAYED_TV_CLOSURE", 42): "VALVE_LEAK_TV",
     ("SAND_ABRASION", 0): "BENT_BARREL",
     ("SAND_ABRASION", 7): "BENT_BARREL",
     ("SAND_ABRASION", 42): "BENT_BARREL",

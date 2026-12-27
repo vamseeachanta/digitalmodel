@@ -57,14 +57,7 @@ def context_for(card):
 @pytest.mark.parametrize(
     "mode,seed",
     [
-        pytest.param(
-            mode, seed,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="Closed raw DELAYED_TV_CLOSURE seed 42 is already VALVE_LEAK_TV; "
-                "classifier calibration is NOT_EVALUATED, separate from solver fidelity",
-            ) if (mode, seed) == ("DELAYED_TV_CLOSURE", 42) else (),
-        )
+        (mode, seed)
         for mode in ALL_GENERATORS for seed in (0, 7, 42)
     ],
 )
@@ -178,24 +171,18 @@ def test_consistent_diagnostic_strain_recovers_the_supplied_pump_load():
     ctx.surface_card = surface_card_from_pump_card(pump, ctx)
     results = EverittJenningsContextSolver(ctx, use_diagnostic_card=True).solve()
     tolerance = np.sqrt(np.finfo(float).eps) * max(np.abs(pump.load))
-    expected = np.array(pump.load)
-    expected[-1] = expected[0]
+    expected = np.append(pump.load, pump.load[0])
     np.testing.assert_allclose(
         results.diagnostic_card.load, expected, rtol=0, atol=tolerance,
     )
 
 
-def test_closed_input_label_survives_the_known_calibration_limit():
-    """Separate path fidelity from the unresolved generator-label disagreement.
-
-    The solver represents the endpoint as a duplicate of sample zero. Closing
-    the raw input before classification provides the equivalent input path;
-    no alternative diagnosis is pinned as the correct physical answer.
-    """
+def test_closed_input_label_survives_round_trip():
+    """Closing the cycle preserves the distinct final measurement."""
     pump = ALL_GENERATORS["DELAYED_TV_CLOSURE"](seed=42)
     ctx = context_for(pump)
     ctx.surface_card = surface_card_from_pump_card(pump, ctx)
-    closed = CardData(position=pump.position, load=pump.load[:-1] + pump.load[:1])
+    closed = CardData(position=pump.position + pump.position[:1], load=pump.load + pump.load[:1])
     results = EverittJenningsContextSolver(ctx, use_diagnostic_card=True).solve()
     assert (
         PumpDiagnostics().classify_with_context(results).classification
@@ -360,14 +347,13 @@ def test_filtered_seed_zero_predictions_at_the_stored_model():
         if label != mode:
             lost[mode] = label
     assert lost == {
-        "TUBING_MOVEMENT": "PARAFFIN_RESTRICTION",
+        "TUBING_MOVEMENT": "NORMAL",
         "PLUNGER_UNDERTRAVEL": "NORMAL",
         "VALVE_LEAK_SV": "NORMAL",
-        "DELAYED_TV_CLOSURE": "VALVE_LEAK_TV",
         "SAND_ABRASION": "BENT_BARREL",
         "EXCESSIVE_VIBRATION": "NORMAL",
     }
-    assert len(ALL_GENERATORS) - len(lost) == 14
+    assert len(ALL_GENERATORS) - len(lost) == 15
 
 
 @pytest.mark.parametrize("use_diagnostic_card", [False, True])

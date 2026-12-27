@@ -2,12 +2,11 @@
 # ABOUTME: Compares actual production to theoretical production for efficiency rating.
 
 from typing import Optional
-from digitalmodel.marine_ops._checks import non_negative
+from digitalmodel.marine_ops._checks import non_negative, positive
 
 from .models import (
     DynacardAnalysisContext,
     ProductionAnalysis,
-    WellTestData,
 )
 
 
@@ -56,19 +55,13 @@ class PumpEfficiencyCalculator:
             theoretical_production, production_analysis
         )
 
-        if theo_prod is None or theo_prod <= 0:
+        if theo_prod is None:
+            raise ValueError("Theoretical production is required")
+        well_test = self.ctx.well_test
+        if well_test is None:
+            positive(theoretical_production=theo_prod)
             return 0.0
-
-        # Get actual production from well test
-        actual_prod = self._get_actual_production()
-
-        if actual_prod is None:
-            return 0.0
-
-        # Calculate efficiency
-        efficiency = (actual_prod / theo_prod) * 100.0
-
-        return round(efficiency, 2)
+        return calculate_efficiency_from_rates(well_test.oil_rate, well_test.water_rate, theo_prod)
 
     def _get_theoretical_production(
         self,
@@ -76,33 +69,13 @@ class PumpEfficiencyCalculator:
         production_analysis: Optional[ProductionAnalysis],
     ) -> Optional[float]:
         """Get theoretical production value."""
-        if theoretical_production is not None and theoretical_production > 0:
+        if theoretical_production is not None:
             return theoretical_production
 
         if production_analysis is not None:
             return production_analysis.theoretical_production
 
         return None
-
-    def _get_actual_production(self) -> Optional[float]:
-        """
-        Get actual liquid production from well test data.
-
-        Returns total liquid rate (oil + water).
-        """
-        well_test = self.ctx.well_test
-
-        if well_test is None:
-            return None
-
-        oil_rate = well_test.oil_rate or 0.0
-        water_rate = well_test.water_rate or 0.0
-
-        # Need at least one positive rate
-        if oil_rate <= 0 and water_rate <= 0:
-            return None
-
-        return oil_rate + water_rate
 
 
 def calculate_pump_efficiency(
@@ -141,13 +114,8 @@ def calculate_efficiency_from_rates(
     Returns:
         Pump efficiency as percentage (0-100+)
     """
-    non_negative(
-        oil_rate=oil_rate,
-        water_rate=water_rate,
-        theoretical_production=theoretical_production,
-    )
-    if theoretical_production <= 0:
-        return 0.0
+    non_negative(oil_rate=oil_rate, water_rate=water_rate)
+    positive(theoretical_production=theoretical_production)
 
     actual_production = oil_rate + water_rate
     efficiency = (actual_production / theoretical_production) * 100.0

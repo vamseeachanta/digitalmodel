@@ -95,6 +95,14 @@ def compare_cards(actual: CardData, reference: CardData) -> CardComparison:
             f"({len(reference_position)}) cards must have equal sample counts"
         )
 
+    # Only a shared closing vertex is redundant on a paired sample grid.
+    if len(actual_position) > 3 and all(
+        axis[0] == axis[-1]
+        for axis in (actual_position, actual_load, reference_position, reference_load)
+    ):
+        actual_position, actual_load = actual_position[:-1], actual_load[:-1]
+        reference_position, reference_load = reference_position[:-1], reference_load[:-1]
+
     actual_position, actual_load = _canonical_direction(
         actual_position, actual_load
     )

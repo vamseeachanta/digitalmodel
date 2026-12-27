@@ -496,12 +496,12 @@ class TestClassifyWithContext:
         total = sum(e["probability"] for e in diag.differential)
         assert total <= 1.01  # Allow small rounding
 
-    def test_none_card_returns_normal(self):
-        """Null downhole card should return NORMAL with 0 confidence."""
+    def test_none_card_returns_unavailable(self):
+        """Null downhole card should return UNAVAILABLE with 0 confidence."""
         diagnostics = PumpDiagnostics()
         results = AnalysisResults(downhole_card=None)
         diag = diagnostics.classify_with_context(results)
-        assert diag.classification == "NORMAL"
+        assert diag.classification == "UNAVAILABLE"
         assert diag.confidence == 0.0
 
     def test_model_version_present(self):

@@ -333,10 +333,13 @@ def calculate_theoretical_production(
     # A well that cycles but is assumed to run 24 h is overstated by exactly
     # its duty factor. That assumption is reported on the result rather than
     # made silently -- see ProductionAnalysis.runtime_source.
-    if ctx.input_params is not None and ctx.input_params.runtime:
+    if ctx.input_params is not None and "runtime" in ctx.input_params.model_fields_set:
         runtime = ctx.input_params.runtime
         runtime_source = "card"
-    elif ctx.well_test is not None and ctx.well_test.runtime:
+    elif "runtime" in ctx.model_fields_set:
+        runtime = ctx.runtime
+        runtime_source = "card"
+    elif ctx.well_test is not None and "runtime" in ctx.well_test.model_fields_set:
         runtime = ctx.well_test.runtime
         runtime_source = "well_test"
     else:
@@ -344,6 +347,8 @@ def calculate_theoretical_production(
         runtime_source = "assumed_24h"
 
     # Theoretical production (BPD) adjusted for runtime
+    if isinstance(runtime, bool) or not 0 <= runtime <= 24:
+        raise ValueError("Daily runtime must be in [0, 24] hours")
     runtime_fraction = runtime / 24.0
     theoretical_production = net_displacement * runtime_fraction
 

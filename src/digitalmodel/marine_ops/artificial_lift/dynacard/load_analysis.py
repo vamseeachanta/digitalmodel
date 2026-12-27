@@ -42,6 +42,7 @@ class LoadRatioCalculator(BaseCalculator[LoadRatioAnalysis]):
             LoadRatioAnalysis with peak and low load ratios
         """
         # Get actual load values
+        self.result = self._create_result()
         actual_peak, actual_min = self._get_actual_loads(surface_card)
 
         # Get normal (expected) load values
@@ -87,7 +88,8 @@ class LoadRatioCalculator(BaseCalculator[LoadRatioAnalysis]):
         if actual_peak is None or actual_min is None:
             card = surface_card if surface_card is not None else self.ctx.surface_card
 
-            if card is not None and len(card.load) > 0:
+            if card is not None:
+                card.validate_measurements()
                 if actual_peak is None:
                     actual_peak = max(card.load)
                 if actual_min is None:

@@ -283,12 +283,17 @@ def _kpi_section(results: AnalysisResults) -> list[str]:
     fluid_load = None
     if results.fluid_load is not None:
         fluid_load = results.fluid_load.fluid_load
+    buckling = results.buckling_detected
+    if results.rod_buckling is not None:
+        analysis = results.rod_buckling
+        verdicts = (analysis.sinusoidal_buckling_detected, analysis.helical_buckling_detected)
+        buckling = True if any(verdicts) else ("not established" if None in verdicts else False)
     load_span = results.peak_polished_rod_load - results.minimum_polished_rod_load
     rows = [
         _dl_row("Diagnostic", results.diagnostic_message),
         _dl_row("Pump fillage", _fmt(results.pump_fillage, 6)),
         _dl_row("Production", _fmt(results.inferred_production, 6), " bbl/day"),
-        _dl_row("Buckling detected", results.buckling_detected),
+        _dl_row("Buckling detected", buckling),
         _dl_row("PPRL", _fmt(results.peak_polished_rod_load, 3), " lb"),
         _dl_row("MPRL", _fmt(results.minimum_polished_rod_load, 3), " lb"),
         _dl_row("Load span", _fmt(load_span, 3), " lb"),

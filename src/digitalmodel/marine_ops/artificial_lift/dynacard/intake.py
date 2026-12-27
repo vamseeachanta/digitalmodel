@@ -189,6 +189,12 @@ def prepare_intake(records: list[dict], *, alias_key: bytes) -> IntakeBatch:
                     raise ValueError(
                         "Permissions and retention require explicit booleans"
                     )
+            units = {"position": "in", "load": "lbf", "time": "s"}
+            declared = record.get("units", {})
+            if not isinstance(declared, dict) or any(
+                units.get(key) != value for key, value in declared.items()
+            ):
+                raise ValueError("Intake requires inches, pounds-force and seconds")
             samples = _samples(record)
             card_id = alias("card", record["card_id"])
             # Exact geometry duplicates cannot add independent evidence, even
@@ -216,7 +222,7 @@ def prepare_intake(records: list[dict], *, alias_key: bytes) -> IntakeBatch:
                     "card_space": space,
                     **samples,
                     "relative_day": _number(record["relative_day"]),
-                    "units": {"position": "in", "load": "lbf", "time": "s"},
+                    "units": units,
                     "context": _context(record["context"]),
                     "label": {"mode": mode, "basis": basis, **evidence},
                     "rights": {
