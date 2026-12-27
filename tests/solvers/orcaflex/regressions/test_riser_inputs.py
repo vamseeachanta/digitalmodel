@@ -229,3 +229,84 @@ def test_global_anchor(catenary):
     catenary.line_items_catenary("Extreme", 0, catenary.riser_model.cfg, line)
     _, anchor = next(v for k, v in line.items() if k.startswith("Connection,"))
     assert anchor[1:3] == pytest.approx([0, 50 + 400 + 100])
+
+
+def rename(model, names):
+    for load, name in zip(model.cfg["EnvironmentLoad"]["Extreme"], names):
+        load["Wave"]["WaveTrains"][0]["Name"] = name
+
+
+def test_shared_vertical_name(builder, tmp_path):
+    # Review round 2, point 2: two loads named Wave1 would share one file.
+    builder.lines = lambda: {}
+    rename(builder.riser_model, ["Wave1", "Wave1"])
+    with pytest.raises(ValueError, match="overwrite"):
+        builder.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+def test_shared_catenary_name(catenary, tmp_path):
+    rename(catenary.riser_model, ["Wave1", "Wave1"])
+    with pytest.raises(ValueError, match="overwrite"):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+@pytest.mark.parametrize(
+    "heading, relative, azimuth",
+    # Anchor at heading + relative from the hang-off; lay runs back from it.
+    [(90, 0, 270), (90, 30, 300), (0, 0, 180), (np.int32(270), 0, 90), (300, 90, 210)],
+)
+def test_lay_azimuth(catenary, tmp_path, heading, relative, azimuth):
+    # Review round 2, point 3: Orcina line statics lays the line away from
+    # the bottom end, so the azimuth points from the anchor to the hang-off.
+    cfg = catenary.riser_model.cfg
+    cfg["simpleCatenaryDefinition"] = dict(cfg["simpleCatenaryDefinition"])
+    for load in cfg["EnvironmentLoad"]["Extreme"]:
+        load["Vessel"]["Orientation"] = [0, 0, heading]
+    shape = "LazyWaveCatenaryDefinition" if cfg["default"]["Analysis"]["SLWR"] else "simpleCatenaryDefinition"
+    cfg[shape]["lay_azimuth_to_vessel"] = relative
+    catenary.build_model(False)
+    for path in tmp_path.glob("case*.yml"):
+        line = yaml.safe_load(path.read_text())["Lines"][0]
+        assert line["LayAzimuth"] == pytest.approx(azimuth)
+        _, anchor = next(v for k, v in line.items() if k.startswith("Connection,"))
+        hang_off = np.array([0.0, 0.0]) + 50 * np.array(
+            [np.cos(np.radians(heading)), np.sin(np.radians(heading))]
+        )
+        towards = np.degrees(np.arctan2(*(hang_off - anchor[1:3])[::-1])) % 360
+        assert towards == pytest.approx(azimuth)
+
+
+@pytest.mark.parametrize("heading", [np.nan, None, True, np.timedelta64(90, "s")])
+def test_lay_azimuth_bad_heading(catenary, heading):
+    for load in catenary.riser_model.cfg["EnvironmentLoad"]["Extreme"]:
+        load["Vessel"]["Orientation"] = [0, 0, heading]
+    with pytest.raises((TypeError, ValueError)):
+        catenary.orcaflex_model(catenary.riser_model)
+
+
+def dean(model, period=10):
+    model.cfg["EnvironmentLoad"]["Extreme"][1]["Wave"]["WaveTrains"] = [
+        dict(WaveType="Dean Stream", Name="Dean", WaveHeight=4, WavePeriod=period,
+             WaveDirection=90)
+    ]
+
+
+def test_dean_stream_damping(catenary, tmp_path):
+    # Review round 2, point 7: a regular wave's damping period is WavePeriod.
+    dean(catenary.riser_model)
+    periods = []
+    catenary.WriteOrcaflexModel = lambda parts: periods.append(
+        parts[2]["RayleighDampingCoefficients"][0]["Period1"]
+    )
+    catenary.build_model(False)
+    assert periods == [8, 10]
+
+
+@pytest.mark.parametrize("period", [np.nan, 0, -10, None, "10", True])
+def test_dean_stream_bad_period(catenary, period):
+    dean(catenary.riser_model, period)
+    catenary.WriteOrcaflexModel = lambda parts: None
+    with pytest.raises((TypeError, ValueError)):
+        catenary.build_model(False)

@@ -170,7 +170,7 @@ def test_factor_precision(window):
 
 @pytest.mark.parametrize("height", [-2, True, np.nan, np.inf])
 def test_wave_height(height):
-    with pytest.raises(ValueError):
+    with pytest.raises((TypeError, ValueError)):
         utilities.OrcaflexUtilities().get_theoretical_hmax(
             dict(hs=height, tp=10, peakedness=8)
         )
@@ -199,3 +199,79 @@ def test_empty_error():
     progress.file_completed("bad.sim", str(TimeoutError()))
     assert (progress._completed, progress._failed) == (0, 1)
     assert progress._failed_files[0][1]
+
+
+@pytest.mark.parametrize(
+    "hs, tp",
+    [
+        (4, np.nan),
+        (4, 0),
+        (4, -8),
+        (np.nan, 8),
+        (4, None),
+        (4, True),
+        (4, "8"),
+        (4, np.timedelta64(8, "s")),
+        (4, 8 + 0j),
+    ],
+)
+@pytest.mark.parametrize("by_region", [False, True])
+def test_wave_period_required(window, hs, tp, by_region):
+    # Review round 2, point 6: a case needs Hs >= 0 and a finite Tp > 0.
+    _, loads, saved, run = window
+    loads["wave"].update(hs=[hs], tp=[tp])
+    loads["wave"]["peakedness"]["by_region"] = by_region
+    with pytest.raises((TypeError, ValueError)):
+        run()
+    assert not saved
+
+
+@pytest.mark.parametrize("tp", [np.int32(8), np.float32(8.0), 8])
+def test_numpy_period(window, tp):
+    _, loads, saved, run = window
+    loads["wave"].update(hs=[np.int32(4)], tp=[tp])
+    loads["wave"]["peakedness"]["by_region"] = False
+    run()
+    assert len(saved) == 1
+
+
+class Solver:
+    """Writes the loaded input's name into the simulation it saves."""
+
+    def __init__(self, **kwargs):
+        self.threadCount = kwargs.get("threadCount", 1)
+        self.state = "InStaticState"
+
+    def LoadData(self, path):
+        self.source = Path(path).parent.name
+
+    def CalculateStatics(self):
+        pass
+
+    def SaveSimulation(self, path):
+        Path(path).write_text(self.source)
+
+
+@pytest.mark.parametrize("runner", OPTIMIZED + [parallel.OrcaFlexParallelAnalysis])
+@pytest.mark.parametrize("folder", ["", None])
+def test_empty_output_dir(monkeypatch, tmp_path, runner, folder):
+    # Review round 2, point 4: an empty output_dir means the input's folder
+    # for the collision check and the worker alike.
+    module = {first.OrcaFlexOptimizedParallelAnalysis: first,
+              second.OrcaFlexOptimizedParallelAnalysis: second}.get(runner, parallel)
+    monkeypatch.setattr(module, "OrcFxAPI", SimpleNamespace(Model=Solver))
+    monkeypatch.setattr(module, "ORCAFLEX_AVAILABLE", True)
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    files = []
+    for name in "ab":
+        path = tmp_path / name / "storm.dat"
+        path.parent.mkdir()
+        path.write_text(name)
+        files.append(str(path))
+    runner(num_threads=1, use_processes=False).process_files_parallel(
+        files, dict(output_dir=folder)
+    )
+    assert [(tmp_path / n / "storm.sim").read_text() for n in "ab"] == ["a", "b"]
+    assert not list(work.glob("*.sim"))

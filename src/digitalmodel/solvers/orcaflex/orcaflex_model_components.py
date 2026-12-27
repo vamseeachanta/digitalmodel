@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common import validate
+from digitalmodel.common.batch_paths import check_outputs
 from digitalmodel.common.yaml_dump import no_alias_safe_dump
 from digitalmodel.solvers.orcaflex.vessel_reference_point import rotate_to_global
 
@@ -403,9 +405,10 @@ class OrcaflexModelComponents:
                     "DampingRatio": self.riser_model.cfg["FEASettings"]["Damping"][
                         self.fea_type
                     ]["DampingRatio"],
-                    "Period1": self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
-                        self.loading_index
-                    ]["Wave"]["WaveTrains"][0]["WaveTz"],
+                    # A regular (Dean stream) wave has one period, WavePeriod.
+                    "Period1": validate.positive("WavePeriod", self.riser_model.cfg[
+                        "EnvironmentLoad"][self.fea_type][self.loading_index]["Wave"][
+                        "WaveTrains"][0]["WavePeriod"]),
                     "ApplyToGeometricStiffness": self.riser_model.cfg["FEASettings"][
                         "Damping"
                     ][self.fea_type]["ApplyToGeometricStiffness"],
@@ -642,14 +645,7 @@ class OrcaflexModelComponents:
 
         if self.riser_model.riser_shape == "catenary":
             model.update({"IncludeSeabedFrictionInStatics": "Yes"})
-            model.update(
-                {
-                    "LayAzimuth": self.riser_model.cfg["LazyWaveCatenaryDefinition"][
-                        "lay_azimuth_to_vessel"
-                    ]
-                    + 180
-                }
-            )
+            model.update({"LayAzimuth": self.global_lay_azimuth()})
             model.update({"AsLaidTension": 0})
         if self.riser_model.riser_shape == "vertical":
             model.update({"StaticsStep2": "Full Statics"})
@@ -657,6 +653,20 @@ class OrcaflexModelComponents:
             model.update({"DrawShadedNodesAsSpheres": "Yes"})
 
         return model
+
+    def global_lay_azimuth(self):
+        """Global azimuth from the anchor towards the hang-off, in [0, 360) degrees.
+
+        Orcina line statics: the line is laid "leading away from the bottom
+        end", so the lay azimuth points from the anchor to the hang-off. The
+        anchor lies at heading + lay_azimuth_to_vessel from the hang-off.
+        """
+        cfg = self.riser_model.cfg
+        shape = "LazyWaveCatenaryDefinition" if cfg["default"]["Analysis"]["SLWR"] else "simpleCatenaryDefinition"
+        heading = cfg["EnvironmentLoad"][self.fea_type][self.loading_index]["Vessel"]["Orientation"][2]
+        towards_anchor = validate.finite("Vessel heading", heading) + validate.finite(
+            "lay_azimuth_to_vessel", cfg[shape]["lay_azimuth_to_vessel"])
+        return (towards_anchor + 180) % 360
 
     def customize_fj_types(self):
         self.fj_types = []
@@ -1275,6 +1285,15 @@ class OrcaflexModelComponents:
                 return
             raos = cfg["default"].get("analysis", {}).get("host", {}).get("raos", {})
             fragment = raos.get(FEAType, f"src/digitalmodel/tests/test_data/catenary_riser/VesselTypes_{FEAType}.yml")
+            # Each case is named by its first wave train; two loads that share
+            # a name would write one file, so every destination is checked first.
+            check_outputs([], (
+                cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"]
+                + f"_{kind}_FE_{load['Wave']['WaveTrains'][0]['Name']}"
+                + ("_FE" if kind == "SCR" else "") + ".yml"
+                for kind in ("SLWR", "SCR") if flags[kind]
+                for load in cfg["EnvironmentLoad"][FEAType]
+            ))
             for kind in ("SLWR", "SCR"):
                 if not flags[kind]:
                     continue
@@ -1300,6 +1319,14 @@ class OrcaflexModelComponents:
                     cfg, cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"], False
                 )
         if self.riser_model.riser_shape == "vertical":
+            loads = cfg["EnvironmentLoad"][FEAType]
+            if cfg["default"]["analysis"]["loading_type"][FEAType] and not (
+                    shear7_flag and len(loads) == 1):
+                check_outputs([], (
+                    cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"] + "_"
+                    + load["Wave"]["WaveTrains"][0]["Name"] + "_FE.yml"
+                    for load in loads
+                ))
             for LoadingIndex in range(0, len(cfg["EnvironmentLoad"][FEAType])):
                 if shear7_flag and len(cfg["EnvironmentLoad"][FEAType]) == 1:
                     cfg["Analysis"]["fe_filename"] = (

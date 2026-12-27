@@ -127,12 +127,16 @@ def test_summary_deviation(campaign):
         (3600, np.nan),
         (3600, False),
         (3600, -0.1),
+        (np.timedelta64(3600, "s"), 0.25),
+        ("3600", 0.25),
+        (3600, None),
+        (3600, 0.25 + 0j),
     ],
 )
 def test_exposure(campaign, seconds, probability):
     campaign.simulation_SimulationDuration[0] = seconds
     campaign.simulation_ProbabilityRatio[0] = probability
-    with pytest.raises(ValueError):
+    with pytest.raises((TypeError, ValueError)):
         campaign.prepare_histogram_bins_for_output()
 
 
@@ -191,3 +195,60 @@ def test_matching_build(monkeypatch, tmp_path, requested):
     monkeypatch.setattr(api.importlib, "import_module", lambda name: fake)
     assert api.configure(requested)["resolved_version"] == "11.6b"
     assert api.api() is fake
+
+
+@pytest.mark.parametrize("complete", [False, True])
+def test_paused_run_blocks_totals(campaign, monkeypatch, tmp_path, complete):
+    # Review round 2, point 1: SimulationStopped also covers a paused run.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "one.sim").touch()
+    campaign.loadSimulation = lambda name: SimpleNamespace(
+        state="SimulationStopped", simulationComplete=complete
+    )
+    campaign.post_process_histograms = lambda *args: [np.array([4])]
+    campaign.postProcessRange = lambda *args: []
+    campaign.cfg["Summary"] = []
+    if not complete:
+        with pytest.raises(RuntimeError, match="one.yml"):
+            campaign.postProcess()
+        return
+    campaign.postProcess()
+    campaign.generate_cummulative_histograms()
+    # 4 half-cycles in 3,600 s for a year of 8,766 h at probability 0.25.
+    assert campaign.all_histogram_file_dfs[1].stress.item() == 4 * 8766 * 0.25
+
+
+def time_history(run, version, samples, statistics):
+    sys.modules["OrcFxAPI"].DLLVersion = lambda: version
+    column = run.cfg.RangeGraph[0]
+    column.update(
+        Command="TimeHistory",
+        Variable="API STD 2RD Method 1",
+        AdditionalData=statistics,
+        Label=statistics,
+    )
+    model = {"L1": SimpleNamespace(TimeHistory=lambda *args, **kwargs: samples)}
+    return run.postProcessSummary(model, pd.DataFrame(), 0, "one", "L1", "one.sim", 0)
+
+
+@pytest.mark.parametrize(
+    "version, samples",
+    [
+        ("10.1b", [0.04, 0.36]),
+        ("10.1b", np.array([0.04, 0.36], dtype=np.float32)),
+        ("10.2a", [0.2, 0.6]),
+    ],
+)
+def test_method_one_history(campaign, version, samples):
+    # Review round 2, point 5: legacy samples are squares, so roots come first.
+    table = time_history(campaign, version, samples, ["StdDev", "Max", "Mean"])
+    # Unity checks [0.2, 0.6]: population deviation 0.2, peak 0.6, mean 0.4.
+    assert table.StdDev.iloc[0] == pytest.approx(0.2)
+    assert table.Max.iloc[0] == pytest.approx(0.6)
+    assert table.Mean.iloc[0] == pytest.approx(0.4)
+
+
+@pytest.mark.parametrize("bad", [np.nan, -0.04, np.inf])
+def test_method_one_bad_history(campaign, bad):
+    with pytest.raises(ValueError):
+        time_history(campaign, "10.1b", [0.04, bad], ["Max"])

@@ -1,28 +1,40 @@
-import math
 import re
-from numbers import Real
+
+import numpy as np
+
+from digitalmodel.common import validate
 
 
-def _exposure(value, maximum=None):
-    if (isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value)
-            or (value <= 0 if maximum is None else not 0 <= value <= maximum)):
-        raise ValueError(f"Invalid fatigue duration or probability: {value!r}")
-    return value
+def _legacy_method_one(api, variable):
+    """True when a Method 1 result is a squared unity check (builds before 10.2a)."""
+    if variable != "API STD 2RD Method 1":
+        return False
+    # Orcina release history, 10.2a, Code checks. Earlier builds returned squares.
+    from digitalmodel.solvers.orcaflex.orcaflex_api import _dll_version
+    version = re.fullmatch(r"(\d+)\.(\d+)[a-z]?", _dll_version(api) or "")
+    if not version:
+        raise ValueError("OrcaFlex version required for Method 1")
+    return tuple(map(int, version.groups())) < (10, 2)
+
+
+def _unity_checks(squares):
+    """Square roots of legacy Method 1 samples, which are finite and >= 0."""
+    return np.sqrt(validate.non_negative_values("Method 1 result", squares))
 
 
 def _range_values(api, variable, graph, statistic):
     values = getattr(graph, statistic)
-    if variable == "API STD 2RD Method 1":
-        # Orcina release history, 10.2a, Code checks. Earlier builds returned squares.
-        from digitalmodel.solvers.orcaflex.orcaflex_api import _dll_version
-        version = re.fullmatch(r"(\d+)\.(\d+)[a-z]?", _dll_version(api) or "")
-        if not version:
-            raise ValueError("OrcaFlex version required for Method 1")
-        if tuple(map(int, version.groups())) < (10, 2):
-            if statistic not in ("Min", "Max"):
-                raise ValueError("Legacy Method 1 supports only extrema")
-            return [math.sqrt(x) for x in values]
+    if _legacy_method_one(api, variable):
+        # A root of a squared mean or deviation is not the unity check's own.
+        if statistic not in ("Min", "Max"):
+            raise ValueError("Legacy Method 1 supports only extrema")
+        return _unity_checks(values)
     return values
+
+
+def _time_history_values(api, variable, samples):
+    # Each legacy sample is converted before any statistic is taken.
+    return _unity_checks(samples) if _legacy_method_one(api, variable) else samples
 
 
 class OrcaFlexAnalysis():
@@ -390,6 +402,11 @@ class OrcaFlexAnalysis():
                     "and is not usable for post-processing"
                 )
                 return None
+            # SimulationStopped also covers a paused run; its results stop
+            # short of the stated duration (Orcina Model.simulationComplete).
+            if RunStatus == 'SimulationStopped' and not getattr(model, 'simulationComplete', True):
+                logging.info(f"Simulation {SimulationFileName} is paused, not complete")
+                return None
 
             try:
                 from assetutilities.common.data import PandasChainedAssignent
@@ -571,7 +588,7 @@ class OrcaFlexAnalysis():
                     # For a spread across stations report the greatest deviation.
                     reduction = {'Max': np.max, 'Min': np.min, 'Mean': np.mean, 'StdDev': np.max}
                 else:
-                    values = output
+                    values = _time_history_values(OrcFxAPI, VariableName, output)
                     reduction = {'Max': np.max, 'Min': np.min, 'Mean': np.mean, 'StdDev': np.std}
                 output_value = reduction[AdditionalDataName](values)
                 if summary_group_item_cfg.__contains__('transform'):
@@ -696,11 +713,11 @@ class OrcaFlexAnalysis():
 
     def get_seastate_probability(self, file_index):
         seastate_probability = self.simulation_ProbabilityRatio[file_index]
-        return _exposure(seastate_probability, 1)
+        return validate.in_range("ProbabilityRatio", seastate_probability, 0, 1)
 
     def get_SimulationDuration(self, file_index):
         SimulationDuration = self.simulation_SimulationDuration[file_index]
-        return _exposure(SimulationDuration)
+        return validate.positive("SimulationDuration", SimulationDuration)
 
     def get_AddSummary_array(self, SummaryDF, file_index, AddSummaryColumnsArray):
         filename = self.simulation_filenames[file_index]
@@ -779,14 +796,14 @@ class OrcaFlexAnalysis():
                 entry = self.cfg['Files'][file_index]
                 label = self.simulation_Labels[file_index]['Label']
                 duration = entry['simulation_duration']
-                probability = _exposure(entry['probability'], 100) / 100
+                probability = validate.in_range("probability", entry['probability'], 0, 100) / 100
             else:
                 label = self.simulation_Labels[file_index]
                 duration = self.get_SimulationDuration(file_index)
                 probability = self.get_seastate_probability(file_index)
             self.file_label_array.append(label)
             self.probability_array.append(probability)
-            self.simulation_duration_array.append(_exposure(duration))
+            self.simulation_duration_array.append(validate.positive("simulation_duration", duration))
             histogram_file_df = pd.DataFrame(bins, columns=['bins'])
             for time_series_index in range(0, len(self.HistogramAllFiles[0])):
                 label = self.histogram_labels[time_series_index]

@@ -16,7 +16,6 @@ import copy
 import glob
 from loguru import logger
 import math
-from numbers import Real
 import os
 from pathlib import Path
 import pathlib
@@ -41,6 +40,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_utilities import (
 )
 
 from digitalmodel.solvers.orcaflex.core.exceptions import LicenseError
+from digitalmodel.common import validate
 from digitalmodel.solvers.orcaflex import run_state
 
 save_data = SaveData()
@@ -69,11 +69,6 @@ def mock_mode_requested() -> bool:
         os.environ.get(name, "").lower() in ("1", "true", "yes")
         for name in ("ORCAFLEX_FORCE_MOCK", "ORCAFLEX_SKIP_REAL")
     )
-
-
-def _check_height(height):
-    if isinstance(height, bool) or not isinstance(height, Real) or not math.isfinite(height) or height < 0:
-        raise ValueError("hs must be a finite non-negative height")
 
 
 class OrcaflexUtilities:
@@ -411,6 +406,9 @@ class OrcaflexUtilities:
         if wave["WaveType"] == "Airy":
             for hs_item in hs:
                 for tp_item in tp:
+                    # Both peakedness branches need a real wave: Hs >= 0, Tp > 0.
+                    validate.non_negative("hs", hs_item)
+                    validate.positive("tp", tp_item)
                     if input_set["loads"]["wave"]["peakedness"]["by_region"]:
                         cfg_peakedness = {
                             "region": wave["peakedness"]["region"],
@@ -542,7 +540,7 @@ class OrcaflexUtilities:
         return 2 if tp < 10 else 8
 
     def get_theoretical_wave_peak_enhancement_factor(self, cfg_peakedness):
-        _check_height(cfg_peakedness["hs"])
+        validate.non_negative("hs", cfg_peakedness["hs"])
         if cfg_peakedness["hs"] == 0:
             return 1
         tp_over_sqrt_hs = cfg_peakedness["tp"] / cfg_peakedness["hs"] ** 0.5
@@ -569,7 +567,7 @@ class OrcaflexUtilities:
         return round(tz, 2)
 
     def get_theoretical_hmax(self, cfg_hmax):
-        _check_height(cfg_hmax["hs"])
+        validate.non_negative("hs", cfg_hmax["hs"])
         tz = self.get_theoretical_tz(
             {"tp": cfg_hmax["tp"], "peakedness": cfg_hmax["peakedness"]}
         )

@@ -12,6 +12,15 @@ def check_outputs(inputs, outputs):
         occupied.add(path)
 
 
+def output_folder(file_path, config):
+    """Folder a worker writes into: ``output_dir``, or the input's own folder.
+
+    An empty or missing ``output_dir`` means the input's folder, so the
+    collision check and the workers resolve the same destination.
+    """
+    return Path(config.get("output_dir") or Path(file_path).parent)
+
+
 def check_analysis(files, config):
     for flag in ("static", "dynamic", "save_sim", "save_dat"):
         if flag in config and not isinstance(config[flag], bool):
@@ -21,7 +30,7 @@ def check_analysis(files, config):
 
     outputs = []
     for path in map(Path, files):
-        folder = Path(config.get("output_dir") or path.parent)
+        folder = output_folder(path, config)
         if config.get("save_sim", True):
             outputs.append(folder / f"{path.stem}.sim")
         if config.get("save_dat", False):

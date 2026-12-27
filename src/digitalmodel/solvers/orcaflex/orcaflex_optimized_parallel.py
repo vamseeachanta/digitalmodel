@@ -20,7 +20,7 @@ import math
 
 from digitalmodel.common import validate
 
-from digitalmodel.common.batch_paths import check_analysis
+from digitalmodel.common.batch_paths import check_analysis, output_folder
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
 # Import performance optimization modules
@@ -176,7 +176,7 @@ class OrcaFlexOptimizedParallelAnalysis:
                 
                 # Get output file names
                 input_path = Path(file_path)
-                output_dir = Path(config.get('output_dir', input_path.parent))
+                output_dir = output_folder(file_path, config)
                 output_dir.mkdir(parents=True, exist_ok=True)
                 
                 base_name = input_path.stem

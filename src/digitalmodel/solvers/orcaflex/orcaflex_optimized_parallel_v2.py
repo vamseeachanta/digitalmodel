@@ -21,7 +21,7 @@ import gc
 import math
 
 from digitalmodel.common import validate
-from digitalmodel.common.batch_paths import check_analysis
+from digitalmodel.common.batch_paths import check_analysis, output_folder
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
 # #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
@@ -114,7 +114,7 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
             input_path = Path(file_path)
             if not input_path.is_file():
                 raise FileNotFoundError(f'Input file not found: {file_path}')
-            output_dir = Path(config.get('output_dir', input_path.parent))
+            output_dir = output_folder(file_path, config)
             # Reuse the repository artifact contract: separate directory,
             # .mock filename infix and an in-band marker (core/mock_artifacts.py).
             for enabled, name in (
@@ -157,7 +157,7 @@ def process_single_file_worker(file_info: Dict[str, Any]) -> Dict[str, Any]:
 
             # Get output file names
             input_path = Path(file_path)
-            output_dir = Path(config.get('output_dir', input_path.parent))
+            output_dir = output_folder(file_path, config)
             output_dir.mkdir(parents=True, exist_ok=True)
 
             base_name = input_path.stem
