@@ -237,7 +237,8 @@ def test_collapse_grid_cannot_run_backwards():
 def test_collapse_in_pascal_int32():
     import numpy as np
 
-    # BS 7910:2013 cl. 7.3.2, (1000 + 1200) / (2 * 1000) = 1.1.
+    # (1000 + 1200) / (2 * 1000) = 1.1. Clause BS 7910:2013 7.3.2 is assumed,
+    # not checked against the licensed edition.
     fad = _make_fad(np.int32(1_000_000_000), np.int32(1_200_000_000), 200e9)
     assert fad.get_plastic_collapse_load_ratio_limit() == pytest.approx(1.1)
     table = fad.get_BS7910_2013_FAD()["option_1"]

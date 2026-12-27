@@ -70,7 +70,8 @@ class FAD():
         return smys, smus
 
     def get_plastic_collapse_load_ratio_limit(self):
-        # BS 7910:2013, Clause 7.3.2
+        # BS 7910:2013, Clause 7.3.2 (assumed: not checked against the
+        # licensed edition).
         from digitalmodel.asset_integrity.assessment.crack_fad import lr_max
 
         return lr_max(*self._strengths())
