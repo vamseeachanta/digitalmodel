@@ -433,6 +433,55 @@
       }
      }
     }
+   },
+   "if": {
+    "properties": {
+     "citation_id": {
+      "const": "ogbeifun-et-al-2021"
+     }
+    }
+   },
+   "then": {
+    "description": "Ogbeifun et al. (2021), section 3.1 and Table 4. Keep assumed pipe properties out of the cited inputs.",
+    "required": [
+     "contents_density_kg_m3",
+     "buoyancy_material_density_kg_m3",
+     "lazy_wave"
+    ],
+    "properties": {
+     "pipe": {
+      "required": [
+       "wall_thickness_m",
+       "grade_printed"
+      ],
+      "properties": {
+       "nominal_size_in": {
+        "const": 12
+       },
+       "wall_thickness_m": {
+        "const": 0.0275
+       },
+       "grade_printed": {
+        "const": "X70"
+       },
+       "od_m": {
+        "type": "null"
+       },
+       "id_m": {
+        "type": "null"
+       },
+       "smys_mpa": {
+        "type": "null"
+       }
+      }
+     },
+     "contents_density_kg_m3": {
+      "const": 600
+     },
+     "buoyancy_material_density_kg_m3": {
+      "const": 500
+     }
+    }
    }
   },
   "citation": {
