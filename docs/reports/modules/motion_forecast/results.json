@@ -134,6 +134,31 @@
     },
     "zero_bins_refusal": "n_bins must be a positive integer, got 0"
   },
+  "measured": {
+    "bool_window_refusal": "window seconds must be a finite number > 0, got True",
+    "csv": {
+      "heave_now_m": 0.75,
+      "now_s": 10.5,
+      "roll_now_deg": 1.5,
+      "rows": 2
+    },
+    "infinite_time_refusal": "MeasuredMotion.t must be finite (absolute seconds)",
+    "nan_noise_refusal": "noise_std must be finite and >= 0, got nan",
+    "nan_window_refusal": "window seconds must be a finite number > 0, got nan",
+    "negative_noise_refusal": "noise_std must be finite and >= 0, got -0.1",
+    "window": {
+      "dt_s": 1.0,
+      "first_t_s": 140.0,
+      "heave_now_m": 1.6,
+      "n_samples": 21,
+      "now_s": 160.0,
+      "seconds": 20.0,
+      "t_range_s": [
+        100.0,
+        160.0
+      ]
+    }
+  },
   "omega_rad_s": 0.6283185307179586,
   "pitch_at_t0_deg": 0.6779097508549571,
   "rao_heave": {
