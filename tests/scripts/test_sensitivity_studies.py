@@ -35,6 +35,25 @@ def test_explorer_payback_sentinels(monkeypatch, pre_tax, label):
     json.dumps(study, allow_nan=False)
 
 
+def test_explorer_oil_budget(monkeypatch):
+    from scripts.capabilities import build_field_economics_explorer as explorer
+    from digitalmodel.field_development import economics as ec
+
+    monkeypatch.setattr(ec, "_resolve_fiscal_calculator", lambda inp: None)
+    monkeypatch.setattr(ec, "_resolve_financial_adapter", lambda: ec._numpy_financial_metrics)
+    study = explorer.build_study()
+    # Hand DCF in million USD. The 60 MMbbl budget permits 36.5 then 23.5,
+    # with abandonment in year 30 and the original 30/50/20 capital split.
+    for capital, points in study["series"].items():
+        capex = float(capital)
+        for point in points:
+            margin = point["p"] - 25
+            expected = (-0.30 * capex + (36.5 * margin - 0.50 * capex) / 1.1
+                        + (23.5 * margin - 0.20 * capex) / 1.1**2 - 500 / 1.1**30)
+            assert point["npv"] == round(expected)
+        assert study["breakeven"][capital] is None
+
+
 def test_pilot_exits_unsuccessfully_on_case_failure(monkeypatch, tmp_path, capsys):
     from examples.parametrics import run_pilots
 

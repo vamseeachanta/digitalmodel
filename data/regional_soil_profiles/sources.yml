@@ -9,7 +9,7 @@ sources:
     title: 'Gundersen et al., "Characterization and engineering properties of the NGTS Onsøy soft clay site", AIMS Geosciences 5(3), 665-703'
     edition_or_date: "2019"
     url: https://aimspress.com/aimspress-data/aimsgeo/2019/3/PDF/geosci-05-03-665.pdf
-    locators: {P02: Sec 4.2, P05: "Sec 3 (stratigraphy text, Fig. 8)", P11: Eq 9a, P12: Eq 9b, P16: Sec 5.4, P17: "Sec 5.4, triaxial compression strength text", P19: Table 2, P20: Table 2}
+    locators: {P02: Sec 4.2, P05: "Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4", P11: Eq 9a, P12: Eq 9b, P16: Sec 5.4, P17: "Sec 5.4, triaxial compression strength text", P19: Table 2, P20: Table 2}
     retrieved: "2026-10-12"
     licence: CC BY 4.0
   S02:

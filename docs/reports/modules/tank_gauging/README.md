@@ -3,8 +3,8 @@
 The [module report](index.html) reviews `src/digitalmodel/naval_architecture/tank_gauging`,
 works one synthetic box tank by hand from sounding to volume, mass and
 free-surface GM loss, sweeps tank breadth and lists the refused inputs. It
-records no result-changing defect and one open finding (numeric strings
-accepted). It computes geometry and mass only, not a stability verdict.
+separates the level reference from the offset gauge at 0.5° trim and 1° list.
+Numeric strings remain an open finding. It computes geometry and mass only, not a stability verdict.
 
 Rebuild from the repository root:
 
