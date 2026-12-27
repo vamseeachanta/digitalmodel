@@ -9,6 +9,8 @@ from digitalmodel.common.limits import within_limit
 
 
 def _positive(value: Any, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive finite number")
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:

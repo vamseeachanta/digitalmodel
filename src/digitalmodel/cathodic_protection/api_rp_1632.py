@@ -89,7 +89,10 @@ def anode_resistance_vertical_rod(rho: float, L: float, d: float) -> float:
         Anode-to-electrolyte resistance [ohm].
     """
     _v.positive("rho", rho)
-    return (rho / (2.0 * math.pi * L)) * (math.log(8.0 * L / d) - 1.0)
+    L = _v.positive("L", L)
+    d = _v.positive("d", d)
+    resistance = (rho / (2.0 * math.pi * L)) * (math.log(8.0 * L / d) - 1.0)
+    return _v.positive("rod resistance for L and d", resistance)
 
 
 def current_demand(surface_area_m2: float, current_density_mA_m2: float) -> float:
@@ -236,8 +239,7 @@ def check_protection_potential(
         PROTECTION_POTENTIAL_CSE, "CSE", reference_electrode,
         zinc_potential_she_V=zinc_potential_she_V,
     )
-    if not math.isfinite(measured_potential_V_CSE):
-        raise ValueError("measured potential must be finite volts")
+    _v.finite("measured potential", measured_potential_V_CSE)
     is_protected = within_limit(measured_potential_V_CSE, criterion)
     return {
         "pass": is_protected,

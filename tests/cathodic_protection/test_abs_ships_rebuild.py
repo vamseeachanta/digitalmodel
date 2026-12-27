@@ -163,10 +163,12 @@ def test_abs_rebuild_hand_derived_demand_mass_and_count() -> None:
             "owner decision 2026-10-01: dynamic bare-steel current density is an "
             "explicit required project input where the guide leaves a choice"
         ),
+        "Long-flush section uses residual alloy volume divided by length plus core area. "
+        "This mass balance differs from the printed expression in ABS 2/7.5.2(b).",
     ]
     assert result["status"]["result"] == "PASS"
     assert result["status"]["governing_case"] == "final_current_output"
-    assert result["anode_requirements"]["recommended_anode_count"] == 364
+    assert result["anode_requirements"]["recommended_anode_count"] == 380
     assert any("Table 3" in item for item in result["limitations"])
     joined = " | ".join(result["citations"])
     for locator in (
@@ -202,9 +204,8 @@ def test_abs_rebuild_depleted_long_flush_geometry_and_output() -> None:
     assert geom["net_mass_kg"] == pytest.approx(5.075)
     # Sec. 2/7.5.2: Lf=.65*(1-.1*.825)=.596375 m.
     assert geom["length_m"] == pytest.approx(0.596375)
-    # ABS 2/7.5.2: Xf=pi*Wf/(Lf*rho_a)+Xcore, rf=sqrt(2Xf/pi).
-    # The de-identified value is the project-derived core-area interpretation.
-    x_final = math.pi * 5.075 / (0.596375 * 2750.0) + 0.01625
+    # Alloy volume plus core volume, divided by depleted length.
+    x_final = 5.075 / (0.596375 * 2750.0) + 0.01625
     radius = math.sqrt(2.0 * x_final / math.pi)
     # Sec. 2/6.2 is selected as the relevant flush formula using W=2r.
     resistance = 0.325 / (0.596375 + 2.0 * radius)

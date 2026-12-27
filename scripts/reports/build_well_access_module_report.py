@@ -220,13 +220,16 @@ def calculate(scratch):
     shipped = load_demand_scenario()
     scenario = {case: [asdict(r) for r in scenario_rig_days(shipped, case)] for case in ("low", "central", "high")}
 
+    import yaml
+
     from digitalmodel.well_access import WedCalibration, load_wed_calibration
 
     wed = load_wed_calibration()
     wed_bands = {name: wed.access_multiplier_from_supply_ratio(name)
                  for name in ("band_500_3000", "band_5000_10000", "band_gt_10000")}
     shallow = wed.band("band_500_3000")
-    nan_raw = {"bands": {"band_500_3000": {"utilization_ratio_gom_resident": {"central": float("nan")}}}}
+    nan_raw = yaml.safe_load(Path(wed.source_path).read_text(encoding="utf-8"))
+    nan_raw["bands"]["band_500_3000"]["utilization_ratio_gom_resident"]["central"] = float("nan")
     wed_data = {
         "gom_resident_days_per_year": wed.heavy_pool_available_days_per_year(),
         "global_days_per_year": wed.heavy_pool_available_days_per_year("global"),
@@ -246,8 +249,6 @@ def calculate(scratch):
 
     import copy
     import tempfile
-
-    import yaml
 
     from digitalmodel.well_access.router import router
 

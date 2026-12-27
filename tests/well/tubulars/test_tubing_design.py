@@ -25,7 +25,6 @@ from digitalmodel.well.tubulars.casing_design import (
     PPG_TO_PSI_PER_FT,
     api_round_force_lbf,
     api_round_pressure_psi,
-    buoyancy_factor,
     shut_in_tubing_pressure,
 )
 from digitalmodel.well.tubulars.tubing_design import (
@@ -147,20 +146,20 @@ class TestProfileBuilders:
 # Packer piston force
 # ---------------------------------------------------------------------------
 class TestPistonForce:
-    def test_lubinski_piston_formula(self, n80_278_65):
-        # F = (Ap - Ai) * P_tbg - (Ap - Ao) * P_ann
+    def test_free_seal_piston_formula(self, n80_278_65):
+        # F = (Ap - Ao) * P_ann - (Ap - Ai) * P_tbg
         bore = 3.25
         ap = math.pi / 4.0 * bore ** 2
         ai = math.pi / 4.0 * 2.441 ** 2
         ao = math.pi / 4.0 * 2.875 ** 2
-        expected = (ap - ai) * 5_000.0 - (ap - ao) * 1_000.0
+        expected = (ap - ao) * 1_000.0 - (ap - ai) * 5_000.0
         got = shut_in_piston_force_lbf(bore, n80_278_65, 5_000.0, 1_000.0)
         assert got == pytest.approx(expected)
 
     def test_bore_equal_to_od_reduces_to_dp_on_wall_area(self, n80_278_65):
-        # Ap = Ao -> F = (Ao - Ai) * P_tbg (the metal-area dP term).
+        # Ap = Ao -> F = -(Ao - Ai) * P_tbg (the metal-area dP term).
         got = shut_in_piston_force_lbf(2.875, n80_278_65, 4_000.0, 3_744.0)
-        assert got == pytest.approx(n80_278_65.metal_area_in2 * 4_000.0)
+        assert got == pytest.approx(-n80_278_65.metal_area_in2 * 4_000.0)
 
     def test_zero_pressures_zero_force(self, n80_278_65):
         assert shut_in_piston_force_lbf(3.25, n80_278_65, 0.0, 0.0) == 0.0
@@ -202,8 +201,8 @@ class TestCheckProductionTubing:
         # at surface, where the backup is zero.
         assert res.governing_depth_ft == 0.0
         assert res.max_load == pytest.approx(sitp)
-        # SITP < 5,000 psi -> relaxed burst DF minimum (operator practice).
-        assert res.required_design_factor == 1.1
+        # SITP does not establish a casing pressure exception.
+        assert res.required_design_factor == 1.25
 
     def test_collapse_evacuated_governs_at_packer(self, n80_278_65,
                                                   moderate_well):
@@ -212,7 +211,7 @@ class TestCheckProductionTubing:
         assert res.governing_depth_ft == moderate_well.td_ft
         assert res.max_load == pytest.approx(
             PPG_TO_PSI_PER_FT * 9.0 * 8_000.0)
-        assert res.rating == 11_170.0
+        assert res.rating == pytest.approx(n80_278_65.collapse_psi)
 
     def test_surface_casing_pressure_reduces_collapse_margin(
             self, n80_278_65, moderate_well):
@@ -226,17 +225,17 @@ class TestCheckProductionTubing:
         assert loaded["collapse"].max_load == pytest.approx(
             1_500.0 + PPG_TO_PSI_PER_FT * 9.0 * 8_000.0)
 
-    def test_tension_includes_buoyed_weight_plus_piston(self, n80_278_65,
+    def test_tension_includes_air_weight_plus_piston(self, n80_278_65,
                                                         moderate_well):
         results = check_production_tubing(n80_278_65, 6.5, moderate_well)
         res = results["tension"]
         assert res.rating == 145_000.0
         assert res.governing_depth_ft == 0.0
-        buoyed = 6.5 * 8_000.0 * buoyancy_factor(9.0)
-        # Default bore = tubing OD -> piston = (Ao - Ai) * P_tbg at packer;
+        air_weight = 6.5 * 8_000.0
+        # Default bore = tubing OD -> piston = -(Ao - Ai) * P_tbg at packer;
         # shut-in tubing pressure at the packer equals reservoir pressure.
-        piston = n80_278_65.metal_area_in2 * 4_000.0
-        assert res.max_load == pytest.approx(buoyed + piston)
+        piston = -n80_278_65.metal_area_in2 * 4_000.0
+        assert res.max_load == pytest.approx(air_weight + piston)
         assert res.passes
 
     def test_explicit_packer_bore_changes_tension_load(self, n80_278_65,
@@ -249,9 +248,7 @@ class TestCheckProductionTubing:
         assert (wide["tension"].max_load
                 != pytest.approx(base["tension"].max_load))
 
-    def test_negative_piston_force_not_credited(self, n80_278_65):
-        # Depleted reservoir + heavy annulus + big bore -> negative piston
-        # force; the tension check must not take credit for the relief.
+    def test_heavy_annulus_increases_hook_load(self, n80_278_65):
         well = TubingWell(td_ft=8_000.0, packer_fluid_ppg=15.0,
                           reservoir_pressure_psi=1_500.0,
                           surface_casing_pressure_psi=2_000.0,
@@ -259,10 +256,10 @@ class TestCheckProductionTubing:
         sitp = shut_in_tubing_pressure(1_500.0, 8_000.0)
         p_tbg = sitp + 0.1 * 8_000.0
         p_ann = 2_000.0 + PPG_TO_PSI_PER_FT * 15.0 * 8_000.0
-        assert shut_in_piston_force_lbf(4.0, n80_278_65, p_tbg, p_ann) < 0.0
+        piston = shut_in_piston_force_lbf(4.0, n80_278_65, p_tbg, p_ann)
+        assert piston > 0.0
         res = check_production_tubing(n80_278_65, 6.5, well)["tension"]
-        buoyed = 6.5 * 8_000.0 * buoyancy_factor(15.0)
-        assert res.max_load == pytest.approx(buoyed)
+        assert res.max_load == pytest.approx(6.5 * 8_000.0 + piston)
 
     def test_undersized_string_fails_burst(self):
         weak = build_tubing("J55", od_in=2.375, weight_ppf=4.7)
@@ -281,3 +278,37 @@ class TestCheckProductionTubing:
                                           factors=strict)
         assert results["collapse"].required_design_factor == 5.0
         assert not results["collapse"].passes
+
+
+def test_free_seal_hook_load(n80_278_65):
+    # Southwestern Petroleum Short Course (1975), paper 008, p. 46.
+    result = check_production_tubing(n80_278_65, 6.5, TubingWell(15000, 9, 4000, 0, 4))
+    force = math.pi / 4 * ((16 - 2.875**2) * 7020 - (16 - 2.441**2) * 4000)
+    assert result["tension"].max_load == pytest.approx(97500 + force)
+    assert not result["tension"].passes
+
+
+@pytest.mark.parametrize("mode,od,weight,well,df", [
+    ("collapse", 3.5, 12.95, TubingWell(12000, 7, 1400, 5000), 4863 / 5000),
+    ("burst", 4.5, 12.75, TubingWell(6000, 9, 5500, 5000), 5800 / 4900),
+])
+def test_j55_combined_load_and_burst_limit(mode, od, weight, well, df):
+    # API TR 5C3 equivalent yield 25,419 psi at 37,693 psi tension.
+    result = check_production_tubing(build_tubing("J55", od_in=od, weight_ppf=weight), weight, well)[mode]
+    assert result.min_design_factor == pytest.approx(df, abs=0.0002)
+    assert not result.passes
+
+
+@pytest.mark.parametrize("weight,factors", [
+    (0, DesignFactors()), (6.5, DesignFactors(burst=0)),
+    (6.5, DesignFactors(collapse=math.inf)), (6.5, DesignFactors(tension=True)),
+])
+def test_invalid_weight_or_factor(n80_278_65, weight, factors):
+    with pytest.raises((TypeError, ValueError)):
+        check_production_tubing(n80_278_65, weight, TubingWell(12000, 9, 12000), factors)
+
+
+@pytest.mark.parametrize("bore,inside,outside", [(True, 9000, 0), (3.25, False, 1000), (4, 0, True)])
+def test_invalid_piston_inputs(n80_278_65, bore, inside, outside):
+    with pytest.raises(TypeError):
+        shut_in_piston_force_lbf(bore, n80_278_65, inside, outside)

@@ -151,5 +151,81 @@ def test_long_flush_resistances(cfg: dict) -> None:
     # follow test_abs_rebuild_depleted_long_flush_geometry_and_output in
     # test_abs_ships_rebuild.py (depleted length plus twice the final radius).
     assert result["anode_performance"]["resistance_ohm"] == pytest.approx(
-        {"initial": 0.325 / (0.65 + 0.125), "final": 0.38076535924753835}
+        {"initial": 0.325 / (0.65 + 0.125), "final": 0.39715442265019724}
     )
+
+
+@pytest.fixture
+def hull(short_flush):
+    inputs = short_flush["inputs"]
+    inputs["structure"].update(steel_total_area=1000, steel_coated_area=1000,
+                               coating_initial_breakdown_factor=2,
+                               coating_breakdown_factor_max=6)
+    inputs["design_current"].update(dynamic_bare_steel_mA_m2=250, static_bare_steel_mA_m2=250)
+    inputs["anode"].pop("protection_potential")
+    inputs["anode"]["anode_Utilisation_factor"] = 0.85
+    inputs["anode"]["physical_properties"]["net_weight"] = 10
+    inputs["layout"].update(actual_max_spacing_m=5, selected_locations=21, anodes_per_location=1)
+    return short_flush
+
+
+def test_partial_coating(hull):
+    structure = hull["inputs"]["structure"]
+    structure["steel_coated_area"] = 800
+    structure.pop("area_coverage")
+    result = run_cathodic_protection(hull)["results"]
+    assert result["anode_requirements"]["mean_current_A"] == pytest.approx((800 * .04 + 200) * .25)
+    assert result["anode_requirements"]["mass_count"] == 120
+    assert result["status"]["result"] == "FAIL"
+    structure["area_coverage"] = 100
+    with pytest.raises(ValueError):
+        run_cathodic_protection(hull)
+
+
+def test_depleted_volume(hull):
+    inputs = hull["inputs"]
+    inputs["layout"]["selected_locations"] = 25
+    inputs["anode"]["geometry"] = dict(type="long_flush", length_m=.65, width_m=.10)
+    inputs["anode"]["physical_properties"].update(height=.06, core_cross_section_m2=.0004)
+    result = run_cathodic_protection(hull)["results"]
+    # Remaining alloy volume = 1.5 / 2750 m3, plus the core volume.
+    assert result["anode_performance"]["current_output_A"]["final_total"] == pytest.approx(14.559, abs=.001)
+    assert result["anode_requirements"]["final_output_count"] == 26
+    assert result["status"]["result"] == "FAIL"
+
+
+def test_anaerobic_token(hull):
+    inputs = hull["inputs"]
+    inputs["design_data"].update(design_life=2, biofouling={"type": "Anaerobic "})
+    inputs["layout"]["selected_locations"] = 12
+    result = run_cathodic_protection(hull)["results"]
+    # ABS Ships 2017, section 2 table 1 and A1 potential.
+    assert result["anode_performance"]["current_output_A"]["final_total"] == pytest.approx(12 * .19 / .20475)
+    assert result["anode_requirements"]["final_output_count"] == 17
+    assert result["status"]["result"] == "FAIL"
+    inputs["design_data"]["biofouling"]["type"] = "unknown"
+    with pytest.raises(ValueError):
+        run_cathodic_protection(hull)
+
+
+@pytest.mark.parametrize("group,key,value", [
+    ("anode", "anode_Utilisation_factor", 1.0),
+    ("design_data", "seawater_max_temperature", float("nan")),
+    ("layout", "actual_max_spacing_m", True),
+])
+def test_hull_input_limits(hull, group, key, value):
+    hull["inputs"][group][key] = value
+    with pytest.raises(ValueError):
+        run_cathodic_protection(hull)
+
+
+@pytest.mark.parametrize("checks", [
+    {},
+    dict(mass="False", initial_current_output=True, mean_current_output=True,
+         final_current_output=True, layout=True),
+])
+def test_incomplete_verification(hull, monkeypatch, checks):
+    from digitalmodel.cathodic_protection import abs_ships
+
+    monkeypatch.setattr(abs_ships, "_checks", lambda *_: checks)
+    assert run_cathodic_protection(hull)["results"]["status"]["result"] == "FAIL"

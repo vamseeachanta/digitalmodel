@@ -135,6 +135,8 @@ def resolve_access_multiplier(
     ``multiplier_table`` is keyed by AccessClass value -> {intervention_type: m}.
     Returns the dict plus a basis string flagging assumption status for FrPS.
     """
+    for architecture in multiplier_table:
+        AccessClass(architecture)
     key = access_class.value
     table = multiplier_table.get(key, {})
     if access_class is AccessClass.DRY_TREE_FRPS:

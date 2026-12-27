@@ -83,6 +83,8 @@ class WellProgram:
             raise ValueError(f"n_wells must be a whole number of wells, got {self.n_wells!r}")
         if self.n_wells <= 0:
             raise ValueError(f"n_wells must be > 0, got {self.n_wells!r}")
+        if isinstance(self.field_life_years, bool) or not isinstance(self.field_life_years, Integral):
+            raise ValueError("field_life_years must be a whole number of years")
         if self.field_life_years <= 0:
             raise ValueError(
                 f"field_life_years must be > 0, got {self.field_life_years!r}"

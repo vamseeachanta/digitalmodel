@@ -1,47 +1,47 @@
 {
   "arrangements": {
     "rechecked": {
-      "anode_count": 50,
+      "anode_count": 54,
       "checks": [
         {
-          "margin_percent": 329.99327299412926,
+          "margin_percent": 364.3927348336596,
           "passes": true,
-          "provided": 2430.0,
+          "provided": 2624.4,
           "quantity": "Mean-current lifetime mass",
           "required": 565.1251199999999,
           "unit": "kg"
         },
         {
-          "margin_percent": 46.28732849071837,
+          "margin_percent": 57.990314769975825,
           "passes": true,
-          "provided": 69.60000000000001,
+          "provided": 75.168,
           "quantity": "Initial current output",
           "required": 47.57759999999999,
           "unit": "A"
         },
         {
-          "margin_percent": 129.39914577677064,
+          "margin_percent": 134.699316216948,
           "passes": true,
-          "provided": 62.89574019249186,
+          "provided": 64.34891972309792,
           "quantity": "Mean current output",
           "required": 27.417599999999997,
           "unit": "A"
         },
         {
-          "margin_percent": 1.293129304028584,
+          "margin_percent": 3.6334643035874192,
           "passes": true,
-          "provided": 62.89574019249186,
+          "provided": 64.34891972309792,
           "quantity": "Final current output",
           "required": 62.0928,
           "unit": "A"
         }
       ],
       "count_by_check": {
-        "final_current_output": 50,
+        "final_current_output": 53,
         "initial_current_output": 35,
-        "layout_distribution": 25,
+        "layout_distribution": 27,
         "mass": 12,
-        "mean_current_output": 22
+        "mean_current_output": 24
       },
       "governing_case": "final_current_output",
       "layout": {
@@ -57,9 +57,9 @@
         },
         "citation": "ABS GN Ships 2017 Section 3/5.2",
         "minimum_anodes_per_location": 1,
-        "minimum_layout_count": 25,
-        "selected_anode_count": 50,
-        "selected_locations": 25,
+        "minimum_layout_count": 27,
+        "selected_anode_count": 54,
+        "selected_locations": 27,
         "spacing_limit_m": 8.0,
         "special_geometry_checks": {
           "stern_propeller_openings": "NOT_EVALUATED: applicability and geometry not supplied"
@@ -68,7 +68,7 @@
       },
       "layout_input_class": "ASSUMED",
       "net_mass_per_anode_kg": 48.6,
-      "recommended_anode_count": 50,
+      "recommended_anode_count": 53,
       "status": "PASS"
     },
     "stated": {
@@ -91,28 +91,28 @@
           "unit": "A"
         },
         {
-          "margin_percent": 120.22317994569983,
+          "margin_percent": 108.62161441506485,
           "passes": true,
-          "provided": 60.379910584792185,
+          "provided": 57.19903975386482,
           "quantity": "Mean current output",
           "required": 27.417599999999997,
           "unit": "A"
         },
         {
-          "margin_percent": -2.7585958681325518,
+          "margin_percent": -7.881365063477864,
           "passes": false,
-          "provided": 60.379910584792185,
+          "provided": 57.19903975386482,
           "quantity": "Final current output",
           "required": 62.0928,
           "unit": "A"
         }
       ],
       "count_by_check": {
-        "final_current_output": 50,
+        "final_current_output": 53,
         "initial_current_output": 35,
         "layout_distribution": 24,
         "mass": 12,
-        "mean_current_output": 22
+        "mean_current_output": 24
       },
       "governing_case": "final_current_output",
       "layout": {
@@ -139,7 +139,7 @@
       },
       "layout_input_class": "ASSUMED",
       "net_mass_per_anode_kg": 48.6,
-      "recommended_anode_count": 50,
+      "recommended_anode_count": 53,
       "status": "FAIL"
     }
   },
@@ -433,10 +433,10 @@
   },
   "recommendations": {
     "basis": "Retain the declared anodes per location; resolve failed layout checks and confirm placement before acceptance.",
-    "design_additional_anodes": 2,
-    "design_additional_mass_kg": 97.2
+    "design_additional_anodes": 6,
+    "design_additional_mass_kg": 291.6
   },
-  "report_sha256": "382f3bdab69dc8b2aa818d7f8a0c591f10778cf6cc54988ea4a90dbabd72b3a2",
+  "report_sha256": "8d573fa513fc49e00e69c4fe3c88bf1351a05358c502fb32df8c123352db27b5",
   "reporting_standard_revision": null,
   "route_lookup_basis": {
     "basis": "Assumed, based on previous experience: electrochemical capacity and potential applicability are unqualified. Existing ABS lookup values are used without opening a standards document or private material.",

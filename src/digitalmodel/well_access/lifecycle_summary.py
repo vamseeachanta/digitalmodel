@@ -130,6 +130,11 @@ def compare_architectures(
     An empty shared list requests uptime and backlog only. The mobilisation
     delta is None without pool coverage for all intervention classes.
     """
+    if dry_tree_class not in (AccessClass.DRY_TREE_TLP, AccessClass.DRY_TREE_SPAR,
+                              AccessClass.DRY_TREE_FRPS):
+        raise ValueError("dry_tree_class requires a dry-tree architecture")
+    if subsea_class != AccessClass.SUBSEA_HUB_SPOKE:
+        raise ValueError("subsea_class requires a subsea architecture")
     if isinstance(resources_cfg, dict):
         if set(resources_cfg) != {"dry_tree", "subsea"}:
             raise ValueError("resources_cfg requires exactly dry_tree and subsea")

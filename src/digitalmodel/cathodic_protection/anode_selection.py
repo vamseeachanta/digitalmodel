@@ -19,6 +19,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.cathodic_protection._physical_input import PhysicalInput
+
 from digitalmodel.cathodic_protection._edition import Edition
 from digitalmodel.cathodic_protection.anode_sizing import AnodeType
 from digitalmodel.cathodic_protection.b401_anode_families import (
@@ -43,7 +45,7 @@ class CostBasis(str, Enum):
     ILLUSTRATIVE = "illustrative"
 
 
-class CatalogEntry(BaseModel):
+class CatalogEntry(PhysicalInput):
     """One anode size. Only stand-off anodes are supported."""
 
     model_config = _FROZEN
@@ -99,7 +101,7 @@ def load_catalog(path: str | Path) -> AnodeCatalog:
     return AnodeCatalog.model_validate(data)
 
 
-class SelectionConstraints(BaseModel):
+class SelectionConstraints(PhysicalInput):
     """Objective and optional limits for the selection."""
 
     model_config = _FROZEN

@@ -186,7 +186,8 @@ def render_note(result: dict[str, Any]) -> str:
         "", "## Revision history", "",
         "| Revision | Date | What changed and why |", "|---|---|---|",
         "| 0 | 2026-10-25 | Initial synthetic case for reproducible hull screening. |",
-        "| 1 | 2026-10-25 | Derive conclusions from calculated requirements and layout checks; retain sufficient trial counts. |", "",
+        "| 1 | 2026-10-25 | Derive conclusions from calculated requirements and layout checks; retain sufficient trial counts. |",
+        "| 2 | 2026-12-27 | Conserve remaining alloy mass in the depleted section. |", "",
         "## Inputs and basis", "",
         "All case inputs are ASSUMED, based on previous experience. No actual hull, site or supplier is represented. "
         "The [input file](../../../../../tests/fixtures/cathodic_protection/workflow_inputs/synthetic_hull.json) "
@@ -201,7 +202,7 @@ def render_note(result: dict[str, Any]) -> str:
         "The implementation is in `src/digitalmodel/cathodic_protection/abs_ships.py` and its table, layout and result modules.", "",
         "Initial and final demand use the dynamic bare-steel density. Mean demand weights dynamic and static exposure, "
         "with the arithmetic mean of the initial and final coating fractions. Long-flush final resistance uses "
-        "depleted length plus equivalent width. These are existing route interpretations, not a new assessment of the standard. "
+        "depleted length plus equivalent width. The section uses alloy volume divided by length plus core area, a departure from the printed expression in section 2/7.5.2(b). "
         "Mean-current mass uses a non-leap design year. Counts round upward; the maximum mass, initial, mean, final and layout requirement governs.", "",
         "The protective and anode potentials and alloy capacity are assumed performance inputs constrained by existing route lookups. "
         "The public citation fixtures check metadata only; no standards document or private material was opened. "

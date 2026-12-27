@@ -75,14 +75,14 @@ def depleted_long_flush(
     core_cross_section_m2: float,
     density_kg_m3: float,
 ) -> DepletedLongFlush:
-    """ABS 2/7.5.1-7.5.2(b), using the guide's printed expression."""
+    """Use remaining alloy volume for the section in ABS 2/7.5.2(b)."""
     if not 0.70 <= utilisation <= 0.95:
         raise ValueError("anode utilisation must be within ABS range 0.70 to 0.95")
     final_mass = _positive(net_mass_kg, "net_mass_kg") * (1.0 - utilisation)
     final_length = _positive(length_m, "length_m") * (1.0 - 0.1 * utilisation)
     core_area = _positive(core_cross_section_m2, "core_cross_section_m2")
     density = _positive(density_kg_m3, "anode_density")
-    final_area = math.pi * final_mass / (final_length * density) + core_area
+    final_area = final_mass / (final_length * density) + core_area
     final_radius = math.sqrt(2.0 * final_area / math.pi)
     return DepletedLongFlush(
         final_mass, final_length, final_area, final_radius, 2.0 * final_radius
@@ -96,6 +96,8 @@ def _alloy(inputs: Mapping[str, Any]) -> tuple[CitedValue, CitedValue]:
     temperature = float(
         design.get("seawater_max_temperature", environment.get("max_temperature", 25.0))
     )
+    if not math.isfinite(temperature):
+        raise ValueError("seawater_max_temperature must be finite")
     material = str(anode.get("material", "aluminium")).lower()
     if material in {"aluminium", "aluminum"}:
         potential, capacity = aluminium_properties(str(anode.get("alloy", "A1")))
@@ -135,6 +137,11 @@ def _demand(inputs: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, float]
     coverage = _fraction(
         float(structure.get("area_coverage", 100.0)) / 100.0, "area coverage"
     )
+    if "steel_coated_area" in structure:
+        coated = _fraction(float(structure["steel_coated_area"]) / area, "steel_coated_area / total")
+        if "area_coverage" in structure and not math.isclose(coverage, coated):
+            raise ValueError("area_coverage conflicts with steel_coated_area")
+        coverage = coated
     factors = _coating_factors(structure)
     dynamic = current.get("dynamic_bare_steel_mA_m2")
     if dynamic is None:
@@ -181,8 +188,10 @@ def _driving_voltage(
 ) -> tuple[float, CitedValue]:
     anode = _mapping(inputs.get("anode"))
     biofouling = _mapping(_mapping(inputs.get("design_data")).get("biofouling"))
-    anaerobic = str(biofouling.get("type", "aerobic")).lower() == "anaerobic"
-    protection = protection_potential(anaerobic)
+    kind = str(biofouling.get("type", "aerobic")).strip().lower()
+    if kind not in ("aerobic", "anaerobic"):
+        raise ValueError("biofouling.type must be aerobic or anaerobic")
+    protection = protection_potential(kind == "anaerobic")
     configured_p = float(anode.get("protection_potential", protection.value))
     configured_p = -configured_p if configured_p > 0.0 else configured_p
     configured_a = float(anode.get("closed_circuit_anode_potential", potential.value))
@@ -269,7 +278,8 @@ def _resistances(
         initial,
         rho / (final.length_m + final.equivalent_width_m),
         asdict(final),
-        None,
+        "Long-flush section uses residual alloy volume divided by length plus core area. "
+        "This mass balance differs from the printed expression in ABS 2/7.5.2(b).",
     )
 
 
@@ -366,6 +376,8 @@ def design_abs_ships(
     anode = _mapping(inputs.get("anode"))
     life = _positive(design.get("design_life"), "design life")
     utilisation = float(anode.get("anode_Utilisation_factor", 0.85))
+    if not 0.70 <= utilisation <= 0.95:
+        raise ValueError("anode utilisation must be within ABS range 0.70 to 0.95")
     potential, capacity = _alloy(inputs)
     delta_e, protection = _driving_voltage(inputs, potential)
     mass = kernel.anode_mass(

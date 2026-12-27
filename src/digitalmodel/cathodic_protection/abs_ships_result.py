@@ -80,8 +80,10 @@ def _performance(
 
 
 def _status(governing: str, checks: Mapping[str, bool]) -> dict[str, Any]:
+    required = {"mass", "initial_current_output", "mean_current_output", "final_current_output", "layout"}
+    passed = required <= checks.keys() and all(value is True for value in checks.values())
     return {
-        "result": "PASS" if all(checks.values()) else "FAIL",
+        "result": "PASS" if passed else "FAIL",
         "governing_case": governing,
         "reason": (
             "general Section 3/5.2 distribution and bilge-spacing scope checked; "

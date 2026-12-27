@@ -108,6 +108,8 @@ def _dogleg_angle(
         math.sin(inc_1) * math.sin(inc_2) * math.cos(azi_2 - azi_1)
         + math.cos(inc_1) * math.cos(inc_2)
     )
+    if cosine <= -1.0 + 1e-15:
+        raise ValueError("antiparallel survey tangents require an intermediate station")
     return math.acos(max(-1.0, min(1.0, cosine)))
 
 
@@ -192,6 +194,8 @@ def _required_float(source: dict[str, Any], name: str, context: str) -> float:
     value = source.get(name)
     if value is None:
         raise ValueError(f"wellpath {context}.{name} is required")
+    if isinstance(value, bool):
+        raise ValueError(f"wellpath {name} must be numeric")
     value = float(value)
     if not math.isfinite(value):
         raise ValueError(f"wellpath {context}.{name} must be finite")
@@ -200,6 +204,8 @@ def _required_float(source: dict[str, Any], name: str, context: str) -> float:
 
 def _positive_float(settings: dict[str, Any], name: str, default: float) -> float:
     value = settings.get(name, default)
+    if isinstance(value, bool):
+        raise ValueError(f"wellpath {name} must be numeric")
     value = float(value)
     if value <= 0.0 or not math.isfinite(value):
         raise ValueError(f"wellpath {name} must be positive")

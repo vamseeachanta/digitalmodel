@@ -95,6 +95,7 @@ from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeUtilization,
     FinalAnodeGeometry,
     _long_flush,
+    _stand_off_factor,
     calculate_anode_resistance,
     final_anode_geometry,
     governing_case,
@@ -639,18 +640,7 @@ def _optional_anode_number(anode: Mapping[str, Any], key: str) -> float | None:
 def _b401_stand_off_factor(anode: Mapping[str, Any], kind: AnodeType, edition: Edition) -> float | None:
     factor = _optional_anode_number(anode, "stand_off_resistance_factor")
     clearance = _optional_anode_number(anode, "stand_off_clearance_m")
-    if factor is None and clearance is None:
-        return None
-    if kind is not AnodeType.STAND_OFF or edition != "2005":
-        raise ValueError("stand-off proximity correction requires a 2005 edition stand-off anode")
-    if clearance is not None:
-        expected = kernel.resistance_proximity_factor(clearance)
-        if factor is not None and factor != expected:
-            raise ValueError("stand_off_resistance_factor conflicts with stand_off_clearance_m")
-        return expected
-    if factor not in (1.0, kernel.PROXIMITY_FACTOR_CLOSE):
-        raise ValueError("stand_off_resistance_factor is outside Table 10-7 note 1")
-    return factor
+    return _stand_off_factor(kind, edition, factor, clearance)
 
 
 def _b401_final_geometry(

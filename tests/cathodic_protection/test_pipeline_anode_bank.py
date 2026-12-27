@@ -244,3 +244,8 @@ def test_public_regression_fixture_contains_no_source_identity_or_absolute_path(
     assert not {"source_path", "document_number", "client", "operator", "project"} & {
         line.split(":", 1)[0].strip() for line in text.splitlines() if ":" in line
     }
+
+
+def test_boolean_length():
+    with pytest.raises(ValueError, match="length_m"):
+        _input(length_m=True)

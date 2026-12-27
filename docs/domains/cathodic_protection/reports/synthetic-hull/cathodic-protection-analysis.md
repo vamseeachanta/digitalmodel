@@ -2,7 +2,7 @@
 
 ## Summary
 
-The 48-anode trial has aggregate status FAIL against the calculated current-output, lifetime-mass and general-layout criteria (48 selected; 50 required). Final current output governs the aggregate requirement of 50 anodes. The 50-anode rechecked arrangement has aggregate status PASS against the same criteria (50 selected; 50 required) on the assumed basis.
+The 48-anode trial has aggregate status FAIL against the calculated current-output, lifetime-mass and general-layout criteria (48 selected; 53 required). Final current output governs the aggregate requirement of 53 anodes. The 54-anode rechecked arrangement has aggregate status PASS against the same criteria (54 selected; 53 required) on the assumed basis.
 
 ## Revision history
 
@@ -10,6 +10,7 @@ The 48-anode trial has aggregate status FAIL against the calculated current-outp
 |---|---|---|
 | 0 | 2026-10-25 | Initial synthetic case for reproducible hull screening. |
 | 1 | 2026-10-25 | Derive conclusions from calculated requirements and layout checks; retain sufficient trial counts. |
+| 2 | 2026-12-27 | Conserve remaining alloy mass in the depleted section. |
 
 ## Inputs and basis
 
@@ -21,7 +22,7 @@ The rectangular submerged shell includes the bottom, both sides and both ends. I
 
 The existing `ABS_gn_ships_2018` key selects ABS Guidance Notes on Cathodic Protection of Ships, December 2017. The key date is historical. Clause subjects: Current demand; Anode current output; Anode resistance; Minimum net anode mass; Final dimensions; Hull anode distribution and spacing. The implementation is in `src/digitalmodel/cathodic_protection/abs_ships.py` and its table, layout and result modules.
 
-Initial and final demand use the dynamic bare-steel density. Mean demand weights dynamic and static exposure, with the arithmetic mean of the initial and final coating fractions. Long-flush final resistance uses depleted length plus equivalent width. These are existing route interpretations, not a new assessment of the standard. Mean-current mass uses a non-leap design year. Counts round upward; the maximum mass, initial, mean, final and layout requirement governs.
+Initial and final demand use the dynamic bare-steel density. Mean demand weights dynamic and static exposure, with the arithmetic mean of the initial and final coating fractions. Long-flush final resistance uses depleted length plus equivalent width. The section uses alloy volume divided by length plus core area, a departure from the printed expression in section 2/7.5.2(b). Mean-current mass uses a non-leap design year. Counts round upward; the maximum mass, initial, mean, final and layout requirement governs.
 
 The protective and anode potentials and alloy capacity are assumed performance inputs constrained by existing route lookups. The public citation fixtures check metadata only; no standards document or private material was opened. Source qualification and applicability remain open.
 
@@ -33,12 +34,12 @@ The [results file](cathodic-protection-analysis.citations.json) retains unrounde
 |---|---:|---|---:|---:|---|---:|---|
 | stated | 48 | Mean-current lifetime mass | 565.125 | 2332.800 | kg | +312.8 | PASS |
 | stated | 48 | Initial current output | 47.578 | 66.816 | A | +40.4 | PASS |
-| stated | 48 | Mean current output | 27.418 | 60.380 | A | +120.2 | PASS |
-| stated | 48 | Final current output | 62.093 | 60.380 | A | -2.8 | FAIL |
-| rechecked | 50 | Mean-current lifetime mass | 565.125 | 2430.000 | kg | +330.0 | PASS |
-| rechecked | 50 | Initial current output | 47.578 | 69.600 | A | +46.3 | PASS |
-| rechecked | 50 | Mean current output | 27.418 | 62.896 | A | +129.4 | PASS |
-| rechecked | 50 | Final current output | 62.093 | 62.896 | A | +1.3 | PASS |
+| stated | 48 | Mean current output | 27.418 | 57.199 | A | +108.6 | PASS |
+| stated | 48 | Final current output | 62.093 | 57.199 | A | -7.9 | FAIL |
+| rechecked | 54 | Mean-current lifetime mass | 565.125 | 2624.400 | kg | +364.4 | PASS |
+| rechecked | 54 | Initial current output | 47.578 | 75.168 | A | +58.0 | PASS |
+| rechecked | 54 | Mean current output | 27.418 | 64.349 | A | +134.7 | PASS |
+| rechecked | 54 | Final current output | 62.093 | 64.349 | A | +3.6 | PASS |
 
 ## Distribution and limits
 
@@ -46,7 +47,7 @@ General-layout criteria use ABS Guidance Notes on Cathodic Protection of Ships, 
 
 The stated general-layout status is PASS: maximum spacing 6.000 m against a limit of 8.000 m; 24 locations with 2 anodes per location against a minimum of 1.
 
-The rechecked general-layout status is PASS: maximum spacing 6.000 m against a limit of 8.000 m; 25 locations with 2 anodes per location against a minimum of 1.
+The rechecked general-layout status is PASS: maximum spacing 6.000 m against a limit of 8.000 m; 27 locations with 2 anodes per location against a minimum of 1.
 
 | Arrangement | Layout check | Required | Evaluated | Result |
 |---|---|---|---|---|
@@ -65,7 +66,7 @@ Re-sizing preserves the declared anodes per location. No coordinate schedule dem
 
 ## Recommendations and monitoring plan
 
-At design, add 2 anodes (97.2 kg net alloy) for the rechecked candidate. Confirm coating, environment, qualified anode performance and placement before acceptance. If monitoring or later retrofit cannot be supported, resolve these uncertainties in the initial design.
+At design, add 6 anodes (291.6 kg net alloy) for the rechecked candidate. Confirm coating, environment, qualified anode performance and placement before acceptance. If monitoring or later retrofit cannot be supported, resolve these uncertainties in the initial design.
 
 In service, measure the deepest bottom and remote bow and stern positions first, then appendages and shielded areas. Establish a qualified protective criterion and reference electrode, baseline survey and survey interval. Less negative readings need assessment against that criterion. Frequency, trigger potential, retrofit quantity and intervention date are NOT_EVALUATED: operating exposure, depletion, layout, survey and access dates are missing. The design increment is not a remaining-life retrofit prediction. An engineer must establish the monitoring and intervention plan.
 

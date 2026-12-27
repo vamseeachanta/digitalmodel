@@ -156,7 +156,8 @@ class TestNHPPInputGuard:
             expected_demand_per_well(self._two_bands(), life)
 
     def test_nan_life_refused_through_expected_events(self):
-        prog = WellProgram(4, float("nan"), AccessClass.DRY_TREE_TLP)
+        prog = WellProgram(4, 1, AccessClass.DRY_TREE_TLP)
+        prog.field_life_years = float("nan")
         with pytest.raises(ValueError, match="life_years"):
             expected_events(prog, [self._two_bands()], {})
 
