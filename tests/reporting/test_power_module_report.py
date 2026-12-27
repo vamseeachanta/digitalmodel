@@ -204,6 +204,33 @@ def test_wrong_island_value_fails_oracle():
         assert_island_oracle(case)
 
 
+def assert_grading_oracle(gr):
+    """H19: very-inverse grading by hand on the module's equation (revision M)."""
+    t_down = 19.61 / (10.0**2 - 1.0) + 0.491
+    t_up = 2.0 * (19.61 / (5.0**2 - 1.0) + 0.491)
+    assert t_down == pytest.approx(0.689080808, rel=1e-9)
+    assert gr["downstream_time_s"] == pytest.approx(t_down, rel=1e-9)
+    assert gr["upstream_time_s"] == pytest.approx(t_up, rel=1e-9)
+    assert gr["margin_s"] == pytest.approx(t_up - t_down, rel=1e-9)
+    assert gr["pass"] is True
+    assert gr["f17_negative_margin"].startswith("ValueError: min_margin_s must not be negative")
+    for key in ("f17_nan_margin", "f18_nan_minimum_operate", "f18_negative_restraint",
+                "f18_zero_instantaneous"):
+        assert gr[key].startswith("ValueError: "), key
+
+
+def test_grading_oracle_on_committed_and_replayed_results():
+    assert_grading_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["grading"])
+    assert_grading_oracle(builder().calculate()["grading"])
+
+
+def test_wrong_grading_value_fails_oracle():
+    case = builder().calculate()["grading"]
+    case["margin_s"] = -case["margin_s"]  # downstream minus upstream
+    with pytest.raises(AssertionError):
+        assert_grading_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
