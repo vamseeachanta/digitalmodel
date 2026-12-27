@@ -301,3 +301,15 @@ def test_fft_peak_at_nyquist(tmp_path):
     peak = json.loads(output.read_text())["peaks"][0]
     assert peak["frequency"] == 32
     assert peak["amplitude"] == pytest.approx(1, rel=0, abs=1e-3)
+
+
+@pytest.mark.parametrize("value", [0.0, 4.0])
+@pytest.mark.parametrize("method", [[], ["--method", "fft"]])
+def test_fft_constant_record_lists_no_peak(tmp_path, value, method):
+    """A fixed or idle channel (256 equal samples at 64 Hz) has no peak."""
+    source, output = tmp_path / "flat.txt", tmp_path / "fft.json"
+    np.savetxt(source, [value] * 256)
+    result = CliRunner().invoke(fft_cmd, [str(source), "-fs", "64", "-o", str(output)]
+                                + method)
+    assert result.exit_code == 0, result.output
+    assert json.loads(output.read_text())["peaks"] == []

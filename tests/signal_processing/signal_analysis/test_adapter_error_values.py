@@ -296,3 +296,11 @@ def test_full_fft_band_pass_removes_mean():
         adapter = adapters.TimeSeriesComponentsAdapter()
     _, filtered = adapter.fft_analysis({"fft": {"filter": {"band_pass": band}}}, x, 1/64)
     assert np.mean(filtered["time_trace"]) == pytest.approx(0, abs=1e-12)
+
+
+def test_safe_spectral_constant_channel_has_no_dominant_peak():
+    """A constant channel centres to zeros: no peak feeds dominant_freq."""
+    result = SafeAnalyzer().safe_spectral_analysis(
+        np.full(4096, 250.0), SpectralAnalyzer(10.0, "fft"), {"window_size": 256})
+    assert result["success"] is True
+    assert len(result["peaks"]) == 0

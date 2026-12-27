@@ -63,3 +63,59 @@ def test_zero_cycle_statistics(x):
     stats = counter.get_statistics()
     assert stats["total_cycles"] == stats["unique_cycles"] == 0
     assert np.isnan(stats["weighted_mean_range"]) and np.isnan(stats["weighted_mean_mean"])
+
+
+def _peaks(power):
+    import pandas as pd
+    spectrum = pd.DataFrame({"frequency": np.arange(len(power), dtype=float),
+                             "power": power})
+    peaks = SpectralAnalyzer(sampling_rate=8).find_peaks(spectrum)
+    return sorted(peaks["frequency"].tolist())
+
+
+@pytest.mark.parametrize("power", [
+    [0.0] * 5, [2.0] * 5, np.zeros(129), np.full(129, 4.0),
+    np.array([3] * 7, dtype=np.int32),
+])
+def test_flat_spectrum_has_no_peak(power):
+    # Every bin equals its neighbours, so no bin exceeds one.
+    assert _peaks(power) == []
+
+
+@pytest.mark.parametrize("power, expected", [
+    ([5, 5, 1, 2, 1], [3]),      # edge plateau at bins 0-1: not a peak
+    ([1, 2, 1, 5, 5], [1]),      # edge plateau at the end
+    ([5, 4, 1, 2, 1], [0, 3]),   # bin 0 above its neighbour
+    ([1, 2, 1, 4, 5], [1, 4]),   # last bin above its neighbour
+    ([3], [0]),                  # one bin has no neighbour
+    ([2, 1], [0]), ([1, 1], []),
+])
+def test_endpoint_peak_needs_strictly_higher_power(power, expected):
+    assert _peaks(np.array(power, dtype=float)) == expected
+
+
+def test_endpoint_peak_respects_threshold():
+    import pandas as pd
+    spectrum = pd.DataFrame({"frequency": [0.0, 1.0, 2.0], "power": [3.0, 1.0, 2.0]})
+    analyzer = SpectralAnalyzer(sampling_rate=4)
+    assert analyzer.find_peaks(spectrum, threshold=3.0)["frequency"].tolist() == [0.0]
+    assert analyzer.find_peaks(spectrum, threshold=3.0 + 1e-7).empty
+
+
+@pytest.mark.parametrize("value, method", [
+    (0.0, "fft"), (4.0, "fft"), (0.0, "welch"), (4.0, "welch"), (250.0, "welch"),
+])
+def test_constant_record_has_no_peak(value, method):
+    analyzer = SpectralAnalyzer(sampling_rate=64, method=method)
+    spectrum = analyzer.compute_spectrum(np.full(256, value))
+    assert analyzer.find_peaks(spectrum).empty
+
+
+def test_constant_record_detrend_residue_stays_at_roundoff():
+    # Linear detrend of 256 x 250.0 leaves a DC residue of order 1e-16 x 250.
+    # It is the record's only nonzero bin, so it is a strict maximum; the
+    # check is that the residue is roundoff, not a real level.
+    analyzer = SpectralAnalyzer(sampling_rate=64, method="fft")
+    peaks = analyzer.find_peaks(analyzer.compute_spectrum(np.full(256, 250.0)))
+    assert len(peaks) <= 1
+    assert (peaks["magnitude"] < 1e-12).all()

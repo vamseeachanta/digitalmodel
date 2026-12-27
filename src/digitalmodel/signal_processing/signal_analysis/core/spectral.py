@@ -393,7 +393,11 @@ class SpectralAnalyzer:
         spectrum : pd.DataFrame, optional
             Spectrum with finite non-negative power (defaults to last_spectrum).
             The first and last bins are candidates: an endpoint is a peak
-            when its power exceeds that of its single neighbour.
+            when its power strictly exceeds that of its single neighbour.
+            A flat spectrum and an edge plateau have no endpoint peak; a
+            one-bin spectrum is a peak. Power is refused (via
+            digitalmodel.common.validate.non_negative_values) when it holds
+            NaN, inf, a negative, bool, masked or non-numeric entries.
         threshold : float, optional
             Finite minimum peak height (inclusive)
         n_peaks : int, optional
@@ -452,11 +456,24 @@ class SpectralAnalyzer:
                 height = bisect.bisect_left(levels.tolist(), threshold)
         # scipy.signal.find_peaks never returns the first or last sample.
         # The first and last rows are real spectral bins (DC and, for an
-        # even record, Nyquist), so a -1 sentinel below every score on each
-        # side lets an endpoint above its one neighbour count as a peak.
-        padded = np.concatenate(([-1], scores, [-1]))
-        peak_indices, _ = scipy.signal.find_peaks(padded, height=height)
-        peak_indices = peak_indices - 1
+        # even record, Nyquist). Interior bins come from SciPy on the
+        # unpadded scores; an endpoint is added only when it strictly
+        # exceeds its one neighbour, so a flat spectrum or an edge plateau
+        # has no peak. A single bin has no neighbour and is a peak.
+        peak_indices, _ = scipy.signal.find_peaks(scores, height=height)
+        n_bins = len(scores)
+        edges = []
+        if n_bins == 1:
+            edges = [0]
+        elif n_bins >= 2:
+            if scores[0] > scores[1]:
+                edges.append(0)
+            if scores[-1] > scores[-2]:
+                edges.append(n_bins - 1)
+        if height is not None:
+            edges = [i for i in edges if scores[i] >= height]
+        peak_indices = np.sort(np.concatenate(
+            (np.asarray(edges, dtype=np.intp), peak_indices.astype(np.intp))))
         if min_distance is not None:
             peak_indices = self._select_peaks_by_hz(
                 peak_indices, freq, scores, min_distance)
