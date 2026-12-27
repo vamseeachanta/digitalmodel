@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="a20f3bca06fc561352323e9592c0fadabb29dbc8",
+    reviewed_revision="08ccfd0a6021a9ca5e11a538ba0b9138d1fcd2c6",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -74,7 +74,10 @@ SPEC = kit.ReportSpec(
              {"revision": "I", "date": "2026-12-27", "change":
               "FIX 081 applies the monitor minimum and corrects its source and the other deck rate "
               "references. It checks injection, hose duration, solution density and duplicate "
-              "category or library keys. The synthetic duties are unchanged."}],
+              "category or library keys. Inline criteria keep the monitor minimum; injection is "
+              "checked at the rated concentration when none is given and is not qualified when "
+              "neither is known; the FSS deck notes state both 30 min conditions of paragraph "
+              "2.2.1.3. The synthetic duties are unchanged."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"

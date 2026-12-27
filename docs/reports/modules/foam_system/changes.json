@@ -40,7 +40,7 @@
     "revision": "H"
   },
   {
-    "change": "FIX 081 applies the monitor minimum and corrects its source and the other deck rate references. It checks injection, hose duration, solution density and duplicate category or library keys. The synthetic duties are unchanged.",
+    "change": "FIX 081 applies the monitor minimum and corrects its source and the other deck rate references. It checks injection, hose duration, solution density and duplicate category or library keys. Inline criteria keep the monitor minimum; injection is checked at the rated concentration when none is given and is not qualified when neither is known; the FSS deck notes state both 30 min conditions of paragraph 2.2.1.3. The synthetic duties are unchanged.",
     "date": "2026-12-27",
     "revision": "I"
   }
