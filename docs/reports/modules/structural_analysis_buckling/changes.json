@@ -23,5 +23,10 @@
     "change": "F3 (#6739) identifies which modes use transverse stress and which leave it unchecked (#6815, #6885, #6923, #6943). F4 (#6740) compares the default and curve-based axial results after revision D. Section 10 records the source checks and their limits. The worked results are unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "The plate check refuses tension and solves for the proportional load factor. Panel, grillage, local loss and section checks now include governing limits and reject invalid loads and dimensions. The worked utilisations are unchanged.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]
