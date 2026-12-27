@@ -1,0 +1,1 @@
+- Align fatigue, structural, pipeline and riser examples with the calculations. Reject invalid solver inputs and keep separate riser verdicts for cases with the same name.

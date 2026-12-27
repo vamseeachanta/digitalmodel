@@ -33,7 +33,7 @@
     "solve_time_s": [3.0, 17.3, 103.6],
     "changes_pct": [1.416, 0.284],
     "observed_order_last_three": null,
-    "observed_order_basis": "Celik et al. (2008), J. Fluids Eng. 130(7) 078001, Eqs. 3 and 4 with constant r = 2; not defined because the differences change sign"
+    "observed_order_basis": "Celik et al. (2008), J. Fluids Eng. 130(7) 078001, Eqs. 3 and 4 with constant r = 2; Eqs. 3a-3c take |e32/e21| and a sign term, so they give an order for this oscillatory triplet; it is left null by the reporting policy of MeshStudy and digitalmodel.verification.observed_order, which report an order and an extrapolated Kt for monotone triplets only"
   },
   "c3d4_rerun_same_environment": {
     "rim_sizes_mm": [2.5, 1.25],
@@ -45,7 +45,7 @@
   "status": "NUMERICALLY_CONVERGED",
   "findings": [
     "Kt on C3D10 changes by 1.416 % and then 0.284 % over the three meshes, inside the 2 % screening limit, so the C3D10 read-out is numerically converged by that limit at a rim size of 0.625 mm.",
-    "The differences change sign (+0.0439, -0.0088), so no observed order and no Richardson-extrapolated Kt are reported.",
+    "The differences change sign (+0.0439, -0.0088): the convergence is oscillatory. Celik Eq. 3a would still give an order, but by the monotone-only reporting policy of this screen no observed order and no Richardson-extrapolated Kt are reported.",
     "At the same 2.5 mm rim size C3D10 gives Kt 3.056 where C3D4 gives 2.678. The C3D4 receipt's finest value, 3.150 at 0.3125 mm, lies 1.9 % above the C3D10 value at 0.625 mm; the C3D4 ladder is not in its asymptotic range and does not bound the Kt."
   ],
   "not_established": [

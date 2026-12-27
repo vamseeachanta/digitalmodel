@@ -161,6 +161,11 @@ def test_h26_small_thrust_matches_surge_stiffness():
 
 
 @pytest.mark.parametrize("hub", [
+    np.ma.masked_all(3),
+    np.array([0, 0, 100], dtype="timedelta64[s]"),
+    pytest.param(np.array([0, 0, np.finfo(np.longdouble).max], dtype=np.longdouble),
+                 marks=pytest.mark.skipif(np.finfo(np.longdouble).max == np.finfo(float).max,
+                                          reason="longdouble has no extra range")),
     np.array([math.nan, 0.0, 100.0]),
     np.array([0.0, 0.0, math.inf]),
     [0.0, 0.0, True],
