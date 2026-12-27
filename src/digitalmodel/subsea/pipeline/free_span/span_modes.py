@@ -360,8 +360,11 @@ def modal_screening(inp: PipeSpanInput, modes: Iterable[Mapping[str, Any] | Span
     1 year wave velocity Uw (None means no waves; a sea state needs Uw resolved first, as
     ``FreespanVIVFatigue.screen_modes`` does). fn is the lowest frequency of each direction,
     and the table needs at least one IL and one CF mode. The demand terms are those of
-    :class:`SpanAllowableLength`. Accepted domain: Uc, Uw and e finite and >= 0; D, L and
-    the gamma factors finite and > 0; mode values as for :class:`SpanMode`.
+    :class:`SpanAllowableLength`. D in both terms is the coated diameter
+    ``hydrodynamic_diameter(inp)`` (Sec. 2.3.3). Accepted domain: inp as in
+    :class:`SpanAllowableLength` (Uc, Uw and e finite and >= 0; D, L and the gamma
+    factors finite and > 0; booleans, time spans and text refused); mode values as
+    for :class:`SpanMode`.
     """
     from .span_allowable_length import (
         _LD_DIVISOR, CRITERION_CROSS_FLOW, CRITERION_IN_LINE, CRITERION_NONE,
