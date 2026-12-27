@@ -159,8 +159,8 @@ def drilling_rigs(offshore_only: bool = True, dimensioned_only: bool = False) ->
 def construction_crane_vessels() -> dict[str, dict]:
     """Installation crane vessels from WED, shaped for go/no-go.
 
-    Returns ``{vessel_name: {...}}`` with an installation ``CraneCurve`` built
-    from the published main (+ aux) crane capacity at reach. WED carries real
+    Returns ``{vessel_name: {...}}`` with separate installation curves for
+    published main and auxiliary crane ratings at their respective reaches. WED carries real
     IMO numbers and a published crane reach, so these are preferred over the
     web-research curated install records on name collision.
     """
@@ -185,22 +185,13 @@ def construction_crane_vessels() -> dict[str, dict]:
         aux_cap = _n("aux_crane_capacity_t")
         aux_reach = _n("aux_crane_reach_m")
 
-        pts = []
-        if main_reach is not None:
-            pts.append((main_reach, main_cap))
-        if aux_cap and aux_reach is not None:
-            pts.append((aux_reach, aux_cap))
-        if not pts:
-            pts = [(0.0, main_cap)]  # headline only (no reach published)
-        pts = sorted(set(pts))
-        radii = np.array([p[0] for p in pts], dtype=float)
-        caps = np.array([p[1] for p in pts], dtype=float)
+        def rating(reach, capacity):
+            return CraneCurve(np.array([reach or 0.0]), np.array([capacity]), capacity)
 
         out[rec.name] = {
             "vessel_type": rec.vessel_type,
             "owner_operator": rec.owner_operator,
-            "crane_curve": CraneCurve(radii_m=radii, capacities_te=caps,
-                                      max_hook_load_te=float(main_cap)),
+            "crane_curve": rating(main_reach, main_cap),
             "tandem_swl_te": _n("heavy_lift_capacity_t"),
             "deck_area_m2": _n("deck_area_m2"),
             "deck_strength_t_per_m2": None,
@@ -210,6 +201,8 @@ def construction_crane_vessels() -> dict[str, dict]:
             "source": "worldenergydata",
             "n_citations": 1,
         }
+        if aux_cap and aux_cap > 0 and aux_reach is not None:
+            out[rec.name]["aux_crane_curve"] = rating(aux_reach, aux_cap)
     return out
 
 

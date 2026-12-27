@@ -586,9 +586,11 @@ class TestWeatherWindowMaskedAndOrderedCurve:
         assert pct == pytest.approx(69.565, abs=1e-3)
 
     def test_single_node_curve_is_accepted(self):
-        # One node (8 s -> 1.5 m) holds 1.5 m everywhere: 15 / 23.
+        # A single node establishes the limit only at its assessed period.
         result = OperabilityResult(
             1.0, np.array([1.5]), "g", 0.0, {"tp_range_s": np.array([8.0])}
         )
-        pct = weather_window_operability(result, self.HS, self.TP, self.COUNTS)
+        with pytest.raises(ValueError, match="outside"):
+            weather_window_operability(result, self.HS, self.TP, self.COUNTS)
+        pct = weather_window_operability(result, self.HS, [8.0], self.COUNTS.sum(axis=1, keepdims=True))
         assert pct == pytest.approx(100.0 * 15.0 / 23.0)

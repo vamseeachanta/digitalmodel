@@ -36,11 +36,11 @@ def _offsets(points: Points, centre_m: PointM) -> Iterator[tuple[str, PointM]]:
         raise ValueError("Provide at least one named point")
     if len(centre_m) != 3 or not all(map(isfinite, centre_m)):
         raise ValueError("centre_m must contain three finite coordinates")
-    cx, cy, cz = centre_m
+    cx, cy, cz = map(float, centre_m)
     for name, point in points.items():
         if not name.strip() or len(point) != 3 or not all(map(isfinite, point)):
             raise ValueError("Each point needs a name and three finite coordinates")
-        x, y, z = point
+        x, y, z = map(float, point)
         yield name, (x - cx, y - cy, z - cz)
 
 
@@ -121,8 +121,8 @@ def abs_accelerations(points: Points, design: ABSDesign) -> dict[str, ABSAcceler
     a0 = design.a0_g
     roll, pitch = radians(design.roll_deg), radians(design.pitch_deg)
     # Metric k_C includes conversion from degrees to radians and from m/s² to g.
-    kr = 0.0701 * design.roll_deg / design.roll_period_s**2
-    kp = 0.0701 * design.pitch_deg / design.pitch_period_s**2
+    kr = 0.0701 * design.roll_deg / float(design.roll_period_s)**2
+    kp = 0.0701 * design.pitch_deg / float(design.pitch_period_s)**2
     results = {}
     for name, (dx, dy, dz) in _offsets(points, design.centre_m):
         station = points[name][0] / design.length_m

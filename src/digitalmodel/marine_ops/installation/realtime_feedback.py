@@ -10,6 +10,7 @@ References:
 from __future__ import annotations
 
 import math
+from numbers import Real
 
 import numpy as np
 from dataclasses import dataclass, field
@@ -147,6 +148,8 @@ class InstallationStateMachine:
             Current go/no-go state.
         """
         now = datetime.now()
+        cutoff = now.timestamp() - buffer.window_seconds
+        buffer.readings = [r for r in buffer.readings if r.timestamp.timestamp() >= cutoff]
         # Too few readings gave a significant heave of 0.0 and so GO with no
         # data, and max() dropped a NaN roll or pitch after the first reading.
         # Both now give NO_GO with the reason recorded as an exceedance.
@@ -155,8 +158,11 @@ class InstallationStateMachine:
             self.exceedances.append(refusal)
             return self._set_state(GoNoGoState.NO_GO, now)
         sig_heave = buffer.significant_heave()
-        max_roll = buffer.max_roll()
-        max_pitch = buffer.max_pitch()
+        # Heave is measured at the tip. Use interval slopes and the same
+        # single-amplitude convention (2 sigma) as the planning check.
+        times = [r.timestamp.timestamp() for r in buffer.readings]
+        heaves = [float(r.heave_m) for r in buffer.readings]
+        velocity = 2.0 * float(np.std(np.diff(heaves) / np.diff(times)))
 
         exceedance_found = False
 
@@ -170,7 +176,19 @@ class InstallationStateMachine:
             ))
             exceedance_found = True
 
-        max_tilt = max(max_roll, max_pitch)
+        if not within_limit(velocity, self.criteria.max_crane_tip_velocity_m_s):
+            self.exceedances.append(CriteriaExceedance(
+                now, "significant_tip_velocity", velocity,
+                self.criteria.max_crane_tip_velocity_m_s, self.current_phase,
+            ))
+            exceedance_found = True
+
+        # Angle between the rotated vertical and gravity, at each instant.
+        max_tilt = max(
+            math.degrees(math.acos(math.cos(math.radians(r.roll_deg))
+                                   * math.cos(math.radians(r.pitch_deg))))
+            for r in buffer.readings
+        )
         if not within_limit(max_tilt, self.criteria.max_tilt_deg):
             self.exceedances.append(CriteriaExceedance(
                 timestamp=now,
@@ -206,14 +224,20 @@ class InstallationStateMachine:
                 allowable_value=float(MIN_READINGS_FOR_STATISTICS),
                 phase=self.current_phase,
             )
+        previous = -math.inf
         for reading in buffer.readings:
+            stamp = reading.timestamp.timestamp()
             values = (reading.heave_m, reading.roll_deg, reading.pitch_deg)
-            if any(isinstance(v, bool) or not math.isfinite(v) for v in values):
+            if not previous < stamp <= now.timestamp() or any(
+                isinstance(v, (bool, np.timedelta64)) or not isinstance(v, Real)
+                or not math.isfinite(v) for v in values
+            ):
                 return CriteriaExceedance(
                     timestamp=now, criterion="invalid_mru_reading",
                     measured_value=float("nan"), allowable_value=float("nan"),
                     phase=self.current_phase,
                 )
+            previous = stamp
         return None
 
     def advance_phase(self, next_phase: InstallationPhase) -> None:

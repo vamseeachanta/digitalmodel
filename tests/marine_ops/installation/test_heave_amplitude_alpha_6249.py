@@ -33,7 +33,7 @@ from digitalmodel.marine_ops.installation.realtime_feedback import (
 
 
 def _sine_buffer(amplitude_m: float) -> MRUBuffer:
-    t0 = datetime(2026, 12, 23, 10, 0, 0)
+    t0 = datetime.now() - timedelta(seconds=100)
     buf = MRUBuffer(window_seconds=1200.0)
     for i in range(100):
         buf.add(MRUReading(

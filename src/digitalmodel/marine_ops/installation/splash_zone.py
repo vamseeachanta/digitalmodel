@@ -73,7 +73,8 @@ def varying_buoyancy_force(
     Parameters
     ----------
     structure : Structure
-        Structure with length and width for waterplane area.
+        Structure with uniform waterplane area V / height, using the box
+        volume when displacement is omitted.
     wave_amplitude_m : float
         Wave single amplitude [m] (= Hs/2 for significant).
     rho_w : float
@@ -93,7 +94,9 @@ def varying_buoyancy_force(
     """
     non_negative(wave_amplitude_m=wave_amplitude_m)
     positive(rho_w=rho_w)
-    A_wp = structure.length_m * structure.width_m
+    # Assume uniform displacement over the height of an open frame.
+    A_wp = (structure.length_m * structure.width_m if structure.displaced_volume_m3 is None
+            else structure.displaced_volume_m3 / structure.height_m)
     return rho_w * 9.80665 * A_wp * wave_amplitude_m
 
 
@@ -117,8 +120,9 @@ def splash_zone_assessment(
     """Splash-zone slamming and varying-buoyancy estimate, DNV-RP-H103 §4.
 
     Computes slamming and varying buoyancy with the simplified-method wave
-    kinematics of DNV-RP-H103 4.3 (#6307) and adds them to the
-    half-immersed weight to estimate the min/max hook loads. This is not the
+    kinematics of DNV-RP-H103 4.3 (#6307). The minimum compares the
+    entry load (air weight minus upward slam) with the half-immersed
+    weight minus varying buoyancy. This is not the
     full simplified method: drag and mass forces are left out and the load
     groups are added, so ``total_hydrodynamic_force_N``,
     ``max_crane_load_N`` and ``min_crane_load_N`` are estimates (#6326).
@@ -203,14 +207,16 @@ def splash_zone_assessment(
     W_air = s.weight_air_N
 
     # Submerged weight (half-submerged approximation for splash zone)
-    W_sub_half = W_air - 0.5 * rho * 9.80665 * s.length_m * s.width_m * s.height_m
+    W_sub_half = 0.5 * (W_air + s.submerged_weight_N(rho))
 
     # Dynamic hook loads in splash zone
-    # Max: static weight + slamming + varying buoyancy (structure pulled down)
+    # Retain the additive upper estimate using force magnitudes.
     F_max = W_sub_half + F_slam + F_var
 
-    # Min: static weight - varying buoyancy (snap risk — DNV-RP-H103 §4.7)
+    # Upward impact at first contact precedes the immersed buoyancy case.
     F_min = W_sub_half - F_var
+    if v_total > 0:
+        F_min = min(F_min, W_air - F_slam)
 
     # Dynamic amplification factor
     daf = F_max / W_air if W_air > 0 else float("inf")
@@ -239,6 +245,6 @@ def splash_zone_assessment(
             "load_combination": "additive estimate; drag and mass forces not included",
             "weight_air_N": W_air,
             "weight_submerged_half_N": W_sub_half,
-            "snap_risk": F_min < 0,
+            "snap_risk": F_min <= 0,
         },
     )

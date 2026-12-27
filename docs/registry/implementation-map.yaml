@@ -12126,17 +12126,17 @@ families:
     body_sha256: d7d0c3bdb49190d6fc94d38928437aeb741fafb3711f7055b1b45fd5b96bdfd7
   - path: &af79e6bd209 src/digitalmodel/marine_ops/installation/models.py
     symbol: Vessel.has_complete_raos
-    line: 200
+    line: 216
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: marine_ops/installation
-    file_sha256: 0a7fe200f6be480c44b716e719b0a990aaf100b4de8bce47718c6bf14bc6f4a1
+    file_sha256: 341a450b550db0873003cd3d1f9f04252e8fa99cce753053a0b42ade439799e3
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/installation/models.py:L200-L208'
+      evidence: 'src/digitalmodel/marine_ops/installation/models.py:L216-L224'
     body_sha256: 29995506f1c62ed744f10912208efb592d6acbee0f9e5c7bbabb9882aef61e9b
   - path: &a7edfb57472 src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py
     symbol: &a3506839adf AQWAEnhancedParser.parse_lis_file
@@ -12146,7 +12146,7 @@ families:
     signals: *a84f1a640dd
     relation: caller
     module: *adf89d469d1
-    file_sha256: d0af93f5fe21e3bef9b4105a348a5319183863ab4cabfb610e72df24a424b6ae
+    file_sha256: bdd01148277e6ac2c3614c423fa2943612af041d0bcdb2300de281c7dfc388cd
     defects:
     - issue: 2107
       affected: not_checked
@@ -12162,55 +12162,55 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: d0af93f5fe21e3bef9b4105a348a5319183863ab4cabfb610e72df24a424b6ae
+    file_sha256: bdd01148277e6ac2c3614c423fa2943612af041d0bcdb2300de281c7dfc388cd
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L148-L176'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L148-L183'
     body_sha256: 8b5d6f6bcd8a5e180432a1963a14be34dbbf533cfeaa607525246a89ae668e8c
   - path: *a7edfb57472
     symbol: &a712c6181c4 AQWAEnhancedParser._extract_section_lines
-    line: 268
+    line: 275
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *adf89d469d1
-    file_sha256: d0af93f5fe21e3bef9b4105a348a5319183863ab4cabfb610e72df24a424b6ae
+    file_sha256: bdd01148277e6ac2c3614c423fa2943612af041d0bcdb2300de281c7dfc388cd
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L268-L309'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L275-L316'
     body_sha256: 18ea5d161347474adb3936dd7b3a79da21ef8d4891e661a4196a802b31ab7c1a
   - path: *a7edfb57472
     symbol: AQWAEnhancedParser.extract_drag_table
-    line: 561
+    line: 559
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: caller
     module: *adf89d469d1
-    file_sha256: d0af93f5fe21e3bef9b4105a348a5319183863ab4cabfb610e72df24a424b6ae
+    file_sha256: bdd01148277e6ac2c3614c423fa2943612af041d0bcdb2300de281c7dfc388cd
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L561-L578'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L559-L576'
     delegates_to:
     - {path: *a7edfb57472, symbol: *a712c6181c4}
     body_sha256: ed6597cb47f35477f66ad121cc70cf2142f6f8708841de62b199194aa8ee741c
   - path: *a7edfb57472
     symbol: AQWAEnhancedParser.export_to_csv
-    line: 706
+    line: 704
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: d0af93f5fe21e3bef9b4105a348a5319183863ab4cabfb610e72df24a424b6ae
+    file_sha256: bdd01148277e6ac2c3614c423fa2943612af041d0bcdb2300de281c7dfc388cd
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L706-L752'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_enhanced_parser.py:L704-L750'
     body_sha256: 4b30c28d0f8075e34c43993236d9d8208e4aae682f979a0b82f4c37ae48847fa
   - path: &a23f40e7355 src/digitalmodel/marine_ops/marine_analysis/aqwa_reader.py
     symbol: &af32d42607d AQWAReader.parse_lis_file
@@ -12276,29 +12276,33 @@ families:
     body_sha256: 0cef2b56bb41cce647a5f6b862b4a77cb75e4dfc4486131c6057baf5049a955b
   - path: &ad37d112f80 src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py
     symbol: &a2f4be8d665 AQWAReaderFixed.parse_lis_file
-    line: 52
+    line: 51
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: caller
     module: *adf89d469d1
-    file_sha256: 7e86df3bb49a2eb0a64354c7b82285fa6704267e2cfcb523223d2bc13e7bbd0f
+    file_sha256: cfe5a391210c2573e35106a40054649e111c6930c3c01e32e836a1fdf8ca31fe
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L52-L103'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L51-L102'
     delegates_to:
     - {path: *ad37d112f80, symbol: &a99825c9707 AQWAReaderFixed._parse_rao_section_fixed}
     body_sha256: fc7c0be40d86675d5b5c61142a4fac9d757d6cb19cc4d7091e3ebb6d9b2bdff5
   - path: *ad37d112f80
     symbol: *a99825c9707
-    line: 143
+    line: 119
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 7e86df3bb49a2eb0a64354c7b82285fa6704267e2cfcb523223d2bc13e7bbd0f
+    file_sha256: cfe5a391210c2573e35106a40054649e111c6930c3c01e32e836a1fdf8ca31fe
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L143-L240'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/aqwa_reader_fixed.py:L119-L159'
     body_sha256: c71ccf7dad1c061bab62a850078ec3d21c8954aa4f4cc081d3ff4d623dc57c56
   - path: &aaa70209bcf src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py
     symbol: &a2572b10da7 OrcaFlexReader.parse_yml_file
@@ -12308,27 +12312,27 @@ families:
     signals: *a84f1a640dd
     relation: caller
     module: *adf89d469d1
-    file_sha256: 8f089cf4873c56bdfc612d2ca42dd5b3cb159d0e764a41c1671a7f36e2668273
+    file_sha256: 4af3db2be9d1b60c52faabc9751cd0204d14281fbc66acde0c3b9ce65a34f0fc
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L34-L99'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L34-L106'
     delegates_to:
     - {path: *aaa70209bcf, symbol: &a5e28649a2c OrcaFlexReader._parse_orcaflex_rao_data}
     body_sha256: 5212f143548073b820c7da9f0418c231997cfbf38b87508b75f4b6b51f7c1a0f
   - path: *aaa70209bcf
     symbol: *a5e28649a2c
-    line: 155
+    line: 162
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: wrapper
     module: *adf89d469d1
-    file_sha256: 8f089cf4873c56bdfc612d2ca42dd5b3cb159d0e764a41c1671a7f36e2668273
+    file_sha256: 4af3db2be9d1b60c52faabc9751cd0204d14281fbc66acde0c3b9ce65a34f0fc
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L155-L189'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L162-L196'
     delegates_to:
     - {path: *aaa70209bcf, symbol: &a370575074b OrcaFlexReader._extract_frequencies}
     - {path: *aaa70209bcf, symbol: &a15c5cbaee8 OrcaFlexReader._extract_headings}
@@ -12337,59 +12341,59 @@ families:
     body_sha256: 9b51c25f6e796bb0f12c858fce0986ddae62b4e75ace08a39bdce543e2eef7e8
   - path: *aaa70209bcf
     symbol: *a15c5cbaee8
-    line: 191
+    line: 198
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: independent
     module: *adf89d469d1
-    file_sha256: 8f089cf4873c56bdfc612d2ca42dd5b3cb159d0e764a41c1671a7f36e2668273
+    file_sha256: 4af3db2be9d1b60c52faabc9751cd0204d14281fbc66acde0c3b9ce65a34f0fc
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L191-L219'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L198-L226'
     body_sha256: d3a121df2aae042d3dd3eca09e232fd2f72784d3a725f2cd43104bb7c0e58b01
   - path: *aaa70209bcf
     symbol: *a370575074b
-    line: 221
+    line: 238
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 8f089cf4873c56bdfc612d2ca42dd5b3cb159d0e764a41c1671a7f36e2668273
+    file_sha256: 4af3db2be9d1b60c52faabc9751cd0204d14281fbc66acde0c3b9ce65a34f0fc
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L221-L250'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L238-L266'
     body_sha256: 313640becb438572129ad31f507f900e8030e10feaceaf8348d2036713469d57
   - path: *aaa70209bcf
     symbol: *a279c11980e
-    line: 252
+    line: 268
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: independent
     module: *adf89d469d1
-    file_sha256: 8f089cf4873c56bdfc612d2ca42dd5b3cb159d0e764a41c1671a7f36e2668273
+    file_sha256: 4af3db2be9d1b60c52faabc9751cd0204d14281fbc66acde0c3b9ce65a34f0fc
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L252-L303'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L268-L316'
     body_sha256: 156b2973c53fefc11529d3537a159a52acc3373a20f47b8dd077c4e319fd72c6
   - path: *aaa70209bcf
     symbol: *ac2b010a565
-    line: 306
+    line: 318
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *adf89d469d1
-    file_sha256: 8f089cf4873c56bdfc612d2ca42dd5b3cb159d0e764a41c1671a7f36e2668273
+    file_sha256: 4af3db2be9d1b60c52faabc9751cd0204d14281fbc66acde0c3b9ce65a34f0fc
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L306-L324'
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/orcaflex_reader.py:L318-L336'
     body_sha256: c1d311c39d8a9548fca069e9c3e7b12c2115cfd639f509ab5d523127a932ce63
   - path: &a7c7d50edd7 src/digitalmodel/marine_ops/marine_analysis/parsers/aqwa_lis_parser.py
     symbol: &a6e4a183092 AQWALISParser.parse_lis_file
@@ -12558,7 +12562,7 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 614764eb420b4f512534571dec86ce403267e336281fd9cb644456660764f873
+    file_sha256: 31b6e719184fa84edc126fe7babac86ae4e1429563169d3d0e35352818679ee0
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_interpolator.py:L35-L94'}
     body_sha256: d54311695c20ae700d6cc831829630a17233d5e89b2a0adfbca529b4672d617c
@@ -12570,57 +12574,65 @@ families:
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 614764eb420b4f512534571dec86ce403267e336281fd9cb644456660764f873
+    file_sha256: 31b6e719184fa84edc126fe7babac86ae4e1429563169d3d0e35352818679ee0
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_interpolator.py:L255-L292'}
     body_sha256: 0e3c356ef8f250b10d0a009c146308c37fedc99a02511c0b157126ee69ba2f19
   - path: &a291d615edc src/digitalmodel/marine_ops/marine_analysis/rao_processor.py
     symbol: &a7ae3a54a33 RAODataProcessor.import_aqwa_lis_file
-    line: 98
+    line: 102
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 49ad372cc4b5b5ac0a5ab06b0560f0f0b6a4087d1fefefe07b0219a5f2197aef
+    file_sha256: 5ae172cd649f92687ec10763d6121c157768abca6644456f31a183ab1aa087dc
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L98-L149'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L102-L153'
     body_sha256: 7b9f3fdf3b34ee98ca24fb65c511b011078d6955bedbd6652670cf9aa297e255
   - path: *a291d615edc
     symbol: &ad262239577 RAODataProcessor.import_orcaflex_yml_file
-    line: 151
+    line: 155
     kind: reader
     what: *aaa8e7d5515
     signals: *a84f1a640dd
     relation: independent
     module: *adf89d469d1
-    file_sha256: 49ad372cc4b5b5ac0a5ab06b0560f0f0b6a4087d1fefefe07b0219a5f2197aef
+    file_sha256: 5ae172cd649f92687ec10763d6121c157768abca6644456f31a183ab1aa087dc
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L151-L197'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L155-L201'
     body_sha256: b94dd7570a809e3e87a3fc85c8d53e0642de8a715491e8aeefe8b4557d2a6a34
   - path: *a291d615edc
     symbol: RAODataProcessor.get_rao_dataframes
-    line: 199
+    line: 203
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *adf89d469d1
-    file_sha256: 49ad372cc4b5b5ac0a5ab06b0560f0f0b6a4087d1fefefe07b0219a5f2197aef
+    file_sha256: 5ae172cd649f92687ec10763d6121c157768abca6644456f31a183ab1aa087dc
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L199-L255'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L203-L259'
     body_sha256: 3a89c56130b6380c8e9fd25af47626a8d644a7ff332cecef295aa3f5dfdc31a6
   - path: *a291d615edc
     symbol: RAODataProcessor.interpolate_rao_data
-    line: 353
+    line: 357
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: *adf89d469d1
-    file_sha256: 49ad372cc4b5b5ac0a5ab06b0560f0f0b6a4087d1fefefe07b0219a5f2197aef
+    file_sha256: 5ae172cd649f92687ec10763d6121c157768abca6644456f31a183ab1aa087dc
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L353-L368'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/marine_analysis/rao_processor.py:L357-L372'
     body_sha256: a32e1f03ce8ab2aacf60209ec4fd5314764dc075fe92dc99abbab01a73679a7e
   - path: &add9aa7a3d1 src/digitalmodel/marine_ops/marine_analysis/rao_validators.py
     symbol: RAODataValidators._detect_phase_convention
@@ -28273,7 +28285,7 @@ identical_body_groups:
   members:
   - path: *aaa70209bcf
     symbol: *a15c5cbaee8
-    line: 191
+    line: 198
   - path: *a0421327e7a
     symbol: *a2ec3675a5b
     line: 227
@@ -31072,12 +31084,12 @@ rejected_candidates:
   families: *abfd1fc8fc7
 - path: *ad37d112f80
   symbol: *a2f4be8d665
-  line: 52
+  line: 51
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *ad37d112f80
   symbol: *a99825c9707
-  line: 143
+  line: 119
   reason: *a0957e52299
   families: *abfd1fc8fc7
 - path: src/digitalmodel/marine_ops/marine_analysis/catenary/__init__.py
@@ -31209,12 +31221,12 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aaa70209bcf
   symbol: *a5e28649a2c
-  line: 155
+  line: 162
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aaa70209bcf
   symbol: *a370575074b
-  line: 221
+  line: 238
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: src/digitalmodel/marine_ops/marine_analysis/parsers/__init__.py
@@ -31282,12 +31294,12 @@ rejected_candidates:
   families: [*ada1ca9f368]
 - path: *a291d615edc
   symbol: *a7ae3a54a33
-  line: 98
+  line: 102
   reason: *a0957e52299
   families: [*ada1ca9f368]
 - path: *a291d615edc
   symbol: *ad262239577
-  line: 151
+  line: 155
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: &a4ad696a09a src/digitalmodel/marine_ops/marine_analysis/rao_quality_report.py
@@ -37834,21 +37846,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/sling_equal_strain.py
   symbol: vertical_sling_stretch
-  line: 114
+  line: 116
   families:
   - *a60c0aff48e
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/sling_equal_strain.py
   symbol: reference_lengthening_stretch
-  line: 177
+  line: 179
   families:
   - *a60c0aff48e
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/sling_equal_strain.py
   symbol: sling_tension_from_stretch
-  line: 200
+  line: 202
   families:
   - *a60c0aff48e
   disposition: needs_review
@@ -40599,7 +40611,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 809
+  line: 871
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -40641,21 +40653,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAFileError
-  line: 14
+  line: 13
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed
-  line: 19
+  line: 18
   families:
   - *a453a1f09d6
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed._find_displacement_rao_sections
-  line: 105
+  line: 104
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -50546,14 +50558,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1278
+  line: 1447
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1889
+  line: 2060
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -56090,7 +56102,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/rigid_jumper_statics.py
   symbol: _solve
-  line: 79
+  line: 94
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -56125,14 +56137,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAFileError
-  line: 14
+  line: 13
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad37d112f80
   symbol: AQWAReaderFixed
-  line: 19
+  line: 18
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59954,35 +59966,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_lumped_hydrodynamics
-  line: 809
+  line: 871
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_drag_force_n
-  line: 1278
+  line: 1447
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_n
-  line: 1794
+  line: 1964
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: submerged_weight_at_immersion_n
-  line: 1860
+  line: 2031
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: drag_force_n
-  line: 1889
+  line: 2060
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62432,35 +62444,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _water_depth
-  line: 165
+  line: 206
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy
-  line: 1090
+  line: 1153
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: _airy_phase
-  line: 1098
+  line: 1159
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: airy_surface_elevation
-  line: 1103
+  line: 1167
   families:
   - linear-wave-kinematics
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/installation/lift_structure_cases.py
   symbol: assembly_wave_kinematics
-  line: 1188
+  line: 1334
   families:
   - linear-wave-kinematics
   disposition: needs_review

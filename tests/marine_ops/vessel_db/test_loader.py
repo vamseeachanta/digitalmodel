@@ -92,7 +92,7 @@ def test_crane_curves_build():
     assert max(swls) >= 10000.0
     # capacity_at_radius is callable and returns a number.
     any_curve = next(iter(curves.values()))
-    assert isinstance(any_curve.capacity_at_radius(30.0), float)
+    assert isinstance(any_curve.capacity_at_radius(any_curve.radii_m[0]), float)
 
 
 def test_crane_curve_capacities_plausible():

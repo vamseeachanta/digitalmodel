@@ -76,20 +76,39 @@ def _dp_int(dp_class) -> Optional[int]:
         return None
     import re
 
-    m = re.search(r"(?:DP[^0-9]*|class[^0-9]*|\b)([0-3])\b", str(dp_class), re.I)
-    return int(m.group(1)) if m else None
+    value = str(dp_class).strip()
+    for pattern in (r"\bDP[ -]*(?:class[ -]*)?([0-3])\b", r"\bclass[ -]*([0-3])\b", r"^([0-3])$"):
+        matches = set(re.findall(pattern, value, re.I))
+        if matches:
+            return int(matches.pop()) if len(matches) == 1 else None
+    return None
+
+
+def crane_rating(info: dict, radius_m: float) -> tuple[float | None, bool]:
+    """Best individual rating in tonnes and whether only a headline is available."""
+    curves = [info["crane_curve"]]
+    if "aux_crane_curve" in info:
+        curves.append(info["aux_crane_curve"])
+    if all(len(c.radii_m) == 1 and c.radii_m[0] == 0 for c in curves):
+        return curves[0].capacity_at_radius(radius_m), True
+    supported = (
+        curve.capacity_at_radius(radius_m) for curve in curves
+        if len(curve.radii_m) and min(curve.radii_m) <= radius_m <= max(curve.radii_m)
+    )
+    return max(supported, default=None), False
 
 
 def assess_vessel(name: str, info: dict, req: LiftRequirement) -> SuitabilityResult:
     """Score one installation-vessel entry (from installation_vessels) for a lift."""
-    curve = info["crane_curve"]
-    swl = curve.capacity_at_radius(req.radius_m)
+    rating, headline_only = crane_rating(info, req.radius_m)
+    swl = rating if rating is not None else 0.0
     static_margin = swl / req.weight_te if req.weight_te > 0 else 0.0
     dyn_margin = swl / (req.weight_te * req.daf) if req.weight_te > 0 else 0.0
 
     base_tier = _SOURCE_TIER.get(info.get("source", ""), ConfidenceTier.GENERIC)
     # Headline-only SWL (no published radius curve) is weaker evidence.
-    headline_only = len(curve.radii_m) <= 1 or float(curve.radii_m.max()) == 0.0
+    if rating is None:
+        base_tier = ConfidenceTier.GAP
     crane_tier = (
         ConfidenceTier.ESTIMATED
         if headline_only and base_tier.score > ConfidenceTier.ESTIMATED.score

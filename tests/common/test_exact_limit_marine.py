@@ -98,12 +98,12 @@ def _gate(value, limit, above_is_safe):
 
 
 def _mru(heave=0.0, roll=0.0):
-    start = datetime(2026, 1, 1)
+    start = datetime.now() - timedelta(seconds=200)
     machine, buffer = rt.InstallationStateMachine(), rt.MRUBuffer()
     for i in range(10):
         buffer.add(
             rt.MRUReading(
-                start + timedelta(seconds=i),
+                start + timedelta(seconds=20 * i),
                 heave_m=heave * (-1) ** i,
                 roll_deg=roll if i == 0 else 0.0,
             )

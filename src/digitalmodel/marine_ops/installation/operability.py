@@ -117,11 +117,18 @@ def compute_operability(
     OperabilityResult
         Hs limits, governing criterion, and details.
     """
+    frequencies = _finite_real_1d(vessel.rao_frequencies, "rao_frequencies")
+    if frequencies.size < 2 or np.any(np.diff(frequencies) <= 0):
+        raise ValueError("rao_frequencies needs at least two strictly increasing values")
+    headings = _finite_real_1d(vessel.rao_headings, "rao_headings")
+    if not headings.size or not np.isfinite(heading_deg):
+        raise ValueError("finite heading and RAO headings required")
+
     # Get crane tip RAOs for this vessel
     tip_raos = crane_tip_raos(vessel)
 
     # Find heading index (nearest neighbour)
-    hdg_idx = int(np.argmin(np.abs(vessel.rao_headings - heading_deg)))
+    hdg_idx = int(np.argmin(np.abs((headings - heading_deg + 180) % 360 - 180)))
 
     # Crane tip heave RAO for this heading
     heave_rao = tip_raos["heave"]["amplitude"][:, hdg_idx]
@@ -272,7 +279,8 @@ def weather_window_operability(
         integer and float scalars are accepted (#6412). An all-bool array is
         refused; a bool inside a mixed list is read as 0 or 1.
     ValueError
-        If ``details["tp_range_s"]`` is not in strictly ascending order.
+        If the Tp curve is not strictly ascending or a populated bin
+        lies outside its assessed period range.
     """
     scatter_hs = _finite_real_1d(scatter_hs, "scatter_hs")
     scatter_tp = _finite_real_1d(scatter_tp, "scatter_tp")
@@ -324,6 +332,11 @@ def weather_window_operability(
         raise ValueError("scatter_counts must be finite (no NaN or inf)")
     if np.any(scatter_counts < 0):
         raise ValueError("scatter_counts must be non-negative occurrence counts")
+
+    if len(tp_limits):
+        outside = (scatter_tp < tp_limits[0]) | (scatter_tp > tp_limits[-1])
+        if np.any(scatter_counts[:, outside] > 0):
+            raise ValueError("populated Tp bin outside assessed period range")
 
     if scatter_counts.size == 0 or np.max(scatter_counts) == 0:
         return 0.0

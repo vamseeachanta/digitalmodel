@@ -156,12 +156,15 @@ class AQWAEnhancedParser:
         frequency = None
         for line in section.splitlines():
             tokens = line.split()
-            if len(tokens) not in (13, 15):
+            if not tokens or line.strip() == "1" or not (
+                    FLOAT_PATTERN.fullmatch(tokens[0]) or tokens[0].startswith("*****")):
                 continue
+            if len(tokens) not in (13, 15):
+                raise AQWAFileError("Incomplete RAO row")
             try:
                 numbers = [float(token) for token in tokens]
-            except ValueError:
-                continue
+            except ValueError as exc:
+                raise AQWAFileError("Invalid RAO row") from exc
             if len(numbers) == 15:
                 _, frequency, heading, *values = numbers
             else:
@@ -170,9 +173,13 @@ class AQWAEnhancedParser:
                 raise AQWAFileError("RAO continuation before frequency")
             if not all(np.isfinite(numbers)):
                 raise AQWAFileError("Nonfinite RAO row")
-            data.setdefault(frequency, {})[heading] = {
+            target = data.setdefault(frequency, {})
+            response = {
                 dof: {"amplitude": values[2*i], "phase": values[2*i+1]}
                 for i, dof in enumerate(DEFAULT_DOF_LABELS)}
+            if heading in target and target[heading] != response:
+                raise AQWAFileError("Conflicting RAO rows at one frequency and heading")
+            target[heading] = response
         return data
 
     def _interpret_continuation_line(self, line: str, period: float, freq: float) -> Optional[Tuple[float, Dict[str, Dict[str, float]]]]:
@@ -366,25 +373,16 @@ class AQWAEnhancedParser:
         rows: List[List[float]] = []
         for raw_line in lines:
             floats = FLOAT_PATTERN.findall(raw_line)
-            if len(floats) < 1:
+            if not floats:
                 continue
-            try:
-                row = [float(val) for val in floats[:6]]
-            except ValueError:
-                continue
-            rows.append(row)
-
-        if not rows:
-            return np.empty((0, 0))
+            if len(floats) != 6 or "*" in raw_line:
+                raise AQWAFileError("Expected six matrix coefficients per row")
+            rows.append([float(value) for value in floats])
 
         matrix = np.asarray(rows, dtype=float)
-        if matrix.shape[1] < 6:
-            padding = 6 - matrix.shape[1]
-            matrix = np.pad(matrix, ((0, 0), (0, padding)))
-        if matrix.shape[0] < 6:
-            padding = 6 - matrix.shape[0]
-            matrix = np.pad(matrix, ((0, padding), (0, 0)))
-        return matrix[:6, :6]
+        if matrix.shape != (6, 6) or not np.isfinite(matrix).all():
+            raise AQWAFileError("Expected six complete finite matrix rows")
+        return matrix
 
     def _parse_drag_table_lines(self, lines: List[str]) -> List[Dict[str, Any]]:
         entries: List[Dict[str, Any]] = []

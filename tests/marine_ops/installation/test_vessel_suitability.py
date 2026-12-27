@@ -95,5 +95,8 @@ def test_rank_fleet_orders_and_runs():
 def test_assess_named_normalised_match():
     # 'Sleipnir' should match the WED 'SLEIPNIR' entry regardless of case/prefix.
     r = assess_named("SSCV Sleipnir", LiftRequirement(weight_te=2000.0, radius_m=40.0, daf=1.30))
-    if r is not None:  # present only when the WED fleet is available
+    assert r is not None
+    if r.confidence == ConfidenceTier.GAP:
+        assert not r.defensible and r.swl_at_radius_te == 0
+    else:
         assert r.swl_at_radius_te > 0

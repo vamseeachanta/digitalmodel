@@ -53,6 +53,8 @@ class HourlyCampaign:
         if not index.equals(index.floor("h")):
             raise ValueError("timestamps must lie on UTC hour boundaries")
         self._grid = pd.date_range(index[0], index[-1], freq="h")
+        if any(isinstance(value, (bool, np.bool_)) for value in hs):
+            raise ValueError("Hs must be a measurement, not a boolean")
         series = hs.set_axis(index).reindex(self._grid)
         values = series.to_numpy(dtype=float, na_value=np.nan)
         if np.isinf(values).any() or (values < 0).any():

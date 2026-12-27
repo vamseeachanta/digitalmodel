@@ -20,7 +20,7 @@ from digitalmodel.marine_ops.installation.models import (
 
 def _generate_readings(n, heave_amp, roll_amp, pitch_amp, dt_s=1.0):
     """Generate n synthetic MRU readings."""
-    t0 = datetime(2026, 3, 27, 10, 0, 0)
+    t0 = datetime.now() - timedelta(seconds=n * dt_s)
     readings = []
     for i in range(n):
         readings.append(MRUReading(
@@ -115,7 +115,7 @@ class TestInstallationStateMachine:
         )
         buf = MRUBuffer(window_seconds=120.0)
         # Heave that puts sig_heave at ~80-100% of threshold
-        for r in _generate_readings(50, heave_amp=1.0, roll_amp=0.5, pitch_amp=0.3):
+        for r in _generate_readings(50, heave_amp=1.0, roll_amp=0.5, pitch_amp=0.3, dt_s=2.0):
             buf.add(r)
         state = sm.check_criteria(buf)
         # Should be either GO or MARGINAL (depending on exact std)

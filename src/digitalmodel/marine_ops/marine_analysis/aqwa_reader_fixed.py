@@ -1,8 +1,7 @@
 """ANSYS AQWA .lis file parser using Fortran fixed-width format.
 
 This module provides functionality to parse ANSYS AQWA output files using
-fixed character positions similar to Fortran formatting. It also handles
-missing data by using values from the previous row.
+fixed character positions and requiring six complete response pairs per row.
 """
 
 import re
@@ -106,38 +105,15 @@ class AQWAReaderFixed:
         """Find all displacement RAO sections in the content."""
         sections = []
         
-        # Find all matches
-        matches = list(self.rao_section_pattern.finditer(content))
-        
-        for i, match in enumerate(matches):
-            start_pos = match.start()
-            
-            # Find the end of this section
-            if i < len(matches) - 1:
-                # End at the next RAO section
-                end_pos = matches[i + 1].start()
-            else:
-                # This is the last section, find a good end point
-                end_pos = len(content)
-                
-                # Look for common section endings
-                section_content = content[start_pos:]
-                end_patterns = [
-                    r'\n\s*\*{10,}',  # Line of asterisks
-                    r'\n\s*H Y D R O D Y N A M I C',  # Next major section
-                    r'\n\s*WAVE DRIFT',
-                    r'\n\s*END OF'
-                ]
-                
-                for pattern in end_patterns:
-                    match_end = re.search(pattern, section_content)
-                    if match_end:
-                        end_pos = start_pos + match_end.start()
-                        break
-            
-            section = content[start_pos:end_pos]
-            sections.append(section)
-        
+        for match in self.rao_section_pattern.finditer(content):
+            tail = content[match.end():]
+            boundary = re.search(
+                r"(?m)^.*R\.A\.O\.S-VARIATION|^ *(?:\*{10,}|H Y D R O D Y N A M I C|WAVE DRIFT|END OF)",
+                tail,
+            )
+            end = match.end() + boundary.start() if boundary else len(content)
+            sections.append(content[match.start():end])
+
         return sections
     
     def _parse_rao_section_fixed(self, section: str) -> Dict[float, Dict[float, Dict[str, Dict[str, float]]]]:
@@ -159,125 +135,25 @@ class AQWAReaderFixed:
         
         rao_data = {}
         current_freq = None
-        current_period = None
-        previous_dof_values = None  # Store previous row's DOF values
-        debug_mode = False  # Set to True to enable debug output
-        
-        for line_idx in range(data_start, len(lines)):
-            line = lines[line_idx]
-            
-            # Skip empty lines and separators
-            if not line or line.strip().startswith('-'):
+        for line in lines[data_start:]:
+            if not line.strip(" -\t") or not re.match(r"^\s*[-+.0-9]", line):
                 continue
-            
-            # Stop at major section boundary
-            if '*' in line and len(line.replace('*', '').replace(' ', '')) < 5:
-                break
-            
-            # Check if line is long enough
-            if len(line) < 27:
+            if line.strip() == "1":  # listing page break
                 continue
-            
             try:
-                # Check if this is a full line or continuation
-                period_str = line[self.full_line_format['period'][0]:self.full_line_format['period'][1]].strip()
-                freq_str = line[self.full_line_format['freq'][0]:self.full_line_format['freq'][1]].strip()
-                
-                if period_str and freq_str:
-                    # This is a full line
-                    period = float(period_str)
-                    freq = float(freq_str)
-                    direction_str = line[self.full_line_format['direction'][0]:self.full_line_format['direction'][1]].strip()
-                    direction = float(direction_str)
-                    
-                    current_freq = freq
-                    current_period = period
-                    
-                    # Extract DOF values starting from data_start position
-                    dof_values = self._extract_dof_values_fixed(line, self.full_line_format['data_start'])
-                    
-                    if dof_values:
-                        if freq not in rao_data:
-                            rao_data[freq] = {}
-                        rao_data[freq][direction] = dof_values
-                        previous_dof_values = dof_values  # Store for potential use
-                    
-                else:
-                    # This is a continuation line
-                    # Try to extract direction from the line more flexibly
-                    # The direction should be the first numeric value in the line
-                    line_stripped = line.strip()
-                    if line_stripped and current_freq is not None:
-                        parts = line_stripped.split()
-                        if parts and parts[0]:
-                            try:
-                                direction = float(parts[0])
-                                
-                                # Sanity check: direction should be between -180 and 180
-                                if -180 <= direction <= 180:
-                                    # Find where this direction value starts in the original line
-                                    dir_start = line.find(parts[0])
-                                    
-                                    # Extract DOF values starting after the direction
-                                    # The data should still start around column 27
-                                    dof_values = self._extract_dof_values_fixed(line, self.cont_line_format['data_start'])
-                                    
-                                    # If extraction failed but we have previous values, use them
-                                    if not dof_values and previous_dof_values:
-                                        dof_values = previous_dof_values
-                                    
-                                    if dof_values:
-                                        rao_data[current_freq][direction] = dof_values
-                                        previous_dof_values = dof_values  # Update stored values
-                            except ValueError:
-                                # Not a valid direction, skip
-                                pass
-                
-            except (ValueError, IndexError) as e:
-                # Skip lines that can't be parsed
-                continue
-        
+                if line[:16].strip():
+                    float(line[:8])
+                    current_freq = float(line[8:16])
+                direction = float(line[16:27])
+                values = [float(line[pos:pos + self.value_width])
+                          for pos in range(27, 27 + 12 * self.value_width, self.value_width)]
+            except ValueError as exc:
+                raise AQWAFileError("Incomplete or invalid fixed-width RAO row") from exc
+            if current_freq is None or not np.isfinite([current_freq, direction, *values]).all():
+                raise AQWAFileError("RAO row needs a frequency and finite responses")
+            raos = rao_data.setdefault(current_freq, {})
+            raos[direction] = {
+                dof: {"amplitude": values[2*i], "phase": values[2*i+1]}
+                for i, dof in enumerate(("surge", "sway", "heave", "roll", "pitch", "yaw"))
+            }
         return rao_data
-    
-    def _extract_dof_values_fixed(self, line: str, start_pos: int) -> Optional[Dict[str, Dict[str, float]]]:
-        """Extract DOF values using fixed-width format."""
-        if len(line) < start_pos:
-            return None
-        
-        data_part = line[start_pos:]
-        dof_names = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
-        
-        result = {}
-        values = []
-        
-        # Extract values using fixed width
-        pos = 0
-        while pos < len(data_part) and len(values) < 12:  # 6 DOF * 2 (amp, phase)
-            val_str = data_part[pos:pos + self.value_width].strip()
-            if val_str:
-                try:
-                    val = float(val_str)
-                    values.append(val)
-                except ValueError:
-                    # If we can't parse a value, use 0.0
-                    values.append(0.0)
-            pos += self.value_width
-        
-        # Ensure we have exactly 12 values (6 DOF * 2)
-        while len(values) < 12:
-            values.append(0.0)
-        
-        # Assign values to DOFs (amplitude, phase pairs)
-        for i, dof in enumerate(dof_names):
-            amp_idx = i * 2
-            phase_idx = i * 2 + 1
-            
-            if amp_idx < len(values) and phase_idx < len(values):
-                result[dof] = {
-                    'amplitude': values[amp_idx],
-                    'phase': values[phase_idx]
-                }
-            else:
-                result[dof] = {'amplitude': 0.0, 'phase': 0.0}
-        
-        return result

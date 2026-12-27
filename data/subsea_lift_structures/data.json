@@ -169,7 +169,7 @@
    "description": "Suction anchor lowered through the splash zone: spar buoy of 31 stacked cylinders, OD 5 m, 30 m long, top cap 0.05 m (ID 0) then walls of ID 4.9 m; slam entry coefficient 5.15 on the cap cylinder only",
    "water_depth_m": 500.0,
    "mass_kg": 190000.0,
-   "displaced_volume_m3": 24.269195948062734,
+   "displaced_volume_m3": 24.26919594806273,
    "height_m": 30.0,
    "centre_of_mass_m": [
     0.0,
@@ -179,7 +179,7 @@
    "centre_of_volume_m": [
     0.0,
     0.0,
-    14.418213702043653
+    15.581786297956347
    ],
    "moments_of_inertia_kg_m2": [
     14843750.0,
@@ -194,12 +194,12 @@
    "drag_area_m2": [
     150.0,
     150.0,
-    489.84999999999974
+    489.8499999999998
    ],
    "drag_coefficient": [
     0.85,
     0.85,
-    0.04174188016739812
+    0.041741880167398195
    ],
    "added_mass_coefficient": null,
    "slam_area_m2": null,

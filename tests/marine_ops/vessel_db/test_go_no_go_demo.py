@@ -59,13 +59,13 @@ def test_radius_curve_is_applied_when_published():
     """A vessel with a published radius curve gives different SWL at different radii."""
     near = {
         v.vessel: v
-        for v in demo.screen_fleet(lift_te=1000.0, radius_m=25.0, lift_location=LIFT_LOCATION)
+        for v in demo.screen_fleet(lift_te=1000.0, radius_m=28.0, lift_location=LIFT_LOCATION)
     }
     far = {
         v.vessel: v
         for v in demo.screen_fleet(lift_te=1000.0, radius_m=45.0, lift_location=LIFT_LOCATION)
     }
-    curved = [name for name, v in near.items() if not v.headline_only]
+    curved = [name for name, v in near.items() if not v.headline_only and v.swl_at_radius_te > 0]
     assert curved, "expected at least one vessel with a published radius curve"
     name = curved[0]
     assert (
@@ -76,7 +76,10 @@ def test_radius_curve_is_applied_when_published():
 def test_decisions_are_valid_states():
     for v in demo.screen_fleet(lift_te=2500.0, radius_m=40.0, lift_location=LIFT_LOCATION):
         assert v.decision in {"GO", "MARGINAL", "NO_GO"}
-        assert v.swl_at_radius_te > 0
+        if v.swl_at_radius_te == 0:
+            assert v.decision == "NO_GO" and "not established" in v.note
+        else:
+            assert v.swl_at_radius_te > 0
 
 
 def test_no_lift_factor_is_assumed():

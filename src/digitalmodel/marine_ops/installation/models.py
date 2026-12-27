@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import NamedTuple
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import non_negative, positive
 
 
 class InstallationPhase(Enum):
@@ -113,6 +113,8 @@ class Structure:
             if self.displaced_volume_m3 is None
             else positive("displaced_volume_m3", self.displaced_volume_m3)
         )
+        if volume > box and not math.isclose(volume, box, rel_tol=1e-14):
+            raise ValueError("displaced_volume_m3 exceeds the bounding box")
         return mass * 9.80665 - rho * 9.80665 * volume
 
 
@@ -163,7 +165,21 @@ class CraneCurve:
 
     def capacity_at_radius(self, radius_m: float) -> float:
         """Interpolated crane capacity [te] at a given radius."""
-        return float(np.interp(radius_m, self.radii_m, self.capacities_te))
+        radius = non_negative("radius_m", radius_m)
+        hook = positive("max_hook_load_te", self.max_hook_load_te)
+        points = sorted(
+            (non_negative("radius", r), non_negative("capacity", c))
+            for r, c in zip(self.radii_m, self.capacities_te, strict=True)
+        )
+        if not points:
+            raise ValueError("empty crane chart")
+        radii, capacities = zip(*points)
+        if len(set(radii)) != len(radii):
+            raise ValueError("duplicate crane radii")
+        # A lone zero-radius record carries only the headline load.
+        if radii != (0.0,) and not radii[0] <= radius <= radii[-1]:
+            raise ValueError("radius_m outside crane chart")
+        return min(hook, float(np.interp(radius, radii, capacities)))
 
 
 @dataclass

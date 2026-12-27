@@ -219,7 +219,8 @@ def _spar_fields(buoy: dict[str, Any]) -> dict[str, Any]:
     cylinders = []
     volume = moment = normal_area = axial_area = normal_cd_area = axial_cd_area = 0.0
     z = float(buoy["StackBaseCentre"][2])
-    for cyl in buoy["Cylinders"]:
+    # Orcina Buoy Discretisation p. 2 lists the top cylinder first.
+    for cyl in reversed(buoy["Cylinders"]):
         od, inner, length = (float(cyl[k]) for k in (
             "CylinderOuterDiameter", "CylinderInnerDiameter", "CylinderLength"))
         cd = _floats(cyl["DragForceCoefficient"])
@@ -243,9 +244,9 @@ def _spar_fields(buoy: dict[str, Any]) -> dict[str, Any]:
         "centre_of_volume_m": [0.0, 0.0, moment / volume],
         "drag_area_m2": [normal_area, normal_area, axial_area],
         "drag_coefficient": [normal_cd_area / normal_area, normal_cd_area / normal_area,
-                             axial_cd_area / axial_area],
+                             axial_cd_area / axial_area if axial_area else 0.0],
         "added_mass_coefficient": None,
-        "cylinders": cylinders,
+        "cylinders": cylinders[::-1],
     }
 
 
@@ -298,12 +299,14 @@ def extract_row(source_dir: str | Path, buoy_name: str,
                         "LumpedBuoySlamForceDataExit"))
     if len(env["WaveTrains"]) != 1:
         raise ValueError("extract_row reads one wave train only")
-    if env.get("VerticalCurrentVariationMethod") != "Interpolated" or any(
-            float(factor) != 1.0 for _depth, factor, _rot in env["CurrentDepth, CurrentFactor, CurrentRotation"]):
+    profile = env["CurrentDepth, CurrentFactor, CurrentRotation"]
+    rotations = {validate.finite("CurrentRotation", _yaml_number(rot)) for _, _, rot in profile}
+    if (env.get("VerticalCurrentVariationMethod") != "Interpolated" or len(rotations) != 1
+            or any(float(factor) != 1.0 for _, factor, _ in profile)):
         raise ValueError("extract_row reads uniform current profiles only")
     row = {
         "water_depth_m": _water_depth(env),
-        "mass_kg": float(buoy["Mass"]) * 1000.0,
+        "mass_kg": validate.non_negative("Mass", _yaml_number(buoy["Mass"])) * 1000.0,
         "displaced_volume_m3": shape["displaced_volume_m3"],
         "height_m": shape["height_m"],
         "centre_of_mass_m": _floats(buoy["CentreOfMass"]),
@@ -320,19 +323,19 @@ def extract_row(source_dir: str | Path, buoy_name: str,
             "water_density_kg_m3": float(env["Density"]) * 1000.0,
             "sea_state": _sea_state_or_components(env["WaveTrains"][0]),
             "current": {"profile": "uniform", "speed_m_s": float(env["RefCurrentSpeed"]),
-                        "direction_deg": float(env["RefCurrentDirection"])},
+                        "direction_deg": float(env["RefCurrentDirection"]) + rotations.pop()},
         },
     }
     if "cylinders" in shape:
         row["cylinders"] = shape["cylinders"]
-    children = [_child_buoy(b) for b in buoys
+    children = [_child_buoy(b, _rho(row)) for b in buoys
                 if b["Connection"] == buoy_name and b["Name"] != slam_buoy_name]
     if children:
         row["child_buoys"] = children
     return row
 
 
-def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
+def _child_buoy(buoy: dict[str, Any], rho: float) -> dict[str, Any]:
     """A lumped child buoy on the structure (F07: trapped water, top-cap added mass).
 
     The fields are the example's own inputs, te converted to kg: position on
@@ -342,15 +345,21 @@ def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
     """
     if buoy["BuoyType"] != "Lumped buoy" or buoy["LumpedBuoyAddedMassMethod"] != "Diagonal values":
         raise ValueError("extract_row reads lumped child buoys with diagonal added mass only")
+    masses = _hydro_axes(buoy, "HydrodynamicMass", default=None, nonnegative=True)
+    ca = _hydro_axes(buoy, "AddedMassCoefficient")
+    cm = _hydro_axes(buoy, "FluidAccelerationForceCoefficient", default=None)
+    volume = validate.non_negative("Volume", _yaml_number(buoy["Volume"]))
     return {
         "name": buoy["Name"],
         "position_on_parent_m": _floats(buoy["InitialPosition"]),
         "height_m": float(buoy["Height"]),
-        "mass_kg": float(buoy["Mass"]) * 1000.0,
-        "volume_m3": float(buoy["Volume"]),
-        "hydrodynamic_mass_kg": [float(v) * 1000.0 for v in buoy["HydrodynamicMass"]],
-        "added_mass_coefficient": _floats(buoy["AddedMassCoefficient"]),
-        "fluid_acceleration_force_coefficient": _floats(buoy["FluidAccelerationForceCoefficient"]),
+        "mass_kg": validate.non_negative("Mass", _yaml_number(buoy["Mass"])) * 1000.0,
+        "volume_m3": volume,
+        "hydrodynamic_mass_kg": [rho * volume if v is None else v * 1000.0 for v in masses],
+        "added_mass_coefficient": ca,
+        "fluid_acceleration_force_coefficient": [
+            1.0 + c if v is None else v for c, v in zip(ca, cm)
+        ],
         "drag_area_m2": _floats(buoy["DragArea"]),
         "drag_coefficient": _floats(buoy["DragForceCoefficient"]),
         "slam_area_m2": float(buoy["LumpedBuoySlamArea"]),
@@ -1954,7 +1963,8 @@ def _rho(row: dict[str, Any]) -> float:
 
 def submerged_weight_n(row: dict[str, Any]) -> float:
     """Weight in water when fully submerged, (M - rho V) g, N."""
-    return (row["mass_kg"] - _rho(row) * row["displaced_volume_m3"]) * STANDARD_GRAVITY
+    mass = validate.non_negative("mass_kg", row["mass_kg"])
+    return (mass - _rho(row) * row["displaced_volume_m3"]) * STANDARD_GRAVITY
 
 
 #: Ends of a spar stack that can enter the water first (#7305), by the

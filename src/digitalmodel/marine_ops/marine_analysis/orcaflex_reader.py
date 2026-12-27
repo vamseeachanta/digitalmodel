@@ -89,7 +89,14 @@ class OrcaFlexReader:
         rao_data_raw = draught_data[self.displacement_raos_key]
         
         # Parse the RAO data structure
-        frequencies, headings, raos = self._parse_orcaflex_rao_data(rao_data_raw)
+        axis = vessel_data.get("WavesReferredToBy", "period (s)")
+        frequencies, headings, raos = self._parse_orcaflex_rao_data(rao_data_raw, axis)
+        if vessel_data.get("RAOResponseUnits") == "radians":
+            for dof in ("roll", "pitch", "yaw"):
+                raos[dof]["amplitude"] = np.rad2deg(raos[dof]["amplitude"])
+        if vessel_data.get("RAOPhaseUnitsConvention") == "radians":
+            for response in raos.values():
+                response["phase"] = np.rad2deg(response["phase"])
         
         return {
             'frequencies': frequencies,
@@ -152,7 +159,7 @@ class OrcaFlexReader:
         
         return None
     
-    def _parse_orcaflex_rao_data(self, rao_data_raw: Any) -> Tuple[np.ndarray, np.ndarray, Dict]:
+    def _parse_orcaflex_rao_data(self, rao_data_raw: Any, axis="period (s)") -> Tuple[np.ndarray, np.ndarray, Dict]:
         """Parse OrcaFlex RAO data structure.
         
         Returns:
@@ -165,7 +172,7 @@ class OrcaFlexReader:
         if isinstance(rao_data_raw, dict):
             # Extract headings from the data structure
             headings = self._extract_headings(rao_data_raw)
-            frequencies = self._extract_frequencies(rao_data_raw)
+            frequencies = self._extract_frequencies(rao_data_raw, axis)
             
             # Initialize RAO data structure
             raos = {
@@ -177,7 +184,7 @@ class OrcaFlexReader:
             }
             
             # Parse RAO values
-            self._fill_rao_values(rao_data_raw, frequencies, headings, raos)
+            self._fill_rao_values(rao_data_raw, frequencies, headings, raos, axis)
             
         elif isinstance(rao_data_raw, list):
             # If it's a list, it might be a table format
@@ -218,7 +225,17 @@ class OrcaFlexReader:
         
         return sorted(headings)
     
-    def _extract_frequencies(self, rao_data: Dict) -> List[float]:
+    @staticmethod
+    def _angular_frequency(value, axis):
+        if axis == "period (s)":
+            return rao_period_to_frequency(value)
+        if axis not in ("frequency (rad/s)", "frequency (Hz)"):
+            raise OrcaFlexFileError(f"Unknown WavesReferredToBy {axis!r}")
+        if not np.isfinite(value) or value < 0:
+            raise OrcaFlexFileError("Expected a finite nonnegative frequency")
+        return value if axis == "frequency (rad/s)" else 2 * np.pi * value
+
+    def _extract_frequencies(self, rao_data: Dict, axis="period (s)") -> List[float]:
         """Extract frequency values from RAO data structure."""
         frequencies = []
         
@@ -241,8 +258,7 @@ class OrcaFlexReader:
                             if isinstance(row, list) and len(row) > 0:
                                 periods_set.add(row[0])  # First column is period/frequency
             
-            # Convert periods to frequencies (assuming periods in seconds)
-            frequencies = [rao_period_to_frequency(p) for p in periods_set]
+            frequencies = [self._angular_frequency(p, axis) for p in periods_set]
         
         if not frequencies:
             raise OrcaFlexFileError("No frequencies found in RAO data")
@@ -250,7 +266,7 @@ class OrcaFlexReader:
         return sorted(frequencies)
     
     def _fill_rao_values(self, rao_data: Dict, frequencies: List[float], 
-                        headings: List[float], raos: Dict) -> None:
+                        headings: List[float], raos: Dict, axis="period (s)") -> None:
         """Fill RAO values from the raw data structure."""
         # Build a lookup table from the OrcaFlex RAO data
         data_lookup = {}  # {heading: {frequency: {dof: {'amplitude': amp, 'phase': phase}}}}
@@ -273,8 +289,9 @@ class OrcaFlexReader:
                         # Row format: [period, surge_amp, surge_phase, sway_amp, sway_phase, 
                         #              heave_amp, heave_phase, roll_amp, roll_phase, 
                         #              pitch_amp, pitch_phase, yaw_amp, yaw_phase]
-                        period = row[0]
-                        frequency = rao_period_to_frequency(period)
+                        frequency = self._angular_frequency(row[0], axis)
+                        if not np.isfinite(np.asarray(row[1:13], dtype=float)).all():
+                            raise OrcaFlexFileError("Expected finite RAO amplitudes and phases")
                         
                         if heading not in data_lookup:
                             data_lookup[heading] = {}
@@ -291,18 +308,13 @@ class OrcaFlexReader:
         # Fill the RAO arrays
         for i, freq in enumerate(frequencies):
             for j, heading in enumerate(headings):
-                for dof in self.dof_names:
-                    dof_lower = dof.lower()
-                    
-                    if (heading in data_lookup and 
-                        freq in data_lookup[heading] and 
-                        dof_lower in data_lookup[heading][freq]):
-                        
-                        rao_value = data_lookup[heading][freq][dof_lower]
-                        raos[dof_lower]['amplitude'][i, j] = rao_value['amplitude']
-                        raos[dof_lower]['phase'][i, j] = rao_value['phase']
-    
-    
+                values = data_lookup.get(heading, {}).get(freq)
+                if values is None:
+                    raise OrcaFlexFileError(f"Missing RAO at {freq} rad/s, {heading} deg")
+                for dof, response in values.items():
+                    raos[dof]["amplitude"][i, j] = response["amplitude"]
+                    raos[dof]["phase"][i, j] = response["phase"]
+
     def _parse_table_format(self, rao_table: List) -> Tuple[List[float], List[float], Dict]:
         """Parse RAO data in table format."""
         # This would handle cases where RAO data is provided as a list of rows

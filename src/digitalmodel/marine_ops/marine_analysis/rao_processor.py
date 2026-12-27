@@ -45,7 +45,11 @@ class RAOData:
     def is_valid(self) -> bool:
         """Check if RAO data is valid and complete."""
         required_dofs = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
-        return all(dof in self.raos for dof in required_dofs)
+        return all(
+            dof in self.raos and field in self.raos[dof]
+            and np.isfinite(np.asarray(self.raos[dof][field], dtype=float)).all()
+            for dof in required_dofs for field in ("amplitude", "phase")
+        )
 
 
 @dataclass

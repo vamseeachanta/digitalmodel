@@ -77,8 +77,8 @@ def test_displaced_volume_is_the_cylinder_stack(anchor):
 
 
 def test_centre_of_volume_along_the_stack(anchor):
-    z = (CAP * 0.025 + math.pi / 4 * (25 - 4.9**2) * (0.95 * (0.05 + 0.475)
-         + sum(1.0 * (1.0 + 0.5 + k) for k in range(29)))) / VOLUME
+    # Orcina Buoy Discretisation p. 2 numbers from the top down.
+    z = (CAP * 29.975 + WALL * 14.975) / VOLUME
     assert anchor["centre_of_volume_m"] == pytest.approx([0.0, 0.0, z], rel=1e-12)
 
 

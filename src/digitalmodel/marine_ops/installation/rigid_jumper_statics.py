@@ -31,15 +31,30 @@ def payload_loads(model: dict) -> dict[str, float]:
     ):
         raise ValueError("Unsupported contents model")
     env = model["Environment"]
-    z = [row[2] for line in [pipe, *connectors]
-         for row in native_rows(line, "StartingShapeX", "StartingShapeY", "StartingShapeZ")]
-    if min(z) <= env["WaterSurfaceZ"] <= max(z):
-        raise ValueError("Partial immersion is outside the static load check")
-    rho = env["Density"] if max(z) < env["WaterSurfaceZ"] else 0
     types = {t["Name"]: t for t in model["LineTypes"]}
     coatings = {c["Name"]: native_rows(c, "LayerThickness", "LayerMaterialDensity")
                 for c in model["VariableData"]["Coatingsorlinings"]}
     clumps = {c["Name"]: c for c in model["ClumpTypes"]}
+
+    # Bound each line by its widest section, including the pipe coating.
+    limits = []
+    for line in [pipe, *connectors]:
+        diameters = []
+        for name, *_ in native_rows(line, "LineType", "Length"):
+            item = types[name]
+            od = item["OD"]
+            if line is pipe:
+                coating = item["CoatingThickness"]
+                thickness = (sum(t for t, _ in coatings[coating])
+                             if isinstance(coating, str) else coating)
+                od += 2 * thickness
+            diameters.append(od)
+        radius = max(diameters) / 2
+        z = [row[2] for row in native_rows(line, "StartingShapeX", "StartingShapeY", "StartingShapeZ")]
+        limits.extend([min(z) - radius, max(z) + radius])
+    if min(limits) <= env["WaterSurfaceZ"] <= max(limits):
+        raise ValueError("Partial immersion is outside the static load check")
+    rho = env["Density"] if max(limits) < env["WaterSurfaceZ"] else 0
 
     def area(diameter: float) -> float:
         return math.pi * diameter**2 / 4
