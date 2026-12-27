@@ -139,6 +139,7 @@ class MigrationReport:
     total_size_parquet: int = 0  # bytes
     manifest: Optional[MigrationManifest] = None
     errors: List[Dict[str, str]] = field(default_factory=list)
+    manifest_path: Optional[Path] = None
 
     @property
     def compression_ratio(self) -> float:
@@ -438,9 +439,12 @@ def convert_excel_to_parquet(
                 "error": str(e),
             })
 
-    # Save manifest
+    # Keep earlier runs independently reversible, including after a partial retry.
     manifest_path = output_dir / "migration_manifest.json"
+    if manifest_path.exists():
+        manifest_path = output_dir / f"migration_manifest_{manifest.timestamp:%Y%m%d_%H%M%S_%f}.json"
     manifest.save(manifest_path)
+    report.manifest_path = manifest_path
 
     # Update catalog if requested
     if update_catalog:

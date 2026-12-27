@@ -96,8 +96,7 @@ def convert(
         for error in report.errors:
             click.echo(f"  • {error['file']}: {error['error']}")
 
-    manifest_path = (output or source / "parquet") / "migration_manifest.json"
-    click.echo(f"\n📋 Manifest saved to: {manifest_path}")
+    click.echo(f"\n📋 Manifest saved to: {report.manifest_path}")
 
     if report.successful_conversions > 0:
         click.echo(f"✅ Successfully converted {report.successful_conversions} file(s)")

@@ -103,7 +103,7 @@ class VesselScraper(BaseScraper):
         if pd.isna(dim_str):
             return None
 
-        match = re.fullmatch(rf"\s*({NUMBER})\s*(mm|cm|m|ft|feet|in|')?\s*", str(dim_str), re.I)
+        match = re.fullmatch(rf"\s*({NUMBER})\s*(mm|cm|m|metres?|meters?|ft|feet|in|')?\s*", str(dim_str), re.I)
         if not match:
             return None
         value = number(match[1])

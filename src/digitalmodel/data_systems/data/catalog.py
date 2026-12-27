@@ -166,7 +166,11 @@ class SchemaValidator:
         cls = validator_for(schema)
         cls.check_schema(schema)
         validator = cls(schema)
-        records = data.to_dict(orient="records") if isinstance(data, pd.DataFrame) else [data]
+        if isinstance(data, pd.DataFrame):
+            # Represent missing cells as JSON null and let the schema decide.
+            records = data.astype(object).where(data.notna(), None).to_dict(orient="records")
+        else:
+            records = [data]
         valid = True
         for index, record in enumerate(records):
             try:

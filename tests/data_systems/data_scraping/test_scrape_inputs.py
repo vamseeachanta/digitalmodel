@@ -78,6 +78,17 @@ def test_selected_table_size(tmp_path):
     assert scraper.scrape_dynamic(URL, table_selector="table", min_rows=5) is None
 
 
+def test_grouped_vessel_loads(tmp_path, monkeypatch):
+    html = ("<table><tr><th>Name</th><th>DWT</th><th>Displacement</th></tr>"
+            "<tr><td>A</td><td>50,000</td><td>60,000</td></tr></table>")
+    scraper = FPSOScraper(output_dir=tmp_path)
+    monkeypatch.setattr(scraper, "fetch_page", lambda url: SimpleNamespace(text=html))
+    result = scraper.scrape(URL)
+    for rows in (result, pd.read_csv(next(tmp_path.rglob("*.csv")))):
+        assert rows.displacement_tonnes.item() == 60000
+        assert rows.deadweight_tonnes.item() == 50000
+
+
 def test_distinct_loads(tmp_path):
     df = FPSOScraper(output_dir=tmp_path).standardize_columns(
         pd.DataFrame({"DWT": [50000], "Displacement": [60000]}))
@@ -88,6 +99,11 @@ def test_distinct_loads(tmp_path):
 @pytest.mark.parametrize("value,expected", [("9500 mm", 9.5), ("9,5 m", 9.5), ("-9.5 m", None)])
 def test_vessel_dimension(tmp_path, value, expected):
     assert FPSOScraper(output_dir=tmp_path).parse_dimension(value) == expected
+
+
+@pytest.mark.parametrize("unit", ["metres", "meters"])
+def test_spelled_out_metres(tmp_path, unit):
+    assert FPSOScraper(output_dir=tmp_path).parse_dimension(f"300 {unit}") == 300
 
 
 def test_cleaned_output(tmp_path, monkeypatch):
@@ -114,6 +130,13 @@ def test_empty_after_cleaning(tmp_path, monkeypatch):
 def test_preserve_distinct_imo(tmp_path):
     rows = pd.DataFrame(dict(vessel_name=["Atlas", "Atlas"], imo=[9074729, 9321483], length_m=[100, 200]))
     assert FPSOScraper(output_dir=tmp_path).validate_vessel_data(rows).length_m.tolist() == [100, 200]
+
+
+def test_validate_namesakes(tmp_path, monkeypatch, capsys):
+    rows = pd.DataFrame({"Name": ["A", "A"], "IMO": [9074729, 9321483], "Length": [100, 200]})
+    monkeypatch.setattr(FPSOScraper, "scrape_custom_url", lambda *a, **kw: rows)
+    cli.scrape_fpso_cmd(SimpleNamespace(output=tmp_path, url=URL, validate=True))
+    assert "Successfully scraped 2" in capsys.readouterr().out
 
 
 def test_pipelay_outputs(tmp_path, monkeypatch):

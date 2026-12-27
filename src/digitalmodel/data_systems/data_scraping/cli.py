@@ -29,7 +29,15 @@ def _usable(df, validate):
         return True
     validator = DataValidator()
     dimensions = [col for col in ("length_m", "beam_m", "draft_m", "depth_m") if col in df]
-    results = validator.validate_dataframe(df, required_fields=dimensions, unique_field="vessel_name")
+    unique_field = "vessel_name"
+    if "imo" in df and "vessel_name" in df:
+        # Use the name only for vessels without an IMO number.
+        imo = df["imo"].astype("string").str.strip()
+        named = df["vessel_name"].astype("string")
+        identity = named.mask(named.notna() & imo.notna() & imo.ne(""), "IMO " + imo)
+        df = df.drop(columns="vessel_name").assign(vessel_identity=identity)
+        unique_field = "vessel_identity"
+    results = validator.validate_dataframe(df, required_fields=dimensions, unique_field=unique_field)
     print(validator.generate_report(results))
     return results["valid"]
 

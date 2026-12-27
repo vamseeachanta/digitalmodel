@@ -36,6 +36,26 @@ def test_rollback_scope(tmp_path, monkeypatch):
     assert (b / target).read_bytes() == b"other"
 
 
+@pytest.mark.parametrize("partial", [False, True])
+def test_rollback_after_retry(tmp_path, partial):
+    workbook(tmp_path, [100])
+    migration.convert_excel_to_parquet(tmp_path)
+    manifest = tmp_path / "parquet/migration_manifest.json"
+    original = manifest.read_bytes()
+    if partial:
+        workbook(tmp_path / "new", [200])
+    retry = migration.convert_excel_to_parquet(tmp_path)
+    assert retry.failed_conversions == 1
+    migration.rollback_migration(manifest)
+    assert not (manifest.parent / "loads_Peak.parquet").exists()
+    assert manifest.read_bytes() == original
+    if partial:
+        new_output = manifest.parent / "new/loads_Peak.parquet"
+        assert new_output.exists()
+        migration.rollback_migration(retry.manifest_path)
+        assert not new_output.exists()
+
+
 def test_rollback_preserves_replaced_output(tmp_path):
     workbook(tmp_path, [100])
     migration.convert_excel_to_parquet(tmp_path)
@@ -95,6 +115,18 @@ def test_every_measurement(tmp_path, bad):
     (tmp_path / "wall.json").write_text(json.dumps(schema))
     with pytest.raises(SchemaValidationError):
         SchemaValidator(tmp_path, strict=True).validate(pd.DataFrame({"wall": [10, bad]}), "wall.json")
+
+
+def test_nullable_csv_cell(tmp_path):
+    schema = {"type": "object", "properties": {
+        "id": {"type": "integer"}, "wall": {"type": ["number", "null"]},
+    }}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    (tmp_path / "wall.csv").write_text("id,wall\n1,10\n2,\n")
+    catalog = DataCatalog(tmp_path / "catalog.yml", schema_dir=tmp_path)
+    catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
+    rows = catalog.load("wall", validate=True)
+    assert rows.wall.iloc[0] == 10 and pd.isna(rows.wall.iloc[1])
 
 
 def test_missing_schema(tmp_path):
