@@ -245,7 +245,9 @@ def pipeline_girth_weld(
     design_life_years : float, default 20
         Design service life in years.
     scf : float, default 1.5
-        Stress concentration factor at the girth weld.
+        Stress concentration factor at the girth weld. Accepted domain: a
+        real, finite value > 0. The default 1.5 is assumed for this synthetic
+        example; it is not taken from a verified code figure.
     dff : float, default 3
         Design fatigue factor per DNV-ST-F101 Cl. 6.7 (seabed accessible).
 
@@ -270,7 +272,8 @@ def pipeline_girth_weld(
         description=(
             "Subsea pipeline girth weld, North Sea environment. "
             f"DNV-RP-C203 D-curve, seawater + cathodic protection, SCF={scf:g}. "
-            "Default from DNVGL-ST-F101 Fig. 12-1 (typical butt weld, external clad)."
+            "The default SCF of 1.5 is assumed for this synthetic example; "
+            "it is not taken from a verified code figure."
         ),
         histogram=histogram,
         sn_curve=curve,
@@ -282,6 +285,8 @@ def pipeline_girth_weld(
             "Average wave period 10 s → 3.15 × 10⁶ cycles/year",
             "Seawater + cathodic protection (CP maintained throughout life)",
             "Reference thickness t_ref = 25 mm (no thickness correction applied)",
+            "Default girth-weld SCF = 1.5 is assumed for this synthetic "
+            "example, not taken from a verified code figure",
             "Palmgren-Miner linear damage accumulation",
         ],
         references=[

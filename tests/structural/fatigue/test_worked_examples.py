@@ -493,3 +493,10 @@ def test_report_accumulates_damage_in_display_order():
         running += float(damage)
         assert float(cumulative) == pytest.approx(running)
     assert running == pytest.approx(result.damage)
+
+
+def test_pipeline_default_scf_is_marked_assumed():
+    result = pipeline_girth_weld()
+    assert "Fig. 12-1" not in result.description
+    assert "assumed" in result.description
+    assert any("SCF = 1.5 is assumed" in item for item in result.assumptions)
