@@ -99,8 +99,27 @@ _CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzi
 _SECTIONS = "LineType, Length, TargetSegmentLength"
 
 
+class _IncludeLoader(_UniqueSafeLoader):
+    """Keep YAML 1.1 base-60 and underscored tokens as text for validation."""
+
+
+def _include_number(loader: _IncludeLoader, node: yaml.ScalarNode) -> object:
+    token = node.value
+    if ":" in token or "_" in token:
+        return token
+    if node.tag == "tag:yaml.org,2002:int":
+        # OrcaFlex decimal lengths with leading zeros are not octal.
+        return int(token, 10) if re.fullmatch(r"[-+]?[0-9]+", token) else token
+    return loader.construct_yaml_float(node)
+
+
+_IncludeLoader.add_constructor("tag:yaml.org,2002:int", _include_number)
+_IncludeLoader.add_constructor("tag:yaml.org,2002:float", _include_number)
+
+
 def _include(source_dir: Path, name: str) -> Any:
-    return yaml.safe_load((source_dir / "includes" / name).read_text(encoding="utf-8"))
+    return yaml.load((source_dir / "includes" / name).read_text(encoding="utf-8"),
+                     Loader=_IncludeLoader)
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -560,21 +579,22 @@ def _seabed_tether(source_dir: Path, line: dict[str, Any]) -> dict[str, Any] | N
     if (validate.finite("tether line x", _yaml12(on_line[1])) != 0.0
             or validate.finite("tether line y", _yaml12(on_line[2])) != 0.0):
         raise ValueError("extract_row reads a tether on the line axis from End A only")
-    length = sum(validate.positive("line section length", _yaml12(s[1])) for s in line[_SECTIONS])
-    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]), 0.0, length)
+    length = math.fsum(validate.positive("line section length", _yaml12(s[1]))
+                       for s in line[_SECTIONS])
+    arclength = validate.in_range("tether arclength from End A", _yaml12(on_line[3]),
+                                  0.0, math.nextafter(length, math.inf))
     unstretched = validate.positive("tether UnstretchedLength",
                                     _yaml12(link.get("UnstretchedLength")))
     stiffness = validate.positive("tether Stiffness", _yaml12(link.get("Stiffness")))
-    clamps = []
-    for a in line.get(_ATTACHMENTS) or []:
-        x = validate.finite("attachment x", _yaml12(a[1]))
-        y = validate.finite("attachment y", _yaml12(a[2]))
-        z = validate.finite("attachment z", _yaml12(a[3]))
-        if a[4] == "End A" and math.isclose(z, arclength, abs_tol=1e-6):
-            clamps.append((a, x, y, z))
-    if len(clamps) != 1:
+    attachments = line.get(_ATTACHMENTS) or []
+    if len(attachments) != 1:
+        raise ValueError("extract_row needs one clump attachment on the tethered line")
+    (clamp,) = attachments
+    x = validate.finite("attachment x", _yaml12(clamp[1]))
+    y = validate.finite("attachment y", _yaml12(clamp[2]))
+    z = validate.finite("attachment z", _yaml12(clamp[3]))
+    if clamp[4] != "End A" or not math.isclose(z, arclength, abs_tol=1e-6):
         raise ValueError("extract_row needs one clump attachment at the tether arclength")
-    ((clamp, x, y, z),) = clamps
     if x != 0.0 or y != 0.0:
         raise ValueError("extract_row reads a clamp attachment at x = y = 0 only; "
                          "the bridge writes no attachment offset")
