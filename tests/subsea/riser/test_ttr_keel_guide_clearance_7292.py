@@ -27,6 +27,7 @@ import math
 import numpy as np
 import pytest
 
+from digitalmodel.subsea.riser import ttr_keel_spring
 from digitalmodel.subsea.riser.ttr_keel import screen_ttr_keel_guide
 from digitalmodel.subsea.riser.ttr_keel_spring import solve_ttr_keel_spring
 
@@ -121,6 +122,25 @@ def test_contact_force_falls_linearly_with_clearance_to_zero_at_the_free_gap(joi
     assert forces[0] + slope * gap_free == pytest.approx(0.0, abs=1e-6 * abs(forces[0]))
 
 
+def test_soft_joint_transmits_the_signed_spring_moment():
+    kr = 1e-3
+    s = _spring(h=0.5, keel_joint_rotational_stiffness_nm_per_rad=kr)
+    expected = kr * (s.keel_angle_upper_rad - s.keel_angle_lower_rad)
+    assert expected == pytest.approx(-5.127625e-6, rel=1e-5)
+    assert s.keel_moment_nm == pytest.approx(expected, rel=1e-8, abs=0.0)
+
+
+def test_documented_rigid_limit_accounts_for_clearance():
+    bearing = _spring(guide_clearance_m=0.5)
+    assert bearing.keel_force_n == pytest.approx(3204.103, rel=1e-6)
+    assert bearing.keel_force_n == pytest.approx(K * (bearing.keel_gap_m - 0.5))
+    s = _spring(k=1e12, guide_clearance_m=0.5)
+    assert s.keel_gap_m == pytest.approx(0.5, abs=1e-8)
+    assert s.keel_force_n == pytest.approx(3256.625, rel=1e-5)
+    assert "zero clearance" in ttr_keel_spring.__doc__
+    assert "free hinge" in ttr_keel_spring.__doc__
+
+
 def test_rotational_stiffness_spans_free_joint_to_continuous_line():
     hinge, cont = _spring("hinge"), _spring("continuous")
     soft = _spring("hinge", keel_joint_rotational_stiffness_nm_per_rad=1.0e-3)
@@ -133,7 +153,8 @@ def test_rotational_stiffness_spans_free_joint_to_continuous_line():
     assert lo < mid.keel_force_n < hi
     # the joint moment is the spring moment on the relative rotation
     rel = mid.keel_angle_upper_rad - mid.keel_angle_lower_rad
-    assert abs(mid.keel_moment_nm) == pytest.approx(1.0e7 * abs(rel), rel=1e-6)
+    assert mid.keel_moment_nm == pytest.approx(1.0e7 * rel, rel=1e-6)
+    assert mid.keel_moment_nm == pytest.approx(-14413.608, rel=1e-5)  # finite-difference check
 
 
 @pytest.mark.parametrize("kw, err", [

@@ -41,8 +41,9 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.limits import within_limit, within_limit_each
+from digitalmodel.common.limits import within_limit
 
+from .ffs_router import below_wall_cutoff
 from .screening_report import numeric_grid
 
 # RSF below which the component is in repair/replace territory — more field
@@ -347,8 +348,7 @@ class MeasurementSufficiency:
 
         # Cells that participate in a local flaw (>10% loss from nominal).
         # NaN comparisons evaluate False, so NaN cells are not counted.
-        degraded_threshold = nominal_wt_in * 0.90
-        degraded = ~np.isnan(arr) & ~within_limit_each(degraded_threshold, arr)
+        degraded = below_wall_cutoff(arr, nominal_wt_in, 0.90)
         profile_cells = int(degraded.sum())
 
         # Location of the minimum thickness and whether it sits on a boundary.

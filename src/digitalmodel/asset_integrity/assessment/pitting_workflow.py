@@ -8,10 +8,10 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability, merge
-from digitalmodel.common.limits import within_limit, within_limit_each
+from digitalmodel.common.limits import within_limit
 from .ffs_decision import decide
 from .ffs_report import FFSReport
-from .ffs_router import FFSRouter
+from .ffs_router import FFSRouter, below_threshold
 from .pitting import (
     DEFAULT_PIT_THRESHOLD_FRACTION, DEFAULT_RT_MIN, characterize_pit_field,
     crack_examination_action, pit_couple_data, screen_pitting_level1, assess_pitting_level2_equivalent_lta,
@@ -80,7 +80,8 @@ def _applicability(grid, char, minimum, fca, rt_min, l2):
          "pitting.deep_ligament", "Remaining deepest ligament after FCA is below rt_min; detailed assessment required."),
     ]
     values = grid.to_numpy()
-    is_background = within_limit_each(char.pit_threshold_in, values)
+    # The pit field's own cutoff rule (characterize_pit_field) splits the grid.
+    is_background = ~np.isnan(values) & ~below_threshold(values, char.pit_threshold_in)
     background = values[is_background]
     checks.extend([
         (not background.size, "pitting.no_background",

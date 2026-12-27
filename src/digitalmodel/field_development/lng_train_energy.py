@@ -39,8 +39,9 @@ Synthetic check (inputs chosen for arithmetic only)::
 
 from __future__ import annotations
 
-import math
 from dataclasses import asdict, dataclass
+
+from digitalmodel.common.validate import positive
 
 __all__ = ["Cited", "TrainBalance", "cargoes_per_year", "run_inputs", "storage_hours", "train_balance"]
 
@@ -53,8 +54,7 @@ class Cited:
     source: str
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.value) or self.value <= 0:
-            raise ValueError(f"{self.source}: value must be positive and finite")
+        object.__setattr__(self, "value", positive(f"{self.source}: value", self.value))
         if not self.source.strip():
             raise ValueError("a citation is required")
 
@@ -108,8 +108,7 @@ def storage_hours(
     *, working_volume_m3: Cited, lng_density_kg_m3: Cited, lng_t_per_h: float
 ) -> float:
     """Hours of full-rate production that the tanks can hold."""
-    if not lng_t_per_h > 0:
-        raise ValueError("lng_t_per_h must be positive")
+    lng_t_per_h = positive("lng_t_per_h", lng_t_per_h)
     return working_volume_m3.value * lng_density_kg_m3.value / 1e3 / lng_t_per_h
 
 
@@ -130,7 +129,13 @@ def run_inputs(inputs: dict) -> dict:
 
     def c(key: str) -> Cited:
         item = inputs[key]
-        return Cited(float(item["value"]), str(item["source"]))
+        return Cited(item["value"], str(item["source"]))
+
+    def count(key: str) -> int:
+        value = c(key).value
+        if not value.is_integer():
+            raise ValueError(f"{key} must be a whole number")
+        return int(value)
 
     per_train = train_balance(
         capacity_mtpa=c("capacity_mtpa_per_train"),
@@ -139,10 +144,10 @@ def run_inputs(inputs: dict) -> dict:
         driver_efficiency=c("driver_efficiency"),
         lng_lhv_mj_per_kg=c("lng_lhv_mj_per_kg"),
     )
-    trains = int(inputs["trains"]["value"])
+    trains = count("trains")
     plant_mtpa = Cited(per_train.capacity_mtpa * trains, "trains x capacity per train")
     tank_volume = Cited(
-        float(inputs["tank_volume_m3"]["value"]) * int(inputs["tanks"]["value"]),
+        c("tank_volume_m3").value * count("tanks"),
         f"{inputs['tanks']['source']}; {inputs['tank_volume_m3']['source']}",
     )
     return {

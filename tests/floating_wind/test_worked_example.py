@@ -668,3 +668,19 @@ def test_holdings_do_not_walk_reparse_directories(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "is_junction", lambda path: False, raising=False)
     monkeypatch.setattr(Path, "lstat", reparse_stat)
     assert subject._holdings(tmp_path) == {}
+
+
+def test_input_citations_cannot_move_between_rows():
+    html = (ROOT / subject.DOCUMENTS / "report-skeleton.html").read_text(encoding="utf-8")
+    sources = {k: (ROOT / p).read_text(encoding="utf-8-sig").splitlines()
+               for k, p in subject.MODELS.items()}
+    height = "4 (K03 line 121: WaveHs)"
+    period = "8.52552 (K03 line 122: WaveTz)"
+    assert not subject.audit_input_echo(html, sources)
+    for model in ("K03", "both"):
+        swapped = html.replace(height, "TEMP").replace(period, height).replace("TEMP", period)
+        if model == "both":
+            swapped = swapped.replace("7 (L02 line 104: WaveHs)", "TEMP").replace(
+                "8 (L02 line 105: WaveTz)", "7 (L02 line 104: WaveHs)"
+            ).replace("TEMP", "8 (L02 line 105: WaveTz)")
+        assert any("row" in error for error in subject.audit_input_echo(swapped, sources))

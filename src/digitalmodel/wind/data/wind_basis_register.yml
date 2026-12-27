@@ -400,6 +400,7 @@ values:
     document: asce-7
     locator: "Figure 6-19, p. 69, round, moderately smooth, D sqrt(qz) > 5.3 (m, N/m2)"
     locator_status: confirmed
+    note: "The D sqrt(qz) applicability threshold in the locator is assumed pending verification against the figure; the Cf ordinates are unaffected (after-merge read of the wind fix)."
     unit: "-"
     meaning: "list of [h/D, Cf], linear"
     value: [[1.0, 0.5], [7.0, 0.6], [25.0, 0.7]]

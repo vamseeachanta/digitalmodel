@@ -58,6 +58,8 @@ __all__ = [
     "BoxHydrostatics",
     "CriticalInstant",
     "DockAtCriticalInstant",
+    "FloatOffSequence",
+    "FloatOffStep",
     "LiftStage",
     "SectionOnBlocks",
     "VirtualGM",
@@ -68,6 +70,7 @@ __all__ = [
     "dock_at_critical_instant",
     "lift_before_critical_instant",
     "max_trim_for_critical_gm",
+    "section_float_off_sequence",
     "section_on_blocks",
     "virtual_gm",
 ]
@@ -539,6 +542,130 @@ def section_on_blocks(
         notes.append("righting moment on the blocks is not positive: side support is "
                      "needed at this water depth")
     return SectionOnBlocks(depth, lift, v.upthrust_t, False, v, gm_afloat, "; ".join(notes))
+
+
+@dataclass(frozen=True)
+class FloatOffStep:
+    """One ballast step of the barge: its draught and the section on the grillage."""
+
+    barge_draught_m: float
+    water_over_deck_m: float
+    section: SectionOnBlocks
+
+
+@dataclass(frozen=True)
+class FloatOffSequence:
+    lift_off_draught_m: float
+    required_barge_draught_m: float
+    max_barge_draught_m: float
+    margin_m: float
+    passes: bool
+    first_afloat_step: int | None
+    steps: tuple[FloatOffStep, ...]
+    note: str
+
+
+def _edge(value: Fraction, edge: Fraction) -> Fraction:
+    """Count a value within a relative 1e-9 of an edge as on it."""
+    return edge if math.isclose(float(value), float(edge), rel_tol=1e-9) else value
+
+
+def section_float_off_sequence(
+    length_m: float,
+    breadth_m: float,
+    mass_t: float,
+    kg_m: float,
+    barge_deck_height_m: float,
+    grillage_height_m: float,
+    barge_draughts_m: Iterable[float],
+    max_barge_draught_m: float,
+    clearance_m: float = 0.0,
+    free_surface_moment_t_m: float = 0.0,
+    rho_t_m3: float = RHO_SEAWATER_T_M3,
+) -> FloatOffSequence:
+    """Float-off margin and the section's state at each ballast step of a submersible barge.
+
+    A box section rests level on grillage ``grillage_height_m`` high on the barge
+    deck, ``barge_deck_height_m`` above the barge keel. At a barge draught T the water
+    over the section keel is h = max(0, T - deck - grillage), and ``section_on_blocks``
+    gives the grillage reaction and the section's effective GM at h. The section
+    floats off at h = mass / (rho * L * B). The barge needs the draught
+
+        T_req = deck + grillage + lift-off draught + clearance,
+
+    and the margin is ``max_barge_draught_m`` - T_req (the barge's submergence limit
+    from its operating manual, a caller input). ``passes`` is margin >= 0. The steps
+    may run in either order: ballasting down for float-off, deballasting for float-in
+    (landing). A draught within a relative 1e-9 of an edge (the grillage top, the
+    lift-off draught, the limit) counts as on it.
+
+    Not covered: the barge's own stability with its deck awash (casing or tower
+    waterplane), trim and heel of the barge, tide and swell, and guiding loads.
+
+    Accepted domain: L, B, mass, deck height and the limit positive; KG, grillage
+    height, clearance and free-surface moment nonnegative; rho positive; draughts a
+    non-empty one-dimensional array of finite nonnegative values. Booleans, NaN,
+    infinities, None, text, complex, masked, datetime and timedelta values are refused.
+    """
+    raw = {
+        "length_m": (length_m, validate.positive),
+        "breadth_m": (breadth_m, validate.positive),
+        "mass_t": (mass_t, validate.positive),
+        "kg_m": (kg_m, validate.non_negative),
+        "barge_deck_height_m": (barge_deck_height_m, validate.positive),
+        "grillage_height_m": (grillage_height_m, validate.non_negative),
+        "max_barge_draught_m": (max_barge_draught_m, validate.positive),
+        "clearance_m": (clearance_m, validate.non_negative),
+        "free_surface_moment_t_m": (free_surface_moment_t_m, validate.non_negative),
+        "rho_t_m3": (rho_t_m3, validate.positive),
+    }
+    x = {}
+    for name, (value, check) in raw.items():
+        try:
+            check(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        x[name] = _real(name, value)
+    if isinstance(barge_draughts_m, (str, bytes)):
+        raise ValueError("barge_draughts_m must be an array of draughts")
+    try:
+        draughts = validate.non_negative_values("barge_draughts_m", barge_draughts_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if draughts.ndim != 1 or draughts.size == 0:
+        raise ValueError("barge_draughts_m must be a non-empty one-dimensional array")
+
+    seat = x["barge_deck_height_m"] + x["grillage_height_m"]
+    lift = x["mass_t"] / (x["rho_t_m3"] * x["length_m"] * x["breadth_m"])
+    required = seat + lift + x["clearance_m"]
+    limit = _edge(x["max_barge_draught_m"], required)
+    margin = limit - required
+    steps, first, notes = [], None, []
+    for i, value in enumerate(draughts):
+        t = Fraction(repr(float(value)))
+        h = max(t - seat, Fraction(0))
+        if math.isclose(float(t), float(seat), rel_tol=1e-9):
+            h = Fraction(0)
+        h = _edge(h, lift)
+        section = section_on_blocks(x["length_m"], x["breadth_m"], x["mass_t"], x["kg_m"], h,
+                                    x["free_surface_moment_t_m"], x["rho_t_m3"])
+        if section.afloat and first is None:
+            first = i
+        if _edge(t, limit) > limit:
+            notes.append(f"step {i} draught {float(t)!r} m is past the maximum barge draught")
+        steps.append(FloatOffStep(_result(t), _result(t - x["barge_deck_height_m"]), section))
+    if first is None:
+        notes.append("the section does not float off within these steps")
+    return FloatOffSequence(
+        lift_off_draught_m=_result(lift),
+        required_barge_draught_m=_result(required),
+        max_barge_draught_m=_result(x["max_barge_draught_m"]),
+        margin_m=_result(margin),
+        passes=margin >= 0,
+        first_afloat_step=first,
+        steps=tuple(steps),
+        note="; ".join(notes),
+    )
 
 
 # --------------------------------------------------------------------------

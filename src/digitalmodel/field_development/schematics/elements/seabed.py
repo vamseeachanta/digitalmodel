@@ -6,7 +6,6 @@ Provides a hatched seabed line and a blue-gradient water column fill.
 """
 
 from __future__ import annotations
-import math
 
 from typing import Any
 
@@ -15,6 +14,8 @@ import matplotlib.patches as mpatches
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.lines import Line2D
+
+from digitalmodel.common.validate import in_range, positive
 
 # Hatch pattern for the seabed sediment fill
 SEABED_HATCH: str = "///"
@@ -50,19 +51,10 @@ def compute_water_column_height(
     float
         Axes-fraction height of the water column.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(water_depth_m)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"water_depth_m must be finite and > 0, got {water_depth_m!r}")
-    v = float(fig_height_m)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"fig_height_m must be finite and > 0, got {fig_height_m!r}")
-    v = float(min_frac)
-    if not (math.isfinite(v) and 0 <= v <= 1):
-        raise ValueError(f"min_frac must be in [0, 1], got {min_frac!r}")
-    v = float(max_frac)
-    if not (math.isfinite(v) and 0 <= v <= 1):
-        raise ValueError(f"max_frac must be in [0, 1], got {max_frac!r}")
+    water_depth_m = positive("water_depth_m", water_depth_m)
+    fig_height_m = positive("fig_height_m", fig_height_m)
+    min_frac = in_range("min_frac", min_frac, 0, 1)
+    max_frac = in_range("max_frac", max_frac, min_frac, 1)
     raw = water_depth_m / fig_height_m
     return float(np.clip(raw, min_frac, max_frac))
 
