@@ -72,6 +72,7 @@ models:
     node_count: 3
     member_count: 2
     plate_count: 0
+    # 0.044745 t/m x sqrt(20.30) m + 0.0223725 t/m x 4 m = 0.29109 t (case README)
     structural_mass_t: 0.2911
     member_mass_t: 0.2911
     plate_mass_t: 0.0
