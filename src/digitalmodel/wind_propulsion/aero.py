@@ -43,6 +43,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from typing import Sequence
 
+from digitalmodel.common.validate import finite
 from digitalmodel.wind_propulsion.sources import Source
 
 #: Air density [kg/m^3], MEPC.1/Circ.896 para 2.4.3.1.6.2.
@@ -95,7 +96,11 @@ def fold_angle(angle_deg: float) -> float:
 
 def side_sign(angle_deg: float) -> float:
     """+1.0 for a wind angle in [0, 180] deg (mod 360), -1.0 for (180, 360)."""
-    return -1.0 if _finite("angle_deg", angle_deg) % 360.0 > 180.0 else 1.0
+    try:
+        angle = finite("angle_deg", angle_deg)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    return -1.0 if angle % 360.0 > 180.0 else 1.0
 
 
 @dataclass(frozen=True)

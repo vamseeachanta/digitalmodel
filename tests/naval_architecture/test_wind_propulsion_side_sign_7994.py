@@ -11,6 +11,7 @@ M = 15 m * Y = 53894.108397 N m.
 """
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.wind_propulsion.aero import (
@@ -74,7 +75,16 @@ def test_unit_coefficient_table_rebuilds_the_signed_side_force(awa):
     assert y == pytest.approx(sail_forces(RIG, 10.0, awa).side_force_n, rel=1e-12)
 
 
-@pytest.mark.parametrize("angle", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("dtype", [int, np.float32])
+def test_unit_coefficient_table_accepts_numpy_angles(dtype):
+    from digitalmodel.wind_propulsion.performance import unit_coefficient_table
+
+    rows = unit_coefficient_table([10.0], np.arange(0, 181, 90, dtype=dtype))
+    # Y/A per unit CL = q cos(AWA), with q = 0.5 * 1.225 * 10² Pa.
+    assert [row["side_per_cl_n_m2"] for row in rows] == pytest.approx([61.25, 0.0, -61.25])
+
+
+@pytest.mark.parametrize("angle", [math.nan, math.inf, -math.inf, True, np.bool_(True), "90"])
 def test_side_sign_requires_a_finite_direction(angle):
     with pytest.raises(ValueError, match="angle_deg"):
         side_sign(angle)
