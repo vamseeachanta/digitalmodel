@@ -42,7 +42,7 @@
 # guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
 # resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
-# line-length clamps (line_manager.py:126, :132, :278), which limit a step and set no verdict.
+# line-length clamps (line_manager.py:152, :158, :268), which limit a step and set no verdict.
 # mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
 # a rounding bound on each mode that sets no verdict.
 # The small orcaflex sub-packages (analysis, browser, core, examples_integration,
@@ -57,14 +57,14 @@
 # verdict, which only aggregates each check's shown_pass (models/report.py:52), and
 # display rounding against the limit (number_text, display_round).
 # results_analysis also excludes statistical outlier scores against a threshold factor
-# (anomaly_detection.py:230, :250, :540; data_validator.py:864), the missing-data
+# (anomaly_detection.py:231, :251, :569; data_validator.py:864), the missing-data
 # fraction (data_validator.py:328), and effect-size, correlation and p-value
 # classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
 # response with an engineering limit.
 # modular_generator also excludes schema and router input checks (matrix symmetry in
 # schema/generic.py:292, schema/fowt.py:209, routers/fowt_router.py:50; the blade tip
 # station in schema/beam_blade.py:155; the seabed position in schema/root.py:247;
-# wave phase in schema/wave_drift.py:76), iteration caps (schema/campaign.py:403,
+# wave phase in schema/wave_drift.py:112), iteration caps (schema/campaign.py:403,
 # :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
 # offset input check (slay_probe.py:87) and node and station searches in
 # slay_readback.py; none compares a response with a limit.
@@ -75,11 +75,11 @@
 # modules are not yet enumerated.
 # orcaflex modular_input_validation has no row: it checks model inputs, not a response.
 # Its hits compare model inputs with project data at a +/- tolerance_percent
-# (modular_input_validation/utils.py:123, called at level_3_physical.py:616, :617 for
-# wave Hs and Tp and :700 for line MBL), grade an input difference by severity
-# (modular_input_validation/level_3_physical.py:707) and check the tolerance input
+# (modular_input_validation/utils.py:123, called at level_3_physical.py:622, :623 for
+# wave Hs and Tp and :714 for line MBL), grade an input difference by severity
+# (modular_input_validation/level_3_physical.py:721) and check the tolerance input
 # (modular_input_validation/config.py:59); the is_within_range calls
-# (level_3_physical.py:327, :419, :504) compare inputs with CALM buoy reference ranges.
+# (level_3_physical.py:326, :418, :503) compare inputs with CALM buoy reference ranges.
 # All are input validation, which the header excludes.
 schema_version: 1
 search_command: >-
@@ -438,10 +438,10 @@ rows:
       Colour bands of a non-negative utilisation against positive upper bounds; they
       colour a bar and set no verdict.
   - module: src/digitalmodel/solvers/orcaflex/results_analysis/anomaly_detection.py
-    line: 347
+    line: 360
     operator: >-
       value < limit.min_value, value > limit.max_value, then the warning_min and
-      warning_max bounds (lines 353, 360, 366)
+      warning_max bounds (lines 366, 373, 379)
     class: signed-by-design
     reason: >-
       Separate lower and upper bounds on the signed value form a two-sided band; a
