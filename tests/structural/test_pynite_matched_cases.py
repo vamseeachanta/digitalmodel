@@ -453,7 +453,8 @@ def _von_mises(fixed: list[int], loads: list[dict]) -> dict:
     settings = {
         "nodes": [{"id": i, "x": L_FE * i / n, "y": 0.0} for i in range(n + 1)],
         "elements": [
-            {"id": i + 1, "node1": i, "node2": i + 1, "I": I_RECT, "A": A_RECT}
+            {"id": i + 1, "node1": i, "node2": i + 1, "I": I_RECT, "A": A_RECT,
+             "section": "solid_rectangle"}
             for i in range(n)
         ],
         "boundary_conditions": {"fixed_nodes": fixed},
@@ -964,7 +965,8 @@ def _von_mises_coincident() -> None:
             "von_mises": {
                 "nodes": [{"id": 0, "x": 0.0, "y": 0.0}, {"id": 1, "x": 0.0, "y": 0.0}],
                 "elements": [
-                    {"id": 1, "node1": 0, "node2": 1, "I": I_RECT, "A": A_RECT}
+                    {"id": 1, "node1": 0, "node2": 1, "I": I_RECT, "A": A_RECT,
+                     "section": "solid_rectangle"}
                 ],
                 "boundary_conditions": {"fixed_nodes": [0]},
                 "loads": [{"node": 1, "direction": "y", "magnitude": -1.0}],
