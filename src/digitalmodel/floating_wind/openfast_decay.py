@@ -77,7 +77,7 @@ def _numeric_array(name: str, values: object) -> np.ndarray:
     array = np.asarray(values)
     if array.dtype.kind not in "iuf":
         raise TypeError(f"{name} must hold real numbers, got dtype {array.dtype}")
-    numbers = finite_values(name, array)
+    numbers = finite_values(name, values)
     if numbers.ndim != 1:
         raise ValueError(f"{name} must be one-dimensional, got shape {numbers.shape}")
     return numbers

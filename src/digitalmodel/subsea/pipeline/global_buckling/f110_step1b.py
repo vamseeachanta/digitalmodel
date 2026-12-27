@@ -1,5 +1,5 @@
 # ABOUTME: DNV-RP-F110 (October 2007) Sec. 6.3.3 Step 1b: imperfection-triggered lateral buckling (#7299).
-# ABOUTME: Hobbs infinite-mode capacity, imperfection radius, radius capacity and the Eq. (9) check.
+# ABOUTME: Hobbs capacity, imperfection radius, radius capacity, Eq. (9) and the Figure 6-6 flow.
 """Global lateral buckling activated by imperfection, DNV-RP-F110 (October 2007).
 
 Sec. 6.3.3, p. 25 (after Hobbs, 1984), and p. 26:
@@ -9,6 +9,10 @@ Sec. 6.3.3, p. 25 (after Hobbs, 1984), and p. 26:
 - Eq. (13): ``R_inf = 2.41 (D - t) sqrt(E t / fL_LB)``, the related imperfection radius
 - Eq. (14): ``S_LB = fL_LB R_LB`` for an expected lower bound radius R_LB
 - Eq. (9): no buckling when ``S(op) < S_inf(100 yr)`` and ``S(des) < S_inf(1 yr)``
+- Figure 6-6, p. 25: the design flow from the Step 1a outcome to No Buckling,
+  Maybe Buckling (every limit times ``k_mb``, an engineering-judgement factor
+  "in the order of 1.5", p. 26) or Engineering Evaluation, which the figure
+  joins to Buckling with a dashed line
 
 Effective axial forces are entered as compressive magnitudes (positive in
 compression), since Eq. (9) compares them directly with the positive capacity
@@ -29,9 +33,10 @@ NOT_ESTABLISHED = "not established"
 _GAPS = (
     f"{NOT_ESTABLISHED}: Eq. (12) reduction of fL_LB for hydrodynamic lift and drag; "
     "the printed grouping is dimensionally inconsistent, so fL_LB is a caller input",
-    "not made here: the Maybe Buckling limits of Figure 6-6 (capacity times k_mb, an "
-    "engineering-judgement factor 'in the order of 1.5', p. 26) and the radius checks "
-    "R(op) > R_inf and S(op) < S(R)",
+    "caller input: k_mb of Figure 6-6, set by engineering judgement and 'in the order "
+    "of 1.5' (p. 26); no value is held here",
+    "caller input: R(op) and R(des) of Figure 6-6, the expected minimum radius of the "
+    "laid stretch (p. 25 text under Eq. 13); F110 gives no method for it",
 )
 
 
@@ -99,7 +104,7 @@ def no_buckling_check(
     F110 Eq. (7), compression positive; the capacities come from
     :func:`hobbs_infinite_capacity` with fL_LB for the 100-year and 1-year
     conditions. Failing Eq. (9) does not mean the pipe buckles; it leaves the
-    Maybe Buckling and Buckling branches of Figure 6-6, which are not made here.
+    rest of Figure 6-6, made by :func:`figure_6_6_outcome`.
     """
     for name, value in (("s_op_n", s_op_n), ("s_des_n", s_des_n)):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
@@ -112,3 +117,97 @@ def no_buckling_check(
             "no_buckling": operating_ok and design_ok,
             "operating_ratio": s_op_n / cap_100, "design_ratio": s_des_n / cap_1,
             "source": f"{SOURCE}, p. 25, Eq. (9)", "gaps": list(_GAPS)}
+
+
+ENTRIES = ("no_buckling", "maybe_buckling", "buckling")
+
+
+def _pair(check: str, op: float, op_limit: float, des: float, des_limit: float,
+          below: bool) -> dict[str, Any]:
+    """One diamond of Figure 6-6: both the operating and the design condition must hold."""
+    def one(value: float, limit: float) -> dict[str, Any]:
+        ok = value < limit if below else value > limit
+        return {"value": value, "limit": limit, "passed": ok}
+    o, d = one(op, op_limit), one(des, des_limit)
+    return {"check": check, "operating": o, "design": d,
+            "passed": o["passed"] and d["passed"]}
+
+
+def figure_6_6_outcome(
+    *,
+    entry: str,
+    s_op_n: float,
+    s_des_n: float,
+    s_inf_100yr_n: float,
+    s_inf_1yr_n: float,
+    r_op_m: float,
+    r_des_m: float,
+    r_inf_100yr_m: float,
+    r_inf_1yr_m: float,
+    s_r_100yr_n: float,
+    s_r_1yr_n: float,
+    k_mb: float | None = None,
+) -> dict[str, Any]:
+    """Design flow for imperfection-triggered global buckling, Figure 6-6, F110 p. 25.
+
+    ``entry`` is the Step 1a outcome: ``no_buckling``, ``maybe_buckling`` or
+    ``buckling``. The No Buckling column checks, for the operating (100-year)
+    and design (1-year) conditions together:
+
+    1. ``S < S_inf`` (Eq. 9); failed: go to the Maybe Buckling column;
+    2. ``R > R_inf`` (Eq. 13 radius); passed: No Buckling;
+    3. ``S < S(R)`` (Eq. 14 capacity); passed: No Buckling, failed: Maybe column.
+
+    The Maybe Buckling column makes the same three checks with every limit
+    multiplied by ``k_mb``; a failed first or third check ends in Engineering
+    Evaluation, which the figure joins to Buckling with a dashed line.
+    ``buckling`` at entry stays Buckling. S values are effective axial forces,
+    compression positive [N]; R values are radii [m]. ``k_mb`` is required
+    only when the flow reaches the Maybe column; it must be at least 1, since
+    p. 26 calls it an increase of the axial capacity.
+    """
+    if entry not in ENTRIES:
+        raise ValueError(f"entry must be one of {ENTRIES}, got {entry!r}")
+    for name, value in (("s_op_n", s_op_n), ("s_des_n", s_des_n)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite number, got {value!r}")
+    caps = {name: _positive(name, value) for name, value in (
+        ("s_inf_100yr_n", s_inf_100yr_n), ("s_inf_1yr_n", s_inf_1yr_n),
+        ("r_op_m", r_op_m), ("r_des_m", r_des_m),
+        ("r_inf_100yr_m", r_inf_100yr_m), ("r_inf_1yr_m", r_inf_1yr_m),
+        ("s_r_100yr_n", s_r_100yr_n), ("s_r_1yr_n", s_r_1yr_n))}
+    source = f"{SOURCE}, p. 25, Figure 6-6 (k_mb: p. 26)"
+    path: list[dict[str, Any]] = []
+
+    def result(outcome: str) -> dict[str, Any]:
+        return {"outcome": outcome, "entry": entry, "k_mb": k_mb, "path": path,
+                "source": source, "gaps": list(_GAPS)}
+
+    if entry == "buckling":
+        return result("buckling")
+
+    def column(k: float, tag: str) -> str | None:
+        """Run one column; return its outcome, or None to move to the Maybe column."""
+        path.append(_pair(f"S < {tag}S_inf", s_op_n, k * caps["s_inf_100yr_n"],
+                          s_des_n, k * caps["s_inf_1yr_n"], below=True))
+        if not path[-1]["passed"]:
+            return None
+        path.append(_pair(f"R > {tag}R_inf", caps["r_op_m"], k * caps["r_inf_100yr_m"],
+                          caps["r_des_m"], k * caps["r_inf_1yr_m"], below=False))
+        if path[-1]["passed"]:
+            return "pass"
+        path.append(_pair(f"S < {tag}S(R)", s_op_n, k * caps["s_r_100yr_n"],
+                          s_des_n, k * caps["s_r_1yr_n"], below=True))
+        return "pass" if path[-1]["passed"] else None
+
+    if entry == "no_buckling" and column(1.0, "") == "pass":
+        return result("no_buckling")
+    if k_mb is None:
+        raise ValueError("k_mb is required: the flow reaches the Maybe Buckling column "
+                         "(F110 p. 26: engineering judgement, in the order of 1.5)")
+    k = _positive("k_mb", k_mb)
+    if k < 1.0:
+        raise ValueError(f"k_mb must be >= 1 (an increase of the axial capacity), got {k_mb!r}")
+    if column(k, "k_mb ") == "pass":
+        return result("maybe_buckling")
+    return result("engineering_evaluation")

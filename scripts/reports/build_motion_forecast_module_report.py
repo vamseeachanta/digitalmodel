@@ -71,6 +71,16 @@ CHANGES = [{
         "aperture and 0 s for an energetic fraction of 0 (F16). All are now refused "
         "with ValueError."
     ),
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": (
+        "Fix F7: GridRAO takes mirror_xz for a hull symmetric about its xz plane. A "
+        "0-180 deg grid is extended to -180-180 deg by the reflection y -> -y (heading "
+        "beta to -beta): surge, heave and pitch keep their sign, sway, roll and yaw "
+        "change it (derived here). Worked by hand on a three-heading grid: yaw at 270 "
+        "deg is minus yaw at 90 deg. The option is off by default, and a grid that does "
+        "not run from 0 to 180 deg is refused."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
@@ -81,6 +91,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/motion_forecast/test_skill_feedback_inputs_7107.py",
     "tests/motion_forecast/test_wave_source_inputs_7107.py",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py",
+    "tests/motion_forecast/test_rao_mirror_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
@@ -203,6 +214,7 @@ def calculate():
         "loop": calculate_loop(),
         "wave_source": calculate_wave_source(),
         "wave_forecast": calculate_wave_forecast(),
+        "rao_mirror": calculate_rao_mirror(),
     }
 
 
@@ -223,6 +235,48 @@ def calculate_wave_source():
             out[key] = "accepted"
         except ValueError as exc:
             out[key] = str(exc)
+    return out
+
+
+def calculate_rao_mirror():
+    """GridRAO mirror_xz (F7): a 0-90-180 deg grid queried at 270 deg [H]."""
+    from types import SimpleNamespace
+
+    from digitalmodel.motion_forecast import GridRAO
+    from digitalmodel.motion_forecast.conventions import RAOSource
+
+    nodes = {"sway": (0.6, 40.0), "yaw": (0.2, 100.0)}   # amplitude, phase at 90 deg
+
+    def grid(headings):
+        def dof_data(dof):
+            amp, phase = nodes.get(dof, (1.0, 0.0))
+            row = [amp if h == 90.0 else 0.0 for h in headings]
+            return SimpleNamespace(amplitude=[row, row],
+                                   phase=[[phase if h == 90.0 else 0.0 for h in headings]] * 2)
+        return SimpleNamespace(frequencies=[0.5, 1.0], headings=headings,
+                               get_dof_data=dof_data)
+
+    def refusal(make):
+        try:
+            make()
+            return "accepted"
+        except ValueError as exc:
+            return str(exc)
+
+    half = grid([0.0, 90.0, 180.0])
+    out = {"headings_deg": half.headings,
+           "nodes_at_90_deg": {k: list(v) for k, v in nodes.items()},
+           "unmirrored_270_refusal": refusal(
+               lambda: GridRAO(half, RAOSource.ORCAFLEX).H("yaw", 0.5, 270.0)),
+           "quarter_grid_refusal": refusal(
+               lambda: GridRAO(grid([0.0, 90.0]), RAOSource.ORCAFLEX, mirror_xz=True))}
+    g = GridRAO(half, RAOSource.ORCAFLEX, mirror_xz=True)
+    for dof in ("sway", "yaw", "heave"):
+        h = g.H(dof, 0.5, 270.0)
+        # Rounded to 1e-12: the last binary digit of |e^(i phase)| differs between
+        # NumPy builds, and the report must rebuild byte for byte everywhere.
+        out[f"{dof}_270"] = {"amplitude": round(abs(h), 12),
+                             "phase_deg": round(math.degrees(math.atan2(h.imag, h.real)), 12)}
     return out
 
 
@@ -337,6 +391,7 @@ def render(data):
     lp = data["loop"]
     ws = data["wave_source"]
     wf = data["wave_forecast"]
+    rm = data["rao_mirror"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -391,6 +446,9 @@ nav a {{ margin-right: 1em; }}
 <p>Revision D covers <code>wave_source</code> (<code>jonswap_spectrum</code>, <code>bin_spectrum</code>, <code>synthesize_forecast</code>). Each component has amplitude a = (2 S d&omega;)<sup>0.5</sup>, and the bins are scaled so that the sum of a<sup>2</sup> / 2 is Hs<sup>2</sup> / 16. One bin from 0.5 to 1.0 rad/s therefore holds all of it: for Hs = 2 m the component is at the bin centre, 0.75 rad/s (API {ws['one_bin']['omega_rad_s']:.6f} rad/s), with a = (2 x 4 / 16)<sup>0.5</sup> = 0.707107 m (API {ws['one_bin']['amplitude_m']:.6f} m). For Hs = 3 m, Tp = 10 s over the default {ws['default_bins']['n_components']} bins the sum is 9 / 16 = 0.5625 m<sup>2</sup> (API {ws['default_bins']['variance_m2']:.6f} m<sup>2</sup>) [H, T]. Zero components are now refused ("{esc(ws['zero_components_refusal'])}"), and so is a NaN heading ("{esc(ws['nan_heading_refusal'])}") [T].</p>
 <h3>5.4 Short-crested forecast and horizons: wave_forecast</h3>
 <p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
+<h3>5.5 Port-starboard mirror of a half-symmetric RAO: GridRAO</h3>
+<p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with the RAO origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
+<p>On a 0, 90 and 180 deg grid with sway 0.6 at 40 deg and yaw 0.2 at 100 deg at 90 deg, the mirrored transfer at 270 deg is sway {rm['sway_270']['amplitude']:.6f} at {rm['sway_270']['phase_deg']:.6f} deg (hand 0.6 at 40 - 180 = -140 deg) and yaw {rm['yaw_270']['amplitude']:.6f} at {rm['yaw_270']['phase_deg']:.6f} deg (hand 0.2 at -80 deg). Heave keeps {rm['heave_270']['amplitude']:.6f} at {rm['heave_270']['phase_deg']:.6f} deg [H, T]. Without the option the 270 deg query still raises "{esc(rm['unmirrored_270_refusal'][:80])}". A 0 to 90 deg grid is refused for mirroring ("{esc(rm['quarter_grid_refusal'][:72])}"), because its mirror would leave 90 to 270 deg uncovered [T]. The symmetry of the hull is the caller's statement and is not checked.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -407,7 +465,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
 <li><b>F5, fixed.</b> A single time is valid for displacement. Velocity requires at least two strictly increasing sample times and raises ValueError for a shorter grid [S, T].</li>
 <li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
-<li><b>F7, open.</b> A half-symmetric RAO (0-180 deg) is not mirrored for headings strictly between 180 and 360 deg. These queries raise [S].</li>
+<li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
 <li><b>F8, fixed.</b> The first-order difference gave 0.08120 m/s at t = 0. The three-point endpoint gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s against 0.05698 m/s analytically, a 0.86% difference. With only two times the derivative is the secant slope [H, S, T].</li>
 <li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>
 <li><b>F10, fixed.</b> <code>operability_summary</code> counted any value other than <code>DecisionState.GO</code> as not operable, so the text "GO" gave an operable fraction of 0 with no error. A value that is not a <code>DecisionState</code> now raises ValueError [S, T].</li>
@@ -420,7 +478,7 @@ nav a {{ margin-right: 1em; }}
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. The F7 mirror should be checked on a port-starboard pair from a diffraction run of a symmetric hull before it is used on solver output. Follow-up reports are recommended for the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -444,7 +502,7 @@ The [module report](index.html) reviews the core of `{PACKAGE}`
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
-finite criteria and endpoint derivatives. Four limitations remain open.
+finite criteria and endpoint derivatives. Three limitations remain open.
 
 Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
@@ -454,6 +512,11 @@ Revision E reviews `wave_forecast`: the predictable-zone width of two equal
 components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
 and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
+
+Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
+to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
+derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
+at 270 deg.
 
 Rebuild from the repository root:
 

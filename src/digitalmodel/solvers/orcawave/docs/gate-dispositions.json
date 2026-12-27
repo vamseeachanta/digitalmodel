@@ -4,7 +4,7 @@
   "S003": {"status": "deferred", "reason": "Override keys absent from base are ignored.", "issue": "#2738"},
   "S004": {"status": "deferred", "reason": "YAML load does not reject duplicate keys or enforce input units.", "issue": "#2738"},
   "S005": {"status": "deferred", "reason": "Workflow exception becomes False after logging and attempted state save; a failed state-save can replace the original error.", "issue": "#2738"},
-  "S006": {"status": "deferred", "reason": "Dry execution records solver-executed True.", "issue": "#2738"},
+  "S006": {"status": "fixed", "reason": "Dry execution records solver-executed True.  Resolved on main: `_phase2_orcawave_execution` clears `orcawave_executed` on entry and sets it only after an accepted solver run, so a dry run passes the execution phase with the flag False and a failed run clears a stale True (test_g5_dry_run_does_not_record_solver_execution, test_g5_failed_run_clears_stale_solver_execution).", "issue": "#2738"},
   "S007": {"status": "fail-closed", "reason": "Launch exception is logged and returns False; fail-closed, no swallowed success.", "issue": "#2738"},
   "S008": {"status": "deferred", "reason": "Visualization failure is non-critical and conversion phase still completes.", "issue": "#2738"},
   "S009": {"status": "fixed", "reason": "Failed quality checks still set completed state and return True.  Resolved on main: the phase clears `quality_checked` and returns False  (main 205ab782a).", "issue": "#2738"},
