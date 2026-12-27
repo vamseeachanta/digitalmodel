@@ -34,7 +34,7 @@ def test_h3_tolerance_covers_delivered_l3():
 
 def test_inline_svg_scope():
     text = page("process_diagrams")
-    assert "SVG fragments for inline HTML" in text and "standalone SVG" not in text
+    assert "inline SVG fragments" in text and "standalone SVG" not in text
 
 
 def test_empty_output_dir_preserves_readme(tmp_path):
