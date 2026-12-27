@@ -38,9 +38,30 @@ class Weibull:
         return Weibull(self.k, self.A * factor)
 
 
+def _is_missing(cell) -> bool:
+    """True for a missing record: None or a float NaN (never a bool or time value)."""
+    if cell is None:
+        return True
+    return isinstance(cell, (float, np.floating)) and cell != cell
+
+
 def _clean(speeds) -> np.ndarray:
-    u = np.asarray(speeds, dtype=float)
-    u = u[np.isfinite(u)]
+    """Finite speeds of a record, with missing entries (NaN, None) dropped.
+
+    The kept entries are checked by :func:`digitalmodel.common.validate.finite_values`,
+    so booleans, masked entries, infinities, time values (``timedelta64``,
+    ``datetime64``, ``datetime``), complex values and text are refused, not cast.
+    """
+    if np.ma.isMaskedArray(speeds) or (hasattr(speeds, "dtype") and speeds.dtype.kind != "f"):
+        kept = speeds  # a masked, boolean, time or text array is refused whole
+    else:
+        cells = np.asarray(speeds) if hasattr(speeds, "dtype") else np.asarray(speeds, dtype=object)
+        cells = cells.ravel()
+        if cells.dtype.kind == "f":
+            kept = cells[~np.isnan(cells)]
+        else:
+            kept = cells[np.array([not _is_missing(c) for c in cells], dtype=bool)]
+    u = _v.finite_values("speeds", kept).ravel()
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
@@ -68,14 +89,25 @@ def fit_weibull_moments(speeds) -> Weibull:
 def fit_weibull_mle(speeds) -> Weibull:
     """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped.
 
-    Accepts what :func:`_clean` accepts. The shape equation has one root on
-    k > 0 (it rises with k there); a Newton step that would reach k <= 0 is
-    halved until k stays positive, so a wide record cannot settle on the
-    negative root (#9094). Powers are taken of ``u / max(u)``, which leaves
-    the ratios s1/s0 and s2/s0 unchanged and keeps ``u**k`` finite.
+    Accepted input: what :func:`_clean` accepts, with at least two positive
+    speeds that are not all equal. A negative speed is refused. For identical
+    positive speeds the shape equation reduces to g(k) = -1/k, which has no
+    finite root, so such a record raises ValueError.
+
+    For a record with at least two different positive speeds the shape
+    equation has exactly one root on k > 0: g tends to -inf as k -> 0+, tends
+    to ln(max u) - mean(ln u) > 0 as k -> inf, and its slope (a weighted
+    variance of ln u plus 1/k**2) is positive. A Newton step that would reach
+    k <= 0 is halved until k stays positive, so a wide record cannot settle
+    on the negative root (#9094). Powers are taken of ``u / max(u)``, which
+    leaves the ratios s1/s0 and s2/s0 unchanged and keeps ``u**k`` finite.
     """
-    u = _clean(speeds)
+    u = _v.non_negative_values("speeds", _clean(speeds))
     u = u[u > 0.0]
+    if u.size < 2:
+        raise ValueError("need at least two positive wind speeds")
+    if np.all(u == u[0]):
+        raise ValueError("identical wind speeds have no finite Weibull shape factor")
     k = fit_weibull_moments(u).k
     u_max = u.max()
     x = u / u_max

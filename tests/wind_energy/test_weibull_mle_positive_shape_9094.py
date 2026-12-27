@@ -1,9 +1,11 @@
 """fit_weibull_mle keeps the shape factor k positive (#9094).
 
 The MLE shape equation g(k) = sum(u^k ln u)/sum(u^k) - 1/k - mean(ln u) = 0
-has exactly one root on k > 0 (g rises with k there). A Newton step from the
-moments start could jump past k = 0 and settle on a negative root, so the
-reference here is a plain bisection on k > 0.
+has exactly one root on k > 0 when the positive speeds are not all equal
+(g rises with k there). A Newton step from the moments start could jump past
+k = 0 and settle on a negative root, so the reference here is a plain
+bisection on k > 0. Identical speeds give g(k) = -1/k, with no finite root,
+and are refused.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ def _shape_equation(u, k):
 
 def _bisect_k(u):
     u = np.asarray(u, dtype=float)
-    lo, hi = 1e-6, 1e3
+    lo, hi = 1e-6, 1e5
     for _ in range(400):
         mid = 0.5 * (lo + hi)
         if _shape_equation(u, mid) > 0.0:
@@ -72,3 +74,56 @@ def test_ordinary_record_is_unchanged():
     fit = resource.fit_weibull_mle(u)
     assert fit.k == pytest.approx(_bisect_k(u), rel=1e-9)
     assert fit.k == pytest.approx(2.1, rel=0.05)
+
+
+@pytest.mark.parametrize(
+    "u",
+    [
+        [5.0, 5.0],
+        [0.0, 5.0, 5.0, np.nan],  # zero and NaN dropped, two equal speeds left
+        np.array([7, 7, 7], dtype=np.int32),
+    ],
+)
+def test_identical_positive_speeds_are_refused(u):
+    # g(k) = ln 5 - 1/k - ln 5 = -1/k has no finite root (second reader, round 2).
+    with pytest.raises(ValueError, match="identical"):
+        resource.fit_weibull_mle(u)
+
+
+def test_nearly_identical_speeds_match_bisection():
+    u = [5.0, 5.01]
+    fit = resource.fit_weibull_mle(u)
+    assert fit.k == pytest.approx(_bisect_k(u), rel=1e-9)
+    assert fit.k == pytest.approx(1200.8779194, rel=1e-9)
+    assert fit.A == pytest.approx(5.00747136, rel=1e-8)
+
+
+@pytest.mark.parametrize(
+    "u",
+    [
+        [True, 5.0, 7.0],
+        np.array([True, False, True]),
+        [np.bool_(True), 5.0, 7.0],
+        np.array([1, 5, 7], dtype="timedelta64[s]"),
+        [np.timedelta64(1, "s"), 5.0, 7.0],
+        np.array(["2020-01-01", "2020-01-02"], dtype="datetime64[D]"),
+        [1.0 + 0.0j, 5.0, 7.0],
+        ["1", "5", "7"],
+        ["fast", 5.0],
+        np.ma.array([1.0, 5.0, 7.0], mask=[0, 1, 0]),
+        [np.inf, 5.0, 7.0],
+        [-1.0, 5.0, 7.0],
+    ],
+)
+def test_values_outside_the_domain_are_refused(u):
+    with pytest.raises(ValueError):
+        resource.fit_weibull_mle(u)
+
+
+@pytest.mark.parametrize(
+    "u", [[np.nan, 4.0, 6.0], [None, 4.0, 6.0], np.array([4.0, np.nan, 6.0])]
+)
+def test_missing_records_are_dropped(u):
+    fit = resource.fit_weibull_mle(u)
+    ref = resource.fit_weibull_mle([4.0, 6.0])
+    assert (fit.k, fit.A) == (ref.k, ref.A)
