@@ -40,7 +40,7 @@
     "revision": "H"
   },
   {
-    "change": "Reviewed source revision moved to 1acc717 (audit 037). S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. No report result changed.",
+    "change": "Reviewed source revision moved to a7e4ee2 (audit 037). S-N curves preserve unsigned slopes, validate inputs and handle the Gerber and Walker limits. No report result changed.",
     "date": "2026-12-26",
     "revision": "I"
   }

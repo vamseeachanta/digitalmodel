@@ -66,7 +66,7 @@ SPEC = kit.ReportSpec(
               "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
               "It holds the source files for revision G. All calculated results are unchanged."},
              {"revision": "I", "date": "2026-12-26", "change":
-              "Reviewed source revision moved to 1acc717 (audit 037). "
+              "Reviewed source revision moved to a7e4ee2 (audit 037). "
               "S-N curves preserve unsigned slopes, validate inputs and handle "
               "the Gerber and Walker limits. No report result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"

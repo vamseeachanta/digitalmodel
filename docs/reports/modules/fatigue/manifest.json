@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "b5321b85e480a57415c34a95ab2d32cc272fea2ef8bbfaa4c9f6c9ab67b77313",
-    "changes.json": "ab5e43394f644ab56ca8ae7e26f6e00739f5813a10441adc3e6487ffb2402124",
-    "index.html": "563ca172bf462056151441dd4f1ada9e807d5fe54aec9b18d4a2df88c4729141",
+    "changes.json": "71cd490cd1c88e91c3bd984b0d323c72cf6c238e462b942747203c1f58e2b330",
+    "index.html": "a91d0e6b20e7e3d7c5921040080c290af73bb35438392928f8cea3c5ed7685e6",
     "results.json": "c0bbcf11c0186d7f51cf2fce07a6d70e6b4c86cf4bfb1726a0c3254f4327a4e4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_module_report.py",
-  "generator_sha256": "547410dc78667922622d60de55001f07709a2d8c0711dd92b953b919f2a45ad6",
+  "generator_sha256": "43c264d8f43379432f8e16870f7c6f0f1405b36dc96efa1b4880af9c240e995b",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "a7e4ee23a4e81ca5a3179a917cd3a3bf64c8917a",
@@ -21,6 +21,6 @@
     "src/digitalmodel/structural/fatigue/frequency_domain.py": "817304375d77f66c597e89729e2d8832140f17c3d9e750b1079bd36bb83535d9",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",
     "src/digitalmodel/structural/fatigue/sn_curves.py": "723e38a5f7c221e695b7b98b1c98cb27aa7ae7c0e21ee673a1325364b30886be",
-    "tests/reporting/test_fatigue_module_report.py": "27743be9cc6ebac324da0a36bdb4267b569bc3adc6b0935009f37bba004e655b"
+    "tests/reporting/test_fatigue_module_report.py": "90aeeb03896f0a00c32339b02f745a91451d5debafc24fcd6145e61fcf45bf41"
   }
 }
