@@ -110,10 +110,7 @@ def _read_frontmatter(path: Path) -> Mapping[str, Any]:
     if not m:
         return {}
     # BaseLoader preserves revision strings (including dates) without constructing objects.
-    try:
-        fm = yaml.load(m.group(1), Loader=yaml.BaseLoader)
-    except yaml.YAMLError:
-        return {}
+    fm = yaml.load(m.group(1), Loader=yaml.BaseLoader)
     return fm if isinstance(fm, dict) else {}
 
 
@@ -157,7 +154,12 @@ def validate_citation(citation: Citation, *, repo_root: Optional[Path] = None) -
         raise CitationResolutionError(
             code_id=citation.code_id, wiki_path=citation.wiki_path, reason="page_missing"
         )
-    fm = _read_frontmatter(path)
+    try:
+        fm = _read_frontmatter(path)
+    except yaml.YAMLError as exc:
+        raise CitationResolutionError(
+            code_id=citation.code_id, wiki_path=citation.wiki_path, reason="invalid_frontmatter"
+        ) from exc
     for field_name in ("code_id", "publisher", "revision"):
         expected = getattr(citation, field_name)
         actual = fm.get(field_name)
