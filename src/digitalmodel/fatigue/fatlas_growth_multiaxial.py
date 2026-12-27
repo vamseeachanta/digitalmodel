@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 from .crack_growth import BS7910_LAWS, N_MM15_PER_MPA_SQRT_M
-from .fatlas_benchmark import FATLAS_CITATION, FATLAS_COMMIT, _round, fetch_table, fit_sn
+from .fatlas_benchmark import FATLAS_CITATION, FATLAS_COMMIT, _round, _runout_flags, fetch_table, fit_sn
 from .multiaxial_fatigue import (
     StressState,
     findley_critical_plane,
@@ -176,6 +176,7 @@ def multiaxial_life_factors(table: pd.DataFrame) -> pd.DataFrame:
         & (table["N"] > 0)
     ]
     out = []
+    _runout_flags(rows["runout"])
     for family, tests in rows.groupby("specimen_type"):
         uni = tests[tests["load_case"] == "primary only"]
         tor = tests[tests["load_case"] == "secondary only"]
@@ -212,7 +213,7 @@ def multiaxial_life_factors(table: pd.DataFrame) -> pd.DataFrame:
                 }
                 for name, life in lives.items()
             ]
-    return pd.DataFrame(out)
+    return pd.DataFrame(out, columns=["family", "group", "criterion", "life_factor"])
 
 
 def multiaxial_results(table: pd.DataFrame) -> list[dict]:

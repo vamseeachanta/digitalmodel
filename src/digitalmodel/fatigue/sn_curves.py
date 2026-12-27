@@ -128,6 +128,8 @@ def get_sn_curve(name: str, environment: str = "air") -> WoehlerCurve:
     WoehlerCurve
         pyLife WoehlerCurve instance ready for .cycles() calls.
     """
+    if not isinstance(name, str):
+        raise ValueError(f"Unknown curve '{name}'. Available: {sorted(_RAW_CURVES)}")
     name = name.upper()
     if name not in _RAW_CURVES:
         raise ValueError(

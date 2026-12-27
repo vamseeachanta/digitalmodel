@@ -1,0 +1,1 @@
+- Fatigue assessments now sum unbinned cycles, resolve short-crack growth, apply splash exposure once, correct weld and joint factors, and reject invalid histories and curve inputs. The S–N catalogue applies the Eurocode cut-off and withholds unconfirmed ISO protected-seawater and ABS branches.

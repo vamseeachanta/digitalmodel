@@ -26,7 +26,7 @@ import pytest
 
 from digitalmodel.fatigue import c203_editions as ce
 from digitalmodel.fatigue import sn_curves
-from digitalmodel.fatigue.sn_library import get_catalog, get_library_curve
+from digitalmodel.fatigue.sn_library import UnconfirmedSNCurveError, get_catalog, get_library_curve
 from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
 
 CLASSES = [
@@ -316,8 +316,8 @@ def _non_dnv_bilinear():
 
 
 def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
-    """71 non-DNV bilinear records (BS 7608 10, IIW 14, Eurocode 3 14,
-    NORSOK N-004 14, EN 13445 8, ISO 19902 16, API RP 2A 1), every one with a
+    """75 non-DNV bilinear records (BS 7608 10, IIW 14, Eurocode 3 14,
+    NORSOK N-004 14, EN 13445 8, ISO 19902 16, ABS 4, API RP 2A 1), every one with a
     stated endurance limit except API WJ, which states none and switches at
     its 1e7-cycle knee (#4265), so the switch test below covers each standard."""
     recs = _non_dnv_bilinear()
@@ -331,6 +331,7 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
         "NORSOK N-004": 14,
         "EN 13445": 8,
         "ISO 19902": 16,
+        "ABS Steel Vessel Rules": 4,
         "API RP 2A": 1,
     }
     assert all(
@@ -358,6 +359,12 @@ def test_non_dnv_bilinear_switch(r):
             10**r.log_a1 * s[2] ** (-r.m1),
         ]
     )
+    if r.standard == "ISO 19902" and r.environment == "seawater_cp":
+        with pytest.raises(UnconfirmedSNCurveError, match="4949"):
+            r.cycles(s)
+        with pytest.raises(UnconfirmedSNCurveError, match="4949"):
+            get_curve(r.curve_id)
+        return
     assert np.allclose(r.cycles(s), expected, rtol=1e-12)
     api = get_curve(r.curve_id)
     assert np.allclose(calculate_endurance(api, s), expected, rtol=1e-12)

@@ -411,6 +411,8 @@ def scf_conical_transition(
     """
     require_inputs(junction_diameter=(junction_diameter, "positive"), t_pipe=(t_pipe, "positive"),
                    t_cone=(t_cone, "positive"), cone_angle_deg=(cone_angle_deg, "nonnegative"))
+    if cone_angle_deg >= 90:
+        raise ValueError("cone_angle_deg must be below 90 degrees")
     term = 0.6 * t_pipe * math.sqrt(junction_diameter * (t_pipe + t_cone)) * math.tan(
         cone_angle_deg * math.pi / 180.0)
     return 1.0 + term / t_pipe**2, 1.0 + term / t_cone**2
@@ -441,6 +443,8 @@ def weld_profiling_factors(t: float, radius: float, toe_angle_deg: float) -> tup
     """
     require_inputs(t=(t, "positive"), radius=(radius, "positive"),
                    toe_angle_deg=(toe_angle_deg, "nonnegative"))
+    if toe_angle_deg >= 90:
+        raise ValueError("toe_angle_deg must be below 90 degrees")
     shape = math.tan(toe_angle_deg * math.pi / 180.0) ** 0.25 * (t / radius) ** 0.5
     return 0.47 + 0.17 * shape, 0.6 + 0.13 * shape
 

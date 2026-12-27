@@ -62,7 +62,7 @@ import math
 from dataclasses import dataclass, field
 from numbers import Real
 from typing import Optional, Sequence
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import positive
 
 __all__ = [
     "SECONDS_PER_YEAR",
@@ -177,8 +177,8 @@ def fatg_significant_stress_range(
     st3 = 700.0 * st4
 
     def ordinate(i: int) -> float:
-        w = omega[i]
-        return stress_rao[i] ** 2 * w ** (-5) * st2 * math.exp(-st3 * w ** (-4))
+        w = float(omega[i])
+        return float(stress_rao[i]) ** 2 * w ** (-5) * st2 * math.exp(-st3 * w ** (-4))
 
     total = 0.0
     for i in range(len(omega) - 1):
@@ -200,7 +200,7 @@ def fatg_heading_cycles(
     (legacy uniform mode) every heading group carries the same full count
     ``T*occurrence/(3*Tz)`` -- conservative by construction.
     """
-    require_inputs(seconds_per_year=(seconds_per_year, 'positive'))  # #5364
+    seconds_per_year = positive("seconds_per_year", seconds_per_year)
     if not math.isfinite(tz) or tz <= 0.0:
         raise ValueError(f"tz must be finite and positive; got {tz!r}")
     occurrence = validate_occurrence(occurrence)
@@ -233,7 +233,9 @@ def fatg_sea_state_damage(
     stress ``block_factor * direction_factor * sigma_s`` and the heading's
     per-block cycle count against ``N = 10**(log10_a - slope*log10(S))``.
     """
-    require_inputs(seconds_per_year=(seconds_per_year, 'positive'))  # #5364
+    if len(direction_factors) != 3:
+        raise ValueError("direction_factors must contain three heading factors")
+    direction_factors = tuple(positive("direction_factor", f) for f in direction_factors)
     _validate_sn_parameters(log10_a, slope)
     if significant_stress_range <= 0.0:
         raise ValueError("significant_stress_range must be positive")
@@ -277,6 +279,7 @@ def fatg_annual_damage(
             )
         log10_a = FATG_SN_CURVES[key]
     _validate_sn_parameters(log10_a, slope)
+    seconds_per_year = positive("seconds_per_year", seconds_per_year)
     preset = str(member_type).strip().lower()
     if preset not in FATG_DIRECTION_FACTOR_PRESETS:
         raise ValueError(

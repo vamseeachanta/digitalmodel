@@ -151,11 +151,12 @@ class SNCurveRecord(BaseModel):
     standard_edition: str = ""
     curve_class: str
     environment: str = "air"
-    m1: float
-    log_a1: float
-    m2: Optional[float] = None
-    log_a2: Optional[float] = None
-    n_transition: Optional[float] = 1e7
+    m1: float = Field(gt=0, allow_inf_nan=False)
+    log_a1: float = Field(allow_inf_nan=False)
+    m2: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
+    log_a2: Optional[float] = Field(default=None, allow_inf_nan=False)
+    n_transition: Optional[float] = Field(default=1e7, gt=0, allow_inf_nan=False)
+    cutoff_mpa: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     endurance_limit: Optional[float] = None
     thickness_ref: float = 25.0
     thickness_exponent: float = 0.25
@@ -231,7 +232,8 @@ class SNCurveRecord(BaseModel):
         """
         self.require_confirmed()
         return _bilinear_cycles(
-            stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress
+            stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress,
+            self.cutoff_mpa,
         )
 
 
@@ -295,18 +297,26 @@ def _bilinear_cycles(
     m2: Optional[float],
     log_a2: Optional[float],
     s_switch: Optional[float],
+    cutoff_mpa: Optional[float] = None,
 ) -> Union[float, np.ndarray]:
     """Allowable cycles; m1 at and above ``s_switch``, m2 below it, and a
     single slope when ``s_switch`` is ``None`` (see :func:`_switch_stress`).
 
     ``stress_range`` (MPa) must be a real number or an array of them: Python
     or NumPy int/float, including an object-dtype array or pandas Series whose
-    elements are all such numbers and Python ints beyond int64. Zero and
-    negative stress give ``inf``. NaN raises ValueError; None, booleans, text,
+    elements are all such numbers and Python ints beyond int64. Zero or
+    stress below the cut-off gives ``inf``. Negative or nonfinite stress
+    raises ValueError. None, booleans, text,
     dates, timedeltas (including np.timedelta64 and NaT) and other types
     raise TypeError (#6489). A Python int beyond float range raises
     OverflowError.
     """
+    if np.ma.is_masked(stress_range):
+        raise ValueError("stress_range contains masked values")
+    if isinstance(stress_range, (list, tuple)):
+        # Keep booleans visible when mixed with real measurements.
+        if any(isinstance(x, (bool, np.bool_)) for x in np.asarray(stress_range, dtype=object).flat):
+            raise TypeError("stress_range cannot contain booleans")
     raw = np.asarray(stress_range)
     if raw.dtype.kind == "O" and all(
         isinstance(x, numbers.Real)
@@ -330,11 +340,13 @@ def _bilinear_cycles(
     S = raw.astype(float)
     if np.isnan(S).any():
         raise ValueError("stress_range must not contain NaN")
+    if not np.isfinite(S).all() or (S < 0).any():
+        raise ValueError("stress_range must be finite and nonnegative")
     scalar = S.ndim == 0
     S = np.atleast_1d(S)
 
     N = np.full_like(S, np.inf)
-    mask_pos = S > 0
+    mask_pos = S > 0 if cutoff_mpa is None else S >= cutoff_mpa
 
     if s_switch is not None and m2 is not None and log_a2 is not None:
         high = mask_pos & (S >= s_switch)
@@ -663,7 +675,7 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
         "B":  {"m1": 4.0, "log_a1": 15.00},
         "C":  {"m1": 3.5, "log_a1": 13.6262},
         "D":  {"m1": 3.0, "log_a1": 12.18},
-        "E":  {"m1": 3.0, "log_a1": 12.02},
+        "E":  {"m1": 3.0, "log_a1": 12.0153},
         "F":  {"m1": 3.0, "log_a1": 11.80},
         "F2": {"m1": 3.0, "log_a1": 11.63},
         "G":  {"m1": 3.0, "log_a1": 11.39},
@@ -702,14 +714,14 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18 (design curve); clause 16.4"
                 if cls == "C" else
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18; Im and Choung (2021), Table 9"
-                if cls in {"W1", "S1"} else
+                if cls in {"E", "W1", "S1"} else
                 "BS 7608:2014, clause 16.2, Table 18 (design curve, first segment; "
                 "tests/fatigue/test_bs7608_sn_values.py); clause 16.4 and Table 18 "
                 "Sov column (slope m + 2 below 5e7 cycles)"
             ),
             curve_id=f"BS7608:{cls}:air",
             standard="BS 7608",
-            standard_edition="2014+A1:2015" if cls == "C" else "2014",
+            standard_edition="2014+A1:2015" if cls in {"C", "E"} else "2014",
             curve_class=cls,
             environment="air",
             m1=p["m1"], log_a1=p["log_a1"],
@@ -720,7 +732,7 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
                   "clause 16.4, variable-amplitude loading"
                   if cls == "C" else
                   f"BS 7608:2014+A1:2015, clause 16.2, Table 18, Class {cls}"
-                  if cls in {"W1", "S1"} else f"BS 7608:2014, clause 16.2, Table 18, Class {cls}"),
+                  if cls in {"E", "W1", "S1"} else f"BS 7608:2014, clause 16.2, Table 18, Class {cls}"),
         ))
         m_corrosion, log_a_corrosion = corrosion.get(
             cls, (p["m1"], p["log_a1"] - _LOG10_3)
@@ -813,7 +825,8 @@ def _build_eurocode3_curves() -> List[SNCurveRecord]:
             m2=5.0, log_a2=round(log_a2, 3),
             n_transition=ND,
             endurance_limit=round(sd, 2),
-            note=f"EN 1993-1-9 Table 8.1, detail category {cat}",
+            cutoff_mpa=cat * (2e6 / ND)**(1/3) * (ND / 1e8)**(1/5),
+            note=f"EN 1993-1-9 Table 8.1, detail category {cat}, cut-off at 1e8 cycles",
         ))
     return out
 
@@ -861,7 +874,7 @@ def _build_norsok_curves() -> List[SNCurveRecord]:
 def _build_aws_curves() -> List[SNCurveRecord]:
     """AWS D1.1 (2020) — 7 categories.
 
-    Table 2.5.  Categories A through E' with single slope m=3 (approx.)
+    Table 4.5.  Categories A through E' with single slope m=3 (approx.)
     and a variable CAFL.
     """
     data = {
@@ -884,7 +897,8 @@ def _build_aws_curves() -> List[SNCurveRecord]:
             m1=d["m1"], log_a1=d["log_a1"],
             n_transition=2e6,
             endurance_limit=d["cafl"],
-            note=f"AWS D1.1 Table 2.5, Category {cls}",
+            note=(f"AWS D1.1 Table 4.5, Category {cls}. Verification of the "
+                  "approximate coefficients against the 2020 edition is not established."),
         ))
     return out
 
@@ -974,7 +988,7 @@ def _build_pd5500_curves() -> List[SNCurveRecord]:
     """
     raw = {
         "D":  {"m1": 3.0, "log_a1": 12.18},
-        "E":  {"m1": 3.0, "log_a1": 12.02},
+        "E":  {"m1": 3.0, "log_a1": 12.0153},
         "F":  {"m1": 3.0, "log_a1": 11.80},
         "F2": {"m1": 3.0, "log_a1": 11.63},
         "G":  {"m1": 3.0, "log_a1": 11.39},
@@ -1001,45 +1015,51 @@ def _build_pd5500_curves() -> List[SNCurveRecord]:
 
 
 def _build_abs_curves() -> List[SNCurveRecord]:
-    """ABS Steel Vessel Rules (2023) — 14 classes (7 air + 7 seawater CP).
+    """ABS Guide (June 2020), Section 3, Tables 1 and 2, MPa.
 
-    Guide for Fatigue Assessment of Offshore Structures, Section 3.
-    Seawater with CP: intercept reduced by 0.25 per ABS guidance.
+    E and F use the same two branches as the structural fatigue calculator.
+    For B only the primary branch is established here. No longer-life
+    continuation is credited. Retain other legacy rows for inspection only.
     """
-    data = {
-        "A":  {"m1": 3.0, "log_a1": 12.90, "cafl": 165.0},
-        "B":  {"m1": 3.0, "log_a1": 12.57, "cafl": 107.0},
-        "C":  {"m1": 3.0, "log_a1": 12.12, "cafl": 69.0},
-        "D":  {"m1": 3.0, "log_a1": 11.85, "cafl": 53.0},
-        "E":  {"m1": 3.0, "log_a1": 11.61, "cafl": 36.0},
-        "F":  {"m1": 3.0, "log_a1": 11.40, "cafl": 25.0},
-        "G":  {"m1": 3.0, "log_a1": 11.20, "cafl": 18.0},
+    # Class: slope, air A, protected A, second-branch C, protected knee.
+    branches = {
+        "B": (4, 1.01e15, 4.04e14, None, None),
+        "E": (3, 1.04e12, 4.16e11, 2.30e15, 1.01e6),
+        "F": (3, 6.30e11, 2.52e11, 9.97e14, 1.01e6),
     }
-    out: List[SNCurveRecord] = []
-    for cls, d in data.items():
-        out.append(SNCurveRecord(
-            curve_id=f"ABS:{cls}:air",
-            standard="ABS Steel Vessel Rules",
-            standard_edition="2023",
-            curve_class=cls,
-            environment="air",
-            m1=d["m1"], log_a1=d["log_a1"],
-            n_transition=1e7,
-            endurance_limit=d["cafl"],
-            note=f"ABS Guide, Class {cls}, in air",
-        ))
-        # Seawater with CP
-        out.append(SNCurveRecord(
-            curve_id=f"ABS:{cls}:seawater_cp",
-            standard="ABS Steel Vessel Rules",
-            standard_edition="2023",
-            curve_class=cls,
-            environment="seawater_cp",
-            m1=d["m1"], log_a1=d["log_a1"] - 0.25,
-            n_transition=1e7,
-            endurance_limit=d["cafl"] * 0.9,
-            note=f"ABS Guide, Class {cls}, seawater with cathodic protection",
-        ))
+    legacy = {"A": (12.90, 165), "C": (12.12, 69), "D": (11.85, 53), "G": (11.20, 18)}
+    out = []
+    for cls in "ABCDEFG":
+        for environment in ("air", "seawater_cp"):
+            cp = environment == "seawater_cp"
+            note = f"ABS Guide, Class {cls}, {environment}"
+            reason = None
+            if cls in branches:
+                m1, air, protected, second, cp_knee = branches[cls]
+                log_a1 = math.log10(protected if cp else air)
+                log_a2 = math.log10(second) if second else None
+                knee = (cp_knee if cp else 1e7) if second else None
+                if second:
+                    # Use the intersection of the rounded branches.
+                    switch = 10 ** ((log_a2 - log_a1) / (5 - m1))
+                else:
+                    switch = None
+                    note += ". Primary branch only. Long-life continuation not established."
+            else:
+                intercept, limit = legacy[cls]
+                m1, log_a1, log_a2 = 3, intercept - (0.25 if cp else 0), None
+                knee, switch = 1e7, limit * (0.9 if cp else 1)
+                reason = "ABS class-specific branches not established. Legacy values withdrawn."
+            out.append(SNCurveRecord(
+                curve_id=f"ABS:{cls}:{environment}",
+                standard="ABS Steel Vessel Rules",
+                standard_edition="June 2020",
+                source=f"ABS Guide for Fatigue Assessment of Offshore Structures, June 2020, Section 3, Table {2 if cp else 1}",
+                curve_class=cls, environment=environment,
+                m1=m1, log_a1=log_a1, m2=5 if log_a2 is not None else None,
+                log_a2=log_a2, n_transition=knee, endurance_limit=switch,
+                note=note, unconfirmed=reason,
+            ))
     return out
 
 
@@ -1111,6 +1131,7 @@ def _build_iso19902_curves() -> List[SNCurveRecord]:
             m2=p["m2"], log_a2=p["log_a2"] - 0.2,
             n_transition=ND,
             endurance_limit=round(sd_cp, 2),
+            unconfirmed="ISO 19902 CP branches at the knee are not established (#4949)",
             note=(
                 f"ISO 19902 Clause A.16.9, {cls}, seawater with cathodic protection; "
                 f"segments do not meet at the 1e7 knee: life x{jump:.3f} just below "
@@ -1173,7 +1194,7 @@ def _build_hse_curves() -> List[SNCurveRecord]:
         "B":  {"m1": 4.0, "log_a1": 15.01},
         "C":  {"m1": 3.5, "log_a1": 13.63},
         "D":  {"m1": 3.0, "log_a1": 12.18},
-        "E":  {"m1": 3.0, "log_a1": 12.02},
+        "E":  {"m1": 3.0, "log_a1": 12.0153},
         "F":  {"m1": 3.0, "log_a1": 11.80},
         "F2": {"m1": 3.0, "log_a1": 11.63},
         "G":  {"m1": 3.0, "log_a1": 11.39},
@@ -1218,7 +1239,7 @@ def _build_doe_curves() -> List[SNCurveRecord]:
         "B":  {"m1": 4.0, "log_a1": 15.01},
         "C":  {"m1": 3.5, "log_a1": 13.63},
         "D":  {"m1": 3.0, "log_a1": 12.18},
-        "E":  {"m1": 3.0, "log_a1": 12.02},
+        "E":  {"m1": 3.0, "log_a1": 12.0153},
         "F":  {"m1": 3.0, "log_a1": 11.80},
         "F2": {"m1": 3.0, "log_a1": 11.63},
         "G":  {"m1": 3.0, "log_a1": 11.39},
@@ -1344,7 +1365,7 @@ _STANDARD_SOURCES: Dict[str, str] = {
     "IIW": "IIW-2259-15 (2016), Table 4.1",
     "Eurocode 3": "EN 1993-1-9:2005, Table 8.1",
     "NORSOK N-004": "NORSOK N-004 (2013), Annex C",
-    "AWS D1.1": "AWS D1.1 (2020), Table 2.5",
+    "AWS D1.1": "AWS D1.1 (2020), clause 4.14.1, Table 4.5, p. 42 (locator only)",
     "ASME VIII Div 2": "ASME Section VIII, Division 2 (2021), Annex 3-F, Figures 3-F.1 to 3-F.6",
     "EN 13445": "EN 13445-3 (2021), Section 18, Annex P",
     "PD 5500": "PD 5500 (2021), Annex C",

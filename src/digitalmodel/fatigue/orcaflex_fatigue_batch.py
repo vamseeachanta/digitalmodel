@@ -21,6 +21,7 @@ and the design fatigue factor are the caller's choices.
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from math import isfinite
@@ -32,6 +33,7 @@ import pandas as pd
 from digitalmodel.common.limits import within_limit
 
 from .damage import thickness_correction
+from .rainflow import _checked_series
 from .fatigue_reporting import FatigueCheckLocation, FatigueReport, generate_report
 from .orcaflex_fatigue import CurveBasis, SNCurve, StressHistory, fatigue_assessment
 
@@ -106,8 +108,12 @@ def load_stress_histories_csv(path: str | Path) -> StressRecord:
     if "" in names or len(set(names)) != len(names):
         raise ValueError(f"{path.name}: column names must be unique and not blank")
     try:
-        frame = pd.read_csv(path, names=names, skiprows=1, dtype=float,
-                            index_col=False, encoding="utf-8-sig")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", pd.errors.ParserWarning)
+            frame = pd.read_csv(path, names=names, skiprows=1, dtype=float,
+                                index_col=False, encoding="utf-8-sig")
+    except pd.errors.ParserWarning as exc:
+        raise ValueError(f"{path.name}: row width differs from header") from exc
     except ValueError as exc:
         raise ValueError(f"{path.name}: every cell must be a number") from exc
     return _record(frame["time_s"].to_numpy(),
@@ -202,7 +208,7 @@ def batch_fatigue(
     largest = dict.fromkeys(locations, 0.0)
     for state in sea_states:
         histories = {
-            name: replace(history, samples=np.asarray(history.samples, dtype=float) * factor)
+            name: replace(history, samples=_checked_series(history.samples) * factor)
             for name, history in state.record.histories.items()
         }
         # Scaling a simulated duration to the annual hours gives damage per year.

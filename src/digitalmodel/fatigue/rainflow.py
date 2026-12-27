@@ -24,6 +24,8 @@ from .sn_curves import get_sn_curve
 
 def _checked_series(time_series) -> np.ndarray:
     """Return ``time_series`` as a 1-D float array or raise ValueError naming it."""
+    if np.ma.is_masked(time_series):
+        raise ValueError("time_series contains masked samples")
     raw = np.asarray(time_series)
     if raw.dtype == bool:
         raise ValueError("time_series must hold numbers, not booleans")
@@ -48,6 +50,8 @@ def _checked_series(time_series) -> np.ndarray:
         raise ValueError(
             f"time_series must be a 1-D sequence (got {values.ndim} dimensions)"
         )
+    if not values.size:
+        raise ValueError("time_series must not be empty")
     if np.isnan(values).any():
         raise ValueError("time_series must not contain NaN values")
     if not np.isfinite(values).all():
@@ -169,6 +173,10 @@ def stress_histogram(
         understate the damage.
         If ``cycle_counts`` lacks the 'stress_range' or 'cycles' column.
     """
+    if bin_edges is None and (
+        isinstance(n_bins, bool) or not isinstance(n_bins, (int, np.integer)) or n_bins <= 0
+    ):
+        raise ValueError("n_bins must be a positive integer")
     missing = [c for c in ("stress_range", "cycles") if c not in cycle_counts.columns]
     if missing:
         raise ValueError(f"cycle_counts lacks column(s) {missing}")
@@ -223,8 +231,8 @@ def fatigue_life(
 
     Steps:
         1. Rainflow cycle counting
-        2. Stress range histogramming
-        3. Miner's rule damage accumulation
+        2. Stress range histogramming for display
+        3. Miner damage accumulation on unbinned cycles
         4. Design life evaluation
 
     Parameters
@@ -259,7 +267,7 @@ def fatigue_life(
     cycles = rainflow_count(time_series)
     hist = stress_histogram(cycles, n_bins=n_bins)
 
-    if hist.empty:
+    if cycles.empty:
         return {
             "damage": 0.0,
             "life_factor": float("inf"),
@@ -269,7 +277,7 @@ def fatigue_life(
             "cycle_count": cycles,
         }
 
-    damage_df = miner_damage(hist, sn_curve)
+    damage_df = miner_damage(cycles, sn_curve)
     total_damage = damage_df.attrs["total_damage"]
 
     if total_damage > 0:

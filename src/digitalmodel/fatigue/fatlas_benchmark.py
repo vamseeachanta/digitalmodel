@@ -32,8 +32,9 @@ chain T-N curve used by :mod:`digitalmodel.mooring_resilience.screening`
 also uses since #4922. FATLAS records the
 stress range as given in the source spreadsheet and does not state the area
 basis; the comparison assumes the same nominal-area basis as the code curve.
-If the data were on a one-bar area basis instead, every chain margin would be
-larger (the comparison here is the lower bound).
+If the data use one bar, converting to the nominal two-bar area halves
+stress and divides the cubic life factor by eight. The reported life
+factor is then an upper bound.
 """
 
 from __future__ import annotations
@@ -191,6 +192,13 @@ class SNFit:
         return 10.0 ** ((log_a - math.log10(cycles)) / self.m)
 
 
+def _runout_flags(values) -> np.ndarray:
+    flags = pd.Series(values)
+    if not flags.isin([0, 1]).all():
+        raise ValueError("runout status must be known and binary")
+    return flags.to_numpy(dtype=bool)
+
+
 def fit_sn(
     stress_range: np.ndarray,
     cycles: np.ndarray,
@@ -204,7 +212,7 @@ def fit_sn(
     """
     log_s = np.log10(np.asarray(stress_range, dtype=float))
     log_n = np.log10(np.asarray(cycles, dtype=float))
-    censored = np.asarray(runout, dtype=bool)
+    censored = _runout_flags(runout)
     failed = ~censored
     if failed.sum() < 3:
         raise ValueError("at least three failures are needed for a fit")
@@ -397,7 +405,7 @@ def select_weld_group(table: pd.DataFrame, group: WeldGroup) -> pd.DataFrame:
         rows = rows[rows["R"].fillna(0.0) <= R_MAX_IMPROVED]
     if group.extra is not None:
         rows = rows[group.extra(rows)]
-    keep = (rows["runout"] == 1) | (rows["N"] <= N_MAX_FAILURE)
+    keep = _runout_flags(rows["runout"]) | (rows["N"] <= N_MAX_FAILURE)
     return rows[keep]
 
 
@@ -418,7 +426,7 @@ def _round(value: float, digits: int = 4) -> float:
 def weld_group_result(table: pd.DataFrame, group: WeldGroup) -> dict | None:
     """Statistics and code margins of one welded group (None if too few tests)."""
     rows = select_weld_group(table, group)
-    runout = rows["runout"].to_numpy() == 1
+    runout = _runout_flags(rows["runout"])
     if int((~runout).sum()) < MIN_FAILURES:
         return None
     s = rows["stress_range_MPa"].to_numpy()
@@ -466,7 +474,7 @@ def chain_groups(table: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 def chain_group_result(key: str, rows: pd.DataFrame) -> dict:
-    runout = rows["runout"].to_numpy() == 1
+    runout = _runout_flags(rows["runout"])
     s = rows["stress_range_MPa"].to_numpy()
     n = rows["N"].to_numpy()
     fixed = fit_sn(s, n, runout, slope=3.0)

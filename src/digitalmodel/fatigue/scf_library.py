@@ -18,7 +18,7 @@ References
 ----------
 - DNV-RP-C203 (October 2011), Appendix B (T/Y joints). Equivalence to
   the 2021 amendment is assumed. See also Appendix D (2021) for plates.
-- Efthymiou, M. (1988), "Development of SCF formulae …", OTC 4829
+- Efthymiou (1988), Offshore Tubular Joints conference, Surrey
 - ISO 19902:2020, Annex A.16.5
 - IIW-2259-15, Section 3.3 — SCF for misalignment
 """
@@ -118,8 +118,7 @@ class SCFResult(BaseModel):
     method: str = ""
 
     def model_post_init(self, __context: object) -> None:
-        if self.governing == 0.0:
-            self.governing = max(self.scf_chord, self.scf_brace)
+        self.governing = max(self.scf_chord, self.scf_brace)
 
 
 # ---------------------------------------------------------------------------
@@ -141,10 +140,11 @@ def _require_factor_inputs(
 ) -> tuple[float, float, float]:
     """Enforce the T/Y validity box even for direct calls on long chords."""
     try:
+        alpha = _v.in_range("alpha", alpha, *_EFTHYMIOU_VALIDITY["alpha"])
         return (
             _v.in_range("beta", beta, *_EFTHYMIOU_VALIDITY["beta"]),
             _v.in_range("gamma", gamma, *_EFTHYMIOU_VALIDITY["gamma"]),
-            _v.in_range("alpha", alpha, *_EFTHYMIOU_VALIDITY["alpha"]),
+            12.0 if _within_box(alpha, 12.0, 12.0) else alpha,
         )
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
@@ -228,7 +228,7 @@ def _axial_base_terms(
     b: float, g: float, t: float, a: float, sin_th: float,
 ) -> tuple[float, float, float, float]:
     """Uncorrected fixed-end axial Eqns 1–4 (DNV-RP-C203 App. B Table B-1)."""
-    # Published Efthymiou (1988, OTC 4829) / DNV-RP-C203 App. B T/Y axial set.
+    # Published Efthymiou (1988) / DNV-RP-C203 App. B T/Y axial set.
     # Chord saddle:  gamma * tau^1.1 * (1.11 - 3(beta-0.52)^2) * sin(theta)^1.6
     scf_cs = g * t**1.1 * (1.11 - 3.0 * (b - 0.52) ** 2) * sin_th**1.6
     # Chord crown:   gamma^0.2 * tau * (2.65 + 5(beta-0.65)^2)
@@ -264,7 +264,7 @@ _EFTHYMIOU_VALIDITY: dict[str, tuple[float, float]] = {
 }
 
 
-def _check_efthymiou_ty_inputs(
+def _check_efthymiou_inputs(
     geom: TubularJointGeometry,
 ) -> tuple[float, float, float, float, float]:
     """Return ``(beta, gamma, tau, alpha, theta)`` of ``geom``, inside the box.
@@ -386,7 +386,7 @@ def efthymiou_ty_axial(
             "fixity applies only to chord_ends='general'; "
             f"got chord_ends={chord_ends!r}"
         )
-    b, g, t, a, theta = _check_efthymiou_ty_inputs(geom)
+    b, g, t, a, theta = _check_efthymiou_inputs(geom)
     sin_th = math.sin(math.radians(theta))
     scf_cs, scf_cc, scf_bs, scf_bc = _axial_base_terms(b, g, t, a, sin_th)
     if chord_ends == "general":
@@ -439,7 +439,7 @@ def efthymiou_ty_axial(
 def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     """Efthymiou SCF for T/Y joint under in-plane bending.
 
-    DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 8 and 9; OTC 4829 (1988).
+    DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 8 and 9; Efthymiou (1988).
     No short-chord correction — DNV-RP-C203 App. B marks IPB crowns 'None'.
 
     Validity range of Tables B-1 to B-5, enforced as in
@@ -453,7 +453,7 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     Worked case: D 1000, T 50, d 500, t 25 mm, theta 90 deg gives chord
     1.838 and brace 2.249 (``tests/fatigue/test_scf_library.py``).
     """
-    b, g, t, a, theta = _check_efthymiou_ty_inputs(geom)
+    b, g, t, a, theta = _check_efthymiou_inputs(geom)
     th = math.radians(theta)
     sin_th = math.sin(th)
 
@@ -478,7 +478,7 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
 def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
     """Efthymiou SCF for T/Y joint under out-of-plane bending.
 
-    DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 10 and 11; OTC 4829
+    DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 10 and 11; Efthymiou
     (1988). The 2021 match is assumed.
     F3 reduces both saddles for ``alpha < 12``; ``alpha >= 12`` is
     unreduced. The brace saddle (Eqn 11) is a multiple of the chord saddle::
@@ -495,7 +495,7 @@ def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
     outside it, non-finite or non-positive dimensions and a negative ``L``
     raise ``ValueError`` naming the input (#4068).
     """
-    b, g, t, a, theta = _check_efthymiou_ty_inputs(geom)
+    b, g, t, a, theta = _check_efthymiou_inputs(geom)
     th = math.radians(theta)
     sin_th = math.sin(th)
 
@@ -523,19 +523,17 @@ def efthymiou_k_axial(
 ) -> SCFResult:
     """Efthymiou SCF for a gap K-joint under balanced axial load.
 
-    DNV-RP-C203 (October 2011) App. B, Table B-3, Eqns 20 and 21; OTC 4829
+    DNV-RP-C203 (October 2011) App. B, Table B-3, Eqns 20 and 21; Efthymiou
     (1988). :class:`TubularJointGeometry` holds one brace, so both braces are
     taken as identical: the published ``(sinθmax/sinθmin)^0.30`` and
     ``(βmax/βmin)^0.30`` ratios are 1. Unequal braces give a higher SCF.
     Overlap joints (``g < 0``) need the extra Eqn 21 term and are rejected.
     """
-    if geom.g < 0.0:
+    b, g, t, _, theta = _check_efthymiou_inputs(geom)
+    if _v.finite("g", geom.g) < 0.0:
         raise ValueError("Overlap K-joints (g < 0) are not supported")
-    b = geom.beta
-    g = geom.gamma
-    t = geom.tau
     z = geom.zeta
-    th = math.radians(geom.theta)
+    th = math.radians(theta)
     sin_th = math.sin(th)
 
     # Chord (Eqn 20)

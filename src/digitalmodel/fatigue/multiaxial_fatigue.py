@@ -341,15 +341,16 @@ def shear_stress_correction(
 def multiaxial_damage_interaction(
     damage_normal: float,
     damage_shear: float,
-    exponent: float = 2.0,
+    exponent: float = 1.0,
 ) -> float:
     """Multiaxial interaction damage check.
 
-    IIW-2259-15 Eq. (3.4-2)::
+    Interaction sum::
 
         D_v = (D_σ)^e + (D_τ)^e
 
-    where e = 2 for Miner's superposition (typical).
+    Miner accumulation uses e = 1. A quadratic interaction (e = 2)
+    requires a separate design basis.
 
     Parameters
     ----------
@@ -358,7 +359,7 @@ def multiaxial_damage_interaction(
     damage_shear : float
         Cumulative damage from shear stress.
     exponent : float
-        Interaction exponent (default 2.0 per IIW).
+        Interaction exponent (default 1.0 for Miner).
 
     Returns
     -------

@@ -107,6 +107,6 @@ class TestShearStressCorrection:
 
     def test_damage_interaction_below_one_passes(self):
         """D_σ=0.3, D_τ=0.2 → 0.3² + 0.2² = 0.13 ≤ 1 → pass."""
-        d = multiaxial_damage_interaction(0.3, 0.2)
+        d = multiaxial_damage_interaction(0.3, 0.2, exponent=2)
         assert d < 1.0
         assert abs(d - 0.13) < 0.001

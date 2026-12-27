@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping
 
+from digitalmodel.common.validate import finite
 from digitalmodel.structural.rainflow_cycles import count_cycles
 
 SCREENING_NOTICE = (
@@ -358,7 +359,9 @@ def rainflow_miner_damage(
             )
         sut = _finite("ultimate_strength_mpa", ultimate_strength_mpa, positive=True)
 
-    history = list(stress_history)
+    if isinstance(stress_history, (str, bytes, bytearray)):
+        raise ValueError("stress_history must be a sequence of real measurements")
+    history = [finite("stress_history", value) for value in stress_history]
     if not history:
         raise ValueError("stress_history must not be empty")
     raw = count_cycles(history)

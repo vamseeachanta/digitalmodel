@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import math
 
-from digitalmodel.common.inputs import require_inputs
+from digitalmodel.common.validate import finite, non_negative, positive
 
 __all__ = [
     "two_slope_knee",
@@ -55,8 +55,10 @@ def two_slope_knee(log_a1: float, m1: float, log_a2: float, m2: float) -> tuple[
     m1 3, log a2 15.606, m2 5) gives S0 = 10^1.721 = 52.60 MPa and
     N0 = 10^7.001 = 1.0023e7 cycles.
     """
-    require_inputs(log_a1=(log_a1, "finite"), m1=(m1, "positive"),
-                   log_a2=(log_a2, "finite"), m2=(m2, "positive"))
+    log_a1 = finite("log_a1", log_a1)
+    m1 = positive("m1", m1)
+    log_a2 = finite("log_a2", log_a2)
+    m2 = positive("m2", m2)
     if m1 == m2:
         raise ValueError("a single-slope curve has no knee (m1 == m2)")
     n0 = 10.0 ** ((m2 * log_a1 - m1 * log_a2) / (m2 - m1))
@@ -66,14 +68,17 @@ def two_slope_knee(log_a1: float, m1: float, log_a2: float, m2: float) -> tuple[
 
 def segment_cycles(log_a: float, m: float, stress_range: float) -> float:
     """Cycles on one segment, ``N = 10^(log a - m log10 S)``."""
-    require_inputs(log_a=(log_a, "finite"), m=(m, "positive"),
-                   stress_range=(stress_range, "positive"))
+    log_a = finite("log_a", log_a)
+    m = positive("m", m)
+    stress_range = positive("stress_range", stress_range)
     return 10.0 ** (log_a - m * math.log10(stress_range))
 
 
 def segment_stress(log_a: float, m: float, cycles: float) -> float:
     """Stress range on one segment at ``cycles``, ``S = 10^((log a - log10 N)/m)``."""
-    require_inputs(log_a=(log_a, "finite"), m=(m, "positive"), cycles=(cycles, "positive"))
+    log_a = finite("log_a", log_a)
+    m = positive("m", m)
+    cycles = positive("cycles", cycles)
     return 10.0 ** ((log_a - math.log10(cycles)) / m)
 
 
@@ -90,7 +95,13 @@ def two_slope_stress(
     :func:`two_slope_knee` (inclusive), the second beyond it. With no second
     segment the curve is single slope.
     """
-    if log_a2 is None or m2 is None or m2 == m1:
+    if (log_a2 is None) != (m2 is None):
+        raise ValueError("log_a2 and m2 must be supplied together")
+    if log_a2 is None:
+        return segment_stress(log_a1, m1, cycles)
+    log_a2 = finite("log_a2", log_a2)
+    m2 = positive("m2", m2)
+    if m2 == m1:
         return segment_stress(log_a1, m1, cycles)
     n0, _ = two_slope_knee(log_a1, m1, log_a2, m2)
     if cycles <= n0:
@@ -104,8 +115,9 @@ def design_log_a(log_a_mean: float, sd_log_n: float, n_sd: float = 2.0) -> float
     Mean minus two standard deviations (``n_sd = 2``) is the basis of the
     BS 7608 and DNV-RP-C203 design curves (about 97.7 % survival).
     """
-    require_inputs(log_a_mean=(log_a_mean, "finite"), sd_log_n=(sd_log_n, "nonnegative"),
-                   n_sd=(n_sd, "finite"))
+    log_a_mean = finite("log_a_mean", log_a_mean)
+    sd_log_n = non_negative("sd_log_n", sd_log_n)
+    n_sd = finite("n_sd", n_sd)
     return log_a_mean - n_sd * sd_log_n
 
 
@@ -120,7 +132,7 @@ def continuation_log_a(log_a1: float, m1: float, m2: float, knee_cycles: float) 
     beyond 1e7 cycles: S0 = 10^((12.18 - 7)/3) = 53.29 MPa and
     log a2 = 12.18 + 2 * 1.72667 = 15.63333.
     """
-    require_inputs(m2=(m2, "positive"))
+    m2 = positive("m2", m2)
     s0 = segment_stress(log_a1, m1, knee_cycles)
     return log_a1 + (m2 - m1) * math.log10(s0)
 
@@ -137,9 +149,10 @@ def shifted_log_a(
 
         log a' = log a - m log10(f) - log10(L)
     """
-    require_inputs(log_a=(log_a, "finite"), m=(m, "positive"),
-                   stress_factor=(stress_factor, "positive"),
-                   life_factor=(life_factor, "positive"))
+    log_a = finite("log_a", log_a)
+    m = positive("m", m)
+    stress_factor = positive("stress_factor", stress_factor)
+    life_factor = positive("life_factor", life_factor)
     return log_a - m * math.log10(stress_factor) - math.log10(life_factor)
 
 
@@ -149,7 +162,9 @@ def thickness_factor(t: float, t_ref: float = 25.0, k: float = 0.25) -> float:
     The same factor as :func:`digitalmodel.fatigue.damage.thickness_correction`
     applied to a unit stress, returned as a float.
     """
-    require_inputs(t=(t, "positive"), t_ref=(t_ref, "positive"), k=(k, "nonnegative"))
+    t = positive("t", t)
+    t_ref = positive("t_ref", t_ref)
+    k = non_negative("k", k)
     ratio = t / t_ref
     return 1.0 if ratio < 1.0 else ratio**k
 
@@ -159,7 +174,7 @@ def dnv_t_curve_thickness_exponent(scf: float) -> float:
 
     ``k = 0.25`` for ``SCF <= 10`` and ``0.30`` for ``SCF > 10`` (Table 2-1).
     """
-    require_inputs(scf=(scf, "positive"))
+    scf = positive("scf", scf)
     return 0.25 if scf <= 10.0 else 0.30
 
 
@@ -171,6 +186,6 @@ def bending_stress_factor(diameter_at_point: float, reference_outer_diameter: fl
     ``d / D_ref`` of the stress at the outer fibre of diameter ``D_ref``. For
     the inner wall of one pipe use ``d = D - 2 t`` and ``D_ref = D``.
     """
-    require_inputs(diameter_at_point=(diameter_at_point, "positive"),
-                   reference_outer_diameter=(reference_outer_diameter, "positive"))
+    diameter_at_point = positive("diameter_at_point", diameter_at_point)
+    reference_outer_diameter = positive("reference_outer_diameter", reference_outer_diameter)
     return diameter_at_point / reference_outer_diameter
