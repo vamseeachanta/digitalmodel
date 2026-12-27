@@ -186,5 +186,7 @@ def test_jacket_installation_damage_must_be_below_budget():
     damage = next(item for item in checklist.items if item.category == "construction_fatigue")
     damage.set_value(0.04999)
     assert damage.status == ChecklistStatus.PASS
-    damage.set_value(0.05)
-    assert damage.status == ChecklistStatus.FAIL
+    # Equality includes roundoff under the shared limit comparison.
+    for value in (0.05, 0.05 * (1 - 1e-12)):
+        damage.set_value(value)
+        assert damage.status == ChecklistStatus.FAIL
