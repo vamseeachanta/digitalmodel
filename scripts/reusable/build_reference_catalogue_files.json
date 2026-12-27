@@ -1,0 +1,9 @@
+{
+  "name": "build_reference_catalogue_files",
+  "need": "Use this when approved reference records and citations need a catalogue with a checked schema.",
+  "replaces": "Writing data.json, schema.json and sources.yml by hand and reconciling field names, units, constraints and citation IDs.",
+  "input": "One catalogue.yml with database, units, fields, records and citations. Optional constraints, definitions and citation_fields use Draft 2020-12 keywords.",
+  "output": "data.json, Draft 2020-12 schema.json and sources.yml in the specified output directory.",
+  "example": "python scripts/reusable/build_reference_catalogue_files.py examples/reusable/reference_catalogue/catalogue.yml --output-dir build/reference_catalogue",
+  "minutes_saved_per_use": 15
+}
