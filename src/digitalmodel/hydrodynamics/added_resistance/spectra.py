@@ -10,7 +10,6 @@ import numpy as np
 
 from digitalmodel.common import validate as _v
 
-# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from ..wave_spectra import WaveSpectra
 from .models import ResistanceRow, Status, finite
 

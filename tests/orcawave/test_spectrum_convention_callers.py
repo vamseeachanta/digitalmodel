@@ -37,9 +37,7 @@ NOT_CALLERS = {
 
 BAND_CALLERS = (
     "examples/domains/fpso/fpso_mooring_analysis.py",
-    "src/digitalmodel/hydrodynamics/added_resistance/spectra.py",
     "src/digitalmodel/hydrodynamics/cli.py",
-    "src/digitalmodel/hydrodynamics/hull_library/catalog.py",
     "src/digitalmodel/hydrodynamics/seakeeping.py",
     "src/digitalmodel/hydrodynamics/wave_spectrum/workflow.py",
     "src/digitalmodel/marine_ops/batch_envelope.py",
@@ -51,14 +49,19 @@ BAND_CALLERS = (
     "src/digitalmodel/rao_spectral_fatigue/workflow.py",
     "src/digitalmodel/structural/fatigue/scatter_fatigue.py",
 )
-# Band callers whose raw bytes a published atlas record pins
-# (atlases/historical-provenance.json). Even a comment line breaks that record,
-# so the line is added when the atlas is next rebuilt.
+# Band callers whose raw bytes a published record pins: an atlas provenance
+# entry, or a module report whose reviewed source revision must hold them.
+# Even a comment line breaks that record, so the line is added when the
+# record is next rebuilt. Value: (convention, pinning file).
 DEFERRED = {
-    "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py": "band",
+    "src/digitalmodel/hydrodynamics/added_resistance/spectra.py":
+        ("band", "docs/reports/modules/added_resistance/manifest.json"),
+    "src/digitalmodel/hydrodynamics/hull_library/catalog.py":
+        ("band", "docs/reports/modules/hull_library/manifest.json"),
+    "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py":
+        ("band", "atlases/historical-provenance.json"),
 }
 EXPECTED = {path: "band" for path in BAND_CALLERS}
-PROVENANCE = ROOT / "atlases/historical-provenance.json"
 
 
 def _resolve(path: str, node: ast.ImportFrom) -> str:
@@ -117,14 +120,15 @@ def _scanned_callers() -> dict[str, set[str]]:
 
 def test_every_spectrum_caller_is_listed():
     scanned = _scanned_callers()
-    assert scanned == {path: {conv} for path, conv in {**EXPECTED, **DEFERRED}.items()}
+    assert scanned == {path: {conv} for path, conv in {**EXPECTED, **{p: c for p, (c, _) in DEFERRED.items()}}.items()}
 
 
 @pytest.mark.parametrize("path", sorted(DEFERRED))
 def test_deferred_caller_is_still_pinned(path):
     """Fails once the pin moves, so the line is then added to the caller."""
     data = (ROOT / path).read_bytes()
-    assert hashlib.sha256(data).hexdigest() in PROVENANCE.read_text(encoding="utf-8")
+    pin = (ROOT / DEFERRED[path][1]).read_text(encoding="utf-8")
+    assert hashlib.sha256(data).hexdigest() in pin
     assert not MARKER.findall(data.decode("utf-8"))
 
 
@@ -137,7 +141,7 @@ def test_caller_names_its_convention(path):
 
 def test_marker_words_match_the_libraries():
     assert analytic_lib.SPECTRUM_NORMALIZATION == "analytic"
-    stated = set(EXPECTED.values()) | set(DEFERRED.values())
+    stated = set(EXPECTED.values()) | {c for c, _ in DEFERRED.values()}
     assert stated <= {"band", analytic_lib.SPECTRUM_NORMALIZATION}
 
 
