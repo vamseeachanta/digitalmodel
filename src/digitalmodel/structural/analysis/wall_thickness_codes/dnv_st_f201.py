@@ -5,8 +5,10 @@
 
 import math
 import logging
+from collections.abc import Mapping
 from typing import Dict, Optional, Tuple
 
+from digitalmodel.common._screening import require_positive
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignFactors,
     DesignLoads,
@@ -17,7 +19,7 @@ from digitalmodel.structural.analysis.wall_thickness import DesignCode
 from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201 import (
     dnv_os_f201_lrfd_wsd as lrfd,
 )
-from .base import register_code
+from .base import pressure_difference, register_code, validate_dnv_selectors, validate_section
 from .dnv_st_f101 import DnvStF101Strategy
 
 logger = logging.getLogger(__name__)
@@ -133,10 +135,20 @@ class DnvStF201Strategy:
         gamma_dyn: Optional[float] = None,
         gamma_SC: Optional[Dict[str, float]] = None,
     ):
-        self.alpha_U = DEFAULT_FACTORS["alpha_U"] if alpha_U is None else alpha_U
-        self.gamma_m = DEFAULT_FACTORS["gamma_m"] if gamma_m is None else gamma_m
-        self.gamma_dyn = DEFAULT_FACTORS["gamma_dyn"] if gamma_dyn is None else gamma_dyn
-        self.gamma_SC = dict(DEFAULT_FACTORS["gamma_SC"]) if gamma_SC is None else dict(gamma_SC)
+        self.alpha_U = require_positive(
+            "alpha_U", DEFAULT_FACTORS["alpha_U"] if alpha_U is None else alpha_U
+        )
+        if self.alpha_U > 1:
+            raise ValueError("alpha_U cannot exceed 1")
+        self.gamma_m = require_positive(
+            "gamma_m", DEFAULT_FACTORS["gamma_m"] if gamma_m is None else gamma_m
+        )
+        self.gamma_dyn = require_positive(
+            "gamma_dyn", DEFAULT_FACTORS["gamma_dyn"] if gamma_dyn is None else gamma_dyn
+        )
+        if gamma_SC is not None and not isinstance(gamma_SC, Mapping):
+            raise ValueError("gamma_SC must be a mapping of safety classes to factors")
+        self.gamma_SC = dict(DEFAULT_FACTORS["gamma_SC"] if gamma_SC is None else gamma_SC)
         logger.info(
             "DnvStF201Strategy: alpha_U=%.3f gamma_m=%.3f gamma_dyn=%.3f",
             self.alpha_U, self.gamma_m, self.gamma_dyn,
@@ -155,7 +167,7 @@ class DnvStF201Strategy:
     def _gamma_sc(self, factors: DesignFactors) -> float:
         """Pick the pressure-containment safety-class factor for the run."""
         sc = factors.safety_class.value  # "low" | "medium" | "high"
-        return self.gamma_SC[sc]
+        return require_positive(f"gamma_SC[{sc}]", self.gamma_SC.get(sc))
 
     def run_checks(
         self,
@@ -164,6 +176,8 @@ class DnvStF201Strategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        validate_section(geometry, material)
+        validate_dnv_selectors(material, factors)
         return {
             "pressure_containment": self._check_pressure_containment(
                 geometry, material, loads, factors
@@ -274,7 +288,7 @@ class DnvStF201Strategy:
         p_b_design = p_b / (self.gamma_m * gamma_sc)
 
         # Factored pressure demand (net internal overpressure x dynamic factor)
-        p_net = loads.internal_pressure - loads.external_pressure
+        p_net = pressure_difference(loads)
         p_demand = self.gamma_dyn * p_net
 
         if p_b_design <= 0:

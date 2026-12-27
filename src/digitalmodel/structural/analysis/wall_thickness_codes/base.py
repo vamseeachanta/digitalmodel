@@ -8,7 +8,10 @@ from __future__ import annotations
 import logging
 from typing import Dict, List, Protocol, Tuple, runtime_checkable
 
+from digitalmodel.common._screening import require_finite, require_non_negative
 from digitalmodel.structural.analysis.wall_thickness import (
+    FabricationType,
+    SafetyClass,
     DesignCode,
     DesignFactors,
     DesignLoads,
@@ -17,6 +20,31 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def validate_section(geometry: PipeGeometry, material: PipeMaterial) -> None:
+    """Boolean flags pass the dataclasses' numeric comparisons as 0 or 1."""
+    for name in ("outer_diameter", "wall_thickness", "corrosion_allowance", "fabrication_tolerance"):
+        require_finite(name, getattr(geometry, name))
+    require_finite("smys", material.smys)
+    require_finite("smts", material.smts)
+    require_finite("elastic collapse youngs_modulus", material.youngs_modulus)
+    require_finite("elastic collapse poissons_ratio", material.poissons_ratio)
+
+
+def validate_dnv_selectors(material: PipeMaterial, factors: DesignFactors) -> None:
+    if not isinstance(factors.safety_class, SafetyClass):
+        raise ValueError("safety_class must be a SafetyClass")
+    # The F101 lookup supplies alpha_fab directly, without a route selector.
+    if isinstance(material, PipeMaterial) and not isinstance(material.fabrication_type, FabricationType):
+        raise ValueError("fabrication_type must be a FabricationType")
+
+
+def pressure_difference(loads: DesignLoads) -> float:
+    """Subtract in signed arithmetic even for unsigned pressure readings."""
+    internal = require_non_negative("internal_pressure", loads.internal_pressure)
+    external = require_non_negative("external_pressure", loads.external_pressure)
+    return internal - external
 
 
 @runtime_checkable

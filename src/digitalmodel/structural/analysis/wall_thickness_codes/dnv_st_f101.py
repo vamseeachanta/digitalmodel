@@ -15,6 +15,7 @@ from digitalmodel.code_checks.dnv_os_f101 import (
     warn_propagation_d_over_t,
 )
 
+from digitalmodel.common._screening import require_positive
 from digitalmodel.structural.analysis.wall_thickness import (
     CodeEdition,
     DesignCode,
@@ -23,7 +24,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeGeometry,
     PipeMaterial,
 )
-from .base import register_code
+from .base import pressure_difference, register_code, validate_dnv_selectors, validate_section
 
 logger = logging.getLogger(__name__)
 
@@ -198,6 +199,8 @@ class DnvStF101Strategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        validate_section(geometry, material)
+        validate_dnv_selectors(material, factors)
         results = {}
         results["pressure_containment"] = self._check_pressure_containment(geometry, material, loads, factors)
         results["collapse"] = self._check_collapse(geometry, material, loads, factors)
@@ -236,7 +239,7 @@ class DnvStF101Strategy:
         p_b_design = p_b / (gamma_sc * gamma_m * gamma_inc)
 
         # Net pressure demand
-        p_net = loads.internal_pressure - loads.external_pressure
+        p_net = pressure_difference(loads)
 
         if p_b_design <= 0:
             utilisation = float("inf") if p_net > 0 else 0.0
@@ -270,8 +273,12 @@ class DnvStF101Strategy:
         October 2013. The 2021 text is not held.
         """
         D = geometry.outer_diameter
+        t = require_positive("wall thickness t", t)
+        if t >= D / 2:
+            raise ValueError("wall thickness t must be less than half the outer diameter")
         if f_y is None:
             f_y = self._factors["f_y"] * material.smys
+        f_y = require_positive("f_y", f_y)
         f_0 = self._factors["f_0"]
         p_el = 2 * material.youngs_modulus * (t / D) ** 3 / (1 - material.poissons_ratio**2)
         p_p = f_y * material.alpha_fab * 2 * t / D
@@ -347,7 +354,9 @@ class DnvStF101Strategy:
 
         for _ in range(max_iter):
             mid = (lo + hi) / 2
-            if hi - lo < tol:
+            # An absolute Pa tolerance alone can accept the first midpoint
+            # when the remaining wall has sub-Pascal collapse resistance.
+            if hi - lo < min(tol, 1e-5 * mid):
                 return mid
             if g(mid) > 0:
                 lo = mid
@@ -432,11 +441,8 @@ class DnvStF101Strategy:
         # The combined criterion uses the average wall t2 (Sec. 5 C401)
         p_c = self.characteristic_collapse(geometry, material, t2)["p_c"]
 
-        p_e = loads.external_pressure
-        p_i = loads.internal_pressure
-
         if p_c > 0:
-            pressure_ratio = (p_i - p_e) / p_c
+            pressure_ratio = pressure_difference(loads) / p_c
         else:
             pressure_ratio = 0.0
 
