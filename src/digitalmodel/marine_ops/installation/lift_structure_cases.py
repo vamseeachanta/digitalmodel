@@ -375,8 +375,7 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     if env.get("VerticalCurrentVariationMethod") != "Interpolated" or any(
             float(factor) != 1.0 for _depth, factor, _rot in env["CurrentDepth, CurrentFactor, CurrentRotation"]):
         raise ValueError("extract_row reads uniform current profiles only")
-    horizontal = env.get("HorizontalCurrentFactor")
-    scale = 1.0 if horizontal is None else validate.non_negative("HorizontalCurrentFactor", horizontal)
+    current = _uniform_current(env)
     row = {
         "water_depth_m": _water_depth(env),
         "mass_kg": float(buoy["Mass"]) * 1000.0,
@@ -395,8 +394,7 @@ def extract_row(source_dir: str | Path, buoy_name: str,
         "source_environment": {
             "water_density_kg_m3": float(env["Density"]) * 1000.0,
             "sea_state": _sea_state_or_components(env["WaveTrains"][0]),
-            "current": {"profile": "uniform", "speed_m_s": float(env["RefCurrentSpeed"]) * scale,
-                        "direction_deg": float(env["RefCurrentDirection"])},
+            "current": current,
         },
     }
     if "cylinders" in shape:
@@ -406,6 +404,31 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     if children:
         row["child_buoys"] = children
     return row
+
+
+def _uniform_current(env: dict[str, Any]) -> dict[str, Any]:
+    """The uniform current of an example: reference speed and direction times the horizontal factor.
+
+    Accepted domain, each checked with ``digitalmodel.common.validate``:
+    ``RefCurrentSpeed`` a finite real at least zero (``non_negative``),
+    ``RefCurrentDirection`` a finite real in degrees (``finite``) and
+    ``HorizontalCurrentFactor`` a finite real of either sign (``finite``), or
+    absent or null for a factor of 1. Exponent text such as ``'-5e-1'`` is read
+    as a number. Booleans, NaN, infinity, complex, masked, date, time and
+    timedelta values (``np.timedelta64`` included) and other text are refused
+    with ``TypeError`` or ``ValueError``. A negative factor reverses the
+    current: the speed is ``|factor| x RefCurrentSpeed`` and the direction
+    turns by 180 deg, reported in [0, 360). A zero factor of either sign gives
+    0 m/s at the reference direction.
+    """
+    speed = validate.non_negative("RefCurrentSpeed", _yaml_number(env["RefCurrentSpeed"]))
+    direction = validate.finite("RefCurrentDirection", _yaml_number(env["RefCurrentDirection"]))
+    horizontal = env.get("HorizontalCurrentFactor")
+    factor = 1.0 if horizontal is None else validate.finite(
+        "HorizontalCurrentFactor", _yaml_number(horizontal))
+    if factor < 0.0:
+        direction = (direction + 180.0) % 360.0
+    return {"profile": "uniform", "speed_m_s": abs(factor) * speed, "direction_deg": direction}
 
 
 def _child_buoy(buoy: dict[str, Any]) -> dict[str, Any]:

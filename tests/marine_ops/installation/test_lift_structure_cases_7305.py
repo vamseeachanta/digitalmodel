@@ -6,11 +6,13 @@ docs/domains/orcaflex/examples/modular/F01/.
 
 from __future__ import annotations
 
+import datetime
 import json
 import math
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
@@ -152,6 +154,45 @@ def test_horizontal_current_factor_is_applied(rows, monkeypatch):
     monkeypatch.setattr(lift, "_include", scaled)
     pile = extract_row(ROOT / rows[1]["source_dir"], rows[1]["buoy_name"])
     assert pile["source_environment"]["current"]["speed_m_s"] == 0.5
+
+
+def _with_current_factor(monkeypatch, factor):
+    from digitalmodel.marine_ops.installation import lift_structure_cases as lift
+
+    original = lift._include
+
+    def scaled(folder, name):
+        part = original(folder, name)
+        if name == "03_environment.yml":
+            part["Environment"]["HorizontalCurrentFactor"] = factor
+        return part
+
+    monkeypatch.setattr(lift, "_include", scaled)
+
+
+@pytest.mark.parametrize("factor, speed, direction", [
+    (-0.5, 0.5, 270.0), (-1.0, 1.0, 270.0), (np.int32(-1), 1.0, 270.0),
+    (np.float32(-0.5), 0.5, 270.0), (-0.0, 0.0, 90.0), ("-5e-1", 0.5, 270.0),
+    (None, 1.0, 90.0), (np.int64(2), 2.0, 90.0)])
+def test_negative_horizontal_current_factor_reverses_direction(rows, monkeypatch, factor,
+                                                               speed, direction):
+    # F01 Trapped water: reference current 1 m/s towards 90 deg.
+    _with_current_factor(monkeypatch, factor)
+    pile = extract_row(ROOT / rows[1]["source_dir"], rows[1]["buoy_name"])
+    current = pile["source_environment"]["current"]
+    assert current["speed_m_s"] == pytest.approx(speed)
+    assert math.copysign(1.0, current["speed_m_s"]) == 1.0
+    assert current["direction_deg"] == pytest.approx(direction)
+
+
+@pytest.mark.parametrize("factor", [
+    True, np.bool_(False), math.nan, -math.inf, math.inf, np.float64("nan"), 1 + 0j,
+    np.timedelta64(1, "s"), datetime.date(2026, 1, 1), datetime.time(1, 30),
+    datetime.timedelta(seconds=1), "", "abc", "1:30", np.ma.masked, [0.5]])
+def test_bad_horizontal_current_factor_refused(rows, monkeypatch, factor):
+    _with_current_factor(monkeypatch, factor)
+    with pytest.raises((TypeError, ValueError)):
+        extract_row(ROOT / rows[1]["source_dir"], rows[1]["buoy_name"])
 
 
 def test_depth_cases_own_their_nested_inputs(rows):
