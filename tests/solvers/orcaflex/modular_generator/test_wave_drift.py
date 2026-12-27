@@ -124,7 +124,8 @@ def test_missing_drift_data_is_reported(drift, draughts, message):
     [*TRIANGLE, _row(8, 10, phase=-25)],
     [_row(8, 8, phase=180)],
     # A crossing pair is not a mean drift load, so any phase is allowed.
-    [_row(8, 8, phase=40, direction_1=0, direction_2=30)],
+    [_row(8, 8, phase=phase, direction_1=x, direction_2=y)
+     for x, y, phase in [(0, 0, 0), (0, 30, 40), (30, 0, -40), (30, 30, 0)]],
 ])
 def test_complete_tables_are_accepted(rows):
     assert VesselTypeWaveDrift(method="full_qtf", full_qtfs=rows).full_qtfs == rows

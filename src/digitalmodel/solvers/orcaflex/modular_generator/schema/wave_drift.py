@@ -7,12 +7,13 @@ vessel. ``docs/domains/orcaflex/slow-drift-method.md`` says which method to use.
 
 from __future__ import annotations
 
+import cmath
 import math
 from collections import defaultdict
 from copy import deepcopy
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator, model_validator
 
 METHOD_NAMES = {"newman": "Newman's approximation", "full_qtf": "Full QTFs"}
 DOFS = ("Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw")
@@ -48,9 +49,9 @@ class VesselTypeWaveDrift(_Strict):
 
     method: Literal["newman", "full_qtf"]
     draught: str | None = None
-    cutoff_period: float | None = Field(default=None, ge=0)
-    qtf_origin: list[float] | None = Field(default=None, min_length=3, max_length=3)
-    full_qtfs: list[list[float]] | None = Field(default=None, min_length=1)
+    cutoff_period: StrictFloat | None = Field(default=None, ge=0)
+    qtf_origin: list[StrictFloat] | None = Field(default=None, min_length=3, max_length=3)
+    full_qtfs: list[list[StrictFloat]] | None = Field(default=None, min_length=1)
 
     @field_validator("full_qtfs")
     @classmethod
@@ -59,6 +60,7 @@ class VesselTypeWaveDrift(_Strict):
         if rows is None:
             return None
         pairs: dict[tuple[float, float], set[tuple[float, float]]] = defaultdict(set)
+        headings = {d for row in rows for d in row[2:4]}
         for number, row in enumerate(rows, 1):
             if len(row) != len(FULL_QTF_COLUMNS):
                 raise ValueError(
@@ -70,14 +72,8 @@ class VesselTypeWaveDrift(_Strict):
             if (period_1, period_2) in pairs[direction_1, direction_2]:
                 raise ValueError(f"row {number} repeats an earlier pair")
             pairs[direction_1, direction_2].add((period_1, period_2))
-            if period_1 == period_2 and direction_1 == direction_2:
-                for dof, amplitude, phase in zip(DOFS, row[4::2], row[5::2]):
-                    # Equal waves give a steady load, which has no phase lag.
-                    if amplitude and abs(math.remainder(phase, 180.0)) > 1e-6:
-                        raise ValueError(
-                            f"row {number}: {dof.lower()} mean drift must have phase "
-                            f"0 or 180 deg, got {phase:g}"
-                        )
+        if len(pairs) != len(headings) ** 2:
+            raise ValueError("full QTFs need every ordered direction pair")
         for (direction_1, direction_2), found in pairs.items():
             periods = {p for pair in found for p in pair}
             lower = {(a, b) for a in periods for b in periods if b <= a}
@@ -87,7 +83,39 @@ class VesselTypeWaveDrift(_Strict):
                     f"directions {direction_1:g}, {direction_2:g}: give every pair of "
                     "periods, or the whole upper or lower triangle"
                 )
+        # The vessel type supplies the units only at apply time. Reject
+        # tables inconsistent under both conventions even before that.
+        try:
+            cls._check_phases(rows, "degrees")
+        except ValueError as degrees_error:
+            try:
+                cls._check_phases(rows, "radians")
+            except ValueError:
+                raise degrees_error from None
         return rows
+
+    @staticmethod
+    def _check_phases(rows: list[list[float]], units: str) -> None:
+        """Orcina, Vessel types, Conventions and Wave drift QTFs."""
+        if units not in ("degrees", "radians"):
+            raise ValueError(f"Unknown RAOPhaseUnitsConvention {units!r}")
+        half_turn = math.pi if units == "radians" else 180.0
+        seen = {}
+        for number, row in enumerate(rows, 1):
+            a, b, x, y = row[:4]
+            reverse = seen.get((b, a, y, x))
+            values = []
+            for i, (dof, amplitude, phase) in enumerate(zip(DOFS, row[4::2], row[5::2])):
+                if a == b and x == y and amplitude and abs(math.remainder(phase, half_turn)) > 1e-6:
+                    raise ValueError(
+                        f"row {number}: {dof.lower()} mean drift must have phase "
+                        f"0 or {half_turn:g} {units}, got {phase:g}"
+                    )
+                value = cmath.rect(amplitude, phase * math.pi / half_turn)
+                if reverse and not cmath.isclose(value, reverse[i].conjugate(), abs_tol=1e-12):
+                    raise ValueError(f"row {number}: {dof} reciprocal QTFs must be conjugates")
+                values.append(value)
+            seen[a, b, x, y] = values
 
     @model_validator(mode="after")
     def _full_qtf_data_only_for_full_qtfs(self) -> "VesselTypeWaveDrift":
@@ -108,14 +136,15 @@ class VesselTypeWaveDrift(_Strict):
         ]
         if not selected:
             raise ValueError(f"{vessel_type}: no draught named {self.draught!r}")
+        units = properties.get("RAOPhaseUnitsConvention", "degrees")
         result = dict(properties)
         result["Draughts"] = [
-            self._apply_to_draught(d, vessel_type) if i in selected else d
+            self._apply_to_draught(d, vessel_type, units) if i in selected else d
             for i, d in enumerate(draughts)
         ]
         return result
 
-    def _apply_to_draught(self, draught: dict[str, Any], vessel_type: str) -> dict[str, Any]:
+    def _apply_to_draught(self, draught: dict[str, Any], vessel_type: str, units: str) -> dict[str, Any]:
         block = deepcopy(draught.get("WaveDrift")) or {}
         label = f"{vessel_type}, draught {draught.get('Name')!r}"
         if self.qtf_origin is not None:
@@ -139,6 +168,11 @@ class VesselTypeWaveDrift(_Strict):
                     f"{label}: method 'full_qtf' has no QTF rows; give full_qtfs "
                     "(mean drift QTFs alone suit only 'newman')"
                 )
+            for key, rows in block.items():
+                if _is_full_qtf_key(key):
+                    if self.full_qtfs is None:
+                        rows = VesselTypeWaveDrift(method="full_qtf", full_qtfs=rows).full_qtfs
+                    self._check_phases(rows, units)
         elif not block.get("RAOs"):
             raise ValueError(f"{label}: method 'newman' needs mean drift QTFs in WaveDrift")
         result = {
@@ -178,7 +212,7 @@ class VesselSlowDrift(_Strict):
     motion_treated_as: Literal[
         "Both low and wave frequency", "Low frequency", "Wave frequency"
     ] = "Both low and wave frequency"
-    dividing_period: float | None = Field(default=None, gt=0)
+    dividing_period: StrictFloat | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def _dividing_period_goes_with_mixed_motion(self) -> "VesselSlowDrift":

@@ -316,16 +316,26 @@ class AnomalyDetectionService:
                 limits.update(custom_limits)
             
             violations = []
-            
+            checked = []
+            unchecked = []
+            for name, limit in limits.items():
+                for bound in (limit.min_value, limit.max_value, limit.warning_min, limit.warning_max):
+                    if bound is not None and not np.isfinite(bound):
+                        raise ValueError(f"{name} limit must be finite")
+
             for column in data.columns:
                 if column not in limits:
                     continue
                 
                 limit = limits[column]
                 column_data = data[column].dropna()
-                
-                if len(column_data) == 0:
+                column_data = column_data[np.isfinite(column_data)]
+                if column_data.empty or all(bound is None for bound in (
+                    limit.min_value, limit.max_value, limit.warning_min, limit.warning_max
+                )):
+                    unchecked.append(column)
                     continue
+                checked.append(column)
                 
                 # Check for violations
                 for idx, value in column_data.items():
@@ -336,22 +346,26 @@ class AnomalyDetectionService:
                     # Check critical limits
                     if limit.min_value is not None and value < limit.min_value:
                         violation_type = 'critical_min'
+                        threshold = limit.min_value
                         severity = 'critical'
                         description = f"{column} below minimum limit ({limit.min_value} {limit.units or ''})"
                     
                     elif limit.max_value is not None and value > limit.max_value:
                         violation_type = 'critical_max'
+                        threshold = limit.max_value
                         severity = 'critical'
                         description = f"{column} above maximum limit ({limit.max_value} {limit.units or ''})"
                     
                     # Check warning limits
                     elif limit.warning_min is not None and value < limit.warning_min:
                         violation_type = 'warning_min'
+                        threshold = limit.warning_min
                         severity = 'medium'
                         description = f"{column} below warning limit ({limit.warning_min} {limit.units or ''})"
                     
                     elif limit.warning_max is not None and value > limit.warning_max:
                         violation_type = 'warning_max'
+                        threshold = limit.warning_max
                         severity = 'medium'
                         description = f"{column} above warning limit ({limit.warning_max} {limit.units or ''})"
                     
@@ -369,7 +383,7 @@ class AnomalyDetectionService:
                             detection_method=DetectionMethod.ENGINEERING_LIMITS.value,
                             severity=severity,
                             score=score,
-                            threshold=limit.max_value or limit.min_value or 0,
+                            threshold=threshold,
                             description=description,
                             recommendations=self._generate_limit_violation_recommendations(
                                 column, value, violation_type, limit
@@ -387,7 +401,8 @@ class AnomalyDetectionService:
                 'warning_violations': len(warning_violations),
                 'total_violations': len(violations),
                 'violated_parameters': list(set([v.description.split()[0] for v in violations])),
-                'limits_checked': list(limits.keys())
+                'limits_checked': checked,
+                'limits_unchecked': unchecked
             }
             
         except Exception as e:
@@ -529,10 +544,11 @@ class AnomalyDetectionService:
                     self.logger.warning(f"Insufficient data for time series analysis of {column}")
                     continue
                 
-                # Calculate rolling statistics
-                rolling_mean = column_data.rolling(window=window_size, center=True).mean()
-                rolling_std = column_data.rolling(window=window_size, center=True).std()
-                
+                # Estimate the baseline from the preceding window only.
+                baseline = column_data.shift(1).rolling(window=window_size)
+                rolling_mean = baseline.mean()
+                rolling_std = baseline.std()
+
                 # Calculate Z-scores relative to rolling statistics
                 z_scores = np.abs((column_data - rolling_mean) / rolling_std)
                 

@@ -54,6 +54,7 @@ from __future__ import annotations
 import os
 from copy import deepcopy
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 
 import yaml
@@ -73,7 +74,7 @@ __all__ = [
 
 _NAMED_COLLECTIONS = frozenset(_OBJECT_SECTIONS) | frozenset(
     section for section, (_, named) in SECTION_REGISTRY.items() if named
-)
+) | {"RayleighDampingCoefficients"}
 
 _COMPOSITION_DIRECTIVES = frozenset({"basefile", "basefilenotracking", "includefile"})
 
@@ -412,13 +413,17 @@ def write_variation_model(
     document = build_variation_document(base_path, overrides, out_path)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8", newline="\n") as handle:
-        yaml.dump(
-            document,
-            handle,
-            Dumper=_NoAliasDumper,
-            default_flow_style=False,
-            allow_unicode=True,
-            sort_keys=False,
-        )
+    handle = NamedTemporaryFile(
+        "w", encoding="utf-8", newline="\n", dir=out_path.parent, delete=False
+    )
+    temporary = Path(handle.name)
+    try:
+        with handle:
+            yaml.dump(
+                document, handle, Dumper=_NoAliasDumper, default_flow_style=False,
+                allow_unicode=True, sort_keys=False,
+            )
+        temporary.replace(out_path)
+    finally:
+        temporary.unlink(missing_ok=True)
     return out_path

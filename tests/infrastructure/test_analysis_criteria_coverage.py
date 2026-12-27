@@ -325,9 +325,9 @@ def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(
     assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
     header = REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
     excluded = {
-        "utils.py": (93, "diff_percent <= tolerance_percent"),
+        "utils.py": (123, "diff_percent <= tolerance_percent"),
         "config.py": (59, "0 < self.tolerance_percent <= 100"),
-        "level_3_physical.py": (672, "abs(mbl_diff) < 5.0"),
+        "level_3_physical.py": (707, "abs(mbl_diff) < 5.0"),
     }
     for module, (line, text) in excluded.items():
         assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module

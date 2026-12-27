@@ -920,3 +920,38 @@ class TestGenerateComprehensiveSummary:
         summary = service._generate_comprehensive_summary(results)
         assert summary["total_anomalies"] == 1
         assert summary["critical_anomalies"] == 1
+
+
+def test_spike_against_preceding_samples(service):
+    df = pd.DataFrame({"time": range(30), "signal": [99, 101] * 15})
+    df.loc[15, "signal"] = 200
+    result = service.detect_time_series_anomalies(df, "time", ["signal"])
+    spike, = result["time_series_anomalies"]["signal"]["anomalies"]
+    assert spike.index == 15
+    # Ten samples with mean 100 and sample variance 10 / 9.
+    assert spike.score == pytest.approx(100 / math.sqrt(10 / 9))
+
+
+def test_invalid_engineering_limit(service):
+    with pytest.raises(ValueError, match="tension"):
+        service.detect_engineering_limit_violations(
+            pd.DataFrame({"tension": [1e6]}),
+            {"tension": EngineeringLimits("tension", max_value=math.nan)},
+        )
+
+
+def test_unchecked_tension(service):
+    result = service.detect_engineering_limit_violations(
+        pd.DataFrame({"tension": [math.nan]}),
+        {"tension": EngineeringLimits("tension", max_value=100)},
+    )
+    assert "tension" not in result["limits_checked"]
+    assert "tension" in result["limits_unchecked"]
+
+
+def test_breached_threshold(service):
+    limits = EngineeringLimits("tension", min_value=50, max_value=100, warning_max=80)
+    result = service.detect_engineering_limit_violations(
+        pd.DataFrame({"tension": [40, 90]}), {"tension": limits},
+    )
+    assert [v.threshold for v in result["violations"]] == [50, 80]

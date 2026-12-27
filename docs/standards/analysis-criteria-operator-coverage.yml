@@ -74,11 +74,11 @@
 # modules are not yet enumerated.
 # orcaflex modular_input_validation has no row: it checks model inputs, not a response.
 # Its hits compare model inputs with project data at a +/- tolerance_percent
-# (modular_input_validation/utils.py:93, called at level_3_physical.py:595, :596 for
-# wave Hs and Tp and :667 for line MBL), grade an input difference by severity
-# (modular_input_validation/level_3_physical.py:672) and check the tolerance input
+# (modular_input_validation/utils.py:123, called at level_3_physical.py:616, :617 for
+# wave Hs and Tp and :700 for line MBL), grade an input difference by severity
+# (modular_input_validation/level_3_physical.py:707) and check the tolerance input
 # (modular_input_validation/config.py:59); the is_within_range calls
-# (level_3_physical.py:309, :400, :484) compare inputs with CALM buoy reference ranges.
+# (level_3_physical.py:327, :419, :504) compare inputs with CALM buoy reference ranges.
 # All are input validation, which the header excludes.
 schema_version: 1
 search_command: >-
@@ -270,22 +270,22 @@ rows:
     class: gap
     follow_up: 7057
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py
-    line: 77
+    line: 81
     operator: >-
       abs(tension_diff_percent) <= tolerance * 100 (local relative error in %; also
-      line 121)
+      line 137)
     class: gap
     follow_up: 8226
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/comprehensive_analysis/fender_forces.py
-    line: 135
+    line: 152
     operator: >-
       within_limit(critical_utilization * 100, util) from digitalmodel.common.limits
-      (overload); util >= warning_utilization * 100 (line 130)
+      (overload) and util >= warning_utilization * 100 (line 147)
     class: signed-by-design
     reason: >-
-      Demand-versus-capacity check: fender force over a capacity refused unless
-      positive (line 115). A fender carries compression only, so a negative force is
-      no load and must not count as an overload; a magnitude would be wrong here.
+      The overload comparison uses the peak demand divided by a positive capacity
+      (line 132). The parser takes the magnitude of signed force samples and
+      rejects a negative Max_Force summary.
   - module: src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py
     line: 177
     operator: >-
@@ -431,10 +431,10 @@ rows:
       Colour bands of a non-negative utilisation against positive upper bounds; they
       colour a bar and set no verdict.
   - module: src/digitalmodel/solvers/orcaflex/results_analysis/anomaly_detection.py
-    line: 337
+    line: 347
     operator: >-
       value < limit.min_value, value > limit.max_value, then the warning_min and
-      warning_max bounds (lines 342, 348, 353)
+      warning_max bounds (lines 353, 360, 366)
     class: signed-by-design
     reason: >-
       Separate lower and upper bounds on the signed value form a two-sided band; a

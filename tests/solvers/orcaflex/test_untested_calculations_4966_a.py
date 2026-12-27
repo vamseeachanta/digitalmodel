@@ -40,7 +40,8 @@ def pretension_table(diff_percent):
     return SimpleNamespace(raw_dataframe=pd.DataFrame({
         "ObjectName": names,
         "tension_diff_percent": diff_percent,
-        "current_tension": [1000.0] * len(diff_percent),
+        "target_tension": [100.0] * len(diff_percent),
+        "current_tension": [100.0 + diff for diff in diff_percent],
     }))
 
 
@@ -89,11 +90,10 @@ def test_convergence_quality_bands(converged, total, quality):
     assert status.overall_converged is False
 
 
-def test_convergence_unknown_difference_is_a_problem_line():
+def test_convergence_refuses_an_unknown_current_tension():
     analyzer = PretensionAnalyzer(tolerance=0.05)
-    metrics = analyzer.calculate_metrics(pretension_table([1.0, float("nan")]))
-    assert metrics.problem_lines == ["L2"]
-    assert analyzer.assess_convergence(metrics).overall_converged is False
+    with pytest.raises(ValueError, match="current_tension"):
+        analyzer.calculate_metrics(pretension_table([1.0, float("nan")]))
 
 
 # ---------------------------------------------------------------------------

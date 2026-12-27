@@ -211,7 +211,7 @@ class MooringTensionIterator:
             residuals = []
             target_dict = self.config.get_target_tensions_dict()
             for line_name in line_names:
-                current = current_tensions.get(line_name, 0)
+                current = current_tensions[line_name]
                 target = target_dict[line_name]
                 residuals.append(current - target)
             
@@ -493,7 +493,7 @@ class MooringTensionIterator:
             
             # Calculate derivatives
             for i, tension_line in enumerate(line_names):
-                dT = perturbed_tensions.get(tension_line, 0) - baseline_tensions.get(tension_line, 0)
+                dT = perturbed_tensions[tension_line] - baseline_tensions[tension_line]
                 jacobian[i, j] = dT / h
             
             # Restore original lengths

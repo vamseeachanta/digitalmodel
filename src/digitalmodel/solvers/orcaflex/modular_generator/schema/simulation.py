@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Simulation(BaseModel):
@@ -19,6 +19,8 @@ class Simulation(BaseModel):
         implicit_constant: Refused when given (#4954); no OrcaFlex data item
             is written for it.
     """
+
+    model_config = ConfigDict(strict=True, allow_inf_nan=False)
 
     time_step: float = Field(
         default=0.1, gt=0, le=1, description="Outer time step (s)"

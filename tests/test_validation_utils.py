@@ -276,7 +276,7 @@ def test_calculate_percentage_difference():
 
     # Test with zero expected (edge case)
     diff4 = calculate_percentage_difference(5.0, 0.0)
-    assert diff4 == 100.0, f"Expected 100%, got {diff4}%"
+    assert diff4 == float("inf")  # No finite relative tolerance permits 5 versus 0.
     print(f"✓ Zero expected handled: 5 vs 0 = {diff4}%")
 
     # Test both zero

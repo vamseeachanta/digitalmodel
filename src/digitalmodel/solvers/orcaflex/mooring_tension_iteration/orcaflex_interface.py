@@ -305,7 +305,12 @@ class OrcaFlexAPI(OrcaFlexAPIBase):
         if not os.path.exists(filepath):
             raise FileNotFoundError(f"Model file not found: {filepath}")
         
-        self.model = self.OrcFxAPI.Model(filepath)
+        model = self.OrcFxAPI.Model(filepath)
+        # Orcina General data. All iteration lengths and loads are in m and kN.
+        units = getattr(getattr(model, "general", None), "UnitsSystem", None)
+        if units != "SI":
+            raise ValueError(f"Iteration requires UnitsSystem SI (m, kN), got {units!r}")
+        self.model = model
         logger.info(f"Loaded OrcaFlex model from {filepath}")
         return self.model
     
@@ -451,6 +456,8 @@ class OrcaFlexModelInterface:
             ImportError: OrcFxAPI is unavailable and use_mock is False
         """
         self.api: Optional[OrcaFlexAPIBase] = None
+        if not isinstance(use_mock, bool):
+            raise TypeError("use_mock must be a boolean")
         self.use_mock = use_mock
         self._initialize_api()
     

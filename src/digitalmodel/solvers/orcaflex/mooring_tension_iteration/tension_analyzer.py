@@ -177,6 +177,7 @@ class TensionAnalyzer:
             logger.warning("Static analysis did not converge")
         
         self.current_tensions = result.tensions.copy()
+        self._require_readings()
         return self.current_tensions
     
     def analyze_tensions(self, 
@@ -264,6 +265,12 @@ class TensionAnalyzer:
         logger.debug(f"Convergence check: {all_converged}, Max error: {max_error:.2f}%")
         return all_converged, max_error
     
+    def _require_readings(self):
+        for name in self.target_tensions:
+            if name not in self.current_tensions:
+                raise ValueError(f"Missing tension reading for {name}")
+            finite(f"tension of {name}", self.current_tensions[name])
+
     def calculate_residuals(self) -> np.ndarray:
         """
         Calculate residual vector (current - target tensions).
@@ -274,9 +281,10 @@ class TensionAnalyzer:
         if not self.current_tensions or not self.target_tensions:
             raise ValueError("Tensions not available")
         
+        self._require_readings()
         residuals = []
         for line_name in sorted(self.target_tensions.keys()):
-            current = self.current_tensions.get(line_name, 0)
+            current = self.current_tensions[line_name]
             target = self.target_tensions[line_name]
             residuals.append(current - target)
         
@@ -393,14 +401,15 @@ class TensionAnalyzer:
         """
         import pandas as pd
         
-        if not self.current_tensions or not self.target_tensions:
+        self._require_readings()
+        if not self.target_tensions:
             logger.warning("No data to export")
             return
         
         # Create dataframe
         data = []
         for line_name in sorted(self.target_tensions.keys()):
-            current = self.current_tensions.get(line_name, 0)
+            current = self.current_tensions[line_name]
             target = self.target_tensions[line_name]
             error = current - target
             error_pct = (error / target) * 100 if target != 0 else 0

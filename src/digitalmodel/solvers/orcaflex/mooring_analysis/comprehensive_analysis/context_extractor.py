@@ -28,11 +28,11 @@ class ContextExtractor:
         self.use_llm = use_llm
         self.patterns = {
             'vessel': r'(?P<vessel>lngc|fsru|fpso|fso)',
-            'depth': r'(?P<depth>\d+)km',
+            'depth': r'(?P<depth>\d+(?:\.\d+)?)km(?![a-z0-9])',
             'condition': r'(?P<condition>ballast|loaded|pb|sb)',
             'environment': r'(?P<env>\d+yr|survival|operational)',
             'analysis': r'(?P<analysis>static|dynamic|statics|dynamics)',
-            'return_period': r'(?P<return>l?\d+)',
+            'return_period': r'(?P<return>\d+)yr(?![a-z0-9])',
         }
     
     def extract_from_filename(self, filename: str) -> ContextInfo:
@@ -75,7 +75,7 @@ class ContextExtractor:
         if not depth_str:
             return None
         try:
-            return float(depth_str)
+            return float(depth_str) * 1000.0  # km to m
         except ValueError:
             return None
     

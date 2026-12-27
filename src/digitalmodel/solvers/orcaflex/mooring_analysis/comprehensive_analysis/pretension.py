@@ -7,7 +7,7 @@ import numpy as np
 import logging
 from datetime import datetime
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, positive
 
 from .models import (
     PretensionLineData,
@@ -46,13 +46,13 @@ class PretensionAnalyzer:
             DataParsingError: If CSV cannot be parsed
         """
         try:
-            df = pd.read_csv(file)
+            df = pd.read_csv(file, dtype={"ObjectName": str})
             
             # Validate required columns
             required_columns = [
                 'ObjectName', 'target_tension', 'current_tension',
                 'line_length', 'calculated_length', 'new_line_length',
-                'tension_diff_percent', 'end_Gx_force', 'end_Gy_force', 
+                'end_Gx_force', 'end_Gy_force',
                 'end_Gz_force'
             ]
             
@@ -63,6 +63,10 @@ class PretensionAnalyzer:
                     f"Missing required columns: {missing_columns}"
                 )
             
+            if df["ObjectName"].isna().any() or df["ObjectName"].str.strip().eq("").any():
+                raise ValueError("Missing ObjectName")
+            df["tension_diff_percent"] = self._deviation(df)
+
             # Parse line data
             lines = []
             for _, row in df.iterrows():
@@ -105,6 +109,18 @@ class PretensionAnalyzer:
                 return float(value) if value else 0.0
         return float(value) if value else 0.0
     
+    @staticmethod
+    def _deviation(df):
+        """Signed percent error relative to the positive target in kN."""
+        for field in ("target_tension", "current_tension"):
+            if field not in df:
+                raise ValueError(f"Missing {field}")
+        target = finite_values("target_tension", df["target_tension"])
+        current = finite_values("current_tension", df["current_tension"])
+        if (target <= 0).any():
+            raise ValueError("target_tension must be positive")
+        return pd.Series((current - target) / target * 100, index=df.index)
+
     def calculate_metrics(self, data: PretensionData) -> PretensionMetrics:
         """Calculate pretension metrics.
         
@@ -117,7 +133,7 @@ class PretensionAnalyzer:
         df = data.raw_dataframe
         
         # Calculate convergence metrics
-        convergence_rates = abs(df['tension_diff_percent'])
+        convergence_rates = abs(self._deviation(df))
         converged_mask = convergence_rates <= self.tolerance * 100
         
         # Get tension values

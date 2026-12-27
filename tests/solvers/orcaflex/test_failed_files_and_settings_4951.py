@@ -482,3 +482,20 @@ def test_vessel_import_refuses_what_it_cannot_do(tmp_path):
         load_vessel.LoadVessel().router(_vessel_cfg(tmp_path, input_program="wamit"))
     with pytest.raises(ValueError, match="no groups"):
         load_vessel.LoadVessel().router(_vessel_cfg(tmp_path, groups=[]))
+
+
+@pytest.mark.parametrize("collision", ["output_template", "input_file", "output_file"])
+def test_vessel_paths_checked_before_first_import(tmp_path, monkeypatch, collision):
+    cfg = _vessel_cfg(tmp_path)
+    groups = cfg["preprocess"]["load_vessel"]["groups"]
+    for name in ("template.dat", "vessel.lis", "out.dat"):
+        (tmp_path / name).write_text("original")
+    second = dict(groups[0], output_file="other.dat")
+    second[collision] = "./out.dat"
+    groups.append(second)
+    importer = load_vessel.LoadVessel()
+    calls = []
+    monkeypatch.setattr(importer, "aqwa_group_item", lambda cfg, group: calls.append(group))
+    with pytest.raises(ValueError, match="output"):
+        importer.router(cfg)
+    assert calls == []

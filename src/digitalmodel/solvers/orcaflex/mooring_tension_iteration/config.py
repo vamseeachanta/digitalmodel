@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 import yaml
 from pathlib import Path
 import pandas as pd
+from digitalmodel.common.validate import positive
 from loguru import logger
 
 
@@ -71,7 +72,11 @@ class LineProperties:
             raise ValueError(f"EA must be positive for line {self.name}")
         if self.target_tension <= 0:
             raise ValueError(f"Target tension must be positive for line {self.name}")
-        if self.min_length and self.max_length:
+        for field_name in ("min_length", "max_length"):
+            bound = getattr(self, field_name)
+            if bound is not None:
+                positive(f"{self.name}.{field_name}", bound)
+        if self.min_length is not None and self.max_length is not None:
             if self.min_length >= self.max_length:
                 raise ValueError(f"Min length must be less than max length for line {self.name}")
 
@@ -172,11 +177,15 @@ class IterationConfig:
         if not os.path.exists(csv_path):
             raise FileNotFoundError(f"CSV file not found: {csv_path}")
         
-        df = pd.read_csv(csv_path)
+        df = pd.read_csv(csv_path, dtype={"ObjectName": str})
         
         if 'ObjectName' not in df.columns or 'target_tension' not in df.columns:
             raise ValueError("CSV must have 'ObjectName' and 'target_tension' columns")
         
+        if df["ObjectName"].isna().any() or df["ObjectName"].str.strip().eq("").any():
+            raise ValueError("Missing ObjectName in target CSV")
+        if df["ObjectName"].duplicated().any():
+            raise ValueError("Duplicate ObjectName in target CSV")
         return dict(zip(df['ObjectName'], df['target_tension']))
     
     def _parse_config(self) -> None:
@@ -217,7 +226,9 @@ class IterationConfig:
         
         # Parse vessel configuration
         if 'groups' in mti_config and mti_config['groups']:
-            group = mti_config['groups'][0]  # Use first group
+            if len(mti_config["groups"]) != 1:
+                raise ValueError("Tension iteration requires exactly one target group")
+            group = mti_config['groups'][0]
             if 'vessel_config' in group:
                 vc = group['vessel_config']
                 self.vessel_config = VesselConfig(

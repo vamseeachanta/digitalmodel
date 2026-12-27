@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 from loguru import logger
 
 from assetutilities.common.utilities import is_file_valid_func
@@ -36,26 +36,30 @@ class LoadVessel:
             groups = older.get("groups")
         if not groups:
             raise ValueError("load_vessel has no groups: nothing to import")
-        for group in groups:
+        root = Path(cfg["Analysis"]["analysis_root_folder"])
+        resolved = [self._resolve_group(root, group) for group in groups]
+        protected = {group[key] for group in resolved for key in ("input_file", "output_template")}
+        for group in resolved:
+            output = group["output_file"]
+            if output in protected or (output.exists() and any(
+                path.exists() and output.samefile(path) for path in protected
+            )):
+                raise ValueError(f"Vessel output conflicts with another file: {output.name}")
+            protected.add(output)
+        for group in resolved:
             self.aqwa_group_item(cfg, group)
 
-    def aqwa_group_item(self, cfg, group):
-        """
-        AQWA import on to a template with existing data
-        """
-
+    @staticmethod
+    def _resolve_group(root, group):
         input_file = group["input_file"]
         output_template = group["output_template"]
-        output_file = group["output_file"]
-
-        analysis_root_folder = cfg["Analysis"]["analysis_root_folder"]
-        file_is_valid, input_file = is_file_valid_func(input_file, analysis_root_folder)
+        file_is_valid, input_file = is_file_valid_func(input_file, root)
 
         if not file_is_valid:
             raise Exception(f"File not found: {group['input_file']}")
 
         file_is_valid, output_template = is_file_valid_func(
-            output_template, analysis_root_folder
+            output_template, root
         )
         if not file_is_valid:
             raise Exception(
@@ -63,6 +67,17 @@ class LoadVessel:
                 f"{group['output_template']}"
             )
 
+        return dict(group, input_file=Path(input_file).resolve(),
+                    output_template=Path(output_template).resolve(),
+                    output_file=(root / group["output_file"]).resolve())
+
+    def aqwa_group_item(self, cfg, group):
+        """Import AQWA data into an existing vessel template."""
+        if not isinstance(group["output_file"], Path) or not group["output_file"].is_absolute():
+            root = Path(cfg["Analysis"]["analysis_root_folder"])
+            group = self._resolve_group(root, group)
+        input_file = str(group["input_file"])
+        output_template = str(group["output_template"])
         if not orcaflex_api.available():
             raise RuntimeError(
                 "OrcaFlex license not available. Run on different computer"
@@ -107,8 +122,7 @@ class LoadVessel:
         logger.warning(f"AQWA data import: {messages}")
 
         if success:
-            output_file_name = os.path.join(analysis_root_folder, output_file)
-            model.SaveData(output_file_name)
+            model.SaveData(str(group["output_file"]))
         else:
             logger.error(f"Failed to import AQWA data: {messages}")
             raise Exception(f"Failed to import AQWA data: {input_file}")

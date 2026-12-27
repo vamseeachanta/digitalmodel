@@ -3,6 +3,7 @@ ABOUTME: Level 3 physical consistency validation
 ABOUTME: Validates YAML parameters against CALM buoy reference data and project-specific values
 """
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -39,7 +40,7 @@ from .utils import (
     is_within_tolerance,
     calculate_percentage_difference,
     resolve_include_path,
-    extract_includefiles
+    is_include
 )
 from .config import ValidationConfig
 import re
@@ -81,6 +82,15 @@ def _extract_first(content: Any, paths: List[str], default: Any = None) -> Any:
         if value is not None:
             return value
     return default
+
+
+def _measurement(value):
+    if isinstance(value, bool):
+        raise ValueError("Boolean measurement")
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Nonfinite measurement")
+    return number
 
 
 class Level3PhysicalValidator:
@@ -131,7 +141,15 @@ class Level3PhysicalValidator:
         # Load and merge YAML content (base + includefiles)
         merged_content = self._load_and_merge_yaml(file_path)
         if not merged_content:
+            result.not_checked = list(self.last_not_checked)
             result.status = ValidationStatus.FAIL
+            return result
+
+        units = _extract_path(merged_content, "General.UnitsSystem",
+                              merged_content.get("UnitsSystem", "SI"))
+        if units != "SI":
+            result.status = ValidationStatus.INCOMPLETE
+            result.not_checked = [f"UnitsSystem {units!r} cannot be checked against SI ranges"]
             return result
 
         # Load reference data
@@ -211,42 +229,42 @@ class Level3PhysicalValidator:
         Returns:
             Merged YAML content dictionary
         """
-        # Load base file
-        valid, base_content, error = load_yaml_file(file_path)
-        if not valid or not base_content:
+        active = set()
+
+        def load(path):
+            path = path.resolve()
+            if path in active:
+                raise ValueError(f"Circular include {path.name}")
+            valid, content, error = load_yaml_file(path)
+            if not valid or not content:
+                raise ValueError(f"{path.name}: {error or 'no sections'}")
+            active.add(path)
+            merged = {}
+            for part in content if isinstance(content, list) else [content]:
+                if not isinstance(part, dict):
+                    raise ValueError(f"{path.name}: expected named sections")
+                merged = merge_include(merged, expand(part, path))
+            active.remove(path)
+            return merged
+
+        def expand(value, path):
+            if isinstance(value, list):
+                return [expand(item, path) for item in value]
+            if not isinstance(value, dict):
+                return value
+            result = {}
+            for key, item in value.items():
+                if is_include(key):
+                    result = merge_include(result, load(resolve_include_path(path, item)))
+                else:
+                    result[key] = expand(item, path)
+            return result
+
+        try:
+            return load(file_path)
+        except (OSError, ValueError) as exc:
+            self.last_not_checked.append(str(exc))
             return None
-
-        # Get includefiles
-        includefiles = extract_includefiles(base_content)
-
-        # Merge included files
-        merged = base_content.copy()
-
-        for include_file in includefiles:
-            include_path = resolve_include_path(file_path, include_file)
-
-            if not include_path.exists():
-                self.last_not_checked.append(
-                    f"include {include_file} not found; its parameters were not checked"
-                )
-                continue
-
-            valid, include_content, include_error = load_yaml_file(include_path)
-            if not valid:
-                self.last_not_checked.append(
-                    f"include {include_file} could not be read ({include_error}); "
-                    "its parameters were not checked"
-                )
-                continue
-            if include_content and not isinstance(include_content, dict):
-                self.last_not_checked.append(
-                    f"include {include_file} is not a set of named sections; "
-                    "its parameters were not checked"
-                )
-            elif include_content:
-                merged = merge_include(merged, include_content)
-
-        return merged
 
     def _validate_hull_geometry(
         self,
@@ -292,7 +310,7 @@ class Level3PhysicalValidator:
 
             # Convert to float if string
             try:
-                actual_value = float(actual_value)
+                actual_value = _measurement(actual_value)
             except (ValueError, TypeError):
                 checks.append(PhysicalConsistencyCheck(
                     parameter=param_name,
@@ -390,8 +408,9 @@ class Level3PhysicalValidator:
                 continue
 
             try:
-                actual_value = float(actual_value)
+                actual_value = _measurement(actual_value)
             except (ValueError, TypeError):
+                self.last_not_checked.append(f"{param_name}: invalid measurement")
                 continue
 
             # Use first matching range
@@ -467,18 +486,19 @@ class Level3PhysicalValidator:
         ranges_by_key = {key.lower(): value for key, value in ranges.items()}
 
         for param_name, (range_key, yaml_paths) in mooring_params.items():
-            param_range = ranges_by_key.get(range_key)
-            if param_range is None:
+            missing = object()
+            actual_value = _extract_path(content, yaml_paths[0], missing)
+            if actual_value is missing:
                 continue
-
-            actual_value = _extract_first(content, yaml_paths)
-
-            if actual_value is None:
+            param_range = ranges_by_key.get(range_key)
+            if param_range is None or (param_range.min_value is None and param_range.max_value is None):
+                self.last_not_checked.append(f"{param_name}: no reference limits")
                 continue
 
             try:
-                actual_value = float(actual_value)
+                actual_value = _measurement(actual_value)
             except (ValueError, TypeError):
+                self.last_not_checked.append(f"{param_name}: invalid measurement")
                 continue
 
             within_range = is_within_range(
@@ -578,12 +598,13 @@ class Level3PhysicalValidator:
             return checks
 
         try:
-            actual_hs = float(actual_hs)
-            actual_tp = float(actual_tp)
+            actual_hs = _measurement(actual_hs)
+            actual_tp = _measurement(actual_tp)
         except (ValueError, TypeError):
+            self.last_not_checked.append("Invalid project wave measurement")
             return checks
 
-        # Find matching sea state
+        mismatches = []
         for sea_state_id, conditions in env_conditions.items():
             expected_hs = conditions.get('hs')
             expected_tp = conditions.get('tp')
@@ -595,7 +616,12 @@ class Level3PhysicalValidator:
             hs_within = is_within_tolerance(actual_hs, expected_hs, self.config.tolerance_percent)
             tp_within = is_within_tolerance(actual_tp, expected_tp, self.config.tolerance_percent)
 
-            if hs_within and tp_within:
+            if not (hs_within and tp_within):
+                if not hs_within:
+                    mismatches.append(self._mismatch(f"wave_hs_{sea_state_id}", actual_hs, expected_hs))
+                if not tp_within:
+                    mismatches.append(self._mismatch(f"wave_tp_{sea_state_id}", actual_tp, expected_tp))
+            else:
                 # Found matching sea state
                 hs_diff = calculate_percentage_difference(actual_hs, expected_hs)
                 tp_diff = calculate_percentage_difference(actual_tp, expected_tp)
@@ -624,7 +650,16 @@ class Level3PhysicalValidator:
 
                 break
 
-        return checks
+        return checks or mismatches
+
+    def _mismatch(self, parameter, actual, expected):
+        return PhysicalConsistencyCheck(
+            parameter=parameter, actual_value=f"{actual:.2f}", expected_value=f"{expected:.2f}",
+            within_range=False, severity=Severity.WARNING,
+            difference_percent=abs(calculate_percentage_difference(actual, expected)) if expected else None,
+            message=f"{parameter} outside {self.config.tolerance_percent}% project tolerance",
+            reference_basis="Project-specific data",
+        )
 
     def _compare_line_properties(
         self,
@@ -645,19 +680,17 @@ class Level3PhysicalValidator:
 
         # Extract line parameters
         actual_mbl = extract_parameter_from_yaml(content, 'Line.MBL')
-        actual_length = extract_parameter_from_yaml(content, 'Line.Length')
 
         if actual_mbl is None:
             return checks
 
         try:
-            actual_mbl = float(actual_mbl)
-            if actual_length is not None:
-                actual_length = float(actual_length)
+            actual_mbl = _measurement(actual_mbl)
         except (ValueError, TypeError):
+            self.last_not_checked.append("Invalid project line MBL")
             return checks
 
-        # Compare to project-specific line properties
+        mismatches = []
         for line_id, properties in line_properties.items():
             expected_mbl = properties.get('mbl')
 
@@ -666,7 +699,9 @@ class Level3PhysicalValidator:
 
             mbl_within = is_within_tolerance(actual_mbl, expected_mbl, self.config.tolerance_percent)
 
-            if mbl_within:
+            if not mbl_within:
+                mismatches.append(self._mismatch(f"line_mbl_{line_id}", actual_mbl, expected_mbl))
+            else:
                 mbl_diff = calculate_percentage_difference(actual_mbl, expected_mbl)
 
                 severity = Severity.INFO if abs(mbl_diff) < 5.0 else Severity.WARNING
@@ -682,4 +717,4 @@ class Level3PhysicalValidator:
                     reference_basis="Project-specific mooring data"
                 ))
 
-        return checks
+        return checks or mismatches

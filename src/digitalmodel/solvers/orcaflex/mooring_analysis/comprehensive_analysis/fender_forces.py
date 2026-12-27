@@ -7,7 +7,7 @@ import numpy as np
 import logging
 from datetime import datetime
 
-from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.validate import finite_values, non_negative, non_negative_values, positive
 from digitalmodel.common.limits import within_limit
 
 from .models import FenderData, FenderForceData, FenderMetrics
@@ -55,11 +55,26 @@ class FenderForcesAnalyzer:
             if fender_id_col not in df:
                 raise DataParsingError(str(file), "No fender identifier column found")
             
+            if df.empty or df[fender_id_col].isna().any():
+                raise ValueError("Missing fender data or identifier")
+
             # Parse fender data
             fenders = []
             for fender_id in df[fender_id_col].unique():
                 fender_df = df[df[fender_id_col] == fender_id]
                 
+                # mooring.evaluate_compression_current exports signed GY
+                # reactions. Max_Force is already an unsigned demand in kN.
+                samples = []
+                for column in ("Force", "current_fender_force"):
+                    if column in fender_df:
+                        samples.extend(abs(finite_values(column, fender_df[column])).tolist())
+                peaks = samples.copy()
+                if "Max_Force" in fender_df:
+                    peaks.extend(non_negative_values("Max_Force", fender_df["Max_Force"]))
+                if not peaks:
+                    raise ValueError(f"No force data for {fender_id}")
+
                 fender_data = FenderData(
                     fender_id=str(fender_id),
                     location=(
@@ -67,9 +82,11 @@ class FenderForcesAnalyzer:
                         float(fender_df['Location_Y'].iloc[0]) if 'Location_Y' in fender_df else 0,
                         float(fender_df['Location_Z'].iloc[0]) if 'Location_Z' in fender_df else 0
                     ),
-                    forces=fender_df['Force'].tolist() if 'Force' in fender_df else [],
-                    max_force=float(fender_df['Max_Force'].iloc[0]) if 'Max_Force' in fender_df else 0,
-                    mean_force=float(fender_df['Mean_Force'].iloc[0]) if 'Mean_Force' in fender_df else 0,
+                    forces=samples,
+                    max_force=max(peaks),
+                    mean_force=float(np.mean(samples)) if samples else (
+                        float(fender_df['Mean_Force'].iloc[0]) if 'Mean_Force' in fender_df else np.nan
+                    ),
                     contact_events=int(fender_df['Contact_Events'].iloc[0]) if 'Contact_Events' in fender_df else 0,
                     contact_duration=float(fender_df['Contact_Duration'].iloc[0]) if 'Contact_Duration' in fender_df else 0,
                     compression=float(fender_df['Compression'].iloc[0]) if 'Compression' in fender_df else None
@@ -102,13 +119,13 @@ class FenderForcesAnalyzer:
         utilization_rates = {}
         max_forces = {}
         mean_forces = {}
+        # Contact_Duration alone supplies no record duration for a percentage.
         contact_percentages = {}
         design_margin = {}
         
         for fender in data.fenders:
-            max_forces[fender.fender_id] = fender.max_force
+            max_forces[fender.fender_id] = non_negative("max_force", fender.max_force)
             mean_forces[fender.fender_id] = fender.mean_force
-            contact_percentages[fender.fender_id] = fender.contact_duration
             
             # Calculate utilization if design capacity is known
             if fender.fender_id in design_capacity:

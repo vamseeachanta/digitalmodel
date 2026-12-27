@@ -43,7 +43,7 @@ class CSVReporter:
         """
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        with open(self.output_path, 'w', newline='', encoding='utf-8') as f:
+        with open(self.output_path, 'x', newline='', encoding='utf-8') as f:
             writer = csv.writer(f)
 
             # Header

@@ -9,6 +9,28 @@ from typing import Any, Dict, List, Optional, Tuple
 import yaml
 
 
+def is_include(key):
+    return key in ("IncludeFile", "includefile") or isinstance(key, _RepeatedInclude)
+
+
+class _RepeatedInclude:
+    """Unique mapping key for each extra OrcaFlex directive, in file order."""
+
+
+class _ModelLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        result = {}
+        for key, value in self.construct_pairs(node, deep=deep):
+            if is_include(key):
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError("IncludeFile requires a nonempty path")
+                if key in result:
+                    key = _RepeatedInclude()
+            result[key] = value
+        return result
+
+
 def load_yaml_file(file_path: Path) -> Tuple[bool, Optional[Dict], Optional[str]]:
     """
     Load and parse YAML file.
@@ -21,7 +43,7 @@ def load_yaml_file(file_path: Path) -> Tuple[bool, Optional[Dict], Optional[str]
     """
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
-            content = yaml.safe_load(f)
+            content = yaml.load(f, Loader=_ModelLoader)
         return True, content, None
     except yaml.YAMLError as e:
         return False, None, f"YAML syntax error: {str(e)}"
@@ -46,7 +68,7 @@ def extract_includefiles(content: Dict) -> List[str]:
     def traverse(obj):
         if isinstance(obj, dict):
             for key, value in obj.items():
-                if key == 'includefile' and isinstance(value, str):
+                if is_include(key) and isinstance(value, str):
                     includefiles.append(value)
                 else:
                     traverse(value)
@@ -60,6 +82,10 @@ def extract_includefiles(content: Dict) -> List[str]:
     return includefiles
 
 
+def _finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def calculate_percentage_difference(actual: float, expected: float) -> float:
     """
     Calculate percentage difference between actual and expected values.
@@ -71,8 +97,10 @@ def calculate_percentage_difference(actual: float, expected: float) -> float:
     Returns:
         Percentage difference (positive if actual > expected)
     """
+    if not _finite_number(actual) or not _finite_number(expected):
+        raise ValueError("actual and expected must be finite numbers")
     if expected == 0:
-        return 100.0 if actual != 0 else 0.0
+        return math.copysign(math.inf, actual) if actual != 0 else 0.0
 
     return ((actual - expected) / abs(expected)) * 100.0
 
@@ -89,6 +117,8 @@ def is_within_tolerance(actual: float, expected: float, tolerance_percent: float
     Returns:
         True if within tolerance
     """
+    if not all(_finite_number(x) for x in (actual, expected, tolerance_percent)):
+        return False
     diff_percent = abs(calculate_percentage_difference(actual, expected))
     return diff_percent <= tolerance_percent
 
@@ -109,9 +139,9 @@ def is_within_range(value: float, min_value: Optional[float], max_value: Optiona
         ValueError: if a bound is NaN, so a missing limit cannot pass every value.
     """
     for name, bound in (("min_value", min_value), ("max_value", max_value)):
-        if bound is not None and math.isnan(bound):
-            raise ValueError(f"{name} must be a number or None, got NaN")
-    if math.isnan(value):
+        if bound is not None and not _finite_number(bound):
+            raise ValueError(f"{name} must be finite or None, got NaN or invalid bound")
+    if not _finite_number(value):
         return False
     if min_value is not None and value < min_value:
         return False

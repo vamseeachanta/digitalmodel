@@ -42,7 +42,7 @@ class HTMLReporter:
         """
         html_content = self._generate_html(results)
 
-        with open(self.output_path, 'w', encoding='utf-8') as f:
+        with open(self.output_path, 'x', encoding='utf-8') as f:
             f.write(html_content)
 
         print(f"HTML report saved to: {self.output_path}")
@@ -326,7 +326,9 @@ class HTMLReporter:
             'Passed': sum(1 for r in results if r.overall_status == ValidationStatus.PASS),
             'Warnings': sum(1 for r in results if r.overall_status == ValidationStatus.WARN),
             'Failed': sum(1 for r in results if r.overall_status == ValidationStatus.FAIL),
-            'Skipped': sum(1 for r in results if r.overall_status == ValidationStatus.SKIPPED)
+            'Skipped': sum(1 for r in results if r.overall_status == ValidationStatus.SKIPPED),
+            'Incomplete': sum(1 for r in results if r.overall_status == ValidationStatus.INCOMPLETE),
+            'Unknown': sum(1 for r in results if r.overall_status == ValidationStatus.UNKNOWN),
         }
 
         # Issues by file; '<' in a name must not open a tag in the script block
@@ -350,11 +352,11 @@ class HTMLReporter:
         return f"""
         // Status pie chart
         var statusData = [{{
-            values: [{chart_data['status']['Passed']}, {chart_data['status']['Warnings']}, {chart_data['status']['Failed']}, {chart_data['status']['Skipped']}],
-            labels: ['Passed', 'Warnings', 'Failed', 'Skipped'],
+            values: {json.dumps(list(chart_data['status'].values()))},
+            labels: {json.dumps(list(chart_data['status']))},
             type: 'pie',
             marker: {{
-                colors: ['#10b981', '#f59e0b', '#ef4444', '#9ca3af']
+                colors: ['#10b981', '#f59e0b', '#ef4444', '#9ca3af', '#f97316', '#64748b']
             }}
         }}];
 

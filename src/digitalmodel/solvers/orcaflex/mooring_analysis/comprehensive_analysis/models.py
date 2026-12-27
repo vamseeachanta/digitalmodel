@@ -129,9 +129,11 @@ class StiffnessMatrix:
     @property
     def is_positive_definite(self) -> bool:
         """Check if matrix is positive definite."""
-        if self.eigenvalues is not None:
-            return np.all(self.eigenvalues > 0)
-        return False
+        # Directional eigenvalues cover translations only. Include all
+        # coupling terms in the restoring-energy test.
+        if not np.isfinite(self.matrix).all() or not np.allclose(self.matrix, self.matrix.T):
+            return False
+        return bool(np.linalg.eigvalsh(self.matrix).min() > 0)
     
     @property
     def principal_stiffnesses(self) -> Optional[Tuple[float, float, float]]:
@@ -168,7 +170,7 @@ class FenderData:
     max_force: float  # kN
     mean_force: float  # kN
     contact_events: int
-    contact_duration: float  # seconds or percentage
+    contact_duration: float  # seconds
     compression: Optional[float] = None  # m
 
 

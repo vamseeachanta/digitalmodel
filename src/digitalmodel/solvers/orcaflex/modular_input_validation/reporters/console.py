@@ -188,7 +188,7 @@ class ConsoleReporter:
         warned = sum(1 for r in results if r.overall_status == ValidationStatus.WARN)
         failed = sum(1 for r in results if r.overall_status == ValidationStatus.FAIL)
         skipped = sum(1 for r in results if r.overall_status == ValidationStatus.SKIPPED)
-        incomplete = sum(1 for r in results if r.overall_status == ValidationStatus.INCOMPLETE)
+        incomplete = sum(1 for r in results if r.overall_status in (ValidationStatus.INCOMPLETE, ValidationStatus.UNKNOWN))
 
         logger.info(f"Total files: {total}")
         logger.success(f"Passed: {passed}")
@@ -202,7 +202,7 @@ class ConsoleReporter:
         # Overall result
         if failed > 0:
             logger.error("\n🔴 VALIDATION FAILED")
-        elif incomplete > 0:
+        elif incomplete or skipped:
             logger.warning("\n🟠 VALIDATION INCOMPLETE: some levels were not checked")
         elif warned > 0:
             logger.warning("\n🟡 VALIDATION PASSED WITH WARNINGS")
