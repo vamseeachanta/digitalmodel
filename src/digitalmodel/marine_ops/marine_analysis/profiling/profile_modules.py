@@ -466,7 +466,7 @@ class PerformanceProfiler:
             'memory_unit': 'MiB'
         }
 
-        with open(metrics_file, 'x') as f:
+        with open(metrics_file, 'x', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
 
         print(f"\n[OK] Metrics saved to: {metrics_file}")
