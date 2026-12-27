@@ -1,0 +1,1 @@
+- Structural model registry: entry for the WF and local-offset SACS deck (#6154).
