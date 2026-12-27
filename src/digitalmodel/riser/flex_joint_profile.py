@@ -68,7 +68,8 @@ DEFAULT_COUNTS = (80, 121, 104)
 _CLOSURE_TOL = 1e-9 * math.pi / 180.0  # 1e-9 deg in rad
 # Bisection fallback: the smallest normal double as the absolute tolerance, so
 # brentq's relative tolerance (4 eps) governs. Halving a bracket of at most
-# pi rad down to that double takes about 1075 steps; 2000 leaves room for
+# pi rad down to that double takes about log2(pi * 2**1022) = 1024 steps, and
+# the relative tolerance usually stops it far sooner; 2000 leaves room for
 # Brent's interpolation steps.
 _FALLBACK_XTOL = sys.float_info.min
 _FALLBACK_MAXITER = 2000

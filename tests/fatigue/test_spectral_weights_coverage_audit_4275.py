@@ -192,8 +192,11 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
         # A sloped two-knot RAO adds both knots and 15 interior points.
         if gains[0] != gains[1]:
             extra = np.linspace(band[0], band[1], 17)
-            grid_wave = np.interp(f := np.union1d(
-                grid, extra[(extra > grid[0]) & (extra < grid[-1])]), grid, wave)
+            f = np.union1d(grid, extra[(extra > grid[0]) & (extra < grid[-1])])
+            # The JONSWAP itself at every point (DNV-RP-C205 3.5.2, written
+            # out here), scaled by the trapezoid normalisation on the grid.
+            grid_wave = _jonswap_shape(2 * np.pi * f, period, 3.3) * (
+                4**2 / 16 / trapezoid(_jonswap_shape(omega, period, 3.3), omega))
         else:
             f, grid_wave = grid, wave
         stress = np.interp(f, band, gains) ** 2 * grid_wave * (2 * np.pi)
@@ -279,12 +282,13 @@ def test_rao_refuses_invalid_fields_before_screening(tmp_path, field, bad):
 @pytest.mark.parametrize("freq,years,life", [
     # Review case of round 2: a resonance narrower than the 0.00318 Hz wave
     # spacing. The wave grid alone gave 84.8683 years and a false pass.
-    # Independent integration of the piecewise-linear RAO on 20000 points per
-    # knot interval, PM normalised on 0.02-8 rad/s, gives 49.1317 years.
-    ([0, 0.1243, 0.125, 0.1257, 0.4], 75, 49.12423),
+    # Gauss-Legendre quadrature of the continuous PM, normalised by the
+    # trapezoid m0 on 0.02-8 rad/s, gives 49.131728 years (-0.074 %).
+    ([0, 0.1243, 0.125, 0.1257, 0.4], 75, 49.09556),
     # Round 1 case; it was refused as unconverged (0.89 damage change). With
-    # the knots on the grid it converges; independent quadrature 24.8281 years.
-    ([0, 0.124, 0.126, 0.128, 0.4], 30, 24.82506),
+    # the knots on the grid it converges; independent quadrature 24.828086
+    # years (-0.119 %).
+    ([0, 0.124, 0.126, 0.128, 0.4], 30, 24.79857),
 ])
 def test_rao_peak_between_wave_points_is_resolved(tmp_path, freq, years, life):
     settings = _pm_screen(tmp_path)
@@ -299,3 +303,85 @@ def test_rao_peak_between_wave_points_is_resolved(tmp_path, freq, years, life):
     with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
         (row,) = list(csv.DictReader(stream))
     assert row["passes"] == "False"
+
+
+@pytest.mark.parametrize("tp,gamma,peak,years,life,expected,passes", [
+    # Round 3 review case: a resonance between wave points on a sharp JONSWAP.
+    # Linear interpolation of S_wave gave 4.809386 years, a qualified pass.
+    # Gauss-Legendre quadrature of the continuous JONSWAP, normalised by the
+    # trapezoid m0 on 0.02-8 rad/s, gives 4.651741 years; the code gives
+    # 4.638519 (-0.28 %), so the 4.7-year design life fails.
+    (20.0, 7.0, 0.0516, 4.7, 4.638519, 4.651741, False),
+    # Ordinary resonances 0.0016 Hz above the peak, gamma 3.3. Linear
+    # interpolation refused them as unconverged; independent 8.386678 and
+    # 9.177504 years.
+    (15.0, 3.3, 1 / 15 + 0.0016, 8.0, 8.362768, 8.386678, True),
+    (12.0, 3.3, 1 / 12 + 0.0016, 9.0, 9.151396, 9.177504, True),
+])
+def test_rao_peak_on_sharp_spectrum_uses_spectrum_density(
+        tmp_path, tp, gamma, peak, years, life, expected, passes):
+    settings = _pm_screen(tmp_path)
+    settings["design_life_years"] = years
+    loc = settings["locations"][0]
+    loc.update(rao_frequency_Hz=[0, peak - 0.0005, peak, peak + 0.0005, 0.2],
+               rao_stress_MPa_per_m=[1, 1, 100, 1, 0])
+    loc["sea_states"][0]["wave_spectrum"] = {"type": "jonswap", "Hs": 4, "Tp": tp, "gamma": gamma}
+    (summary,) = rao_router({RAO: settings})[RAO]["locations"]
+    assert summary["fatigue_life_years"] == pytest.approx(life, abs=0.000001)
+    assert summary["fatigue_life_years"] == pytest.approx(expected, rel=0.01)
+    assert summary["grid_qualified"] is True
+    assert summary["passes"] is passes
+
+
+def _jonswap_shape(w, tp, gamma):
+    """Unnormalised JONSWAP shape, DNV-RP-C205 (2014) Eq. 3.5.2, written out here."""
+    wp = 2 * math.pi / tp
+    sigma = np.where(w <= wp, 0.07, 0.09)
+    return w**-5 * np.exp(-1.25 * (wp / w) ** 4) * gamma ** np.exp(
+        -((w - wp) ** 2) / (2 * sigma**2 * wp**2))
+
+
+def test_rao_psd_uses_spectrum_density_between_wave_points():
+    from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
+
+    freq = [0, 0.0511, 0.0516, 0.0521, 0.2]
+    f, psd, _ = _stress_psd_from_rao(
+        freq, [1, 1, 100, 1, 0], {"type": "jonswap", "Hs": 4, "Tp": 20, "gamma": 7}, "t")
+    omega, wave = WaveSpectra().jonswap(hs=4, tp=20, gamma=7, freq_max=8.0, n_points=400)
+    keep = np.array(f) < 0.2  # nonzero gain
+    f = np.array(f)[keep]
+    s_wave = np.array(psd)[keep] / np.interp(f, freq, [1, 1, 100, 1, 0]) ** 2
+    on_grid = np.isin(f, omega / (2 * np.pi))
+    # On the wave grid: the generator's own density, in m^2/Hz.
+    grid_keep = omega / (2 * np.pi) < 0.2
+    assert s_wave[on_grid] == pytest.approx(wave[grid_keep] * 2 * np.pi, rel=1e-12)
+    # Between grid points: the JONSWAP shape with the grid's normalisation.
+    factor = 1.0 / trapezoid(_jonswap_shape(omega, 20, 7), omega)
+    expected = _jonswap_shape(2 * np.pi * f[~on_grid], 20, 7) * factor * 2 * np.pi
+    assert s_wave[~on_grid] == pytest.approx(expected, rel=1e-12)
+    # At the RAO peak the true density is not the linear one.
+    peak = f == 0.0516
+    linear = np.interp(f[peak], omega / (2 * np.pi), wave * 2 * np.pi)
+    assert s_wave[peak] != pytest.approx(linear, rel=0.01)
+
+
+@pytest.mark.parametrize("kind", ["pierson_moskowitz", "bretschneider"])
+def test_rao_psd_spectrum_kinds_take_the_generator_shape(kind):
+    from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
+
+    f, psd, _ = _stress_psd_from_rao(
+        [0, 0.1243, 0.125, 0.1257, 0.4], [1, 1, 1, 1, 1],
+        {"type": kind, "Hs": 2, "Tp": 8}, "t")
+    # A flat RAO adds no points: the PSD is the generator's grid exactly.
+    omega, wave = getattr(WaveSpectra(), kind)(hs=2, tp=8, freq_max=8.0, n_points=400)
+    assert np.array(f) == pytest.approx(omega / (2 * np.pi), rel=1e-15)
+    assert np.array(psd) == pytest.approx(wave * 2 * np.pi, rel=1e-15)
+    f, psd, _ = _stress_psd_from_rao(
+        [0, 0.1243, 0.125, 0.1257, 0.4], [1, 1, 3, 1, 1],
+        {"type": kind, "Hs": 2, "Tp": 8}, "t")
+    wp = 2 * math.pi / 8
+    w = 2 * np.pi * np.array(f)
+    shape = w**-5 * np.exp(-1.25 * (wp / w) ** 4)
+    factor = (2**2 / 16) / trapezoid(omega**-5 * np.exp(-1.25 * (wp / omega) ** 4), omega)
+    gain = np.interp(f, [0, 0.1243, 0.125, 0.1257, 0.4], [1, 1, 3, 1, 1])
+    assert np.array(psd) == pytest.approx(gain**2 * shape * factor * 2 * np.pi, rel=1e-12)

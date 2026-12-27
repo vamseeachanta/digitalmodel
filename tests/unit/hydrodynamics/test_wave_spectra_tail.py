@@ -233,15 +233,18 @@ def test_rao_spectral_fatigue_response_grid_golden():
     damage = dirlik_damage(compute_spectral_moments(np.array(freq), np.array(psd)),
                            sn_slope=3.0, sn_intercept=12.164, duration=1.0)
     # Response grid 8 rad/s, 400 points (#4094, PRO-93), plus the RAO kinks
-    # and 15 interior points per sloped RAO interval (PR 8919). Integrating
+    # and 15 interior points per sloped RAO interval (PR 8919). S_wave at an
+    # added point is the JONSWAP itself, scaled by the factor that sets the
+    # 400-point trapezoidal m0 to Hs**2/16 (the generator's own shape). Integrating
     # H(omega/(2*pi))**2 * omega**j * S_omega d(omega) on that grid gives
-    # (m0,m1,m2,m4)=(13.148151683856929,13.060974861309738,
-    #               13.188449830195404,14.136982035765996); the exact integral
-    # of the piecewise-linear H gives m0=13.15281. The wave grid alone gave
+    # (m0,m1,m2,m4)=(13.14295410011098,13.05682849983817,
+    #               13.185054415786166,14.13447307513967). Gauss-Legendre
+    # quadrature of the continuous JONSWAP on the same normalisation gives
+    # m0=13.145925 and damage 0.0048729684 (-0.037 %). The wave grid alone gave
     # m0=13.146042223009955 and damage 0.0048730255899607725.
     # Dirlik as in test_benasciutti_tovo.py:42-53, Eqs. (8),(9); on the legacy
     # 2.0 rad/s grid the damage was 0.0053349137986636284 (renormalised band).
-    assert damage.damage_per_year == pytest.approx(0.004873654475334764, rel=1e-9)
+    assert damage.damage_per_year == pytest.approx(0.004871173509462945, rel=1e-9)
 
 
 def test_catalog_response_grid_golden(monkeypatch):

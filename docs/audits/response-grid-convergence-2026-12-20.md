@@ -7,7 +7,7 @@ Doubling the cutoff and the points from 8 rad/s and 400 points changes RAO fatig
 
 | Caller | Grid | Basis |
 |---|---|---|
-| `rao_spectral_fatigue.workflow` | 8 rad/s, 400 points (`RESPONSE_FREQ_MAX`, `RESPONSE_N_POINTS`), plus the RAO kinks and 15 interior points per sloped RAO interval (`KNOT_SUBDIVISIONS` = 16) | Converged when the stress RAO rolls off within its band; the spacing check halves both the wave spacing and the RAO interval sampling; each sea state reports `grid_doubling_damage_changes` and the location reports `grid_qualified` |
+| `rao_spectral_fatigue.workflow` | 8 rad/s, 400 points (`RESPONSE_FREQ_MAX`, `RESPONSE_N_POINTS`), plus the RAO kinks and 15 interior points per sloped RAO interval (`KNOT_SUBDIVISIONS` = 16); at an added point the wave density is the spectrum itself, scaled by the 400-point Hs normalisation (the generator's closed-form shape) | Converged when the stress RAO rolls off within its band and has no nonzero gain above the doubled cutoff (2.546 Hz); a resonance above it is not checked (follow-up under #4094, RAO frequency support); the spacing check halves both the wave spacing and the RAO interval sampling; each sea state reports `grid_doubling_damage_changes` and the location reports `grid_qualified` |
 | `hydrodynamics.hull_library.catalog` | 8 rad/s, 400 points | The RAO is zero outside its range, so the result converges; wave energy above the RAO range now reaches the coverage check |
 | `parametric.generate` spectral fatigue (atlas) | 2.0 rad/s, 100 points, kept | No grid converges for a constant gain; 2.0 rad/s is a stated truncation of the quasi-static screening model |
 

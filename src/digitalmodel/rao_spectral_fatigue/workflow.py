@@ -132,9 +132,12 @@ def _stress_psd_from_rao(
     RESPONSE_N_POINTS). The RAO kinks inside the wave band, and
     ``knot_subdivisions - 1`` evenly spaced points in each sloped RAO interval
     (``_rao_points``), are added to it, so a resonance narrower than the wave spacing is integrated
-    rather than stepped over. S_wave at an added point is linear in the wave
-    grid, which leaves the wave m0 (and so Hs) unchanged. The router checks
-    convergence per sea state.
+    rather than stepped over. S_wave at an added point is the spectrum itself
+    (the generator's closed-form shape, ``_shape_capturing_spectra``), scaled by the
+    factor that renormalises the wave grid to Hs; Hs is therefore set on the
+    wave grid, and the trapezoidal
+    wave m0 on the merged grid can differ from Hs**2/16 by the wave grid's
+    quadrature error. The router checks convergence per sea state.
 
     Follows ``parametric.generate._spectral_fatigue_annual_damage`` with the
     constant ``stress_gain_MPa_per_m`` replaced by the interpolated RAO H(f).
@@ -144,9 +147,7 @@ def _stress_psd_from_rao(
     import numpy as np
     from scipy.integrate import trapezoid
 
-    from digitalmodel.hydrodynamics.wave_spectra import (
-        RESPONSE_FREQ_MAX, RESPONSE_N_POINTS, WaveSpectra,
-    )
+    from digitalmodel.hydrodynamics.wave_spectra import RESPONSE_FREQ_MAX, RESPONSE_N_POINTS
 
     kind = str(wave_spectrum.get("type", "jonswap")).strip().lower()
     if kind not in _SPECTRA:
@@ -156,7 +157,7 @@ def _stress_psd_from_rao(
     hs = _positive(wave_spectrum, "Hs", f"{location_id} wave_spectrum.Hs")
     tp = _positive(wave_spectrum, "Tp", f"{location_id} wave_spectrum.Tp")
 
-    spectra = WaveSpectra()
+    spectra = _shape_capturing_spectra()
     # Qualified response grid (#4094, PRO-93): converged to 1 % for Tp 3-20 s.
     grid = {"freq_max": RESPONSE_FREQ_MAX if freq_max is None else freq_max,
             "n_points": RESPONSE_N_POINTS if n_points is None else n_points}
@@ -175,7 +176,17 @@ def _stress_psd_from_rao(
     added = _rao_points(rao_freq, rao_stress, knot_subdivisions)
     added = added[(added > f_hz[0]) & (added < f_hz[-1])]
     merged = np.union1d(f_hz, added)
-    s_wave_hz = np.interp(merged, f_hz, s_wave_hz)
+    if merged.size > f_hz.size:
+        # Evaluate the spectrum itself at the added points, with the factor that
+        # renormalises the wave grid to Hs. Linear interpolation of S_wave
+        # misses the curvature of a sharp spectrum under a narrow RAO peak
+        # (#8919 review round 3, point 1).
+        raw = spectra.raw_shape
+        if raw is None:
+            raise RuntimeError("the wave spectrum generator did not report its shape")
+        # The factor WaveSpectra._normalize_to_significant_height applies on the grid.
+        factor = (hs**2 / 16.0) / spectra.spectral_moment(omega, raw(omega), n=0)
+        s_wave_hz = raw(merged * 2.0 * np.pi) * factor * 2.0 * np.pi
     f_hz = merged
 
     lo = max(rao_freq[0], f_hz[0])
@@ -200,6 +211,29 @@ def _stress_psd_from_rao(
     # Separate trapezoidal sums can round the tails one ULP above the total.
     fraction = min(float(tails / variance), 1.0)
     return f_hz.tolist(), stress_psd.tolist(), fraction
+
+
+def _shape_capturing_spectra():
+    """A WaveSpectra that keeps the unnormalised shape it renormalised to Hs.
+
+    The generators pass their closed-form shape S(omega) to
+    ``_normalize_to_significant_height``; keeping it (``raw_shape``) lets the
+    RAO points between wave points take the spectrum's own density rather
+    than a linear interpolation, without a second copy of the formulas. The
+    generated grid and densities are unchanged.
+    """
+    from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
+
+    class _ShapeCapture(WaveSpectra):
+        raw_shape = None
+
+        def _normalize_to_significant_height(self, frequencies, spectrum, hs, tp=None,
+                                             raw_shape=None):
+            self.raw_shape = raw_shape
+            return super()._normalize_to_significant_height(
+                frequencies, spectrum, hs, tp=tp, raw_shape=raw_shape)
+
+    return _ShapeCapture()
 
 
 def _rao_points(rao_freq: list[float], rao_stress: list[float], parts: int):
