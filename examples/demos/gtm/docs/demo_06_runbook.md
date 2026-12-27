@@ -66,14 +66,3 @@ PYTHONPATH=examples/demos/gtm:src .venv/bin/python -m pytest \
     examples/demos/gtm/tests/test_demo_06_smoke.py \
     examples/demos/gtm/tests/test_gtm_demos.py -q
 ```
-
-## 6. Overclaim review
-
-The committed report was searched, outside the plotly.js bundle, for wording
-that presents screening numbers as a design: "CP design", "certified",
-"production-ready", "approved for" and "fit for purpose". The subtitle and the
-summary-table heading said "CP-design cases" and "CP Design at"; both now say
-"CP screening". No other match remains. The nine-item assumptions ledger, the
-qualified-CP-engineer statement and the "not a design acceptance" banner are
-unchanged. `test_committed_report_makes_no_design_overclaim` in
-`tests/test_demo_06_smoke.py` keeps these checks on the committed report.

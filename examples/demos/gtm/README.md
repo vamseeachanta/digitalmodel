@@ -2,7 +2,7 @@
 
 The stored numbered demo reports are **internal screening, not for clients**. The May 2026 packs are retired from outward use ([#2688](https://github.com/vamseeachanta/digitalmodel/issues/2688)).
 
-> 6 demos | 1,436 cases | Overnight engineering screening for marine installation contractors
+> 5 demos | 1,292 cases | Overnight engineering screening for marine installation contractors
 
 Each demo sweeps a realistic parameter space, runs engineering calculations, and produces a branded HTML report with interactive Plotly charts. Reports are self-contained single-file HTML -- open in any browser, print to PDF.
 
@@ -252,34 +252,6 @@ tensions, jumper end elevations, peak absolute effective tension and bending
 moment. It fails on solve errors or disagreement beyond the greater of
 1e-5 relative and 1e-5 in the reported units. These are regression tolerances.
 Only a successful native run establishes agreement of those solver results.
-
----
-
-### Demo 6: Sacrificial-Anode Cathodic Protection
-
-**Script:** `demo_06_marine_structure_cp.py` | **Cases:** 144
-
-Sacrificial-anode CP screening of offshore structures. All engineering comes
-from `digitalmodel.cathodic_protection.marine_structure_cp`. The demo only
-presents its results.
-
-- 3 structures (4-leg jacket, monopile, subsea PLET frame), each with its own exposure zones
-- 4 climate regions (tropical, subtropical, temperate, arctic)
-- 3 design lives (15, 25, 40 years)
-- 4 coating profiles (bare, good, aged, premium)
-- Outputs: per-zone current demand, total anode mass, anode count and per-zone anode distribution
-
-Each case carries `screening_status` (`SIZED` or `ERROR`). This checks only that
-the calculation completed: anode mass above zero, at least one anode and every
-zone present. It is not a design acceptance. The governing edition is taken from
-the backing module's `standard` field. This report alone inlines plotly.js
-(`plotly_js="inline"`), so it opens offline and is about 3.5 MB. See the
-[runbook](docs/demo_06_runbook.md).
-
-```bash
-PYTHONPATH=examples/demos/gtm:src uv run python \
-    examples/demos/gtm/demo_06_marine_structure_cp.py
-```
 
 ## Common Flags
 

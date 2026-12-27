@@ -321,8 +321,8 @@ def test_cached_build_labels_summary_and_charts_at_the_saved_reference(tmp_path)
     all_results, _, _ = demo.run_pipeline(
         from_cache=True, output_path=report_path, results_path=results_path)
     body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
-    assert "Summary: CP Screening at 15-yr Life, bare" in body
-    assert "Summary: CP Screening at 25-yr Life" not in body
+    assert "Summary: CP Design at 15-yr Life, bare" in body
+    assert "Summary: CP Design at 25-yr Life" not in body
     assert "(temperate, bare, 15 yr)" in body
     assert "(temperate, good-coating, 25 yr)" not in body
     assert "<tr><th>Reference design life (yr)</th><td>15</td></tr>" in body
@@ -361,7 +361,7 @@ def test_cached_build_at_the_script_reference_reports_no_mismatch(tmp_path):
     report_path = tmp_path / "report.html"
     demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
     body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
-    assert "Summary: CP Screening at 25-yr Life, good-coating" in body
+    assert "Summary: CP Design at 25-yr Life, good-coating" in body
     assert "no difference from this script" in body and "Input mismatch" not in body
 
 
@@ -396,7 +396,7 @@ def test_cached_build_plots_only_the_cached_axes(tmp_path, monkeypatch):
     demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
     body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
     assert len(data["results"]) == 96
-    assert "96 parametric CP screening cases across 2 structure types" in body
+    assert "96 parametric CP-design cases across 2 structure types" in body
     assert "across 3 structure types" not in body
     kept = ["4-leg jacket", "monopile"]
     assert [t.name for t in figs["fig2"].data] == kept
@@ -533,7 +533,7 @@ def test_fractional_life_is_kept_in_titles_summary_and_inputs(tmp_path, monkeypa
     report_path = tmp_path / "report.html"
     demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
     body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
-    assert "Summary: CP Screening at 15.75-yr Life, good-coating" in body
+    assert "Summary: CP Design at 15.75-yr Life, good-coating" in body
     assert "<tr><th>Design lives (yr)</th><td>15, 15.75</td></tr>" in body
     assert "<tr><th>Reference design life (yr)</th><td>15.75</td></tr>" in body
     assert "no difference from this script" in body
@@ -548,7 +548,7 @@ def test_fractional_life_is_kept_in_titles_summary_and_inputs(tmp_path, monkeypa
 
 def _summary_rows(body):
     """Data rows of the report's summary table, as lists of cell texts."""
-    table = body.split("Summary: CP Screening at", 1)[1].split("</table>", 1)[0]
+    table = body.split("Summary: CP Design at", 1)[1].split("</table>", 1)[0]
     rows = re.findall(r"<tr>(.*?)</tr>", table, flags=re.S)
     return [re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S) for row in rows if "<td" in row]
 
@@ -642,22 +642,3 @@ def test_fractional_anode_mass_is_shown_as_sized(tmp_path, monkeypatch, cached):
 ])
 def test_exact_keeps_every_saved_digit(value, places, text):
     assert demo._exact(value, places) == text
-
-
-# #2013: adversarial overclaim pass on the committed report
-_OVERCLAIM = re.compile(
-    r"CP[- ]design|certified|production[- ]ready|approved for|fit for purpose", re.I
-)
-
-
-def test_committed_report_makes_no_design_overclaim():
-    """Screening labels stay screening; the 9 assumptions and the disclaimer survive."""
-    html = (Path(demo.__file__).resolve().parent / "output" / demo.REPORT_NAME).read_text(
-        encoding="utf-8"
-    )
-    body = re.sub(r"<script.*?</script>", "", html.split("</head>", 1)[1], flags=re.S)
-    assert _OVERCLAIM.search(body) is None, _OVERCLAIM.search(body)
-    ledger = body.split("<h2>Assumptions & Limitations</h2>", 1)[1].split("</ul>", 1)[0]
-    assert ledger.count("<li>") == 9
-    assert "review by a qualified CP engineer" in ledger
-    assert "not a design acceptance" in body

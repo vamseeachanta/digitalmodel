@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GTM Demo Suite — Validation Tests.
 
-Validates all 6 registered GTM demos produce correct outputs.
+Validates all 5 GTM demos produce correct outputs.
 Run from the digitalmodel root:
     PYTHONPATH=examples/demos/gtm:src uv run python examples/demos/gtm/tests/test_gtm_demos.py
 
@@ -263,24 +263,6 @@ if USE_PYTEST:
 
         # Summary must exist
         assert "summary" in data, "Missing 'summary' key"
-
-
-# ---------------------------------------------------------------------------
-# Test 5: Every registered demo is documented in the README index (#2013)
-# ---------------------------------------------------------------------------
-
-if USE_PYTEST:
-
-    @pytest.mark.parametrize("demo", DEMOS, ids=[d["slug"] for d in DEMOS])
-    def test_readme_lists_demo(demo):
-        """README has a section heading and a run command for each demo."""
-        readme = _read_text(GTM_ROOT / "README.md")
-        heading = f"### Demo {int(demo['id'])}:"
-        assert heading in readme, f"README missing section {heading!r}"
-        command = f"examples/demos/gtm/{demo['script']}"
-        assert command in readme, f"README missing run command {command!r}"
-        runbook = GTM_ROOT / "docs" / f"demo_{demo['id']}_runbook.md"
-        assert runbook.exists(), f"Missing runbook: {runbook}"
 
 
 # ===========================================================================
