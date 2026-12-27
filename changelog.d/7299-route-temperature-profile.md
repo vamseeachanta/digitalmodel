@@ -1,0 +1,1 @@
+- Lateral buckling inputs: `global_buckling.route_profile` gives the steady temperature profile along the route (energy balance, derived) and the fully restrained force at each point (#7299).

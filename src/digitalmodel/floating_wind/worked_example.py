@@ -36,27 +36,28 @@ REFERENCE = re.compile(
     re.IGNORECASE,
 )
 # Required source keys in the Phase A report's two as-held model columns.
-INPUT_KEYS = {
-    "UnitsSystem",
-    "WholeSystemStaticsEnabled",
-    "DynamicsSolutionMethod",
-    "ImplicitConstantTimeStep",
-    "TargetLogSampleInterval",
-    "SeabedOriginDepth",
-    "WaveType",
-    "WaveHs",
-    "WaveTz",
-    "WaveGamma",
-    "WaveDirection",
-    "WaveNumberOfComponents",
-    "UserSpecifiedRandomWaveSeeds",
-    "RefCurrentSpeed",
-    "RefCurrentDirection",
-    "WindType",
-    "WindSpeed",
-    "WindDirection",
-    "StageDuration",
+INPUT_ROWS = {
+    "Units system (model convention)": "UnitsSystem",
+    "Whole-system statics (enabled)": "WholeSystemStaticsEnabled",
+    "Dynamics method (method)": "DynamicsSolutionMethod",
+    "Constant time step (s)": "ImplicitConstantTimeStep",
+    "Log sample interval (s)": "TargetLogSampleInterval",
+    "Seabed depth (m)": "SeabedOriginDepth",
+    "Wave type (spectrum)": "WaveType",
+    "Wave significant height (m)": "WaveHs",
+    "Wave zero-crossing period (s)": "WaveTz",
+    "Wave gamma (dimensionless)": "WaveGamma",
+    "Wave direction (deg)": "WaveDirection",
+    "Wave components (count)": "WaveNumberOfComponents",
+    "User-specified wave seeds (setting)": "UserSpecifiedRandomWaveSeeds",
+    "Reference current speed (m/s)": "RefCurrentSpeed",
+    "Reference current direction (deg)": "RefCurrentDirection",
+    "Wind type (definition)": "WindType",
+    "Wind speed (m/s)": "WindSpeed",
+    "Wind direction (deg)": "WindDirection",
+    "Stage durations, listed order (s)": "StageDuration",
 }
+INPUT_KEYS = set(INPUT_ROWS.values())
 
 
 def _directory_link(path: Path) -> bool:
@@ -258,6 +259,8 @@ def audit_input_echo(html: str, sources: dict[str, list[str]]) -> list[str]:
                 continue
             value, model, number, end, key = match.groups()
             observed[model, key] += 1
+            if parser.has_basis and INPUT_ROWS.get(row[0][1]) != key:
+                errors.append(f"{model} key {key} does not match input row {row[0][1]}")
             if parser.has_basis and model != {1: "L02", 2: "K03"}.get(column):
                 errors.append("input echo citation differs from model column")
             line = int(number)

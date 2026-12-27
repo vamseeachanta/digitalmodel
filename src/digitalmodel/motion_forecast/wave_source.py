@@ -129,6 +129,13 @@ def synthesize_forecast(
     v = float(horizon)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"horizon must be finite and > 0, got {horizon!r}")
+    # F12 (#7107): zero components gave an empty sea for any Hs.
+    if isinstance(n_components, bool) or not isinstance(n_components, (int, np.integer)) \
+            or n_components < 1:
+        raise ValueError(f"n_components must be an integer >= 1, got {n_components!r}")
+    # F13 (#7107): a NaN heading was put on every component.
+    if not math.isfinite(float(heading)):
+        raise ValueError(f"heading must be finite, got {heading!r}")
     wp = 2.0 * np.pi / tp
     lo, hi = omega_range or (0.4 * wp, 3.2 * wp)
     edges = np.linspace(lo, hi, n_components + 1)

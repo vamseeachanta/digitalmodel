@@ -2,6 +2,10 @@
 # ABOUTME: beyond L1/L2 screening and the structured specialist handoff package.
 """Tests for digitalmodel.asset_integrity.assessment.level3_escalation."""
 
+import numpy as np
+import pytest
+
+from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.asset_integrity.assessment.level3_escalation import (
     Level3Handoff,
     escalate_to_level3,
@@ -158,3 +162,57 @@ def test_handoff_not_triggered_empty_analysis_but_complete_record():
     # Even when not triggered, the package is a complete record.
     for key in ("geometry", "loads", "material", "level1_result", "level2_result"):
         assert key in handoff.data_package
+
+
+@pytest.mark.parametrize("update", [
+    {"rsf": 95}, {"rsf": 95, "rsf_a": 90}, {"verdict": None},
+    {"applicability": False}, {"applicability": {"ok": "False"}},
+    {"applicability": {"ok": False, "flags": None}}, {"applicability": {}},
+    {"applicability": None},
+])
+def test_invalid_result_cannot_clear_handoff(update):
+    # Level2Engine caps the fraction at 1. Percentages are not fractions.
+    result = {**l2(), **update}
+    assert should_escalate_to_level3(l1(), result)[0]
+    assert escalate_to_level3({}, {}, {}, l1(), result).triggered
+
+
+@pytest.mark.parametrize("field", ["has_crack_like_flaw", "interacting_defects", "complex_geometry"])
+@pytest.mark.parametrize("value", [None, "False", 1, 1.1, np.array([True])])
+def test_flaw_indicators_need_booleans(field, value):
+    with pytest.raises(ValueError, match=field):
+        should_escalate_to_level3(l1(), l2(), **{field: value})
+
+
+@pytest.mark.parametrize("field", ["has_crack_like_flaw", "interacting_defects", "complex_geometry"])
+@pytest.mark.parametrize("limit, expected", [(0.4, False), (0.5, True)])
+def test_numpy_flaw_indicators_match_python_booleans(field, limit, expected):
+    indicator = (np.array([[0.45]]) < limit).any()
+    native = should_escalate_to_level3(l1(), l2(), **{field: expected})
+    assert should_escalate_to_level3(l1(), l2(), **{field: indicator}) == native
+    handoff = escalate_to_level3({}, {}, {}, l1(), l2(), **{field: indicator})
+    assert handoff.triggered is expected
+    assert bool(handoff.recommended_analysis) is expected
+
+
+@pytest.mark.parametrize("record", [dict, Applicability])
+@pytest.mark.parametrize("ok, flags, expected", [
+    (np.True_, [], False), (np.False_, [], True), (np.True_, ["limit"], True),
+    (1, [], True), (np.array([True]), [], True),
+])
+def test_applicability_requires_true_boolean_and_no_flags(record, ok, flags, expected):
+    result = {**l2(), "applicability": record(ok=ok, flags=flags)}
+    assert should_escalate_to_level3(l1(), result)[0] is expected
+
+
+def test_rerating_floor_cannot_exceed_full_strength():
+    with pytest.raises(ValueError, match="rsf_floor"):
+        should_escalate_to_level3(l1(), l2(), rsf_floor=1.1)
+
+
+@pytest.mark.parametrize("first, second", [(None, l2()), (l1(), None)])
+def test_missing_result_container(first, second):
+    with pytest.raises(ValueError, match="result"):
+        should_escalate_to_level3(first, second)
+    with pytest.raises(ValueError, match="result"):
+        escalate_to_level3({}, {}, {}, first, second)

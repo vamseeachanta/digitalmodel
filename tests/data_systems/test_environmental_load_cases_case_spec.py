@@ -10,6 +10,7 @@ import datetime
 from collections import defaultdict
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 
@@ -381,7 +382,7 @@ def test_shelf_operational_matrix_to_yaml_and_modular_spec(tmp_path):
 @pytest.mark.parametrize("region, depth, hour, expected", [
     # 42002h2019 MWD 359 deg -> 270 - 359 + 360 = 271 deg.
     ("gom_west_ndbc_42002", 3208, _FIRST, (1.85, 7.14, 271)),
-    # 42001h2020 MWD 3 deg -> 270 - 3 = 267 deg.
+    # 42001h2019 record 2019-12-31 23:40, MWD 3 deg -> 270 - 3 = 267 deg.
     ("gom_mid_ndbc_42001", 3195, _FIRST.replace(year=2020, hour=0), (1.21, 5.88, 267)),
 ])
 def test_deep_gulf_observations(region, depth, hour, expected):
@@ -390,10 +391,36 @@ def test_deep_gulf_observations(region, depth, hour, expected):
     assert (wave["hs_m"], wave["tp_s"], wave["heading_deg"]) == expected
 
 
+def test_new_year_hour_cites_both_yearly_files():
+    # The nearest record within 30 minutes of 2020-01-01 00Z is at 2019-12-31
+    # 23:40 in 42001h2019 (42001h2020 starts with a valid record at 00:40).
+    # The extract keeps no record time, so both files are named.
+    hour = _FIRST.replace(year=2020, hour=0)
+    specs = _operational(region_id="gom_mid_ndbc_42001", base=_operational_base(3195),
+                         hours_utc=[hour])
+    assert {s["load_case"]["provenance"]["locator"] for s in specs} == {
+        "42001h2019 or 42001h2020 WVHT, DPD, MWD at hourly extract 2020-01-01T00:00:00Z"}
+
+
+@pytest.mark.parametrize("hour, files", [
+    # 2019-01-01 00Z: the extract was built from 2019-2023 files only.
+    (datetime.datetime(2019, 1, 1, 0), "42001h2019"),
+    (datetime.datetime(2020, 1, 1, 0), "42001h2019 or 42001h2020"),
+    (datetime.datetime(2023, 1, 1, 0), "42001h2022 or 42001h2023"),
+    (datetime.datetime(2020, 1, 1, 1), "42001h2020"),
+    (datetime.datetime(2021, 2, 1, 0), "42001h2021"),
+    (datetime.datetime(2023, 3, 31, 23), "42001h2023"),
+])
+def test_source_files_of_an_hourly_extract_record(hour, files):
+    hour = hour.replace(tzinfo=datetime.timezone.utc)
+    assert elc._source_files("42001", hour) == files
+
+
 @pytest.mark.parametrize("hours", [
     None, [], [_FIRST, _FIRST], [_FIRST.replace(tzinfo=None)], [_FIRST.replace(minute=1)],
     [_FIRST.replace(month=4)], [_FIRST.replace(year=2018)], [_FIRST.replace(year=2024)],
-    [_FIRST.isoformat()], [True], [None], [float("nan")],
+    [_FIRST.isoformat()], [True], [None], [float("nan")], [pd.NaT],
+    [np.datetime64("2019-01-01T01")], [datetime.date(2019, 1, 1)],
 ])
 def test_operational_hours_must_be_distinct_whole_utc_hours_in_window(hours):
     with pytest.raises(ValueError, match="hours_utc"):

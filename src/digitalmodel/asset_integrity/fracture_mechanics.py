@@ -15,7 +15,13 @@ def fracture_mechanics(cfg):
     as this run's assessment (#3279 A88).
     Enabled analysis retains its existing component sequence and return value.
     """
-    if not cfg['default']['Analysis']['fracture_mechanics']['flaw_limits']:
+    try:
+        enabled = cfg['default']['Analysis']['fracture_mechanics']['flaw_limits']
+    except (KeyError, TypeError) as exc:
+        raise ValueError("fracture_mechanics.flaw_limits is required") from exc
+    if not isinstance(enabled, bool):
+        raise ValueError("fracture_mechanics.flaw_limits must be boolean")
+    if not enabled:
         # Explicit disabled-check signal required by issue 2598.
         # https://github.com/vamseeachanta/digitalmodel/issues/2598
         warnings.warn(

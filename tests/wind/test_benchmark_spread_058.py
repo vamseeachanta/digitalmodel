@@ -49,8 +49,9 @@ def test_stack_strip_regime(reg, code):
     # ASCE 7-02 Fig. 6-19 D sqrt(q) <= 4.09, DNV C205 6.7.1.5 Re < 3e5.
     stack = bm.Stack(height=12, diameter=0.2, wind=DesignWind(18, 600, 10))
     plan = next(p for p in bm.stack_bases(stack, reg) if p.name.startswith(code))
+    # The check runs on the evaluated strip speed (#8838 after-merge read, point 2).
     with pytest.raises(ValueError, match=code):
-        plan.build(stack.elements()[0])
+        bm.run_case("stack", [plan], stack.wind, stack.elements())
 
 
 @pytest.mark.parametrize("reynolds", [np.nan, np.inf, 0, -1, True])

@@ -113,3 +113,44 @@ def test_bad_rating_is_refused(tmp_path, bad):
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="rating_each"):
         rigs.load_rig_interfaces(systems_path=path)
+
+
+@pytest.mark.parametrize("count", [8.5, 0.5, 0, True])
+def test_count_must_be_a_positive_integer(tmp_path, count):
+    data = yaml.safe_load(SYSTEMS.read_text(encoding="utf-8"))
+    data["rigs"][0]["riser_tensioners"]["count"] = count
+    path = tmp_path / "systems.yml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="count"):
+        rigs.load_rig_interfaces(systems_path=path)
+
+
+def test_duplicate_cannot_mask_invalid_rating(tmp_path):
+    from copy import deepcopy
+
+    data = yaml.safe_load(SYSTEMS.read_text(encoding="utf-8"))
+    data["rigs"].append(deepcopy(data["rigs"][0]))
+    data["rigs"][0]["riser_tensioners"]["rating_each"]["value"] = 0
+    path = tmp_path / "systems.yml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate"):
+        rigs.load_rig_interfaces(systems_path=path)
+
+
+@pytest.mark.parametrize("time", ["12:30", "12:30:05.5"])
+def test_unquoted_time_is_not_a_rating(tmp_path, time):
+    path = tmp_path / "systems.yml"
+    text = SYSTEMS.read_text(encoding="utf-8")
+    path.write_text(text.replace("rating_each: {value: 125", f"rating_each: {{value: {time}", 1),
+                    encoding="utf-8")
+    with pytest.raises(ValueError, match="rating_each"):
+        rigs.load_rig_interfaces(systems_path=path)
+
+
+def test_nominal_bop_bore_is_distinct_from_clearance():
+    fleet = yaml.safe_load(rigs.RIG_FILE.read_text(encoding="utf-8"))
+    stacks = [row["bop_stacks"] for row in fleet["rigs"]]
+    assert {s["source_key"] for s in stacks} == {"S3", "S4", "S5"}
+    assert all('18-3/4"' in s["as_published"] for s in stacks)
+    assert "18.75 in nominal BOP bore" in rigs.__doc__
+    assert "clearance is not established" in rigs.__doc__

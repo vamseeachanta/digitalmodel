@@ -18,6 +18,7 @@ from datetime import datetime
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
 # Import existing modules
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounter
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator, SNCurveParameters
@@ -51,6 +52,18 @@ class FatigueCondition:
     tp: float          # s
     wave_dir: float    # degrees
     occurrence: float  # percentage
+
+def _validate_condition(condition):
+    in_range("occurrence", condition.occurrence, 0, 100)
+    non_negative("wind_speed", condition.wind_speed)
+    non_negative("hs", condition.hs)
+    if condition.hs > 0:
+        positive("tp", condition.tp)
+    else:
+        non_negative("tp", condition.tp)
+    finite("wind_dir", condition.wind_dir)
+    finite("wave_dir", condition.wave_dir)
+
 
 class ProductionDataHandler:
     """Handles production data loading and processing"""
@@ -176,7 +189,7 @@ class IntegratedFatigueProcessor:
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)  # 0.01% gate
         self.stress_converter = stress_converter_for(stress_table_path)
         
-        self.sn_curve = replace(sn_curve or FatigueDamageCalculator.CURVES['ABS_E_AIR'])
+        self.sn_curve = replace(FatigueDamageCalculator.CURVES['ABS_E_AIR'] if sn_curve is None else sn_curve)
         self.fatigue_calculator = FatigueDamageCalculator(
             sn_curve=self.sn_curve,
             scf=scf,
@@ -272,6 +285,7 @@ class IntegratedFatigueProcessor:
                                  strut_num: int) -> Dict:
         """Process a single fatigue condition with full fatigue analysis"""
         
+        _validate_condition(condition)
         # Calculate scaling factors
         wind_scale = (condition.wind_speed / self.base_wind_speed) ** 2
         wave_scale = condition.hs / self.base_hs
@@ -320,7 +334,6 @@ class IntegratedFatigueProcessor:
         weighted_damage = damage * (condition.occurrence / 100.0)
         
         # Scale to annual damage
-        # Sample represents 100 seconds of data, need to scale to full year
         seconds_per_year = 365.25 * 24 * 3600
         sample_seconds = min_len * 0.1  # 0.1s timestep
         annual_damage = weighted_damage * (seconds_per_year / sample_seconds)
@@ -346,10 +359,11 @@ class IntegratedFatigueProcessor:
 
 def summarize_struts(weight_pct, strut_damages):
     """Fatigue life per strut from annual damage summed over its conditions."""
-    lives = {
-        strut: 1.0 / damage if damage > 0 else float('inf')
-        for strut, damage in strut_damages.items()
-    }
+    weight_pct = in_range("weight_pct", weight_pct, 0, 100)
+    lives = {}
+    for strut, damage in strut_damages.items():
+        damage = non_negative("annual_damage", damage)
+        lives[strut] = 1.0 / damage if damage > 0 else float('inf')
     critical_strut = min(lives, key=lives.get)
     return {
         'weight_pct': weight_pct,
@@ -357,6 +371,30 @@ def summarize_struts(weight_pct, strut_damages):
         'min_fatigue_life': lives[critical_strut],
         'strut_lives': lives,
     }
+
+
+def _overall_life(summaries, missing=()):
+    """Accumulate damage on each physical strut before selecting the worst.
+
+    Returns None (life withheld) when any required contribution is missing:
+    a skipped configuration or a condition and strut without data, passed in
+    ``missing`` or listed in a summary's ``missing_contributions``. Counting a
+    missing contribution as zero damage would overstate the life.
+    """
+    gaps = list(missing)
+    for summary in summaries.values():
+        gaps.extend(summary.get("missing_contributions", ()))
+    if gaps:
+        logger.warning("Overall fatigue life withheld: %d missing contribution(s): %s",
+                       len(gaps), ", ".join(map(str, gaps)))
+        return None
+    damages = {}
+    for summary in summaries.values():
+        weight = in_range("weight_pct", summary["weight_pct"], 0, 100) / 100
+        for strut, life in summary["strut_lives"].items():
+            damages[strut] = damages.get(strut, 0.0) + weight / life
+    worst = max(damages.values(), default=0.0)
+    return 1.0 / worst if worst else float("inf")
 
 
 def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1, 2),
@@ -385,7 +423,8 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
     # Results storage
     all_results = []
     config_summary = {}
-    
+    missing = []
+
     # Process each configuration
     for config_name, config in data_handler.configurations.items():
         logger.info(f"\nProcessing {config_name} (Weight: {config.weight}%)")
@@ -394,6 +433,7 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         config_path = data_handler.base_path / config_name
         if not config_path.exists():
             logger.warning(f"Skipping {config_name} - path does not exist")
+            missing.append(f"{config_name} (no data folder)")
             continue
         
         ref_dirs = data_handler.get_reference_dirs(config_name)
@@ -404,6 +444,7 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         
         # Store damage accumulation for this configuration
         strut_damages = {f"Strut{i}": 0.0 for i in strut_nums}
+        config_missing = []
         
         # Process fatigue conditions
         for condition in processor.fatigue_conditions[:max_conditions]:
@@ -419,10 +460,13 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
                 if result:
                     all_results.append(result)
                     strut_damages[f"Strut{strut_num}"] += result['annual_damage']
+                else:
+                    config_missing.append(f"{config_name} FC{condition.id:03d} Strut{strut_num}")
         
         # Calculate configuration fatigue life
         if strut_damages:
             config_summary[config_name] = summarize_struts(config.weight, strut_damages)
+            config_summary[config_name]['missing_contributions'] = config_missing
     
     # Save detailed results
     if all_results:
@@ -431,17 +475,8 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
         results_df.to_csv(results_file, index=False)
         processor.fatigue_calculator.save_curve_parameters(results_file)
         
-        # Calculate weighted overall fatigue life
-        if config_summary:
-            weighted_damage = sum(
-                1.0 / summary['min_fatigue_life'] * summary['weight_pct'] / 100
-                for summary in config_summary.values()
-                if summary['min_fatigue_life'] < float('inf')
-            )
-            overall_life = 1.0 / weighted_damage if weighted_damage > 0 else float('inf')
-        else:
-            overall_life = float('inf')
-        
+        overall_life = _overall_life(config_summary, missing)
+
         # Print summary
         logger.info("\n" + "=" * 60)
         logger.info("FATIGUE LIFE SUMMARY")
@@ -456,7 +491,10 @@ def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1,
                 if life < float('inf'):
                     logger.info(f"    {strut}: {life:.1f} years")
         
-        logger.info(f"\nWeighted Overall Fatigue Life: {overall_life:.1f} years")
+        if overall_life is None:
+            logger.info("\nWeighted Overall Fatigue Life: withheld (missing contributions)")
+        else:
+            logger.info(f"\nWeighted Overall Fatigue Life: {overall_life:.1f} years")
         logger.info(f"Results saved to: {results_file}")
         
         # Save configuration summary

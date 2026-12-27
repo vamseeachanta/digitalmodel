@@ -58,8 +58,11 @@ def test_tower_lines_carry_their_line_type_and_end_data(tower):
     assert support["normal_added_mass_coefficient"] == 1.0
     assert support["seabed_lateral_friction"] == 0.5
     assert support["target_segment_length_m"] == 10.0
-    assert support["end_a"] == {"azimuth_deg": 0.0, "declination_deg": 180.0, "fixity": "fixed"}
-    assert support["end_b"] == {"azimuth_deg": 0.0, "declination_deg": 180.0, "fixity": "fixed"}
+    assert support["include_torsion"] is True
+    assert support["end_a"] == {"azimuth_deg": 0.0, "declination_deg": 180.0, "fixity": "fixed",
+                                "twisting_stiffness": math.inf}
+    assert support["end_b"] == {"azimuth_deg": 0.0, "declination_deg": 180.0, "fixity": "fixed",
+                                "twisting_stiffness": math.inf}
 
 
 def test_lumped_equivalent_hand_check(tower):
@@ -88,9 +91,12 @@ def test_unequal_cylinders_weight_by_volume_and_drag(tower):
     lumped = lumped_can_equivalent(t)
     v = math.pi / 4 * 100 * 8
     vols = [4 * v, v, v, v, v]
-    centres = [-16.0, -8.0, 0.0, 8.0, 16.0]
+    # Cylinder 1 is at the top (OrcaFlex numbers the cylinders backwards along
+    # the axis): (4 x 16 + 8 + 0 - 8 - 16) / 8 = +6 m (#8207 after-merge read).
+    centres = [16.0, 8.0, 0.0, -8.0, -16.0]
     assert lumped["centre_of_volume_m"][2] == pytest.approx(
         sum(a * b for a, b in zip(vols, centres)) / sum(vols))
+    assert lumped["centre_of_volume_m"][2] == pytest.approx(6.0)
     assert lumped["added_mass_coefficient"][0] == pytest.approx((2.0 * 4 * v + 4 * v) / (8 * v))
     assert lumped["drag_coefficient"][0] == pytest.approx((1.6 * 48 + 0.8 * 192) / 240)
 

@@ -111,3 +111,31 @@ def test_report_renders_with_tested_inputs():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "IS 4651-3:1974" in html
+
+
+# A 2,400 DWT coaster, 3,000 t displacement, 80 x 13 x 4.5 m, 6.0 m water depth, contact 20 m from the bow (#7108 F7).
+# EAU 2012 velocities are held from 5,000 DWT only (fender_design.EAU_VELOCITY), so that one method cannot run
+# the case; the other methods can, and the comparison must list EAU with its reason instead of refusing.
+SMALL = dict(displacement_t=3_000.0, lbp_m=80.0, beam_m=13.0, draft_m=4.5, dwt_t=2_400.0, water_depth_m=6.0,
+             contact_x_from_bow_m=20.0, fender_rated_energy_knm=None)
+
+
+def test_method_outside_its_table_is_listed_not_refused():
+    res = code_sensitivity("berthing_energy", SMALL, PIANC2002)
+    eau = row(res, EAU)
+    assert eau["available"] is False and eau["value"] is None
+    assert "5,000 DWT" in eau["reason"]
+    assert {r["code"] for r in res["codes"] if r["available"]} == {PIANC2002, WG211, BS6349, ROM, UFC, UEDA, IS4651}
+    assert any(n["code"] == EAU and "5,000 DWT" in n["reason"] for n in res["not_comparable"])
+
+
+def test_chosen_method_outside_its_table_still_refuses():
+    with pytest.raises(ValueError, match="chosen code EAU 2012 cannot run this case.*5,000 DWT"):
+        code_sensitivity("berthing_energy", SMALL, EAU)
+
+
+@pytest.mark.parametrize("bad, text", [(dict(water_depth_m=11.0), "no keel clearance"),
+                                       (dict(contact_x_from_bow_m=200.0), "not on the ship")])
+def test_case_errors_are_refused_before_any_method_runs(bad, text):
+    with pytest.raises(ValueError, match=text):
+        run(**bad)

@@ -1,0 +1,1 @@
+- Asset integrity now ranks numeric loads by value, aligns observations by time (keeping repeated records), floors timeline bounds to whole hours, validates event and timeline inputs, and checks material strengths and flaw dimensions. The initial flaw CSV reports the starting depth for the requested service life.

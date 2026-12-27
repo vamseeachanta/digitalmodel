@@ -54,9 +54,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from digitalmodel.floating_wind.economics import (
+    _checked_number,
     LCOEResult,
     ProjectEconomics,
     compute_lcoe,
@@ -100,6 +101,8 @@ class ComponentScaling(BaseModel):
     per_unit: float = Field(0.0, ge=0.0, le=1.0)
     per_farm: float = Field(0.0, ge=0.0, le=1.0)
 
+    _fractions = field_validator("per_unit", "per_farm", mode="before")(_checked_number)
+
     @model_validator(mode="after")
     def _sum_ok(self) -> "ComponentScaling":
         if self.per_unit + self.per_farm > 1.0 + 1e-9:
@@ -126,6 +129,10 @@ class EconomiesOfScale(BaseModel):
     reference_farm_mw: float = Field(..., gt=0.0)
     capex: dict[str, ComponentScaling] = Field(default_factory=dict)
     opex: ComponentScaling = ComponentScaling()
+
+    _references = field_validator(
+        "reference_turbine_mw", "reference_farm_mw", mode="before"
+    )(_checked_number)
 
     @model_validator(mode="after")
     def _known_fields(self) -> "EconomiesOfScale":

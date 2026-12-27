@@ -123,7 +123,7 @@ def router(cfg: dict) -> dict:
     The basename is mooring_chain_degradation; the durable workflow identifier
     is mooring-chain-degradation-screen. The caller may persist report_html.
     """
-    block = cfg.get("mooring_chain_degradation")
+    block = cfg.get("mooring_chain_degradation") if isinstance(cfg, dict) else None
     if not isinstance(block, dict) or set(block) - {"inspection", "component_id"}:
         raise ValueError(
             "mooring_chain_degradation requires inspection and component_id"
@@ -141,8 +141,8 @@ def router(cfg: dict) -> dict:
         },
         "Inputs and criteria": {
             "Nominal diameter (mm)": inspection.nominal_diameter_mm,
-            "Maximum diameter loss (%)": f"{inspection.max_diameter_loss_fraction * 100:.1f}",
-            "Minimum area ratio (%)": f"{inspection.min_area_ratio * 100:.1f}",
+            "Maximum diameter loss (%)": _display(inspection.max_diameter_loss_fraction * 100),
+            "Minimum area ratio (%)": _display(inspection.min_area_ratio * 100),
             "Operator limit reference": inspection.operator_limit_reference,
             "Comparison basis": "Supplied operator limits; geometric intervals "
             "do not establish capacity or clearance when applicability is flagged.",
@@ -190,10 +190,15 @@ def router(cfg: dict) -> dict:
     }
 
 
+def _display(value: float) -> str:
+    """Keep small losses and operator limits distinct without binary noise."""
+    return str(float(f"{value:.12g}"))
+
+
 def _interval(values, *, scale=1) -> str | None:
     """Presentation precision only; raw result intervals retain full precision."""
     return (
         None
         if values is None
-        else f"{values[0] * scale:.1f} to {values[1] * scale:.1f}"
+        else f"{_display(values[0] * scale)} to {_display(values[1] * scale)}"
     )

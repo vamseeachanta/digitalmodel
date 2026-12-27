@@ -9,10 +9,12 @@ times its unit factor (``SOURCE_FIELDS``); a test reads the converted copy in
 ``docs/domains/orcaflex/examples/modular/B01/`` back so the two cannot drift.
 
 ``base_case_spec`` writes a row as a solver-neutral case spec
-(``digitalmodel.parametrics.case_spec``). The example gives no payload,
-overpull, surface pressure, tool joints, steel grade, EDP/LRP or surface tree
-(``gaps``), so payload, overpull, surface pressure and gravity are caller inputs
-with a named source. ``run_case`` solves a spec with the static axial ledger of
+(``digitalmodel.parametrics.case_spec``). The row records no payload: in the
+example the string continues below the BOP connection as "Drill String Below
+BOP" (465 m of Drill Pipe) to the 3D buoy "DHA" (10 te, 1 m3), and the row holds
+only the 1035 m line above it. The example gives no overpull, surface pressure,
+tool joints, steel grade, EDP/LRP or surface tree (``gaps``). Payload, overpull,
+surface pressure and gravity are therefore caller inputs with a named source. ``run_case`` solves a spec with the static axial ledger of
 ``digitalmodel.drilling_riser.landing_string`` (hydrostatic fluids, effective
 payload). ``expand_matrix`` varies payload, overpull and annulus fluid density.
 

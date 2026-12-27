@@ -11109,6 +11109,66 @@ hydrodynamics:
         - -90.0
     source: OpenFAST/r-test; glue-codes/openfast/5MW_Baseline/HydroData/tlpmit.3; rows at headings 0 to
       180 deg in 30 deg steps, modes 1 to 6; commit dd5feaaaa500ba7283140107806300d551cff0a7
+  wave_excitation_all_headings_nondimensional:
+    file: wave_excitation_all_headings.csv
+    sha256: 0204b76323674ebb8f861b7fb35e1e48a140b4a4704dfa54f54edad0fd3ed001
+    columns:
+    - heading deg
+    - period s
+    - '|X1|'
+    - phase1 deg
+    - '|X2|'
+    - phase2 deg
+    - '|X3|'
+    - phase3 deg
+    - '|X4|'
+    - phase4 deg
+    - '|X5|'
+    - phase5 deg
+    - '|X6|'
+    - phase6 deg
+    headings_deg:
+    - -180.0
+    - -170.0
+    - -160.0
+    - -150.0
+    - -140.0
+    - -130.0
+    - -120.0
+    - -110.0
+    - -100.0
+    - -90.0
+    - -80.0
+    - -70.0
+    - -60.0
+    - -50.0
+    - -40.0
+    - -30.0
+    - -20.0
+    - -10.0
+    - 0.0
+    - 10.0
+    - 20.0
+    - 30.0
+    - 40.0
+    - 50.0
+    - 60.0
+    - 70.0
+    - 80.0
+    - 90.0
+    - 100.0
+    - 110.0
+    - 120.0
+    - 130.0
+    - 140.0
+    - 150.0
+    - 160.0
+    - 170.0
+    - 180.0
+    unit: X/(rho g A L^m), m = 2 forces, 3 moments; A wave amplitude; L=1 m; phase in degrees as written
+      by WAMIT
+    source: OpenFAST/r-test; glue-codes/openfast/5MW_Baseline/HydroData/tlpmit.3; rows at headings -180
+      to 180 deg in 10 deg steps, modes 1 to 6; commit dd5feaaaa500ba7283140107806300d551cff0a7
   member_joints:
     columns:
     - JointID
