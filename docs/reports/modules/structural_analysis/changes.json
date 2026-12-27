@@ -23,5 +23,10 @@
     "change": "Rebinds the reviewed source revision to main commit bedd9be7 (the merge of #6529), which holds the bound package bytes of revisions A to D. The historical baseline d962227b is not a commit of main (#8557). No reported value changes.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Correct the publication dates for the riser references and accept the F201 edition and amendment years. The worked pipe results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]

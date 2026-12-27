@@ -4130,7 +4130,7 @@ families:
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: da08fe882116fa60701aa3386abb168c6551387b387b82361977210b72362ca2
+    file_sha256: 918c9296b0c946d42dcc9b5a4addabf719c170910c0fe956827e978444744970
     body_sha256: 515bb0201a8a1e22cc71ace857ef19e39164b9eed76d11938ed3418d2b41ff66
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
@@ -9430,7 +9430,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 44bf9668ffe4eb5373cdb25681c1233325d65afb03ee3b7701293fec4a3a30e1
+    file_sha256: 23568c3ca89e3a9e75ccd5615646604ad2098d5ef4ced0ee8a155a8475ed13c4
     body_sha256: 1462b5af1b2a392c554961bed83cf246a7c06efd56e98693f3de00ccdb812962
   - path: tests/test_main_exit_status.py
     symbol: _solve_input
@@ -16237,17 +16237,17 @@ families:
     body_sha256: 10d89a34c3b261130294e1a31186ebf257d25c89ebceb0421f62b5d408b59017
   - path: &a5b46d1b961 src/digitalmodel/engine.py
     symbol: engine
-    line: 139
+    line: 149
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: caller
     module: engine.py
-    file_sha256: e38b794b7a55ac7f1bca153eb243a5e971e7dba54adc050687649daf0f12333d
+    file_sha256: c8a0029b14c0c8744ce606d5affb3e7f4054ea5a7c8860d00bcd0d7b0b012ab9
     delegates_to:
     - {path: *a327a46b0a0, symbol: router}
     - {path: &a4c55f71cbd src/digitalmodel/subsea/pipeline/integrity_workflows.py, symbol: run_on_bottom_stability}
-    body_sha256: 037671be42ab94f75e09693c49be1fa51b11725e324287fd5f8a94648a131a2e
+    body_sha256: 99a823ee6f3745f9907c152f3f37bebbe42c372836c634accd87c2864d6b1796
   - path: *aa47743f985
     symbol: ocimf_wind_cmd
     line: 107
@@ -17818,13 +17818,13 @@ families:
     body_sha256: 9586172eae18ce19a1e1c995c85b9f7f6b716e68af6ba213af2302f786fe26ab
   - path: *a5b46d1b961
     symbol: engine
-    line: 139
+    line: 149
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: engine.py
-    file_sha256: e38b794b7a55ac7f1bca153eb243a5e971e7dba54adc050687649daf0f12333d
+    file_sha256: c8a0029b14c0c8744ce606d5affb3e7f4054ea5a7c8860d00bcd0d7b0b012ab9
     delegates_to:
     - {path: &a76385f5d0e src/digitalmodel/fatg_spectral_fatigue/workflow.py, symbol: router}
     - {path: &ab060f7218d src/digitalmodel/fatigue/workflow.py, symbol: router}
@@ -17833,7 +17833,7 @@ families:
     - {path: &ab708e20f36 src/digitalmodel/riser_fatigue/workflow.py, symbol: router}
     - &a98516755c9 {path: *a781c430e02, symbol: router}
     - {path: *a049f12bf4a, symbol: router}
-    body_sha256: 037671be42ab94f75e09693c49be1fa51b11725e324287fd5f8a94648a131a2e
+    body_sha256: 99a823ee6f3745f9907c152f3f37bebbe42c372836c634accd87c2864d6b1796
   - path: *a76385f5d0e
     symbol: router
     line: 57
@@ -18999,7 +18999,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: eed441033a045c7fe8789961f16d56d49a4062c88f5ef37fc2caaef84c3d15e4
+    file_sha256: da6c5a0475c0aa9273d2eb3d6f369adbe2f1c4e70b5cd6091ecd06daa16724c1
     body_sha256: 680b8e835df79bdfc99dac488270da6448aa4f77cb0e306266e435a9da5a0d5a
   - path: *a1be64db172
     symbol: SNCurve.from_test_data
@@ -19009,8 +19009,8 @@ families:
     signals: *a3c15e3ae40
     relation: independent
     module: *a411350be1e
-    file_sha256: eed441033a045c7fe8789961f16d56d49a4062c88f5ef37fc2caaef84c3d15e4
-    body_sha256: d6855961d141432019e1e5a3677dc2c3a2cef2b704aadfa0ca4b04c1a98b2e62
+    file_sha256: da6c5a0475c0aa9273d2eb3d6f369adbe2f1c4e70b5cd6091ecd06daa16724c1
+    body_sha256: ca8330d02ad064831c4262a019eabfe245a1d2d33b982e40117cd3b6a1c06f4c
   - path: &a1e019db729 src/digitalmodel/signal_processing/signal_analysis/fatigue/damage.py
     symbol: &af59c010717 FatigueDamageCalculator.calculate_damage
     line: 40
@@ -19019,7 +19019,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
     delegates_to:
     - {path: *a1e019db729, symbol: &a51b5e097fe FatigueDamageCalculator._apply_mean_stress_correction}
     - {path: *a1e019db729, symbol: &a2d7d1a9f14 FatigueDamageCalculator._estimate_cycles_to_failure}
@@ -19035,7 +19035,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
     delegates_to: &a9c50a76c9b
     - {path: *a1e019db729, symbol: &a416786e91a FatigueDamageCalculator._calculate_allowable_cycles}
     body_sha256: 5b2bc6e5888a6a1665293dbadf9e0e7c800dfbedc3b8072804a3b927d777aaf8
@@ -19047,59 +19047,59 @@ families:
     signals: *a799f0be845
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
     delegates_to: *a9c50a76c9b
-    body_sha256: 2e459d443ae2d6e393a5e893d128c35ba4ad8342a93cf747db7de571d2f49372
+    body_sha256: c20c3de3a71aec577ee9dd2317031c2cb2cccb943daffc9a862c0a0c33931ff5
   - path: *a1e019db729
     symbol: *aee3432add0
-    line: 193
+    line: 185
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
     delegates_to: *a9c50a76c9b
-    body_sha256: 658e92cf2700a27982f6e58f6169994e6ba0808991f32b6010ef43b3e2728e29
+    body_sha256: 181be9876419c9acdcbf15ae74e1a519ebf3d07fe7fa4472a4191599fc6aebef
   - path: *a1e019db729
     symbol: *a416786e91a
-    line: 234
+    line: 226
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
-    body_sha256: 3751ac937f0eff0e9e8de58dd41a3025cec66f8798d121ceb18a583588a24d39
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
+    body_sha256: 69adb089e7463d84b685d9c9797683b35a77912100154111ee14d413b544c858
   - path: *a1e019db729
     symbol: *a51b5e097fe
-    line: 296
+    line: 278
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
-    body_sha256: b93f498f9fe88f67b422538785bc7275f8cfbef0dfe0a6f76bac4471abceef2d
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
+    body_sha256: 6181b2166b172c917ce0874999d7fc9759a4549d3e9f898d0fb03d7bdc0a31f1
   - path: *a1e019db729
     symbol: *a2d7d1a9f14
-    line: 355
+    line: 313
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
     body_sha256: 627ccde02b2c256f4a4454e57cb6170d4a5844421392fcc2dbfe2c2419346365
   - path: *a1e019db729
     symbol: FatigueDamageCalculator.calculate_equivalent_stress
-    line: 392
+    line: 350
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: *a411350be1e
-    file_sha256: e1fe369b14cc8d9bbbe1ae5685a4c840d81e0e022773d5b4eee29f136814d3ee
+    file_sha256: 0a91b4961a9eeb4e6e7a4b31c6cee553cc2c76a59897785d16d9315d797f6c02
     body_sha256: dd6e6bf761a21554f731362261a9d5a5e271f868bc8b73a2d8913b3db2c56c80
   - path: &aa4fe7dc363 src/digitalmodel/signal_processing/signal_analysis/orcaflex/__main__.py
     symbol: create_parser
@@ -19109,71 +19109,71 @@ families:
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: 0ff453439e2df341c2b80e99b76edca42af7840cd5c183fe895a5c1682589f73
-    body_sha256: 508bd78065c2502e1ebcda831d01541946364ab862f4f7e89018181dc302cd42
+    file_sha256: f8d7ce406d58c56e4634a2aea05cbace01dfa40831aaeb3982e620ee5b754a77
+    body_sha256: ca4b10885439c3b3df790ed3b982e3b69448cbfcf4683e0347fe5ed5637a14b1
   - path: *aa4fe7dc363
     symbol: build_config_from_args
-    line: 251
+    line: 250
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: 0ff453439e2df341c2b80e99b76edca42af7840cd5c183fe895a5c1682589f73
+    file_sha256: f8d7ce406d58c56e4634a2aea05cbace01dfa40831aaeb3982e620ee5b754a77
     body_sha256: 9e643a9e8ac012e4556145821506dc4baa5132c590d3474b69bd943ba6aee29d
   - path: *aa4fe7dc363
     symbol: main
-    line: 327
+    line: 326
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: 0ff453439e2df341c2b80e99b76edca42af7840cd5c183fe895a5c1682589f73
+    file_sha256: f8d7ce406d58c56e4634a2aea05cbace01dfa40831aaeb3982e620ee5b754a77
     delegates_to:
     - {path: *aa4fe7dc363, symbol: build_config_from_args}
     - {path: *aa4fe7dc363, symbol: create_parser}
-    body_sha256: cf1fb998631704220d58a962bc77252eeeaa47a62213fc5dec8afcd1b3093e81
+    body_sha256: d7069c39d199a4c835e75717e174d5617526a74774f5fc19e27c88ab6dfb18a0
   - path: &aa1f4e1b005 src/digitalmodel/signal_processing/signal_analysis/orcaflex/analyzer.py
     symbol: TimeSeriesAnalyzer._analyze_column
-    line: 147
+    line: 152
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: e4e1ad3d8db5513da000257b861a4bf8dc8dd942bc9b0d4a6efb32953b380a15
-    body_sha256: 83ec307408e296f8effd76c7df6e79c14a527994e4a84a2bb117ac00b2ce1e97
+    file_sha256: c94e37672a800fd60e30a7594942f3a827478d2619c88b2952579c0cd469e427
+    body_sha256: 9ce30e3c39e2bf626d59094265649bff77f501caedc9ff146c239e1586351a3d
   - path: *aa1f4e1b005
     symbol: TimeSeriesAnalyzer._generate_outputs
-    line: 327
+    line: 337
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: e4e1ad3d8db5513da000257b861a4bf8dc8dd942bc9b0d4a6efb32953b380a15
-    body_sha256: 4493c983068c1ba31bd5df5646fb6e25aa4920065080fd7af355ca161425b6c7
+    file_sha256: c94e37672a800fd60e30a7594942f3a827478d2619c88b2952579c0cd469e427
+    body_sha256: bbf68ddc96f59cbdc2d4960d24abcf72db8c9e334593f831614cc094e78cc77c
   - path: *aa1f4e1b005
     symbol: TimeSeriesAnalyzer._generate_summary
-    line: 438
+    line: 458
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: e4e1ad3d8db5513da000257b861a4bf8dc8dd942bc9b0d4a6efb32953b380a15
+    file_sha256: c94e37672a800fd60e30a7594942f3a827478d2619c88b2952579c0cd469e427
     body_sha256: 7305e2eda3fdb2fa2dccb266585dd3bae5bdefe70861319d70bd941a3b4b8957
   - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/error_handling.py
     symbol: SafeAnalyzer.safe_rainflow_analysis
-    line: 162
+    line: 172
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: 4ffbcaeffd2719d6fcc492a22cb4e730b82593c66b518171817a6dd3d34b79f1
-    body_sha256: baf9fc968aa9443684735970ccf6423ed39abf7e2f52ca3bade79b325c37e398
+    file_sha256: 461d30c225ef1c4d0baa01c46a5782dfe384fd201ff8d6fa943c4b08e272800b
+    body_sha256: 753648df46cb684da2d4054ccba2875ad6d2e66c1bc6fdb00918fa88164bfb22
   - path: src/digitalmodel/signal_processing/time_series/time_series_analysis.py
     symbol: TimeSeriesAnalysis.router
     line: 20
@@ -19186,14 +19186,14 @@ families:
     body_sha256: 54d415815ef3130ea9db40e35eb1881661a5aaa8483068431131bcf900a4c431
   - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
     symbol: TimeSeriesComponents.count_cycles
-    line: 647
+    line: 736
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a165089ad16
-    file_sha256: 0d9be2896f2dbec773b8184b985f0fd7a8837a75c103f8e50e65fc3b8b21dfb1
-    body_sha256: 9a7913ee0be602dd4f66c431c0a60f0310b65e0c16ffa9cd87c20ee21f8d8381
+    file_sha256: 767dc9170e4f350bc8cbb626e61a7118cc23c1c00f0383eda679a7732389c021
+    body_sha256: 8c93616bd6ed0bc3a49780be20d22a4f60d5f3556669f0676fa2df3f7396e5ed
   - path: &a03ffe46fdb src/digitalmodel/solvers/orcaflex/opp_time_series.py
     symbol: &af719d65c6b OPPTimeSeries.get_histogram_object_from_orcaflex_run
     line: 275
@@ -25295,17 +25295,17 @@ families:
     body_sha256: e9914a1f120ecf0b8dbc9cd295267029cba7cad96fbf5f5d245901737a46dcd9
   - path: *a5b46d1b961
     symbol: engine
-    line: 139
+    line: 149
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: caller
     module: engine.py
-    file_sha256: e38b794b7a55ac7f1bca153eb243a5e971e7dba54adc050687649daf0f12333d
+    file_sha256: c8a0029b14c0c8744ce606d5affb3e7f4054ea5a7c8860d00bcd0d7b0b012ab9
     delegates_to:
     - {path: &aefd1682ab6 src/digitalmodel/workflows/openfoam_run_batch.py, symbol: router}
     - {path: &a18c502f2b0 src/digitalmodel/workflows/orcaflex_run_batch.py, symbol: router}
-    body_sha256: 037671be42ab94f75e09693c49be1fa51b11725e324287fd5f8a94648a131a2e
+    body_sha256: 99a823ee6f3745f9907c152f3f37bebbe42c372836c634accd87c2864d6b1796
   - path: *a087be5c42d
     symbol: &a9e9e934893 AqwaReader.get_result_group
     line: 134
@@ -40856,7 +40856,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
   symbol: GenericTimeSeriesReader._read_csv
-  line: 271
+  line: 272
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -46603,7 +46603,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/config.py
   symbol: ConfigurationManager.validate_config
-  line: 261
+  line: 262
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -46617,21 +46617,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/error_handling.py
   symbol: SafeAnalyzer.validate_signal
-  line: 346
+  line: 343
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
   symbol: GenericTimeSeriesReader.validate_mapping
-  line: 347
+  line: 348
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
   symbol: GenericTimeSeriesReader.validate_data
-  line: 384
+  line: 385
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50019,7 +50019,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
   symbol: TimeSeriesComponents.filter_spectrum
-  line: 266
+  line: 353
   families:
   - wave-spectra
   disposition: needs_review
@@ -50733,21 +50733,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a1e019db729
   symbol: *a416786e91a
-  line: 234
+  line: 226
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a1e019db729
   symbol: *a2d7d1a9f14
-  line: 355
+  line: 313
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
   symbol: TimeSeriesComponents.count_cycles
-  line: 647
+  line: 736
   families:
   - *a39dabc73ba
   disposition: needs_review

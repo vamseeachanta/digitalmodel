@@ -44,9 +44,9 @@ fitness-for-service edition. The 2016 citations belong to legacy helpers.
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
 | API RP 1111 | 2015 | `structural/analysis/wall_thickness_codes/api_rp_1111.py` | `test_wall_thickness_codes` |
-| API RP 2RD | 2013 | `.../wall_thickness_codes/api_rp_2rd.py` | `test_wall_thickness_codes` |
+| API RP 2RD | 1998 | `.../wall_thickness_codes/api_rp_2rd.py` | `test_wall_thickness_codes` |
 | API STD 2RD | 2013 | `.../wall_thickness_codes/api_std_2rd.py` | `test_wall_thickness_codes` |
-| DNV-ST-F201 | 2021 | `.../wall_thickness_codes/dnv_st_f201.py` | `test_wall_thickness_codes` |
+| DNV-ST-F201 | January 2020, amended October 2021 | `.../wall_thickness_codes/dnv_st_f201.py` | `test_wall_thickness_codes` |
 | DNV-OS-F101 | 2013 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver`, `test_low_class_system_pressure_test` |
 | PD 8010-2 | 2015 | `.../wall_thickness_codes/pd_8010_2.py` | `test_wall_thickness_codes` |
 | ISO 13623 | 2017 | `.../wall_thickness_codes/iso_13623.py` | `test_wall_thickness_codes` |
@@ -55,12 +55,11 @@ fitness-for-service edition. The 2016 citations belong to legacy helpers.
 
 ### Riser label evidence and unresolved editions
 
-The publisher catalogue opened on 2026-10-12 carries the STD entry,
-not the RP entry. Its exact metadata wording is "Std 2RD",
-"Dynamic Risers for Floating Production Systems" and
-"2nd Edition | September 2013| Reaffirmed: September 2020".
-[Publisher catalogue](https://www.api.org/-/media/files/publications/2024-catalog/2024-publication-catalog.pdf).
-This establishes publication metadata only, not implemented equations.
+The [BSEE presentation](https://www.bsee.gov/sites/bsee.gov/files/bsee-interim-document/reports/7-paul-stanton-api-standard-2rdc.pdf)
+distinguishes the 1998 recommended practice from Std 2RD, published in 2013.
+The [DNV catalogue](https://www.dnv.com/energy/standards-guidelines/dnv-st-f201-riser-systems/)
+lists January 2020 as the edition and October 2021 as the amendment.
+The following retrieval log describes the earlier review.
 
 | Document | Field | Value retained from main | Publisher response and retrieval time (UTC) | Disposition |
 |---|---|---|---|---|
@@ -71,38 +70,29 @@ This establishes publication metadata only, not implemented equations.
 
 Table: Publisher retrieval evidence; successful HTTP responses without the required entry do not verify a label.
 
-Multi-source check, 23 Dec 2026 (public sources; the labels above are
-unchanged): the 2RD Recommended Practice exists only as the 1st edition,
-June 1998, reaffirmed May 2006, so its 2013 label disagrees (#2166); the 2RD
-Standard 2nd edition, September 2013, reaffirmed September 2020, is
-confirmed, and a 3rd edition followed in October 2025; the F201 label is
-edition 2020-01, amended 2021-10, with no separate 2021 edition (#2166); the
-C203 2016 VIV reference stays assumed. The designations are written short
-here so that the riser citation audit inventory is unchanged. Sources per row:
-`docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml`.
+The [December source check](../standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml)
+also records these dates. The C203 VIV reference remains an assumption.
 
 The separate strategies identify legacy WSD in
 `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:24`
 and STD LRFD in `src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py:24`.
 `tests/test_wall_thickness_api_rp_2rd.py:59` checks the legacy allowable factor,
-but does not establish an edition. The RP edition field retains main's value;
-that value is not verified against a publisher source or the implementation.
-Edition uncertainty is recorded here, outside caller-visible labels.
-Its lookup key remains unchanged.
+but does not establish edition-specific conformance. The register records
+publication dates. The strategy lookup keys remain unchanged.
 
 | Location | Stated label / edition | Disposition |
 |---|---|---|
-| `src/digitalmodel/codes.py` / RP row above | RP 2RD; 2013 | Restored unchanged from main; title and edition not verified; STD row unchanged |
+| `src/digitalmodel/codes.py` / RP row above | RP 2RD (1998) | Legacy practice. The separate standard retains 2013. |
 | `src/digitalmodel/parametric/refresh.py:34` | API-RP-2RD; 2013 | Left: fingerprint input and identifier; generator is `src/digitalmodel/parametric/refresh.py` |
-| `docs/api/structural/wall-thickness-explorer.json:59` | API RP 2RD (2013) | Unchanged from main; generator is `scripts/capabilities/build_wall_thickness_explorer.py` |
-| `docs/api/structural/wall-thickness-explorer.html:76` | API RP 2RD (2013) | Unchanged from main; same generator and embedded dataset |
+| `docs/api/structural/wall-thickness-explorer.json:59` | API RP 2RD (1998) | Rebuilt with `scripts/capabilities/build_wall_thickness_explorer.py` |
+| `docs/api/structural/wall-thickness-explorer.html:76` | API RP 2RD (1998) | Rebuilt with the same generator |
 | `tests/fixtures/test_vectors/structural/wall_thickness.yaml:197` | API RP 2RD:2013 | Left: extracted fixture; generator not identified in the worktree |
-| `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f201.py:24` | ST-F201; 2021 | Retained; implemented edition not established |
-| `src/digitalmodel/codes.py` / ST-F201 row above | ST-F201; 2021 | Retained; same unresolved strategy |
-| `src/digitalmodel/structural/analysis/wall_thickness_codes/manifest.yaml:33` | ST-F201; 2021 | Retained; same unresolved strategy |
+| `src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f201.py:28` | ST-F201 (2020) | Amended October 2021. Factor provenance remains open. |
+| `src/digitalmodel/codes.py` / ST-F201 row above | ST-F201 (2020) | Amended October 2021 |
+| `src/digitalmodel/structural/analysis/wall_thickness_codes/manifest.yaml:33` | ST-F201 (2020) | Amended October 2021. Factor provenance remains open. |
 | `src/digitalmodel/structural/fatigue/worked_examples.py:320` | DNVGL-ST-F201; 2018 | Retained; fatigue-factor edition not established |
 | `tests/fixtures/test_vectors/fatigue/worked_examples.yaml:159` | DNVGL-ST-F201; 2018 | Retained; extracted worked-example citation |
-| `docs/api/structural/wall-thickness-explorer.json:57` and HTML dataset | ST-F201; 2021 | Unchanged from main; same explorer generator |
+| `docs/api/structural/wall-thickness-explorer.json:57` and HTML dataset | ST-F201 (2020) | Amended October 2021, rebuilt with the explorer generator |
 
 Table: Riser label inventory and disposition; locators refer to the named files.
 
@@ -114,9 +104,7 @@ safety-class factors in `dnv_st_f201.py:28-65` and their hand-calculation test
 in `tests/test_wall_thickness_codes/test_dnv_st_f201.py:59` need an
 edition-specific comparison. The fatigue factor and safety-class applicability
 cited at clause 5.4.4 in `worked_examples.py:282-320` also need comparison.
-The direct DNV catalogue request returned HTTP 403; published edition and
-amendment months are not established by this assessment. No ST-F201 label is
-upgraded to an edition/amendment pair, and no engineering value is changed.
+The ST-F201 publication date alone cannot establish the source of each factor.
 
 The atlas implementation itself cites STD 2RD, second edition 2013, in
 `src/digitalmodel/orcaflex/code_check_engine.py:13`; its historical RP class
@@ -130,11 +118,16 @@ that earlier correction is already delivered by
 
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
-| API 5L / ISO 3183 | 2018 | `materials/grades.py`, `materials/line_pipe.py` | `test_grade_matrix`, `test_line_pipe` |
+| API 5L (2018) / ISO 3183 (2019) | 46th API edition and corresponding ISO edition | `materials/grades.py`, `materials/line_pipe.py` | `test_grade_matrix`, `test_line_pipe` |
 | API 5CT | 2018 | `well/tubulars/casing.py` | `test_casing` |
 | API 5C3 / API TR 5C3 | 2018 | `asset_integrity/custom/PipeCapacity.py` | `test_casing` |
 | API Bulletin 5C3 | 6th edition (1994) | `well/tubulars/casing.py`, `well/tubulars/api_5c3_collapse.py` | `test_casing`, `test_api_5c3_collapse` |
-| API 11B | 2018 | `well/tubulars/sucker_rod.py` | `test_sucker_rod` |
+| API 11B | not established | `well/tubulars/sucker_rod.py` | `test_sucker_rod` |
+
+The [ISO publication history](https://www.iso.org/standard/76676.html)
+dates the line pipe document to 2019. The [2023 API catalogue](https://www.api.org/-/media/files/publications/2023_catalog/2023_api_publications_catalog.pdf)
+and [2024 API catalogue](https://www.api.org/-/media/files/publications/2024-catalog/2024-publication-catalog.pdf)
+list sucker rod editions in 2010 and 2023. The edition used for the rod data is not established.
 
 The collapse and burst formula factors in `casing.py` and `api_5c3_collapse.py`
 are labelled with Bulletin 5C3, 6th edition (1 October 1994). That label stays
