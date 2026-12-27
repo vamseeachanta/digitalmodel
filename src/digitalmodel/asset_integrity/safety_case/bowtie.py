@@ -321,6 +321,8 @@ class BarrierCredit:
     conflicts_with: str | None
     reason: str
     credited_pfd_by_threat: tuple[tuple[str, float | None], ...] = ()
+    #: Every credited barrier that holds one of ``shared_elements``.
+    conflicting_barrier_ids: tuple[str, ...] = ()
 
     @property
     def credited(self) -> bool:
@@ -498,7 +500,10 @@ def _credit_path(
     for effective, _, barrier, capped in sorted(candidates, key=lambda c: c[:2]):
         shared = tuple(e for e in barrier.elements if e in used)
         if shared:
-            other = used[shared[0]]
+            # Attribute each shared element to the barrier that holds it.
+            holders: dict[str, list[str]] = {}
+            for element in shared:
+                holders.setdefault(used[element], []).append(element)
             out[barrier.barrier_id] = BarrierCredit(
                 barrier.barrier_id,
                 barrier.name,
@@ -508,8 +513,13 @@ def _credit_path(
                 None,
                 capped,
                 shared,
-                other,
-                f"not credited: shares {', '.join(shared)} with credited {other}",
+                ", ".join(holders),
+                "not credited: shares "
+                + " and ".join(
+                    f"{', '.join(elements)} with credited {holder}"
+                    for holder, elements in holders.items()
+                ),
+                conflicting_barrier_ids=tuple(holders),
             )
             continue
         for element in barrier.elements:
@@ -544,7 +554,7 @@ def _merge_mitigation_credit(
     varies = any(c.credited_pfd != first.credited_pfd for _, c in records)
     shared = tuple(dict.fromkeys(e for _, c in records for e in c.shared_elements))
     others = tuple(
-        dict.fromkeys(c.conflicts_with for _, c in records if c.conflicts_with)
+        dict.fromkeys(b for _, c in records for b in c.conflicting_barrier_ids)
     )
     return replace(
         first,
@@ -555,6 +565,7 @@ def _merge_mitigation_credit(
         capped=any(c.capped for _, c in records),
         shared_elements=shared,
         conflicts_with=", ".join(others) or None,
+        conflicting_barrier_ids=others,
         reason="; ".join(f"{tid}: {c.reason}" for tid, c in records),
     )
 

@@ -34,7 +34,8 @@ CHANGES = [{
         "Bow-tie mitigation now checks for elements shared with initiating "
         "causes and credited preventive barriers on each threat. The SIF "
         "check uses the sum of the mitigated rates. The two-threat example "
-        "has no such overlap and its consequence frequency is unchanged."
+        "has no such overlap and its consequence frequency is unchanged. "
+        "A refused credit names the barrier holding each shared element."
     ),
 }]
 SOURCES = [

@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Bow-tie mitigation now checks for elements shared with initiating causes and credited preventive barriers on each threat. The SIF check uses the sum of the mitigated rates. The two-threat example has no such overlap and its consequence frequency is unchanged.",
+    "change": "Bow-tie mitigation now checks for elements shared with initiating causes and credited preventive barriers on each threat. The SIF check uses the sum of the mitigated rates. The two-threat example has no such overlap and its consequence frequency is unchanged. A refused credit names the barrier holding each shared element.",
     "date": "2026-12-27",
     "revision": "C"
   }

@@ -346,6 +346,36 @@ def test_shared_sdv_uncredited_on_every_threat_gives_one_record():
     )
 
 
+@pytest.mark.parametrize("order", [("SDV-1", "SDV-2"), ("SDV-2", "SDV-1")])
+def test_mitigation_conflicts_name_the_barrier_holding_each_valve(order):
+    """M1 needs SDV-1 and SDV-2. On T1 they are held by P1 and P3, on T2
+    by P2 and P4. Each valve is attributed to its own holder.
+
+    f_T1 = 0.1 x 0.01 x 0.01 = 1e-5/yr; f_T2 = 0.2 x 0.01 x 0.01 = 2e-5/yr;
+    f_top = 3e-5/yr; M1 not credited, so f_C1 = 3e-5 x 0.1 = 3.0e-6/yr.
+    """
+    data = shared_sdv_data()
+    p1, p2, mitigation = data["barriers"]
+    data["barriers"] += [
+        dict(p1, barrier_id="P3", elements=["SDV-2"]),
+        dict(p2, barrier_id="P4", elements=["SDV-2"]),
+    ]
+    mitigation["elements"] = list(order)
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert result.top_event_frequency_per_year == pytest.approx(3.0e-5)
+    assert result.consequences[0].frequency_per_year == pytest.approx(3.0e-6)
+    m1 = credit(result, "M1")
+    assert not m1.credited
+    assert set(m1.conflicting_barrier_ids) == {"P1", "P2", "P3", "P4"}
+    assert set(m1.conflicts_with.split(", ")) == {"P1", "P2", "P3", "P4"}
+    t1, t2 = m1.reason.split("; ")
+    for text, holders in ((t1, {"SDV-1": "P1", "SDV-2": "P3"}),
+                          (t2, {"SDV-1": "P2", "SDV-2": "P4"})):
+        for valve, holder in holders.items():
+            assert f"{valve} with credited {holder}" in text
+        assert text.count("with credited") == 2
+
+
 def test_uncredited_bpcs_mitigation_for_different_reasons_is_merged():
     """M1 (BPCS, claimed PFD 0.01 below the cap) fails on T1 as part of the
     cause and on T2 because P2 holds SDV-1: no credit either way, one record.
