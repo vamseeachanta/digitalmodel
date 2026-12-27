@@ -1,9 +1,11 @@
 """Opt-in pipe estimates for the four Ogbeifun et al. (2021) SLWRs.
 
-Section 3.1 and Table 4 give the nominal size, grade, wall and densities.
-Interpreting the size as NPS and X70 as API 5L L485 is assumed. The public
-materials catalogues supply OD and SMYS. See data/slwr_design_bases/README.md
-for the independent buoyancy check and the unresolved Table 11 tension unit.
+Section 3.1 and Table 4 give the "12-inch" size, grade, wall and densities.
+Reading the size as an outside diameter of 12.000 in and X70 as API 5L L485
+is assumed. Table 11 Vol_b with equation (16) supports the 12.000 in reading
+and rules out NPS 12 (OD 12.750 in). The public grade matrix supplies SMYS.
+See data/slwr_design_bases/README.md for the independent buoyancy checks and
+the unresolved Table 11 tension unit.
 """
 
 from __future__ import annotations
@@ -21,12 +23,20 @@ from digitalmodel.common import validate
 from digitalmodel.materials.line_pipe import line_pipe
 
 _WATER_KG_M3 = 1025.0  # assumed seawater
-# Table 10 optimum family. Table 11 reports smeared thickness to 0.01 m.
+_OD_IN = 12.0  # assumed: the printed "12-inch" read as the outside diameter
+# Table 10 optimum family: AMR. Table 11: t_b (to 0.01 m), s_b (m), Vol_b (m3).
 _FAMILY = {
-    f"ogbeifun-2021-fpso-1500m-{number}{suffix}": (amr, thickness)
-    for number, amr, thickness in ((92, -1.5, 0.34), (107, -1.75, 0.36))
-    for suffix in ("a", "b")
+    f"ogbeifun-2021-fpso-1500m-{key}": values
+    for key, values in (
+        ("92a", (-1.5, 0.34, 665.87, 452.76)),
+        ("92b", (-1.5, 0.34, 627.47, 426.66)),
+        ("107a", (-1.75, 0.36, 640.42, 479.01)),
+        ("107b", (-1.75, 0.36, 607.04, 454.04)),
+    )
 }
+# Vol_b / s_b is printed to about 3e-5 relative. At OD 12.000 in the assumed
+# densities leave -0.08 %; NPS 12 (12.750 in) gives +5.48 % on every row.
+_AREA_TOLERANCE = 0.005
 # Section 3.1 and Table 4, checked here so an older or edited schema cannot
 # admit another grade, size, wall or density.
 _TABLE_4 = {
@@ -71,12 +81,13 @@ def ogbeifun_pipe_estimates(directory: str | Path) -> dict[str, dict[str, Any]]:
     """Return assumed SI properties keyed by design-basis ID, outside the cited rows.
 
     Accepted input: a catalogue directory whose four Ogbeifun rows hold the
-    Table 4 values (NPS 12, X70, wall 0.0275 m, contents 600 and buoyancy
-    500 kg/m3, OD, ID and SMYS null) and the Table 10 and 11 ratio and
-    thickness. These are checked here, whatever schema the directory holds;
-    a missing, non-finite, boolean or differing value raises
-    CatalogueValidationError. Reproduce the published smeared thickness to
-    within half a printed step for every configuration.
+    Table 4 values (12 in, X70, wall 0.0275 m, contents 600 and buoyancy
+    500 kg/m3, OD, ID and SMYS null) and the Table 10 and 11 ratio,
+    thickness and buoyant length. These are checked here, whatever schema
+    the directory holds; a missing, non-finite, boolean or differing value
+    raises CatalogueValidationError. The assumed pipe must reproduce the
+    published smeared thickness to within half a printed step (0.005 m) and
+    the annulus area Vol_b / s_b of Table 11 to within 0.5 %.
     Gross area times SMYS is a dimensional check only. No design resistance
     or top tension is established.
     """
@@ -92,13 +103,16 @@ def ogbeifun_pipe_estimates(directory: str | Path) -> dict[str, dict[str, Any]]:
         _check_table_4(row, key)
         amr = _number(row, key, ("lazy_wave", "apparent_mass_ratio"))
         printed = _number(row, key, ("lazy_wave", "smeared_buoyancy_thickness_m"))
-        expected_amr, expected_thickness = _FAMILY[key]
+        length = _number(row, key, ("lazy_wave", "buoyant_section_length_m"))
+        expected_amr, expected_thickness, expected_length, volume = _FAMILY[key]
         if amr != expected_amr:
             raise CatalogueValidationError(f"{key}: apparent_mass_ratio disagrees with Table 10")
+        if length != expected_length:
+            raise CatalogueValidationError(f"{key}: buoyant_section_length_m disagrees with Table 11")
 
         pipe = row["pipe"]
         section = line_pipe(
-            pipe["grade_printed"], nps=pipe["nominal_size_in"],
+            pipe["grade_printed"], od_in=_OD_IN,
             wt_in=pipe["wall_thickness_m"] / INCH_M,
         )
         od = section.od_in * INCH_M
@@ -122,11 +136,17 @@ def ogbeifun_pipe_estimates(directory: str | Path) -> dict[str, dict[str, Any]]:
             raise CatalogueValidationError(
                 f"{key}: assumed pipe does not reproduce the Table 11 thickness"
             )
+        # Equation (16): Vol_b = pi t_b s_b (OD + t_b), so Vol_b / s_b is the annulus area.
+        published_area = volume / expected_length
+        if abs(buoy_area / published_area - 1) >= _AREA_TOLERANCE:
+            raise CatalogueValidationError(
+                f"{key}: assumed pipe does not reproduce the Table 11 Vol_b / s_b"
+            )
 
         estimates[key] = {
             "status": "assumed",
             "citation_id": row["citation_id"],
-            "od_basis": "ASME B36.10M-2004 Table 1, NPS 12 (assumed)",
+            "od_basis": "12.000 in, the printed 12-inch read as OD (assumed; Table 11 Vol_b)",
             "smys_basis": section.grade.source,
             "od_m": od,
             "id_m": bore,
@@ -134,6 +154,8 @@ def ogbeifun_pipe_estimates(directory: str | Path) -> dict[str, dict[str, Any]]:
             "steel_density_kg_m3": section.grade.rho_kg_m3,
             "seawater_density_kg_m3": _WATER_KG_M3,
             "bare_submerged_mass_kg_m": bare,
+            "buoyancy_area_m2": buoy_area,
+            "published_buoyancy_area_m2": published_area,
             "smeared_buoyancy_thickness_m": thickness,
             "published_thickness_m": printed,
             "gross_yield_force_mn": area * section.grade.smys_mpa,

@@ -1,1 +1,1 @@
-- Add assumed NPS 12 and X70 pipe properties for four Ogbeifun SLWR configurations, check both published buoyancy thicknesses and leave the disputed tension unit unresolved (#7290).
+- Add assumed 12.000 in OD and X70 pipe properties for four Ogbeifun SLWR configurations, check the published buoyancy thicknesses and Table 11 buoyancy volumes (which rule out NPS 12) and leave the disputed tension unit unresolved (#7290).
