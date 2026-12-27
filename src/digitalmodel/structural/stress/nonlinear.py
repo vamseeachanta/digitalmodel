@@ -13,6 +13,8 @@ from abc import ABC, abstractmethod
 from enum import Enum
 import logging
 
+from digitalmodel.common.validate import finite, finite_values, non_negative, positive
+
 # Optional scipy dependencies
 try:
     from scipy.optimize import fsolve, newton, minimize_scalar
@@ -71,6 +73,8 @@ class NonlinearSolution:
     stress_history: List[np.ndarray] = field(default_factory=list)
     strain_history: List[np.ndarray] = field(default_factory=list)
     plastic_strain_history: List[np.ndarray] = field(default_factory=list)
+    # Work-conjugate equivalent plastic strain after each step; filled by the solver.
+    equivalent_plastic_strain_history: List[float] = field(default_factory=list)
     convergence_history: List[float] = field(default_factory=list)
     final_stress: Optional[np.ndarray] = None
     final_strain: Optional[np.ndarray] = None
@@ -114,11 +118,13 @@ class VonMisesYield(YieldCriterion):
         Returns:
             Yield function value
         """
-        if len(stress) != 6:
+        stress = finite_values("stress", stress)
+        if stress.shape != (6,):
             raise ValueError("Stress must be 6-component vector in Voigt notation")
+        hardening_stress = finite("hardening_stress", hardening_stress)
 
         # Von Mises stress calculation
-        s11, s22, s33, s12, s23, s13 = np.asarray(stress, dtype=float)
+        s11, s22, s33, s12, s23, s13 = stress
 
         von_mises = math.sqrt(0.5 * ((s11 - s22)**2 + (s22 - s33)**2 + (s33 - s11)**2 +
                                    6 * (s12**2 + s23**2 + s13**2)))
@@ -137,10 +143,11 @@ class VonMisesYield(YieldCriterion):
         Returns:
             Derivative vector
         """
-        if len(stress) != 6:
+        stress = finite_values("stress", stress)
+        if stress.shape != (6,):
             raise ValueError("Stress must be 6-component vector in Voigt notation")
 
-        s11, s22, s33, s12, s23, s13 = np.asarray(stress, dtype=float)
+        s11, s22, s33, s12, s23, s13 = stress
 
         # Calculate Von Mises stress
         von_mises = math.sqrt(0.5 * ((s11 - s22)**2 + (s22 - s33)**2 + (s33 - s11)**2 +
@@ -170,9 +177,13 @@ class TrescaYield(YieldCriterion):
         self.yield_stress = yield_stress
 
     def evaluate(self, stress: np.ndarray, hardening_stress: float = 0.0) -> float:
-        """Evaluate Tresca yield function"""
-        if len(stress) != 6:
-            raise ValueError("Stress must be 6-component vector in Voigt notation")
+        """Evaluate Tresca yield function.
+
+        ``stress`` is six finite real Voigt components (Pa); ``hardening_stress``
+        is a finite real scalar (Pa). NaN, infinity, booleans, complex, masked,
+        time and text entries are refused before the eigensolver.
+        """
+        hardening_stress = finite("hardening_stress", hardening_stress)
 
         # Convert to principal stresses
         principal_stresses = self._calculate_principal_stresses(stress)
@@ -200,7 +211,11 @@ class TrescaYield(YieldCriterion):
 
     @staticmethod
     def _tensor(stress):
-        x, y, z, xy, yz, zx = stress
+        """Symmetric tensor of six finite Voigt stress components."""
+        values = finite_values("stress", stress)
+        if values.shape != (6,):
+            raise ValueError("Stress must be 6-component vector in Voigt notation")
+        x, y, z, xy, yz, zx = values
         return np.array([[x, xy, zx], [xy, y, yz], [zx, yz, z]], dtype=float)
 
     def _calculate_principal_stresses(self, stress: np.ndarray) -> np.ndarray:
@@ -367,10 +382,21 @@ class NonlinearStressAnalyzer:
 
         Returns:
             NonlinearSolution object with results
+
+        Accepted inputs: ``total_strain`` is six finite real Voigt components
+        (engineering shear strains); ``num_increments`` is a positive Python or
+        NumPy integer. Booleans, NaN, timedelta and other values are refused.
         """
-        if (isinstance(num_increments, bool) or
-                not isinstance(num_increments, (int, np.integer)) or num_increments <= 0):
+        try:
+            positive("num_increments", num_increments)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("num_increments must be a positive integer") from exc
+        if not isinstance(num_increments, (int, np.integer)):
             raise ValueError("num_increments must be a positive integer")
+        num_increments = int(num_increments)
+        total_strain = finite_values("total_strain", total_strain)
+        if total_strain.shape != (6,):
+            raise ValueError("total_strain must be a 6-component Voigt vector")
         solution = NonlinearSolution()
 
         # Initialize state variables
@@ -439,6 +465,7 @@ class NonlinearStressAnalyzer:
                 np.asarray(total_strain, dtype=float) * ((step + 1) / num_increments)
             )
             solution.plastic_strain_history.append(current_plastic_strain.copy())
+            solution.equivalent_plastic_strain_history.append(float(equivalent_plastic_strain))
             solution.convergence_history.append(load_step.residual)
 
             if not load_step.converged:
@@ -542,14 +569,17 @@ class NonlinearStressAnalyzer:
         if constitutive_matrix is None:
             constitutive_matrix = self._select_constitutive_matrix(strain_increment)
 
+        if isinstance(self.yield_criterion, TrescaYield):
+            return self._return_mapping_tresca(
+                trial_stress, plastic_strain, equivalent_plastic_strain, constitutive_matrix
+            )
+
         # Initial guess for plastic multiplier
         delta_lambda = 0.0
-        # Tresca evaluates half the stress range against half the yield stress.
-        scale = 0.5 if isinstance(self.yield_criterion, TrescaYield) else 1.0
 
         for iteration in range(self.max_iterations):
             # Current hardening stress
-            current_p = equivalent_plastic_strain + scale * delta_lambda
+            current_p = equivalent_plastic_strain + delta_lambda
             hardening_stress = 0.0
             hardening_modulus = 0.0
             if self.hardening_model:
@@ -587,7 +617,7 @@ class NonlinearStressAnalyzer:
             # Newton-Raphson update
             # Calculate derivative of residual with respect to delta_lambda
             elastic_flow = np.dot(constitutive_matrix, flow_direction)
-            denominator = np.dot(flow_direction, elastic_flow) + scale**2 * hardening_modulus
+            denominator = np.dot(flow_direction, elastic_flow) + hardening_modulus
 
             if abs(denominator) < 1e-12:
                 logger.warning("Near-singular matrix in return mapping")
@@ -610,6 +640,118 @@ class NonlinearStressAnalyzer:
             'residual': abs(yield_residual)
         }
 
+    def _return_mapping_tresca(self, trial_stress: np.ndarray, plastic_strain: np.ndarray,
+                               equivalent_plastic_strain: float,
+                               constitutive_matrix: np.ndarray) -> Dict:
+        """Tresca return in principal stresses with face and corner returns.
+
+        Follows the multisurface return of de Souza Neto, Peric and Owen,
+        Computational Methods for Plasticity (2008), section 8.1: try the
+        main face (sigma1 - sigma3 = sigma_y); if the returned stresses leave
+        the sextant sigma1 >= sigma2 >= sigma3, return to the corner where
+        two faces are active. Each active face k adds
+        gamma_k (e_i e_i - e_j e_j) of plastic strain, which lowers sigma_i
+        and raises sigma_j by 2G gamma_k, and the work-conjugate equivalent
+        plastic strain grows by the sum of the gamma_k. Isotropic elasticity
+        is assumed: 2G is read as C11 - C12 of the constitutive matrix.
+        """
+        two_g = float(constitutive_matrix[0, 0] - constitutive_matrix[0, 1])
+        values, vectors = np.linalg.eigh(TrescaYield._tensor(trial_stress))
+        order = np.argsort(values)[::-1]
+        s1, s2, s3 = values[order]
+        vectors = vectors[:, order]
+        p0 = equivalent_plastic_strain
+
+        def yield_and_slope(dp):
+            stress, slope = self.yield_criterion.yield_stress, 0.0
+            if self.hardening_model:
+                stress += self.hardening_model.calculate_hardening_stress(p0 + dp)
+                slope = self.hardening_model.calculate_hardening_modulus(p0 + dp)
+            return stress, slope
+
+        def finish(principal, gammas, faces, iterations, residual):
+            delta_plastic = np.zeros(3)
+            for gamma, (i, j) in zip(gammas, faces):
+                delta_plastic[i] += gamma
+                delta_plastic[j] -= gamma
+            stress = vectors @ np.diag(principal) @ vectors.T
+            strain = vectors @ np.diag(delta_plastic) @ vectors.T
+            return {
+                'stress': np.array([stress[0, 0], stress[1, 1], stress[2, 2],
+                                    stress[0, 1], stress[1, 2], stress[0, 2]]),
+                'plastic_strain': plastic_strain + np.array(
+                    [strain[0, 0], strain[1, 1], strain[2, 2],
+                     2 * strain[0, 1], 2 * strain[1, 2], 2 * strain[0, 2]]),
+                'equivalent_plastic_strain': p0 + float(sum(gammas)),
+                'converged': True,
+                'iterations': iterations,
+                'residual': residual,
+            }
+
+        scale = max(abs(s1), abs(s3), self.yield_criterion.yield_stress, 1.0)
+        tolerance = max(self.tolerance, 1e-12 * scale)
+
+        # Main face: sigma1 - sigma3 = sigma_y.
+        gamma = 0.0
+        for iteration in range(self.max_iterations):
+            sigma_y, slope = yield_and_slope(gamma)
+            residual = s1 - s3 - 2 * two_g * gamma - sigma_y
+            if abs(residual) < tolerance:
+                break
+            gamma = max(0.0, gamma + residual / (2 * two_g + slope))
+        else:
+            return self._tresca_not_converged(trial_stress, plastic_strain, p0, residual)
+        principal = np.array([s1 - two_g * gamma, s2, s3 + two_g * gamma])
+        if principal[0] >= s2 - tolerance and s2 >= principal[2] - tolerance:
+            return finish(principal, [gamma], [(0, 2)], iteration + 1, abs(residual))
+
+        # Corner: sigma1 = sigma2 (right) when the main return pushed sigma1
+        # below sigma2, otherwise sigma2 = sigma3 (left).
+        if principal[0] < s2:
+            faces = [(0, 2), (1, 2)]
+            second = s2 - s3
+        else:
+            faces = [(0, 2), (0, 1)]
+            second = s1 - s2
+        gammas = np.zeros(2)
+        for iteration in range(self.max_iterations):
+            sigma_y, slope = yield_and_slope(gammas.sum())
+            residuals = np.array([
+                s1 - s3 - two_g * (2 * gammas[0] + gammas[1]) - sigma_y,
+                second - two_g * (gammas[0] + 2 * gammas[1]) - sigma_y,
+            ])
+            if np.max(np.abs(residuals)) < tolerance:
+                break
+            jacobian = np.array([[2 * two_g + slope, two_g + slope],
+                                 [two_g + slope, 2 * two_g + slope]])
+            gammas = gammas + np.linalg.solve(jacobian, residuals)
+        else:
+            return self._tresca_not_converged(
+                trial_stress, plastic_strain, p0, float(np.max(np.abs(residuals))))
+        if np.any(gammas < 0):
+            return self._tresca_not_converged(
+                trial_stress, plastic_strain, p0, float(np.max(np.abs(residuals))))
+        g_a, g_b = gammas
+        if faces[1] == (1, 2):
+            principal = np.array([s1 - two_g * g_a, s2 - two_g * g_b, s3 + two_g * (g_a + g_b)])
+        else:
+            principal = np.array([s1 - two_g * (g_a + g_b), s2 + two_g * g_b, s3 + two_g * g_a])
+        return finish(principal, list(gammas), faces, iteration + 1,
+                      float(np.max(np.abs(residuals))))
+
+    @staticmethod
+    def _tresca_not_converged(trial_stress, plastic_strain, equivalent_plastic_strain,
+                              residual):
+        logger.warning("Tresca return mapping failed to converge")
+        return {
+            'stress': trial_stress,
+            'plastic_strain': plastic_strain,
+            'equivalent_plastic_strain': equivalent_plastic_strain,
+            'converged': False,
+            'iterations': 0,
+            'residual': abs(residual),
+        }
+
     def calculate_plastic_work(self, solution: NonlinearSolution) -> float:
         """
         Calculate total plastic work from solution
@@ -619,12 +761,44 @@ class NonlinearStressAnalyzer:
 
         Returns:
             Total plastic work (J/m³)
-        """
-        plastic_work = 0.0
 
+        Accepted input: equal-length stress and plastic-strain histories of
+        six finite real Voigt components each, and an equivalent plastic
+        strain history that is either empty or of the same length with finite,
+        nonnegative, nondecreasing entries. Otherwise ValueError.
+
+        With the equivalent plastic strain history (every solver result), the
+        work is the integral of the current yield stress over the
+        work-conjugate equivalent plastic strain, exact for the hardening law
+        in use. A history supplied without it falls back to the stress-path
+        trapezoid, which is exact for linear hardening and perfect plasticity.
+        """
+        stresses = [finite_values("stress_history entry", s) for s in solution.stress_history]
+        plastics = [finite_values("plastic_strain_history entry", e)
+                    for e in solution.plastic_strain_history]
+        if len(stresses) != len(plastics):
+            raise ValueError(
+                f"stress_history has {len(stresses)} entries but plastic_strain_history "
+                f"has {len(plastics)}")
+        if any(v.shape != (6,) for v in stresses + plastics):
+            raise ValueError("stress and plastic strain entries must be 6-component Voigt vectors")
+        equivalent = solution.equivalent_plastic_strain_history
+        if len(equivalent):
+            if len(equivalent) != len(stresses):
+                raise ValueError(
+                    f"equivalent_plastic_strain_history has {len(equivalent)} entries but "
+                    f"stress_history has {len(stresses)}")
+            path = np.concatenate([[0.0], [non_negative("equivalent plastic strain", p)
+                                           for p in equivalent]])
+            if np.any(np.diff(path) < 0):
+                raise ValueError("equivalent_plastic_strain_history must not decrease")
+            return float(sum(self._yield_stress_integral(a, b)
+                             for a, b in zip(path[:-1], path[1:]) if b > a))
+
+        plastic_work = 0.0
         previous_plastic = np.zeros(6)
         previous_stress = np.zeros(6)
-        for stress, plastic in zip(solution.stress_history, solution.plastic_strain_history):
+        for stress, plastic in zip(stresses, plastics):
             increment = plastic - previous_plastic
             if np.any(increment):
                 if not np.any(previous_plastic):
@@ -637,6 +811,24 @@ class NonlinearStressAnalyzer:
 
         return plastic_work
 
+    def _yield_stress_integral(self, p0: float, p1: float) -> float:
+        """Integral of the current yield stress from p0 to p1 (J/m³)."""
+        work = self.yield_criterion.yield_stress * (p1 - p0)
+        model = self.hardening_model
+        if model is None:
+            return work
+        if type(model) is LinearHardening:
+            return work + model.hardening_modulus * (p1**2 - p0**2) / 2
+        if type(model) is IsotropicHardening:
+            n = model.hardening_exponent + 1
+            return work + model.hardening_modulus * (p1**n - p0**n) / n
+        # Other hardening laws: 64-point Gauss-Legendre quadrature.
+        nodes, weights = np.polynomial.legendre.leggauss(64)
+        half = (p1 - p0) / 2
+        return work + half * sum(
+            w * model.calculate_hardening_stress(p0 + half * (x + 1))
+            for x, w in zip(nodes, weights))
+
     def predict_failure(self, solution: NonlinearSolution,
                        failure_strain: float) -> Optional[int]:
         """
@@ -648,8 +840,15 @@ class NonlinearStressAnalyzer:
 
         Returns:
             Load step at which failure occurs (or None)
+
+        Accepted input: ``failure_strain`` is a finite positive real scalar;
+        each strain is six finite real Voigt components (engineering shears).
         """
+        failure_strain = positive("failure_strain", failure_strain)
         for i, strain in enumerate(solution.strain_history):
+            strain = finite_values("strain_history entry", strain)
+            if strain.shape != (6,):
+                raise ValueError("strain_history entries must be 6-component Voigt vectors")
             x, y, z, xy, yz, zx = strain
             tensor = [[x, xy/2, zx/2], [xy/2, y, yz/2], [zx/2, yz/2, z]]
             if np.linalg.eigvalsh(tensor)[-1] >= failure_strain:
@@ -673,11 +872,26 @@ def calculate_nonlinear_response(stress_history: List[np.ndarray],
 
     Returns:
         Dictionary with strain history and other results
+
+    Accepted inputs: ``elastic_modulus`` and ``yield_stress`` are finite
+    positive real scalars, ``hardening_modulus`` a finite nonnegative real
+    scalar, and each stress a 1-D vector of finite real components whose
+    first entry is the axial stress. Otherwise TypeError or ValueError.
     """
+    elastic_modulus = positive("elastic_modulus", elastic_modulus)
+    yield_stress = positive("yield_stress", yield_stress)
+    hardening_modulus = non_negative("hardening_modulus", hardening_modulus)
+    checked = []
+    for stress in stress_history:
+        values = finite_values("stress_history entry", stress)
+        if values.ndim != 1 or values.size == 0:
+            raise ValueError("stress_history entries must be non-empty 1-D vectors")
+        checked.append(values)
+
     # Uniaxial stress magnitudes on the monotonic loading curve.
     strain_history = []
     plastic_strains = []
-    for stress in stress_history:
+    for stress in checked:
         axial = abs(float(stress[0]))
         excess = max(0.0, axial - yield_stress)
         if excess and hardening_modulus <= 0:
@@ -688,7 +902,7 @@ def calculate_nonlinear_response(stress_history: List[np.ndarray],
 
     return {
         'strains': strain_history,
-        'stresses': [stress[0] for stress in stress_history],
+        'stresses': [float(stress[0]) for stress in checked],
         'plastic_strains': plastic_strains
     }
 
