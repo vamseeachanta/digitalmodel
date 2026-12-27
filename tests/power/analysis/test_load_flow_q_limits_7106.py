@@ -91,3 +91,39 @@ def test_one_sided_limit_applies_only_on_its_side():
 def test_bad_reactive_limits_are_refused(kwargs, match):
     with pytest.raises(ValueError, match=match):
         Bus(2, BusType.PV, **kwargs)
+
+
+def _three_bus(q_min_pu=None, q_max_pu=None):
+    """The radial slack - PV - PQ case of test_load_flow.py, with optional PV limits."""
+    return Network(
+        [Bus(1, BusType.SLACK, voltage_pu=1.0),
+         Bus(2, BusType.PV, voltage_pu=1.02, p_gen_pu=0.4,
+             q_min_pu=q_min_pu, q_max_pu=q_max_pu),
+         Bus(3, BusType.PQ, p_load_pu=0.6, q_load_pu=0.3)],
+        [Branch(1, 2, 0.02, 0.06), Branch(2, 3, 0.01, 0.04)],
+        100.0,
+    )
+
+
+def test_limits_that_do_not_bind_leave_the_solution_unchanged():
+    free = solve_power_flow(_three_bus(), tol=1e-12)
+    wide = solve_power_flow(_three_bus(q_min_pu=-10.0, q_max_pu=10.0), tol=1e-12)
+    assert free.converged and wide.converged
+    assert wide.iterations == free.iterations
+    assert wide.bus_results == free.bus_results
+    assert wide.branch_results == free.branch_results
+    assert wide.q_limited_buses == []
+
+
+def test_lossy_pv_bus_held_below_its_free_output_loses_voltage():
+    free_gen = solve_power_flow(_three_bus(), tol=1e-12).bus_results[1]
+    q_max = 0.5 * free_gen["q_gen_pu"]
+    assert q_max > 0.0
+    held = solve_power_flow(_three_bus(q_max_pu=q_max), tol=1e-12)
+    assert held.converged
+    gen = held.bus_results[1]
+    assert gen["q_gen_pu"] == pytest.approx(q_max, abs=1e-9)
+    assert gen["p_net_pu"] == pytest.approx(0.4, abs=1e-9)
+    assert gen["q_limit"] == "max"
+    assert gen["v_pu"] < 1.02
+    assert held.q_limited_buses == [2]

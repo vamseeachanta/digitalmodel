@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "8a34df6315c05ec3df15f6a9ff63be2fc41c8ebe9c56d63c0bab480c25a9849f",
     "changes.json": "6479a57c99938e3d63e3417ca5258bed926bf9c61d5c86365922d3eb840dbbad",
-    "index.html": "445d6c2b86de782005966a09b38a0e6f6375dd392d5610d6fa459b03f597022a",
+    "index.html": "a3e624b2c6e26bc76f134fe7d9bd21d20fdeaef9beb8c2a4d51e729afad016b7",
     "results.json": "06c40bcf76d9f6143b91f8981e31d9528f58e0e5fded4be0ae59181192546bca"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -18,7 +18,7 @@
     "src/digitalmodel/power/protection/fault_current.py": "507fe9d0a6298285773309f511d9d01cde6f27cd62f2f5e788f724f18e81dae3",
     "tests/power/analysis/test_load_flow.py": "48c81a946ad31c7673d0b861025122305d60ccbb68c208c8ea9da5915f0ac09b",
     "tests/power/analysis/test_load_flow_inputs_7106.py": "17bcf17fecea019b3182594b23d4610539687427f7ffeb62fef19444dadc21ea",
-    "tests/power/analysis/test_load_flow_q_limits_7106.py": "b67014d45c62d18dfd9bcfa69c4520cfd412356a0bff40c1d215b44d437c0ea3",
+    "tests/power/analysis/test_load_flow_q_limits_7106.py": "d043f8093e7bdf7a106f2ce2758025c0bddeff48b5dc86043b4dc4be40897d22",
     "tests/power/microgrid/test_bess_controller.py": "2ef7cf2276d624cc2708d25f955e16752d5f3cb91a6d6289f70e074e74583169",
     "tests/power/microgrid/test_bess_inputs_7106.py": "66db7778f5e9785419e9ec8cda70ddfb675d9144a159bb352de50463618bac6d",
     "tests/power/microgrid/test_droop_control.py": "9d3c23f83ee9fd299341322c55ee60066041b86deac9b3b2a19b95e78cd1040f",
