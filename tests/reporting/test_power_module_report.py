@@ -182,6 +182,7 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
     assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
     assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
     assert "<b>F10, open.</b>" not in text
 
 
