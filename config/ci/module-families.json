@@ -9068,6 +9068,7 @@
   "tests/tug/test_jackup_wet_tow.py": "marine-operations",
   "tests/tug/test_push_alongside_7718.py": "marine-operations",
   "tests/tug/test_push_alongside_default_density_7718.py": "marine-operations",
+  "tests/tug/test_push_alongside_tug_bound_9023.py": "marine-operations",
   "tests/tug/test_push_alongside_units_7718.py": "marine-operations",
   "tests/tug/test_required_bollard_pull.py": "marine-operations",
   "tests/tug/test_required_bollard_pull_overflow_6400.py": "marine-operations",
