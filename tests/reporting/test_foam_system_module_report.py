@@ -154,3 +154,13 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
 
 def test_report_includes_turbulent_boundary():
     assert "turbulent for Re ≥ 4000" in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_revision_h_is_mains_binding_and_i_is_the_darcy_fix():
+    """Main's revision H (#8801) survives the merge; this PR's entry is I."""
+    changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
+    letters = [entry["revision"] for entry in changes]
+    assert letters == sorted(set(letters)) and letters[-2:] == ["H", "I"]
+    by_letter = {entry["revision"]: entry["change"] for entry in changes}
+    assert by_letter["H"].startswith("Binds the report to main commit d2d91cec (#8824)")
+    assert by_letter["I"].startswith("Corrects both Darcy regime boundaries")
