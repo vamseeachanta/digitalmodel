@@ -22,6 +22,9 @@ import matplotlib.patches as mpatches
 import numpy as np
 from matplotlib.figure import Figure
 
+from digitalmodel.common.validate import positive
+
+from ._counts import count
 from .elements.icons import (
     make_fpso_patch,
     make_well_symbol,
@@ -66,9 +69,9 @@ class FpsoSpreadSchematic:
         n_mooring_lines: int,
         n_subsea_wells: int,
     ) -> None:
-        self.water_depth_m = float(water_depth_m)
-        self.n_mooring_lines = max(n_mooring_lines, 3)
-        self.n_subsea_wells = max(n_subsea_wells, 1)
+        self.water_depth_m = positive("water_depth_m", water_depth_m)
+        self.n_mooring_lines = count("n_mooring_lines", n_mooring_lines, minimum=3)
+        self.n_subsea_wells = count("n_subsea_wells", n_subsea_wells)
         self.seabed_y = self._compute_seabed_y()
 
     def _compute_seabed_y(self) -> float:
@@ -169,18 +172,20 @@ class FpsoSpreadSchematic:
             )
 
         # Subsea production wells below FPSO on seabed
-        spacing = 0.06
+        spacing = min(0.06, 0.9 / max(1, self.n_subsea_wells - 1))
+        radius = min(WELL_RADIUS, 0.4 * spacing)
         total_w = (self.n_subsea_wells - 1) * spacing
         for i in range(self.n_subsea_wells):
             wx = _FPSO_CX - total_w / 2 + i * spacing
             wy = self.seabed_y - 0.025
             w_patch = make_well_symbol(cx=wx, cy=wy)
+            w_patch.set_radius(radius)
             w_patch.set_transform(ax.transAxes)
             ax.add_patch(w_patch)
             # Riser/umbilical from well to FPSO
             ax.plot(
                 [wx, _FPSO_CX],
-                [wy + WELL_RADIUS, fpso_cy - FPSO_HEIGHT / 2],
+                [wy + radius, fpso_cy - FPSO_HEIGHT / 2],
                 color="#e07b39",
                 linewidth=0.9,
                 linestyle="--",

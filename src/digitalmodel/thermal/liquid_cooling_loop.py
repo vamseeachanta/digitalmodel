@@ -47,10 +47,14 @@ Method
 * Pump operating point: the tabulated pump curve (L/min, kPa; linear between
   points, pressure not rising with flow) intersected with the system curve of
   the same branches, a closed loop without static head. The pressure residual
-  at the bisected flow is checked against SPLIT_REL_TOL of the pump pressure:
-  when a segment sits on the Re 2300 jump the system curve can jump across a
-  flat pump curve without meeting it, and the pump point is then not
-  established (pump None, flagged).
+  is checked against SPLIT_REL_TOL of the pump pressure at both ends of the
+  final bisection bracket, and the end that meets it is the pump point (an
+  exact crossing on the Re 2300 jump lies at one end): when a segment sits on
+  the jump the system curve can jump across a flat pump curve without meeting
+  it, and the pump point is then not established (pump None, flagged). The
+  parallel split at the pump flow is checked as at the design flow; when it
+  has no equal-drop solution, the system pressure there is not established
+  and neither is the pump point (pump None, flagged).
 * For a single branch, T_j = T_return + R P uses the outlet coolant temperature
   and the caller's cold-plate resistance, including spreading and flow effects.
   For parallel branches the mixed return does not establish the hottest outlet.
@@ -317,6 +321,15 @@ def _split(total_q: float, branches, rho: float, mu: float) -> tuple[list[float]
     return flows, dp
 
 
+def _split_residual(flows: list[float], dp: float, branches, rho: float, mu: float) -> tuple[float, bool]:
+    """Largest branch drop residual (Pa) of a split and whether it is within SPLIT_REL_TOL of dp."""
+    if len(branches) == 1:
+        return 0.0, True
+    residual = max(abs(_branch_dp(qi, b, rho, mu) - dp) for qi, b in zip(flows, branches))
+    limit = SPLIT_REL_TOL * dp
+    return residual, residual <= limit or math.isclose(residual, limit, rel_tol=1e-9)
+
+
 def _rated_losses(losses: Any) -> list[dict[str, Any]]:
     """Validate rated losses into dicts of name, pressure drop (kPa), rated flow (L/min), source."""
     if isinstance(losses, (str, bytes, Mapping)) or not isinstance(losses, Sequence):
@@ -509,6 +522,12 @@ def liquid_cooling_loop_screen(
         def gap(q_lpm: float) -> float:
             return _interp(pts, q_lpm) - system_kpa(q_lpm)
 
+        def pump_residual(q_lpm: float) -> tuple[float, bool]:
+            p = _interp(pts, q_lpm)
+            res = abs(p - system_kpa(q_lpm))
+            lim = SPLIT_REL_TOL * p
+            return res, res <= lim or math.isclose(res, lim, rel_tol=1e-9)
+
         lo, hi = pts[0][0], pts[-1][0]
         if gap(lo) < 0 or gap(hi) > 0:
             flags.append("pump curve does not cross the system curve inside its flow range")
@@ -522,12 +541,23 @@ def liquid_cooling_loop_screen(
                     lo = mid
                 else:
                     hi = mid
-            q_op = 0.5 * (lo + hi)
+            # Both final bracket ends are candidates: an exact crossing on the Re 2300
+            # jump lies at one end, and the bisection midpoint can round to the other.
+            ends = sorted({lo, hi}, key=lambda x: pump_residual(x)[0])
+            q_op = next((x for x in ends if pump_residual(x)[1]), 0.5 * (lo + hi))
             need = flow.volume_flow_lpm
             p_op = _interp(pts, q_op)
-            residual_kpa_op = abs(p_op - system_kpa(q_op))
-            limit_kpa_op = SPLIT_REL_TOL * p_op
-            if residual_kpa_op <= limit_kpa_op or math.isclose(residual_kpa_op, limit_kpa_op, rel_tol=1e-9):
+            residual_kpa_op, pressure_ok = pump_residual(q_op)
+            qq_op = q_op / 60000.0
+            split_res_op, split_ok_op = (_split_residual(*_split(qq_op, branches, rho, mu), branches, rho, mu)
+                                         if qq_op > 0 else (0.0, True))
+            if pressure_ok and not split_ok_op:
+                flags.append(f"parallel split has no equal-drop solution at the pump flow {q_op:.3f} L/min: "
+                             f"branch drop residual {split_res_op / 1000.0:.6f} kPa (a branch sits on "
+                             "the Re 2300 friction jump); pump point not established")
+                not_established.append("pump operating point (the parallel split at the pump flow has no "
+                                       "equal-drop solution at the Re 2300 laminar/turbulent friction jump)")
+            elif pressure_ok:
                 pump = {"flow_lpm": q_op, "flow_gpm": q_op / 60000.0 / US_GALLON_M3 * 60.0,
                         "pressure_kpa": p_op, "residual_kpa": residual_kpa_op,
                         "required_flow_lpm": need,
