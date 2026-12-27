@@ -6,33 +6,30 @@ The equation is m*u'' + c*u' + k*u = -m*ag, where u is relative to the
 moving base, w = 2*pi/T, k = m*w² and c = 2*zeta*m*w. Dividing by m gives
 u'' + 2*zeta*w*u' + w²*u = -ag, so mass cancels at fixed T and zeta.
 
-Algorithm reference: OpenSees documentation, "Newmark Method", theory and
-average-acceleration equations:
-https://opensees.github.io/OpenSeesDocumentation/user/manual/analysis/integrator/Newmark.html
-
-Only the implicit average-acceleration method is supported. Trapezoidal
-integration gives v[n+1] = v[n] + h*(a[n]+a[n+1])/2. Taking the average
-endpoint velocity for displacement gives u[n+1] = u[n] + h*v[n] +
-h²*(a[n]+a[n+1])/4. Thus gamma = 1/2 and beta = gamma² = 1/4, derived
-from the two trapezoidal averages rather than configurable constants.
-These are the second-order, unconditionally stable linear Newmark parameters;
-stability does not guarantee accuracy for a coarse time step.
-
-Write u_pred = u[n]+h*v[n]+(1/2-beta)*h²*a[n] and
-v_pred = v[n]+(1-gamma)*h*a[n]. Substitution into equilibrium yields
-a[n+1] = (-ag[n+1]-2*zeta*w*v_pred-w²*u_pred) /
-         (1+2*zeta*w*gamma*h+w²*beta*h²).
-Then u[n+1] = u_pred+beta*h²*a[n+1], v[n+1] = v_pred+gamma*h*a[n+1].
-The initial acceleration is obtained from the same equilibrium equation.
+Time stepping. The ground acceleration is taken as linear between samples
+(the usual piecewise-linear interpolation of a digitized record). Then the
+state z = (u, v, ag, slope) obeys the linear system z' = A z exactly, with
+ag' = slope and slope' = 0 on each interval, so one sample step is the
+matrix exponential exp(A*h) (``_ramp_step``). The response at the samples
+is the exact solution for that interpolated load, to rounding: there is no
+period elongation or phase drift, whatever the record length. Accuracy then
+depends only on how well the samples represent the ground motion; the
+spectra still require h <= T/10. The earlier Newmark average-acceleration
+recursion (gamma = 1/2, beta = 1/4; OpenSees documentation, "Newmark
+Method": https://opensees.github.io/OpenSeesDocumentation/user/manual/analysis/integrator/Newmark.html)
+lags by about (w*h)**2/12 rad per radian, 3.3 % of the period at
+h = T/10; it is no longer used.
+The initial acceleration is obtained from the equilibrium equation.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
 
-from digitalmodel.common.validate import finite_values
+from digitalmodel.common.validate import finite, finite_values
 
 
 @dataclass(frozen=True)
@@ -53,24 +50,37 @@ class SDOFResult:
 
 
 def _ramp_step(stiffness, damping, influence, h):
-    """Compose Newmark steps for a linear ramp without storing the fine grid.
+    """Exact one-step propagator for linear ground acceleration over ``h``.
 
-    For state (u, v, ag, slope), trapezoidal integration of z' = A z
-    gives (I - dt A/2)^-1 (I + dt A/2). At h=T/10, 32 subdivisions
-    reduce the relative phase error from 3% to 0.0033%.
+    The state z = (u, v, ag, slope) obeys z' = A z exactly when ag varies
+    linearly between samples (ag' = slope, slope' = 0), so the step is
+    exp(A*h). It is evaluated by scaling and squaring: h is split into 2**s
+    parts with r*h/2**s <= 1/8, where r is the spectral radius of the free
+    system (w when lightly damped, about c when overdamped); exp(A*t) - I is summed
+    as a Taylor series to 20 terms (truncation below 1e-35 relative), and
+    D -> 2D + D**2 squares it back, which avoids cancellation in I + D. No
+    time-stepping phase error accumulates. Returns the first 2n rows.
     """
     n = len(influence)
+    stiffness = np.atleast_2d(np.asarray(stiffness, dtype=float))
+    damping = np.atleast_2d(np.asarray(damping, dtype=float))
     system = np.zeros((2*n + 2, 2*n + 2))
     system[:n, n:2*n] = np.eye(n)
     system[n:2*n, :n] = -stiffness
     system[n:2*n, n:2*n] = -damping
     system[n:2*n, -2] = -influence
     system[-2, -1] = 1
-    half = system * (h / 64)
+    # Spectral radius of the free system: w for light damping, up to c when
+    # overdamped.
+    rate = max(float(np.max(np.abs(np.linalg.eigvals(system[:2*n, :2*n])))), 1e-300)
+    squarings = max(0, math.ceil(math.log2(8.0 * rate * h))) if rate * h > 0.125 else 0
+    scaled = system * (h / 2.0**squarings)
     eye = np.eye(len(system))
-    # Compose increments to avoid cancellation at static equilibrium.
-    delta = np.linalg.solve(eye - half, 2 * half)
-    for _ in range(5):  # 2**5 = 32 substeps
+    term, delta = eye, np.zeros_like(eye)
+    for order in range(1, 21):
+        term = term @ scaled / order
+        delta = delta + term
+    for _ in range(squarings):
         delta = 2 * delta + delta @ delta
     return (eye + delta)[:-2]
 
@@ -102,8 +112,9 @@ def integrate_sdof(
             is a normalization since mass cancels from the base-driven ODE.
         initial_displacement_m: Finite relative displacement at time_s[0].
         initial_velocity_m_s: Finite relative velocity at time_s[0].
-        method: Only "average_acceleration" is supported. Integration
-            parameters are fixed by the derivation in the module docstring.
+        method: Only "average_acceleration" is accepted, kept for callers
+            that pass it; the step is the exact ramp propagator described in
+            the module docstring.
 
     Returns:
         Relative displacement, velocity and acceleration, and absolute
@@ -173,19 +184,14 @@ def integrate_sdof(
 
 
 def _finite_scalar(name: str, value: float) -> np.float64:
-    """Reject nonfinite or nonscalar physical parameters with a named error.
+    """Return ``digitalmodel.common.validate.finite(name, value)`` as float64.
 
-    Text and booleans are refused with ValueError, as other invalid values: ``np.float64("1.0")`` and
-    ``np.float64(True)`` would otherwise read as 1.0 (#7124).
+    Booleans, None, text, complex, NumPy time values (np.timedelta64 is a
+    NumPy integer subtype) and masked entries are refused by the shared
+    validator; its TypeError is re-raised as the ValueError this module
+    documents (#7124).
     """
-    if isinstance(value, (str, bytes, bool, np.bool_)):
-        raise ValueError(f"{name} must be a finite scalar, got {value!r}")
-    if np.ndim(value) != 0:
-        raise ValueError(f"{name} must be a finite scalar")
     try:
-        scalar = np.float64(value)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"{name} must be a finite scalar") from exc
-    if not np.isfinite(scalar):
-        raise ValueError(f"{name} must be a finite scalar")
-    return scalar
+        return np.float64(finite(name, value))
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a finite real scalar: {exc}") from exc

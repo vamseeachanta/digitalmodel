@@ -786,3 +786,41 @@ def test_trapped_reverberation_accepts_numpy_integer_column():
         propagate_outcrop_record(a, 0.004, thickness_m=[3, np.nan, 3],
                                  shear_wave_speed_m_s=[150, 750, 150, 750],
                                  density_kg_m3=[2000] * 4, damping_ratio=[0] * 4)
+
+
+@pytest.mark.parametrize("length", [128, 512])
+def test_fractional_delay_of_nyquist_excitation_is_exact(length):
+    # Round 3, point 2: a uniform column delays by 7/200/0.01 = 3.5 samples.
+    # The band-limited delayed record is sum_j x_j sinc(n - 3.5 - j).
+    x = (-1.) ** np.arange(length)
+    y = propagate_outcrop_record(
+        x, .01, thickness_m=[7], shear_wave_speed_m_s=[200, 200],
+        density_kg_m3=[2000, 2000], damping_ratio=[0, 0])
+    lags = np.arange(length)[:, None] - np.arange(length)[None, :]
+    exact = np.sinc(lags - 3.5) @ x
+    if length == 128:
+        assert exact.max() == pytest.approx(2.16945466, abs=1e-8)
+    assert np.max(np.abs(y - exact)) < 1e-12
+
+
+def test_damped_layers_match_band_limited_quadrature():
+    # Round 3, point 2: independent h(m) = (1/pi) Re int_0^pi H e^{i m theta}
+    # by 1500 Gauss-Legendre panels, then direct convolution.
+    from digitalmodel.seismic.site_response import layered_column_transfer
+    column = dict(thickness_m=[7.3, 11.1], shear_wave_speed_m_s=[180, 320, 900],
+                  density_kg_m3=[1800, 1950, 2300], damping_ratio=[.02, .01, .005])
+    dt, length = .01, 64
+    x = np.random.default_rng(3).normal(size=length)
+    x[-10:] += 3 * (-1.) ** np.arange(10)
+    y = propagate_outcrop_record(x, dt, **column)
+    nodes, weights = np.polynomial.legendre.leggauss(16)
+    edges = np.linspace(0, np.pi, 1501)
+    mid, half = (edges[1:] + edges[:-1]) / 2, (edges[1:] - edges[:-1]) / 2
+    theta = (mid[:, None] + half[:, None] * nodes).ravel()
+    weight = (half[:, None] * weights).ravel()
+    transfer = layered_column_transfer(theta / (2*np.pi*dt), **column)
+    lags = np.arange(length)[:, None] - np.arange(length)[None, :]
+    lag_values = np.arange(-(length - 1), length)
+    h = (np.exp(1j * np.outer(lag_values, theta)) @ (weight * transfer)).real / np.pi
+    reference = h[lags + length - 1] @ x
+    assert np.max(np.abs(y - reference)) <= 1e-6 * np.max(np.abs(reference))

@@ -242,3 +242,17 @@ def test_resonant_damped_ramp():
     s = elastic_response_spectrum(t, np.sin(20*np.pi*t), [.1])
     # Ramp particular solution -ag/w² + 2*zeta*ag'/w³ plus free response.
     assert s.psa_m_s2[0] == pytest.approx(9.675279, rel=.001)
+
+
+def test_long_near_resonant_record_has_no_phase_drift_at_t_over_10():
+    # Round 3, point 1: 1200.5 cycles at the permitted step h = T/10. The
+    # response is the free vibration after the last sample; its amplitude,
+    # from the triangular-pulse Fourier sum, is w*dt*sinc(dt/T)^2*|sum| / w^2.
+    t = .005 * np.arange(12001)
+    ag = .01 * np.sin(2*np.pi*1200.5*t/60)
+    s = elastic_response_spectrum(t, ag, [.05], damping_ratio=0)
+    w = 2*np.pi/.05
+    phasor = np.sum(ag * np.exp(1j*w*t))  # end samples are zero to rounding
+    expected = .005 * np.sinc(.1)**2 * abs(phasor) / w
+    assert expected == pytest.approx(0.00147073596, rel=1e-8)
+    assert s.sd_m[0] == pytest.approx(expected, rel=1e-8)

@@ -348,14 +348,13 @@ def test_undamped_step_derivation_states_the_displacement_sign():
     w, h = 2 * math.pi, 0.001
     t = np.arange(5001) * h
     r = integrate_sdof(t, np.ones(t.size), natural_period_s=1.0, damping_ratio=0.0)
-    theta = 64 * math.atan(w * h / 64)
     u_st = 1.0 / w**2
     assert r.relative_displacement_m[500] == pytest.approx(
-        -u_st * (1 - math.cos(500 * theta)), rel=1e-9)
+        -u_st * (1 - math.cos(500 * w * h)), rel=1e-12)
     assert r.relative_displacement_m[500] == pytest.approx(-0.050660591820, rel=1e-10)
     text = BY_ID["spectrum-step-undamped-daf2"]["hand_calculation"]
-    assert "u_n = -u_st (1 - cos(n theta))" in text
-    assert "u_n = u_st (1 - cos(n theta))" not in text
+    assert "u_n = -u_st (1 - cos(w t_n))" in text
+    assert "u_n = u_st (1 - cos(w t_n))" not in text
 
 
 # Review round 5, point 2: the trapezoidal rule detunes both the stiffness

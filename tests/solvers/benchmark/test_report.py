@@ -348,3 +348,15 @@ def test_known_equal_versions_are_named_in_a_mismatch():
         _receipt("fleet-b", [_entry(sv="v2312", fp={"cd": 0.84})])])
     detail = _variant(model)["agreement"]["detail"]
     assert "ran the same solver version (v2312) and differ in cd" in detail
+
+
+@pytest.mark.parametrize("versions", [("v2312", "unknown"), ("unknown", "unknown")])
+def test_unknown_sentinel_is_reported_as_not_recorded(versions):
+    model, html = _both([
+        _receipt("fleet-a", [_entry(sv=versions[0], fp={"cd": 0.42})]),
+        _receipt("fleet-b", [_entry(sv=versions[1], fp={"cd": 0.84})])])
+    agreement = _variant(model)["agreement"]
+    assert agreement["status"] == report.DIFFER
+    assert "same solver version" not in agreement["detail"]
+    assert "same solver version" not in html
+    assert "solver version is not recorded for" in agreement["detail"]

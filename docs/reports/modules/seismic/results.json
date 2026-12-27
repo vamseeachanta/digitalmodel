@@ -222,12 +222,12 @@
       0.0646875
     ],
     "pga_m_s2": 2.0,
-    "step_damped_psa_m_s2": 1.8544612996024041,
-    "step_damped_sd_m": 0.046974053473655894,
-    "step_undamped_final_displacement_m": -1.3314138203393555e-14,
-    "step_undamped_min_displacement_m": -0.05066059182116796,
-    "step_undamped_psa_m_s2": 1.9999999999999631,
-    "step_undamped_sa_m_s2": 1.9999999999999631,
-    "step_undamped_sd_m": 0.05066059182116796
+    "step_damped_psa_m_s2": 1.8544612788818062,
+    "step_damped_sd_m": 0.046974052948797015,
+    "step_undamped_final_displacement_m": 3.1746794863091177e-18,
+    "step_undamped_min_displacement_m": -0.050660591821168895,
+    "step_undamped_psa_m_s2": 2.0000000000000004,
+    "step_undamped_sa_m_s2": 2.0000000000000004,
+    "step_undamped_sd_m": 0.050660591821168895
   }
 }

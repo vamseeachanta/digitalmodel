@@ -23,9 +23,11 @@ Intensity measures, all from the supplied acceleration without filtering:
   Effects on Structures, EERI). PSV is evaluated at 0.01 s steps.
 Integrals use the trapezoidal rule on the samples.
 
-The Newmark average-acceleration step elongates the period; this module
-requires dt <= T/10 for every requested period and refuses coarser steps
-rather than returning a degraded spectrum.
+Each sample step is exact for the record taken as linear between samples
+(``sdof._ramp_step``), so no period error accumulates. This module still
+requires dt <= T/10 for every requested period, so that the samples
+resolve the oscillator response, and refuses coarser steps rather than
+returning a degraded spectrum.
 """
 
 from __future__ import annotations

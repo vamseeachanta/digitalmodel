@@ -10,6 +10,8 @@ from __future__ import annotations
 import math
 
 SLOWER_RATIO = 1.20
+# Written by solvers.*_version() when the install path carries no vNNN part.
+UNKNOWN_VERSION = "unknown"
 
 
 def _positive(value) -> bool:
@@ -72,8 +74,13 @@ def differing_keys(new: dict, base: dict) -> list:
 
 
 def version_recorded(version) -> bool:
-    """True for a nonblank solver-version string; None, numbers and blanks are unknown."""
-    return isinstance(version, str) and bool(version.strip())
+    """True for a solver-version string that names a version.
+
+    None, numbers, blanks and the solvers' own ``UNKNOWN_VERSION`` sentinel
+    (any case, surrounding blanks ignored) are missing evidence.
+    """
+    return (isinstance(version, str) and bool(version.strip())
+            and version.strip().casefold() != UNKNOWN_VERSION)
 
 
 def fingerprint_status(new: dict, base: dict) -> str:

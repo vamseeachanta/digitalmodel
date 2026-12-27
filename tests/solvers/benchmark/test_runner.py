@@ -579,3 +579,29 @@ def test_openfoam_requires_valid_mesh_and_current_drag(tmp_path, monkeypatch, me
     monkeypatch.setattr(solvers, "_foam", run)
     with pytest.raises(ValueError, match=reason):
         solvers.run_openfoam(tmp_path / "work", 8)
+
+
+# ------------------------------------------------- code-review r3 finding 3
+
+
+def _sentinel_version(monkeypatch):
+    """The version the MAPDL probe returns for an install under vLatest."""
+    from digitalmodel.solvers.benchmark import solvers
+
+    monkeypatch.setattr(solvers, "mapdl_executable",
+                        lambda: "/ansys_inc/vLatest/ansys/bin/mapdl")
+    return solvers.mapdl_version()
+
+
+@pytest.mark.parametrize("pair", [("v261", "SENTINEL"), ("SENTINEL", "v261"),
+                                  ("SENTINEL", "SENTINEL"), ("v261", " Unknown ")])
+def test_unknown_version_sentinel_does_not_waive_a_mismatch(pair, monkeypatch):
+    sentinel = _sentinel_version(monkeypatch)
+    assert sentinel == compare.UNKNOWN_VERSION
+    new_v, base_v = (sentinel if v == "SENTINEL" else v for v in pair)
+    base = _receipt([_entry("a", 10, {"x": 0.42}, sv=base_v)])
+    new = _receipt([_entry("a", 10, {"x": 0.84}, sv=new_v)])
+    result = compare.compare(new, base)
+    assert result["rows"][0]["fingerprint"] == "MISMATCH"
+    assert result["ok"] is False
+    assert not compare.version_recorded(sentinel)

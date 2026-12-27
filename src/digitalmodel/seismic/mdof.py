@@ -5,10 +5,10 @@
 The equation is M*u'' + C*u' + K*u = -M*r*ag, where u is relative to the
 moving base and r is the influence vector (ones for a shear building
 excited along its storey axis). It extends ``sdof.integrate_sdof`` to
-coupled matrices with the same implicit average-acceleration Newmark step
-(gamma = 1/2, beta = 1/4; see the ``sdof`` module docstring and the OpenSees
-"Newmark Method" page cited there). Each step solves
-(M + gamma*h*C + beta*h²*K) a[n+1] = -M*r*ag[n+1] - C*v_pred - K*u_pred.
+coupled matrices with the same exact step: the ground acceleration is
+linear between samples, so the state (u, v, ag, slope) advances by
+exp(A*h) with the M^-1 K, M^-1 C and r blocks of A (``sdof._ramp_step``;
+see the ``sdof`` module docstring).
 The solver starts from rest; the initial acceleration is -r*ag[0].
 Full-FEA runs through AQWA/ANSYS are outside this module (issue #1187).
 """
