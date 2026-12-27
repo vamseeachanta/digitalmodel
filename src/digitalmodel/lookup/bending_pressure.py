@@ -6,12 +6,14 @@ formula is repeated here.
 
 **F101 table** (:func:`build_f101_table`). Each cell calls
 :func:`digitalmodel.subsea.pipeline.pipeline_pressure_dnv.dnv_combined_loading_check`,
-the legacy combined-loading screen of the pipeline module, once per safety
-class (low, normal, high: a categorical input, so the classes are columns of
-one cell, not an axis). Axes:
+the combined-loading check of the pipeline module, once per safety class
+(low, normal, high: a categorical input, so the classes are columns of one
+cell, not an axis). Since #6415 the function evaluates the DNV-OS-F101
+(October 2013) Sec. 5 D607 external-overpressure form and refuses D/t below
+15 (#6369). Axes:
 
-* ``D_t``: outer diameter over wall, 2.2 to 100 (the function accepts any
-  wall below D/2);
+* ``D_t``: outer diameter over wall, 15 to 100 (the function refuses a
+  thicker wall);
 * ``p_e_mpa``: external overpressure, 0 to 40 MPa (internal pressure 0);
 * ``m_knm``: bending moment, 0 to 2,500 kN m;
 * ``s_kn``: effective axial force, -6,000 (compression) to 6,000 kN;
@@ -23,10 +25,12 @@ D/t, pressure and grade with M scaled by (D'/D)^3 and S by (D'/D)^2.
 
 As a reference each cell also calls
 :func:`digitalmodel.code_checks.dnv_os_f101.local_buckling_lcc`, the
-external-overpressure form that the code_checks module labels Eq. 5.28
-(the label is not checked against the licensed text), with
-f_y = alpha_U SMYS capacities, alpha_c = 1, the same p_c and the
-safety-class factor for the other limit states.
+external-overpressure form (Sec. 5 D607, Eq. 5.28), with f_y = alpha_U SMYS
+capacities, alpha_c = 1, the same p_c and the safety-class factor for the
+other limit states. Both columns hold UF in the DNV form (no square root).
+Since #6415 the function delegates to the same form, so the reference is a
+parity check; :func:`split_disagreements` recomputes the legacy screen (before
+#6368) from each cell's inputs to keep the #6368 record.
 
 **API table** (:func:`build_api_table`). Each cell calls
 :func:`digitalmodel.subsea.pipeline.pipeline_pressure.api_combined_loading_external_check`
@@ -96,8 +100,7 @@ API_COLUMNS = (
 #: Axis order sets refinement ties (every pass/fail flip scores infinity and
 #: ties are taken in axis order): wall first, where the result bends most.
 F101_AXES = {
-    "D_t": [2.2, 2.5, 3.0, 4.0, 6.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0,
-            60.0, 80.0, 100.0],
+    "D_t": [15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 60.0, 80.0, 100.0],
     "p_e_mpa": [0.0, 2.5, 5.0, 10.0, 15.0, 20.0, 30.0, 40.0],
     "m_knm": [0.0, 50.0, 100.0, 200.0, 400.0, 700.0, 1000.0, 1500.0, 2500.0],
     "s_kn": [-6000.0, -3000.0, -1000.0, 0.0, 1000.0, 3000.0, 6000.0],
@@ -123,8 +126,9 @@ API_MAX_CELLS = 150_000
 UTIL_CAP = 2.0
 UTIL_TOL = 0.05
 
-#: D/t below which M_p = SMYS (D - t)^2 t falls as the wall thickens:
-#: d/dt [(D - t)^2 t] = (D - t)(D - 3t) < 0 for t > D/3.
+#: D/t below which M_p = f_y (D - t)^2 t falls as the wall thickens:
+#: d/dt [(D - t)^2 t] = (D - t)(D - 3t) < 0 for t > D/3. Since #6415 the
+#: combined check refuses D/t below 15 and ``plastic_moment_capacity`` below 3.
 THIN_WALL_D_T = 3.0
 
 #: Upper D/t of the load-controlled criterion: D/t <= 45 in DNV-OS-F101
@@ -194,7 +198,7 @@ def f101_cell(D_t: float, p_e_mpa: float, m_knm: float, s_kn: float, smys_mpa: f
             M, S, P_I_MPA * 1e6, p_e * 1e6, m_p_fy, s_p_fy, r["p_c"] * 1e6,
             gamma_m=pp.GAMMA_M, gamma_sc=pp.GAMMA_SC_BUCKLING[sc],
         )
-        out[f"ref_util_{sc}"] = math.sqrt(ref.utilisation)
+        out[f"ref_util_{sc}"] = ref.utilisation
         out[f"ref_pass_{sc}"] = bool(ref.passes)
         if sc == "normal":
             out["m_p_knm"] = r["M_p"] / 1e3
@@ -448,6 +452,7 @@ def api_invariants() -> list:
 # ---------------------------------------------------------------------------
 #: Issue number of each distinct error.
 KNOWN_CAUSES: dict[str, Optional[int]] = {
+    # Historical, fixed by #6415: the function now refuses or flags these.
     "thin_wall_plastic_moment": 6369,
     "f101_interaction_form": 6368,
     "f101_input_refusal": 6370,
@@ -472,19 +477,25 @@ def known_cause(violation: Violation) -> Optional[str]:
     return None
 
 
-#: The four ways the module's combined check differs from the reference, each
-#: applied alone to the module's terms: P, the pressure term times
-#: gamma_m gamma_SC; C, capacities on f_y = alpha_U SMYS instead of SMYS;
-#: G, the safety-class factor for the other limit states instead of the
-#: pressure-containment one; F, the reference form (a + b^2)^2 + q^2 instead
-#: of a^2 + b^2 + q^2, with a and b the factored moment and force ratios.
+#: The four ways the legacy combined screen (before #6368, fixed by #6415)
+#: differs from the reference, each applied alone to the legacy terms: P, the
+#: pressure term times gamma_m gamma_SC; C, capacities on f_y = alpha_U SMYS
+#: instead of SMYS; G, the safety-class factor for the other limit states
+#: instead of the pressure-containment one; F, the reference form
+#: (a + b^2)^2 + q^2 instead of a^2 + b^2 + q^2, with a and b the factored
+#: moment and force ratios.
 DIFFERENCES = ("P", "C", "G", "F")
 
 
-def _module_terms(row: Mapping[str, Any], sc: str, change: str = "") -> float:
-    """Module utilisation squared at ``row`` with the named differences applied."""
+def _legacy_terms(row: Mapping[str, Any], sc: str, change: str = "") -> float:
+    """Legacy utilisation squared at ``row`` with the named differences applied.
+
+    ``m_p_knm`` and ``s_p_kn`` are the function's capacities on
+    f_y = alpha_U SMYS; the legacy screen used SMYS, so without "C" they are
+    divided by alpha_U. With all four, "PCGF", this is the reference UF.
+    """
     g = pp.GAMMA_M * (pp.GAMMA_SC_BUCKLING[sc] if "G" in change else pp.GAMMA_SC[sc])
-    cap = pp.ALPHA_U if "C" in change else 1.0
+    cap = 1.0 if "C" in change else 1.0 / pp.ALPHA_U
     a = g * abs(_number("m_knm", row["m_knm"])) / (cap * _number("m_p_knm", row["m_p_knm"]))
     b = g * abs(_number("s_kn", row["s_kn"])) / (cap * _number("s_p_kn", row["s_p_kn"]))
     q = _number("p_e_mpa", row["p_e_mpa"]) / _number("p_c_mpa", row["p_c_mpa"])
@@ -496,27 +507,31 @@ def _module_terms(row: Mapping[str, Any], sc: str, change: str = "") -> float:
 
 
 def split_disagreements(rows) -> dict:
-    """For each cell the module passes and the reference fails, which difference flips it.
+    """Cells the legacy screen passes and the reference fails, and which difference flips each.
 
-    Each of :data:`DIFFERENCES` is applied alone; the cell is counted under
-    every difference that alone turns the module's pass into a fail, and under
-    ``"none alone"`` when only a combination does. ``check`` is the largest
-    gap between the module's utilisation rebuilt from the row and the stored
-    one, and between the rebuilt reference (all four applied) and the stored
-    reference: both near zero shows the four differences are the whole story.
+    The legacy screen, U = sqrt(a^2 + b^2 + q^2) on SMYS capacities with the
+    pressure-containment gamma_SC and an unfactored pressure term, is
+    recomputed from each row's inputs and capacities; it is not a column of
+    the table. Each of :data:`DIFFERENCES` is applied alone; a cell is counted
+    under every difference that alone turns the legacy pass into a fail, and
+    under ``"none alone"`` when only a combination does. ``check`` is the
+    largest gap, relative to max(1, stored value), between the terms with all
+    four applied and the stored module and reference utilisations, over every
+    row: near zero shows that the function now evaluates the reference form.
     """
     counts = {sc: dict.fromkeys((*DIFFERENCES, "none alone", "cells"), 0)
               for sc in SAFETY_CLASSES}
     worst = 0.0
     for r in rows:
         for sc, c in counts.items():
-            if not (r[f"pass_{sc}"] and not r[f"ref_pass_{sc}"]):
+            full = _legacy_terms(r, sc, "PCGF")
+            for col in (f"util_{sc}", f"ref_util_{sc}"):
+                stored = _number(col, r[col])
+                worst = max(worst, abs(full - stored) / max(1.0, stored))
+            if not (within_limit(math.sqrt(_legacy_terms(r, sc)), 1.0) and not r[f"ref_pass_{sc}"]):
                 continue
             c["cells"] += 1
-            worst = max(worst,
-                        abs(math.sqrt(_module_terms(r, sc)) - _number(f"util_{sc}", r[f"util_{sc}"])),
-                        abs(math.sqrt(_module_terms(r, sc, "PCGF")) - _number(f"ref_util_{sc}", r[f"ref_util_{sc}"])))
-            alone = [d for d in DIFFERENCES if _module_terms(r, sc, d) > 1.0]
+            alone = [d for d in DIFFERENCES if _legacy_terms(r, sc, d) > 1.0]
             for d in alone:
                 c[d] += 1
             if not alone:

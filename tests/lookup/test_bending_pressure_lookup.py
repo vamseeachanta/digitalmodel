@@ -1,7 +1,9 @@
 """Tests of the bending with external pressure lookup tables (P14 module 20).
 
 The tests ask that every invariant break and every accepted probe has a known
-cause, not that the breaks exist, so they stay green once the module is fixed.
+cause. Since #6415 the F101 function evaluates the DNV-OS-F101 (October 2013)
+Sec. 5 D607 external-overpressure form and refuses D/t below 15, so the F101
+table has no break; the legacy screen is kept only in ``split_disagreements``.
 """
 
 from __future__ import annotations
@@ -22,15 +24,14 @@ ROOT = Path(__file__).resolve().parents[2]
 DECKHAND = Path(__file__).parent / "data" / "bending_pressure_deckhand_cells.json"
 SUMMARY = ROOT / "docs" / "lookup" / "bending_pressure" / "summary.json"
 
-# Hand calculations of docs/lookup/bending_pressure/README.md (6 significant figures).
+# Hand calculations of docs/lookup/bending_pressure/README.md (6 significant
+# figures): UF of the D607 form, which the module and the reference now share.
 HAND_F101 = [
-    ((20.0, 0.0, 400.0, 0.0, 448.0), "normal", 0.762030, 0.795176),
-    ((20.0, 20.0, 0.0, 0.0, 448.0), "normal", 0.537209, 0.704281),
-    ((30.0, 0.0, 0.0, 3000.0, 358.0), "high", 1.18691, 1.41846),
-    ((15.0, 30.0, 700.0, -1000.0, 482.0), "low", 1.03347, 1.12054),
-    ((2.2, 0.0, 50.0, -1000.0, 358.0), "low", 0.0550207, 0.0396770),
-    ((2.5, 0.0, 50.0, -1000.0, 358.0), "low", 0.0546185, 0.0374946),
-    ((20.0, 20.0, 400.0, 0.0, 448.0), "normal", 0.932353, 1.06222),
+    ((20.0, 0.0, 400.0, 0.0, 448.0), "normal", 0.632305, 0.632305),
+    ((20.0, 20.0, 0.0, 0.0, 448.0), "normal", 0.496011, 0.496011),
+    ((30.0, 0.0, 0.0, 3000.0, 358.0), "high", 2.01202, 2.01202),
+    ((15.0, 30.0, 700.0, -1000.0, 482.0), "low", 1.25560, 1.25560),
+    ((20.0, 20.0, 400.0, 0.0, 448.0), "normal", 1.12832, 1.12832),
 ]
 HAND_API = [
     ((20.0, 10.0, 0.002, 0.005, 448.0), "seamless_installation", 0.739575),
@@ -38,7 +39,7 @@ HAND_API = [
 ]
 
 SMALL_F101 = {
-    "D_t": [2.2, 2.5, 3.0, 4.0, 20.0, 45.0, 100.0],
+    "D_t": [15.0, 20.0, 45.0, 100.0],
     "p_e_mpa": [0.0, 10.0, 30.0],
     "m_knm": [0.0, 50.0, 400.0, 1500.0],
     "s_kn": [-3000.0, 0.0, 1000.0, 6000.0],
@@ -81,6 +82,7 @@ def test_every_f101_break_has_a_known_cause(f101_small):
     unknown = [(v.invariant, v.cells) for v in rep.violations if bp.known_cause(v) is None]
     assert unknown == []
     assert sum(rep.checked.values()) > 0
+    assert rep.ok, rep.counts()  # no break since #6415
 
 
 def test_thin_wall_cause_needs_a_cell_below_d_t_3():
@@ -91,20 +93,23 @@ def test_thin_wall_cause_needs_a_cell_below_d_t_3():
     assert bp.known_cause(v) == "thin_wall_plastic_moment"
 
 
-def test_module_plastic_moment_falls_with_wall_only_below_d_t_3():
+def test_module_refuses_d_t_below_15_and_m_p_falls_with_thinner_wall():
+    """#6369: the thin-wall cells (D/t 2.2, 2.5) are refused; above 15, M_p falls with t."""
     mat = pp.MATERIAL_LIBRARY["X65"]
+    for r in (2.2, 2.5, 14.9):
+        with pytest.raises(ValueError, match="D/t"):
+            bp.f101_cell(r, 0.0, 50.0, -1000.0, 358.0)
     mp = [pd.dnv_combined_loading_check(bp.D_M, bp.D_M / r, mat, 0.0, 0.0, 0.0, 0.0)["M_p"]
-          for r in (2.2, 2.5, 2.9, 3.1, 4.0, 20.0)]
-    assert mp[0] < mp[1] < mp[2]  # thinner wall, larger M_p: below D/t 3
-    assert mp[3] > mp[4] > mp[5]  # above D/t 3, thinner wall, smaller M_p
+          for r in (15.0, 20.0, 45.0, 100.0)]
+    assert mp[0] > mp[1] > mp[2] > mp[3]
 
 
 def test_disagreements_are_explained_by_the_four_differences(f101_small):
+    """The legacy terms with all four differences equal the module and reference UF."""
     split = bp.split_disagreements(f101_small)
     assert split["check"] < 1e-12
     for sc in bp.SAFETY_CLASSES:
-        c = split["by_class"][sc]
-        assert c["cells"] == sum(1 for r in f101_small if r[f"pass_{sc}"] and not r[f"ref_pass_{sc}"])
+        assert all(r[f"pass_{sc}"] == r[f"ref_pass_{sc}"] for r in f101_small)
 
 
 def test_api_table_has_no_break(api_small):
@@ -167,6 +172,11 @@ def test_every_accepted_probe_has_a_known_cause():
             assert rec["cause"] in bp.KNOWN_CAUSES, rec
 
 
+def test_every_probe_is_refused():
+    """#6370 and #6371: since #6415 the function refuses every probe."""
+    assert all(rec["refused"] for rec in bp.range_probes())
+
+
 def test_summary_matches_the_hand_cells_and_deckhand():
     s = json.loads(SUMMARY.read_text(encoding="utf-8"))
     for h in s["f101"]["hand_cells"] + s["api"]["hand_cells"]:
@@ -190,18 +200,22 @@ def test_every_boolean_column_is_a_flag(f101_small, api_small):
     assert {"ref_pass_low", "ref_pass_normal", "ref_pass_high", "in_lcc_d_t_range"} <= set(f101_small.flags)
 
 
-def test_changing_reference_verdict_is_not_trusted():
-    """All module flags pass at 10 and 12.5 MPa; the high-class reference flips."""
+def test_changing_verdict_is_not_trusted():
+    """High class at D/t 30, X65: UF = (1.449 p_e/15.0241)^2 crosses 1 at 10.37 MPa.
+
+    It passes at 10 MPa and fails at 12.5 MPa; the module and reference flags
+    flip together, so a point between them is not trusted.
+    """
     t = bp.build_f101_table(dict(D_t=[30], p_e_mpa=[10, 12.5], m_knm=[0], s_kn=[0], smys_mpa=[448]),
                             refine=False)
     p = dict(D_t=30, p_e_mpa=11, m_knm=0, s_kn=0, smys_mpa=448)
     direct = bp.f101_cell(**p)
-    assert direct["pass_high"] and not direct["ref_pass_high"]
+    assert not direct["pass_high"] and not direct["ref_pass_high"]
     q = bp.lookup_checked(t, **p)
     assert not q.trusted
-    assert "ref_pass_high" in q.flag_boundary
+    assert {"pass_high", "ref_pass_high"} <= set(q.flag_boundary)
     assert "ref_pass_high" not in q.values  # never averaged into a fraction
-    assert q.flags["pass_high"] is True  # the module flag is uniform over the cell
+    assert q.flags["pass_low"] is True  # low class: UF 0.634 and 0.990, uniform over the cell
 
 
 def test_changing_range_flag_is_not_trusted():
@@ -228,26 +242,30 @@ def test_lookup_checked_refuses_flag_and_missing_outputs(f101_small):
 
 # -- Worst case of the form disagreement (review round 2, point 2) -------------
 def test_worst_case_cell_reference_values():
-    """At D/t 30, 15 MPa, X65 and no load the module passes every class at q = 0.998394."""
+    """#6368 worst cell, D/t 30, 15 MPa, X65, no load: the legacy q = 0.998394 passed.
+
+    The module now gives UF = (gamma_m gamma_SC q)^2 and fails every class.
+    """
     row = bp.f101_cell(30, 15, 0, 0, 448)
     q = 15.0 / row["p_c_mpa"]
     assert row["p_c_mpa"] == pytest.approx(15.0241313, rel=1e-8, abs=0)
     assert q == pytest.approx(0.99839383, rel=1e-7, abs=0)
-    assert all(row[f"pass_{sc}"] for sc in bp.SAFETY_CLASSES)
-    assert row["ref_util_normal"] == pytest.approx(1.311 * q, rel=1e-6, abs=0)  # 1.308894
-    assert row["ref_util_high"] == pytest.approx(1.449 * q, rel=1e-6, abs=0)  # 1.446673
+    assert not any(row[f"pass_{sc}"] for sc in bp.SAFETY_CLASSES)
+    assert row["util_normal"] == pytest.approx((1.311 * q) ** 2, rel=1e-6, abs=0)  # 1.713197
+    assert row["util_high"] == pytest.approx((1.449 * q) ** 2, rel=1e-6, abs=0)  # 2.092863
+    assert row["ref_util_high"] == pytest.approx(row["util_high"], rel=1e-14, abs=0)
 
 
-def test_summary_reports_overall_and_restricted_maxima():
+def test_summary_reports_no_disagreement_and_the_legacy_split():
     s = json.loads(SUMMARY.read_text(encoding="utf-8"))["f101"]
-    overall = s["max_reference_util_where_module_passes"]
-    restricted = s["max_reference_util_where_module_passes_in_criterion_range"]
+    assert s["breaks_total"] == 0
+    assert s["axes"]["D_t"]["min"] == 15.0
     for sc in bp.SAFETY_CLASSES:
-        assert restricted[sc]["value"] <= overall[sc] + 1e-15
-        row = bp.f101_cell(**restricted[sc]["inputs"])
-        assert row[f"ref_util_{sc}"] == pytest.approx(restricted[sc]["value"], rel=1e-12, abs=0)
-        assert row[f"pass_{sc}"] and 15.0 <= restricted[sc]["inputs"]["D_t"] <= 45.0
-    assert overall["high"] == pytest.approx(1.446673, abs=1e-6)
+        assert s["module_pass_reference_fail"][sc] == 0
+        assert s["reference_pass_module_fail"][sc] == 0
+        assert s["pass_cells"][sc] == s["reference_pass_cells"][sc]
+        assert s["disagreement_split"]["by_class"][sc]["cells"] > 0  # the legacy screen's record
+    assert s["disagreement_split"]["check"] < 1e-12
 
 @pytest.mark.parametrize("cell,build,point", [
     (bp.f101_cell, bp.build_f101_table, dict(D_t=20, p_e_mpa=0, m_knm=0, s_kn=-1000, smys_mpa=448)),
