@@ -1,0 +1,1 @@
+- The BS 7910 fracture-limit and approximate-growth depth sweeps stop at the first FAD failure, so a deeper flaw outside the code limits or with a negative stress-intensity range no longer discards a limit already found. Fatigue factor of safety, durations and histogram counts are checked with the shared validators, which refuse booleans, time values, complex numbers and text.
