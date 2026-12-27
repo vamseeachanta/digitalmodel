@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "37f2857b0b6d07d53db12379ff9a9ad13c6135791531ab7ac65d6668bfbb3487",
     "changes.json": "1ea7c24ac3f68153cef67fd54cd1f3f82ef4523e97a589e0caf3c5ba99e5cedb",
-    "index.html": "bbc36222d9c59505cc90ffb94ed2d391eecc5f0eb9f10437b6e78dc9cd241da8",
+    "index.html": "468a503281192e529830b6eed1c4705ad8c9c3c6aa97ac9da1b2812a1bdfcbf7",
     "results.json": "acb9b9b07ff35029916dba92e53e9cb7b0438b9e8d4f2ec3f8b9bb781d9f4906"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -21,7 +21,7 @@
     "src/digitalmodel/process_piping/bolting.py": "5642430bd64462862bc0bcd81ca552361795a9357a45af0a2ec4aabb68ce8dcb",
     "src/digitalmodel/process_piping/flange_rating.py": "6a68582a9d17bb07de00bc89ccb04ab102b192cc97a189e672fb59a6134d7bb9",
     "src/digitalmodel/process_piping/flexibility_screen.py": "f6483d15b0cb6e7f29abaa8aa91568a6c023f707a487820208119197ad165033",
-    "src/digitalmodel/process_piping/floater_screen.py": "cac6253f7f2153d128b0a64108fe2ef5ecbc310013a8ea7add52ee2fcf937395",
+    "src/digitalmodel/process_piping/floater_screen.py": "19c288036168ea36adf5aa2b46a0d83693757fd26b8ab98e699764bd33a47d6f",
     "src/digitalmodel/process_piping/hydraulics.py": "deba065eaf299cd33a521fb70ce2d785f18e887c0ab4779a9ddbf92adedecaa8",
     "src/digitalmodel/process_piping/line_sizing.py": "e269f430f80839b8c2c08334b46636c59742449097d09607a413b9c42534483b",
     "src/digitalmodel/process_piping/npsh.py": "7bd8f7258c922a0a3bca45ef515050b3e158708d88184a12fc6daf304b74af4d",
