@@ -6761,6 +6761,7 @@
   "tests/naval_architecture/test_naval_architecture_theory.py": "naval-architecture",
   "tests/naval_architecture/test_navarch_scaling_6239_6241.py": "naval-architecture",
   "tests/naval_architecture/test_parametric_hull_generator.py": "naval-architecture",
+  "tests/naval_architecture/test_period_basis_reconcile_9109.py": "naval-architecture",
   "tests/naval_architecture/test_platform_screen.py": "naval-architecture",
   "tests/naval_architecture/test_platform_stability_independent.py": "naval-architecture",
   "tests/naval_architecture/test_point_mass_gyradius.py": "naval-architecture",
