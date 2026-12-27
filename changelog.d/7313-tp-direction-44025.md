@@ -1,0 +1,1 @@
+- Tp-by-direction table (DPD by 30-degree MWD sector) for the NDBC 44025 2015-2022 wave scatter row (part of #7313).
