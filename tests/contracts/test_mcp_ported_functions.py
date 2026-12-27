@@ -562,19 +562,23 @@ def _rom31_beam_coefficients(fn):
 def _run_lateral_pile_case(fn):
     # Tool example (digitalmodel#7317): 1 m pile, 30 m embedded, EI 2e6 kN m2, 100 kN at the mudline,
     # one Matlock (1970) soft-clay layer su 20 kPa, gamma' 6 kN/m3, eps50 0.02, J 0.5.
-    result = fn(
-        {
-            "geometry": {"diameter_m": 1.0, "embedded_length_m": 30.0, "ei_kn_m2": 2.0e6},
-            "soil": {
-                "method": "matlock_1970_soft_clay",
-                "layers": [
-                    {"top_m": 0.0, "bottom_m": 30.0, "su_kpa": 20.0, "effective_unit_weight_kn_m3": 6.0,
-                     "eps50": 0.02, "j": 0.5}
-                ],
-            },
-            "load_case": {"head_shear_kn": 100.0, "head_moment_kn_m": 0.0, "cyclic": False},
-        }
-    )
+    spec = {
+        "geometry": {"diameter_m": 1.0, "embedded_length_m": 30.0, "ei_kn_m2": 2.0e6},
+        "soil": {
+            "method": "matlock_1970_soft_clay",
+            "layers": [
+                {"top_m": 0.0, "bottom_m": 30.0, "su_kpa": 20.0, "effective_unit_weight_kn_m3": 6.0,
+                 "eps50": 0.02, "j": 0.5}
+            ],
+        },
+        "load_case": {"head_shear_kn": 100.0, "head_moment_kn_m": 0.0, "cyclic": False},
+    }
+    # Pin the refined default independently of the website's original grid.
+    current = fn(spec)
+    assert math.isclose(current["head_displacement_m"], 0.005521799267875424, rel_tol=REL_TOL)
+    assert math.isclose(current["max_moment_kn_m"], 276.26674065592965, rel_tol=REL_TOL)
+    assert abs(current["force_balance_kn"]) < 1e-3 and abs(current["moment_balance_kn_m"]) < 1e-3
+    result = fn({**spec, "numerics": {"grid_first_m": 1e-5, "grid_points": 100, "grid_ratio": 1.15}})
     assert math.isclose(result["head_displacement_m"], 0.005521512137519518, rel_tol=REL_TOL)
     assert abs(result["force_balance_kn"]) < 1e-3 and abs(result["moment_balance_kn_m"]) < 1e-3
     return result
