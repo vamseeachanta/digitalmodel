@@ -1,0 +1,1 @@
+- Define the sustained-release and occupied-exposure assumptions, preserve the PFD limit and flag the SIL cap. Separate level and inclined tank masses, retain zero depth and protect report files. Correct the wind report, document the nominal BOP bore and reject invalid tensioner records and unsupported tower inputs.
