@@ -115,6 +115,19 @@ def test_report():
     assert "transfer-ledger coverage is not established" in report
 
 
+def test_report_totals_match_inventory():
+    """The summary totals and per-input undated counts are derived from the JSON rows."""
+    report = AUDIT.with_suffix(".md").read_text(encoding="utf-8")
+    rows = json.loads(AUDIT.read_text(encoding="utf-8"))["occurrences"]
+    undated = Counter(row["id"][0] for row in rows if row["edition"] is None)
+    summary = re.search(r"records (\d+) literal citation occurrences.*? and (\d+) occurrences "
+                        r"without a local year", report)
+    assert summary and (int(summary[1]), int(summary[2])) == (len(rows), sum(undated.values()))
+    assert f"All {sum(undated.values())} are retained" in report
+    for letter, count in re.findall(r"^\| M0\d \| ([A-G]): (\d+);", report, re.M):
+        assert int(count) == undated[letter], letter
+
+
 @pytest.mark.parametrize("mutation, expected", [
     ("anchor", "anchor"), ("input", "inputs"), ("clause", "clause coverage"), ("disposition", "disposition"),
     ("alias", "alias"), ("coverage", "coverage"), ("omission", "occurrence coverage"),
