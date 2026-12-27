@@ -105,7 +105,9 @@ def test_paused_run(monkeypatch, module, tmp_path):
 
 def test_existing_export(monkeypatch, tmp_path):
     model = Mock()
-    model.SaveData.side_effect = lambda path: Path(path).write_text("replaced")
+    model.SaveData.side_effect = lambda path: Path(path).write_text(
+        "replaced", encoding="utf-8"
+    )
     monkeypatch.setattr(
         converter, "OrcFxAPI", SimpleNamespace(Model=lambda name: model)
     )
