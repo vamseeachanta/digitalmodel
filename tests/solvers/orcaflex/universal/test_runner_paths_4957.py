@@ -271,11 +271,11 @@ def test_storm_discovery(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "extreme").mkdir()
     for name in ("calm.yml", "extreme/storm01.yml"):
-        (tmp_path / name).write_text("General: {StageDuration: [10, 100]}")
-    Path("batch.yaml").write_text("processing: {pattern: 'storm*.yml', recursive: true}")
+        (tmp_path / name).write_text("General: {StageDuration: [10, 100]}", encoding="utf-8")
+    Path("batch.yaml").write_text("processing: {pattern: 'storm*.yml', recursive: true}", encoding="utf-8")
     result = CliRunner().invoke(universal_cli.main, ["--mock", "-c", "batch.yaml", "--report", "out.json"])
     assert result.exit_code == 0, result.output
-    report = Path("out.json").read_text()
+    report = Path("out.json").read_text(encoding="utf-8")
     assert "storm01" in report and "calm" not in report
 
 
