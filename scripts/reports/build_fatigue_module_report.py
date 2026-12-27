@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="3767fcee67107e457e5978ce000e01cda5446af6",
+    reviewed_revision="26a09cc3a0bcde2165ea530614b46a2d4c4ba72a",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -75,7 +75,11 @@ SPEC = kit.ReportSpec(
               "nested masked ranges. Extreme stresses retain representable lives "
               "or raise ValueError when the range or life cannot be represented. "
               "Bilinear curves return arrays for numeric sequences. The worked "
-              "results are unchanged."}],
+              "results are unchanged."},
+             {"revision": "K", "date": "2026-12-27", "change":
+              "Reviewed source revision moved to 26a09cc, the merge of main into the "
+              "#6564 branch. It holds the source files of revisions H and J together. "
+              "No result changed."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"

@@ -48,5 +48,10 @@
     "change": "Reviewed source revision ac9f266 (#6564) rejects byte buffers and nested masked ranges. Extreme stresses retain representable lives or raise ValueError when the range or life cannot be represented. Bilinear curves return arrays for numeric sequences. The worked results are unchanged.",
     "date": "2026-12-26",
     "revision": "J"
+  },
+  {
+    "change": "Reviewed source revision moved to 26a09cc, the merge of main into the #6564 branch. It holds the source files of revisions H and J together. No result changed.",
+    "date": "2026-12-27",
+    "revision": "K"
   }
 ]
