@@ -329,3 +329,111 @@ def test_line_type_accepts_numpy_integer_inputs(rows):
     assert pipe["steel_mass_kg_per_m"] == pytest.approx(86.9318, rel=1e-6)
     assert pipe["displaced_mass_kg_per_m"] == pytest.approx(50.3146, rel=1e-6)
     assert type(pipe["steel_mass_kg_per_m"]) is float
+
+
+# Round 2, point 1: overlapping axes would overwrite a shared value.
+
+def test_matrix_refuses_overlapping_tensioner_axes():
+    winches = pipelay_cases.base_case_spec(E02, DIRECTORY)["structure"]["pipe_tensioners"]
+    axes = {"structure.pipe_tensioners": [winches],
+            "structure.pipe_tensioners.0.set_tension_n": [240_000, 120_000]}
+    with pytest.raises(ValueError, match="overlap"):
+        pipelay_cases.expand_matrix(E02, axes, DIRECTORY)
+
+
+def test_matrix_refuses_overlapping_wave_axes():
+    wave = pipelay_cases.base_case_spec(E01, DIRECTORY)["environment"]["wave"]
+    with pytest.raises(ValueError, match="overlap"):
+        pipelay_cases.expand_matrix(
+            E01, {"environment.wave": [wave], "environment.wave.hs_m": [1.0, 2.0]}, DIRECTORY)
+
+
+def test_matrix_first_winch_setpoint_alone_still_sums():
+    # 120 + 240 = 360 kN; 240 + 240 = 480 kN; 300 + 240 = 540 kN.
+    cases = pipelay_cases.expand_matrix(
+        E02, {"structure.pipe_tensioners.0.set_tension_n": [np.int32(120_000), 240_000,
+                                                             300_000]}, DIRECTORY)
+    assert [c["structure"]["tensioner_set_tension_n"] for c in cases] == [
+        360_000.0, 480_000.0, 540_000.0]
+
+
+# Round 2, point 2: each winch connects to the pipe, once, within its length.
+
+def _e02_winches():
+    return pipelay_cases.base_case_spec(E02, DIRECTORY)["structure"]["pipe_tensioners"]
+
+
+@pytest.mark.parametrize("arcs, message", [
+    ([630.0], "beyond the pipe length"),   # E02 pipe is 620 m long
+    ([], "at least one pipe connection"),
+    ([[10.0]], "at least one pipe connection"),
+    ([10.0, float("nan")], "finite"),
+    ([10.0, -1.0], "non-negative"),
+])
+def test_matrix_refuses_bad_connection_arcs(arcs, message):
+    if any(isinstance(a, float) and math.isnan(a) for a in arcs):
+        winches = _e02_winches()
+        winches[0]["pipe_arc_lengths_m"] = arcs
+        with pytest.raises((ValueError, TypeError)):
+            pipelay_cases.expand_matrix(E02, {"structure.pipe_tensioners": [winches]},
+                                        DIRECTORY)
+        return
+    with pytest.raises(ValueError, match=message):
+        pipelay_cases.expand_matrix(
+            E02, {"structure.pipe_tensioners.0.pipe_arc_lengths_m": [arcs]}, DIRECTORY)
+
+
+def test_matrix_accepts_connections_at_both_pipe_ends():
+    cases = pipelay_cases.expand_matrix(
+        E02, {"structure.pipe_tensioners.0.pipe_arc_lengths_m": [[0, np.int32(10), 620]]},
+        DIRECTORY)
+    assert cases[0]["structure"]["tensioner_set_tension_n"] == 480_000.0
+
+
+def test_matrix_refuses_a_repeated_winch():
+    winches = _e02_winches()
+    with pytest.raises(ValueError, match="unique"):
+        pipelay_cases.expand_matrix(
+            E02, {"structure.pipe_tensioners": [[winches[0], winches[0]]]}, DIRECTORY)
+
+
+def test_matrix_refuses_a_connection_beyond_a_varied_line_length():
+    with pytest.raises(ValueError, match="beyond the pipe length"):
+        pipelay_cases.expand_matrix(E02, {"structure.line_length_m": [25.0]}, DIRECTORY)
+
+
+@pytest.mark.parametrize("value", [None, True, "620", float("nan")], ids=repr)
+def test_tension_fields_refuses_a_bad_pipe_length(value):
+    with pytest.raises((TypeError, ValueError), match="line_length_m"):
+        pipelay_cases._tension_fields(_e02_winches(), value)
+
+
+def test_tension_fields_refuses_a_winch_missing_its_arcs():
+    winches = _e02_winches()
+    del winches[1]["pipe_arc_lengths_m"]
+    with pytest.raises(KeyError):
+        pipelay_cases._tension_fields(winches, 620.0)
+
+
+def test_loader_refuses_a_connection_beyond_the_pipe(tmp_path):
+    directory = _copy(tmp_path)
+    index = _index(E02)
+    _edit(directory, lambda d: d["records"][index]["pipe_tensioners"][1].update(
+        pipe_arc_lengths_m=[630.0]))
+    with pytest.raises(CatalogueValidationError, match="beyond the pipe length"):
+        pipelay_cases.load_pipelay_installation(directory)
+
+
+def test_loader_refuses_an_empty_connection_list(tmp_path):
+    directory = _copy(tmp_path)
+    index = _index(E02)
+    _edit(directory, lambda d: d["records"][index]["pipe_tensioners"][1].update(
+        pipe_arc_lengths_m=[]))
+    with pytest.raises(CatalogueValidationError, match="pipe_arc_lengths_m"):
+        pipelay_cases.load_pipelay_installation(directory)
+
+
+def test_tensioner_docstring_calls_one_winch_an_approximation():
+    doc = pipelay_cases.slay_tensioner.__doc__
+    assert "approximation" in doc and "very similar results" in doc
+    assert "gives the same tension" not in doc

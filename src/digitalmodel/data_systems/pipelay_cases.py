@@ -201,6 +201,9 @@ def _check_pipe_tensioners(row: dict[str, Any]) -> None:
                                          rel_tol=1e-12, abs_tol=0.0):
         raise CatalogueValidationError(
             "tensioner_set_tension_n must be the sum of the pipe tensioners")
+    if any(arc > row["line_length_m"] for w in winches for arc in w["pipe_arc_lengths_m"]):
+        raise CatalogueValidationError(
+            "a pipe tensioner connection lies beyond the pipe length (line_length_m)")
 
 
 def _check_line_sections(sections: list[dict[str, Any]], line_length: float) -> None:
@@ -303,16 +306,42 @@ def line_type(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _tension_fields(winches: list[dict[str, Any]]) -> tuple[float | None, str]:
-    """Total set tension of the pipe tensioners and its note (one place for both)."""
+def _tension_fields(winches: Any, pipe_length: Any) -> tuple[float | None, str]:
+    """Total set tension of the pipe tensioners and its note (one place for both).
+
+    Input domain: ``winches`` a list of mappings, each with a name (non-empty
+    text, unique in the list), ``set_tension_n`` > 0 and ``pipe_arc_lengths_m``
+    a non-empty one-dimensional list of arc lengths in [0, ``pipe_length``];
+    ``pipe_length`` > 0, checked only when there are winches. Scalars are
+    checked with ``digitalmodel.common.validate``.
+    """
+    if not isinstance(winches, list):
+        raise TypeError(f"pipe_tensioners must be a list of winches, got {winches!r}")
     if not winches:
         return None, "not established: the source example fixes the pipe end on the vessel"
+    length = validate.positive("line_length_m", pipe_length)
     total = 0.0
+    names = []
     for index, winch in enumerate(winches):
-        total += validate.positive(f"pipe_tensioners.{index}.set_tension_n",
-                                   winch["set_tension_n"])
-        validate.non_negative_values(f"pipe_tensioners.{index}.pipe_arc_lengths_m",
-                                     winch["pipe_arc_lengths_m"])
+        where = f"pipe_tensioners.{index}"
+        if not isinstance(winch, dict):
+            raise TypeError(f"{where} must be a mapping, got {winch!r}")
+        name = winch["name"]
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"{where}.name must be non-empty text, got {name!r}")
+        names.append(name)
+        total += validate.positive(f"{where}.set_tension_n", winch["set_tension_n"])
+        arcs = validate.non_negative_values(f"{where}.pipe_arc_lengths_m",
+                                            winch["pipe_arc_lengths_m"])
+        if arcs.ndim != 1 or arcs.size == 0:
+            raise ValueError(f"{where}.pipe_arc_lengths_m must list at least one pipe "
+                             "connection arc length")
+        if (arcs > length).any():
+            raise ValueError(f"{where}.pipe_arc_lengths_m: a connection at "
+                             f"{float(arcs.max())!r} m lies beyond the pipe length {length!r} m")
+    if len(set(names)) != len(names):
+        raise ValueError("pipe_tensioners: winch names must be unique; a repeated winch "
+                         "would be counted twice in the total")
     count = len(winches)
     what = "winch set tension" if count == 1 else f"sum of the set tensions of {count} pipe winches"
     return total, (f"{what} (pipe_tensioners) in the source example's final stage, "
@@ -335,7 +364,7 @@ def base_case_spec(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
     source_env = row["source_environment"]
     winches = [dict(w, pipe_arc_lengths_m=list(w["pipe_arc_lengths_m"]))
                for w in row["pipe_tensioners"]]
-    tension, tension_note = _tension_fields(winches)
+    tension, tension_note = _tension_fields(winches, row["line_length_m"])
     spec = {
         "case_id": f"pipelay-{row['id']}",
         "basis": {"status": "cited",
@@ -397,13 +426,17 @@ def expand_matrix(
     directions finite; current speed >= 0; ``spectral_directions`` a whole
     number >= 1, with a spreading exponent > 0 exactly when it is above 1;
     the line type inputs as ``line_type`` states; each pipe tensioner's set
-    tension > 0 and its arc lengths >= 0. Python and NumPy integers are
-    accepted. A missing field is refused.
+    tension > 0, its connection arc lengths a non-empty list in [0, line
+    length] (the case's line length before a depth axis drops it), and the
+    winch names unique. No two axes may overlap (one path a part of the
+    other, such as ``structure.pipe_tensioners`` and
+    ``structure.pipe_tensioners.0.set_tension_n``). Python and NumPy integers
+    are accepted. A missing field is refused.
 
     Raises:
         CaseSpecError: from ``full_factorial`` (empty or malformed axes).
-        ValueError: an axis on a derived value, a missing field or a value
-            outside the domain.
+        ValueError: an axis on a derived value, overlapping axes, a missing
+            field or a value outside the domain.
         TypeError: a value is not a real scalar.
     """
     if isinstance(axes, dict):
@@ -413,6 +446,13 @@ def expand_matrix(
                     raise ValueError(
                         f"axis {path!r} sets the derived value {derived!r}; vary its inputs "
                         "instead (pipe dimensions, densities, modulus, pipe tensioners)")
+        paths = [path for path in axes if isinstance(path, str)]
+        for index, first in enumerate(paths):
+            for second in paths[index + 1:]:
+                if _overlaps(first, second):
+                    raise ValueError(
+                        f"axes {first!r} and {second!r} overlap: one sets a part of the "
+                        "other, so the case value would depend on the order they are set")
     base = base_case_spec(row_id, directory)
     base["basis"] = {
         "status": "synthetic",
@@ -465,7 +505,8 @@ def _derive(case: dict[str, Any], row_id: str, *, drop_length: bool) -> None:
                "pipe": {key: pipe[name] for key, name in _PIPE_INPUTS.items()},
                "seawater_density_kg_m3": env["seawater_density_kg_per_m3"]}
         structure = case["structure"]
-        tension, note = _tension_fields(structure["pipe_tensioners"])
+        tension, note = _tension_fields(structure["pipe_tensioners"],
+                                        structure["line_length_m"])
     except KeyError as exc:
         raise ValueError(f"{where}: no field {exc.args[0]!r}") from None
     except TypeError as exc:
@@ -666,9 +707,14 @@ def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
     sum of the final-stage set tensions of every source winch on the pipe (E02:
     ``Pipe Tensioner1`` and ``Pipe Tensioner2``, 2 x 240 = 480 kN). The
     generator writes one tensioner, so a row with more than one pipe winch is
-    written as one tensioner of their sum, which gives the same tension in the
-    pipe beyond the last winch; the pipe between the winches is not modelled
-    as in the source. The capacity is not established in any row, so
+    written as one tensioner of their sum. That is an approximation of the
+    source, not an equivalent: the source connects its winches to the pipe at
+    End A arc lengths 20 and 30 m (E02), while the generator's winch
+    (``builders/winch_builder.py``) connects at End A, so the pipe between the
+    vessel end and the last winch is not loaded as in the source. Orcina's E02
+    description (``E02 Rigid hinged stinger.pdf``, pages 2 and 3) states that
+    one winch applying twice the force "would produce very similar results";
+    it does not state that they are the same. The capacity is not established in any row, so
     ``capacity_kn`` is left out and the generator reports the capacity check
     as ``NOT_EVALUATED``.
 
