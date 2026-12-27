@@ -1,5 +1,5 @@
 # ABOUTME: Hs-Tp wave scatter diagrams counted from free buoy records, NDBC and WA DoT (#7313).
-# ABOUTME: Record length and gaps, cited catalogue loader, solver-neutral sea-state cases.
+# ABOUTME: Record length and gaps, Hs and Tp by direction, cited loader, solver-neutral sea-state cases.
 """Wave scatter diagrams computed from free buoy records (#7313).
 
 ``count_scatter`` bins hourly significant wave height ``Hs`` and peak period
@@ -9,6 +9,12 @@ so the table total always equals the number of hours with both values.
 Counting basis: NIST/SEMATECH e-Handbook of Statistical Methods (2012),
 section 1.3.3.14, histogram:
 https://www.itl.nist.gov/div898/handbook/eda/section3/histogra.htm
+
+``count_direction_table`` counts Hs by 30-degree MWD sector, and
+``count_tp_direction_table`` counts Tp (DPD) by the same sectors. NDBC defines
+MWD as the direction from which the waves at the dominant period come
+(Measurement Descriptions and Units, https://www.ndbc.noaa.gov/faq/measdes.shtml),
+so a row's ``wave_direction_tp`` pairs the DPD and MWD of one record.
 
 ``record_summary`` gives the record length, the hours with both values, and
 the gaps: maximal runs of consecutive hours without a valid ``Hs``-``Tp`` pair.
