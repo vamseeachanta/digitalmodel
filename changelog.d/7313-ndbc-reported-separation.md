@@ -1,0 +1,1 @@
+- `read_ndbc_data_spec` reads the separation frequency NDBC reports per hour (Sep_Freq) from realtime spectral files, and `compare_reported_split` counts the hours whose split at that frequency equals NDBC's WVHT, SwH and WWH at the 0.1 m print step: 17, 18 and 14 of 23 hours in the held 44008 excerpt of 27 Dec 2026, so the agreement is not established (#7313).
