@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "638eae994cdd3971d1e9d68a81331a9207203e3c025a38e437838293b345c273",
-    "changes.json": "a2887335ac7b83402d0d4b0a81e2bc4c19410c24957bc7d13542f28e42806356",
-    "index.html": "c85dffe93d2903b5816b56e7286372536bdceb390d014f02eb556e1c27dcd8e8",
-    "results.json": "3e4467a585db4cfdecec6f81b22bf3942460f1e7ab6d1118b1acc140628fd762"
+    "README.md": "828b0f30cff0fbeaab0478d21f8e9216efe22fb71ea79b470c6289baafa8a02c",
+    "changes.json": "7b9c8f2c7503b75d46827c9309819035cf41adea098cc23d9f5a79b650fa6237",
+    "index.html": "15873e1c2ebbdf9f2daf378ea3b9d43b4c63921ff5deb1be95142d8e97463622",
+    "results.json": "24050bfe4d22814c79daa19fff63f427be193b4592a8e1219d39e9d40120d9f3"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_well_access_module_report.py",
-  "generator_sha256": "d5b17ee9c2b41d7b0916870ea07eef7a3b5514bee17253f31fc03a23201f3a17",
+  "generator_sha256": "4314624089dd55dd4446ae345af9f38ec91c1aee95caac61bf40e29f5e8819f0",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "dd571f0c8c3386d68a14023d26873ad63cd23ceb",
@@ -16,6 +16,8 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "examples/workflows/well-access/input.yml": "b0b8df02dbc9f19f4db708c7b6fae7721c7f129c05c0e0a84d8dd80f6c808313",
+    "src/digitalmodel/base_configs/modules/well_access/intervention_demand_scenario.yml": "a7e6f04c53061f15722d82744c163534ee96a361d8aa857e9f9fbf54e8a77464",
+    "src/digitalmodel/base_configs/modules/well_access/wed_intervention_snapshot.yml": "22b3912f4b110a25ab2e2270ae818731aefb772ec16261429ca62f17a1c75e2f",
     "src/digitalmodel/well_access/__init__.py": "c1d6a5f54a8a3308e07b0c9e73f92fe1e232845cac3e9c2a1f9e75725400ae28",
     "src/digitalmodel/well_access/demand_projection.py": "708d29dfa4218f017ead9a23df67f24f4cbc27e46c9e4c5826e150590545d604",
     "src/digitalmodel/well_access/intervention_rates.py": "21499d080e685cc82e380cfe87a7eb7518c70f828c4f99a2e58593524c4ede6d",
@@ -25,6 +27,7 @@
     "src/digitalmodel/well_access/resource_queue.py": "b73560b4c6813e31c8b74b453a1d0c680d4213f32866ee07eae143731d213f88",
     "src/digitalmodel/well_access/router.py": "b61f3d988859eac2d97d2a83e8da4e8f53e4331a298e8ed3037dae392aaf8831",
     "src/digitalmodel/well_access/uptime_rollup.py": "50294d6c1231cc399ef8c13908395c36c87f917bdb09542fbc108f1f08e36114",
+    "src/digitalmodel/well_access/wed_calibration.py": "6c1be9bb2b289f3b9b1d41ef004117af0e270800d25024fd45e3075e228ca096",
     "tests/reporting/test_well_access_module_report.py": "fe1aa63c7c0d2f9df8bef05da31be843ad83125b7d9e8d16fa9cc049a43ea49f",
     "tests/well_access/test_well_access.py": "df548076bb04ecc4d27c5fe8cacb716751695f0a496306f9767110e7ff84d975"
   }
