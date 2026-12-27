@@ -1,0 +1,1 @@
+- Add a nightly testmon shadow run on main that uploads `.testmondata`, and `scripts/ci/testmon_shadow.py` to list tests testmon selects beyond the fast gate (#8761).
