@@ -29,6 +29,7 @@ from digitalmodel.alt_fuel_ship_sizing.wind_assist import (
     WindRoseBin,
     wind_assist_saving,
 )
+from digitalmodel.common.validate import positive
 
 
 @dataclass(frozen=True)
@@ -56,16 +57,27 @@ class TradeStudyInputs:
 
 
 def shaft_power_at_speed(inputs: TradeStudyInputs, speed_kn: float) -> float:
-    """Shaft power [kW] at ``speed_kn`` from the curve or the cube law."""
-    if not math.isfinite(speed_kn):
-        raise ValueError(f"speed_kn must be finite, got {speed_kn}")
-    if speed_kn <= 0.0:
-        raise ValueError("speed_kn must be positive")
+    """Shaft power [kW] at ``speed_kn`` from the curve or the cube law.
+
+    Accepted domain: ``speed_kn`` and every curve speed and power are finite,
+    positive real scalars (booleans, NaN, None and time values refused). A
+    speed listed twice must carry the same power; identical repeats collapse
+    to one point and at least two distinct speeds are required.
+    """
+    speed_kn = positive("speed_kn", speed_kn)
     curve = inputs.speed_power_curve
     if curve:
-        points = sorted((float(s), float(p)) for s, p in curve)
+        by_speed: dict[float, float] = {}
+        for i, (s, p) in enumerate(curve):
+            s = positive(f"speed_power_curve[{i}] speed_kn", s)
+            p = positive(f"speed_power_curve[{i}] shaft_power_kw", p)
+            if by_speed.setdefault(s, p) != p:
+                raise ValueError(
+                    f"speed_power_curve gives {by_speed[s]} and {p} kW at {s} kn"
+                )
+        points = sorted(by_speed.items())
         if len(points) < 2:
-            raise ValueError("speed_power_curve needs at least 2 points")
+            raise ValueError("speed_power_curve needs at least 2 distinct speeds")
         if not points[0][0] <= speed_kn <= points[-1][0]:
             raise ValueError(
                 f"speed {speed_kn} kn outside speed_power_curve range "
@@ -73,8 +85,6 @@ def shaft_power_at_speed(inputs: TradeStudyInputs, speed_kn: float) -> float:
             )
         for (s0, p0), (s1, p1) in zip(points, points[1:]):
             if s0 <= speed_kn <= s1:
-                if s1 == s0:
-                    return p0
                 return p0 + (p1 - p0) * (speed_kn - s0) / (s1 - s0)
     for name in ("reference_speed_kn", "reference_shaft_power_kw", "power_speed_exponent"):
         value = getattr(inputs, name)
