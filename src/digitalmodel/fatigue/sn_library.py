@@ -749,8 +749,11 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             source=(
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18 (design curve); clause 16.4"
                 if cls == "C" else
+                "Im and Choung (2021), Table 9 (value); BS 7608:2014+A1:2015, clause 16.2, "
+                "Table 18 (locator assumed, not checked against the official edition)"
+                if cls == "E" else
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18; Im and Choung (2021), Table 9"
-                if cls in {"E", "W1", "S1"} else
+                if cls in {"W1", "S1"} else
                 "BS 7608:2014, clause 16.2, Table 18 (design curve, first segment; "
                 "tests/fatigue/test_bs7608_sn_values.py); clause 16.4 and Table 18 "
                 "Sov column (slope m + 2 below 5e7 cycles)"

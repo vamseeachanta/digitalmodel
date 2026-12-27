@@ -386,3 +386,7 @@ def test_abs_legacy_rows_name_no_table_as_source():
 def test_ec3_note_cites_clause_7_1():
     note = library.get_library_curve("EC3:Cat36:air").note
     assert "clause 7.1" in note and "Tables 8.1 to 8.10" in note
+
+
+def test_bs_e_clause_locator_marked_assumed():
+    assert "locator assumed" in library.get_library_curve("BS7608:E:air").source
