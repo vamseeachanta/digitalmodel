@@ -267,3 +267,59 @@ def test_refuse_a_different_direction_after_projecting_current():
     wave = doppler_airy_wave(H, T, D, current_m_s=[1, 0, 0])["wave"]
     with pytest.raises(ValueError, match="heading_deg"):
         airy_surface_elevation(wave, heading_deg=90)(0, 0)
+
+
+def test_opposing_profile_solves_the_coupled_relation_before_declaring_blocking():
+    # The second reader's repro: H 0.5 m, T 4 s, d 20 m, opposing current
+    # -1 m/s at z = 0 and -2 m/s from z = -2 m to the seabed. The effective
+    # current at the still-water k blocks a uniform solve, but the coupled
+    # relation sigma(k) = omega - k V(k) = sqrt(g k tanh(kd)) has a root.
+    # Comparator: V(k) from Gauss-Legendre quadrature of the original kernel
+    # on each segment, root by bisection of the first sign change from k = 0+.
+    import numpy as np
+
+    d, period = 20.0, 4.0
+    omega = 2 * math.pi / period
+    x, w = np.polynomial.legendre.leggauss(64)
+
+    def mean(k):
+        total = 0.0
+        for top, bottom, u_top, u_bottom in [(0, -2, -1, -2), (-2, -d, -2, -2)]:
+            z = 0.5 * (top - bottom) * x + 0.5 * (top + bottom)
+            u = u_top + (u_bottom - u_top) * (z - top) / (bottom - top)
+            kern = 2 * k * np.cosh(2 * k * (z + d)) / np.sinh(2 * k * d)
+            total += 0.5 * (top - bottom) * float(np.sum(w * u * kern))
+        return total
+
+    def g(k):
+        return omega - k * mean(k) - math.sqrt(G * k * math.tanh(k * d))
+
+    grid = [1e-6 * 1.01 ** i for i in range(2000)]
+    lo = next(a for a, b in zip(grid, grid[1:]) if g(b) <= 0)
+    hi = lo * 1.01
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if g(mid) > 0 else (lo, mid)
+    k = 0.5 * (lo + hi)
+    v = mean(k)
+    profile = [{"z_m": z, "velocity_m_s": [u, 0, 0]} for z, u in [(0, -1), (-2, -2), (-20, -2)]]
+    result = doppler_airy_wave(0.5, period, d, current_profile=profile)
+    assert k == pytest.approx(0.5709799651, rel=1e-9)
+    assert v == pytest.approx(-1.3932344404, rel=1e-9)
+    assert result["wave_number_rad_m"] == pytest.approx(k, rel=1e-9)
+    assert result["inline_current_m_s"] == pytest.approx(v, rel=1e-9)
+    assert result["intrinsic_period_s"] == pytest.approx(2.655272489, rel=1e-9)
+
+
+def test_method_cites_wheeler_stretching_in_section_3_3_3():
+    # DNV-RP-C205 (October 2010): Stokes theory is Sec. 3.2.3; Wheeler
+    # stretching is Secs. 3.3.3.1-3.3.3.2, which recommend nonlinear input.
+    wave = doppler_airy_wave(4, 10, 50, current_m_s=[0, 0, 0])["wave"]
+    hydro = {"parent": "assumed", "parent_depth_m": 0, "water_depth_m": 50,
+             "surface_elevation_by_part": {"point": 0},
+             "lumped_drag_parts": [{"name": "point", "load_point_m": [0, 0, -1],
+                                    "proportion_wet": 1}]}
+    method = assembly_wave_kinematics(hydro, wave, time_s=-2.5)["method"]
+    assert "Wheeler stretching Sections 3.3.3.1-3.3.3.2" in method
+    assert "3.2.3" not in method
+    assert "assumption" in method

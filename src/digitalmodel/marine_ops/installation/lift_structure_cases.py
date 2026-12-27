@@ -98,7 +98,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
-from digitalmodel.wave_loads.theory import AiryWave, apparent_period, breaking_height
+from digitalmodel.wave_loads.theory import G, AiryWave, apparent_period, breaking_height
 
 DATABASE = "subsea_lift_structures"
 ROOT = Path(__file__).resolve().parents[4]
@@ -1137,34 +1137,58 @@ class _DopplerAiryWave(AiryWave):
 
 def _profile_shift(period: float, depth: float, profile: list[tuple[float, list[float]]],
                    beta: float) -> tuple[float, float, float]:
-    """Iterate the uniform-current dispersion solve with the profile's exact weighted mean.
+    """Solve the coupled shear Doppler relation for k, with V = V(k) inside it.
 
-    Integrate the wave_loads effective_inline_current kernel by parts on
-    each linear segment. The surface term is U(0). Each slope contributes
+    Find the smallest k > 0 with sigma(k) = omega - k V(k) equal to
+    sqrt(g k tanh(kd)); sigma > 0 there by construction, and the residual is
+    omega > 0 at k = 0+. V(k) is the profile's exact weighted mean: the
+    wave_loads effective_inline_current kernel integrated by parts on each
+    linear segment. The surface term is U(0). Each slope contributes
     -U' [cosh(2k(z+d))] / (2k sinh(2kd)) between its endpoints. Factoring
     the exponentials avoids overflow and resolves even thin surface layers.
+    The uniform solver is not iterated, because the current at an
+    intermediate k can block it although the coupled relation has a root.
+    Blocking is declared only when no root exists up to the scan limit
+    50 omega^2/g + 50/d (the wave_loads.theory.apparent_period limit).
     """
+    from scipy.optimize import brentq
+
     if profile[0][0] != 0 or profile[-1][0] != -depth:
         raise ValueError("current_profile must run from still water (z=0) to the seabed (z=-depth_m)")
     if any(v[2] != 0 for _, v in profile):
         raise ValueError("current_profile must be horizontal, with no vertical current")
     points = [(z, v[0] * math.cos(beta) + v[1] * math.sin(beta)) for z, v in profile]
-    inline = 0.0
-    for _ in range(200):
-        intrinsic, k, _ = apparent_period(period, depth, inline)
+    omega = 2 * math.pi / period
+
+    def mean(k: float) -> float:
         q = 2 * k
-        mean = points[0][1]
+        total = points[0][1]
         for (top, u), (bottom, v) in zip(points, points[1:]):
             span = q * (top - bottom)
             if not 0 < span < math.inf:
                 raise ValueError("current_profile segment is outside numerical range")
             weight = (math.exp(q * top) * math.expm1(-q * (2 * depth + top + bottom))
                       / math.expm1(-2 * q * depth) * (-math.expm1(-span) / span))
-            mean -= (u - v) * weight
-        if math.isclose(mean, inline, rel_tol=1e-12, abs_tol=1e-12):
-            return intrinsic, k, inline
-        inline = mean
-    raise ValueError("current_profile Doppler shift did not converge")
+            total -= (u - v) * weight
+        return total
+
+    def residual(k: float) -> float:
+        return omega - k * mean(k) - math.sqrt(G * k * math.tanh(k * depth))
+
+    k_max = 50.0 * omega**2 / G + 50.0 / depth
+    grid = [1e-9 / depth * (k_max * depth / 1e-9) ** (i / 1999) for i in range(2000)]
+    previous = grid[0]
+    for k in grid[1:]:
+        if residual(k) <= 0:
+            k = brentq(residual, previous, k, xtol=1e-15, rtol=4 * 2.220446049250313e-16,
+                       maxiter=500)
+            inline = mean(k)
+            sigma = omega - k * inline
+            if not sigma > 0:
+                break
+            return 2 * math.pi / sigma, k, inline
+        previous = k
+    raise ValueError("current opposes the wave strongly enough to block it")
 
 
 def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
@@ -1181,7 +1205,9 @@ def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
     for dispersion. Use the returned profile itself for drag at each part.
 
     Solve (omega - k V)^2 = g k tanh(k d) with omega = 2 pi / period_s
-    and sigma = omega - k V > 0. API RP 2A-WSD, 21st ed., Sec. 2.3.1b(1)
+    and sigma = omega - k V > 0, taking the smallest such k. For a profile
+    V = V(k) is solved together with k, not iterated through the uniform
+    solver, so an intermediate V cannot report false blocking. API RP 2A-WSD, 21st ed., Sec. 2.3.1b(1)
     and commentary C2.3.1b(1) are assumed locators (wave_basis_register.yml,
     api2a.current.doppler). DNV-RP-C205, October 2010, Sec. 6.1.2.3 is
     context only. Apply the module breaking screen at the intrinsic period
@@ -1233,7 +1259,9 @@ def doppler_airy_wave(height_m: float, period_s: float, depth_m: float, *,
         **drag_input,
         "heading_deg": heading,
         "time_factor": intrinsic / period,
-        "method": "Doppler shift using wave_loads.theory.apparent_period. Effective current "
+        "method": "Doppler shift using wave_loads.theory.apparent_period for a uniform current "
+                  "and the coupled root of (omega - k V(k))^2 = g k tanh(kd) for a profile. "
+                  "Effective current "
                   "and API RP 2A-WSD 21st ed. Sec. 2.3.1b(1) attribution assumed. "
                   "Breaking screen DNV-RP-C205 (October 2010) Secs. 3.4.6.1-2.",
         "not_established": [
