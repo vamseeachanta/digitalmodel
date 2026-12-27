@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever",
     package=PACKAGE,
-    reviewed_revision="670b986834467e89b5fffae1545ac4d921f34ce3",
+    reviewed_revision="5d4c5dcde83b5b9288ebda6591f88ad5c2b3381c",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -190,7 +190,9 @@ SPEC = kit.ReportSpec(
              {"revision": "Y", "date": "2026-12-26", "change":
               "H18 distinguishes the fixed-anchor displacement from developed-length growth "
               "and corrects the temperature rise, force units and leg calculation. "
-              "The screen outputs are unchanged."}],
+              "The screen outputs are unchanged. Rebinds the reviewed source revision to "
+              "main commit 5d4c5dcd, since branch commit 670b9868 of FIX 029 was dropped "
+              "by the squash merge."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
