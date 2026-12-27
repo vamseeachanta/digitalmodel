@@ -128,7 +128,6 @@ class DrillingRigScraper(VesselScraper):
             source = self.base_url
 
         if df is not None and not df.empty:
-            self.logger.info(f"Successfully scraped {len(df)} drilling rig records")
 
             # Save data
             from datetime import datetime
@@ -140,7 +139,7 @@ class DrillingRigScraper(VesselScraper):
             else:
                 filename = f"drilling_rigs_{self.rig_type}_{year}.csv"
 
-            self.save_vessel_data(
+            _, df = self._save_scrape(
                 df=df,
                 filename=filename,
                 source_url=source,

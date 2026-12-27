@@ -105,6 +105,11 @@ class OCIMFValidator:
             results['errors'].append(f"Missing required columns: {missing_required}")
             results['valid'] = False
 
+        for col in required_cols:
+            if col in df and (df[col].isna().any() or df[col].astype(str).str.strip().eq("").any()):
+                results["valid"] = False
+                results["errors"].append(f"Missing required values in {col}")
+
         # Check for coefficient columns
         missing_coeffs = [col for col in coefficient_cols if col not in df.columns]
         if missing_coeffs:
@@ -146,8 +151,11 @@ class OCIMFValidator:
             if coeff not in df.columns:
                 continue
 
-            values = df[coeff].dropna()
-            if len(values) == 0:
+            values = df[coeff]
+            if (pd.api.types.is_bool_dtype(values) or not pd.api.types.is_numeric_dtype(values)
+                    or not np.isfinite(values).all()):
+                results["valid"] = False
+                results["errors"].append(f"Invalid coefficient values in {coeff}")
                 continue
 
             out_of_range = values[(values < min_val) | (values > max_val)]

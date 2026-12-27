@@ -1,0 +1,141 @@
+"""Synthetic workbook, schema and pipe configuration regressions."""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from click.testing import CliRunner
+
+from digitalmodel.data_systems.data import migration
+from digitalmodel.data_systems.data.__main__ import cli
+from digitalmodel.data_systems.data.catalog import (
+    CatalogEntry, CatalogError, DataCatalog, SchemaValidationError, SchemaValidator,
+)
+from digitalmodel.data_systems.data_manager.configuration import ConfigurationManager
+
+
+def workbook(folder, loads):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "loads.xlsx"
+    pd.DataFrame({"load": loads}).to_excel(path, sheet_name="Peak", index=False)
+    return path
+
+
+def test_rollback_scope(tmp_path, monkeypatch):
+    a, b = tmp_path / "a", tmp_path / "b"
+    workbook(a / "data", [100])
+    monkeypatch.chdir(a)
+    migration.convert_excel_to_parquet(Path("data"))
+    target = Path("data/parquet/loads_Peak.parquet")
+    (b / target).parent.mkdir(parents=True)
+    (b / target).write_bytes(b"other")
+    monkeypatch.chdir(b)
+    migration.rollback_migration(a / target.parent / "migration_manifest.json")
+    assert not (a / target).exists()
+    assert (b / target).read_bytes() == b"other"
+
+
+def test_rollback_preserves_replaced_output(tmp_path):
+    workbook(tmp_path, [100])
+    migration.convert_excel_to_parquet(tmp_path)
+    target = tmp_path / "parquet/loads_Peak.parquet"
+    target.write_bytes(b"replacement")
+    migration.rollback_migration(target.parent / "migration_manifest.json")
+    assert target.read_bytes() == b"replacement"
+
+
+def test_nested_workbooks(tmp_path):
+    workbook(tmp_path / "a", [100])
+    workbook(tmp_path / "b", [200])
+    report = migration.convert_excel_to_parquet(tmp_path, update_catalog=True)
+    assert report.successful_conversions == 2
+    files = sorted(tmp_path.rglob("*.parquet"))
+    assert [pd.read_parquet(p).load.item() for p in files] == [100, 200]
+    assert len(DataCatalog.load_catalog(tmp_path / "catalog.yml").datasets) == 2
+
+
+def test_destination_collision(tmp_path):
+    source = workbook(tmp_path, [100])
+    target = tmp_path / "loads_Peak.parquet"
+    target.write_bytes(b"existing")
+    with pytest.raises(FileExistsError):
+        migration.ExcelToParquetConverter().convert_file(source, tmp_path)
+    assert target.read_bytes() == b"existing"
+
+
+def test_migrated_catalog_round_trip(tmp_path):
+    workbook(tmp_path, [100])
+    migration.convert_excel_to_parquet(tmp_path, update_catalog=True)
+    catalog = DataCatalog.load_catalog(tmp_path / "catalog.yml")
+    assert catalog.load("loads_Peak").load.item() == 100
+
+
+@pytest.mark.parametrize("loads", [[10, 20, 300], [10, 29, 30], [30, 20, 10]])
+def test_numeric_corruption(tmp_path, loads):
+    source = workbook(tmp_path, [10, 20, 30])
+    output = tmp_path / "loads.parquet"
+    pd.DataFrame({"load": loads}).to_parquet(output, index=False)
+    result = migration.validate_data_integrity(source, output)
+    assert not result["success"]
+    assert not result["numeric_stats"]["load"]["match"]
+
+
+def test_cli_verification_failure(tmp_path, monkeypatch):
+    workbook(tmp_path, [100])
+    monkeypatch.setattr(pd, "read_parquet", lambda path: pd.DataFrame({"load": [100, 200]}))
+    result = CliRunner().invoke(cli, ["convert", "--source", str(tmp_path), "--verify"], input="y\n")
+    assert "Successful: 0" in result.output and "Failed: 1" in result.output
+    assert result.exit_code == 1
+
+
+@pytest.mark.parametrize("bad", [-2, float("nan"), float("inf")])
+def test_every_measurement(tmp_path, bad):
+    schema = {"type": "object", "properties": {"wall": {"type": "number", "exclusiveMinimum": 0}}}
+    (tmp_path / "wall.json").write_text(json.dumps(schema))
+    with pytest.raises(SchemaValidationError):
+        SchemaValidator(tmp_path, strict=True).validate(pd.DataFrame({"wall": [10, bad]}), "wall.json")
+
+
+def test_missing_schema(tmp_path):
+    (tmp_path / "wall.csv").write_text("wall\n-2\n")
+    catalog = DataCatalog(tmp_path / "catalog.yml")
+    catalog.add_entry(CatalogEntry("wall", "wall.csv", "csv", "1", "Wall", schema="wall.json"))
+    with pytest.raises(CatalogError):
+        catalog.load("wall", validate=True)
+
+
+@pytest.fixture
+def pipe():
+    manager = ConfigurationManager()
+    manager.config = {
+        "geometry": dict(NominalOD=20, DesignWT=1, CorrosionAllowance=0.125),
+        "material": dict(E=30e6, SMYS=65000, SMUS=75000),
+        "designFactors": {},
+    }
+    return manager
+
+
+def test_geometry_allowance(pipe):
+    pipe.update_geometry_properties()
+    inputs = pipe.get_analysis_input_data()
+    assert inputs["t"] - inputs["CorrosionAllowance"] == 0.875
+    pipe.config["nominalWTAPISTD2RDMethod1"] = {"data": [{"CorrosionAllowance": 0}]}
+    assert pipe.get_analysis_input_data()["CorrosionAllowance"] == 0
+
+
+@pytest.mark.parametrize("wall", [-0.5, 10, float("nan"), True])
+def test_invalid_wall(pipe, wall):
+    pipe.config["geometry"]["DesignWT"] = wall
+    assert pipe.validate_configuration()
+    with pytest.raises(ValueError):
+        pipe.update_geometry_properties()
+
+
+@pytest.mark.parametrize("field,value", [("E", float("nan")), ("SMYS", "65ksi"), ("SMUS", True)])
+def test_invalid_material(pipe, field, value):
+    pipe.update_geometry_properties()
+    pipe.config["material"][field] = value
+    assert pipe.validate_configuration()
+    with pytest.raises(ValueError):
+        pipe.get_analysis_input_data()

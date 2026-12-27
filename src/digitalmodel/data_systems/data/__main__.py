@@ -10,7 +10,7 @@ from typing import Optional
 import click
 from loguru import logger
 
-from digitalmodel.data.migration import (
+from digitalmodel.data_systems.data.migration import (
     convert_excel_to_parquet,
     rollback_migration,
     scan_excel_files,
@@ -103,6 +103,8 @@ def convert(
         click.echo(f"✅ Successfully converted {report.successful_conversions} file(s)")
     else:
         click.echo("❌ No files were converted successfully")
+        sys.exit(1)
+    if report.failed_conversions:
         sys.exit(1)
 
 

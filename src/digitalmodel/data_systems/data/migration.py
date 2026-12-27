@@ -3,6 +3,7 @@ ABOUTME: Excel to Parquet migration utilities for digitalmodel project.
 Provides batch conversion, data integrity validation, and unified data loading.
 """
 
+import hashlib
 import json
 import shutil
 from dataclasses import dataclass, field
@@ -15,6 +16,11 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import yaml
 from loguru import logger
+
+
+def _digest(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 class MigrationManifest:
@@ -56,7 +62,8 @@ class MigrationManifest:
         """
         self.conversions.append({
             "excel_file": str(excel_file),
-            "parquet_files": [str(f) for f in parquet_files],
+            "parquet_files": [str(f.resolve()) for f in parquet_files],
+            "sha256": {str(f.resolve()): _digest(f) for f in parquet_files if f.is_file()},
             "validation": validation_result,
             "timestamp": datetime.now().isoformat(),
         })
@@ -219,12 +226,8 @@ class ExcelToParquetConverter:
                 output_path = output_dir / output_filename
 
                 # Write to Parquet with compression
-                df.to_parquet(
-                    output_path,
-                    engine="pyarrow",
-                    compression=self.compression,
-                    index=False,
-                )
+                with output_path.open("xb") as output:
+                    df.to_parquet(output, engine="pyarrow", compression=self.compression, index=False)
 
                 output_files.append(output_path)
                 logger.debug(f"Converted {excel_file}[{sheet}] -> {output_path}")
@@ -301,17 +304,11 @@ def validate_data_integrity(
                     "parquet_mean": float(df_parquet[col].mean()),
                 }
 
-                # Check if statistics match (within tolerance for floating point)
-                stats_match = (
-                    abs(validation["numeric_stats"][col]["excel_min"] -
-                        validation["numeric_stats"][col]["parquet_min"]) < 1e-6
-                    and abs(validation["numeric_stats"][col]["excel_max"] -
-                            validation["numeric_stats"][col]["parquet_max"]) < 1e-6
-                )
-                validation["numeric_stats"][col]["match"] = stats_match
+                validation["numeric_stats"][col]["match"] = df_excel[col].equals(df_parquet[col])
 
         validation["success"] = (
             validation["row_count_match"] and validation["columns_match"]
+            and all(stats["match"] for stats in validation["numeric_stats"].values())
         )
 
     except Exception as e:
@@ -361,7 +358,7 @@ def convert_excel_to_parquet(
     Returns:
         MigrationReport with conversion statistics
     """
-    source_dir = Path(source_dir)
+    source_dir = Path(source_dir).resolve()
 
     if output_dir is None:
         output_dir = source_dir / "parquet"
@@ -397,7 +394,8 @@ def convert_excel_to_parquet(
             report.total_size_excel += excel_size
 
             # Convert to Parquet
-            parquet_files = converter.convert_file(excel_file, output_dir)
+            relative_dir = excel_file.parent.relative_to(source_dir)
+            parquet_files = converter.convert_file(excel_file, output_dir / relative_dir)
 
             # Calculate Parquet file sizes
             for pf in parquet_files:
@@ -422,8 +420,11 @@ def convert_excel_to_parquet(
                                 f"Validation failed for {excel_file.name}[{sheet_name}]"
                             )
 
-            # Record success
+            # Keep failed outputs in the manifest for rollback, out of the catalog.
             manifest.add_conversion(excel_file, parquet_files, validation_results)
+            if verify and (len(validation_results) != len(excel_data.sheet_names)
+                           or any(not v["success"] for v in validation_results.values())):
+                raise ValueError("Parquet verification failed")
             report.successful_conversions += 1
 
             logger.success(f"✓ Converted {excel_file.name} -> {len(parquet_files)} Parquet file(s)")
@@ -470,9 +471,12 @@ def _update_catalog(data_dir: Path, manifest: MigrationManifest) -> None:
     if "datasets" not in catalog:
         catalog["datasets"] = {}
 
+    data_dir = data_dir.resolve()
     # Add Parquet entries
     for conversion in manifest.conversions:
-        excel_file = Path(conversion["excel_file"])
+        if any(not v["success"] for v in conversion["validation"].values()):
+            continue
+        excel_file = Path(conversion["excel_file"]).resolve()
         parquet_files = [Path(pf) for pf in conversion["parquet_files"]]
 
         for parquet_file in parquet_files:
@@ -482,14 +486,17 @@ def _update_catalog(data_dir: Path, manifest: MigrationManifest) -> None:
             except ValueError:
                 rel_path = parquet_file
 
-            # Use stem as dataset name
-            dataset_name = parquet_file.stem
+            folder = excel_file.parent.relative_to(data_dir)
+            dataset_name = (folder / parquet_file.stem).as_posix()
 
             catalog["datasets"][dataset_name] = {
-                "path": str(rel_path),
+                "name": dataset_name,
+                "file": str(rel_path),
                 "format": "parquet",
-                "source_excel": str(excel_file.name),
-                "migrated_at": conversion["timestamp"],
+                "version": "1.0.0",
+                "description": f"Converted from {excel_file.name}",
+                "source": str(excel_file.relative_to(data_dir)),
+                "created_at": conversion["timestamp"],
             }
 
     # Save updated catalog
@@ -568,10 +575,18 @@ def rollback_migration(manifest_path: Path) -> None:
         parquet_files = [Path(pf) for pf in conversion["parquet_files"]]
 
         for parquet_file in parquet_files:
-            if parquet_file.exists():
-                parquet_file.unlink()
-                deleted_count += 1
-                logger.debug(f"Deleted {parquet_file}")
+            if not parquet_file.exists():
+                continue
+            if (not parquet_file.is_absolute() or parquet_file.suffix != ".parquet"
+                    or parquet_file.resolve() != parquet_file
+                    or not parquet_file.is_relative_to(Path(manifest_path).resolve().parent)
+                    or not parquet_file.is_file()
+                    or conversion.get("sha256", {}).get(str(parquet_file)) != _digest(parquet_file)):
+                logger.warning(f"Skipping unverified output {parquet_file}")
+                continue
+            parquet_file.unlink()
+            deleted_count += 1
+            logger.debug(f"Deleted {parquet_file}")
 
     logger.success(f"Rollback complete. Deleted {deleted_count} Parquet files.")
     logger.info("Original Excel files preserved.")

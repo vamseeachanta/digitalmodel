@@ -5,6 +5,7 @@ Provides unified API for data discovery, validation, and loading across the digi
 
 import hashlib
 import json
+import math
 import warnings
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
@@ -13,7 +14,8 @@ from typing import Dict, List, Optional, Any, Union
 
 import pandas as pd
 import yaml
-from jsonschema import validate, ValidationError, Draft7Validator
+from jsonschema import ValidationError
+from jsonschema.validators import validator_for
 
 
 # ============================================================================
@@ -161,21 +163,27 @@ class SchemaValidator:
         """
         schema = self.load_schema(schema_name)
 
-        # Convert DataFrame to dict if needed
+        cls = validator_for(schema)
+        cls.check_schema(schema)
+        validator = cls(schema)
+        records = data.to_dict(orient="records") if isinstance(data, pd.DataFrame) else [data]
+        valid = True
+        for index, record in enumerate(records):
+            try:
+                if isinstance(record, dict) and any(
+                    isinstance(v, float) and not math.isfinite(v) for v in record.values()
+                ):
+                    raise ValidationError("nonfinite measurement")
+                validator.validate(record)
+            except ValidationError as e:
+                message = f"Validation failed at row {index}: {e.message}"
+                if self.strict:
+                    raise SchemaValidationError(message) from e
+                warnings.warn(message, UserWarning)
+                valid = False
+
         if isinstance(data, pd.DataFrame):
-            data = data.to_dict(orient="records")
-            # Validate first row as sample
-            if data:
-                data = data[0]
-
-        try:
-            validate(instance=data, schema=schema)
-        except ValidationError as e:
-            if self.strict:
-                raise SchemaValidationError(f"Validation failed: {e.message}") from e
-            else:
-                warnings.warn(f"Validation warning: {e.message}", UserWarning)
-
+            data = dict.fromkeys(data.columns)
         # Check for unknown fields (not in schema)
         if isinstance(data, dict) and "properties" in schema:
             known_fields = set(schema["properties"].keys())
@@ -189,7 +197,7 @@ class SchemaValidator:
                 else:
                     warnings.warn(msg, UserWarning)
 
-        return True
+        return valid
 
 
 # ============================================================================
@@ -508,8 +516,11 @@ class DataCatalog:
         data = self._load_by_format(entry.format, file_path, **load_kwargs)
 
         # Validate if requested
-        if validate and entry.schema and self.validator:
-            self.validator.validate(data, entry.schema)
+        if validate:
+            if not entry.schema or not self.validator:
+                raise CatalogError(f"No schema available for {name}")
+            if not self.validator.validate(data, entry.schema):
+                raise SchemaValidationError(f"Invalid dataset: {name}")
 
         return data
 

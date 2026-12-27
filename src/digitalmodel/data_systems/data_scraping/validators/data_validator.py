@@ -4,6 +4,8 @@ Data Validator
 Validates scraped data for completeness, accuracy, and quality.
 """
 
+import math
+
 import pandas as pd
 import logging
 from typing import Dict, List, Optional, Any
@@ -11,6 +13,10 @@ from pathlib import Path
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import yaml
+
+
+NUMERIC_FIELDS = {"year_built", "length_m", "beam_m", "depth_m", "draft_m",
+                  "displacement_tonnes", "deadweight_tonnes", "water_depth_m"}
 
 
 class DataValidator:
@@ -85,6 +91,13 @@ class DataValidator:
                 results['issues'].append(f'Missing required fields: {missing_fields}')
                 results['quality_score'] -= 20
 
+            for field in NUMERIC_FIELDS.intersection(required_fields, df.columns):
+                values = pd.to_numeric(df[field], errors="coerce")
+                if (df[field].map(pd.api.types.is_bool).any() or values.isna().any()
+                        or not values.map(math.isfinite).all() or (values <= 0).any()):
+                    results["valid"] = False
+                    results["issues"].append(f"Invalid required measurement: {field}")
+
         # Check for missing data
         missing_data = self._check_missing_data(df)
         if missing_data:
@@ -98,9 +111,16 @@ class DataValidator:
                 results['quality_score'] -= 15
 
         # Check for duplicates
-        if unique_field and unique_field in df.columns:
+        if unique_field and unique_field not in df.columns:
+            results["valid"] = False
+            results["issues"].append(f"Missing unique field: {unique_field}")
+        elif unique_field:
+            if df[unique_field].isna().any():
+                results["valid"] = False
+                results["issues"].append(f"Missing {unique_field} values")
             duplicates = df[unique_field].duplicated().sum()
             if duplicates > 0:
+                results["valid"] = False
                 results['issues'].append(f'{duplicates} duplicate {unique_field} values')
                 results['quality_score'] -= min(20, duplicates * 2)
 
@@ -151,10 +171,7 @@ class DataValidator:
         issues = []
 
         # Check numeric fields that should be numeric
-        numeric_fields = ['year_built', 'length_m', 'beam_m', 'depth_m',
-                         'draft_m', 'displacement_tonnes', 'water_depth_m']
-
-        for field in numeric_fields:
+        for field in sorted(NUMERIC_FIELDS):
             if field in df.columns:
                 non_numeric = pd.to_numeric(df[field], errors='coerce').isna().sum()
                 if non_numeric > 0 and not df[field].isna().all():

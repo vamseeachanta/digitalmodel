@@ -11,11 +11,12 @@ from pathlib import Path
 import pandas as pd
 from datetime import datetime
 
-# Add parent to path
-sys.path.insert(0, str(Path(__file__).parent))
-
-from scrapers.pdf_extractor import PDFExtractor
-from validators.data_validator import DataValidator
+if __package__:
+    from .scrapers.pdf_extractor import PDFExtractor
+    from .validators.data_validator import DataValidator
+else:
+    from scrapers.pdf_extractor import PDFExtractor
+    from validators.data_validator import DataValidator
 
 
 def main():
@@ -34,6 +35,9 @@ def main():
     # Count PDFs
     pdf_files = list(pdf_dir.glob("*.pdf"))
     print(f"\nFound {len(pdf_files)} PDF files in {pdf_dir}")
+
+    if not pdf_files:
+        sys.exit(f"No input PDFs found in {pdf_dir}")
 
     # Initialize extractor
     extractor = PDFExtractor(output_dir=output_dir)
@@ -74,9 +78,8 @@ def main():
     print(f"Successful: {success_count} ({success_count/len(pdf_files)*100:.1f}%)")
     print(f"Failed: {failure_count} ({failure_count/len(pdf_files)*100:.1f}%)")
 
-    if not all_data:
-        print("\n✗ No data extracted from any PDFs - exiting")
-        return
+    if failure_count:
+        sys.exit(f"Extraction failed for {failure_count} PDFs. Existing catalogue preserved.")
 
     # Combine all data
     print(f"\n{'='*70}")

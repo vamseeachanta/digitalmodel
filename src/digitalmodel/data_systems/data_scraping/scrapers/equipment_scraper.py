@@ -11,6 +11,7 @@ from typing import Optional, Dict, Any, List
 from pathlib import Path
 from bs4 import BeautifulSoup
 from .base_scraper import BaseScraper
+from .measurements import NUMBER, number
 
 
 class EquipmentScraper(BaseScraper):
@@ -114,10 +115,10 @@ class EquipmentScraper(BaseScraper):
 
         # Common patterns: LxWxH, LxW, Diameter x Length
         patterns = {
-            'length': r'(?:length|l|len)[:\s]*([0-9.]+)\s*([a-z]+)',
-            'width': r'(?:width|w|beam)[:\s]*([0-9.]+)\s*([a-z]+)',
-            'height': r'(?:height|h)[:\s]*([0-9.]+)\s*([a-z]+)',
-            'diameter': r'(?:diameter|dia|d)[:\s]*([0-9.]+)\s*([a-z]+)',
+            'length': r'\b(?:length|l|len)[:\s]*([0-9.]+)\s*([a-z]+)',
+            'width': r'\b(?:width|w|beam)[:\s]*([0-9.]+)\s*([a-z]+)',
+            'height': r'\b(?:height|h)[:\s]*([0-9.]+)\s*([a-z]+)',
+            'diameter': r'\b(?:diameter|dia|d)[:\s]*([0-9.]+)\s*([a-z]+)',
         }
 
         for key, pattern in patterns.items():
@@ -127,16 +128,19 @@ class EquipmentScraper(BaseScraper):
                 dimensions[f'{key}_{unit}'] = float(value)
 
         # Simple LxWxH pattern
-        simple_match = re.search(r'([0-9.]+)\s*[x×]\s*([0-9.]+)(?:\s*[x×]\s*([0-9.]+))?', dimension_str)
+        simple_match = re.fullmatch(
+            rf"\s*({NUMBER})\s*[x×]\s*({NUMBER})(?:\s*[x×]\s*({NUMBER}))?\s*(mm|cm|m|ft|in)?\s*",
+            dimension_str,
+        )
         if simple_match and not dimensions:
-            values = [float(v) for v in simple_match.groups() if v]
-            if len(values) == 2:
-                dimensions['length_m'] = values[0]
-                dimensions['width_m'] = values[1]
-            elif len(values) == 3:
-                dimensions['length_m'] = values[0]
-                dimensions['width_m'] = values[1]
-                dimensions['height_m'] = values[2]
+            factor = {"mm": 0.001, "cm": 0.01, "m": 1, "ft": 0.3048, "in": 0.0254}
+            scale = factor[simple_match[4] or "m"]
+            for key, token in zip(("length_m", "width_m", "height_m"), simple_match.groups()[:3]):
+                if token is not None:
+                    value = number(token)
+                    if value is None or value <= 0:
+                        return {}
+                    dimensions[key] = value * scale
 
         return dimensions
 
@@ -155,13 +159,15 @@ class EquipmentScraper(BaseScraper):
 
         weight_str = str(weight_str).lower()
 
-        # Extract number and unit
-        match = re.search(r'([0-9,.]+)\s*(kg|t|ton|tonne|lb|lbs|pounds?)', weight_str, re.IGNORECASE)
+        match = re.search(
+            rf"(?<![\d.,])({NUMBER})\s*(kg|t|tons?|tonnes?|lbs?|pounds?)\s*$", weight_str
+        )
         if not match:
             return None
-
-        value_str, unit = match.groups()
-        value = float(value_str.replace(',', ''))
+        value = number(match[1])
+        if value is None or value <= 0:
+            return None
+        unit = match[2].rstrip("s")
 
         # Convert to kg
         conversions = {
@@ -170,12 +176,10 @@ class EquipmentScraper(BaseScraper):
             'ton': 1000.0,
             'tonne': 1000.0,
             'lb': 0.453592,
-            'lbs': 0.453592,
             'pound': 0.453592,
-            'pounds': 0.453592,
         }
 
-        return value * conversions.get(unit.lower(), 1.0)
+        return value * conversions[unit]
 
     def parse_capacity(self, capacity_str: str) -> Dict[str, Any]:
         """
@@ -193,27 +197,21 @@ class EquipmentScraper(BaseScraper):
         capacity = {}
         capacity_str = str(capacity_str).lower()
 
-        # Common patterns for load ratings
-        patterns = {
-            'working_load': r'(?:working|safe working|swl)[:\s]*([0-9,.]+)\s*([a-z]+)',
-            'breaking_load': r'(?:breaking|break|mbl|minimum breaking)[:\s]*([0-9,.]+)\s*([a-z]+)',
-            'capacity': r'(?:capacity|cap)[:\s]*([0-9,.]+)\s*([a-z]+)',
+        labels = {
+            "working_load": "working|safe working|swl",
+            "breaking_load": "breaking|break|mbl|minimum breaking",
+            "capacity": "capacity|cap",
         }
+        rating = rf"({NUMBER})\s*(kn|t|tons?|tonnes?|kg|n|mn)\b(?!\s*(?:[/·*^-]|per\b))"
+        for key, label in labels.items():
+            match = re.search(rf"\b(?:{label})[:\s]*{rating}", capacity_str)
+            if match and (value := number(match[1])) is not None and value > 0:
+                capacity[f"{key}_{match[2]}"] = value
 
-        for key, pattern in patterns.items():
-            match = re.search(pattern, capacity_str, re.IGNORECASE)
-            if match:
-                value_str, unit = match.groups()
-                value = float(value_str.replace(',', ''))
-                capacity[f'{key}_{unit}'] = value
-
-        # Generic pattern for any load value
         if not capacity:
-            match = re.search(r'([0-9,.]+)\s*(kn|t|ton|tonne|kg)', capacity_str, re.IGNORECASE)
-            if match:
-                value_str, unit = match.groups()
-                value = float(value_str.replace(',', ''))
-                capacity[f'capacity_{unit.lower()}'] = value
+            match = re.fullmatch(rf"\s*{rating}\s*", capacity_str)
+            if match and (value := number(match[1])) is not None and value > 0:
+                capacity[f"capacity_{match[2]}"] = value
 
         return capacity
 

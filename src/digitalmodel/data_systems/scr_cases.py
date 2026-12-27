@@ -246,7 +246,11 @@ def scr_row(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> dict[str,
 
 def line_type(row: dict[str, Any]) -> dict[str, Any]:
     """Riser pipe line type of a row, with closed-form steel section properties."""
-    od, bore = row["od_m"], row["riser_pipe_id_m"]
+    od = _POSITIVE("od_m", row["od_m"])
+    bore = _POSITIVE("riser_pipe_id_m", row["riser_pipe_id_m"])
+    flow_bore = _POSITIVE("flowline_id_m", row["flowline_id_m"])
+    if max(bore, flow_bore) >= od:
+        raise ValueError("riser_pipe_id_m and flowline_id_m must be below od_m")
     area = math.pi / 4.0 * (od**2 - bore**2)
     coated = od + 2.0 * row["coating_thickness_m"]
     coating_area = math.pi / 4.0 * (coated**2 - od**2)
@@ -322,7 +326,8 @@ def expand_matrix(
 
     Axis values are study inputs, not catalogue values: each case keeps them in
     ``parameters`` and its basis status is ``synthetic``. Pass ``line_types.0``
-    with values from ``line_type`` to vary the pipe size.
+    with values from ``line_type`` to vary the pipe size. Independent geometry
+    changes and axes that overlap a parent section are refused.
 
     Accepted domain: ``axes`` is a non-empty dict of dotted paths, each to a
     non-empty list of values. A value on a path of ``AXIS_DOMAINS``, or a
@@ -349,6 +354,16 @@ def expand_matrix(
     if not isinstance(axes, dict):
         raise CaseSpecError(f"axes must be a dict of paths to value lists, got {axes!r}")
     axes = {path: _clean_axis(path, values) for path, values in axes.items()}
+    for path in axes:
+        if not isinstance(path, str):
+            raise CaseSpecError("axis paths must be strings")
+        parts = path.split(".")
+        if any(".".join(parts[:i]) in axes for i in range(1, len(parts))):
+            raise CaseSpecError(f"overlapping axes at {path}")
+        if parts[0] == "line_types" and parts[-1] in {
+            "outer_diameter_m", "inner_diameter_m", "wall_thickness_m", "coating_thickness_m",
+        }:
+            raise ValueError(f"{path}: vary the complete line type with line_type()")
     base["basis"] = {
         "status": "synthetic",
         "statement": (f"parametric variation of cited row {row_id}; the values in parameters "
@@ -719,7 +734,7 @@ def touchdown_bearing_factor(rows, roughness: str, h_over_d: float,
     if roughness not in _ROUGHNESS:
         raise ValueError("roughness must be 'smooth' or 'rough'")
     h = float(h_over_d)
-    w = float(w_over_d)
+    w = validate.finite("w_over_d", w_over_d)
     if not math.isfinite(h) or h <= 0.0:
         raise ValueError("h_over_d must be a finite value above 0")
     if h >= 0.5:

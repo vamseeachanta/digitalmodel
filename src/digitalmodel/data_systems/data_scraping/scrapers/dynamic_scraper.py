@@ -17,7 +17,6 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import TimeoutException, WebDriverException
-from webdriver_manager.chrome import ChromeDriverManager
 
 from .base_scraper import BaseScraper
 
@@ -61,6 +60,8 @@ class DynamicScraper(BaseScraper):
         """Initialize Selenium WebDriver."""
         if self.driver is not None:
             return  # Already initialized
+
+        from webdriver_manager.chrome import ChromeDriverManager
 
         self.logger.info("Initializing Selenium WebDriver...")
 
@@ -163,15 +164,7 @@ class DynamicScraper(BaseScraper):
         if html is None:
             return []
 
-        # Use pandas to extract tables from rendered HTML
-        try:
-            from io import StringIO
-            tables = pd.read_html(StringIO(html))
-            self.logger.info(f"Extracted {len(tables)} tables from dynamic content")
-            return tables
-        except ValueError as e:
-            self.logger.warning(f"No tables found in HTML: {e}")
-            return []
+        return self.extract_tables(html)
 
     def scrape_dynamic(
         self,
@@ -205,12 +198,8 @@ class DynamicScraper(BaseScraper):
                 # Get table HTML
                 table_html = table_element.get_attribute('outerHTML')
 
-                # Parse with pandas
-                from io import StringIO
-                tables = pd.read_html(StringIO(table_html))
-
-                if tables:
-                    return tables[0]
+                tables = self.extract_tables(table_html)
+                return tables[0] if tables and len(tables[0]) >= min_rows else None
 
             except TimeoutException:
                 self.logger.error(f"Table not found with selector: {table_selector}")

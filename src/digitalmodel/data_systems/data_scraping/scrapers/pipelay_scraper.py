@@ -4,6 +4,9 @@ Pipelay Vessel Scraper
 Scrapes pipelay vessel data from online sources.
 """
 
+from hashlib import sha256
+from uuid import uuid4
+
 import pandas as pd
 from typing import Optional
 from .vessel_scraper import VesselScraper
@@ -92,12 +95,12 @@ class PipelayVesselScraper(VesselScraper):
             return None
 
         if df is not None and not df.empty:
-            self.logger.info(f"Successfully scraped {len(df)} pipelay vessel records")
 
             from datetime import datetime
-            filename = f"pipelay_vessels_{datetime.now().year}.csv"
+            source_id = sha256(source.encode()).hexdigest()[:12]
+            filename = f"pipelay_vessels_{datetime.now().year}_{source_id}_{uuid4().hex}.csv"
 
-            self.save_vessel_data(
+            _, df = self._save_scrape(
                 df=df,
                 filename=filename,
                 source_url=source,

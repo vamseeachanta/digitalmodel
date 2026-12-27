@@ -1,0 +1,1 @@
+- Reject inconsistent SCR sweeps and correct wave sector counts and marine measurement units. Validate engineering inputs, retain distinct vessel and equipment records, and protect converted datasets during migration and rollback.

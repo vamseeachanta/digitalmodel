@@ -6,7 +6,6 @@ Uses pdfplumber for table extraction and text analysis.
 """
 
 import pandas as pd
-import pdfplumber
 import re
 from typing import List, Dict, Any, Optional
 from pathlib import Path
@@ -52,6 +51,8 @@ class PDFExtractor:
         tables = []
 
         try:
+            import pdfplumber
+
             with pdfplumber.open(pdf_path) as pdf:
                 self.logger.info(f"PDF has {len(pdf.pages)} pages")
 
@@ -105,6 +106,8 @@ class PDFExtractor:
         """
         text = ""
         try:
+            import pdfplumber
+
             with pdfplumber.open(pdf_path) as pdf:
                 for page in pdf.pages:
                     page_text = page.extract_text()
@@ -182,21 +185,20 @@ class PDFExtractor:
             'energy_absorption_kj': ['energy', 'e', 'energy (kj)', 'absorption'],
         }
 
-        # Rename columns based on mappings
-        for standard_col, variations in column_mappings.items():
-            for col in df_clean.columns:
-                col_lower = str(col).lower().strip()
-                if col_lower in variations:
-                    df_clean.rename(columns={col: standard_col}, inplace=True)
-                    break
-
-        # Clean numeric columns
-        numeric_cols = ['diameter_m', 'length_m', 'width_m', 'height_m', 'weight_kg',
-                       'deflection_percent', 'reaction_force_kn', 'energy_absorption_kj']
-
-        for col in numeric_cols:
-            if col in df_clean.columns:
-                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        # Map by position so repeated headers cannot select a whole DataFrame.
+        aliases = {alias: key for key, names in column_mappings.items() for alias in names}
+        names = []
+        for index, col in enumerate(df_clean.columns):
+            key = aliases.get(str(col).lower().strip(), col)
+            name = key
+            suffix = 2
+            while name in names:
+                name = f"{key}_{suffix}"
+                suffix += 1
+            names.append(name)
+            if key in column_mappings and key != "product_name":
+                df_clean.isetitem(index, pd.to_numeric(df_clean.iloc[:, index], errors="coerce"))
+        df_clean.columns = names
 
         return df_clean
 
@@ -327,6 +329,8 @@ class PDFExtractor:
         }
 
         try:
+            import pdfplumber
+
             with pdfplumber.open(pdf_path) as pdf:
                 analysis['pages'] = len(pdf.pages)
 

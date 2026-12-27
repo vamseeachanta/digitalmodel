@@ -10,6 +10,7 @@ Provides common functionality for all web scrapers including:
 """
 
 import time
+import re
 import logging
 from io import StringIO
 import requests
@@ -193,7 +194,14 @@ class BaseScraper:
         """
         try:
             # Literal HTML must be wrapped: pandas 2.1 deprecated it (#4982).
-            tables = pd.read_html(StringIO(html))
+            tables = pd.read_html(StringIO(html), thousands=None)
+            # Leave grouped digits to the measurement parser.
+            for table in tables:
+                for col in table.select_dtypes(include=["object", "string"]):
+                    table[col] = table[col].map(
+                        lambda v: float(v.replace(",", "."))
+                        if isinstance(v, str) and re.fullmatch(r"[+-]?\d+,\d{1,2}", v) else v
+                    )
             self.logger.info(f"Extracted {len(tables)} tables from HTML")
             return tables
         except ValueError as e:
