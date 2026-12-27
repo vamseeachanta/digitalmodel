@@ -257,3 +257,21 @@ def test_prerequisite_must_pass_before_dependent_step():
     assert _FAT.validate([second, first])["passed"] == 2
     first.actual_value = "99 MOhm"
     assert _FAT.validate([first, second])["passed"] == 0
+
+
+@pytest.mark.parametrize("first_time, second_time, credited", [
+    ("2026-12-24", "2026-12-24T09:00", 1),   # the date-only reading may follow 09:00
+    ("2026-12-24", "2026-12-25T00:00", 2),   # the whole prerequisite day ends first
+    ("2026-12-24T09:00", "2026-12-24T09:00:30", 1),  # same minute
+    ("2026-12-24T09:00", "2026-12-24T09:01", 2),
+    ("09:00", "2026-12-24T10:00", 1),        # a time alone has no date to compare
+    ("2026-12-24T09:00Z", "2026-12-24T10:00", 1),  # aware against naive
+])
+def test_prerequisite_precision_must_establish_strict_order(first_time, second_time, credited):
+    first = _result("FAT-001", "250 MOhm")
+    first.timestamp = first_time
+    second = _result("FAT-002", "OK")
+    second.timestamp = second_time
+    summary = _FAT.validate([first, second])
+    assert summary["passed"] == credited
+    assert bool(summary["errors"]) is (credited == 1)

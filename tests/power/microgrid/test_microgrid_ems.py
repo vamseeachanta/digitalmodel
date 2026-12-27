@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from digitalmodel.power.microgrid.bess_controller import BESSController
@@ -162,3 +163,19 @@ def test_text_battery_obeys_reserve():
 def test_invalid_frequency_evidence_blocks_dispatch(times, hz):
     with pytest.raises(ValueError):
         _make_ems().update(100, times, hz, 0, 0)
+
+
+@pytest.mark.parametrize("rating", [float("nan"), float("inf"), 0.0, -5.0, True, "50", None,
+                                    np.timedelta64(50, "s"), np.bool_(True), 50 + 0j])
+def test_unknown_battery_rating_cannot_supply_power(rating):
+    # min(50, nan) is 50, so a NaN rating used to serve the whole 50 kW load.
+    with pytest.raises((TypeError, ValueError), match="capacity_kw"):
+        DERAsset("A", DERType.BESS, rating, 0, 1)
+
+
+def test_numpy_integer_rating_is_accepted():
+    asset = DERAsset("A", DERType.BESS, np.int32(20), 0, 1)
+    ems = MicrogridEMS([asset], BESSController(100, 50), IslandDetector())
+    state = ems.update(50, [0, 1], [60, 58], 0, 0)
+    assert asset.capacity_kw == 20.0 and type(asset.capacity_kw) is float
+    assert state.total_generation_kw == 20.0 and state.unserved_load_kw == 30.0

@@ -413,6 +413,14 @@ def test_two_inverse_curve_crossings():
         assert current == pytest.approx(expected, abs=.002)
 
 
+def test_exact_upper_endpoint_root_does_not_hide_first_crossing():
+    # This MI dial makes 5,000 A an exact root of the time difference in floating point.
+    # Independent 40-digit bisection gives the first crossing at 635.154262 A.
+    vi = _relay(.3, CurveType.VERY_INVERSE)
+    mi = _relay(0.2003903916115423, CurveType.MODERATELY_INVERSE)
+    current, _ = time_current_intersection(vi, mi, (150, 5000))
+    assert current == pytest.approx(635.154262, abs=1e-3)
+
 def test_intersection_at_low_endpoint():
     delay = .2 * (19.61 / (5**2 - 1) + .491)
     assert time_current_intersection(

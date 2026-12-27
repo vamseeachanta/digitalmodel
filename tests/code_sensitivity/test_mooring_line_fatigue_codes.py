@@ -99,6 +99,22 @@ def test_rope_extrema_outside_tension_domain(mean):
         code_sensitivity(MODULE, case, API)
 
 
+@pytest.mark.parametrize("code", [API, E301_2009])
+def test_rope_range_above_mbs_refused_without_mean(code):
+    # 5,200 kN range against 5,000 kN MBS: mean +/- 2,600 kN cannot stay in [0, 5,000] for any mean.
+    case = dict(CASE, component="stranded_rope", mbs_kn=5000, tension_range_kn=5200, cycles_per_year=1,
+                adjacent_damage_ratio=.9)
+    with pytest.raises(ValueError, match="exceeds mbs_kn"):
+        code_sensitivity(MODULE, case, code)
+
+
+def test_rope_range_equal_to_mbs_still_runs_without_mean():
+    # Range = MBS fits with mean 2,500 kN, so the missing mean leaves API unavailable, not refused.
+    case = dict(CASE, component="stranded_rope", mbs_kn=5000, tension_range_kn=5000, cycles_per_year=1,
+                adjacent_damage_ratio=.9)
+    api = code_sensitivity(MODULE, case, E301_2009)["codes"][0]
+    assert api["available"] is False
+
 def test_factor_cannot_reduce_unfactored_damage():
     case = dict(CASE, tension_range_kn=180, adjacent_damage_ratio=.9, gamma_f_dnvgl_2018=.5)
     with pytest.raises(ValueError, match="gamma_f_dnvgl_2018"):

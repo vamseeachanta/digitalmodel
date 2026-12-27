@@ -282,11 +282,24 @@ def validate_binding(
     Returns
     -------
     dict
-        ``{"pass": bool, "issues": list[str]}``
+        ``{"pass": bool, "issues": list[str]}``. Each of the three dataset
+        references must be non-blank text; a missing one (``""``, blank or
+        not a string, such as ``None``) is an issue and the references are
+        not compared.
     """
     issues: list[str] = []
 
-    if publisher.dataset.dataset_ref != publisher.control_block.dataset_ref:
+    refs = {
+        "published dataset_ref": publisher.dataset.dataset_ref,
+        "control block dataset_ref": publisher.control_block.dataset_ref,
+        "subscriber dataset_ref": subscriber.subscribed_dataset_ref,
+    }
+    missing = [label for label, ref in refs.items() if not isinstance(ref, str) or not ref.strip()]
+    # Two missing references are equal but bind nothing; compare only populated ones.
+    issues.extend(f"{label} is missing" for label in missing)
+    refs_known = not missing
+
+    if refs_known and publisher.dataset.dataset_ref != publisher.control_block.dataset_ref:
         issues.append("published dataset_ref differs from control block dataset_ref")
 
     if subscriber.subscribed_app_id != publisher.control_block.app_id:
@@ -295,7 +308,7 @@ def validate_binding(
             f"publisher={publisher.control_block.app_id}"
         )
 
-    if (
+    if refs_known and (
         subscriber.subscribed_dataset_ref
         != publisher.control_block.dataset_ref
     ):

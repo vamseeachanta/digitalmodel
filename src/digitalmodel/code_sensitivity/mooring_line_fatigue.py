@@ -93,7 +93,16 @@ def _check_gamma(gamma_f):
 
 
 def _check_rope_cycle(inputs):
-    if inputs["component"] not in ROPES or inputs.get("mbs_kn") is None or inputs.get("mean_load_ratio") is None:
+    """Refuse a rope cycle that cannot lie in [0, mbs_kn].
+
+    With a known MBS, a range above it fits no mean, so it is refused even
+    when the mean load ratio is missing; the mean check needs both.
+    """
+    if inputs["component"] not in ROPES or inputs.get("mbs_kn") is None:
+        return
+    if inputs["tension_range_kn"] > inputs["mbs_kn"]:
+        raise ValueError("rope tension range exceeds mbs_kn: no mean keeps the tension between zero and mbs_kn")
+    if inputs.get("mean_load_ratio") is None:
         return
     mean = inputs["mean_load_ratio"] * inputs["mbs_kn"]
     half_range = inputs["tension_range_kn"] / 2

@@ -334,6 +334,16 @@ def test_binding_checks_actual_published_dataset(sample_publisher):
     assert not validate_binding(sample_publisher, GOOSESubscriber("S", 1, ref))["pass"]
 
 
+
+@pytest.mark.parametrize("ref", ["", "   ", None, float("nan"), 0])
+def test_binding_requires_populated_dataset_references(sample_publisher, ref):
+    # Equal missing references bind nothing: three empty or None values must not pass.
+    sample_publisher.dataset.dataset_ref = ref
+    sample_publisher.control_block.dataset_ref = ref
+    result = validate_binding(sample_publisher, GOOSESubscriber("S", sample_publisher.control_block.app_id, ref))
+    assert result["pass"] is False
+    assert len([i for i in result["issues"] if "missing" in i]) == 3
+
 @pytest.mark.parametrize("kind,value", [
     (DAType.INT32, 2**31), (DAType.INT32, -2**31 - 1), (DAType.INT32, True),
     (DAType.BOOLEAN, None), (DAType.FLOAT32, 1e40), (DAType.VISIBLE_STRING, "\n"),

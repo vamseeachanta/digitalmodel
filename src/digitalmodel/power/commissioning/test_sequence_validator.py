@@ -8,11 +8,16 @@ validates results against expected sequences, and produces punch lists.
 import csv
 import re
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Decimal, InvalidOperation, localcontext
 from enum import Enum
 
 from digitalmodel.common import validate
+
+# ISO 8601 extended forms accepted for result timestamps: YYYY-MM-DD, optionally
+# followed by T or a space and HH[:MM[:SS[.fff]]] with an optional zone, or a time alone.
+_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](.+))?", re.ASCII | re.DOTALL)
+_CLOCK = re.compile(r"\d{2}(?::(\d{2})(?::(\d{2})(?:[.,](\d{1,6}))?)?)?(?:Z|[+-]\d{2}:\d{2})?", re.ASCII)
 
 
 class CommissioningPhase(str, Enum):
@@ -288,16 +293,61 @@ class TestResultsValidator:
         return by_id
 
     @staticmethod
-    def _earlier(first: str, second: str) -> bool:
-        """Require comparable ISO timestamps or two times on the same day."""
+    def _span(text: str):
+        """Return (earliest instant, resolution, dated) of an ISO date, datetime or time.
+
+        The resolution is the unit of the last field given: a date alone covers
+        its whole day, ``09:00`` covers a minute and ``09:00:00.5`` a tenth of a
+        second. Return None for text that is not one of these forms.
+        """
+        if not isinstance(text, str):
+            return None
+        text = text.strip()
+        dated = _DATE.fullmatch(text)
+        date_part, clock_text = dated.groups() if dated else (None, text)
+        clock = None if clock_text is None else _CLOCK.fullmatch(clock_text)
+        if clock_text is not None and clock is None:
+            return None
+        if clock is None:
+            resolution = timedelta(days=1)
+        elif clock.group(3):
+            resolution = timedelta(seconds=10.0 ** -len(clock.group(3)))
+        elif clock.group(2):
+            resolution = timedelta(seconds=1)
+        elif clock.group(1):
+            resolution = timedelta(minutes=1)
+        else:
+            resolution = timedelta(hours=1)
         try:
-            return datetime.fromisoformat(first) < datetime.fromisoformat(second)
+            if date_part is None:
+                start = datetime.combine(datetime.min.date(), time.fromisoformat(text))
+                if start.tzinfo is not None:
+                    return None  # a time zone without a date has no defined instant
+            else:
+                start = datetime.fromisoformat(text)
         except ValueError:
-            try:
-                return time.fromisoformat(first) < time.fromisoformat(second)
-            except (TypeError, ValueError):
-                return False
-        except TypeError:
+            return None
+        return start, resolution, date_part is not None
+
+    @classmethod
+    def _earlier(cls, first: str, second: str) -> bool:
+        """True only when every instant ``first`` can name precedes ``second``.
+
+        Both must be ISO datetimes (or dates) or both same-day times, with
+        matching time-zone awareness. A prerequisite given only to the day
+        (or minute) can have happened at any instant of that day (or minute),
+        so it is strictly earlier only if that whole period ends no later
+        than the dependent's earliest instant.
+        """
+        a, b = cls._span(first), cls._span(second)
+        if a is None or b is None:
+            return False
+        (start_a, res_a, dated_a), (start_b, _, dated_b) = a, b
+        if dated_a != dated_b:  # a time of day alone cannot be placed against a date
+            return False
+        try:
+            return start_a + res_a <= start_b
+        except (TypeError, OverflowError):  # naive against aware, or past datetime.max
             return False
 
     def validate(self, results: list[TestResult]) -> dict:
@@ -306,6 +356,8 @@ class TestResultsValidator:
         A blocked pass counts as not_run and names the unmet dependency.
         Duplicate step IDs raise ValueError. Timestamps on dependent passes
         must establish strict order, using ISO datetimes or same-day times.
+        A timestamp covers the whole unit of its last field (a date alone,
+        its day), so ``2026-12-24`` is not earlier than ``2026-12-24T09:00``.
         """
         by_id = self._unique(results)
         errors = [f"Unknown step_id '{key}'" for key in by_id if key not in self._step_map]

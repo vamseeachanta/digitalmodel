@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from digitalmodel.common import validate
+
 
 class MicrogridMode(Enum):
     """Operating mode of the microgrid.
@@ -70,7 +72,9 @@ class DERAsset:
     der_type : DERType
         Category of the DER.
     capacity_kw : float
-        Rated capacity [kW]. Must be positive.
+        Rated capacity [kW]. Must be a finite, positive real number
+        (Python or NumPy integer or float); NaN, infinity, booleans,
+        text and timedelta values are refused.
     marginal_cost : float
         Marginal cost of generation [$/kWh].
     dispatch_priority : int
@@ -88,10 +92,8 @@ class DERAsset:
 
     def __post_init__(self) -> None:
         self.der_type = DERType(self.der_type)
-        if self.capacity_kw <= 0:
-            raise ValueError(
-                f"capacity_kw must be positive, got {self.capacity_kw}"
-            )
+        # A NaN rating would slip through min() in dispatch and serve load.
+        self.capacity_kw = validate.positive("capacity_kw", self.capacity_kw)
         if self.dispatch_priority < 1:
             raise ValueError(
                 f"dispatch_priority must be >= 1, got {self.dispatch_priority}"
