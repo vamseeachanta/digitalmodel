@@ -1,0 +1,1 @@
+- Module report for `field_development/concept_screening.py` (`docs/reports/modules/field_development_concept_screening/`): the six-host, four-axis screen for an invented 1500 m, 8-well, 300 MMbbl oil prospect worked by hand (TLP composite 73.81, governing axis capex), and six open findings. No code change.
