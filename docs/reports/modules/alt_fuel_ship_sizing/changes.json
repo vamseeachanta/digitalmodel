@@ -13,5 +13,10 @@
     "change": "Adds trade_study: inventory and shaft power at speed by the cube law and by a speed-power curve, worked by hand. The fuel chain took zero, negative, fractional or bool max_iterations and a zero, negative or NaN tolerance_kg, and failed with 'did not converge' or TypeError (F8). shaft_power_at_speed took a zero, NaN or negative reference speed, reference power or exponent (ZeroDivisionError, NaN or negative power) (F9). run_trade_study reported a 0 % fuel saving for a wind-assist case with no no-wind case at that speed, as if wind assist saved nothing (F10); it now reports None. All three now raise ValueError naming the input or report the saving as not evaluated.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Adds wind_assist. The worked example folds the wind angle, interpolates thrust and caps each bin before weighting. F11 rejects invalid wind inputs and undefined saving fractions. F12 prevents excess probability from giving a saving above shaft demand.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]
