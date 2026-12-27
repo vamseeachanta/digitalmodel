@@ -33,6 +33,14 @@ def test_tolerance_refuses_a_coarse_mesh():
     assert gaps[("K1", "DX")] > pb.TOLERANCE
 
 
+def test_knee_knots_allow_expansion():
+    # CalculiX 2.21, K2 nodes 3612 and 3615 across the section in Z.
+    strain = (3.84268e-8 - (-3.98156e-8)) / pb.SIDE
+    assert strain == pytest.approx(3.91212e-7)
+    assert "uniform expansion" in pb.__doc__
+    assert "rigid knot" not in pb.__doc__
+
+
 def test_shear_estimate_in_docstring():
     shear = abs(pb.MID_LOAD) * pb.SPAN / (4 * (5 / 6) * pb.YOUNG / 2.6 * pb.SIDE**2)
     assert shear == pytest.approx(1.11e-5, rel=5e-3)
