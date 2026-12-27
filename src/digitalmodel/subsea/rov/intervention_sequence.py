@@ -117,6 +117,7 @@ def _validate_task(task: InterventionTask) -> None:
 
 
 def _ordered_tasks(tasks: Sequence[InterventionTask]) -> list[InterventionTask]:
+    tasks = tuple(tasks)
     ids = [task.task_id for task in tasks]
     if len(set(ids)) != len(ids):
         raise ValueError("duplicate task_id")

@@ -166,3 +166,17 @@ def test_unestablished_items_are_named():
     for item in ("elastic stretch", "stress joint", "pressure", "dynamic tensioner",
                  "keel-joint", "viv", "fatigue"):
         assert item in text
+
+
+@pytest.mark.parametrize("invalid", [
+    {"contents_density_kg_m3": -800}, {"steel_density_kg_m3": True},
+    {"outer_diameter_m": math.nan},
+    {"inner_strings": [(0.18, 0.01), (0.20, 0.02)]},  # 0.18 exceeds 0.16 bore
+])
+def test_public_weight_requires_physical_nested_sections(invalid):
+    from digitalmodel.subsea.riser.ttr_screening import submerged_weight_n_per_m
+
+    inputs = dict(outer_diameter_m=0.3, wall_thickness_m=0.02, inner_strings=[],
+                  steel_density_kg_m3=7850, contents_density_kg_m3=800, seawater_density_kg_m3=1025)
+    with pytest.raises((TypeError, ValueError)):
+        submerged_weight_n_per_m(**(inputs | invalid))

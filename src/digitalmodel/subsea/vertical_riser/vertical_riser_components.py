@@ -15,6 +15,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_components import (
 )
 from digitalmodel.infrastructure.base_solvers.viv.shear7_model_components import Shear7ModelComponents
 from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
+from digitalmodel.common import validate
 from digitalmodel.common.units import KPA_PER_PSI
 
 
@@ -81,7 +82,9 @@ class VerticalRiser:
             "model_stroke_in_and_out_limits"
         ]
 
-        self.fea_type = "Fatigue"
+        loading = self.cfg["default"]["analysis"]["loading_type"]
+        # Preserve the fatigue basis of the combined default configuration.
+        self.fea_type = "Extreme" if loading.get("Extreme") and not loading.get("Fatigue") else "Fatigue"
         self.water_depth = Q_(
             self.stack_up_table[self.stack_up_table["Component"] == "MSL"][
                 "Component Top Elevation above Mudline"
@@ -118,14 +121,34 @@ class VerticalRiser:
         ]
         self.riser_joints.reset_index(inplace=True)
 
+    @staticmethod
+    def _tube_dimensions(od, wall):
+        od = validate.positive("Pipe OD", od)
+        wall = validate.positive("Pipe WT", wall)
+        if 2 * wall >= od:
+            raise ValueError("Pipe OD must exceed twice Pipe WT")
+        return od, wall
+
     def get_fea_properties(self, row_index, weight_method=None):
+        joint = self.riser_joints.iloc[row_index]
+        od, wall = self._tube_dimensions(joint["Pipe OD"], joint["Pipe WT"])
+        material = self.cfg["Material"]
+        units = self.cfg.get("default", {}).get("units", {})
+        # PipeSizing works in inches and pounds. Older inputs omit units.
+        steel_unit = units.get("SteelRho", units.get("Rho", "lb/in3"))
+        if steel_unit == "kg/m3":
+            steel = dict(material["Steel"])
+            steel["Rho"] = validate.positive("Steel Rho", steel["Rho"]) * 0.0254**3 / 0.4536
+            material = dict(material, Steel=steel)
+        elif steel_unit != "lb/in3":
+            raise ValueError("SteelRho must be lb/in3 or kg/m3")
 
         pipe_data = {
             "Outer_Pipe": {
                 "Geometry": {
-                    "Nominal_OD": self.riser_joints.iloc[row_index]["Pipe OD"],
+                    "Nominal_OD": od,
                     "Nominal_ID": None,
-                    "Design_WT": self.riser_joints.iloc[row_index]["Pipe WT"],
+                    "Design_WT": wall,
                     "Corrosion_Allowance": 0.0,
                 },
                 "Material": {
@@ -136,7 +159,7 @@ class VerticalRiser:
                 },
             },
             "Inner_Pipe": None,
-            "Material": self.cfg["Material"],
+            "Material": material,
         }
         pipe_sizing = PipeSizing(pipe_data)
         property_dictionary = pipe_sizing.get_pipe_system_properties()
@@ -161,30 +184,24 @@ class VerticalRiser:
             "~",
             self.riser_joints.iloc[row_index]["Axial Added mass, Ca"],
         ]
-        pipe_id = Q_(
-            self.riser_joints.iloc[row_index]["Pipe OD"]
-            - 2 * self.riser_joints.iloc[row_index]["Pipe WT"], 'inch'
-        ).to('m').magnitude
+        pipe_id = Q_(od - 2 * wall, "inch").to("m").magnitude
 
-        if self.riser_joints.iloc[row_index]["Weight Method"] == "measured":
+        if joint["Weight Method"] == "measured":
             logging.info("Calculating based on measured properties")
-            dry_weight_per_unit_length = (
-                self.riser_joints.iloc[row_index]["Dry wt."]
-                * 0.4536
-                * 1000
-                / Q_(self.riser_joints.iloc[row_index]["Length"], 'ft').to('m').magnitude
-            )
-            wet_weight_per_unit_length = (
-                self.riser_joints.iloc[row_index]["Wet wt."]
-                * 0.4536
-                * 1000
-                / Q_(self.riser_joints.iloc[row_index]["Length"], 'ft').to('m').magnitude
-            )
+            length = validate.positive("Length", joint["Length"])
+            dry = validate.positive("Dry wt.", joint["Dry wt."])
+            wet = validate.finite("Wet wt.", joint["Wet wt."])
+            if dry <= wet:
+                raise ValueError("Dry wt. must exceed Wet wt. for positive displacement")
+            rho = validate.positive("SeaWater Rho", material["SeaWater"]["Rho"])
+            kg_per_m = 0.4536 * 1000 / Q_(length, "ft").to("m").magnitude
+            dry_weight_per_unit_length = dry * kg_per_m
+            wet_weight_per_unit_length = wet * kg_per_m
             buoyancy_diameter = math.sqrt(
                 (dry_weight_per_unit_length - wet_weight_per_unit_length)
                 * 4
                 / math.pi
-                / self.cfg["Material"]["SeaWater"]["Rho"]
+                / rho
                 + pipe_id**2
             )
 
@@ -222,12 +239,13 @@ class VerticalRiser:
                 f"{self.riser_joints.iloc[row_index]['Weight Method']!r}"
             )
 
-        if math.isnan(self.riser_joints.iloc[row_index]["Drag Diameter"]):
+        drag = joint["Drag Diameter"]
+        if drag is None or math.isnan(validate.real("Drag Diameter", drag)):
             drag_diameter = buoyancy_diameter
         else:
-            drag_diameter = Q_(self.riser_joints.iloc[row_index]["Drag Diameter"], 'inch').to('m').magnitude
+            drag_diameter = Q_(validate.positive("Drag Diameter", drag), 'inch').to('m').magnitude
 
-        effective_ID_with_axiliary_lines = math.sqrt(
+        effective_id = math.sqrt(
             4
             / math.pi
             * (
@@ -252,11 +270,11 @@ class VerticalRiser:
             }
         )
 
-        for line_item_index in range(0, len(self.stack_up_table)):
-            if self.stack_up_table.iloc[line_item_index]["Aux Lines Present"] == 1:
-                property_dictionary["section_properties"]["pipe"].update(
-                    {"internal_fluid_ID": effective_ID_with_axiliary_lines}
-                )
+        flags = self.stack_up_table.loc[
+            self.stack_up_table["Component"] == joint["Component"], "Aux Lines Present"
+        ]
+        if joint["Joint Type"] != "auxiliary_line" and (flags == 1).any():
+            property_dictionary["section_properties"]["pipe"]["internal_fluid_ID"] = effective_id
 
         # TODO Convert this into DF so things can be simple look_up
         self.pipe_properties.append(property_dictionary)
@@ -273,6 +291,7 @@ class VerticalRiser:
         in kN/m subtracted from a mass in kg/m (#5434): for a 21 in x 0.875 in
         steel joint, 280.18 kg/m dry, it gave 277.93 kg/m instead of 243.59.
         """
+        rho_kg_m3 = validate.positive("SeaWater Rho", rho_kg_m3)
         return dry_kg_per_m - math.pi / 4 * rho_kg_m3 * (buoyancy_od_m**2 - bore_id_m**2)
 
     def update_property_dictionary_to_si_units(self, quantities_imperial):
@@ -364,6 +383,7 @@ class VerticalRiser:
         ]
         auxiliary_lines_internal_area = 0.0
         for od_in, wt_in in zip(auxiliary_lines["Pipe OD"], auxiliary_lines["Pipe WT"]):
+            od_in, wt_in = self._tube_dimensions(od_in, wt_in)
             bore_m = Q_(od_in - 2 * wt_in, "inch").to("m").magnitude
             auxiliary_lines_internal_area += math.pi / 4 * bore_m**2
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from math import isfinite
+from numbers import Real
 from typing import Iterable
 
 from digitalmodel.subsea.rov.interface_checks import ToolInterface, _validate_interface
@@ -67,7 +68,9 @@ def _validate_capacities(spec: ToolSpec | TaskDuty) -> None:
         raise ValueError("kind must be a ToolKind")
     for field in _CAPACITIES:
         value = getattr(spec, field)
-        if value is not None and (not isfinite(value) or value < 0):
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value < 0
+        ):
             raise ValueError(f"{field} must be finite and nonnegative or None")
 
 

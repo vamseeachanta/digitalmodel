@@ -114,6 +114,7 @@ def test_boundary_pressure_equals_rwp_is_ok():
         p_design=15000.0,
         rwp=15000,
         temperature_class="X",
+        qualified_pressure_psi=15000,
         t_well_min=50.0,
         t_well_max=300.0,
     )
@@ -129,6 +130,7 @@ def test_boundary_temperature_equals_class_limits_is_ok():
         p_design=5000.0,
         rwp=5000,
         temperature_class="X",
+        qualified_pressure_psi=5000,
         t_well_min=0.0,
         t_well_max=350.0,
     )
@@ -183,3 +185,35 @@ def test_rated_working_pressures_are_sorted_and_canonical():
 def test_every_temperature_class_has_min_le_max():
     for cls, (lo, hi) in API_6A_TEMPERATURE_CLASSES_F.items():
         assert lo <= hi, cls
+
+
+def test_elevated_pressure_needs_qualified_rating():
+    # APV Oilfield Catalogue p. 27, illustrative Y rating at 450 F.
+    with pytest.raises(ValueError, match="qualified"):
+        tree_rating_check(4700, 5000, "Y", 40, 450)
+    result = tree_rating_check(4700, 5000, "Y", 40, 450, qualified_pressure_psi=4525)
+    assert not result.passed and result.margin == -175
+    assert result.utilisation == pytest.approx(4700 / 4525)
+
+
+def test_minimum_equipment_exposure_includes_ambient():
+    assert "ambient" in tree_rating_check.__doc__
+    assert not tree_rating_check(4000, 5000, "V", min(32, 50), 180).passed
+
+
+def test_unsigned_design_pressure_has_signed_margin():
+    import numpy as np
+
+    result = tree_rating_check(np.uint16(6000), np.uint16(5000), "U", 40, 200)
+    assert not result.passed and result.margin == -1000
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_no_boolean_pressure_selection(value):
+    with pytest.raises((TypeError, ValueError)):
+        select_rated_working_pressure(value)
+
+
+def test_missing_temperature_class():
+    with pytest.raises(ValueError, match="temperature"):
+        tree_rating_check(4000, 5000, None, 40, 200)

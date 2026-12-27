@@ -6,8 +6,7 @@ dive can start (or must be aborted) is the sea state at the splash zone: in the
 wave-affected upper water column the LARS / Tether Management System experiences
 snatch loads and the ROV experiences excessive excursion. Operators therefore
 publish a *limiting significant wave height* ``Hs_limit`` for launch and recovery
-(IMCA R 004 / IMCA R 015 LARS operability practice; consistent with the workability
-concept used throughout DNV-RP / API 17H intervention planning).
+based on qualified vessel, equipment and operating procedure evidence.
 
 This module provides the deterministic, public-standard core of that check on the
 bounding parameter the standards and operability tables are written in:
@@ -276,8 +275,8 @@ def rao_based_operability(
     engine (#1358) to reconstruct vessel motion from a phased ``WaveForecast`` and
     the vessel ``rao``, evaluates the **vertical velocity at the ROV splash-zone /
     A-frame deployment point** (rigid-body lever arm), and compares its significant
-    amplitude to the rated velocity limit (snatch-load avoidance at the splash
-    zone; IMCA R 004 / R 015). Additive to and independent of the Hs screens.
+    amplitude to a caller-supplied limit. Require qualified evidence for that
+    limit. Snatch-load avoidance is not established by a velocity check alone.
 
     Parameters
     ----------
@@ -305,21 +304,24 @@ def rao_based_operability(
     ValueError
         On non-positive ``velocity_limit`` or ``alpha`` outside (0, 1].
     """
-    if velocity_limit <= 0.0:
-        raise ValueError(f"velocity_limit must be > 0, got {velocity_limit!r}")
+    velocity_limit = _v.positive("velocity_limit", velocity_limit)
     if not (0.0 < alpha <= 1.0):
         raise ValueError(f"alpha must be in (0, 1], got {alpha!r}")
 
     import numpy as np
-    from digitalmodel.motion_forecast import (
-        reconstruct_motion,
-        time_derivative,
-        vertical_motion_at,
-    )
+    from digitalmodel.motion_forecast import reconstruct_motion, vertical_motion_at
 
-    motion = reconstruct_motion(forecast, rao, dt=dt)
-    z = vertical_motion_at(motion, deployment_offset)
-    v = time_derivative(motion.t, z)                 # signed vertical velocity
+    class VelocityRAO:
+        def H(self, dof, omega, heading):
+            # Differentiate exp(i omega t) before summing the harmonics.
+            return 1j * omega * rao.H(dof, omega, heading)
+
+    rates = reconstruct_motion(forecast, VelocityRAO(), dt=dt)
+    if len(rates.t) < 3:
+        raise ValueError("dt must resolve at least two intervals over the forecast")
+    # The grid includes both endpoints. Sample [start, end) to count each
+    # phase once over a whole number of periods.
+    v = vertical_motion_at(rates, deployment_offset)[:-1]
     v_significant = 2.0 * float(np.std(v))
     v_oplim = alpha * velocity_limit
     return RaoOperabilityResult(

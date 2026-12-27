@@ -283,6 +283,9 @@ def _strength_semantics(data: dict[str, Any]) -> None:
         if s == touchdown["arc_length_m"] and not math.isclose(
                 u, touchdown["utilisation"], rel_tol=ROUND_OFF, abs_tol=ROUND_OFF):
             raise ValueError("touchdown utilisation differs from coincident sample")
+    if not math.isclose(data["hang_off_tension_kN"]["static"], data["effective_tension_kN"][0],
+                        rel_tol=ROUND_OFF, abs_tol=ROUND_OFF):
+        raise ValueError("static hang-off tension differs from profile at arc zero")
     angle = data["top_angle_deg"]
     if angle["dynamic_min"] > angle["dynamic_max"]:
         raise ValueError("top-angle dynamic range is reversed")
@@ -319,9 +322,6 @@ def _screening_semantics(data: dict[str, Any]) -> None:
                 raise ValueError("hang-off tension differs from envelope at arc zero")
     elif screen["hang_off_dynamic_min_kN"] is not None:
         raise ValueError("static record contains a dynamic hang-off minimum")
-    if not math.isclose(data["hang_off_tension_kN"]["static"], data["effective_tension_kN"][0],
-                        rel_tol=ROUND_OFF, abs_tol=ROUND_OFF):
-        raise ValueError("static hang-off tension differs from profile at arc zero")
     checks = screen["api_rp_1111"]
     if bool(checks["checks"]) != checks["in_scope"]:
         raise ValueError("combined-loading applicability differs from check rows")

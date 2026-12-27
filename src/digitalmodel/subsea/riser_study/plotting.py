@@ -3,7 +3,7 @@
 """Shared SVG/CSV rendering from the same unrounded, auditable data rows.
 
 All pixel dimensions, colours, tick counts and font sizes below are presentation
-choices, not engineering parameters. Display labels use one decimal place;
+choices, not engineering parameters. Display precision increases near unity.
 CSV, SVG metadata, mark attributes and manifests retain the exported precision.
 """
 
@@ -12,10 +12,14 @@ from __future__ import annotations
 from collections import defaultdict
 import csv
 import json
+import math
 from pathlib import Path
 import textwrap
+from tempfile import TemporaryDirectory
 from typing import Any
 import xml.etree.ElementTree as ET
+
+from digitalmodel.common.limits import display_round
 
 SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
@@ -46,6 +50,19 @@ def write_json(path: Path, value: Any) -> None:
     path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
+def _write_pair(output, rows, csv_name, name, content):
+    """Finish both files on the destination filesystem before replacing either."""
+    with TemporaryDirectory(dir=output) as directory:
+        staged = Path(directory)
+        with (staged / csv_name).open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        (staged / name).write_bytes(content)
+        (staged / name).replace(output / name)
+        (staged / csv_name).replace(output / csv_name)
+
+
 def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
                     title: str, x_title: str, y_title: str,
                     categorical: bool = False, equal_scale: bool = False,
@@ -58,12 +75,10 @@ def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
     """
     if not rows:
         raise ValueError("cannot render an empty figure")
+    if not all(math.isfinite(r[key]) for r in rows for key in ("x", "y")):
+        raise ValueError("plot coordinates must be finite")
     output.mkdir(parents=True, exist_ok=True)
     csv_name, svg_name = token + ".csv", token + ".svg"
-    with (output / csv_name).open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
     root = ET.Element(f"{{{SVG}}}svg", {
         "viewBox": "0 0 1240 820", "width": "1240", "height": "820",
         "role": "img", "aria-labelledby": "title description"})
@@ -82,10 +97,8 @@ def render_artifact(output: Path, token: str, rows: list[dict[str, Any]], *,
                     x_title=x_title, y_title=(indexed[0][1].get("panel_y_title") or y_title),
                     categorical=categorical, equal_scale=equal_scale,
                     annotations=annotations, note=note)
-    ET.ElementTree(root).write(output / svg_name, encoding="utf-8", xml_declaration=True)
-    # Keep hook-compatible terminal newlines for XML as well as JSON/CSV.
-    with (output / svg_name).open("ab") as stream:
-        stream.write(b"\n")
+    svg = ET.tostring(root, encoding="utf-8", xml_declaration=True) + b"\n"
+    _write_pair(output, rows, csv_name, svg_name, svg)
     return {"id": token, "file": svg_name, "csv_file": csv_name, "rows": rows}
 
 
@@ -148,15 +161,15 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
           transform=f"rotate(-90 24 {top+height/2})")
     cases = sorted({r["case_id"] for r in rows if r["case_id"]})
     pairs = sorted({case.rsplit("-", 1)[0] for case in cases})
-    groups: dict[tuple[str, str, str], list[tuple[int, dict[str, Any]]]] = defaultdict(list)
+    groups: dict[tuple[str, str, str, int], list[tuple[int, dict[str, Any]]]] = defaultdict(list)
     for index, datum in indexed_rows:
-        groups[(datum["case_id"], datum["series"], datum.get("axis", "left"))].append((index, datum))
+        groups[(datum["case_id"], datum["series"], datum.get("axis", "left"), datum.get("segment", 0))].append((index, datum))
     def style(case: str) -> tuple[str, str]:
         if not case:
             return "#555555", "5 4"
         color = COLORS[pairs.index(case.rsplit("-", 1)[0]) % len(COLORS)]
         return color, "8 4" if case.endswith("SLWR") else "none"
-    for (case, series, axis), points in groups.items():
+    for (case, series, axis, _segment), points in groups.items():
         oy, sy = scales[axis]
         color, dash = style(case)
         if not categorical or series in {"limit", "zero", "screen"}:
@@ -191,7 +204,7 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
                 data_row=index, data_x=datum["x"], data_y=datum["y"],
                 data_case=datum["case_id"], data_series=datum["series"], data_axis=datum.get("axis", "left"))
         element(mark, "title").text = (f'{datum["case_id"]} {datum["series"]}: '
-                                        f'{datum["y"]:.1f} {datum["y_unit"]}; x={datum["x"]:.1f} {datum["x_unit"]}')
+                                        f'{display_round(datum["y"], 1, 1.0)} {datum["y_unit"]}; x={datum["x"]:.1f} {datum["x_unit"]}')
     oy, sy = scales["left"]
     for index, case in enumerate(cases):
         color, dash = style(case)
@@ -219,14 +232,11 @@ def _draw_panel(root: ET.Element, indexed_rows: list[tuple[int, dict[str, Any]]]
 def render_table(output: Path, token: str, rows: list[dict[str, Any]], *,
                  title: str) -> dict[str, Any]:
     """Write an exact CSV and a readable Markdown table from the same rows."""
+    json.dumps(rows, allow_nan=False)
     output.mkdir(parents=True, exist_ok=True)
     csv_name, name = token + ".csv", token + ".md"
-    with (output / csv_name).open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
     def display(value: Any) -> str:
-        return (f"{value:.1f}" if isinstance(value, (int, float)) and not isinstance(value, bool)
+        return (str(display_round(value, 1, 1.0)) if isinstance(value, (int, float)) and not isinstance(value, bool)
                 else str(value).replace("|", "\\|"))
     fields = list(rows[0])
     # Digests and portable source labels remain in CSV/manifest provenance.
@@ -234,5 +244,5 @@ def render_table(output: Path, token: str, rows: list[dict[str, Any]], *,
     lines = [title, "", "| " + " | ".join(fields) + " |",
              "| " + " | ".join("---" for _ in fields) + " |"]
     lines += ["| " + " | ".join(display(r[f]) for f in fields) + " |" for r in rows]
-    (output / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _write_pair(output, rows, csv_name, name, ("\n".join(lines) + "\n").encode("utf-8"))
     return {"id": token, "file": name, "csv_file": csv_name, "rows": rows}

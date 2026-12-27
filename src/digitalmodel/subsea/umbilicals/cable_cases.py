@@ -289,7 +289,7 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     w = case["material"]["mass_in_seawater_kg_m"] * GRAVITY_M_S2
     top = horizontal + w * depth
     shape = SimplifiedCatenarySolver().solve_from_force(top, w, depth)
-    ratio = top / case["criteria"]["working_load_limit_n"]
+    ratio = top / validate.positive("working_load_limit_n", case["criteria"]["working_load_limit_n"])
     return {
         "case_id": case["case_id"],
         "status": "incomplete",

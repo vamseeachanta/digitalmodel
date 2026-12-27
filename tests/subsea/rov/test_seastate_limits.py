@@ -166,6 +166,7 @@ def test_rao_operability_lever_arm_increases_velocity():
 @pytest.mark.parametrize("kwargs", [
     {"velocity_limit": 0.0},
     {"velocity_limit": -0.4},
+    {"velocity_limit": float("inf")},
     {"velocity_limit": 0.4, "alpha": 1.5},
     {"velocity_limit": 0.4, "alpha": 0.0},
 ])
@@ -173,3 +174,23 @@ def test_rao_operability_invalid_inputs_raise(kwargs):
     fc, rao = _forecast_and_rao()
     with pytest.raises(ValueError):
         rao_based_operability(fc, rao, **kwargs)
+
+
+def test_harmonic_velocity_at_launch_limit():
+    import math
+    from digitalmodel.motion_forecast import AnalyticRAO, WaveComponent, WaveForecast
+
+    forecast = WaveForecast([WaveComponent(math.pi / 2, 0.5, 0)], 60)
+    rao = AnalyticRAO({"heave": lambda w, b: 0.5})
+    result = rao_based_operability(forecast, rao, velocity_limit=0.55)
+    # 15 full cycles. Twice the RMS of -A omega sin(omega t).
+    assert result.v_significant == pytest.approx(math.sqrt(2) * 0.25 * math.pi / 2)
+    assert not result.operable
+
+
+def test_mechanical_limits_require_qualified_evidence():
+    import sys
+
+    assert "qualified" in rao_based_operability.__doc__
+    assert "R 015" not in rao_based_operability.__doc__
+    assert "R 015" not in sys.modules[rao_based_operability.__module__].__doc__

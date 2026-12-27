@@ -114,3 +114,24 @@ def test_allowable_needs_the_pressures():
     case = {k: v for k, v in CASE.items() if k != "top_internal_pressure_pa"}
     with pytest.raises(ValueError, match="top_internal_pressure_pa"):
         screen_ttr_tapered_stress_joint(**case, allowable_stress_pa=ALLOW)
+
+
+def test_internal_peak_governs_even_with_endpoint_output():
+    case = dict(CASE, length_m=500, outer_diameter_m=0.2, wall_thickness_m=0.015,
+                contents_density_kg_m3=1025, top_offset_m=-41.25, current_load_n_per_m=60,
+                minimum_tension_factor=1.05, tension_factor=1.05, stress_joint_length_m=50,
+                stress_joint_base_wall_thickness_m=0.015, top_internal_pressure_pa=10e6,
+                allowable_stress_pa=66e6)
+    for count in (2, 101):
+        r = screen_ttr_tapered_stress_joint(**case, n_joint_points=count)
+        assert len(r.joint_von_mises_stress_pa) == count
+        # Bore stress at 15 m from the clamped beam moment -10.404 kNm.
+        expected = math.sqrt((2.677 + 23.556)**2 + 3 * 36.036**2)
+        assert r.peak_joint_von_mises_stress_pa / 1e6 == pytest.approx(expected, abs=0.002)
+        assert r.peak_joint_von_mises_utilisation_location_m == pytest.approx(15, abs=0.25)
+        assert not r.joint_von_mises_within_allowable
+
+
+def test_empty_string_row_is_not_an_empty_string_list():
+    with pytest.raises(ValueError, match="inner_strings"):
+        screen_ttr_tapered_stress_joint(**dict(CASE, inner_strings=[[]]))

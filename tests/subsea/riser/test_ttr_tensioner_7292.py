@@ -80,3 +80,11 @@ def test_bad_inputs_are_refused(bad):
 def test_band_must_bracket_nominal():
     with pytest.raises(ValueError, match="stroke_down_m"):
         screen_tensioner_stroke(stroke_down_m=0.5, stroke_up_m=1.0, polytropic_exponent=1.0, **GAS)
+
+
+@pytest.mark.parametrize("response", [tensioner_tension_n, tensioner_stiffness_n_per_m])
+def test_exact_swept_volume_despite_roundoff(response):
+    # A s = 1.5/20 x 3 = 0.225 m³.
+    with pytest.raises(ValueError, match="gas volume"):
+        response(3, nominal_tension_n=1.5e6, nominal_gas_pressure_pa=20e6,
+                 gas_volume_m3=0.225, polytropic_exponent=1)

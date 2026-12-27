@@ -86,6 +86,8 @@ class TreeEntry:
             "temperature_range_c": tuple(finite(f"temperature_range_c[{i}]", v)
                                          for i, v in enumerate(temperatures)),
         }
+        if values["temperature_range_c"][0] < -273.15:
+            raise ValueError("temperature_range_c extends below absolute zero")
         if values["temperature_range_c"][0] > values["temperature_range_c"][1]:
             raise ValueError("temperature limits are reversed")
         count = self.valve_count

@@ -416,3 +416,12 @@ def test_allowable_may_equal_yield(cited_limit):
     )
     assert result.checks[2].status == "PASS"
     assert result.status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("status", [None, "PASS"])
+def test_reducer_rejects_inconsistent_failure(status):
+    from digitalmodel.subsea.structural_checks.api_rp2a import CheckResult, UnityChecks
+
+    check = CheckResult("bending", 200, 100, 2, False, status, "example", "over")
+    with pytest.raises(ValueError, match="status"):
+        UnityChecks(None, 1, 1, 1, (check,), ()).status

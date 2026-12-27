@@ -112,6 +112,13 @@ class UnityChecks:
     citations: tuple[Citation, ...]
     demand_sources: tuple[str, ...] = DEMAND_SOURCES
 
+    def __post_init__(self) -> None:
+        for check in self.checks:
+            if check.status not in ("PASS", "FAIL", "NOT_EVALUATED"):
+                raise ValueError("invalid check status")
+            if check.status == "PASS" and check.passes is not True:
+                raise ValueError("PASS status requires an explicit passing result")
+
     @property
     def status(self) -> Status:
         """Report failure before gaps; PASS is unreachable from the demand callable."""

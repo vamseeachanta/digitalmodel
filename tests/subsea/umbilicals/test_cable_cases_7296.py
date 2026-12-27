@@ -110,3 +110,15 @@ def test_bad_inputs_are_refused(bad):
     kwargs.update(bad)
     with pytest.raises(ValueError):
         expand_cases(**kwargs)
+
+
+@pytest.mark.parametrize("limit", [-125000, 0, True, float("inf")])
+def test_working_load_limit_must_be_positive_and_finite(limit):
+    from digitalmodel.subsea.umbilicals.cable_cases import evaluate_case
+
+    with pytest.raises((TypeError, ValueError), match="working_load_limit"):
+        evaluate_case({"case_id": "synthetic", "method": "static",
+                       "environment": {"water_depth_m": 500},
+                       "load_case": {"horizontal_tension_n": 20000},
+                       "material": {"mass_in_seawater_kg_m": 22.4},
+                       "criteria": {"working_load_limit_n": limit}})

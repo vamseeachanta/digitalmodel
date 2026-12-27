@@ -613,3 +613,101 @@ def test_legacy_output_destination_is_preserved_and_rejected(tmp_path, strength)
         build_strength(tmp_path / "results", out, reference_pair="R08-W1", touchdown_window_m=50)
     assert legacy.read_text() == "existing artifact"
     assert not (out / "tokens.json").exists()
+
+
+def test_marks_and_table_preserve_exceedance(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, render_table, row
+
+    value = 312 / (450 * 2 / 3)
+    rows = [row("U1", "R08-W1-SCR", "static", 0, value, "m", "-", "synthetic")]
+    render_artifact(tmp_path, "U1", rows, title="U1", x_title="x", y_title="U")
+    render_table(tmp_path, "checks", [{"utilisation": value}], title="Checks")
+    assert "1.04" in ET.parse(tmp_path / "U1.svg").find(".//s:circle/s:title", NS).text
+    assert "1.04" in (tmp_path / "checks.md").read_text()
+
+
+def test_failed_render_preserves_numeric_export(tmp_path):
+    from digitalmodel.subsea.riser_study.plotting import render_artifact, row
+
+    def draw(y):
+        rows = [row("U1", "R08-W1-SCR", "static", 0, y, "m", "-", "synthetic")]
+        render_artifact(tmp_path, "U1", rows, title="U1", x_title="x", y_title="U")
+
+    draw(1.2)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(ValueError):
+        draw(math.nan)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_buoyancy_includes_both_segment_ends(tmp_path, geometry, monkeypatch):
+    from digitalmodel.subsea.riser_study.riser_configuration_plot import build_configuration
+    from digitalmodel.riser_configuration_screen.static import lazy_wave_offsets
+
+    geometry.update(hangoff_angle_deg=25, hog_fraction=0.35)
+    # Reproduce two ulps of accumulation error regardless of math library.
+    profile = lazy_wave_offsets(geometry, [0])[0]
+    end = profile["buoyed_start_m"] + profile["buoyed_length_m"]
+    nearest = min(profile["shape"], key=lambda point: abs(point[0] - end))
+    nearest[0] = end + 2 * math.ulp(end)
+    monkeypatch.setattr("digitalmodel.riser_configuration_screen.static.lazy_wave_offsets",
+                        lambda *_: [profile])
+    manifest = build_configuration(geometry, tmp_path, reference_pair="R08-W1", source_file="case.json")
+    arcs = [r["arc_length_m"] for r in manifest["artifacts"][0]["rows"] if r["buoyed"]]
+    length = lazy_wave_offsets(geometry, [0])[0]["buoyed_length_m"]
+    assert length == pytest.approx(1403.5562, abs=0.0001)
+    assert arcs[-1] - arcs[0] == pytest.approx(length)
+
+
+@pytest.mark.parametrize("invalid", [None, {}, "hog", "reference"])
+def test_invalid_schematic_rejected(tmp_path, geometry, invalid):
+    from digitalmodel.subsea.riser_study.riser_configuration_plot import build_configuration
+
+    if invalid == "hog":
+        geometry.update(hangoff_angle_deg=20, hog_fraction=1.05)
+    pair = None if invalid == "reference" else "R08-W1"
+    with pytest.raises(ValueError):
+        build_configuration(geometry if isinstance(invalid, str) else invalid, tmp_path,
+                            reference_pair=pair, source_file="case.json")
+
+
+def test_legacy_hangoff_must_match_arc_zero(strength):
+    strength["hang_off_tension_kN"]["static"] = 60
+    with pytest.raises(ValueError, match="hang-off"):
+        exchange().validate_result(strength, "strength")
+
+
+def test_analytical_inclination_from_vertical_is_bounded(strength):
+    data = screening_record(strength, condition="functional", dynamic=False)
+    data["screening"]["static_check"]["analytical"]["top_angle_deg"] = 100
+    with pytest.raises(ValueError):
+        exchange().validate_result(data, "strength")
+
+
+@pytest.mark.parametrize("direction", [False, []])
+def test_invalid_screening_direction(tmp_path, strength, direction):
+    from digitalmodel.subsea.riser_study.riser_strength_runs import build_strength
+
+    results = write_cases(tmp_path, strength)
+    path = results / "R08-W1-SCR/functional-False-0-0/strength.json"
+    data = json.loads(path.read_text())
+    data["load_case"]["wave"]["direction_deg"] = direction
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        build_strength(results, tmp_path / "out", reference_pair="R08-W1", touchdown_window_m=50)
+
+
+def test_zero_denominator_leaves_gap_in_ratio_curve(tmp_path, strength):
+    from digitalmodel.subsea.riser_study.riser_strength_runs import build_strength
+
+    results = write_cases(tmp_path, strength, dynamic_offsets=(-90, 0, 90), dynamic_directions=(0,))
+    path = results / "R08-W1-SCR/extreme-True-0-0/strength.json"
+    data = json.loads(path.read_text())
+    data["touchdown"]["stress_range_MPa"] = 0
+    path.write_text(json.dumps(data))
+    out = tmp_path / "out"
+    build_strength(results, out, reference_pair="R08-W1", touchdown_window_m=50)
+    svg = ET.parse(out / "FIG-STR-TDR-08.svg")
+    query = '[@data-case="R08-W1-SLWR"][@data-series="extreme:dynamic:SLWR/SCR"]'
+    assert len(svg.findall(".//s:circle" + query, NS)) == 2
+    assert all(len(p.get("points").split()) < 2 for p in svg.findall(".//s:polyline" + query, NS))

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
 import hashlib
 import json
 import math
@@ -34,12 +35,19 @@ def build_configuration(geometry: dict[str, Any], output: Path, *,
     """
     from digitalmodel.riser_configuration_screen.static import lazy_wave_offsets, scr_offsets
 
-    if not re.fullmatch(r"R(?:08|10|12)-W[12]", reference_pair):
+    if not isinstance(reference_pair, str) or not re.fullmatch(r"R(?:08|10|12)-W[12]", reference_pair):
         raise ValueError("invalid reference pair")
     portable_path(source_file)
+    required = {"water_depth_m", "submerged_weight_n_m", "grounded_length_m",
+                "hangoff_angle_deg", "sag_fraction", "hog_fraction", "buoyancy_factor"}
+    if not isinstance(geometry, Mapping) or not required.issubset(geometry):
+        raise ValueError("geometry must supply all configuration parameters")
+    geometry = dict(geometry)
     if not all(isinstance(value, (int, float)) and not isinstance(value, bool)
                and math.isfinite(value) for value in geometry.values()):
         raise ValueError("geometry parameters must be finite numbers")
+    if not 0 < geometry["sag_fraction"] < geometry["hog_fraction"] < 1:
+        raise ValueError("require 0 < sag_fraction < hog_fraction < 1")
     # Zero offset is the nominal configuration, by definition of the screen.
     profiles = {"SCR": scr_offsets(geometry, [0.0])[0],
                 "SLWR": lazy_wave_offsets(geometry, [0.0])[0]}
@@ -63,11 +71,12 @@ def build_configuration(geometry: dict[str, Any], output: Path, *,
                     annotations.append({"x": point[1], "y": depth-point[2], "label": "Hog bend"})
             start = profile["buoyed_start_m"]
             end = start + profile["buoyed_length_m"]
+            tolerance = 8 * math.ulp(end)
             middle = min(points, key=lambda p: abs(p[0]-(start+end)/2))
             annotations.append({"x": middle[1], "y": depth-middle[2], "label": "Buoyancy section"})
             for datum in rows:
                 if datum["case_id"] == case:
-                    datum["buoyed"] = start <= datum["arc_length_m"] <= end
+                    datum["buoyed"] = start - tolerance <= datum["arc_length_m"] <= end + tolerance
     for datum in rows:
         datum.setdefault("buoyed", False)
     xmax = max(r["x"] for r in rows)

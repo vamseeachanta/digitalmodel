@@ -296,12 +296,13 @@ def check_pressure(
     _number("water_depth", water_depth)
     _number("water_density", water_density, positive=True)
     _number("gravity", gravity, positive=True)
-    external = water_density * gravity * water_depth
+    external = float(water_density) * float(gravity) * float(water_depth)
     _number("external pressure", external)
     results = []
     for e in elements:
         internal = internal_pressures[e.name]
         _number("internal pressure", internal)
+        internal = float(internal)
         results.append(
             ElementPressureResult(
                 e.name,

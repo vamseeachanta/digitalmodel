@@ -626,7 +626,9 @@
                       "type": "number"
                     },
                     "top_angle_deg": {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 90
                     },
                     "touchdown_x_m": {
                       "type": "number"

@@ -30,6 +30,8 @@ def _finite(value: float, name: str) -> float:
 
 def _values(values: Iterable[float], name: str) -> tuple[float, ...]:
     """Copy a sequence so later caller mutations cannot invalidate geometry."""
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError(f"{name} requires a sequence of observations")
     return tuple(_finite(value, name) for value in values)
 
 

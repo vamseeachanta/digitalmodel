@@ -114,7 +114,7 @@ not engineering constants.
   [src/digitalmodel/subsea/rov/intervention_sequence.py:L13-L24]
   [src/digitalmodel/subsea/rov/intervention_sequence.py:L202-L239]
 
-API 17H, IMCA R 004 / R 015 and DNV-ST-N001 are references named in package
+API 17H, IMCA R 004 and DNV-ST-N001 are references named in package
 source. Editions, official clause contents, installed-equipment compliance and
 forecast allowance qualification are NOT_EVALUATED here. No licensed standard
 values are reproduced or used as fixture input. The planner's cited edition and

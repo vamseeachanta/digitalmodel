@@ -218,3 +218,9 @@ def test_worked_example_runs_as_written():
     )
     code = document.read_text().split("```python\n", 1)[1].split("```", 1)[0]
     exec(compile(code, "patch_test_example", "exec"), {})
+
+
+@pytest.mark.parametrize("coordinate", ["10", b"10"])
+def test_text_cannot_supply_two_swath_coordinates(coordinate):
+    with pytest.raises(ValueError):
+        ReciprocalSwaths(coordinate, (5, 5), (5, 6))

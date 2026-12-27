@@ -34,7 +34,7 @@ def riser(rows, aux_present=1):
     model = VerticalRiser({"Material": {k: dict(v) for k, v in MATERIAL.items()}})
     model.fea_type = "Fatigue"
     model.riser_joints = pd.DataFrame(rows, columns=COLUMNS)
-    model.stack_up_table = pd.DataFrame({"Component": ["Riser"],
+    model.stack_up_table = pd.DataFrame({"Component": ["Joint"],
                                          "Aux Lines Present": [aux_present]})
     return model
 
@@ -82,4 +82,90 @@ def test_unknown_weight_method_is_refused_with_the_joint_name(method):
     model = riser([row("Odd joint", "riser_joint", method=method)])
     model.calculate_auxiliary_line_properties()
     with pytest.raises(ValueError, match="Odd joint"):
+        model.calculate_joint_properties()
+
+
+def test_extreme_only_selects_static_soil_and_extreme_drag():
+    model = riser(ROWS)
+    model.cfg.update(default={"analysis": {
+        "host": {"id": 1}, "well": {"id": 1},
+        "riser": {"shape": "vertical", "type": {"drilling": True}},
+        "loading_type": {"Extreme": True, "Fatigue": False}}},
+        stack_up={"stroke_setting": {"initial_down_stroke": 0,
+                                     "model_stroke_in_and_out_limits": False}})
+    model.hosts = pd.DataFrame([dict(host_id=1, host_name="synthetic", construction_type="test")])
+    model.stack_up_table = pd.DataFrame({"Component": ["Support Spring", "MSL", "Joint"],
+        "No. Of. Joints": [1, 0, 1], "Component Top Elevation above Mudline": [0, 100, 0],
+        "Aux Lines Present": [0, 0, 1]})
+    model.riser_joints["Lateral Drag Coefficient, Extreme, Cd"] = 1.4
+    model.riser_joints["Axial Drag Coefficient, Extreme, Cd"] = 0
+    model.assign_key_properties_to_self()
+    model.calculate_auxiliary_line_properties()
+    model.calculate_joint_properties()
+    assert model.pipe_properties[0]["section_properties"]["pipe"]["Cd"][0] == 1.4
+    assert model.geotechnical_application_type == "static"
+
+
+def test_only_matching_stack_component_includes_auxiliary_contents():
+    model = riser([row("Bare", "riser_joint"), *ROWS])
+    model.stack_up_table = pd.DataFrame({"Component": ["Bare", "Joint", "Choke"],
+                                         "Aux Lines Present": [0, 1, 1]})
+    model.calculate_auxiliary_line_properties()
+    model.calculate_joint_properties()
+    ids = [item["section_properties"]["pipe"]["internal_fluid_ID"] for item in model.pipe_properties]
+    assert ids == pytest.approx([0.48895, math.hypot(0.48895, 0.0889, 0.0889), 0.0889, 0.0889])
+
+
+def test_explicit_si_steel_density():
+    model = riser(ROWS)
+    model.cfg["default"] = {"units": {"Rho": "kg/m3"}}
+    model.cfg["Material"]["Steel"]["Rho"] = 7850
+    model.calculate_auxiliary_line_properties()
+    model.calculate_joint_properties()
+    dry = model.pipe_properties[0]["section_properties"]["pipe"]["MassPerUnitLength"]
+    assert dry == pytest.approx(7850 * math.pi / 4 * (0.5334**2 - 0.48895**2), rel=3e-5)
+
+
+@pytest.mark.parametrize("kind", ["riser_joint", "auxiliary_line"])
+@pytest.mark.parametrize("wall", [-0.875, 0, 10.5, NAN])
+def test_invalid_wall_has_no_section_properties(kind, wall):
+    model = riser([row("Joint", kind, wt=wall)])
+    with pytest.raises(ValueError, match="Pipe"):
+        model.calculate_auxiliary_line_properties()
+        if kind == "riser_joint":
+            model.calculate_joint_properties()
+
+
+@pytest.mark.parametrize("length, dry, wet", [(0, 14, 12), (75, 14, 15), (75, 0, -2), (75, 14, NAN)])
+def test_measured_joint_needs_positive_length_mass_and_displacement(length, dry, wet):
+    joint = row("Joint", "riser_joint", "measured")
+    joint[5:8] = length, dry, wet
+    model = riser([joint])
+    model.calculate_auxiliary_line_properties()
+    with pytest.raises(ValueError):
+        model.calculate_joint_properties()
+
+
+@pytest.mark.parametrize("diameter", [0, -21, None])
+def test_drag_diameter_is_positive_or_defaults_to_buoyancy(diameter):
+    model = riser([row("Joint", "riser_joint")])
+    model.riser_joints["Drag Diameter"] = diameter
+    model.calculate_auxiliary_line_properties()
+    if diameter is None:
+        model.calculate_joint_properties()
+        assert model.pipe_properties[0]["section_properties"]["pipe"]["drag_diameter"] == pytest.approx(0.5334)
+    else:
+        with pytest.raises(ValueError):
+            model.calculate_joint_properties()
+
+
+@pytest.mark.parametrize("method", ["measured", "calculated"])
+@pytest.mark.parametrize("density", [-1025, True, NAN])
+def test_invalid_seawater_density(method, density):
+    joint = row("Joint", "riser_joint", method)
+    joint[6:8] = 14, 12
+    model = riser([joint])
+    model.cfg["Material"]["SeaWater"]["Rho"] = density
+    model.calculate_auxiliary_line_properties()
+    with pytest.raises((ValueError, TypeError), match="SeaWater"):
         model.calculate_joint_properties()

@@ -2,11 +2,10 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """#7292 slice: elastic stretch change coupled into the TTR tensioner stroke.
 
-Comparators are worked by hand with ``math`` and do not call the code under test:
+The independent comparator uses fixed-point iteration of the chord projection:
 
-* isothermal gas (``n = 1``): ``T(d) = T0 V0 / (V0 - A d)``, so the coupled
-  stroke ``d = d_r - (T(d) - T0) c`` with ``c = L / (E A_s)`` is the smaller
-  root of the quadratic ``A d^2 - (V0 + A d_r + T0 A c) d + d_r V0 = 0``;
+* isothermal gas (n = 1) gives T(d) = T0 V0 / (V0 - A d). The stretched
+  chord has length L + (T(d) - T0) c, where c = L / (E A_s);
 * small strokes: gas spring ``k0 = n T0 A / V0`` and riser ``1 / c`` in
   series, ``d ~ d_r / (1 + k0 c)``, the first-order limit for any ``n``;
 * a riser of infinite axial stiffness gives the rigid-riser stroke.
@@ -66,19 +65,24 @@ def _screen(**kw):
 
 
 def _isothermal_hand(set_down: float, youngs: float = E) -> tuple[float, float, float]:
-    """(stroke, tension, stretch) from the closed-form quadratic, n = 1."""
+    """Fixed-point check using direct vertical projection, n = 1."""
     t0 = 1.5 * _w() * L
     a = t0 / P0
     c = L / (youngs * _ann(OD, WT))
-    d_r = (math.hypot(L, X) - L) - set_down
-    b = V0 + a * d_r + t0 * a * c
-    # Smaller root, written to avoid cancellation: 2 d_r V0 / (b + sqrt(b^2 - 4 a d_r V0)).
-    d = 2.0 * d_r * V0 / (b + math.sqrt(b * b - 4.0 * a * d_r * V0))
-    t = t0 * V0 / (V0 - a * d)
+    d = 0.0
+    for _ in range(100):
+        t = t0 * V0 / (V0 - a * d)
+        projected = math.sqrt((L + (t - t0) * c)**2 - X**2)
+        updated = L - set_down - projected
+        if abs(updated - d) < 1e-12:
+            break
+        d = updated
+    else:
+        pytest.fail("chord iteration failed to converge")
     return d, t, (t - t0) * c
 
 
-def test_isothermal_stroke_matches_the_closed_form_quadratic():
+def test_isothermal_stroke_matches_chord_projection():
     r = _screen()
     d, t, e = _isothermal_hand(0.0)
     assert r.elastic_stretch_included is True
@@ -89,12 +93,11 @@ def test_isothermal_stroke_matches_the_closed_form_quadratic():
     rigid = _screen(elastic_stretch=False)
     assert 0.0 < r.tensioner_stroke_m < rigid.tensioner_stroke_m
     assert r.screen.top_tension_n < rigid.screen.top_tension_n
-    # Stroke plus stretch is the rigid travel (geometric component less set-down).
-    assert r.tensioner_stroke_m + r.elastic_stretch_change_m == pytest.approx(
-        rigid.tensioner_stroke_m, rel=1e-9)
+    assert math.hypot(L - r.tensioner_stroke_m, X) == pytest.approx(
+        L + r.elastic_stretch_change_m, rel=1e-12)
 
 
-def test_set_down_lift_shortens_the_riser_and_matches_the_quadratic():
+def test_set_down_lift_shortens_the_riser_and_matches_chord_projection():
     r = _screen(host_set_down_m=3.0)
     d, t, e = _isothermal_hand(3.0)
     assert d < 0.0 and e < 0.0
@@ -113,7 +116,7 @@ def test_small_offset_is_the_series_spring_limit(n):
     a = t0 / P0
     k0 = n * t0 * a / V0
     c = L / (E * _ann(OD, WT))
-    d_r = x * x / (math.hypot(L, x) + L)
+    d_r = L - math.sqrt(L**2 - x**2)
     # First-order limit; the gas spring stiffens over the stroke, hence 1e-4.
     assert r.tensioner_stroke_m == pytest.approx(d_r / (1.0 + k0 * c), rel=1e-4)
 
@@ -125,8 +128,8 @@ def test_very_stiff_riser_recovers_the_rigid_stroke():
     assert abs(stiff.elastic_stretch_change_m) < 1e-8
 
 
-def test_soft_riser_quadratic_check_at_low_modulus():
-    # A tenth of the steel modulus makes the stretch term large; the closed form still holds.
+def test_soft_riser_chord_check_at_low_modulus():
+    # A tenth of the steel modulus makes the stretch term large; the chord check still holds.
     r = _screen(youngs_modulus_pa=E / 10.0)
     d, t, _ = _isothermal_hand(0.0, youngs=E / 10.0)
     assert r.tensioner_stroke_m == pytest.approx(d, rel=1e-9)
@@ -156,13 +159,13 @@ def test_inner_string_gap_is_an_assumption_with_its_bias_named():
     line = _screen().not_established[0]
     assert "carry no tension change)" not in line
     assert "inner strings are assumed to carry no tension change" in line
-    # Equal strain increases EA by the tubing contribution in the hand quadratic.
+    # Equal strain increases EA by the tubing contribution in the hand calculation.
     shared_e = E * (1 + _ann(*TUBING[0]) / _ann(OD, WT))
     assert _screen().screen.top_tension_n < _isothermal_hand(0.0, shared_e)[1]
     lift = _screen(host_set_down_m=3.59).screen
     shared_tf = _isothermal_hand(3.59, shared_e)[1] / (_w() * L)
-    assert lift.tension_factor == pytest.approx(1.300404)
-    assert shared_tf == pytest.approx(1.299544)
+    assert lift.tension_factor == pytest.approx(1.300706)
+    assert shared_tf == pytest.approx(1.299846)
     assert shared_tf < lift.minimum_tension_factor < lift.tension_factor
     assert "understates top tension during gas compression" in line
     assert "overstates it during expansion" in line
