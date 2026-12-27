@@ -414,7 +414,9 @@ def _lumped_can(can: dict[str, Any]) -> dict[str, Any]:
     first = cylinders[0]
     base = can["stack_base_centre_m"]
     height = volume = first_moment = 0.0
-    for cylinder in cylinders:
+    # OrcaFlex numbers spar cylinders backwards along the stack axis: the
+    # first listed is at the top, the last listed sits on the stack base.
+    for cylinder in reversed(cylinders):
         length = cylinder["length_m"]
         area = math.pi / 4 * (cylinder["outer_diameter_m"] ** 2 - cylinder["inner_diameter_m"] ** 2)
         if area <= 0:

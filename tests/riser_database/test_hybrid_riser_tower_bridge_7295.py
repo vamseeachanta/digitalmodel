@@ -68,14 +68,19 @@ def test_can_is_one_lumped_buoy_with_the_stacked_cylinder_totals(case):
     assert buoy["added_mass_coefficient"] == pytest.approx([1.0, 1.0, 0.06])
 
 
-def test_can_centre_weights_each_cylinder_by_displaced_volume(case):
+@pytest.mark.parametrize("index, centre_z", [(0, 16.0), (2, 0.0), (-1, -16.0)])
+def test_can_centre_weights_each_cylinder_by_displaced_volume(case, index, centre_z):
+    # OrcaFlex numbers spar cylinders backwards along the stack axis (help page
+    # "6D buoys: Spar buoy and towed fish properties"): the first listed is at
+    # the top, the last listed at the stack base. Synthetic A03 variant: five
+    # equal 8 m cylinders from the base at -20, centres -16, -8, 0, 8, 16 m in
+    # base-up order, so listed cylinder 1 is at +16 and cylinder 5 at -16.
     changed = copy.deepcopy(case)
-    changed["geometry"]["buoyancy_can"]["cylinders"][-1]["outer_diameter_m"] = 8.0
+    changed["geometry"]["buoyancy_can"]["cylinders"][index]["outer_diameter_m"] = 8.0
     spec = ProjectInputSpec(**hrt.to_modular_spec(changed, bridge=BRIDGE))
-    # Synthetic A03 variant. Equal lengths at z = -16, -8, 0, 8, 16 m.
-    # The common pi L / 4 cancels from the first moment divided by volume.
-    z = 16 * (64 - 100) / (400 + 64)
-    assert spec.riser.buoys[0].centre_of_volume == pytest.approx([0, 0, z])
+    # The common pi L / 4 cancels: z = centre (64 - 100) / (4 x 100 + 64).
+    z = centre_z * (64 - 100) / (400 + 64)
+    assert spec.riser.buoys[0].centre_of_volume == pytest.approx([0, 0, z], abs=1e-12)
 
 
 def test_segment_length_limit_matches_riser_section(case):
