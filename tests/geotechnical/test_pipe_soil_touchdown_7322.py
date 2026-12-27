@@ -211,13 +211,33 @@ def test_missing_nonlinear_parameters_never_default(inputs):
     seabed = nonlinear_seabed_spec_from_case(c, **BRIDGE)["seabed"]
     with pytest.raises(ValueError, match="shear_source"):
         nonlinear_seabed_spec_from_case(c, shear_stiffness_kn_per_m_per_m2=20, shear_source=" ")
-    with pytest.raises(ValueError, match="nonlinear_soil"):
-        Seabed(**{**seabed, "nonlinear_soil": None})
     with pytest.raises(ValueError, match="shear"):
         Seabed(**{**seabed, "stiffness": {}})
     del seabed["nonlinear_soil"]["k_max"]
     with pytest.raises(ValueError, match="k_max"):
         Seabed(**seabed)
+
+
+def test_elastic_seabed_dump_round_trips_without_nonlinear_key():
+    # pydantic 2.7-2.11 dumps an unset optional field as None; that dump stays elastic.
+    elastic = {"slope": 0, "stiffness": {"normal": 20, "shear": 20}}
+    for given in (elastic, {**elastic, "nonlinear_soil": None}):
+        seabed = Seabed(**given)
+        assert seabed.nonlinear_soil is None
+        dump = seabed.model_dump()
+        assert "nonlinear_soil" not in dump
+        assert "nonlinear_soil" not in seabed.model_dump(mode="json")
+        assert Seabed.model_validate(dump) == seabed
+    assert "nonlinear_soil" in Seabed.model_json_schema()["properties"]
+
+
+def test_project_spec_with_elastic_seabed_round_trips():
+    data = yaml.safe_load((ORCAFLEX_ROOT / "library/tier2_fast/a01_catenary_riser/spec.yml").read_text())
+    project = ProjectInputSpec.model_validate(data)
+    dump = project.model_dump()
+    assert "nonlinear_soil" not in dump["environment"]["seabed"]
+    dump["environment"]["seabed"]["nonlinear_soil"] = None  # the pydantic < 2.12 dump
+    assert ProjectInputSpec.model_validate(dump).model_dump() == project.model_dump()
 
 
 SI_USER = {"UnitsSystem": "User", "LengthUnits": "m", "MassUnits": "te", "ForceUnits": "kN"}

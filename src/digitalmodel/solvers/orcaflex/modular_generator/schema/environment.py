@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from digitalmodel.common import validate
 
@@ -126,7 +134,9 @@ class Seabed(BaseModel):
 
     slope: float = Field(default=0, ge=-90, le=90, description="Seabed slope (degrees)")
     stiffness: SeabedStiffness = Field(..., description="Soil stiffness parameters")
-    nonlinear_soil: NonlinearSoil | None = Field(default=None, exclude_if=lambda v: v is None)
+    nonlinear_soil: NonlinearSoil | None = Field(
+        default=None, description="Nonlinear soil model (None: elastic seabed)",
+    )
     friction_coefficient: float | None = Field(
         default=None, ge=0, le=1.5,
         description="Pipeline seabed lateral friction (None: line-type default 0.5)",
@@ -137,7 +147,8 @@ class Seabed(BaseModel):
     def _nonlinear_inputs(cls, data: Any) -> Any:
         if isinstance(data, dict) and "nonlinear_soil" in data:
             if data["nonlinear_soil"] is None:
-                raise ValueError("omit nonlinear_soil for an elastic seabed")
+                # An elastic seabed's own dump; pydantic < 2.12 writes the key.
+                return {k: v for k, v in data.items() if k != "nonlinear_soil"}
             stiffness = data.get("stiffness")
             if isinstance(stiffness, SeabedStiffness):
                 stiffness = stiffness.model_dump(exclude_unset=True)
@@ -158,6 +169,14 @@ class Seabed(BaseModel):
     def _coerce_none_slope(cls, v: Any) -> float:
         """Treat YAML null (~) as 0 for slope."""
         return 0 if v is None else v
+
+    @model_serializer(mode="wrap")
+    def _omit_elastic_soil(self, handler: SerializerFunctionWrapHandler) -> Any:
+        """Leave nonlinear_soil out of an elastic seabed's dump, as before the field existed."""
+        data = handler(self)
+        if isinstance(data, dict) and self.nonlinear_soil is None:
+            data.pop("nonlinear_soil", None)
+        return data
 
 
 # Spec and OrcaFlex spellings of the wave types the generator writes.
