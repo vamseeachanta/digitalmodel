@@ -159,3 +159,100 @@ def test_output_symlink_refused_before_writing_builder(repo, config, tmp_path):
     (repo / "tests").symlink_to(tmp_path, target_is_directory=True)
     run(repo, SCRIPT, path, error="refusing symlink")
     assert not (repo / BUILDER).exists() and not (tmp_path / "reporting").exists()
+
+
+AUTHORED = {
+    "build_report.py": "authored builder\n",
+    "results.json": '{"authored": 7952}\n',
+    "manifest.json": '{"schema_version": 1, "sources": {}}\n',
+}
+
+
+def authored_report(repo, slug, files=AUTHORED):
+    folder = repo / "docs/reports/modules" / slug
+    folder.mkdir(parents=True)
+    for name, text in files.items():
+        (folder / name).write_text(text, encoding="utf-8")
+    return folder
+
+
+def snapshot(folder):
+    return {p.name: p.read_bytes() for p in folder.iterdir()}
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        '{"schema_version": 1, "sources": {}}\n',  # authored, no generator
+        '{"generator": "scripts/reports/build_other_module_report.py"}\n',
+        '{"generator": null}\n',
+        '["scripts/reports/build_sample_module_report.py"]\n',
+        "not json\n",
+    ],
+)
+def test_scaffold_refuses_folder_of_another_report(repo, config, manifest):
+    path = repo / "report.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    folder = authored_report(repo, "sample", AUTHORED | {"manifest.json": manifest})
+    before = snapshot(folder)
+    for args in ((path, "--dry"), (path,)):
+        run(repo, SCRIPT, *args, error="refusing report folder docs/reports/modules/sample")
+    assert not (repo / BUILDER).exists() and not (repo / TEST).exists()
+    assert snapshot(folder) == before
+
+
+def test_scaffold_refuses_stray_files_and_file_destination(repo, config):
+    path = repo / "report.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    folder = authored_report(repo, "sample", {"notes.txt": "author notes\n"})
+    run(repo, SCRIPT, path, error="refusing report folder")
+    for p in folder.iterdir():
+        p.unlink()
+    folder.rmdir()
+    folder.write_text("a file\n", encoding="utf-8")
+    run(repo, SCRIPT, path, error="not a plain directory")
+    assert not (repo / BUILDER).exists() and not (repo / TEST).exists()
+
+
+@pytest.fixture
+def working(repo, config):
+    (repo / "src/example.py").write_text(
+        "def good():\n    return {'load': 12.34567890123456}\n", encoding="utf-8"
+    )
+    for name in kit.STYLE:
+        copy_source(repo, name)
+    path = repo / "report.yaml"
+    path.write_text(
+        yaml.safe_dump(config | {"entry_point": "example:good"}), encoding="utf-8"
+    )
+    return path
+
+
+def test_scaffold_accepts_empty_folder_and_own_rebuild(repo, working, tmp_path):
+    out = repo / "docs/reports/modules/sample"
+    out.mkdir(parents=True)
+    run(repo, SCRIPT, working)
+    command = [BUILDER, "--scratch", tmp_path / "s", "--output-dir", out]
+    run(repo, *command)
+    first = snapshot(out)
+    assert json.loads(first["manifest.json"])["generator"] == BUILDER
+    assert json.loads(first["results.json"]) == {"load": 12.34567890123}
+    run(repo, SCRIPT, working)  # own report: scaffold still accepts the folder
+    run(repo, *command)  # rebuild of the same draft
+    assert snapshot(out) == first
+
+
+def test_generated_builder_refuses_report_added_later(repo, working, tmp_path):
+    run(repo, SCRIPT, working)
+    folder = authored_report(repo, "sample")
+    before = snapshot(folder)
+    run(
+        repo,
+        BUILDER,
+        "--scratch",
+        tmp_path / "s",
+        "--output-dir",
+        folder,
+        error="refusing to replace",
+    )
+    assert snapshot(folder) == before
