@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
 from digitalmodel.common import validate as _v
@@ -160,8 +161,9 @@ class EndConnection(BaseModel):
             line from that end, in [0, parent length]; OrcaFlex connects the
             end at the parent node with the nearest arc length. x and y offset
             the end from that node in the node's axes and must be 0 unless the
-            parent line has ``include_torsion`` (OrcaFlex 11.6 help, "Object
-            connections"). The position of a ``line`` end takes three finite
+            parent line has ``include_torsion`` (Orcina OrcaFlex help, "Object
+            connections", current web edition; the same rule in 11.6 is
+            assumed, not checked). The position of a ``line`` end takes three finite
             real numbers (Python or NumPy integers or floats); booleans, None,
             text, masked, complex and time values are refused.
         bending_stiffness_table: Name of an ``EndStiffnessTable`` of the
@@ -596,6 +598,15 @@ class RiserBuoyAppliedLoad(BaseModel):
         return _vector3(v)
 
 
+def _reject_buoy_boolean(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("Buoy contact and damping values cannot be boolean")
+    return value
+
+
+_BuoyNumber = Annotated[float, BeforeValidator(_reject_buoy_boolean)]
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -678,16 +689,16 @@ class RiserBuoy(BaseModel):
         default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
     added_inertia_coefficient: list[float] | None = Field(
         default=None, description="Added inertia coefficient [x, y, z]")
-    unit_damping_force: list[float] | None = Field(
+    unit_damping_force: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping force [x, y, z] (kN per m/s)")
-    unit_damping_moment: list[float] | None = Field(
+    unit_damping_moment: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
-    slam_area: float | None = Field(default=None, ge=0, description="Slam area (m2)")
-    slam_force_data_entry: float | None = Field(
+    slam_area: _BuoyNumber | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, entry")
-    slam_force_data_exit: float | None = Field(
+    slam_force_data_exit: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, exit")
-    seabed_friction_coefficient: float | None = Field(
+    seabed_friction_coefficient: _BuoyNumber | None = Field(
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
@@ -852,20 +863,34 @@ class RiserLine(BaseModel):
         return sum(s.length for s in self.sections)
 
 
+# Relative slack on the parent length for the end-placement bound: the
+# section lengths are summed in binary floating point, so 10.1 + 20.2 gives
+# 30.299999999999997 and the endpoint z = 30.3 would fall just outside.
+# The roundoff of that sum is 3.6e-15 m; the slack, 1e-9 of the length
+# (3.03e-8 m at 30.3 m, at least 1e-9 m), covers it with wide margin while
+# still refusing a z materially beyond the end of the parent.
+_ARC_LENGTH_RTOL = 1e-9
+
+
 def _check_line_end_placement(child: str, end: EndConnection, parent: RiserLine) -> None:
     """Refuse a line end that OrcaFlex would snap to a node or reject.
 
-    OrcaFlex 11.6 help, "Object connections": for a connection to a line, z
-    is the arc length along the parent from the end ``z relative to`` names,
-    and x, y may be non-zero only if the parent line includes torsion.
-    Domain: ``end.position`` is three finite floats (``EndConnection``); z
-    in [0, parent length] m; x = y = 0 unless ``parent.include_torsion``.
+    Orcina OrcaFlex help, "Object connections" (current web edition; that
+    OrcaFlex 11.6 says the same is assumed, not checked): for a connection
+    to a line, z is the arc length along the parent from the end
+    ``z relative to`` names, and x, y may be non-zero only if the parent
+    line includes torsion.
+    Domain: ``end.position`` is three finite floats (``EndConnection``); the
+    parent length (sum of its section lengths) is finite and positive; z in
+    [0, L + 1e-9 max(1, L)] m, the slack absorbing roundoff in summing the
+    sections; x = y = 0 unless ``parent.include_torsion``.
     """
     x, y, z = end.position
-    length = parent.get_total_length()
+    length = _v.positive(f"Line '{parent.name}' length (m)", parent.get_total_length())
     _v.in_range(
         f"Line '{child}' end on '{parent.name}' z (arc length from "
-        f"{end.z_relative_to}, m)", z, 0.0, length)
+        f"{end.z_relative_to}, m; parent length {length!r})", z, 0.0,
+        length + _ARC_LENGTH_RTOL * max(1.0, length))
     if not parent.include_torsion and (x != 0.0 or y != 0.0):
         raise ValueError(
             f"Line '{child}' end on '{parent.name}' has offset x={x}, y={y}: OrcaFlex "

@@ -655,6 +655,7 @@
         110.0,
         130.0
       ],
+      "load_case": "operational",
       "objectives": [
         [
           "steel_mass_t",
@@ -711,7 +712,8 @@
       "pitch": 24.052641,
       "surge": 65.33549,
       "yaw": 125.128545
-    }
+    },
+    "volume_m3": 9905.324324
   },
   "natural_frequency": {
     "cog_m": [
@@ -746,6 +748,30 @@
     "yaw_coupling_gap_pct": 0.0847,
     "yaw_coupling_note": "yaw is the uncoupled period from K66 and M66 + A66; M26 and M46 couple yaw with sway and roll, so the coupled mode differs; the sway-roll-yaw solve is in coupled_periods"
   },
+  "oc3_spec": {
+    "cd": 0.6,
+    "f46_nan_density": "ValueError: water_density_te_m3 must be a finite number > 0; got nan",
+    "f46_negative_cd": "ValueError: SimplCd must be a finite number >= 0; got -0.6",
+    "f46_zero_diameter": "ValueError: member property set 1 diameter must be a finite number > 0; got 0.0",
+    "f47_negative_damping": "ValueError: AddBLin[1,1] must be a finite number >= 0; got -100000.0",
+    "linear_damping": [
+      100.0,
+      100.0,
+      130.0,
+      0.0,
+      0.0,
+      13000.0
+    ],
+    "quadratic_damping": [
+      339.72599999999994,
+      339.72599999999994,
+      0.0,
+      149842138.85759997,
+      149842138.85759997,
+      0.0
+    ],
+    "water_density_te_m3": 1.025
+  },
   "packaged_calibration": {
     "reliability_100": 139.5387410391955,
     "reliability_25": 172.60170673953087,
@@ -758,8 +784,8 @@
       "iea15",
       "oc4"
     ],
-    "f44_orcaflex_on_oc4": "ValueError: case builder must be one of ['iea15', 'oc4'] or None, got 'orcaflex'",
-    "f44_upper_case_iea15": "ValueError: case builder must be one of ['iea15', 'oc4'] or None, got 'IEA15'",
+    "f44_orcaflex_on_oc4": "ValueError: case builder must be one of ['iea15', 'oc4'], got 'orcaflex'",
+    "f44_upper_case_iea15": "ValueError: case builder must be one of ['iea15', 'oc4'], got 'IEA15'",
     "known_builds": {
       "iea15": "built",
       "oc4": "built"
@@ -792,10 +818,10 @@
       ],
       "qualified_threshold": 0.7
     },
-    "f27_boolean_trl": "ValueError: TRL must be a number, not a boolean: True",
+    "f27_boolean_trl": "ValueError: TRL must be a real scalar, got True",
     "f27_fractional_trl": "ValueError: TRL must be an integer level, got 3.5",
     "f28_infinite_weight": "ValidationError: Value error, weight must be finite, got inf",
-    "f29_boolean_score": "ValidationError: Value error, score for 'track_record' must be a number, not a boolean: True",
+    "f29_boolean_score": "ValidationError: Value error, score for 'track_record' must be a real scalar, got True",
     "f30_unknown_key": "ValueError: score keys that no criterion reads: ['technology_readines']; criteria are ['cost_confidence', 'supply_chain_readiness', 'technology_readiness', 'track_record']",
     "ranked": [
       {
@@ -1225,6 +1251,12 @@
       "motion",
       "motion"
     ],
+    "load_case": {
+      "hs_m": 3.0,
+      "name": "operational",
+      "steady_load_kN": 1500.0,
+      "tp_s": 10.0
+    },
     "records": [
       {
         "GM_m": 17.88273871282282,

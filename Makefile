@@ -89,6 +89,31 @@ check-register:
 check-register-self-test:
 	@python scripts/enforcement/check-engineering-register.py --self-test
 
+# Optional cross-check of the fast gate (issue #5806, docs/ci/testmon-cross-check.md).
+# Not part of fast-check, full-check or CI, and not a dependency of the package.
+# pytest-testmon needs coverage 7.10 or later while the test extra pins 7.3.2, so the
+# check builds its own environment in $(TESTMON_VENV) with that pin overridden.
+# The first run records .testmondata; later runs include previous failures
+# and tests affected by Python changes. Run fast-check as well for data files.
+# The nightly shadow job (.github/workflows/testmon-shadow.yml, #8761) runs it on main.
+.PHONY: testmon-check
+TESTMON_VENV ?= .venv-testmon
+TESTMON_ARGS ?= tests
+TESTMON_WORKERS ?= logical
+testmon-check: export TESTMON_ENV_DIR = $(TESTMON_VENV)
+testmon-check:
+	@set -e; venv="$${TESTMON_ENV_DIR:?TESTMON_VENV cannot be empty}"; \
+	  test -x "$$venv/bin/python" || uv venv -q --python 3.12 "$$venv"; \
+	  test -f "$$venv/pyvenv.cfg"; \
+	  if ! test -f "$$venv/.testmon-ready"; then \
+	    printf 'coverage>=7.10\nwkhtmltopdf==0.2\n' > "$$venv/overrides.txt"; \
+	    uv pip install -q --python "$$venv/bin/python" --no-sources --override "$$venv/overrides.txt" \
+	      -e '.[test]' '$(FAST_GATE_AU)' 'pytest-testmon==2.4.2'; \
+	    touch "$$venv/.testmon-ready"; \
+	  fi; \
+	  PATH="$$(cd "$$venv/bin" && pwd):$$PATH" "$$venv/bin/python" -m pytest --testmon-forceselect \
+	    -m "not slow" -p no:randomly -n $(TESTMON_WORKERS) $(TESTMON_ARGS)
+
 # Git Management Commands (MANDATORY)
 .PHONY: git-sync git-commit git-push git-pr git-clean git-status git-flow
 

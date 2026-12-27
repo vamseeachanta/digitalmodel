@@ -66,6 +66,12 @@ def test_unknown_key_is_refused(key):
         run({"project": SYNTHETIC, key: {"failure_rate_reduction": 0.5}})
 
 
+@pytest.mark.parametrize("key", ["reliability", "sensitivities"])
+def test_explicit_null_is_refused(key):
+    with pytest.raises(ValueError, match=key):
+        run({"project": SYNTHETIC, key: None})
+
+
 def test_empty_reliability_block_is_refused():
     with pytest.raises(ValueError, match="failure_rate_reduction"):
         run({"project": SYNTHETIC, "reliability": {}})

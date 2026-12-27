@@ -1,7 +1,7 @@
 # Solver control register (#2096). Generated rows were reviewed by hand; the test
 # tests/governance/test_solver_control_register.py keeps them in step with the code.
 issue: '#6961 (part of #2096); C1 and C3: slice 2 of #2096; C4 and C5: slice 3 of #2096; run_owned: slice 4 of #2096'
-assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d; rows for ansys/cylinder_process.py, solvers/openfoam/smoke.py and solvers/openfoam/gmsh_bridge.py against 5410d670, with C1 and C3 of the cylinder_process.py row against 7bc95a76; solvers/benchmark/solvers.py line numbers moved +5 by #8349 and repinned against 7bc95a76 (cited text unchanged); solvers/calculix/fem_chain.py lines moved +29 by #8432 and #8516 and repinned against ea7bb921 (cited text unchanged); lines main moved outside these rows, repinned against ea7bb921 with cited text unchanged: hydrodynamics/diffraction/orcawave_runner.py +9 on the call and its C1, C2 and C3 evidence and +7 on C4 (#8484), solvers/calculix/result_parser.py +2 (#8518), and ansys/runner.py +6 and +77 in the mapdl_queue.py C3 evidence; solvers/calculix/elbow_deck.py C4 evidence repinned 187 to 213 against ea7bb921, the reworded refusal of missing or unmatched GAUGE U and ENDRING RF tables after #7219
+assessed: 2026-12-24 against origin/main 62d969c6; C1 and C3 against db459d74; C4 against a233c1f1; C5 against f934289d; rows for ansys/cylinder_process.py, solvers/openfoam/smoke.py and solvers/openfoam/gmsh_bridge.py against 5410d670, with C1 and C3 of the cylinder_process.py row against 7bc95a76; solvers/benchmark/solvers.py line numbers moved +5 by #8349 and repinned against 7bc95a76 (cited text unchanged); solvers/calculix/fem_chain.py lines moved +29 by #8432 and #8516 and repinned against ea7bb921 (cited text unchanged); row for solvers/elmer/coaxial.py (added to main by #6814) against f1572e41; solvers/orcawave/diffraction/orchestrator.py calls and C2 evidence 405 and 479 moved +6 by #8613 and hydrodynamics/passing_ship/benchmark_report.py call 97 moved -1 by #8854, repinned against f1572e41 (cited text unchanged); lines main moved outside these rows, repinned against ea7bb921 with cited text unchanged: hydrodynamics/diffraction/orcawave_runner.py +9 on the call and its C1, C2 and C3 evidence and +7 on C4 (#8484), solvers/calculix/result_parser.py +2 (#8518), and ansys/runner.py +6 and +77 in the mapdl_queue.py C3 evidence; solvers/calculix/elbow_deck.py C4 evidence repinned 187 to 213 against ea7bb921, the reworded refusal of missing or unmatched GAUGE U and ENDRING RF tables after #7219
 scope:
 - src/digitalmodel/ansys
 - src/digitalmodel/solvers
@@ -29,10 +29,10 @@ limits: 'Launches that do not go through subprocess are outside this scan and ha
   color for console colour, not a solver launch). No solver was run; C2 was assessed by reading the code only,
   and the Windows Job Object path of ansys/cylinder_process.py was not run.'
 c2_counts:
-  absent: 20
+  absent: 21
   not-applicable: 13
   present: 2
-  rows: 35
+  rows: 36
 licensed_scope:
 - src/digitalmodel/ansys/
 - src/digitalmodel/solvers/benchmark/solvers.py
@@ -358,6 +358,23 @@ rows:
   C4_evidence: [{file: src/digitalmodel/solvers/calculix/nozzle.py, line: 77}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
+- module: src/digitalmodel/solvers/elmer/coaxial.py
+  calls:
+  - 236
+  - 241
+  C1: not-assessed
+  C2: absent
+  finding: a timeout on subprocess.run kills only the direct child on expiry; no process-group, session
+    or job containment found for the ElmerGrid and ElmerSolver launches
+  evidence:
+  - file: src/digitalmodel/solvers/elmer/coaxial.py
+    line: 235
+  C3: not-assessed
+  C4: present
+  C4_note: 'SaveData columns are read by the labels in the .names file and a missing label raises; an empty table, an invalid column number, a sample count other than divisions + 1 or a scalars table without exactly one row is refused'
+  C4_evidence: [{file: src/digitalmodel/solvers/elmer/coaxial.py, line: 271}, {file: src/digitalmodel/solvers/elmer/coaxial.py, line: 248}]
+  C5: not-applicable
+  C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/ghs/_sentinel.py
   calls:
   - 33
@@ -493,47 +510,47 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
   calls:
-  - 107
-  - 131
+  - 199
+  - 223
   C1: not-assessed
   C2: absent
   finding: foamDictionary runs with no timeout; the relaunch is a detached shell (start_new_session) with
     no budget or poller found
   evidence:
   - file: src/digitalmodel/solvers/openfoam/warm_start/checks.py
-    line: 107
+    line: 199
   - file: src/digitalmodel/solvers/openfoam/warm_start/checks.py
-    line: 131
+    line: 223
   C3: not-assessed
-  C4: absent
-  C4_note: 'a log without bounding alpha.water or Phase-1 volume fraction lines passes the bounding and mass-drift checks'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/checks.py, line: 73}]
+  C4: present
+  C4_note: 'R3/R4 require two ALPHA_LINE readings from one interFoam log with a positive initial fraction. The layout observed in OpenFOAM v2312 (#7149) is recognised across releases. A conflicting solver or unknown layout aborts at the checkpoint. Only explicit bounding warnings trigger the local extrema limits.'
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/warm_start/checks.py, line: 161}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/cli.py
   calls:
-  - 221
-  - 237
-  - 253
-  - 262
-  - 319
-  - 336
+  - 225
+  - 241
+  - 257
+  - 266
+  - 323
+  - 340
   C1: not-assessed
   C2: absent
   finding: relaunches are detached shells (start_new_session) with no budget or poller found
   evidence:
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 221
+    line: 225
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 237
+    line: 241
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 253
+    line: 257
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 262
+    line: 266
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 319
+    line: 323
   - file: src/digitalmodel/solvers/openfoam/warm_start/cli.py
-    line: 336
+    line: 340
   C3: not-assessed
   C4: not-applicable
   C4_note: 'reads its own marker and script files; native fields go through fields.py and checks.py'
@@ -595,8 +612,8 @@ rows:
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
   - 241
-  - 405
-  - 479
+  - 411
+  - 485
   C1: absent
   C1_note: 'a batch script runs with the config path as its argument (no shell=True since #6978; on Windows cmd.exe still parses the .bat line); no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
@@ -610,9 +627,9 @@ rows:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 241
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 405
+    line: 411
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 479
+    line: 485
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
@@ -771,7 +788,7 @@ rows:
   C5_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 124}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 129}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 359}]
 - module: src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py
   calls:
-  - 97
+  - 96
   C1: not-assessed
   C2: not-applicable
   reason: git rev-parse for the report header; not a solver launch

@@ -1,0 +1,27 @@
+[
+  {
+    "change": "Initial module report for the power package core, microgrid droop control: code review, hand-calculated worked example and a load sweep. Four fail-opens are fixed. A NaN load returned 0 kW served with 0 kW unserved. A non-isochronous 0 % droop generator carried nothing while its rating counted as capacity (1500 kW load, 1000 kW served, 0 kW unserved). The droop-only solver returned the midpoint of the next interval instead of the converged point (1500 kW capacity served 1492.45 kW at full load). A NaN target split gave a 10 % droop, and splits not summing to 1 were accepted.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Independent review corrected the positive infinity history and the zero-droop replay. The solver rejects invalid records, inconsistent nominal frequencies, negative loads and unconverged balances. Recommendations preserve the split or raise an error. The sweep adds 1450 kW to check operation with only B below rating.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
+    "change": "Adds analysis/load_flow: public API inventory and a lossless two-bus case solved in closed form, swept from 1 pu to past the 5 pu transfer limit. A branch to a bus not in the network was accepted and the solve raised KeyError, and a branch with both ends on one bus was accepted and reported a flow (F8). NaN and infinite bus and branch numbers passed the existing checks, so the solve ran on NaN (F9). Both are now refused with ValueError.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Adds microgrid/bess_controller: public API inventory, the SOC derating limits worked by hand at ten SOC values and a clamp-then-step example. A NaN SOC passed both range checks, and zero capacity, negative or infinite power and SOC limits outside 0 to 1 were accepted (F11). A NaN request returned a NaN setpoint, a NaN step set SOC to soc_max and a negative time step was accepted (F12). Both are now refused with ValueError. update_soc clamps SOC without reporting the energy beyond the limit (F13, open).",
+    "date": "2026-12-26",
+    "revision": "D"
+  },
+  {
+    "change": "Fixes F13: update_soc clamped SOC to its limits and returned nothing, so the energy beyond soc_min or soc_max was lost without a report. It now returns the energy actually delivered in kWh (positive = discharge); 50 kW for 2 h from 0.50 SOC returns 40 kWh against the 100 kWh asked.",
+    "date": "2026-12-26",
+    "revision": "E"
+  }
+]

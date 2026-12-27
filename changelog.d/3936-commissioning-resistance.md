@@ -1,0 +1,1 @@
+- Commissioning checks stated passes against inclusive resistance limits. A missing, unreadable or out-of-limit reading fails the step and raises a critical punch item (#3936).

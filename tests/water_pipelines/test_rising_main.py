@@ -618,3 +618,198 @@ def test_restraint_factor_unusual_poisson_inputs():
     assert restraint_factor("anchored_throughout", np.int32(0)) == 1.0
     with pytest.raises(ValueError):
         restraint_factor("anchored_throughout", float("nan"))
+
+
+# --------------------------- after-merge read of #6256: keep validated floats
+
+
+def _uint8_screen(steady, allowable, **kw):
+    """Second reader's case: steel, 0.3 m bore, 10 mm wall, 1000 m, dV = 0.1 m/s.
+
+    a = [998.2 (1/2.19e9 + 0.3/(207e9 x 0.01))]^-1/2 = 1290.493669 m/s and an
+    instantaneous closure adds 1290.493669 x 0.1 / 9.80665 = 13.159373 m.
+    """
+    return surge_screen(
+        length_m=1000.0, diameter_m=0.3, wall_m=0.01, material="steel",
+        support="expansion_joints", velocity_change_m_s=0.1, closure_time_s=0.0,
+        friction_head_m=0.0, steady_head_m=steady, allowable_head_m=allowable, **kw)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("int_type", [np.uint8, np.uint16, np.int8, np.int64])
+def test_surge_screen_numpy_integer_margin_does_not_wrap(int_type):
+    # Point 0: 50 - 30 = 20 m of margin. Point 1: 40 - 50 = -10 m, which uint8
+    # subtraction turned into 246 m, so point 0 was checked and the breach missed.
+    r = _uint8_screen(int_type(50), int_type(40), head_profile=[(30.0, 50.0)])
+    assert r.joukowsky_head_m == pytest.approx(13.159373, abs=1e-6)
+    assert r.max_head_m == pytest.approx(63.159373, abs=1e-6)
+    assert r.max_head_m - 40.0 == pytest.approx(23.159373, abs=1e-6)
+    assert r.transient_analysis_needed
+    assert any("up-surge head 63.2 m at point 1 above allowable 40.0 m" in x
+               for x in r.reasons)
+    # Same case with the profile itself in uint8 (rows of a NumPy array).
+    rows = np.array([[30, 50], [50, 40]], dtype=int_type)
+    r = _uint8_screen(None, None, head_profile=list(map(tuple, rows)))
+    assert r.transient_analysis_needed
+    assert any("at point 1 above allowable" in x for x in r.reasons)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_surge_screen_numpy_profile_with_allowable_column_missing():
+    rows = [(np.uint8(30), None), (np.uint8(50), None)]
+    r = _uint8_screen(None, None, head_profile=rows)
+    assert r.transient_analysis_needed
+    assert any("allowable head not given at every point" in x for x in r.reasons)
+    # Lowest steady head 30 m less 13.159373 m = 16.840627 m.
+    assert r.min_head_m == pytest.approx(16.840627, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad", ["50", True, np.bool_(True), float("nan"),
+                                 np.float64("nan"), None])
+def test_surge_screen_head_profile_validated_before_conversion(bad):
+    with pytest.raises(ValueError, match="steady head at point 0 must be finite"):
+        _uint8_screen(None, None, head_profile=[(bad, 60.0)])
+    if bad is not None:  # None is a legal "allowable unknown"
+        with pytest.raises(ValueError, match="allowable head at point 0 must be finite"):
+            _uint8_screen(None, None, head_profile=[(30.0, bad)])
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("int_type", [np.int8, np.uint8, np.int16])
+def test_joukowsky_numpy_integer_product_does_not_wrap(int_type):
+    # 100 x 2 / 9.80665 = 20.394324 m; int8 wrapped 200 to -56 (-5.710411 m).
+    assert joukowsky_head_rise(int_type(100), int_type(2)) == pytest.approx(
+        20.394324, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad", [False, True, "0.001", None, float("nan")])
+def test_colebrook_relative_roughness_refuses_non_real(bad):
+    with pytest.raises(ValueError, match="relative_roughness"):
+        colebrook_white_friction_factor(1e5, bad)
+
+
+@pytest.mark.parametrize("profile", [False, 0, "", b"", [None], [b"12"]])
+def test_surge_screen_malformed_profile_cannot_clear_main(profile):
+    with pytest.raises(ValueError, match="head_profile"):
+        _uint8_screen(50, 80, head_profile=profile)
+
+
+@pytest.mark.parametrize("kw", [
+    dict(diameter_m=True), dict(wall_m=np.bool_(True)),
+    dict(material=PipeMaterial("test", True, 0.3, "test")),
+    dict(material=PipeMaterial("test", 207e9, False, "test")),
+    dict(fluid=Fluid(True, 2.19e9, 1e-6)),
+    dict(fluid=Fluid(998.2, True, 1e-6)),
+])
+def test_surge_screen_rejects_boolean_wave_inputs(kw):
+    with pytest.raises(ValueError):
+        _screen(**kw)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_surge_screen_numpy_wall_stiffness_does_not_wrap():
+    # Synthetic Korteweg case, c1 = 1. E times wall = 300, not int8 44.
+    mat = PipeMaterial("test", np.int8(100), 0.3, "synthetic")
+    r = _screen(material=mat, support="expansion_joints", diameter_m=100,
+                wall_m=np.int8(3))
+    assert r.wave_speed_m_s == pytest.approx(0.05482161739)
+
+
+def test_darcy_rejects_boolean_viscosity():
+    with pytest.raises(ValueError, match="kinematic_viscosity"):
+        darcy_weisbach_head_loss(0.1, 0.3, 100, 0, fluid=Fluid(998.2, 2.19e9, True))
+
+
+@pytest.mark.parametrize("fn,args", [
+    (colebrook_white_friction_factor, (1e-308, 0)),
+    (darcy_weisbach_head_loss, (0.1, 1e-200, 100, 0)),
+    (darcy_weisbach_head_loss, (1, 0.1, 1e308, 0)),
+    (hazen_williams_head_loss, (1e308, 0.3, 100, 120)),
+    (hazen_williams_head_loss, (1, 0.3, 1e308, 120)),
+    (joukowsky_head_rise, (1e308, 100)),
+    (pipe_period, (1e308, 0.1)),
+])
+def test_unrepresentable_hydraulics_raise_value_error(fn, args):
+    with pytest.raises(ValueError):
+        fn(*args)
+
+
+def test_surge_screen_rejects_pressure_overflow():
+    with pytest.raises(ValueError, match="pressure"):
+        _screen(velocity_change_m_s=1e303)
+
+
+def test_surge_screen_slow_closure_keeps_finite_time_ratio():
+    # Michaud: 2 L dV / (g t) = 0.02 / g even when g times t overflows.
+    r = _screen(length_m=1e307, closure_time_s=1e308, closure_verified=True,
+                velocity_change_m_s=0.1, steady_head_m=0, allowable_head_m=0,
+                friction_head_m=0)
+    assert r.estimated_head_rise_m == pytest.approx(0.002039432426)
+    assert r.transient_analysis_needed
+
+
+def test_surge_screen_zero_margin_at_large_steady_head():
+    # A positive rise exceeds zero margin even when adding it rounds away.
+    r = _uint8_screen(1e20, 1e20, min_allowed_head_m=1e20)
+    assert any("up-surge" in reason for reason in r.reasons)
+    assert any("down-surge" in reason for reason in r.reasons)
+
+
+def test_surge_screen_cannot_round_away_integer_breach():
+    with pytest.raises(ValueError, match="steady head"):
+        _screen(steady_head_m=np.uint64(2**53 + 1), allowable_head_m=2**53,
+                friction_head_m=0, velocity_change_m_s=0)
+
+
+def test_surge_screen_reported_limits_are_inclusive():
+    reference = _uint8_screen(200.0, 250.0)
+    r = _uint8_screen(200.0, reference.max_head_m, min_allowed_head_m=reference.min_head_m)
+    assert not r.transient_analysis_needed
+
+
+def test_surge_screen_zero_dimensional_integer_breach():
+    with pytest.raises(ValueError, match="steady head"):
+        _screen(steady_head_m=np.array(2**53 + 1), allowable_head_m=2**53,
+                friction_head_m=0, velocity_change_m_s=0)
+
+
+@pytest.mark.parametrize("row", [{30: None, 50: None}, {30, 50}, bytearray(b"12")])
+def test_surge_screen_requires_ordered_head_pairs(row):
+    with pytest.raises(ValueError, match="head_profile"):
+        _uint8_screen(50, 80, head_profile=[row])
+
+
+def test_zero_flow_still_checks_relative_roughness():
+    with pytest.raises(ValueError, match="relative_roughness"):
+        darcy_weisbach_head_loss(0, 1, 100, 0.1)
+
+
+def test_zero_flow_has_zero_loss_even_at_large_length():
+    assert hazen_williams_head_loss(0, 1, 1e308, 120).total_head_m == 0
+
+
+def test_missing_fluid_is_an_input_error():
+    with pytest.raises(ValueError, match="fluid"):
+        darcy_weisbach_head_loss(0.1, 0.3, 100, 0, fluid=None)
+    with pytest.raises(ValueError, match="fluid"):
+        _screen(fluid=None)
+
+
+def test_slow_closure_extreme_time_ratio_cannot_hide_breach():
+    # Michaud: 2e-20 * 1e50 / (g * 1e308) = 2.03943e-279 m.
+    r = _screen(length_m=1e-20, closure_time_s=1e308, closure_verified=True,
+                velocity_change_m_s=1e50, steady_head_m=0, allowable_head_m=0,
+                friction_head_m=0)
+    assert r.estimated_head_rise_m == pytest.approx(2.03943e-279, rel=1e-5, abs=0)
+    assert r.transient_analysis_needed
+
+
+def test_slow_closure_rejects_unrepresentable_positive_rise():
+    with pytest.raises(ValueError, match="estimated_head_rise_m"):
+        _screen(closure_time_s=1e200, closure_verified=True, velocity_change_m_s=1e-200)
+
+
+@pytest.mark.parametrize("material", [None, ""])
+def test_surge_screen_invalid_material(material):
+    with pytest.raises(ValueError, match="material"):
+        _screen(material=material)
