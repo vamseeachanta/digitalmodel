@@ -76,7 +76,9 @@ def wave_number(
         (#6393), if the water depth is
         NaN, zero or negative (``np.inf`` is deep water),
         if *g* is not finite and positive, or if *omega* is not finite or is
-        negative. *omega* is read by ``validate.finite_values``, so text,
+        negative, or if a positive *omega* gives omega^2, omega^2 / g or
+        (finite depth) omega^2 h / g that is not a finite normal float
+        (#6392). *omega* is read by ``validate.finite_values``, so text,
         complex, masked entries and time values (``timedelta64``,
         ``datetime64``) are refused too, as ValueError.
     ArithmeticError
@@ -93,6 +95,7 @@ def wave_number(
     omega = np.atleast_1d(_v.finite_values("omega", omega))
     if np.any(omega < 0.0):
         raise ValueError("omega must be >= 0 rad/s (wave angular frequency)")
+    _check_dispersion_range(omega, water_depth, g)
     k_deep = omega**2 / g
 
     if not np.isfinite(water_depth):
@@ -128,6 +131,31 @@ def wave_number(
         f"wave_number did not converge to {tol} in {max_iter} iterations "
         f"at water_depth={water_depth}"
     )
+
+
+def _check_dispersion_range(omega: np.ndarray, water_depth: float, g: float) -> None:
+    """Refuse a positive omega whose omega^2, omega^2 / g or omega^2 h / g leaves float range (#6392).
+
+    Each term must be finite and at least the smallest normal double
+    (``np.finfo(float).tiny``, about 2.2e-308); an overflow returned inf or
+    the floor 1e-12 and an underflow returned inf. This is a floating-point
+    domain check, not a physical limit. ``omega = 0`` keeps its floor value
+    and is not checked; ``water_depth = inf`` (deep water) skips the depth term.
+    """
+    positive = omega[omega > 0.0]
+    tiny = np.finfo(float).tiny
+    with np.errstate(over="ignore", under="ignore"):
+        omega_squared = positive * positive
+        terms = [("omega^2", omega_squared), ("omega^2 / g", omega_squared / g)]
+        if np.isfinite(water_depth):
+            terms.append(("omega^2 h / g", omega_squared / g * water_depth))
+    for name, term in terms:
+        bad = ~(np.isfinite(term) & (term >= tiny))
+        if np.any(bad):
+            raise ValueError(
+                f"{name} is outside the floating-point range for omega "
+                f"{positive[bad].tolist()!r} rad/s (water_depth={water_depth!r} m, g={g!r} m/s2)"
+            )
 
 
 def _holds_boolean(value: object) -> bool:
