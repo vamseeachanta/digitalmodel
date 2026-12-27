@@ -1,0 +1,1 @@
+- `property_tests` writes pytest checks for a pure function from a JSON record of its input domain and expected relationships.
