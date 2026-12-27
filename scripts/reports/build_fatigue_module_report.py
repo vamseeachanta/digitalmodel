@@ -63,6 +63,9 @@ SPEC = kit.ReportSpec(
               "grid and reject duplicate input frequencies, invalid transfer function "
               "values and nonfinite results. No report result changed."},
              {"revision": "H", "date": "2026-12-26", "change":
+              "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
+              "It holds the source files for revision G. All calculated results are unchanged."},
+             {"revision": "I", "date": "2026-12-26", "change":
               "Reviewed source revision moved to 26921945 for audit 036. Rainflow "
               "histograms retain single ranges and clear prior counts, and masked "
               "samples are refused. Mean stress "
