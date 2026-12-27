@@ -54,7 +54,9 @@ a parameter (default 10 yr) rather than a hard-coded code citation.
 
 from __future__ import annotations
 
+import datetime as _dt
 import math
+import re
 from collections.abc import Set
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
@@ -636,6 +638,23 @@ def _source_gaps(result: Any) -> list[str]:
     return gaps
 
 
+_REGISTER_MEASURES = ("measured_avg_wt_mm", "min_required_wt_mm", "corrosion_rate_mm_per_year")
+# Plain decimal text as written in a CSV register; no "nan", "inf", "True" or "1_0".
+_DECIMAL_TEXT = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+def _register_measure(name: str, value: object) -> float:
+    """Read one register measurement: a real scalar or plain decimal text.
+
+    Text is parsed only when it is a plain decimal number; every value is then
+    checked by ``validate.finite``, which refuses bools, NaN, None, temporal
+    and complex values. Sign limits are left to :func:`screen_component`.
+    """
+    if isinstance(value, str) and _DECIMAL_TEXT.fullmatch(value.strip()):
+        value = float(value.strip())
+    return _v.finite(name, value)
+
+
 def rbi_rank_register(
     register_df: pd.DataFrame,
     *,
@@ -654,12 +673,24 @@ def rbi_rank_register(
     ``"MAPPED"``); without a default an unmapped joint raises ValueError
     (#3279 A38).
 
+    Accepted measurements: real scalars (NumPy integers and floats included)
+    or plain decimal text such as ``"21.52"`` from ``read_csv(dtype=str)``.
+    Bools, NaN, None, blank or malformed text, datetimes, timedeltas and
+    complex values are refused, and so is a register that repeats any of the
+    columns read here.
+
     Returns one row per input row with PoF/CoF/risk band/recommended
     interval, sorted most-critical first (risk score desc, remaining life
     asc). This is the "risk prioritization" phase-3 feed of the RBI cycle.
     """
     if register_df.empty:
         raise ValueError("register has no rows")
+    used = ("component", "joint_id", "scan_location", *_REGISTER_MEASURES)
+    repeated = sorted({str(c) for c in register_df.columns[register_df.columns.duplicated()]}
+                      & set(used))
+    if repeated:
+        # to_dict keeps only one of each repeated column, so the register is ambiguous.
+        raise ValueError(f"register repeats columns {repeated}")
     ids = register_df["joint_id"].astype("string").str.strip().str.lower()
     if ids.isna().any() or ids.isin(["", "nan", "none"]).any():
         raise ValueError("register requires a joint_id for each scan")
@@ -678,12 +709,13 @@ def rbi_rank_register(
     for rec in register_df.to_dict("records"):
         joint = str(rec["joint_id"])
         mapped = joint in cof_by_joint
+        current, required, rate = (_register_measure(n, rec[n]) for n in _REGISTER_MEASURES)
         res = screen_component(
             component_id=joint,
             consequence_class=cof_by_joint[joint] if mapped else default_cof,
-            current_mm=rec["measured_avg_wt_mm"],
-            required_mm=rec["min_required_wt_mm"],
-            corrosion_rate_mm_yr=rec["corrosion_rate_mm_per_year"],
+            current_mm=current,
+            required_mm=required,
+            corrosion_rate_mm_yr=rate,
             params=params,
         )
         rows.append(
@@ -692,7 +724,7 @@ def rbi_rank_register(
                 "joint_id": joint,
                 "scan_location": rec.get("scan_location"),
                 "remaining_life_yr": res.inputs["remaining_life_yr"],
-                "corrosion_rate_mm_yr": rec["corrosion_rate_mm_per_year"],
+                "corrosion_rate_mm_yr": rate,
                 "pof_category": res.pof_category,
                 "cof_category": res.cof_category,
                 "cof_class": res.cof_class,
@@ -721,10 +753,18 @@ def summarize_ranking(ranked_df: pd.DataFrame) -> dict[str, Any]:
 
     Raises ValueError when a row lacks a joint identifier, a known risk band, or
     a finite interval or score: pandas would skip it and the totals would look
-    complete (#2334).
+    complete (#2334). Numbers may be real scalars or numeric text; bools,
+    datetimes, timedeltas and complex values are refused.
     """
     ids = ranked_df["joint_id"].astype("string").str.strip().str.lower()
     raw = ranked_df[["recommended_interval_yr", "risk_score", "pof_category"]]
+    # pd.to_numeric turns datetimes and timedeltas into nanosecond counts.
+    temporal = [c for c in raw.columns if raw[c].dtype.kind in "mMc"]
+    if temporal:
+        raise ValueError(f"ranking requires numeric, not temporal or complex, {temporal}")
+    hidden = raw.astype(object).map(
+        lambda x: isinstance(x, (_dt.date, _dt.timedelta, np.datetime64, np.timedelta64, complex))
+    )
     numbers = raw.apply(pd.to_numeric, errors="coerce")
     scores = numbers["risk_score"]
     intervals = numbers["recommended_interval_yr"]
@@ -732,7 +772,8 @@ def summarize_ranking(ranked_df: pd.DataFrame) -> dict[str, Any]:
         ids.isna()
         | ids.isin(["", "nan", "none"])
         | ~ranked_df["risk_band"].isin(list(RISK_BANDS))
-        | raw.map(pd.api.types.is_bool).any(axis=1)
+        | raw.astype(object).map(pd.api.types.is_bool).any(axis=1)
+        | hidden.any(axis=1)
         | ~numbers["pof_category"].isin(range(1, 6))
         | ~scores.isin(range(1, 26))
         | ~intervals.between(0, math.inf, inclusive="left").fillna(False)

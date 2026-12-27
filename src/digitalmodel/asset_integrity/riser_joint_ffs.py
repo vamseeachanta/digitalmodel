@@ -513,7 +513,8 @@ def fleet_rollup(
     # every contributing scan, including scans of the same joint. Validate
     # before groupby can skip missing life or silently drop unidentified rows.
     if (
-        comp["min_life_years"].map(pd.api.types.is_bool).any()
+        # A categorical column maps to a Categorical, which has no .any().
+        comp["min_life_years"].astype(object).map(pd.api.types.is_bool).any()
         or scan_life.isna().any()
         or not scan_life.map(math.isfinite).all()
         or (scan_life < 0).any()

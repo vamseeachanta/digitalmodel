@@ -320,3 +320,21 @@ def test_unused_id_category_does_not_create_a_repair():
     result = fleet_rollup(frame, campaign_years=1, n_campaigns=1, high_fatigue_margin=1)
     assert result["n_joints"] == 1
     assert result["campaigns"][0]["repair_joints"] == 0
+
+
+def test_categorical_life_text_is_counted(tmp_path):
+    # Life 4 yr >= one 3 yr campaign for both joints, so two fit and none repair.
+    path = tmp_path / "register.csv"
+    path.write_text("component,joint_id,min_life_years\nLine A,J,4\nLine A,K,4\n")
+    result = fleet_rollup(pd.read_csv(path, dtype="category"), n_campaigns=1)
+    assert result["campaigns"][0]["fit_joints"] == 2
+    assert result["campaigns"][0]["repair_joints"] == 0
+
+
+@pytest.mark.parametrize("life", [
+    pd.Categorical([True]), pd.Categorical([float("nan")]), pd.Categorical(["four"]),
+])
+def test_categorical_life_still_refuses_flags_and_gaps(life):
+    frame = pd.DataFrame(dict(component=["Line A"], joint_id=["J"], min_life_years=life))
+    with pytest.raises(ValueError):
+        fleet_rollup(frame, n_campaigns=1)

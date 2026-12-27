@@ -524,3 +524,57 @@ def test_invalid_plan_cannot_set_an_interval(base):
     plan.next_inspection_interval_years = base
     with pytest.raises((TypeError, ValueError)):
         recommend_interval("HIGH", plan)
+
+
+def test_repeated_measurement_column_is_refused():
+    # 0.30 mm/yr gives (13 - 10) / 0.3 = 10 yr, score 20 HIGH and 2 yr;
+    # keeping the 0.00 copy would give score 5 MEDIUM and 6 yr instead.
+    frame = pd.DataFrame(
+        [["X", "J", 13.0, 10.0, 0.30, 0.00]],
+        columns=["component", "joint_id", "measured_avg_wt_mm", "min_required_wt_mm",
+                 "corrosion_rate_mm_per_year", "corrosion_rate_mm_per_year"],
+    )
+    with pytest.raises(ValueError, match="repeats columns"):
+        rbi_rank_register(frame, default_cof="E")
+    single = rbi_rank_register(frame.iloc[:, :5], default_cof="E").iloc[0]
+    assert (single.risk_score, single.risk_band, single.recommended_interval_yr) == (20, "HIGH", 2)
+
+
+@pytest.mark.parametrize("interval", [
+    pd.to_timedelta([730, 3650], unit="D"), pd.to_datetime(["2026-01-01", "2027-01-01"]),
+    pd.Series([pd.Timedelta(days=730), 10], dtype=object), [2 + 0j, 10 + 0j],
+])
+def test_summary_refuses_temporal_or_complex_intervals(interval):
+    with pytest.raises(ValueError):
+        summarize_ranking(_two_ranks().assign(recommended_interval_yr=interval))
+
+
+def test_register_read_as_text_ranks_like_numbers():
+    text = pd.read_csv(DATA / "gml_results_register.csv", dtype=str)
+    ranked = rbi_rank_register(text, default_cof="C")
+    assert len(ranked) == 142
+    assert summarize_ranking(ranked)["min_recommended_interval_yr"] == pytest.approx(
+        ANCHOR_MIN_INTERVAL_YR, abs=1e-4
+    )
+    numeric = rbi_rank_register(pd.read_csv(DATA / "gml_results_register.csv"), default_cof="C")
+    pd.testing.assert_frame_equal(ranked.drop(columns="scan_location"),
+                                  numeric.drop(columns="scan_location"), check_dtype=False)
+
+
+@pytest.mark.parametrize("rate", [
+    "True", "nan", "", " ", "0,2", "1_0", "0x1", None, float("nan"), True, np.bool_(False),
+    np.timedelta64(1, "D"), pd.Timedelta(days=1), 0.2 + 0j, "0.2j",
+])
+def test_register_refuses_flags_gaps_and_malformed_rates(rate):
+    frame = _numeric_register().astype(object)
+    frame.loc[0, "corrosion_rate_mm_per_year"] = rate
+    with pytest.raises((TypeError, ValueError)):
+        rbi_rank_register(frame, default_cof="A")
+
+
+@pytest.mark.parametrize("rate", [np.int32(0), np.float32(0.25), " 0.2 ", "2e-1"])
+def test_register_accepts_numpy_and_decimal_text_rates(rate):
+    frame = _numeric_register().astype(object)
+    frame.loc[0, "corrosion_rate_mm_per_year"] = rate
+    row = rbi_rank_register(frame, default_cof="A").iloc[0]
+    assert row.corrosion_rate_mm_yr == pytest.approx(float(str(rate).strip()))
