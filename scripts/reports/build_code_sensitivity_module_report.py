@@ -79,12 +79,25 @@ CHANGES = [{
         "now listed as not available with its reason, and the case errors common to "
         "every method (no keel clearance, a contact off the ship) are refused first."
     ),
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": (
+        "Review the morison adapter and work it by hand: a 1.5 m vertical cylinder in 40 m, "
+        "Airy wave 5 m and 9 s, 0.6 m/s uniform current, rough surface, extratropical storm, "
+        "DNV-RP-C205 chosen. DNV-RP-C205 gives a maximum base shear of 118,253.8 N (KC 10.822, "
+        "Cd 1.415, Cm 1.656), API RP 2A-WSD and ISO 19902 73,062.5 N (Cd 1.05, Cm 1.2, F_k 0.95, "
+        "blockage 0.80), a spread of 1.6185 with the inertia coefficient the main cause. Its "
+        "input checks refuse a kinematics factor outside the API range and a surface label "
+        "that contradicts k/D; no code change."
+    ),
 }]
 SPLASH_MODULE = "splash_allowance.py"
 TUBULAR_MODULE = "tubular_column.py"
 LIFT_MODULE = "lift_point.py"
 BERTH_MODULE = "berthing.py"
-SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, "registry.py", "runners.py")] + [
+MORISON_MODULE = "morison.py"
+SOURCES = [f"{PACKAGE}/{name}" for name in (*MODULES, SPLASH_MODULE, TUBULAR_MODULE, LIFT_MODULE, BERTH_MODULE, MORISON_MODULE, "registry.py", "runners.py")] + [
+    "tests/code_sensitivity/test_morison_codes.py",
     "src/digitalmodel/hydrodynamics/fender_design.py",
     "src/digitalmodel/hydrodynamics/berthing_energy.py",
     "tests/code_sensitivity/test_berthing_energy_codes.py",
@@ -187,6 +200,27 @@ BERTH_INVENTORY = {
     "run": ("Code label.", "Runner: design energy x capacity divisor from fender_design.energy_by_method for that method; a method whose table does not cover the case raises NotAvailable."),
     "BERTHING_ENERGY": ("-", "The berthing_energy ModuleEntry."),
 }
+MORISON_INVENTORY = {
+    "DNV": ("-", "Label DNV-RP-C205 (2010)."),
+    "API": ("-", "Label API RP 2A-WSD (21st ed.)."),
+    "ISO": ("-", "Label ISO 19902 with ISO 19901-1."),
+    "check_inputs": ("Cylinder, wave, current and coefficient inputs.",
+                     "Refuses non-finite or non-positive sizes, a negative current or roughness, a surface "
+                     "label that contradicts k/D (smooth above 1e-2, rough below 1e-4), an unknown storm "
+                     "type and a kinematics factor outside the API RP 2A-WSD range for the storm."),
+    "run": ("Code label.", "Runner: Cd, Cm, kinematics and blockage factors of that code, then "
+                           "wave_loads.loads.morison_member_load for the maximum base shear [N]."),
+    "MORISON_MEMBER": ("-", "The morison_member ModuleEntry: diameter_m, water_depth_m, wave_height_m, "
+                            "wave_period_s, roughness_m, surface, storm_type, kinematics_factor (required); "
+                            "current_speed_ms 0, structure 'isolated_member', stretching 'wheeler', "
+                            "psi_high_kc None."),
+}
+# [H] synthetic cylinder of tests/code_sensitivity/test_morison_codes.py; not a structure on file.
+MORISON = {"inputs": {"diameter_m": 1.5, "water_depth_m": 40.0, "wave_height_m": 5.0, "wave_period_s": 9.0,
+                      "current_speed_ms": 0.6, "roughness_m": 0.02, "surface": "rough",
+                      "storm_type": "extratropical", "kinematics_factor": 0.95,
+                      "structure": "four_leg_end_on", "stretching": "none"},
+           "chosen_code": "DNV-RP-C205 (2010)"}
 # [H] synthetic berth: one bulk carrier, chosen for clean hand arithmetic and a verdict that changes; not a berth on file.
 BERTH = {"inputs": {"displacement_t": 50000.0, "dwt_t": 40000.0, "lbp_m": 190.0, "beam_m": 32.2, "draft_m": 11.0,
                     "water_depth_m": 14.3, "contact_x_from_bow_m": 47.5, "fender_rated_energy_knm": 700.0},
@@ -264,7 +298,7 @@ def calculate():
         except ValueError as exc:
             errors[key] = str(exc)
     return {"inputs": i, "codes": rows, "splash": calculate_splash(), "tubular": calculate_tubular(),
-            "lift_point": calculate_lift(), "berthing": calculate_berth(),
+            "lift_point": calculate_lift(), "berthing": calculate_berth(), "morison": calculate_morison(),
             "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
             "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
             "codes_with_another_verdict": r["codes_with_another_verdict"], "not_comparable": r["not_comparable"],
@@ -401,6 +435,41 @@ def calculate_berth():
             "most_onerous_code": r["most_onerous_code"], "verdict_changes": r["verdict_changes"],
             "codes_with_another_verdict": r["codes_with_another_verdict"],
             "not_comparable": r["not_comparable"], "sweep": sweep, "small_ship": small_ship, "refusals": refusals}
+
+
+def calculate_morison():
+    """Call the public API on the synthetic cylinder."""
+    from digitalmodel.code_sensitivity import code_sensitivity
+
+    module, chosen, t = "morison_member", MORISON["chosen_code"], MORISON
+    r = code_sensitivity(module, t["inputs"], chosen)
+    names = {"u_m_ms": "wave crest velocity at still water level", "kinematics_factor": "kinematics factor",
+             "blockage": "current blockage factor", "kc": "Keulegan-Carpenter number", "reynolds": "Reynolds number",
+             "cd": "drag coefficient", "cm": "inertia coefficient", "drag_only_n": "drag-only base shear",
+             "inertia_only_n": "inertia-only base shear"}
+    rows = [{k: c[k] for k in ("code", "value", "ratio_to_chosen", "main_cause", "basis")}
+            | {k: c["steps"][step]["value"] for k, step in names.items()} for c in r["codes"]]
+    refusals = {}
+    for key, probe in (("kinematics_factor", {"kinematics_factor": 1.2}), ("surface", {"surface": "smooth"})):
+        try:
+            code_sensitivity(module, {**t["inputs"], **probe}, chosen)
+            refusals[key] = "accepted"
+        except ValueError as exc:
+            refusals[key] = str(exc)
+    return {"inputs": t["inputs"], "chosen_code": chosen, "codes": rows,
+            "lowest": r["lowest"], "highest": r["highest"], "spread_ratio": r["spread_ratio"],
+            "most_onerous_code": r["most_onerous_code"], "not_comparable": r["not_comparable"],
+            "refusals": refusals}
+
+
+def morison_inventory_rows():
+    """Bind the Morison inventory to the public top-level names of morison.py."""
+    names = _public_names(MORISON_MODULE)
+    if {n for _, n in names} != set(MORISON_INVENTORY):
+        raise ValueError(f"Morison API inventory has drifted from the module: {sorted({n for _, n in names} ^ set(MORISON_INVENTORY))}")
+    return "".join(
+        f"<tr><td><code>{html.escape(m[:-3])}.{html.escape(n)}</code></td><td>{html.escape(MORISON_INVENTORY[n][0])}</td>"
+        f"<td>{html.escape(MORISON_INVENTORY[n][1])} [S]</td></tr>" for m, n in names)
 
 
 def _public_names(module):
@@ -552,6 +621,15 @@ def render(data):
         + "".join(f"<td>{p['utilisation'][c]:.4f}</td>" for c in lift_labels)
         + f"<td>{p['spread_ratio']:.4f}</td><td>{esc(p['most_onerous_code'])}</td>"
         f"<td>{'yes' if p['verdict_changes'] else 'no'}</td></tr>" for p in lf["sweep"])
+    mo = data["morison"]
+    mr = {r["code"]: r for r in mo["codes"]}
+    md, ma = mr["DNV-RP-C205 (2010)"], mr["API RP 2A-WSD (21st ed.)"]
+    morison_rows = "".join(
+        f"<tr><td>{esc(r['code'])}</td><td>{r['u_m_ms']:.6f}</td><td>{r['kinematics_factor']:.2f}</td>"
+        f"<td>{r['blockage']:.2f}</td><td>{r['kc']:.3f}</td><td>{r['reynolds']:,.0f}</td><td>{r['cd']:.6f}</td>"
+        f"<td>{r['cm']:.6f}</td><td>{r['drag_only_n']:,.1f}</td><td>{r['inertia_only_n']:,.1f}</td>"
+        f"<td>{r['value']:,.1f}</td><td>{r['ratio_to_chosen']:.4f}</td><td>{esc(r['main_cause'] or '-')}</td></tr>"
+        for r in mo["codes"])
     bf = data["berthing"]
     br = {r["code"]: r for r in bf["codes"]}
     bp, bw, bb, be, bo, bu = (br[k] for k in ("PIANC WG33 (2002)", "PIANC WG211 (2024)", "BS 6349-4:2014", "EAU 2012",
@@ -594,11 +672,12 @@ nav a {{ margin-right: 1em; }}
 <p>For a {ti['outside_diameter_mm']:.0f} x {ti['wall_thickness_mm']:.3f} mm S355 tube with a {ti['effective_length_m']:.0f} m effective length and {ti['axial_force_kn']:.0f} kN unfactored, API RP 2A-WSD 3.2.2 (the chosen code) gives a unity check of {api['value']:.4f}, a fail. EN 1993-1-1 6.3.1.2 on curve a, with a load factor of 1.35 and gamma_M1 = 1.0, gives {ec3['value']:.4f}, a pass. The spread is {tb['spread_ratio']:.4f} and API RP 2A-WSD is the most onerous. The first differing step that is not an intermediate result is the safety or partial resistance factor (1.912 against 1.0); the column strength over yield also differs (0.607 against 0.497) [H, S, T].</p>
 <p>For a {li['gross_mass_t']:.0f} t offshore lift on one lift point with a {li['net_area_mm2']:.0f} mm2 net section in S355, DNV 2.7-3 R60 (the chosen code) gives a net-section utilisation of {ld['value']:.4f}, a fail. DNVGL-ST-N001 gives {ln['value']:.4f} and API RP 2A-WSD {la['value']:.4f}, both passes. The spread is {lf['spread_ratio']:.4f} and DNV 2.7-3 is the most onerous. The main cause is the total load factor on the static load ({ld['total_factor']:.3f} against {ln['total_factor']:.3f} and {la['total_factor']:.3f}); the stress limit over yield also differs (0.850, 0.870 and 0.600) [H, S, T].</p>
 <p>For a {bi['displacement_t']:,.0f} t ({bi['dwt_t']:,.0f} DWT) bulk carrier at an open berth with a keel clearance of 0.3 of the draught and first contact at the quarter point, PIANC WG33 (2002) (the chosen code) needs a fender rated energy of {bp['value']:.3f} kNm. The other methods need {bw['value']:.3f} (WG211), {bb['value']:.3f} (BS 6349-4), {be['value']:.3f} (EAU 2012), {bo['value']:.3f} (ROM 2.0-11) and {bu['value']:.3f} kNm (UFC 4-152-01). A {bi['fender_rated_energy_knm']:.0f} kNm fender passes four and fails WG211 and EAU. The spread is {bf['spread_ratio']:.4f} and EAU 2012 is the most onerous. The berthing velocity is the main cause for four methods and the added mass factor for UFC [H, S, T].</p>
+<p>For a 1.5 m vertical cylinder in 40 m under a 5 m, 9 s Airy wave with a 0.6 m/s current and marine growth, DNV-RP-C205 (the chosen code) gives a maximum base shear of {md['value']:,.1f} N, and API RP 2A-WSD and ISO 19902 give {ma['value']:,.1f} N. The spread is {mo['spread_ratio']:.4f}, and the inertia coefficient (1.656 against 1.2 at KC {md['kc']:.1f}) is the main cause [H, S, T].</p>
 <p>Screening result. Verify with a qualified engineer before use. Confirm the governing rule and the line condition before selection. Section 8 covers the input checks and comparison limits.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and five complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E) and <code>berthing.py</code> (revision F). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>morison</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
+<p>The package <code>{PACKAGE}</code> registers 27 comparisons in <code>registry.py</code>. Two have no runnable codes [S]. This report covers the entry point (<code>__init__.code_sensitivity</code>), the comparison rules in <code>core.py</code> and six complete adapters as worked examples: <code>towline.py</code> (revision A), <code>splash_allowance.py</code> (revision C), <code>tubular_column.py</code> (revision D), <code>lift_point.py</code> (revision E), <code>berthing.py</code> (revision F) and <code>morison.py</code> (revision G). The wind_basis input check is fixed in <code>registry.py</code>. The other adapters (<code>bracelet_anode</code>, <code>corroded_pipe</code>, <code>fea_capacity</code>, <code>mooring_line_fatigue</code>, <code>padeye_fea</code>, <code>plate_buckling</code>, <code>tank_acceleration</code>, <code>viv</code>), the runners in <code>registry.py</code> and <code>runners.py</code>, <code>report.py</code> and <code>workflow.py</code> are left to follow-up reports.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>The inputs are synthetic and chosen for clean hand arithmetic [H]; they are not a tug or a towline on file. The rule factors are those that <code>tug.towline</code> holds, with the rule, edition and clause it names [S]; no text of the rules is reproduced.</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -645,6 +724,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 6. Public top-level names of <code>lift_point</code>.</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{berth_inventory_rows()}</tbody></table>
 <p class="caption">Table 7. Public top-level names of <code>berthing</code>.</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{morison_inventory_rows()}</tbody></table>
+<p class="caption">Table 7b. Public top-level names of <code>morison</code> (revision G).</p>
 <h2 id="s5">5. Worked example</h2>
 <p>Design load: 60 t x dynamic factor 1.0 = 60 t for every rule. DNV 2020: Tb = 60 x 9.80665 = 588.399 kN, between 200 and 1000 kN, so K = 2.625 - 588.399 / 1600 = 2.257251. The required minimum breaking load is 60 x 2.257251 = 135.435 t, and 150 t is enough. DNV 2010: 60 t is between 40 and 90 t, so the factor is 3.64 - 0.8 x 60 / 50 = 2.680. It requires 160.800 t, and 150 t fails. ABS 2014: factor 2.0, 120.000 t required, pass [H].</p>
 <p>Comparison with DNV 2020 chosen: ratio 160.8 / 135.435 = 1.18729 for DNV 2010 and 120 / 135.435 = 0.88603 for ABS. Spread 160.8 / 120 = 1.34000, most onerous DNV 2010 (higher is more onerous). The only step that differs is the class factor; the design load is equal and is an intermediate result, so it cannot be the main cause. One code gives another verdict, so <code>verdict_changes</code> is {str(data['verdict_changes']).lower()} [H]. Lloyd's Register is listed as not comparable: "{esc(data['not_comparable'][0]['reason'])}" [S].</p>
@@ -665,8 +746,12 @@ nav a {{ margin-right: 1em; }}
 <p>With PIANC 2002 chosen, the ratios are 1.8164 (WG211), 0.8717 (BS 6349-4), 1.9121 (EAU), 1.2938 (ROM) and 1.0642 (UFC). The spread is 1022.426 / 466.084 = 2.1937. Against a {bi['fender_rated_energy_knm']:.0f} kNm fender, WG211 and EAU fail and the other four pass, so <code>verdict_changes</code> is {str(bf['verdict_changes']).lower()}. The berthing velocity differs most for WG211, BS 6349-4, EAU and ROM, and the added mass factor for UFC (2.805 against 1.650), so these are the main causes. Ueda and IS 4651-3 are shown and not compared [H]. The water-depth sweep is in Table 17.</p>
 <p>Finding F7: a 2,400 DWT coaster of {small['inputs']['displacement_t']:,.0f} t is below the 5,000 DWT start of the EAU velocities. EAU is now listed as not available ("{esc(small['unavailable'][0]['reason'][:110])}"), and the other methods still run; PIANC 2002 needs {small['required_knm']['PIANC WG33 (2002)']:.3f} kNm. Before the fix the whole comparison raised. The adapter refuses no keel clearance ("{esc(bf['refusals']['water_depth_m'][:90])}"), a contact off the ship ("{esc(bf['refusals']['contact_x_from_bow_m'][:90])}") and an unknown factor position ("{esc(bf['refusals']['factor_position'][:90])}") [S].</p>
 <p>Refusals: a boolean wind speed now raises "{esc(data['wind_boolean_refusals']['speed_m_s'])}". The towline module refuses an unknown code ("{esc(data['refusals']['unknown_code'][:120])}...") and an unknown input ("{esc(data['refusals']['unknown_input'][:110])}..."). A module with fewer than two codes raises "{esc(data['refusals']['one_code'][:110])}..." [S].</p>
+<h3>5.6 Morison base shear on one vertical cylinder (revision G)</h3>
+<p>Case: D = 1.5 m, d = 40 m, Airy wave H = 5 m (a = 2.5 m), T = 9 s, uniform in-line current U = 0.6 m/s, marine growth k = 0.02 m (k/D = 0.0133, rough), extratropical storm, four legs end-on, no stretching, DNV-RP-C205 chosen; g = 9.80665 m/s², ρ = 1025 kg/m³, ν = 1.19 × 10<sup>−6</sup> m²/s [H, S]. ω = 2π / 9 = 0.698132 rad/s, and ω² = g k tanh(kd) gives k = 0.0513599 1/m (kd = 2.0544). From the seabed to still water level, S1 = ∫u dz = ωa / k = 33.982334 m²/s, S2 = ∫u² dz = (ωa)² / sinh²(kd) × (d/2 + sinh(2kd) / 4k) = 34.783933 m³/s² and SI = ∫∂u/∂t dz = g a tanh(kd) = 23.724145 m²/s². The base shear over the cycle is F(θ) = ½ρ C<sub>d</sub> D (F<sub>k</sub>² S2 cos²θ + 2 F<sub>k</sub> b U S1 cos θ + b² U² d) + ρ C<sub>m</sub> (πD²/4) F<sub>k</sub> SI sin θ, maximised over 0 ≤ θ ≤ π/2 [H].</p>
+<p>DNV-RP-C205 (F<sub>k</sub> = 1, no blockage rule held, b = 1): u<sub>m</sub> = ωa / tanh(kd) = {md['u_m_ms']:.6f} m/s and KC = u<sub>m</sub> T / D = {md['kc']:.3f}. With k/D above 10<sup>−2</sup>, C<sub>DS</sub> = 1.05; C<sub>π</sub> = 1.50 − 0.024 (12 / 1.05 − 10) = 1.465714, ψ = C<sub>π</sub> + 0.10 (KC − 12) = 1.347892, so C<sub>d</sub> = 1.05 ψ = {md['cd']:.6f}; C<sub>m</sub> = max(2.0 − 0.044 (KC − 3), 1.6 − (1.05 − 0.65)) = {md['cm']:.6f}. The maximum base shear is {md['value']:,.1f} N [H, S].</p>
+<p>API RP 2A-WSD and ISO 19902: C<sub>d</sub> 1.05 and C<sub>m</sub> 1.2 for a rough surface, F<sub>k</sub> 0.95 and b 0.80, so the maximum is {ma['value']:,.1f} N, ratio {ma['ratio_to_chosen']:.4f} to DNV; ISO 19902 holds the API values and gives the same result. The spread is {mo['spread_ratio']:.4f}, DNV-RP-C205 is the most onerous, and the main cause is the {esc(ma['main_cause'])} (1.656 against 1.2). A kinematics factor of 1.2 is refused ("{esc(mo['refusals']['kinematics_factor'])}"), and so is a smooth label for this growth ("{esc(mo['refusals']['surface'])}") [H, S, T]. Table 18 lists every step.</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>test_berthing_energy_codes.py</code> asserts the berthing methods by hand and the F7 listing of a method outside its table; <code>tests/reporting/test_code_sensitivity_berthing_report_7108.py</code> repeats the section 5.5 arithmetic on the delivered results and on a fresh run. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
+<p><code>tests/code_sensitivity/</code> asserts every registered comparison against its source functions; <code>test_towline_codes.py</code> asserts the three factors, and <code>test_wind_basis.py</code> now refuses boolean, text and missing wind inputs. <code>test_berthing_energy_codes.py</code> asserts the berthing methods by hand and the F7 listing of a method outside its table; <code>tests/reporting/test_code_sensitivity_berthing_report_7108.py</code> repeats the section 5.5 arithmetic on the delivered results and on a fresh run. <code>test_morison_codes.py</code> works the Morison rows from the closed forms, and <code>tests/reporting/test_code_sensitivity_morison_report_7108.py</code> repeats section 5.6 to a relative 1e-7 on the delivered results and on a fresh run. <code>tests/reporting/test_code_sensitivity_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The independent arithmetic uses the factors in <code>tug.towline</code>. Agreement with the original DNV and ABS clauses is not established because the editions were unavailable for review.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Code</th><th>Class factor [-]</th><th>Required MBL [t]</th><th>150 t line</th><th>Ratio to chosen</th><th>Main cause</th><th>Basis returned</th></tr></thead><tbody>{code_rows}</tbody></table>
 <p class="caption">Table 8. Towline comparison at a 60 t bollard pull, DNVGL-RU-SHIP 2020 chosen.</p>
@@ -689,6 +774,8 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Water depth [m]</th><th>Keel clearance over draught [-]</th>{"".join(f"<th>{esc(c)} [kNm]</th>" for c in berth_labels)}<th>Spread</th><th>Most onerous</th><th>Verdict changes</th></tr></thead><tbody>{berth_sweep}</tbody></table>
 <p class="caption">Table 17. Fender rated energy needed over water depth, draught 11 m, {bi['fender_rated_energy_knm']:.0f} kNm fender. The keel-clearance Cm of PIANC 2002, WG211, EAU and ROM falls from 1.8 to 1.5 between 0.1 and 0.5; BS 6349-4 does not depend on depth; the UFC Cm falls with (T/d)^3.5.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<table><thead><tr><th>Code</th><th>u<sub>m</sub> [m/s]</th><th>F<sub>k</sub> [-]</th><th>Blockage [-]</th><th>KC [-]</th><th>Re [-]</th><th>C<sub>d</sub> [-]</th><th>C<sub>m</sub> [-]</th><th>Drag only [N]</th><th>Inertia only [N]</th><th>Maximum base shear [N]</th><th>Ratio to chosen</th><th>Main cause</th></tr></thead><tbody>{morison_rows}</tbody></table>
+<p class="caption">Table 18. Morison maximum base shear on a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s with 0.6 m/s current, DNV-RP-C205 chosen (revision G).</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> The five <code>wind_basis</code> inputs must be positive finite numbers. The wind comparison rejects an unresolved averaging conversion or a non-positive or non-finite force [S, T].</li>
@@ -703,6 +790,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F7, fixed.</b> A ship outside one method's own table made the whole berthing comparison raise. A 2,400 DWT coaster is below the 5,000 DWT start of the EAU velocities. The runner now raises <code>NotAvailable</code> with the method's reason, so that method is listed and the others are compared. <code>check_inputs</code> refuses the case errors common to every method (no keel clearance, a first contact off the ship or on the far end) before any method runs, so they are never hidden as one unavailable method. A chosen method that cannot run the case still raises [S, T].</li>
 <li>The berthing adapter applies no coefficient of its own; each method keeps its own velocity, added mass and factor. The PIANC 2002 and BS 6349-4 velocities come from <code>navigation</code> and the others from <code>condition</code>, so the two inputs must describe the same approach. The UFC Cm reads the Cb in F as the berthing coefficient (the printed wording); the block-coefficient reading (F = 0.9 here) would change the UFC result and is not compared [S].</li>
 <li>NOT_EVALUATED: the berthing coefficients against the PIANC WG33 (2002), WG211 (2024), BS 6349-4, EAU 2012, ROM 2.0-11, UFC 4-152-01 and IS 4651-3 texts (held by <code>hydrodynamics.fender_design</code>, partly from vendor manuals and background papers; the WG211 final guideline tables and the EAU 2012 text were not read), fender reaction, hull pressure and the catalogue fender factors.</li>
+<li>NOT_EVALUATED: the Morison coefficients and factors against the DNV-RP-C205, API RP 2A-WSD and ISO 19902 texts (held in the <code>wave_loads</code> and <code>current_loads</code> registers; every wave clause there is "to verify" except C<sub>DS</sub>), the DNV ψ at KC ≥ 12 (a figure not held), the API KC adjustment, stream-function waves and a cross-solver check.</li>
 <li>NOT_EVALUATED: the lifting factors of DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD against their editions (held by <code>lifting_lug.code_checks</code>; the editions were not available for review), lifts on more than one lift point, bending and weld checks.</li>
 <li>NOT_EVALUATED: which code applies to a project, the equation forms of API RP 2A-WSD 3.2.2 and EN 1993-1-1 6.3.1.2 against the editions (held by the engine functions; the editions were not available for review), the rule factors against the rule texts (held by <code>tug.towline</code>), the dynamic factor for a given speed or sea state, and the line's condition and splice efficiency.</li>
 </ul>
@@ -725,7 +813,7 @@ nav a {{ margin-right: 1em; }}
 README = f"""# Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `{PACKAGE}` and works five comparisons by hand: the towline (three
+rules of `{PACKAGE}` and works six comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
@@ -734,7 +822,9 @@ bounds for a 25-year structure and an 8 mm allowance) and a tubular column
 (DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD for a 40 t offshore lift on a
 4000 mm2 net section, one verdict that changes), and the fender energy a berth
 needs (six berthing methods for a 50,000 t bulk carrier and a 700 kNm fender,
-one verdict that changes). The sweeps show how the results and their spread
+one verdict that changes), and the Morison base shear on a vertical cylinder
+(DNV-RP-C205, API RP 2A-WSD and ISO 19902 for a 1.5 m cylinder in 40 m with a
+5 m, 9 s wave and 0.6 m/s current; spread 1.6185). The sweeps show how the results and their spread
 change with pull, design life, effective length, gross mass and water depth.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
