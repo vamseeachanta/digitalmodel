@@ -237,6 +237,8 @@ def expand_matrix(row_id: str, *, payloads_n: list[float], overpulls_n: list[flo
     """Payload x overpull x annulus fluid density, last axis fastest."""
     for name, values in (("payloads_n", payloads_n), ("overpulls_n", overpulls_n),
                          ("outside_fluid_densities_kg_m3", outside_fluid_densities_kg_m3)):
+        if not isinstance(values, (list, tuple)) or not values:
+            raise ValueError(f"{name} must be a nonempty numeric sequence")
         for value in values:
             _caller(value, name, positive=name.startswith("outside"))
     base = base_case_spec(row_id, payload_n=payloads_n[0], overpull_n=overpulls_n[0],
