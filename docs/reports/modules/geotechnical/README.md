@@ -46,10 +46,11 @@ interpolation) by hand and fixes F46 to F48. Revision Y works the
 `slope_profile` preflight on the synthetic two-layer profile of the preflight
 example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
 errors now name the layer); no computed value changes. Revision AA fixes F5
-(per-layer alpha, unit friction and shaft friction in the result). Revision AB
-refuses an F3 layer given as a dict or set and numbers the F8 sand-parameter
-errors; no computed value changes.
-The other geotechnical modules are not worked yet.
+(per-layer alpha, unit friction and shaft friction in the result).
+Revision AB works the `spudcan` clay and sand reference pressures by hand and
+fixes F52 (huge integers raised OverflowError). Revision AC refuses an F3 layer
+given as a dict or set and numbers the F8 sand-parameter errors; no computed
+value changes. The other geotechnical modules are not worked yet.
 
 Rebuild from the repository root:
 
