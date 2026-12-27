@@ -28,5 +28,30 @@
     "change": "Part of F5: binds demand_projection.py and checks project_rig_days on a synthetic 10-well 2020 cohort plus 2 new wells a year, 2023 to 2026, against hand calculation H5. No defect found; scenario_rig_days and the shipped scenario YAML stay outside the report, with wed_calibration, recovery_comparison and router. Earlier values are unchanged.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "Part of F5: binds recovery_comparison.py and checks compare_recovery on four synthetic fields in two plays against hand calculation H6: oil per well, per well-year and recovery factor of each field, the pooled within-play dry/subsea ratio 9/7 and the single confounding caveat. No defect found. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "G"
+  },
+  {
+    "change": "Part of F5: checks field_ooip on three synthetic sands with two blank sands (100 MMbbl, a lower bound) and recovery_table on the revision G comparison against hand calculation H7: rows, units, caption below the table, ratio line and caveat. No defect found. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "H"
+  },
+  {
+    "change": "Part of F5: binds the shipped intervention_demand_scenario.yml and checks scenario_rig_days on its three cases against hand calculation H8: low 3178.3 rig-days every year (859 wells x 0.10 x 37), central 6622.55 in 2026 and 6942.65 in 2027, high 13468.0 in 2026 and 20261.2 in 2035. The YAML's committed one-decimal curve agrees. No defect found. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "I"
+  },
+  {
+    "change": "Part of F5: binds wed_calibration.py and the shipped worldenergydata snapshot and checks the 500-3,000 ft band against hand calculation H9: 114 wells x 0.15 per year x 48 days = 820.8 rig-days against the GoM-resident supply 2 x 365 x 0.7 = 511.0, gap 309.8, ratio 1.606 and m_access 0.6227. Two defects fixed: a misspelt supply_scope took the global ratio and returned m_access 1.0 (F6); a NaN utilisation ratio returned m_access 1.0, full access (F7). Both are now refused with ValueError. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "J"
+  },
+  {
+    "change": "Closes F5: checks router on the shipped example input.yml and calibration.yml against hand calculation H10: 8 wells over 25 years give 44.16 LWI, 7.8 workover and 3.04 recompletion events, 886.68 downtime days over 73,000 well-days and dry-tree uptime 0.95 x (1 - 0.012146) = 0.9385; the subsea multipliers defer 13.624 events. Two defects fixed: float() read a boolean or text deferred loss and facility availability as numbers (F8); int() truncated a fractional first_production_year and read True as year 1 (F9). All are now refused. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "K"
   }
 ]

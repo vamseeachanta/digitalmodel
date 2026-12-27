@@ -84,6 +84,7 @@ from scipy import ndimage
 from digitalmodel.common.limits import within_limit
 
 from ..applicability import flagged, merge
+from .ffs_router import _wall_threshold, below_wall_cutoff
 from .grid_parser import (
     GENERATED_COORDINATES,
     SUPPLIED_COORDINATES,
@@ -91,6 +92,7 @@ from .grid_parser import (
     is_default_unit_range,
 )
 from .level2_engine import Level2Engine
+from .screening_report import numeric_grid
 from digitalmodel.common import validate as _v
 
 # --- Characterization defaults --------------------------------------------
@@ -266,14 +268,23 @@ def characterize_pit_field(
         :class:`PitFieldCharacterization` (all lengths in inches; spacing in
         grid units scaled by the inferred row spacing).
     """
-    values = grid_df.to_numpy(dtype=float)
+    nominal_wt_in = _v.positive("nominal_wt_in", nominal_wt_in)
+    pit_threshold_fraction = _v.in_range(
+        "pit_threshold_fraction", pit_threshold_fraction, 0.0, 1.0, low_inclusive=False,
+    )
+    values = numeric_grid(grid_df)
     valid = np.isfinite(values)
     n_valid = int(valid.sum())
-    threshold = pit_threshold_fraction * nominal_wt_in
+    # Preserve the unobserved-field result when no finite cell exists.
+    if n_valid and (np.isinf(values).any() or (values < 0).any()):
+        raise ValueError("grid readings must be finite and nonnegative, or NaN if unmeasured")
+    threshold = _wall_threshold(nominal_wt_in, pit_threshold_fraction)
     row_spacing, spacing_source = _row_spacing(
         grid_df.index, row_spacing_in, GridParser.axial_coordinate_origin(grid_df))
 
-    pit_mask = valid & (values < threshold)
+    # Non-finite cells reach here only in an all-unobserved grid (refused above otherwise).
+    pit_mask = below_wall_cutoff(np.where(valid, values, np.nan), nominal_wt_in,
+                                 pit_threshold_fraction)
     labels, n_pits = ndimage.label(pit_mask)  # 4-connectivity default
 
     if n_pits == 0 or n_valid == 0:
@@ -584,6 +595,10 @@ def assess_pitting_level2_equivalent_lta(
         ``pit_couples`` (:func:`pit_couple_data`, reported beside the result).
     """
     c = characterization
+    rt_min = _v.in_range("rt_min", rt_min, 0.0, 1.0, low_inclusive=False)
+    nominal_wt_in = _v.positive("nominal_wt_in", nominal_wt_in)
+    if not math.isclose(c.nominal_wt_in, nominal_wt_in, rel_tol=1e-9):
+        raise ValueError("nominal_wt_in must match the characterized wall")
     net_avg, net_min = _net_pit_walls(c, fca_in)
     if c.pit_count == 0 or net_min <= 0:
         if c.pit_count == 0:
@@ -709,12 +724,12 @@ def assess_pitting(
         fca_in=fca_in,
         rt_min=rt_min,
     )
-    from .ffs_router import FFSRouter
+    from .ffs_router import routing_basis_or_unavailable
 
-    route = FFSRouter.classify(grid_df, nominal_od_in, nominal_wt_in)
+    routing = routing_basis_or_unavailable(grid_df, nominal_od_in, nominal_wt_in)
     action = crack_examination_action(char)
     return {"characterization": char, "level1": l1, "level2": l2,
-            "routing": route["routing_basis"],
+            "routing": routing,
             "required_actions": [action] if action else []}
 
 

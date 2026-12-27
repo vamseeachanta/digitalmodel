@@ -228,8 +228,11 @@ def test_term_must_be_whole_and_bounded(bad):
 
 
 def test_cited_boolean_and_partial_grid_inputs_refused():
+    # Simulate an invalid legacy record now rejected at Cited construction.
+    fill = s(1)
+    object.__setattr__(fill, "value", True)
     with pytest.raises(ValueError, match="fill"):
-        ee.cargo_mmbtu(cargo_m3=s(1), fill=s(True), lng_density_kg_m3=s(500), mmbtu_per_tonne=s(50))
+        ee.cargo_mmbtu(cargo_m3=s(1), fill=fill, lng_density_kg_m3=s(500), mmbtu_per_tonne=s(50))
     with pytest.raises(ValueError, match="grid_power_usd_per_mwh"):
         ee.operating_cost(henry_hub_usd_per_mmbtu=s(4), fuel_share_of_feed=s(0.2),
                           om_usd_per_mmbtu=s(1), annual_mmbtu=100, grid_kwh_per_tonne=s(300))

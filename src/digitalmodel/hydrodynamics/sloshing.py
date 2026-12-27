@@ -109,7 +109,9 @@ class SloshingResult:
 def _require_finite_positive(**values: float) -> None:
     """Raise ValueError unless every named value is a finite number > 0 (HY-01)."""
     for name, value in values.items():
-        if isinstance(value, bool) or not isinstance(value, Real):
+        # NumPy durations satisfy Real but count temporal ticks.
+        kind = getattr(getattr(value, "dtype", None), "kind", None)
+        if kind in ("m", "M") or isinstance(value, bool) or not isinstance(value, Real):
             raise ValueError(f"{name} must be a finite positive number, got {value!r}")
         try:
             valid = math.isfinite(value) and value > 0
@@ -178,8 +180,6 @@ def cylindrical_tank_periods(
     Uses the m = 1 (antisymmetric) family; returns the first ``n_modes`` periods
     longest first.
     """
-    if diameter <= 0 or fill_depth <= 0:
-        raise ValueError("diameter and fill_depth must be positive")
     _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
     _require_n_modes(n_modes, len(_BESSEL_J1_PRIME_ROOTS))
     radius = diameter / 2.0

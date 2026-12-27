@@ -1,0 +1,1 @@
+- `mattress_restraint_spacing` carries the line's net uplift (L - W) x spacing on the mattress normal force and spacing limit, and fails a mattress that lifts off (aceengineer-website#684).

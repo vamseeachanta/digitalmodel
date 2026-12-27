@@ -38,6 +38,12 @@ import math
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
+from digitalmodel.common._screening import (
+    require_finite,
+    require_non_negative,
+    require_positive,
+)
+
 ASD_OMEGA_WELD = 2.0
 FLARE_BEVEL_SMAW_COEFFICIENT = 5.0 / 16.0
 FLARE_BEVEL_COEFFICIENTS = {
@@ -47,12 +53,6 @@ FLARE_BEVEL_COEFFICIENTS = {
     "FCAW-G": 5.0 / 8.0,
 }
 FLARE_BEVEL_MIN_RADIUS = {"in": 0.375, "mm": 10.0}
-
-
-def _positive(**values: float) -> None:
-    for name, value in values.items():
-        if not (math.isfinite(value) and value > 0.0):
-            raise ValueError(f"{name} must be finite and positive")
 
 
 def flare_bevel_groove_throat(radius: float, process: str = "SMAW", *,
@@ -68,11 +68,12 @@ def flare_bevel_groove_throat(radius: float, process: str = "SMAW", *,
     if coefficient is None:
         try:
             coefficient = FLARE_BEVEL_COEFFICIENTS[process.upper()]
-        except KeyError:
+        except (AttributeError, KeyError):
             raise ValueError(
                 f"process must be one of {sorted(FLARE_BEVEL_COEFFICIENTS)} or give coefficient"
             ) from None
-    _positive(radius=radius, coefficient=coefficient)
+    radius = require_positive("radius", radius)
+    coefficient = require_positive("coefficient", coefficient)
     if unit is not None:
         if unit not in FLARE_BEVEL_MIN_RADIUS:
             raise ValueError("unit must be 'in' or 'mm'")
@@ -83,13 +84,17 @@ def flare_bevel_groove_throat(radius: float, process: str = "SMAW", *,
 
 def weld_metal_allowable_shear_flow(fexx: float, throat: float, omega: float = ASD_OMEGA_WELD) -> float:
     """ASD weld-metal shear strength per unit length, ``0.6 F_EXX t_e / Omega``."""
-    _positive(fexx=fexx, throat=throat, omega=omega)
+    fexx = require_positive("fexx", fexx)
+    throat = require_positive("throat", throat)
+    omega = require_positive("omega", omega)
     return 0.6 * fexx * throat / omega
 
 
 def base_metal_allowable_shear_flow(nominal_stress: float, thickness: float, omega: float) -> float:
     """ASD base-metal strength per unit length, ``F_nBM t / Omega`` (Eq. J2-2)."""
-    _positive(nominal_stress=nominal_stress, thickness=thickness, omega=omega)
+    nominal_stress = require_positive("nominal_stress", nominal_stress)
+    thickness = require_positive("thickness", thickness)
+    omega = require_positive("omega", omega)
     return nominal_stress * thickness / omega
 
 
@@ -109,22 +114,35 @@ class LineSegments:
     across: bool = False
 
     def __post_init__(self) -> None:
-        _positive(length=self.length)
-        if self.count < 1:
-            raise ValueError("count must be at least 1")
-        if not math.isfinite(self.offset):
-            raise ValueError("offset must be finite")
+        count = require_positive("count", self.count)
+        if not count.is_integer():
+            raise ValueError("count must be a whole number")
+        if not isinstance(self.across, bool):
+            raise ValueError("across must be a boolean")
+        object.__setattr__(self, "length", require_positive("length", self.length))
+        object.__setattr__(self, "offset", require_finite("offset", self.offset))
+        object.__setattr__(self, "count", int(count))
+
+
+def _segments(parts: Iterable[LineSegments]) -> tuple[LineSegments, ...]:
+    try:
+        segments = tuple(parts)
+    except TypeError as exc:
+        raise ValueError("parts must be an iterable of LineSegments") from exc
+    if not segments or not all(isinstance(p, LineSegments) for p in segments):
+        raise ValueError("parts must contain one or more LineSegments")
+    return segments
 
 
 def line_group_length(parts: Iterable[LineSegments]) -> float:
     """Total weld length ``sum(count * length)``."""
-    return sum(p.count * p.length for p in parts)
+    return sum(p.count * p.length for p in _segments(parts))
 
 
 def line_group_inertia(parts: Iterable[LineSegments]) -> float:
     """Line moment of inertia about an axis (length**3 per unit throat)."""
     total = 0.0
-    for p in parts:
+    for p in _segments(parts):
         own = p.length**3 / 12.0 if p.across else 0.0
         total += p.count * (own + p.length * p.offset**2)
     return total
@@ -132,24 +150,34 @@ def line_group_inertia(parts: Iterable[LineSegments]) -> float:
 
 def direct_shear_flow(force: float, total_length: float) -> float:
     """Direct shear flow ``F / L_total``."""
-    _positive(total_length=total_length)
+    total_length = require_positive("total_length", total_length)
+    force = require_finite("force", force)
     return force / total_length
 
 
 def moment_shear_flow(moment: float, distance: float, inertia: float) -> float:
     """Shear flow ``M c / I`` from a moment at distance ``c`` from its axis."""
-    _positive(inertia=inertia)
+    inertia = require_positive("inertia", inertia)
+    moment = require_finite("moment", moment)
+    distance = require_finite("distance", distance)
     return moment * distance / inertia
 
 
 def resultant_shear_flow(direct: Sequence[float], moment: Sequence[float]) -> float:
     """Vector sum of direct and moment shear-flow components (x, y, z)."""
-    if len(direct) != len(moment):
-        raise ValueError("direct and moment components must have equal length")
-    return math.sqrt(sum((a + b) ** 2 for a, b in zip(direct, moment)))
+    try:
+        if not len(direct) or len(direct) != len(moment):
+            raise ValueError("direct and moment must have equal nonzero length")
+    except TypeError as exc:
+        raise ValueError("direct and moment must be sequences") from exc
+    return math.hypot(*(
+        require_finite("direct", a) + require_finite("moment", b)
+        for a, b in zip(direct, moment)
+    ))
 
 
 def utilization(demand: float, capacity: float) -> float:
     """Demand divided by available strength."""
-    _positive(capacity=capacity)
+    capacity = require_positive("capacity", capacity)
+    demand = require_non_negative("demand", demand)
     return demand / capacity

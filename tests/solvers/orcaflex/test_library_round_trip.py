@@ -70,7 +70,10 @@ def test_single_and_modular_models_pass(runner, tmp_path):
 
 
 @pytest.mark.parametrize("relative, text, outcome, failure", [
-    ("jumper/w.yml", MODEL + "  WaveTrains:\n    New: W1\n", "fail", "converter-error"),
+    # #9068: a WaveTrains mapping round-trips; a string is refused.
+    ("jumper/w.yml", MODEL + "  WaveTrains:\n    W1:\n      WaveHeight: 7.0\n", "pass",
+     None),
+    ("jumper/w.yml", MODEL + "  WaveTrains: W1\n", "fail", "converter-error"),
     ("mooring/m/master.yml", "_inputs:\n  hs: 1\n- includefile: x.yml\n", "fail",
      "source-unparseable"),
     ("mooring/m/master.yml", "- includefile: includes/none.yml\n", "fail", "converter-refused"),
@@ -81,7 +84,7 @@ def test_failure_classes(runner, tmp_path, relative, text, outcome, failure):
     row = runner.round_trip(tmp_path, write(tmp_path, relative, text))
     assert (row["outcome"], row["failure_class"]) == (outcome, failure)
     if failure == "converter-error":
-        assert row["error"] == ["KeyError", "single_to_modular._extract_input_parameters"]
+        assert row["error"] == ["ValueError", "single_to_modular._first_wave_train"]
 
 
 def test_changed_value_is_a_blocking_diff(runner, tmp_path, monkeypatch):

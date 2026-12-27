@@ -1,5 +1,6 @@
 """Synthetic hourly wave observations and catalogue consistency."""
 
+import math
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -23,8 +24,12 @@ def test_half_sector_boundary():
 @pytest.mark.parametrize("bad", [float("nan"), -1, 0, True, "8"])
 def test_missing_period(bad):
     rows = hours([8, bad, 8])
-    record = wave.record_summary(rows)
-    assert (record["valid_hours"], record["gap_count"], record["longest_gap_hours"]) == (2, 1, 1)
+    if isinstance(bad, float) and math.isnan(bad):  # NaN denotes a missing observation.
+        record = wave.record_summary(rows)
+        assert (record["valid_hours"], record["gap_count"], record["longest_gap_hours"]) == (2, 1, 1)
+    else:
+        with pytest.raises((TypeError, ValueError)):
+            wave.record_summary(rows)
     assert wave.direction_distribution(rows, rows)["valid_hours"] == 2
     assert wave.tp_direction_distribution(rows, rows)["valid_hours"] == 2
 

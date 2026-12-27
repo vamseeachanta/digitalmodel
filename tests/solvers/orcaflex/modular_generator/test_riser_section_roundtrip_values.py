@@ -54,6 +54,7 @@ def authored_values(request):
             "bending_stiffness": 42.5,
             "z_relative_to": None,
             "bending_stiffness_table": None,
+            "twisting_stiffness": None,
         },
         "end_b": {
             "type": "fixed",
@@ -65,6 +66,7 @@ def authored_values(request):
             "bending_stiffness": 85.0,
             "z_relative_to": None,
             "bending_stiffness_table": None,
+            "twisting_stiffness": 12.5,
         },
         "sections": [
             {"line_type": "synthetic-upper", "length": 12.5, "segment_length": 0.5},

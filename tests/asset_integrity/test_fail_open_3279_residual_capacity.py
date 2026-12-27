@@ -242,6 +242,9 @@ def test_a72_save_result_tables_writes_not_assessed_rows(tmp_path):
     growth.get_approximate_flaw_growth_due_to_histograms(histograms, 1.0)
     growth.get_flaw_growth_due_to_histograms(histograms, 1.0)
 
+    # Supply the selected initial row as well as the full growth history.
+    growth.initial_allowable_flaw_df = growth.flaw_growth_df.head(1)
+
     components = object.__new__(FractureMechanicsComponents)
     components.cfg = AttributeDict(
         Analysis={"result_folder": str(tmp_path) + "/", "file_name": "run"},

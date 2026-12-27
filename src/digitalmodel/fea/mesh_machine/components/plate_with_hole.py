@@ -1,7 +1,7 @@
 """Gross-section tension benchmark for the FEMChain quarter plate."""
 
 from dataclasses import dataclass
-from math import isclose, isfinite
+from math import isclose, isfinite, ulp
 from pathlib import Path
 
 from digitalmodel.common.limits import within_limit
@@ -115,7 +115,10 @@ class MeshStudy:
             return None
         kt3, kt2, kt1 = self.kt[-3:]
         e21, e32 = kt2 - kt1, kt3 - kt2
-        if e21 == 0:
+        # The middle Kt enters the second difference twice. Allow half
+        # a unit in the last place for rounding each input.
+        uncertainty = (ulp(kt3) + 2 * ulp(kt2) + ulp(kt1)) / 2
+        if e21 == 0 or abs(e32 - e21) <= uncertainty:
             return None
         r = self.refinement_ratio
         try:

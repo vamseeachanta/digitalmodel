@@ -48,6 +48,7 @@ def test_shared_input_maps_hull_without_topside_double_count(inputs, tmp_path):
     assert p.displacement_t == pytest.approx(410)
     assert p.ballast_mass_t == pytest.approx(280)
     inertia = bundle.diffraction["vessel"]["inertia"]
+    assert inertia["inertia_tensor_origin"] == "centre_of_mass"
     assert inertia["mass"] == pytest.approx(380000)
     assert inertia["centre_of_gravity"][2] == pytest.approx(-1.6631578947368422)
     draught = bundle.coupled_specs["operating"]["generic"]["vessel_types"][0][

@@ -75,6 +75,7 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common.validate import in_range
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -323,7 +324,7 @@ def load_case_specs(
         load_cases: Output of ``environmental_load_cases.generate_cases``.
         wave: Wave settings the load case does not give: a nonempty
             ``theory`` and its other parameters (for example a JONSWAP
-            ``gamma``). Hs and Tp come from each load case; a wave height or
+            ``gamma`` in (1, 7]). Hs and Tp come from each load case; a wave height or
             period here is refused.
         current_profile: ``[[depth_m, factor], ...]`` with ``[0, 1]`` first;
             ``None`` leaves the generator's uniform default.
@@ -342,7 +343,14 @@ def load_case_specs(
         raise CaseSpecError("wave: expected a mapping with the wave theory, "
                             f"got {type(wave).__name__}")
     base = base_case_spec(config_id, directory)
-    base["environment"]["wave"] = copy.deepcopy(dict(wave))
+    settings = copy.deepcopy(dict(wave))
+    if "gamma" in settings:
+        # Match the modular generator WaveTrain field and keep the omitted default.
+        try:
+            settings["gamma"] = in_range("wave.gamma", settings["gamma"], 1, 7, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise CaseSpecError(str(exc)) from exc
+    base["environment"]["wave"] = settings
     base["environment"]["current"] = ({} if current_profile is None
                                       else {"profile": copy.deepcopy(current_profile)})
     base["basis"] = {
