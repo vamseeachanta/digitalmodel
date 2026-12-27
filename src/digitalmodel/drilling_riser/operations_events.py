@@ -123,7 +123,11 @@ class DriftTrack:
     speed_m_s: np.ndarray
 
     def time_to(self, offset_m: float) -> Optional[float]:
-        """First time at or beyond radius ``offset_m``; ``None`` if it is never reached."""
+        """First time at or beyond radius ``offset_m``; ``None`` if it is never reached.
+
+        ``offset_m`` is a finite, nonnegative radius [m].
+        """
+        _v.non_negative("offset_m", offset_m)
         hit = np.flatnonzero(np.abs(self.offset_m) >= offset_m)
         if hit.size == 0:
             return None
@@ -180,10 +184,20 @@ def simulate_drift(
 ) -> DriftTrack:
     """Drift-off (``fault_thrust_n = 0``) or drive-off, by fixed-step Runge-Kutta.
 
-    ``fault_thrust_n`` is the unwanted thrust. It stops after ``fault_duration_s``.
+    ``fault_thrust_n`` is the unwanted thrust [N], finite and signed. It stops
+    after ``fault_duration_s`` [s], which is nonnegative or ``+inf`` (the
+    default: the fault never stops). A NaN, negative or ``-inf`` cutoff is
+    refused: a missing cutoff must not silently remove the fault.
+    ``duration_s`` and ``step_s`` are finite and positive; ``initial_offset_m``
+    is finite. Booleans, None, complex and NumPy time values are refused.
     """
-    if step_s <= 0 or duration_s <= 0:
-        raise ValueError("step_s and duration_s must be positive")
+    _v.positive("duration_s", duration_s)
+    _v.positive("step_s", step_s)
+    _v.finite("initial_offset_m", initial_offset_m)
+    _v.finite("fault_thrust_n", fault_thrust_n)
+    if _v.real("fault_duration_s", fault_duration_s) != math.inf:
+        _v.non_negative("fault_duration_s", fault_duration_s)
+    _v.positive("vessel.effective_mass_kg", vessel.effective_mass_kg)
     # Split at a thrust discontinuity and retain the final partial interval.
     t = np.append(np.arange(0.0, duration_s, step_s), duration_s)
     if 0 < fault_duration_s < duration_s:

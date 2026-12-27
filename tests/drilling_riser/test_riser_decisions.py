@@ -4,6 +4,7 @@ import math
 from dataclasses import replace
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser import operability_atlas as atlas
@@ -221,3 +222,25 @@ def test_spring_stiffness(stiffness):
     with pytest.raises((TypeError, ValueError), match="stiffness"):
         solve_static_response_base_spring(
             **BEAM, **(SPRING | dict(base_rotational_stiffness_nm_per_rad=stiffness)))
+
+
+@pytest.mark.parametrize("cutoff", [math.nan, -1.0, -math.inf, None, True, np.bool_(False),
+                                    1j, np.timedelta64(90, "s"), "90"])
+def test_bad_cutoff_is_refused(cutoff):
+    # A NaN cutoff used to drop the 3 MN fault entirely (t < NaN is False).
+    with pytest.raises((TypeError, ValueError)):
+        simulate_drift(NO_DRAG, CALM, duration_s=120, fault_thrust_n=3e6,
+                       fault_duration_s=cutoff)
+
+
+def test_cutoff_domain():
+    endless = simulate_drift(NO_DRAG, CALM, duration_s=10, fault_thrust_n=3e6)
+    assert endless.offset_m[-1] == pytest.approx(0.015 * 10**2)
+    whole = simulate_drift(NO_DRAG, CALM, duration_s=10, fault_thrust_n=3e6,
+                           fault_duration_s=np.int32(5))
+    assert whole.offset_m[-1] == pytest.approx(0.03 * 5 * (10 - 5 / 2))
+    none = simulate_drift(NO_DRAG, CALM, duration_s=10, fault_thrust_n=3e6,
+                          fault_duration_s=0)
+    assert none.offset_m[-1] == 0
+    with pytest.raises(ValueError):
+        endless.time_to(math.nan)

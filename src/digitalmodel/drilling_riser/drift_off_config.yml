@@ -14,8 +14,9 @@ provenance:
     project values. Environmental coefficients are the public Newman / flat-plate
     formulas reused from mooring_analysis.designer.
 
-# Effective sway mass band [kg] = displacement + sway added mass. The screen uses
-# the LOW end (time-to-limit ~ sqrt(m); over-estimating m is non-conservative).
+# Effective sway mass band [kg] = displacement + sway added mass. The screen solves
+# both ends and keeps the earliest boundary crossing (the low end governs drift
+# downstream, the high end governs coasting against a braking force).
 m_eff_low_kg: 150000000.0     # 150,000 t band
 m_eff_high_kg: 250000000.0    # 250,000 t band
 

@@ -15,6 +15,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser import drift_off as do
@@ -285,10 +286,10 @@ def test_missing_thrust_gets_zero_credit_not_an_error():
 
 @pytest.mark.parametrize("x,thrust,velocity,seconds", [
     (45, 980000, 0.5, 7.5), (50, 980000, 0, 0), (-50, 980000, 0, 0),
-    (0, 0, -1, 50.863),
+    (0, 0, -1, 49.974),  # high mass: 48.75 = t - 0.00049 t²
 ])
 def test_first_circle_crossing(x, thrust, velocity, seconds):
-    # Solve x + vt + (245000 - thrust/4)t²/(2*150e6) = ±48.75 m.
+    # Solve x + vt + (245000 - thrust/4)t²/(2m) = ±48.75 m, m = 150e6 or 250e6 kg.
     config = dict(load_config(), thrust_efficiency=0.25)
     result = _screen(DPState(total_available_thrust_n=thrust), _cond(0, 0, 10),
                      config=config, x0=x, v0=velocity)
@@ -302,3 +303,24 @@ def test_residual_stopping_distance():
     # 30 kN braking cannot stop 0.5 m/s in 3.75 m, but can stop 0.01 m/s.
     assert _screen(dp, _cond(0, 0, 10), config=config, x0=45, v0=0.5).status == ESCALATE
     assert _screen(dp, _cond(0, 0, 10), config=config, x0=45, v0=0.01).status == STATION_HELD
+
+
+@pytest.mark.parametrize("x0", [-45.0, np.int32(-45)])
+def test_opposite_boundary_uses_high_mass(x0):
+    # Wind 10 m/s gives 245 kN towards +r. Moving at 0.1 m/s towards -48.75 m,
+    # the high mass (250,000 t) decelerates at 0.00098 m/s²:
+    # 3.75 = 0.1 t - 0.00049 t² -> t = (0.1 - sqrt(0.00265)) / 0.00098 = 49.512 s.
+    # The low mass stops short (0.01 < 2 * 0.0016333 * 3.75) and would report
+    # the +r crossing at 405.5 s.
+    result = _screen(DPState(total_available_thrust_n=0), _cond(0, 0, 10), x0=x0, v0=-0.1)
+    assert result.status == ESCALATE
+    assert result.time_to_limit_s == pytest.approx(49.512, abs=0.001)
+    assert result.lead_time_margin_s == pytest.approx(-10.488, abs=0.001)
+    assert result.provenance["m_eff_used_kg"] == 250e6
+
+
+@pytest.mark.parametrize("bad", [math.nan, None, True, np.bool_(True), 1j,
+                                 np.timedelta64(5, "s"), "5"])
+def test_bad_offset_is_refused(bad):
+    with pytest.raises((TypeError, ValueError)):
+        _screen(DPState(total_available_thrust_n=0), _cond(0, 0, 10), x0=bad)
