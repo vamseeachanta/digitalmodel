@@ -64,9 +64,9 @@
     {
       "revision": "12",
       "date": "2026-12-27",
-      "change": "API STD 2RD module: p_b and p_c use the corroded wall t_nom - t_corr (#8922). The comparison assumes zero corrosion allowance; comparison values unchanged."
+      "change": "API STD 2RD module: burst and collapse pressure capacities use the wall less the corrosion allowance, t_min = t_nom - t_corr, as in the public Orcina description of its API STD 2RD code check; yield tension and moment capacity stay on the nominal wall (#8922). This comparison assumes zero corrosion allowance; comparison values unchanged."
     }
   ],
-  "criteria_sha256": "df6a58b591db05c778d51d974016b4b9ba4af13658927496c4475bfd35fd9a34",
+  "criteria_sha256": "a0ec03b76e452dd0ee0f659135d8358fd658d33ce7eaf61a8e0132f1a5171d04",
   "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }
