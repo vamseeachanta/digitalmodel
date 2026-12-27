@@ -1,13 +1,16 @@
 # Code sensitivity module report
 
 The [module report](index.html) reviews the entry point and the comparison
-rules of `src/digitalmodel/code_sensitivity` and works three comparisons by hand: the towline (three
+rules of `src/digitalmodel/code_sensitivity` and works four comparisons by hand: the towline (three
 class rules at a 60 t bollard pull and a 150 t line, one verdict that changes),
 the splash-zone corrosion allowance (NORSOK M-001 and the DNV-OS-J101 rate
 bounds for a 25-year structure and an 8 mm allowance) and a tubular column
 (API RP 2A-WSD 3.2.2 and EN 1993-1-1 6.3.1.2 for a 610 x 20.000 mm tube at
-20 m and 4500 kN, one verdict that changes). The sweeps show how the results
-and their spread change with pull, design life and effective length.
+20 m and 4500 kN, one verdict that changes), and a lift-point member in tension
+(DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD for a 40 t offshore lift on a
+4000 mm2 net section, one verdict that changes). The sweeps show how the
+results and their spread change with pull, design life, effective length and
+gross mass.
 Section 8 covers wind and pipe input checks, comparison fixes and limits.
 
 Rebuild from the repository root:
