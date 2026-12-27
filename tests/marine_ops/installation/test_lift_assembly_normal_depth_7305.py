@@ -119,3 +119,26 @@ def test_airy_slope_matches_the_elevation_derivative():
     dx = (eta(x + step, y) - eta(x - step, y)) / (2 * step)
     dy = (eta(x, y + step) - eta(x, y - step)) / (2 * step)
     assert slope(x, y) == pytest.approx((dx, dy), abs=1e-8)
+
+
+def test_wave_kinematics_accept_the_sloped_snapshot():
+    # Codex review on #9238: the load point moves off the vertical through the
+    # centre, while eta is held at the centre. The snapshot check reads eta at
+    # the centre; the kinematics are evaluated at the load point.
+    from digitalmodel.marine_ops.installation.lift_structure_cases import (
+        assembly_wave_kinematics,
+    )
+
+    wave = AiryWave(height=2.0, period=8.0, depth=100.0, stretching="none")
+    eta = airy_surface_elevation(wave, time_s=1.5)
+    slope = airy_surface_slope(wave, time_s=1.5)
+    hydro = assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy", parent_depth_m=-0.5,
+                                          surface_elevation_m=eta, surface_slope=slope)
+    part = _block_b(hydro)
+    assert 0.0 < part["proportion_wet"] < 1.0
+    assert part["load_point_m"][0] != pytest.approx(1.7, abs=1e-6)
+    kin = assembly_wave_kinematics(hydro, wave, time_s=1.5)["by_part"]["Block B"]
+    x, y, z_local = part["load_point_m"]
+    assert kin["point_m"] == pytest.approx([x, y, z_local + 0.5], abs=1e-12)
+    assert kin["surface_elevation_m"] == pytest.approx(eta(x, y), abs=1e-12)
+    assert kin["snapshot_surface_elevation_m"] == pytest.approx(eta(1.7, -1.8), abs=1e-12)

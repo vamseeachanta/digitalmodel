@@ -1109,6 +1109,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
         load_point = [centre[i] - offset * normal[i] for i in range(3)]
         drag_parts.append({"name": b["Name"], "proportion_wet": wet,
                            "load_point_m": load_point,
+                           # where the surface snapshot was read (the centre of volume)
+                           "surface_point_m": [centre[0], centre[1]],
                            "cd_area_tensor_m2": [[wet * v for v in row] for row in part_drag],
                            "cd_moment_area_tensor_m5": [[wet * v for v in row]
                                                         for row in part_moment_drag],
@@ -1444,12 +1446,19 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
     for part in hydro["lumped_drag_parts"]:
         name = part["name"]
         x, y, z_local = _three_finite(part["load_point_m"], f"{name} load_point_m")
+        # The snapshot eta was read at the centre of volume; with a surface
+        # slope the load point lies off that vertical, so check eta there and
+        # evaluate the kinematics at the load point.
+        x_s, y_s = part.get("surface_point_m", [x, y])
+        snapshot = float(wave.surface(_airy_phase(wave, _finite_number(x_s, f"{name} x"),
+                                                  _finite_number(y_s, f"{name} y"),
+                                                  heading_deg, time_s)))
+        surface = _finite_number(eta_by_part.get(name), f"{name} surface elevation")
+        if not abs(snapshot - surface) <= 1e-9:
+            raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
+                             f"wave's ({snapshot} m) at heading {heading_deg} deg, time {time_s} s")
         theta = _airy_phase(wave, x, y, heading_deg, time_s)
         eta = float(wave.surface(theta))
-        surface = _finite_number(eta_by_part.get(name), f"{name} surface elevation")
-        if not abs(eta - surface) <= 1e-9:
-            raise ValueError(f"surface elevation at {name!r} ({eta_by_part[name]} m) is not this "
-                             f"wave's ({eta} m) at heading {heading_deg} deg, time {time_s} s")
         wet = _finite_number(part["proportion_wet"], f"{name} proportion_wet")
         if not 0 <= wet <= 1:
             raise ValueError(f"{name} proportion_wet must lie in [0, 1]")
@@ -1474,6 +1483,7 @@ def assembly_wave_kinematics(hydro: dict[str, Any], wave: Any, *, heading_deg: f
         by_part[name] = {
             "point_m": [x, y, z],
             "surface_elevation_m": eta,
+            "snapshot_surface_elevation_m": snapshot,
             "velocity_m_s": [u * math.cos(beta), u * math.sin(beta), w],
             "acceleration_m_s2": acceleration,
             "fixed_point_acceleration_m_s2": [a_i * time_factor for a_i in acceleration],
@@ -1769,7 +1779,8 @@ def _kinematics_by_part(hydro: dict[str, Any], kinematics: dict[str, Any]) -> di
             continue
         expected = [*part["load_point_m"][:2], part["load_point_m"][2] - float(parent_depth)]
         if (any(abs(a - b) > 1e-9 for a, b in zip(kin["point_m"], expected))
-                or not abs(kin["surface_elevation_m"] - eta_by_part.get(name, math.nan)) <= 1e-9):
+                or not abs(kin.get("snapshot_surface_elevation_m", kin["surface_elevation_m"])
+                           - eta_by_part.get(name, math.nan)) <= 1e-9):
             raise ValueError(f"kinematics do not belong to this hydro result ({name!r})")
     return by_part
 
