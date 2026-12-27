@@ -95,6 +95,7 @@ def assert_bess_oracle(b):
     # F13: 50 kW for 2 h asks 100 kWh; 40 kWh lie above soc_min; SOC is clamped.
     assert w["f13_soc_after"] == 0.1
     assert w["f13_energy_asked_kwh"] == 100.0 and w["f13_energy_available_kwh"] == pytest.approx(40.0)
+    assert w["f13_energy_delivered_kwh"] == pytest.approx(40.0, abs=1e-9)  # F13 fixed: 40 of 100 kWh
     for key in ("f11_nan_soc", "f11_zero_capacity", "f12_nan_request", "f12_negative_dt"):
         assert b[key].startswith("ValueError"), key
 
@@ -179,6 +180,21 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
+    assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
+    assert "<b>F10, open.</b>" not in text
+
+
+def test_f10_load_flow_flags_low_voltage_and_drops_non_converged_values():
+    lf = builder().calculate()["load_flow"]
+    low = lf["f10_low_voltage"]
+    # Closed form at 3 pu: V2 = 0.9**0.5 = 0.948683 pu, below the 0.95 pu floor.
+    assert low["v_pu"] == pytest.approx(0.9 ** 0.5, abs=1e-5)
+    assert low["v_status"] == "low" and low["voltage_violations"] == [2]
+    past = lf["f10_not_converged"]
+    assert past["converged"] is False
+    assert past["bus_results"] == [] and past["branch_results"] == []
 
 
 def test_sweep_covers_the_single_unsaturated_machine():

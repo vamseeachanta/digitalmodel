@@ -20,8 +20,13 @@
     "revision": "D"
   },
   {
-    "change": "Rebinds the reviewed source revision to main commit 66be9cfc (the merge of #8632), which holds the bound bytes. The previous revision named 019a6d2c, a commit of that pull request that the squash merge left off main. No reported value changes. F2 stays open.",
+    "change": "Corrects the CALM input label. Both lines start at their minimum of 1000 kN. The cycle means are 1100 kN for L1 and 1050 kN for L2. Damage is unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Rebinds the reviewed source revision to main commit 336cbacf (the merge of #8840), which holds every bound source byte. The previous revision named 019a6d2c, a commit of #8632 that its squash merge left off main. No reported value changes. F2 stays open.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]

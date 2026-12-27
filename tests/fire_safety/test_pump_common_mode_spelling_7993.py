@@ -33,10 +33,13 @@ def system(name, power, area="P1"):
     )
 
 
-@pytest.mark.parametrize("a, b", [("gen-1", "Gen-1"), ("gen 1", "gen  1"), ("GEN-1", "gen-1 ")])
+@pytest.mark.parametrize("a, b", [
+    ("gen-1", "Gen-1"), ("gen-1", "Gen- 1"), ("gen 1", "gen  1"), ("GEN-1", "gen-1 "),
+])
 def test_same_source_spelled_differently_is_not_independent(a, b):
     first = system("A", a, area=None)
     second = system("B", b, area=None)
+    assert second.common_mode["power"] == b.strip()
     assert not independent(first, second)
     result = screen_pump_redundancy(DEMAND, [first, second], CRITERIA)
     assert result.independent_count == 1

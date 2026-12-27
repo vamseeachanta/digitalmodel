@@ -41,7 +41,9 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import within_limit, within_limit_each
+
+from .screening_report import numeric_grid
 
 # RSF below which the component is in repair/replace territory — more field
 # readings will not change the need for an engineering (Level 3) assessment.
@@ -121,7 +123,7 @@ class MeasurementSufficiency:
         Args:
             grid_df: Normalised wall-thickness grid (inches), rows x cols.
             nominal_wt_in: Nominal wall thickness (inches).
-            assessment_type: ``'GML'`` or ``'LML'`` (from FFSRouter).
+            assessment_type: ``'GML'``, ``'LML'`` or ``'PITTING'`` (from FFSRouter).
             level1_result: dict from ``Level1Screener.evaluate`` (needs
                 ``verdict``, ``t_min_in``, ``margin_in``).
             level2_result: dict from ``Level2Engine.evaluate`` (needs ``rsf``,
@@ -136,8 +138,10 @@ class MeasurementSufficiency:
                 (#3279 A17).  A NaN ``rsf`` (strength not evaluated) returns
                 ``ESCALATE`` before the margin is required.
         """
-        atype = assessment_type.upper().strip()
-        arr = grid_df.to_numpy(dtype=float)
+        atype = assessment_type.upper().strip() if isinstance(assessment_type, str) else ""
+        if atype not in {"GML", "LML", "PITTING"}:
+            raise ValueError("assessment_type must be GML, LML or PITTING")
+        arr = numeric_grid(grid_df)
         readings = arr[~np.isnan(arr)]
         if not np.isfinite(readings).all() or (readings < 0).any():
             raise ValueError("Thickness readings must be finite and nonnegative.")
@@ -147,17 +151,20 @@ class MeasurementSufficiency:
         rsf_value = level2_result.get("rsf")
         if isinstance(rsf_value, bool) or not isinstance(rsf_value, Real):
             raise ValueError("level2_result['rsf'] must be a number (NaN when not evaluated)")
-        metrics = self._metrics(grid_df, nominal_wt_in, level1_result, level2_result)
-
         rsf = float(rsf_value)
+        if rsf_a > 1.0:
+            raise ValueError("rsf_a must be in (0, 1]")
+        if math.isfinite(rsf) and not 0.0 <= rsf <= 1.0:
+            raise ValueError("rsf must be in [0, 1]")
+        metrics = self._metrics(arr, nominal_wt_in, level1_result, level2_result)
         l1_pass = level1_result.get("verdict") == "ACCEPT"
 
         reasons: list = []
         actions: list = []
 
-        if math.isnan(rsf) or rsf == math.inf:
+        def unevaluated_strength() -> SufficiencyResult:
             reasons.append(
-                "Level 2 strength was not evaluated (RSF is not finite); field "
+                "Level 2 strength was not evaluated; field "
                 "measurements cannot be judged sufficient for a verdict."
             )
             actions.append(SufficiencyAction(
@@ -169,6 +176,9 @@ class MeasurementSufficiency:
                 status="ESCALATE", confidence="low",
                 reasons=reasons, actions=actions, metrics=metrics,
             )
+
+        if not math.isfinite(rsf):
+            return unevaluated_strength()
         # A sufficiency verdict needs the Level 1 thickness margin (#3279 A17).
         margin_in = _real(level1_result.get("margin_in"), "level1_result['margin_in']")
         # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
@@ -256,10 +266,10 @@ class MeasurementSufficiency:
                 rationale="boundary minimum — coverage may be incomplete",
             ))
 
-        if (metrics["t_margin_in"] is not None
-                and 0.0 <= metrics["t_margin_in"] < self.ut_tolerance_in):
+        # Accepted equality may leave a slightly negative subtraction residual.
+        if (margin_in >= 0.0 or l1_pass) and margin_in < self.ut_tolerance_in:
             reasons.append(
-                f"Minimum thickness exceeds t_min by only {metrics['t_margin_in']:.3f} in, "
+                f"Minimum thickness margin against t_min is {metrics['t_margin_in']:.3f} in, "
                 f"within the UT tolerance of {self.ut_tolerance_in:.3f} in — the pass is "
                 "within measurement error."
             )
@@ -278,6 +288,10 @@ class MeasurementSufficiency:
             )
 
         # --- Precedence 3: data adequate → sufficient or escalate by verdict ---
+        # A finite reference RSF cannot authorize demobilisation. Preserve
+        # any specific TAKE_MORE actions above when field data are incomplete.
+        if level2_result.get("verdict") == "NOT_EVALUATED":
+            return unevaluated_strength()
         if l1_pass and within_limit(rsf_a, rsf):
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
@@ -320,13 +334,12 @@ class MeasurementSufficiency:
     # ------------------------------------------------------------------
     def _metrics(
         self,
-        grid_df: pd.DataFrame,
+        arr: np.ndarray,
         nominal_wt_in: float,
         level1_result: dict,
         level2_result: dict,
     ) -> dict:
         """Compute grid-adequacy and margin metrics."""
-        arr = grid_df.to_numpy(dtype=float)
         n = int(np.count_nonzero(~np.isnan(arr)))
         mean = float(np.nanmean(arr)) if n else 0.0
         std = float(np.nanstd(arr)) if n else 0.0  # population std (ddof=0)
@@ -335,18 +348,20 @@ class MeasurementSufficiency:
         # Cells that participate in a local flaw (>10% loss from nominal).
         # NaN comparisons evaluate False, so NaN cells are not counted.
         degraded_threshold = nominal_wt_in * 0.90
-        profile_cells = int((arr < degraded_threshold).sum()) if n else 0
+        degraded = ~np.isnan(arr) & ~within_limit_each(degraded_threshold, arr)
+        profile_cells = int(degraded.sum())
 
         # Location of the minimum thickness and whether it sits on a boundary.
         if n:
-            r, c = np.unravel_index(np.nanargmin(arr), arr.shape)
-            min_thickness = float(arr[r, c])
-            on_edge = bool(
-                r == 0 or r == arr.shape[0] - 1
-                or c == 0 or c == arr.shape[1] - 1
-            )
-            min_location = (int(r), int(c))   # (row, col) positional indices
-            min_degraded = bool(min_thickness < degraded_threshold)
+            min_thickness = float(np.nanmin(arr))
+            # A tied minimum on the boundary governs the coverage action.
+            rows, cols = np.nonzero(arr == min_thickness)
+            edge = ((rows == 0) | (rows == arr.shape[0] - 1)
+                    | (cols == 0) | (cols == arr.shape[1] - 1))
+            on_edge = bool(edge.any())
+            i = edge.argmax()  # first minimum if none are on the edge
+            min_location = (int(rows[i]), int(cols[i]))
+            min_degraded = bool(degraded[min_location])
         else:
             min_thickness = None
             on_edge = False

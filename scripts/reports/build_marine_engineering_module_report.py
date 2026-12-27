@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="66be9cfc2d527985e97311cebdd3ee0521d46207",
+    reviewed_revision="336cbacf43a1dca5da61d553139a0996b4b94da7",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
@@ -52,9 +52,12 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit 8ba70444. No spread-mooring value "
               "changes. F2 stays open for the other sub-packages."},
              {"revision": "E", "date": "2026-12-26", "change":
-              "Rebinds the reviewed source revision to main commit 66be9cfc (the merge of #8632), which "
-              "holds the bound bytes. The previous revision named 019a6d2c, a commit of that pull request "
-              "that the squash merge left off main. No reported value changes. F2 stays open."}],
+              "Corrects the CALM input label. Both lines start at their minimum of 1000 kN. "
+              "The cycle means are 1100 kN for L1 and 1050 kN for L2. Damage is unchanged."},
+             {"revision": "F", "date": "2026-12-26", "change":
+              "Rebinds the reviewed source revision to main commit 336cbacf (the merge of #8840), "
+              "which holds every bound source byte. The previous revision named 019a6d2c, a commit "
+              "of #8632 that its squash merge left off main. No reported value changes. F2 stays open."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
@@ -67,7 +70,7 @@ SPEC = kit.ReportSpec(
 DEPTH, LENGTH, W, R, PRE, LOAD = 200.0, 1000.0, 1500.0, 30.0, 1.0e6, 4.0e5
 # CALM buoy fatigue (synthetic): ten full cycles in 100 s, ranges 200 and 100 kN.
 CALM_CURVE, CALM_D_MM, CALM_LIFE_Y, CALM_SF = "DNVGL-OS-E301:studless_chain", 84.0, 20.0, 3.0
-CALM_MEAN_KN, CALM_RANGES_KN, CALM_STEP_S, CALM_POINTS = 1000.0, {"L1": 200.0, "L2": 100.0}, 5.0, 21
+CALM_MIN_KN, CALM_RANGES_KN, CALM_STEP_S, CALM_POINTS = 1000.0, {"L1": 200.0, "L2": 100.0}, 5.0, 21
 
 
 def stable(value, digits=9):
@@ -90,11 +93,11 @@ def spread(azimuths=(0.0, 90.0, 180.0, 270.0)):
 
 
 def calm_history_csv():
-    """Time (s) and two line tensions (kN): mean, mean + range, mean, ... over 100 s."""
+    """Time (s) and two line tensions (kN): minimum, minimum + range, minimum, ... over 100 s."""
     rows = ["Time (s)," + ",".join(f"{name} Effective Tension (kN)" for name in CALM_RANGES_KN)]
     for k in range(CALM_POINTS):
         rows.append(",".join([repr(CALM_STEP_S * k)] + [
-            repr(CALM_MEAN_KN + (rng if k % 2 else 0.0)) for rng in CALM_RANGES_KN.values()]))
+            repr(CALM_MIN_KN + (rng if k % 2 else 0.0)) for rng in CALM_RANGES_KN.values()]))
     return "\n".join(rows) + "\n"
 
 
@@ -113,7 +116,7 @@ def calm(scratch):
     curve = MOORING_CURVES[CALM_CURVE]
     area = cbf.nominal_area_mm2(curve, CALM_D_MM)
     ranges, counts = cbf.RainflowFatigue().count_cycles(
-        np.array([CALM_MEAN_KN + (200.0 if k % 2 else 0.0) for k in range(CALM_POINTS)]))
+        np.array([CALM_MIN_KN + (200.0 if k % 2 else 0.0) for k in range(CALM_POINTS)]))
 
     def refused(call):
         try:
@@ -139,7 +142,7 @@ def calm(scratch):
     return {
         "inputs": {"curve": CALM_CURVE, "nominal_diameter_mm": CALM_D_MM,
                    "design_life_years": CALM_LIFE_Y, "inspection_interval_safety_factor": CALM_SF,
-                   "mean_tension_kN": CALM_MEAN_KN, "tension_ranges_kN": dict(CALM_RANGES_KN),
+                   "minimum_tension_kN": CALM_MIN_KN, "tension_ranges_kN": dict(CALM_RANGES_KN),
                    "time_step_s": CALM_STEP_S, "points": CALM_POINTS},
         "curve_intercept": curve.intercept,
         "curve_m": curve.m,
@@ -297,8 +300,8 @@ def sections(data):
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_mooring_screen.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_spread_independent.py')}: module tests.</li>"
         f"<li>[K] {kit.source_link(SPEC.report_test)}: hand checks, negative control, links and byte rebuild.</li>"
         f"<li>[F] {kit.source_link('tests/marine_ops/marine_engineering/test_spread_pattern_check_7849.py')}: F1 pattern-check test.</li>"
-        f"<li>[C] {kit.source_link(PACKAGE + '/' + CALM + '.py')}: CALM buoy mooring fatigue; DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102 and F103, as cited in the module.</li>"
-        f"<li>[C] {kit.source_link(CURVES)}: S-N curves; {c['curve_basis']}, as cited in the module.</li>"
+        f"<li>[C] {kit.source_link(PACKAGE + '/' + CALM + '.py')}: CALM buoy mooring fatigue; DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102 and F103 (module citations, clause locations assumed).</li>"
+        f"<li>[C] {kit.source_link(CURVES)}: S-N curves; {c['curve_basis']} (module citation, table location assumed).</li>"
         f"<li>[T] {kit.source_link('tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py')} and {kit.source_link('tests/marine_ops/marine_engineering/test_calm_buoy_fatigue_inputs_7849.py')}: CALM module tests.</li>"
         "<li>[H1] to [H6]: hand calculations in section 5. [F1]: finding probe in section 8.</li></ul>",
     ]
