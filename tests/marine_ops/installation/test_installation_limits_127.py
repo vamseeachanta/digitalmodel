@@ -13,7 +13,9 @@ from digitalmodel.marine_ops.installation.models import (
 )
 from digitalmodel.marine_ops.installation.shore_approach import recommend_method
 from digitalmodel.marine_ops.installation.sling_equal_strain import equal_sling_tension
-from digitalmodel.marine_ops.installation.splash_zone import splash_zone_assessment
+from digitalmodel.marine_ops.installation.splash_zone import (
+    splash_zone_assessment, varying_buoyancy_force,
+)
 from digitalmodel.marine_ops.installation.vessel_suitability import LiftRequirement, assess_vessel
 from digitalmodel.marine_ops.installation.weather_downtime import Activity, HourlyCampaign
 from digitalmodel.marine_ops.vessel_db import wed_adapter
@@ -135,3 +137,26 @@ def test_boolean_height():
     hs = pd.Series([False, 0.7], index=pd.date_range("2026-01-01", periods=2, freq="h"))
     with pytest.raises(ValueError, match="Hs"):
         HourlyCampaign(hs, [Activity("lift", 1, 1)])
+
+
+@pytest.mark.parametrize("volume", [10, -1, np.nan, np.inf, True, None, 1 + 0j,
+                                    np.timedelta64(1, "s"), np.ma.masked, "4"])
+def test_varying_buoyancy_volume_domain(volume):
+    box = Structure("box", 2, 2, 2, 10000, displaced_volume_m3=volume)
+    if volume is None:
+        # Omitted displacement: the 2 x 2 m waterplane, 1025 * 9.80665 * 4 * 1 N.
+        assert varying_buoyancy_force(box, 1) == pytest.approx(40207.265)
+        return
+    with pytest.raises((TypeError, ValueError)):
+        varying_buoyancy_force(box, 1)
+    with pytest.raises((TypeError, ValueError)):
+        box.submerged_weight_N()
+
+
+def test_varying_buoyancy_given_volume():
+    frame = Structure("frame", 2, 2, 2, 10000, displaced_volume_m3=np.int32(4))
+    # 4 m3 over 2 m height: 2 m2; 1025 * 9.80665 * 2 * 1 = 20103.6325 N.
+    assert varying_buoyancy_force(frame, np.int32(1)) == pytest.approx(20103.6325)
+    for bad in (True, np.nan, -1, None, "1"):
+        with pytest.raises((TypeError, ValueError)):
+            varying_buoyancy_force(frame, bad)

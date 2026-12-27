@@ -103,6 +103,17 @@ class Structure:
         """
         rho = positive("rho_w", rho_w)
         mass = positive("mass_air_kg", self.mass_air_kg)
+        return mass * 9.80665 - rho * 9.80665 * self.checked_volume_m3()
+
+    def checked_volume_m3(self) -> float:
+        """Displaced volume [m3]: ``displaced_volume_m3``, else the bounding box.
+
+        Accepted domain: ``length_m``, ``width_m``, ``height_m`` and a given
+        ``displaced_volume_m3`` are finite real scalars greater than zero
+        (Python or NumPy), and the volume is not above length * width *
+        height. Booleans, NaN, infinity, None, text, complex, datetime,
+        timedelta and masked values raise TypeError or ValueError.
+        """
         box = (
             positive("length_m", self.length_m)
             * positive("width_m", self.width_m)
@@ -115,7 +126,7 @@ class Structure:
         )
         if volume > box and not math.isclose(volume, box, rel_tol=1e-14):
             raise ValueError("displaced_volume_m3 exceeds the bounding box")
-        return mass * 9.80665 - rho * 9.80665 * volume
+        return volume
 
 
 @dataclass

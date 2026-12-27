@@ -88,6 +88,17 @@ class OrcaFlexReader:
         
         rao_data_raw = draught_data[self.displacement_raos_key]
         
+        # Refuse a normalization this reader does not convert. A steepness RAO
+        # is per unit wave slope, not per metre of wave amplitude, so the
+        # degree conversion below would misstate it (rao_checks.py refuses it too).
+        # An absent key keeps the earlier reading: per unit amplitude, degrees.
+        for key, allowed in (("RAOWaveUnit", ("amplitude",)),
+                             ("RAOResponseUnits", ("degrees", "radians")),
+                             ("RAOPhaseUnitsConvention", ("degrees", "radians"))):
+            if key in vessel_data and vessel_data[key] not in allowed:
+                raise OrcaFlexFileError(
+                    f"{key}={vessel_data[key]!r} is not converted; expected one of {allowed}")
+
         # Parse the RAO data structure
         axis = vessel_data.get("WavesReferredToBy", "period (s)")
         frequencies, headings, raos = self._parse_orcaflex_rao_data(rao_data_raw, axis)

@@ -122,3 +122,105 @@ def test_integer_target():
 def test_nan_target():
     with pytest.raises(ValueError):
         interpolate(np.nan)
+
+
+@pytest.mark.parametrize("period", ["     NaN", "      5.", "     inf"])
+def test_malformed_period_refused(tmp_path, period):
+    broken = row(2, period=5)
+    text = row(1) + period + broken[8:] + row(8, 90, None)
+    parser = enhanced.AQWAEnhancedParser()
+    if period.strip() == "5.":
+        # A valid period written as "5." is read, and the continuation stays at 1.257 rad/s.
+        path = tmp_path / "test.lis"
+        path.write_text(HEADER + text)
+        data = parser.parse_lis_file(str(path))
+        assert list(np.round(data["frequencies"], 3)) == [0.628, 1.257]
+        assert np.isnan(data["raos"]["surge"]["amplitude"][0, 1])
+        assert data["raos"]["surge"]["amplitude"][1, 1] == 8
+    else:
+        with pytest.raises(enhanced.AQWAFileError):
+            listing(tmp_path, text, parser)
+
+
+def test_incomplete_heading_grid_refused(tmp_path):
+    # No response at 1.257 rad/s and -90 deg: refuse, do not fill zeros.
+    with pytest.raises(fixed.AQWAFileError, match="Incomplete RAO grid"):
+        listing(tmp_path, row(1) + row(9, -90, None) + row(2, period=5))
+
+
+def test_conflicting_continuations_refused(tmp_path):
+    text = row(1) + row(9, -90, None) + row(0.3, -90, None)
+    with pytest.raises(fixed.AQWAFileError, match="Conflicting"):
+        listing(tmp_path, text)
+
+
+@pytest.mark.parametrize("period", ["     NaN", "     inf"])
+def test_fixed_malformed_period_refused(tmp_path, period):
+    text = row(1) + period + row(2, period=5)[8:] + row(8, 90, None)
+    with pytest.raises(fixed.AQWAFileError):
+        listing(tmp_path, text)
+
+
+def test_fixed_complete_grid_with_negative_heading(tmp_path):
+    text = (row(1) + row(9, -90, None) + row(2, period=5) + row(3, -90, None))
+    data = listing(tmp_path, text)
+    assert data.tolist() == [[9, 1], [3, 2]]
+
+
+@pytest.mark.parametrize("conventions", [
+    dict(RAOResponseUnits="radians", RAOWaveUnit="steepness"),
+    dict(RAOWaveUnit="steepness"),
+    dict(RAOWaveUnit=None),
+    dict(RAOResponseUnits="grads"),
+    dict(RAOPhaseUnitsConvention=float("nan")),
+])
+def test_unconverted_normalization_refused(tmp_path, conventions):
+    with pytest.raises(OrcaFlexFileError, match="not converted"):
+        vessel_file(tmp_path, {0: [10]}, **conventions)
+
+
+def test_amplitude_normalization_read(tmp_path):
+    data = vessel_file(tmp_path, {0: [10]}, RAOResponseUnits="radians", RAOWaveUnit="amplitude")
+    # 0.02 rad = 0.02 * 180 / pi = 1.145916 deg per metre of wave amplitude.
+    assert data["raos"]["roll"]["amplitude"][0, 0] == pytest.approx(1.145916)
+
+
+def full_rao(**override):
+    raos = {dof: dict(amplitude=np.ones((2, 2)), phase=np.zeros((2, 2)))
+            for dof in ("surge", "sway", "heave", "roll", "pitch", "yaw")}
+    for dof_field, value in override.items():
+        dof, part = dof_field.split("_")
+        raos[dof][part] = value
+    return RAOData(np.array([0.5, 1.0]), np.array([0, 90]), raos)
+
+
+def test_complete_rao_valid():
+    assert full_rao().is_valid()
+    assert full_rao(heave_amplitude=np.ones((2, 2), dtype=np.int32)).is_valid()
+
+
+@pytest.mark.parametrize("override", [
+    dict(heave_phase=[]), dict(heave_phase=np.zeros((2, 1))),
+    dict(roll_amplitude=np.ones((1, 2))), dict(pitch_amplitude=-np.ones((2, 2))),
+    dict(yaw_phase=np.full((2, 2), np.nan)), dict(yaw_phase=np.ones((2, 2), dtype=bool)),
+    dict(sway_phase=None), dict(surge_amplitude=np.ones((2, 2)) + 0j),
+    dict(surge_amplitude=np.ma.masked_array(np.ones((2, 2)), [[1, 0], [0, 0]])),
+])
+def test_incomplete_rao_invalid(override):
+    assert not full_rao(**override).is_valid()
+
+
+@pytest.mark.parametrize("axis, value", [
+    ("frequencies", np.array([])), ("headings", np.array([])),
+    ("frequencies", np.array([np.nan, 1.0])), ("headings", np.zeros((2, 1))),
+])
+def test_rao_axes_invalid(axis, value):
+    data = full_rao()
+    setattr(data, axis, value)
+    assert not data.is_valid()
+
+
+def test_missing_motion_invalid():
+    data = full_rao()
+    del data.raos["yaw"]["phase"]
+    assert not data.is_valid()

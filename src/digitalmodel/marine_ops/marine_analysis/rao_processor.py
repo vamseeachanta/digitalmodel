@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 from pathlib import Path
+
+from digitalmodel.common import validate
 import random
 from datetime import datetime
 
@@ -43,13 +45,31 @@ class RAOData:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     def is_valid(self) -> bool:
-        """Check if RAO data is valid and complete."""
+        """Check if RAO data is valid and complete.
+
+        Valid means: ``frequencies`` and ``headings`` are nonempty 1-D arrays
+        of finite real numbers, and each of the six motions has an
+        ``amplitude`` (finite, not below zero) and a ``phase`` (finite), both
+        shaped (number of frequencies, number of headings). Booleans, NaN,
+        None, complex, masked, time values and text are not valid
+        (``digitalmodel.common.validate``).
+        """
         required_dofs = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
-        return all(
-            dof in self.raos and field in self.raos[dof]
-            and np.isfinite(np.asarray(self.raos[dof][field], dtype=float)).all()
-            for dof in required_dofs for field in ("amplitude", "phase")
-        )
+        try:
+            frequencies = validate.finite_values("frequencies", self.frequencies)
+            headings = validate.finite_values("headings", self.headings)
+            if frequencies.ndim != 1 or headings.ndim != 1 or not frequencies.size or not headings.size:
+                return False
+            shape = (frequencies.size, headings.size)
+            for dof in required_dofs:
+                response = self.raos[dof]
+                amplitude = validate.non_negative_values(f"{dof} amplitude", response["amplitude"])
+                phase = validate.finite_values(f"{dof} phase", response["phase"])
+                if amplitude.shape != shape or phase.shape != shape:
+                    return False
+        except (KeyError, TypeError, ValueError):
+            return False
+        return True
 
 
 @dataclass

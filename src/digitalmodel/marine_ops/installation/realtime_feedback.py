@@ -10,7 +10,6 @@ References:
 from __future__ import annotations
 
 import math
-from numbers import Real
 
 import numpy as np
 from dataclasses import dataclass, field
@@ -18,6 +17,7 @@ from datetime import datetime
 from enum import Enum
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 from .models import GoNoGoState, InstallationPhase, InstallationCriteria
 
 
@@ -148,6 +148,12 @@ class InstallationStateMachine:
             Current go/no-go state.
         """
         now = datetime.now()
+        # A missing, date-only, time-only or NaN timestamp cannot be placed in
+        # the window. Refuse it before trimming, so the refusal is recorded as
+        # NO_GO and an earlier GO does not stay in force.
+        if any(not isinstance(r.timestamp, datetime) for r in buffer.readings):
+            self.exceedances.append(self._invalid_reading(now))
+            return self._set_state(GoNoGoState.NO_GO, now)
         cutoff = now.timestamp() - buffer.window_seconds
         buffer.readings = [r for r in buffer.readings if r.timestamp.timestamp() >= cutoff]
         # Too few readings gave a significant heave of 0.0 and so GO with no
@@ -227,18 +233,22 @@ class InstallationStateMachine:
         previous = -math.inf
         for reading in buffer.readings:
             stamp = reading.timestamp.timestamp()
-            values = (reading.heave_m, reading.roll_deg, reading.pitch_deg)
-            if not previous < stamp <= now.timestamp() or any(
-                isinstance(v, (bool, np.timedelta64)) or not isinstance(v, Real)
-                or not math.isfinite(v) for v in values
-            ):
-                return CriteriaExceedance(
-                    timestamp=now, criterion="invalid_mru_reading",
-                    measured_value=float("nan"), allowable_value=float("nan"),
-                    phase=self.current_phase,
-                )
+            if not previous < stamp <= now.timestamp():
+                return self._invalid_reading(now)
+            try:
+                for name in ("heave_m", "roll_deg", "pitch_deg"):
+                    finite(name, getattr(reading, name))
+            except (TypeError, ValueError):
+                return self._invalid_reading(now)
             previous = stamp
         return None
+
+    def _invalid_reading(self, now: datetime) -> CriteriaExceedance:
+        return CriteriaExceedance(
+            timestamp=now, criterion="invalid_mru_reading",
+            measured_value=float("nan"), allowable_value=float("nan"),
+            phase=self.current_phase,
+        )
 
     def advance_phase(self, next_phase: InstallationPhase) -> None:
         """Advance to the next installation phase."""

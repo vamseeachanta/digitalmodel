@@ -11,6 +11,14 @@ FLOAT_PATTERN = re.compile(r"[-+]?\d*\.?\d+(?:[Ee][-+]?\d+)?")
 DEFAULT_DOF_LABELS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
 
 
+def _reads_as_float(token: str) -> bool:
+    try:
+        float(token)
+    except ValueError:
+        return False
+    return True
+
+
 class AQWAFileError(Exception):
     """Exception raised for AQWA file parsing errors."""
     pass
@@ -156,8 +164,12 @@ class AQWAEnhancedParser:
         frequency = None
         for line in section.splitlines():
             tokens = line.split()
+            # A data row starts with any token float() reads (including NaN,
+            # inf and "5.") or an overflow field; header and rule lines do not.
+            # A malformed data row is refused, not skipped, so a following
+            # continuation cannot attach to the previous frequency.
             if not tokens or line.strip() == "1" or not (
-                    FLOAT_PATTERN.fullmatch(tokens[0]) or tokens[0].startswith("*****")):
+                    _reads_as_float(tokens[0]) or tokens[0].startswith("*")):
                 continue
             if len(tokens) not in (13, 15):
                 raise AQWAFileError("Incomplete RAO row")

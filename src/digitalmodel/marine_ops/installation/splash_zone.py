@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.marine_ops._checks import finite, non_negative, positive
 from .models import Structure, InstallationCase, SplashZoneResult
 
@@ -90,14 +91,24 @@ def varying_buoyancy_force(
     ValueError
         If ``wave_amplitude_m`` is not finite or is negative, or ``rho_w``
         is not finite and > 0 (#6011). A negative force would raise the
-        minimum hook load in :func:`splash_zone_assessment`.
+        minimum hook load in :func:`splash_zone_assessment`. Also when the
+        structure dimensions or ``displaced_volume_m3`` fail
+        :meth:`Structure.checked_volume_m3` (not finite and > 0, or a volume
+        above the bounding box).
+    TypeError
+        If an input is not a real scalar (boolean, None, text, complex,
+        datetime, timedelta, masked).
     """
-    non_negative(wave_amplitude_m=wave_amplitude_m)
-    positive(rho_w=rho_w)
+    amplitude = validate.non_negative("wave_amplitude_m", wave_amplitude_m)
+    rho = validate.positive("rho_w", rho_w)
+    # The same displacement checks as Structure.submerged_weight_N: a volume
+    # that is not finite and positive, or exceeds the bounding box, is refused.
+    volume = structure.checked_volume_m3()
     # Assume uniform displacement over the height of an open frame.
-    A_wp = (structure.length_m * structure.width_m if structure.displaced_volume_m3 is None
-            else structure.displaced_volume_m3 / structure.height_m)
-    return rho_w * 9.80665 * A_wp * wave_amplitude_m
+    A_wp = (float(structure.length_m) * float(structure.width_m)
+            if structure.displaced_volume_m3 is None
+            else volume / float(structure.height_m))
+    return rho * 9.80665 * A_wp * amplitude
 
 
 # DNV-RP-H103 (2011 and 2014 editions) 4.3.4.3: characteristic wave amplitude

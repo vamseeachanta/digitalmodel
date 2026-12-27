@@ -15,6 +15,14 @@ class AQWAFileError(Exception):
     pass
 
 
+def _reads_as_float(token: str) -> bool:
+    try:
+        float(token)
+    except ValueError:
+        return False
+    return True
+
+
 class AQWAReaderFixed:
     """Parser for ANSYS AQWA .lis output files using fixed-width format."""
     
@@ -73,6 +81,13 @@ class AQWAReaderFixed:
         for freq_data in rao_data.values():
             all_headings.update(freq_data.keys())
         headings = sorted(list(all_headings))
+        # A heading missing at one frequency would otherwise be filled with a
+        # zero response below. AQWA prints every heading at every frequency.
+        for freq in frequencies:
+            if set(rao_data[freq]) != all_headings:
+                raise AQWAFileError(
+                    f"Incomplete RAO grid: frequency {freq} lacks headings "
+                    f"{sorted(all_headings - set(rao_data[freq]))}")
         
         # Create arrays
         n_freq = len(frequencies)
@@ -136,7 +151,11 @@ class AQWAReaderFixed:
         rao_data = {}
         current_freq = None
         for line in lines[data_start:]:
-            if not line.strip(" -\t") or not re.match(r"^\s*[-+.0-9]", line):
+            tokens = line.split()
+            # A data row starts with a token float() reads (NaN, inf and "5."
+            # included) or an overflow field; header and rule lines do not.
+            if not line.strip(" -\t") or not (
+                    _reads_as_float(tokens[0]) or tokens[0].startswith("*")):
                 continue
             if line.strip() == "1":  # listing page break
                 continue
@@ -152,8 +171,11 @@ class AQWAReaderFixed:
             if current_freq is None or not np.isfinite([current_freq, direction, *values]).all():
                 raise AQWAFileError("RAO row needs a frequency and finite responses")
             raos = rao_data.setdefault(current_freq, {})
-            raos[direction] = {
+            response = {
                 dof: {"amplitude": values[2*i], "phase": values[2*i+1]}
                 for i, dof in enumerate(("surge", "sway", "heave", "roll", "pitch", "yaw"))
             }
+            if direction in raos and raos[direction] != response:
+                raise AQWAFileError("Conflicting RAO rows at one frequency and heading")
+            raos[direction] = response
         return rao_data

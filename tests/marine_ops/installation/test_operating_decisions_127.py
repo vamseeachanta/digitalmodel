@@ -114,3 +114,35 @@ def test_pipe_crown_above_water():
     lines[0]["StartingShapeX, StartingShapeY, StartingShapeZ"] = [[0, 0, -0.05], [20, 0, -0.05]]
     with pytest.raises(ValueError, match="Partial immersion"):
         payload_loads(model)
+
+
+@pytest.mark.parametrize("stamp", [
+    None, float("nan"), datetime.now().date(), datetime.now().time(), "2026-12-27T10:00",
+])
+def test_unplaceable_timestamp_revokes_go(stamp):
+    machine = InstallationStateMachine()
+    buffer = readings()
+    assert machine.check_criteria(buffer) == GoNoGoState.GO
+    buffer.readings[-1].timestamp = stamp
+    buffer.readings[-1].roll_deg = 10
+    assert machine.check_criteria(buffer) == machine.current_state == GoNoGoState.NO_GO
+    assert machine.exceedances[-1].criterion == "invalid_mru_reading"
+
+
+@pytest.mark.parametrize("value", [
+    True, np.bool_(False), np.timedelta64(1, "s"), 1 + 0j, "1", np.ma.masked, None,
+])
+def test_non_real_motion_revokes_go(value):
+    machine = InstallationStateMachine()
+    buffer = readings()
+    assert machine.check_criteria(buffer) == GoNoGoState.GO
+    buffer.readings[-1].pitch_deg = value
+    assert machine.check_criteria(buffer) == GoNoGoState.NO_GO
+    assert machine.exceedances[-1].criterion == "invalid_mru_reading"
+
+
+def test_numpy_integer_motion_accepted():
+    buffer = readings()
+    for sample in buffer.readings:
+        sample.roll_deg = np.int32(1)
+    assert InstallationStateMachine().check_criteria(buffer) == GoNoGoState.GO
