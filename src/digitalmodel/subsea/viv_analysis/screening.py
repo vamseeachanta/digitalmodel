@@ -9,6 +9,7 @@ from typing import List, Optional, Tuple
 import logging
 
 from .models import (
+    _require_valid_speeds,
     TubularMember,
     CurrentProfile,
     FluidProperties,
@@ -380,9 +381,11 @@ class VIVScreening:
                 negative speeds, unordered custom depths, negative power-law
                 exponent) or the member fails the tension stability check.
         """
+        if not isinstance(use_max_current, (bool, np.bool_)):
+            raise ValueError("use_max_current must be boolean")
         if not use_max_current:
             depths = np.linspace(0, member.length, 20)
-            velocities = np.array([current_profile.velocity_at_depth(d) for d in depths])
+            velocities = np.array([current_profile.velocity_at_depth(d) for d in depths], dtype=float)
             _require_valid_speeds(velocities)
             return self.screen_member(
                 member, float(np.sqrt(np.mean(velocities**2))), mode=mode,
@@ -471,12 +474,6 @@ class VIVScreening:
         return V_crit
 
 
-def _require_valid_speeds(values) -> None:
-    values = np.asarray(values, dtype=float)
-    if not np.all(np.isfinite(values)) or np.any(values < 0):
-        raise ValueError("Current profile velocities must be finite and nonnegative")
-
-
 class _Segment:
     """Monotone piece of a current profile on depths [z0, z1].
 
@@ -554,15 +551,7 @@ def _profile_segments(profile: CurrentProfile, length: float) -> List[_Segment]:
         )
         return [_Segment(0.0, 0.0, lambda z: surface), positive]
     if kind == CurrentProfileType.CUSTOM:
-        if profile.depths is None or profile.velocities is None:
-            raise ValueError("Custom profile requires depths and velocities")
-        depths = np.asarray(profile.depths, dtype=float)
-        speeds = np.asarray(profile.velocities, dtype=float)
-        if depths.ndim != 1 or depths.shape != speeds.shape or depths.size == 0:
-            raise ValueError("Custom profile depths and velocities must be equal-length 1-D lists")
-        if not np.all(np.isfinite(depths)) or np.any(np.diff(depths) <= 0):
-            raise ValueError("Custom profile depths must be finite and strictly increasing")
-        _require_valid_speeds(speeds)
+        depths, speeds = profile.custom_points()
         knots = [0.0] + [float(z) for z in depths if 0.0 < z < length] + [length]
         func = lambda z: float(np.interp(z, depths, speeds))  # noqa: E731
         return [_Segment(a, b, func) for a, b in zip(knots[:-1], knots[1:])]

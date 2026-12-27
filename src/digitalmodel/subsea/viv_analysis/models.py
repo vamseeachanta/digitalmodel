@@ -90,7 +90,6 @@ class TubularMember:
             self.effective_length_factor is None
             or getattr(self.effective_length_factor, "_viv_default_length_factor", False) is True
         )
-        self._custom_effective_length_factor = not default_factor
         if default_factor:
             self.effective_length_factor = _DefaultEffectiveLengthFactor(
                 2.0 if canonical_boundary_condition(self.boundary_condition) == BoundaryCondition.CANTILEVER else 1.0
@@ -126,6 +125,12 @@ class FluidProperties:
     name: str = "Seawater"
 
 
+def _require_valid_speeds(values) -> None:
+    values = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(values)) or np.any(values < 0):
+        raise ValueError("Current profile velocities must be finite and nonnegative")
+
+
 @dataclass
 class CurrentProfile:
     """Current velocity profile with depth."""
@@ -155,6 +160,21 @@ class CurrentProfile:
             raise ValueError("reference_depth must be finite and nonnegative")
         return float(z_ref) if z_ref > 0 else 1.0
 
+    def custom_points(self) -> Tuple[np.ndarray, np.ndarray]:
+        """Return validated knots before interpolation can hide missing data."""
+        if np.ma.is_masked(self.depths) or np.ma.is_masked(self.velocities):
+            raise ValueError("Custom profile depths and velocities cannot be masked")
+        if self.depths is None or self.velocities is None:
+            raise ValueError("Custom profile requires depths and velocities")
+        depths = np.asarray(self.depths, dtype=float)
+        speeds = np.asarray(self.velocities, dtype=float)
+        if depths.ndim != 1 or depths.shape != speeds.shape or depths.size == 0:
+            raise ValueError("Custom profile depths and velocities must be equal-length 1-D lists")
+        if not np.all(np.isfinite(depths)) or np.any(np.diff(depths) <= 0):
+            raise ValueError("Custom profile depths must be finite and strictly increasing")
+        _require_valid_speeds(speeds)
+        return depths, speeds
+
     def velocity_at_depth(self, depth: float) -> float:
         """
         Calculate current velocity at given depth.
@@ -177,9 +197,7 @@ class CurrentProfile:
             return self.surface_velocity + self.velocity_gradient * depth
 
         elif self.profile_type == CurrentProfileType.CUSTOM:
-            if self.depths is None or self.velocities is None:
-                raise ValueError("Custom profile requires depths and velocities")
-            return np.interp(depth, self.depths, self.velocities)
+            return np.interp(depth, *self.custom_points())
 
         else:
             raise ValueError(f"Unknown profile type: {self.profile_type}")

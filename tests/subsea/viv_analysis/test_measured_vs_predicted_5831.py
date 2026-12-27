@@ -216,3 +216,11 @@ def test_real_difference_just_beyond_roundoff_is_still_reported():
 def _measured_strain(stress_range, cycles=100):
     amp = stress_range / 2.0 / E_MPA
     return amp * np.array([(-1.0) ** (i + 1) for i in range(2 * cycles + 1)])
+
+
+def test_zero_scf_cannot_erase_prediction():
+    from dataclasses import replace
+
+    record = replace(_measured(0), scf=0)
+    with pytest.raises(ValueError, match="scf"):
+        compare_with_prediction(record, _screen(), _member(), viv_amplitude_ratio=AD)

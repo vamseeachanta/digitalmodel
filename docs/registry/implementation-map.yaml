@@ -2790,36 +2790,36 @@ families:
     body_sha256: 890d9daa1e3cb2d25bbaa6118a3c12d1ae26a1917eaf8bf3361f25eceae5913f
   - path: *a9658be31f4
     symbol: minimum_top_tension_16q
-    line: 237
+    line: 262
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: &a63031e3c3d drilling_riser/assembly.py
-    file_sha256: 340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d
+    file_sha256: 28dbdc28f8befcc09e9be6c59ef637467e0ba05343fa76be10d85146c76930e5
     body_sha256: 9e09df3e5989bfb7f32b61140632aa94f05452d9999278e8f8ad79ec8a72dd7d
   - path: *a9658be31f4
     symbol: _unit_count
-    line: 287
+    line: 312
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *a63031e3c3d
-    file_sha256: 340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d
-    body_sha256: 592855397a994a665adf575eeba16d7e002e03d6f2fde185aa1e821ddeadffc9
+    file_sha256: 28dbdc28f8befcc09e9be6c59ef637467e0ba05343fa76be10d85146c76930e5
+    body_sha256: d8b26ed0cefd902fd682fe5fa84d05ec023cfb1707fd42dd3820b1e9921cf392
   - path: *a9658be31f4
     symbol: check_rig_capability
-    line: 299
+    line: 324
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *a63031e3c3d
-    file_sha256: 340046c5322d0dda02bcdc4040c75b9e5394c4810022f165e0846e202edcaf9d
+    file_sha256: 28dbdc28f8befcc09e9be6c59ef637467e0ba05343fa76be10d85146c76930e5
     delegates_to:
     - {path: *a9658be31f4, symbol: _unit_count}
-    body_sha256: 004f95075aa51c324622b2f3c91fd79787673e55b4284a4753793f531a6c01c3
+    body_sha256: 7066d44491f251aa3cda23d0b4a7ed0db6208b51bfc03768c3415e3511177b83
   - path: &ad0d21b8cd5 src/digitalmodel/drilling_riser/campaign.py
     symbol: case_spec
     line: 138
@@ -2828,66 +2828,66 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: &ac3d97b34a6 drilling_riser/campaign.py
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to: &a46afe71eec
     - &ac325847b02 {path: &a90f71a9b68 src/digitalmodel/drilling_riser/global_model/hand_checks.py, symbol: tension_references}
-    body_sha256: 003816cc4cc61a5aaf92379a43c98e07d75f30eb0cdaff6946a0e4b2dfdd0417
+    body_sha256: 90fb1ec2c3cb1aefb9c783d8a15c6ea0d5a664da60b2b93775597e17b9500f38
   - path: *ad0d21b8cd5
     symbol: _ring_tensioners
-    line: 362
+    line: 368
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     body_sha256: 161faf37accfdc1f685dcb7bac28893800846758bd886ff9e5585e6615629dc1
   - path: *ad0d21b8cd5
     symbol: set_line_tension
-    line: 366
+    line: 372
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to: &abfca587bcc
     - &a622a620dd7 {path: *ad0d21b8cd5, symbol: _ring_tensioners}
     body_sha256: bb751f0917a514680d2cd689583a80c18ea252231c239bd85f147982bc693d49
   - path: *ad0d21b8cd5
     symbol: calibrate_line_tension
-    line: 375
+    line: 381
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to:
     - *a622a620dd7
     - &a3201c25426 {path: *ad0d21b8cd5, symbol: _tensioner_vertical_n}
     - &abf5869afb3 {path: *ad0d21b8cd5, symbol: &a56ac9a1791 tensioner_vertical_target_n}
-    body_sha256: 123158498a922b84d986d0dcef311e98b787772c0b6d1f6d4eebf9aefe1bd006
+    body_sha256: b44f19c4bb88dbe75cc8780c201903336d49973198fd9d817f08c14ec4cb78dc
   - path: *ad0d21b8cd5
     symbol: _statics_path
-    line: 405
+    line: 411
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to: *abfca587bcc
-    body_sha256: a7f32049e9064dc034ebbc6057644da6603528a0e4e335a699da1337e4835b78
+    body_sha256: f5a202692f38e0133a5c6910ef28c52a250f84fc3e6d076643042e5134e68c45
   - path: *ad0d21b8cd5
     symbol: robust_statics
-    line: 573
+    line: 580
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to:
     - {path: *ad0d21b8cd5, symbol: _statics_path}
     - {path: *ad0d21b8cd5, symbol: calibrate_line_tension}
@@ -2895,60 +2895,60 @@ families:
     body_sha256: 5bef4872970ad5a0804bca6667bdbba57b6060a6689c221cf4aabba9e7e29f01
   - path: *ad0d21b8cd5
     symbol: _tensioner_vertical_n
-    line: 751
+    line: 758
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     body_sha256: 35b5fcc475e90dac00292b6c10f20e4c0210db05ee89f0a0b5a3d98b708b955b
   - path: *ad0d21b8cd5
     symbol: *a56ac9a1791
-    line: 769
+    line: 776
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     body_sha256: 402cd1b0a7116fe015b4fdfffe95e07e96b124ad46fc37076e7c6042a69791fe
   - path: *ad0d21b8cd5
     symbol: physical_state_checks
-    line: 775
+    line: 782
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to:
     - *a3201c25426
     - *abf5869afb3
     - *ac325847b02
-    body_sha256: b351998abc931e28780fe3e63e7bc9fe33ba61542d1ba842b99f5b2001080ce0
+    body_sha256: b4e9ff4b70a4b4e4c3ab57ec45efc6cd6296635021714316ad29e41e14dc025a
   - path: *ad0d21b8cd5
     symbol: RiserCampaignAdapter.prepare
-    line: 872
+    line: 879
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to:
     - {path: *ad0d21b8cd5, symbol: set_line_tension}
     - *ac325847b02
-    body_sha256: d52462d3f94372fbe4c4a268d637555065513040145cb0a60eec744e1fb6532b
+    body_sha256: a3a81e3c2dbc2edd78c06540f64517732b1e27291ae7f388a7cc554bf5625a57
   - path: *ad0d21b8cd5
     symbol: RiserCampaignAdapter.extract
-    line: 929
+    line: 940
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     body_sha256: a32c15e963e7d2fe157a5354006f1d455cb7e75dbb8229bba6e53761b5f9972e
   - path: &a64100681da src/digitalmodel/drilling_riser/envelope.py
     symbol: &ad575922dcb compute_operating_envelope
@@ -4589,48 +4589,48 @@ families:
     body_sha256: 7d2626d38ddc594335df5e1bd8d78d4690d248b8e7f88d00106c6a6b4e683475
   - path: &ab1c1b255e9 src/digitalmodel/subsea/viv_analysis/frequency_calculator.py
     symbol: FrequencyCalculator.calculate_natural_frequency
-    line: 80
+    line: 88
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: caller
     module: subsea/viv_analysis
-    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
     delegates_to:
     - {path: *ab1c1b255e9, symbol: &adb48f26ec8 FrequencyCalculator._frequency_tension_controlled}
-    body_sha256: 0b58b364f17613f483c2b157b510b9be0b2fde3fc087dbb3484f4a2940bfa5c9
+    body_sha256: 8db5d3bed9ed0218e549bea5b38195e01eaf212c90b7fc105523a0de45747fa0
   - path: *ab1c1b255e9
     symbol: *adb48f26ec8
-    line: 189
+    line: 196
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
     body_sha256: ce211c779329eac4c73045e61ab04ea90f9b9d768f022d0aff1b41cc571c916e
   - path: *ab1c1b255e9
     symbol: &a92da7c2b44 FrequencyCalculator.calculate_effective_tension
-    line: 274
+    line: 281
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
     body_sha256: 6a9905b58d5b2fb8a6d350f450cb9a9c0e8647042443aa07b97821e1c572b790
   - path: *ab1c1b255e9
     symbol: FrequencyCalculator.check_stability
-    line: 324
+    line: 331
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: caller
     module: subsea/viv_analysis
-    file_sha256: 035e3ceaa9d25a4191692190763c799ecce3de1b6da2fdd85d988412f4152cb9
+    file_sha256: 6c076d4e66103e6ffb58d08e493b64b2286258c1d90bebafe99cb13ead2bac6d
     delegates_to:
     - {path: *ab1c1b255e9, symbol: *a92da7c2b44}
-    body_sha256: ccef39f5c52499575ee081b05879bef5dd7d0520669040f6e10d66e692c1b094
+    body_sha256: 58d2c094d698f28c5b4770a9c8af8fb2bea10aa8aef5d52555150b44904d5b33
   - path: &ae38664dcf2 src/digitalmodel/viv_screening/inputs.py
     symbol: _beam
     line: 64
@@ -4741,7 +4741,7 @@ families:
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: b95ca20ae227a6922aace1f4928b771254aa93ffefbe4947f240789d1ae42386
+    file_sha256: 35ee15f4f94eed6434f251596a65ae8b3d1931908f278effa7ecb0f455671a12
     delegates_to: *a46afe71eec
     body_sha256: cda60fdb7ce8ab849e77c389a578e9f713afa61f75c3fda292f7f0ea104064e9
   - path: &ab5d8ee4b60 tests/drilling_riser/global_model/test_open_water.py
@@ -4786,7 +4786,7 @@ families:
     signals: *ab91de4efe6
     relation: test_helper
     module: tests
-    file_sha256: 2d8f332caada6cadd2d4f2b092f65895b6ac90ad21237db5b88140b0e59c815c
+    file_sha256: 6c7714636f8bfbabe1154aee15b3faa3bc8475c6119456bce16a942896dd4d04
     delegates_to: *a46afe71eec
     body_sha256: 59e3b62ecdb0c1ff7735f337a68ed0023a6adac0d71fe551e21eecb26ad5679b
   - path: &a2964d7582a tests/drilling_riser/global_model/test_tensioner_representation.py
@@ -6227,53 +6227,53 @@ families:
     signals: *a2663f1a1f2
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
-    body_sha256: 003816cc4cc61a5aaf92379a43c98e07d75f30eb0cdaff6946a0e4b2dfdd0417
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
+    body_sha256: 90fb1ec2c3cb1aefb9c783d8a15c6ea0d5a664da60b2b93775597e17b9500f38
   - path: *ad0d21b8cd5
     symbol: _probe
-    line: 317
+    line: 323
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     body_sha256: 9248ea85900096dfda3b9db09d0c08d348c1b57b2e52e581bf6868513caa9327
   - path: *ad0d21b8cd5
     symbol: _capped_probe
-    line: 332
+    line: 338
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: caller
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to:
     - &a19a108bae2 {path: *ad0d21b8cd5, symbol: _probe}
     body_sha256: a3b85afdfdca7f034ebf812087b5f78ca21e5925e35be6f974ee7c3586bdd2c0
   - path: *ad0d21b8cd5
     symbol: _statics_path
-    line: 405
+    line: 411
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
     delegates_to:
     - {path: *ad0d21b8cd5, symbol: _capped_probe}
     - *a19a108bae2
-    body_sha256: a7f32049e9064dc034ebbc6057644da6603528a0e4e335a699da1337e4835b78
+    body_sha256: f5a202692f38e0133a5c6910ef28c52a250f84fc3e6d076643042e5134e68c45
   - path: *ad0d21b8cd5
     symbol: physical_state_checks
-    line: 775
+    line: 782
     kind: writer
     what: *ae08252f3a6
     signals: *a509c5dfbb2
     relation: independent
     module: *ac3d97b34a6
-    file_sha256: 6f7bca9fb7f2d8004657e7aed17c30e75eb1214f3a288386049766aa4f6608e5
-    body_sha256: b351998abc931e28780fe3e63e7bc9fe33ba61542d1ba842b99f5b2001080ce0
+    file_sha256: 776ad2d686fabbdd72ca14a3596871a1ddf5c726dcd8015896e17c4d2555799b
+    body_sha256: b4e9ff4b70a4b4e4c3ab57ec45efc6cd6296635021714316ad29e41e14dc025a
   - path: *a3b59c6c98d
     symbol: _line_type
     line: 114
@@ -8946,7 +8946,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: b95ca20ae227a6922aace1f4928b771254aa93ffefbe4947f240789d1ae42386
+    file_sha256: 35ee15f4f94eed6434f251596a65ae8b3d1931908f278effa7ecb0f455671a12
     body_sha256: 87d933c5666c7a6df28672cee8bc7b923b1ca5ea8b730c21333c92c35b6f78ab
   - path: &a11690d48c3 tests/drilling_riser/global_model/test_event_models.py
     symbol: _case
@@ -8998,7 +8998,7 @@ families:
     signals: *aeef24b049b
     relation: test_helper
     module: tests
-    file_sha256: 2d8f332caada6cadd2d4f2b092f65895b6ac90ad21237db5b88140b0e59c815c
+    file_sha256: 6c7714636f8bfbabe1154aee15b3faa3bc8475c6119456bce16a942896dd4d04
     body_sha256: 87d933c5666c7a6df28672cee8bc7b923b1ca5ea8b730c21333c92c35b6f78ab
   - path: *a2964d7582a
     symbol: _line
@@ -16835,14 +16835,14 @@ families:
     body_sha256: 4afab287c45d973ffccc0b10737de1f511789e2e458c806d112899df6f036ed1
   - path: src/digitalmodel/subsea/viv_analysis/screening.py
     symbol: VIVScreening.screen_with_current_profile
-    line: 349
+    line: 350
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: 6b308d67b07ce4a0cab2075a8fec91a6adf0fd8e4aa31fd704af02db43cb2a3a
-    body_sha256: 0af457a5a238e5043ed274dafe990ef5c83f14fd43e7c8dc8eb3de1f2a4d5c13
+    file_sha256: 21465ad3cb34ef4d1204a77c3b1c39eff1209f0e44c12ba370ca8bbdc3902d4e
+    body_sha256: 0c7bee438de12df98274738727f6ff653e8c6b204a6993f5dc370f0f5db61bfa
   - path: src/digitalmodel/subsea/viv_analysis/viv_analysis_legacy.py
     symbol: viv_analysis
     line: 52
@@ -16855,14 +16855,14 @@ families:
     body_sha256: eb7f73a76dd55fc0f68da9b4121f3cdc9333384bdcc832878d8ca3df1389aba5
   - path: src/digitalmodel/subsea/viv_analysis/vortex_shedding.py
     symbol: VortexSheddingAnalyzer.analyze_with_profile
-    line: 198
+    line: 203
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: be2ca0efc69b5ba21ced9a2b412ff338812a4c00bde8eb5fd03f462e25f442ab
-    body_sha256: f4cccba2e20d9a0231d2444646928389118391db8621a680853554773d20852d
+    file_sha256: 5083f82338525fef965b55475577ab6eba7956f1974f94e7b4033a632977363d
+    body_sha256: 5903edc3fcae8b100fd26f8a4d3bb1e6bee6e7dc60fafe879b731b157bc46446
   - path: *a5f1d67e717
     symbol: create_mooring_design_template
     line: 306
@@ -20264,46 +20264,46 @@ families:
     body_sha256: 3da74b34170e30cea3b3fb8424607086b859a8c3f56e0938f86c40e320669273
   - path: &af59a8b5eff src/digitalmodel/subsea/viv_analysis/fatigue.py
     symbol: &a127faceef1 VIVFatigueCalculator.calculate_damage
-    line: 135
+    line: 136
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
-    body_sha256: d46ac9c376b05eeb6df184fe355125bdf3b0d322ea2c5c313a3fe20610aef941
+    file_sha256: 5591e42ad113c84aef062c8af44bdb5f0ae9f6089698cbbf44eeea81161f8126
+    body_sha256: 0136874cf0abf1517640cc12b40ffc9ca45eb566a08b4af7897beb0ab6a10276
   - path: *af59a8b5eff
     symbol: &a5220f2b42d VIVFatigueCalculator.calculate_fatigue_life
-    line: 171
+    line: 172
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
+    file_sha256: 5591e42ad113c84aef062c8af44bdb5f0ae9f6089698cbbf44eeea81161f8126
     body_sha256: ee00a78269806e70c8863699e059a0d4d6c6b4a5a73da2d7852c1ccba1963c1e
   - path: *af59a8b5eff
     symbol: VIVFatigueCalculator.analyze_viv_fatigue
-    line: 205
+    line: 206
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: subsea/viv_analysis
-    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
+    file_sha256: 5591e42ad113c84aef062c8af44bdb5f0ae9f6089698cbbf44eeea81161f8126
     delegates_to:
     - &a4dce6274a4 {path: *af59a8b5eff, symbol: *a127faceef1}
     - {path: *af59a8b5eff, symbol: *a5220f2b42d}
     body_sha256: 70df8ace504c49837471026d719e5e2c7a8c552942e3cbdcfbde06e0dce83c17
   - path: *af59a8b5eff
     symbol: VIVFatigueCalculator.cumulative_damage
-    line: 273
+    line: 274
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: subsea/viv_analysis
-    file_sha256: ca0879ac434ffd441f1d3e1b4778a1494d21f2650910fcf35733e47598c69222
+    file_sha256: 5591e42ad113c84aef062c8af44bdb5f0ae9f6089698cbbf44eeea81161f8126
     delegates_to:
     - *a4dce6274a4
     body_sha256: 61ff25cc92403ed728ec68bd7cd7cc017a5fb4e93465a4e97c05d7d9be704877
@@ -28478,8 +28478,8 @@ seed_verification:
   family: *ad7fa84c98c
   symbol: *a92da7c2b44
   status: confirmed
-  evidence: 'src/digitalmodel/subsea/viv_analysis/frequency_calculator.py:L274-L322'
-  line: 274
+  evidence: 'src/digitalmodel/subsea/viv_analysis/frequency_calculator.py:L281-L329'
+  line: 281
 - {path: src/digitalmodel/workflows/, exists: 'yes', family: *ad7fa84c98c, symbol: null, status: confirmed, evidence: 'src/digitalmodel/workflows/workflow_automation/cli.py:L84-L84'}
 rejected_candidates:
 - path: docs/api/cfd/report_build/build_maccamy_fuchs.py
@@ -29759,7 +29759,7 @@ rejected_candidates:
   families: [*ad7fa84c98c]
 - path: *a9658be31f4
   symbol: RiserStackupModel.gross_submerged_weight_and_uplift
-  line: 138
+  line: 160
   reason: *a0957e52299
   families: [*a07dc977c19]
 - path: *ad0d21b8cd5
@@ -38331,7 +38331,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a9658be31f4
   symbol: tensioner_system_factor
-  line: 212
+  line: 236
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -50497,7 +50497,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/infrastructure/base_solvers/viv/viv_analysis_components.py
   symbol: VIVAnalysisComponents.plot_current_profiles
-  line: 253
+  line: 257
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51008,7 +51008,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ab1c1b255e9
   symbol: FrequencyCalculator
-  line: 42
+  line: 50
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51029,28 +51029,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/viv_analysis/riser.py
   symbol: _cycles
-  line: 309
+  line: 304
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/viv_analysis/riser.py
   symbol: sn_d_curve_cycles
-  line: 348
+  line: 343
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/viv_analysis/screening.py
   symbol: VIVScreening.critical_current_velocity
-  line: 435
+  line: 438
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/viv_analysis/viv_analysis_components.py
   symbol: VIVAnalysisComponents.plot_current_profiles
-  line: 343
+  line: 339
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51666,7 +51666,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/viv_analysis/riser.py
   symbol: viv_fatigue_damage
-  line: 377
+  line: 372
   families:
   - *a71442a175b
   disposition: needs_review
@@ -54312,7 +54312,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad0d21b8cd5
   symbol: robust_statics.solve
-  line: 609
+  line: 616
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -58918,14 +58918,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a9658be31f4
   symbol: RiserStackupModel.total_submerged_weight_kn
-  line: 121
+  line: 143
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad0d21b8cd5
   symbol: _ring_buoyancy_n
-  line: 764
+  line: 771
   families:
   - *a07dc977c19
   disposition: needs_review

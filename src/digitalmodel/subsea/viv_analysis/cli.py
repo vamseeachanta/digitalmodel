@@ -120,10 +120,12 @@ def screening_cmd(length, diameter, thickness, current, material, boundary, outp
 
         # Screen
         screening = VIVScreening()
-        result = screening.screen_member(member, current, mode=1)
+        results = screening.screen_multiple_modes(member, current, n_modes=6)
+        result = min(results, key=lambda item: item.safety_factor)
 
         # Output
         output_data = {
+            'mode': result.details['mode'],
             'natural_frequency_hz': round(float(result.natural_frequency), 4),
             'shedding_frequency_hz': round(float(result.shedding_frequency), 4),
             'reduced_velocity': round(float(result.reduced_velocity), 2),
@@ -136,6 +138,7 @@ def screening_cmd(length, diameter, thickness, current, material, boundary, outp
         }
 
         click.echo("\n=== VIV Screening Results ===\n")
+        click.echo(f"Governing mode (1-6): {result.details['mode']}")
         click.echo(f"Natural Frequency:    {result.natural_frequency:.4f} Hz")
         click.echo(f"Shedding Frequency:   {result.shedding_frequency:.4f} Hz")
         click.echo(f"Reduced Velocity:     {result.reduced_velocity:.2f}")

@@ -236,7 +236,7 @@ def wkb_local_wavenumber(
     if ei == 0.0:
         return w * math.sqrt(m / _positive("tension", t))
     if w == 0.0:
-        return 0.0
+        return math.sqrt(-t / ei) if t < 0 else 0.0
     disc = math.sqrt(t * t + 4.0 * ei * m * w * w)
     if t >= 0.0:
         return math.sqrt(2.0 * m * w * w / (t + disc))
@@ -286,6 +286,8 @@ def wkb_natural_circular_frequency(
         return wkb_phase_integral(w, segment_lengths, tensions, bending_stiffnesses, masses_per_length) - target
 
     lo, hi = 0.0, 1.0
+    if residual(lo) >= 0:
+        raise ValueError("No positive frequency at or beyond the WKB buckling limit")
     while residual(hi) < 0.0:
         lo, hi = hi, hi * 2.0
         if hi > 1e300:

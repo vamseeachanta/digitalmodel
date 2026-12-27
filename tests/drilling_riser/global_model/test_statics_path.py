@@ -531,3 +531,48 @@ def test_reject_invalid_continuation_inputs_before_solving(base_spec, monkeypatc
     with pytest.raises((ValueError, TypeError), match=next(iter(params))):
         cp.robust_statics(m, _spec(base_spec, current=CURRENT), params)
     assert not m.calls
+
+
+def test_override_respects_rating(base_spec):
+    path = Path(base_spec)
+    doc = yaml.safe_load(path.read_text())
+    doc["model"]["tensioners"]["rated_tension_each_n"] = 510000
+    path.write_text(yaml.safe_dump(doc))
+    m = _FakeModel()
+    with pytest.raises(ValueError, match="rated"):
+        cp.RiserCampaignAdapter().prepare(m, _case(base_spec, tensioner_line_tension_n=519000))
+    assert m.winches[0].t[0] == 100
+
+
+def test_heading_relative_current(base_spec, monkeypatch):
+    import math
+
+    spec = _spec(base_spec, offset_pct_wd=5, current=CURRENT, current_direction_deg=90)
+    m = _walk_model(lambda m: False, heading=90)
+    monkeypatch.setattr(cp, "physical_state_checks", lambda model, s: {})
+    cp.robust_statics(m, spec, {"statics_paths": ["heading_walk"]})
+    for state in m.log:
+        azimuth = math.degrees(math.atan2(state["y"], state["x"]))
+        assert (state["dir"] - azimuth) % 360 == pytest.approx(90)
+    assert m.log[-1]["dir"] == pytest.approx(90)
+
+
+def test_recoil_static_row(base_spec, monkeypatch):
+    import math
+
+    spec = _spec(base_spec, recoil={"closure_s": 2.5})
+    m = _FakeModel(speed=0)
+    static_n = 3e6 * math.hypot(13.8, 1.95) / (6 * 13.8)
+    for winch in m.winches:
+        winch.t = [static_n / 1000, static_n / 1000, 382.196]
+    monkeypatch.setattr(cp, "_tensioner_vertical_n", lambda model: 3e6)
+    result = cp.calibrate_line_tension(m, spec, solve=m.CalculateStatics)
+    assert result["line_tension_n"] == pytest.approx(static_n)
+
+
+@pytest.mark.parametrize("step", [-.5, 0, float("inf")])
+def test_seeded_step_before_solve(base_spec, step):
+    m = _FakeModel()
+    with pytest.raises(ValueError, match="step_pct"):
+        cp.seeded_statics(m, _spec(base_spec, offset_pct_wd=5), step_pct=step)
+    assert not m.calls

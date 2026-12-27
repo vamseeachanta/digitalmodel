@@ -48,9 +48,9 @@ class VIVAnalysisComponents():
             model_length = self.cfg.model_state_information['from_dict']['model_length']
             model_start = self.cfg.model_state_information['from_dict']['model_start']
             if self.cfg['modal_sets'][fileIndex].__contains__('x_by_L_range'):
-                start_node = math.ceil(self.cfg['modal_sets'][fileIndex]['x_by_L_range'][0] * (NoOfNodes - 1))
-                end_node = math.floor(self.cfg['modal_sets'][fileIndex]['x_by_L_range'][1] * (NoOfNodes - 1))
-                df = df[(df['Node Number'] > start_node) & (df['Node Number'] < end_node)]
+                lower, upper = self.cfg["modal_sets"][fileIndex]["x_by_L_range"]
+                x_by_l = df["Node Number"] / (NoOfNodes - 1)
+                df = df[(x_by_l > lower) & (x_by_l < upper)].copy()
             df['x'] = df['Node Number'] * model_length / (NoOfNodes - 1) + model_start
 
             ModeCurvature = []
@@ -174,6 +174,7 @@ class VIVAnalysisComponents():
         self._plot_current_distribution(reference_depth, "exceedance")
 
     def _plot_current_distribution(self, reference_depth, distribution):
+        import math
         from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
 
         plots = self.cfg.current_data["plot"][distribution]
@@ -212,6 +213,9 @@ class VIVAnalysisComponents():
                     "for some current profiles"
                 )
                 continue
+            probabilities = reference_currents.probability
+            if not probabilities.between(0, 1).all() or math.fsum(probabilities) > 1:
+                raise ValueError("Current probabilities must lie in [0, 1] and total at most one")
             reference_currents.sort_values(
                 by="current_speed", ascending=non_exceedance, inplace=True
             )
@@ -308,37 +312,21 @@ class VIVAnalysisComponents():
 
     def plot_wave_exceedance(self):
         from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
-        viz = Visualization()
 
-        for plot_index in range(0, len(self.cfg.wave_data['plot']['exceedance'])):
-            plt_settings = self.cfg.wave_data['plot']['exceedance'][plot_index]
-            plt_settings['title'] = plt_settings['title']
-            plt_settings.update(
-                {'file_name': self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'] + '_' +
-                              plt_settings['file_suffix'] + '.png'})
-            for wave_data_index in range(0, len(self.cfg.wave_data['from_xlsx'])):
-                if not self.wave_data[wave_data_index].probability.isnull().values.any():
-
-                    df = self.wave_data[wave_data_index].copy()
-                    df.sort_values(by = ['Hs'], ascending=False, inplace=True)
-                    df['non_exceedance'] = 0
-                    df['non_exceedance'].iloc[0] = df['probability'].iloc[
-                        0]
-                    for row_index in range(1, len(df)):
-                        df['non_exceedance'].iloc[row_index] = \
-                            df['probability'].iloc[row_index] + \
-                            df['non_exceedance'].iloc[row_index - 1]
-
-                    df.to_csv(self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'] + '_' +
-                                  'non_exceedance' + '_' + str(wave_data_index) + '.csv')
-                    plt_settings['label'] = [self.cfg.wave_data['from_xlsx'][wave_data_index][
-                    'label']]
-                    viz.from_df_columns(df, plt_settings)
-                else:
-                    print("No Non exceedance plot due to missing probabilities for some currrent profiles")
-
+        base = self.cfg["Analysis"]["result_folder"] + self.cfg["Analysis"]["file_name"] + "_wave_"
+        for plot in self.cfg.wave_data["plot"]["exceedance"]:
+            viz = Visualization()
+            settings = dict(plot, y=["exceedance"], ylabel="Exceedance probability P(Hs >= h)",
+                            file_name=base + plot["file_suffix"] + ".png")
+            for index, dataset in enumerate(self.cfg.wave_data["from_xlsx"]):
+                df = self.wave_data[index]
+                if df.probability.isnull().any():
+                    continue
+                df = df.sort_values("Hs", ascending=False)
+                cumulative = df.groupby("Hs").probability.sum().sort_index(ascending=False).cumsum()
+                df["exceedance"] = df.Hs.map(cumulative)
+                df.to_csv(f"{base}exceedance_{index}.csv")
+                viz.from_df_columns(df, dict(settings, label=[dataset["label"]]))
             viz.add_title_and_axis_labels()
             viz.add_legend()
-            print("Saving {0} plot for wave data {1}...".format(plt_settings['file_suffix'], wave_data_index))
             viz.save_and_close()
-

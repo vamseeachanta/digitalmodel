@@ -19,6 +19,8 @@ import math
 from pathlib import Path
 import re
 import sys
+from shutil import copy2
+from tempfile import TemporaryDirectory
 from typing import Sequence
 
 
@@ -46,7 +48,7 @@ _MODE_LIST = re.compile(r"^\s*These\s+modes\s+are\s*:\s*$", _FLAGS)
 _REGION = re.compile(
     r"^\s*Mode\s+No\.\s+No\.\s+of\s+Nodes\s+Length\s+Ratio\s*$", _FLAGS
 )
-_MODE_LABEL = re.compile(r"^\s*mode\s+number\s*:\s*(\d+)\s*$", _FLAGS)
+_MODE_LABEL = re.compile(r"^[ \t]*mode\s+number\s*:(.*)$", _FLAGS)
 _NODES = re.compile(r"^\s*node\s+number\s+Cl\s+Fn/Fvo\s*$", _FLAGS)
 _FLOAT = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[EeDd][+-]?\d+)?"
 _INT_ROW = re.compile(r"\s*(\d+)\s*")
@@ -96,6 +98,9 @@ def parse_modes(text: str, *, filename: str = "") -> ModeResult:
     if count == 0:
         return ModeResult(filename, (), None, ())
     tail = text[marker.end() :]
+    next_case = _COUNT.search(tail)
+    if next_case:
+        tail = tail[:next_case.start()]
     mode_tail = _after(tail, _MODE_LIST, "mode list")
     modes = tuple(int(row[0]) for row in _rows(mode_tail, count, _INT_ROW, "mode"))
     if min(modes) <= 0 or len(set(modes)) != count:
@@ -110,6 +115,8 @@ def parse_modes(text: str, *, filename: str = "") -> ModeResult:
     node_tail = _after(region_tail, _NODES, "power-in node")
     header = _NODES.search(region_tail)
     labels = list(_MODE_LABEL.finditer(region_tail[: header.start()]))
+    if any(not label.group(1).strip().isdecimal() for label in labels):
+        raise ModeParseError("Malformed node table mode identifier")
     if labels and int(labels[-1].group(1)) != mode:
         raise ModeParseError("Node table mode differs from first region mode")
     rows = _rows(node_tail, node_count, _NODE_ROW, "power-in node")
@@ -190,22 +197,40 @@ def _write_exports(results: tuple[ModeResult, ...], output: Path, fmt: str) -> N
     else:
         serialized = []
     output.mkdir(parents=True, exist_ok=True)
-    for index, name in enumerate(("ExcitedModes", "PowerInRegion")):
-        with (output / f"{name}.{fmt}").open(
-            "w", encoding="utf-8", newline=""
-        ) as stream:
-            if fmt != "csv":
-                stream.write(serialized[index])
-            elif index == 0:
-                writer = csv.writer(stream)
-                writer.writerow(("file", "excited_modes"))
-                writer.writerows(
-                    (r.filename, " ".join(map(str, r.excited_modes))) for r in results
-                )
+    first, second = (output / f"{name}.{fmt}" for name in ("ExcitedModes", "PowerInRegion"))
+    for target in (first, second):
+        if target.exists() and (not target.is_file() or not target.stat().st_mode & 0o222):
+            raise PermissionError(f"Cannot replace {target.name}")
+    with TemporaryDirectory(dir=output) as staging:
+        staged = [Path(staging) / target.name for target in (first, second)]
+        for index, path in enumerate(staged):
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                if fmt != "csv":
+                    stream.write(serialized[index])
+                elif index == 0:
+                    writer = csv.writer(stream)
+                    writer.writerow(("file", "excited_modes"))
+                    writer.writerows(
+                        (r.filename, " ".join(map(str, r.excited_modes))) for r in results
+                    )
+                else:
+                    writer = csv.writer(stream)
+                    writer.writerow(files)
+                    writer.writerows(node_list(results))
+
+        # Each replacement is atomic. Only the first needs rollback if the second fails.
+        backup = Path(staging) / "previous"
+        if first.exists():
+            copy2(first, backup)
+        staged[0].replace(first)
+        try:
+            staged[1].replace(second)
+        except OSError:
+            if backup.exists():
+                backup.replace(first)
             else:
-                writer = csv.writer(stream)
-                writer.writerow(files)
-                writer.writerows(node_list(results))
+                first.unlink()
+            raise
 
 
 def main(argv: Sequence[str] | None = None) -> int:

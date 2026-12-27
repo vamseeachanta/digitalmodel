@@ -264,3 +264,48 @@ def test_modal_peak_curvature_sign_invariance(component_class, tmp_path):
     assert component.ModalSolutiondfArray[0]["Mode Curvature"].tolist() == [
         value for values in curvatures for value in values
     ]
+
+
+def test_modal_fractional_range(component_class, tmp_path):
+    path = tmp_path / "modes.txt"
+    path.write_text("1 5\n1 6.283185307179586\n" + "".join(
+        f"1 {i} 0 0 {k} 0\n" for i, k in enumerate([0, -10, 2, 1, 0])))
+    component = component_class(Config(
+        modal_sets=[{"io": str(path), "label": "synthetic", "x_by_L_range": [.1, .9]}],
+        model_state_information={"from_dict": {"model_length": 10., "model_start": 0.}},
+    ))
+    component.modal_analysis()
+    row = component.ModesSummarydfArray[0].iloc[0]
+    assert row["Mode Curvature"] == 10 and row["Mode Curvature Node Number"] == 1
+
+
+@pytest.mark.parametrize("values", [[.8, .6], [1.1, -.1], [.5, float("inf")]])
+def test_current_probability_mass(current_case, values):
+    current_case.component.current_data[0].loc[[19, 3], "probability"] = values
+    with pytest.raises(ValueError, match="probabilit"):
+        current_case.component.plot_current_exceedance()
+    assert not list(current_case.output.glob("*.csv"))
+
+
+@pytest.fixture
+def wave_case(current_case):
+    component = current_case.component
+    component.cfg["wave_data"] = deepcopy(component.cfg.current_data)
+    component.wave_data = [pd.DataFrame({"Hs": [1, 2, 2], "probability": [.6, .1, .3]})]
+    return current_case
+
+
+def test_wave_preserves_current(wave_case):
+    wave_case.component.plot_current_non_exceedance()
+    path = wave_case.output / "current_non_exceedance_0.csv"
+    before = path.read_bytes()
+    wave_case.component.plot_wave_exceedance()
+    assert path.read_bytes() == before
+    assert (wave_case.output / "current_wave_exceedance_0.csv").exists()
+
+
+def test_wave_tied_heights(wave_case):
+    wave_case.component.plot_wave_exceedance()
+    frame, settings = wave_case.plotted[0]
+    assert settings["y"] == ["exceedance"]
+    assert frame["exceedance"].tolist() == pytest.approx([.4, .4, 1])

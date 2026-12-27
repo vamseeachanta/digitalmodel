@@ -81,6 +81,9 @@ def _fake(base_spec, *, yaw=0.0, tv_factor=1.0, balance_n=0.0):
 @pytest.mark.parametrize(("kw", "trips"), [
     ({}, None),
     ({"yaw": 180.0}, "yaw"),
+    ({"yaw": math.nan}, "yaw"),
+    ({"tv_factor": math.nan}, "tensioner vertical"),
+    ({"balance_n": math.nan}, "balance"),
     ({"yaw": -359.6}, None),
     ({"tv_factor": 5682.0 / 6026.0}, "tensioner vertical"),
     ({"balance_n": 345e3}, "balance"),
@@ -295,3 +298,33 @@ def test_disconnect_tension_factor_default_when_absent(monkeypatch):
     f = 1.02 * (4.0e6 - 1.0e6 + 1.0e6) / (4.0e6 + 1.0e6)
     assert m.winches[0].stages[-1] == pytest.approx(2.0e6 * f)
     assert m.winches[1].stages[-1] == pytest.approx(3.0e6 * f)
+
+
+def test_nan_hang_off_yaw(base_spec):
+    model, _, _ = _fake(base_spec, yaw=math.nan)
+    spec = cp.case_spec(_case(base_spec, hang_off={"mode": "hard"}))
+    with pytest.raises(pr.CaseFailed, match="yaw"):
+        cp.physical_state_checks(model, spec)
+
+
+def test_coupling_keeps_edp_top(tmp_path):
+    from .test_open_water import _ow_case
+
+    spec = cp.case_spec(_ow_case(tmp_path, coupling_segment_m=.1))
+    assert spec.stress_joint_base_arc_m == pytest.approx(6 + 280 + 4 * 1.5)
+    assert spec.riser[-1].name == "EDP"
+
+
+def test_running_before_refinement(base_spec):
+    running = {"deployed_pct_wd": 25, "payload": "LMRP only"}
+    spec = cp.case_spec(_case(base_spec, running=running, coupling_segment_m=.1))
+    assert sum(s.length_m for s in spec.riser) == pytest.approx(18 + .25 * (80 + 150 + 50) + 1.5)
+    assert any(cp.SPLIT_MARK in s.name for s in spec.riser)
+
+
+def test_open_water_invalid_step(tmp_path):
+    from .test_open_water import _ow_case
+
+    spec = cp.case_spec(_ow_case(tmp_path))
+    with pytest.raises(ValueError, match="statics_step_pct"):
+        cp.open_water_statics(None, spec, {"statics": "seeded", "statics_step_pct": -.5})

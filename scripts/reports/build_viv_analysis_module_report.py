@@ -44,7 +44,7 @@ INVENTORY = {
     "analyze_member": ("TubularMember; V [m/s]; optional St; optional depth [m]; surface key.",
                        "VortexSheddingResult: D, V, St, f_s, Re, depth."),
     "analyze_with_profile": ("TubularMember; CurrentProfile; n_points; optional St; surface key.",
-                             "One result per point at 0 to member length [m] along the member."),
+                             "Uniform grid from 0 to member length [m], including additional custom profile knots in that interval."),
     "dominant_shedding_frequency": ("List of results.", "Maximum f_s [Hz] (finding F5)."),
     "rms_shedding_frequency": ("List of results.", "√(mean f_s²) [Hz]."),
 }

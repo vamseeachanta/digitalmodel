@@ -13,6 +13,7 @@ import logging
 from .models import (
     TubularMember,
     CurrentProfile,
+    CurrentProfileType,
     FluidProperties,
     VortexSheddingResult,
     STROUHAL_NUMBERS
@@ -90,6 +91,10 @@ class VortexSheddingAnalyzer:
         """
         require_positive("Diameter", diameter)
         require_nonnegative("Velocity", velocity)
+        for name, value in (("diameter", diameter), ("velocity", velocity),
+                            ("kinematic_viscosity", self.fluid.kinematic_viscosity)):
+            if isinstance(value, (bool, np.bool_)):
+                raise ValueError(f"{name} must be a real number, not a boolean")
         require_positive("Kinematic viscosity", self.fluid.kinematic_viscosity)
         Re = velocity * diameter / self.fluid.kinematic_viscosity
         return Re
@@ -209,7 +214,7 @@ class VortexSheddingAnalyzer:
         Args:
             member: Tubular member
             current_profile: Current velocity profile
-            n_points: Number of points along length
+            n_points: Uniform grid size. In-range custom knots are included too.
             strouhal_number: Strouhal number (if None, use Re-dependent)
             surface_condition: Surface condition key for the automatic
                 Strouhal selection, passed to ``analyze_member`` (#7850 F1)
@@ -222,10 +227,19 @@ class VortexSheddingAnalyzer:
         results = []
 
         # Depths along member (assuming vertical or near-vertical)
-        depths = np.linspace(0, member.length, n_points)
+        require_positive("Length", member.length)
+        if (isinstance(n_points, (bool, np.timedelta64))
+                or not isinstance(n_points, numbers.Integral) or n_points < 2):
+            raise ValueError("n_points must be an integer of at least two")
+        depths = np.linspace(0, member.length, int(n_points))
+        if current_profile.profile_type == CurrentProfileType.CUSTOM:
+            knots, speeds = current_profile.custom_points()
+            depths = np.union1d(depths, knots[(knots >= 0) & (knots <= member.length)])
+            velocities = np.interp(depths, knots, speeds)
+        else:
+            velocities = map(current_profile.velocity_at_depth, depths)
 
-        for depth in depths:
-            velocity = current_profile.velocity_at_depth(depth)
+        for depth, velocity in zip(depths, velocities):
             result = self.analyze_member(
                 member,
                 velocity,
@@ -252,12 +266,16 @@ class VortexSheddingAnalyzer:
         Returns:
             Dominant shedding frequency (Hz)
         """
-        if not shedding_results:
-            raise ValueError("No shedding results provided")
+        return max(self._frequencies(shedding_results))
 
-        # Return maximum frequency (corresponds to maximum current)
-        max_freq = max(r.shedding_frequency for r in shedding_results)
-        return max_freq
+    @staticmethod
+    def _frequencies(results):
+        if not results:
+            raise ValueError("No shedding results provided")
+        frequencies = [r.shedding_frequency for r in results]
+        for value in frequencies:
+            require_nonnegative("Shedding frequency", value)
+        return np.asarray(frequencies, dtype=float)
 
     def rms_shedding_frequency(
         self,
@@ -272,9 +290,4 @@ class VortexSheddingAnalyzer:
         Returns:
             RMS frequency (Hz)
         """
-        if not shedding_results:
-            raise ValueError("No shedding results provided")
-
-        frequencies = [r.shedding_frequency for r in shedding_results]
-        f_rms = np.sqrt(np.mean(np.array(frequencies)**2))
-        return f_rms
+        return np.sqrt(np.mean(self._frequencies(shedding_results)**2))

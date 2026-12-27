@@ -166,13 +166,13 @@ def test_check_rig_capability_pass_and_exceeds():
     dat = RiserDatabase.load().rig("semisub-6x833k-dat")
     assert dat.tensioner_capacity_basis == "per_unit"
     # 6 x 833.3 kips per unit, one failed: 5 x 833.3 kips surviving -> PASS
-    ok = check_rig_capability(10_000.0, dat, n_fail=1)
+    ok = check_rig_capability(10_000.0, dat, n_fail=1, failure_adjusted=False)
     assert isinstance(ok, RigCapabilityCheck)
     assert ok.verdict == "PASS"
     assert ok.capacity_kn == pytest.approx(5 * 833.3 * KIPS_TO_KN)
     assert ok.utilization is not None and 0 < ok.utilization < 1
     # absurd demand -> EXCEEDS
-    assert check_rig_capability(1e9, dat, n_fail=1).verdict == "EXCEEDS"
+    assert check_rig_capability(1e9, dat, n_fail=1, failure_adjusted=False).verdict == "EXCEEDS"
 
 
 def test_6g_drillship_is_rated_as_a_3600_kip_system():
@@ -183,11 +183,11 @@ def test_6g_drillship_is_rated_as_a_3600_kip_system():
     dat, _ = _rig_rows()
     assert dat.tensioner_capacity_basis == "system"
     assert "assumed" in dat.note and "system rating" in dat.note
-    ok = check_rig_capability(10_000.0, dat, n_fail=1)
+    ok = check_rig_capability(10_000.0, dat, n_fail=1, failure_adjusted=False)
     assert ok.capacity_kn == pytest.approx(15_012.748, rel=1e-6)
     assert ok.utilization == pytest.approx(0.666101, rel=1e-5)
     assert ok.verdict == "PASS"
-    over = check_rig_capability(16_000.0, dat, n_fail=1)
+    over = check_rig_capability(16_000.0, dat, n_fail=1, failure_adjusted=False)
     assert over.utilization == pytest.approx(1.065762, rel=1e-5)
     assert over.verdict == "EXCEEDS"
 
@@ -218,8 +218,8 @@ def _synthetic_rig(basis):
 def test_capacity_basis_selects_the_arithmetic():
     # Hand check: per unit, 7 surviving x 1,000 kips = 7,000 kips;
     # system, 1,000 kips x 7/8 = 875 kips.
-    per_unit = check_rig_capability(1.0, _synthetic_rig("per_unit"), n_fail=1)
-    system = check_rig_capability(1.0, _synthetic_rig("system"), n_fail=1)
+    per_unit = check_rig_capability(1.0, _synthetic_rig("per_unit"), n_fail=1, failure_adjusted=False)
+    system = check_rig_capability(1.0, _synthetic_rig("system"), n_fail=1, failure_adjusted=False)
     assert per_unit.capacity_kn == pytest.approx(7000.0 * KIPS_TO_KN)
     assert system.capacity_kn == pytest.approx(875.0 * KIPS_TO_KN)
     assert per_unit.capacity_kn / system.capacity_kn == pytest.approx(8.0)
@@ -243,3 +243,30 @@ def test_unit_count_selection_rule():
     dat, wireline = _rig_rows()
     assert assembly._unit_count(dat) == 16  # direct-acting -> n_tensioners
     assert assembly._unit_count(wireline) == 16  # wireline -> n_tension_wires
+
+
+def test_positive_net_buoyed_joint():
+    joint = {"submerged_weight_kn": 20, "buoyancy_coverage_pct": 75}
+    with pytest.raises(ValueError, match="uplift"):
+        RiserStackupModel.from_records([joint]).gross_submerged_weight_and_uplift()
+    joint["buoyancy_uplift_kn"] = 80
+    assert RiserStackupModel.from_records([joint]).gross_submerged_weight_and_uplift() == (100, 80)
+
+
+@pytest.mark.parametrize("method,key,value", [
+    ("total_submerged_weight_kn", "submerged_weight_kn", True),
+    ("gross_submerged_weight_and_uplift", "submerged_weight_kn", math.nan),
+    ("gross_submerged_weight_and_uplift", "buoyancy_uplift_kn", -10),
+    ("total_dry_weight_kn", "weight_air_kn", -10),
+    ("total_length_m", "length_m", math.nan),
+])
+def test_invalid_component_quantity(method, key, value):
+    model = RiserStackupModel.from_records([{"submerged_weight_kn": 100, key: value}])
+    with pytest.raises((ValueError, TypeError), match=key):
+        getattr(model, method)()
+
+
+def test_invalid_length_override():
+    model = RiserStackupModel.from_records([{"component_id": "joint", "count": 10}])
+    with pytest.raises(ValueError, match="length"):
+        model.total_length_m({"joint": -10})

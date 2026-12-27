@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.units import MPA_PER_PSI
 
 _KIPS_TO_KN = 4.44822
@@ -195,5 +196,5 @@ def compute_riser_string_weight_kn(components: Iterable[Mapping[str, Any]]) -> f
             raise ValueError(
                 f"Component {component.get('component_id', '?')} lacks submerged_weight_kn"
             )
-        total += float(component["submerged_weight_kn"])
+        total += _v.finite("submerged_weight_kn", component["submerged_weight_kn"])
     return total

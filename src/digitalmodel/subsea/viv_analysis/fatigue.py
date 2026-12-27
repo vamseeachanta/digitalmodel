@@ -19,7 +19,7 @@ from .models import (
 
 from digitalmodel.citations import validate_citation
 from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
-from .frequency_calculator import beam_modal_length
+from .frequency_calculator import beam_modal_length, validate_section
 from .sn_parameters import SN_CITATION, SN_CURVES
 from .validation import require_nonnegative, require_positive
 
@@ -103,6 +103,7 @@ class VIVFatigueCalculator:
             )
         if member is None:
             raise TypeError("member is required")
+        validate_section(member)
         boundary = canonical_boundary_condition(member.boundary_condition)
         if boundary not in (BoundaryCondition.PINNED_PINNED, BoundaryCondition.TENSION_CONTROLLED):
             raise ValueError(
@@ -166,7 +167,7 @@ class VIVFatigueCalculator:
             raise ValueError("duration must be finite and nonnegative")
         allowable_cycles = self.calculate_allowable_cycles(stress_range, sn_curve)
         # C203 (2011) Eq. (2.2.1): Palmgren-Miner D = n/N.
-        return frequency * duration / allowable_cycles
+        return float(frequency) * float(duration) / allowable_cycles
 
     def calculate_fatigue_life(
         self,
