@@ -7,7 +7,7 @@
   "artifacts": {
     "README.md": "864d6630d9417a5f9e5eaa6cef8ccca6af97e0a39656d6a1bd2c29fbcac517f0",
     "changes.json": "ccc6d36b72e6ad094af1de4adebe5d4d83864ccbee5ca60df14b0b4e2a453a9f",
-    "index.html": "25b411108cfd6eb7e27ef118dcb74e61d49cce6e4a5cb8a0536b8c954aa032b9",
+    "index.html": "12ffdf047e61661c4375e86a17dd25bcc43a305b1dca76dcbeb7c69f8a7d404c",
     "results.json": "dc21a9a530d4e6d8b932da0ccd1daee7de49be9e00ab7533e89154ef36ee35af"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -29,6 +29,6 @@
     "tests/field_development/test_lng_terminal_cost_interval_8241.py": "0280b271eba9251dea69f483134d4318f2b2392d7ac2716f1b79321118c30d03",
     "tests/field_development/test_pipeline_cost_model.py": "35bc47e5d4681b6b181549eed5d24d76751bc4d4a23fa28220a2bbdc3f41e829",
     "tests/field_development/test_ppa_vs_grid_screen_8068.py": "bb61b7ec82f4a9f8f80b107fc705740235700e651b5da966e6cabda8f0c8d4ea",
-    "tests/reporting/test_economics_module_report.py": "aacd5779ba181dafefb32a641be03f6b8fc107c8084a8d037ef04396ad9f2468"
+    "tests/reporting/test_economics_module_report.py": "1255e2ff47184dead718847bd434acd46b35a45d7c889f2ed20784ae2e33c79f"
   }
 }
