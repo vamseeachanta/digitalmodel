@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from digitalmodel.data_systems import wave_scatter
-from digitalmodel.parametrics.case_spec import CaseSpecError
+from digitalmodel.parametrics import hs_tp_fit
+from digitalmodel.parametrics.case_spec import CaseSpecError, hs_tp_conditional_quantile
 from digitalmodel.parametrics.hs_tp_fit import HELD_SERIES, fit_wave_scatter_row
 
 HS, TP = "environment.wave.hs_m", "environment.wave.tp_s"
@@ -57,7 +58,7 @@ def test_winter_record_median_is_twice_the_summer_median(winter_44008):
     ("ndbc-42002-2019-2023", WINTER), ("ndbc-42002-2019-2023", SUMMER),
     ("ndbc-44008-2015-2018", WINTER), ("ndbc-44008-2015-2018", SUMMER),
 ])
-def test_seasonal_hs_quantiles_match_their_season_from_median_to_99(row, months):
+def test_seasonal_hs_quantiles_at_50_90_and_99_percent(row, months):
     q = _q(_fit(row, months))
     hs = _season_hs(row, months)
     for u in (0.5, 0.9, 0.99):
@@ -81,3 +82,24 @@ def test_summer_99_9_percent_misfit_is_reported():
 def test_bad_months_are_refused(months):
     with pytest.raises(CaseSpecError, match="months"):
         _fit("ndbc-44008-2019-2023", months)
+
+
+def test_summer_accuracy_claim_excludes_the_97th_percentile():
+    row = "ndbc-42002-2019-2023"
+    model = _fit(row, SUMMER)["model"]
+    observed = np.quantile(_season_hs(row, SUMMER), 0.97)
+    fitted = hs_tp_conditional_quantile(model, 0.97, 0.5)[0]
+    assert observed == pytest.approx(1.82)
+    assert fitted / observed - 1 == pytest.approx(0.0612, abs=0.0001)
+    assert "season's Hs quantiles at 50 %, 90 % and 99 %" in hs_tp_fit.__doc__
+
+
+@pytest.mark.parametrize("field,bad", [("hs_m", np.nan), ("hs_m", 0), ("tp_s", np.inf), ("tp_s", -1)])
+def test_winter_fit_validates_complete_summer_pairs(monkeypatch, field, bad):
+    rows = wave_scatter.read_hourly(wave_scatter.NDBC_44008_2019_2023)
+    july = [r for r in rows if r["time_utc"].month == 7 and None not in r.values()]
+    for r in july[:500]:
+        r[field] = bad
+    monkeypatch.setattr(wave_scatter, "read_hourly", lambda path: rows)
+    with pytest.raises(CaseSpecError, match="hs and tp must be"):
+        _fit("ndbc-44008-2019-2023", WINTER)

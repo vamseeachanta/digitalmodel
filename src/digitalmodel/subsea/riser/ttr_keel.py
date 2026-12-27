@@ -155,7 +155,7 @@ def screen_ttr_keel_guide(
     else:
         tension_factor = validate.positive("tension_factor", tension_factor)
     pairs = validate.finite_values("inner_strings", inner_strings)
-    if pairs.size and (pairs.ndim != 2 or pairs.shape[1] != 2):
+    if pairs.shape != (0,) and (pairs.ndim != 2 or pairs.shape[1] != 2):
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
     if (pairs <= 0).any():
         raise ValueError("inner_strings OD and wall must be finite and positive")

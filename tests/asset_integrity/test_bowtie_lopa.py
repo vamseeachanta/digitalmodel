@@ -539,3 +539,13 @@ def test_bpcs_rrf_clause_uses_2016_numbering():
     assert cap.citation.clause.split()[0] == "9.3"
     if "9.4.2" in cap.citation.clause:
         assert "edition 1" in cap.citation.clause
+
+
+@pytest.mark.parametrize("target", [1e-5, 1e-6, 1e-7])
+def test_displayed_pfd_limit_passes_the_numeric_check(target):
+    req = required_sif(target, 1.5e-5)
+    limit = float(req.message.split("<= ")[1])
+    assert req.check(limit).meets
+    assert limit == req.required_pfd
+    if target == 1e-6:
+        assert not req.check(0.0667).meets
