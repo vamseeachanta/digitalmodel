@@ -105,10 +105,20 @@ CHANGES = [{
         "a bin holding samples, which reads like an empty bin (F20). It is now refused "
         "by name."
     ),
+}, {
+    "revision": "I", "date": "2026-12-27",
+    "change": (
+        "Review recalibrate, the per-DOF affine output correction gain x + bias, and work "
+        "it by hand: with the forecast sin(2 pi t / 10) sampled at 0.5 s over 20 s and a "
+        "measured heave of 2 x + 0.5, least squares gives gain 2 and bias 0.5; a constant "
+        "forecast falls back to gain 1 and a bias equal to the mean difference. One fix: "
+        "a DOF whose overlaps hold no finite measured and forecast pair gave NaN gain, "
+        "bias and RMSE with only a NumPy warning (F21). It is now refused by name."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "measured_source.py", "reference_compare.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "measured_source.py", "reference_compare.py", "recalibrate.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
@@ -118,6 +128,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/motion_forecast/test_rao_mirror_7107.py",
     "tests/motion_forecast/test_measured_inputs_7107.py",
     "tests/motion_forecast/test_reference_compare_inputs_7107.py",
+    "tests/motion_forecast/test_recalibrate_inputs_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
@@ -243,6 +254,45 @@ def calculate():
         "rao_mirror": calculate_rao_mirror(),
         "measured": calculate_measured(),
         "reference_compare": calculate_reference_compare(),
+        "recalibrate": calculate_recalibrate(),
+    }
+
+
+def calculate_recalibrate():
+    """recalibrate: affine gain and bias by hand and refusal F21 [I]."""
+    import math
+
+    import numpy as np
+
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+    from digitalmodel.motion_forecast.recalibrate import fit_correction
+    from digitalmodel.motion_forecast.skill import SkillRecord
+
+    t = np.arange(0.0, 20.0, 0.5)
+    x = np.sin(2 * math.pi * t / 10.0)
+
+    def record(heave, forecast=x):
+        fc = MotionForecast(t=t, dof={d: np.array(forecast, dtype=float) for d in DOF_NAMES},
+                            origin_time=0.0, horizon=20.0)
+        dof = {d: np.array(forecast, dtype=float) for d in DOF_NAMES}
+        dof["heave"] = np.asarray(heave, dtype=float)
+        return SkillRecord(forecast=fc, measured=MeasuredMotion(t=t, dof=dof))
+
+    affine = fit_correction([record(2 * x + 0.5)])
+    flat = np.full_like(t, 0.25)
+    constant = fit_correction([record(flat + 1.0, forecast=flat)])
+    try:
+        fit_correction([record(np.full_like(t, np.nan))])
+        refusal = "accepted"
+    except ValueError as exc:
+        refusal = str(exc)
+    return {
+        "period_s": 10.0, "dt_s": 0.5, "samples": int(t.size),
+        "affine_heave": {"gain": affine.gain["heave"], "bias": affine.bias["heave"]},
+        "affine_surge": {"gain": affine.gain["surge"], "bias": affine.bias["surge"]},
+        "constant_forecast_heave": {"gain": constant.gain["heave"], "bias": constant.bias["heave"]},
+        "no_finite_overlap_refusal": refusal,
     }
 
 
@@ -507,6 +557,7 @@ def render(data):
     rm = data["rao_mirror"]
     me = data["measured"]
     rc = data["reference_compare"]
+    rk = data["recalibrate"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -529,7 +580,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6) and from revision H <code>reference_compare</code> (section 5.7): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6), from revision H <code>reference_compare</code> (section 5.7) and from revision I <code>recalibrate</code> (section 5.8): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The rest of the measured-motion loop (<code>reconcile</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -570,6 +621,9 @@ nav a {{ margin-right: 1em; }}
 <h3>5.7 Forecast against a reference surface: reference_compare</h3>
 <p>Revision H covers <code>error_vs_lead</code>, which bins the forecast-minus-reference surface error at one point by lead time and normalises its RMS by the forecast standard deviation, nrmse = rms(&eta;<sub>f</sub> - &eta;<sub>ref</sub>) / &radic;m<sub>0</sub> with m<sub>0</sub> = &Sigma; a<sub>i</sub><sup>2</sup>/2 [S]. One component of 1 m and 10 s, sampled at 0.5 s from 0 to 39.5 s into the bins 0-20 s and 20-40 s, gives m<sub>0</sub> = 0.5 m<sup>2</sup>, 40 samples per bin (API {rc['count'][0]} and {rc['count'][1]}) and bin centres 10 and 30 s. Each bin holds two whole periods, so the mean of cos<sup>2</sup> is exactly 1/2. A reference of s &times; &eta;<sub>f</sub> leaves (1 - s) &eta;<sub>f</sub>, so nrmse = |1 - s|: 1 against a flat sea (API {rc['cases']['flat_sea']['nrmse'][0]:.12f}), 0 against itself (API {rc['cases']['itself']['nrmse'][0]:.12f}), 2 against its negative (API {rc['cases']['negative']['nrmse'][0]:.12f}) and 0.5 at half height (API {rc['cases']['half_height']['nrmse'][0]:.12f}), the same in both bins [H, T].</p>
 <p>A component with a NaN phase ("{esc(rc['nan_phase_refusal'][:80])}"), a NaN heading ("{esc(rc['nan_heading_refusal'][:80])}"), an infinite amplitude ("{esc(rc['infinite_amplitude_refusal'][:80])}") or a boolean amplitude ("{esc(rc['bool_amplitude_refusal'][:80])}") is now refused (F20) [T]. The reference record itself is the caller's; no reference solver output is compared here.</p>
+<h3>5.8 Output-space recalibration: recalibrate</h3>
+<p>Revision I covers <code>fit_correction</code>, which fits x<sub>corr</sub> = gain x + bias per DOF by least squares over the pooled finite overlaps, gain = cov(x, m) / var(x) and bias = mean(m) - gain mean(x), with gain 1 when the forecast variance is at most 1e-12 [S]. A forecast x = sin(2&pi;t/10), sampled at 0.5 s from 0 to 19.5 s ({rk['samples']} samples, two whole periods), against a measured heave of 2x + 0.5 gives gain {rk['affine_heave']['gain']:.6f} and bias {rk['affine_heave']['bias']:.6f}, as by hand (2 and 0.5); surge, measured equal to the forecast, gives gain {rk['affine_surge']['gain']:.6f} and bias {rk['affine_surge']['bias']:.6f} [H]. A constant forecast of 0.25 m against 1.25 m falls back to gain {rk['constant_forecast_heave']['gain']:.1f} and bias {rk['constant_forecast_heave']['bias']:.6f} [H].</p>
+<p>A DOF whose overlaps hold no finite measured and forecast pair is now refused ("{esc(rk['no_finite_overlap_refusal'][:80])}") (F21) [T]. The module's own caveat stands: an affine correction leaves the correlation unchanged, so a lower RMSE after it is not evidence of a better forecast.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -600,10 +654,11 @@ nav a {{ margin-right: 1em; }}
 <li><b>F18, fixed (revision G).</b> <code>window(NaN)</code> passed the &gt; 0 check and failed later with "t must be a non-empty 1-D array"; <code>window(True)</code> was read as 1 s. The length must now be a finite number above 0, and a boolean is refused [S, T].</li>
 <li><b>F19, fixed (revision G).</b> <code>SyntheticMMS</code> with a negative or NaN <code>noise_std</code> returned the noiseless truth and recorded the bad value in its metadata; an infinite one gave infinite motions. The noise must now be finite and 0 or above [S, T].</li>
 <li><b>F20, fixed (revision H).</b> <code>error_vs_lead</code> checked the time, reference and lead arrays but not the forecast components. A NaN phase or heading, or an infinite amplitude, returned NaN nrmse in a bin holding 40 samples, which reads like an empty bin; a boolean amplitude was read as 1 m. Each component's amplitude, phase and heading must now be a finite number [S, T].</li>
+<li><b>F21, fixed (revision I).</b> <code>fit_correction</code> and <code>holdout_report</code> pooled the finite overlap pairs of each DOF but did not check that any were left. With every sample a dropout, the gain, bias and RMSE were NaN with only a NumPy warning. The DOF is now refused by name [T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. The F7 mirror should be checked on a port-starboard pair from a diffraction run of a symmetric hull before it is used on solver output. Follow-up reports are recommended for the rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. The F7 mirror should be checked on a port-starboard pair from a diffraction run of a symmetric hull before it is used on solver output. Follow-up reports are recommended for the rest of the measured-motion loop (<code>reconcile</code>) and the top-tension transfer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -652,6 +707,11 @@ Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
 itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
 fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
 refused instead of returning NaN in a bin with samples).
+
+Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
+forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
+with no finite measured and forecast pair is refused instead of giving NaN
+gain, bias and RMSE).
 
 Rebuild from the repository root:
 
