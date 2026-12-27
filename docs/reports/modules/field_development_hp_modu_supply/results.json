@@ -1,0 +1,205 @@
+{
+  "class_alone_15000": {
+    "shortfall_rig_days": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "year": null
+  },
+  "crossover": {
+    "10000": {
+      "shortfall_rig_days": [
+        0.0,
+        0.0,
+        40.0
+      ],
+      "wells_deferred": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "year": 2029
+    },
+    "15000": {
+      "shortfall_rig_days": [
+        0.0,
+        0.0,
+        40.0
+      ],
+      "wells_deferred": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "year": 2029
+    },
+    "20000": {
+      "shortfall_rig_days": [
+        0.0,
+        10.0,
+        40.0
+      ],
+      "wells_deferred": [
+        0.0,
+        0.5,
+        2.0
+      ],
+      "year": 2028
+    }
+  },
+  "demand_at_or_above": {
+    "10000": [
+      900.0,
+      1130.0,
+      1300.0
+    ],
+    "15000": [
+      400.0,
+      530.0,
+      600.0
+    ],
+    "20000": [
+      100.0,
+      150.0,
+      180.0
+    ]
+  },
+  "equality_band": {
+    "shortfall_rig_days": [
+      0.0,
+      1.4000000021496817e-06
+    ],
+    "year": 2028
+  },
+  "inputs": {
+    "scenario": {
+      "demand_rig_days": {
+        "10000": [
+          500.0,
+          600.0,
+          700.0
+        ],
+        "15000": [
+          300.0,
+          380.0,
+          420.0
+        ],
+        "20000": [
+          100.0,
+          150.0,
+          180.0
+        ]
+      },
+      "fleet_rigs": {
+        "10000": {
+          "source": "synthetic report input [H], not fleet data",
+          "value": [
+            5,
+            5,
+            5
+          ]
+        },
+        "15000": {
+          "source": "synthetic report input [H], not fleet data",
+          "value": [
+            3,
+            3,
+            3
+          ]
+        },
+        "20000": {
+          "source": "synthetic report input [H], not fleet data",
+          "value": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "intervention_share": {
+        "source": "synthetic report input [H], not fleet data",
+        "value": 0.5
+      },
+      "mob_demob_days_per_rig": {
+        "source": "synthetic report input [H], not fleet data",
+        "value": 15.0
+      },
+      "rig_days_per_well": 20.0,
+      "utilization": {
+        "source": "synthetic report input [H], not fleet data",
+        "value": 0.8
+      },
+      "years": [
+        2027,
+        2028,
+        2029
+      ]
+    },
+    "sweep": {
+      "demand_rig_days": [
+        600.0,
+        700.0,
+        800.0
+      ],
+      "intervention_shares": [
+        0.5
+      ],
+      "rigs": [
+        4,
+        5,
+        6
+      ],
+      "utilizations": [
+        0.8,
+        0.9
+      ]
+    }
+  },
+  "rig_days_by_class": {
+    "10000": [
+      700.0,
+      700.0,
+      700.0
+    ],
+    "15000": [
+      420.0,
+      420.0,
+      420.0
+    ],
+    "20000": [
+      140.0,
+      140.0,
+      140.0
+    ]
+  },
+  "supply_at_or_above": {
+    "10000": [
+      1260.0,
+      1260.0,
+      1260.0
+    ],
+    "15000": [
+      560.0,
+      560.0,
+      560.0
+    ],
+    "20000": [
+      140.0,
+      140.0,
+      140.0
+    ]
+  },
+  "sweep": [
+    {
+      "intervention_share": 0.5,
+      "utilization": 0.8,
+      "year": 2027
+    },
+    {
+      "intervention_share": 0.5,
+      "utilization": 0.9,
+      "year": null
+    }
+  ]
+}

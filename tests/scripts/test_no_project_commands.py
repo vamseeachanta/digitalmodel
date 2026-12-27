@@ -162,6 +162,7 @@ EXPECTED_COUNTS = {
     "src/digitalmodel/cathodic_protection/README.md": 1,
     "scripts/oss_pilots/fatpack_matched_cases.py": 1,
     "scripts/oss_pilots/fatpack_pilot.py": 1,
+    "scripts/oss_pilots/fatpack_v1_half_residue.py": 1,
     "scripts/oss_pilots/flife_pilot.py": 1,
 }
 
