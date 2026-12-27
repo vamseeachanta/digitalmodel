@@ -1,0 +1,10 @@
+builder: scripts/reports/build_field_development_hp_modu_supply_module_report.py
+results: docs/reports/modules/field_development_hp_modu_supply/results.json
+checks:
+  # Synthetic case in test_field_development_hp_modu_supply_module_report.py.
+  # At or above 15,000 psi, four rigs supply 560 days annually.
+  # Demand is 400, 530, then 600 days. The class alone never crosses.
+  - path: [crossover, "15000", year]
+    expected: 2029
+    abs: 0
+    replace: null
