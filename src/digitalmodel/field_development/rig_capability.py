@@ -211,7 +211,11 @@ def derive_required_capability(cfg: dict[str, Any]) -> RequiredCapability:
 
 
 def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
-    """Stage 2 — merge a candidate's bundled class defaults with per-rig overrides."""
+    """Stage 2 — merge a candidate's bundled class defaults with per-rig overrides.
+
+    A ``source`` that is not a key of ``RIG_CLASS_DEFAULTS`` raises ValueError; a
+    candidate without ``source`` is built from its overrides alone.
+    """
     # #5364: a NaN or negative track record gave a rig.
     overrides = spec.get("overrides") or {}
     for record in (spec.get("ht_track_record"), overrides.get("ht_track_record")):
@@ -219,7 +223,13 @@ def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"ht_track_record must be finite and >= 0, got {record!r}")
     source_key = spec.get("source")
     base: dict[str, Any] = {}
-    if source_key and source_key in RIG_CLASS_DEFAULTS:
+    if source_key:
+        # #7104 F4: an unknown key gave a rig with no values that failed every gate at 0.
+        if source_key not in RIG_CLASS_DEFAULTS:
+            raise ValueError(
+                f"unknown rig class source {source_key!r}; known: "
+                + ", ".join(sorted(RIG_CLASS_DEFAULTS))
+            )
         base = dict(RIG_CLASS_DEFAULTS[source_key])
     overrides = spec.get("overrides") or {}
     merged = {**base, **overrides}
