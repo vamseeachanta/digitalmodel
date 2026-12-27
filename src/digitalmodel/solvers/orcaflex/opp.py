@@ -304,17 +304,12 @@ class OrcaFlexPostProcess:
         offline. The actual expansion logic is pure (see
         ``opp_config_expansion.expand_high_level_postprocess``).
         """
-        needs_expansion = (
-            cfg.get("orcaflex", {}).get("postprocess", {}).get("summary", {}).get("flag", False)
-            or cfg.get("orcaflex", {}).get("postprocess", {}).get("RangeGraph", {}).get("flag", False)
-        )
-        if not needs_expansion:
-            return cfg
-
-        already_expanded = bool(cfg.get("summary_settings", {}).get("groups")) or bool(
-            isinstance(cfg.get("RangeGraph"), list) and cfg.get("RangeGraph")
-        )
-        if already_expanded:
+        post = cfg.get("orcaflex", {}).get("postprocess", {})
+        need_summary = (post.get("summary", {}).get("flag")
+                        and not cfg.get("summary_settings", {}).get("groups"))
+        need_range = (post.get("RangeGraph", {}).get("flag")
+                      and not (isinstance(cfg.get("RangeGraph"), list) and cfg["RangeGraph"]))
+        if not (need_summary or need_range):
             return cfg
 
         if object_names is None:
@@ -409,6 +404,10 @@ class OrcaFlexPostProcess:
     def post_process(self, cfg):
         """Process multiple simulation files with smart parallel processing."""
         
+        if (cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag")
+                and cfg.get("time_series_settings", {}).get("data")):
+            opp_ts.check_destinations(cfg["file_management"]["input_files"]["sim"],
+                                      cfg["time_series_settings"]["groups"])
         # Initialize output controller
         output_controller = OutputController.from_config(cfg)
         start_time = time.time()

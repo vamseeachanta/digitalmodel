@@ -148,15 +148,14 @@ qualified here (open item U1).
    [src/digitalmodel/solvers/orcaflex/sim_retention.py:L87-L107]
    [src/digitalmodel/solvers/orcaflex/sim_retention.py:L130-L169]
 
-The OPP range-graph implementation applies a square root when the variable is
-labelled "API STD 2RD Method 1". Since #2519 each such column is listed in
-`DataFrame.attrs["transforms"]` as API STD 2RD (2013), *Dynamic Risers for
-Floating Production Systems*; UNVERIFIED: the edition and the clause number and
-title were not checked against an official copy, and no Citation sidecar is
-emitted (U1). Negative or non-finite values are refused before the root. No
-standard-derived threshold is reproduced.
-[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L15-L26] (#2519)
-[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L149-L168] (#2519)
+OPP range graphs and summaries retain the Method 1 utilisation reported by
+OrcaFlex 10.2a and later. The solver already takes the square root. Earlier
+solver outputs are outside this interpretation. Negative and non-finite
+utilisations are refused. The standard edition and clause are not established
+by the channel name.
+[Orcina version history, 10.2a](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Whatwasnewinpreviousversions.htm)
+[src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L127-L149]
+[src/digitalmodel/solvers/orcaflex/opp_summary.py:L290-L309]
 
 Legacy installation generation emits elevation variants and orientation
 overrides and declares replacement by `CampaignSpec`; the two umbilical

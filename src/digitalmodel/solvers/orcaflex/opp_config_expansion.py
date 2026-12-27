@@ -41,6 +41,16 @@ DEFAULT_SIMULATION_PERIOD = "WholeSimulation"
 DEFAULT_STATISTIC_TYPE = "Max"
 
 
+def check_labels(items, reserved=()):
+    """Reject ambiguous group or column labels before constructing output."""
+    seen = set(reserved)
+    for item in items:
+        label = item["Label"]
+        if label in seen:
+            raise ValueError(f"duplicate or reserved label {label!r}")
+        seen.add(label)
+
+
 def _high_level_flag(cfg, name):
     return (
         cfg.get("orcaflex", {})

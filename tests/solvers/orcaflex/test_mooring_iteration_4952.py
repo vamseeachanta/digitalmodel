@@ -564,3 +564,86 @@ def test_placeholder_report_does_not_claim_success(tmp_path):
         with pytest.raises(NotImplementedError):
             call(None)
     assert not list(tmp_path.iterdir())
+
+
+def test_duplicate_fender_cannot_meet_target(mooring, monkeypatch):
+    frame = linear_fenders([1000, 1000], [0.25, 0.25])
+    frame["ObjectName"] = "F1"
+    group = {"target_fender_force": {"resultant_force": 500, "tolerance": 5}}
+    monkeypatch.setattr(mooring, "get_target_fender_force", lambda *_: frame)
+    constraint = pd.DataFrame([{"ObjectName": "F1", "Displacement": 0.25, "x": 0.25,
+                                "In-frame connection GY force": -250, "In-frame connection Ly force": -250}])
+    with pytest.raises(ValueError, match="duplicate"):
+        mooring.evaluate_compression_current({}, group, {"StaticResult": {"Constraint": constraint}})
+    with pytest.raises(ValueError, match="duplicate"):
+        mooring.get_fender_criteria({}, group, {"fender_force_df": frame})
+    with pytest.raises(ValueError, match="duplicate"):
+        mooring.evaluate_compression_next_iteration(group, frame)
+
+
+def test_missing_horizontal_force_cannot_reduce_stiffness(mooring):
+    lines = opposed_lines().assign(line_EA=10000)
+    assert mooring.calculate_mooring_stiffness_3d(lines)["summary"]["K_xx_total"] == 200
+    lines.loc[0, "end_Gx_force"] = np.nan
+    with pytest.raises(ValueError, match="horizontal"):
+        mooring.calculate_mooring_stiffness_3d(lines)
+
+
+@pytest.mark.parametrize("ea", [[10000], [10000, 0], [10000, np.nan]])
+def test_series_sections_require_all_stiffnesses(mooring, ea):
+    lines = opposed_lines().iloc[:1].assign(line_length=[[50, 50]], line_EA=[[10000, 10000]])
+    # Series compliance = 50/10000 + 50/10000 m/kN.
+    assert mooring.calculate_mooring_stiffness_3d(lines)["summary"]["K_xx_total"] == 100
+    lines.at[0, "line_EA"] = ea
+    with pytest.raises(ValueError):
+        mooring.calculate_mooring_stiffness_3d(lines)
+
+
+def test_shortening_exceeds_adjustable_section(mooring):
+    row = dict(line_EA=[10000, 10000], target_tension=300, calculated_length=100,
+               tolerance=5, section_to_be_modified=1)
+    with pytest.raises(ValueError, match="section"):
+        mooring.evaluate_line_length_next_iteration(row, 100, 100, [99, 1])
+
+
+@pytest.mark.parametrize("lengths", [[110, None], [None, None], [100, None]])
+def test_indeterminate_or_nonpositive_remainder(mooring, lengths):
+    with pytest.raises(ValueError):
+        mooring.evaluate_line_length_current(100, lengths)
+
+
+@pytest.mark.parametrize("point", [(0.1, 80), (0.15, np.nan), (np.inf, 120)])
+def test_invalid_fender_curve(mooring, point):
+    frame = linear_fenders([500], [0.1])
+    frame.at[0, "fender_properties"] = [(0, 0), (0.1, 20), point, (0.2, 100)]
+    with pytest.raises(ValueError):
+        mooring.evaluate_compression_next_iteration({"target_fender_force": {"resultant_force": 50}}, frame)
+
+
+@pytest.mark.parametrize("boolean", [True, np.bool_(True)])
+def test_boolean_criteria(mooring, boolean):
+    lines = opposed_lines().assign(target_tension=100, current_tension=100.9)
+    with pytest.raises(ValueError):
+        mooring.get_tension_criteria({}, {"target_pretension": {"tolerance": boolean}}, lines)
+    frame = pd.DataFrame({"current_fender_force": [-500, ~np.bool_(boolean)]})
+    with pytest.raises(ValueError):
+        mooring.get_fender_criteria({}, {"target_fender_force": {"resultant_force": 500, "tolerance": 5}},
+                                    {"fender_force_df": frame})
+
+
+def test_simulation_output_stems(mooring, monkeypatch, tmp_path):
+    stems = []
+    def record(cfg, group, files, data):
+        stems.append(files["yml"].stem)
+        return {"tension_criteria_pass_flag": True}
+
+    monkeypatch.setattr(mooring, "mooring_pre_tension_analysis", record)
+    monkeypatch.setattr(mooring, "fender_force_analysis", lambda *args: {})
+    files = {"sim": [tmp_path / "run.1.sim", tmp_path / "run.2.sim"], "yml": []}
+    cfg = {"file_management": {"input_files": files}}
+    mooring.pretension_analysis(cfg, GROUP)
+    assert sorted(stems) == ["run.1", "run.2"]
+    files["sim"].append(tmp_path / "east" / "run.1.sim")
+    with pytest.raises(ValueError, match="collision"):
+        mooring.pretension_analysis(cfg, GROUP)
+    assert len(stems) == 2

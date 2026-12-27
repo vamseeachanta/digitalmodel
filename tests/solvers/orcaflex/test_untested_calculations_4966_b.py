@@ -133,7 +133,7 @@ def test_saved_linked_statistics_hand_values(tmp_path):
     cfg = _save_cfg(tmp_path, csv_decimal=3)
     frame = pd.DataFrame({"fe_filename": ["a.sim", "b.sim"], "T": [1.23456, 3.0]})
     OPPLinkedStatistics().save_linked_statistics({"g": frame}, cfg)
-    path = tmp_path / "case_g.csv"
+    path = tmp_path / "case_linked_g.csv"
     assert cfg["orcaflex_post_process"]["linked_statistics"] == {
         "groups": [{"data": str(path)}]}
     saved = pd.read_csv(path).set_index("statistic", drop=False)

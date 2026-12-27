@@ -12,6 +12,7 @@ from assetutilities.common.data import SaveData, TransformData
 # Reader imports
 from digitalmodel.solvers.orcaflex.opp_range_graph import OPPRangeGraph
 from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
+from digitalmodel.solvers.orcaflex.opp_config_expansion import check_labels
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
 
@@ -36,6 +37,7 @@ class OPPSummary:
         and reason are appended to that list, which the caller must report.
         """
         summary_groups = cfg["summary_settings"]["groups"]
+        check_labels(summary_groups)
         summary_groups_for_file = {}
         for summary_group in summary_groups:
             summary_group_label = summary_group["Label"]
@@ -49,6 +51,7 @@ class OPPSummary:
                 "description",
                 "statistic",
             ]
+            check_labels(summary_group["Columns"], df_columns)
             run_status = model_dict["run_status"]
             start_time = model_dict["start_time"]
             stop_time = model_dict["current_time"]
@@ -156,16 +159,8 @@ class OPPSummary:
                 cfg["Analysis"]["file_name"] + "_" + key + ".csv",
             )
 
-            statistics_cfg = cfg["orcaflex"]["postprocess"]["summary"]["statistics"]
-            statistics_flag = None
-            if (
-                statistics_cfg["Minimum"]
-                or statistics_cfg["Maximum"]
-                or statistics_cfg["Mean"]
-                or statistics_cfg["StdDev"]
-            ):
-                statistics_flag = True
-            if statistics_flag:
+            statistics_cfg = cfg["orcaflex"]["postprocess"]["summary"].get("statistics", {})
+            if any(statistics_cfg.get(key) for key in ("Minimum", "Maximum", "Mean", "StdDev")):
                 df = ou.add_basic_statistics_to_df(df)
 
             df.round(csv_decimal).to_csv(file_name, index=False)
@@ -250,8 +245,7 @@ class OPPSummary:
             and cfg_item.get("Variable") == "API STD 2RD Method 1"
             and statistic == "Mean"
         ):
-            # Same rule as opp_range_graph: the square root of a mean is not
-            # the mean of the square roots.
+            # This interface only supports Method 1 extrema, as in opp_range_graph.
             raise ValueError(
                 "'Mean' of 'API STD 2RD Method 1' is not established; "
                 "only Max and Min are supported"
@@ -305,8 +299,11 @@ class OPPSummary:
                         "only Max and Min are supported"
                     )
                 self._check_finite(values, VariableName)
-                values = [math.sqrt(x) for x in values]
-            RangeDF[VariableName] = values
+                # OrcaFlex 10.2a and later already return utilisation.
+                if any(x < 0 for x in values):
+                    raise ValueError("negative Method 1 utilisation")
+            if VariableName != "X":
+                RangeDF[VariableName] = values
         else:
             values = [float(x) for x in output]
         self._check_finite(values, VariableName)

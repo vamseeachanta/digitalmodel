@@ -43,10 +43,10 @@ def test_range_graph_statistic(statistic, expected):
     assert list(frame["Effective Tension"]) == [1.0, 4.0, 2.5]
 
 
-@pytest.mark.parametrize("statistic, expected", [("Max", 0.9), ("Min", 0.5)])
-def test_api_2rd_utilisation_is_the_square_root(statistic, expected):
-    # sqrt(0.81) = 0.9, sqrt(0.25) = 0.5
-    output = _range(**{statistic: [0.25, 0.81, 0.49]})
+@pytest.mark.parametrize("statistic, expected", [("Max", 1.44), ("Min", 0.25)])
+def test_api_2rd_utilisation_matches_solver(statistic, expected):
+    # OrcaFlex 10.2a onwards returns utilisation directly.
+    output = _range(**{statistic: [0.25, 0.81, 1.44]})
     value = OPPSummary().get_additional_data(
         RANGE, pd.DataFrame(), "API STD 2RD Method 1", output, statistic
     )

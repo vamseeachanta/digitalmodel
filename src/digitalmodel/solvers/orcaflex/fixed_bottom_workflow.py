@@ -93,20 +93,39 @@ def read_basis(root: Path) -> dict[str, dict[str, Any]]:
         "steady_speed_m_s": (TEMPLATE, r"^\s*speed:\s*(\S+)\s*# Rated wind speed.*$"),
         "turbulent_speed_m_s": (RAW / "90m_12mps_twr.inp", r"^\s*(\S+)\s+URef\s+.*$"),
     }
+    model_lines = (Path(root) / MODEL).read_text(encoding="utf-8").splitlines()
+    # Track each scalar's enclosing mapping or list item by indentation.
+    # Keep lines in place so source references include comments and blanks.
+    parents = {}
+    stack = []
+    for i, raw in enumerate(model_lines, 1):
+        line = re.sub(r"\s+#.*$", "", raw)
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        if re.match(r"^\s*-(?:\s|$)", line) or line.endswith(":"):
+            stack.append((indent, i))
+        parents[i] = stack[-1][1] if stack else None
+        model_lines[i - 1] = re.sub(r"^\s*-\s+", "", line)
     basis = {}
+    hs_train = None
     for key, (path, pattern) in selectors.items():
-        matches = [
-            (i, re.fullmatch(pattern, line))
-            for i, line in enumerate(
-                (Path(root) / path).read_text(encoding="utf-8").splitlines(), start=1
-            )
-        ]
-        matches = [(i, m) for i, m in matches if m]
+        lines = model_lines if path == MODEL else (
+            (Path(root) / path).read_text(encoding="utf-8").splitlines()
+        )
+        matches = [(i, match) for i, source in enumerate(lines, 1)
+                   if (match := re.fullmatch(pattern, source))]
         if len(matches) != 1:
             raise ValueError(f"{key}: unique source locator required")
         line, match = matches[0]
         if match is None:
             raise ValueError(f"{key}: source locator did not match")
+        if key == "hs_m":
+            hs_train = parents[line]
+        if key == "tz_s" and parents[line] != hs_train:
+            raise ValueError("WaveHs and WaveTz must belong to the same wave train")
         value = number(float(match[1]), key, positive=True)
         basis[key] = {"value": value, "source": f"{path.as_posix()}:L{line}"}
     return basis
@@ -193,18 +212,23 @@ def validate_export(case: dict[str, Any], result: dict[str, Any]) -> dict[str, A
     samples = result.get("samples")
     if not isinstance(samples, list) or not samples:
         raise ValueError("mudline samples required")
+    # Include roundoff at either endpoint in both selection and coverage.
+    start_tol, end_tol = 4 * math.ulp(start), 4 * math.ulp(end)
     previous = None
     selected = []
     for sample in samples:
+        if not isinstance(sample, dict):
+            raise ValueError("sample: object required")
         time = number(sample.get("time_s"), "time_s")
         if previous is not None and time <= previous:
             raise ValueError("sample times must increase strictly")
         previous = time
         for channel in CHANNELS:
             number(sample.get(channel), channel)
-        if start <= time <= end:
+        if start - start_tol <= time <= end + end_tol:
             selected.append(sample)
-    if samples[0]["time_s"] > start or samples[-1]["time_s"] < end or len(selected) < 2:
+    if (samples[0]["time_s"] > start + start_tol
+            or samples[-1]["time_s"] < end - end_tol or len(selected) < 2):
         raise ValueError(
             "samples must cover the window with at least two selected points"
         )
@@ -270,6 +294,8 @@ def analyse(
     synthetic_flags = set()
     versions = set()
     for result in exports:
+        if not isinstance(result, dict):
+            raise ValueError("export: object required")
         key = result.get("case_id")
         if key not in case_map or key in seen:
             raise ValueError("unknown or duplicate export case")
@@ -589,6 +615,15 @@ def write_outputs(output: Path, report: str, analysis: dict[str, Any]) -> None:
         raise
 
 
+def _unique_fields(pairs):
+    record = {}
+    for key, value in pairs:
+        if key in record:
+            raise ValueError(f"duplicate JSON field {key!r}")
+        record[key] = value
+    return record
+
+
 def main() -> None:
     """Create a report and JSON; never overwrite existing outputs or solver inputs."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -600,7 +635,8 @@ def main() -> None:
     args = parser.parse_args()
     try:
         exports = (
-            json.loads(args.exports.read_text(encoding="utf-8")) if args.exports else []
+            json.loads(args.exports.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
+            if args.exports else []
         )
         if not isinstance(exports, list):
             raise ValueError("exports must be a list of case records")

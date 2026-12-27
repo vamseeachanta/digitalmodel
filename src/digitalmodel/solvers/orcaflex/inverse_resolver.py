@@ -38,6 +38,7 @@ from digitalmodel.common.assumption_ledger import (
     AssumptionSource,
     Confidence,
 )
+from digitalmodel.common.validate import positive
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 
 
@@ -251,6 +252,12 @@ def resolve(
 
     _resolve_metadata(data, resolver_inputs, outcome, family, ledger)
     _resolve_environment(data, resolver_inputs, ledger)
+    if outcome == Outcome.PIPELINE_ONBOTTOM:
+        seabed = data["environment"]["seabed"]
+        stiffness = _as_mapping(seabed["stiffness"])
+        positive("seabed.stiffness.normal", stiffness.get("normal", 0))
+        if data["metadata"]["operation"] != outcome.value:
+            raise ValueError("pipeline_onbottom requires a matching metadata.operation")
     if family == "mooring":
         _resolve_mooring(data, resolver_inputs, ledger)
     elif family == "riser":
@@ -327,16 +334,15 @@ def _resolve_environment(
                 reference="default",
                 impact=4,
             )
-    # Seabed is required; an unspecified stiffness defaults to rigid (0 -> rigid
-    # in OrcaFlex), which is the conservative screening default.
+    # Elastic reaction is proportional to stiffness and penetration.
     seabed = _nested(env, "seabed")
     if "stiffness" not in seabed:
         seabed["stiffness"] = {}
         ledger.record(
             "environment.seabed.stiffness",
-            {},
+            {"normal": 0, "shear": 0},
             AssumptionSource.ASSUMED_DEFAULT,
-            "Default seabed stiffness (rigid)",
+            "Zero elastic stiffness provides no seabed support",
             Confidence.LOW,
             reference="default",
             impact=2,
@@ -413,19 +419,6 @@ def _resolve_mooring(
             impact=4,
         )
 
-    straight = math.hypot(anchor_radius - fairlead_radius, water_depth)
-    line_length = inputs.line_length or LINE_LENGTH_SLACK_FACTOR * straight
-    if inputs.line_length is None:
-        ledger.record(
-            "mooring.line_length",
-            round(line_length, 2),
-            AssumptionSource.ESTIMATED_FROM_DATA,
-            f"{LINE_LENGTH_SLACK_FACTOR}x straight anchor-fairlead distance",
-            Confidence.MEDIUM,
-            reference="line_length=slack*straight",
-            impact=4,
-        )
-
     vessel = inputs.vessel_name or DEFAULT_VESSEL_NAME
     if inputs.vessel_name is None:
         ledger.record(
@@ -446,7 +439,6 @@ def _resolve_mooring(
         segment: dict[str, Any] = {
             "type": "chain",
             "diameter": diameter,
-            "length": round(line_length, 3),
             "grade": grade,
         }
         line: dict[str, Any] = {
@@ -470,11 +462,20 @@ def _resolve_mooring(
                 "vessel": vessel,
             },
         }
+        fairlead = _to_global(line["fairlead"]["position"], host_position, host_heading)
+        anchor = line["anchor"]["position"]
+        length = inputs.line_length
+        if length is None:
+            length = round(LINE_LENGTH_SLACK_FACTOR * math.dist(fairlead, anchor), 3)
+            ledger.record(
+                f"mooring.lines[{i}].segments[0].length", length,
+                AssumptionSource.ESTIMATED_FROM_DATA,
+                f"{LINE_LENGTH_SLACK_FACTOR}x global anchor-fairlead distance",
+                Confidence.MEDIUM, reference="line_length=slack*straight", impact=4,
+            )
+        segment["length"] = round(length, 3)
         if inputs.pretension is not None:
             line["pretension"] = inputs.pretension
-            # Fairleads are host-local; anchors and free End B are global.
-            fairlead = _to_global(line["fairlead"]["position"], host_position, host_heading)
-            anchor = line["anchor"]["position"]
             line["line_end_position"] = [f + 0.01 * (a - f) for f, a in zip(fairlead, anchor)]
             ledger.record(
                 f"mooring.lines[{i}].line_end_position", line["line_end_position"],
@@ -645,10 +646,8 @@ def _resolve_riser(
             impact=4,
         )
 
-    straight = math.hypot(
-        bottom_position[0] - top_position[0],
-        bottom_position[2] - top_position[2],
-    )
+    global_top = _to_global(top_position, *_host_pose(data, vessel))
+    straight = math.dist(global_top, bottom_position)
     length = inputs.length or RISER_LENGTH_SLACK_FACTOR * straight
     if inputs.length is None:
         length = round(length, 3)

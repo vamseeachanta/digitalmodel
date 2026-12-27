@@ -5,6 +5,7 @@ from typing import Any, Dict
 
 # Third party imports
 import pandas as pd
+from digitalmodel.solvers.orcaflex.opp_config_expansion import check_labels
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
 
@@ -21,6 +22,7 @@ class OPPLinkedStatistics:
     ) -> Dict[str, Any]:
         ls_groups = cfg["linked_statistics_settings"]["groups"]
 
+        check_labels(ls_groups)
         linked_statistics_for_file = {}
         df_columns_basic = ["fe_filename", "Label", "run_status", "statistic"]
         for ls_group in ls_groups:
@@ -125,7 +127,7 @@ class OPPLinkedStatistics:
 
         linked_statistics_array = []
         for key in linked_statistics.keys():
-            file_name = cfg["Analysis"]["file_name_for_overwrite"] + "_" + key + ".csv"
+            file_name = cfg["Analysis"]["file_name_for_overwrite"] + "_linked_" + key + ".csv"
             file_name_with_path = os.path.join(
                 cfg["Analysis"]["result_folder"], file_name
             )

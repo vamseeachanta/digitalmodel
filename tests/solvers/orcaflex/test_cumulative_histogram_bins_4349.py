@@ -81,3 +81,16 @@ def test_rows_follow_the_producer_settings_when_only_they_are_declared(cls, monk
     cumulative = obj.all_histogram_file_dfs[obj.file_label_array.index("cummulative_histograms")]
     assert cumulative["bins"].tolist() == pytest.approx([2.0 * i for i in range(10)])
     assert cumulative["stress"].tolist() == pytest.approx(counts)
+
+
+@pytest.mark.parametrize("duration,probability", [(-3600, 50), (0, 50), (np.nan, 50),
+                                                   (3600, -1), (3600, 101), (3600, np.nan)])
+def test_annual_exposure(monkeypatch, duration, probability):
+    obj = _make(ots.OPPTimeSeries, monkeypatch, 2, [0, 2], [1, 3])
+    exposure = obj.cfg["Files"][0]
+    exposure.update(simulation_duration=3600, probability=50)
+    obj.generate_cummulative_histograms()
+    assert obj.all_histogram_file_dfs[1]["stress"].sum() == 17532  # 4 * 0.5 * 8766
+    exposure.update(simulation_duration=duration, probability=probability)
+    with pytest.raises(ValueError):
+        obj.generate_cummulative_histograms()

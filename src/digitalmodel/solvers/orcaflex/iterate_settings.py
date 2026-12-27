@@ -44,6 +44,9 @@ def iterate_settings(cfg) -> Dict[str, Any]:
         for key, value in _block(cfg, place).items():
             if value is None:
                 continue
+            if key in {"flag", "rerun", "overwrite_data", "to_target_value"}:
+                if not isinstance(value, bool):
+                    raise ValueError(f"{name}.{key} must be a boolean")
             if key in merged and merged[key] != value:
                 raise ValueError(
                     f"iterate setting {key!r} is {merged[key]!r} in {stated_in[key]} "

@@ -1,4 +1,4 @@
-"""#2519: range-graph frames carry channel units and identify the 2RD transform.
+"""#2519: range-graph frames carry channel units and preserve solver utilisation.
 
 No test needs OrcFxAPI: the line object and the API module are small fakes.
 """
@@ -65,18 +65,12 @@ def test_frame_records_the_units_of_every_column(range_graph):
     assert "transforms" not in frame.attrs
 
 
-def test_2rd_square_root_is_identified_with_its_standard(range_graph):
-    line = _Line({"X": [0.0, 1.0], "Max": [0.81, 0.25]})
+def test_2rd_reports_solver_utilisation(range_graph):
+    # OrcaFlex 10.2a onwards reports the utilisation directly.
+    line = _Line({"X": [0.0, 1.0], "Max": [0.81, 1.44]})
     frame = _run(range_graph, line, variable=VARIABLE)
-    assert frame[f"{VARIABLE} Max"].tolist() == pytest.approx([0.9, 0.5])
-    record = frame.attrs["transforms"][f"{VARIABLE} Max"]
-    assert record["operation"] == "square root of the OrcaFlex result"
-    assert record["standard"] == "API STD 2RD"
-    assert record["edition"] == "2013"
-    assert record["title"] == "Dynamic Risers for Floating Production Systems"
-    # Edition and clause were not checked against an official copy.
-    assert record["status"] == "UNVERIFIED"
-    assert "clause" in record and "unconfirmed" in record["clause"]
+    assert frame[f"{VARIABLE} Max"].tolist() == [0.81, 1.44]
+    assert "transforms" not in frame.attrs
     assert frame.attrs["units"][f"{VARIABLE} Max"] == ""
 
 
@@ -87,7 +81,7 @@ def test_2rd_value_exactly_zero_and_one_are_kept(range_graph):
 
 
 @pytest.mark.parametrize("bad", [math.nan, -0.01, math.inf])
-def test_2rd_square_root_refuses_nan_negative_and_infinity(range_graph, bad):
+def test_2rd_refuses_nan_negative_and_infinity(range_graph, bad):
     line = _Line({"X": [0.0, 1.0], "Max": [0.25, bad]})
     with pytest.raises(ValueError, match="must be finite"):
         _run(range_graph, line, variable=VARIABLE)
@@ -122,3 +116,14 @@ def test_non_text_variable_or_statistic_is_refused(range_graph, bad):
         _run(range_graph, line, variable=bad)
     with pytest.raises(ValueError, match="text"):
         _run(range_graph, line, statistics=(bad,))
+
+
+def test_global_x_keeps_arc_length(range_graph):
+    frame = _run(range_graph, _Line({"X": [0, 1], "Max": [30, 31]}, {"X": "m"}), "X")
+    assert frame["X"].tolist() == [0, 1]
+    assert frame["X Max"].tolist() == [30, 31]
+
+
+def test_empty_range_is_not_a_result(range_graph):
+    with pytest.raises(ValueError):
+        _run(range_graph, _Line({"X": [], "Max": []}))

@@ -8,8 +8,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import finite_values, in_range, positive
+
 # Reader imports
 from digitalmodel.infrastructure.utils.ETL_components import ETL_components
+from digitalmodel.solvers.orcaflex.opp_config_expansion import check_labels
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.rainflow_bins import (
     rainflow_bin_edges,
@@ -34,6 +37,16 @@ class OPPTimeSeries:
     def __init__(self) -> None:
         pass
 
+    @staticmethod
+    def check_destinations(files, groups):
+        paths = set()
+        for file in files:
+            for group in groups:
+                path = f"{Path(file).stem}_{group['Label']}.csv".casefold()
+                if path in paths:
+                    raise ValueError(f"time series output collision: {path}")
+                paths.add(path)
+
     def get_time_series_data(self, cfg, model_dict, file_name):
         """Write one CSV per group for this file and return the record of them.
 
@@ -46,7 +59,11 @@ class OPPTimeSeries:
         not_evaluated = []
 
         ts_groups = cfg["time_series_settings"]["groups"]
+        basename = cfg["meta"]["basename"]
+        previous = cfg.get(basename, {}).get("time_series", [])
+        self.check_destinations([record["file_name"] for record in previous] + [file_name], ts_groups)
         for ts_group in ts_groups:
+            check_labels(ts_group["Columns"], {"time"})
             group_label = ts_group["Label"]
             df = pd.DataFrame()
             failed_labels = []
@@ -54,8 +71,9 @@ class OPPTimeSeries:
                 # Work on a copy: the configuration is shared by all files, and
                 # an open end time must resolve to each file's own stop time.
                 ts_cfg = copy.deepcopy(column_cfg)
-                if ts_cfg["SimulationPeriod"][1] is None:
-                    ts_cfg["SimulationPeriod"][1] = model_dict["stop_time"]
+                period = ts_cfg.get("SimulationPeriod")
+                if isinstance(period, (list, tuple)) and len(period) == 2 and period[1] is None:
+                    ts_cfg["SimulationPeriod"] = [period[0], model_dict["stop_time"]]
                     logging.debug(
                         f"SimulationPeriod[1] set to {model_dict['stop_time']}"
                     )
@@ -64,7 +82,13 @@ class OPPTimeSeries:
                     time_series, times = self.get_time_series_from_orcaflex_run(
                         model_dict, ts_cfg
                     )
-                    if "time" not in list(df.columns):
+                    times = finite_values("time", times)
+                    time_series = finite_values(ts_label, time_series)
+                    if times.ndim != 1 or not times.size or time_series.shape != times.shape:
+                        raise ValueError("expected one value per timestamp and a nonempty history")
+                    if "time" in df and not np.array_equal(df["time"], times):
+                        raise ValueError("time series timestamps differ within the group")
+                    if "time" not in df:
                         df["time"] = times
                     df[ts_label] = time_series
                 except Exception as exc:
@@ -76,7 +100,7 @@ class OPPTimeSeries:
                         {"group": group_label, "column": ts_label, "reason": str(exc)}
                     )
             if "time" not in df.columns:
-                df["time"] = []
+                continue  # No valid history to export. Failures stay in the record.
             for ts_label in failed_labels:
                 df[ts_label] = np.nan
             # Save by filename
@@ -95,7 +119,6 @@ class OPPTimeSeries:
                 {"label": group_label, "data": output_file_name}
             )
 
-        basename = cfg["meta"]["basename"]
         cfg_output = {"time_series": time_series_cfg_output, "file_name": file_name}
         if not_evaluated:
             cfg_output["not_evaluated"] = not_evaluated
@@ -224,9 +247,10 @@ class OPPTimeSeries:
         for file_index in range(0, len(self.cfg["Analysis"]["input_files"]["no_ext"])):
             file_label = self.simulation_Labels[file_index]["Label"]
             self.file_label_array.append(file_label)
-            self.probability_array.append(self.cfg["Files"][file_index]["probability"])
+            exposure = self.cfg["Files"][file_index]
+            self.probability_array.append(in_range("probability", exposure["probability"], 0, 100))
             self.simulation_duration_array.append(
-                self.cfg["Files"][file_index]["simulation_duration"]
+                positive("simulation_duration", exposure["simulation_duration"])
             )
             histogram_file_df = pd.DataFrame(bins, columns=["bins"])
             for time_series_index in range(0, len(self.HistogramAllFiles[0])):

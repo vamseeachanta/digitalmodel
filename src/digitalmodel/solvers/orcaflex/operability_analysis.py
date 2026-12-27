@@ -12,6 +12,15 @@ import numpy as np
 from datetime import datetime
 
 from digitalmodel.common.limits import display_round, within_limit, within_limit_each
+from digitalmodel.common.validate import finite_values, non_negative, positive
+
+
+def _check_limits(mbl, sf_intact, sf_damaged):
+    positive("mbl", mbl)
+    positive("sf_intact", sf_intact)
+    if sf_damaged is not None:
+        positive("sf_damaged", sf_damaged)
+
 
 # Import visualization libraries
 try:
@@ -110,6 +119,10 @@ class OperabilityAnalyzer:
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             output_path = self.reports_dir / f"operability_envelope_{timestamp}.html"
 
+        _check_limits(mbl, sf_intact, sf_damaged)
+        peaks = [finite_values(key, results[key]).max()
+                 for key in ("max_tension", "mean_tension", "max_tension_damaged")
+                 if key in results]
         # Create polar plot
         fig = go.Figure()
 
@@ -158,8 +171,9 @@ class OperabilityAnalyzer:
         ))
 
         # Add damaged limit line if specified
-        if sf_damaged:
+        if sf_damaged is not None:
             damaged_limit = mbl / sf_damaged
+            peaks.append(damaged_limit)
             fig.add_trace(go.Scatterpolar(
                 r=[damaged_limit] * 360,
                 theta=list(range(360)),
@@ -179,7 +193,7 @@ class OperabilityAnalyzer:
                 radialaxis=dict(
                     title='Tension (kN)',
                     visible=True,
-                    range=[0, max(results['max_tension'].max() * 1.1, intact_limit * 1.1)]
+                    range=[0, 1.1 * max(intact_limit, *peaks)]
                 ),
                 angularaxis=dict(
                     direction='clockwise',
@@ -236,14 +250,11 @@ class OperabilityAnalyzer:
             ValueError: The table has a missing, negative or non-finite value, or a
                 zero total, or the limit is not finite.
         """
-        hs = wave_scatter['Hs'].to_numpy(dtype=float)
-        occurrence = wave_scatter['occurrence_pct'].to_numpy(dtype=float)
-        if not (np.isfinite(hs).all() and np.isfinite(occurrence).all()):
-            raise ValueError("wave scatter Hs and occurrence_pct must be finite")
+        hs = finite_values("Hs", wave_scatter["Hs"])
+        occurrence = finite_values("occurrence_pct", wave_scatter["occurrence_pct"])
         if (hs < 0).any() or (occurrence < 0).any():
             raise ValueError("wave scatter Hs and occurrence_pct must not be negative")
-        if not np.isfinite(operability_limit_hs):
-            raise ValueError("operability_limit_hs must be finite")
+        operability_limit_hs = non_negative("operability_limit_hs", operability_limit_hs)
         scatter_total = float(occurrence.sum())
         if scatter_total <= 0:
             raise ValueError("wave scatter occurrences add up to zero")
@@ -302,15 +313,14 @@ class OperabilityAnalyzer:
         Raises:
             ValueError: A tension is missing or not finite.
         """
+        _check_limits(mbl, sf_intact, sf_damaged)
         critical = results.copy()
         checks = {'utilization_intact': ('max_tension', sf_intact)}
         damaged_checked = sf_damaged is not None and 'max_tension_damaged' in critical
         if damaged_checked:
             checks['utilization_damaged'] = ('max_tension_damaged', sf_damaged)
         for column, (tension, factor) in checks.items():
-            if not np.isfinite(critical[tension].to_numpy(dtype=float)).all():
-                raise ValueError(f"results column '{tension}' has a missing or non-finite value")
-            critical[column] = critical[tension] / (mbl / factor)
+            critical[column] = finite_values(tension, critical[tension]) / (mbl / factor)
         critical['utilization_ratio'] = critical[list(checks)].max(axis=1)
 
         critical = critical.nlargest(top_n, 'utilization_ratio')

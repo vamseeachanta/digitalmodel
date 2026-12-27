@@ -463,3 +463,58 @@ def test_cli_rejects_null_mode_without_traceback(exports, tmp_path):
     assert "Cannot build report:" in result.stderr
     assert "Traceback" not in result.stderr
     assert not output.exists()
+
+
+def test_inclusive_decimal_window(workflow, exports):
+    cases = workflow.prepare_cases(ROOT, 0.5, 2)
+    for index, record in enumerate(exports):
+        record["window_s"] = [0.1, 0.3]
+        for i, (sample, fx) in enumerate(zip(record["samples"], [5, 10, 100]), 1):
+            sample.update(time_s=i * 0.1 if index == 0 else i / 10, fx=fx)
+    result = workflow.analyse(cases, exports)
+    for record in exports:
+        fx = result["results"][record["case_id"]]["loads"]["fx"]
+        assert fx["absolute_peak"] == 100
+        assert fx["sample_mean"] == pytest.approx(115 / 3)
+    assert result["sensitivity"]["steady_softened"]["load_peak_relative_change"]["fx"] == 0
+    exports[0]["window_s"][1] = 0.3000000000000001
+    workflow.analyse(cases, exports)
+
+
+@pytest.mark.parametrize("extra", [True, False])
+def test_wave_pair_requires_one_train(workflow, tmp_path, extra):
+    for relative in (workflow.TEMPLATE, workflow.RAW / "90m_12mps_twr.inp"):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ROOT / relative).read_bytes())
+    path = tmp_path / workflow.MODEL
+    path.write_text("SeabedOriginDepth: 30\nWaveTrains:\n  - Name: sea\n"
+                    "    WaveHs: 5 # sea\n" + ("    WaveTz: 6.51\n" if extra else "")
+                    + "  - Name: swell\n" + ("    WaveHs: 2\n" if extra else "")
+                    + "    WaveTz: 12 # swell\n")
+    with pytest.raises(ValueError, match="hs_m|train"):
+        workflow.read_basis(tmp_path)
+    path.write_text("SeabedOriginDepth: 30\nWaveTrains:\n  - Name: sea\n"
+                    "    WaveHs: 5 # sea\n    WaveTz: 6.51 # sea\n")
+    basis = workflow.read_basis(tmp_path)
+    assert (basis["hs_m"]["value"], basis["tz_s"]["value"]) == (5, 6.51)
+
+
+@pytest.mark.parametrize("bad", ["duplicate", "export", "sample"])
+def test_invalid_export_cli(workflow, tmp_path, monkeypatch, exports, bad):
+    if bad == "export":
+        exports = [None]
+    elif bad == "sample":
+        exports[0]["samples"][1] = None
+    data = json.dumps(exports)
+    if bad == "duplicate":
+        data = data.replace('"fx": ', '"fx": 600, "fx": ', 1)
+    source = tmp_path / "exports.json"
+    source.write_text(data)
+    out = tmp_path / "report.html"
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--root", str(ROOT), "--exports", str(source),
+                                     "--output", str(out), "--soft-factor", "0.5", "--stiff-factor", "2"])
+    with pytest.raises(SystemExit) as error:
+        workflow.main()
+    assert error.value.code == 2
+    assert not out.exists()

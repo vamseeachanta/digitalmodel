@@ -415,8 +415,11 @@ def test_generates_riser_model_yaml(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_barebones_pipeline_resolves_to_valid_spec() -> None:
-    spec, ledger = resolve(Outcome.PIPELINE_ONBOTTOM)
+SUPPORT = {"environment": {"seabed": {"stiffness": {"normal": 100}}}}
+
+
+def test_supported_pipeline_resolves_to_valid_spec() -> None:
+    spec, ledger = resolve(Outcome.PIPELINE_ONBOTTOM, {"partial_spec": SUPPORT})
     assert isinstance(spec, ProjectInputSpec)
     assert spec.pipeline is not None
     assert spec.mooring is None and spec.riser is None and spec.generic is None
@@ -455,7 +458,7 @@ def test_pipeline_supplied_inputs_honored_and_not_ledgered() -> None:
 
 
 def test_pipeline_outcome_drives_simulation_stages() -> None:
-    onbottom, _ = resolve(Outcome.PIPELINE_ONBOTTOM)
+    onbottom, _ = resolve(Outcome.PIPELINE_ONBOTTOM, {"partial_spec": SUPPORT})
     lay, _ = resolve(Outcome.PIPELINE_LAY)
     assert onbottom.simulation.stages == [10]
     assert lay.simulation.stages == [8, 16]
@@ -472,14 +475,14 @@ def test_partial_spec_pipeline_is_used_verbatim() -> None:
         }
     }
     spec, ledger = resolve(
-        Outcome.PIPELINE_ONBOTTOM, PipelineResolverInputs(partial_spec=partial)
+        Outcome.PIPELINE_ONBOTTOM, PipelineResolverInputs(partial_spec={**SUPPORT, **partial})
     )
     assert spec.pipeline.name == "Trunkline"
     assert not any(r.field.startswith("pipeline.") for r in ledger.rows())
 
 
 def test_generates_pipeline_model_yaml(tmp_path: Path) -> None:
-    spec, _ = resolve(Outcome.PIPELINE_ONBOTTOM)
+    spec, _ = resolve(Outcome.PIPELINE_ONBOTTOM, {"partial_spec": SUPPORT})
     out = tmp_path / "pipeline_model"
     ModularModelGenerator.from_spec(spec).generate(out)
     assert (out / "master.yml").exists()
@@ -492,3 +495,36 @@ def test_ledger_comes_from_shared_common_module() -> None:
 
     _, ledger = resolve(Outcome.MOORING_STRENGTH)
     assert isinstance(ledger, AssumptionLedger)
+
+
+@pytest.mark.parametrize("normal", [None, 0, float("inf")])
+def test_onbottom_requires_support(normal):
+    seabed = {} if normal is None else {"stiffness": {"normal": normal}}
+    with pytest.raises(ValueError, match="normal"):
+        resolve("pipeline_onbottom", {"partial_spec": {"environment": {"seabed": seabed}}})
+
+
+def test_onbottom_connections_at_coated_radius(tmp_path):
+    import yaml
+
+    seabed = {"stiffness": {"normal": 100}}
+    spec, _ = resolve("pipeline_onbottom", {"partial_spec": {"environment": {"seabed": seabed}}})
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    line = yaml.safe_load(next(tmp_path.rglob("07_lines.yml")).read_text())["Lines"][0]
+    ends = next(value for key, value in line.items() if key.startswith("Connection,"))
+    # Level bed, 100 m depth plus 0.508/2 + 0.003 m to the centreline.
+    assert [end[0] for end in ends] == ["Fixed", "Fixed"]
+    assert [end[3] for end in ends] == pytest.approx([-99.743, -99.743])
+    assert ends[1][1] - ends[0][1] == 2000
+
+
+def test_riser_transverse_span():
+    spec, _ = resolve("riser_static", {"bottom_position": [25, 150, -100]})
+    assert spec.riser.lines[0].get_total_length() == pytest.approx(1.2 * math.hypot(150, 90), abs=0.0005)
+
+
+def test_offset_vessel_chords():
+    vessel = {"name": "vessel_1", "initial_position": [-150, 0, 0]}
+    spec, _ = resolve("mooring_strength", {"num_lines": 4, "partial_spec": {"generic": {"vessels": [vessel]}}})
+    for i, span in [(0, 910), (2, 610)]:
+        assert spec.mooring.lines[i].segments[0].length == pytest.approx(1.15 * math.hypot(span, 100), abs=0.0005)

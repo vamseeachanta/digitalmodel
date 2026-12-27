@@ -162,6 +162,10 @@ class OrcaFlexIntent(BaseModel):
     pipeline_material: Optional[str] = Field(
         default=None, description="[pipeline] Line-pipe steel grade (e.g. X65)."
     )
+    pipeline_normal_stiffness: Optional[float] = Field(
+        default=None, gt=0, allow_inf_nan=False, strict=True,
+        description="[pipeline] Seabed normal stiffness (kN/m³), required for on-bottom contact."
+    )
     pipeline_segment_length: Optional[float] = Field(
         default=None, description="[pipeline] FE mesh segment length (m)."
     )
@@ -204,7 +208,7 @@ riser_wall_thickness, riser_length, riser_configuration, riser_top_position, \
 riser_bottom_position (plus name, water_depth, vessel_name).
 - `pipeline_*` -> use the pipeline fields: pipeline_outer_diameter, \
 pipeline_wall_thickness, pipeline_length, pipeline_material, \
-pipeline_segment_length (plus name, water_depth).
+pipeline_segment_length, pipeline_normal_stiffness (plus name, water_depth).
 Leave the fields of the other families null.
 
 Your job is fact extraction, not engineering invention:
@@ -370,6 +374,9 @@ def intent_to_resolver_inputs(
             length=intent.pipeline_length,
             material=intent.pipeline_material,
             segment_length=intent.pipeline_segment_length,
+            partial_spec={"environment": {"seabed": {"stiffness": {
+                "normal": intent.pipeline_normal_stiffness
+            }}}} if intent.pipeline_normal_stiffness is not None else None,
         )
     else:  # mooring family (default)
         inputs = MooringResolverInputs(

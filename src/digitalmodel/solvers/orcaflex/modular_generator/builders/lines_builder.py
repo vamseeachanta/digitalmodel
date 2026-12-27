@@ -219,7 +219,22 @@ class LinesBuilder(BaseBuilder):
         seabed_slope = self.spec.environment.seabed.slope
         is_s_lay = self.spec.is_s_lay()
 
-        if self.spec.equipment.jlay is not None:
+        if self.spec.metadata.operation == "pipeline_onbottom":
+            from .context import BuilderContext
+            from .environment_builder import EnvironmentBuilder
+
+            if is_s_lay or self.spec.equipment.jlay or self.spec.equipment.tugs:
+                raise ValueError("pipeline_onbottom does not support installation equipment")
+            environment = EnvironmentBuilder(self.spec, BuilderContext()).build()["Environment"]
+            if seabed_slope or environment.get("SeabedType", "Flat") != "Flat":
+                raise ValueError("pipeline_onbottom requires a flat, level seabed")
+            layers = self._uniform_coating_layers("On-bottom contact")
+            radius = self.spec.pipeline.dimensions.outer_diameter / 2 + sum(t for t, _ in layers)
+            surface = finite("WaterSurfaceZ", environment.get("WaterSurfaceZ", 0))
+            z = surface - self.spec.environment.water.depth + radius
+            end_a = ["Fixed", 0, 0, z, 0, 90, 0, None]
+            end_b = ["Fixed", self.spec.get_total_pipeline_length(), 0, z, 0, 90, 0, None]
+        elif self.spec.equipment.jlay is not None:
             end_a, end_b = self._jlay_endpoints()
         elif is_s_lay:
             end_a, end_b = self._slay_endpoints()
@@ -229,7 +244,7 @@ class LinesBuilder(BaseBuilder):
                 "Fixed",  # Connection type
                 -101,  # X position (before pipeline start)
                 0,  # Y position
-                4.505,  # Z position (slightly above seabed)
+                4.505,  # Global Z position
                 0,  # Azimuth
                 90 + seabed_slope,  # Declination
                 0,  # Gamma

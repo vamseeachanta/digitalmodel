@@ -385,7 +385,7 @@ def test_author_spec_produces_pipeline_spec() -> None:
 
 
 def test_pipeline_onbottom_outcome_drives_single_stage() -> None:
-    intent = OrcaFlexIntent(outcome=Outcome.PIPELINE_ONBOTTOM)
+    intent = OrcaFlexIntent(outcome=Outcome.PIPELINE_ONBOTTOM, pipeline_normal_stiffness=100)
     result = author_spec(ProjectBundle(), "stability", author=StubAuthor(intent))
     assert result.spec.pipeline is not None
     assert result.spec.simulation.stages == [10]

@@ -53,11 +53,10 @@ class FileSizeOptimizer:
         """
         self.use_aggressive = use_aggressive
         self.lookup_table = self.AGGRESSIVE_LOOKUP if use_aggressive else self.SIZE_THREAD_LOOKUP
-        self._file_size_cache = {}
         
     def get_file_size_mb(self, file_path: str) -> float:
         """
-        Get file size in MB with caching.
+        Read the current file size in MiB.
         
         Args:
             file_path: Path to file
@@ -65,14 +64,8 @@ class FileSizeOptimizer:
         Returns:
             File size in megabytes
         """
-        if file_path in self._file_size_cache:
-            return self._file_size_cache[file_path]
-            
         try:
-            size_bytes = os.path.getsize(file_path)
-            size_mb = size_bytes / (1024 * 1024)
-            self._file_size_cache[file_path] = size_mb
-            return size_mb
+            return os.path.getsize(file_path) / (1024 * 1024)
         except (OSError, IOError) as e:
             logger.warning(f"Cannot get size of {file_path}: {e}")
             return 0.0
@@ -158,26 +151,25 @@ class FileSizeOptimizer:
         Returns:
             Tuple of (optimal_thread_count, reasoning_message)
         """
-        # Check if all files are YML files (no size optimization needed)
-        if file_paths and all(str(f).lower().endswith('.yml') for f in file_paths):
-            # For YML files, use maximum available threads (up to max_allowed)
-            # since these are small input files that generate SIM files
+        for name, bound in (("min_allowed", min_allowed), ("max_allowed", max_allowed)):
+            if name == "max_allowed" and bound is None:
+                continue
+            if isinstance(bound, bool) or not isinstance(bound, int) or bound <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+        if max_allowed is not None and min_allowed > max_allowed:
+            raise ValueError("min_allowed exceeds max_allowed")
+
+        simulations = [f for f in file_paths if not str(f).lower().endswith((".yml", ".yaml"))]
+        if file_paths and not simulations:
             cpu_count = os.cpu_count() or 1
-            if max_allowed:
-                optimal = min(max_allowed, cpu_count)
-            else:
-                optimal = cpu_count
-            
+            optimal = max(min_allowed, min(max_allowed or cpu_count, cpu_count))
             reason = (f"YML files: {len(file_paths)}, "
                      f"Using max threads: {optimal} (no file size dependency)")
             logger.info(f"Thread optimization: {reason}")
             return (optimal, reason)
         
         # Small YML inputs in a mixed list must not pull the median size down
-        stats = self.analyze_files(
-            [f for f in file_paths if not str(f).lower().endswith('.yml')]
-        )
-        
+        stats = self.analyze_files(simulations)
         if stats['count'] == 0:
             return (min_allowed, "No valid files found - using minimum threads")
         
@@ -242,6 +234,8 @@ class FileSizeOptimizer:
             Optimal thread count
         """
         size_mb = self.get_file_size_mb(file_path)
+        if size_mb <= 0:
+            raise ValueError(f"positive simulation size required for {file_path}")
         
         for max_size, threads in self.lookup_table:
             if size_mb <= max_size:
@@ -365,9 +359,9 @@ def demonstrate_optimizer():
         print("-"*40)
         
         # Mock file sizes
-        for file, size in zip(scenario['files'], scenario['sizes']):
-            optimizer._file_size_cache[file] = size
-        
+        sizes = dict(zip(scenario["files"], scenario["sizes"]))
+        optimizer.get_file_size_mb = sizes.__getitem__
+
         # Get optimal threads
         threads, reason = optimizer.get_optimal_threads(scenario['files'])
         print(f"Optimal threads: {threads}")

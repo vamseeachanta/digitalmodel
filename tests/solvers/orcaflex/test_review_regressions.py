@@ -851,3 +851,43 @@ def test_thread_choice_ignores_small_inputs_and_is_never_zero(monkeypatch):
         performance_monitor.psutil, "virtual_memory", lambda: SimpleNamespace(available=0.3e9, total=8e9)
     )
     assert performance_monitor.ResourceManager().calculate_optimal_threads([__file__]) == 1
+
+
+def test_regenerated_simulation_uses_current_size(tmp_path):
+    from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
+
+    optimizer = FileSizeOptimizer()
+    path = tmp_path / "run.sim"
+    for size, threads in [(1, 8), (101, 6)]:  # aggressive lookup splits at 100 MiB
+        with path.open("wb") as stream:
+            stream.truncate(size * 2**20)
+        assert optimizer.get_optimal_threads([path])[0] == threads
+        assert optimizer.get_file_size_mb(path) == size
+
+
+@pytest.mark.parametrize("low,high", [(4, 2), (1, -1), (1, 0), (True, 2), (1, 2.5), (0, None)])
+def test_thread_bounds(low, high):
+    from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
+
+    with pytest.raises(ValueError):
+        FileSizeOptimizer().get_optimal_threads(["a.yml"], high, low)
+
+
+def test_yaml_does_not_change_sim_median(monkeypatch):
+    from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
+
+    opt = FileSizeOptimizer()
+    monkeypatch.setattr(opt, "get_file_size_mb", lambda f: 1500 if f.endswith(".sim") else 1 / 1024)
+    assert opt.get_optimal_threads(["a.sim", "b.yaml", "c.YAML"])[0] == 2
+
+
+def test_empty_simulation_has_no_batch(tmp_path):
+    from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
+
+    path = tmp_path / "empty.sim"
+    path.touch()
+    opt = FileSizeOptimizer()
+    with pytest.raises(ValueError):
+        opt.get_optimal_threads_for_single_file(path)
+    with pytest.raises(ValueError):
+        opt.recommend_batch_strategy([path])
