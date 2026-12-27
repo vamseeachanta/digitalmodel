@@ -133,5 +133,10 @@
     "change": "Adds fire_water_demand of floater_screen.py: two synthetic deluge zones and two hydrants on a symmetric two-path ring main, with the pump discharge pressure and head for a 700 kPa remote requirement, checked against hand calculation H22. The pump redundancy check, ballast_list_trim, ring_main_network and ring_main_mesh stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
     "date": "2026-12-27",
     "revision": "AA"
+  },
+  {
+    "change": "H19 now requires formal analysis because the displacement factor is assumed. The screen caps displacement allowables, checks inverse pressure limits, preserves contraction and withholds the exemption for a straight run.",
+    "date": "2026-12-27",
+    "revision": "AB"
   }
 ]

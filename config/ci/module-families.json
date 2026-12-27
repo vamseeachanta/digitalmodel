@@ -6758,6 +6758,7 @@
   "tests/naval_architecture/test_regulatory_verification.py": "naval-architecture",
   "tests/naval_architecture/test_resistance_citations.py": "naval-architecture",
   "tests/naval_architecture/test_resistance_trim_comparison.py": "naval-architecture",
+  "tests/naval_architecture/test_resonance_margin_9109.py": "naval-architecture",
   "tests/naval_architecture/test_rudder_stock_torque_sweep.py": "naval-architecture",
   "tests/naval_architecture/test_scantlings.py": "naval-architecture",
   "tests/naval_architecture/test_screening_numeric_guards.py": "naval-architecture",
