@@ -18,8 +18,22 @@ def response(force, dt, period, damping, mass=1000., initial=0.):
     """Return displacement; -F/m maps applied force to the shared solver RHS.
 
     The solver's absolute acceleration is not a physical output of this mapping.
+
+    Accepted domain: ``force`` is a one-dimensional sequence of at least two
+    finite real samples in N (signed, unsigned or float integers included);
+    ``dt``, ``period`` and ``mass`` are finite positive real scalars (s, s,
+    kg); ``damping`` is a finite nonnegative real scalar (the solver also
+    bounds it); ``initial`` is a finite real scalar in m. Booleans, NaN,
+    None, complex, masked, date and time values, and text are refused by the
+    shared checks before any negation or division.
     """
-    return integrate_sdof(np.arange(len(force))*dt, -np.asarray(force, dtype=float)/mass,
+    samples = common_validate.finite_values('force', force)
+    dt = common_validate.positive('dt', dt)
+    period = common_validate.positive('period', period)
+    damping = common_validate.non_negative('damping', damping)
+    mass = common_validate.positive('mass', mass)
+    initial = common_validate.finite('initial', initial)
+    return integrate_sdof(np.arange(len(samples))*dt, -samples/mass,
                           natural_period_s=period, damping_ratio=damping,
                           mass_kg=mass, initial_displacement_m=initial).relative_displacement_m
 
