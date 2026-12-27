@@ -207,7 +207,8 @@ def test_confirmed_rows_have_two_sources(audit):
 
 def test_every_check_recomputes(audit):
     checks = [(r["id"], c) for r in audit["provisions"] for c in r.get("checks", [])]
-    assert len(checks) >= 37
+    # Exact, so deleting one check while adding another elsewhere still fails.
+    assert len(checks) == 42
     for rid, c in checks:
         assert check_matches(c), (rid, evaluate(c["expr"]), c)
 
@@ -256,6 +257,8 @@ def register_note(key: str, row: dict) -> str:
 
     Exactly one of ``source`` and ``assumed`` must be present, as nonempty text.
     """
+    if not isinstance(row, dict):
+        raise ValueError(f"{key}: register row must be a mapping, got {row!r}")
     notes = {k: row[k] for k in ("source", "assumed") if k in row}
     if len(notes) != 1:
         raise ValueError(f"{key}: needs exactly one of source/assumed, has {sorted(notes)}")
@@ -266,6 +269,9 @@ def register_note(key: str, row: dict) -> str:
 
 
 def register_note_counts(values: dict) -> Counter:
+    for k, v in values.items():
+        if not isinstance(v, dict):
+            raise ValueError(f"{k}: register row must be a mapping, got {v!r}")
     return Counter(register_note(k, v) for k, v in values.items()
                    if v.get("clause_status") == "to verify")
 
@@ -519,3 +525,30 @@ def test_wj_replacement_dated_to_21st_edition_supplement_3(rows):
         urls = [s["url"] for s in row["sources"]]
         assert any("f86ed982222e44c3b6ee42dc9ba39833" in u for u in urls), rid
         assert any("677aa.pdf" in u for u in urls), rid
+
+
+def test_usna_table_7_1_quoted_as_printed(rows):
+    """Review round 5: USNA Table 7.1 p. 13 prints graphite 10 A/m2 and 30-450
+    g/A-yr, scrap steel 200-9,000 g/A-yr; "10-30" mixed two columns."""
+    text = AUDIT.read_text(encoding="utf-8")
+    assert "10-30 A/m2" not in text
+
+    def usna(rid):
+        src, = [s for s in rows[rid]["sources"] if "USNA" in s["title"]]
+        assert src["url"].endswith("#page=13") and "p. 13" in src["locator"], rid
+        return src["value"]
+
+    assert usna("cp.iccp.graphite_max_current_density").startswith("10 A/m2 ")
+    assert usna("cp.iccp.graphite_consumption").startswith("30-450 g/A-yr")
+    assert usna("cp.iccp.scrap_steel").startswith("200-9,000 g/A-yr")
+    assert "7.1 % below" in rows["cp.iccp.graphite_max_current_density"]["finding"]
+    # Code's 20 lb = 9,071.8 g sits above the printed range, and 02N repeats
+    # TP-16 (the cited source), so no two independent sources agree.
+    scrap = rows["cp.iccp.scrap_steel"]
+    assert scrap["verdict"] == "assumed"
+    assert "repeats the TP-16" in scrap["finding"]
+
+
+def test_register_note_counts_refuses_null_row():
+    with pytest.raises(ValueError, match="k: register row must be a mapping"):
+        register_note_counts({"k": None})

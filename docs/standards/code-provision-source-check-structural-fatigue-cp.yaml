@@ -66,12 +66,20 @@
 # WJ replacement to Errata and Supplement 3 (October 2007) of the 21st edition,
 # as main's sn_library.py already does, not to the 22nd edition (2014). The
 # API supplement and the DNV comparison for BOEMRE are added as sources.
+#
+# Review round 5 (27 Dec 2026, the second reader): USNA Table 7.1 (p. 13) is
+# quoted as the rendered page prints it. Graphite: recommended current density
+# 10 A/m2 (one value; "30" was the consumption column), consumption 30-450
+# g/A-yr. Scrap steel: consumption 200-9,000 g/A-yr. Scrap steel is downgraded
+# to assumed: MIL-HDBK-1004/10 p. 104 repeats the TP-16 p. 5 sentence (the
+# code's cited source), and the code's 9,071.8 g lies 0.8 % above the top of
+# USNA's 45:1 range, which is not agreement under the rule above.
 meta:
   revision: "b19f094ba19d358e49f4bddbb8b5c26e0b3e75c2"
   observed_on: "2026-12-23"
   scope: structural, fatigue, materials, cathodic protection, corrosion
   part: 1 of 2
-  counts: {provisions: 56, confirmed: 7, issue: 12, assumed: 37}
+  counts: {provisions: 56, confirmed: 6, issue: 12, assumed: 38}
 
 provisions:
   # ------------------------------------------------------------ fatigue: sn_library
@@ -216,8 +224,9 @@ provisions:
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "graphite consumption soil and fresh 2.5 lb/A-yr, sea 1.6-2.5 lb/A-yr (design 2.5)"
     verdict: assumed
-    finding: "MIL-HDBK-1004/10 p. 104 repeats the guidance of TP-16 p. 4, the code's cited source, so it is not an independent second source. The other two rates, 2.0 lb/A-yr and 450 g/A-yr (0.992 lb), do not establish 2.5 lb; they are lower, so at equal mass and current the code's 2.5 gives the shorter life. Sea range 1.6-2.5 lb = 0.726-1.134 kg."
+    finding: "MIL-HDBK-1004/10 p. 104 repeats the guidance of TP-16 p. 4, the code's cited source, so it is not an independent second source. The other two rates, 2.0 lb/A-yr and the USNA range 30-450 g/A-yr (0.066-0.992 lb), do not establish 2.5 lb; they are lower, so at equal mass and current the code's 2.5 gives the shorter life. Sea range 1.6-2.5 lb = 0.726-1.134 kg."
     checks:
+      - {what: "30 g in lb", expr: "30/453.59237", value: 0.066}
       - {what: "450 g in lb", expr: "450/453.59237", value: 0.992}
       - {what: "1.6 lb in kg", expr: "1.6*0.45359237", value: 0.726}
       - {what: "2.5 lb in kg", expr: "2.5*0.45359237", value: 1.134}
@@ -225,26 +234,34 @@ provisions:
       - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=104", locator: "para 6.6.1.4(c), PDF p. 104; p. 55", value: "2.5 lb/A-yr soil and fresh; 1.6-2.5 seawater (same guidance as TP-16)", kind: government}
       - {title: "Electrical Technical Paper 16 (code's cited source)", publisher: "US DoD TSEWG", year: 2017, url: "https://nibs-s3-wbdg3-production.s3.us-east-1.amazonaws.com/FFC/DOD/STC/tsewg_tp16.pdf#page=4", locator: "p. 4", value: "as 02N", kind: government}
       - {title: "UFC 3-570-02A (TM 5-811-7)", publisher: "US DoD", year: 2005, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02a_2005.pdf#page=32", locator: "example pp. 31-32", value: "2.0 lb/A-yr (differs)", kind: government}
-      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf", locator: "Table 7.1", value: "450 g/A-yr (differs)", kind: university}
+      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf#page=13", locator: "Table 7.1, p. 13", value: "30-450 g/A-yr (differs)", kind: university}
   - id: cp.iccp.graphite_max_current_density
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "graphite maximum current density sea 3.75, fresh 0.25, soil 1.0 A/ft2"
     verdict: assumed
-    finding: "MIL-HDBK-1004/10 p. 104 matches but repeats the guidance of TP-16 p. 4, the code's cited source. The USNA range 10-30 A/m2 covers only the soil value: sea 3.75, fresh 0.25 and soil 1.0 A/ft2 are 40.365, 2.691 and 10.764 A/m2. No independent agreement across the three environments."
+    finding: "MIL-HDBK-1004/10 p. 104 matches but repeats the guidance of TP-16 p. 4, the code's cited source. USNA Table 7.1 gives one recommended current density, 10 A/m2, for no stated environment. Sea 3.75, fresh 0.25 and soil 1.0 A/ft2 are 40.365, 2.691 and 10.764 A/m2; the USNA value is 7.1 % below even the soil value and matches none of the three. No independent agreement."
     checks:
       - {what: "sea 3.75 A/ft2 in A/m2", expr: "3.75/0.3048**2", value: 40.365}
       - {what: "fresh 0.25 A/ft2 in A/m2", expr: "0.25/0.3048**2", value: 2.691}
       - {what: "soil 1.0 A/ft2 in A/m2", expr: "1.0/0.3048**2", value: 10.764}
+      - {what: "USNA 10 A/m2 relative to soil, %", expr: "(10/(1.0/0.3048**2)-1)*100", value: -7.1}
     sources:
       - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=104", locator: "table of recommended maximum current density for graphite anodes, PDF p. 104", value: "3.75 / 0.25 / 1.0 A/ft2 (same guidance as TP-16)", kind: government}
-      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf", locator: "Table 7.1", value: "10-30 A/m2 (soil value only)", kind: university}
+      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf#page=13", locator: "Table 7.1, p. 13", value: "10 A/m2 recommended current density (one value, no environment)", kind: university}
   - id: cp.iccp.scrap_steel
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "scrap steel consumption 20 lb/A-yr"
-    verdict: confirmed
+    verdict: assumed
+    finding: "MIL-HDBK-1004/10 p. 104 repeats the TP-16 p. 5 sentence (about 20 lb/A-yr for ordinary steel, in the high silicon cast iron paragraph), the code's cited source, so it is not an independent second source. USNA Table 7.1 prints a range of 200-9,000 g/A-yr (45:1); the code's 20 lb = 9,071.8 g is 0.8 % above its top, outside the printed range, so the table does not confirm the value."
+    checks:
+      - {what: "20 lb in g", expr: "20*453.59237", value: 9071.8}
+      - {what: "20 lb above USNA top 9000 g, %", expr: "(20*453.59237/9000-1)*100", value: 0.8}
+      - {what: "USNA range ratio", expr: "9000/200", value: 45}
     sources:
-      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf", locator: "p. 104", value: "about 20 lb/A-yr", kind: government}
-      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf", locator: "Table 7.1", value: "9000 g/A-yr", kind: university}
+      - {title: "UFC 3-570-02N (MIL-HDBK-1004/10)", publisher: "US DoD", year: 2004, url: "https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_3_570_02n_2004.pdf#page=104", locator: "para 6.6.2, PDF p. 104", value: "approximately 20 lbs/A yr for ordinary steel (same sentence as TP-16)", kind: government}
+      - {title: "Electrical Technical Paper 16 (code's cited source)", publisher: "US DoD TSEWG", year: 2017, url: "https://nibs-s3-wbdg3-production.s3.us-east-1.amazonaws.com/FFC/DOD/STC/tsewg_tp16.pdf#page=5", locator: "p. 5", value: "approximately 20 pounds per ampere-year for ordinary steel", kind: government}
+      - {title: "USNA EN380 Appendix, Table 7.1", publisher: "US Naval Academy", year: null, url: "https://www.usna.edu/NAOE/_files/documents/Courses/EN380/Course_Notes/zAppendix_A_Cathodic_Protection_Design.pdf#page=13", locator: "Table 7.1, p. 13", value: "200-9,000 g/A-yr (range; code is 0.8 % above its top)", kind: university}
+    tried: "no third source with a scrap steel rate independent of TP-16 was found; USNA gives only a 45:1 range"
   - id: cp.iccp.magnetite
     file: src/digitalmodel/cathodic_protection/iccp_design.py
     provision: "magnetite consumption 40 g/A-yr and current density 10-500 A/m2"
