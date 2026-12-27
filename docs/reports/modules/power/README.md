@@ -39,6 +39,10 @@ example: 1804.220 A full load, 0.973 % source impedance and 26,835 A at the
 infinite bus. No code change; F14 (the rating check does not use
 `within_limit`) is open.
 
+Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
+rating equal to the computed fault current within 1e-9 relative is satisfied.
+The reported margin is unchanged.
+
 Rebuild from the repository root:
 
 ```sh
