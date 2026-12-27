@@ -10,10 +10,23 @@ whatever code, safety factors and damaged-state allowances the solver
 applied; this summary applies no code factor of its own and makes no
 acceptance beyond the comparison UC <= limit.
 
-Accepted input: a mapping of id to UC, or a sequence of (id, UC) pairs. Ids
-are non-empty strings and must be unique. UCs are finite real numbers of zero
-or more. bool, None, NaN, inf, str and negative values are refused. An empty
-set is refused, because a summary of nothing would read as a pass.
+Accepted input (checked with ``digitalmodel.common.validate``):
+
+- ``items``: a mapping of id to UC, or an iterable of (id, UC) tuples. Ids are
+  non-empty strings and must be unique. Each UC is a real scalar of zero or
+  more (``validate.non_negative``): a Python int, float, Fraction or Decimal,
+  a NumPy integer or float, or a 0-d numeric array. A UC of -0.0 is read as 0.0.
+- ``kind``: "member" or "joint".
+- ``limit``: a real scalar above zero (``validate.positive``), default 1.0.
+
+Refused, always with ValueError: ``items`` of None or not iterable, an empty
+set (a summary of nothing would read as a pass), bool and NumPy bool, None,
+NaN, inf, negative values, masked entries, complex numbers, ``timedelta``,
+``datetime``, ``np.timedelta64``, ``np.datetime64`` and text such as "1.0".
+
+The note rounds the governing UC to 4 significant digits, unless the rounding
+would put it on or across the printed limit; then it prints the UC in full, so
+a UC of 1.00004 reads "UC 1.00004 > 1", never "UC 1 > 1".
 """
 
 from __future__ import annotations
@@ -21,7 +34,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from digitalmodel.common._screening import require_non_negative, require_positive
+from digitalmodel.common import validate
+from digitalmodel.common._screening import compared_texts
 
 KINDS = ("member", "joint")
 
@@ -42,7 +56,12 @@ class UnityCheckSummary:
 
 
 def _pairs(items: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[tuple[str, float]]:
-    raw = list(items.items()) if isinstance(items, Mapping) else list(items)
+    if isinstance(items, Mapping):
+        raw = list(items.items())
+    elif isinstance(items, (str, bytes)) or not isinstance(items, Iterable):
+        raise ValueError(f"unity checks must be a mapping or (id, UC) pairs, got {items!r}")
+    else:
+        raw = list(items)
     if not raw:
         raise ValueError("unity checks are empty: nothing to summarise")
     seen: set[str] = set()
@@ -56,7 +75,8 @@ def _pairs(items: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[t
         if item_id in seen:
             raise ValueError(f"unity check id {item_id!r} is repeated")
         seen.add(item_id)
-        pairs.append((item_id, require_non_negative(f"UC of {item_id}", uc)))
+        # "+ 0.0" reads -0.0 as 0.0, so the note never shows "UC -0".
+        pairs.append((item_id, validate.non_negative(f"UC of {item_id}", uc) + 0.0))
     return pairs
 
 
@@ -73,10 +93,13 @@ def summarise_unity_checks(
     limit: the UC limit, finite and above zero (default 1.0). UC == limit
     is within the limit.
     """
-    if kind not in KINDS:
+    if not isinstance(kind, str) or kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
-    lim = require_positive("limit", limit)
-    pairs = _pairs(items)
+    try:
+        lim = validate.positive("limit", limit)
+        pairs = _pairs(items)
+    except TypeError as exc:  # validate refuses a non-number with TypeError
+        raise ValueError(str(exc)) from exc
 
     top = max(uc for _, uc in pairs)
     governing = tuple(i for i, uc in pairs if uc == top)
@@ -90,15 +113,16 @@ def summarise_unity_checks(
     exceeds = top > lim
     status = "exceeds_limit" if exceeds else "within_limit"
     tie = f" (tied with {', '.join(governing[1:])})" if len(governing) > 1 else ""
+    top_text, lim_text = compared_texts(top, lim)
     if exceeds:
         note = (
-            f"{len(over)} of {len(pairs)} {kind} checks exceed UC {lim:g}; "
-            f"{kind} {governing[0]}{tie} governs at UC {top:.4g} > {lim:g}."
+            f"{len(over)} of {len(pairs)} {kind} checks exceed UC {lim_text}; "
+            f"{kind} {governing[0]}{tie} governs at UC {top_text} > {lim_text}."
         )
     else:
         note = (
-            f"All {len(pairs)} {kind} checks are within UC {lim:g}; "
-            f"{kind} {governing[0]}{tie} governs at UC {top:.4g} <= {lim:g}."
+            f"All {len(pairs)} {kind} checks are within UC {lim_text}; "
+            f"{kind} {governing[0]}{tie} governs at UC {top_text} <= {lim_text}."
         )
     return UnityCheckSummary(
         kind=kind,
