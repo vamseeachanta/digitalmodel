@@ -14,6 +14,7 @@ import pytest
 from digitalmodel.data_systems.engineering_databases import CatalogueValidationError
 from digitalmodel.parametrics.case_spec import validate_case_spec
 from digitalmodel.riser_database.landing_strings import (
+    ROOT,
     SOURCE_FIELDS,
     base_case_spec,
     expand_matrix,
@@ -98,3 +99,30 @@ def test_matrix_axes_required(key, bad):
     axes[key] = bad
     with pytest.raises(ValueError, match=key):
         expand_matrix(ROW, **axes, gravity_m_s2=9.80665, surface_pressure_pa=0, source="example")
+
+
+_CONNECTION = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
+               "ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, "
+               "ConnectionzRelativeTo")
+
+
+def test_payload_gap_names_what_hangs_below_end_b_in_the_example():
+    """Read-back of the payload gap: B01 carries the string on below End B."""
+    from digitalmodel.riser_database.drilling_riser_stackups import _read_include
+
+    row = landing_string_row(ROW)
+    source_dir = ROOT / row["source_dir"]
+    lines = _read_include(source_dir, "07_lines.yml")["Lines"]
+    ends = {line["Name"]: [c[0] for c in line[_CONNECTION]] for line in lines}
+    end_b = ends[row["line_name"]][1]
+    below = [line for line in lines if ends[line["Name"]][0] == end_b]
+    assert [line["Name"] for line in below] == ["Drill String Below BOP"]
+    buoys = {b["Name"]: b for b in _read_include(source_dir, "01_general.yml")["3DBuoys"]}
+    text = row["gaps"]["payload"]
+    assert "no hanger, completion or tool payload" not in text
+    for line in below:
+        line_type, length, _ = line["LineType, Length, TargetSegmentLength"][0]
+        tip = buoys[ends[line["Name"]][1]]
+        assert f"'{line['Name']}' ({length:g} m of {line_type})" in text
+        assert f"3D buoy '{tip['Name']}' ({tip['Mass']:g} te, {tip['Volume']:g} m3)" in text
+    assert f"only the {row['string_length_m']:g} m line above" in text

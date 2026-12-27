@@ -222,8 +222,10 @@ def load_scenario(path: str | Path) -> dict:
     """Read a scenario YAML file; ``run_scenario`` checks its contents."""
     import yaml
 
+    from ._yaml import UniqueKeyLoader
+
     with open(path, encoding="utf-8") as fh:
-        scenario = yaml.safe_load(fh)
+        scenario = yaml.load(fh, Loader=UniqueKeyLoader)  # noqa: S506
     if not isinstance(scenario, dict):
         raise ValueError(f"{path} must hold a mapping")
     return scenario

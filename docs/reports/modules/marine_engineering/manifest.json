@@ -1,16 +1,16 @@
 {
   "artifacts": {
-    "README.md": "e2b51a88a11e88eb885857142633dfd8d2a99d96653597082c2bcab65445abad",
-    "changes.json": "8a3c5e5b2d0cd694a4fb6b0022fbb5a0b6ebd1a53061e0995de63335f43fdd8f",
-    "index.html": "9f880f8b51ec4fa4f11e084c9b7d1f356b6584f285b968afe4349729f47a573d",
+    "README.md": "5013b6504650d0ea0f40b427adaec9caccc6a9ff45c8108cc7b8c1480cc7a76c",
+    "changes.json": "c971d381858266f7a19638f56911117558d17b11f2fdbcaa50f5038deeb58d7a",
+    "index.html": "f1005bd15b4be0a7f88af1e01c8c804cbba496f7c8cf7c9a2765e25e41f7e4fe",
     "results.json": "2ceaff2c4bda928247c556490dc6dcf56b615cb9d8c2af9f039f5b31b065e88d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_marine_engineering_module_report.py",
-  "generator_sha256": "a2365f83a3297db8030a300e959a9f8b695e95017724de133a95977b22045a41",
+  "generator_sha256": "4841ae5a64114ab864cd9ea6f83cb30cd10170f7765a4210f965f8b68563a06d",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "66be9cfc2d527985e97311cebdd3ee0521d46207",
+  "reviewed_source_revision": "336cbacf43a1dca5da61d553139a0996b4b94da7",
   "schema_version": 1,
   "sources": {
     "benchmarks/moored_vessel_loads/cases.yaml": "8f74cf876f2bb4fc281752a9ab3ce72d4f15d62c3937d1788a310772bb0f5738",

@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from digitalmodel.asset_integrity.mooring_chain_degradation import router
+from digitalmodel.workflow_registry import _UniqueLoader
 
 
 def main(argv=None) -> int:
@@ -32,7 +33,7 @@ def main(argv=None) -> int:
                 raise ValueError("output destination collides with input")
             if destination.exists() or destination.is_symlink():
                 raise ValueError("output destination already exists; choose a new name")
-        cfg = yaml.safe_load(args.input.read_text(encoding="utf-8"))
+        cfg = yaml.load(args.input.read_text(encoding="utf-8"), Loader=_UniqueLoader)
         if not isinstance(cfg, dict):
             raise ValueError("inspection YAML must be a mapping")
         payload = router(cfg)["mooring_chain_degradation"]
