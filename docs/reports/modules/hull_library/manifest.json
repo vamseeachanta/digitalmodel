@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "b27cc6e13dfe7a55f2cfcf4ea413d8ba064877b5894720bd25096a34f6540062",
     "changes.json": "7ae6317babe6f13ee19994e1a0bd48774c189f9cd3934f911b92aa6431558fdc",
-    "index.html": "7f1e06c9459c20b30eb19aad4ec469cd05f16fa53348a99f6c7c351a255ce867",
+    "index.html": "bcc064ad04c4e7bde09af606fcd66e0f84b679490521f5ae3d4c9ac81a1ef451",
     "results.json": "8409ea8058d1136053031a4f33bf02630dab4af1dbc99fc83e56358bb3bfe193"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -17,7 +17,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/hydrodynamics/hull_library/__init__.py": "f684af1e6515b36a497caeb8acc00b20820936737455081ecf1be364a9a1d2d2",
     "src/digitalmodel/hydrodynamics/hull_library/_panel_geometry.py": "975a5518b9088b3a06994aa76f153b93168cce45bf9fdf5cc9cc128b9313b7f2",
-    "src/digitalmodel/hydrodynamics/hull_library/catalog.py": "961f78fe6ad3d154e4dc636a726afd4bffad0c3f9d08adfb564564ce7e9dabe0",
+    "src/digitalmodel/hydrodynamics/hull_library/catalog.py": "60c58cc6626b686e775d0fa8f14d0754ff041891359e67fe23cc979ce48a3347",
     "src/digitalmodel/hydrodynamics/hull_library/docs/agent-pack.md": "0b30f2f850e1387af1e935342a74191882a595426171fb3331bbee5f63ffc4c4",
     "src/digitalmodel/hydrodynamics/hull_library/docs/worked-panel-scaling.md": "699774a1627a21a30b9bb6546199d07b69447ccd7ab204de1a14bd341f71cc7a",
     "src/digitalmodel/hydrodynamics/hull_library/lookup.py": "51ef85dfab5198a077c9c778f3b7c1900db7cc29db14fabe1581256f55e78a09",
