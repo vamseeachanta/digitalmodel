@@ -46,7 +46,10 @@ support path, so their stinger blocks are not established.
 Every row holds its source vessel (`vessel`: vessel type length, Draught1 mass,
 the diagonal of its inertia tensor, centre of mass, initial position and
 orientation). `pipelay_cases.slay_vessel` writes it as the generator's `Vessel`
-block. The source vessel type holds no beam or draft, so the caller gives both.
+block. The [OrcaFlex vessel type length](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes%2CStructure.htm)
+is the length between perpendiculars. The generator uses this 103 m value as
+an assumed `loa` to preserve scaling. Actual length overall is not established.
+The source vessel type holds no beam or draft, so the caller gives both.
 The source RAOs and vessel motion settings are not carried.
 
 Every row holds the source `Pipe` line sections (`line_sections`: line type,
