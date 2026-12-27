@@ -16,8 +16,8 @@ With the gauge internal pressure at the riser top given, a single casing (no inn
 along the joint from the effective tension by the Sparks relation
 ``T_tw = T_eff + p_i A_i - p_e A_e`` (C. P. Sparks, ASME J. Energy Resour.
 Technol. 106(1), 1984), with hydrostatic ``p_i = p_top + rho_c g (L - z)`` and
-``p_e = rho_w g (L - z)``: the water surface is at the riser top, as in the
-submerged weight used over the whole length by the screen; axial stress ``s_a = T_tw / A_steel``
+``p_e = rho_w g max(depth - z, 0)``. The default water depth is L. The
+axial stress ``s_a = T_tw / A_steel``
 and the extreme-fibre axial-plus-bending stress on the tension side,
 ``s_a + |M| (OD / 2) / I``, and on the compression side, ``s_a - |M| (OD / 2) / I``,
 follow. The peak is the largest magnitude over both fibres, with its sign: when
@@ -261,19 +261,19 @@ def screen_ttr_tapered_stress_joint(
     top_internal_pressure_pa: float | None = None,
     allowable_stress_pa: float | None = None,
     joint_end_stress_concentration_factors: Sequence[float] | None = None,
+    water_depth_m: float | None = None,
 ) -> TTRTaperedJointResult:
     """Screen one TTR with a tapered stress joint clamped at the wellhead.
 
     Inputs are those of :func:`~digitalmodel.subsea.riser.ttr_screening.screen_ttr`
     plus the joint length and its wall at the wellhead (at least the riser wall);
     the bore is the riser bore throughout. The submerged weight of the joint
-    enters the total weight, the tension factor and ``T(z)``. ``joint_*`` arrays
+    enters the total weight, the tension factor and ``T(z)``. Buoyancy ends at
+    ``water_depth_m`` above the wellhead (default at the riser top). ``joint_*`` arrays
     sample the joint at ``n_joint_points`` equally spaced sections from the
     wellhead to the joint top.
 
-    With ``top_internal_pressure_pa`` (gauge, at the riser top; the water
-    surface is taken at the riser top, consistent with the submerged weight
-    over the whole length) a single casing gets the ``joint_true_wall_tension_n``,
+    With ``top_internal_pressure_pa`` (gauge, at the riser top) a single casing gets the ``joint_true_wall_tension_n``,
     ``joint_axial_stress_pa``, ``joint_combined_axial_stress_pa`` (tension-side
     fibre) and ``joint_compression_side_axial_stress_pa`` arrays, the peak
     magnitude over both fibres (``peak_joint_combined_axial_stress_pa``) and the
@@ -317,6 +317,7 @@ def screen_ttr_tapered_stress_joint(
     each at least 1. Python and NumPy integers and floats are accepted alike.
     """
     L = validate.positive("length_m", length_m)
+    depth = L if water_depth_m is None else validate.positive("water_depth_m", water_depth_m)
     outer_diameter_m = validate.positive("outer_diameter_m", outer_diameter_m)
     wall_thickness_m = validate.positive("wall_thickness_m", wall_thickness_m)
     steel_density_kg_m3 = validate.positive("steel_density_kg_m3", steel_density_kg_m3)
@@ -397,15 +398,22 @@ def screen_ttr_tapered_stress_joint(
     w0, w_mid, w_top = ws_scalar(0.0), ws_scalar(0.5 * lj), ws_scalar(lj)
     c2 = 2.0 * (w0 - 2.0 * w_mid + w_top) / lj**2
     c1 = (w_top - w0) / lj - c2 * lj
-    joint_weight = w0 * lj + c1 * lj**2 / 2.0 + c2 * lj**3 / 3.0
+    buoyancy = seawater_density_kg_m3 * STANDARD_GRAVITY * math.pi / 4
 
     def cumulative_weight(z):
         z = np.asarray(z, dtype=float)
         zj = np.minimum(z, lj)
         inside = w0 * zj + c1 * zj**2 / 2.0 + c2 * zj**3 / 3.0
-        return inside + w_r * np.maximum(z - lj, 0.0)
+        weight = inside + w_r * np.maximum(z - lj, 0.0)
+        if depth >= L:
+            return weight
+        # Integral of diameter squared over the dry part of the linear taper.
+        a, b = bore + 2 * wall(depth), bore + 2 * wall(zj)
+        dry_joint = np.maximum(zj - depth, 0.0) * (a**2 + a * b + b**2) / 3
+        dry_uniform = np.maximum(z - max(lj, depth), 0.0) * outer_diameter_m**2
+        return weight + buoyancy * (dry_joint + dry_uniform)
 
-    total = joint_weight + w_r * (L - lj)
+    total = float(cumulative_weight(L))
     t_top = float(top_tension_n) if top_tension_n is not None else float(tension_factor) * total
     t_base = t_top - total
     if t_base <= 0:
@@ -442,7 +450,7 @@ def screen_ttr_tapered_stress_joint(
         g = STANDARD_GRAVITY
         a_i = math.pi / 4.0 * bore**2
         p_i = float(p_top) + contents_density_kg_m3 * g * (L - joint_z)
-        p_e = seawater_density_kg_m3 * g * (L - joint_z)
+        p_e = seawater_density_kg_m3 * g * np.maximum(depth - joint_z, 0.0)
         t_tw = tension_of(joint_z) + p_i * a_i - p_e * math.pi / 4.0 * joint_od**2
         s_a = t_tw / (math.pi / 4.0 * (joint_od**2 - bore**2))
         s_c = s_a + np.abs(joint_s)  # tension-side fibre

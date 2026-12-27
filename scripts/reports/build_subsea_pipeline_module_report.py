@@ -17,7 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/pipeline"
-REVIEWED_REVISION = "9a5884c4697f7dbf6a6c4bada23fc23e76f14670"
+REVIEWED_REVISION = "2a7cb78d5e6dbe48ab03ca248844b9b67bf1aaad"
 REVIEWED = {
     "simplified_checks": f"{PACKAGE}/simplified_checks.py",
     "span_natural_frequency": f"{PACKAGE}/free_span/span_natural_frequency.py",
@@ -36,7 +36,9 @@ SOURCES = [*REVIEWED.values(), f"{PACKAGE}/free_span/models.py",
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3313: public API inventory of the pressure and "
             "local-buckling screen, the free-span natural frequency and free thermal growth, "
-            "hand-checked synthetic values; the review found no defect requiring a change."}]
+            "hand-checked synthetic values; the review found no defect requiring a change."},
+           {"revision": "B", "date": "2026-12-27", "change":
+            "Correct the pinned span frequencies for vertical sag under axial load."}]
 # Synthetic 323.9 mm x 15.9 mm line pipe; not a project pipe. SI units.
 INPUTS = {
     "outer_diameter_m": 0.3239,
@@ -222,7 +224,7 @@ def render(data):
 <header><h1>Subsea pipeline module analysis</h1><p>Pressure and local-buckling screening, free-span natural frequency and free thermal growth</p></header>
 <nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. The review found no defect that required a code change; four observations are recorded in section 8. Standard compliance is NOT_EVALUATED.</p>
+<p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. Revision B corrects the vertical sag contribution (section 8). Standard compliance is NOT_EVALUATED.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
 <p>Reviewed source revision: <code>{REVIEWED_REVISION}</code>. The manifest binds the exact source bytes. <code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the DNV-RP-F105 free-span natural frequency [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
@@ -231,13 +233,13 @@ def render(data):
 <p>All inputs are synthetic SI values: a 323.9 mm × 15.9 mm line pipe with 450 MPa yield and 535 MPa tensile strength. The partial factors are the package defaults (γ_m = 1.15, γ_SCPC = 1.05, γ_SC = 1.138, α_U = 0.96, α_fab = 0.85), which the package itself marks as not checked against the standard. The span uses the <code>PipeSpanInput</code> defaults for steel (207 GPa, 7850 kg/m³) and sea water (1025 kg/m³).</p>
 <table><thead><tr><th>Input</th><th>Value</th></tr></thead><tbody>{inputs}</tbody></table>
 <h2 id="s4">4. Method</h2>
-<p>[C] f_cb = α_U min(f_y, f_u/1.15); P_b = (2t/D) f_cb α_fab; containment utilisation P_li γ_m γ_SCPC / P_b. Local buckling U = (M/M_c)² + Δp/p_c + |S|/S_c with R = t f_y/(γ_m γ_SC), S_c = π D R, M_c = S_c D/4 and p_c = 2R/D. Von Mises for plane stress √(σ_l² − σ_l σ_h + σ_h² + 3τ²). Buckle-arrest expression 10.7 f_y t² (t/D)^0.4 / γ_m. [F] f_n = C1/(2π L²) √(EI/m_e) √(1 + C_e (δ/D)²) √(1 + S/P_cr), with C1 = 9.87 (pinned-pinned), C_e = 0.4 in-line and 0.2 cross-flow, P_cr = π² EI/L² and m_e = steel + contents + C_a ρ_w π D²/4, C_a = 0.68 + 1.6/(1 + 5 e/D) below e/D = 0.8. [X] ΔL = L α ΔT.</p>
+<p>[C] f_cb = α_U min(f_y, f_u/1.15); P_b = (2t/D) f_cb α_fab; containment utilisation P_li γ_m γ_SCPC / P_b. Local buckling U = (M/M_c)² + Δp/p_c + |S|/S_c with R = t f_y/(γ_m γ_SC), S_c = π D R, M_c = S_c D/4 and p_c = 2R/D. Von Mises for plane stress √(σ_l² − σ_l σ_h + σ_h² + 3τ²). Buckle-arrest expression 10.7 f_y t² (t/D)^0.4 / γ_m. [F] f_n = C1/(2π L²) √(EI/m_e) √(1 + S/P_cr + C_e (δ/D)²), with C1 = 9.87 (pinned-pinned), C_e = 0 in-line and 0.8 cross-flow, P_cr = π² EI/L² and m_e = steel + contents + C_a ρ_w π D²/4, C_a = 0.68 + 1.6/(1 + 5 e/D) below e/D = 0.8. [X] ΔL = L α ΔT.</p>
 <h2 id="s5">5. Worked calculation</h2>
 <p>[H1] 535/1.15 = 465.2 MPa exceeds 450 MPa, so f_cb = 0.96 × 450 = 432 MPa; P_b = 2 × 0.0159/0.3239 × 432 × 0.85 MPa; utilisation 20 × 1.15 × 1.05 / P_b.</p>
 <p>[H2] R = 0.0159 × 450×10⁶ / (1.15 × 1.138) N/m; S_c = π × 0.3239 × R; M_c = S_c × 0.3239/4; p_c = 2R/0.3239; U = (300×10³/M_c)² + 10×10⁶/p_c + 500×10³/S_c.</p>
 <p>[H3] √(100² − 100 × 200 + 200² + 3 × 20²) = √31200 MPa.</p>
 <p>[H4] 10.7 × 450×10⁶ × 0.0159² × (0.0159/0.3239)^0.4 / 1.15 N.</p>
-<p>[H5] ID = 0.2921 m; EI = 207×10⁹ × π/64 × (0.3239⁴ − 0.2921⁴); e/D = 0.1/0.3239, C_a = 0.68 + 1.6/(1 + 5 e/D); m_e = 7850 π/4 (0.3239² − 0.2921²) + 900 π/4 × 0.2921² + C_a × 1025 × π/4 × 0.3239²; P_cr = π² EI/30²; f_n = 9.87/(2π × 900) √(EI/m_e) √(1 + C_e (0.05/0.3239)²) √(1 − 100×10³/P_cr).</p>
+<p>[H5] ID = 0.2921 m; EI = 207×10⁹ × π/64 × (0.3239⁴ − 0.2921⁴); e/D = 0.1/0.3239, C_a = 0.68 + 1.6/(1 + 5 e/D); m_e = 7850 π/4 (0.3239² − 0.2921²) + 900 π/4 × 0.2921² + C_a × 1025 × π/4 × 0.3239²; P_cr = π² EI/30²; f_n = 9.87/(2π × 900) √(EI/m_e) √(1 − 100×10³/P_cr + C_e (0.05/0.3239)²).</p>
 <p>[H6] 1000 × 1.17×10⁻⁵ × 60 = 0.702 m.</p>
 <h2 id="s6">6. Checks</h2>
 <p>The report tests [Q] compare the canonical results and a fresh run of the public functions with H1 to H6 at relative tolerance 1e-12, which covers floating-point and 13-digit serialization roundoff; absolute tolerance is zero. A negative control changes a delivered value, regenerates an internally consistent report and manifest, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The existing module tests [T] carry further hand values and input refusals.</p>
@@ -247,11 +249,11 @@ def render(data):
 <table><thead><tr><th>Span and thermal quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>{span_rows}</tbody></table>
 <details><summary>Canonical calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
-<p>No defect requiring a code change was found in the functions in scope. Observations, without a change:</p>
+<p>The fourth observation led to the frequency correction in revision B.</p>
 <ul><li>O1. The module docstring of [C] names its source as DNV-OS-F101 (2013) Section 5, the edition before DNV renamed the standard DNV-ST-F101; clause equivalence between the two editions is not established. Its burst and combined-loading expressions are simplified forms, not that standard's equations, and the default factors are not checked against it; the docstring states this. A utilisation below 1.0 does not show code compliance.</li>
 <li>O2. <code>buckle_arrest_capacity</code> returns a force in N, not a pressure, and its coefficient 10.7 has no qualified source; it is reported here only as the value of the expression and should not be compared with a pressure.</li>
 <li>O3. [F] codes C1 = 9.87 for pinned-pinned ends where its comment reads π² (9.8696); the coded value is 0.004 % higher, and so is the frequency. The value is kept so that existing results are unchanged.</li>
-<li>O4. [F] applies the axial and sag corrections as separate square-root factors. Whether the cited DNV-RP-F105 edition combines them in one root is not established; the licensed edition was not available to this review. For this case the separate roots give an in-line frequency 0.149 % lower and a cross-flow frequency 0.075 % lower than one combined root √(1 + S/P_cr + C_e (δ/D)²).</li></ul>
+<li>O4. For the pinned span, vertical sag increases the cross-flow frequency only. The axial and sag terms add inside one square root. The calculation follows the supplied comparison with <a href="https://sesam.dnv.com/download/userdocumentation/pet-user-manual.pdf#page=36">DNV PET, Eq. 4.18</a>. Independent edition verification is not established.</li></ul>
 <p>DNV-ST-F101 pressure containment, collapse and combined loading, and DNV-RP-F105 onset, response and fatigue, are NOT_EVALUATED by this report.</p>
 <h2 id="s9">9. Way forward</h2>
 <p>The DNV pressure workflow and the free-span onset and fatigue chain should receive their own report revisions with hand-checked values. O4 should be settled against the licensed DNV-RP-F105 edition before the frequency carries a compliance verdict.</p>

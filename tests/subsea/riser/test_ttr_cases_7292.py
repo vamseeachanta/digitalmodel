@@ -3,7 +3,7 @@
 """#7292 slice: solver-neutral TTR case specs and a worked parametric matrix.
 
 Comparators use ``math`` only: Archimedes' principle for the submerged weight,
-``T_base = (TF - 1) w L`` for the base effective tension and
+``T_base = (TF - 1) (w L + dry displacement correction)`` for the base effective tension and
 ``sqrt(L^2 + X^2) - L`` for the geometric stroke. All riser inputs are
 synthetic screening values (assumed), the same generic 10.75 in casing class
 as tests/subsea/riser/test_ttr_screening.py; they are not catalogue rows.
@@ -61,7 +61,7 @@ def test_run_matches_hand_weight_tension_and_stroke():
     w, length, x = _w(), 1020.0, 40.0
     assert out["submerged_weight_n_per_m"] == pytest.approx(w, rel=1e-12)
     assert out["tension_factor"] == pytest.approx(1.5)
-    assert out["base_tension_n"] == pytest.approx(0.5 * w * length, rel=1e-12)
+    assert out["base_tension_n"] == pytest.approx(0.5 * (w * length + 1025 * G * math.pi * OD**2 / 4 * 20), rel=1e-12)
     assert out["geometric_stroke_m"] == pytest.approx(math.hypot(length, x) - length, rel=1e-9)
     assert out["tension_factor_within_criterion"] is True
     assert out["geometric_stroke_ratio"] == pytest.approx(out["geometric_stroke_m"] / 7.5)

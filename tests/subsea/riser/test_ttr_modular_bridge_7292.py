@@ -99,7 +99,7 @@ def test_tensioner_vertical_tension_equals_the_screen_top_tension():
     units = RiserLinksBuilder.tensioner_geometry(spec.riser.tensioners[0], spec.riser)
     assert len(units) == 4
     vertical = sum(u["tension"] * 8.0 / u["length"] for u in units)
-    assert vertical == pytest.approx(1.5 * _w() * 1020.0 / 1000, rel=1e-12)
+    assert vertical == pytest.approx(1.5 * (_w() * 1020.0 + 1025 * G * math.pi * OD**2 / 4 * 20) / 1000, rel=1e-12)
     assert ttr_cases.run_ttr_case(_case())["top_tension_n"] / 1000 == pytest.approx(vertical)
 
 
@@ -109,7 +109,7 @@ def test_tensioner_case_uses_the_nominal_tension_factor():
     case = _case(tensioner=tensioner, host_set_down_m=1.0)
     data = ttr_cases.to_modular_spec(case, bridge=BRIDGE)
     assert data["riser"]["tensioners"][0]["total_tension"] == pytest.approx(
-        1.5 * _w() * 1020.0 / 1000, rel=1e-12)
+        1.5 * (_w() * 1020.0 + 1025 * G * math.pi * OD**2 / 4 * 20) / 1000, rel=1e-12)
 
 
 def test_generator_writes_line_type_line_and_tensioner_links(tmp_path):

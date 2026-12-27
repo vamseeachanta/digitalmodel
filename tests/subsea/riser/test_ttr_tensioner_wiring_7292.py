@@ -46,8 +46,8 @@ def _w() -> float:
     return G * (7850 * steel + 800 * contents - 1025 * math.pi / 4 * OD**2)
 
 
-def _hand(tf: float, set_down: float, n: float = 1.0) -> tuple[float, float]:
-    t0 = tf * _w() * L
+def _hand(tf: float, set_down: float, n: float = 1.0, dry=0) -> tuple[float, float]:
+    t0 = tf * (_w() * L + 1025 * G * math.pi * OD**2 / 4 * dry)
     area = t0 / TENSIONER["nominal_gas_pressure_pa"]
     d = (math.hypot(L, X) - L) - set_down
     return d, t0 * (2.0 / (2.0 - area * d)) ** n
@@ -121,11 +121,11 @@ def test_case_with_tensioner_runs_through_the_tensioner():
     assert case["structure"]["tensioner"] == TENSIONER
     assert case["load_case"]["host_set_down_m"] == 1.0
     out = ttr_cases.run_ttr_case(case)
-    d, t = _hand(1.5, 1.0)
+    d, t = _hand(1.5, 1.0, dry=20)
     assert out["tensioner_stroke_m"] == pytest.approx(d, rel=1e-12)
     assert out["top_tension_n"] == pytest.approx(t, rel=1e-12)
     assert out["nominal_tension_factor"] == 1.5
-    assert out["tension_factor"] == pytest.approx(t / (_w() * L), rel=1e-12)
+    assert out["tension_factor"] == pytest.approx(t / (_w() * L + 1025 * G * math.pi * OD**2 / 4 * 20), rel=1e-12)
     assert out["rod_motion"] == "retract"
 
 

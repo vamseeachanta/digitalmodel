@@ -52,6 +52,7 @@ from digitalmodel.common import validate
 from digitalmodel.parametrics.case_spec import validate_case_spec
 from digitalmodel.subsea.riser.ttr_screening import (
     ROD_MOTION_ON_RISER_DOWN,
+    STANDARD_GRAVITY,
     screen_ttr,
     screen_ttr_with_tensioner,
     submerged_weight_n_per_m,
@@ -320,10 +321,17 @@ def run_ttr_case(case: dict[str, Any]) -> dict[str, Any]:
 
     Every value is checked as in :func:`ttr_case`, so a spec edited or varied
     after it was written is checked again. The riser length is
-    ``environment.water_depth_m + structure.top_elevation_m``.
+    ``environment.water_depth_m + structure.top_elevation_m``. Only the wet
+    length displaces water. The uniform beam interpolates tension linearly
+    between the resulting end loads.
     """
     c = _checked(case)
     common = _common(c)
+    # The uniform screen uses linear tension between the ends. Average
+    # displacement over the length to preserve both end forces, including
+    # for the gas spring. Report the actual immersed unit weight below.
+    wet_fraction = min(1.0, c["water_depth_m"] / c["length_m"])
+    common["seawater_density_kg_m3"] *= wet_fraction
     tensioned = None
     if c["tensioner"] is not None:
         tensioned = screen_ttr_with_tensioner(
@@ -334,7 +342,9 @@ def run_ttr_case(case: dict[str, Any]) -> dict[str, Any]:
         r = screen_ttr(**common, tension_factor=c["tension_factor"])
     out = {
         "case_id": c["case_id"],
-        "submerged_weight_n_per_m": r.submerged_weight_n_per_m,
+        "submerged_weight_n_per_m": submerged_weight_n_per_m(
+            outer_diameter_m=common["outer_diameter_m"],
+            wall_thickness_m=common["wall_thickness_m"], **_densities(c)),
         "top_tension_n": r.top_tension_n,
         "base_tension_n": r.base_tension_n,
         "tension_factor": r.tension_factor,
@@ -539,10 +549,18 @@ def _written_weight_n(c: dict[str, Any], joint: dict[str, Any] | None) -> float:
     od, wall = riser["outer_diameter_m"], riser["wall_thickness_m"]
     bore, dens = od - 2.0 * wall, _densities(c)
     uniform = length if joint is None else length - joint["length_m"]
-    weight = submerged_weight_n_per_m(outer_diameter_m=od, wall_thickness_m=wall, **dens) * uniform
-    for _, t, step in ([] if joint is None else _joint_steps(joint, wall)):
-        weight += submerged_weight_n_per_m(
-            outer_diameter_m=bore + 2.0 * t, wall_thickness_m=t, **dens) * step
+
+    def section_weight(diameter, thickness, section_length, top):
+        wet_weight = submerged_weight_n_per_m(
+            outer_diameter_m=diameter, wall_thickness_m=thickness, **dens)
+        dry = min(section_length, max(0.0, top - c["water_depth_m"]))
+        displacement = c["seawater_density_kg_m3"] * STANDARD_GRAVITY * math.pi * diameter**2 / 4
+        return wet_weight * section_length + displacement * dry
+
+    weight = section_weight(od, wall, uniform, length)
+    if joint is not None:
+        for k, t, step in _joint_steps(joint, wall):
+            weight += section_weight(bore + 2 * t, t, step, k * step)
     return weight
 
 
@@ -556,7 +574,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     adds ``rho_c`` over the whole bore, carries the screen's submerged weight
     ``w_s``. ``EA = E A_casing``, ``EI = E pi (OD^4 - ID^4) / 64`` and
     ``GJ = EI / (1 + nu)``. The tensioner target vertical tension is
-    ``TF w_s L`` (the nominal tension factor for a tensioner case).
+    ``TF`` times weight with buoyancy only below mean water level (the nominal tension factor for a tensioner case).
 
     Args:
         case: A case from :func:`ttr_case`.
@@ -602,7 +620,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             least zero) writes the hinged keel joint of ``solve_ttr_keel_spring``
             (``keel_joint="hinge"``, ``k_r`` in kN.m/rad): the line is cut
             at the keel node into ``TTR`` (top to keel, End B free at the
-            keel point of the straight line) and ``TTR_Lower`` (keel to
+            host centre at guide elevation) and ``TTR_Lower`` (keel to
             wellhead, every section below the keel), whose End A is a
             ``line`` connection to the End B of ``TTR`` at declination 0
             with end bending stiffness ``k_r``. Zero is the free joint.
@@ -694,9 +712,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
         # Orcina, Object connections: the parent needs torsion to take child moments.
         stiffness = guide["keel_joint_rotational_stiffness_kn_m_per_rad"]
         line["include_torsion"] = stiffness > 0.0
-        # Upper End B free at the keel point of the straight top-to-wellhead line.
+        # Centre the free hinge between the opposing links before statics.
         line["end_b"] = {"type": "free",
-                         "position": [offset * zk / length, 0.0, zk - c["water_depth_m"]],
+                         "position": [offset, 0.0, zk - c["water_depth_m"]],
                          "declination": 180}
         lower["end_a"] = {
             "type": "line", "name": "TTR", "position": [0.0, 0.0, 0.0],
@@ -744,8 +762,8 @@ def stress_joint_step_difference(case: dict[str, Any], *,
     The bridge writes the linear taper as ``section_count`` sections at the
     taper wall of each midpoint, so its line weight is the midpoint rule
     ``sum(w_i L_i)``. :func:`~digitalmodel.subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint`
-    integrates the joint weight exactly. Because ``w_s`` is quadratic in ``z``
-    along the joint, the weight difference (screen minus written) is
+    integrates the joint weight exactly. For a fully immersed joint, ``w_s`` is quadratic in ``z``.
+    The weight difference (screen minus written) is
     ``c2 Lj^3 / (12 n^2)``, with ``c2`` the second-order coefficient of
     ``w_s(z)``; it falls by four for each doubling of ``n``. The top-tension
     difference is the case tension factor times the weight difference.
@@ -794,7 +812,7 @@ def _tapered_screen(c: dict[str, Any], joint: dict[str, Any]):
         top_offset_m=c["top_offset_m"], current_load_n_per_m=c["current_load_n_per_m"],
         minimum_tension_factor=crit["minimum_tension_factor"],
         stroke_capacity_m=crit["stroke_capacity_m"],
-        stress_joint_length_m=joint["length_m"],
+        water_depth_m=c["water_depth_m"], stress_joint_length_m=joint["length_m"],
         stress_joint_base_wall_thickness_m=joint["base_wall_thickness_m"],
         tension_factor=c["tension_factor"], **_densities(c))
 
@@ -873,6 +891,9 @@ def stress_joint_step_bending(case: dict[str, Any], *,
                       for o, t in zip(ods, walls)])
     w_r = submerged_weight_n_per_m(outer_diameter_m=od, wall_thickness_m=wall, **dens)
     edges = np.concatenate([[0.0], np.cumsum(w_sec * dz)])
+    buoyancy = c["seawater_density_kg_m3"] * STANDARD_GRAVITY * math.pi / 4
+    dry_lengths = np.clip(np.arange(1, n + 1) * dz - c["water_depth_m"], 0, dz)
+    dry_edges = np.concatenate([[0.0], np.cumsum(buoyancy * ods**2 * dry_lengths)])
     written = _written_weight_n(c, joint)
     t_base = c["tension_factor"] * written - written
 
@@ -887,7 +908,10 @@ def stress_joint_step_bending(case: dict[str, Any], *,
         z = np.asarray(z, dtype=float)
         zj = np.minimum(z, lj)
         k = section(zj)
-        return t_base + edges[k] + w_sec[k] * (zj - k * dz) + w_r * np.maximum(z - lj, 0.0)
+        dry_joint = np.maximum(zj - np.maximum(k * dz, c["water_depth_m"]), 0.0)
+        dry_riser = np.maximum(z - max(lj, c["water_depth_m"]), 0.0)
+        return (t_base + edges[k] + w_sec[k] * (zj - k * dz) + w_r * np.maximum(z - lj, 0.0)
+                + dry_edges[k] + buoyancy * (ods[k]**2 * dry_joint + od**2 * dry_riser))
 
     def solve(intervals):
         z, _, moment, _ = _solve(length, c["top_offset_m"], c["current_load_n_per_m"],

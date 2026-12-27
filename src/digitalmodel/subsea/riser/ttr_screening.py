@@ -105,14 +105,16 @@ def submerged_weight_n_per_m(
     contents_density_kg_m3: float,
     seawater_density_kg_m3: float,
 ) -> float:
-    """Submerged weight per metre [N/m]; ``inner_strings`` holds (OD, wall) in m."""
+    """Submerged weight per metre [N/m]; ``inner_strings`` holds (OD, wall) in m from outside in."""
     bore_d = outer_diameter_m - 2.0 * wall_thickness_m
     outer_steel = _annulus_area(outer_diameter_m, wall_thickness_m)
     inner_steel = 0.0
+    available = bore_d
     for od, wall in inner_strings:
-        if od >= bore_d:
-            raise ValueError(f"inner string OD {od} m does not fit the {bore_d} m bore")
+        if od >= available:
+            raise ValueError(f"inner string OD {od} m does not fit the {available} m bore")
         inner_steel += _annulus_area(od, wall)
+        available = od - 2.0 * wall
     contents = math.pi / 4.0 * bore_d**2 - inner_steel
     displaced = math.pi / 4.0 * outer_diameter_m**2
     mass = steel_density_kg_m3 * (outer_steel + inner_steel) + contents_density_kg_m3 * contents

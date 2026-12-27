@@ -56,14 +56,14 @@ def assert_hand_values(data):
     me = (7850 * math.pi / 4 * (od**2 - idia**2) + 900 * math.pi / 4 * idia**2
           + ca * 1025 * math.pi / 4 * od**2)
     pcr = math.pi**2 * ei / 30**2
-    base = 9.87 / (2 * math.pi * 900) * math.sqrt(ei / me) * math.sqrt(1 - 100e3 / pcr)
+    base = 9.87 / (2 * math.pi * 900) * math.sqrt(ei / me)
     assert sp["EI_Nm2"] == pytest.approx(ei, **EXACT)
     assert sp["effective_mass_kg_per_m"] == pytest.approx(me, **EXACT)
     assert sp["critical_compressive_load_N"] == pytest.approx(pcr, **EXACT)
     assert sp["fn_inline_Hz"] == pytest.approx(
-        base * math.sqrt(1 + 0.4 * (0.05 / od) ** 2), **EXACT)
+        base * math.sqrt(1 - 100e3 / pcr), **EXACT)
     assert sp["fn_crossflow_Hz"] == pytest.approx(
-        base * math.sqrt(1 + 0.2 * (0.05 / od) ** 2), **EXACT)
+        base * math.sqrt(1 - 100e3 / pcr + 0.8 * (0.05 / od) ** 2), **EXACT)
     # H6: 1000 x 1.17e-5 x 60.
     assert data["thermal_growth_m"] == pytest.approx(0.702, **EXACT)
 

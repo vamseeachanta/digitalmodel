@@ -476,3 +476,11 @@ def test_note_unknown_status_is_not_evaluated(geometry, material, status):
     note = build_calc_note(geometry, material, DesignCode.API_STD_2RD, [result], "test")
     assert "**Overall status:** NOT EVALUATED" in note
     assert "| NOT EVALUATED |" in note
+
+
+@pytest.mark.parametrize("load", [dict(effective_tension=10e6), dict(bending_moment=1e6)])
+def test_pressure_strategy_refuses_mechanical_loads(material, load):
+    geometry = PipeGeometry(outer_diameter=.30, wall_thickness=.015)
+    case = RiserLoadCase("storm", "operating", **load)
+    with pytest.raises(ValueError, match="API-RP-2RD"):
+        screen_riser_cases(geometry, material, [case], code=DesignCode.API_RP_2RD)

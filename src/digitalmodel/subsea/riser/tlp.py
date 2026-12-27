@@ -14,7 +14,7 @@ def riser_tensioner_stroke(
 ) -> float:
     """Compute tensioner stroke required to accommodate riser displacement.
 
-    s = sqrt((L + delta_vert)^2 + delta_horiz^2) - L
+    s = sqrt((L - delta_vert)^2 + delta_horiz^2) - L
 
     The stroke accounts for both vertical (heave) and horizontal (offset)
     platform displacement components.
@@ -31,15 +31,15 @@ def riser_tensioner_stroke(
         ValueError: If length is non-positive.
 
     Reference: derived here from the geometry: the distance from the
-    wellhead to the displaced tensioner, sqrt((L + dv)^2 + dh^2), minus the
+    wellhead to the displaced tensioner, sqrt((L - dv)^2 + dh^2), minus the
     nominal length L, all in m.
     """
-    _checks.require_positive("length", length)
-    _checks.require_finite("delta_vert", delta_vert)
-    _checks.require_finite("delta_horiz", delta_horiz)
+    length = _checks.require_positive("length", length)
+    delta_vert = _checks.require_finite("delta_vert", delta_vert)
+    delta_horiz = _checks.require_finite("delta_horiz", delta_horiz)
     # Rationalise the difference so a small extension survives subtraction.
-    displaced = math.hypot(length + delta_vert, delta_horiz)
-    return (delta_vert * (2 * length + delta_vert) + delta_horiz**2) / (
+    displaced = math.hypot(length - delta_vert, delta_horiz)
+    return (delta_horiz**2 - delta_vert * (2 * length - delta_vert)) / (
         displaced + length
     )
 
@@ -119,8 +119,8 @@ def critical_damping_ratio(
     freedom oscillator, zeta = C / C_cr with C_cr = 2 * sqrt(K * M);
     (N·s/m) / sqrt(N/m * kg) is dimensionless.
     """
-    _checks.require_positive("K", K)
-    _checks.require_positive("M", M)
-    _checks.require_non_negative("C", C)
+    K = _checks.require_positive("K", K)
+    M = _checks.require_positive("M", M)
+    C = _checks.require_non_negative("C", C)
     zeta = C / (2.0 * math.sqrt(K * M))
     return float(zeta)

@@ -65,9 +65,9 @@ def _screen(**kw):
     return screen_ttr_with_tensioner(**args)
 
 
-def _isothermal_hand(set_down: float, youngs: float = E) -> tuple[float, float, float]:
+def _isothermal_hand(set_down: float, youngs: float = E, dry=0) -> tuple[float, float, float]:
     """(stroke, tension, stretch) from the closed-form quadratic, n = 1."""
-    t0 = 1.5 * _w() * L
+    t0 = 1.5 * (_w() * L + 1025 * G * math.pi * OD**2 / 4 * dry)
     a = t0 / P0
     c = L / (youngs * _ann(OD, WT))
     d_r = (math.hypot(L, X) - L) - set_down
@@ -188,7 +188,7 @@ def test_case_spec_carries_the_switch_and_runs_through_the_coupled_stroke():
     case = _case()
     assert case["load_case"]["elastic_stretch"] is True
     out = ttr_cases.run_ttr_case(case)
-    d, t, e = _isothermal_hand(0.0)
+    d, t, e = _isothermal_hand(0.0, dry=20)
     assert out["elastic_stretch_included"] is True
     assert out["tensioner_stroke_m"] == pytest.approx(d, rel=1e-9)
     assert out["top_tension_n"] == pytest.approx(t, rel=1e-9)

@@ -31,8 +31,8 @@
     "EI_Nm2": 37864772.2177,
     "critical_compressive_load_N": 415233.6916956,
     "effective_mass_kg_per_m": 291.6380851888,
-    "fn_crossflow_Hz": 0.5492787567917,
-    "fn_inline_Hz": 0.5505799204549
+    "fn_crossflow_Hz": 0.554812003165,
+    "fn_inline_Hz": 0.5479745035282
   },
   "thermal_growth_m": 0.702
 }

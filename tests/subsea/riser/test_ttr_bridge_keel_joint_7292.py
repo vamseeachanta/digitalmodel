@@ -78,10 +78,10 @@ def test_lower_line_hangs_from_the_upper_end_b_with_the_rotational_stiffness():
     assert end_a["z_relative_to"] == "End B" and end_a["position"] == [0.0, 0.0, 0.0]
     assert end_a["declination"] == 0
     assert end_a["bending_stiffness"] == KR
-    # The upper End B is free at the straight-line keel point; the wellhead end is unchanged.
+    # The upper End B is free at the host centre; the wellhead end is unchanged.
     assert upper["end_b"]["type"] == "free"
     assert upper["end_b"]["position"] == pytest.approx(
-        [OFFSET * ZK / LENGTH, 0.0, ZK - DEPTH], rel=1e-12)
+        [OFFSET, 0.0, ZK - DEPTH], rel=1e-12)
     continuous = _spec(KEEL)["riser"]["lines"][0]
     assert lower["end_b"] == continuous["end_b"]
 
@@ -147,3 +147,12 @@ def test_bridge_gaps_carry_the_keel_joint_stiffness():
     gaps = " ".join(ttr_cases.MODULAR_BRIDGE_GAPS)
     assert "the keel-joint rotational stiffness and" not in gaps
     assert "keel_joint_rotational_stiffness_kn_m_per_rad" in gaps
+
+
+def test_hinge_has_no_initial_preload():
+    spec = _spec(HINGE)["riser"]
+    keel = spec["lines"][0]["end_b"]["position"]
+    for link in spec["links"]:
+        a = link["connections"][0]
+        host = [OFFSET + a["x"], a["y"], a["z"]]
+        assert math.dist(keel, host) == pytest.approx(KEEL["link_length_m"])

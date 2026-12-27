@@ -69,7 +69,7 @@ def _c2() -> float:
 def _exact_weight() -> float:
     # Simpson's rule is exact for the quadratic joint weight; the rest is uniform.
     joint = LJ / 6 * (_w_at(0.0) + 4 * _w_at(LJ / 2) + _w_at(LJ))
-    return joint + _w_at(LJ) * (1020.0 - LJ)
+    return joint + _w_at(LJ) * (1020.0 - LJ) + 1025 * G * math.pi * OD**2 / 4 * 20
 
 
 @pytest.mark.parametrize("n", [1, 2, 4, 8, 16])
@@ -110,3 +110,23 @@ def test_joint_inputs_are_checked_as_in_the_bridge():
     bad["base_wall_thickness_m"] = WT / 2
     with pytest.raises(ValueError, match="below the riser wall"):
         ttr_cases.stress_joint_step_difference(_case(), stress_joint=bad)
+
+
+def test_waterline_through_joint():
+    # Synthetic 30 m casing. Waterline halfway up a 20 m joint.
+    case = _case()
+    case["environment"]["water_depth_m"] = 10
+    case["load_case"]["top_offset_m"] = 0
+    out = ttr_cases.stress_joint_step_difference(case, stress_joint=_joint(2))
+    displacement = 1025 * G * math.pi / 4
+
+    def dry(z):
+        diameter = BORE + 2 * (TB + (WT - TB) * z / LJ)
+        return _w_at(z) + displacement * diameter**2
+
+    # Integrate each half separately by Simpson's rule and midpoint quadrature.
+    upper = 10 * dry(20)
+    exact = upper + 10 / 6 * (_w_at(0) + 4 * _w_at(5) + _w_at(10)
+                             + dry(10) + 4 * dry(15) + dry(20))
+    assert out["screen_weight_n"] == pytest.approx(exact, rel=1e-12)
+    assert out["written_weight_n"] == pytest.approx(upper + 10 * (_w_at(5) + dry(15)), rel=1e-12)

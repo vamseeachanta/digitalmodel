@@ -31,6 +31,6 @@ def test_dynamics():
 
 def test_tensioner():
     # 3-4-5 triangle after heave. Nominal length 2 m, new length 5 m.
-    assert tlp.riser_tensioner_stroke(2, 1, 4) == 3
+    assert tlp.riser_tensioner_stroke(2, -1, 4) == 3
     assert tlp.riser_interference_check(0.2, 0.4, 0.4, 0.1) == (False, 0.1)
     assert tlp.critical_damping_ratio(2, 4, 1) == 0.5

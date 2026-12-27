@@ -105,6 +105,9 @@ def screen_riser_cases(
 
     results: List[CaseScreenResult] = []
     for case in cases:
+        if code == DesignCode.API_RP_2RD and (case.effective_tension != 0 or case.bending_moment != 0):
+            raise ValueError(f"{case.name}: API-RP-2RD screening does not evaluate "
+                             "effective_tension or bending_moment")
         raw = strategy.run_checks(geometry, material, case.to_loads(), factors)
         checks = {name: util for name, (util, _det) in raw.items()}
         details = {name: det for name, (_util, det) in raw.items()}
