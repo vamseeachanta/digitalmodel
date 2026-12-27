@@ -8,5 +8,10 @@
     "change": "The buoyancy factor now rejects fluid density at or above the material density because the hanging weight must remain positive. The worked example uses supplied buoyed weights and its results are unchanged.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Convert angle quantities to degrees and enforce the stall, open-bore, static-loss and tool geometry limits.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]
