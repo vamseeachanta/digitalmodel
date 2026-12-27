@@ -5,7 +5,7 @@ The [module report](index.html) reviews the core of `src/digitalmodel/motion_for
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
-finite criteria and endpoint derivatives. Three limitations remain open.
+finite criteria and harmonic derivatives. Three limitations remain open.
 
 Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed

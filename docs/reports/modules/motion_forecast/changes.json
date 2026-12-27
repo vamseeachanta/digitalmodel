@@ -38,5 +38,10 @@
     "change": "Review reference_compare, the forecast-against-reference error by lead time, and work it by hand: a 1 m, 10 s cosine sampled at 0.5 s over two 20 s bins has m0 = 0.5 m2, so a reference of s times the forecast gives nrmse = |1 - s|: 1 against a flat sea, 0 against itself, 2 against its negative and 0.5 at half height, with 40 samples per bin. One fix: a component with a NaN phase or heading, or an infinite or boolean amplitude, returned NaN (or a silent 1 m) in a bin holding samples, which reads like an empty bin (F20). It is now refused by name.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "Differentiate each wave component at the sample times and check finite, ordered thresholds on direct criterion construction.",
+    "date": "2026-12-27",
+    "revision": "I"
   }
 ]

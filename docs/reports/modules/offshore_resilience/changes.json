@@ -18,5 +18,10 @@
     "revision": "D",
     "date": "2026-12-22",
     "change": "Rebuilt on the current main branch so the source and artifact digests match the inspected implementation; computed example values are unchanged."
+  },
+  {
+    "revision": "E",
+    "date": "2026-12-27",
+    "change": "The jacket installation checklist requires damage below 0.05. The synthetic measurement interval retains both inclusive endpoints."
   }
 ]

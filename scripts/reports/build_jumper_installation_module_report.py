@@ -25,6 +25,9 @@ CHANGES = [{
         "divided by a zero peak period; booleans were read as 1. Each now "
         "raises ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Bending uses the same air mass and gravity as the hook load. The splash calculation rejects negative lowering speeds.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "calculations.py")
@@ -43,7 +46,7 @@ INVENTORY = {
         "Static mass [kg], hook load [te], DAF and its basis, utilisation of the crane SWL.",
     ),
     "calc_phase_2_inair_bending": (
-        "Air weight per length [N/m]; OD [m]; second moment I [m⁴]; SMYS [Pa]; horizontal span [m]; lift-span model.",
+        "Air mass per length [kg/m] and gravity [m/s²]; OD [m]; second moment I [m⁴]; SMYS [Pa]; horizontal span [m]; lift-span model.",
         "Lift span [m], moment [kN·m], bending stress and allowable [MPa], utilisation.",
     ),
     "calc_phase_3_splash": (
@@ -224,7 +227,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic 20 m jumper at 1000 m water depth and Hs 2.0 m, the public API gives phase utilisations of {p1['utilisation']:.4f} (lift-off), {p2['utilisation']:.4f} (in-air bending), {p3['utilisation']:.4f} (splash zone), {p4['utilisation']:.4f} (lowering) and {p5['utilisation']:.4f} (tie-in). The governing phase is {esc(w['governing_phase'])} and the screen status is {esc(w['overall_status'])} against the MARGINAL threshold 0.85 and the NO_GO threshold 1.0 that the synthetic settings supply [H, S]. Every phase value agrees with the hand calculation in section 5 within the module's own display rounding [T].</p>
-<p>The code review found one defect, now fixed (F1): a negative water depth gave a negative wire self-weight, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Seven further findings are recorded in section 8 without a change in method. The screen is a set of closed-form estimates; it is not a dynamic lift analysis, and no code acceptance is established by it.</p>
+<p>The code review found one defect, now fixed (F1): a negative water depth gave a negative wire self-weight, so the lowering tension fell and the phase could read GO; a zero Hs divided by a zero peak period; booleans were read as 1. Phase 2 now derives air weight from mass (F3). The splash calculation requires a nonnegative lowering speed. The screen is a set of closed-form estimates; it is not a dynamic lift analysis, and no code acceptance is established by it.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -274,7 +277,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <ul>
 <li><b>F1, fixed.</b> <code>calc_phase_4_lowering</code> accepted a negative water depth; the wire term w<sub>wire</sub> × depth then reduced the static tension (depth −1000 m removed 50 kN in the synthetic case), so the lowering phase could read GO. Hs = 0 divided by a zero Tp in the splash phase; NaN or infinite depth and boolean depth or Hs were accepted. Depth must now be finite and non-negative, and Hs finite and positive, in <code>hs_to_tp</code>, the splash and the lowering phases; booleans are refused [S, T].</li>
 <li><b>F2, open.</b> The lowering static tension uses the jumper submerged weight and the wire, but not the rigging, whose mass enters the dynamic term. In the synthetic case the 1000 kg rigging adds no static load; its submerged weight is NOT_EVALUATED because no rigging density is an input [S].</li>
-<li><b>F3, open.</b> Phase 2 reads the air weight per length from the input, while phases 1 and 3 build the weight from mass per length and g. Inconsistent inputs are not detected; the synthetic case sets air weight = mass × g [S].</li>
+<li><b>F3, fixed.</b> Phase 2 derives air weight per metre from mass per metre times g. A separate air weight entry cannot reduce bending demand [S].</li>
 <li><b>F4, open.</b> The splash drag uses the lowering speed alone, while the slamming term uses lowering plus wave velocity; the drag term on the relative velocity is NOT_EVALUATED [S].</li>
 <li><b>F5, open.</b> The module defaults (DAF<sub>splash</sub> 1.30, C<sub>s</sub> = π, C<sub>d</sub> 1.2, C<sub>a</sub> 1.0, wire factor 0.85, bending factor 0.6, Tp = 4 √Hs, 5000 kg rigging) carry no cited source in the module [S]. Callers should supply project values; this report supplies every setting.</li>
 <li><b>F6, open.</b> <code>run_parametric_sweep</code> records a failed case as ERROR with the exception text in the governing-phase field. The workflow <code>router</code> then stops with KeyError 'phase_utilisations' while it builds the case rows, so a sweep with one bad case fails without naming the case or its cause [S].</li>
@@ -304,8 +307,8 @@ README = """# Jumper installation module report
 The [module report](index.html) reviews the load screen of
 `src/digitalmodel/installation/jumper_installation` (`calculations.py`),
 works one synthetic 20 m jumper by hand through the five installation phases,
-and sweeps Hs and water depth. It records one fixed defect (negative depth
-and zero Hs accepted) and seven open findings. It is a closed-form screen, not
+and sweeps Hs and water depth. It records the input checks and the
+common mass basis for the lift and bending calculations. It is a closed-form screen, not
 a dynamic lift analysis or a code acceptance.
 
 Rebuild from the repository root:
