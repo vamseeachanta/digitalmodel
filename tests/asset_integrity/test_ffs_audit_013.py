@@ -145,3 +145,59 @@ def test_report_does_not_relax_the_given_strength_criterion():
     page = _report([[0.4]], decision)
     assert page.count("Allowable RSF (RSFa)</td><td>0.904<") == 2
     assert "[0.50, 0.904)" in page
+
+
+def test_forced_pitting_report_without_observations_withholds_wall_numbers(tmp_path):
+    # Review round 2, point 1: the explicit route stays unevaluated and still reports.
+    result = _workflow(np.full((8, 8), np.nan), force_type="PITTING",
+                       output_dir=str(tmp_path), report_date="2026-12-26")
+    assert result["verdict"] == "ESCALATE"
+    html = next(tmp_path.rglob("*.html")).read_text(encoding="utf-8")
+    # The appendix lists raw cells, where an unmeasured cell is blank data.
+    assessed = html.split("<h2>1.")[1].split("<h2>6.")[0]
+    assert "nan" not in assessed.lower()
+    assert "inf" not in assessed.lower().replace("info", "")
+    level1 = html.split("<h2>3.")[1].split("<h2>4.")[0]
+    level2 = html.split("<h2>4.")[1].split("<h2>5.")[0]
+    assert "ACCEPT" not in level1
+    assert "Area-Averaged Thickness (t_am)</td><td>Not evaluated" in level2
+    assert "Minimum Measured Thickness (t_mm)</td><td>Not evaluated" in level2
+    life = html.split("<h2>5.")[1].split("<h2>6.")[0]
+    assert "Current Minimum Thickness (t_mm)</td><td>Not evaluated</td>" in life
+    assert "Estimated Remaining Life</td><td><strong>Not evaluated" in life
+    assert "RSF=Not evaluated" in html
+
+
+def test_report_level1_without_measured_wall_is_not_evaluated():
+    html = FFSReport._section_level1(math.nan, 0.3, "B31.8", level1_verdict="FAIL_LEVEL_1")
+    assert "NOT EVALUATED" in html
+    assert ">FAIL<" not in html
+
+
+def test_one_call_pitting_without_observations_keeps_level2_result():
+    # Review round 2, point 2: no observations give no route, not an exception.
+    from digitalmodel.asset_integrity.assessment.pitting import assess_pitting
+
+    out = assess_pitting(pd.DataFrame(np.full((8, 8), np.nan)), nominal_od_in=12.75,
+                         nominal_wt_in=0.5, t_min_in=0.3)
+    assert out["level2"]["verdict"] == "NOT_EVALUATED"
+    assert out["routing"]["rule"] == "NO_MEASUREMENTS"
+    assert out["routing"]["part"] is None
+    with pytest.raises(ValueError, match="no measured cell"):
+        FFSRouter.classify(pd.DataFrame(np.full((8, 8), np.nan)), 12.75, 0.5)
+
+
+def test_unavailable_route_reads_without_a_part():
+    basis = {"rule": "NO_MEASUREMENTS", "part": None,
+             "reason": "Routing unavailable: the grid has no measured cell.", "reference": None}
+    html = FFSReport._section_actions([], basis)
+    assert "<p>Routing unavailable: the grid has no measured cell.</p>" in html
+    assert "None" not in html
+
+
+@pytest.mark.parametrize("wt", [math.nan, True, 0, None])
+def test_unavailable_route_still_checks_the_reference_wall(wt):
+    from digitalmodel.asset_integrity.assessment.ffs_router import routing_basis_or_unavailable
+
+    with pytest.raises((TypeError, ValueError), match="nominal_wt_in"):
+        routing_basis_or_unavailable(pd.DataFrame([[math.nan]]), 12.75, wt)

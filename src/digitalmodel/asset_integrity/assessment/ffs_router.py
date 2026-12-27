@@ -265,3 +265,18 @@ class FFSRouter:
         values = grid_df.to_numpy(dtype=float)
         degraded_cells = (values < threshold).sum()
         return float(degraded_cells) / float(total_cells)
+
+
+def routing_basis_or_unavailable(grid_df, nominal_od_in, nominal_wt_in) -> dict:
+    """The automatic routing basis, or an unavailable basis for a grid without readings.
+
+    Automatic classification still refuses an unmeasured grid; a caller that
+    has already produced unevaluated screens reports the route as unavailable.
+    """
+    if _validate_grid(grid_df, require_measured=False):
+        return FFSRouter.classify(grid_df, nominal_od_in, nominal_wt_in)["routing_basis"]
+    validate.positive("nominal_od_in", nominal_od_in)
+    validate.positive("nominal_wt_in", nominal_wt_in)
+    return {"rule": "NO_MEASUREMENTS", "part": None,
+            "reason": "Routing unavailable: the grid has no measured cell.",
+            "reference": None}

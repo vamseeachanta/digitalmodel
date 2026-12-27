@@ -465,10 +465,11 @@ def decide(
             )
         failing = (f" The strength screen fails ({lbl}={m:.3f} < {lbl}a={_allowable_text(m_a)}); "
                    "no rating is established." if measured and not within_limit(m_a, m) else "")
+        shown = f"{m:.3f}" if math.isfinite(m) else "Not evaluated"
         return _make(
             Verdict.ESCALATE,
             f"Applicability flag(s) raised [{flags}]: {notes}.  Margin "
-            f"{lbl}={m:.3f} is reported for reference only; a Level 3 / "
+            f"{lbl}={shown} is reported for reference only; a Level 3 / "
             "engineering review is required before a fitness verdict." + failing,
         )
 

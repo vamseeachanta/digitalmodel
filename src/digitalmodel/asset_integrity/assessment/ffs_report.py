@@ -72,6 +72,11 @@ def _fixed_beside(value: float, digits: int, limit: float, failing: bool) -> str
     return repr(float(value))
 
 
+def _inch_text(value: float) -> str:
+    """A wall to four decimals in inches; an unmeasured wall reads "Not evaluated"."""
+    return f"{value:.4f} inch" if math.isfinite(value) else "Not evaluated"
+
+
 def _rsf_text(rsf: float, rsf_a: float) -> str:
     """RSF to four decimals; a failing RSF never reads as its RSFa (#5438)."""
     failing = math.isfinite(rsf_a) and not within_limit(rsf_a, rsf)
@@ -429,9 +434,13 @@ class FFSReport:
 
         # Derive t_mm / t_am from grid.  t_am is the true area-average over all
         # valid cells (mean-of-column-means is biased under unequal NaNs, #1094).
-        _validate_grid(grid_df)
-        t_mm = float(grid_df.min(skipna=True).min())
-        t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
+        # A grid without any measured cell is reported as unevaluated: an explicit
+        # route can still return ESCALATE, so no wall number is invented for it.
+        if _validate_grid(grid_df, require_measured=False):
+            t_mm = float(grid_df.min(skipna=True).min())
+            t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
+        else:
+            t_mm = t_am = float("nan")
 
         # A favourable verdict cannot stand beside a raised validity record;
         # decide() never pairs them, so the badge is withheld (#3279 A24).
@@ -528,7 +537,8 @@ class FFSReport:
             )
             parts.append(f"<h2>Required Actions</h2><ul>{items}</ul>")
         if routing_basis:
-            text = f"{routing_basis['part']}: {routing_basis['reason']}"
+            part = routing_basis.get("part")
+            text = f"{part}: {routing_basis['reason']}" if part else routing_basis["reason"]
             if routing_basis.get("reference"):
                 text += f" Reference: {routing_basis['reference']}."
             parts.append(f"<h3>Assessment routing</h3><p>{html.escape(text)}</p>")
@@ -788,7 +798,7 @@ class FFSReport:
         # The decision's Level 1 verdict (FCA, pitting ligament screen) governs
         # when supplied; the raw wall comparison cannot override it, and an
         # absent verdict is not evaluated, never an ACCEPT (#3279 A24).
-        if level1_verdict is None:
+        if level1_verdict is None or not math.isfinite(t_mm):
             verdict, color = "NOT EVALUATED", _DEFAULT_COLOR
         else:
             passed = within_limit(t_min, t_mm) and level1_verdict == "ACCEPT"
@@ -840,8 +850,8 @@ class FFSReport:
             "<h2>4. Level 2 Assessment (API 579 Part 4/5 §4.4 / §5.4)</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th><th>Status</th></tr>\n"
-            f"<tr><td>Area-Averaged Thickness (t_am)</td><td>{t_am:.4f} inch</td><td>—</td></tr>\n"
-            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{t_mm:.4f} inch</td><td>—</td></tr>\n"
+            f"<tr><td>Area-Averaged Thickness (t_am)</td><td>{_inch_text(t_am)}</td><td>—</td></tr>\n"
+            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{_inch_text(t_mm)}</td><td>—</td></tr>\n"
             f"<tr><td>Folias Bulging Factor (M_t)</td><td>{folias_str}</td><td>—</td></tr>\n"
             f"<tr><td>Remaining Strength Factor (RSF)</td><td>{rsf_str}</td>"
             f"<td style='color:{color}'><strong>{html.escape(verdict)}</strong></td></tr>\n"
@@ -863,13 +873,14 @@ class FFSReport:
     ) -> str:
         rl_str = _life_text(remaining_life, corr_rate)
         t_mm_str = _fixed_beside(t_mm, 4, t_min, not within_limit(t_min, t_mm))
+        t_mm_str += " inch" if math.isfinite(t_mm) else ""
         rate_str = f"{_projection_text(corr_rate, 4)} in/yr" if corr_rate is not None else "Not provided"
         return (
             "<div class='section'>\n"
             "<h2>5. Remaining Life Projection</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th></tr>\n"
-            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm_str} inch</td></tr>\n"
+            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm_str}</td></tr>\n"
             f"<tr><td>Acceptance Threshold (t_min)</td><td>{t_min:.4f} inch</td></tr>\n"
             f"<tr><td>Corrosion Rate</td><td>{rate_str}</td></tr>\n"
             f"<tr><td>Estimated Remaining Life</td><td><strong>{rl_str}</strong></td></tr>\n"

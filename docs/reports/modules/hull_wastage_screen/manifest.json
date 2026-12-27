@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "76ac41ca9f2fd9fa7f3c5537942ac315b53e6102c5f607c7012546d2d81f296e",
     "changes.json": "df036cc9bcf0f10803bc137e376e942fba5e0f7c59ae56935106ea1fd276457a",
-    "index.html": "b98c36f3a89f713779715157766eadb698bfc0c59acbb602c1b732601b024e41",
+    "index.html": "b2887ed413403b8badfdee398151b494f59c96a0e2f4754d30d6374c564f6b50",
     "results.json": "1049b3a3f9a1282529ab7be24dabb45674e9fd8d50863012747c537a35fe72b9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -11,7 +11,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_hull_wastage_screen_module_report.py": "7061c3946e4e573090441cbdb3aed3365f8d32030da9fa0cc944136e6162c68a",
-    "src/digitalmodel/asset_integrity/assessment/pitting.py": "dc9141ff2059f10f022383ddf8fff43a8db24cb0dd5e962f9e29a46d6d7c877a",
+    "src/digitalmodel/asset_integrity/assessment/pitting.py": "fa5319260c51fa6082fcb1c702acdb5337f1df23970f3f057bfe67f25d6a1976",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/hull_wastage_screen/__init__.py": "262370dbd16277fe70fae4853e02f9ff10ef4f06e1d27e3c17017b750bba6032",
     "src/digitalmodel/hull_wastage_screen/buckling.py": "8684a249af287b2cadc224215eee437e03d97fe09f926d4df0c7a05a0cc77f5d",

@@ -710,12 +710,12 @@ def assess_pitting(
         fca_in=fca_in,
         rt_min=rt_min,
     )
-    from .ffs_router import FFSRouter
+    from .ffs_router import routing_basis_or_unavailable
 
-    route = FFSRouter.classify(grid_df, nominal_od_in, nominal_wt_in)
+    routing = routing_basis_or_unavailable(grid_df, nominal_od_in, nominal_wt_in)
     action = crack_examination_action(char)
     return {"characterization": char, "level1": l1, "level2": l2,
-            "routing": route["routing_basis"],
+            "routing": routing,
             "required_actions": [action] if action else []}
 
 
