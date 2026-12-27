@@ -670,3 +670,6 @@ docs/reports/abstracted-hulls/*
 # Optional pytest-testmon cross-check (make testmon-check, issue #5806)
 .testmondata*
 .venv-testmon/
+
+# Lock held by scripts/reusable/mcp_bindings.py while it edits the MCP contracts
+tests/contracts/.mcp_bindings.lock

@@ -21,10 +21,12 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import difflib
 import inspect
 import keyword
 import math
+import os
 import re
 import runpy
 import shutil
@@ -37,10 +39,40 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "tests" / "contracts"
+LOCK_NAME = ".mcp_bindings.lock"
+# YAML 1.1 also reads 10:25 as 625 (base 60), 017 as 15, 0x1A, 0b1, 1_000,
+# and yes/no/on/off as booleans. Accept only plain decimal numbers and true/false.
+PLAIN_INT = re.compile(r"[-+]?(0|[1-9][0-9]*)")
+PLAIN_FLOAT = re.compile(
+    r"[-+]?([0-9]+\.[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?|[-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN)"
+)
+PLAIN_BOOL = {"true", "True", "TRUE", "false", "False", "FALSE"}
 
 
 class ReviewedLoader(yaml.SafeLoader):
-    """Reject ambiguous mappings and aliases before constructing a case."""
+    """Reject ambiguous scalars, mappings and aliases before constructing a case."""
+
+    def plain_scalar(self, node, pattern):
+        text = self.construct_scalar(node)
+        if not (
+            text in pattern if isinstance(pattern, set) else pattern.fullmatch(text)
+        ):
+            raise ValueError(
+                f"ambiguous YAML scalar {text!r} near line {node.start_mark.line + 1};"
+                " write a plain decimal number, true/false, or quote it as text"
+            )
+
+    def construct_plain_int(self, node):
+        self.plain_scalar(node, PLAIN_INT)
+        return self.construct_yaml_int(node)
+
+    def construct_plain_float(self, node):
+        self.plain_scalar(node, PLAIN_FLOAT)
+        return self.construct_yaml_float(node)
+
+    def construct_plain_bool(self, node):
+        self.plain_scalar(node, PLAIN_BOOL)
+        return self.construct_yaml_bool(node)
 
     def compose_node(self, parent, index):
         if self.check_event(yaml.AliasEvent):
@@ -60,6 +92,17 @@ class ReviewedLoader(yaml.SafeLoader):
         if isinstance(value, float) and not math.isfinite(value):
             raise ValueError("non-finite number")
         return value
+
+
+ReviewedLoader.add_constructor(
+    "tag:yaml.org,2002:int", ReviewedLoader.construct_plain_int
+)
+ReviewedLoader.add_constructor(
+    "tag:yaml.org,2002:float", ReviewedLoader.construct_plain_float
+)
+ReviewedLoader.add_constructor(
+    "tag:yaml.org,2002:bool", ReviewedLoader.construct_plain_bool
+)
 
 
 def require_text(value, field):
@@ -123,8 +166,19 @@ def read_case(path):
         if isinstance(expected, dict)
         else (expected if isinstance(expected, list) else [expected])
     )
-    if not values or not all(isinstance(v, (int, float)) for v in values):
+    from digitalmodel.common import validate
+
+    if not values:
         raise ValueError("expected needs numeric reference values")
+    for value in values:
+        # Booleans stay allowed only as candidate pass/fail outputs, as main's table pins.
+        if not (isinstance(value, bool) and not port):
+            try:
+                validate.finite("expected", value)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"expected needs numeric reference values: {exc}"
+                ) from exc
     if port:
         if type(expected) not in (int, float):
             raise ValueError("expected must be a number for a port")
@@ -253,10 +307,39 @@ def update_python(source, row, name, signature, existing):
     return "".join(lines)
 
 
+@contextlib.contextmanager
+def contract_lock():
+    """Hold one exclusive lock from reading the contracts until they are replaced."""
+    with open(CONTRACTS / LOCK_NAME, "a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def generate(path, dry):
     if not __debug__:
         raise ValueError("contract assertions require Python without -O")
     kind, name, row = read_case(path)
+    with contract_lock():
+        generate_locked(kind, name, row, dry)
+
+
+def generate_locked(kind, name, row, dry):
     table = CONTRACTS / f"mcp_{kind}_functions.yaml"
     test = table.with_name(f"test_{table.stem}.py")
     if table.is_symlink() or test.is_symlink():
@@ -324,7 +407,10 @@ def generate(path, dry):
 
 
 def write_pair(original, proposed):
-    """Stage both files before replacement and restore the first if the second fails."""
+    """Stage both files, reject stale originals and restore the first if the second fails.
+
+    Call only while holding contract_lock(), so no cooperating writer can interleave.
+    """
     with tempfile.TemporaryDirectory(dir=CONTRACTS) as directory:
         stage = Path(directory)
         for target, content in proposed.items():
