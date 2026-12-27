@@ -181,6 +181,10 @@ _ROW = ("fields:\n"
     ("0b101", "0"),       # binary: 5
     ("1:30.5", "0"),      # base-60 float: 90.5
     ("1000", "1:30"),     # deferred 90
+    ("!!int 010", "0"),
+    ("!!int 1:30", "0"),
+    ("1000", "!!int 12:30:00"),
+    ("1000", "!!float 1:30.5"),
 ])
 def test_load_refuses_yaml11_base60_and_octal(tmp_path, ooip, deferred):
     p = tmp_path / "in.yml"
@@ -191,6 +195,7 @@ def test_load_refuses_yaml11_base60_and_octal(tmp_path, ooip, deferred):
 
 @pytest.mark.parametrize("text, value", [
     ("1000", 1000.0), ("0", 0.0), ("-0", 0.0), ("+5", 5.0), ("1_000", 1000.0),
+    ("!!int 10", 10), ("!!float 1.5", 1.5),
     ("1000.0", 1000.0), ("1.5e+3", 1500.0), (".5", 0.5), ("-3", -3.0),
 ])
 def test_load_keeps_plain_decimal_numbers(tmp_path, text, value):
