@@ -59,7 +59,7 @@ Screening result. Verify with a qualified engineer before use.
 
 Rebuild them with `python scripts/lookup/build_sling_table.py`, which takes about 30 s. The tables go to `reports/lookup/sling/` (CSV, Parquet when pyarrow imports, and a `.meta.json` sidecar). `docs/lookup/sling/summary.json` holds the counts, hand cells, Deckhand comparison, accuracy and probes.
 
-- **Interpolating.** Use `digitalmodel.lookup.sling.lookup_sling(table, outputs, **point)`. It interpolates multilinearly.
+- **Interpolating.** Use `digitalmodel.lookup.sling.lookup_sling(table, outputs, **point)`. For `sling`, the hook load uses positive weight and DAF ≥ 1. Between angle nodes the lookup evaluates leg loads at the requested angle.
   - **Accepted inputs.** Each swept input must be a finite real number: a Python `int` or `float` (or another `numbers.Real`, or `decimal.Decimal`), a NumPy integer or floating scalar, or a 0-d array holding one. Angles may be zero; every other input must be positive. Everything else raises `ValueError`: NaN, infinity, an `int` too large for a float, booleans of any kind (Python, `numpy.bool_`, boolean or object-dtype boolean arrays), complex numbers, `timedelta64` and `datetime64`, strings, `None`, `pandas.NA`, dates and times, masked values, and arrays of one or more dimensions. A missing swept input raises `KeyError`. Any other key goes to `digitalmodel.lookup.lookup`, which refuses it with `ValueError`, because these tables fix no input (for example `location="onshore"`).
   - Its result has `trusted = False` when the point is outside the grid, when the cell straddles a pass flag (`sling`) or an SKL refusal (`dnv273`), when it straddles a Table 16-1 row edge (`n001`: 100, 300, 1,000 or 2,500 t, listed in `steps_crossed`), or when a requested output is NaN at a weighted corner (`nan_outputs`) or is not finite (`non_finite`), because the module refuses the input there (for example four legs at SKL 1.20). Call the function directly there.
   - Why the row edges matter: 300.00000015 t lies between the nodes 300 t (row 100–300 t, offshore DAF 1.25) and 300.0000003 t (row 300–1,000 t, 1.20). Interpolation gives 1.225, against 1.20 from the function, 2.08 % high. The lookup now marks that cell untrusted. On a node, the value is the function's own and is trusted.
@@ -72,14 +72,14 @@ Rebuild them with `python scripts/lookup/build_sling_table.py`, which takes abou
 | Output | Trusted points | Median error | 99th percentile | Max |
 |---|---:|---:|---:|---:|
 | `two_leg` T/W | 400 | 5.3e-6 | 9.4e-4 | 9.6e-4 |
-| `sling` tension, 4 slings | 230 (170 straddle a pass flag) | 5.2e-4 | 1.2e-2 | 1.2e-2 |
+| `sling` tension, 4 slings | 230 (170 straddle a pass flag) | 0 | 0 | 0 |
 | `rsl_271` RSL, 3 legs | 400 | 5.0e-6 | 9.5e-4 | 9.6e-4 |
 | `dnv273` R60, 4 legs, SKL 1.25 | 400 | 3.3e-3 | 7.6e-3 | 7.6e-3 |
 | `n001` offshore DAF | 400 | 0 | 1.0e-5 | 1.1e-5 |
 
-The `sling` errors are interpolation error only: the module's tension is unrounded since #6545. Before that fix the median was 9.6e-4, because it included the 0.1 kN rounding.
-
-In the run recorded in `summary.json`, a lookup took 19.3–84.3 µs and a direct call 3.3–76.7 µs (means over each accuracy row). Timings vary from run to run. These functions are closed-form, so the table's value is the map of the regimes, not speed.
+At 11.25° from horizontal, 10 kN weight, DAF 1 and skew factor 1.4, the two-leg
+tension is 37.675 kN per leg. The tilt factor is 1.05. The lookup retains the
+pass boundaries of the neighbouring nodes.
 
 ## Invariants
 

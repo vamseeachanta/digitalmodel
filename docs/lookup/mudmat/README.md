@@ -17,10 +17,6 @@ The module has no strength gradient (one uniform su per call) and implements one
 Brinch Hansen's general bearing-capacity equation, citing DNV-RP-C212. It has no separate API RP
 2GEO method. So the tables have no su-gradient axis and no second method.
 
-A lookup is slower than a direct call. In the last build one lookup took about 120 to 480 µs, and one
-direct call about 21 to 26 µs (timings vary with the machine and the run). The tables are for review: the invariant sweep, the spread over neighbouring cells, and a
-record that a tool or another code can be checked against.
-
 ## What is built
 
 * `src/digitalmodel/lookup/mudmat_bearing.py`: the cell function `cell`, `build_table`, the
@@ -33,7 +29,6 @@ record that a tool or another code can be checked against.
 * `tests/lookup/test_mudmat_bearing_lookup.py`: small grids, the known-cause check, hand cells, the
   Deckhand cells (`tests/lookup/data/mudmat_deckhand_cells.json`), unusual inputs, and a
   consistency check of `summary.json`.
-* The sweep tool (`lookup/table.py`, `lookup/invariants.py`) is unchanged.
 
 ## The seven tables
 
@@ -75,7 +70,7 @@ B 1, 5, 20; V 100 to 100,000 kN (100, 1,000, 10,000, 100,000).
 where a flag flips: `bearing_ok` (V <= capacity, the pass/fail boundary), `slides` (H above the
 sliding resistance), `overturns` (|e| >= B/2 across B or |e| >= L/2 along L, with the original
 dimensions, so that B' = B - 2|e| or L' = L - 2|e| is zero or less; the module refuses these),
-`deep_embedment` (D >= B',
+`deep_embedment` (D > B',
 where the depth-factor rule changes: k = D/B' up to D/B' = 1, arctan(D/B') above) or `inclination_floor` (a drained inclination factor at its floor
 of zero; never reached in these grids). Midpoints are geometric on B, D, su, V, h, e and c'. Every
 table stopped at its cell cap (60,000; 180,000 for the four load tables) after one or two passes.
@@ -134,7 +129,7 @@ from digitalmodel.lookup import mudmat_bearing as mb
 
 table = mb.build_table("clay_loads_B")            # about 10 s; or read_csv(...) of a saved one
 r = mb.lookup_capacity(table, ["vcap_kn"], su=60, e=0.3, B=6, h=0.05, L_B=2, V=3000)
-r.values      # {"vcap_kn": 23595.4}; a direct call gives 22,571.0 kN (the lookup is 4.5 % high)
+r.values      # vertical capacity about 22,571 kN
 r.trusted     # True here; False if a point is outside the grid or the cell spans a flag change
 r.flags       # {"bearing_ok": True, "slides": False, "overturns": False, ...}
 ```
@@ -142,10 +137,9 @@ r.flags       # {"bearing_ok": True, "slides": False, "overturns": False, ...}
 * Columns: `vcap_kn` (vertical capacity while H and M act), `q_ult_kpa`, `sliding_kn`,
   `utilisation`, `sliding_utilisation`, `log10_vcap`, `b_eff_m`, `l_eff_m`, the bearing, shape,
   depth and inclination factors, and the five flags.
-* Take the utilisation as V divided by the looked-up `vcap_kn`. The `utilisation` column is
-  infinite in cells where the base slides, so interpolating it gives infinity next to such a
-  cell, and between the decade-spaced V nodes it is coarse (0.159 against 0.133 at the point
-  above).
+* Between nodes the lookup evaluates the effective area, bearing pressure,
+  sliding resistance and both utilisations together. At the point above
+  utilisation is 3,000 / 22,571 = 0.133.
 * `lookup_capacity` and `cell` accept a real number: `int`, `float`, a NumPy integer or float, or
   a 0-d NumPy array holding one. They refuse with TypeError a Boolean (also `np.bool_` and a
   Boolean in a 0-d array), an array with one or more dimensions, an object array, a complex number,
@@ -155,25 +149,9 @@ r.flags       # {"bearing_ok": True, "slides": False, "overturns": False, ...}
 * `lookup_capacity` refuses a NaN or infinite input, a missing axis, a key that is not an
   input of the table, and a fixed input with another value than the table's (for example `h=0.2`
   in `clay_footprint`, which holds h at 0). A fixed input equal to the table's value is accepted.
-* Interpolation is multilinear. Relative error of `vcap_kn` against a direct call, at 1,000 random
-  points per table (seed 1410). Left out: points where the direct call has no capacity, and points
-  whose cell has a corner, at a weight above zero, that slides (capacity 0) or overturns (NaN).
-  The last column covers the remaining points whose cell spans another flag change:
-
-| Table | Trusted points | Median | 99th percentile | Max (trusted) | Max where the cell spans a flag change |
-|---|---|---|---|---|---|
-| `clay_footprint` | 781 | 2.8 % | 11.9 % | 12.5 % | 7.8 % |
-| `clay_loads_B` | 135 | 2.5 % | 7.1 % | 8.6 % | 6.5 % |
-| `clay_loads_L` | 189 | 2.0 % | 6.5 % | 7.7 % | 6.2 % |
-| `sand_footprint` | 782 | 3.6 % | 14.2 % | 17.1 % | 10.4 % |
-| `sand_loads_B` | 81 | 11.0 % | 29.0 % | 29.4 % | 37.7 % |
-| `sand_loads_L` | 126 | 8.1 % | 23.2 % | 28.7 % | 54.2 % |
-| `cphi_loads` | 270 | 16.5 % | 98.8 % | 171 % | 140 % |
-
-Table 3: Interpolation error. The load tables have six axes, so a few nodes per axis is all a
-180,000-cell cap allows, and the sand capacity varies strongly with phi', B' = B - 2e and the
-inclination factors. Use the table to review and bound, and call the module for a design number,
-always where `trusted` is False.
+* A change of depth-factor branch or a pass boundary still makes the result
+  untrusted. At B = 1 m, L/B = 1.25, D = 1.01 m and su = 100 kPa,
+  the clay capacity is 988.81 kN, below the 1,000 kN vertical load.
 
 ## Hand checks
 

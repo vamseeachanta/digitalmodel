@@ -25,7 +25,7 @@ Deckhand tools that call these modules agree with the table (see "Deckhand check
 ## What it builds
 
 * `src/digitalmodel/lookup/wall_thickness.py`: the cells and the invariants. Each cell calls the
-  code function and repeats no formula. The sweep tool (`digitalmodel.lookup`) is unchanged.
+  code function and repeats no formula.
 * `scripts/lookup/build_wall_thickness_table.py`: builds the five tables and writes
   `summary.json` here. The tables (CSV, Parquet, meta JSON) and the full violation list go to
   `reports/lookup/wall_thickness/`, which git ignores. A build takes about 15 to 95 s, depending
@@ -145,7 +145,7 @@ engine now refuses that wall itself, so the table and the tool agree.
 * DNV columns: `t_mm` is the minimum nominal wall. `maop_ratio` is MAOP / p_d and
   `check_utilisation` is the utilisation at that wall. `half_D` is True where
   `dnv_wall_thickness` refused the wall at D/2; the wall and the round trip are then NaN.
-* `lookup(table, point)` interpolates multilinearly. Do not use the value if `outside_grid` or
+* `lookup(table, point)` recalculates the wall and its checks between nodes with uniform, valid corners. Do not use the value if `outside_grid` or
   `flag_boundary` is set, or if `lr.flags["half_D"]` (DNV) or `lr.flags["refused"]` (B31) is True.
   The boundary flag warns only where neighbouring cells disagree. Where every neighbouring cell is
   flagged, the cell is uniformly invalid; since #6527 `lookup` also lists the output in
@@ -153,12 +153,11 @@ engine now refuses that wall itself, so the table and the tool agree.
   `nan_outputs` `["t_mm"]`, `trusted` False, `half_D` True). Still reject `flags["half_D"]` /
   `flags["refused"]`. `spread(table, point, "nominal_mm")` gives the range over the
   neighbouring cells.
-* The table is coarse. Over 1,000 random points per table, at points away from a refusal or D/2
-  boundary and not inside a flagged region, the median relative error of the interpolated wall is 0.5 % (B31.4), 0.8 % (B31.8)
-  and 0.9 % (DNV), and the largest is 8.1 %, 19.8 % and 7.9 %. For a design value, call the
-  function or the Deckhand tool. Use the table to see trends and to check invariants.
-* The table is not faster. In this build one lookup took 181 to 398 us and one direct call 17 to
-  35 us (`summary.json`, `accuracy`: mean per table over 1,000 calls). The times vary with machine load.
+* At 40 MPa with OD 273.100 mm, SMYS 245 MPa, UTS/SMYS 1.25, normal
+  safety class and zero allowances or derating, the DNV wall is 26.177 mm.
+  The corresponding MAOP is 40 MPa before wall rounding.
+* In this build one lookup took 2694 to 6206 us and one direct call 153 to
+  524 us (`summary.json`, `accuracy`: mean per table over 1,000 calls). The times vary with machine load.
 
 ## Sources of the swept code values
 

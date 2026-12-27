@@ -66,7 +66,7 @@
   7.2556534927884675
  ],
  "f109_max_diff_over_buoyancy": 2.865037397021654e-15,
- "platform": "Linux aarch64, Python 3.12.15",
+ "platform": "Linux x86_64, Python 3.12.14",
  "invariants_checked": {
   "no NaN": 284310,
   "W non-decreasing in concrete thickness": 255879,
@@ -220,17 +220,17 @@
   "trusted": 1514,
   "untrusted_flag_boundary": 486,
   "sg_rel_error": {
-   "median": 0.0010067834211928695,
-   "p99": 0.0057264834218333505,
-   "max": 0.009496889565660416
+   "median": 0.0,
+   "p99": 0.0,
+   "max": 0.0
   },
   "w_error_over_buoyancy": {
-   "median": 0.0011000676226281553,
-   "p99": 0.009495291838589104,
-   "max": 0.018990068078683087
+   "median": 0.0,
+   "p99": 0.0,
+   "max": 0.0
   },
-  "lookup_us": 1395.1755047019105,
-  "direct_us": 15.177028559706859
+  "lookup_us": 16157.850049489753,
+  "direct_us": 479.99596829957
  },
  "range_probes": [
   {
@@ -315,5 +315,5 @@
    "finite": null
   }
  ],
- "build_seconds": 43.6
+ "build_seconds": 317.2
 }

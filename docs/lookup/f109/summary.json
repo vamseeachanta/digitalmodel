@@ -86,7 +86,7 @@
     "invariant": "clay: larger waves never raise the ratio",
     "cells": [
      {
-      "W_s": 500.0,
+      "W_s": 50.0,
       "D": 1.5,
       "Hs": 2.0,
       "Tp": 4.0,
@@ -94,7 +94,7 @@
       "mu": 0.1
      },
      {
-      "W_s": 500.0,
+      "W_s": 50.0,
       "D": 1.5,
       "Hs": 4.0,
       "Tp": 4.0,
@@ -103,10 +103,10 @@
      }
     ],
     "ratios": [
-     5.391066996835445e-05,
-     0.00010717618125044985
+     5.3910669968354465e-06,
+     1.0717618125044989e-05
     ],
-    "factor": 1.988032820095952
+    "factor": 1.9880328200959523
    }
   }
  },
@@ -202,16 +202,16 @@
      }
     ],
     "ratios": [
-     3.818778989011851e-06,
-     5.391066996835446e-06
+     3.818778989011852e-06,
+     5.3910669968354465e-06
     ],
-    "factor": 1.4117253217187204
+    "factor": 1.4117253217187202
    }
   },
   "file_bytes": {
-   "csv": 137087315,
-   "meta": 2771,
-   "parquet": 19257963
+   "csv": 137075517,
+   "meta": 2792,
+   "parquet": 19259333
   }
  },
  "flag_counts": {
@@ -227,8 +227,8 @@
   "absolute_lateral": 145200
  },
  "build_seconds": {
-  "base": 1.4271787499892525,
-  "refined": 17.100855673023034
+  "base": 20.07714137700009,
+  "refined": 105.97402176800006
  },
  "hand_checks": [
   {
@@ -288,8 +288,8 @@
    },
    "soil": "clay",
    "hand_ratio": 0.0492823,
-   "table_ratio": 0.04928230482406535,
-   "rel_diff": 9.788636789626842e-08
+   "table_ratio": 0.04928230482406534,
+   "rel_diff": 9.788636775546951e-08
   },
   {
    "cell": "H4b low KC, Hs 1.0",
@@ -303,8 +303,8 @@
    },
    "soil": "clay",
    "hand_ratio": 0.0917937,
-   "table_ratio": 0.09179372361015273,
-   "rel_diff": 2.572088577079571e-07
+   "table_ratio": 0.09179372361015271,
+   "rel_diff": 2.572088575567726e-07
   },
   {
    "cell": "H5 large pipe, storm",
@@ -411,9 +411,9 @@
      "mu": 0.6
     },
     "soil": "clay",
-    "table_ratio": 0.04928230482406535,
+    "table_ratio": 0.04928230482406534,
     "tool_ratio": 0.04928230482406535,
-    "max_rel_diff": 0.0,
+    "max_rel_diff": 1.792879805145834e-16,
     "verdict_withheld": false,
     "stable_match": true,
     "governing_match": true,
@@ -429,9 +429,9 @@
      "mu": 0.6
     },
     "soil": "clay",
-    "table_ratio": 0.09179372361015273,
+    "table_ratio": 0.09179372361015271,
     "tool_ratio": 0.09179372361015273,
-    "max_rel_diff": 0.0,
+    "max_rel_diff": 1.6697181055888488e-16,
     "verdict_withheld": false,
     "stable_match": true,
     "governing_match": true,
@@ -537,16 +537,16 @@
      "mu": 0.6
     },
     "soil": "clay",
-    "table_ratio": 2574.167449514667,
+    "table_ratio": 2574.1674495146663,
     "tool_ratio": 2574.167449514667,
-    "max_rel_diff": 0.0,
+    "max_rel_diff": 3.572374964614747e-16,
     "verdict_withheld": true,
     "stable_match": null,
     "governing_match": true,
     "warnings": 3
    }
   ],
-  "max_rel_diff": 0.0,
+  "max_rel_diff": 3.572374964614747e-16,
   "errors": 0,
   "verdicts_withheld": 1,
   "all_stable_match": true,
@@ -554,10 +554,10 @@
  },
  "timing": {
   "points": 1000,
-  "lookup_us": 396.4838549727574,
-  "direct_call_us": 1066.6628640028648,
-  "lookup_verified_us": 1094.4164309767075,
-  "verified_calls": 366,
+  "lookup_us": 6717.348371999833,
+  "direct_call_us": 3301.8697009997595,
+  "lookup_verified_us": 10274.721702000079,
+  "verified_calls": 1000,
   "false_passes_trusted_raw": {
    "draws": [
     28,
@@ -570,7 +570,7 @@
   "rel_error_trusted": {
    "points": 793,
    "median": 0.02258679565297017,
-   "p99": 0.8738526374404002,
+   "p99": 0.8738526374403978,
    "max": 19.351646078901915
   },
   "rel_error_trusted_outside_low_kc": {
@@ -582,8 +582,8 @@
   "rel_error_at_flag_boundary": {
    "points": 207,
    "median": 0.03233015538459133,
-   "p99": 0.28351474143833094,
-   "max": 0.6157717250698043
+   "p99": 0.2835147414383311,
+   "max": 0.6157717250698052
   }
  }
 }

@@ -32,7 +32,7 @@
     "alpha_fab": 3
    },
    "cells": 1008,
-   "build_seconds": 0.05049769999459386,
+   "build_seconds": 0.7007743890000029,
    "violations": {
     "no NaN": 0,
     "propagation below collapse": 0,
@@ -87,10 +87,10 @@
    "cells": 19635,
    "refine_passes": 2,
    "refine_capped": true,
-   "build_seconds": 1.4253219999955036,
+   "build_seconds": 19.97926234800002,
    "file_bytes": {
-    "csv": 5752230,
-    "meta": 1946,
+    "csv": 5752256,
+    "meta": 1851,
     "parquet": 1354200
    },
    "violations": {
@@ -150,7 +150,7 @@
     "m_ratio": 6
    },
    "cells": 294,
-   "build_seconds": 0.01040830003330484,
+   "build_seconds": 0.12539827800003422,
    "violations": {
     "no NaN": 0,
     "module passes only where the Eq. 5.28 form passes": 14,
@@ -187,15 +187,15 @@
    "cells": 5775,
    "refine_passes": 2,
    "refine_capped": true,
-   "build_seconds": 0.275412300019525,
+   "build_seconds": 3.3607340709999107,
    "file_bytes": {
-    "csv": 801423,
-    "meta": 1495,
-    "parquet": 156981
+    "csv": 801903,
+    "meta": 1410,
+    "parquet": 156997
    },
    "violations": {
     "no NaN": 0,
-    "module passes only where the Eq. 5.28 form passes": 348,
+    "module passes only where the Eq. 5.28 form passes": 347,
     "combined check with no moment not below collapse check": 500,
     "module_util non-decreasing in D/t": 0,
     "module_util non-decreasing in p_e": 0,
@@ -204,11 +204,11 @@
     "reference_util non-decreasing in p_e": 0,
     "reference_util non-decreasing in moment": 0
    },
-   "violating_cells": 806,
+   "violating_cells": 805,
    "regions": {
     "module passes only where the Eq. 5.28 form passes": {
-     "count": 348,
-     "cells": 348,
+     "count": 347,
+     "cells": 347,
      "D_t": [
       15.0,
       45.0
@@ -247,51 +247,26 @@
   0.7627765064836006
  ],
  "combined_module_pass_reference_fail": {
-  "cells": 348,
+  "cells": 347,
   "max_reference_util": 1.3078738088931088,
   "max_reference_over_module": 1.311
  },
  "combined_disagreement_split": {
   "refined": {
-   "cells": 348,
-   "pressure_factor_explains": 345,
-   "moment_factor_also_needed": 3,
+   "cells": 347,
+   "pressure_factor_explains": 347,
+   "moment_factor_also_needed": 0,
    "not_evaluated": 0,
-   "moment_multiplier_strategy": 1.3086999999999998,
+   "moment_multiplier_strategy": 1.3109999999999997,
    "multiplier_comparator": 1.3109999999999997,
-   "moment_cells": [
-    {
-     "D_t": 16.25,
-     "p_e_mpa": 15.0,
-     "m_ratio": 0.7,
-     "p_c_mpa": 49.28588082240178,
-     "util_pressure_corrected": 0.999210094136074,
-     "reference_util": 1.0006863715087868
-    },
-    {
-     "D_t": 17.5,
-     "p_e_mpa": 13.75,
-     "m_ratio": 0.7,
-     "p_c_mpa": 44.98924946103777,
-     "util_pressure_corrected": 0.9998822900433283,
-     "reference_util": 1.001357576414285
-    },
-    {
-     "D_t": 18.75,
-     "p_e_mpa": 12.5,
-     "m_ratio": 0.7,
-     "p_c_mpa": 41.055833702087405,
-     "util_pressure_corrected": 0.9992711616989453,
-     "reference_util": 1.0007473489863261
-    }
-   ]
+   "moment_cells": []
   },
   "base": {
    "cells": 14,
    "pressure_factor_explains": 14,
    "moment_factor_also_needed": 0,
    "not_evaluated": 0,
-   "moment_multiplier_strategy": 1.3086999999999998,
+   "moment_multiplier_strategy": 1.3109999999999997,
    "multiplier_comparator": 1.3109999999999997,
    "moment_cells": []
   }
@@ -305,7 +280,7 @@
    "not_evaluated": 0
   },
   "hand_cells_rel": [
-   4.681566023734263e-09,
+   4.681564580444331e-09,
    1.4543264814648182e-08,
    3.165115636249993e-08,
    2.8983080380129422e-09,
@@ -321,7 +296,7 @@
    "p_el_mpa": 56.86813186813188,
    "p_p_mpa": 43.2,
    "f_0_used": 0.005,
-   "p_c_mpa": 37.35988733377348,
+   "p_c_mpa": 37.35988733377342,
    "p_c_st_mpa": 37.3598871588707,
    "p_pr_mpa": 8.452336954949205,
    "p_c_design_mpa": 28.497244209664913,
@@ -403,7 +378,7 @@
   "D_t": 30.0,
   "p_e_mpa": 10.0,
   "m_ratio": 0.4,
-  "module_util": 0.8463797320572732,
+  "module_util": 0.8469490542159791,
   "reference_util": 1.017463831732513,
   "reference_uf": 1.0352326488838077,
   "p_c_mpa": 15.035854274536664,
@@ -642,12 +617,15 @@
   "cells": 16,
   "nan_cells": 0,
   "outside_grid": [],
-  "flag_boundary": []
+  "flag_boundary": [],
+  "nonfinite_mix": [],
+  "checks_failed": [],
+  "bool_mix": []
  },
  "timing": {
   "points": 2000,
-  "lookup_us": 57.13465000735596,
-  "direct_call_us": 42.01689999899827,
+  "lookup_us": 1073.8149095000153,
+  "direct_call_us": 552.822835000029,
   "rel_error_p_c_mpa_median": 0.00082082618098267,
   "rel_error_p_c_mpa_p99": 0.010615016409021738,
   "rel_error_p_c_mpa_max": 0.012002806850494485,

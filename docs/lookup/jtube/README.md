@@ -82,17 +82,12 @@ The tool `jtube_pull_in` (server aceengineer 1.0.0, commit c6f946f9, a JavaScrip
 ## How to read the table
 
 - Rebuild with `python scripts/lookup/build_jtube_table.py`. It writes CSV, Parquet and meta JSON to `reports/lookup/jtube/`, which git ignores. The `jtube` CSV is about 41 MB.
-- To look up a value, call `digitalmodel.lookup.jtube.lookup_tension(table, bend_angle_deg=..., bend_radius_m=..., mu=..., w_kn_m=..., tube_length_m=..., back_tension_kn=...)`. It returns interpolated tensions with `trusted`, `flags` and `outside_grid`. Every input must be a real finite number (`numbers.Real`, the wrapped module's rule; NumPy integer and float scalars such as `np.int32` and `np.float32` are accepted). It refuses NaN, infinity, bool and NumPy bool, 0-d arrays, text, complex numbers, `Decimal`, `None` and `np.timedelta64` with `ValueError`; the cell functions `jtube_cell` and `itube_cell` apply the same rule. It also refuses a missing axis, an argument that is not an axis, and a text output. On `jtube_buoyant` the lookup calls the module at the point, so an angle the module refuses (above 90°, for example 95°) raises `ValueError`; a valid angle below the grid's 5° edge (for example 2°) returns a clamped value, not trusted, with `outside_grid`.
-- **Accuracy** of `top_tension_kn`, relative to a direct call at 1,000 random points per table (seed 194):
-
-  | Table | Trusted points: median / p99 / max | All points: p99 / max |
-  |---|---|---|
-  | `jtube` (647 of 1,000 trusted) | 0.15 % / 2.3 % / 2.9 % | 18 % / 119 % |
-  | `jtube_buoyant` (500 points not NaN) | 1.5 % / 9.3 % / 10.1 % | same |
-  | `itube` | 0.0098 % / 0.28 % / 0.36 % | same |
-
-  The median of an even count is the mean of the two middle values (`statistics.median`); p99 is the lower nearest rank. Where `trusted` is False, the cell spans a change of contact side or a refusal, or the direct feasibility check disagrees with the corners. The interpolated value then mixes two regimes, so call the module directly. Of the 1,000 buoyant points, the direct call refused 55 and the lookup gave NaN for each; at 445 others a corner is refused while the point is feasible, so the lookup gives NaN untrusted (500 NaN in all). So 445 of the 945 feasible buoyant points (47 %) get no lookup value; call the module directly there. No trusted lookup disagrees with the direct call on refusal in any table.
-- **Speed** (this build): a lookup takes about 140 µs on `itube` and 360 µs on `jtube`, and about 620 µs on `jtube_buoyant`, because it includes a direct feasibility call. A direct call takes about 730 to 750 µs for a J-tube and 19 µs for an I-tube. The tables are for review and cross-checking, and for speed only on `jtube`.
+- To look up a value, call `digitalmodel.lookup.jtube.lookup_tension(table, bend_angle_deg=..., bend_radius_m=..., mu=..., w_kn_m=..., tube_length_m=..., back_tension_kn=...)`. It returns tensions with `trusted`, `flags` and `outside_grid`. Every input must be a real finite number (`numbers.Real`, the wrapped module's rule; NumPy integer and float scalars such as `np.int32` and `np.float32` are accepted). It refuses NaN, infinity, bool and NumPy bool, 0-d arrays, text, complex numbers, `Decimal`, `None` and `np.timedelta64` with `ValueError`; the cell functions `jtube_cell` and `itube_cell` apply the same rule. It also refuses a missing axis, an argument that is not an axis, and a text output. On `jtube_buoyant` the lookup calls the module at the point, so an angle the module refuses (above 90°, for example 95°) raises `ValueError`; a valid angle below the grid's 5° edge (for example 2°) returns a clamped value, not trusted, with `outside_grid`.
+- For a J-tube radius between nodes, the lookup calculates contact and tension
+  at the requested radius. The buoyant table uses the direct feasibility
+  calculation for tension whenever both the point and its corners are feasible.
+  The grid still warns of contact and refusal boundaries.
+- Of the 1,000 buoyant points, the direct call refused 55 and the lookup gave NaN for each; at 445 others a corner is refused while the point is feasible, so the lookup gives NaN untrusted (500 NaN in all). So 445 of the 945 feasible buoyant points (47 %) get no lookup value; call the module directly there. No trusted lookup disagrees with the direct call on refusal in any table.
 
 ## Scope and limits
 

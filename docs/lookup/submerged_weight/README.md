@@ -30,22 +30,17 @@ Columns: the eight swept inputs, the nine held-constant inputs (`FIXED`), then t
 
 Steel density is held at 7850 kg/m3.
 
-To read a value, call `lookup_weight(table, outputs, **point)`. It interpolates multilinearly.
+To read a value, call `lookup_weight(table, outputs, **point)`. Between geometry nodes it evaluates the annuli at the requested diameters and thicknesses. Grid overrides may name only swept axes.
 
 Accepted inputs for `lookup_weight` and `cell`: finite real numbers, meaning int, float, NumPy integer and floating scalars, or a 0-d array of one. The steel OD, wall, steel, coating, concrete and water densities must be positive. The two thicknesses and the contents density may be zero. A 0-d array is unwrapped only when it is a plain `numpy.ndarray` of integer, floating or object dtype; the value then goes through the build-up's own input check. The following raise `ValueError`: NaN, inf, negative values, booleans (bare or wrapped in an array), `timedelta64` and `datetime64` (bare or as a 0-d array in any unit), masked values (`numpy.ma.masked` or any masked array, even unmasked), complex numbers, Decimal, strings and arrays with a dimension. In `cell`, a steel OD below `MIN_STEEL_OD_M` = 2⁻⁵¹¹ = 1.4916681462400413e-154 m, where D² falls below the smallest normal float (2⁻¹⁰²² = 2.2250738585072014e-308) and the areas lose resolution, also raises `ValueError`, as does a buoyancy below that smallest normal float (B = π/4 · OD² · ρw · g; at OD 0.508 m bare, that needs ρw below 1.1e-308 kg/m3), or a specific gravity that overflows (at OD 0.508 m, wall 0.02 m, bare and empty, ρw below about 6.6e-306 kg/m3). In both functions, a held-constant input (steel density 7850 and the zero terms) may be given only at its held value. A held input at any other value (a different steel density, marine growth, a corrosion allowance, added mass) and any other key (a misspelt name) raise `ValueError`, because the table and its F109 column cover the four layers only. If `result.trusted` is false, the point lies outside the grid or in a cell where `sinks` flips; call `cell(...)` directly there.
 
-Interpolation error at 2,000 random points (seed 1717): 1,514 were trusted, and 486 fell in a cell where `sinks` flips.
+For a bare empty pipe of OD 508.000 mm and wall 18.000 mm with 10.000 mm
+of concrete at 2,250 kg/m³ in water at 1,025 kg/m³, the submerged weight is
+291.351 N/m. The calculation includes the change in displaced area.
 
-| Output | Median | p99 | Max |
-|---|---|---|---|
-| SG, relative error | 0.10 % | 0.57 % | 0.95 % |
-| W error over buoyancy | 0.11 % | 0.95 % | 1.9 % |
-
-The weight is quadratic in the diameters, so interpolation is not exact along the geometry axes. Along the coating, concrete and contents density axes it is exact for W and SG, because both are linear in them. Along the water density axis it is exact for W, which is linear in water density, but not for SG, which varies as 1/ρw: for H1 at 1012.5 kg/m3 the mean of the 1000 and 1025 nodes is SG 1.17306805, and a direct call gives 1.17288926. W itself is not given as a relative error, because W passes through zero.
+Along the coating, concrete and contents density axes it is exact for W and SG, because both are linear in them. Along the water density axis it is exact for W, which is linear in water density, but not for SG, which varies as 1/ρw: for H1 at 1012.5 kg/m3 the mean of the 1000 and 1025 nodes is SG 1.17306805, and a direct call gives 1.17288926. W itself is not given as a relative error, because W passes through zero.
 
 The column `equivalent_coating_density_kg_m3` is not interpolated. A bare node stores 0 there as a placeholder, so `lookup_weight` computes it from the requested coating and concrete annuli and returns 0 only for a bare pipe. `cell` uses the same function, `equivalent_coating_density`. It divides both ring areas by the thicker layer, so the areas cannot underflow: one layer of any positive thickness, down to 5e-324 m, gives that layer's density exactly.
-
-A direct call takes about 15 µs and a table lookup about 1.4 ms (this build; timings vary by machine). The table is a coverage and invariant record; it is not a faster path.
 
 Refinement: the sweep tool adds midpoints where `sinks` flips or where neighbouring SG values differ by more than 0.25. It ran 2 passes and then stopped at the 300,000-cell cap (`refine_capped`). Where candidates tie, the tool takes them in axis order, so the axes are ordered concrete first and the thin coating last, and the cap went to concrete, OD and wall. The density axes were not refined. W is linear in all four densities, and SG is linear in the three material densities; SG is not linear in water density (see above).
 
