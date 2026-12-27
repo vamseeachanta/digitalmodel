@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from digitalmodel.current_loads import PowerLawProfile, slab_profile
+from digitalmodel.current_loads import PowerLawProfile, TabulatedProfile, slab_profile
 from digitalmodel.wave_loads import lookup
 from digitalmodel.wave_loads.codes import (
     API,
@@ -370,3 +370,42 @@ def test_breaking_coefficients_must_be_positive(kwargs):
 def test_eulerian_current_refuses_flag():
     with pytest.raises(ValueError, match="current_e"):
         StreamFunctionWave(2, 10, 50, current_e=True)
+
+
+def _piecewise_inline_current(depths, speeds, k, depth):
+    """Exact V_I for a linear-between-points profile: per segment,
+    d/ds[-U sinh(c(d-s))/c - b cosh(c(d-s))/c^2] = U cosh(c(d-s)), c = 2k."""
+    c, total = 2 * k, 0.0
+    for s0, s1, u0, u1 in zip(depths, depths[1:], speeds, speeds[1:]):
+        b = (u1 - u0) / (s1 - s0)
+        f = lambda s, u: -u * math.sinh(c * (depth - s)) / c - b * math.cosh(c * (depth - s)) / c**2
+        total += f(s1, u1) - f(s0, u0)
+    return c / math.sinh(c * depth) * total
+
+
+def test_tabulated_subsurface_peak_is_integrated():
+    """Second reader, round 2: a 1.5 m/s peak at 5 m lies between the first
+    adaptive samples (3.49 and 6.75 m); the old quadrature returned 0.5."""
+    depths, speeds = (0, 4, 5, 6, 100), (0.5, 0.5, 1.5, 0.5, 0.5)
+    exact = _piecewise_inline_current(depths, speeds, 0.02, 100)
+    assert exact == pytest.approx(0.5327809853, abs=1e-10)
+    p = TabulatedProfile(depths, speeds, 100)
+    assert effective_inline_current(p.speed, 0.02, 100) == pytest.approx(exact, abs=1e-10)
+    plain = lambda s: p.speed(s)
+    assert effective_inline_current(plain, np.int32(1) / 50, np.int32(100),
+                                    breakpoints=np.array(depths, dtype=np.int32)) == pytest.approx(exact, abs=1e-10)
+
+
+@pytest.mark.parametrize("bad", [[5.0, math.nan], [True, 5.0], [np.timedelta64(5, "s")], ["5 m"], [None], [-1.0],
+                                 [5 + 0j]])
+def test_inline_current_breakpoints_refuse_invalid(bad):
+    with pytest.raises(ValueError, match="breakpoints"):
+        effective_inline_current(lambda s: 1.0, 0.02, 100, breakpoints=bad)
+
+
+@pytest.mark.parametrize("bad", [True, np.True_, math.nan, None, np.timedelta64(1, "s"), "0.02", 1j])
+def test_inline_current_k_and_depth_refuse_invalid(bad):
+    with pytest.raises(ValueError):
+        effective_inline_current(lambda s: 1.0, bad, 100)
+    with pytest.raises(ValueError):
+        effective_inline_current(lambda s: 1.0, 0.02, bad)

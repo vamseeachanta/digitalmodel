@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 import warnings
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Callable, Sequence
 
 import numpy as np
 
@@ -87,32 +87,53 @@ def wave_number(period: float, depth: float) -> float:
 
 
 # --------------------------------------------------------------------- Doppler
-def effective_inline_current(current: Callable[[float], float], k: float, depth: float, n: int = 96) -> float:
+def effective_inline_current(current: Callable[[float], float], k: float, depth: float, n: int = 96,
+                             breakpoints: Sequence[float] | None = None) -> float:
     """API RP 2A-WSD effective in-line current for the Doppler shift.
 
     ``V_I = 2k / sinh(2kd) * integral_{-d}^{0} U(z) cosh(2k(z + d)) dz``.
     ``current(s)`` is the speed at depth ``s`` below still water (``s = -z``).
-    Equals ``U`` for a uniform current. ``n`` limits adaptive subdivisions.
+    Equals ``U`` for a uniform current. ``n`` limits adaptive subdivisions
+    on each segment.
+
+    ``breakpoints`` are depths below still water (m) where the profile has a
+    kink; the integral is split there so a peak between adaptive samples is
+    not missed. When omitted and ``current`` is the bound ``speed`` of a
+    profile with a ``depths`` table (``TabulatedProfile``), those depths are
+    used. A plain callable with a kink and no breakpoints is integrated
+    adaptively and may miss a narrow feature.
+
+    Accepted input: ``depth`` and ``k`` finite and > 0; ``breakpoints``
+    finite and >= 0 (entries at or beyond ``depth`` are ignored); each
+    profile sample a finite real number. Booleans, NaN, inf, None, timedelta
+    and text raise ``ValueError``.
     """
     depth = _positive(depth, "depth")
     from scipy.integrate import quad
 
     k = _positive(k, "k")
+    if breakpoints is None:
+        breakpoints = getattr(getattr(current, "__self__", None), "depths", None)
+    breaks = () if breakpoints is None else validate.non_negative_values("breakpoints", breakpoints).ravel()
     # x = 2 k s resolves the surface even when kd is large. Beyond x = 40
     # the remaining kernel mass is below 1e-17. Include the bed reflection.
     extent = 2 * k * depth
     norm = -math.expm1(-2 * extent)
+    upper = min(extent, 40.0)
+    nodes = sorted({0.0, upper, *(2 * k * float(s) for s in breaks if 0.0 < 2 * k * float(s) < upper)})
 
     def integrand(x: float) -> float:
         speed = _finite(current(x / (2 * k)), "current profile")
         return speed * (math.exp(-x) + math.exp(x - 2 * extent)) / norm
 
-    result = quad(integrand, 0, min(extent, 40.0), limit=n, full_output=True,
-                  epsabs=1e-12, epsrel=1e-12)
-    # QUADPACK appends a diagnostic on failure when full_output is set.
-    if len(result) > 3 or not math.isfinite(result[0]):
-        raise ValueError("current profile quadrature did not converge")
-    return float(result[0])
+    total = 0.0
+    for a, b in zip(nodes[:-1], nodes[1:]):
+        result = quad(integrand, a, b, limit=n, full_output=True, epsabs=1e-12, epsrel=1e-12)
+        # QUADPACK appends a diagnostic on failure when full_output is set.
+        if len(result) > 3 or not math.isfinite(result[0]):
+            raise ValueError("current profile quadrature did not converge")
+        total += result[0]
+    return float(total)
 
 
 def apparent_period(period: float, depth: float, current: float | Callable[[float], float] = 0.0,

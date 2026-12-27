@@ -26,7 +26,7 @@ instantaneous surface, with waves and current in line.
 |---|---|---|
 | Linear (Airy) | chart region "linear"; sensitivity rows | Wheeler stretching above still water level, or loads to still water level (`stretching="none"`) |
 | Stream function, order 18 (Fenton 1988) | chart regions "Stokes 5th" and "stream function" | Fourier solution of the full nonlinear steady wave; Newton iteration with height stepping; residual < 1e-8 |
-| Doppler shift | wave plus current | `(omega - k V_I)² = g k tanh kd`, `T_app = 2 pi / (omega - k V_I)`; `V_I` is the API effective in-line current `2k / sinh 2kd ∫ U_c cosh 2k(z + d) dz` |
+| Doppler shift | wave plus current | `(omega - k V_I)² = g k tanh kd`, `T_app = 2 pi / (omega - k V_I)`; `V_I` is the API effective in-line current `2k / sinh 2kd ∫ U_c cosh 2k(z + d) dz`, integrated adaptively and split at the depths of a tabulated profile |
 
 Table: wave-kinematics methods in the module.
 
