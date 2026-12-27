@@ -27,7 +27,7 @@ SPEC = kit.ReportSpec(
              "Hazen-Williams network checked against EPANET, and a two-anchor pipe "
              "flexibility screen by guided cantilever, and one floater line pressure drop",
     package=PACKAGE,
-    reviewed_revision="5ade34a4e66f20783254d80623ce45e7d3f78198",
+    reviewed_revision="545a1dd5e332ccfc5c6706180461b641579fc4bb",
     builder="scripts/reports/build_process_piping_module_report.py",
     report_test="tests/reporting/test_process_piping_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in MODULES],
@@ -201,7 +201,10 @@ SPEC = kit.ReportSpec(
               "volume in a 4 h target time, checked against hand calculation H21. "
               "ballast_list_trim, ring_main_network, ring_main_mesh and fire_water_demand "
               "stay outside the report. floater_screen.py is unchanged since 5ade34a4. "
-              "No earlier reported value changes."}],
+              "No earlier reported value changes."},
+             {"revision": "AA", "date": "2026-12-27", "change":
+              "Keep the continuous Hazen-Williams power law for loop balancing when "
+              "the rising-main screen rejects laminar inputs. The worked results stay the same."}],
     readme_intro=("inventories the hydraulics and pump-suction API of\n"
                   "`src/digitalmodel/process_piping`, works one synthetic example against\n"
                   "independent hand calculations and records fix F1. Revision B adds the\n"
