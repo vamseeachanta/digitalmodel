@@ -140,6 +140,37 @@
     "amplitude": 0.8,
     "phase_deg": 29.999999999999996
   },
+  "rao_mirror": {
+    "headings_deg": [
+      0.0,
+      90.0,
+      180.0
+    ],
+    "heave_270": {
+      "amplitude": 1.0,
+      "phase_deg": 0.0
+    },
+    "nodes_at_90_deg": {
+      "sway": [
+        0.6,
+        40.0
+      ],
+      "yaw": [
+        0.2,
+        100.0
+      ]
+    },
+    "quarter_grid_refusal": "mirror_xz needs a heading grid from 0 to 180 deg, ends included; got [0, 90] deg with 2 headings",
+    "sway_270": {
+      "amplitude": 0.6,
+      "phase_deg": -140.0
+    },
+    "unmirrored_270_refusal": "wave heading 270.0 deg is outside the RAO grid [0, 180] deg, also after a shift of 360 deg (no extrapolation)",
+    "yaw_270": {
+      "amplitude": 0.19999999999999998,
+      "phase_deg": -80.00000000000001
+    }
+  },
   "rao_pitch": {
     "amplitude_deg_per_m": 1.5,
     "phase_deg": 90.0
