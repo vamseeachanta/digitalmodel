@@ -503,3 +503,13 @@ def test_lookup_requires_scalar_case_name():
     t = ml.build_table("coeff_airy_none", dict(diameter_m=[1], cd=[0], cm=[1]), refine=False)
     with pytest.raises(ValueError, match="case"):
         ml.lookup_load(t, diameter_m=1, cd=0, cm=1, case=np.array(["airy_none"]))
+
+
+def test_uniform_order_warning_is_not_trusted():
+    # Both nodes exceed the order-18 tail limit. There is no flag boundary.
+    t = ml.build_table("member_u1p5", {"height_m": [9, 10], "period_s": [13], "depth_m": [15]}, refine=False)
+    for height in (10, 9.5):
+        result = ml.lookup_load(t, ["drag_shear_kn"], height_m=height, period_s=13, depth_m=15)
+        assert result.flags["order_warning"] and not result.flag_boundary
+        assert math.isfinite(result.values["drag_shear_kn"])
+        assert not result.trusted

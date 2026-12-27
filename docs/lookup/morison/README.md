@@ -1,6 +1,6 @@
 # Morison wave and current load lookup table (P14 module 19)
 
-**Answer.** Across **106,691 cells** in 12 tables, **one pair breaks an invariant**. Near breaking, the order-18 stream function gives a lower inertia shear for the taller wave (#6382). The table flags the higher wave. The pile table passes every check after #6539 separated the shear and moment peaks.
+**Answer.** The published run covers **106,691 cells** in 12 tables. **One pair breaks an invariant**. Near breaking, the order-18 stream function gives a lower inertia shear for the taller wave (#6382). The table flags the higher wave. The pile table passes every check after #6539 separated the shear and moment peaks.
 
 | Issue | State | Function | What breaks | Breaks |
 |---|---|---|---|---:|
@@ -11,7 +11,9 @@
 | #6377 | closed | `wave_loads.theory.StreamFunctionWave` | Fixed: a singular Jacobian near breaking now raises the documented `RuntimeError`. All 106 member and 112 elevation cells that fail to converge record `RuntimeError`. | 0 |
 | #6378 | closed | `morison_member_load`, `AiryWave`, `hydrodynamic_loads` | Fixed: booleans are refused. All 20 input probes now raise `ValueError`. The cell functions of this module refuse booleans too. | 0 |
 
-The owner's three invariants hold everywhere in the `wave_loads` tables apart from the single #6382 pair:
+**Rebuild sensitivity.** A separate run found three more decreases on one `member_u1p5` pair at T = 13 s, d = 15 m and current = 1.5 m/s. From H = 10 to 11 m, drag shear fell from 525.656 to 461.053 kN, drag moment from 7,652.39 to 7,083.28 kN·m and rough shear from 556.084 to 532.816 kN. Both nodes carried `order_warning`. At H = 10.5 m, the midpoint drag shear of 493.354 kN was 15.27 % below the direct order-36 result of 582.245 kN. The lookup marks even a uniform order warning as untrusted. Check convergence at higher orders before using those loads.
+
+In the published run, the three invariants hold in the `wave_loads` tables apart from the single #6382 pair:
 
 - Inertia scales with D² and drag with D, exactly. This was checked at 0 breaks in the `coeff`, `pile` and `instant` tables.
 - A larger wave never lowers the total peak load or the drag-only peak.
@@ -49,7 +51,7 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
   - `breaking`: H >= H_b at the apparent period. These cells hold NaN loads.
   - `stream_function`: the chart chose the stream function.
   - `no_convergence`: the stream function failed; `solver_error` names the exception (`RuntimeError`, as documented). `summary.json` counts these cells by type in `solver_error_cells`.
-  - `order_warning`: the stream function converged, but its series is not converged in the order: `|E_N|/|E_1|` is above the module's `ORDER_TAIL_LIMIT` (1e-3), where the module issues `StreamFunctionOrderWarning` (#6382). There are 413 such member cells and 197 elevation cells. The loads are kept.
+  - `order_warning`: the stream function converged, but its series is not converged in the order: `|E_N|/|E_1|` is above the module's `ORDER_TAIL_LIMIT` (1e-3), where the module issues `StreamFunctionOrderWarning` (#6382). There are 413 such member cells and 197 elevation cells. The loads are kept for diagnosis. Any contributing order warning makes the lookup untrusted.
   - `pile_refused`: `morison_pile_load` refused the cell (H >= 2d, #6376). These cells hold NaN loads.
   - `diffraction`: D/L > 0.2. No cell of the three sea states reaches it.
   - `beyond_linear`: a `pile` cell outside the chart's linear region. The pile function is Airy only.
@@ -90,7 +92,7 @@ Current is a separate table, not an axis. Each cell solves its own stream-functi
 | `pile` | Drag ∝ D, inertia ∝ D² (shear and moment). Shear, moment, drag and inertia non-decreasing in H. Total at least each term (shear and moment). Moment and shear within 0.5 % of `wave_loads` Airy (refused cells excepted). Loads finite unless refused, and refused only at H >= 2d. |
 | `instant` | Drag ∝ D and ∝ Cd; inertia ∝ D², ∝ Cm and ∝ a; lift ∝ D and ∝ Cl. Drag = (ρ/2) Cd D \|U\| U, with the sign of U. Lift >= 0. Total = drag + inertia. No NaN. |
 
-`summary.json` lists the checks per invariant and the breaks per table. `KNOWN_BREAKS` in `digitalmodel.lookup.morison` maps each broken invariant to its issue, and the tests require every break to be in that map.
+`summary.json` lists the checks per invariant and the breaks per table. `KNOWN_BREAKS` in `digitalmodel.lookup.morison` maps each invariant broken in the published run to its issue, and the tests require every break to be in that map.
 
 ## Hand calculations
 

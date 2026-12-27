@@ -756,7 +756,8 @@ def lookup_load(table: Table, outputs: Optional[Sequence[str]] = None, **point: 
       cover it.
 
     A missing swept input raises ``KeyError``, and so does an output name the
-    table does not hold.
+    table does not hold. A stream-function order warning makes the load
+    untrusted even when every contributing node has the same warning.
     """
     clean = {}
     for a in table.inputs:
@@ -781,6 +782,8 @@ def lookup_load(table: Table, outputs: Optional[Sequence[str]] = None, **point: 
         if unknown:
             raise KeyError(f"outputs {unknown} are not in the table; it holds {table.outputs}")
     result = lookup(table, {**point, **clean}, outputs)
+    if _is_true(result.flags.get("order_warning")):
+        result.checks_failed.append("order_warning: check stream-function convergence at higher order")
     # A wider scalar just outside the grid can round onto a boundary node.
     for a, axis in table.axes.items():
         if a not in result.outside_grid and not axis[0] <= point[a] <= axis[-1]:
