@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 # RiserTensioner is re-exported from here for existing imports.
 from digitalmodel.common import validate as _v
@@ -153,30 +154,56 @@ class EndConnection(BaseModel):
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned);
             ``math.inf`` is a fixed end, written as OrcaFlex ``Infinity`` (#7296).
         z_relative_to: For ``line`` only, and required there: the end of the
-            connected line, ``End A`` or ``End B``, that the position is
-            measured from (OrcaFlex ``ConnectionzRelativeTo``; for example the
-            bridle ends on the tethers of the public Orcina example "A02
-            Steep S", #7296). The position is then in that line's end axes.
+            connected (parent) line, ``End A`` or ``End B``, that z is measured
+            from (OrcaFlex ``ConnectionzRelativeTo``; for example the bridle
+            ends on the tethers of the public Orcina example "A02 Steep S",
+            #7296). For a ``line`` end, z is the arc length along the parent
+            line from that end, in [0, parent length]; OrcaFlex connects the
+            end at the parent node with the nearest arc length. x and y offset
+            the end from that node in the node's axes and must be 0 unless the
+            parent line has ``include_torsion`` (Orcina OrcaFlex help, "Object
+            connections", current web edition; the same rule in 11.6 is
+            assumed, not checked). The position of a ``line`` end takes three finite
+            real numbers (Python or NumPy integers or floats); booleans, None,
+            text, masked, complex and time values are refused.
         bending_stiffness_table: Name of an ``EndStiffnessTable`` of the
             riser (nonlinear moment against deflection angle), emitted in
             place of the constant stiffness. Leave ``bending_stiffness`` at 0
             when it is given.
+        twisting_stiffness: End twisting stiffness (kN.m/rad), used by OrcaFlex
+            only when the line has ``include_torsion``. Default None (written
+            blank, as before); ``math.inf`` is written as ``Infinity``, as the
+            tower lines of the public Orcina example A03 "Jumper to high
+            tower" give it (#8207 after-merge read).
     """
+
+    # JSON writes an infinite stiffness as Infinity, not null, so a fixed end
+    # or an infinite twisting stiffness survives model_dump_json and reload.
+    model_config = ConfigDict(ser_json_inf_nan="constants")
 
     type: ConnectionType = Field(..., description="Connection type")
     name: str | None = Field(default=None, description="Connected object name")
     position: list[float] = Field(
-        ..., min_length=3, max_length=3, description="Position [x, y, z] (m)"
+        ..., min_length=3, max_length=3,
+        description="Position [x, y, z] (m); for a 'line' end, z is the arc length "
+                    "along the parent line from z_relative_to, and x, y offset the "
+                    "end in the nearest node's axes (0 unless the parent has torsion)",
     )
     azimuth: float = Field(default=0, ge=0, lt=360, description="Azimuth (deg)")
     declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
     z_relative_to: str | None = Field(
-        default=None, description="Line end the position is measured from (line only)")
+        default=None,
+        description="Parent line end ('End A' or 'End B') the arc length z is measured "
+                    "from (line only)")
     bending_stiffness_table: str | None = Field(
         default=None, min_length=1,
         description="Name of a riser end_stiffness_tables entry (nonlinear end stiffness)",
+    )
+    twisting_stiffness: float | None = Field(
+        default=None, ge=0,
+        description="End twisting stiffness (kN.m/rad); used only with include_torsion",
     )
 
     @model_validator(mode="after")
@@ -189,6 +216,39 @@ class EndConnection(BaseModel):
                 f"bending_stiffness_table={self.bending_stiffness_table!r})"
             )
         return self
+
+    @field_validator("twisting_stiffness", mode="before")
+    @classmethod
+    def validate_twisting_stiffness(cls, v):
+        """None, ``math.inf`` or a real, finite value >= 0 (kN.m/rad).
+
+        Checked before pydantic's float coercion, which reads True as 1.0 and
+        False as 0.0 (a YAML ``Yes`` would become a finite restraint).
+        Booleans, NumPy booleans, masked entries, NaN, -inf, complex and time
+        values are refused; text is left to pydantic's float parsing, which
+        refuses malformed text.
+        """
+        if v is None or isinstance(v, str):
+            return v
+        number = _v.real("twisting_stiffness", v)
+        if number == math.inf:
+            return number
+        return _v.non_negative("twisting_stiffness", number)
+
+    @field_validator("position", mode="before")
+    @classmethod
+    def validate_line_position(cls, v, info):
+        """A ``line`` end position is three finite real numbers (#7696 after-merge read).
+
+        Checked before pydantic's float coercion, which would read True as
+        1.0 and "1" as 1.0. Other end types keep their former checks.
+        """
+        if info.data.get("type") != ConnectionType.LINE:
+            return v
+        numbers = _v.finite_values("line end position", v)
+        if numbers.shape != (3,):
+            raise ValueError(f"line end position must be [x, y, z], got shape {numbers.shape}")
+        return [float(c) for c in numbers]
 
     @field_validator("position")
     @classmethod
@@ -569,6 +629,15 @@ class RiserBuoyAppliedLoad(BaseModel):
         return _vector3(v)
 
 
+def _reject_buoy_boolean(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("Buoy contact and damping values cannot be boolean")
+    return value
+
+
+_BuoyNumber = Annotated[float, BeforeValidator(_reject_buoy_boolean)]
+
+
 class RiserBuoy(BaseModel):
     """Lumped 6D buoy for buoy-supported risers, hybrid towers and arches.
 
@@ -651,16 +720,16 @@ class RiserBuoy(BaseModel):
         default=None, description="Hydrodynamic inertia [x, y, z] (te.m2)")
     added_inertia_coefficient: list[float] | None = Field(
         default=None, description="Added inertia coefficient [x, y, z]")
-    unit_damping_force: list[float] | None = Field(
+    unit_damping_force: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping force [x, y, z] (kN per m/s)")
-    unit_damping_moment: list[float] | None = Field(
+    unit_damping_moment: list[_BuoyNumber] | None = Field(
         default=None, description="Unit damping moment [x, y, z] (kN.m per rad/s)")
-    slam_area: float | None = Field(default=None, ge=0, description="Slam area (m2)")
-    slam_force_data_entry: float | None = Field(
+    slam_area: _BuoyNumber | None = Field(default=None, ge=0, description="Slam area (m2)")
+    slam_force_data_entry: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, entry")
-    slam_force_data_exit: float | None = Field(
+    slam_force_data_exit: _BuoyNumber | None = Field(
         default=None, ge=0, description="Slam force data, exit")
-    seabed_friction_coefficient: float | None = Field(
+    seabed_friction_coefficient: _BuoyNumber | None = Field(
         default=None, ge=0, description="Seabed friction coefficient")
     damping_relative_to: Literal["Earth", "Fluid"] | None = Field(
         default=None, description="Frame of the unit damping (DampingRelativeTo)")
@@ -825,6 +894,41 @@ class RiserLine(BaseModel):
         return sum(s.length for s in self.sections)
 
 
+# Relative slack on the parent length for the end-placement bound: the
+# section lengths are summed in binary floating point, so 10.1 + 20.2 gives
+# 30.299999999999997 and the endpoint z = 30.3 would fall just outside.
+# The roundoff of that sum is 3.6e-15 m; the slack, 1e-9 of the length
+# (3.03e-8 m at 30.3 m, at least 1e-9 m), covers it with wide margin while
+# still refusing a z materially beyond the end of the parent.
+_ARC_LENGTH_RTOL = 1e-9
+
+
+def _check_line_end_placement(child: str, end: EndConnection, parent: RiserLine) -> None:
+    """Refuse a line end that OrcaFlex would snap to a node or reject.
+
+    Orcina OrcaFlex help, "Object connections" (current web edition; that
+    OrcaFlex 11.6 says the same is assumed, not checked): for a connection
+    to a line, z is the arc length along the parent from the end
+    ``z relative to`` names, and x, y may be non-zero only if the parent
+    line includes torsion.
+    Domain: ``end.position`` is three finite floats (``EndConnection``); the
+    parent length (sum of its section lengths) is finite and positive; z in
+    [0, L + 1e-9 max(1, L)] m, the slack absorbing roundoff in summing the
+    sections; x = y = 0 unless ``parent.include_torsion``.
+    """
+    x, y, z = end.position
+    length = _v.positive(f"Line '{parent.name}' length (m)", parent.get_total_length())
+    _v.in_range(
+        f"Line '{child}' end on '{parent.name}' z (arc length from "
+        f"{end.z_relative_to}, m; parent length {length!r})", z, 0.0,
+        length + _ARC_LENGTH_RTOL * max(1.0, length))
+    if not parent.include_torsion and (x != 0.0 or y != 0.0):
+        raise ValueError(
+            f"Line '{child}' end on '{parent.name}' has offset x={x}, y={y}: OrcaFlex "
+            f"allows a non-zero x or y only if the parent line includes torsion "
+            f"(set include_torsion on '{parent.name}' or use x = y = 0)")
+
+
 class Riser(BaseModel):
     """
     Complete riser system specification.
@@ -978,6 +1082,7 @@ class Riser(BaseModel):
                     f"one of {sorted(builtins)} or the vessel '{self.vessel.name}'"
                 )
         line_names = {line.name for line in self.lines}
+        lines_by_name = {line.name: line for line in self.lines}
         for line in self.lines:
             for end in (line.end_a, line.end_b):
                 if end.type != ConnectionType.LINE:
@@ -988,6 +1093,7 @@ class Riser(BaseModel):
                     raise ValueError(
                         f"Line '{line.name}' connects to '{end.name}', "
                         f"which is not a riser line {sorted(line_names)}")
+                _check_line_end_placement(line.name, end, lines_by_name[end.name])
         if self.buoys:
             for line in self.lines:
                 for end in (line.end_a, line.end_b):

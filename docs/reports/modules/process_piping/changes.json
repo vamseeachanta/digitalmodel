@@ -103,5 +103,35 @@
     "change": "The general NOT_EVALUATED list still named the Net1 loop check of the network solver, which H17 has made since revision G. It now names the network solver against published loop results, since Net1 publishes inputs only and is checked against an EPANET 2.2 run. No reported value changes.",
     "date": "2026-12-26",
     "revision": "U"
+  },
+  {
+    "change": "Re-exports the pipe flexibility screen from the package __init__: every name in pipe_flexibility.__all__ is now importable from digitalmodel.process_piping and is the same object. The package-level pipe_flexibility_screen is the pipe_flexibility function, not the one of the same name in flexibility_screen.py (#8064), which this report does not cover. The inverse pressure check now applies the forward factor limits. The screen rejects Boolean inputs before unit conversion and refuses unrepresentable results. Binds branch commit e9a498b3. No reported value changes.",
+    "date": "2026-12-26",
+    "revision": "V"
+  },
+  {
+    "change": "Rebuilt for #6243. Hydrotest, suction and line calculations convert NumPy scalars before arithmetic. The checks preserve integer differences and velocity limits and reject unrepresentable intermediate values. No reported calculation result changed.",
+    "date": "2026-12-26",
+    "revision": "W"
+  },
+  {
+    "change": "Adds flexibility_screen.py (#8064), the second pipe_flexibility_screen, as a bound source: one symmetric expansion loop (legs 6 m and 6 m) on the revision R pipe is checked against hand calculation H19. Rebinds the reviewed source revision to main commit 428b2eb2, since branch commit 0fa774aa of revision W was dropped by the squash merge. No earlier reported value changes.",
+    "date": "2026-12-26",
+    "revision": "X"
+  },
+  {
+    "change": "Adds floater_screen.py (#7720) as a bound source. Its line_pressure_drop runs one synthetic seawater line (200 m3/h, 0.2 m bore, 50 m, K = 3.5, 4 m rise), checked against hand calculation H20: Colebrook-White by bisection and Swamee-Jain in closed form. ballast_time, ballast_list_trim, ring_main_network, ring_main_mesh and fire_water_demand stay outside the report. Rebinds the reviewed source revision to main commit 5ade34a4. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "Y"
+  },
+  {
+    "change": "Adds ballast_time of floater_screen.py: 1200 m3 with two pumps at 200 m3/h, with the suction check on the revision Y line, and the same volume in a 4 h target time, checked against hand calculation H21. ballast_list_trim, ring_main_network, ring_main_mesh and fire_water_demand stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "Z"
+  },
+  {
+    "change": "Adds fire_water_demand of floater_screen.py: two synthetic deluge zones and two hydrants on a symmetric two-path ring main, with the pump discharge pressure and head for a 700 kPa remote requirement, checked against hand calculation H22. The pump redundancy check, ballast_list_trim, ring_main_network and ring_main_mesh stay outside the report. floater_screen.py is unchanged since 5ade34a4. No earlier reported value changes.",
+    "date": "2026-12-27",
+    "revision": "AA"
   }
 ]

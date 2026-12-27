@@ -2,8 +2,8 @@
 
 First slice, shaped for the Deckhand tool ``tug_push_alongside``. The ship is
 held by pushing tugs at a forward and an aft position. Beam wind and current
-both act in the same lateral direction, away from the tugs. The steady loads
-are written in drag form:
+act toward the tugs. F and M are the resisting force and moment required
+from the tugs, opposite to the environmental loads:
 
     F = 1/2 rho V^2 A_L C_y        M = 1/2 rho V^2 A_L L C_n
 
@@ -14,7 +14,10 @@ between the positions x_fwd and x_aft (from midships, forward positive):
 
     F_fwd = (M - F x_aft) / (x_fwd - x_aft),     F_aft = F - F_fwd
 
-Push capacity per tug = push fraction x bollard pull.
+Push capacity per tug = push fraction x bollard pull. A push fraction within
+1e-9 relative of 1 counts as 1. Tugs needed is the fewest tugs whose
+utilisation passes, by the same 1e-9 relative rule as the verdict
+(``common.limits.within_limit``).
 
 The force and moment coefficients and the push fraction are inputs. The source
 of each value is not established here: ROM 3.1 coefficients, published tug
@@ -26,6 +29,11 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate
+from digitalmodel.tug._inputs import _checked, _is_bool
 from digitalmodel.tug.constants import (
     AIR_DENSITY_T_M3,
     GRAVITY_M_S2,
@@ -44,24 +52,42 @@ DEFAULT_WATER_DENSITY_KG_M3 = SEAWATER_DENSITY_T_M3 * 1000.0
 
 
 def _num(name: str, value, *, positive: bool = False, non_negative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    v = float(value)
-    if not math.isfinite(v):
-        raise ValueError(f"{name} must be finite, got {value}")
-    if positive and v <= 0:
-        raise ValueError(f"{name} must be positive, got {value}")
-    if non_negative and v < 0:
-        raise ValueError(f"{name} must be non-negative, got {value}")
-    return v
+    """Finite (or positive, or non-negative) Python or NumPy real scalar, also in a 0-d array.
+
+    Other types are refused with ValueError (``tug._inputs._checked``).
+    """
+    check = validate.positive if positive else validate.non_negative if non_negative else validate.finite
+    return _checked(check, name, value)
 
 
 def _count(name: str, value) -> int | None:
+    """None, or a Python or NumPy integer of 0 or more; booleans, floats and arrays are refused."""
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+    # numpy.timedelta64 is a numpy.signedinteger subclass; refuse it by name.
+    if (_is_bool(value) or isinstance(value, np.timedelta64)
+            or not isinstance(value, (int, np.integer)) or value < 0):
         raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
-    return value
+    return int(value)
+
+
+def _tugs_needed(req_tf: float, capacity_tf: float) -> int:
+    """Fewest tugs whose utilisation passes ``within_limit(util, 1.0)``.
+
+    ``req_tf`` is finite and non-negative, ``capacity_tf`` finite and positive
+    (both checked by the caller). The count uses the same rule as the verdict,
+    so a row never reads "pass" with fewer tugs available than needed.
+    """
+    if req_tf <= 0:
+        return 0
+    ratio = req_tf / capacity_tf
+    if not math.isfinite(ratio):
+        raise ValueError("tugs needed is not finite: push required over capacity per tug "
+                         f"overflows a float ({req_tf!r} tf over {capacity_tf!r} tf)")
+    needed = math.ceil(ratio)
+    while needed > 1 and within_limit(req_tf / ((needed - 1) * capacity_tf), 1.0):
+        needed -= 1
+    return needed
 
 
 def tug_push_alongside(
@@ -84,15 +110,20 @@ def tug_push_alongside(
     air_density_kg_per_m3: float = DEFAULT_AIR_DENSITY_KG_M3,
     water_density_kg_per_m3: float = DEFAULT_WATER_DENSITY_KG_M3,
 ) -> dict:
-    """Push needed at the forward and aft tugs, tugs needed, limiting wind speed."""
+    """Size the pushes and give the feasible wind interval for a specified fleet.
+
+    Use non-negative lateral coefficients and signed resisting yaw coefficients
+    about midships (positive for bow away from the tugs). Both wind bounds are
+    None for an unspecified fleet or, with a warning, an infeasible fleet.
+    """
     length = _num("ship_length_m", ship_length_m, positive=True)
     vw = _num("wind_speed_m_s", wind_speed_m_s, non_negative=True)
     aw = _num("wind_lateral_area_m2", wind_lateral_area_m2, non_negative=True)
-    cyw = _num("wind_lateral_coefficient", wind_lateral_coefficient)
+    cyw = _num("wind_lateral_coefficient", wind_lateral_coefficient, non_negative=True)
     cnw = _num("wind_yaw_moment_coefficient", wind_yaw_moment_coefficient)
     vc = _num("current_speed_m_s", current_speed_m_s, non_negative=True)
     ac = _num("current_lateral_area_m2", current_lateral_area_m2, non_negative=True)
-    cyc = _num("current_lateral_coefficient", current_lateral_coefficient)
+    cyc = _num("current_lateral_coefficient", current_lateral_coefficient, non_negative=True)
     cnc = _num("current_yaw_moment_coefficient", current_yaw_moment_coefficient)
     x_f = _num("tug_forward_position_m", tug_forward_position_m)
     x_a = _num("tug_aft_position_m", tug_aft_position_m)
@@ -102,10 +133,13 @@ def tug_push_alongside(
     rho_w = _num("water_density_kg_per_m3", water_density_kg_per_m3, positive=True)
     n_fwd = _count("tugs_forward", tugs_forward)
     n_aft = _count("tugs_aft", tugs_aft)
+    if x_f > length / 2 or x_a < -length / 2:
+        raise ValueError("tug_forward_position_m and tug_aft_position_m must lie on the ship")
     if x_f <= x_a:
         raise ValueError("tug_forward_position_m must be forward of tug_aft_position_m")
-    if frac > 1.0:
+    if not within_limit(frac, 1.0):  # within 1e-9 relative of 1 counts as 1
         raise ValueError(f"push_fraction_of_bollard_pull must not exceed 1, got {frac}")
+    frac = min(frac, 1.0)  # on the limit counts as 1, as speed fraction and T/d do
 
     span = x_f - x_a
     # Wind per V^2 and the current part, so the limiting wind speed is exact.
@@ -128,8 +162,13 @@ def tug_push_alongside(
             "push required is not finite: the inputs overflow a float")
 
     def share(f: float, m: float) -> tuple[float, float]:
-        f_fwd = (m - f * x_a) / span
-        return f_fwd, f - f_fwd
+        # Cancel only roundoff when the resultant passes through a station.
+        def reaction(left: float, right: float) -> float:
+            if math.isclose(left, right, rel_tol=4 * math.ulp(1.0)):
+                return 0.0
+            return (left - right) / span
+
+        return reaction(m, f * x_a), reaction(f * x_f, m)
 
     f_fwd, f_aft = share(force, moment)
     a_fwd, a_aft = share(fw_unit, mw_unit)  # wind share per V^2
@@ -147,27 +186,34 @@ def tug_push_alongside(
                 "pulling tugs are outside this screen"
             )
         else:
-            needed = math.ceil(req_tf / capacity_tf - 1e-12) if req_tf > 0 else 0
+            needed = _tugs_needed(req_tf, capacity_tf)
             row["tugs_needed"] = needed
             if n is not None:
                 util = req_tf / (n * capacity_tf) if n else (math.inf if req_tf > 0 else 0.0)
                 row.update(tugs_available=n, utilisation=util,
-                           status="pass" if util <= 1.0 else "fail")
+                           status="pass" if within_limit(util, 1.0) else "fail")
             else:
                 row.update(utilisation=req_tf / (needed * capacity_tf) if needed else 0.0,
                            status="sized")
         positions[name] = row
 
-    limiting = None
+    minimum = limiting = None
     if n_fwd is not None and n_aft is not None:
-        limits = []
+        # Intersect 0 <= a V² + b <= cap at both positions with V² >= 0.
+        low, high = 0.0, math.inf
         for a, b, n in ((a_fwd, b_fwd, n_fwd), (a_aft, b_aft, n_aft)):
             cap = n * capacity_tf * TF_N
-            if b > cap:
-                limits.append(0.0)
-            elif a > 0:
-                limits.append(math.sqrt((cap - b) / a))
-        limiting = min(limits) if limits else math.inf
+            if a == 0:
+                if b < 0 or not within_limit(b, cap):
+                    high = -1.0
+                    break
+                continue
+            lower, upper = sorted((-b / a, (cap - b) / a))
+            low, high = max(low, lower), min(high, upper)
+        if low <= high:
+            minimum, limiting = math.sqrt(low), math.sqrt(high)
+        else:
+            warnings.append("no feasible wind speed for push alone with this fleet")
 
     needed_total = None
     if all(p["tugs_needed"] is not None for p in positions.values()):
@@ -180,6 +226,7 @@ def tug_push_alongside(
         "current_force_kn": fc / 1000.0,
         "positions": positions,
         "tugs_needed_total": needed_total,
+        "minimum_wind_speed_m_s": minimum,
         "limiting_wind_speed_m_s": limiting,
         "warnings": warnings,
         "gaps": [
@@ -190,10 +237,11 @@ def tug_push_alongside(
             "the spread between coefficient sources is not established",
         ],
         "assumptions": [
-            "steady beam wind and current acting in the same lateral direction",
-            "two pushing positions; the yaw moment is about midships, bow away from the tugs positive",
-            f"air density {rho_a:g} kg/m^3 (default 1.222, DNV-OS-C301 Ch. 2 Sec. 1 "
-            f"B101, as in required_bollard_pull), water density {rho_w:g} kg/m^3",
+            "steady beam wind and current act toward the tugs",
+            "required push acts away from the tugs, positive resisting yaw turns the bow "
+            "away from the tugs about midships",
+            f"air density {rho_a} kg/m^3 (default 1.222, DNV-OS-C301 Ch. 2 Sec. 1 "
+            f"B101, as in required_bollard_pull), water density {rho_w} kg/m^3",
             "1 tf = 9.80665 kN",
         ],
         "method": "drag-form wind and current loads with two-support statics",

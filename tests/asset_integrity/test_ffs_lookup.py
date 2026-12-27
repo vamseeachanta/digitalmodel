@@ -42,6 +42,30 @@ def test_pipe_router_methods(method, metric_name):
     assert r["verdict"] in ("ACCEPTABLE", "UNACCEPTABLE")
 
 
+@pytest.mark.parametrize("method, safe_psi", [
+    # X52 (SMYS 52,000 psi), D 20 in, t 0.5 in, d 0.15 in (d/t 0.3), L 6 in,
+    # z = L^2/(D t) = 3.6, safety factor 1.39 (ORNL Pub126720 eqs. 8, 10, 12;
+    # PHMSA corrosion-assessment report).
+    # B31G: M = sqrt(1 + 0.8 z) = 1.96977; flow stress 1.1 SMYS; area 2/3 d L:
+    # Pf = 1.1 x 52,000 x (2 t / D) x (1 - 0.2) / (1 - 0.2 / M) = 2546.56 psi,
+    # safe = 2546.56 / 1.39 = 1832.06 psi.
+    ("b31g", 1832.06),
+    # Modified B31G: M = sqrt(1 + 0.6275 z - 0.003375 z^2) = 1.79311; flow stress
+    # SMYS + 10,000 psi; area 0.85 d L:
+    # Pf = 62,000 x 0.05 x (1 - 0.255) / (1 - 0.255 / M) = 2692.39 psi, safe = 1936.97 psi.
+    ("modified_b31g", 1936.97),
+])
+def test_pipe_router_b31g_hand_values(method, safe_psi):
+    # The checks above hold for any positive pressure, so they could not tell
+    # the two B31G methods apart.
+    r = evaluate_query(
+        "pipe_corroded_strength", method=method, grade="X52",
+        D_in=20.0, t_in=0.5, d_in=0.15, L_in=6.0, maop_psi=900.0,
+    )
+    assert r["metric"] == pytest.approx(safe_psi, rel=1e-5)
+    assert r["acceptable"] is True  # 900 psi MAOP is below the safe pressure
+
+
 def test_plate_router():
     r = evaluate_query(
         "plate_metal_loss", grade="AH36", length_mm=2400.0, width_mm=800.0,
@@ -196,3 +220,74 @@ def test_record_from_assessment():
     assert rec["key"] == "component|L-9"
     assert rec["metric_name"] == "rsf"
     assert isinstance(rec["acceptable"], bool)
+
+
+_PIPE = dict(method="b31g", grade="X52", D_in=20, t_in=0.5, d_in=0.15,
+             L_in=6, maop_psi=1500)
+_PLATE = dict(grade="AH36", length_mm=2400, width_mm=800, thickness_mm=16,
+              sigma_x_mpa=150, metal_loss_mm=2)
+
+
+def test_pipe_length_square_does_not_wrap():
+    # B31G long flaw: 16²/(20*0.5)=25.6 > 20, remaining fraction 1-0.3/0.5.
+    case = dict(_PIPE, L_in=np.uint8(16), d_in=0.3)
+    record = evaluate_query("pipe_corroded_strength", **case)
+    assert record["metric"] == pytest.approx(2 * 1.1 * 52000 * 0.5 / 20 * 0.4 / 1.39)
+    assert record["verdict"] == "UNACCEPTABLE"
+
+
+def test_plate_loss_cannot_wrap_to_a_thicker_plate():
+    # Remaining wall = 16 - 17 = -1 mm. No section remains to buckle.
+    case = dict(_PLATE, thickness_mm=np.uint16(16), metal_loss_mm=np.uint16(17))
+    with pytest.raises(ValueError, match="remaining thickness"):
+        evaluate_query("plate_metal_loss", **case)
+
+
+@pytest.mark.parametrize("diameter", [1.0, 0.8])
+def test_pressure_requires_open_bore(diameter):
+    # ID = OD - 2 * 0.5 in, with and without a supplied demand.
+    with pytest.raises(ValueError, match="D_in"):
+        barlow_maop_psi(diameter, 0.5, 52000)
+    with pytest.raises(ValueError, match="D_in"):
+        evaluate_query("pipe_corroded_strength", **dict(_PIPE, D_in=diameter))
+
+
+@pytest.mark.parametrize("factor", [-1, 0, "1.39", 2.5])
+def test_part_b_cannot_silently_ignore_a_safety_factor(factor):
+    # The router uses fixed Part B factors, 0.9 * 0.72 = 0.648.
+    case = dict(_PIPE, method="dnv")
+    record = evaluate_query("pipe_corroded_strength", **case)
+    assert record["total_usage_factor"] == pytest.approx(0.648)
+    with pytest.raises(ValueError, match="safety_factor"):
+        evaluate_query("pipe_corroded_strength", **case, safety_factor=factor)
+
+
+@pytest.mark.parametrize("domain,case,field,bad", [
+    ("plate_metal_loss", _PLATE, "sigma_x_mpa", "150.0"),
+    ("pipe_corroded_strength", dict(_PIPE, maop_psi=1), "maop_psi", True),
+])
+def test_cached_pass_requires_numeric_inputs(domain, case, field, bad):
+    lookup = build_lookup([evaluate_query(domain, **case)])
+    assert query_index(lookup, domain, **case)["acceptable"]
+    with pytest.raises(ValueError, match=field):
+        query_index(lookup, domain, **{**case, field: bad})
+
+
+def test_unknown_demand_cannot_select_a_lower_default():
+    domain = "pipe_corroded_strength"
+    case = dict(_PIPE, d_in=0.1, L_in=2, maop_psi=None)
+    record = evaluate_query(domain, **case)
+    assert record["maop_psi"] == 1872  # 0.72 * 2 * 52000 * 0.5 / 20
+    assert 1872 < record["metric"] < 3000
+    with pytest.raises(ValueError, match="maop"):
+        query_index(build_lookup([record]), domain, **case, maop=3000)
+
+
+@pytest.mark.parametrize("domain,case,field,bad", [
+    ("pipe_corroded_strength", _PIPE, "method", None),
+    ("pipe_corroded_strength", _PIPE, "grade", ""),
+    ("plate_metal_loss", _PLATE, "grade", None),
+])
+def test_invalid_ffs_selector(domain, case, field, bad):
+    with pytest.raises(ValueError, match=field):
+        evaluate_query(domain, **{**case, field: bad})

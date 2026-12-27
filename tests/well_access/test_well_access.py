@@ -5,16 +5,21 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
+import math
 from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.well_access import (
     AccessClass,
     AgeBandRate,
+    EventExpectation,
     FieldRecord,
     InterventionType,
     ResourcePool,
@@ -24,6 +29,7 @@ from digitalmodel.well_access import (
     expected_events,
     resolve_access_multiplier,
     rollup_uptime,
+    router,
     run_lifecycle,
     compare_architectures,
     compare_recovery,
@@ -174,6 +180,153 @@ class TestNHPPInputGuard:
         assert expected_demand_per_well(self._two_bands(), 15) == pytest.approx(2.5)
         assert expected_demand_per_well(self._two_bands(), np.int32(15)) == pytest.approx(2.5)
         assert expected_demand_per_well(self._two_bands(), 0) == 0.0
+
+    @pytest.mark.parametrize(
+        "life", [np.int64(10), np.int32(10), np.float32(10.0), 10]
+    )
+    def test_infinite_upper_bound_refused_for_numpy_life(self, life):
+        # Before #6020 a finite life clipped a +inf bound: 10 yr * 0.1 = 1.0 event.
+        # The guard now refuses it for every numeric life type.
+        itype = InterventionType(
+            "x", [AgeBandRate(0, float("inf"), 0.1)], duration_days=1.0,
+            resource_class="modu",
+        )
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(itype, life)
+
+    def test_nan_float32_life_refused(self):
+        with pytest.raises(ValueError, match="life_years"):
+            expected_demand_per_well(self._two_bands(), np.float32("nan"))
+
+    @pytest.mark.parametrize("bad", [True, np.bool_(False), "10", np.complex128(1 + 2j)])
+    @pytest.mark.parametrize(
+        "field", ["life_years", "age_min_yr", "age_max_yr", "rate_per_well_year"]
+    )
+    def test_refuses_non_real_inputs(self, field, bad):
+        band = AgeBandRate(0, 20, 0.1)
+        if field != "life_years":
+            band = replace(band, **{field: bad})
+        itype = InterventionType("x", [band], 1.0, "modu")
+        with pytest.raises(TypeError, match=field):
+            expected_demand_per_well(itype, bad if field == "life_years" else 10)
+
+    @pytest.mark.parametrize(
+        "curve",
+        [
+            [],
+            [AgeBandRate(-1, 10, 0.1)],
+            [AgeBandRate(5, 5, 0.1)],
+            [AgeBandRate(10, 5, 0.1)],
+            [AgeBandRate(0, 10, -1)],
+            [AgeBandRate(0, 10, 0.1), AgeBandRate(5, 20, 0.2)],
+        ],
+    )
+    def test_refuses_invalid_demand_curve(self, curve):
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(InterventionType("x", curve, 1.0, "modu"), 10)
+
+    def test_refuses_overflowing_event_count(self):
+        itype = InterventionType("x", [AgeBandRate(0, 10, 1e308)], 1.0, "modu")
+        with pytest.raises(ValueError, match="demand"):
+            expected_demand_per_well(itype, 10)
+
+    def test_docstring_states_finite_bands_as_input_requirement(self):
+        # After-merge read of #6223: a +inf upper bound with a finite life
+        # has a finite integral (it is clipped), so the docstring must not call
+        # the integral undefined; finite bounds are an input requirement.
+        doc = expected_demand_per_well.__doc__
+        assert "undefined" not in doc
+        assert "input requirement" in doc
+        assert "+inf upper bound" in doc
+        assert "infinite upper bound" not in doc
+
+    def test_changelog_fragment_does_not_claim_all_returned_zero(self):
+        # The fragment goes into the release notes verbatim. A NaN, -inf or
+        # negative life, a +inf lower bound and a -inf upper bound used to give
+        # 0; other refused inputs gave a positive count, NaN or +/-inf. Each
+        # infinity must carry its sign (see _old_demand_6020 below). Skipped
+        # once folded at release.
+        from pathlib import Path
+
+        frag = (
+            Path(__file__).resolve().parents[2]
+            / "changelog.d"
+            / "6020-nhpp-nan-life.md"
+        )
+        if not frag.exists():
+            pytest.skip("fragment folded into CHANGELOG.md")
+        text = frag.read_text(encoding="utf-8")
+        assert "instead of returning 0" not in text
+        assert "input requirement" in text
+        # Round-2 review: "NaN or infinite upper bound was clipped" was wrong
+        # for -inf (it gave 0). No unsigned "infinite <input>" claims.
+        assert "infinite upper bound" not in text
+        assert "infinite lower bound" not in text
+        assert "infinite field life" not in text
+        for claim in (
+            "a NaN, -inf or negative field life returned 0 events",
+            "a +inf field life summed every band",
+            "a NaN or -inf lower bound was read as 0",
+            "a +inf lower bound gave the band 0 years",
+            "a NaN or +inf upper bound was clipped to the field life",
+            "a -inf upper bound gave the band 0 years",
+            "a NaN, +inf or -inf rate returned NaN, +inf or -inf",
+            "With zero overlap, all three returned NaN",
+        ):
+            assert claim in text, claim
+
+    @staticmethod
+    def _old_demand_6020(lo, hi, rate, life):
+        # Pre-#6223 calculation of _years_in_band and the sum, kept here so the
+        # release-note history is checked against the old arithmetic.
+        lo_c = max(0.0, lo)
+        hi_c = min(float(life), hi)
+        return round(rate * max(0.0, hi_c - lo_c), 6)
+
+    @pytest.mark.parametrize(
+        "case, lo, hi, rate, life, expected",
+        [
+            # Band [0, 20), rate 0.1 /well-yr, life 10 yr; one input invalid.
+            ("life nan", 0.0, 20.0, 0.1, float("nan"), 0.0),
+            ("life +inf", 0.0, 20.0, 0.1, float("inf"), 2.0),  # 20 * 0.1
+            ("life -inf", 0.0, 20.0, 0.1, float("-inf"), 0.0),
+            ("life -5", 0.0, 20.0, 0.1, -5.0, 0.0),
+            ("lo nan", float("nan"), 20.0, 0.1, 10.0, 1.0),  # 10 * 0.1
+            ("lo +inf", float("inf"), 20.0, 0.1, 10.0, 0.0),
+            ("lo -inf", float("-inf"), 20.0, 0.1, 10.0, 1.0),
+            ("hi nan", 0.0, float("nan"), 0.1, 10.0, 1.0),
+            ("hi +inf", 0.0, float("inf"), 0.1, 10.0, 1.0),
+            ("hi -inf", 0.0, float("-inf"), 0.1, 10.0, 0.0),
+            ("rate +inf", 0.0, 20.0, float("inf"), 10.0, float("inf")),
+            ("rate -inf", 0.0, 20.0, float("-inf"), 10.0, float("-inf")),
+        ],
+    )
+    def test_old_results_match_release_note(self, case, lo, hi, rate, life, expected):
+        got = self._old_demand_6020(lo, hi, rate, life)
+        assert got == expected, case
+        # Every one of these is now refused.
+        itype = InterventionType(
+            "x", [AgeBandRate(lo, hi, rate)], duration_days=1.0,
+            resource_class="modu",
+        )
+        with pytest.raises(ValueError):
+            expected_demand_per_well(itype, life)
+
+    @pytest.mark.parametrize(
+        "lo, hi, rate",
+        [
+            (0.0, 20.0, math.nan),
+            (15.0, 20.0, math.nan),
+            (15.0, 20.0, math.inf),
+            (15.0, 20.0, -math.inf),
+        ],
+    )
+    def test_old_nan_results_match_release_note(self, lo, hi, rate):
+        # NaN rate gave NaN; an infinite rate times zero overlap gave NaN.
+        assert math.isnan(self._old_demand_6020(lo, hi, rate, 10.0))
+        itype = InterventionType("x", [AgeBandRate(lo, hi, rate)], 1.0, "modu")
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(itype, 10.0)
 
 
 class TestCircularityGuard:
@@ -779,3 +932,316 @@ def test_recovery_table_accepts_numpy_integer_and_float_values():
     # 75,200,000 / 1e6 = 75.20; 9.4e6 / 1e6 = 9.40
     assert "| Julia | subsea_hub_spoke | Lower Tertiary | 75.20 | 8 | 9.40 | n/a | n/a |" in text
     assert "P: 2.00\n" in text
+
+
+class TestAccessMultiplierGuard:
+    """#7860 F1: an invalid m_access or type key must be refused, not read as full access."""
+
+    @staticmethod
+    def _lwi():
+        # 10 wells x 0.2 per well-year x 10 years = 20 events demanded.
+        return InterventionType(
+            "light_well_intervention", [AgeBandRate(0, 10, 0.2)],
+            duration_days=8.0, resource_class="lwi_vessel",
+        )
+
+    @staticmethod
+    def _program():
+        return WellProgram(10, 10, AccessClass.SUBSEA_HUB_SPOKE)
+
+    @pytest.mark.parametrize(
+        "m", [float("nan"), np.float64("nan"), float("inf"), -float("inf"), 1.5, -0.2, True, "0.6"]
+    )
+    def test_rejects_invalid_multiplier(self, m):
+        with pytest.raises(ValueError, match="light_well_intervention"):
+            expected_events(self._program(), [self._lwi()], {"light_well_intervention": m})
+
+    def test_rejects_unknown_type_key(self):
+        with pytest.raises(ValueError, match="light_well_interventions"):
+            expected_events(self._program(), [self._lwi()], {"light_well_interventions": 0.6})
+
+    @pytest.mark.parametrize("m, deferred", [(0.6, 8.0), (np.float64(0.5), 10.0), (0, 20.0), (1, 0.0)])
+    def test_valid_multiplier_unchanged(self, m, deferred):
+        # deferred = 20 x (1 - m)
+        (event,) = expected_events(self._program(), [self._lwi()], {"light_well_intervention": m})
+        assert (event.demand, event.deferred) == (20.0, pytest.approx(deferred))
+
+    def test_missing_type_still_defaults_to_full_access(self):
+        (event,) = expected_events(self._program(), [self._lwi()], {})
+        assert (event.realized, event.deferred) == (20.0, 0.0)
+
+
+# Resource checks for #7860 F2 and F3. All case inputs are assumed.
+DRY = AccessClass.DRY_TREE_TLP
+PROGRAM = WellProgram(10, 20, DRY)
+LWI = InterventionType("lwi", [], 8, "vessel")
+EVENT = EventExpectation("lwi", 40, 24, 16)
+POOL = ResourcePool("vessel", 60, 20, True)
+CALIBRATION = {
+    "base_rates": {
+        "lwi": {
+            "duration_days": 8,
+            "resource_class": "vessel",
+            "age_curve": [
+                {"age_min_yr": 0, "age_max_yr": 20, "rate_per_well_year": 0.2}
+            ],
+        }
+    }
+}
+ACCESS = {SUB.value: {"lwi": 0.6}}
+DRY_POOLS = [{"resource_class": "vessel", "available_days_per_year": 40}]
+SUB_POOLS = [
+    {
+        "resource_class": "vessel",
+        "available_days_per_year": 25,
+        "mobilisation_lead_days": 20,
+        "batch_campaign": True,
+    }
+]
+BAD = [
+    float("nan"),
+    float("inf"),
+    -float("inf"),
+    None,
+    True,
+    False,
+    np.bool_(True),
+    "8",
+    -1,
+]
+
+
+@pytest.mark.parametrize("bad", BAD)
+@pytest.mark.parametrize(
+    "field",
+    [
+        "duration_days",
+        "available_days_per_year",
+        "mobilisation_lead_days",
+        "realized",
+        "field_life_years",
+    ],
+)
+def test_queue_refuses_invalid_numbers(field, bad):
+    event, intervention, pool, life = EVENT, LWI, POOL, 20
+    if field == "duration_days":
+        intervention = replace(LWI, duration_days=bad)
+    elif field == "realized":
+        event = replace(EVENT, realized=bad)
+    elif field == "field_life_years":
+        life = bad
+    else:
+        pool = replace(POOL, **{field: bad})
+    with pytest.raises((TypeError, ValueError), match=field):
+        compute_resource_demand([event], [intervention], [pool], life)
+
+
+@pytest.mark.parametrize(
+    "field", ["duration_days", "available_days_per_year", "mobilisation_lead_days"]
+)
+@pytest.mark.parametrize("bad", [None, True, "10"])
+def test_lifecycle_does_not_coerce_numbers(field, bad):
+    spec = CALIBRATION["base_rates"]["lwi"].copy()
+    pool = SUB_POOLS[0].copy()
+    if field == "duration_days":
+        spec[field] = bad
+    else:
+        pool[field] = bad
+    with pytest.raises((TypeError, ValueError), match=field):
+        run_lifecycle(PROGRAM, {"base_rates": {"lwi": spec}}, ACCESS, [pool], 90)
+
+
+@pytest.mark.parametrize(
+    "intervention,pool,life,field",
+    [
+        (replace(LWI, duration_days=0), POOL, 20, "duration_days"),
+        (LWI, replace(POOL, available_days_per_year=0), 20, "available_days_per_year"),
+        (LWI, POOL, 0, "field_life_years"),
+        (LWI, replace(POOL, batch_campaign="false"), 20, "batch_campaign"),
+        (replace(LWI, duration_days=1e308), POOL, 20, "demand"),
+        (LWI, replace(POOL, available_days_per_year=1e308), 20, "available"),
+        (LWI, replace(POOL, resource_class="wrong"), 20, "vessel"),
+        (replace(LWI, name="other"), POOL, 20, "lwi"),
+    ],
+)
+def test_invalid_or_unmapped_demand_is_never_zero_load(intervention, pool, life, field):
+    with pytest.raises(ValueError, match=field):
+        compute_resource_demand([EVENT], [intervention], [pool], life)
+
+
+def test_small_excess_is_not_rounded_to_zero():
+    # 24 x 8 = 192 days against 191.999 available.
+    (result,) = compute_resource_demand(
+        [EVENT], [LWI], [ResourcePool("vessel", 191.999)], 1
+    )
+    assert result.rho > 1
+    assert result.wait_days == pytest.approx(0.001)
+
+
+def _compare_pools(pools):
+    return compare_architectures(PROGRAM, DRY, SUB, CALIBRATION, ACCESS, pools, 90)
+
+
+def test_comparison_uses_each_capacity_lead_and_batch_policy():
+    result = _compare_pools({"dry_tree": DRY_POOLS, "subsea": SUB_POOLS})
+    (dry,) = result["dry_tree"]["summary"].resources
+    (sub,) = result["subsea"]["summary"].resources
+    # 10 x 20 x 0.2 = 40 events. Dry tree has 40 x 8 days, no lead.
+    assert (dry.demand_days, dry.available_days, dry.rho, dry.wait_days) == (
+        320,
+        800,
+        0.4,
+        0,
+    )
+    # Subsea realizes 24 events. 24 x 8 + min(24, 20) x 20 = 592 days.
+    assert (sub.demand_days, sub.available_days, sub.rho, sub.wait_days) == (
+        592,
+        500,
+        1.184,
+        92,
+    )
+    assert result["deltas"]["mobilisation_delta_days"] == 400
+    assert result["deltas"]["deferred_backlog_delta_events"] == 16
+
+
+@pytest.mark.parametrize(
+    "pools",
+    [
+        None,
+        {"dry_tree": DRY_POOLS},
+        {"dry_tree": DRY_POOLS, "subsea": []},
+        {"dry_tree": None, "subsea": SUB_POOLS},
+        {"dry_tree": DRY_POOLS, "subseas": SUB_POOLS},
+    ],
+)
+def test_incomplete_comparison_refused(pools):
+    with pytest.raises(ValueError, match="resources_cfg"):
+        _compare_pools(pools)
+
+
+def test_legacy_shared_pools_are_explicit():
+    result = _compare_pools(SUB_POOLS)
+    assert "shared" in result["interpretation"]
+    # Both have at least 20 events, so each has 20 mobilisations.
+    assert result["deltas"]["mobilisation_delta_days"] == 0
+
+
+@pytest.mark.parametrize("life", [*BAD, 0, 2.5])
+def test_router_does_not_coerce_life(life, tmp_path):
+    cfg = {
+        "_config_dir_path": tmp_path,
+        "well_access": {
+            "well_program": {
+                "n_wells": 10,
+                "field_life_years": life,
+                "access_class": DRY.value,
+            },
+            "calibration": CALIBRATION,
+            "resources": DRY_POOLS,
+        },
+    }
+    with pytest.raises((TypeError, ValueError), match="field_life_years"):
+        router(cfg)
+
+
+def test_unassessed_capacity_is_labelled():
+    result = run_lifecycle(PROGRAM, CALIBRATION, ACCESS, [], 90)
+    assert result.resources == []
+    assert "NOT_EVALUATED" in " ".join(result.notes)
+
+
+def _example_config(tmp_path):
+    example = (
+        Path(__file__).resolve().parents[2] / "examples/workflows/well-access/input.yml"
+    )
+    cfg = yaml.safe_load(example.read_text(encoding="utf-8"))
+    cfg["_config_dir_path"] = example.parent
+    cfg["well_access"]["outputs"]["directory"] = str(tmp_path)
+    return cfg
+
+
+def test_example_routes_distinct_pools(tmp_path):
+    result = router(_example_config(tmp_path))["well_access"]
+    comparison = result["comparison"]
+    assert (
+        result["primary"]["resources"] == comparison["dry_tree"]["summary"]["resources"]
+    )
+    assert all(r["mobilisation_days"] == 0 for r in result["primary"]["resources"])
+    # Example calibration. 8 wells x (3 x .12 + 7 x .18 + 15 x .26) x .8 = 35.328 LWI.
+    sub = {r["resource_class"]: r for r in comparison["subsea"]["summary"]["resources"]}
+    assert sub["lwi_vessel"]["mobilisation_days"] == pytest.approx(35.328 * 10)
+
+
+@pytest.mark.parametrize("wed_supply", [False, True])
+def test_example_comparison_without_configured_pools(tmp_path, wed_supply):
+    cfg = _example_config(tmp_path)
+    params = cfg["well_access"]
+    del params["resources"]
+    del params["comparison"]["resources"]
+    if wed_supply:
+        params["wed_calibration"] = {"use_wed_supply": True}
+
+    result = router(cfg)["well_access"]
+    payload = json.loads(Path(result["summary_json"]).read_text(encoding="utf-8"))
+    note = Path(result["note_md"]).read_text(encoding="utf-8")
+    comparison = payload["comparison"]
+    # Shipped calibration gives 44.16 LWI, 7.8 workovers and 3.04 recompletions.
+    # Subsea defers 44.16 x .2 + 7.8 x .4 + 3.04 x .55 = 13.624 events.
+    assert comparison["deltas"] == {
+        "uptime_delta": 0.0119,
+        "deferred_backlog_delta_events": 13.624,
+        "mobilisation_delta_days": None,
+    }
+    assert "NOT_EVALUATED" in comparison["interpretation"]
+    assert "Mobilisation (subsea − dry-tree), days | NOT_EVALUATED" in note
+    dry = payload["primary"]
+    assert dry == comparison["dry_tree"]["summary"]
+    assert dry["total_realized_events"] == 55
+    assert dry["uptime"]["field_uptime"] == round(
+        0.95 * (1 - (44.16 * 8 + 7.8 * 45 + 3.04 * 60) / (8 * 25 * 365)), 4
+    )
+    if wed_supply:
+        # Snapshot GoM supply, 2 units at 70% utilisation, 45 days per campaign.
+        (modu,) = dry["resources"]
+        assert modu["resource_class"] == "modu"
+        assert modu["available_days"] == 511 * 25
+        assert modu["demand_days"] == pytest.approx(7.8 * 45 + 3.04 * 60 + 10.84 * 45)
+        assert dry["unassessed_resource_classes"] == ["lwi_vessel"]
+        assert "lwi_vessel" in note
+        assert any("lwi_vessel" in n and "NOT_EVALUATED" in n for n in dry["notes"])
+    else:
+        assert dry["resources"] == comparison["subsea"]["summary"]["resources"] == []
+
+
+def test_explicit_incomplete_pools_still_refused(tmp_path):
+    cfg = _example_config(tmp_path)
+    params = cfg["well_access"]
+    params["resources"] = params["resources"][:1]
+    params["wed_calibration"] = {"use_wed_supply": True}
+    with pytest.raises(ValueError, match="missing resource pools.*lwi_vessel"):
+        router(cfg)
+
+
+def test_wed_primary_leaves_explicit_comparison_pools_intact(tmp_path):
+    cfg = _example_config(tmp_path)
+    del cfg["well_access"]["resources"]
+    cfg["well_access"]["wed_calibration"] = {"use_wed_supply": True}
+    result = router(cfg)["well_access"]
+    (modu,) = result["primary"]["resources"]
+    assert modu["available_days"] == 511 * 25
+    # Shipped subsea leads. 35.328 LWI visits and 6.048 heavy campaigns.
+    comparison = result["comparison"]
+    assert comparison["deltas"]["mobilisation_delta_days"] == pytest.approx(
+        35.328 * 10 + (7.8 * 0.6 + 3.04 * 0.45) * 45
+    )
+
+
+def test_wed_unknown_fleet_refused(tmp_path):
+    cfg = _example_config(tmp_path)
+    del cfg["well_access"]["resources"]
+    cfg["well_access"]["wed_calibration"] = {
+        "use_wed_supply": True,
+        "resource_class": "moduu",
+    }
+    with pytest.raises(ValueError, match="moduu"):
+        router(cfg)

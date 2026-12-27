@@ -25,6 +25,8 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 15 | 2026-12-24 | Update the line numbers of the two `dp_capability_plot.py` definitions and three `operation_envelope.py` helpers after both plot functions began to check the output extension with the shared `common/figure_path.py` (after-merge read of #6919). The definitions and their relations are unchanged. |
 | 16 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_least_cost` and the moved `_rate_rows`, `allocate_thrust` and `dp_capability.py` lines (after-merge read of #7071: held thrusters and limits that are just met); add `floating_hosts.py` (floating host catalogue, #7304), which #7433 merged without inventory rows; correct the stated total to 24 files and 159 definitions. |
 | 17 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_frank_wolfe` (least cost in the last widened pass when SLSQP fails) and the moved `_rate_rows`, `_least_cost` and `allocate_thrust` lines (after-merge read of #7632); correct the stated total to 160 definitions. |
+| 18 | 2026-12-26 | Add `response_evidence` for RAO conventions and out-of-band sensitivity (#2768). Refresh envelope line numbers and include the missing `floating_hosts.py` check from #8410. |
+| 19 | 2026-12-26 | Refresh thrust allocation lines after aligning the feasibility and cost constraints (#8154). |
 
 ## Evidence and search scope
 
@@ -87,9 +89,9 @@ source comparison. Formal registration of missing families remains open.
 | `dp_capability_table.py` | 3 |
 | `dp_environment_loads.py` | 5 |
 | `dp_thrust_allocation.py` | 4 |
-| `envelope_numerics.py` | 8 |
+| `envelope_numerics.py` | 9 |
 | `failure_sequence.py` | 5 |
-| `floating_hosts.py` | 5 |
+| `floating_hosts.py` | 6 |
 | `jackup_failure_sequence.py` | 16 |
 | `jackup_inputs.py` | 8 |
 | `jackup_screening.py` | 6 |
@@ -100,7 +102,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 24 direct files and 160 explicit definitions.
+Total: 24 direct files and 162 explicit definitions.
 
 ## Direct definitions
 
@@ -163,28 +165,30 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
-| `dp_thrust_allocation.py` | `_rate_rows` | 71 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_least_cost` | 119 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_frank_wolfe` | 205 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `allocate_thrust` | 236 | DP thrust allocation | independent | not mapped |
-| `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `validate_component` | 38 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `integrate` | 60 | envelope validation and quadrature | wrapper | not mapped |
-| `envelope_numerics.py` | `spectrum` | 64 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `extrapolated_fraction` | 86 | envelope validation and quadrature | helper | not mapped |
-| `envelope_numerics.py` | `heading_column` | 117 | envelope validation and quadrature | helper | not mapped |
+| `dp_thrust_allocation.py` | `_rate_rows` | 74 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_least_cost` | 122 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_frank_wolfe` | 210 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 249 | DP thrust allocation | independent | not mapped |
+| `envelope_numerics.py` | `positive` | 12 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `finite_grid` | 17 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `validate_operation` | 27 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `validate_component` | 44 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `integrate` | 65 | envelope validation and quadrature | wrapper | not mapped |
+| `envelope_numerics.py` | `spectrum` | 69 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `extrapolated_fraction` | 91 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `heading_column` | 122 | envelope validation and quadrature | helper | not mapped |
+| `envelope_numerics.py` | `response_evidence` | 138 | envelope validation and quadrature | helper | not mapped |
 | `failure_sequence.py` | `FailureMode.utilization` | 28 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `FailureSequence.ordered` | 59 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `FailureSequence.governing` | 65 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `_number` | 78 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `rank_failures` | 84 | failure threshold ranking | independent | not mapped |
-| `floating_hosts.py` | `load_hosts` | 43 | floating host catalogue | independent | not mapped |
-| `floating_hosts.py` | `_positive` | 93 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `_sea_states` | 106 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `_tag` | 120 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `expand_cases` | 124 | floating host catalogue | independent | not mapped |
+| `floating_hosts.py` | `load_hosts` | 52 | floating host catalogue | independent | not mapped |
+| `floating_hosts.py` | `_check_reread` | 110 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `_positive` | 145 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `_sea_states` | 158 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `_tag` | 172 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `expand_cases` | 176 | floating host catalogue | independent | not mapped |
 | `jackup_failure_sequence.py` | `_assumed` | 29 | jack-up failure screening | helper | not mapped |
 | `jackup_failure_sequence.py` | `JackupInputs.__post_init__` | 80 | jack-up failure screening | helper | not mapped |
 | `jackup_failure_sequence.py` | `JackupInputs.assumptions` | 97 | jack-up failure screening | helper | not mapped |
@@ -224,12 +228,12 @@ is checked against the source AST, including nested local functions and classes.
 | `operation_envelope.py` | `EnvelopeResult.hs_limit_at` | 196 | result lookup and serialization | helper | not mapped |
 | `operation_envelope.py` | `EnvelopeResult.to_dict` | 203 | result lookup and serialization | helper | not mapped |
 | `operation_envelope.py` | `operation_envelope` | 229 | vessel spectral envelope | independent | wave-spectra / independent |
-| `operation_envelope.py` | `_evaluate_point` | 304 | vessel spectral envelope | helper | not mapped |
-| `operation_envelope.py` | `envelope_for_operations` | 326 | operation selection and aggregation | wrapper | not mapped |
-| `operation_envelope.py` | `plot_envelopes` | 355 | envelope presentation | helper | not mapped |
-| `operation_envelope.py` | `_component_for` | 409 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_rao_by_heading` | 413 | RAO selection and interpolation | helper | not mapped |
-| `operation_envelope.py` | `_significant_response` | 427 | vessel spectral envelope | wrapper | wave-spectra / independent |
+| `operation_envelope.py` | `_evaluate_point` | 303 | vessel spectral envelope | helper | not mapped |
+| `operation_envelope.py` | `envelope_for_operations` | 325 | operation selection and aggregation | wrapper | not mapped |
+| `operation_envelope.py` | `plot_envelopes` | 354 | envelope presentation | helper | not mapped |
+| `operation_envelope.py` | `_component_for` | 408 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_rao_by_heading` | 412 | RAO selection and interpolation | helper | not mapped |
+| `operation_envelope.py` | `_significant_response` | 426 | vessel spectral envelope | wrapper | wave-spectra / independent |
 | `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
 | `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |

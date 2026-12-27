@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import re
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -109,6 +110,16 @@ def _manifest_rows(entry: object, *, table: str) -> int:
             table=table, reason=f"manifest rows must be at least 1, got {rows!r}"
         ) from exc
     return rows
+
+
+def _manifest_sha256(entry: object, *, table: str) -> str:
+    """The manifest's declared digest: 64 lower-case hex characters (#7854 F1)."""
+    digest = entry.get("sha256") if isinstance(entry, dict) else None
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise RiserDatabaseError(
+            table=table, reason=f"manifest sha256 must be 64 hex characters, got {digest!r}"
+        )
+    return digest
 
 
 @dataclass(frozen=True)
@@ -272,7 +283,7 @@ def _load_table(
             reason=f"fingerprint mismatch: manifest {expected_sha256[:12]}… "
             f"!= file {digest[:12]}…",
         )
-    reader = csv.DictReader(raw.decode("utf-8").splitlines())
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8"), newline=""))
     expected_columns = [f.name for f in fields(row_type)]
     if list(reader.fieldnames or []) != expected_columns:
         raise RiserDatabaseError(
@@ -339,7 +350,7 @@ class RiserDatabase:
             raise RiserDatabaseError(
                 table="manifest", reason=f"malformed manifest: {exc}"
             ) from exc
-        if not isinstance(manifest, dict) or "tables" not in manifest:
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("tables"), dict):
             raise RiserDatabaseError(table="manifest", reason="malformed manifest")
         listed = set(manifest["tables"])
         if listed != set(_TABLE_SPECS):
@@ -352,7 +363,7 @@ class RiserDatabase:
             table: _load_table(
                 root,
                 table,
-                manifest["tables"][table]["sha256"],
+                _manifest_sha256(manifest["tables"][table], table=table),
                 _manifest_rows(manifest["tables"][table], table=table),
             )
             for table in _TABLE_SPECS

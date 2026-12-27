@@ -98,7 +98,24 @@
           },
           "value": {
             "type": "number",
-            "minimum": 1.0
+            "exclusiveMinimum": 0
+          }
+        },
+        "if": {
+          "properties": {
+            "safety_class": {
+              "enum": [
+                "normal",
+                "high"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "value": {
+              "minimum": 1.0
+            }
           }
         }
       }

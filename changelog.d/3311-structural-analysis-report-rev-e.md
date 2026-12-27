@@ -1,0 +1,1 @@
+- Buckling report revision E (#3311) identifies where transverse stress remains unchecked (#6739), compares the default and curve-based axial results after the Annex B update (#6740), and records the source checks and their limits. The worked results are unchanged.

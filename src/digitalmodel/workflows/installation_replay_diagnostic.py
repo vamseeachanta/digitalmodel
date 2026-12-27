@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 
+import numpy as np
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -85,15 +86,83 @@ def _context(lineage, case, comparison):
     pilot = str(case.get('run_dir', 'Not recorded')).replace('\\', '/').rstrip('/').split('/')
     result = [('Pilot identifier', pilot[-2] if len(pilot) > 1 else pilot[0]),
               ('Reference summary (pinned)', reference['path']), ('Reference SHA-256', reference['sha256']),
-              ('Case index (fresh and reference)', case['index']), ('Hs (m)', case['hs_m']), ('Tp (s)', case['tp_s']),
-              ('Random seed', case.get('seed', 'Not recorded')), ('Heading (deg)', case.get('heading_degrees', 'Not recorded')),
+              ('Case index (fresh and reference)', case['index']), ('Hs (m)', case.get('hs_m')), ('Tp (s)', case.get('tp_s')),
+              ('Random seed', case.get('seed')), ('Heading (deg)', case.get('heading_degrees')),
               ('Solver version', lineage.get('solver', {}).get('resolved_version', manifest.get('runtime', {}).get('solver_version', 'Not recorded'))),
               ('Code revision', manifest.get('code', {}).get('git_revision', 'Not recorded')),
               ('Started UTC', lineage.get('started_utc', 'Not recorded')), ('Finished UTC', lineage.get('finished_utc', 'Not recorded')),
               ('Simulation disposition (saved)', lineage.get('simulation_disposition', 'Not recorded'))]
     labels = {'gamma': 'gamma (dimensionless)', 'components': 'Wave components (count)'}
-    result.extend((labels.get(key, key), case['settings'][key]) for key in sorted(case.get('settings', {})) if key not in {'hs_m', 'tp_s', 'seed'})
+    settings = case.get('settings', {})
+    settings = settings if isinstance(settings, dict) else {}
+    result = [(label, _shown(value)) for label, value in result]
+    for key in sorted(settings):
+        if key == 'wave_reference':
+            result.extend(_wave_reference_rows(settings[key]))
+        elif key not in {'hs_m', 'tp_s', 'seed'}:
+            result.append((labels.get(key, key), _shown(settings[key])))
     return result
+
+
+_WAVE_REFERENCE_LABELS = ('Wave direction (deg)', 'Wave origin x (m)', 'Wave origin y (m)', 'Wave time origin (s)')
+
+
+def _wave_reference_rows(reference):
+    """The saved wave_reference (installation_seastates._validated_wave_reference) as four rows.
+
+    Domain: a dict with WaveDirection (deg), WaveTimeOrigin (s) and a two-coordinate WaveOrigin
+    (m; list, tuple or 1-D array). Each field must pass validate.finite; any other field value,
+    a missing key, a malformed origin or a non-dict reads 'Not recorded' for the affected rows.
+    """
+    reference = reference if isinstance(reference, dict) else {}
+    origin = reference.get('WaveOrigin')
+    if isinstance(origin, np.ndarray) and origin.ndim == 1:
+        origin = list(origin)
+    if not isinstance(origin, (list, tuple)) or len(origin) != 2:
+        origin = (None, None)
+    values = (reference.get('WaveDirection'), *origin, reference.get('WaveTimeOrigin'))
+    return [(label, _number(value)) for label, value in zip(_WAVE_REFERENCE_LABELS, values)]
+
+
+def _number(value):
+    """A real finite scalar (validate.finite: Python or NumPy, not bool) as text, else 'Not recorded'."""
+    try:
+        validate.finite('context value', value)
+    except (TypeError, ValueError):
+        return 'Not recorded'
+    return str(value.item() if hasattr(value, 'item') else value)
+
+
+def _shown(value):
+    """A saved context value as text: non-blank text, or a real finite number (validate.finite).
+
+    None, NaN, infinity, booleans (NumPy too), blank text and containers read 'Not recorded'.
+    """
+    if isinstance(value, str):
+        return value if value.strip() else 'Not recorded'
+    return _number(value)
+
+
+def _exact(value):
+    """Exact text of a validated real: integers (Python or NumPy) digit for digit, floats by repr."""
+    value = value.item() if isinstance(value, np.generic) else value
+    return str(value) if isinstance(value, int) else repr(float(value))
+
+
+def _distinct(a, b):
+    """Format two finite numbers to 9 significant digits, adding digits until unequal values differ.
+
+    Domain: real finite scalars accepted by validate.finite (Python or NumPy int or float); booleans,
+    None, NaN, infinity, text, complex, timedelta, datetime and masked values raise. If 17 digits
+    still print unequal values alike (integers beyond 2**53 share a float), both print exactly.
+    """
+    validate.finite('reference or fresh value', a)
+    validate.finite('reference or fresh value', b)
+    for digits in range(9, 18):
+        shown = f'{a:.{digits}g}', f'{b:.{digits}g}'
+        if a == b or shown[0] != shown[1]:
+            return shown
+    return _exact(a), _exact(b)
 
 
 def _failure_rows(comparison):
@@ -110,7 +179,9 @@ def _message(lineage, comparison):
 
 
 def _row_values(row, case):
-    return [row['channel'], row['metric'], _units(row, case)] + [f'{row[k]:.9g}' for k in ('reference', 'actual', 'absolute_difference', 'tolerance')]
+    # A failed row never shows its difference equal to its tolerance, nor fresh equal to reference.
+    return [row['channel'], row['metric'], _units(row, case), *_distinct(row['reference'], row['actual']),
+            *_distinct(row['absolute_difference'], row['tolerance'])]
 
 
 def _html(lineage, case, comparison, sources, output):

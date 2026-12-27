@@ -572,8 +572,9 @@ def test_spudcan_penetration_catalogue_is_registered_and_recounted(builder):
     assert all(r["status"] == "cited" for r in records)
     row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
     assert row["category"] == "Soil"
-    # Hossain et al. (2019) Sites 2 and 3 are the two catalogue rows (#7342).
-    assert row["count"] == len(records) == 2
+    # Hossain et al. (2019) Sites 1 to 5, with Site 5 also on its weighted-average
+    # clay strength, are the six catalogue rows (#7342, #7321).
+    assert row["count"] == len(records) == 6
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -613,8 +614,10 @@ def test_free_span_factors_are_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Pipeline free spans"
     assert row["selector"] == "records"
-    # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_k and gamma_s.
-    assert row["count"] == len(records) == 6
+    # DNV-RP-F105 (2006) Table 2-1 gamma_IL and gamma_CF; Table 2-2 gamma_on (IL, CF), gamma_s and
+    # gamma_k and eta for safety classes low, normal and high; Table 2-3 gamma_f for three
+    # free-span types and three safety classes.
+    assert row["count"] == len(records) == 20
     assert row["unit"] == "safety factor records"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -750,8 +753,9 @@ def test_regional_metocean_is_registered_with_resolved_citations(builder):
     assert row["selector"] == "regions"
     # GoM West and West-Central, Buchan Deep, buoy 44008, PIL200, Rottnest Island 02, Exmouth and Cape Naturaliste 02 (#7617).
     # PIL100 (#7311).
-    # Albacora P-25 (#7310).
-    assert row["count"] == len(regions) == 10
+    # Albacora P-25 (#7310). NDBC 42002 West Gulf, 42001 Mid Gulf and 42040 shelf edge (#7308).
+    # Ekofisk platform (#7309). Buoy 44017 (#7312). PIRATA 6S 8E, West Africa (#7310). Heidrun platform (#7309). Buoy 44025 New York Bight (#7312).
+    assert row["count"] == len(regions) == 18
     assert row["unit"] == "regions"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per region and nested entry resolved in sources.yml"
@@ -845,8 +849,8 @@ def test_wave_scatter_is_registered_with_resolved_citations(builder):
     row = rows[0]
     assert row["category"] == "Metocean"
     assert row["selector"] == "records"
-    # NDBC 44008 (2023, 2015-2018 and 2019-2023), NDBC 42002 (2019-2023), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
-    assert row["count"] == len(records) == 7
+    # NDBC 44008 (2023, 1982-1995, 1996-1998, 1999-2007, 2008-2013, 2015-2018 and 2019-2023), NDBC 42002, 42001 and 42040 (2019-2023), NDBC 44017 and 44025 (2015-2022), DoT WA Rottnest Island 02 (2005-2010), Exmouth (2006-2009), Cape Naturaliste 02 (2011-2020).
+    assert row["count"] == len(records) == 15
     assert row["unit"] == "buoy scatter diagrams"
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
@@ -1090,8 +1094,38 @@ def test_on_bottom_stability_catalogue_is_registered_and_recounted(builder):
     assert len(rows) == 1
     row = rows[0]
     assert row["category"] == "Pipeline on-bottom stability"
-    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety class normal: 8 gamma_SC rows.
-    assert row["count"] == len(records) == 8
+    # DNV-RP-F109 (2010) Tables 3-5 to 3-8, safety classes low, normal and high: 24 gamma_SC rows.
+    assert row["count"] == len(records) == 24
+
+
+# #7301: the rigid jumper and spool family templates are a register row with recounted, cited records.
+def test_rigid_jumper_families_are_registered_and_recounted(builder):
+    path = "data/rigid_jumpers/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/rigid_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    # The families are topology templates of the repository's own design basis, not published dimensions.
+    assert {citations[r["citation_id"]]["source_class"] for r in records} == {"own_design_basis"}
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Rigid jumpers and spools"
+    # Inverted-U, M, U and Z-spool families (#7454).
+    assert row["count"] == len(records) == 4
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7302: the flexible jumper catalogue is a register row with recounted, cited records.
+def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
+    path = "data/flexible_jumpers/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/flexible_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    # The rows are read from the public OrcaFlex A03 example model, not from a project.
+    assert {citations[r["citation_id"]]["source_class"] for r in records} == {"public_example_model"}
+    row = {r["path"]: r for r in builder.build_register()["rows"] if r["path"]}[path]
+    assert row["category"] == "Flexible jumpers"
+    # A03 production, gas-injection and water-injection jumpers.
+    assert row["count"] == len(records) == 3
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
 
@@ -1109,6 +1143,67 @@ def test_seabed_roughness_catalogue_is_registered_and_recounted(builder):
     assert row["count"] == len(records) == 8
     assert row["status"] == "populated"
     assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7299: the F110 friction bound pairs (2007 Table 4-1) are a register row.
+def test_f110_friction_bounds_are_registered_and_recounted(builder):
+    path = "data/f110_friction_bounds/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline lateral buckling"
+    # Table 4-1: one pair without global buckling, two for maybe, three for global buckling.
+    assert row["count"] == len(records) == 6
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7299: the Hobbs (1984) Table 1 lateral mode constants are a register row of their own.
+def test_lateral_buckling_mode_constants_are_registered_and_recounted(builder):
+    path = "data/lateral_buckling/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load((ROOT / "data/lateral_buckling/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline lateral buckling"
+    # Table 1: lateral modes 1 to 4, constants k1 to k5 for each mode.
+    assert {(r["mode"], r["coefficient"]) for r in records} == {
+        (str(m), f"k{k}") for m in range(1, 5) for k in range(1, 6)}
+    assert row["count"] == len(records) == 20
+    assert row["unit"] == "mode constant rows"
+
+
+# #7297: the F109 peak load coefficients (2010 Tables 3-9 and 3-10) are a register row too.
+def test_f109_peak_load_coefficients_are_registered_and_recounted(builder):
+    path = "data/f109_peak_load_coefficients/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # 11 M* rows in each of Tables 3-9 (C_Y*) and 3-10 (C_Z*).
+    assert row["count"] == len(records) == 22
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7297: the F109 Sec. 3.4.6 soil friction coefficients are a register row too.
+def test_f109_soil_friction_is_registered_and_recounted(builder):
+    path = "data/f109_soil_friction/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Pipeline on-bottom stability"
+    # Concrete-coated pipe on sand, clay and rock.
+    assert row["count"] == len(records) == 3
+    assert row["status"] == "populated"
 
 
 # #7290: the steel lazy-wave riser catalogue is a register row with recounted, cited records.
@@ -1156,3 +1251,157 @@ def test_mudmat_soil_reference_to_a_missing_database_row_is_refused(builder, tmp
     data_path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="P99"):
         builder.count_input(tmp_path, "data/mudmat_soil/data.json", "soils")
+
+
+# #7315: the DNV-RP-F105 (2006) Sec. 7 pipe-soil stiffness catalogue is a register row.
+def test_pipe_soil_dynamic_stiffness_catalogue_is_registered_and_recounted(builder):
+    path = "data/pipe_soil_dynamic_stiffness/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    # Tables 7-5 and 7-6: three sand and six clay classes.
+    assert rows[0]["category"] == "Soil"
+    assert rows[0]["count"] == len(records) == 9
+
+
+# #7314: the ITTC 7.5-02-01-03 (2011) Tables 3, 4 and Appendix B seawater catalogue is a register row.
+def test_seawater_properties_catalogue_is_registered_and_recounted(builder):
+    path = "data/seawater_properties/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    assert all(r["status"] == "cited" for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Metocean"
+    # Table 3: 1 to 30 degC in 1 degC steps; Table 4: 15 degC, 10 to 40 g/kg in 1 g/kg steps;
+    # Appendix B: the whole-degree rows 31 to 50 degC.
+    assert row["count"] == len(records) == 81
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+# #7314: the DNV-RP-C205 (2010) Sec. 6.7.4.2 marine growth catalogue is a register row.
+def test_marine_growth_catalogue_is_registered_and_recounted(builder):
+    path = "data/marine_growth/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    # Two latitude bands x two elevation zones.
+    assert rows[0]["category"] == "Metocean"
+    assert rows[0]["count"] == len(records) == 4
+    assert rows[0]["status"] == "populated"
+
+
+# #7291: the flexible riser configuration catalogue is a register row with recounted, cited records.
+def test_flexible_riser_configuration_catalogue_is_registered_and_recounted(builder):
+    path = "data/flexible_riser_configurations/data.json"
+    records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
+    citations = yaml.safe_load(
+        (ROOT / "data/flexible_riser_configurations/sources.yml").read_text(encoding="utf-8"))["citations"]
+    assert all(r["status"] == "cited" and r["citation_id"] in citations for r in records)
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Flexible riser configurations"
+    assert row["selector"] == "records"
+    # Orcina A01 catenary, lazy wave, steep wave and pliant wave (two rows); A02 lazy-S, steep-S and pliant-S
+    # (East and West rows for steep-S and pliant-S).
+    assert row["count"] == len(records) == 10
+    assert row["unit"] == "configuration records"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+def test_record_with_unresolved_citation_id_stops_generation(builder, inputs):
+    path = inputs / "data/flexible_riser_configurations/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["records"][0]["citation_id"] = "missing-citation"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-citation"):
+        builder.build_register(inputs)
+
+
+# #7320: the anchor holding-capacity method rows are a Soil register row; every established row's
+# source_id resolves in sources.yml and the one without a source is the not-established method.
+def test_anchor_methods_are_registered_with_resolved_source_ids(builder):
+    path = "data/anchors/data.json"
+    methods = json.loads((ROOT / path).read_text(encoding="utf-8"))["methods"]
+    sources = yaml.safe_load((ROOT / "data/anchors/sources.yml").read_text(encoding="utf-8"))["sources"]
+    established = [m for m in methods if m["status"] == "implemented"]
+    assert {m["source_id"] for m in established} <= set(sources)
+    assert all(sources[m["source_id"]]["locators"][m["id"]] == m["locator"] for m in established)
+    assert [m["id"] for m in methods if m["source_id"] is None] == ["dynamically_installed"]
+    rows = [r for r in builder.build_register()["rows"] if r["path"] == path]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["category"] == "Soil"
+    assert row["selector"] == "methods"
+    # Drag embedment (NAVFAC SP-2209), suction caisson (DNV-RP-E303), plate (DNV-RP-E302),
+    # plus dynamically installed, not established.
+    assert row["count"] == len(methods) == 4
+    assert len(established) == 3
+    assert row["unit"] == "anchor method rows"
+    assert row["status"] == "populated"
+    assert row["provenance"] == "source_id and locator per cited row resolved in sources.yml"
+
+
+def test_anchor_unresolved_source_id_stops_generation(builder, inputs):
+    path = inputs / "data/anchors/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_id"] = "missing-source"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="missing-source"):
+        builder.build_register(inputs)
+
+
+def test_anchor_implemented_row_without_source_id_stops_generation(builder, inputs):
+    path = inputs / "data/anchors/data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["methods"][0]["source_id"] = None
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="drag_embedment has no source"):
+        builder.build_register(inputs)
+
+
+@pytest.mark.parametrize("locator", [None, "", " ", "wrong section", True, 0, [], {}])
+def test_anchor_requires_matching_locator(builder, tmp_path, locator):
+    directory = tmp_path / "data/anchors"
+    shutil.copytree(ROOT / "data/anchors", directory)
+    path = directory / "sources.yml"
+    sources = yaml.safe_load(path.read_text(encoding="utf-8"))
+    locators = sources["sources"]["dnv_rp_e302"]["locators"]
+    if locator is None:
+        del locators["vertically_loaded_plate"]
+    else:
+        locators["vertically_loaded_plate"] = locator
+    path.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    with pytest.raises(ValueError, match="vertically_loaded_plate"):
+        builder.count_input(tmp_path, "data/anchors/data.json", "methods")
+
+
+@pytest.mark.parametrize("defect", ["empty", "duplicate", "status", "source_ids", "blank_locator"])
+def test_anchor_invalid_methods_stop_generation(builder, tmp_path, defect):
+    directory = tmp_path / "data/anchors"
+    shutil.copytree(ROOT / "data/anchors", directory)
+    path = directory / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    methods = data["methods"]
+    if defect == "empty":
+        methods.clear()
+    elif defect == "duplicate":
+        methods.append(methods[0])
+    elif defect == "status":
+        methods[0]["status"] = False
+    elif defect == "source_ids":
+        for method in methods:
+            method["source_ids"] = []
+        methods[0]["source_id"] = None
+    else:
+        methods[0]["locator"] = " "
+        source = directory / "sources.yml"
+        sources = yaml.safe_load(source.read_text(encoding="utf-8"))
+        sources["sources"]["navfac_sp2209"]["locators"]["drag_embedment"] = " "
+        source.write_text(yaml.safe_dump(sources), encoding="utf-8")
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="methods|drag_embedment"):
+        builder.count_input(tmp_path, "data/anchors/data.json", "methods")

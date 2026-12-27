@@ -1120,7 +1120,7 @@ nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.gor_scf_per_bbl,chang
 nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.test_quality_score,changed,no effect,"harmless: used: 85 and the changed 116.55 are both at least 80, the same band"
 anchor-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 anchor-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,accepted silently,open
+anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 anchor-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 anchor-capacity,1,default.config.overwrite.output,changed,changed the result,used
 anchor-capacity,1,anchor_capacity.drag_anchor.weight_kn,changed,changed the result,used
@@ -1145,7 +1145,7 @@ anchor-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,ch
 anchor-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 pile-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 pile-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-pile-capacity,1,pile_capacity.zz_misspelled_key,added,accepted silently,open
+pile-capacity,1,pile_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 pile-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 pile-capacity,1,default.config.overwrite.output,changed,changed the result,used
 pile-capacity,1,pile_capacity.pile.diameter_m,changed,changed the result,used
@@ -1168,7 +1168,7 @@ pile-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,chan
 pile-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 scour-assessment,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 scour-assessment,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-scour-assessment,1,scour.zz_misspelled_key,added,accepted silently,open
+scour-assessment,1,scour.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 scour-assessment,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 scour-assessment,1,default.config.overwrite.output,changed,changed the result,used
 scour-assessment,1,scour.pipeline.pipe_od_m,changed,changed the result,used
@@ -1193,7 +1193,7 @@ scour-assessment,1,scour.rock_armour.stability_limit,changed,changed the result,
 scour-assessment,1,scour.rock_armour.layer_count,changed,refused (ValueError),refused with a message
 mudmat-bearing-capacity,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 mudmat-bearing-capacity,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,accepted silently,open
+mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 mudmat-bearing-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 mudmat-bearing-capacity,1,default.config.overwrite.output,changed,changed the result,used
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.foundation.width_B_m,changed,refused (ValueError),refused with a message
@@ -1213,7 +1213,7 @@ mudmat-bearing-atlas-query,1,parametric_query.point.undrained_shear_strength_kpa
 mudmat-bearing-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 liquefaction-triggering,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 liquefaction-triggering,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,accepted silently,open
+liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (geotechnical/cfg_inputs.py)
 liquefaction-triggering,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 liquefaction-triggering,1,default.config.overwrite.output,changed,changed the result,used
 liquefaction-triggering,1,liquefaction.seismic.pga_g,changed,changed the result,used
@@ -1486,7 +1486,7 @@ wave-spectra,1,wave_spectra.frequency_grid.stop,changed,changed the result,used
 wave-spectra,1,wave_spectra.frequency_grid.num,changed,changed the result,used
 passing-ship,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 passing-ship,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-passing-ship,1,passing_ship.zz_misspelled_key,added,accepted silently,open
+passing-ship,1,passing_ship.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 passing-ship,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 passing-ship,1,default.config.overwrite.output,changed,changed the result,used
 passing-ship,1,passing_ship.moored_vessel.length,changed,changed the result,used
@@ -1557,7 +1557,7 @@ rigging,1,rigging.groups.0.elements.2.part_number,changed,refused (ValueError),r
 rigging,1,rigging.groups.0.elements.2.wll_mt,changed,no effect,reported: named in inputs_not_used beside the result (PRO-107)
 lifting-lug-design,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 lifting-lug-design,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-lifting-lug-design,1,lifting_lug.zz_misspelled_key,added,accepted silently,open
+lifting-lug-design,1,lifting_lug.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 lifting-lug-design,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 lifting-lug-design,1,default.config.overwrite.output,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.lug.plate_thickness_mm,changed,changed the result,used
@@ -1579,7 +1579,7 @@ lifting-lug-atlas-query,1,parametric_query.point.plate_thickness_mm,changed,chan
 lifting-lug-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 weather-window,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 weather-window,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-weather-window,1,weather_window.zz_misspelled_key,added,accepted silently,open
+weather-window,1,weather_window.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 weather-window,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 weather-window,1,default.config.overwrite.output,changed,changed the result,used
 weather-window,1,weather_window.operation.hs_limit_m,changed,changed the result,used
@@ -1595,7 +1595,7 @@ weather-window-atlas-query,1,parametric_query.point.required_window_hours,change
 weather-window-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 ffs-metal-loss,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 ffs-metal-loss,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-ffs-metal-loss,1,ffs_assessment.zz_misspelled_key,added,accepted silently,open
+ffs-metal-loss,1,ffs_assessment.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 ffs-metal-loss,1,default.config.overwrite.output,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.component.nominal_od_in,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.component.nominal_wt_in,changed,changed the result,used
@@ -1719,8 +1719,8 @@ ffs-campaign-demo,1,ffs_campaign.components.4.grid.2,changed,refused (ValueError
 ffs-campaign-demo,1,ffs_campaign.components.4.grid.3,changed,refused (ValueError),refused with a message
 api579-part9-crack-fad,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 api579-part9-crack-fad,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-api579-part9-crack-fad,1,part9_inspection.zz_misspelled_key,added,accepted silently,open
-api579-part9-crack-fad,1,part9_report.zz_misspelled_key,added,accepted silently,open
+api579-part9-crack-fad,1,part9_inspection.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
+api579-part9-crack-fad,1,part9_report.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 api579-part9-crack-fad,1,default.config.overwrite.output,changed,changed the result,used
 api579-part9-crack-fad,1,part9_inspection.geometry.thickness_mm,changed,changed the result,used
 api579-part9-crack-fad,1,part9_inspection.geometry.inside_radius_mm,changed,changed the result,used
@@ -1743,7 +1743,7 @@ api579-part9-crack-fad,1,part9_inspection.environment.hydrogen_service,changed,c
 api579-part9-crack-fad,1,part9_inspection.growth.assessment_period_years,changed,changed the result,used
 api579-pitting-screen,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 api579-pitting-screen,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-api579-pitting-screen,1,pitting_assessment.zz_misspelled_key,added,accepted silently,open
+api579-pitting-screen,1,pitting_assessment.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 api579-pitting-screen,1,default.config.overwrite.output,changed,changed the result,used
 api579-pitting-screen,1,pitting_assessment.nominal_od_in,changed,changed the result,used
 api579-pitting-screen,1,pitting_assessment.nominal_wt_in,changed,changed the result,used
@@ -1767,7 +1767,7 @@ api579-coverage-screen,1,coverage_requests.2.part,changed,changed the result,use
 api579-coverage-screen,1,coverage_requests.3.part,changed,refused (ValueError),refused with a message
 api579-dent-screen,1,zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
 api579-dent-screen,1,default.zz_misspelled_key,added,refused (ValueError),refused: the engine checks top-level and default keys before the merge (PRO-107)
-api579-dent-screen,1,dent_assessment.zz_misspelled_key,added,accepted silently,open
+api579-dent-screen,1,dent_assessment.zz_misspelled_key,added,refused (ValueError),refused: the engine route declares its block keys (common/block_keys.py)
 api579-dent-screen,1,default.config.overwrite.output,changed,changed the result,used
 api579-dent-screen,1,dent_assessment.od_in,changed,changed the result,used
 api579-dent-screen,1,dent_assessment.wt_in,changed,changed the result,used

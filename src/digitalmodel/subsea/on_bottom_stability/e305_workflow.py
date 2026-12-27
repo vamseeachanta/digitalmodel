@@ -11,9 +11,11 @@ import io
 import json
 from dataclasses import asdict
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any
 
 from digitalmodel.citations.schema import Citation
+from digitalmodel.common import validate
 
 from digitalmodel.subsea.on_bottom_stability.e305_simplified import (
     Case, Pipe, WeightResult, diameter_averaged_current, dimensionless_ratios, evaluate_case,
@@ -23,6 +25,15 @@ from digitalmodel.subsea.on_bottom_stability.e305_tables import TableSet, load_t
 
 
 BASENAME = 'on_bottom_stability_e305'
+
+
+def _required(mapping: Any, key: str, where: str) -> Any:
+    """Return ``mapping[key]``; a missing key or a non-mapping container is a ValueError."""
+    if not isinstance(mapping, Mapping):
+        raise ValueError(f'{where} must be a mapping, got {type(mapping).__name__}')
+    if key not in mapping:
+        raise ValueError(f'{where} is missing {key}')
+    return mapping[key]
 
 
 def _cases(raw_cases: Any) -> list[dict[str, Any]]:
@@ -52,10 +63,12 @@ def _make_case(raw: dict[str, Any], *, weight: WeightResult, tables: TableSet | 
         if 'current_m_s' in values:
             raise ValueError('reference and averaged current inputs are mutually exclusive')
         current = values.pop('reference_current')
-        roughness = tables.lookup('roughness', grain_size_m=current['grain_size_m'])
+        roughness = tables.lookup(
+            'roughness', grain_size_m=_required(current, 'grain_size_m', 'reference_current'))
         lookups['roughness'] = asdict(roughness)
         values['current_m_s'] = diameter_averaged_current(
-            current['velocity_m_s'], reference_height_m=current['height_m'],
+            _required(current, 'velocity_m_s', 'reference_current'),
+            reference_height_m=_required(current, 'height_m', 'reference_current'),
             diameter_m=weight.hydrodynamic_diameter_m, roughness_m=roughness.value)
     if 'R_coordinates' not in values:
         raise ValueError('table mode requires R_coordinates')
@@ -80,10 +93,13 @@ def _make_case(raw: dict[str, Any], *, weight: WeightResult, tables: TableSet | 
 def _segment(raw: dict[str, Any], *, mode: str, g: float, tables: TableSet | None) -> dict[str, Any]:
     if not isinstance(raw, dict) or not isinstance(raw.get('id'), str) or not raw['id'].strip():
         raise ValueError('each segment requires a nonempty identifier')
-    pipe = Pipe(**raw['pipe'])
+    raw_pipe = _required(raw, 'pipe', f"segment {raw['id']!r}")
+    if not isinstance(raw_pipe, Mapping):
+        raise ValueError(f"segment {raw['id']!r} pipe must be a mapping, got {type(raw_pipe).__name__}")
+    pipe = Pipe(**raw_pipe)
     weight = weight_build_up(pipe, g=g)
     results = []
-    for raw_case in _cases(raw['cases']):
+    for raw_case in _cases(_required(raw, 'cases', f"segment {raw['id']!r}")):
         case, lookups = _make_case(raw_case, weight=weight, tables=tables, g=g)
         citations = tuple(Citation(**lookup['citation']) for lookup in lookups.values())
         result = evaluate_case(case, diameter_m=weight.hydrodynamic_diameter_m,
@@ -128,14 +144,28 @@ def _write_outputs(payload: dict[str, Any], directory: Path) -> dict[str, str]:
 
 
 def router(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Evaluate a table of segments in explicit parity or external-table mode."""
-    params = cfg[BASENAME]
+    """Evaluate a table of segments in explicit parity or external-table mode.
+
+    Accepted domain: ``cfg[BASENAME]`` is a mapping with ``mode`` ``parity``
+    or ``tables``, ``g`` a finite positive real scalar (checked with
+    ``validate.positive``: booleans, NumPy booleans, NaN, None, masked,
+    complex, timedelta, date and text are refused; ``weight_build_up`` also
+    refuses a zero-dimensional array) and ``segments`` a
+    nonempty list of segment mappings, each with a nonblank text ``id``, a
+    ``pipe`` mapping and ``cases``. A missing ``cfg[BASENAME]``, ``g``,
+    ``segments``, segment ``pipe`` or segment ``cases`` is a ValueError, not
+    a KeyError (#7419 after-merge read). ``g`` is reported as given.
+    """
+    params = _required(cfg, BASENAME, 'configuration')
+    if not isinstance(params, Mapping):
+        raise ValueError(f'{BASENAME} must be a mapping, got {type(params).__name__}')
     mode = params.get('mode')
     if mode not in ('parity', 'tables'):
         raise ValueError('an explicit parity or tables mode is required')
-    g = params['g']
+    g = _required(params, 'g', BASENAME)
+    validate.positive('g', g)
     tables = load_tables(params.get('tables_file'), wiki_root=params.get('wiki_root')) if mode == 'tables' else None
-    raw_segments = params['segments']
+    raw_segments = _required(params, 'segments', BASENAME)
     if not isinstance(raw_segments, list) or not raw_segments:
         raise ValueError('segments must be a nonempty table')
     segments = [_segment(raw, mode=mode, g=g, tables=tables) for raw in raw_segments]

@@ -39,7 +39,7 @@ def resolve(path: str):
 
 
 # ---------------------------------------------------------------------------
-# Reference calls, one per table entry, keyed by the function's last name.
+# Reference calls, one per table entry, keyed by call or the function's last name.
 # Inputs are the cases cited in the table's ``source`` field.
 # ---------------------------------------------------------------------------
 
@@ -263,6 +263,26 @@ def _hole_stress_concentration(fn):
     return fn("ellipse", 20.0, 10.0, 90.0, 100.0)
 
 
+def _nonstructural_seismic_force(fn):
+    # Tool example: 100 kN flexible component at mid-height, ap 2.5, Rp 6, Ip 1.5, SDS 1.0 g.
+    return fn(100.0, 1.0, 2.5, 6.0, 1.5, 5.0, 10.0)
+
+
+def _equipment_pad_bearing_check(fn):
+    # Tool example: 200 kN skid on a 4 m x 3 m, 72 kN pad on IBC class 4 sand; the bearing entry is pinned.
+    return fn(
+        200.0,
+        (4.0, 3.0),
+        soil_class=4,
+        lateral_force_kn=40.0,
+        lateral_load="seismic",
+        sds=1.0,
+        force_height_m=1.5,
+        pad_weight_kn=72.0,
+        anchor_spacing_m=2.0,
+    )["bearing"]
+
+
 def _weld_preheat(fn):
     # C-Mn steel, CET 0.302, d 30 mm, Q 1.5 kJ/mm, HD 5 ml/100 g (EN 1011-2 method B, CET).
     composition = {"C": 0.15, "Mn": 1.40, "Cr": 0.05, "Mo": 0.02, "V": 0.01, "Ni": 0.10, "Cu": 0.10, "Si": 0.30}
@@ -312,6 +332,444 @@ def _critical_power_capacity_screen(fn):
     return fn(1350.0, "N+1", [500.0] * 4, {"ambient": 0.95})
 
 
+def _box_hydro_coefficients(fn):
+    # Tool example, golden case 1: 6 x 4 x 0.5 m solid box; the heave added mass.
+    result = fn(weight_air_te=6.0, weight_water_te=5.2, length_m=6.0, width_m=4.0,
+                height_m=0.5, perforation_pct=0.0, xg_m=0.0, yg_m=0.0, zg_m=0.25)
+    return result["added_mass"]["A"]
+
+
+def _chilled_water_plant_screen(fn):
+    # Issue #8043 tool example: 1 MW, 7 to 13 degC, 350 kW chillers N+1, f = 0.02 on a 200 m main.
+    result = fn(
+        it_load_kw=1000.0, supply_c=7.0, return_c=13.0, chiller_capacity_kw=350.0,
+        redundancy="N+1", pump_capacity_m3_s=0.025, velocity_limit_m_s=2.0,
+        candidate_bores_m=[0.15, 0.2, 0.25],
+        main={"length_m": 200.0, "friction_factor": 0.02, "minor_loss_k": 10.0},
+        fixed_head_m=15.0, pump_efficiency=0.75,
+    )
+    assert (result["chillers"]["required"], result["chillers"]["installed"]) == (3, 4)
+    assert result["main"]["bore_m"] == 0.2
+    assert math.isclose(result["pump_power"]["shaft_power_w"], 9063.457146974608, rel_tol=REL_TOL)
+    return result
+
+def _buried_pipe_cover_screen(fn):
+    # Tool example (#7717 test case): 0.8 m sand and 1.0 m rock over a 0.5 m pipe.
+    layers = [
+        {"name": "sand backfill", "material": "sand", "thickness_m": 0.8, "submerged_unit_weight_n_per_m3": 9000},
+        {"name": "rock cover", "material": "rock", "thickness_m": 1.0, "submerged_unit_weight_n_per_m3": 11000},
+    ]
+    return fn(
+        pipe_outer_diameter_m=0.5,
+        pipe_submerged_weight_n_per_m=1500,
+        pipe_specific_gravity=2.2,
+        trench_depth_m=2.0,
+        trench_bottom_width_m=1.0,
+        trench_side_slope_h_per_v=1.5,
+        bedding_thickness_m=0.2,
+        layers=layers,
+        flotation_safety_factor=1.0,
+        required_download_n_per_m=6000,
+    )
+
+
+def _tolerance_stackup_1d(fn):
+    # Tool example: housing 30.5 +/- 0.2 less spacer 10 +/- 0.1 and shaft 20 +/- 0.2, RSS.
+    chain = [
+        {"name": "housing", "nominal": 30.5, "tol": 0.2},
+        {"name": "spacer", "nominal": 10, "tol": 0.1, "direction": -1},
+        {"name": "shaft", "nominal": 20, "tol": 0.2, "direction": -1},
+    ]
+    return fn(chain, method="rss", lower_spec=0, upper_spec=1)["rss"]
+
+
+# Insert new entries below in alphabetical order by reference call name.
+
+
+def _ahead_thrust_at_speed(fn):
+    # Tool example: fixed pitch, 30 t bollard pull, 25 % speed.
+    return fn(propeller="fixed_pitch", speed_fraction=0.25, bollard_pull_t=30.0)
+
+
+def _arc_flash_incident_energy_lee(fn):
+    # Issue #8056 tool example: Lee method, 34.5 kV, 20 kA, 0.1 s at 914.4 mm.
+    result = fn(system_voltage_kv=34.5, bolted_fault_current_ka=20.0, clearing_time_s=0.1,
+                working_distance_mm=914.4)
+    assert math.isclose(result.arc_flash_boundary_mm, 5425.60056504308, rel_tol=REL_TOL)
+    assert result.within_ieee_1584_voltage_range is False
+    return result
+
+
+# Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
+_SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
+
+
+def _bearing_factor(fn):
+    return fn(0.05 / 0.5, a=6.0, b=0.25)
+
+
+def _bollard_pull_from_brake_power(fn):
+    # Tool example: 1500 CV (1103.248125 kW) fixed-pitch tug; the ROM 3.1-99 range is pinned.
+    return fn(brake_power_kw=1103.248125, propeller="fixed_pitch")["bollard_pull_t"]
+
+
+def _cad_feature_feasibility_check(fn):
+    # Tool example: 1.5 mm sheet-metal bracket; violation 1 is the 5 mm flange
+    # against the minimum flange length of 4 x stock thickness.
+    features = [
+        {"type": "hole", "diameter": 1.0, "thickness": 1.5, "edge_distance": 4.0},
+        {"type": "flange", "length": 5.0, "thickness": 1.5},
+        {"type": "tab", "width": 4.0, "length": 12.0, "thickness": 1.5},
+    ]
+    violation = fn(features, "sheet_metal")["violations"][1]
+    assert violation["rule"] == "flange_length_min"
+    return violation
+
+
+
+def _energy_tech_screen(fn):
+    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
+    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
+
+
+def _equipment_support_load_screen(fn):
+    # Tool example: 100 kN skid on two 4 m beams 1.5 m apart, SDS 1.0 g at grade; the governing entry is pinned.
+    catalog = Path(__file__).resolve().parents[2] / "data" / "aisc_shapes.yaml"
+    return fn(
+        100.0, (2.0, 1.5), 4.0, 1.0, 1.0, 0.0, 0.0, ap=1.0, rp=2.5, cg_height_m=1.0, catalog_path=catalog,
+    )["governing"]
+
+
+def _generator_sizing_screen(fn):
+    # Issue #8065 tool example: 1800 kW peak at 1500 m and 40 C, 1000 kW units, n+1.
+    result = fn(
+        [900, 1800, 1200], 400.0, 600.0, 0.8, 1500.0, 40.0, "n+1",
+        unit_rating_kw=1000.0, altitude_derate_pct_per_100m=1.0, derate_above_altitude_m=1000.0,
+        temp_derate_pct_per_c=0.5, derate_above_temp_c=25.0, xd_subtransient_pu=0.15,
+    )
+    assert (result["units_running"], result["units_total"]) == (3, 4)
+    assert math.isclose(result["voltage_dip_pct"], 100.0 * 165.0 / 3915.0, rel_tol=REL_TOL)
+    return result
+
+
+def _microgrid_load_step_screen(fn):
+    # Issue #8065 tool example: 100 MVA island, H 5 s, 5 % droop, Tg 0.5 s, 10 MW step, 20 MW reserve.
+    result = fn(5.0, 5.0, 100.0, 10.0, 20.0, governor_time_constant_s=0.5)
+    t_nadir = 2.0 * math.pi / (3.0 * math.sqrt(3.0))
+    assert math.isclose(result["time_to_nadir_s"], t_nadir, rel_tol=REL_TOL)
+    assert math.isclose(
+        result["frequency_nadir_deviation_hz"], -0.02 * 0.25 * (1.0 + math.exp(-t_nadir)) * 60.0, rel_tol=REL_TOL
+    )
+    assert math.isclose(result["rocof_hz_per_s"], -0.6, rel_tol=REL_TOL)
+    assert math.isclose(result["steady_state_deviation_hz"], -0.3, rel_tol=REL_TOL)
+    assert (result["damping_ratio"], result["natural_frequency_rad_s"]) == pytest.approx((0.5, 2.0), rel=REL_TOL)
+    assert result["load_shed_required_mw"] == 0.0
+    return result
+
+
+def _generation_capacity_reliability(fn):
+    # Issue #8065 tool example: two 50 MW units at q = 0.02, constant 60 MW load, N+1.
+    result = fn([50.0, 50.0], [0.02, 0.02], 60.0, n_plus_k=1)
+    assert result["n_plus_k"]["passes"] is False
+    assert math.isclose(result["n_plus_k"]["margin_mw"], -10.0, rel_tol=REL_TOL)
+    assert math.isclose(result["expected_available_capacity_mw"], 98.0, rel_tol=REL_TOL)
+    return result
+
+
+
+
+# Issue #7322 tool example: soft clay at the branch edge z/D = 0.05/0.5 = 0.1.
+_SEABED = dict(contact_diameter_m=0.5, su_mudline_kpa=1.0, su_gradient_kpa_per_m=1.5, a=6.0, b=0.25)
+
+
+def _bearing_factor(fn):
+    return fn(0.05 / 0.5, a=6.0, b=0.25)
+
+
+def _spudcan_punch_through(fn):
+    # Issue #7321 tool example: Hossain et al. (2019) Site 3, 35,600 kN preload.
+    result = fn(
+        diameter_m=12.1, area_m2=114.7, sand_thickness_m=4.9, interface_su_kpa=22.13,
+        clay_gradient_kpa_m=0.93, sand_submerged_weight_kn_m3=9.4, clay_submerged_weight_kn_m3=7.3,
+        relative_density=0.637, preload_kn=35600.0,
+    )
+    peak, interface = result["peak_load_kn"], result["interface_load_kn"]
+    assert math.isclose(result["post_peak_drop_kn"], peak - interface, rel_tol=REL_TOL)
+    assert math.isclose(result["preload_utilisation_of_peak"], 35600.0 / peak, rel_tol=REL_TOL)
+    assert (result["preload_reaches_peak"], result["punch_through_flag"]) == (False, False)
+    return result
+
+
+def _ultimate_penetration_resistance_kn_per_m(fn):
+    return fn(penetration_m=0.05, **_SEABED)
+
+
+def _initial_penetration_curve(fn):
+    curve = fn(penetrations_m=[0.05], k_max=200.0, **_SEABED)
+    resistance = float(curve["resistance_kn_per_m"][0])
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), resistance / 0.05, rel_tol=REL_TOL)
+    assert math.isclose(float(curve["secant_stiffness_kpa"][0]), 34.54382426169287, rel_tol=REL_TOL)
+    return resistance
+
+
+def _line_pressure_drop(fn):
+    # Issue #7720 tool example: made-up 200 mm seawater line, 360 m3/h, 12 m rise.
+    result = fn(
+        flow_m3_h=360.0, inner_diameter_m=0.2, length_m=150.0, roughness_m=0.000045,
+        density_kg_m3=1025.0, kinematic_viscosity_m2_s=1.05e-6, minor_loss_k=4.5,
+        elevation_change_m=12.0, velocity_limit_m_s=3.5,
+    )
+    assert math.isclose(result["velocity_m_s"], 0.1 / (math.pi * 0.01), rel_tol=REL_TOL)
+    assert math.isclose(result["total_head_m"], result["head_loss_m"] + 12.0, rel_tol=REL_TOL)
+    assert result["velocity_check"]["status"] == "within"
+    return result
+
+
+def _plane_stress_state(fn):
+    # Issue aceengineer-website#649 check case 2: 80, 20 and 40 MPa give sigma_1 = 50 + sqrt(30^2 + 40^2) = 100 MPa.
+    return fn(80.0, 20.0, 40.0)
+
+
+def _power_path_availability(fn):
+    # Tool example: three 600 kW units at q = 0.02 carrying 1000 kW, N+1.
+    return fn([600.0, 600.0, 600.0], [0.02, 0.02, 0.02], 1000.0, n_plus_k=1)
+
+def _energy_tech_screen(fn):
+    # Issue #8068 tool example: synthetic plant, 1000 USD/kW, CF 0.40, 7 % over 30 years.
+    return fn("onshore wind (synthetic)", 0.4, 1000.0, 20.0, 2.0, 0.0, 0.07, 30)
+
+
+def _ppa_vs_grid_cost_screen(fn):
+    # Issue #8068 tool example: 3-year contract, 50 USD/MWh at 2 %, four hours.
+    result = fn(
+        50.0, 3, 2.0, [10, 10, 10, 10], "synthetic region",
+        carbon_free_shape_mwh=[0, 5, 10, 20], discount_rate=0.07,
+        grid_price_per_mwh=55.0, emission_factor_t_per_mwh=0.4,
+    )
+    assert math.isclose(result["match_pct"], 62.5, rel_tol=REL_TOL)
+    assert math.isclose(result["avoided_tco2e"], 10.0, rel_tol=REL_TOL)
+    return result
+
+
+def _rom31_beam_coefficients(fn):
+    # Tool example: the same ship by ROM 3.1-99 Tables 4.1 to 4.3, deep water (C_CT 1.00), CG not given.
+    return fn(
+        wind_lateral_area_m2=2239.0, ship_length_overall_m=135.6, superstructure="centred", loading="full_load",
+        current_transverse_factor=1.0, length_between_perpendiculars_m=124.36, beam_m=11.58, draft_m=4.389,
+    )["current"]
+
+
+def _run_lateral_pile_case(fn):
+    # Tool example (digitalmodel#7317): 1 m pile, 30 m embedded, EI 2e6 kN m2, 100 kN at the mudline,
+    # one Matlock (1970) soft-clay layer su 20 kPa, gamma' 6 kN/m3, eps50 0.02, J 0.5.
+    result = fn(
+        {
+            "geometry": {"diameter_m": 1.0, "embedded_length_m": 30.0, "ei_kn_m2": 2.0e6},
+            "soil": {
+                "method": "matlock_1970_soft_clay",
+                "layers": [
+                    {"top_m": 0.0, "bottom_m": 30.0, "su_kpa": 20.0, "effective_unit_weight_kn_m3": 6.0,
+                     "eps50": 0.02, "j": 0.5}
+                ],
+            },
+            "load_case": {"head_shear_kn": 100.0, "head_moment_kn_m": 0.0, "cyclic": False},
+        }
+    )
+    assert math.isclose(result["head_displacement_m"], 0.005521512137519518, rel_tol=REL_TOL)
+    assert abs(result["force_balance_kn"]) < 1e-3 and abs(result["moment_balance_kn_m"]) < 1e-3
+    return result
+
+
+def _suction_caisson_installation(fn):
+    # Tool example and engine hand case: 5 m caisson, 0.025 m wall, 10 m penetration.
+    return fn(5.0, 0.025, 10.0, 20.0, 30.0, 0.5, 7.5, 9.0, 6.0, 500.0)
+
+
+def _tug_push_alongside(fn):
+    # Tool example (digitalmodel#7718): 200 m ship, 20 m/s wind, 0.5 m/s current, tugs 60 m
+    # forward and aft of midships, 50 tf bollard pull at 0.8 push. The forward position is pinned.
+    return fn(
+        ship_length_m=200.0, wind_speed_m_s=20.0, wind_lateral_area_m2=3000.0, wind_lateral_coefficient=0.9,
+        wind_yaw_moment_coefficient=0.05, current_speed_m_s=0.5, current_lateral_area_m2=2000.0,
+        current_lateral_coefficient=0.6, current_yaw_moment_coefficient=0.0, tug_forward_position_m=60.0,
+        tug_aft_position_m=-60.0, tug_bollard_pull_tf=50.0, push_fraction_of_bollard_pull=0.8,
+    )["positions"]["forward"]
+
+
+def _ufc_beam_coefficients(fn):
+    # Tool example: UFC 4-159-03 Figure 4-5 destroyer windage, Figure 4-11 FFG-7 hull in 15 m.
+    return fn(
+        wind_ship_type="typical", wind_yaw_row="others_midships_superstructure", current_hull="series_60",
+        water_depth_m=15.0, superstructure_height_m=23.9, hull_height_m=6.43, superstructure_area_m2=1203.0,
+        hull_area_m2=1036.1, longitudinal_area_m2=2239.0, waterline_length_m=124.36, beam_m=11.58,
+        draft_m=4.389, midship_coefficient=0.78, displaced_volume_m3=3555.7,
+    )["current"]
+
+
+def _ultimate_penetration_resistance_kn_per_m(fn):
+    return fn(penetration_m=0.05, **_SEABED)
+
+
+def _unified_axial_capacity(fn):
+    # Issue #7316 tool example: uniform sand, qc 10 MPa, s_v 10 kPa/m, closed-ended 1 m pile at 20 m.
+    depths = list(range(23))
+    result = fn(
+        depths, [10000.0] * 23, [10.0 * z for z in depths],
+        outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0,
+    )
+    assert (result.effective_area_ratio, result.plug_length_ratio) == (1.0, 0.0)
+    # Lehane et al. (2020) Table 5: q_b0.1 = (0.12 + 0.38 Are) qp, Are = 1.
+    assert math.isclose(result.base_kn, 0.5 * 10000.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    return result
+
+
+def _icp05_axial_capacity(fn):
+    # Issue #7316 tool example: uniform sand, qc 10 MPa, s_v 10 kPa/m, closed-ended 1 m pile at 20 m.
+    depths = list(range(23))
+    result = fn(
+        depths, [10000.0] * 23, [10.0 * z for z in depths],
+        outer_diameter_m=1.0, inner_diameter_m=0.0, penetration_m=20.0, delta_f_deg=29.0,
+    )
+    assert (result.qc_avg_kpa, result.equivalent_radius_m, result.plugged) == (10000.0, 0.5, None)
+    # Gandina (2018) Table 2.2, closed-ended: max(1 - 0.5 log10(D / D_CPT), 0.3) = 0.3 at D = 1 m.
+    assert 1.0 - 0.5 * math.log10(1.0 / 0.036) < 0.3
+    assert math.isclose(result.base_kn, 0.3 * 10000.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    return result
+
+
+def _package_thermal_resistance_stack(fn):
+    # Issue #8060 tool example: 100 W die (0.5 mm, k 100) under a 0.05 mm TIM (k 5), 100 mm2, 0.5 K/W sink.
+    result = fn(
+        100.0,
+        [
+            {"name": "die", "thickness_mm": 0.5, "conductivity_w_mk": 100.0, "area_mm2": 100.0},
+            {"name": "TIM", "thickness_mm": 0.05, "conductivity_w_mk": 5.0, "area_mm2": 100.0},
+        ],
+        {"rth_k_w": 0.5},
+        25.0,
+        105.0,
+    )
+    # R = t / (k A): 0.05 + 0.10 K/W junction to case.
+    assert math.isclose(result["theta_jc_k_w"], 0.5e-3 / (100.0 * 100e-6) + 0.05e-3 / (5.0 * 100e-6),
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["junction_temp_c"], 25.0 + 100.0 * 0.65, rel_tol=REL_TOL)
+    assert math.isclose(result["margin_k"], 15.0, rel_tol=REL_TOL)
+    return result
+
+
+def _package_warpage_screen(fn):
+    # Issue #8060 tool example: two equal 0.5 mm layers, 100 GPa, CTE 3 and 17 ppm/K, heated 200 K.
+    result = fn([10.0, 10.0], [40.0, 30.0], [3.0, 17.0], [100.0, 100.0], [0.5, 0.5], 200.0)
+    assert math.isclose(result["cte_mismatch_strain"], 14e-6 * 200.0, rel_tol=REL_TOL)
+    radius = 1.0 / 4.2
+    sagitta_um = (radius - math.sqrt(radius**2 - 0.025**2)) * 1e6
+    assert math.isclose(result["warpage"]["substrate"]["warpage_um"], sagitta_um, rel_tol=REL_TOL)
+    return result
+
+
+def _fault_current_point_to_point(fn):
+    # Issue #8056 tool example (IAEI Magazine, July/August 2018): 1500 kVA, 5.75 %Z, 480 V on 13200 V at 6740 A.
+    result = fn(transformer_kva=1500.0, transformer_percent_z=5.75, secondary_volts_ll=480.0,
+                primary_volts_ll=13200.0, primary_short_circuit_a=6740.0)
+    fla = 1500e3 / (math.sqrt(3.0) * 480.0)
+    assert math.isclose(result.full_load_current_a, fla, rel_tol=REL_TOL)
+    assert math.isclose(result.fault_current_infinite_source_a, fla * 100.0 / 5.75, rel_tol=REL_TOL)
+    assert result.x_over_r is None
+    return result
+
+
+def _stiff_over_soft_clay_screen(fn):
+    # Issue #7713 tool example: 12 m spudcan, 3 m crust of 80 kPa over 15 kPa, 30000 kN preload.
+    result = fn(diameter_m=12.0, crust_thickness_m=3.0, su_crust_kpa=80.0, su_soft_kpa=15.0,
+                soft_bottom_m=24.0, crust_weight_kn_m3=7.0, soft_weight_kn_m3=6.0, preload_kn=30000.0)
+    area_m2 = math.pi * 12.0**2 / 4.0
+    # Cylindrical punching at the seabed: N su_soft + 3 su_crust t / D, N = 6.05 and 6.34.
+    assert math.isclose(result["peak_load_kn"], (6.05 * 15.0 + 3.0 * 80.0 * 3.0 / 12.0) * area_m2,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result["methods"]["punching_6.34"]["peak_load_kn"],
+                        (6.34 * 15.0 + 60.0) * area_m2, rel_tol=REL_TOL)
+    assert result["governing_method"] == "punching_6.05"
+    assert result["punch_through_flag"] is True
+    return result
+
+
+def _zheng_2016_peak_screen(fn):
+    # Issue #7713 tool example: Lee et al. (2022) Table 2 test T1 geometry, 36 kPa over 14 kPa, t / D = 1.
+    result = fn(diameter_m=12.0, crust_thickness_m=12.0, su_crust_kpa=36.0, su_soft_kpa=14.0)
+    assert math.isclose(result["peak_load_kn"], result["q_peak_kpa"] * math.pi * 12.0**2 / 4.0,
+                        rel_tol=REL_TOL)
+    assert result["normalised_inputs"] == {"strength_ratio": 14.0 / 36.0, "thickness_ratio": 1.0,
+                                           "gradient_ratio": 0.0}
+    return result
+
+
+def _alpha_method_capacity(fn):
+    # Issue #7316 tool example of pile_axial_capacity_clay: open-ended 1 m pile, wall 25 mm, 30 m in
+    # Su 60 kPa clay with sigma_v' 150 kPa.
+    result = fn(1.0, 30.0, 60.0, 150.0, wall_thickness_m=0.025)
+    # API RP 2GEO Sec. 8.1.3: psi = 60 / 150 = 0.4 <= 1, alpha = 0.5 psi^-0.5; Nc = 9 on the gross tip.
+    assert math.isclose(result.alpha, 0.5 * 0.4 ** -0.5, rel_tol=REL_TOL)
+    assert math.isclose(result.end_bearing_kn, 9.0 * 60.0 * math.pi / 4.0, rel_tol=REL_TOL)
+    assert result.tip_condition == "plugged"
+    return result
+
+
+def _mudmat_bearing_capacity(fn):
+    # Issue #7319 tool example of mudmat_bearing_capacity: 4 m x 8 m mudmat 0.5 m deep in
+    # undrained clay, su 10 kPa, gamma' 6 kN/m3, V 800 kN, H 100 kN, M 200 kN m about B.
+    result = fn(4.0, 8.0, 0.5, "undrained", 6.0, 800.0, moment_knm=200.0,
+                undrained_shear_strength_kpa=10.0, horizontal_load_kn=100.0)
+    b_eff = 4.0 - 2.0 * 200.0 / 800.0
+    area = b_eff * 8.0
+    assert math.isclose(result.effective_width_m, b_eff, rel_tol=REL_TOL)
+    assert math.isclose(result.effective_area_m2, area, rel_tol=REL_TOL)
+    # Undrained sliding resistance su A'.
+    assert math.isclose(result.sliding_capacity_kn, 10.0 * area, rel_tol=REL_TOL)
+    sc, dc = 1.0 + 0.2 * b_eff / 8.0, 1.0 + 0.4 * 0.5 / b_eff
+    ic = 0.5 + 0.5 * math.sqrt(1.0 - 100.0 / (area * 10.0))
+    assert math.isclose(result.Nc, math.pi + 2.0, rel_tol=REL_TOL)
+    assert math.isclose(result.shape_factors["sc"], sc, rel_tol=REL_TOL)
+    assert math.isclose(result.depth_factors["dc"], dc, rel_tol=REL_TOL)
+    assert math.isclose(result.inclination_factors["ic"], ic, rel_tol=REL_TOL)
+    q_ult = 10.0 * (math.pi + 2.0) * sc * dc * ic + 6.0 * 0.5
+    assert math.isclose(result.q_ult_kpa, q_ult, rel_tol=REL_TOL)
+    return result
+
+
+def _evaluate_case(fn):
+    # Issue #7319 tool example of mudmat_vhm_capacity: 6 m x 10 m mudmat at the mudline on clay
+    # with su 5 kPa rising 1.5 kPa/m; V 800 kN, H 120 kN, M 300 kN m about B and 200 kN m about L.
+    from digitalmodel.geotechnical.mudmat_vhm import expand_cases
+
+    case = expand_cases(
+        widths_m=[6.0], lengths_m=[10.0], embedments_m=[0.0],
+        soil_profiles=[{"name": "gradient", "condition": "undrained", "su_mudline_kpa": 5.0,
+                        "su_gradient_kpa_per_m": 1.5}],
+        load_cases=[{"name": "example", "vertical_kn": 800.0, "horizontal_kn": 120.0,
+                     "moment_knm": 300.0, "moment_other_axis_knm": 200.0}],
+    )[0]
+    result = fn(case)
+    assert math.isclose(result["eccentricity_ratio"], 300.0 / 800.0 / 6.0, rel_tol=REL_TOL)
+    assert math.isclose(result["eccentricity_ratio_l"], 200.0 / 800.0 / 10.0, rel_tol=REL_TOL)
+    # Sliding on the mudline su over B' L' = (6 - 0.75) x (10 - 0.5).
+    area = (6.0 - 2.0 * 300.0 / 800.0) * (10.0 - 2.0 * 200.0 / 800.0)
+    assert math.isclose(result["sliding_utilisation"], 120.0 / (5.0 * area), rel_tol=REL_TOL)
+    assert result["governing"] == "bearing" and result["status"] == "pass"
+    return result
+
+
+def _mudmat_vhm_capacity(fn):
+    # Issue #7319 hand case of mudmat_vhm_capacity: 5 m x 5 m mudmat at the mudline on uniform
+    # clay, su 20 kPa, central V 1000 kN; q = su Nc sc with sc = 1 + 0.2 B/L.
+    result = fn({"width_b_m": 5.0, "length_l_m": 5.0, "embedment_depth_m": 0.0},
+                {"condition": "undrained", "submerged_unit_weight_kn_m3": 6.0,
+                 "undrained_shear_strength_kpa": 20.0}, 1000.0, 0.0, 0.0)
+    assert math.isclose(result.vertical_capacity_kn, 20.0 * (math.pi + 2.0) * 1.2 * 25.0,
+                        rel_tol=REL_TOL)
+    assert math.isclose(result.sliding_capacity_kn, 20.0 * 25.0, rel_tol=REL_TOL)
+    return result
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
@@ -320,7 +778,8 @@ CALLS = {
 
 
 def _id(entry):
-    return entry["path"].rsplit(".", 1)[1]
+    # ``call`` names the reference call when two ported functions share a last name.
+    return entry.get("call", entry["path"].rsplit(".", 1)[1])
 
 
 def _output(result, output):
@@ -365,3 +824,90 @@ def test_reference_value_is_unchanged(entry):
         f"{entry['path']} returned {entry['output']} = {got!r}, pinned {entry['expected']!r} "
         f"({entry['source']}). The MCP tool {entry['tool']} ports it."
     )
+
+
+# Source readings and clause attributions that no official source has yet
+# confirmed. Each must say so in its source note (the after-merge read of #8508).
+ASSUMED_ATTRIBUTIONS = {
+    "digitalmodel.geotechnical.suction_caisson_installation.suction_caisson_installation": [
+        "DNV-RP-E303 (2005) Eqs. (A-1) and (A-2) (assumed; clauses not independently confirmed)",
+    ],
+    "digitalmodel.structural.equipment_support.equipment_support_load_screen": [
+        "ASCE 7-16 Eq. 13.3-3, assumed pending confirmation",
+        "per beam, by 12.4.2.3 (5) (assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_speed_thrust.ahead_thrust_at_speed": [
+        "99.7 % at zero speed and 92.1 % at 25 % speed (readings assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_bollard_pull.bollard_pull_from_brake_power": [
+        "500-2000 CV band, K_PF mid 10.5 (band and midpoint assumed pending confirmation)",
+    ],
+    "digitalmodel.tug.rom31_beam_coefficients.beam_coefficients": [
+        "C_CT 1.00 in deep water (ROM 3.1-99 Table 4.2, p. 133-135; reading assumed pending confirmation)",
+    ],
+}
+
+
+@pytest.mark.contracts
+@pytest.mark.parametrize("path", sorted(ASSUMED_ATTRIBUTIONS))
+def test_unconfirmed_source_readings_are_marked_assumed(path):
+    sources = [e["source"] for e in ENTRIES if e["path"] == path]
+    assert len(sources) == 1, f"{path} must appear once in the table"
+    missing = [m for m in ASSUMED_ATTRIBUTIONS[path] if m not in sources[0]]
+    assert missing == [], f"{path} source note lacks the assumed marking: {missing}"
+
+
+# After-merge read of #8394: the pad row's clause locator and its lateral input.
+PAD_PATH = "digitalmodel.structural.equipment_support.equipment_pad_bearing_check"
+SEISMIC_PATH = "digitalmodel.structural.equipment_support.nonstructural_seismic_force"
+
+
+def _pad_source():
+    sources = [e["source"] for e in ENTRIES if e["path"] == PAD_PATH]
+    assert len(sources) == 1, f"{PAD_PATH} must appear once in the table"
+    return sources[0]
+
+
+@pytest.mark.contracts
+def test_pad_row_cites_the_asce_7_16_asd_seismic_combination():
+    # ASCE 7-16 moved the ASD seismic combinations to 2.4.5; (1.0 + 0.14 SDS) D
+    # + 0.7 Eh is combination 8 there (WoodWorks cantilever diaphragm example, p. 15).
+    source = _pad_source()
+    assert "12.4.2.3" not in source
+    assert "ASCE 7-16 2.4.5 combination 8" in source
+
+
+@pytest.mark.contracts
+def test_pad_row_lateral_input_below_the_chapter_13_minimum_is_marked_synthetic():
+    pad = resolve(PAD_PATH)
+    seen = {}
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return pad(*args, **kwargs)
+
+    CALLS["equipment_pad_bearing_check"](spy)
+    # Eq. 13.3-3 minimum for the example's 200 kN skid at SDS 1.0 g, Ip 1.0:
+    # 0.3 x 1.0 x 1.0 x 200 = 60 kN (Eq. 13.3-1 gives 0.4 x 1 x 1 x 200 / 2.5 = 32 kN).
+    fp_min = resolve(SEISMIC_PATH)(200.0, seen["sds"], 1.0, 2.5, 1.0, 0.0, 10.0)
+    assert fp_min["fp_kn"] == pytest.approx(60.0, rel=REL_TOL)
+    assert fp_min["governing"] == "Eq. 13.3-3 (lower bound)"
+    assert seen["lateral_force_kn"] < fp_min["fp_kn"]
+    source = _pad_source()
+    assert "Fp 40" not in source, "a lateral input below Eq. 13.3-3 is not a calculated Fp"
+    assert "assumed synthetic lateral input of 40 kN" in source
+    assert "below the ASCE 7-16 Eq. 13.3-3 minimum of 60 kN" in source
+
+
+@pytest.mark.contracts
+def test_pad_example_at_the_chapter_13_minimum_fails_sliding():
+    # Same example with Fp = 60 kN: M = 0.7 x 60 x 1.5 = 63 kN m,
+    # q_max = 310.08 / 12 + 6 x 63 / (3 x 16) = 25.84 + 7.875 = 33.715 kPa;
+    # sliding 0.25 x (0.6 - 0.14) x 272 / (0.7 x 60) = 31.28 / 42 = 0.744762 < 1.
+    result = resolve(PAD_PATH)(
+        200.0, (4.0, 3.0), soil_class=4, lateral_force_kn=60.0, lateral_load="seismic",
+        sds=1.0, force_height_m=1.5, pad_weight_kn=72.0, anchor_spacing_m=2.0,
+    )
+    assert result["bearing"]["q_max_kpa"] == pytest.approx(33.715, rel=REL_TOL)
+    assert result["sliding"]["ratio"] == pytest.approx(31.28 / 42.0, rel=REL_TOL)
+    assert result["passes"] is False

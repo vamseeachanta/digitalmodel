@@ -278,10 +278,12 @@ class _GrowthStub(BS7910_2013):
         )
         self.flaw = AttributeDict(dimensions={}, geometry="surface", theta=90)
         self._k_r = k_r
-        self.approximate_flaw_growth_df = pd.DataFrame(columns=[
-            "component", "flaw_location", "flaw_orientation",
-            "initial_flaw_length", "initial_flaw_depth",
-        ])
+        # The approximate result seeds the detailed growth at 0.75 x its
+        # initial depth (A78): 16/15 mm gives the 0.8 mm seed.
+        self.approximate_flaw_growth_df = pd.DataFrame(
+            [["component", "external", "circumferential", 10.0, 16 / 15]],
+            columns=["component", "flaw_location", "flaw_orientation",
+                     "initial_flaw_length", "initial_flaw_depth"])
 
     def get_flaw_fad_properties(self):
         self.delta_K_I = 10 * getattr(self, "delta_P_b", 0.0)
@@ -484,15 +486,17 @@ def test_a72_unstable_sweep_without_assessable_length_raises():
 
 @_LEGACY_CONCAT
 def test_a72_growth_sweeps_record_out_of_range_length():
-    # c = 0.5: a/c = 2 (approximate, a = 1) and 1.6 (detailed, a = 0.8),
-    # above the Annex M.7.2.2 limit of 1.0.
+    # c = 0.5: a/c = 2 (approximate, a = 1), above the Annex M.7.2.2 limit
+    # of 1.0; with no approximate depth the detailed growth has no seed (A78).
     stub = _run_growth(_AnnexGrowthStub("constant_values", "internal_surface",
                                         "axial", c_array=(0.5, 10.0)))
     assert set(stub.approximate_flaw_growth_df.initial_flaw_length) == {10.0}
     assert set(stub.flaw_growth_df.c) == {10.0}
     assert [(e["stage"], e["flaw_length"]) for e in stub.not_assessed_flaws] == [
         ("approximate_flaw_growth", 0.5), ("flaw_growth", 0.5)]
-    assert all("a/c" in e["reason"] for e in stub.not_assessed_flaws)
+    approximate, detailed = stub.not_assessed_flaws
+    assert "a/c" in approximate["reason"]
+    assert "initial flaw depth" in detailed["reason"]
 
 
 @pytest.mark.parametrize("approximate", [True, False],

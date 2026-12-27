@@ -54,12 +54,20 @@ initial position and orientation. ``base_case_spec`` writes both to
 ``structure``. ``steep_s_assembly.to_modular_spec`` writes the A02 steep-S
 assembly for the OrcaFlex modular generator; an ``infinite`` end stiffness
 is written as ``math.inf`` and emitted as OrcaFlex ``Infinity``.
+
+``load_case_specs`` puts the load cases of
+``digitalmodel.data_systems.environmental_load_cases.generate_cases`` into one
+configuration: the caller names the wave theory and, optionally, the current
+profile; each case sets Hs, Tp, the wind and current speeds and the
+directions. Vessel motion at the host end is not established.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +75,7 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common.validate import in_range
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -74,7 +83,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
-from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
+from digitalmodel.parametrics.case_spec import CaseSpecError, full_factorial, validate_case_spec
 
 DATABASE = "umbilicals"
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / DATABASE
@@ -173,6 +182,10 @@ def _check_end_connections(config: dict[str, Any]) -> None:
             or [e["object"] for e in ends] != [config["end_a"], config["end_b"]]:
         raise CatalogueValidationError("end connection objects are not the row's End A and End B")
     arch = config.get("arch_buoy")
+    if config["citation_id"] == "orcina-a02":
+        frames = {"FPSO": "vessel", "Arch": "buoy", "Anchored": "seabed"}
+        if any(frames.get(e["object"]) != e["position_frame"] for e in ends):
+            raise CatalogueValidationError("A02 end connection frame differs from its object")
     for end in ends:
         if arch is not None and end["object"] == arch["buoy"]:
             if end["end"] != arch["line_end"] or end["position_m"] != arch["position_on_buoy_m"] \
@@ -289,3 +302,68 @@ def expand_matrix(
                       "in parameters are study axes chosen by the caller, not cited values"),
     }
     return full_factorial(base, axes)
+
+
+def load_case_specs(
+    config_id: str,
+    load_cases: Sequence[Mapping[str, Any]],
+    *,
+    wave: Mapping[str, Any],
+    current_profile: Sequence[Sequence[float]] | None = None,
+    directory: str | Path = DEFAULT_CATALOGUE,
+) -> list[dict[str, Any]]:
+    """One case spec per environmental load case for a catalogue configuration.
+
+    The catalogue base spec holds ``wave: None`` and ``current: None`` (the
+    source sea states belong to the host models), which
+    ``environmental_load_cases.to_case_specs`` refuses. This fills them with
+    the caller's study inputs and then calls ``to_case_specs``.
+
+    Args:
+        config_id: A configuration in ``data/umbilicals``.
+        load_cases: Output of ``environmental_load_cases.generate_cases``.
+        wave: Wave settings the load case does not give: a nonempty
+            ``theory`` and its other parameters (for example a JONSWAP
+            ``gamma`` in (1, 7]). Hs and Tp come from each load case; a wave height or
+            period here is refused.
+        current_profile: ``[[depth_m, factor], ...]`` with ``[0, 1]`` first;
+            ``None`` leaves the generator's uniform default.
+        directory: Catalogue directory.
+
+    The wave theory, profile and metocean values are study inputs, so each
+    spec's basis status is ``synthetic``; the configuration itself stays cited
+    in the statement and the load case keeps its provenance.
+
+    Raises:
+        ValueError: unknown configuration or no load cases.
+        CaseSpecError: a wave that is not a mapping or lacks a theory, a
+            parameter the load case sets, an invalid profile or load case.
+    """
+    if not isinstance(wave, Mapping):
+        raise CaseSpecError("wave: expected a mapping with the wave theory, "
+                            f"got {type(wave).__name__}")
+    base = base_case_spec(config_id, directory)
+    settings = copy.deepcopy(dict(wave))
+    if "gamma" in settings:
+        # Match the modular generator WaveTrain field and keep the omitted default.
+        try:
+            settings["gamma"] = in_range("wave.gamma", settings["gamma"], 1, 7, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise CaseSpecError(str(exc)) from exc
+    base["environment"]["wave"] = settings
+    base["environment"]["current"] = ({} if current_profile is None
+                                      else {"profile": copy.deepcopy(current_profile)})
+    base["basis"] = {
+        "status": "synthetic",
+        "statement": (f"{base['basis']['statement']}; with environmental load cases whose "
+                      "wave theory, current profile and metocean values are study inputs "
+                      "(see load_case.provenance)"),
+    }
+    base["load_case"] = {
+        "note": ("environmental load case; vessel motion at the host end is not "
+                 "established, and the analysis type is the study's"),
+    }
+    # Imported here: environmental_load_cases imports regional data at module level.
+    from digitalmodel.data_systems.environmental_load_cases import to_case_specs
+
+    return to_case_specs(load_cases, base)

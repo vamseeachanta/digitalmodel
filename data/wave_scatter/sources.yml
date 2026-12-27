@@ -2,8 +2,8 @@
 # Counts are computed, not transcribed: `python -m digitalmodel.data_systems.wave_scatter`
 # rebuilds data.json from the hourly file held in the repository,
 # src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz (processing in
-# that folder's SOURCES.md: missing-value codes removed, wave values from the :10
-# record of each hour). tests/data_systems/test_wave_scatter_7313.py rebuilds the
+# that folder's SOURCES.md: missing-value codes removed, wave values from the valid
+# record nearest the top of each hour within 30 minutes: :10, else the previous :40). tests/data_systems/test_wave_scatter_7313.py rebuilds the
 # row and checks it equals data.json.
 # Station position and depth: SOURCES.md of the same folder (40.50 N 69.25 W, 73 m).
 # Tp is NDBC DPD, dominant wave period: https://www.ndbc.noaa.gov/faq/measdes.shtml
@@ -20,6 +20,17 @@
 # eleven DoT WA files dated 2010-12-31 to 2020-12-31 (--start 2011-01-01T00:00:00Z
 # --end 2020-12-31T23:00:00Z; 32 zero-period samples skipped; sha256 listed in the
 # citation page field).
+# Row dotwa-exmouth-2006-2009, component_direction: swell and wind-sea Hs by peak
+# direction from data/wave_scatter/series/dotwa_exmouth_2006_2009_components_hourly.csv,
+# built by scripts/data/dotwa_waverider_components_hourly.py from the four Waverider
+# FV01 files of deployment EXM52 (same --start and --end as the row's extract). The
+# DoT WA WAVE-PARAMETERS files of all three DoT WA rows hold no direction variable.
+# Spectral wind-sea/swell split (#7313): data/wave_scatter/series/ndbc_44008w2023_swden_20230101.txt
+# holds the 1 Jan 2023 rows of https://www.ndbc.noaa.gov/data/historical/swden/44008w2023.txt.gz
+# (fetched 27 Dec 2026, sha256 74d80d82e57f62d68c4d9cdc3b67496987961ae621a297e1fb554c229622edeb),
+# read by digitalmodel.data_systems.spectral_partition. Method: NDBC WVHT = 4 sqrt(m0) applied
+# to each part, https://www.ndbc.noaa.gov/faq/wavecalc.shtml. The separation frequency is a
+# caller input; NDBC's rule for it is not established.
 # Not established (#7313): NDBC multi-year (long-term) scatter, wave direction
 # distributions, other buoys; NDBC was not reachable from the run that built this
 # slice.
@@ -31,9 +42,9 @@ citations:
     publisher: "NOAA National Data Buoy Center"
     url: "https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz"
     catalogue_number: "44008h2023"
-    revision: "Annual historical file, as fetched 17 Dec 2026"
-    date: "2026-12-17"
-    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s); hourly extract in src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz"
+    revision: "Annual historical file, as fetched 17 Dec 2026 (WVHT, DPD) and 27 Dec 2026 (MWD)"
+    date: "2026-12-27"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); hourly extracts in src/digitalmodel/wind_energy/data/ndbc_44008_2023_hourly.csv.gz and data/wave_scatter/series/ndbc_44008_2023_hourly_mwd.csv (scripts/data/ndbc_stdmet_wave_hourly.py --mwd)"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
@@ -59,6 +70,72 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-2008-2013:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 2008 to 2013"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h2008, 44008h2009, 44008h2010, 44008h2011, 44008h2012, 44008h2013 (44008h2013 ends 2013-03-26; no 44008h2014 file is published)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); hourly extracts in data/wave_scatter/series/ndbc_44008_2008_2013_hourly.csv and ndbc_44008_2008_2013_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 7fdb167c509084172f51f553a7519eda68d7211f87439d5b749bfd6d6d6fed5c 2008; 4dc6f931d50f0f9f862407f98e19f159780c5950ae205b0fff36cd1c7a9ae324 2009; 42074251e06ab84a343973155c06ef858259ad547bbac040f90312797062044f 2010; b67451adbf163dcff555d4752066b26cb4d122a7618ecddce9aece4907443d09 2011; 9e455183e7e7428e9795790cf2635385bfad979aa6f8ad736e616babd99f9a28 2012; 081b11722faef39a37ef36583c86a8bca1a64f83ab973b2a5773016cd27d82ea 2013"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-1999-2007:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 1999 to 2007"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h1999, 44008h2000, 44008h2001, 44008h2002, 44008h2003, 44008h2004, 44008h2005, 44008h2006, 44008h2007 (no minute column before 2005)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_1999_2007_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; MWD is 999 in every line of 1999 to 2006; file sha256: a5d3c70748ffcbd90b80b30c52806b57fae7c1fbf1e28fe259e493e85313b321 1999; 212ed90d385f68a10cb394f3891a4496485ba661c5d7d45d7a7e88f0a6b27c9b 2000; beb15291d344bddeb20dc7c816659fcd286b5a0ad864881ea55d7ce4f64e6b60 2001; 787bf721e131a3a3a0e369d9bbe1ed6096657203423f3442482b41ee8f580d9e 2002; 438c41ddd481653de41effe380901dc8cd12d520940dd10ac4f3f8bb26015cea 2003; fb891033113155a5fa84ef02a29a01883e912455e85f90ceb24e2090bc11ddac 2004; 977f09d59390f94b08d3b6b1652d31f25e787e78cf807ef6a138bd4412c5d856 2005; 439b7e3dbb0aff063f9f5ad10af2864e0d1b251494b40ac20a6a34aab351e729 2006; 22179199ff2ad19a7473928aa3bb39b1f28ee2370369ad737b48ea6a49a53039 2007"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-1982-1995:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 1982 to 1995"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h1982, 44008h1983, 44008h1984, 44008h1985, 44008h1986, 44008h1987, 44008h1988, 44008h1989, 44008h1990, 44008h1991, 44008h1992, 44008h1993, 44008h1994, 44008h1995 (YY header, two-digit years)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s, on a 0.1 s step in these files), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_1982_1995_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; MWD is 999 in every line; file sha256: a6cfa92b1792bfea7b95de3f19a6aabf48aca572f8a8ef5ebdfb7f62fa98b971 1982; f5dc7fed1283904d4d4a951075db0749894c1f9451254b6739c5cc61a998adb6 1983; 40751c91db18657206ed28a36565c6b3d81e510aed38450019df69ee08c6ef6e 1984; 4f038f1f1904a1b7efcdfb07caa1d4c3b87be69c4a48f09da63ff70c57951555 1985; 3c8dfc1dcbd098ff53ef565988ed39b721e313cab0259a983ec24390abf26317 1986; 97d85e866a78b6e16e7efd63beee48db859255613f90138b53462669e49b92e1 1987; 43254c6a31e5266aeb60a9768e6c6ebc1edf5f72fd827c0f0dc2aeca4b58861e 1988; aad99d41b12b4a51a6e98b2ad061edd4c0fecac1d26881f5d90f164c3ce48dee 1989; 604a1c3ac27b48ae4256cf1bcd3cc197e5779ef79acbfd9b3dd45cc8d90e74ea 1990; b98dd849c83ca666599d781f27382bbcfb30f4eed7f37df424e9d431497efec4 1991; 9336987f095d84f00657deeba921380fcfa8baa05f4553ecd3c971d4c3dc106b 1992; 0860b2ae2e78e571df1c1b9e705d46ca633a6530eae6b124f407428d5a2a87a1 1993; 42484910c689011ef6492510b6d591a001f482fae63f42c7e4fdaa1cbcdfcc15 1994; 549276cb640307be4313dda00c978e8d1f649570568a3472e5d2b9aaa7a63e26 1995"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44017-stdmet-2015-2022:
+    title: "Station 44017 (Montauk Point, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44017h2015, 44017h2016, 44017h2017, 44017h2018, 44017h2019, 44017h2020, 44017h2021, 44017h2022"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 40.693 N 72.049 W and water depth 48 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=44017 as read 26 Dec 2026 (the page also states the station was recovered on 2/10/23); hourly extracts in data/wave_scatter/series/ndbc_44017_2015_2022_hourly.csv and ndbc_44017_2015_2022_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 5dfd9200261c06ac6f38bfaa1e7093b2549a407a3a19f5ca4c271aa29fa564f0 2015; a6f6e77060173d79a6e08b7dc1e440ac973a5f65cac07a21c5724de5d371c573 2016; aa7cc5203a0c863fb32a0aaaa47e43bf7f2980335cdb6ab548900cf7b89862a8 2017; 8d1e946a0f232e52dafa736e0fe2bb0b2c8b719e2af5cb05756cee5fb322dfd8 2018; 7729bceec1170bfacd940afff8ad38ace5c26ddd5a11c287cdd92ef7342f65c2 2019; de01016e147443013b486ece6e47052a0f3d42616e1f5b639fdf267e2396ed23 2020; 1700f649065fac7513e7456ddebe1f20ebc52cee99ce3f6c83f0a34c9de1c341 2021; b1f796281096a0aa94406407633f6fedb637d721de4bc35b9a987793849d7bc1 2022"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44008-stdmet-1996-1998:
+    title: "Station 44008 (Nantucket) historical standard meteorological data, 1996 to 1998"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44008h1996, 44008h1997, 44008h1998 (YY header, two-digit years)"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m) and DPD (dominant wave period, s, two decimals in these files, each the reciprocal of a frequency on a 0.01 Hz step), at the positions named by each file's header line; hourly extract in data/wave_scatter/series/ndbc_44008_1996_1998_hourly.csv built by scripts/data/ndbc_stdmet_wave_hourly.py; 14 lines of 1996 with DPD 0.00 are gaps; MWD is 999 in every line; file sha256: 4897bfdabf02df1f186790df947d6c7c0cbee72cc23dde1e5cbd3e34602ed0ec 1996; 0d882b63724f9fbfb38d7fa341ee8781a046a9c0209e006406851aba3abf04cb 1997; 9a8f735ecb0b745e439c490a60ad5b57d942d7ac3c0f44d084df8aaab5d2706d 1998"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44025-stdmet-2015-2022:
+    title: "Station 44025 (Long Island, 30 NM south of Islip, NY, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44025h2015, 44025h2016, 44025h2017, 44025h2018, 44025h2019, 44025h2020, 44025h2021, 44025h2022"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 40.258 N 73.175 W and water depth 40.2 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=44025 as read 26 Dec 2026; hourly extracts in data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: dbd31e466080f3cde16ad43ca7ebe9ac184486b21c4e8a995f8beec879bd7a45 2015; d3d66396c6436b8b4f8f8259fb03edfa9b1fdb7e9c74b8faf690e181b0dd1450 2016; 464cf5c7310de2f8334b1a3241a7e5bcdd31083bc59b2d740547a66a05e17d30 2017; 10959c2957ec7ce4dff740da2a92aded0eba24485a4d060a62a1c4e41ba3fca4 2018; 0b005a3f071cacc6f55bb7cc6bb67fee6b697662ecbfc86c07e4b5d37fad009c 2019; 8eb224b7ab3aec237fd36db9397c900a93cd8d2b891dac6cac6c59a1417bb676 2020; e131aabde2f3fc2deb1829a7e682e8ba33e0b86e503ddcec1bece438541953d8 2021; 32c7e0652f3d175015e1383446886c7dd2524eea17d9a40f52c89b52e7b1f04b 2022"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   ndbc-42002-stdmet-2019-2023:
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
     publisher: "NOAA National Data Buoy Center"
@@ -67,6 +144,28 @@ citations:
     revision: "Annual historical files, as fetched 25 Dec 2026"
     date: "2026-12-25"
     page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 25.950 N 93.780 W and water depth 3208 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=42002 as read 25 Dec 2026; hourly extracts in data/wave_scatter/series/ndbc_42002_2019_2023_hourly.csv and ndbc_42002_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: 666acf37401b532c55c35d3b5d732d38ab835ce4412f9916f23d042d35f174e0 2019; a359fbaa45f784c87205a15e0b6b8da5adfc207ba1dfe804951710c3405e5b17 2020; 6a4db9068828b3cb72a87aefc95558347c611196274e0992451f2f7e1a387fbd 2021; 45ef7f0395a362c09ed215466ba4e933f98bd03d00a028ffbe512887e3e31ff0 2022; 1b9906c76b1da6cb6abccf521db4e6e59d035cf341f86f2b3351507c9db54f0b 2023"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-42001-stdmet-2019-2023:
+    title: "Station 42001 (Mid Gulf, 180 nm south of Southwest Pass, LA; 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "42001h2019, 42001h2020, 42001h2021, 42001h2022, 42001h2023"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 25.922 N 89.638 W and water depth 3195 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=42001 as read 26 Dec 2026; file spans 2019-06-01 00:00 to 2019-12-31 23:50, 2020-01-01 00:00 to 2020-09-20 20:20, 2021-04-21 19:10 to 2021-07-25 13:50, 2022-08-17 02:50 to 2022-12-31 23:50 and 2023-01-01 00:00 to 2023-12-31 23:50 UTC; hourly extracts in data/wave_scatter/series/ndbc_42001_2019_2023_hourly.csv and ndbc_42001_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: c6ec3aa131c3e64cd0bdf2a9b02b2172f9c0e399fcb0ac085f3408638ef92fda 2019; 10f5529a72ac7994093c73b3be3c70e8a0ad87bcdf4d16bbda39091a682a157d 2020; 2c8181a378a939b4bf7505e7c8581693109d6a99b0c98070eef855950d6a4a38 2021; 79a231e757b91e851099a0c398c5bdd318959b9636218d069f3360ca9bfa109a 2022; c8f861736072838df8b49df88678525b6c75230449db311fa4a9193909e8fcf5 2023"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-42040-stdmet-2019-2023:
+    title: "Station 42040 (Luke Offshore Test Platform, 63 nm south of Dauphin Island, AL; 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "42040h2019, 42040h2020, 42040h2021, 42040h2022, 42040h2023"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 29.207 N 88.237 W and water depth 192 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=42040 as read 26 Dec 2026; file spans 2019-01-01 00:00 to 2019-12-31 23:50, 2020-01-01 00:00 to 2020-09-15 01:50, 2021-04-16 15:50 to 2021-12-31 23:50, 2022-01-01 00:00 to 2022-12-31 23:50 and 2023-01-01 00:00 to 2023-12-31 23:50 UTC; hourly extracts in data/wave_scatter/series/ndbc_42040_2019_2023_hourly.csv and ndbc_42040_2019_2023_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: e0f9df88534ecc515a163ba449c625e8dcc48eec7564b28da7c9985b081d0e86 2019; 77bc93ef33e99ea56423100d5ce3b52927a5e1efd45d85a513ede6f227b50efa 2020; 626982f4bb778c9c7e027b0d5e4b9a3144554ea7bb97d36404ba75fd999d8015 2021; caa17145a3df16c62a366dabfa87c98568a729b12401fa36094fb7aa008ed11d 2022; 9ba61cbe8a87172836292a07e6edd92556f883abcf2145f6cc177081e8074530 2023"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
@@ -89,6 +188,28 @@ citations:
     revision: "Delayed-mode (DM) files as fetched 25 Dec 2026"
     date: "2026-12-25"
     page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good; every sample of the four files carries flag 1); global attributes site_name Exmouth, instrument Datawell Directional Waverider MK III, geospatial_lat_min -21.699431, geospatial_lon_min 114.098621, water_depth 54.0; hourly extract in data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv; file sha256 (with the file start date): 96aabb07fc225f655fbade4e5850abc3bb8d2f843936a4e0b9469e6351cc5dfa 20061003; 2af6aecdf55ce88bf7b681029ac6e4a6f0e1e5d37d2dbcab69255845cc95c2be 20061231; 4fdded7ce25beb58af243485c6db6fa2fb9296daa13af099ec1056090315c819 20080103; 87f71b29dc6b1b716ac19b7a8a608ee07ba308409f9e2dac99898578399013aa 20081231"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-exmouth-waverider-fv01-2006-2009:
+    title: "Waverider buoys measurements at Exmouth (deployment EXM52), delayed-mode FV01 files 2006-10-03 to 2009-08-17"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/Waverider_Buoys/DELAYED/Exmouth/EXM52/"
+    catalogue_number: "DOT-WA_W_20061003T160700Z_EXM52_WAVERIDER_FV01_END-20061231T141900Z.nc to DOT-WA_W_20081231T160900Z_EXM52_WAVERIDER_FV01_END-20090817T033900Z.nc"
+    revision: "FV01 files as fetched 27 Dec 2026"
+    date: "2026-12-27"
+    page: "variables SWSSH and WWSSH (swell and wind-wave significant height, m), SWPD and WWPD (swell and wind-wave from direction at variance spectral density maximum, degree, reference_datum magnetic north, positive clockwise); the files carry no quality-flag variable; hourly extract in data/wave_scatter/series/dotwa_exmouth_2006_2009_components_hourly.csv built by scripts/data/dotwa_waverider_components_hourly.py; file sha256 (with the file start time): e43538120e0097dd18b9b496645f01a114f95a9d725ec235dc6513ed90d2d167 20061003T160700Z; 2cf315798f3853c8a534db5a00af58bdf4c3a03aafa85b5e12cc9b23ebc170e1 20061231T161900Z; 080f4bb9eedde054f4abfe9f267261bdbbfcbc0869f70a3e2e1b55fb120e35bf 20080103T213900Z; 2a028545e50e11d50d23eca13da5e98de627906ece9701809e3ac99ae2d4d1dc 20081231T160900Z"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-rottnest-island-02-waverider-fv01-2005-2010:
+    title: "Waverider buoys measurements at Rottnest Island 02 (deployment RDW47), delayed-mode FV01 files 2004-12-31 to 2010-12-31"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/Waverider_Buoys/DELAYED/Rottnest_Island_02/RDW47/"
+    catalogue_number: "DOT-WA_W_20041231T164500Z_RDW47_WAVERIDER_FV01_END-20051231T153700Z.nc to DOT-WA_W_20091231T161000Z_RDW47_WAVERIDER_FV01_END-20101231T153800Z.nc"
+    revision: "FV01 files as fetched 27 Dec 2026"
+    date: "2026-12-27"
+    page: "variables SWSSH and WWSSH (swell and wind-wave significant height, m), SWPD and WWPD (swell and wind-wave from direction at variance spectral density maximum, degree, reference_datum magnetic north, positive clockwise); the files carry no quality-flag variable; hourly extract in data/wave_scatter/series/dotwa_rottnest_island_02_2005_2010_components_hourly.csv built by scripts/data/dotwa_waverider_components_hourly.py with --start 2005-01-01T00:00:00Z --end 2010-12-31T15:00:00Z; file sha256 (with the file start time): 5d71e2197acd5467d927e954f463d048daa335f1f16052b91beb48719e3bb57e 20041231T164500Z; c2729ef2dc2517aaa4d176700a4d917a5d4afb4cf5bb0dc18f3c62ff53405d4e 20051231T160700Z; d6e7848aca5eb618f08c74a8530894c7787aa89af3eab4b84d78b779f6c87456 20061231T160400Z; 3d9f080425e64454b78b89d8bdf5ad3b8afc99e2c807d9d7a7720735f92219f7 20071231T161000Z; e833efdf60ff7abbacfe196a2431ca31216223bcbe9f78fedfffbb3bdbc5e316 20081231T160700Z; 81129895c1446af2ffbdcec5aabeae3093291181b115aaa64b7a23e94c264522 20091231T161000Z"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
