@@ -511,6 +511,40 @@
       }
      }
     }
+   },
+   "$comment": "A row that names a slam buoy carries its slam area and its entry and exit slam coefficients as numbers; a row that names none carries null for all three.",
+   "if": {
+    "properties": {
+     "slam_buoy_name": {
+      "type": "null"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "slam_area_m2": {
+      "type": "null"
+     },
+     "slam_coefficient_entry": {
+      "type": "null"
+     },
+     "slam_coefficient_exit": {
+      "type": "null"
+     }
+    }
+   },
+   "else": {
+    "properties": {
+     "slam_area_m2": {
+      "type": "number"
+     },
+     "slam_coefficient_entry": {
+      "type": "number"
+     },
+     "slam_coefficient_exit": {
+      "type": "number"
+     }
+    }
    }
   },
   "citation": {

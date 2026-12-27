@@ -252,3 +252,70 @@ def test_bad_row_water_depth_is_refused(rows, bad):
     row = {**rows["orcina-f01-lowered-cone"], "water_depth_m": bad}
     with pytest.raises((TypeError, ValueError)):
         expand_cases([row], sea_states=[{"name": "source"}], lowering_depths_m=[20.0])
+
+
+# --- round 2, point 1: YAML 1.1 base-60 (time-form) scalars are not numbers -------------
+
+SLAM_KEYS = ["LumpedBuoySlamArea", "LumpedBuoySlamForceDataEntry", "LumpedBuoySlamForceDataExit"]
+
+
+@pytest.mark.parametrize("key", SLAM_KEYS)
+@pytest.mark.parametrize("value", ["1:30", "12:30:00", "-1:30", "1:30.5"])
+def test_time_form_slam_value_is_refused(tmp_path, key, value):
+    # yaml.safe_load reads 1:30 as 90 and 12:30:00 as 45000; neither is a coefficient.
+    source = _cone_copy(tmp_path, key, value)
+    with pytest.raises((TypeError, ValueError)):
+        extract_row(source, "Lumped Cone", "Slam Buoy")
+
+
+def test_time_form_scalar_stays_text_in_source_reads(tmp_path):
+    source = _cone_copy(tmp_path, "LumpedBuoySlamForceDataEntry", "1:30")
+    slam = next(b for b in lsc._include(source, "08_buoys.yml")["6DBuoys"] if b["Name"] == "Slam Buoy")
+    assert slam["LumpedBuoySlamForceDataEntry"] == "1:30"
+    assert slam["LumpedBuoySlamForceDataExit"] == 2.5 and slam["LumpedBuoySlamArea"] == 78.54
+
+
+def test_quoted_and_plain_numbers_still_read_the_same():
+    plain = yaml.safe_load((CONE_DIR / "includes" / "08_buoys.yml").read_text(encoding="utf-8"))
+    assert lsc._include(CONE_DIR, "08_buoys.yml") == plain
+
+
+# --- round 2, point 2: slam buoy name and slam fields agree ------------------------------
+
+def _catalogue_with(tmp_path, edit):
+    shutil.copytree(DATABASE_DIR, tmp_path / "db")
+    path = tmp_path / "db" / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    edit({r["id"]: r for r in data["records"]})
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return tmp_path / "db"
+
+
+@pytest.mark.parametrize("field", ["slam_area_m2", "slam_coefficient_entry", "slam_coefficient_exit"])
+def test_slam_value_without_a_slam_buoy_is_refused(tmp_path, field):
+    db = _catalogue_with(tmp_path, lambda r: r["orcina-f01-trapped-water-pile"].update({field: 5.0}))
+    with pytest.raises(CatalogueValidationError, match=field):
+        load_lift_structures(db)
+
+
+@pytest.mark.parametrize("field", ["slam_area_m2", "slam_coefficient_entry", "slam_coefficient_exit"])
+def test_null_slam_column_with_a_named_slam_buoy_is_refused(tmp_path, field):
+    def null_column(rows):
+        for row in rows.values():
+            row[field] = None
+    with pytest.raises(CatalogueValidationError, match=field):
+        load_lift_structures(_catalogue_with(tmp_path, null_column))
+
+
+def test_slam_numbers_without_the_slam_buoy_name_are_refused(tmp_path):
+    db = _catalogue_with(tmp_path, lambda r: r["orcina-f01-lowered-cone"].update({"slam_buoy_name": None}))
+    with pytest.raises(CatalogueValidationError):
+        load_lift_structures(db)
+
+
+def test_pile_case_says_why_the_coefficients_are_absent(rows):
+    pile = expand_cases([rows["orcina-f01-trapped-water-pile"]], sea_states=[{"name": "source"}],
+                        lowering_depths_m=[20.0])[0]["hydrodynamics"]
+    for end in ("entry", "exit"):
+        assert pile[f"slam_coefficient_{end}"] == (
+            "not established: the source attaches no separate slam buoy to the structure")

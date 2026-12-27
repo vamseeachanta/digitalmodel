@@ -116,8 +116,37 @@ DATABASE_DIR = ROOT / "data" / DATABASE
 STANDARD_GRAVITY = 9.80665
 
 
+class _SourceLoader(yaml.SafeLoader):
+    """Safe loader that keeps YAML 1.1 base-60 (time-form) scalars as text.
+
+    PyYAML reads an unquoted ``1:30`` as the integer 90 and ``12:30:00`` as
+    45000 (YAML 1.1 sexagesimal int and float). An OrcaFlex number is never
+    written so, and after parsing the time form can not be told from a
+    number, so it is kept as its text here and ``digitalmodel.common.validate``
+    (or ``float``) refuses it.
+    """
+
+
+def _int_or_time_text(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> Any:
+    if ":" in node.value:
+        return str(node.value)
+    return yaml.SafeLoader.construct_yaml_int(loader, node)
+
+
+def _float_or_time_text(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> Any:
+    if ":" in node.value:
+        return str(node.value)
+    return yaml.SafeLoader.construct_yaml_float(loader, node)
+
+
+_SourceLoader.add_constructor("tag:yaml.org,2002:int", _int_or_time_text)
+_SourceLoader.add_constructor("tag:yaml.org,2002:float", _float_or_time_text)
+
+
 def _include(source_dir: Path, name: str) -> Any:
-    return yaml.safe_load((source_dir / "includes" / name).read_text(encoding="utf-8"))
+    """Read one example include file; base-60 time-form scalars stay text."""
+    return yaml.load((source_dir / "includes" / name).read_text(encoding="utf-8"),
+                     Loader=_SourceLoader)
 
 
 def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
@@ -230,8 +259,9 @@ def extract_row(source_dir: str | Path, buoy_name: str,
     inputs, each checked with ``digitalmodel.common.validate.non_negative``:
     a finite real number at least zero (exponent text such as ``'1e-6'`` is
     read as a number). Booleans, NaN, None, complex, time values and other
-    text (a variable-data table name) are refused with ``TypeError`` or
-    ``ValueError``. An unknown buoy name raises ``ValueError``. A spar buoy
+    text (a variable-data table name, or an unquoted base-60 time such as
+    ``1:30``, which YAML 1.1 would read as 90) are refused with ``TypeError``
+    or ``ValueError``. An unknown buoy name raises ``ValueError``. A spar buoy
     adds its ``cylinders`` and the lumped equivalents of the module docstring.
     The lumped buoys connected to the structure, other than the slam buoy,
     are returned in ``child_buoys`` (F07: trapped water, top-cap axial added
@@ -2226,7 +2256,8 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                       else "not established: not given in the source",
                                       **{f"slam_coefficient_{end}": row[f"slam_coefficient_{end}"]
                                          if row.get(f"slam_coefficient_{end}") is not None
-                                         else "not established: not given in the source"
+                                         else "not established: the source attaches no "
+                                              "separate slam buoy to the structure"
                                          for end in ("entry", "exit")},
                                       "cylinders": [dict(c) for c in row.get("cylinders", [])],
                                       "child_buoys": json.loads(json.dumps(row.get("child_buoys", []))),
