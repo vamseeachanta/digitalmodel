@@ -15,7 +15,9 @@ from dataclasses import dataclass, asdict
 import logging
 from datetime import datetime
 
-from digitalmodel.structural.fatigue_apps._reference_inputs import condition_rows, elapsed_seconds
+from digitalmodel.structural.fatigue_apps._reference_inputs import (
+    TimestampError, condition_rows, elapsed_seconds, read_unique_csv, time_column,
+)
 
 # Set up logging
 logging.basicConfig(
@@ -227,7 +229,7 @@ class ProductionDataHandler:
         
         try:
             # Read CSV with proper encoding
-            df = pd.read_csv(file_path, encoding='latin-1')
+            df = read_unique_csv(file_path, encoding='latin-1')
             
             # Find the correct column for effective tension at FST vessel end
             vessel_end_columns = [col for col in df.columns if 'Vessel End' in col and 'Effective' in col]
@@ -243,7 +245,8 @@ class ProductionDataHandler:
                 return np.array([]), np.array([])
             
             # Get time and tension data
-            time_data = df.iloc[:, 0].values  # First column is usually time
+            # The named time column, never the first column (a CSV index is not time).
+            time_data = df[time_column(df, file_path)].values
             tension_data = df[tension_col].values
             
             # Use sample if requested
@@ -253,6 +256,8 @@ class ProductionDataHandler:
             
             return time_data, tension_data
             
+        except TimestampError:
+            raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])

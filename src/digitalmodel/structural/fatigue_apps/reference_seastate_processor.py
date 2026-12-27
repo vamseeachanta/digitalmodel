@@ -22,7 +22,9 @@ from dataclasses import dataclass, asdict
 import logging
 from datetime import datetime
 
-from digitalmodel.structural.fatigue_apps._reference_inputs import condition_rows, elapsed_seconds
+from digitalmodel.structural.fatigue_apps._reference_inputs import (
+    TimestampError, condition_rows, elapsed_seconds, read_unique_csv, time_column,
+)
 import json
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -314,7 +316,7 @@ class ReferenceSeaStateProcessor:
             return np.array([]), np.array([])
         
         try:
-            df = pd.read_csv(file_path, encoding='latin-1')
+            df = read_unique_csv(file_path, encoding='latin-1')
             
             # Find vessel end tension column
             vessel_columns = [col for col in df.columns 
@@ -325,7 +327,8 @@ class ReferenceSeaStateProcessor:
             
             if vessel_columns:
                 tension_col = vessel_columns[0]
-                time_data = df.iloc[:, 0].values
+                # The named time column, never the first column (a CSV index is not time).
+                time_data = df[time_column(df, file_path)].values
                 tension_data = df[tension_col].values
                 
                 # Apply timestep limit if specified
@@ -338,6 +341,8 @@ class ReferenceSeaStateProcessor:
                 logger.error(f"No vessel end tension column found in {file_path}")
                 return np.array([]), np.array([])
                 
+        except TimestampError:
+            raise
         except Exception as e:
             logger.error(f"Error loading {file_path}: {e}")
             return np.array([]), np.array([])

@@ -121,3 +121,73 @@ def test_bad_timestamps(tmp_path):
         _csv(tmp_path / CONFIG / name / "Strut2.csv", [0, 1, 1], [0, 400, 0])
     with pytest.raises(ValueError, match="timestamp"):
         _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)
+
+
+def _indexed_csv(path, time, tension, time_name="time"):
+    """A CSV saved with its row index first and the time column second."""
+    path.parent.mkdir(exist_ok=True, parents=True)
+    pd.DataFrame({time_name: time, "Effective Vessel End": tension}).to_csv(path, index=True)
+
+
+def _peak_history(tmp_path, writer=_indexed_csv, **kw):
+    time = np.linspace(0, 20, 401)
+    loads = np.zeros_like(time)
+    loads[200] = 400
+    writer(tmp_path / CONFIG / "wind_090deg/Strut2.csv", time, loads, **kw)
+    writer(tmp_path / CONFIG / "wave_090deg_Tp270cs/Strut2.csv", time, 0 * time, **kw)
+
+
+@pytest.mark.parametrize("time_name", ["time", "Time (s)", "time [s]", "time_s"])
+def test_leading_index_is_not_time(tmp_path, time_name):
+    """Review round 2 point 2: the index 0-400 must not be read as 400 seconds."""
+    _peak_history(tmp_path, time_name=time_name)
+    result = _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)
+    # 31,557,600 s/yr / (20 s * 10**6 cycles to failure) = 1.57788, not 0.078894.
+    assert result.annual_damage == pytest.approx(1.57788)
+
+
+def test_strut_leading_index_is_not_time(tmp_path):
+    time = np.linspace(0, 20, 401)
+    for name in ("wind01", "wave01"):
+        _indexed_csv(tmp_path / f"unit_mwl_{name}_Strut1.csv", time, np.ones_like(time))
+    scaler = strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+    sea = strut.SeaState("SS002", 10, 0, 0.5, 2.7, 0, 100)
+    _, meta = scaler.process_sea_state("unit", sea, 1)
+    assert meta["duration_s"] == pytest.approx(20.0)
+
+
+@pytest.mark.parametrize("columns", [
+    {"Unnamed": [0, 1, 2]},                       # no time column at all
+    {"time": [0, 1, 2], "Time (s)": [0, 1, 2]},   # two time columns
+    {"Time (h)": [0, 1, 2]},                      # not in seconds
+])
+def test_missing_or_ambiguous_time_column(tmp_path, columns):
+    for name in ("wind_090deg", "wave_090deg_Tp270cs"):
+        path = tmp_path / CONFIG / name / "Strut2.csv"
+        path.parent.mkdir(parents=True)
+        pd.DataFrame({**columns, "Effective Vessel End": [0, 400, 0]}).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="timestamp"):
+        _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)
+
+
+def test_repeated_time_header(tmp_path):
+    for name in ("wind_090deg", "wave_090deg_Tp270cs"):
+        path = tmp_path / CONFIG / name / "Strut2.csv"
+        path.parent.mkdir(parents=True)
+        path.write_text("time,time,Effective Vessel End\n0,5,0\n1,6,400\n2,7,0\n")
+    assert _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2) is None
+
+
+@pytest.mark.parametrize("processor", ["reference", "strut"])
+def test_repeated_condition_header(tmp_path, monkeypatch, processor):
+    """Review round 2 point 5: occurrence_pct twice (0 and 100) must be refused."""
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    path.write_text("condition_id,wind_speed,wind_direction,hs,tp,wave_direction,"
+                    "occurrence_pct,occurrence_pct\n7,10,90,0.5,2.7,90,0,100\n")
+    with pytest.raises(ValueError, match="Repeated"):
+        if processor == "reference":
+            ref.ReferenceSeaStateProcessor(tmp_path).load_fatigue_conditions(path)
+        else:
+            strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
