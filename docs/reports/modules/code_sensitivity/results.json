@@ -1,4 +1,309 @@
 {
+  "berthing": {
+    "chosen_code": "PIANC WG33 (2002)",
+    "codes": [
+      {
+        "basis": "PIANC WG33 (2002), digitalmodel.hydrodynamics.fender_design.energy_by_method('pianc2002')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "PIANC WG33 (2002)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 534.7036191557812,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": null,
+        "normal_knm": 305.54492523187497,
+        "other": 1.0,
+        "ratio_to_chosen": 1.0,
+        "reason": null,
+        "value": 534.7036191557812,
+        "velocity_m_s": 0.11900000000000001,
+        "verdict": true
+      },
+      {
+        "basis": "PIANC WG211 (2024), digitalmodel.hydrodynamics.fender_design.energy_by_method('wg211')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "PIANC WG211 (2024)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 882.9508050631873,
+        "divisor": 1.1,
+        "factor": 1.8187492891791488,
+        "main_cause": "berthing velocity",
+        "normal_knm": 485.47142276090574,
+        "other": 1.0,
+        "ratio_to_chosen": 1.8164191353388655,
+        "reason": null,
+        "value": 971.2458855695061,
+        "velocity_m_s": 0.15,
+        "verdict": false
+      },
+      {
+        "basis": "BS 6349-4:2014, digitalmodel.hydrodynamics.fender_design.energy_by_method('bs6349')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.6832298136645962,
+        "code": "BS 6349-4:2014",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 466.0838361514526,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": "berthing velocity",
+        "normal_knm": 266.3336206579729,
+        "other": 1.0,
+        "ratio_to_chosen": 0.8716676294193235,
+        "reason": null,
+        "value": 466.0838361514526,
+        "velocity_m_s": 0.11000000000000001,
+        "verdict": true
+      },
+      {
+        "basis": "EAU 2012, digitalmodel.hydrodynamics.fender_design.energy_by_method('eau')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "EAU 2012",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 1022.4259508702896,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": "berthing velocity",
+        "normal_knm": 584.2434004973084,
+        "other": 1.0,
+        "ratio_to_chosen": 1.912135834211391,
+        "reason": null,
+        "value": 1022.4259508702896,
+        "velocity_m_s": 0.16455319975092406,
+        "verdict": false
+      },
+      {
+        "basis": "ROM 2.0-11 (2012), digitalmodel.hydrodynamics.fender_design.energy_by_method('rom')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "ROM 2.0-11 (2012)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 691.7967774342906,
+        "divisor": 1.0,
+        "factor": 1.5,
+        "main_cause": "berthing velocity",
+        "normal_knm": 461.1978516228604,
+        "other": 0.95,
+        "ratio_to_chosen": 1.2937948288559118,
+        "reason": null,
+        "value": 691.7967774342906,
+        "velocity_m_s": 0.15,
+        "verdict": true
+      },
+      {
+        "basis": "UFC 4-152-01 (2017 C1), digitalmodel.hydrodynamics.fender_design.energy_by_method('ufc')",
+        "cc": 1.0,
+        "ce": 0.4954195708339722,
+        "cm": 2.805099537043117,
+        "code": "UFC 4-152-01 (2017 C1)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 569.0170521526575,
+        "divisor": 1.0,
+        "factor": 1.5,
+        "main_cause": "added mass factor",
+        "normal_knm": 379.344701435105,
+        "other": 0.95,
+        "ratio_to_chosen": 1.064172808575809,
+        "reason": null,
+        "value": 569.0170521526575,
+        "velocity_m_s": 0.10720733161052938,
+        "verdict": true
+      },
+      {
+        "basis": "Ueda Cm (Japan), PIANC 2002 v and factor, digitalmodel.hydrodynamics.fender_design.energy_by_method('ueda')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.7403084548368006,
+        "code": "Ueda Cm (Japan), PIANC 2002 v and factor",
+        "comparable": false,
+        "cs": 1.0,
+        "design_knm": 563.9692298476623,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": null,
+        "normal_knm": 322.2681313415213,
+        "other": 1.0,
+        "ratio_to_chosen": null,
+        "reason": "PIANC 2002 with the Ueda added-mass formula: a variant of one method, not a separate code",
+        "value": 563.9692298476623,
+        "velocity_m_s": 0.11900000000000001,
+        "verdict": true
+      },
+      {
+        "basis": "IS 4651-3:1974 (withdrawn), digitalmodel.hydrodynamics.fender_design.energy_by_method('is4651')",
+        "cc": 1.0,
+        "ce": 0.5,
+        "cm": 1.6832298136645962,
+        "code": "IS 4651-3:1974 (withdrawn)",
+        "comparable": false,
+        "cs": 0.9,
+        "design_knm": 757.4534161490685,
+        "divisor": 1.0,
+        "factor": 1.0,
+        "main_cause": null,
+        "normal_knm": 757.4534161490685,
+        "other": 1.0,
+        "ratio_to_chosen": null,
+        "reason": "withdrawn standard (IS 4651-3:1974); shown for comparison only",
+        "value": 757.4534161490685,
+        "velocity_m_s": 0.2,
+        "verdict": false
+      }
+    ],
+    "codes_with_another_verdict": [
+      "PIANC WG211 (2024)",
+      "EAU 2012"
+    ],
+    "highest": {
+      "code": "EAU 2012",
+      "value": 1022.4259508702896
+    },
+    "inputs": {
+      "beam_m": 32.2,
+      "contact_x_from_bow_m": 47.5,
+      "displacement_t": 50000.0,
+      "draft_m": 11.0,
+      "dwt_t": 40000.0,
+      "fender_rated_energy_knm": 700.0,
+      "lbp_m": 190.0,
+      "water_depth_m": 14.3
+    },
+    "lowest": {
+      "code": "BS 6349-4:2014",
+      "value": 466.0838361514526
+    },
+    "most_onerous_code": "EAU 2012",
+    "not_comparable": [
+      {
+        "code": "Ueda Cm (Japan), PIANC 2002 v and factor",
+        "reason": "PIANC 2002 with the Ueda added-mass formula: a variant of one method, not a separate code"
+      },
+      {
+        "code": "IS 4651-3:1974 (withdrawn)",
+        "reason": "withdrawn standard (IS 4651-3:1974); shown for comparison only"
+      },
+      {
+        "code": "PIANC WG211 (2024) fender side",
+        "reason": "velocity, temperature, angle and tolerance factors on the catalogue fender are not applied: the rated energy to compare is the converted design performance"
+      }
+    ],
+    "refusals": {
+      "contact_x_from_bow_m": "first contact 200 m from the bow is not on the ship (0 to LBP 190 m)",
+      "factor_position": "factor_position must be 'smallest' or 'largest'",
+      "water_depth_m": "no keel clearance: depth 11.0 m does not exceed draft 11.0 m"
+    },
+    "small_ship": {
+      "inputs": {
+        "beam_m": 13.0,
+        "contact_x_from_bow_m": 20.0,
+        "displacement_t": 3000.0,
+        "draft_m": 4.5,
+        "dwt_t": 2400.0,
+        "lbp_m": 80.0,
+        "water_depth_m": 6.0
+      },
+      "required_knm": {
+        "BS 6349-4:2014": 156.0433910620798,
+        "PIANC WG211 (2024)": 53.2629047663023,
+        "PIANC WG33 (2002)": 166.47192961664095,
+        "ROM 2.0-11 (2012)": 297.10587952184744,
+        "UFC 4-152-01 (2017 C1)": 156.96310027553014
+      },
+      "unavailable": [
+        {
+          "code": "EAU 2012",
+          "reason": "EAU 2012: EAU velocity digitized only from 5,000 DWT"
+        }
+      ]
+    },
+    "spread_ratio": 2.193652453843208,
+    "sweep": [
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 1115.3737645857707,
+          "PIANC WG211 (2024)": 1059.540966075825,
+          "PIANC WG33 (2002)": 583.3130390790341,
+          "ROM 2.0-11 (2012)": 754.6873935646807,
+          "UFC 4-152-01 (2017 C1)": 728.988514820852
+        },
+        "spread_ratio": 2.3930754041925906,
+        "verdict_changes": true,
+        "water_depth_m": 12.1
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 1068.8998577280304,
+          "PIANC WG211 (2024)": 1015.3934258226656,
+          "PIANC WG33 (2002)": 559.0083291174077,
+          "ROM 2.0-11 (2012)": 723.2420854994857,
+          "UFC 4-152-01 (2017 C1)": 634.1240734257927
+        },
+        "spread_ratio": 2.2933639290178998,
+        "verdict_changes": true,
+        "water_depth_m": 13.2
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 1022.4259508702896,
+          "PIANC WG211 (2024)": 971.2458855695061,
+          "PIANC WG33 (2002)": 534.7036191557812,
+          "ROM 2.0-11 (2012)": 691.7967774342906,
+          "UFC 4-152-01 (2017 C1)": 569.0170521526575
+        },
+        "spread_ratio": 2.193652453843208,
+        "verdict_changes": true,
+        "water_depth_m": 14.3
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 929.4781371548089,
+          "PIANC WG211 (2024)": 882.9508050631875,
+          "PIANC WG33 (2002)": 486.0941992325284,
+          "ROM 2.0-11 (2012)": 628.9061613039006,
+          "UFC 4-152-01 (2017 C1)": 489.6817755043437
+        },
+        "spread_ratio": 1.9942295034938256,
+        "verdict_changes": true,
+        "water_depth_m": 16.5
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 929.4781371548089,
+          "PIANC WG211 (2024)": 882.9508050631875,
+          "PIANC WG33 (2002)": 486.0941992325284,
+          "ROM 2.0-11 (2012)": 628.9061613039006,
+          "UFC 4-152-01 (2017 C1)": 412.2358461657816
+        },
+        "spread_ratio": 2.2547241968400225,
+        "verdict_changes": true,
+        "water_depth_m": 22.0
+      }
+    ],
+    "verdict_changes": true
+  },
   "codes": [
     {
       "basis": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020",
