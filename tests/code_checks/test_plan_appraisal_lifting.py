@@ -153,3 +153,29 @@ def test_duplicate_lift_names_cannot_replace_governing_load():
     p["load_cases"].append(dict(CASE, name="A", static_load_kN=100))
     with pytest.raises(ValueError, match="duplicate"):
         run_appraisal(p)
+
+
+@pytest.mark.parametrize("generated", [False, True])
+def test_duplicate_resolved_lift_names_rejected(generated):
+    pk = packet(static_load_kN=600)
+    if generated:
+        del pk["load_cases"][0]["name"]
+    pk["load_cases"].append(dict(CASE, name="case_1" if generated else "lift", location="onshore"))
+    with pytest.raises(ValueError, match="duplicate"):
+        run_appraisal(pk)
+
+
+def test_lift_report_distinguishes_stress_and_load_ratios():
+    report = appraisal_markdown(run_appraisal(packet()))
+    assert "Pin bearing uses (demand / capacity)²" in report
+    assert "tear-out uses demand / capacity" in report
+    assert "factor x demand / capacity" not in report
+
+
+def test_cheeks_without_ligament_cannot_turn_bearing_failure_into_pass():
+    padeye = {"outer_radius": 160, "use": "pin_rotates"}
+    bare = run_appraisal(packet(padeye, static_load_kN=600))
+    assert rows(bare)["pin_bearing"]["utilization"] == pytest.approx(1.069747)
+    padeye.update(cheek_thickness=10, cheek_radius=47)
+    with pytest.raises(ValueError, match="cheek"):
+        run_appraisal(packet(padeye, static_load_kN=600))

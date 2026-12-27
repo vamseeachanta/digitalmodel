@@ -425,6 +425,10 @@ def appraisal_markdown(result: dict[str, Any], *, title: str | None = None) -> s
         )  # fmt: skip
     lines += [
         "",
+        "Table 1: Recomputed checks against submitted ratios. "
+        "Pin bearing uses (demand / capacity)² and tear-out uses demand / capacity. "
+        "Demand and capacity are stresses in MPa."
+        if result["code"] == "DNVGL-ST-N001" else
         "Table 1: Recomputed checks against submitted ratios. Utilisation is "
         "factor x demand / capacity; demand and capacity in the packet's units."
         + (
