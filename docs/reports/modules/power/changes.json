@@ -63,5 +63,10 @@
     "change": "Adds protection/relay_coordination: public API inventory and a very-inverse grading case by hand on the module's equation, 0.689081 s downstream (M = 10, TDS 1) and 2.616167 s upstream (M = 5, TDS 2) at 2000 A, a margin of 1.927086 s. coordination_check accepted a negative or NaN min_margin_s, so with -2 s a pair whose upstream relay trips 1.5 s before the downstream relay passed (F17). DifferentialRelay accepted a NaN or infinite minimum operate current and a negative or NaN restraint current, and OvercurrentRelay a zero, negative or NaN instantaneous pickup (F18). Each is now refused with ValueError. Valid inputs give the same results.",
     "date": "2026-12-27",
     "revision": "M"
+  },
+  {
+    "change": "fault_current_point_to_point no longer passes a rating that lies between the equal-angle estimate and the infinite-bus bound, because the unknown utility angle could raise the current above the estimate (FIX 028). The assumed 30,000 A rating lies between 26,834.880 A and 31,377.732 A, so rating_satisfied is now null (unresolved) with a warning. The margin of 3,165.120 A and every current are unchanged.",
+    "date": "2026-12-27",
+    "revision": "N"
   }
 ]
