@@ -1,20 +1,23 @@
 {
   "artifacts": {
-    "README.md": "5ca0e22bc8b592890038ae5dda36c199f30c061255d0351cd4519852cf5f27bf",
+    "README.md": "4d4700e4921b00e546db6ab216d007d6ab00e08fd29a833ccd3d05020ab6804d",
     "changes.json": "a78ea586e3d17c5ff04c329b63fc1c1e231e1ed47e70c421da8114ca9f471316",
-    "index.html": "d8a2f7f3b44cce5bb8729a7de2f50814acd9cad16975180dc2601c2e75a4992f",
+    "index.html": "d02c8a9df4cb73c883ef52a7b1bbf28b5ffdeecceff7278f259e5c0f2e412aa1",
     "results.json": "b3f120942eb310551619606ebb78b526ef2349e7e27dad67835026a14d1df185"
   },
+  "config_sha256": "8b029a06467c587f96122df65ac543b070116d70be94cf5ae3dcdba83e0e09a2",
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
-  "generator": "scripts/reports/build_drilling_module_report.py",
-  "generator_sha256": "0f0d4520b31acaa19c2089991024b3bc1d58fbf4c36fca2880c674c6d36082fd",
+  "generator": "scripts/reusable/report_from_config.py",
+  "generator_sha256": "7da2e37e98f0b4bce97f8f135ba86cb701fbcffeb71b41533636775b3ea9a1d1",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "19708500b149b7b94d0cbc9f8da4db025caffe616398f4d17af4125ba0bf452a",
   "reviewed_source_revision": "b36466aa8ee07ef084ae8f84c81bc572328459f9",
   "schema_version": 1,
+  "slug": "drilling",
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reusable/report_functions/drilling.py": "907f4bc127d9461d8fc295fbbfe2233571469074c400d39e92ce21dd41944717",
     "src/digitalmodel/well/drilling/__init__.py": "d427ed28e4c5370097b309b9db7f9877665404372517e2160edc5ad6d9619eed",
     "src/digitalmodel/well/drilling/casing_seats.py": "d12084258466e638006945a720daf66c889a3a1e12c42066f21cbedc2f5ee2ca",
     "src/digitalmodel/well/drilling/masp.py": "d9175e14e23184628af31acae8de034f28350a032ec033fe82c25988def0f34e",
