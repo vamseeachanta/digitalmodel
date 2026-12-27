@@ -51,11 +51,16 @@ def test_corroded_pipe_lower_capacity_governs(capsys):
 
 
 def test_reference_can_govern():
-    # test_towline_codes.py: at 100 t the DNV 2020 and ABS factors are both 2.
+    # test_towline_codes.py at 100 t: DNV 2010 factor 2.2 (220 t, above 90 t) governs.
+    # DNV 2020 factor is 2.625 - 100 * 9.80665 / 1600 = 2.012084375 (201.2084375 t),
+    # not 2; ABS factor is 2 (200 t). The two are close but not tied.
     case = code_spread.read_case(TOWLINE)
     case["inputs"]["bollard_pull_t"] = 100.0
     case["code"] = "DNV Rules for Ships Pt.5 Ch.7 (2010)"
     result = code_spread.compare(case)
+    assert [r["value"] for r in result["codes"]] == pytest.approx(
+        [201.2084375, 220.0, 200.0], abs=1e-9
+    )
     assert result["governing_codes"] == [case["code"]]
     assert "class factor" in result["reason"]
 
