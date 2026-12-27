@@ -7,14 +7,14 @@ The allowable Kr comes from the repo's single Option 1 curve,
 
 import logging
 import math
-import numbers
 import numpy as np
 import pandas as pd
 from multiprocessing import Pool
 
 from digitalmodel.units import Q_
 from digitalmodel.common.limits import within_limit, within_limit_each
-from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.common.validate import (finite, in_range, non_negative,
+                                          non_negative_values, positive)
 from .data import AttributeDict
 from .data import ReadData
 from .math_solvers import Scipy_Interpolation
@@ -129,7 +129,8 @@ def _growth_seed_depth(initial_depths, flaw_length):
     if len(depths) != 1:
         raise FlawApplicabilityError(
             "no single approximate {}: got {}".format(where, sorted(depths)))
-    seed = round(depths.pop() * 0.75, 1)
+    # Preserve the approximate solver's NumPy rounding at half steps.
+    seed = float(np.round(depths.pop() * 0.75, 1))
     if seed <= 0:
         raise FlawApplicabilityError(
             "approximate {} gives a zero seed after rounding".format(where))
@@ -156,6 +157,21 @@ def _depth_grid(settings):
     if math.isclose(intervals, round(intervals), rel_tol=1e-12):
         intervals = round(intervals)
     return int(intervals) + 1, start, step
+
+
+def _fad_row_fails(K_r, K_r_allowable):
+    """True when a FAD row ends a depth sweep (#8721 after-merge read).
+
+    A row ends the sweep when it fails (K_r above K_r_allowable, or a zero
+    allowance at plastic collapse) or cannot be compared (non-finite).
+    Deeper depths are then not evaluated: their geometry can leave the
+    solution's limits, and that must not discard the limit already found.
+    """
+    K_r = float(K_r)
+    K_r_allowable = float(K_r_allowable)
+    if not (math.isfinite(K_r) and math.isfinite(K_r_allowable)):
+        return True
+    return K_r_allowable == 0 or not within_limit(K_r, K_r_allowable)
 
 
 def _last_passing_fad_row(fad_df, depth_column):
@@ -201,27 +217,16 @@ def _validate_histogram_demand(histograms, component_index, f_o_s, duration,
     used to apply no growth. Counts must be finite and nonnegative; an
     explicit zero count stays a confirmed zero-demand bin.
     """
-    if (isinstance(f_o_s, bool) or not isinstance(f_o_s, numbers.Real)
-            or not math.isfinite(f_o_s) or f_o_s <= 0):
-        raise ValueError(
-            "Fatigue factor of safety must be a finite positive number, got "
-            "{!r}".format(f_o_s))
-    if (isinstance(duration, bool) or not isinstance(duration, numbers.Real)
-            or not math.isfinite(duration) or duration <= 0):
-        raise ValueError("Fatigue {} must be a finite positive number, got "
-                         "{!r}".format(duration_label, duration))
+    # Domain: factor of safety and duration are finite positive real
+    # scalars; counts are finite and nonnegative. Booleans, NumPy booleans,
+    # timedelta64, datetime, complex, None, NaN and text are refused
+    # (#8721 after-merge read: np.timedelta64 passed numbers.Real).
+    positive('Fatigue factor of safety', f_o_s)
+    positive('Fatigue {}'.format(duration_label), duration)
     column = histograms.columns[component_index]
-    counts = pd.to_numeric(histograms[column], errors='coerce').to_numpy(
-        dtype=float)
-    invalid = [
-        index for index, count in enumerate(counts)
-        if not math.isfinite(count) or count < 0
-    ]
-    if invalid:
-        raise ValueError(
-            "Histogram cycle counts for {} must be finite and nonnegative; "
-            "invalid rows {}: {}".format(
-                column, invalid, [histograms[column].iloc[i] for i in invalid]))
+    counts = non_negative_values(
+        'Histogram cycle counts for {}'.format(column),
+        histograms[column].to_numpy())
     # Every count explicitly zero: no growth, recorded as confirmed zero
     # demand rather than as an ordinary histogram result (#3279 A77).
     if len(counts) > 0 and all(count == 0 for count in counts):
@@ -337,6 +342,20 @@ class BS7910_2013():
 
     def iterate_flaw_length_for_unstable_limits_for_single_c_value(
             self, a_nsteps, a_start, a_step, c):
+        """Fracture limit of one flaw length at every theta.
+
+        Domain: a_nsteps is a whole number of at least 1; a_start, a_step and
+        c are finite positive real scalars. Each theta sweep stops at its
+        first FAD failure (#8721 after-merge read).
+        """
+        a_nsteps = positive('a_nsteps', a_nsteps)
+        if not a_nsteps.is_integer():
+            raise ValueError(
+                "a_nsteps must be a whole number, got {!r}".format(a_nsteps))
+        a_nsteps = int(a_nsteps)
+        a_start = positive('a_start', a_start)
+        a_step = positive('a_step', a_step)
+        c = positive('c', c)
         self.flaw.dimensions['c'] = c
         for flaw_theta in self.cfg.default['settings']['theta_array']:
             self.flaw.theta = flaw_theta
@@ -358,6 +377,10 @@ class BS7910_2013():
                     self.flaw.location, self.flaw.theta, a, c, self.K_r,
                     self.L_r, self.K_r_allowable
                 ]
+                # The limit is known at the first failure. A deeper flaw
+                # outside the code limits used to discard it.
+                if _fad_row_fails(self.K_r, self.K_r_allowable):
+                    break
             # The selector used to wrap to the deepest row when the first
             # row failed and skipped NaN and the last row (#3279 A76).
             last_passing, _ = _last_passing_fad_row(
@@ -1584,6 +1607,12 @@ class BS7910_2013():
         print(
             "            ..... for component flaw location: {1}, flaw orientation: {2} ..."
             .format(component_name, location_item, flaw_orientation))
+        # Domain: bending_factor finite and nonnegative; f_o_s, service_life
+        # and each c finite and positive; histogram counts finite and
+        # nonnegative. The depth sweep of each c stops at its first FAD
+        # failure (#8721 after-merge read).
+        non_negative('bending_factor', bending_factor)
+        c_values = [positive('c', c) for c in c_values]
         a_nsteps, a_start, a_step = _depth_grid(self.cfg.default['settings'])
         midpoints = self._histogram_bin_midpoints(histograms)
         self.demand_basis = _validate_histogram_demand(
@@ -1614,6 +1643,11 @@ class BS7910_2013():
                            self.flaw.dimensions['a'], self.flaw.dimensions['c'],
                            self.K_r, self.L_r, self.K_r_allowable
                        ]
+                # A deeper initial flaw can give a negative range or leave
+                # the code limits; that used to abort after the governing
+                # failure was already known.
+                if _fad_row_fails(self.K_r, self.K_r_allowable):
+                    break
 
             # Same selection as the unstable-limit sweep (#3279 A76): no
             # wrap to the deepest row, no unchecked or NaN row, no swallowed

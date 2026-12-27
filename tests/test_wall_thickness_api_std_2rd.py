@@ -109,6 +109,11 @@ def test_report_method1_intercepts(strategy, external, monkeypatch):
 
     monkeypatch.setattr(Figure, "to_html", capture)
     generate_mt_report(geometry, material, 0.0, external, DesignCode.API_STD_2RD)
+    # The chart axis is wall tension: T_w = T_e - p_e x pi/4 x 0.5^2.
+    # At 12 MPa the thrust is -2356.194 kN; at 20 MPa, -3926.991 kN.
+    thrust = -external * math.pi / 4 * 0.5**2 / 1e3
+    for trace in method1.values():
+        trace.x = [x - thrust for x in trace.x]
     if external == 12e6:
         # Independent hand check, in kN and kN*m at the chart's precision.
         for name in ("SLS", "ULS"):
