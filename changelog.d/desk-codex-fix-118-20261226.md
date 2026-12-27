@@ -1,0 +1,1 @@
+- Correct riser drawing closure and traceability, casing load selection, barrier risk ranking and pump-down limits. Reject incomplete engineering inputs and protect input specifications and previous casing results.

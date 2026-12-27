@@ -1116,6 +1116,10 @@ def test_rigid_jumper_families_are_registered_and_recounted(builder):
 
 # #7302: the flexible jumper catalogue is a register row with recounted, cited records.
 def test_flexible_jumper_catalogue_is_registered_and_recounted(builder):
+    # Orcina A03, pp. 1-2. Revision 37 covers a selection of the eight lines.
+    history = builder.render(builder.build_register())[OUTPUTS[0]].decode()
+    revision = next(line for line in history.splitlines() if line.startswith("| 37 |"))
+    assert "three selected jumper records from OrcaFlex A03" in revision
     path = "data/flexible_jumpers/data.json"
     records = json.loads((ROOT / path).read_text(encoding="utf-8"))["records"]
     citations = yaml.safe_load((ROOT / "data/flexible_jumpers/sources.yml").read_text(encoding="utf-8"))["citations"]
