@@ -14,11 +14,16 @@ GoM Benchmark Data (2024 basis):
 - Spar:           $3-7B (GoM-UD-Spar 2438 m)
 - Semi:           $4-10B (Whale over 2600 m, Thunder Horse 1844 m)
 - FPSO:           $5-12B (emerging GoM, Brazil pre-salt analogue)
+- Dry-tree unit:  $3.5-8B
 - Tieback screening assumptions at 100,000 bopd (low, base, high)
   through 10 km are $100M, $350M and $500M. Interpolate linearly to
   $500M, $850M and $1.2B at 20 km. Beyond 20 km add $12M, $20M and
   $28M per additional km respectively.
 - Whale host and depth from Shell's January 2025 production announcement.
+
+Host values are at 100,000 bopd and 1500 m or less. Capacity scales by
+(bopd/100,000)^0.6 (^0.4 for tiebacks); depth adds 0.015 % per metre beyond
+1500 m (none for tiebacks).
 
 Usage
 -----
@@ -165,7 +170,8 @@ def estimate_capex(
     Parameters
     ----------
     host_type : HostType
-        The facility type to estimate (TLP, Spar, Semi, FPSO, Subsea_Tieback).
+        The facility type to estimate (TLP, Spar, Semi, FPSO, Subsea_Tieback,
+        Dry_Tree_Unit).
     production_capacity_bopd : float
         Peak production capacity in barrels of oil per day (must be > 0).
     water_depth : float
