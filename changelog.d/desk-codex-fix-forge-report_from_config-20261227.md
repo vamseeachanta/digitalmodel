@@ -1,0 +1,1 @@
+- `report_from_config` builds checked module reports from YAML. The drilling and marine analysis reports retain their canonical results.

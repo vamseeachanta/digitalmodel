@@ -1,0 +1,59 @@
+slug: "marine_analysis"
+title: "Marine analysis module analysis"
+subtitle: "Closed-form simplified catenary: angle route, force route and fairlead forces"
+reviewed_revision: "e0161057e85cc044c559e530e0b22702a069544b"
+report_test: "tests/reporting/test_marine_analysis_module_report.py"
+changes:
+  - {"revision": "A", "date": "2026-12-25", "change": "Initial module report for #7846: API inventory of the closed-form simplified catenary (catenary/simplified.py), a synthetic line worked by hand through the angle and force routes and the fairlead forces, open findings F1 (missing dictionary keys escape as KeyError), F2 (conflicting inputs) and F3 (rest of the package not covered)."}
+sources:
+  src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py: "[S] Closed-form catenary. Angle from vertical (deg), depth (m), weight (N/m) and tension (N) give geometry (m) and forces (N)."
+  tests/marine_ops/marine_analysis/test_simplified_catenary_angle_audit_4278.py: Angle datum checks
+  tests/marine_ops/marine_analysis/test_simplified_catenary_non_finite_6473.py: Non-finite and boolean input checks
+functions:
+  marine_analysis.solve_from_angle: {}
+  marine_analysis.solve_from_force: {}
+  marine_analysis.missing_weight: {}
+inputs:
+  vertical_distance_m: {value: 100.0, unit: m}
+  angle_from_vertical_deg: {value: 30.0, unit: deg}
+  weight_per_length_N_per_m: {value: 500.0, unit: N/m}
+  fairlead_force_N: {value: 100000.0, unit: N}
+ranges:
+  vertical_distance_m: {gt: 0}
+  angle_from_vertical_deg: {gt: 0, lt: 90}
+  weight_per_length_N_per_m: {gt: 0}
+  fairlead_force_N: {gt: 0}
+charts:
+  Suspended length and span by route: [angle_arc_length_m, force_arc_length_m, angle_horizontal_distance_m, force_horizontal_distance_m]
+  Fairlead forces: [fairlead_vertical_N, fairlead_horizontal_N, fairlead_total_N]
+relative_tolerance: 1.0e-12
+# Hand references from H1–H3 and the missing-key probe in the report test.
+checks:
+  angle_bend_radius_m: [100, m, Touchdown bend radius, H1]
+  angle_arc_length_m: [173.20508075688772, m, Suspended length from angle, H1]
+  angle_horizontal_distance_m: [131.69578969248167, m, Span from angle, H1]
+  fairlead_vertical_N: [86602.54037844386, N, Vertical force, H2]
+  fairlead_total_N: [100000, N, Total force, H2]
+  fairlead_horizontal_N: [50000, N, Horizontal force, H2]
+  force_horizontal_tension_N: [50000, N, Horizontal tension, H3]
+  force_catenary_parameter_m: [100, m, Catenary parameter, H3]
+  force_arc_length_m: [173.20508075688772, m, Suspended length from force, H3]
+  force_horizontal_distance_m: [131.69578969248167, m, Span from force, H3]
+  force_weight_suspended_N: [86602.54037844386, N, Suspended weight, H3]
+  force_shape_parameter_per_m: [0.01, 1/m, Shape parameter, H3]
+  f1_missing_w: ["KeyError: 'w'", exception, Missing weight, F1]
+summary: |
+  For the synthetic line the angle route gives a span of {angle_horizontal_distance_m:3} m and the force route gives {force_horizontal_distance_m:3} m. The fairlead tension is {fairlead_total_N:3} N and the horizontal component is {fairlead_horizontal_N:3} N. Code conformance is NOT_EVALUATED.
+basis: Synthetic uniform inextensible line with its low point at touchdown. The 30° angle from vertical is 60° from horizontal.
+method: |
+  [S] With a = H/w, y = a(cosh(x/a) − 1) and T = H + w y. For θ = 90° − q, sinh(X/a) = tan θ and cosh(X/a) = 1/cos θ. Hence a = d cos θ/(1 − cos θ), S = a tan θ and X = a asinh(tan θ).
+  Fairlead forces are F_v = w S, F = F_v/sin θ and F_h = F cos θ. Given F, H = F − w d, X = a acosh(1 + d/a), S = a sinh(X/a), W = w S and the shape parameter is w/H.
+worked: |
+  [H1] θ = 60°, cos θ = 0.5 and tan θ = √3. a = 100 × 0.5/0.5 = {angle_bend_radius_m:3} m. S = 100 × 1.732051 = {angle_arc_length_m:3} m. X = 100 × asinh(√3) = 100 × ln(2 + √3) = {angle_horizontal_distance_m:3} m.
+  [H2] F_v = 500 × {angle_arc_length_m:6} = {fairlead_vertical_N:3} N. F = {fairlead_vertical_N:3}/sin 60° = {fairlead_total_N:3} N. F_h = {fairlead_total_N:3} × 0.5 = {fairlead_horizontal_N:3} N.
+  [H3] H = 100 000 − 500 × 100 = {force_horizontal_tension_N:3} N. a = 50 000/500 = {force_catenary_parameter_m:3} m. X = 100 × acosh(2) = 100 × ln(2 + √3) = {force_horizontal_distance_m:3} m. S = 100 × √3 = {force_arc_length_m:3} m. W = 500 × S = {force_weight_suspended_N:3} N. w/H = {force_shape_parameter_per_m:6} 1/m.
+limits: |
+  F1 (open). `solve_catenary_dict` documents ValueError for invalid input, and `calculate_forces_dict` documents ValueError only for a geometry record that matches neither datum. Missing keys can escape as KeyError. Omitting w gives `{f1_missing_w}`.
+  F2 (open). The force route ignores a conflicting angle or span when F is present.
+  F3 (open). Coverage excludes RAO processing, BVP, multi-segment and lazy-wave solvers and the remaining package. Elastic stretch, bending stiffness, seabed friction, drag, dynamics, mooring code conformance and physical validation are NOT_EVALUATED.
+next_step: Fix F1 and rebuild the mooring screening and passing-ship records that bind the source. Resolve F2 and extend F3 coverage to an elastic multi-segment hand case and RAO processing.

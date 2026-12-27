@@ -51,6 +51,10 @@ def router(cfg: dict) -> dict:
     spec_out = output_dir / f"{stem}_stackup_spec.json"
     report_path = output_dir / f"{stem}_reconcile.json"
 
+    for path in (svg_path, spec_out, report_path):
+        if path.resolve() == spec_path.resolve() or (path.exists() and path.samefile(spec_path)):
+            raise ValueError("stack-up output would overwrite the input specification")
+
     svg = render(spec)
     report = reconcile(spec, svg)
     _write(svg_path, svg)
