@@ -160,3 +160,42 @@ def test_unsupported_qualification(checked, level, field, value):
     target = result if level == "result" else _case(result)
     target[field] = value
     assert any(field in c["check"] and not c["passed"] for c in sanity_check_e305(result))
+
+
+STORM = """defaults: &base {current_m_s: 1.0}
+storm: &storm {<<: *base, current_m_s: 2.0}
+"""
+
+
+def _one_segment(text):
+    # Spell out the extreme-current case so its only merge is the one under test.
+    head, cases = text.split("    - id: synthetic_b")[0].split("      cases:\n")
+    current = cases.split("        - &synthetic_current\n")[0].replace(
+        "- &synthetic_wave", "-").replace("extreme_wave", "extreme_current")
+    current = current.replace("wave_velocity_m_s: 2.0", "wave_velocity_m_s: 1.0").replace(
+        "period_s: 4.0", "period_s: 8.0").replace("current_m_s: 1.0", "current_m_s: 2.0")
+    wave = cases.split("        - &synthetic_current\n")[0]
+    return head + "      cases:\n" + wave + current
+
+
+def test_nested_merge_override(tmp_path):
+    expanded = _one_segment(EXAMPLE.read_text())
+    merged = STORM + expanded.replace("current_m_s: 2.0", "<<: *storm")
+    assert expanded.count("current_m_s: 2.0") == 1 and "<<: *storm" in merged
+    assert yaml.safe_load(merged)[BASENAME] == yaml.safe_load(expanded)[BASENAME]
+    results = []
+    for name, text in (("expanded", expanded), ("merged", merged)):
+        target = tmp_path / name / "input.yml"
+        target.parent.mkdir()
+        target.write_text(text)
+        results.append(checked_e305_from_yaml(target)["sanity_checks"])
+    assert results[0] == results[1] and len(results[1]) == 2 + 7 + 2 * 20
+    assert all(check["passed"] for check in results[1])
+
+
+def test_repeated_alias_still_refuses_duplicate(tmp_path):
+    target = tmp_path / "input.yml"
+    target.write_text(STORM + "again: {<<: *storm, current_m_s: 3.0, current_m_s: 4.0}\n"
+                      + EXAMPLE.read_text())
+    with pytest.raises(ValueError, match="current_m_s"):
+        checked_e305_from_yaml(target)

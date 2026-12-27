@@ -260,14 +260,27 @@ def sanity_check_e305(result: Mapping) -> list[dict]:
 
 
 class _UniqueLoader(yaml.SafeLoader):
+    """Safe loader that refuses a key written twice in one mapping."""
+
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._checked = set()
+
     def flatten_mapping(self, node):
-        # Check explicit keys before resolving legitimate YAML merge overrides.
-        seen = set()
-        for key, _ in node.value:
-            name = "<<" if key.tag == "tag:yaml.org,2002:merge" else self.construct_object(key)
-            if name in seen:
-                raise ValueError(f"duplicate YAML key {name!r} at {key.start_mark}")
-            seen.add(name)
+        # Check each mapping's own keys once, before merging. PyYAML flattens
+        # a merged mapping in place and revisits it at every later alias, when
+        # its inherited and overriding keys both appear in node.value.
+        # Merge keys themselves are not counted, as in yaml.safe_load.
+        if node not in self._checked:
+            self._checked.add(node)
+            seen = set()
+            for key, _ in node.value:
+                if key.tag == "tag:yaml.org,2002:merge":
+                    continue
+                name = self.construct_object(key)
+                if name in seen:
+                    raise ValueError(f"duplicate YAML key {name!r} at {key.start_mark}")
+                seen.add(name)
         super().flatten_mapping(node)
 
 
