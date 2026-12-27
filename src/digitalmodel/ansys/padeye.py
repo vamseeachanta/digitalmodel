@@ -12,6 +12,20 @@ but NOT geometry primitives, so this module writes the plate-with-hole geometry
 licensed MAPDL via the fail-closed ANSYS runner (#940); this module needs no
 license (it only writes text).
 
+Results export (#6787): with ``export_load_case`` set, the deck is followed by
+the :mod:`digitalmodel.ansys.results_export` block (static tables: reactions,
+applied nodal forces and nodal rotation angles), so
+:func:`~digitalmodel.ansys.results_export.equilibrium_gate` can check the run
+from the CSV files. The deck hash in the export metadata is the SHA-256 of the
+padeye deck without the block. The padeye loads are ``F`` commands only and no
+node is rotated (``LOCAL,11`` is used for node selection only, with no
+``NROTAT``), which is what the gate requires. The option is off by default, so
+the default deck, the committed example deck and the decks quoted in reports
+are unchanged. PLANE182 nodes carry no UZ degree of freedom; whether ``*GET``
+of ``RF,FZ`` and ``F,FZ`` on such a node returns 0 or leaves the parameter at
+its preset sentinel is not established by a licensed run. In the second case
+the parser fails the run (a sentinel is never read as zero).
+
 Honesty: a 2-D plane-stress plate-with-hole is a screening idealisation (no cheek
 plates, no out-of-plane/weld-throat checks, linear elastic). Use it to size and
 rank; verify governing cases with a full 3-D model.
@@ -22,6 +36,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
+
+from digitalmodel.ansys.results_export import append_results_export
 
 
 @dataclass
@@ -70,8 +86,22 @@ class PadeyeGeometry:
         return issues
 
 
-def generate_padeye_apdl(geom: PadeyeGeometry) -> str:
-    """Return a complete MAPDL ``.inp`` script for the padeye screening FE."""
+def generate_padeye_apdl(geom: PadeyeGeometry, *, export_load_case: str | None = None,
+                        export_mesh_level: int = 0) -> str:
+    """Return a complete MAPDL ``.inp`` script for the padeye screening FE.
+
+    With ``export_load_case`` set, the results-export block of #6787 is
+    appended for that load case and mesh level; without it the deck is
+    unchanged.
+    """
+    deck = _padeye_deck(geom)
+    if export_load_case is None:
+        return deck
+    return append_results_export(deck, export_load_case, export_mesh_level)
+
+
+def _padeye_deck(geom: PadeyeGeometry) -> str:
+    """The padeye deck without the results-export block."""
     issues = geom.validate()
     if issues:
         raise ValueError("invalid padeye geometry: " + "; ".join(issues))
@@ -218,9 +248,12 @@ FINISH
 """
 
 
-def write_padeye_inp(geom: PadeyeGeometry, path: Path | str) -> Path:
+def write_padeye_inp(geom: PadeyeGeometry, path: Path | str, *,
+                     export_load_case: str | None = None, export_mesh_level: int = 0) -> Path:
     """Write the generated APDL script to ``path`` and return it."""
     out = Path(path)
+    text = generate_padeye_apdl(geom, export_load_case=export_load_case,
+                                export_mesh_level=export_mesh_level)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(generate_padeye_apdl(geom), encoding="utf-8", newline="\n")
+    out.write_text(text, encoding="utf-8", newline="\n")
     return out

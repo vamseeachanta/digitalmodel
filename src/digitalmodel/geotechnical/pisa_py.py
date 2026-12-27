@@ -41,6 +41,9 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from typing import Sequence
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.py_curves import Curve
 
 CALIBRATION_SOURCES: dict[str, str] = {
@@ -183,14 +186,28 @@ def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float
     return y_u * 2.0 * c / (-b + math.sqrt(b * b - 4.0 * a * c))
 
 
-def _check_fractions(fractions: Sequence[float]) -> None:
-    if any(not (0 < f <= 1) for f in fractions) or list(fractions) != sorted(set(fractions)):
-        raise ValueError("normalized_displacements must be increasing fractions in (0, 1]")
+def _check_fractions(fractions: Sequence[float]) -> tuple[float, ...]:
+    """Return the grid of fractions of the ultimate deformation as floats.
+
+    Accepted domain: a non-empty one-dimensional sequence or array of real,
+    finite numbers (Python or NumPy integers and floats), strictly increasing,
+    each in (0, 1]. ``validate.finite_values`` refuses booleans, NumPy
+    booleans, masked entries, NaN, infinities, None, time values, complex
+    values and text. An empty grid is refused: it would give a one-point
+    spring of zero resistance at every deformation (#7436 after-merge read).
+    """
+    message = "normalized_displacements must be a non-empty grid of increasing fractions in (0, 1]"
+    values = validate.finite_values("normalized_displacements", fractions)
+    if values.ndim != 1 or values.size == 0:
+        raise ValueError(message)
+    if (values <= 0.0).any() or (values > 1.0).any() or (np.diff(values) <= 0.0).any():
+        raise ValueError(message)
+    return tuple(float(f) for f in values)
 
 
 def _curve(v_u: float, n: float, k: float, p_u: float, displacement_scale: float,
            resistance_scale: float, fractions: Sequence[float]) -> Curve:
-    _check_fractions(fractions)
+    fractions = _check_fractions(fractions)
     xs = [0.0] + [f * v_u for f in fractions]
     ys = [0.0] + [pisa_conic(x, x_u=v_u, n=n, k=k, y_u=p_u) for x in xs[1:]]
     return Curve(tuple(x * displacement_scale for x in xs),
@@ -303,7 +320,7 @@ _COMPONENTS = {
 def _spring(component: str, x_u: float, n: float, k: float, y_u: float,
             deformation_scale: float, resistance_scale: float,
             fractions: Sequence[float], where: str) -> PisaSpring:
-    _check_fractions(fractions)
+    fractions = _check_fractions(fractions)
     if not (x_u > 0 and y_u > 0 and 0.0 <= n < 1.0 and k >= (y_u / x_u) * (1.0 - 1e-12)):
         raise ValueError(
             f"not established: {component} calibration gives x_u={x_u:.4g}, n={n:.4g}, "
