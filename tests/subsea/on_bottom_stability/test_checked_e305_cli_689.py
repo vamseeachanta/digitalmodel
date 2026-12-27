@@ -28,7 +28,7 @@ def test_checked_prints_result_ledger_and_checks(capsys):
     assert cli.main(["checked", "--config", str(EXAMPLE)]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out == json.loads(json.dumps(checked_e305_from_yaml(EXAMPLE)))
-    assert len(out["sanity_checks"]) == 86  # 2 x (7 + 2 x 18), #7326 read
+    assert len(out["sanity_checks"]) == 96  # 2 + 2 x (7 + 2 x 20)
     assert all(c["passed"] for c in out["sanity_checks"])
     # Hand value: (7.2 + 0.5 x 4.8) / 0.5 x 3 = 57.6 N/m, x 1.25 = 72.0 N/m.
     assert out["segments"][0]["cases"][0]["required_weight_n_m"] == pytest.approx(72.0, rel=1e-12)
@@ -109,3 +109,11 @@ def test_unwritable_ledger_path_fails_without_a_result(tmp_path, capsys):
     assert cli.main(["checked", "--config", str(EXAMPLE), "--ledger-out", str(target)]) == 1
     assert capsys.readouterr().out == ""
     assert not target.exists()
+
+
+def test_hard_linked_ledger(tmp_path):
+    config = tmp_path / "input.yml"
+    config.write_bytes(EXAMPLE.read_bytes())
+    (tmp_path / "ledger.json").hardlink_to(config)
+    assert _run(["checked", "--config", str(config)], tmp_path)[0] == 1
+    assert config.read_bytes() == EXAMPLE.read_bytes()

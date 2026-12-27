@@ -29,7 +29,7 @@ def _three_segments(strength_kips, friction_percent=0):
 
 @pytest.mark.parametrize(
     ("percent", "pull_lb", "extension_ft"),
-    [(0, 41.649313, 1.249479), (2, 38.357075, 1.222382), (100, 0, 0.650615)],
+    [(0, 41.649313, 1.249479), (2, 38.357075, 1.222382), (100, 0, 0.650614240624)],
 )
 def test_three_segment_grounded_friction(percent, pull_lb, extension_ft):
     line = _three_segments(1, percent)
@@ -37,7 +37,7 @@ def test_three_segment_grounded_friction(percent, pull_lb, extension_ft):
     row = 10
     assert table.h[row] == pytest.approx(41.6493, abs=0.0001)
     assert table.z[row] == pytest.approx(164.612, abs=0.001)
-    # Independent audit values pin the pull and integrated extension.
+    # At 100% friction, extension = (H sqrt(100² + 200 H) + H²/2) / 10000.
     assert table.ha[row] == pytest.approx(pull_lb, rel=1e-6, abs=0.0)
     rigid = replace(line.segment1, modulus_ksi=0)  # existing inextensible convention
     rigid_table = build_line_table(replace(line, segment1=rigid, segment2=rigid, segment3=rigid))
@@ -79,7 +79,6 @@ def test_three_segment_unequal_weights_short_grounded_length():
     )
     table = build_line_table(line)
     assert table.h[-1] == 20
-    # CATNRY retains its legacy Newton acceptance; exact SUB values are pinned above.
     assert table.z[-1] == pytest.approx(40, abs=0.02)
     assert table.z[-1] < line.segment1.length_ft
     assert table.ha[-1] == pytest.approx(18.4, abs=0.001)

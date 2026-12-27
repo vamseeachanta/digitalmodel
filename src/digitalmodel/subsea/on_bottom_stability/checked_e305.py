@@ -129,6 +129,11 @@ def _rebuilt_case(case: object, sid: str) -> Case:
     return Case(**values)
 
 
+def _qualification_checks(record, where):
+    return [_check(f"{where}: {key}", _field(record, key, where), expected)
+            for key, expected in (("qualified", False), ("os_f101_status", "not_established"))]
+
+
 def sanity_check_e305(result: Mapping) -> list[dict]:
     """Recompute every case of a ``router`` result and compare each output.
 
@@ -167,7 +172,7 @@ def sanity_check_e305(result: Mapping) -> list[dict]:
     if not isinstance(segments, list) or not segments:
         raise ValueError("segments must be a nonempty list")
     g = validate.positive("g", _field(result, "g", "result"))
-    checks = []
+    checks = _qualification_checks(result, "result")
     seen = set()
     for segment in segments:
         sid = _field(segment, "id", "segment")
@@ -199,6 +204,7 @@ def sanity_check_e305(result: Mapping) -> list[dict]:
             if case["role"] != inputs.role:
                 raise ValueError(f"{sid} case role {case['role']!r} differs from its inputs")
             where = f"{sid}/{inputs.role}"
+            checks += _qualification_checks(case, where)
             phase = validate.finite("phase_rad", _field(case, "phase_rad", where))
             got = {k: validate.finite(k, _field(case, k, where)) for k in (
                 "unfactored_weight_n_m", "required_weight_n_m", "available_weight_n_m",
@@ -253,6 +259,18 @@ def sanity_check_e305(result: Mapping) -> list[dict]:
     return checks
 
 
+class _UniqueLoader(yaml.SafeLoader):
+    def flatten_mapping(self, node):
+        # Check explicit keys before resolving legitimate YAML merge overrides.
+        seen = set()
+        for key, _ in node.value:
+            name = "<<" if key.tag == "tag:yaml.org,2002:merge" else self.construct_object(key)
+            if name in seen:
+                raise ValueError(f"duplicate YAML key {name!r} at {key.start_mark}")
+            seen.add(name)
+        super().flatten_mapping(node)
+
+
 def checked_e305_from_yaml(path: str | Path) -> dict:
     """Run a YAML segment table with its assumption ledger and output checks.
 
@@ -270,7 +288,7 @@ def checked_e305_from_yaml(path: str | Path) -> dict:
         ValueError: The block is missing, as ``router`` and
             ``sanity_check_e305``, or a check fails.
     """
-    cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    cfg = yaml.load(Path(path).read_text(encoding="utf-8"), Loader=_UniqueLoader)
     block = _field(cfg, BASENAME, str(path))
     if not isinstance(block, Mapping):
         raise TypeError(f"{BASENAME} must be a mapping, got {type(block).__name__}")

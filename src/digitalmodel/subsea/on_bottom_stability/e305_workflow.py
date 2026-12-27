@@ -129,11 +129,16 @@ def _csv_bytes(payload: dict[str, Any]) -> bytes:
     return stream.getvalue().encode('utf-8')
 
 
-def _write_outputs(payload: dict[str, Any], directory: Path) -> dict[str, str]:
+def _write_outputs(payload: dict[str, Any], directory: Path, tables: TableSet | None) -> dict[str, str]:
     directory.mkdir(parents=True, exist_ok=True)
     outputs = {'e305.json': _json_bytes(payload), 'e305.csv': _csv_bytes(payload)}
     digests = {name: hashlib.sha256(data).hexdigest() for name, data in outputs.items()}
     outputs['e305.manifest.json'] = _json_bytes({'schema_version': 1, 'outputs': digests.copy()})
+    if tables is not None:
+        for name in outputs:
+            target = directory / name
+            if target.exists() and target.samefile(tables.source_path):
+                raise ValueError(f"output {name} would overwrite the input tables")
     for name, data in outputs.items():
         target = directory / name
         target.write_bytes(data)
@@ -163,7 +168,7 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     if mode not in ('parity', 'tables'):
         raise ValueError('an explicit parity or tables mode is required')
     g = _required(params, 'g', BASENAME)
-    validate.positive('g', g)
+    gravity = validate.positive('g', g)
     tables = load_tables(params.get('tables_file'), wiki_root=params.get('wiki_root')) if mode == 'tables' else None
     raw_segments = _required(params, 'segments', BASENAME)
     if not isinstance(raw_segments, list) or not raw_segments:
@@ -171,7 +176,7 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
     segments = [_segment(raw, mode=mode, g=g, tables=tables) for raw in raw_segments]
     if len({segment['id'] for segment in segments}) != len(segments):
         raise ValueError('segment identifiers must be unique')
-    payload = {'schema_version': 1, 'mode': mode, 'g': g, 'qualified': False,
+    payload = {'schema_version': 1, 'mode': mode, 'g': gravity, 'qualified': False,
                'os_f101_status': 'not_established',
                'limitations': ['edition-specific E305 equivalence is not established',
                                'OS-F101 comparator is not implemented',
@@ -188,7 +193,7 @@ def router(cfg: dict[str, Any]) -> dict[str, Any]:
             if '_config_dir_path' not in cfg:
                 raise ValueError('an absolute output directory is required without _config_dir_path')
             directory = Path(cfg['_config_dir_path']) / directory
-        result['output_sha256'] = _write_outputs(payload, directory)
+        result['output_sha256'] = _write_outputs(payload, directory, tables)
     params['result'] = result
     cfg[BASENAME + '_result'] = result
     return cfg

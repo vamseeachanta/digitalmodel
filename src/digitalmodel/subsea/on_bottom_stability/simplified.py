@@ -17,6 +17,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.subsea.on_bottom_stability.dnv_rp_f109 import (
+    _finite,
     absolute_stability_check,
     absolute_stability_margin,
     hydrodynamic_force_per_meter as _horizontal,
@@ -114,6 +115,10 @@ def submerged_weight(
     """
     ws = _weight(od_steel_m, wt_steel_m, rho_steel, rho_coating,
                  coating_thickness_m, rho_contents, rho_seawater)
+    # Reuse the validated input precision for the component breakdown.
+    od_steel_m, wt_steel_m, coating_thickness_m, rho_steel, rho_coating, rho_contents, rho_seawater = map(
+        float, (od_steel_m, wt_steel_m, coating_thickness_m, rho_steel, rho_coating, rho_contents, rho_seawater)
+    )
     id_steel_m = od_steel_m - 2.0 * wt_steel_m
     od_total_m = od_steel_m + 2.0 * coating_thickness_m
 
@@ -264,7 +269,7 @@ def lateral_stability_check(
     utilisation and required weight; raises for nonpositive supplied weight
     or the canonical check's invalid inputs. No displacement is calculated.
     """
-    if submerged_weight_n_per_m <= 0.0:
+    if _finite("submerged_weight_n_per_m", submerged_weight_n_per_m) <= 0.0:
         raise ValueError(
             "submerged_weight_n_per_m must be positive; "
             "pipe with non-positive submerged weight cannot be assessed"
@@ -318,9 +323,9 @@ def check_lateral_stability(
         ValueError: If submerged weight is zero or negative.
     """
     return lateral_stability_check(
-        submerged_weight_n_per_m=submerged_weight_per_meter_kn * 1000.0,
-        horizontal_force_n_per_m=horizontal_load_per_meter_kn * 1000.0,
-        lift_force_n_per_m=lift_load_per_meter_kn * 1000.0,
+        submerged_weight_n_per_m=_finite("submerged_weight_per_meter_kn", submerged_weight_per_meter_kn) * 1000.0,
+        horizontal_force_n_per_m=_finite("horizontal_load_per_meter_kn", horizontal_load_per_meter_kn) * 1000.0,
+        lift_force_n_per_m=_finite("lift_load_per_meter_kn", lift_load_per_meter_kn) * 1000.0,
         friction_coefficient=friction_coeff,
         safety_factor=safety_factor,
     )
@@ -337,11 +342,10 @@ def check_vertical_stability(
     Weight must be positive; lift is a nonnegative peak. This is distinct
     from the flotation check under clause 3.2 Eq. (3.1).
     """
-    if submerged_weight_per_meter_kn <= 0:
-        raise ValueError("submerged_weight_per_meter_kn must be positive")
+    weight = _finite("submerged_weight_per_meter_kn", submerged_weight_per_meter_kn, positive=True)
+    lift = _finite("lift_load_per_meter_kn", lift_load_per_meter_kn)
     canonical = absolute_stability_check(
-        submerged_weight_per_meter_kn * 1000, 0,
-        lift_load_per_meter_kn * 1000, 1.0, safety_factor,
+        weight * 1000, 0, lift * 1000, 1.0, safety_factor,
     )
     utilization = canonical.details["vertical_utilisation"]
     return VerticalStabilityResult(

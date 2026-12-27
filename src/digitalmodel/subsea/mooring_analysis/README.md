@@ -240,10 +240,13 @@ print(f"Min Safety Factor: {summary['min_safety_factor']:.2f}")
 | **chain_r3_102** | Chain R3 | 102 | 12,200 | 210.0 | 1,050,000 |
 | **chain_r4_84** | Chain R4 | 84 | 9,800 | 145.0 | 850,000 |
 | **wire_76** | Wire rope | 76 | 4,950 | 27.5 | 550,000 |
-| **polyester_140** | Polyester | 140 | 7,200 | -8.0 | 180,000 |
-| **polyester_180** | Polyester | 180 | 12,000 | -13.0 | 280,000 |
+| **polyester_140** | Polyester | 140 | 7,200 | 3.424 | 180,000 |
+| **polyester_180** | Polyester | 180 | 12,000 | 5.659 | 280,000 |
 
-*Note: Negative weight indicates buoyant lines*
+The generic polyester estimates assume a free-flooding rope, dry mass
+679 d² kg/m (diameter d in metres), fibre density 1,380 kg/m³ and seawater
+density 1,025 kg/m³. See the [MoorPy coefficients](../../data/marine_engineering/mooring_components/sources/moorpy_coefficients.json).
+Construction-specific submerged mass is not established. Use the supplier's data for design.
 
 ## Standards Compliance
 

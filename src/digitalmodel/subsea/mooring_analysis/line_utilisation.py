@@ -115,6 +115,8 @@ def _check(lines, water_depth_m, condition, broken_line, code, analysis, consequ
     if not lines:
         raise ValueError("at least one line is required")
     ids = [item.line_id for item in lines]
+    if any(not isinstance(name, str) or not name.strip() for name in ids):
+        raise ValueError("line_id must be nonblank text")
     if len(set(ids)) != len(ids):
         raise ValueError("line_id values must be unique")
     if not (isfinite(water_depth_m) and water_depth_m > 0):
@@ -173,7 +175,7 @@ def mooring_line_utilisation(
     surge, sway = offset_m
     results = []
     for item in lines:
-        if item.line_id == broken_line:
+        if condition == "damaged" and item.line_id == broken_line:
             continue
         model = models[item.line_id]
         pretension = designer.analyze_line_tension(model, (0.0, 0.0, 0.0))

@@ -6,6 +6,7 @@ spread mooring configurations, line properties, and design results.
 
 from dataclasses import dataclass, field
 from math import isfinite
+from numbers import Real
 from typing import List, Dict, Optional, Tuple
 from enum import Enum
 
@@ -80,6 +81,10 @@ class MooringLine:
     @property
     def min_mbl(self) -> float:
         """Minimum breaking load of weakest segment (kN)."""
+        for seg in self.segments:
+            if (isinstance(seg.mbl, bool) or not isinstance(seg.mbl, Real)
+                    or not isfinite(seg.mbl) or seg.mbl <= 0):
+                raise ValueError("segment mbl must be finite and positive")
         return min(seg.mbl for seg in self.segments)
 
     @property
@@ -201,6 +206,9 @@ class DesignLoadCase:
     environment: EnvironmentalConditions
     damaged_line_id: Optional[str] = None  # For damaged cases
 
+    def __post_init__(self):
+        self.condition = ConditionType(self.condition)
+
     @property
     def safety_factor_required(self) -> float:
         """Dynamic scalar factor for maximum line tension.
@@ -283,13 +291,17 @@ WIRE_76MM = MooringLineProperties(
     name="Wire_76mm"
 )
 
-# Polyester rope
+# Generic free-flooding polyester. MoorPy default dry mass (679 d² kg/m)
+# and fibre density from data/marine_engineering/mooring_components/sources/
+# moorpy_coefficients.json. Verify the actual construction before design.
+_POLYESTER_WET = 679 * (1 - 1025 / 1380)
+
 POLYESTER_140MM = MooringLineProperties(
     line_type=LineType.POLYESTER,
     length=0.0,
     diameter=140.0,
     mbl=7200.0,
-    weight_water=-8.0,  # Negative = buoyant
+    weight_water=_POLYESTER_WET * 0.140**2,
     ea=180000.0,
     drag_coeff=1.6,
     name="Polyester_140mm"
@@ -300,7 +312,7 @@ POLYESTER_180MM = MooringLineProperties(
     length=0.0,
     diameter=180.0,
     mbl=12000.0,
-    weight_water=-13.0,
+    weight_water=_POLYESTER_WET * 0.180**2,
     ea=280000.0,
     drag_coeff=1.6,
     name="Polyester_180mm"

@@ -1,0 +1,1 @@
+- Correct mooring tension, motion, spud response and pipeline stability checks, reject ambiguous cases and protect model and evidence files during export.

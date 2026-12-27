@@ -9,6 +9,7 @@ from numbers import Real
 from typing import Dict, List
 import yaml
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 import logging
 
 from .models import (
@@ -95,7 +96,6 @@ class OrcaFlexModelGenerator:
 
         # Mass per unit length in air (kg/m)
         # For chain: weight_water + displaced water weight
-        # For synthetic: weight_water is negative (buoyant)
         geometry = {"OD": nominal_od}
         if seg.line_type == LineType.CHAIN:
             # Solid steel links: Archimedes gives m_wet = m_dry * (1 - rho_w / rho_s),
@@ -268,16 +268,18 @@ class OrcaFlexModelGenerator:
         output_file = Path(output_path)
         output_file.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(output_file, 'w') as f:
-            # Imported here so the line numbers cited in docs/agent-pack.md hold.
-            from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexDumper
+        from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexDumper
 
-            # OrcaFlexDumper writes a repeated object in full: no anchors or
-            # aliases, which the OrcaFlex reader rejects (assetutilities#250).
-            yaml.dump(
-                model, f, Dumper=OrcaFlexDumper,
-                default_flow_style=False, sort_keys=False,
-            )
+        # Serialize before touching the destination. OrcaFlex rejects YAML aliases.
+        text = yaml.dump(model, Dumper=OrcaFlexDumper, default_flow_style=False, sort_keys=False)
+        stream = NamedTemporaryFile("w", dir=output_file.parent, encoding="utf-8", delete=False)
+        temporary = Path(stream.name)
+        try:
+            with stream:
+                stream.write(text)
+            temporary.replace(output_file)
+        finally:
+            temporary.unlink(missing_ok=True)
 
         logger.info(f"Generated OrcaFlex model: {output_file}")
         logger.info(f"  - {len(line_types)} line types")

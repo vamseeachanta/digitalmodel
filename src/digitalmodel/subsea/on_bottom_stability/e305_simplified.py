@@ -93,6 +93,9 @@ class Pipe:
                 item.name, getattr(self, item.name), positive=item.name in positive))
         # Rounding to nearest is monotone, so the >= checks below hold on the
         # floats; a strict > check needs the original value as well.
+        absorbed_kg_m3 = self.absorption_mass_fraction * self.concrete_density_kg_m3
+        if self.concrete_m > 0 and absorbed_kg_m3 > self.water_density_kg_m3:
+            raise ValueError("absorption_mass_fraction exceeds the concrete volume available for water")
         if joint_fraction > 1:
             raise ValueError('field_joint_fraction must be at most one')
         if self.wall_m * 2 >= self.steel_od_m:

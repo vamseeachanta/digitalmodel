@@ -149,7 +149,7 @@ def test_joint_fraction_above_one_before_narrowing_is_rejected():
 
 def test_independent_submerged_weight():
     # A = pi/4; steel 0.36x8 = 2.88, coating 0.44x3 = 1.32, wet concrete
-    # 0.75x0.52x4x1.5 = 2.34, joint 0.25x0.25x5 = 0.3125, growth
+    # 0.75x0.52x5x1.2 = 2.34, joint 0.25x0.25x5 = 0.3125, growth
     # (0.75x0.60 + 0.25x0.56)x2 = 1.18, contents 0.64x1 = 0.64: sum 8.6725.
     # Mass 8.6725 A + 2 = 8.81136557206437 kg/m; x10 = 88.1136557206437 N/m.
     # Buoyancy 10 A (0.75x1.6^2 + 0.25x1.5^2) = 24.825 A = 19.4975094063417.

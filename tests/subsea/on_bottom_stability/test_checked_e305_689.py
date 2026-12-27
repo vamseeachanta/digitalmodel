@@ -27,8 +27,8 @@ def _case(result, segment=0, case=0):
 
 def test_example_passes_every_check_with_hand_values(checked):
     # Per segment: mass x g - buoyancy, plus 6 weight fields rebuilt from the
-    # pipe; per case: the phase check plus 17 recomputed values (#7326 read).
-    assert len(checked["sanity_checks"]) == 2 * (7 + 2 * 18)
+    # pipe; per case: the phase check plus 17 recomputed values and two qualification checks at each level.
+    assert len(checked["sanity_checks"]) == 2 + 2 * (7 + 2 * 20)
     assert all(check["passed"] for check in checked["sanity_checks"])
     # Phase 0: v = 2.0 x 0.5 + 1.0 = 2; drag = 0.5 x 1 x 3 x 1.2 x 4 = 7.2,
     # lift = 0.5 x 1 x 2 x 1.2 x 4 = 4.8; (7.2 + 0.5 x 4.8) / 0.5 x 3 = 57.6.
@@ -143,3 +143,20 @@ def test_searched_phase_and_zero_wave_pass(tmp_path):
     checked = checked_e305_from_yaml(target)
     assert all(c["passed"] for c in checked["sanity_checks"])
     assert len(checked["assumption_ledger"]["records"]) == 12  # phase_rad now defaulted too
+
+
+def test_duplicate_current(tmp_path):
+    config = tmp_path / "input.yml"
+    text = EXAMPLE.read_text().replace("current_m_s: 1.0", "current_m_s: 1.0\n          current_m_s: 0.2")
+    config.write_text(text)
+    with pytest.raises((ValueError, yaml.YAMLError), match="current_m_s"):
+        checked_e305_from_yaml(config)
+
+
+@pytest.mark.parametrize("level", ["result", "case"])
+@pytest.mark.parametrize("field,value", [("qualified", True), ("os_f101_status", "PASS")])
+def test_unsupported_qualification(checked, level, field, value):
+    result = copy.deepcopy(checked)
+    target = result if level == "result" else _case(result)
+    target[field] = value
+    assert any(field in c["check"] and not c["passed"] for c in sanity_check_e305(result))

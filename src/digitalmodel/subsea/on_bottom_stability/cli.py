@@ -49,7 +49,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.ledger_out is not None:
             if not args.ledger_out:
                 raise ValueError("--ledger-out must name a file, got an empty path")
-            if Path(args.ledger_out).resolve() == Path(args.config).resolve():
+            ledger_path = Path(args.ledger_out)
+            if ledger_path.exists() and ledger_path.samefile(args.config):
                 raise ValueError("--ledger-out must not be the --config file")
         result = checked_e305_from_yaml(args.config)
         text = json.dumps(result, indent=2, sort_keys=True, allow_nan=False)

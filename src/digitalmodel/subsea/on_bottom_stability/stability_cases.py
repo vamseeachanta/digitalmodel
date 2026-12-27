@@ -322,7 +322,7 @@ def _numbers(name: str, values: Any, *, positive: bool) -> list[float]:
     """
     # Iterating text gives characters; iterating a masked array drops its mask.
     masked = np.ma.isMaskedArray(values) and np.ma.getmask(values).any()
-    if isinstance(values, (str, bytes)) or masked:
+    if isinstance(values, (str, bytes, bytearray)) or masked:
         raise TypeError(f"{name} must be a list of real numbers, got {values!r}")
     values = list(values)
     if not values:
@@ -376,7 +376,9 @@ def catalogue_pipe_sections(sizes: list[dict[str, Any]]) -> list[dict[str, Any]]
         raise ValueError("sizes must not be empty")
     pipes, seen = [], set()
     for size in sizes:
-        nps, schedule = size["nps"], size["schedule"]
+        nps, schedule = size["nps"], size.get("schedule")
+        if not isinstance(schedule, str) or not schedule.strip():
+            raise ValueError("schedule must be non-blank text")
         od_in, wt_in = od_for_nps(nps), wt_for_schedule(nps, schedule)
         if (od_in, wt_in) in seen:
             raise ValueError(f"size NPS {nps:g} {schedule!r} is repeated")
@@ -438,6 +440,8 @@ def expand_cases(
     coatings equal to 6 significant figures share a label, so 0.04 and
     0.04000001 are refused together.
     """
+    pipes = list(pipes)
+    peak_load_sets = list(peak_load_sets)
     if not pipes:
         raise ValueError("pipes must not be empty")
     for pipe in pipes:
@@ -467,6 +471,7 @@ def expand_cases(
     if hydrodynamic_sets is not None:
         if water_depth_m is not None:
             raise ValueError("give water_depth_m or hydrodynamic_sets, not both")
+        hydrodynamic_sets = list(hydrodynamic_sets)
         if not hydrodynamic_sets:
             raise ValueError("hydrodynamic_sets must not be empty")
         for hset in hydrodynamic_sets:
@@ -479,6 +484,10 @@ def expand_cases(
                 reason = gap.get("reason") if isinstance(gap, dict) else None
                 if not isinstance(reason, str) or not reason.strip():
                     raise ValueError(f"hydrodynamic set {key} needs a non-blank reason")
+        # The two 2INT-MET regions in data/regional_metocean hold hurricane extremes.
+        if table != "3-8" and any(h.get("region") in ("gom_west", "gom_west_central")
+                                  for h in hydrodynamic_sets):
+            raise ValueError("Gulf hurricane sets require F109 Table 3-8")
     factors = {soil: safety_factor_from_catalogue(table, soil, safety_class, catalogue)
                for soil in soils}
     roughness: str | dict[str, Any] = f"{NOT_ESTABLISHED}: Table 3-1"

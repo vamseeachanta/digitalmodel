@@ -70,7 +70,7 @@ C_M_ROUGH: float = 3.29
 
 
 def _finite(name: str, value: float, *, minimum: float | None = None,
-            positive: bool = False) -> None:
+            positive: bool = False) -> float:
     """Reject invalid numerical domains before evaluating an equation.
 
     Booleans (``bool`` and ``numpy.bool_``) are refused, not read as 0 or 1
@@ -79,17 +79,19 @@ def _finite(name: str, value: float, *, minimum: float | None = None,
     """
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite number, not a boolean")
+    if isinstance(value, np.timedelta64) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(f"{name} must be a finite real scalar")
     try:
-        finite = math.isfinite(value)
-    except TypeError:
-        # Text, None and containers raised TypeError, not ValueError (#7858 F1).
-        raise ValueError(f"{name} must be a finite number") from None
-    if not finite:
+        value = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite") from None
+    if not math.isfinite(value):
         raise ValueError(f"{name} must be finite")
     if positive and value <= 0:
         raise ValueError(f"{name} must be positive")
     if minimum is not None and value < minimum:
         raise ValueError(f"{name} must be at least {minimum}")
+    return value
 
 
 def hydrodynamic_force_per_meter(
@@ -139,18 +141,19 @@ def transverse_current_at_height(
     Heading is relative to the pipe axis in radians. Roughness (Table 3-1)
     and reference height are explicit positive user inputs in metres.
     """
-    _validate_current(V_ref_m_s, reference_height_m, roughness_m, heading_rad)
-    _finite("height_m", height_m, minimum=0)
+    V_ref_m_s, reference_height_m, roughness_m, heading_rad = _validate_current(
+        V_ref_m_s, reference_height_m, roughness_m, heading_rad)
+    height_m = _finite("height_m", height_m, minimum=0)
     return (V_ref_m_s * math.sin(heading_rad) * math.log1p(height_m / roughness_m)
             / math.log1p(reference_height_m / roughness_m))
 
 
-def _validate_current(speed: float, reference: float, roughness: float, heading: float) -> None:
+def _validate_current(speed: float, reference: float, roughness: float, heading: float) -> tuple[float, ...]:
     """Validate the shared domain of Eqs. (3.2)-(3.3)."""
-    _finite("V_ref_m_s", speed, minimum=0)
-    _finite("reference_height_m", reference, positive=True)
-    _finite("roughness_m", roughness, positive=True)
-    _finite("heading_rad", heading)
+    return (_finite("V_ref_m_s", speed, minimum=0),
+            _finite("reference_height_m", reference, positive=True),
+            _finite("roughness_m", roughness, positive=True),
+            _finite("heading_rad", heading))
 
 
 def diameter_mean_current(
@@ -164,8 +167,9 @@ def diameter_mean_current(
     Resolve the governing extreme-cycle direction before supplying a
     nonnegative associated current to :func:`absolute_peak_loads`.
     """
-    _validate_current(V_ref_m_s, reference_height_m, roughness_m, heading_rad)
-    _finite("D_outer_m", D_outer_m, positive=True)
+    V_ref_m_s, reference_height_m, roughness_m, heading_rad = _validate_current(
+        V_ref_m_s, reference_height_m, roughness_m, heading_rad)
+    D_outer_m = _finite("D_outer_m", D_outer_m, positive=True)
     x = D_outer_m / roughness_m
     # Series avoids cancellation when diameter is small relative to roughness.
     mean_profile = (x / 2 - x**2 / 6 + x**3 / 12 if x < 1e-4
@@ -249,12 +253,13 @@ def submerged_weight_per_meter(
     The caller accounts for material loss and governing phase combinations.
     Multilayer geometry and separate flotation Eq. (3.1) remain OPEN.
     """
-    for name, value in (("D_outer_m", D_outer_m), ("t_wall_m", t_wall_m),
-                        ("rho_steel_kg_m3", rho_steel_kg_m3), ("rho_w_kg_m3", rho_w_kg_m3)):
-        _finite(name, value, positive=True)
-    for name, value in (("rho_coat_kg_m3", rho_coat_kg_m3), ("t_coat_m", t_coat_m),
-                        ("rho_contents_kg_m3", rho_contents_kg_m3)):
-        _finite(name, value, minimum=0)
+    D_outer_m = _finite("D_outer_m", D_outer_m, positive=True)
+    t_wall_m = _finite("t_wall_m", t_wall_m, positive=True)
+    rho_steel_kg_m3 = _finite("rho_steel_kg_m3", rho_steel_kg_m3, positive=True)
+    rho_w_kg_m3 = _finite("rho_w_kg_m3", rho_w_kg_m3, positive=True)
+    rho_coat_kg_m3 = _finite("rho_coat_kg_m3", rho_coat_kg_m3, minimum=0)
+    t_coat_m = _finite("t_coat_m", t_coat_m, minimum=0)
+    rho_contents_kg_m3 = _finite("rho_contents_kg_m3", rho_contents_kg_m3, minimum=0)
     if 2 * t_wall_m >= D_outer_m:
         raise ValueError("t_wall_m must leave a positive bore")
     if t_coat_m > 0 and rho_coat_kg_m3 == 0:
@@ -296,11 +301,12 @@ def absolute_stability_check(
     extreme cycle only; no travel, structural or flotation claim follows.
     Nonpositive weight returns an unsupported failure. Invalid inputs raise.
     """
-    _finite("W_s_N_m", W_s_N_m)
-    for name, value in (("F_H_N_m", F_H_N_m), ("F_L_N_m", F_L_N_m), ("F_R_N_m", F_R_N_m)):
-        _finite(name, value, minimum=0)
-    _finite("mu_soil", mu_soil, positive=True)
-    _finite("gamma_SC", gamma_SC, positive=True)
+    W_s_N_m = _finite("W_s_N_m", W_s_N_m)
+    F_H_N_m = _finite("F_H_N_m", F_H_N_m, minimum=0)
+    F_L_N_m = _finite("F_L_N_m", F_L_N_m, minimum=0)
+    F_R_N_m = _finite("F_R_N_m", F_R_N_m, minimum=0)
+    mu_soil = _finite("mu_soil", mu_soil, positive=True)
+    gamma_SC = _finite("gamma_SC", gamma_SC, positive=True)
     if F_R_N_m > 0 and passive_resistance_basis not in {"initial_penetration", "prior_loading"}:
         raise ValueError("passive_resistance_basis must qualify initial_penetration or prior_loading")
     demand = gamma_SC * (F_H_N_m + mu_soil * F_L_N_m)
@@ -353,6 +359,7 @@ def absolute_stability_margin(
                                      F_R_N_m=F_R_N_m,
                                      passive_resistance_basis=passive_resistance_basis)
     d = check.details
+    W_s_N_m = d["W_s_N_m"]
     required = max(d["required_lateral_weight_N_m"], d["required_vertical_weight_N_m"])
     _finite("required_weight_N_m", required, minimum=0)
     governing = ("no_load" if F_H_N_m == F_L_N_m == 0 else

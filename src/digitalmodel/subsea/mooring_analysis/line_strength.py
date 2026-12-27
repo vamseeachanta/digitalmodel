@@ -32,6 +32,8 @@ def ship_design_mbl(side_area_m2: float) -> float:
 
 def head_stern_breast_lines(side_area_m2: float, *, bulk_or_tanker: bool) -> float:
     """Head, stern and breast lines together, before rounding (3.3.1, 3.3.2)."""
+    if not isinstance(bulk_or_tanker, bool):
+        raise ValueError("bulk_or_tanker must be a boolean")
     constant = BULK_OR_TANKER if bulk_or_tanker else OTHER
     return 8.3e-4 * _positive("side_area_m2", side_area_m2) + constant
 

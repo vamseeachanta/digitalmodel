@@ -16,7 +16,7 @@ def test_weight_build_up_synthetic_annuli_and_gravity():
         steel_od_m=1.0, wall_m=0.2, corrosion_allowance_m=0.1,
         steel_density_kg_m3=8.0, corrosion_coating_m=0.1,
         corrosion_coating_density_kg_m3=3.0, concrete_m=0.1,
-        concrete_density_kg_m3=4.0, absorption_mass_fraction=0.5,
+        concrete_density_kg_m3=5.0, absorption_mass_fraction=0.2,
         marine_growth_m=0.1, marine_growth_density_kg_m3=2.0,
         field_joint_fraction=0.25, field_joint_m=0.05,
         field_joint_density_kg_m3=5.0, contents_density_kg_m3=1.0,

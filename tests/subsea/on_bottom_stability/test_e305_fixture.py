@@ -111,3 +111,15 @@ def test_private_reference_fixture_both_cases_g_9_81_within_0_1_percent():
     comparisons = compare_fixture(fixture)
     assert comparisons
     assert all(row['relative_error'] <= 0.001 for row in comparisons)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_preserve_conversion_sources(tmp_path, index):
+    from digitalmodel.subsea.on_bottom_stability.e305_fixture import convert_workbook
+
+    sources = synthetic_workbook_and_map(tmp_path)[:2]
+    target = sources[index]
+    original = target.read_bytes()
+    with pytest.raises(ValueError, match="output"):
+        convert_workbook(*sources, target, repository_root=ROOT)
+    assert target.read_bytes() == original

@@ -93,7 +93,7 @@ def test_sets_carry_into_the_stability_cases():
                                    water_depths_m=[1500])
     cases = expand_cases(
         pipes=PIPES, coating_thicknesses_m=[0.04], soils=["sand_rock"], peak_load_sets=LOADS,
-        friction_coefficients={"sand_rock": 0.6}, table="3-6", hydrodynamic_sets=sets,
+        friction_coefficients={"sand_rock": 0.6}, table="3-8", hydrodynamic_sets=sets,
         **DENSITIES,
     )
     assert len(cases) == 2
@@ -132,7 +132,7 @@ def test_sets_combine_with_the_table_3_1_roughness():
                                    water_depths_m=[1500])
     cases = expand_cases(
         pipes=PIPES, coating_thicknesses_m=[0.04], soils=["sand_rock"], peak_load_sets=LOADS,
-        friction_coefficients={"sand_rock": 0.6}, table="3-6", seabed="medium_sand",
+        friction_coefficients={"sand_rock": 0.6}, table="3-8", seabed="medium_sand",
         hydrodynamic_sets=sets, **DENSITIES,
     )
     assert [c["environment"]["seabed_roughness"]["z0_m"] for c in cases] == [4e-5, 4e-5]
@@ -175,3 +175,35 @@ def test_expansion_refuses_incomplete_hydrodynamic_gap(key, fault):
             peak_load_sets=LOADS, friction_coefficients={"sand_rock": 0.6}, table="3-6",
             hydrodynamic_sets=sets, **DENSITIES,
         )
+
+
+def _axes():
+    return dict(pipes=PIPES, coating_thicknesses_m=[0.04], soils=["sand_rock"],
+                peak_load_sets=LOADS, friction_coefficients={"sand_rock": 0.6},
+                hydrodynamic_sets=hydrodynamic_input_sets(
+                    ["gom_west"], return_periods_years=[100], water_depths_m=[1500]),
+                table="3-8", **DENSITIES)
+
+
+def test_hurricane_table():
+    args = _axes()
+    args["peak_load_sets"] = [dict(LOADS[0], peak_horizontal_n_per_m=290)]
+    with pytest.raises(ValueError, match="3-8"):
+        expand_cases(**dict(args, table="3-6"))
+    result = evaluate_case(expand_cases(**args)[0])
+    assert result["required_weight_n_per_m"] == pytest.approx(1.64 * (290 / .6 + 200))
+    assert not result["is_stable"]
+
+
+@pytest.mark.parametrize("axis", ["pipes", "peak_load_sets", "hydrodynamic_sets"])
+def test_single_pass_axis(axis):
+    args = _axes()
+    args[axis] = iter(args[axis])
+    cases = expand_cases(**args)
+    assert len(cases) == 1
+    assert not evaluate_case(cases[0])["is_stable"]
+
+
+def test_encoded_coatings():
+    with pytest.raises(TypeError, match="coating"):
+        expand_cases(**dict(_axes(), coating_thicknesses_m=bytearray(b".04")))
