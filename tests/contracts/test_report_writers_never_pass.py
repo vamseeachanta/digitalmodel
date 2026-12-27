@@ -1283,6 +1283,7 @@ EXCLUDED: dict[str, str] = {
     "solvers/openfoam/motion.py": _DECK,
     "solvers/openfoam/partial_fill.py": _DECK,
     "solvers/openfoam/pressure_taps.py": _DECK,
+    "solvers/openfoam/residual_report.py": _NEEDS_RUN + "; reads an OpenFOAM solver log (#9061)",
     "solvers/openfoam/solver_contracts.py": _DECK,
     "solvers/openfoam/residual_report.py": "residual-history report from #9061; its "
     "diverging verdicts are covered by tests/solvers/openfoam/test_residual_report.py, "

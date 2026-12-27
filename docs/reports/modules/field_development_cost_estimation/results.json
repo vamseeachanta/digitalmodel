@@ -1,0 +1,34 @@
+{
+  "base": {
+    "citations": [
+      "complexity_factor",
+      "usd_per_tonne"
+    ],
+    "complexity_factor": 1.5,
+    "price_base_year": 2024,
+    "total_usd": "300.00",
+    "usd_per_tonne": 20.0,
+    "weight_tonnes": 10.0
+  },
+  "exact_decimal": {
+    "float_product": "0.06000000000000001",
+    "inputs": [
+      0.1,
+      0.2,
+      3.0
+    ],
+    "total_usd": "0.06"
+  },
+  "half_even": {
+    "0.125": "0.12",
+    "0.135": "0.14"
+  },
+  "refusals": {
+    "boolean_weight": "ValueError: weight_tonnes must be a positive finite number",
+    "future_base_year": "ValueError: price_base_year must be an integer calendar year from 1 to 2026",
+    "missing_citation": "CitationResolutionError: CitationResolutionError: code_id='usd_per_tonne' wiki_path='' reason=citation_missing",
+    "rate_units_usd_per_t": "ValueError: usd_per_tonne units must be USD/tonne",
+    "rounds_to_zero": "ValueError: total_usd must be a positive finite number"
+  },
+  "today": "2026-06-30"
+}

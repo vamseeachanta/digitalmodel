@@ -74,7 +74,7 @@ def test_standard_editions_match_r1(text):
 
 def test_every_gap_issue_is_complete(text):
     named = {g for r in rows(section(text, "Coverage map")) for g in re.findall(r"G\d+", r[6])}
-    issues = section(text, "Gap issues to open")
+    issues = section(text, "Gap issues")
     blocks = dict(re.findall(r"^### (G\d+) — .*?\n(.*?)(?=^### |\Z)", issues, re.M | re.S))
     assert named and named <= set(blocks)
     r2 = r2_ids()
@@ -98,3 +98,19 @@ def test_wiki_checklist_uses_primary_sources(text):
 def test_relative_links_resolve(text):
     for link in re.findall(r"\]\((\.\./[^)#]+)", text):
         assert (MAP.parent / link).is_file(), link
+
+
+def test_every_gap_issue_is_opened(text):
+    """Each gap block names its opened issue, and the map row links the same issue."""
+    issues = section(text, "Gap issues")
+    blocks = dict(re.findall(r"^### (G\d+) — .*?\n(.*?)(?=^### |\Z)", issues, re.M | re.S))
+    assert blocks
+    opened = {}
+    for gid, body in blocks.items():
+        m = re.search(r"^- \*\*Issue:\*\* #(\d+)$", body, re.M)
+        assert m, gid
+        opened[gid] = m.group(1)
+    assert len(set(opened.values())) == len(opened)
+    for row in rows(section(text, "Coverage map")):
+        for gid in re.findall(r"G\d+", row[6]):
+            assert f"{gid} (#{opened[gid]})" in row[6], (row[0], gid)
