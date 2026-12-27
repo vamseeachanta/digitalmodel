@@ -202,25 +202,190 @@ def _scalar_name(value: Any) -> str | None:
     return str(value)
 
 
-_INDEXED_KEY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*\[\s*(\d+)\s*\]\s*$")
+_INDEXED_KEY = re.compile(r"^\s*([A-Za-z][A-Za-z0-9]*)\s*\[\s*([0-9]+)\s*\]\s*$")
+_DIRECTIVES = {"BaseFile", "IncludeFile", "includefile", "<<"}
 
 
-def _indexed_name(key: Any) -> str | None:
-    """Property name of a native indexed assignment such as ``StageDuration[3]``.
+def _indexed_key(key: Any) -> tuple[str, int] | None:
+    """(property, index) of a native indexed assignment such as ``StageDuration[3]``.
 
     Orcina, OrcaFlex help, Text data files, Examples of setting data
     (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles%2CExamplesofsettingdata.htm)
-    sets one table cell with ``Name[index]: value``. Returns None for any other key.
+    sets one table cell with ``Name[index]: value``; table rows are numbered
+    from 1. Returns None for any other key, including non-text keys.
     """
     if not isinstance(key, str):
         return None
     match = _INDEXED_KEY.match(key)
-    return match.group(1) if match else None
+    return (match.group(1), int(match.group(2))) if match else None
 
 
-def _indexed_values(container: dict, name: str) -> list[tuple[str, Any]]:
-    """(key, value) pairs of every indexed assignment to ``name`` in a mapping."""
-    return [(key, value) for key, value in container.items() if _indexed_name(key) == name]
+def _indexed_name(key: Any) -> str | None:
+    """Property name of a native indexed assignment; None for any other key."""
+    indexed = _indexed_key(key)
+    return indexed[0] if indexed else None
+
+
+def _row_count(value: Any) -> int | None:
+    """A known active row count: a plain positive int (not bool); None if unknown."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None
+    return value
+
+
+def _index_issue(key: str, rows: int | None) -> str | None:
+    """Message for a table index of 0 or above a known row count; None if in range."""
+    index = _indexed_key(key)[1]
+    if index == 0:
+        return f"{key}: table index 0 is invalid; OrcaFlex table rows start at 1"
+    if rows is not None and index > rows:
+        return f"{key}: table index {index} exceeds the {rows} active rows"
+    return None
+
+
+def _construct(node: yaml.Node) -> Any:
+    loader = yaml.SafeLoader("")
+    try:
+        return loader.construct_object(node, deep=True)
+    finally:
+        loader.dispose()
+
+
+def _source_pairs(node: yaml.Node) -> list[tuple[Any, Any]] | None:
+    """Assignments of a mapping node in source order, repeated keys included.
+
+    A mapping with a merge key is read after merging (yaml.org/type/merge).
+    Returns None for a node that is not a mapping.
+    """
+    if not isinstance(node, yaml.MappingNode):
+        return None
+    if any(key.tag == "tag:yaml.org,2002:merge" for key, _ in node.value):
+        value = _construct(node)
+        return list(value.items()) if isinstance(value, dict) else None
+    return [(_construct(key), _construct(value)) for key, value in node.value]
+
+
+def _stage_duration_issues(pairs: list[tuple[Any, Any]], state: dict) -> list[str]:
+    """Check every stage duration assignment of one General section in source order.
+
+    Orcina, Text data files: data are read in source order, so each assignment
+    is checked against the method and stage count active at its line. ``state``
+    holds ``method`` and ``rows`` and is updated in place, so a repeated
+    General section continues from the one before it.
+
+    Domain of each duration: a real, finite number greater than zero (s),
+    checked by ``digitalmodel.common.validate.positive``; bool, None, NaN,
+    infinity, text, dates, times and collections are refused. A list form must
+    be nonempty. An indexed form needs a table index from 1 to the known row
+    count (an earlier ``StageCount`` or ``StageDuration`` list). Orcina's
+    analysis data make stage durations unavailable in a frequency-domain
+    analysis
+    (https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata%2CAnalysis.htm).
+    """
+    issues: list[str] = []
+    for key, value in pairs:
+        if key in _DIRECTIVES:
+            state.update(method=None, rows=None)
+        elif key == "DynamicsSolutionMethod":
+            state["method"] = value
+        elif key == "StageCount":
+            state["rows"] = _row_count(value)
+        elif key == "StageDuration" or _indexed_name(key) == "StageDuration":
+            if state["method"] == "Frequency domain":
+                issues.append(f"{key} is unavailable with DynamicsSolutionMethod Frequency domain")
+                continue
+            if key == "StageDuration":
+                if not isinstance(value, list) or not value:
+                    issues.append("StageDuration must be a nonempty list")
+                    continue
+                state["rows"] = len(value)
+                cells = [(f"StageDuration[{idx}]", item) for idx, item in enumerate(value)]
+            else:
+                index_issue = _index_issue(key, state["rows"])
+                if index_issue:
+                    issues.append(index_issue)
+                cells = [(key, value)]
+            for name, item in cells:
+                try:
+                    positive(name, item)
+                except (TypeError, ValueError) as exc:
+                    issues.append(str(exc))
+    return issues
+
+
+def _line_type_issues(lines: Any, defined: set[str], defined_anywhere: set[str]):
+    """(severity, message) for each LineType reference of one Lines section.
+
+    ``defined`` holds the names defined before this section; a name defined
+    only later in the file is a forward reference (Orcina, Text data files).
+    An indexed ``LineType[n]`` needs 1 <= n <= a known NumberOfSections.
+    """
+    issues = []
+    for idx, line in enumerate(lines if isinstance(lines, list) else []):
+        if not isinstance(line, dict):
+            continue
+        for key in line:
+            if _indexed_name(key) == "LineType":
+                index_issue = _index_issue(key, _row_count(line.get("NumberOfSections")))
+                if index_issue:
+                    issues.append((Severity.ERROR, f"Lines[{idx}] {index_issue}"))
+        for name in _line_type_references(line):
+            if name in defined:
+                continue
+            if name in defined_anywhere:
+                issues.append((Severity.ERROR,
+                               f"Lines[{idx}] references LineType {name!r} before its definition"))
+            elif defined_anywhere:
+                issues.append((Severity.WARNING,
+                               f"Lines[{idx}] references LineType '{name}' which is not defined in this file"))
+    return issues
+
+
+def _line_type_names(line_types: Any) -> set[str]:
+    return {_scalar_name(lt["Name"]) for lt in line_types if isinstance(lt, dict)
+            and _scalar_name(lt.get("Name")) is not None} if isinstance(line_types, list) else set()
+
+
+def _source_order_issues(raw_text: str, fragment: bool):
+    """(severity, property, message) from every source occurrence of a section.
+
+    Works on the composed node graph, so a repeated ``General``, ``Lines`` or
+    ``LineTypes`` section, or a repeated key, cannot hide an earlier
+    assignment (second-reader round 4, points 1 to 4). The model starts with
+    the default implicit time-domain method; a base file, include or merge
+    leaves the method and row count unknown. A fragment is included into a
+    model whose method is unknown.
+    """
+    root = yaml.compose(raw_text, Loader=yaml.SafeLoader)
+    if not isinstance(root, yaml.MappingNode):
+        return []
+    general = {"method": None if fragment else "Implicit time domain", "rows": None}
+    if fragment:
+        return [(Severity.ERROR, "StageDuration", message)
+                for message in _stage_duration_issues(_source_pairs(root) or [], general)]
+    sections = [(key.value if isinstance(key, yaml.ScalarNode) else None, value)
+                for key, value in root.value]
+    defined_anywhere: set[str] = set()
+    for name, node in sections:
+        if name == "LineTypes":
+            defined_anywhere |= _line_type_names(_construct(node))
+    issues, defined = [], set()
+    for name, node in sections:
+        if name in _DIRECTIVES:
+            general.update(method=None, rows=None)
+        elif name == "General":
+            pairs = _source_pairs(node)
+            if pairs is None:
+                general.update(method=None, rows=None)
+            else:
+                issues.extend((Severity.ERROR, "StageDuration", message)
+                              for message in _stage_duration_issues(pairs, general))
+        elif name == "LineTypes":
+            defined |= _line_type_names(_construct(node))
+        elif name == "Lines":
+            issues.extend((severity, "LineType", message) for severity, message
+                          in _line_type_issues(_construct(node), defined, defined_anywhere))
+    return issues
 
 
 def _line_type_references(line: dict) -> list[str]:
@@ -364,6 +529,10 @@ class OrcaFlexYAMLValidator:
             self._validate_fragment(data, result, filename)
         else:
             result.add(Severity.ERROR, f"Unrecognized YAML structure (type: {type(data).__name__})", file=filename)
+
+        if fmt in ("flat", "fragment"):
+            for severity, prop, message in _source_order_issues(raw_text, fmt == "fragment"):
+                result.add(severity, message, file=filename, prop=prop)
 
         _add_source_issues(result, source_issues, filename)
         return result
@@ -615,9 +784,6 @@ class OrcaFlexYAMLValidator:
         """Validate a fragment file (bare properties, not wrapped in a section)."""
         self._check_invalid_properties_recursive(data, result, filename)
         _check_water_depth(data, result, filename)
-        if "StageDuration" in data:
-            self._validate_stage_durations(data["StageDuration"], result, filename)
-        self._validate_indexed_stage_durations(data, result, filename)
 
         # Check for wave properties at top level (valid only inside WaveTrains list)
         for prop in WAVE_TRAIN_ONLY_PROPERTIES:
@@ -690,34 +856,6 @@ class OrcaFlexYAMLValidator:
     def _validate_general(self, gen: dict, result: ValidationResult, filename: str) -> None:
         """Validate General section properties."""
         self._check_invalid_properties(gen, result, filename)
-
-        if "StageDuration" in gen:
-            self._validate_stage_durations(gen["StageDuration"], result, filename)
-        self._validate_indexed_stage_durations(gen, result, filename)
-
-    def _validate_indexed_stage_durations(self, container, result, filename):
-        """Each ``StageDuration[n]`` assignment must be finite and positive (s).
-
-        Domain: a real, finite number greater than zero, checked by
-        ``digitalmodel.common.validate.positive``; bool, None, NaN, infinity,
-        text, dates and collections are refused.
-        """
-        for key, value in _indexed_values(container, "StageDuration"):
-            try:
-                positive(key, value)
-            except (TypeError, ValueError) as exc:
-                result.add(Severity.ERROR, str(exc), file=filename, prop="StageDuration")
-
-    def _validate_stage_durations(self, durations, result, filename):
-        if not isinstance(durations, list) or not durations:
-            result.add(Severity.ERROR, "StageDuration must be a nonempty list",
-                       file=filename, prop="StageDuration")
-            return
-        for idx, value in enumerate(durations):
-            try:
-                positive(f"StageDuration[{idx}]", value)
-            except (TypeError, ValueError) as exc:
-                result.add(Severity.ERROR, str(exc), file=filename, prop="StageDuration")
 
     def _validate_wave_trains(self, wave_trains: Any, result: ValidationResult, filename: str) -> None:
         """Validate WaveTrains structure."""
@@ -873,7 +1011,7 @@ class OrcaFlexYAMLValidator:
             self._check_invalid_properties(lt, result, filename)
 
     def _validate_lines(self, data: dict, result: ValidationResult, filename: str) -> None:
-        """Validate Lines section and cross-reference LineTypes."""
+        """Validate Lines records; _line_type_issues checks LineType references."""
         lines = data.get("Lines")
         if not isinstance(lines, list):
             result.add(
@@ -882,15 +1020,6 @@ class OrcaFlexYAMLValidator:
                 file=filename, prop="Lines",
             )
             return
-
-        # Mappings preserve the assignment order of local sections.
-        forward = "LineTypes" in data and list(data).index("Lines") < list(data).index("LineTypes")
-        known_line_types: set[str] = set()
-        lt_section = data.get("LineTypes")
-        if isinstance(lt_section, list):
-            for lt in lt_section:
-                if isinstance(lt, dict) and _scalar_name(lt.get("Name")) is not None:
-                    known_line_types.add(_scalar_name(lt["Name"]))
 
         for idx, line in enumerate(lines):
             if not isinstance(line, dict):
@@ -907,23 +1036,6 @@ class OrcaFlexYAMLValidator:
                     f"Lines[{idx}] is missing 'Name'",
                     file=filename, prop="Lines",
                 )
-
-            # Check LineType references, from a LineType key or from the
-            # LineType column of a combined table in any column order.
-            lt_names = _line_type_references(line)
-            if lt_names:
-                if known_line_types:
-                    for name in lt_names:
-                        if forward and name in known_line_types:
-                            result.add(Severity.ERROR,
-                                       f"Lines[{idx}] references LineType {name!r} before its definition",
-                                       file=filename, prop="LineType")
-                        elif name not in known_line_types:
-                            result.add(
-                                Severity.WARNING,
-                                f"Lines[{idx}] references LineType '{name}' which is not defined in this file",
-                                file=filename, prop="LineType",
-                            )
 
             # Validate Connection format
             conn = line.get("Connection")

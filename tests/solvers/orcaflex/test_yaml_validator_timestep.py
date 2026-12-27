@@ -189,7 +189,9 @@ def test_duplicate_relevant_keys_error_before_dictionary_collapse(tmp_path, rows
     result = check(tmp_path, general(*rows), strict_profile=True)
     assert not result.valid
     assert any("Duplicate mapping key" in issue.message for issue in result.errors)
-    assert result.warnings  # Assignment-time context diagnostics are retained.
+    # Assignment-time context diagnostics are retained. A conflict already
+    # established at the maximum's line is an error (second reader, round 4, point 5).
+    assert any(i.property == MAXIMUM and "Duplicate" not in i.message for i in result.issues)
 
 
 def test_duplicate_general_mappings_error(tmp_path):

@@ -93,10 +93,12 @@ def _maximum_issue(value, method, mode, ambiguous, placement):
         return "error", f"{MAXIMUM} must be a finite positive number"
     if placement == "wrong":
         return "error", f"{MAXIMUM} belongs in General, not this section"
-    if ambiguous or placement == "unknown":
-        return "warning", f"Unresolved or ambiguous General context for {MAXIMUM}"
+    # A conflict already established by preceding assignments, read in source
+    # order, is an error even where later context is ambiguous (round 4, point 5).
     if mode is False or method in EXPLICIT_METHODS or method == "Frequency domain":
         return "error", f"{MAXIMUM} conflicts with preceding solution method or variable-step mode"
+    if ambiguous or placement == "unknown":
+        return "warning", f"Unresolved or ambiguous General context for {MAXIMUM}"
     if mode is not True or method not in IMPLICIT_METHODS:
         return "warning", f"Unresolved inherited context for {MAXIMUM}"
     return None

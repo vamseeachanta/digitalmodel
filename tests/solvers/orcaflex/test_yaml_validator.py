@@ -734,3 +734,93 @@ def test_repeated_existing_includes_remain_valid(tmp_path, tmp_yaml):
     path = tmp_yaml("VesselTypes:\n  - Name: Hull\n    IncludeFile: hull.yml\n"
                     "    IncludeFile: rao.yml\n")
     assert validate_orcaflex_yaml(path).valid
+
+
+# Second-reader round 4 ------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    # Point 1: a repeated General section or key cannot hide an earlier duration.
+    "General: {StageDuration: [-20, 50]}\nGeneral: {ImplicitConstantTimeStep: 0.1}",
+    "General:\n  StageDuration[1]: .nan\n  StageDuration[1]: 10",
+    "General: {StageDuration: [10, 50]}\nGeneral: {StageDuration: [10, .nan]}",
+])
+def test_repeated_general_checks_every_stage_duration(tmp_yaml, text):
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not result.valid
+    assert any(i.property == "StageDuration" for i in result.errors)
+
+
+def test_repeated_lines_reference_checked_at_each_occurrence(tmp_yaml):
+    # Point 2: the first Lines section precedes the LineTypes definition.
+    text = ("Lines: [{Name: L, LineType: [Chain]}]\nLineTypes: [{Name: Chain}]\n"
+            "Lines: [{Name: Later}]")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not result.valid
+    assert any(i.property == "LineType" and "before its definition" in i.message
+               for i in result.errors)
+
+
+def test_repeated_lines_after_definition_is_valid(tmp_yaml):
+    text = ("LineTypes: [{Name: Chain}]\nLines: [{Name: A, LineType: [Chain]}]\n"
+            "Lines: [{Name: B, LineType: [Chain]}]")
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not any(i.property == "LineType" for i in result.issues), result.issues
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text, prop", [
+    # Point 3: table indices are one-based and bounded by a known row count.
+    ("General: {StageCount: 2, 'StageDuration[0]': 10}", "StageDuration"),
+    ("General: {StageCount: 2, 'StageDuration[3]': 10}", "StageDuration"),
+    ("General: {StageDuration: [10, 20], 'StageDuration[3]': 10}", "StageDuration"),
+    ("StageDuration[0]: 10", "StageDuration"),
+    ("LineTypes: [{Name: Chain}]\n"
+     "Lines: [{Name: L, NumberOfSections: 1, 'LineType[0]': Chain}]", "LineType"),
+    ("LineTypes: [{Name: Chain}]\n"
+     "Lines: [{Name: L, NumberOfSections: 1, 'LineType[2]': Chain}]", "LineType"),
+])
+def test_out_of_range_table_index_is_invalid(tmp_yaml, strict, text, prop):
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert not result.valid
+    assert any(i.property == prop and "index" in i.message for i in result.errors)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("text", [
+    "General: {StageCount: 2, 'StageDuration[2]': 10}",
+    "General: {StageDuration: [10, 20], 'StageDuration[2]': 30}",
+    "LineTypes: [{Name: Chain}]\n"
+    "Lines: [{Name: L, NumberOfSections: 2, 'LineType[2]': Chain}]",
+])
+def test_in_range_table_index_is_valid(tmp_yaml, strict, text):
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert result.valid, result.errors
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("durations", ["StageDuration: [10, 100]", "StageDuration[1]: 10"])
+def test_frequency_domain_rejects_stage_durations(tmp_yaml, strict, durations):
+    # Point 4: stage durations are unavailable in a frequency-domain analysis.
+    text = f"General:\n  DynamicsSolutionMethod: Frequency domain\n  {durations}"
+    result = validate_orcaflex_yaml(tmp_yaml(text), strict_profile=strict)
+    assert not result.valid
+    assert any(i.property == "StageDuration" and "Frequency domain" in i.message
+               for i in result.errors)
+
+
+def test_stage_durations_before_frequency_domain_are_read_earlier(tmp_yaml):
+    text = "General:\n  StageDuration: [10, 100]\n  DynamicsSolutionMethod: Frequency domain"
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not any("Frequency domain" in i.message for i in result.issues), result.issues
+
+
+@pytest.mark.parametrize("first", [
+    "{DynamicsSolutionMethod: Explicit}", "{ImplicitUseVariableTimeStep: No}",
+])
+def test_repeated_general_reports_known_maximum_conflict(tmp_yaml, first):
+    # Point 5: an established conflict is an error before any ambiguity warning.
+    text = f"General: {first}\nGeneral: {{ImplicitVariableMaxTimeStep: 0.1}}"
+    result = validate_orcaflex_yaml(tmp_yaml(text))
+    assert not result.valid
+    assert any(i.property == "ImplicitVariableMaxTimeStep" and "conflicts" in i.message
+               for i in result.errors)
