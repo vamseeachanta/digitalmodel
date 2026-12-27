@@ -249,6 +249,8 @@ def test_citation_source_rejects_non_text_output(monkeypatch):
 # Issue 2738: a row is `fixed` only when a solver-free regression in
 # test_pack_gates.py exercises the corrected behaviour named in its reason.
 FIXED_REGRESSIONS = {
+    "S006": ("test_g5_dry_run_does_not_record_solver_execution",
+             "test_g5_failed_run_clears_stale_solver_execution"),
     "S009": ("test_g5_state_refuses_incomplete_results", "test_quality_state_matches_checks"),
     "S017": ("test_uncomputed_checks_never_pass",),
     "S018": ("test_uncomputed_checks_never_pass",),
