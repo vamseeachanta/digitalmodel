@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from decimal import Decimal
 import json
 from pathlib import Path
 import re
@@ -32,6 +33,8 @@ import sys
 from typing import Any
 
 import yaml
+
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_REGISTRY = REPO_ROOT / "docs/domains/cfd/benchmark-registry.yaml"
@@ -58,6 +61,11 @@ ENTRY_FIELDS = (
     "last_run",
 )
 COMPARATORS = ("max_abs", "min", "max", "equals")
+# A max_abs check names the unit of the stored value and whether the record
+# stores a signed error or its magnitude (#9148); the bound is the same.
+MAX_ABS_UNITS = ("%", "1")
+MAX_ABS_STORED = ("signed", "magnitude")
+MAX_ABS_SOURCE = "docs/domains/cfd/benchmark-registry.yaml, evidence max_abs bound"
 
 _CLAIM = re.compile(r"\bvalidated\b", re.IGNORECASE)
 _NEGATION = re.compile(
@@ -79,6 +87,7 @@ class EvidenceResult:
     value: Any
     ok: bool
     message: str
+    criterion: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -136,6 +145,14 @@ def validate_registry(
             ):
                 problems.append(
                     f"{eid}: evidence check needs record, select and one of {COMPARATORS}"
+                )
+            if "max_abs" in check and (
+                check.get("unit") not in MAX_ABS_UNITS
+                or check.get("stored") not in MAX_ABS_STORED
+            ):
+                problems.append(
+                    f"{eid}: max_abs check needs unit in {MAX_ABS_UNITS} "
+                    f"and stored in {MAX_ABS_STORED}"
                 )
     if programme_cases is not None:
         by_id = {e.get("id"): e for e in registry["entries"]}
@@ -196,13 +213,37 @@ def select(obj: Any, selector: str | list[Any]) -> Any:
     return current
 
 
-def _compare(value: Any, check: dict[str, Any]) -> tuple[bool, str]:
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as written in the record (0.05, not 0.0500...03)."""
+    return Decimal(repr(float(value)))
+
+
+def _compare(
+    value: Any, check: dict[str, Any]
+) -> tuple[bool, str] | tuple[bool, str, dict[str, Any]]:
     if "equals" in check:
         return value == check["equals"], f"{value!r} == {check['equals']!r}"
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False, f"{value!r} is not a number"
     if "max_abs" in check:
-        return abs(value) <= check["max_abs"], f"|{value:.6g}| <= {check['max_abs']}"
+        unit = check.get("unit")
+        if unit not in MAX_ABS_UNITS:
+            return False, f"max_abs check needs a unit in {MAX_ABS_UNITS}, got {unit!r}"
+        # Shared absolute_residual of the stored value about zero: its magnitude,
+        # whether the record stores a signed error or already its magnitude.
+        criterion = Criterion(
+            "absolute_residual",
+            "<=",
+            unit,
+            Quantity(_exact(check["max_abs"]), unit),
+            MAX_ABS_SOURCE,
+        )
+        result = criterion.evaluate(Quantity(_exact(value), unit), Quantity("0", unit))
+        return (
+            result.status == "PASS",
+            f"|{value:.6g}| <= {check['max_abs']} {unit}",
+            result.to_record(),
+        )
     if "min" in check:
         return value >= check["min"], f"{value:.6g} >= {check['min']}"
     return value <= check["max"], f"{value:.6g} <= {check['max']}"
@@ -227,8 +268,13 @@ def check_evidence(
                 EvidenceResult(entry["id"], record, label, None, False, str(exc))
             )
             continue
-        ok, message = _compare(value, check)
-        results.append(EvidenceResult(entry["id"], record, label, value, ok, message))
+        ok, message, *criterion = _compare(value, check)
+        results.append(
+            EvidenceResult(
+                entry["id"], record, label, value, ok, message,
+                criterion[0] if criterion else None,
+            )
+        )
     return results
 
 

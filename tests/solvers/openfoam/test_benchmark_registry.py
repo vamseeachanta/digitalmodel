@@ -98,7 +98,7 @@ def test_failing_evidence_is_reported(tmp_path: Path) -> None:
     (tmp_path / "r.json").write_text(json.dumps({"err": 7.5}), encoding="utf-8")
     entry = {
         "id": "X",
-        "evidence": [{"record": "r.json", "select": "err", "max_abs": 5.0}],
+        "evidence": [{"record": "r.json", "select": "err", "max_abs": 5.0, "unit": "%", "stored": "signed"}],
     }
     (result,) = br.check_evidence(entry, tmp_path)
     assert not result.ok and result.value == 7.5
@@ -215,3 +215,59 @@ def test_fetch_checks_pinned_sha256(tmp_path: Path) -> None:
             opener=_fake_zenodo(payload, hashlib.md5(payload).hexdigest()),
             repo_root=ROOT,
         )  # noqa: S324
+
+
+# #9148: max_abs checks go through the shared absolute_residual operator.
+# Unit and stored form per check, read from the code that writes each record:
+# HT-02 reduce.py:94 Nu_error_pct = 100 (Nu/Nu_ref - 1), signed;
+# HT-02 reduce.py:89 mismatch_air_copper_pct = 100 |air + cu_o| / |air|;
+# HT-04 reduce.py:88 error_pct = 100 (R / R_measured - 1), signed;
+# maccamy_fuchs.py:769 force_rel_error = |F - F_ref| / F_ref;
+# sloshing_2d_analysis.py:210 rel_err = |f - f_an| / f_an (rounded to 5 places).
+MAX_ABS_FORMS_9148 = {
+    "runs[run=free_fine].Nu_error_pct": ("%", "signed"),
+    "runs[run=forced_fine].Nu_error_pct": ("%", "signed"),
+    "runs[run=forced_fine].mismatch_air_copper_pct": ("%", "magnitude"),
+    "runs[run=v5.6_fine].error_pct": ("%", "signed"),
+    "runs[run=v8.8_fine].error_pct": ("%", "signed"),
+    "runs[run=v11.5_fine].error_pct": ("%", "signed"),
+    "gate.force_rel_error": ("1", "magnitude"),
+    "free_decay.points[case=freedecay_hl15].rel_error": ("1", "magnitude"),
+    "free_decay.points[case=freedecay_hl30].rel_error": ("1", "magnitude"),
+}
+
+
+def test_every_max_abs_check_records_unit_and_stored_form_9148() -> None:
+    forms = {
+        check["select"]: (check.get("unit"), check.get("stored"))
+        for entry in REGISTRY["entries"]
+        for check in entry.get("evidence") or []
+        if "max_abs" in check
+    }
+    assert forms == MAX_ABS_FORMS_9148
+
+
+def test_max_abs_uses_shared_absolute_residual_operator_9148(tmp_path: Path) -> None:
+    """|-5.0 - 0| = 5.0 % is within the inclusive 5.0 % bound; 7.5 % is not."""
+    (tmp_path / "r.json").write_text(json.dumps({"a": -5.0, "b": 7.5}), encoding="utf-8")
+    check = {"record": "r.json", "max_abs": 5.0, "unit": "%", "stored": "signed"}
+    entry = {"id": "X", "evidence": [{**check, "select": "a"}, {**check, "select": "b"}]}
+    inside, outside = br.check_evidence(entry, tmp_path)
+    assert inside.ok and not outside.ok
+    record = inside.criterion
+    assert record["status"] == "PASS"
+    assert record["metric"] == {"numerator": "5", "denominator": "1"}
+    assert record["criterion"]["operator"] == "absolute_residual"
+    assert record["criterion"]["comparator"] == "<="
+    assert record["criterion"]["limit"] == {"value": "5.0", "unit": "%"}
+    assert record["reference"] == {"value": "0", "unit": "%"}
+    assert outside.criterion["status"] == "FAIL"
+
+
+def test_max_abs_without_unit_is_refused_9148(tmp_path: Path) -> None:
+    (tmp_path / "r.json").write_text(json.dumps({"a": 1.0}), encoding="utf-8")
+    entry = {"id": "X", "evidence": [{"record": "r.json", "select": "a", "max_abs": 5.0}]}
+    (result,) = br.check_evidence(entry, tmp_path)
+    assert not result.ok and "unit" in result.message
+    registry = {"entries": [{**entry, "status": "not run", "last_run": None}]}
+    assert any("unit" in p for p in br.validate_registry(registry))
