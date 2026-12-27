@@ -1,0 +1,1 @@
+- OpenFOAM: `residual_report` writes a residual-history report (initial residual per field, least-squares convergence rate, divergence flag) as one offline HTML file (#9052).
