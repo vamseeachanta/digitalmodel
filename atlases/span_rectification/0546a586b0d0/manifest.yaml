@@ -26,7 +26,7 @@ validation:
   passes: true
 provenance:
   basename: span_rectification
-  code_version: ee630a397c
+  code_version: d96801c860
   standards:
   - id: DNV-RP-F105
     edition: 2006-02
