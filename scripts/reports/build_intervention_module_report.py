@@ -24,6 +24,10 @@ CHANGES = [{
         "screen_economics now refuses a boolean or text net price (F1: True "
         "was read as 1 USD/bbl and '50' as 50 USD/bbl)."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Refuse blank output directories and durations as net prices. "
+              "Distinguish the synthetic check from the BSEE production example.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "screening.py", "methods.py", "conveyance.py")
@@ -192,7 +196,7 @@ nav a {{ margin-right: 1em; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>A synthetic well on a supplied harmonic decline (qi 1000 bbl/day, Di 0.002 1/day) produces 400 bbl/day against a fitted 500 bbl/day, a shortfall of {c['shortfall_fraction']:.3f}. The last three points all fall more than the caller's 0.15 criterion below the fit, so <code>candidate_screen</code> returns {esc(c['reason'])} [H, S]. Recovering 50 % to 100 % of the 100 bbl/day gap gives an uplift of {up[0]:.3f} to {up[1]:.3f} bbl/day. At a synthetic net price of 50 USD/bbl and a 4 to 14 day outage, the 365-day net cash lies between {e['net_cash_usd'][0]:,.3f} and {e['net_cash_usd'][1]:,.3f} USD, and payback from job start falls between {e['payback_from_start_days'][0]:.3f} and {e['payback_from_start_days'][1]:.3f} days. Every endpoint scenario pays out within the horizon [H, S]. Each value agrees with the hand arithmetic of section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed. <code>screen_economics</code> read the net price with a bare <code>float()</code>, so <code>True</code> became 1 USD/bbl and the text <code>"50"</code> became 50 USD/bbl without error (F1). A boolean or non-real value now raises ValueError. Four findings stay open (section 8). The economics are undiscounted, constant-uplift screening identities. No reservoir diagnosis, treatment efficacy, field cost or well-barrier acceptance is established.</p>
+<p>The code review found one defect, now fixed. <code>screen_economics</code> read the net price with a bare <code>float()</code>, so <code>True</code> became 1 USD/bbl and the text <code>"50"</code> became 50 USD/bbl without error (F1). Booleans, durations and other non-price inputs now raise ValueError. Four findings stay open (section 8). The economics are undiscounted, constant-uplift screening identities. No reservoir diagnosis, treatment efficacy, field cost or well-barrier acceptance is established.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -213,7 +217,7 @@ nav a {{ margin-right: 1em; }}
 <p>Economics, H = 365 day, q0 = 400 bbl/day, p = 50 USD/bbl. Deferred oil 400 × 4 = 1,600 to 400 × 14 = 5,600 bbl. Incremental oil: least is u = 50, d = 14: 50 × 351 − 5,600 = 11,950 bbl; most is u = 100, d = 4: 100 × 361 − 1,600 = 34,500 bbl. Net cash: least 50 × 11,950 − 500,000 = 97,500 USD; most 50 × 34,500 − 300,000 = 1,425,000 USD. Payback after restart: shortest (300,000 + 50 × 400 × 4) / (50 × 100) = 76 day; longest (500,000 + 50 × 400 × 14) / (50 × 50) = 312 day. From job start: 80 to 326 day, below the 365-day horizon, so every case pays out [H].</p>
 <p>Reference envelope for coiled tubing, as cited in the module: duration 4 to 14 day (RPSEA Task 2 (2010) Table 6, sand wash 4 d; IATMI22-187 Table 1, 14 d) [S]. <code>reference_estimate</code> also returns a cited US-onshore unit day-rate band and a unit-hire sensitivity (duration × rate at the band ends). This report does not reproduce those vendor prices; they are in the module source with their citation [S].</p>
 <h2 id="s6">6. Checks</h2>
-<p><code>tests/reporting/test_intervention_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the numbers of section 5. It shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/well/intervention/test_review_7995.py</code> holds the F1 counterexamples [T]. The comparator class is closed-form hand calculation. The module has no measured-production or independent economic-tool comparison.</p>
+<p><code>tests/reporting/test_intervention_module_report.py</code> checks the committed <a href="results.json">results.json</a> and a fresh API call against the numbers of section 5. It shows that a 0.1 % error fails that check, rebuilds the report byte for byte and checks the manifest digests. <code>tests/well/intervention/test_review_7995.py</code> holds the F1 counterexamples [T]. The comparator class is closed-form hand calculation. This synthetic report has no measured-production or independent economic-tool comparison. Separately, <code>test_public_bsee_example</code> in <code>tests/well/intervention/test_screening.py</code> compares April production from BSEE Report 4081 (20.5 bbl/day over two producing days) with a fitted 53.938 bbl/day. The shortfall is 61.99 %. The intervention outcomes remain unvalidated.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Quantity</th><th>Low</th><th>High</th></tr></thead><tbody>{econ_rows}</tbody></table>
 <p class="caption">Table 5. Uplift and economics bounds from the public API. Pays out in all cases: {'yes' if e['pays_out_in_all_cases'] else 'no'}.</p>
@@ -222,7 +226,7 @@ nav a {{ margin-right: 1em; }}
 <p>Coiled-tubing reference duration from <code>reference_estimate</code>: {r['duration_days'][0]:.0f} to {r['duration_days'][1]:.0f} day, readiness {esc(r['readiness'])}; the rate band is not reproduced here. Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> <code>screen_economics</code> converted the net price with <code>float()</code>, which accepts <code>True</code> (1.0), <code>False</code> (0.0) and numeric text. A boolean or non-real value now raises ValueError. NumPy reals are still accepted [S, T].</li>
+<li><b>F1, fixed.</b> <code>screen_economics</code> converted the net price with <code>float()</code>, which accepts <code>True</code> (1.0), <code>False</code> (0.0) and numeric text. Booleans, durations and other non-price inputs now raise ValueError. NumPy reals are still accepted [S, T].</li>
 <li><b>F2, open.</b> <code>deferred_oil_bbl</code> is q0 × d even when the outage exceeds the horizon, while the incremental oil uses min(d, H). The two outputs then use different windows [S].</li>
 <li><b>F3, open.</b> <code>uplift_from_shortfall</code> accepts any candidate result, including a stale or insufficient history. The caller must check <code>candidate</code> first [S].</li>
 <li><b>F4, open.</b> The reference day rates are US-onshore unit rates. The module refuses subsea methods rather than transfer them offshore. No offshore spread cost is available [S].</li>
@@ -268,6 +272,8 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if isinstance(output_dir, str) and not output_dir.strip():
+        raise ValueError("output directory must not be blank")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -286,7 +292,7 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", required=True)
     build(parser.parse_args().output_dir)
 
 

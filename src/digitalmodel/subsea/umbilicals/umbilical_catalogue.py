@@ -75,6 +75,7 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common.validate import in_range, positive
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -204,17 +205,20 @@ def line_type(row: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, A
     if not (isinstance(seawater_density_kg_m3, (int, float))
             and math.isfinite(seawater_density_kg_m3) and seawater_density_kg_m3 > 0):
         raise ValueError("seawater density must be a finite positive number")
-    displaced = seawater_density_kg_m3 * math.pi / 4.0 * row["outer_diameter_m"] ** 2
+    diameter = positive("outer_diameter_m", row["outer_diameter_m"])
+    mass = positive("mass_per_length_kg_m", row["mass_per_length_kg_m"])
+    displaced = seawater_density_kg_m3 * math.pi / 4.0 * diameter ** 2
     keys = ("role", "outer_diameter_m", "bending_stiffness_n_m2", "axial_stiffness_n",
             "torsional_stiffness_n_m2", "minimum_bend_radius_m",
             "normal_added_mass_coefficient", "normal_drag_coefficient",
             "axial_drag_coefficient")
     out = {"name": row["id"], **{key: row[key] for key in keys},
-           "mass_in_air_kg_per_m": row["mass_per_length_kg_m"],
+           "mass_in_air_kg_per_m": mass,
            "displaced_mass_kg_per_m": displaced,
-           "submerged_mass_kg_per_m": row["mass_per_length_kg_m"] - displaced}
+           "submerged_mass_kg_per_m": mass - displaced}
     if row["torsional_stiffness_n_m2"] is None:
-        out["torsional_note"] = "not established: the source model leaves torsion out (GJ = 0)"
+        out["torsional_note"] = (
+            "Stiffness not established (GJ = 0). The line's IncludeTorsion setting controls torsion.")
     if row["minimum_bend_radius_m"] is None:
         out["minimum_bend_radius_note"] = "not established: the source model states none"
     return out
@@ -323,7 +327,7 @@ def load_case_specs(
         load_cases: Output of ``environmental_load_cases.generate_cases``.
         wave: Wave settings the load case does not give: a nonempty
             ``theory`` and its other parameters (for example a JONSWAP
-            ``gamma``). Hs and Tp come from each load case; a wave height or
+            ``gamma`` in (1, 7]). Hs and Tp come from each load case; a wave height or
             period here is refused.
         current_profile: ``[[depth_m, factor], ...]`` with ``[0, 1]`` first;
             ``None`` leaves the generator's uniform default.
@@ -342,7 +346,14 @@ def load_case_specs(
         raise CaseSpecError("wave: expected a mapping with the wave theory, "
                             f"got {type(wave).__name__}")
     base = base_case_spec(config_id, directory)
-    base["environment"]["wave"] = copy.deepcopy(dict(wave))
+    settings = copy.deepcopy(dict(wave))
+    if "gamma" in settings:
+        # Match the modular generator WaveTrain field and keep the omitted default.
+        try:
+            settings["gamma"] = in_range("wave.gamma", settings["gamma"], 1, 7, low_inclusive=False)
+        except (TypeError, ValueError) as exc:
+            raise CaseSpecError(str(exc)) from exc
+    base["environment"]["wave"] = settings
     base["environment"]["current"] = ({} if current_profile is None
                                       else {"profile": copy.deepcopy(current_profile)})
     base["basis"] = {

@@ -36,13 +36,23 @@ Not established here: a reduction of unit shaft friction in tension, the pile
 and plug weight in the pullout capacity, lateral pile response, group effects
 and cyclic degradation of capacity.
 
-Accepted input: loads as a mapping of pile id to load [kN] or a sequence of
-(id, load) pairs; capacities as a mapping of the same ids to a
-``PileCapacityResult`` or to a capacity in kN. Ids are non-empty strings,
-unique, and the two sets of ids must match. Loads and capacities are finite
-numbers above zero; bool, None, NaN, inf, str, zero and negative values are
-refused. An empty set is refused, because a summary of nothing would read as
-a pass.
+Accepted input (checked with ``digitalmodel.common.validate``): loads as a
+mapping of pile id to load [kN] or an iterable of (id, load) tuples;
+capacities as a mapping of the same ids to a ``PileCapacityResult`` (or, in
+tension, an ``AxialCapacityResult`` or a tension case result) or to a capacity
+in kN. Ids are non-empty strings, unique, and the two sets of ids must match.
+Loads, capacities and the required FOS are real scalars above zero
+(``validate.positive``): a Python int, float, Fraction or Decimal, a NumPy
+integer or float, or a 0-d numeric array. Refused, always with ValueError:
+loads of None or not iterable, an empty set (a summary of nothing would read
+as a pass), bool and NumPy bool, None, NaN, inf, zero and negative values,
+masked entries, complex numbers, ``timedelta``, ``datetime``,
+``np.timedelta64``, ``np.datetime64`` and text such as "1000".
+
+The note rounds the governing FOS to 4 significant digits, unless the
+rounding would put it on or across the printed required FOS; then it prints
+the FOS in full, so a FOS of 1.49996 reads "FOS 1.49996 < 1.5", never
+"FOS 1.5 < 1.5".
 """
 
 from __future__ import annotations
@@ -50,7 +60,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from digitalmodel.common._screening import require_positive
+from digitalmodel.common import validate
+from digitalmodel.common._screening import compared_texts
 from digitalmodel.geotechnical.pile_axial_cases import TENSION_GAPS, TENSION_SOURCE
 from digitalmodel.geotechnical.pile_capacity import PileCapacityResult
 from digitalmodel.geotechnical.piles import AxialCapacityResult
@@ -84,7 +95,12 @@ class PileFOSSummary:
 
 
 def _loads(loads: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[tuple[str, float]]:
-    raw = list(loads.items()) if isinstance(loads, Mapping) else list(loads)
+    if isinstance(loads, Mapping):
+        raw = list(loads.items())
+    elif isinstance(loads, (str, bytes)) or not isinstance(loads, Iterable):
+        raise ValueError(f"pile loads must be a mapping or (id, load) pairs, got {loads!r}")
+    else:
+        raw = list(loads)
     if not raw:
         raise ValueError("pile loads are empty: nothing to summarise")
     seen: set[str] = set()
@@ -98,22 +114,22 @@ def _loads(loads: Mapping[str, object] | Iterable[tuple[str, object]]) -> list[t
         if pile_id in seen:
             raise ValueError(f"pile id {pile_id!r} is repeated")
         seen.add(pile_id)
-        if isinstance(load, (int, float)) and not isinstance(load, bool) and load < 0:
+        if validate.finite(f"axial load of {pile_id}", load) < 0:
             raise ValueError(
                 f"axial load of {pile_id} is {load!r}: tension pile FOS is not "
                 "established (pile_capacity gives compression capacity)"
             )
-        pairs.append((pile_id, require_positive(f"axial load of {pile_id}", load)))
+        pairs.append((pile_id, validate.positive(f"axial load of {pile_id}", load)))
     return pairs
 
 
 def _capacity(pile_id: str, value: object) -> tuple[float, str]:
     if isinstance(value, PileCapacityResult):
         return (
-            require_positive(f"capacity of {pile_id}", value.total_capacity_kn),
+            validate.positive(f"capacity of {pile_id}", value.total_capacity_kn),
             value.standard,
         )
-    return require_positive(f"capacity of {pile_id}", value), "caller value [kN]"
+    return validate.positive(f"capacity of {pile_id}", value), "caller value [kN]"
 
 
 def summarise_pile_fos(
@@ -138,7 +154,7 @@ def _tension_capacity(pile_id: str, value: object) -> tuple[float, str, tuple[st
     if isinstance(value, (PileCapacityResult, AxialCapacityResult)):
         # API RP 2A-WSD 21st ed., pullout clause (locator assumed): not above Qf.
         # The end bearing of the compression result is discarded.
-        qf = require_positive(f"shaft friction of {pile_id}", value.skin_friction_kn)
+        qf = validate.positive(f"shaft friction of {pile_id}", value.skin_friction_kn)
         return (qf, f"shaft friction Qf of {value.standard}, no end bearing; {TENSION_SOURCE}",
                 TENSION_GAPS)
     if isinstance(value, Mapping) and "load_direction" in value:
@@ -147,14 +163,17 @@ def _tension_capacity(pile_id: str, value: object) -> tuple[float, str, tuple[st
                 f"tension capacity of {pile_id}: the pile_axial_cases result is a "
                 f"{value['load_direction']!r} case; evaluate a static_axial_tension case"
             )
-        if value.get("end_bearing_kn", 0.0) != 0.0:
+        if validate.finite(f"end bearing of {pile_id}", value.get("end_bearing_kn")) != 0.0:
             raise ValueError(f"tension capacity of {pile_id} carries end bearing")
-        cap = require_positive(f"tension capacity of {pile_id}", value.get("total_capacity_kn"))
+        cap = validate.positive(f"tension capacity of {pile_id}", value.get("total_capacity_kn"))
+        shaft = validate.positive(f"shaft friction of {pile_id}", value.get("skin_friction_kn"))
+        if cap != shaft:
+            raise ValueError(f"tension capacity of {pile_id} must equal shaft friction")
         sources = value.get("sources") or [TENSION_SOURCE]
         return (cap, f"pile_axial_cases tension case {value.get('case_id')!r}; "
                 + "; ".join(str(x) for x in sources),
                 tuple(value.get("not_established") or TENSION_GAPS))
-    return (require_positive(f"tension capacity of {pile_id}", value),
+    return (validate.positive(f"tension capacity of {pile_id}", value),
             "caller tension capacity [kN]", ())
 
 
@@ -181,7 +200,17 @@ def summarise_pile_tension_fos(
 
 def _summarise(loads, capacities, capacity, loading: str, *, required_fos: float,
                required_fos_source: str) -> PileFOSSummary:
-    req = require_positive("required_fos", required_fos)
+    try:
+        return _summarise_checked(loads, capacities, capacity, loading,
+                                  required_fos=required_fos,
+                                  required_fos_source=required_fos_source)
+    except TypeError as exc:  # validate refuses a non-number with TypeError
+        raise ValueError(str(exc)) from exc
+
+
+def _summarise_checked(loads, capacities, capacity, loading: str, *, required_fos: float,
+                       required_fos_source: str) -> PileFOSSummary:
+    req = validate.positive("required_fos", required_fos)
     if not isinstance(required_fos_source, str) or not required_fos_source.strip():
         raise ValueError("required_fos_source must name the code, clause and load case")
     pairs = _loads(loads)
@@ -213,15 +242,16 @@ def _summarise(loads, capacities, capacity, loading: str, *, required_fos: float
     fails = low < req
     tie = f" (tied with {', '.join(governing[1:])})" if len(governing) > 1 else ""
     piles = "piles" if loading == "compression" else "piles in tension"
+    low_text, req_text = compared_texts(low, req)
     if fails:
         note = (
-            f"{len(below)} of {len(rows)} {piles} are below FOS {req:g}; "
-            f"pile {governing[0]}{tie} governs at FOS {low:.4g} < {req:g}."
+            f"{len(below)} of {len(rows)} {piles} are below FOS {req_text}; "
+            f"pile {governing[0]}{tie} governs at FOS {low_text} < {req_text}."
         )
     else:
         note = (
-            f"All {len(rows)} {piles} meet FOS {req:g}; "
-            f"pile {governing[0]}{tie} governs at FOS {low:.4g} >= {req:g}."
+            f"All {len(rows)} {piles} meet FOS {req_text}; "
+            f"pile {governing[0]}{tie} governs at FOS {low_text} >= {req_text}."
         )
     return PileFOSSummary(
         rows=tuple(rows),

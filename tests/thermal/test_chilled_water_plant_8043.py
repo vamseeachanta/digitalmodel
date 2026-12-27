@@ -131,6 +131,35 @@ def test_branch_adds_its_loss_at_its_flow():
     assert r["pump_head_m"] == pytest.approx(r["main"]["head_loss_m"] + hb + 15.0, rel=1e-12)
 
 
+@pytest.mark.parametrize("leg", ["main", "branch"])
+def test_each_leg_needs_explicit_minor_loss_k(leg):
+    spec = {"length_m": 200.0, "friction_factor": 0.02}
+    if leg == "branch":
+        spec["flow_fraction"] = 0.25
+    with pytest.raises(ValueError, match=f"{leg}.minor_loss_k"):
+        chilled_water_plant_screen(**dict(BASE, **{leg: spec}))
+    spec["minor_loss_k"] = 0.0
+    result = chilled_water_plant_screen(**dict(BASE, **{leg: spec}))
+    assert result[leg]["minor_head_m"] == 0.0
+    if leg == "main":
+        assert result["pump_head_m"] == pytest.approx(16.63169, abs=1e-5)
+
+
+@pytest.mark.parametrize("basis, method, head", [
+    ({"friction_factor": 0.02}, "fixed", 0.01337),
+    ({"roughness_m": 0.0}, "Colebrook-White", 0.02880),
+])
+def test_transition_warning_and_references_identify_leg_method(basis, method, head):
+    branch = dict(basis, flow_fraction=0.004, length_m=100.0, minor_loss_k=0.0)
+    result = chilled_water_plant_screen(**dict(BASE, branch=branch, candidate_bores_m=[0.05, 0.2]))
+    # Darcy-Weisbach at 0.080958 m/s, L/D = 2000, f = 0.02 or 0.04309.
+    assert result["branch"]["head_loss_m"] == pytest.approx(head, abs=1e-5)
+    warning, = result["warnings"]
+    assert "branch" in warning and "transitional" in warning and method in warning
+    assert any("branch" in ref and method in ref for ref in result["references"])
+    assert any("main" in ref and "fixed" in ref for ref in result["references"])
+
+
 def test_warnings_and_gaps():
     r = chilled_water_plant_screen(**dict(BASE, delta_t_range_k=(7.0, 9.0), candidate_bores_m=[0.1]))
     text = " ".join(r["warnings"])

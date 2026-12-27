@@ -25,6 +25,7 @@ import math
 import logging
 import json
 import hashlib
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -33,12 +34,14 @@ from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
     DesignLoads,
+    FabricationType,
     PipeGeometry,
     PipeMaterial,
     WallThicknessAnalyzer,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY, ApiStd2rdStrategy
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
 
 logger = logging.getLogger(__name__)
@@ -203,6 +206,12 @@ def end_thrust(D: float, d_i: float, internal_pressure: float, external_pressure
     Wall tension is ``T_w = T_eff + end_thrust`` with ``A_i = pi d_i^2 / 4``
     and ``A_o = pi D^2 / 4``.
     """
+    D = positive("D", D)
+    d_i = positive("d_i", d_i)
+    if d_i >= D:
+        raise ValueError("d_i must be smaller than D")
+    internal_pressure = non_negative("internal_pressure", internal_pressure)
+    external_pressure = non_negative("external_pressure", external_pressure)
     return (internal_pressure * math.pi * d_i**2 / 4
             - external_pressure * math.pi * D**2 / 4)
 
@@ -210,7 +219,9 @@ def end_thrust(D: float, d_i: float, internal_pressure: float, external_pressure
 def wall_tension(effective_tension: float, D: float, d_i: float,
                  internal_pressure: float, external_pressure: float) -> float:
     """Wall (true) tension from effective tension [N]: T_eff + p_i A_i - p_e A_o."""
-    return effective_tension + end_thrust(D, d_i, internal_pressure, external_pressure)
+    return finite("effective_tension", effective_tension) + end_thrust(
+        D, d_i, internal_pressure, external_pressure,
+    )
 
 
 def _most_restrictive(conditions: List[Dict]) -> Dict:
@@ -245,10 +256,34 @@ def generate_mt_report(
     Returns:
         Complete HTML string.
     """
+    if not isinstance(geometry, PipeGeometry):
+        raise ValueError("geometry must be a PipeGeometry")
+    if not isinstance(material, PipeMaterial):
+        raise ValueError("material must be a PipeMaterial")
+    if not isinstance(material.fabrication_type, FabricationType):
+        raise ValueError("fabrication_type must be a FabricationType")
+    if not isinstance(code, DesignCode):
+        raise ValueError("code must be a DesignCode")
     conditions = CONDITIONS_BY_CODE.get(code)
     if conditions is None:
         # Never borrow another code's condition curves (#4277 item 37).
         raise ValueError(f"No M-T operating conditions are defined for {code.value}")
+    # Recheck mutable inputs before direct strategy dispatch. A boolean is
+    # otherwise accepted as a physical property of zero or one.
+    geometry = replace(
+        geometry,
+        outer_diameter=positive("outer_diameter", geometry.outer_diameter),
+        wall_thickness=positive("wall_thickness", geometry.wall_thickness),
+        corrosion_allowance=finite("corrosion_allowance", geometry.corrosion_allowance),
+        fabrication_tolerance=finite("fabrication_tolerance", geometry.fabrication_tolerance),
+    )
+    geometry.validate_remaining_wall()
+    material = replace(
+        material,
+        smys=finite("smys", material.smys), smts=finite("smts", material.smts),
+        youngs_modulus=finite("youngs_modulus", material.youngs_modulus),
+        poissons_ratio=finite("poissons_ratio", material.poissons_ratio),
+    )
     # One edition route with the analyzer: an unsupported edition raises
     # instead of silently running the default edition (#4277 item 12).
     strategy = WallThicknessAnalyzer(
@@ -320,19 +355,26 @@ def generate_mt_report(
     if code == DesignCode.API_STD_2RD:
         smys = material.smys
         smts = material.smts
+        # Both methods use effective tension; the chart axis is wall tension.
+        thrust = end_thrust(D, d_i, internal_pressure, external_pressure)
+        # Method 2 pressure capacity: burst for net internal pressure,
+        # collapse otherwise, on the wall after corrosion allowance.
+        t_corr = geometry.t2
+        if p_net > 0:
+            p_capacity = 0.45 * (smys + smts) * math.log(D / (D - 2 * t_corr))
+        else:
+            _, _, p_capacity = strategy._collapse_pressures(
+                replace(geometry, wall_thickness=t_corr), material,
+            )
         for cond in conditions:
             f_d_cond = cond["f_d"]
-            tensions, _ = envelopes[cond["name"]]
-            if not tensions:
-                continue
-            T_neg_si, T_pos_si = tensions[0], tensions[-1]
-
             m1_T, m1_M = _trace_envelope_method1(
                 strategy, geometry, material, loads, f_d_cond, -T_y, T_y,
+                thrust=thrust,
             )
             m2_T, m2_M = _trace_envelope_method2(
                 D, t, A, smys, smts, f_d_cond, p_net,
-                T_neg_si, T_pos_si, M_p, T_y,
+                -T_y, T_y, M_p, T_y, p_capacity=p_capacity, thrust=thrust,
             )
             method_envelopes[cond["name"]] = {
                 "method1": (m1_T, m1_M),
@@ -496,11 +538,8 @@ def _find_limit_bisection(
     zero end already exceeds 1.0 the search moves the lower end to the
     minimum along the direction and bisects only a real bracket.
 
-    A moment limit is the bracket midpoint (within 50 N-m of the root). A
-    tension limit is the feasible bracket end (utilisation <= 1.0, within
-    100 N below the root): envelope tracing starts at the tension limits,
-    and a tip on the failing side would make the moment search there
-    report an empty (NaN) limit.
+    Return the feasible bracket end for both loads. A relative tolerance
+    keeps small bending limits accurate, including near the tension tips.
     """
     sigma_allow = f_d * smys
 
@@ -535,9 +574,9 @@ def _find_limit_bisection(
             lo = mid
         else:
             hi = mid
-        if hi - lo < 100:
+        if hi - lo <= 1e-9 * hi:
             break
-    return ((lo + hi) / 2 if vary == "M" else lo) * search_sign
+    return lo * search_sign
 
 
 def _compute_capacity_limits(
@@ -619,12 +658,25 @@ def _trace_envelope(
 def _trace_envelope_method1(
     strategy: ApiStd2rdStrategy, geometry: PipeGeometry, material: PipeMaterial,
     loads: DesignLoads, f_d: float, T_neg: float, T_pos: float,
-    n_points: int = 200,
+    n_points: int = 200, *, thrust: float = 0.0,
 ) -> Tuple[List[float], List[float]]:
-    """Trace the Method 1 moment limit using the check's capacities for this condition."""
-    for field, tension in (("T_neg", T_neg), ("T_pos", T_pos)):
-        if not math.isfinite(tension):
-            raise ValueError(f"{field} tension must be finite")
+    """Trace the Method 1 moment limit using the check's capacities for this condition.
+
+    The check uses effective tension; ``T_neg`` and ``T_pos`` bound it. Each
+    returned tension is wall tension, effective tension plus the finite
+    end ``thrust`` [N] (0 keeps the effective-tension axis). At the exact
+    pressure limit the only point is T_e = 0, drawn at T_w = ``thrust``.
+
+    Domain: f_d is finite and positive; T_neg, T_pos and thrust are finite;
+    n_points is a positive integer.
+    """
+    f_d = positive("f_d", f_d)
+    T_neg, T_pos = finite("T_neg", T_neg), finite("T_pos", T_pos)
+    thrust = finite("thrust", thrust)
+    count = positive("n_points", n_points)
+    if count != int(count):
+        raise ValueError(f"n_points must be a whole number, got {n_points!r}")
+    n_points = int(count)
     _, details = strategy._check_combined(geometry, material, loads, f_d=f_d)
     F_d_corr = details["f_d_corrected"]
     T_y = details["yield_tension"]
@@ -638,7 +690,7 @@ def _trace_envelope_method1(
     if T_neg > T_pos:
         return [], []
     if T_limit == 0:
-        return [0.0], [0.0]
+        return [thrust], [0.0]
 
     T_vals = []
     M_vals = []
@@ -646,7 +698,7 @@ def _trace_envelope_method1(
         frac = i / n_points
         T = T_neg + frac * (T_pos - T_neg)
         M_limit = M_y * ((T_limit - abs(T)) / T_y)
-        T_vals.append(T)
+        T_vals.append(T + thrust)
         M_vals.append(max(M_limit, 0.0))
 
     return T_vals, M_vals
@@ -656,16 +708,49 @@ def _trace_envelope_method2(
     D: float, t: float, A: float,
     smys: float, smts: float, f_d: float, p_net: float,
     T_neg: float, T_pos: float, M_p: float, T_y: float,
-    n_points: int = 200,
+    n_points: int = 200, *, p_capacity: Optional[float] = None,
+    thrust: float = 0.0,
 ) -> Tuple[List[float], List[float]]:
     """API STD 2RD Method 2: Cosine M-T interaction envelope.
 
-    M_limit = M_p * F_d_corr * cos(pi/2 * (T/T_y) / F_d_corr)
-    where F_d_corr = sqrt(max(f_d^2 - (p_net/p_b)^2, 0)).
+    M_limit = M_p * F_d_corr * cos(pi/2 * (T_e/T_y) / F_d_corr)
+    where F_d_corr = sqrt(f_d^2 - (p_net/p_cap)^2) and T_e is effective
+    tension, bounded by ``T_neg`` and ``T_pos``. ``p_cap`` is ``p_capacity``:
+    burst for net internal pressure, collapse for net external pressure,
+    both on the corroded wall. Without it, burst on ``t`` is used. Each
+    returned tension is wall tension, T_e plus the end ``thrust`` [N]; at
+    the exact pressure limit the only point is T_e = 0, at T_w = ``thrust``.
+
+    Domain: D, t (2t < D), A, smys, smts, f_d, M_p, T_y and p_capacity
+    are finite and positive; p_net, T_neg, T_pos and thrust are finite;
+    n_points is a positive integer.
     """
-    p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * t))
-    pressure_ratio = (p_net / p_b) if p_b > 0 else 0.0
-    F_d_corr = math.sqrt(max(f_d**2 - pressure_ratio**2, 0.0))
+    D, t, A = positive("D", D), positive("t", t), positive("A", A)
+    if 2 * t >= D:
+        raise ValueError("t must be less than D / 2")
+    smys, smts = positive("smys", smys), positive("smts", smts)
+    f_d, p_net = positive("f_d", f_d), finite("p_net", p_net)
+    T_neg, T_pos = finite("T_neg", T_neg), finite("T_pos", T_pos)
+    M_p, T_y = positive("M_p", M_p), positive("T_y", T_y)
+    thrust = finite("thrust", thrust)
+    count = positive("n_points", n_points)
+    if count != int(count):
+        raise ValueError(f"n_points must be a whole number, got {n_points!r}")
+    n_points = int(count)
+    if p_capacity is None:
+        p_capacity = 0.45 * (smys + smts) * math.log(D / (D - 2 * t))
+    p_cap = positive("p_capacity", p_capacity)
+    margin = f_d * p_cap - abs(p_net)
+    if margin < 0:
+        return [], []
+    F_d_corr = math.sqrt((margin / p_cap) * (f_d + abs(p_net) / p_cap))
+    # Stop at the first cosine zeros, independent of the von Mises tips.
+    limit = F_d_corr * T_y
+    T_neg, T_pos = max(T_neg, -limit), min(T_pos, limit)
+    if T_neg > T_pos:
+        return [], []
+    if limit == 0:
+        return [thrust], [0.0]
 
     T_vals = []
     M_vals = []
@@ -673,16 +758,10 @@ def _trace_envelope_method2(
         frac = i / n_points
         T = T_neg + frac * (T_pos - T_neg)
 
-        if F_d_corr > 0 and T_y > 0:
-            arg = (math.pi / 2) * abs(T) / T_y / F_d_corr
-            if arg <= math.pi / 2:
-                M_limit = M_p * F_d_corr * math.cos(arg)
-            else:
-                M_limit = 0.0
-        else:
-            M_limit = 0.0
+        arg = (math.pi / 2) * abs(T) / limit
+        M_limit = M_p * F_d_corr * math.cos(arg) if abs(T) < limit else 0.0
 
-        T_vals.append(T)
+        T_vals.append(T + thrust)
         M_vals.append(max(M_limit, 0.0))
 
     return T_vals, M_vals
@@ -766,7 +845,7 @@ def _build_pressure_sensitivity_chart(
         idx = len(sensitivity) - 1 - i  # original index for color/dash
         pf = case["pi_factor"]
         label_suffix = "" if pf == 1.0 else f" (+{(pf - 1) * 100:.0f}%)"
-        pi_label = f"P_i = {case['pi_MPa']:.0f} MPa{label_suffix}"
+        pi_label = f"P_i = {case['pi_MPa']:g} MPa{label_suffix}"
 
         # Show the most restrictive condition's envelope
         first_cond_name = _most_restrictive(conditions)["name"]
@@ -797,8 +876,8 @@ def _build_pressure_sensitivity_chart(
                 fillcolor=f"rgba({r},{g},{b},0.10)",
                 hovertemplate=(
                     f"{pi_label}<br>"
-                    "T = %{x:.0f} kN<br>"
-                    "M = %{y:.0f} kN·m<extra></extra>"
+                    "T = %{x:.7~g} kN<br>"
+                    "M = %{y:.6~g} kN·m<extra></extra>"
                 ),
             ))
 
@@ -898,7 +977,7 @@ def _build_contour_chart(
         colorbar=dict(title="Utilisation", tickformat=".2f"),
         zmin=0.0, zmax=2.0,
         hovertemplate=(
-            "T = %{x:.0f} kN<br>M = %{y:.0f} kN·m<br>"
+            "T = %{x:.7~g} kN<br>M = %{y:.6~g} kN·m<br>"
             "Util = %{z:.2f}<extra></extra>"
         ),
         name="Von Mises Utilisation",
@@ -1075,8 +1154,8 @@ def _build_envelope_chart(
             fillcolor=f"rgba({r},{g},{b},0.10)",
             hovertemplate=(
                 f"{name}<br>"
-                "T = %{x:.0f} kN<br>"
-                "M = %{y:.0f} kN·m<extra></extra>"
+                "T = %{x:.7~g} kN<br>"
+                "M = %{y:.6~g} kN·m<extra></extra>"
             ),
         ))
 
@@ -1114,8 +1193,8 @@ def _build_envelope_chart(
                     ),
                     hovertemplate=(
                         f"{name} {method_labels[method_key]}<br>"
-                        "T = %{x:.0f} kN<br>"
-                        "M = %{y:.0f} kN·m<extra></extra>"
+                        "T = %{x:.7~g} kN<br>"
+                        "M = %{y:.6~g} kN·m<extra></extra>"
                     ),
                 ))
 
@@ -1168,6 +1247,11 @@ def _build_envelope_chart(
 def _fmt_mpa(val_pa: Optional[float]) -> str:
     """Format Pa value as MPa string; a missing value reads not evaluated."""
     return NOT_EVALUATED if is_missing(val_pa) else f"{val_pa / 1e6:.2f}"
+
+
+def _fmt_moment(moment_knm: float) -> str:
+    """Retain small bending limits that would round away at 0.1 kN·m."""
+    return f"{moment_knm:.4g}" if 0 < abs(moment_knm) < 10 else f"{moment_knm:.1f}"
 
 
 def _fmt_mm(val_m: float) -> str:
@@ -1296,7 +1380,7 @@ def _build_html(
             f"<tr>"
             f"<td>{pt['label']}</td>"
             f"<td>{pt['T_kN']:.1f}</td>"
-            f"<td>{pt['M_kNm']:.1f}</td>"
+            f"<td>{_fmt_moment(pt['M_kNm'])}</td>"
             f"<td>{pt['T_ratio']:.3f}</td>"
             f"<td>{pt['M_ratio']:.3f}</td>"
             f"<td>{format_ratio(pt['util'], 3)}</td>"
@@ -1315,7 +1399,7 @@ def _build_html(
                 f"<td>{cl['f_d']:.2f}</td>"
                 f"<td>{cl['T_pos_kN']:.1f}</td>"
                 f"<td>{cl['T_neg_kN']:.1f}</td>"
-                f"<td>{cl['M_allow_kNm']:.1f}</td>"
+                f"<td>{_fmt_moment(cl['M_allow_kNm'])}</td>"
                 f"</tr>"
             )
 
@@ -1344,14 +1428,28 @@ def _build_html(
             f"<table><thead><tr>{hdr_cells}</tr></thead><tbody>"
         )
 
+        # Show tension to four significant figures of the largest row (at
+        # least whole kN) and evaluate the moment at the displayed tension.
+        # The end rows round inward so that a tension tip stays feasible.
+        largest_kN = max(abs(tension_grid[0]), abs(tension_grid[-1])) / 1e3
+        decimals = max(0, 3 - math.floor(math.log10(largest_kN))) if largest_kN > 0 else 0
+        scale = 10 ** decimals
         for idx in indices:
-            tension = tension_grid[idx]
-            row = f"<td>{tension / 1e3:.0f}</td>"
+            shown_kN = tension_grid[idx] / 1e3 * scale
+            if idx == 0:
+                shown_kN = math.ceil(shown_kN)
+            elif idx == n_total - 1:
+                shown_kN = math.floor(shown_kN)
+            else:
+                shown_kN = round(shown_kN)
+            shown_kN /= scale
+            tension = shown_kN * 1e3
+            row = f"<td>{shown_kN:.{decimals}f}</td>"
             for condition in conditions:
                 moment = _find_limit_bisection(
                     A, Z, sigma_h, material.smys, condition["f_d"], tension, 0.0, "M",
                 )
-                value = f"{moment / 1e3:.1f}" if math.isfinite(moment) else "Infeasible"
+                value = _fmt_moment(moment / 1e3) if math.isfinite(moment) else "Infeasible"
                 row += f"<td>{value}</td>"
             envelope_table_html += f"<tr>{row}</tr>"
         envelope_table_html += "</tbody></table>"
@@ -1374,7 +1472,7 @@ def _build_html(
         )
         for case in pressure_sensitivity:
             pf = case["pi_factor"]
-            label = f"{case['pi_MPa']:.0f}"
+            label = f"{case['pi_MPa']:g}"
             if pf != 1.0:
                 label += f" (+{(pf - 1) * 100:.0f}%)"
             for j, lim in enumerate(case["limits"]):
@@ -1389,7 +1487,7 @@ def _build_html(
                     f"<td>{lim['f_d']:.2f}</td>"
                     f"<td>{lim['T_pos_kN']:.1f}</td>"
                     f"<td>{lim['T_neg_kN']:.1f}</td>"
-                    f"<td>{lim['M_allow_kNm']:.1f}</td>"
+                    f"<td>{_fmt_moment(lim['M_allow_kNm'])}</td>"
                     f"</tr>"
                 )
         ps_table_html += "</tbody></table>"

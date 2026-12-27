@@ -1,0 +1,1 @@
+- field_development: module report for `depth_workability.py` (host type by water depth map, depth gaps, band-edge tolerance and the CAPEX and schedule envelope), with synthetic cases checked by hand (#7104).

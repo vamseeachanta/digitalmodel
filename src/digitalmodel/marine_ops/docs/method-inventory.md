@@ -26,6 +26,8 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 16 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_least_cost` and the moved `_rate_rows`, `allocate_thrust` and `dp_capability.py` lines (after-merge read of #7071: held thrusters and limits that are just met); add `floating_hosts.py` (floating host catalogue, #7304), which #7433 merged without inventory rows; correct the stated total to 24 files and 159 definitions. |
 | 17 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_frank_wolfe` (least cost in the last widened pass when SLSQP fails) and the moved `_rate_rows`, `_least_cost` and `allocate_thrust` lines (after-merge read of #7632); correct the stated total to 160 definitions. |
 | 18 | 2026-12-26 | Add `response_evidence` for RAO conventions and out-of-band sensitivity (#2768). Refresh envelope line numbers and include the missing `floating_hosts.py` check from #8410. |
+| 19 | 2026-12-26 | Refresh thrust allocation lines after aligning the feasibility and cost constraints (#8154). |
+| 20 | 2026-12-27 | Add `alpha_factor.py` (wave alpha factor table selection, #2769); correct the stated total to 25 files and 163 definitions. |
 
 ## Evidence and search scope
 
@@ -78,6 +80,7 @@ source comparison. Formal registration of missing families remains open.
 |---|---|
 | `__init__.py` | 0 |
 | `_checks.py` | 5 |
+| `alpha_factor.py` | 1 |
 | `arps.py` | 4 |
 | `barge_environmental_loads.py` | 10 |
 | `batch_envelope.py` | 3 |
@@ -101,7 +104,7 @@ source comparison. Formal registration of missing families remains open.
 | `rudder_forces.py` | 7 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 24 direct files and 162 explicit definitions.
+Total: 25 direct files and 163 explicit definitions.
 
 ## Direct definitions
 
@@ -115,6 +118,7 @@ is checked against the source AST, including nested local functions and classes.
 | `_checks.py` | `non_negative` | 22 | Input checks | helper | not mapped |
 | `_checks.py` | `fraction` | 29 | Input checks | helper | not mapped |
 | `_checks.py` | `finite_all` | 36 | Input checks | helper | not mapped |
+| `alpha_factor.py` | `wave_alpha_factor` | 43 | alpha factor table selection | independent | not mapped |
 | `arps.py` | `_check` | 18 | Arps decline equations | helper | not mapped |
 | `arps.py` | `_log_decline` | 26 | Arps decline equations | helper | not mapped |
 | `arps.py` | `arps_rate` | 33 | Arps decline equations | independent | not mapped |
@@ -164,10 +168,10 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_environment_loads.py` | `combined_load` | 61 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `combined_load.load` | 68 | DP capability polar | helper | not mapped |
 | `dp_environment_loads.py` | `environment_loads` | 77 | DP capability polar | wrapper | not mapped |
-| `dp_thrust_allocation.py` | `_rate_rows` | 71 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_least_cost` | 119 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `_frank_wolfe` | 205 | DP thrust allocation | helper | not mapped |
-| `dp_thrust_allocation.py` | `allocate_thrust` | 236 | DP thrust allocation | independent | not mapped |
+| `dp_thrust_allocation.py` | `_rate_rows` | 74 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_least_cost` | 122 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `_frank_wolfe` | 210 | DP thrust allocation | helper | not mapped |
+| `dp_thrust_allocation.py` | `allocate_thrust` | 249 | DP thrust allocation | independent | not mapped |
 | `envelope_numerics.py` | `positive` | 12 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 17 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 27 | envelope validation and quadrature | helper | not mapped |

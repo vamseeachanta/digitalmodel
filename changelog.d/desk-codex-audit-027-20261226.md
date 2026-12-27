@@ -1,0 +1,1 @@
+- Structural calculations reject invalid spectra, weld inputs and inconsistent cached wall selections. Integer inputs retain their magnitude in products and powers. Twin comparisons apply the declared decimal limits.
