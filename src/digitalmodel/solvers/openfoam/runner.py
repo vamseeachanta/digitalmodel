@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -14,6 +15,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Optional
 
+from ...common import validate
 from ..openfoam_runtime import mesh_cells, resolve_openfoam, run_metadata
 from .ladder_mesh_gate import (
     LadderMeshGateError,
@@ -45,15 +47,24 @@ _DIVERGENCE_MARKERS = (
     "maximum number of iterations exceeded",
     "bounding",
 )
-# The positive completion line (#7149, C4). Every OpenFOAM application the
-# runner starts ends a finished run by printing "End" on its own line; under
+# The positive completion line (#7149, C4). The solvers and mesh utilities the
+# runner starts end a finished run by printing "End" on its own line; under
 # mpirun only the master prints it, before "Finalising parallel run". The
 # layout was checked against the OpenFOAM v2312 logs kept in
 # docs/reports/issue-1959-solver-start (blockMesh, setFields, interFoam) and
 # docs/reports/issue-1173-kcs-paused-runs (topoSet, refineMesh, checkMesh).
-# A log without the line is not a layout the runner knows, so the stage is
-# not established as complete and fails.
+# foamToVTK is the exception: OpenCFD foamToVTK.C (v2312 lines 866-870,
+# v2412 lines 879-883, v2512 lines 899-903) ends with
+#     Info<< "\nEnd: " << timer.elapsedCpuTime() << " s, "
+#         << Foam::memInfo{}.peak() << " kB (peak)\n" << endl;
+#     return 0;
+# so its completion line is "End: <cpu> s, <peak> kB (peak)". A log without
+# the line for its application is not a layout the runner knows, so the stage
+# is not established as complete and fails.
 COMPLETION_LINE = "End"
+FOAM_TO_VTK_COMPLETION = re.compile(
+    r"End: [0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)? s, [0-9]+ kB \(peak\)"
+)
 
 
 class OpenFOAMRunStatus(str, Enum):
@@ -848,8 +859,22 @@ class OpenFOAMRunner:
         caught it are the ones nothing routinely runs the attested path on.
         Absence of a toolchain read as absence of a problem.
         """
-        if return_code != 0:
+        # Accepted domain: name is the stage's executable name (str);
+        # return_code is a real, finite, whole number (int or NumPy integer);
+        # output is the log text (str) or None. Anything else fails closed:
+        # bool, NaN, None, complex, timedelta/datetime and text return codes
+        # are refused by validate.finite, and a non-text log has no
+        # completion line.
+        try:
+            code = validate.finite("return_code", return_code)
+        except (TypeError, ValueError) as exc:
+            return f"{name} return code is not a valid exit code: {exc}"
+        if not code.is_integer():
+            return f"{name} return code is not a whole number: {return_code!r}"
+        if code != 0:
             return f"{name} returned non-zero exit code {return_code}"
+        if output is not None and not isinstance(output, str):
+            return f"{name} log is not text: {type(output).__name__}"
         lowered = (output or "").lower()
         # Fatal markers apply to every stage — a FOAM FATAL is a FOAM FATAL.
         for marker in _ERROR_MARKERS:
@@ -860,12 +885,19 @@ class OpenFOAMRunner:
                 if marker in lowered:
                     return f"{name} log contains '{marker}'"
         # C4 (#7149): exit code 0 and no marker are not proof of completion.
-        # Only a log holding the observed 'End' line on its own counts; the
-        # match is exact and case-sensitive ('end', 'Ending' do not count).
-        if not any(
-            line.strip() == COMPLETION_LINE
-            for line in (output or "").splitlines()
-        ):
+        # Only a log holding the application's completion line on its own
+        # counts: 'End' for every stage, or for foamToVTK its documented
+        # 'End: <cpu> s, <peak> kB (peak)'. The match is exact and
+        # case-sensitive ('end', 'Ending', 'End: soon' do not count).
+        def _completes(line: str) -> bool:
+            text = line.strip()
+            if text == COMPLETION_LINE:
+                return True
+            return name == "foamToVTK" and bool(
+                FOAM_TO_VTK_COMPLETION.fullmatch(text)
+            )
+
+        if not any(_completes(line) for line in (output or "").splitlines()):
             return (
                 f"{name} log has no '{COMPLETION_LINE}' completion line; "
                 f"completion not established for an unrecognised log layout"

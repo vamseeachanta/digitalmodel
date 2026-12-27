@@ -383,8 +383,8 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/runner.py
   calls:
-  - 716
-  - 797
+  - 727
+  - 808
   C1: not-assessed
   C2: absent
   finding: 'partial: the detached path starts the solver in its own session and kills the process group
@@ -392,19 +392,19 @@ rows:
     a subprocess.run timeout, which kills the direct child only'
   evidence:
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 716
+    line: 727
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 722
+    line: 733
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 802
+    line: 813
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 944
+    line: 976
   - file: src/digitalmodel/solvers/openfoam/runner.py
-    line: 987
+    line: 1019
   C3: not-assessed
   C4: present
-  C4_note: 'a stage succeeds only when its exit code is 0, no error or divergence marker appears and its log holds the line End on its own, the layout of the OpenFOAM v2312 logs in docs/reports; any other log fails the stage'
-  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 866}]
+  C4_note: 'a stage succeeds only when its exit code is 0, no error or divergence marker appears and its log holds the line End on its own, the layout of the OpenFOAM v2312 logs in docs/reports, or for foamToVTK only the line End: <cpu> s, <peak> kB (peak) printed by OpenCFD foamToVTK.C (v2412 lines 879-883, v2512 lines 899-903); any other log or a return code that is not a finite whole number fails the stage'
+  C4_evidence: [{file: src/digitalmodel/solvers/openfoam/runner.py, line: 900}]
   C5: not-applicable
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/openfoam/warm_start/checks.py
@@ -511,8 +511,8 @@ rows:
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
   - 241
-  - 405
-  - 479
+  - 411
+  - 485
   C1: absent
   C1_note: 'a batch script runs with the config path as its argument (no shell=True since #6978; on Windows cmd.exe still parses the .bat line); no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
@@ -526,9 +526,9 @@ rows:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
     line: 241
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 405
+    line: 411
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 479
+    line: 485
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
@@ -687,7 +687,7 @@ rows:
   C5_evidence: [{file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 124}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 129}, {file: src/digitalmodel/hydrodynamics/hull_library/rao_fixture_population.py, line: 359}]
 - module: src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py
   calls:
-  - 97
+  - 96
   C1: not-assessed
   C2: not-applicable
   reason: git rev-parse for the report header; not a solver launch
