@@ -358,7 +358,7 @@ OPENFOAM_READ_ROWS = {
     "src/digitalmodel/solvers/openfoam/near_wall_acceptance.py": (
         "signed-by-design", "y_pass = (lower <= Fraction(str(measurement.y_plus_min))"),
     "src/digitalmodel/solvers/openfoam/convergence_audit.py": (
-        "gap", 'abs(row["aitken_total"] - row["fit_total"]) / max(abs(row["fit_total"]), 1e-9) < 0.02'),
+        "shared-operator", "return ASYMPTOTE_AGREEMENT.evaluate(_force(aitken_total), _force(fit_total))"),
 }
 
 
