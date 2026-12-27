@@ -31,10 +31,32 @@ class Manifest(yaml.SafeLoader):
         require(not self.check_event(yaml.AliasEvent), "YAML aliases are unsupported")
         return super().compose_node(parent, index)
 
+    # YAML 1.1 reads unquoted 12:30 as 750 and 12:30:00 as 45000. Clock times and
+    # typos are not bounds or arguments, so refuse base-60 before any value exists.
+    def construct_yaml_int(self, node):
+        self.refuse_base_60(node)
+        return super().construct_yaml_int(node)
+
+    def construct_yaml_float(self, node):
+        self.refuse_base_60(node)
+        return super().construct_yaml_float(node)
+
+    @staticmethod
+    def refuse_base_60(node):
+        require(
+            ":" not in node.value,
+            f"implicit base-60 number {node.value!r} at line {node.start_mark.line + 1}; "
+            "quote it for text or write the decimal value",
+        )
+
     def construct_mapping(self, node, deep=False):
         result = super().construct_mapping(node, deep)
         require(len(result) == len(node.value), f"duplicate key at {node.start_mark}")
         return result
+
+
+Manifest.add_constructor("tag:yaml.org,2002:int", Manifest.construct_yaml_int)
+Manifest.add_constructor("tag:yaml.org,2002:float", Manifest.construct_yaml_float)
 
 
 def mapping(value, required="", optional=None):

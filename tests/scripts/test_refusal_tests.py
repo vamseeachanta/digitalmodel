@@ -81,6 +81,7 @@ def apply_patch(directory, patch, path):
     )
     spec = importlib.util.spec_from_file_location("patched", path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -257,3 +258,44 @@ def test_linked_output_is_refused(tmp_path):
     output.symlink_to(destination)
     cli("rejections", INPUTS["rejections"], "-o", output, success=False)
     assert not destination.exists()
+
+
+@pytest.mark.parametrize("value", ["12:30", "12:30:00", "-1:30", "1:30.5", "+1_0:00"])
+def test_sexagesimal_bound_is_refused(tmp_path, value):
+    # YAML 1.1 reads 12:30 as 750 and 12:30:00 as 45000 unless refused.
+    (tmp_path / "model.py").write_text("def f(x):\n    return x\n", encoding="utf-8")
+    manifest = tmp_path / "guards.yaml"
+    manifest.write_text(
+        f"""cases:
+  - callable: model.f
+    parameters:
+      x: {{label: x, rule: in_range, low: -100, high: {value}}}
+""",
+        encoding="utf-8",
+    )
+    error = cli("guards", manifest, "--dry", cwd=tmp_path, success=False).stderr
+    assert "implicit base-60 number" in error
+
+
+@pytest.mark.parametrize("value", ["12:30", "12:30:00", "1:30.5"])
+def test_sexagesimal_kwarg_is_refused(tmp_path, value):
+    source = INPUTS["rejections"].read_text(encoding="utf-8")
+    assert "r_outer: 1.0" in source
+    manifest = tmp_path / "bad.yaml"
+    manifest.write_text(source.replace("r_outer: 1.0", f"r_outer: {value}", 1),
+                        encoding="utf-8")
+    error = cli("rejections", manifest, "--dry", success=False).stderr
+    assert "implicit base-60 number" in error
+
+
+def test_quoted_time_text_stays_text():
+    data = yaml.load('a: "12:30"\nb: 1_000\nc: 0x1F\n', Loader=load_script().Manifest)
+    assert data == {"a": "12:30", "b": 1000, "c": 31}
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location("refusal_tests_script", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module

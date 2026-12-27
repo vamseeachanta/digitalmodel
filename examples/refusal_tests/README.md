@@ -12,7 +12,7 @@ python -m pytest -q test_inputs.py test_ids.py
 
 Omit `-o` to print the result. Add `--dry` to check the destination and preview the output. Identical files stay untouched. For changed inputs, write to a new file and review the diff.
 
-Each entry under `cases` names one unambiguous, undecorated module-level function in the checkout, under `src/` or the repository root. Supply keyword arguments as plain YAML data. Quote strings that YAML might parse as dates, numbers or booleans. Generation reads the Python syntax tree without importing the target. Running generated tests executes the specified calls, including a baseline with unmodified arguments. Review them for side effects before running pytest.
+Each entry under `cases` names one unambiguous, undecorated module-level function in the checkout, under `src/` or the repository root. Supply keyword arguments as plain YAML data. Quote strings that YAML might parse as dates, numbers or booleans. Unquoted base-60 numbers such as `12:30` (750 in YAML 1.1) are refused; write the decimal value. Generation reads the Python syntax tree without importing the target. Running generated tests executes the specified calls, including a baseline with unmodified arguments. Review them for side effects before running pytest.
 
 ## Rejections
 
