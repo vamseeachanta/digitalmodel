@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.riser_database import getters
@@ -43,7 +44,7 @@ def test_unknown_safety_class_raises():
         getters.get_riser_dff(safety_class="extreme", repo_root=_root())
 
 
-@pytest.mark.parametrize("bad", [0.0, -1.0, math.nan, math.inf, True])
+@pytest.mark.parametrize("bad", [0.0, -1.0, math.nan, math.inf, True, np.bool_(True), "1"])
 def test_invalid_override_raises(bad):
     with pytest.raises(ValueError, match="positive finite"):
         getters.get_riser_dff(override=bad, repo_root=_root())

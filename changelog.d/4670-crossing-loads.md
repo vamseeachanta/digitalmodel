@@ -1,0 +1,1 @@
+- The API RP 1102 module forms the earth load stress and the highway and railroad cyclic live-load stresses from supplied stiffness, geometry and load factors (#4670).
