@@ -182,6 +182,24 @@ def test_global_instead_of_local_fails():
         _check_model(doc, "pipe")
 
 
+def test_reader_refuses_wf_and_member2():
+    # README: registry integration awaits WF sections and MEMBER2 local
+    # offsets in sacs_input.py. When the reader learns them, this fails and
+    # the README line must change.
+    from digitalmodel.orcaflex.sacs_input import SacsInputError, parse_sacinp
+
+    text = DECK.read_text(encoding="latin-1")
+    with pytest.raises(SacsInputError, match="line 7: GRUP DIM uses a named section"):
+        parse_sacinp(text)
+    # Tubular OD/WT in columns 18-29 instead of a named section in 10-16.
+    lines = [
+        line[:9] + " " * 8 + " 10.00  1.00" + line[29:] if line.startswith("GRUP ") else line
+        for line in text.splitlines()
+    ]
+    with pytest.raises(SacsInputError, match="line 14: MEMBER offset flag '2'"):
+        parse_sacinp("\n".join(lines) + "\n")
+
+
 @pytest.mark.parametrize("mode", ["general", "pipe"])
 def test_reproduce_conversion(mode, tmp_path):
     script = os.environ.get("SACS2ORCAFLEX_SCRIPT")

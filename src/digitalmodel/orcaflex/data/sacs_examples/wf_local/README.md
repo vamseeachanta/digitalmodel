@@ -100,5 +100,7 @@ python -m pytest tests/orcaflex/test_sacs_wf_local.py
 
 Without the environment variable only the two byte-for-byte replay tests
 skip. The offline tests pin the fixed columns, compare each named line and
-section, and check the hand results. Registry integration awaits the
-reader and checker in [#6159](https://github.com/vamseeachanta/digitalmodel/pull/6159).
+section, and check the hand results. Registry integration awaits WF sections and
+MEMBER2 local offsets in `sacs_input.py` (#6154 item 2): the reader merged
+in [#6159](https://github.com/vamseeachanta/digitalmodel/pull/6159)
+(d4ec44d0a) refuses this deck at its GRUP and MEMBER2 cards.
