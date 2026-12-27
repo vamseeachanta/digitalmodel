@@ -184,3 +184,19 @@ def test_wave_source_one_bin_hand_case_and_refusals():
     assert ws["default_bins"]["variance_m2"] == pytest.approx(9.0 / 16.0, rel=1e-12)
     assert "n_components" in ws["zero_components_refusal"]
     assert "heading" in ws["nan_heading_refusal"]
+
+
+def test_wave_forecast_dpz_hand_case_and_refusals():
+    """Revision E: cg = g / (2 omega), so two components at 0.5 and 1.0 rad/s over 1000 m give 1000 / g."""
+    wf = builder().calculate_wave_forecast()
+    assert wf["dpz_two_components"]["horizon_s"] == pytest.approx(1000.0 / 9.80665, rel=1e-12)
+    assert "n_freq" in wf["zero_frequencies_refusal"]
+    assert "mean_heading" in wf["nan_mean_heading_refusal"]
+    assert "aperture" in wf["nan_aperture_refusal"]
+    assert "energetic_fraction" in wf["zero_fraction_refusal"]
+
+
+def test_committed_wave_forecast_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["wave_forecast"]["dpz_two_components"]["horizon_s"] == pytest.approx(
+        101.971621, abs=5e-7)

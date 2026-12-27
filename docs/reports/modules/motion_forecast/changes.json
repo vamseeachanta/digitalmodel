@@ -18,5 +18,10 @@
     "change": "Review wave_source, the synthetic phased-sea fallback, and work it by hand: one bin carries the whole variance Hs^2 / 16, so a 2 m sea in one component has amplitude 2 / (2 sqrt 2) = 0.707107 m. Two fixes: n_components 0 returned an empty forecast for any Hs, and a float or True was not refused with the reason (F12); a NaN or infinite heading was put on every component (F13). Both are now refused with ValueError.",
     "date": "2026-12-27",
     "revision": "D"
+  },
+  {
+    "change": "Review wave_forecast, the short-crested phased forecast and its horizons, and work the predictable-zone width by hand: two equal components at 0.5 and 1.0 rad/s have deep-water group velocities g and g / 2, so a 1000 m aperture gives 1000 / g = 101.971621 s. Three fixes: n_freq 0 returned a forecast with no components (F14); a NaN or infinite mean heading was put on every component or reported as a degenerate spread (F15); dpz_horizon returned NaN for a NaN aperture and 0 s for an energetic fraction of 0 (F16). All are now refused with ValueError.",
+    "date": "2026-12-27",
+    "revision": "E"
   }
 ]
