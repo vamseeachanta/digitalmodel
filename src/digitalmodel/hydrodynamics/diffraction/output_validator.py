@@ -38,6 +38,35 @@ def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
     return units.get(str(component.unit).strip().lower())
 
 
+def _passivity_problem(matrix: np.ndarray) -> Optional[str]:
+    """Return why a finite square damping matrix dissipates negative power, or None.
+
+    Dissipated power v.T B v depends only on the symmetric part S. Its sign
+    test uses the dimensionless congruent matrix C = D^-1/2 S D^-1/2 with
+    D = diag(|S_ii|). Congruence keeps the signs of the eigenvalues
+    (Sylvester's law of inertia), and C has no units, so translational,
+    rotational and coupling terms are compared on one footing: a large
+    rotational coefficient cannot hide a negative translational block.
+    A degree of freedom with S_ii = 0 is passive only when its row of S is
+    zero, because v = t e_i + e_j gives 2 t S_ij + S_jj, negative for
+    some t when S_ij != 0.
+    """
+    sym = (matrix + matrix.T) / 2
+    diag = np.diagonal(sym)
+    zero = diag == 0
+    if np.any(sym[zero] != 0):
+        return "Negative dissipation: coupling to a degree of freedom with zero damping"
+    keep = ~zero
+    if not keep.any():
+        return None
+    scale = np.sqrt(np.abs(diag[keep]))
+    scaled = sym[np.ix_(keep, keep)] / np.outer(scale, scale)
+    lowest = float(np.linalg.eigvalsh(scaled)[0])
+    if lowest < -1e-10:
+        return f"Negative dissipation: scaled damping eigenvalue {lowest:g}"
+    return None
+
+
 class OutputValidator:
     """Validate diffraction analysis outputs"""
 
@@ -237,12 +266,9 @@ class OutputValidator:
             if n_bad:
                 errors.append(f"{label}: {n_bad} non-finite coefficient values")
             elif label == "damping":
-                # Dissipated power v.T B v depends only on the symmetric part.
-                eig = np.linalg.eigvalsh((stack + stack.transpose(0, 2, 1)) / 2)
-                tolerance = 1e-10 * np.maximum(1.0, np.max(np.abs(eig), axis=1))
-                for i in np.flatnonzero(eig[:, 0] < -tolerance):
-                    errors.append(f"Negative damping eigenvalue {eig[i, 0]:g} "
-                                  f"at {matrices[i].frequency:g} rad/s")
+                for i, problem in enumerate(map(_passivity_problem, stack)):
+                    if problem:
+                        errors.append(f"{problem} at {matrices[i].frequency:g} rad/s")
             diag = np.diagonal(stack, axis1=-2, axis2=-1)
             if diag.size and np.all(diag == 0.0):
                 errors.append(

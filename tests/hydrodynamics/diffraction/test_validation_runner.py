@@ -200,3 +200,32 @@ def test_invalid_depth(dense_diffraction_results):
     for part in (r, r.raos, r.damping, r.added_mass):
         part.water_depth = -1
     assert run_validation(r, None, "case").verdict == "FAIL"
+
+
+@pytest.mark.parametrize("b55", [9e9, 1e8])
+def test_rotational_coefficient_cannot_hide_negative_dissipation(dense_diffraction_results, b55):
+    # Block [[5, 5.75], [5.75, 5]] has eigenvalue 5 - 5.75 = -0.75; v = (1, -1, 0, 0, 0, 0)
+    # dissipates 5 + 5 - 2 * 5.75 = -1.5 whatever B55 is.
+    matrix = dense_diffraction_results.damping.matrices[0].matrix
+    matrix[:2, :2] = [[5, 5.75], [5.75, 5]]
+    matrix[4, 4] = b55
+    assert run_validation(dense_diffraction_results, None, "case").verdict == "FAIL"
+
+
+def test_passivity_scaling_cases():
+    import numpy as np
+
+    from digitalmodel.hydrodynamics.diffraction.output_validator import _passivity_problem
+
+    assert _passivity_problem(np.diag([1e3, 1e3, 1e3, 1e9, 1e10, 1e9])) is None
+    assert _passivity_problem(np.zeros((6, 6))) is None
+    # Cauchy-Schwarz: (3e6)**2 = 9e12 <= 1e3 * 1e10 = 1e13, passive despite mixed units.
+    coupled = np.diag([1e3, 1e3, 1e3, 1e9, 1e10, 1e9])
+    coupled[0, 4] = coupled[4, 0] = 3e6
+    assert _passivity_problem(coupled) is None
+    coupled[0, 4] = coupled[4, 0] = 4e6  # 1.6e13 > 1e13 = 1e3 * 1e10
+    assert "scaled" in _passivity_problem(coupled)
+    zero_row = np.diag([0.0, 1, 1, 1, 1, 1])
+    zero_row[0, 1] = zero_row[1, 0] = 1e-6
+    assert "zero damping" in _passivity_problem(zero_row)
+    assert "scaled" in _passivity_problem(np.diag([1.0, 1, 1, 1, -1e-3, 1]))

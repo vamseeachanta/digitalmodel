@@ -586,6 +586,15 @@ def write_wamit(
         unknown = requested - set(WAMIT_FILE_TYPES)
         if unknown:
             raise ValueError(f"unsupported WAMIT file types: {sorted(unknown)}")
+    if "9" in kinds and data.skipped_moving_origin_lines:
+        # WAMIT 7.4 §5.2: modes -4..-6 are moments about the moving origin.
+        # The reader keeps only fixed-origin moments, so a .9 written from this
+        # object would drop them, and would destroy them if it replaced the source.
+        raise ValueError(
+            f"refusing to write .9: {data.skipped_moving_origin_lines} moving-origin "
+            "moments (modes -4, -5, -6) read from the source are not held; set "
+            "skipped_moving_origin_lines = 0 to write the fixed-origin data only"
+        )
     stem = Path(stem)
     stem.parent.mkdir(parents=True, exist_ok=True)
     digits = significant_digits

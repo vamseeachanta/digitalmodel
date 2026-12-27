@@ -22,6 +22,7 @@ from typing import Any, Optional
 
 import yaml
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     density_t_m3_to_kg_m3,
     hz_to_rad_per_s,
@@ -263,20 +264,21 @@ class AQWAInputParser:
     # -----------------------------------------------------------------
 
     def _parse_frequencies(self, lines: list[str]) -> FrequencySpec:
-        """Extract frequencies from HRTZ cards in deck 6.
+        """Extract frequencies from FREQ, HRTZ and PERD cards in deck 6.
 
-        AQWA stores frequencies in Hz. The canonical spec uses rad/s.
-        Conversion: omega = 2 * pi * f
+        FREQ is in rad/s, HRTZ in Hz (omega = 2 * pi * f) and PERD in s
+        (omega = 2 * pi / T). The canonical spec uses rad/s.
         """
-        freq_hz_list = self._grid_values(lines, "HRTZ")
-
-        # Convert Hz to rad/s
-        freq_rad_s = [hz_to_rad_per_s(f) for f in freq_hz_list]
+        # HRTZ in Hz, FREQ in rad/s and PERD in s share one index sequence.
+        freq_rad_s = [
+            hz_to_rad_per_s(v) if key == "HRTZ" else v if key == "FREQ" else 2 * math.pi / v
+            for key, v in self._grid_values(lines, ("HRTZ", "FREQ", "PERD"))
+        ]
 
         if not freq_rad_s:
             raise ValueError(
                 "AQWA input requires at least one positive frequency "
-                "on an HRTZ card in deck 6."
+                "on a FREQ, HRTZ or PERD card in deck 6."
             )
 
         return FrequencySpec(
@@ -289,47 +291,78 @@ class AQWAInputParser:
     # -----------------------------------------------------------------
 
     @staticmethod
-    def _grid_values(lines: list[str], keyword: str) -> list[float]:
-        """AQWA 2025 R1 §§10.3–10.4. Index zero requests an equidistant grid."""
-        result = []
+    def _grid_values(lines: list[str], keywords: tuple[str, ...]) -> list[tuple[str, float]]:
+        """(keyword, value) pairs of deck 6 grid cards (AQWA 2025 R1 §§10.3–10.4).
+
+        ``keywords`` share one index sequence: FREQ, HRTZ and PERD define the
+        frequency grid together; DIRN defines the directions.
+        Accepted input: fixed-format records with a keyword in columns 7–10,
+        any permitted prefix (``END``, structure number or user identifier) in
+        columns 1–6, the initial index in columns 11–15 (blank or zero
+        requests a generated grid), the terminal index in columns 16–20 and
+        F10 values from column 21; or free-format ``[n]KEY i j v...`` cards.
+        A generated grid continues from the previous terminal index: it holds
+        ``j - previous`` equidistant values from the first to the second
+        value. Explicit cards hold ``j - i + 1`` values and ``i`` must follow
+        the previous terminal index; an FDRn header restarts the sequence.
+        Values must be real and finite; FREQ, HRTZ and PERD values must be
+        positive. Anything else raises ``ValueError``.
+        """
+        result: list[tuple[str, float]] = []
+        previous = 0
+        pattern = "|".join(keywords)
         for line in lines:
-            match = re.match(rf"\s*\d*{keyword}\s*(.*)", line, re.I)
-            if not match:
+            if line.lstrip().startswith("*"):
                 continue
-            fields = match[1].split()
-            # Fixed columns may abut, particularly for signed values.
-            if (line[6:10].upper() == keyword and len(line) > 20
-                    and line[10:15].strip().isdigit() and line[15:20].strip().isdigit()):
-                fields = [line[10:15], line[15:20]] + [
-                    line[i:i+10] for i in range(20, len(line), 10) if line[i:i+10].strip()
-                ]
+            if re.match(r"\s*FDR\d", line, re.I):
+                previous = 0
+                continue
+            keyword = line[6:10].upper()
+            if keyword in keywords:
+                first, last = line[10:15].strip(), line[15:20].strip()
+                if (first == "" or first.isdigit()) and last.isdigit():
+                    fields = [first or "0", last] + [
+                        line[i:i + 10] for i in range(20, len(line), 10)
+                        if line[i:i + 10].strip()
+                    ]
+                else:
+                    fields = line[10:].split()
+            else:
+                match = re.match(rf"\s*\d*({pattern})\b\s*(.*)", line, re.I)
+                if not match:
+                    continue
+                keyword, fields = match[1].upper(), match[2].split()
             try:
                 if len(fields) == 1:  # unindexed single-value card
-                    start = end = 1
+                    start = end = previous + 1
                 else:
                     start, end = int(fields[0]), int(fields[1])
                     fields = fields[2:]
-                values = [float(v.upper().replace("D", "E")) for v in fields]
-                if not all(math.isfinite(v) for v in values):
+                values = [float(v.strip().upper().replace("D", "E")) for v in fields]
+                if not values:
                     raise ValueError
-                if keyword == "HRTZ" and any(v <= 0 for v in values):
-                    raise ValueError
-                if start == 0 and end >= 2 and len(values) == 2:
+                check = validate.finite if keyword == "DIRN" else validate.positive
+                values = [check(f"AQWA {keyword} value", v) for v in values]
+                if start == 0:
+                    count = end - previous
+                    if count < 2 or len(values) != 2:
+                        raise ValueError
                     lo, hi = values
-                    values = [lo + (hi - lo) * i / (end - 1) for i in range(end)]
-                elif start < 1 or end < start or len(values) != end - start + 1:
+                    values = [lo + (hi - lo) * i / (count - 1) for i in range(count)]
+                elif start != previous + 1 or end < start or len(values) != end - start + 1:
                     raise ValueError
             except (ValueError, IndexError) as exc:
                 raise ValueError(
-                    f"AQWA requires valid indices, positive frequencies and finite "
-                    f"values on {keyword} cards in deck 6: {line!r}"
+                    f"AQWA requires valid continuing indices, positive frequencies and "
+                    f"finite values on {keyword} cards in deck 6: {line!r}"
                 ) from exc
-            result.extend(values)
+            previous = end
+            result.extend((keyword, v) for v in values)
         return result
 
     def _parse_headings(self, lines: list[str]) -> WaveHeadingSpec:
         """Retain all signed DIRN values. The cards alone do not prove symmetry."""
-        headings = sorted(set(self._grid_values(lines, "DIRN")))
+        headings = sorted({v for _, v in self._grid_values(lines, ("DIRN",))})
         if not headings:
             raise ValueError(
                 "AQWA input requires at least one DIRN card in deck 6; the "

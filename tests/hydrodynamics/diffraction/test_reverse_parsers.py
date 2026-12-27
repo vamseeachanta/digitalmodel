@@ -1261,3 +1261,59 @@ def test_aqwa_invalid_value_is_not_an_index(bad):
         parser._parse_frequencies(["1HRTZ 1 1 " + bad, "1HRTZ 2 2 0.5"])
     with pytest.raises(ValueError):
         parser._parse_mass(["1 98000 " + bad, "1 98001 1000"])
+
+
+def _fixed(keyword, first, last, *values, prefix="     1"):
+    head = f"{prefix}{keyword}{'' if first is None else first:>5}{last:5d}"
+    return head + "".join(f"{v:10.4f}" for v in values)
+
+
+def test_aqwa_generated_grid_continues_from_previous_index():
+    # AQWA 2025 R1 §§10.3–10.4: a generated grid fills previous+1..terminal.
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    parser = AQWAInputParser()
+    cards = ["1DIRN 0 5 0 40", "1DIRN 6 6 45", "1DIRN 0 11 50 90"]
+    assert parser._parse_headings(cards).values == pytest.approx(
+        [0, 10, 20, 30, 40, 45, 50, 60, 70, 80, 90])
+    blank = [_fixed("DIRN", None, 5, 0, 40), _fixed("DIRN", 6, 6, 45),
+             _fixed("DIRN", None, 11, 50, 90)]
+    assert parser._parse_headings(blank).values == pytest.approx(
+        [0, 10, 20, 30, 40, 45, 50, 60, 70, 80, 90])
+    hz = parser._grid_values(["1HRTZ 0 5 0.1 0.5", "1HRTZ 0 15 0.6 1.5"], ("HRTZ",))
+    assert [v for _, v in hz] == pytest.approx([0.1 * k for k in range(1, 16)])
+
+
+def test_aqwa_end_prefix_keeps_last_direction():
+    # AQWA 2025 R1 §10.4: END or a user identifier may precede the keyword.
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    parser = AQWAInputParser()
+    cards = [f"     1DIRN{1:5d}{1:5d}{0:10.4f}", f" END  DIRN{2:5d}{2:5d}{90:10.4f}"]
+    assert parser._parse_headings(cards).values == [0, 90]
+    assert parser._parse_headings([_fixed("DIRN", 1, 1, 0, prefix="  ABC1"),
+                                   _fixed("DIRN", 2, 2, 90, prefix=" END  ")]).values == [0, 90]
+
+
+def test_aqwa_frequency_keywords_share_one_index():
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    f = AQWAInputParser()._parse_frequencies(
+        [_fixed("HRTZ", 1, 1, 0.1), _fixed("PERD", 2, 2, 5.0), _fixed("FREQ", 3, 3, 2.0)])
+    assert f.values == pytest.approx([0.62831853, 1.25663706, 2.0])
+    # Manual p. 104: 5 values 0.1..0.5 rad/s, then 10 values 0.55..1.0 rad/s.
+    f = AQWAInputParser()._parse_frequencies(["1FREQ 0 5 0.1 0.5", "1FREQ 0 15 0.55 1.0"])
+    assert f.values == pytest.approx(
+        [0.1, 0.2, 0.3, 0.4, 0.5] + [0.55 + 0.05 * k for k in range(10)])
+
+
+@pytest.mark.parametrize("cards", [
+    ["1DIRN 1 2 0 10", "1DIRN 2 2 20"],      # index repeats
+    ["1DIRN 0 1 0 10"],                       # generated grid of one point
+    ["1DIRN 1 1 nan"], ["1DIRN 1 1 inf"], ["1DIRN 1 1 abc"], ["1DIRN 1 1"],
+])
+def test_aqwa_bad_direction_cards(cards):
+    from digitalmodel.hydrodynamics.diffraction.reverse_parsers import AQWAInputParser
+
+    with pytest.raises(ValueError):
+        AQWAInputParser()._parse_headings(cards)

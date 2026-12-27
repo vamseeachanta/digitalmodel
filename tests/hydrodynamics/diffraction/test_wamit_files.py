@@ -437,7 +437,8 @@ def test_from_capytaine_mean_drift_fills_dot8_and_dot9():
 
 
 def test_roll_degrees_per_metre(tmp_path):
-    # WAMIT 7 §3.2, 0.1 / ULEN radians per metre.
+    # WAMIT 7.4 §3.4 (body motions in waves): rotations in radians, normalised
+    # by A / ULEN, so 0.1 / ULEN = 0.01 rad/m = 0.572957795 deg/m.
     path = tmp_path / "roll.4"
     path.write_text("8 0 4 0.1 0 0.1 0\n")
     data = read_wamit_file(path, rho=1025, g=9.81, length=10)
@@ -481,3 +482,19 @@ def test_moving_origin_moments_counted_separately(tmp_path):
     data = read_wamit_file(path, rho=1, g=1, length=1)
     assert data.skipped_moving_origin_lines == 3
     np.testing.assert_equal(data.mean_drift_pressure[0, 0], np.arange(1, 7))
+
+
+def test_moving_origin_moments_are_not_overwritten(tmp_path):
+    # WAMIT 7.4 §5.2: rewriting the source without modes -4..-6 would lose them.
+    path = tmp_path / "box.9"
+    text = "".join(f"8 0 0 {i} 1 0 {i} 0\n" for i in [1, 2, 3, 4, 5, 6, -4, -5, -6])
+    path.write_text(text)
+    data = read_wamit_file(path, rho=1, g=1, length=1)
+    with pytest.raises(ValueError, match="moving-origin"):
+        write_wamit(data, tmp_path / "box", file_types=["9"])
+    with pytest.raises(ValueError, match="moving-origin"):
+        write_wamit(data, tmp_path / "box")
+    assert path.read_text() == text
+    data.skipped_moving_origin_lines = 0  # explicit acknowledgement
+    written = write_wamit(data, tmp_path / "copy", file_types=["9"])
+    assert len(written[0].read_text().strip().splitlines()) == 6
