@@ -32,7 +32,7 @@ span is checked separately.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
@@ -53,16 +53,11 @@ _TWO_PI = 2.0 * math.pi
 
 # Integrating EI*y''''=w with fixed-pinned ends gives
 # y*EI/(w*L^4) = t^4/24 - 5*t^3/48 + t^2/16, t=x/L.
-# Its interior maximum is at t=(15-sqrt(33))/16, not at midspan.
-_FP_MAX_LOCATION = (15.0 - math.sqrt(33.0)) / 16.0
+# Evaluate the one-diameter midspan criterion at t = 1/2.
 _STATIC_COEFFICIENT = {
     BoundaryConditionF105.PINNED_PINNED: 5.0 / 384.0,
     BoundaryConditionF105.FIXED_FIXED: 1.0 / 384.0,
-    BoundaryConditionF105.FIXED_PINNED: (
-        _FP_MAX_LOCATION**4 / 24.0
-        - 5.0 * _FP_MAX_LOCATION**3 / 48.0
-        + _FP_MAX_LOCATION**2 / 16.0
-    ),
+    BoundaryConditionF105.FIXED_PINNED: 1.0 / 192.0,
 }
 
 CRITERION_IN_LINE = "in-line VIV screen, DNV-RP-F105 (2006) Sec. 2.3.3"
@@ -215,7 +210,7 @@ class SpanAllowableLength:
                 "No allowable span: a sea state is given without wave_velocity_ms; "
                 "resolve the wave induced velocity at pipe level first"
             )
-        self._inp = inp
+        self._inp = replace(inp)
         self._W_sub = submerged_weight_N_m
         self._EI = EI if EI is not None else self._compute_EI()
         self._m_e = m_e if m_e is not None else self._compute_m_e()
@@ -334,10 +329,10 @@ class SpanAllowableLength:
         """True where Uc / (Uc + Uw) <= 2/3: Sec. 2.3.6 then requires a fatigue
         analysis for direct wave action, whatever the span length."""
         velocity = self._flow_velocity()
-        return velocity > 0.0 and self._inp.current_velocity_ms / velocity <= 2.0 / 3.0
+        return velocity > 0.0 and self._inp.current_velocity_ms <= 2 * (self._inp.wave_velocity_ms or 0.0)
 
     def expected_scour_span_m(self) -> float:
-        """Estimated scour span at one outer diameter of static deflection [m].
+        """Estimated scour span at one outer diameter of static midspan deflection [m].
 
         The DNV-RP-F105 (February 2006) attributions are assumed pending
         verification against that edition. The model uses one diameter

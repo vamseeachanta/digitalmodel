@@ -253,7 +253,8 @@ class APISTD2RDAnalyzer:
                 input_data['designFactors'],
                 input_data['LimitState'],
                 input_data['internalPressure'],
-                input_data['externalPressure']
+                input_data['externalPressure'],
+                collapse_pressure=collapse_data["combined_collapse"],
             )
 
             # Generate interaction curves

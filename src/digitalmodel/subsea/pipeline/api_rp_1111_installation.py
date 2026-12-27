@@ -106,9 +106,12 @@ def slay_allowable_bending_strain(
     Raises:
         ValueError: If an input is not finite or outside its range.
     """
-    numbers = (D, t, SMYS, p_net, ovality, bending_safety_factor)
-    if not all(math.isfinite(x) for x in numbers):
-        raise ValueError("bending check inputs must be finite")
+    D = _v.finite("D", D)
+    t = _v.finite("t", t)
+    SMYS = _v.finite("SMYS", SMYS)
+    p_net = _v.finite("p_net", p_net)
+    ovality = _v.finite("ovality", ovality)
+    bending_safety_factor = _v.finite("bending_safety_factor", bending_safety_factor)
     if not 0.0 < 2.0 * t < D or SMYS <= 0.0:
         raise ValueError("bending check requires 0 < t < D/2 and SMYS > 0")
     if D / t > MAX_D_OVER_T * (1.0 + 1e-9):

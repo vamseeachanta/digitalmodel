@@ -30,6 +30,7 @@ from __future__ import annotations
 import math
 
 from digitalmodel.common import validate as _v
+from digitalmodel.common.limits import within_limit
 
 #: D/t at and above which the offshore hoop stress uses the outside diameter.
 THIN_WALL_D_OVER_T: float = 30.0
@@ -48,27 +49,28 @@ __all__ = [
 ]
 
 
-def _pipe(D: float, t: float) -> None:
-    _v.positive("D", D)
-    _v.positive("t", t)
+def _pipe(D: float, t: float) -> tuple[float, float]:
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
     if 2.0 * t >= D:
         raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+    return D, t
 
 
 def barlow_hoop_stress(p_i: float, p_e: float, D: float, t: float) -> float:
     """Hoop stress by the Barlow formula on the outside diameter, ``(P_i - P_e) D / (2 t)``."""
-    _pipe(D, t)
-    _v.finite("p_i", p_i)
-    _v.finite("p_e", p_e)
+    D, t = _pipe(D, t)
+    p_i = _v.finite("p_i", p_i)
+    p_e = _v.finite("p_e", p_e)
     return (p_i - p_e) * D / (2.0 * t)
 
 
 def offshore_hoop_stress(p_i: float, p_e: float, D: float, t: float) -> float:
     """Offshore hoop stress, B31.8 A842.2.2(a): ``(P_i - P_e) D / 2t`` for D/t >= 30, else ``(P_i - P_e)(D - t) / 2t``."""
-    _pipe(D, t)
-    _v.finite("p_i", p_i)
-    _v.finite("p_e", p_e)
-    d = D if D / t >= THIN_WALL_D_OVER_T else D - t
+    D, t = _pipe(D, t)
+    p_i = _v.finite("p_i", p_i)
+    p_e = _v.finite("p_e", p_e)
+    d = D if within_limit(THIN_WALL_D_OVER_T, D / t) else D - t
     return (p_i - p_e) * d / (2.0 * t)
 
 
@@ -98,20 +100,20 @@ def wall_for_allowable_hoop_stress(p_i: float, p_e: float, D: float, allowable: 
       It is sufficient, not least: the passing walls form an open interval
       above ``D/30``, which has no least member.
     """
-    _v.positive("D", D)
+    D = _v.positive("D", D)
     _v.positive("allowable", allowable)
-    _v.finite("p_i", p_i)
-    _v.finite("p_e", p_e)
+    p_i = _v.finite("p_i", p_i)
+    p_e = _v.finite("p_e", p_e)
     dp = p_i - p_e
     if dp <= 0.0:
         raise ValueError("p_i must exceed p_e for a hoop-stress wall")
     thin = dp * D / (2.0 * allowable)
-    if D / thin >= THIN_WALL_D_OVER_T:
+    if within_limit(THIN_WALL_D_OVER_T, D / thin):
         return thin
     thick = dp * D / (2.0 * allowable + dp)
     if 2.0 * thick >= D:
         raise ValueError("allowable is too low for any wall below D/2")
-    if D / thick < THIN_WALL_D_OVER_T:
+    if not within_limit(THIN_WALL_D_OVER_T, D / thick):
         return thick
     return thin
 
@@ -172,9 +174,12 @@ def tresca_combined_stress(s_l: float, s_h: float, s_t: float = 0.0, *,
     the offshore combined-stress clause; that form is lower whenever ``S_L``
     and ``S_H`` have the same sign.
     """
-    for name, value in (("s_l", s_l), ("s_h", s_h), ("s_t", s_t)):
-        _v.finite(name, value)
+    s_l = _v.finite("s_l", s_l)
+    s_h = _v.finite("s_h", s_h)
+    s_t = _v.finite("s_t", s_t)
     radius = math.sqrt(((s_l - s_h) / 2.0) ** 2 + s_t ** 2)
+    if not isinstance(in_plane_only, bool):
+        raise TypeError("in_plane_only must be a boolean")
     if in_plane_only:
         return 2.0 * radius
     centre = (s_l + s_h) / 2.0
@@ -184,12 +189,13 @@ def tresca_combined_stress(s_l: float, s_h: float, s_t: float = 0.0, *,
 
 def von_mises_combined_stress(s_l: float, s_h: float, s_t: float = 0.0) -> float:
     """Combined stress by von Mises, ``sqrt(S_L^2 - S_L S_H + S_H^2 + 3 S_t^2)``."""
-    for name, value in (("s_l", s_l), ("s_h", s_h), ("s_t", s_t)):
-        _v.finite(name, value)
+    s_l = _v.finite("s_l", s_l)
+    s_h = _v.finite("s_h", s_h)
+    s_t = _v.finite("s_t", s_t)
     return math.sqrt(s_l ** 2 - s_l * s_h + s_h ** 2 + 3.0 * s_t ** 2)
 
 
 def pipe_section_modulus(D: float, t: float) -> float:
     """Elastic section modulus of a pipe, ``pi (D^4 - d^4) / (32 D)`` with ``d = D - 2t``."""
-    _pipe(D, t)
+    D, t = _pipe(D, t)
     return math.pi * (D ** 4 - (D - 2.0 * t) ** 4) / (32.0 * D)

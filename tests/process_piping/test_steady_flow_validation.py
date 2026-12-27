@@ -227,14 +227,14 @@ def test_gas_inlet_density_branch_underpredicts_drop_below_switch():
     assert -0.06 < deviation < -0.04
 
 
-# --- V5: subsea Pressureloss (Haaland, rounded) --------------------------------
+# --- V5: subsea Pressureloss (Haaland) --------------------------------
 
 
 def test_subsea_pressureloss_against_unrounded_colebrook():
-    """Recorded disagreement D2: intermediate rounding of the retained method.
+    """Compare full-precision Haaland and Colebrook friction heads.
 
     6 in bore, 1000 ft vertical, 10 bbl/min, 10 ppg, 20 cP, eps 0.045 mm.
-    Unrounded Colebrook head 6.283 m; Pressureloss returns 6.32 m (+0.6 %).
+    Colebrook gives 6.283 m and Haaland gives 6.244 m (−0.6 %).
     """
     cfg = {"pipe_data": {
         "water_depth": 1000, "acceleration": 9.81, "Nominal_Id": 6,
@@ -250,7 +250,11 @@ def test_subsea_pressureloss_against_unrounded_colebrook():
     head = colebrook(re, 0.045e-3 / d) * (1000 * 0.3048) / d * v**2 / 2 / 9.81
     assert out["reynolds_number"] == pytest.approx(re, rel=0.01)
     assert out["friction_loss"] == pytest.approx(head, rel=0.02)
-    assert out["friction_loss"] == pytest.approx(6.32, abs=1e-9)
+    # Independent Haaland calculation with the engineering conversion factors.
+    speed = (10 * 0.1589873 / 60) / (math.pi * d**2 / 4)
+    reynolds = 10 * 119.8264 * speed * d / mu
+    factor = (-1.8 * math.log10((0.045e-3 / (3.7 * d))**1.11 + 6.9 / reynolds))**-2
+    assert out["friction_loss"] == pytest.approx(factor * 304.8 / d * speed**2 / 19.62, abs=1e-9)
     assert head == pytest.approx(6.283, abs=1e-3)
 
 

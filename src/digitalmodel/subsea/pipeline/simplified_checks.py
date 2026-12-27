@@ -69,6 +69,12 @@ def _require_positive(**values: float) -> None:
             raise ValueError(f"{name} must be positive and finite, got {value}")
 
 
+def _require_pipe(D, t, **values):
+    _require_positive(D=D, t=t, **values)
+    if 2 * float(t) >= float(D):
+        raise ValueError("t must be less than D/2")
+
+
 def _characteristic_strength(f_y: float, f_u: float, alpha_U: float) -> Fraction:
     """Return the characteristic flow stress for pressure containment.
 
@@ -81,7 +87,7 @@ def _characteristic_strength(f_y: float, f_u: float, alpha_U: float) -> Fraction
 
 def _burst_capacity(D, t, f_y, f_u, alpha_U, alpha_fab) -> Fraction:
     """Keep the unrounded resistance for the subsequent pressure comparison."""
-    _require_positive(D=D, t=t, f_y=f_y, f_u=f_u, alpha_U=alpha_U, alpha_fab=alpha_fab)
+    _require_pipe(D=D, t=t, f_y=f_y, f_u=f_u, alpha_U=alpha_U, alpha_fab=alpha_fab)
     f_cb = _characteristic_strength(f_y, f_u, alpha_U)
     return (
         2
@@ -252,7 +258,7 @@ def local_buckling_combined_loading(
             f"delta_p must be non-negative, got {delta_p!r}. "
             "Net external pressure requires a separate collapse check."
         )
-    _require_positive(D=D, t=t, f_y=f_y, gamma_m=gamma_m, gamma_SC=gamma_SC)
+    _require_pipe(D=D, t=t, f_y=f_y, gamma_m=gamma_m, gamma_SC=gamma_SC)
     # Carry the shared resistance and all three load terms through the
     # addition before converting the utilization to a float.
     diameter = decimal_fraction(D)
@@ -290,9 +296,9 @@ def von_mises_equivalent_stress(
     Reference: derived here, the von Mises (maximum distortion energy)
     criterion for plane stress with the radial stress taken as zero.
     """
-    _checks.require_finite("sigma_l", sigma_l)
-    _checks.require_finite("sigma_h", sigma_h)
-    _checks.require_finite("tau", tau)
+    sigma_l = _checks.require_finite("sigma_l", sigma_l)
+    sigma_h = _checks.require_finite("sigma_h", sigma_h)
+    tau = _checks.require_finite("tau", tau)
     return math.sqrt(sigma_l**2 - sigma_l * sigma_h + sigma_h**2 + 3.0 * tau**2)
 
 
@@ -323,5 +329,5 @@ def buckle_arrest_capacity(
     DNV-OS-F101 (October 2013) Sec. 5 D502 sets the buckle arrestor check as
     a pressure criterion; this force expression is not that check.
     """
-    _require_positive(D=D, t=t, f_y=f_y, gamma_m=gamma_m)
+    _require_pipe(D=D, t=t, f_y=f_y, gamma_m=gamma_m)
     return 10.7 * f_y * t**2 * (t / D) ** 0.4 / gamma_m

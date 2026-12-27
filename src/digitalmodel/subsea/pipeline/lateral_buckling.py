@@ -5,6 +5,7 @@ import logging
 import os
 
 # Third party imports
+import numpy as np
 import pandas as pd
 from assetutilities.common.visualization.visualization_templates_matplotlib import (
     VisualizationTemplates,
@@ -13,9 +14,8 @@ from assetutilities.engine import engine as au_engine
 from scipy import interpolate
 
 # Reader imports
-from digitalmodel.units import Q_
+from digitalmodel.common import validate as _v
 from digitalmodel.subsea.pipeline.buckling_common import (
-    submerged_weight_per_length,
     CommonBucklingCaculations,
     get_tension,
 )
@@ -56,35 +56,24 @@ class LateralBuckling:
         self.save_buckling_strain_plot(cfg, csv_groups.copy())
 
     def get_friction_force(self, cfg):
-        """Coulomb friction per length, mu x submerged weight per length (no standard stated).
-
-        Basis: the normal force is system_properties mass in water read on the basis
-        the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
-        a missing basis is refused.
-        """
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        mass_in_water = submerged_weight_per_length(cfg)
-        friction_cfg = cfg["pipeline"]["soil"]
-
-        axial_friction_force = (
-            mass_in_water * friction_cfg["axial_breakout_friction_coeff"]
-        )
-        lateral_friction_force = (
-            mass_in_water * friction_cfg["lateral_breakout_friction_coeff"]
-        )
-
-        friction = {"axial": axial_friction_force, "lateral": lateral_friction_force}
-
-        return friction
+        """Coulomb loads in lbf/in using pipeline.soil.submerged_load_basis."""
+        return cbc.get_friction_force(cfg)
 
     def get_lateral_buckling(self, cfg):
-
-        df = pd.DataFrame()
-        length = cfg["pipeline"]["length"] * 12 / 0.3048
-
-        df = cbc.assign_mesh(df, length)
-        df = cbc.get_water_depth(cfg, df)
-        df = cbc.get_differential_temp(cfg, df)
+        pipe = cfg["pipeline"]
+        length = pipe["length"] / 0.0254
+        depth = pipe["water_depth"]
+        temp = pipe["crossection"][0]["temperature"]
+        # Keep all knots of the piecewise linear input profiles, including those
+        # between regular stations. Rounding here moves the intersections.
+        stations = sorted(set(cbc.get_mesh(length)["length_factor"])
+                          | set(depth["length_factor"]) | set(temp["length_factor"]))
+        df = pd.DataFrame({"element": range(len(stations)), "length_factor": stations})
+        df["length"] = df["length_factor"] * length
+        df["water_depth"] = interpolate.interp1d(depth["length_factor"], depth["depth"])(stations)
+        df["differential_temperature"] = interpolate.interp1d(
+            temp["length_factor"], temp["temperature"]
+        )(stations)
         df = cbc.get_internal_pressure(cfg, df)
         df = cbc.get_external_pressure(cfg, df)
 
@@ -94,100 +83,49 @@ class LateralBuckling:
 
         df = self.get_longitudinal_strain_and_thermal_stress(cfg, df)
 
-        df = cbc.get_longitudinal_stress_fully_restrained(cfg, df)
-
         lateral_buckling, df = self.calculateLateralBuckling(cfg, df)
         cfg["pipeline"]["lateral_buckling"] = lateral_buckling
 
         return df
 
     def calculateLateralBuckling(self, cfg, lateral_buckling_df):
-        length_array = list(lateral_buckling_df["length"])
-
-        anchor_length = self.get_anchor_length(cfg, lateral_buckling_df)
-        anchor_length_start = anchor_length["start"] / 0.0254
-        anchor_length_end = anchor_length["end"] / 0.0254
-
-        # Buckling Check
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
-        friction = cfg["pipeline"]["friction_force"]
-
-        pressure = pipe_properties[0]["internal_fluid"]["pressure"]
+        pipe = cfg["pipeline"]
+        pipe_properties = pipe["pipe_properties"]
         A = pipe_properties[0]["section"]["A"]
-        Ai = pipe_properties[0]["section"]["Ai"]
-
         E = pipe_properties[0]["material"]["E"]
-        ThermalExpansionCoefficient = pipe_properties[0]["material"][
-            "ThermalExpansionCoefficient"
-        ]
-        Poissonsratio = pipe_properties[0]["material"]["Poissonsratio"]
-
-        differential_temperature = lateral_buckling_df["differential_temperature"]
-
-        fully_restrained_axial_force_term1 = get_tension(
-            cfg, "lay_tension"
-        ) - pressure * Ai * (1 - 2 * Poissonsratio)
-        fully_restrained_axial_force = [
-            fully_restrained_axial_force_term1
-            - A * E * ThermalExpansionCoefficient * item
-            for item in differential_temperature
-        ]
-        lateral_buckling_df[
-            "fully_restrained_axial_force"
-        ] = fully_restrained_axial_force
-
-        effective_axial_force_array = []
-        for idx in range(0, len(length_array)):
-            if length_array[idx] < anchor_length_start:
-                effective_axial_force = (
-                    -friction["axial"] * length_array[idx] + get_tension(cfg, "start")
-                )
-            elif length_array[idx] < anchor_length_end:
-                effective_axial_force = fully_restrained_axial_force[idx]
-            else:
-                effective_axial_force = (
-                    -friction["axial"] * (length_array[-1] - length_array[idx])
-                    + get_tension(cfg, "end")
-                )
-            effective_axial_force_array.append(effective_axial_force)
-        lateral_buckling_df["effective_axial_force"] = effective_axial_force_array
-        x_values = length_array
-        y_values = effective_axial_force_array
-        f = interpolate.interp1d(x_values, y_values)
-        effective_axial_force_length_start = round(float(f(anchor_length_start)), 3)
-        effective_axial_force_length_end = round(float(f(anchor_length_end)), 3)
+        friction = pipe["friction_force"]
+        fully_restrained_axial_force = lateral_buckling_df["longitudinal_force_fully_restrained"].tolist()
+        lateral_buckling_df["fully_restrained_axial_force"] = fully_restrained_axial_force
+        x, force, start, end = self._force_profile(cfg, lateral_buckling_df)
+        lateral_buckling_df["effective_axial_force"] = np.interp(lateral_buckling_df["length"], x, force)
+        anchor_length = {"start": round(float(x[start]) * 0.0254, 1),
+                         "end": round(float(x[end]) * 0.0254, 1)}
         effective_axial_load = {
-            "anchor_start": round(effective_axial_force_length_start / 1000, 3),
-            "anchor_end": round(effective_axial_force_length_end / 1000, 3),
+            "anchor_start": round(float(force[start]) / 1000, 3),
+            "anchor_end": round(float(force[end]) / 1000, 3),
         }
+        peak_compression = max(0.0, -float(force.min()))
 
         I = pipe_properties[0]["section"]["I"]
         critical_buckling_load = (
             0.65 * 2.26 * (E * A) ** 0.25 * (E * I) ** 0.25 * friction["lateral"] ** 0.5
         )
 
-        route_curve_radius = cfg["pipeline"]["route"]["curve_radius"] / 0.0254
+        route_curve_radius = _v.positive("curve_radius", pipe["route"]["curve_radius"]) / 0.0254
         critical_buckling_load_for_route = friction["lateral"] * route_curve_radius
         min_critical_buckling_load = -min(
             critical_buckling_load, critical_buckling_load_for_route
         )
-        min_critical_buckling_load_array = [min_critical_buckling_load] * len(
-            length_array
-        )
-        lateral_buckling_df[
-            "min_critical_buckling_load"
-        ] = min_critical_buckling_load_array
+        lateral_buckling_df["min_critical_buckling_load"] = min_critical_buckling_load
 
-        if within_limit(
-            abs(effective_axial_force_length_start), abs(min_critical_buckling_load)
-        ) and within_limit(abs(effective_axial_force_length_end), abs(min_critical_buckling_load)):
+        if within_limit(peak_compression, -min_critical_buckling_load):
             lateral_buckling_check = "Pass"
         else:
             lateral_buckling_check = "Fail"
 
         lateral_buckling = {
             "anchor_length": anchor_length,
+            "peak_compression_kip": peak_compression / 1000,
             "min_critical_buckling_load": min_critical_buckling_load,
             "effective_axial_load": effective_axial_load,
             "lateral_buckling_check": lateral_buckling_check,
@@ -202,142 +140,69 @@ class LateralBuckling:
 
         return lateral_buckling, lateral_buckling_df
 
+    def _force_profile(self, cfg, df):
+        """Evaluate all vertices of the effective force envelope (in, lbf).
+
+        Compression is negative. Both end friction lines bound the restrained
+        force from below. Where they meet above it the expansion zones overlap.
+        """
+        x = df["length"].to_numpy()
+        restrained = df["longitudinal_force_fully_restrained"].to_numpy()
+        friction = cfg["pipeline"]["friction_force"]["axial"]
+        hot = get_tension(cfg, "start") - friction * x
+        cold = get_tension(cfg, "end") - friction * (x[-1] - x)
+        if not np.isfinite([hot, cold, restrained]).all():
+            raise ValueError("effective force profiles must be finite")
+        knots = [x]
+        for gap in (hot - restrained, cold - restrained, hot - cold):
+            i = np.flatnonzero(np.signbit(gap[:-1]) != np.signbit(gap[1:]))
+            fraction = gap[i] / (gap[i] - gap[i + 1])
+            knots.append(x[i] + fraction * (x[i + 1] - x[i]))
+        stations = np.unique(np.concatenate(knots))
+        left, middle, right = (np.interp(stations, x, line) for line in (hot, restrained, cold))
+        force = np.maximum.reduce([left, middle, right])
+        # First station leaving the hot line and last leaving the cold line.
+        start = np.flatnonzero(~np.isclose(left, force, rtol=1e-12))
+        end = np.flatnonzero(~np.isclose(right, force, rtol=1e-12))
+        if not start.size and not end.size:
+            return stations, force, 0, len(force) - 1
+        first = max(0, start[0] - 1) if start.size else len(force) - 1
+        last = min(len(force) - 1, end[-1] + 1) if end.size else 0
+        return stations, force, first, last
+
     def get_anchor_length(self, cfg, lateral_buckling_df):
-        # Anchor Length
-        length_array = list(lateral_buckling_df["length"])
-
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
-        friction = cfg["pipeline"]["friction_force"]
-
-        pressure = pipe_properties[0]["internal_fluid"]["pressure"]
-        A = pipe_properties[0]["section"]["A"]
-        Ai = pipe_properties[0]["section"]["Ai"]
-
-        E = pipe_properties[0]["material"]["E"]
-        ThermalExpansionCoefficient = pipe_properties[0]["material"][
-            "ThermalExpansionCoefficient"
-        ]
-        Poissonsratio = pipe_properties[0]["material"]["Poissonsratio"]
-
-        longitudinal_stress_hot_end = lateral_buckling_df["longitudinal_stress_hot_end"]
-        longitudinal_stress_cold_end = lateral_buckling_df[
-            "longitudinal_stress_cold_end"
-        ]
-        longitudinal_stress_mid_zone = lateral_buckling_df[
-            "longitudinal_stress_mid_zone"
-        ]
-
-        for idx in range(0, len(length_array)):
-            if longitudinal_stress_hot_end[idx] < longitudinal_stress_mid_zone[idx]:
-                anchor_length_start = length_array[idx]
-            else:
-                anchor_length_start = length_array[-1] * 2
-
-            if longitudinal_stress_cold_end[idx] < longitudinal_stress_mid_zone[idx]:
-                anchor_length_end = length_array[idx]
-            else:
-                anchor_length_end = length_array[0] - 1
-
-        anchor_length = {"start": anchor_length_start, "end": anchor_length_end}
-
-        y_values = length_array
-        zipped_array = list(
-            zip(longitudinal_stress_hot_end, longitudinal_stress_mid_zone)
-        )
-        x_values = [item[0] - item[1] for item in zipped_array]
-        f = interpolate.interp1d(x_values, y_values, fill_value="extrapolate")
-        # The range checks below use the full interpolated length; the rounded value
-        # (to 1 mm) is what the result reports (#5414).
-        length_start_full = float(f(0))
-        length_start_0 = round(length_start_full, 3)
-        zipped_array = list(
-            zip(longitudinal_stress_cold_end, longitudinal_stress_mid_zone)
-        )
-        x_values = [item[0] - item[1] for item in zipped_array]
-        f = interpolate.interp1d(x_values, y_values, fill_value="extrapolate")
-        length_end_full = float(f(0))
-        length_end_0 = round(length_end_full, 3)
-
-        reference_length = (
-            friction["axial"] * length_array[-1]
-            + get_tension(cfg, "start")
-            - get_tension(cfg, "end")
-        ) / (2 * friction["axial"])
-        if length_start_full > length_array[-1] or length_start_full < length_array[0]:
-            length_start = reference_length
-        else:
-            length_start = length_start_0
-        if length_end_full < length_array[0] or length_end_full > length_array[-1]:
-            length_end = length_start
-        else:
-            length_end = length_end_0
-        anchor_length = {
-            "start": round(Q_(length_start, 'inch').to('m').magnitude, 1),
-            "end": round(Q_(length_end, 'inch').to('m').magnitude, 1),
-        }
-
-        return anchor_length
+        # Older callers supply only the three stress profiles. Intersect each
+        # with the mid-zone stress before rounding, falling back to the point
+        # where end friction balances when the crossing is outside the line.
+        if "longitudinal_force_fully_restrained" not in lateral_buckling_df:
+            df = lateral_buckling_df
+            x = df["length"].to_numpy()
+            friction = cfg["pipeline"]["friction_force"]["axial"]
+            meet = x[-1] / 2 + (get_tension(cfg, "start") - get_tension(cfg, "end")) / (2 * friction)
+            anchors = {}
+            for key, side in (("start", "hot"), ("end", "cold")):
+                gap = df[f"longitudinal_stress_{side}_end"] - df["longitudinal_stress_mid_zone"]
+                position = float(interpolate.interp1d(gap, x, bounds_error=False, fill_value=meet)(0))
+                anchors[key] = round(position * 0.0254, 1)
+            if anchors["start"] > anchors["end"]:
+                return dict.fromkeys(anchors, round(meet * 0.0254, 1))
+            return anchors
+        x, _, first, last = self._force_profile(cfg, lateral_buckling_df)
+        return {"start": round(float(x[first]) * 0.0254, 1),
+                "end": round(float(x[last]) * 0.0254, 1)}
 
     def get_longitudinal_strain_and_thermal_stress(self, cfg, lateral_buckling_df):
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
-        friction = cfg["pipeline"]["friction_force"]
-
-        pressure = pipe_properties[0]["internal_fluid"]["pressure"]
-        A = pipe_properties[0]["section"]["A"]
-        Ai = pipe_properties[0]["section"]["Ai"]
-
-        E = pipe_properties[0]["material"]["E"]
-        ThermalExpansionCoefficient = pipe_properties[0]["material"][
-            "ThermalExpansionCoefficient"
-        ]
-        Poissonsratio = pipe_properties[0]["material"]["Poissonsratio"]
-
-        circumferential_stress_array = lateral_buckling_df["circumferential_stress"]
-
-        differential_temperature = lateral_buckling_df["differential_temperature"]
-        longitudinal_stress_hot_end = lateral_buckling_df["longitudinal_stress_hot_end"]
-        longitudinal_stress_cold_end = lateral_buckling_df[
-            "longitudinal_stress_cold_end"
-        ]
-
-        zipped_array = list(
-            zip(
-                longitudinal_stress_hot_end,
-                circumferential_stress_array,
-                differential_temperature,
-            )
-        )
-        longitudinal_strain_hot_end = [
-            (item[0] - item[1] * Poissonsratio) / E
-            + ThermalExpansionCoefficient * item[2]
-            for item in zipped_array
-        ]
-        lateral_buckling_df["longitudinal_strain_hot_end"] = longitudinal_strain_hot_end
-
-        zipped_array = list(
-            zip(
-                longitudinal_stress_cold_end,
-                circumferential_stress_array,
-                differential_temperature,
-            )
-        )
-        longitudinal_strain_cold_end = [
-            (item[0] - item[1] * Poissonsratio) / E
-            + ThermalExpansionCoefficient * item[2]
-            for item in zipped_array
-        ]
-        lateral_buckling_df[
-            "longitudinal_strain_cold_end"
-        ] = longitudinal_strain_cold_end
-
-        thermal_stress_array = [
-            -E * ThermalExpansionCoefficient * item for item in differential_temperature
-        ]
-        lateral_buckling_df["thermal_stress"] = thermal_stress_array
-
-        return lateral_buckling_df
+        material = cfg["pipeline"]["pipe_properties"][0]["material"]
+        E = material["E"]
+        df = cbc.get_longitudinal_stress_fully_restrained(cfg, lateral_buckling_df)
+        # At a given station the pressure thrust is common to both states.
+        # Strain relative to full restraint is their wall stress difference / E.
+        for side in ("hot", "cold"):
+            df[f"longitudinal_strain_{side}_end"] = (
+                df[f"longitudinal_stress_{side}_end"] - df["longitudinal_stress_mid_zone"]
+            ) / E
+        df["thermal_stress"] = -E * material["ThermalExpansionCoefficient"] * df["differential_temperature"]
+        return df
 
     def get_longitudinal_force_and_stress(self, cfg, lateral_buckling_df):
 
@@ -347,38 +212,25 @@ class LateralBuckling:
         system_properties = cfg["pipeline"]["system_properties"]
         friction = cfg["pipeline"]["friction_force"]
 
-        pressure = pipe_properties[0]["internal_fluid"]["pressure"]
         A_system = system_properties["A"]
         A = pipe_properties[0]["section"]["A"]
         Ai = pipe_properties[0]["section"]["Ai"]
 
-        logitudinal_force_term1 = (
-            get_tension(cfg, "start") - get_tension(cfg, "lay_tension") + pressure * Ai
-        )
-        longitudinal_force_hot_end = [
-            logitudinal_force_term1 - friction["axial"] * (item - length_array[0])
-            for item in length_array
-        ]
-        lateral_buckling_df["longitudinal_force_hot_end"] = longitudinal_force_hot_end
-        longitudinal_stress_hot_end = [
-            item / A_system for item in longitudinal_force_hot_end
-        ]
-        lateral_buckling_df["longitudinal_stress_hot_end"] = longitudinal_stress_hot_end
-
-        logitudinal_force_term1 = (
-            get_tension(cfg, "end") - get_tension(cfg, "lay_tension") + pressure * Ai
-        )
-        longitudinal_force_cold_end = [
-            logitudinal_force_term1 - friction["axial"] * (length_array[-1] - item)
-            for item in length_array
-        ]
-        lateral_buckling_df["longitudinal_force_cold_end"] = longitudinal_force_cold_end
-        longitudinal_stress_cold_end = [
-            item / A for item in longitudinal_force_cold_end
-        ]
-        lateral_buckling_df[
-            "longitudinal_stress_cold_end"
-        ] = longitudinal_stress_cold_end
+        # Wall forces include the local pressure thrust. For a length-only
+        # input retain the legacy force increment relative to lay tension.
+        if "pressure_internal" in lateral_buckling_df:
+            thrust = (lateral_buckling_df["pressure_internal"] * Ai
+                      - lateral_buckling_df["pressure_external"] * (A + Ai))
+        else:
+            pressure = pipe_properties[0]["internal_fluid"]["pressure"]
+            thrust = pressure * Ai - get_tension(cfg, "lay_tension")
+        x = lateral_buckling_df["length"]
+        hot = get_tension(cfg, "start") - friction["axial"] * (x - length_array[0]) + thrust
+        cold = get_tension(cfg, "end") - friction["axial"] * (length_array[-1] - x) + thrust
+        lateral_buckling_df["longitudinal_force_hot_end"] = hot
+        lateral_buckling_df["longitudinal_stress_hot_end"] = hot / A_system
+        lateral_buckling_df["longitudinal_force_cold_end"] = cold
+        lateral_buckling_df["longitudinal_stress_cold_end"] = cold / A
 
         return lateral_buckling_df
 

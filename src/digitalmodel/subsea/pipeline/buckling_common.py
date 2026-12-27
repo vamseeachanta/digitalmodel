@@ -1,6 +1,7 @@
 """Common buckling calculation utilities for subsea pipelines."""
 
 # Standard library imports
+import math
 
 # Third party imports
 from assetutilities.common.visualization.visualization_templates_matplotlib import (
@@ -49,6 +50,14 @@ def submerged_weight_per_length(cfg):
     return mass_in_water * SUBMERGED_LOAD_BASES[basis]
 
 
+def contact_load(cfg):
+    """Normal load per length for unrestrained seabed contact, lbf/in."""
+    weight = submerged_weight_per_length(cfg)
+    if not math.isfinite(weight) or weight <= 0:
+        raise ValueError("seabed friction requires positive submerged weight")
+    return weight
+
+
 def get_tension(cfg, key):
     """``pipeline.tension[key]`` in lbf, converted from ``pipeline.tension.unit``.
 
@@ -83,8 +92,7 @@ class CommonBucklingCaculations:
         the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
         a missing basis is refused.
         """
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        mass_in_water = submerged_weight_per_length(cfg)
+        mass_in_water = contact_load(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
         axial_friction_force = (
@@ -172,44 +180,21 @@ class CommonBucklingCaculations:
         A = pipe_properties[0]["section"]["A"]
         Ai = pipe_properties[0]["section"]["Ai"]
 
-        pressure_internal = list(df["pressure_internal"])
-        pressure_external = list(df["pressure_external"])
-        zipped_items = list(zip(pressure_internal, pressure_external))
-        circumferential_stress_array = [
-            2 * (item[0] - item[1]) * Ai / A for item in zipped_items
+        ri = math.sqrt(Ai / math.pi)
+        ro = math.sqrt((Ai + A) / math.pi)
+        df["circumferential_stress"] = [
+            (pi * ri - po * ro) / (ro - ri)
+            for pi, po in zip(df["pressure_internal"], df["pressure_external"])
         ]
-        df["circumferential_stress"] = circumferential_stress_array
-
         return df
 
     def get_longitudinal_stress_fully_restrained(self, cfg, df):
-        """True pipe wall stress at full restraint, nu * hoop - E * alpha * dT.
-
-        This stress times the steel area is the true wall force N, not the
-        effective force that drives global buckling. See
-        ``get_longitudinal_force_fully_restrained``.
-        """
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-
-        E = pipe_properties[0]["material"]["E"]
-        ThermalExpansionCoefficient = pipe_properties[0]["material"][
-            "ThermalExpansionCoefficient"
-        ]
-        Poissonsratio = pipe_properties[0]["material"]["Poissonsratio"]
-
-        differential_temperature = df["differential_temperature"]
-        circumferential_stress_array = df["circumferential_stress"]
-
-        zipped_array = list(zip(circumferential_stress_array, differential_temperature))
-        longitudinal_stress_fully_restrained = [
-            item[0] * Poissonsratio - E * ThermalExpansionCoefficient * item[1]
-            for item in zipped_array
-        ]
-        df["longitudinal_stress_mid_zone"] = longitudinal_stress_fully_restrained
-        df[
-            "longitudinal_stress_fully_restrained"
-        ] = longitudinal_stress_fully_restrained
-
+        """Mean axial wall stress including radial pressure and residual tension."""
+        self.get_longitudinal_force_fully_restrained(cfg, df)
+        area = cfg["pipeline"]["pipe_properties"][0]["section"]["A"]
+        stress = [force / area for force in df["true_wall_force_fully_restrained"]]
+        df["longitudinal_stress_mid_zone"] = stress
+        df["longitudinal_stress_fully_restrained"] = stress
         return df
 
     def get_longitudinal_force_fully_restrained(self, cfg, df):
@@ -236,12 +221,6 @@ class CommonBucklingCaculations:
         lay_tension = get_tension(cfg, "lay_tension")
         pressure_at_lay = tension_cfg.get("internal_pressure_at_lay") or 0.0
 
-        longitudinal_stress_fully_restrained = df[
-            "longitudinal_stress_fully_restrained"
-        ]
-        df["true_wall_force_fully_restrained"] = [
-            item * A for item in longitudinal_stress_fully_restrained
-        ]
         df["longitudinal_force_fully_restrained"] = [
             lay_tension
             - (pressure - pressure_at_lay) * section["Ai"] * (1 - 2 * material["Poissonsratio"])
@@ -251,6 +230,14 @@ class CommonBucklingCaculations:
             )
         ]
 
+        # Recover wall force from effective force and the two pressure thrusts.
+        df["true_wall_force_fully_restrained"] = [
+            force + pi * section["Ai"] - po * (section["Ai"] + A)
+            for force, pi, po in zip(
+                df["longitudinal_force_fully_restrained"], df["pressure_internal"],
+                df["pressure_external"],
+            )
+        ]
         return df
 
     def get_water_depth(self, cfg, df):

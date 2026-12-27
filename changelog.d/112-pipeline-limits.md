@@ -1,0 +1,1 @@
+- Check lateral buckling at peak compression, correct pipe, pressure, flow, span and fatigue calculations, and reject invalid geometry and design inputs.

@@ -53,14 +53,8 @@ def normal_limit_state(
         ValueError: If a mean is not finite, a deviation is not finite or is
             negative, or both deviations are zero.
     """
-    _v.finite("resistance_mean", resistance_mean)
-    _v.finite("load_mean", load_mean)
-    for name, mean in (
-        ("resistance_mean", resistance_mean),
-        ("load_mean", load_mean),
-    ):
-        if not math.isfinite(mean):
-            raise ValueError(f"{name} must be finite")
+    resistance_mean = _v.finite("resistance_mean", resistance_mean)
+    load_mean = _v.finite("load_mean", load_mean)
     for name, std in (
         ("resistance_std", resistance_std),
         ("load_std", load_std),

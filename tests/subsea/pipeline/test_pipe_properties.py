@@ -124,52 +124,12 @@ def test_geometric_properties_all_parameter_pairs(inputs):
 @pytest.mark.parametrize(
     "outer,inner,thickness",
     [
-        pytest.param(
-            0.0,
-            -2.0,
-            1.0,
-            marks=pytest.mark.xfail(
-                strict=True, reason="Nonpositive geometry is accepted"
-            ),
-        ),
-        pytest.param(
-            -2.0,
-            -4.0,
-            1.0,
-            marks=pytest.mark.xfail(
-                strict=True, reason="Nonpositive geometry is accepted"
-            ),
-        ),
-        pytest.param(
-            2.0,
-            0.0,
-            1.0,
-            marks=pytest.mark.xfail(
-                strict=True, reason="Nonpositive geometry is accepted"
-            ),
-        ),
-        pytest.param(
-            2.0,
-            -2.0,
-            2.0,
-            marks=pytest.mark.xfail(
-                strict=True, reason="Nonpositive geometry is accepted"
-            ),
-        ),
-        pytest.param(
-            2.0,
-            2.0,
-            0.0,
-            marks=pytest.mark.xfail(strict=True, reason="Equal diameters are accepted"),
-        ),
-        pytest.param(
-            2.0,
-            4.0,
-            -1.0,
-            marks=pytest.mark.xfail(
-                strict=True, reason="Reversed diameters are accepted"
-            ),
-        ),
+        (0.0, -2.0, 1.0),
+        (-2.0, -4.0, 1.0),
+        (2.0, 0.0, 1.0),
+        (2.0, -2.0, 2.0),
+        (2.0, 2.0, 0.0),
+        (2.0, 4.0, -1.0),
         (4.0, 2.0, 0.0),
         (4.0, 2.0, -1.0),
     ],

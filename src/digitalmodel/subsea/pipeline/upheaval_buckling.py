@@ -14,12 +14,14 @@ from assetutilities.engine import engine as au_engine
 # Reader imports
 from digitalmodel.subsea.pipeline.buckling_common import (
     CommonBucklingCaculations,
+    contact_load,
     submerged_weight_per_length,
 )
 from digitalmodel.subsea.pipeline.download_demand import (
     LBF_PER_IN_TO_N_PER_M,
     required_download_n_per_m,
 )
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.units import MPA_PER_PSI
 
@@ -51,8 +53,7 @@ class UpheavalBuckling:
         the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
         a missing basis is refused.
         """
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        mass_in_water = submerged_weight_per_length(cfg)
+        mass_in_water = contact_load(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
         friction_force = mass_in_water * friction_cfg["friction_coefficient"]
@@ -84,7 +85,6 @@ class UpheavalBuckling:
 
         df = cbc.get_circumferential_stress(cfg, df)
         df = cbc.get_longitudinal_stress_fully_restrained(cfg, df)
-        df = cbc.get_longitudinal_force_fully_restrained(cfg, df)
         force_in_pipeline_section = self.get_force_in_pipe_section(cfg, df)
 
         uplift_resistance_model = self.get_uplift_resistance_model(
@@ -290,7 +290,10 @@ class UpheavalBuckling:
             "friction_angle_of_burial_material"
         ]
         trench_angle = soil_cfg["trench"]["trench_angle"]
-        friction_angle = math.radians(friction_angle_of_burial_material)
+        friction_angle = math.radians(_v.in_range(
+            "friction_angle_of_burial_material", friction_angle_of_burial_material,
+            0, 90, high_inclusive=False,
+        ))
         friction_coefficient_burial = math.tan(friction_angle)
         H = soil_cfg["trench"]["burial_depth_to_pipe_center_line"]
         Ht = soil_cfg["trench"]["trench_depth_below_seabed"]

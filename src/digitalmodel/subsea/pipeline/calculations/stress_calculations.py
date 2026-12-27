@@ -68,6 +68,7 @@ class APISTD2RDCalculations:
         if yield_strength <= 0 or ultimate_strength <= 0:
             raise ValueError("Strength values must be positive")
 
+        corrosion_allowance = _v.non_negative("corrosion_allowance", corrosion_allowance)
         # Adjust inner diameter for corrosion allowance if required
         id_effective = inner_diameter + (2 * corrosion_allowance if include_corrosion else 0)
 
@@ -168,6 +169,10 @@ class APISTD2RDCalculations:
         if not 0 < poisson_ratio < 0.5:
             raise ValueError("Poisson ratio must be between 0 and 0.5")
 
+        nominal_wall = (outer_diameter - inner_diameter) / 2
+        if not within_limit(wall_thickness, nominal_wall):
+            raise ValueError("wall_thickness exceeds the wall implied by the diameters")
+
         # Yield collapse pressure, on the outside diameter
         py = 2 * yield_strength * (wall_thickness / outer_diameter)
 
@@ -205,7 +210,8 @@ class APISTD2RDCalculations:
         design_factors: Dict[str, Dict[str, float]],
         limit_state: str,
         internal_pressure: float = 0.0,
-        external_pressure: float = 0.0
+        external_pressure: float = 0.0,
+        collapse_pressure: float | None = None,
     ) -> Dict[str, Any]:
         """
         Calculate Method 1 limits for API STD 2RD analysis.
@@ -220,6 +226,7 @@ class APISTD2RDCalculations:
             limit_state: Limit state for design factor selection
             internal_pressure: Internal pressure
             external_pressure: External pressure
+            collapse_pressure: Required for net external pressure, in the same units.
 
         Returns:
             Dictionary containing Method 1 calculation results
@@ -238,10 +245,19 @@ class APISTD2RDCalculations:
         mp_knm = (4 / math.pi) * my_knm
 
         # Pressure corrected design factor
-        pressure_diff = internal_pressure - external_pressure
-        pressure_ratio = pressure_diff / burst_pressure
-
-        design_factor = design_factors['internalPressure'][limit_state]
+        pressure_diff = _v.finite("internal_pressure", internal_pressure) - _v.finite(
+            "external_pressure", external_pressure
+        )
+        if pressure_diff < 0:
+            if collapse_pressure is None:
+                raise ValueError("collapse_pressure is required for net external pressure")
+            resistance = _v.positive("collapse_pressure", collapse_pressure)
+        else:
+            resistance = _v.positive("burst_pressure", burst_pressure)
+        pressure_ratio = abs(pressure_diff) / resistance
+        design_factor = _v.positive("design_factor", design_factors["internalPressure"][limit_state])
+        if pressure_ratio > design_factor:
+            raise ValueError("pressure alone exceeds the factored resistance")
         fd_pressure_corrected = math.sqrt(design_factor**2 - pressure_ratio**2)
 
         # Limiting values
@@ -297,7 +313,7 @@ class APISTD2RDCalculations:
         m_positive_method1 = []
         m_negative_method1 = []
 
-        # Method 2 curves (circular)
+        # Method 2 curves (cosine)
         m_positive_method2 = []
         m_negative_method2 = []
 
@@ -309,7 +325,7 @@ class APISTD2RDCalculations:
             m_positive_method1.append(moment_capacity_1)
             m_negative_method1.append(-moment_capacity_1)
 
-            # Method 2 - Circular interaction
+            # Method 2 - Cosine interaction
             normalized_tension = (tension / yield_tension) / pressure_corrected_factor
             cos_term = math.cos((math.pi / 2) * normalized_tension)
             moment_capacity_2 = plastic_moment * pressure_corrected_factor * cos_term
@@ -366,11 +382,13 @@ def calculate_utilization(
         lhs = tension_term + moment_term
         utilization = lhs / pressure_corrected_factor
     elif method.lower() == "method2":
-        # Circular interaction (Method 2)
-        tension_ratio = applied_tension / yield_tension
-        moment_ratio = applied_moment / yield_moment
-        lhs = math.sqrt(tension_ratio**2 + moment_ratio**2)
-        utilization = lhs / pressure_corrected_factor
+        # Check the same cosine envelope as generate_interaction_curves.
+        tension_ratio = abs(applied_tension) / (yield_tension * pressure_corrected_factor)
+        if tension_ratio >= 1.0 or applied_moment == 0:
+            return tension_ratio if applied_moment == 0 else math.inf
+        plastic_moment = 4 * yield_moment / math.pi
+        capacity = pressure_corrected_factor * plastic_moment * math.cos(math.pi * tension_ratio / 2)
+        utilization = abs(applied_moment) / capacity
     else:
         raise ValueError("Method must be 'method1' or 'method2'")
 

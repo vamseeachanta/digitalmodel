@@ -162,8 +162,8 @@ class PipeMaterial:
     SMTS: float
 
     def __post_init__(self) -> None:
-        finite("SMYS", self.SMYS)
-        finite("SMTS", self.SMTS)
+        self.SMYS = finite("SMYS", self.SMYS)
+        self.SMTS = finite("SMTS", self.SMTS)
         if self.SMYS <= 0.0:
             raise ValueError(f"SMYS must be > 0, got {self.SMYS}")
         if self.SMTS < self.SMYS:
@@ -534,10 +534,8 @@ def dnv_pressure_containment_check(
             not finite.
     """
     _validate_safety_class(safety_class)
-    if not math.isfinite(p_li) or p_li < 0.0:
-        raise ValueError(f"p_li must be finite and nonnegative, got {p_li}")
-    if not math.isfinite(p_e) or p_e < 0.0:
-        raise ValueError(f"p_e must be finite and nonnegative, got {p_e}")
+    p_li = non_negative("p_li", p_li)
+    p_e = non_negative("p_e", p_e)
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
     p_b_allowable = p_b / (GAMMA_M * dnv_containment_resistance_factor(safety_class))
@@ -664,9 +662,9 @@ def api_water_pressure(
     Returns:
         Hydrostatic pressure [MPa].
     """
-    _v.positive("rho_sw", rho_sw)
-    _v.positive("g", g)
-    non_negative("depth", depth)
+    rho_sw = _v.positive("rho_sw", rho_sw)
+    g = _v.positive("g", g)
+    depth = non_negative("depth", depth)
     return rho_sw * g * depth / 1.0e6
 
 
@@ -695,10 +693,10 @@ def api_elastic_collapse_pressure(
     Returns:
         Elastic collapse pressure p_e [MPa].
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
-    _v.positive("E", E)
-    _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
+    E = _v.positive("E", E)
+    nu = _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
     return 2.0 * E * (t / D) ** 3 / (1.0 - nu ** 2)
 
 
@@ -706,16 +704,17 @@ def api_elastic_collapse_pressure(
 # API RP 1111: collapse pressure (interaction equation Eq. 4.3.3)
 # ---------------------------------------------------------------------------
 
-def _require_pipe_wall(D: float, t: float) -> None:
+def _require_pipe_wall(D: float, t: float) -> tuple[float, float]:
     """Require a finite positive D and t with t < D/2 (a hollow pipe).
 
     A wall of D/2 or more is a solid bar or no geometry at all; t/D then
     inflates the collapse and propagation pressures and turns a FAIL into a PASS.
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
     if 2.0 * t >= D:
         raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+    return D, t
 
 
 def api_collapse_pressure(
@@ -745,10 +744,10 @@ def api_collapse_pressure(
     Returns:
         Characteristic collapse pressure p_c [MPa].
     """
-    _require_pipe_wall(D, t)
-    _v.positive("SMYS", SMYS)
-    _v.positive("E", E)
-    _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
+    D, t = _require_pipe_wall(D, t)
+    SMYS = _v.positive("SMYS", SMYS)
+    E = _v.positive("E", E)
+    nu = _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
     p_y = 2.0 * SMYS * (t / D)
     p_e = api_elastic_collapse_pressure(D=D, t=t, E=E, nu=nu)
     return (p_y * p_e) / math.sqrt(p_y ** 2 + p_e ** 2)
@@ -798,10 +797,10 @@ def api_external_collapse_check(
         Dict with keys: ``pass``, ``utilization``, ``p_water``, ``p_c``,
         ``p_allowable``.
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
-    _v.positive("SMYS", SMYS)
-    _v.positive("rho_sw", rho_sw)
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
+    SMYS = _v.positive("SMYS", SMYS)
+    rho_sw = _v.positive("rho_sw", rho_sw)
     f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
     g_delta = api_ovality_reduction_factor(ovality)
 
@@ -907,13 +906,12 @@ def api_combined_loading_external_check(
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``epsilon_b``, ``p_c``.
     """
-    _v.non_negative("p_i", p_i)
-    _require_api_inputs(
-        {"epsilon": epsilon, "p_e": p_e, "p_i": p_i, "ovality": ovality},
-        {"D": D, "t": t, "SMYS": SMYS},
-    )
-    if t >= D / 2.0:
-        raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+    p_i = non_negative("p_i", p_i)
+    p_e = non_negative("p_e", p_e)
+    epsilon = finite("epsilon", epsilon)
+    ovality = non_negative("ovality", ovality)
+    D, t = _require_pipe_wall(D, t)
+    SMYS = positive("SMYS", SMYS)
     if D / t > API_EQ13_MAX_D_OVER_T * (1.0 + 1e-9):
         raise ValueError(
             f"D/t must not exceed {API_EQ13_MAX_D_OVER_T:g}, the limit of Equation (13); "
@@ -926,12 +924,10 @@ def api_combined_loading_external_check(
     epsilon_b = t / (2.0 * D)
     p_c = api_collapse_pressure(D=D, t=t, SMYS=SMYS)
 
-    for name, value in (("epsilon", epsilon), ("p_e", p_e), ("p_i", p_i)):
-        finite(name, value)
     p_net = max(0.0, p_e - p_i)
 
     bending_term = (f_i * abs(epsilon) / epsilon_b) if epsilon_b > 0.0 else 0.0
-    pressure_term = (p_net / (f_o * p_c)) if p_c > 0.0 else 0.0
+    pressure_term = p_net / (f_o * positive("p_c", p_c))
 
     utilization = (bending_term + pressure_term) / g_delta if g_delta > 0.0 else float("inf")
 
@@ -996,12 +992,14 @@ def api_combined_loading_internal_check(
     Raises:
         ValueError: If ``p_i`` is below ``p_e`` or ``T_e`` or ``M`` is not finite.
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
-    _v.non_negative("p_e", p_e)
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
+    phi = _v.in_range("phi", phi, 0, 1, low_inclusive=False)
+    p_e = non_negative("p_e", p_e)
     _require_net_internal_pressure(p_i, p_e)
-    _v.finite("T_e", T_e)  # issue #6188: NaN tension gave a NaN utilisation
-    _v.finite("M", M)
+    p_i = non_negative("p_i", p_i)
+    T_e = _v.finite("T_e", T_e)  # issue #6188: NaN tension gave a NaN utilisation
+    M = _v.finite("M", M)
     smys_pa = mat.SMYS * 1.0e6
     T_y = smys_pa * math.pi * (D - t) * t
     M_p = smys_pa * (D - t) ** 2 * t
@@ -1015,7 +1013,7 @@ def api_combined_loading_internal_check(
     t_term = (abs(T_e) / T_y) ** 2 if T_y > 0.0 else 0.0
     m_term = (abs(M) / M_p) ** 2 if M_p > 0.0 else 0.0
 
-    utilization = math.sqrt(p_term + t_term + m_term) / phi if phi > 0.0 else float("inf")
+    utilization = math.sqrt(p_term + t_term + m_term) / phi
 
     return {
         "pass": within_limit(utilization, 1.0),
@@ -1055,8 +1053,8 @@ def api_propagating_buckle_pressure(
     Returns:
         Propagating buckle pressure p_p [MPa].
     """
-    _require_pipe_wall(D, t)
-    _v.positive("SMYS", SMYS)
+    D, t = _require_pipe_wall(D, t)
+    SMYS = _v.positive("SMYS", SMYS)
     p_p = 24.0 * SMYS * (t / D) ** 2.4
     p_c = api_collapse_pressure(D=D, t=t, SMYS=SMYS)
     if p_p >= p_c:
@@ -1087,8 +1085,8 @@ def api_propagating_buckle_above_collapse(
     Guidance note 1). True means p_p is extrapolated beyond a physical bound
     (issue #6357); for steel this holds below D/t of about 5.9.
     """
-    _require_pipe_wall(D, t)
-    _v.positive("SMYS", SMYS)
+    D, t = _require_pipe_wall(D, t)
+    SMYS = _v.positive("SMYS", SMYS)
     p_p = 24.0 * SMYS * (t / D) ** 2.4
     return p_p >= api_collapse_pressure(D=D, t=t, SMYS=SMYS, E=E, nu=nu)
 
@@ -1114,9 +1112,9 @@ def api_transition_water_depth(
     Returns:
         Transition water depth [m].
     """
-    _v.positive("SMYS", SMYS)
-    _v.positive("rho_sw", rho_sw)
-    _v.positive("g", g)
+    SMYS = _v.positive("SMYS", SMYS)
+    rho_sw = _v.positive("rho_sw", rho_sw)
+    g = _v.positive("g", g)
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     return p_p * 1.0e6 / (rho_sw * g)
 
@@ -1149,11 +1147,11 @@ def api_arrestor_limit(
     into question) when ``p_o - p_i >= pressure``, equality included. Positive
     internal pressure delays the trigger; contents alone do not establish p_i.
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
-    _v.positive("SMYS", SMYS)
-    _v.positive("rho_sw", rho_sw)
-    _v.positive("g", g)
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
+    SMYS = _v.positive("SMYS", SMYS)
+    rho_sw = _v.positive("rho_sw", rho_sw)
+    g = _v.positive("g", g)
     pressure = FP_ARRESTOR * api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     return {
         "design_factor": FP_ARRESTOR,
@@ -1227,7 +1225,7 @@ def api_propagating_buckle_check(
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     p_p_allowable = FP_ARRESTOR * p_p
-    utilization = p_water / p_p_allowable if p_p_allowable > 0.0 else float("inf")
+    utilization = finite("utilization", p_water / positive("p_p_allowable", p_p_allowable))
     # Strictly below: Eq. (18) includes equality in the arrestor condition.
     check_passes = not within_limit(1.0, utilization)
     p_c = api_collapse_pressure(D=D, t=t, SMYS=SMYS)

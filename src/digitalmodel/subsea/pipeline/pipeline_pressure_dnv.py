@@ -439,6 +439,8 @@ def dnv_combined_loading_check(
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC[safety_class]
 
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
     smys_pa = mat.SMYS * 1.0e6
     M_p = smys_pa * (D - t) ** 2 * t
     S_p = smys_pa * math.pi * (D - t) * t
