@@ -174,9 +174,9 @@ def test_range_probes_behave_as_expected():
     assert unexpected == []
 
 
-def test_range_probe_dnv_refuses_two_t_at_least_d():
+def test_range_probe_every_method_refuses_two_t_at_least_d():
     got = {p["method"]: p["got"] for p in cc.run_range_probes() if p["probe"] == "D/t 1.01"}
-    assert got == {"b31g": "accept", "mb31g": "accept", "dnvb": "refuse", "dnva": "refuse"}
+    assert got == {"b31g": "refuse", "mb31g": "refuse", "dnvb": "refuse", "dnva": "refuse"}
 
 
 def test_numpy_inputs_match_floats():

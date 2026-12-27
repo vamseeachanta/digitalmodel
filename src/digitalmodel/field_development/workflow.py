@@ -202,6 +202,8 @@ def evaluate_field_development(
         fluid_type=spec.fluid_type,
     )
 
+    if concept.selected_host is None:
+        raise ValueError(concept.summary)
     # Step 2: Economics evaluation for the selected host
     econ_input = _spec_to_economics_input(spec, concept.selected_host.value)
     econ_result = evaluate_economics(econ_input)

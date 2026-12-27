@@ -226,7 +226,7 @@ industries:
           - {mechanism: "corrosion wastage (splash zone, atmospheric)", codes: [api-rp-2sim, api-rp-2a], engines: [jacket-member-joint], tiers: [T1, T2], status: engine, note: "thickness-reduced re-check possible"}
           - {mechanism: fatigue cracks at tubular joints, codes: [api-rp-2sim, bs-7910, dnv-rp-c203], engines: [crack-fad, sn-fatigue], tiers: [T2, T3], status: engine}
           - {mechanism: "missing / severed / flooded members (pushover, RSR)", codes: [api-rp-2sim, iso-19902], engines: [platform-damaged-member, calculix-nonlinear], tiers: [T3], status: planned}
-          - {mechanism: "scour, subsidence, marine growth beyond design", codes: [api-rp-2sim], engines: [scour, air-gap], tiers: [T1], status: engine, note: "scour capacity, subsidence air-gap arithmetic and a supplied-coefficient wave-in-deck screen only; no marine-growth check or SIM verdict"}
+          - {mechanism: "scour, subsidence, marine growth beyond design", codes: [api-rp-2sim], engines: [scour, air-gap], tiers: [T1], status: engine, note: "scour capacity, subsidence air-gap arithmetic, a supplied-coefficient wave-in-deck screen and a topside-raise lift screen only; no marine-growth check or SIM verdict"}
           - {mechanism: structural health monitoring alerts, codes: [api-rp-2sim, dnv-st-0126], engines: [structural-health], tiers: [T1], status: engine}
       - asset: conductors, caissons, boat landings, risers guards
         defects:

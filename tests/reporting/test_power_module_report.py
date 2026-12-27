@@ -181,6 +181,20 @@ def test_report_has_ten_sections_and_revision_table():
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
     assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
+    assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F7, fixed in revisions G and H.</b>" in text and "57.9 Hz" in text
+    assert "<b>F10, open.</b>" not in text
+
+
+def test_f10_load_flow_flags_low_voltage_and_drops_non_converged_values():
+    lf = builder().calculate()["load_flow"]
+    low = lf["f10_low_voltage"]
+    # Closed form at 3 pu: V2 = 0.9**0.5 = 0.948683 pu, below the 0.95 pu floor.
+    assert low["v_pu"] == pytest.approx(0.9 ** 0.5, abs=1e-5)
+    assert low["v_status"] == "low" and low["voltage_violations"] == [2]
+    past = lf["f10_not_converged"]
+    assert past["converged"] is False
+    assert past["bus_results"] == [] and past["branch_results"] == []
 
 
 def test_sweep_covers_the_single_unsaturated_machine():
