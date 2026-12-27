@@ -3,14 +3,16 @@
 Hand values: an 80 t line, MBL 80 x 9.80665 = 784.532 kN, synthetic, dry; ship design MBL 640 kN
 (IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1 at 2900 m2 side area); steady tension 300 kN; pretension 7.5 % MBL.
 
-OCIMF MEG4 (2018), pp. 97 and 153 (paraphrased in berth_limits): 0.50 x 784.532 = 392.266 kN, passes.
+OCIMF MEG4 (2018), pp. 97 and 153 (paraphrased in berth_limits): 0.50 x 640 = 320 kN, passes.
 UFC 4-159-03, Moorings, Digital UFC version 12/04/2026 (published 4 Dec 2026), 3-2.8, Table 3-4: factor of safety
   3.0 on new line, 784.532 / 3 = 261.511 kN, fails (unchanged from the 12 March 2020 PDF, Table 3-7, p. 23).
-  Wet nylon (Table 3-4 note b): 0.85 x 261.511 = 222.284 kN. Wire: MEG4 0.55 x 784.532 = 431.493 kN; UFC 261.511 kN.
+  Wet nylon (Table 3-4 note b): 0.85 x 261.511 = 222.284 kN. Wire: MEG4 0.55 x 640 = 352 kN; UFC 261.511 kN.
 PIANC MarCom WG 153B (2022), 7.5, p. 7-171: brake at 0.60 x 640 = 384.0 kN, not a working limit of the line, so not
   comparable; 7.5 % is inside its typical 5 to 10 % (p. 7-166).
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 import pytest
 
@@ -39,14 +41,14 @@ def test_registered_with_bs_6349_4_not_established():
 def test_same_line_by_hand():
     res = run()
     m, u, p = row(res, MEG4), row(res, UFC), row(res, PIANC)
-    assert m["value"] == pytest.approx(392.266, abs=1e-3)
+    assert m["value"] == pytest.approx(320, abs=1e-3)
     assert u["value"] == pytest.approx(261.511, abs=1e-3)
     assert p["value"] == pytest.approx(384.0)
     assert m["verdict"] is True and u["verdict"] is False
     assert res["verdict_changes"] and res["codes_with_another_verdict"] == [UFC]
-    assert res["spread_ratio"] == pytest.approx(1.5)
+    assert res["spread_ratio"] == pytest.approx(320 / (MBL / 3))
     assert res["most_onerous_code"] == UFC
-    assert u["ratio_to_chosen"] == pytest.approx(2 / 3)
+    assert u["ratio_to_chosen"] == pytest.approx(MBL / 3 / 320)
 
 
 def test_the_spread_is_the_safety_factor():
@@ -71,10 +73,10 @@ def test_wet_nylon_and_wire():
     wet = run(wet_nylon=True)
     assert row(wet, UFC)["value"] == pytest.approx(0.85 * MBL / 3)
     assert row(wet, UFC)["value"] == pytest.approx(222.284, abs=1e-3)
-    assert row(wet, MEG4)["value"] == pytest.approx(392.266, abs=1e-3)
+    assert row(wet, MEG4)["value"] == pytest.approx(320, abs=1e-3)
     assert any("wet-strength" in n and "not established" in n for n in row(wet, MEG4)["notes"])
     wire = run(material="wire")
-    assert row(wire, MEG4)["value"] == pytest.approx(431.493, abs=1e-3)
+    assert row(wire, MEG4)["value"] == pytest.approx(352, abs=1e-3)
     assert row(wire, UFC)["value"] == pytest.approx(261.511, abs=1e-3)
 
 
@@ -103,3 +105,27 @@ def test_report_renders_one_page_and_appendix():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "BS 6349-4:2014" in html
+
+
+def test_meg4_weak_fitted_line_fails():
+    # Line MBL 450 kN below a 1000 kN ship design MBL: MEG4 limit 0.5 x 450 = 225 kN, so 480 kN fails.
+    m = row(code_sensitivity("berth_line_limit", {**CASE, "tension_kn": 480.0, "line_mbl_kn": 450.0,
+                                                  "ship_design_mbl_kn": 1000.0}, MEG4), MEG4)
+    assert m["value"] == pytest.approx(225.0) and m["verdict"] is False
+
+
+def test_unconfirmed_ufc_and_pianc_locators_are_marked_assumed():
+    # The second reader confirmed the factor of 3 and the 15 % wet-nylon cut in the 2020 UFC, Table 3-7, but not the
+    # 2026 Table 3-4 locator, nor the PIANC WG 153B brake setting (7.5, p. 7-171) or pretension range (p. 7-166).
+    from digitalmodel.code_sensitivity.registry import BERTH_LINE_LIMIT
+    from digitalmodel.subsea.mooring_analysis.berth_limits import PIANC_WG153B_LIMITS, UFC_4_159_03_LIMITS
+
+    for limit in (*UFC_4_159_03_LIMITS.values(), *PIANC_WG153B_LIMITS.values()):
+        assert "assumed" in limit.source, limit.source
+    res = run()
+    assert "assumed" in row(res, UFC)["basis"] and "assumed" in row(res, PIANC)["basis"]
+    assert BERTH_LINE_LIMIT.note.count("assumed") >= 2
+    doc = (Path(__file__).resolve().parents[2] / "docs/domains/mooring/line-limit-code-spread.md").read_text(encoding="utf-8")
+    for cell in ("Table 3-4, assumed", "Table 3-4, note b, assumed", "7.5, p. 7-171, assumed",
+                 "p. 7-166, assumed"):
+        assert cell in doc, cell

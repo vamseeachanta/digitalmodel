@@ -1,0 +1,1 @@
+- Correct flexible pipe, HIPPS, jumper, manifold and mooring screens, retain workbook formulas and apply ship design strength to MEG4 working limits.

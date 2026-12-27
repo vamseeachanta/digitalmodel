@@ -167,7 +167,10 @@ def _march(
             (plus[i - 1] - minus[i + 1]) / (2 * impedance)
             for i in range(1, cells)
         ] + [0.0]
-        opening = closure_fraction(step * dt, closure_time, law,
+        elapsed = step * dt
+        if abs(elapsed - closure_time) <= 2 * math.ulp(closure_time):
+            elapsed = closure_time
+        opening = closure_fraction(elapsed, closure_time, law,
                                    rangeability=rangeability)
         pressure[-1], flow[-1] = _valve_boundary(
             plus[-2], impedance, downstream, conductance * opening
@@ -176,7 +179,7 @@ def _march(
             raise ValueError("single-phase model invalid: non-positive/non-finite pressure")
         peak = max(peak, max(pressure))
         slope = max(slope, (pressure[-1] - valve_p[-1]) / dt)
-        times.append(step * dt)
+        times.append(elapsed)
         valve_p.append(pressure[-1])
         valve_q.append(flow[-1])
     return SurgeResult(tuple(times), tuple(valve_p), tuple(valve_q), peak, slope, dt)

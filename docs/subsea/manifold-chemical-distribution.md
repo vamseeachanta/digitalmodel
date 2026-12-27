@@ -32,7 +32,9 @@ It uses `chemical_flow.static_pressure(fluid, vertical_drop)` for the shared
 head. It does not reimplement tube hydraulics. `delivery.is_feasible` concerns
 the shared line with its default downstream reference pressure; the returned
 `hydraulically_feasible` checks the proposed branch margins at the calculated
-node pressure. The two properties answer different questions.
+node pressure. The magnitude of the elevation change cannot exceed the tube
+length. For 2300 < Re ≤ 4000, the shared friction estimate does not establish
+delivery and `hydraulically_feasible` returns false.
 
 ## Input domain and interpretation
 

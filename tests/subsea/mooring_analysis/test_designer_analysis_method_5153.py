@@ -43,7 +43,7 @@ def _designer(n_lines=1):
     line = MooringLine(
         line_id="ML1", segments=[chain], fairlead_location=(0.0, 0.0, 0.0),
         anchor=AnchorProperties("drag", 4000.0, (480.0, 0.0, -100.0)),
-        pretension=500.0,
+        pretension=0.0,
     )
     lines = [replace(line, line_id=f"ML{i + 1}") for i in range(n_lines)]
     vessel = VesselParticulars("fpso", 300.0, 50.0, 15.0, 100000.0, 4000.0)
@@ -75,9 +75,9 @@ def test_static_tension_with_unit_factor_uses_quasi_static_damaged_row():
     designer = _designer(n_lines=2)
     case = DesignLoadCase("damaged", ConditionType.DAMAGED, ENV, damaged_line_id="ML2")
     (row,) = designer.analyze_damaged_condition(case, dynamic_factor=1.0)
-    # Two lines, one removed: 890.153 x 2 = 1,780.306 kN; x 1.43 = 2,545.838 kN.
-    assert row.max_tension == pytest.approx(1780.306, abs=0.001)
-    assert row.min_mbl_required == pytest.approx(2545.838, abs=0.001)
+    # Unchanged offset. 890.153 x 1.43 = 1,272.919 kN.
+    assert row.max_tension == pytest.approx(890.153, abs=0.001)
+    assert row.min_mbl_required == pytest.approx(1272.919, abs=0.001)
     # ABS 1.43 is RP 2SK 1 / 0.70 = 1.4286 rounded to two decimals.
     assert row.min_mbl_required == pytest.approx(
         _rp2sk_required_mbs(row.max_tension, ConditionType.DAMAGED, "quasi-static"), rel=1.1e-3,

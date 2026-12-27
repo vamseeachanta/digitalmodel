@@ -13,7 +13,7 @@ from typing import Sequence
 
 from ._validation import element_count
 from .jumper_catenary_config import CatenaryConfig
-from digitalmodel.common import validate as _v
+from digitalmodel.subsea._validation import finite, non_negative, positive
 
 Point = tuple[float, float, float]
 
@@ -51,9 +51,10 @@ def mesh_polyline(
     """
     if len(vertices_m) < 2 or len(elements_per_segment) != len(vertices_m) - 1:
         raise ValueError("provide at least two vertices and a count per segment")
-    if any(len(p) != 3 or not all(math.isfinite(v) for v in p) for p in vertices_m):
+    if any(len(p) != 3 for p in vertices_m):
         raise ValueError("vertices must have three finite coordinates")
-    nodes = [tuple(float(v) for v in vertices_m[0])]
+    vertices_m = [tuple(finite("vertices_m", v) for v in point) for point in vertices_m]
+    nodes = [vertices_m[0]]
     for p, q, count in zip(vertices_m, vertices_m[1:], elements_per_segment):
         element_count(count)
         # F1: p(t)=(1-t)*p+t*q, t=i/count; no empirical coefficients.
@@ -70,17 +71,16 @@ def mesh_catenary(config: CatenaryConfig, n_elements: int) -> JumperMesh:
     The grounded straight portion is excluded. Chords are shorter than their
     reference arcs; chord_lengths_m shall not be used as unstretched arc lengths.
     """
-    _v.non_negative("config.grounded_length_m", config.grounded_length_m)
+    grounded = non_negative("config.grounded_length_m", config.grounded_length_m)
     element_count(n_elements)
-    if config.suspended_length_m <= 0 or config.parameter_m <= 0:
-        raise ValueError("a nonzero suspended catenary is required")
-    a = config.parameter_m
+    suspended = positive("config.suspended_length_m", config.suspended_length_m)
+    a = positive("config.parameter_m", config.parameter_m)
     nodes = []
     for i in range(n_elements + 1):
-        s = (i / n_elements) * config.suspended_length_m
+        s = (i / n_elements) * suspended
         # Catenary Curve (2019), (9)-(10): x=a*asinh(s/a), z=hypot(a,s)-a.
         # Rationalized z avoids subtractive cancellation at small s/a.
-        x = config.grounded_length_m + a * math.asinh(s / a)
+        x = grounded + a * math.asinh(s / a)
         z = s * (s / math.hypot(a, s)) / (1 + a / math.hypot(a, s))
         nodes.append((x, 0.0, z))
     return _mesh(nodes)

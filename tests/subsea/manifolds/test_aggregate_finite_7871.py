@@ -8,7 +8,7 @@ from digitalmodel.subsea.manifolds.flow_aggregator import aggregate_flow
 
 
 def test_finite_rates_keep_their_answer():
-    r = aggregate_flow([{"q_oil": 100.0, "q_water": 50.0, "q_gas": 10.0}], q_capacity=160.0)
+    r = aggregate_flow([{"q_oil": 100.0, "q_water": 50.0, "q_gas": 10.0}], q_capacity=160.0, common_basis=True)
     assert (r.q_total, r.within_capacity) == (160.0, True)
 
 

@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from digitalmodel.common import validate
+from digitalmodel.subsea._validation import finite, non_negative, positive
 
 EXAMPLE = (Path(__file__).resolve().parents[4] / "docs" / "domains" / "orcaflex"
            / "examples" / "modular" / "F06" / "F06 Spool piece manoeuvring")
@@ -79,45 +79,40 @@ def read_f06_spool(example: str | Path = EXAMPLE) -> dict[str, Any]:
     pipe_types = [_named(types, name) for name in sorted(names)]
     keys = ("OD", "ID", "MaterialDensity", "E", "PoissonRatio", "CoatingThickness",
             "APIRP2RDSMYS")
-    if any(t[k] != pipe_types[0][k] for t in pipe_types for k in keys):
-        raise ValueError("spool line types differ in section or material")
     pipe_type = pipe_types[0]
-    thickness = validate.non_negative("CoatingThickness", pipe_type["CoatingThickness"])
-    coating_density = 0.0
-    if thickness:
-        try:
-            densities = {validate.positive("CoatingMaterialDensity", t.get("CoatingMaterialDensity"))
-                         for t in pipe_types}
-        except TypeError as exc:
-            raise ValueError(str(exc)) from exc
-        if len(densities) != 1:
-            raise ValueError("spool line types differ in coating density")
-        coating_density = densities.pop() * _TE
+    if pipe_type["CoatingThickness"]:
+        keys += ("CoatingMaterialDensity",)
+    for pipe in pipe_types:
+        od = positive("OD", pipe["OD"])
+        id_ = positive("ID", pipe["ID"])
+        if id_ >= od:
+            raise ValueError("ID must be below OD")
+        coating = non_negative("CoatingThickness", pipe["CoatingThickness"])
+        if coating:
+            positive("CoatingMaterialDensity", pipe.get("CoatingMaterialDensity"))
+        if any(pipe.get(k) != pipe_type[k] for k in keys):
+            raise ValueError("spool line types differ in section or material")
     legs = []
     for row in rows:
-        try:
-            length = validate.positive("section length", row[1])
-            angle = validate.finite("pre-bend angle", row[3])
-            if angle:
-                axis = validate.finite("pre-bend axis", row[4] if len(row) > 4 else None)
-        except TypeError as exc:
-            raise ValueError(str(exc)) from exc
+        length = positive("section length", row[1])
+        angle = non_negative("pre-bend angle", row[3])
+        if angle:
+            axis = finite("pre-bend axis", row[4] if len(row) > 4 else None)
         if angle == 0.0:
             legs.append({"kind": "straight", "length_m": length})
         else:
             legs.append({"kind": "bend", "length_m": length, "bend_angle_deg": angle,
                          "bend_axis_direction_deg": axis,
                          "bend_radius_m": length / math.radians(angle)})
-    od, id_ = float(pipe_type["OD"]), float(pipe_type["ID"])
     radii = {round(leg["bend_radius_m"], 9) for leg in legs if leg["kind"] == "bend"}
     if line["ContentsMethod"] != "Free flooding":
         raise ValueError("F06 reader expects free-flooding contents")
     return {
         "source": SOURCE,
         "pipe": {"od_m": od, "id_m": id_, "wt_m": (od - id_) / 2.0,
-                 "coating_thickness_m": thickness},
+                 "coating_thickness_m": coating},
         "material": {
-            "coating_density_kg_m3": coating_density,
+            "coating_density_kg_m3": pipe_type["CoatingMaterialDensity"] * _TE if coating else 0.0,
             "steel_density_kg_m3": float(pipe_type["MaterialDensity"]) * _TE,
             "youngs_modulus_pa": float(pipe_type["E"]) * _KPA,
             "poisson_ratio": float(pipe_type["PoissonRatio"]),
@@ -143,12 +138,14 @@ def f06_section(row: dict[str, Any], *, gravity_m_s2: float) -> dict[str, Any]:
             or not math.isfinite(gravity_m_s2) or gravity_m_s2 <= 0:
         raise ValueError("gravity_m_s2 must be a positive finite number")
     water = row["seawater_density_kg_m3"]
+    coating = non_negative("coating_thickness_m", row["pipe"]["coating_thickness_m"])
     return {
         "source": row["source"],
-        "coating_thickness_m": row["pipe"]["coating_thickness_m"],
+        "coating_thickness_m": coating,
         "pipe_density_kg_m3": row["material"]["steel_density_kg_m3"],
-        "coating_density_kg_m3": (row["material"]["coating_density_kg_m3"]
-                                  if row["pipe"]["coating_thickness_m"] else 0.0),
+        "coating_density_kg_m3": positive(
+            "coating_density_kg_m3", row["material"].get("coating_density_kg_m3")
+        ) if coating else 0.0,
         "contents_density_kg_m3": water,
         "water_density_kg_m3": water,
         "youngs_modulus_pa": row["material"]["youngs_modulus_pa"],

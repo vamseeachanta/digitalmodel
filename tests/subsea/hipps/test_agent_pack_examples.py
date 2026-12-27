@@ -51,13 +51,13 @@ def test_liquid_hand_calculation():
     """Emerson Control Valve Handbook, sixth ed. (2023), 5.8.2-5.8.3.
 
     All coefficients are synthetic unit-consistent inputs: p1=100,p2=0,SG=1,
-    N1=Fp=FF=1,FLP=.5,pv=0,C=2. Limit=(.5/1)^2*(100-1*0)=25;
+    N1=Fp=1, FF=0.96,FLP=.5,pv=0,C=2. Limit=(.5/1)^2*(100-0.96*0)=25;
     effective=min(100,25)=25; q=1*1*2*sqrt(25/1)=10; inverse C=10/5=2.
     No unit constant, fluid property or equipment factor is taken from a table.
     """
     inputs = dict(p_upstream=100, p_downstream=0, specific_gravity=1,
                   unit_constant=1, piping_factor=1, recovery_factor=0.5,
-                  critical_pressure_ratio=1, vapor_pressure=0)
+                  critical_pressure_ratio=0.96, vapor_pressure=0)
     result = liquid_capacity(coefficient=2, **inputs)
     assert result.effective_drop == 25
     assert result.rate == 10

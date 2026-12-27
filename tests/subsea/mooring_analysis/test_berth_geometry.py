@@ -80,14 +80,14 @@ def test_heading_turns_the_plan_angle():
 
 
 def test_trim_by_the_stern_lifts_the_bow_fittings():
-    # tan(trim) = 0.5: sin = 1/sqrt5, cos = 2/sqrt5. Chock relative to the pivot: (10, 5, 12 - 6 = 6).
-    # x' = (10 * 2 - 6 * 1) / sqrt5 = 6.2610, z' = (10 * 1 + 6 * 2) / sqrt5 = 9.8387 above the level.
+    # tan(trim) = 0.5: sin = 1/sqrt5, cos = 2/sqrt5. Chock relative to the pivot: (10, 5, 12).
+    # Rotate (10, 5, 12) first, then translate the keel to 1 - 6 m.
     trim = math.degrees(math.atan(0.5))
     jetty = Body("jetty", 0, 0, 0, {"b": (20, 5, 0)}, floating=False)
     line = LineSpec("L", "ship", "chock", "jetty", "b", 500)
     (g,) = line_geometry([ship(), jetty], [line], 1.0, {"ship": Condition(6, trim)})
-    assert g.chock[0] == pytest.approx(14 / math.sqrt(5))
-    assert g.chock[2] == pytest.approx(1 + 22 / math.sqrt(5))
+    assert g.chock[0] == pytest.approx(8 / math.sqrt(5))
+    assert g.chock[2] == pytest.approx(1 - 6 + 34 / math.sqrt(5))
     # The bow is up, so the bow chock is higher than with no trim (7.0 above the datum).
     assert g.chock[2] > 7.0
 

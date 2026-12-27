@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.subsea.mooring_analysis.berth_stiffness import (
+    BerthStiffness,
     Fender,
     ShipMass,
     StiffLine,
@@ -141,7 +142,7 @@ def test_smallest_rope_with_enough_strength():
 # ---------------------------------------------------------------- berth stiffness
 
 
-def four_lines(k=100.0, tension=0.0, elevation=0.0):
+def four_lines(k=100.0, tension=50.0, elevation=0.0):
     """Two lines forward and two aft, mirrored. 3-4-5 in plan: 30 m along x, 40 m toward the berth.
 
     Forward lines start at x = +20 and lead forward, aft lines at x = -20 and lead aft. Each plan length is 50 m.
@@ -154,19 +155,19 @@ def four_lines(k=100.0, tension=0.0, elevation=0.0):
 
 
 def test_symmetric_four_lines_sway_is_sum_of_k_cos_squared():
-    # Plan angle from the sway axis: cos = 0.8, sin = 0.6. No pretension, flat lines.
-    # Sway: 4 x 100 x 0.8^2 = 256. Surge: 4 x 100 x 0.6^2 = 144.
+    # Plan angle from the sway axis: cos = 0.8, sin = 0.6. Flat lines with T/L = 1 kN/m.
+    # Sway: 4 x (64 + 0.36). Surge is 4 x (36 + 0.64).
     got = berth_stiffness(four_lines())
-    assert got.sway == pytest.approx(256.0)
-    assert got.surge == pytest.approx(144.0)
+    assert got.sway == pytest.approx(257.44)
+    assert got.surge == pytest.approx(146.56)
     # Sway-surge: forward lines +0.48, aft lines -0.48, so they cancel.
     assert got.matrix[0, 1] == pytest.approx(0.0, abs=1e-9)
     # Sway-yaw cancels the same way (arms +20 and -20, equal sway stiffness).
     assert got.matrix[1, 2] == pytest.approx(0.0, abs=1e-9)
-    # Yaw: arm^2 x sway stiffness = 400 x 256 = 102400 kNm/rad.
-    assert got.yaw == pytest.approx(102400.0)
-    # Surge-yaw: each line gives k x ux x uy x arm = 100 x (+-0.6)(0.8)(+-20) = 960, four lines 3840.
-    assert got.matrix[0, 2] == pytest.approx(3840.0)
+    # Yaw: 400 x 257.44 + 4 x 20 x 30 = 105376 kNm/rad.
+    assert got.yaw == pytest.approx(105376.0)
+    # Surge-yaw: each line gives (k - T/L) x ux x uy x arm = 99 x 0.48 x 20.
+    assert got.matrix[0, 2] == pytest.approx(3801.6)
 
 
 def test_pretension_adds_transverse_stiffness_and_a_yaw_term():
@@ -183,9 +184,8 @@ def test_pretension_adds_transverse_stiffness_and_a_yaw_term():
 def test_elevation_cuts_the_horizontal_stiffness():
     # One line from (0,0,0) to (0,30,40): L = 50, u = (0, 0.6, 0.8). Sway: k x 0.36 = 36 with no pretension.
     # With T = 100 kN: add (T / L) x (1 - 0.36) = 2 x 0.64 = 1.28 sway, and surge (T/L) x 1 = 2.
-    flat = berth_stiffness([StiffLine("l", (0, 0, 0), (0, 30, 40), 100.0, 0.0)])
-    assert flat.sway == pytest.approx(36.0)
-    assert flat.surge == pytest.approx(0.0, abs=1e-12)
+    with pytest.raises(ValueError, match="pretension"):
+        berth_stiffness([StiffLine("l", (0, 0, 0), (0, 30, 40), 100.0, 0.0)])
     loaded = berth_stiffness([StiffLine("l", (0, 0, 0), (0, 30, 40), 100.0, 100.0)])
     assert loaded.sway == pytest.approx(37.28)
     assert loaded.surge == pytest.approx(2.0)
@@ -208,9 +208,9 @@ def test_fender_is_a_one_sided_spring():
 
 
 def test_reference_point_moves_the_arms():
-    # Yaw about x = 20 instead of 0: forward arm 0, aft arm -40. Yaw = 2 x 100 x 0.64 x 40^2 = 204800.
+    # Yaw about x = 20 instead of 0: forward arm 0, aft arm -40. Yaw = 2 x 64.36 x 40^2 + 2 x 40 x 30 = 208352.
     got = berth_stiffness(four_lines(), reference=(20.0, 0.0))
-    assert got.yaw == pytest.approx(204800.0)
+    assert got.yaw == pytest.approx(208352.0)
 
 
 def test_matches_a_numerical_derivative_of_the_nonlinear_line_forces():
@@ -265,11 +265,16 @@ def test_line_set_is_checked():
 # ---------------------------------------------------------------- natural periods
 
 
+def singular_stiffness():
+    # Prescribe a rank-deficient spring matrix to test the free mode.
+    return BerthStiffness(np.array([[144., 0, 3840], [0, 256., 0], [3840, 0, 102400.]]), ())
+
+
 def test_periods_by_hand():
     # Surge: M = 36 t, K = 144 kN/m, T = 2 pi sqrt(36/144) = pi = 3.141593 s.
     # Sway: M = 36 + 64 = 100 t, K = 256 kN/m, T = 2 pi x 0.625 = 3.926991 s.
     # Yaw: I = 40960 t m2, K = 102400 kNm/rad, T = 2 pi sqrt(0.4) = 3.973835 s.
-    stiff = berth_stiffness(four_lines())
+    stiff = singular_stiffness()
     mass = ShipMass(
         mass_t=36.0,
         added_mass_surge_t=0.0,
@@ -284,13 +289,9 @@ def test_periods_by_hand():
 
 
 def test_coupled_periods_equal_uncoupled_when_stiffness_is_diagonal():
-    # Two straight breast lines at x = +-20, k = 100: sway 200, yaw 2 x 400 x 100 = 80000, no surge spring.
-    lines = [
-        StiffLine("f", (20, 0, 0), (20, 40, 0), 100.0, 0.0),
-        StiffLine("a", (-20, 0, 0), (-20, 40, 0), 100.0, 0.0),
-    ]
+    stiff = BerthStiffness(np.diag([0., 200., 80000.]), ())
     mass = ShipMass(50.0, 5.0, 150.0, 20000.0, 0.0)
-    got = natural_periods(berth_stiffness(lines), mass)
+    got = natural_periods(stiff, mass)
     # Sway: M = 200 t, T = 2 pi sqrt(200/200) = 6.283185 s. Yaw: T = 2 pi sqrt(20000/80000) = pi.
     assert got.sway_s == pytest.approx(2 * math.pi, abs=1e-6)
     assert got.yaw_s == pytest.approx(math.pi, abs=1e-6)
@@ -302,10 +303,10 @@ def test_coupled_periods_equal_uncoupled_when_stiffness_is_diagonal():
 def test_coupled_periods_by_hand():
     # Sway is uncoupled here. The surge-yaw block has K = [[144, 3840], [3840, 102400]], M = diag(36, 40960).
     # det(K - w2 M) = a w2^2 + b w2 + c with a = 36 x 40960 = 1474560, b = -(36 x 102400 + 40960 x 144) = -9584640
-    # and c = 144 x 102400 - 3840^2 = 0: the flat lines are all rank one, so one surge-yaw mode has no spring
-    # (the ship can slide along the lines' common direction) and its period is infinite.
+    # and c = 144 x 102400 - 3840^2 = 0: the surge-yaw block has rank one, so one mode has no spring
+    # and its period is infinite.
     # The other root is w2 = 9584640 / 1474560 = 6.5, so T = 2 pi / sqrt(6.5) = 2.464468 s.
-    stiff = berth_stiffness(four_lines())
+    stiff = singular_stiffness()
     got = natural_periods(stiff, ShipMass(36.0, 0.0, 64.0, 40960.0, 0.0))
     assert got.coupled_s[0] == pytest.approx(2.464468, abs=1e-5)
     assert got.coupled_s[1] == pytest.approx(3.926991, abs=1e-5)  # sway, uncoupled

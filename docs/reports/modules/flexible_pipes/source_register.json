@@ -1,5 +1,5 @@
 {
-  "revision": "C",
+  "revision": "D",
   "runtime": "CPython 3.11",
   "readiness": "synthetic arithmetic only",
   "freshness": "Exact source SHA-256 equality on rebuild; no volatile metadata",
@@ -10,6 +10,12 @@
     "kg/m"
   ],
   "sources": [
+    {
+      "id": "V",
+      "path": "src/digitalmodel/subsea/_validation.py",
+      "use": "Scalar input validation",
+      "sha256": "ebefe53f9efe4694e2cbaef57fadac17909dba95a72963b94fbc341287fcbf44"
+    },
     {
       "id": "G",
       "path": "examples/domains/subsea/flexible_pipe_geometry.md",
@@ -26,19 +32,19 @@
       "id": "C",
       "path": "src/digitalmodel/subsea/flexible_pipes/cross_section.py",
       "use": "Geometry, full-wall mass and section interfaces",
-      "sha256": "5e63a6787ad294859a6a680184f11e90df45fc9cb18429449a37dbd4a2ac74ff"
+      "sha256": "0c1feef9f9084b7938a800575a967ec5fb1968eb56162f65ff2abab8e966a6dd"
     },
     {
       "id": "D",
       "path": "src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py",
       "use": "Interface map only; no standard design limits qualified",
-      "sha256": "6e1c6c805057fbad05be396237d44a84aba58097a3e4b21f408f0728b2f8e2e1"
+      "sha256": "d33286dec02a68db2b1859f6e1ce03eb137dc4aa7d17603ba393cc85f4d94fba"
     },
     {
       "id": "B",
       "path": "src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py",
       "use": "Interface map only; no sizing qualified",
-      "sha256": "3c891014b742c9d4a48144760e96a97f148692c6df9c22778adde3939b8e0551"
+      "sha256": "56e21b3f084ba4abca61e4b9d50f0ef46931f0563e7710233fd144ecc8482ef3"
     },
     {
       "id": "I",
@@ -68,7 +74,7 @@
       "id": "R",
       "path": "docs/reports/modules/flexible_pipes/build_report.py",
       "use": "Report generation and comparison criterion",
-      "sha256": "6968e705ccb739455380655486d45cd89a50e32b080859ecf1650680c1d178e1"
+      "sha256": "29be07ea20752ab2aabc41e978397f4ade5b2b3a491bb147242c726c0889667d"
     }
   ]
 }

@@ -421,22 +421,22 @@ BERTH_LINE_LIMIT = ModuleEntry(
                  "wet_nylon": "-", "pretension_percent_mbl": "% MBL"},
     codes=(
         CodeEntry("OCIMF MEG4 (2018)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_meg4,
-                  "working limit as a share of line MBL"),
+                  "working limit as a share of ship design MBL"),
         CodeEntry("UFC 4-159-03 (2026)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_ufc,
                   "minimum quasi-static factor of safety on new break strength"),
         CodeEntry(_PIANC_153B, f"{_BERTH_LIMITS}.PIANC_WG153B_LIMITS", r.berth_line_pianc,
                   "winch brake setting as a share of ship design MBL",
-                  not_comparable=lambda inputs: "gives the winch brake setting (7.5, p. 7-171) and a typical "
-                  "pretension (p. 7-166); a working limit of the line itself is not established from the clauses "
+                  not_comparable=lambda inputs: "gives the winch brake setting (7.5, p. 7-171, assumed) and a "
+                  "typical pretension (p. 7-166, assumed); a working limit of the line itself is not established from the clauses "
                   "held"),
     ),
     other_codes=(OtherCode("BS 6349-4:2014", "not established: its clauses on mooring line loads and pretension "
                                              "are not held in a public source the repository can cite"),),
-    note="The same line and tension go through each code. MEG4 allows 50 % of MBL for a synthetic line and 55 % for "
-         "wire; UFC 4-159-03 asks for a factor of safety of 3.0 on new break strength for both, so 33.3 %, and takes "
-         "15 % off wet nylon. The spread is one safety factor on the same breaking load, not a different physics. "
-         "MEG4 and PIANC also set the winch brake at 60 % of the ship design MBL; it renders below the MEG4 line "
-         "limit when the ship design MBL is under 0.83 of the line MBL. On pretension only PIANC gives a number (5 to 10 % of MBL); MEG4 and UFC give none.",
+    note="MEG4 uses 50 % of ship design MBL for synthetic lines and 55 % for wire. "
+         "UFC divides new line strength by 3 and reduces wet nylon strength by 15 % (2020 edition, Table 3-7; "
+         "the 2026 Table 3-4 locator is assumed). "
+         "MEG4 and PIANC use 60 % of ship design MBL for the brake (PIANC 7.5, p. 7-171, assumed). "
+         "PIANC gives a typical pretension range of 5 to 10 % of MBL (p. 7-166, assumed).",
     check_inputs=_check_berth_line,
 )
 

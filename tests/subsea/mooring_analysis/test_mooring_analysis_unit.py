@@ -405,7 +405,7 @@ class TestMooringDesigner:
                 segments=[chain],
                 anchor=anchor,
                 fairlead_location=(fairlead_r * np.cos(angle_rad), fairlead_r * np.sin(angle_rad), -10.0),
-                pretension=500.0
+                pretension=0.0
             )
             lines.append(line)
 
@@ -481,7 +481,7 @@ class TestMooringDesigner:
     ):
         """The synthetic 500 m buoyant line must never yield a passing design.
 
-        Pretension is 500 kN, vertical span 90 m, and horizontal separation
+        Pretension is geometry-derived, vertical span 90 m, and horizontal separation
         380 m. The unsupported touchdown model must raise through every entry
         point, including a damaged case where the buoyant line survives.
         """

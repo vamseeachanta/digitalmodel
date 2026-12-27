@@ -104,9 +104,8 @@ class Body:
         if self.floating:
             if condition is None:
                 raise ValueError(f"{self.name} floats: give a draft")
-            q = local - np.array([0.0, 0.0, condition.draft_m])
-            q = _rz(self.heading_deg) @ _bow_up(condition.trim_deg) @ q
-            return q + np.array([self.x, self.y, water_level_m])
+            q = _rz(self.heading_deg) @ _bow_up(condition.trim_deg) @ local
+            return q + np.array([self.x, self.y, water_level_m - condition.draft_m])
         return _rz(self.heading_deg) @ local + np.array([self.x, self.y, 0.0])
 
     @property

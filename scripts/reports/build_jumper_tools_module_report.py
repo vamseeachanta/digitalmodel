@@ -25,6 +25,9 @@ CHANGES = [{
         "zero-angle bend and a NaN length, and a line that mixes two- and "
         "three-coordinate vertices, which had been truncated by zip."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Validate spool geometry and coating density, use floating-point mesh and catenary inputs and read past stale worksheet bounds.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -33,6 +36,7 @@ SOURCES = [
         "f06_example_spool.py", "workbook_formulas.py",
     )
 ] + [
+    "src/digitalmodel/subsea/_validation.py",
     "docs/domains/subsea/jumper_tools.html",
     "scripts/reports/build_jumper_tools_module_report.py",
     "tests/reporting/test_jumper_tools_module_report.py",

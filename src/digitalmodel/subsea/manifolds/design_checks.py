@@ -22,15 +22,15 @@ require independent analysis and remain outside these screens. SI units apply.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.subsea._validation import non_negative
 
 
 def _nonnegative(*values: float) -> None:
-    if any(not math.isfinite(value) or value < 0 for value in values):
-        raise ValueError("values must be finite and nonnegative")
+    for value in values:
+        non_negative("value", value)
 
 
 def _positive(*values: float) -> None:
@@ -76,7 +76,7 @@ class HeaderScreen:
     @property
     def passed(self) -> bool:
         """Return whether both supplied capacities contain their demands."""
-        return within_limit(max(self.hoop_utilisation, self.external_utilisation), 1)
+        return within_limit(self.hoop_utilisation, 1) and within_limit(self.external_utilisation, 1)
 
 
 def header_screen(internal_pressure_pa: float, external_pressure_pa: float,
@@ -104,9 +104,9 @@ class LoadCaseScreen:
     @property
     def passed(self) -> bool:
         """Return whether each independent demand is at or below capacity."""
-        return within_limit(
-            max(self.installation_utilisation, self.trawl_utilisation, self.impact_utilisation), 1
-        )
+        return all(within_limit(value, 1) for value in (
+            self.installation_utilisation, self.trawl_utilisation, self.impact_utilisation
+        ))
 
 
 def load_case_screen(installation_force_n: float, trawl_force_n: float,
@@ -116,6 +116,6 @@ def load_case_screen(installation_force_n: float, trawl_force_n: float,
     """Compare specified installation, trawl and dropped-object cases."""
     _nonnegative(installation_force_n, trawl_force_n, dropped_mass_kg, impact_velocity_m_s)
     _positive(installation_capacity_n, trawl_capacity_n, absorbed_energy_capacity_j)
-    energy = dropped_mass_kg * impact_velocity_m_s**2 / 2
+    energy = float(dropped_mass_kg) * float(impact_velocity_m_s)**2 / 2
     return LoadCaseScreen(installation_force_n / installation_capacity_n,
                           trawl_force_n / trawl_capacity_n, energy / absorbed_energy_capacity_j)

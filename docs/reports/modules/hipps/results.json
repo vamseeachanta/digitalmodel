@@ -98,7 +98,7 @@
     },
     "liquid": {
       "coefficient": 2.0,
-      "critical_pressure_ratio": 1.0,
+      "critical_pressure_ratio": 0.96,
       "p_downstream": 0.0,
       "p_upstream": 100.0,
       "piping_factor": 1.0,

@@ -39,7 +39,7 @@ Comprehensive mooring system design and analysis for offshore floating structure
     are not registered with a citation and are unused.
   - The registered rows cover mobile and permanent moorings. CALM and SALM terminals use the
     same scalar factors without ABS attribution; supply the project's terminal criterion.
-  - The geometry sets the line tension. A pretension at or above the breaking load is refused.
+  - Zero pretension derives the load from geometry. A positive pretension must match the static fairlead tension at zero offset and be below every segment breaking load. Surviving lines retain the prescribed offset after line loss.
   - DNV partial-factor compliance and a damaged-system equilibrium solve are not established.
 
 - **Environmental loading**
@@ -188,7 +188,7 @@ for i in range(6):
         segments=[chain_segment],
         anchor=anchor,
         fairlead_location=(20 * np.cos(angle_rad), 20 * np.sin(angle_rad), -10.0),
-        pretension=500.0
+        pretension=0.0
     )
     lines.append(line)
 

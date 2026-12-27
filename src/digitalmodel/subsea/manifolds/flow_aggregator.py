@@ -24,16 +24,17 @@ This is a steady-state additive balance (eqs. 1-5).  Pressure-interaction effect
 between commingled wells are handled separately by ``pressure_balance``; a full
 multiphase network solver is deferred (see package docstring).
 
-Units are consistent and caller-defined (e.g. all rates in stb/d, gas in
-Mscf/d).  No unit conversion is performed.
+Supply all phase rates and capacity in one volumetric unit at the same
+pressure and temperature, for example m³/s at the header. Convert gas to
+that basis before adding it to liquids. No unit or PVT conversion is performed.
 """
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.subsea._validation import non_negative
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,7 @@ class AggregateResult:
 def aggregate_flow(
     wells: list[dict],
     q_capacity: float | None = None,
+    *, common_basis: bool = False,
 ) -> AggregateResult:
     """Aggregate the production of ``N`` trees into a common manifold header.
 
@@ -85,6 +87,9 @@ def aggregate_flow(
         Optional finite header / downstream-flowline capacity in the same total-rate
         units as ``q_oil + q_water + q_gas``.  When supplied the result reports
         whether the commingled total stays within it (eq. 5).
+    common_basis:
+        For a mixed gas and liquid capacity check, explicitly confirm that
+        all rates and capacity share volume units, pressure and temperature.
 
     Returns
     -------
@@ -93,21 +98,18 @@ def aggregate_flow(
     """
     if not wells:
         raise ValueError("at least one well is required")
-    if q_capacity is not None and (not math.isfinite(q_capacity) or q_capacity < 0):
-        raise ValueError("q_capacity must be finite and >= 0 when provided")
+    if q_capacity is not None:
+        q_capacity = non_negative("q_capacity", q_capacity)
 
     q_oil = q_gas = q_water = 0.0
     for w in wells:
-        o = float(w.get("q_oil", 0.0))
-        g = float(w.get("q_gas", 0.0))
-        wat = float(w.get("q_water", 0.0))
-        if not all(math.isfinite(v) and v >= 0 for v in (o, g, wat)):
-            raise ValueError("phase rates must be finite and >= 0")
-        q_oil += o
-        q_gas += g
-        q_water += wat
+        q_oil += non_negative("q_oil", w.get("q_oil", 0.0))
+        q_gas += non_negative("q_gas", w.get("q_gas", 0.0))
+        q_water += non_negative("q_water", w.get("q_water", 0.0))
 
     q_liquid = q_oil + q_water          # eq. 2 (liquid)
+    if q_capacity is not None and q_liquid and q_gas and common_basis is not True:
+        raise ValueError("confirm common_basis for gas, liquid and capacity at the same conditions")
     q_total = q_liquid + q_gas          # eq. 1
     water_cut = q_water / q_liquid if q_liquid > 0 else None   # eq. 3
     gor = q_gas / q_oil if q_oil > 0 else None                 # eq. 4

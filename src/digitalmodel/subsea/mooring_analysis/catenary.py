@@ -270,14 +270,14 @@ class CatenaryAnalyzer:
 
         # Elastic stiffness (due to material stretch)
         # k_elastic = EA / s
+        if not np.isfinite(line.ea) or line.ea <= 0:
+            raise ValueError("EA must be finite and positive")
         k_elastic = line.ea / s
 
         # Combined horizontal stiffness (series combination)
         # 1/k_total = 1/k_geom + 1/k_elastic
         if k_geom > 0 and k_elastic > 0:
             k_horizontal = 1 / (1/k_geom + 1/k_elastic)
-        elif k_geom > 0:
-            k_horizontal = k_geom
         else:
             k_horizontal = 0.0
 

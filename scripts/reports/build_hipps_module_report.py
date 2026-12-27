@@ -28,12 +28,16 @@ REPORT_TEST = "tests/reporting/test_hipps_module_report.py"
 STYLE = ["docs/api/_assets/brand.css", "docs/api/cfd/turbulent-flat-plate-verification.html"]
 LIMITS = "src/digitalmodel/common/limits.py"
 SOURCES = [f"{PACKAGE}/{name}.py" for name in ["__init__", *REVIEWED_MODULES]] + [
+    "src/digitalmodel/subsea/_validation.py",
     LIMITS, PACK, PACK_TEST, FIX_TEST, SURGE_TEST, REPORT_TEST, *STYLE,
 ]
 CHANGES = [{"revision": "A", "date": "2026-12-21", "change":
             "Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, "
             "surge and valve-sizing values against hand calculations, review findings F1 and F2 "
-            "corrected, F3 to F6 open."}]
+            "corrected, F3 to F6 open."}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Valve seating, SIL boundaries, pressure ramps and probability checks corrected. The zero vapour pressure example uses FF 0.96.",
+}]
 
 # All inputs are synthetic illustrations chosen for this report. They are not
 # vendor failure rates, a project design pressure or a qualified fluid basis.
@@ -53,7 +57,7 @@ INPUTS = {
               "sweep_closure_s": [0.0, 1.0, 2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0]},
     "liquid": {"coefficient": 2.0, "p_upstream": 100.0, "p_downstream": 0.0,
                "specific_gravity": 1.0, "unit_constant": 1.0, "piping_factor": 1.0,
-               "recovery_factor": 0.5, "critical_pressure_ratio": 1.0, "vapor_pressure": 0.0},
+               "recovery_factor": 0.5, "critical_pressure_ratio": 0.96, "vapor_pressure": 0.0},
     "gas": {"coefficient": 2.0, "p_upstream": 100.0, "p_downstream": 50.0, "density": 1.0,
             "unit_constant": 1.0, "piping_factor": 1.0, "choked_ratio": 0.7},
 }

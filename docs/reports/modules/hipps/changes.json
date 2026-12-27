@@ -3,5 +3,10 @@
     "change": "Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, surge and valve-sizing values against hand calculations, review findings F1 and F2 corrected, F3 to F6 open.",
     "date": "2026-12-21",
     "revision": "A"
+  },
+  {
+    "change": "Valve seating, SIL boundaries, pressure ramps and probability checks corrected. The zero vapour pressure example uses FF 0.96.",
+    "date": "2026-12-27",
+    "revision": "B"
   }
 ]

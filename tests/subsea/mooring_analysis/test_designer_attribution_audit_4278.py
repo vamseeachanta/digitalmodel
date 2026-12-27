@@ -50,8 +50,8 @@ def test_intact_splits_use_abs_scalar_factor(designer, monkeypatch, pretension, 
 def test_damaged_result_uses_abs_scalar_factor(designer, monkeypatch):
     monkeypatch.setattr(designer, "analyze_line_tension", lambda *args: 500)
     result, = analyze(designer, ConditionType.DAMAGED)
-    # Two lines, one removed: 500 kN * 2 redistribution * 1.25 = 1250 kN.
-    assert result.min_mbl_required == pytest.approx(1250)
+    # Unchanged prescribed offset. 500 kN * 1.25 = 625 kN.
+    assert result.min_mbl_required == pytest.approx(625)
     assert_abs_basis(designer, result, MooringCondition.DAMAGED_DYNAMIC)
 
 

@@ -259,7 +259,7 @@ from digitalmodel.subsea.mooring_analysis.models import (  # noqa: E402
 )
 
 
-def _designer_with_reach(reach, rise=100.0, pretension=500.0):
+def _designer_with_reach(reach, rise=100.0, pretension=0.0):
     # Uniform 500 m chain with a configurable reach, rise and pretension. The
     # water depth equals the rise, so the anchor lies on the modelled bed.
     chain = replace(CHAIN_R3_84MM, length=500.0, mbl=5000.0)
@@ -287,6 +287,13 @@ def test_liftoff_failure_propagates_through_designer():
 
 
 @pytest.mark.parametrize("pretension", [50.0, 500.0, 2500.0])
+def test_inconsistent_reference_tension(pretension):
+    designer, line = _designer_with_reach(480.0, pretension=pretension)
+    with pytest.raises(ValueError, match="pretension"):
+        designer.analyze_line_tension(line, (0, 0, 0))
+
+
+@pytest.mark.parametrize("pretension", [0.0, 890.153])
 @pytest.mark.parametrize("dynamic_factor", [1.0, 1.5])
 def test_designer_solves_total_grounded_reach(pretension, dynamic_factor):
     designer, line = _designer_with_reach(480.0, pretension=pretension)

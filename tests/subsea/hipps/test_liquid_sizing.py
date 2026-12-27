@@ -19,7 +19,7 @@ from digitalmodel.subsea.hipps.valve_sizing import (
 def liquid_inputs(**changes):
     """Construct a unit-normalized case, not fluid or equipment design data.
 
-    By hand, dp_limit=(0.5/1)^2*(100-1*0)=25 and dp=100-0=100.
+    By hand, dp_limit=(0.5/1)^2*(100-0.96*0)=25 and dp=100-0=100.
     Thus q=1*1*2*sqrt(25/1)=10; all fixture values define this example.
     """
     inputs = dict(
@@ -29,7 +29,7 @@ def liquid_inputs(**changes):
         unit_constant=1.0,
         piping_factor=1.0,
         recovery_factor=0.5,
-        critical_pressure_ratio=1.0,
+        critical_pressure_ratio=0.96,
         vapor_pressure=0.0,
     )
     return inputs | changes

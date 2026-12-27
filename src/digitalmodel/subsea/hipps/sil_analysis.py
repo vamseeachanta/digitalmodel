@@ -104,6 +104,12 @@ def risk_reduction_factor(pfd_avg: float) -> float:
     return 1.0 / pfd_avg
 
 
+def _probability(result: float) -> float:
+    if not 0 < result <= 1:
+        raise ValueError("PFD approximation outside (0, 1], review rate and test interval")
+    return result
+
+
 def pfd_avg_1oo1(lambda_du: float, ti: float) -> float:
     """PFDavg of a single channel (1oo1), IEC 61508-6 eq. (2).
 
@@ -120,7 +126,7 @@ def pfd_avg_1oo1(lambda_du: float, ti: float) -> float:
         raise ValueError(f"lambda_du must be finite and > 0, got {lambda_du!r}")
     if not math.isfinite(ti) or ti <= 0.0:
         raise ValueError(f"ti must be finite and > 0, got {ti!r}")
-    return lambda_du * ti / 2.0
+    return _probability(lambda_du * ti / 2.0)
 
 
 def pfd_avg_1oo2(lambda_du: float, ti: float, beta: float = 0.0) -> float:
@@ -146,7 +152,7 @@ def pfd_avg_1oo2(lambda_du: float, ti: float, beta: float = 0.0) -> float:
         raise ValueError(f"beta must be in [0, 1], got {beta!r}")
     independent = ((1.0 - beta) * lambda_du) ** 2 * ti**2 / 3.0
     common_cause = beta * lambda_du * ti / 2.0
-    return independent + common_cause
+    return _probability(independent + common_cause)
 
 
 def classify_sil(pfd_avg: float, target_sil: SIL | int | None = None) -> SILResult:
@@ -175,19 +181,12 @@ def classify_sil(pfd_avg: float, target_sil: SIL | int | None = None) -> SILResu
     if not 0.0 < pfd_avg <= 1.0:
         raise ValueError(f"pfd_avg must be in (0, 1], got {pfd_avg!r}")
 
-    if pfd_avg >= 0.1:
-        sil = SIL.NONE
-    elif pfd_avg < _SIL_LOWER_BOUND[SIL.SIL4]:
-        # Below the SIL 4 floor — cap at the highest band the standard addresses.
-        sil = SIL.SIL4
-    else:
-        # Highest band whose [lower, 10*lower) interval contains the PFDavg.
-        sil = SIL.NONE
-        for band in (SIL.SIL1, SIL.SIL2, SIL.SIL3, SIL.SIL4):
-            lower = _SIL_LOWER_BOUND[band]
-            if lower <= pfd_avg < 10.0 * lower:
-                sil = band
-                break
+    # A rounded product one ulp below a boundary cannot justify a higher SIL.
+    sil = SIL.SIL4
+    for level, threshold in ((SIL.NONE, 0.1), *_SIL_LOWER_BOUND.items()):
+        if pfd_avg >= math.nextafter(threshold, 0.0):
+            sil = level
+            break
 
     rrf = 1.0 / pfd_avg
 
@@ -196,7 +195,7 @@ def classify_sil(pfd_avg: float, target_sil: SIL | int | None = None) -> SILResu
 
     # int() truncated a fractional target such as 2.7 to SIL 2, which lowers the
     # requirement (#3340 report, finding F2); only whole levels are accepted.
-    if isinstance(target_sil, float) and not target_sil.is_integer():
+    if isinstance(target_sil, bool) or target_sil not in range(5):
         raise ValueError(f"target_sil must be a whole SIL level, got {target_sil!r}")
     target = SIL(int(target_sil))
     return SILResult(

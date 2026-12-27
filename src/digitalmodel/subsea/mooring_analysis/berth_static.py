@@ -235,6 +235,8 @@ def solve_berth(
     ``ship_side_y_m`` is the y of the ship's straight side at the design position. ``tolerance_kn`` is the
     largest residual force (or moment in kN m) accepted.
     """
+    if isinstance(tolerance_kn, bool) or not math.isfinite(tolerance_kn) or tolerance_kn <= 0:
+        raise ValueError("tolerance_kn must be finite and positive")
     lines, fenders = list(lines), list(fenders)
     names = [x.name for x in lines] + [f.name for f in fenders]
     if len(set(names)) != len(names):
@@ -259,6 +261,7 @@ def solve_berth(
             lambda d: model.force(start + d) + target,
             np.zeros(3),
             method="trf",
+            jac="3-point",  # Sample the taut side at a slack-to-taut transition.
             xtol=1e-14,
             ftol=1e-14,
             gtol=1e-14,
@@ -267,7 +270,8 @@ def solve_berth(
         q = start + fit.x
     residual = model.force(q) + ext
     scale = max(1.0, float(np.abs(ext).max()), float(np.abs(initial).max()))
-    if not np.all(np.isfinite(q)) or float(np.abs(residual).max()) > max(tolerance_kn, 1e-9 * scale):
+    if (not np.all(np.isfinite(q)) or not np.all(np.isfinite(residual))
+            or float(np.abs(residual).max()) > max(tolerance_kn, 1e-9 * scale)):
         raise StaticSolveError(
             f"no static balance found (residual {np.abs(residual).max():.3g}): "
             "check that lines and fenders hold the ship in surge, sway and yaw"

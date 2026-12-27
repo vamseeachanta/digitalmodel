@@ -106,7 +106,7 @@ LINES = (  # name, chock, far body, fitting, number of lines
 )
 SPECS = tuple(LineSpec(n, "ship", c, b, f, LINE_MBL_KN, k) for n, c, b, f, k in LINES)
 
-# Pretension: PIANC MarCom WG 153B (2022), chapter 7, p. 7-166 gives 5 to 10 % of MBL as typical; target the middle.
+# Pretension: PIANC MarCom WG 153B (2022), chapter 7, p. 7-166 (assumed: clause not confirmed) gives 5 to 10 % of MBL as typical; target the middle.
 PRETENSION_RANGE_PERCENT = (5.0, 10.0)
 PRETENSION_TARGET_PERCENT = 7.5
 
@@ -328,10 +328,10 @@ def _worst(c: CaseResult):
 def render(res: dict) -> str:
     cases = res["cases"]
     fails = [(c, k) for c in cases for k in c.checks if not k.passes]
-    decision = ("Every line passes the OCIMF MEG4 (2018) example limits (50 % of line MBL, brake at 60 % of ship "
+    decision = ("Every line passes the OCIMF MEG4 (2018) example limits (50 % of ship design MBL, brake at 60 % of ship "
                 "design MBL, 25 degree vertical angle) in both ropes and both design cases."
                 if not fails else
-                f"{len(fails)} line checks fail the OCIMF MEG4 (2018) example limits: "
+                f"Failed OCIMF MEG4 (2018) line checks ({len(fails)}) include "
                 + "; ".join(f"{k.name} ({c.rope}, {c.case}, {k.governing})" for c, k in fails) + ".")
     top_case, top = highest_line_utilisation(res)
     rows = []
@@ -353,18 +353,19 @@ def render(res: dict) -> str:
         'dolphins, head, breast and stern lines to two spudded barges. Every input is generic; see the appendix.</p>',
         f'<h2>Decision</h2><p><b>{_e(decision)}</b></p>',
         f'<p class="highest">Highest line utilisation of all cases: {top.line_utilisation:.3f} ({_e(top.name)}, '
-        f'{_e(top_case.rope)}, {_e(top_case.case)}) against 50 % of line MBL.</p>',
+        f'{_e(top_case.rope)}, {_e(top_case.case)}) against 50 % of ship design MBL.</p>',
         f'<p>Lines: {sum(k for *_, k in LINES)} lines of {LINE_MBL_T:.0f} t ({LINE_MBL_KN:.1f} kN) MBL. Ship design '
         f'MBL {mbl:.1f} kN (IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1, side area {SIDE_AREA_M2:.0f} m2, '
         f'ILLUSTRATIVE). Ropes from rope.csv: {_e(pp.label)} ({pp.mbl_kn:.1f} kN) and {_e(hm.label)} '
-        f'({hm.mbl_kn:.1f} kN) with an {TAIL_LENGTH_M:.0f} m {_e(tail.label)} tail. The IMO rule (3.3.1) asks for '
-        f'{res["lines_required"]:.1f} head, stern and breast lines; the plan has '
+        f'({hm.mbl_kn:.1f} kN) with an {TAIL_LENGTH_M:.0f} m {_e(tail.label)} tail. The IMO rule for a bulk carrier '
+        f'(appendix A, 3.3.2) gives {res["lines_required"]:.3f} head, stern and breast lines; 3.3.3 rounds that '
+        f'to {round(res["lines_required"])} required lines. The plan has '
         f'{sum(k for n, *_, k in LINES if "spring" not in n)} plus {sum(k for n, *_, k in LINES if "spring" in n)} '
         'springs.</p>',
         f'<p>Load: {res["wind_kn"]:.0f} kN off the berth (60 kn beam wind, coefficient {LATERAL_COEFFICIENT}, '
         f'ILLUSTRATIVE) and {ALONG_BERTH_KN:.0f} kN along it. Pretension balanced inside '
         f'{PRETENSION_RANGE_PERCENT[0]:g} to {PRETENSION_RANGE_PERCENT[1]:g} % of MBL (PIANC MarCom WG 153B (2022), '
-        f'p. 7-166), target {PRETENSION_TARGET_PERCENT} %.</p>',
+        f'p. 7-166, assumed), target {PRETENSION_TARGET_PERCENT} %.</p>',
         _table(("Rope", "Case", "Highest line util. (tension / 0.50 MBL)", "Highest brake util.",
                 "Steepest line (deg)", "Sway / surge (m)", "Lowest fender reaction (kN)", "Status"), rows),
         '<p>Table 1. Static balance under the steady load. Utilisation is demand over limit; 1.000 is at the '

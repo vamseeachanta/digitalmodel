@@ -22,14 +22,14 @@ from digitalmodel.subsea.hipps.valve_sizing import (
 def test_decimal_intermediate_underflow_and_inverse():
     """Hand calculation using the cited equations, with synthetic inputs.
 
-    With C=N1=Fp=SG=FF=1 and p2=pv=0, choose FLP=10^-200,
+    With C=N1=Fp=SG=1, FF=0.96 and p2=pv=0, choose FLP=10^-200,
     p1=10^300. Then dp_max=10^-400 * 10^300=10^-100 < p1,
     q=sqrt(10^-100)=10^-50, and C_required=10^-50/10^-50=1.
     """
     inputs = dict(
         p_upstream=1e300, p_downstream=0.0, specific_gravity=1.0,
         unit_constant=1.0, piping_factor=1.0, recovery_factor=1e-200,
-        critical_pressure_ratio=1.0, vapor_pressure=0.0,
+        critical_pressure_ratio=0.96, vapor_pressure=0.0,
     )
     result = liquid_capacity(coefficient=1.0, **inputs)
     # Eight machine epsilons allow rounding of inputs, ratio, square, product
@@ -46,7 +46,7 @@ def test_decimal_intermediate_underflow_and_inverse():
 def test_nonzero_vapor_extreme_differential_and_inverse():
     """Additional qualification using the cited Sourcebook equations above.
 
-    Synthetic hand basis: p1=2^1000, pv=2^999, p2=0, FF=Fp=1,
+    Synthetic hand basis: p1=2^1000, pv=1.25 x 2^999, p2=0, FF=0.8, Fp=1,
     FLP=2^-700, SG=2, N1=2 and C=4. Then head=2^1000-2^999=2^999,
     dp_max=2^(-2*700+999)=2^-401 < p1-p2, so flow is choked.
     sqrt(dp_max/SG)=sqrt(2^-402)=2^-201 and q=2*1*4*2^-201=2^-198.
@@ -58,7 +58,7 @@ def test_nonzero_vapor_extreme_differential_and_inverse():
     inputs = dict(
         p_upstream=2.0**1000, p_downstream=0.0, specific_gravity=2.0,
         unit_constant=2.0, piping_factor=1.0, recovery_factor=2.0**-700,
-        critical_pressure_ratio=1.0, vapor_pressure=2.0**999,
+        critical_pressure_ratio=0.8, vapor_pressure=1.25 * 2.0**999,
     )
     result = liquid_capacity(coefficient=4.0, **inputs)
     assert result.choked is True
@@ -82,7 +82,7 @@ def test_binary_scaled_differentials(
 ):
     """Exact hand calculations; each supplied magnitude is a power of two.
 
-    Set C=N1=SG=FF=1, p2=pv=0; let FLP=2^r, Fp=2^f, p1=2^p.
+    Set C=N1=SG=1, FF=0.96, p2=pv=0; let FLP=2^r, Fp=2^f, p1=2^p.
     The cited equations give dp_max=2^(2r-2f+p), dp=min(2^p,dp_max),
     q=2^(f+log2(dp)/2). The rows therefore give (dp,q):
     (2^-400,2^-200), (2^-200,2^-200), (2^-1074,2^-537),
@@ -95,7 +95,7 @@ def test_binary_scaled_differentials(
     result = liquid_capacity(
         coefficient=1.0, p_upstream=2.0**pressure_exp, p_downstream=0.0,
         specific_gravity=1.0, unit_constant=1.0, piping_factor=2.0**piping_exp,
-        recovery_factor=2.0**recovery_exp, critical_pressure_ratio=1.0,
+        recovery_factor=2.0**recovery_exp, critical_pressure_ratio=0.96,
         vapor_pressure=0.0,
     )
     assert result.effective_drop == 2.0**drop_exp
@@ -105,7 +105,7 @@ def test_binary_scaled_differentials(
 
 @pytest.mark.parametrize("recovery_exp", [-800, 800])
 def test_unrepresentable_final_differentials_are_rejected(recovery_exp):
-    """Hand calculation: p1=Fp=FF=1, pv=0 gives dp_max=2^(+/-1600).
+    """Hand calculation: p1=Fp=1, FF=0.96, pv=0 gives dp_max=2^(+/-1600).
 
     Neither is a finite positive binary64 result (zero or overflow).
     These synthetic probes must fail rather than return a usable capacity.
@@ -114,7 +114,7 @@ def test_unrepresentable_final_differentials_are_rejected(recovery_exp):
         liquid_capacity(
             coefficient=1.0, p_upstream=1.0, p_downstream=0.0,
             specific_gravity=1.0, unit_constant=1.0, piping_factor=1.0,
-            recovery_factor=2.0**recovery_exp, critical_pressure_ratio=1.0,
+            recovery_factor=2.0**recovery_exp, critical_pressure_ratio=0.96,
             vapor_pressure=0.0,
         )
 
