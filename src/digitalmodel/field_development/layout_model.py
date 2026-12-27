@@ -320,7 +320,7 @@ def _validate_schema(config: dict[str, Any], source: str) -> None:
             if key not in spec:
                 raise ValueError(f"{source}: asset {asset_id!r} missing {key!r}")
         rated_power = spec.get("rated_power_mw")
-        if rated_power is not None and finite("rated_power_mw", rated_power) <= 0.0:
+        if rated_power is not None and _finite_value("rated_power_mw", rated_power) <= 0.0:
             raise ValueError(
                 f"{source}: asset {asset_id!r} rated_power_mw must be > 0 "
                 f"(got {rated_power})"
@@ -380,7 +380,7 @@ def _validate_electrical(
                 f"connection ({sorted(ELECTRICAL_CONNECTION_KINDS)})"
             )
     if spec.get("conductor_size_mm2") is not None:
-        positive("conductor_size_mm2", spec["conductor_size_mm2"])
+        _electrical_value("conductor_size_mm2", spec["conductor_size_mm2"])
     voltage = spec.get("voltage_kv")
     if voltage is not None:
         if not electrical:
@@ -389,7 +389,7 @@ def _validate_electrical(
                 f"but is not an electrical kind "
                 f"({sorted(ELECTRICAL_CONNECTION_KINDS)})"
             )
-        if finite("voltage_kv", voltage) <= 0.0:
+        if _finite_value("voltage_kv", voltage) <= 0.0:
             raise ValueError(
                 f"{source}: connection {conn_id!r} voltage_kv must be > 0 "
                 f"(got {voltage})"
@@ -406,6 +406,13 @@ def _electrical_value(key: str, value: Any) -> float | None:
         return None
     try:
         return validate.positive(key, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _finite_value(key: str, value: Any) -> float:
+    try:
+        return finite(key, value)
     except TypeError as exc:
         raise ValueError(str(exc)) from exc
 
