@@ -22,7 +22,7 @@ BASE = {"F": 10000.0, "w": 50.0, "d": 100.0}
 X_HAND = 100.0 * math.acosh(2.0)  # 131.696 m
 
 
-@pytest.mark.parametrize("extra", [{"X": 5.0}, {"q": 10.0}, {"angle_from_vertical_deg": 10.0},
+@pytest.mark.parametrize("extra", [{"X": 5.0}, {"q": 10.0}, {"q": 30.0, "X": 5.0}, {"angle_from_vertical_deg": 10.0},
                                    {"q": 30.0, "q_reference_axis": "horizontal"}])
 def test_force_route_refuses_a_conflicting_q_or_x(extra):
     with pytest.raises(ValueError, match="force route"):
@@ -32,6 +32,7 @@ def test_force_route_refuses_a_conflicting_q_or_x(extra):
 @pytest.mark.parametrize("extra", [{"X": X_HAND}, {"X": round(X_HAND, 3)}, {"q": 30.0},
                                    {"angle_from_vertical_deg": 30.0},
                                    {"q": 60.0, "q_reference_axis": "horizontal"},
+                                   {"q": 30.0, "X": X_HAND},
                                    {"q": None, "X": None}])
 def test_force_route_keeps_a_consistent_q_or_x(extra):
     out = solve_catenary_dict({**BASE, **extra})
