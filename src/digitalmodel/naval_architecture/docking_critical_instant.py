@@ -50,6 +50,7 @@ from typing import Iterable
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.floating_dock_screen import FloatingDock
 from digitalmodel.naval_architecture.reference_constants import RHO_SEAWATER_T_M3
 
@@ -57,6 +58,9 @@ __all__ = [
     "BoxHydrostatics",
     "CriticalInstant",
     "DockAtCriticalInstant",
+    "FloatOffSequence",
+    "FloatOffStep",
+    "LiftStage",
     "SectionOnBlocks",
     "VirtualGM",
     "ballasting_free_surface_moment",
@@ -64,7 +68,9 @@ __all__ = [
     "critical_instant",
     "critical_instant_upthrust",
     "dock_at_critical_instant",
+    "lift_before_critical_instant",
     "max_trim_for_critical_gm",
+    "section_float_off_sequence",
     "section_on_blocks",
     "virtual_gm",
 ]
@@ -316,6 +322,104 @@ def max_trim_for_critical_gm(
     return trim
 
 
+@dataclass(frozen=True)
+class LiftStage:
+    """The ship on its after block during the lift, before the critical instant."""
+
+    rise_m: float
+    rise_to_critical_m: float
+    upthrust_t: float
+    trim_m: float
+    virtual: VirtualGM
+    at_critical_instant: bool
+
+
+def lift_before_critical_instant(
+    displacement_t: float,
+    kg_m: float,
+    km_m: float,
+    mctc_t_m_per_cm: float,
+    tpc_t_per_cm: float,
+    trim_m: float,
+    lcf_from_aft_m: float,
+    length_bp_m: float,
+    rise_m: float,
+    after_block_from_aft_m: float = 0.0,
+    free_surface_moment_t_m: float = 0.0,
+) -> LiftStage:
+    """Upthrust, trim and effective GM after the blocks rise ``rise_m`` past first touch.
+
+    ``rise_m`` is the rise of the after block relative to the water since it first
+    touched the keel (dock rising, or water level falling). With the lever
+    l = LCF - block, each tonne of P lifts the keel at the block by
+    1 / (100 * TPC) (parallel rise) plus l**2 / (100 * MCTC * L) (trim change), so
+
+        P = rise / (1 / (100 * TPC) + l**2 / (100 * MCTC * L)),
+        trim = trim_m - P * l / (100 * MCTC).
+
+    The rise to the critical instant is P_c / (100 * TPC) + trim_m * l / L, with
+    P_c from ``critical_instant_upthrust``. KM is held at ``km_m`` over the lift
+    (the caller's value; KM at the critical draught matches ``critical_instant``),
+    so the effective GM falls steadily to its least value at the critical instant.
+
+    Accepted domain: displacement, KM, MCTC, TPC and L positive; KG, trim, block
+    position, free-surface moment and rise nonnegative; LCF strictly between the
+    perpendiculars and forward of the block; rise at most the rise to the critical
+    instant (a rise within a relative 1e-9 of it counts as on it). Booleans, NaN,
+    infinities, None, text, complex, masked, datetime and timedelta values are refused.
+    """
+    raw = {
+        "displacement_t": (displacement_t, validate.positive),
+        "kg_m": (kg_m, validate.non_negative),
+        "km_m": (km_m, validate.positive),
+        "mctc_t_m_per_cm": (mctc_t_m_per_cm, validate.positive),
+        "tpc_t_per_cm": (tpc_t_per_cm, validate.positive),
+        "trim_m": (trim_m, validate.non_negative),
+        "lcf_from_aft_m": (lcf_from_aft_m, validate.positive),
+        "length_bp_m": (length_bp_m, validate.positive),
+        "rise_m": (rise_m, validate.non_negative),
+        "after_block_from_aft_m": (after_block_from_aft_m, validate.non_negative),
+        "free_surface_moment_t_m": (free_surface_moment_t_m, validate.non_negative),
+    }
+    x = {}
+    for name, (value, check) in raw.items():
+        try:
+            check(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        x[name] = _real(name, value)
+    length, lcf, block = x["length_bp_m"], x["lcf_from_aft_m"], x["after_block_from_aft_m"]
+    if not lcf < length:
+        raise ValueError("lcf_from_aft_m must lie between the perpendiculars")
+    if block >= lcf:
+        raise ValueError("after_block_from_aft_m must lie aft of the centre of flotation")
+    lever, mctc, tpc, trim = lcf - block, x["mctc_t_m_per_cm"], x["tpc_t_per_cm"], x["trim_m"]
+    p_crit = 100 * mctc * trim / lever
+    rise_crit = p_crit / (100 * tpc) + trim * lever / length
+    rise = x["rise_m"]
+    at_critical = math.isclose(float(rise), float(rise_crit), rel_tol=1e-9)
+    if at_critical:
+        p, trim_now = p_crit, Fraction(0)
+    elif rise > rise_crit:
+        raise ValueError(
+            f"rise_m {float(rise)!r} is past the critical instant at "
+            f"{float(rise_crit)!r} m: the keel is on the blocks along its length"
+        )
+    else:
+        p = rise / (1 / (100 * tpc) + lever**2 / (100 * mctc * length))
+        trim_now = trim - p * lever / (100 * mctc)
+    v, _ = _virtual_gm_exact(x["displacement_t"], x["km_m"], x["kg_m"], p,
+                             x["free_surface_moment_t_m"])
+    return LiftStage(
+        rise_m=_result(rise),
+        rise_to_critical_m=_result(rise_crit),
+        upthrust_t=v.upthrust_t,
+        trim_m=_result(trim_now),
+        virtual=v,
+        at_critical_instant=at_critical,
+    )
+
+
 # --------------------------------------------------------------------------
 # Box hydrostatics (closed form) for sections and box ships
 # --------------------------------------------------------------------------
@@ -438,6 +542,130 @@ def section_on_blocks(
         notes.append("righting moment on the blocks is not positive: side support is "
                      "needed at this water depth")
     return SectionOnBlocks(depth, lift, v.upthrust_t, False, v, gm_afloat, "; ".join(notes))
+
+
+@dataclass(frozen=True)
+class FloatOffStep:
+    """One ballast step of the barge: its draught and the section on the grillage."""
+
+    barge_draught_m: float
+    water_over_deck_m: float
+    section: SectionOnBlocks
+
+
+@dataclass(frozen=True)
+class FloatOffSequence:
+    lift_off_draught_m: float
+    required_barge_draught_m: float
+    max_barge_draught_m: float
+    margin_m: float
+    passes: bool
+    first_afloat_step: int | None
+    steps: tuple[FloatOffStep, ...]
+    note: str
+
+
+def _edge(value: Fraction, edge: Fraction) -> Fraction:
+    """Count a value within a relative 1e-9 of an edge as on it."""
+    return edge if math.isclose(float(value), float(edge), rel_tol=1e-9) else value
+
+
+def section_float_off_sequence(
+    length_m: float,
+    breadth_m: float,
+    mass_t: float,
+    kg_m: float,
+    barge_deck_height_m: float,
+    grillage_height_m: float,
+    barge_draughts_m: Iterable[float],
+    max_barge_draught_m: float,
+    clearance_m: float = 0.0,
+    free_surface_moment_t_m: float = 0.0,
+    rho_t_m3: float = RHO_SEAWATER_T_M3,
+) -> FloatOffSequence:
+    """Float-off margin and the section's state at each ballast step of a submersible barge.
+
+    A box section rests level on grillage ``grillage_height_m`` high on the barge
+    deck, ``barge_deck_height_m`` above the barge keel. At a barge draught T the water
+    over the section keel is h = max(0, T - deck - grillage), and ``section_on_blocks``
+    gives the grillage reaction and the section's effective GM at h. The section
+    floats off at h = mass / (rho * L * B). The barge needs the draught
+
+        T_req = deck + grillage + lift-off draught + clearance,
+
+    and the margin is ``max_barge_draught_m`` - T_req (the barge's submergence limit
+    from its operating manual, a caller input). ``passes`` is margin >= 0. The steps
+    may run in either order: ballasting down for float-off, deballasting for float-in
+    (landing). A draught within a relative 1e-9 of an edge (the grillage top, the
+    lift-off draught, the limit) counts as on it.
+
+    Not covered: the barge's own stability with its deck awash (casing or tower
+    waterplane), trim and heel of the barge, tide and swell, and guiding loads.
+
+    Accepted domain: L, B, mass, deck height and the limit positive; KG, grillage
+    height, clearance and free-surface moment nonnegative; rho positive; draughts a
+    non-empty one-dimensional array of finite nonnegative values. Booleans, NaN,
+    infinities, None, text, complex, masked, datetime and timedelta values are refused.
+    """
+    raw = {
+        "length_m": (length_m, validate.positive),
+        "breadth_m": (breadth_m, validate.positive),
+        "mass_t": (mass_t, validate.positive),
+        "kg_m": (kg_m, validate.non_negative),
+        "barge_deck_height_m": (barge_deck_height_m, validate.positive),
+        "grillage_height_m": (grillage_height_m, validate.non_negative),
+        "max_barge_draught_m": (max_barge_draught_m, validate.positive),
+        "clearance_m": (clearance_m, validate.non_negative),
+        "free_surface_moment_t_m": (free_surface_moment_t_m, validate.non_negative),
+        "rho_t_m3": (rho_t_m3, validate.positive),
+    }
+    x = {}
+    for name, (value, check) in raw.items():
+        try:
+            check(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        x[name] = _real(name, value)
+    if isinstance(barge_draughts_m, (str, bytes)):
+        raise ValueError("barge_draughts_m must be an array of draughts")
+    try:
+        draughts = validate.non_negative_values("barge_draughts_m", barge_draughts_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if draughts.ndim != 1 or draughts.size == 0:
+        raise ValueError("barge_draughts_m must be a non-empty one-dimensional array")
+
+    seat = x["barge_deck_height_m"] + x["grillage_height_m"]
+    lift = x["mass_t"] / (x["rho_t_m3"] * x["length_m"] * x["breadth_m"])
+    required = seat + lift + x["clearance_m"]
+    limit = _edge(x["max_barge_draught_m"], required)
+    margin = limit - required
+    steps, first, notes = [], None, []
+    for i, value in enumerate(draughts):
+        t = Fraction(repr(float(value)))
+        h = max(t - seat, Fraction(0))
+        if math.isclose(float(t), float(seat), rel_tol=1e-9):
+            h = Fraction(0)
+        h = _edge(h, lift)
+        section = section_on_blocks(x["length_m"], x["breadth_m"], x["mass_t"], x["kg_m"], h,
+                                    x["free_surface_moment_t_m"], x["rho_t_m3"])
+        if section.afloat and first is None:
+            first = i
+        if _edge(t, limit) > limit:
+            notes.append(f"step {i} draught {float(t)!r} m is past the maximum barge draught")
+        steps.append(FloatOffStep(_result(t), _result(t - x["barge_deck_height_m"]), section))
+    if first is None:
+        notes.append("the section does not float off within these steps")
+    return FloatOffSequence(
+        lift_off_draught_m=_result(lift),
+        required_barge_draught_m=_result(required),
+        max_barge_draught_m=_result(x["max_barge_draught_m"]),
+        margin_m=_result(margin),
+        passes=margin >= 0,
+        first_afloat_step=first,
+        steps=tuple(steps),
+        note="; ".join(notes),
+    )
 
 
 # --------------------------------------------------------------------------

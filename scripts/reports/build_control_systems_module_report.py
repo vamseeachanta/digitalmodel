@@ -183,7 +183,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds a directed acyclic control graph (<code>architecture.py</code>) and three calculations on it (<code>reliability.py</code>) [S]. No failure rates, availabilities, attenuation values, signal levels or thresholds are built in; every value is supplied by the caller [S]. The package docstring states that the API 17F / ISO 13628-6 edition and clause mapping are unverified, and no clause is cited [S]. This report covers every public name, one worked example and the review findings.</p>
+<p>The package <code>{PACKAGE}</code> holds a directed acyclic control graph (<code>architecture.py</code>) and three calculations on it (<code>reliability.py</code>) [S]. No failure rates, availabilities, attenuation values, signal levels or thresholds are built in; every value is supplied by the caller [S]. The docstrings in <code>architecture.py</code> and <code>reliability.py</code> state that the API 17F / ISO 13628-6 edition and clause mapping are unverified, and no clause is cited [S]. This report covers every public name, one worked example and the review findings.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a field layout, a vendor reliability figure or a modem specification. Control mode is multiplex and architecture electro-hydraulic; both are labels only [S].</p>
 <table><thead><tr><th>Node</th><th>Kind</th><th>Availability [-]</th><th>Source</th></tr></thead><tbody>{node_rows}</tbody></table>
@@ -194,7 +194,7 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Signal-budget inputs. Levels share one dB reference.</p>
 <p>Failure modes declared [H]: manifold external leak (no loss of connectivity), SCM module loss (loss of connectivity), link severed (loss of connectivity).</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>FMEA: for each declared mode and each component of its class, the trees reached with all components up but not reached with only that component down are lost; a row with any lost tree is a single point [S]. Signal budget: received = launch − α L − fixed loss; margin = received − threshold; passes when margin ≥ required margin (1e-9 dB allowance); maximum length = (launch − fixed loss − threshold − required margin) / α, floored at 0 km [S]. Availability: every up and down state of the components with availability strictly between 0 and 1 is enumerated, with independent components; the probability of the states in which a tree is reached is its availability [S].</p>
+<p>For a mode with <code>loses_connectivity=True</code>, the FMEA disables each component of that class in turn and counts the trees that lose their path from the host. Other modes lose no trees. A row with any lost tree is a single point [S]. Signal budget: received = launch − α L − fixed loss; margin = received − threshold; passes when margin ≥ required margin (1e-9 dB allowance); maximum length = (launch − fixed loss − threshold − required margin) / α, floored at 0 km [S]. Availability: every up and down state of the components with availability strictly between 0 and 1 is enumerated, with independent components; the probability of the states in which a tree is reached is its availability [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 5. Public names of the package (<code>__all__</code>).</p>
 <h2 id="s5">5. Worked example</h2>
@@ -257,6 +257,8 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -275,7 +277,7 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", required=True)
     build(parser.parse_args().output_dir)
 
 

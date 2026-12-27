@@ -3,19 +3,26 @@
 Part of issue 7717, shaped for the Deckhand tool ``buried_pipe_cover_screen``.
 Source: DNV-RP-F110 "Global buckling of submarine pipelines", October 2007,
 Appendix B.3 (cohesionless soils), free from DNV. Equations only; no text is
-reproduced.
+reproduced. The edition exists in the DNV archive (rules.dnv.com); its exact
+provisions have not been checked against a second public source, so the
+clause numbers, the Eq. (B.2) printing error, the f models with their bounds
+and angle limits, and the Schaminee expression below are assumed and TO
+CONFIRM (``SOURCE_STATUS``). The arithmetic of each expression is verified.
 
 Resistance per unit length (SI: m, N/m^3, N/m):
 
 - Eq. (B.1): ``R = g H D + g D^2 (1/2 - pi/8) + f g (H + D/2)^2`` with
   ``f = K tan(phi)`` (Eq. (B.4)), H the cover over the crown, g the submerged
-  unit weight of the soil and D the pipe diameter. The printed Eq. (B.2) omits
-  g on the shear term; that form is not dimensionally consistent, so Eq. (B.1)
-  is used.
+  unit weight of the soil and D the pipe diameter. The printed Eq. (B.2) is
+  taken to omit g on the shear term (assumed, TO CONFIRM); that form would not
+  be dimensionally consistent, so Eq. (B.1) is used.
 - Eq. (B.3): ``Rmax = (1 + f Hc/D) g Hc D`` with ``Hc = H + D/2``, the depth to
   the pipe centre. It equals Eq. (B.1) plus ``g D^2 pi/8``, the soil the pipe
   displaces; both are reported so the spread is visible.
-- Mobilisation displacement: 0.005 to 0.010 times H (App. B.3.3 text).
+- Mobilisation displacement: 0.005 to 0.010 times H, the text of App. B.3.3
+  (p. 44). Table B-2 of App. B.3.5 (p. 46) recommends the narrower 0.005 to
+  0.008 H for loose and for medium/dense sand. The full 0.005 to 0.010 H is
+  reported.
 
 Uplift factor f, friction angle phi in degrees:
 
@@ -27,12 +34,22 @@ Uplift factor f, friction angle phi in degrees:
   0.6 above;
 - upper bound ``fLB + 0.38`` (uniform model of App. B.3.3, Eq. (B.10));
 - mean, Eq. (B.9): ``fLB + 0.19`` for 30 <= phi <= 45 only;
-- Schamine et al. (1990) lower bound as quoted in F110, Eq. (B.7):
+- Schaminee et al. (1990) lower bound as quoted in F110, Eq. (B.7):
   ``1.4 (tan phi - 0.5)``; F110 assesses it may be too large above about 40 deg.
+  It is negative below arctan(0.5) = 26.565051177 deg, where it is reported
+  not established.
+
+The model equations, roughness range, 0.38, 0.19 and the angle limits are
+assumed and TO CONFIRM. K0 and KP are evaluated in forms free of
+cancellation near 90 deg: ``(1 - sin phi) tan phi = sin phi cos phi /
+(1 + sin phi)`` and, with ``q = sqrt(1 + r)``, Eq. (B.6) as
+``sin phi cos phi (1 + q sin phi)^2 / (cos^2 phi - r sin^2 phi)^2``.
+Accepted domain: phi finite in (0, 90) deg; r None or finite in [-1, 0].
 
 Lower-tail f is unfavourable for uplift (App. B.3.3), so the spread names the
-model with the lowest resistance as governing. No safety factor (F110 Sec. 8.3,
-gamma_UR) is applied: the values are characteristic resistances, not a design
+model with the lowest resistance as governing (lower-tail guidance assumed,
+TO CONFIRM). No safety factor (F110 Sec. 8.3, gamma_UR, attribution TO
+CONFIRM) is applied: the values are characteristic resistances, not a design
 check.
 
 Ploughed clay backfill, App. B.4.3 and Table B-8 (``ploughed_clay_uplift``):
@@ -60,21 +77,22 @@ F110 = "DNV-RP-F110 (October 2007)"
 F_RANGE = 0.38
 #: Mean above the lower bound, Eq. (B.9).
 F_MEAN_OFFSET = 0.19
-#: Mobilisation displacement as a fraction of H (F110 App. B.3.3 text).
+#: Mobilisation displacement as a fraction of H, F110 App. B.3.3 (p. 44);
+#: Table B-2 (App. B.3.5, p. 46) recommends 0.005 to 0.008 for sand.
 MOBILISATION_FRACTION = (0.005, 0.010)
-
-
-def _number(name: str, value: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number, got {value!r}")
-    return float(value)
-
-
-def _positive(name: str, value: float, allow_zero: bool = False) -> float:
-    v = _number(name, value)
-    if v < 0 or (v == 0 and not allow_zero):
-        raise ValueError(f"{name} must be {'non-negative' if allow_zero else 'positive'}, got {v}")
-    return v
+MOBILISATION_NOTE = (
+    "0.005 to 0.010 H as DNV-RP-F110 (October 2007) App. B.3.3 (p. 44); its "
+    "Table B-2 (App. B.3.5, p. 46) recommends 0.005 to 0.008 H for loose and for "
+    "medium/dense sand")
+#: Provisions taken from F110 that have not been confirmed against a second source.
+SOURCE_STATUS = (
+    "assumed, TO CONFIRM against the October 2007 edition: the App. B.3 clause "
+    "numbers of Eq. (B.1) to (B.10), the Eq. (B.2) printing error, the Eq. (B.3) "
+    "alternative, the K0 and KP equations and roughness range, the fLB branches and "
+    "angle limits, the uniform width 0.38 and mean offset 0.19, the Schaminee "
+    "expression and its warning above 40 deg, and the lower-tail guidance")
+#: Angle at which the Schaminee lower bound 1.4 (tan phi - 0.5) is zero, deg.
+SCHAMINEE_ZERO_DEG = math.degrees(math.atan(0.5))
 
 
 def _flb(phi: float) -> float:
@@ -86,31 +104,42 @@ def _flb(phi: float) -> float:
 
 
 def sand_uplift_factors(friction_angle_deg: float, *, roughness: float | None = None) -> dict:
-    """Uplift factor f by each F110 App. B.3 model (see module docstring)."""
-    phi = _number("friction_angle_deg", friction_angle_deg)
-    if not 0.0 < phi < 90.0:
-        raise ValueError(f"friction_angle_deg must lie between 0 and 90, got {phi}")
-    t = math.tan(math.radians(phi))
+    """Uplift factor f by each F110 App. B.3 model (see module docstring).
+
+    phi must be a finite real in (0, 90) deg and r None or a finite real in
+    [-1, 0] (``digitalmodel.common.validate``). A model whose f is negative is
+    reported not established.
+    """
+    phi = _v.in_range("friction_angle_deg", friction_angle_deg, 0.0, 90.0,
+                      low_inclusive=False, high_inclusive=False)
+    r = None if roughness is None else _v.in_range("roughness", roughness, -1.0, 0.0)
+    s = math.sin(math.radians(phi))
+    c = math.sin(math.radians(90.0 - phi))  # cos phi without cancellation near 90 deg
+    t = s / c
     flb = _flb(phi)
+    schaminee = 1.4 * (t - 0.5)
     out = {
-        "k0": {"status": "established", "value": (1.0 - math.sin(math.radians(phi))) * t,
+        "k0": {"status": "established", "value": s * c / (1.0 + s),
                "basis": f"{F110} App. B.3.3, Eq. (B.5)"},
         "lower_bound": {"status": "established", "value": flb,
                         "basis": f"{F110} App. B.3.3, Eq. (B.8)"},
         "upper_bound": {"status": "established", "value": flb + F_RANGE,
                         "basis": f"{F110} App. B.3.3, fUB = fLB + 0.38, Eq. (B.10)"},
         "schaminee_lower_bound": {
-            "status": "established", "value": 1.4 * (t - 0.5),
+            "status": "established", "value": schaminee,
             "basis": f"Schaminee et al. (1990), as quoted in {F110} App. B.3.3, Eq. (B.7)"},
     }
-    if roughness is None:
+    if schaminee < 0.0:
+        out["schaminee_lower_bound"] = {
+            "status": "not established", "basis": out["schaminee_lower_bound"]["basis"],
+            "reason": (f"negative f = {schaminee:.9g}: 1.4 (tan phi - 0.5) is below zero "
+                       f"for phi < {SCHAMINEE_ZERO_DEG:.9f} deg, outside the model's range")}
+    if r is None:
         out["kp"] = {"status": "not established", "basis": f"{F110} App. B.3.3, Eq. (B.6)",
                      "reason": "no roughness r supplied (Table B-1 uses -1.00 and -0.97)"}
     else:
-        r = _number("roughness", roughness)
-        if not -1.0 <= r <= 0.0:
-            raise ValueError(f"roughness must lie between -1 and 0, got {r}")
-        kp = t / (math.sqrt(1.0 + t * t) - t * math.sqrt(1.0 + r)) ** 2
+        q = math.sqrt(1.0 + r)
+        kp = s * c * (1.0 + q * s) ** 2 / (c * c - r * s * s) ** 2
         out["kp"] = {"status": "established", "value": kp, "roughness": r,
                      "basis": f"{F110} App. B.3.3, Eq. (B.6)"}
     if 30.0 <= phi <= 45.0:
@@ -122,6 +151,7 @@ def sand_uplift_factors(friction_angle_deg: float, *, roughness: float | None = 
     if phi > 40.0:
         out["schaminee_lower_bound"]["note"] = (
             "F110 assesses Eq. (B.7) may give too large values above about 40 deg")
+    out["source_status"] = SOURCE_STATUS
     return out
 
 
@@ -132,14 +162,19 @@ def sand_uplift_resistance(
     submerged_unit_weight_n_per_m3: float,
     uplift_factor: float,
 ) -> dict:
-    """Uplift resistance by F110 Eq. (B.1) and (B.3) for one f (see module docstring)."""
-    d = _positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
-    h = _positive("cover_height_m", cover_height_m, allow_zero=True)
-    g = _positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
-    f = _positive("uplift_factor", uplift_factor, allow_zero=True)
+    """Uplift resistance by F110 Eq. (B.1) and (B.3) for one f (see module docstring).
+
+    D and g must be finite and positive, H and f finite and non-negative
+    (``digitalmodel.common.validate``); a result that overflows is refused.
+    """
+    d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
+    h = _v.non_negative("cover_height_m", cover_height_m)
+    g = _v.positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
+    f = _v.non_negative("uplift_factor", uplift_factor)
     return {
         **_vertical_slip(d, h, g, f),
         "mobilisation_displacement_m": [MOBILISATION_FRACTION[0] * h, MOBILISATION_FRACTION[1] * h],
+        "mobilisation_note": MOBILISATION_NOTE,
         "basis": f"{F110} App. B.3.2 Eq. (B.1), App. B.3.3 Eq. (B.3)",
     }
 
@@ -157,11 +192,14 @@ def _vertical_slip(d: float, h: float, g: float, f: float) -> dict:
     hc = h + d / 2.0
     weight = g * h * d + g * d * d * (0.5 - math.pi / 8.0)
     shear = f * g * hc * hc
+    b3 = (1.0 + f * hc / d) * g * hc * d
+    if not all(math.isfinite(v) for v in (weight, shear, weight + shear, b3)):
+        raise ValueError("the uplift resistance overflows a float for these inputs")
     return {
         "weight_term_n_per_m": weight,
         "shear_term_n_per_m": shear,
         "eq_b1_n_per_m": weight + shear,
-        "eq_b3_n_per_m": (1.0 + f * hc / d) * g * hc * d,
+        "eq_b3_n_per_m": b3,
     }
 
 
@@ -237,8 +275,12 @@ def sand_uplift_spread(
     friction_angle_deg: float,
     roughness: float | None = None,
 ) -> dict:
-    """Uplift resistance for every f model and the spread between them."""
+    """Uplift resistance for every f model and the spread between them.
+
+    Domains as ``sand_uplift_factors`` and ``sand_uplift_resistance``.
+    """
     factors = sand_uplift_factors(friction_angle_deg, roughness=roughness)
+    source_status = factors.pop("source_status")
     models: dict[str, dict] = {}
     for name, fac in factors.items():
         entry = dict(fac)
@@ -257,13 +299,14 @@ def sand_uplift_spread(
     hi = max(v["eq_b1_n_per_m"] for v in ok.values())
     lo = ok[gov]["eq_b1_n_per_m"]
     return {
-        "friction_angle_deg": float(friction_angle_deg),
+        "friction_angle_deg": _v.finite("friction_angle_deg", friction_angle_deg),
         "models": models,
         "governing": {"model": gov, "uplift_factor": ok[gov]["value"],
                       "eq_b1_n_per_m": lo,
                       "reason": "lower-tail f is unfavourable for uplift (F110 App. B.3.3)"},
         "max_over_min": hi / lo,
         "safety_factor": "none applied; F110 Sec. 8.3 gamma_UR is not part of this screen",
+        "source_status": source_status,
     }
 
 
@@ -387,9 +430,8 @@ def jetted_clay_uplift(
     ht = _v.positive("fluidised_height_m", fluidised_height_m)
     cv = _v.positive("consolidation_coefficient_m2_per_year", consolidation_coefficient_m2_per_year)
     t = _v.non_negative("time_years", time_years)
-    phi_deg = _number("wall_friction_angle_deg", wall_friction_angle_deg)
-    if not 0.0 < phi_deg < 90.0:
-        raise ValueError(f"wall_friction_angle_deg must be in (0, 90), got {phi_deg}")
+    phi_deg = _v.in_range("wall_friction_angle_deg", wall_friction_angle_deg, 0.0, 90.0,
+                          low_inclusive=False, high_inclusive=False)
     kg = _v.positive("k_gamma", k_gamma)
     wall = (wall_shear_strength_pa, wall_adhesion_factor, wall_vertical_effective_stress_pa)
     if any(v is not None for v in wall) and any(v is None for v in wall):
