@@ -1,0 +1,1 @@
+- Correct deep-water ship loads, mooring response, planing motion, RAO plots and checks, wave energy coverage and river towing advice. Preserve exported data and reject invalid engineering inputs.

@@ -18,9 +18,9 @@ Equations of motion (perturbation coordinates):
 with nonlinear coupling from slam forces.
 
 Wave steepness: eps = k*a. When eps > 0 the wave-entry velocity has
-a second-harmonic component that produces nonlinear (2nd harmonic) response.
+a clipped positive half-cycle that produces harmonic response.
 
-RAO extraction: FFT over steady-state window (after 3 wave periods).
+RAO extraction: harmonic fit after damping decay.
 """
 
 import math
@@ -148,12 +148,12 @@ class PlaningMotionSolver:
         Estimate hull displacement mass from hull dimensions.
 
         Uses a prismatic wedge approximation:
-            Volume ≈ (B^2 / (4*tan(beta))) * L * fill_fraction
+            Volume ≈ (B^2 * tan(beta) / 4) * L * fill_fraction
         fill_fraction ~ 0.6 for typical planing hull.
         """
         geom = self.geometry
         tan_b = math.tan(geom.deadrise_rad)
-        vol = (geom.beam * geom.beam / (4.0 * tan_b)) * geom.length * 0.6
+        vol = (geom.beam * geom.beam * tan_b / 4.0) * geom.length * 0.6
         return self.rho * vol
 
     def _estimate_iyy(self) -> float:
@@ -270,11 +270,11 @@ class PlaningMotionSolver:
         """
         Vertical water-particle velocity at the free surface (z=0).
 
-        w(x, t) = a * omega_e * sin(k*x + omega_e*t)
+        w(x, t) = -a * omega * sin(k*x + omega_e*t)
         """
         omega_e = omega + k * speed
         phi = k * x + omega_e * t
-        return wave_amp * omega_e * math.sin(phi)
+        return -wave_amp * omega * math.sin(phi)
 
     # ------------------------------------------------------------------
     # Excitation force computation
@@ -297,7 +297,7 @@ class PlaningMotionSolver:
         F_exc3 = sum_strips [ F_slam(w_wave) * dx ]
         M_exc5 = sum_strips [ F_slam(w_wave) * (-x_lcg) * dx ]
 
-        The slam force is nonlinear in velocity: F ~ V_n^2.
+        The quasi-steady slam force varies with entry speed and elapsed contact time.
         This generates 2nd-harmonic content when w_wave has 1st-order amplitude.
         """
         sm = self.strip_model
@@ -306,6 +306,7 @@ class PlaningMotionSolver:
         f3 = 0.0
         m5 = 0.0
 
+        encounter = omega + k * speed
         for xi in sm.strip_x:
             x_lcg = geom.lcg - xi
             # Wave vertical velocity at strip (only from wave, not hull motion)
@@ -313,8 +314,12 @@ class PlaningMotionSolver:
                 xi, t, omega, wave_amp, k, speed
             )
             # Slam force only when wave hits from below (positive w_wave upward)
+            # Upward entry begins at the trough (phase pi). Freeze the
+            # instantaneous entry speed over that contact for the wedge law.
+            phase = (k * xi + encounter * t) % math.tau
+            contact = max(phase - math.pi, 0.0) / encounter
             f_slam = sm.water_entry_force_per_length(
-                v_n=max(w_wave, 0.0), dt=self.dt
+                v_n=max(w_wave, 0.0), dt=contact
             ) * sm.dx
 
             f3 += f_slam
@@ -357,6 +362,9 @@ class PlaningMotionSolver:
         heave_arr : ndarray  Heave time series [m].
         pitch_arr : ndarray  Pitch time series [rad].
         """
+        _validate_motion_inputs(speed, wave_freq, wave_steepness, self.dt)
+        if isinstance(t_total, (bool, np.bool_)) or not math.isfinite(t_total) or t_total <= 0:
+            raise ValueError("t_total must be finite and positive")
         k = self._wave_number(wave_freq)
         wave_amp = wave_steepness / k if k > 0.0 else 0.0
 
@@ -421,7 +429,10 @@ def _harmonics(
     columns = [np.ones_like(t)]
     for n in (1, 2):
         columns += [np.cos(n * omega_e * t), np.sin(n * omega_e * t)]
-    _, a1, b1, a2, b2 = np.linalg.lstsq(np.column_stack(columns), y, rcond=None)[0]
+    coefficients, _, rank, _ = np.linalg.lstsq(np.column_stack(columns), y, rcond=None)
+    if rank < len(columns):
+        raise ValueError("rank-deficient harmonic fit")
+    _, a1, b1, a2, b2 = coefficients
     return (
         (math.hypot(a1, b1), math.atan2(-b1, a1)),
         (math.hypot(a2, b2), math.atan2(-b2, a2)),
@@ -442,8 +453,8 @@ def compute_rao(
     """
     Compute heave and pitch RAOs for a planing hull in regular head seas.
 
-    Runs the RK4 solver for n_periods wave periods. The first 3 periods are
-    discarded as transient. Amplitudes and phases come from a least-squares
+    Runs RK4 with at least three wave periods of startup and enough
+    time for both transient envelopes to fall below exp(-12). Amplitudes and phases come from a least-squares
     harmonic fit at the encounter frequency over whole encounter periods of the
     remaining window; see ``_harmonics``.
 
@@ -495,7 +506,15 @@ def compute_rao(
     wave_amp = wave_steepness / k
     wave_period = 2.0 * math.pi / wave_freq
 
-    t_total = n_periods * wave_period
+    omega_e = wave_freq + k * speed
+    if 2 * omega_e * dt >= math.pi:
+        raise ValueError("dt must resolve the second encounter harmonic below Nyquist")
+    # Damped free response envelope exp(-b*t/(2*m)) for both modes.
+    a33, a55 = solver._total_added_mass()
+    _, _, b33, b55 = solver._restoring_coefficients()
+    decay_time = max(2*(solver._mass+a33)/b33, 2*(solver._iyy+a55)/b55)
+    n_skip = math.ceil(max(3 * wave_period, 12 * decay_time) / dt)
+    t_total = n_skip * dt + (n_periods - 3) * wave_period
 
     t_arr, heave_arr, pitch_arr = solver.integrate(
         speed=speed,
@@ -504,19 +523,16 @@ def compute_rao(
         t_total=t_total,
     )
 
-    # Discard first 3 wave periods (transient)
-    n_skip = int(3.0 * wave_period / dt)
     heave_ss = heave_arr[n_skip:]
     pitch_ss = pitch_arr[n_skip:]
 
-    omega_e = wave_freq + k * speed  # encounter frequency [rad/s]
     samples = int(round(_whole_periods(len(heave_ss), dt, omega_e) / dt))
     if samples < 5:
         # A zero RAO here would be indistinguishable from a computed
         # response (PS-13); the window is reported as not evaluated.
         raise ValueError(
             f"steady-state window has {len(heave_ss)} samples, {samples} of them in "
-            "whole encounter periods (< 5), after discarding 3 transient periods; "
+            "whole encounter periods (< 5), after transient decay; "
             "increase n_periods or reduce dt"
         )
 
@@ -550,8 +566,19 @@ def _validate_rao_inputs(
 ) -> None:
     """Reject compute_rao inputs outside the solver domain (PS-13, PS-14)."""
 
+    _validate_motion_inputs(speed, wave_freq, wave_steepness, dt)
+    for name, value in (("n_strips", n_strips), ("n_periods", n_periods)):
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise TypeError(f"{name} must be an integer, got {value!r}")
+    if n_strips < 1:
+        raise ValueError(f"n_strips must be >= 1, got {n_strips}")
+    if n_periods <= 3:
+        raise ValueError(f"n_periods must exceed 3, got {n_periods}")
+
+
+def _validate_motion_inputs(speed, wave_freq, wave_steepness, dt):
     def _finite(name: str, value) -> float:
-        if isinstance(value, bool):
+        if isinstance(value, (bool, np.bool_)):
             raise TypeError(f"{name} must be a real number, got {value!r}")
         try:
             value = float(value)
@@ -571,12 +598,3 @@ def _validate_rao_inputs(
         )
     if _finite("dt", dt) <= 0.0:
         raise ValueError(f"dt must be positive, got {dt}")
-    for name, value in (("n_strips", n_strips), ("n_periods", n_periods)):
-        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
-            raise TypeError(f"{name} must be an integer, got {value!r}")
-    if n_strips < 1:
-        raise ValueError(f"n_strips must be >= 1, got {n_strips}")
-    if n_periods <= 3:
-        raise ValueError(
-            f"n_periods must exceed the 3 discarded transient periods, got {n_periods}"
-        )

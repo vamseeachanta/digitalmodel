@@ -14,6 +14,10 @@ that no criterion reads was ignored, so a misspelt key scored 0 without a note.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
+from fractions import Fraction
+
+import numpy as np
 
 import pytest
 from pydantic import ValidationError
@@ -65,10 +69,29 @@ def test_h20_scores_and_verdicts_by_hand():
     ]
 
 
-@pytest.mark.parametrize("trl", [True, False, float("nan"), 3.5])
+@pytest.mark.parametrize("trl", [
+    True, False, float("nan"), 3.5, np.float32(3.5), np.float32("nan"),
+    Decimal("3.5"), Fraction(7, 2), Decimal("5.00000000000000001"),
+])
 def test_f27_trl_must_be_an_integer_level(trl):
     with pytest.raises(ValueError):
         trl_to_maturity(trl)
+
+
+@pytest.mark.parametrize("flag", [np.bool_(True), np.array(True), np.array([True])])
+def test_f27_to_f29_refuse_numpy_booleans(flag):
+    with pytest.raises(ValueError, match="TRL"):
+        trl_to_maturity(flag)
+    with pytest.raises(ValueError, match="trl_max"):
+        trl_to_maturity(1, trl_max=flag)
+    with pytest.raises(ValidationError, match="weight"):
+        Criterion(key="technology_readiness", weight=flag)
+    with pytest.raises(ValidationError, match="track_record"):
+        ConceptMaturity(name="x", scores={"track_record": flag})
+    with pytest.raises(ValidationError) as exc:
+        QualificationCriteria(criteria=default_criteria().criteria,
+                              qualified_threshold=~flag, conditional_threshold=~flag)
+    assert exc.value.error_count() == 2
 
 
 def test_f27_integral_float_trl_still_maps():
