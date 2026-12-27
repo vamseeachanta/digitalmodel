@@ -48,8 +48,9 @@ example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
 errors now name the layer); no computed value changes. Revision AA fixes F5
 (per-layer alpha, unit friction and shaft friction in the result).
 Revision AB works the `spudcan` clay and sand reference pressures by hand and
-fixes F52 (huge integers raised OverflowError). The other geotechnical modules
-are not worked yet.
+fixes F52 (huge integers raised OverflowError). Revision AC checks both sides
+of the scour boundaries and distinguishes classified dense sand from layers
+subject to the triggering check.
 
 Rebuild from the repository root:
 

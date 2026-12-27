@@ -2182,7 +2182,7 @@
   "pipeline_scour": {
     "branch_edges": {
       "m_0.4_lower": 0.8202895990560973,
-      "m_0.4_upper": 0.8354102916892466,
+      "m_0.4_upper": 0.8354102916892464,
       "m_0.7": 0.947933685147032,
       "m_0.7_above": 1.0
     },
@@ -2902,7 +2902,7 @@
   },
   "worked": {
     "f1_negative_diameter": "ValueError: D must be finite and > 0, got -1.0",
-    "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0 m, got -10.0",
+    "f2_negative_layer": "ValueError: layer 2 thickness must be finite and > 0, got -10.0",
     "f3_long_tuple": "ValueError: layer 2 must be (thickness_m, Su_kpa, sigma_v_kpa), got (10.0, 80.0, 200.0, 1.0)",
     "multilayer": {
       "alpha": 0.4728708045015879,

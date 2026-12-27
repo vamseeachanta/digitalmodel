@@ -58659,14 +58659,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/reports/build_geotechnical_module_report.py
   symbol: lateral_soil_springs_case
-  line: 1208
+  line: 1324
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/reports/build_geotechnical_module_report.py
   symbol: lateral_soil_response_case
-  line: 1275
+  line: 1391
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

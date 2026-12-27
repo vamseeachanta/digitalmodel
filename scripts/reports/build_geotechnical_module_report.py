@@ -326,6 +326,13 @@ CHANGES = [{
         "Fix F52: the spudcan number check raised OverflowError for an integer too "
         "large for a float; it now raises ValueError."
     ),
+}, {
+    "revision": "AC", "date": "2026-12-27",
+    "change": (
+        "The scour comparison samples both sides of the rounding tolerance at "
+        "current ratios 0.4 and 0.7. The liquefaction comparison excludes "
+        "clean sand with corrected blow count at least 30 from triggering."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -1012,9 +1019,9 @@ def pipeline_scour(i):
         "waves_only": case(d["waves_only"]),
         "branch_edges": {
             "m_0.4_lower": ps.wave_factor(kc, 0.4),
-            "m_0.4_upper": ps.wave_factor(kc, math.nextafter(0.4, 1.0)),
+            "m_0.4_upper": ps.wave_factor(kc, 0.4 + 4 * math.ulp(0.4)),
             "m_0.7": ps.wave_factor(kc, 0.7),
-            "m_0.7_above": ps.wave_factor(kc, math.nextafter(0.7, 1.0)),
+            "m_0.7_above": ps.wave_factor(kc, 0.7 + 4 * math.ulp(0.7)),
         },
         "refusals": {
             "waves without a period": _refusal(lambda: ps.pipeline_equilibrium_scour(
@@ -2256,7 +2263,7 @@ nav a {{ margin-right: 1em; }}
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{pyf_refusal_rows}</tbody></table>
 <p class="caption">Table 4ac. Family assembly refusals (F34).</p>
 <h3>Liquefaction triggering (revision R)</h3>
-<p><code>liquefaction</code> holds the Seed-Idriss simplified procedure with Youd et al. (2001) named as its basis in the module docstring; that paper was not re-opened for this report. Its four public functions are <code>stress_reduction_factor</code> (r<sub>d</sub> = 1 &minus; 0.00765 z to 9.15 m, 1.174 &minus; 0.0267 z to 23 m, 0.744 &minus; 0.008 z to 30 m, 0.5 beyond), <code>cyclic_stress_ratio</code> (CSR = 0.65 a<sub>max</sub>/g &times; &sigma;<sub>v</sub>/&sigma;'<sub>v</sub> &times; r<sub>d</sub>), <code>cyclic_resistance_ratio_75</code> (CRR<sub>7.5</sub> = 1/(34 &minus; N) + N/135 + 50/(10 N + 45)<sup>2</sup> &minus; 1/200 for N = (N<sub>1</sub>)<sub>60cs</sub> below 30, else the cap 2.0) and <code>magnitude_scaling_factor</code> (MSF = 174 / M<sub>w</sub><sup>2.56</sup>); <code>assess_liquefaction</code> gives FS = CRR<sub>7.5</sub> / CSR &times; MSF &times; K<sub>&sigma;</sub> per layer and fails a layer with FS below the required factor [S]. By hand at a<sub>max</sub> 0.25 g, M<sub>w</sub> 7.0 and a required factor of 1.2: MSF = 174 / 7<sup>2.56</sup> = {lqd['msf']:.6f}. At 6 m r<sub>d</sub> = 0.9541, CSR = 0.1625 &times; 110/70 &times; 0.9541 = 0.243636 and CRR<sub>7.5</sub> = 1/19 + 1/9 + 50/38025 &minus; 0.005 = 0.160058, so FS = 0.784572 and the layer fails. At 12 m r<sub>d</sub> = 0.8536, CSR = 0.234740, CRR<sub>7.5</sub> = 0.291871 and FS = 1.484916. At 25 m (N 32) the cap applies and FS = 14.684467. The r<sub>d</sub> branches do not meet exactly: at 9.15 m the two forms give 0.9300025 and 0.929695, at 23 m 0.5599 and 0.5600, at 30 m 0.504 and 0.5; the module takes the lower-depth form at each edge ({', '.join(f"{lqd['rd_edges'][z]:.7f}" for z in ('9.15', '23.0', '30.0'))}) [S, H].</p>
+<p><code>liquefaction</code> holds the Seed-Idriss simplified procedure with Youd et al. (2001) named as its basis in the module docstring; that paper was not re-opened for this report. Its four public functions are <code>stress_reduction_factor</code> (r<sub>d</sub> = 1 &minus; 0.00765 z to 9.15 m, 1.174 &minus; 0.0267 z to 23 m, 0.744 &minus; 0.008 z to 30 m, 0.5 beyond), <code>cyclic_stress_ratio</code> (CSR = 0.65 a<sub>max</sub>/g &times; &sigma;<sub>v</sub>/&sigma;'<sub>v</sub> &times; r<sub>d</sub>), <code>cyclic_resistance_ratio_75</code> (CRR<sub>7.5</sub> = 1/(34 &minus; N) + N/135 + 50/(10 N + 45)<sup>2</sup> &minus; 1/200 for N = (N<sub>1</sub>)<sub>60cs</sub> below 30, else the cap 2.0) and <code>magnitude_scaling_factor</code> (MSF = 174 / M<sub>w</sub><sup>2.56</sup>); <code>assess_liquefaction</code> gives FS = CRR<sub>7.5</sub> / CSR &times; MSF &times; K<sub>&sigma;</sub> per layer and fails a susceptible layer with FS below the required factor [S]. By hand at a<sub>max</sub> 0.25 g, M<sub>w</sub> 7.0 and a required factor of 1.2: MSF = 174 / 7<sup>2.56</sup> = {lqd['msf']:.6f}. At 6 m r<sub>d</sub> = 0.9541, CSR = 0.1625 &times; 110/70 &times; 0.9541 = 0.243636 and CRR<sub>7.5</sub> = 1/19 + 1/9 + 50/38025 &minus; 0.005 = 0.160058, so FS = 0.784572 and the layer fails. At 12 m r<sub>d</sub> = 0.8536, CSR = 0.234740, CRR<sub>7.5</sub> = 0.291871 and FS = 1.484916. At 25 m (N 32) the capped FS of 14.684467 is informational. Clean sand with N &ge; 30 is excluded from triggering. The r<sub>d</sub> branches do not meet exactly: at 9.15 m the two forms give 0.9300025 and 0.929695, at 23 m 0.5599 and 0.5600, at 30 m 0.504 and 0.5; the module takes the lower-depth form at each edge ({', '.join(f"{lqd['rd_edges'][z]:.7f}" for z in ('9.15', '23.0', '30.0'))}) [S, H].</p>
 <table><thead><tr><th>z [m]</th><th>r<sub>d</sub> [-]</th><th>CSR [-]</th><th>CRR<sub>7.5</sub> [-]</th><th>FS [-]</th><th>Fails the required factor 1.2</th></tr></thead><tbody>{lq_rows}</tbody></table>
 <p class="caption">Table 4ad. Liquefaction triggering on the synthetic three-layer profile; screening status {esc(lqd['screening_status'])}, governing layer at {lqd['governing_depth_m']:.1f} m.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{lq_refusal_rows}</tbody></table>
@@ -2452,8 +2459,9 @@ example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
 errors now name the layer); no computed value changes. Revision AA fixes F5
 (per-layer alpha, unit friction and shaft friction in the result).
 Revision AB works the `spudcan` clay and sand reference pressures by hand and
-fixes F52 (huge integers raised OverflowError). The other geotechnical modules
-are not worked yet.
+fixes F52 (huge integers raised OverflowError). Revision AC checks both sides
+of the scour boundaries and distinguishes classified dense sand from layers
+subject to the triggering check.
 
 Rebuild from the repository root:
 
