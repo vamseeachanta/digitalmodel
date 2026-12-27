@@ -8,11 +8,14 @@ import pandas as pd
 
 def APISTD2RDBurst(data):
     # No corrosion allowance considered for test pressure
-    Pb = 0.45 * (data["S"] + data["U"]) * math.log(data["OD"] / data["ID"])
+    k = data.get("k", 0.45)
+    if isinstance(k, bool) or not 0 < k <= 1:
+        raise ValueError("k must be in (0, 1]")
+    Pb = k * (data["S"] + data["U"]) * math.log(data["OD"] / data["ID"])
     Pt = data["designFactors"]["internalPressure"]["hydroStaticTest"] * Pb
     # Corrosion allowance considered for design and accidental pressure design
     Pb = (
-        0.45
+        k
         * (data["S"] + data["U"])
         * math.log(data["OD"] / (data["ID"] + 2 * data["CorrosionAllowance"]))
     )

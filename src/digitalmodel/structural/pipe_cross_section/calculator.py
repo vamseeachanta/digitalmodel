@@ -52,9 +52,9 @@ class PipeCrossSection:
     - Insulation layers
 
     The legacy kg/m weight properties report mass per length or mass
-    equivalent; kN/m properties report force per length. Dry mass includes
-    layer material only, excluding internal contents. Displacement uses the
-    full exterior circle for a fully immersed pipe with a sealed empty bore.
+    equivalent; kN/m properties report force per length. Mass in air includes
+    the layers and the bore filled at internal_fluid_density. Displacement
+    uses the full exterior circle for a fully immersed pipe.
     These geometry and weight calculations do not establish code capacity.
     See docs/examples/circular-section-weight-buoyancy.md for a synthetic
     worked example with an independent hand calculation and unit definitions.
@@ -284,7 +284,8 @@ class PipeCrossSection:
     @property
     def total_weight_in_air_kg_m(self) -> float:
         """Total weight in air per meter (kg/m)."""
-        return sum(layer.weight_per_meter_kg for layer in self.layers)
+        contents = math.pi * (self.inner_diameter_mm / 2000)**2 * self.internal_fluid_density
+        return sum(layer.weight_per_meter_kg for layer in self.layers) + contents
 
     @property
     def total_weight_in_air_kN_m(self) -> float:
@@ -366,6 +367,7 @@ class PipeCrossSection:
                 "concrete_density": self.concrete_density,
                 "seawater_density": self.seawater_density,
                 "internal_contents": self.internal_contents,
+                "internal_fluid_density": self.internal_fluid_density,
             },
         }
 

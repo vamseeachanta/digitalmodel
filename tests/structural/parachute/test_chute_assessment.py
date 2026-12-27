@@ -245,8 +245,9 @@ class TestTransientDeploymentModel:
         )
 
         assert result.time_s[-1] == 1.0
-        assert result.vehicle_speed_mph[-1] == pytest.approx(156.60, abs=0.5)
-        assert result.total_drag_lbs[-1] == pytest.approx(14480.86, abs=20.0)
+        # Effective chute time = 1 - 0.35 * (1 - exp(-1/0.35)) seconds.
+        assert result.vehicle_speed_mph[-1] == pytest.approx(151.7558, abs=0.0001)
+        assert result.total_drag_lbs[-1] == pytest.approx(13598.51, abs=0.01)
 
     def test_lift_sensitive_case_updates_cfd_recommendation(self):
         low_lift = simulate_deployment_transient(

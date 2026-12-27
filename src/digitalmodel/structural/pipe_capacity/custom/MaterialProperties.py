@@ -2,7 +2,8 @@
 
 import logging
 
-from assetutilities.common.update_deep import update_deep_dictionary
+from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
+from digitalmodel.structural.pipe_capacity.api_std_2rd import is_finite_real
 
 
 ROUTED_FAMILIES = (
@@ -43,7 +44,22 @@ class MaterialProperties:
         for condition in self.cfg["Design"]:
             for codes in condition["Code"]:
                 code = codes[pipe_flag]
-                result = self.temperatureDerating({"Code": code})
+                if not isinstance(code, str):
+                    raise ValueError(f"Code {code!r} must be a string")
+                inputs = {"Code": code}
+                factors = condition.get("Material", {}).get("temperature_derating", {}).get(pipe_flag, {})
+                if code in factors:
+                    inputs["temperature_derating"] = factors[code]
+                if "B31.8" in code and condition.get("Temperature") is not None:
+                    temperatures = condition["Temperature"]
+                    if isinstance(temperatures, dict):
+                        values = [row[pipe_flag] for row in temperatures.values()
+                                  if isinstance(row, dict) and pipe_flag in row]
+                        if not values or not all(is_finite_real(t) for t in values):
+                            raise ValueError("Temperature requires finite pipe temperatures in degF")
+                        temperatures = max(values)
+                    inputs["temperature"] = temperatures
+                result = self.temperatureDerating(inputs)
                 pending.append((condition, code, result["temperature_derating"]))
 
         for condition, code, factor in pending:
@@ -68,7 +84,20 @@ class MaterialProperties:
             )
         if not any(family in code for family in ROUTED_FAMILIES):
             raise ValueError(f"no temperature de-rating route for Code {code!r}")
-        data["temperature_derating"] = 1
+        factor = data.get("temperature_derating", 1)
+        if not is_finite_real(factor) or not 0 < factor <= 1:
+            raise ValueError("temperature_derating must be in (0, 1]")
+        if "B31.8" in code and "temperature" in data:
+            # US gas pipe, 49 CFR 192.115 (2025), linear interpolation in degF.
+            temp = data["temperature"]
+            if not is_finite_real(temp) or not -459.67 <= temp <= 450:
+                raise ValueError("temperature outside the implemented range in degF")
+            points = [(250, 1), (300, .967), (350, .933), (400, .900), (450, .867)]
+            for (t0, f0), (t1, f1) in zip(points, points[1:]):
+                if temp <= t1:
+                    factor = min(factor, f0 + (f1 - f0) * max(temp - t0, 0) / (t1 - t0))
+                    break
+        data["temperature_derating"] = factor
         return data
 
     def get_material_properties(self, pipe_flag):
@@ -103,6 +132,10 @@ class MaterialProperties:
             ) * 12
             mass["wet"] = mass["dry"] - mass["buoyancy"]
 
-            update_deep_dictionary(
-                self.cfg["Design"][load_condition_index], {"mass": mass}
-            )
+            case = self.cfg["Design"][load_condition_index]
+            by_pipe = case.setdefault("mass_by_pipe", {})
+            by_pipe[pipe_flag] = mass
+            case["mass"] = {
+                key: sum(values[key] for flag, values in by_pipe.items() if self.cfg.get(flag) is not None)
+                for key in mass
+            }

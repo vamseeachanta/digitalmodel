@@ -63,12 +63,12 @@
 
 | Configuration | Speed Range | Recommended Model |
 |---|---|---|
-| Single chute | Up to ~200 MPH | 430 Std. 32 |
+| Single chute | Below 200 MPH | 430 Std. 32 |
 | Dual chute | 200–260 MPH | 430-24 Pro Stock |
 | Dual chute | 240–320 MPH | 430-26 / 450 |
 | Dual chute | 280–320 MPH | 450 / 470 |
 
-**Critical note**: NHRA requires dual chutes above 200 MPH. If the GT1R kit
+**Critical note**: The 2026 NHRA Heritage Series rulebook (p. 78) sets the dual threshold at 200 MPH inclusive. If the GT1R kit
 is designed for single chute only, the 250 MPH load case represents an
 extreme/conservative scenario.
 

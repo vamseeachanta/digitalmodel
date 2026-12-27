@@ -95,6 +95,10 @@ def rp1111_required_wall(
     od: float, strength: float, transition: float, net_pressure: float
 ) -> float:
     """Smallest wall whose API RP 1111 burst pressure meets ``net_pressure``."""
+    if isinstance(strength, bool) or not math.isfinite(strength) or strength <= 0:
+        raise ValueError("strength must be finite and positive")
+    if net_pressure <= 0:
+        return 0.0
     thick_wall = 0.5 * (od - od / math.exp(net_pressure / 0.45 / strength))
     ratio = net_pressure / 0.90 / strength
     thin_wall = ratio * od / (1 + ratio)
@@ -125,6 +129,10 @@ def barlow_required_wall(
     od: float, stress_hoop: float, transition: float, net_pressure: float
 ) -> float:
     """Smallest wall whose modified Barlow burst pressure meets the design pressure."""
+    if isinstance(stress_hoop, bool) or not math.isfinite(stress_hoop) or stress_hoop <= 0:
+        raise ValueError("stress_hoop must be finite and positive")
+    if net_pressure <= 0:
+        return 0.0
     thin_wall = net_pressure * od / (2 * stress_hoop)
     thick_wall = net_pressure * od / (2 * stress_hoop + net_pressure)
     return required_wall_in_its_regime(

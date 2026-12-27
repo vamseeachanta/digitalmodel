@@ -3,6 +3,8 @@ ABOUTME: Tests for Stroud parachute sizing chart logic
 ABOUTME: WRK-1362 — single vs dual threshold, model lookup
 """
 
+import pytest
+
 from digitalmodel.structural.parachute.stroud_sizing import (
     StroudRecommendation,
     recommend_stroud_chute,
@@ -12,13 +14,16 @@ from digitalmodel.structural.parachute.stroud_sizing import (
 class TestStroudRecommendation:
     """Stroud sizing chart logic: single vs dual threshold."""
 
-    def test_3600lb_200mph_single(self):
-        """3600 lb at 200 MPH: single chute adequate (430 Std. 32)."""
-        rec = recommend_stroud_chute(
-            vehicle_weight_lbs=3600.0, speed_mph=200.0
-        )
+    def test_single_speed_limit(self):
+        # Stroud Safety, Drag Parachutes. The 420 stops at about 180 mph.
+        rec = recommend_stroud_chute(2900, 195)
         assert rec.config == "single"
-        assert "430" in rec.model
+        assert rec.model == "430-32"
+
+    @pytest.mark.parametrize("weight", [2000, 4100])
+    def test_no_single_extrapolation(self, weight):
+        with pytest.raises(ValueError, match="selection"):
+            recommend_stroud_chute(weight, 195)
 
     def test_3600lb_250mph_dual(self):
         """3600 lb at 250 MPH: dual chutes required per NHRA/Stroud."""
@@ -27,12 +32,12 @@ class TestStroudRecommendation:
         )
         assert rec.config == "dual"
 
-    def test_light_car_200mph_single(self):
-        """2000 lb at 200 MPH: single chute (model 400-410 range)."""
+    def test_light_car_200mph_dual(self):
+        """2026 NHRA Heritage Series, p. 78."""
         rec = recommend_stroud_chute(
             vehicle_weight_lbs=2000.0, speed_mph=200.0
         )
-        assert rec.config == "single"
+        assert rec.config == "dual"
 
     def test_heavy_car_300mph_dual(self):
         """4000 lb at 300 MPH: dual chutes required."""
@@ -48,9 +53,9 @@ class TestStroudRecommendation:
         assert rec.speed_mph == 200.0
 
     def test_threshold_at_200mph(self):
-        """At exactly 200 MPH, single chute is still adequate."""
+        """2026 NHRA Heritage Series, p. 78."""
         rec = recommend_stroud_chute(3600.0, 200.0)
-        assert rec.config == "single"
+        assert rec.config == "dual"
 
     def test_threshold_above_200mph(self):
         """At 201 MPH, dual chutes required."""

@@ -15,11 +15,14 @@ from digitalmodel.units import Q_
 
 def APISTD2RDBurst(data):
     # No corrosion allowance considered for test pressure
-    Pb = 0.45 * (data["S"] + data["U"]) * math.log(data["OD"] / data["ID"])
+    k = data.get("k", 0.45)
+    if isinstance(k, bool) or not 0 < k <= 1:
+        raise ValueError("k must be in (0, 1]")
+    Pb = k * (data["S"] + data["U"]) * math.log(data["OD"] / data["ID"])
     Pt = data["designFactors"]["internalPressure"]["hydroStaticTest"] * Pb
     # Corrosion allowance considered for design and accidental pressure design
     Pb = (
-        0.45
+        k
         * (data["S"] + data["U"])
         * math.log(data["OD"] / (data["ID"] + 2 * data["CorrosionAllowance"]))
     )
@@ -135,11 +138,11 @@ def APISTD2RDMethod1(data):
     Mp = (4 / math.pi) * My
 
     # Method 1 Calculation
-    # Action: Check if internal overpresssure
-    FDPressureCorrected = math.sqrt(
-        (data["designFactors"]["internalPressure"][data["LimitState"]] ** 2)
-        - ((data["internalPressure"] - data["externalPressure"]) / data["Pb"]) ** 2
-    )
+    delta = data["internalPressure"] - data["externalPressure"]
+    regime, resistance = ("internalPressure", "Pb") if delta >= 0 else ("externalPressure", "Pc")
+    factor = data["designFactors"][regime][data["LimitState"]]
+    pressure_ratio = delta / data[resistance]
+    FDPressureCorrected = math.sqrt(factor**2 - pressure_ratio**2)
     Tlimiting = FDPressureCorrected * Ty
     # Method1 calculation
     Mlimiting1 = FDPressureCorrected * My
@@ -148,12 +151,7 @@ def APISTD2RDMethod1(data):
     Mlimiting2 = (FDPressureCorrected * Mp) * math.cos(0)
 
     # Method 4 Calculation
-    TensionLimitCheck = (
-        math.sqrt(
-            ((data["internalPressure"] - data["externalPressure"]) / data["Pb"]) ** 2
-        )
-        + (Tlimiting / Ty) ** 2
-    ) / (data["designFactors"]["internalPressure"][data["LimitState"]])
+    TensionLimitCheck = math.hypot(pressure_ratio, Tlimiting / Ty) / factor
     if TensionLimitCheck <= 1:
         print("TensionLimitCheckPass = True")
     else:

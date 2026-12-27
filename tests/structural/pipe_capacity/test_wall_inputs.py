@@ -1,0 +1,198 @@
+"""Synthetic pressure checks in inches and psi, steel density in lb/in³."""
+
+from copy import deepcopy
+import math
+
+import pytest
+
+from digitalmodel.structural.pipe_capacity import burst_regime, PipeSizing
+from digitalmodel.structural.pipe_capacity.common import PipeCapacity as common
+from digitalmodel.structural.pipe_capacity.common.PipeSizing import PipeSizing as CommonSizing
+from digitalmodel.structural.pipe_capacity.common.pipe_components import PipeComponents
+from digitalmodel.structural.pipe_capacity.custom import PipeCapacity as custom
+from digitalmodel.structural.pipe_capacity.custom.MaterialProperties import MaterialProperties
+from digitalmodel.structural.pipe_capacity.custom.PipeSizing import PipeSizing as CustomSizing
+
+PIPE = "Outer_Pipe"
+GAS = "ASME B31.8"
+LOAD = "internal_pressure"
+NOMINAL = "Zero Corrosion Allowance"
+SIZING = [PipeSizing.PipeSizing, CommonSizing, CustomSizing]
+
+
+def config(code=GAS, pressure=3000):
+    steel = dict(SMYS=65000, SMUS=77000, Material="Steel", Material_Grade="X65",
+                 WeldFactor={"Seamless": 1})
+    return {
+        "basename": "Result",
+        PIPE: {"Geometry": dict(Nominal_OD=12, Nominal_ID=11.25, Design_WT=.375,
+                                Corrosion_Allowance=.125), "Material": steel,
+               "Manufacturing": {"Coupling Mass Ratio": 0}},
+        "Inner_Pipe": None,
+        "Material": {"Steel": dict(E=30e6, Poissionsratio=.3, Rho=.284,
+                                   Grades={"X65": dict(SMYS=65000, SMUS=77000)})},
+        "DesignFactors": {code: {LOAD: .72, "D_over_T_Trasition_Ratio": 30}},
+        "Design": [{"Load Condition": {PIPE: LOAD}, "Code": [{PIPE: code}],
+                    "InternalPressure": {PIPE: pressure}, "ExternalPressure": {PIPE: 0},
+                    "BendingMoment": 0, "EffectiveTension": 0, "AxialForce": None,
+                    "allowable_stress_to_yield_ratio": .8,
+                    "InternalFluid": {PIPE: 0}, "ExternalFluid": {PIPE: 0},
+                    "Material": {"temperature_derating": {PIPE: {code: 1}}}}],
+    }
+
+
+@pytest.mark.parametrize("cls", SIZING)
+def test_sweep(cls):
+    cfg = config()
+    g = cfg[PIPE]["Geometry"]
+    g.update(Nominal_OD=10, Nominal_ID=None, Design_WT=1)
+    cls(cfg).evaluate_pipe_system_properties()
+    g["Design_WT"] = .5
+    result = cls(cfg).get_pipe_system_properties()
+    assert result["section_properties"]["pipe"]["A"] == pytest.approx(19 * math.pi / 4)
+    g["Nominal_ID"] = 7
+    with pytest.raises(ValueError):
+        cls(cfg).evaluate_pipe_system_properties()
+
+
+@pytest.mark.parametrize("cls", SIZING)
+@pytest.mark.parametrize("od, wall, inner, inner_wall, field, expected", [
+    (12, .375, 6, .25, "MassPerUnitLength", 5.17204),
+    (12, .5, 8, .5, "EA", 895353906),
+])
+def test_concentric(cls, od, wall, inner, inner_wall, field, expected):
+    cfg = config()
+    cfg["Inner_Pipe"] = deepcopy(cfg[PIPE])
+    cfg[PIPE]["Geometry"].update(Nominal_OD=od, Nominal_ID=None, Design_WT=wall)
+    cfg["Inner_Pipe"]["Geometry"].update(Nominal_OD=inner, Nominal_ID=None, Design_WT=inner_wall)
+    result = cls(cfg).get_pipe_system_properties()
+    assert result["section_properties"]["pipe"][field] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("cls", SIZING)
+def test_layers(cls):
+    cfg = {"geometry": dict(NominalOD=12, NominalID=11, ExternalCoating={"Thickness": .5}),
+           "LazyWaveCatenaryDefinition": {"UniformBuoyancy": {"Thickness": 2}}}
+    sizing = cls(cfg)
+    sizing.insulationSectionProperties(cfg)
+    sizing.buoyancySectionProperties(cfg)
+    assert cfg["InsulationSection"]["A"] == pytest.approx(math.pi * 25 / 4)
+    assert cfg["BuoyancySection"]["A"] == pytest.approx(math.pi * 120 / 4)
+
+
+@pytest.mark.parametrize("method", [burst_regime.barlow_required_wall, burst_regime.rp1111_required_wall])
+def test_negative_strength(method):
+    with pytest.raises(ValueError):
+        method(10, -40000, 20, 3200)
+    assert burst_regime.barlow_required_wall(10, 40000, 20, 3200) == pytest.approx(.4)
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("code, expected", [
+    ("API TR 5C3-2018", 46950000 / (48 * 47**2)),
+    ("30 CFR Part 250", 1950),
+    ("API RP 16Q-2017", 52000 / 20.342384),
+])
+def test_assessed_wall(module, code, expected):
+    cfg = config(code)
+    cfg["DesignFactors"][code][LOAD] = {"Fd": .72}
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    route = module.PipeCapacity(cfg)
+    if "5C3" in code:
+        cfg["Design"][0]["ExternalPressure"][PIPE] = 1000
+        check = route.external_pressure_specification_code_based_evaluation
+    else:
+        check = route.internal_pressure_specification_code_based_evaluation
+    assert check(0, PIPE, code, .25)[1] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("module", [common, custom])
+@pytest.mark.parametrize("start", [500, 8500])
+def test_burst_bracket(module, start):
+    cfg = config(pressure=start)
+    CommonSizing(cfg).evaluate_pipe_system_properties()
+    vm = module.VonMises_Pipe(cfg, PIPE, 0)
+    # Unit-pressure principal stresses = -15/31, 15 and 225/31 psi.
+    assert vm.get_burst_pressure() == pytest.approx(52000 / 13.409426)
+    assert vm.P_i == start and vm.t == .375
+
+
+def test_selected_k():
+    code = "API STD 2RD-2013"
+    cfg = config(code, 2300)
+    cfg["DesignFactors"][code][LOAD] = {"Fd": .6, "k": {"API 5L": .45, "API 5CT": .4},
+                                        "k_basis": "API 5CT"}
+    wall, pressure = common.PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+        0, PIPE, code, .375)
+    assert pressure == pytest.approx(.6 * .4 * 142000 * math.log(12 / 11.25))
+    assert wall == pytest.approx(.39157, abs=.00001)
+
+
+@pytest.mark.parametrize("module", [common, custom])
+def test_envelope(module):
+    cfg = config()
+    cfg["Design"].append(deepcopy(cfg["Design"][0]))
+    cfg["Design"][1]["InternalPressure"][PIPE] = 1000
+    for _ in range(2):
+        module.PipeCapacity(cfg).evaluate_pipe_wall()
+        result = cfg["Result"][PIPE][LOAD][GAS]
+        assert result["minimum_thickness"][NOMINAL] == pytest.approx(3000 * 12 / 93600)
+        cfg["Design"].reverse()
+
+
+@pytest.mark.parametrize("module", [common, custom])
+def test_negative_allowance(module):
+    cfg = config()
+    cfg[PIPE]["Geometry"]["Corrosion_Allowance"] = -.125
+    with pytest.raises(ValueError, match="Corrosion_Allowance"):
+        module.PipeCapacity(cfg).internal_pressure(PIPE, GAS, 0)
+
+
+def test_explicit_derating():
+    from digitalmodel.structural.pipe_capacity.common.MaterialProperties import MaterialProperties as Common
+
+    for cls in (MaterialProperties, Common):
+        cfg = config()
+        cfg["Design"][0]["Material"]["temperature_derating"][PIPE][GAS] = .8
+        cls(cfg).set_up_temperature_derating(PIPE)
+        common.PipeCapacity(cfg).evaluate_pipe_wall()
+        assert cfg["Result"][PIPE][LOAD][GAS]["Design_WT_Max_Pressure"][NOMINAL] == 2340
+        cfg["Design"][0]["Material"]["temperature_derating"][PIPE][GAS] = 1.1
+        with pytest.raises(ValueError, match="temperature_derating"):
+            cls(cfg).set_up_temperature_derating(PIPE)
+
+
+def test_temperature():
+    # 49 CFR 192.115 (2025), 400 degF.
+    cfg = config()
+    case = cfg["Design"][0]
+    case.pop("Material")
+    case["Temperature"] = {"Operating": {PIPE: 100}, "Maximum": {PIPE: 400}}
+    material = MaterialProperties(cfg)
+    material.set_up_temperature_derating(PIPE)
+    assert case["Material"]["temperature_derating"][PIPE][GAS] == .9
+    with pytest.raises(ValueError):
+        material.temperatureDerating({"Code": GAS, "temperature": 500})
+
+
+def test_system_mass():
+    cfg = config()
+    case = cfg["Design"][0]
+    cfg["Inner_Pipe"] = deepcopy(cfg[PIPE])
+    case["Code"][0]["Inner_Pipe"] = GAS
+    for key in ("InternalFluid", "ExternalFluid"):
+        case[key]["Inner_Pipe"] = 0
+    for flag, area in [(PIPE, 20), ("Inner_Pipe", 5)]:
+        cfg[flag]["section_properties"] = {"pipe": dict(A=area, Ai=0, Ao=area)}
+    MaterialProperties(cfg).evaluate_material_properties()
+    assert case["mass"]["dry"] == pytest.approx(85.2)
+    assert case["mass_by_pipe"][PIPE]["dry"] == pytest.approx(68.16)
+
+
+def test_default_riser_factor():
+    code = "API RP 1111-2009 Risers"
+    cfg = config(code, 2000)
+    del cfg["DesignFactors"]
+    PipeComponents().evaluate_pipe_capacity(cfg)
+    pressure = cfg["Result"][PIPE][LOAD][code]["Design_WT_Max_Pressure"][NOMINAL]
+    assert pressure == pytest.approx(.9 * .67 * 142000 * .375 / 11.625)

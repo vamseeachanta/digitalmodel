@@ -17,7 +17,7 @@ class PipeCapacity:
         pass
 
     def router(self, cfg: dict) -> dict:
-        # Listed before the evaluation, which replaces the de-rating factors.
+        # Record supplied inputs before the evaluation populates defaults.
         not_used = _inputs_not_used(cfg)
 
         pipe_comps.evaluate_pipe_capacity(cfg)
@@ -42,17 +42,10 @@ _NOT_READ = {
     },
 }
 _DESIGN_NOT_READ = {
-    "Temperature": (
-        "not read: the temperature de-rating factor is 1 for every routed code "
-        "(MaterialProperties.temperatureDerating, #4349)"
-    ),
     "Torsion": "not read: no routed capacity check includes a torsion term",
     "Water_Depth": "not read: the external pressure is taken from ExternalPressure",
 }
-_DERATING_REASON = (
-    "replaced before evaluation by the de-rating factor 1 that every routed code "
-    "sets (MaterialProperties.set_up_temperature_derating, #4349)"
-)
+_DERATING_REASON = "the selected capacity checks do not use the temperature factor"
 _VON_MISES_REASON = (
     "read only by the API RP 16Q-2017 von Mises burst check, which no "
     "internal_pressure load condition of this pipe selects"
@@ -93,10 +86,17 @@ def _inputs_not_used(cfg: dict[str, Any]) -> list[dict[str, str]]:
     for index, condition in enumerate(cfg.get("Design") or []):
         where = f"Design[{index}]"
         not_used += inputs_not_used(where, condition, _DESIGN_NOT_READ)
-        not_used += inputs_not_used(
-            f"{where}.Material", condition.get("Material"),
-            {"temperature_derating": _DERATING_REASON},
-        )
+        burst_codes = [
+            str(codes.get(flag)) for flag in pipes for codes in condition.get("Code") or []
+            if (condition.get("Load Condition") or {}).get(flag) == "internal_pressure"
+        ]
+        if not any("B31.8" in code for code in burst_codes):
+            not_used += inputs_not_used(where, condition, {"Temperature": _DERATING_REASON})
+        if not any("ASME B31" in code or "30 CFR Part 250" in code for code in burst_codes):
+            not_used += inputs_not_used(
+                f"{where}.Material", condition.get("Material"),
+                {"temperature_derating": _DERATING_REASON},
+            )
         von_mises = any(
             (condition.get("Load Condition") or {}).get(flag) == "internal_pressure"
             and "API RP 16Q-2017" in str(codes.get(flag))

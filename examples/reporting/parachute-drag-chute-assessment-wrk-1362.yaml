@@ -32,7 +32,7 @@ scope:
 
 design_basis:
   codes:
-    - "NHRA Rule Book — dual chutes mandatory above 200 MPH (quarter-mile)"
+    - "2026 NHRA Heritage Series rulebook, p. 78 — dual chutes at or above 200 MPH (quarter-mile)"
     - "Stroud Safety Parachute Sizing Chart (2024 catalog)"
   design_life: "N/A — single-event deployment loading"
   safety_class: "High — driver safety system"
@@ -289,7 +289,7 @@ outputs:
     notes: "N_eff > 0 at both speeds (no tire liftoff)"
   - name: "Stroud Recommendation (200 MPH)"
     symbol: "-"
-    value: "Single — 430 Std. 32"
+    value: "Dual — 430-28 / 430-30 Pro-Mod"
     unit: "-"
     source: "Stroud sizing chart"
   - name: "Stroud Recommendation (250 MPH)"
@@ -446,5 +446,5 @@ data_tables:
       - name: "NHRA Requirement"
         unit: "-"
     rows:
-      - [200, "Single", "430 Std. 32", "Single permitted ≤ 200 MPH"]
-      - [250, "Dual", "430-28 / 430-30 Pro-Mod", "Dual mandatory > 200 MPH"]
+      - [200, "Dual", "430-28 / 430-30 Pro-Mod", "Dual threshold reached"]
+      - [250, "Dual", "430-28 / 430-30 Pro-Mod", "Dual mandatory ≥ 200 MPH"]

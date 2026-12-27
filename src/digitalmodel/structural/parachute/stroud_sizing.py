@@ -17,15 +17,15 @@ class StroudRecommendation:
     model: str  # e.g. "430 Std. 32", "430-28", "450"
 
 
-# NHRA rule: dual chutes mandatory over 200 MPH (quarter mile)
+# 2026 NHRA Heritage Series rulebook, p. 78 (quarter mile).
 DUAL_CHUTE_SPEED_THRESHOLD_MPH = 200.0
 
-# Stroud single chute models by vehicle weight range (lbs)
+# Single canopy screen, lb and mph. The 420 speed ceiling is about
+# 180 mph. Only the 430-32 selection is substantiated for the heavier
+# vehicle here. Do not extrapolate the smaller models from weight alone.
+# https://stroudsafety.com/parachutes/drag-parachutes/
 SINGLE_CHUTE_TABLE = [
-    (2200, "400"),
-    (2800, "410"),
-    (3200, "420"),
-    (4000, "430 Std. 32"),
+    (2900, 4000, 200, "430-32"),
 ]
 
 # Stroud dual chute models by weight + speed range
@@ -46,7 +46,7 @@ def recommend_stroud_chute(
         vehicle_weight_lbs=(vehicle_weight_lbs, 'positive'),
         speed_mph=(speed_mph, 'nonnegative'),
     )
-    if speed_mph > DUAL_CHUTE_SPEED_THRESHOLD_MPH:
+    if speed_mph >= DUAL_CHUTE_SPEED_THRESHOLD_MPH:
         model = _lookup_dual_model(vehicle_weight_lbs, speed_mph)
         return StroudRecommendation(
             vehicle_weight_lbs=vehicle_weight_lbs,
@@ -55,7 +55,7 @@ def recommend_stroud_chute(
             model=model,
         )
 
-    model = _lookup_single_model(vehicle_weight_lbs)
+    model = _lookup_single_model(vehicle_weight_lbs, speed_mph)
     return StroudRecommendation(
         vehicle_weight_lbs=vehicle_weight_lbs,
         speed_mph=speed_mph,
@@ -64,15 +64,15 @@ def recommend_stroud_chute(
     )
 
 
-def _lookup_single_model(weight_lbs: float) -> str:
-    for max_weight, model in SINGLE_CHUTE_TABLE:
-        if weight_lbs <= max_weight:
+def _lookup_single_model(weight_lbs: float, speed_mph: float) -> str:
+    for min_weight, max_weight, max_speed, model in SINGLE_CHUTE_TABLE:
+        if min_weight <= weight_lbs <= max_weight and speed_mph <= max_speed:
             return model
-    return SINGLE_CHUTE_TABLE[-1][1]
+    raise ValueError("single chute selection not established for this weight and speed")
 
 
 def _lookup_dual_model(weight_lbs: float, speed_mph: float) -> str:
     for max_weight, max_speed, model in DUAL_CHUTE_TABLE:
         if weight_lbs <= max_weight and speed_mph <= max_speed:
             return model
-    return DUAL_CHUTE_TABLE[-1][2]
+    raise ValueError("weight or speed exceeds dual chute chart")

@@ -100,6 +100,10 @@ def _validate_combined_loading(
     Resistances and the factors gamma_SC and gamma_m must be finite and > 0; the
     WSD usage factor eta must be in (0, 1].
     """
+    for name, value in dict(loads, **resistances, gamma_sc=gamma_sc, gamma_m=gamma_m,
+                            usage_factor=usage_factor).items():
+        if isinstance(value, bool):
+            raise ValueError(f"{name} must be numeric")
     for name, value in loads.items():
         if not math.isfinite(value):
             raise ValueError(f"{name} must be finite, got {value}")
@@ -143,6 +147,14 @@ def tensile_strength(smts: float, f_u_temp_derating: float, alpha_u: float) -> f
     return (smts - f_u_temp_derating) * alpha_u
 
 
+def _check_tube(diameter, t2, f_y, strength_name, strength):
+    for name, value in (("diameter", diameter), ("t2", t2), ("f_y", f_y), (strength_name, strength)):
+        if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+    if 2 * t2 >= diameter:
+        raise ValueError("2 * t2 must be below diameter")
+
+
 def plastic_moment_resistance(
     diameter: float, t2: float, f_y: float, alpha_c: float
 ) -> float:
@@ -151,12 +163,7 @@ def plastic_moment_resistance(
     Returns a moment in [stress * length^3]. With diameter/thickness in inches
     and fy in ksi this gives inch-kips.
     """
-    require_inputs(  # #5364
-        diameter=(diameter, 'positive'),
-        t2=(t2, 'positive'),
-        f_y=(f_y, 'positive'),
-        alpha_c=(alpha_c, 'positive'),
-    )
+    _check_tube(diameter, t2, f_y, "alpha_c", alpha_c)
     return f_y * alpha_c * (diameter - t2) ** 2 * t2
 
 
@@ -164,12 +171,7 @@ def plastic_axial_resistance(
     diameter: float, t2: float, f_y: float, alpha_c: float
 ) -> float:
     """Plastic axial-force resistance Tk = fy * alpha_c * pi * (D - t2) * t2."""
-    require_inputs(  # #5364
-        diameter=(diameter, 'positive'),
-        t2=(t2, 'positive'),
-        f_y=(f_y, 'positive'),
-        alpha_c=(alpha_c, 'positive'),
-    )
+    _check_tube(diameter, t2, f_y, "alpha_c", alpha_c)
     return f_y * alpha_c * math.pi * (diameter - t2) * t2
 
 
@@ -178,6 +180,7 @@ def bursting_resistance(diameter: float, t2: float, f_y: float, f_u: float) -> f
 
     Pb = (2/sqrt(3)) * (2 t2 / (D - t2)) * min(fy, fu/1.15).
     """
+    _check_tube(diameter, t2, f_y, "f_u", f_u)
     return (2.0 / SQRT3) * (2.0 * t2 / (diameter - t2) * min(f_y, f_u / 1.15))
 
 
@@ -258,6 +261,13 @@ def combined_loading_internal_overpressure(
         gamma_sc, gamma_m, usage_factor,
     )
     pressure_ratio = (p_internal - p_external) / bursting_resistance_value
+    if pressure_ratio < 0:
+        raise ValueError("p_internal below p_external requires the external check")
+    if pressure_ratio > 1:
+        raise ValueError("internal differential exceeds bursting resistance")
+    if pressure_ratio == 1 and design_moment != 0:
+        # No remaining bending resistance at burst.
+        return CombinedLoadingResult(math.inf, 1.0 if usage_factor is None else usage_factor**2, False)
     util = gamma_sc * gamma_m * (
         (abs(design_moment) / moment_resistance) * math.sqrt(1.0 - pressure_ratio**2)
         + (design_tension / axial_resistance) ** 2
@@ -294,6 +304,8 @@ def combined_loading_external_overpressure(
         gamma_sc, gamma_m, usage_factor,
     )
     pressure_ratio = (p_external - p_min_internal) / collapse_resistance
+    if pressure_ratio < 0:
+        raise ValueError("p_external below p_min_internal requires the internal check")
     util = (gamma_sc * gamma_m) ** 2 * (
         ((abs(design_moment) / moment_resistance) + (design_tension / axial_resistance) ** 2) ** 2
         + pressure_ratio**2

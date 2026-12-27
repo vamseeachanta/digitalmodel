@@ -152,7 +152,7 @@ class PipeComponents:
         # Add default design factors for common codes
         if "API RP 1111-2009 Risers" not in cfg["DesignFactors"]:
             cfg["DesignFactors"]["API RP 1111-2009 Risers"] = {
-                "internal_pressure": 0.67,
+                "internal_pressure": {"Fd": 0.67},
                 "Longitudinal": 0.80,
                 "EquivalentStress": 0.90,
                 "D_over_T_Trasition_Ratio": 30

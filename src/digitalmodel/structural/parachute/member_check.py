@@ -71,7 +71,7 @@ def von_mises_tube(
     Worst case: axial and bending stresses add at extreme fiber.
     sigma_vm = sqrt((sigma_a + sigma_b)^2 + 3*tau^2)
     """
-    sigma_total = sigma_axial + sigma_bending
+    sigma_total = abs(sigma_axial) + abs(sigma_bending)
     return math.sqrt(sigma_total**2 + 3 * tau**2)
 
 
@@ -178,6 +178,8 @@ def pin_shear_check(
         n_shear_planes=(n_shear_planes, 'count'),
         fv_allowable=(fv_allowable, 'positive'),
     )
+    if isinstance(n_shear_planes, bool) or n_shear_planes not in (1, 2):
+        raise ValueError("n_shear_planes must be 1 or 2")
     pin_area = math.pi / 4 * pin_diameter**2
     total_area = pin_area * n_shear_planes
     demand = abs(shear_force) / total_area if total_area > 0 else float("inf")
@@ -211,6 +213,9 @@ def check_all_members(
 
     results = []
     for mf in member_forces:
+        for key in ("axial_i", "axial_j", "shear_i", "shear_j", "moment_i", "moment_j"):
+            if mf.get(key) is None or not math.isfinite(mf[key]):
+                raise ValueError(f"{key} must be finite")
         # Use worst-case end (max absolute values)
         axial = max(abs(mf["axial_i"]), abs(mf["axial_j"]))
         shear = max(abs(mf["shear_i"]), abs(mf["shear_j"]))

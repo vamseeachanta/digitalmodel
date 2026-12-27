@@ -1480,7 +1480,8 @@ class TestASMEB314InternalPressure:
         data = self._base_data(d_over_t_ge_30=False)
         result = OtherMethodsTobeIncorporated.ASMEB314InternalPressure(data)
         stress = data["S"] * data["F"] * data["WeldFactor"] * data["T"]
-        expected_t = data["Pi"] * data["D"] / (2 * stress + data["Pi"])
+        # The required wall has D/t > 30 even with a thick nominal wall.
+        expected_t = data["Pi"] * data["D"] / (2 * stress)
         assert result["MinimumWallThickness_Pressure"] == pytest.approx(expected_t)
 
 

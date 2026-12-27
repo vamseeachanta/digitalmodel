@@ -38,11 +38,18 @@ def _require_freecad():
         )
 
 
+MM_PER_INCH = 25.4
+
+
+def _point_mm(node):
+    return FreeCAD.Vector(*(v * MM_PER_INCH for v in (node.x, node.y, node.z)))
+
+
 def _make_tube(doc, name, start, end, od, wall):
     """Create a hollow tube (straight) between two 3D points."""
     _require_freecad()
-    p1 = FreeCAD.Vector(start.x, start.y, start.z)
-    p2 = FreeCAD.Vector(end.x, end.y, end.z)
+    p1 = _point_mm(start)
+    p2 = _point_mm(end)
     direction = p2 - p1
     length = direction.Length
 
@@ -68,15 +75,15 @@ def _make_bent_tube(doc, name, start, end, od, wall, bend_clr):
     Falls back to straight tube if arc computation fails.
     """
     _require_freecad()
-    p1 = FreeCAD.Vector(start.x, start.y, start.z)
-    p2 = FreeCAD.Vector(end.x, end.y, end.z)
+    p1 = _point_mm(start)
+    p2 = _point_mm(end)
     chord = p2 - p1
     chord_len = chord.Length
 
     if chord_len < 1e-6:
         raise ValueError(f"Zero-length member: {name}")
 
-    R = bend_clr
+    R = bend_clr * MM_PER_INCH
     if chord_len > 2 * R:
         # Chord too long for this radius — fall back to straight
         return _make_tube(doc, name, start, end, od, wall)
@@ -127,7 +134,7 @@ def _make_connection_marker(doc, name, node, conn_type, radius=0.5):
     """Place a small sphere at connection location."""
     _require_freecad()
     sphere = Part.makeSphere(
-        radius, FreeCAD.Vector(node.x, node.y, node.z)
+        radius * MM_PER_INCH, _point_mm(node)
     )
     obj = doc.addObject("Part::Feature", name)
     obj.Shape = sphere
@@ -145,8 +152,8 @@ def build_freecad_model(geo, doc_name="GT1R_ParachuteFrame"):
     for member in geo.members:
         start = geo.nodes[member.start_node]
         end = geo.nodes[member.end_node]
-        od = member.section.get("OD", 1.75)
-        wall = member.section.get("wall", 0.120)
+        od = member.section.get("OD", 1.75) * MM_PER_INCH
+        wall = member.section.get("wall", 0.120) * MM_PER_INCH
         name = f"Tube_{member.id}_{member.label}"
 
         if member.is_bend and member.bend_clr > 0:

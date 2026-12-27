@@ -143,6 +143,21 @@ def solve_frame(
     n_nodes = len(sorted_ids)
     n_dof = n_nodes * 3
 
+    # A rigid-jointed component needs at least one fully fixed node.
+    adjacent = {nid: set() for nid in nodes}
+    for member in members:
+        i, j = member["nodes"]
+        adjacent[i].add(j)
+        adjacent[j].add(i)
+    restrained = set(fixed_nodes)
+    pending = list(restrained)
+    while pending:
+        for nid in adjacent[pending.pop()] - restrained:
+            restrained.add(nid)
+            pending.append(nid)
+    if nodes.keys() - restrained:
+        raise ValueError("fixed_nodes leave an unrestrained frame component")
+
     # Build elements
     elements = []
     for m in members:

@@ -19,7 +19,7 @@ from .member_check import (
 
 def require_positive(**inputs):
     for name, value in inputs.items():
-        if not math.isfinite(value) or value <= 0:
+        if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive")
 
 
@@ -82,6 +82,8 @@ class Hardware:
 
     def __post_init__(self):
         require_positive(**asdict(self))
+        if min(self.bolt_pitch_in, self.bolt_row_spacing_in) < self.bolt_diameter_in:
+            raise ValueError("bolt pitch and row spacing must accommodate the shank diameter")
         if self.bolt_area_in2 > math.pi * self.bolt_diameter_in**2 / 4:
             raise ValueError("Effective bolt area exceeds shank area")
 
