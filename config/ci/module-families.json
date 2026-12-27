@@ -8749,6 +8749,7 @@
   "tests/subsea/pipeline/test_free_span_scour_csf_7298.py": "subsea",
   "tests/subsea/pipeline/test_free_span_screens_5167.py": "subsea",
   "tests/subsea/pipeline/test_free_span_sea_states_7298.py": "subsea",
+  "tests/subsea/pipeline/test_free_span_seabed_allowable_7298.py": "subsea",
   "tests/subsea/pipeline/test_free_span_seabed_frequency_7298.py": "subsea",
   "tests/subsea/pipeline/test_free_span_seabed_onset_7298.py": "subsea",
   "tests/subsea/pipeline/test_free_span_seabed_screen_7298.py": "subsea",
