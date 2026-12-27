@@ -148,3 +148,158 @@ def test_slip_load_does_not_depend_on_overpull_with_drag():
     te_top, _ = _ivp(100, 0.25, 40.0, 0.0, -1.0, 1.0)
     assert loads[0] == pytest.approx(te_top, rel=1e-8)
     assert loads[1] == pytest.approx(loads[0], rel=1e-10)
+
+
+# Assumed simultaneous speeds at the New DP-6.625-04 tool joint. The free
+# Odfjell Technology sheet dated 2018-11-05, p. 1, Connection and Operational
+# data gives OD 8.5 in and the W and length inputs above. A 3:4:5 speed
+# triangle splits the one friction force into 0.6 axial and 0.8 circumferential.
+MOTION = {"inclination_deg": 30.0, "friction_factor": 0.25, "inclined_axial_ledger": True,
+          "trip": "pick_up", "trip_speed_m_s": 0.3, "rotation_rpm": 60 * 0.4 / (2 * math.pi * R_TJ)}
+
+
+@pytest.mark.parametrize("trip, hook", [("pick_up", 1563797.07842), ("slack_off", 1473927.49421)])
+@pytest.mark.parametrize("direction", [1, -1])
+def test_rotation_while_tripping_conserves_the_friction_force(trip, hook, direction):
+    # 616.384901 N/m x 972.0072 m x sin(30 deg) x 0.25 = 74891.320 N.
+    # Hook = 1518862.286 +/- 44934.792 N. Loss = 59913.056 N x 0.10795 m.
+    result = _screen(MOTION | {"trip": trip}, torque_lbf_ft=direction * 40000 / LBF_FT)
+    assert result["hook_load_n"] == pytest.approx(hook, abs=1e-5)
+    assert result["torque_at_bottom_n_m"] == pytest.approx(direction * 33532.38559, abs=1e-5)
+    assert result["wall_contact"]["torque_reaches_bottom"] is True
+    method = result["wall_contact"]["method"]
+    assert "assumed" in method and "OpenStax" in method and trip in method
+    sec = result["sections"][0]
+    assert sec["make_up_torque_utilisation"] == pytest.approx(40000 / (65500 * LBF_FT))
+
+
+def test_split_against_published_kinetic_friction_example():
+    # OpenStax University Physics Vol. 1, §6.2, 100 kg crate after the
+    # coefficient table (m58304, rev 12ebc76). Scale the straight path to
+    # the published 980 N normal load. Published friction is 290 N (2 s.f.).
+    theta = math.asin(980 / (W * JOINT_M))
+    contact = MOTION | {"inclination_deg": math.degrees(theta), "friction_factor": 0.30}
+    result = _screen(contact, joints=1, torque_lbf_ft=100)
+    drag = result["hook_load_n"] - PAYLOAD - W * JOINT_M * math.cos(theta)
+    tangential = (100 * LBF_FT - result["torque_at_bottom_n_m"]) / R_TJ
+    assert drag == pytest.approx(176.4)
+    assert tangential == pytest.approx(235.2)
+    assert round(math.hypot(drag, tangential), -1) == 290
+
+
+@pytest.mark.parametrize("key", ["trip_speed_m_s", "rotation_rpm"])
+@pytest.mark.parametrize("bad", [None, True, False, "1", float("nan"), float("inf"), 0, -1, 10**400])
+def test_combined_motion_refuses_invalid_speed(key, bad):
+    with pytest.raises(ValueError, match=key):
+        _screen(MOTION | {key: bad}, torque_lbf_ft=40000)
+
+
+@pytest.mark.parametrize("key", ["trip_speed_m_s", "rotation_rpm", "trip", "inclined_axial_ledger"])
+def test_combined_motion_needs_both_speeds_and_inclined_trip(key):
+    with pytest.raises(ValueError, match=key):
+        _screen({k: v for k, v in MOTION.items() if k != key}, torque_lbf_ft=40000)
+
+
+def test_insufficient_torque_cannot_report_reduced_drag_or_rotation():
+    loss = W * (100 * JOINT_M) * 0.5 * 0.25 * 0.8 * R_TJ
+    for torque in (0.0, loss - 1, loss, -loss):
+        with pytest.raises(ValueError, match="surface_torque_n_m"):
+            _screen(MOTION, torque_lbf_ft=torque / LBF_FT)
+    assert _screen(MOTION, torque_lbf_ft=(loss + 1) / LBF_FT)["torque_at_bottom_n_m"] == pytest.approx(1)
+
+
+@pytest.mark.parametrize("sign, trip", [(1, "pick_up"), (-1, "slack_off")])
+def test_curved_combined_motion_uses_one_tension_for_both_components(sign, trip):
+    contact = MOTION | {"trip": trip, "build_rate_deg_per_30m": 0.5, "turn_rate_deg_per_30m": 1.0}
+    result = _screen(contact, torque_lbf_ft=40000)
+    # Independent DOP853 solution with effective axial mu = 0.15. Convert
+    # the integrated normal load to torque with circumferential mu = 0.20.
+    hook, loss = _ivp(100, 0.15, 30, 0.5, sign, 1.0)
+    assert result["hook_load_n"] == pytest.approx(hook, rel=1e-9)
+    assert result["torque_at_bottom_n_m"] == pytest.approx(40000 * LBF_FT - loss * 4 / 3, rel=1e-9)
+
+
+@pytest.mark.parametrize("condition, diameters", [("new", (8.5, 8.25)), ("premium", (8.375, 8.125))])
+def test_motion_split_follows_each_tool_joint_radius(condition, diameters):
+    # DP-6.625-04 (2018-11-05) and -05 (2015-01-12), p. 1, Connection and
+    # Operational data. Only the new joints have a published torque limit.
+    rows = {r["spec_no"]: r["id"] for r in lsj.load_joints()}
+    stack = [(rows["DP-6.625-04"], 10), (rows["DP-6.625-05"], 20)]
+    result = lsj.tension_screen(stack, condition=condition, surface_torque_n_m=40000,
+                                wall_contact=MOTION, **INPUTS)
+    assert result["sections"][0]["depth_top_m"] == 0.0
+    hook, torque = PAYLOAD, 40000
+    w5 = G * (49.7 * LB / FT - RHO * (23.35 - 13.91) * 1e-3)
+    for section, od, weight in zip(result["sections"], diameters, (10 * JOINT_M * W, 20 * 32 * FT * w5)):
+        angle = math.atan((0.4 * od / 8.5) / 0.3)
+        hook += weight * (math.sqrt(3) / 2 + 0.125 * math.cos(angle))
+        assert section["torque_top_n_m"] == pytest.approx(torque)
+        torque -= weight * 0.125 * math.sin(angle) * od * IN / 2
+        assert section["torque_bottom_n_m"] == pytest.approx(torque)
+    assert result["hook_load_n"] == pytest.approx(hook, rel=1e-10)
+    assert (result["governing_torque"] is None) == (condition == "premium")
+
+
+def test_slack_off_bottom_stress_can_exceed_limit_even_when_top_is_below_it():
+    contact = MOTION | {"inclination_deg": 87, "friction_factor": 0.35, "trip": "slack_off"}
+    result = lsj.tension_screen([(_row_id(), 100)], wall_contact=contact, surface_torque_n_m=30000,
+                                **(INPUTS | {"payload_n": 6.4e6}))
+    section = result["sections"][0]
+    # Equal hydrostatic pressures cancel in the principal differences.
+    # Hand check sqrt(Te^2 + 3 (Q b A/J)^2) / (0.9 x 1590400 lbf).
+    # Te = 6305711.08 / 6400000 N, Q = 30000 / 11915.50 N m (top / bottom).
+    top = section["von_mises_top_pa"] / (0.9 * section["tube_yield_stress_pa"])
+    assert top == pytest.approx(0.997258575, abs=1e-8)
+    assert section["combined_utilisation"] == pytest.approx(1.006255331, abs=1e-8)
+    assert result["governing"]["utilisation"] > 1
+
+
+def test_combined_motion_refuses_compression_on_slack_off():
+    contact = MOTION | {"inclination_deg": 87, "trip": "slack_off"}
+    with pytest.raises(ValueError, match="tension"):
+        lsj.tension_screen([(_row_id(), 100)], wall_contact=contact, surface_torque_n_m=40000,
+                           **(INPUTS | {"payload_n": 1000}))
+
+
+def test_pure_trip_has_no_torque_to_transmit():
+    result = _screen({"inclination_deg": 30, "friction_factor": 0.25,
+                      "inclined_axial_ledger": True, "trip": "pick_up"})
+    assert result["wall_contact"]["torque_reaches_bottom"] is False
+
+
+def test_combined_motion_keeps_the_slip_ledger_free_of_overpull():
+    contact = MOTION | {"turn_rate_deg_per_30m": 1.0}
+    slips = {"slip_length_m": 0.4064, "taper_angle_deg": 9.4623, "friction_coefficient": 0.08}
+    result = lsj.tension_screen([(_row_id(), 100)], wall_contact=contact, slips=slips,
+                                surface_torque_n_m=40000, **(INPUTS | {"overpull_n": 2e5}))
+    hook, _ = _ivp(100, 0.15, 30, 0, 1, 1.0)
+    assert result["slips"]["slip_load_n"] == pytest.approx(hook, rel=1e-9)
+
+
+def test_tiny_build_preserves_pressure_depth_during_combined_motion():
+    result = _screen(MOTION | {"build_rate_deg_per_30m": 1e-18}, torque_lbf_ft=40000)
+    assert result["sections"][0]["true_vertical_depth_bottom_m"] == pytest.approx(
+        100 * JOINT_M * math.sqrt(3) / 2)
+
+
+def test_combined_utilisation_sets_depth_when_wall_tension_peaks_at_top():
+    result = _screen({"inclination_deg": 75, "friction_factor": 0.28,
+                      "inclined_axial_ledger": True, "trip": "slack_off"})
+    sec = result["sections"][0]
+    assert sec["tube_wall_tension_max_n"] == sec["tube_wall_tension_top_n"]
+    # Equal heads cancel in von Mises, leaving payload divided by tube area.
+    area = math.pi / 4 * (6.625**2 - 5.375**2) * IN**2
+    assert sec["von_mises_max_pa"] == pytest.approx(PAYLOAD / area)
+    assert result["governing"]["utilisation"] == pytest.approx(0.157060, abs=1e-6)
+    assert sec["governing_depth_m"] == pytest.approx(100 * JOINT_M)
+
+
+@pytest.mark.parametrize("build", [0.0, 0.25])
+def test_pure_trip_reports_only_the_upward_drag_integration(build):
+    res = _screen({"inclination_deg": 40, "friction_factor": 0.25,
+                   "build_rate_deg_per_30m": build, "turn_rate_deg_per_30m": 1,
+                   "inclined_axial_ledger": True, "trip": "pick_up"})
+    method = res["wall_contact"]["method"]
+    assert "upward" in method and "W cos(theta) + mu N" in method
+    assert "4th-order Runge-Kutta" in method
+    assert all(term not in method for term in ("torque loss", "Gauss-Legendre", "midpoint"))

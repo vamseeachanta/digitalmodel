@@ -33,6 +33,8 @@ ALLOWED = {
     ("hull_wastage_screen/screen.py", "age > 10"): "rule wording: over 10 years of age",
     ("infrastructure/base_solvers/structural/utils/post_processing.py", "sf < 0.5"):
         "severity word of an element that already failed",
+    ("code_checks/plan_appraisal.py", "exact <= 1"):
+        "exact Fraction ratio of exact pressures (#5963); propagation uses within_limit",
     ("naval_architecture/hull_girder_screening.py", "abs(frac_sf) <= closure_tolerance"):
         "numerical closure of the load curve",
     ("naval_architecture/hull_girder_screening.py", "abs(frac_bm) <= closure_tolerance"):
