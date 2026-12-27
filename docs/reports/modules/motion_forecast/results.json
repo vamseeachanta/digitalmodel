@@ -167,8 +167,8 @@
     },
     "unmirrored_270_refusal": "wave heading 270.0 deg is outside the RAO grid [0, 180] deg, also after a shift of 360 deg (no extrapolation)",
     "yaw_270": {
-      "amplitude": 0.19999999999999998,
-      "phase_deg": -80.00000000000001
+      "amplitude": 0.2,
+      "phase_deg": -80.0
     }
   },
   "rao_pitch": {

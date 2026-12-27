@@ -273,8 +273,10 @@ def calculate_rao_mirror():
     g = GridRAO(half, RAOSource.ORCAFLEX, mirror_xz=True)
     for dof in ("sway", "yaw", "heave"):
         h = g.H(dof, 0.5, 270.0)
-        out[f"{dof}_270"] = {"amplitude": abs(h),
-                             "phase_deg": math.degrees(math.atan2(h.imag, h.real))}
+        # Rounded to 1e-12: the last binary digit of |e^(i phase)| differs between
+        # NumPy builds, and the report must rebuild byte for byte everywhere.
+        out[f"{dof}_270"] = {"amplitude": round(abs(h), 12),
+                             "phase_deg": round(math.degrees(math.atan2(h.imag, h.real)), 12)}
     return out
 
 
