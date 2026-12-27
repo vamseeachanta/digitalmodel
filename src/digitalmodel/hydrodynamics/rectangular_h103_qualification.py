@@ -226,9 +226,14 @@ def _axis_diagnostics(
     def _is_prism(ratio: float) -> bool:
         return ratio >= 1 or math.isclose(ratio, 1, rel_tol=1e-9)
 
+    # Stable only when both bounds sit on the side the legacy solver actually
+    # takes. The reported branch keeps the solver's strict rule, so a legacy
+    # ratio of 0.9999999999999998 (plate) with a bound on unity (prism) is
+    # sensitive: the branch changes across the range (follow-up to #7265).
+    on_branch = branch == "prism"
     sensitivity = (
         "BRANCH_STABLE"
-        if _is_prism(ratio_bounds[0]) == _is_prism(ratio_bounds[1])
+        if _is_prism(ratio_bounds[0]) == _is_prism(ratio_bounds[1]) == on_branch
         else "BRANCH_SENSITIVE"
     )
     # Existing get_translational_ca finite-height factor, applied on every
@@ -296,9 +301,12 @@ def qualify_rectangular_h103(
     ``streamwise_ratio_bounds`` is (c/b, c/a): the streamwise ratio with the
     longest and the shortest face side in place of the legacy sqrt(ab)
     reference, which lies between them. ``drag_branch_sensitivity`` is
-    BRANCH_SENSITIVE when the two ends fall on different sides of the legacy
-    plate/prism boundary (a ratio on unity, rel_tol=1e-9, is prism). These
-    bound the reference-width choice only; they are not drag coefficients.
+    BRANCH_STABLE only when both ends fall on the side of the reported
+    ``drag_branch`` (a bound on unity, rel_tol=1e-9, is prism), and
+    BRANCH_SENSITIVE otherwise. ``drag_branch`` keeps the legacy solver's
+    strict rule (plate below 1), so a legacy ratio just under unity with a
+    bound on unity is sensitive. These bound the reference-width choice only;
+    they are not drag coefficients.
 
     ``heave_correction_factor`` is the legacy finite-height factor
     1 + sqrt((1 - L^2)/(2(1 + L^2))), L = ``heave_lambda`` = sqrt(ab)/(c +
@@ -311,8 +319,11 @@ def qualify_rectangular_h103(
     horizontal use is established.
 
     Accepted domain: each dimension is a finite positive real scalar (Python
-    or NumPy; booleans, None, NaN, complex, text, dates and masked values are
-    refused by digitalmodel.common.validate.positive).
+    or NumPy, including NumPy integers and 0-d arrays; booleans, None, NaN,
+    inf, complex, text, dates, timedeltas, np.timedelta64 and masked values
+    are refused by digitalmodel.common.validate.positive). Extreme sizes
+    whose face area or ratios overflow or underflow (for example two sides of
+    2e154, or one side of 5e-324) raise ValueError "derived geometry".
 
     Example: qualify_rectangular_h103(length_m=8, width_m=2, height_m=1).
     These synthetic dimensions define geometry only; no engineering properties
