@@ -3,7 +3,7 @@
 ABOUTME: compute_amplitude_summary, compute_phase_summary, build_summary_table,
 and render_html_with_table. Split from benchmark_rao_plots.py (WRK-593).
 
-Depends on benchmark_rao_helpers for get_heading_indices + get_x_values.
+Depends on benchmark_rao_helpers for heading selection and unit conversion.
 """
 from __future__ import annotations
 
@@ -19,9 +19,6 @@ from digitalmodel.hydrodynamics.diffraction.benchmark_helpers import (
 )
 from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import (
     get_heading_indices,
-    get_x_values,
-)
-from digitalmodel.hydrodynamics.diffraction.benchmark_rao_helpers import (
     report_component,
 )
 

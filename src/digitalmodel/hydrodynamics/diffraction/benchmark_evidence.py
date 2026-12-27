@@ -3,8 +3,6 @@
 """Shared diagnostic refusals; no engineering acceptance thresholds are defined."""
 from types import SimpleNamespace
 
-import numpy as np
-
 from digitalmodel.hydrodynamics.diffraction.benchmark_abscissa import (
     AbscissaGapError, AbscissaOrderError, AbscissaOverlapError, InsufficientSampling,
     numeric_samples,

@@ -259,9 +259,7 @@ def generate_dof_observations(
     """Generate human-readable observation text for a DOF.
 
     Commentary must only describe data visible in the plot.
-    When the max phase diff occurs at a hidden heading (filtered
-    due to negligible response), the text acknowledges this rather
-    than alarming the reader about invisible discrepancies.
+    A hidden heading may have been excluded by a user filter.
 
     A phase difference above 90 degrees is called insignificant only when both
     magnitudes are given and finite; None means not evaluated. A non-finite

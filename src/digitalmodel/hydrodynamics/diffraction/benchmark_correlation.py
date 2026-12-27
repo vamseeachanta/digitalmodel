@@ -44,10 +44,7 @@ from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
 from digitalmodel.hydrodynamics.diffraction.multi_solver_comparator import (
     BenchmarkReport,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import (
-    DOF,
-    RAOComponent,
-)
+from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF
 
 # --- backward-compat re-exports for functions moved to sub-modules ---
 from digitalmodel.hydrodynamics.diffraction.benchmark_dof_tables import (  # noqa: F401

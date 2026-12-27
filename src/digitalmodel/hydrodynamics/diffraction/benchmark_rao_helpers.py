@@ -33,7 +33,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
 def report_component(result, dof_name: str) -> RAOComponent:
     """Display rotations in deg/m and declared phases as lags without mutating data."""
     component = copy(getattr(result.raos, dof_name))
-    if component.unit == "rad/m" and dof_name in ("roll", "pitch", "yaw"):
+    if getattr(component, "unit", None) == "rad/m" and dof_name in ("roll", "pitch", "yaw"):
         component.magnitude = np.rad2deg(component.magnitude)
         component.unit = "deg/m"
     if getattr(result, "phase_convention", None) == "iso_lead":

@@ -957,14 +957,13 @@ def test_deck_mesh_collision(tmp_path, ship_raos_spec_path, local):
     mesh = (out if local else tmp_path) / "run.dat"
     mesh.write_bytes(b"source mesh")
     spec.vessel.geometry.mesh_file = str(mesh)
+    spec.vessel.geometry.mesh_format = "aqwa_dat"
     runner = AQWARunner(AQWARunConfig(output_dir=out, dry_run=True))
     if local:
         with pytest.raises(ValueError, match="overwrite"):
             runner.prepare(spec)
     else:
-        with patch.object(runner, "_generate_input_file", return_value=out / "run.dat"):
-            (out / "run.dat").write_bytes(b"deck")
-            result = runner.prepare(spec)
-        assert result.input_file.read_bytes() == b"deck"
+        result = runner.prepare(spec)
+        assert "DPTH" in result.input_file.read_text()
         assert result.mesh_files[0].read_bytes() == b"source mesh"
     assert mesh.read_bytes() == b"source mesh"
