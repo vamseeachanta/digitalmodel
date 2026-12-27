@@ -181,7 +181,7 @@ def calc_phase_2_inair_bending(
     common: Dict[str, Any],
     config: Optional[Any] = None,
 ) -> Dict[str, Any]:
-    w_air = common["weight_per_meter"]["air_n_per_m"]
+    w_air = common["mass_per_meter"]["total_air_kg_per_m"] * _cfg(config, "gravity_m_s2", GRAVITY)
     od = common["od_m"]
     i_steel = common["i_steel_m4"]
     smys = common["smys_pa"]
@@ -230,7 +230,7 @@ def calc_phase_3_splash(
     rho = _cfg(config, "seawater_density_kg_m3", SEAWATER_DENSITY)
     cs = _cfg(config, "cs_slamming", CS_PIPE)
     cd = _cfg(config, "cd_cylinder", CD_CYLINDER)
-    v_low = _cfg(config, "v_lowering", V_LOWERING)
+    v_low = _checked_real(_cfg(config, "v_lowering", V_LOWERING), "v_lowering", positive=False)
     daf_splash = _cfg(config, "daf_splash", DAF_SPLASH)
     rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
     splash_sub = _cfg(config, "splash_submerged_length_m", SPLASH_SUBMERGED_LENGTH)

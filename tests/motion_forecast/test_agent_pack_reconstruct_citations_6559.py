@@ -37,7 +37,7 @@ CLAIMS = [
     ("Internal phase is `omega*t + phase + arg(H)`",
      [("wave_phase = comp.omega * t + comp.phase + spatial_phase", "spatial_phase = -k * proj",
        "np.angle(H)"),
-      ("np.deg2rad(motion.dof[\"pitch\"])", "heave - rx * pitch + ry * roll")]),
+      ("np.deg2rad(dof[\"pitch\"])", "heave - rx * pitch + ry * roll")]),
     ("| Linear dispersion, `wavenumber` and nested residual",
      [("def wavenumber(", "def f(k: float)", "did not converge")]),
     ("| Phased superposition, `reconstruct_motion`",
@@ -61,7 +61,7 @@ CLAIMS = [
     ("| #1358 | Historical shallow-water", [("def wavenumber(", "did not converge")]),
     ("| NumPy | Dispersion, interpolation",
      [("np.tanh(k * water_depth)",),
-      ("np.cos(wave_phase + np.angle(H))", "np.deg2rad(motion.dof", "np.gradient(x, t)")]),
+      ("phase = wave_phase + np.angle(H)", "np.cos(phase)", "np.sin(phase)", "np.deg2rad(dof", "np.gradient(x, t)")]),
 ]
 
 

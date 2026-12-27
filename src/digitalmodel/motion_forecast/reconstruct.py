@@ -168,6 +168,7 @@ def reconstruct_motion(
 
     out: Dict[str, np.ndarray] = {d: np.zeros_like(t) for d in dofs}
 
+    velocity = {d: np.zeros_like(t) for d in dofs}
     for comp in forecast.components:
         k = wavenumber(comp.omega, forecast.water_depth)
         brad = np.deg2rad(comp.heading)
@@ -180,10 +181,12 @@ def reconstruct_motion(
             mag = abs(H)
             if mag == 0.0:
                 continue
-            out[d] += comp.amplitude * mag * np.cos(wave_phase + np.angle(H))
+            phase = wave_phase + np.angle(H)
+            out[d] += comp.amplitude * mag * np.cos(phase)
+            velocity[d] -= comp.omega * comp.amplitude * mag * np.sin(phase)
 
     return MotionForecast(
-        t=t, dof=out, origin_time=t0, horizon=forecast.horizon,
+        t=t, dof=out, velocity=velocity, origin_time=t0, horizon=forecast.horizon,
         metadata={
             "asset_location": (xa, ya),
             "phase_reference_location": (xr, yr),
@@ -205,10 +208,15 @@ def vertical_motion_at(
     Used for structure-interface points (crane tip, gangway tip, deployment
     point). ``rz`` is accepted for API symmetry (no vertical lever term).
     """
+    return _vertical_component(motion.dof, offset)
+
+
+def _vertical_component(dof, offset):
+    """Project translations and rotations (or their rates) onto the vertical."""
     rx, ry, _rz = offset
-    heave = motion.dof["heave"]
-    pitch = np.deg2rad(motion.dof["pitch"])
-    roll = np.deg2rad(motion.dof["roll"])
+    heave = dof["heave"]
+    pitch = np.deg2rad(dof["pitch"])
+    roll = np.deg2rad(dof["roll"])
     return heave - rx * pitch + ry * roll
 
 

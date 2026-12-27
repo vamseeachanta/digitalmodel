@@ -16,7 +16,7 @@ from typing import Callable, Dict, Tuple
 import numpy as np
 
 from .models import MotionForecast
-from .reconstruct import time_derivative, vertical_motion_at
+from .reconstruct import _vertical_component, time_derivative, vertical_motion_at
 
 Offset = Tuple[float, float, float]
 
@@ -35,6 +35,8 @@ class GoverningSeries:
 
 def vertical_velocity_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
     """|d/dt| of vertical motion at a rigid-body point (m/s)."""
+    if getattr(motion, "velocity", None) is not None:
+        return np.abs(_vertical_component(motion.velocity, offset))
     z = vertical_motion_at(motion, offset)
     return np.abs(time_derivative(motion.t, z))
 
@@ -46,6 +48,8 @@ def vertical_excursion_magnitude(motion: MotionForecast, offset: Offset) -> np.n
 
 def heave_velocity_magnitude(motion: MotionForecast) -> np.ndarray:
     """|d/dt heave| at the motion origin (m/s)."""
+    if getattr(motion, "velocity", None) is not None:
+        return np.abs(motion.velocity["heave"])
     return np.abs(time_derivative(motion.t, motion.dof["heave"]))
 
 

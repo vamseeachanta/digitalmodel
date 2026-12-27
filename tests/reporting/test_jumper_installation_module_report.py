@@ -136,3 +136,27 @@ def test_figure_scale_recovers_both_series():
         for row, point in zip(data["hs_sweep"], line.split(), strict=True):
             y = float(point.split(",")[1])
             assert round(top * (170 - y) / 140, 4) == row["phase_utilisations"][phase]
+
+
+def test_bending_uses_the_same_air_mass_as_lift_off():
+    from types import SimpleNamespace
+    from digitalmodel.installation.jumper_installation.calculations import calc_phase_2_inair_bending
+
+    b = builder()
+    jumper = {"length_m": 60, "configuration": {"horizontal_span_m": 56}}
+    common = {**b.COMMON, "weight_per_meter": {"air_n_per_m": 100}}
+    result = calc_phase_2_inair_bending(jumper, common, SimpleNamespace(**b.SETTINGS))
+    # Report H, simply supported span with mass per metre times standard gravity.
+    ratio = 100 * 9.80665 * 1.2 * 28**2 / 8 * 0.125 / (5e-5 * 270e6)
+    assert result["utilisation"] == pytest.approx(ratio, abs=5e-5)
+    assert result["status"] == "FAIL"
+
+
+def test_negative_lowering_speed_cannot_cancel_wave_velocity():
+    from types import SimpleNamespace
+    from digitalmodel.installation.jumper_installation.calculations import calc_phase_3_splash
+
+    b = builder()
+    config = SimpleNamespace(**{**b.SETTINGS, "v_lowering": -0.5})
+    with pytest.raises(ValueError, match="v_lowering"):
+        calc_phase_3_splash(b.JUMPER, b.COMMON, b.VESSEL, 2, config)

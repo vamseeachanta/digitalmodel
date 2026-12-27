@@ -179,3 +179,12 @@ class TestInstallationChecklistSummary:
         for item in cl.items:
             item.set_value((item.min_value + item.max_value) / 2.0)
         assert cl.is_complete is True
+
+
+def test_jacket_installation_damage_must_be_below_budget():
+    checklist = build_wind_foundation_checklist(FoundationType.JACKET)
+    damage = next(item for item in checklist.items if item.category == "construction_fatigue")
+    damage.set_value(0.04999)
+    assert damage.status == ChecklistStatus.PASS
+    damage.set_value(0.05)
+    assert damage.status == ChecklistStatus.FAIL
