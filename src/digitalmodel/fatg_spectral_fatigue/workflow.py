@@ -13,11 +13,21 @@ fixed 0/45/90-degree spreading matrix -- so results are traceable to the
 validated legacy tool.
 
 The screen requires the spectral peak inside the supplied band for each
-exposed state. A second integration with 16 subdivisions per interval and
-shape-preserving cubic RAO interpolation checks grid sensitivity. A legacy
-pass is withheld if annual damage differs by more than 1% or the refined
-life falls below the requirement. Neither grid establishes response outside
-the supplied band.
+exposed state. A refined integration with shape-preserving cubic (PCHIP)
+RAO interpolation checks grid sensitivity: it starts at 16 subdivisions per
+interval and doubles up to 1024 until two successive annual damages agree
+within 0.1%. The supplied ordinates are kept exactly. A legacy pass is
+withheld ("not established") if the refinement does not converge, if the
+legacy annual damage differs from the converged one by more than 1%, or if
+the converged life falls below the requirement. Neither grid establishes
+response outside the supplied band.
+
+Accepted inputs: every number must be real and finite (booleans, NumPy
+booleans, None, NaN, infinity, complex, datetime/timedelta and text are
+refused by ``digitalmodel.common.validate``); design life, DFF factor, Hs,
+Tz and a custom S-N intercept and slope positive; spreading weights and RAO
+ordinates non-negative; RAO frequencies strictly increasing and covering the
+spectral peak of every exposed sea state.
 
 Config schema (YAML basename ``fatg_spectral_fatigue``)::
 
@@ -89,15 +99,13 @@ def router(cfg: dict) -> dict:
         )
 
     result = integrate(omega, stress_rao)
-    grid = np.concatenate((np.linspace(omega[:-1], omega[1:], 16, endpoint=False,
-                                      axis=1).ravel(), omega[-1:]))
-    refined = integrate(grid.tolist(), PchipInterpolator(omega, stress_rao)(grid).tolist())
-    grid_agrees = abs(result.annual_damage / refined.annual_damage - 1) <= 0.01
+    refined, refined_converged = _converged_refinement(integrate, omega, stress_rao)
+    grid_agrees = abs(result.annual_damage / refined.annual_damage - 1) <= GRID_TOLERANCE
     fatigue_life_years = result.fatigue_life_years
     margin = fatigue_life_years / required_years
     screening_status = "pass" if within_limit(1.0, margin) else "fail"
     if screening_status == "pass" and (
-        not grid_agrees or not within_limit(required_years, refined.fatigue_life_years)
+        not refined_converged or not grid_agrees or not within_limit(required_years, refined.fatigue_life_years)
     ):
         screening_status = "not established"
 
@@ -126,6 +134,7 @@ def router(cfg: dict) -> dict:
         "required_life_years": required_years,
         "margin": margin,
         "refined_life_years": refined.fatigue_life_years,
+        "refined_subdivisions": refined_converged or None,
         "grid_agrees_within_1pct": grid_agrees,
         "screening_status": screening_status,
         "passes": screening_status == "pass",
@@ -146,6 +155,52 @@ def router(cfg: dict) -> dict:
     }
     cfg["screening_status"] = screening_status
     return cfg
+
+
+GRID_TOLERANCE = 0.01  # coarse against converged refined annual damage
+CONVERGENCE_TOLERANCE = 0.001  # successive halvings of the refined step
+MIN_SUBDIVISIONS = 16
+MAX_SUBDIVISIONS = 1024
+
+
+def _refined_response(
+    omega: list[float], stress_rao: list[float], subdivisions: int
+) -> tuple[list[float], list[float]]:
+    """Grid with ``subdivisions`` steps per RAO interval and its PCHIP response.
+
+    The supplied ordinates are kept exactly at the supplied frequencies. PCHIP
+    is monotone on each interval, so every interpolated ordinate is clipped to
+    the interval's supplied end values; this only removes rounding (for
+    example ``-4.5e-14`` beside a supplied zero).
+    """
+    x = np.asarray(omega, dtype=float)
+    y = np.asarray(stress_rao, dtype=float)
+    grid = np.linspace(x[:-1], x[1:], subdivisions, endpoint=False, axis=1)
+    values = PchipInterpolator(x, y)(grid)
+    values = np.clip(values, np.minimum(y[:-1], y[1:])[:, None],
+                     np.maximum(y[:-1], y[1:])[:, None])
+    grid[:, 0] = x[:-1]
+    values[:, 0] = y[:-1]
+    return (np.concatenate((grid.ravel(), x[-1:])).tolist(),
+            np.concatenate((values.ravel(), y[-1:])).tolist())
+
+
+def _converged_refinement(integrate, omega, stress_rao):
+    """Refined integration halved until annual damage settles.
+
+    Starts at 16 subdivisions per RAO interval and doubles up to 1024. Returns
+    the finest result and the subdivision count at which two successive
+    results agreed within 0.1%, or 0 when they never did.
+    """
+    subdivisions = MIN_SUBDIVISIONS
+    previous = integrate(*_refined_response(omega, stress_rao, subdivisions))
+    while subdivisions < MAX_SUBDIVISIONS:
+        subdivisions *= 2
+        current = integrate(*_refined_response(omega, stress_rao, subdivisions))
+        if abs(previous.annual_damage / current.annual_damage - 1) <= CONVERGENCE_TOLERANCE:
+            return current, subdivisions
+        previous = current
+    return previous, 0
 
 
 def _sn_curve(settings: dict[str, Any]) -> tuple[str | None, float | None, float]:
