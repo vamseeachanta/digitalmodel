@@ -8,6 +8,31 @@ import pandas as pd
 from digitalmodel.common.validate import finite_values
 
 
+def uniform_step(times: np.ndarray, *, atol: float = 0.0) -> float | None:
+    """Mean step of a uniform clock in seconds, or None for an irregular clock."""
+    steps = np.diff(times)
+    if not steps.size or not np.isfinite(steps).all() or np.any(steps <= 0):
+        return None
+    mean = (times[-1] - times[0]) / steps.size
+    precision = 4 * np.spacing(np.max(np.abs(times)))
+    if np.allclose(steps, mean, rtol=1e-6, atol=max(atol, precision)):
+        return mean
+
+    # Decimal CSV clocks round each stamp by at most half a tick. Steps
+    # therefore span at most one tick, and the error relative to the line
+    # through the rounded endpoints cannot accumulate beyond one tick.
+    for places in range(4, 10):
+        tick = 10.0 ** -places
+        if np.ptp(steps) > tick + 2 * precision:
+            break
+        if np.all(np.abs(times - np.round(times, places)) <= precision):
+            expected = np.linspace(times[0], times[-1], times.size)
+            if np.all(np.abs(times - expected) <= tick + precision):
+                return mean
+            break
+    return None
+
+
 def elapsed_seconds(values, name: str) -> np.ndarray:
     """Return a time column as float seconds.
 

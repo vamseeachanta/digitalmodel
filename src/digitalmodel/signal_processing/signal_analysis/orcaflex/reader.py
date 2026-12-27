@@ -21,6 +21,7 @@ from datetime import date
 
 from digitalmodel.common.validate import finite_values
 from digitalmodel.signal_processing.time_axis import elapsed_seconds as _elapsed_seconds
+from digitalmodel.signal_processing.time_axis import uniform_step
 
 logger = logging.getLogger(__name__)
 
@@ -69,14 +70,13 @@ def uniform_steps(times: np.ndarray) -> bool:
     NaN, infinities, None, booleans, complex values, text and masked
     entries; fewer than two samples raise ``ValueError``. The tolerance is
     a relative 1e-6 of the mean interval plus 1 µs, the resolution of
-    datetime values read from Excel.
+    datetime values read from Excel. Decimal clocks may also differ by
+    one tick of the recorded precision (see ``uniform_step``).
     """
     times = finite_values("time", times)
     if times.size < 2:
         raise ValueError("time needs at least two samples")
-    steps = np.diff(times)
-    mean = (times[-1] - times[0]) / steps.size
-    return bool(np.allclose(steps, mean, rtol=1e-6, atol=1e-6))
+    return uniform_step(times, atol=1e-6) is not None
 
 
 class GenericTimeSeriesReader:
@@ -472,11 +472,12 @@ class GenericTimeSeriesReader:
                 gaps = np.count_nonzero(dt > 2 * dt_median)
                 if gaps:
                     results['warnings'].append(f"Found {gaps} time gaps")
-                results['statistics']['sampling_rate'] = 1.0 / dt_median
+                step = uniform_step(times, atol=1e-6)
+                results['statistics']['sampling_rate'] = 1.0 / (step or dt_median)
                 results['statistics']['duration'] = times[-1] - times[0]
                 # An ordinary FFT needs equal intervals; the analyser fails
                 # the file when the spectrum is requested and this is False.
-                results['statistics']['uniform_sampling'] = uniform_steps(times)
+                results['statistics']['uniform_sampling'] = step is not None
 
         # Check data columns
         for col_spec in mapping.get('data_columns', []):

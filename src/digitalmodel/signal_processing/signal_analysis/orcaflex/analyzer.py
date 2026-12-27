@@ -5,6 +5,10 @@ Orchestrates rainflow counting and FFT analysis on time series data
 with support for batch processing and flexible output generation.
 """
 
+import hashlib
+import json
+from tempfile import TemporaryDirectory
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -426,23 +430,48 @@ class TimeSeriesAnalyzer:
         """Generate output files and visualizations"""
         output_dir = Path(output_dir)
         
-        # Create output directory structure
-        if self.config.get('output', {}).get('organization', {}).get('by_file', True):
-            file_name = Path(results['file']).stem
-            # Atomic reservation works across both thread and process workers.
-            target = output_dir / file_name
-            number = 1
-            while True:
-                try:
-                    target.mkdir(parents=True)
-                    break
-                except FileExistsError:
-                    number += 1
-                    target = output_dir / f"{file_name}_{number}"
-            output_dir = target
-        else:
+        if not self.config.get('output', {}).get('organization', {}).get('by_file', True):
             output_dir.mkdir(parents=True, exist_ok=True)
+            self._export_columns(results, output_dir)
+            return
 
+        # Identify the input across runs without recording its path. Keep
+        # exclusive directory creation for unrelated files with the same stem.
+        source = Path(results['file'])
+        owner = hashlib.sha256(bytes(source.resolve())).hexdigest()
+        number = 1
+        previous = set()
+        while True:
+            target = output_dir / (source.stem if number == 1 else f"{source.stem}_{number}")
+            manifest = target / f".exports-{owner}.json"
+            try:
+                target.mkdir(parents=True)
+                break
+            except FileExistsError:
+                if not target.is_symlink() and manifest.is_file():
+                    previous = set(json.loads(manifest.read_text(encoding="utf-8")))
+                    break
+                number += 1
+
+        # Stage a complete run before replacing any of its previous exports.
+        with TemporaryDirectory(dir=target) as staging:
+            self._export_columns(results, Path(staging))
+            current = []
+            for column in results['columns'].values():
+                exports = column.get("exports", {})
+                for kind, filename in exports.items():
+                    staged = Path(filename)
+                    path = target / staged.name
+                    if staged.name not in previous:
+                        path = reserve_path(target, staged.stem, staged.suffix)
+                    staged.replace(path)
+                    exports[kind] = str(path)
+                    current.append(path.name)
+            record = Path(staging) / manifest.name
+            record.write_text(json.dumps(current), encoding="utf-8")
+            record.replace(manifest)
+
+    def _export_columns(self, results: Dict, output_dir: Path):
         # Export data for each column
         for col_name, col_results in results['columns'].items():
             safe_name = str(col_name).replace(' ', '_').replace('(', '').replace(')', '')

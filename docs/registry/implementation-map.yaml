@@ -4126,13 +4126,13 @@ families:
     body_sha256: e0a944cd5773def980daaf04e142df91b86d8cda20ab8263ad7bfc143a024dcd
   - path: src/digitalmodel/structural/analysis/wall_thickness.py
     symbol: WallThicknessAnalyzer.check_combined_loading
-    line: 553
+    line: 558
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 918c9296b0c946d42dcc9b5a4addabf719c170910c0fe956827e978444744970
+    file_sha256: db026130aafcefaff279745c1b662a3cce924dc55f3abd80f3dded08d289c4a1
     body_sha256: 515bb0201a8a1e22cc71ace857ef19e39164b9eed76d11938ed3418d2b41ff66
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
@@ -19001,17 +19001,17 @@ families:
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: da6c5a0475c0aa9273d2eb3d6f369adbe2f1c4e70b5cd6091ecd06daa16724c1
+    file_sha256: 2b49cd12cf5e591a679822421fcc7fa9ae3bbf6a781597e739d300781d5e57d1
     body_sha256: 680b8e835df79bdfc99dac488270da6448aa4f77cb0e306266e435a9da5a0d5a
   - path: *a1be64db172
     symbol: SNCurve.from_test_data
-    line: 538
+    line: 554
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: *a411350be1e
-    file_sha256: da6c5a0475c0aa9273d2eb3d6f369adbe2f1c4e70b5cd6091ecd06daa16724c1
+    file_sha256: 2b49cd12cf5e591a679822421fcc7fa9ae3bbf6a781597e739d300781d5e57d1
     body_sha256: ca8330d02ad064831c4262a019eabfe245a1d2d33b982e40117cd3b6a1c06f4c
   - path: &a1e019db729 src/digitalmodel/signal_processing/signal_analysis/fatigue/damage.py
     symbol: &af59c010717 FatigueDamageCalculator.calculate_damage
@@ -19111,7 +19111,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: f8d7ce406d58c56e4634a2aea05cbace01dfa40831aaeb3982e620ee5b754a77
+    file_sha256: a91036f299eb494afb475d758adaf072d326ad48b210c944eb54fa67ef23efbc
     body_sha256: ca4b10885439c3b3df790ed3b982e3b69448cbfcf4683e0347fe5ed5637a14b1
   - path: *aa4fe7dc363
     symbol: build_config_from_args
@@ -19121,50 +19121,50 @@ families:
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: f8d7ce406d58c56e4634a2aea05cbace01dfa40831aaeb3982e620ee5b754a77
+    file_sha256: a91036f299eb494afb475d758adaf072d326ad48b210c944eb54fa67ef23efbc
     body_sha256: 9e643a9e8ac012e4556145821506dc4baa5132c590d3474b69bd943ba6aee29d
   - path: *aa4fe7dc363
     symbol: main
-    line: 326
+    line: 351
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: f8d7ce406d58c56e4634a2aea05cbace01dfa40831aaeb3982e620ee5b754a77
+    file_sha256: a91036f299eb494afb475d758adaf072d326ad48b210c944eb54fa67ef23efbc
     delegates_to:
     - {path: *aa4fe7dc363, symbol: build_config_from_args}
     - {path: *aa4fe7dc363, symbol: create_parser}
-    body_sha256: d7069c39d199a4c835e75717e174d5617526a74774f5fc19e27c88ab6dfb18a0
+    body_sha256: d1f90b8e8b7348572860633a132308722e19b27a811c689067192b4633834aa9
   - path: &aa1f4e1b005 src/digitalmodel/signal_processing/signal_analysis/orcaflex/analyzer.py
     symbol: TimeSeriesAnalyzer._analyze_column
-    line: 152
+    line: 240
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: c94e37672a800fd60e30a7594942f3a827478d2619c88b2952579c0cd469e427
+    file_sha256: 1f112f65693f069a2f590307d19e2462b314552de93b4e302dcc5d510ff4ac58
     body_sha256: 9ce30e3c39e2bf626d59094265649bff77f501caedc9ff146c239e1586351a3d
   - path: *aa1f4e1b005
     symbol: TimeSeriesAnalyzer._generate_outputs
-    line: 337
+    line: 429
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: c94e37672a800fd60e30a7594942f3a827478d2619c88b2952579c0cd469e427
-    body_sha256: bbf68ddc96f59cbdc2d4960d24abcf72db8c9e334593f831614cc094e78cc77c
+    file_sha256: 1f112f65693f069a2f590307d19e2462b314552de93b4e302dcc5d510ff4ac58
+    body_sha256: 71bc16f8f04b106acf82be43a73a88ba1308ee8b1558a30b334385ce86c2cc18
   - path: *aa1f4e1b005
     symbol: TimeSeriesAnalyzer._generate_summary
-    line: 458
+    line: 566
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a411350be1e
-    file_sha256: c94e37672a800fd60e30a7594942f3a827478d2619c88b2952579c0cd469e427
+    file_sha256: 1f112f65693f069a2f590307d19e2462b314552de93b4e302dcc5d510ff4ac58
     body_sha256: 7305e2eda3fdb2fa2dccb266585dd3bae5bdefe70861319d70bd941a3b4b8957
   - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/error_handling.py
     symbol: SafeAnalyzer.safe_rainflow_analysis
@@ -19188,13 +19188,13 @@ families:
     body_sha256: 54d415815ef3130ea9db40e35eb1881661a5aaa8483068431131bcf900a4c431
   - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
     symbol: TimeSeriesComponents.count_cycles
-    line: 736
+    line: 738
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a165089ad16
-    file_sha256: 767dc9170e4f350bc8cbb626e61a7118cc23c1c00f0383eda679a7732389c021
+    file_sha256: 7cb3164760c00a85fd2f83a15889774e529a0a600e76169d773c9c9cfdfa6bfb
     body_sha256: 8c93616bd6ed0bc3a49780be20d22a4f60d5f3556669f0676fa2df3f7396e5ed
   - path: &a03ffe46fdb src/digitalmodel/solvers/orcaflex/opp_time_series.py
     symbol: &af719d65c6b OPPTimeSeries.get_histogram_object_from_orcaflex_run
@@ -38506,7 +38506,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.net_internal_pressure
-  line: 324
+  line: 329
   families:
   - *ad7fa84c98c
   disposition: needs_review
@@ -40858,7 +40858,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
   symbol: GenericTimeSeriesReader._read_csv
-  line: 272
+  line: 330
   families:
   - *a453a1f09d6
   disposition: needs_review
@@ -46605,14 +46605,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
   symbol: GenericTimeSeriesReader.validate_mapping
-  line: 348
+  line: 407
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/signal_analysis/orcaflex/reader.py
   symbol: GenericTimeSeriesReader.validate_data
-  line: 385
+  line: 441
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -48565,14 +48565,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: PipeGeometry.validate_remaining_wall
-  line: 211
+  line: 216
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: DesignLoads.validate
-  line: 310
+  line: 315
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50000,7 +50000,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
   symbol: TimeSeriesComponents.filter_spectrum
-  line: 353
+  line: 355
   families:
   - wave-spectra
   disposition: needs_review
@@ -50728,7 +50728,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/signal_processing/time_series/time_series_components.py
   symbol: TimeSeriesComponents.count_cycles
-  line: 736
+  line: 738
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -57658,7 +57658,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness.py
   symbol: WallThicknessAnalyzer._solve_collapse_pressure
-  line: 504
+  line: 509
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57672,7 +57672,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f201.py
   symbol: _F201CollapseStrategy._solve_collapse_pressure
-  line: 74
+  line: 79
   families:
   - *ada1ca9f368
   disposition: needs_review

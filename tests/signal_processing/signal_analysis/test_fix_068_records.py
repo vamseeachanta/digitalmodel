@@ -70,6 +70,42 @@ def test_same_stems(tmp_path, config):
     assert sorted(ranges) == [20, 80]
 
 
+def test_corrected_input_refreshes_its_own_exports(tmp_path, config):
+    output = tmp_path / "out"
+    for directory, amplitude in [("a", 10), ("b", 40), ("a", 50)]:
+        path = record(tmp_path / directory / "load.csv", 20, [0, amplitude, 0, -amplitude] * 64)
+        TimeSeriesAnalyzer(config).process_file(path, output_dir=output)
+    # Peak-to-peak ranges are twice the amplitudes. Only a/load.csv changed.
+    assert pd.read_csv(output / "load/rainflow_Tension.csv")["range"].max() == 100
+    assert pd.read_csv(output / "load_2/rainflow_Tension.csv")["range"].max() == 80
+    assert len(list(output.rglob("rainflow_*.csv"))) == 2
+
+
+def test_default_plots_export_good_column_after_gap(tmp_path):
+    path = tmp_path / "load.csv"
+    values = np.ones(256)
+    values[20] = np.nan
+    pd.DataFrame({"Time": np.arange(256) / 20, "A": values,
+                  "B": [0, 10, 0, -10] * 64}).to_csv(path, index=False)
+    out = tmp_path / "out"
+    result = TimeSeriesAnalyzer().process_file(path, output_dir=out)
+    assert not result["analysis_complete"]
+    assert not (out / "load/analysis_A.png").exists()
+    assert (out / "load/analysis_B.png").stat().st_size > 0
+    assert pd.read_csv(out / "load/rainflow_B.csv")["range"].max() == 20
+
+
+@pytest.mark.parametrize("rate,places", [(60, 6), (30, 6), (128, 4)])
+def test_rounded_clock_peak(tmp_path, rate, places):
+    path = tmp_path / "tone.csv"
+    t = np.arange(256)
+    pd.DataFrame({"Time": np.round(t / rate, places),
+                  "Tension": np.cos(2 * np.pi * t / 8)}).to_csv(path, index=False)
+    result = TimeSeriesAnalyzer().process_file(path)
+    assert result["analysis_complete"]
+    assert peak(result) == pytest.approx(rate / 8, rel=0.002)
+
+
 def test_cli_failure(tmp_path, monkeypatch, capsys):
     values = np.cos(2 * np.pi * np.arange(256) / 8)
     values[20] = np.nan
@@ -466,6 +502,9 @@ def test_uniform_steps_domain():
     from digitalmodel.signal_processing.signal_analysis.orcaflex.reader import uniform_steps
     assert uniform_steps(np.arange(5, dtype=np.int32))
     assert not uniform_steps(np.array([0, 0.12, 0.24, 0.3]))
+    # Adjacent tick counts alone are insufficient. A sustained change
+    # from 78 to 79 ticks accumulates four ticks of drift at the midpoint.
+    assert not uniform_steps(np.cumsum([0] + [78] * 8 + [79] * 8) / 10000)
     for bad in ([0, np.nan, 2], [0], [True, False], [0, 1j], np.ma.masked_array([0, 1, 2], [0, 1, 0])):
         with pytest.raises((TypeError, ValueError)):
             uniform_steps(bad)

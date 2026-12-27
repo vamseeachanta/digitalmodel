@@ -42,7 +42,7 @@ from assetutilities.engine import engine as au_engine
 from colorama import Fore, Style
 from colorama import init as colorama_init
 
-from digitalmodel.signal_processing.time_axis import elapsed_seconds
+from digitalmodel.signal_processing.time_axis import elapsed_seconds, uniform_step
 
 _cumtrapz = getattr(scipy.integrate, "cumulative_trapezoid", None) or scipy.integrate.cumtrapz
 
@@ -171,15 +171,8 @@ class TimeSeriesComponents:
                     time = elapsed_seconds(
                         df[group_cfg["columns"]["time"]], "FFT time"
                     )
-                    steps = np.diff(time)
-                    if not steps.size or np.any(steps <= 0):
-                        raise ValueError("FFT timestamps must be finite, increasing and uniform")
-                    # Mean step over the record; one interval of a stored
-                    # timestamp carries its rounding error (epoch seconds in
-                    # a double are good to about 2.4e-7 s).
-                    time_step = (time[-1] - time[0]) / steps.size
-                    precision = 4 * np.spacing(np.max(np.abs(time)))
-                    if not np.allclose(steps, time_step, rtol=1e-6, atol=precision):
+                    time_step = uniform_step(time)
+                    if time_step is None:
                         raise ValueError("FFT timestamps must be finite, increasing and uniform")
                     average_fft_df = self.fft_window_analysis(cfg, signal, time_step)
                     average_fft_df = self.filter_spectrum(cfg, average_fft_df)

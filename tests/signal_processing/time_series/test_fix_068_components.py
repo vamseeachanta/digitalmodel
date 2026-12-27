@@ -91,6 +91,19 @@ def epoch_csv(cfg, tmp_path, times_text):
     return cfg
 
 
+@pytest.mark.parametrize("rate,places", [(60, 6), (30, 6), (128, 4)])
+def test_rounded_csv_clock(cfg, tmp_path, monkeypatch, rate, places):
+    times = [f"{k / rate:.{places}f}" for k in range(16)]
+    obj = TimeSeriesComponents(epoch_csv(cfg, tmp_path, times))
+    saved = {}
+    monkeypatch.setattr(obj, "save_fft_results",
+                        lambda c, signal, *a, **kw: saved.update(signal) or c)
+    obj.window_averaged_fft(cfg)
+    fft = saved["fft"]
+    # The CSV tone repeats every four samples, including on the rounded clock.
+    assert fft.loc[fft.power.idxmax(), "fft_freq"] == pytest.approx(rate / 4, rel=0.002)
+
+
 def test_epoch_timestamps(cfg, tmp_path, monkeypatch):
     # 1700000000.0 to 1700000001.5 in exact 0.1 s decimals. Doubles round the
     # intervals to 0.0999999 and 0.1000001 s; the record is still uniform.
