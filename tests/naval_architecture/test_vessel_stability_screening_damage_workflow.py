@@ -397,8 +397,9 @@ def test_router_free_surface_dims_for_floodwater(tmp_path):
     comp["free_surface"] = {"length_m": 12.0, "breadth_m": 8.0}
     cfg = router(_cfg(tmp_path, damage_cases=damage))
     row = cfg["vessel_stability_screening"]["damage_case_results"][0]
-    # Parallel-axis term = 1.025 * 0.8 * 96 * 4² = 1259.52 t m.
-    assert row["kg_fluid_m"] == pytest.approx(4.7642276 + (934.8 + 1259.52) / 8610.0, abs=1e-6)
+    # Parallel-axis term = 1.025 * 1.0 * 96 * 4² = 1574.4 t m: the surface
+    # permeability defaults to 1.0; volume permeability 0.8 does not apply.
+    assert row["kg_fluid_m"] == pytest.approx(4.7642276 + (934.8 + 1574.4) / 8610.0, abs=1e-6)
     assert row["status"] == "pass"
 
 

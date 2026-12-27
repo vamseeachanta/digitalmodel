@@ -60,7 +60,6 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from numbers import Real
 
 from digitalmodel.naval_architecture.vessel_stability_screening import (
     RHO_SEAWATER_T_M3,
@@ -76,6 +75,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     solve_equilibrium,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, in_range, positive
 
 __all__ = [
     "FloodedCompartment",
@@ -105,6 +105,8 @@ class FloodedCompartment:
     compartment open to the sea always has a free surface. Specify zero
     TCG for centred flooding and False for trapped water. For an open
     surface give its gross area and, if different from TCG, its offset.
+    ``surface_permeability`` (default 1.0) scales that area in the
+    off-centre free-surface term; volume ``permeability`` does not.
     """
 
     name: str
@@ -117,13 +119,25 @@ class FloodedCompartment:
     free_communication: bool
     waterplane_area_m2: float | None = None  # gross area at the flooded waterline
     surface_tcg_m: float | None = None  # defaults to TCG for vertical-sided spaces
+    surface_permeability: float = 1.0  # NAVSEA §4-4.3.1; not the volume permeability
 
     def __post_init__(self) -> None:
-        for name in ("volume_m3", "permeability", "vcg_m", "lcg_m", "tcg_m", "fsm_t_m"):
-            if not math.isfinite(getattr(self, name)):
+        checks = [(name, finite) for name in
+                  ("volume_m3", "permeability", "vcg_m", "lcg_m", "tcg_m", "fsm_t_m")]
+        checks.append(("surface_permeability", lambda n, v: in_range(
+            n, v, 0.0, 1.0, low_inclusive=False)))
+        if self.surface_tcg_m is not None:
+            checks.append(("surface_tcg_m", finite))
+        if self.waterplane_area_m2 is not None:
+            checks.append(("waterplane_area_m2", positive))
+        for name, check in checks:
+            try:
+                check(name, getattr(self, name))
+            except (TypeError, ValueError) as exc:
                 raise ValueError(
-                    f"flooded compartment '{self.name}': {name} must be finite"
-                )
+                    f"flooded compartment '{self.name}': {name} must be a finite "
+                    f"real number in its domain ({exc})"
+                ) from exc
         if type(self.free_communication) is not bool:
             raise ValueError(
                 f"flooded compartment '{self.name}': free_communication must be "
@@ -150,17 +164,33 @@ class FloodedCompartment:
             )
 
     def corrected_fsm(self, rho: float) -> float:
-        """NAVSEA Salvage Manual §4-4.4, centroidal FSM plus parallel-axis term."""
-        offset = self.tcg_m if self.surface_tcg_m is None else self.surface_tcg_m
-        if isinstance(offset, bool) or not isinstance(offset, Real) or not math.isfinite(offset):
-            raise ValueError("free surface offset must be finite and numeric")
+        """NAVSEA Salvage Manual §4-4.4, centroidal FSM plus parallel-axis term.
+
+        The off-centre term is ``rho * mu_s * a * y**2``, where ``a`` is the
+        gross free-surface area at the flooded waterline, ``mu_s`` the surface
+        permeability and ``y`` the surface offset. Surface permeability is
+        not volume permeability (§4-4.3.1): equipment low in a space lowers
+        the volume taken on but not the open surface. It defaults to 1.0,
+        the whole gross surface; give a lower value only with its basis.
+
+        Accepted domain: ``rho`` finite and positive; the offset finite;
+        ``waterplane_area_m2`` finite and positive; ``surface_permeability``
+        in (0, 1]. Booleans, NaN, None and non-real values are refused.
+        """
+        rho = positive("rho", rho)
+        raw = self.tcg_m if self.surface_tcg_m is None else self.surface_tcg_m
+        offset = finite("free surface offset", raw)
+        mu_s = in_range("surface_permeability", self.surface_permeability, 0.0, 1.0,
+                        low_inclusive=False)
         if not self.free_communication or offset == 0:
             return self.fsm_t_m
-        area = self.waterplane_area_m2
-        if (not isinstance(area, Real) or isinstance(area, bool)
-                or not math.isfinite(area) or area <= 0):
-            raise ValueError("off-centre free communication needs a positive waterplane_area_m2")
-        return self.fsm_t_m + rho * self.permeability * area * offset**2
+        try:
+            area = positive("waterplane_area_m2", self.waterplane_area_m2)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "off-centre free communication needs a positive waterplane_area_m2"
+            ) from exc
+        return self.fsm_t_m + rho * mu_s * area * offset**2
 
     def floodwater_t(self, water_density_t_m3: float = RHO_SEAWATER_T_M3) -> float:
         """Floodwater weight taken on: ``rho * permeability * volume``."""

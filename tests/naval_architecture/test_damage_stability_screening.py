@@ -67,6 +67,7 @@ slice-1 intact fixture; no client-derived values):
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.damage_stability_screening import (
@@ -562,3 +563,39 @@ def test_zero_net_plateau_ends_stability():
     curve = GZCurve((0, 10, 20, 30, 40), (0, .2, .3, .1, .1))
     a = damage_gz_analysis(curve, 1000, wind_heeling_arm_m=.1, static_heel_deg=5)
     assert a.range_beyond_equilibrium_deg == pytest.approx(25, abs=.0001)
+
+
+def _half_full_wings(**overrides):
+    # Second-reader case (PR #9212): solid equipment fills the lower half of
+    # each 40 m³ wing (volume permeability 0.5); the 20 m² surface is open.
+    kwargs = dict(volume_m3=40, permeability=.5, vcg_m=1.5, lcg_m=25, fsm_t_m=20/3,
+                  free_communication=True, waterplane_area_m2=20)
+    kwargs.update(overrides)
+    return [FloodedCompartment(str(y), tcg_m=y, **kwargs) for y in (-4, 4)]
+
+
+def _box_case(wings):
+    # W' = 960 + 2(0.5)(40)(1) = 1000 t -> T' = 2 m, KM' = 1 + 100/24 = 5.166667 m;
+    # KG' = (960 x 4.277778 + 40 x 1.5) / 1000 = 4.166667 m.
+    condition = build_loading_condition("box", [WeightItem("mass", 960, 4106.6666667/960, 25)])
+    table = HydrostaticTable(rows=tuple(
+        HydroRow(draft_m=d, displacement_t=500*d, km_m=d/2 + 100/(12*d),
+                 lcb_m=25, lcf_m=25, mct_t_m_per_cm=1, tpc_t_per_cm=5)
+        for d in (1, 2, 3)))
+    return added_weight_equilibrium(condition, table, wings, 1)
+
+
+def test_surface_term_ignores_volume_permeability():
+    # FSC = 2 (20/3 + 1 x 20 x 4²) / 1000 = 0.653333 m -> GM = 0.346667 m.
+    assert _box_case(_half_full_wings()).gm_fluid_m == pytest.approx(.346666667)
+    # A justified surface permeability of 0.5 halves the a·y² term:
+    # FSC = 2 (20/3 + 160) / 1000 = 0.333333 m -> GM = 0.666667 m.
+    eq = _box_case(_half_full_wings(surface_permeability=.5))
+    assert eq.gm_fluid_m == pytest.approx(.666666667)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), float("nan"), None, 0.0, 1.5,
+                                 np.timedelta64(1, "s"), 1j, "0.5"])
+def test_surface_permeability_domain(bad):
+    with pytest.raises(ValueError):
+        _box_case(_half_full_wings(surface_permeability=bad))
