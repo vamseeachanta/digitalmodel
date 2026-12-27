@@ -6,7 +6,8 @@ Comparator: every catalogue value is re-read here from the public Orcina A02, A0
 A04 and C03 model files held in this repository. They use the OrcaFlex SI
 unit system (m, te, kN), and the catalogue converts with exact factors
 (1 te = 1000 kg, 1 kN = 1000 N). The submerged mass is checked against a hand
-value for the A04 umbilical: 110.7072 - 1025 pi/4 0.248^2 = 61.1945 kg/m.
+value for the A04 umbilical: 110.7072 - 1025 pi/4 0.248^2 = 110.7072 - 49.5128
+= 61.1944 kg/m.
 """
 
 import json
@@ -240,9 +241,10 @@ def test_a02_steep_s_umbilical_pair(catalogue):
     validate_case_spec(spec)
     assert spec["structure"]["total_length_m"] == 137
     assert uc.base_case_spec("a02-umb-lower", DIRECTORY)["structure"]["total_length_m"] == 45
-    # Submerged mass: 116.1288 - 1025 pi/4 0.254^2 = 64.191 kg/m.
+    # Submerged mass: 0.254^2 = 0.064516; 805.0331 x 0.064516 = 51.938 kg/m;
+    # 116.1288 - 51.938 = 64.191 kg/m.
     props = uc.line_type(umb, 1025.0)
-    assert props["submerged_mass_kg_per_m"] == pytest.approx(64.191, abs=1e-3)
+    assert props["submerged_mass_kg_per_m"] == pytest.approx(64.191, abs=5e-4)
 
 
 def test_a02_pliant_s_umbilical_pair(catalogue):
@@ -273,11 +275,15 @@ def test_a02_pliant_s_umbilical_pair(catalogue):
 
 def test_derived_masses_match_hand_values(catalogue):
     props = uc.line_type(catalogue["line_types"]["a04-umbilical"], 1025.0)
-    assert props["displaced_mass_kg_per_m"] == pytest.approx(49.5127, rel=1e-5)
-    assert props["submerged_mass_kg_per_m"] == pytest.approx(61.1945, rel=1e-5)
-    # The A04 buoyancy section floats: 209.304 - 1025 pi/4 0.58497^2 = -66.168 kg/m.
+    # 1025 pi/4 = 805.0331; 0.248^2 = 0.061504; 805.0331 x 0.061504 = 49.5128 kg/m;
+    # 110.7072 - 49.5128 = 61.1944 kg/m. Tolerance: half a unit in the last digit.
+    assert props["displaced_mass_kg_per_m"] == pytest.approx(49.5128, abs=5e-5)
+    assert props["submerged_mass_kg_per_m"] == pytest.approx(61.1944, abs=5e-5)
+    # The A04 buoyancy section floats: 0.58497^2 = 0.342190; 805.0331 x 0.342190
+    # = 275.474 kg/m; 209.304 - 275.474 = -66.170 kg/m.
     buoyant = uc.line_type(catalogue["line_types"]["a04-umbilical-buoyancy"], 1025.0)
-    assert buoyant["submerged_mass_kg_per_m"] == pytest.approx(-66.168, rel=1e-4)
+    assert buoyant["displaced_mass_kg_per_m"] == pytest.approx(275.474, abs=5e-4)
+    assert buoyant["submerged_mass_kg_per_m"] == pytest.approx(-66.170, abs=5e-4)
 
 
 def test_base_case_spec_is_cited_and_schema_valid():

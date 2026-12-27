@@ -19,7 +19,9 @@ checks that every configuration section names a held line type.
 the eight sections of ``digitalmodel.parametrics.case_spec.CASE_SPEC_SCHEMA``;
 ``expand_matrix`` varies dotted paths of it with ``full_factorial``. A varied
 water depth changes the configuration, so the cited total length no longer
-applies and is set to ``None``.
+applies and is set to ``None``. A varied sea water density is carried into
+each case's line types and arch buoy, whose masses are worked out again from
+it; axes on those derived values, the sections or the total length are refused.
 
 Not covered (see #7296): cross-section build-up (tubes, hoses, electrical
 and fibre elements), allowable tension and stress, bend stiffener geometry,
@@ -75,6 +77,7 @@ import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.common.validate import in_range
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
@@ -89,6 +92,12 @@ DATABASE = "umbilicals"
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[4] / "data" / DATABASE
 
 _GEOMETRY_PATHS = ("environment.water_depth_m",)
+#: Spec paths whose values ``base_case_spec`` works out from the catalogue
+#: rows and the sea water density, or that feed such a value (the sections
+#: give the total length). An axis on one of them, above one or below one is
+#: refused: the case would carry values that do not belong together.
+_DERIVED_PATHS = ("line_types", "structure.sections", "structure.total_length_m",
+                  "structure.arch_buoy")
 
 
 def load_umbilicals(
@@ -201,11 +210,22 @@ def _check_end_connections(config: dict[str, Any]) -> None:
 
 
 def line_type(row: dict[str, Any], seawater_density_kg_m3: float) -> dict[str, Any]:
-    """Line type of a row, with displaced and submerged mass per metre."""
-    if not (isinstance(seawater_density_kg_m3, (int, float))
-            and math.isfinite(seawater_density_kg_m3) and seawater_density_kg_m3 > 0):
-        raise ValueError("seawater density must be a finite positive number")
-    displaced = seawater_density_kg_m3 * math.pi / 4.0 * row["outer_diameter_m"] ** 2
+    """Line type of a row, with displaced and submerged mass per metre.
+
+    Accepted domain: ``row`` is a line type row from ``load_umbilicals``
+    (its schema holds OD and mass finite and above zero);
+    ``seawater_density_kg_m3`` is a real, finite scalar above zero (Python
+    or NumPy integer or float, Fraction, Decimal), checked with
+    ``digitalmodel.common.validate.positive``. Booleans, NumPy booleans,
+    masked values, NaN, infinity, None, time spans, dates, complex values
+    and text are refused.
+
+    Raises:
+        TypeError: the density is not a real scalar.
+        ValueError: the density is not finite or not above zero.
+    """
+    rho = validate.positive("seawater density", seawater_density_kg_m3)
+    displaced = rho * math.pi / 4.0 * row["outer_diameter_m"] ** 2
     keys = ("role", "outer_diameter_m", "bending_stiffness_n_m2", "axial_stiffness_n",
             "torsional_stiffness_n_m2", "minimum_bend_radius_m",
             "normal_added_mass_coefficient", "normal_drag_coefficient",
@@ -289,8 +309,46 @@ def expand_matrix(
 
     Axis values are study inputs, not catalogue values: each case keeps them in
     ``parameters`` and its basis status is ``synthetic``.
+
+    Accepted domain: ``config_id`` is a configuration in the catalogue;
+    ``axes`` is a non-empty dict of dotted paths, each to a non-empty list
+    of values that ``full_factorial`` accepts. In every case the water depth
+    and the sea water density (``environment.water_depth_m`` and
+    ``environment.seawater_density_kg_per_m3``, set by their own axis or by
+    an ``environment`` axis) are real, finite and above zero, checked with
+    ``digitalmodel.common.validate.positive``. Booleans, NumPy booleans,
+    masked values, NaN, infinity, None, time spans, dates, complex values
+    and malformed text are refused (by ``full_factorial`` or the check).
+    The wave and current are study inputs passed through as given.
+
+    Each case's line types and arch buoy are worked out from that case's
+    density, so a density axis changes the displaced and submerged masses
+    and the arch buoy's net buoyancy. An axis on a derived path (see
+    ``_DERIVED_PATHS``: the line types, sections, total length and arch
+    buoy), on a path above one (``structure``) or below one is refused.
+
+    Raises:
+        CaseSpecError: axes are not a dict, are empty or malformed, name a
+            derived path, or give duplicate cases.
+        TypeError: a depth or density is not a real scalar.
+        ValueError: unknown configuration, or a depth or density that is not
+            finite or not above zero.
     """
+    if not isinstance(axes, dict):
+        raise CaseSpecError(f"axes must be a dict of paths to value lists, got {axes!r}")
+    for path in axes:
+        if not isinstance(path, str):
+            continue  # full_factorial names the bad path
+        for derived in _DERIVED_PATHS:
+            if path == derived or path.startswith(derived + ".") \
+                    or derived.startswith(path + "."):
+                raise CaseSpecError(
+                    f"path {path!r} cannot be varied: {derived} is worked out from the "
+                    "catalogue rows and the sea water density; vary those inputs instead")
+    catalogue = load_umbilicals(directory)
     base = base_case_spec(config_id, directory)
+    config = catalogue["configurations"][config_id]
+    names = [lt["name"] for lt in base["line_types"]]
     if any(path in axes for path in _GEOMETRY_PATHS):
         base["structure"]["total_length_m"] = None
         base["structure"]["total_length_note"] = (
@@ -301,7 +359,17 @@ def expand_matrix(
         "statement": (f"parametric variation of cited configuration {config_id}; the values "
                       "in parameters are study axes chosen by the caller, not cited values"),
     }
-    return full_factorial(base, axes)
+    cases = full_factorial(base, axes)
+    for case in cases:
+        env = case["environment"]
+        validate.positive("environment.water_depth_m", env.get("water_depth_m"))
+        rho = validate.positive("environment.seawater_density_kg_per_m3",
+                                env.get("seawater_density_kg_per_m3"))
+        case["line_types"] = [line_type(catalogue["line_types"][name], rho) for name in names]
+        if "arch_buoy" in config:
+            case["structure"]["arch_buoy"] = _arch_buoy(config["arch_buoy"], rho)
+        validate_case_spec(case)
+    return cases
 
 
 def load_case_specs(
