@@ -71,10 +71,10 @@ def test_three_rotations_follow_the_x_new_y_new_z_order(tmp_path):
     totals = assembly_totals(_edited_copy(tmp_path, "Block A", attitude), "Main Buoy")
     block = next(c for c in totals["components"] if c["name"] == "Block A")
     axes = _buoy_axes(attitude)
-    # Block A: position (1.6, 1.6, -2.0), local centre of mass (0, 0, 0.5),
-    # moments of inertia (16.3, 13.4, 22.1) te.m2 on its own axes.
+    # Block A: position (1.6, 1.6, -2.0), local centre of mass (0, 0, 0.5).
     raw = yaml.safe_load((MANIFOLD / "includes" / "08_buoys.yml").read_text(encoding="utf-8"))
     source = next(b for b in raw["6DBuoys"] if b["Name"] == "Block A")
+    assert source["MomentsOfInertia"] == [14.455, 14.455, 19.55]  # te.m2
     local = np.array(source["CentreOfMass"], dtype=float)
     expected = np.array(source["InitialPosition"], dtype=float) + axes @ local
     assert block["centre_of_mass_m"] == pytest.approx(expected, abs=1e-12)
