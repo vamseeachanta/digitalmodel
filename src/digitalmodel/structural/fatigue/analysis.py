@@ -585,7 +585,8 @@ class FatigueAnalysisEngine:
         Parameters
         ----------
         stress_ranges : list of float
-            Stress ranges to analyze (MPa)
+            Nonnegative ranges (MPa) with at least one positive value.
+            Zero has infinite life and is omitted from the table.
 
         Returns
         -------
@@ -597,10 +598,12 @@ class FatigueAnalysisEngine:
         results = {}
 
         safety_factor = _positive("safety_factor_target", self.config.safety_factor_target)
-        ranges = finite_values("stress_ranges", stress_ranges)
-        if ranges.ndim != 1 or not ranges.size or np.any(ranges <= 0):
-            raise ValueError("stress_ranges must contain positive ranges")
+        ranges = non_negative_values("stress_ranges", stress_ranges)
+        if ranges.ndim != 1 or not np.any(ranges > 0):
+            raise ValueError("stress_ranges must be a vector with at least one positive range")
         for stress_range in stress_ranges:
+            if stress_range == 0:
+                continue
 
             # Get allowable cycles from S-N curve
             N_allowable = self.sn_curve.get_allowable_cycles(stress_range)
@@ -630,7 +633,7 @@ class FatigueAnalysisEngine:
         high_stress : float, default=1000.0
             High stress range for analysis (MPa)
         low_stress_range : tuple, default=(1.0, 16.0)
-            Range of low stress values to analyze
+            Nonnegative endpoints (MPa). Zero is omitted after interpolation.
 
         Returns
         -------
@@ -640,9 +643,9 @@ class FatigueAnalysisEngine:
         logger.info("Performing shear data analysis")
 
         high_stress = _positive("high_stress", high_stress)
-        low_stress_range = finite_values("low_stress_range", low_stress_range)
-        if low_stress_range.shape != (2,) or np.any(low_stress_range <= 0):
-            raise ValueError("low_stress_range requires two positive endpoints")
+        low_stress_range = non_negative_values("low_stress_range", low_stress_range)
+        if low_stress_range.shape != (2,):
+            raise ValueError("low_stress_range requires two nonnegative endpoints")
 
         # High stress range calculation
         high_stress_cycles = self.sn_curve.get_allowable_cycles(high_stress)
@@ -651,7 +654,7 @@ class FatigueAnalysisEngine:
         low_stress_values = np.linspace(low_stress_range[0], low_stress_range[1], 15)
         low_stress_results = []
 
-        for low_stress in low_stress_values:
+        for low_stress in low_stress_values[low_stress_values > 0]:
             cycles = self.sn_curve.get_allowable_cycles(low_stress)
             low_stress_results.append({
                 'stress': float(low_stress),
@@ -987,19 +990,24 @@ class FatigueAnalysisEngine:
         ])
 
         # Engineering Assessment
+        factor_failed = _is_missing(safety_factor) or not within_limit(
+            config.safety_factor_target, safety_factor
+        )
+        factor_failure = "FAIL - Required safety factor not demonstrated"
         if missing:
             assessment = "NOT EVALUATED - total damage is missing"
-        elif total_damage < 0.1 and (_is_missing(safety_factor)
-                                     or not within_limit(config.safety_factor_target, safety_factor)):
-            assessment = "FAIL - Required safety factor not demonstrated"
+        elif not within_limit(total_damage, 1.0):
+            assessment = "CRITICAL - Damage exceeds limit, immediate action required"
+            if factor_failed:
+                assessment += f". {factor_failure}"
+        elif factor_failed:
+            assessment = factor_failure
         elif total_damage < 0.1:
             assessment = "ACCEPTABLE - Low damage, structure is safe"
         elif total_damage < 0.5:
             assessment = "MONITOR - Moderate damage, increase inspection frequency"
-        elif within_limit(total_damage, 1.0):
-            assessment = "CONCERN - High damage, detailed inspection required"
         else:
-            assessment = "CRITICAL - Damage exceeds limit, immediate action required"
+            assessment = "CONCERN - High damage, detailed inspection required"
 
         report_lines.extend([
             "ENGINEERING ASSESSMENT",
