@@ -1,0 +1,1 @@
+- The pressure-vessel screening deck (`generate_pv_apdl`) takes the optional #6787 results-export block (`export_load_case`), and `pv_distributed_loads` hands its pressure resultant (zero: no end cap, radial ring load self-balancing) to `equilibrium_gate` (#6787).
