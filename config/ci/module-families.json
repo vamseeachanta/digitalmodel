@@ -6492,6 +6492,7 @@
   "tests/marine_ops/marine_engineering/catenary/test_solver_seabed_friction.py": "marine-operations",
   "tests/marine_ops/marine_engineering/catenary/test_validate_catenary_targets.py": "marine-operations",
   "tests/marine_ops/marine_engineering/environmental_loading/test_current_surge_area_5973.py": "marine-operations",
+  "tests/marine_ops/marine_engineering/environmental_loading/test_legacy_phase2_surge_area_8571.py": "marine-operations",
   "tests/marine_ops/marine_engineering/environmental_loading/test_ocimf.py": "marine-operations",
   "tests/marine_ops/marine_engineering/environmental_loading/test_ocimf_data_provenance.py": "marine-operations",
   "tests/marine_ops/marine_engineering/environmental_loading/test_ocimf_inputs_7849.py": "marine-operations",
