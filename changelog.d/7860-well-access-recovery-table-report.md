@@ -1,0 +1,1 @@
+- The well_access module report revision H checks `recovery_comparison.field_ooip` (three synthetic sands and two blank sands: 100 MMbbl, a lower bound) and `recovery_table` (the revision G comparison: rows, units, caption below the table, ratio line and caveat) against hand calculation H7 (part of F5, #7860). The manifest digests are rebound; no earlier reported value changes.

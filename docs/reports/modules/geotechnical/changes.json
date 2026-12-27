@@ -135,8 +135,13 @@
     "revision": "AA"
   },
   {
-    "change": "Limits the hard group in Table 4ah to sand or very stiff to hard clay and identifies the assumed source. Anchor checks reject complex inputs. Spring reflection preserves the sign for unsigned force inputs and layer interpolation preserves zero at endpoints and at the worked zero crossing.",
-    "date": "2026-12-26",
+    "change": "Adds the spudcan reference pressures worked by hand: clay_resistance_kpa (Hu et al. 2015 Eq. 5 at zero sand thickness, 6.34 su + 0.56 k D = 135.2 kPa for su 20 kPa, k 1.5 kPa/m, D 10 m) and sand_resistance_kpa (circular-plate expression, 1611.365 kPa for D 10 m, d 5 m, gamma' 10 kN/m3, phi 30 deg). Fix F52: the spudcan number check raised OverflowError for an integer too large for a float; it now raises ValueError.",
+    "date": "2026-12-27",
     "revision": "AB"
+  },
+  {
+    "change": "Limits the hard group in Table 4ah to sand or very stiff to hard clay and identifies the assumed source. Anchor checks reject complex inputs. Spring reflection preserves the sign for unsigned force inputs and layer interpolation preserves zero at endpoints and at the worked zero crossing.",
+    "date": "2026-12-27",
+    "revision": "AC"
   }
 ]

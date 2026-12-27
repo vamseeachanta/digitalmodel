@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.rov import scatter_operability, seastate_operability
@@ -34,3 +35,12 @@ def test_scatter_uses_the_same_tie_rule_as_single_sea_state():
     assert seastate_operability(hs, 2.0).operable
     result = scatter_operability([{"hs": hs, "probability": 1.0}], 2.0)
     assert (result.n_operable, result.operability_pct) == (1, 100.0)
+
+
+def test_scatter_multiplies_float32_inputs_at_single_screen_precision():
+    limit, alpha = np.float32(2.8), np.float32(0.84)
+    # The supplied values multiply to 2.3519998865 m, outside the 1e-9 tie.
+    result = scatter_operability([{"hs": 2.352, "probability": 1.0}], limit, alpha)
+    assert not seastate_operability(2.352, limit, alpha).operable
+    assert (result.n_operable, result.operability_pct) == (0, 0.0)
+    assert result.hs_oplim == float(limit) * float(alpha)
