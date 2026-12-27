@@ -193,8 +193,8 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
         if gains[0] != gains[1]:
             extra = np.linspace(band[0], band[1], 17)
             f = np.union1d(grid, extra[(extra > grid[0]) & (extra < grid[-1])])
-            # The JONSWAP itself at every point (DNV-RP-C205 3.5.2, written
-            # out here), scaled by the trapezoid normalisation on the grid.
+            # The JONSWAP itself at every point (``_jonswap_shape``), scaled
+            # by the trapezoid normalisation on the grid.
             grid_wave = _jonswap_shape(2 * np.pi * f, period, 3.3) * (
                 4**2 / 16 / trapezoid(_jonswap_shape(omega, period, 3.3), omega))
         else:
@@ -283,12 +283,12 @@ def test_rao_refuses_invalid_fields_before_screening(tmp_path, field, bad):
     # Review case of round 2: a resonance narrower than the 0.00318 Hz wave
     # spacing. The wave grid alone gave 84.8683 years and a false pass.
     # Gauss-Legendre quadrature of the continuous PM, normalised by the
-    # trapezoid m0 on 0.02-8 rad/s, gives 49.131728 years (-0.074 %).
-    ([0, 0.1243, 0.125, 0.1257, 0.4], 75, 49.09556),
+    # trapezoid m0 on 0.02-8 rad/s, gives 49.131728 years (-0.072 %).
+    ([0, 0.1243, 0.125, 0.1257, 0.4], 75, 49.09656),
     # Round 1 case; it was refused as unconverged (0.89 damage change). With
     # the knots on the grid it converges; independent quadrature 24.828086
-    # years (-0.119 %).
-    ([0, 0.124, 0.126, 0.128, 0.4], 30, 24.79857),
+    # years (-0.117 %).
+    ([0, 0.124, 0.126, 0.128, 0.4], 30, 24.79904),
 ])
 def test_rao_peak_between_wave_points_is_resolved(tmp_path, freq, years, life):
     settings = _pm_screen(tmp_path)
@@ -310,13 +310,13 @@ def test_rao_peak_between_wave_points_is_resolved(tmp_path, freq, years, life):
     # Linear interpolation of S_wave gave 4.809386 years, a qualified pass.
     # Gauss-Legendre quadrature of the continuous JONSWAP, normalised by the
     # trapezoid m0 on 0.02-8 rad/s, gives 4.651741 years; the code gives
-    # 4.638519 (-0.28 %), so the 4.7-year design life fails.
-    (20.0, 7.0, 0.0516, 4.7, 4.638519, 4.651741, False),
+    # 4.638501 (-0.28 %), so the 4.7-year design life fails.
+    (20.0, 7.0, 0.0516, 4.7, 4.638501, 4.651741, False),
     # Ordinary resonances 0.0016 Hz above the peak, gamma 3.3. Linear
     # interpolation refused them as unconverged; independent 8.386678 and
     # 9.177504 years.
-    (15.0, 3.3, 1 / 15 + 0.0016, 8.0, 8.362768, 8.386678, True),
-    (12.0, 3.3, 1 / 12 + 0.0016, 9.0, 9.151396, 9.177504, True),
+    (15.0, 3.3, 1 / 15 + 0.0016, 8.0, 8.362931, 8.386678, True),
+    (12.0, 3.3, 1 / 12 + 0.0016, 9.0, 9.151507, 9.177504, True),
 ])
 def test_rao_peak_on_sharp_spectrum_uses_spectrum_density(
         tmp_path, tp, gamma, peak, years, life, expected, passes):
@@ -333,8 +333,49 @@ def test_rao_peak_on_sharp_spectrum_uses_spectrum_density(
     assert summary["passes"] is passes
 
 
+def test_rao_flat_plateau_on_sharp_spectrum_is_resolved(tmp_path):
+    """Round 4 review case: a flat 25 MPa/m plateau across a sharp JONSWAP peak.
+
+    Only sloped intervals were subdivided, so the plateau kept the wave grid
+    and gave 20.241319 years, a qualified pass (spacing change 0.99 %).
+    Gauss-Legendre quadrature of the continuous JONSWAP times the squared
+    RAO, normalised by the trapezoid m0 on 0.02-8 rad/s, gives m0 104.671378,
+    m2 10.365136 and 19.642162 years; the code gives 19.610139 (-0.16 %).
+    """
+    settings = _pm_screen(tmp_path)
+    loc = settings["locations"][0]
+    loc.update(rao_frequency_Hz=[0, 0.046, 0.049, 0.051, 0.054, 0.2],
+               rao_stress_MPa_per_m=[1, 1, 25, 25, 1, 0])
+    loc["sea_states"][0]["wave_spectrum"] = {"type": "jonswap", "Hs": 2.85, "Tp": 20, "gamma": 7}
+    result = rao_router({RAO: settings})[RAO]
+    (summary,) = result["locations"]
+    assert summary["fatigue_life_years"] == pytest.approx(19.610139, abs=0.000001)
+    assert summary["fatigue_life_years"] == pytest.approx(19.642162, rel=0.005)
+    assert summary["grid_qualified"] is True
+    assert summary["passes"] is False
+    with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
+        (row,) = list(csv.DictReader(stream))
+    assert row["passes"] == "False"
+
+
+def test_rao_points_subdivide_every_interval_unless_constant():
+    from digitalmodel.rao_spectral_fatigue.workflow import _rao_points
+
+    # Constant RAO: no added points, the fixed-gain screening grid.
+    assert _rao_points([0, 0.1, 0.4], [5, 5, 5], 16).size == 0
+    # Varying RAO: both knots-and-interior of every interval, flat ones included.
+    pts = _rao_points([0, 0.1, 0.2, 0.4], [1, 1, 3, 3], 4)
+    assert pts == pytest.approx([0, 0.025, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175,
+                                 0.2, 0.25, 0.3, 0.35, 0.4])
+
+
 def _jonswap_shape(w, tp, gamma):
-    """Unnormalised JONSWAP shape, DNV-RP-C205 (2014) Eq. 3.5.2, written out here."""
+    """Unnormalised JONSWAP shape in omega, written out here.
+
+    Same shape and sigma 0.07/0.09 as the published JONSWAP in the DNV Bladed
+    theory manual, "Wave Spectra" (Goda 1979 form); the equation number in
+    DNV-RP-C205 is not confirmed and is not cited.
+    """
     wp = 2 * math.pi / tp
     sigma = np.where(w <= wp, 0.07, 0.09)
     return w**-5 * np.exp(-1.25 * (wp / w) ** 4) * gamma ** np.exp(

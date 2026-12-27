@@ -129,10 +129,10 @@ def _stress_psd_from_rao(
     """S_stress(f) = |H(f)|**2 * S_wave(f), on the wave grid plus the RAO points.
 
     The grid defaults to the qualified response grid (RESPONSE_FREQ_MAX,
-    RESPONSE_N_POINTS). The RAO kinks inside the wave band, and
-    ``knot_subdivisions - 1`` evenly spaced points in each sloped RAO interval
-    (``_rao_points``), are added to it, so a resonance narrower than the wave spacing is integrated
-    rather than stepped over. S_wave at an added point is the spectrum itself
+    RESPONSE_N_POINTS). For an RAO that is not constant, its knots inside the
+    wave band and ``knot_subdivisions - 1`` evenly spaced points in each RAO
+    interval (``_rao_points``) are added to it, so a resonance or plateau
+    narrower than the wave spacing is integrated rather than stepped over. S_wave at an added point is the spectrum itself
     (the generator's closed-form shape, ``_shape_capturing_spectra``), scaled by the
     factor that renormalises the wave grid to Hs; Hs is therefore set on the
     wave grid, and the trapezoidal
@@ -237,24 +237,22 @@ def _shape_capturing_spectra():
 
 
 def _rao_points(rao_freq: list[float], rao_stress: list[float], parts: int):
-    """RAO kinks and interior points of each sloped RAO interval.
+    """RAO knots and ``parts - 1`` evenly spaced interior points of every RAO interval.
 
-    A knot is a kink where the slope changes; the RAO is constant outside its
-    band, so an end knot is a kink unless the end interval is flat. Each
-    interval whose end gains differ gets ``parts - 1`` evenly spaced interior
-    points, because |H|**2 is quadratic there. A flat RAO adds no points and
-    keeps the plain wave grid (the fixed-gain screening case).
+    Every interval is subdivided, flat ones included: a flat plateau of a
+    varying RAO can span the sharp part of the wave spectrum, and the wave grid
+    alone under-resolves it (#8919 review round 4, point 1). A constant RAO adds
+    no points and keeps the plain wave grid (the fixed-gain screening case).
     """
     import numpy as np
 
     f = np.asarray(rao_freq, dtype=float)
     h = np.asarray(rao_stress, dtype=float)
-    slope = np.concatenate(([0.0], np.diff(h) / np.diff(f), [0.0]))
-    kinks = f[slope[1:] != slope[:-1]]
-    sloped = np.flatnonzero(h[1:] != h[:-1])
+    if np.all(h == h[0]):
+        return np.empty(0)
     steps = np.arange(1, parts) / parts
-    interior = (f[sloped, None] + (f[sloped + 1] - f[sloped])[:, None] * steps).ravel()
-    return np.union1d(kinks, interior)
+    interior = (f[:-1, None] + np.diff(f)[:, None] * steps).ravel()
+    return np.union1d(f, interior)
 
 
 GRID_TOLERANCE = 0.01  # maximum relative damage change for either refinement

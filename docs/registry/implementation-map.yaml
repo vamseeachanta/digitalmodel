@@ -14867,7 +14867,7 @@ families:
     signals: *ad5eef87bc0
     relation: independent
     module: &a1a85d7c360 rao_spectral_fatigue/workflow.py
-    file_sha256: 35961dc86a8bfbd9d6c97a1f3b01f4faa7c69e4196edf212a48ee97af2651d5f
+    file_sha256: 20b9221111d1ae2b9f13a874af171295badc1ba20d00dc956a87819907d63035
     defects:
     - issue: 2543
       affected: not_checked
@@ -18884,7 +18884,7 @@ families:
     signals: *a799f0be845
     relation: caller
     module: *a1a85d7c360
-    file_sha256: 35961dc86a8bfbd9d6c97a1f3b01f4faa7c69e4196edf212a48ee97af2651d5f
+    file_sha256: 20b9221111d1ae2b9f13a874af171295badc1ba20d00dc956a87819907d63035
     delegates_to:
     - *a98516755c9
     body_sha256: 1c99c2d0b83d4354803beeeb80b4f23cde580a082e3e693ff60f41fbc7af5e88
@@ -31737,7 +31737,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *aa14d8977f7
   symbol: _wave_spectrum
-  line: 368
+  line: 366
   reason: *a0957e52299
   families: [wave-spectra]
 - path: src/digitalmodel/riser_database/loader.py
