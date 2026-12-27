@@ -274,10 +274,10 @@ def test_required_weight_alone_on_full_table_matches_direct(full, cols):
         assert res.verified and res.values[cols[0]] == direct[cols[0]]
 
 
-def test_required_weight_check_accepts_numpy_ints_and_ignores_fails(small):
+def test_required_weight_check_accepts_numpy_ints_and_verifies_fails(small):
     point = dict(W_s=np.int32(1234), D=0.5, Hs=np.int32(4), Tp=np.int64(11), V_ref=0.5, mu=0.6)
     res = F.lookup_stability(small, ["required_clay"], **point)
-    assert res.values["required_clay"] > 1234 and not res.verified
+    assert res.values["required_clay"] > 1234 and res.verified
 
 
 @pytest.mark.parametrize("cols", REQUIRED_ALONE + [["ratio_clay"], ["util_clay"]])
@@ -293,10 +293,10 @@ def test_missing_demand_column_is_confirmed_not_returned_as_nan(small, cols):
     assert res.verified and res.values[cols[0]] == F.f109_cell(**point)[cols[0]]
 
 
-def test_lookup_interpolated_fail_is_returned_unverified(small):
+def test_lookup_interpolated_fail_is_verified(small):
     point = dict(W_s=1234.5, D=0.5, Hs=4.0, Tp=11.0, V_ref=0.5, mu=0.6)
     res = F.lookup_stability(small, ["ratio_clay"], **point)
-    assert res.values["ratio_clay"] < 1 and not res.verified
+    assert res.values["ratio_clay"] < 1 and res.verified
 
 
 def test_lookup_default_outputs_keep_verdicts_and_checks(small):

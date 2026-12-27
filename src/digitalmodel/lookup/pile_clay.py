@@ -104,11 +104,6 @@ LOWER_BOUND_FLAGS = UNIFORM_FLAGS + ("tip_is_shaft",)
 PROFILE_FLAGS = ("any_layer_capped", "tip_psi_above_1")
 
 
-def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included)."""
-    return float(x)
-
-
 def _result_row(res) -> dict:
     return {
         "Q_total_kn": res.total_capacity_kn,
@@ -136,11 +131,12 @@ def uniform_cell(
     (wall thickness over outer diameter), when the module compares the plugged
     and unplugged tip.
     """
-    D, L, Su, sigma_v = _f(D), _f(L), _f(Su), _f(sigma_v)
+    D, L = _point_value("D", D), _point_value("L", L)
+    Su, sigma_v = _point_value("Su", Su), _point_value("sigma_v", sigma_v)
     if tip == "wall":
         if t_D is None:
             raise ValueError("tip='wall' needs t_D")
-        res = alpha_method_capacity(D, L, Su, sigma_v, Nc, wall_thickness_m=_f(t_D) * D)
+        res = alpha_method_capacity(D, L, Su, sigma_v, Nc, wall_thickness_m=_point_value("t_D", t_D) * D)
     else:
         if t_D is not None:
             raise ValueError("t_D is only used with tip='wall'")
@@ -177,9 +173,12 @@ def profile_layers(L: float, su0: float, k: float, gamma: float, dz: float = PRO
 
     Layers are ``dz`` thick except the last, which ends at ``L``.
     """
-    L, su0, k, gamma, dz = _f(L), _f(su0), _f(k), _f(gamma), _f(dz)
+    L, dz = _point_value("L", L), _point_value("dz", dz)
+    su0, k, gamma = _point_value("su0", su0), _point_value("k", k), _point_value("gamma", gamma)
     if not (math.isfinite(L) and L > 0 and math.isfinite(dz) and dz > 0):
         raise ValueError(f"L and dz must be finite and > 0, got L={L!r}, dz={dz!r}")
+    if su0 < 0 or su0 + k * L < 0:
+        raise ValueError("Su must be non-negative at the mudline and pile tip")
     n = max(1, math.ceil(L / dz - 1e-9))
     out = []
     for i in range(n):
@@ -202,7 +201,7 @@ def profile_cell(
 ) -> dict:
     """One cell of the profile table: linear Su(z), sigma_v'(z) = gamma' z, plugged tip."""
     layers = profile_layers(L, su0, k, gamma, dz)
-    res = alpha_method_capacity_multilayer(_f(D), layers, Nc, tip_condition="plugged")
+    res = alpha_method_capacity_multilayer(_point_value("D", D), layers, Nc, tip_condition="plugged")
     row = _result_row(res)
     row.update(_layer_outputs(layers))
     return row
@@ -216,7 +215,8 @@ def _layer_outputs(layers) -> dict:
     """
     per_layer = [skin_friction_clay(su, sv) for _t, su, sv in layers]
     alphas = [sf.alpha for sf in per_layer]
-    f_over_su = [sf.unit_friction_kpa / su for sf, (_t, su, _sv) in zip(per_layer, layers)]
+    f_over_su = [sf.unit_friction_kpa / su if su else sf.alpha
+                 for sf, (_t, su, _sv) in zip(per_layer, layers)]
     tip_su, tip_sv = layers[-1][1], layers[-1][2]
     return {
         "alpha": per_layer[-1].alpha,
@@ -389,22 +389,20 @@ CATEGORICAL_OUTPUTS = ("tip_basis",)
 # the physics they report: at L 10.5 m a layer count of 10.6 (second reader, round
 # 2), and at L 12 m, su0 0, k 2, gamma' 8 a tip friction of 23.4 kPa over a tip
 # strength of 23.0 kPa while the maximum f/Su read 1 (round 3). So
-# :func:`lookup_capacity` computes all of them directly; only the capacities are
-# interpolated.
+# :func:`lookup_capacity` computes all of them directly; capacities use the same layers.
 PROFILE_DIRECT_OUTPUTS = ("alpha", "f_kpa", "layers", "Su_tip_layer", "psi_tip_layer",
                           "alpha_max_layer", "alpha_min_layer", "f_over_su_max_layer")
 
 
 def _profile_direct(table: Table, point: Mapping[str, float]) -> dict:
-    """Layer outputs at ``point`` clamped to the grid, the point ``lookup`` interpolates at.
+    """Profile outputs at ``point`` clamped to the grid, the point ``lookup`` interpolates at.
 
     Outside the grid every output then belongs to the same clamped point, and
     ``outside_grid`` says so (at L 101 m: 100 m capacity and 100 m layers).
     """
     at = {a: min(max(point[a], table.axes[a][0]), table.axes[a][-1])
-          for a in ("L", "su0", "k", "gamma")}
-    return _layer_outputs(profile_layers(at["L"], at["su0"], at["k"], at["gamma"],
-                                         table.meta["layer_m"]))
+          for a in table.inputs}
+    return profile_cell(**at, dz=table.meta["layer_m"], Nc=table.meta["Nc"])
 
 
 def numeric_outputs(table: Table) -> list:
@@ -425,19 +423,15 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
                     **point) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` with the inputs and outputs checked.
 
-    * A NaN or infinite input is refused: the generic ``lookup`` gives NaN
-      outputs for it without listing the axis as outside the grid (#6170).
+    * Nonfinite inputs are refused.
     * An argument that is not a swept input is refused, and a fixed setting of
       the table (``tip``) must match the table's value. Otherwise a wall given to
       a plugged table would be dropped and the plugged result returned as trusted.
     * Only numeric outputs are interpolated. ``tip_basis`` is text; the default
       is every numeric output, and a text or unknown name is refused.
-    * A name asked for twice is returned once: the generic ``lookup`` adds one
-      interpolation per occurrence, which doubled the value.
-    * On the profile table the layer outputs (:data:`PROFILE_DIRECT_OUTPUTS`:
-      tip alpha and f, layer count, tip-layer Su and psi, layer maxima) are
-      computed directly at the point clamped to the grid, and only when asked
-      for; the capacities are interpolated.
+    * A name asked for twice is returned once.
+    * The profile table evaluates capacities and layer properties together
+      at the requested geometry, clamped to the grid.
     """
     unexpected = sorted(k for k in point if k not in table.inputs and k not in table.fixed)
     if unexpected:
@@ -462,12 +456,9 @@ def lookup_capacity(table: Table, outputs: Optional[Sequence[str]] = None,
     if bad:
         raise ValueError(f"cannot interpolate {bad}; numeric outputs are {numeric}")
     outputs = list(dict.fromkeys(outputs))  # order kept, each name once
-    direct = [c for c in outputs if "layer_m" in table.meta and c in PROFILE_DIRECT_OUTPUTS]
-    # The generic lookup reads an empty list as "all outputs", text included, so a
-    # request for layer outputs alone still interpolates one capacity, then drops it.
-    res = lookup(table, clean, [c for c in outputs if c not in direct] or ["Q_total_kn"])
-    layer = _profile_direct(table, clean) if direct else {}
-    res.values = {c: layer[c] if c in direct else res.values[c] for c in outputs}
+    res = lookup(table, clean, outputs)
+    if "layer_m" in table.meta:
+        res.apply_cell(_profile_direct(table, clean))
     off = [c for c, v in res.values.items() if not math.isfinite(v)]
     if off:
         raise ValueError(f"non-finite interpolated output {off} at {clean}")

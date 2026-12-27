@@ -281,6 +281,9 @@ def build_table(
     than ``sg_tol``.
     """
     over = dict(grid or {})
+    unknown = set(over) - set(AXES)
+    if unknown:
+        raise ValueError(f"unsupported grid axes {sorted(unknown)}")
     g = {a: list(over.get(a, vals)) for a, vals in AXES.items()}
     # FIXED goes in as the sweep's fixed inputs, so that ``lookup`` accepts a
     # held input only at its held value.
@@ -528,7 +531,10 @@ def lookup_weight(table: Table, outputs: Optional[Sequence[str]] = None,
             clean[a] = _number(a, raw)
     res = lookup(table, clean, outputs)
     key = "equivalent_coating_density_kg_m3"
-    if key in res.values:
+    geometry = ("steel_od_m", "wall_m", "concrete_m", "corrosion_coating_m")
+    if not res.outside_grid and any(clean[a] not in table.axes[a] for a in geometry):
+        res.apply_cell(cell(**clean))
+    elif key in res.values:
         res.values[key] = equivalent_coating_density(
             clean["steel_od_m"], clean["corrosion_coating_m"],
             clean["corrosion_coating_density_kg_m3"], clean["concrete_m"],

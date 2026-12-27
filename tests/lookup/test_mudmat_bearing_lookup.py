@@ -467,4 +467,4 @@ def test_deckhand_summary_skips_deep_cells_once_k_follows_arctan():
     assert res["max_rel_diff"] < 1e-12
     if not _k_held():
         assert len(res["skipped"]) == deep and len(res["cells"]) == 14 - deep
-        assert all(s["reason"].startswith("D >= B'") for s in res["skipped"])
+        assert all(s["reason"].startswith("D > B'") for s in res["skipped"])

@@ -58,7 +58,7 @@ class Table(list):
         meta: Optional[Mapping[str, Any]] = None,
     ) -> None:
         super().__init__(rows)
-        self.axes = {k: sorted(float(v) for v in vals) for k, vals in axes.items()}
+        self.axes = {k: sorted(_axis_value(k, v) for v in vals) for k, vals in axes.items()}
         self.inputs = list(self.axes)
         flags = list(dict.fromkeys(flags))
         for c in dict.fromkeys(outputs):
@@ -69,6 +69,37 @@ class Table(list):
         self.fixed = dict(fixed or {})
         self.meta = dict(meta or {})
         self._index: Optional[dict] = None
+
+    def sort(self, *, key=None, reverse=False):
+        try:
+            super().sort(key=key, reverse=reverse)
+        finally:
+            self._index = None
+
+    def reverse(self):
+        self._index = None
+        super().reverse()
+
+    def __setitem__(self, key, value):
+        self._index = None
+        super().__setitem__(key, value)
+
+    # A removal and insertion can restore the length before the next lookup.
+    def pop(self, index=-1):
+        self._index = None
+        return super().pop(index)
+
+    def remove(self, value):
+        self._index = None
+        super().remove(value)
+
+    def clear(self):
+        self._index = None
+        super().clear()
+
+    def __delitem__(self, key):
+        self._index = None
+        super().__delitem__(key)
 
     # -- indexing ---------------------------------------------------------
     def key(self, row: Mapping[str, Any]) -> tuple:
@@ -215,7 +246,7 @@ def sweep(
     """
     fixed = dict(fixed or {})
     axis_scale = dict(axis_scale or {})
-    axes = {k: sorted({float(v) for v in vals}) for k, vals in grid.items()}
+    axes = {k: sorted({_axis_value(k, v) for v in vals}) for k, vals in grid.items()}
     if not axes:
         raise ValueError("grid must name at least one axis")
     if any(len(v) == 0 for v in axes.values()):
@@ -312,6 +343,18 @@ class LookupResult:
     checks_failed: list = field(default_factory=list)  # reasons from the table's lookup check
     bool_mix: list = field(default_factory=list)  # boolean outputs that differ over the cell
 
+    def apply_cell(self, row: Mapping[str, Any]) -> None:
+        """Use point values for nonlinear outputs, retaining corner warnings."""
+        for name in self.values:
+            if name in row and name not in self.bool_mix:
+                self.values[name] = row[name]
+                if math.isnan(_num(row[name])) and name not in self.nan_outputs:
+                    self.nan_outputs.append(name)
+        for name, value in list(self.flags.items()):
+            if name in row and not _same_value(value, row[name]):
+                self.flag_boundary.append(name)
+                self.flags[name] = row[name]
+
     @property
     def trusted(self) -> bool:
         return not (self.outside_grid or self.flag_boundary or self.nonfinite_mix
@@ -325,7 +368,10 @@ def _is_bool(x: Any) -> bool:
 
 def _coord(point: Mapping[str, Any], axis: str) -> float:
     """``point[axis]`` as a float; a NaN or infinite value is refused."""
-    value = point[axis]
+    return _axis_value(axis, point[axis])
+
+
+def _axis_value(axis: str, value: Any) -> float:
     if (_is_bool(value) or not isinstance(value, Real)
             or getattr(getattr(value, "dtype", None), "kind", None) == "m"):
         raise ValueError(f"axis {axis!r} requires a real number")
@@ -353,10 +399,14 @@ def _bracket(vals: Sequence[float], x: float) -> tuple[int, float, bool]:
 
 
 def lookup(
-    table: Table, point: Mapping[str, float], outputs: Optional[Sequence[str]] = None
+    table: Table, point: Mapping[str, float], outputs: Optional[Sequence[str]] = None,
+    *, log_axes: Sequence[str] = (),
 ) -> LookupResult:
     """Multilinear interpolation of ``outputs`` at ``point``.
 
+    Axes listed in ``log_axes`` use logarithmic distances between positive nodes.
+    The F101 defect and wall sizing tables evaluate trusted off-node
+    outputs at the requested geometry using their cell functions.
     Points outside an axis range are clamped to the edge and that axis is
     listed in ``outside_grid``. Flags that are not equal at every corner of
     the enclosing cell are listed in ``flag_boundary``: the interpolated value
@@ -396,7 +446,14 @@ def lookup(
     brackets = {}
     outside = []
     for a in table.inputs:
-        i, w, clamped = _bracket(table.axes[a], _coord(point, a))
+        x = _coord(point, a)
+        vals = table.axes[a]
+        i, w, clamped = _bracket(vals, x)
+        if a in log_axes and 0 < w < 1:
+            if vals[i] <= 0:
+                raise ValueError(f"logarithmic axis {a!r} requires positive nodes")
+            span = math.log1p((vals[i + 1] - vals[i]) / vals[i])
+            w = math.log1p((x - vals[i]) / vals[i]) / span
         brackets[a] = (i, w)
         if clamped:
             outside.append(a)
@@ -451,11 +508,35 @@ def lookup(
     result = LookupResult(acc, outside, boundary, uniform, corners, nonfinite_mix=mixed,
                           nan_outputs=nan_outputs)
     result.bool_mix = bool_mix
+    if result.trusted and any(0 < w < 1 for _, w in brackets.values()):
+        # These pressure tables expose lookup directly. Evaluate between
+        # nodes to keep sizing, capacity and the containment check consistent.
+        cell = _pressure_cell(table)
+        if cell is not None:
+            result.apply_cell(cell(**table.fixed, **{a: _coord(point, a) for a in table.inputs}))
     hook = _lookup_check(table)
     if hook is not None and not outside:
         pt = {a: _coord(point, a) for a in table.inputs}
         result.checks_failed = list(hook(pt, {**uniform, **acc}))
     return result
+
+
+def _pressure_cell(table: Table) -> Optional[Callable]:
+    """Only known functions may be selected by a CSV sidecar."""
+    function = table.meta.get("function")
+    if function == "digitalmodel.asset_integrity.dnv_rp_f101.dnv_f101_psf":
+        from .f101 import f101_cell
+
+        return f101_cell
+    if function == "digitalmodel.subsea.pipeline.pipeline_pressure.dnv_wall_thickness":
+        from .wall_thickness import dnv_cell
+
+        return dnv_cell
+    if function == "digitalmodel.process_piping.b31_wall_thickness.compare_b31_wall_thickness":
+        from .wall_thickness import b31_cell
+
+        return b31_cell
+    return None
 
 
 def _lookup_check(table: Table) -> Optional[Callable]:
@@ -566,14 +647,23 @@ def save(table: Table, stem: str | Path) -> dict:
     stem = Path(stem)
     stem.parent.mkdir(parents=True, exist_ok=True)
     cols = _columns(table)
-    paths = {"csv": stem.with_suffix(".csv"), "meta": stem.with_suffix(".meta.json")}
+    paths = {"csv": Path(f"{stem}.csv"), "meta": Path(f"{stem}.meta.json")}
+    # Keep ordinary CSV columns readable. Tag ambiguous flags (e.g. "01")
+    # with JSON types so that reloading never merges two distinct regimes.
+    typed = [
+        c for c in table.flags
+        if any(isinstance(r.get(c), str) and not isinstance(_parse(r[c]), str) for r in table)
+    ]
     with open(paths["csv"], "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()
         for r in table:
-            w.writerow({c: (repr(v) if isinstance(v, float) else v) for c, v in r.items()})
+            row = {c: (repr(v) if isinstance(v, float) else v) for c, v in r.items()}
+            for c in typed:
+                row[c] = json.dumps(_flag_key(r.get(c)))
+            w.writerow(row)
     paths["meta"].write_text(
-        json.dumps(_meta_doc(table), indent=1, default=str) + "\n", encoding="utf-8"
+        json.dumps({**_meta_doc(table), "typed_flags": typed}, indent=1, default=str) + "\n", encoding="utf-8"
     )
     try:
         import pyarrow as pa
@@ -581,8 +671,8 @@ def save(table: Table, stem: str | Path) -> dict:
     except ImportError:
         return paths
     data = {c: [r.get(c) for r in table] for c in cols}
-    pq.write_table(pa.table(data), stem.with_suffix(".parquet"))
-    paths["parquet"] = stem.with_suffix(".parquet")
+    pq.write_table(pa.table(data), Path(f"{stem}.parquet"))
+    paths["parquet"] = Path(f"{stem}.parquet")
     return paths
 
 
@@ -602,7 +692,9 @@ def read_csv(path: str | Path) -> Table:
     path = Path(path)
     doc = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
     with open(path, newline="", encoding="utf-8") as fh:
-        rows = [{k: _parse(v) for k, v in r.items()} for r in csv.DictReader(fh)]
+        typed = set(doc.get("typed_flags", ()))
+        rows = [{k: json.loads(v) if k in typed else _parse(v) for k, v in r.items()}
+                for r in csv.DictReader(fh)]
     return Table(
         rows,
         axes=doc["axes"],

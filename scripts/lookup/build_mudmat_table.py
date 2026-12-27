@@ -160,7 +160,7 @@ def _deckhand(tables_rows, k_held=None):
     """Compare the recorded tool outputs with the table, as the test does.
 
     The tool outputs were recorded while the tool held k = 1 for D/B' > 1. Once
-    the module uses k = arctan(D/B') there (#6073), a cell with D >= B' is not
+    the module uses k = arctan(D/B') there (#6073), a cell with D > B' is not
     compared, and is listed under ``skipped`` with the reason.
     """
     if k_held is None:
@@ -173,7 +173,7 @@ def _deckhand(tables_rows, k_held=None):
             skipped.append({"table": c["table"], "inputs": c["inputs"],
                             "tool_vcap_kn": c["vertical_capacity_kn"],
                             "table_vcap_kn": row["vcap_kn"],
-                            "reason": "D >= B': module uses k = arctan(D/B') (#6073), "
+                            "reason": "D > B': module uses k = arctan(D/B') (#6073), "
                                       "the recorded tool output holds k = 1"})
             continue
         rel = 0.0

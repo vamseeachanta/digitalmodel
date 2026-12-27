@@ -156,6 +156,9 @@ def f109_cell(
         _real(n, x) for n, x in zip(_AXES, (W_s, D, Hs, Tp, V_ref, mu)))
     if D <= 0.0:
         raise ValueError(f"D must be positive, got {D!r}")
+    KC_anchor = _real("KC_anchor", KC_anchor)
+    if KC_anchor <= 0:
+        raise ValueError("KC_anchor must be positive")
     soils = dict(SOILS if soils is None else soils)
     Us, Tu = _wave(Hs, Tp, D, float(depth_m))
     if not (Us > 0.0 and Tu > 0.0):
@@ -340,7 +343,7 @@ def _verdict_columns(table: Table) -> list:
 
 def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
                      *, verify: bool = True, **point: float) -> LookupResult:
-    """Interpolate at ``point``, and confirm every pass by a direct call.
+    """Interpolate at ``point``, and confirm demand and verdicts by a direct call.
 
     ``point`` must name exactly the table's swept inputs (``W_s``, ``D``,
     ``Hs``, ``Tp``, ``V_ref``, ``mu``). Any other keyword, such as
@@ -361,15 +364,9 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
     and ``util_<soil>`` are then formed with the point's own ``W_s``, so they
     are exact along ``W_s``. Other numeric outputs are interpolated linearly.
 
-    With ``verify=True`` (default) :func:`f109_cell` is called at the point,
-    and every requested value is replaced by the direct one, when either an
-    interpolated demand passes (``required_<soil>`` or its log10 at most
-    ``W_s``, ratio ``>= 1``, utilisation ``<= 1``; each alone suffices) or a
-    non-numeric output (``stable_<soil>``, ``governing_<soil>``, ``low_kc``)
-    is requested. Interpolation can put a failing pipe above 1 (in the
-    low-KC branch by more than a factor of ten, #6253), so no pass is
-    returned unconfirmed. ``result.verified`` is then True. An interpolated
-    fail is returned as is; it can be a false fail, never a false pass.
+    By default a request for a demand or verdict returns direct values for
+    every requested column. Interpolation can reverse either decision near
+    the low-KC switch. The result records verification in its verified field.
     With ``verify=False`` the values are the raw interpolation and a
     non-numeric output raises ``ValueError``.
     """
@@ -428,14 +425,8 @@ def lookup_stability(table: Table, outputs: Optional[Sequence[str]] = None,
             values[c] = W / req
         else:
             values[c] = req / W
-    # A demand at or below the supplied weight is a pass in every form it is
-    # asked for (ratio, utilisation, required weight or its log10), so each one
-    # is confirmed. Only a finite demand above W_s skips the direct call: a NaN
-    # (missing column or node) is not a fail, so it is confirmed too.
-    passed = any(not 10.0 ** res.values[f"log10_required_{s}"] > W
-                 for s in dict.fromkeys(demand))
     res.verified = False
-    if verify and (categorical or passed):
+    if verify and (categorical or demand):
         cell = f109_cell(**{a: point[a] for a in inputs})
         values = {c: cell[c] for c in wanted}
         res.verified = True

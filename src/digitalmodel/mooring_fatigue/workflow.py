@@ -1,9 +1,9 @@
 """Durable workflow for metallic mooring-line fatigue screening.
 
 Chain and wire rope use the component curves in :mod:`.curves`
-(DNVGL-OS-E301 or API RP 2SK). A DNV-RP-C203 welded-detail class overstates
-chain life about 16 times, so it is refused unless the input states why it
-applies (``welded_detail_override``); the result then repeats that statement.
+(DNVGL-OS-E301 or API RP 2SK). At 65 MPa in seawater with cathodic
+protection, welded class D predicts about 16 times the studless chain life.
+A welded-detail override requires a reason, repeated in the result.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.fatigue.damage import miner_damage
-from digitalmodel.fatigue.rainflow import rainflow_count, stress_histogram
+from digitalmodel.fatigue.rainflow import rainflow_count
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.mooring_fatigue.curves import (
     CHAIN,
@@ -27,7 +27,7 @@ from digitalmodel.mooring_fatigue.curves import (
     TENSION_RATIO,
     orq_breaking_strength_kN,
 )
-from digitalmodel.riser_fatigue.validation import finite_number
+from digitalmodel.riser_fatigue.validation import finite_number, real_number
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
@@ -62,6 +62,8 @@ def router(cfg: dict) -> dict:
     refuse_unknown_keys("mooring_fatigue", settings, BLOCK_KEYS)
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
+    if dff < 1:
+        raise ValueError("mooring_fatigue dff must be at least 1")
 
     rows: list[dict[str, Any]] = []
     summaries = []
@@ -150,10 +152,13 @@ def _load_bins(line: dict[str, Any], curve: _LineCurve) -> list[dict[str, float]
         bins = _history_bins(line[route], line)
     else:
         per_kN = _load_per_kN(line, curve)
+        strength = curve.reference_strength_kN if _material(line) != CHAIN else None
         if route == "tension_range_bins":
             bins = [_load_bin_from_tension(item, per_kN) for item in line[route]]
+            if strength is not None and any(b["tension_range_kN"] >= strength for b in bins):
+                raise ValueError("tension range must be below breaking_strength_kN")
         else:
-            bins = _history_bins([float(value) * per_kN for value in line[route]], line)
+            bins = _history_bins(line[route], line, per_kN, strength)
     return _require_bins(bins)
 
 
@@ -189,34 +194,38 @@ def _stress_bin_from_stress(item: dict[str, Any]) -> dict[str, float]:
     }
 
 
-def _history_bins(values: list[Any], line: dict[str, Any]) -> list[dict[str, float]]:
-    samples = np.asarray(values, dtype=float)
-    if not np.isfinite(samples).all():
-        raise ValueError("mooring_fatigue history samples must be finite")
-    # One history covers an unknown share of the design life, so the count is required.
-    repeat_count = _first_float(line, ("n_repeats", "n_histories"), "n_repeats")
-    n_bins = _bin_count(line.get("n_bins", 20))
-    cycles = rainflow_count(samples)
-    histogram = stress_histogram(cycles, n_bins=n_bins)
-    histogram["cycles"] = histogram["cycles"] * repeat_count
-    if histogram.empty:
-        if samples.size == 0 or not np.all(samples == samples[0]):
-            raise ValueError("mooring_fatigue line must contain at least one cycle bin")
-        # A flat history has no reversal (#5965): one bin of zero load and
-        # zero cycles records that no cycle was counted; its damage is 0.
+def _history_bins(values, line, scale=1.0, strength=None) -> list[dict[str, float]]:
+    raw = np.asarray(values, dtype=object)
+    if raw.ndim != 1 or raw.size < 2:
+        raise ValueError("mooring_fatigue history needs at least two samples")
+    samples = np.array([real_number(x, "mooring_fatigue history samples", positive=False)
+                        for x in raw])
+    if strength is not None and (samples.min() < 0 or samples.max() >= strength):
+        raise ValueError("wire tension must be non-negative and below breaking_strength_kN")
+    repeats = _first_float(line, ("n_repeats", "n_histories"), "n_repeats")
+    _bin_count(line.get("n_bins", 20))  # legacy input, no rounding of counted ranges
+    if np.all(samples == samples[0]):
         return [{"stress_range": 0.0, "cycles": 0.0, "tension_range_kN": math.nan}]
+
+    # The first block includes the two free ends. Each additional block
+    # inserts a closed peak-to-peak record, including the last-to-first join.
+    # Count that record once, even for millions of repeats.
+    counts = rainflow_count(samples).groupby("stress_range")["cycles"].sum()
+    if repeats > 1:
+        peak = int(samples.argmax())
+        period = np.concatenate((samples[peak:], samples[:peak + 1]))
+        extra = rainflow_count(period).groupby("stress_range")["cycles"].sum()
+        counts = counts.add(extra * (repeats - 1), fill_value=0.0)
+    else:
+        counts *= repeats
     return [
-        {
-            "stress_range": float(row["stress_range"]),
-            "cycles": float(row["cycles"]),
-            "tension_range_kN": math.nan,
-        }
-        for _, row in histogram.iterrows()
+        {"stress_range": load * scale, "cycles": count, "tension_range_kN": math.nan}
+        for load, count in counts.items()
     ]
 
 
 def _bin_count(value: Any) -> int:
-    """Return a positive whole bin count; zero bins would drop every cycle."""
+    """Validate the legacy histogram setting for existing callers."""
     if isinstance(value, (bool, np.bool_)):
         raise ValueError("mooring_fatigue n_bins must be a positive whole number")
     try:
@@ -284,8 +293,9 @@ def _line_curve(line: dict[str, Any], settings: dict[str, Any]) -> _LineCurve:
     if given.get("welded_detail_override") is None:
         raise ValueError(
             f"mooring_fatigue curve {name} is a DNV-RP-C203 welded-detail class, "
-            f"which is not valid for {material}: class D overstates studless chain "
-            f"life about 16 times. Use one of {_curves_for(material)}, or state in "
+            f"which is not valid for {material}. At 65 MPa in seawater with cathodic "
+            "protection, class D predicts about 16 times the studless chain life. "
+            f"Use one of {_curves_for(material)}, or state in "
             "sn_curve.welded_detail_override why the class applies"
         )
     return _LineCurve(sn_curve, _basis(

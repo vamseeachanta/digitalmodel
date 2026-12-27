@@ -185,10 +185,9 @@ def _mooring_moving(tmp_path, bins):
 
 
 def test_mooring_moving_history_fails_with_default_bins(tmp_path):
-    # Two half cycles of 100 MPa per repeat; 20 bins centre the range at
-    # 100.025 MPa: 1e5 * 100.025**3 / 6e10 = 1.667917 (second reader, round 3).
+    # Two half cycles at the counted 100 MPa per repeat, independent of bin count.
     out = _mooring_moving(tmp_path, 20)
-    assert out["governing_damage"] == pytest.approx(1e5 * 100.025**3 / 6e10, rel=1e-9)
+    assert out["governing_damage"] == pytest.approx(1e5 * 100**3 / 6e10, rel=1e-9)
     assert out["screening_status"] != "pass"
 
 
@@ -202,7 +201,7 @@ def test_mooring_moving_history_refuses_a_nonpositive_bin_count(tmp_path, bins):
 @pytest.mark.parametrize("bins", [np.int32(20), 20.0])
 def test_mooring_accepts_whole_bin_counts(tmp_path, bins):
     out = _mooring_moving(tmp_path, bins)
-    assert out["governing_damage"] == pytest.approx(1e5 * 100.025**3 / 6e10, rel=1e-9)
+    assert out["governing_damage"] == pytest.approx(1e5 * 100**3 / 6e10, rel=1e-9)
 
 
 def test_mooring_empty_history_is_refused(tmp_path):

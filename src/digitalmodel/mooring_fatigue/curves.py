@@ -27,6 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from digitalmodel.fatigue._deterministic import deterministic_power
+from digitalmodel.riser_fatigue.validation import real_number
 
 CHAIN = "CHAIN"
 STEEL_WIRE = "STEEL-WIRE"
@@ -67,6 +68,9 @@ class MooringCurve:
         """Return the curve with ``K`` evaluated at one mean load ratio."""
         if self.log_k_mean_load is None:
             raise ValueError(f"{self.curve_id} has no mean load term")
+        mean_load_ratio = real_number(mean_load_ratio, "mean_load_ratio")
+        if mean_load_ratio >= 1:
+            raise ValueError("mean_load_ratio must be below 1")
         a, b = self.log_k_mean_load
         values = {**self.__dict__, "log_k_mean_load": None,
                   "intercept": 10.0 ** (a - b * mean_load_ratio)}
@@ -76,10 +80,16 @@ class MooringCurve:
         """Cycles to failure for each load range; a zero range never fails."""
         if self.intercept is None:
             raise ValueError(f"{self.curve_id} needs a mean load ratio")
-        return np.array([
-            self.intercept * deterministic_power(float(x), -self.m) if x > 0.0 else math.inf
-            for x in np.asarray(load_range, dtype=float)
-        ], dtype=float)
+        ranges = np.asarray(load_range, dtype=object)
+        result = []
+        for value in ranges.flat:
+            x = real_number(value, "load_range", positive=False)
+            if x < 0:
+                raise ValueError("load_range must be non-negative")
+            if self.material == STEEL_WIRE and self.load_variable == TENSION_RATIO and x >= 1:
+                raise ValueError("wire range must be below breaking strength")
+            result.append(self.intercept * deterministic_power(x, -self.m) if x else math.inf)
+        return np.asarray(result).reshape(ranges.shape)
 
 
 MOORING_CURVES: dict[str, MooringCurve] = {

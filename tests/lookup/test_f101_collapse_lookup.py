@@ -131,12 +131,10 @@ def test_refinement_adds_cells_where_the_pass_flag_flips():
     assert flips  # collapse at 10 MPa passes at D/t 20 and fails at 40
 
 
-# --- Review round 2: the split of the 348 disagreements and the solver precision ---
-
-# On the original grid: the strategy passes, local_buckling_lcc fails, and the
-# strategy still passes once its pressure term carries 1.15 x 1.14.
+# These three cells isolate the obsolete containment factor used by the
+# disagreement analysis before it accounted for the moment change in #6112.
 MOMENT_CELLS = [
-    # D/t, p_e, M/M_p: p_c MPa, pressure-corrected util, comparator util
+    # D/t, p_e, M/M_p: p_c MPa, util with obsolete factor, comparator util
     ((16.25, 15.0, 0.7), (49.285881, 0.999210, 1.000686)),
     ((17.5, 13.75, 0.7), (44.989249, 0.999882, 1.001358)),
     ((18.75, 12.5, 0.7), (41.055834, 0.999271, 1.000747)),
@@ -160,17 +158,18 @@ def _bisect_pc(D_t, f0, smys, af, n=80):
 
 
 @pytest.mark.parametrize("cell, expected", MOMENT_CELLS)
-def test_three_disagreements_need_the_moment_multiplier_too(cell, expected):
+def test_three_disagreements_only_need_the_pressure_multiplier(cell, expected):
     r = dict(zip(("D_t", "p_e_mpa", "m_ratio"), cell), **fc.combined_cell(*cell))
-    p_c, u_corr, u_ref = expected
+    p_c, obsolete, u_ref = expected
     assert r["p_c_mpa"] == pytest.approx(p_c, abs=1e-6)
     assert r["reference_util"] == pytest.approx(u_ref, abs=1e-6)
     if r["module_pass"] == r["reference_pass"]:
         pytest.skip("combined check now agrees with local_buckling_lcc")
     s = fc.split_disagreements([r])
-    assert s["moment_factor_also_needed"] == 1 and s["pressure_factor_explains"] == 0
-    assert s["moment_cells"][0]["util_pressure_corrected"] == pytest.approx(u_corr, abs=1e-6)
-    assert s["moment_multiplier_strategy"] == pytest.approx(1.15 * 1.138, rel=1e-12)
+    assert math.hypot(1.15 * 1.138 * cell[2], 1.311 * r["pe_over_pc"]) == pytest.approx(obsolete, abs=1e-6)
+    assert s["moment_factor_also_needed"] == 0 and s["pressure_factor_explains"] == 1
+    assert s["moment_cells"] == []
+    assert s["moment_multiplier_strategy"] == pytest.approx(1.15 * 1.14, rel=1e-12)
     assert s["multiplier_comparator"] == pytest.approx(1.15 * 1.14, rel=1e-12)
 
 

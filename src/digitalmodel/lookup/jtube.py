@@ -386,8 +386,19 @@ def ode_top_tension(
     ``90 - bend_angle_deg`` to 90 degrees, then adds the vertical straight
     ``w L``. Returns the top tension and the minimum tension on the bend.
     """
-    theta, R = math.radians(float(bend_angle_deg)), float(bend_radius_m)
-    mu, w, T = float(mu), float(w_kn_m), float(back_tension_kn)
+    if isinstance(steps, bool) or not isinstance(steps, numbers.Integral) or steps <= 0:
+        raise ValueError("steps must be a positive integer")
+    angle = _f("bend_angle_deg", bend_angle_deg)
+    R = _f("bend_radius_m", bend_radius_m)
+    mu = _f("mu", mu)
+    w = _f("w_kn_m", w_kn_m)
+    T = _f("back_tension_kn", back_tension_kn)
+    length = _f("tube_length_m", tube_length_m)
+    if not 0 < angle <= 90 or R <= 0 or length <= 0:
+        raise ValueError("need bend_angle_deg in (0, 90], positive bend_radius_m and tube_length_m")
+    if mu < 0 or T < 0:
+        raise ValueError("mu and back_tension_kn must be non-negative")
+    theta = math.radians(angle)
 
     def f(phi, t):
         return R * (w * math.sin(phi) + mu * abs(t / R - w * math.cos(phi)))
@@ -402,7 +413,7 @@ def ode_top_tension(
         T += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
         phi += h
         low = min(low, T)
-    return {"bend_end_tension_kn": T, "top_tension_kn": T + w * float(tube_length_m),
+    return {"bend_end_tension_kn": T, "top_tension_kn": T + w * length,
             "min_bend_tension_kn": low}
 
 
@@ -444,9 +455,14 @@ def lookup_tension(table: Table, outputs: Optional[Sequence[str]] = None,
     res = lookup(table, clean, outputs)
     corner = res.flags.get("refused") if "refused" in table.flags else None
     if corner is not None:
-        direct = jtube_cell(**clean, allow_refusal=True)["refused"]
-        if direct != corner:
+        direct = jtube_cell(**clean, allow_refusal=True)
+        if direct["refused"] != corner:
             res.values = {c: math.nan for c in res.values}
-            res.flags["refused"] = direct
+            res.flags["refused"] = direct["refused"]
             res.flag_boundary.append("refused")
+        elif not corner and not res.outside_grid:
+            res.apply_cell(direct)
+    elif (table.meta["table"] == "jtube" and not res.outside_grid
+          and clean["bend_radius_m"] not in table.axes["bend_radius_m"]):
+        res.apply_cell(jtube_cell(**clean))
     return res

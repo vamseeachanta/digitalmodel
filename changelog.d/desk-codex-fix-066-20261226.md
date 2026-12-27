@@ -1,0 +1,1 @@
+- Count metallic mooring damage at actual rainflow ranges across repeated blocks, check nonlinear lookup results at the requested loads and geometry, and preserve grid decisions through sorting and CSV storage.
