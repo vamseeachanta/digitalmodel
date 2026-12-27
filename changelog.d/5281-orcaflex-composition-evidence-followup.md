@@ -1,0 +1,1 @@
+- The OrcaFlex line extractor now refuses YAML 1.1 base-60 cells (`12:30` was read as a 750 m section), time and boolean NumPy values in `half_counts`, and rows whose cell count does not match the table key (#5281, follow-up to #7391).
