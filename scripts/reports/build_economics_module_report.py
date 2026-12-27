@@ -62,6 +62,16 @@ CHANGES = [{
         "nor estimate_pipeline_cost accepts now raises ValueError naming the "
         "key and the case index."
     ),
+}, {
+    "revision": "E", "date": "2026-12-27",
+    "change": (
+        "Checks the lng_terminal_cost prediction interval by hand on a case with "
+        "known residuals: six one-factor rows and four base rows with residuals "
+        "+0.1, -0.1, +0.1, -0.1 leave 2 degrees of freedom, s^2 = 0.02 and a "
+        "prediction variance of 0.025 at the base case. With the closed-form "
+        "Student t on 2 degrees of freedom (1.885618 at 0.9) the 80 % interval "
+        "is 742.196 to 1347.354 USD/tpa about 1000 USD/tpa. No code change."
+    ),
 }]
 SOURCES = [
     MODULE,
@@ -74,6 +84,7 @@ SOURCES = [
     "tests/reporting/test_economics_module_report.py",
     "tests/field_development/test_pipeline_cost_model.py",
     "tests/field_development/test_lng_terminal_cost.py",
+    "tests/field_development/test_lng_terminal_cost_interval_8241.py",
     "docs/api/_assets/brand.css",
     "docs/api/cfd/turbulent-flat-plate-verification.html",
 ]
@@ -283,8 +294,54 @@ def calculate():
                    "steel_mass_kg": r.base.steel_mass_kg, "total_cost": r.total_cost}
                   for case, r in sweep],
         "lng": calculate_lng(),
+        "lng_interval": calculate_lng_interval(),
         "export": calculate_export(),
     })
+
+
+# [H] revision E: id, region, development type, concept, scope, ln(capacity / 10), residual
+LNG_INTERVAL_ROWS = [
+    ("f_brownfield", "north_america", "brownfield", "onshore", "liquefaction_plant", 0.0, None),
+    ("f_floating", "north_america", "greenfield", "floating", "liquefaction_plant", 0.0, None),
+    ("f_integrated", "north_america", "greenfield", "onshore", "integrated_upstream", 0.0, None),
+    ("f_unknown", "north_america", "greenfield", "onshore", "unknown", 0.0, None),
+    ("f_australia", "australia", "greenfield", "onshore", "liquefaction_plant", 0.0, None),
+    ("f_other", "other", "greenfield", "onshore", "liquefaction_plant", 0.0, None),
+    ("b1", "north_america", "greenfield", "onshore", "liquefaction_plant", -1.0, 0.1),
+    ("b2", "north_america", "greenfield", "onshore", "liquefaction_plant", -1.0, -0.1),
+    ("b3", "north_america", "greenfield", "onshore", "liquefaction_plant", 1.0, 0.1),
+    ("b4", "north_america", "greenfield", "onshore", "liquefaction_plant", 1.0, -0.1),
+]
+
+
+def calculate_lng_interval():
+    """Revision E: the prediction interval on a cell-means case with known residuals [H]."""
+    import math
+
+    from digitalmodel.economics.lng_terminal_cost import (
+        ProjectSpec, ReferenceProject, estimate, fit_unit_cost_model)
+
+    projects = []
+    for pid, region, dev, concept, scope, x, e in LNG_INTERVAL_ROWS:
+        capacity = 10.0 * math.exp(x)
+        unit = 1500.0 if e is None else 1000.0 * math.exp(-0.25 * x + e)
+        projects.append(ReferenceProject(
+            project_id=pid, name=f"Synthetic {pid}", country="none", region=region,
+            status="operating", fid_year=2020, capacity_mtpa=capacity, development_type=dev,
+            concept=concept, scope=scope, fid_cost_usd_mm=unit * capacity, latest_cost_usd_mm=None,
+            escalation_to_2026=1.0, cost_growth_pct=None, cost_growth_basis="",
+            schedule_slip_months=None))
+    model = fit_unit_cost_model(projects)
+    base = estimate(model, ProjectSpec("base", 10.0), confidence=0.8)
+    # Rounded so that round-off of order 1e-15, which differs between platforms,
+    # does not reach the committed artifacts (+ 0.0 turns -0.0 into 0.0).
+    def r(v, nd=10):
+        return round(v, nd) + 0.0
+    return {"rows": [list(row) for row in LNG_INTERVAL_ROWS], "n": model.n, "p": model.p,
+            "residuals": {pid: r(e) for pid, e in model.residuals.items()},
+            "residual_variance": r(model.residual_sd ** 2),
+            "usd_per_tpa": r(base.usd_per_tpa, 6), "low_usd_per_tpa": r(base.low_usd_per_tpa, 6),
+            "high_usd_per_tpa": r(base.high_usd_per_tpa, 6), "confidence": base.confidence}
 
 
 def calculate_lng():
@@ -376,6 +433,7 @@ def render(data):
     brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"), flags=re.S)
     esc = html.escape
     b, c, g = data["base"], data["capex"], data["lng"]
+    li = data["lng_interval"]
     history = "".join(
         f"<tr><td>{esc(r['revision'])}</td><td>{esc(r['date'])}</td><td>{esc(r['change'])}</td></tr>"
         for r in CHANGES)
@@ -502,12 +560,13 @@ nav a {{ margin-right: 1em; }}
 <p>[H2] Coating area = π × 1 × 24 = 24 π m²; at 3 USD/m² it costs 72 π = 226.195 USD. Two 12 m sections give one weld, 100 USD. Subtotal = 4392 π + 100 = 13,897.875 USD; per metre 183 π + 100/24 = 579.078 USD/m.</p>
 <p>[H3] Concrete volume = π × 0.1 × 1.1 × 24 = 2.64 π m³; at 10 USD/m³, 26.4 π = 82.938 USD. Lay days = 24/12 = 2; installation = 2 × 1000 + 500 = 2500 USD. Survey = 50 + 1000 × 24/1000 = 74 USD. Tie-in = 2 × 300 = 600 USD. Total = 4392 π + 100 + 26.4 π + 2500 + 74 + 700 + 600 = 4418.4 π + 3974 = 17,854.813 USD; per km, total / 0.024.</p>
 <p>[H4] Wall sweep with the base rates only: mass = π t (1 − t) × 24 × 1000 and total = 2 × mass + 72 π + 100, since coating and welds do not depend on the wall.</p>
-<p>[H5] The ten synthetic rows lie exactly on the chosen model, and the eight columns of the design matrix are independent (s04 alone carries floating, s06 alone carries scope not stated). Least squares therefore returns the chosen coefficients: base 1000 USD/tpa, the six multipliers of section 3 and a scale coefficient of −0.25, so m = 0.75. Row s02 is stored at 1000 × 2<sup>−0.25</sup> × 20 ÷ 1.25 USD mm, so the fit only returns 0.75 if the escalation is applied first. The residuals fall below 1e-9; the prediction interval is therefore of zero width and is not evaluated here.</p>
+<p>[H5] The ten synthetic rows lie exactly on the chosen model, and the eight columns of the design matrix are independent (s04 alone carries floating, s06 alone carries scope not stated). Least squares therefore returns the chosen coefficients: base 1000 USD/tpa, the six multipliers of section 3 and a scale coefficient of −0.25, so m = 0.75. Row s02 is stored at 1000 × 2<sup>−0.25</sup> × 20 ÷ 1.25 USD mm, so the fit only returns 0.75 if the escalation is applied first. The residuals fall below 1e-9; the prediction interval is therefore of zero width; H11 checks it on a case with known residuals.</p>
 <p>[H6] Typical case, 10 mtpa North America greenfield onshore: 1000 USD/tpa × 10 mtpa = 10 USD bn. Four trains of 20 mtpa: 1000 × 2<sup>−0.25</sup> = 840.896 USD/tpa, total 20 × 2<sup>−0.25</sup> = 16.818 USD bn.</p>
 <p>[H7] Growth of s01 to s05 is 0, 10, 20, 30 and 40 %. Linear quantiles at (n − 1) q = 0.4, 2, 3.2 and 3.6 give P10 4, P50 20, P80 32 and P90 36 %; the mean is 20 % and four of five rows grew, a share of 0.8. On the 10 USD bn sanction the outcomes are 10.4, 12, 13.2 and 13.6 USD bn. Exclusions: x01 EPC only, x02 no USD cost at FID, x03 development type not stated.</p>
 <p>[H8] Output = 2 million × 0.8 × 50 = 80 million MMBtu/y. Contracted energy = 0.75 × 80 = 60 million MMBtu/y. Fuel = 4 × 0.2 / 0.8 = 1 USD/MMBtu. Fixed expenses = 0.375 × 80 = 30 million USD/y.</p>
 <p>[H9] Load = 100,000 × 0.8 × 500 / 1000 × 50 = 2 million MMBtu. One laden day loses 20,000 MMBtu. FOB = 4 × 1.125 + 2.5 = 7 USD/MMBtu. Freight = (2 × 100,000 + 56,000 + 20,000 × 7) / 1,980,000 = 0.20 USD/MMBtu. The cargo loses 1,980,000 × (7.20 − 7.10) = 198,000 USD.</p>
 <p>[H10] In million USD, annual cash = 60 × 2.5 − 30 = 120. Discount factors are 1 / 1.25 = 0.8 and 0.8² = 0.64. After year one, 144 − 96 = 48 remains against year two's 76.8. At the lower fee, cash = 60 × 2 − 30 = 90 and its present value is 90 × 1.44 = 129.6. The required fee is (144 / A + 30) / 60 for A = 2 simple or 1.44 discounted.</p>
+<p>[H11] Revision E checks the prediction interval on known residuals. Each of the six factors is carried by one row at 10 mtpa, so that row is fitted exactly (leverage 1, residual 0). The intercept and scale term then come only from four base rows at ln(capacity / 10) = −1, −1, +1, +1 with residuals +0.1, −0.1, +0.1, −0.1, which are orthogonal to the intercept and the scale column. So n − p = 10 − 8 = 2 and s² = 4 × 0.01 / 2 = 0.02 (API {li['residual_variance']:.6f}). At the 10 mtpa base case x0′(X′X)<sup>−1</sup>x0 = 1/4, so the prediction variance is 0.02 × 1.25 = 0.025. Student's t on 2 degrees of freedom has the closed form t = (2p − 1) / (2p(1 − p))<sup>0.5</sup>, which is 0.8 / 0.18<sup>0.5</sup> = 1.885618 at p = 0.9. The 80 % half-width is 1.885618 × 0.025<sup>0.5</sup> = 0.298142, so the interval is 1000 e<sup>∓0.298142</sup> = 742.196 to 1347.354 USD/tpa (API {li['low_usd_per_tpa']:.3f} to {li['high_usd_per_tpa']:.3f} USD/tpa about {li['usd_per_tpa']:.3f}).</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/field_development/test_pipeline_cost_model.py</code> covers the base arithmetic, input refusals, weld-count boundaries, the category groups and the sensitivity helper; it now also refuses F1, F2 and F3. <code>tests/reporting/test_economics_module_report.py</code> repeats H1 to H4 on the committed <a href="results.json">results.json</a> and on a fresh run, checks that a wrong value fails, rebuilds the report byte for byte and reads back the manifest digests [T]. For revision B it repeats H5 to H7, and <code>tests/field_development/test_lng_terminal_cost.py</code> covers the fit, the interval, the exclusions, the overrun reference, the sensitivity bars and, new, the F5 refusals [T]. The comparator is hand arithmetic; no second cost model is compared.</p>
 <p>Revision C checks H8 to H10 to relative 1e-12 [T]. The independent payment check uses 200,000 USD principal, 180 monthly payments and 7.5% / 12 per period [P]. With assumed unit volume per period and zero operating cost, the fee equals the magnitude of the published payment. This checks the annuity only. <code>tests/field_development/test_lng_export_economics.py</code> checks refusal paths, the term boundary and missing port charges.</p>
@@ -534,11 +593,11 @@ nav a {{ margin-right: 1em; }}
 <li><b>F7, fixed.</b> The zero-rate path ignored the horizon and fee cases used default years. Recovery at expiry counts. The calculation compares simple payback with the term and discounted receipts with capital, using a relative rounding tolerance of 1e-9 at expiry [S]. The assumed implementation limit of 10,000 periods bounds the cash series [S, T].</li>
 <li><b>F8, fixed.</b> An omitted port charge left a potentially positive margin. The margin is now NOT_EVALUATED and the cost excludes that charge [S, T].</li>
 <li>Revision C is an assumed screen. Market validity, construction finance, tax and regulatory compliance are NOT_EVALUATED. A project decision is not established without dated route and contract evidence [H].</li>
-<li>NOT_EVALUATED for revision B: the committed public reference class is not re-read against its sources here, and the prediction interval is not checked by hand (the synthetic fit is exact).</li>
+<li>NOT_EVALUATED for revision B: the committed public reference class is not re-read against its sources here. The prediction interval is checked by hand in H11 (revision E) on synthetic rows only.</li>
 <li>NOT_EVALUATED: every rate and density (the module supplies arithmetic only), waste, procurement allowance, tax, escalation and contingency, field-joint coating, and the other {n_other} modules of the package.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>A case with known residuals should check the prediction interval of <code>lng_terminal_cost</code>. Project estimates need cited, dated rates.</p>
+<p>Project estimates need cited, dated rates.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -574,6 +633,10 @@ Revision C reviews `lng_export_economics`. An assumed cargo loses
 while the lower fee falls short at expiry. Sections 5 and 6 give the hand
 checks and the NumPy Financial v1.0.0 `pmt` example. F6 to F8 cover invalid
 inputs, term limits and margins without port charges.
+
+Revision E checks the `lng_terminal_cost` prediction interval by hand on a
+case with known residuals (2 degrees of freedom): the 80 % interval is
+742.196 to 1347.354 USD/tpa about 1000 USD/tpa. No code changed.
 
 Rebuild from the repository root:
 

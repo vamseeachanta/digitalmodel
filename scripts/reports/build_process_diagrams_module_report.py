@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="1afab077fa3d9147fabf180e618e59cd31947d09",
+    reviewed_revision="2c7eaf5cb2af4ebadb5f2cb01ba20eb6db83a799",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -40,6 +40,9 @@ SPEC = kit.ReportSpec(
               "Binds revision C to main commit 02865036 (the merge of #8203), which holds "
               "the same reviewed sources as branch commit e656e188. No reported value changes."},
              {"revision": "E", "date": "2026-12-26", "change":
+              "Records inline SVG output and input checks for marker IDs and control valves "
+              "and flags blank fail actions and collapsed valve edges (#6324). The worked results are unchanged."},
+             {"revision": "F", "date": "2026-12-26", "change":
               "parse_tag and parse_line_number refuse a value that is not text (NaN, a number, a "
               "boolean, bytes, None) with TagError; before, None, NaN, numbers and booleans raised "
               "AttributeError and bytes raised TypeError. check_sheet reports such an item tag as "
@@ -47,8 +50,8 @@ SPEC = kit.ReportSpec(
               "non-text index entry or line number as invalid-tag or invalid-line instead of "
               "crashing (#8459). The tag input checks go through digitalmodel.common.validate, so "
               "importing the package now loads NumPy; section 2 says so. No reported value changes. "
-              "The reviewed revision is branch commit 1afab077, which holds the bound source "
-              "bytes; it is to be rebound to the merge commit on main."}],
+              "The reviewed revision is the merge commit of the pull request branch that holds "
+              "the bound source bytes, revision E included; it is to be rebound to the merge commit on main."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
@@ -160,7 +163,7 @@ def sections(data):
     ])
     return [
         "<p>The public functions of <code>process_diagrams</code> reproduce the hand derivation of every value in this report: five instrument tags split into letters and loop [H1], three line numbers with sizes 12.000, 1.500 and 0.750 in [H2], six pipe runs with line-crossing hops [H3], a polyline length of 120.000 user units [H4], six connected-sheet findings [H5] and the sheet lint [H6]. Three defects are fixed: F1, <code>parse_tag</code> read <code>LSHH-102</code> as level, safety, high-high with no switch; F2, <code>parse_line_number</code> accepted a zero size and raised <code>ZeroDivisionError</code> on a zero denominator; F4, <code>Sheet.lint</code> missed a repeated tag that differed by case or the (SIS) suffix. Findings F3 and F5 are open. Agreement of the letter tables and symbols with ISA-5.1-2009 is NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as standalone SVG with the standard library plus NumPy, which <code>digitalmodel.common.validate</code> loads for the tag input checks; there is no plotting or CAD dependency. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package builds P&amp;ID sheets as inline SVG fragments with the standard library plus NumPy, which <code>digitalmodel.common.validate</code> loads for the tag input checks; there is no plotting or CAD dependency. Report scope is the tag and line-number grammar, the pipe-run geometry, the connected-sheet check and the sheet scaffold. The symbol primitives in <code>symbols.py</code> are inventoried but their drawn geometry is not compared with the standard's figures.</p>{inventory}",
         "<p>All inputs are synthetic. Tags and line numbers follow the formats in the package docstrings; the connected sheet has four lines, two valves and two instruments chosen so each check rule fires once or not at all.</p>"
         + kit.table(["Input", "Value", "Basis"], [
             ("Instrument tags", "PDIC-1204, LSHH-102, PSV-101, PZHH-401, FQI-416", "Synthetic"),
