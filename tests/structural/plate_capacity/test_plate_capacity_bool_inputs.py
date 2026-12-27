@@ -7,6 +7,7 @@ checks and ``plate_buckling_coefficient(True)`` returned 4.0 (a/b = 1).
 Each public scalar input of the closed-form core shall refuse a boolean.
 """
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.plate_capacity.classical_elastic_buckling import (
@@ -66,3 +67,16 @@ def test_plain_numbers_still_accepted():
     """Hand value H1 of the report: square plate, k = 4, a/b = 1."""
     assert plate_buckling_coefficient(1.0) == 4.0
     assert plate_buckling_coefficient(1) == 4.0
+
+
+@pytest.mark.parametrize("function, arguments, field, flag", [
+    (plate_buckling_coefficient, {}, "aspect_ratio", True),
+    (square_plate_elastic_buckling_stress, SQUARE, "thickness", True),
+    (square_plate_elastic_buckling_stress, SQUARE, "poisson_ratio", False),
+    (perry_robertson_strength_ratio, RATIO, "reduced_slenderness", True),
+    (perry_robertson_stress, STRESS, "imperfection_parameter", False),
+    (perry_robertson_stress, STRESS, "youngs_modulus", True),
+])
+def test_review_282_numpy_boolean(function, arguments, field, flag):
+    with pytest.raises(ValueError, match=field):
+        function(**{**arguments, field: np.bool_(flag)})

@@ -272,3 +272,11 @@ def test_control_valve_requires_distinct_body_edges(sheet, coordinate):
     with pytest.raises(ValueError, match="cy"):
         sheet.add_control_valve(0, coordinate, "FV-101", vertical_run=True)
     assert not sheet.loops()
+
+
+def test_review_282_zone_row_limit(sheet):
+    sheet.zone_rows = 8
+    assert ">H</text>" in sheet.render()
+    sheet.zone_rows = 9
+    with pytest.raises(ValueError, match="zone_rows"):
+        sheet.render()

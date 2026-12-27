@@ -127,6 +127,8 @@ class Sheet:
     # ----------------------------------------------------------------- render
     def render(self, marker_id: str = "arrow") -> str:
         """Render the sheet as an inline ``<svg>`` fragment (no ``xmlns``)."""
+        if not isinstance(self.zone_rows, int) or not 0 <= self.zone_rows <= len(ZONE_LETTERS):
+            raise ValueError(f"zone_rows must be an integer from 0 to {len(ZONE_LETTERS)}")
         if not isinstance(marker_id, str) or not marker_id or any(c.isspace() for c in marker_id):
             raise ValueError("marker_id must be a nonempty string without whitespace")
         marker_id = escape(marker_id)
