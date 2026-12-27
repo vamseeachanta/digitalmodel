@@ -1,1 +1,2 @@
 - `build_reference_catalogue_files` generates a checked reference catalogue, Draft 2020-12 schema and linked citations from one YAML file.
+- `build_reference_catalogue_files` restores the previous data, schema and citation files when any replacement fails, so new data never pairs with an old citation.
