@@ -26,8 +26,11 @@ its 20 deg hang-off angle (Figure 4.1 caption, page 4-2) and its 10,000 psi
 internal pressure (section 4.2, page 4-1). The report gives neither for the
 other two rows, so they hold `null`.
 
-The three JIP case studies give no field name, line length, coating, material
-grade, contents or soil. The full model rows are in `data/scr_configurations/`.
+The three JIP case studies (Table 4.1) give no field name, line length, coating, material
+grade, contents or soil, and the three stored rows hold none of these fields. Table 4.2
+(page 4-3) gives X65 steel with 9, 5 and 5 in (229, 127 and 127 mm) of thick lightweight
+coating for the three cases; these are alternative TDZ designs, not the case-study
+basis, and are not stored. The full model rows are in `data/scr_configurations/`.
 
 A fourth row, `ogbeifun-2021-fpso-8in-x70` (`kind` `si_paper_design_basis`),
 holds the generic FPSO study case of Ogbeifun et al., *Vessel relocation
@@ -42,7 +45,7 @@ Engineering 237 (2021) 109632, accepted manuscript on Strathprints (CC BY-NC-ND
 | Wall thickness | 16.700 mm |
 | SMYS | 482 MPa |
 | Internal design pressure | 10 ksi |
-| Hang-off angle | 12 deg (vertical reference assumed) |
+| Hang-off angle | 12 deg (vertical reference printed in Table 2: "Hang off angle with the vertical") |
 | Content density | 600 kg/m3 |
 | Flex-joint stiffness | 12 kN.m/deg, linear |
 | Water depth | 1500 m |

@@ -1176,8 +1176,8 @@ def load_scr_design_bases(
     OD and wall of one published case study, imperial primary values with
     their SI equivalents, and the SI values as the source printed them. Each
     paper row (``kind`` ``si_paper_design_basis``) holds values as printed,
-    including nominal inches and pressure in ksi. Its OD is unknown and the
-    vertical reference for the hang-off angle is assumed.
+    including nominal inches and pressure in ksi. Its OD is unknown; the
+    hang-off angle uses the vertical reference printed in Table 2.
     ``_check_scr_design_basis`` gives the checks applied. The rows are not
     full model inputs: :func:`digitalmodel.data_systems.scr_cases.cited_design_basis_ranges`
     reads cited parametric ranges from them.

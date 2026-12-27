@@ -230,7 +230,17 @@ def test_paper_unit_and_angle_basis():
     for name in ("README.md", "data.json", "schema.json", "sources.yml"):
         text = (DATA / name).read_text(encoding="utf-8")
         assert "nominal inches and pressure in ksi" in text
-        assert "vertical reference assumed" in text
+        assert "vertical reference assumed" not in text
+        assert "vertical reference printed in Table 2" in text
+    doc = load_scr_design_bases.__doc__
+    assert "assumed" not in doc and "vertical reference printed in Table 2" in doc
+
+
+def test_jip_coating_and_grade_scope():
+    text = (DATA / "README.md").read_text(encoding="utf-8")
+    assert "The three JIP case studies give no" not in text
+    assert "three stored rows hold none of these fields" in text
+    assert "Table 4.2" in text and "X65" in text
 
 
 def test_jip_scope_ends_before_paper_case():
