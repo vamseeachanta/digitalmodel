@@ -1,7 +1,7 @@
 """Elastic response spectrum and intensity measures (#1182), closed-form checks.
 
 All records are synthetic harmonic or impulse signals in SI units; the
-expected values are analytical, not taken from the implementation.
+expected values use analytical checks or independent numerical refinement.
 """
 
 from __future__ import annotations
@@ -141,6 +141,14 @@ def test_period_grid_spans_point_one_to_two_point_five_seconds():
     assert HOUSNER_PERIODS_S[-1] == pytest.approx(2.5)
     assert HOUSNER_PERIODS_S.size == 241
     assert np.allclose(np.diff(HOUSNER_PERIODS_S), 0.01)
+
+
+def test_housner_resonance_between_initial_periods():
+    # Housner integral of PSV, independently refined to a 0.000125 s period grid.
+    t = np.arange(4001) * 0.001
+    ag = np.sin(2 * np.pi * t / 0.105)
+    si = housner_spectrum_intensity(t, ag, damping_ratio=0.01)
+    assert si == pytest.approx(0.05343262, rel=0.001)
 
 
 def test_undamped_velocity_pulse_gives_two_point_four_times_dv():

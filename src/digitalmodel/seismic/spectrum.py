@@ -20,7 +20,7 @@ Intensity measures, all from the supplied acceleration without filtering:
 - Housner spectrum intensity SI = integral of PSV(T, zeta) dT over
   0.1 s <= T <= 2.5 s, in m (Housner, 1952, "Spectrum intensities of
   strong-motion earthquakes", Proc. Symposium on Earthquake and Blast
-  Effects on Structures, EERI). PSV is evaluated at 0.01 s steps.
+  Effects on Structures, EERI). Period steps start at 0.01 s and are refined locally.
 Integrals use the trapezoidal rule on the samples.
 
 The Newmark average-acceleration step elongates the period; this module
@@ -189,8 +189,8 @@ def housner_spectrum_intensity(
 ) -> float:
     """Housner spectrum intensity SI (m) of one record (module docstring).
 
-    PSV is computed at each of HOUSNER_PERIODS_S and integrated over period
-    with the trapezoidal rule. The record must satisfy integrate_sdof and a
+    Starting from HOUSNER_PERIODS_S, bisect trapezoids until the change in
+    area is within 0.1%. The record must satisfy integrate_sdof and a
     time step of at most 0.01 s (T/10 at the shortest period, 0.1 s).
 
     Args:
@@ -204,14 +204,30 @@ def housner_spectrum_intensity(
     Raises:
         TypeError: Non-real samples or damping ratio.
         ValueError: Non-finite or mismatched samples, negative damping, or a
-            time step coarser than 0.01 s.
+            time step coarser than 0.01 s, or failure to converge.
     """
     time = finite_values("time_s", time_s)
     acc = finite_values("ground_acceleration_m_s2", ground_acceleration_m_s2)
     damping = non_negative("damping_ratio", damping_ratio)
-    spectrum = elastic_response_spectrum(
-        time, acc, HOUSNER_PERIODS_S, damping_ratio=damping
-    )
-    psv = spectrum.psv_m_s
-    steps = np.diff(HOUSNER_PERIODS_S)
-    return float(np.sum(0.5 * (psv[1:] + psv[:-1]) * steps))
+
+    def psv(periods):
+        return elastic_response_spectrum(time, acc, periods, damping_ratio=damping).psv_m_s
+
+    values = psv(HOUSNER_PERIODS_S)
+    left, right = HOUSNER_PERIODS_S[:-1], HOUSNER_PERIODS_S[1:]
+    low, high = values[:-1], values[1:]
+    total = 0.0
+    # Compare each panel separately so errors on either side of a narrow
+    # resonance cannot cancel. Reuse both endpoints on subdivision.
+    for _ in range(12):
+        mid = (left + right) / 2
+        centre = psv(mid)
+        coarse = (right - left) * (low + high) / 2
+        fine = coarse / 2 + (right - left) * centre / 2
+        refine = np.abs(fine - coarse) > 0.001 * fine
+        total += float(np.sum(fine[~refine]))
+        if not np.any(refine):
+            return total
+        left, right = np.r_[left[refine], mid[refine]], np.r_[mid[refine], right[refine]]
+        low, high = np.r_[low[refine], centre[refine]], np.r_[centre[refine], high[refine]]
+    raise ValueError("Housner spectrum intensity did not converge")

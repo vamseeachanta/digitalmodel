@@ -46549,14 +46549,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_results/schema.py
   symbol: _validate_run
-  line: 63
+  line: 68
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/riser_results/schema.py
   symbol: validate_document
-  line: 253
+  line: 267
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -49993,7 +49993,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/seismic/spectrum.py
   symbol: housner_spectrum_intensity
-  line: 174
+  line: 184
   families:
   - wave-spectra
   disposition: needs_review

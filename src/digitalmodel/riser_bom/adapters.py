@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from decimal import localcontext
+from decimal import Context, localcontext
 from fractions import Fraction
 from math import isfinite
 from typing import TYPE_CHECKING, Protocol
@@ -82,8 +82,7 @@ def configuration_from_lazy_wave(
         result = LazyWaveSolver().solve(replace(result))
     suspended = number(result.total_arc_length, "total_arc_length", positive=True)
     grounded = number(grounded_length_m, "grounded_length_m")
-    with localcontext() as context:
-        context.prec = arithmetic_precision([suspended, grounded])
+    with localcontext(Context(prec=arithmetic_precision([suspended, grounded]))):
         installed = suspended + grounded
     return Configuration(
         riser_length_m=installed,

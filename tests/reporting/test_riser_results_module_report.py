@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -94,6 +95,29 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision history" in text and "changes-panel" in text
 
 
+@pytest.mark.parametrize("slope, intercept", [(3, 2 * INTERCEPT), (2, INTERCEPT)])
+def test_named_fat80_rejects_recalculated_curve(slope, intercept):
+    from digitalmodel.riser_results import validate_document
+
+    fatigue = builder().calculate()["dynamic_fatigue"]
+    fatigue["sn_curve"].update(m=slope, log_a=math.log10(intercept))
+    for hot in fatigue["hot_spots"]:
+        hot["damage_per_year"] = MULTIPLIER * sum(
+            row["cycles"] * (row["stress_range_MPa"] * hot["scf"]) ** slope / intercept
+            for row in hot["range_histogram"]
+        )
+    fatigue["damage_per_year"] = max(h["damage_per_year"] for h in fatigue["hot_spots"])
+    fatigue["life_years"] = 1 / fatigue["damage_per_year"]
+    with pytest.raises(ValueError, match="FAT80"):
+        validate_document(fatigue, "fatigue")
+
+
+def test_fatigue_coverage_is_one_evaluated_sea():
+    fatigue = builder().calculate()["dynamic_fatigue"]
+    assert fatigue["sea_state"]["id"] == "S1"
+    assert "one sea state" in fatigue["limitations"]
+
+
 def test_touchdown_scope_matches_station_check():
     from digitalmodel.riser_results import validate_document
 
@@ -103,11 +127,15 @@ def test_touchdown_scope_matches_station_check():
     doc = data["dynamic_strength"]
     td = doc["touchdown"]
     assert td["dynamic_arc_min_m"] == td["dynamic_arc_max_m"] == 20
-    td.update(arc_length_m=10, utilisation=150 / 360)
+    for arc, utilisation in [(10, 150 / 360), (30, 0)]:
+        td.update(arc_length_m=arc, utilisation=utilisation)
+        with pytest.raises(ValueError, match="touchdown.*bounds"):
+            validate_document(doc, "strength")
+    td.update(arc_length_m=10, dynamic_arc_min_m=10, utilisation=150 / 360)
     validate_document(doc, "strength")
     td["utilisation"] = 180 / 360
     with pytest.raises(ValueError, match="touchdown"):
         validate_document(doc, "strength")
     assert "any structural or arithmetic inconsistency" not in page
     assert "checks station membership and utilisation" in page
-    assert "does not check the recorded touchdown bounds" in page
+    assert "within the recorded touchdown bounds" in page

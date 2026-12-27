@@ -479,7 +479,7 @@ def test_fatigue_validator_independent_arithmetic(case, settings, snapshot, run)
     _, fatigue = build_documents(snapshot, case, settings, run)
     fatigue.update(duration_s=7200, annual_hours_basis=1000)
     fatigue["sea_state"]["occurrence"] = 0.2
-    fatigue["sn_curve"].update(m=2, log_a=8, thickness_correction=2)
+    fatigue["sn_curve"].update(name="Synthetic curve", m=2, log_a=8, thickness_correction=2)
     # 1000*3600/7200*0.2 = 100 repetitions/year; stress factor = 1.5*2.
     # D = 100*(0.5*60^2 + 2*120^2)/1e8 = 0.0306, cycles = 250.
     for hot in fatigue["hot_spots"]:

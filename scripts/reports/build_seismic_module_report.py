@@ -29,6 +29,12 @@ CHANGES = [{
         "intensity_measures were cast to numbers (True read as a 1 s period or "
         "critical damping) and are now refused."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Housner intensity now refines the period grid locally to resolve "
+        "resonance between the initial samples."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py",) + CORE] + [
     "src/digitalmodel/common/validate.py",
@@ -46,12 +52,12 @@ INVENTORY = {
     "SDOFResult": ("-", "Time [s], relative displacement [m], velocity [m/s], acceleration [m/s²] and absolute acceleration [m/s²]."),
     "integrate_sdof": ("Uniform time [s]; ground acceleration [m/s²]; period T [s]; damping ratio [-]; mass [kg]; initial u [m], v [m/s].", "SDOFResult by the Newmark average-acceleration step."),
     "STANDARD_GRAVITY_M_S2": ("-", "9.80665 m/s², the CGPM (1901) conventional value."),
-    "HOUSNER_PERIODS_S": ("-", "241 periods from 0.1 s to 2.5 s at 0.01 s."),
+    "HOUSNER_PERIODS_S": ("-", "Initial grid of 241 periods from 0.1 s to 2.5 s at 0.01 s."),
     "ResponseSpectrum": ("-", "Period [s], damping [-], SD [m], PSV [m/s], PSA [m/s²], SA [m/s²]."),
     "elastic_response_spectrum": ("Time [s]; acceleration [m/s²]; periods [s]; damping ratio [-].", "ResponseSpectrum; refuses dt above T/10."),
     "IntensityMeasures": ("-", "PGA [m/s²], Arias intensity [m/s], CAV [m/s], D5-95 [s]."),
     "intensity_measures": ("Time [s]; acceleration [m/s²]; gravity [m/s²].", "IntensityMeasures from the unfiltered record."),
-    "housner_spectrum_intensity": ("Time [s]; acceleration [m/s²]; damping ratio [-].", "Housner SI [m], PSV integrated over 0.1 s to 2.5 s."),
+    "housner_spectrum_intensity": ("Time [s]; acceleration [m/s²]; damping ratio [-].", "Housner SI [m], PSV integrated over 0.1 s to 2.5 s. Halve each period interval until its area changes by at most 0.1%. Refuse after 12 unsuccessful refinements."),
     "DesignSpectrum": ("-", "Period [s], Sa [g], T0, TS, TL [s]."),
     "asce7_design_spectrum": ("Periods [s]; SDS [g]; SD1 [g]; TL [s].", "ASCE 7 two-period design spectrum."),
     "Ec8Spectrum": ("-", "Period [s], Se [g], S, TB, TC, TD [s], eta."),

@@ -11,7 +11,7 @@ this is a declared procurement convention, not a structural design equation.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Context, Decimal, InvalidOperation, localcontext
 from fractions import Fraction
 from math import ceil, isfinite
 from pathlib import Path
@@ -171,8 +171,7 @@ def cost_bom(
     decimals = list(quantities.values()) + [
         number(rate.value, rate.component) for rate in rates.values()
     ]
-    with localcontext() as context:
-        context.prec = arithmetic_precision(decimals)
+    with localcontext(Context(prec=arithmetic_precision(decimals))):
         rows = []
         total = Decimal(0)
         for component, quantity in quantities.items():

@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 from dataclasses import asdict, replace
-from decimal import Decimal, Inexact, Rounded, localcontext
+from decimal import ROUND_DOWN, Decimal, Inexact, Overflow, Rounded, localcontext
 from pathlib import Path
 from textwrap import dedent
 from types import SimpleNamespace
@@ -40,6 +40,20 @@ def test_solved_suspended_length_includes_supplied_grounded_length(tmp_path):
         cost_bom(config, basis(), citation_root=cited_root(tmp_path))["total"]
         == "131.5"
     )
+
+
+def test_installed_length_ignores_caller_exponent_limit(tmp_path):
+    with localcontext(Emax=2, rounding=ROUND_DOWN) as ctx:
+        ctx.traps[Overflow] = False
+        config = configuration_from_lazy_wave(
+            SimpleNamespace(total_arc_length=900), grounded_length_m=435,
+            joint_length_m=12, coated_length_m=900, buoyancy_module_count=40,
+            ancillary_count=6, installation_days="3.5", citation=CITATION,
+        )
+    assert config.riser_length_m == 1335
+    result = cost_bom(config, basis(), citation_root=cited_root(tmp_path))
+    assert result["breakdown"][0]["quantity"] == "112"
+    assert result["total"] == "3204.5"  # 224 + 2700 + 200 + 42 + 38.5
 
 
 def lazy_wave_configuration(vertical_distance=100):

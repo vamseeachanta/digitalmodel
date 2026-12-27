@@ -13,6 +13,11 @@ from typing import Any
 
 Document = dict[str, Any]
 
+# Public FAT80 comparison, https://strathprints.strath.ac.uk/52862/ §3.2.1, Fig. 16.
+FAT80_NAME = "FAT80 single-slope screening benchmark"
+FAT80_SLOPE = 3.0
+FAT80_INTERCEPT = 2_000_000 * 80.0**FAT80_SLOPE
+
 
 def number(value: Any, label: str, minimum: float | None = None) -> float:
     """Require a finite JSON number, excluding booleans."""
@@ -119,6 +124,11 @@ def _strength(doc: Document) -> None:
             number(touchdown["utilisation"], "touchdown utilisation"), util[arcs.index(td_arc)]):
         raise ValueError("touchdown: inconsistent station or utilisation")
     static = doc.get("analysis_type") == "static"
+    if not static:
+        start = number(touchdown.get("dynamic_arc_min_m"), "minimum touchdown arc")
+        end = number(touchdown.get("dynamic_arc_max_m"), "maximum touchdown arc")
+        if not arcs[0] <= start <= td_arc <= end <= arcs[-1]:
+            raise ValueError("touchdown: inconsistent sweep bounds")
     for field in ("effective_tension_kN", "bending_moment_kNm", "von_mises_stress_MPa"):
         envelope = doc["envelopes"][field]
         _keys(envelope, ("static", "min", "max"), "envelope")
@@ -192,6 +202,10 @@ def _fatigue(doc: Document) -> None:
     intercept = number(10 ** number(curve["log_a"], "log_a"), "S-N intercept", 0)
     if intercept == 0:
         raise ValueError("S-N intercept: must be positive")
+    if curve["name"] == FAT80_NAME and (
+        slope != FAT80_SLOPE or not math.isclose(intercept, FAT80_INTERCEPT)
+    ):
+        raise ValueError("FAT80: inconsistent slope or intercept")
     thickness = number(curve["thickness_correction"], "thickness correction", 0)
     if thickness == 0:
         raise ValueError("thickness correction: must be positive")
