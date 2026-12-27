@@ -53,6 +53,11 @@
 # :593), the segment boundary snap (builders/riser_lines_builder.py:189), the axis
 # offset input check (slay_probe.py:87) and node and station searches in
 # slay_readback.py; none compares a response with a limit.
+# hydrodynamics/diffraction is enumerated by sub-package. solver has no row: its hits
+# are complex magnitudes (report_extractors.py:233, :261; orcawave_data_extraction.py:165)
+# and period and heading matching of result entries (orcawave_data_extraction.py:158,
+# :159, :231, :290), which select data and set no verdict. The top-level diffraction
+# modules are not yet enumerated.
 schema_version: 1
 search_command: >-
   grep -rnE "(<=|>=| < | > ).*(tol|tolerance|limit|allowable|threshold|criteri)|(tol|tolerance|limit|allowable|threshold)[a-z_]* *(<=|>=|<|>)"
@@ -87,7 +92,9 @@ packages:
       - src/digitalmodel/solvers/orcaflex/results_analysis
       - src/digitalmodel/solvers/orcaflex/modular_generator
   - path: src/digitalmodel/hydrodynamics/diffraction
-    status: not-yet-enumerated
+    status: partly-enumerated
+    enumerated_paths:
+      - src/digitalmodel/hydrodynamics/diffraction/solver
   - path: src/digitalmodel/solvers/openfoam
     status: partly-enumerated
     enumerated_paths:

@@ -23,5 +23,10 @@
     "change": "Fixes F13: update_soc clamped SOC to its limits and returned nothing, so the energy beyond soc_min or soc_max was lost without a report. It now returns the energy actually delivered in kWh (positive = discharge); 50 kW for 2 h from 0.50 SOC returns 40 kWh against the 100 kWh asked.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Fixes F10 in part: a non-converged load flow returned the last iterate as bus and branch values; it now returns none. Each bus result now compares the solved voltage with v_min_pu and v_max_pu (inclusive) and reports v_status low, high or ok, and the result lists the violating buses; at 3 pu the 0.948683 pu load bus is low against a 0.95 pu floor. PV reactive limits are still not applied (F10, open).",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]
