@@ -38,6 +38,7 @@ One of the two entries that have left the queue withdrew: 0.5.
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -71,8 +72,11 @@ def _text(name: str, value: object, *, optional: bool = False) -> str | None:
 def _iso_date(name: str, value: object) -> date:
     if not isinstance(value, str):
         raise TypeError(f"{name} must be an ISO date text YYYY-MM-DD, got {value!r}")
+    value = value.strip()
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError(f"{name} must be an ISO date YYYY-MM-DD, got {value!r}")
     try:
-        return date.fromisoformat(value.strip())
+        return date.fromisoformat(value)
     except ValueError as exc:
         raise ValueError(f"{name} must be an ISO date YYYY-MM-DD, got {value!r}") from exc
 
