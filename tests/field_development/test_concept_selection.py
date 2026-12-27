@@ -16,9 +16,16 @@ Covers:
 """
 
 from __future__ import annotations
+import datetime as _dt
+
+import numpy as _np
 
 import pytest
 
+from digitalmodel.field_development.benchmarks import (
+    concept_probability_matrix as _matrix,
+    load_projects as _load_projects,
+)
 from digitalmodel.field_development.concept_selection import (
     ConceptOption,
     ConceptSelectionResult,
@@ -628,14 +635,6 @@ def test_stones_production_host():
 
 # --- Follow-up to #8845 (after-merge read) ---------------------------------
 
-import datetime as _dt
-
-import numpy as _np
-
-from digitalmodel.field_development.benchmarks import (
-    concept_probability_matrix as _matrix,
-    load_projects as _load_projects,
-)
 
 
 def _score(result, host):

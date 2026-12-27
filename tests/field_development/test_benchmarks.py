@@ -3,6 +3,7 @@
 """Tests for digitalmodel.field_development.benchmarks (#1861)."""
 
 import pytest
+import numpy as _np
 
 from tests.field_development.sibling_repos import WORLDENERGYDATA_ROOT, sibling_on_path
 
@@ -13,6 +14,7 @@ from digitalmodel.field_development.benchmarks import (
     subsea_architecture_stats,
     DEPTH_BANDS,
 )
+from digitalmodel.field_development.benchmarks import validate_against_cases as _validate
 
 
 # ---------------------------------------------------------------------------
@@ -871,9 +873,6 @@ def test_impossible_observations_excluded(key, bad):
 
 # --- Follow-up to #8845 (after-merge read) ---------------------------------
 
-import numpy as _np
-
-from digitalmodel.field_development.benchmarks import validate_against_cases as _validate
 
 
 def _tieback_case(expected, **extra):

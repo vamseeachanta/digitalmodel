@@ -5,6 +5,7 @@
 import math
 import sys
 from datetime import date
+from datetime import datetime as _datetime
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
@@ -351,7 +352,6 @@ def test_unsigned_peak_errors_do_not_wrap():
 
 # --- Follow-up to #8845 (after-merge read) ---------------------------------
 
-from datetime import datetime as _datetime
 
 
 def test_mixed_date_and_datetime_months_keep_calendar_order():
