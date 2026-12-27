@@ -20,6 +20,7 @@ Sources (all public):
 """
 
 import math
+import numpy as np
 
 import pytest
 
@@ -839,3 +840,24 @@ def test_hazen_williams_refuses_laminar_underestimate():
 def test_boolean_pump_coordinates(static, curve):
     with pytest.raises(ValueError):
         pump_duty_point(SystemCurve(static, .2, 1000, roughness_m=.0001), curve)
+
+
+@pytest.mark.parametrize("curve", [
+    [(0, 14), (.000135, 10)],  # bisection tries Q = 0.0000675 then 0.00003375 (Re 2,140)
+    [(0, 14), (.000108, 10.8)],
+    [(np.int32(0), np.int32(14)), (.000135, 10)],
+])
+def test_laminar_trial_flow_does_not_reject_turbulent_duty(curve):
+    system = SystemCurve(10, .02, 500, method="hazen_williams", c_factor=140)
+    q, h = pump_duty_point(system, curve)
+    # Re = 4Q / (pi D nu) = 4,273 with nu = 1.004e-6 m2/s.
+    assert q == pytest.approx(6.739052e-05, rel=1e-6)
+    assert h == pytest.approx(12.003244, abs=1e-6)
+    assert 4 * q / (math.pi * .02 * 1.004e-6) == pytest.approx(4273.12, abs=.01)
+
+
+def test_laminar_hazen_williams_duty_point_is_refused():
+    # The curves cross near Q = 0.0000269 m3/s, Re 1,705.
+    system = SystemCurve(10, .02, 500, method="hazen_williams", c_factor=140)
+    with pytest.raises(ValueError, match="laminar"):
+        pump_duty_point(system, [(0, 10.5), (.0001, 10)])

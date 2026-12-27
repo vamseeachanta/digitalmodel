@@ -372,6 +372,18 @@ class SystemCurve:
         """Required pump head [m] at ``flow_m3_s``."""
         return self.static_head_m + self.loss(flow_m3_s).total_head_m
 
+    def _trial_head(self, flow_m3_s: float) -> float:
+        """Head for solver trial flows: Hazen-Williams uses its continuous law.
+
+        The laminar exclusion applies to the answer, not to bisection trials,
+        so ``pump_duty_point`` checks the duty point with ``head`` afterwards.
+        """
+        if self.method == "colebrook_white":
+            return self.head(flow_m3_s)
+        return self.static_head_m + _hazen_williams_power_law(
+            flow_m3_s, self.diameter_m, self.length_m, self.c_factor,
+            minor_loss_k=self.minor_loss_k).total_head_m
+
     def curve(self, flows_m3_s: Sequence[float]) -> list[tuple[float, float]]:
         """(Q, H) pairs for plotting or tabulation."""
         return [(q, self.head(q)) for q in flows_m3_s]
@@ -410,7 +422,10 @@ def pump_duty_point(
     Raises:
         ValueError: if the curves do not cross inside the pump-curve range,
             or if the system curve jumps over the pump curve without meeting
-            it (the laminar 64/Re to Colebrook switch at Re = 2300 is a step).
+            it (the laminar 64/Re to Colebrook switch at Re = 2300 is a step),
+            or if a Hazen-Williams duty point is laminar (Re < 2300 at 20 °C).
+            Bisection trials use the continuous Hazen-Williams law; only the
+            returned duty point is held to the laminar exclusion.
     """
     pts = sorted(_finite(pump_curve_flow=q, pump_curve_head=h) for q, h in pump_curve)
     if len(pts) < 2:
@@ -421,7 +436,7 @@ def pump_duty_point(
         raise ValueError("pump_curve head must not rise with flow")
 
     def gap(q: float) -> float:
-        return _interp(pts, q) - system.head(q)
+        return _interp(pts, q) - system._trial_head(q)
 
     lo, hi = pts[0][0], pts[-1][0]
     g_lo, g_hi = gap(lo), gap(hi)
@@ -443,13 +458,14 @@ def pump_duty_point(
     # crossing only when neither end meets.
     g_lo, g_hi = gap(lo), gap(hi)
     q = lo if abs(g_lo) <= abs(g_hi) else hi
-    h = system.head(q)
+    h = system._trial_head(q)
     if min(abs(g_lo), abs(g_hi)) > 1e-6 * max(1.0, abs(h)):
-        step = abs(system.head(hi) - system.head(lo))
+        step = abs(system._trial_head(hi) - system._trial_head(lo))
         raise ValueError(
             f"curves do not meet: the system curve steps by {step:.4f} m "
             f"past the pump curve near Q = {q:.6g} m3/s (laminar/turbulent switch)")
-    return q, h
+    # Validate the duty point itself: a laminar Hazen-Williams duty is refused.
+    return q, system.head(q)
 
 
 def velocity_screen(
