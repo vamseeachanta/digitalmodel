@@ -17,10 +17,15 @@ All unit conversion is performed here so downstream modules stay unit-agnostic.
 
 from __future__ import annotations
 
+from io import StringIO
+from numbers import Integral
 from typing import IO, Optional, Union
 
 import numpy as np
 import pandas as pd
+from pandas.io.common import get_handle
+
+from digitalmodel.common.validate import positive
 
 # Conversion constant — 1 inch = 25.4 mm
 _MM_PER_INCH = 25.4
@@ -41,6 +46,29 @@ def is_default_unit_range(index: pd.Index) -> bool:
             and index.step == 1)
 
 
+def _grid_csv(source: Union[str, IO], skip_rows: int, skip_footer: int) -> StringIO:
+    """Keep blank lines only between CSV records, before pandas infers the header."""
+    grid = StringIO()
+    pending = 0
+    with get_handle(source, "r", compression="infer", encoding="utf-8-sig") as handles:
+        lines = handles.handle
+        if skip_footer:
+            lines = lines.readlines()[:-int(skip_footer)]
+        for number, line in enumerate(lines):
+            if number < skip_rows:
+                continue
+            # An explicit empty station (e.g. ",") is a record even at an edge.
+            if not line.strip():
+                pending += 1
+                continue
+            if pending and grid.tell():
+                grid.write("\n" * pending)
+            pending = 0
+            grid.write(line)
+    grid.seek(0)
+    return grid
+
+
 class GridParser:
     """Static helpers for normalising wall-thickness grid data."""
 
@@ -57,8 +85,8 @@ class GridParser:
         Args:
             df: Source DataFrame.  Values may be absolute thickness (inches or
                 mm) or C-scan percentages when data_correction_factor != 1.0.
-            data_correction_factor: Multiplied onto every value.  Use 0.833 for
-                C-scan percentage grids where 100 % corresponds to nominal WT.
+            data_correction_factor: Positive multiplier. For a 0.833 in wall
+                represented by 100, use 0.833 / 100.
             input_units: ``'in'`` / ``'inch'`` / ``'inches'`` (default) or
                 ``'mm'`` / ``'millimeter'`` / ``'millimeters'``.  Applied
                 *after* data_correction_factor.
@@ -69,13 +97,19 @@ class GridParser:
             DataFrame of absolute wall thickness in inches.
 
         Raises:
-            ValueError: If df is empty, input_units is not recognised, the
-                any measured reading is infinite or negative (#3279 A03).  A zero reading is a
+            ValueError: If the grid, correction, units or readings are
+                invalid (#3279 A03). A zero reading is a
                 through-wall measurement and is retained.  NaN marks an
                 unmeasured cell; it is preserved, never treated as sound wall.
         """
-        if df.empty:
-            raise ValueError("Cannot parse an empty DataFrame.")
+        if not isinstance(input_units, str):
+            raise ValueError("input_units must be a unit name")
+        if not isinstance(drop_all_nan_rows, (bool, np.bool_)):
+            raise ValueError("drop_all_nan_rows must be boolean")
+        try:
+            data_correction_factor = positive("data_correction_factor", data_correction_factor)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
         normalised_units = input_units.lower().strip()
         if normalised_units not in _SUPPORTED_UNITS:
@@ -84,7 +118,9 @@ class GridParser:
                 f"Use one of: {sorted(_SUPPORTED_UNITS)}"
             )
 
-        result = df.copy().astype(float)
+        values = GridParser._values(df)
+        result = pd.DataFrame(values.copy(), index=df.index, columns=df.columns)
+        result.attrs = df.attrs
 
         # Apply vendor data correction factor (e.g. C-scan %)
         if data_correction_factor != 1.0:
@@ -96,10 +132,14 @@ class GridParser:
 
         if drop_all_nan_rows:
             result = result.dropna(how="all")
+            if result.empty:
+                raise ValueError("drop_all_nan_rows removed every row")
 
         # Carry the axial-coordinate origin through normalisation, so a
         # generated label is never re-read as a supplied coordinate (#3851).
         origin = df.attrs.get(AXIAL_COORDINATES_ATTR)
+        if drop_all_nan_rows and GridParser.axial_labels_generated(df):
+            origin = GENERATED_COORDINATES
         if origin is not None:
             result.attrs[AXIAL_COORDINATES_ATTR] = origin
 
@@ -128,6 +168,19 @@ class GridParser:
         return origin != SUPPLIED_COORDINATES and is_default_unit_range(df.index)
 
     @staticmethod
+    def _values(df: pd.DataFrame) -> np.ndarray:
+        """Check cell types before a cast can turn booleans into inches."""
+        if not isinstance(df, pd.DataFrame) or df.empty:
+            raise ValueError("df must be a nonempty DataFrame")
+        if any(dtype.kind in "bc" for dtype in df.dtypes) or (
+            any(dtype.kind == "O" for dtype in df.dtypes)
+            and any(isinstance(v, (bool, np.bool_, complex, np.complexfloating))
+                    for v in df.to_numpy().flat)
+        ):
+            raise ValueError("Thickness grid readings must be real, non-boolean values")
+        return df.to_numpy(dtype=float, na_value=np.nan)
+
+    @staticmethod
     def validate_readings(df: pd.DataFrame, *, require_measured: bool = True) -> int:
         """Reject a grid whose measured readings are not finite and nonnegative.
 
@@ -140,21 +193,25 @@ class GridParser:
         Returns:
             The number of measured (non-NaN) cells.
         """
-        values = df.to_numpy(dtype=float)
-        measured = ~np.isnan(values)
-        if require_measured and not measured.any():
+        readings = GridParser._measured(df)
+        if require_measured and not readings.size:
             raise ValueError("The thickness grid has no measured cell.")
-        readings = values[measured]
+        return int(readings.size)
+
+    @staticmethod
+    def _measured(df: pd.DataFrame) -> np.ndarray:
+        values = GridParser._values(df)
+        readings = values[~np.isnan(values)]
         if not np.isfinite(readings).all():
             raise ValueError("Thickness grid readings must be finite; infinite values found.")
         if (readings < 0).any():
             raise ValueError("Thickness grid readings must be nonnegative; negative values found.")
-        return int(measured.sum())
+        return readings
 
     @staticmethod
     def unmeasured_count(df: pd.DataFrame) -> int:
         """Number of NaN (unmeasured) cells in the grid."""
-        return int(np.isnan(df.to_numpy(dtype=float)).sum())
+        return int(np.isnan(GridParser._values(df)).sum())
 
     @staticmethod
     def from_csv(
@@ -168,6 +225,9 @@ class GridParser:
         index_col: Optional[int] = None,
     ) -> pd.DataFrame:
         """Parse a CSV file or file-like object into a wall-thickness DataFrame.
+
+        Blank lines surrounding the CSV are padding. Interior blank lines
+        represent unmeasured stations, as do explicit empty fields anywhere.
 
         Args:
             source: File path string or file-like object.
@@ -184,14 +244,22 @@ class GridParser:
         Returns:
             Normalised DataFrame in inches.
         """
-        read_kwargs: dict = {
-            "header": header,
-            "skiprows": skip_rows,
-            "skipfooter": skip_footer,
-            "engine": "python" if skip_footer else "c",
-            "index_col": index_col,
-        }
-        df = pd.read_csv(source, **read_kwargs)
+        for key, value in (("skip_rows", skip_rows), ("skip_footer", skip_footer),
+                           ("index_col", index_col), ("header", header)):
+            if value is None and key in ("index_col", "header"):
+                continue
+            if key == "header" and isinstance(value, (list, tuple)):
+                continue  # Multiple header rows are supported by pandas.
+            if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
+                raise ValueError(f"{key} must be a nonnegative integer")
+        csv = _grid_csv(source, skip_rows, skip_footer)
+        try:
+            df = pd.read_csv(csv, header=header, index_col=index_col, skip_blank_lines=False)
+        except IndexError as exc:
+            raise ValueError("index_col is outside the CSV columns") from exc
+        # pandas can silently consume the first reading as an implicit index.
+        if index_col is None and not is_default_unit_range(df.index):
+            raise ValueError("CSV header does not match the number of readings")
         df.attrs[AXIAL_COORDINATES_ATTR] = (
             GENERATED_COORDINATES if index_col is None else SUPPLIED_COORDINATES
         )
@@ -222,6 +290,8 @@ class GridParser:
         Raises:
             ValueError: If array is not 2-D.
         """
+        if not isinstance(array, np.ndarray):
+            raise ValueError("array must be a 2-D NumPy array")
         if array.ndim != 2:
             raise ValueError(
                 f"Expected a 2-D array; got ndim={array.ndim}.  "
@@ -242,12 +312,14 @@ class GridParser:
     @staticmethod
     def min_thickness(df: pd.DataFrame) -> float:
         """Return the minimum (non-NaN) thickness value in the grid (inches)."""
-        return float(df.min(skipna=True).min())
+        measured = GridParser._measured(df)
+        return float(measured.min()) if measured.size else float("nan")
 
     @staticmethod
     def max_thickness(df: pd.DataFrame) -> float:
         """Return the maximum (non-NaN) thickness value in the grid (inches)."""
-        return float(df.max(skipna=True).max())
+        measured = GridParser._measured(df)
+        return float(measured.max()) if measured.size else float("nan")
 
     @staticmethod
     def mean_thickness(df: pd.DataFrame) -> float:
@@ -256,6 +328,5 @@ class GridParser:
         Each measured cell has equal weight; a mean of column means is biased
         when columns hold unequal NaN counts (#3279 A04).
         """
-        values = df.to_numpy(dtype=float)
-        measured = values[~np.isnan(values)]
+        measured = GridParser._measured(df)
         return float(measured.mean()) if measured.size else float("nan")

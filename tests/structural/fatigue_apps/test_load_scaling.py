@@ -319,3 +319,40 @@ def test_negative_reference_period_cannot_win(processor):
     p.reference_metadata.loc[2:, "Tp [s]"] = [-1, 10]
     # At 3 s the only physical candidate is 10 s, despite the smaller gap to -1.
     assert p.select_reference_conditions(FATIGUE.iloc[0]) == ("wind01", "wave02")
+
+
+def test_documented_rainflow_hand_off_reads_the_written_tension_files(processor, tmp_path):
+    """LOAD_SCALING_DOCUMENTATION.md 'Integration with Pipeline' runs as written.
+
+    The bundled writer puts ``tension_data/*_tension.csv`` under
+    ``output.base_folder``; the old ``*.npz`` pattern found no file and the
+    summary raised ``KeyError: 'total_cycles'``.
+    """
+    import re
+    from pathlib import Path
+
+    from digitalmodel.structural.fatigue_apps import rainflow_counting
+
+    doc = (Path(rainflow_counting.__file__).parent / "LOAD_SCALING_DOCUMENTATION.md").read_text(
+        encoding="utf-8"
+    )
+    block = doc.split("## Integration with Pipeline", 1)[1].split("## References", 1)[0]
+    call = re.search(r'process_batch\("([^"]+)", pattern="([^"]+)"\)', block)
+    assert call, block
+    folder, pattern = call.groups()
+    assert folder == "output/scaled_loads/tension_data" and pattern == "*_tension.csv"
+
+    p = processor()
+    base = tmp_path / "output" / "scaled_loads"
+    p.config["output"] = {"base_folder": str(base)}
+    p.results = [p.apply_scaling("cfg", 1, 1)]
+    p.save_outputs()
+
+    counter = rainflow_counting.RainflowCounter(output_dir=str(tmp_path / "cycles"))
+    with pytest.raises(KeyError, match="total_cycles"):
+        counter.process_batch(base, pattern="*.npz")
+    summary = counter.process_batch(tmp_path / folder, pattern=pattern)
+    assert list(summary["file"]) == ["cfg_FC002_Strut1_tension.csv"]
+    # [860, 920, 740] kN: half cycles of 60 and 180 kN
+    assert summary["total_cycles"].iloc[0] == pytest.approx(1.0)
+    assert summary["max_range"].iloc[0] == pytest.approx(180.0)

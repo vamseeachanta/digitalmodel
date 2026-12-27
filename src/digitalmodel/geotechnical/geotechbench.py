@@ -14,6 +14,7 @@ import json
 import math
 import numbers
 import re
+from fractions import Fraction
 from pathlib import Path
 
 from digitalmodel.geotechnical.mudmat import mudmat_bearing_capacity
@@ -28,7 +29,7 @@ COVERAGE = {
     # Meyerhof settlement, not the GEC 12 efficiency rule in pile_group_capacity.
     "pile_group": "pile_group.block_failure_kn (block failure parts only)",
     "retaining_wall": None,
-    "seepage": None,
+    "seepage": "slope_stability.run_seepage (external solver)",
     "shallow_bearing": "mudmat.mudmat_bearing_capacity",
     "shallow_settlement": None,
     "slope_stability": "slope_stability.analyze_profile (external solver)",
@@ -62,20 +63,31 @@ def _clay_shaft_kn(top_ft, thickness_ft, su_psf, sigma_top_psf, gamma_pcf, slice
     return total
 
 
-def _required_d2_ft() -> float:
+def _required_d2_ft(target_kn: float = 80 * TON_KN) -> float:
+    """Minimum extra shaft length in feet for the specified resistance in kN."""
     # FHWA NHI-06-089 Ex. 9-3: 40 tons x SF 2 by shaft friction only, 1 ft square pile.
-    target = 80 * TON_KN
+    target = _number(target_kn)
+    if target is None or target <= 0:
+        raise ValueError("target_kn must be a positive finite number")
     upper = _clay_shaft_kn(0, 10, 500, 0, 120)
+    if target <= upper:
+        return 0.0
     lo, hi = 0.0, 500.0
+    if upper + _clay_shaft_kn(10, hi, 1100, 1200, 130) < target:
+        raise ValueError(f"target {target:.1f} kN not reached within {hi:.0f} ft")
     for _ in range(60):
         mid = 0.5 * (lo + hi)
         if upper + _clay_shaft_kn(10, mid, 1100, 1200, 130) < target:
             lo = mid
         else:
             hi = mid
-    return 0.5 * (lo + hi)
+    return hi
 
 
+# Benchmark family of each scripted ID; an item from another family is not ours.
+FAMILIES = {"GT-001": "gt_cited.fhwa_ex_8_1", "GT-002": "gt_cited.fhwa_ex_8_1",
+            "GT-016": "gt_cited.fhwa_ex_9_3", "GT-017": "gt_cited.fhwa_ex_9_3"}
+FAMILY_METHODS = {"gt_cited.fhwa_ex_8_1": "shallow_bearing", "gt_cited.fhwa_ex_9_3": "pile_axial"}
 CASES = {
     "GT-001": lambda: _strip_footing(125.0),
     "GT-002": lambda: _strip_footing(125.0 - 62.4),
@@ -84,23 +96,39 @@ CASES = {
 }
 # Cause of a known miss, from the scripted run; reviewed by hand.
 CAUSES = {
-    "GT-001": "wrong formula: Hansen factors and depth factors; given Nc, Nq, Ngamma cannot be passed",
-    "GT-002": "wrong formula as GT-001, and missing input: one unit weight for overburden and base",
+    "GT-001": ("different method: Brinch Hansen factors and depth factors;"
+               " given Nc, Nq, Ngamma cannot be passed"),
+    "GT-002": ("different method as GT-001, and missing input:"
+               " one unit weight for overburden and base"),
     "GT-016": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
     "GT-017": "wrong default: API alpha fixed; adhesion = cohesion (alpha = 1) cannot be set",
 }
 
 
 def load_items(path: str | Path) -> list[dict]:
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
-    return [json.loads(line) for line in lines if line.strip()]
+    """Read JSON Lines, preserving invalid rows for evaluate to report by line number."""
+    lines = Path(path).read_text(encoding="utf-8-sig").splitlines()
+    items = []
+    for line_no, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except ValueError:
+            # Keep the row in the report without retaining the source text.
+            item = {"_invalid_json_line": line_no}
+        items.append(item)
+    return items
 
 
 def _number(value):
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         return None
-    value = float(value)
-    return value if math.isfinite(value) else None
+    try:
+        value = int(value) if isinstance(value, numbers.Integral) else float(value)
+        return value if math.isfinite(value) else None
+    except (OverflowError, TypeError, ValueError):
+        return None
 
 
 def _norm(text) -> str:
@@ -108,18 +136,35 @@ def _norm(text) -> str:
 
 
 def grade(item: dict, answers: dict | None) -> tuple[bool, list[dict]]:
-    """Benchmark rule; a missing, Boolean, non-numeric or non-finite answer fails."""
+    """Benchmark rule; a missing, Boolean, non-numeric or non-finite answer fails.
+
+    An item with no answers fails (the benchmark would pass it vacuously).
+    """
+    if not isinstance(item, dict) or not isinstance(item.get("answers"), list):
+        return False, []
+    if answers is not None and not isinstance(answers, dict):
+        return False, []
     detail = []
     for a in item["answers"]:
+        if not isinstance(a, dict) or not isinstance(a.get("name"), str) or not a["name"].strip():
+            return False, []
         given = (answers or {}).get(a["name"])
-        ref = a["value"]
+        ref = a.get("value")
         if isinstance(ref, str):
-            ok = given is not None and _norm(given) == _norm(ref)
+            ok = isinstance(given, str) and bool(ref.strip()) and _norm(given) == _norm(ref)
         else:
+            r, tol = _number(ref), _number(a.get("tolerance_pct"))
+            if r is None or tol is None or tol < 0:
+                return False, []
             g = _number(given)
-            ok = g is not None and abs(g - ref) <= abs(ref) * a["tolerance_pct"] / 100.0
+            # Compare decimal values exactly, including both tolerance limits.
+            # Fixed-width products can overflow and incorrectly pass an answer.
+            ok = False
+            if g is not None:
+                actual, expected, pct = (Fraction(str(x)) for x in (g, r, tol))
+                ok = abs(actual - expected) * 100 <= abs(expected) * pct
         detail.append({"name": a["name"], "ref": ref, "given": given, "pass": ok})
-    return all(d["pass"] for d in detail), detail
+    return bool(detail) and all(d["pass"] for d in detail), detail
 
 
 def evaluate(items: list[dict]) -> dict:
@@ -127,25 +172,48 @@ def evaluate(items: list[dict]) -> dict:
     by_method = {}
     misses = []
     for item in items:
-        stats = by_method.setdefault(item["method"], {"items": 0, "scripted": 0, "passed": 0})
+        if not isinstance(item, dict):
+            item = {}
+        method, pid = item.get("method"), item.get("problem_id")
+        keys = ("method", "problem_id")
+        absent = [key for key in keys if key not in item]
+        if absent or not all(isinstance(x, str) and x.strip() for x in (method, pid)):
+            if "_invalid_json_line" in item:
+                reason = f"invalid JSON on line {item['_invalid_json_line']}"
+            else:
+                reason = f"missing {', '.join(absent)}" if absent else "invalid method or problem_id"
+            misses.append({"problem_id": pid, "method": method, "cause": f"malformed item: {reason}"})
+            continue
+        stats = by_method.setdefault(method, {"items": 0, "scripted": 0, "passed": 0})
         stats["items"] += 1
-        pid = item["problem_id"]
-        if pid not in CASES:
-            tool = COVERAGE.get(item["method"])
-            cause = "not scripted" if tool else "missing tool"
-            misses.append({"problem_id": pid, "method": item["method"], "cause": cause})
+        family = item.get("family", FAMILIES.get(pid))
+        if (pid not in CASES or not isinstance(family, str)
+                or family != FAMILIES[pid] or FAMILY_METHODS[family] != method):
+            if method not in COVERAGE:
+                cause = f"unknown method: {method}"
+            else:
+                cause = "not scripted" if COVERAGE[method] else "missing tool"
+            misses.append({"problem_id": pid, "method": method, "cause": cause})
             continue
         stats["scripted"] += 1
         try:
-            ok, detail = grade(item, CASES[pid]())
+            result = CASES[pid]()
         except (ValueError, ZeroDivisionError) as error:
-            ok, detail = False, []
-            cause = f"error: {error}"
+            ok, detail, cause = False, [], f"error: {error}"
         else:
-            cause = CAUSES.get(pid, "unexplained miss")
+            ok, detail = grade(item, result)
+            lost = [d["name"] for d in detail if d["given"] is None]
+            if not detail:
+                rows = item.get("answers")
+                empty = isinstance(rows, list) and not rows
+                cause = "malformed item: no answers" if empty else "malformed item: invalid answers"
+            elif lost:
+                cause = f"missing quantity: {', '.join(lost)}"
+            else:
+                cause = CAUSES.get(pid, "unexplained miss")
         if ok:
             stats["passed"] += 1
         else:
-            misses.append({"problem_id": pid, "method": item["method"],
+            misses.append({"problem_id": pid, "method": method,
                            "cause": cause, "detail": detail})
     return {"by_method": by_method, "misses": misses}
