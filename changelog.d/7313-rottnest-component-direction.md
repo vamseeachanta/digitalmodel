@@ -1,0 +1,1 @@
+- Swell and wind-sea Hs-by-direction tables for the WA DoT Rottnest Island 02 row, 2005-2010 (part of #7313), from the Waverider FV01 files of deployment RDW47 (SWPD and WWPD, magnetic north), over the row's 50,202 valid hours.
