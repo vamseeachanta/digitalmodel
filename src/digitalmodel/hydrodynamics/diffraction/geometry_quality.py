@@ -83,6 +83,24 @@ def _require_finite_nodes(nodes: np.ndarray) -> np.ndarray:
     return arr
 
 
+def _fill_triangle_pads(panels):
+    """Repeat the third corner where a 4-column row pads a triangle with -1.
+
+    ``PanelMesh`` stores a triangle in a mixed mesh as ``[a, b, c, -1]``;
+    read as an index, -1 would pick the last mesh vertex. Any other negative
+    index is refused.
+    """
+    if not isinstance(panels, np.ndarray) or panels.ndim != 2 or not len(panels):
+        return panels
+    if panels.shape[1] == 4:
+        panels = panels.copy()
+        pad = panels[:, 3] == -1
+        panels[pad, 3] = panels[pad, 2]
+    if np.any(panels < 0):
+        raise ValueError("panel connectivity has a negative vertex index")
+    return panels
+
+
 def _panel_cycle(panel) -> List[int]:
     """Panel vertex indices with the collapsed edge of a triangle-as-quad and
     any repeated consecutive index removed."""
@@ -204,6 +222,7 @@ class GeometryQualityChecker:
         # corner for the diagonal formula, coincident with the third.
         if not isinstance(panels, np.ndarray):
             panels = [(*p, p[-1]) if len(p) == 3 else p for p in panels]
+        panels = _fill_triangle_pads(np.asarray(panels))
         vertices = nodes[np.asarray(panels)]
         diagonals = np.cross(
             vertices[:, 2] - vertices[:, 0], vertices[:, -1] - vertices[:, 1]
@@ -294,6 +313,7 @@ class GeometryQualityChecker:
         issues = []
         failed = False
         nodes = _require_finite_nodes(nodes)
+        panels = _fill_triangle_pads(panels)
 
         # Check the complete panel. The first three quad vertices alone
         # can be collinear even when the fourth encloses nonzero area.
@@ -518,6 +538,7 @@ class GeometryQualityChecker:
 
         # D1-08: NaN/inf coordinates make every check below meaningless.
         nodes = _require_finite_nodes(nodes)
+        panels = _fill_triangle_pads(panels)
 
         report = GeometryQualityReport(
             geometry_file=geometry_file,

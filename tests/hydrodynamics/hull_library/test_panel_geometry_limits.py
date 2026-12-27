@@ -261,3 +261,28 @@ def test_boolean_scales(bad):
         scale.scale_mesh_uniform(grid(1, 1), bad)
     with pytest.raises((TypeError, ValueError)):
         scale.scale_mesh_parametric(grid(1, 1), bad, 2, 2)
+
+
+@pytest.mark.parametrize("n", [2, 3, 4])
+def test_flat_decimation_keeps_area(n):
+    # A flat n x n grid keeps n**2 m2 at every target; grid(2, 2) -> 3 once kept 3 m2.
+    for target in range(1, n * n):
+        result = decimate_mesh(grid(n, n), target)
+        assert result.total_area == pytest.approx(n**2), target
+
+
+def test_vtk_mixed_collinear_triangle(monkeypatch):
+    # Triangle (2, 1, 0) is collinear on y = 0; the -1 pad once read vertex 4.
+    from digitalmodel.hydrodynamics.diffraction.geometry_quality import (
+        GeometryQualityChecker,
+    )
+
+    monkeypatch.setattr(vtk, "VTK_AVAILABLE", True)
+    points = [[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], [1, 1, 0]]
+    poly = SimpleNamespace(points=points, faces=[3, 2, 1, 0, 4, 1, 2, 3, 4])
+    mesh = vtk.pyvista_to_panel_mesh(poly, "mixed")
+    report = GeometryQualityChecker().generate_report("mixed", mesh.vertices, mesh.panels)
+    assert report.degenerate_panel_count == 1
+    assert report.overall_status == "FAIL"
+    count, _ = GeometryQualityChecker.check_degenerate_panels(mesh.vertices, mesh.panels)
+    assert count == 1

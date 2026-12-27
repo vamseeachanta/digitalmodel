@@ -519,8 +519,13 @@ class HullCatalog:
 
     def _response_grid(self, sea_state, rao_data):
         """Resolve narrow RAO peaks even between adjacent spectral samples."""
+        # A NaN or infinite frequency would poison the grid and the band test.
+        knots = np.unique(
+            validate.non_negative_values("RAO frequencies", rao_data.frequencies)
+        )
+        if knots.size == 0:
+            raise ValueError("RAO data has no frequencies or no directions")
         omega, energy = self._generate_spectrum(sea_state)
-        knots = np.unique(rao_data.frequencies)
         # A constant transfer only needs its band endpoints.
         if len(knots) > 2 and all(np.all(a == a[:1]) for a in (rao_data.amplitudes, rao_data.phases)):
             knots = knots[[0, -1]]

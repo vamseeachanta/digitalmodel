@@ -44,6 +44,25 @@ from digitalmodel.hydrodynamics.hull_library._decimation_helpers import (
 _BOUNDARY_COST_PENALTY = 1.0e8
 
 
+def _ring_area(tris, vertices) -> float:
+    """Return the summed unsigned area of triangles given as vertex triples."""
+    if not tris:
+        return 0.0
+    p = vertices[np.array(tris)]
+    return float(0.5 * np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1).sum())
+
+
+def _ring_area_kept(live_tris, ring, find, vertices, va, vb, v_opt) -> bool:
+    """Return True when collapsing ``vb`` into ``va`` at ``v_opt`` keeps area."""
+    before = [tuple(find(v) for v in live_tris[ti]) for ti in ring if live_tris[ti] is not None]
+    moved = vertices.copy()
+    moved[va] = v_opt
+    after = [t for t in (tuple(va if v == vb else v for v in tri) for tri in before)
+             if len(set(t)) == 3]
+    area = _ring_area(before, vertices)
+    return abs(_ring_area(after, moved) - area) <= 1e-9 * max(area, 1.0)
+
+
 def decimate_mesh(
     mesh: PanelMesh,
     target_panels: int,
@@ -195,6 +214,17 @@ def decimate_mesh(
             continue
 
         v_opt = np.array([ox, oy, oz], dtype=np.float64)
+        # Keep the perimeter: a boundary collapse
+        # that changes the one-ring area would remove (or fold) surface.
+        if (
+            preserve_boundary
+            and (va_c in boundary_verts or vb_c in boundary_verts)
+            and not _ring_area_kept(
+                live_tris, vertex_to_tris[va_c] | vertex_to_tris[vb_c],
+                find, vertices, va_c, vb_c, v_opt,
+            )
+        ):
+            continue
         vertices[va_c] = v_opt
         parent[vb_c] = va_c
         edge_version[va_c] += 1

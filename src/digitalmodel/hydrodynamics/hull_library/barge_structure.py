@@ -663,14 +663,17 @@ def estimate(inp: BargeInput) -> StructureEstimate:
     warnings = []
     # Material screen after all girder thickness increments. The estimator
     # uses a single grade and a single side thickness including the sheer strake.
-    for plate, material_class, minimum in (("bottom", "III", "B"), ("deck", "III", "B"),
-                                            ("side", "IV", "D")):
+    # The side is screened as sheer strake class IV at every rule length (Table 1 note 4
+    # allows class III below 90 m; class V above 250 m is outside the 30-150 m range).
+    for plate, material_class in (("bottom", "III"), ("deck", "III"), ("side", "IV")):
         thickness = plates[plate]
-        if thickness <= 20:
+        bands = _ORDINARY_GRADE_BANDS[material_class]
+        if thickness <= bands[0][0]:
             continue
         location = "sheer strake" if plate == "side" else plate
         basis = f"3-1-2/3 Tables 1-2: {location} {thickness:.3f} mm"
-        if inp.grade == "A" and thickness <= 25:
+        minimum = next((g for upper, g in bands if thickness <= upper), None)
+        if inp.grade == "A" and minimum is not None:
             warnings.append(f"{basis}, screened as amidships class {material_class}, requires grade {minimum} or better, "
                             "selected grade A is inadequate.")
         else:
@@ -685,6 +688,14 @@ def estimate(inp: BargeInput) -> StructureEstimate:
                              part_count=parts, plate_list=plate_list, warnings=warnings,
                              weight_band_exact_t=band_exact, lightship_exact_t=lightship,
                              steel_kg_exact_m=kg)
+
+
+# ABS Steel Barges 2021, 3-1-2/3 Table 2, ordinary-strength column: (upper t in mm, grade).
+# Grade A holds up to the first limit; thicker plates beyond the last band are not screened.
+_ORDINARY_GRADE_BANDS = {
+    "III": ((20.0, "A"), (25.0, "B")),
+    "IV": ((15.0, "A"), (20.0, "B"), (25.0, "D")),
+}
 
 
 def _web_ring(n_rings, beam, depth, a_bottom, a_deck, a_side, a_lbhd=0.0):

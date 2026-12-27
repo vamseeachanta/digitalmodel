@@ -177,3 +177,16 @@ def test_catalog_numbers(values):
 def test_reference_numbers(draft, count):
     with pytest.raises(ValueError):
         RaoReference(solver="test", draft_m=draft, n_frequencies=count)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+@pytest.mark.parametrize("unit", [None, "degrees/m"])
+def test_nonfinite_rao_frequency_refused(bad, unit):
+    # A NaN band edge once emptied the covered grid and returned 0 m.
+    with pytest.raises(ValueError):
+        response([0.02, bad, 8], unit=unit)
+
+
+def test_int32_rao_frequencies_accepted():
+    # Integer band [1, 8] rad/s with unit heave gives a positive response.
+    assert response(np.array([1, 8], dtype=np.int32), limit=1) > 0

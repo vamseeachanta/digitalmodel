@@ -109,3 +109,12 @@ def test_opposing_transverses():
     # 1500 + 11.5 + 725 + 10.5 = 2247 mm within a 2000 mm hull is impossible.
     with pytest.raises(ValueError, match="overlap"):
         bs.estimate(bs.BargeInput(40, 12, 2, 1.5, n_long_bulkheads=0))
+
+
+def test_class_iv_sheer_strake_over_15_mm():
+    # ABS Steel Barges 2021, 3-1-2/3 Table 2: class IV, 15 < t <= 20 mm needs grade B.
+    est = bs.estimate(bs.BargeInput(110, 24, 7, 5))  # L = 0.96 x 110 = 105.6 m
+    assert 15 < est.plates_mm["side"] <= 20
+    assert any("sheer strake" in w and "class IV" in w and "grade B" in w for w in est.warnings)
+    # Higher strength: the AH36 sides are 14.5 mm, at or below the 15 mm band edge.
+    assert bs.estimate(bs.BargeInput(110, 24, 7, 5, grade="AH36")).warnings == []
