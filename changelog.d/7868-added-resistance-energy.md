@@ -1,0 +1,1 @@
+- Added resistance report revision C checks the radiated-energy force against the public SailSim M7 head-sea case and both reflection examples by hand. Invalid wave inputs and inconsistent example rows raise errors (#7868).
