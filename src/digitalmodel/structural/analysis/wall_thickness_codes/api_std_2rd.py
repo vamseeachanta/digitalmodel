@@ -81,12 +81,12 @@ class ApiStd2rdStrategy:
         return A * material.smys
 
     def _check_burst(self, geometry, material, loads):
-        """Burst check: p_b = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t)).
+        """Burst check: p_b = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2 t_min)).
 
         Design factor F_d = 0.80 (SLS/ULS internal pressure).
         """
         D = geometry.outer_diameter
-        t = geometry.wall_thickness
+        t = geometry.t2  # t_min = t_nom - t_corr (Orcina API STD 2RD page)
         smys = material.smys
         smts = material.smts
 
@@ -118,7 +118,7 @@ class ApiStd2rdStrategy:
 
     def _collapse_pressures(self, geometry, material):
         D = geometry.outer_diameter
-        t = geometry.wall_thickness
+        t = geometry.t2  # t_min = t_nom - t_corr, as for burst
         E = material.youngs_modulus
         nu = material.poissons_ratio
         smys = material.smys
@@ -169,11 +169,11 @@ class ApiStd2rdStrategy:
         utilisation, then the tension and moment demands are normalised by
         their first-yield capacities:
 
-            p_b           = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t))
+            p_b           = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2 t_min)), t_min = t - CA
             p_capacity    = p_b for p_i >= p_e, otherwise p_c (Eq. 19)
             pressure_ratio= (p_i - p_e) / p_capacity
             F_d_corr      = sqrt(max(F_d^2 - pressure_ratio^2, 0))
-            T_y           = SMYS * A
+            T_y           = SMYS * A (nominal wall, like M_y)
             M_y           = (pi/4) * SMYS * (D - t)^2 * t
             utilisation   = (|T|/T_y + |M|/M_y) / F_d_corr
 
@@ -199,7 +199,7 @@ class ApiStd2rdStrategy:
         T_y = A * smys
         M_y = self.compute_yield_moment(geometry, material)
 
-        p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * t))
+        p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * geometry.t2))
         p_net = loads.internal_pressure - loads.external_pressure
         p_capacity = p_b
         if p_net < 0:

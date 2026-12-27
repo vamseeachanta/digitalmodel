@@ -351,3 +351,54 @@ def test_check_names(strategy):
     """API STD 2RD has burst, collapse and combined (Method 1 M-T) checks."""
     assert strategy.check_names == ["burst", "collapse", "combined"]
     assert strategy.code_name == "API-STD-2RD"
+
+
+# Issue #8922: p_b and p_c use t_min = t_nom - t_corr (Orcina API STD 2RD
+# code-check page); T_y and M_y stay on the nominal wall.
+ISSUE_8922_GEOMETRY = dict(outer_diameter=0.5, wall_thickness=0.020,
+                           corrosion_allowance=0.004)
+
+
+def test_burst_uses_corroded_wall_8922(strategy):
+    geometry = PipeGeometry(**ISSUE_8922_GEOMETRY)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    util, details = strategy._check_burst(
+        geometry, material, DesignLoads(internal_pressure=24e6))
+    # 0.45 * 980 MPa * ln(500/468) = 29.167653 MPa on the 16 mm wall
+    assert details["p_b"] == pytest.approx(29.167653e6, rel=1e-7)
+    assert details["p_b_design"] == pytest.approx(23.3341224e6, rel=1e-7)
+    assert util > 1.0  # 24 MPa exceeds 0.8 p_b: SLS fails
+
+
+def test_collapse_uses_corroded_wall_8922(strategy):
+    geometry = PipeGeometry(**ISSUE_8922_GEOMETRY)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    _, details = strategy._check_collapse(
+        geometry, material, DesignLoads(external_pressure=10e6))
+    t_min = 0.016
+    assert details["p_y"] == pytest.approx(2 * 450e6 * t_min / 0.5, rel=1e-12)
+    assert details["p_el"] == pytest.approx(
+        2 * 207e9 * (t_min / 0.5) ** 3 / (1 - 0.3**2), rel=1e-12)
+
+
+def test_combined_pressure_on_corroded_wall_capacities_nominal_8922(strategy):
+    geometry = PipeGeometry(**ISSUE_8922_GEOMETRY)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    util, details = strategy._check_combined(
+        geometry, material, DesignLoads(internal_pressure=24e6))
+    assert details["p_b"] == pytest.approx(29.167653e6, rel=1e-7)
+    assert math.isinf(util)  # outside the Method 1 pressure domain
+    # Mechanical capacities keep the nominal 20 mm wall.
+    A = math.pi / 4 * (0.5**2 - 0.46**2)
+    assert details["yield_tension"] == pytest.approx(A * 450e6, rel=1e-12)
+    assert details["yield_moment"] == pytest.approx(
+        math.pi / 4 * 450e6 * (0.5 - 0.02) ** 2 * 0.02, rel=1e-12)
+
+
+def test_corrosion_consuming_wall_refused_8922(strategy):
+    geometry = PipeGeometry(0.5, 0.004, corrosion_allowance=0.004)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    for check in (strategy._check_burst, strategy._check_collapse,
+                  strategy._check_combined):
+        with pytest.raises(ValueError, match="Remaining wall"):
+            check(geometry, material, DesignLoads(internal_pressure=1e6))
