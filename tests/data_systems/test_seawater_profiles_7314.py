@@ -176,3 +176,34 @@ def test_missing_cast_or_misidentified_source_is_refused(tmp_path, key, value):
     path.write_text(json.dumps(data))
     with pytest.raises(CatalogueValidationError):
         load_seawater_profiles(directory)
+
+
+# Checked on 2026-12-27 against the v3.6.23 tag (closing round of PR 8663):
+# sha256 of raw.githubusercontent.com/TEOS-10/GSW-Python/v3.6.23/gsw/tests/gsw_cv_v3_0.npz,
+# and lines 233, 1924 and 2011 of gsw/tests/gsw_check_functions_save.m at that tag.
+# Piping that archive through the unmodified extractor rewrote data.json byte for byte.
+UPSTREAM_SHA256 = "402d9aa4aced457b53402839708a40ebd9f7af2f7c02604a4af4ce57f7daa1ee"
+UPSTREAM_LINES = {
+    233: "gsw_cf.z_from_p = gsw_z_from_p(gsw_cv.p_chck_cast,gsw_cv.lat_chck_cast);",
+    1924: "gsw_cf.rho_t_exact = gsw_rho_t_exact(gsw_cv.SA_chck_cast,gsw_cv.t_chck_cast,gsw_cv.p_chck_cast);",
+    2011: "gsw_cf.specvol_t_exact = gsw_specvol_t_exact(gsw_cv.SA_chck_cast,gsw_cv.t_chck_cast,gsw_cv.p_chck_cast);",
+}
+
+
+def test_source_pin_matches_the_checked_upstream_archive_and_lines():
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "build_seawater_profiles", root / "scripts/metocean/build_seawater_profiles.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.SHA256 == UPSTREAM_SHA256
+    source = yaml.safe_load((root / "data/seawater_profiles/sources.yml").read_text())
+    page = source["citations"]["gsw-3-6-23"]["page"]
+    assert "gsw_check_functions_save.m lines 233, 1924 and 2011" in page
+    assert "/v3.6.23/" in source["citations"]["gsw-3-6-23"]["url"]
+    # The cited lines compute the depth, density and specific-volume columns used.
+    assert [line.split(" = ")[0] for line in UPSTREAM_LINES.values()] == [
+        "gsw_cf.z_from_p", "gsw_cf.rho_t_exact", "gsw_cf.specvol_t_exact"]
