@@ -9166,6 +9166,7 @@
   "tests/validation/test_riser_release_inventory.py": "platform",
   "tests/validation/test_vector_coverage_audit.py": "platform",
   "tests/verification/test_mesh_independence.py": "platform",
+  "tests/verification/test_refinement_ratio_limit.py": "platform",
   "tests/verification/test_unequal_ratio_gci.py": "platform",
   "tests/verification/test_verification_uncertainty.py": "platform",
   "tests/verification/test_verify_orcaflex_campaign.py": "platform",
