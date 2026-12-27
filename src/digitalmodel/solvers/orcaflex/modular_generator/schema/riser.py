@@ -369,6 +369,13 @@ class DragCoefficientTable(BaseModel):
     reynolds_number: list[float] = Field(..., min_length=2, description="Reynolds number (-)")
     drag_coefficient: list[float] = Field(..., min_length=2, description="Normal Cd (-)")
 
+    @field_validator("reynolds_number", "drag_coefficient", mode="before")
+    @classmethod
+    def reject_booleans(cls, values):
+        if isinstance(values, (list, tuple)) and any(isinstance(v, bool) for v in values):
+            raise ValueError("drag table entries cannot be booleans")
+        return values
+
     @model_validator(mode="after")
     def validate_table(self) -> "DragCoefficientTable":
         """Equal lengths, finite values, positive increasing Re, non-negative Cd."""
