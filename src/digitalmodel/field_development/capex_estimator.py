@@ -11,11 +11,14 @@ basis and are escalated only when ``money_year`` is given (see ``_money_year``).
 
 GoM Benchmark Data (2024 basis):
 - TLP:            $2-6B (Mars 896 m, Ursa 1067 m)
-- Spar:           $3-7B (GoM-UD-Spar 2438 m, Whale 2100 m)
-- Semi:           $4-10B (Appomattox 2250 m, Thunder Horse 1844 m)
+- Spar:           $3-7B (GoM-UD-Spar 2438 m)
+- Semi:           $4-10B (Whale over 2600 m, Thunder Horse 1844 m)
 - FPSO:           $5-12B (emerging GoM, Brazil pre-salt analogue)
-- Tieback <10 km: $200-500M
-- Tieback >20 km: $500M-1.2B
+- Tieback screening assumptions at 100,000 bopd (low, base, high)
+  through 10 km are $100M, $350M and $500M. Interpolate linearly to
+  $500M, $850M and $1.2B at 20 km. Beyond 20 km add $12M, $20M and
+  $28M per additional km respectively.
+- Whale host and depth from Shell's January 2025 production announcement.
 
 Usage
 -----
@@ -197,6 +200,7 @@ def estimate_capex(
     True
     """
     # --- Validation ---
+    host_type = HostType(host_type)
     # #6299: NaN passed the <= checks; max(0, nan - 1500) gave the 1500 m value.
     _v.finite("production_capacity_bopd", production_capacity_bopd)
     _v.finite("water_depth", water_depth)
