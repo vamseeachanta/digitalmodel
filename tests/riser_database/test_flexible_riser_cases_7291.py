@@ -10,6 +10,7 @@ docs/domains/orcaflex/examples/modular/A02/A02 Lazy S simple/includes/:
 from __future__ import annotations
 
 import json
+import math
 import shutil
 from pathlib import Path
 
@@ -121,6 +122,62 @@ def test_modular_specs_validate_and_build(rows, tmp_path):
     # Drag on the 0.3556 m drag diameter is kept: Cd x 0.3556 / OD.
     assert floats.drag_coefficient == pytest.approx(2.0698312710911 * 0.3556 / 0.807385172021384)
     assert floats.min_bend_radius == 3.675
+
+
+@pytest.fixture
+def lazy_wave_floats(rows, tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+    from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
+
+    case, = expand_cases([rows[1]], waves=WAVES[:1], vessel_offsets_m=[0])
+    spec = ProjectInputSpec.model_validate(to_modular_spec(case))
+    ModularModelGenerator.from_spec(spec).generate(tmp_path)
+    path = tmp_path / "includes" / "05_riser_line_types.yml"
+    types = yaml.safe_load(path.read_text(encoding="utf-8"))["LineTypes"]
+    return next(lt for lt in types if lt["Name"] == "lt2")
+
+
+def test_float_axial_loads(lazy_wave_floats):
+    # A01 Lazy wave, 05_line_types.yml, 10"+Floats. Axial drag at 1 m/s
+    # uses the wetted perimeter, added mass uses displaced area.
+    lt = lazy_wave_floats
+    diameter = lt["AxialDragLiftDiameter"] or lt["OD"]
+    assert lt["Cd"][2] * diameter == pytest.approx(0.387687694038245 * 0.3556)
+    assert lt["Ca"][2] == pytest.approx(0.441805328496252)
+    assert 0.5 * 1025 * math.pi * diameter * lt["Cd"][2] == pytest.approx(221.96654)
+    assert 1025 * math.pi / 4 * lt["OD"]**2 * lt["Ca"][2] == pytest.approx(231.84954)
+
+
+def test_float_wall_stress(lazy_wave_floats):
+    # A01 Lazy wave, 05_line_types.yml, 10"+Floats. Stress in MPa at 1 MN.
+    od, bore = lazy_wave_floats["StressOD"], lazy_wave_floats["StressID"]
+    assert (od, bore) == (0.3556, 0.254)
+    assert 4 / (math.pi * (od**2 - bore**2)) == pytest.approx(20.55755)
+
+
+def test_case_anchor_is_independent(rows):
+    row = dict(rows[0], end_b=dict(rows[0]["end_b"], position_m=[57.0, 0.0, 0.1778]))
+    first, second = expand_cases([row], waves=WAVES[:1], vessel_offsets_m=[0, 5])
+    first["geometry"]["end_b"]["position_m"][0] = 100
+    assert second["geometry"]["end_b"]["position_m"][0] == 57
+    assert row["end_b"]["position_m"][0] == 57
+
+
+@pytest.mark.parametrize("filename, original, replacement, error", [
+    ("07_lines.yml", "Anchored", "Fixed", "End B"),
+    ("03_environment.yml", "WaveType: Dean stream", "WaveType: Airy", "WaveType"),
+    ("03_environment.yml", "WaveType: Dean stream", "", "WaveType"),
+])
+def test_unsupported_source_is_refused(rows, tmp_path, filename, original, replacement, error):
+    row = rows[0]
+    includes = tmp_path / "includes"
+    shutil.copytree(ROOT / row["source_dir"] / "includes", includes)
+    path = includes / filename
+    text = path.read_text(encoding="utf-8")
+    assert original in text
+    path.write_text(text.replace(original, replacement), encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        extract_row(tmp_path, row["line_name"])
 
 
 def test_bad_inputs_are_refused(rows):

@@ -97,6 +97,41 @@ def test_readback_mismatch_fails_before_load(fake_api, tmp_path):
     assert not (tmp_path / "out" / "case.yml").exists()
 
 
+@pytest.mark.parametrize("observed", [2, 8])
+def test_parallel_workers_import_api_and_check_threads(tmp_path, monkeypatch, observed):
+    # A real module exercises process-pool serialization and works with spawn.
+    (tmp_path / "OrcFxAPI.py").write_text(
+        "from pathlib import Path\n"
+        "class Model:\n"
+        "    def __init__(self, threadCount=None):\n"
+        "        self.requested = threadCount\n"
+        f"        self.threadCount = {observed}\n"
+        "    def LoadData(self, path):\n"
+        "        Path(path).with_suffix('.loaded').write_text(str(self.requested), encoding='utf-8')\n"
+        "    def SaveData(self, path):\n"
+        "        Path(path).write_text('General: {}', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setitem(oce.sys.modules, "OrcFxAPI", None)
+    monkeypatch.delitem(oce.sys.modules, "OrcFxAPI")
+    files = [tmp_path / f"case{i}.dat" for i in range(3)]
+    for file in files:
+        file.write_text("synthetic", encoding="utf-8")
+    converter = oce.OrcaFlexConverterEnhanced(
+        output_dir=tmp_path / "out", parallel=True, max_workers=2,
+        solver_threads=2, validate=False, max_retries=0,
+    )
+    batch = converter.convert_batch(files)
+    if observed == 2:
+        assert batch["statistics"]["successful"] == 3, batch["results"]
+        assert all(f.with_suffix(".loaded").read_text(encoding="utf-8") == "2" for f in files)
+    else:
+        assert batch["statistics"]["failed"] == 3
+        assert all("thread count 8 != 2" in r["error"] for r in batch["results"])
+        assert not list(tmp_path.glob("*.loaded"))
+
+
 def test_cli_passes_threads(fake_api, tmp_path):
     src = tmp_path / "case.dat"
     src.write_text("binary", encoding="utf-8")

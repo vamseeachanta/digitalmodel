@@ -35,7 +35,12 @@
           "allowable_tension_n": 5000000.0,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         }
       },
       "sections": [
@@ -122,7 +127,12 @@
           "allowable_tension_n": 5000000.0,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         },
         "10\"+Floats": {
           "outer_diameter_m": 0.8073851720213842,
@@ -135,7 +145,12 @@
           "allowable_tension_n": 5000000.0,
           "normal_drag_coefficient": 2.0698312710911133,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.3876876940382452,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.44180532849625226,
+          "stress_od_m": 0.3556,
+          "stress_id_m": 0.254
         }
       },
       "sections": [
@@ -230,7 +245,12 @@
           "allowable_tension_n": 5000000.0,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         },
         "10\"+Floats": {
           "outer_diameter_m": 0.807385172021384,
@@ -243,7 +263,12 @@
           "allowable_tension_n": 5000000.0,
           "normal_drag_coefficient": 2.06983127109111,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.387687694038245,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.441805328496252,
+          "stress_od_m": 0.3556,
+          "stress_id_m": 0.254
         }
       },
       "sections": [
@@ -343,7 +368,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         }
       },
       "sections": [
@@ -468,7 +498,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3926,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3926,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         },
         "10\"P+SmallBuoys": {
           "outer_diameter_m": 0.8782653785730142,
@@ -481,7 +516,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 2.091142129393785,
           "drag_diameter_m": 0.3926,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.34635695364238406,
+          "axial_drag_diameter_m": 0.3926,
+          "axial_added_mass_coefficient": 0.4480455905969684,
+          "stress_od_m": 0.3926,
+          "stress_id_m": 0.254
         },
         "10\"P+BigBuoys": {
           "outer_diameter_m": 1.133219572368921,
@@ -494,7 +534,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 2.646129393785023,
           "drag_diameter_m": 0.3926,
-          "normal_added_mass_coefficient": 0.9999999999999998
+          "normal_added_mass_coefficient": 0.9999999999999998,
+          "axial_drag_coefficient": 0.5210536423841059,
+          "axial_drag_diameter_m": 0.3926,
+          "axial_added_mass_coefficient": 0.4747947069217477,
+          "stress_od_m": 0.3926,
+          "stress_id_m": 0.254
         }
       },
       "sections": [
@@ -626,7 +671,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3926,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3926,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         },
         "10\"P+SmallBuoys": {
           "outer_diameter_m": 0.8782653785730142,
@@ -639,7 +689,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 2.091142129393785,
           "drag_diameter_m": 0.3926,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.34635695364238406,
+          "axial_drag_diameter_m": 0.3926,
+          "axial_added_mass_coefficient": 0.4480455905969684,
+          "stress_od_m": 0.3926,
+          "stress_id_m": 0.254
         },
         "10\"P+BigBuoys": {
           "outer_diameter_m": 1.133219572368921,
@@ -652,7 +707,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 2.646129393785023,
           "drag_diameter_m": 0.3926,
-          "normal_added_mass_coefficient": 0.9999999999999998
+          "normal_added_mass_coefficient": 0.9999999999999998,
+          "axial_drag_coefficient": 0.5210536423841059,
+          "axial_drag_diameter_m": 0.3926,
+          "axial_added_mass_coefficient": 0.4747947069217477,
+          "stress_od_m": 0.3926,
+          "stress_id_m": 0.254
         }
       },
       "sections": [
@@ -863,7 +923,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         }
       },
       "sections": [
@@ -1166,7 +1231,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         }
       },
       "sections": [
@@ -1470,7 +1540,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         }
       },
       "sections": [
@@ -1782,7 +1857,12 @@
           "allowable_tension_n": null,
           "normal_drag_coefficient": 1.2,
           "drag_diameter_m": 0.3556,
-          "normal_added_mass_coefficient": 1.0
+          "normal_added_mass_coefficient": 1.0,
+          "axial_drag_coefficient": 0.008,
+          "axial_drag_diameter_m": 0.3556,
+          "axial_added_mass_coefficient": 0.0,
+          "stress_od_m": null,
+          "stress_id_m": null
         }
       },
       "sections": [

@@ -171,13 +171,14 @@ def _validate_timing(record: Any) -> None:
     observed = _number(item["observed_end_time"], "timing.observed_end_time")
     tolerance = _number(item["tolerance"], "timing.tolerance", minimum=1e-300)
     # The runner records 10 ** -timePrecision with timePrecision >= 0.
-    precision = round(-math.log10(tolerance))
-    if precision < 0 or not math.isclose(tolerance, 10.0**-precision, rel_tol=1e-9):
+    precision = max(0, round(-math.log10(tolerance)))
+    step = 10.0**-precision
+    if not math.isclose(tolerance, step, rel_tol=1e-9):
         raise EvidenceValidationError("timing.tolerance is not a timePrecision step")
     steps = _integer(item["step_count"], "timing.step_count", minimum=1)
     wall = _number(item["wall_seconds"], "timing.wall_seconds", minimum=1e-300)
     per_step = _number(item["seconds_per_step"], "timing.seconds_per_step", minimum=1e-300)
-    if abs(observed - expected) > tolerance or not math.isclose(per_step, wall / steps, rel_tol=1e-12):
+    if abs(observed - expected) > step or not math.isclose(per_step, wall / steps, rel_tol=1e-12):
         raise EvidenceValidationError("timing evidence is internally inconsistent")
 
 

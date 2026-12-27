@@ -18,8 +18,8 @@ builders. Nothing is run in a licensed solver.
 Limits:
 - Normal drag is a number, or the first (subcritical) value of the example's
   Reynolds-number drag table. Where the example computes drag on a diameter
-  other than the line OD, the bridge scales Cd by drag diameter / OD so the
-  drag force per unit length is unchanged.
+  other than the line OD, the bridge scales normal and axial Cd by their
+  respective drag diameter / OD to preserve force per unit length.
 - The lazy-S row (A02 Lazy S simple) carries its mid-water arch as cited
   data: 6D buoy mass, volume and position, the clamp and its arclengths. The
   bridge refuses it, because it builds no 6D buoy, constraint, bridle or
@@ -163,7 +163,8 @@ def extract_row(source_dir: str | Path, line_name: str, *,
 
     Returns the fields that the catalogue row must equal: water depth, line
     types used by the line, sections, end connections, contents, seabed and
-    the example's own wave.
+    the example's own wave. Only Dean stream waves and lines ending at an
+    anchor or a named 6D buoy are supported.
 
     A line whose End B is on a 6D buoy (the upper line of a steep-S riser)
     needs ``lower_line_name``: the line from that buoy to the seabed. The
@@ -242,6 +243,8 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     elif lower_line_name is not None:
         raise ValueError(f"End B of {line_name!r} is not on a 6D buoy: "
                          "lower_line_name applies to a line ending on a buoy only")
+    elif end_b[0] != "Anchored":
+        raise ValueError(f"End B of {line_name!r} must be anchored or on a 6D buoy")
 
     used: list[str] = []
     for item in [line] + ([lower] if lower is not None else []):
@@ -252,6 +255,7 @@ def extract_row(source_dir: str | Path, line_name: str, *,
     for name in used:
         lt = _named(types, name)
         drag_d = lt.get("NormalDragLiftDiameter")
+        axial_d = lt.get("AxialDragLiftDiameter")
         line_types[name] = {
             "outer_diameter_m": float(lt["OD"]),
             "inner_diameter_m": float(lt["ID"]),
@@ -266,8 +270,16 @@ def extract_row(source_dir: str | Path, line_name: str, *,
             "normal_drag_coefficient": _normal_cd(lt, tables),
             "drag_diameter_m": float(drag_d) if drag_d is not None else float(lt["OD"]),
             "normal_added_mass_coefficient": float(lt["Ca"][0]),
+            "axial_drag_coefficient": validate.non_negative("axial Cd", lt["Cd"][2]),
+            "axial_drag_diameter_m": validate.positive(
+                "axial drag diameter", lt["OD"] if axial_d is None else axial_d),
+            "axial_added_mass_coefficient": validate.non_negative("axial Ca", lt["Ca"][2]),
+            "stress_od_m": lt.get("StressOD"),
+            "stress_id_m": lt.get("StressID"),
         }
     wave = env["WaveTrains"][0]
+    if wave.get("WaveType") != "Dean stream":
+        raise ValueError("extract_row requires WaveType 'Dean stream'")
     row = {
         "water_depth_m": float(env["WaterDepth"]),
         "line_types": line_types,
@@ -925,7 +937,8 @@ def expand_cases(rows: list[dict[str, Any]], *, waves: list[dict[str, Any]],
                     "case_id": f"{row['id']}_{wave['name']}_x{_tag(offset)}",
                     "geometry": {"type": "flexible_riser", "configuration": row["configuration"],
                                  "host_type": row["host_type"], "end_a": end_a,
-                                 "end_b": dict(row["end_b"]), "end_b_support": row["end_b_support"],
+                                 "end_b": json.loads(json.dumps(row["end_b"])),
+                                 "end_b_support": row["end_b_support"],
                                  "sections": [dict(s) for s in row["sections"]],
                                  "total_length_m": sum(s["length_m"] for s in row["sections"]),
                                  **({"mid_water_arch": json.loads(json.dumps(row["mid_water_arch"]))}
@@ -998,6 +1011,11 @@ def to_modular_spec(case: dict[str, Any]) -> dict[str, Any]:
             "poisson_ratio": 0.5,
             "drag_coefficient": props["normal_drag_coefficient"] * props["drag_diameter_m"] / od,
             "added_mass_coefficient": props["normal_added_mass_coefficient"],
+            "axial_drag_coefficient": (
+                props["axial_drag_coefficient"] * props["axial_drag_diameter_m"] / od),
+            "axial_added_mass_coefficient": props["axial_added_mass_coefficient"],
+            "stress_od": props["stress_od_m"],
+            "stress_id": props["stress_id_m"],
             "seabed_lateral_friction": soil["lateral_friction"],
         }
         if props["minimum_bend_radius_m"] is not None:

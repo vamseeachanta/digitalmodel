@@ -123,7 +123,6 @@ class OrcaFlexConverterEnhanced:
 
         # Initialize OrcFxAPI
         self.api_available = False
-        self.ofx = None
 
         if not use_mock:
             self._initialize_api()
@@ -156,13 +155,12 @@ class OrcaFlexConverterEnhanced:
         """Initialize and test OrcFxAPI connection."""
         try:
             import OrcFxAPI
-            self.ofx = OrcFxAPI
             self.api_available = True
 
             # Test API
-            model = self.ofx.Model()
+            model = OrcFxAPI.Model()
             try:
-                version = self.ofx.Version()
+                version = OrcFxAPI.Version()
                 logger.info(f"✓ OrcFxAPI connected (version: {version})")
             except:
                 logger.info("✓ OrcFxAPI connected")
@@ -315,9 +313,11 @@ class OrcaFlexConverterEnhanced:
             )
 
         try:
-            # Load model based on input file type
+            # Import in the worker so the converter carries no unpicklable module.
+            import OrcFxAPI
+
             requested = self.solver_threads
-            model = self.ofx.Model(
+            model = OrcFxAPI.Model(
                 **({} if requested is None else {'threadCount': requested})
             )
             if requested is not None:
