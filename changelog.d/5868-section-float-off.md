@@ -1,0 +1,1 @@
+- Added `section_float_off_sequence`: float-off draught margin and the section's grillage reaction and effective GM at each barge ballast step, with hand-calculated cases (part of #5868).
