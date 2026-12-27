@@ -426,8 +426,7 @@ def hull_resistance_holtrop(
     - LCB (percent of LWL forward of midships) and Cstern: finite;
     - bulb area ABT, bulb centre height hB and transom area AT: non-negative;
     - appendage areas and form factors: one-dimensional, non-negative, paired
-      with positive multipliers for positive areas
-      one to one (both may be empty);
+      one to one (both may be empty), with positive multipliers for positive areas;
     - speeds: one-dimensional, at least one, each finite and positive.
 
     Booleans, NumPy booleans, masked entries, NaN, infinity, None, timedelta,
