@@ -309,7 +309,16 @@ def test_bridge_refuses_a_bad_arch_attitude(rows, bad):
         to_modular_spec(case)
 
 
-@pytest.mark.parametrize("bad", BAD_ATTITUDES)
+# At extraction '1' is YAML 1.2 number text (read as 1.0); malformed text is refused.
+EXTRACTION_BAD_ATTITUDES = [
+    *[p for p in BAD_ATTITUDES if p.id != "text"],
+    pytest.param([0.0, "1 deg", 10.0], id="text-with-unit"),
+    pytest.param([0.0, "abc", 10.0], id="malformed-text"),
+    pytest.param([0.0, "1_0", 10.0], id="underscore-text"),
+]
+
+
+@pytest.mark.parametrize("bad", EXTRACTION_BAD_ATTITUDES)
 def test_arch_buoy_extraction_refuses_a_bad_attitude(bad):
     (buoy,) = _example("08_buoys.yml")["6DBuoys"]
     if bad is None:
@@ -331,3 +340,55 @@ def test_schema_requires_the_arch_attitude(tmp_path):
     (target / "data.json").write_text(_json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_flexible_rows(target)
+
+
+# Round 2 of the second reader: YAML 1.2 scientific notation in buoy and mooring
+# coordinates. PyYAML (YAML 1.1) loads 1.24215170976777e2 and 5e-2 as text.
+YAML12_EDITS = [
+    pytest.param("08_buoys.yml", "  - 124.215170976777\n", "  - 1.24215170976777e2\n",
+                 id="buoy-position"),
+    pytest.param("08_buoys.yml", "  - 10\n  Mass:", "  - 1e1\n  Mass:", id="buoy-attitude"),
+    pytest.param("07_lines.yml", "      - 124.873911921651\n", "      - 1.24873911921651e2\n",
+                 id="tether-end-a"),
+    pytest.param("07_lines.yml", "      - 138.925758599283\n", "      - 1.38925758599283e2\n",
+                 id="tether-end-b"),
+]
+
+
+@pytest.mark.parametrize("part, old, new", YAML12_EDITS)
+def test_extract_row_reads_yaml12_scientific_coordinates(tmp_path, part, old, new):
+    held = _frc.extract_row(MODEL.parent, '10" upper East', lower_line_name='10" lower East')
+    source = tmp_path / "A02 Steep S"
+    _shutil.copytree(MODEL.parent, source)
+    path = source / "includes" / part
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) >= 1
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    got = _frc.extract_row(source, '10" upper East', lower_line_name='10" lower East')
+    assert got == held
+
+
+def test_arch_buoy_reads_yaml12_attitude_text():
+    (buoy,) = _example("08_buoys.yml")["6DBuoys"]
+    buoy["InitialAttitude"] = ["5e-2", -1.7634032629383, 10]
+    assert _frc._arch_buoy(buoy)["buoy_initial_attitude_deg"] == [0.05, -1.7634032629383, 10.0]
+
+
+def test_arch_moorings_reads_yaml12_azimuth_and_declination():
+    lines, types = _moorings_inputs()
+    held = _frc._arch_moorings(lines, types, "Arch")
+    tether = next(item for item in lines if item["Name"] == "Tether E")
+    end_b = tether[CONNECTION][1]
+    end_b[4], end_b[5] = "1e1", "1.8e2"
+    got = _frc._arch_moorings(lines, types, "Arch")
+    assert got == held
+
+
+@pytest.mark.parametrize("bad", ["1 m", "abc", "1_0", "", None, True, float("nan"),
+                                 np.timedelta64(1, "s"), 1j])
+def test_arch_moorings_refuses_a_bad_tether_coordinate(bad):
+    lines, types = _moorings_inputs()
+    tether = next(item for item in lines if item["Name"] == "Tether E")
+    tether[CONNECTION][0][1] = bad
+    with pytest.raises((TypeError, ValueError)):
+        _frc._arch_moorings(lines, types, "Arch")

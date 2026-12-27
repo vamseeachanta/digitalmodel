@@ -276,11 +276,15 @@ def _arch_buoy(buoy: dict[str, Any]) -> dict[str, Any]:
 
     Accepted domain: mass (te) and volume (m3) real, finite and positive;
     InitialPosition (m) and InitialAttitude (deg, OrcaFlex 6D buoy rotations)
-    three finite reals each. Booleans, NaN, None, text, time and complex
+    three finite reals each. A YAML 1.2 float written as text
+    (``1.24215170976777e2``, ``5e-2``), which YAML 1.1 loads as a string, is
+    read as its number. Booleans, NaN, None, other text, time and complex
     values are refused (``digitalmodel.common.validate``).
     """
-    position = validate.finite_values("arch buoy InitialPosition", buoy.get("InitialPosition"))
-    attitude = validate.finite_values("arch buoy InitialAttitude", buoy.get("InitialAttitude"))
+    position = validate.finite_values("arch buoy InitialPosition",
+                                     _yaml12_values(buoy.get("InitialPosition")))
+    attitude = validate.finite_values("arch buoy InitialAttitude",
+                                     _yaml12_values(buoy.get("InitialAttitude")))
     if position.shape != (3,) or attitude.shape != (3,):
         raise ValueError("arch buoy InitialPosition and InitialAttitude must hold three "
                          "values each")
@@ -323,11 +327,13 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
 
     Accepted domain of the line type (``digitalmodel.common.validate``): OD,
     mass per length, EA and both drag diameters real, finite and positive;
-    EI and the normal and axial Cd and Ca real, finite and non-negative.
-    Booleans, NaN, None, time and complex values, malformed text, a masked
+    EI and the normal and axial Cd and Ca real, finite and non-negative;
+    section lengths real, finite and positive; tether and bridle end
+    positions (m) and the tether End B azimuth and declination (deg) real and
+    finite. Booleans, NaN, None, time and complex values, malformed text, a masked
     entry or a missing key are refused. A NumPy integer or float is accepted,
     and so is a YAML 1.2 float written as text (``252.50000000000006e3``, the
-    held EA), which YAML 1.1 loads as a string.
+    held EA), which YAML 1.1 loads as a string, in any of these inputs.
     """
     bridles = [item for item in lines if item[_CONNECTION][0][0] == buoy
                and len(item[_CONNECTION][1]) > 8 and item[_CONNECTION][1][8] == "End A"]
@@ -355,12 +361,13 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
         tether_rows.append({
             "line_name": item["Name"], "line_type": type_name, "length_m": length,
             "end_a": {"free_position_m": [float(v) for v in validate.finite_values(
-                f"{item['Name']} End A position", end_a[1:4])]},
+                f"{item['Name']} End A position", _yaml12_values(end_a[1:4]))]},
             "end_b": {"position_m": [float(v) for v in validate.finite_values(
-                          f"{item['Name']} End B position", end_b[1:4])],
-                      "azimuth_deg": validate.finite(f"{item['Name']} End B azimuth", end_b[4]),
+                          f"{item['Name']} End B position", _yaml12_values(end_b[1:4]))],
+                      "azimuth_deg": validate.finite(f"{item['Name']} End B azimuth",
+                                                     _yaml12(end_b[4])),
                       "declination_deg": validate.finite(
-                          f"{item['Name']} End B declination", end_b[5])},
+                          f"{item['Name']} End B declination", _yaml12(end_b[5]))},
         })
     bridle_rows = []
     for item in bridles:
@@ -370,7 +377,7 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
             "line_name": item["Name"], "line_type": type_name, "length_m": length,
             "end_a": {"buoy": buoy, "position_on_buoy_m": [
                 float(v) for v in validate.finite_values(f"{item['Name']} End A position",
-                                                         end_a[1:4])]},
+                                                         _yaml12_values(end_a[1:4]))]},
             "end_b": {"line": end_b[0], "line_end": "End A"},
         })
     if len(used) != 1:
@@ -529,6 +536,13 @@ def _yaml12(value: object) -> object:
     if isinstance(value, str) and _YAML12_FLOAT.fullmatch(value):
         return float(value)
     return value
+
+
+def _yaml12_values(values: object) -> object:
+    """Apply ``_yaml12`` to each entry of a YAML list; return anything else unchanged."""
+    if isinstance(values, list):
+        return [_yaml12(v) for v in values]
+    return values
 
 
 _CLUMP_KEYS = frozenset({"Name", "Mass", "Volume", "Height", "AlignWith", "Offset",
