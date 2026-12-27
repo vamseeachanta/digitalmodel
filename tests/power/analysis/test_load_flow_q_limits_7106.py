@@ -1,0 +1,93 @@
+"""PV-bus reactive limits in power/analysis/load_flow (#7106, F10).
+
+Hand cases: a lossless 1 pu slack feeds a PV bus through x = 0.1 pu with no
+active transfer, so both angles are 0. The reactive injection at bus 2 is then
+Q2 = V2 (V2 - V1) / x = 10 V2 (V2 - 1). Holding V2 = 1 pu needs Q2 = 0, so the
+generator at bus 2 supplies its own reactive load. When that exceeds q_max_pu,
+bus 2 is held at q_max_pu as a PQ bus and 10 V2 (V2 - 1) = q_max - q_load.
+"""
+
+import math
+
+import pytest
+
+from digitalmodel.power.analysis.load_flow import (
+    Branch, Bus, BusType, Network, solve_power_flow,
+)
+
+
+def _pv_two_bus(q_load_pu, q_min_pu=None, q_max_pu=None):
+    return Network(
+        [Bus(1, BusType.SLACK),
+         Bus(2, BusType.PV, voltage_pu=1.0, q_load_pu=q_load_pu,
+             q_min_pu=q_min_pu, q_max_pu=q_max_pu)],
+        [Branch(1, 2, 0.0, 0.1)],
+        100.0,
+    )
+
+
+def test_pv_bus_without_limits_holds_its_voltage():
+    result = solve_power_flow(_pv_two_bus(0.5), tol=1e-12)
+    assert result.converged
+    slack, gen = result.bus_results
+    assert gen["v_pu"] == pytest.approx(1.0, abs=1e-12)
+    assert gen["q_gen_pu"] == pytest.approx(0.5, abs=1e-9)
+    assert gen["q_limit"] is None
+    assert result.q_limited_buses == []
+
+
+def test_pv_bus_within_its_limits_holds_its_voltage():
+    result = solve_power_flow(_pv_two_bus(0.5, q_min_pu=-0.6, q_max_pu=0.6), tol=1e-12)
+    gen = result.bus_results[1]
+    assert gen["v_pu"] == pytest.approx(1.0, abs=1e-12)
+    assert gen["q_gen_pu"] == pytest.approx(0.5, abs=1e-9)
+    assert gen["q_limit"] is None
+    assert result.q_limited_buses == []
+
+
+def test_pv_bus_above_q_max_is_held_at_q_max():
+    """10 V2 (V2 - 1) = 0.3 - 0.5 gives V2 = (1 + 0.92 ** 0.5) / 2 = 0.979583 pu."""
+    result = solve_power_flow(_pv_two_bus(0.5, q_min_pu=-0.3, q_max_pu=0.3), tol=1e-12)
+    assert result.converged
+    slack, gen = result.bus_results
+    v2 = (1.0 + math.sqrt(0.92)) / 2.0
+    assert v2 == pytest.approx(0.979583, abs=1e-6)
+    assert gen["v_pu"] == pytest.approx(v2, abs=1e-9)
+    assert gen["q_gen_pu"] == pytest.approx(0.3, abs=1e-9)
+    assert gen["q_limit"] == "max"
+    # The slack supplies the rest: Q1 = 10 (1 - V2).
+    assert slack["q_net_pu"] == pytest.approx(10.0 * (1.0 - v2), abs=1e-9)
+    assert result.q_limited_buses == [2]
+
+
+def test_pv_bus_below_q_min_is_held_at_q_min():
+    """A 0.5 pu capacitive load and q_min -0.3: 10 V2 (V2 - 1) = 0.2, V2 = 1.019615 pu."""
+    result = solve_power_flow(_pv_two_bus(-0.5, q_min_pu=-0.3, q_max_pu=0.3), tol=1e-12)
+    assert result.converged
+    gen = result.bus_results[1]
+    v2 = (1.0 + math.sqrt(1.08)) / 2.0
+    assert v2 == pytest.approx(1.019615, abs=1e-6)
+    assert gen["v_pu"] == pytest.approx(v2, abs=1e-9)
+    assert gen["q_gen_pu"] == pytest.approx(-0.3, abs=1e-9)
+    assert gen["q_limit"] == "min"
+    assert result.q_limited_buses == [2]
+
+
+def test_one_sided_limit_applies_only_on_its_side():
+    result = solve_power_flow(_pv_two_bus(-0.5, q_max_pu=0.3), tol=1e-12)
+    gen = result.bus_results[1]
+    assert gen["v_pu"] == pytest.approx(1.0, abs=1e-12)
+    assert gen["q_limit"] is None
+
+
+@pytest.mark.parametrize(
+    "kwargs, match",
+    [
+        ({"q_min_pu": 0.4, "q_max_pu": 0.3}, "q_min_pu must be <= q_max_pu"),
+        ({"q_max_pu": float("nan")}, "q_max_pu must be finite"),
+        ({"q_min_pu": float("-inf")}, "q_min_pu must be finite"),
+    ],
+)
+def test_bad_reactive_limits_are_refused(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        Bus(2, BusType.PV, **kwargs)

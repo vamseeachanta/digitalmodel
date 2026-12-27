@@ -48,5 +48,10 @@
     "change": "Fixes F14: fault_current_point_to_point set rating_satisfied from margin >= 0, so a rating one floating-point step below the computed 26,834.880 A read as failing. The check now uses common.limits.within_limit (equality to 1e-9 relative), as other code checks in the repository do; a rating 1e-6 relative below the current still fails. The reported margin is unchanged.",
     "date": "2026-12-27",
     "revision": "J"
+  },
+  {
+    "change": "Completes F10: PV reactive limits. A Bus takes optional q_min_pu and q_max_pu; a PV bus whose generator would leave them is held at the limit as a PQ bus and the load flow is solved again (MATPOWER pf.enforce_q_lims). A PV bus held at 1 pu through x = 0.1 pu with a 0.5 pu reactive load and q_max 0.3 pu now solves to 0.979583 pu, (1 + 0.92^0.5) / 2 by hand, with 0.3 pu from its generator. Bus results add q_gen_pu and q_limit, and the result lists the held buses. Without limits every earlier result is unchanged.",
+    "date": "2026-12-27",
+    "revision": "K"
   }
 ]
