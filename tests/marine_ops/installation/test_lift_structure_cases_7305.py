@@ -136,3 +136,44 @@ def test_unresolved_citation_fails_closed(tmp_path):
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_lift_structures(target)
+
+
+def test_horizontal_current_factor_is_applied(rows, monkeypatch):
+    from digitalmodel.marine_ops.installation import lift_structure_cases as lift
+
+    original = lift._include
+
+    def scaled(folder, name):
+        part = original(folder, name)
+        if name == "03_environment.yml":
+            part["Environment"]["HorizontalCurrentFactor"] = 0.5
+        return part
+
+    monkeypatch.setattr(lift, "_include", scaled)
+    pile = extract_row(ROOT / rows[1]["source_dir"], rows[1]["buoy_name"])
+    assert pile["source_environment"]["current"]["speed_m_s"] == 0.5
+
+
+def test_depth_cases_own_their_nested_inputs(rows):
+    sea = {"name": "hs1p5", "type": "jonswap", "hs_m": 1.5, "tp_s": 8.0}
+    first, second = expand_cases(rows[:1], sea_states=[sea], lowering_depths_m=[0, 10])
+    first["environment"]["sea_state"]["hs_m"] = 3
+    first["hand_checks"]["added_mass_kg"][0] = 0
+    assert second["environment"]["sea_state"]["hs_m"] == 1.5
+    assert second["hand_checks"]["added_mass_kg"][0] == pytest.approx(173283.63)
+
+
+def test_synthetic_environment_keeps_its_provenance(tmp_path):
+    target = tmp_path / DATABASE_DIR.name
+    shutil.copytree(DATABASE_DIR, target)
+    data = json.loads((target / "data.json").read_text(encoding="utf-8"))
+    data["records"][0]["status"] = "synthetic"
+    (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    sources = target / "sources.yml"
+    sources.write_text(sources.read_text(encoding="utf-8").replace(
+        "public_example_model", "synthetic_fixture", 1), encoding="utf-8")
+    rows = load_lift_structures(target, allow_synthetic=True)
+    case, = expand_cases(rows[:1], sea_states=[{"name": "source"}], lowering_depths_m=[0])
+    for key in ("sea_state_source", "current_source"):
+        assert case["environment"][key] == "synthetic: row source environment"
+    assert case["sources"]["status"] == "synthetic"
