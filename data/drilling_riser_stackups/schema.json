@@ -84,6 +84,7 @@
         "drill_pipe",
         "mud_density_kg_m3",
         "tensioners",
+        "flex_joint",
         "source_environment",
         "gaps"
       ],
@@ -286,6 +287,40 @@
             }
           }
         },
+        "flex_joint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_line",
+            "upper_end",
+            "lower_end_bending_stiffness_kn_m_per_deg",
+            "stiffness_unit_basis"
+          ],
+          "properties": {
+            "source_line": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "upper_end": {
+              "type": "string",
+              "pattern": "^(rigid|not established): \\S"
+            },
+            "lower_end_bending_stiffness_kn_m_per_deg": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/pos"
+                },
+                {
+                  "$ref": "#/$defs/gap"
+                }
+              ]
+            },
+            "stiffness_unit_basis": {
+              "type": "string",
+              "pattern": "^(assumed|confirmed): \\S"
+            }
+          }
+        },
         "source_environment": {
           "type": "object",
           "additionalProperties": false,
@@ -338,7 +373,10 @@
         },
         "gaps": {
           "type": "object",
-          "minProperties": 1,
+          "required": [
+            "buoyancy",
+            "lmrp_bop"
+          ],
           "additionalProperties": {
             "$ref": "#/$defs/gap"
           }
