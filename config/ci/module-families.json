@@ -8054,6 +8054,7 @@
   "tests/solvers/orcaflex/test_public_calculations_4966.py": "solvers",
   "tests/solvers/orcaflex/test_qa_admission.py": "solvers",
   "tests/solvers/orcaflex/test_rainflow_bins_definition_4349.py": "solvers",
+  "tests/solvers/orcaflex/test_range_graph_units_2519.py": "solvers",
   "tests/solvers/orcaflex/test_reporting_validation_values_4966.py": "solvers",
   "tests/solvers/orcaflex/test_resource_audit.py": "solvers",
   "tests/solvers/orcaflex/test_review_regressions.py": "solvers",
