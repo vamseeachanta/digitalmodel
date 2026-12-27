@@ -286,3 +286,112 @@ def test_vtk_mixed_collinear_triangle(monkeypatch):
     assert report.overall_status == "FAIL"
     count, _ = GeometryQualityChecker.check_degenerate_panels(mesh.vertices, mesh.panels)
     assert count == 1
+
+
+def _checker():
+    from digitalmodel.hydrodynamics.diffraction.geometry_quality import (
+        GeometryQualityChecker,
+    )
+
+    return GeometryQualityChecker()
+
+
+def _open_cube(monkeypatch):
+    # Unit cube with a triangular opening bounded by edges (4, 5), (1, 4)
+    # and (1, 5); each of the three is owned by one panel only.
+    monkeypatch.setattr(vtk, "VTK_AVAILABLE", True)
+    points = [[1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [0, 0, 0]]
+    faces = [4, 6, 2, 1, 0, 4, 6, 0, 4, 3, 4, 6, 3, 5, 2, 3, 5, 3, 4, 3, 4, 0, 1, 3, 1, 2, 5]
+    return vtk.pyvista_to_panel_mesh(SimpleNamespace(points=points, faces=faces), "open")
+
+
+@pytest.mark.parametrize("as_list", [False, True])
+def test_vtk_mixed_open_cube_not_watertight(monkeypatch, as_list):
+    mesh = _open_cube(monkeypatch)
+    panels = mesh.panels.tolist() if as_list else mesh.panels
+    ok, issues = _checker().check_watertightness(mesh.vertices, panels)
+    assert not ok and "3 open edges found (not watertight)" in issues
+    report = _checker().generate_report("open", mesh.vertices, panels)
+    assert not report.is_watertight and report.overall_status != "PASS"
+
+
+@pytest.mark.parametrize("as_list", [False, True])
+def test_vtk_mixed_triangle_aspect_ratio(monkeypatch, as_list):
+    # Edges 1, 0.05 and sqrt(1.0025): ratio sqrt(1.0025) / 0.05 = 20.025 > 10.
+    monkeypatch.setattr(vtk, "VTK_AVAILABLE", True)
+    points = [[0, 0, 0], [1, 0, 0], [0, 0.05, 0], [2, 0, 0], [2, 1, 0], [1, 1, 0]]
+    poly = SimpleNamespace(points=points, faces=[3, 0, 1, 2, 4, 1, 3, 4, 5])
+    mesh = vtk.pyvista_to_panel_mesh(poly, "sliver")
+    panels = mesh.panels.tolist() if as_list else mesh.panels
+    ok, issues = _checker().check_aspect_ratios(mesh.vertices, panels)
+    assert not ok and issues[-1] == "Aspect ratio range: [1.00, 20.02]"
+    report = _checker().generate_report("sliver", mesh.vertices, panels)
+    assert not report.aspect_ratio_ok
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [[0, 1, 2, -2]],
+        [[0, 1, 2, 9]],
+        [[0, 1, 2.5]],
+        [[0, 1, np.nan]],
+        [[0, 1, None]],
+        [[True, 1, 2]],
+        [[0, 1, 2j]],
+        [[0, 1, "2"]],
+        [[0, 1, np.timedelta64(2, "s")]],
+        np.ma.masked_array([[0, 1, 2]], mask=[[0, 0, 1]]),
+        [[0, 1]],
+    ],
+)
+def test_checker_refuses_bad_connectivity(bad):
+    nodes = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype=float)
+    checker = _checker()
+    for check in (
+        checker.check_watertightness,
+        checker.check_aspect_ratios,
+        checker.check_element_sizes,
+        checker.check_normals,
+        checker.check_degenerate_panels,
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            check(nodes, bad)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.uint16])
+def test_checker_accepts_numpy_integer_connectivity(dtype):
+    nodes = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype=float)
+    count, _ = _checker().check_degenerate_panels(nodes, np.array([[0, 1, 2]], dtype=dtype))
+    assert count == 0
+
+
+def _signed_z_areas(mesh):
+    out = []
+    for face in mesh.panels:
+        c = list(dict.fromkeys(int(v) for v in face if v >= 0))
+        p = mesh.vertices[c]
+        out.append(sum(0.5 * np.cross(p[k] - p[0], p[k + 1] - p[0])[2] for k in range(1, len(c) - 1)))
+    return np.array(out)
+
+
+def test_renumbered_flat_grid_does_not_fold():
+    # Renumbering only: 64 m2 flat grid. A fold once gave 69 m2 with a reversed panel.
+    a = grid(8, 8)
+    ix = np.random.default_rng(59).permutation(len(a.vertices))
+    result = decimate_mesh(PanelMesh(a.vertices[ix], np.argsort(ix)[a.panels]), 32)
+    signed = _signed_z_areas(result)
+    assert np.all(signed > 0)
+    assert result.total_area == pytest.approx(64)
+
+
+def test_closed_cube_stays_closed():
+    box = make_box_mesh(3, 3, 3)
+    v, inverse = np.unique(box.vertices, axis=0, return_inverse=True)
+    f = inverse.reshape(-1)[box.panels]
+    inward = np.sum(box.normals * box.panel_centers, axis=1) < 0
+    f[inward] = f[inward, ::-1]
+    result = decimate_mesh(PanelMesh(v, f), 8)
+    ok, issues = _checker().check_watertightness(result.vertices, result.panels)
+    assert ok, issues
+    assert result.total_area == pytest.approx(24)

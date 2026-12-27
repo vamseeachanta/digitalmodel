@@ -63,6 +63,37 @@ def _ring_area_kept(live_tris, ring, find, vertices, va, vb, v_opt) -> bool:
     return abs(_ring_area(after, moved) - area) <= 1e-9 * max(area, 1.0)
 
 
+def _ring_folds(live_tris, ring, find, vertices, va, vb, v_opt) -> bool:
+    """Return True when collapsing ``vb`` into ``va`` at ``v_opt`` would
+    reverse or flatten a surviving triangle of the one-ring.
+
+    A triangle that keeps three distinct corners must keep the direction of
+    its normal and a nonzero area. A reversed triangle folds the surface
+    over its neighbour (area counted twice); a flattened one is later
+    dropped as degenerate and leaves its edges unpaired.
+    """
+    moved = vertices.copy()
+    moved[va] = v_opt
+    for ti in ring:
+        tri = live_tris[ti]
+        if tri is None:
+            continue
+        old = [find(v) for v in tri]
+        new = [va if v == vb else v for v in old]
+        if len(set(new)) < 3:
+            continue
+        p, q = vertices[old], moved[new]
+        n_old = np.cross(p[1] - p[0], p[2] - p[0])
+        n_new = np.cross(q[1] - q[0], q[2] - q[0])
+        size = np.linalg.norm(n_old)
+        span = max(np.ptp(p, axis=0).max(), np.ptp(q, axis=0).max())
+        if size <= 1e-12 * span * span:
+            continue  # already zero-area: it has no orientation to keep
+        if np.dot(n_old, n_new) <= 1e-9 * size * size:
+            return True
+    return False
+
+
 def decimate_mesh(
     mesh: PanelMesh,
     target_panels: int,
@@ -214,6 +245,12 @@ def decimate_mesh(
             continue
 
         v_opt = np.array([ox, oy, oz], dtype=np.float64)
+        # No fold: every surviving one-ring triangle keeps its orientation.
+        if _ring_folds(
+            live_tris, vertex_to_tris[va_c] | vertex_to_tris[vb_c],
+            find, vertices, va_c, vb_c, v_opt,
+        ):
+            continue
         # Keep the perimeter: a boundary collapse
         # that changes the one-ring area would remove (or fold) surface.
         if (

@@ -21,6 +21,8 @@ from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, field
 import json
 
+from digitalmodel.common.validate import finite_values
+
 
 # Historical screening values only. No engineering acceptance source is held.
 SCREENING_DEFAULTS = {
@@ -83,22 +85,43 @@ def _require_finite_nodes(nodes: np.ndarray) -> np.ndarray:
     return arr
 
 
-def _fill_triangle_pads(panels):
-    """Repeat the third corner where a 4-column row pads a triangle with -1.
+def _fill_triangle_pads(panels, n_nodes: Optional[int] = None) -> np.ndarray:
+    """Return panel connectivity as an M x 3 or M x 4 integer array.
 
-    ``PanelMesh`` stores a triangle in a mixed mesh as ``[a, b, c, -1]``;
-    read as an index, -1 would pick the last mesh vertex. Any other negative
-    index is refused.
+    Accepted domain: an array or a sequence of rows, each holding three or
+    four whole, finite vertex indices in ``[0, n_nodes)``. A four-column row
+    ending in -1 is a triangle (``PanelMesh`` stores a triangle in a mixed
+    mesh as ``[a, b, c, -1]``); read as an index, -1 would pick the last mesh
+    vertex. Such a row, and a three-index row of a mixed list, is returned
+    with its third corner repeated, the form every check below reads as a
+    triangle. Booleans, NaN, None, complex, time values, masked entries and
+    text are refused through ``digitalmodel.common.validate.finite_values``;
+    any other negative or out-of-range index is refused.
     """
-    if not isinstance(panels, np.ndarray) or panels.ndim != 2 or not len(panels):
-        return panels
-    if panels.shape[1] == 4:
-        panels = panels.copy()
-        pad = panels[:, 3] == -1
-        panels[pad, 3] = panels[pad, 2]
-    if np.any(panels < 0):
-        raise ValueError("panel connectivity has a negative vertex index")
-    return panels
+    if isinstance(panels, np.ndarray) and panels.ndim == 2 and panels.shape[0] == 0:
+        return panels.astype(int).reshape(0, panels.shape[1])
+    if not isinstance(panels, np.ndarray) and not len(panels):
+        return np.empty((0, 3), dtype=int)
+    if isinstance(panels, np.ndarray) and panels.ndim == 2:
+        rows = list(finite_values("panels", panels))
+    else:
+        rows = [finite_values("panel", row) for row in panels]
+    out = []
+    for row in rows:
+        if row.ndim != 1 or not np.all(row == np.floor(row)):
+            raise ValueError("panel connectivity must hold whole vertex indices")
+        if len(row) == 4 and row[3] == -1:
+            row = row[:3]
+        if len(row) not in (3, 4):
+            raise ValueError("each panel must have three or four vertex indices")
+        if np.any(row < 0):
+            raise ValueError("panel connectivity has a negative vertex index")
+        if n_nodes is not None and np.any(row >= n_nodes):
+            raise ValueError("panel connectivity refers to a missing vertex")
+        out.append([int(v) for v in row])
+    if all(len(r) == 3 for r in out):
+        return np.array(out, dtype=int).reshape(len(out), 3)
+    return np.array([r if len(r) == 4 else r + [r[2]] for r in out], dtype=int)
 
 
 def _panel_cycle(panel) -> List[int]:
@@ -216,14 +239,15 @@ class GeometryQualityChecker:
         For triangles the fourth vertex coincides with the third. The existing
         1e-10 numerical zero test applies to the complete panel area.
         """
+        nodes = _require_finite_nodes(nodes)
+        # Mixed rows need a fourth corner for the diagonal formula,
+        # coincident with the third.
+        panels = _fill_triangle_pads(panels, len(nodes))
         if not len(panels):
             return 0, []
-        # Mesh handlers strip triangle sentinels. Mixed rows need a fourth
-        # corner for the diagonal formula, coincident with the third.
-        if not isinstance(panels, np.ndarray):
-            panels = [(*p, p[-1]) if len(p) == 3 else p for p in panels]
-        panels = _fill_triangle_pads(np.asarray(panels))
-        vertices = nodes[np.asarray(panels)]
+        if panels.shape[1] == 3:
+            panels = panels[:, [0, 1, 2, 2]]
+        vertices = nodes[panels]
         diagonals = np.cross(
             vertices[:, 2] - vertices[:, 0], vertices[:, -1] - vertices[:, 1]
         )
@@ -247,6 +271,8 @@ class GeometryQualityChecker:
             (is_watertight, list of issues)
         """
         issues = []
+        nodes = _require_finite_nodes(nodes)
+        panels = _fill_triangle_pads(panels, len(nodes))
 
         # Check for duplicate nodes
         unique_nodes = np.unique(nodes, axis=0)
@@ -313,7 +339,7 @@ class GeometryQualityChecker:
         issues = []
         failed = False
         nodes = _require_finite_nodes(nodes)
-        panels = _fill_triangle_pads(panels)
+        panels = _fill_triangle_pads(panels, len(nodes))
 
         # Check the complete panel. The first three quad vertices alone
         # can be collinear even when the fourth encloses nonzero area.
@@ -415,6 +441,8 @@ class GeometryQualityChecker:
         """
         issues = []
 
+        nodes = _require_finite_nodes(nodes)
+        panels = _fill_triangle_pads(panels, len(nodes))
         bad_aspect_count = 0
         max_aspect = 0.0
         min_aspect = float('inf')
@@ -469,6 +497,8 @@ class GeometryQualityChecker:
         """
         issues = []
 
+        nodes = _require_finite_nodes(nodes)
+        panels = _fill_triangle_pads(panels, len(nodes))
         # Calculate characteristic size for each panel
         sizes = []
         for panel in panels:
@@ -538,7 +568,7 @@ class GeometryQualityChecker:
 
         # D1-08: NaN/inf coordinates make every check below meaningless.
         nodes = _require_finite_nodes(nodes)
-        panels = _fill_triangle_pads(panels)
+        panels = _fill_triangle_pads(panels, len(nodes))
 
         report = GeometryQualityReport(
             geometry_file=geometry_file,
