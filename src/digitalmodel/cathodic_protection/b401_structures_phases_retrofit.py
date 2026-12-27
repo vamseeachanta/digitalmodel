@@ -230,17 +230,18 @@ def _counts(
 def _combined_checks(
     item: Mapping[str, Any],
     proposed: Mapping[str, Any],
-    existing: Mapping[str, float],
+    existing: float | Mapping[str, float],
     count: int,
 ) -> dict[str, Any]:
     checks: dict[str, Any] = {}
     for case in ("initial", "final"):
         demand = number(item.get(f"future_{case}_current_A"), f"future {case} demand")
         added = count * float(proposed[f"current_output_{case}_A"])
-        total = existing[case] + added
+        credit = existing[case] if isinstance(existing, Mapping) else existing
+        total = credit + added
         checks[case] = {
             "demand_A": demand,
-            "existing_output_A": existing[case],
+            "existing_output_A": credit,
             "proposed_output_A": added,
             "total_output_A": total,
             "result": "PASS" if within_limit(demand, total) else "FAIL",
