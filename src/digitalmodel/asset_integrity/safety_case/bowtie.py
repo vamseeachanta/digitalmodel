@@ -46,7 +46,7 @@ import math
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum
-from numbers import Real
+from fractions import Fraction as _Rational
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Literal, Mapping
@@ -62,6 +62,7 @@ from pydantic import (
     model_validator,
 )
 
+from digitalmodel.common import validate
 from digitalmodel.foam_system.sizing import Citation
 from digitalmodel.subsea.hipps.sil_analysis import (
     SIL,
@@ -344,7 +345,7 @@ class SIFRequirement:
 
     def check(self, pfd: float) -> SIFCheck:
         """Pass when the SIF PFDavg is no greater than the required PFD."""
-        _finite_positive("pfd", pfd)
+        pfd = _finite_positive("pfd", pfd)
         sil = classify_sil(pfd).sil
         return SIFCheck(pfd=pfd, sil=sil, meets=pfd <= self.required_pfd)
 
@@ -398,25 +399,32 @@ class BowTieResult:
 # -- analysis ---------------------------------------------------------------
 
 
-def _finite_positive(name: str, value: float) -> None:
-    if not isinstance(value, Real) or isinstance(value, bool):
-        raise ValueError(f"{name} must be a real number")
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+def _finite_positive(name: str, value: object) -> float:
+    """Return ``value`` as a float; accept only a finite real scalar > 0.
+
+    Python and NumPy integers and floats, Decimal and Fraction are accepted.
+    Booleans, None, text, NaN, infinities, complex, masked values, dates,
+    times and timedeltas (np.timedelta64 included) are refused with ValueError.
+    """
+    try:
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(f"{name} must be a real number: {exc}") from exc
 
 
 def required_sif(
     tolerable_frequency_per_year: float, frequency_without_sif_per_year: float
 ) -> SIFRequirement:
     """PFD_req = f_tol / f_without (IEC 61511-3:2016 Annex F LOPA method)."""
-    _finite_positive("tolerable_frequency_per_year", tolerable_frequency_per_year)
-    _finite_positive("frequency_without_sif_per_year", frequency_without_sif_per_year)
-    # Divide the supplied decimal rates before rounding to float. Binary
-    # division can put 1e-6 / 1e-4 just below the inclusive SIL 1 edge.
-    pfd = float(
-        Decimal(str(float(tolerable_frequency_per_year)))
-        / Decimal(str(float(frequency_without_sif_per_year)))
+    f_tol = _finite_positive("tolerable_frequency_per_year", tolerable_frequency_per_year)
+    f_without = _finite_positive(
+        "frequency_without_sif_per_year", frequency_without_sif_per_year
     )
+    # Divide the shortest decimal forms of the two rates as exact rationals,
+    # then round once to float. Binary division can put 1e-6 / 1e-4 just below
+    # the inclusive SIL 1 edge. Decimal division would round to the caller's
+    # active decimal context (precision and traps), so it is not used.
+    pfd = float(_Rational(Decimal(repr(f_tol))) / _Rational(Decimal(repr(f_without))))
     if pfd >= 1.0:
         return SIFRequirement(
             tolerable_frequency_per_year,

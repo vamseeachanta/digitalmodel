@@ -35,9 +35,11 @@ BPCS cap: IEC 61511-1 (2016) BPCS layer RRF <= 10, so a claimed PFD 0.01 is
 
 from __future__ import annotations
 
+import datetime
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -655,3 +657,60 @@ def test_numpy_flag_is_not_a_barrier_probability():
 def test_missing_bowtie():
     with pytest.raises(ValueError):
         analyse_bowtie(None)
+
+
+def test_required_pfd_ignores_caller_decimal_precision():
+    # 1e-6 / 8.5e-5 = 1/85 = 0.0117647...; PFD 0.01195 gives
+    # 0.01195 * 8.5e-5 = 1.01575e-6 /year, above the 1e-6 /year target.
+    from decimal import localcontext
+
+    with localcontext() as ctx:
+        ctx.prec = 2
+        req = required_sif(1e-6, 8.5e-5)
+    assert req.required_pfd == 1 / 85
+    assert not req.check(0.01195).meets
+
+
+def test_required_pfd_ignores_caller_inexact_trap():
+    # 1e-6 / 3e-5 = 1/30 has no finite decimal form.
+    from decimal import Inexact, localcontext
+
+    with localcontext() as ctx:
+        ctx.traps[Inexact] = True
+        req = required_sif(1e-6, 3e-5)
+    assert req.required_pfd == 1 / 30  # 0.0333, inside SIL 1 (0.01 to 0.1)
+    assert req.sil is SIL.SIL1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.timedelta64(1, "s"),
+        np.bool_(True),
+        np.ma.masked,
+        1 + 0j,
+        "",
+        "abc",
+        None,
+        float("nan"),
+        datetime.timedelta(seconds=1),
+        datetime.datetime(2026, 1, 1),
+    ],
+    ids=[
+        "timedelta64", "np_bool", "masked", "complex", "empty", "text", "none",
+        "nan", "timedelta", "datetime",
+    ],
+)
+def test_sif_inputs_refuse_non_real_values(bad):
+    with pytest.raises(ValueError, match="tolerable_frequency"):
+        required_sif(bad, 1e-4)
+    with pytest.raises(ValueError, match="frequency_without_sif"):
+        required_sif(1e-6, bad)
+    with pytest.raises(ValueError, match="pfd"):
+        required_sif(1e-6, 1e-4).check(bad)
+
+
+def test_sif_inputs_accept_numpy_integers():
+    req = required_sif(np.int32(1), np.int64(10))
+    assert req.required_pfd == 0.1
+    assert req.check(np.float32(0.05)).meets
