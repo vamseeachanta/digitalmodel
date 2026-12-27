@@ -191,3 +191,35 @@ def test_time_column_can_follow_load_column():
 def test_invalid_time_interval_is_not_a_window(hours):
     with pytest.raises((ValueError, TypeError), match="time_interval_in_hours"):
         _intervals(hours)
+
+
+def test_repeated_records_are_kept_per_window():
+    # A rerun appends the same statistics again; every record stays a row.
+    data = pd.concat([rows([10, 20]), rows([10, 20])], ignore_index=True)
+    result = make_db().format_table_statistics_df(data, PLOT_CFG)
+    assert result.load.tolist() == [10, 10, 20, 20]
+    pressure = rows([120], column="pressure")
+    data = pd.concat([data, pressure], ignore_index=True)
+    result = make_db().format_table_statistics_df(data, dict(PLOT_CFG, y=["load", "pressure"]))
+    # One pressure record at 00:00 pairs with the first 00:00 load record only.
+    assert result.load.tolist() == [10, 10, 20, 20]
+    assert result.pressure.iloc[0] == 120
+    assert result.pressure.iloc[1:].isna().all()
+
+
+def test_parsed_bounds_clear_the_whole_fractional_second():
+    db = make_db()
+    db.get_schema_statistics_class = lambda: None
+    db.get_table_statistics_from_db = lambda table: pd.DataFrame({
+        "ColumnName": ["time"],
+        "Minimum": [pd.Timestamp("2020-01-01 00:15:00.1234567")],
+        "Maximum": [pd.Timestamp("2020-01-01 01:45:00.1234564")]})
+    windows = []
+    db.get_table_timetrace_statistics = lambda table, start, end, *_: windows.append(
+        (start, end))
+    db.get_timeline_statistics({
+        "sets": [{"table": "T", "columns": ["load"], "time": "time"}],
+        "schema": "S", "time_interval_in_hours": 1}, [])
+    # Readings at 00:15 and 01:45 fall in the 00:00 and 01:00 hourly bins.
+    assert [(s.hour, e.hour) for s, e in windows] == [(0, 1), (1, 2)]
+    assert all(s.nanosecond == 0 for s, _ in windows)

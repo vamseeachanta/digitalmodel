@@ -18,6 +18,21 @@ def _statistic_time(value, name):
     return value
 
 
+def _hour_start(value):
+    """Return the start of the hour of ``value``, with no fractional second left.
+
+    A parsed ``pandas.Timestamp`` keeps nanoseconds below the microsecond, so
+    clearing microseconds alone leaves a residue (SQL Server datetime2 holds
+    100 ns ticks).
+    """
+    import pandas as pd
+
+    fields = {"minute": 0, "second": 0, "microsecond": 0}
+    if isinstance(value, pd.Timestamp):
+        fields["nanosecond"] = 0
+    return value.replace(**fields)
+
+
 def _statistic_cells(column_df, statistic, column_label, as_float, unknown):
     """Return the ``statistic`` cells of ``column_df``; a missing cell stays unknown.
 
@@ -526,10 +541,8 @@ class Database():
                     time_column = cfg['sets'][table_index]['time']
                     bounds = entire_table_statistics_df.loc[
                         entire_table_statistics_df.ColumnName == time_column].iloc[0]
-                    min_time = _statistic_time(bounds.Minimum, 'Minimum').replace(
-                        microsecond=0, second=0, minute=0)
-                    max_time = _statistic_time(bounds.Maximum, 'Maximum').replace(
-                        microsecond=0, second=0, minute=0) + time_interval
+                    min_time = _hour_start(_statistic_time(bounds.Minimum, 'Minimum'))
+                    max_time = _hour_start(_statistic_time(bounds.Maximum, 'Maximum')) + time_interval
                     number_of_time_intervals = int((max_time - min_time) / time_interval)
                     # DEBUG
                     # number_of_time_intervals = 2
@@ -828,18 +841,23 @@ class Database():
             print("Data not defined for formatting table statstics")
             sys.exit()
         # Align by measurement time. Equal row counts do not imply equal windows.
+        # A rerun appends the same window again, so the n-th record of a column
+        # at a start time pairs with the n-th record of every other column there.
         data = temp_df[temp_df.ColumnName.isin(statistics_df_column_array)].copy()
         data['StartTime'] = [_statistic_time(t, 'StartTime') for t in data.StartTime]
-        starts = pd.Index(data.StartTime.drop_duplicates()).sort_values()
-        statistics_df = pd.DataFrame(index=range(len(starts)))
+        data = data.sort_values('StartTime', kind='mergesort')
+        data['_record'] = data.groupby(['ColumnName', 'StartTime']).cumcount()
+        keys = pd.MultiIndex.from_frame(
+            data[['StartTime', '_record']].drop_duplicates()).sort_values()
+        statistics_df = pd.DataFrame(index=range(len(keys)))
         unknown = []
         for column_name in statistics_df_column_array:
             if column_name == 'StartTime':
-                statistics_df[column_name] = starts
+                statistics_df[column_name] = keys.get_level_values('StartTime')
                 continue
             column_df = data[data.ColumnName == column_name]
             as_float = not column_df.empty and column_df.ColumnDataType.iloc[0] == 'float'
-            aligned = column_df.set_index('StartTime').reindex(starts).reset_index()
+            aligned = column_df.set_index(['StartTime', '_record']).reindex(keys).reset_index()
             statistics_df[column_name] = _statistic_cells(
                 aligned, data_set_cfg['statistic'], column_name, as_float, unknown)
         statistics_df.attrs["unknown_statistics"] = unknown
