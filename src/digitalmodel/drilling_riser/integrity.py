@@ -15,7 +15,8 @@ References:
 """
 
 import math
-from typing import Dict, Sequence
+from collections.abc import Mapping, Sequence
+from typing import Dict
 
 from digitalmodel.code_checks.dnv_os_f101 import elastic_collapse_pressure
 from digitalmodel.common import validate as _v
@@ -31,12 +32,13 @@ def _real(name: str, value: float) -> float:
         raise ValueError(str(exc)) from None
 
 
-def _check(name: str, value: float, *, positive: bool = False) -> None:
+def _check(name: str, value: float, *, positive: bool = False) -> float:
     """Refuse a boolean, text, non-finite or negative value, and zero when ``positive``."""
     number = _real(name, value)
     if number < 0 or (positive and number == 0):
         kind = "positive" if positive else "non-negative"
         raise ValueError(f"{name} must be a finite, {kind} number, got {value}")
+    return number
 
 
 def _finite_result(name: str, value: float) -> float:
@@ -75,9 +77,9 @@ def riser_effective_tension(t_top: float, w_sub: float, z: float) -> float:
     Reference: vertical equilibrium of a uniform riser; [ABS] 5/5.5 step iv counts the same
     weights (riser, contents, buoyancy, auxiliary lines).
     """
-    _check("t_top", t_top)
-    _check("w_sub", w_sub)
-    _check("z", z)
+    t_top = _check("t_top", t_top)
+    w_sub = _check("w_sub", w_sub)
+    z = _check("z", z)
     return _finite_result("effective tension", effective_tension(t_top, _finite_result("w_sub * z", w_sub * z), 1))
 
 
@@ -106,12 +108,13 @@ def riser_collapse_pressure(E: float, t: float, D: float, nu: float) -> float:
 
     Reference: [WT] equation [A].
     """
-    _check("E", E, positive=True)
-    _check("t", t, positive=True)
-    _check("D", D, positive=True)
+    E = _check("E", E, positive=True)
+    t = _check("t", t, positive=True)
+    D = _check("D", D, positive=True)
     if t >= D / 2.0:
         raise ValueError(f"t must be below D / 2 = {D / 2.0}, got {t}")
-    if not 0.0 <= _real("nu", nu) <= 0.5:
+    nu = _real("nu", nu)
+    if not 0.0 <= nu <= 0.5:
         raise ValueError(f"nu must be between 0 and 0.5, got {nu}")
     return _finite_result("collapse pressure", elastic_collapse_pressure(D, t, E, nu))
 
@@ -151,10 +154,11 @@ def minimum_top_tension(
     Reference: vertical equilibrium; load cases from [ABS] 6/3. No published source was found
     for the factored sum itself.
     """
-    _check("w_sub", w_sub)
-    _check("L", L)
-    _check("bop_weight", bop_weight)
-    if _real("safety_factor", safety_factor) < 1.0:
+    w_sub = _check("w_sub", w_sub)
+    L = _check("L", L)
+    bop_weight = _check("bop_weight", bop_weight)
+    safety_factor = _real("safety_factor", safety_factor)
+    if safety_factor < 1.0:
         raise ValueError(
             f"safety_factor must be a finite number >= 1, got {safety_factor}"
         )
@@ -162,19 +166,28 @@ def minimum_top_tension(
     return _finite_result("top tension", top_tension_required(load, safety_factor))
 
 
-def tensile_utilization(t_eff: float, a_steel: float, f_y: float) -> float:
+def tensile_utilization(
+    t_eff: float, a_steel: float, f_y: float, *,
+    internal_pressure: float = 0.0, external_pressure: float = 0.0,
+    bore_area: float | None = None,
+) -> float:
     """Return the riser joint tensile utilization ratio against yield.
 
-    U_t = T_eff / (A_steel * F_y)
+    U_t = T_wall / (A_steel * F_y). Pressure end forces give
+    T_wall = T_eff + p_i A_i - p_o (A_i + A_steel), as in landing_string.
+    The three-argument case assumes zero pressure.
 
     1.0 is axial yield of the pipe body. The allowable fraction of yield comes from the
     governing standard and is not applied here.
 
     Args:
-        t_eff: Tension at the section of interest (N or lbf), >= 0. Compression is refused:
+        t_eff: Effective tension at the section of interest (N or lbf), >= 0. Compression is refused:
             a negative ratio would read as acceptable.
         a_steel: Cross-sectional area of the steel pipe wall (m^2 or in^2), > 0.
         f_y: Specified minimum yield strength (Pa or psi), > 0.
+        internal_pressure: Internal gauge pressure (Pa or psi), >= 0.
+        external_pressure: External gauge pressure (Pa or psi), >= 0.
+        bore_area: Internal area (m^2 or in^2), required with pressure.
 
     Returns:
         Dimensionless tensile utilization ratio.
@@ -188,7 +201,16 @@ def tensile_utilization(t_eff: float, a_steel: float, f_y: float) -> float:
     _check("a_steel", a_steel, positive=True)
     _check("f_y", f_y, positive=True)
     resistance = decimal_fraction(a_steel) * decimal_fraction(f_y)
-    return _ratio("tensile utilization", decimal_fraction(t_eff) / resistance)
+    wall = decimal_fraction(t_eff)
+    pi = _check("internal_pressure", internal_pressure)
+    po = _check("external_pressure", external_pressure)
+    if pi or po:
+        _check("bore_area", bore_area, positive=True)
+        ai = decimal_fraction(bore_area)
+        wall += decimal_fraction(pi) * ai - decimal_fraction(po) * (ai + decimal_fraction(a_steel))
+    if wall < 0:
+        raise ValueError("wall tension must be non-negative")
+    return _ratio("tensile utilization", wall / resistance)
 
 
 def bending_moment_from_offset(t_eff: float, delta: float) -> float:
@@ -211,8 +233,8 @@ def bending_moment_from_offset(t_eff: float, delta: float) -> float:
 
     Reference: statics (force times lever arm).
     """
-    _check("t_eff", t_eff)
-    _check("delta", delta)
+    t_eff = _check("t_eff", t_eff)
+    delta = _check("delta", delta)
     return _finite_result("bending moment", t_eff * delta)
 
 
@@ -278,8 +300,12 @@ def annual_fatigue_damage(
 
     Reference: [C203], linear cumulative damage (Palmgren-Miner).
     """
+    if not isinstance(sea_states, Sequence) or isinstance(sea_states, (str, bytes, bytearray)):
+        raise ValueError("sea_states must be a sequence of mappings")
     fractions = []
     for i, ss in enumerate(sea_states):
+        if not isinstance(ss, Mapping):
+            raise ValueError(f"sea_states[{i}] must be a mapping")
         for key in ("n_cycles", "N_f"):
             if key not in ss:
                 raise ValueError(f"sea_states[{i}] has no '{key}'")

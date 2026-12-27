@@ -149,6 +149,8 @@ def flexjoint_utilisation(
     _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
     _v.positive("criteria.von_mises_design_factor", criteria.von_mises_design_factor)
     mean_limit = criteria.flexjoint_angle_mean_deg
-    fj_max = fj_max_limit_deg if fj_max_limit_deg is not None else criteria.flexjoint_angle_max_deg
+    fj_max = criteria.flexjoint_angle_max_deg
+    if fj_max_limit_deg is not None:
+        fj_max = min(fj_max, fj_max_limit_deg)
     total_angle = decision_static_angle_deg + dyn_angle_deg
     return max(decision_static_angle_deg / mean_limit, total_angle / fj_max)

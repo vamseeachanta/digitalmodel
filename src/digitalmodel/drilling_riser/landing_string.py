@@ -52,6 +52,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common import validate as _v
+
 STATUSES = ("cited", "assumed")
 
 
@@ -232,8 +234,11 @@ def bore_stress(od_m: float, wall_m: float, axial_pa: float, inside_pa: float,
     sqrt(2). Utilisation is relative to yield times the supplied ratio.
     """
     values = (od_m, wall_m, axial_pa, inside_pa, outside_pa, yield_pa, allowable_ratio)
-    if not all(not isinstance(v, bool) and math.isfinite(v) for v in values):
-        raise ValueError("finite numeric inputs required")
+    try:
+        od_m, wall_m, axial_pa, inside_pa, outside_pa, yield_pa, allowable_ratio = (
+            _v.finite("bore stress input", value) for value in values)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
     if not 0 < 2*wall_m < od_m or min(inside_pa, outside_pa) < 0:
         raise ValueError("require a positive bore and nonnegative pressures")
     if yield_pa <= 0 or not 0 < allowable_ratio <= 1:

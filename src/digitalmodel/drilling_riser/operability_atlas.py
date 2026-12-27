@@ -294,6 +294,7 @@ def build_atlas(cfg_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> At
     # Widen each interval to the error near the verdict on every knot line (#4860).
     for token, per_axis in _boundary_error_map(atlas, axes, cfg).items():
         for name, errors in per_axis.items():
+            worst = max(worst, max(errors, default=0.0))
             held = local_error_map.setdefault(token, {}).setdefault(name, [0.0] * len(errors))
             local_error_map[token][name] = [max(x, y) for x, y in zip(held, errors)]
     atlas.validation = {

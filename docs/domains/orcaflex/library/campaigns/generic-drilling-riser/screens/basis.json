@@ -4,13 +4,13 @@
   "case_table_sha256": "9fb3270db5f3e7ab223c8a5b3cdb71aeef34391ccf79d4edeede2973c4a4cf5a",
   "screen_csv_sha256": "f7c4bda36ca88ea73435c14328e888751baf0bed07df0601d4ab0bb8a2539c42",
   "calculation_fingerprints": {
-    "generic_campaign.py": "5e22f159af183a21078d02793e7c4db45442ce88be99db4808cf908ded3f6f69",
+    "generic_campaign.py": "021d9db85f70fed57d60052feb1ccb6aec244c2ca9c50947a90f8083d3d30773",
     "operability.py": "fa101837a471cd46de036ebe722879028902f80e0debf56676be0f6cd24195ec",
-    "riser_response.py": "c890d99dbd3649aacc4eaa0bc197ebc1800b548c935acd7dbfc1667da7d0bb2d",
+    "riser_response.py": "f334cc02008102d80d7b6225bf2976c354b43392036fb03f2b2d75050d15cc96",
     "section.py": "784ff212158306e766ce006327b0571568148b8fa993605e65942fbeb53f0c86",
     "stackup.py": "1846acc1957a876755ae3bc302be2646346f27d8a70f463322616da75bfe9482",
     "assembly.py": "e536ae7b0e2ad0d0ac46e841efe6864b78e0e59cf7992a574149ebd471fbaf47",
-    "generic_tension.py": "0863f12ef8f6271144898cf265760a66a49a2645d381b02cae668f8ba50a98ac"
+    "generic_tension.py": "22b4f5439f7e61eaf00d37309304a490e7a225585c36906c5ec1689274bd4a25"
   },
   "criteria": {
     "mean_angle_deg": {

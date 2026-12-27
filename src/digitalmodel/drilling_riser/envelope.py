@@ -7,8 +7,8 @@ an allowable-region (envelope) surface. Child C of epic #1279.
 Responses (all move with the sweep — the anti-degeneracy requirement):
   * flex-joint angle   — static beam-column angle (offset + current) plus an
     RAO motion contribution (seastate Hs);
-  * von Mises utilisation — API STD 2RD combined tension+bending check fed the
-    beam-column bending moment M(z) (so it responds to offset/current);
+  * von Mises utilisation — elastic outer-fibre stress from axial tension
+    and bending at zero pressure, divided by the factored yield stress;
   * tensioner / TJ stroke — geometric setdown(offset) + RAO heave(Hs);
   * moonpool clearance — lateral riser displacement at the hull bottom vs the
     moonpool half-dimension. The riser top hangs from the upper flex joint and
@@ -43,10 +43,11 @@ from typing import Optional, Sequence
 import numpy as np
 import yaml
 
+from digitalmodel.common import validate as _v
 from digitalmodel.drilling_riser.conductor_response import solve_conductor_moment
 from digitalmodel.drilling_riser.operability import watch_circle_radius_m
 from digitalmodel.drilling_riser.riser_response import solve_static_response
-from digitalmodel.orcaflex.code_check_engine import APIRP2RDInput, check_api_rp_2rd
+from digitalmodel.orcaflex.code_check_engine import APIRP2RDInput
 
 #: Externalized mode -> active-limit mapping (externalize-config rule).
 _MODE_CONFIG_PATH = Path(__file__).with_name("envelope_modes.yml")
@@ -334,14 +335,16 @@ def _von_mises_utilisation(
         smys=section.smys_pa,
         design_factor=design_factor,
     )
-    n = response.z_m.size
-    if response.tension_n is not None:
-        tensions_kn = np.asarray(response.tension_n, dtype=float) / 1000.0  # T(z), #4860
-    else:
-        tensions_kn = np.full(n, tension_n / 1000.0)  # constant screening tension
-    moments_knm = response.bending_moment_nm / 1000.0
-    results = check_api_rp_2rd(pipe, response.z_m, tensions_kn, moments_knm)
-    return max(r.utilisation for r in results)
+    # Zero pressure: von Mises reduces to |axial stress|. Check both fibres
+    # at the same station, retaining full precision through the decision.
+    tension = response.tension_n if response.tension_n is not None else tension_n
+    modulus = section.second_moment_m4 / (pipe.outer_diameter / 2)
+    stress = np.abs(tension) / pipe.steel_area + np.abs(response.bending_moment_nm) / modulus
+    maximum = float(np.max(stress))
+    if response.peak_location_m is not None and response.tension_n is not None:
+        axial = np.interp(response.peak_location_m, response.z_m, tension) / pipe.steel_area
+        maximum = max(maximum, abs(axial) + abs(response.peak_bending_moment_nm) / modulus)
+    return _v.finite("von Mises utilisation", maximum / (pipe.smys * pipe.design_factor))
 
 
 def _moonpool_displacement_m(drop_m: float, upper_angle_deg: float) -> float:
@@ -399,6 +402,12 @@ def compute_operating_envelope(
     (default) is the pure C1 static path, byte-for-byte unchanged.
     """
     rig_limits = rig_limits or RigEnvelopeLimits()
+    _v.positive("flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
+    _v.positive("flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
+    strokes = [_v.positive(name, getattr(rig_limits, name))
+               for name in ("tj_stroke_m", "tensioner_stroke_m")
+               if getattr(rig_limits, name) is not None]
+    stroke_avail = min(strokes, default=None)
     dyn_atlas = None
     dyn_escalated = 0
     if dynamic:
@@ -492,8 +501,7 @@ def compute_operating_envelope(
                         ] = np.nan  # escalate, never extrapolate
                         dyn_escalated += 1
                 heave = rao_heave_m_per_m * sea.hs_m
-                stroke_avail = rig_limits.tj_stroke_m or rig_limits.tensioner_stroke_m
-                if stroke_avail:
+                if stroke_avail is not None:
                     util["stroke"][i, j, k] = (setdown + heave) / stroke_avail
                 if (
                     rig_limits.moonpool_half_min_m
@@ -527,6 +535,8 @@ def compute_operating_envelope(
             np.nanmax(np.where(np.isnan(stacked), -np.inf, stacked), axis=-1) <= 1.0
         )
 
+    # Stress is required in every mode. An uncovered prediction cannot pass.
+    allowable &= np.isfinite(util["von_mises"])
     dynamic_provenance = None
     if dyn_atlas is not None:
         from digitalmodel.parametric.query import SCREENING_DISCLAIMER

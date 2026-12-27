@@ -8,6 +8,7 @@ text shall be confirmed against a held edition before report use.
 from __future__ import annotations
 
 import math
+from numbers import Real
 from .assembly import minimum_top_tension_16q, tensioner_system_factor
 from .stackup import minimum_slip_ring_tension
 
@@ -31,8 +32,8 @@ def surviving_share(*, basis: dict) -> float:
 def weight_reserve(*, basis: dict) -> float:
     """Derive the bottom-tension share fwt-1 from the same recorded basis."""
     fwt = basis['fwt']
-    if isinstance(fwt, bool) or not math.isfinite(fwt) or fwt < 1:
-        raise ValueError('fwt must be finite and at least one')
+    if isinstance(fwt, bool) or not math.isfinite(fwt) or fwt < 1.05:
+        raise ValueError('fwt must be finite and at least 1.05 for calculated weights')
     return fwt - 1
 
 
@@ -64,6 +65,13 @@ def column_geometry(spec: dict) -> dict:
                 hw_m=-bottom, datum='mean sea level z=0 m; positive z upward')
 
 
+def _contents_density(line: dict) -> float:
+    density = float(line['properties']['ContentsDensity'])
+    if not math.isfinite(density) or density < 0:
+        raise ValueError('ContentsDensity must be finite and nonnegative')
+    return density
+
+
 def member_basis(spec: dict, name: str) -> dict:
     """Flooded steel Ws, fluid head once, with actual above-water steel weight."""
     line = next(member for member in spec['generic']['lines'] if member['name'] == name)
@@ -80,6 +88,9 @@ def member_basis(spec: dict, name: str) -> dict:
     total_length = math.fsum(span for _, span in sections(line))
     if total_length <= 0 or any(span <= 0 for _, span in sections(line)):
         raise ValueError('Member section lengths must be positive')
+    # The main riser sets the unstretched ring datum for the hand solution.
+    if name == 'Riser' and not math.isclose(top - bottom, total_length, abs_tol=1e-6):
+        raise ValueError('Ring elevation inconsistent with unstretched riser length')
     # Straight reference chord, parameterised by unstretched section arclength.
     dz_ds = (top-bottom)/total_length
     weights, areas, rigidities, spans, drag, wet_spans = [], [], [], [], [], []
@@ -96,18 +107,19 @@ def member_basis(spec: dict, name: str) -> dict:
         drag.append(float(t['properties']['Cdn']) * float(t['outer_diameter']) * wet)
         weights.append(G * steel * (t['properties']['MaterialDensity'] * span - rho_w * wet))
         areas.append(bore * span)
-        rigidities.append(float(t['properties']['E']) * steel * span)
+        rigidities.append(float(t['properties']['E']) * steel)
         spans.append(span)
     length = math.fsum(spans)
+    # Axial compliances L_i / EA_i add in series.
+    ea = (rigidities[0] if len(set(rigidities)) == 1 else
+          length / math.fsum(span / rigidity for span, rigidity in zip(spans, rigidities)))
     ai = math.fsum(areas) / length
     if len({types[ref]['inner_diameter'] for ref, _ in sections(line)}) != 1:
         raise ValueError('Hand pressure-head basis requires constant member bore')
-    density = float(line['properties']['ContentsDensity'])
-    if not math.isfinite(density) or density < 0:
-        raise ValueError('ContentsDensity must be finite and nonnegative')
+    density = _contents_density(line)
     head = G * ai * (density * (top-bottom) - rho_w * (-bottom))
     return dict(ws_kn=math.fsum(weights), internal_area_m2=ai, head_kn=head, length_m=length,
-                ea_kn=math.fsum(rigidities) / length, mud_density_te_m3=density,
+                ea_kn=ea, mud_density_te_m3=density,
                 hm_m=top-bottom, hw_m=-bottom, wet_section_lengths_m=wet_spans, cd_d_wet_integral_m2=math.fsum(drag))
 
 
@@ -159,7 +171,7 @@ def tension_basis(spec: dict) -> dict:
     slip = next(member for member in spec['generic']['lines'] if member['name'] == 'Riser Slip Joint')
     st = next(t for t in spec['generic']['line_types'] if t['name'] == 'Slip Joint')
     ring = next(b for b in spec['generic']['buoys_6d'] if b['name'] == 'Tensioner Ring')
-    slip_mass = st['mass_per_length'] + math.pi/4*st['inner_diameter']**2*slip['properties']['ContentsDensity']
+    slip_mass = st['mass_per_length'] + math.pi/4*st['inner_diameter']**2*_contents_density(slip)
     carried = G*(ring['mass'] + slip_mass * math.fsum(s for _, s in sections(slip)) / 2)
     weight = math.fsum([ws, *(p['head_kn'] for p in parts)])
     stiffness = math.fsum(p['ea_kn']/p['length_m'] for p in parts)
@@ -183,8 +195,9 @@ def tension_basis(spec: dict) -> dict:
 def checks(vertical_kn: float, carried_kn: float, tsrmin_kn: float, ws_kn: float,
            bottom_kn: float, member_min_kn: float, *, basis: dict) -> dict:
     """Binding checks; positive margin meets the stated criterion, zero included."""
-    if not all(math.isfinite(v) for v in (vertical_kn, carried_kn, tsrmin_kn, ws_kn, bottom_kn, member_min_kn)):
-        raise ValueError('Nonfinite tension evidence')
+    evidence = (vertical_kn, carried_kn, tsrmin_kn, ws_kn, bottom_kn, member_min_kn)
+    if not all(isinstance(v, Real) and not isinstance(v, bool) and math.isfinite(v) for v in evidence):
+        raise ValueError('Invalid tension evidence')
     a = vertical_kn - carried_kn - tsrmin_kn
     b = surviving_share(basis=basis) * vertical_kn - carried_kn - tsrmin_kn
     bottom = bottom_kn - weight_reserve(basis=basis) * ws_kn

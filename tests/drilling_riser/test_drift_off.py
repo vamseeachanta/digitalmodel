@@ -282,3 +282,23 @@ def test_missing_thrust_gets_zero_credit_not_an_error():
     zero = _screen(DPState(thrusters_online=0, total_available_thrust_n=0.0), _cond())
     assert none.status == zero.status
     assert none.time_to_limit_s == zero.time_to_limit_s
+
+@pytest.mark.parametrize("x,thrust,velocity,seconds", [
+    (45, 980000, 0.5, 7.5), (50, 980000, 0, 0), (-50, 980000, 0, 0),
+    (0, 0, -1, 50.863),
+])
+def test_first_circle_crossing(x, thrust, velocity, seconds):
+    # Solve x + vt + (245000 - thrust/4)t²/(2*150e6) = ±48.75 m.
+    config = dict(load_config(), thrust_efficiency=0.25)
+    result = _screen(DPState(total_available_thrust_n=thrust), _cond(0, 0, 10),
+                     config=config, x0=x, v0=velocity)
+    assert result.status == ESCALATE
+    assert result.time_to_limit_s == pytest.approx(seconds, abs=0.001)
+
+
+def test_residual_stopping_distance():
+    config = dict(load_config(), thrust_efficiency=0.25)
+    dp = DPState(total_available_thrust_n=1.1e6)
+    # 30 kN braking cannot stop 0.5 m/s in 3.75 m, but can stop 0.01 m/s.
+    assert _screen(dp, _cond(0, 0, 10), config=config, x0=45, v0=0.5).status == ESCALATE
+    assert _screen(dp, _cond(0, 0, 10), config=config, x0=45, v0=0.01).status == STATION_HELD

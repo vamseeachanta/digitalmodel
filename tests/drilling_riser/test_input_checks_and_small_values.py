@@ -254,8 +254,8 @@ def test_tensioner_counts_and_weight_factor():
     assert generic_tension.weight_reserve(basis={"fwt": 1.05}) == pytest.approx(0.05)
     with pytest.raises(ValueError, match="integers"):
         generic_tension.surviving_share(basis={"n_units": 6.0, "n_fail": 1})
-    for fwt in (0.99, float("nan"), True):
-        with pytest.raises(ValueError, match="at least one"):
+    for fwt in (0.99, 1.0, 1.049, float("nan"), True):
+        with pytest.raises(ValueError, match="at least 1.05"):
             generic_tension.weight_reserve(basis={"fwt": fwt})
 
 

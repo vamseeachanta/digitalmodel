@@ -42,10 +42,21 @@ class ConductorResponse:
     moment_nm: np.ndarray
     beta_per_m: float
     stand_off_moment_nm: float
+    peak_moment_nm: float = 0.0
 
     @property
     def max_moment_nm(self) -> float:
-        return float(np.max(np.abs(self.moment_nm)))
+        return max(self.peak_moment_nm, float(np.max(np.abs(self.moment_nm))))
+
+
+def _peak_moment_nm(shear_n: float, head_moment_nm: float, beta: float) -> float:
+    """Largest |M| for signed mudline loads on a semi-infinite foundation."""
+    # dM/dx = 0 at the first positive root. Subsequent extrema decay by
+    # exp(-pi). Opposing loads can leave the mudline itself governing.
+    q = shear_n / beta
+    u = math.atan2(q, 2 * head_moment_nm + q) % math.pi
+    peak = math.exp(-u) * (head_moment_nm * (math.cos(u) + math.sin(u)) + q * math.sin(u))
+    return max(abs(head_moment_nm), abs(peak))
 
 
 def solve_conductor_moment(
@@ -107,6 +118,7 @@ def solve_conductor_moment(
     moment = m0 * e * (c + s) + (float(shear_n) / beta) * e * s
 
     return ConductorResponse(
+        peak_moment_nm=_peak_moment_nm(shear_n, m0, beta),
         x_m=x,
         moment_nm=moment,
         beta_per_m=float(beta),

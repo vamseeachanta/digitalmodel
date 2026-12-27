@@ -187,7 +187,7 @@ def _transition(upper: dict, lower: dict, limits: Mapping[str, float]) -> dict:
         metrics[name] = {
             "ratio_lower_over_upper": ratio, "step_factor": factor,
             "ratio_status": "CALCULATED" if valid else "NOT_EVALUATED",
-            "limit": limit, "flag": factor > limit if screened else None,
+            "limit": limit, "flag": bool(factor > limit) if screened else None,
             "screening_status": "EVALUATED" if screened else "NOT_EVALUATED",
         }
     return {"upper_component_id": upper["component_id"],
@@ -302,7 +302,7 @@ def _node_positions(rows, total):
         row["node_arc_length_from_line_top_m"] = positions
         row["node_position_reason"] = reason
         length = row["length_m"]
-        start = None if start is None or length is None else start + Fraction(str(length))
+        start = None if start is None or not length else start + Fraction(str(length))
     return line if line is not None and len(line) == total else None
 
 

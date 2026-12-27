@@ -109,6 +109,7 @@ def _row(body: LumpedBodySnapshot, digest, density, top, bottom) -> dict:
 
 def lumped_body_table(bodies, digest, density, top_m, bottom_m) -> dict:
     """Return C.3 lumped-body rows, top to bottom, for the given line extent."""
+    density = validate.positive("density", density)
     rows = [_row(body, digest, density, top_m, bottom_m) for body in bodies]
     if len({row["body_id"] for row in rows}) != len(rows):
         raise ValueError("lumped body_id values must be unique")

@@ -123,15 +123,15 @@ class DriftTrack:
     speed_m_s: np.ndarray
 
     def time_to(self, offset_m: float) -> Optional[float]:
-        """First time at or beyond ``offset_m``; ``None`` if it is never reached."""
-        hit = np.flatnonzero(self.offset_m >= offset_m)
+        """First time at or beyond radius ``offset_m``; ``None`` if it is never reached."""
+        hit = np.flatnonzero(np.abs(self.offset_m) >= offset_m)
         if hit.size == 0:
             return None
         i = int(hit[0])
         if i == 0:
             return float(self.time_s[0])
         x0, x1 = self.offset_m[i - 1], self.offset_m[i]
-        f = (offset_m - x0) / (x1 - x0)
+        f = (math.copysign(offset_m, x1) - x0) / (x1 - x0)
         return float(self.time_s[i - 1] + f * (self.time_s[i] - self.time_s[i - 1]))
 
     def offset_at(self, time_s: float) -> float:
@@ -184,22 +184,25 @@ def simulate_drift(
     """
     if step_s <= 0 or duration_s <= 0:
         raise ValueError("step_s and duration_s must be positive")
-    n = int(round(duration_s / step_s))
-    t = np.arange(n + 1) * step_s
+    # Split at a thrust discontinuity and retain the final partial interval.
+    t = np.append(np.arange(0.0, duration_s, step_s), duration_s)
+    if 0 < fault_duration_s < duration_s:
+        t = np.union1d(t, [fault_duration_s])
+    n = len(t) - 1
     x, v = np.empty(n + 1), np.empty(n + 1)
     x[0], v[0] = initial_offset_m, 0.0
     mass = vessel.effective_mass_kg
 
-    def acceleration(time: float, speed: float) -> float:
-        thrust = fault_thrust_n if time < fault_duration_s else 0.0
-        return (environmental_force_n(vessel, weather, speed) + thrust) / mass
+    def acceleration(speed: float, thrust_n: float) -> float:
+        return (environmental_force_n(vessel, weather, speed) + thrust_n) / mass
 
     for i in range(n):
-        h, ti, vi = step_s, t[i], v[i]
-        k1 = acceleration(ti, vi)
-        k2 = acceleration(ti + h / 2, vi + h * k1 / 2)
-        k3 = acceleration(ti + h / 2, vi + h * k2 / 2)
-        k4 = acceleration(ti + h, vi + h * k3)
+        h, vi = t[i + 1] - t[i], v[i]
+        thrust_n = fault_thrust_n if t[i] < fault_duration_s else 0.0
+        k1 = acceleration(vi, thrust_n)
+        k2 = acceleration(vi + h * k1 / 2, thrust_n)
+        k3 = acceleration(vi + h * k2 / 2, thrust_n)
+        k4 = acceleration(vi + h * k3, thrust_n)
         x[i + 1] = x[i] + h * (vi + h * (k1 + k2 + k3) / 6)
         v[i + 1] = vi + h * (k1 + 2 * k2 + 2 * k3 + k4) / 6
     return DriftTrack(t, x, v)
@@ -243,5 +246,5 @@ def watch_circles(
     yellow = max(0.0, red - preparation_s)
     return WatchCircles(
         "ok", disconnect_offset_m, at,
-        track.offset_at(red), red, track.offset_at(yellow), yellow,
+        abs(track.offset_at(red)), red, abs(track.offset_at(yellow)), yellow,
     )

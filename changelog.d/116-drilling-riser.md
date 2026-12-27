@@ -1,0 +1,1 @@
+- Correct drilling riser stress, stroke, drift, tension and peak moment checks. Reject invalid operating limits and load evidence, preserve appendix warnings and include boundary interpolation errors in atlas validation.

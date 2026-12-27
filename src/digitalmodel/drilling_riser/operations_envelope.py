@@ -35,7 +35,7 @@ from typing import Optional, Sequence
 import numpy as np
 from scipy.linalg import solveh_banded
 
-from digitalmodel.drilling_riser.conductor_response import solve_conductor_moment
+from digitalmodel.drilling_riser.conductor_response import _peak_moment_nm
 
 G = 9.80665
 #: Beyond this slope the small-angle beam is no longer used for a verdict.
@@ -214,6 +214,13 @@ class OperatingCriteria:
     stroke_limit_m: float  #: usable stroke-out from the mean setting
     wave_angle_allowance_deg: float = 0.0
     heave_allowance_m: float = 0.0  #: heave amplitude plus tide
+
+    def __post_init__(self) -> None:
+        for name in ("mean_angle_limit_deg", "max_angle_limit_deg", "stress_fraction_of_yield",
+                     "conductor_fraction_of_yield", "stroke_limit_m"):
+            _v.positive(name, getattr(self, name))
+        for name in ("wave_angle_allowance_deg", "heave_allowance_m"):
+            _v.non_negative(name, getattr(self, name))
 
 
 @dataclass(frozen=True)
@@ -445,13 +452,10 @@ class RiserModel:
             # foundation solution is linear in shear and head moment.
             joint_moment = self.string.lower_flex_joint_stiffness_nm_rad * float(slope[0])
             head_moment = shear * self.string.lower_flex_joint_height_m + joint_moment
-            soil = dict(
-                soil_modulus_n_per_m2=self.conductor.soil_modulus_n_m2,
-                ei_nm2=self.conductor.ei_nm2,
-            )
-            per_shear = solve_conductor_moment(shear_n=1.0, stand_off_m=0.0, **soil).moment_nm
-            per_moment = solve_conductor_moment(shear_n=1.0, stand_off_m=1.0, **soil).moment_nm - per_shear
-            conductor_moment = float(np.max(np.abs(shear * per_shear + head_moment * per_moment)))
+            k = _v.positive("soil_modulus_n_m2", self.conductor.soil_modulus_n_m2)
+            ei = _v.positive("ei_nm2", self.conductor.ei_nm2)
+            beta = _v.positive("beta", (k / (4 * ei)) ** 0.25)
+            conductor_moment = _peak_moment_nm(shear, head_moment, beta)
         return ResponseState(
             offset_m=offset_m,
             surface_current_m_s=surface_current_m_s,
@@ -506,13 +510,18 @@ class RiserModel:
         if self.conductor is not None:
             allowed = criteria.conductor_fraction_of_yield * self.conductor.yield_moment_nm
             conductor = state.conductor_moment_nm / allowed
-        return {
+        checks = {
             "lower_flex_joint": angle(state.lower_angle_deg),
             "upper_flex_joint": angle(state.upper_angle_deg),
             "stroke": (state.stroke_out_m + criteria.heave_allowance_m) / criteria.stroke_limit_m,
             "conductor_bending": conductor,
             "riser_stress": state.stress_ratio / criteria.stress_fraction_of_yield,
         }
+
+        for name, value in checks.items():
+            if name != "conductor_bending" or self.conductor is not None:
+                _v.finite(name, value)
+        return checks
 
     def offset_window(
         self,
