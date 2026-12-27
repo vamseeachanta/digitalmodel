@@ -27,6 +27,7 @@ paths = [
     "tests/riser_database/test_flexible_riser_arch_moorings_7291.py",
     "tests/riser_database/test_flexible_riser_cases_7291.py",
     "tests/riser_database/test_flexible_riser_cases_after_merge_7383.py",
+    "tests/riser_database/test_flexible_riser_pair_point_7516.py",
     "tests/riser_database/test_flexible_riser_pliant_wave_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_wave_detailed_7291.py",
     "tests/riser_database/test_flexible_riser_pliant_s_7291.py",
