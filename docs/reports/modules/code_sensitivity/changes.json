@@ -28,5 +28,10 @@
     "change": "Review the berthing adapter and work it by hand: a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, first contact at the quarter point, PIANC WG33 (2002) chosen, a 700 kNm fender. PIANC 2002 needs 534.704 kNm (pass), WG211 971.246 (fail), BS 6349-4 466.084 (pass), EAU 2012 1022.426 (fail), ROM 2.0-11 691.797 (pass) and UFC 4-152-01 569.017 kNm (pass), with a water-depth sweep. Finding F7 fixed: a ship outside one method's table (EAU velocities from 5,000 DWT) made the whole comparison raise; that method is now listed as not available with its reason, and the case errors common to every method (no keel clearance, a contact off the ship) are refused first.",
     "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "Review the morison adapter and work it by hand: a 1.5 m vertical cylinder in 40 m, Airy wave 5 m and 9 s, 0.6 m/s uniform current, rough surface, extratropical storm, DNV-RP-C205 chosen. DNV-RP-C205 gives a maximum base shear of 118,253.8 N (KC 10.822, Cd 1.415, Cm 1.656), API RP 2A-WSD and ISO 19902 73,062.5 N (Cd 1.05, Cm 1.2, F_k 0.95, blockage 0.80), a spread of 1.6185 with the inertia coefficient the main cause. Its input checks refuse a kinematics factor outside the API range and a surface label that contradicts k/D; no code change.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]
