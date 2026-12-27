@@ -7,6 +7,8 @@ magnitudes, offsets, wave theory and current profile below are synthetic,
 chosen for hand checking only, with no site or standards basis.
 """
 
+import datetime
+
 import pytest
 
 from digitalmodel.data_systems import environmental_load_cases as elc
@@ -100,3 +102,21 @@ def test_bad_current_profile_is_refused(profile):
 def test_unknown_configuration_is_refused():
     with pytest.raises(ValueError, match="no umbilical configuration"):
         load_case_specs("nope", _cases(), wave=WAVE)
+
+
+@pytest.mark.parametrize("gamma", [
+    None, float("nan"), float("inf"), True, "3.3", datetime.date(2026, 1, 1),
+    datetime.time(12), 1.0, 7.001,
+])
+def test_invalid_wave_gamma_is_refused_before_writing(gamma):
+    with pytest.raises(CaseSpecError, match="gamma"):
+        load_case_specs("a04-umb", _cases()[:1], wave=dict(WAVE, gamma=gamma))
+
+
+def test_wave_gamma_upper_bound_and_omitted_default():
+    # Leave the 3.3 default to the modular generator WaveTrain schema.
+    cases = _cases()[:1]
+    default = load_case_specs("a04-umb", cases, wave={"theory": "jonswap"})[0]
+    assert "gamma" not in default["environment"]["wave"]
+    upper = load_case_specs("a04-umb", cases, wave=dict(WAVE, gamma=7))[0]
+    assert upper["environment"]["wave"]["gamma"] == 7.0
