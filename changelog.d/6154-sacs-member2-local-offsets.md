@@ -1,0 +1,1 @@
+- SACS reader: MEMBER flag-2 local offsets on non-vertical members with zero roll, checked against the `wf_local` hand case; vertical members and roll angles stay refused (#6154).
