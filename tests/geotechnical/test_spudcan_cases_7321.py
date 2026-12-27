@@ -399,3 +399,13 @@ def test_loader_rejects_a_discontinuous_or_degenerate_layered_row(tmp_path, muta
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_spudcan_cases(target)
+
+
+@pytest.mark.parametrize("change", [{"bottom_m": 8}, {"top_m": 5}, {"type": "sand"}])
+def test_two_layer_case_requires_continuous_sand_over_clay_half_space(change):
+    # Hu Eqs. 13-14 give equilibrium at 12.26463 m, beyond an 8 m profile.
+    case, = expand_cases([rows()["hossain-2019-site-3"]], water_depths_m=[50], preload_factors=[1.5])
+    assert evaluate_case(case)["preload_equilibrium_depth_m"] == pytest.approx(12.26463)
+    case["soil"]["layers"][1].update(change)
+    with pytest.raises(ValueError):
+        evaluate_case(case)

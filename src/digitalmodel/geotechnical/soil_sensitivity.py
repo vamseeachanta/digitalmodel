@@ -13,8 +13,9 @@ import copy
 import csv
 import math
 import random
-from contextlib import nullcontext
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from digitalmodel.geotechnical.spudcan import (
     LayeredProfile,
@@ -52,6 +53,12 @@ def validate_case(case: dict) -> None:
         expected.add('top_thickness_m')
     if set(case['parameters']) != expected:
         raise ValueError('uncertainty inputs must cover exactly the active soil parameters')
+    # Check the original interfaces before a realization can move them.
+    data = case['input']
+    finite('preload_kn', data.get('preload_kn'), strict=True)
+    _evaluate_input(data)
+    if len(set(data['tip_interval_m'])) < 2:
+        raise ValueError('tip_interval_m requires two distinct depths')
     nominal = nominal_values(case)
     for name, parameter in case['parameters'].items():
         if parameter['distribution'] != 'uniform':
@@ -68,8 +75,6 @@ def validate_case(case: dict) -> None:
         if name == 'top_thickness_m' and layers[0]['kind'] == 'sand':
             if high > case['input']['spudcan']['diameter_m']:
                 raise ValueError('sand thickness range exceeds the layered method bounds')
-    # The inherited API validates every fixed input and the nominal depth span.
-    _evaluate_input(_realize(case, nominal))
 
 
 def _realize(case: dict, values: dict[str, float]) -> dict:
@@ -147,6 +152,22 @@ def wilson_interval(successes: int, total: int) -> tuple[float, float]:
     return low, high
 
 
+@contextmanager
+def _sample_output(path: Path | None):
+    """Publish a complete CSV by renaming a closed file on the same filesystem."""
+    if path is None:
+        yield None
+        return
+    stream = NamedTemporaryFile('w', dir=path.parent, newline='', encoding='utf-8', delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            yield stream
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def monte_carlo(case: dict, *, n: int, seed: int, sample_path: Path | None = None) -> dict:
     """Sample independent uniforms in lexical input order with a local RNG.
 
@@ -161,8 +182,7 @@ def monte_carlo(case: dict, *, n: int, seed: int, sample_path: Path | None = Non
     rng = random.Random(seed)
     names = sorted(case['parameters'])
     count = unsupported = no_loss = 0
-    stream = sample_path.open('w', newline='', encoding='utf-8') if sample_path else nullcontext()
-    with stream as output:
+    with _sample_output(sample_path) as output:
         writer = csv.writer(output, lineterminator='\n') if output is not None else None
         if writer:
             writer.writerow(['sample', *names, 'punch_through', 'margin_kn', 'unsupported'])

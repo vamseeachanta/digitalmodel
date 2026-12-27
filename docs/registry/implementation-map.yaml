@@ -27453,12 +27453,12 @@ families:
     signals: []
   - path: src/digitalmodel/geotechnical/workflow.py
     symbol: GeotechnicalWorkflow.router
-    line: 53
+    line: 55
     kind: function
     what: Dispatches the general geotechnical configuration route.
     relation: delegate
     module: geotechnical/workflow.py
-    file_sha256: d5c8eb716ad54553cdf23d5a8bb4f2e261d4af7f82f38d58a76c6c860fdbaf21
+    file_sha256: f0f10621a48fa00c457fe1f3e331288e39492cbe866e0549fda69c1e2f2e0470
     body_sha256: 4fc2bf956b6dc6df23d612e6e14a16b634c82809356cf70ae4d4a5d15449b8dd
     signals: []
   - path: src/digitalmodel/geotechnical/slope_stability.py
@@ -37611,19 +37611,19 @@ rejected_candidates:
   reason: Input range check; no pile capacity is calculated.
 - path: src/digitalmodel/geotechnical/workflow.py
   symbol: GeotechnicalWorkflow._run_pile_axial_capacity
-  line: 64
+  line: 66
   families:
   - geotechnics
   reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
 - path: src/digitalmodel/geotechnical/workflow.py
   symbol: GeotechnicalWorkflow._run_drag_anchor
-  line: 121
+  line: 127
   families:
   - geotechnics
   reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
 - path: src/digitalmodel/geotechnical/workflow.py
   symbol: GeotechnicalWorkflow._run_suction_anchor
-  line: 159
+  line: 165
   families:
   - geotechnics
   reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
@@ -43945,28 +43945,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/slope_profile.py
   symbol: validate_profile
-  line: 152
+  line: 178
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/soil_sensitivity.py
   symbol: validate_case
-  line: 41
+  line: 42
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/spudcan.py
   symbol: SandOverClay.validate
-  line: 63
+  line: 67
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/spudcan.py
   symbol: _validate_layered
-  line: 417
+  line: 422
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -54508,14 +54508,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: _band_solve
-  line: 501
+  line: 508
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 530
+  line: 537
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -54536,7 +54536,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/workflow.py
   symbol: _resolve_dir
-  line: 32
+  line: 34
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -59184,42 +59184,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 530
+  line: 537
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/seabed_nonlinear_soil.py
   symbol: soil_extra_buoyancy_kn_per_m
-  line: 331
+  line: 336
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/slope_input_labels.py
   symbol: ReinforcementRule
-  line: 66
+  line: 74
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/slope_input_labels.py
   symbol: ReinforcementInput
-  line: 75
+  line: 83
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/slope_input_labels.py
   symbol: reinforcement_properties
-  line: 82
+  line: 90
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/spudcan_cases.py
   symbol: evaluate_case
-  line: 222
+  line: 313
   families:
   - *a07dc977c19
   disposition: needs_review
@@ -62243,7 +62243,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/soil_seabed_writer.py
   symbol: apply_seabed_to_spec
-  line: 209
+  line: 211
   families:
   - linear-wave-kinematics
   disposition: needs_review

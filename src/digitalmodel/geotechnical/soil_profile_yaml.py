@@ -11,6 +11,14 @@ class _UniqueLoader(yaml.SafeLoader):
     """Keep duplicate fields from silently replacing supplied measurements."""
 
 
+def _integer(loader, node):
+    # PyYAML uses YAML 1.1 octal resolution even with a YAML 1.2 directive.
+    literal = node.value.lstrip("+-").replace("_", "")
+    if literal.startswith("0") and len(literal) > 1 and literal.isdecimal():
+        raise ValueError("ambiguous integer with leading zero")
+    return loader.construct_yaml_int(node)
+
+
 def _mapping(loader, node):
     result = {}
     for key_node, value_node in node.value:
@@ -21,6 +29,7 @@ def _mapping(loader, node):
     return result
 
 
+_UniqueLoader.add_constructor("tag:yaml.org,2002:int", _integer)
 _UniqueLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping)
 
 

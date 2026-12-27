@@ -92,6 +92,8 @@ def reese_1975_stiff_clay_static_py(
     gamma = _number(soil.effective_unit_weight_kn_m3, "effective_unit_weight_kn_m3")
     eps50 = _number(soil.eps50, "eps50", positive=True)
     a_s = _number(soil.a_s, "a_s", positive=True)
+    if a_s > 1.0:
+        raise ValueError("a_s must not exceed 1 (FHWA-SA-91-048, Fig. 3.7)")
     k = _number(soil.k_kn_m3, "k_kn_m3", positive=True)
     ca = _number(su if average_su_kpa is None else average_su_kpa, "average_su_kpa",
                  positive=True)

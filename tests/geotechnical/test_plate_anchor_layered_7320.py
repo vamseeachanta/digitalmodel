@@ -108,3 +108,19 @@ def test_invalid_inputs_are_refused(bad):
     kwargs.update(bad)
     with pytest.raises((ValueError, TypeError)):
         layered_su_mean(**kwargs)
+
+
+@pytest.mark.parametrize("layered", [False, True])
+def test_plate_area_cannot_exceed_rectangle(layered):
+    geometry = dict(plate_width_m=2, plate_length_m=3, plate_depth_m=10, su_seabed_kpa=20)
+    if layered:
+        resistance = plate_anchor_static_resistance_layered
+        geometry.update(su_gradient_upper_kpa_per_m=0, su_gradient_lower_kpa_per_m=0,
+                        layer_boundary_depth_m=5, su_step_kpa=0)
+    else:
+        resistance = plate_anchor_static_resistance
+        geometry.update(su_gradient_kpa_per_m=0)
+    # Eq. (3.2), full area, Nc = 12 and sc = 1 + 0.2 * 2/3.
+    assert resistance(**geometry, plate_area_m2=6).static_resistance_kn == pytest.approx(1224)
+    with pytest.raises(ValueError, match="plate_area_m2"):
+        resistance(**geometry, plate_area_m2=12)

@@ -283,3 +283,20 @@ def test_pisa_spring_interpolation_is_odd_with_a_constant_tail():
     assert spring.resistance_at(0.5) == 5.0
     assert spring.resistance_at(-1.5) == -12.5
     assert spring.resistance_at(9.0) == 15.0
+
+
+def test_solver_checks_component_and_units_at_each_spring_position():
+    args = dict(depths_m=range(5), ei_kn_m2=100000, head_shear_kn=100,
+                curves=[Curve((0, 0.1), (0, 1000), "kN/m", True)] * 5,
+                displacement_tolerance_m=1e-10, force_tolerance_kn=1e-6,
+                max_iterations=200, relaxation=1.0)
+    moment = PisaSpring("base_moment", (0, 0.01), (0, 1000), "rad", "kN*m")
+    result = solve_lateral_pile(**args, base_moment_spring=moment)
+    assert result.base_shear_kn == 0
+    # Toe rotational spring, stiffness 100000 kN m/rad, last element 1 m.
+    assert result.base_moment_kn_m == pytest.approx(-79.888, abs=0.001)
+    wrong_unit = PisaSpring("base_moment", (0, 0.01), (0, 1000), "m", "kN*m")
+    for change in (dict(base_shear_spring=moment), dict(base_moment_spring=wrong_unit),
+                   dict(moment_springs=[moment] * 4)):
+        with pytest.raises(ValueError, match="spring"):
+            solve_lateral_pile(**args, **change)

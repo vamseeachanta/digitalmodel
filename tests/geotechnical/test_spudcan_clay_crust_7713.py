@@ -108,3 +108,22 @@ def test_inherited_factor_matches_layered_envelope():
             assert ours[point.depth_m] == pytest.approx(point.load_kn, rel=1e-9)
     assert curve.peak.load_kn == pytest.approx(
         screen["methods"]["punching_6.34"]["peak_load_kn"], rel=1e-9)
+
+
+@pytest.mark.parametrize("diameter,depth,factor", [
+    (10, math.nan, 6.34), (10, -1, 6.34), (10, 25, 6.34),
+    (0, 1, 6.34), (10, 1, 0), (10, 1, math.nan),
+])
+def test_direct_net_pressure_inputs(diameter, depth, factor):
+    from digitalmodel.geotechnical.spudcan_clay_crust import net_pressure_kpa
+
+    with pytest.raises(ValueError):
+        net_pressure_kpa(StiffOverSoftClay(2, 60, 10, 20, 8, 6), diameter, depth, factor)
+
+
+@pytest.mark.parametrize("depth", [-1, True, 25, math.nan])
+def test_overburden_stays_inside_profile(depth):
+    soil = StiffOverSoftClay(2, 60, 10, 20, 8, 6)
+    assert soil.overburden_kpa(20) == 124
+    with pytest.raises(ValueError):
+        soil.overburden_kpa(depth)

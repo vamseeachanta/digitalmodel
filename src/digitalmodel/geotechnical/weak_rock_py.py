@@ -15,7 +15,7 @@ run; its equation numbers are not established.
 - y_rm = k_rm b
 - y_A = (p_ur / (2 y_rm**0.25 E_py,i))**(4/3)
 - p = E_py,i y for y <= y_A; p = (p_ur / 2) (y / y_rm)**0.25 up to p_ur,
-  reached at y = 16 y_rm
+  reached at y = max(16 y_rm, p_ur / E_py,i)
 
 OpenPile 1.0.3 writes the y_A exponent as 1.333; 4/3 is used here, so the
 two branches meet at y_A. OpenPile clamps RQD into 0-100; here RQD outside
@@ -36,6 +36,8 @@ DEFAULT_POINTS = 40
 
 
 def _finite(value: float, name: str, *, positive: bool = False) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite number")
     number = float(value)
     if not math.isfinite(number):
         raise ValueError(f"{name} must be finite")
@@ -68,7 +70,7 @@ def reese_1997_weak_rock_parameters(*, depth_below_rock_m: float, initial_modulu
     y_a = (p_ur / (2.0 * y_rm**0.25 * e_py)) ** (4.0 / 3.0)
     return {"alpha_r": alpha_r, "ultimate_resistance_kn_m": p_ur,
             "initial_slope_kn_m2": e_py, "y_rm_m": y_rm, "y_a_m": y_a,
-            "y_ultimate_m": 16.0 * y_rm}
+            "y_ultimate_m": max(16.0 * y_rm, p_ur / e_py)}
 
 
 def reese_1997_weak_rock_py(*, depth_below_rock_m: float, initial_modulus_kpa: float,
@@ -88,7 +90,7 @@ def reese_1997_weak_rock_py(*, depth_below_rock_m: float, initial_modulus_kpa: f
     y_a, y_u, y_rm = par["y_a_m"], par["y_ultimate_m"], par["y_rm_m"]
     if y_a >= y_u:
         # The linear branch reaches p_ur first; the power branch is not used.
-        return Curve((0.0, p_ur / e_py), (0.0, p_ur), "kN/m", True)
+        return Curve((0.0, y_u), (0.0, p_ur), "kN/m", True)
     n = int(points)
     ys = [y_a * (y_u / y_a) ** (i / (n - 1)) for i in range(n)]
     ps = [p_ur / 2.0 * (y / y_rm) ** 0.25 for y in ys]

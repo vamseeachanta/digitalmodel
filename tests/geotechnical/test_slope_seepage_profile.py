@@ -100,3 +100,17 @@ def test_confined_discharge_matches_independent_hand_calculation(tmp_path):
     assert result.discharge_per_width == pytest.approx(0.00001, rel=0.01)
     assert (result.length_unit, result.time_unit) == ("m", "sec")
     assert result.converged
+
+
+@pytest.mark.parametrize("boundary", [[[0, 0], [0, 10]], [[0, 10], [0, 4], [0, 0]]])
+def test_conflicting_heads_on_shared_segment(boundary):
+    data = confined_profile()
+    data["seepage"]["heads_m"][1]["boundary_m"] = boundary
+    with pytest.raises(ValueError, match="head"):
+        validate_profile(data)
+
+
+@pytest.mark.parametrize("profile", [[], None])
+def test_invalid_profile_container(profile):
+    with pytest.raises(ValueError, match="profile"):
+        validate_profile(profile)

@@ -47,7 +47,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
-from digitalmodel.common.validate import non_negative_values, positive
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 from digitalmodel.geotechnical.spudcan import SandOverClay, punch_through_screen
 
 DATABASE = "spudcan_penetration"
@@ -290,6 +290,13 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
 
 def _profile_from_spec(spec: dict[str, Any]) -> SandOverClay:
     sand, clay = spec["soil"]["layers"]
+    if sand.get("type") != "sand" or clay.get("type") != "clay":
+        raise ValueError("expected sand over clay")
+    if (non_negative("sand top_m", sand.get("top_m")) != 0
+            or positive("clay top_m", clay.get("top_m")) != sand["bottom_m"]):
+        raise ValueError("sand and clay must be contiguous from the mudline")
+    if clay.get("bottom_m") is not None:
+        raise ValueError("two-layer screen requires a clay half-space (bottom_m=None)")
     return SandOverClay(
         diameter_m=spec["geometry"]["diameter_m"], area_m2=spec["geometry"]["area_m2"],
         sand_thickness_m=sand["bottom_m"], interface_su_kpa=clay["su_top_kpa"],

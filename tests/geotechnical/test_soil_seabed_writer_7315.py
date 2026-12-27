@@ -192,3 +192,25 @@ def test_worked_campaign_matrix_over_regional_soil_cases():
     assert onsoy_upper.environment.seabed.stiffness.normal == 130.0
     assert onsoy_upper.environment.seabed.friction_coefficient == 0.3
     assert onsoy_upper.environment.water.depth == 20.0
+
+
+@pytest.mark.parametrize("depth", [None, True, "500", float("nan"), float("inf"), 0, -1])
+def test_regional_depth_cannot_fall_back_to_base(depth):
+    case = regional()[0]
+    case["environment"]["water_depth_m"] = depth
+    with pytest.raises(SoilWriterError, match="water_depth_m"):
+        seabed_from_soil_case(case, **STIFF)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("normal", None), ("normal", 0), ("shear", False),
+    ("friction_coefficient", True), ("slope", False),
+])
+def test_campaign_refuses_invalid_record_properties(field, value):
+    record = seabed_from_soil_case(regional()[0], **STIFF, friction_coefficient=0.3,
+                                   friction_source=SOURCE)
+    seabed = record["seabed"]
+    target = seabed["stiffness"] if field in ("normal", "shear") else seabed
+    target[field] = value
+    with pytest.raises(SoilWriterError, match=field):
+        soil_variation_from_record(record)

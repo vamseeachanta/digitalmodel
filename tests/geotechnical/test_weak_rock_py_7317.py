@@ -130,3 +130,16 @@ def test_weak_rock_case_solves_with_equilibrium():
     assert result["head_displacement_m"] > 0
     assert abs(result["force_balance_kn"]) < 1e-3
     assert abs(result["residual_kn"]) < 1e-3
+
+
+def test_ultimate_displacement_on_linear_branch():
+    args = dict(depth_below_rock_m=0, initial_modulus_kpa=50000, ucs_kpa=8000,
+                rqd_percent=0, diameter_m=1, k_rm=0.00005)
+    y = reese_1997_weak_rock_parameters(**args)["y_ultimate_m"]
+    assert y == pytest.approx(8000 / (100 * 50000))
+    assert reese_1997_weak_rock_py(**args).resistance_at(y) == pytest.approx(8000)
+
+
+def test_boolean_is_not_a_rock_quality_measurement():
+    with pytest.raises(ValueError, match="rqd_percent"):
+        reese_1997_weak_rock_parameters(depth_below_rock_m=0, **{**ROCK, "rqd_percent": True})

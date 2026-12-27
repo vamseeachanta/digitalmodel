@@ -307,3 +307,27 @@ def test_tip_must_remain_inside_investigated_soil_even_with_bearing_offset():
     # its bearing plane at 19.5 m, but the tip is outside the known profile.
     with pytest.raises(ValueError, match='profile'):
         penetration_curve(LayeredProfile((clay(0, 20, 20),)), Spudcan(10, 1), [20.5])
+
+
+def test_identical_clay_split_preserves_weak_layer_squeezing():
+    sand = SoilLayer("sand", 0, 4, 10, friction_deg=35)
+    profile = LayeredProfile((sand, clay(4, 5.5, 10), clay(5.5, 6.5, 10), clay(6.5, 20, 40)))
+    curve = penetration_curve(profile, Spudcan(10), [0, 15], preload_kn=9200)
+    # Weak-layer paper Eq. 2, T = 2.5 m gives 68 kPa net at the interface.
+    assert curve.peak.load_kn == pytest.approx(25 * math.pi * (1 + 2.2 / 15)**2 * 86)
+    assert curve.punch_through_flag
+    assert curve.preload_support_depth_m == pytest.approx(4.603, abs=0.001)
+
+
+@pytest.mark.parametrize("depths", [[1.2, 12], [1.2, 2.3]])
+def test_tip_offset_across_upward_interface_jump(depths):
+    profile = LayeredProfile((SoilLayer("sand", 0, 1.1, 10, friction_deg=25), clay(1.1, 20, 60)))
+    curve = penetration_curve(profile, Spudcan(10, 1.2), depths, preload_kn=29000)
+    # 27099 kN above, (6.34*60 + 11)*25*pi = 30740 kN below.
+    assert curve.preload_support_depth_m == pytest.approx(2.3)
+
+
+@pytest.mark.parametrize("diameter", [-10, True])
+def test_area_requires_valid_diameter(diameter):
+    with pytest.raises(ValueError, match="diameter"):
+        _ = Spudcan(diameter).area_m2

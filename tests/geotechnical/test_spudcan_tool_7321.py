@@ -132,3 +132,17 @@ def test_unknown_and_positional_arguments_are_rejected():
 def test_value_errors_name_the_input(name):
     with pytest.raises(ValueError, match=name):
         spudcan_punch_through(**{**SITE3, name: math.inf})
+
+
+@pytest.mark.parametrize("limit", [5, 8])
+def test_depths_limited_to_investigation(limit):
+    result = spudcan_punch_through(**{**SITE3, "preload_kn": 50000},
+                                    depths_m=[0, limit], investigated_depth_m=limit)
+    assert result["preload_equilibrium_depth_m"] is None
+    if limit == 5:
+        assert result["peak_recovery_depth_m"] is None
+    else:
+        assert result["peak_recovery_depth_m"] == pytest.approx(7.91444)
+    warnings = " ".join(result["limits"])
+    assert "investigated_depth_m" in warnings and "preload_equilibrium_depth_m" in warnings
+    assert ("peak_recovery_depth_m" in warnings) == (limit == 5)

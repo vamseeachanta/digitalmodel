@@ -169,3 +169,11 @@ def test_p05_locator_names_the_sections_that_print_the_value(catalogue):
     value = catalogue.profiles["ngts_onsoy_soft_clay_unit_ii"].values["plasticity_index_percent"]
     assert value.locator == "Sec 2.4 (stratigraphy text, Fig. 8) and Sec 4.4"
     assert value.as_dict()["value"] == NOT_ESTABLISHED
+
+
+def test_case_ids_preserve_distinct_water_depths():
+    depths = [1500.296, 1500.304]
+    cases = expand_soil_cases(["gom_generic_nc_clay"], water_depths_m=depths, estimates=["lower"])
+    assert [float(c["case_id"].split("-wd")[-1]) for c in cases] == depths
+    with pytest.raises(RegionalSoilError, match="case_id"):
+        expand_soil_cases(["gom_generic_nc_clay"] * 2, water_depths_m=depths)

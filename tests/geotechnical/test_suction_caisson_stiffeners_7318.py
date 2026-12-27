@@ -134,3 +134,9 @@ def test_three_stiffeners_all_water_trapped_all_bear():
     # su_av at depths 9, 8 and 7 m: 23, 21 and 19 kPa.
     assert r.stiffener_bearing_kn == pytest.approx(7.5 * (23.0 + 21.0 + 19.0) * A_RING, rel=1e-12)
     assert r.inside_wall_condition == "water trapped between stiffeners"
+
+
+def test_stiffener_axial_extents_cannot_overlap():
+    with pytest.raises(ValueError, match="overlap"):
+        run(stiffener_heights_m=[1.1, 1.11], stiffener_height_m=0.05)
+    run(stiffener_heights_m=[1.1, 1.15], stiffener_height_m=0.05, su_remoulded_upper_kpa=5)

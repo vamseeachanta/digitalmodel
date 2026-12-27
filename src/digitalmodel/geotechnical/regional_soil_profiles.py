@@ -275,7 +275,7 @@ def expand_soil_cases(
     for pid, estimate, depth in itertools.product(ids, chosen, depths):
         profile = catalogue.profiles[pid]
         cases.append({
-            "case_id": f"{pid}-{estimate}-wd{depth:g}",
+            "case_id": f"{pid}-{estimate}-wd{repr(depth).removesuffix('.0')}",
             "environment": {"water_depth_m": depth,
                             "water_depth_source": "caller input; the database rows state no water depth"},
             "soil": {
@@ -288,4 +288,6 @@ def expand_soil_cases(
             "method": METHOD,
             "not_covered": "geometry, materials and load case: added by the foundation case generator",
         })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise RegionalSoilError("two soil cases share a case_id")
     return cases

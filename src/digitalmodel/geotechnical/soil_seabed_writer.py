@@ -151,12 +151,12 @@ def seabed_from_soil_case(
     else:
         friction = {"value": mu, "source": friction_from}
     environment = case.get("environment") if isinstance(case.get("environment"), Mapping) else {}
-    depth = environment.get("water_depth_m")
+    depth = _number("water_depth_m", environment.get("water_depth_m"), 0, math.inf, open_low=True)
     return {
         "case_id": case.get("case_id"),
         "case_kind": REGIONAL,
         "seabed": seabed.model_dump(),
-        "water_depth_m": float(depth) if isinstance(depth, (int, float)) else None,
+        "water_depth_m": depth,
         "provenance": {
             "soil": copy.deepcopy(dict(soil)),
             "water_depth_source": environment.get("water_depth_source"),
@@ -193,16 +193,18 @@ def soil_variation_from_record(record: Mapping[str, Any], *, name: str | None = 
         raise SoilWriterError(
             "a campaign soil variation needs friction_coefficient: give it with its source "
             "to seabed_from_soil_case")
-    if abs(seabed["slope"]) > CAMPAIGN_SLOPE_LIMIT_DEG:
-        raise SoilWriterError(
-            f"slope {seabed['slope']:g} deg is outside the campaign soil limit "
-            f"of +/-{CAMPAIGN_SLOPE_LIMIT_DEG:g} deg")
+    slope = _number("slope", seabed.get("slope"), -CAMPAIGN_SLOPE_LIMIT_DEG, CAMPAIGN_SLOPE_LIMIT_DEG)
+    friction = _number("friction_coefficient", seabed["friction_coefficient"], 0, 1.5)
+    stiffness = seabed.get("stiffness")
+    if not isinstance(stiffness, Mapping):
+        raise SoilWriterError("stiffness must supply normal and shear values")
+    normal = _number("normal", stiffness.get("normal"), 0, math.inf, open_low=True)
+    shear = _number("shear", stiffness.get("shear"), 0, math.inf)
     label = name if name is not None else rec.get("case_id")
     if not isinstance(label, str) or not label.strip():
         raise SoilWriterError("a campaign soil variation needs a name")
-    variation = SoilVariation(name=label.strip(), stiffness=dict(seabed["stiffness"]),
-                              friction_coefficient=seabed["friction_coefficient"],
-                              slope=seabed["slope"])
+    variation = SoilVariation(name=label.strip(), stiffness={"normal": normal, "shear": shear},
+                              friction_coefficient=friction, slope=slope)
     return variation.model_dump()
 
 

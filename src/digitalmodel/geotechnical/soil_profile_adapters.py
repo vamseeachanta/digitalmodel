@@ -75,6 +75,9 @@ def to_slope_profile(profile: SoilProfile, *, x_extent_m, mudline_elevation_m,
         if index:
             item["top_boundary_m"] = [[x, datum - layer.top_m] for x in xs]
         layers.append(item)
-    return validate_profile(dict(units="SI", ground_surface_m=[[x, datum] for x in xs],
+    checked = validate_profile(dict(units="SI", ground_surface_m=[[x, datum] for x in xs],
         bottom_elevation_m=datum - profile.layers[-1].bottom_m, layers=layers,
         water_unit_weight_kn_m3=water, circles=circles))
+    # The solver validates again and infers the first boundary from the ground.
+    del checked["layers"][0]["top_boundary_m"]
+    return checked

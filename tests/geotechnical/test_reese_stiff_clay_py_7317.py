@@ -163,3 +163,11 @@ def test_solved_case_is_in_equilibrium():
     assert abs(out["force_balance_kn"]) < 1e-3
     assert abs(out["moment_balance_kn_m"]) < 1e-2
     assert out["head_displacement_m"] > 0
+
+
+def test_static_factor_outside_figure_3_7():
+    # FHWA-SA-91-048, Fig. 3.7. At 5 m, pc = min(1655, 1100) kN/m.
+    with pytest.raises(ValueError, match="a_s"):
+        reese_1975_stiff_clay_static_py(
+            ReeseStiffClay(100, 8, 0.005, 3, 271447),
+            depth_m=5, diameter_m=1, displacements_m=[0, 0.03])

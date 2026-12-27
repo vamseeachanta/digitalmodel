@@ -194,3 +194,18 @@ def test_bad_buoyancy_inputs_refused(bad):
     kw.update(bad)
     with pytest.raises(SeabedSoilModelError):
         soil_extra_buoyancy_kn_per_m(penetration_m=0.1, **kw)
+
+
+def test_uplift_start_cannot_exceed_ultimate():
+    assert _uplift(0.35, start_resistance_kn_per_m=11.6025)["resistance_kn_per_m"] == 11.6025
+    with pytest.raises(SeabedSoilModelError, match="start_resistance"):
+        _uplift(0.35, start_resistance_kn_per_m=20)
+
+
+@pytest.mark.parametrize("start", [0.29, 1.5])
+def test_positive_repenetration_requires_possible_uplift_history(start):
+    args = dict(start_resistance_kn_per_m=3, suction_start_penetration_m=0.28)
+    # Eqs. 10-12 with Pu* = 11.6025 kN/m, delta zeta = 0.0005 * 200 / 0.35.
+    assert _repen(0.3005, **args)["resistance_kn_per_m"] == pytest.approx(5.345371)
+    with pytest.raises(SeabedSoilModelError, match="uplift_start"):
+        _repen(0.3005, uplift_start_penetration_m=start, **args)

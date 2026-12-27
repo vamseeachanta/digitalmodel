@@ -184,3 +184,23 @@ def test_missing_or_wrong_cpt_is_not_inferred(profile, data):
         to_cpt(profile)
     with pytest.raises(ValueError, match="CPTData"):
         from_cpt(data, profile.layers)
+
+
+def test_slope_adapter_result_passes_solver_preflight():
+    from digitalmodel.geotechnical.slope_profile import validate_profile
+
+    data = slope(SoilProfile([SoilLayer("clay", 0, 10, su_pa=12000, bulk_weight_n_m3=18000)]))
+    checked = validate_profile(data)
+    assert checked["ground_surface_m"] == [[-10, 100], [30, 100]]
+    assert checked["bottom_elevation_m"] == 90
+
+
+def test_yaml_12_never_treats_decimal_measurements_as_octal():
+    with pytest.raises(ValueError, match="leading zero"):
+        load_soil_profile("""%YAML 1.2
+---
+schema_version: 1
+units: SI
+layers:
+- {kind: clay, top_m: 0, bottom_m: 010, su_pa: 012000, submerged_weight_n_m3: 7000}
+""")
