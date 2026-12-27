@@ -1591,6 +1591,8 @@ tests = [
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
   "tests/geotechnical/test_geotech_database.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_geotechnical.py",
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
@@ -4118,6 +4120,8 @@ tests = [
   "tests/field_development/test_visualization.py",
   "tests/field_development/test_workflow.py",
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
@@ -4728,6 +4732,8 @@ tests = [
   "tests/geotechnical/test_axial_curves.py",
   "tests/geotechnical/test_cpt.py",
   "tests/geotechnical/test_geotech_database.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_geotechnical.py",
   "tests/geotechnical/test_lateral_soil_response.py",
   "tests/geotechnical/test_lateral_soil_springs.py",
@@ -9358,6 +9364,8 @@ tests = [
   "tests/drilling_riser/test_tsj_workflow.py",
   "tests/fatigue/",
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_liquefaction_hand_values.py",
   "tests/geotechnical/test_slope_stability.py",
   "tests/geotechnical/test_slope_workflow.py",
@@ -9720,6 +9728,8 @@ tests = [
 [sources."src/digitalmodel/structural/stress/"]
 tests = [
   "tests/geotechnical/test_2geo_edition_label_6183.py",
+  "tests/geotechnical/test_geotechbench_followup_6547.py",
+  "tests/geotechnical/test_geotechbench_grading_5911.py",
   "tests/geotechnical/test_liquefaction_hand_values.py",
 ]
 
