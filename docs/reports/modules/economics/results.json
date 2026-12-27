@@ -446,6 +446,119 @@
       "s10"
     ]
   },
+  "lng_interval": {
+    "confidence": 0.8,
+    "high_usd_per_tpa": 1347.353633335,
+    "low_usd_per_tpa": 742.1956457893,
+    "n": 10,
+    "p": 8,
+    "residual_variance": 0.02,
+    "residuals": {
+      "b1": 0.1,
+      "b2": -0.1,
+      "b3": 0.1,
+      "b4": -0.1,
+      "f_australia": -8.881784197001e-16,
+      "f_brownfield": 2.6645352591e-15,
+      "f_floating": 6.217248937901e-15,
+      "f_integrated": -8.881784197001e-16,
+      "f_other": 0.0,
+      "f_unknown": 8.881784197001e-16
+    },
+    "rows": [
+      [
+        "f_brownfield",
+        "north_america",
+        "brownfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_floating",
+        "north_america",
+        "greenfield",
+        "floating",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_integrated",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "integrated_upstream",
+        0.0,
+        null
+      ],
+      [
+        "f_unknown",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "unknown",
+        0.0,
+        null
+      ],
+      [
+        "f_australia",
+        "australia",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "f_other",
+        "other",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        0.0,
+        null
+      ],
+      [
+        "b1",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        -1.0,
+        0.1
+      ],
+      [
+        "b2",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        -1.0,
+        -0.1
+      ],
+      [
+        "b3",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        1.0,
+        0.1
+      ],
+      [
+        "b4",
+        "north_america",
+        "greenfield",
+        "onshore",
+        "liquefaction_plant",
+        1.0,
+        -0.1
+      ]
+    ],
+    "usd_per_tpa": 1000.0
+  },
   "sweep": [
     {
       "steel_mass_kg": 1837.83170235,
