@@ -79,6 +79,9 @@ def load_cylinder_reference(path: Path, source: str = REFERENCE_SOURCE) -> dict[
 
 def _check_arrays(data: dict[str, Any]) -> None:
     """Require a rising positive frequency grid and finite matrices that match it."""
+    for name in ("omegas", "added_mass", "damping"):
+        if np.ma.is_masked(data[name]):
+            raise NotEvaluated(f"{name} contains masked measurements")
     omegas = np.asarray(data["omegas"], dtype=float)
     if (omegas.ndim != 1 or not omegas.size or not np.all(np.isfinite(omegas))
             or omegas[0] <= 0 or np.any(np.diff(omegas) <= 0)):
@@ -102,6 +105,7 @@ def _check_inputs(computed: dict[str, Any], reference: dict[str, Any]) -> None:
         if not same:
             raise NotEvaluated(f"{name} of the computed data differs from the reference")
     _check_arrays(computed)
+    _check_arrays(reference)
     grid, held = np.asarray(computed["omegas"], dtype=float), reference["omegas"]
     if grid[0] < held[0] or grid[-1] > held[-1]:
         raise NotEvaluated("a computed frequency lies outside the reference range")

@@ -109,7 +109,12 @@ class WaveConditions:
             raise ValueError("Specify either periods or omegas, not both")
         if self.periods is None and self.omegas is None:
             raise ValueError("Must specify either periods or omegas")
-        self.headings = np.atleast_1d(np.asarray(self.headings, dtype=float))
+        # Preserve invalid scalar types for validate_inputs before conversion.
+        headings = np.atleast_1d(np.asarray(self.headings, dtype=object))
+        if any(isinstance(x, (bool, np.bool_, str, bytes)) for x in headings.flat):
+            self.headings = headings
+        else:
+            self.headings = headings.astype(float)
 
     @property
     def omega_array(self) -> np.ndarray:

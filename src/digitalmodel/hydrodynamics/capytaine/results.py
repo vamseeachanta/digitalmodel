@@ -49,6 +49,12 @@ def export_netcdf(bem_result: BEMResult, path: Union[str, Path]) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def _mass_label(radiating, influenced):
+    rotations = sum(dof in DOF.rotational() for dof in (radiating, influenced))
+    unit = ("kg", "kg·m", "kg·m²")[rotations]
+    return f"Added Mass ({unit})"
+
+
 def added_mass_table(bem_result: BEMResult, dof_pair: Optional[tuple] = None) -> str:
     """Format added mass coefficients as a readable table.
 
@@ -70,7 +76,7 @@ def added_mass_table(bem_result: BEMResult, dof_pair: Optional[tuple] = None) ->
         rdof, idof = dof_pair
         values = ds["added_mass"].sel(radiating_dof=rdof, influenced_dof=idof).values
         lines.append(f"  {rdof} → {idof}")
-        lines.append(f"  {'Period (s)':>12s}  {'Added Mass (kg)':>18s}")
+        lines.append(f"  {'Period (s)':>12s}  {_mass_label(rdof, idof):>18s}")
         lines.append(f"  {'-'*12}  {'-'*18}")
         for t, v in zip(periods, values):
             lines.append(f"  {t:12.3f}  {v:18.3f}")
@@ -78,7 +84,7 @@ def added_mass_table(bem_result: BEMResult, dof_pair: Optional[tuple] = None) ->
         for dof in dofs:
             values = ds["added_mass"].sel(radiating_dof=dof, influenced_dof=dof).values
             lines.append(f"\n  {dof} (diagonal)")
-            lines.append(f"  {'Period (s)':>12s}  {'Added Mass':>18s}")
+            lines.append(f"  {'Period (s)':>12s}  {_mass_label(dof, dof):>18s}")
             lines.append(f"  {'-'*12}  {'-'*18}")
             for t, v in zip(periods, values):
                 lines.append(f"  {t:12.3f}  {v:18.3f}")
@@ -165,13 +171,14 @@ def plot_added_mass_damping(
         axes[0, j].plot(periods, am, "b-o", markersize=3)
         axes[0, j].set_title(f"Added Mass — {dof}")
         axes[0, j].set_xlabel("Period (s)")
-        axes[0, j].set_ylabel("Added Mass (kg)")
+        axes[0, j].set_ylabel(_mass_label(dof, dof))
         axes[0, j].grid(True, alpha=0.3)
 
         axes[1, j].plot(periods, rd, "r-o", markersize=3)
         axes[1, j].set_title(f"Damping — {dof}")
         axes[1, j].set_xlabel("Period (s)")
-        axes[1, j].set_ylabel("Radiation Damping (N·s/m)")
+        unit = "N·m·s/rad" if dof in DOF.rotational() else "N·s/m"
+        axes[1, j].set_ylabel(f"Radiation Damping ({unit})")
         axes[1, j].grid(True, alpha=0.3)
 
     fig.tight_layout()
@@ -224,7 +231,10 @@ def plot_rao(
         amp = rao_result.rao_amplitude[:, heading_idx, dof_idx]
         phase = rao_result.rao_phase[:, heading_idx, dof_idx]
 
-        unit = "m/m" if dof in ("Surge", "Sway", "Heave") else "deg/m"
+        unit = "m/m"
+        if dof in DOF.rotational():
+            amp = np.rad2deg(amp)
+            unit = "deg/m"
 
         axes[0, j].plot(periods, amp, "b-o", markersize=3)
         axes[0, j].set_title(f"|RAO| — {dof}")

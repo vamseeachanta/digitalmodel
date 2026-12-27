@@ -203,3 +203,11 @@ def test_no_solver_package_is_imported():
             "import digitalmodel.hydrodynamics.capytaine.cylinder_benchmark\n")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_masked_heave():
+    computed = example()
+    added = np.ma.array(computed["added_mass"])
+    added[0, 2, 2] = np.ma.masked
+    computed["added_mass"] = added
+    assert compare_cylinder_coefficients(computed, example())["status"] == "NOT_EVALUATED"

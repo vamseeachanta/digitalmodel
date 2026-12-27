@@ -82,6 +82,8 @@ class QTFComponent:
 
         # AQ-08: the mean drift is the signed real part of the diagonal; the
         # amplitude discards the sign (phase pi) and hence the drift direction.
+        if not np.array_equal(self.frequencies_1, self.frequencies_2):
+            raise ValueError("Mean drift requires matching frequency axes")
         diag = np.diag(self.complex_qtf)
         scale = float(np.max(np.abs(diag))) if diag.size else 0.0
         if diag.size and np.max(np.abs(diag.imag)) > 1e-3 * scale:
@@ -147,7 +149,7 @@ class QTFData:
             QTFComponent if found, None otherwise.
         """
         for comp in self.components:
-            if comp.dof == dof and np.isclose(comp.heading, heading, atol=0.1):
+            if comp.dof == dof and comp.heading == heading:
                 return comp
         return None
 

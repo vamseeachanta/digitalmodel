@@ -1,8 +1,8 @@
 """AQWA/NEMOH DAT mesh format handler.
 
-Supports two DAT sub-formats:
+Reads the following DAT layouts and writes the Nemoh solver layout:
 
-1. **NEMOH format** (simple mesh-only file):
+1. **Legacy count format** (simple mesh-only file):
    - Line 1: NVERT NPAN (number of vertices and panels)
    - Lines 2 to NVERT+1: X Y Z (vertex coordinates)
    - Lines NVERT+2 to end: V1 V2 V3 V4 (panel vertex indices, 1-based)
@@ -14,8 +14,8 @@ Supports two DAT sub-formats:
    - Vertex format: ``STRC_ID SEQ_NUM X Y Z``
    - Element format: ``STRC_ID QPPL PROP(BODY)(N1)(N2)(N3)(N4) ...``
 
-Auto-detection: if the first non-blank line starts with ``*``, AQWA deck
-format is used; otherwise NEMOH format is assumed.
+3. **Nemoh** solver (numbered nodes) and coarse geometry (two count
+   lines), per the Nemoh input-output documentation, Tables 4 and 6.
 """
 
 from pathlib import Path
@@ -107,7 +107,17 @@ class DATHandler(BaseMeshHandler):
                 mesh_file=str(file_path)
             )
 
-        # Read header: NVERT NPAN
+        header = lines[line_idx].split()
+        if header in (["2", "0"], ["2", "1"]):
+            return self._parse_nemoh(lines[line_idx + 1:], file_path, header[1] == "1")
+
+        # Coarse geometry puts the two counts on successive lines.
+        if (len(header) == 1 and line_idx + 1 < len(lines)
+                and len(lines[line_idx + 1].split()) == 1):
+            lines[line_idx + 1] = header[0] + " " + lines[line_idx + 1]
+            line_idx += 1
+
+        # Legacy header: NVERT NPAN
         try:
             parts = lines[line_idx].split()
             nvert = int(parts[0])
@@ -176,6 +186,8 @@ class DATHandler(BaseMeshHandler):
                 while len(panel_indices) < 4:
                     panel_indices.append(-1)
 
+                if panel_indices[3] == panel_indices[2]:
+                    panel_indices[3] = -1
                 panels.append(panel_indices)
             except ValueError as e:
                 raise MeshError(
@@ -211,11 +223,36 @@ class DATHandler(BaseMeshHandler):
             name=file_path.stem,
         )
 
+    def _parse_nemoh(self, lines, file_path, symmetric):
+        """Read numbered solver nodes and reuse the legacy connectivity checks."""
+        vertices = []
+        for i, line in enumerate(lines):
+            fields = line.split()
+            if not fields:
+                continue
+            if len(fields) != 4:
+                raise MeshError("Expected a numbered Nemoh vertex")
+            if fields[0] == "0":
+                break
+            if fields[0] != str(len(vertices) + 1):
+                raise MeshError("Expected consecutive Nemoh node numbers")
+            vertices.append(" ".join(fields[1:]))
+        else:
+            raise MeshError("Missing Nemoh node terminator")
+        if len(vertices) < 3:
+            raise MeshError("Expected at least three Nemoh nodes")
+        faces = [line for line in lines[i + 1:] if line.strip()]
+        if not faces or faces[-1].split() != ["0"] * 4:
+            raise MeshError("Missing Nemoh panel terminator")
+        mesh = self._parse_dat([f"{len(vertices)} {len(faces)-1}", *vertices, *faces], file_path)
+        mesh.symmetry_plane = "y" if symmetric else None
+        return mesh
+
     # Regex for floating-point numbers, including scientific notation.
     # Handles FORTRAN fixed-format where numbers touch: 149.10987-18.016252
     _FLOAT_RE = re.compile(
         r"[+-]?"
-        r"(?:\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)"
+        r"(?:\d+\.?\d*(?:[eEdD][+-]?\d+)?|\.\d+(?:[eEdD][+-]?\d+)?)"
     )
 
     # Regex for QPPL/TPPL element lines (with optional DIFF/NOND modifier).
@@ -366,13 +403,13 @@ class DATHandler(BaseMeshHandler):
             coord_str = coord_str[idx:]
 
         nums = self._FLOAT_RE.findall(coord_str)
-        if len(nums) >= 3:
-            try:
-                x, y, z = float(nums[0]), float(nums[1]), float(nums[2])
-                node_id_map[seq_num] = len(vertices)
-                vertices.append([x, y, z])
-            except ValueError:
-                pass
+        if len(nums) != 3 or self._FLOAT_RE.sub("", coord_str).strip():
+            raise MeshError(f"Invalid coordinates for node {seq_num}")
+        point = [float(x.upper().replace("D", "E")) for x in nums]
+        if not np.isfinite(point).all():
+            raise MeshError(f"Non-finite coordinates for node {seq_num}")
+        node_id_map[seq_num] = len(vertices)
+        vertices.append(point)
 
     def write(self, mesh: PanelMesh, file_path: Path) -> Path:
         """Write mesh to DAT format (NEMOH style).
@@ -388,31 +425,19 @@ class DATHandler(BaseMeshHandler):
 
         logger.info(f"Writing DAT file: {file_path}")
 
+        if mesh.symmetry_plane not in (None, "y"):
+            from .mesh_handler import _expand_symmetry
+            mesh = _expand_symmetry(mesh)
         with open(file_path, 'w') as f:
-            # Header: NVERT NPAN
-            f.write(f"    {mesh.n_vertices}     {mesh.n_panels}\n")
-
-            # Vertices
-            for vertex in mesh.vertices:
-                f.write(f"    {vertex[0]:.6f}     {vertex[1]:.6f}     {vertex[2]:.6f}\n")
-
-            # Panels (1-based indices)
+            f.write(f"2 {int(mesh.symmetry_plane == 'y')}\n")
+            for number, (x, y, z) in enumerate(mesh.vertices, 1):
+                f.write(f"{number} {x} {y} {z}\n")
+            f.write("0 0 0 0\n")
             for panel in mesh.panels:
-                # Convert 0-based to 1-based, handle -1 as 0
-                indices = []
-                for idx in panel:
-                    if idx >= 0:
-                        indices.append(idx + 1)  # Convert to 1-based
-                    else:
-                        indices.append(0)  # Invalid marker
-
-                # Pad to 4 indices
-                while len(indices) < 4:
-                    indices.append(0)
-
-                f.write(f"    {indices[0]}    {indices[1]}    {indices[2]}    {indices[3]}\n")
-
-            # Terminator
-            f.write("    0    0    0    0\n")
+                indices = [int(idx) + 1 for idx in panel if idx >= 0]
+                if len(indices) == 3:
+                    indices.append(indices[-1])
+                f.write(" ".join(map(str, indices)) + "\n")
+            f.write("0 0 0 0\n")
 
         return file_path

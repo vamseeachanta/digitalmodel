@@ -1,0 +1,1 @@
+- Hydrodynamics checks now reject non-passive damping and incomplete AQWA or QTF data. Mesh conversion preserves symmetry and GDF units, and DAT export writes numbered Nemoh nodes. Capytaine reports use the supplied motion axes and rotational units. The analytical cylinder default checks both heave coefficients under mode refinement.

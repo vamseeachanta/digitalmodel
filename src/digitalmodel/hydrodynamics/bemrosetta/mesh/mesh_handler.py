@@ -47,7 +47,7 @@ class BaseMeshHandler(MeshHandlerInterface):
     def write(self, mesh: PanelMesh, file_path: Path) -> Path:
         """Write mesh data to file."""
 
-    def validate_mesh(self, mesh: PanelMesh) -> MeshQualityReport:
+    def validate_mesh(self, mesh: PanelMesh, *, check_watertight: bool = False) -> MeshQualityReport:
         """Validate mesh quality and return report.
 
         The report is invalid (``is_valid`` False, reason in ``errors``) for a
@@ -90,7 +90,7 @@ class BaseMeshHandler(MeshHandlerInterface):
             warnings.append(f"High aspect ratio panels: {aspect_ratio_max:.1f}")
 
         # Check normal consistency
-        has_consistent_normals, normal_errors, normal_warnings = self._check_orientation(mesh)
+        has_consistent_normals, normal_errors, normal_warnings = self._check_orientation(mesh, check_watertight)
         errors.extend(normal_errors)
         warnings.extend(normal_warnings)
         if not has_consistent_normals:
@@ -129,9 +129,15 @@ class BaseMeshHandler(MeshHandlerInterface):
         n_bad = int(np.sum(~np.all(np.isfinite(mesh.vertices), axis=1)))
         if n_bad:
             return f"{n_bad} vertices have non-finite coordinates"
+        if not np.isfinite(mesh.panel_areas).all():
+            return "non-finite panel area"
+        if not np.isfinite(mesh.normals).all():
+            return "non-finite panel normal"
+        if np.any((np.linalg.norm(mesh.normals, axis=1) == 0) & (mesh.panel_areas >= 1e-10)):
+            return "zero-length panel normal"
         return None
 
-    def _check_orientation(self, mesh: PanelMesh) -> tuple[bool, list[str], list[str]]:
+    def _check_orientation(self, mesh: PanelMesh, check_watertight: bool) -> tuple[bool, list[str], list[str]]:
         """Return (consistent, errors, warnings) for the panel orientation.
 
         The winding and the sign of the enclosed volume decide, through
@@ -159,14 +165,40 @@ class BaseMeshHandler(MeshHandlerInterface):
         if not panels:
             return False, ["no panel has a normal; orientation not evaluated"], []
 
-        consistent, issues = GeometryQualityChecker().check_normals(nodes, panels)
-        errors: list[str] = []
-        warnings: list[str] = []
-        if not consistent:
-            errors.extend(issues)
-        elif issues:
-            warnings.extend(issues)
-            consistent = self._check_normal_consistency(mesh)
+        # Connect faces by shared edges, so one body's positive volume
+        # cannot cancel another body's negative volume.
+        edges = {}
+        for i, panel in enumerate(panels):
+            for a, b in zip(panel, np.roll(panel, 1)):
+                edges.setdefault(tuple(sorted((a, b))), []).append(i)
+        errors = []
+        warnings = []
+        if check_watertight:
+            count = sum(len(faces) != 2 for faces in edges.values())
+            if count:
+                errors.append(f"{count} open edges or non-manifold edges (not watertight)")
+
+        neighbors = [set() for _ in panels]
+        for first, *others in edges.values():
+            neighbors[first].update(others)
+            for other in others:
+                neighbors[other].add(first)
+        checker = GeometryQualityChecker()
+        unseen = set(range(len(panels)))
+        while unseen:
+            pending = [unseen.pop()]
+            surface = []
+            while pending:
+                i = pending.pop()
+                new = neighbors[i] & unseen
+                unseen.difference_update(new)
+                pending.extend(new)
+                face = panels[i]
+                # The geometry checker represents triangles as collapsed quads.
+                surface.append(np.append(face, face[-1]) if len(face) == 3 else face)
+            ok, issues = checker.check_normals(nodes, surface)
+            (warnings if ok else errors).extend(issues)
+        consistent = not errors and (not warnings or self._check_normal_consistency(mesh))
 
         opposed = self._count_opposed_normals(mesh)
         if opposed:
@@ -377,4 +409,29 @@ def convert_mesh(
     logger.info(f"Converting {input_file} ({input_format}) -> {output_file} ({output_format})")
 
     mesh = input_handler.read(input_file)
+    if output_format != "gdf" and mesh.symmetry_plane:
+        mesh = _expand_symmetry(mesh)
     return output_handler.write(mesh, output_file)
+
+
+def _expand_symmetry(mesh: PanelMesh) -> PanelMesh:
+    """Reflect reduced GDF surfaces about each declared coordinate plane."""
+    vertices, panels = mesh.vertices, mesh.panels
+    for axis, label in enumerate("xy"):
+        if label not in mesh.symmetry_plane:
+            continue
+        reflected = vertices.copy()
+        reflected[:, axis] *= -1
+        # Reuse seam nodes. Reverse winding to compensate for reflection.
+        off_plane = vertices[:, axis] != 0
+        indices = np.arange(len(vertices))
+        indices[off_plane] = len(vertices) + np.arange(off_plane.sum())
+        mirror = []
+        for panel in panels:
+            face = panel[panel >= 0]
+            if off_plane[face].any():
+                mirror.append([*indices[face[::-1]], *([-1] * (len(panel) - len(face)))])
+        vertices = np.vstack((vertices, reflected[off_plane]))
+        if mirror:
+            panels = np.vstack((panels, mirror))
+    return PanelMesh(vertices=vertices, panels=panels, name=mesh.name)

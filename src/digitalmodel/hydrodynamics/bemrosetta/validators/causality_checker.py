@@ -78,6 +78,8 @@ def kramers_kronig_added_mass(
     """
     w = np.asarray(frequencies, dtype=float)
     b = np.asarray(damping, dtype=float)
+    if w.ndim != 1 or b.shape != w.shape or len(w) < 2:
+        raise ValueError("Expected matching one-dimensional arrays with at least two points")
     if not np.all(np.isfinite(w)) or (w.size and w[0] < 0) or np.any(np.diff(w) <= 0):
         raise ValueError(
             "frequencies must be finite, >= 0 rad/s and strictly increasing, "
@@ -117,6 +119,8 @@ def kramers_kronig_error(
     w = np.asarray(frequencies, dtype=float)
     a = np.asarray(added_mass, dtype=float)
     b = np.asarray(damping, dtype=float)
+    if w.ndim != 1 or a.shape != w.shape or b.shape != w.shape:
+        raise ValueError("Expected matching one-dimensional frequency and coefficient arrays")
     if not (np.all(np.isfinite(w)) and np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
         return float("nan")
     order = np.argsort(w, kind="stable")
@@ -130,6 +134,12 @@ def kramers_kronig_error(
     if norm <= 0.0:
         return 0.0
     return float(np.max(np.abs(residual)) / norm)
+
+
+def _normalization_floors(a_all):
+    """Use kg, kg m and kg m² scales for the corresponding submatrices."""
+    variation = np.ptp(a_all, axis=0)
+    return 1e-6 * variation.reshape(2, 3, 2, 3).max(axis=(1, 3))
 
 
 class CausalityChecker(ValidatorInterface):
@@ -193,6 +203,9 @@ class CausalityChecker(ValidatorInterface):
                 "grids do not match"
             )
             return report
+        if any(not np.isfinite(m.matrix).all() for m in am_matrices + dp_matrices):
+            report.add_error("Causality not evaluated: non-finite coefficients (NaN/Inf)")
+            return report
         if len(am_freqs) < MIN_KK_FREQUENCIES:
             report.add_warning(
                 "Kramers-Kronig indicator not evaluated: at least "
@@ -201,9 +214,7 @@ class CausalityChecker(ValidatorInterface):
             )
             return report
         a_all = np.array([m.matrix for m in am_matrices], dtype=float)
-        scale = 1e-6 * max(
-            (float(np.ptp(a_all[:, k, k])) for k in range(6)), default=0.0
-        ) if np.all(np.isfinite(a_all)) else 0.0
+        floors = _normalization_floors(a_all)
 
         # Check Kramers-Kronig for each DOF pair
         dof_names = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
@@ -216,7 +227,7 @@ class CausalityChecker(ValidatorInterface):
                     results.damping,
                     i,
                     j,
-                    scale=scale,
+                    scale=floors[i // 3, j // 3],
                 )
 
                 if kk_error is None:

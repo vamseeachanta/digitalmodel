@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import warnings
+from numbers import Real
 from typing import Dict, List, Optional, Tuple, Any
 
 import numpy as np
@@ -66,21 +67,27 @@ class CapytaineSolver:
         # AQ-16: NaN compares False, so each check requires the value to be
         # finite (depth may be +inf for deep water) as well as positive.
         wc = self.wave_conditions
-        omegas = np.asarray(wc.omega_array, dtype=float)
-        if len(omegas) == 0:
+        def real(value):
+            return isinstance(value, Real) and not isinstance(value, bool)
+
+        raw = wc.omegas if wc.omegas is not None else wc.periods
+        values = np.asarray(raw, dtype=object)
+        if not values.size:
             errors.append("No wave frequencies specified")
-        if not np.all(np.isfinite(omegas)) or np.any(omegas <= 0):
+        elif values.ndim != 1 or not all(
+            real(x) and np.isfinite(x) and x > 0 for x in values
+        ):
             errors.append("All frequencies must be finite and positive")
-        depth = float(wc.water_depth)
-        if np.isnan(depth) or depth <= 0:
+        if not real(wc.water_depth) or not wc.water_depth > 0:
             errors.append("Water depth must be positive (use np.inf for deep water)")
-        if not np.isfinite(wc.rho) or wc.rho <= 0:
+        if not real(wc.rho) or not np.isfinite(wc.rho) or wc.rho <= 0:
             errors.append("Water density must be finite and positive")
-        if not np.isfinite(wc.g) or wc.g <= 0:
+        if not real(wc.g) or not np.isfinite(wc.g) or wc.g <= 0:
             errors.append("Gravitational acceleration must be finite and positive")
-        if len(wc.headings) == 0:
+        headings = np.asarray(wc.headings, dtype=object)
+        if not headings.size:
             errors.append("At least one wave heading required")
-        elif not np.all(np.isfinite(np.asarray(wc.headings, dtype=float))):
+        elif headings.ndim != 1 or not all(real(x) and np.isfinite(x) for x in headings):
             errors.append("Wave headings must be finite")
 
         bc = self.body_config

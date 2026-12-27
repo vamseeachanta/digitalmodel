@@ -122,6 +122,9 @@ def compute_rao_manual(
     omegas = finite_array("omegas", bem_result.omegas)
     if omegas.ndim != 1 or omegas.size == 0:
         raise ValueError("omegas must have shape (n_omega,) with n_omega > 0")
+    if np.iscomplexobj(omegas):
+        raise ValueError("omegas must be real")
+    omegas = omegas.astype(float, copy=False)
     n_omega = omegas.size
 
     A = finite_array("added_mass", bem_result.added_mass)

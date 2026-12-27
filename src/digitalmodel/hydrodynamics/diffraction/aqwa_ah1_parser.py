@@ -16,7 +16,7 @@ File layout (based on bemio reference implementation and AQWA documentation):
     <heading values, up to 6 per line>
     <frequency values in rad/s, up to 6 per line>
     GENERAL
-    <water_depth>  <density>  <gravity>
+    <water_depth>  <density>  <gravity>  [symmetry]
     DRAFT
     <draft per body>
     COG
@@ -65,6 +65,7 @@ class AH1ParseResult:
         water_depth: Water depth in metres (inf for deep water).
         water_density: Water density in kg/m^3.
         gravity: Gravitational acceleration in m/s^2.
+        symmetry: Optional GENERAL symmetry code.
         drafts: Draft per body, shape (num_bodies,).
         cog: Centre of gravity per body, shape (num_bodies, 3).
         mass: Mass matrix per body, shape (num_bodies, 6, 6).
@@ -102,6 +103,8 @@ class AH1ParseResult:
     excitation_phase: np.ndarray = field(
         default_factory=lambda: np.array([])
     )
+    symmetry: int | None = None
+    _indexed: bool | None = field(default=None, init=False, repr=False)
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +219,10 @@ def _skip_comments(lines: list[str], idx: int) -> int:
 
 def _read_floats(line: str) -> list[float]:
     """Parse a line into a list of floats."""
-    return [float(tok) for tok in line.split()]
+    values = [float(tok) for tok in line.split()]
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("Non-finite AH1 field")
+    return values
 
 
 def _read_n_floats(
@@ -257,37 +263,36 @@ def _read_6x6(lines: list[str], idx: int) -> tuple[np.ndarray, int]:
 
 
 def _require_six(vals: list[float], idx: int, what: str) -> None:
-    """Raise ValueError if a row holds fewer than six values."""
-    if len(vals) < 6:
+    """Raise ValueError unless a row holds exactly six values."""
+    if len(vals) != 6:
         raise ValueError(
             f"AH1 {what} on line {idx + 1} has {len(vals)} values; 6 required"
         )
 
 
-def _read_6x6_prefixed(
-    lines: list[str], idx: int, first_row_prefix_count: int = 0,
-) -> tuple[np.ndarray, int]:
-    """Read a 6x6 matrix where the first row may have prefix tokens.
+def _record(lines, idx, result, indices, count, what):
+    """Keep one layout throughout the file and verify the one-based indices."""
+    _require_line(lines, idx, what)
+    vals = _read_floats(lines[idx])
+    if result._indexed is None:
+        result._indexed = len(vals) == count + len(indices)
+    if result._indexed:
+        if tuple(vals[:len(indices)]) != indices:
+            raise ValueError(f"AH1 {what} line {idx+1} expected indices {indices}")
+        vals = vals[len(indices):]
+    if len(vals) != count:
+        raise ValueError(f"AH1 {what} line {idx+1} requires {count} data values")
+    return vals
 
-    Many AH1 sections prefix the first row of each 6x6 block with body
-    numbers or indices (e.g. ``1  5.5E+07 0 0 0 0 0`` for MASS, or
-    ``1 1 1  5.3E+07 ...`` for ADDEDMASS).  This function skips the
-    leading prefix tokens on the first line when the line contains more
-    than 6 values.  Subsequent rows are read as plain 6-value lines.
 
-    Auto-detection: if the first row has exactly 6 values, no prefix is
-    assumed (compatible with simplified test fixtures).  If it has more
-    than 6 values, the first *first_row_prefix_count* tokens are skipped.
-
-    If *first_row_prefix_count* is 0, behaviour is identical to
-    :func:`_read_6x6` (taking the first 6 values from each line).
-    """
+def _read_6x6_prefixed(lines, idx, result, indices) -> tuple[np.ndarray, int]:
+    """Only the first row carries the record indices."""
     matrix = np.zeros((6, 6))
-    for row in range(6):
+    matrix[0] = _record(lines, idx, result, indices, 6, "matrix")
+    idx += 1
+    for row in range(1, 6):
         _require_line(lines, idx, f"6x6 matrix row {row + 1}")
         vals = _read_floats(lines[idx])
-        if row == 0 and first_row_prefix_count > 0 and len(vals) > 6:
-            vals = vals[first_row_prefix_count:]
         _require_six(vals, idx, f"6x6 matrix row {row + 1}")
         matrix[row, :] = vals[:6]
         idx += 1
@@ -325,7 +330,9 @@ def _parse_header(
     result.num_frequencies = int(tokens[2])
 
     # Trailing tokens on the header line may be the first heading values
-    inline_floats = [float(t) for t in tokens[3:]]
+    if min(result.num_bodies, result.num_headings, result.num_frequencies) < 1:
+        raise ValueError("AH1 body, heading and frequency counts must be positive")
+    inline_floats = _read_floats(" ".join(tokens[3:]))
     idx += 1
 
     # Heading values — start with any inline floats, then read remaining
@@ -347,29 +354,24 @@ def _parse_header(
 def _parse_general(
     lines: list[str], idx: int, result: AH1ParseResult
 ) -> int:
-    """Parse GENERAL section: body_number, water_depth, density, gravity, ...
-
-    The GENERAL line in AH1 files is prefixed with a body number, e.g.:
-        ``1  200.000  1025.000  9.807  0  0``
-    We skip the leading body number.
-    """
+    """Read the physical triple with optional symmetry or a leading body index."""
     _require_line(lines, idx, "GENERAL data")
     vals = _read_floats(lines[idx])
-    # vals[0] is body number; actual data starts at index 1
-    if len(vals) >= 4:
-        result.water_depth = vals[1]
-        result.water_density = vals[2]
-        result.gravity = vals[3]
-    elif len(vals) >= 3:
-        # Fallback for files without body number prefix
-        result.water_depth = vals[0]
-        result.water_density = vals[1]
-        result.gravity = vals[2]
-    else:
-        raise ValueError(
-            f"AH1 GENERAL line {idx + 1} has {len(vals)} values; "
-            "water depth, density and gravity are required"
-        )
+    # The full indexed layout may carry two flags after gravity.
+    if len(vals) in (5, 6) or (len(vals) == 4 and vals[-1] not in (0, 1, 2, 3)):
+        if vals[0] != 1:
+            raise ValueError("Expected GENERAL body index 1")
+        vals = vals[1:]
+        result._indexed = True
+    if len(vals) not in (3, 4, 5):
+        raise ValueError("AH1 GENERAL requires depth, density and gravity")
+    result.water_depth, result.water_density, result.gravity = vals[:3]
+    if result.water_density <= 0 or result.gravity <= 0:
+        raise ValueError("AH1 density and gravity must be positive")
+    if len(vals) == 4:
+        if vals[3] not in (0, 1, 2, 3):
+            raise ValueError("Invalid GENERAL symmetry")
+        result.symmetry = int(vals[3])
     return idx + 1
 
 
@@ -381,17 +383,9 @@ def _parse_draft(
     Format: ``1  110.000`` (body number prefix + draft value).
     """
     drafts: list[float] = []
-    for _ in range(result.num_bodies):
-        if idx < len(lines):
-            vals = _read_floats(lines[idx])
-            # vals[0] = body number, vals[1] = draft
-            if len(vals) >= 2:
-                drafts.append(vals[1])
-            elif vals:
-                drafts.append(vals[0])
-            else:
-                drafts.append(0.0)
-            idx += 1
+    for b in range(result.num_bodies):
+        drafts.append(_record(lines, idx, result, (b+1,), 1, "DRAFT")[0])
+        idx += 1
     result.drafts = np.array(drafts)
     return idx
 
@@ -405,14 +399,8 @@ def _parse_cog(
     """
     cog = np.zeros((result.num_bodies, 3))
     for b in range(result.num_bodies):
-        if idx < len(lines):
-            vals = _read_floats(lines[idx])
-            # vals[0] = body number; vals[1:4] = x, y, z
-            if len(vals) >= 4:
-                cog[b, :3] = vals[1:4]
-            elif len(vals) >= 3:
-                cog[b, :len(vals[:3])] = vals[:3]
-            idx += 1
+        cog[b] = _record(lines, idx, result, (b+1,), 3, "COG")
+        idx += 1
     result.cog = cog
     return idx
 
@@ -427,7 +415,7 @@ def _parse_mass(
     """
     mass = np.zeros((result.num_bodies, 6, 6))
     for b in range(result.num_bodies):
-        matrix, idx = _read_6x6_prefixed(lines, idx, first_row_prefix_count=1)
+        matrix, idx = _read_6x6_prefixed(lines, idx, result, (b+1,))
         mass[b] = matrix
     result.mass = mass
     return idx
@@ -442,7 +430,7 @@ def _parse_hydrostatic_stiffness(
     """
     stiffness = np.zeros((result.num_bodies, 6, 6))
     for b in range(result.num_bodies):
-        matrix, idx = _read_6x6_prefixed(lines, idx, first_row_prefix_count=1)
+        matrix, idx = _read_6x6_prefixed(lines, idx, result, (b+1,))
         stiffness[b] = matrix
     result.hydrostatic_stiffness = stiffness
     return idx
@@ -467,7 +455,7 @@ def _parse_added_mass(
         for bj in range(nb):
             for fi in range(nf):
                 matrix, idx = _read_6x6_prefixed(
-                    lines, idx, first_row_prefix_count=3
+                    lines, idx, result, (bi+1, bj+1, fi+1)
                 )
                 am[bi, bj, fi] = matrix
 
@@ -491,7 +479,7 @@ def _parse_damping(
         for bj in range(nb):
             for fi in range(nf):
                 matrix, idx = _read_6x6_prefixed(
-                    lines, idx, first_row_prefix_count=3
+                    lines, idx, result, (bi+1, bj+1, fi+1)
                 )
                 damp[bi, bj, fi] = matrix
 
@@ -519,12 +507,10 @@ def _parse_force_rao(
     for bi in range(nb):
         for hi in range(nh):
             for fi in range(nf):
-                _require_line(lines, idx, "FORCERAO magnitude row")
-                vals = _read_floats(lines[idx])
-                # Skip 3 prefix tokens (body, heading, freq index)
-                data = vals[3:] if len(vals) > 6 else vals
-                _require_six(data, idx, "FORCERAO magnitude row")
-                mag[bi, hi, fi, :] = data[:6]
+                data = _record(lines, idx, result, (bi+1, hi+1, fi+1), 6, "FORCERAO")
+                if min(data) < 0:
+                    raise ValueError("AH1 excitation magnitudes must be nonnegative")
+                mag[bi, hi, fi, :] = data
                 idx += 1
                 _require_line(lines, idx, "FORCERAO phase row")
                 vals = _read_floats(lines[idx])

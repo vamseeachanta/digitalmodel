@@ -85,9 +85,10 @@ def merge_lid_cells(mesh: Any, maximum_edge: float) -> Any:
     y = np.unique(mesh.vertices[:, 1])
     rows: dict[int, set[int]] = {}
     for face in mesh.vertices[mesh.faces]:
-        i = int(np.searchsorted(x, min(face[:, 0])))
-        j = int(np.searchsorted(y, min(face[:, 1])))
-        rows.setdefault(j, set()).add(i)
+        i0, i1 = np.searchsorted(x, [min(face[:, 0]), max(face[:, 0])])
+        j0, j1 = np.searchsorted(y, [min(face[:, 1]), max(face[:, 1])])
+        for j in range(j0, j1):
+            rows.setdefault(j, set()).update(range(i0, i1))
     rectangles = _grid_rectangles(rows, x, y, maximum_edge)
     vertices: list[tuple[float, float, float]] = []
     faces: list[list[int]] = []

@@ -126,8 +126,8 @@ class QTFParser(BaseParser):
         body_name = self._extract_body_name(content)
 
         # Extract frequencies
-        frequencies_1 = self._extract_frequencies(content, "FREQUENCIES1", "FREQ1")
-        frequencies_2 = self._extract_frequencies(content, "FREQUENCIES2", "FREQ2")
+        frequencies_1 = self._extract_numbers(header, "FREQUENCIES1", "FREQ1")
+        frequencies_2 = self._extract_numbers(header, "FREQUENCIES2", "FREQ2")
 
         # If only one frequency array found, use it for both
         has_freq1 = len(frequencies_1) > 0
@@ -139,20 +139,22 @@ class QTFParser(BaseParser):
             frequencies_2 = frequencies_1.copy()
         elif not has_freq1 and not has_freq2:
             # Try generic frequency extraction
-            frequencies_1 = self._extract_generic_frequencies(content)
+            frequencies_1 = self._extract_numbers(header, "FREQ", "FREQUENCY", "FREQUENCIES")
             frequencies_2 = frequencies_1.copy()
 
         if len(frequencies_1) == 0:
             raise ValueError("Could not extract frequencies from QTF file")
 
         # Extract headings
-        headings = self._extract_headings(content)
+        headings = self._extract_numbers(header, "HEADINGS?", "DIRECTIONS?")
 
         # Parse QTF components
         components = self._parse_components(
             lines, qtf_type, frequencies_1, frequencies_2, headings
         )
 
+        if len(headings) and sorted(headings) != sorted({c.heading for c in components}):
+            raise ValueError("QTF headings disagree with component blocks")
         if len(headings) == 0:
             # AQ-06: headings come from the parsed blocks, never a 0 deg default.
             headings = np.array(sorted({c.heading for c in components}))
@@ -189,84 +191,18 @@ class QTFParser(BaseParser):
 
         return ""
 
-    def _extract_frequencies(
-        self, content: str, *keywords: str
-    ) -> np.ndarray:
-        """Extract frequency array using keywords.
-
-        Args:
-            content: File content string.
-            keywords: Keywords to search for.
-
-        Returns:
-            Numpy array of frequencies.
-        """
+    def _extract_numbers(self, content: str, *keywords: str) -> np.ndarray:
         for keyword in keywords:
-            pattern = rf"{keyword}\s*[=:]?\s*([\d.\s]+)"
-            match = re.search(pattern, content, re.IGNORECASE)
+            match = re.search(
+                rf"\b{keyword}\b\s*[=:]?\s*([^\r\n]+(?:\r?\n[ \t]*[+\-.\d][\d.EeDd+\- \t]*)*)",
+                content, re.IGNORECASE
+            )
             if match:
-                values_str = match.group(1).strip()
-                try:
-                    values = [float(x) for x in values_str.split() if x]
-                    if values:
-                        return np.array(values)
-                except ValueError:
-                    continue
-
-        return np.array([])
-
-    def _extract_generic_frequencies(self, content: str) -> np.ndarray:
-        """Extract frequencies using generic patterns.
-
-        Args:
-            content: File content string.
-
-        Returns:
-            Numpy array of frequencies.
-        """
-        # Look for FREQ or FREQUENCIES lines
-        pattern = r"FREQ(?:UENCIES?)?\s*[=:]?\s*([\d.\s]+)"
-        match = re.search(pattern, content, re.IGNORECASE)
-        if match:
-            values_str = match.group(1).strip()
-            try:
-                values = [float(x) for x in values_str.split() if x]
-                # Filter to reasonable frequency range
-                values = [v for v in values if 0.01 < v < 10.0]
-                if values:
-                    return np.array(values)
-            except ValueError:
-                pass
-
-        return np.array([])
-
-    def _extract_headings(self, content: str) -> np.ndarray:
-        """Extract heading angles from content.
-
-        Args:
-            content: File content string.
-
-        Returns:
-            Numpy array of headings in degrees.
-        """
-        patterns = [
-            r"HEADINGS?\s*[=:]?\s*([\d.\s-]+)",
-            r"DIRECTIONS?\s*[=:]?\s*([\d.\s-]+)",
-        ]
-
-        for pattern in patterns:
-            match = re.search(pattern, content, re.IGNORECASE)
-            if match:
-                values_str = match.group(1).strip()
-                try:
-                    values = [float(x) for x in values_str.split() if x.lstrip("-").replace(".", "").isdigit()]
-                    # Filter to valid heading range
-                    values = [v for v in values if -180 <= v <= 360]
-                    if values:
-                        return np.array(values)
-                except ValueError:
-                    continue
-
+                values = np.array([float(x.upper().replace("D", "E"))
+                                   for x in match[1].split()])
+                if not np.isfinite(values).all():
+                    raise ValueError(f"Non-finite {keyword} values")
+                return values
         return np.array([])
 
     def _parse_components(
@@ -297,16 +233,21 @@ class QTFParser(BaseParser):
 
         # Find all DOF/heading blocks
         dof_pattern = re.compile(
-            r"DOF\s*[=:]?\s*(\d+).*?"
-            r"HEADING\s*[=:]?\s*([-\d.]+).*?"
+            r"\s*[=:]?\s*(\d+).*?"
+            r"\bHEADING\s*[=:]?\s*([^\s]+).*?"
             r"REAL\s*[=:]?(.+?)"
-            r"IMAG\s*[=:]?(.+?)(?=DOF|$)",
+            r"IMAG\s*[=:]?(.+?)",
             re.IGNORECASE | re.DOTALL,
         )
 
-        for match in dof_pattern.finditer(content):
+        for block in re.split(r"\bDOF\b", content, flags=re.IGNORECASE)[1:]:
+            match = dof_pattern.fullmatch(block)
+            if match is None:
+                raise ValueError("Incomplete QTF block (DOF/HEADING/REAL/IMAG)")
             dof = int(match.group(1))
-            heading = float(match.group(2))
+            heading = float(match.group(2).upper().replace("D", "E"))
+            if not np.isfinite(heading):
+                raise ValueError("Non-finite QTF heading")
             real_text = match.group(3)
             imag_text = match.group(4)
 

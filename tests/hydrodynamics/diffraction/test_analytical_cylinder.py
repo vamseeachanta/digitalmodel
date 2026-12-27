@@ -358,3 +358,10 @@ def test_regression_values_for_the_reference_geometry():
 def test_period_helper():
     r = heave_added_mass_damping(1.0, GEOM, RHO, modes=20)
     assert r.period == pytest.approx(2.0 * math.pi)
+
+
+def test_deep_default_refines_both_coefficients():
+    # Independent 1200-mode run, checked at 960 modes to within 0.006%.
+    result = heave_added_mass_damping(1., CylinderGeometry(5., 5., 300.), 1025.)
+    assert result.added_mass == pytest.approx(223030.44, rel=.001)
+    assert result.damping == pytest.approx(53074.44, rel=.001)

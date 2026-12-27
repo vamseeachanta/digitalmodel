@@ -108,7 +108,6 @@ class AQWAParser(BaseParser):
         # Extract data
         try:
             frequencies, periods = self._extract_frequencies_and_periods(content)
-            headings = self._extract_headings(content)
             added_mass = self._extract_added_mass(content)
             damping = self._extract_damping(content)
             raos = self._extract_raos(content)
@@ -129,9 +128,7 @@ class AQWAParser(BaseParser):
                 file_path=str(file_path),
             )
 
-        # Derive headings from RAO data if not found elsewhere
-        if not headings and raos:
-            headings = sorted(set(h for f, h in raos.keys()))
+        headings = sorted({h for _, h in raos})
 
         result = AQWAParseResult(
             frequencies=frequencies,
@@ -212,12 +209,12 @@ class AQWAParser(BaseParser):
 
         # Look for water depth
         depth_match = re.search(
-            r"WATER\s+DEPTH\s*[=:]\s*([\d.]+|INFINITE)", content, re.IGNORECASE
+            r"WATER\s+DEPTH\s*[=:]\s*([+-]?[\d.]+(?:[EeDd][+-]?\d+)?|INFINITE)(?=\s|$)", content, re.IGNORECASE
         )
         if depth_match:
             depth_str = depth_match.group(1)
             water_depth = (
-                float("inf") if depth_str.upper() == "INFINITE" else float(depth_str)
+                float("inf") if depth_str.upper() == "INFINITE" else float(depth_str.upper().replace("D", "E"))
             )
         else:
             water_depth = None
@@ -317,35 +314,6 @@ class AQWAParser(BaseParser):
             )
 
         return frequencies, periods
-
-    def _extract_headings(self, content: str) -> List[float]:
-        """Extract wave headings from AQWA output.
-
-        Args:
-            content: File content string.
-
-        Returns:
-            List of headings in degrees.
-        """
-        # Find RAO section
-        section_marker = "R.A.O.S-VARIATION WITH WAVE PERIOD/FREQUENCY"
-        pos = content.find(section_marker)
-
-        if pos == -1:
-            return []
-
-        table_text = content[pos : pos + 10000]
-
-        # Find direction values in RAO rows
-        pattern = r"\s+[\d.]+\s+[\d.]+\s+([-\d.]+)\s+[\d.]+"
-
-        headings = set()
-        for match in re.finditer(pattern, table_text):
-            heading = float(match.group(1))
-            if -180 <= heading <= 360:
-                headings.add(heading)
-
-        return sorted(headings)
 
     def _extract_added_mass(self, content: str) -> Dict[float, np.ndarray]:
         """Extract added mass matrices from AQWA output.
@@ -532,28 +500,7 @@ class AQWAParser(BaseParser):
 
         table_text = "\n".join(all_table_text)
 
-        # Pattern for row WITH direction
-        pattern_with_dir = (
-            r"\s+([\d.]+)\s+([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)"
-        )
-
-        # Pattern for row WITHOUT direction (uses current heading)
-        pattern_no_dir = (
-            r"\s+([\d.]+)\s+([\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)\s+"
-            r"([\d.]+)\s+([-\d.]+)"
-        )
-
+        dofs = ("surge", "sway", "heave", "roll", "pitch", "yaw")
         rao_dict = {}
         current_heading = None
 
@@ -567,42 +514,24 @@ class AQWAParser(BaseParser):
             if stripped.isdigit() and len(stripped) <= 3:
                 continue
 
-            # Try pattern WITH direction first
-            match = re.match(pattern_with_dir, line)
-            if match:
-                freq = float(match.group(2))
-                heading = float(match.group(3))
-
-                if not (0.01 < freq < 100 and -180 <= heading <= 360):
-                    continue
-
-                current_heading = heading
-
-                rao_dict[(freq, current_heading)] = {
-                    "surge": (float(match.group(4)), float(match.group(5))),
-                    "sway": (float(match.group(6)), float(match.group(7))),
-                    "heave": (float(match.group(8)), float(match.group(9))),
-                    "roll": (float(match.group(10)), float(match.group(11))),
-                    "pitch": (float(match.group(12)), float(match.group(13))),
-                    "yaw": (float(match.group(14)), float(match.group(15))),
-                }
-            else:
-                # Try pattern WITHOUT direction
-                match = re.match(pattern_no_dir, line)
-                if match and current_heading is not None:
-                    freq = float(match.group(2))
-
-                    if not (0.01 < freq < 100):
-                        continue
-
-                    rao_dict[(freq, current_heading)] = {
-                        "surge": (float(match.group(3)), float(match.group(4))),
-                        "sway": (float(match.group(5)), float(match.group(6))),
-                        "heave": (float(match.group(7)), float(match.group(8))),
-                        "roll": (float(match.group(9)), float(match.group(10))),
-                        "pitch": (float(match.group(11)), float(match.group(12))),
-                        "yaw": (float(match.group(13)), float(match.group(14))),
-                    }
+            # Only the heading may be omitted on continuation rows.
+            fields = stripped.split()
+            if not re.match(r"[+\-.\d]", fields[0]):
+                continue
+            if len(fields) not in (14, 15):
+                raise ValueError("Incomplete RAO row")
+            values = [float(x.upper().replace("D", "E")) for x in fields]
+            if not np.isfinite(values).all():
+                raise ValueError("Non-finite RAO row")
+            if len(values) == 15:
+                current_heading = values[2]
+            freq = values[1]
+            if (current_heading is None or not -180 <= current_heading <= 360
+                    or not 0.01 < freq < 100):
+                raise ValueError("Invalid RAO frequency or heading")
+            rao_dict[(freq, current_heading)] = dict(
+                zip(dofs, zip(values[-12::2], values[-11::2]))
+            )
 
         if rao_dict:
             logger.info(

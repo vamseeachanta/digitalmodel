@@ -302,3 +302,57 @@ class TestAH1EdgeCases:
         p.write_text("* comment only\n", encoding="utf-8")
         with pytest.raises((ValueError, IndexError)):
             parse_ah1(p)
+
+
+def indexed_case(tmp_path, change=None):
+    lines = ["1 1 2", "0", "0.5 1.0", "GENERAL", "100 1025 9.81 2",
+             "DRAFT", "1 5", "COG", "1 0 0 -2"]
+    for section, scale in [("ADDEDMASS", 100), ("DAMPING", 10), ("FORCERAO", 1000)]:
+        lines.append(section)
+        for i in (1, 2):
+            lines.append(f"1 1 {i} {scale*i} 0 0 0 0 0")
+            lines.extend(["0 0 0 0 0 0"] * (1 if section == "FORCERAO" else 5))
+    if change:
+        old, new = change
+        lines[lines.index(old)] = new
+    path = tmp_path / "case.ah1"
+    path.write_text("\n".join(lines))
+    return parse_ah1(path)
+
+
+def test_general_symmetry(tmp_path):
+    result = indexed_case(tmp_path)
+    assert (result.water_depth, result.water_density, result.gravity) == (100, 1025, 9.81)
+    assert result.symmetry == 2
+    assert list(result.added_mass[0, 0, :, 0, 0]) == [100, 200]
+    assert list(result.damping[0, 0, :, 0, 0]) == [10, 20]
+    assert list(result.excitation_magnitude[0, 0, :, 0]) == [1000, 2000]
+
+
+@pytest.mark.parametrize("value", [200, 20, 2000])
+def test_duplicate_index(tmp_path, value):
+    with pytest.raises(ValueError):
+        indexed_case(tmp_path, (f"1 1 2 {value} 0 0 0 0 0", f"1 1 1 {value} 0 0 0 0 0"))
+
+
+@pytest.mark.parametrize("change", [
+    ("1 5", ""), ("1 0 0 -2", "1 0"), ("1 1 2 2000 0 0 0 0 0", "1 1 2 2000 0 0"),
+])
+def test_truncated_record(tmp_path, change):
+    with pytest.raises(ValueError):
+        indexed_case(tmp_path, change)
+
+
+@pytest.mark.parametrize("change", [
+    ("0.5 1.0", "0.5 NaN"), ("100 1025 9.81 2", "100 0 9.81 2"),
+    ("1 1 2 2000 0 0 0 0 0", "1 1 2 NaN 0 0 0 0 0"),
+    ("1 1 2 2000 0 0 0 0 0", "1 1 2 -2000 0 0 0 0 0"),
+])
+def test_physical_values(tmp_path, change):
+    with pytest.raises(ValueError):
+        indexed_case(tmp_path, change)
+
+@pytest.mark.parametrize("value", [100, 10, 1000])
+def test_reversed_index(tmp_path, value):
+    with pytest.raises(ValueError, match="indices"):
+        indexed_case(tmp_path, (f"1 1 1 {value} 0 0 0 0 0", f"1 1 2 {value} 0 0 0 0 0"))

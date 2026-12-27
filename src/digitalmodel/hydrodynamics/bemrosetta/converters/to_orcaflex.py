@@ -8,6 +8,7 @@ Converts DiffractionResults to OrcaFlex-compatible formats including:
 
 import csv
 import math
+from numbers import Real
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
@@ -18,7 +19,7 @@ from loguru import logger
 from digitalmodel.hydrodynamics.diffraction import DiffractionResults, OrcaFlexExporter
 from .base import BaseConverter
 from ..core.exceptions import ConverterError
-from ..models import ConversionResult, QTFData
+from ..models import ConversionResult, QTFData, QTFType
 from ..models.conversion_result import ConversionStatus
 
 
@@ -116,6 +117,8 @@ class OrcaFlexConverter(BaseConverter):
 
         # Use existing OrcaFlexExporter for core export
         try:
+            if self._qtf_data and self.include_qtf:
+                self._check_qtf_complete()
             self._call_orcaflex_exporter(results, output_dir)
 
             # Export QTF if available
@@ -210,12 +213,18 @@ class OrcaFlexConverter(BaseConverter):
                 f"RAO phase convention {results.phase_convention!r} has no "
                 f"OrcaFlex equivalent; expected one of {sorted(_PHASE_CONVENTIONS)}"
             )
-        origin = [] if self.rao_origin is None else [float(x) for x in self.rao_origin]
-        if len(origin) != 3 or not all(math.isfinite(x) for x in origin):
-            raise ConverterError(
-                f"The RAO origin must be three finite coordinates, got {self.rao_origin}"
-            )
-        wave_drift = "None" if self._qtf_data is None else "Full QTF"
+        origin = self.rao_origin
+        if (origin is None or isinstance(origin, (str, bytes)) or len(origin) != 3
+                or any(not isinstance(x, Real) or isinstance(x, bool)
+                       or not math.isfinite(x) for x in origin)):
+            raise ConverterError("The RAO origin must be three finite coordinates")
+        origin = [float(x) for x in origin]
+        wave_drift = "None"
+        if self.include_qtf and self._qtf_data is not None:
+            self._check_qtf_complete()
+            # Sum-frequency loads are exported separately, never as drift.
+            if self._qtf_data.qtf_type == QTFType.DIFFERENCE_FREQUENCY:
+                wave_drift = "Full QTF"
 
         return {
             "VesselType": {
@@ -255,7 +264,8 @@ class OrcaFlexConverter(BaseConverter):
 
         self._check_qtf_complete()
 
-        qtf_file = output_dir / f"{vessel_name}_qtf.csv"
+        suffix = "sum_qtf" if self._qtf_data.qtf_type == QTFType.SUM_FREQUENCY else "qtf"
+        qtf_file = output_dir / f"{vessel_name}_{suffix}.csv"
 
         # OrcaFlex QTF format: frequency pairs with complex coefficients
         with open(qtf_file, "w", newline="") as f:
@@ -287,6 +297,11 @@ class OrcaFlexConverter(BaseConverter):
         if freqs.size == 0 or len(qtf.headings) == 0:
             raise ConverterError("QTF data has no frequencies or no headings")
 
+        if not np.isfinite(freqs).all() or not np.isfinite(qtf.headings).all():
+            raise ConverterError("Non-finite QTF frequency or heading")
+        keys = {(c.dof, c.heading) for c in qtf.components}
+        if len(keys) != len(qtf.components):
+            raise ConverterError("Duplicate QTF component for DOF and heading")
         missing = []
         for heading in qtf.headings:
             for dof in range(6):
@@ -294,13 +309,24 @@ class OrcaFlexConverter(BaseConverter):
                 if component is None:
                     missing.append((dof + 1, float(heading)))
                     continue
+                if component.qtf_type != qtf.qtf_type:
+                    raise ConverterError("Inconsistent QTF type")
+                if not (np.isfinite(component.amplitude).all() and np.isfinite(component.phase).all()):
+                    raise ConverterError("Non-finite QTF coefficients")
+                values = component.complex_qtf
+                if qtf.qtf_type == QTFType.DIFFERENCE_FREQUENCY and (
+                    values.shape[0] != values.shape[1] or not np.allclose(
+                        values, values.conj().T, rtol=1e-8, atol=1e-12
+                    )
+                ):
+                    raise ConverterError("Difference QTF must be conjugate symmetric")
                 f1 = np.asarray(component.frequencies_1, dtype=float)
                 f2 = np.asarray(component.frequencies_2, dtype=float)
                 if (
                     f1.shape != freqs.shape
                     or f2.shape != freqs.shape
-                    or not np.allclose(f1, freqs)
-                    or not np.allclose(f2, freqs)
+                    or not np.array_equal(f1, freqs)
+                    or not np.array_equal(f2, freqs)
                 ):
                     raise ConverterError(
                         f"QTF component DOF {dof + 1} heading {heading} frequency "

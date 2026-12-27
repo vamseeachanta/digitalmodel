@@ -91,6 +91,11 @@ def convert(
                 sys.exit(1)
             click.echo(click.style("Coefficient validation passed", fg="green"))
 
+        if not results.raos or any(len(row) != 6 for row in results.raos.values()):
+            raise ConverterError("OrcaFlex export requires six motion RAOs per observation")
+        if not results.added_mass or not results.damping:
+            raise ConverterError("OrcaFlex export requires added mass and damping")
+
         # Set output directory
         output_dir = output_dir or input_file.parent / "orcaflex_output"
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -227,7 +232,10 @@ def _export_qtf_csv(qtf_data, output_dir: Path, vessel_name: str) -> Path:
     import csv
     import numpy as np
 
-    output_file = output_dir / f"{vessel_name}_qtf.csv"
+    from .models import QTFType
+
+    suffix = "sum_qtf" if qtf_data.qtf_type == QTFType.SUM_FREQUENCY else "qtf"
+    output_file = output_dir / f"{vessel_name}_{suffix}.csv"
 
     with open(output_file, "w", newline="") as f:
         writer = csv.writer(f)
@@ -317,6 +325,7 @@ def validate(input_file: Path, strict: bool, causality: bool):
     import numpy as np
     from .validators.causality_checker import (
         MIN_KK_FREQUENCIES,
+        _normalization_floors,
         ROUGH_INDICATOR_NOTE,
     )
 
@@ -398,9 +407,9 @@ def _collect_coefficient_findings(results, strict: bool) -> tuple[list[str], lis
     errors: list[str] = []
     warnings: list[str] = []
 
-    def _neg_threshold(matrix) -> float:
-        finite = np.abs(matrix[np.isfinite(matrix)])
-        return 0.01 * float(finite.max()) if finite.size else 0.0
+    from .validators.coefficient_validator import CoefficientValidator
+
+    validator = CoefficientValidator()
 
     if not results.added_mass:
         errors.append("No added mass data parsed; coefficients not evaluated")
@@ -410,7 +419,7 @@ def _collect_coefficient_findings(results, strict: bool) -> tuple[list[str], lis
                 warnings.append(f"Added mass matrix not symmetric at freq={freq:.3f}")
             if np.any(np.isnan(matrix)) or np.any(np.isinf(matrix)):
                 errors.append(f"NaN/Inf in added mass at freq={freq:.3f}")
-            if np.any(np.diag(matrix) < -_neg_threshold(matrix)):
+            if np.any(np.diag(matrix) < -validator._negative_threshold(matrix)):
                 msg = f"Negative added mass diagonal at freq={freq:.3f}"
                 (errors if strict else warnings).append(msg)
 
@@ -422,8 +431,8 @@ def _collect_coefficient_findings(results, strict: bool) -> tuple[list[str], lis
                 warnings.append(f"Damping matrix not symmetric at freq={freq:.3f}")
             if np.any(np.isnan(matrix)) or np.any(np.isinf(matrix)):
                 errors.append(f"NaN/Inf in damping at freq={freq:.3f}")
-            if np.any(np.diag(matrix) < -_neg_threshold(matrix)):
-                errors.append(f"Negative radiation damping diagonal at freq={freq:.3f}")
+            elif validator.has_negative_damping(matrix):
+                errors.append(f"Negative radiation damping at freq={freq:.3f}")
 
     if results.raos:
         for (freq, heading), rao_data in results.raos.items():
@@ -446,6 +455,7 @@ def _check_kramers_kronig(results) -> dict:
     import numpy as np
     from .validators.causality_checker import (
         MIN_KK_FREQUENCIES,
+        _normalization_floors,
         kramers_kronig_error,
     )
 
@@ -459,16 +469,14 @@ def _check_kramers_kronig(results) -> dict:
         return kk_results
 
     a_all = np.array([results.added_mass[f] for f in frequencies], dtype=float)
-    scale = 0.0
-    if np.all(np.isfinite(a_all)):
-        scale = 1e-6 * max(float(np.ptp(a_all[:, k, k])) for k in range(6))
+    floors = _normalization_floors(a_all)
 
     for i in range(6):
         a_values = np.array([results.added_mass[f][i, i] for f in frequencies])
         b_values = np.array([results.damping[f][i, i] for f in frequencies])
         try:
             kk_results[f"DOF{i+1}-{i+1}"] = kramers_kronig_error(
-                frequencies, a_values, b_values, scale
+                frequencies, a_values, b_values, floors[i // 3, i // 3]
             )
         except (KeyError, ValueError, FloatingPointError):
             kk_results[f"DOF{i+1}-{i+1}"] = None
@@ -542,7 +550,7 @@ def validate_mesh(input_file: Path, check_normals: bool, check_watertight: bool)
 
         handler = handlers[ext]()
         mesh = handler.read(input_file)
-        report = handler.validate_mesh(mesh)
+        report = handler.validate_mesh(mesh, check_watertight=check_watertight)
 
         click.echo(f"\n{'='*50}")
         click.echo(f"Mesh Quality Report: {input_file.name}")
@@ -551,12 +559,13 @@ def validate_mesh(input_file: Path, check_normals: bool, check_watertight: bool)
         click.echo(f"\nGeometry:")
         click.echo(f"  Vertices: {report.n_vertices}")
         click.echo(f"  Panels: {report.n_panels}")
-        click.echo(f"  Total Area: {report.total_area:.2f} m^2")
+        area_unit = "file units squared" if ext == ".gdf" else "m^2"
+        click.echo(f"  Total Area: {report.total_area:.2f} {area_unit}")
 
         click.echo(f"\nPanel Statistics:")
-        click.echo(f"  Min Area: {report.min_panel_area:.4f} m^2")
-        click.echo(f"  Max Area: {report.max_panel_area:.4f} m^2")
-        click.echo(f"  Mean Area: {report.mean_panel_area:.4f} m^2")
+        click.echo(f"  Min Area: {report.min_panel_area:.4f} {area_unit}")
+        click.echo(f"  Max Area: {report.max_panel_area:.4f} {area_unit}")
+        click.echo(f"  Mean Area: {report.mean_panel_area:.4f} {area_unit}")
         click.echo(f"  Max Aspect Ratio: {report.aspect_ratio_max:.1f}")
 
         click.echo(f"\nQuality Metrics:")

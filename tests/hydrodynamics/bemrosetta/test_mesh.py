@@ -302,7 +302,7 @@ class TestDATHandler:
 
     @pytest.fixture
     def simple_dat_content(self):
-        """Create simple DAT file content (NEMOH format)."""
+        """Create simple DAT file content (legacy count format)."""
         return """    4     1
     0.000000     0.000000     0.000000
     1.000000     0.000000     0.000000

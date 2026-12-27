@@ -5,6 +5,7 @@ physical consistency including symmetry, positive definiteness, and
 physical limits.
 """
 
+from numbers import Real
 from typing import Tuple, List
 import numpy as np
 from loguru import logger
@@ -17,12 +18,17 @@ from digitalmodel.hydrodynamics.diffraction import (
 from ..core.interfaces import ValidatorInterface, ValidationReport
 
 
+def _nonnegative_real(value):
+    return (isinstance(value, Real) and not isinstance(value, bool)
+            and np.isfinite(value) and value >= 0)
+
+
 class CoefficientValidator(ValidatorInterface):
     """Validate hydrodynamic coefficients for physical consistency.
 
     Performs the following checks:
     - Matrix symmetry (added mass and damping should be symmetric)
-    - Positive semi-definiteness (diagonal elements should be non-negative)
+    - Radiation passivity and the sign of added mass diagonals
     - Physical limits (no NaN/Inf values)
     - RAO magnitude non-negativity
 
@@ -51,6 +57,8 @@ class CoefficientValidator(ValidatorInterface):
         self.check_symmetry = check_symmetry
         self.check_positive_definite = check_positive_definite
         self.check_physical_limits = check_physical_limits
+        if not _nonnegative_real(tolerance) or tolerance >= 1:
+            raise ValueError("tolerance must be a finite real number in [0, 1)")
         self.tolerance = tolerance
 
     def validate(self, results: DiffractionResults) -> ValidationReport:
@@ -121,12 +129,25 @@ class CoefficientValidator(ValidatorInterface):
         thresholds = np.zeros(size)
         if size % 6:
             return thresholds
-        rotation = np.arange(size) % 6 >= 3
-        for kind in (~rotation, rotation):
-            block = np.abs(m[np.ix_(kind, kind)])
+        for start in range(0, size, 3):
+            kind = slice(start, start + 3)
+            block = np.abs(m[kind, kind])
             finite = block[np.isfinite(block)]
             thresholds[kind] = self.tolerance * (finite.max() if finite.size else 0.0)
         return thresholds
+
+    def has_negative_damping(self, matrix: np.ndarray) -> bool:
+        """Check dissipation for all velocities, allowing block-local noise."""
+        if not np.isfinite(matrix).all():
+            return False  # reported separately as invalid coefficients
+        # Congruence scaling preserves the sign of v.T B v. Apply the
+        # same per-body, per-unit allowance as for the diagonal check.
+        symmetric = (matrix.astype(float) + matrix.T) / 2
+        symmetric += np.diag(self._negative_threshold(matrix))
+        scale = np.sqrt(np.abs(np.diag(symmetric)))
+        scale[scale == 0] = 1
+        scaled = symmetric / scale[:, None] / scale[None, :]
+        return np.linalg.eigvalsh(scaled)[0] < -1e-12
 
     def _validate_added_mass(self, added_mass: AddedMassSet) -> Tuple[List[str], List[str]]:
         """Validate added mass matrices.
@@ -144,8 +165,15 @@ class CoefficientValidator(ValidatorInterface):
             errors.append("Added mass not evaluated: coefficient set is empty")
             return errors, warnings
 
-        for matrix_obj in added_mass.matrices:
+        matrices = [(matrix, False) for matrix in added_mass.matrices]
+        limit = getattr(added_mass, "infinite_frequency", None)
+        if limit is not None:
+            matrices.append((limit, True))
+        for matrix_obj, limiting in matrices:
             freq = matrix_obj.frequency
+            if not _nonnegative_real(freq) and not (limiting and freq == np.inf):
+                errors.append(f"Invalid added mass frequency: {freq!r}")
+                continue
             m = matrix_obj.matrix
 
             # Check symmetry (added mass should be symmetric)
@@ -155,7 +183,7 @@ class CoefficientValidator(ValidatorInterface):
                         f"Added mass matrix not symmetric at freq={freq:.3f}"
                     )
 
-            # Check positive semi-definite (diagonal elements non-negative)
+            # Check added mass diagonal signs
             if self.check_positive_definite:
                 diag = np.diag(m)
                 if np.any(diag < -self._negative_threshold(m)):
@@ -190,6 +218,10 @@ class CoefficientValidator(ValidatorInterface):
             freq = matrix_obj.frequency
             m = matrix_obj.matrix
 
+            if not _nonnegative_real(freq):
+                errors.append(f"Invalid damping frequency: {freq!r}")
+                continue
+
             # Damping should be symmetric
             if self.check_symmetry:
                 if not np.allclose(m, m.T, rtol=self.tolerance):
@@ -198,12 +230,8 @@ class CoefficientValidator(ValidatorInterface):
                     )
 
             # Radiation damping should be non-negative (energy dissipation)
-            if self.check_positive_definite:
-                diag = np.diag(m)
-                if np.any(diag < -self._negative_threshold(m)):
-                    # AQ-02: negative radiation damping implies energy
-                    # generation and is an error, not a warning.
-                    errors.append(f"Negative damping at freq={freq:.3f}")
+            if self.check_positive_definite and self.has_negative_damping(m):
+                errors.append(f"Negative damping at freq={freq:.3f}")
 
             # Check for NaN/Inf
             if self.check_physical_limits:

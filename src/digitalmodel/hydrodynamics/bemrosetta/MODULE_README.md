@@ -421,7 +421,7 @@ R.A.O.S-VARIATION WITH WAVE PERIOD/FREQUENCY
 ```
 # Comment line (optional)
 ULEN GRAV           # Unit length and gravity
-ISX ISY             # Symmetry flags (0=none, 1=xz symmetry)
+ISX ISY             # Reflection flags for x=0 and y=0
 NPAN                # Number of panels
 X1 Y1 Z1            # Panel 1, vertex 1
 X2 Y2 Z2            # Panel 1, vertex 2
@@ -430,7 +430,12 @@ X4 Y4 Z4            # Panel 1, vertex 4
 ...                 # More panels
 ```
 
-### DAT Mesh File Structure (NEMOH format)
+### DAT mesh files
+
+The writer uses the [Nemoh solver layout](https://lheea.gitlab.io/Nemoh/input-output.html)
+with a symmetry flag, numbered vertices and separate node and panel terminators.
+The reader also accepts coarse geometry with counts on separate lines and the
+legacy single-line count layout below.
 
 ```
 NVERT NPAN          # Number of vertices and panels
