@@ -31,8 +31,9 @@ each row's `gaps` names them.
 
 Each Chen row also carries the Table 1 pipe values (10 in nominal, 0.184 te/m, SMYS 448 MPa, allowable
 tension 5000 kN, minimum bend radius 3.675 m), the Table 3 flex joint (0.305 m, 0.175 te/m,
-EI 4.65e4 kN.m2, EA 4.73e6 kN/m, Poisson 0.3, Can 1) and the current ranges studied (0.5 to 2.0 m/s,
-0 to 180 deg).
+EI 4.65e4 kN.m2, axial stiffness 4.73e6 kN/m, as printed, Poisson 0.3, Can 1) and the current
+ranges studied (0.5 to 2.0 m/s, 0 to 180 deg). EA is Young's modulus (kN/m2) times area (m2), a
+force in kN, so the kN/m value is not an EA; the equivalent EA is not established.
 
 Not established for the Chen rows, and listed in each row's `gaps`:
 

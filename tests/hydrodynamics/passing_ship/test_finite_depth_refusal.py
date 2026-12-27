@@ -35,7 +35,7 @@ def test_finite_depth_is_refused_by_default(depth):
         _calculator(depth).calculate_forces(**SCENARIO)
 
 
-def test_infinite_depth_is_unchanged():
+def test_infinite_depth_matches_wang_far_field():
     """Abeam sway equals the closed form of the kernel for far-apart hulls.
 
     Integrating by parts twice, the double integral tends to
@@ -44,7 +44,7 @@ def test_infinite_depth_is_unchanged():
     """
     y = 20000.0
     sway = _calculator(None).calculate_forces(y, 0.0, 3.0)["sway"]
-    expected = (2 / 3) * 1025 * 3.0**2 * 288**2 * (2 * 200 / 3) ** 2 * 3 / y**4
+    expected = (1 / math.pi) * 1025 * 3.0**2 * 288**2 * (2 * 200 / 3) ** 2 * 3 / y**4
     assert sway == pytest.approx(expected, rel=1e-3)
 
 
