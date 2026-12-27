@@ -1,6 +1,6 @@
 # Passing-ship force knowledge pack
 
-Engineering calculations (EC) · source revision `a4f93b328` · screening
+Engineering calculations (EC) · source revision `cc73875fe` · screening
 
 ## 1. Purpose and scope
 
@@ -11,7 +11,7 @@ moored vessel during a parallel passage. Mooring line demand needs a separate re
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `router` | Vessels, water and stagger sweep to signed loads, peaks and two CSV paths | [src/digitalmodel/passing_ship_forces/workflow.py:L56-L123] |
+| `router` | Vessels, water and stagger sweep to signed loads, peaks and two CSV paths | [src/digitalmodel/passing_ship_forces/workflow.py:L53-L120] |
 
 Table 1. Public definitions and their implementation.
 
@@ -27,6 +27,8 @@ with loads (N and N·m), peak locations and CSV paths. Preserve the original inp
 The method in [src/digitalmodel/hydrodynamics/wang_passing_ship.py:L1-L68]
 cites Wang (1975), p. 247 and Varyani et al. (2003), equations (2.4)–(2.9).
 It integrates parabolic area curves and sums bottom images for finite depth.
+The default doubles the image count until successive loads agree within 0.01%
+or 1e-7 in the working units. Set `n_images` to 10 to reproduce the legacy comparison.
 Positive stagger puts the passing vessel ahead. Positive sway means attraction.
 The peak calculation retains the sign at the largest absolute sample.
 

@@ -294,6 +294,7 @@ def generate_benchmark_report(
         offset, settings.lateral_separation, WangVessel(l1, mv.midship_area),
         WangVessel(pv.length, pv.midship_area), settings.passing_velocity,
         calc.environment.water_density, calc.environment.water_depth,
+        n_images=10,  # Match the legacy benchmark's fixed 21 terms.
     )[2] / 1000
     _ft = lambda v: _tq(v, 'ft').to('m').magnitude
     moored_rows = [("Length (LBP)","950 ft",f"{_ft(950):.2f} m"),
@@ -374,7 +375,7 @@ def generate_benchmark_report(
 <tbody>{_test_rows(mv, chk, sway_word, err_text)}</tbody></table></div>
 <div class="section" id="validation"><h2>Formulation Validation Summary</h2>
 <p>The MathCAD comparison covers abeam values only. At +0.3L the placeholder gives
-{yaw_sample:.2f} kN·m yaw against {yaw_image:.2f} kN·m from the Wang image sum.
+{yaw_sample:.2f} kN·m yaw against {yaw_image:.2f} kN·m from the Wang image sum (10 pairs for the legacy comparison).
 The abeam checks cannot qualify peak loads.</p>
 <h3>Per-DOF Accuracy</h3>
 <table><thead><tr><th>DOF</th><th>Status</th><th>Key Metric</th><th>Notes</th></tr></thead><tbody>
