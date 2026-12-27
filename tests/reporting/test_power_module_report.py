@@ -265,6 +265,35 @@ def test_wrong_arc_value_fails_oracle():
         assert_arc_oracle(case)
 
 
+def assert_commissioning_oracle(cm):
+    """H21: commissioning sequence and resistance criterion by hand (revision P)."""
+    assert cm["fat_step_ids"] == [f"FAT-{k:03d}" for k in range(1, 7)]
+    # Each template step depends on the one before; the subsystem step on the last template step.
+    assert cm["fat_dependencies"] == [[]] + [[f"FAT-{k:03d}"] for k in range(1, 6)]
+    assert cm["fat_001_criterion"] == "R >= 100 MOhm"
+    # 0.1 GOhm = 1e8 ohm, equal to the 100 MOhm limit; the limit is inclusive, so the pass stands.
+    assert cm["at_limit"] == {"passed": 1, "failed": 0, "not_run": 5, "errors": []}
+    # 99.9 MOhm misses the limit, so a stated pass is judged a fail with a critical punch item.
+    assert cm["below_limit"] == {"passed": 0, "failed": 1, "not_run": 5, "errors": []}
+    assert cm["below_limit_punch"] == [
+        "FAT-001 critical: Insulation resistance test: 99.9 MOhm (criterion: R >= 100 MOhm)"]
+    # F20 (open): two results for one step are both counted, with no error.
+    assert cm["f20_duplicate"] == {"passed": 1, "failed": 1, "not_run": 5, "errors": []}
+    assert sum(cm["f20_duplicate"][k] for k in ("passed", "failed", "not_run")) == 7
+
+
+def test_commissioning_oracle_on_committed_and_replayed_results():
+    assert_commissioning_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["commissioning"])
+    assert_commissioning_oracle(builder().calculate()["commissioning"])
+
+
+def test_wrong_commissioning_value_fails_oracle():
+    case = builder().calculate()["commissioning"]
+    case["at_limit"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": []}  # an exclusive limit
+    with pytest.raises(AssertionError):
+        assert_commissioning_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
