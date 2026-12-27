@@ -1,13 +1,13 @@
 {
   "artifacts": {
     "README.md": "86c19a99c750871c425284d8e0a9b520734e9fe1cb5c98df18e14327f2039c59",
-    "changes.json": "875f689eedfc3a90bc1a2ac9d40495721ec18f24a7e4be48541967179653f585",
-    "index.html": "a47c58b71f47c9068f7bedcbe5804af2e4e4720af8c658d1106941468c2c9655",
+    "changes.json": "bbe9d3e02537bfbae9f747136b0872e82d7b711d76986212a5fb660ff892fe54",
+    "index.html": "d2a2a319dcc00c3758c49ed0c78c4137b5d807ec46504d7a63384effd5a11073",
     "results.json": "259859c32d0668bce7aa4e9722eb1a5a38b15dc0d24110c11aa55958b649a761"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_tug_module_report.py",
-  "generator_sha256": "68272172d832f1f9c4f7b17697d787b61e3e4d2d75ad2559cb5002d0acbaa133",
+  "generator_sha256": "c2feceaf7352b7afa143e631bd98129fe1fc300177d9db0e9ef937613c1e9d1c",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "545a1dd5e332ccfc5c6706180461b641579fc4bb",
@@ -15,7 +15,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "src/digitalmodel/tug/__init__.py": "1b0ca2e482fbe5da17406a905263e4a064a36551568f1b116cd66c5691b641ed",
+    "src/digitalmodel/tug/__init__.py": "ffccd7a1ecd7cad4921402526fda74a76b161f6c4cc152f6efa0590630418ae6",
     "src/digitalmodel/tug/_inputs.py": "8dc20e6490ebe12c1f1c16943b8b666e51f6bc0e11fecf854f04d8728a3824a0",
     "src/digitalmodel/tug/bollard_pull.py": "c23d3498263e73b34bb3ffcb63940f6e2170dbbd06c1b941d315d8a1892e2023",
     "src/digitalmodel/tug/constants.py": "0e703efb289125d53ade9f9c454928204bc31b83b50746676d5d1b182997dfe0",

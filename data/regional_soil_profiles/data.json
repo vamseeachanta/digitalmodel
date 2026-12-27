@@ -6,7 +6,7 @@
     {
       "id": "gulf_of_mexico",
       "label": "Gulf of Mexico (US)",
-      "not_established": "only a generic normally consolidated design clay (source S03, grade C); no measured site profile, no sand row and no unit weight row"
+      "not_established": "only a generic normally consolidated design clay (source S03, grade C) whose Gulf of Mexico attribution is assumed: S03 Fig. 3 names no region, and the report's site data are Gulf of Mexico; no measured site profile, no sand row and no unit weight row"
     },
     {
       "id": "north_sea",
@@ -66,8 +66,8 @@
       "id": "gom_generic_nc_clay",
       "region": "gulf_of_mexico",
       "soil_type": "clay",
-      "sites": ["Gulf of Mexico (generic)"],
-      "description": "Generic normally consolidated deepwater clay design profile, Gulf of Mexico: su at the mudline, su gradient and Atterberg limits",
+      "sites": ["Gulf of Mexico (generic; assumed)"],
+      "description": "Generic normally consolidated clay design profile from an MMS deepwater study whose site data are Gulf of Mexico; S03 Fig. 3 names no region (Gulf of Mexico assumed): su at the mudline, su gradient and Atterberg limits",
       "parameters": {
         "su_mudline_kpa": "P30",
         "su_gradient_kpa_per_m": "P31",

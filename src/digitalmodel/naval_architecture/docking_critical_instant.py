@@ -50,6 +50,7 @@ from typing import Iterable
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.floating_dock_screen import FloatingDock
 from digitalmodel.naval_architecture.reference_constants import RHO_SEAWATER_T_M3
 
@@ -57,6 +58,7 @@ __all__ = [
     "BoxHydrostatics",
     "CriticalInstant",
     "DockAtCriticalInstant",
+    "LiftStage",
     "SectionOnBlocks",
     "VirtualGM",
     "ballasting_free_surface_moment",
@@ -64,6 +66,7 @@ __all__ = [
     "critical_instant",
     "critical_instant_upthrust",
     "dock_at_critical_instant",
+    "lift_before_critical_instant",
     "max_trim_for_critical_gm",
     "section_on_blocks",
     "virtual_gm",
@@ -314,6 +317,104 @@ def max_trim_for_critical_gm(
     if reported > boundary or (gm_min <= 0 and reported == boundary):
         trim = math.nextafter(trim, 0.0)
     return trim
+
+
+@dataclass(frozen=True)
+class LiftStage:
+    """The ship on its after block during the lift, before the critical instant."""
+
+    rise_m: float
+    rise_to_critical_m: float
+    upthrust_t: float
+    trim_m: float
+    virtual: VirtualGM
+    at_critical_instant: bool
+
+
+def lift_before_critical_instant(
+    displacement_t: float,
+    kg_m: float,
+    km_m: float,
+    mctc_t_m_per_cm: float,
+    tpc_t_per_cm: float,
+    trim_m: float,
+    lcf_from_aft_m: float,
+    length_bp_m: float,
+    rise_m: float,
+    after_block_from_aft_m: float = 0.0,
+    free_surface_moment_t_m: float = 0.0,
+) -> LiftStage:
+    """Upthrust, trim and effective GM after the blocks rise ``rise_m`` past first touch.
+
+    ``rise_m`` is the rise of the after block relative to the water since it first
+    touched the keel (dock rising, or water level falling). With the lever
+    l = LCF - block, each tonne of P lifts the keel at the block by
+    1 / (100 * TPC) (parallel rise) plus l**2 / (100 * MCTC * L) (trim change), so
+
+        P = rise / (1 / (100 * TPC) + l**2 / (100 * MCTC * L)),
+        trim = trim_m - P * l / (100 * MCTC).
+
+    The rise to the critical instant is P_c / (100 * TPC) + trim_m * l / L, with
+    P_c from ``critical_instant_upthrust``. KM is held at ``km_m`` over the lift
+    (the caller's value; KM at the critical draught matches ``critical_instant``),
+    so the effective GM falls steadily to its least value at the critical instant.
+
+    Accepted domain: displacement, KM, MCTC, TPC and L positive; KG, trim, block
+    position, free-surface moment and rise nonnegative; LCF strictly between the
+    perpendiculars and forward of the block; rise at most the rise to the critical
+    instant (a rise within a relative 1e-9 of it counts as on it). Booleans, NaN,
+    infinities, None, text, complex, masked, datetime and timedelta values are refused.
+    """
+    raw = {
+        "displacement_t": (displacement_t, validate.positive),
+        "kg_m": (kg_m, validate.non_negative),
+        "km_m": (km_m, validate.positive),
+        "mctc_t_m_per_cm": (mctc_t_m_per_cm, validate.positive),
+        "tpc_t_per_cm": (tpc_t_per_cm, validate.positive),
+        "trim_m": (trim_m, validate.non_negative),
+        "lcf_from_aft_m": (lcf_from_aft_m, validate.positive),
+        "length_bp_m": (length_bp_m, validate.positive),
+        "rise_m": (rise_m, validate.non_negative),
+        "after_block_from_aft_m": (after_block_from_aft_m, validate.non_negative),
+        "free_surface_moment_t_m": (free_surface_moment_t_m, validate.non_negative),
+    }
+    x = {}
+    for name, (value, check) in raw.items():
+        try:
+            check(name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        x[name] = _real(name, value)
+    length, lcf, block = x["length_bp_m"], x["lcf_from_aft_m"], x["after_block_from_aft_m"]
+    if not lcf < length:
+        raise ValueError("lcf_from_aft_m must lie between the perpendiculars")
+    if block >= lcf:
+        raise ValueError("after_block_from_aft_m must lie aft of the centre of flotation")
+    lever, mctc, tpc, trim = lcf - block, x["mctc_t_m_per_cm"], x["tpc_t_per_cm"], x["trim_m"]
+    p_crit = 100 * mctc * trim / lever
+    rise_crit = p_crit / (100 * tpc) + trim * lever / length
+    rise = x["rise_m"]
+    at_critical = math.isclose(float(rise), float(rise_crit), rel_tol=1e-9)
+    if at_critical:
+        p, trim_now = p_crit, Fraction(0)
+    elif rise > rise_crit:
+        raise ValueError(
+            f"rise_m {float(rise)!r} is past the critical instant at "
+            f"{float(rise_crit)!r} m: the keel is on the blocks along its length"
+        )
+    else:
+        p = rise / (1 / (100 * tpc) + lever**2 / (100 * mctc * length))
+        trim_now = trim - p * lever / (100 * mctc)
+    v, _ = _virtual_gm_exact(x["displacement_t"], x["km_m"], x["kg_m"], p,
+                             x["free_surface_moment_t_m"])
+    return LiftStage(
+        rise_m=_result(rise),
+        rise_to_critical_m=_result(rise_crit),
+        upthrust_t=v.upthrust_t,
+        trim_m=_result(trim_now),
+        virtual=v,
+        at_critical_instant=at_critical,
+    )
 
 
 # --------------------------------------------------------------------------

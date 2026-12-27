@@ -15,8 +15,13 @@
     "revision": "C"
   },
   {
+    "change": "Refresh the source record after marking the ROM bollard pull basis as assumed in the package overview. The worked results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "D"
+  },
+  {
     "change": "Compare steering force magnitude with bollard pull and exclude edge-only fender contact. The worked example values stay the same.",
     "date": "2026-12-27",
-    "revision": "D"
+    "revision": "E"
   }
 ]

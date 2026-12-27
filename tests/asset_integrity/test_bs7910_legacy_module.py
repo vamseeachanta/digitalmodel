@@ -190,6 +190,52 @@ class TestMakeInitialFlawMonotonous:
         assert list(out["final_flaw_depth"]) == [5.0, 5.0, 5.0]
 
 
+@pytest.mark.parametrize("column", ["final_flaw_length", "final_flaw_depth"])
+@pytest.mark.parametrize("bad", [float("nan"), None, True, "9", -1, float("inf")])
+def test_invalid_flaw_dimensions_cannot_set_the_envelope(column, bad):
+    from digitalmodel.asset_integrity.common.fracture_mechanics_components import (
+        FractureMechanicsComponents,
+    )
+
+    df = pd.DataFrame({"final_flaw_length": [10, 20, 30], "final_flaw_depth": [2, 1, 8]})
+    df[column] = [2, bad, 8]
+    with pytest.raises(ValueError, match=column):
+        FractureMechanicsComponents.make_initial_flaw_monotonous(None, df)
+
+
+def test_saved_initial_depth_is_not_the_depth_at_end_of_life(tmp_path):
+    from digitalmodel.asset_integrity.common.data import AttributeDict
+    from digitalmodel.asset_integrity.common.fracture_mechanics_components import (
+        FractureMechanicsComponents,
+    )
+
+    growth = object.__new__(BS7910_2013)
+    growth.flaw_growth_df = pd.DataFrame({
+        "component": "pipe", "flaw_location": "internal", "flaw_orientation": "axial",
+        "final_flaw_length": 10, "service_life": [0, 5, 10], "final_flaw_depth": [1, 2, 4]})
+    growth.approximate_flaw_growth_df = pd.DataFrame()
+    components = object.__new__(FractureMechanicsComponents)
+    components.cfg = growth.cfg = AttributeDict(
+        Analysis={"result_folder": str(tmp_path) + "/", "file_name": "run"},
+        loading={"histograms": {"from_xlsx": [{"component_index": [0]}]}},
+        default={"settings": {"location_array": ["internal"], "orientation_array": ["axial"],
+                              "service_life": {"values": [10]},
+                              "flaw_growth_properties_columns": growth.flaw_growth_df.columns}})
+    components.histograms_df = pd.DataFrame(columns=["pipe"])
+    components.bs7910_2013_flaw_growth = growth
+    components.bs7910_2013_critical_flaw = SimpleNamespace(
+        result={"internal": {"fracture_limit": pd.DataFrame()}})
+    components.fad = {"option_1": pd.DataFrame()}
+    components.get_initial_allowable_flaw_for_life()
+    components.save_result_tables()
+
+    # Ten years remaining at year 10 - 10 = 0 means a starting depth of 1 mm.
+    initial = pd.read_csv(tmp_path / "run_time_marching_min_initial_flaw.csv")
+    assert initial[["service_life", "final_flaw_depth"]].values.tolist() == [[10, 1]]
+    history = pd.read_csv(tmp_path / "run_flaw_growth.csv")
+    assert history.final_flaw_depth.tolist() == [1, 2, 4]
+
+
 @pytest.fixture
 def pipe():
     """Synthetic pipe with a 10 mm wall. Bypass only the workbook load."""

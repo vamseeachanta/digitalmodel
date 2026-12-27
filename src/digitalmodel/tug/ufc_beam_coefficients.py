@@ -11,7 +11,7 @@ publisher verification.
 
   with the empirical C of Table 4-2 (0.82 hull dominated, 0.92 typical,
   1.02 extensive superstructure; the text gives C = 0.92 +/- 0.1);
-- Eq. 4-3: shape function fyw = (sin t - 0.05 sin 5t)/0.95 (Figure 4-4);
+- Wind shape fyw uses sin(5θ) assumed from Figure 4-4. Printed Eq. 4-3 uses sin(θ) twice.
 - Eq. 4-8 with Table 4-5: normalized wind yaw moment coefficient
   Cxyw = -a1 sin(t 180/tz) for t < tz, a2 sin((t - tz) 180/(180 - tz)) above;
 - Eq. 4-10 (Seelig et al. 1992): transverse current drag coefficient
@@ -127,7 +127,7 @@ def transverse_wind_coefficient(*, empirical_c: float, superstructure_height_m: 
 
 
 def transverse_wind_shape(theta_deg: float) -> float:
-    """Eq. 4-3 shape function fyw(theta_w); theta from the bow, degrees."""
+    """Wind shape from bow angle in degrees, with sin(5θ) assumed from Figure 4-4."""
     t = math.radians(_angle(theta_deg))
     return (math.sin(t) - 0.05 * math.sin(5.0 * t)) / 0.95
 
@@ -292,7 +292,8 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
         },
         "ship_length_m": _pos("waterline_length_m", waterline_length_m),
         "references": [
-            f"{REFERENCE} (assumed): Eq. 4-2, 4-3 and Table 4-2 (transverse wind); Eq. 4-8 and Table 4-5 "
+            f"{REFERENCE} (assumed): Eq. 4-2 and Table 4-2 (transverse wind), "
+            "sin(5θ) assumed from Figure 4-4 for the wind shape. Eq. 4-8 and Table 4-5 "
             "(wind yaw); Eq. 4-10 (transverse current, Seelig et al. 1992); Eq. 4-25 and "
             "Table 4-10 (current yaw eccentricity)",
         ],

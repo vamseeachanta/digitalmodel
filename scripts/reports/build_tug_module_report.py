@@ -39,7 +39,10 @@ SPEC = kit.ReportSpec(
               "Rebinds the reviewed source revision to main commit bc9fc2b9 (the squash merge "
               "of #7185), which holds the bound source bytes. The earlier revision 47d2da49 is "
               "not a commit of main (#8532). No reported value changes."},
-             {"revision": "D", "date": "2026-12-27", "change":
+             {"revision": "D", "date": "2026-12-26", "change":
+              "Refresh the source record after marking the ROM bollard pull basis as assumed "
+              "in the package overview. The worked results are unchanged."},
+             {"revision": "E", "date": "2026-12-27", "change":
               "Compare steering force magnitude with bollard pull and exclude edge-only "
               "fender contact. The worked example values stay the same."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"

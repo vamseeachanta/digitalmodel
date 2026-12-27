@@ -8,7 +8,7 @@ Renders a side-view schematic of a subsea tieback development:
   - N subsea templates, each with M well symbols
   - Flowlines from each template up to the host facility
   - Host facility (FPSO, TLP, SPAR, or fixed platform) at the surface
-  - Annotations: field name, water depth, scale bar, north arrow
+  - Annotations: field name, water depth, distance note, north arrow
 """
 
 from __future__ import annotations
@@ -23,6 +23,9 @@ import matplotlib.patches as mpatches
 import numpy as np
 from matplotlib.figure import Figure
 
+from digitalmodel.common.validate import positive
+
+from ._counts import count
 from .elements.icons import (
     make_fpso_patch,
     make_platform_patch,
@@ -33,7 +36,6 @@ from .elements.icons import (
     WELL_RADIUS,
 )
 from .elements.annotations import (
-    add_scale_bar,
     add_depth_label,
     add_field_name_label,
     add_north_arrow,
@@ -57,11 +59,11 @@ class SubseaTiebackSchematic:
     Parameters
     ----------
     n_templates : int
-        Number of subsea templates (1 – 6 drawn; capped at 6).
+        Number of subsea templates (1–6).
     water_depth_m : float
         Water depth in metres.
     flowline_length_km : float
-        Approximate flowline length in km (drives x-axis scale annotation).
+        Approximate flowline length in km.
     host_type : str
         ``'FPSO'``, ``'TLP'``, ``'SPAR'``, or ``'fixed'``.
     """
@@ -73,11 +75,11 @@ class SubseaTiebackSchematic:
         flowline_length_km: float,
         host_type: str,
     ) -> None:
-        self.n_templates = max(1, min(n_templates, 6))
-        self.water_depth_m = float(water_depth_m)
-        self.flowline_length_km = float(flowline_length_km)
+        self.n_templates = count("n_templates", n_templates, maximum=6)
+        self.water_depth_m = positive("water_depth_m", water_depth_m)
+        self.flowline_length_km = positive("flowline_length_km", flowline_length_km)
         self.host_type = host_type.upper() if host_type.lower() != "fixed" else "fixed"
-        self.x_scale_factor = max(flowline_length_km, 1.0)
+        self.x_scale_factor = self.flowline_length_km
         self.seabed_y = self._compute_seabed_y()
 
     # ------------------------------------------------------------------
@@ -119,7 +121,7 @@ class SubseaTiebackSchematic:
     ) -> list[tuple[float, float]]:
         """Compute well symbol positions relative to a template.
 
-        Well count is clamped to _MAX_WELLS.
+        Each well occupies one slot within the template width.
 
         Parameters
         ----------
@@ -132,9 +134,9 @@ class SubseaTiebackSchematic:
         -------
         list of (x, y) tuples
         """
-        n_wells = min(n_wells, _MAX_WELLS)
+        n_wells = count("n_wells", n_wells, maximum=_MAX_WELLS)
         cx, cy = template_pos
-        spacing = WELL_RADIUS * 3.0
+        spacing = TEMPLATE_WIDTH / n_wells
         y_well = cy - TEMPLATE_HEIGHT / 2.0 - _WELL_Y_BELOW
         total_width = (n_wells - 1) * spacing
         xs = [cx - total_width / 2.0 + i * spacing for i in range(n_wells)]
@@ -158,7 +160,7 @@ class SubseaTiebackSchematic:
         field_name : str
             Field name displayed as the diagram title.
         n_wells : int
-            Wells per template (1–8, clamped).
+            Wells per template (1–8).
         figsize : tuple
             Figure size in inches.
         facecolor : str
@@ -168,7 +170,7 @@ class SubseaTiebackSchematic:
         -------
         matplotlib.figure.Figure
         """
-        n_wells = min(max(n_wells, 1), _MAX_WELLS)
+        n_wells = count("n_wells", n_wells, maximum=_MAX_WELLS)
 
         fig, ax = plt.subplots(figsize=figsize)
         fig.patch.set_facecolor(facecolor)
@@ -214,13 +216,15 @@ class SubseaTiebackSchematic:
 
             # Wells
             well_positions = self.compute_well_positions((tx, ty), n_wells)
+            radius = min(WELL_RADIUS, 0.4 * TEMPLATE_WIDTH / n_wells)
             for wx, wy in well_positions:
                 w_patch = make_well_symbol(cx=wx, cy=wy)
+                w_patch.set_radius(radius)
                 ax.add_patch(_to_axes_patch(w_patch, ax))
                 # Vertical conductor from template to well
                 ax.plot(
                     [wx, wx],
-                    [ty - TEMPLATE_HEIGHT / 2.0, wy + WELL_RADIUS],
+                    [ty - TEMPLATE_HEIGHT / 2.0, wy + radius],
                     color="#6b4f2a",
                     linewidth=0.8,
                     transform=ax.transAxes,
@@ -247,8 +251,8 @@ class SubseaTiebackSchematic:
         add_depth_label(ax, x=0.08, y=(self.seabed_y + _SURFACE_Y) / 2.0,
                         depth_m=self.water_depth_m)
         add_north_arrow(ax, x=0.93, y=0.88)
-        add_scale_bar(ax, x=0.06, y=0.04,
-                      length_km=self.flowline_length_km)
+        ax.text(0.06, 0.04, f"Flowline {self.flowline_length_km:g} km (not to scale)",
+                transform=ax.transAxes, fontsize=8)
 
         # Host type label
         ax.text(
