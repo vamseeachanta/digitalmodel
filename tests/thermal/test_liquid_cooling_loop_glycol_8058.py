@@ -1,8 +1,10 @@
 """Worked glycol cases for #8058. All loads, pipe dimensions and pump curves are assumed."""
 
 import math
+from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.thermal.liquid_cooling_loop import liquid_cooling_loop_screen as screen
 
@@ -43,12 +45,26 @@ def test_glycol_duty_against_energy_balance_and_poiseuille(name, fraction, rho, 
 
 
 def test_pg50_against_published_buildings_validation():
-    # Modelica Buildings v12.0.0, Media.Antifreeze.Validation.PropyleneGlycolWater,
-    # Dymola reference results d[6], cp[6], eta[6] at time 0.5 (25 degC).
+    # Modelica Buildings v12.0.0, Resources/ReferenceResults/Dymola/
+    # Buildings_Media_Antifreeze_Validation_PropyleneGlycolWater.txt: d[6], cp[6] and
+    # eta[6] (X_a = 0.50), value 51 of 101. T = 223.15 + 150 * time K, so 298.15 K.
     props = screen(1, " PG50 ", 20, 10, [[PIPE]], [0])["coolant"]
     assert props["density_kg_m3"] == pytest.approx(1035.78515625, rel=1e-6)
     assert props["cp_j_kgk"] == pytest.approx(3549.416259765625, rel=1e-6)
-    assert props["dynamic_viscosity_pa_s"] == pytest.approx(0.00512012466788, rel=1e-6)
+    assert props["dynamic_viscosity_pa_s"] == pytest.approx(0.005120124667882919, rel=1e-6)
+
+
+def test_cited_w_class_source_ids_exist():
+    # examples/thermal/glycol_loop.md cites S22, S25 and S91 for the W classes.
+    root = Path(__file__).resolve().parents[2]
+    path = root / "docs/research/ai-compute-infrastructure/aic-04-rack-pod-hall-thermal.sources.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entries = data["sources"] if isinstance(data, dict) else data
+    by_id = {e["id"]: e for e in entries}
+    assert "ASHRAE" in by_id["S22"]["citation"] and "liquid cooling" in by_id["S22"]["citation"]
+    assert "W-class" in by_id["S25"]["citation"]
+    assert "W17 to W+" in by_id["S91"]["citation"]
+    assert by_id["S91"]["url"].startswith("https://www.ashrae.org/")
 
 
 def test_pg25_split_and_series_at_35_c():
