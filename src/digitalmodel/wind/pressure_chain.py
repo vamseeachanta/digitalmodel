@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from digitalmodel.wind import coefficients as co
 from digitalmodel.wind.averaging import FroyaTypeModel
 from digitalmodel.wind.mooring import KNOT, comparison
-from digitalmodel.wind.sources import load_register
+from digitalmodel.wind.sources import load_register, non_negative_number, positive_number
 
 #: Density used where a code's own value is not established in the register.
 COMMON_AIR = 1.225
@@ -177,11 +177,13 @@ def _froya() -> FroyaTypeModel:
 
 def froya_height_factor(parts, u10: float, period_s: float) -> float:
     """Area-weighted (U(T, z) / U(T, 10))^2 over ``parts`` = [(area, centroid height), ...]."""
+    parts = [(non_negative_number(a, "area"), positive_number(z, "centroid height")) for a, z in parts]
+    total = positive_number(sum(a for a, _ in parts), "total area")
+    u10 = positive_number(u10, "u10")
     model = _froya()
     u0 = model.reference_speed(u10, period_s, 10.0)
     ref = model.speed(u0, period_s, 10.0)
-    total = sum(a for a, _ in parts)
-    return sum(a * (model.speed(u0, period_s, max(z, 1.0)) / ref) ** 2 for a, z in parts) / total
+    return sum(a * (model.speed(u0, period_s, z) / ref) ** 2 for a, z in parts) / total
 
 
 def ufc_height_factor(hull_area, superstructure_area, waterline_length, superstructure_height):
@@ -203,11 +205,34 @@ def ufc_wind_shape(theta_deg: float) -> float:
 def ship_parts(ship: Ship, ballast: bool = False):
     """Hull and superstructure as (area, centroid height) pairs, the heights of UFC Equation 4-2."""
     hh = ship.hull(ballast) / ship.waterline_length
-    return [(ship.hull(ballast), 0.5 * hh), (ship.superstructure_area, 0.5 * (ship.superstructure_height + hh))]
+    top = ship.superstructure_height + (ship.draft - ship.ballast_draft if ballast else 0)
+    return [(ship.hull(ballast), 0.5 * hh), (ship.superstructure_area, 0.5 * (top + hh))]
+
+
+def _check_geometry(system):
+    if isinstance(system, Ship):
+        dimensions = ("waterline_length", "beam", "draft", "ballast_draft", "superstructure_height")
+        non_negative_number(system.superstructure_area, "superstructure_area")
+        positive_number(system.hull_area, "hull_area")
+    elif isinstance(system, Barge):
+        dimensions = ("length", "beam", "depth", "draft")
+    elif isinstance(system, Dolphin):
+        dimensions = ("diameter", "height_above_water")
+    else:
+        raise TypeError("unknown system")
+    for name in (*dimensions, "water_depth"):
+        positive_number(getattr(system, name), name)
+    if isinstance(system, (Ship, Barge)) and system.draft > system.water_depth:
+        raise ValueError("draft exceeds water depth")
+    if isinstance(system, Ship) and system.ballast_draft > system.draft:
+        raise ValueError("ballast draft exceeds laden draft")
+    if isinstance(system, Barge) and system.freeboard <= 0:
+        raise ValueError("barge draft must be less than depth")
 
 
 def wind_models(system, ballast: bool = False):
     """Coefficient models for ``system``: name -> (coefficient, height treatment, area, parts, clause)."""
+    _check_geometry(system)
     reg = load_register()
     if isinstance(system, Ship):
         c = reg["ship.ufc.c"].require()[system.ship_type]
@@ -245,11 +270,10 @@ def wind_models(system, ballast: bool = False):
     raise TypeError("unknown system")
 
 
-def _height(treatment, system, parts, u10, period_s):
+def _height(treatment, parts, u10, period_s):
     if treatment == "UFC":
-        if isinstance(system, Ship):
-            return ufc_height_factor(parts[0][0], parts[1][0], system.waterline_length, system.superstructure_height)
-        return ufc_height_factor(parts[0][0], 0.0, system.length, 0.0)
+        k = load_register()["ship.ufc.cyw_form"].require()
+        return sum(a * (z / k["hr"]) ** k["exponent"] for a, z in parts) / sum(a for a, _ in parts)
     return froya_height_factor(parts, u10, period_s)
 
 
@@ -261,10 +285,11 @@ def wind_force_matrix(system, ballast: bool = False, speed_m_s=60 * KNOT, period
     pressures = wind_pressure_rows(speed_m_s, period_s)
     seconds = {"1 h": 3600.0, "1 min": 60.0, "30 s": 30.0, "3 s": 3.0}
     out = []
+    models = wind_models(system, ballast)
     for p in pressures:
-        for name, (c, treatment, area, parts, clause) in wind_models(system, ballast).items():
-            h = _height(treatment, system, parts, p["U10_m_s"], seconds[p["period"]])
-            out.append(dict(basis=p["code"], model=name, q10_Pa=p["q10_Pa"], height=h, C=c, A_m2=area,
+        for name, (c, treatment, area, parts, clause) in models.items():
+            h = _height(treatment, parts, p["U10_m_s"], seconds[p["period"]])
+            out.append(dict(basis=p["code"], model=name, ballast=ballast, q10_Pa=p["q10_Pa"], height=h, C=c, A_m2=area,
                             F_kN=p["q10_Pa"] * h * c * area / 1000.0, clause=clause))
     return out
 
@@ -333,9 +358,12 @@ def current_rows(speed=1.0, ship: Ship | None = None, barge: Barge | None = None
     rho = reg["current.ufc.water_density"].require()["salt"]
     alpha = reg["current.dnv.profile"].require()["tidal_exponent"]
     limit = reg["current.ufc.cyc"].require()["speed_limit"]
-    if not speed >= 0:
-        raise ValueError(f"current speed {speed!r} m/s must be a magnitude, 0 or more; "
-                         "give the direction with theta, not the sign of the speed")
+    speed = non_negative_number(speed, "current speed magnitude")
+    for system in (ship, barge, dolphin):
+        _check_geometry(system)
+    for name in ("block_coefficient", "midship_coefficient"):
+        if positive_number(getattr(ship, name), name) > 1:
+            raise ValueError(f"{name} cannot exceed 1")
     if speed < limit:
         ufc_check = f"within UFC moderate range for wide channels, V <= {limit:g} m/s"
     elif speed == limit:

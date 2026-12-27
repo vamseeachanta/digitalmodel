@@ -30,8 +30,8 @@ from digitalmodel.mooring_resilience import Metocean, MooringConfig, ResilienceF
 OUT = Path(__file__).parent
 F = ResilienceFactors()
 
-# Baseline: 120 mm studless chain, 12-line spread, 1000 m, soft clay.
-BASE = MooringConfig(n_lines=12, mbl_kN=15000, line_area_mm2=22600,
+# Baseline: 120 mm studless chain, 8-line spread, 1000 m, soft clay.
+BASE = MooringConfig(n_lines=8, mbl_kN=15000, line_area_mm2=22600,
                      anchor_diameter_m=5.0, anchor_length_m=20.0,
                      soil_su_kpa=60.0, water_depth_m=1000.0)
 BASE_TP = 11.0
@@ -128,7 +128,7 @@ def resilience_map() -> Path:
     pc = ax.pcolormesh(HH, DD, Z, cmap=cmap, norm=norm, shading="auto")
     cb = fig.colorbar(pc, ax=ax, ticks=[0, 1, 2, 3])
     cb.ax.set_yticklabels(["GREEN", "AMBER", "RED", "ESCALATE"])
-    ax.set_title("Mooring resilience by sea state and depth\n120 mm chain, 12 lines, Tp = 11 s")
+    ax.set_title(f"Mooring resilience by sea state and depth\n120 mm chain, {BASE.n_lines} lines, Tp = 11 s")
     ax.set_xlabel("Significant wave height Hs [m]"); ax.set_ylabel("Water depth [m]")
     p = OUT / "resilience_map_Hs_depth.png"
     fig.tight_layout(); fig.savefig(p, dpi=130); plt.close(fig)
@@ -174,7 +174,7 @@ is **ESCALATE**. Otherwise the first applicable condition governs.
 
 ## Baseline unit
 
-12-line spread, 120 mm studless chain (MBL {BASE.mbl_kN:.0f} kN, area
+{BASE.n_lines}-line spread, 120 mm studless chain (MBL {BASE.mbl_kN:.0f} kN, area
 {BASE.line_area_mm2:.0f} mm^2), {BASE.water_depth_m:.0f} m water depth, 5 m x 20 m
 suction anchor in su={BASE.soil_su_kpa:.0f} kPa clay, Hs=3 m / Tp={BASE_TP:.0f} s.
 

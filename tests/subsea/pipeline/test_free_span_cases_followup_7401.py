@@ -20,10 +20,10 @@ def _cases(**overrides):
 
 
 def test_method_cites_sec_6_7_2_for_the_fundamental_frequency():
-    # F105 (2006): Sec. 6.7.2 gives the fundamental frequency; Sec. 6.8 is higher modes.
+    # The assignments of 6.7.2 and 6.8 are assumed pending edition verification.
     method = _cases()[0]["method"]
     assert method == ("DNV-RP-F105 (2006) Sec. 2.3 screening, "
-                      "Sec. 6.7.2 natural frequency (fundamental mode)")
+                      "Sec. 6.7.2 natural frequency (fundamental mode, clause assumed)")
     assert "6.8" not in method
 
 

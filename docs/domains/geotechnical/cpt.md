@@ -132,8 +132,10 @@ The 1994 penetration-rate bands and the requested 2008 backbone calibration
 were not obtained from readable open papers. Consequently, neither numerical
 bands nor a fitted quantitative correction are embedded. The dimensional
 velocity identity is implemented; the source-specific regime and correction
-are not inferred from it. `correct_partial_drainage` always retains the
-measured resistance and returns `NOT_EVALUATED` with no corrected value.
+are not inferred from it. `correct_partial_drainage` retains any
+measured resistance and returns `NOT_EVALUATED` with no corrected value. A row
+without qn (no u2) passes `None`; the result is then `NOT_EVALUATED` with no
+measured value and the reason "qn is unavailable".
 Published worked-point, monotonic-backbone and asymptote tests remain deferred
 with the unimplemented fit. Toy bands in tests exercise the interface only;
 they are explicitly synthetic and are never library defaults.
