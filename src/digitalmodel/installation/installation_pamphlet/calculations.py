@@ -648,8 +648,11 @@ def compute_splashzone_set(
             missing.extend(f"{block}.{key}" for key in fields
                            if not isinstance(values, dict) or values.get(key) is None)
         if missing:
-            out.append({"id": rec.get("id"), "item": it.get("item"), "kind": it.get("kind"),
-                        "status": "NOT_EVALUATED", "reason": "Missing " + ", ".join(missing)})
+            row = {"id": rec.get("id"), "item": it.get("item"), "kind": it.get("kind"),
+                   "status": "NOT_EVALUATED", "reason": "Missing " + ", ".join(missing)}
+            if heavy_lift_env is not None:
+                row["combined_hs_by_tp"] = {f"{t:.1f}": None for t in _period_grid(tp_grid_s)}
+            out.append(row)
             continue
         env = compute_splashzone_envelope(rec, tp_grid_s)
         env["item"] = it.get("item")

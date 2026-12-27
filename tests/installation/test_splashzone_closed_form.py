@@ -115,3 +115,4 @@ def test_incomplete_lift_279(block, field):
     assert good["combined_hs_by_tp"]["8.0"] == 2.5
     assert missing["item"] == "partial" and missing["status"] == "NOT_EVALUATED"
     assert field in missing["reason"]
+    assert missing["combined_hs_by_tp"] == {"8.0": None}
