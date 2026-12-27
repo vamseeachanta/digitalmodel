@@ -1,0 +1,9 @@
+{
+  "name": "advance_report_revision",
+  "need": "Use when a module report needs a new revision after an approved change to calculated results.",
+  "replaces": "Choose the next letters, edit the builder history, rebuild the report and check the previous rows and bundle digests by hand.",
+  "input": "revision.yaml with slug, date (YYYY-MM-DD) and change (approved text).",
+  "output": "Updated builder and five files in docs/reports/modules/<slug>/ with a JSON revision consistency check on stdout.",
+  "example": "python scripts/reusable/advance_report_revision.py revision.yaml --dry",
+  "minutes_saved_per_use": 5
+}
