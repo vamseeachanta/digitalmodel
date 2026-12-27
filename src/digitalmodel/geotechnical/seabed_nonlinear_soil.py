@@ -217,7 +217,10 @@ def uplift_resistance_kn_per_m(
     upwards, so 0 <= z <= z0 <= zmax. ``suction_start_penetration_m`` is
     zP=0; ``None`` means suction has not started, which is accepted only
     while the unbounded resistance is not negative. During a second uplift
-    A_UL can become negative as suction decays. At loss of contact (z = 0)
+    A_UL can become negative as suction decays (P0 below Pu-suc(z)); then
+    H_UL lies outside 0 to 1, and the result is the suction-decay bound when
+    Eq (5) falls below it and is refused as not established when Eq (5)
+    lies above it. At loss of contact (z = 0)
     the reaction is zero. Returns the bounded and unbounded resistance,
     the bound and whether it governs.
     """
@@ -260,6 +263,14 @@ def uplift_resistance_kn_per_m(
     else:
         bound = math.exp(min(0.0, (z - z_p0) / (lam * z_max))) * pu_suc
     limited = unbounded < bound
+    if a_ul < 0.0 and not limited:
+        # A negative A_UL puts H_UL outside 0 to 1, so Eq (5) no longer lies
+        # between P0 and Pu-suc(z). Below the suction-decay bound the bound
+        # governs; above it (past the singularity A_UL + delta_zeta = 0) the
+        # value can reach many times Pu(z) and is not established.
+        raise SeabedSoilModelError(
+            f"uplift resistance not established: A_UL = {a_ul!r} is negative and Eq (5) "
+            f"gives {unbounded!r} kN/m above the suction bound {bound!r} kN/m")
     return {
         "resistance_kn_per_m": bound if limited else unbounded,
         "unbounded_kn_per_m": unbounded,
@@ -430,7 +441,9 @@ def penetration_history_response(
     only after suction has started (not established). zP=0 is found from
     the signs of the unbounded resistance at the two ends of a step, so a
     step that passes into suction and out again, or lifts off in one step,
-    does not record it: steps should be small against D/Kmax.
+    does not record it: steps should be small against D/Kmax. An uplift step
+    with a negative A_UL whose Eq (5) value lies above the suction-decay
+    bound is refused as not established (see uplift_resistance_kn_per_m).
 
     ``penetrations_m`` is a non-empty array of finite values (negative
     means above the mudline). The soil extra buoyancy, Eq (15), is not

@@ -176,3 +176,35 @@ def test_second_uplift_reaches_decay_bound_with_negative_a_ul():
     # Eqs (5)-(9) at 0.0026 m. A_UL = -0.001323527, denominator = 12.855819330.
     assert out["mode"][-26] == "uplift"
     assert out["resistance_kn_per_m"][-26] == pytest.approx(-0.131761496, abs=1e-9)
+
+
+THIRD_UPLIFT = dict(contact_diameter_m=1.0, su_mudline_kpa=5.0, su_gradient_kpa_per_m=2.0,
+                    a=6.0, b=0.25, k_max=150.0, f_suc=0.7, lambda_suc=0.6, lambda_rep=0.2)
+
+
+def test_third_uplift_past_negative_a_ul_singularity_is_refused():
+    # Second-reader history. The final uplift starts at P0 = -0.467275 kN/m.
+    # At 0.00005 m: A_UL = -0.126923703, delta_zeta = 0.1275, sum 0.000576297,
+    # so H_UL = 221.2 and Eq (5) gives +44.490574 kN/m, about 118 Pu(z) (0.377238).
+    # A negative A_UL puts H_UL outside 0 to 1; above the suction bound that
+    # branch is not established, so the step is refused.
+    history = [0.028, 0.0126, 0.0127, 0.0008, 0.0009, 0.00005]
+    with pytest.raises(SeabedSoilModelError, match="not established"):
+        penetration_history_response(penetrations_m=history, **THIRD_UPLIFT)
+    # One step earlier the same history is accepted.
+    out = penetration_history_response(penetrations_m=history[:-1], **THIRD_UPLIFT)
+    assert out["mode"][-1] == "repenetration"
+
+
+def test_third_uplift_direct_call_refuses_the_spike():
+    # Same state as the final step, given to the mode function directly.
+    out = penetration_history_response(
+        penetrations_m=[0.028, 0.0126, 0.0127, 0.0008, 0.0009], **THIRD_UPLIFT)
+    p0 = float(out["resistance_kn_per_m"][-1])
+    assert p0 == pytest.approx(-0.467275, abs=5e-7)
+    kw = {k: v for k, v in THIRD_UPLIFT.items() if k != "lambda_rep"}
+    with pytest.raises(SeabedSoilModelError, match="not established"):
+        uplift_resistance_kn_per_m(
+            penetration_m=0.00005, start_penetration_m=0.0009, start_resistance_kn_per_m=p0,
+            max_penetration_m=float(out["max_penetration_m"][-1]),
+            suction_start_penetration_m=float(out["suction_start_penetration_m"][-1]), **kw)
