@@ -15013,33 +15013,33 @@ families:
     body_sha256: 80a351e09c60fef50f3bc0952ebc35e7b46744aa827f58d89508931e85728be0
   - path: &aae5b5bb33f src/digitalmodel/structural/fatigue/analysis.py
     symbol: &a2a0c70d752 FatigueAnalysisEngine.analyze_psd
-    line: 463
+    line: 478
     kind: function
     what: *a28b9c3911c
     signals: *a653af6d17d
     relation: independent
     module: structural/fatigue
-    file_sha256: 098c0f57e96557d5c48cc18e1672bb995593713c05512f3299442ca5c6bbbf01
+    file_sha256: 9f3ed4e57817d2b24115b168bdcb34c8d24eb34c46469074d29a7fcdffddbcaa
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L463-L576'
+      evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L478-L590'
     delegates_to:
     - {path: *aae5b5bb33f, symbol: &aae1c58f968 FatigueAnalysisEngine._perform_frequency_validation}
-    body_sha256: 09e031df8e995db0ce638041cd43abb21d37e1953146a4092926c1757eaa29b8
+    body_sha256: a3e5e3e9851a8e685d1a67d1aea20695665b1adaba2ebfcad4e3efe1ca941592
   - path: *aae5b5bb33f
     symbol: *aae1c58f968
-    line: 853
+    line: 884
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: structural/fatigue
-    file_sha256: 098c0f57e96557d5c48cc18e1672bb995593713c05512f3299442ca5c6bbbf01
+    file_sha256: 9f3ed4e57817d2b24115b168bdcb34c8d24eb34c46469074d29a7fcdffddbcaa
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L853-L876'
+      evidence: 'src/digitalmodel/structural/fatigue/analysis.py:L884-L907'
     body_sha256: 602f8d9f85d57633d9c14210e30b403993e50242263aa0d25f7296b03ef3c324
   - path: &a3b25fa582f src/digitalmodel/structural/fatigue/frequency_domain.py
     symbol: &a31596fd0f2 NarrowBandMethod.calculate_damage_rate
@@ -57700,14 +57700,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness_codes/iso_13623.py
   symbol: Iso13623Strategy._solve_collapse_pressure
-  line: 160
+  line: 165
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness_codes/pd_8010_2.py
   symbol: Pd80102Strategy._solve_collapse_pressure
-  line: 164
+  line: 169
   families:
   - *ada1ca9f368
   disposition: needs_review
