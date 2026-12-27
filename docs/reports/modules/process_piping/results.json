@@ -657,6 +657,34 @@
       "relative_roughness": 0.0,
       "reynolds": 1000.0
     },
+    "list_trim": {
+      "fill_fractions": [
+        0.5,
+        1.0
+      ],
+      "hydrostatics": {
+        "displacement_t": 10000.0,
+        "kg_m": 8.0,
+        "km_t_m": 10.0,
+        "lbp_m": 100.0,
+        "lcf_m": 50.0,
+        "mct_t_m_per_m": 1000.0,
+        "tcg_m": 0.0,
+        "tonnes_per_m_immersion": 100.0
+      },
+      "tanks": [
+        {
+          "capacity_m3": 100.0,
+          "density_t_m3": 1.0,
+          "free_surface_inertia_long_m4": 200.0,
+          "free_surface_inertia_m4": 50.0,
+          "name": "tank 1",
+          "x_m": 80.0,
+          "y_m": 5.0,
+          "z_m": 2.0
+        }
+      ]
+    },
     "minor_loss": {
       "k": 0.5,
       "velocity_m_s": 2.0
@@ -867,6 +895,90 @@
       "velocity_m_s": 2.435146758921,
       "within_velocity_limit": true
     }
+  },
+  "list_trim": {
+    "assumptions": [
+      "hydrostatics are for the condition with the tank set empty",
+      "KM_T, LCF, MCT and TPM held at the reference draft (small-weight method)",
+      "tank centroids fixed at the given points; no shift with fill level for tanks without a centroid_table",
+      "longitudinal free surface reduces MCT only for tanks given free_surface_inertia_long_m4 or that column of free_surface_table",
+      "free-surface inertias fixed at the given values for tanks without a free_surface_table; linear in fill fraction in each free_surface_table",
+      "trim + by the stern, list + to starboard, x from the aft perpendicular"
+    ],
+    "references": [
+      "Small-weight method: sinkage w / TPM, trim change -w (x - LCF) / MCT 1 m",
+      "tan(list) = TCG / GM with free-surface-corrected GM (naval_architecture.stability.list_angle_deg; EN400 3.4, 4.8.5 assumed)",
+      "Free-surface correction rho i / displacement (naval_architecture.stability.free_surface_correction)",
+      "Longitudinal free surface: MCT 1 m = D GM_L / L reduced by sum rho i_L / L",
+      "Hydrostatic table: linear interpolation in displacement, mean LCF for added buoyancy and final LCF for end drafts"
+    ],
+    "steps": [
+      {
+        "added_mass_t": 50.0,
+        "displacement_t": 10050.0,
+        "draft_change_aft_m": -0.251503006012,
+        "draft_change_fwd_m": 1.251503006012,
+        "fill_fraction": 0.5,
+        "free_surface_correction_long_m": 0.01990049751244,
+        "free_surface_correction_m": 0.004975124378109,
+        "gm_t_m": 2.024875621891,
+        "hydrostatics_basis": "reference draft (small-weight method)",
+        "kg_m": 7.970149253731,
+        "km_t_m": 10.0,
+        "lcf_m": 50.0,
+        "list_deg": 0.7038439482214,
+        "list_status": "estimate",
+        "mass_ratio": 0.005,
+        "mct_effective_t_m_per_m": 998.0,
+        "sinkage_m": 0.5,
+        "tank_centroids": [
+          {
+            "name": "tank 1",
+            "x_m": 80.0,
+            "y_m": 5.0,
+            "z_m": 2.0
+          }
+        ],
+        "tcg_m": 0.02487562189055,
+        "trim_change_m": -1.503006012024,
+        "trim_status": "estimate"
+      },
+      {
+        "added_mass_t": 100.0,
+        "displacement_t": 10100.0,
+        "draft_change_aft_m": -0.5,
+        "draft_change_fwd_m": 2.5,
+        "fill_fraction": 1.0,
+        "free_surface_correction_long_m": 0.0,
+        "free_surface_correction_m": 0.0,
+        "gm_t_m": 2.059405940594,
+        "hydrostatics_basis": "reference draft (small-weight method)",
+        "kg_m": 7.940594059406,
+        "km_t_m": 10.0,
+        "lcf_m": 50.0,
+        "list_deg": 1.377037193773,
+        "list_status": "estimate",
+        "mass_ratio": 0.01,
+        "mct_effective_t_m_per_m": 1000.0,
+        "sinkage_m": 1.0,
+        "tank_centroids": [
+          {
+            "name": "tank 1",
+            "x_m": 80.0,
+            "y_m": 5.0,
+            "z_m": 2.0
+          }
+        ],
+        "tcg_m": 0.04950495049505,
+        "trim_change_m": -3.0,
+        "trim_status": "estimate"
+      }
+    ],
+    "tanks": [
+      "tank 1"
+    ],
+    "tool": "ballast_list_trim",
+    "warnings": []
   },
   "minor_loss_head_m": 0.1019716212978,
   "network": {
