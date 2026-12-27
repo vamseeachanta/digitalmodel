@@ -13,6 +13,8 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_laz
 
 import shutil
 
+from digitalmodel.common.batch_paths import check_outputs
+
 from assetutilities.common.data import SaveData
 
 from digitalmodel.solvers.orcaflex.iterate_settings import iterate_settings
@@ -54,6 +56,15 @@ class OrcaflexIterativeRuns:
         missing = [name for name in filenames if not os.path.isfile(name)]
         if missing:
             raise FileNotFoundError(f"Input files not found: {', '.join(missing)}")
+
+        outputs = []
+        for entry, name in zip(cfg_files, filenames):
+            if "iterate_yml" in entry:
+                copy_name = self.get_filename_copy(name)
+                trial = self.get_iterative_filename(copy_name)
+                outputs.extend([copy_name, trial["iterative_filename_with_ext"],
+                                os.path.splitext(name)[0] + ".sim"])
+        check_outputs(filenames, outputs)
 
         for cfg_file, filename in zip(cfg_files, filenames):
             if "iterate_yml" not in cfg_file:
@@ -173,6 +184,9 @@ class OrcaflexIterativeRuns:
         return filename_components
 
     def run_iterative_simulations(self):
+        overwrite = iterate_settings(self.cfg).get("overwrite_data", False)
+        if not isinstance(overwrite, bool):
+            raise ValueError("overwrite_data must be a boolean")
         for iterative_filename in self.iterative_filenames:
             filename_with_ext = iterative_filename["iterative_filename_with_ext"]
             filename_save_data = iterative_filename["source_filename"]
@@ -188,7 +202,7 @@ class OrcaflexIterativeRuns:
             check_simulation(model, context=filename_with_ext)
 
             model.SaveSimulation(filename_save_simulation)
-            if iterate_settings(self.cfg)["overwrite_data"]:
+            if overwrite:
                 model.SaveData(filename_save_data)
 
             logging.info(f"Finished running iterative file: {filename_with_ext}")

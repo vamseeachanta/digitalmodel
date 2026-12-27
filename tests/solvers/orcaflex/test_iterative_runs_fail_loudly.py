@@ -105,3 +105,26 @@ def test_second_call_does_not_repeat_the_first(tmp_path, runs):
         runner.prepare_iterative_runs(configure(tmp_path / name, ["a"]))
     runner.run_iterative_simulations()
     assert len(saved) == 1 and "two" in saved[0][1]
+
+
+@pytest.mark.parametrize("other", ["_a", "_a_01"])
+def test_iteration_copy_preserves_inputs(tmp_path, runs, other):
+    cfg = configure(tmp_path, ["a", other])
+    target = tmp_path / f"{other}.yml"
+    target.write_text("WaterDepth: 200")
+    with pytest.raises(ValueError, match="overwrite"):
+        runs[0].prepare_iterative_runs(cfg)
+    assert target.read_text() == "WaterDepth: 200"
+
+
+def test_overwrite_requires_boolean(tmp_path, runs):
+    runner, saved = runs
+    cfg = configure(tmp_path, ["a"])
+    cfg["orcaflex"]["iterate"]["overwrite_data"] = "false"
+    runner.prepare_iterative_runs(cfg)
+    with pytest.raises(ValueError, match="overwrite_data"):
+        runner.run_iterative_simulations()
+    assert not saved
+    cfg["orcaflex"]["iterate"].clear()
+    runner.run_iterative_simulations()
+    assert saved[0][2] is None

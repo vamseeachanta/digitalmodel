@@ -541,7 +541,7 @@ def test_modal_peak_node_and_shares(tmp_path):
     values, nodes, shares, largest, selected = _modal(tmp_path).get_mode_dof_responses(shapes)
     assert values == {"X": 0.8, "Y": -0.6}
     assert nodes == {"X": 3, "Y": 2}
-    assert shares == {"X": 64.0, "Y": 36.0}
+    assert shares == pytest.approx({"X": 64.0, "Y": 36.0})
     assert (largest, selected) == (0.8, {"X": True, "Y": False})
 
 
@@ -851,3 +851,30 @@ def test_thread_choice_ignores_small_inputs_and_is_never_zero(monkeypatch):
         performance_monitor.psutil, "virtual_memory", lambda: SimpleNamespace(available=0.3e9, total=8e9)
     )
     assert performance_monitor.ResourceManager().calculate_optimal_threads([__file__]) == 1
+
+
+def test_small_modal_peaks(tmp_path):
+    frame = pd.DataFrame(dict(node=[1, 1], dof=["X", "Y"], shapeWrtGlobal=[.0004, .0003]))
+    modal = _modal(tmp_path)
+    _, _, shares, _, selected = modal.get_mode_dof_responses(frame)
+    assert shares == pytest.approx({"X": 64, "Y": 36})
+    assert selected == {"X": True, "Y": False}
+    frame["shapeWrtGlobal"] = 0.
+    assert modal.get_mode_dof_responses(frame)[2] == {"X": 0, "Y": 0}
+
+
+@pytest.mark.parametrize("value", [-1, 101, np.nan, True, "50"])
+def test_modal_percentage_domain(tmp_path, value):
+    modal = _modal(tmp_path)
+    modal.cfg["default"]["Analysis"]["Analyze"]["modal"]["dof_analysis"]["threshold_percentages"]["X"] = value
+    frame = pd.DataFrame(dict(node=[1, 1], dof=["X", "Y"], shapeWrtGlobal=[1., 0.]))
+    with pytest.raises(ValueError):
+        modal.get_mode_dof_responses(frame)
+
+
+def test_modal_report_collision(tmp_path):
+    modal = _modal(tmp_path)
+    modal.cfg["Files"] = [dict(Name=f"{case}/model.yml", Label=case) for case in ("one", "two")]
+    modal.run_by_file = lambda file: pytest.fail("started before checking report names")
+    with pytest.raises(ValueError, match="Duplicate"):
+        modal.run_modal_analysis(modal.cfg)

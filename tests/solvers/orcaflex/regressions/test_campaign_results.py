@@ -1,0 +1,180 @@
+"""Orcina 10.2a Code checks, RangeGraphResult and annual exposure examples."""
+
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.solvers.orcaflex import orcaflex_api as api
+from digitalmodel.solvers.orcaflex.orcaflex_analysis_components import OrcaFlexAnalysis
+
+
+class Config(dict):
+    __getattr__ = dict.__getitem__
+
+
+@pytest.fixture
+def campaign(monkeypatch):
+    monkeypatch.setitem(
+        sys.modules,
+        "OrcFxAPI",
+        SimpleNamespace(DLLVersion=lambda: "10.2a", SpecifiedPeriod=lambda: None),
+    )
+    column = dict(
+        Variable="Tension",
+        AdditionalData=["Max"],
+        Label=["Max"],
+        Command="Range Graph",
+        SimulationPeriod=[],
+        ArcLength=[],
+    )
+    cfg = Config(
+        default={
+            "Analysis": {"RangeGraph": {"flag": False}, "time_series": {"flag": True}},
+            "rain_flow": {"bins": 1, "range": [0, 10]},
+        },
+        Files={
+            "data_source": "yml",
+            "data": [
+                dict(
+                    Name="one.yml",
+                    ObjectName="L1",
+                    SimulationDuration=3600,
+                    ProbabilityRatio=0.25,
+                    Label="LC1",
+                )
+            ],
+        },
+        Analysis={"input_files": {"no_ext": ["one"]}},
+        time_series=[{"Label": "stress"}],
+        Summary=[{"Columns": [column]}],
+        RangeGraph=[column],
+    )
+    run = OrcaFlexAnalysis(cfg)
+    run.get_simulation_filenames()
+    run.HistogramAllFiles = [[np.array([4])]]
+    run.histogram_labels = ["stress"]
+    return run
+
+
+def results(run, graph, summary=False):
+    model = {"L1": SimpleNamespace(RangeGraph=lambda *args, **kwargs: graph)}
+    if summary:
+        return run.postProcessSummary(
+            model, pd.DataFrame(), 0, "one", "L1", "one.sim", 0
+        )
+    return run.postProcessRange(model, run.cfg, "L1")[0]
+
+
+@pytest.mark.parametrize(
+    "version, peak", [("10.1b", 1.20), ("10.2a", 1.44), ("11.6b", 1.44)]
+)
+def test_method_one(campaign, version, peak):
+    sys.modules["OrcFxAPI"].DLLVersion = lambda: version
+    variable = "API STD 2RD Method 1"
+    campaign.cfg.RangeGraph[0]["Variable"] = variable
+    graph = SimpleNamespace(X=[0, 1], Max=[1.21, 1.44])
+    assert results(campaign, graph)[variable].max() == pytest.approx(peak)
+    assert results(campaign, graph, True).Max.iloc[0] == pytest.approx(peak)
+
+
+def test_missing_case_blocks_totals(campaign):
+    campaign.cfg.Files["data"].append(
+        dict(campaign.cfg.Files["data"][0], Name="two.yml")
+    )
+    campaign.get_simulation_filenames()
+    campaign.get_model_from_filename = lambda file_name: (
+        {} if file_name == "one.yml" else None
+    )
+    campaign.post_process_histograms = lambda *args: [np.array([4])]
+    campaign.postProcessRange = lambda *args: [120]
+    campaign.cfg["Summary"] = []
+    with pytest.raises(RuntimeError, match="two.yml"):
+        campaign.postProcess()
+
+
+@pytest.mark.parametrize("summary", [False, True])
+def test_unknown_line(campaign, summary):
+    campaign.cfg.RangeGraph[0]["ObjectName"] = "L22"
+    with pytest.raises(KeyError, match="L22"):
+        results(campaign, SimpleNamespace(X=[0], Max=[120]), summary)
+
+
+def test_range_columns(campaign):
+    campaign.cfg.RangeGraph[0]["AdditionalData"] = ["Max", "Min"]
+    table = results(campaign, SimpleNamespace(X=[0, 1], Max=[100, 120], Min=[60, 80]))
+    assert list(table.Tension) == list(table["Tension Max"]) == [100, 120]
+    assert list(table["Tension Min"]) == [60, 80]
+
+
+def test_summary_deviation(campaign):
+    labels = ["Min", "StdDev"]
+    campaign.cfg.RangeGraph[0].update(AdditionalData=labels, Label=labels)
+    graph = SimpleNamespace(X=[0], Min=[10], StdDev=[30])
+    assert results(campaign, graph, True).StdDev.iloc[0] == np.std([10, 70])
+
+
+@pytest.mark.parametrize(
+    "seconds, probability",
+    [
+        (-3600, 0.25),
+        (0, 0.25),
+        (True, 0.25),
+        (np.inf, 0.25),
+        (3600, 25),
+        (3600, np.nan),
+        (3600, False),
+        (3600, -0.1),
+    ],
+)
+def test_exposure(campaign, seconds, probability):
+    campaign.simulation_SimulationDuration[0] = seconds
+    campaign.simulation_ProbabilityRatio[0] = probability
+    with pytest.raises(ValueError):
+        campaign.prepare_histogram_bins_for_output()
+
+
+def test_ratio_histogram(campaign):
+    campaign.generate_cummulative_histograms()
+    assert campaign.file_label_array[0] == "LC1"
+    assert campaign.all_histogram_file_dfs[1].stress.item() == 4 * 8766 * 0.25
+
+
+@pytest.mark.parametrize("requested", ["11.6c", "11.60"])
+def test_unavailable_build(monkeypatch, tmp_path, requested):
+    dll = tmp_path / "solver.dll"
+    dll.touch()
+    monkeypatch.delitem(sys.modules, "OrcFxAPI", raising=False)
+    monkeypatch.setattr(api, "_record", None)
+    monkeypatch.setattr(api, "installed_versions", lambda: {"11.6": str(dll)})
+    fake = SimpleNamespace(setLibPath=lambda path: None, DLLVersion=lambda: "11.6b")
+    monkeypatch.setattr(api.importlib, "import_module", lambda name: fake)
+    with pytest.raises(api.OrcaFlexVersionUnavailableError):
+        api.configure(requested)
+    if requested == "11.6c":
+        with pytest.raises(api.OrcaFlexVersionUnavailableError):
+            api.api()
+
+
+def test_full_campaign_totals(campaign):
+    campaign.cfg.Files["data"][0]["ProbabilityRatio"] = 0.5
+    campaign.cfg.Files["data"].append(
+        dict(campaign.cfg.Files["data"][0], Name="two.yml", Label="LC2")
+    )
+    campaign.get_simulation_filenames()
+
+    def load(file_name):
+        peak = 120 if file_name == "one.yml" else 240
+        graph = SimpleNamespace(X=[0], Max=[peak])
+        return {"L1": SimpleNamespace(RangeGraph=lambda *args, **kwargs: graph)}
+
+    campaign.get_model_from_filename = load
+    campaign.post_process_histograms = lambda *args: [
+        np.array([(4, 12)[campaign.fileIndex]])
+    ]
+    campaign.postProcess()
+    campaign.generate_cummulative_histograms()
+    assert campaign.SummaryDFAllFiles[0].Max.max() == 240
+    assert campaign.all_histogram_file_dfs[2].stress.item() == (4 + 12) * 0.5 * 8766

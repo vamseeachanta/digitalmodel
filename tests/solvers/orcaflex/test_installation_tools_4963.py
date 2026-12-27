@@ -204,7 +204,7 @@ def test_line_type_from_supplied_template(tmp_path):
     OrcaflexLineTypes().get_umbilical_properties(line, cfg=None)
     written = yaml.safe_load((tmp_path / "U1.yml").read_text())["LineTypes"]["U1"]
     # sqrt(4 * 60 / (pi * 1025)) = 0.2730 m
-    assert written["OD"] == pytest.approx(0.2730)
+    assert written["OD"] == pytest.approx((240 / (math.pi * 1025)) ** 0.5)
     assert written["MassPerUnitLength"] == pytest.approx(0.12)
     assert written["Category"] == "General"
 

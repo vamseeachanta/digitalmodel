@@ -33,6 +33,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import os
+import re
 import sys
 import threading
 from typing import Any, Dict, Optional
@@ -140,16 +141,10 @@ def installed_versions() -> Dict[str, str]:
 
 def _resolve_version(requested: str) -> str:
     versions = installed_versions()
-    candidates = {key: value for key, value in versions.items()}
-    path = candidates.get(requested)
-    if path is None:
-        # Accept "11.6c" against an installed "11.6": the registry keys the
-        # major.minor line, the DLL carries the build letter.
-        prefix_matches = sorted(
-            key for key in candidates if requested.startswith(key)
-        )
-        if len(prefix_matches) == 1:
-            path = candidates[prefix_matches[0]]
+    path = versions.get(requested)
+    if path is None and requested[-1:].isalpha():
+        # Registry keys may omit the DLL build letter.
+        path = versions.get(requested[:-1])
     if path is None:
         raise OrcaFlexVersionUnavailableError(
             f"OrcaFlex version {requested!r} is not installed on this host. "
@@ -254,6 +249,8 @@ def configure(
                 f"{__name__}.api() instead of importing it directly."
             )
 
+        if requested_version is not None and not re.fullmatch(r"\d+\.\d[a-z]?", str(requested_version)):
+            raise OrcaFlexVersionUnavailableError(f"Invalid OrcaFlex version {requested_version!r}")
         selected: Optional[str] = None
         if lib_path is not None:
             selected = os.path.abspath(str(lib_path))
@@ -286,6 +283,15 @@ def configure(
 
         resolved["resolved_lib_path"] = _current_lib_path() or selected
         resolved["resolved_version"] = _dll_version(binding)
+        if requested_version is not None and not re.fullmatch(
+            re.escape(str(requested_version)) + ("" if str(requested_version)[-1].isalpha() else "[a-z]?"),
+            resolved["resolved_version"] or "",
+        ):
+            resolved["version_error"] = (
+                f"Requested OrcaFlex {requested_version}, loaded {resolved['resolved_version']}"
+            )
+            _record = resolved
+            raise OrcaFlexVersionUnavailableError(resolved["version_error"])
         _record = resolved
         return dict(resolved)
 
@@ -349,6 +355,8 @@ def api():
     with _lock:
         if _record is None:
             _configure_unpinned()
+        if _record and _record.get("version_error"):
+            raise OrcaFlexVersionUnavailableError(_record["version_error"])
         return importlib.import_module(_MODULE)
 
 

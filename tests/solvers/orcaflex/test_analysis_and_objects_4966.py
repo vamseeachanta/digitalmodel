@@ -386,7 +386,7 @@ def test_object_extra_location(objects, cfg, expected):
 def test_object_extra_from_arc_length(objects):
     extra, arc_range = objects.get_objectExtra(
         {"Variable": "Effective tension", "ArcLength": [12.5]}, LINE)
-    assert extra == ("line", (12.5,), {}) and arc_range is None
+    assert extra == ("line", (), {"ArcLength": 12.5}) and arc_range is None
 
 
 @pytest.mark.parametrize("cfg, match", [
@@ -439,7 +439,7 @@ def test_orcaflex_objects_tuple(objects):
            "Variable": "Effective tension", "Statistic_Type": "Max"}
     assert objects.get_orcaflex_objects(model_dict, cfg) == (
         LINE, ("period", 20.0, 100.0), ("arc", 5.0, 15.0),
-        ("line", (5.0, 15.0), {}), "Effective tension", "Max")
+        None, "Effective tension", "Max")
 
 
 def test_orcaflex_objects_end_location_from_object_extra(objects):
@@ -479,3 +479,35 @@ def test_environment_current_index_appended(objects):
         {"ObjectName": "Environment"}, env, ["RefCurrentSpeed"])
     assert names == ["RefCurrentSpeed", 0]
     assert env.SelectedCurrent == "Current2"
+
+
+def test_current_selection_reused(objects):
+    variable = ["RefCurrentSpeed"]
+    for _ in range(2):
+        env = SimpleNamespace(ActiveCurrent="B", SelectedCurrent="A")
+        _, indexed = objects.get_input_data_variable_name({"ObjectName": "Environment"}, env, variable)
+        assert indexed == ["RefCurrentSpeed", 0]
+        assert {"A": .5, "B": 1.5}[env.SelectedCurrent] == 1.5
+    assert variable == ["RefCurrentSpeed"]
+
+
+def test_rigid_point_is_preserved(objects):
+    cfg = dict(Variable="Rigid Pipe", ArcLength=[8], RadialPos="Outer", Theta=90)
+    assert objects.get_objectExtra(cfg, LINE)[0] == (
+        "line", (), {"ArcLength": 8, "RadialPos": 1, "Theta": 90})
+
+
+@pytest.mark.parametrize("selectors", [
+    {"ArcLength": "End B", "objectExtra": ["End A"]},
+    {"ArcLength": "End A or End B"}, {"objectExtra": ["End A or End B"]}])
+def test_conflicting_locations(objects, selectors):
+    with pytest.raises(ValueError):
+        objects.get_arc_length_objects(selectors)
+    with pytest.raises(ValueError):
+        objects.get_objectExtra(dict(Variable="Tension", **selectors), LINE)
+
+
+@pytest.mark.parametrize("position", [None, [], [1, 2, 3, 4], [True, 0, 0], [0, 0, NAN]])
+def test_vessel_position_domain(objects, position):
+    with pytest.raises(ValueError, match="Position"):
+        objects.get_objectExtra_vessel({"Position": position})

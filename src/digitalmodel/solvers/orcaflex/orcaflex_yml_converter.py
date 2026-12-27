@@ -15,11 +15,12 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_laz
 OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 
 
-def convert_to_yml(input_path: str) -> bool:
+def convert_to_yml(input_path: str, *, overwrite: bool = False) -> bool:
     """Convert OrcaFlex file to .yml format.
     
     Args:
         input_path: Path to .sim or .dat file
+        overwrite: Explicitly replace an existing export
         
     Returns:
         True if successful, False otherwise
@@ -35,6 +36,9 @@ def convert_to_yml(input_path: str) -> bool:
         return False
     
     output_file = input_file.with_suffix('.yml')
+    if output_file.resolve() == input_file.resolve() or (output_file.exists() and overwrite is not True):
+        print(f"Refusing to overwrite {output_file}")
+        return False
     
     try:
         print(f"Loading: {input_file.name}")

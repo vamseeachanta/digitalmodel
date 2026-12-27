@@ -291,8 +291,7 @@ def test_umbilical_properties_in_orcaflex_units(template):
         {**LINE, "template_file": template}
     )
     # OD = sqrt(4 * (120 - 60) / (pi * 1025) + 0^2) = 0.27300 m
-    assert props["OD"] == pytest.approx(math.sqrt(240 / (math.pi * 1025)), abs=5e-5)
-    assert props["OD"] == pytest.approx(0.2730)
+    assert props["OD"] == pytest.approx(math.sqrt(240 / (math.pi * 1025)))
     assert props["ID"] == 0.0
     assert props["MassPerUnitLength"] == pytest.approx(0.120)  # 120 kg/m = 0.120 te/m
     assert props["EI"] == [5.0, "~"]  # 5000 N.m2 = 5.0 kN.m2; y-axis "~" kept
@@ -460,3 +459,23 @@ def test_non_finite_spring_input_is_refused(field):
     comp.tensioner_vessel_locations()
     with pytest.raises(ValueError, match="non-finite"):
         comp.spring_properties()
+
+
+def test_buoyancy_sign(template):
+    line = {**LINE, "template_file": template, "mass": {"air": 1.5, "water": .001}}
+    props = OrcaflexLineTypes().assign_key_umbilical_properties(line)
+    # Displaced mass is density times the external circular area per metre.
+    assert 1.5 - 1025 * math.pi * props["OD"]**2 / 4 == pytest.approx(.001)
+
+
+def test_small_stiffness(template):
+    stiffness = dict(bending=2.4, torsion=.4, axial=100)
+    props = OrcaflexLineTypes().assign_key_umbilical_properties(
+        {**LINE, "template_file": template, "stiffness": stiffness})
+    assert (props["EI"][0], props["GJ"]) == pytest.approx((.0024, .0004))
+
+
+@pytest.mark.parametrize("air, water", [(-1, -2), (True, 0), (1, False), (math.inf, -1)])
+def test_physical_masses(air, water):
+    with pytest.raises(ValueError):
+        OrcaflexLineTypes.displaced_outer_diameter({**LINE, "mass": dict(air=air, water=water)})

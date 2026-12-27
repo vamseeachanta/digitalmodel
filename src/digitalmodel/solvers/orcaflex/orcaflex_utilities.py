@@ -16,6 +16,7 @@ import copy
 import glob
 from loguru import logger
 import math
+from numbers import Real
 import os
 from pathlib import Path
 import pathlib
@@ -68,6 +69,11 @@ def mock_mode_requested() -> bool:
         os.environ.get(name, "").lower() in ("1", "true", "yes")
         for name in ("ORCAFLEX_FORCE_MOCK", "ORCAFLEX_SKIP_REAL")
     )
+
+
+def _check_height(height):
+    if isinstance(height, bool) or not isinstance(height, Real) or not math.isfinite(height) or height < 0:
+        raise ValueError("hs must be a finite non-negative height")
 
 
 class OrcaflexUtilities:
@@ -372,12 +378,24 @@ class OrcaflexUtilities:
 
         # for include_file in cfg['includedfile']:
         #     yaml_file.update({'includefile': include_file})
-        for input_set in cfg["inputs"]:
-            self.prepare_operating_window_for_input_set(input_set, cfg)
+        self._write_operating_windows(cfg["inputs"], cfg)
 
         return cfg
 
     def prepare_operating_window_for_input_set(self, input_set, cfg):
+        self._write_operating_windows([input_set], cfg)
+
+    def _write_operating_windows(self, inputs, cfg):
+        from digitalmodel.common.batch_paths import check_outputs
+
+        jobs = [job for entry in inputs for job in self._operating_windows(entry)]
+        root = Path(cfg.get("Analysis", {}).get("analysis_root_folder", "."))
+        check_outputs([], (root / entry["output_dir"] / (name + ".yml")
+                           for entry, _, _, name in jobs))
+        for job in jobs:
+            self.get_full_yaml_file_and_save(*job, cfg)
+
+    def _operating_windows(self, input_set):
         wave = input_set["loads"]["wave"]
         wave_yaml_file = omu.get_wave_template(wave.get("template_file"))
         hs = wave["hs"]
@@ -385,9 +403,10 @@ class OrcaflexUtilities:
         WaveDirection = wave["WaveDirection"]
 
         current = input_set["loads"]["current"]
-        ActiveCurrent = current["ActiveCurrent"]
-        RefCurrentDirection = current["RefCurrentDirection"]
-        SurfaceCurrentFactor = current["SurfaceCurrentFactor"]
+        if current:
+            ActiveCurrent = current["ActiveCurrent"]
+            RefCurrentDirection = current["RefCurrentDirection"]
+            SurfaceCurrentFactor = current["SurfaceCurrentFactor"]
 
         if wave["WaveType"] == "Airy":
             for hs_item in hs:
@@ -400,6 +419,10 @@ class OrcaflexUtilities:
                         }
                         peakedness = self.get_wave_peak_enhancement_factor_by_region(
                             cfg_peakedness
+                        )
+                    else:
+                        peakedness = self.get_theoretical_wave_peak_enhancement_factor(
+                            {"hs": hs_item, "tp": tp_item}
                         )
                     hmax = self.get_theoretical_hmax(
                         {"hs": hs_item, "tp": tp_item, "peakedness": peakedness}
@@ -417,6 +440,10 @@ class OrcaflexUtilities:
                         }
                         wave_yaml_file["WaveTrains"][0].update(wave_yaml_variation)
 
+                        wave_file_name = f"Hs{hs_item:.2f}-WD{WaveDirection_item:03d}-Tp{tp_item:04.1f}"
+                        if not current:
+                            yield input_set, copy.deepcopy(wave_yaml_file), {}, wave_file_name
+                            continue
                         for ActiveCurrent_index in range(0, len(ActiveCurrent)):
                             ActiveCurrent_item = ActiveCurrent[ActiveCurrent_index]
                             current_type = current["current_type"][ActiveCurrent_index]
@@ -433,16 +460,9 @@ class OrcaflexUtilities:
                                         },
                                     }
 
-                                    wave_file_name = f"Hs{'{:.2f}'.format(hs_item)}-WD{'{:03d}'.format(WaveDirection_item)}-Tp{'{:04.1f}'.format(tp_item)}"
-                                    current_file_name = f"-AC{current_type}-CD{'{:03d}'.format(RefCurrentDirection_item)}-CF{'{:02.1f}'.format(SurfaceCurrentFactor_item)}"
-                                    yml_file_name = wave_file_name + current_file_name
-                                    self.get_full_yaml_file_and_save(
-                                        input_set,
-                                        wave_yaml_file,
-                                        current_yaml_file,
-                                        yml_file_name,
-                                        cfg,
-                                    )
+                                    suffix = f"-AC{current_type}-CD{RefCurrentDirection_item:03d}-CF{SurfaceCurrentFactor_item}"
+                                    yield (input_set, copy.deepcopy(wave_yaml_file),
+                                           current_yaml_file, wave_file_name + suffix)
 
     def get_full_yaml_file_and_save(
         self, input_set, wave_yaml_file, current_yaml_file, yml_file_name, cfg
@@ -522,7 +542,9 @@ class OrcaflexUtilities:
         return 2 if tp < 10 else 8
 
     def get_theoretical_wave_peak_enhancement_factor(self, cfg_peakedness):
-        cfg_tempate = {"hs": 2.5, "tp": 10}
+        _check_height(cfg_peakedness["hs"])
+        if cfg_peakedness["hs"] == 0:
+            return 1
         tp_over_sqrt_hs = cfg_peakedness["tp"] / cfg_peakedness["hs"] ** 0.5
         if tp_over_sqrt_hs > 5:
             peakedness = 1
@@ -547,8 +569,7 @@ class OrcaflexUtilities:
         return round(tz, 2)
 
     def get_theoretical_hmax(self, cfg_hmax):
-        cfg_tempate = {"hs": 2.5, "peakedness": 5}
-        hmax = cfg_hmax["hs"] * cfg_hmax["peakedness"]
+        _check_height(cfg_hmax["hs"])
         tz = self.get_theoretical_tz(
             {"tp": cfg_hmax["tp"], "peakedness": cfg_hmax["peakedness"]}
         )

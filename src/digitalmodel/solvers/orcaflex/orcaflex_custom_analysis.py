@@ -15,6 +15,7 @@ from typing import List, Dict, Any
 from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
+from digitalmodel.common.batch_paths import check_outputs
 from digitalmodel.solvers.orcaflex.iterate_settings import iterate_settings
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
@@ -25,7 +26,13 @@ from assetutilities.common.ymlInput import ymlInput
 OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 ORCAFLEX_AVAILABLE = OrcFxAPI is not None
 
-# TODO Refactor
+
+
+def _calculated_path(filename, iterate):
+    stem, suffix = os.path.splitext(filename)
+    return filename if iterate.get("overwrite_data") is True else stem + "_calculated_all" + suffix
+
+
 class OrcaFlexCustomAnalysis:
     def _ensure_orcaflex(self) -> None:
         if not ORCAFLEX_AVAILABLE:
@@ -162,6 +169,8 @@ class OrcaFlexCustomAnalysis:
             self.process_files_parallel(all_files, num_threads)
             return
 
+        if (static_flag or iterate_flag) and iterate.get("overwrite_data") is not True:
+            check_outputs(all_files, (_calculated_path(name, iterate) for name in all_files))
         if saves_output:
             self._refuse_shared_outputs(
                 all_files, lambda name: os.path.splitext(name)[0]
@@ -206,6 +215,12 @@ class OrcaFlexCustomAnalysis:
                     # no dynamics or final result files use invalid statics.
                     raise RuntimeError(f"Static analysis failed for {filename_with_ext}")
 
+            if iterate_flag and iterate_to_target_value_flag:
+                iterate_cfg = self.cfg["default"]["Analysis"]["Analyze"].copy()
+                iterate_cfg.update({"filename_without_ext": filename_without_ext, "iterate": iterate})
+                self.iterate_to_target_value(model, iterate_cfg)
+                model.SaveData(_calculated_path(filename_with_ext, iterate))
+
             if simulation_flag:
                 model.RunSimulation()
                 # #3838: RunSimulation returns success for a diverged run, so
@@ -231,13 +246,6 @@ class OrcaFlexCustomAnalysis:
                     raise RuntimeError(
                         f"Saving the data file of {filename_with_ext} failed: {e}"
                     ) from e
-
-            if iterate_flag and iterate_to_target_value_flag:
-                iterate_cfg = self.cfg["default"]["Analysis"]["Analyze"].copy()
-                iterate_cfg.update(
-                    {"filename_without_ext": filename_without_ext, "iterate": iterate}
-                )
-                self.iterate_to_target_value(model, iterate_cfg)
 
         print(f"Analysis done for {len(all_files)} input files")
 
@@ -298,14 +306,8 @@ class OrcaFlexCustomAnalysis:
             model.UseCalculatedPositions(UseStaticLineEndOrientations=True)
         else:
             model.UseCalculatedPositions()
-        calculated_positions_filename = filename_with_ext
-        if not iterate["overwrite_data"]:
-            calculated_positions_filename = (
-                os.path.splitext(filename_with_ext)[0]
-                + "_calculated_all"
-                + os.path.splitext(filename_with_ext)[1]
-            )
-        model.SaveData(calculated_positions_filename)
+        if not (iterate["flag"] and iterate["to_target_value"]):
+            model.SaveData(_calculated_path(filename_with_ext, iterate))
 
     def iterate_to_target_value(self, model, iterate_cfg):
         """Adjust the umbilical length until a static result reaches its target.
@@ -326,22 +328,15 @@ class OrcaFlexCustomAnalysis:
         # #3838: an iteration seeded from a non-converged statics solve chases a
         # meaningless output value, so the state is checked at each solve.
         check_statics(model, context="iterate_to_target_value seed")
-        model.SaveSimulation(iterate_cfg["filename_without_ext"] + ".sim")
 
         target_value = iterate_cfg["iterate"]["column"]["target_value"]
         current_iteration = 1
         column_cfg = iterate_cfg["iterate"]["column"].copy()
 
-        update_cfg = {
-            "model_file": iterate_cfg["filename_without_ext"]
-            + "."
-            + iterate_cfg["file_type"]
-        }
-        model_file = OrderedDict(ymlInput(update_cfg["model_file"]))
+        filename = iterate_cfg["filename_without_ext"] + "." + iterate_cfg["file_type"]
+        model_file = OrderedDict(ymlInput(filename))
         variable_current_value = model_file["Lines"]["Umbilical"]["Length[4]"]
-        output_current_value = round(
-            self.process_summary_by_model_and_cfg(model, column_cfg), 3
-        )
+        output_current_value = self.process_summary_by_model_and_cfg(model, column_cfg)
         iterations_df.loc[len(iterations_df)] = [
             variable_current_value,
             output_current_value,
@@ -358,20 +353,12 @@ class OrcaFlexCustomAnalysis:
                 iterations_df, variable_current_value, target_value
             )
 
-            update_cfg.update({"variable_value": variable_current_value})
-
             model["Umbilical"].Length[3] = variable_current_value
-            # ou.update_model(update_cfg)
-
-            model.SaveData(update_cfg["model_file"])
             model.CalculateStatics()
             check_statics(
                 model, context=f"iterate_to_target_value iteration {current_iteration}"
             )
-            model.SaveSimulation(iterate_cfg["filename_without_ext"] + ".sim")
-            output_current_value = round(
-                self.process_summary_by_model_and_cfg(model, column_cfg), 3
-            )
+            output_current_value = self.process_summary_by_model_and_cfg(model, column_cfg)
 
             iterations_df.loc[len(iterations_df)] = [
                 variable_current_value,

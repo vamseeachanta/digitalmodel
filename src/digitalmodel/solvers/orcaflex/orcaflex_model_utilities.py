@@ -1,3 +1,4 @@
+import copy
 from collections import OrderedDict
 from pathlib import Path
 
@@ -56,18 +57,15 @@ class OrcaflexModelUtilities:
         return wave_template
 
     def get_BaseFile_first(self, model):
-        """
-        OrderDict to get BaseFile at top of model is not working efficiently.
-        Further work needed.
-        """
+        """Return a shallow copy with BaseFile first when present."""
         updated_model = OrderedDict()
 
         model_keys = list(model.keys())
         if "BaseFile" in model_keys:
             updated_model["BaseFile"] = model["BaseFile"]
 
-        model_keys.remove("BaseFile")
+            model_keys.remove("BaseFile")
         for key in model_keys:
-            updated_model[key] = model[key].copy()
+            updated_model[key] = copy.copy(model[key])
 
         return updated_model

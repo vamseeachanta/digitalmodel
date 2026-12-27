@@ -1,6 +1,7 @@
 # Standard library imports
 import logging
 import math
+from numbers import Real
 
 import pandas as pd
 
@@ -63,7 +64,7 @@ def _period_times(times):
 def _end_name(name):
     """'End A', 'End B' or 'Touchdown' named in ``name``, else None."""
     for end in _END_NAMES:
-        if end in str(name):
+        if name == end:
             return end
     return None
 
@@ -122,21 +123,26 @@ class OrcaFlexObjects:
 
         arclengthRange = None
         if cfg.get("objectExtra"):
-            if "End A" in cfg["objectExtra"][0]:
+            selector = cfg["objectExtra"][0]
+            if selector != "Section" and (_end_name(selector) is None or len(cfg["objectExtra"]) != 1):
+                raise ValueError(f"Invalid objectExtra {cfg['objectExtra']!r}")
+            if ArcLength and ArcLength != selector:
+                raise ValueError("Conflicting locations in objectExtra and ArcLength, give one")
+            if selector == "End A":
                 arclengthRange = OrcFxAPI.oeEndA
-            elif "End B" in cfg["objectExtra"][0]:
+            elif selector == "End B":
                 arclengthRange = OrcFxAPI.oeEndB
-            elif "Touchdown" in cfg["objectExtra"][0]:
+            elif selector == "Touchdown":
                 arclengthRange = OrcFxAPI.oeTouchdown
 
         if ArcLength is None:
             pass
         elif type(ArcLength) is str:
-            if "End A" in ArcLength:
+            if ArcLength == "End A":
                 arclengthRange = OrcFxAPI.oeEndA
-            elif "End B" in ArcLength:
+            elif ArcLength == "End B":
                 arclengthRange = OrcFxAPI.oeEndB
-            elif "Touchdown" in ArcLength:
+            elif ArcLength == "Touchdown":
                 arclengthRange = OrcFxAPI.oeTouchdown
             else:
                 raise ValueError(
@@ -282,11 +288,10 @@ class OrcaFlexObjects:
                     "SupportIndex not implemented fully. Edit definition to get acceptance."
                 )
 
-        if cfg["Variable"] == "Rigid Pipe":
-            objectExtra = self.get_objectExtra_rigid_pipe(cfg)
-
-        if cfg["Variable"] == "Line":
-            objectExtra = self.get_objectExtra_line(cfg)
+        if cfg.get("objectExtra"):
+            self.get_ArcLengthObject(cfg.get("ArcLength"), cfg)
+        elif cfg["Variable"] == "Rigid Pipe":
+            return self.get_objectExtra_rigid_pipe(cfg), None
 
         if (
             "objectExtra" in cfg
@@ -332,7 +337,10 @@ class OrcaFlexObjects:
                                "Touchdown": OrcFxAPI.oeTouchdown}[end]
             else:
                 values = _arc_lengths(ArcLength)
-                objectExtra = OrcFxAPI.oeLine(*values)
+                if len(values) == 1:
+                    objectExtra = OrcFxAPI.oeLine(ArcLength=values[0])
+                else:
+                    arclengthRange = OrcFxAPI.arSpecifiedArclengths(*values)
 
         if OrcFXAPIObject.type == OrcFxAPI.ObjectType.Vessel:
             objectExtra = self.get_objectExtra_vessel(cfg)
@@ -351,7 +359,11 @@ class OrcaFlexObjects:
                 cfg.get("Variable"),
             )
 
-        objectExtra = OrcFxAPI.oeVessel(Position[0], Position[1], Position[2])
+        if (not isinstance(Position, (list, tuple)) or len(Position) != 3
+                or any(isinstance(x, bool) or not isinstance(x, Real) or not math.isfinite(x)
+                       for x in Position)):
+            raise ValueError("Vessel Position requires three finite coordinates")
+        objectExtra = OrcFxAPI.oeVessel(*Position)
 
         return objectExtra
 
@@ -391,7 +403,7 @@ class OrcaFlexObjects:
                     if "RefCurrent" in VariableName_0:
                         # SelectedCurrentIndex = OrcFXAPIObject.SelectedCurrentIndex
                         OrcFXAPIObject.SelectedCurrent = OrcFXAPIObject.ActiveCurrent
-                    VariableName.append(SelectedCurrentIndex)
+                    VariableName = [VariableName_0, SelectedCurrentIndex]
 
         return OrcFXAPIObject, VariableName
 

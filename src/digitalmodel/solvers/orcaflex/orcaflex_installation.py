@@ -8,6 +8,21 @@ from assetutilities.common.yml_utilities import ymlInput
 from assetutilities.common.utilities import add_cwd_to_filename
 
 
+def _depths(initial, deltas, elevation=False):
+    cases = []
+    seen = set()
+    for delta in deltas:
+        value = initial + delta if elevation else delta - initial
+        if value in seen:
+            raise ValueError(f"Duplicate installation depth {value}")
+        seen.add(value)
+        name = str(int(value)) if float(value).is_integer() else str(value)
+        if elevation:
+            name = name.zfill(5 if delta < 0 else 4)
+        cases.append((delta, name))
+    return cases
+
+
 class OrcInstallation:
     """Legacy OrcaFlex installation model generator.
 
@@ -30,7 +45,6 @@ class OrcInstallation:
         self.cfg = cfg
 
         cfg_str = cfg["structure"]
-        model_file = OrderedDict({})
 
         #     Read in the base model file(s)
         ref_model_file_name = cfg_str["reference_model_file"]
@@ -42,10 +56,9 @@ class OrcInstallation:
         )
         ref_elevation_file = OrderedDict(ymlInput(ref_elevation_filename))
 
-        model_file.update({"BaseFile": cfg_str["BaseFile"]})
-
-        #     Generate model for each elevation
-        for delta_elevation in cfg_str["delta_elevations"]:
+        initial = ref_elevation_file["6DBuoys"][cfg_str["6DBuoys"][0]]["InitialZ"]
+        for delta_elevation, elevation_str in _depths(initial, cfg_str["delta_elevations"], True):
+            model_file = OrderedDict(BaseFile=cfg_str["BaseFile"])
             orc_object = "6DBuoys"
             self.update_elevation_for_orc_object(
                 cfg_str, model_file, ref_elevation_file, delta_elevation, orc_object
@@ -58,16 +71,6 @@ class OrcInstallation:
             orc_object = "Lines"
             self.update_lines_for_installation(
                 cfg_str, model_file, ref_model_file, delta_elevation, orc_object
-            )
-
-            elevation_for_file_name = int(
-                round(
-                    ref_elevation_file["6DBuoys"][cfg_str["6DBuoys"][0]]["InitialZ"]
-                    + delta_elevation
-                )
-            )
-            elevation_str = str(elevation_for_file_name).zfill(
-                5 if delta_elevation < 0 else 4
             )
 
             file_base_name = "_el_" + elevation_str + "m"
@@ -113,22 +116,18 @@ class OrcInstallation:
                         pass
                     elif "TargetSegmentLength" in line_item_key:
                         line_dict.update({line_item_key: line[line_item_key]})
-                    elif "End" in line_item_key:
-                        ref_end_elevation = round(
-                            ref_model_file[orc_object][line["name"]][line_item_key], 1
-                        )
-                        line_dict.update(
-                            {line_item_key: ref_end_elevation + delta_elevation}
-                        )
+                    elif line_item_key.startswith(("EndA", "EndB")):
+                        value = ref_model_file[orc_object][line["name"]][line_item_key]
+                        if line_item_key in ("EndAZ", "EndBZ"):
+                            value += delta_elevation
+                        line_dict[line_item_key] = value
                     elif "length_index" in line_item_key:
                         length_index = line[line_item_key]
 
-                        ref_line_length = round(
-                            ref_model_file[orc_object][line["name"]]["Sections"][
-                                length_index
-                            ]["Length"],
-                            1,
-                        )
+                        sections = ref_model_file[orc_object][line["name"]]["Sections"]
+                        if type(length_index) is not int or not 1 <= length_index <= len(sections):
+                            raise ValueError("length_index must identify a one-based line section")
+                        ref_line_length = sections[length_index - 1]["Length"]
                         line_length = ref_line_length + abs(delta_elevation)
                         line_dict.update(
                             {"Length[" + str(length_index) + "]": line_length}
@@ -145,9 +144,7 @@ class OrcInstallation:
     ):
         if orc_object in cfg_str and len(cfg_str[orc_object]) > 0:
             for buoy in cfg_str[orc_object]:
-                reference_elevation = round(
-                    ref_elevation_file[orc_object][buoy]["InitialZ"], 1
-                )
+                reference_elevation = ref_elevation_file[orc_object][buoy]["InitialZ"]
                 model_file.setdefault(orc_object, {})[buoy] = {
                     "InitialZ": reference_elevation + delta_elevation
                 }
@@ -159,7 +156,8 @@ class OrcInstallation:
         model_file = OrderedDict(ymlInput(cfg["reference_elevation_file"]))
         file_directory = os.path.dirname(cfg["reference_elevation_file"])
 
-        for delta_elevation in cfg["delta_elevations"]:
+        initial = model_file["6DBuoys"][cfg["structure"]]["InitialZ"]
+        for delta_elevation, depth in _depths(initial, cfg["delta_elevations"]):
             model_file_updated = copy.deepcopy(model_file)
             model_file_updated["6DBuoys"][cfg["structure"]][
                 "InitialZ"
@@ -175,19 +173,7 @@ class OrcInstallation:
                 "Length[2]"
             ] += delta_elevation
 
-            file_name = (
-                os.path.join(
-                    file_directory,
-                    cfg["output_basefile"]
-                    + "_"
-                    + str(
-                        -int(
-                            model_file_updated["6DBuoys"][cfg["structure"]]["InitialZ"]
-                        )
-                    ),
-                )
-                + "m"
-            )
+            file_name = os.path.join(file_directory, f"{cfg['output_basefile']}_{depth}m")
             saveDataYaml(
                 model_file_updated, file_name, default_flow_style="OrderedDumper"
             )
@@ -200,7 +186,8 @@ class OrcInstallation:
         model_file = OrderedDict(ymlInput(cfg["reference_elevation_file"]))
         file_directory = os.path.dirname(cfg["reference_elevation_file"])
 
-        for delta_elevation in cfg["delta_elevations"]:
+        initial = model_file["6DBuoys"][cfg["structure"]]["InitialZ"]
+        for delta_elevation, depth in _depths(initial, cfg["delta_elevations"]):
             model_file_updated = copy.deepcopy(model_file)
             model_file_updated["6DBuoys"][cfg["structure"]][
                 "InitialZ"
@@ -218,19 +205,7 @@ class OrcInstallation:
                 cfg["crane_wire"]
             ]["Sections"][1]["Length"] += delta_elevation
 
-            file_name = (
-                os.path.join(
-                    file_directory,
-                    cfg["output_basefile"]
-                    + "_"
-                    + str(
-                        -int(
-                            model_file_updated["6DBuoys"][cfg["structure"]]["InitialZ"]
-                        )
-                    ),
-                )
-                + "m"
-            )
+            file_name = os.path.join(file_directory, f"{cfg['output_basefile']}_{depth}m")
             saveDataYaml(
                 model_file_updated, file_name, default_flow_style="OrderedDumper"
             )

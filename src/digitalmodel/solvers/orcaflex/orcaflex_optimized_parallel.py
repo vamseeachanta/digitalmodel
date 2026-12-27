@@ -20,6 +20,7 @@ import math
 
 from digitalmodel.common import validate
 
+from digitalmodel.common.batch_paths import check_analysis
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
 # Import performance optimization modules
@@ -136,6 +137,7 @@ class OrcaFlexOptimizedParallelAnalysis:
         }
         
         try:
+            check_analysis([file_path], config)
             # Record file size for metrics
             file_size = os.path.getsize(file_path) / 1e6  # MB
             result['file_size_mb'] = file_size
@@ -240,6 +242,7 @@ class OrcaFlexOptimizedParallelAnalysis:
             return {'status': 'no_files', 'results': []}
         
         config = config or {}
+        check_analysis(file_list, config)
         
         # Start performance monitoring
         if self.performance_monitor:

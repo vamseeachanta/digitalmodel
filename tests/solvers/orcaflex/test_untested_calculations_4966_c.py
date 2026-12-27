@@ -159,3 +159,17 @@ def test_orcfxapi_import_error_other_than_missing_is_not_available(monkeypatch, 
     v = Level2OrcaFlexValidator()
     assert (v.orcaflex_available, v.orcaflex_version) == (False, None)
     assert "licence DLL failed to load" in capsys.readouterr().out
+
+
+def test_middle_preload():
+    comp = _components()
+    comp.riser_model.project_tensioners["Separation between rows"] = 20.
+    comp.riser_model.project_tensioners["vertical_length_of_tensioner"] = 30.
+    comp.stack_up_properties_df["axial_stretch"] = 0.
+    comp.add_tensioners()
+    for point, link in zip(comp.tensioner_vessel_hang_off_locations, comp.links):
+        # 6000 kN / 6 at the actual installed length, including both middle links.
+        length = (point[0]**2 + point[1]**2 + (30 * FT)**2)**.5
+        rows = link["SpringLength, SpringTension"]
+        assert any(x == pytest.approx(length) and force == pytest.approx(1000)
+                   for x, force in rows)

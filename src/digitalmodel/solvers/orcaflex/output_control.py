@@ -109,7 +109,8 @@ class OutputController:
             filename: Name of completed file
             error: Error message if failed
         """
-        if error:
+        if error is not None:
+            error = error or "Unspecified error"
             self._failed += 1
             self._failed_files.append((filename, error))
             if self.level == self.VERBOSE:
