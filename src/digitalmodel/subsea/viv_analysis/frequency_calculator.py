@@ -10,6 +10,7 @@ import numpy as np
 from typing import List, Optional
 import logging
 
+from digitalmodel.common import validate as _v
 from digitalmodel.common.limits import within_limit
 
 from .models import (
@@ -342,6 +343,13 @@ class FrequencyCalculator:
 
         Returns:
             True if tension is positive throughout
+
+        Accepted inputs, tension-controlled members only: min_tension a finite
+        real >= 0 N; top_tension a finite real N (None returns False); length,
+        outer diameter, material density and fluid density finite and > 0;
+        wall thickness finite, > 0 and below the radius. Booleans, NaN,
+        infinities, complex, timedelta and text raise. Both endpoint tensions
+        must be finite before the check can pass.
         """
         boundary = canonical_boundary_condition(member.boundary_condition)
         if boundary is None:
@@ -349,14 +357,24 @@ class FrequencyCalculator:
         if boundary != BoundaryCondition.TENSION_CONTROLLED:
             return True
 
+        min_tension = _v.non_negative("min_tension", min_tension)
         if member.top_tension is None:
             return False
+        top = _v.finite("top_tension", member.top_tension)
+        _v.positive("Length", member.length)
+        diameter = _v.positive("Diameter", member.outer_diameter)
+        wall = _v.positive("Wall thickness", member.wall_thickness)
+        if wall >= diameter / 2:
+            raise ValueError("Wall thickness must be less than the radius")
+        _v.positive("Material density", member.material.density)
+        _v.positive("Fluid density", self.fluid.density)
 
         # With uniform submerged weight either endpoint can govern.
-        T_bottom = self.calculate_effective_tension(
-            member.top_tension,
+        # min() would drop a NaN, so both endpoints must be finite first.
+        T_bottom = _v.finite("bottom tension", self.calculate_effective_tension(
+            top,
             member,
             depth=member.length
-        )
+        ))
 
-        return within_limit(min_tension, min(member.top_tension, T_bottom))
+        return within_limit(min_tension, min(top, T_bottom))

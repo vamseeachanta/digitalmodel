@@ -226,6 +226,9 @@ class VortexSheddingResult:
     shedding_frequency: float         # Hz
     reynolds_number: float
     depth: Optional[float] = None     # m (if depth-specific)
+    # A custom-profile knot off the uniform grid: it counts for the maximum
+    # but not for the RMS, which keeps the uniform grid's spatial weighting.
+    peak_only: bool = False
 
 
 @dataclass

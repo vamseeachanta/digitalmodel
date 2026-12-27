@@ -46,7 +46,7 @@ INVENTORY = {
     "analyze_with_profile": ("TubularMember; CurrentProfile; n_points; optional St; surface key.",
                              "Uniform grid from 0 to member length [m], including additional custom profile knots in that interval."),
     "dominant_shedding_frequency": ("List of results.", "Maximum f_s [Hz] (finding F5)."),
-    "rms_shedding_frequency": ("List of results.", "√(mean f_s²) [Hz]."),
+    "rms_shedding_frequency": ("List of results.", "√(mean f_s²) over results not marked peak_only [Hz]."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a product or design.
 INPUTS = {
@@ -181,7 +181,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 </tbody></table>
 <p class="caption">Table 2. Numbers used, with sources.</p>
 <h2 id="s4">4. Method and public API inventory</h2>
-<p>Strouhal relation f_s = St V / D and Reynolds number Re = V D / ν [S]. For Re ≥ 1000 the Strouhal number is the surface-key table value, independent of Re; below 1000 the automatic selection raises, and zero current gives f_s = 0 [S]. Along a profile the velocity is evaluated at n equally spaced points from 0 to the member length; the maximum and the root-mean-square of the frequencies are reported [S].</p>
+<p>Strouhal relation f_s = St V / D and Reynolds number Re = V D / ν [S]. For Re ≥ 1000 the Strouhal number is the surface-key table value, independent of Re; below 1000 the automatic selection raises, and zero current gives f_s = 0 [S]. Along a profile the velocity is evaluated at n equally spaced points from 0 to the member length, plus any custom profile knot inside that interval. The maximum is taken over all points; the root-mean-square is taken over the n equally spaced points only, so added knots do not change its spatial weighting [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public methods of <code>VortexSheddingAnalyzer</code>.</p>
 <h2 id="s5">5. Worked example</h2>

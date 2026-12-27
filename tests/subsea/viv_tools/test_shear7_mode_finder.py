@@ -372,3 +372,25 @@ def test_export_pair_survives_failure(tmp_path, monkeypatch, failure):
         assert second.read_text() == "previous nodes"
     finally:
         second.chmod(0o644)
+    assert not list(tmp_path.glob(".*.previous"))
+
+
+def test_failed_rollback_keeps_recovery_copy(tmp_path, monkeypatch, capsys):
+    (tmp_path / "case.out").write_text(SAMPLE)
+    first, second = tmp_path / "ExcitedModes.csv", tmp_path / "PowerInRegion.csv"
+    first.write_text("previous modes")
+    second.write_text("previous nodes")
+    replace = Path.replace
+
+    def locked(self, target):
+        # The first replacement succeeds; a consumer then locks both names.
+        if Path(target) == second or (Path(target) == first and self.suffix == ".previous"):
+            raise PermissionError("locked by a consumer")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    assert main([str(tmp_path), "--output-dir", str(tmp_path)]) == 2
+    kept = list(tmp_path.glob(".ExcitedModes.csv.*.previous"))
+    assert len(kept) == 1 and kept[0].read_text() == "previous modes"
+    assert str(kept[0]) in capsys.readouterr().err
+    assert second.read_text() == "previous nodes"

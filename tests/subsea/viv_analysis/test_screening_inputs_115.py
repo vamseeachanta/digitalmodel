@@ -172,3 +172,59 @@ def test_invalid_frequency(tube, method, bad):
     results[-1].shedding_frequency = bad
     with pytest.raises(ValueError):
         getattr(VortexSheddingAnalyzer(), method)(results)
+
+
+@pytest.mark.parametrize("field", ["density", "wall_thickness", "outer_diameter"])
+def test_stability_refuses_nan_section(tube, field):
+    # 100 m tube, OD 0.3 m, wall 6 mm, top 5,000 N, minimum 1,000 N (review round 2, point 1).
+    tube.length, tube.wall_thickness = 100, .006
+    tube.boundary_condition, tube.top_tension = BoundaryCondition.TENSION_CONTROLLED, 5000
+    if field == "density":
+        tube.material.density = float("nan")
+    else:
+        setattr(tube, field, float("nan"))
+    with pytest.raises(ValueError):
+        FrequencyCalculator().check_stability(tube, min_tension=1000)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, float("nan"), np.timedelta64(1, "s"), "1"])
+def test_stability_refuses_bad_min_tension(tube, bad):
+    tube.boundary_condition, tube.top_tension = BoundaryCondition.TENSION_CONTROLLED, 5000
+    with pytest.raises((TypeError, ValueError)):
+        FrequencyCalculator().check_stability(tube, min_tension=bad)
+
+
+def test_stability_accepts_numpy_integer(tube):
+    tube.length, tube.wall_thickness = 100, .006
+    tube.boundary_condition, tube.top_tension = BoundaryCondition.TENSION_CONTROLLED, np.int32(5000)
+    assert FrequencyCalculator().check_stability(tube, min_tension=np.int32(1000))
+
+
+def test_redundant_knots_keep_rms():
+    # 100 m, OD 0.5 m, St 0.2, 20 samples, U(z) = 2 - 0.02 z, so f = 0.8 - 0.008 z Hz.
+    # Mean of f^2 on the grid: 0.64 * sum(j^2, j=0..19) / 19^2 / 20 = 0.64 * 2470 / 7220.
+    member = TubularMember("m", 100, .5, .02, MaterialProperties(207000, 7850))
+    analyzer = VortexSheddingAnalyzer()
+    expected = math.sqrt(.64 * 2470 / 7220)
+    assert expected == pytest.approx(.467918, abs=1e-6)
+    for depths in ([0, 100], [0, *range(90, 100), 100]):
+        speeds = [2 - .02 * z for z in depths]
+        results = analyzer.analyze_with_profile(member, custom(depths, speeds), 20, strouhal_number=.2)
+        assert analyzer.rms_shedding_frequency(results) == pytest.approx(expected, rel=1e-12)
+        assert analyzer.dominant_shedding_frequency(results) == pytest.approx(.8)
+
+
+def test_rms_needs_a_grid_result():
+    member = TubularMember("m", 100, .5, .02, MaterialProperties(207000, 7850))
+    analyzer = VortexSheddingAnalyzer()
+    results = analyzer.analyze_with_profile(member, custom([0, 50, 100], [1, 2, 1]), 2, strouhal_number=.2)
+    assert analyzer.dominant_shedding_frequency(results) == pytest.approx(.8)
+    with pytest.raises(ValueError):
+        analyzer.rms_shedding_frequency([r for r in results if r.peak_only])
+
+
+@pytest.mark.parametrize("count", [np.int32(2), np.int64(5)])
+def test_profile_numpy_integer_count(count):
+    member = TubularMember("m", 100, .5, .02, MaterialProperties(207000, 7850))
+    results = VortexSheddingAnalyzer().analyze_with_profile(member, custom([0, 100], [1, 1]), count, strouhal_number=.2)
+    assert len(results) == int(count)

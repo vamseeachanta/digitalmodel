@@ -576,3 +576,16 @@ def test_seeded_step_before_solve(base_spec, step):
     with pytest.raises(ValueError, match="step_pct"):
         cp.seeded_statics(m, _spec(base_spec, offset_pct_wd=5), step_pct=step)
     assert not m.calls
+
+
+def test_seeded_valid_step_solves(base_spec):
+    # A valid 0.5 % step reaches the validator and the solver (review round 2, point 3).
+    m = _FakeModel()
+    cp.seeded_statics(m, _spec(base_spec, offset_pct_wd=5), step_pct=0.5)
+    assert m.calls
+
+
+def test_override_below_rating_applied(base_spec):
+    m = _FakeModel(speed=0.0)
+    cp.RiserCampaignAdapter().prepare(m, _case(base_spec, tensioner_line_tension_n=500000))
+    assert all(w.t == [pytest.approx(500.0)] * 3 for w in m.winches)

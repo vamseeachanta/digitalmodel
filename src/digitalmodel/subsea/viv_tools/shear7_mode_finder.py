@@ -16,11 +16,12 @@ import csv
 from dataclasses import dataclass
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
 from shutil import copy2
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkstemp
 from typing import Sequence
 
 
@@ -219,18 +220,41 @@ def _write_exports(results: tuple[ModeResult, ...], output: Path, fmt: str) -> N
                     writer.writerows(node_list(results))
 
         # Each replacement is atomic. Only the first needs rollback if the second fails.
-        backup = Path(staging) / "previous"
+        # The backup lives beside the destination, outside the staging directory,
+        # so a failed rollback cannot let the automatic clean-up delete it.
+        backup = None
         if first.exists():
-            copy2(first, backup)
-        staged[0].replace(first)
+            handle, name = mkstemp(dir=output, prefix=f".{first.name}.", suffix=".previous")
+            os.close(handle)
+            backup = Path(name)
+            try:
+                copy2(first, backup)
+            except OSError:
+                backup.unlink(missing_ok=True)
+                raise
+        try:
+            staged[0].replace(first)
+        except OSError:
+            if backup is not None:
+                backup.unlink(missing_ok=True)
+            raise
         try:
             staged[1].replace(second)
-        except OSError:
-            if backup.exists():
-                backup.replace(first)
-            else:
-                first.unlink()
+        except OSError as failure:
+            try:
+                if backup is not None:
+                    backup.replace(first)
+                else:
+                    first.unlink()
+            except OSError as rollback:
+                kept = f"; the previous {first.name} is kept at {backup}" if backup else ""
+                raise OSError(
+                    f"Cannot replace {second.name} ({failure}) and cannot restore "
+                    f"{first.name} ({rollback}){kept}"
+                ) from failure
             raise
+        if backup is not None:
+            backup.unlink(missing_ok=True)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
