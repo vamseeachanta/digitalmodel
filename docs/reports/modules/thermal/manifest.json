@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "3fbe3521ef17d1f512058385741148a58c2ababc8856573b54f42d571e9244f5",
     "changes.json": "86417442ce9dd84a4f24378a8006f18c19daf64297bd0f34b660d4f9822ea0f1",
-    "index.html": "c7c9df49cc6d8530ce4ee9d248a9ec22f6265e83b376a641a2dbed184c7dd82e",
+    "index.html": "c0e7d63cfc5d2a064ff8d2819b729b32cd810da03b4334f234aa7b1c0756864a",
     "results.json": "af600f76ccc22f7d91a2a33f53053d5c1cf3d06cb08e83f09ff306e0cc57851f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -25,6 +25,6 @@
     "tests/thermal/test_natick_inputs_7116.py": "a96294d5f1849c2d9af7d804756a684c5750b8b3d3f8640d2e7fc360f6494e37",
     "tests/thermal/test_natick_nonfinite_6299.py": "d85442d0c40273f800aa695f75c8c0c3df11a4f0528b32993e3cfb1ccf9beded",
     "tests/thermal/test_natick_overcool_7228.py": "3034aa5c69b1092b7b286ebd093e958827b2179e1f855e80f02d7ea925c615db",
-    "tests/thermal/test_thermal_hand_calcs.py": "cac60a67114e88492a37a8175f02385a845cd8c367dc001c7c0e68b7919866de"
+    "tests/thermal/test_thermal_hand_calcs.py": "7a413a3b469a7ab87354e865191a66540af395f98795c14d6873cb19eb63fb64"
   }
 }

@@ -36,19 +36,19 @@
   "separation_sweep": [
     {
       "separation_m": 48,
-      "sway_n": 53739.52
+      "sway_n": 25658.73074
     },
     {
       "separation_m": 96,
-      "sway_n": 11190.61895
+      "sway_n": 5343.126966
     },
     {
       "separation_m": 192,
-      "sway_n": 1345.609201
+      "sway_n": 642.4810675
     },
     {
       "separation_m": 1600,
-      "sway_n": 0.391307
+      "sway_n": 0.18683533
     }
   ],
   "speed_doubling_sway_ratio": 4.0,
@@ -56,12 +56,12 @@
     {
       "calculator_deep": {
         "surge_n": 0.0,
-        "sway_n": 53739.52,
+        "sway_n": 25658.73074,
         "yaw_nm": 0.0
       },
       "calculator_finite": {
         "surge_n": 0.0,
-        "sway_n": 53739.55211,
+        "sway_n": 25658.74607,
         "yaw_nm": 0.0
       },
       "stagger_m": 0,
@@ -78,14 +78,14 @@
     },
     {
       "calculator_deep": {
-        "surge_n": 30895.88441,
-        "sway_n": 26436.36719,
-        "yaw_nm": 393514.8767
+        "surge_n": 7375.849087,
+        "sway_n": 12622.43555,
+        "yaw_nm": 1030472.171
       },
       "calculator_finite": {
-        "surge_n": 30895.90287,
-        "sway_n": 26436.38299,
-        "yaw_nm": 393515.1118
+        "surge_n": 7375.853495,
+        "sway_n": 12622.44309,
+        "yaw_nm": 1030472.787
       },
       "stagger_m": 40,
       "wang_deep": {

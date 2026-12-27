@@ -59,11 +59,26 @@ def parse_table1(text: str) -> dict[tuple[str, int], str]:
 def read_csv_cells(path: Path = CSV) -> dict[tuple[str, int], str]:
     """Cells of the package CSV keyed like :func:`parse_table1`."""
     cells: dict[tuple[str, int], str] = {}
+    # The loader uses lower_mps for the speed, independently of the printed label.
+    expected = {f"<{hi}": (hi - 1, hi) for hi in range(1, 26)}
+    expected[">=25"] = (25, None)
     with path.open(encoding="utf-8", newline="") as fh:
-        for row in csv.DictReader(fh):
+        reader = csv.DictReader(fh)
+        if not {"speed_bin", "lower_mps", "upper_mps"}.issubset(reader.fieldnames or []):
+            raise ValueError("missing speed bin columns")
+        for row in reader:
+            label = row["speed_bin"]
+            if label not in expected:
+                raise ValueError(f"duplicate or unknown speed bin {label!r}")
+            lo, hi = expected.pop(label)
+            upper = row["upper_mps"]
+            if float(row["lower_mps"]) != lo or (None if upper == "" else float(upper)) != hi:
+                raise ValueError(f"incorrect bounds for speed bin {label}")
             for key, value in row.items():
                 if key.startswith("a"):
-                    cells[(row["speed_bin"], int(key[1:]))] = value
+                    cells[(label, int(key[1:]))] = value
+    if expected:
+        raise ValueError(f"missing speed bins: {sorted(expected)}")
     return cells
 
 
