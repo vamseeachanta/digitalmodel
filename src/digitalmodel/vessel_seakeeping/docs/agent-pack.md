@@ -12,7 +12,7 @@ unresolved, report the range of possible operability before drawing a conclusion
 
 | Public symbol | Inputs and result | Source |
 | --- | --- | --- |
-| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L36-L139] |
+| `router` | RAOs, weighted sea states and criteria to operability bounds, status and CSV paths | [src/digitalmodel/vessel_seakeeping/workflow.py:L38-L141] |
 
 Table 1. Public definitions and their implementation.
 
@@ -32,6 +32,8 @@ Axes are `vertical_acceleration`, `lateral_acceleration` (g) and `roll` (deg).
 The motion unit shall equal the limit unit. For an acceleration limit, the RAO
 shall be the acceleration at the named location (bridge or work station).
 The result repeats the file, source and RMS value under `motion_limits`.
+A limits file with a repeated mapping key, or with a time-formatted number such
+as an unquoted `12:30` (YAML 1.1 base 60, read as 750), is refused.
 
 ## 3. Method and governing sources
 

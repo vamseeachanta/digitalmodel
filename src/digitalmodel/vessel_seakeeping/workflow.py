@@ -21,6 +21,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import non_negative_values, positive
 
@@ -200,6 +202,41 @@ def _text(value: Any, label: str) -> str:
     return value.strip()
 
 
+class _LimitsLoader(yaml.SafeLoader):
+    """SafeLoader for limits files: refuses duplicate keys and base-60 numbers.
+
+    YAML 1.2.2 section 3.2.1.1 requires unique mapping keys; PyYAML keeps the
+    last duplicate silently. PyYAML follows YAML 1.1, whose int and float forms
+    include base 60, so a plain ``12:30`` would load as 750.
+    """
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise ValueError(f"duplicate key {key!r} in motion limits file")
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+    def construct_yaml_int(self, node):
+        _refuse_base60(node)
+        return super().construct_yaml_int(node)
+
+    def construct_yaml_float(self, node):
+        _refuse_base60(node)
+        return super().construct_yaml_float(node)
+
+
+def _refuse_base60(node: Any) -> None:
+    if ":" in str(node.value):
+        raise ValueError(f"time-formatted number {node.value!r} in motion limits file")
+
+
+_LimitsLoader.add_constructor("tag:yaml.org,2002:int", _LimitsLoader.construct_yaml_int)
+_LimitsLoader.add_constructor("tag:yaml.org,2002:float", _LimitsLoader.construct_yaml_float)
+
+
 def _motion_limits(cfg: dict, settings: dict[str, Any]) -> dict[str, Any] | None:
     """Load the {vessel_class, operation} limits from the packaged or a project file."""
     spec = settings.get("motion_limits")
@@ -214,9 +251,7 @@ def _motion_limits(cfg: dict, settings: dict[str, Any]) -> dict[str, Any] | None
         path = Path(_text(spec["file"], "motion_limits.file"))
         if not path.is_absolute():
             path = _config_dir(cfg) / path
-    import yaml
-
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = yaml.load(path.read_text(encoding="utf-8"), Loader=_LimitsLoader)  # nosec B506
     if not isinstance(data, dict):
         raise ValueError(f"motion limits file {path.name} must be a mapping")
     source = _text(data.get("source"), f"motion limits file {path.name} source")

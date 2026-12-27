@@ -142,3 +142,56 @@ def test_int32_rao_amplitudes_accepted(tmp_path):
     dof = {"rao_amplitude": list(np.ones(4, dtype=np.int32)), "criterion": 5.0}
     out = router(_cfg(tmp_path, dof))["vessel_seakeeping"]
     assert out["dofs"][0]["unit"] == "deg"
+
+
+def test_packaged_limits_file_is_listed_in_package_data():
+    """Review round 2, point 1: the default limits file ships in the wheel."""
+    import fnmatch
+    import tomllib
+    from pathlib import Path
+
+    import digitalmodel.vessel_seakeeping.workflow as wf
+
+    root = Path(__file__).resolve().parents[2]
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    patterns = config["tool"]["setuptools"]["package-data"]["digitalmodel"]
+    rel = wf._DEFAULT_LIMITS.relative_to(root / "src" / "digitalmodel").as_posix()
+    assert wf._DEFAULT_LIMITS.is_file()
+    assert any(fnmatch.fnmatch(rel, p) for p in patterns), rel
+
+
+_DUP = ("source: s\nstatistic: rms\nvessel_classes:\n  cls:\n    op:\n"
+        "      roll: {{value: {a}, unit: deg}}\n      roll: {{value: {b}, unit: deg}}\n")
+
+
+@pytest.mark.parametrize("a, b", [(2, 4), (4, 2)])
+def test_duplicate_limit_keys_refused_in_either_order(tmp_path, a, b):
+    """Review round 2, point 2: Hs 2 m, 6 deg/m RAO gives 6 deg significant.
+
+    Last-wins would give 100 % against 8 deg (2*4) or 0 % against 4 deg (2*2).
+    """
+    spec = _write(tmp_path, _DUP.format(a=a, b=b))
+    cfg = _cfg(tmp_path, {"limit": "roll", "rao_amplitude": [6.0] * 4}, spec)
+    cfg["vessel_seakeeping"]["sea_states"] = [{"hs": 2.0, "tp": 8.0, "probability": 1.0}]
+    with pytest.raises(ValueError, match="duplicate key 'roll'"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("text", [
+    _HEAD + "{value: 12:30, unit: deg}\n",          # YAML 1.1 int 750
+    _HEAD + "{value: 1:30.5, unit: deg}\n",         # YAML 1.1 float 90.5
+    _HEAD + "{value: 12:30:00, unit: deg}\n",       # YAML 1.1 int 45000
+    _HEAD + "{value: -1:30, unit: deg}\n",          # YAML 1.1 int -90
+])
+def test_time_formatted_limit_values_refused(tmp_path, text):
+    """Review round 2, point 3: base-60 scalars are refused, not read as 750."""
+    spec = _write(tmp_path, text)
+    with pytest.raises(ValueError, match="time-formatted"):
+        router(_cfg(tmp_path, {"limit": "roll"}, spec))
+
+
+def test_duplicate_top_level_key_refused(tmp_path):
+    text = "source: a\nsource: b\nstatistic: rms\nvessel_classes: {cls: {op: {roll: {value: 1, unit: deg}}}}\n"
+    spec = _write(tmp_path, text)
+    with pytest.raises(ValueError, match="duplicate key 'source'"):
+        router(_cfg(tmp_path, {"limit": "roll"}, spec))

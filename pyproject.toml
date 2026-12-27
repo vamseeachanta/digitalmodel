@@ -406,6 +406,7 @@ digitalmodel = [
     "field_development/data/*.yml",
     "solvers/openfoam/data/*.yml",
     "motion_forecast/*.yml",
+    "vessel_seakeeping/*.yml",
     "usecase_registry/*.yaml",
     "marine_ops/artificial_lift/reference_data/**/*.csv",
     "marine_ops/artificial_lift/reference_data/**/*.yml",
