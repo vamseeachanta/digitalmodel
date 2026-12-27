@@ -343,10 +343,11 @@ def friction_limited_force(
     weight component then both act towards the anchor. So the force cannot
     exceed W * (mu_a * L + dz) with one end free, or W * (mu_a * L / 2 + dz)
     with both ends free. Expanding downhill, gravity assists movement: on a
-    profile falling steadily towards the anchor with gradient below mu_a the
-    force is at most W * (mu_a * L - dz), so the bound is not attained. It is
-    a screening upper bound for either direction and does not show that a
-    free-end line reaches full restraint. With both ends restrained ("Anchored" or "Fixed")
+    profile falling steadily from the anchor towards the free end, with
+    gradient below mu_a, the force is at most W * (mu_a * L - dz), so the
+    bound is not attained. It is a screening upper bound for either
+    direction and does not show that a free-end line reaches full
+    restraint. With both ends restrained ("Anchored" or "Fixed")
     friction sets no limit and the result is ``math.inf``. On a flat seabed
     (dz = 0) the bound is mu_a * W * L (or mu_a * W * L / 2).
 
