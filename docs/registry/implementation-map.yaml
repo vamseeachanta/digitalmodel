@@ -1057,31 +1057,31 @@ families:
     - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/marine_ops/marine_analysis/visualization/integration_charts.py:L40-L1439'}
   - path: &a21014874bc src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py
     symbol: FPSOMooringFullWorkflow._baseline_span
-    line: 229
+    line: 249
     kind: function
     what: *a072da784e4
     signals: *a174aef9efa
     relation: independent
     module: &aede32f5f2c marine_ops/marine_engineering
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     defects:
     - issue: 2050
       affected: not_applicable
-      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L229-L263'
+      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L249-L283'
     body_sha256: ea9e33265f2a10dec935fa1b4807faeda09aed3d6f98b1436809d9eb6f75f40e
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._line_tensions
-    line: 311
+    line: 331
     kind: function
     what: *a072da784e4
     signals: *abfbf37eaef
     relation: independent
     module: *aede32f5f2c
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     defects:
     - issue: 2050
       affected: not_applicable
-      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L311-L318'
+      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L331-L338'
     body_sha256: b6c1b0886e3d85a07dbce2435248bf7bb78aeedb4ba42a0da69c438105774b3b
   - path: &a767fa2f875 src/digitalmodel/orcaflex/mooring_design.py
     symbol: solve_catenary
@@ -3730,45 +3730,45 @@ families:
     body_sha256: 0638d433cf31cd8db73cf838e3d5b2f442cecb4176be55529e22e4c7f00b85f8
   - path: src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_output.py
     symbol: _write_tensions_csv
-    line: 99
+    line: 103
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: *aede32f5f2c
-    file_sha256: 8d25310adb34da09f7a64740cde2fc0976a2a93139bc39f6651b5c58eaf863b3
+    file_sha256: 484c7a207eab5c970ad32d22a5e5d7cacfeefb26994bac52ac1a5c13015f6e87
     body_sha256: 75e6623afc669e6d097c525856cb396d94f4d0325a93f82424bad00190c57096
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._line_state
-    line: 320
+    line: 340
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: *aede32f5f2c
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     delegates_to:
     - {path: *a21014874bc, symbol: &ab4ca9ff803 FPSOMooringFullWorkflow._solve_line}
     body_sha256: b58c7c89a6c030fb8bd6058a0e9ce8ac850ab50fed6cfc4bf807c53e5d6d7802
   - path: *a21014874bc
     symbol: *ab4ca9ff803
-    line: 352
+    line: 372
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: *aede32f5f2c
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     body_sha256: a1b81aad2564c7126621df3bcee4fcea6cfeb97c6fdacd00cf133cca5021f917
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._result
-    line: 398
+    line: 418
     kind: function
     what: *a4cbd82cf2b
     signals: *ac227a1b9d3
     relation: independent
     module: *aede32f5f2c
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     body_sha256: 002512921ffaa2114fbee8c12607e40946b3d4cd2f47901baa2d8517d7b6cbc5
   - path: *a767fa2f875
     symbol: solve_catenary
@@ -12088,7 +12088,7 @@ families:
     signals: *a721041d87f
     relation: independent
     module: &a5bfec0ba69 installation/installation_pamphlet
-    file_sha256: f1c11c548df6bab3a75d1d8354df29dba7479376b3622e1538cf5e2440584145
+    file_sha256: 832541d8d2dbd8ba15dcd39d00e3334d92ce9b1fd2039d0b2507650e8fb75167
     defects:
     - issue: 2107
       affected: not_checked
@@ -12102,7 +12102,7 @@ families:
     signals: *a721041d87f
     relation: independent
     module: *a5bfec0ba69
-    file_sha256: f1c11c548df6bab3a75d1d8354df29dba7479376b3622e1538cf5e2440584145
+    file_sha256: 832541d8d2dbd8ba15dcd39d00e3334d92ce9b1fd2039d0b2507650e8fb75167
     defects:
     - issue: 2107
       affected: not_checked
@@ -12739,27 +12739,31 @@ families:
     body_sha256: d1ccb36226ba30a4d4533150e26d603fb0fc39b1045fab0b0fb59700f650ae06
   - path: &a7e09aeeacf src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py
     symbol: read_rao_workbook
-    line: 155
+    line: 156
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: marine_ops/vessel_db
-    file_sha256: d0b348ff0034a8aa41a82cc65cb2bcd7466274e339cf7545576a1d58a369719f
+    file_sha256: 7a9f218aaa4ac5df93c4b95e0cd7550f2947947375422ba7bf0202bc8910d707
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L155-L165'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L156-L166'
     body_sha256: d388743c14ef8c1d7c4dbd69a590c6c5b893c2a2f30566b8c66aa5918cc41127
   - path: *a7e09aeeacf
     symbol: real_rao_datasets
-    line: 168
+    line: 169
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: marine_ops/vessel_db
-    file_sha256: d0b348ff0034a8aa41a82cc65cb2bcd7466274e339cf7545576a1d58a369719f
+    file_sha256: 7a9f218aaa4ac5df93c4b95e0cd7550f2947947375422ba7bf0202bc8910d707
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L168-L182'}
+    - issue: 2107
+      affected: not_checked
+      evidence: 'src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L169-L183'
     delegates_to:
     - {path: *a7e09aeeacf, symbol: read_rao_workbook}
     body_sha256: 225d28d83e76242fb89b63a55661ca507ab627de43ed9913dc0331a694962d7c
@@ -14579,17 +14583,17 @@ families:
     body_sha256: c429b3a68d6cfb4a5074442dc162bf125bec90a7589c28173f92cfa3697e89a5
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._wave_spectrum
-    line: 61
+    line: 62
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: *aede32f5f2c
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L61-L81'
+      evidence: 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L62-L82'
     body_sha256: a4428fd50d08df6175c446eef0b1854f418139bd069e90285c6a2ce4d26fa8fc
   - path: &a0d74c03e28 src/digitalmodel/marine_ops/operation_envelope.py
     symbol: operation_envelope
@@ -16332,13 +16336,13 @@ families:
     body_sha256: 277ccf7b041213c9823ba14d0c47b651e9bd4a70a62a4f062090d09feb3171d2
   - path: *a03dcaf000e
     symbol: compute_splashzone_envelope
-    line: 489
+    line: 490
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: *a5bfec0ba69
-    file_sha256: f1c11c548df6bab3a75d1d8354df29dba7479376b3622e1538cf5e2440584145
+    file_sha256: 832541d8d2dbd8ba15dcd39d00e3334d92ce9b1fd2039d0b2507650e8fb75167
     body_sha256: 93c085c99e18af69447b3b69bdde17aa39125821f2f06771e16666359fa7f594
   - path: src/digitalmodel/installation/jumper_installation/calculations.py
     symbol: calc_phase_3_splash
@@ -16572,26 +16576,26 @@ families:
     body_sha256: 7cfed66e9e3a88afed0b8449377a2417d8451a48d4445975e9f22e4a15f242f3
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._environmental_forces
-    line: 83
+    line: 84
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: *aede32f5f2c
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     delegates_to:
     - path: *a21014874bc
       symbol: FPSOMooringFullWorkflow._ocimf_database
     body_sha256: 0a1beeef755d6188ff9f5f5184ed00b5d585fcba7bfa35d4b9d709069ac38531
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._ocimf_database
-    line: 109
+    line: 107
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: *aede32f5f2c
-    file_sha256: cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5
+    file_sha256: 43c1ec22cea28e5f10fcf8bf7bb8906f7c340f1b0640dd59a1e9cc39f52e8abc
     body_sha256: 04c78d5c6a87b59b56ea40bb61cf00fe86df868f54154bcc27b4e15bdec158e8
   - path: &a41b4e1f283 src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py
     symbol: _resolve_arrow_direction_in_body_frame
@@ -18723,73 +18727,73 @@ families:
     body_sha256: e2e106de599612e3009f8dfea7daa3448b80d9490247345339684935aa2f4565
   - path: &aadac58c6a4 src/digitalmodel/marine_ops/reservoir/analysis.py
     symbol: StratigraphicAnalysis.add_well_analysis
-    line: 414
+    line: 424
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: marine_ops/reservoir
-    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    file_sha256: 54ec1c4291d3546ea3d024d750b2b0f9987df8aecb2eaa3fab3660f5c158cc35
     body_sha256: 135427b6fbc07a9479409e9d387aec7c29dd9e560a57089b68ba0973c6072260
   - path: *aadac58c6a4
     symbol: StratigraphicAnalysis.set_well_order
-    line: 425
+    line: 435
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: marine_ops/reservoir
-    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    file_sha256: 54ec1c4291d3546ea3d024d750b2b0f9987df8aecb2eaa3fab3660f5c158cc35
     body_sha256: 7317d7c5d2055bf74b7eceec09349e350e130b2fb7eeb80daa2764b1beb92203
   - path: *aadac58c6a4
     symbol: StratigraphicAnalysis.create_flattened_section
-    line: 451
+    line: 461
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: marine_ops/reservoir
-    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    file_sha256: 54ec1c4291d3546ea3d024d750b2b0f9987df8aecb2eaa3fab3660f5c158cc35
     body_sha256: 8f1ac5a550f034fb2da7054474d746152b2acd76f2996a685b53b7596e7b3bd6
   - path: *aadac58c6a4
     symbol: WellCorrelation.add_well_data
-    line: 803
+    line: 813
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: marine_ops/reservoir
-    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    file_sha256: 54ec1c4291d3546ea3d024d750b2b0f9987df8aecb2eaa3fab3660f5c158cc35
     body_sha256: b9f7d766fa356e057b290439336d9ad09125d5025e2f306e45037918c13cd0a2
   - path: *aadac58c6a4
     symbol: CoreAnalysis.correlate_core_to_logs
-    line: 1046
+    line: 1058
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: marine_ops/reservoir
-    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    file_sha256: 54ec1c4291d3546ea3d024d750b2b0f9987df8aecb2eaa3fab3660f5c158cc35
     body_sha256: 6b6ce7944723f40b8e60aa92b30eb1a285e0ef0907800f428a57e4e5d1bd153f
   - path: *aadac58c6a4
     symbol: ReservoirAnalysis.add_well_analysis
-    line: 1119
+    line: 1131
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: marine_ops/reservoir
-    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    file_sha256: 54ec1c4291d3546ea3d024d750b2b0f9987df8aecb2eaa3fab3660f5c158cc35
     body_sha256: fe017c32937672603d10a5d2e2469d15481b291437cd1d606a89c69f943692b8
   - path: *aadac58c6a4
     symbol: ReservoirAnalysis.run_comprehensive_analysis
-    line: 1144
+    line: 1156
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: marine_ops/reservoir
-    file_sha256: 794c522909ad6ee5064e5f73dc563fd619074cf10a8c0865c821c28a36447178
+    file_sha256: 54ec1c4291d3546ea3d024d750b2b0f9987df8aecb2eaa3fab3660f5c158cc35
     body_sha256: 6fff4742bcb35685e06804bc244609ba53ff7ae2f417c1f67955c5ec49bbd8f1
   - path: *ac15f0a04f9
     symbol: router
@@ -46017,14 +46021,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aadac58c6a4
   symbol: LogCurve.get_valid_data
-  line: 60
+  line: 61
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/vessel_db/loader.py
   symbol: validate_provenance
-  line: 257
+  line: 265
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -56328,7 +56332,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a21014874bc
   symbol: *ab4ca9ff803
-  line: 352
+  line: 372
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -60171,49 +60175,49 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py
   symbol: ChainProperties.weight_force_water
-  line: 178
+  line: 183
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a21014874bc
   symbol: FPSOMooringFullWorkflow._environmental_forces
-  line: 83
+  line: 84
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a21014874bc
   symbol: FPSOMooringFullWorkflow._wave_drift_force
-  line: 142
+  line: 141
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a21014874bc
   symbol: FPSOMooringFullWorkflow._force_output
-  line: 155
+  line: 154
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a21014874bc
   symbol: FPSOMooringFullWorkflow._static_equilibrium.force_residual
-  line: 278
+  line: 298
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a21014874bc
   symbol: FPSOMooringFullWorkflow._restoring_force
-  line: 380
+  line: 400
   families:
   - *a07dc977c19
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/spread_mooring_screen.py
   symbol: _line_force
-  line: 176
+  line: 175
   families:
   - *a07dc977c19
   disposition: needs_review

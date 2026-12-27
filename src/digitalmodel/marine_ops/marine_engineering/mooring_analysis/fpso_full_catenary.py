@@ -29,19 +29,18 @@ def baseline_bounds(
     if line_length <= water_depth:
         raise ValueError("line_length must exceed water_depth for a positive span")
 
-    # With the anchor on the bed, the reach of a slack line tends to
-    # line_length - water_depth as H -> 0 (grounded part plus a vertical
-    # hang); shorter spans have no catenary solution (#4278 item 3).
-    min_span = line_length - water_depth
+    # At H = 0 the vertical hanging length s satisfies d = s + w s²/(2 EA).
+    ea = chain.stiffness * 1000
+    min_span = line_length - 2 * water_depth / (1 + np.sqrt(1 + 2 * weight * water_depth / ea))
     low = None
-    for fraction in (0.1, *np.linspace(0.2, 0.9, 15), 0.95, 1.0):
-        span = max_span * float(fraction)
-        try:
-            tension = solve_line(solver, line_length, span, water_depth, weight, chain)
-        except ValueError:
-            if span <= min_span:
-                continue  # Slack: below the minimum reach, H -> 0 < pretension.
-            raise
+    if max_span > min_span:
+        low = min_span
+        # Halve the remaining distance to taut reach until H brackets the target.
+        spans = [max_span - (max_span - low) / 2**i for i in range(1, 12)] + [max_span]
+    else:
+        spans = max_span * np.array([0.1, *np.linspace(0.2, 0.9, 15), 0.95, 1.0])
+    for span in spans:
+        tension = solve_line(solver, line_length, span, water_depth, weight, chain)
         horizontal = tension["horizontal_tension_N"]
         if not isfinite(horizontal):
             raise ValueError("nonfinite line tension in pretension bracket")

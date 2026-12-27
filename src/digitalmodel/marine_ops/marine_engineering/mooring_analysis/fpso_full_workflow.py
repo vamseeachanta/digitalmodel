@@ -62,9 +62,9 @@ class FPSOMooringFullWorkflow:
     def _wave_spectrum(self, environment: dict) -> dict:
         generator = WaveSpectra()
         frequencies, density = generator.jonswap(
-            hs=float(environment["Hs"]),
-            tp=float(environment["Tp"]),
-            gamma=float(environment.get("gamma", 3.3)),
+            hs=non_negative("Hs", environment["Hs"]),
+            tp=positive("Tp", environment["Tp"]),
+            gamma=positive("gamma", environment.get("gamma", 3.3)),
             # #2613: the Tp-based default grid (15 x omega_p, 200 points) keeps
             # the m2 tail; a fixed 2.0 rad/s cutoff overstated Tz by 13 % at Tp 6 s.
         )
@@ -75,8 +75,8 @@ class FPSOMooringFullWorkflow:
             "density": density,
             "m0": m0,
             "Hs_check": 4.0 * math.sqrt(m0),
-            "Tz": 2.0 * math.pi * math.sqrt(m0 / m2),
-            "peak_frequency": generator.peak_frequency_from_spectrum(
+            "Tz": None if m0 == 0 else 2.0 * math.pi * math.sqrt(m0 / m2),
+            "peak_frequency": None if m0 == 0 else generator.peak_frequency_from_spectrum(
                 frequencies, density
             ),
         }
@@ -93,10 +93,10 @@ class FPSOMooringFullWorkflow:
         database = self._ocimf_database(cfg)
         calculator = EnvironmentalForces(database)
         conditions = EnvironmentalConditions(
-            wind_speed=float(environment["wind_speed"]),
-            wind_direction=float(environment["wind_heading"]),
-            current_speed=float(environment["current_speed"]),
-            current_direction=float(environment["current_heading"]),
+            wind_speed=non_negative("wind_speed", environment["wind_speed"]),
+            wind_direction=finite("wind_heading", environment["wind_heading"]),
+            current_speed=non_negative("current_speed", environment["current_speed"]),
+            current_direction=finite("current_heading", environment["current_heading"]),
         )
         steady = calculator.calculate_total_forces(conditions, geometry, displacement)
         wave = self._wave_drift_force(environment, spectrum)
@@ -139,8 +139,8 @@ class FPSOMooringFullWorkflow:
         )
 
     def _wave_drift_force(self, environment: dict, spectrum: dict) -> dict:
-        direction = float(environment.get("wave_heading", environment["wind_heading"]))
-        coefficient = float(environment.get("wave_drift_coefficient_N_per_m2", 5e5))
+        direction = finite("wave_heading", environment.get("wave_heading", environment["wind_heading"]))
+        coefficient = finite("wave_drift_coefficient_N_per_m2", environment.get("wave_drift_coefficient_N_per_m2", 5e5))
         force = coefficient * float(spectrum["m0"])
         radians = math.radians(direction)
         return {
@@ -168,7 +168,11 @@ class FPSOMooringFullWorkflow:
             "total_fy_N": total_fy,
             "total_force_N": total_force,
             "total_heading_deg": math.degrees(math.atan2(total_fy, total_fx)),
-            "coefficients": asdict(steady.coefficients),
+            "coefficients": {
+                **asdict(steady.coefficients),
+                **{key: getattr(steady.current_coefficients, key) for key in ("CXc", "CYc", "CMc")},
+            },
+            "current_coefficients": asdict(steady.current_coefficients),
         }
 
     EMPIRICAL_SCREENING = "empirical screening, certification not specified"
@@ -216,16 +220,19 @@ class FPSOMooringFullWorkflow:
         return replace(chain, certification="not specified", notes=self.EMPIRICAL_SCREENING)
 
     def _line_model(self, vessel: dict, mooring: dict, chain: ChainProperties) -> dict:
-        water_depth = float(mooring["water_depth"])
-        line_length = float(mooring["line_length"])
-        pretension = float(mooring["pretension"])
+        water_depth = positive("water_depth", mooring["water_depth"])
+        line_length = positive("line_length", mooring["line_length"])
+        pretension = positive("pretension", mooring["pretension"])
+        n_lines = positive("n_lines", mooring["n_lines"])
+        if not n_lines.is_integer():
+            raise ValueError("n_lines must be an integer")
         loa = positive("vessel.loa", vessel.get("loa"))
         if "fairlead_radius" in mooring:
             fairlead_radius = non_negative("mooring.fairlead_radius", mooring["fairlead_radius"])
         else:
             fairlead_radius = positive("vessel.loa / 2", loa / 2.0)
         return {
-            "n_lines": int(mooring["n_lines"]),
+            "n_lines": int(n_lines),
             "line_length": line_length,
             "water_depth": water_depth,
             "pretension": pretension,
@@ -248,7 +255,7 @@ class FPSOMooringFullWorkflow:
     ) -> float:
         solver = CatenarySolver()
         weight = chain.weight_force_water
-        max_span = math.sqrt(max(line_length**2 - water_depth**2, 1.0)) * 0.98
+        max_span = math.sqrt(max(line_length**2 - water_depth**2, 0.0))
         low, high = baseline_bounds(
             solver,
             self._solve_line,

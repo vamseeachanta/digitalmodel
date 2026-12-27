@@ -40,16 +40,16 @@ def assert_oracle(data):
     assert i["submerged_weight_kn"] == 500.0
     assert (k["seawater_density_kg_m3"], k["v_lowering_ms"], k["snap_daf"]) == (1025.0, 0.5, 1.3)
     for key, hs in data["envelope"]["hs_by_tp"].items():
-        assert hs == pytest.approx(hand_hs(float(key)), abs=0.005 + 1e-9), key
+        assert hs == math.floor(100 * hand_hs(float(key))) / 100, key
     assert data["envelope"]["hs_by_tp"]["8.0"] == 8.45
     assert data["linear_case"]["hs_by_tp"]["8.0"] == pytest.approx(304.154, abs=0.005)
     for w, env in zip(i["sweep_weight_kn"], data["weight_sweep"], strict=True):
-        assert env["hs_by_tp"]["8.0"] == pytest.approx(hand_hs(8.0, w_kn=w), abs=0.005 + 1e-9)
+        assert env["hs_by_tp"]["8.0"] == math.floor(100 * hand_hs(8.0, w_kn=w)) / 100
     combined = data["combined_set"]
     assert len(combined) == 1
     for key, hs in combined[0]["combined_hs_by_tp"].items():
-        assert hs == round(min(data["envelope"]["hs_by_tp"][key],
-                               i["vessel_heavy_lift_hs_m"][key]), 2)
+        limit = min(hand_hs(float(key)), i["vessel_heavy_lift_hs_m"][key])
+        assert hs == math.floor(100 * limit) / 100
 
 
 def test_committed_results_match_hand_calculation():

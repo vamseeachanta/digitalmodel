@@ -241,8 +241,7 @@ def resolve_rao_artifact(
 
     Only the ``"vessel"`` basis ingests a real artifact. An explicit config path
     (``rao_artifact``) wins; otherwise the path is taken from a ``completed_runs``
-    entry carrying a ``rao_artifact`` field — preferring the HLV-A run that
-    flipped the basis to ``"vessel"``.
+    entry carrying a ``rao_artifact`` field and matching the configured vessel.
     """
     if rao_basis != "vessel":
         return None
@@ -251,9 +250,6 @@ def resolve_rao_artifact(
     runs = list(completed_runs or [])
     for r in runs:
         if _is_vessel_run(r, vessel_run_tokens) and r.get("rao_artifact"):
-            return str(r["rao_artifact"])
-    for r in runs:
-        if r.get("rao_artifact"):
             return str(r["rao_artifact"])
     return None
 
@@ -277,11 +273,12 @@ def assess_lifts(
     from digitalmodel.marine_ops.installation import vessel_suitability as vs
 
     vessel_name = vessel_info["name"]
+    radius_m = _v.positive("radius_m", radius_m)
     rows: list[dict[str, Any]] = []
     for it in items:
-        te = float(it["mass_air_te"])
+        te = _v.positive("mass_air_te", it["mass_air_te"])
         req = vs.LiftRequirement(
-            weight_te=te, radius_m=float(radius_m), daf=daf, lift_location=lift_location
+            weight_te=te, radius_m=radius_m, daf=daf, lift_location=lift_location
         )
         hook_load_te = te * req.daf
         res = vs.assess_named(vessel_name, req)
@@ -388,6 +385,8 @@ def compute_envelopes(
     operations: list[str],
     tp_grid_s: list[float],
     rao_artifact: str | Path | None = None,
+    *,
+    _unrounded: bool = False,
 ) -> dict[str, Any]:
     """Operation envelopes (limiting Hs vs Tp) for each operation.
 
@@ -403,12 +402,14 @@ def compute_envelopes(
     from digitalmodel.marine_ops.operation_envelope import operation_envelope
 
     rset, _from_artifact = _build_rao_set(rao_basis, rao_artifact)
-    tp_grid = [float(t) for t in tp_grid_s]
+    tp_grid = [_v.positive("tp_grid_s", t) for t in tp_grid_s]
+    if len({f"{t:.1f}" for t in tp_grid}) != len(tp_grid):
+        raise ValueError("tp_grid_s has periods sharing a one-decimal key")
     env_out: dict[str, Any] = {}
     for op in operations:
         env = operation_envelope(rset, op, tp_range_s=tp_grid)
         env.require_valid_points()
-        hs_by_tp = {f"{round(p.tp_s, 1):.1f}": round(p.hs_limit_m, 2) if p.evaluated else None
+        hs_by_tp = {f"{round(p.tp_s, 1):.1f}": (p.hs_limit_m if _unrounded else round(p.hs_limit_m, 2)) if p.evaluated else None
                     for p in env.points}
         gov_by_tp = {f"{round(p.tp_s, 1):.1f}": p.governing_dof for p in env.points}
         env_out[op] = {
@@ -491,6 +492,8 @@ def compute_splashzone_envelope(
     tp_grid_s: list[float],
     v_lowering_ms: float = SPLASH_V_LOWERING_MS,
     snap_daf: float = SPLASH_SNAP_DAF,
+    *,
+    _unrounded: bool = False,
 ) -> dict[str, Any]:
     """Closed-form per-structure splash-zone Hs limit vs Tp (DNV-RP-H103 Sec 4).
 
@@ -547,7 +550,10 @@ def compute_splashzone_envelope(
 
     v_low = _v.non_negative("v_lowering_ms", v_lowering_ms)
     # max allowable upward hydrodynamic force (N)
-    target = w_sub_n / _v.positive("snap_daf", snap_daf)
+    snap_daf = _v.positive("snap_daf", snap_daf)
+    if snap_daf < 1:
+        raise ValueError("snap_daf must be at least 1")
+    target = w_sub_n / snap_daf
 
     k_qs = 0.5 * rho * (cs + cd) * a_bottom  # slam+drag coefficient (x v_rel^2)
     k_in = rho * (1.0 + ca) * volume  # inertia coefficient (x acceleration)
@@ -570,13 +576,15 @@ def compute_splashzone_envelope(
         a = k_qs * c1**2
         b = 2.0 * k_qs * c1 * v_low + k_in * c2
         c = k_qs * v_low**2 - target
+        if c > 0:
+            raise ValueError("Lowering exceeds the snap allowance even in still water")
         if a == 0.0:
             # No slam or drag area: the condition is linear, b*Hs + c = 0.
             hs = max(-c / b, 0.0)
         else:
             # a > 0 and c <= 0 whenever a root is >= 0, so disc >= 0 there.
             disc = b * b - 4.0 * a * c
-            hs = max((-b + math.sqrt(disc)) / (2.0 * a), 0.0) if disc >= 0.0 else 0.0
+            hs = -2 * c / (b + math.sqrt(disc)) if c else 0.0
         v_rel = c1 * hs + v_low
         a_w = c2 * hs
         f_slam = 0.5 * rho * cs * a_bottom * v_rel**2
@@ -587,8 +595,7 @@ def compute_splashzone_envelope(
             key=lambda x: x[0],
         )[1]
         key = f"{round(tp, 1):.1f}"
-        # For inertia alone the published centimetre must not exceed W / DAF.
-        hs_by_tp[key] = math.floor(hs * 100) / 100 if a == 0.0 else round(hs, 2)
+        hs_by_tp[key] = hs if _unrounded else math.floor(hs * 100) / 100
         gov_by_tp[key] = gov
 
     return {
@@ -619,7 +626,7 @@ def compute_splashzone_set(
     limit) — the governing lowering limit. Deterministic.
     """
     out: list[dict[str, Any]] = []
-    hl = (heavy_lift_env or {}).get("hs_by_tp") if heavy_lift_env else None
+    hl = None if heavy_lift_env is None else (heavy_lift_env.get("hs_by_tp") or {})
     for it in lifts:
         rec = it.get("catalog_record")
         if not isinstance(rec, dict):
@@ -628,15 +635,20 @@ def compute_splashzone_set(
             continue
         if "displaced_volume_m3" not in (rec.get("mass_properties") or {}):
             continue
-        env = compute_splashzone_envelope(rec, tp_grid_s)
+        env = compute_splashzone_envelope(rec, tp_grid_s, _unrounded=True)
         env["item"] = it.get("item")
         env["kind"] = it.get("kind")
-        if hl:
+        if hl is not None:
             combined: dict[str, float | None] = {}
             for key, hs in env["hs_by_tp"].items():
                 v = hl.get(key)
-                combined[key] = round(min(hs, v), 2) if v is not None else None
+                if v is None:
+                    combined[key] = None
+                else:
+                    limit = min(hs, _v.non_negative(f"hs_by_tp[{key}]", v))
+                    combined[key] = math.floor(limit * 100) / 100
             env["combined_hs_by_tp"] = combined
+        env["hs_by_tp"] = {k: math.floor(h * 100) / 100 for k, h in env["hs_by_tp"].items()}
         out.append(env)
     return out
 
@@ -699,10 +711,9 @@ def select_basis_run_id(
     runs = list(completed_runs or [])
     diffraction = [r for r in runs if _is_diffraction(r)]
     if rao_basis == "vessel":
-        for r in runs:
-            if _is_vessel_run(r, vessel_run_tokens):
-                return r.get("run_id")
-        return None
+        matching = [r for r in runs if _is_vessel_run(r, vessel_run_tokens)]
+        supplier = next((r for r in matching if r.get("rao_artifact")), None)
+        return (supplier or (matching[0] if matching else {})).get("run_id")
     if rao_basis in ("drillship", "fpso"):
         for r in diffraction:
             inp = (r.get("input") or "").lower()
@@ -723,6 +734,7 @@ def build_provenance(
     rao_from_artifact: bool = False,
     damping_band: bool = False,
     vessel_run_tokens: tuple[str, ...] = ("hlv-a",),
+    artifact_path: str | None = None,
 ) -> dict[str, Any]:
     """Run-state provenance manifest (T1..T8). Pure.
 
@@ -752,6 +764,10 @@ def build_provenance(
     runs = list(completed_runs or [])
     prov = _effective_provenance(rao_basis, rao_from_artifact)
     basis_run_id = select_basis_run_id(runs, rao_basis, vessel_run_tokens)
+    if rao_from_artifact and artifact_path:
+        basis_run_id = next((run.get("run_id") for run in runs
+                             if _is_vessel_run(run, vessel_run_tokens)
+                             and str(run.get("rao_artifact")) == artifact_path), None)
     basis_note = _effective_human(rao_basis, rao_from_artifact)
     rao_source = "OrcaWave diffraction" if prov == "actual" else "parametric ship RAO"
 
@@ -799,8 +815,8 @@ def build_provenance(
             )
         ),
         task(
-            "T6", 5, "Weather-window operability", prov,
-            "weather_window engine on T4 limits", "weather_window.OperabilityTable",
+            "T6", 5, "Weather-window operability", "generic",
+            "Independent hs_scatter_limits on generic scatter", "weather_window.OperabilityTable",
         ),
         task(
             "T7", 7, "DP / mooring statistical risk", "actual",
@@ -891,7 +907,7 @@ def assemble_result(
     rao_from_artifact = single_artifact is not None
     lift_rows = assess_lifts(vessel_info, lifts, radius_m, daf, lift_location)
     envelopes = compute_envelopes(
-        rao_basis, operations, tp_grid_s, rao_artifact=single_artifact
+        rao_basis, operations, tp_grid_s, rao_artifact=single_artifact, _unrounded=True
     )
     envelope_band = (
         compute_envelope_band(
@@ -903,6 +919,11 @@ def assemble_result(
     splashzone = compute_splashzone_set(
         lifts, tp_grid_s, heavy_lift_env=envelopes.get("heavy_lift")
     )
+    for envelope in envelopes.values():
+        envelope["hs_by_tp"] = {
+            key: None if height is None else round(height, 2)
+            for key, height in envelope["hs_by_tp"].items()
+        }
     op_table = compute_operability(hs_scatter_limits)
     structure_catalog_used = any(
         str(it.get("source")) == "structure" for it in lifts
@@ -916,6 +937,7 @@ def assemble_result(
         rao_from_artifact=rao_from_artifact,
         damping_band=band_active,
         vessel_run_tokens=vessel_run_tokens,
+        artifact_path=single_artifact,
     )
     result: dict[str, Any] = {
         "vessel": vessel_info,

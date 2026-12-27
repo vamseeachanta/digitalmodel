@@ -78,7 +78,7 @@ def assert_oracle(data):
     assert p["num_windows"] == 2
     close(p["max_window_hours"], 3.0)
     close(p["total_hours_below"], 4.5)
-    # Inclination never governs: 20 * radians(10) / (0.7 * 0.5) = 9.97 m.
+    # Inclination never governs. 20 * tan(10 degrees) / (0.7 * 0.5) = 10.08 m.
     assert all(row["criterion"] != "inclination" for row in data["sweep"])
     for row in data["sweep"]:
         assert row["hs_limit_m"] <= 2.2 * (1 + 1e-9)

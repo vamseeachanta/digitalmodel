@@ -141,7 +141,8 @@ def parse_heading_block_rao(rows: list[list], vessel_name: str):
         bT = b["periods"][bo]
         for dof in range(6):
             amp[:, di, dof] = np.interp(ref_T, bT, b["amp"][bo, dof])
-            pha[:, di, dof] = np.interp(ref_T, bT, b["phase"][bo, dof])
+            phase = np.unwrap(b["phase"][bo, dof], period=360)
+            pha[:, di, dof] = (np.interp(ref_T, bT, phase) + 180) % 360 - 180
 
     return RAOData(
         frequencies=freqs,

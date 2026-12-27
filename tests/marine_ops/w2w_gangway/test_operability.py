@@ -43,8 +43,8 @@ def test_persistence_uses_observed_periods_including_off_grid(sov_spar):
     "dof, criterion, limit",
     [
         ("surge", "telescope", 2),
-        ("sway", "slew", 20 * np.sin(np.deg2rad(5))),
-        ("heave", "inclination", 20 * np.deg2rad(10)),
+        ("sway", "slew", 20 * np.tan(np.deg2rad(5))),
+        ("heave", "inclination", 20 * np.tan(np.deg2rad(10))),
     ],
 )
 def test_travel_limits_at_worst_heading(sov_spar, make_rao, dof, criterion, limit):
@@ -64,7 +64,12 @@ def test_travel_limits_at_worst_heading(sov_spar, make_rao, dof, criterion, limi
 def test_acceleration_scales_as_inverse_period_squared(sov_spar):
     scatter, gangway, relative = sov_spar
     gangway = gangway.model_copy(update=dict(max_acceleration_mps2=0.01))
-    short, long = gangway_operability_table(scatter, gangway, relative).limits
+    # Compare at equal dimensionless bandwidth. A constant RAO has no
+    # convergent fourth moment as the integration band grows.
+    relative.omega_rad_s[-1] = 20.
+    short = gangway_operability_table(scatter, gangway, relative).limits[0]
+    relative.omega_rad_s[-1] /= 2
+    long = gangway_operability_table(scatter, gangway, relative).limits[1]
     assert short.criterion == long.criterion == "acceleration"
     assert long.hs_limit_m == pytest.approx(4 * short.hs_limit_m)
 
@@ -168,7 +173,7 @@ def test_ramp_inclination_uses_pedestal_instead_of_uncompensated_tip(sov_spar):
     table = gangway_operability_table(scatter, gangway, relative)
     for band in table.limits:
         assert band.criterion == "inclination"
-        assert band.hs_limit_m == pytest.approx(20 * np.deg2rad(1) / 0.35)
+        assert band.hs_limit_m == pytest.approx(20 * np.tan(np.deg2rad(1)) / 0.35)
 
 
 # Code-review fixes for the module report (#7999).

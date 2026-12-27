@@ -176,12 +176,20 @@ def _line_force(lines: list[Line], offset: np.ndarray, depth: float) -> np.ndarr
     return sum((_line_state(line, offset, depth)[1] for line in lines), np.zeros(2))
 
 
-def _stiffness(lines: list[Line], offset: np.ndarray, depth: float, step: float = 0.05) -> np.ndarray:
+def _stiffness(lines: list[Line], offset: np.ndarray, depth: float, step: float = 0.05,
+               *, refine: bool = True) -> np.ndarray:
     k = np.zeros((2, 2))
     for j in range(2):
         d = np.zeros(2)
-        d[j] = step
-        k[:, j] = -(_line_force(lines, offset + d, depth) - _line_force(lines, offset - d, depth)) / (2 * step)
+        h = step
+        for refinement in range(10 if refine else 1):
+            d[j] = h
+            column = (_line_force(lines, offset - d, depth) - _line_force(lines, offset + d, depth)) / (2 * h)
+            converged = refinement and np.linalg.norm(column - k[:, j]) <= 1e-5 * np.linalg.norm(column)
+            k[:, j] = column
+            if converged:
+                break
+            h /= 2
     return k
 
 
@@ -204,7 +212,8 @@ def _equilibrium(lines: list[Line], load: np.ndarray, depth: float) -> np.ndarra
         if np.max(np.abs(r)) < 1e-10:
             break
         try:
-            step = np.linalg.solve(_stiffness(lines, q, depth), r * scale)
+            # Keep the damped Newton predictor coarse. Refine at equilibrium.
+            step = np.linalg.solve(_stiffness(lines, q, depth, refine=False), r * scale)
         except np.linalg.LinAlgError:
             step = r * scale / max(line.pretension for line in lines) * reach * 0.01
         length = float(np.hypot(*step))

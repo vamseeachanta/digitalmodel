@@ -244,7 +244,7 @@ def test_incomplete_damping_band_never_publishes_one_sided_bound(monkeypatch):
 def test_combined_lowering_limit_preserves_missing_motion_limit(monkeypatch, limits):
     from digitalmodel.installation.installation_pamphlet import calculations
     monkeypatch.setattr(calculations, 'compute_splashzone_envelope',
-                        lambda *a: {'hs_by_tp': {'4.0': 2.}})
+                        lambda *a, _unrounded: {'hs_by_tp': {'4.0': 2.}})
     record = {'hydrodynamic_coefficients': {}, 'projected_areas': {},
               'mass_properties': {'displaced_volume_m3': 1.}}
     results = calculations.compute_splashzone_set(

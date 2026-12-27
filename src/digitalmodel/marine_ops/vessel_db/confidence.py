@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.marine_ops.vessel_db.loader import (
     Record,
     _is_covered,
@@ -156,8 +157,9 @@ def capability_score(
     """
     if not margins:
         return CapabilityScore(operation, 0.0, ConfidenceTier.GAP, ["no capability fields"], False)
-    weights = weights or {k: 1.0 for k in margins}
-    total_w = sum(weights.get(k, 1.0) for k in margins) or 1.0
+    margins = {k: finite(f"{k} margin", value) for k, value in margins.items()}
+    weights = {k: non_negative(f"{k} weight", w) for k, w in (weights or {}).items()}
+    total_w = positive("total weight", sum(weights.get(k, 1.0) for k in margins))
 
     acc = 0.0
     limiting: list[str] = []

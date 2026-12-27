@@ -117,6 +117,9 @@ def from_record(rec: Record) -> Optional[MassProperties]:
     lcg, lcg_m, _ = rec.dimension("lcg")
     vcg, vcg_m, _ = rec.dimension("vcg")
     tcg, tcg_m, _ = rec.dimension("tcg")
+    for name, marker in (("lcg", lcg_m), ("tcg", tcg_m), ("vcg", vcg_m)):
+        if marker == "text":
+            raise ValueError(f"Invalid {name} coordinate")
     cx = lcg if lcg_m == "number" else 0.0
     cy = tcg if tcg_m == "number" else 0.0
     cz = vcg if vcg_m == "number" else 0.0

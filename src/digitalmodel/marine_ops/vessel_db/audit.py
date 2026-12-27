@@ -25,6 +25,7 @@ from digitalmodel.marine_ops.vessel_db.confidence import (
 )
 from digitalmodel.marine_ops.vessel_db.loader import (
     Record,
+    _extract_anchor_points,
     iter_records,
     normalize_vessel_name,
     validate_provenance,
@@ -36,6 +37,7 @@ _COMPARE_FIELDS = {
     "loa": 0.05,  # 5%
     "beam": 0.05,
     "displacement": 0.10,  # 10% (loading-condition dependent)
+    "main_crane_swl_t": 0.0,
 }
 
 
@@ -103,6 +105,9 @@ def audit_cross_source_conflicts(base=None) -> list[Conflict]:
         for fld, tol in _COMPARE_FIELDS.items():
             if fld == "imo":
                 cv, wv = _imo_of(c), _imo_of(w)
+            elif fld == "main_crane_swl_t":
+                cv = _extract_anchor_points(c.raw_fields)[2] or None
+                wv = _extract_anchor_points(w.raw_fields)[2] or None
             else:
                 cv, wv = _num(c, fld), _num(w, fld)
             if _conflict(cv, wv, tol):

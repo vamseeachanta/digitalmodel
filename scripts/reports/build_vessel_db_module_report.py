@@ -25,6 +25,9 @@ CHANGES = [{
         "gave an infinite radius and NaN was dropped silently; both now raise "
         "ValueError."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": "Convert mass and length units and preserve signed centre of gravity coordinates.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in ("__init__.py", "gyradii.py", "mass_properties.py", "loader.py")

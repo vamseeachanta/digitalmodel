@@ -6,7 +6,7 @@ so a passing sea state does not mean that the end stops are never reached.
 """
 
 from dataclasses import dataclass
-from math import inf, isfinite, radians, sin
+from math import cos, inf, isfinite, radians, sin, sqrt, tan
 
 import numpy as np
 
@@ -93,47 +93,60 @@ def _period_limit(
     tp: float, gangway: GangwayEnvelope, rao: RelativeMotionRAO, gamma: float
 ) -> PeriodLimit:
     # Linear response scales with Hs. Solve once at Hs = 1 m for each Tp.
-    omega, wave, _ = spectrum(WaveSpectra(), 1.0, tp, gamma=gamma)
+    omega, wave, captured = spectrum(WaveSpectra(), 1.0, tp, gamma=gamma)
+    # m4 weights the high-frequency response strongly. Include the complete
+    # supplied tail and its knots. A non-decaying RAO is bandwidth dependent.
+    core = len(omega)
+    end = rao.omega_rad_s[-1]
+    if end > omega[-1]:
+        tail = np.union1d(np.geomspace(omega[-1], end, 4097)[1:],
+                          rao.omega_rad_s[rao.omega_rad_s > omega[-1]])
+        # Above 8 wp the JONSWAP peak enhancement is unity.
+        ratio = omega[-1] / tail
+        density = wave[-1] * ratio**5 * np.exp(1.25 * (1 - ratio**4) / 8**4)
+        omega = np.r_[omega, tail]
+        wave = np.r_[wave, density]
     outside = (omega < rao.omega_rad_s[0]) | (omega > rao.omega_rad_s[-1])
 
     def amplitude(density, order):
-        moment = spectral_moments(omega, density, [order])[order]
+        band = slice(None if order == 4 else core)
+        moment = spectral_moments(omega[band], density[band], [order])[order]
         if not np.isfinite(moment):
             raise ValueError("non-finite response moment")
         if outside.any():
-            tail = spectral_moments(omega, density * outside, [order])[order]
+            tail = spectral_moments(omega[band], density[band] * outside[band], [order])[order]
             if tail > MAX_EXTRAPOLATED_ENERGY * moment:
                 raise ValueError(f"insufficient RAO coverage for Tp={tp:g} s, m{order}")
-        return significant_amplitude(moment)
+        return significant_amplitude(moment * captured if order == 4 else moment)
 
     amplitude(wave, 0)  # Require wave coverage even for zero relative motion.
     best = PeriodLimit(tp, inf, None, None)
     length = gangway.nominal_length_m
-    stroke = min(length - gangway.telescope_min_m, gangway.telescope_max_m - length)
+    slew = radians(gangway.slew_deg)
+    slope = tan(radians(gangway.inclination_deg))
     for column, heading in enumerate(rao.headings_deg):
-        # Interpolate real and imaginary parts together across phase wraps.
         def response(transfer):
-            interpolated = np.interp(omega, rao.omega_rad_s, transfer)
-            return compute_response_spectrum(np.abs(interpolated), wave)
+            return compute_response_spectrum(transfer, wave)
 
-        axial, lateral, heave = rao.xyz[:, column, :].T
+        axial, lateral, heave, pitch = rao.interpolate(omega, column)
         x, y, z = response(axial), response(lateral), response(heave)
         # The ramp spans pedestal to target. Undo the -pitch * length term
         # from the uncompensated tip before evaluating slope to horizontal.
-        pedestal_z = heave + length * rao.sov_pitch_rad_per_m[:, column]
+        pedestal_z = heave + length * pitch
         resultant = x + y + z
         vertical = amplitude(z, 0)
-        # Linearised inclination about a horizontal gangway. The lateral tip
-        # offset at the slew limit is length * sin(slew).
+        # Bound simultaneous travel by the component 2-sigma amplitudes.
+        # Extension reaches (L + H dx)^2 + H^2 (dy^2 + dz^2) = Lmax^2.
+        # For angles use the shortest projected reach L - H dx.
+        dx, dy, dz = amplitude(x, 0), amplitude(y, 0), amplitude(response(pedestal_z), 0)
+        gap = gangway.telescope_max_m**2 - length**2
+        extension = length * dx + sqrt((length * dx)**2 + gap * (dx**2 + dy**2 + dz**2))
         checks = (
-            ("telescope", amplitude(x, 0), stroke),
-            ("slew", amplitude(y, 0), length * sin(radians(gangway.slew_deg))),
+            ("telescope", dx, length - gangway.telescope_min_m),
+            ("telescope", extension, gap),
+            ("slew", dy * cos(slew) + dx * sin(slew), length * sin(slew)),
             ("heave", vertical, gangway.heave_comp_m),
-            (
-                "inclination",
-                amplitude(response(pedestal_z), 0),
-                length * radians(gangway.inclination_deg),
-            ),
+            ("inclination", dz + dx * slope, length * slope),
             ("velocity", amplitude(resultant, 2), gangway.max_velocity_mps),
             ("acceleration", amplitude(resultant, 4), gangway.max_acceleration_mps2),
         )
@@ -181,7 +194,10 @@ def gangway_operability_table(
 
     limits = tuple(limit(t) for t in tp)
     # Strict: reaching the telescope limit is a stop, DNV-ST-0358 6.3.2.2.
-    operable = hs[:, None] < [p.hs_limit_m for p in limits]
+    def below(heights, crossings):
+        return (heights < crossings) & ~np.isclose(heights, crossings, rtol=1e-12, atol=0)
+
+    operable = below(hs[:, None], [p.hs_limit_m for p in limits])
     pct = _weighted_pct(scatter_diagram, operable)
     persistence = None
     if hs_timeseries is not None or tp_timeseries is not None:
@@ -189,6 +205,6 @@ def gangway_operability_table(
         periods = finite_grid(tp_timeseries, "Tp timeseries", positive_values=True)
         if len(heights) != len(periods) or np.any(heights < 0):
             raise ValueError("paired Hs/Tp observations required with nonnegative Hs")
-        mask = heights < [limit(t).hs_limit_m for t in periods]
+        mask = below(heights, [limit(t).hs_limit_m for t in periods])
         persistence = _window_statistics(mask, time_step_hours)
     return GangwayOperabilityTable(hs, limits, operable, pct, persistence, DNV_ST_0358)

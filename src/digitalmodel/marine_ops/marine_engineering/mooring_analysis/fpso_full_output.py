@@ -40,6 +40,10 @@ def write_outputs(cfg: dict, result: dict, result_folder: Path) -> None:
         "line_tensions_csv",
         "fpso_mooring_full_line_tensions.csv",
     )
+    if summary_path.resolve() == tensions_path.resolve() or (
+        summary_path.exists() and tensions_path.exists() and summary_path.samefile(tensions_path)
+    ):
+        raise ValueError("summary_json and line_tensions_csv must be distinct files")
     summary_path.write_text(json.dumps(result, indent=2))
     status = result.get("chain_property_status")
     _write_tensions_csv(tensions_path, result["line_tensions"],
