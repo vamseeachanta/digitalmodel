@@ -118,6 +118,10 @@ class OilMonth:
             object.__setattr__(self, "bopd", float(self.bopd))
 
 
+def _calendar_month(month: OilMonth) -> tuple[int, int]:
+    return month.start.year, month.start.month
+
+
 @dataclass(frozen=True)
 class FieldHistory:
     field: FieldMetadata
@@ -125,9 +129,21 @@ class FieldHistory:
     concept_type: str | None
 
     def __post_init__(self) -> None:
+        """Keep observed months in calendar order.
+
+        ``months`` holds :class:`OilMonth` records. A ``datetime`` start is a
+        ``date`` but does not compare with one, so order and duplicates use
+        the calendar month ``(year, month)``.
+        """
+        if not isinstance(self.field, FieldMetadata):
+            raise ValueError("field must be FieldMetadata")
+        if not all(isinstance(m, OilMonth) for m in self.months):
+            raise ValueError("months must be OilMonth records")
+        if self.concept_type is not None and not isinstance(self.concept_type, str):
+            raise ValueError("concept_type must be text or None")
         observed = tuple(sorted((m for m in self.months if not pd.isna(m.bopd)),
-                                key=lambda m: m.start))
-        if len({m.start for m in observed}) != len(observed):
+                                key=_calendar_month))
+        if len({_calendar_month(m) for m in observed}) != len(observed):
             raise ValueError("duplicate field-month")
         object.__setattr__(self, "months", observed)
 

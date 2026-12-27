@@ -347,3 +347,44 @@ def test_unsigned_peak_errors_do_not_wrap():
     # Absolute errors are 49000 and 20000 bopd. Unsigned subtraction reverses them.
     assert select_analogs([a, b], basin="West", water_depth_m=100,
                           target_peak_bopd=np.uint16(50000)) == [b, a]
+
+
+# --- Follow-up to #8845 (after-merge read) ---------------------------------
+
+from datetime import datetime as _datetime
+
+
+def test_mixed_date_and_datetime_months_keep_calendar_order():
+    field = FieldMetadata("gom", "A", "West", 100)
+    history = FieldHistory(field, (
+        OilMonth(_datetime(2024, 2, 1), 3000, "observed"),
+        OilMonth(date(2024, 1, 1), 1000, "observed"),
+    ), None)
+    assert [m.bopd for m in history.months] == [1000.0, 3000.0]
+    (curve,) = build_type_curves([history]).values()
+    assert [(p.age_months, p.median_bopd) for p in curve] == [(0, 1000.0), (1, 3000.0)]
+
+
+def test_date_and_datetime_in_one_month_are_duplicates():
+    field = FieldMetadata("gom", "A", "West", 100)
+    with pytest.raises(ValueError, match="duplicate"):
+        FieldHistory(field, (OilMonth(date(2024, 1, 1), 1000, "observed"),
+                             OilMonth(_datetime(2024, 1, 1), 900, "observed")), None)
+
+
+def test_all_missing_rates_leave_no_observation():
+    field = FieldMetadata("gom", "A", "West", 100)
+    history = FieldHistory(field, tuple(OilMonth(date(2024, m, 1), math.nan, "observed")
+                                        for m in (1, 2)), None)
+    assert history.months == () and history.peak_bopd is None
+
+
+@pytest.mark.parametrize("months, concept", [
+    ((SimpleNamespace(start=date(2024, 1, 1), bopd=1.0),), None),
+    ((None,), None),
+    ((), 5),
+    ((), True),
+])
+def test_history_parts_must_have_their_types(months, concept):
+    with pytest.raises(ValueError):
+        FieldHistory(FieldMetadata("gom", "A", "West", 100), months, concept)

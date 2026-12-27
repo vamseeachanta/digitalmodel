@@ -867,3 +867,57 @@ def test_invalid_prospect_has_no_prediction(args):
 def test_impossible_observations_excluded(key, bad):
     for project in (load_projects([{"name": "A", key: bad}])[0], SubseaProject("A", **{key: bad})):
         assert getattr(project, key) is None
+
+
+# --- Follow-up to #8845 (after-merge read) ---------------------------------
+
+import numpy as _np
+
+from digitalmodel.field_development.benchmarks import validate_against_cases as _validate
+
+
+def _tieback_case(expected, **extra):
+    case = dict(name="A", water_depth=1000, reservoir_size_mmbbl=120,
+                distance_to_infra_km=10, expected_concept=expected)
+    case.update(extra)
+    return case
+
+
+@pytest.mark.parametrize("expected", [
+    "Subsea_Tieback", ["Subsea_Tieback"], ("Spar", "subsea tieback"), "Subsea Tieback",
+])
+def test_tieback_prediction_matches_either_spelling(expected):
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="Subsea_Tieback")])
+    result = _validate(projects, [_tieback_case(expected)])
+    assert result["details"][0]["predicted"] == "Subsea Tieback"
+    assert result["accuracy"] == 1.0
+
+
+def test_numpy_integer_case_inputs_are_accepted():
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="Subsea_Tieback")])
+    case = _tieback_case("Subsea_Tieback", water_depth=_np.int64(1000),
+                         reservoir_size_mmbbl=_np.int16(120), distance_to_infra_km=_np.uint8(10))
+    assert _validate(projects, [case])["accuracy"] == 1.0
+
+
+@pytest.mark.parametrize("expected", [None, "", "  ", [], ["TLP", ""], 5, {"TLP"}])
+def test_malformed_expected_concept_is_refused(expected):
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="TLP")])
+    with pytest.raises(ValueError, match="expected_concept"):
+        _validate(projects, [_tieback_case(expected)])
+
+
+def test_missing_expected_concept_is_refused():
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="TLP")])
+    case = _tieback_case("TLP")
+    del case["expected_concept"]
+    with pytest.raises(ValueError, match="expected_concept"):
+        _validate(projects, [case])
+
+
+@pytest.mark.parametrize("value", [True, _np.bool_(True), _np.timedelta64(1000),
+                                   float("nan"), None, 1000j, "1000", _np.ma.masked])
+def test_unusual_case_depths_are_refused(value):
+    projects = load_projects([dict(name="A", water_depth_m=1000, concept_type="TLP")])
+    with pytest.raises((TypeError, ValueError), match="water_depth"):
+        _validate(projects, [_tieback_case("TLP", water_depth=value)])

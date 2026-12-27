@@ -477,8 +477,14 @@ def validate_against_cases(
         - ``reservoir_size_mmbbl`` (float): Reserves in MMbbl.
         - ``distance_to_infra_km`` (float or None): Distance to infra.
         - ``expected_concept`` (str or list[str]): Correct concept type(s).
-          Pass a list to accept multiple valid answers (e.g.
-          ``["Spar", "Semi"]``).
+          Pass a list or tuple to accept multiple valid answers (e.g.
+          ``["Spar", "Semi"]``). Labels match ignoring case and the
+          separator (``"Subsea_Tieback"`` matches ``"Subsea Tieback"``).
+          Each label must be nonempty text.
+
+        ``water_depth`` and ``reservoir_size_mmbbl`` must be finite real
+        numbers > 0 and ``distance_to_infra_km`` None or a finite real
+        number >= 0, checked by :func:`predict_concept_type`.
 
     Returns
     -------
@@ -518,12 +524,11 @@ def validate_against_cases(
             distance_to_infra_km=case.get("distance_to_infra_km"),
         )
 
-        expected = case["expected_concept"]
-        if isinstance(expected, str):
-            match = prediction.predicted_concept == expected
-        else:
-            # Accept any of the listed concepts as correct
-            match = prediction.predicted_concept in expected
+        expected = case.get("expected_concept")
+        # Compare ignoring case and separators: "Subsea_Tieback" and
+        # "Subsea Tieback" name one concept.
+        accepted = {_label_key(c) for c in _expected_labels(expected)}
+        match = _label_key(prediction.predicted_concept) in accepted
 
         if match:
             correct += 1
@@ -557,6 +562,23 @@ def validate_against_cases(
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
+def _label_key(label: str) -> str:
+    """Case- and separator-insensitive form of a concept label."""
+    return " ".join(label.replace("_", " ").replace("-", " ").split()).casefold()
+
+
+def _expected_labels(expected: object) -> tuple[str, ...]:
+    """Return the accepted labels of a case: nonempty text, or a list or tuple of it."""
+    labels = (expected,) if isinstance(expected, str) else expected
+    if not isinstance(labels, (list, tuple)) or not labels or not all(
+        isinstance(label, str) and label.strip() for label in labels
+    ):
+        raise ValueError(
+            f"expected_concept must be nonempty text or a list of it, got {expected!r}"
+        )
+    return tuple(labels)
+
 
 def _classify_depth(depth_m: float) -> Optional[str]:
     """Return the DEPTH_BANDS label for a given water depth."""

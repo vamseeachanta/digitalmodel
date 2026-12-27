@@ -624,3 +624,82 @@ def test_empirical_weights_are_probabilities(p):
 def test_stones_production_host():
     # SBM Offshore Turritella CoCP, p. 1.
     assert "Stones (FPSO, 2900 m)" in concept_selection(1500, 300, 80, "oil").summary
+
+
+# --- Follow-up to #8845 (after-merge read) ---------------------------------
+
+import datetime as _dt
+
+import numpy as _np
+
+from digitalmodel.field_development.benchmarks import (
+    concept_probability_matrix as _matrix,
+    load_projects as _load_projects,
+)
+
+
+def _score(result, host):
+    return next(o.score for o in result.ranked_options if o.host_type == host)
+
+
+@pytest.mark.parametrize("label", ["Subsea_Tieback", "Subsea Tieback", "subsea-tieback"])
+def test_benchmark_tieback_label_weights_the_tieback(label):
+    # The matrix labels the host "Subsea Tieback"; HostType spells it "Subsea_Tieback".
+    projects = _load_projects([dict(name="A", water_depth_m=1000, concept_type=label)])
+    weights = _matrix(projects)["800-1500m"]
+    result = concept_selection(1000, 120, 10, "oil", weights)
+    # 0.9 x 87.5 deterministic + 0.1 x 100 empirical = 88.75
+    assert _score(result, HostType.SUBSEA_TIEBACK) == 88.75
+    assert result.selected_host == HostType.SUBSEA_TIEBACK
+    assert _score(result, HostType.TLP) == 79.74
+
+
+def test_one_host_named_twice_in_weights_is_refused():
+    with pytest.raises(ValueError, match="more than once"):
+        concept_selection(1000, 120, 10, "oil", {"Subsea Tieback": 1.0, "Subsea_Tieback": 0.0})
+
+
+@pytest.mark.parametrize("weights", [
+    {"FPSO": _np.timedelta64(0)}, {"FPSO": _np.bool_(True)}, {"FPSO": None},
+    {"FPSO": 0.5j}, {"FPSO": "0.5"}, {"FPSO": _np.ma.masked}, {1: 0.5}, {" ": 0.5},
+    [("FPSO", 0.5)],
+])
+def test_unusual_empirical_weights_are_refused(weights):
+    with pytest.raises(ValueError):
+        concept_selection(1500, 300, 80, "oil", weights)
+
+
+def test_unknown_weight_labels_are_ignored():
+    plain = concept_selection(1500, 300, 80, "oil")
+    weighted = concept_selection(1500, 300, 80, "oil", {"ETLP": 1.0})
+    # Each feasible host scores 0.9 x its deterministic score.
+    assert _score(weighted, HostType.FPSO) == round(0.9 * _score(plain, HostType.FPSO), 2)
+
+
+_BAD_SCALARS = [True, _np.bool_(True), _np.timedelta64(900), _dt.timedelta(days=1),
+                _dt.datetime(2024, 1, 1), 900j, "900", None, float("nan"), _np.ma.masked]
+
+
+@pytest.mark.parametrize("value", _BAD_SCALARS)
+@pytest.mark.parametrize("argument", ["water_depth", "reservoir_size_mmbbl"])
+def test_unusual_sizes_are_refused(argument, value):
+    kwargs = dict(water_depth=1000, reservoir_size_mmbbl=120, distance_to_infra_km=10,
+                  fluid_type="oil")
+    kwargs[argument] = value
+    with pytest.raises(ValueError, match=argument):
+        concept_selection(**kwargs)
+
+
+@pytest.mark.parametrize("value", [v for v in _BAD_SCALARS if v is not None]
+                         + [-float("inf")])
+def test_unusual_distances_are_refused(value):
+    with pytest.raises(ValueError, match="distance_to_infra_km"):
+        concept_selection(1000, 120, value, "oil")
+
+
+def test_numpy_integers_and_infinite_distance_are_accepted():
+    plain = concept_selection(1000, 120, 10, "oil")
+    numpy = concept_selection(_np.int64(1000), _np.int32(120), _np.uint8(10), "oil")
+    assert [o.score for o in numpy.ranked_options] == [o.score for o in plain.ranked_options]
+    far = concept_selection(1000, 120, float("inf"), "oil")
+    assert _score(far, HostType.SUBSEA_TIEBACK) == 0.0
