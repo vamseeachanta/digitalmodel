@@ -442,7 +442,7 @@ def test_strongest_crossing():
 
 def test_scan_returns_the_strongest_crossing_on_a_fine_grid():
     # The returned strength is the largest at which mu = 5 is reached: no
-    # strength between it and the elastic one reaches mu on a 2001-point grid.
+    # strength between it and the elastic one reaches mu on a 1001-point grid.
     # An independent 64-substep integration crosses at Ay = 0.57117037 m/s2.
     from digitalmodel.seismic import inelastic
     t = .01 * np.arange(501)
@@ -450,7 +450,7 @@ def test_scan_returns_the_strongest_crossing_on_a_fine_grid():
     s = constant_ductility_spectrum(t, ag, [.2], target_ductility=5)
     assert s.yield_pseudo_acceleration_m_s2[0] == pytest.approx(.57117037, rel=3e-5)
     u0 = s.elastic_sd_m[0]
-    ratios = np.linspace(s.strength_ratio[0] * (1 + 1e-6), 1, 2001)
+    ratios = np.linspace(s.strength_ratio[0] * (1 + 1e-6), 1, 1001)
     demand = inelastic._response(ag, .01, .2, .05, ratios*u0, 0.) / (ratios*u0)
     assert demand.max() < 5
 

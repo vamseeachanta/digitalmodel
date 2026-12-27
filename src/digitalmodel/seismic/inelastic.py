@@ -17,7 +17,7 @@ so the response is advanced exactly with the matrix exponential of
 ``integrate_sdof`` uses; no time-stepping phase error accumulates. Each
 sample is split into internal steps of at most T/320. Yield onset and
 unloading (velocity reversal on the bounding line) are located inside an
-internal step by bisection of the exact series in time, and the step goes
+internal step by a safeguarded Newton solve on the exact series in time, and the step goes
 on along the new branch. An onset that enters and leaves the band between
 two internal-step ends is missed; that overshoot is below
 1 - cos(pi/320) = 4.8e-5 of the amplitude. The ductility demand is
@@ -170,32 +170,69 @@ def _substeps(dt, period, zeta):
     return count
 
 
-def _series(stiffness, damping, h, terms=20):
-    """(A*h)**n/n!, n = 1..terms, first two rows, for state (u, v, ag, slope)."""
+def _series(stiffness, damping, h, rate):
+    """(A*h)**n/n!, first two rows, for state (u, v, ag, slope).
+
+    Terms stop at the first n with (r*h)**(n+1)/(n+1)! < 1e-20, r the
+    spectral radius; r*h <= 1/8 needs at most 14 terms.
+    """
     system = np.array([[0., 1., 0., 0.], [-stiffness, -damping, -1., 0.],
                        [0., 0., 0., 1.], [0., 0., 0., 0.]]) * h
-    out, term = [], np.eye(4)
-    for n in range(1, terms + 1):
+    out, term, bound, n = [], np.eye(4), 1.0, 0
+    while True:
+        n += 1
         term = term @ system / n
         out.append(term[:2].copy())
-    return np.array(out)
+        bound *= rate * h / (n + 1)
+        if bound < 1e-20 or n >= 30:
+            return np.array(out)
 
 
-def _advance(series, z, theta):
-    """State rows (u, v) after a fraction theta of the step, per candidate."""
-    powers = theta[None, :] ** np.arange(1, len(series) + 1)[:, None]
-    return z[:, :2] + np.einsum("nm,nij,mj->mi", powers, series, z)
+def _coefficients(series, z):
+    """Per-candidate polynomial coefficients c_n of (u, v)(theta) - (u, v)(0)."""
+    return np.einsum("nij,mj->nmi", series, z)
 
 
-def _root(series, z, low, high, value):
-    """Bisect value(state) = 0 on [low, high]; value(low) and value(high) differ in sign."""
-    sign_high = np.sign(value(_advance(series, z, high)))
+def _advance(coefficients, z, theta):
+    """State rows (u, v) after a fraction theta of the step (Horner)."""
+    acc = coefficients[-1]
+    for c in coefficients[-2::-1]:
+        acc = acc * theta[:, None] + c
+    return z[:, :2] + acc * theta[:, None]
+
+
+def _root(coefficients, z, weights, const, high):
+    """Root in (0, high] of f = weights . (u, v)(theta) + const, f(0) and f(high) of opposite sign.
+
+    f is a polynomial in theta; safeguarded Newton keeps a sign bracket and
+    falls back to bisection when a step leaves it.
+    """
+    poly = coefficients @ weights  # (terms, m)
+    f0 = z[:, :2] @ weights + const
+    orders = np.arange(1, len(poly) + 1)[:, None]
+
+    def value(theta):
+        acc, slope = poly[-1], poly[-1] * orders[-1]
+        for c, n in zip(poly[-2::-1], orders[-2::-1]):
+            acc = acc * theta + c
+            slope = slope * theta + c * n
+        return f0 + acc * theta, slope
+
+    low = np.zeros_like(high)
+    f_high = value(high)[0]
+    theta = np.clip(high * f0 / np.where(f0 != f_high, f0 - f_high, 1.0), 0, high)
     for _ in range(60):
-        mid = 0.5 * (low + high)
-        same = np.sign(value(_advance(series, z, mid))) == sign_high
-        high = np.where(same, mid, high)
-        low = np.where(same, low, mid)
-    return high
+        f, df = value(theta)
+        below = np.sign(f) == np.sign(f0)
+        low, high = np.where(below, theta, low), np.where(below, high, theta)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            step = theta - f / df
+        inside = np.isfinite(step) & (step >= low) & (step <= high)
+        new = np.where(inside, step, 0.5 * (low + high))
+        if np.all(np.abs(new - theta) <= 1e-12 * np.maximum(high, 1e-300)):
+            return new
+        theta = new
+    return theta
 
 
 class _Column:
@@ -208,15 +245,16 @@ class _Column:
         self.k, self.c, self.alpha = w*w, 2*zeta*w, alpha
         self.elastic = _ramp_step(self.k, self.c, np.ones(1), self.h)
         self.plastic = _ramp_step(alpha*self.k, self.c, np.ones(1), self.h)
-        self.elastic_series = _series(self.k, self.c, self.h)
-        self.plastic_series = _series(alpha*self.k, self.c, self.h)
+        rate = w * max(1.0, zeta + math.sqrt(max(zeta*zeta - 1.0, 0.0)))
+        self.elastic_series = _series(self.k, self.c, self.h, rate)
+        self.plastic_series = _series(alpha*self.k, self.c, self.h, rate)
 
 
 def _events(col, x, v, p, b, half, load, slope):
     """Advance candidates through one internal step that holds a branch change.
 
     Segments run on the current branch to the end of the step or to the
-    first event, located by bisection: yield onset on the elastic branch,
+    first event, located by safeguarded Newton on the exact series: yield onset on the elastic branch,
     velocity reversal on a yield branch. Returns x, v, p, b and the peak
     |u| over the segment ends.
     """
@@ -232,8 +270,10 @@ def _events(col, x, v, p, b, half, load, slope):
         side = b * half
         z_el = np.stack((x - p, v, start, np.full(x.size, slope)), 1)
         z_pl = np.stack((x, v, start + side, np.full(x.size, slope)), 1)
-        end_el = _advance(col.elastic_series, z_el, remaining)
-        end_pl = _advance(col.plastic_series, z_pl, remaining)
+        c_el = _coefficients(col.elastic_series, z_el)
+        c_pl = _coefficients(col.plastic_series, z_pl)
+        end_el = _advance(c_el, z_el, remaining)
+        end_pl = _advance(c_pl, z_pl, remaining)
         elastic, yielding = active & (b == 0), active & (b != 0)
         x_new = np.where(elastic, end_el[:, 0] + p, end_pl[:, 0])
         v_new = np.where(elastic, end_el[:, 1], end_pl[:, 1])
@@ -247,17 +287,16 @@ def _events(col, x, v, p, b, half, load, slope):
         if onset.any():
             i = np.flatnonzero(onset)
             sign = np.sign(offset[i])
-            level, p_i = sign * half[i], p[i]
-            t = _root(col.elastic_series, z_el[i], np.zeros(i.size), remaining[i],
-                      lambda st: k*((1-alpha)*(st[:, 0] + p_i) - p_i) - level)
-            st = _advance(col.elastic_series, z_el[i], t)
-            x[i], v[i], b[i] = st[:, 0] + p_i, st[:, 1], sign
+            # offset = k*((1 - alpha)*(y + p) - p) with y = u - p.
+            const = -k*alpha*p[i] - sign*half[i]
+            t = _root(c_el[:, i], z_el[i], np.array([k*(1-alpha), 0.]), const, remaining[i])
+            st = _advance(c_el[:, i], z_el[i], t)
+            x[i], v[i], b[i] = st[:, 0] + p[i], st[:, 1], sign
             remaining[i] -= t
         if unload.any():
             i = np.flatnonzero(unload)
-            t = _root(col.plastic_series, z_pl[i], np.zeros(i.size), remaining[i],
-                      lambda st: st[:, 1])
-            st = _advance(col.plastic_series, z_pl[i], t)
+            t = _root(c_pl[:, i], z_pl[i], np.array([0., 1.]), 0., remaining[i])
+            st = _advance(c_pl[:, i], z_pl[i], t)
             x[i], v[i], b[i] = st[:, 0], st[:, 1], 0.
             p[i] = (1-alpha)*x[i] - side[i]/k
             remaining[i] -= t
