@@ -604,6 +604,198 @@
     },
     "zero_rate_usd_per_mwh": 42.0
   },
+  "queue": {
+    "all_types": {
+      "active_entries": 3,
+      "active_mw": 370.0,
+      "active_mw_any_type": 370.0,
+      "headroom_flag": "within headroom",
+      "matched_entries": 6,
+      "median_study_duration_days": 365.0,
+      "queue_basis": "not established",
+      "remaining_headroom_mw": 130.0,
+      "retrieval_date": "not established",
+      "study_durations_days": [
+        365,
+        365,
+        547
+      ],
+      "warnings": [
+        "median study duration rests on 3 entries"
+      ],
+      "withdrawal_share_of_exited": 0.6666666666667,
+      "withdrawal_share_of_matched": 0.3333333333333,
+      "withdrawn_entries": 2
+    },
+    "at_100_mw": {
+      "active_entries": 2,
+      "active_mw": 250.0,
+      "active_mw_any_type": 370.0,
+      "headroom_flag": "within headroom",
+      "matched_entries": 5,
+      "median_study_duration_days": 365.0,
+      "queue_basis": "not established",
+      "remaining_headroom_mw": 130.0,
+      "retrieval_date": "not established",
+      "study_durations_days": [
+        365,
+        365,
+        547
+      ],
+      "warnings": [
+        "median study duration rests on 3 entries"
+      ],
+      "withdrawal_share_of_exited": 0.6666666666667,
+      "withdrawal_share_of_matched": 0.4,
+      "withdrawn_entries": 2
+    },
+    "at_150_mw": {
+      "active_entries": 2,
+      "active_mw": 250.0,
+      "active_mw_any_type": 370.0,
+      "headroom_flag": "exceeds headroom",
+      "matched_entries": 5,
+      "median_study_duration_days": 365.0,
+      "queue_basis": "not established",
+      "remaining_headroom_mw": 130.0,
+      "retrieval_date": "not established",
+      "study_durations_days": [
+        365,
+        365,
+        547
+      ],
+      "warnings": [
+        "median study duration rests on 3 entries"
+      ],
+      "withdrawal_share_of_exited": 0.6666666666667,
+      "withdrawal_share_of_matched": 0.4,
+      "withdrawn_entries": 2
+    },
+    "f10": {
+      "active_entries": 2,
+      "active_mw": 30.0,
+      "active_mw_any_type": 30.0,
+      "headroom_flag": "not established: county name in more than one state",
+      "matched_entries": 2,
+      "median_study_duration_days": null,
+      "queue_basis": "not established",
+      "remaining_headroom_mw": null,
+      "retrieval_date": "not established",
+      "study_durations_days": [],
+      "warnings": [
+        "no matched entry has an agreement_date: study duration is not established",
+        "the county name matches entries in 2 states (sy, zz); the sample spans separate places"
+      ],
+      "withdrawal_share_of_exited": null,
+      "withdrawal_share_of_matched": 0.0,
+      "withdrawn_entries": 0
+    },
+    "inputs": {
+      "case": {
+        "headroom_mw": 500.0,
+        "iso": "Synthetic ISO",
+        "resource_type": "solar",
+        "state_or_county": "SY"
+      },
+      "entries": [
+        {
+          "county": "North",
+          "iso": "Synthetic ISO",
+          "mw": 200.0,
+          "queue_date": "2020-01-01",
+          "resource_type": "solar",
+          "state": "SY",
+          "status": "active"
+        },
+        {
+          "agreement_date": "2022-01-01",
+          "county": "South",
+          "iso": "Synthetic ISO",
+          "mw": 50.0,
+          "queue_date": "2021-01-01",
+          "resource_type": "solar",
+          "state": "SY",
+          "status": "active"
+        },
+        {
+          "agreement_date": "2020-01-01",
+          "county": "North",
+          "iso": "Synthetic ISO",
+          "mw": 300.0,
+          "queue_date": "2019-01-01",
+          "resource_type": "solar",
+          "state": "SY",
+          "status": "withdrawn"
+        },
+        {
+          "agreement_date": "2019-07-02",
+          "county": "South",
+          "iso": "Synthetic ISO",
+          "mw": 100.0,
+          "queue_date": "2018-01-01",
+          "resource_type": "solar",
+          "state": "SY",
+          "status": "operational"
+        },
+        {
+          "county": "North",
+          "iso": "Synthetic ISO",
+          "mw": 80.0,
+          "queue_date": "2022-01-01",
+          "resource_type": "solar",
+          "state": "SY",
+          "status": "withdrawn"
+        },
+        {
+          "county": "South",
+          "iso": "Synthetic ISO",
+          "mw": 120.0,
+          "queue_date": "2021-06-01",
+          "resource_type": "wind",
+          "state": "SY",
+          "status": "active"
+        },
+        {
+          "county": "East",
+          "iso": "Synthetic ISO",
+          "mw": 999.0,
+          "queue_date": "2020-01-01",
+          "resource_type": "solar",
+          "state": "ZZ",
+          "status": "active"
+        },
+        {
+          "county": "North",
+          "iso": "Other ISO",
+          "mw": 999.0,
+          "queue_date": "2020-01-01",
+          "resource_type": "solar",
+          "state": "SY",
+          "status": "active"
+        }
+      ],
+      "f10_entries": [
+        {
+          "county": "Twin",
+          "iso": "Synthetic ISO",
+          "mw": 10.0,
+          "queue_date": "2020-01-01",
+          "resource_type": "solar",
+          "state": "SY",
+          "status": "active"
+        },
+        {
+          "county": "Twin",
+          "iso": "Synthetic ISO",
+          "mw": 20.0,
+          "queue_date": "2020-01-01",
+          "resource_type": "solar",
+          "state": "ZZ",
+          "status": "active"
+        }
+      ]
+    }
+  },
   "sweep": [
     {
       "steel_mass_kg": 1837.83170235,

@@ -73,6 +73,8 @@ def surface_pressure(
         raise ValueError("true vertical depth must not exceed measured depth")
     rho = scalar(density, "kg/m**3", "density", positive=True)
     dp_r = scalar(restriction_loss, "Pa", "restriction loss")
+    if q == 0 and (grad or dp_r):
+        raise ValueError("flow losses must vanish at zero rate")
     drawdown = q / j
     friction = grad * md
     head = rho * G * tvd

@@ -341,9 +341,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # (#4277 item 2); f_cb = min(0.96 x 552, 0.96 x 621 / 1.15) = 518.4 MPa;
         # p_b = 2 t1/(D - t1) x 2/sqrt(3) x f_cb = 38.0887 MPa;
         # u = 26 MPa / (38.0887 / (1.15 x 1.138)) = 0.89334, above combined 0.87458.
+        # STD 2RD survival combined (Method 1), p_b on t_min = 0.022225 - 0.003
+        # = 0.019225 m (#8922): p_b = 0.45 x 1173 MPa x ln(0.5334/0.49495)
+        # = 39.4910 MPa; F_d_corr = sqrt(0.80^2 - (26/39.4910)^2) = 0.454466;
+        # T_y = 19.7015 MN and M_y = 2.51773 MN m on the nominal wall;
+        # u = (4.6/19.7015 + 1.25/2.51773) / 0.454466 = 1.60620
+        # (1.29133 on the nominal wall before #8922).
         assert result["governing_check"] == ("pressure_containment" if f201 else "combined")
         assert result["max_utilisation"] == pytest.approx(
-            0.8933401780337311 if f201 else 1.29133127215775, rel=1e-12)
+            0.8933401780337311 if f201 else 1.6061984560411309, rel=1e-12)
         assert result["screening_status"] == ("pass" if f201 else "fail")
         assert cfg["screening_status"] == result["overall_status"].lower() == result["screening_status"]
         assert [row["max_utilisation"] for row in result["cases"]] == sorted(
