@@ -77,10 +77,11 @@ with zero burn, see :func:`~digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain.
 size_fuel_chain_voyage`); ``route.distance_nm`` is then optional (the total
 sea distance is derived from the legs). ``route.service_speed_kn`` remains
 required (wind-assist design point and trade-study reference). Sea-leg power
-is unassisted. Explicit power takes precedence over the speed-power curve,
-then the reference power. Wind savings use each leg's speed and power. The trade
-study keeps sweeping the aggregate sea distance as a *single passage* (port
-dwell excluded) -- it is a speed-screening table, not a schedule model.
+is unassisted. Explicit leg power takes precedence. Otherwise the workflow
+uses the speed-power curve or, without a curve, scales reference power by
+the leg-to-service speed ratio raised to ``power_speed_exponent`` (default 3).
+Wind savings use each leg's speed and power. The trade study sweeps the
+aggregate sea distance as a *single passage*, excluding port dwell.
 
 Outputs (CSV, under ``output_dir``): ``<stem>_fuel_chain_summary.csv``;
 ``<stem>_voyage_legs.csv`` when a voyage profile is given (per-leg BOG
@@ -99,6 +100,7 @@ from shutil import copy2
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from digitalmodel.alt_fuel_ship_sizing.constants import METHANOL_NBP_K
 from digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain import (
     FuelProperties,
     PortLeg,
@@ -156,7 +158,7 @@ def router(cfg: dict) -> dict:
 
     fuel_settings = settings.get("fuel") or {}
     fuel = _fuel_properties(fuel_settings)
-    margin = finite("margin_fraction", fuel_settings.get("margin_fraction", 0.10))
+    margin = _number("margin_fraction", fuel_settings.get("margin_fraction", 0.10))
 
     tank = _tank_parameters(_mapping(settings, "tank"))
 
@@ -178,7 +180,7 @@ def router(cfg: dict) -> dict:
         tank=tank,
         fuel=fuel,
         fuel_margin_fraction=margin,
-        power_speed_exponent=finite(
+        power_speed_exponent=_number(
             "power_speed_exponent", powering.get("power_speed_exponent", 3.0)
         ),
         speed_power_curve=_speed_power_curve(powering),
@@ -355,12 +357,22 @@ def _mapping(settings: dict[str, Any], name: str) -> dict[str, Any]:
     return value
 
 
+def _number(name: str, value: object) -> float:
+    """Parse numeric YAML text (e.g. 5e-3) without coercing booleans to 0 or 1."""
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError as exc:
+            raise ValueError(f"{name} must be numeric, got {value!r}") from exc
+    return finite(name, value)
+
+
 def _positive(source: dict[str, Any], name: str, label: str | None = None) -> float:
     label = label or name
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = float(value)
+    value = _number(label, value)
     if value <= 0.0:
         raise ValueError(f"{_LABEL} {label} must be positive")
     return value
@@ -373,7 +385,7 @@ def _non_negative(
     value = source.get(name)
     if value is None:
         raise ValueError(f"{_LABEL} {label} is required")
-    value = float(value)
+    value = _number(label, value)
     if value < 0.0:
         raise ValueError(f"{_LABEL} {label} must be non-negative")
     return value
@@ -383,7 +395,7 @@ def _float_list(source: dict[str, Any], name: str, label: str) -> list[float]:
     value = source.get(name)
     if not isinstance(value, list) or not value:
         raise ValueError(f"{_LABEL} {label} must be a non-empty list")
-    return [float(v) for v in value]
+    return [_number(label, v) for v in value]
 
 
 def _bool_list(source: dict[str, Any], name: str, label: str) -> list[bool]:
@@ -398,10 +410,7 @@ def _powered_leg(leg: VoyageLeg, inputs: TradeStudyInputs) -> VoyageLeg:
         return leg
     power = leg.shaft_power_kw
     if power is None:
-        power = (
-            shaft_power_at_speed(inputs, leg.speed_kn)
-            if inputs.speed_power_curve else inputs.reference_shaft_power_kw
-        )
+        power = shaft_power_at_speed(inputs, leg.speed_kn)
     wind = inputs.wind
     if wind is not None and power > 0:
         power = wind_assist_saving(
@@ -432,7 +441,7 @@ def _voyage_legs(route: dict[str, Any]) -> list[VoyageLeg] | None:
                     ),
                     speed_kn=_positive(item, "speed_kn", f"route.legs[{i}].speed_kn"),
                     shaft_power_kw=(
-                        finite("shaft_power_kw", power) if power is not None else None
+                        _number("shaft_power_kw", power) if power is not None else None
                     ),
                 )
             )
@@ -457,27 +466,35 @@ def _fuel_properties(fuel_settings: dict[str, Any]) -> FuelProperties:
         "storage_temperature_k",
     )
     overrides = {
-        key: finite(key, fuel_settings[key]) for key in fields if key in fuel_settings
+        key: _number(key, fuel_settings[key]) for key in fields if key in fuel_settings
     }
-    return replace(defaults, **overrides)
+    fuel = replace(defaults, **overrides)
+    if preset == "methanol" and fuel.storage_temperature_k >= METHANOL_NBP_K:
+        raise ValueError(
+            f"methanol storage_temperature_k must be below {METHANOL_NBP_K} K "
+            "for liquid storage at atmospheric pressure"
+        )
+    return fuel
 
 
 def _tank_parameters(tank_settings: dict[str, Any]) -> TankParameters:
     heat_flux = tank_settings.get("insulation_heat_flux_w_per_m2")
     u_value = tank_settings.get("u_value_w_per_m2_k")
     return TankParameters(
-        ullage_fraction=finite("ullage_fraction", tank_settings.get("ullage_fraction", 0.08)),
-        length_to_diameter=finite(
+        ullage_fraction=_number(
+            "ullage_fraction", tank_settings.get("ullage_fraction", 0.08)
+        ),
+        length_to_diameter=_number(
             "length_to_diameter", tank_settings.get("length_to_diameter", 5.0)
         ),
         insulation_heat_flux_w_per_m2=(
-            finite("insulation_heat_flux_w_per_m2", heat_flux)
+            _number("insulation_heat_flux_w_per_m2", heat_flux)
             if heat_flux is not None else None
         ),
         u_value_w_per_m2_k=(
-            finite("u_value_w_per_m2_k", u_value) if u_value is not None else None
+            _number("u_value_w_per_m2_k", u_value) if u_value is not None else None
         ),
-        ambient_temperature_k=finite(
+        ambient_temperature_k=_number(
             "ambient_temperature_k", tank_settings.get("ambient_temperature_k", 293.15)
         ),
         bog_handling=str(tank_settings.get("bog_handling", "consumed")),

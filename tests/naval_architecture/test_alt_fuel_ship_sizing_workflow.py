@@ -304,6 +304,48 @@ def _passage(tmp_path, *, wind=False):
     return cfg
 
 
+def test_yaml_scientific_notation_with_port_dwell(tmp_path):
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["fuel"] = yaml.safe_load("margin_fraction: 1e-1")
+    s["tank"] = yaml.safe_load("u_value_w_per_m2_k: 5e-3")
+    s["powering"].update(yaml.safe_load("shaft_power_kw: 9e2"))
+    s["route"]["legs"][0].update(yaml.safe_load("shaft_power_kw: 9e2"))
+    s["route"]["legs"].append(dict(type="port", dwell_h=720))
+    summary = router(cfg)["alt_fuel_ship_sizing"]["summary"]
+    # LH2 at 119.96 MJ/kg. At the fixed point, burn plus 720 h of U*A*dT
+    # losses equals the initial mass (446 kJ/kg heat of vaporization).
+    burn = 1100 * 100 * 3.6 / 0.5 / 119.96 * 1.1
+    assert summary["voyage_fuel_kg"] == pytest.approx(burn)
+    assert summary["required_fuel_mass_kg"] == pytest.approx(8699.98, abs=0.01)
+
+
+@pytest.mark.parametrize("value", ["oops", "nan", "1e999"])
+def test_invalid_numeric_text_names_field(tmp_path, value):
+    cfg = _passage(tmp_path)
+    cfg["alt_fuel_ship_sizing"]["fuel"]["margin_fraction"] = value
+    with pytest.raises(ValueError, match="margin_fraction"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("exponent, power_kw", [(None, 1555.2), ("2e0", 1296.0)])
+def test_voyage_and_trade_study_scale_power_without_curve(tmp_path, exponent, power_kw):
+    cfg = _passage(tmp_path)
+    s = cfg["alt_fuel_ship_sizing"]
+    s["route"]["legs"][0]["speed_kn"] = 12
+    s["trade_study"]["speeds_kn"] = [12]
+    del s["fuel"]["lhv_mj_per_kg"]
+    if exponent is not None:
+        s["powering"]["power_speed_exponent"] = exponent
+    result = router(cfg)["alt_fuel_ship_sizing"]
+    # Admiralty scaling: 900 * (12 / 10)**n, then 1000 nm at 12 kn.
+    expected = (power_kw / 0.9 + 100) * (1000 / 12) * 3.6 / 0.5 / 119.96 * 1.1
+    assert result["summary"]["required_fuel_mass_kg"] == pytest.approx(expected)
+    row = result["trade_study"][0]
+    assert row["shaft_power_kw"] == pytest.approx(power_kw)
+    assert row["required_fuel_mass_kg"] == pytest.approx(expected)
+
+
 def test_voyage_uses_speed_curve_without_trade_study(tmp_path):
     cfg = _passage(tmp_path)
     s = cfg["alt_fuel_ship_sizing"]
@@ -333,7 +375,7 @@ def test_wind_reduces_explicit_leg_power_at_leg_speed(tmp_path, speed, power):
 @pytest.mark.parametrize("block,key", [
     ("leg", "shaft_power_kw"), ("fuel", "lhv_mj_per_kg"),
     ("tank", "length_to_diameter"), ("fuel", "margin_fraction"),
-    ("powering", "power_speed_exponent"),
+    ("powering", "power_speed_exponent"), ("powering", "shaft_power_kw"),
 ])
 def test_physical_overrides_reject_booleans(tmp_path, block, key):
     cfg = _passage(tmp_path)
@@ -341,6 +383,16 @@ def test_physical_overrides_reject_booleans(tmp_path, block, key):
     target = s["route"]["legs"][0] if block == "leg" else s[block]
     target[key] = True
     with pytest.raises((TypeError, ValueError), match=key):
+        router(cfg)
+
+
+@pytest.mark.parametrize("temperature", [337.8, 345])
+def test_methanol_preset_requires_liquid_below_normal_boiling_point(tmp_path, temperature):
+    cfg = _passage(tmp_path)
+    cfg["alt_fuel_ship_sizing"]["fuel"] = {
+        "preset": "methanol", "storage_temperature_k": temperature,
+    }
+    with pytest.raises(ValueError, match="storage_temperature_k"):
         router(cfg)
 
 
