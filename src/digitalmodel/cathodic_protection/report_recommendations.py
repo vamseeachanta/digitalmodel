@@ -65,7 +65,7 @@ def _geometry_option(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> d
     checked = _check_arrangement(inputs, count, length, mass)
     if checked["status"]["result"] != "PASS":
         raise ValueError("the dimensioned arrangement did not pass its recheck")
-    return {"length": length, "mass": mass, "radius": kernel.equivalent_radius_from_mass(mass, length),
+    return {"length": length, "mass": mass, "radius": checked["current_output_verification"]["equivalent_radius_initial_m"],
             "results": checked}
 
 
@@ -73,8 +73,11 @@ def _arrangement_rows(results: Mapping[str, Any]) -> list[list[Any]]:
     """Return the installed quantity, outputs and verdict from native results."""
     verification = _mapping(results["current_output_verification"])
     requirements = _mapping(results["anode_requirements"])
+    for key in ("mass_meets_requirement", "initial_meets_demand", "final_meets_demand"):
+        if not isinstance(verification[key], bool):
+            raise ValueError(f"{key} must be boolean")
     return [["Anode count", verification["anode_count"]],
-            ["Installed net mass (kg)", f"{verification['anode_count'] * requirements['individual_mass_kg']:.0f}"],
+            ["Installed net mass (kg)", f"{verification['anode_count'] * requirements['individual_mass_kg']:.12g}"],
             ["Initial current output (A)", verification["total_anode_current_output_initial_A"]],
             ["Final current output (A)", verification["total_anode_current_output_final_A"]],
             ["Mass check", "PASS" if verification["mass_meets_requirement"] else "FAIL"],
@@ -93,7 +96,6 @@ def arrangement_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -
     increased = _check_arrangement(inputs, int(values["needed"]))
     if increased["status"]["result"] != "PASS":
         raise ValueError("increased-count arrangement did not pass its recheck")
-    geometry = _geometry_option(inputs, results)
     original_rows, increased_rows = _arrangement_rows(results), _arrangement_rows(increased)
     rows = [[a[0], a[1], b[1]] for a, b in zip(original_rows, increased_rows)]
     criterion = protection_potential(normalize_edition(str(results.get("edition")))).value
@@ -116,17 +118,27 @@ def arrangement_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -
         "Attachment and electrical continuity require condition and structural records [b401-retrofit]. "
     )
     retrofit_count = max(0, int(values["needed"] - values["checked"]))
-    geometry_rows = [["Anode count", int(values["checked"]), int(values["checked"])],
-                     ["Length (m)", _mapping(inputs["anode"])["length_m"], geometry["length"]],
-                     ["Net mass per anode (kg)", values["mass"], geometry["mass"]],
-                     ["Equivalent radius (m)", _mapping(results["current_output_verification"])["equivalent_radius_initial_m"], geometry["radius"]],
-                     *[[a[0], a[1], b[1]] for a, b in zip(original_rows[2:], _arrangement_rows(geometry["results"])[2:])]]
-    return [TextBlock(markdown=f"### Design increase and recheck\n\nAn increase to {values['needed']:.0f} anodes adds {values['additional']:.0f} units and {values['additional'] * values['mass']:.0f} kg net alloy. Count = max(count by mass, initial output, final output). Each option below is recalculated against the same demands [b401-anode-mass; b401-output-adequacy]."),
-            TableBlock(title="Original and increased-count arrangement", columns=["Check or quantity", "Original", "Rechecked"], rows=rows),
-            TextBlock(markdown=f"### Anode geometry alternative\n\nThe count can instead remain {values['checked']:.0f} with the equivalent-cylinder dimensions below. Radius = sqrt(net mass / (π × length × {kernel.ANODE_DENSITY_ALZNI:g} kg/m³)); alloy density is the existing aluminium calculation basis. The increased-count option retains the original unit dimensions and is preferred until attachment, clearance and fabrication constraints qualify the geometry alternative [b401-output-adequacy]."),
+    anode = inputs["anode"]
+    material = anode.get("material", "aluminium")
+    kind = anode.get("type", "stand_off").replace("_", "-")
+    alternatives: list[Block] = []
+    if values["checked"] and kind == "stand-off":
+        geometry = _geometry_option(inputs, results)
+        density = float(anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI))
+        geometry_rows = [["Anode count", int(values["checked"]), int(values["checked"])],
+                         ["Length (m)", _mapping(inputs["anode"])["length_m"], geometry["length"]],
+                         ["Net mass per anode (kg)", values["mass"], geometry["mass"]],
+                         ["Equivalent radius (m)", _mapping(results["current_output_verification"])["equivalent_radius_initial_m"], geometry["radius"]],
+                         *[[a[0], a[1], b[1]] for a, b in zip(original_rows[2:], _arrangement_rows(geometry["results"])[2:])]]
+        alternatives = [
+            TextBlock(markdown=f"### Anode geometry alternative\n\nThe count can instead remain {values['checked']:.0f} with the equivalent-cylinder dimensions below. Radius = sqrt(net mass / (π × length × {density:g} kg/m³)). The increased-count option retains the original unit dimensions and is preferred until attachment, clearance and fabrication constraints qualify the geometry alternative [b401-output-adequacy]."),
             TableBlock(title="Original and dimensioned equivalent-cylinder arrangement", columns=["Check or quantity", "Original", "Rechecked"], rows=geometry_rows),
+        ]
+    return [TextBlock(markdown=f"### Design increase and recheck\n\nAn increase to {values['needed']:.0f} anodes adds {values['additional']:.0f} units and {values['additional'] * values['mass']:.12g} kg net alloy. Count = max(count by mass, initial output, final output). Each option below is recalculated against the same demands [b401-anode-mass; b401-output-adequacy]."),
+            TableBlock(title="Original and increased-count arrangement", columns=["Check or quantity", "Original", "Rechecked"], rows=rows),
+            *alternatives,
             TextBlock(markdown=f"### Monitoring\n\nStructure potentials versus Ag/AgCl/seawater should be recorded at all monitoring levels and at remote or shielded members, buried interfaces and locations distant from anodes. A potential more positive than {criterion:.3f} V triggers investigation and intervention planning; protection requires a potential more negative than {criterion:.3f} V (illustrative input). Remaining anode mass and output should be recorded with elapsed service time. A survey before intervention and a survey after connection should confirm the response at the same locations. A measured depletion rate that cannot support the remaining life triggers additional sizing [b401-retrofit]."),
-            TextBlock(markdown=f"### Retrofit\n\nAdditional electrically connected aluminium stand-off anodes provide a provisional aggregate allowance of {retrofit_count} units ({retrofit_count * values['mass']:.0f} kg), from the maximum mass and phase-output shortfall [b401-retrofit; b401-output-adequacy]. This aggregate quantity does not determine lower-level allocation. {attachment}Intervention planning is triggered at the time a potential exceeds the stated criterion or measured remaining capacity cannot support the remaining life. Latest intervention year and local retrofit quantity are not evaluated: elapsed service, remaining mass, future demand and a spatial survey are required."),
+            TextBlock(markdown=f"### Retrofit\n\nAdditional electrically connected {material} {kind} anodes provide a provisional aggregate allowance of {retrofit_count} units ({retrofit_count * values['mass']:.12g} kg), from the maximum mass and phase-output shortfall [b401-retrofit; b401-output-adequacy]. This aggregate quantity does not determine lower-level allocation. {attachment}Intervention planning is triggered at the time a potential exceeds the stated criterion or measured remaining capacity cannot support the remaining life. Latest intervention year and local retrofit quantity are not evaluated: elapsed service, remaining mass, future demand and a spatial survey are required."),
             TextBlock(markdown=sources)]
 
 _CHECKS = {"mass", "initial_current_output", "final_current_output"}
@@ -157,6 +169,8 @@ def failed_keys(results: Mapping[str, Any]) -> list[str]:
 
 
 def _number(value: Any, *, positive: bool = False) -> float:
+    if isinstance(value, bool):
+        raise ValueError("recommendation requires numeric quantities")
     number = float(value)
     if not math.isfinite(number) or number < 0 or (positive and number <= 0):
         raise ValueError("recommendation requires finite non-negative quantities")
@@ -193,6 +207,16 @@ def _quantities(results: Mapping[str, Any]) -> dict[str, float]:
         values[f"{phase}_count"] = _count(ver[f"count_by_{phase}_current"])
     if values["utilisation"] > 1:
         raise ValueError("recommendation utilisation must not exceed one")
+    # Engine rounding is 3 decimals for demands, 2 for mass and 4 for output.
+    # The stated ceiling must be possible within those half-digit intervals.
+    for count, demand, output, half_digit in (
+        (values["mass_count"], values["required_mass"], values["mass"], 0.005),
+        (values["initial_count"], values["initial_demand"], values["initial_output"], 0.00005),
+        (values["final_count"], values["final_demand"], values["final_output"], 0.00005),
+    ):
+        if (count * (output + half_digit) < demand - 0.0005
+                or (count > 0 and (count - 1) * (output - half_digit) >= demand + 0.0005)):
+            raise ValueError("anode count inconsistent with demand and unit capacity")
     counts = [values[f"{phase}_count"] for phase in ("mass", "initial", "final")]
     if values["needed"] != max(1, *counts):
         raise ValueError("recommended count does not match the routed sizing cases")
@@ -332,7 +356,10 @@ def conclusions_block(results: Mapping[str, Any]) -> TextBlock:
     keys = failed_keys(results)
     lines = ["### Conclusions and recommendations", ""]
     if not keys:
-        return TextBlock(markdown="\n".join([*lines, "No check fails."]))
+        status = _mapping(results.get("status"))
+        message = ("No check fails." if status.get("result") == "PASS"
+                   else "NOT_EVALUATED — overall status is missing or invalid.")
+        return TextBlock(markdown="\n".join([*lines, message]))
     try:
         normalize_edition(str(results.get("edition")))
         values = _quantities(results)

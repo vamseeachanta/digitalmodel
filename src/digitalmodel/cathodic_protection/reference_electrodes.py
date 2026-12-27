@@ -111,11 +111,13 @@ def convert_potential(
     require a finite, site-calibrated zinc potential vs SHE in volts.
     Example: convert_potential(-0.850, "CSE", "SCE") returns -0.775 V.
     """
-    if not math.isfinite(potential_V):
+    if isinstance(potential_V, bool) or not math.isfinite(potential_V):
         raise ValueError("potential_V must be finite and in volts")
     if temperature_c != 25.0:
         raise ValueError("tabulated offsets support only 25 deg C")
-    if zinc_potential_she_V is not None and not math.isfinite(zinc_potential_she_V):
+    if zinc_potential_she_V is not None and (
+        isinstance(zinc_potential_she_V, bool) or not math.isfinite(zinc_potential_she_V)
+    ):
         raise ValueError("zinc calibration must be finite")
     references = (electrode_reference(source), electrode_reference(target))
     offsets = []

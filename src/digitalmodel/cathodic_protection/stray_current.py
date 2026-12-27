@@ -45,7 +45,7 @@ import math
 from enum import Enum
 from typing import Callable, Final, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from scipy import integrate, optimize
 
 from digitalmodel.cathodic_protection._evidence import BRENNA, CROSSWALK, EN_TABLE_1, PATERLINI
@@ -245,8 +245,20 @@ class StrayCurrentInput(BaseModel):
     DC types need either ``measured_shift_mV`` (preferred) or the source
     model inputs ``leakage_current_A``, ``separation_distance_m``,
     ``pipeline_od_m``, ``wall_thickness_m`` and ``coating_resistance_ohm_m2``.
-    AC types need ``ac_voltage_V``.
+    AC acceptance requires measured voltage and confirmed protection potentials.
     """
+
+    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True,
+                              revalidate_instances="always")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _reject_boolean_quantities(cls, value, info):
+        if isinstance(value, bool) and info.field_name not in {
+            "cathodically_protected", "protection_potentials_satisfied",
+        }:
+            raise ValueError(f"{info.field_name} requires a numeric measurement")
+        return value
 
     interference_type: InterferenceType = Field(..., description="Type of interference source")
     soil_resistivity_ohm_m: float = Field(..., gt=0, description="Soil resistivity [ohm-m]")
@@ -278,7 +290,8 @@ class StrayCurrentInput(BaseModel):
         default=STEEL_RESISTIVITY_OHM_M.value, gt=0,
         description="Pipe steel resistivity [ohm-m] (provisional default)",
     )
-    cathodically_protected: bool = Field(
+    protection_potentials_satisfied: StrictBool = False
+    cathodically_protected: StrictBool = Field(
         default=False, description="Structure is under cathodic protection"
     )
     allowable_shift_mV: Optional[float] = Field(
@@ -324,6 +337,7 @@ class StrayCurrentResult(BaseModel):
     # AC
     ac_voltage_V: Optional[float] = None
     ac_current_density_A_m2: Optional[float] = None
+    holiday_current_density_A_m2: Optional[float] = None
     dc_current_density_A_m2: Optional[float] = None
     ac_dc_ratio: Optional[float] = None
     ac_voltage_ok: Optional[bool] = None
@@ -472,6 +486,8 @@ def point_source_shift_mV(
     d = _positive(separation_distance_m, "separation_distance_m")
     rho = _positive(soil_resistivity_ohm_m, "soil_resistivity_ohm_m")
     a = _positive(attenuation_constant_per_m, "attenuation_constant_per_m") * d
+    _finite(offset_m, "offset_m")
+    _finite(leakage_current_A, "leakage_current_A")
     k = rho * leakage_current_A / (2.0 * math.pi)
     return 1000.0 * k / d * _unit_shift(offset_m / d, a)
 
@@ -537,7 +553,7 @@ def ac_current_density_A_m2(
         experimental, model="stray_current.ac_current_density_A_m2",
         reason=_GATE_REASON, standard=_GATE_STANDARD,
     )
-    if not math.isfinite(ac_voltage_V) or ac_voltage_V < 0.0:
+    if _finite(ac_voltage_V, "ac_voltage_V") < 0.0:
         raise ValueError(f"ac_voltage_V must be a finite rms value >= 0, got {ac_voltage_V}")
     rho = _positive(soil_resistivity_ohm_m, "soil_resistivity_ohm_m")
     d = _positive(holiday_diameter_m, "holiday_diameter_m")
@@ -580,6 +596,7 @@ def assess_stray_current(
         experimental, model="stray_current.assess_stray_current",
         reason=_GATE_REASON, standard=_GATE_STANDARD,
     )
+    input_params = StrayCurrentInput.model_validate(input_params)
     if input_params.interference_type in _AC_TYPES:
         return _assess_ac(input_params)
     return _assess_dc(input_params)
@@ -701,16 +718,17 @@ def _assess_ac(p: StrayCurrentInput) -> StrayCurrentResult:
     provenance: dict[str, str] = {
         "i_ac": f"i_ac = 8 V_ac / (rho pi d): {SRC_BRENNA_2020}; R = rho/(2d): {SRC_NEWMAN_1966}",
     }
-    if p.holiday_diameter_m is None:
-        d = coupon_diameter_m()
-        provenance["COUPON_AREA_M2"] = render_provisional(COUPON_AREA_M2, "COUPON_AREA_M2")
-    else:
-        d = p.holiday_diameter_m
-        if not math.isclose(d, coupon_diameter_m(), rel_tol=1e-3):
-            notes.append(
-                "criteria are defined on a 1 cm2 coupon; the density at this holiday "
-                "diameter is not directly comparable"
-            )
+    if not (p.cathodically_protected and p.protection_potentials_satisfied):
+        raise ValueError("AC assessment requires cathodic protection and confirmed protection potentials")
+    d = coupon_diameter_m()
+    provenance["COUPON_AREA_M2"] = render_provisional(COUPON_AREA_M2, "COUPON_AREA_M2")
+    holiday_density = None
+    if p.holiday_diameter_m is not None:
+        holiday_density = ac_current_density_A_m2(
+            p.ac_voltage_V, p.soil_resistivity_ohm_m, p.holiday_diameter_m,
+            p.pipeline_od_m, experimental=True,
+        )
+        notes.append("Only the 1 cm2 coupon density governs AC acceptance.")
     i_ac = ac_current_density_A_m2(p.ac_voltage_V, p.soil_resistivity_ohm_m, d,
                                    p.pipeline_od_m, experimental=True)
 
@@ -728,7 +746,8 @@ def _assess_ac(p: StrayCurrentInput) -> StrayCurrentResult:
     else:
         for key in ("DC_CURRENT_DENSITY_LIMIT_A_M2", "AC_DC_RATIO_LIMIT"):
             provenance[key] = render_provisional(PROVISIONAL_VALUES[key], key)
-        if not within_limit(DC_CURRENT_DENSITY_LIMIT_A_M2.value, i_dc):
+        if (not within_limit(i_ac, AC_CURRENT_DENSITY_LIMIT_A_M2.value)
+                and not within_limit(DC_CURRENT_DENSITY_LIMIT_A_M2.value, i_dc)):
             met.append("i_dc < limit")
         if i_dc > 0.0:
             ratio = i_ac / i_dc
@@ -744,6 +763,7 @@ def _assess_ac(p: StrayCurrentInput) -> StrayCurrentResult:
         passes=passes,
         ac_voltage_V=p.ac_voltage_V,
         ac_current_density_A_m2=i_ac,
+        holiday_current_density_A_m2=holiday_density,
         dc_current_density_A_m2=i_dc,
         ac_dc_ratio=ratio,
         ac_voltage_ok=voltage_ok,
@@ -789,7 +809,7 @@ def design_drainage_bond(
     )
     i_d = _positive(required_drainage_current_A, "required_drainage_current_A")
     v_d = _positive(driving_voltage_V, "driving_voltage_V")
-    if not math.isfinite(circuit_resistance_ohm) or circuit_resistance_ohm < 0.0:
+    if _finite(circuit_resistance_ohm, "circuit_resistance_ohm") < 0.0:
         raise ValueError(f"circuit_resistance_ohm must be >= 0, got {circuit_resistance_ohm}")
     r_bond = v_d / i_d - circuit_resistance_ohm
     if r_bond <= 0.0:
@@ -811,7 +831,13 @@ def design_drainage_bond(
     )
 
 
+def _finite(value: float, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+    return value
+
+
 def _positive(value: float, name: str) -> float:
-    if not math.isfinite(value) or value <= 0.0:
+    if _finite(value, name) <= 0.0:
         raise ValueError(f"{name} must be a finite positive number, got {value}")
     return float(value)

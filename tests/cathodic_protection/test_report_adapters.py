@@ -715,7 +715,8 @@ def test_assessment_with_survey_and_depletion_adds_figures() -> None:
     ]
     mass = spec.figure_blocks()[1].plotly
     assert mass is not None and mass["data"][1]["y"] == [80, 60, 40, 20]
-    assert _statuses(spec)[0].status == "PASS"
+    # The supplied overall flag conflicts with the non-compliant POT-1 check.
+    assert (_statuses(spec)[0].status, _statuses(spec)[0].governing_case) == ("FAIL", "POT-1")
     assert (
         dict(row[:2] for row in _tables(spec)["CIS analysis"].rows)[
             "Deficiency locations"
@@ -1011,7 +1012,7 @@ def test_published_numbered_references_locators_precision_and_abstract_boundary(
     assert "[1], p. 242" in text and "[2]" in text
     assert "not attached to a level or date and are not used" in text
     assert not re.search(r"[-+]?\d+\.\d+[eE][-+]?\d+", text)
-    assert not re.search(r"\d+\.\d+ kg", text)
+    assert "323.4 kg" in text
     for row in _tables(spec)["Published checkpoints and calculated differences"].rows:
         assert re.fullmatch(r"(?:[-+]\d+\.\d|less than 0\.1)", str(row[3]))
     for title, table in _tables(spec).items():

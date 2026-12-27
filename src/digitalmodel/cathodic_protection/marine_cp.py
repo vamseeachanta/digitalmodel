@@ -81,7 +81,7 @@ class Zone(BaseModel):
         ..., gt=0, description="Zone surface area [m²]"
     )
     coating_breakdown_factor: float = Field(
-        default=1.0,
+        default=1.0, strict=True,
         ge=0.0,
         le=1.0,
         description="Coating breakdown factor (0 = fully coated, 1 = bare)",

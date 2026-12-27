@@ -11,7 +11,7 @@ from typing import Any, Mapping
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION
 from digitalmodel.cathodic_protection.engine_adapter import _b401_anode_geometry
-from digitalmodel.cathodic_protection.report_elevation import monitoring_conclusion, percentage_text
+from digitalmodel.cathodic_protection.report_elevation import latest_readings, monitoring_conclusion, percentage_text
 from digitalmodel.reporting.spec import StatusBlock, TableBlock
 from digitalmodel.common.limits import within_limit
 
@@ -20,6 +20,10 @@ def published_outputs(inputs: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]
     """Return positive published outputs only when their locators are present."""
     evidence = inputs.get("structure", {}).get("verification_evidence", {})
     targets = {t["quantity"]: t for t in evidence.get("targets", [])}
+    for quantity, target in targets.items():
+        expected = "-" if quantity == "count" else "A"
+        if target.get("unit") != expected:
+            raise ValueError(f"{quantity} requires unit {expected}")
     needed = ("initial_output", "final_output")
     if not all(k in targets and targets[k].get("locator") for k in needed):
         return {}
@@ -27,6 +31,16 @@ def published_outputs(inputs: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]
                float(targets[k]["printed"]) > 0 for k in needed):
         return {}
     return targets
+
+
+def published_basis_matches(inputs: Mapping[str, Any]) -> bool:
+    """Only transfer individual outputs to the same anode and electrolyte."""
+    evidence = inputs.get("structure", {}).get("verification_evidence", {})
+    basis = evidence.get("output_basis", {})
+    unit = {k: v for k, v in inputs.get("anode", {}).items() if k != "count"}
+    return (bool(published_outputs(inputs)) and basis.get("anode") == unit
+            and basis.get("environment") == inputs.get("environment")
+            and basis.get("edition") == inputs.get("design_data", {}).get("edition", DEFAULT_EDITION))
 
 
 def _model_outputs(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> tuple[float, float]:
@@ -64,11 +78,11 @@ def aggregate_table(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> Ta
                      "PASS" if within_limit(demand, model) else "FAIL", "A",
                      f"[1], {target['locator']}; installed count × individual output"])
     required = float(req["total_mass_kg"])
-    installed = count * float(req["individual_mass_kg"])
+    installed = count * float(inputs["anode"]["individual_anode_mass_kg"])
     margin = percentage_text(100 * (installed / required - 1))
-    result = "PASS" if within_limit(required, installed) else "FAIL"
-    rows.append(["Mass", f"{required:.0f}", "not published", f"{installed:.0f}",
-                 margin, result, f"{installed:.0f}", margin, "+0.0%", result, "kg",
+    result = "PASS" if ver["mass_meets_requirement"] is True else "FAIL"
+    rows.append(["Mass", f"{required:.12g}", "not published", f"{installed:.12g}",
+                 margin, result, f"{installed:.12g}", margin, "+0.0%", result, "kg",
                  "[1], p. 242, Section 2; life, capacity and utilisation are declared "
                  "assumptions, not printed in the paper"])
     return TableBlock(
@@ -88,12 +102,7 @@ def measured_statement(inputs: Mapping[str, Any]) -> str:
     if not readings:
         return monitoring_conclusion(inputs)
     criterion = float(raw["criterion_V"])
-    latest: dict[float, Mapping[str, Any]] = {}
-    for r in readings:
-        level = float(r["elevation_m"])
-        if level not in latest or r["elapsed_days"] > latest[level]["elapsed_days"]:
-            latest[level] = r
-    failing = [r for r in latest.values() if within_limit(criterion, float(r["potential_V"]))]
+    failing = _failing_readings(inputs)
     if not failing:
         return monitoring_conclusion(inputs)
     levels = " and ".join(f"{r['elevation_m']:g} m (day {r['elapsed_days']:g})" for r in failing)
@@ -105,6 +114,8 @@ def measured_statement(inputs: Mapping[str, Any]) -> str:
 
 def published_status(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> StatusBlock:
     """State aggregate adequacy separately from measured spatial protection."""
+    if not published_basis_matches(inputs):
+        raise ValueError("published output basis differs from this design")
     table = aggregate_table(inputs, results)
     passed = all(row[5] == "PASS" for row in table.rows)
     verdict = "PASS" if passed else "FAIL"
@@ -116,13 +127,14 @@ def published_status(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> S
 
 def measured_failure(inputs: Mapping[str, Any]) -> bool:
     """Return whether any level fails at its latest reported survey."""
+    return bool(_failing_readings(inputs))
+
+
+def _failing_readings(inputs: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     raw = inputs.get("structure", {}).get("report_geometry", {})
-    latest: dict[float, Mapping[str, Any]] = {}
-    for r in raw.get("monitoring", []):
-        level = float(r["elevation_m"])
-        if level not in latest or r["elapsed_days"] > latest[level]["elapsed_days"]:
-            latest[level] = r
-    return any(within_limit(float(raw["criterion_V"]), float(r["potential_V"])) for r in latest.values())
+    latest = latest_readings(raw.get("monitoring", []))
+    return [row for row in latest.values()
+            if within_limit(raw["criterion_V"], row["potential_V"])]
 
 
 def _quantity_rows(demands: list[float], hours: float, results: Mapping[str, Any],
@@ -170,10 +182,17 @@ def measured_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> l
     """Size options from cited density increases without asserting local protection."""
     from digitalmodel.reporting.spec import TextBlock
 
-    if not measured_failure(inputs):
+    if not published_basis_matches(inputs) or not measured_failure(inputs):
         return []
     structure = inputs["structure"]
     basis = structure["verification_evidence"]["higher_density_basis"]
+    zones = structure["report_geometry"]["zones"]
+    affected = [z for z in zones if z.get("calculation_zone") == basis["affected_zone"]]
+    if len(affected) != 1 or any(
+        not affected[0]["lower_m"] <= row["elevation_m"] < affected[0]["upper_m"]
+        for row in _failing_readings(inputs)
+    ):
+        return []
     targets = published_outputs(inputs)
     initial, final = _model_outputs(inputs, results)
     view = dict(results, model_initial_output=initial, model_final_output=final, published_initial_output=targets["initial_output"]["printed"],
@@ -241,7 +260,7 @@ def verification_summary(inputs: Mapping[str, Any], results: Mapping[str, Any],
                          *, options_available: bool = True, options: list[Any] | None = None) -> str:
     """Open verification reports with result, finding, advice and limitations."""
     ver = results["current_output_verification"]
-    if published_outputs(inputs):
+    if published_basis_matches(inputs):
         statement = published_status(inputs, results).detail
         targets = published_outputs(inputs)
         difference = max(abs(100 * (float(results["current_demand_A"][f"total_{phase}_A"]) / float(targets[f"{phase}_demand"]["printed"]) - 1)) for phase in ("initial", "mean", "final"))
@@ -272,5 +291,7 @@ def verification_summary(inputs: Mapping[str, Any], results: Mapping[str, Any],
                if status["result"] == "FAIL" and options_available else
                "Design alternatives are not evaluated: complete demand, output, mass and arrangement data are required. "
                if status["result"] == "FAIL" else "No aggregate check fails. ")
-            + monitoring_conclusion(inputs) +
-            " The elevation is illustrative; geometry and condition limitations are in Appendix A.")
+            + monitoring_conclusion(inputs)
+            + (" The elevation is illustrative;" if "verification_evidence" not in inputs.get("structure", {})
+               else " The published outputs do not govern this design;")
+            + " geometry and condition limitations are in Appendix A.")

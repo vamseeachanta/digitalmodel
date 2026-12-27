@@ -229,7 +229,7 @@ def generate_assessment_report(
         overall = ComplianceStatus.NON_COMPLIANT
     elif ComplianceStatus.MARGINAL in statuses:
         overall = ComplianceStatus.MARGINAL
-    elif all(s == ComplianceStatus.COMPLIANT for s in statuses):
+    elif statuses and all(s == ComplianceStatus.COMPLIANT for s in statuses):
         overall = ComplianceStatus.COMPLIANT
     else:
         overall = ComplianceStatus.NOT_ASSESSED

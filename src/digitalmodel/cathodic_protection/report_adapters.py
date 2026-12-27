@@ -80,6 +80,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     BANK_METALLIC_DROP_REFERENCE,
     F103_WIKI_PATH,
     F103_WIKI_PATH_2019,
+    edition_source as f103_edition_source,
     ISOLATED_BANK_LENGTH_REFERENCE,
     METALLIC_DROP_LENGTH_REFERENCE,
 )
@@ -97,7 +98,7 @@ from digitalmodel.cathodic_protection.report_recommendations import (
     recommendation_caveats,
 )
 from digitalmodel.cathodic_protection.report_verification import (
-    aggregate_table, measured_options, published_outputs, published_recommendations, published_status, verification_summary,
+    aggregate_table, measured_options, published_basis_matches, published_recommendations, published_status, verification_summary,
 )
 from digitalmodel.citations.schema import Citation
 from digitalmodel.reporting._metadata import package_code_edition
@@ -455,7 +456,9 @@ def _status_block(status: Mapping[str, Any], label: str) -> StatusBlock:
 def _checks_table(status: Mapping[str, Any]) -> TableBlock:
     rows: list[Row] = []
     for name, ok in sorted(_mapping(status.get("checks")).items()):
-        verdict = "not run" if ok is None else ("PASS" if ok else "FAIL")
+        if ok is not None and not isinstance(ok, bool):
+            raise ValueError(f"{name} check must be boolean")
+        verdict = "not run" if ok is None else ("PASS" if ok is True else "FAIL")
         rows.append([name.replace("_", " "), verdict])
     if not rows:
         rows.append(["(no checks recorded)", "not evaluated"])
@@ -604,6 +607,7 @@ def _b401_sections(
     status = _mapping(results.get("status"))
     design_life = float(results.get("design_life_years") or 0.0)
     edition = normalize_edition(str(results.get("edition")))
+    chapter = 4 if edition == "2021" else 7
     coating_table = table_label(edition, 4)
     resistance_table = table_label(edition, 7)
     zones = [z for z in areas if z != "total_m2"]
@@ -615,7 +619,7 @@ def _b401_sections(
         ["Standard", results.get("standard", ""), "-"],
         ["Edition provenance", results.get("provenance", ""), "-"],
         ["Design life", design_life, "yr"],
-        ["Seawater temperature", environment.get("seawater_temperature_C", ""), "degC"],
+        ["Seawater temperature", environment.get("seawater_temperature_C", 10.0), "degC"],
         [
             "Seawater resistivity",
             environment.get("seawater_resistivity_ohm_m", ""),
@@ -744,7 +748,7 @@ def _b401_sections(
     current_demand = Section(
         key="current-demand",
         title="Current demand",
-        subtitle="DNV-RP-B401 Sec. 7.4: I = A x i x f_c per zone and design phase",
+        subtitle=f"DNV-RP-B401 Sec. {chapter}.4: I = A x i x f_c per zone and design phase",
         blocks=[
             TableBlock(
                 title="Current density, coating breakdown and demand by zone",
@@ -797,7 +801,7 @@ def _b401_sections(
     )
     req_rows: list[Row] = [
         [
-            "Total net anode mass required (Sec. 7.7)",
+            f"Total net anode mass required (Sec. {chapter}.7)",
             req.get("total_mass_kg", ""),
             "kg",
         ],
@@ -813,7 +817,7 @@ def _b401_sections(
     anode_requirements = Section(
         key="anode-requirements",
         title="Anode requirements",
-        subtitle="N = max(N_mass, N_initial, N_final), DNV-RP-B401 Sec. 7.7-7.8",
+        subtitle=f"N = max(N_mass, N_initial, N_final), DNV-RP-B401 Sec. {chapter}.7-{chapter}.8",
         blocks=[
             _kv_table(
                 "Anode mass and count",
@@ -853,7 +857,7 @@ def _b401_sections(
     adequacy = Section(
         key="adequacy",
         title="Adequacy",
-        subtitle=f"DNV-RP-B401 Sec. 7.8 current-output verification ({resistance_table} resistance)",
+        subtitle=f"DNV-RP-B401 Sec. {chapter}.8 current-output verification ({resistance_table} resistance)",
         blocks=[
             _use_status_block(status),
             _status_block(status, "Anode design adequacy"),
@@ -912,6 +916,7 @@ def _f103_sections(
     dens = _mapping(results.get("current_densities_A_m2"))
     demand = _mapping(results.get("current_demand_A"))
     req = _mapping(results.get("anode_requirements"))
+    tables = f103_edition_source(results.get("edition"))
     spacing = _mapping(results.get("anode_spacing_m"))
     atten = _mapping(results.get("attenuation_analysis"))
     status = _mapping(results.get("status"))
@@ -965,7 +970,8 @@ def _f103_sections(
     current_demand = Section(
         key="current-demand",
         title="Coating breakdown and current demand",
-        subtitle="DNV-RP-F103 Table 5-1 density, Table A.1 breakdown, field joints included",
+        subtitle=(f"DNV-RP-F103 {tables.current_density_table} density, "
+                  f"{tables.linepipe_table} breakdown, {tables.field_joint_table} field joints"),
         blocks=[
             TableBlock(
                 title="Coating breakdown factors",
@@ -1073,7 +1079,9 @@ def _f103_sections(
         ],
     )
 
-    spacing_ok = bool(spacing.get("spacing_ok"))
+    spacing_ok = spacing.get("spacing_ok")
+    if not isinstance(spacing_ok, bool):
+        raise ValueError("spacing_ok must be boolean")
     adequacy = Section(
         key="adequacy",
         title="Adequacy",
@@ -1737,11 +1745,13 @@ def _published_checkpoint_section(
         difference = 100 * (calculated - value) / value
         rows.append(["Independent-estimate count" if target["quantity"] == "count" else target["label"], target["printed"], calculated, percentage_text(difference, suffix=""),
                      target["unit"], target.get("locator", "not established")])
+    basis = ("The resistance estimate is independent of the aggregate verdict"
+             if published_basis_matches(inputs) else
+             "The calculated outputs govern because the published output basis is not established for these inputs")
     summary = (
         f"Calculated initial, mean and final demands are {quantities['initial_demand']:.3f}, "
         f"{quantities['mean_demand']:.3f} and {quantities['final_demand']:.3f} A. "
-        "The resistance estimate is independent of the aggregate verdict; "
-        f"the published installed arrangement contains {verification['anode_count']} anodes. "
+        f"{basis}. The checked arrangement contains {verification['anode_count']} anodes. "
         "Aggregate mass and output checks do not establish protection at remote or shielded areas."
     )
     return Section(key="published-comparison", title="Published values and comparison", blocks=[
@@ -1785,7 +1795,8 @@ def _b401_report_additions(
     failures = failed_keys(results)
     evidence = _mapping(_mapping(inputs.get("structure")).get("verification_evidence"))
     modern = bool(evidence or _mapping(inputs.get("structure")).get("report_geometry"))
-    if published_outputs(inputs):
+    published = published_basis_matches(inputs)
+    if published:
         verdict = published_status(inputs, results)
         adequacy.blocks = [adequacy.blocks[0], verdict, aggregate_table(inputs, results)]
         options = _report_options(inputs, results, published=True)
@@ -1812,18 +1823,19 @@ def _b401_report_additions(
     caveats.extend(evidence.get("limitations", []))
     if modern and not evidence:
         life = float(results["design_life_years"])
-        temperature = float(_mapping(inputs.get("environment"))["seawater_temperature_C"])
+        temperature = float(_mapping(inputs.get("environment")).get("seawater_temperature_C", 10.0))
+        density = float(inputs["anode"].get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI))
         by_key["design-basis"].blocks.append(TextBlock(markdown=(
             f"Design life {life:g} years and seawater temperature {temperature:g} °C, "
             "nominal mass interpreted as net alloy, and equivalent-cylinder alternatives "
-            f"with alloy density {kernel.ANODE_DENSITY_ALZNI:g} kg/m³ are declared illustrative inputs (source: illustrative input). "
+            f"with alloy density {density:g} kg/m³ are declared illustrative inputs (source: illustrative input). "
             "The original radius is the stated input; alternative radii follow net mass, length "
             "and alloy density. Capacity and utilisation are illustrative inputs; governing practice is listed in References [1].")))
     if modern:
         sections[sections.index(by_key["references"])] = _verification_references(inputs, results)
         sections.insert(0, Section(key="summary", title="Summary", blocks=[
             TextBlock(markdown=verification_summary(inputs, results, options_available=any(isinstance(b, TableBlock) for b in options), options=options))]))
-        _verification_presentation(sections, published=bool(evidence))
+        _verification_presentation(sections, published=published)
     if modern:
         caveats = [_verification_wording(str(item), bool(evidence)) for item in caveats]
     return [Section(
@@ -1854,7 +1866,6 @@ def _verification_wording(text: str, published: bool) -> str:
         "published basis": "published effective density",
         "Input echo: structure zones, environment and anode data": "Engineering inputs",
         "Use status: approved for client use subject to an engineer-of-record check of this deliverable.": "Draft for review",
-        "the existing aluminium calculation basis": "based on previous project experience" if published else "illustrative input",
         "Elevation drawn from the design data of the case.": "Illustrative elevation.",
         "DNV-RP-B401 :": "DNV-RP-B401:",
         "citation not held": "source evidence is not established",
@@ -1868,9 +1879,6 @@ def _verification_wording(text: str, published: bool) -> str:
     text = re.sub(r"\brouted\b", "calculated", text)
     text = re.sub(r"\broute(?:'s|s)?\b", "calculation", text)
     text = text.replace("regression case", "illustrative example")
-    if not published:
-        text = text.replace("alloy density is based on previous project experience.", "alloy density is stated in Design basis.")
-    text = re.sub(r"(\d+(?:\.\d+)?) kg", lambda m: f"{float(m[1]):.0f} kg", text)
     text = re.sub(r"dnv-rp-b401\s+\d{4}(?:-\d{2})?\s+.*?\((anode mass|output adequacy|retrofit evidence|retrofit documentation)\)", r"\1", text)
     text = re.sub(r"\s*\((?:B401)?\s*\)", "", text)
     return text.strip()
@@ -2038,7 +2046,7 @@ def _verification_table(block: TableBlock, published: bool) -> None:
             mass_columns.extend(range(1, len(row)))
         for i in mass_columns:
             try:
-                row[i] = f"{float(row[i]):.0f}"
+                row[i] = f"{float(row[i]):.12g}"
             except (ValueError, TypeError):
                 continue
 
@@ -2128,13 +2136,17 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
 # ---------------------------------------------------------------------------
 
 
-def _compliance_status_block(report: CPAssessmentReport) -> StatusBlock:
+def _compliance_status_block(report: CPAssessmentReport) -> StatusBlock | TextBlock:
+    if not report.compliance_checks:
+        return TextBlock(markdown="**NOT ASSESSED** — no compliance checks recorded.")
     failing = [
         c.check_id
         for c in report.compliance_checks
         if c.status in (ComplianceStatus.NON_COMPLIANT, ComplianceStatus.MARGINAL)
     ]
-    passed = report.overall_status == ComplianceStatus.COMPLIANT
+    passed = report.overall_status == ComplianceStatus.COMPLIANT and all(
+        c.status == ComplianceStatus.COMPLIANT for c in report.compliance_checks
+    )
     counts = {
         s.value: sum(1 for c in report.compliance_checks if c.status == s)
         for s in ComplianceStatus
@@ -2262,6 +2274,7 @@ def build_assessment_spec(
     if cis_points or cis_result is not None:
         survey_blocks: list[Block] = []
         if cis_points:
+            electrode = cis_result.reference_electrode.value if cis_result else "CSE"
             distances = [p.distance_m for p in cis_points]
             series: dict[str, list[float]] = {
                 "ON potential": [p.on_potential_V for p in cis_points]
@@ -2273,7 +2286,7 @@ def build_assessment_spec(
             survey_blocks.append(
                 FigureBlock(
                     title="Structure-to-electrolyte potential vs distance",
-                    caption="Close-interval survey; potentials vs CSE.",
+                    caption=f"Close-interval survey; potentials vs {electrode}.",
                     figure_id=FIG_POTENTIAL_VS_DISTANCE,
                     plotly=figure_from_columns(
                         "line",
@@ -2281,7 +2294,7 @@ def build_assessment_spec(
                         series,
                         title="Potential vs distance",
                         x_label="distance (m)",
-                        y_label="potential (V vs CSE)",
+                        y_label=f"potential (V vs {electrode})",
                     ),
                 )
             )

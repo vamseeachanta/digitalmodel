@@ -643,7 +643,7 @@ def design_pipeline_cp(
     )
 
     return PipelineDesignResult(
-        current_demand_A=round(i_demand, 4),
+        current_demand_A=i_demand,
         total_surface_area_m2=round(total_area, 2),
         effective_bare_area_m2=round(effective_bare, 4),
         number_of_anodes=n_anodes,

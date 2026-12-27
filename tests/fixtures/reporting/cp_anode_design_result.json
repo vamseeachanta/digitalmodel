@@ -234,7 +234,7 @@
         "mass": true
       },
       "governing_case": "final",
-      "reason": "55 x 200 kg stand_off anodes (mass) fail the final current output check(s); the final case governs: N_mass=55, N_initial=13, N_final=136; install 136 anodes (B401 Sec. 7.8)",
+      "reason": "55 x 200 kg stand_off anodes (mass) fail the final current output check(s); the final case governs: N_mass=55, N_initial=13, N_final=136; install 136 anodes (B401 Sec. 4.8)",
       "result": "FAIL",
       "use_status": "client-use-with-eor-check"
     },

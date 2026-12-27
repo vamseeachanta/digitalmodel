@@ -153,6 +153,17 @@ inputs:
           printed: 3.63
           unit: A
           locator: p. 242, Section 2
+      # Individual-output basis, p. 242, Section 2 and the assumptions above.
+      output_basis:
+        edition: "2021"
+        environment:
+          seawater_temperature_C: 10.0
+          seawater_resistivity_ohm_m: 0.22
+        anode:
+          material: aluminium
+          type: stand_off
+          individual_anode_mass_kg: 323.4
+          length_m: 2.02
       published_anode_dimensions:
         expression: 2020 mm × (240+270) mm × 270 mm
         nominal_mass_kg: 323.4

@@ -977,7 +977,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     if adequate:
         reason = (
             f"{n_verified} x {m_a:g} kg {type_name} anodes ({count_source}) meet the "
-            f"mass requirement ({total_mass:.0f} kg) and the initial "
+            f"mass requirement ({round(total_mass, 3):.12g} kg) and the initial "
             f"({total_initial:.1f} A) and final ({total_final:.1f} A) current demands"
         )
     else:
@@ -994,7 +994,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
             f"{n_verified} x {m_a:g} kg {type_name} anodes ({count_source}) fail the "
             f"{', '.join(failing)} check(s); the {governing} case governs: "
             f"N_mass={n_mass}, N_initial={n_initial}, N_final={n_final}; "
-            f"install {recommended} anodes (B401 Sec. 7.8)"
+            f"install {recommended} anodes (B401 Sec. {'4.8' if edition == '2021' else '7.8'})"
         )
     _set_status(
         cfg,

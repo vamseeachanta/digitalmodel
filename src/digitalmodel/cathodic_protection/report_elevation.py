@@ -396,6 +396,18 @@ def _raw_geometry(inputs: Mapping[str, Any]) -> Any:
     return structure.get("report_geometry") if isinstance(structure, Mapping) else None
 
 
+def latest_readings(readings: list[Mapping[str, Any]]) -> dict[float, Mapping[str, Any]]:
+    """Retain the least protective potential at each level's latest time."""
+    latest: dict[float, Mapping[str, Any]] = {}
+    for row in readings:
+        level = _number(row["elevation_m"])
+        key = _number(row["elapsed_days"]), _number(row["potential_V"])
+        prior = latest.get(level)
+        if prior is None or key > (prior["elapsed_days"], prior["potential_V"]):
+            latest[level] = row
+    return latest
+
+
 def monitoring_conclusion(inputs: Mapping[str, Any]) -> str:
     """Bind the survey conclusion to validated latest readings and criterion."""
     raw = _raw_geometry(inputs)
@@ -406,11 +418,7 @@ def monitoring_conclusion(inputs: Mapping[str, Any]) -> str:
         _, _, _, readings = _depth_data(raw)
     except (ValueError, TypeError, KeyError, OverflowError):
         return missing
-    latest: dict[float, dict[str, Any]] = {}
-    for reading in readings:
-        elevation = reading["elevation_m"]
-        if elevation not in latest or reading["elapsed_days"] > latest[elevation]["elapsed_days"]:
-            latest[elevation] = reading
+    latest = latest_readings(readings)
     criterion = float(raw["criterion_V"])
     failing = [
         z
