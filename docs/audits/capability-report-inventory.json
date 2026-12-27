@@ -48,7 +48,7 @@
       "docs/domains/openfoam/calm-water-resistance-study.html": "c384dafce539fedd11b8f36cece1e231f09adc7a9babfeb067a91a3adbb0c427",
       "docs/reports/padeye-lift-point-analysis.html": "72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959",
       "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-      "docs/reports/pipeline-ffs-assessment.manifest.json": "4f90032126ec8e39822a8b4485459aa261eb8aa11da33449c55e052d33ce403e",
+      "docs/reports/pipeline-ffs-assessment.manifest.json": "baffa94d69d9996581dbc34f3f183fe17e9061e6be0ffb832ad08e52cbb44b5f",
       "docs/subsea/cross_sections/offshore_cross_section_report.html": "2e1a8b71a26797d3a34414e79b6e216b010364d126da79048eadbafb1abfa79b",
       "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
       "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
@@ -68,7 +68,7 @@
     }
   },
   "observations": {
-    "observed_at": "2026-12-21T11:11:44+00:00",
+    "observed_at": "2026-12-27T00:55:02+00:00",
     "reports": [
       {
         "capability": "CFD calm-water resistance",
@@ -246,7 +246,7 @@
         "report_path": "docs/reports/pipeline-ffs-assessment.html",
         "source_digests": {
           "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-          "docs/reports/pipeline-ffs-assessment.manifest.json": "4f90032126ec8e39822a8b4485459aa261eb8aa11da33449c55e052d33ce403e",
+          "docs/reports/pipeline-ffs-assessment.manifest.json": "baffa94d69d9996581dbc34f3f183fe17e9061e6be0ffb832ad08e52cbb44b5f",
           "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
           "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
           "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
@@ -312,6 +312,11 @@
         "change": "Record explicit margin and rating semantics in the pipeline FFS decision payload (margin_label, derated_rating). The assessment results and evidence status are unchanged.",
         "date": "2026-12-21",
         "revision": "#2331"
+      },
+      {
+        "change": "Refresh the pipeline assessment manifest after code register corrections. Assessment results and evidence status are unchanged.",
+        "date": "2026-12-27",
+        "revision": "FIX 068"
       }
     ],
     "scope_roots": [
@@ -320,7 +325,7 @@
       "docs/reports",
       "docs/subsea/cross_sections"
     ],
-    "source_revision": "fbffdef691728c1616fbec4a750a7ae5676b6375"
+    "source_revision": "8d1246ce366e290e252896b45ab5bcaa85e7acb5"
   },
   "reports": [
     {
@@ -499,7 +504,7 @@
       "report_path": "docs/reports/pipeline-ffs-assessment.html",
       "source_digests": {
         "docs/reports/pipeline-ffs-assessment.html": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
-        "docs/reports/pipeline-ffs-assessment.manifest.json": "4f90032126ec8e39822a8b4485459aa261eb8aa11da33449c55e052d33ce403e",
+        "docs/reports/pipeline-ffs-assessment.manifest.json": "baffa94d69d9996581dbc34f3f183fe17e9061e6be0ffb832ad08e52cbb44b5f",
         "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
         "examples/workflows/pipeline-ffs-assessment/input.yml": "717ef5c7e1ce38a15e9418c290703bea06b021cd4931257cbc357a81c4847711",
         "scripts/reporting/build_pipeline_ffs_report.py": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
@@ -511,5 +516,5 @@
     }
   ],
   "schema_version": 2,
-  "source_revision": "fbffdef691728c1616fbec4a750a7ae5676b6375"
+  "source_revision": "8d1246ce366e290e252896b45ab5bcaa85e7acb5"
 }
