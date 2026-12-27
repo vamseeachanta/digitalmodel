@@ -154,7 +154,9 @@ CHANGES = [{
         "(F15: three times against two frequencies). A NaN frequency or angle "
         "gave a NaN ROCOF or shift, which never reaches a threshold, and equal "
         "timestamps returned 0 Hz/s, so a bad record read as no trip (F16). "
-        "Each is now refused with ValueError. Valid inputs give the same results."
+        "Each is now refused with ValueError. The slope is now taken on centred "
+        "samples, so distinct times near 1e9 s no longer divide by zero. Other valid inputs "
+        "give the same results to rounding."
     ),
 }]
 SOURCES = [
@@ -562,7 +564,7 @@ nav a {{ margin-right: 1em; }}
 <p><code>{MODULE_I}</code> (revision I) puts the transformer and the utility source in series on the transformer base: I<sub>FL</sub> = 1000 kVA / (√3 V<sub>LL</sub>), %Z<sub>source</sub> = 100 kVA / kVA<sub>SC</sub> with kVA<sub>SC</sub> = √3 V<sub>LL,primary</sub> I<sub>SC,primary</sub> / 1000, and I<sub>SC</sub> = 100 I<sub>FL</sub> / (%Z + %Z<sub>source</sub>), or 100 I<sub>FL</sub> / %Z on an infinite bus [S, P]. The margin is the caller's equipment rating less I<sub>SC</sub>. X/R, conductor runs, motor contribution and asymmetrical current are not established by the module [S]. Inputs: the published 1500 kVA, 5.75 %, 480 V transformer on a 13.2 kV source of 6740 A [P], and an assumed 30,000 A rating [H].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_I, INVENTORY_I)}</tbody></table>
 <p class="caption">Table 5a. Module-level public names of <code>{MODULE_I}</code>.</p>
-<p><code>{MODULE_L}</code> (revision L) fits f(t) = a + b t to the samples by least squares and reports ROCOF = b = (n &Sigma;tf − &Sigma;t &Sigma;f) / (n &Sigma;t² − (&Sigma;t)²). The vector shift is the smaller angle between two voltage phasor angles, (&theta;<sub>2</sub> − &theta;<sub>1</sub>) mod 360 folded into 0 to 180°. A trip occurs when |ROCOF| or the shift is at or above its threshold. The defaults, 1.0 Hz/s and 10°, are assumed values; a basis in IEEE 1547.4-2011 §6.4 is not established [S].</p>
+<p><code>{MODULE_L}</code> (revision L) fits f(t) = a + b t to the samples by least squares and reports ROCOF = b = S<sub>tf</sub> / S<sub>tt</sub>, with S<sub>tt</sub> = &Sigma;(t − t̄)² and S<sub>tf</sub> = &Sigma;(t − t̄)(f − f̄) on centred samples, so that times with a large offset (near 10<sup>9</sup> s) do not cancel the denominator to zero. The vector shift is the smaller angle between two voltage phasor angles, (&theta;<sub>2</sub> − &theta;<sub>1</sub>) mod 360 folded into 0 to 180°. A trip occurs when |ROCOF| or the shift is at or above its threshold. The defaults, 1.0 Hz/s and 10°, are assumed values; a basis in IEEE 1547.4-2011 §6.4 is not established [S].</p>
 <table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody>{inventory_rows(MODULE_L, INVENTORY_L)}</tbody></table>
 <p class="caption">Table 5b. Module-level public names of <code>{MODULE_L}</code>.</p>
 <h2 id="s5">5. Worked example</h2>

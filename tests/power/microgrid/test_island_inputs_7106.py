@@ -44,3 +44,12 @@ def test_vector_shift_refuses_non_finite_angle(bad):
         IslandDetector.compute_vector_shift(0.0, bad)
     with pytest.raises(ValueError, match="angle"):
         IslandDetector().detect([0.0, 1.0], [60.0, 60.0], bad, 0.0)
+
+
+def test_rocof_with_a_large_time_offset_is_the_slope():
+    # Codex review of #9044: with times near 1e9 s, n*sum(t^2) - (sum t)^2 cancels
+    # to 0 in floating point. Centred times give the slope: (59 - 60) / 1 = -1 Hz/s.
+    t0 = 1_000_000_000.0
+    assert IslandDetector.compute_rocof([t0, t0 + 1.0], [60.0, 59.0]) == pytest.approx(-1.0, rel=1e-9)
+    trip = IslandDetector().detect([t0, t0 + 1.0], [60.0, 60.0], 0.0, 20.0)
+    assert trip.rocof_value == 0.0 and trip.vector_shift_tripped

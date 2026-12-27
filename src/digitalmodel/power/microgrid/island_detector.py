@@ -68,7 +68,7 @@ class IslandDetector:
     ) -> float:
         """Compute rate-of-change-of-frequency via linear regression.
 
-        Fits f(t) = a + b*t using least-squares; ROCOF = b [Hz/s].
+        Fits f(t) = a + b*t using least-squares on centred samples; ROCOF = b [Hz/s].
 
         Parameters
         ----------
@@ -101,13 +101,14 @@ class IslandDetector:
         frequencies = [float(f) for f in freqs]
         if min(timestamps) == max(timestamps):
             raise ValueError("timestamps must hold at least two distinct times")
-        # Linear regression: slope = (n*Σxy - Σx*Σy) / (n*Σx² - (Σx)²)
-        sum_t = sum(timestamps)
-        sum_f = sum(frequencies)
-        sum_tf = sum(t * f for t, f in zip(timestamps, frequencies))
-        sum_t2 = sum(t * t for t in timestamps)
-        denom = n * sum_t2 - sum_t * sum_t
-        return (n * sum_tf - sum_t * sum_f) / denom
+        # Least-squares slope on centred samples: b = S_tf / S_tt. Centring keeps
+        # S_tt > 0 for distinct times with a large offset (t near 1e9 s), where
+        # n*sum(t^2) - (sum t)^2 cancels to 0 in floating point.
+        t_mean = sum(timestamps) / n
+        f_mean = sum(frequencies) / n
+        s_tt = sum((t - t_mean) ** 2 for t in timestamps)
+        s_tf = sum((t - t_mean) * (f - f_mean) for t, f in zip(timestamps, frequencies))
+        return s_tf / s_tt
 
     @staticmethod
     def compute_vector_shift(

@@ -185,7 +185,7 @@
         0.3
       ]
     },
-    "rocof_hz_per_s": -0.9499999999998462,
+    "rocof_hz_per_s": -0.9499999999999887,
     "rocof_tripped": false,
     "thresholds": {
       "rocof_hz_per_s": 1.0,
