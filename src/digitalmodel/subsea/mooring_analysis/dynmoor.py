@@ -606,19 +606,26 @@ def _fulcat(lt: DynmoorLineType) -> LineTable:
 
 
 def _catnry(lt: DynmoorLineType) -> LineTable:
-    """Subroutine CATNRY: three-segment line with buoy and clump weight."""
+    """Subroutine CATNRY: three-segment line with buoy and clump weight.
+
+    Accepted domain: real finite scalars, with a positive depth and positive
+    weights on the anchor and middle segments; lengths, the top weight, EA,
+    buoyancy and clump weight are nonnegative. Booleans, NaN, None, complex,
+    text and time values are refused.
+    """
     n = N_TABLE
     fac = float(n - 1)
-    d = lt.water_depth_ft
-    s1 = lt.segment1.length_ft
-    s2 = lt.segment2.length_ft
-    s3 = lt.segment3.length_ft
-    w1 = lt.segment1.weight_water_lb_ft
-    w2 = lt.segment2.weight_water_lb_ft
-    w3 = lt.segment3.weight_water_lb_ft if s3 else 1.0
-    ea1 = lt.segment1.ea_lb
-    ea2 = lt.segment2.ea_lb
-    ea3 = lt.segment3.ea_lb
+    d = _v.positive("water_depth_ft", lt.water_depth_ft)
+    s1 = _v.non_negative("segment1.length_ft", lt.segment1.length_ft)
+    s2 = _v.non_negative("segment2.length_ft", lt.segment2.length_ft)
+    s3 = _v.non_negative("segment3.length_ft", lt.segment3.length_ft)
+    w1 = _v.positive("segment1 weight in water", lt.segment1.weight_water_lb_ft)
+    w2 = _v.positive("segment2 weight in water", lt.segment2.weight_water_lb_ft)
+    w3 = (_v.non_negative("segment3 weight in water", lt.segment3.weight_water_lb_ft)
+          if s3 else 1.0)
+    ea1 = _v.non_negative("segment1 EA", lt.segment1.ea_lb)
+    ea2 = _v.non_negative("segment2 EA", lt.segment2.ea_lb)
+    ea3 = _v.non_negative("segment3 EA", lt.segment3.ea_lb)
     drag1 = lt.friction * w1
     drag2 = lt.friction * w2
     if ea1 == 0.0:
@@ -627,8 +634,8 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
         ea2 = 1.0e20
     if ea3 == 0.0:
         ea3 = 1.0e20
-    wb = lt.buoy_buoyancy_kips * 1000.0
-    wc = lt.clump_weight_kips * 870.0
+    wb = _v.non_negative("buoy_buoyancy_kips", lt.buoy_buoyancy_kips) * 1000.0
+    wc = _v.non_negative("clump_weight_kips", lt.clump_weight_kips) * 870.0
     brkmp = 1000.0 * lt.brkm_kips
 
     sk1, sk2, brspr = _spring_constants(lt.spring)
@@ -732,11 +739,10 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
             if z > 0.0:
                 p[i] = 0.0
 
-    u[0] = s1 + s2 + s3 - d
-    zz[0] = u[0]
     # At zero H, only the hanging length below each joint loads it. A clump
     # exactly at touchdown is supported by the bed. The buoy can support the
     # lower leg and part of the top leg, with maximum tension at either end.
+    # Every hanging leg is vertical, so the span equals the grounded length.
     def lower_weight(rise):
         return min(rise, s2) * w2 + (wc + (rise - s2) * w1 if rise > s2 else 0.0)
 
@@ -753,8 +759,12 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
                 high = rise
         lower = min(lower_weight(high), wb - (s3 - d + high) * w3 / 2)
         t[0] = max(lower, (s3 + d - high) * w3 / 2)
+        hanging = high + s3  # Lower leg up to the buoy, then the whole top leg.
     else:
         t[0] = max(lower, lower + min(d, s3) * w3 - wb)
+        hanging = d
+    u[0] = s1 + s2 + s3 - hanging
+    zz[0] = u[0]
     return LineTable(h, t, u, ha, zz, p, model="catnry", total_length_ft=s1 + s2 + s3)
 
 
@@ -923,7 +933,7 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
         if _values is not None:
             for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
                 _v.finite(f"table.{_name}[{_i}]", _value)
-    horizontal_lb = _v.non_negative("horizontal_lb", horizontal_lb)
+    horizontal_lb = _v.finite("horizontal tension", horizontal_lb)
     # Same one-rounding-step endpoint allowance as _check_excursion.
     if not 0.0 <= horizontal_lb <= math.nextafter(table.h[-1], math.inf):
         raise ValueError(
@@ -943,7 +953,7 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
         if _values is not None:
             for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
                 _v.finite(f"table.{_name}[{_i}]", _value)
-    distance_ft = _v.non_negative("distance_ft", distance_ft)
+    distance_ft = _v.finite("excursion", distance_ft)
     _check_excursion(table, distance_ft)
     if distance_ft <= table.u[0]:
         return table.z[0], table.vertical_anchor_pull_lb[0] / 1000.0

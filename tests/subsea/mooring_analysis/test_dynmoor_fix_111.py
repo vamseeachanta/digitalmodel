@@ -36,6 +36,23 @@ def test_buoy_supports_top_segment():
     assert table.t[0] == 800  # Lower joint governs over the 700 lb fairlead.
 
 
+def test_buoy_slack_row_matches_its_equilibrium():
+    # 1,200 lb buoy: 80 ft lower leg (800 lb) + 40 ft of top leg (400 lb) below it.
+    # The top leg then rises 60 ft to the fairlead: 80 - 40 + 60 = 100 ft depth.
+    kind = replace(line((350, 50, 100), (10,) * 3), buoy_buoyancy_kips=1.2)
+    table = dm.build_line_table(kind)
+    grounded = 350 + 50 + 100 - (80 + 100)
+    assert (table.u[0], table.z[0], table.t[0]) == pytest.approx((grounded, grounded, 800))
+    assert table.u[0] < table.u[1]
+    # Independent buoy catenary: H = 100 lb at 390.407861 ft, 839.166 lb peak.
+    # Linear rows 1-2 overstate both: 113.797 lb and 847.879 lb.
+    horizontal, tension = dm.interp_table(table, 390.407861)
+    assert 100 <= horizontal <= 115 and 839.166 <= tension <= 1.015 * 839.166
+    result = dm.solve_pretension(dm.DynmoorLine(1, 0, 0, 0, 0.8), kind, table)
+    assert result.horizontal_distance_ft == pytest.approx(grounded)
+    assert result.fairlead_angle_deg == pytest.approx(90)
+
+
 def test_touchdown_in_top_segment():
     table = dm.build_line_table(line((300, 50, 150), (10,) * 3))
     assert table.u[1] == pytest.approx(412.211674)
@@ -110,3 +127,17 @@ def test_minimum_pretension():
     result = dm.solve_pretension(dm.DynmoorLine(1, 0, 0, 0, 1), line(), dm.build_line_table(line()))
     assert (result.pretension_lb, result.horizontal_distance_ft,
             result.horizontal_tension_lb, result.fairlead_angle_deg) == (1000, 400, 0, 90)
+
+
+@pytest.mark.parametrize("field", ["buoy_buoyancy_kips", "clump_weight_kips", "water_depth_ft"])
+@pytest.mark.parametrize("value", [True, np.bool_(True), float("nan"), None, -1.0, "1", 1j,
+                                   np.timedelta64(1), np.ma.masked])
+def test_catnry_refuses_invalid_scalars(field, value):
+    with pytest.raises((TypeError, ValueError)):
+        dm.build_line_table(replace(line((350, 50, 100), (10,) * 3), **{field: value}))
+
+
+def test_catnry_accepts_numpy_integer_buoyancy():
+    kind = line((350, 50, 100), (10,) * 3)
+    assert (dm.build_line_table(replace(kind, buoy_buoyancy_kips=np.int32(2))).t
+            == dm.build_line_table(replace(kind, buoy_buoyancy_kips=2.0)).t)
