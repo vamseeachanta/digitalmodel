@@ -172,6 +172,7 @@ DEFAULT_CATALOGUE = _ROOT / "data" / DATABASE
 NDBC_44008_2023 = (
     Path(__file__).resolve().parents[1] / "wind_energy" / "data" / "ndbc_44008_2023_hourly.csv.gz"
 )
+NDBC_44008_2023_MWD = _ROOT / "data" / DATABASE / "series" / "ndbc_44008_2023_hourly_mwd.csv"
 
 DOTWA_ROTTNEST_02 = (
     _ROOT / "data" / DATABASE / "series" / "dotwa_rottnest_island_02_2005_2010_hourly.csv"
@@ -539,9 +540,16 @@ def record_summary(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def build_record(path: str | Path = NDBC_44008_2023) -> dict[str, Any]:
-    """Catalogue row of NDBC station 44008, 2023, from the held hourly file."""
+def build_record(path: str | Path = NDBC_44008_2023,
+                 direction_path: str | Path = NDBC_44008_2023_MWD) -> dict[str, Any]:
+    """Catalogue row of NDBC station 44008, 2023, from the held hourly file.
+
+    The direction tables count the MWD of the same chosen records: the
+    ``--mwd`` extract of ``scripts/data/ndbc_stdmet_wave_hourly.py`` from
+    44008h2023, whose Hs/Tp extract equals the held file hour by hour.
+    """
     rows = read_hourly(path)
+    direction_rows = read_hourly_direction(direction_path)
     pairs = [(r["hs_m"], r["tp_s"]) for r in rows if r["hs_m"] is not None and r["tp_s"] is not None]
     return {
         "id": "ndbc-44008-2023",
@@ -554,10 +562,12 @@ def build_record(path: str | Path = NDBC_44008_2023) -> dict[str, Any]:
         "hs_edges_m": list(HS_EDGES_M),
         "tp_edges_s": list(TP_EDGES_S),
         "counts": count_scatter([p[0] for p in pairs], [p[1] for p in pairs]),
-        "wave_direction": None,
+        "wave_direction": direction_distribution(rows, direction_rows),
+        "wave_direction_tp": tp_direction_distribution(rows, direction_rows, TP_EDGES_S),
         "not_established": [
             "long-term scatter: one year of one buoy only",
-            "wave direction distribution: the held hourly file keeps no MWD column",
+            "wind-sea/swell split and direction at periods other than DPD: MWD is the"
+            " direction at DPD only; no spectral directional data are counted",
         ],
     }
 

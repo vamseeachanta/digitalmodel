@@ -186,6 +186,21 @@ def test_package_sources_match_the_reviewed_revision():
         pytest.skip(str(exc))
 
 
+def test_reviewed_revision_is_on_the_checked_out_history():
+    # A branch-only commit passes the check above where that branch was fetched
+    # and fails in a CI checkout of main (issue 8762).
+    import subprocess
+
+    revision = builder().SPEC.reviewed_revision
+    git = ["git", "-C", str(ROOT)]
+    if subprocess.run([*git, "rev-parse", "--is-shallow-repository"],
+                      capture_output=True, text=True).stdout.strip() == "true":
+        pytest.skip("shallow checkout: history is incomplete")
+    ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", revision, "HEAD"],
+                              capture_output=True)
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not an ancestor of HEAD"
+
+
 def test_rendered_hand_figures_match_the_closed_forms():
     steps = (REPORT / "index.html").read_text(encoding="utf-8").split('<h2 id="s5">', 1)[1].split('<h2 id="s6">', 1)[0]
     assert f"= {math.degrees(math.atan(TAN - 0.0002)):.6f}°" in steps
