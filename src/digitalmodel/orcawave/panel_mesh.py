@@ -5,6 +5,7 @@ Read/write WAMIT GDF panel format, compute mesh quality metrics
 displaced volume, and automatic refinement suggestions.
 """
 
+from math import hypot
 from typing import Literal, List, Tuple
 
 import numpy as np
@@ -235,6 +236,35 @@ def compute_panel_quality(panel: PanelQuad, panel_index: int = 0) -> MeshQuality
     )
 
 
+# Metric GDF export rounding (up to 0.326 micrometres in WAMIT test05s).
+_SYMMETRY_TOL_M = 5e-7
+
+
+def _quarter_circle_seam(edges):
+    """Two opposite discretisations of one horizontal rim (WAMIT moonpool)."""
+    first = edges[0][0]
+    radius = hypot(*first[:2])
+    paths = ([], [])
+    for a, b in edges:
+        for x, y, z in (a, b):
+            if z != first[2] or abs(hypot(x, y) - radius) > _SYMMETRY_TOL_M:
+                return False
+        # Orient both chains from the x axis to the y axis.
+        if a[1] < b[1]:
+            paths[0].append((a, b))
+        else:
+            paths[1].append((b, a))
+    for path in paths:
+        if len(path) < 2:
+            return False
+        path.sort(key=lambda edge: edge[0][1])
+        if any(left[1] != right[0] for left, right in zip(path, path[1:])):
+            return False
+    start, end = paths[0][0][0], paths[0][-1][1]
+    return (abs(start[1]) <= _SYMMETRY_TOL_M and abs(end[0]) <= _SYMMETRY_TOL_M
+            and start == paths[1][0][0] and end == paths[1][-1][1])
+
+
 def _shells(mesh: GDFMesh, *, allow_boundary: bool):
     """Group faces by opposite shared edges, without snapping across gaps."""
     edges = {}
@@ -247,15 +277,20 @@ def _shells(mesh: GDFMesh, *, allow_boundary: bool):
             if (a, b) in edges:
                 raise ValueError("Duplicate directed edge or inconsistent normals")
             edges[a, b] = i
+    unmatched = []
     for (a, b), i in edges.items():
         if (b, a) in edges:
             neighbours[i].add(edges[b, a])
         elif not (allow_boundary and (
             a[2] == b[2] == 0
-            or (mesh.isx and a[0] == b[0] == 0)
-            or (mesh.isy and a[1] == b[1] == 0)
+            or (mesh.isx and max(abs(a[0]), abs(b[0])) <= _SYMMETRY_TOL_M)
+            or (mesh.isy and max(abs(a[1]), abs(b[1])) <= _SYMMETRY_TOL_M)
         )):
-            raise ValueError("Unclosed surface or inconsistent shared-edge normals")
+            unmatched.append((a, b))
+    if unmatched and not (
+        allow_boundary and mesh.isx and mesh.isy and _quarter_circle_seam(unmatched)
+    ):
+        raise ValueError("Unclosed surface or inconsistent shared-edge normals")
 
     unseen = set(range(len(mesh.panels)))
     while unseen:
@@ -309,7 +344,7 @@ def compute_mesh_summary(mesh: GDFMesh) -> MeshSummary:
         )
 
     for axis, flag in enumerate((mesh.isx, mesh.isy)):
-        if flag and any(v[axis] < 0 for p in mesh.panels for v in p.vertices):
+        if flag and any(v[axis] < -_SYMMETRY_TOL_M for p in mesh.panels for v in p.vertices):
             raise ValueError("Coordinates outside declared GDF symmetry half-plane")
 
     # A submerged mesh without a waterline retains the diagnostic below.

@@ -1,1 +1,1 @@
-- Correct slack detection, wave horizons and short-exposure maxima. Validate pulse samples, hull geometry, vessel response data and atlas inputs, refine the weather grid and distinguish saved solver results.
+- Correct slack detection, wave horizons and short-exposure maxima. Allow GDF symmetry rounding and mirror 0–180° response tables with a warning. Validate pulse samples, hull geometry, vessel response data and atlas inputs, refine the weather grid and distinguish saved solver results.

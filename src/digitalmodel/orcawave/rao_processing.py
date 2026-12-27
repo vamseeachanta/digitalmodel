@@ -7,6 +7,7 @@ for multi-body systems, and compare RAOs between vessels.
 
 import csv
 import io
+import warnings
 from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
@@ -179,6 +180,9 @@ def interpolate_rao(
 ) -> Tuple[float, float]:
     """Bilinear interpolation of RAO at arbitrary period and heading.
 
+    For a 0–180 degree table, queries in the other half assume xz symmetry
+    about a centreline origin. Supply full-circle data for asymmetric bodies.
+
     Args:
         table: Source RAO table.
         target_period: Desired wave period (s).
@@ -198,7 +202,15 @@ def interpolate_rao(
     # Interpolate complex ordinates, clamping periods and wrapping headings.
     order = np.argsort(periods)
     by_heading = [np.interp(target_period, periods[order], row[order]) for row in z]
-    z_interp = np.interp(target_heading_deg, headings, by_heading, period=360)
+    heading = target_heading_deg % 360
+    mirror = heading > 180 and headings.min() == 0 and headings.max() == 180
+    if mirror:
+        warnings.warn("Assuming port-starboard symmetry for a 0–180° RAO table", stacklevel=2)
+        heading = 360 - heading
+    z_interp = np.interp(heading, headings, by_heading, period=360)
+    # Under y -> -y, transverse translation and rotations about x and z reverse.
+    if mirror and table.dof.lower() in {"sway", "roll", "yaw"}:
+        z_interp = -z_interp
 
     amp_out, pha_out = complex_to_amplitude_phase(np.array([z_interp]))
     return float(amp_out[0]), float(pha_out[0])

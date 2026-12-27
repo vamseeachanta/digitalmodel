@@ -1,5 +1,7 @@
 """Synthetic hydrodynamic checks for FIX 083."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -9,6 +11,7 @@ from digitalmodel.orcawave import panel_mesh as mesh
 from digitalmodel.orcawave import rao_processing as rao
 from digitalmodel.orcawave.drift_forces import MeanDriftCoefficients, compute_mean_drift_force
 from digitalmodel.orcawave.qa_gates import check_normals
+from digitalmodel.orcawave.vessel_database import get_representative_raos
 from digitalmodel.orcawave.wave_spectrum import compute_spectral_moments
 from tests.orcawave.test_audit_p1 import box
 
@@ -19,6 +22,32 @@ def test_imperial_gdf_rejected():
     hull.gravity = 32.174
     with pytest.raises(ValueError):
         mesh.read_gdf(mesh.write_gdf(hull))
+
+
+@pytest.mark.parametrize("case, volume", [
+    ("2.9/Wamit v7.3 files/no damping lid/test02.gdf", 0.58736787),
+    ("2.6/Wamit v7.3 files/test05s.gdf", 0.25762146),
+])
+def test_rounded_wamit_symmetry(case, volume):
+    # WAMIT validation panels, main's signed volumes. The smooth references
+    # are pi*(0.5² - 0.25²)*1 and half an ellipsoid of radii 2, 0.25, 0.25.
+    root = Path(__file__).resolve().parents[2] / "docs/domains/orcawave/L00_validation_wamit"
+    hull = mesh.read_gdf((root / case).read_text(encoding="utf-8"))
+    assert mesh.compute_displaced_volume(hull) == pytest.approx(volume, abs=1e-7)
+    hull.panels.pop(0)
+    with pytest.raises(ValueError, match="edge"):
+        mesh.compute_displaced_volume(hull)
+
+
+@pytest.mark.parametrize("offset", [-4e-7, 1e-9, 4e-7])
+def test_rounded_half_box_symmetry(offset):
+    hull = box(half=True, lid=False)
+    hull.panels.pop(3)  # Open at the declared symmetry plane.
+    for panel in hull.panels:
+        for v in panel.vertices:
+            if v[1] == 0:
+                v[1] = offset
+    assert mesh.compute_displaced_volume(hull) == pytest.approx(8 * (1 - offset), abs=1e-12)
 
 
 def test_symmetry_cannot_double_full_box():
@@ -133,6 +162,24 @@ def test_periodic_heading():
     data = table(headings=[0, 90, 180, 270], values=[[.1], [.6], [.2], [.6]])
     assert rao.interpolate_rao(data, 5, -90)[0] == pytest.approx(.6)
     assert rao.interpolate_rao(data, 5, 315)[0] == pytest.approx(.35)
+
+
+def test_half_circle_fpso_roll():
+    data = get_representative_raos("FPSO")
+    roll = table("deg/m", data.periods, data.headings_deg, data.roll_rao)
+    # R4 screening oscillator, Tn=14 s, damping 0.05, beam scale 1.
+    # Reflection in the xz plane reverses roll (forecast report §5.5).
+    for heading in (270, -90):
+        with pytest.warns(UserWarning, match="symmetry"):
+            amplitude, phase = rao.interpolate_rao(roll, 12, heading)
+        assert amplitude == pytest.approx(3.09996955)
+        assert abs(phase) == pytest.approx(180)
+
+
+def test_half_circle_even_response_between_headings():
+    heave = table(headings=[0, 90, 180], values=[[1], [3], [2]])
+    with pytest.warns(UserWarning, match="symmetry"):
+        assert rao.interpolate_rao(heave, 5, 315) == pytest.approx((2, 0))
 
 
 def test_no_masked_spectral_bins():
