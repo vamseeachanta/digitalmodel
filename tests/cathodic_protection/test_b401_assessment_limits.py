@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -215,3 +216,118 @@ def test_preserve_spec(tmp_path, alias):
         == 1
     )
     assert spec.read_bytes() == original
+
+
+def _spent(assessment):
+    storage = assessment["phases"][0]
+    storage["life_years"] = 5
+    storage["families"][0].update(
+        mean_current_A=5, initial_current_A=5, final_current_A=5
+    )
+
+
+def _echo(check):
+    return {
+        "family": "sea",
+        "phase": "operation",
+        "criterion": "initial_output",
+        "demand_A": check["demand_A"],
+        "output_A": check["output_A"],
+        "ratio": check["ratio"],
+        "owner_reason": "Temporary exception with monitoring controls.",
+        "basis": {"source": "project_practice", "reason": "Owner disposition."},
+    }
+
+
+def test_spent_family_round_trip(phased):
+    """5 A x 5 y x 8760 h / 2000 Ah/kg = 109.5 kg against 90 kg usable."""
+    import copy
+    import json
+
+    cfg, assessment = phased
+    _spent(assessment)
+    first = _run(copy.deepcopy(cfg))
+    check = first["riser_base_assessment"]["phases"][1]["families"]["sea"][
+        "output_checks"
+    ]["initial_output"]
+    assert check == {
+        "demand_A": 20.0,
+        "output_A": 0.0,
+        "output_available": False,
+        "ratio": None,
+        "result": "FAIL",
+    }
+    status = first["status"]
+    assert status["result"] == "FAIL"
+    assert status["governing_case"] == "phase_output:output_unavailable"
+    assert status["governing_family"] == "sea"
+    assert status["governing_ratio"] is None
+    json.dumps(first, allow_nan=False)
+    assessment["accepted_output_shortfalls"] = [_echo(check)]
+    second = _run(cfg)
+    record = second["riser_base_assessment"]["accepted_output_shortfalls"][0]
+    assert record["ratio"] is None
+    assert record["engineering_result"] == "FAIL"
+    assert second["status"]["result"] == "FAIL"
+    json.dumps(second, allow_nan=False)
+
+
+@pytest.mark.parametrize(
+    "ratio", [float("inf"), float("nan"), 0.0, 2.3, True, "inf", "missing"]
+)
+def test_spent_family_ratio_echo(phased, ratio):
+    cfg, assessment = phased
+    _spent(assessment)
+    record = _echo({"demand_A": 20.0, "output_A": 0.0, "ratio": None})
+    if ratio == "missing":
+        del record["ratio"]
+    else:
+        record["ratio"] = ratio
+    assessment["accepted_output_shortfalls"] = [record]
+    with pytest.raises(ValueError, match="ratio must be null"):
+        _run(cfg)
+
+
+@pytest.mark.parametrize(
+    "ratio", [None, float("nan"), float("inf"), True, np.timedelta64(2, "s"), "2.3"]
+)
+def test_finite_ratio_echo_refuses(phased, ratio):
+    cfg, assessment = phased
+    record = _echo({"demand_A": 20.0, "output_A": 20 / (20 / 8.641125), "ratio": ratio})
+    assessment["accepted_output_shortfalls"] = [record]
+    with pytest.raises((TypeError, ValueError)):
+        _run(cfg)
+
+
+def test_finite_ratio_echo_accepts_numpy(phased):
+    cfg, assessment = phased
+    calc = _run(cfg)["riser_base_assessment"]["phases"][1]["families"]["sea"]
+    check = calc["output_checks"]["initial_output"]
+    record = _echo(check)
+    record.update(demand_A=np.int32(20), ratio=np.float64(check["ratio"]))
+    assessment["accepted_output_shortfalls"] = [record]
+    assert _run(cfg)["status"]["governing_ratio"] == pytest.approx(20 / 8.641125)
+
+
+@pytest.mark.parametrize(
+    "demand", [float("nan"), None, True, np.bool_(True), "20", np.timedelta64(20), 1j]
+)
+def test_phase_demand_domain(phased, demand):
+    cfg, assessment = phased
+    assessment["phases"][1]["families"][0]["initial_current_A"] = demand
+    with pytest.raises((TypeError, ValueError)):
+        _run(cfg)
+
+
+def test_zero_demand_zero_output_ratio(phased):
+    cfg, assessment = phased
+    _spent(assessment)
+    assessment["phases"][1]["families"][0].update(
+        initial_current_A=0, final_current_A=np.int32(0)
+    )
+    checks = _run(cfg)["riser_base_assessment"]["phases"][1]["families"]["sea"][
+        "output_checks"
+    ]
+    for check in checks.values():
+        assert (check["ratio"], check["result"]) == (0.0, "PASS")
+        assert check["output_available"] is False
