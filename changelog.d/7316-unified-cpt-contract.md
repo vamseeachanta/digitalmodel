@@ -1,1 +1,1 @@
-- The MCP contract table pins `geotechnical.pile_axial_cpt.unified_axial_capacity`, ported by the Deckhand tool `pile_axial_capacity_sand_cpt`, at the tool example: total 7911.196 kN, base 3926.991 kN (#7316). The value equals the website parity file `tests/parity/mcp-parity/pile_axial_capacity_sand_cpt.json`, first case.
+- The MCP contract table pins `geotechnical.pile_axial_cpt.unified_axial_capacity` for the Deckhand `pile_axial_capacity_sand_cpt` example (total 7900.532 kN, base 3926.991 kN, #7316). Website parity is not established for the refined shaft integral.

@@ -844,6 +844,18 @@ def test_reference_value_is_unchanged(entry):
     )
 
 
+@pytest.mark.contracts
+def test_unified_cpt_changelog_matches_contract():
+    entry = next(e for e in ENTRIES if e["tool"] == "pile_axial_capacity_sand_cpt")
+    root = TABLE.parents[2]
+    fragment = root / "changelog.d/7316-unified-cpt-contract.md"
+    record = fragment if fragment.exists() else root / "CHANGELOG.md"
+    lines = record.read_text(encoding="utf-8").splitlines()
+    line = next(s for s in lines if entry["tool"] in s and "#7316" in s)
+    assert f"total {entry['expected']:.3f} kN" in line
+    assert "Website parity is not established" in line
+
+
 # Source readings and clause attributions that no official source has yet
 # confirmed. Each must say so in its source note (the after-merge read of #8508).
 ASSUMED_ATTRIBUTIONS = {
