@@ -31,7 +31,9 @@ def legacy_reference(tmp_path):
 
 def test_legacy_signed_surge_current_force_uses_length_times_draft(legacy_reference):
     # q = 0.5 x 1025 x 1.5^2 = 1153.125 Pa; q x 7260 m^2 = 8371.6875 kN.
-    # Signed C_Xc is +1.05 at 0 deg (head) and -0.95 at 180 deg (stern).
+    # Signed C_Xc is +1.05 at 0 deg and -0.95 at 180 deg. OCIMF MEG3/MEG4
+    # Annex A: 0 deg is flow from stern to bow (stern current), 180 deg is
+    # head current (marine_engineering/visualization/_convention.py).
     fx_kn = legacy_reference["current"]["Fx"]
     assert legacy_reference["current"]["CXc"][0] == pytest.approx(1.05, rel=1e-9)
     assert legacy_reference["current"]["CXc"][-1] == pytest.approx(-0.95, rel=1e-9)
