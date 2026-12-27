@@ -41,7 +41,7 @@ def test_default_pointer_names_an_atlas_built_from_the_current_basis():
 # surge current area L x T (#5973), so the rebuild is compared with it, not
 # with an older build.
 PUBLISHED_ID = "b767e4ef0c3b"
-# The rebuild and main differ only in the last digits. On one Xeon E5-2630 v3,
+# The rebuild and main differ only in the last digits. On the build host,
 # main's own sources gave the same bytes as this branch; the grid tensions
 # differ from main's file by at most 5.2e-13 relative and the largest
 # validation error by 4.8e-12 relative. Switching the OpenBLAS kernel from
