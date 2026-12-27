@@ -28,6 +28,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
+from digitalmodel.common import validate
+
 # ---------------------------------------------------------------------------
 # Flag codes.  Stable identifiers; the numeric limit is part of the code so a
 # future limit change is visible to any consumer that matches on it.
@@ -74,7 +76,7 @@ class Applicability:
     def to_dict(self) -> dict:
         """JSON-friendly form."""
         return {
-            "ok": bool(self.ok),
+            "ok": self.ok is True and not self.flags,
             "flags": list(self.flags),
             "notes": list(self.notes),
         }
@@ -89,7 +91,10 @@ class Applicability:
 
     def legacy_details(self) -> dict:
         """The pre-#1094 ``details`` keys, kept so existing consumers still work."""
-        return {"within_applicability": bool(self.ok), "applicability_note": self.note}
+        return {
+            "within_applicability": self.ok is True and not self.flags,
+            "applicability_note": self.note,
+        }
 
 
 def flagged(flag: str, note: str) -> Applicability:
@@ -106,7 +111,7 @@ def check_upper_limit(
     method: str,
     advice: str = "assess by repair/replace criteria",
 ) -> Applicability:
-    """Flag ``value > limit`` (values equal to the limit are inside the range).
+    """Flag ``value > limit`` for finite nonnegative magnitudes. Equality is in range.
 
     Args:
         value: the quantity checked (e.g. ``d/t``).
@@ -116,6 +121,12 @@ def check_upper_limit(
         method: method / standard name for the note.
         advice: what to do instead of trusting the extrapolated number.
     """
+    # Depth ratios, sizing scatter, strength and shell parameters are magnitudes.
+    try:
+        value = validate.non_negative("value", value)
+        limit = validate.non_negative("limit", limit)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     # A value that equals the limit up to floating-point rounding (for example
     # d = 0.8 t computed in inches) is inside the range (review of #4965).
     if value <= limit or math.isclose(value, limit, rel_tol=_LIMIT_REL_TOL):
@@ -164,7 +175,7 @@ def from_details(details: Mapping, *, flag: str) -> Applicability:
     range": it returns a not-ok record flagged
     :data:`APPLICABILITY_RECORD_MISSING_FLAG` (#3279 A16).
     """
-    if "within_applicability" not in details:
+    if not isinstance(details, Mapping) or "within_applicability" not in details:
         return flagged(
             APPLICABILITY_RECORD_MISSING_FLAG,
             f"within_applicability not recorded for {flag}; applicability is unknown",
@@ -176,7 +187,7 @@ def from_details(details: Mapping, *, flag: str) -> Applicability:
 
 
 def collect(results: Iterable) -> Applicability:
-    """Merge the ``applicability`` attribute of every result.
+    """Merge result applicability records. An empty collection has unknown validity.
 
     A result without an ``applicability`` record (attribute missing or
     ``None``) contributes :data:`APPLICABILITY_RECORD_MISSING_FLAG` instead of
@@ -184,6 +195,8 @@ def collect(results: Iterable) -> Applicability:
     (#3279 A16).
     """
     records: list[Applicability] = []
+    if not isinstance(results, Iterable):
+        results = ()
     for r in results:
         record = getattr(r, "applicability", None)
         if record is None:
@@ -193,6 +206,8 @@ def collect(results: Iterable) -> Applicability:
                 "applicability is unknown",
             )
         records.append(record)
+    if not records:
+        return flagged(APPLICABILITY_RECORD_MISSING_FLAG, "No results to establish applicability")
     return merge(*records)
 
 

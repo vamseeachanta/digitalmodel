@@ -321,3 +321,99 @@ def test_apdl_padded_fields_and_zero_floor(tmp_path):
     force = rx.equilibrium_gate(rx.parse_results(tmp_path), abs_floor_n=0)
     assert force["fy"]["reaction_n"] == 10000
     assert force["fx"]["tolerance_n"] == 0
+
+
+# --- element_stress and buckling writers (#6787 remainder) ------------------------------
+
+
+def test_default_block_is_unchanged_by_the_optional_tables():
+    digest = "a" * 64
+    assert rx.results_export_block("LC1", 2, digest) == rx.results_export_block(
+        "LC1", 2, digest, tables=("reactions", "applied_loads", "node_rotations"))
+
+
+def test_element_stress_writer_uses_the_element_table_and_selected_elements():
+    block = rx.results_export_block("LC1", 0, "a" * 64,
+                                    tables=("reactions", "applied_loads", "node_rotations",
+                                            "element_stress"))
+    lines = block.splitlines()
+    assert "ETABLE,DMXSEQV,S,EQV" in lines
+    assert "*GET,DMXEMAX,ELEM,0,NUM,MAX" in lines
+    assert "*IF,ESEL(DMXI),EQ,1,THEN" in lines
+    get = lines.index("*GET,DMXS,ELEM,DMXI,ETAB,DMXSEQV")
+    assert lines[get - 1] == f"DMXS={rx.SENTINEL:.15E}"   # preset, so an unretrieved cell fails
+    assert "('element,seqv[MPa]')" in lines
+    assert lines[get + 1:get + 3] == ["*VWRITE,DMXI,DMXS", "(F10.0,',',E24.16)"]
+    writes = {w for _, w in parse_deck(block).writes}
+    assert "element_stress.csv" in writes
+    # The element table is written after the nodal tables, still in /POST1 at SET,LAST.
+    assert lines.index("SET,LAST") < lines.index("ETABLE,DMXSEQV,S,EQV") < len(lines) - 1
+    assert lines[-1] == "FINISH"
+
+
+@pytest.mark.parametrize("tables", [(), ("buckling",), ("linearised_stress",), ("reactions", "reactions"),
+                                    ("element_stress",), "reactions", None, ("nope",)])
+def test_static_block_refuses_tables_it_cannot_write(tables):
+    with pytest.raises(rx.ResultsExportError):
+        rx.results_export_block("LC1", 0, "a" * 64, tables=tables)
+
+
+def test_appended_element_stress_block_round_trips_through_the_parser(tmp_path):
+    deck = APDLGenerator().generate_full_script(APDLScriptConfig())
+    full = rx.append_results_export(deck, "LC1", 2, tables=rx.STATIC_TABLES + ("element_stress",))
+    assert full.endswith(rx.results_export_block("LC1", 2, hashlib.sha256(deck.encode()).hexdigest(),
+                                                 tables=rx.STATIC_TABLES + ("element_stress",)))
+    # Fake solver output in the block's *VWRITE format (F10.0 id, E24.16 value).
+    export(tmp_path)
+    (tmp_path / "element_stress.csv").write_text(
+        "element,seqv[MPa]\n       7.,  0.9512500000000000E+02\n       9.,  0.1205000000000000E+03\n")
+    out = rx.parse_results(tmp_path, tables=("element_stress",))
+    assert out.tables["element_stress"] == ((7.0, 95.125), (9.0, 120.5))
+
+
+def test_buckling_block_loops_every_set_and_reads_the_load_factor():
+    block = rx.buckling_export_block("LC1-buckle", 1, "b" * 64)
+    lines = block.splitlines()
+    assert lines[:3] == ["! ===== Buckling export (#6787), schema 1, units mm-N-MPa =====",
+                         "FINISH", "/POST1"]
+    assert "*GET,DMXNSET,ACTIVE,0,SET,NSET" in lines
+    loop = lines.index("*DO,DMXI,1,DMXNSET")
+    assert lines[loop + 1] == "SET,,,,,,,DMXI"          # NSET is the 7th SET field
+    assert lines[loop + 2:loop + 4] == [f"DMXF={rx.SENTINEL:.15E}", "*GET,DMXF,ACTIVE,0,SET,FREQ"]
+    assert lines[loop + 4:loop + 6] == ["*VWRITE,DMXI,DMXF", "(F10.0,',',E24.16)"]
+    assert "('mode,factor[-]')" in lines
+    assert {w for _, w in parse_deck(block).writes} == {"results_meta.csv", "buckling.csv"}
+    assert "('load_case,LC1-buckle')" in lines and "('deck_hash," + "b" * 64 + "')" in lines
+    assert max(map(len, lines)) <= 80
+
+
+def test_appended_buckling_block_and_parse(tmp_path):
+    deck = "/PREP7\nET,1,SHELL181\n"
+    full = rx.append_buckling_export(deck, "LC1", 0)
+    assert full == deck + rx.buckling_export_block("LC1", 0, hashlib.sha256(deck.encode()).hexdigest())
+    rx.write_export(tmp_path, dict(META, mesh_level=0), {"buckling": [(1, 3.75), (2, 5.5)]})
+    out = rx.parse_results(tmp_path, tables=("buckling",))
+    assert out.tables["buckling"] == ((1.0, 3.75), (2.0, 5.5))
+
+
+@pytest.mark.parametrize("cell", ["", "nan", "inf", f"{rx.SENTINEL:.15E}"])
+def test_buckling_factor_never_read_as_zero_or_unretrieved(tmp_path, cell):
+    rx.write_export(tmp_path, META, {"buckling": [(1, 3.75)]})
+    (tmp_path / "buckling.csv").write_text(f"mode,factor[-]\n1,{cell}\n")
+    with pytest.raises(rx.ResultsExportError):
+        rx.parse_results(tmp_path, tables=("buckling",))
+
+
+def test_buckling_block_refuses_bad_metadata():
+    with pytest.raises(rx.ResultsExportError):
+        rx.buckling_export_block("bad case", 0, "a" * 64)
+    with pytest.raises(rx.ResultsExportError):
+        rx.append_buckling_export("  ", "LC1", 0)
+
+
+def test_element_stress_and_buckling_snapshots():
+    # Any change to these block texts is deliberate and updates the digests.
+    static = rx.results_export_block("LC1", 2, "0" * 64, tables=rx.STATIC_TABLES + ("element_stress",))
+    buckle = rx.buckling_export_block("LC1", 2, "0" * 64)
+    assert hashlib.sha256(static.encode()).hexdigest()[:16] == "34c76b1b37318280"
+    assert hashlib.sha256(buckle.encode()).hexdigest()[:16] == "c1ce37a8036eafc8"
