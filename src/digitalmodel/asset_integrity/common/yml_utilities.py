@@ -23,17 +23,38 @@ library_name = __name__.rsplit('.', 1)[0]  # resolves to the asset_integrity pac
 
 
 class _InputLoader(yaml.SafeLoader):
-    """Check explicit keys before YAML merge keys expand inherited defaults."""
+    """Refuse duplicate keys in each mapping as written, before merge expansion.
+
+    PyYAML flattens a merged mapping in place, so an anchored mapping that is
+    merged again would show its inherited and overriding keys side by side;
+    each node is therefore checked once, on its original keys. A mapping may
+    hold one merge key; several mappings go in its sequence form
+    ``<<: [*a, *b]`` (https://yaml.org/type/merge.html).
+    """
 
     def flatten_mapping(self, node):
-        seen = set()
-        for key_node, _ in node.value:
-            if key_node.tag == 'tag:yaml.org,2002:merge':
-                continue
-            key = self.construct_object(key_node, deep=True)
-            if key in seen:
-                raise ValueError(f"Duplicate input {key!r} at line {key_node.start_mark.line + 1}")
-            seen.add(key)
+        checked = self.__dict__.setdefault('_checked_nodes', set())
+        if id(node) not in checked:
+            checked.add(id(node))
+            seen = set()
+            merges = 0
+            for key_node, _ in node.value:
+                line = key_node.start_mark.line + 1
+                if key_node.tag == 'tag:yaml.org,2002:merge':
+                    merges += 1
+                    if merges > 1:
+                        raise ValueError(
+                            f"Duplicate merge key '<<' at line {line}; "
+                            "use the sequence form <<: [*a, *b]")
+                    continue
+                key = self.construct_object(key_node, deep=True)
+                try:
+                    duplicate = key in seen
+                    seen.add(key)
+                except TypeError:  # unhashable: construct_mapping reports it
+                    continue
+                if duplicate:
+                    raise ValueError(f"Duplicate input {key!r} at line {line}")
         super().flatten_mapping(node)
 
 

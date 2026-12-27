@@ -195,3 +195,56 @@ def test_pipe_pressure_and_section(tmp_path, derive):
     area = math.pi * (12**2 - 11**2) / 4  # in²
     assert cfg["Design"][0]["mass"]["pipe"] == pytest.approx(area * .283 * 12)
     assert cfg["equivalent_pipe"]["section_properties"]["pipe"]["EA"] == pytest.approx(area * 30e6)
+
+
+def test_nested_merge_override_is_valid(tmp_path):
+    # yaml.org/type/merge.html: explicit keys override merged ones, also via a chain.
+    base = tmp_path / "base.yml"
+    base.write_text("design: &base {pressure: 2000}\n"
+                    "test: &test {<<: *base, pressure: 1000}\n"
+                    "repeat: {<<: *test}\n")
+    cfg = ymlInput(base)
+    assert [cfg[k]["pressure"] for k in ("design", "test", "repeat")] == [2000, 1000, 1000]
+
+
+@pytest.mark.parametrize("merge,pressure", [("<<: *high, <<: *low", None),
+                                            ("<<: [*high, *low]", 2000)])
+def test_repeated_merge_key_refused(tmp_path, merge, pressure):
+    base = tmp_path / "base.yml"
+    base.write_text("high: &high {pressure: 2000}\nlow: &low {pressure: 1000}\n"
+                    "design: {" + merge + "}\n")
+    if pressure is None:
+        with pytest.raises(ValueError, match="<<"):
+            ymlInput(base)
+    else:
+        assert ymlInput(base)["design"]["pressure"] == pressure
+
+
+def test_measured_wall_mawp_below_design_allowance(tmp_path):
+    from digitalmodel.asset_integrity.common.API579_components import API579_components
+    cfg = pipe_cfg(tmp_path)
+    geometry = cfg["Outer_Pipe"]["Geometry"]
+    geometry.update({"Nominal_ID": 11., "Corrosion_Allowance": .125})  # OD 12, wall .5
+    # P = 100 + 2 * 52000 * .72 * t / 12 = 100 + 6240 t; t = 0.120 in gives 848.8 psi.
+    assert API579_components(cfg).getMAWP(.120, cfg) == pytest.approx(848.8)
+    assert geometry["Corrosion_Allowance"] == .125  # caller's design cfg untouched
+    geometry["Corrosion_Allowance"] = .5  # nominal design validation still applies
+    with pytest.raises(ValueError, match="Corrosion_Allowance"):
+        PipeComponents(cfg).evaluate_pipe_capacity()
+
+
+@pytest.mark.parametrize("wall", [np.nan, None, True, np.bool_(True), 0, -.1, 6.,
+                                  np.timedelta64(1, "D"), 1j, "0.12"])
+def test_measured_wall_domain(tmp_path, wall):
+    # Accepted: real, finite, 0 < t < OD / 2 = 6 in.
+    from digitalmodel.asset_integrity.common.API579_components import API579_components
+    cfg = pipe_cfg(tmp_path)
+    with pytest.raises((TypeError, ValueError), match="Design_WT"):
+        API579_components(cfg).getMAWP(wall, cfg)
+
+
+def test_measured_wall_numpy_integer(tmp_path):
+    from digitalmodel.asset_integrity.common.API579_components import API579_components
+    cfg = pipe_cfg(tmp_path)
+    # 100 + 6240 * 1 = 6340 psi.
+    assert API579_components(cfg).getMAWP(np.int32(1), cfg) == pytest.approx(6340.)
