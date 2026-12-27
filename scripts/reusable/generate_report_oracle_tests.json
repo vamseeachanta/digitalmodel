@@ -1,0 +1,9 @@
+{
+  "name": "generate_report_oracle_tests",
+  "need": "Use when a report has independent reference values and a calculation that can be replayed.",
+  "replaces": "Handwriting pytest checks for committed results, replay and rejection of deliberately wrong values.",
+  "input": "An oracle.yaml with repository-relative builder and results paths, result keys or indices, expected values, tolerances and replacements.",
+  "output": "One pytest module at --output, or its source on stdout with --dry.",
+  "example": "python scripts/reusable/generate_report_oracle_tests.py examples/report_oracles/hp_modu/oracle.yaml --output tests/reporting/test_hp_modu_oracle.py",
+  "minutes_saved_per_use": 10
+}
