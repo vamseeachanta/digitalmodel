@@ -181,6 +181,7 @@ def _doc(arcs, sig=None, mx=None):
         line["zz_range_sig"] = list(sig)
         line["theta_sig_deg"] = [0.0] * len(arcs)
     supp = ({"schema": SCHEMA_SIG, "theta_check_ok": True} if sig is not None else {"schema": SCHEMA_W501})
+    supp.update(units=dict(zz_range_max="kPa", zz_range_sig="kPa"), thetas_deg=list(range(0, 360, 15)))
     merge_stress_range(doc, {**supp, "lines": {"Riser": line}})
     return doc
 
@@ -343,9 +344,11 @@ def test_a_failed_theta_check_is_refused_at_merge():
 
 
 def test_a_non_finite_station_value_is_not_evaluated():
-    one = evaluate_case({None: _doc(ARCS, sig=[1.0, 1.0, 1.0, float("nan"), 10e3])}, ROW, IRR)
+    # Corrupt stored evidence after ingestion to test evaluation independently.
+    seeds = {s: _doc(ARCS, sig=[1.0, 1.0, 1.0, 10e3, 10e3]) for s in range(1, 4)}
+    seeds[2]["channels"]["w5"]["range_graphs"]["Riser"]["zz_range_sig"][3] = float("nan")
+    one = evaluate_case({None: seeds[2]}, ROW, IRR)
     assert one.status == "NOT_EVALUATED" and "finite" in one.reason
-    seeds = {s: _doc(ARCS, sig=[1.0, 1.0, 1.0, float("nan") if s == 2 else 10e3, 10e3]) for s in range(1, 4)}
     r = evaluate_case(seeds, ROW, IRR, seeds_expected=3)
     assert r.status == "NOT_EVALUATED" and "finite" in r.reason
 
@@ -397,6 +400,10 @@ class _FakeOfx:
         return np.column_stack([self.hist(s["ArcLength"], s["Theta"]) for s in specs])  # samples x specs
 
 
+class _Model(dict):
+    general = type("General", (), {"UnitsSystem": "SI"})()
+
+
 class _FakeLine:
     def __init__(self, arcs):
         self.arcs = arcs
@@ -411,7 +418,7 @@ def test_extract_significant_against_a_fake_model():
     arcs = [0.0, 5.0]
     t = np.arange(0.0, 600.0, 0.1)
     ofx = _FakeOfx(arcs, t)
-    doc = extract_significant({"Riser": _FakeLine(arcs)}, ofx, check_every=1)
+    doc = extract_significant(_Model(Riser=_FakeLine(arcs)), ofx, check_every=1)
     assert doc["schema"] == SCHEMA_SIG and doc["theta_check_ok"] is True
     line = doc["lines"]["Riser"]
     for i, arc in enumerate(arcs):
@@ -419,9 +426,9 @@ def test_extract_significant_against_a_fake_model():
         expect = max(significant_range(h) for h in hs.values())
         assert line["zz_range_sig"][i] == pytest.approx(expect)
         assert line["zz_range_max"][i] == pytest.approx(max(h.max() - h.min() for h in hs.values()))
-    bad = extract_significant({"Riser": _FakeLine(arcs)}, _FakeOfx(arcs, t, bad_45=True), check_every=1)
+    bad = extract_significant(_Model(Riser=_FakeLine(arcs)), _FakeOfx(arcs, t, bad_45=True), check_every=1)
     assert bad["theta_check_ok"] is False
-    unchecked = extract_significant({"Riser": _FakeLine(arcs)}, ofx, check_every=0)
+    unchecked = extract_significant(_Model(Riser=_FakeLine(arcs)), ofx, check_every=0)
     assert unchecked["theta_check_ok"] is False  # nothing checked is not a pass
 
 
@@ -465,7 +472,7 @@ def test_a_non_finite_direct_45_channel_fails_extraction():
 
     arcs = [0.0, 5.0]
     with pytest.raises(ValueError, match="arc"):
-        extract_significant({"Riser": _FakeLine(arcs)}, NanOfx(arcs, np.arange(0.0, 60.0, 0.1)), check_every=1)
+        extract_significant(_Model(Riser=_FakeLine(arcs)), NanOfx(arcs, np.arange(0.0, 60.0, 0.1)), check_every=1)
 
 
 def test_an_empty_theta_selection_is_refused():
@@ -473,7 +480,7 @@ def test_an_empty_theta_selection_is_refused():
 
     arcs = [0.0]
     with pytest.raises(ValueError):
-        extract_significant({"Riser": _FakeLine(arcs)}, _FakeOfx(arcs, np.arange(0.0, 60.0, 0.1)), thetas=[])
+        extract_significant(_Model(Riser=_FakeLine(arcs)), _FakeOfx(arcs, np.arange(0.0, 60.0, 0.1)), thetas=[])
     with pytest.raises(ValueError):
         significant_over_theta({})
 
@@ -629,3 +636,30 @@ def test_pup_side_station_governs_with_the_coupling_saf_and_the_hot_spot_is_stil
     # without the pup-side station the hot spot does not govern (W510 behaviour unchanged)
     r0 = evaluate_case({None: _doc(ARCS, sig=sig)}, ROW, IRR)
     assert r0.u == pytest.approx(62.0 / COUPLING_MPA) and r0.detail["hot_spot"]["cr10_station"] is None
+
+
+def test_invalid_seed():
+    docs = {i: _doc([0], sig=[90000]) for i in (1, 2)}
+    docs[2]["channels"]["w5"]["range_graphs"]["Riser"]["zz_range_sig"] = [-90000]
+    assert evaluate_case(docs, ROW, {"wave_kind": "irregular"}).status == "NOT_EVALUATED"
+
+
+def test_integer_joint_pitch():
+    assert coupling_positions([250], np.int8(25)) == list(range(25, 251, 25))
+
+
+@pytest.mark.parametrize("bad", [float("nan"), -1, True])
+def test_invalid_half_cycle(bad):
+    with pytest.raises((ValueError, TypeError)):
+        significant_range(half_cycle_ranges=[20000, bad, 60000])
+
+
+@pytest.mark.parametrize("bad", [-50000, True, None, 60001])
+def test_invalid_supplement(bad):
+    doc = {"channels": {"w5": {}}}
+    supp = dict(schema=SCHEMA_SIG, theta_check_ok=True, thetas_deg=list(range(0, 360, 15)),
+                units=dict(zz_range_max="kPa", zz_range_sig="kPa"),
+                lines={"Riser": dict(arc_m=[0], zz_range_max=[60000], zz_range_sig=[bad])})
+    with pytest.raises((ValueError, TypeError)):
+        merge_stress_range(doc, supp)
+    assert doc == {"channels": {"w5": {}}}

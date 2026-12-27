@@ -114,7 +114,7 @@ def test_governing_responses_take_the_largest_magnitude_over_the_main_stage(spec
 def test_a_riser_without_stress_diameters_is_rejected(spec):
     bare = SimpleNamespace(riser=[spec.riser[-1]])
     with pytest.raises(ValueError, match="stress diameter"):
-        orun._stressed_arc_range(None, bare)
+        orun._stressed_arc_ranges(bare)
 
 
 def test_end_effective_tensions_and_ring_elevation():
@@ -285,3 +285,34 @@ def test_invalid_time_step_leaves_settings_untouched(dt):
     with pytest.raises((ValueError, TypeError), match="dt_s"):
         orun.set_time_step(m, dt)
     assert m.general.ImplicitUseVariableTimeStep == "Yes"
+
+
+@pytest.mark.parametrize("tol", [True, -1, math.inf, math.nan])
+def test_frame_tolerance(ow, tol):
+    with pytest.raises((ValueError, TypeError)):
+        orun.open_water_physical_checks(_open_water_model(ow, line_pull_kn=800), ow, tol)
+
+
+def _stress_model(values):
+    ib = FakeObject("InnerBarrel", static={"Ez-Angle": {"A": 0}})
+    r = FakeObject("Riser", static={"Ez-Angle": {"B": 0}, "Effective tension": {"A": 2500, "B": 900}},
+                   ranges={"Max von Mises stress": ([10, 50, 120], values)})
+    return FakeModel(ib, r)
+
+
+def test_stress_gap(spec):
+    spec.riser[1].stress_od_m = spec.riser[1].stress_id_m = None
+    model = _stress_model([100000, 900000, 200000])
+    assert orun.static_responses(model, spec)["riser_von_mises_max_pa"] == 200e6
+
+
+def test_unknown_station(spec):
+    with pytest.raises(ValueError):
+        orun.static_responses(_stress_model([100000, math.nan, 200000]), spec)
+
+
+def test_unknown_tension(ow):
+    m = _open_water_dynamic_model()
+    m["Upper"]._history["Effective tension"] = {"A": [500, math.nan, 600]}
+    with pytest.raises(ValueError):
+        orun.open_water_governing_responses(m, ow)

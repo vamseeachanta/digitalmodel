@@ -13,6 +13,7 @@ and must be established and recorded by the caller (see ``spec.DisplacementRAOs`
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -34,13 +35,20 @@ def parse_direction_grouped_rao_text(text: str) -> dict[str, Any]:
         m = _DIR.search(line)
         if m:
             current = float(m.group(1))
+            if not math.isfinite(current):
+                raise ValueError("nonfinite RAO direction")
             if current in blocks:
                 raise ValueError(f"direction {current} deg appears twice")
             blocks[current] = []
             continue
-        vals = _floats(line.split())
-        if current is None or vals is None or len(vals) != 14:
+        tokens = line.split()
+        if current is None or not tokens:
             continue
+        if _floats(tokens[:1]) is None and (len(tokens) != 14 or _floats(tokens[1:2]) is None):
+            continue  # header or separator
+        vals = _floats(tokens)
+        if vals is None or len(vals) != 14 or not all(map(math.isfinite, vals)):
+            raise ValueError(f"malformed RAO row for direction {current}")
         if abs(vals[0] - current) > 1e-9:
             raise ValueError(f"row heading {vals[0]} inside the block for direction {current}")
         blocks[current].append(vals[1:])

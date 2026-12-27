@@ -316,3 +316,34 @@ def test_irregular_seed_ids_must_match_the_expected_set():
     assert extra.status == "NOT_EVALUATED" and extra.detail["unexpected_seeds"] == [11]
     named = evaluate_case({s: dyn_doc() for s in (3, 5, 7)}, ROW_FJ_MAX, CTX, seed_ids=[3, 5, 7])
     assert named.status == "PASS" and named.stats["n"] == 3
+
+
+def test_shared_boundary():
+    doc = static_doc()
+    graph = doc["channels"]["w5"]["range_graphs"]["Conductor"]
+    graph.update(arc1_m=[10], m=[4000*FT_KIP_KNM])
+    sections = [dict(name="a", arc_from_m=0, arc_to_m=10, capacity_ft_kips=5000),
+                dict(name="b", arc_from_m=10, arc_to_m=20, capacity_ft_kips=3000)]
+    for order in (sections, sections[::-1]):
+        r = evaluate_case({None: doc}, ROW_COND, dict(CTX, conductor_sections=order))
+        assert r.status == "FAIL" and r.u == pytest.approx(4/3)
+
+
+def test_connector_endpoints():
+    env = dict(tension_kips=1000, bore_pressure_ksi=[0, 5, 10], operational_ft_kips=[5000, 5000])
+    row = dict(ROW_TMP, limit=dict(envelopes={"lmrp": env}))
+    assert evaluate_case({None: static_doc()}, row, CTX).status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("datum", [10, 11])
+def test_stroke_datum(datum):
+    row = dict(ROW_TJ, limit=dict(usable_m=[0, 10]))
+    r = evaluate_case({None: static_doc(stroke=1)}, row, dict(CTX, tj_datum_m=datum))
+    assert r.status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("samples", [[500, float("nan")], [500, True], [], [500, None]])
+def test_invalid_profile(samples):
+    doc = static_doc()
+    doc["channels"]["w5"]["range_graphs"]["Riser"].update(arc1_m=[0, 5], te=samples)
+    assert evaluate_case({None: doc}, ROW_TEFF, CTX).status == "NOT_EVALUATED"

@@ -208,3 +208,28 @@ def test_replay_does_not_coerce_wave_height(bad):
 ])
 def test_invalid_gauge_cannot_clear_verdict(fields):
     assert _roll_verdict(_point(**fields), wave_hs_m=0, hs_ceiling_m=1)[0] is DecisionState.NO_GO
+
+
+def _replay(**values):
+    return run_twin_loop([dict(_MET[0], current_speed_mps=0, wave_hs_m=.8)],
+                         [{**_TRACK[0], **values}])[0]
+
+
+def test_live_tension():
+    # 2500 - 1.6 * 1500 = 100 kN lower tension. Direct watch sweep.
+    p = _replay(top_tension_kn=2500, vessel_offset_m=15)
+    assert (p["r_watch_m"], p["lead_time_s"], p["go_no_go"]) == (7.5, -60, "NO-GO")
+
+
+def test_measured_maximum():
+    p = _replay(vessel_offset_m=0, flexjoint_angle_upper_deg=6)
+    assert p["measured_angle_uc"] == 1.5
+    assert p["go_no_go"] == "NO-GO"
+
+
+def test_paired_streams():
+    mets = [dict(_MET[0], current_speed_mps=0, wave_hs_m=h) for h in (.8, 2)]
+    track = [dict(_TRACK[0], vessel_offset_m=x) for x in (None, 0)]
+    assert run_twin_loop(mets, track)[0]["go_no_go"] == "NO-GO"
+    with pytest.raises(ValueError):
+        run_twin_loop(mets, track[1:])

@@ -10,8 +10,8 @@ from digitalmodel.drilling_riser import integrity, screening
 def test_field_units():
     # Two feet of 5 lbf/ft, 12 lbf BOP, then signed segment weights.
     assert screening.dsouza_flex_riser_effective_weight(8, 3) == 5
-    assert screening.gardner_bottom_tension(8, 3, 2, 12) == -2
-    assert screening.gardner_top_tension(-2, [5, -1]) == 2
+    assert screening.gardner_bottom_tension(8, 3, 2, 12) == 12
+    assert screening.gardner_top_tension(12, [5, -1]) == 16
     assert screening.berner_riser_effective_tension(10, 2, 3, 1) == 5
     assert screening.miller_mud_column_pressure(10, 1000) == 520
     # Equal pressures cancel.
@@ -105,3 +105,40 @@ def test_kim_pressure_exact_cancellation_is_zero():
     # 1906 psi is 100 lbf of genuine excess compression: still rejected.
     with pytest.raises(ValueError, match="internal_pressure_psi"):
         kim(0.0625, 1906, 0, 100, 1000, 392266)
+
+
+def test_bop_reaction():
+    bottom = screening.gardner_bottom_tension
+    args = (250, 150, 3000, 400000)
+    assert bottom(*args) == 400000
+    assert screening.gardner_top_tension(bottom(*args), [300000]) == 700000
+    with pytest.raises(ValueError, match="reaction"):
+        bottom(*args, landed=True)
+    assert bottom(*args, landed=True, support_reaction_lbf=350000) == 50000
+
+
+def test_segment_compression():
+    # Bottom 50 kip minus 150 kip lift gives -100 kip at the joint.
+    with pytest.raises(ValueError):
+        screening.gardner_top_tension(50000, [200000, -150000])
+    assert screening.gardner_top_tension(150001, [200000, -150000]) == 200001
+
+
+def test_barlow_floor():
+    from digitalmodel.drilling_riser.stackup import wall_thickness_required
+    assert wall_thickness_required(533.4, 20, 450, 1) == pytest.approx(11.853333)
+    with pytest.raises(ValueError):
+        wall_thickness_required(533.4, 20, 450, 0.72)
+
+
+def test_dynamic_floor():
+    from digitalmodel.drilling_riser.stackup import top_tension_required
+    assert top_tension_required(4000, 1) == 4000
+    with pytest.raises(ValueError):
+        top_tension_required(4000, 0.8)
+
+
+def test_unsigned_compression():
+    import numpy as np
+    from digitalmodel.drilling_riser.stackup import effective_tension
+    assert effective_tension(np.uint16(3200), np.uint16(4000), 1) == -800

@@ -10,7 +10,7 @@ the contract carries the chain inputs computes the 16Q minimum vertical top
 tension through ``digitalmodel.drilling_riser.assembly``. Rows whose source
 page carries a text-extractable joint schedule + joint library instead run
 the #1458 schedule-assembly path (``drilling_riser.schedule_assembly``):
-string weight assembled from the wiki schedule, 16Q minimum computed at the
+with gross weight and uplift established, the 16Q minimum is computed at the
 heaviest documented mud weight, and the reason column reports the delta
 band against the wave-3 ``16q-min-tension-endpoints`` contract
 (knowledge base issue 828) — status ``runnable-schedule``. Rows whose source workbook
@@ -126,7 +126,10 @@ def _schedule_row(stackup, wiki_root) -> Optional[BatchRow]:
     except ScheduleAssemblyError:
         return None
     mud_kg_m3, documented_kn = max(endpoints)
-    tmin_kn = assembly.minimum_top_tension_16q_kn(mud_kg_m3)
+    try:
+        tmin_kn = assembly.minimum_top_tension_16q_kn(mud_kg_m3)
+    except ValueError as exc:
+        return _assemble_row(stackup, None, f"fields_unknown: {exc}")
     deltas = [
         (assembly.minimum_top_tension_16q_kn(mud) - doc_kn) / doc_kn
         for mud, doc_kn in endpoints

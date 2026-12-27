@@ -225,7 +225,8 @@ def test_incomplete_drilling_documents_are_reported():
     doc = {"analysis": "dynamics", "points": {"ufj": {"stats": {}}, "stack:datum": {}},
            "range_graphs": {"InnerBarrel": {}, "Riser": {}, "Stack": {}}, "stroke": {}, "ring": {}, "tensioners": {}}
     assert w5.missing_channels(doc, foundation=False) == [
-        "points.riser_top", "points.lfj", "points.ufj.ez_angle_deg", "points.stack:datum.tm_hull"]
+        "points.riser_top", "points.lfj", "points.ufj.ez_angle_deg", "points.stack:datum.tm_hull",
+        "tensioners", "range_graphs.InnerBarrel.vm_max", "range_graphs.Riser.vm_max"]
 
 
 # ---------------------------------------------------------------- hang-off
@@ -272,3 +273,36 @@ def test_rounding_leaves_zero_infinity_and_flags_alone():
     assert w5.compact({"a": 0.0, "b": float("inf"), "c": True, "d": None, "e": (1.23456789, 7)}) == {
         "a": 0.0, "b": float("inf"), "c": True, "d": None, "e": [1.23457, 7]}
     assert w5.compact(object) is object
+
+
+@pytest.mark.parametrize("analysis", ["statics", "dynamics"])
+def test_equivalent_winch(spec, analysis):
+    spec.tensioners.representation = "vertical_force"
+    model = _drilling_model()
+    winch = model["Tensioner1"]
+    winch.name = "TopTensioner"
+    winch._static["Tension"] = 3273.583
+    winch._history["Tension"] = [3273.583] * 4
+    doc = w5.extract(model, spec, analysis, OFX)
+    value = doc["tensioners"]["TopTensioner"]
+    assert (value["static"] if analysis == "statics" else value["stats"]["max"]) == 3273.58
+    doc["tensioners"].clear()
+    assert w5.missing_channels(doc, foundation=False)
+
+
+def test_missing_hung_stress(spec):
+    h = ho.hang_off_spec(spec, "hard")
+    m = _hang_off_model()
+    m["Riser"]._ranges["Max von Mises stress"] = (NODES, [100000, float("nan"), 90000])
+    with pytest.raises(ValueError):
+        w5.hang_off_summary(m, h, "dynamics", OFX)
+    with pytest.raises(ValueError):
+        w5.extract_hang_off(m, h, "dynamics", OFX)
+
+
+def test_recoil_missing_elevation(spec):
+    m = FakeModel(FakeObject(LMRP_LINE, history={"Z": {"A": [-300, -297, float("nan"), -299]}}),
+                  FakeObject("Stack", history={"Z": {"B": [-300]*4}}),
+                  FakeObject("TensionRing", history={"Z": [6, 9, 5, 6]}), times=T)
+    with pytest.raises(ValueError):
+        w5.recoil_summary(m, _recoil_spec(spec), OFX)

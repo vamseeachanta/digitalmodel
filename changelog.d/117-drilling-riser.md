@@ -1,0 +1,1 @@
+- Correct drilling riser tension, bore stress, replay and clearance decisions, validate recoil loads and solver evidence, and preserve existing profiles when a run fails.

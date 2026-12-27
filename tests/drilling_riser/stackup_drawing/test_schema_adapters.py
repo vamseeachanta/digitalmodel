@@ -158,3 +158,20 @@ def test_from_schedule_assembly_unordered_leaves_elevations_not_found():
 
     assert all(c.top_el_m == NOT_FOUND for c in spec.components)
     assert all(c.bottom_el_m == NOT_FOUND for c in spec.components)
+
+
+@pytest.mark.parametrize("length", [True, 0, -1, float("nan")])
+def test_joint_length(length):
+    a = _demo_assembly()
+    a.model.items[2].component["length_m"] = length
+    with pytest.raises((ValueError, TypeError)):
+        from_schedule_assembly(a, ordered_top_down=True)
+
+
+def test_lfj_identity():
+    a = _demo_assembly()
+    a.model.items[-1].component["component_id"] = "LFJ"
+    assert from_schedule_assembly(a).components[-1].type == ComponentType.LOWER_FLEX_JOINT
+    a.model.items[-1].component["component_id"] = "flexjoint"
+    with pytest.raises(ValueError):
+        from_schedule_assembly(a)

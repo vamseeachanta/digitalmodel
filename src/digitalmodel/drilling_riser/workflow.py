@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +39,9 @@ def router(cfg: dict) -> dict:
         SAFETY_FACTOR_TENSION,
         aliases=("top_tension_safety_factor",),
     )
-    top_tension_kn = top_tension_required(submerged_weight_kn, dynamic_factor)
+    loads = _optional_slip_ring_tension(settings, submerged_weight_kn)
+    weight, minimum = loads if loads is not None else (submerged_weight_kn, 0.0)
+    top_tension_kn = max(top_tension_required(weight, dynamic_factor), minimum)
     wall_thickness_mm = wall_thickness_required(
         od_mm=_required_float(settings, "od_mm"),
         design_pressure_mpa=_required_float(settings, "design_pressure_mpa"),
@@ -53,7 +56,7 @@ def router(cfg: dict) -> dict:
 
     depth_factors = _depth_factors(settings)
     profile = [
-        (depth_factor, effective_tension(top_tension_kn, submerged_weight_kn, depth_factor))
+        (depth_factor, effective_tension(top_tension_kn, weight, depth_factor))
         for depth_factor in depth_factors
     ]
     csv_path = _profile_csv_path(cfg, settings)
@@ -66,11 +69,8 @@ def router(cfg: dict) -> dict:
         "points": len(profile),
         "profile_csv": _display_path(csv_path),
     }
-    min_slip_ring_tension_kn = _optional_slip_ring_tension(
-        settings, submerged_weight_kn
-    )
-    if min_slip_ring_tension_kn is not None:
-        summary["min_slip_ring_tension_kn"] = min_slip_ring_tension_kn
+    if loads is not None:
+        summary["min_slip_ring_tension_kn"] = minimum
 
     cfg["riser_stackup"] = summary
     return cfg
@@ -105,7 +105,7 @@ def _depth_factors(settings: dict) -> list[float]:
 
 def _optional_slip_ring_tension(
     settings: dict[str, Any], submerged_weight_kn: float
-) -> float | None:
+) -> tuple[float, float] | None:
     provided = [name for name in SLIP_RING_FIELDS if settings.get(name) is not None]
     if not provided:
         return None
@@ -115,7 +115,7 @@ def _optional_slip_ring_tension(
         joined = ", ".join(missing)
         raise ValueError(f"riser_stackup slip-ring inputs missing: {joined}")
 
-    return minimum_slip_ring_tension(
+    inputs = dict(
         submerged_weight_kn=submerged_weight_kn,
         buoyancy_uplift_kn=_required_float(settings, "buoyancy_uplift_kn"),
         internal_area_m2=_required_float(settings, "internal_area_m2"),
@@ -123,9 +123,14 @@ def _optional_slip_ring_tension(
         mud_column_m=_required_float(settings, "mud_column_m"),
         seawater_density_kn_m3=_required_float(settings, "seawater_density_kn_m3"),
         seawater_column_m=_required_float(settings, "seawater_column_m"),
+    )
+    weight = minimum_slip_ring_tension(**inputs, f_wt=1, f_bt=1)
+    minimum = minimum_slip_ring_tension(
+        **inputs,
         f_wt=_optional_float(settings, "f_wt", F_WT_DEFAULT),
         f_bt=_optional_float(settings, "f_bt", F_BT_DEFAULT),
     )
+    return weight, minimum
 
 
 def _profile_csv_path(cfg: dict, settings: dict) -> Path:
@@ -153,10 +158,16 @@ def _input_stem(cfg: dict) -> str:
 
 def _write_profile_csv(path: Path, profile: list[tuple[float, float]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(["depth_factor", "effective_tension_kn"])
-        writer.writerows(profile)
+    stream = NamedTemporaryFile("w", dir=path.parent, newline="", delete=False)
+    temp = Path(stream.name)
+    try:
+        with stream:
+            writer = csv.writer(stream)
+            writer.writerow(["depth_factor", "effective_tension_kn"])
+            writer.writerows(profile)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def _required_float(settings: dict[str, Any], name: str) -> float:

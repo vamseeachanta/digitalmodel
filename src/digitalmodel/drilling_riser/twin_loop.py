@@ -56,7 +56,7 @@ from digitalmodel.drilling_riser.envelope import (
     EnvelopeCriteria,
     RiserSection,
 )
-from digitalmodel.drilling_riser.operability_screening import screen_operability
+from digitalmodel.drilling_riser.operability_screening import screen_operability, screen_operability_direct
 from digitalmodel.drilling_riser.response_correction import (
     FlexjointModels,
     correct_flexjoint_response,
@@ -104,14 +104,23 @@ def evaluate_point(
 ) -> dict:
     """Compose the five gauges for one telemetry snapshot into the allow-listed track dict.
 
-    This is twin D's per-point loop body verbatim (byte-identical serving); the only
-    parameterisation is the environmental ``condition`` / ``cur`` (fixed for the monitor
-    demo, rolling for :func:`run_twin_loop`). ``tension_n`` is the upper and
+    A change in measured tension requires a direct envelope calculation.
+    ``tension_n`` is the upper and
     ``bottom_tension_n`` the lower flex-joint tension of the stack-up (#4860).
     """
     off_pct = snapshot_to_offset_pct(snap, water_depth_m=water_depth_m)
     # -- operability (twin A offset -> #1283 atlas) --
-    scr = screen_operability(token, off_pct, cur, atlas_root=atlas_root)
+    if snap.top_tension_n is not None and snap.top_tension_n != tension_n:
+        bottom_tension_n += snap.top_tension_n - tension_n
+        tension_n = snap.top_tension_n
+        stack, mode = token.split("__", 1)
+        scr = screen_operability_direct(
+            section=section, water_depth_m=water_depth_m, length_m=length_m,
+            tension_n=tension_n, bottom_tension_n=bottom_tension_n, criteria=criteria,
+            offset_pct=off_pct, current_speed_mps=cur, mode=mode,
+            tj_stroke_m=oa.load_config()["stackups"][stack]["tj_stroke_m"])
+    else:
+        scr = screen_operability(token, off_pct, cur, atlas_root=atlas_root)
     # -- physics prediction at the live point (for twin B + wellhead) --
     drag = CurrentProfile(surface_speed_mps=cur).drag_load_n_per_m(section.outer_diameter_m)
     pred = solve_static_response(length_m=length_m, top_offset_m=snap.vessel_offset_m,
@@ -216,6 +225,9 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
         states.append(DecisionState.NO_GO)
 
     # flex-joint (twin-B decision UC = max(corrected, raw); trips before the raw atlas)
+    measured = point.get("measured_angle_uc", 0.0)
+    if not _valid_gauge(measured) or measured > 1.0:
+        states.append(DecisionState.NO_GO)
     fj = point["flexjoint_uc"]
     states.append(_classify(float(fj), 0.9, 1.0) if _valid_gauge(fj) else DecisionState.NO_GO)
 
@@ -315,11 +327,13 @@ def run_twin_loop(
     just plays these back.
     """
     ctx = _load_context(atlas_root)
-    snaps = parse_snapshots(list(telemetry_records))
-    mets = list(metocean_records)
-    t0 = snaps[0].timestamp
+    pairs = [(snap, met) for rec, met in zip(telemetry_records, metocean_records, strict=True)
+             for snap in parse_snapshots([rec])]
+    if not pairs:
+        return []
+    t0 = pairs[0][0].timestamp
     out = []
-    for snap, met in zip(snaps, mets):
+    for snap, met in pairs:
         hs = _v.real("wave_hs_m", met["wave_hs_m"])
         cur = float(met["current_speed_mps"])
         condition = EnvironmentalConditions(
@@ -334,6 +348,11 @@ def run_twin_loop(
             drift_cfg=ctx.drift_cfg, atlas_root=ctx.root, t0=t0,
             bottom_tension_n=ctx.bottom_tension_n,
         )
+        if snap.measured is not None:
+            angles = (snap.measured.flexjoint_angle_upper_deg, snap.measured.flexjoint_angle_lower_deg)
+            point["measured_angle_uc"] = max(
+                (abs(_v.finite("measured angle", a)) for a in angles if a is not None),
+                default=0.0) / ctx.criteria.flexjoint_angle_max_deg
         state, lead = _roll_verdict(point, wave_hs_m=hs, hs_ceiling_m=hs_ceiling_m)
         out.append({**point, "go_no_go": DISPLAY_LABEL[state], "lead_time_s": _num(lead)})
     return out

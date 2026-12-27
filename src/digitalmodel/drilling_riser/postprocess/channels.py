@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from digitalmodel.common import validate as _v
+
 SCHEMA = "riser-w5-channels/1"
 
 
@@ -102,7 +104,14 @@ def range_series(w: dict[str, Any], line: str, var: str, kind: str) -> list[tupl
     if key not in rg:
         raise MissingChannel(f"range_graphs.{line}.{key}")
     axis = rg.get((rg.get("axis_of") or {}).get(key, "arc1_m")) or rg.get("arc1_m") or []
-    return [(float(axis[i]) if i < len(axis) else None, float(v)) for i, v in enumerate(rg[key])]
+    if var == "te" and kind == "min" and axis and (rg[key] is None or len(axis) != len(rg[key])):
+        raise MissingChannel(f"range_graphs.{line}.{key}")
+    validate = _v.non_negative if var == "zz_range" else _v.finite
+    try:
+        return [(_v.finite("arc", axis[i]) if i < len(axis) else None, validate(key, v))
+                for i, v in enumerate(rg[key])]
+    except (TypeError, ValueError) as exc:
+        raise MissingChannel(f"range_graphs.{line}.{key} ({exc})") from exc
 
 
 def range_extreme(w: dict[str, Any], line: str, var: str, kind: str) -> tuple[float, float | None]:

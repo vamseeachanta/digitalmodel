@@ -142,7 +142,7 @@ def test_hang_off_w5_channel_set_completeness():
 
     pts = {k: {"static": {"te": 1.0, "ez_angle_deg": 0.1}} for k in ("ufj", "riser_top", "riser_bottom")}
     doc = {"riser_kind": "hang_off", "with_lmrp": False, "analysis": "statics", "points": pts,
-           "range_graphs": {"InnerBarrel": {}, "Riser": {}}, "stroke": {}, "ring": {}, "top_load": {}}
+           "range_graphs": {"InnerBarrel": {"vm": [1]}, "Riser": {"vm": [1]}}, "stroke": {}, "ring": {}, "top_load": {}}
     assert w5.missing_channels(doc, foundation=False) == []
     doc["with_lmrp"] = True
     miss = w5.missing_channels(doc, foundation=False)
@@ -247,3 +247,17 @@ def test_hang_off_statics_accept_an_inclined_ring_and_reject_the_flipped_branch(
     monkeypatch.setattr(cp, "_ring_yaw_deg", lambda model: 179.0)
     with pytest.raises(Exception, match="no hang-off statics route converged"):
         cp.hang_off_statics(M(), spec, case["params"])
+
+
+def test_locked_ring_weight():
+    spec = synthetic_spec()
+    spec.tension_ring.z_static_m = 4
+    h = ho.running_spec(spec, deployed_pct_wd=25, payload="LMRP only")
+    # 2 m less immersion of the barrel at the locked elevation of 6 m.
+    assert ho.hung_weight_n(h) == pytest.approx(1845976.58 + 2*1025*1.3*G)
+
+
+def test_adaptor_datum():
+    h = ho.hang_off_spec(synthetic_spec(), "hard", with_lmrp=False)
+    assert h.wellhead_datum_z_m == 20 - 14 - 298
+    assert not h.stack

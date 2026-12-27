@@ -490,3 +490,21 @@ def test_release_requires_a_finite_numeric_rotary_mass(mass):
 
     with pytest.raises(ValueError, match="rotary_mass_kg"):
         OpenWaterRiserSpec.model_validate(open_water_dict(edp_release={}, rotary_mass_kg=mass))
+
+
+def test_downward_waterplane():
+    from digitalmodel.drilling_riser.global_model import open_water as water
+    d = open_water_dict(edp_release={"anti_recoil_tension_n": 785078.0972})
+    d["riser"][0]["length_m"], d["riser"][1]["length_m"] = 20, 266
+    ref = water.release_reference(water.OpenWaterRiserSpec.model_validate(d))
+    # F sin(w t)/(M w), k = rho g A of the upper section.
+    assert ref["k_w_n_m"] == pytest.approx(673.593, abs=.001)
+    assert ref["v"](10) == pytest.approx(-.180111, abs=.000001)
+
+
+def test_dry_beam_weight():
+    from digitalmodel.drilling_riser.global_model import open_water as water
+    d = open_water_dict(tensioners={"total_vertical_tension_n": 900000})
+    d["riser"][0]["length_m"], d["riser"][1]["length_m"] = 40, 246
+    beam, rotary = water.beam_model(water.OpenWaterRiserSpec.model_validate(d))
+    assert beam[rotary+19].te_bottom_n == pytest.approx(592502.51 - 20*336.50444*G)

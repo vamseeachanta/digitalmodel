@@ -42,9 +42,15 @@ def section_weight_n(s: LineSection, *, top_z_m: float, rho_water: float, rho_co
 
 
 def hung_weight_n(spec: RiserGlobalModelSpec) -> float:
+    """Weight of the hung string at the locked or stroking ring position."""
+    locked = spec.hang_off is not None and spec.hang_off.mode == "hard"
+    return _weight_at_ring(spec, spec.ring_z_geometric_m if locked else spec.tension_ring.z_static_m)
+
+
+def _weight_at_ring(spec: RiserGlobalModelSpec, z: float) -> float:
     """Weight hung below the telescopic joint: the ring, the riser and (with the LMRP / payload) the stack bodies."""
     rho_w, rho_c = spec.environment.water_density_kg_m3, spec.contents.density_kg_m3
-    weight, z = ring_weight_n(spec), spec.tension_ring.z_static_m
+    weight = ring_weight_n(spec, z_m=z)
     for section in spec.riser:
         weight += section_weight_n(section, top_z_m=z, rho_water=rho_w, rho_contents=rho_c)
         z -= section.length_m
@@ -74,14 +80,13 @@ def hang_off_spec(spec: RiserGlobalModelSpec, mode: Literal["hard", "soft"], *, 
     if mode not in ("hard", "soft"):
         raise ValueError(f"hang-off mode must be 'hard' or 'soft', got {mode!r}")
     d = spec.model_dump()
-    lmrp = d["stack"][0]
     if not with_lmrp:
         d["riser"] = [s for s in d["riser"] if s["name"] != LFJ_BODY]
-    d = _close(d, [lmrp])
-    d["hang_off"] = {"mode": "hard", "with_lmrp": with_lmrp}  # the hung weight does not depend on the mode
+    d = _close(d, d["stack"][:1] if with_lmrp else [])
+    d["hang_off"] = {"mode": "hard", "with_lmrp": with_lmrp}
     h = type(spec).model_validate(d)
     if mode == "soft":
-        w = hung_weight_n(h)
+        w = _weight_at_ring(h, h.tension_ring.z_static_m)
         d["hang_off"].update(mode="soft", spring_tension_n=w, spring_stiffness_n_per_m=stiffness_fraction * w / half_stroke_m,
                              stiffness_basis=f"ASSUMED: {stiffness_fraction:g} x hung weight over the "
                                              f"{half_stroke_m:g} m usable half-stroke")

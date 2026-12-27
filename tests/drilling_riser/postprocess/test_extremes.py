@@ -52,7 +52,12 @@ def test_minima_are_fitted_as_maxima_of_the_negated_values():
     assert lo.ci_low == pytest.approx(-hi.ci_high)
     assert lo.ci_high == pytest.approx(-hi.ci_low)
     assert lo.observed_extreme == min(SAMPLE)
-    assert lo.p90 == pytest.approx(-hi.p90)
+    assert lo.p90 == pytest.approx(-gumbel_quantile(hi.loc, hi.scale, .1))
+
+
+def test_minimum_p90():
+    # NIST minimum Gumbel inverse CDF, location + scale ln(-ln(1-p)).
+    assert gumbel_fit([2, 4, 6, 8, 10], kind="min").p90 == pytest.approx(9.519644)
 
 
 def test_constant_seed_maxima_give_a_degenerate_fit():

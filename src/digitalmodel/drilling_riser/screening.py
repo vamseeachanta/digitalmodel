@@ -44,31 +44,25 @@ def gardner_bottom_tension(
     w_buoyancy_lbf_per_ft: float,
     length_ft: float,
     bop_weight_lbf: float,
+    *,
+    landed: bool = False,
+    support_reaction_lbf: float | None = None,
 ) -> float:
-    """Compute drilling riser bottom tension per Gardner (1982).
+    """Static balance at the BOP, using its submerged weight in lbf.
 
-    The bottom tension required to maintain positive effective tension
-    throughout the riser is governed by the submerged weight minus the BOP:
-
-      T_bottom = (w_air - w_buoyancy) * L - BOP_weight
-
-    A negative result implies the BOP weight dominates and the effective
-    tension is compressive at the bottom.
-
-    Args:
-        w_air_lbf_per_ft: Riser weight per unit length in air (lbf/ft).
-        w_buoyancy_lbf_per_ft: Buoyancy force per unit length (lbf/ft).
-        length_ft: Riser length in feet.
-        bop_weight_lbf: Blowout preventer weight in lbf.
-
-    Returns:
-        Bottom tension in lbf.
+    The suspended BOP hangs from the riser. A landed BOP shares its
+    weight with the support. Riser weight enters the top balance only.
     """
     _checks.require_non_negative("w_air_lbf_per_ft", w_air_lbf_per_ft)
     _checks.require_non_negative("w_buoyancy_lbf_per_ft", w_buoyancy_lbf_per_ft)
     _checks.require_non_negative("length_ft", length_ft)
-    _checks.require_non_negative("bop_weight_lbf", bop_weight_lbf)
-    return (w_air_lbf_per_ft - w_buoyancy_lbf_per_ft) * length_ft - bop_weight_lbf
+    weight = _checks.require_non_negative("bop_weight_lbf", bop_weight_lbf)
+    if landed:
+        reaction = _checks.require_non_negative("support_reaction_lbf", support_reaction_lbf)
+        return weight - reaction
+    if support_reaction_lbf is not None:
+        raise ValueError("support_reaction_lbf requires a landed BOP")
+    return weight
 
 
 def gardner_top_tension(
@@ -82,7 +76,7 @@ def gardner_top_tension(
 
     Args:
         bottom_tension_lbf: Required bottom tension in lbf.
-        segment_weights_lbf: List of riser segment submerged weights in lbf.
+        segment_weights_lbf: Top-down list of riser segment submerged weights in lbf.
 
     Returns:
         Required top tension in lbf.
@@ -91,11 +85,13 @@ def gardner_top_tension(
     The module header lists Gardner et al. (1982) for the drilling riser
     tension method; this sum has not been checked against that paper.
     """
-    _checks.require_finite("bottom_tension_lbf", bottom_tension_lbf)
-    # Submerged weight can be negative for buoyant segments.
-    for i, weight in enumerate(segment_weights_lbf):
-        _checks.require_finite(f"segment_weights_lbf[{i}]", weight)
-    return bottom_tension_lbf + sum(segment_weights_lbf)
+    tension = _checks.require_positive("bottom_tension_lbf", bottom_tension_lbf)
+    # Walk upward from the specified bottom through the top-down schedule.
+    for i in reversed(range(len(segment_weights_lbf))):
+        tension += _checks.require_finite(f"segment_weights_lbf[{i}]", segment_weights_lbf[i])
+        if tension <= 0:
+            raise ValueError(f"nonpositive tension above segment {i}")
+    return tension
 
 
 def kim_natural_frequency_with_pressure(

@@ -70,9 +70,8 @@ def test_rsu0077_registry_batch_is_runnable_source(tmp_path):
     assert rsu0077.tmin_vert
     assert "shallow-water tension-to-rotate" in rsu0077.reason
     assert by_status == {
-        "missing-inputs": 12,
+        "missing-inputs": 15,
         "runnable": 5,
-        "runnable-schedule": 3,
         "runnable-source": 1,
     }
     assert all(
@@ -171,3 +170,19 @@ def test_source_tension_contract_inconsistent_cases_fail_closed(contract):
     assert row.status == "missing-inputs"
     assert row.reason == module.REASON_SOURCE_SCHEMA
     assert row.tmin_vert == ""
+
+
+def test_net_only_schedule_has_no_verdict(monkeypatch):
+    from digitalmodel.drilling_riser.assembly import RiserStackupModel, StackupItem
+    from digitalmodel.drilling_riser.schedule_assembly import ScheduleAssembly, StringGeometry
+
+    batch = _load_batch_module()
+    row = SimpleNamespace(rsu_id=next(iter(batch.SCHEDULE_RSU_IDS)), water_depth_band="", topology_class="")
+    item = StackupItem(dict(component_type="riser_joint_buoyant", submerged_weight_kn=10,
+                            weight_air_kn=100), 1)
+    assembly = ScheduleAssembly(row.rsu_id, RiserStackupModel((item,)), StringGeometry(100, 110, 0, .2), ())
+    monkeypatch.setattr(batch, "load_schedule_assembly", lambda *args: assembly)
+    monkeypatch.setattr(batch, "documented_endpoints", lambda *args: [(1200, 100)])
+    result = batch._schedule_row(row, None)
+    assert result.status == "missing-inputs" and not result.tmin_vert
+    assert "uplift" in result.reason

@@ -44,7 +44,7 @@ def test_riser_stackup_workflow_writes_profile_next_to_input(tmp_path):
     assert profile_csv.resolve() == (
         tmp_path / "results" / "case_riser_stackup.csv"
     ).resolve()
-    assert summary["top_tension_required_kn"] == pytest.approx(1300.0)
+    assert summary["top_tension_required_kn"] == pytest.approx(1.3 * 1458)
     assert summary["wall_thickness_required_mm"] == pytest.approx(
         (20.0 * 533.4 * 1.6) / (2.0 * 552.0)
     )
@@ -53,5 +53,28 @@ def test_riser_stackup_workflow_writes_profile_next_to_input(tmp_path):
     )
     assert profile["depth_factor"].tolist() == pytest.approx([0.0, 0.5, 1.0])
     assert profile["effective_tension_kn"].tolist() == pytest.approx(
-        [1300.0, 800.0, 300.0]
+        [1895.4, 1166.4, 437.4]
     )
+
+
+def _profile_case(tmp_path, **overrides):
+    return dict(riser_stackup=dict(output_dir=tmp_path, depth_factors=[0, 1],
+                                   od_mm=500, design_pressure_mpa=20, smys_mpa=400,
+                                   submerged_weight_kn=1000, **overrides))
+
+
+def test_profile_factor(tmp_path):
+    from digitalmodel.drilling_riser.workflow import router
+    with pytest.raises(ValueError):
+        router(_profile_case(tmp_path, barlow_safety_factor=.5))
+
+
+def test_profile_survives_rejection(tmp_path):
+    from digitalmodel.drilling_riser.workflow import router
+    path = Path(router(_profile_case(tmp_path))["riser_stackup"]["profile_csv"])
+    before = path.read_bytes()
+    bad = _profile_case(tmp_path, buoyancy_uplift_kn=250)
+    bad["riser_stackup"]["submerged_weight_kn"] = 500
+    with pytest.raises(ValueError):
+        router(bad)
+    assert path.read_bytes() == before

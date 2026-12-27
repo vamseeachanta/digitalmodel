@@ -85,3 +85,11 @@ def test_consistent_unit_path_agrees_with_helpers():
     assert p.torsional_stiffness == pytest.approx(
         shear_modulus(e, nu) * p.polar_moment, rel=1e-12
     )
+
+
+def test_integer_tube_inertia():
+    import numpy as np
+    from digitalmodel.drilling_riser.section import section_properties
+    props = section_properties(np.int32(533), np.int32(489), 207000, .3)
+    # Hollow tube, pi (D^4 - d^4) / 64 in mm^4.
+    assert props.moment_of_inertia == pytest.approx(1154913630)

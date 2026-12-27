@@ -42,8 +42,10 @@ def top_tension_required(
     float
         Required top tension [kN].
     """
-    _v.non_negative("submerged_weight_kn", submerged_weight_kn)
-    _v.positive("dynamic_factor", dynamic_factor)
+    submerged_weight_kn = _v.non_negative("submerged_weight_kn", submerged_weight_kn)
+    dynamic_factor = _v.positive("dynamic_factor", dynamic_factor)
+    if dynamic_factor < 1:
+        raise ValueError("dynamic_factor must be at least 1")
     return submerged_weight_kn * dynamic_factor
 
 
@@ -76,10 +78,12 @@ def wall_thickness_required(
     float
         Required wall thickness [mm].
     """
-    _v.positive("od_mm", od_mm)
-    _v.non_negative("design_pressure_mpa", design_pressure_mpa)
-    _v.positive("smys_mpa", smys_mpa)
-    _v.positive("safety_factor", safety_factor)
+    od_mm = _v.positive("od_mm", od_mm)
+    design_pressure_mpa = _v.non_negative("design_pressure_mpa", design_pressure_mpa)
+    smys_mpa = _v.positive("smys_mpa", smys_mpa)
+    safety_factor = _v.positive("safety_factor", safety_factor)
+    if safety_factor < 1:
+        raise ValueError("safety_factor must be at least 1")
     return (design_pressure_mpa * od_mm * safety_factor) / (2.0 * smys_mpa)
 
 
@@ -108,9 +112,9 @@ def effective_tension(
     float
         Effective tension at depth [kN].
     """
-    _v.non_negative("top_tension_kn", top_tension_kn)
-    _v.finite("submerged_weight_kn", submerged_weight_kn)
-    _v.in_range("depth_factor", depth_factor, 0.0, 1.0)
+    top_tension_kn = _v.non_negative("top_tension_kn", top_tension_kn)
+    submerged_weight_kn = _v.finite("submerged_weight_kn", submerged_weight_kn)
+    depth_factor = _v.in_range("depth_factor", depth_factor, 0.0, 1.0)
     return top_tension_kn - submerged_weight_kn * depth_factor
 
 

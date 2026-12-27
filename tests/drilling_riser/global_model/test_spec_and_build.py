@@ -180,3 +180,28 @@ def test_initial_state_is_the_expected_tensioned_state(spec):
     gen = build_generic_spec(spec)
     (ring,) = gen["generic"]["buoys_6d"]
     assert ring["initial_position"][2] == pytest.approx(spec.tension_ring.z_static_m)
+
+
+def test_recoil_rating(spec):
+    data = spec.model_dump()
+    data["tensioners"]["rated_tension_each_n"] = 550000
+    data["recoil"] = dict(stages=[dict(duration_s=1, tension_n=3.6e6),
+                                  dict(duration_s=None, tension_n=1e6)])
+    # 3.6 MN divided by six direction cosines gives 605.96 kN per line.
+    with pytest.raises(ValueError, match="rated"):
+        RiserGlobalModelSpec.model_validate(data)
+
+
+def test_sheave_nan(spec):
+    data = spec.model_dump()
+    data["tensioners"].update(sheave_z_m=math.nan, rated_tension_each_n=400000)
+    with pytest.raises(ValueError):
+        RiserGlobalModelSpec.model_validate(data)
+
+
+@pytest.mark.parametrize("stage", [{}, dict(duration_s=0, tension_n=2.8e6),
+                                   dict(duration_s=1, tension_n=-1), dict(duration_s=None, tension_n=1)])
+def test_recoil_steps(stage):
+    from digitalmodel.drilling_riser.global_model.spec import Recoil
+    with pytest.raises(ValueError):
+        Recoil(stages=[stage, dict(duration_s=None, tension_n=2e6)])

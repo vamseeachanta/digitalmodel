@@ -88,14 +88,14 @@ def test_stress_range_is_the_largest_over_the_wall_positions():
     class Line(FakeObject):
         def RangeGraph(self, name, period, extra=None, arclengthRange=None):
             assert (name, extra["RadialPos"]) == ("ZZ stress", "outer")
-            x, lo, hi = graphs[extra["Theta"]]
+            x, lo, hi = graphs.get(extra["Theta"], graphs[0.0])
             return SimpleNamespace(X=x, Min=lo, Max=hi)
 
-    out = sr.extract(FakeModel(Line("Riser")), OFX, thetas=(0, 90))
+    out = sr.extract(FakeModel(Line("Riser"), UnitsSystem="SI"), OFX)
     assert out["lines"]["Riser"] == {"arc_m": [0.0, 10.0], "zz_range_max": [50.0, 80.0], "theta_deg": [90.0, 0.0]}
     graphs[90.0] = ([0.0], [0.0], [50.0])
     with pytest.raises(ValueError, match="grid changed"):
-        sr.extract(FakeModel(Line("Riser")), OFX, thetas=(0, 90))
+        sr.extract(FakeModel(Line("Riser"), UnitsSystem="SI"), OFX)
 
 
 def test_turning_points_and_the_significant_range_of_a_regular_history():

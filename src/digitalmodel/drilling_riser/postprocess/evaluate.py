@@ -64,6 +64,8 @@ def _fmt(v: float | None) -> str:
 
 
 def _reason(v: CheckValue, passed: bool, unit: str, prefix: str = "") -> str:
+    if v.detail.get("contact") or (v.unit == "deg" and not passed and v.u == 1):
+        return f"{prefix}contact at the clearance limit {_fmt(v.allowable)} deg"
     if v.u is None:
         rel = "above" if passed else "not above"
         return f"{prefix}demand {_fmt(v.demand)} {unit} {rel} the limit {_fmt(v.allowable)} {unit}"
@@ -172,13 +174,15 @@ def _combine(row: dict, values: dict[int, CheckValue]) -> CaseCheck:
         c.reason = f"mean over {len(values)} seeds: " + c.reason
         return c
     if how == "max":
+        if first.detail.get("contact"):
+            return _single(row, first, seed=seeds[0])
         us = [values[s].u for s in seeds]
         fit = gumbel_fit(us, kind="max")
         gov = max(seeds, key=lambda s: values[s].u)
         g = values[gov]
         cap = g.allowable
         demand = fit.mpm * cap if cap is not None else None
-        passed = fit.mpm <= 1.0 + U_TOL
+        passed = fit.mpm < 1.0 if row["check_key"] == "moonpool_clearance" else fit.mpm <= 1.0 + U_TOL
         v = CheckValue(demand=demand, allowable=cap, unit=g.unit, u=fit.mpm, passed=passed)
         reason = _reason(v, passed, g.unit, prefix=f"Gumbel MPM over {fit.n} seeds: ") + \
             f"; 90 % CI of U {fit.ci_low:.3f}-{fit.ci_high:.3f}"

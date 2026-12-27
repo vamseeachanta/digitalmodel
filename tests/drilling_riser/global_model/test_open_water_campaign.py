@@ -20,6 +20,8 @@ def _doc(analysis="statics", **drop):
            for k in ("frame", "rotary", "edp", "stack:datum", "stack:LRP|Tree", "stack:top")}
     doc = {"schema": w5.SCHEMA, "riser_kind": "open_water", "analysis": analysis, "points": pts,
            "range_graphs": {k: {} for k in ("Upper", "Riser", "Stack")}, "frame": {}, "top_tension": {}, "stroke": {}}
+    for line in ("Upper", "Riser"):
+        doc["range_graphs"][line]["vm" if analysis == "statics" else "vm_max"] = [1.0]
     for k in drop:
         doc.pop(k, None)
     return doc
