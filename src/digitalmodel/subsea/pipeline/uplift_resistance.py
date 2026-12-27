@@ -144,9 +144,12 @@ def sand_uplift_resistance(
     }
 
 
-#: Published rock-factor limits (OPT 2010 and OTC 20912, Table 1 of each).
+#: Rock limits, DNV-RP-F110 (October 2007) App. B.3.5, under Table B-2, p. 46.
 ROCK_H_OVER_D = (2.0, 8.0)
 ROCK_PARTICLE_MM = (25.0, 75.0)
+#: Relative tolerance on the computed H/D, so a cover typed as exactly 2 D or
+#: 8 D is not refused for a one-ulp subtraction residual.
+ROCK_H_OVER_D_RTOL = 1e-9
 
 
 def _vertical_slip(d: float, h: float, g: float, f: float) -> dict:
@@ -176,11 +179,13 @@ def rock_uplift(
     with ``digitalmodel.common.validate``). Bools, NaN, None for a required
     input, text, complex, datetime and timedelta values are refused.
 
-    Assumed F110 Table B-2 locator (TO CONFIRM). The two 2010 papers
-    identified in data/buried_pipe_cover/sources.yml report the same bounds
-    for 2 <= H/D <= 8 and rock particle sizes of 25 to 75 mm. A grading
-    outside 25 to 75 mm gives ``not established``; with no grading the 25 to
-    75 mm range is stated as an assumption in the result.
+    F110 App. B.3.5 (p. 46) gives rock f in [0.5, 0.8] in Table B-2 and,
+    directly under it, 2.0 <= H/OD <= 8.0 and 25 mm <= d_eqv <= 75 mm.
+    Robert and Thusyanthan (2015), Table 1, repeats the particle-size range.
+    The H/D limits are inclusive within a relative tolerance of 1e-9, so a
+    cover of exactly 2 D or 8 D survives the subtraction that forms H. A
+    grading outside 25 to 75 mm (compared exactly) gives ``not established``;
+    with no grading the 25 to 75 mm range is stated as an assumption.
     No extrapolation, sand mobilisation distance or design factor is applied.
     """
     d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
@@ -189,19 +194,21 @@ def rock_uplift(
     size = (None if particle_size_mm is None
             else _v.positive("particle_size_mm", particle_size_mm))
     ratio = _v.finite("H/D", h / d)
-    basis = (f"{F110} App. B.3, Eq. (B.1), (B.3) and Table B-2 (assumed, TO CONFIRM). "
-             "Rock bounds reported in OPT 2010 and OTC 20912, Table 1 of each, "
-             f"for {ROCK_H_OVER_D[0]:g} <= H/D <= {ROCK_H_OVER_D[1]:g} and particle "
-             f"sizes of {ROCK_PARTICLE_MM[0]:g} to {ROCK_PARTICLE_MM[1]:g} mm")
+    basis = (f"{F110} App. B.3.2 Eq. (B.1), B.3.3 Eq. (B.3), and B.3.5 Table B-2 "
+             f"with its limits (p. 46): rock f 0.5 to 0.8, "
+             f"{ROCK_H_OVER_D[0]:g} <= H/D <= {ROCK_H_OVER_D[1]:g} and particle "
+             f"sizes of {ROCK_PARTICLE_MM[0]:g} to {ROCK_PARTICLE_MM[1]:g} mm. "
+             "Particle-size range also in Robert and Thusyanthan (2015), Table 1")
     result = {"model": "rock", "basis": basis, "h_over_d": ratio,
               "particle_size_mm": size,
               "particle_size_range_mm": list(ROCK_PARTICLE_MM)}
-    if not ROCK_H_OVER_D[0] <= ratio <= ROCK_H_OVER_D[1]:
+    lo, hi = ROCK_H_OVER_D
+    if not lo * (1.0 - ROCK_H_OVER_D_RTOL) <= ratio <= hi * (1.0 + ROCK_H_OVER_D_RTOL):
         return {**result, "status": "not established",
                 "reason": "rock uplift requires 2 <= H/D <= 8"}
     if size is not None and not ROCK_PARTICLE_MM[0] <= size <= ROCK_PARTICLE_MM[1]:
         return {**result, "status": "not established",
-                "reason": f"rock particle size {size:g} mm is outside the 25 to 75 mm "
+                "reason": f"rock particle size {size!r} mm is outside the 25 to 75 mm "
                           "range of the published rock factors"}
     if size is None:
         result["assumption"] = ("rock particle size assumed within 25 to 75 mm, the range "

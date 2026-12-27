@@ -21,7 +21,7 @@ from the top of the bedding upward. The screen reports:
   against a safety factor the caller supplies, and against 1.00: F109 Sec. 3.3
   says the pipe should not be lighter than soil that is or may be liquefied
   when burial is required. The caller's factor must be at least 1.0; that
-  floor is the screen's assumption (Sec. 3.3 attribution TO CONFIRM);
+  floor is the screen's assumption (Sec. 3.3 gives no factor);
 - sinking, F109 Sec. 3.3: a pipe lighter than the saturated springline layer
   needs no further sinking analysis ("pass"); for a heavier pipe the depth of
   sinking is not established (it needs a bearing check of the liquefied layer).
@@ -143,7 +143,7 @@ def buried_pipe_cover_screen(
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
     not both. Demand must be positive. A supplied flotation safety factor
     must be at least 1.0. That floor is the screen's assumption; its
-    attribution to DNV-RP-F109 (October 2010) Sec. 3.3 is TO CONFIRM.
+    DNV-RP-F109 (October 2010) Sec. 3.3 gives no safety factor.
 
     ``uplift_friction_angle_deg`` (and ``uplift_roughness`` for the KP model)
     adds the DNV-RP-F110 (October 2007) App. B.3 sand uplift resistance, with
@@ -313,7 +313,7 @@ def buried_pipe_cover_screen(
             if sf < 1.0:
                 raise ValueError(
                     "flotation_safety_factor must be at least 1.0, the screen's assumed "
-                    "floor (attribution to F109 Sec. 3.3 TO CONFIRM)")
+                    "floor (F109 Sec. 3.3 gives no factor)")
             liquefied.update(required_ratio=sf, status="pass" if ratio >= sf else "fail")
 
     available = _v.finite("available download", w_sub + overburden)

@@ -6,17 +6,19 @@ sources:
     url: https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2007-10/RP-F110.pdf
     locators: "App. B.3.2 Eq. (B.1), B.3.3 Eq. (B.3), Table B-2 p. 46, Sec. 8.3"
     evidence: https://github.com/vamseeachanta/digitalmodel/issues/7717#issuecomment-8081317984
-    status: "assumed, TO CONFIRM against the original. The public issue records a prior check."
+    status: "checked against the official October 2007 PDF: Eq. (B.1) B.3.2 p. 43, Eq. (B.3) B.3.3 p. 44, Table B-1 p. 44, Table B-2 and the B.3.5 limits p. 46 (rock f 0.5-0.8, 2.0 <= H/OD <= 8.0, 25 mm <= d_eqv <= 75 mm), gamma_UR Sec. 8.3.2."
   rock_bounds:
     evidence: https://github.com/vamseeachanta/digitalmodel/pull/7811
     cross_check: https://github.com/vamseeachanta/digitalmodel/issues/7717#issuecomment-8074324792
+    primary: "DNV-RP-F110, October 2007, App. B.3.5, Table B-2 and the limits directly under it, p. 46"
     references:
-      - "Thusyanthan et al., OPT 2010, Uplift resistance of buried pipelines and DNV-RP-F110 guidelines, Eq. (2) and Table 1"
-      - "Wang et al., OTC 20912 (2010), Uplift resistance of buried pipelines at low cover-diameter ratios, Eq. (2) and Table 1"
-    status: "assumed. Public summaries agree on the factors and cover limits. Direct paper checks remain TO CONFIRM."
+      - "Wang et al., OTC 20912 (2010), Uplift resistance of buried pipelines at low cover-diameter ratios, Table 1 p. 3: rock f 0.5-0.8 and H/D 2.0-8.0 only; it gives no particle-size limit"
+    reference_urls:
+      - https://www.cantab.net/users/Dr_Thusyanthan/30_2010_Dr_Thusyanthan_Uplift%20resistance%20of%20buried%20pipelines%20at%20low%20cover-diameter%20ratios_OTC2010_20912_Uplift%20resistance%20with%20low%20covers.pdf#page=3
+    status: "checked. F110 p. 46 gives the factors, the H/D limits and the particle sizes; OTC 20912 Table 1 repeats the factors and H/D limits. OPT 2010 is no longer cited."
     h_over_d: [2, 8]
     particle_size_mm: [25, 75]
-    particle_size_status: "checked. Robert and Thusyanthan, J. Pipeline Syst. Eng. Pract. 6(2), 2015, 04014009, p. 2, Table 1 (Recommended values from DNV-RP-F110, DNV 2007): rock, f = 0.5-0.8, 2 <= H/D <= 8, particle size (25-75 mm). OPT 2010 Table 1 TO CONFIRM (download refused). The screen assumes this grading when none is supplied and withholds the range outside it."
+    particle_size_status: "checked. Robert and Thusyanthan, J. Pipeline Syst. Eng. Pract. 6(2), 2015, 04014009, p. 2, Table 1 (Recommended values from DNV-RP-F110, DNV 2007): rock, f = 0.5-0.8, 2 <= H/D <= 8, particle size (25-75 mm), matching F110 B.3.5 p. 46. The screen assumes this grading when none is supplied and withholds the range outside it."
     particle_size_references:
       - https://www.cantab.net/users/Dr_Thusyanthan/44_2015_Dr_Thusyanthan_Numerical%20and%20Experimental%20Study%20of%20Uplift%20Resistance%20of%20buried%20pipelines2015.pdf#page=2
     uplift_factor: [0.5, 0.8]
@@ -29,7 +31,8 @@ sources:
   flotation:
     evidence: https://github.com/vamseeachanta/digitalmodel/pull/7785
     locators: "DNV-RP-F109, October 2010, Sec. 3.3"
-    status: "assumed, TO CONFIRM. The screen rejects caller factors below 1.0 as its own assumed floor; the attribution of that floor to Sec. 3.3 is not confirmed against the official document."
+    url: https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F109.pdf
+    status: "checked. Sec. 3.3: in soils which are or may be liquefied, the specific weight of the pipe should not be less than that of the soil if burial is required. It gives no safety factor; the 1.0 floor on caller factors is the screen's assumption."
 checks:
   rock: >-
     Synthetic uniform rock, D = 0.5 m, crown cover = 1.5 m, submerged unit weight

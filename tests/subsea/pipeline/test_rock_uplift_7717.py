@@ -31,7 +31,9 @@ def test_rock_range_by_hand_does_not_turn_a_shortfall_into_a_pass():
     assert up["status"] == "assumed"
     assert up["layer"] == "fill"
     assert "October 2007" in up["basis"] and "Table B-2" in up["basis"]
-    assert "TO CONFIRM" in up["basis"]
+    assert "B.3.5" in up["basis"] and "p. 46" in up["basis"]
+    assert "OPT 2010" not in up["basis"] and "OTC 20912" not in up["basis"]
+    assert "TO CONFIRM" not in up["basis"]
     # DNV-RP-F110 (Oct 2007) App. B.3, Eq. (B.1) and (B.3).
     # Centre depth 1.75 m. Gross weight 11000 x 1.75 x 0.5 = 9625 N/m.
     # Half the pipe displaces 343.75 pi = 1079.922475 N/m.
@@ -39,7 +41,7 @@ def test_rock_range_by_hand_does_not_turn_a_shortfall_into_a_pass():
     assert up["h_over_d"] == pytest.approx(3.0)
     assert result["overburden_block_n_per_m"] == pytest.approx(8545.077525, abs=1e-6)
     low, high = up["low"], up["high"]
-    # Published rock bounds reported in OPT 2010 and OTC 20912, both Table 1.
+    # Rock f in [0.5, 0.8], F110 (Oct 2007) Table B-2, p. 46.
     bounds = yaml.safe_load(SOURCES.read_text(encoding="utf-8"))["sources"]["rock_bounds"]
     assert [low["uplift_factor"], high["uplift_factor"]] == bounds["uplift_factor"]
     assert low["shear_term_n_per_m"] == pytest.approx(16843.75)
@@ -75,6 +77,31 @@ def test_flush_rock_layer_with_roundoff_has_no_berm():
 def test_published_rock_h_over_d_limits_are_inclusive(thickness):
     result = screen(layers=[dict(ROCK, thickness_m=thickness)], trench_depth_m=5)
     assert result["uplift_shear_resistance"]["status"] == "assumed"
+
+
+@pytest.mark.parametrize("d, rock", [(0.2, 0.6), (0.3, 2.7)])
+def test_rock_h_over_d_limit_survives_decimal_roundoff(d, rock):
+    # Bedding 0: cover = 0.6 - 0.2 = 0.39999999999999997 (H/D one ulp below 2)
+    # and 2.7 - 0.3 gives H/D = 8.000000000000002. Both are exactly 2 D and 8 D.
+    result = screen(pipe_outer_diameter_m=d, bedding_thickness_m=0.0, trench_depth_m=5,
+                    layers=[dict(ROCK, thickness_m=rock)])
+    up = result["uplift_shear_resistance"]
+    assert up["status"] == "assumed", up.get("reason")
+    assert up["h_over_d"] == pytest.approx(round(up["h_over_d"]), rel=1e-12)
+
+
+def test_rock_h_over_d_tolerance_stays_small():
+    base = dict(pipe_outer_diameter_m=1.0, submerged_unit_weight_n_per_m3=11000)
+    assert uplift_resistance.rock_uplift(cover_height_m=2.0 * (1 - 1e-8), **base)["status"] \
+        == "not established"
+    assert uplift_resistance.rock_uplift(cover_height_m=8.0 * (1 + 1e-8), **base)["status"] \
+        == "not established"
+
+
+def test_rock_particle_size_reason_shows_the_given_value():
+    up = screen(layers=[dict(ROCK, particle_size_mm=24.999999)])["uplift_shear_resistance"]
+    assert up["status"] == "not established"
+    assert "24.999999 mm" in up["reason"]
 
 
 @pytest.mark.parametrize("thickness", [0.5, 1.499999, 4.500001])
@@ -169,5 +196,5 @@ def test_rock_particle_size_malformed_is_refused(bad):
 def test_flotation_floor_is_labelled_as_the_screens_assumption():
     with pytest.raises(ValueError, match="screen's assumed floor") as err:
         screen(flotation_safety_factor=0.5)
-    assert "TO CONFIRM" in str(err.value)
+    assert "gives no factor" in str(err.value)
     assert screen(flotation_safety_factor=1.0)["liquefied_backfill"]["status"] == "fail"
