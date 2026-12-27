@@ -1,0 +1,9 @@
+# Replays the existing website parity case from the ported functions table.
+reviewed: true
+path: digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin
+tool: stability_weight
+tool_file: mcp-server/tools/stability-weight.js
+args: [600, 200, 100, 0.5, 1.25]
+output: required_weight_N_m
+expected: 625.0
+source: website parity, stability_weight "lateral shortfall without passive resistance"

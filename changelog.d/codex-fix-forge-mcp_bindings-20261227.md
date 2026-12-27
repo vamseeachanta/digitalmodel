@@ -1,0 +1,1 @@
+- `mcp_bindings generate` checks a reviewed MCP example and adds its signature, reference data and Python bindings to the matching contract files.
