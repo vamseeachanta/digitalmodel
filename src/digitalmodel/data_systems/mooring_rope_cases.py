@@ -361,12 +361,30 @@ def _composite_wave(wave: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("each sea state must be a wave mapping")
     if not isinstance(wave.get("theory"), str) or not wave["theory"].strip():
         raise ValueError("sea state needs a wave theory")
-    return {
+    heading = validate.finite("heading_deg", wave.get("heading_deg")) % 360.0
+    return _canonical_numbers({
         **_plain_value("wave", wave),
         "hs_m": validate.non_negative("hs_m", wave.get("hs_m")),
         "tp_s": validate.positive("tp_s", wave.get("tp_s")),
-        "heading_deg": validate.finite("heading_deg", wave.get("heading_deg")),
-    }
+        # The OrcaFlex bridge writes direction modulo 360; a heading a hair
+        # below zero rounds to 360.0 there and here, so 360.0 is folded to 0.0.
+        "heading_deg": 0.0 if heading == 360.0 else heading,
+    })
+
+
+def _canonical_numbers(value: Any) -> Any:
+    """Write every number of plain wave data as a float without negative zero.
+
+    ``gamma=4`` and ``gamma=4.0`` (or ``np.int32(4)``), and headings ``0.0``
+    and ``-0.0``, then give the same case ID. Text is kept as given.
+    """
+    if isinstance(value, dict):
+        return {key: _canonical_numbers(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_canonical_numbers(item) for item in value]
+    if isinstance(value, str):
+        return value
+    return float(value) + 0.0
 
 
 def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
@@ -376,7 +394,11 @@ def expand_composite_matrix(*, legs: dict[str, list[dict[str, Any]]],
     """Combine depth, leg build and sea state in that order.
 
     Each wave needs a theory, nonnegative Hs, positive Tp and finite heading.
-    The case ID includes a digest of every wave field, including optional gamma.
+    Other wave fields follow ``_plain_value`` (finite real numbers, text, lists
+    and mappings; booleans, None, NaN, dates, times and complex are refused).
+    Numbers are stored as floats without negative zero and the heading modulo
+    360, as the OrcaFlex bridge writes it. The case ID includes a digest of
+    every wave field, so numerically equal sea states are refused as duplicates.
     """
     if not legs or not water_depths_m:
         raise ValueError("legs and water_depths_m must not be empty")

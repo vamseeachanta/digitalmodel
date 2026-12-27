@@ -187,3 +187,54 @@ def test_composite_requires_explicit_heading():
     with pytest.raises((TypeError, ValueError), match="heading_deg"):
         rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
                                      sea_states=[wave], **LAYOUT)
+
+
+@pytest.mark.parametrize("first,second", [
+    ({"gamma": 4}, {"gamma": 4.0}),
+    ({"heading_deg": 0.0}, {"heading_deg": -0.0}),
+    ({"hs_m": 2, "tp_s": 8, "heading_deg": 90}, {"hs_m": 2.0, "tp_s": 8.0, "heading_deg": 90.0}),
+    ({"hs_m": 0.0}, {"hs_m": -0.0}),
+    ({"heading_deg": 0.0}, {"heading_deg": 360.0}),
+    ({"heading_deg": -90.0}, {"heading_deg": 270.0}),
+    ({"heading_deg": 0.0}, {"heading_deg": -1e-300}),
+    ({"spectrum": [1, 2]}, {"spectrum": [1.0, 2.0]}),
+])
+def test_composite_refuses_numerically_equal_sea_states(first, second):
+    np = pytest.importorskip("numpy")
+    wave = {"theory": "jonswap", "hs_m": 2, "tp_s": 8, "heading_deg": 90}
+    inputs = dict(legs={"leg": _leg()}, water_depths_m=[300], **LAYOUT)
+    with pytest.raises(ValueError, match="duplicate"):
+        rope.expand_composite_matrix(sea_states=[{**wave, **first}, {**wave, **second}],
+                                     **inputs)
+    # A NumPy int32 and a Python float of the same value are also one sea state.
+    with pytest.raises(ValueError, match="duplicate"):
+        rope.expand_composite_matrix(
+            sea_states=[{**wave, "gamma": np.int32(4)}, {**wave, "gamma": 4.0}], **inputs)
+
+
+def test_composite_keeps_distinct_signed_headings_and_spectra():
+    wave = {"theory": "jonswap", "hs_m": 2, "tp_s": 8}
+    waves = [dict(wave, heading_deg=h, gamma=g)
+             for h, g in [(-0.0, 4), (90, 4), (-90, 4), (90, 4.000001)]]
+    cases = rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                         sea_states=waves, **LAYOUT)
+    assert len({case["case_id"] for case in cases}) == 4
+    assert all("-0" not in case["case_id"].split("-hs")[1][:6] for case in cases)
+    trains = [rope.to_orcaflex(case).environment.waves.trains[0] for case in cases]
+    assert [(t.direction, t.gamma) for t in trains] == [
+        (0, 4.0), (90, 4.0), (270, 4.0), (90, 4.000001)]
+    assert math.copysign(1.0, cases[0]["environment"]["wave"]["heading_deg"]) == 1.0
+    assert [c["environment"]["wave"]["heading_deg"] for c in cases] == [0.0, 90.0, 270.0, 90.0]
+
+
+@pytest.mark.parametrize("bad", [True, None, math.nan, math.inf, 1j, "4", 10**400])
+def test_composite_refuses_invalid_optional_wave_values(bad):
+    np = pytest.importorskip("numpy")
+    wave = {"theory": "jonswap", "hs_m": 2, "tp_s": 8, "heading_deg": 90, "gamma": bad}
+    with pytest.raises((TypeError, ValueError)):
+        rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                     sea_states=[wave], **LAYOUT)
+    for numpy_bad in (np.bool_(True), np.timedelta64(4, "s"), np.ma.masked):
+        with pytest.raises((TypeError, ValueError)):
+            rope.expand_composite_matrix(legs={"leg": _leg()}, water_depths_m=[300],
+                                         sea_states=[dict(wave, gamma=numpy_bad)], **LAYOUT)
