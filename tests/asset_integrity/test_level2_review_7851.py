@@ -104,9 +104,46 @@ def test_no_projection_from_row_counts():
 
 
 @pytest.mark.parametrize("kind", ["GML", "LML"])
-def test_allowance_cannot_exceed_measured_wall(kind):
-    with pytest.raises(ValueError, match="fca_in"):
-        Level2Engine(kind, 12, 0.5, 0.25, fca_in=0.1).evaluate(pd.DataFrame([[0.09]]))
+@pytest.mark.parametrize("wall", [0.090, 0.100])
+def test_consumed_wall_fails_assessment_but_cannot_start_projection(kind, wall):
+    # PR #8684: 0.090 - 0.100 = -0.010 in, or zero at equality.
+    engine = Level2Engine(kind, 12, 0.5, 0.25, fca_in=0.100, row_spacing_in=1.0)
+    grid = pd.DataFrame([[wall]])
+    result = engine.evaluate(grid)
+    assert result["verdict"] == "FAIL_LEVEL_2"
+    assert result["t_mm_in"] == pytest.approx(wall - 0.100)
+    assert result["rsf"] == 0.0
+    # Even with a passing net mean of at least 0.2975 in, the minimum governs.
+    mixed = engine.evaluate(pd.DataFrame([[wall, 0.5], [0.5, 0.5]]))
+    assert mixed["t_am_in"] == pytest.approx((wall + 1.5) / 4 - 0.100)
+    assert mixed["verdict"] == "FAIL_LEVEL_2"
+    if kind == "LML":
+        with pytest.raises(ValueError, match="after FCA"):
+            engine.local_loss_projection_domain(grid)
+
+
+@pytest.mark.parametrize("allowance", [0.0, 0.100])
+def test_gml_average_cannot_clear_a_thin_spot(allowance):
+    # PR #8684: net mean (0.010 + 3 x 0.450)/4 = 0.340 in, twice t_min.
+    grid = pd.DataFrame([[0.010, 0.450], [0.450, 0.450]]) + allowance
+    result = Level2Engine("GML", 12, 0.5, 0.170, fca_in=allowance).evaluate(grid)
+    assert result["t_mm_in"] == pytest.approx(0.010)
+    assert result["t_am_in"] == pytest.approx(0.340)
+    assert result["rsf"] == 1.0
+    assert result["verdict"] == "NOT_EVALUATED"
+    assert "Part 4" in result["not_evaluated"]["minimum_thickness"]
+    assert "ACCEPT" not in result.values()
+
+
+def test_gml_minimum_and_mean_at_and_below_the_screening_threshold():
+    engine = Level2Engine("GML", 12, 0.5, 0.250, rsf_a=0.9)
+    # H9 threshold: 0.900 x 0.250 = 0.225 in. Preserve equality and definite failures.
+    equal = engine.evaluate(pd.DataFrame([[0.225, 0.225]]))
+    assert equal["verdict"] == "ACCEPT"
+    assert "minimum_thickness" in equal["not_evaluated"]
+    assert engine.evaluate(pd.DataFrame([[0.224, 0.226]]))["verdict"] == "NOT_EVALUATED"
+    assert engine.evaluate(pd.DataFrame([[0.224, 0.224]]))["verdict"] == "FAIL_LEVEL_2"
+    assert not engine.evaluate(pd.DataFrame([[0.250, 0.500]]))["not_evaluated"]
 
 
 @pytest.mark.parametrize("bad", [0, 1.01])

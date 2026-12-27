@@ -8,7 +8,9 @@ Screening models associated with API 579-1/ASME FFS-1 2021 Edition, Part 4
 Folias factor and wall bases are repository approximations. Full code
 qualification, including circumferential extent, is not established.
 
-GML compares mean measured wall less FCA with t_min. LML uses the lower
+GML compares mean measured wall less FCA with t_min. A passing average
+alone cannot clear a minimum that falls short on the same ratio. The
+Part 4 local minimum criterion is not established. LML uses the lower
 RSF = Rt / (1 - (1 - Rt) / Mt) from t_min and remote mean less FCA,
 where Rt is the net minimum divided by the respective wall, capped at 1.
 Both LML bases use lambda = 1.285 L / sqrt((OD - 2 t_min) t_min) for the LML geometry.
@@ -123,8 +125,9 @@ class Level2Engine:
                 verdict (str): ACCEPT, FAIL_LEVEL_2 or NOT_EVALUATED
                 rsf (float): Computed remaining strength factor
                 rsf_a (float): Allowable RSF threshold
-                t_am_in (float): Area-averaged thickness (inches)
-                t_mm_in (float): Minimum measured thickness (inches)
+                t_am_in (float): Area-averaged thickness less FCA (inches)
+                t_mm_in (float): Minimum less FCA (inches, signed)
+                not_evaluated (dict): Checks still needed for clearance
                 assessment_type (str): ``'GML'`` or ``'LML'``
                 folias_factor (float): M_t (always present; 1.0 for pure GML)
                 applicability (Applicability): validity record; LML raises
@@ -144,7 +147,7 @@ class Level2Engine:
                 "excludes them and does not establish the wall at those cells.",
             ))
         if within_limit(minimum, self._fca):
-            # A through-wall cell overrides even a high area average.
+            # FCA can consume a valid reading even when the mean is high.
             result["verdict"] = "FAIL_LEVEL_2"
         elif not result["applicability"].ok and result["verdict"] == "ACCEPT":
             if result["applicability"].flags == ["ffs.row_spacing_assumed"]:
@@ -175,8 +178,6 @@ class Level2Engine:
             raise ValueError("Thickness grid sum could overflow")
         if maximum >= self._od / 2:
             raise ValueError("Thickness grid readings must be below half nominal_od_in")
-        if minimum < self._fca:
-            raise ValueError("fca_in exceeds the minimum measured wall in the grid")
         return minimum
 
     def local_loss_projection_domain(self, grid_df: pd.DataFrame):
@@ -226,9 +227,19 @@ class Level2Engine:
         t_mm = float(grid_df.min(skipna=True).min()) - self._fca
         t_c = self._t_min  # Part 4 comparison with the required wall (validated > 0)
 
-        rsf = min(t_am / t_c, 1.0)  # RSF cannot exceed 1.0
-
+        rsf = min(max(t_am, 0.0) / t_c, 1.0)
         verdict = "ACCEPT" if within_limit(self._rsf_a, rsf) else "FAIL_LEVEL_2"
+        not_evaluated = {}
+        if 0.0 < t_mm and not within_limit(t_c, t_mm):
+            not_evaluated["minimum_thickness"] = (
+                "API 579-1/ASME FFS-1 (2021) Part 4 minimum thickness check "
+                "remains NOT_EVALUATED. The net minimum is below t_min. "
+                "The local limit is not established for this edition."
+            )
+            # Screening guard only. If averaging changes a failing ratio to
+            # a pass, retain the mean RSF as a diagnostic pending that check.
+            if verdict == "ACCEPT" and not within_limit(self._rsf_a, t_mm / t_c):
+                verdict = "NOT_EVALUATED"
 
         return {
             "verdict": verdict,
@@ -238,6 +249,7 @@ class Level2Engine:
             "t_mm_in": t_mm,
             "assessment_type": "GML",
             "folias_factor": 1.0,  # not used for GML area-averaging
+            "not_evaluated": not_evaluated,
             "applicability": Applicability(),  # no lambda cap in the GML path
         }
 
