@@ -1,5 +1,8 @@
 """Five uniform-content A03 jumpers on the one tower can in one spec (#7302).
 
+The original catalogue held three of the eight A03 jumpers; Product N In and
+Product S In are now added. Control N, Control S and Product S Out are absent.
+
 Source: the public OrcaFlex example A03 "Jumper to high tower", converted copy
 in docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower/
 includes/07_lines.yml, OrcaFlex 11.6b. Each connection is in its parent's axes.
@@ -134,3 +137,15 @@ def test_generated_model_has_five_jumpers_on_the_can(cases, tower, tmp_path):
         assert conn[name][1][0] == "Top Can"
     assert sum(1 for c in conn.values() if c[0][0] == "Top Can") == 5
     assert all(math.isfinite(float(c[1][1])) for c in conn.values())
+
+
+def test_shared_can_scope_matches_a03_source(cases, tower):
+    lines = yaml.safe_load((A03 / "includes/07_lines.yml").read_text())["Lines"]
+    source = {line["Name"] for line in lines for key, ends in line.items()
+              if key.startswith("Connection, ") and [end[0] for end in ends] == ["FPSO", "Top Can"]}
+    original = [c for c in cases if c["sources"]["line_name"] in {"Product N Out", "Gas", "Water"}]
+    included = {line.name for line in _spec(original, tower).riser.lines if line.end_a.name == "FPSO"}
+    assert len(source) == 8
+    assert source - included == {"Control N", "Product N In", "Product S In",
+                                 "Control S", "Product S Out"}
+    assert "three of eight" in to_modular_spec_shared_can.__doc__

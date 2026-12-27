@@ -40,6 +40,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.wind.sources import as_number
+
 __all__ = [
     "VORTEX_AMPLITUDE_COEFFICIENT",
     "cable_scruton_number",
@@ -56,10 +58,7 @@ VORTEX_AMPLITUDE_COEFFICIENT = 1.0 / (4.0 * math.pi**3)
 
 
 def _finite(name: str, value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    return value
+    return as_number(value, name)
 
 
 def _positive(name: str, value: float) -> float:

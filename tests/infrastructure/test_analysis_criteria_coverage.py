@@ -255,6 +255,9 @@ def test_orcaflex_reporting_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
 
+    reason = rows[f"{sub}/models/design_checks.py"]["reason"]
+    assert "Either failure gives FAIL" in reason
+
 
 def test_orcaflex_results_analysis_is_enumerated(register):
     """The results-analysis limit checks have rows; the typical-maximum check
