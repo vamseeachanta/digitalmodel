@@ -375,10 +375,11 @@ class ComponentDatabase:
 
         Examples
         --------
-        >>> db = ComponentDatabase()
-        >>> chain = db.get_chain(76, "R4", "Stud Link")
-        >>> print(chain.mbl)
-        141.8
+        With no library loaded, use the generic formula for screening (kN).
+
+        >>> chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUD_LINK)
+        >>> print(f"{chain.mbl:.2f}")
+        6001.31
         """
         if self.chain_db.empty:
             raise ValueError("Chain database is empty. Please load CSV data.")
@@ -443,6 +444,10 @@ class ComponentDatabase:
         if self.chain_db.empty:
             raise ValueError("Chain database is empty. Please load CSV data.")
 
+        required_mbl = validate.positive("required_mbl", required_mbl)
+        safety_factor = validate.finite("safety_factor", safety_factor)
+        if safety_factor < 1:
+            raise ValueError("safety_factor must be at least 1")
         target_mbl = required_mbl * safety_factor
 
         # Filter by grade and link type
