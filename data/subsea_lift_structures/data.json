@@ -21,7 +21,7 @@
    "buoy_name": "Lumped Cone",
    "slam_buoy_name": "Slam Buoy",
    "structure": "cone",
-   "description": "Cone lowered through the splash zone, 10 m high, 10 m base diameter (drag area 78.54 m2); slam area from the attached 'Slam Buoy'",
+   "description": "Cone lowered through the splash zone, 10 m high, 10 m base diameter (drag area 78.54 m2); slam area and entry and exit slam coefficients from the attached 'Slam Buoy'",
    "water_depth_m": 100.0,
    "mass_kg": 300000.0,
    "displaced_volume_m3": 281.762,
@@ -62,6 +62,8 @@
     1.183031542
    ],
    "slam_area_m2": 78.54,
+   "slam_coefficient_entry": 5.0,
+   "slam_coefficient_exit": 2.5,
    "source_environment": {
     "water_density_kg_m3": 1025.0,
     "sea_state": {
@@ -78,7 +80,6 @@
    },
    "gaps": [
     "structure geometry beyond the lumped inputs (member sizes, perforation ratio): not established",
-    "slam force coefficients for entry and exit: not established",
     "rigging (sling lengths, hook position) and crane tip motion: not carried",
     "the example's own sea state is calm (Dean stream wave height 0 m)"
    ]
@@ -132,6 +133,8 @@
     0.08
    ],
    "slam_area_m2": null,
+   "slam_coefficient_entry": null,
+   "slam_coefficient_exit": null,
    "source_environment": {
     "water_density_kg_m3": 1025.0,
     "sea_state": {
@@ -200,6 +203,8 @@
    ],
    "added_mass_coefficient": null,
    "slam_area_m2": null,
+   "slam_coefficient_entry": null,
+   "slam_coefficient_exit": null,
    "source_environment": {
     "water_density_kg_m3": 1025.0,
     "sea_state": {
