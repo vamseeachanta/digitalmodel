@@ -1,1 +1,1 @@
-- Economics module report revision I: `interconnection_queue_screen` checked by hand on a synthetic queue; a county name found in two states of the ISO now leaves headroom not established (F10) (#8241).
+- Economics module report revision I: `interconnection_queue_screen` checked by hand on a synthetic queue (median study duration 365 days, withdrawal share 2 / 3 of exited entries, remaining headroom 500 - 370 = 130 MW); a county name found in two states of the ISO now leaves headroom not established (F10) (#8241).
