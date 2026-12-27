@@ -9,9 +9,18 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any
 
+from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
+
 from .sloshing_sweep import SweepCase
+
+_VOLUME_SOURCE = (
+    "caller tolerance_pct on |V - V0| / V0, V0 the initialized inventory; "
+    "Method (2026), Conservation and geometry"
+)
 
 
 def worst_fill_resonant_cases(cases: Iterable[SweepCase]) -> tuple[SweepCase, ...]:
@@ -28,6 +37,17 @@ def worst_fill_resonant_cases(cases: Iterable[SweepCase]) -> tuple[SweepCase, ..
         (case for case in candidates if case.fill_fraction == fill),
         key=lambda case: case.case_id,
     ))
+
+
+def _exact(value: float) -> Decimal:
+    """The shortest decimal text of a float, as the caller wrote it (0.7, not 0.69999...)."""
+    return Decimal(repr(float(value)))
+
+
+def _volume_criterion(tolerance_pct: float) -> Criterion:
+    """Shared relative_error criterion; the percent input becomes a fraction limit."""
+    limit = Quantity(Fraction(_exact(tolerance_pct)) / 100, "1")
+    return Criterion("relative_error", "<=", "m3", limit, _VOLUME_SOURCE)
 
 
 def _finite(name: str, value: float) -> None:
@@ -86,6 +106,7 @@ def assess_vent_hold(
             raise ValueError("sample times must be strictly increasing")
         previous_time = time
 
+    criterion = _volume_criterion(tolerance_pct)
     checks = dict(volume="NOT_EVALUATED", coverage="NOT_EVALUATED",
                   headroom="NOT_EVALUATED")
     final_drift = max_deviation = max_loss = None
@@ -97,7 +118,13 @@ def assess_vent_hold(
         final_drift = deviations[-1]
         max_deviation = max(abs(d) for d in deviations)
         max_loss = max(0.0, -min(deviations))
-        checks["volume"] = "PASS" if max_deviation <= tolerance_pct else "FAIL"
+        # Verdict: shared relative_error |V - V0| / |V0| <= limit, in exact
+        # arithmetic, for every sample (#8980). The float percentages above are
+        # reported values only. V0 > 0 is checked, so no denominator floor.
+        reference = Quantity(_exact(initial_volume_m3), "m3")
+        statuses = {criterion.evaluate(Quantity(_exact(v), "m3"), reference).status
+                    for _, v in series}
+        checks["volume"] = "PASS" if statuses == {"PASS"} else "FAIL"
         gaps = [series[0][0]] + [b[0] - a[0] for a, b in zip(series, series[1:])]
         if (len(series) >= 2 and series[-1][0] >= duration
                 and max(gaps) <= max_sample_gap_s):
@@ -138,6 +165,7 @@ def assess_vent_hold(
         "max_sample_gap_s": max_sample_gap_s,
         "initial_volume_m3": initial_volume_m3,
         "tolerance_pct": tolerance_pct,
+        "volume_criterion": criterion.to_record(),
         "final_drift_pct": final_drift,
         "max_abs_deviation_pct": max_deviation,
         "max_loss_pct": max_loss,
