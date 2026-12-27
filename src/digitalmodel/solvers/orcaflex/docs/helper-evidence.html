@@ -216,7 +216,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
+test run. Reach counts: 9 sibling, 16 outside, 30 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -245,7 +245,7 @@ test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
   <tr data-reach-module="orcaflex_analysis.py" data-reach="sibling"><td><code>orcaflex_analysis.py</code></td><td>interface-dependent through another helper</td></tr>
   <tr data-reach-module="orcaflex_fatigue_analysis.py" data-reach="outside"><td><code>orcaflex_fatigue_analysis.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="orcaflex_file_management.py" data-reach="sibling"><td><code>orcaflex_file_management.py</code></td><td>interface-dependent through another helper</td></tr>
-  <tr data-reach-module="orcaflex_installation.py" data-reach="closed"><td><code>orcaflex_installation.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="orcaflex_installation.py" data-reach="outside"><td><code>orcaflex_installation.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="orcaflex_linetypes.py" data-reach="closed"><td><code>orcaflex_linetypes.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="orcaflex_model_components.py" data-reach="outside"><td><code>orcaflex_model_components.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
   <tr data-reach-module="orcaflex_model_utilities.py" data-reach="closed"><td><code>orcaflex_model_utilities.py</code></td><td>no interface import in its helper chain</td></tr>
@@ -288,7 +288,7 @@ time (the lazy attribute loaders in the <code>digitalmodel</code> and
 <code>digitalmodel.reporting</code> package files, the compatibility redirect
 finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
 source-parsing result, not a test run.
-Package reach counts: 0 interface, 15 closed.</p>
+Package reach counts: 0 interface, 16 closed.</p>
 <table>
   <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Package-wide reach</th></tr>
@@ -298,6 +298,7 @@ Package reach counts: 0 interface, 15 closed.</p>
   <tr data-package-module="model_catalogue.py" data-package-reach="closed"><td><code>model_catalogue.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="operability_analysis.py" data-package-reach="closed"><td><code>operability_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="orcaflex_fatigue_analysis.py" data-package-reach="closed"><td><code>orcaflex_fatigue_analysis.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="orcaflex_installation.py" data-package-reach="closed"><td><code>orcaflex_installation.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="orcaflex_model_components.py" data-package-reach="closed"><td><code>orcaflex_model_components.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_reader.py" data-package-reach="closed"><td><code>slay_layout_reader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="slay_layout_campaign.py" data-package-reach="closed"><td><code>slay_layout_campaign.py</code></td><td>no interface or gate import in its static package chain</td></tr>

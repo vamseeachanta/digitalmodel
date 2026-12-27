@@ -43,12 +43,58 @@ def _wave_type(train):
     return kind.strip().lower()
 
 
-def _regular_periods(trains):
-    """Every regular train needs a finite WavePeriod > 0, whatever the damping."""
+# Orcina, Environment: Data for regular waves (direction, height, period) and
+# Data for JONSWAP and ISSC spectra (direction, Hs). Required for each train.
+_REQUIRED_WAVE_DATA = {"WaveDirection": validate.finite}
+_REGULAR_WAVE_DATA = {"WaveHeight": validate.non_negative, "WavePeriod": validate.positive}
+_SPECTRUM_WAVE_DATA = {"WaveHs": validate.non_negative}
+# Checked when supplied: heights are at least zero, periods and frequencies positive.
+_WAVE_DATA_SIGN = {
+    "WaveHeight": validate.non_negative, "WaveHs": validate.non_negative,
+    "WaveHs1": validate.non_negative, "WaveHs2": validate.non_negative,
+    "WavePeriod": validate.positive, "WaveTp": validate.positive,
+    "WaveTz": validate.positive, "Wavefm1": validate.positive, "Wavefm2": validate.positive,
+}
+
+
+def _wave_data(trains):
+    """Check the data of every wave train, whatever the damping setting.
+
+    WaveType must be text. Each train needs a finite WaveDirection; a regular
+    train a WaveHeight >= 0 and a WavePeriod > 0; a JONSWAP or ISSC train a
+    WaveHs >= 0. Every other value supplied must be text (an OrcaFlex keyword
+    such as "~" or "Specified"), a finite number or a list of finite numbers;
+    None, NaN, booleans, complex and time values are refused.
+    """
     for index, train in enumerate(trains, 1):
-        if _wave_type(train) in _REGULAR_WAVES:
-            validate.positive(f"WavePeriod of wave train {train.get('Name', index)}",
-                              train.get("WavePeriod"))
+        kind = _wave_type(train)
+        label = f"wave train {train.get('Name', index)}"
+        required = dict(_REQUIRED_WAVE_DATA)
+        if kind in _REGULAR_WAVES:
+            required.update(_REGULAR_WAVE_DATA)
+        elif kind in ("jonswap", "issc"):
+            required.update(_SPECTRUM_WAVE_DATA)
+        for key, check in required.items():
+            check(f"{key} of {label}", train.get(key))
+        for key, value in train.items():
+            if key in ("Name", "WaveType") or isinstance(value, str):
+                continue
+            if isinstance(value, (list, tuple)):
+                validate.finite_values(f"{key} of {label}", value)
+            else:
+                _WAVE_DATA_SIGN.get(key, validate.finite)(f"{key} of {label}", value)
+
+
+def _check_sections(line, line_types):
+    """Every line section needs a defined line type and a length > 0."""
+    sections = line.get("LineType, Length, TargetSegmentLength", [])
+    names = {line_type.get("Name") for line_type in line_types or []}
+    undefined = sorted({str(section[0]) for section in sections} - names)
+    if undefined:
+        raise ValueError(f"Line sections use undefined line types: {undefined}")
+    for index, (_, length, segment) in enumerate(sections, 1):
+        validate.positive(f"length of line section {index}", length)
+        validate.positive(f"target segment length of line section {index}", segment)
 
 
 def _damping_period(damping, trains):
@@ -84,6 +130,11 @@ def _fragment_text(path):
         lines.pop()
     text = "\n".join(lines) + "\n"
     return yaml.safe_load(text), text
+
+
+def _fragment_paths(fragments):
+    """The model fragments given as files, which a case must not overwrite."""
+    return [fragment for fragment in fragments if isinstance(fragment, (str, Path))]
 
 
 class OrcaflexModelComponents:
@@ -155,6 +206,8 @@ class OrcaflexModelComponents:
 
         self.model2["Lines"] = []
         self.model2["Lines"].append(self.lines())
+        if self.riser_model.riser_shape == "catenary":
+            _check_sections(self.model2["Lines"][0], self.model2.get("LineTypes"))
 
         self._build_links()
         self.model2["Links"] = self.links
@@ -337,7 +390,7 @@ class OrcaflexModelComponents:
                 train.setdefault("WaveTimeOrigin", 0)
                 train.setdefault("WaveStreamFunctionOrder", 5)
             trains.append(train)
-        _regular_periods(trains)
+        _wave_data(trains)
         model = {**wave, "WaveTrains": trains}
         if any(train["WaveType"] == "Dean Stream" for train in trains):
             model.setdefault("SimulationTimeOrigin", 0)
@@ -1247,7 +1300,7 @@ class OrcaflexModelComponents:
         damping = cfg["FEASettings"]["Damping"][FEAType]
         for load in cfg["EnvironmentLoad"][FEAType]:
             trains = load["Wave"]["WaveTrains"]
-            _regular_periods(trains)
+            _wave_data(trains)
             _damping_period(damping, trains)
 
     def build_model(self, shear7_flag):
@@ -1264,34 +1317,41 @@ class OrcaflexModelComponents:
             # Each case is named by its first wave train; two loads that share
             # a name would write one file, so every destination is checked first.
             self._check_loads(cfg, FEAType)
-            check_outputs([], (
+            # The vessel fragment is read for every case, so no case may replace it.
+            check_outputs(_fragment_paths([fragment]), (
                 cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"]
                 + f"_{kind}_FE_{load['Wave']['WaveTrains'][0]['Name']}"
                 + ("_FE" if kind == "SCR" else "") + ".yml"
                 for kind in ("SLWR", "SCR") if flags[kind]
                 for load in cfg["EnvironmentLoad"][FEAType]
             ))
-            for kind in ("SLWR", "SCR"):
-                if not flags[kind]:
-                    continue
-                for index, load in enumerate(cfg["EnvironmentLoad"][FEAType]):
-                    suffix = "_FE" if kind == "SCR" else ""
-                    name = load["Wave"]["WaveTrains"][0]["Name"]
-                    cfg["Analysis"]["fe_filename"] = (
-                        cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"]
-                        + f"_{kind}_FE_{name}{suffix}.yml"
-                    )
-                    # A campaign can request both shapes. Build only the named one.
-                    case = copy(self.riser_model)
-                    case.loading_index = index
-                    settings = {**flags, "SCR": kind == "SCR", "SLWR": kind == "SLWR"}
-                    case.cfg = {**cfg, "default": {**cfg["default"], "Analysis": settings}}
-                    original = self.riser_model
-                    try:
+            # Every case is built and checked before the first file is written.
+            built = []
+            original = self.riser_model
+            try:
+                for kind in ("SLWR", "SCR"):
+                    if not flags[kind]:
+                        continue
+                    for index, load in enumerate(cfg["EnvironmentLoad"][FEAType]):
+                        suffix = "_FE" if kind == "SCR" else ""
+                        name = load["Wave"]["WaveTrains"][0]["Name"]
+                        filename = (
+                            cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"]
+                            + f"_{kind}_FE_{name}{suffix}.yml"
+                        )
+                        # A campaign can request both shapes. Build only the named one.
+                        case = copy(self.riser_model)
+                        case.loading_index = index
+                        settings = {**flags, "SCR": kind == "SCR", "SLWR": kind == "SLWR"}
+                        case.cfg = {**cfg, "default": {**cfg["default"], "Analysis": settings}}
                         self.orcaflex_model(case)
-                        self.WriteOrcaflexModel([self.model1, fragment, self.model2])
-                    finally:
+                        built.append((filename, self.model1, self.model2))
                         self.riser_model = original
+            finally:
+                self.riser_model = original
+            for filename, model1, model2 in built:
+                cfg["Analysis"]["fe_filename"] = filename
+                self.WriteOrcaflexModel([model1, fragment, model2])
                 save_data.saveDataYaml(
                     cfg, cfg["Analysis"]["result_folder"] + cfg["Analysis"]["file_name"], False
                 )
@@ -1301,7 +1361,7 @@ class OrcaflexModelComponents:
                 self._check_loads(cfg, FEAType)
             if cfg["default"]["analysis"]["loading_type"][FEAType] and not (
                     shear7_flag and len(loads) == 1):
-                check_outputs([], (
+                check_outputs(_fragment_paths([cfg["default"]["analysis"]["host"]["raos"][FEAType]]), (
                     cfg["Analysis"]["fe_folder"] + cfg["Analysis"]["file_name"] + "_"
                     + load["Wave"]["WaveTrains"][0]["Name"] + "_FE.yml"
                     for load in loads

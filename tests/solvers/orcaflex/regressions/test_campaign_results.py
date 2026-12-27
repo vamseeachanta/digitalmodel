@@ -330,3 +330,71 @@ def test_channel_labels_checked_before_reading(campaign, labels):
     campaign.get_histogram_object_from_orcaflex_run = lambda *args: pytest.fail("read")
     with pytest.raises(ValueError, match="Label"):
         campaign.post_process_histograms({}, "L1")
+
+
+@pytest.mark.parametrize("empty", [[], np.array([], dtype=np.int32), ()])
+@pytest.mark.parametrize("statistic", ["StdDev", "Max", "Mean"])
+def test_empty_history_refused(campaign, empty, statistic):
+    # Review round 4, point 1: np.std([]) is NaN, so the campaign maximum
+    # skipped the empty case and reported the other case's 30.
+    with pytest.raises(ValueError, match=f"{statistic} has no values"):
+        time_history(campaign, "10.2a", empty, [statistic])
+
+
+@pytest.mark.parametrize("statistic", ["Mean", "Max", "StdDev"])
+def test_empty_range_refused(campaign, statistic):
+    campaign.cfg.RangeGraph[0].update(AdditionalData=[statistic], Label=[statistic])
+    graph = SimpleNamespace(X=[], **{statistic: []})
+    with pytest.raises(ValueError, match=f"Tension {statistic} has no values"):
+        results(campaign, graph, True)
+
+
+def test_campaign_deviation_needs_every_case(campaign):
+    # Case one [90, 150] has deviation 30; case two is empty.
+    campaign.cfg.Files["data"].append(
+        dict(campaign.cfg.Files["data"][0], Name="two.yml", Label="LC2")
+    )
+    campaign.get_simulation_filenames()
+    column = campaign.cfg.RangeGraph[0]
+    column.update(Command="TimeHistory", AdditionalData=["StdDev"], Label=["StdDev"])
+
+    def load(file_name):
+        samples = [90, 150] if file_name == "one.yml" else []
+        return {"L1": SimpleNamespace(TimeHistory=lambda *args, **kwargs: samples)}
+
+    campaign.get_model_from_filename = load
+    campaign.post_process_histograms = lambda *args: [np.array([4])]
+    campaign.postProcessRange = lambda *args: []
+    with pytest.raises(ValueError, match="Tension StdDev has no values"):
+        campaign.postProcess()
+    assert np.std([90, 150]) == 30
+
+
+def two_bins(run, label):
+    run.cfg["default"]["rain_flow"] = {"bins": 2, "range": [0, 10]}
+    run.HistogramAllFiles = [[np.array([4, 12])]]
+    run.histogram_labels = [label]
+
+
+def test_bins_label_refused(campaign):
+    # Review round 4, point 7: a channel labelled "bins" replaced the bin
+    # starts [0, 5] with its totals [8766, 26298].
+    two_bins(campaign, "bins")
+    with pytest.raises(ValueError, match="reserved"):
+        campaign.generate_cummulative_histograms()
+
+
+def test_bin_starts_kept(campaign):
+    two_bins(campaign, "stress")
+    campaign.generate_cummulative_histograms()
+    total = campaign.all_histogram_file_dfs[1]
+    assert list(total["bins"]) == [0, 5]
+    # 4 and 12 half-cycles in 3,600 s, 8,766 h/yr, probability 0.25.
+    assert list(total["stress"]) == [4 * 8766 * 0.25, 12 * 8766 * 0.25] == [8766, 26298]
+
+
+def test_bins_label_checked_before_reading(campaign):
+    campaign.cfg["time_series"] = [{"Label": "bins"}]
+    campaign.get_histogram_object_from_orcaflex_run = lambda *args: pytest.fail("read")
+    with pytest.raises(ValueError, match="reserved"):
+        campaign.post_process_histograms({}, "L1")

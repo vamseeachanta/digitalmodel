@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.orcaflex import orcaflex_installation as installation
@@ -133,3 +134,47 @@ def test_depth_paths(method, monkeypatch):
         )
     )
     assert saved == ["case_10.1m", "case_10.3m"]
+
+
+@pytest.mark.parametrize(
+    "initial, deltas",
+    [
+        (-10, [float("nan"), float("nan")]),
+        (-10, [float("nan")]),
+        (float("nan"), [-0.1, -0.3]),
+        (None, [-0.1]),
+        (-10, [None]),
+        (-10, [np.inf]),
+        (-10, [True]),
+        (-10, [np.bool_(True)]),
+        (-10, [np.timedelta64(1, "s")]),
+        (-10, ["-0.1"]),
+        (-10, [1 + 0j]),
+        (np.datetime64("2026-01-01"), [-0.1]),
+    ],
+)
+def test_installation_depths_must_be_finite(monkeypatch, tmp_path, initial, deltas):
+    # Review round 4, point 6: NaN deltas wrote three "_el_0nanm" files twice.
+    saved = []
+    monkeypatch.setattr(
+        installation, "ymlInput", lambda path: {"6DBuoys": {"unit": {"InitialZ": initial}}}
+    )
+    monkeypatch.setattr(installation, "saveDataYaml", lambda data, name, **kw: saved.append(name))
+    cfg = {
+        "Analysis": {"analysis_root_folder": str(tmp_path)},
+        "structure": {
+            "reference_model_file": "model.yml",
+            "reference_elevation_file": "z.yml",
+            "BaseFile": "base.yml",
+            "delta_elevations": deltas,
+            "6DBuoys": ["unit"],
+        },
+    }
+    with pytest.raises((TypeError, ValueError)):
+        installation.OrcInstallation().create_model_for_water_depth(cfg)
+    assert saved == []
+
+
+def test_installation_depths_numpy_integers():
+    cases = installation._depths(np.int32(-10), [np.int32(-1), np.int64(2)], True)
+    assert cases == [(-1, "-0011"), (2, "-008")]

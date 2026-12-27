@@ -7,18 +7,27 @@ from assetutilities.common.saveData import saveDataYaml
 from assetutilities.common.yml_utilities import ymlInput
 from assetutilities.common.utilities import add_cwd_to_filename
 
+from digitalmodel.common import validate
+
 
 def _depths(initial, deltas, elevation=False):
+    """Depth cases and their file-name parts.
+
+    ``initial`` and every delta must be finite real numbers (NumPy integers
+    accepted); a NaN would name every case "nan" and repeat the files.
+    """
+    validate.finite("initial elevation", initial)
     cases = []
     seen = set()
-    for delta in deltas:
+    for index, delta in enumerate(deltas):
+        validate.finite(f"delta_elevations[{index}]", delta)
         value = initial + delta if elevation else delta - initial
-        if value in seen:
-            raise ValueError(f"Duplicate installation depth {value}")
-        seen.add(value)
         name = str(int(value)) if float(value).is_integer() else str(value)
         if elevation:
             name = name.zfill(5 if delta < 0 else 4)
+        if value in seen or name in {case[1] for case in cases}:
+            raise ValueError(f"Duplicate installation depth {value}")
+        seen.add(value)
         cases.append((delta, name))
     return cases
 

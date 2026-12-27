@@ -42,6 +42,9 @@ def _channel_labels(labels):
     for label in labels:
         if not isinstance(label, str) or not label.strip():
             raise ValueError(f"time_series Label must be non-empty text, got {label!r}")
+        if label == "bins":
+            # The histogram tables keep the bin starts in a column named "bins".
+            raise ValueError("time_series Label 'bins' is reserved for the bin starts")
     repeated = sorted({label for label in labels if labels.count(label) > 1})
     if repeated:
         raise ValueError(f"time_series Label used by more than one channel: {repeated}")
@@ -608,6 +611,9 @@ class OrcaFlexAnalysis():
                 # A NaN or missing station would be skipped by the campaign
                 # maximum later, so an incomplete result is refused here.
                 values = validate.finite_values(f"{VariableName} {AdditionalDataName}", values)
+                if values.size == 0:
+                    # An empty curve reduces to NaN, which the campaign maximum skips.
+                    raise ValueError(f"{VariableName} {AdditionalDataName} has no values")
                 output_value = reduction[AdditionalDataName](values)
                 if summary_group_item_cfg.__contains__('transform'):
                     trans_cfg = summary_group_item_cfg['transform']

@@ -73,7 +73,8 @@ def builder(tmp_path, monkeypatch):
     cases = [
         dict(
             Wave={
-                "WaveTrains": [dict(WaveType="JONSWAP", Name=name, WaveHs=h, WaveTp=t)]
+                "WaveTrains": [dict(WaveType="JONSWAP", Name=name, WaveHs=h, WaveTp=t,
+                                    WaveDirection=0)]
             },
             MultipleCurrentDataCanBeDefined=True,
             Currents=[],
@@ -204,7 +205,13 @@ def catenary(builder, request):
     )
     cfg["LazyWaveCatenaryDefinition"] = cfg["simpleCatenaryDefinition"] = definition
     builder.fea_type, builder.loading_index = "Extreme", 0
+    # Line types named by the catenary sections (properties are not read here).
+    builder.riser_joints_to_line_types = lambda: builder.model2.update(
+        LineTypes=[{"Name": name} for name in CATENARY_TYPES])
     return builder
+
+
+CATENARY_TYPES = ["FJExtension1", "MainPipe", "BuoyPipe", "BuoyPipeStartEnd"]
 
 
 def test_catenary_sections(catenary):
@@ -357,9 +364,9 @@ def test_bad_fragment_refused(builder, tmp_path, content):
     assert not (tmp_path / "out.yml").exists()
 
 
-def pipe(model):
-    # Real component methods: one pipe joint, no flex joints, no soil, no
-    # tensioner table (catenary configurations specify none).
+def pipe(model, names=CATENARY_TYPES):
+    # Real component methods: the named pipe joints, no flex joints, no soil,
+    # no tensioner table (catenary configurations specify none).
     del model.riser_joints_to_line_types, model.customize_py_models, model.py_models
     del model.add_tensioners, model.add_support_spring
     riser = model.riser_model
@@ -369,8 +376,10 @@ def pipe(model):
         Ca=1.0, drag_diameter=0.3, StressOD=0.3, StressID=0.25, SMYS=448e3,
         E=207e6, SMUS=531e3,
     )
-    riser.riser_joints = pd.DataFrame({"Joint Type": ["pipe"]})
-    riser.pipe_properties = [{"section_properties": {"pipe": properties}}]
+    riser.riser_joints = pd.DataFrame({"Joint Type": ["pipe"] * len(names)})
+    riser.pipe_properties = [
+        {"section_properties": {"pipe": {**properties, "Name": name}}} for name in names
+    ]
     riser.stack_up_table = pd.DataFrame(
         {"Component": ["Pipe"], "No. Of. Joints": [10], "Component Length": [90]}
     )
@@ -396,7 +405,41 @@ def test_catenary_without_tensioners(catenary, tmp_path):
     for path in paths:
         model = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert model["Links"] == []
-        assert model["LineTypes"][0]["Name"] == "pipe joint"
+        defined = {line_type["Name"] for line_type in model["LineTypes"]}
+        used = {row[0] for row in model["Lines"][0]["LineType, Length, TargetSegmentLength"]}
+        assert used <= defined
+
+
+def test_undefined_line_types_write_nothing(catenary, tmp_path):
+    # Review round 4, point 2: sections named FJExtension1 and MainPipe (and
+    # BuoyPipe, BuoyPipeStartEnd for SLWR) while only "pipe joint" was defined.
+    pipe(catenary, ["pipe joint"])
+    with pytest.raises(ValueError, match="undefined line types"):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+@pytest.mark.parametrize(
+    "mesh, value", [("AfterTDP", 100), ("AfterTDP", 75), ("BeforeTDP", 10), ("Top", 0)]
+)
+def test_impossible_section_writes_nothing(catenary, tmp_path, mesh, value):
+    # Review round 4, point 3: AfterTDP L=100 with TDPToAnchor=100 gave a last
+    # section of 100 - 30 - 100 = -30 m; 75 gives -5 m; BeforeTDP L=10 gives a
+    # 10 - 10 = 0 m section; Top Size 0 gives a zero segment length.
+    key = "Size" if mesh == "Top" else "L"
+    catenary.riser_model.cfg["FEASettings"]["Mesh"][mesh] = {
+        **catenary.riser_model.cfg["FEASettings"]["Mesh"][mesh], key: value}
+    with pytest.raises(ValueError, match="line section"):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+def test_last_section_length(catenary):
+    # Fixture AfterTDP L=50, TDPToAnchor=100: 100 - 30 - 50 = 20 m.
+    catenary.orcaflex_model(catenary.riser_model)
+    sections = catenary.model2["Lines"][0]["LineType, Length, TargetSegmentLength"]
+    assert sections[-1] == ["MainPipe", 20, 20]
+    assert min(row[1] for row in sections) > 0
 
 
 def airy(model, period=10):
@@ -457,3 +500,83 @@ def test_missing_regular_period(builder):
     builder.riser_model.cfg["EnvironmentLoad"]["Extreme"][0]["Wave"]["WaveTrains"] = trains
     with pytest.raises(TypeError, match="WavePeriod"):
         builder.wave()
+
+
+def jonswap(model, **data):
+    train = dict(WaveType="JONSWAP", Name="Storm", WaveHs=6, WaveTp=12, WaveDirection=0)
+    train.update(data)
+    model.cfg["EnvironmentLoad"]["Extreme"][1]["Wave"]["WaveTrains"] = [train]
+
+
+BAD = [np.nan, None, np.inf, True, np.bool_(True), 10 + 0j, np.timedelta64(10, "s"),
+       np.datetime64("2026-01-01"), np.ma.masked]
+
+
+@pytest.mark.parametrize("value", BAD)
+@pytest.mark.parametrize("key", ["WaveTp", "WaveHs", "WaveDirection", "WaveGamma"])
+def test_bad_jonswap_data_writes_nothing(catenary, tmp_path, key, value):
+    # Review round 4, point 4: with Period1 "~" a NaN WaveTp was written.
+    jonswap(catenary.riser_model, **{key: value})
+    catenary.riser_model.cfg["FEASettings"]["Damping"]["Extreme"]["Period1"] = "~"
+    with pytest.raises((TypeError, ValueError), match=key):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("WaveHeight", v) for v in BAD + [-1]] + [("WaveDirection", v) for v in BAD],
+)
+def test_bad_regular_data_writes_nothing(catenary, tmp_path, key, value):
+    # Review round 4, point 4: Airy WaveHeight=NaN with WavePeriod=10 was written.
+    airy(catenary.riser_model)
+    catenary.riser_model.cfg["EnvironmentLoad"]["Extreme"][1]["Wave"]["WaveTrains"][0][key] = value
+    catenary.riser_model.cfg["FEASettings"]["Damping"]["Extreme"]["Period1"] = "~"
+    with pytest.raises((TypeError, ValueError), match=key):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+def test_missing_wave_height_writes_nothing(catenary, tmp_path):
+    airy(catenary.riser_model)
+    del catenary.riser_model.cfg["EnvironmentLoad"]["Extreme"][1]["Wave"]["WaveTrains"][0]["WaveHeight"]
+    with pytest.raises(TypeError, match="WaveHeight"):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+@pytest.mark.parametrize("value", [np.int32(0), np.int32(4), 0, 4.5])
+def test_numpy_wave_data_accepted(catenary, tmp_path, value):
+    jonswap(catenary.riser_model, WaveHs=value, WaveDirection=np.int32(90),
+            WaveGamma="~", WaveOrigin=[0, 0])
+    catenary.build_model(False)
+    assert len(list(tmp_path.glob("case*.yml"))) == 2
+
+
+def test_bad_wave_origin_writes_nothing(catenary, tmp_path):
+    jonswap(catenary.riser_model, WaveOrigin=[0, np.nan])
+    with pytest.raises(ValueError, match="WaveOrigin"):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+def test_catenary_keeps_vessel_fragment(catenary, tmp_path):
+    # Review round 4, point 5: the Storm case was named after the fragment.
+    kind = "SCR" if catenary.riser_model.cfg["default"]["Analysis"]["SCR"] else "SLWR"
+    fragment = tmp_path / f"case_{kind}_FE_Storm{'_FE' if kind == 'SCR' else ''}.yml"
+    fragment.write_text("VesselTypes: []", encoding="utf-8")
+    catenary.riser_model.cfg["default"]["analysis"]["host"]["raos"]["Extreme"] = str(fragment)
+    with pytest.raises(ValueError, match="overwrite"):
+        catenary.build_model(False)
+    assert fragment.read_text(encoding="utf-8") == "VesselTypes: []"
+    assert [p.name for p in tmp_path.glob("case*.yml")] == [fragment.name]
+
+
+def test_vertical_keeps_vessel_fragment(builder, tmp_path):
+    builder.lines = lambda: {}
+    fragment = tmp_path / "case_Storm_FE.yml"
+    fragment.write_text("VesselTypes: []", encoding="utf-8")
+    builder.riser_model.cfg["default"]["analysis"]["host"]["raos"]["Extreme"] = str(fragment)
+    with pytest.raises(ValueError, match="overwrite"):
+        builder.build_model(False)
+    assert fragment.read_text(encoding="utf-8") == "VesselTypes: []"
