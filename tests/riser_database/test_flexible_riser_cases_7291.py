@@ -94,10 +94,12 @@ def test_worked_matrix_3_configurations_3_waves_3_offsets(rows):
     mean = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_source_x0")
     assert mean["environment"]["wave_source"].startswith("cited")
     assert mean["geometry"]["end_a"]["host_position_m"] == [-35.0, 0.0, 0.0]
-    far = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_h8_x5")
-    assert far["geometry"]["end_a"]["host_position_m"][0] == -30.0
-    assert far["environment"]["wave_source"] == "parametric input, not site data"
-    assert far["criteria"]['10" flexible']["minimum_bend_radius_m"] == 3.675
+    # The anchor (x = 89.5) lies at larger x than End A (x = -33.27), so +5 m is a near offset.
+    near = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_h8_x5")
+    assert near["geometry"]["end_a"]["host_position_m"][0] == -30.0
+    assert near["load_case"]["offset_relative_to_anchor"] == "near"
+    assert near["environment"]["wave_source"] == "parametric input, not site data"
+    assert near["criteria"]['10" flexible']["minimum_bend_radius_m"] == 3.675
     assert mean["soil"]["soil_type"].startswith("not established")
     # The source rows are not mutated by an offset.
     assert rows[1]["end_a"]["host_position_m"] == [-35.0, 0.0, 0.0]

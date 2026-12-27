@@ -28,3 +28,10 @@ def test_real_net_price_is_accepted(price):
 def test_numpy_real_net_price_is_accepted():
     numpy = pytest.importorskip("numpy")
     assert economics(numpy.int64(50)).net_cash_usd == economics(50.0).net_cash_usd
+
+
+@pytest.mark.parametrize("duration", [(50, "ns"), (50, "D"), ("NaT",)])
+def test_duration_cannot_supply_net_price(duration):
+    numpy = pytest.importorskip("numpy")
+    with pytest.raises(ValueError, match="net price"):
+        economics(numpy.timedelta64(*duration))

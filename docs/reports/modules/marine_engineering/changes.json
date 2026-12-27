@@ -20,8 +20,13 @@
     "revision": "D"
   },
   {
-    "change": "Correct catenary sources and H3 tolerances. Retain a converged Newton solution if refinement leaves the line domain. Round transverse noise to zero.",
+    "change": "Corrects the CALM input label. Both lines start at their minimum of 1000 kN. The cycle means are 1100 kN for L1 and 1050 kN for L2. Damage is unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Correct catenary sources and H3 tolerances. Retain a converged Newton solution if refinement leaves the line domain. Round transverse noise to zero.",
+    "date": "2026-12-26",
+    "revision": "F"
   }
 ]

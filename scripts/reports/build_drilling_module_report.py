@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Drilling module analysis",
     subtitle="Static maximum anticipated surface pressure (MASP) screens for a vertical well",
     package=PACKAGE,
-    reviewed_revision="e0161057e85cc044c559e530e0b22702a069544b",
+    reviewed_revision="b36466aa8ee07ef084ae8f84c81bc572328459f9",
     builder="scripts/reports/build_drilling_module_report.py",
     report_test="tests/reporting/test_drilling_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "masp", "casing_seats")]
@@ -36,12 +36,15 @@ SPEC = kit.ReportSpec(
               "Fix F1: MaspScreen.shoe_broken_down flags a shoe-limited case below zero (mud "
               "weight above FG + dFG); the signed value is kept. Fix F2: bottom_hole_pressure, "
               "and every case that uses it, refuses an overbalance dMW_ob of MW or more with "
-              "ValueError. F3 stays open."}],
+              "ValueError. F3 stays open."},
+             {"revision": "B.1", "date": "2026-12-26", "change":
+              "Correct F1 for nonzero dFG. The breakdown flag compares MW with FG. "
+              "The signed shoe pressure retains the workbook offset."}],
     readme_intro=("inventories the static MASP screens of\n"
                   "`src/digitalmodel/well/drilling/masp.py` (pore pressure, shut-in and mudline\n"
                   "pressures, partial and full evacuation, the shoe-limited case and annular\n"
                   "volumes), works a synthetic vertical well against hand calculations and records\n"
-                  "findings F1 and F2, fixed in revision B, and F3, open. The other modules of the package are outside this\n"
+                  "F1 (fixed in B.1), F2 (fixed in B) and F3 (open). The other modules of the package are outside this\n"
                   "revision. Well-control approval and code conformance are `NOT_EVALUATED`."),
 )
 INPUTS = {"WD": 5000.0, "TD": 20000.0, "D_shoe": 15000.0, "MW": 14.0, "FG": 16.0,
@@ -98,7 +101,7 @@ def sections(data):
     ])
     vol = data["influx_volume_bbl"]
     return [
-        f"<p>The static MASP screens of <code>well/drilling/masp.py</code> reproduce independent hand values for a synthetic vertical well in 5000 ft of water: pore pressure {_f(data['bottom_hole_psi'])} psi at 20 000 ft [H1]; a signed shut-in surface pressure of {_f(data['shut_in_surface_psi'])} psi, so the mud column holds the 500 ft influx [H1]; a mudline differential of {_f(data['mudline_differential_psi'])} psi [H2]; and a governing full-evacuation MASP of {_f(data['masp_psi'])} psi against {_f(data['masp_shoe_psi'])} psi at the shoe [H3]. The influx occupies {_f(vol)} bbl [H4]. No defect changes a reported value. Revision B fixes F1, a shoe case with FG below MW returned a negative pressure without a flag, and F2, an overbalance of the mud weight or more returned a zero or negative pore pressure. F3 is open: the other eleven modules of the package are not covered. Well-control approval is NOT_EVALUATED.</p>",
+        f"<p>The static MASP screens of <code>well/drilling/masp.py</code> reproduce independent hand values for a synthetic vertical well in 5000 ft of water: pore pressure {_f(data['bottom_hole_psi'])} psi at 20 000 ft [H1]; a signed shut-in surface pressure of {_f(data['shut_in_surface_psi'])} psi, so the mud column holds the 500 ft influx [H1]; a mudline differential of {_f(data['mudline_differential_psi'])} psi [H2]; and a governing full-evacuation MASP of {_f(data['masp_psi'])} psi against {_f(data['masp_shoe_psi'])} psi at the shoe [H3]. The influx occupies {_f(vol)} bbl [H4]. No defect changes a reported value. Revision B.1 flags static shoe breakdown when MW exceeds FG regardless of the offset (F1). Revision B rejects overbalance at or above MW (F2). F3 is open: the other eleven modules of the package are not covered. Well-control approval is NOT_EVALUATED.</p>",
         f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. <code>well/drilling</code> holds twelve modules: casing seats, cementing, dual gradient, dysfunction detection, hydraulics, MASP, pore pressure, rig calculations, ROP models, swab and surge, well-bore design and wellbore stability. This revision covers <code>masp</code>, which takes its 0.052 psi/ft/ppg constant from <code>casing_seats</code>. The rest are follow-ups (F3).</p>{inventory}",
         "<p>All inputs are synthetic and describe no particular well. Densities are typical values, not well data.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
@@ -117,7 +120,7 @@ def sections(data):
         "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4 at relative tolerance 1e-12. A negative control regenerates a consistent report with a wrong full-evacuation MASP and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] hold the golden cases of the legacy workbook from issue #7826 and the input refusals.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        f"<p>F1 (fixed, revision B). <code>masp_shoe</code> returns g D_shoe (FG + dFG − MW) signed: with FG 13 ppg below MW 14 ppg it returns {_f(data['f1_shoe_fg_below_mw_psi'])} psi. A mud weight above the fracture gradient means the static column alone already breaks down the shoe. Revision A had no flag for this case. <code>MaspScreen.shoe_broken_down</code> now flags it, as <code>mud_column_holds_well</code> does for the shut-in case: {data['f1_shoe_broken_down']} for this well [T]. The signed value is kept, not clamped.</p>"
+        f"<p>F1 (fixed, revision B.1). <code>masp_shoe</code> returns g D_shoe (FG + dFG − MW) signed: with FG 13 ppg below MW 14 ppg it returns {_f(data['f1_shoe_fg_below_mw_psi'])} psi. A negative value means MW exceeds the adjusted limit FG + dFG. The static breakdown flag <code>MaspScreen.shoe_broken_down</code> tests MW &gt; FG directly ({data['f1_shoe_broken_down']} here) [T]. An offset can reverse the sign of the adjusted pressure without changing the fracture gradient.</p>"
         f"<p>F2 (fixed, revision B). <code>bottom_hole_pressure</code> checked MW and dMW_ob separately, so dMW_ob 12 ppg with MW 10 ppg returned a pore pressure of −1 040.000 psi in revision A. The function, and every case that uses it, now refuses dMW_ob ≥ MW: <code>{html.escape(data['f2_overbalance_refusal'])}</code> [T].</p>"
         "<p>F3 (open). Casing seats, cementing, dual gradient, dysfunction detection, hydraulics, pore pressure, rig calculations, ROP models, swab and surge, well-bore design and wellbore stability are not reviewed here. Their results are not established by this report.</p>"
         "<p>NOT_EVALUATED: gas expansion and migration, temperature and deviation; the influx density and evacuated fraction of a real well (f_hc 0.33 is a legacy workbook choice, not a code value); API Std 53 conformance; well-control approval.</p>",

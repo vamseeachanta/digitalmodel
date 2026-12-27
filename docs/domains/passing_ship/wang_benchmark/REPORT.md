@@ -1,9 +1,7 @@
 # Passing-ship cross-check for #4672
 
-**PassingShipCalculator fails all six numerical comparisons.** The two
-parallel passages use the same generic hulls. The differences persist when
-the reference is evaluated by direct double integration. This check leaves
-the production model unchanged.
+**The three deep-water components match the reference.** The explicitly
+accepted finite-depth placeholder fails all three comparisons at 12 m.
 
 ## Results
 
@@ -13,12 +11,12 @@ the signed time histories at matching times, without shifting or fitting.
 
 | Depth | Component | Wang peak | Calculator peak | Peak bias | RMS error | Worst error | Result |
 |---|---|---:|---:|---:|---:|---:|:---:|
-| Infinite | Surge | 7.848 | 32.872 | +318.879% | 135.417% | 318.879% | FAIL |
-| Infinite | Sway | 25.659 | 53.740 | +109.440% | 39.540% | 109.440% | FAIL |
-| Infinite | Yaw | 1030.472 | 1661.706 | +61.257% | 72.450% | 151.982% | FAIL |
-| 12 m | Surge | 38.894 | 32.872 | -15.485% | 10.968% | 21.256% | FAIL |
-| 12 m | Sway | 95.199 | 53.740 | -43.550% | 16.142% | 43.550% | FAIL |
-| 12 m | Yaw | 3427.533 | 1661.707 | -51.519% | 42.135% | 95.144% | FAIL |
+| Infinite | Surge | 7.848 | 7.848 | +0.000% | 0.000% | 0.000% | PASS |
+| Infinite | Sway | 25.659 | 25.659 | +0.000% | 0.000% | 0.000% | PASS |
+| Infinite | Yaw | 1030.472 | 1030.472 | -0.000% | 0.000% | 0.000% | PASS |
+| 12 m | Surge | 38.894 | 7.848 | -79.823% | 35.640% | 80.292% | FAIL |
+| 12 m | Sway | 95.199 | 25.659 | -73.047% | 26.617% | 73.047% | FAIL |
+| 12 m | Yaw | 3427.533 | 1030.473 | -69.935% | 27.990% | 69.935% | FAIL |
 
 For reference samples `r` and calculator samples `c`, let `P = max(abs(r))`.
 Peak bias is `max(abs(c))/P - 1`. RMS and worst error are the root mean square
@@ -50,10 +48,9 @@ Wang paths agree with that calculation within 1.4e-9 of peak at every sample.
 This checks the numerical implementation of the formulas. It does not
 verify an unmodified executable or validate the loads experimentally.
 
-The infinite-depth calculator uses a common factor of 2/3 where the Wang
-integrals use 1/(2π) for surge and 1/π for sway. These ratios explain the
-surge and sway biases. The calculator's yaw integrand uses `x S′(x)` where
-Wang uses `x S′(x) + S(x)`. At finite depth the calculator multiplies deep
+The calculator integrates the surge and sway kernels with prefactors
+1/(2π) and 1/π respectively. The yaw integral includes both terms of
+the derivative of x S(x). At finite depth the calculator multiplies deep
 loads by a correction factor. Its effect here is less than 0.001%, while
 the image sum changes both shape and magnitude.
 
@@ -64,7 +61,7 @@ python -m pytest -q -s -rx tests/hydrodynamics/passing_ship/test_wang_cross_chec
 ```
 
 The regression tests check the reference paths, sample grid and printed
-rows. The six numerical agreement tests are strict expected failures.
+rows. The three finite-depth agreement tests are strict expected failures.
 Run with `--runxfail` to enforce the tolerance directly. A changed row or
 an unexpected pass requires reviewing the comparison.
 

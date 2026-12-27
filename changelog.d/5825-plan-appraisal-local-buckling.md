@@ -1,0 +1,1 @@
+- The DNV-ST-F101 plan-appraisal runner can add a load-controlled local-buckling check (`additional_checks: ["local_buckling"]`, with per-case `design_moment` and `design_effective_tension`). It is always a screen, because alpha_c and alpha_p are not applied. Part of #5945 under #5825.
