@@ -290,7 +290,7 @@ class WatchCircleConstraint(BaseModel):
             governing_bend_radius_m=governing_radius,
             arc_bend_radius_m=round(arc_radius, 3),
             mbr_limit_m=c.mbr_limit_m,
-            margin_m=round(margin, 3),
+            margin_m=margin,
             governing_offset_m=round(governing_offset, 3),
             governing_chord_m=round(chord, 3),
             mooring_type=c.mooring_type,

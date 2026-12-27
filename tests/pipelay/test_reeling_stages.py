@@ -374,3 +374,38 @@ class TestSolverTrialPoints:
             )
         with pytest.raises(ValueError, match="finite"):
             reeling_cycle_report(sec, float("nan"), 10, hardening_ratio=self.H)
+
+
+SECTION = TubeSection(.30, .02, 200e9, 400e6)
+
+
+def test_unsigned_yield_keeps_elastic_moment():
+    section = TubeSection(.30, .02, 200e9, np.uint32(400000000))
+    state = FibreSection(section).bend_to(.005)
+    expected = 200e9 * .005 * math.pi * (.30**4 - .26**4) / 64
+    assert state["moment_nm"] == pytest.approx(expected, rel=3e-5)
+    assert state["max_accumulated_plastic_strain"] == 0
+
+
+def test_single_precision_diameter_matches_scalar():
+    section = TubeSection(np.float32(.3), .02, 200e9, 400e6)
+    assert type(section.outer_diameter_m) is float
+    report = reeling_cycle_report(section, 10, 12)
+    assert report["straightener_curvature_1_per_m"] == pytest.approx(-.01783144552)
+
+
+def test_aligner_direction_requires_boolean():
+    with pytest.raises(TypeError, match="aligner"):
+        reeling_cycle_report(SECTION, 10, 12, 0, 0, "False")
+    report = reeling_cycle_report(SECTION, 10, 12, 0, 0, np.bool_(False),
+                                  accumulated_plastic_strain_threshold=.043)
+    check = report["stages"][-1]["accumulated_plastic_strain_check"]
+    assert check["utilisation"] == pytest.approx((.013 + .011 + .0125 + .0085) / .043)
+    assert check["exceeds"]
+
+
+def test_boolean_modulus_and_threshold():
+    with pytest.raises(TypeError):
+        TubeSection(.30, .02, True, 400e6)
+    with pytest.raises(TypeError):
+        reeling_cycle_report(SECTION, 10, 12, nominal_strain_threshold=True)

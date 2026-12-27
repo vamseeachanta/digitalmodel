@@ -24,6 +24,8 @@ CATENARY = (
     "https://phys.libretexts.org/Bookshelves/Classical_Mechanics/"
     "Classical_Mechanics_(Tatum)/18%3A_The_Catenary"
 )
+
+
 def fenced(value):
     """Render strict JSON without changing any recorded field."""
     return "```json\n" + json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n```"

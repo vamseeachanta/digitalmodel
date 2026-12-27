@@ -137,7 +137,7 @@ def _validate_report(life):
 
 def _atlas(value):
     return SimpleNamespace(
-        atlas_id="a", provenance={}, response="r", max_rel_error=0.0,
+        basename="synthetic", atlas_id="a", provenance={}, response="r", max_rel_error=0.0,
         validation_unavailable_reason=None,  # validated, so the verdict is reached (#5744)
         predict=lambda point: SimpleNamespace(value=value, in_range=True, reason=""),
         local_error=lambda point: 0.0)
@@ -161,7 +161,7 @@ def _jlay(allowable):
 
 
 def _reel(allowable):
-    pipe = SimpleNamespace(outer_diameter=0.3, submerged_weight_per_m=1000.0)
+    pipe = SimpleNamespace(outer_diameter=0.3, total_od=0.3, submerged_weight_per_m=1000.0)
     config = {"reel_core_radius_m": 10.0, "allowable_reeling_strain": allowable,
               "straightener_efficiency": 0.9, "residual_out_of_straightness_span_m": 10.0}
     return pipelay._reel_result(pipe, config)["screening_status"]

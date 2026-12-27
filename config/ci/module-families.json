@@ -6908,7 +6908,6 @@
   "tests/pipelay/test_reel_lay_cycle_wiring.py": "marine-operations",
   "tests/pipelay/test_reeling_cycle.py": "marine-operations",
   "tests/pipelay/test_reeling_eca_inputs.py": "marine-operations",
-  "tests/pipelay/test_reeling_inputs.py": "marine-operations",
   "tests/pipelay/test_reeling_stages.py": "marine-operations",
   "tests/pipelay/test_review_clearance_index.py": "marine-operations",
   "tests/pipelay/test_vessel_motion_check.py": "marine-operations",

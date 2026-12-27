@@ -81,7 +81,9 @@ def test_bend_margin_is_not_clearance():
     rows = orcaflex_fowt_watch_circle_sweep(watch_circle_radii_m=[15], mbr_limits_m=[4.5, 10]).results
     for row in rows:
         assert row.min_clearance_m is None
-        assert "mbr_margin_m=" in row.notes
+        margin = float(row.notes.split("mbr_margin_m=")[1])
+        limit = row.parameters["mbr_limit_m"]
+        assert margin == pytest.approx(limit / row.max_utilisation - limit, abs=1e-12)
 
 
 def test_near_fold_radius():

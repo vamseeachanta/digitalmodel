@@ -217,3 +217,22 @@ def test_missing_summary_preserves_prior_input(tmp_path):
         evidence.write_evidence_manifest(summary, b'{"radius":9}')
     assert (tmp_path / "bend.json.input.json").read_bytes() == b'{"radius":10}'
     assert manifest.read_bytes() == prior
+
+
+def test_manifest_publish_error_restores_previous_input(tmp_path, monkeypatch):
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    prior = manifest.read_bytes()
+    replace = Path.replace
+
+    def fail_manifest(path, dest):
+        if dest == manifest:
+            raise OSError("manifest publication failed")
+        return replace(path, dest)
+
+    monkeypatch.setattr(Path, "replace", fail_manifest)
+    with pytest.raises(OSError, match="publication failed"):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    assert (tmp_path / "bend.json.input.json").read_bytes() == b'{"radius":10}'
+    assert manifest.read_bytes() == prior

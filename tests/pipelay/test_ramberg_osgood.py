@@ -386,3 +386,15 @@ def test_scalar_guard_refuses_times_elsewhere(bad):
 def test_numpy_integers_still_pass_the_scalar_guard():
     # np.int64 and np.uint8 are real numbers, not times: 1 m tube, wall T, kr = 0.
     assert ro_straightener_curvature_for_zero_residual(np.int64(1), T, SOFT, np.uint8(0)) == 0.0
+
+
+def test_missing_stress_cannot_contribute_to_moment():
+    with pytest.raises(ValueError, match="masked"):
+        tube_moment_from_stress(.30, .02, lambda x: np.ma.masked_where(abs(x) > .002, 200e9*x), .1)
+
+
+@pytest.mark.parametrize("bad", [[.004, False], np.ma.array([.002], mask=[True])])
+def test_invalid_strain_entries(bad):
+    material = RambergOsgood(200e9, 400e6, .002, 10)
+    with pytest.raises(TypeError):
+        material.stress(bad)

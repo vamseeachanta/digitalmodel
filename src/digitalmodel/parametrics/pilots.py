@@ -190,7 +190,7 @@ def orcaflex_fowt_watch_circle_sweep(
             # A folded cable has zero radius: report an infinite utilisation, so
             # the case is not dropped when the critical case is selected.
             max_utilisation=limit / governing if governing else math.inf,
-            notes=f"passes={r['passes']} governing_bend_radius_m={governing} mbr_margin_m={governing - limit}",
+            notes=f"passes={r['passes']} governing_bend_radius_m={governing} mbr_margin_m={r['margin_m']}",
         )
 
     return run_sweep(study, runner)
