@@ -15042,12 +15042,12 @@
       }
     },
     {
-      "manifest": "atlases/code_check/f9959c1b578f/manifest.yaml",
+      "manifest": "atlases/code_check/3039f29c66ad/manifest.yaml",
       "workflow_id": "api-rp-2rd-riser",
-      "recorded_code_version": "063338be9",
+      "recorded_code_version": "1c498adf98",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "ast-v2",
-      "content_fingerprint": "f9959c1b578fd60222f65e51274020bc1366dbb2329f0988b9169548a1819127",
+      "content_fingerprint": "3039f29c66ad3c1aa8271ed3e6f748a5fab7ee3f2ae26682552fae8bc5bdf59b",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -15116,8 +15116,8 @@
         },
         "standards": [
           {
-            "id": "API-RP-2RD",
-            "edition": "2013"
+            "id": "API-STD-2RD",
+            "edition": "2013-09"
           }
         ],
         "input": "examples/workflows/api-rp-2rd-riser/input.yml",
@@ -15129,17 +15129,17 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/api-rp-2rd-riser.yaml": "935a29ecdb1415712bdfbef2136267f6565ffdf7b6f3fabc73aef916363deff3",
-        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/refresh.py": "86e7c669c23ffa85d7751837a9b098ee255bff1c355f2e97726088b396babaf8",
         "src/digitalmodel/parametric/generate.py": "c1423832c593c5ea2c65428a81aaf726bd25ee64420fce7baf2c992a870eb398",
         "examples/workflows/api-rp-2rd-riser/input.yml": "8bcbf9e1f6a8bb06c79791b3184a19936c43bafd739397a262edff5469b8da38",
         "src/digitalmodel/orcaflex/code_check_engine.py": "23101958d3d4c9197cc428329dcc279cd9ca46e3cf568841af9e8dd7b9f6d2d1",
         "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
       },
       "artifacts": {
-        "atlases/code_check/f9959c1b578f/manifest.yaml": "cf8ed2a95dbf4ab603790d27de571182d73c1e14ec4c05802a6a2299655c3cb6",
-        "atlases/code_check/f9959c1b578f/grid.parquet": "0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5",
-        "atlases/code_check/f9959c1b578f/surrogate.json": "f39f78e9c493bd9f77bdfd51d17305f302bfab7f8031311f3ec95eb001abdaf3",
-        "atlases/code_check/f9959c1b578f/validation.json": "deb81a8fd739904c523ecdd8dc8577b626b258788e88dbba9739e0569c8da532"
+        "atlases/code_check/3039f29c66ad/manifest.yaml": "13ec8ce2c9ac4a0cac8f3ab675159fd581222aa4ce5330c0cb61c1909d5d6b93",
+        "atlases/code_check/3039f29c66ad/grid.parquet": "0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5",
+        "atlases/code_check/3039f29c66ad/surrogate.json": "b7763b753794e29fb877642b34b843368aece654e9ba7dbb559d93c161a82455",
+        "atlases/code_check/3039f29c66ad/validation.json": "deb81a8fd739904c523ecdd8dc8577b626b258788e88dbba9739e0569c8da532"
       }
     }
   ]

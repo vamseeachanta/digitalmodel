@@ -21,3 +21,18 @@ def test_drilling_riser_operability_versions_load(atlas_id):
 def test_default_points_at_current_version():
     atlas = Atlas.load(ROOT, "drilling_riser_operability")
     assert atlas.atlas_id == "1e9dbb871e6d"  # full precision for governing stations, grid unchanged
+
+
+def test_riser_atlas_cites_api_standard_2rd_second_edition():
+    # Second reader round 2, point 4: the publisher lists the 2013 edition as
+    # API Standard 2RD, Second Edition, September 2013 (formerly API RP 2RD).
+    import yaml
+
+    from digitalmodel.parametric.refresh import STANDARDS
+
+    cited = [{"id": "API-STD-2RD", "edition": "2013-09"}]
+    assert STANDARDS["code_check"] == cited
+    root = Path(__file__).resolve().parents[2] / "atlases" / "code_check"
+    live = (root / "default.txt").read_text().strip()
+    manifest = yaml.safe_load((root / live / "manifest.yaml").read_text())
+    assert manifest["provenance"]["standards"] == cited
