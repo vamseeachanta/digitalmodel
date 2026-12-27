@@ -172,7 +172,7 @@ def measured_properties(*, dry_klb, wet_klb, length_ft, bore_in, water_kg_m3):
     return model.pipe_properties[-1]["section_properties"]["pipe"]
 
 
-@pytest.mark.parametrize("bore_in,wet_klb", [(15.0, 2.0), (15.0, 0.0), (15.0, -1.0), (0.0, 2.0)])
+@pytest.mark.parametrize("bore_in,wet_klb", [(15.0, 2.0), (15.0, 0.0), (15.0, -1.0)])
 def test_measured_buoyancy_closes_displaced_annulus_mass_balance(bore_in, wet_klb):
     # Illustrative example: 3 klb dry mass, 12 ft joint, 15 in flooded bore.
     result = measured_properties(dry_klb=3.0, wet_klb=wet_klb, length_ft=12.0,
@@ -185,12 +185,16 @@ def test_measured_buoyancy_closes_displaced_annulus_mass_balance(bore_in, wet_kl
     assert result["ID"] == close_to(bore_m)
 
 
-def test_zero_mass_flooded_component_has_buoyancy_diameter_equal_to_bore():
-    result = measured_properties(dry_klb=0.0, wet_klb=0.0, length_ft=12.0,
-                                 bore_in=15.0, water_kg_m3=1000.0)
-    assert result["MassPerUnitLength"] == 0.0
-    assert result["wet_weight_per_unit_length"] == 0.0
-    assert result["buoyancy_diameter"] == close_to(Q_(15.0, "in").to("m").magnitude)
+def test_zero_bore_cannot_form_a_flooded_tube():
+    with pytest.raises(ValueError, match="Pipe OD"):
+        measured_properties(dry_klb=3.0, wet_klb=2.0, length_ft=12.0,
+                            bore_in=0.0, water_kg_m3=1000.0)
+
+
+def test_zero_dry_mass_rejected():
+    with pytest.raises(ValueError, match="Dry wt"):
+        measured_properties(dry_klb=0.0, wet_klb=0.0, length_ft=12.0,
+                            bore_in=15.0, water_kg_m3=1000.0)
 
 
 def test_measured_mass_matches_exact_conversion():

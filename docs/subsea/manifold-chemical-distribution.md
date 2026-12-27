@@ -32,7 +32,8 @@ It uses `chemical_flow.static_pressure(fluid, vertical_drop)` for the shared
 head. It does not reimplement tube hydraulics. `delivery.is_feasible` concerns
 the shared line with its default downstream reference pressure; the returned
 `hydraulically_feasible` checks the proposed branch margins at the calculated
-node pressure. The two properties answer different questions.
+node pressure. Both screens withhold feasibility during transitional flow
+because the shared friction estimate has no verified upper bound.
 
 ## Input domain and interpretation
 

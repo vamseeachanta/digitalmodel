@@ -106,7 +106,9 @@ class ChemicalDistribution:
 
     @property
     def hydraulically_feasible(self) -> bool:
-        """Return whether every active branch has a nonnegative pressure margin."""
+        """Require established shared friction and nonnegative branch margins."""
+        if self.delivery is not None and self.delivery.flow_regime == "transitional":
+            return False
         # Zero deficit means pressure demand is met: DOE HT-03 (1992), pp. 25–26.
         return all(well.pressure_deficit_pa == 0 for well in self.wells)
 

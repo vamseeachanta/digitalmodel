@@ -94,7 +94,9 @@ def component():
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     definition = next(n for n in tree.body if isinstance(n, ast.ClassDef)
                       and n.name == "VerticalRiser")
-    namespace = {"Q_": Q_, "KPA_PER_PSI": KPA_PER_PSI, "PipeSizing": PipeSizing, "math": math, "logging": logging}
+    from digitalmodel.common import validate
+
+    namespace = {"validate": validate, "Q_": Q_, "KPA_PER_PSI": KPA_PER_PSI, "PipeSizing": PipeSizing, "math": math, "logging": logging}
     exec(compile(ast.Module(body=[definition], type_ignores=[]), str(path), "exec"), namespace)
     # The grade label is required by the existing interface; the arbitrary
     # SMYS and SMUS numbers below are illustrative inputs and are not the
@@ -137,14 +139,16 @@ def test_existing_thickness_input_path(component):
 @pytest.mark.parametrize("wet_kips", [1.0, 2.0])
 def test_measured_buoyancy_satisfies_displacement_balance(component, wet_kips):
     component.riser_joints.loc[0, "Wet wt."] = wet_kips
+    if wet_kips == 2.0:
+        with pytest.raises(ValueError, match="positive displacement"):
+            component.get_fea_properties(0)
+        return
     component.get_fea_properties(0)
     result = component.pipe_properties[0]["section_properties"]["pipe"]
-    # Archimedes balance, including the zero net buoyancy limit.
+    # Archimedes balance for a positive displaced volume.
     displaced_area = math.pi / 4 * (result["OD"]**2 - result["ID"]**2)
     mass_difference = result["MassPerUnitLength"] - result["wet_weight_per_unit_length"]
     assert displaced_area * 1000 == pytest.approx(mass_difference, rel=1e-12, abs=1e-12)
-    if wet_kips == 2.0:
-        assert result["OD"] == pytest.approx(result["ID"], rel=1e-12)
 
 
 def test_measured_component_against_independent_hand_values(component):

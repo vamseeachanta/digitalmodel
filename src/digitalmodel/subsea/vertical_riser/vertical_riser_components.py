@@ -245,14 +245,6 @@ class VerticalRiser:
         else:
             drag_diameter = Q_(validate.positive("Drag Diameter", drag), 'inch').to('m').magnitude
 
-        effective_id = math.sqrt(
-            4
-            / math.pi
-            * (
-                property_dictionary["section_properties"]["pipe"]["Ai"]
-                + self.auxiliary_lines_properties["Ai"]
-            )
-        )
         property_dictionary["section_properties"]["pipe"].update(
             {
                 "Name": self.riser_joints.iloc[row_index]["Component"],
@@ -270,11 +262,14 @@ class VerticalRiser:
             }
         )
 
-        flags = self.stack_up_table.loc[
-            self.stack_up_table["Component"] == joint["Component"], "Aux Lines Present"
-        ]
-        if joint["Joint Type"] != "auxiliary_line" and (flags == 1).any():
-            property_dictionary["section_properties"]["pipe"]["internal_fluid_ID"] = effective_id
+        aux_area = self.auxiliary_lines_properties["Ai"]
+        if aux_area and joint["Joint Type"] != "auxiliary_line":
+            flags = self.stack_up_table.loc[
+                self.stack_up_table["Component"] == joint["Component"], "Aux Lines Present"
+            ]
+            if (flags == 1).any():
+                pipe = property_dictionary["section_properties"]["pipe"]
+                pipe["internal_fluid_ID"] = math.sqrt(4 / math.pi * (pipe["Ai"] + aux_area))
 
         # TODO Convert this into DF so things can be simple look_up
         self.pipe_properties.append(property_dictionary)

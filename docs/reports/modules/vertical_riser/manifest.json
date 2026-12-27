@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "4a7d0fca18b02ce70536cfac724ad47e5093edf7e5cfa2246152352acb0f4f15",
     "changes.json": "2a8172b5c3d86bf95c15b1f407a4bc50aa9f07056472043372d9b51fc3c9be9a",
-    "index.html": "4cf4a5bce5daf9c288c9130d2774f3f4f6b71e4ab8216dc817a00a02d747e5df",
+    "index.html": "7add7815c00a2b72e78994b594a1ca8f4f15cba18d783097a3714bf4edcd00d7",
     "results.json": "76fc057337ee7beb4fa58e546097e14c260881cc4bd85e8d70190c1c076e8e5d"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
     "src/digitalmodel/specialized/custom/PipeSizing.py": "7eb1b5547b6d59725105a928c0966a8ca5e93eef5910869de301dfd489c3d63c",
     "src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md": "95acb1223e338d8892bf17499c517880cea051bf44315055cc571ea928a3ebfe",
     "src/digitalmodel/subsea/vertical_riser/vertical_riser.py": "04fe3e6abb85ca5abbc486095371db2ef6a0f92fbc938019a8444c4ba970c487",
-    "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py": "f567fc58098bf88e4c037fd4d7f525c556d2bcfffb3dfa7ba54c5dd8e6dada88",
+    "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py": "0674a792c282498dca8031e2f5bc2eee480b8626a561fdfa324d4249f55e5a15",
     "tests/reporting/test_vertical_riser_module_report.py": "7bd50ef29f7a59370b080f8e14d109812fffb843200d00dd0b50a868a37e89a4",
     "tests/subsea/vertical_riser/test_joint_properties_3320.py": "55adb627dc37f40744f61203a7c5186d63517fd61c69029e953395dd61c376c7"
   }

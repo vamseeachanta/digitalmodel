@@ -180,9 +180,12 @@ def test_distribution_domain_boundaries(field, invalid):
 @pytest.mark.parametrize("field", ["inner_diameter", "length", "density", "viscosity"])
 @pytest.mark.parametrize("invalid", [math.nan, math.inf])
 def test_nonfinite_shared_model_properties(field, invalid):
-    """The shared dataclasses accept NaN/inf; this boundary must reject them."""
-    tube = replace(TUBE, **{field: invalid}) if hasattr(TUBE, field) else TUBE
-    fluid = replace(FLUID, **{field: invalid}) if hasattr(FLUID, field) else FLUID
+    """Check both construction and the distribution boundary for legacy data."""
+    tube, fluid = replace(TUBE), replace(FLUID)
+    target = tube if hasattr(tube, field) else fluid
+    with pytest.raises(ValueError, match=field):
+        replace(target, **{field: invalid})
+    object.__setattr__(target, field, invalid)
     with pytest.raises(ValueError):
         distribute_chemical(3e-6, demands(), tube, fluid, 10000, 0)
 
@@ -296,3 +299,13 @@ def test_exact_zero_margin_needs_no_added_restriction():
     assert result.wells[0].restriction_pa_s2_m6 == 0
     assert result.wells[0].pressure_deficit_pa == 0
     assert result.hydraulically_feasible
+
+
+def test_transition_cannot_qualify_the_branch_pressure():
+    # Re = rho v d / mu = 4000 in the shared bore. Even a positive
+    # estimated branch margin cannot establish delivery in transition.
+    result = distribute_chemical(2.5132741228718343e-5, demands(), UmbilicalTube(0.008, 1000),
+                                 ChemicalFluid(1000, 0.001), 400000, 0)
+    assert result.delivery.reynolds == pytest.approx(4000)
+    assert all(well.pressure_deficit_pa == 0 for well in result.wells)
+    assert not result.hydraulically_feasible
