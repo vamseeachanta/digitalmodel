@@ -165,8 +165,13 @@
     "revision": "AG"
   },
   {
-    "change": "Identifies synthetic model masses in F45 and rejects unknown project cost keys.",
-    "date": "2026-12-26",
+    "change": "Refuses NumPy booleans and boolean modal band endpoints (F8, F9), accepts named tuples for the band and limits the motion result to H10 (F11).",
+    "date": "2026-12-27",
     "revision": "AH"
+  },
+  {
+    "change": "Identifies synthetic model masses in F45 and rejects unknown project cost keys.",
+    "date": "2026-12-27",
+    "revision": "AI"
   }
 ]

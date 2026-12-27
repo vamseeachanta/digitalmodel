@@ -61,7 +61,9 @@ Revision AG updates TLP and barge pitch, uses the exact section integrals for
 tower bending and holds the Table 1 mass fixed for the comparison cases.
 It keeps a separate beam-based barge roll radius of gyration (H13) and marks
 the 1.0 m GM screening default as assumed.
-Revision AH identifies the synthetic model masses in F45 and rejects
+Revision AH checks boolean inputs and named modal bands and limits the
+reported motion result to the H10 spar.
+Revision AI identifies the synthetic model masses in F45 and rejects
 unknown cost inputs.
 The other floating_wind sub-modules are not covered yet.
 
