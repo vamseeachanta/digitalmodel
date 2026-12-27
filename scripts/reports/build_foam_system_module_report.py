@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Foam system sizing module report",
     subtitle="Foam solution demand, concentrate quantity, proportioner duty, tree-network hydraulics, fire-water pump redundancy and the cited criteria library",
     package=PACKAGE,
-    reviewed_revision="22950870b279d578726b3565e08be6cf998c2049",
+    reviewed_revision="b3892c70f2264f088b8335ad7835410c540628a9",
     builder="scripts/reports/build_foam_system_module_report.py",
     report_test="tests/reporting/test_foam_system_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -70,7 +70,8 @@ SPEC = kit.ReportSpec(
               "Corrects both Darcy regime boundaries and the warning at zero effective length. "
               "The router checks the lowest alternative flow including hoses against the "
               "proportioner minimum and requires nonblank hydraulic node identifiers. "
-              "The worked example values are unchanged."}],
+              "The worked example values are unchanged. The reviewed revision is the pull request's "
+              "merge of main, which holds the bound bytes; it is to be rebound to the merge commit on main."}],
     readme_intro=("inventories the public API of `src/digitalmodel/foam_system`, works the\n"
                   "`sizing` core on a synthetic two-area deck against hand calculations and\n"
                   "works `pump_redundancy` on a synthetic four-system set and\n"

@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. The worked example values are unchanged.",
+    "change": "Corrects both Darcy regime boundaries and the warning at zero effective length. The router checks the lowest alternative flow including hoses against the proportioner minimum and requires nonblank hydraulic node identifiers. The worked example values are unchanged. The reviewed revision is the pull request's merge of main, which holds the bound bytes; it is to be rebound to the merge commit on main.",
     "date": "2026-12-26",
     "revision": "H"
   }
