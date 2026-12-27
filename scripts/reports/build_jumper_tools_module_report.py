@@ -27,7 +27,7 @@ CHANGES = [{
     ),
 }, {
     "revision": "B", "date": "2026-12-26",
-    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory.",
+    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory. F4 now records MJ02 as the cited M example and the check of its eight corners.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -241,12 +241,12 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <li><b>F1, fixed.</b> <code>bend_geometry</code> converted vertices with <code>float</code> but did not check them. A NaN corner made the deflection cosine NaN, which the clamp turned into 1, so the corner read as straight and the length came out NaN; an infinite coordinate behaved the same way. A two-coordinate vertex was paired by <code>zip</code> with the first two coordinates of its neighbours. Every vertex now needs finite coordinates, all with two or all with three [S, T].</li>
 <li><b>F2, open.</b> The catenary is inextensible and has a horizontal tangent at a frictionless flat seabed. Axial stretch, seabed slope and friction, bending stiffness and current loading are not modelled, so it is a configuration screen for a flexible jumper and not a rigid-jumper method [S, W].</li>
 <li><b>F3, fixed.</b> <code>mesh_polyline</code> keeps sharp corners while <code>bend_geometry</code> reports bent lengths. <code>jumper_cases.mesh_bent_centreline</code> now meshes the straights and the tangent arcs; it is covered by tests/subsea/jumper_tools and not worked here [S].</li>
-<li><b>F4, open.</b> Rigid jumper family templates are the repository's geometric convention, not published dimensions; end connections, insulation and bend radii from a published source are not established [S].</li>
+<li><b>F4, partly closed under #7301.</b> The M family now carries the MJ02 example (Zhu et al. 2022, Table 1, corner-to-corner lengths and D = OD assumed), and the catalogue refuses an M template that does not give its eight corners. The other family templates remain the repository's geometric convention, not published dimensions; end connections and insulation from a published source are not established [S].</li>
 <li><b>F5, open.</b> The original workbooks named in the calculation basis are absent from the checkout, so <code>extract_formulas</code> has been run on synthetic workbooks only; workbook equivalence is NOT_EVALUATED [W].</li>
 <li>NOT_EVALUATED: bending and combined stress, code checks (for example pipeline or riser design codes), fatigue, VIV, soil reaction, thermal expansion, end-connection loads and any FE solution of the meshes.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F4 is the next step: it needs published jumper dimensions before the case specs can carry a source. The section and catenary functions are candidates for a Deckhand tool once a stated use (for example, a flexible jumper configuration screen) is chosen.</p>
+<p>F4 is the next step for the other families: MJ02 gives the M family a cited example, and the inverted-U, U and Z spool templates still need published dimensions before their case specs can carry a source. The section and catenary functions are candidates for a Deckhand tool once a stated use (for example, a flexible jumper configuration screen) is chosen.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>

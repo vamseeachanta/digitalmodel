@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory.",
+    "change": "Added the MJ02 M-jumper example and its comparison tests to the API inventory. F4 now records MJ02 as the cited M example and the check of its eight corners.",
     "date": "2026-12-26",
     "revision": "B"
   }
