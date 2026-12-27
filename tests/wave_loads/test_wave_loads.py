@@ -312,3 +312,61 @@ def test_lookup_linear_row_inertia_hand():
     peak = float(np.max(np.sin(th) * (1 + a * np.cos(th) / d)))
     expected = RHO * A_UNIT * G * a * math.tanh(k * d) * peak / 1e3
     assert float(r["inertia_shear_kN"]) == pytest.approx(expected, rel=1e-4)
+
+
+def test_deep_uniform_profile_blocks_short_wave():
+    # The maximum of sqrt(g k) - 0.4 k is g / 1.6, below 2 pi.
+    with pytest.raises(ValueError, match="block"):
+        apparent_period(1, 1000, lambda s: -0.4)
+    assert effective_inline_current(lambda s: -0.4, 4.0, 1000) == pytest.approx(-0.4)
+
+
+def test_shallow_wave_follows_single_crest_branch():
+    # Independent height continuations at orders 32 and 42 (15 and 16 steps).
+    wave = StreamFunctionWave(0.1, 25, 1)
+    assert wave.surface(0) == pytest.approx(0.090802, abs=1e-6)
+    assert wave.wavelength == pytest.approx(81.0344, abs=0.0001)
+    elevations = wave.surface(np.linspace(0, math.pi, 257))
+    assert np.max(elevations - np.minimum.accumulate(elevations)) < 1e-6
+
+
+@pytest.mark.parametrize("profile, exact, expected_k, period", [
+    (lambda s: 1.5 - 10.2 * s * math.exp(-s / 1.2),
+     lambda k: 1.5 - 20.4 * k / (2 * k + 1 / 1.2)**2, 0.619303, 2.54958),
+    (lambda s: -2.5 * (1 - math.exp(-s)),
+     lambda k: -2.5 / (1 + 2 * k), 0.488371, 2.87108),
+])
+def test_doppler_profile_matches_integrated_dispersion(profile, exact, expected_k, period):
+    # Integrating 2k exp(-2ks) U(s) gives exact(k) to roundoff at these depths.
+    t, k, speed = apparent_period(4, 50, profile)
+    assert k == pytest.approx(expected_k, abs=1e-6)
+    assert speed == pytest.approx(exact(k), abs=1e-10)
+    assert math.sqrt(G * k) + k * speed == pytest.approx(math.pi / 2, abs=1e-11)
+    assert t == pytest.approx(period, abs=1e-5)
+
+
+def test_airy_integer_depth_reflected_term():
+    wave = AiryWave(2, 10, np.int8(100), "none")
+    assert isinstance(wave.depth, float)
+    u, _ = wave.kinematics(0, [-80])
+    expected = math.pi / 5 * math.cosh(20 * wave.k) / math.sinh(100 * wave.k)
+    assert u[0] == pytest.approx(expected)
+
+
+def test_profile_requires_scalar_samples():
+    with pytest.raises(ValueError, match="current profile"):
+        effective_inline_current(lambda s: np.array([1.0]), 0.04, 50)
+
+
+@pytest.mark.parametrize("kwargs", [{"depth_ratio": math.nan}, {"miche": -0.1}])
+def test_breaking_coefficients_must_be_positive(kwargs):
+    from digitalmodel.wave_loads.theory import breaking_height
+
+    assert breaking_height(16, 10) == pytest.approx(7.8)
+    with pytest.raises(ValueError, match=next(iter(kwargs))):
+        breaking_height(16, 10, **kwargs)
+
+
+def test_eulerian_current_refuses_flag():
+    with pytest.raises(ValueError, match="current_e"):
+        StreamFunctionWave(2, 10, 50, current_e=True)

@@ -491,4 +491,9 @@ def save_echo(cfg: dict) -> None:
     }
     path = _output_dir(cfg, cfg["viv_screening"]) / f"{_input_stem(cfg)}.yml"
     path.parent.mkdir(parents=True, exist_ok=True)
+    source = cfg.get("_config_file_path")
+    if source and path.exists() and Path(source).exists() and path.samefile(source):
+        path = path.with_name(f"{path.stem}_echo.yml")
+        if path.exists() and path.samefile(source):
+            raise ValueError("viv_screening echo would overwrite the input")
     path.write_text(yaml.safe_dump(echo, sort_keys=False), encoding="utf-8")

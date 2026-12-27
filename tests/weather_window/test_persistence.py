@@ -202,3 +202,17 @@ def test_narrow_histogram_finite_calm_despite_overflowing_storm():
     spread = ps.kh_constant_basis_spread(k, lam, 0.1)
     assert spread["tau_calm_mean_days"]["shape"] == expected
     assert spread["ratio_shape_over_workbook"] == pytest.approx(8.83833e255, rel=1e-6)
+
+
+@pytest.mark.parametrize("presence", [-0.2, 75])
+def test_histogram_presence_is_a_fraction(presence):
+    with pytest.raises(ValueError, match="presence"):
+        ps.weibull_from_binned_histogram([0, 1, 2], [1, 1], presence=presence)
+    for fraction in (0, 0.5, 1):
+        fit = ps.weibull_from_binned_histogram([0, 1, 2], [1, 1], presence=fraction)
+        assert fit[2] == pytest.approx(fraction)
+
+
+def test_histogram_refuses_negative_wave_height():
+    with pytest.raises(ValueError, match="bin_edges_m"):
+        ps.weibull_from_binned_histogram([-1, 0, 1, 2], [1, 4, 5])

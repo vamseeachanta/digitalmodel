@@ -37,7 +37,7 @@ Inputs are mapping fields under `viv_screening`; numeric parsing rejects boolean
 
 | Input | Unit | Allowed range / default | Source and citation |
 | --- | --- | --- | --- |
-| `design_life_years`, `dff` | year; 1 | Both required and positive | Configuration; [src/digitalmodel/viv_screening/inputs.py:L88-L95] |
+| `design_life_years`, `dff` | year; 1 | Positive design life and DFF at least 1 | Configuration, [src/digitalmodel/viv_screening/inputs.py:L145-L151] |
 | `n_modes` | count | Integer at least 1; default 10 | Configuration; [src/digitalmodel/viv_screening/inputs.py:L92-L95] |
 | `structure.length_m`, `outer_diameter_m` | m | Required, positive | Configuration; [src/digitalmodel/viv_screening/inputs.py:L63-L79] |
 | `structure.hydrodynamic_diameter_m` | m | Optional (added on main): defaults to `outer_diameter_m`; when given it must be positive and at least the outer diameter; it sets reduced velocity, Reynolds number and A/D while stiffness stays with the pipe | Configuration; [src/digitalmodel/viv_screening/inputs.py:L88-L103] (main 205ab782a) [src/digitalmodel/viv_screening/inputs.py:L114-L114] (main 205ab782a) |
@@ -52,7 +52,7 @@ Inputs are mapping fields under `viv_screening`; numeric parsing rejects boolean
 | `sn_curve.curve`, `sn_curve.environment` | identifiers | Required; no default detail or environment (#3283 V10); unsupported selections raise | Configuration / fatigue library; [src/digitalmodel/viv_screening/inputs.py:L111-L117] [src/digitalmodel/viv_screening/workflow.py:L29-L33] |
 | `output_dir` | path | Nonempty string; default `results`, relative to configuration directory | Configuration; [src/digitalmodel/viv_screening/workflow.py:L206-L221] |
 
-Depth is checked but only the minimum and maximum profile speeds enter screening; no spatial coordinate frame, depth origin, directional-current sign or oscillation phase enters the calculation. [src/digitalmodel/viv_screening/inputs.py:L39-L60] [src/digitalmodel/viv_screening/workflow.py:L69-L107]
+The long-riser path integrates the linear profile between band crossings over the riser length. The short-span path uses only the minimum and maximum speeds. It omits depth, direction and oscillation phase. [src/digitalmodel/viv_screening/inputs.py:L39-L60] [src/digitalmodel/viv_screening/workflow.py:L69-L107]
 
 The supplied modal stress is an amplitude at unit displacement ratio; the workflow doubles it when constructing stress range in MPa, with annual cycles independent of design life. [examples/workflows/riser-viv-screening/README.md:L30-L34] [src/digitalmodel/viv_screening/workflow.py:L128-L147]
 

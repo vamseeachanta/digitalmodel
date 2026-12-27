@@ -4,7 +4,8 @@
 
 Equations read from the page images of FHWA-SA-91-048, COM624P Laterally
 Loaded Pile Analysis Program for the Microcomputer, Version 2.0 (Federal
-Highway Administration, August 1993; public domain), "Response of Stiff Clay
+Highway Administration, August 1993, via ROSA P,
+reproduction subject to approval per p. 2), "Response of Stiff Clay
 above the Water Table", pp. 336-338, which cites Welch and Reese (1972).
 Welch and Reese (1972) itself was not read; its equation numbers are not
 established.

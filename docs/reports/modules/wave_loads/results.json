@@ -60,7 +60,7 @@
         "theory": "stream_function"
       },
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212,
+      "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
       "kinematics_factor": 1.0,
       "period_used_s": 13.198348,
@@ -89,7 +89,7 @@
         "theory": "stream_function"
       },
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212,
+      "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
       "kinematics_factor": 1.0,
       "period_used_s": 13.198348,
@@ -292,7 +292,7 @@
         "theory": "stream_function"
       },
       "current_profile": "power_1_7",
-      "inline_current_m_s": 0.96071212,
+      "inline_current_m_s": 0.96071196,
       "kc": 57.134816,
       "kinematics_factor": 1.0,
       "period_used_s": 13.198348,

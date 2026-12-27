@@ -3,8 +3,10 @@
 import math
 from numbers import Integral
 
+import numpy as np
+
 from digitalmodel.orcaflex.viv_screening import BeamProperties, VIVScreeningInput
-from digitalmodel.viv_screening import in_line_f105
+from digitalmodel.viv_screening import in_line_f105, long_riser
 
 
 def _mapping(source: dict, name: str) -> dict:
@@ -21,7 +23,7 @@ def _number(
     if value is None:
         raise ValueError(f"viv_screening {name} is required")
     try:
-        if isinstance(value, bool):
+        if isinstance(value, (bool, np.bool_)):
             raise ValueError
         value = float(value)
     except (ValueError, TypeError, OverflowError) as exc:
@@ -142,8 +144,11 @@ def parse_in_line(settings: dict, viv: VIVScreeningInput):
 
 def parse_inputs(cfg: dict) -> tuple[dict, BeamProperties, VIVScreeningInput]:
     settings = _mapping(cfg, "viv_screening").copy()
+    # Optional outputs of an earlier run may no longer apply.
+    for key in ("long_riser_result", "in_line_response", "cf_damage_rate_per_year", "il_damage_rate_per_year"):
+        settings.pop(key, None)
     settings["design_life_years"] = _positive_float(settings, "design_life_years")
-    settings["dff"] = _positive_float(settings, "dff")
+    settings["dff"] = _number(settings, "dff", minimum=1.0, allow_equal=True)
     count = settings.get("n_modes", 10)
     # A NumPy integer is a valid count (#6234, #7121); a bool or float is not.
     if isinstance(count, bool) or not isinstance(count, Integral) or count < 1:
@@ -155,6 +160,11 @@ def parse_inputs(cfg: dict) -> tuple[dict, BeamProperties, VIVScreeningInput]:
     if "lock_in_vr_range" in settings or "lock_in_vr_range" in environment:
         raise ValueError("viv_screening lock_in_vr_range override is unsupported")
     low, high = _current_envelope(environment)
+    if settings.get("long_riser") is not None:
+        _, speeds = long_riser._speeds(long_riser.current_profile(environment), beam.length)
+        low, high = float(min(speeds)), float(max(speeds))
+        if high == 0:
+            raise ValueError("viv_screening current speeds cannot all be zero on the riser")
     settings["current_envelope_m_s"] = {"minimum": low, "maximum": high}
     exposure = _positive_float(environment, "exposure_fraction")
     if exposure > 1:

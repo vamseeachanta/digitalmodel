@@ -153,6 +153,11 @@ def weibull_from_binned_histogram(
         raise ValueError("bin_edges_m must have one more entry than probabilities")
     if any(b <= a for a, b in zip(edges, edges[1:])):
         raise ValueError("bin_edges_m must be contiguous and strictly increasing")
+    if edges[0] < 0.0:
+        raise ValueError("bin_edges_m must be nonnegative")
+    presence = _finite("presence", presence)
+    if not 0.0 <= presence <= 1.0:
+        raise ValueError("presence must be between 0 and 1")
     if any(p < 0.0 for p in probs):
         raise ValueError("probabilities must be >= 0")
     total = sum(probs)
@@ -167,7 +172,7 @@ def weibull_from_binned_histogram(
     k = 1.0 / sum(c * u ** (i + 1) for i, c in enumerate(_COV_POLY))
     g1 = math.gamma(1.0 + 1.0 / k)
     lam = m1 / g1
-    mean = _finite("presence", presence) * lam * g1
+    mean = presence * lam * g1
     cov_ok = (weibull_cov(k) - u) / u < COV_TOL
     return k, lam, mean, bool(cov_ok)
 

@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "14d7d3c072b78c864b9749a5cd15f640230dd6d0163c2df0e55d1c112a852266",
     "changes.json": "debbab984634d47e973c1f166580cb10266fed7d3824388ac5bc01596b0f423b",
-    "index.html": "477fc42c64d48fb7f2438542da8e3349851f10c83b27d781d680e61790776c79",
-    "results.json": "086bc9e234335f9c2e6e4b7136a334f487448990f2501fda91511611828ff6f3"
+    "index.html": "02e0c71fea066d259cee2a672dba8b90302117e393aa11ab03c8bc0069b04e2f",
+    "results.json": "b5236265c43a836568f37110d5c77907b7fe5f2f43644a6840bbb518a4ddfc56"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -20,7 +20,7 @@
     "src/digitalmodel/wave_loads/loads.py": "f36d91d2ea854046053c615b1d56e0137bb70a9b9b37067c6d0f08bfb42fe674",
     "src/digitalmodel/wave_loads/lookup.py": "5a563e2cc027eb5f4e69534e59319bdc691bb4e5a432a0e9dbd470916cbdcdc8",
     "src/digitalmodel/wave_loads/sources.py": "c2c34fa7f3203746d614c2cc9a20e0b68b290134cb0e5cf6b1edb7c9258f19c5",
-    "src/digitalmodel/wave_loads/theory.py": "71b4b4caa5c52333fe0dac1f33caa6cb9b57f136e277e9e7b1b872c56178ae06",
+    "src/digitalmodel/wave_loads/theory.py": "d729cb287cf78c2d20dc0d493f2769590bfc12978560813d70eb65b5cde7238e",
     "tests/reporting/test_wave_loads_module_report.py": "da2951a8a80a60201e3fdabd2079c6191521c86827a52445f829c773dcbce3a9",
     "tests/wave_loads/test_wave_loads_review_7111.py": "0aa60293ee468d1655eff4cc0202304bf78c009f5fdd794fdf8fa3f1542af630"
   }

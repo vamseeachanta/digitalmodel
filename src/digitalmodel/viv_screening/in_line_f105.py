@@ -28,6 +28,13 @@ _GAMMA_F = {
 CF_RESPONSE_VRD = (2.0, 16.0)
 
 
+def _check_range(v_r_low: float, v_r_high: float) -> None:
+    if not (math.isfinite(v_r_low) and math.isfinite(v_r_high)):
+        raise ValueError(f"V_R range must be finite, got {v_r_low}, {v_r_high}")
+    if v_r_low > v_r_high:
+        raise ValueError(f"v_r_low {v_r_low} must not exceed v_r_high {v_r_high}")
+
+
 @dataclass(frozen=True)
 class InLineResponse:
     """Design in-line response model for one stability parameter."""
@@ -76,6 +83,8 @@ class InLineResponse:
 
     def amplitude(self, v_rd: float) -> float:
         """(A_Y / D) at a design reduced velocity, Figure 4-2."""
+        if not math.isfinite(v_rd):
+            raise ValueError("v_rd must be finite")
         v_1 = self.v_onset + 10 * self.a_1
         v_2 = self.v_end - 2 * self.a_2
         if self.a_1 == 0 or not self.v_onset < v_rd < self.v_end:
@@ -93,10 +102,7 @@ class InLineResponse:
         at the point of the range nearest to V_R,1. Reversed or non-finite
         bounds are refused: they gave the amplitude at the wrong end (#7121).
         """
-        if not (math.isfinite(v_r_low) and math.isfinite(v_r_high)):
-            raise ValueError(f"V_R range must be finite, got {v_r_low}, {v_r_high}")
-        if v_r_low > v_r_high:
-            raise ValueError(f"v_r_low {v_r_low} must not exceed v_r_high {v_r_high}")
+        _check_range(v_r_low, v_r_high)
         low, high = v_r_low * self.gamma_f, v_r_high * self.gamma_f
         peak = self.v_onset + 10 * self.a_1
         return self.amplitude(min(high, max(low, peak)))
@@ -106,6 +112,7 @@ class InLineResponse:
         return 2 * unit_stress * amplitude * GAMMA_S
 
     def cross_flow_possible(self, v_r_low: float, v_r_high: float) -> bool:
+        _check_range(v_r_low, v_r_high)
         low, high = CF_RESPONSE_VRD
         return v_r_high * self.gamma_f > low and v_r_low * self.gamma_f < high
 

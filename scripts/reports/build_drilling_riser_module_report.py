@@ -294,7 +294,7 @@ INVENTORY = {
     "operability_screening.INOPERABLE": ("-", "Verdict: governing utilisation > 1.0 and its band clear of 1.0."),
     "operability_screening.ESCALATE": ("-", "Verdict: band straddles 1.0, point outside the atlas, configuration differs or validation unavailable."),
     "operability_screening.OperabilityScreen": ("-", "Config token, point, governing utilisation (None when not evaluated), in-range flag, verdict, reason, provenance, configuration."),
-    "operability_screening.atlas_configuration": ("Config token.", "Depth, length, tensions, section and steel of the stack-up from operability_configs.yml; {} for an unknown token."),
+    "operability_screening.atlas_configuration": ("Config token.", "Depth, length, tensions and section dimensions from operability_configs.yml. Steel strength and Young’s modulus use RiserSection defaults. An unknown stack-up returns {}."),
     "operability_screening.screen_operability": ("Config token; offset [% of depth] and current [m/s], real and not NaN (F32); optional own depth, tension, section.", "Atlas uc; band uc x (1 -/+ eps); ESCALATE when the band straddles 1.0 or the case is outside the atlas."),
     "operability_screening.screen_operability_direct": ("Section; depth, tension [N] > 0; offset, current >= 0 (F32, F33); optional bottom tension, length, stroke > 0.", "Exact static envelope at one point; max of the active limits; ValueError on overflow (F34)."),
     "operability.significant_wave_height_limit": ("RAO [m/m] > 0; allowable motion [m] >= 0.", "m: allowable / RAO; ValueError when the result is not finite (F29); amplitude basis not stated (F31)."),

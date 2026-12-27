@@ -94,8 +94,8 @@ def atlas_configuration(config: str) -> dict:
     Geometry, depth and tension are read from ``operability_configs.yml``, from
     which the atlas is built (the content fingerprint ties the committed atlas
     to that file); steel strength and stiffness are the section defaults the
-    build uses (:func:`_atlas_material`). Returns an empty dict for a token that
-    is not in the file.
+    build uses (:func:`_atlas_material`). Only the stack-up prefix is used.
+    An unknown stack-up returns an empty dict.
     """
     from digitalmodel.drilling_riser.operability_atlas import load_config
 

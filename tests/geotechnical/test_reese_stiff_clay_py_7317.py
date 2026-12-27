@@ -3,19 +3,23 @@
 """Reese et al. (1975) stiff clay below the water surface, static p-y (#7317).
 
 Comparator: the equations of FHWA-SA-91-048 (COM624P manual, August 1993,
-public domain) pp. 328-333, Eqs. 3.14-3.22, evaluated by hand here with
+via ROSA P, reproduction subject to approval per p. 2)
+pp. 328-333, Eqs. 3.14-3.22, evaluated by hand here with
 ``math`` only. The soil and pile values are assumed examples, not site data;
 A_s (Fig. 3.7) and k (Table 3.2) are caller inputs.
 """
 
 import math
+from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.geotechnical.lateral_pile_cases import (
     DEFAULT_NUMERICS,
     _curves,
     load_py_methods,
+    run_lateral_pile_case,
 )
 from digitalmodel.geotechnical.reese_stiff_clay_py import (
     ReeseStiffClay,
@@ -149,17 +153,51 @@ def test_layered_average_strength_in_case_generator():
         0.5 * pc * math.sqrt(6 * 0.5) - 0.411 * pc - 0.75 * pc * 0.5, rel=1e-9)
 
 
-def test_solved_case_is_in_equilibrium():
-    from digitalmodel.geotechnical.lateral_pile_cases import run_lateral_pile_case
-
+def _pile_case():
     layer = {"top_m": 0.0, "bottom_m": 20.0, "su_kpa": 100.0,
              "effective_unit_weight_kn_m3": 8.0, "eps50": 0.005, "a_s": 0.5,
              "k_kn_m3": 135_000.0}
     spec = {"geometry": {"diameter_m": B, "embedded_length_m": 20.0, "ei_kn_m2": 1.0e6},
             "soil": {"method": "reese_1975_stiff_clay", "layers": [layer]},
             "load_case": {"head_shear_kn": 200.0, "cyclic": False}}
-    out = run_lateral_pile_case(spec)
+    return spec
+
+
+def test_solved_case_is_in_equilibrium():
+    out = run_lateral_pile_case(_pile_case())
     assert out["method"] == "reese_1975_stiff_clay"
     assert abs(out["force_balance_kn"]) < 1e-3
     assert abs(out["moment_balance_kn_m"]) < 1e-2
     assert out["head_displacement_m"] > 0
+
+
+def test_branch_points_and_layered_pile_displacement():
+    spec = _pile_case()
+    curve, = _curves(spec, (X,), DEFAULT_NUMERICS)
+    for y in (AY, 6 * AY, 18 * AY):
+        assert curve.resistance_at(y) == pytest.approx(_hand(y), rel=1e-10)
+    layer, = spec["soil"]["layers"]
+    spec["soil"]["layers"] = [dict(layer, bottom_m=3, a_s=0.45),
+                              dict(layer, top_m=3, a_s=0.6)]
+    spec["load_case"]["head_shear_kn"] = 970
+    # Grid ratios 1.005 and 1.0025 give 54.9187 and 54.9185 mm.
+    assert run_lateral_pile_case(spec)["head_displacement_m"] == pytest.approx(
+        0.0549185, rel=0.0005)
+
+
+@pytest.mark.parametrize("strength", [0, -10])
+def test_thin_layer_strength_checked_between_nodes(strength):
+    spec = _pile_case()
+    layer, = spec["soil"]["layers"]
+    spec["soil"]["layers"] = [dict(layer, bottom_m=1),
+                              dict(layer, top_m=1, bottom_m=1.1, su_kpa=strength),
+                              dict(layer, top_m=1.1)]
+    with pytest.raises(ValueError, match="su_kpa"):
+        run_lateral_pile_case(spec)
+
+
+def test_com624p_access_and_rights():
+    path = Path(__file__).resolve().parents[2] / "data/lateral_pile/sources.yml"
+    source = yaml.safe_load(path.read_text(encoding="utf-8"))["sources"]["fhwa-sa-91-048"]
+    assert "rosap.ntl.bts.gov" in source["url"]
+    assert "approval" in source["licence"] and "p. 2" in source["licence"]

@@ -8,6 +8,7 @@ relative tolerance; see the module docstring for the step's convergence test.
 """
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from digitalmodel.well.tubulars.casing_design import DEFAULT_GAS_GRADIENT_PSI_FT
@@ -136,3 +137,19 @@ def test_low_pressure_cannot_accept_the_seed():
     # Same converged exponential, ten isothermal 100 ft steps.
     whp = shut_in_wellhead_pressure(0.5, 60, 60, 1000, {"C1": 1})
     assert whp == pytest.approx(0.4901053, abs=1e-7)
+
+
+@pytest.mark.parametrize("temperature", [float, np.uint8, np.uint16])
+def test_rk4_case_one_scalar_conversions(temperature):
+    # Independent midpoint extrapolation for #7827 case 1, psia.
+    p = np.array(10000.0) if temperature is float else 10000.0
+    result = shut_in_wellhead_pressure_ode(
+        p, temperature(250), temperature(60), 15000, _comp(CASES[0][0]))
+    assert p == 10000.0
+    assert result == pytest.approx(8050.548555, abs=1e-5)
+
+
+@pytest.mark.parametrize("composition", [{"C1": 99, "C7+": 1}, {}, {"C1": -1}])
+def test_rk4_validates_composition_at_zero_depth(composition):
+    with pytest.raises(ValueError):
+        shut_in_wellhead_pressure_ode(10000, 250, 60, 0, composition)

@@ -27,6 +27,7 @@ import math
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 from digitalmodel.orcaflex.viv_screening import CF_RESPONSE_VR_RANGE
 
@@ -116,25 +117,27 @@ def unit_modal_stress_mpa(mode: int, beam, hydrodynamic_diameter: float) -> floa
 
 
 def _speeds(profile: list[tuple[float, float]], length: float) -> tuple[np.ndarray, np.ndarray]:
-    z = np.linspace(0.0, length, PROFILE_SAMPLES)
-    depths = np.array([d for d, _ in profile])
-    speeds = np.array([s for _, s in profile])
+    """Clip the piecewise linear profile to the riser, retaining every interior knot."""
+    depths, speeds = zip(*profile)
+    z = np.array([0.0, *(d for d in depths if 0 < d < length), length])
     return z, np.interp(z, depths, speeds)
 
 
 def power_in(frequency: float, diameter: float, z: np.ndarray, u: np.ndarray) -> tuple[float, float]:
     """(length fraction, integral of U^3 dz) where the local reduced velocity is in the band."""
-    vr = u / (frequency * diameter)
-    inside = (vr >= POWER_IN_BAND[0]) & (vr <= POWER_IN_BAND[1])
-    weight = inside.astype(float)
-    fraction = _trapezoid(weight, z) / (z[-1] - z[0])
-    energy = _trapezoid(weight * u**3, z)
-    return fraction, energy
-
-
-def _trapezoid(values: np.ndarray, z: np.ndarray) -> float:
-    """Trapezoidal integral (numpy 1.x has no ``trapezoid`` and deprecates ``trapz``)."""
-    return float(np.sum((values[1:] + values[:-1]) * np.diff(z)) / 2)
+    scale = validate.positive("frequency", frequency) * diameter
+    low, high = (vr * scale for vr in POWER_IN_BAND)
+    length = energy = 0.0
+    for dz, start, end in zip(np.diff(z), u[:-1], u[1:]):
+        slow, fast = sorted((start, end))
+        a, b = max(slow, low), min(fast, high)
+        if a > b:
+            continue
+        span = dz if fast == slow else dz * (b - a) / (fast - slow)
+        length += span
+        # Mean cube of a linear ramp, including the uniform limit a = b.
+        energy += span * (a + b) * (a * a + b * b) / 4
+    return float(length / (z[-1] - z[0])), float(energy)
 
 
 def assess(rows: list[dict], settings: dict, beam, viv, block: dict, damage_of) -> dict:

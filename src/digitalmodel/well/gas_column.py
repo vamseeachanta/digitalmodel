@@ -202,14 +202,14 @@ def shut_in_wellhead_pressure_ode(p_bh: float, t_bh: float, t_s: float, tvd: flo
     ``rtol`` relative (at most 2**16 steps). An independent check of the
     stepwise scheme: issue #7827 allows up to 0.05 % between the two.
     """
-    positive("p_bh", p_bh)
-    finite("t_bh", t_bh)
-    finite("t_s", t_s)
-    non_negative("tvd", tvd)
-    positive("rtol", rtol)
+    p_bh = positive("p_bh", p_bh)
+    t_bh = finite("t_bh", t_bh)
+    t_s = finite("t_s", t_s)
+    tvd = non_negative("tvd", tvd)
+    rtol = positive("rtol", rtol)
+    pc = pseudo_criticals(composition)
     if tvd == 0.0:
         return p_bh
-    pc = pseudo_criticals(composition)
 
     def slope(h: float, p: float) -> float:
         t = t_bh + (t_s - t_bh) * h / tvd

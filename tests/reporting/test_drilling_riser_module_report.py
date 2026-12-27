@@ -752,3 +752,15 @@ def test_report_records_revision_r_and_f44_f45_fixed():
                    "<td>R</td>"):
         assert marker in text
     assert "F44, open" not in text and "F45, open" not in text
+
+
+def test_atlas_configuration_sources_and_stackup_lookup():
+    from digitalmodel.drilling_riser.operability_screening import atlas_configuration
+
+    config = atlas_configuration("rsu_a__drilling")
+    assert (config["smys_pa"], config["youngs_modulus_pa"]) == (448e6, 207e9)
+    assert atlas_configuration("rsu_a__bogus") == config
+    assert atlas_configuration("unknown__drilling") == {}
+    html = (REPORT / "index.html").read_text(encoding="utf-8")
+    row = html.split("operability_screening.atlas_configuration", 1)[1].split("</tr>", 1)[0]
+    assert "RiserSection defaults" in row and "unknown stack-up" in row

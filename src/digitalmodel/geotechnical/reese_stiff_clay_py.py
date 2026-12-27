@@ -4,7 +4,8 @@
 
 Equations read from FHWA-SA-91-048, COM624P Laterally Loaded Pile Analysis
 Program for the Microcomputer, Version 2.0 (Federal Highway Administration,
-August 1993; public domain), "Response of Stiff Clay below the Water
+August 1993, via ROSA P,
+reproduction subject to approval per p. 2), "Response of Stiff Clay below the Water
 Surface", pp. 328-333, which cites Reese, Cox and Koop (1975), OTC 2312.
 OTC 2312 itself was not read; its equation numbers are not established.
 
