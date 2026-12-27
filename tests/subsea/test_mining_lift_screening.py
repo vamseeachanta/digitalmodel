@@ -7,6 +7,7 @@ All inputs are manufactured verification quantities, not design data.
 
 from math import pi
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.mining_riser import (
@@ -177,4 +178,32 @@ def test_wave_screen_consumes_first_mode_with_lumped_bottom_mass():
         wave_period_max_s=100.0,
     )
     assert result.first_axial_period_s == pytest.approx(modes.periods_s[0])
+    assert result.within_wave_period_range
+
+
+def _steel_section(length):
+    tube = Tube(0.30, 0.02, 7850, 210e9, 1100, 1, True)
+    return BundleSection(length, (tube,), np.int16(1025), 0, 0, 0)
+
+
+def test_integer_string_displacement():
+    result = string_weight_inventory([_steel_section(np.int16(1000))], gravity_m_s2=9.81)
+    # D8, displaced water and filled weight less buoyancy.
+    assert result.buoyancy_n == pytest.approx(1000 * 1025 * pi * 0.3**2 / 4 * 9.81)
+    assert result.submerged_weight_n == pytest.approx(1216966.21)
+
+
+def test_mesh_wider_than_element_counter():
+    modes = axial_modes([_steel_section(200)] * 5, gravity_m_s2=9.81,
+                        lower_end_force_n=0, lower_end_mass_kg=0,
+                        elements_per_section=np.uint8(64), mode_count=np.uint8(1))
+    assert len(modes.coordinates_m) == 321
+    # Fixed-free uniform bar, sqrt(E A / mass per length) / (4 L).
+    assert modes.frequencies_hz[0] == pytest.approx(1.084002, rel=2e-6)
+
+
+@pytest.mark.parametrize("period,low,high", [(7.2, 7.2, 10), (7.3, 5, 7.3)])
+def test_inclusive_reciprocal_endpoints(period, low, high):
+    result = wave_period_screen(first_axial_frequency_hz=1 / period,
+                                wave_period_min_s=low, wave_period_max_s=high)
     assert result.within_wave_period_range

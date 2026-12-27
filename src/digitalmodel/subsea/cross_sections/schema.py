@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 LengthUnit = Literal["mm", "m", "inch"]
 AllowedUnit = Literal[
@@ -48,21 +49,19 @@ VOLTAGE_UNITS = {"kV", "V"}
 TOLERANCE = 1e-6
 
 
+def _reject_boolean(value: Any) -> Any:
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("value must be a number, not a boolean")
+    return value
+
+
 class UnitValue(BaseModel):
     """Scalar engineering value with an explicit controlled unit string."""
 
     model_config = ConfigDict(extra="forbid")
 
-    value: float
+    value: Annotated[float, BeforeValidator(_reject_boolean)]
     unit: AllowedUnit
-
-    @field_validator("value", mode="before")
-    @classmethod
-    def value_must_not_be_boolean(cls, value: Any) -> Any:
-        # Pydantic's lax float mode reads True as 1.0 (review finding F3, #7866).
-        if isinstance(value, bool):
-            raise ValueError("value must be a number, not a boolean")
-        return value
 
     @field_validator("value")
     @classmethod
@@ -203,7 +202,7 @@ class PackedComponent(BaseModel):
     component_type: str
     service_role: str
     material: str
-    count: int = Field(ge=1)
+    count: Annotated[int, BeforeValidator(_reject_boolean)] = Field(ge=1)
     diameter: UnitValue | None = None
     wall_thickness: UnitValue | None = None
     pressure_rating: UnitValue | None = None
@@ -225,6 +224,13 @@ class PackedComponent(BaseModel):
                 if value.unit not in LENGTH_UNITS:
                     raise ValueError(f"{field_name} must use a length unit")
                 value.require_positive(field_name)
+        if self.diameter and self.wall_thickness:
+            # Wall thickness is radial. A tube needs positive ID = OD - 2t.
+            mm = {"m": 1000, "mm": 1, "inch": 25.4}
+            diameter = self.diameter.value * mm[self.diameter.unit]
+            wall = self.wall_thickness.value * mm[self.wall_thickness.unit]
+            if diameter <= 2 * wall:
+                raise ValueError("packed tube bore must be positive")
         if self.pressure_rating is not None:
             if self.pressure_rating.unit not in PRESSURE_UNITS:
                 raise ValueError("pressure_rating must use bar or MPa")
@@ -257,6 +263,9 @@ class DesignMetadata(BaseModel):
         if self.design_temperature is not None:
             if self.design_temperature.unit not in TEMPERATURE_UNITS:
                 raise ValueError("design_temperature must use degC")
+            # NIST SI temperature conversion, T/K = t/°C + 273.15.
+            if self.design_temperature.value < -273.15:
+                raise ValueError("design_temperature is below absolute zero")
         if self.design_pressure is not None:
             if self.design_pressure.unit not in PRESSURE_UNITS:
                 raise ValueError("design_pressure must use bar or MPa")

@@ -7,7 +7,7 @@ connector, X65, 5000 psi):
     p   = 34.5e6 Pa (5000 psi), seal diameter = bore D_i
     F_endcap = p * pi/4 * D_i^2
              = 34.5e6 * (pi/4) * 0.233^2 = 1.471e6 N      [Eq. 1]
-    U_body   = sigma_vm / (0.67 * 448e6) = 0.653  -> PASS
+    U_body   = sigma_vm / (0.67 * 448e6) = 0.78634 at the bore -> PASS
 """
 
 import math
@@ -71,10 +71,13 @@ def test_within_capacity_passes(section, material):
         preload=8e6,
         seal_seating_force=1.5e6,
         usage_factor=0.67,
+        seal_mean_diameter=0.233,
         connector_type=ConnectorType.CLAMPED,
     )
     assert r.passed is True
-    assert r.utilisation_body == pytest.approx(0.653, abs=0.005)
+    # Bore: axial offset F/A + (M/Z)(233/273), hoop-radial half difference
+    # p * 273²/(273²-233²). Outer surface gives 0.62572.
+    assert r.utilisation_body == pytest.approx(0.786343688)
     assert r.utilisation < 1.0
     assert r.governing_load == "connector_body"
     assert r.f_residual > 0
@@ -93,6 +96,7 @@ def test_over_capacity_fails_with_governing_load(section, material):
         preload=2e6,
         seal_seating_force=1e6,
         usage_factor=0.67,
+        seal_mean_diameter=0.233,
         connector_type=ConnectorType.CLAMPED,
     )
     assert r.passed is False
@@ -114,6 +118,7 @@ def test_boundary_utilisation_unity(section, material):
         applied_axial=200e3,
         applied_moment=80e3,
         preload=8e6,
+        seal_mean_diameter=0.233,
         connector_type=ConnectorType.CLAMPED,
     )
     # sigma_vm is fixed; pick eta so eta*SMYS == sigma_vm -> U_body == 1
@@ -126,6 +131,7 @@ def test_boundary_utilisation_unity(section, material):
         applied_moment=80e3,
         preload=8e6,
         usage_factor=eta,
+        seal_mean_diameter=0.233,
         connector_type=ConnectorType.CLAMPED,
     )
     assert r.utilisation_body == pytest.approx(1.0, abs=1e-9)
@@ -193,3 +199,66 @@ def test_jumper_catalog():
     assert spec.dynamic is True
     assert "fatigue" in spec.governing_checks
     assert get_jumper_spec(JumperType.RIGID).dynamic is False
+
+
+def _check_steel(pressure=0, wall=0.008, **inputs):
+    return verify_connector(PipeSection(0.2, wall), ConnectorMaterial("steel", 355e6),
+                            pressure, **inputs)
+
+
+@pytest.mark.parametrize("moment", [-40000, 40000])
+def test_both_bending_fibres(moment):
+    result = _check_steel(applied_axial=600000, applied_moment=moment, preload=2e6)
+    # Annulus, maximum axial fibre stress F/A + |M|/Z.
+    assert result.sigma_vm / 1e6 == pytest.approx(303.92, abs=0.01)
+    assert not result.passed
+
+
+def test_lame_bore_pressure():
+    result = _check_steel(60e6, 0.020, connector_type=ConnectorType.WELDED)
+    # Closed ends, zero external pressure. Lamé bore VM = sqrt(3) p b²/(b²-a²).
+    assert result.sigma_vm == pytest.approx(math.sqrt(3) * 60e6 * 100**2 / (100**2 - 80**2))
+    assert not result.passed
+
+
+def test_seal_size_required_for_pressure_acceptance():
+    loads = dict(pressure=10e6, preload=320000, seal_seating_force=30000)
+    assert not _check_steel(**loads).passed
+    result = _check_steel(**loads, seal_mean_diameter=0.198)
+    assert result.f_residual == pytest.approx(320000 - 10e6 * math.pi * 0.198**2 / 4)
+    assert not result.passed
+
+
+@pytest.mark.parametrize("factor", [-0.67, 0, 67, math.inf])
+def test_allowable_fraction(factor):
+    with pytest.raises(ValueError, match="usage_factor"):
+        _check_steel(applied_axial=1.3e6, preload=2e6, usage_factor=factor)
+
+
+def test_invalid_smys():
+    with pytest.raises(ValueError, match="smys"):
+        verify_connector(PipeSection(0.2, 0.008), ConnectorMaterial("steel", math.inf), 0)
+
+
+@pytest.mark.parametrize("preload,seating", [(math.nan, 0), (300000, -50000)])
+def test_invalid_contact_inputs(preload, seating):
+    with pytest.raises(ValueError):
+        _check_steel(10e6, preload=preload, seal_seating_force=seating, seal_mean_diameter=0.184)
+
+
+def test_minimum_bend_radius_independent_of_stress():
+    result = bending_from_radius(PipeSection(0.2, 0.008), 4, 1e9, 40e6, minimum_bend_radius=5)
+    assert result.bending_stress == pytest.approx(25e6)
+    assert result.utilisation == 1.25  # 5/4 governs over 25/40
+    assert not result.passed
+
+
+def test_boolean_bending_modulus(section):
+    with pytest.raises(ValueError, match="youngs_modulus"):
+        bending_from_radius(section, 80, True, 237.85e6)
+
+
+@pytest.mark.parametrize("od,wall", [(True, 0.008), (3, True)])
+def test_boolean_dimensions(od, wall):
+    with pytest.raises(ValueError):
+        PipeSection(od, wall)

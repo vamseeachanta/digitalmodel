@@ -47,9 +47,9 @@ Notes / assumptions
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
+from digitalmodel.common._screening import require_non_negative, require_positive
 from digitalmodel.common.limits import within_limit
 
 G = 9.80665  # standard gravity [m/s^2]
@@ -95,12 +95,9 @@ def shut_in_wellhead_pressure(
     float
         Shut-in wellhead pressure SIWHP [Pa].  Clamped at >= 0.
     """
-    for name, value in (("reservoir_pressure", reservoir_pressure),
-                        ("datum_to_mudline_tvd", datum_to_mudline_tvd)):
-        if not math.isfinite(value) or value < 0:
-            raise ValueError(f"{name} must be finite and >= 0")
-    if not math.isfinite(column_density) or column_density <= 0:
-        raise ValueError("column_density must be finite and positive")
+    reservoir_pressure = require_non_negative("reservoir_pressure", reservoir_pressure)
+    datum_to_mudline_tvd = require_non_negative("datum_to_mudline_tvd", datum_to_mudline_tvd)
+    column_density = require_positive("column_density", column_density)
     p_hydrostatic = column_density * G * datum_to_mudline_tvd
     return max(reservoir_pressure - p_hydrostatic, 0.0)
 
@@ -130,12 +127,11 @@ def check_containment(
         SIWHP, utilisation = SIWHP / RWP, and ``is_contained`` verdict.
     """
     notes: list = []
-    p_hydrostatic = column_density * G * datum_to_mudline_tvd
     siwhp = shut_in_wellhead_pressure(
         reservoir_pressure, datum_to_mudline_tvd, column_density
     )
-    if not math.isfinite(rated_working_pressure) or rated_working_pressure <= 0.0:
-        raise ValueError("rated_working_pressure must be finite and positive")
+    p_hydrostatic = column_density * G * datum_to_mudline_tvd
+    rated_working_pressure = require_positive("rated_working_pressure", rated_working_pressure)
     utilisation = siwhp / rated_working_pressure
     is_contained = within_limit(siwhp, rated_working_pressure)
 

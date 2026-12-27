@@ -10,7 +10,7 @@ These linear reference calculations do not establish strength or operability.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite, pi
+from math import inf, isfinite, nextafter, pi
 from numbers import Integral, Real
 from typing import Sequence
 
@@ -284,7 +284,7 @@ def string_weight_inventory(
     )
     buoyancy = (
         sum(
-            s.length_m * s.external_density_kg_m3 * s.displaced_area_m2
+            float(s.length_m) * s.external_density_kg_m3 * s.displaced_area_m2
             for s in sections
         )
         * gravity_m_s2
@@ -378,6 +378,7 @@ def axial_modes(
     ):
         if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
             raise ValueError(f"{name} must be a positive integer")
+    elements_per_section, mode_count = int(elements_per_section), int(mode_count)
     element_count = len(sections) * elements_per_section
     if mode_count > element_count:
         raise ValueError("mode_count exceeds the free degrees of freedom")
@@ -450,5 +451,6 @@ def wave_period_screen(
     period = 1.0 / first_axial_frequency_hz
     _number("first axial period", period, strict=True)
     return WavePeriodScreen(
-        period, bool(wave_period_min_s <= period <= wave_period_max_s)
+        # One representable step covers reciprocal roundoff at either endpoint.
+        period, nextafter(wave_period_min_s, -inf) <= period <= nextafter(wave_period_max_s, inf)
     )

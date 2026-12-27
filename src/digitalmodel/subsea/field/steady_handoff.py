@@ -152,6 +152,8 @@ def _validate(topology: FieldTopology) -> None:
         topology.manifold,
         topology.flowline,
     )
+    if not isinstance(trees, (tuple, list)) or not isinstance(edges, (tuple, list)):
+        raise ValueError("trees and jumpers must be collections")
     if not trees or len(edges) != len(trees):
         raise ValueError("exactly one jumper per tree is required; at least one tree")
     ids = [n.id for n in (*trees, *edges, header, outlet)]
@@ -170,6 +172,8 @@ def _validate(topology: FieldTopology) -> None:
     if header.capacity_m3_s == 0:
         raise ValueError("header capacity must be positive")
     for basis in (header.basis, *(tree.basis for tree in trees)):
+        if not isinstance(basis, LiquidBasis):
+            raise ValueError("each tree and manifold requires a liquid basis")
         _label(basis.reference_condition)
         _label(basis.pressure_datum)
         if basis.phase not in ("oil", "water") or basis != header.basis:

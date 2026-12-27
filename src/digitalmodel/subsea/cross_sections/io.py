@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from ruamel.yaml import YAML
@@ -13,9 +14,9 @@ from digitalmodel.subsea.cross_sections.schema import CrossSectionDefinition
 
 def _read_data(path: Path) -> dict[str, Any]:
     if path.suffix.lower() == ".json":
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8"))
     yaml = YAML(typ="safe")
-    data = yaml.load(path.read_text())
+    data = yaml.load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"fixture {path} must contain a mapping")
     return data
@@ -33,18 +34,24 @@ def dump_cross_section_fixture(
 ) -> None:
     """Dump a validated definition to stable YAML or JSON."""
 
-    parsed = (
-        definition
-        if isinstance(definition, CrossSectionDefinition)
-        else CrossSectionDefinition.model_validate(definition)
-    )
+    if isinstance(definition, CrossSectionDefinition):
+        definition = definition.model_dump()
+    data = CrossSectionDefinition.model_validate(definition).to_serializable_dict()
     output_path = Path(path)
-    data = parsed.to_serializable_dict()
-    if output_path.suffix.lower() == ".json":
-        output_path.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
-        return
-    yaml = YAML()
-    yaml.default_flow_style = False
-    yaml.indent(mapping=2, sequence=4, offset=2)
-    with output_path.open("w", encoding="utf-8") as stream:
-        yaml.dump(data, stream)
+    # A sibling temporary file keeps replacement on one filesystem. Close it
+    # before replacement so Windows can rename it.
+    stream = NamedTemporaryFile("w", encoding="utf-8", dir=output_path.parent, delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            if output_path.suffix.lower() == ".json":
+                json.dump(data, stream, indent=2, sort_keys=True, ensure_ascii=False)
+                stream.write("\n")
+            else:
+                yaml = YAML()
+                yaml.default_flow_style = False
+                yaml.indent(mapping=2, sequence=4, offset=2)
+                yaml.dump(data, stream)
+        temporary.replace(output_path)
+    finally:
+        temporary.unlink(missing_ok=True)

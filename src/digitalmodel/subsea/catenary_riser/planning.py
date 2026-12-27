@@ -15,11 +15,6 @@ from typing import Callable, Iterable
 from digitalmodel.common import validate as _v
 
 
-def _positive(name: str, value: float) -> None:
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
-
-
 @dataclass(frozen=True)
 class PlanningState:
     """SI output, z upward from touchdown; top angle measured from vertical."""
@@ -118,14 +113,14 @@ def sweep_simple(
     top_tensions = tuple(top_tensions)  # a single-pass iterable is read twice
     for _i, _tension in enumerate(top_tensions):
         _v.positive(f"top_tensions[{_i}]", _tension)
-    _positive("water_depth", water_depth)
-    _positive("weight", weight)
+    water_depth = _v.positive("water_depth", water_depth)
+    weight = _v.positive("weight", weight)
     cases, rejected = [], []
     for control, values in (("angle", hang_off_angles), ("tension", top_tensions),
                             ("length", suspended_lengths)):
         for value in values:
             try:
-                _positive(control, value)
+                value = _v.positive(control, value)
                 if control == "angle":
                     if value >= 90:
                         raise ValueError("angle must be less than 90 degrees from vertical")
@@ -136,7 +131,7 @@ def sweep_simple(
                     h = value - weight * water_depth
                 else:
                     h = weight * (value - water_depth) * (value + water_depth) / (2 * water_depth)
-                _positive("horizontal tension", h)
+                _v.positive("horizontal tension", h)
                 a = h / weight
                 length = math.sqrt(water_depth * (water_depth + 2 * a))
                 # E1 half-angle identity conditions nearly horizontal spans.
@@ -148,7 +143,7 @@ def sweep_simple(
                 )
                 _finite_state(state)
                 cases.append(state)
-            except (ValueError, OverflowError) as exc:
+            except (TypeError, ValueError, OverflowError) as exc:
                 rejected.append(RejectedCase(control, value, None, str(exc)))
     return SweepResult(tuple(cases), tuple(rejected))
 
@@ -193,13 +188,14 @@ def sweep_lazy_wave(
     for total in suspended_lengths:
         for control, value in controls:
             try:
-                for name, number in (("weight", weight), ("buoyancy_start", buoyancy_start),
-                                     ("buoyancy_length", buoyancy_length),
-                                     ("net_buoyancy", net_buoyancy), ("length", total),
-                                     (control, value)):
-                    _positive(name, number)
+                weight = _v.positive("weight", weight)
+                buoyancy_start = _v.positive("buoyancy_start", buoyancy_start)
+                buoyancy_length = _v.positive("buoyancy_length", buoyancy_length)
+                net_buoyancy = _v.positive("net_buoyancy", net_buoyancy)
+                total = _v.positive("length", total)
+                value = _v.positive(control, value)
                 upper = total - buoyancy_start - buoyancy_length
-                _positive("upper suspended length", upper)
+                _v.positive("upper suspended length", upper)
                 v1 = weight * buoyancy_start
                 v2 = v1 - net_buoyancy * buoyancy_length
                 vt = v2 + weight * upper
@@ -213,7 +209,7 @@ def sweep_lazy_wave(
                     if value <= vt:
                         raise ValueError("top tension must exceed vertical top force")
                     h = math.sqrt((value - vt) * (value + vt))
-                _positive("horizontal tension", h)
+                _v.positive("horizontal tension", h)
                 x = z = v = curvature = 0.0
                 for length, w in ((buoyancy_start, weight), (buoyancy_length, -net_buoyancy),
                                   (upper, weight)):
@@ -225,7 +221,9 @@ def sweep_lazy_wave(
                 _, buoy_dz, _, _ = _section(h, v1, -net_buoyancy, buoyancy_length)
                 _, to_sag, _, _ = _section(h, v2, weight, -v2 / weight)
                 hog, sag = z1 + to_hog, z1 + buoy_dz + to_sag
-                if sag <= 0 or z <= hog:
+                # Cancellation of the section rises can leave a few ulps at contact.
+                clearance_tol = 8 * math.ulp(max(z1, abs(buoy_dz), abs(to_sag)))
+                if sag <= clearance_tol or z <= hog:
                     raise ValueError("lazy wave crosses seabed or rises above hang-off")
                 state = PlanningState(
                     control, value, z, x, total, h, vt, math.hypot(h, vt),
@@ -233,7 +231,7 @@ def sweep_lazy_wave(
                 )
                 _finite_state(state)
                 cases.append(state)
-            except (ValueError, OverflowError) as exc:
+            except (TypeError, ValueError, OverflowError) as exc:
                 rejected.append(RejectedCase(control, value, total, str(exc)))
     return SweepResult(tuple(cases), tuple(rejected))
 

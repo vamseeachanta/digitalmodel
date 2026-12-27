@@ -30,6 +30,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from digitalmodel.common._screening import require_non_negative, require_positive
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.units import PA_PER_PSI
 
@@ -117,14 +118,20 @@ def check_compatibility(
         )
 
     # 2. Bore match within tolerance.
-    if abs(stack.bore_inch - wellhead.bore_inch) > bore_tolerance_inch:
+    stack_bore = require_positive("stack.bore_inch", stack.bore_inch)
+    well_bore = require_positive("wellhead.bore_inch", wellhead.bore_inch)
+    tolerance = require_non_negative("bore_tolerance_inch", bore_tolerance_inch)
+    if abs(stack_bore - well_bore) > tolerance:
         reasons.append(
             f"bore: stack {stack.bore_inch:.4g} in != wellhead "
             f"{wellhead.bore_inch:.4g} in (tol {bore_tolerance_inch:.4g} in)"
         )
 
     # 3. Connector / hub family match.
-    if stack.connector_class is not wellhead.connector_class:
+    if any(not isinstance(family, ConnectorClass) or family is ConnectorClass.OTHER
+           for family in (stack.connector_class, wellhead.connector_class)):
+        reasons.append("connector: mating family is unknown")
+    elif stack.connector_class is not wellhead.connector_class:
         reasons.append(
             f"connector: stack {stack.connector_class.value} cannot mate "
             f"wellhead {wellhead.connector_class.value} hub family"

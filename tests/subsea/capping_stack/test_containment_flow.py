@@ -231,3 +231,40 @@ def test_native_transient_rejects_invalid_grid_or_boundary(key, value):
     inputs[key] = value
     with pytest.raises(ValueError):
         transient_shut_in(**inputs)
+
+
+def _linear_well(length, reservoir, outlet, gain, **history):
+    from digitalmodel.subsea.capping_stack.containment_flow import transient_shut_in
+
+    area = math.pi * 0.1**2 / 4
+    pi = 9 * area / 1e6
+    return transient_shut_in(
+        **history, reservoir_pressure=reservoir, column_density=1000, gravity=9.80665,
+        vertical_depth=length, bore_length=length, bore_diameter=0.1, friction_factor=0,
+        acoustic_speed=1000, rated_working_pressure=34.5e6, outlet_pressure=outlet,
+        reverse_productivity=pi, inflow=lambda p: pi * max(reservoir - p, 0),
+        choke_capacity=lambda p: gain * area * (p - outlet) / 1e6,
+    )
+
+
+def test_closure_knot_captures_reflected_peak():
+    result = _linear_well(1000, 37.80665e6, 18e6, 1, time_s=[0, 2.25],
+                          openings=[1, 0], cells=2, duration=3)
+    # Return at 2L/a = 2 s, reflection (1-9)/(1+9), valve opening 8/9 at 0.25 s.
+    assert result.peak_time_s == 2.25
+    assert result.peak_pressure_pa == pytest.approx((27 + 9 - 1.6 * 9 / 17) * 1e6)
+    assert not result.peak_containment.is_contained
+
+
+def test_positive_formation_intersection_with_negative_zero_flow_trial():
+    result = _linear_well(200, 7.96133e6, 0.5e6, 2, time_s=[0, 0.1, 0.2],
+                          openings=[1, 1, 0], cells=20, duration=0.2)
+    # PI times 1 MPa drawdown equals choke flow at 4.5 MPa differential.
+    assert result.flow_rate_m3_s[:11] == pytest.approx([9 * math.pi * 0.1**2 / 4] * 11)
+    assert result.wellhead_pressure_pa[:11] == pytest.approx([5e6] * 11)
+
+
+def test_unresolved_knot_withholds_peak():
+    with pytest.raises(ValueError, match="closure knot"):
+        _linear_well(1000, 37.80665e6, 18e6, 1, time_s=[0, 2.251],
+                     openings=[1, 0], cells=2, duration=3)

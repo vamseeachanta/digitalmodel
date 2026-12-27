@@ -87,9 +87,9 @@ def _containment(rwp):
 
 def _compat(rating):
     stack = SimpleNamespace(pressure_class=SimpleNamespace(value=rating), bore_inch=10.0,
-                            connector_class="c")
+                            connector_class=cs_if.ConnectorClass.H4_18_75)
     wellhead = SimpleNamespace(pressure_class=SimpleNamespace(value=10000), bore_inch=10.0,
-                               connector_class="c")
+                               connector_class=cs_if.ConnectorClass.H4_18_75)
     return cs_if.check_compatibility(stack, wellhead).compatible
 
 
@@ -108,7 +108,7 @@ def _fatigue_status(damage):
 
 
 def _limits(**kw):
-    result = SimpleNamespace(top_tension=1000.0, touchdown_angle=30.0, max_curvature=0.01)
+    result = SimpleNamespace(converged=True, top_tension=1000.0, touchdown_angle=30.0, max_curvature=0.01)
     return cat_simple.SimpleCatenaryAnalyzer.check_design_limits(None, result, **kw)["all_pass"]
 
 
@@ -117,7 +117,8 @@ STEEL = ConnectorMaterial(name="X65", smys=448e6)
 
 
 def _connector(**changes):
-    values = dict(internal_pressure=34.5e6, applied_axial=200e3, applied_moment=80e3, preload=8e6)
+    values = dict(internal_pressure=34.5e6, applied_axial=200e3, applied_moment=80e3,
+                  preload=8e6, seal_mean_diameter=0.233)
     return verify_connector(SECTION, STEEL, **(values | changes)).passed
 
 

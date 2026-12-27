@@ -10,7 +10,7 @@ from digitalmodel.subsea.catenary_riser import models, report
 from digitalmodel.subsea.catenary_riser.planning import PlanningLimits
 from digitalmodel.subsea.catenary_riser.simple_catenary import SimpleCatenaryAnalyzer
 
-RESULT = SimpleNamespace(top_tension=1000.0, touchdown_angle=5.0, max_curvature=0.002)
+RESULT = SimpleNamespace(converged=True, top_tension=1000.0, touchdown_angle=5.0, max_curvature=0.002)
 
 
 def _check(**limits):

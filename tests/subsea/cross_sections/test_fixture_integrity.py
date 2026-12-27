@@ -1,0 +1,110 @@
+"""Synthetic annulus and packed tube input checks."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+from ruamel.yaml import YAML
+
+from digitalmodel.subsea.cross_sections import (
+    CrossSectionDefinition, DesignMetadata, PackedComponent, UnitValue,
+    dump_cross_section_fixture, load_cross_section_fixture, validate_cross_section,
+)
+from digitalmodel.subsea.cross_sections.calculations import calculate_annular_layer
+
+SOURCE = dict(source_id="synthetic", source_type="project_assumption")
+
+
+def pipe():
+    return CrossSectionDefinition(
+        id="pipe", name="pipe", family="rigid_pipeline_flowline", duty="static",
+        description="wrapping 50 μm", provenance=[SOURCE],
+        radial_layers=[dict(name="steel", role="wall", material="steel", provenance=SOURCE,
+                            inner_diameter=dict(value=0.18, unit="m"),
+                            outer_diameter=dict(value=0.20, unit="m"),
+                            density=dict(value=7850, unit="kg/m^3"))],
+    )
+
+
+@pytest.mark.parametrize("suffix", [".json", ".yaml"])
+def test_utf8_roundtrip_with_legacy_default(tmp_path, monkeypatch, suffix):
+    path = tmp_path / ("pipe" + suffix)
+    original = Path.open
+
+    def legacy_open(self, mode="r", buffering=-1, encoding=None, **kwargs):
+        if encoding in (None, "locale"):
+            encoding = "cp1252"
+        return original(self, mode, buffering, encoding, **kwargs)
+
+    monkeypatch.setattr(Path, "open", legacy_open)
+    dump_cross_section_fixture(pipe(), path)
+    assert load_cross_section_fixture(path).description == "wrapping 50 μm"
+
+
+def test_interrupted_yaml_keeps_original(tmp_path, monkeypatch):
+    path = tmp_path / "pipe.yaml"
+    dump_cross_section_fixture(pipe(), path)
+    before = path.read_bytes()
+
+    def interrupt(self, data, stream):
+        stream.write("partial")
+        raise OSError("write interrupted")
+
+    monkeypatch.setattr(YAML, "dump", interrupt)
+    with pytest.raises(OSError):
+        dump_cross_section_fixture(pipe(), path)
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("suffix", [".json", ".yaml"])
+def test_edited_density_cannot_replace_valid_fixture(tmp_path, suffix):
+    path = tmp_path / ("pipe" + suffix)
+    section = pipe()
+    dump_cross_section_fixture(section, path)
+    before = path.read_bytes()
+    section.radial_layers[0].density.value = float("nan")
+    assert not validate_cross_section(section).is_valid
+    with pytest.raises(ValueError):
+        dump_cross_section_fixture(section, path)
+    assert path.read_bytes() == before
+
+
+def test_linear_mass_is_not_density():
+    layer = pipe().radial_layers[0]
+    assert calculate_annular_layer(layer).mass_per_length_kg_m == pytest.approx(46.856854)
+    layer.density = UnitValue(value=46.856854, unit="kg/m")
+    with pytest.raises(ValueError, match="density"):
+        calculate_annular_layer(layer)
+
+
+def tube(wall, count=1):
+    return PackedComponent(name="tube", component_type="steel_tube", service_role="hydraulic",
+                           material="steel", count=count, provenance=SOURCE,
+                           diameter=dict(value=12, unit="mm"), wall_thickness=wall,
+                           pressure_rating=dict(value=200, unit="bar"))
+
+
+def test_boolean_density():
+    with pytest.raises(ValueError):
+        UnitValue(value=np.bool_(True), unit="kg/m^3")
+
+
+@pytest.mark.parametrize("count", [True, np.bool_(True)])
+def test_boolean_count(count):
+    with pytest.raises(ValueError):
+        tube(dict(value=2, unit="mm"), count)
+
+
+@pytest.mark.parametrize("wall", [dict(value=7, unit="mm"), dict(value=0.006, unit="m"),
+                                  dict(value=0.25, unit="inch")])
+def test_hydraulic_bore(wall):
+    with pytest.raises(ValueError, match="bore"):
+        tube(wall)
+    assert tube(dict(value=0.005, unit="m")).count == 1
+
+
+def test_absolute_zero():
+    with pytest.raises(ValueError, match="design_temperature"):
+        DesignMetadata(design_temperature=dict(value=-999, unit="degC"))
+    assert DesignMetadata(design_temperature=dict(value=-273.15, unit="degC"))

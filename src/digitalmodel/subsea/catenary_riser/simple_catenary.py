@@ -103,8 +103,7 @@ class SimpleCatenaryAnalyzer:
                 "Check buoyancy - riser may float. Consider adding weight coating."
             )
 
-        if not np.isfinite(water_depth) or water_depth <= 0:
-            raise ValueError("water_depth must be finite and positive")
+        _range("water_depth", water_depth, positive=True)
 
         converged = True
         # Solve for catenary
@@ -146,8 +145,7 @@ class SimpleCatenaryAnalyzer:
         Governing equations: docs/engineering-basis.md E1-E3 (vertex origin).
         z is height, x is horizontal distance, w is weight in N/m.
         """
-        if not np.isfinite(H) or H <= 0:
-            raise ValueError("horizontal_tension must be finite and positive")
+        _range("horizontal_tension", H, positive=True)
         a = H / w
         # E1: eliminate the hyperbolic parameter using cosh² - sinh² = 1.
         s = np.sqrt(z * (z + 2 * a))
@@ -189,7 +187,8 @@ class SimpleCatenaryAnalyzer:
 
     def _solve_H_from_top_tension(self, T_top: float, z: float, w: float) -> float:
         """E2 in docs/engineering-basis.md: H = T_top - w*z > 0."""
-        if not np.isfinite(T_top) or T_top <= w * z:
+        _range("top_tension", T_top, positive=True)
+        if T_top <= w * z:
             raise ValueError("top_tension must be finite and greater than w*depth")
         return T_top - w * z
 
@@ -242,7 +241,7 @@ class SimpleCatenaryAnalyzer:
         s_points = np.linspace(0, result.arc_length, n_points)
 
         # Tension at each point
-        T_points = np.sqrt(H**2 + (w * s_points)**2)
+        T_points = np.hypot(H, w * s_points)
 
         return s_points, T_points
 
@@ -292,23 +291,28 @@ class SimpleCatenaryAnalyzer:
             Dictionary of check results
 
         Raises:
-            ValueError: when no limit is supplied. A check of nothing is not a
-                pass, so ``all_pass`` is never reported for an empty set.
+            ValueError: if the solution did not converge, no limit is supplied,
+                or a limit is invalid.
         """
         if max_top_tension is None and min_touchdown_angle is None and max_curvature is None:
             raise ValueError(
                 "no design limit supplied (max_top_tension, min_touchdown_angle or "
                 "max_curvature); nothing was checked"
             )
+        if not result.converged:
+            raise ValueError("design limits require a converged catenary")
         checks = {}
 
         if max_top_tension is not None:
+            _range("max_top_tension", max_top_tension)
             checks['top_tension_ok'] = within_limit(result.top_tension, max_top_tension)
 
         if min_touchdown_angle is not None:
+            _range("min_touchdown_angle", min_touchdown_angle)
             checks['touchdown_angle_ok'] = within_limit(min_touchdown_angle, result.touchdown_angle)
 
         if max_curvature is not None:
+            _range("max_curvature", max_curvature)
             checks['curvature_ok'] = within_limit(result.max_curvature, max_curvature)
 
         checks['all_pass'] = all(checks.values())

@@ -24,21 +24,19 @@ diameter ``D_i`` at internal pressure ``p`` (API 17D / 17R hub thrust):
 
     F_endcap = p * A_seal = p * (pi/4) * D_s^2                       (1)
 
-where ``D_s`` is the seal mean diameter (defaults to the bore D_i when not
-specified).  The total separating (tensile) demand on the connector is
+where ``D_s`` is the effective seal diameter or the welded bore.  The total separating (tensile) demand on the connector is
 
     F_sep = F_endcap + F_axial_applied                              (2)
 
 Combined-stress utilisation of the connector tubular body uses the von
-Mises equivalent of axial, bending and hoop stress against the factored
+Mises equivalent of axial, bending, radial and hoop stress against the factored
 allowable ``f_d = eta * SMYS`` (ISO 13628-1 / API 17R working-stress
 design, ``eta`` the usage factor):
 
     sigma_a = F_eff / A                                             (3a)
     sigma_b = M / Z                                                 (3b)
-    sigma_h = p * D_i / (2 t)        (thin-wall hoop)               (3c)
-    sigma_vm = sqrt((sigma_a+sigma_b)^2 - (sigma_a+sigma_b) sigma_h
-                    + sigma_h^2)                                    (4)
+    C = p * D_i² / (D_o² - D_i²), x = r / outer_radius              (3c)
+    sigma_vm² = (sigma_a ± x sigma_b - C)² + 3(C/x²)²               (4)
     U_body  = sigma_vm / f_d                                        (5)
 
 Seal residual-contact margin (preload check):
@@ -46,18 +44,19 @@ Seal residual-contact margin (preload check):
     F_residual = F_preload - F_sep                                  (6)
     U_seal     = F_seat_required / F_residual   (or inf if <= 0)    (7)
 
-A connector PASSES when every utilisation is <= 1.0.  ``governing_load`` is
+A pass requires every utilisation <= 1.0 and the applicable seal diameter.  ``governing_load`` is
 the check with the highest utilisation.
 
 Notes / assumptions
 -------------------
-* Thin-wall hoop stress (3c) is used; for D/t < ~20 a thick-wall (Lame)
-  expression would be marginally conservative — flagged for the caller.
+* Lamé stresses for zero external pressure are C ± C/x² in the hoop and
+  radial directions (see https://faculty.fairfield.edu/wdornfeld/ME311/PressCylinderHam.pdf).
+  Check both bending signs at the bore and outer surface.
 * Default usage factor ``eta = 0.67`` corresponds to ISO 13628-1 / API 17R
   normal-operating working-stress design (2/3 SMYS).  Override per load case
   (e.g. 0.80 extreme, 0.90 survival).
-* When ``seal_mean_diameter`` is not given it defaults to the pipe bore
-  ``D_i`` (conservative: full-bore thrust acting on the seal).
+* The bore gives an estimate only for a pressurised unwelded connection.
+  Acceptance requires the effective seal diameter.
 """
 
 from __future__ import annotations
@@ -163,7 +162,7 @@ def verify_connector(
     seal_seating_force : float
         Minimum residual contact force to keep the seal energised [N].
     seal_mean_diameter : float, optional
-        Seal mean diameter D_s [m]; defaults to the pipe bore D_i.
+        Seal mean diameter D_s [m]. Required for pressurised seal acceptance.
     usage_factor : float
         eta in f_d = eta * SMYS (default 0.67, ISO 13628-1 normal operation).
     connector_type : ConnectorType
@@ -174,6 +173,8 @@ def verify_connector(
     ConnectorCheckResult
     """
     notes: list = []
+    smys = _v.positive("smys", material.smys)
+    usage_factor = _v.in_range("usage_factor", usage_factor, 0, 1, low_inclusive=False)
     d_s = seal_mean_diameter if seal_mean_diameter is not None else section.inner_diameter
 
     # --- (1)-(2) end-cap thrust and total separating demand ---
@@ -185,20 +186,15 @@ def verify_connector(
     f_eff = f_endcap + applied_axial
     sigma_a = f_eff / section.area
     sigma_b = applied_moment / section.section_modulus
-    sigma_h = internal_pressure * section.inner_diameter / (2.0 * section.wall_thickness)
-    sigma_axial_total = sigma_a + sigma_b
-    sigma_vm = math.sqrt(
-        sigma_axial_total**2 - sigma_axial_total * sigma_h + sigma_h**2
+    # Lamé (3c). For each sign, (4) is convex in x, so a surface governs.
+    # At each surface the larger absolute deviation is |sigma_a-C| + x|sigma_b|.
+    c = internal_pressure * section.bore_area / section.area
+    sigma_vm = max(
+        math.hypot(abs(sigma_a - c) + x * abs(sigma_b), math.sqrt(3) * c / x**2)
+        for x in (section.inner_diameter / section.outer_diameter, 1.0)
     )
-    allowable = usage_factor * material.smys
+    allowable = usage_factor * smys
     u_body = sigma_vm / allowable
-
-    d_over_t = section.outer_diameter / section.wall_thickness
-    if d_over_t < 20.0:
-        notes.append(
-            f"D/t = {d_over_t:.1f} < 20: thin-wall hoop (Eq 3c) is approximate; "
-            "consider thick-wall (Lame) for a refined check."
-        )
 
     # --- (6)-(7) seal residual-contact / preload margin ---
     if connector_type is ConnectorType.WELDED:
@@ -206,6 +202,8 @@ def verify_connector(
         u_seal = 0.0
         notes.append("Welded connector: no make-up preload; seal check skipped.")
     else:
+        preload = _v.non_negative("preload", preload)
+        seal_seating_force = _v.non_negative("seal_seating_force", seal_seating_force)
         f_residual = preload - f_separation
         if f_residual <= 0.0:
             u_seal = float("inf")
@@ -218,6 +216,11 @@ def verify_connector(
     # --- governing load + pass/fail ---
     governing = "connector_body" if u_body >= u_seal else "seal_preload"
     passed = (within_limit(u_body, 1.0)) and (within_limit(u_seal, 1.0))
+
+    if (connector_type is not ConnectorType.WELDED and internal_pressure != 0
+            and seal_mean_diameter is None):
+        notes.append("Bore estimate only. Seal acceptance requires seal_mean_diameter.")
+        passed = False
 
     return ConnectorCheckResult(
         utilisation_body=u_body,

@@ -7,7 +7,7 @@ ABOUTME: Data models for catenary riser analysis including simple catenary,
 lazy wave configurations, buoyancy modules, and results per DNV-OS-F201 and API RP 1111.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional, List, Dict
 from enum import Enum
 from numbers import Real
@@ -169,6 +169,10 @@ class RiserConfiguration:
     gravity: float = 9.81  # m/s²
 
     def __post_init__(self):
+        # Presets are mutable. Keep edits local to this configuration.
+        self.material = replace(self.material)
+        self.internal_fluid = replace(self.internal_fluid)
+        self.external_fluid = replace(self.external_fluid)
         for name in ("outer_diameter", "wall_thickness", "length", "gravity"):
             _range(name, getattr(self, name), positive=True)
         if 2 * self.wall_thickness >= self.outer_diameter:
@@ -299,9 +303,8 @@ class BuoyancyModule:
         _range("gravity", gravity, positive=True)
         # The required inner diameter includes the riser coating; its displaced
         # area is already included in the bare riser effective weight.
-        if not (np.isfinite(riser_outer_diameter) and
-                np.isfinite(self.outer_diameter) and
-                0 < riser_outer_diameter < self.outer_diameter):
+        _range("riser_outer_diameter", riser_outer_diameter, positive=True)
+        if not (np.isfinite(self.outer_diameter) and riser_outer_diameter < self.outer_diameter):
             raise ValueError("module diameter must exceed the positive coated riser diameter")
         # Volume displaced
         if self.outer_coating_thickness:
@@ -438,7 +441,7 @@ class CatenaryRiserResult:
 
 @dataclass
 class LazyWaveResult:
-    """Results from lazy wave riser analysis"""
+    """At the hog bend V=0, so tension is a local minimum for constant H."""
     # Configuration
     configuration_name: str
 
@@ -455,7 +458,7 @@ class LazyWaveResult:
     # Forces
     top_tension: float  # N
     tension_at_sag_bend: float  # N (minimum tension point)
-    tension_at_hog_bend: float  # N (local maximum)
+    tension_at_hog_bend: float  # N (local minimum)
     touchdown_tension: float  # N
 
     # Angles
@@ -498,7 +501,7 @@ class EffectiveWeightResult:
 
     def to_dict(self) -> Dict[str, float]:
         """Export to dictionary"""
-        return {
+        data = {
             'steel_weight_N_per_m': self.steel_weight,
             'coating_weight_N_per_m': self.coating_weight,
             'contents_weight_N_per_m': self.contents_weight,
@@ -507,6 +510,11 @@ class EffectiveWeightResult:
             'total_dry_weight_N_per_m': self.total_dry_weight,
             'total_submerged_weight_N_per_m': self.total_submerged_weight,
         }
+        if self.buoyancy_module_force is not None:
+            data['buoyancy_module_force_N_per_m'] = self.buoyancy_module_force
+        if self.effective_weight_with_buoyancy is not None:
+            data['effective_weight_with_buoyancy_N_per_m'] = self.effective_weight_with_buoyancy
+        return data
 
 
 # ============================================================================

@@ -26,9 +26,8 @@ def validate_cross_section(definition: CrossSectionDefinition | dict[str, Any]) 
 
     try:
         if isinstance(definition, CrossSectionDefinition):
-            parsed = definition
-        else:
-            parsed = CrossSectionDefinition.model_validate(definition)
+            definition = definition.model_dump()
+        parsed = CrossSectionDefinition.model_validate(definition)
     except ValidationError as exc:
         errors = [_error_to_issue(error) for error in exc.errors()]
         return ValidationReport(

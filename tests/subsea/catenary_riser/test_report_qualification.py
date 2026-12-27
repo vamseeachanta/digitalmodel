@@ -397,3 +397,25 @@ def test_saved_reports_use_utf8_and_lf(tmp_path, saved_renderer, monkeypatch):
         content = path.read_bytes()
         assert "Synthetic café.".encode("utf-8") in content
         assert b"\r" not in content
+
+
+def test_boolean_fatigue_factor(tmp_path):
+    data = supplied_data()
+    row = data.fatigue_results[0]
+    row.damage_per_year, row.design_life_years = 1 / 41, 25
+    assert row.status == "FAIL"  # 25 * 2 / 41 > 1
+    row.design_fatigue_factor = True
+    assert row.status == data.overall_status == "N/A"
+    output = read_outputs(data, tmp_path)
+    assert "<td>not evaluated</td>" in output["html"]
+    assert "| not evaluated |" in output["markdown"]
+
+
+def test_fractional_required_life(tmp_path):
+    data = supplied_data()
+    row = data.fatigue_results[0]
+    row.damage_per_year, row.design_life_years = 1 / 4.5, 2.5
+    assert row.status == "FAIL"  # required 5 yr exceeds 4.5 yr
+    output = read_outputs(data, tmp_path)
+    assert "<td>2.5</td><td>2.00</td>" in output["html"]
+    assert "| 2.5 | 2.00 |" in output["markdown"]

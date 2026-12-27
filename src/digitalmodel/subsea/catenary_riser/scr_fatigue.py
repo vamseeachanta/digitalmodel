@@ -36,8 +36,8 @@ def keulegan_carpenter_number(
     KC = U_m * T / D
 
     KC characterises the ratio of fluid particle displacement to pipe diameter
-    in oscillatory flow. Low KC (< ~10) indicates drag-dominated flow where
-    soil interaction effects on TDZ fatigue are significant (OTC2001-13109).
+    in oscillatory flow. For sinusoidal flow the Morison peak drag to
+    inertia ratio is Cd*KC/(pi²*Cm). Low KC favours inertia for fixed coefficients.
 
     Args:
         u_m: Maximum oscillatory flow velocity amplitude [m/s].
@@ -132,7 +132,7 @@ def fatigue_damage_tdz(
         _checks.require_non_negative(f"cycle_counts[{i}]", n_i)
     fractions = []
     for i, (sigma, n_i, kc) in enumerate(zip(stress_ranges, cycle_counts, kc_numbers)):
-        _checks.require_positive(f"stress_ranges[{i}]", sigma)
+        sigma = _checks.require_positive(f"stress_ranges[{i}]", sigma)
         _checks.require_non_negative(f"kc_numbers[{i}]", kc)
         soil_factor = soil_interaction_fatigue_factor(kc)
         n_f = float(a_param / sigma**m_param)

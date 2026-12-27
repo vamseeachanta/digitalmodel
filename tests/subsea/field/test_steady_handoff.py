@@ -286,3 +286,10 @@ def test_common_water_basis(api, case):
     assert result.aggregate.q_water == pytest.approx(0.003)
     assert result.aggregate.q_oil == result.aggregate.q_gas == 0
     assert result.accepted_inlet.basis.phase == "water"
+
+
+@pytest.mark.parametrize("missing", ["jumpers", "basis"])
+def test_missing_topology_inputs(api, case, missing):
+    invalid = replace(case, jumpers=None) if missing == "jumpers" else change_tree(case, basis=None)
+    with pytest.raises(ValueError):
+        api.steady_handoff(invalid)

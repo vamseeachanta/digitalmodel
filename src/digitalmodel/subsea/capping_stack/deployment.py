@@ -17,10 +17,9 @@ volume (DNV-ST-N001 / Archimedes):
 
     W_sub = (m_air - rho_w * V_disp) * g                            (1)
 
-Dynamic hook load applied through the crane during the splash-zone /
-lowering phase, with dynamic amplification factor DAF:
+Governing hook load for dry pickup and dynamic lowering:
 
-    F_hook = DAF * W_sub                                            (2)
+    F_hook = max(m_air * g, DAF * W_sub)                                            (2)
 
 Lift utilisation against the crane safe working load:
 
@@ -36,9 +35,8 @@ Notes / assumptions
 * DAF defaults to 2.0, a representative splash-zone value (DNV-ST-N001
   uses a hydrodynamic + dynamic factor that is sea-state dependent; a
   full DAF derivation is a follow-on).  Override per project.
-* Displaced volume defaults to the dry envelope volume from ``mass_air``
-  and a steel-structure bulk density of 4000 kg/m^3 (open-frame stack,
-  ~half solid steel) when ``displaced_volume`` is not supplied.
+* Flooded voids displace no water. Omitted volume gives no buoyancy credit.
+  Gravity lowering requires positive submerged weight.
 """
 
 from __future__ import annotations
@@ -50,7 +48,6 @@ from digitalmodel.common.limits import within_limit
 
 G = 9.80665
 SEAWATER_DENSITY = 1025.0
-STACK_BULK_DENSITY = 4000.0   # open-frame steel structure effective bulk density
 
 
 @dataclass(frozen=True)
@@ -130,14 +127,13 @@ def feasibility(
             raise ValueError(f"{name} must be finite and >= 0")
     v_disp = stack.displaced_volume
     if v_disp is None:
-        v_disp = stack.mass_air / STACK_BULK_DENSITY
-        notes.append(
-            f"displaced_volume defaulted from bulk density "
-            f"{STACK_BULK_DENSITY:.0f} kg/m^3 -> {v_disp:.3f} m^3"
-        )
+        v_disp = 0.0
+        notes.append("No displaced volume supplied. No buoyancy credit taken.")
 
     w_sub = submerged_weight(stack.mass_air, v_disp, seawater_density)
-    f_hook = scenario.daf * w_sub
+    if w_sub <= 0:
+        raise ValueError("gravity lowering requires positive submerged weight")
+    f_hook = max(stack.mass_air * G, scenario.daf * w_sub)
     u_lift = f_hook / scenario.crane_swl
 
     lift_ok = within_limit(u_lift, 1.0)

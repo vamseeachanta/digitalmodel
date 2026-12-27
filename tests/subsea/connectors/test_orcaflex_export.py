@@ -188,7 +188,7 @@ def test_zero_bending_and_torsional_stiffness_are_preserved():
 
 
 def test_nonfinite_section_is_rejected():
-    """PipeSection permits infinite OD, so the export boundary checks it."""
+    """Reject infinite OD before export."""
     with pytest.raises(ValueError, match="section"):
         build_jumper_line_type(
             get_jumper_spec(JumperType.FLEXIBLE), PipeSection(math.inf, 0.025),

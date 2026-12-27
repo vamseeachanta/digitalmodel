@@ -17,6 +17,14 @@ Source citations resolve at BASE, except citations to `docs/registry/implementat
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Current calculation update for FIX 109. The findings below describe the pinned revision.
+The connector screen now checks both bending signs at the bore and outside surface with
+Lamé pressure stresses. The R1 example with a supplied 233 mm seal gives body utilisation
+0.78634. A pressurised mechanical or clamped connection needs a supplied seal diameter
+for acceptance. The bending check includes MBR/R when the caller supplies
+`minimum_bend_radius`. Otherwise the verdict covers stress only.
+See [the worked checks](../../../../../tests/subsea/connectors/test_connector_design.py).
+
 ## 1. Purpose and scope
 
 The package computes annular section properties, pressure thrust, connector body and seal utilisation, restrained thermal loads, elastic curvature stress, signed-radius fatigue assessment and a structural line-type export. `[src/digitalmodel/subsea/connectors/__init__.py:L4-L29]` On main it also exports `build_jumper_line`, which assembles one fixed-end line between supplied hub positions and end orientations. `[src/digitalmodel/subsea/connectors/__init__.py:L11-L18]` (main 205ab782a)

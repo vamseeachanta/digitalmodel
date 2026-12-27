@@ -296,7 +296,7 @@ def airlift_energy_screen(
         )
     )
     potential_power_per_flow = (
-        liquid_density_kg_m3 * gravity_m_s2 * lift_above_surface_m
+        float(liquid_density_kg_m3) * gravity_m_s2 * lift_above_surface_m
     )
     if not isfinite(potential_power_per_flow) or potential_power_per_flow <= 0:
         return AirliftEnergy(

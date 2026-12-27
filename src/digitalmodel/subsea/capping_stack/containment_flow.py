@@ -309,7 +309,7 @@ def transient_shut_in(
         time_s: Closure-knot times [s], beginning at zero and increasing.
         openings: Capacity fractions at knots, nonincreasing and ending at zero.
         acoustic_speed: Qualified constant acoustic speed [m/s].
-        cells: Equal well-reach intervals, integer >= 2.
+        cells: Minimum equal well-reach intervals, integer >= 2.
         duration: Duration [s], including full closure and at least one grid step.
         reverse_productivity: Explicit injection PI [m3/(s*Pa)] above reservoir
             pressure; zero models a nonreturn formation boundary.
@@ -332,7 +332,8 @@ def transient_shut_in(
         or explicit reverse PI. The choke boundary intersects the outgoing
         characteristic with the supplied pressure-dependent capacity. Opening
         is interpolated linearly between closure knots. The grid has dt=dx/a;
-        closure faster than dt is unresolved, and cavitation is not modeled.
+        refine up to eightfold to sample every closure knot or reject the grid.
+        Cavitation is not modeled.
     """
     _validate_stages(time_s, openings, [0.0]*len(time_s))
     _positive(acoustic_speed=acoustic_speed, duration=duration,
@@ -348,6 +349,15 @@ def transient_shut_in(
     dt = length / (cells * acoustic_speed)
     if duration < dt:
         raise ValueError("duration must include at least one characteristic step")
+    # Keep dx/a = dt. Bound automatic refinement since work grows quadratically.
+    for factor in range(1, 9):
+        ticks = [t / (dt / factor) for t in time_s]
+        if all(abs(t - round(t)) <= 4 * math.ulp(t) for t in ticks):
+            cells *= factor
+            dt /= factor
+            break
+    else:
+        raise ValueError("choose cells that resolve every closure knot")
     return _well_march(initial, time_s, openings, acoustic_speed, cells, dt,
                        math.ceil(duration / dt), reverse_productivity,
                        rated_working_pressure, well_inputs)
@@ -369,7 +379,10 @@ def _formation_boundary(
     """Intersect production/injection response with the incoming characteristic."""
     bottom_at_zero = incoming + head
     if bottom_at_zero <= 0:
-        raise ValueError("formation boundary left the positive-pressure model domain")
+        # The zero-flow intercept can lie below the physical production branch.
+        bottom = _bisect(lambda p: (p - bottom_at_zero) / impedance - _rate(inflow, p),
+                         math.nextafter(0.0, 1.0), reservoir)
+        return bottom - head, (bottom - bottom_at_zero) / impedance
     if bottom_at_zero >= reservoir:
         flow = -reverse_pi*(bottom_at_zero-reservoir)/(1+reverse_pi*impedance)
     else:

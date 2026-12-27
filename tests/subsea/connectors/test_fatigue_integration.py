@@ -203,7 +203,8 @@ def test_invalid_radius_history_is_rejected(radii):
                              PipeSection(0.2, 0.02), radii, **settings())
 
 
-@pytest.mark.parametrize("changes", [dict(youngs_modulus_pa=0),
+@pytest.mark.parametrize("changes", [dict(youngs_modulus_pa=True),
+                                     dict(youngs_modulus_pa=0),
                                      dict(youngs_modulus_pa=math.inf),
                                      dict(stress_concentration_factor=0.5),
                                      dict(stress_concentration_factor=math.nan)])

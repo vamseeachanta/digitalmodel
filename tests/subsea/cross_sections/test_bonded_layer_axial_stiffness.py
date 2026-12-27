@@ -218,3 +218,8 @@ def test_mutated_modulus_and_provenance_are_revalidated():
     item.modulus_provenance.source_id = " "
     with pytest.raises(ValueError):
         bonded_axial_stiffness([item])
+
+
+def test_boolean_modulus():
+    with pytest.raises(ValueError, match="youngs_modulus_pa"):
+        layer(0.18, 0.20, True)
