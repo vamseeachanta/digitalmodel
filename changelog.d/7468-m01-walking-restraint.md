@@ -1,0 +1,1 @@
+- M01 Hobbs screening cases now carry the line length and end conditions; `evaluate_case` caps the driving force of a line with a free end at mu_a * W * L (mu_a * W * L / 2 with both ends free), so the walking model is no longer screened as fully restrained (#7468 after-merge read).

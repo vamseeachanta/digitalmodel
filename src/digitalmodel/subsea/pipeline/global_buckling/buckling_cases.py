@@ -9,7 +9,10 @@ and lateral friction) into solver-neutral case specs (geometry, material,
 environment, soil, load case, criteria). ``evaluate_case`` screens one spec
 with the existing engine: the fully restrained effective axial force by
 :func:`effective_driving_force` against the snap-through force of every
-finite mode by :func:`screen_modes`.
+finite mode by :func:`screen_modes`. A spec whose geometry gives the line
+length and both end conditions (``line_length_m``, ``end_a``, ``end_b``) has
+that force capped by :func:`friction_limited_force`: a line with a free end
+cannot be fully restrained (#7468 after-merge read).
 
 Expansion refuses a catalogue whose coefficients differ from the engine's
 ``MODE_CONSTANTS``, so the cases and the engine cannot drift apart.
@@ -37,6 +40,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate as _v
 from digitalmodel.data_systems.engineering_databases import (
     load_f110_friction_bounds,
     load_lateral_buckling,
@@ -301,25 +305,109 @@ def expand_cases(
     return cases
 
 
+RESTRAINED_ENDS = ("Anchored", "Fixed")
+FREE_END = "Free"
+_FULLY_RESTRAINED = "fully restrained"
+_ASSUMED_RESTRAINED = (
+    f"{_FULLY_RESTRAINED} (assumed: the case gives no line length and end conditions)"
+)
+
+
+def friction_limited_force(
+    *,
+    axial_friction: float,
+    submerged_weight_N_m: float,
+    line_length_m: float,
+    end_a: str,
+    end_b: str,
+) -> float:
+    """Largest effective axial force [N] axial friction can build in the line.
+
+    A free end carries no effective axial force; friction mu_a * W per metre
+    builds it up from there. So the force cannot exceed mu_a * W * L with one
+    end free, or mu_a * W * L / 2 (at mid-line) with both ends free. With both
+    ends restrained ("Anchored" or "Fixed") friction sets no limit and the
+    result is ``math.inf``.
+
+    Domain: ``axial_friction``, ``submerged_weight_N_m`` and ``line_length_m``
+    are finite and positive real scalars (Python or NumPy integers and floats;
+    booleans, NaN, None, time, complex and text values are refused).
+    ``end_a`` and ``end_b`` are "Anchored", "Fixed" or "Free" (OrcaFlex
+    connection names, case-sensitive); any other end, such as a vessel, is
+    refused as not established.
+    """
+    mu = _v.positive("axial_friction", axial_friction)
+    weight = _v.positive("submerged_weight_N_m", submerged_weight_N_m)
+    length = _v.positive("line_length_m", line_length_m)
+    free = 0
+    for name, end in (("end_a", end_a), ("end_b", end_b)):
+        if not isinstance(end, str):
+            raise TypeError(f"{name} must be a string, got {end!r}")
+        if end == FREE_END:
+            free += 1
+        elif end not in RESTRAINED_ENDS:
+            raise ValueError(
+                f"{name} {end!r}: axial restraint {NOT_ESTABLISHED}; give "
+                f"{', '.join(RESTRAINED_ENDS)} or {FREE_END}"
+            )
+    if free == 0:
+        return math.inf
+    return mu * weight * length / free
+
+
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     """Screen one case against the snap-through force of modes 1-4.
 
     The status stays ``incomplete``: the friction coefficients are caller
     inputs and the DNV-RP-F110 criteria are not established.
+
+    The driving force is the fully restrained effective axial force, capped
+    by :func:`friction_limited_force` when the geometry gives
+    ``line_length_m``, ``end_a`` and ``end_b`` (all three or none). The cap
+    is the largest force anywhere along the line, so a case under it is not
+    susceptible anywhere; the force at a given buckle site may be lower.
+
+    Domain: the friction coefficients are finite positive real scalars; the
+    pipe, material and load values are checked by :class:`PipeSection` and
+    :func:`effective_driving_force` (finite; positive dimensions, weight,
+    modulus and expansion; non-negative temperature rise, pressure and lay
+    tension; Poisson ratio in (-1, 0.5]); all through
+    ``digitalmodel.common.validate``.
     """
     g, m, soil_spec, load = case["geometry"], case["material"], case["soil"], case["load_case"]
+    axial_friction = _v.positive("axial_friction", soil_spec["axial_friction"])
+    lateral_friction = _v.positive("lateral_friction", soil_spec["lateral_friction"])
+    ends = [key for key in ("line_length_m", "end_a", "end_b") if key in g]
+    if ends and len(ends) != 3:
+        raise ValueError(
+            f"case {case['case_id']!r}: end conditions need line_length_m, end_a and "
+            f"end_b together, got only {', '.join(ends)}"
+        )
     pipe = PipeSection.from_dimensions(
         e_modulus_pa=m["e_modulus_pa"], od_m=g["od_m"], wt_m=g["wt_m"],
         submerged_weight_N_m=g["submerged_weight_n_per_m"],
         thermal_expansion_per_K=m["thermal_expansion_per_K"],
     )
-    soil = SoilResistance(axial_friction=soil_spec["axial_friction"],
-                          lateral_friction=soil_spec["lateral_friction"])
-    driving = effective_driving_force(
+    soil = SoilResistance(axial_friction=axial_friction, lateral_friction=lateral_friction)
+    restrained = effective_driving_force(
         pipe, temperature_rise_K=load["temperature_rise_K"],
         internal_pressure_pa=load["internal_pressure_pa"], poisson_ratio=m["poisson_ratio"],
         residual_lay_tension_N=load["residual_lay_tension_N"],
     )
+    driving, restraint = restrained, _ASSUMED_RESTRAINED
+    if ends:
+        limit = friction_limited_force(
+            axial_friction=axial_friction, submerged_weight_N_m=pipe.submerged_weight_N_m,
+            line_length_m=g["line_length_m"], end_a=g["end_a"], end_b=g["end_b"],
+        )
+        ends_text = f"End A {g['end_a']}, End B {g['end_b']}"
+        if limit < restrained:
+            driving = limit
+            half = " / 2" if g["end_a"] == g["end_b"] == FREE_END else ""
+            restraint = (f"friction-limited ({ends_text}): mu_a * W * L{half} = {limit:.6g} N "
+                         f"is below the fully restrained {restrained:.6g} N")
+        else:
+            restraint = f"{_FULLY_RESTRAINED} ({ends_text})"
     # A line in net tension (zero driving force) cannot buckle; the governing
     # mode is still the one with the lowest snap-through force.
     governing = screen_modes(pipe, soil, driving if driving > 0.0 else 1.0,
@@ -331,6 +419,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         "case_id": case["case_id"],
         "status": "incomplete",
         "driving_force_N": driving,
+        "fully_restrained_force_N": restrained,
+        "restraint": restraint,
         "governing_mode": governing.mode.value,
         "critical_force_N": critical,
         "critical_buckle_length_m": governing.critical_state.buckle_length_m,

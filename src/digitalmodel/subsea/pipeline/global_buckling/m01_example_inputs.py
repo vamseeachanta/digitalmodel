@@ -36,6 +36,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate as _v
+
 from .buckling_cases import expand_cases
 
 EXAMPLES = (Path(__file__).resolve().parents[5]
@@ -46,7 +48,8 @@ VARIANTS = {
 }
 NOT_ESTABLISHED = "not established"
 _TE = 1000.0  # te/m^3 to kg/m^3
-_KPA = 1000.0  # kPa to Pa
+_KPA = 1000.0  # kPa (kN/m^2) to Pa
+_KN = 1000.0  # kN to N
 _LINE_TYPE = "Pipeline type"
 _LINE = "Pipeline"
 
@@ -65,9 +68,15 @@ def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
 def _expansion_coefficient(general: dict[str, Any]) -> float:
     table = _named(general["ExpansionTables"], "Expansion table steel")
     rows = table["ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor"]
-    points = [(float(t), float(f)) for t, _, f in rows]
+    if not rows:
+        raise ValueError("expansion table is empty; no coefficient")
+    points = [(_v.non_negative("expansion table temperature", t),
+               _v.positive("expansion table factor", f)) for t, _, f in rows]
     if points[0] != (0.0, 1.0):
         raise ValueError("expansion table must start at factor 1 at 0 degC")
+    if any(t == 0.0 for t, _ in points[1:]):
+        raise ValueError("expansion table repeats 0 degC; temperatures after the first row "
+                         "must be positive")
     slopes = [(f - 1.0) / t for t, f in points[1:]]
     if not slopes or max(slopes) - min(slopes) > 1e-12:
         raise ValueError("expansion table is not linear; no single coefficient")
@@ -108,7 +117,7 @@ def read_m01_inputs(variant: str, examples: str | Path = EXAMPLES) -> dict[str, 
         "line_length_m": float(sum(r[1] for r in line["LineType, Length, TargetSegmentLength"])),
         "end_a": connection[0][0],
         "end_b": connection[1][0],
-        "as_laid_tension_n": float(line["AsLaidTension"]) * _KPA,
+        "as_laid_tension_n": float(line["AsLaidTension"]) * _KN,
         "soil": {
             "line_type_axial_friction": float(line_type["SeabedAxialFrictionCoefficient"]),
             "line_type_lateral_friction": float(line_type["SeabedLateralFrictionCoefficient"]),
@@ -126,17 +135,33 @@ def read_m01_inputs(variant: str, examples: str | Path = EXAMPLES) -> dict[str, 
 
 
 def m01_pipe(row: dict[str, Any], *, gravity_m_s2: float) -> dict[str, Any]:
-    """Pipe dict for ``expand_cases``: empty pipe, coating included."""
-    if isinstance(gravity_m_s2, bool) or not isinstance(gravity_m_s2, (int, float)) \
-            or not math.isfinite(gravity_m_s2) or gravity_m_s2 <= 0:
-        raise ValueError("gravity_m_s2 must be a positive finite number")
+    """Pipe dict for ``expand_cases``: empty pipe, coating included.
+
+    Domain: ``gravity_m_s2`` and the row's ``od_m``, ``id_m`` (below ``od_m``),
+    ``steel_density_kg_m3``, ``coating_density_kg_m3`` and
+    ``seawater_density_kg_m3`` are finite positive real scalars, and
+    ``coating_thickness_m`` is finite and non-negative (Python or NumPy
+    integers and floats; booleans, NaN, None, time, complex and text values
+    are refused by ``digitalmodel.common.validate``). The wall thickness is
+    (od - id) / 2. A row whose pipe floats (negative submerged weight) is
+    returned as is; ``expand_cases`` refuses it.
+    """
+    gravity = _v.positive("gravity_m_s2", gravity_m_s2)
     p = row["pipe"]
-    outer = p["od_m"] + 2.0 * p["coating_thickness_m"]
-    steel = math.pi / 4 * (p["od_m"] ** 2 - p["id_m"] ** 2) * p["steel_density_kg_m3"]
-    coating = math.pi / 4 * (outer**2 - p["od_m"] ** 2) * p["coating_density_kg_m3"]
-    displaced = math.pi / 4 * outer**2 * row["seawater_density_kg_m3"]
-    return {"od_m": p["od_m"], "wt_m": p["wt_m"],
-            "submerged_weight_n_per_m": (steel + coating - displaced) * gravity_m_s2}
+    od = _v.positive("pipe od_m", p["od_m"])
+    id_ = _v.positive("pipe id_m", p["id_m"])
+    if id_ >= od:
+        raise ValueError(f"pipe id_m {id_!r} must be less than od_m {od!r}")
+    rho_steel = _v.positive("pipe steel_density_kg_m3", p["steel_density_kg_m3"])
+    rho_coating = _v.positive("pipe coating_density_kg_m3", p["coating_density_kg_m3"])
+    coating_t = _v.non_negative("pipe coating_thickness_m", p["coating_thickness_m"])
+    rho_sea = _v.positive("seawater_density_kg_m3", row["seawater_density_kg_m3"])
+    outer = od + 2.0 * coating_t
+    steel = math.pi / 4 * (od**2 - id_**2) * rho_steel
+    coating = math.pi / 4 * (outer**2 - od**2) * rho_coating
+    displaced = math.pi / 4 * outer**2 * rho_sea
+    return {"od_m": od, "wt_m": (od - id_) / 2.0,
+            "submerged_weight_n_per_m": (steel + coating - displaced) * gravity}
 
 
 def m01_cases(
@@ -151,19 +176,49 @@ def m01_cases(
 ) -> list[dict[str, Any]]:
     """Hobbs screening case specs for the M01 pipes, one ``expand_cases`` call each.
 
-    Pipe, material and as-laid tension come from the models; temperature rise,
-    pressure and friction are the caller's ranges.
+    Pipe, material, as-laid tension, line length and end conditions come from
+    the models; temperature rise, pressure and friction are the caller's
+    ranges. Each case's geometry carries ``line_length_m``, ``end_a`` and
+    ``end_b``, so :func:`buckling_cases.evaluate_case` caps the walking
+    model's driving force at mu_a * W * L: anchored at End A and free at
+    End B, that line cannot reach the fully restrained force (#7468
+    after-merge read). The lateral buckling model is anchored at both ends.
+
+    Domain: ``gravity_m_s2`` as :func:`m01_pipe`. The four ranges are
+    one-dimensional, non-empty sequences or arrays of finite real numbers
+    (``validate.non_negative_values``: booleans, masked entries, NaN, None,
+    time, complex and text entries are refused); temperature rises and
+    frictions must also be positive, as ``expand_cases`` requires.
+    ``variants`` is a tuple or list of ``VARIANTS`` keys (empty gives no
+    cases).
     """
+    if not isinstance(variants, (tuple, list)):
+        raise TypeError(f"variants must be a tuple or list of {sorted(VARIANTS)}, got {variants!r}")
+    for variant in variants:
+        if not isinstance(variant, str) or variant not in VARIANTS:
+            raise ValueError(f"variant {variant!r} is not one of {sorted(VARIANTS)}")
+    gravity = _v.positive("gravity_m_s2", gravity_m_s2)
+    ranges = {}
+    for name, values in (("temperature_rises_K", temperature_rises_K),
+                         ("internal_pressures_pa", internal_pressures_pa),
+                         ("axial_frictions", axial_frictions),
+                         ("lateral_frictions", lateral_frictions)):
+        numbers = _v.non_negative_values(name, values)
+        if numbers.ndim != 1:
+            raise ValueError(f"{name} must be one-dimensional, got {numbers.ndim} dimensions")
+        ranges[name] = numbers.tolist()
     cases: list[dict[str, Any]] = []
     for variant in variants:
         row = read_m01_inputs(variant, examples)
-        pipe = {"name": f"m01-{variant}", **m01_pipe(row, gravity_m_s2=gravity_m_s2)}
+        pipe = {"name": f"m01-{variant}", **m01_pipe(row, gravity_m_s2=gravity)}
         m = row["material"]
-        cases.extend(expand_cases(
-            pipes=[pipe], temperature_rises_K=temperature_rises_K,
-            internal_pressures_pa=internal_pressures_pa, axial_frictions=axial_frictions,
-            lateral_frictions=lateral_frictions, e_modulus_pa=m["e_modulus_pa"],
+        own = expand_cases(
+            pipes=[pipe], **ranges, e_modulus_pa=m["e_modulus_pa"],
             thermal_expansion_per_K=m["thermal_expansion_per_K"],
             poisson_ratio=m["poisson_ratio"], residual_lay_tension_N=row["as_laid_tension_n"],
-        ))
+        )
+        for case in own:
+            case["geometry"].update(line_length_m=row["line_length_m"],
+                                    end_a=row["end_a"], end_b=row["end_b"])
+        cases.extend(own)
     return cases
