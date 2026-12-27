@@ -363,7 +363,8 @@ class TestResultFormat:
     def test_bus_result_keys(self) -> None:
         net = _make_3bus_network()
         result = solve_power_flow(net)
-        expected_keys = {"bus_id", "v_pu", "angle_deg", "p_net_pu", "q_net_pu"}
+        expected_keys = {"bus_id", "v_pu", "angle_deg", "p_net_pu", "q_net_pu",
+                         "v_min_pu", "v_max_pu", "v_status"}
         for br in result.bus_results:
             assert set(br.keys()) == expected_keys
 

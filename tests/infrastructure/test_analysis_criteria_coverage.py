@@ -49,7 +49,8 @@ def unlisted_modules(register, markers, root=ROOT):
     listed = {row["module"] for row in register["rows"]}
     missing = []
     for sub in sorted(enumerated_roots(register)):
-        for path in sorted((root / sub).rglob("*.py")):
+        base = root / sub
+        for path in [base] if base.is_file() else sorted(base.rglob("*.py")):
             text = path.read_text(encoding="utf-8")
             if any(marker in text for marker in markers):
                 rel = path.relative_to(root).as_posix()
@@ -68,7 +69,9 @@ def test_header_records_search_and_all_seven_packages(register):
             assert package["enumerated_paths"], package
             for sub in package["enumerated_paths"]:
                 assert sub.startswith(package["path"] + "/"), sub
-                assert (ROOT / sub).is_dir(), sub
+                # A sub-package, or one module file read on its own.
+                assert (ROOT / sub).is_dir() or (
+                    sub.endswith(".py") and (ROOT / sub).is_file()), sub
         else:
             assert "enumerated_paths" not in package, package
 
@@ -81,7 +84,8 @@ def test_rows_cite_existing_module_and_line_in_enumerated_package(register):
     for row in register["rows"]:
         path = ROOT / row["module"]
         assert path.is_file(), row["module"]
-        assert any(row["module"].startswith(p + "/") for p in enumerated), row["module"]
+        assert any(row["module"] == p or row["module"].startswith(p + "/")
+                   for p in enumerated), row["module"]
         n_lines = len(path.read_text(encoding="utf-8").splitlines())
         assert isinstance(row["line"], int) and 1 <= row["line"] <= n_lines, row
         assert row["operator"].strip()
@@ -292,3 +296,85 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
         assert row["class"] == cls, row
+
+
+def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
+    """diffraction/solver extracts solver results and evaluates no criterion (part of #2122).
+
+    Its hits are complex magnitudes (np.abs, abs(rao_value)) and period and heading
+    matching (orcawave_data_extraction.py:158, :159, :231, :290), which the header excludes.
+    """
+    sub = "src/digitalmodel/hydrodynamics/diffraction/solver"
+    assert sub in enumerated_roots(register)
+    status = {p["path"]: p["status"] for p in register["packages"]}
+    assert status["src/digitalmodel/hydrodynamics/diffraction"] == "partly-enumerated"
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+
+
+def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(register):
+    """modular_input_validation checks model inputs and evaluates no response criterion.
+
+    Its hits compare model inputs (Hs, Tp, line MBL, buoy and safety-factor values)
+    with project data and CALM buoy reference ranges, which the header excludes as
+    input validation (part of #2122).
+    """
+    sub = "src/digitalmodel/solvers/orcaflex/modular_input_validation"
+    assert sub in enumerated_roots(register)
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+    header = REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+    excluded = {
+        "utils.py": (93, "diff_percent <= tolerance_percent"),
+        "config.py": (59, "0 < self.tolerance_percent <= 100"),
+        "level_3_physical.py": (672, "abs(mbl_diff) < 5.0"),
+    }
+    for module, (line, text) in excluded.items():
+        assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module
+        assert text in (ROOT / sub / module).read_text(encoding="utf-8").splitlines()[line - 1], module
+
+
+OPENFOAM_TOP_LEVEL_ROWS = {
+    "src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py": ("signed-by-design", "passed = record.severe_faces <= limit"),
+    "src/digitalmodel/solvers/openfoam/vent_runup.py": ("gap", 'checks["volume"] = "PASS" if max_deviation <= tolerance_pct'),
+    "src/digitalmodel/solvers/openfoam/phase_volume_gate.py": ("gap", "passed = drifts[i_max] <= tol"),
+    "src/digitalmodel/solvers/openfoam/convergence_guard.py": ("gap", "if worst > DT_RATIO_TOL:"),
+    "src/digitalmodel/solvers/openfoam/heat_run_monitor.py": ("gap", '"pass" if last <= tol else "fail"'),
+}
+
+
+def test_openfoam_top_level_gate_modules_have_rows(register):
+    """Five top-level openfoam gate modules are listed at their verdict line (part of #6960)."""
+    assert set(OPENFOAM_TOP_LEVEL_ROWS) <= enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for module, (cls, text) in OPENFOAM_TOP_LEVEL_ROWS.items():
+        row = rows[module]
+        assert row["class"] == cls, row
+        line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (module, line)
+
+
+OPENFOAM_READ_ROWS = {
+    "src/digitalmodel/solvers/openfoam/near_wall_acceptance.py": (
+        "signed-by-design", "y_pass = (lower <= Fraction(str(measurement.y_plus_min))"),
+    "src/digitalmodel/solvers/openfoam/convergence_audit.py": (
+        "gap", 'abs(row["aitken_total"] - row["fit_total"]) / max(abs(row["fit_total"]), 1e-9) < 0.02'),
+}
+
+
+def test_openfoam_near_wall_and_audit_modules_have_rows(register):
+    """Two more top-level openfoam modules are listed at their verdict line (part of #6960)."""
+    assert set(OPENFOAM_READ_ROWS) <= enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for module, (cls, text) in OPENFOAM_READ_ROWS.items():
+        row = rows[module]
+        assert row["class"] == cls, row
+        line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (module, line)
+
+
+def test_openfoam_grid_convergence_is_read_with_no_row(register):
+    """grid_convergence.py reports a two-window drift and sets no verdict (part of #6960)."""
+    module = "src/digitalmodel/solvers/openfoam/grid_convergence.py"
+    assert module in enumerated_roots(register)
+    assert module not in {row["module"] for row in register["rows"]}

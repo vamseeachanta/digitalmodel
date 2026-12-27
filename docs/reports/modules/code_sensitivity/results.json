@@ -1,4 +1,309 @@
 {
+  "berthing": {
+    "chosen_code": "PIANC WG33 (2002)",
+    "codes": [
+      {
+        "basis": "PIANC WG33 (2002), digitalmodel.hydrodynamics.fender_design.energy_by_method('pianc2002')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "PIANC WG33 (2002)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 534.7036191557812,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": null,
+        "normal_knm": 305.54492523187497,
+        "other": 1.0,
+        "ratio_to_chosen": 1.0,
+        "reason": null,
+        "value": 534.7036191557812,
+        "velocity_m_s": 0.11900000000000001,
+        "verdict": true
+      },
+      {
+        "basis": "PIANC WG211 (2024), digitalmodel.hydrodynamics.fender_design.energy_by_method('wg211')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "PIANC WG211 (2024)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 882.9508050631873,
+        "divisor": 1.1,
+        "factor": 1.8187492891791488,
+        "main_cause": "berthing velocity",
+        "normal_knm": 485.47142276090574,
+        "other": 1.0,
+        "ratio_to_chosen": 1.8164191353388655,
+        "reason": null,
+        "value": 971.2458855695061,
+        "velocity_m_s": 0.15,
+        "verdict": false
+      },
+      {
+        "basis": "BS 6349-4:2014, digitalmodel.hydrodynamics.fender_design.energy_by_method('bs6349')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.6832298136645962,
+        "code": "BS 6349-4:2014",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 466.0838361514526,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": "berthing velocity",
+        "normal_knm": 266.3336206579729,
+        "other": 1.0,
+        "ratio_to_chosen": 0.8716676294193235,
+        "reason": null,
+        "value": 466.0838361514526,
+        "velocity_m_s": 0.11000000000000001,
+        "verdict": true
+      },
+      {
+        "basis": "EAU 2012, digitalmodel.hydrodynamics.fender_design.energy_by_method('eau')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "EAU 2012",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 1022.4259508702896,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": "berthing velocity",
+        "normal_knm": 584.2434004973084,
+        "other": 1.0,
+        "ratio_to_chosen": 1.912135834211391,
+        "reason": null,
+        "value": 1022.4259508702896,
+        "velocity_m_s": 0.16455319975092406,
+        "verdict": false
+      },
+      {
+        "basis": "ROM 2.0-11 (2012), digitalmodel.hydrodynamics.fender_design.energy_by_method('rom')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.65,
+        "code": "ROM 2.0-11 (2012)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 691.7967774342906,
+        "divisor": 1.0,
+        "factor": 1.5,
+        "main_cause": "berthing velocity",
+        "normal_knm": 461.1978516228604,
+        "other": 0.95,
+        "ratio_to_chosen": 1.2937948288559118,
+        "reason": null,
+        "value": 691.7967774342906,
+        "velocity_m_s": 0.15,
+        "verdict": true
+      },
+      {
+        "basis": "UFC 4-152-01 (2017 C1), digitalmodel.hydrodynamics.fender_design.energy_by_method('ufc')",
+        "cc": 1.0,
+        "ce": 0.4954195708339722,
+        "cm": 2.805099537043117,
+        "code": "UFC 4-152-01 (2017 C1)",
+        "comparable": true,
+        "cs": 1.0,
+        "design_knm": 569.0170521526575,
+        "divisor": 1.0,
+        "factor": 1.5,
+        "main_cause": "added mass factor",
+        "normal_knm": 379.344701435105,
+        "other": 0.95,
+        "ratio_to_chosen": 1.064172808575809,
+        "reason": null,
+        "value": 569.0170521526575,
+        "velocity_m_s": 0.10720733161052938,
+        "verdict": true
+      },
+      {
+        "basis": "Ueda Cm (Japan), PIANC 2002 v and factor, digitalmodel.hydrodynamics.fender_design.energy_by_method('ueda')",
+        "cc": 1.0,
+        "ce": 0.5230668528063631,
+        "cm": 1.7403084548368006,
+        "code": "Ueda Cm (Japan), PIANC 2002 v and factor",
+        "comparable": false,
+        "cs": 1.0,
+        "design_knm": 563.9692298476623,
+        "divisor": 1.0,
+        "factor": 1.75,
+        "main_cause": null,
+        "normal_knm": 322.2681313415213,
+        "other": 1.0,
+        "ratio_to_chosen": null,
+        "reason": "PIANC 2002 with the Ueda added-mass formula: a variant of one method, not a separate code",
+        "value": 563.9692298476623,
+        "velocity_m_s": 0.11900000000000001,
+        "verdict": true
+      },
+      {
+        "basis": "IS 4651-3:1974 (withdrawn), digitalmodel.hydrodynamics.fender_design.energy_by_method('is4651')",
+        "cc": 1.0,
+        "ce": 0.5,
+        "cm": 1.6832298136645962,
+        "code": "IS 4651-3:1974 (withdrawn)",
+        "comparable": false,
+        "cs": 0.9,
+        "design_knm": 757.4534161490685,
+        "divisor": 1.0,
+        "factor": 1.0,
+        "main_cause": null,
+        "normal_knm": 757.4534161490685,
+        "other": 1.0,
+        "ratio_to_chosen": null,
+        "reason": "withdrawn standard (IS 4651-3:1974); shown for comparison only",
+        "value": 757.4534161490685,
+        "velocity_m_s": 0.2,
+        "verdict": false
+      }
+    ],
+    "codes_with_another_verdict": [
+      "PIANC WG211 (2024)",
+      "EAU 2012"
+    ],
+    "highest": {
+      "code": "EAU 2012",
+      "value": 1022.4259508702896
+    },
+    "inputs": {
+      "beam_m": 32.2,
+      "contact_x_from_bow_m": 47.5,
+      "displacement_t": 50000.0,
+      "draft_m": 11.0,
+      "dwt_t": 40000.0,
+      "fender_rated_energy_knm": 700.0,
+      "lbp_m": 190.0,
+      "water_depth_m": 14.3
+    },
+    "lowest": {
+      "code": "BS 6349-4:2014",
+      "value": 466.0838361514526
+    },
+    "most_onerous_code": "EAU 2012",
+    "not_comparable": [
+      {
+        "code": "Ueda Cm (Japan), PIANC 2002 v and factor",
+        "reason": "PIANC 2002 with the Ueda added-mass formula: a variant of one method, not a separate code"
+      },
+      {
+        "code": "IS 4651-3:1974 (withdrawn)",
+        "reason": "withdrawn standard (IS 4651-3:1974); shown for comparison only"
+      },
+      {
+        "code": "PIANC WG211 (2024) fender side",
+        "reason": "velocity, temperature, angle and tolerance factors on the catalogue fender are not applied: the rated energy to compare is the converted design performance"
+      }
+    ],
+    "refusals": {
+      "contact_x_from_bow_m": "first contact 200 m from the bow is not on the ship (0 to LBP 190 m)",
+      "factor_position": "factor_position must be 'smallest' or 'largest'",
+      "water_depth_m": "no keel clearance: depth 11.0 m does not exceed draft 11.0 m"
+    },
+    "small_ship": {
+      "inputs": {
+        "beam_m": 13.0,
+        "contact_x_from_bow_m": 20.0,
+        "displacement_t": 3000.0,
+        "draft_m": 4.5,
+        "dwt_t": 2400.0,
+        "lbp_m": 80.0,
+        "water_depth_m": 6.0
+      },
+      "required_knm": {
+        "BS 6349-4:2014": 156.0433910620798,
+        "PIANC WG211 (2024)": 53.2629047663023,
+        "PIANC WG33 (2002)": 166.47192961664095,
+        "ROM 2.0-11 (2012)": 297.10587952184744,
+        "UFC 4-152-01 (2017 C1)": 156.96310027553014
+      },
+      "unavailable": [
+        {
+          "code": "EAU 2012",
+          "reason": "EAU 2012: EAU velocity digitized only from 5,000 DWT"
+        }
+      ]
+    },
+    "spread_ratio": 2.193652453843208,
+    "sweep": [
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 1115.3737645857707,
+          "PIANC WG211 (2024)": 1059.540966075825,
+          "PIANC WG33 (2002)": 583.3130390790341,
+          "ROM 2.0-11 (2012)": 754.6873935646807,
+          "UFC 4-152-01 (2017 C1)": 728.988514820852
+        },
+        "spread_ratio": 2.3930754041925906,
+        "verdict_changes": true,
+        "water_depth_m": 12.1
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 1068.8998577280304,
+          "PIANC WG211 (2024)": 1015.3934258226656,
+          "PIANC WG33 (2002)": 559.0083291174077,
+          "ROM 2.0-11 (2012)": 723.2420854994857,
+          "UFC 4-152-01 (2017 C1)": 634.1240734257927
+        },
+        "spread_ratio": 2.2933639290178998,
+        "verdict_changes": true,
+        "water_depth_m": 13.2
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 1022.4259508702896,
+          "PIANC WG211 (2024)": 971.2458855695061,
+          "PIANC WG33 (2002)": 534.7036191557812,
+          "ROM 2.0-11 (2012)": 691.7967774342906,
+          "UFC 4-152-01 (2017 C1)": 569.0170521526575
+        },
+        "spread_ratio": 2.193652453843208,
+        "verdict_changes": true,
+        "water_depth_m": 14.3
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 929.4781371548089,
+          "PIANC WG211 (2024)": 882.9508050631875,
+          "PIANC WG33 (2002)": 486.0941992325284,
+          "ROM 2.0-11 (2012)": 628.9061613039006,
+          "UFC 4-152-01 (2017 C1)": 489.6817755043437
+        },
+        "spread_ratio": 1.9942295034938256,
+        "verdict_changes": true,
+        "water_depth_m": 16.5
+      },
+      {
+        "most_onerous_code": "EAU 2012",
+        "required_knm": {
+          "BS 6349-4:2014": 466.0838361514526,
+          "EAU 2012": 929.4781371548089,
+          "PIANC WG211 (2024)": 882.9508050631875,
+          "PIANC WG33 (2002)": 486.0941992325284,
+          "ROM 2.0-11 (2012)": 628.9061613039006,
+          "UFC 4-152-01 (2017 C1)": 412.2358461657816
+        },
+        "spread_ratio": 2.2547241968400225,
+        "verdict_changes": true,
+        "water_depth_m": 22.0
+      }
+    ],
+    "verdict_changes": true
+  },
   "codes": [
     {
       "basis": "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020",
@@ -63,6 +368,151 @@
       "period_s": 600.0,
       "speed_m_s": 30.0
     }
+  },
+  "lift_point": {
+    "chosen_code": "DNV 2.7-3 (2011-05)",
+    "codes": [
+      {
+        "allowable_mpa": 308.69565217391306,
+        "basis": "DNVGL-ST-N001 (2016-06), factors dynamic 1.395 (DNVGL-ST-N001 (2016-06) Table 16-1); skew 1 (input; see DNVGL-ST-N001 (2016-06) 16.2.6); consequence 1.3 (DNVGL-ST-N001 (2016-06) Table 16-5, lift points); load 1.3 (DNVGL-ST-N001 (2016-06) 16.8.2.4, LRFD with default dynamic factor); stress limit 5.9.8.4",
+        "code": "DNVGL-ST-N001 (2016-06)",
+        "design_tension_kn": 925.291425500828,
+        "limit_over_yield": 0.8695652173913044,
+        "main_cause": "total load factor on the static load",
+        "notes": [
+          "factors: dynamic 1.395 (DNVGL-ST-N001 (2016-06) Table 16-1); skew 1 (input; see DNVGL-ST-N001 (2016-06) 16.2.6); consequence 1.3 (DNVGL-ST-N001 (2016-06) Table 16-5, lift points); load 1.3 (DNVGL-ST-N001 (2016-06) 16.8.2.4, LRFD with default dynamic factor)"
+        ],
+        "ratio_to_chosen": 0.7175695291333164,
+        "stress_mpa": 231.322856375207,
+        "total_factor": 2.3580311557105706,
+        "value": 0.7493557319196846,
+        "verdict": true
+      },
+      {
+        "allowable_mpa": 301.75,
+        "basis": "DNV 2.7-3 (2011-05), factors design 2.294 (DNV 2.7-3 (2011-05) Table 3-4, R60); lift_point 1.4 (DNV 2.7-3 (2011-05) 3.5.4, single lift point); stress limit 3.4.3",
+        "code": "DNV 2.7-3 (2011-05)",
+        "design_tension_kn": 1260.466521647714,
+        "limit_over_yield": 0.85,
+        "main_cause": null,
+        "notes": [
+          "factors: design 2.294 (DNV 2.7-3 (2011-05) Table 3-4, R60); lift_point 1.4 (DNV 2.7-3 (2011-05) 3.5.4, single lift point)"
+        ],
+        "ratio_to_chosen": 1.0,
+        "stress_mpa": 315.1166304119285,
+        "total_factor": 3.2121980673998825,
+        "value": 1.0442970353336487,
+        "verdict": false
+      },
+      {
+        "allowable_mpa": 213.0,
+        "basis": "API RP 2A-WSD, 21st edition, Supplement 2 (2005), 2.4.2.c (factor), 2.4.2.d and 3.2.1 (allowable)",
+        "code": "API RP 2A-WSD (21st edition)",
+        "design_tension_kn": 784.8000000000001,
+        "limit_over_yield": 0.6,
+        "main_cause": "total load factor on the static load",
+        "notes": [
+          "the 2.4.2.c factor is a minimum on the static load and includes the dynamic effect"
+        ],
+        "ratio_to_chosen": 0.8820543670978479,
+        "stress_mpa": 196.20000000000002,
+        "total_factor": 2.0,
+        "value": 0.9211267605633804,
+        "verdict": true
+      }
+    ],
+    "codes_with_another_verdict": [
+      "DNVGL-ST-N001 (2016-06)",
+      "API RP 2A-WSD (21st edition)"
+    ],
+    "highest": {
+      "code": "DNV 2.7-3 (2011-05)",
+      "value": 1.0442970353336487
+    },
+    "inputs": {
+      "gross_mass_t": 40.0,
+      "net_area_mm2": 4000.0,
+      "yield_strength_mpa": 355.0
+    },
+    "lowest": {
+      "code": "DNVGL-ST-N001 (2016-06)",
+      "value": 0.7493557319196846
+    },
+    "most_onerous_code": "DNV 2.7-3 (2011-05)",
+    "not_comparable": [
+      {
+        "code": "ASME BTH-1 (2023)",
+        "reason": "no function in digitalmodel"
+      },
+      {
+        "code": "DNV-ST-0378",
+        "reason": "no function in digitalmodel"
+      }
+    ],
+    "refusals": {
+      "location": "location must be 'onshore', 'inshore' or 'offshore'",
+      "net_area_mm2": "net_area_mm2 must be positive",
+      "operational_class": "operational_class must be 'R60', 'R45' or 'R30'"
+    },
+    "spread_ratio": 1.3935931772462584,
+    "sweep": [
+      {
+        "gross_mass_t": 10.0,
+        "most_onerous_code": "DNV 2.7-3 (2011-05)",
+        "spread_ratio": 1.5756692240469754,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 0.2302816901408451,
+          "DNV 2.7-3 (2011-05)": 0.3628477720164514,
+          "DNVGL-ST-N001 (2016-06)": 0.24041212652322258
+        },
+        "verdict_changes": false
+      },
+      {
+        "gross_mass_t": 25.0,
+        "most_onerous_code": "DNV 2.7-3 (2011-05)",
+        "spread_ratio": 1.430174665620592,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 0.5757042253521126,
+          "DNV 2.7-3 (2011-05)": 0.7200879712615093,
+          "DNVGL-ST-N001 (2016-06)": 0.5034965228873239
+        },
+        "verdict_changes": false
+      },
+      {
+        "gross_mass_t": 40.0,
+        "most_onerous_code": "DNV 2.7-3 (2011-05)",
+        "spread_ratio": 1.3935931772462584,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 0.9211267605633804,
+          "DNV 2.7-3 (2011-05)": 1.0442970353336487,
+          "DNVGL-ST-N001 (2016-06)": 0.7493557319196846
+        },
+        "verdict_changes": true
+      },
+      {
+        "gross_mass_t": 50.0,
+        "most_onerous_code": "DNV 2.7-3 (2011-05)",
+        "spread_ratio": 1.377437349301095,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 1.1514084507042253,
+          "DNV 2.7-3 (2011-05)": 1.2516487158243579,
+          "DNVGL-ST-N001 (2016-06)": 0.9086792342747483
+        },
+        "verdict_changes": true
+      },
+      {
+        "gross_mass_t": 100.0,
+        "most_onerous_code": "DNV 2.7-3 (2011-05)",
+        "spread_ratio": 1.4915479955810467,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 2.3028169014084505,
+          "DNV 2.7-3 (2011-05)": 2.5032974316487158,
+          "DNVGL-ST-N001 (2016-06)": 1.6783217429577466
+        },
+        "verdict_changes": false
+      }
+    ],
+    "verdict_changes": true
   },
   "lowest": {
     "code": "ABS Steel Vessels Under 90 m (2014)",
@@ -330,6 +780,153 @@
       "spread_ratio": 1.1
     }
   ],
+  "tubular": {
+    "chosen_code": "API RP 2A-WSD (21st edition)",
+    "class4": {
+      "reason": "d/t = 76.25 is above 90 eps^2 = 59.58: a class 4 tube (EN 1993-1-1 Table 5.2) needs an effective area, which check_column_buckling does not take",
+      "wall_thickness_mm": 8.0
+    },
+    "codes": [
+      {
+        "allowable_mpa": 112.66468893207606,
+        "basis": "API RP 2A-WSD (21st edition), Sec. 3.2.2, Eq. 3.2.2-1 to 3.2.2-4 (digitalmodel.structural.jacket_topside.member_checks.axial_compression_uc)",
+        "chi": 0.6068153835564127,
+        "code": "API RP 2A-WSD (21st edition)",
+        "factor": 1.912040615426541,
+        "load_factor": 1.0,
+        "main_cause": null,
+        "notes": [
+          "Eq. 3.2.2-1 (inelastic); Cc = 108.1; D/t = 30.5",
+          "basic allowable stress, no one-third increase; unfactored axial force"
+        ],
+        "ratio_to_chosen": 1.0,
+        "slenderness": 95.82384603611733,
+        "stress_mpa": 121.38936337517441,
+        "value": 1.0774392982024592,
+        "verdict": false
+      },
+      {
+        "allowable_mpa": 176.38144879126804,
+        "basis": "EN 1993-1-1 (2005), 6.3.1.2 (flexural buckling), eq. 6.47 to 6.49 (digitalmodel.structural.structural_analysis.buckling.ColumnBucklingAnalyzer.check_column_buckling)",
+        "chi": 0.4968491515246987,
+        "code": "EN 1993-1-1 (2005)",
+        "factor": 1.0,
+        "load_factor": 1.35,
+        "main_cause": "safety or partial resistance factor",
+        "notes": [
+          "buckling curve a (Table 6.2: hot-finished a, S460 a0 at 460 MPa, cold-formed c); chi = 0.4968; d/t = 30.5 against the class 3 limit 59.58",
+          "load factor 1.35 on the unfactored force (an input: EN 1990 Table A1.2(B) recommends 1.35 for permanent and 1.5 for variable actions; the national annex sets it)",
+          "gamma_M1 = 1 (EN 1993-1-1 6.1 recommends 1.00; the national annex sets it)"
+        ],
+        "ratio_to_chosen": 0.8623204486674589,
+        "slenderness": 95.8238460361173,
+        "stress_mpa": 163.87564055648545,
+        "value": 0.9290979390378967,
+        "verdict": true
+      }
+    ],
+    "codes_with_another_verdict": [
+      "EN 1993-1-1 (2005)"
+    ],
+    "highest": {
+      "code": "API RP 2A-WSD (21st edition)",
+      "value": 1.0774392982024592
+    },
+    "inputs": {
+      "axial_force_kn": 4500.0,
+      "effective_length_m": 20.0,
+      "outside_diameter_mm": 610.0,
+      "wall_thickness_mm": 20.0,
+      "yield_strength_mpa": 355.0
+    },
+    "lowest": {
+      "code": "EN 1993-1-1 (2005)",
+      "value": 0.9290979390378967
+    },
+    "most_onerous_code": "API RP 2A-WSD (21st edition)",
+    "not_comparable": [
+      {
+        "code": "ISO 19902 (2007) 13.2.3",
+        "reason": "no function in digitalmodel"
+      },
+      {
+        "code": "NORSOK N-004 (2004) 6.3.3",
+        "reason": "no function in digitalmodel"
+      },
+      {
+        "code": "API RP 2A-LRFD (1993)",
+        "reason": "no function in digitalmodel"
+      },
+      {
+        "code": "AISC 360",
+        "reason": "no tubular column function in digitalmodel"
+      }
+    ],
+    "spread_ratio": 1.159661702961233,
+    "sweep": [
+      {
+        "effective_length_m": 10.0,
+        "most_onerous_code": "API RP 2A-WSD (21st edition)",
+        "spread_ratio": 1.3163450897522349,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 0.6909498484599484,
+          "EN 1993-1-1 (2005)": 0.5249002361455235
+        },
+        "verdict_changes": false
+      },
+      {
+        "effective_length_m": 15.0,
+        "most_onerous_code": "API RP 2A-WSD (21st edition)",
+        "spread_ratio": 1.2632006969508736,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 0.8250938934603865,
+          "EN 1993-1-1 (2005)": 0.6531771993571619
+        },
+        "verdict_changes": false
+      },
+      {
+        "effective_length_m": 20.0,
+        "most_onerous_code": "API RP 2A-WSD (21st edition)",
+        "spread_ratio": 1.159661702961233,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 1.0774392982024592,
+          "EN 1993-1-1 (2005)": 0.9290979390378967
+        },
+        "verdict_changes": true
+      },
+      {
+        "effective_length_m": 25.0,
+        "most_onerous_code": "API RP 2A-WSD (21st edition)",
+        "spread_ratio": 1.2047029220295569,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 1.6105544254943982,
+          "EN 1993-1-1 (2005)": 1.3368892828624548
+        },
+        "verdict_changes": false
+      },
+      {
+        "effective_length_m": 30.0,
+        "most_onerous_code": "API RP 2A-WSD (21st edition)",
+        "spread_ratio": 1.2531786744803075,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 2.3191983727119334,
+          "EN 1993-1-1 (2005)": 1.8506526004152628
+        },
+        "verdict_changes": false
+      },
+      {
+        "effective_length_m": 40.0,
+        "most_onerous_code": "API RP 2A-WSD (21st edition)",
+        "spread_ratio": 1.3022845518336184,
+        "utilisation": {
+          "API RP 2A-WSD (21st edition)": 4.1230193292656585,
+          "EN 1993-1-1 (2005)": 3.1659895861165226
+        },
+        "verdict_changes": false
+      }
+    ],
+    "verdict_changes": true
+  },
   "verdict_changes": true,
   "wind_boolean_refusals": {
     "area_m2": "area_m2 must be a finite number, not True",
