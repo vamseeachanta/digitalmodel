@@ -11,9 +11,13 @@ import multiprocessing
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
+from click.testing import CliRunner
 
+from digitalmodel.solvers.orcaflex import universal_cli
+from digitalmodel.solvers.orcaflex.yaml_utils import orcaflex_dump, orcaflex_load
 from digitalmodel.solvers.orcaflex.universal.batch_processor import BatchProcessor
 from digitalmodel.solvers.orcaflex.universal.model_discovery import ModelDiscovery
 from digitalmodel.solvers.orcaflex.universal.status_reporter import StatusReporter
@@ -247,3 +251,44 @@ def test_parallel_classes_do_not_set_the_global_start_method(module_name, class_
     monkeypatch.setattr(multiprocessing, "set_start_method", lambda *a, **k: calls.append(a))
     getattr(module, class_name)(num_threads=1, use_processes=True)
     assert calls == []
+
+
+def test_config_selection(tmp_path, monkeypatch):
+    config = tmp_path / "batch.yaml"
+    config.write_text("processing: {pattern: 'storm*.yml', recursive: true}")
+    runner = Mock()
+    runner.return_value.run.return_value = Mock(failed=0, successful=1)
+    monkeypatch.setattr(universal_cli, "UniversalOrcaFlexRunner", runner)
+    monkeypatch.setattr(universal_cli, "StatusReporter", Mock())
+    result = CliRunner().invoke(universal_cli.main, ["-c", str(config)])
+    assert result.exit_code == 0, result.output
+    options = runner.return_value.run.call_args.kwargs
+    assert all(options[k] is None for k in ("pattern", "recursive", "parallel"))
+    assert runner.call_args.kwargs["max_workers"] is None
+
+
+def test_storm_discovery(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "extreme").mkdir()
+    for name in ("calm.yml", "extreme/storm01.yml"):
+        (tmp_path / name).write_text("General: {StageDuration: [10, 100]}")
+    Path("batch.yaml").write_text("processing: {pattern: 'storm*.yml', recursive: true}")
+    result = CliRunner().invoke(universal_cli.main, ["--mock", "-c", "batch.yaml", "--report", "out.json"])
+    assert result.exit_code == 0, result.output
+    report = Path("out.json").read_text()
+    assert "storm01" in report and "calm" not in report
+
+
+def test_inline_document(tmp_path):
+    path = tmp_path / "model.yml"
+    path.write_text("--- {General: {StageDuration: [10, 300]}}\n")
+    data, header = orcaflex_load(path)
+    assert data == {"General": {"StageDuration": [10, 300]}}
+    orcaflex_dump(data, path, "\n".join(header))
+    assert orcaflex_load(path)[0] == data
+
+
+def test_yaml12_decimal_duration(tmp_path):
+    path = tmp_path / "model.yml"
+    path.write_text("%YAML 1.2\n---\nGeneral: {StageDuration: [010, 060]}\n")
+    assert orcaflex_load(path)[0]["General"]["StageDuration"] == [10, 60]
