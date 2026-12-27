@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 
@@ -300,3 +301,40 @@ def test_revision_must_match_latest_record(tmp_path):
     p.write_text(json.dumps(data))
     with pytest.raises(ValueError, match='revision'):
         build(p, tmp_path / 'output')
+
+
+def test_one_slice_refined_before_towing_decision():
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load, towing_assessment
+
+    loads = current_load(_vessel(), lambda z: z, 3, profile_depth=3, n_slices=1)
+    # Integral of z² over [1, 3] divided by draft is 13/3.
+    result = towing_assessment(loads, 310_000, efficiency=0.8, reserve_factor=1.2)
+    assert result["required_bollard_pull_N"] == pytest.approx(49_500 * (13 / 3) * 1.5)
+    assert not result["go"]
+
+
+def test_render_without_yaw_capacity():
+    from digitalmodel.hydrodynamics.river_currents.examples import compute, render
+
+    basis = json.loads(Path("examples/hydrodynamics/river_currents/basis.json").read_text())
+    basis["towing"]["yaw_capacity_Nm"] = None
+    results = compute(basis)
+    assessment = results["towing"]["assessment"]
+    assert assessment["required_yaw_capacity_Nm"] == 0 and assessment["yaw_ok"]
+    assert "Yaw capacity unavailable" in render(basis, results)
+
+
+def test_seasonal_array():
+    from digitalmodel.hydrodynamics.river_currents.extremes import seasonal_summary
+
+    result = seasonal_summary(np.arange(1, 5), ["dry", "dry", "flood", "flood"])
+    assert result == {"dry": {"count": 2, "mean": 1.5, "maximum": 2},
+                      "flood": {"count": 2, "mean": 3.5, "maximum": 4}}
+
+
+def test_unresolved_profile_refuses_load():
+    from digitalmodel.hydrodynamics.river_currents.vessel_forces import current_load
+
+    # A step one third of the way through the draft alternates rounding direction.
+    with pytest.raises(ValueError, match="did not converge"):
+        current_load(_vessel(), lambda z: float(z < 5 / 3), 3, n_slices=1, profile_depth=3)

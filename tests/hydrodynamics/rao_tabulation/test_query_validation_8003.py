@@ -8,6 +8,8 @@ Booleans are not periods, frequencies or headings. Before the fix a query
 1 rad/s, and a heading axis ``[False, True]`` as 0 and 1 deg, all without
 an error.
 """
+import math
+
 import pytest
 
 from digitalmodel.hydrodynamics.rao_tabulation import workflow
@@ -46,3 +48,24 @@ def test_numeric_query_still_interpolates_bilinearly():
     queries = workflow._query_points({"query_points": [{"frequency_rad_s": 0.75, "heading_deg": 45.0}]})
     row = workflow._interpolated_rows(rao, queries, "linear")[0]
     assert row["heave"] == pytest.approx(2.5, rel=1e-12)
+
+
+def _end_heading_row(heading, heave, phase=0):
+    amplitudes = [[0, 0, a, 0, 0, 0] for a in (1, 2, 3, 2, heave)]
+    phases = [[0] * 6 for _ in amplitudes]
+    phases[-1][2] = phase
+    data = dict(DATABASE, headings_deg=[0, 90, 180, 270, heading],
+                amplitudes=[amplitudes] * 2, phases_deg=[phases] * 2)
+    query = {"frequency": 0.5, "period_s": 4 * math.pi, "heading_deg": heading}
+    return workflow._interpolated_rows(workflow._rao_data(data), [query], "linear")[0]
+
+
+def test_exact_node_near_wrap():
+    assert _end_heading_row(359.999, 1.5)["heave"] == pytest.approx(1.5)
+
+
+@pytest.mark.parametrize("heave,phase", [(1.5, 0), (1, 90)])
+def test_conflicting_periodic_endpoints(heave, phase):
+    with pytest.raises(ValueError, match="heading"):
+        _end_heading_row(360, heave, phase)
+    assert _end_heading_row(360, 1, 360)["heave"] == pytest.approx(1)

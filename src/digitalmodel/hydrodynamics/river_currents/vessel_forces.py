@@ -62,7 +62,9 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
     equal ``water_depth`` (PS-16). When neither holds, the depths cannot be
     compared and a ``UserWarning`` says so: a profile built for a deeper section
     understates the load. A profile that does not vary with depth can pass
-    ``profile_depth=water_depth``.
+    ``profile_depth=water_depth``. The initial midpoint grid is refined until
+    successive mean signed velocity squares agree within 1e-7 relative or
+    1e-12 m²/s² absolute. Refuse a load if refinement fails to converge.
     """
     _positive(length=vessel.length_overall, beam=vessel.beam, draft=vessel.draft,
               water_density=water_density)
@@ -93,14 +95,27 @@ def current_load(vessel: VesselProperties, profile: Callable[[float], float],
     if abs(math.sin(theta)) < 1e-12:
         unit['Fy_sway_N'] = 0
         unit['Mz_yaw_Nm'] = 0
-    values = []
-    for i in range(n_slices):
-        height = water_depth - vessel.draft + vessel.draft * (i + 0.5) / n_slices
+
+    def signed_square(i: int, count: int) -> float:
+        height = water_depth - vessel.draft + vessel.draft * (i + 0.5) / count
         speed = float(profile(height)) - vessel_speed
         if not math.isfinite(speed):
             raise ValueError("profile must return finite velocities")
-        values.append(speed * abs(speed))
-    pressure_ratio = math.fsum(values) / n_slices * factor
+        return speed * abs(speed)
+
+    def midpoint(count: int) -> float:
+        return math.fsum(signed_square(i, count) for i in range(count)) / count
+
+    previous = midpoint(max(1, n_slices // 2))
+    count = max(2, n_slices)
+    while True:
+        mean = midpoint(count)
+        if math.isclose(previous, mean, rel_tol=1e-7, abs_tol=1e-12):
+            break
+        if count >= 131072:
+            raise ValueError("current profile midpoint integration did not converge")
+        previous, count = mean, 2 * count
+    pressure_ratio = mean * factor
     return {key: float(unit[key] * pressure_ratio)
             for key in ('Fx_surge_N', 'Fy_sway_N', 'Mz_yaw_Nm')}
 

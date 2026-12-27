@@ -336,9 +336,10 @@ class SIFRequirement:
     message: str
 
     def check(self, pfd: float) -> SIFCheck:
-        """Pass when the SIF PFDavg is no greater than the required PFD."""
+        """A single SIF can meet a target only up to the SIL 4 reduction limit."""
         sil = classify_sil(pfd).sil
-        return SIFCheck(pfd=pfd, sil=sil, meets=pfd <= self.required_pfd)
+        meets = self.required_pfd >= 1e-5 and pfd <= self.required_pfd
+        return SIFCheck(pfd=pfd, sil=sil, meets=meets)
 
 
 @dataclass(frozen=True)

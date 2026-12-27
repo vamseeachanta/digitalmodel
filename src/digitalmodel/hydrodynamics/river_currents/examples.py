@@ -150,6 +150,12 @@ def render(data: dict, results: dict) -> str:
         if within_limit(t['assessment']['required_bollard_pull_N'], inp['available_pull_N'])
         else "More nominal pull or reduced current is needed for the force criterion."
     )
+    capacity = inp['yaw_capacity_Nm']
+    yaw_check = (
+        "Yaw capacity unavailable. Only zero yaw demand passes."
+        if capacity is None
+        else f"Yaw demand is compared separately with the stated {capacity:.1f} N m capacity."
+    )
     if t['go_without_slot'] != t['assessment']['go']:
         slot_summary = f'''The verdict depends on the unvalidated full-width slot multiplier of {t['shallow_drag_factor']:.1f};
 without it, required nominal pull is {t['required_bollard_pull_without_slot_N']/1000:.1f} kN,
@@ -187,8 +193,7 @@ mid-channel and section blockage factors. The current is from the bow; vessel sp
 <p>Signed quadratic velocity is integrated over height H-T to H by midpoint slices.
 The slot multiplier is [H/(H-T)]². Existing approximate load coefficients are reused.
 Nominal pull demand is hypot(Fx,Fy)*reserve/efficiency, with reserve {inp['reserve_factor']:.1f}
-and efficiency {inp['efficiency']:.1f}. Yaw demand is compared separately with the stated
-{inp['yaw_capacity_Nm']:.1f} N m capacity. {advice}
+and efficiency {inp['efficiency']:.1f}. {yaw_check} {advice}
 Actual towing requires a calibrated resistance and thrust assessment.</p>
 <table><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr>{tow_rows}</table>
 {profile_svg(inp['depth_m'], t['surface_speed_m_s'], inp['exponent_m'])}

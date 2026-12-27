@@ -11874,83 +11874,83 @@ families:
     signals: *aa78a02b006
     relation: independent
     module: &a508c5ffa46 hydrodynamics/interpolator.py
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L207-L214'
-    body_sha256: 63c32b39cef2acf1258dc533e323b35f8c5d0c99303c1ac6b17448fb19b54d1b
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L207-L229'
+    body_sha256: 2b1973187cd79b34c33729efedacafcebe38f8543dbd776f26c0a34a43ae442e
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.interpolate_rao_1d
-    line: 216
+    line: 231
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L216-L260'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L231-L275'
     body_sha256: 402fefc78dd3e9ba921555b4a2de0c1b3fae8680acb5817eb04a37af51184b37
   - path: *a8440c1e67e
     symbol: &a67e1a27384 CoefficientsInterpolator.interpolate_rao_2d
-    line: 262
+    line: 277
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L262-L322'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L277-L337'
     body_sha256: c21e4f3cf8443e350e46d26d642efe9b5c9fb08d49d8e1e1c36728ddf542da13
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.interpolate_all_dofs
-    line: 363
+    line: 378
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: caller
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L363-L407'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L378-L422'
     delegates_to:
     - {path: *a8440c1e67e, symbol: *a67e1a27384}
     body_sha256: 7702ca9c1f44bc138445af56d7964ed8050f5b6df9d0ffeb37923813ffe2fee0
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.extract_rao_at_frequency
-    line: 430
+    line: 445
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L430-L467'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L445-L482'
     body_sha256: e760af4ffad1648a3ec2eb0ef159a9842e3169b818fe9275272a77265ab665d9
   - path: *a8440c1e67e
     symbol: CoefficientsInterpolator.extract_rao_at_direction
-    line: 469
+    line: 484
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a508c5ffa46
-    file_sha256: 0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa
+    file_sha256: 5a05a22d2011ed31b86989edb4ea0d457e275126640cfd000cd54b2071ff0531
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L469-L507'
+      evidence: 'src/digitalmodel/hydrodynamics/interpolator.py:L484-L522'
     body_sha256: d7878e09616fbb7eae3418e0433eb9662ad15ffcfeac31e51e3577660fc845ed
   - path: &a4593fff753 src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py
     symbol: run_parametric_sweep
@@ -18983,13 +18983,13 @@ families:
     body_sha256: ef1fe359383c14063faf8bd9a2912d77c0fdbe52992f3652607d7da6e96d9ded
   - path: &a7560d26556 src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py
     symbol: &a8b42a3c232 RainflowCounter.count_cycles
-    line: 41
+    line: 50
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: caller
     module: *a411350be1e
-    file_sha256: cc5fa74cd30d1debccb939fe3568fb05b12439254dbb22e04fc34b8b5a292957
+    file_sha256: 7408f6a44be6f4f9bf5094e8fd23773af9838b8a06a05b0e693d7cac451ab3a6
     delegates_to:
     - {path: src/digitalmodel/structural/rainflow_cycles.py, symbol: count_cycles}
     body_sha256: 1cba735c9193581d6141f40406fedc101d1cd5149a0b56b138b6cc85827627da
@@ -26905,7 +26905,7 @@ families:
     what: Fits a zero-location Weibull by transformed-rank regression.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: a9ae41e0d1c8e7b906a97323f6b04559db51559fad627bcfdf21f24d7df6e677
+    file_sha256: 852f8fbfca7dfa9bd79d01cc396411bee7c6e744602711c81a39fad2c079fd81
     body_sha256: b2c5e0c12cb0bc885eb2d2123b9c7cb0a115cdf426ae7ef3a604a8d13531b200
     signals: []
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
@@ -26915,7 +26915,7 @@ families:
     what: Fits annual maxima by a Gumbel probability plot.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: a9ae41e0d1c8e7b906a97323f6b04559db51559fad627bcfdf21f24d7df6e677
+    file_sha256: 852f8fbfca7dfa9bd79d01cc396411bee7c6e744602711c81a39fad2c079fd81
     body_sha256: 47a38685de85c3bb4fdd72b2ee31296eca7f7bb85d8b714a43cd9e4e06346748
     signals: []
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
@@ -26925,7 +26925,7 @@ families:
     what: Converts an annual exceedance probability using the supplied independent sample rate.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: a9ae41e0d1c8e7b906a97323f6b04559db51559fad627bcfdf21f24d7df6e677
+    file_sha256: 852f8fbfca7dfa9bd79d01cc396411bee7c6e744602711c81a39fad2c079fd81
     body_sha256: 354846d0aceaa25a4b3cfb3ba7df029908b93763055fad11fef2481ff891fdf5
     signals: []
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
@@ -26935,7 +26935,7 @@ families:
     what: Inverts a maximum-type Gumbel CDF for an annual return period.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: a9ae41e0d1c8e7b906a97323f6b04559db51559fad627bcfdf21f24d7df6e677
+    file_sha256: 852f8fbfca7dfa9bd79d01cc396411bee7c6e744602711c81a39fad2c079fd81
     body_sha256: 09a2c406aafcd68cba46c213e01cc93e8419e74d2d32560a4b5d838e4edb5dc1
     signals: []
   - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
@@ -27756,18 +27756,18 @@ families:
     what: Checks the manifest SHA-256, exact column order, non-ragged rows, finite plain-decimal optional floats, unique keys and the manifest row count of one bounded CSV table.
     relation: independent
     module: riser_database/loader.py
-    file_sha256: 7181d7d197559a605165c1a6287e9364c01af6de69b00c6093ed0dfbb4c3e481
-    body_sha256: bc0fa213ff5d44b2920eeeb2e2a68d06d505e3f17adb6e64fa4678f50056b510
+    file_sha256: fa2c84c0c37abcfda82c2db0e4297df6c916403d926b8a1ab21a485eb4be96e9
+    body_sha256: 42fb7020db2eeb62ae36ad3d7295940a804b787f33eeb77deb98949b8a9f9754
     signals: []
   - path: src/digitalmodel/riser_database/loader.py
     symbol: RiserDatabase.load
-    line: 335
+    line: 339
     kind: function
     what: Reads the bounded manifest, refuses repeated keys, requires its exact table set and a whole positive row count per table, and loads each table.
     relation: delegate
     module: riser_database/loader.py
-    file_sha256: 7181d7d197559a605165c1a6287e9364c01af6de69b00c6093ed0dfbb4c3e481
-    body_sha256: bb8c5b77bce131c73e8fbc08a237c90a149e2b25bf3925f554de423580eb6604
+    file_sha256: fa2c84c0c37abcfda82c2db0e4297df6c916403d926b8a1ab21a485eb4be96e9
+    body_sha256: 8f08553c2cf70661abb47a6b710781388c6d92241543e271cdd414ad3e122318
     delegates_to:
     - path: src/digitalmodel/riser_database/loader.py
       symbol: _load_table
@@ -27799,7 +27799,7 @@ families:
     what: Returns the cited design fatigue factor for a safety class, or a positive finite override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
+    file_sha256: 53aae17e62bd1de2869d51077c4e023e32d54b659cd5f42625aaae3c2a275805
     body_sha256: 058a42dcfc92f2f7f2f399f6a76c28ec9811aea18d2a668467728dbf75538f3c
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
@@ -27809,8 +27809,8 @@ families:
     what: Returns the cited neutral stress concentration factor, or a positive override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
-    body_sha256: 026caa1a80c81de8a976cefae510c622837b84f49c449c3b8450b0d27cd5bdfe
+    file_sha256: 53aae17e62bd1de2869d51077c4e023e32d54b659cd5f42625aaae3c2a275805
+    body_sha256: a188fe2861b90b2f2cd753aa03c16858a496e4de87c1ea080e1c81c2720c56b0
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_tension_weight_factor
@@ -27819,7 +27819,7 @@ families:
     what: Returns the cited submerged-weight tension factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
+    file_sha256: 53aae17e62bd1de2869d51077c4e023e32d54b659cd5f42625aaae3c2a275805
     body_sha256: 9da31bf6076d8bff6b30c519f59b44e73c776c84c3e0ee3e5299cdf1bb074b98
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
@@ -27829,7 +27829,7 @@ families:
     what: Returns the cited buoyancy loss and tolerance tension factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
+    file_sha256: 53aae17e62bd1de2869d51077c4e023e32d54b659cd5f42625aaae3c2a275805
     body_sha256: d50a1593d345365587b7fec6bb5b99a1aabd10740b18e6f28cfca0cf8ff9a167
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
@@ -27839,7 +27839,7 @@ families:
     what: Returns the cited equivalent-stress design factor, or an override.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
+    file_sha256: 53aae17e62bd1de2869d51077c4e023e32d54b659cd5f42625aaae3c2a275805
     body_sha256: d231dc6b7ddc5331ac9da95e2c907903a94ed6cd411380bc0a22dbeb0b296a97
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
@@ -27849,7 +27849,7 @@ families:
     what: Returns the cited flex-joint operating angle limit for a selected condition.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
+    file_sha256: 53aae17e62bd1de2869d51077c4e023e32d54b659cd5f42625aaae3c2a275805
     body_sha256: 90a9758f07c878e9271d183fc4798f110a1439169b0df50cd679a3d05c4041c2
     signals: []
   - path: src/digitalmodel/riser_database/code_check_getters.py
@@ -27859,8 +27859,8 @@ families:
     what: Returns the cited legacy safety-class factor for a selected class, or a positive finite override.
     relation: independent
     module: riser_database/code_check_getters.py
-    file_sha256: 065dc869b8c1a8a7f19cc25ade9ae2cfef6184b03e9302b23d3816d6da7df673
-    body_sha256: d5e88e3fdf2abc78a20183790ddf2e5282297a31c6034f79be709eab89d22ce5
+    file_sha256: 47ca67e7c19b02fe187badc947d9dcc5ecb78c7c80ce50ede54c011ee4a5b23f
+    body_sha256: 73882ab5ed1e8faa6daf40ba5a749b60bbd5605e6312ff3c05bd1a0d60e7d885
     signals: []
   - path: src/digitalmodel/riser_database/getters.py
     symbol: get_amjig_envelope_criteria
@@ -27869,7 +27869,7 @@ families:
     what: Reads one operating mode's envelope criteria from the validated wiki page; no ceiling value is stored in the repository.
     relation: independent
     module: riser_database/getters.py
-    file_sha256: 4768df800e3e97435fadcae7e06c0913711df50d24d4d987b0c59b51c18f21a7
+    file_sha256: 53aae17e62bd1de2869d51077c4e023e32d54b659cd5f42625aaae3c2a275805
     body_sha256: dd8228395d30cb865f64ee25cb01e8c43c08c380690d557bcbccbb26b6bfcfba
     signals: []
   search_audit:
@@ -31769,17 +31769,17 @@ rejected_candidates:
   families: [*a4a6997f7bf]
 - path: *a7560d26556
   symbol: RainflowCounter.validate_against_astm
-  line: 176
+  line: 185
   reason: *a0957e52299
   families: [*a7fa80f5c67]
 - path: &a303fa22e5f src/digitalmodel/signal_processing/signal_analysis/core/spectral.py
   symbol: SpectralAnalyzer.compute_spectrum
-  line: 57
+  line: 62
   reason: *a0957e52299
   families: [wave-spectra]
 - path: *a303fa22e5f
   symbol: SpectralAnalyzer.filter_spectrum
-  line: 433
+  line: 617
   reason: *a0957e52299
   families: [wave-spectra]
 - path: src/digitalmodel/signal_processing/signal_analysis/fatigue/__init__.py
@@ -37653,7 +37653,7 @@ rejected_candidates:
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/riser_database/getters.py
   symbol: get_buoyancy_tension_factor
-  line: 286
+  line: 284
   families:
   - *a07dc977c19
   reason: API RP 16Q tension-factor lookup for drilling-riser slip-ring tension; it is not an on-bottom stability calculation.
@@ -50693,7 +50693,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a7560d26556
   symbol: *a8b42a3c232
-  line: 41
+  line: 50
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -56636,7 +56636,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a303fa22e5f
   symbol: SpectralAnalyzer._resolve_rate
-  line: 41
+  line: 47
   families:
   - *ada1ca9f368
   disposition: needs_review

@@ -4,7 +4,8 @@ ABOUTME: Unit, table-definition, location, long-wave amplitude and long-wave pha
 ABOUTME: of OrcaFlex vessel-type displacement RAOs; replaces the five RAOAnalysis stubs.
 
 The five checks take one OrcaFlex vessel type as read from a data file (a ``VesselTypes``
-entry) and refuse what they cannot read instead of passing it:
+entry) with the model length unit added as ``LengthUnits`` (m or ft, from General).
+They refuse what they cannot read instead of passing it:
 
 - ``check_units``: the six RAO convention keys and the six positive-direction keys of
   the vessel type are present and hold values this module converts (rotation units,
@@ -46,6 +47,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.diffraction.long_wave_limits import (
     expected_rao,
     judge,
@@ -94,10 +96,20 @@ _VALUE_COLUMNS = tuple(
 )
 
 
+def _metres_per_unit(vessel_type: dict) -> float:
+    units = vessel_type.get("LengthUnits")
+    if units == "m":
+        return 1.0
+    if units == "ft":
+        return 0.3048  # international foot
+    raise ValueError("supply model LengthUnits (m or ft) on the vessel type")
+
+
 def check_units(vessel_type: dict) -> dict:
     """Return the RAO conventions of ``vessel_type``; refuse missing or unconverted ones."""
     if not isinstance(vessel_type, dict):
         raise TypeError("vessel_type must be one OrcaFlex VesselTypes entry (a mapping)")
+    _metres_per_unit(vessel_type)
     missing = [key for key in _ALL_CONVENTIONS if vessel_type.get(key) is None]
     unsupported = [
         f"{key}={vessel_type[key]!r} (converted: {', '.join(allowed)})"
@@ -127,17 +139,18 @@ def _draught(vessel_type: dict, draught: str | None) -> dict:
         return draughts[0]
     if draught not in names:
         raise ValueError(f"draught {draught!r} not in vessel type draughts {names}")
+    if names.count(draught) != 1:
+        raise ValueError(f"ambiguous draught name {draught!r}")
     return draughts[names.index(draught)]
 
 
 def _number(value: Any) -> float:
-    if isinstance(value, bool):
-        raise ValueError(f"not a number: {value!r}")
-    if isinstance(value, str):
-        if value.strip().lower() == "infinity":
-            return math.inf
-        raise ValueError(f"not a number: {value!r}")
-    result = float(value)
+    if isinstance(value, str) and value.strip().lower() == "infinity":
+        return math.inf
+    try:
+        result = validate.real("RAO value", value)
+    except TypeError as exc:
+        raise ValueError(f"not a number: {value!r}") from exc
     if math.isnan(result):
         raise ValueError("not a number: nan")
     return result
@@ -173,6 +186,7 @@ def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
     directions_seen: set[float] = set()
     axis = conventions["WavesReferredToBy"]
     to_rad = math.pi / 180.0 if conventions["RAOResponseUnits"] == "degrees" else 1.0
+    to_rad_per_m = to_rad / _metres_per_unit(vessel_type)
     phase_to_deg = 1.0 if conventions["RAOPhaseUnitsConvention"] == "degrees" else 180.0 / math.pi
     lag_sign = 1.0 if conventions["RAOPhaseConvention"] == "lags" else -1.0
     reversed_lag = {
@@ -188,6 +202,9 @@ def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
             continue
         try:
             direction = _number(direction)
+            if not math.isfinite(direction):
+                raise ValueError("must be finite")
+            direction %= 360.0
         except ValueError as error:
             problems.append(f"RAODirection {error}")
             continue
@@ -227,7 +244,7 @@ def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
                 amp, phase = values[1 + 2 * i], values[2 + 2 * i]
                 if amp < 0.0 or math.isinf(amp) or math.isinf(phase):
                     problems.append(f"{where}: {dof} amplitude {amp!r} or phase {phase!r} invalid")
-                row[f"{dof}_amp"] = amp * (to_rad if dof in _ROTATIONS else 1.0)
+                row[f"{dof}_amp"] = amp * (to_rad_per_m if dof in _ROTATIONS else 1.0)
                 row[f"{dof}_lag_deg"] = (lag_sign * phase * phase_to_deg + reversed_lag[dof]) % 360.0
             rows.append(row)
     if problems:
@@ -244,13 +261,14 @@ def check_locations(vessel_type: dict, draught: str | None = None) -> dict:
     is returned as ``None`` and ``phase_origin_given`` is False for it.
     """
     selected = _draught(vessel_type, draught)
+    scale = _metres_per_unit(vessel_type)
     disp = selected.get("DisplacementRAOs") or {}
     name = selected.get("Name")
     origin = disp.get("RAOOrigin")
     if not isinstance(origin, (list, tuple)) or len(origin) != 3:
         raise ValueError(f"draught {name!r}: RAOOrigin {origin!r} is not three numbers")
     try:
-        rao_origin = [_number(v) for v in origin]
+        rao_origin = [_number(v) * scale for v in origin]
     except ValueError as error:
         raise ValueError(f"draught {name!r}: RAOOrigin {error}") from None
     if not all(math.isfinite(v) for v in rao_origin):
@@ -264,7 +282,7 @@ def check_locations(vessel_type: dict, draught: str | None = None) -> dict:
             phase_origin.append(None)
             continue
         try:
-            number = _number(value)
+            number = _number(value) * scale
         except ValueError as error:
             raise ValueError(f"draught {name!r}: PhaseOrigin {error}") from None
         if not math.isfinite(number):
@@ -358,8 +376,8 @@ def check_amplitudes(
 ) -> dict:
     """Compare long-wave amplitudes with the free-floating long-wave limits.
 
-    ``tolerance`` is the relative tolerance of ``long_wave_limits.judge``; zero limits
-    (for example sway in head seas) use its floor ``tolerance/4`` times the full-heading
+    ``tolerance`` is the relative tolerance of ``long_wave_limits.judge``. Every comparison
+    has an absolute floor of ``tolerance/4`` times the full-heading
     limit of the same motion at that period. Only periods with wavelength above
     ``minimum_wavelength_ratio`` x ``body_length_m`` are compared, with standard gravity
     as in ``long_wave_limits``; infinite and zero periods are not. ``water_depth_m`` is

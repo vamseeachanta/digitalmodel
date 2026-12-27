@@ -283,7 +283,11 @@ def _load_table(
             reason=f"fingerprint mismatch: manifest {expected_sha256[:12]}… "
             f"!= file {digest[:12]}…",
         )
-    reader = csv.DictReader(io.StringIO(raw.decode("utf-8"), newline=""))
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise RiserDatabaseError(table=table, reason="invalid UTF-8 in CSV") from exc
+    reader = csv.DictReader(io.StringIO(text, newline=""))
     expected_columns = [f.name for f in fields(row_type)]
     if list(reader.fieldnames or []) != expected_columns:
         raise RiserDatabaseError(
@@ -346,13 +350,15 @@ class RiserDatabase:
                 manifest = parser.get_single_data()
             finally:
                 parser.dispose()
-        except yaml.YAMLError as exc:
+        except (yaml.YAMLError, ValueError, OverflowError) as exc:
             raise RiserDatabaseError(
                 table="manifest", reason=f"malformed manifest: {exc}"
             ) from exc
         if not isinstance(manifest, dict) or not isinstance(manifest.get("tables"), dict):
             raise RiserDatabaseError(table="manifest", reason="malformed manifest")
         listed = set(manifest["tables"])
+        if not all(isinstance(name, str) for name in listed):
+            raise RiserDatabaseError(table="manifest", reason="table names must be strings")
         if listed != set(_TABLE_SPECS):
             raise RiserDatabaseError(
                 table="manifest",

@@ -181,3 +181,20 @@ def test_ten_sections_and_local_links_resolve():
 
 def test_index_entry_points_to_report():
     assert (ROOT / "docs/reports/modules/river_currents/index.html").is_file()
+
+
+def test_weibull_shape_units():
+    from digitalmodel.hydrodynamics.river_currents.extremes import fit_weibull
+
+    speeds = json.loads((ROOT / builder().BASIS).read_text())["extremes"]["weibull_series_m_s"]
+    fit = fit_weibull([100 * v for v in speeds])
+    assert (fit.shape, fit.scale) == pytest.approx((2, 200))
+    assert "dimensionless Weibull shape" in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_log_profile_reference():
+    from digitalmodel.hydrodynamics.river_currents import profiles
+
+    # Julien (2002), publisher index, logarithmic equation p. 92 and profile p. 95.
+    assert "Ch. 4" in profiles.__doc__
+    assert "River Mechanics, Ch. 4" in (REPORT / "index.html").read_text(encoding="utf-8")

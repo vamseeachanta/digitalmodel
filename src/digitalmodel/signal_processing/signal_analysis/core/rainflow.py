@@ -177,8 +177,8 @@ class RainflowCounter:
         ranges = cycles_df['range'].values
         means = cycles_df['mean'].values
         
-        stats['weighted_mean_range'] = np.average(ranges, weights=weights)
-        stats['weighted_mean_mean'] = np.average(means, weights=weights)
+        stats['weighted_mean_range'] = np.average(ranges, weights=weights) if weights.size else np.nan
+        stats['weighted_mean_mean'] = np.average(means, weights=weights) if weights.size else np.nan
         
         return stats
     

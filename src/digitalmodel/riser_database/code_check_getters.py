@@ -8,11 +8,11 @@ of the factor values or clause text against a licensed standard.
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Final
 
 from digitalmodel.citations.schema import Citation, CitedValue, validate_citation
+from digitalmodel.common import validate
 from digitalmodel.riser_database.getters import _DNV_OS_F201_CITATION_TEMPLATE
 
 # Retained from orcaflex.code_check_engine.DNVOSF201Input.safety_class_factor.
@@ -50,14 +50,10 @@ def get_dnv_safety_class_factor(
         "factor and clause text not independently validated against the licensed copy"
     )
     if override is not None:
-        if isinstance(override, bool):
-            raise ValueError("override must be finite and positive")
         try:
-            value = float(override)
-        except (TypeError, ValueError, OverflowError) as exc:
+            value = validate.positive("override", override)
+        except (TypeError, ValueError) as exc:
             raise ValueError("override must be finite and positive") from exc
-        if not math.isfinite(value) or value <= 0:
-            raise ValueError("override must be finite and positive")
         note = f"user override {value}; {note}"
     citation = Citation(
         section="Sec.5 (safety class resistance factors)",

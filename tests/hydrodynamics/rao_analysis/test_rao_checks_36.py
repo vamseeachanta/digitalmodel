@@ -4,6 +4,7 @@ import copy
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -48,6 +49,7 @@ def _crest_delay_deg(period, heading, ahead_m):
 def _vessel(depth=math.inf, **conventions):
     vt = {
         "Name": "Test vessel",
+        "LengthUnits": "m",
         "RAOResponseUnits": "degrees",
         "RAOWaveUnit": "amplitude",
         "WavesReferredToBy": "period (s)",
@@ -335,7 +337,8 @@ def test_rao_analysis_methods_run_the_checks():
 
 def test_orcina_a05_semisub_example():
     """Orcina's A05 example (leads, degrees): its 45 deg entries do not follow long waves."""
-    vt = yaml.safe_load(A05.read_text(encoding="utf-8"))["VesselTypes"][0]
+    model = yaml.safe_load(A05.read_text(encoding="utf-8"))
+    vt = dict(model["VesselTypes"][0], LengthUnits=model["General"]["LengthUnits"])
     amps = rc.check_amplitudes(vt, body_length_m=87.0, tolerance=0.05)
     by_key = {(r["dof"], r["direction_deg"], r["period_s"]): r for r in amps["results"]}
     assert amps["long_wave_periods"] == 7  # 24 to 30 s; 23 s is 826 m, under 10 x 87 m
@@ -353,3 +356,48 @@ def test_orcina_a05_semisub_example():
     assert by_key[("roll", 45.0, 30.0)]["verdict"] == "implausible"
     assert by_key[("roll", 45.0, 30.0)]["observed_lag_deg"] == pytest.approx(
         by_key[("pitch", 45.0, 30.0)]["observed_lag_deg"])
+
+
+def test_rotations_and_origins_use_model_length_units():
+    vt = _vessel(LengthUnits="ft")
+    disp = vt["Draughts"][0]["DisplacementRAOs"]
+    disp.update(RAOOrigin=[10, 0, 0], PhaseOrigin=[5, 0, 0])
+    row = _following_row(40, 45)
+    row[7] = row[9] = 0.101935795
+    disp["RAOs"] = [{"RAODirection": 45, HEADER: [row]}]
+    result = rc.check_amplitudes(vt, body_length_m=50, tolerance=0.05)
+    # International foot = 0.3048 m. Convert degrees per foot to radians per metre.
+    assert [f["dof"] for f in result["failures"]] == ["roll", "pitch"]
+    for failure in result["failures"]:
+        assert failure["observed"] == pytest.approx(0.005836992)
+    locations = rc.check_locations(vt)
+    assert locations["rao_origin_m"][0] == pytest.approx(3.048)
+    assert locations["phase_origin_m"][0] == pytest.approx(1.524)
+    del vt["LengthUnits"]
+    for check in (rc.check_units, rc.check_definitions, rc.check_locations):
+        with pytest.raises(ValueError, match="LengthUnits"):
+            check(vt)
+
+
+def test_named_draught_must_be_unique():
+    vt = _vessel()
+    vt["Draughts"].append(copy.deepcopy(vt["Draughts"][0]))
+    vt["Draughts"][1]["DisplacementRAOs"]["RAOs"][0][HEADER][2][5] = 1.2
+    with pytest.raises(ValueError, match="Draught1"):
+        rc.check_amplitudes(vt, draught="Draught1", body_length_m=50, tolerance=0.05)
+
+
+def test_duplicate_heading_after_rotation():
+    vt = _vessel()
+    raos = vt["Draughts"][0]["DisplacementRAOs"]["RAOs"]
+    raos.append({"RAODirection": 360, HEADER: [_following_row(40, 0)]})
+    raos[0][HEADER][2][5], raos[-1][HEADER][0][5] = 0.95, 1.05
+    with pytest.raises(ValueError, match="direction 0 deg is given twice"):
+        rc.check_definitions(vt)
+
+
+def test_boolean_heave_is_not_a_measurement():
+    vt = _vessel()
+    _rows(vt, 45)[2][5] = np.bool_(True)
+    with pytest.raises(ValueError, match="number"):
+        rc.check_amplitudes(vt, body_length_m=50, tolerance=0.05)

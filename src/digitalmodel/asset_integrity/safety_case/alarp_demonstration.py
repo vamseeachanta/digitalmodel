@@ -312,7 +312,8 @@ def gross_disproportion_check(
         rationale = (
             f"cost {cost:.3e} >= gdf*benefit ({gdf:g} * {benefit:.3e} = "
             f"{threshold:.3e}): measure IS grossly disproportionate -- "
-            "may be ruled out (risk already ALARP without it)."
+            "this measure may be ruled out. With other measures unassessed, "
+            "overall ALARP is not established."
         )
 
     return GrossDisproportionResult(

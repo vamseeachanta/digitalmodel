@@ -148,3 +148,10 @@ def test_gdf_zero_benefit_infinite_ratio_rules_out():
 def test_gdf_must_be_at_least_one():
     with pytest.raises(ValueError):
         gross_disproportion_check(cost=1.0, benefit=1.0, gdf=0.5)
+
+
+def test_rationale_only_rules_out_the_assessed_measure():
+    expensive = gross_disproportion_check(cost=4e6, benefit=1e6, gdf=3)
+    assert not expensive.measure_required
+    assert gross_disproportion_check(cost=2e6, benefit=1e6, gdf=3).measure_required
+    assert "overall ALARP is not established" in expensive.rationale

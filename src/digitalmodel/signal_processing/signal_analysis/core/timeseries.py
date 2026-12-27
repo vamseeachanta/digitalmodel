@@ -277,7 +277,9 @@ class TimeSeriesProcessor:
             Dictionary of statistics
         """
         signal = np.asarray(signal)
-        
+        if signal.dtype.kind in "iu":
+            signal = signal.astype(float)
+
         stats = {
             # Basic statistics
             'mean': np.mean(signal),

@@ -246,7 +246,7 @@ def get_riser_scf(
     )
     if override is not None:
         value = _v.positive("scf override", override)
-        note = f"user override; standard value {RISER_SCF_DEFAULT}"
+        note = f"user override; module default {RISER_SCF_DEFAULT}. Methodology source only: DNV-RP-C203"
     citation = Citation(
         section="Sec.3 (stress concentration factors; 2021 numbering assumed)",
         note=note,

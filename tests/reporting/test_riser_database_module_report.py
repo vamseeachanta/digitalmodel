@@ -143,3 +143,9 @@ def test_safety_class_factor_refuses_boolean_override(flag):
     """F2: a boolean is not a factor; True had returned gamma_SC = 1.0."""
     with pytest.raises(ValueError, match="override"):
         get_dnv_safety_class_factor("normal", override=flag)
+
+
+def test_scf_source_in_report():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "1.0 is the neutral module default" in text
+    assert "DNV-RP-C203 supplies the methodology only" in text

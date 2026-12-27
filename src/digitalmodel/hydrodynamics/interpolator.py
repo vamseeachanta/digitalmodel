@@ -211,6 +211,21 @@ class CoefficientsInterpolator:
         Args:
             rao_data: RAOData object with frequencies, directions, amplitudes, phases
         """
+        # The two ends of a closed grid describe the same wave direction.
+        headings = np.asarray(rao_data.directions, dtype=float)
+        if headings.size > 1:
+            first, last = headings.argmin(), headings.argmax()
+            span = headings[last] - headings[first]
+            if span > 360.0:
+                raise ValueError("RAO headings must span at most one revolution")
+            if span == 360.0:
+                amp = rao_data.amplitudes
+                phases = np.asarray(rao_data.phases, dtype=float)
+                delta = (phases[:, last] - phases[:, first] + 180.0) % 360.0 - 180.0
+                if not np.allclose(amp[:, first], amp[:, last], rtol=1e-12, atol=0) or np.any(
+                    (amp[:, first] != 0) & (np.abs(delta) > 1e-10)
+                ):
+                    raise ValueError("conflicting RAOs at equivalent headings")
         self.rao_data = rao_data
 
     def interpolate_rao_1d(
@@ -349,7 +364,7 @@ class CoefficientsInterpolator:
                 column_index = np.append(column_index, order[0])
         wrapped = d0 + np.mod(targets - d0, 360.0)
         # Targets just below d0 + 360 by round-off belong to d0.
-        wrapped = np.where(np.isclose(wrapped, d0 + 360.0), d0, wrapped)
+        wrapped = np.where(np.isclose(wrapped, d0 + 360.0, rtol=0, atol=1e-12), d0, wrapped)
         tol = _GRID_RTOL * max(abs(directions[-1]), 1.0)
         outside = targets[wrapped > directions[-1] + tol]
         if outside.size:

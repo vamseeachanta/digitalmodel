@@ -16,7 +16,7 @@ References
   Chen, C.L. (1991), "Unified theory on power laws for flow resistance",
   J. Hydraul. Eng. 117(3). u(z') = u_surface * (z'/H)**(1/m).
 - Logarithmic law of the wall: Prandtl–von Karman; Julien, P.Y. (2002),
-  "River Mechanics", Cambridge Univ. Press, Ch. 6.
+  "River Mechanics", Cambridge Univ. Press, Ch. 4, pp. 92, 95.
   u(z') = (u_star / kappa) * ln(z' / z0).
 """
 

@@ -50,7 +50,7 @@ INVENTORY = {
     ),
     "BowTieResult": ("-", "Top-event frequency, threat and consequence paths, barrier credits, governing threat."),
     "LopaCriteria": ("-", "One edition of credit limits; bpcs_min_pfd = 1 / RRF_max."),
-    "SIFRequirement": ("-", "Required PFD and SIL band; check(pfd) passes when PFD ≤ required."),
+    "SIFRequirement": ("-", "Required PFD and SIL band; check(pfd) passes when PFD ≤ required PFD and required PFD ≥ 1e-5."),
     "analyse_bowtie": ("BowTie; criteria (default IEC 61511-1 2016 entry, status unverified).", "BowTieResult."),
     "load_lopa_criteria": ("Edition key; optional path.", "LopaCriteria from data/lopa_criteria.yml; no fallback."),
     "required_sif": ("Tolerable and unmitigated frequency [1/yr].", "SIFRequirement; PFD_req = f_tol / f_c."),

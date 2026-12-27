@@ -52,3 +52,33 @@ def test_linear_detrend_removes_a_line():
     t = np.linspace(0.0, 10.0, 101)
     detrended = TimeSeriesProcessor().detrend(2.0 + 3.0 * t, method="linear")
     assert np.max(np.abs(detrended)) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_int16_statistics_promote_before_squaring():
+    stats = TimeSeriesProcessor().calculate_statistics(np.array([-1000, 1000] * 32, dtype=np.int16))
+    assert stats["energy"] == 64 * 1000**2
+    assert stats["rms"] == 1000
+    assert stats["crest_factor"] == 1
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_one_sided_fft_refuses_complex_signal(sign):
+    samples = np.exp(sign * 2j * np.pi * 5 * np.arange(64) / 64)
+    assert np.mean(abs(samples)**2) == pytest.approx(1)
+    with pytest.raises(TypeError, match="real"):
+        SpectralAnalyzer(sampling_rate=64).compute_spectrum(samples, detrend="none")
+
+
+def test_masked_sensor_data_cannot_enter_fft():
+    samples = np.ma.masked_equal([0, 1, 1000, 0] * 16, 1000)
+    with pytest.raises(TypeError, match="mask"):
+        SpectralAnalyzer(sampling_rate=64).compute_spectrum(samples, detrend="none")
+
+
+def test_constant_load_has_no_weighted_cycle_means():
+    counter = RainflowCounter()
+    counter.count_cycles([5] * 64)
+    stats = counter.get_statistics()
+    assert stats["total_cycles"] == stats["unique_cycles"] == 0
+    assert np.isnan(stats["weighted_mean_range"])
+    assert np.isnan(stats["weighted_mean_mean"])
