@@ -5,7 +5,7 @@ a closed-form linearisation that does not use finite differences. Each line
 pulls the hull at its fairlead r with F = H u - V e_z (u the horizontal unit
 vector from fairlead to anchor). A fairlead displacement d changes the span by
 -u.d_h and the rise by d_z, so with the inverse Jacobian G of the grounded
-elastic catenary (Jonkman 2007, NREL/TP-500-41958, Sec. 4.2),
+elastic catenary (Jonkman 2007, NREL/TP-500-41958, Sec. 2.5),
 
     dH = -G_HH u.d_h + G_HV d_z,   dV = -G_VH u.d_h + G_VV d_z,
     dF = dH u - (H / s)(I - u u^T) d_h - dV e_z  =  -K_l d.
@@ -18,7 +18,7 @@ A rigid motion (t, w) gives d = t + w x r and turns the arm r, so
 Two entries are also given in closed form: heave K_33 = 3 G_VV and yaw
 K_66 = 3 H r_f (r_f + s) / s.
 
-F37: a ``q0`` with an integer or boolean dtype took the step in place and
+F37: an all-zero integer ``q0`` took the step in place and
 truncated it to zero, so the stiffness came back as all zeros. An integer
 position is now taken as floats and a boolean one is refused; a wrong shape
 raised IndexError or TypeError, and a NaN position failed inside the line
@@ -120,6 +120,9 @@ def test_h25_full_matrix_matches_linearisation():
 
 
 @pytest.mark.parametrize("q0", [
+    np.ma.array(np.zeros(6), mask=True),
+    np.ma.array([0, 0, 2, 0, 0, 0], mask=[0, 0, 1, 0, 0, 0]),
+    np.zeros(6, dtype="timedelta64[s]"),
     np.zeros(6, dtype=bool),
     np.zeros(5),
     np.zeros((6, 1)),

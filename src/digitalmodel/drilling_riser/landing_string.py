@@ -176,7 +176,9 @@ def analyse_landing_string(case: LandingStringCase) -> LandingStringResult:
     z = sum(n["length"] for n in nums)
     out: list[SectionResult] = []
     for s, n in zip(reversed(case.sections), reversed(nums)):
-        z_top = z - n["length"]
+        # The top boundary is exact. Subtracting lengths in reverse can leave
+        # a negative roundoff depth and hence a negative surface pressure.
+        z_top = 0.0 if len(out) == len(nums) - 1 else z - n["length"]
 
         def wall(te_z: float, depth: float) -> float:
             return (

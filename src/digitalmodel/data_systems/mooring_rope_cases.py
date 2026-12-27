@@ -22,8 +22,12 @@ polyester, and the router applies its own coefficients (``WIRE_ROPE_DEFAULTS``
 0.00437 d^2 kg/m and ``POLYESTER_DEFAULTS`` 0.000555 d^2 kg/m, d in mm). Each
 segment therefore carries ``mass_note`` with the catalogue mass, the router mass
 and their difference (wire 32 mm: router 17.4 % below the catalogue). Nylon is
-not bridged: the router needs drag and added-mass coefficients and a fibre
-density that the seed does not hold, so they are not established.
+not bridged: the modular generator's nylon segment has no material defaults
+and needs drag and added-mass coefficients, seabed lateral friction and a
+property basis. The seed holds none of these: MoorPy gives the nylon drag and
+added-mass coefficients (source lines 114-115), but the seed's excerpt stops
+before them. The seed does hold the nylon fibre density, 1140 kg/m^3 (source
+line 112), the value behind its nylon submerged mass.
 
 Multi-segment legs: ``chain_segment`` takes a chain row from the cited
 catalogue ``data/mooring_chain`` (``mooring_chain_cases.chain_properties``) and
@@ -32,9 +36,17 @@ anchor (End A) to the fairlead (End B), as the modular-generator router builds
 them. A chain bridges only with a cited breaking load (R4 today) and a grade the
 modular generator knows (ORQ is refused). The chain mass is the router's
 0.0219 d^2 kg/m for every grade, and ``mass_note`` reports the difference from
-the catalogue (studless 0.0199 d^2: router 10.05 % above). A leg shorter than
-the straight anchor-to-fairlead distance is refused; no catenary or
-pretension check is made here.
+the catalogue (studless 0.0199 d^2: router 10.05 % above). Every spread (single or composite segment) refuses a fairlead at or below the
+seabed, a fairlead radius not smaller than the anchor radius, and a leg not
+longer than the straight anchor-to-fairlead distance; no catenary or
+pretension check is made here. A fairlead above the waterline (z > 0, a deck
+fairlead) is allowed.
+
+Scalar inputs are checked with ``digitalmodel.common.validate``: Python and
+NumPy integers and floats, Decimal and Fraction are accepted; booleans, NaN,
+infinities, None, text, complex, masked, timedelta and datetime values are
+refused (TypeError for a value that is not a real number, ValueError for one
+outside its domain).
 
 Not covered here (see #7303): connectors, cited diameter ranges, turret and
 CALM layouts.
@@ -48,6 +60,9 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
+from digitalmodel.common import validate
 from digitalmodel.data.mooring_component_schema import find_provenance, load_tables
 from digitalmodel.data_systems.mooring_chain_cases import (
     DEFAULT_CATALOGUE as CHAIN_CATALOGUE,
@@ -74,35 +89,23 @@ _ROUTER_MASS_TE_PER_MM2 = {"wire_rope": WIRE_ROPE_DEFAULTS["mass_coeff"],
                            "polyester": POLYESTER_DEFAULTS["mass_coeff"]}
 
 
-def _positive(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) \
-            or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be a finite positive number")
-    return float(value)
-
-
-def _finite(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return float(value)
-
-
 def rope_properties(material: str, diameter_mm: float,
                     directory: str | Path = DEFAULT_DIRECTORY) -> dict[str, Any]:
     """Return the seed properties of one rope size.
 
     Args:
         material: ``"wire"``, ``"polyester"`` or ``"nylon"``.
-        diameter_mm: Nominal diameter (mm); must be a seed row.
+        diameter_mm: Nominal diameter (mm): a finite positive real scalar
+            (``validate.positive``) equal to a seed row.
 
     Returns:
         ``breaking_load_kn``, ``axial_stiffness_kn``, ``mass_in_air_kg_per_m``,
         ``submerged_mass_kg_per_m`` (seawater 1025 kg/m^3, as the source helper),
         ``family`` and ``source`` (URL and line locator).
     """
-    if material not in _MATERIALS:
+    if not isinstance(material, str) or material not in _MATERIALS:
         raise ValueError(f"material must be one of {sorted(_MATERIALS)}, got {material!r}")
-    d = _positive("diameter_mm", diameter_mm)
+    d = validate.positive("diameter_mm", diameter_mm)
     kind, column, family, _ = _MATERIALS[material]
     tables, provenance = load_tables(Path(directory))
     table = tables[kind]
@@ -127,14 +130,22 @@ def rope_properties(material: str, diameter_mm: float,
 def rope_segment(material: str, diameter_mm: float, *, length_m: float,
                  segment_length_m: float = 10.0,
                  directory: str | Path = DEFAULT_DIRECTORY) -> dict[str, Any]:
-    """One neutral mooring segment from a seed row, with the router mass comparison."""
+    """One neutral mooring segment from a seed row, with the router mass comparison.
+
+    Domain: ``material`` and ``diameter_mm`` as in ``rope_properties``;
+    ``length_m`` and ``segment_length_m`` finite positive real scalars
+    (``validate.positive``). A mesh length above the segment length is allowed
+    (one element).
+    """
     props = rope_properties(material, diameter_mm, directory)
     seg_type = _MATERIALS[material][3]
     note: dict[str, Any] = {"catalogue_kg_per_m": props["mass_in_air_kg_per_m"]}
     if seg_type is None:
         note["router_kg_per_m"] = None
         note["status"] = ("not established: the modular generator needs drag and added-mass "
-                          "coefficients and a fibre density for nylon; the seed holds none")
+                          "coefficients (in MoorPy, not in the seed), seabed lateral friction "
+                          "and a property basis for nylon; the seed holds none of these. It "
+                          "does hold the nylon fibre density, 1140 kg/m^3")
     else:
         router = _ROUTER_MASS_TE_PER_MM2[seg_type] * props["nominal_diameter_mm"] ** 2 * 1000.0
         note["router_kg_per_m"] = router
@@ -144,8 +155,8 @@ def rope_segment(material: str, diameter_mm: float, *, length_m: float,
         "material": material,
         "segment_type": seg_type,
         "properties": props,
-        "length_m": _positive("length_m", length_m),
-        "segment_length_m": _positive("segment_length_m", segment_length_m),
+        "length_m": validate.positive("length_m", length_m),
+        "segment_length_m": validate.positive("segment_length_m", segment_length_m),
         "mass_note": note,
     }
 
@@ -176,8 +187,8 @@ def chain_segment(grade: str, diameter_mm: float, construction: str, *, length_m
         "material": "chain",
         "segment_type": "chain",
         "properties": props,
-        "length_m": _positive("length_m", length_m),
-        "segment_length_m": _positive("segment_length_m", segment_length_m),
+        "length_m": validate.positive("length_m", length_m),
+        "segment_length_m": validate.positive("segment_length_m", segment_length_m),
         "mass_note": {"catalogue_kg_per_m": catalogue, "router_kg_per_m": router,
                       "router_minus_catalogue_pct": 100.0 * (router / catalogue - 1.0),
                       "status": "OrcaFlex model uses the router mass, not the catalogue mass"},
@@ -206,13 +217,24 @@ def _spread(segments: list[dict[str, Any]], *, water_depth_m: float, n_legs: int
             first_azimuth_deg: float, anchor_radius_m: float, fairlead_radius_m: float,
             fairlead_z_m: float, vessel_name: str, case_id: str, check_length: bool,
             component) -> dict[str, Any]:
-    depth = _positive("water_depth_m", water_depth_m)
-    if isinstance(n_legs, bool) or not isinstance(n_legs, int) or n_legs < 1:
-        raise ValueError("n_legs must be a positive integer")
-    r_a = _positive("anchor_radius_m", anchor_radius_m)
-    r_f = _positive("fairlead_radius_m", fairlead_radius_m)
-    z_f = _finite("fairlead_z_m", fairlead_z_m)
-    az0 = _finite("first_azimuth_deg", first_azimuth_deg)
+    depth = validate.positive("water_depth_m", water_depth_m)
+    # validate refuses bool, np.bool_ and np.timedelta64 before the integer test.
+    validate.positive("n_legs", n_legs)
+    if not isinstance(n_legs, (int, np.integer)):
+        raise ValueError(f"n_legs must be a positive integer, got {n_legs!r}")
+    n_legs = int(n_legs)
+    r_a = validate.positive("anchor_radius_m", anchor_radius_m)
+    r_f = validate.positive("fairlead_radius_m", fairlead_radius_m)
+    z_f = validate.finite("fairlead_z_m", fairlead_z_m)
+    az0 = validate.finite("first_azimuth_deg", first_azimuth_deg)
+    if not isinstance(vessel_name, str) or not vessel_name.strip():
+        raise ValueError(f"vessel_name must be non-empty text, got {vessel_name!r}")
+    if z_f <= -depth:
+        raise ValueError(f"fairlead_z_m {z_f:g} m is at or below the seabed "
+                         f"(z = {-depth:g} m)")
+    if r_f >= r_a:
+        raise ValueError(f"fairlead_radius_m {r_f:g} m must be smaller than "
+                         f"anchor_radius_m {r_a:g} m in a spread mooring")
     if not segments:
         raise ValueError("a leg needs at least one segment")
     if check_length:
@@ -267,14 +289,27 @@ def spread_case(segment: dict[str, Any], *, water_depth_m: float, n_legs: int,
     and the fairlead at the fairlead radius and level in host axes. The leg
     azimuth is recorded in ``components``; no OrcaFlex ``LayAzimuth`` is set,
     because its End A convention is not established from a readable source here.
+
+    Domain (checked with ``digitalmodel.common.validate``): ``water_depth_m``,
+    ``anchor_radius_m`` and ``fairlead_radius_m`` finite positive;
+    ``fairlead_z_m`` and ``first_azimuth_deg`` finite; ``n_legs`` a positive
+    Python or NumPy integer; ``vessel_name`` and ``case_id`` (when given)
+    non-empty text. Refused as impossible layouts: a fairlead at or below the
+    seabed (``fairlead_z_m <= -water_depth_m``), a fairlead radius not smaller
+    than the anchor radius, and a rope not longer than the straight
+    anchor-to-fairlead distance.
     """
-    depth = _positive("water_depth_m", water_depth_m)
+    if not isinstance(segment, dict):
+        raise TypeError(f"segment must be a rope_segment dict, got {type(segment).__name__}")
+    if case_id is not None and (not isinstance(case_id, str) or not case_id.strip()):
+        raise ValueError(f"case_id must be non-empty text, got {case_id!r}")
+    depth = validate.positive("water_depth_m", water_depth_m)
     return _spread([segment], water_depth_m=depth, n_legs=n_legs,
                    first_azimuth_deg=first_azimuth_deg, anchor_radius_m=anchor_radius_m,
                    fairlead_radius_m=fairlead_radius_m, fairlead_z_m=fairlead_z_m,
                    vessel_name=vessel_name,
                    case_id=case_id or f"spread{n_legs}-{_segment_label(segment)}-wd{depth:g}",
-                   check_length=False,
+                   check_length=True,
                    component={"material": segment["material"],
                               "family": segment["properties"]["family"],
                               "mass_note": segment["mass_note"]})
@@ -293,7 +328,7 @@ def composite_spread_case(segments: list[dict[str, Any]], *, water_depth_m: floa
     straight anchor-to-fairlead distance is refused.
     """
     segments = list(segments)
-    depth = _positive("water_depth_m", water_depth_m)
+    depth = validate.positive("water_depth_m", water_depth_m)
     name = leg_name or "_".join(_segment_label(seg) for seg in segments)
     return _spread(segments, water_depth_m=depth, n_legs=n_legs,
                    first_azimuth_deg=first_azimuth_deg, anchor_radius_m=anchor_radius_m,
@@ -356,13 +391,18 @@ def expand_matrix(*, components: list[tuple[str, float]], line_length_m: float,
 def to_orcaflex(case: dict[str, Any]):
     """Build the modular-generator ``ProjectInputSpec`` of one spread case.
 
-    Refuses a segment with no modular-generator type (nylon), whose hydrodynamic
-    coefficients and fibre density are not established in the seed.
+    Domain: a case spec dict from ``spread_case`` or ``composite_spread_case``.
+    Refuses a segment with no modular-generator type (nylon): its drag and
+    added-mass coefficients, seabed lateral friction and property basis are not
+    in the seed (the seed holds its fibre density).
     """
+    if not isinstance(case, dict):
+        raise TypeError(f"case must be a case spec dict, got {type(case).__name__}")
     for line in case["structure"]["lines"]:
         for seg in line["segments"]:
             if "type" not in seg:
-                raise ValueError(f"{line['name']}: segment type not established; nylon needs drag, "
-                                 "added-mass and fibre-density inputs the seed does not hold")
+                raise ValueError(f"{line['name']}: segment type not established; nylon needs drag "
+                                 "and added-mass coefficients, seabed lateral friction and a "
+                                 "property basis, which the seed does not hold")
     bridged = {k: v for k, v in case.items() if k != "components"}
     return to_modular_spec(bridged)

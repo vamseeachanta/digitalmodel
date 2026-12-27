@@ -33,6 +33,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common import validate
+
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -89,13 +91,13 @@ class ConceptSelectionResult:
     ranked_options : list[ConceptOption]
         Host types ordered by score descending (best first).
     selected_host : HostType
-        The top-ranked recommendation.
+        The top-ranked recommendation, or None if no host is feasible.
     summary : str
         One-paragraph plain-text summary for FDP reports.
     """
 
     ranked_options: list[ConceptOption]
-    selected_host: HostType
+    selected_host: Optional[HostType]
     summary: str
 
 
@@ -256,6 +258,8 @@ def _composite_score(
     if depth_s == 0.0:
         return 0.0  # outside hard depth limit → immediately disqualified
 
+    if host is HostType.SUBSEA_TIEBACK and (distance_km is None or math.isinf(distance_km)):
+        return 0.0  # no receiving infrastructure
     reservoir_s = _reservoir_score(host, reservoir_mmbbl, distance_km)
     distance_s = _distance_score(host, distance_km)
     fluid_s = _fluid_score(host, fluid_type)
@@ -379,6 +383,15 @@ def concept_selection(
     # Import locally: the estimator imports HostType from this module.
     from .capex_estimator import reference_capex_range
 
+    if empirical_weights is not None:
+        try:
+            empirical_weights = {
+                key: validate.in_range(f"empirical_weights[{key}]", value, 0, 1)
+                for key, value in empirical_weights.items()
+            }
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+
     # --- Score all host types ---
     # Iterate the legacy core set (5) so this API's contract is stable; W6's
     # concept_screening opts DRY_TREE_UNIT in via its own candidate list.
@@ -420,6 +433,9 @@ def concept_selection(
     # Sort descending by score
     options.sort(key=lambda o: o.score, reverse=True)
 
+    if options[0].score == 0:
+        return ConceptSelectionResult(options, None, "No feasible host for the supplied depth "
+                                      "and receiving infrastructure.")
     selected = options[0].host_type
     dist_str = f"{distance_to_infra_km:.0f} km" if distance_to_infra_km is not None else "no nearby infrastructure"
     empirical_note = " Empirical SubseaIQ weights applied." if empirical_weights else ""
@@ -431,7 +447,7 @@ def concept_selection(
         f"(composite score {options[0].score:.1f}/100). "
         f"GoM analogues considered: GoM-UD-Spar (Spar, 2438 m), "
         f"Mars (TLP, 896 m), Atlantis (Semi, 2150 m), "
-        f"Thunder Horse (Semi, 1844 m), Stones (ETLP, 2900 m)."
+        f"Thunder Horse (Semi, 1844 m), Stones (FPSO, 2900 m)."
         f"{empirical_note}"
     )
 

@@ -49,7 +49,7 @@ __all__ = [
 #: Exact propped-cantilever (and two-span) uniform-load coefficient: the
 #: maximum deflection is ``w l^4 / (PROPPED_UNIFORM_DMAX_DIVISOR * E I)`` at
 #: ``x / l = (1 + sqrt(33)) / 16`` from the pinned end. The tables round the
-#: divisor to 185, which is 0.2 % low.
+#: divisor to 185 (exact 184.63), which makes the tabulated maximum deflection 0.2 % low.
 _XI = (1.0 + math.sqrt(33.0)) / 16.0
 PROPPED_UNIFORM_DMAX_DIVISOR = 48.0 / (_XI * (1.0 - 3.0 * _XI**2 + 2.0 * _XI**3))
 

@@ -167,3 +167,15 @@ def test_docstrings_state_that_the_children_are_read():
     assert "dry stack only" not in module_doc
     assert "are not read" not in module_doc
     assert "child_buoys" in extract_row.__doc__
+
+
+def test_f07_assembly_includes_wet_child_mass(anchor):
+    case = expand_cases([anchor], sea_states=[{"name": "source"}], lowering_depths_m=[29.975])[0]
+    assert case["hand_checks"]["added_mass_kg"].startswith("not established")
+    for depth, wet in [(29.975, 0.5), (30.0, 1.0)]:
+        hydro = lift_structure_cases.assembly_lumped_hydrodynamics(
+            ROOT / F07, "Suction anchor", parent_depth_m=depth)
+        assert hydro["added_mass_kg"][2] == pytest.approx(wet * (578_900 + 72_410))
+    doc = lift_structure_cases.__doc__
+    assert "hand checks do not include the children" not in doc
+    assert "hand checks leave them out" not in doc

@@ -230,3 +230,41 @@ def test_bad_flex_joint_stiffness_table_is_refused(tmp_path, change):
     (target / "data.json").write_text(json.dumps(data))
     with pytest.raises(CatalogueValidationError, match="flex-joint stiffness"):
         load_slwr_rows(target)
+
+
+def _expand(rows, depths=(1500,), waves=None):
+    return expand_cases(rows, water_depths_m=depths,
+                        waves=waves or [dict(name="storm", height_m=6, period_s=18)],
+                        contents=[dict(name="oil", density_kg_m3=None),
+                                  dict(name="wet", density_kg_m3="seawater")])
+
+
+def test_scale_about_rotated_hang_off(rows):
+    row = copy.deepcopy(rows[0])
+    row.update(water_depth_m=1000, touchdown_anchor_m=[600, 800, 0])
+    row["hang_off"].update(host_position_m=[0, -10, 0], position_on_host_m=[10, 0, 0],
+                           host_heading_deg=90)
+    assert _expand([row])[0]["geometry"]["touchdown_anchor_m"] == pytest.approx([900, 1200, 0])
+
+
+def test_independent_geometry(rows):
+    a, b = [c["geometry"] for c in _expand(copy.deepcopy(rows))]
+    original = copy.deepcopy(b)
+    a["sections"][1]["length_m"] += 200
+    a["touchdown_anchor_m"][1] += 20
+    a["hang_off"]["host_position_m"][0] += 10
+    assert b == original
+
+
+def test_distinct_depths_and_repeated_wave_names(rows):
+    assert len({c["case_id"] for c in _expand(rows, [1000.001, 1000.003])}) == 4
+    with pytest.raises(ValueError, match="duplicate"):
+        _expand(rows, waves=[dict(name="storm", height_m=h, period_s=18) for h in (6, 12)])
+
+
+@pytest.mark.parametrize("raw", ["true", "false", ".nan", "-1", "0"])
+def test_source_water_depth_is_a_positive_measurement(tmp_path, raw):
+    (tmp_path / "includes").mkdir()
+    (tmp_path / "includes/03_environment.yml").write_text(f"Environment: {{WaterDepth: {raw}}}")
+    with pytest.raises((ValueError, TypeError), match="water_depth"):
+        source_value(tmp_path, "water_depth_m")

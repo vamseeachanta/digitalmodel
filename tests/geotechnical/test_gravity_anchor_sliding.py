@@ -137,6 +137,18 @@ def test_zero_dim_arrays_accepted_and_numpy_bool_refused():
         G.base_friction_resistance(np.bool_(True), 0, 45.0)
 
 
+@pytest.mark.parametrize("value, error", [
+    (True, ValueError), ("9", TypeError), (complex(9, math.nan), TypeError),
+])
+def test_zero_dim_object_resistance_checks_stored_scalar(value, error):
+    np = pytest.importorskip("numpy")
+    if isinstance(value, complex):
+        value = np.complex128(value)
+    resistance = np.array(value, dtype=object)
+    with pytest.raises(error, match="resistance"):
+        G.factor_of_safety(resistance, 2.0)
+
+
 def test_zero_dim_integer_arrays_of_each_width_subtracted_exactly():
     # Second-reader round 3: 0-d integer arrays are not numbers.Integral but support __index__.
     # int32/uint32 hold at most 2**32 - 1, which float holds exactly: (1000 - 200) tan 45 = 800.

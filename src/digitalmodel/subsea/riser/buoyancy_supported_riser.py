@@ -21,7 +21,8 @@ installation sequence loads are not established. Limits are caller inputs.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+import sys
+from dataclasses import asdict, dataclass
 from typing import Sequence
 
 from digitalmodel.common.limits import within_limit
@@ -225,3 +226,91 @@ def jumper_load(span_m: float, rise_m: float, length_m: float, weight_n_m: float
     left = math.atanh(rise_m/length_m)-u
     force = AttachmentLoad("jumper", weight_n_m*a, weight_n_m*a*math.sinh(left))
     return force, a*math.cosh(max(0, left))**2
+
+
+def solve_equilibrium(c: dict, removed: int, factor: float) -> dict:
+    """Solve the #3950 planar worked case at a specified uplift factor.
+
+    The tether rotates about a fixed foundation. SCR departure is measured
+    from vertical, with sliding touchdown. All jumpers remain attached.
+    Signed margins use assumed limits. Positive values mean spare capacity.
+    See digitalmodel, Subsurface buoy equilibrium (b64bea4f5), Tables 1–3.
+    """
+    if not isinstance(c, dict):
+        raise ValueError("configuration must be a mapping")
+    for key in (
+        "depth_m", "buoy_depth_m", "uplift_n", "scr_weight_n_m", "departure_deg",
+        "host_x_m", "jumper_length_m", "jumper_weight_n_m", "min_ratio",
+        "max_angle_deg", "allowable_scr_n", "min_radius_m", "uplift_factor",
+    ):
+        value = factor if key == "uplift_factor" else c.get(key)
+        if type(value) not in (float, int) or not 0 < value <= sys.float_info.max:
+            raise ValueError(f"{key} must be positive and finite")
+    for key in ("riser_count", "jumper_count"):
+        if type(c.get(key)) is not int or not 1 <= c[key] <= sys.float_info.max:
+            raise ValueError(f"{key} must be a positive integer")
+    if type(removed) is not int or removed not in (0, 1) or removed >= c["riser_count"]:
+        raise ValueError("removed must be 0 or 1 with at least one SCR remaining")
+    if c["buoy_depth_m"] >= c["depth_m"]:
+        raise ValueError("buoy_depth_m must be less than depth_m")
+    if c["min_ratio"] > 1 or c["max_angle_deg"] >= 90 or c["departure_deg"] >= 90:
+        raise ValueError("require min_ratio <= 1 and max_angle_deg and departure_deg < 90")
+    try:
+        result = _solve_equilibrium(c, removed, factor)
+    except ArithmeticError as exc:
+        raise ValueError("equilibrium outside supported numeric range") from exc
+    quantities = [v for key, v in result.items() if key != "margins"]
+    if not all(math.isfinite(v) for v in (*result["margins"].values(), *quantities)):
+        raise ValueError("non-finite equilibrium result")
+    return result
+
+
+def _solve_equilibrium(c, removed, factor):
+    from scipy.optimize import brentq
+
+    length = c["depth_m"] - c["buoy_depth_m"]
+    uplift = c["uplift_n"] * factor
+
+    def forces(x):
+        h = math.sqrt(length**2-x*x)
+        scr, tension = scr_load(h, c["scr_weight_n_m"], c["departure_deg"])
+        jumper, radius = jumper_load(c["host_x_m"]-x, c["depth_m"]-h,
+                                     c["jumper_length_m"], c["jumper_weight_n_m"])
+        # Aggregate identical attachments without allocating one object per line.
+        loads = [
+            AttachmentLoad(line.name, count * line.fx_n, count * line.fz_n)
+            for line, count in ((scr, c["riser_count"] - removed), (jumper, c["jumper_count"]))
+        ]
+        return tether_reaction(uplift, loads), tension, radius, jumper
+
+    def residual(x):
+        r, _, _, _ = forces(x)
+        return r.sum_fx_n - (uplift+r.sum_fz_n)*x/math.sqrt(length**2-x*x)
+
+    # Find a sign change from the vertical position without crossing a taut jumper.
+    initial = residual(0)
+    x = 0.0
+    if initial != 0:
+        direction = math.copysign(1, initial)
+        bound = min(length, c["host_x_m"])
+        for i in range(1, 100):
+            trial = direction * bound * i / 100
+            if direction * residual(trial) <= 0:
+                x = brentq(residual, *sorted((0, trial)))
+                break
+        else:
+            raise ValueError("no equilibrium bracket in the suspended span")
+    r, scr, radius, jumper = forces(x)
+    if r.slack or abs(residual(x)) > 1e-9*uplift:
+        raise ValueError("no taut closed equilibrium")
+    # The inextensible jumper must stay suspended even after the buoy moves.
+    height = math.sqrt(length**2 - x*x)
+    if jumper.fz_n < 0:
+        sag = (math.hypot(jumper.fx_n, jumper.fz_n) - jumper.fx_n) / c["jumper_weight_n_m"]
+        if sag >= height:
+            raise ValueError("jumper contacts seabed")
+    margins = dict(tension_ratio=r.tension_ratio-c["min_ratio"],
+                   angle_deg=c["max_angle_deg"]-r.inclination_deg,
+                   scr_n=c["allowable_scr_n"]-scr, radius_m=radius-c["min_radius_m"])
+    return dict(**asdict(r), offset_m=x, scr_n=scr, radius_m=radius, removed=removed,
+                uplift_factor=factor, scr_ratio=scr/c["allowable_scr_n"], margins=margins)

@@ -1,0 +1,1 @@
+- `motion_forecast.aggregate_skill` reports RMSE and bias as None (not 0.0) for a DOF with no finite residual. `operability_summary` refuses values that are not a `DecisionState`, and `error_vs_lead_time` refuses an `n_bins` that is not a positive integer. The module report reaches revision C, which works the skill and feedback loop by hand (#7107).

@@ -278,3 +278,15 @@ def test_economics_is_a_routed_package() -> None:
     assert "economics" in package_domains()
     assert "economics" in operator_map_domains()
     assert "economics" in registry_domains()
+
+
+def test_pipeline_tests_are_routed_to_asset_integrity():
+    import tomllib
+
+    owners = tomllib.loads((ROOT / "tests/OWNERS.toml").read_text(encoding="utf-8"))
+    domains = (ROOT / "tests/DOMAINS.md").read_text(encoding="utf-8").splitlines()
+    assert [row.split("|")[1].strip() for row in domains if "`tests/pipelines/`" in row] == [
+        "asset-integrity"
+    ]
+    assert "tests/pipelines/test_api_rp_1102.py" in owners["shards"]["asset-integrity"]["tests"]
+    assert "tests/pipelines/" in owners["sources"]["src/digitalmodel/pipelines/"]["tests"]

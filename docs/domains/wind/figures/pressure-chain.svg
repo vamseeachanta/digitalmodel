@@ -55,6 +55,6 @@
 <text x="1066.0" y="102.0" class="b" text-anchor="middle">8. Force</text>
 <text x="1066.0" y="124.0" class="s" text-anchor="middle">F = q C A f eta</text>
 <text x="1066.0" y="188.0" class="s" text-anchor="middle">N, per load case</text>
-<text x="15.0" y="240.0" class="s">Wind and current follow the same chain. Only wind has steps 1 and 2 of any size: a current is a mean over ten minutes or more (DNV-RP-C205 4.1.7.2, p45).</text>
+<text x="15.0" y="240.0" class="s">Current here is a mean current: DNV-RP-C205 4.1.7.2 (p45) finds a 10 min or longer mean sufficient; dynamic response needs shorter means. The current profile acts over the immersed depth.</text>
 <text x="15.0" y="260.0" class="s">Colour gives the kind of step: blue speed and pressure, sky blue height, green density, orange coefficient, purple area, grey direction, vermillion force.</text>
 </svg>

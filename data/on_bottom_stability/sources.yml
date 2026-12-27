@@ -7,6 +7,8 @@
 # Licensed standard: numerical values with clause and table locators only, never its text.
 # Values and the row "condition" (the table title) were read from the free October 2010 PDF
 # at the URL below (retrieved 2026-12-26), page 17, safety classes low, normal and high.
+# Re-read after merge (#8423): the URL serves a 28-page PDF dated October 2010,
+# SHA-256 65891a6a02f009cc57b0d94236a11434c7290d1edde163dbd0cfeb1a71db8d05.
 schema_version: 1
 citation_schema: "schema.json#/$defs/citation"
 citations:

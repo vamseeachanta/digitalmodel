@@ -18,5 +18,10 @@
     "change": "#6740: with both curves and interaction=\"annex_b\", the combined check applies EN 1993-1-1 6.3.3 Eqs. 6.61 and 6.62 with Annex B Table B.1 factors (class 1 and 2, chi_LT = 1), retains the axial buckling check even if an interaction term is negative, checks the 6.2.1(7) cross-section sum with gamma_m0 (default 1.0), and reports the highest utilization with COMBINED_INTERACTION_REFERENCE. The default and curve-only routes and their values are unchanged, and the annex_b options are refused on them. F4 is closed on the annex_b route for members not susceptible to torsional deformation; chi_LT stays open.",
     "date": "2026-12-25",
     "revision": "D"
+  },
+  {
+    "change": "F3 (#6739) identifies which modes use transverse stress and which leave it unchecked (#6815, #6885, #6923, #6943). F4 (#6740) compares the default and curve-based axial results after revision D. Section 10 records the source checks and their limits. The worked results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]

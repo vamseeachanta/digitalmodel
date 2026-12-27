@@ -23,6 +23,7 @@ Hand values:
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import math
 import sys
 from pathlib import Path
@@ -63,10 +64,43 @@ def test_astm_comparison_detects_a_wrong_mean():
 
 
 def test_fatpack_default_call_uses_other_conventions_on_astm_fig6():
-    """k = 64 load classes shift ranges; the residue is closed as full cycles."""
-    k64, full = mc.astm_fatpack_default()
+    """Binned ranges, residue closed as full cycles (repeated history).
+
+    fatpack 1.x bins each value to the nearest point of -4 + c * 9 / k on this
+    history (minimum -4, maximum 5). Hand values: k = 5000 gives step 0.0018,
+    -2 -> -2.0002, 1 -> 1.0004, -1 -> -0.9994, 3 -> 3.0002, -3 -> -2.9992,
+    4 -> 3.9992, so ranges 3.0006, 3.9996, 6.9984, 9 (largest shift 0.0016).
+    k = 64 gives step 0.140625 and ranges 3.09375, 4.078125, 7.03125, 9.
+    Each shift is at most one class width 9 / k.
+    """
+    k_default = inspect.signature(fatpack.find_rainflow_ranges).parameters["k"].default
+    binned, full = mc.astm_fatpack_default()
     np.testing.assert_allclose(full, [3.0, 4.0, 7.0, 9.0])
-    assert np.max(np.abs(k64 - full)) > 0.05
+    shift = np.max(np.abs(binned - full))
+    width = 9.0 / k_default
+    assert 0.0 < shift and (shift < width or math.isclose(shift, width, rel_tol=1e-9))
+    if k_default == 5000:
+        np.testing.assert_allclose(binned, [3.0006, 3.9996, 6.9984, 9.0], rtol=0, atol=1e-9)
+        assert shift == pytest.approx(0.0016, abs=1e-9)
+    k64, full64 = mc.astm_fatpack_default(k=64)
+    np.testing.assert_array_equal(full64, full)
+    np.testing.assert_allclose(k64, [3.09375, 4.078125, 7.03125, 9.0], rtol=0, atol=1e-9)
+    assert np.max(np.abs(k64 - full)) == pytest.approx(0.09375, abs=1e-9)
+
+
+@pytest.mark.parametrize("k", [0, -1, 2.5, True, np.bool_(True), None, "64", float("nan")])
+def test_astm_fatpack_default_refuses_bad_k(k):
+    """k must be a positive integer; None means fatpack's own default (accepted)."""
+    if k is None:
+        assert mc.astm_fatpack_default(k=None)[0].size == 4
+        return
+    with pytest.raises((TypeError, ValueError), match="^k must"):
+        mc.astm_fatpack_default(k=k)
+
+
+def test_astm_fatpack_default_accepts_numpy_int32_k():
+    k64, _ = mc.astm_fatpack_default(k=np.int32(64))
+    np.testing.assert_allclose(k64, [3.09375, 4.078125, 7.03125, 9.0], rtol=0, atol=1e-9)
 
 
 @pytest.mark.parametrize("name", list(mc.random_histories()))

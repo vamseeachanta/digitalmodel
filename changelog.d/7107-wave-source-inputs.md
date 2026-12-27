@@ -1,0 +1,1 @@
+- `synthesize_forecast` refuses a component count that is not an integer of 1 or more and a non-finite heading (motion_forecast module report revision D, part of #7107).

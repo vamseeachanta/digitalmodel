@@ -13,10 +13,11 @@ For S5 fields, `as_published_on` carries the rig's own file date or `undated`, w
 | Block | Layout |
 |---|---|
 | Header and limits | Schema version, data class, entry source, checked date and coverage limits |
-| Sources | S1–S7: type, title, printed URL, published wording and checked date |
+| Sources | S1–S10: type, title, printed URL, published wording and checked date |
 | Rigs | Each sourced field wraps `value`, `source_key`, `as_published_on`, optional `unit` and quoted `as_published` wording; `generation` is null |
 | Fleet statistics | S8 ultra-deepwater floater utilization, average daily revenue and revenue efficiency for three quarters, with footnote definitions |
 | Other contractor operating statistics | S9 Noble floater average rig utilization, operating days and average dayrate for three quarters, with definitions |
+| Other contractor contract revenue statistics | S10 Seadrill average rigs on contract, average contractual dayrate ($ thousands) and economic utilization for two quarters, with footnote definitions |
 | Other contractor floaters | S7 Valaris floater rows: rig, type, design, year delivered, report section, stacked location and printed status; no ratings |
 | Other contractor contracts | S7 Valaris floater contract rows: rig, location, start and end month as printed, day rate or `not_disclosed`, letter-of-award marker |
 | Contracts | Printed rig, customer, location, status and date strings; dayrate, source keys, report date, footnote marker and earlier-report values |
@@ -39,8 +40,9 @@ Rig values retain the source's published-date wording; spec-sheet dates are file
 | S7 | Primary, contractor report | Valaris Fleet Status Report | 2026-08-05 | https://s23.q4cdn.com/956522167/files/doc_financials/2026/q2/08052026-Fleet-Status-Report_FINAL.pdf |
 | S8 | Primary, securities filing (8-K Ex. 99.1) | Transocean Ltd. Reports Second Quarter 2026 Results | 2026-08-05 | https://www.sec.gov/Archives/edgar/data/1451505/000145150526000058/rig-20260805xex99d1.htm |
 | S9 | Primary, securities filing (8-K Ex. 99.1) | Noble Corporation plc Announces Third Quarter 2026 Results | 2026-10-26 | https://www.sec.gov/Archives/edgar/data/1895262/000189526226000147/exhibit991-q32026pressrele.htm |
+| S10 | Primary, securities filing (8-K Ex. 99.1) | Seadrill Announces Third Quarter 2026 Results | 2026-11-03 | https://www.sec.gov/Archives/edgar/data/1737706/000173770626000029/seadrillpressreleaseq32026.htm |
 
-Table: source list. S1–S7 are as recorded in the research note; S8 was read from the filing on 2026-12-24 and S9 on 2026-12-26.
+Table: source list. S1–S7 are as recorded in the research note; S8 was read from the filing on 2026-12-24, and S9 and S10 on 2026-12-26.
 
 `fleet_operating_statistics` holds Transocean's own ultra-deepwater floater figures from S8, as printed. They are not a market-wide figure, and the release does not state which rigs are counted.
 
@@ -61,6 +63,15 @@ Table: S8 ultra-deepwater floaters, Fleet Operating Statistics.
 | 2026-06-30 | 59 | 1,335 | 412,650 |
 
 Table: S9 Noble floaters, Operational Information.
+
+`other_contractor_contract_revenue_statistics` holds Appendix II (Contract Revenues Supporting Information) of S10, Seadrill's third quarter 2026 results, as printed, in print order. Footnote (1) excludes three drillships managed on behalf of Sonadrill. Economic utilization (footnote 4) is dayrate revenue earned over contractual dayrate times days on contract, so it measures earning efficiency on contracted days, not the share of the fleet on contract. S10 does not split rig types or list the rigs counted, so these rows are not a market-wide or ultra-deepwater-only figure.
+
+| Quarter ended | Average rigs on contract | Average contractual dayrate ($ thousands) | Economic utilization (%) |
+|---|---|---|---|
+| 2026-09-30 | 9 | 376 | 94.5 |
+| 2026-06-30 | 10 | 360 | 95.5 |
+
+Table: S10 Seadrill, Contract Revenues Supporting Information.
 
 `other_contractor_floaters` holds the 14 floater rows of the Valaris fleet status report (S7, printed page 3), as printed: 10 drillships under Drillships, 3 under Stacked (all Spain) and VALARIS MS-1 under Semisubmersible (Malaysia, warm stacked). VALARIS DS-15 is listed under Drillships with the comment "Rig is warm stacked in Las Palmas, Spain" and a later contract. S7 gives no BOP pressure rating, water depth rating or generation, so these rows say nothing about 15K or 20K capability.
 
@@ -85,7 +96,7 @@ S5 prints only the Poseidon URL and remarks “same path pattern, rig name subst
 | Issue task or gap | Disposition |
 |---|---|
 | Marketed supply by year | Not delivered; not researched in this pass |
-| Fleet-level utilization | Two contractors only: `fleet_operating_statistics` (S8, Transocean) and `other_contractor_operating_statistics` (S9, Noble floaters). Market-wide utilization not delivered |
+| Fleet-level utilization | Three contractors only: `fleet_operating_statistics` (S8, Transocean), `other_contractor_operating_statistics` (S9, Noble floaters) and `other_contractor_contract_revenue_statistics` (S10, Seadrill economic utilization). Market-wide utilization not delivered |
 | Drilling-versus-intervention split and intervention-vessel counts | Not delivered; intervention-vessel counts were not researched in this pass |
 | Other contractors and semisubmersibles | Valaris floaters only: `other_contractor_floaters` and `other_contractor_contracts` (S7), without ratings. Noble, Seadrill and other contractors not delivered |
 | Unverified items | Retained only in `not_verified`; not model inputs |

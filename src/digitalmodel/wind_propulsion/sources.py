@@ -99,7 +99,7 @@ REFERENCES: dict[str, Source] = {
         "para 2.4.3.1.2 (Annex page 14) states the bin centre for closed bins only",
         "to verify",
         "25.5 m/s for the >=25 m/s bin is the module's own choice; every printed entry of that "
-        "row is 0.0000 (Appendix 2, Table 1, Annex page 23), so it changes no matrix result",
+        "row is 0.0000 (Appendix 2, Table 1, Annex page 23), so power is unchanged but q can vary",
     ),
     "ittc_wind_assisted_power_prediction": Source(
         "ITTC Specialist Committee on Wind Assisted and Wind Powered Ships "

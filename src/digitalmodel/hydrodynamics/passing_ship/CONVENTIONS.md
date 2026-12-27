@@ -53,7 +53,7 @@ starboard it is right-handed only with +z down:
 
 | Python | VBA | Role | Physics |
 |--------|-----|------|---------|
-| `f_kernel` | `funcF` / `funcFInt` | Velocity potential interaction | Used for sway force and yaw moment |
+| `f_kernel` | `funcF` / `funcFInt` | Velocity potential interaction | Used for sway force |
 | `g_kernel` | `funcG` / `funcGInt` | Stream function interaction | Used for surge force |
 
 ## Sectional Area Functions
@@ -63,15 +63,13 @@ Both implementations use a parabolic distribution:
 - Python `s1_function` returns **dimensionless** [0,1]; multiplied by area externally
 - VBA `SecArea1` returns **dimensional** (includes area factor)
 
-## Force Scaling Differences
+## Deep-water force scaling
 
-| Force | Python coefficient | VBA coefficient | Note |
-|-------|-------------------|-----------------|------|
-| Surge | `-ρU²A` | `ρU² / (2π)` | Different sign/scaling — verify in benchmarks |
-| Sway | `+ρU²A` | `ρU²η / π` | VBA multiplies by η outside integral |
-| Yaw | `ρU²AL` | `ρU²η / π` | Different moment arm treatment |
-
-**These scaling differences are the primary source of potential numerical mismatches** and must be verified in Phase 1d benchmarks.
+For unit parabolic shapes and dimensional midship areas A₁ and A₂, the
+surge integral carries ρU²A₁A₂/(2π). Sway and yaw carry ρU²A₁A₂/π.
+Yaw uses the derivative of the moored coordinate times its sectional
+shape. See the [Wang cross-check](../../../../docs/domains/passing_ship/wang_benchmark/REPORT.md)
+for the signed comparison and the finite-depth limitation.
 
 ## Unit System
 

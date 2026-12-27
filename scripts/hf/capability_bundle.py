@@ -63,6 +63,24 @@ SOURCES = {
         "scripts/capabilities/build_viv_explorer.py",
         "Synthetic member screening; source status is not a fatigue qualification.",
     ),
+    "sloshing_master_curve": (
+        "structural/sloshing-explorer.json",
+        "scripts/capabilities/build_sloshing_explorer.py",
+        "Linear first-mode curves. For every shape fill_ratio is h/Lc and "
+        "omega1 is dimensionless (angular frequency times sqrt(Lc/g)), rounded "
+        "to 4 decimals. The horizontal-cylinder and elliptical curves use an "
+        "equivalent rectangle. The engine gives a mid-fill range of F 0.15-0.75. "
+        "The 4 rows at F = 0.05 and 0.10 lie outside it. Accuracy across this "
+        "range is not established. See docs/lookup/sloshing/README.md H7 for "
+        "the conflicting half-full cylinder estimates.",
+    ),
+    "sloshing_resonance_screen": (
+        "structural/sloshing-explorer.json",
+        "scripts/capabilities/build_sloshing_explorer.py",
+        "One synthetic upright-cylinder ballast tank against one roll period; "
+        "fill_pct rounded to a whole percent; periods rounded to 0.01 s; "
+        "flags use unrounded periods.",
+    ),
     "pore_pressure": (
         "structural/pore-pressure-explorer.json",
         "scripts/capabilities/build_pore_pressure_explorer.py",

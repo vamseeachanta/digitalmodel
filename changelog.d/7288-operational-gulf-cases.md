@@ -1,0 +1,1 @@
+- Generate operational cases at three Gulf buoy depths from paired NOAA wave observations and assumed wind and current. Missing observations and depth transfers are refused (#7288).

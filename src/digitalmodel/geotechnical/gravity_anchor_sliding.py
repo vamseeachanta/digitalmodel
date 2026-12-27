@@ -54,6 +54,9 @@ def _finite(name: str, value) -> float:
     friction angle, a 1 kPa strength). An integer too large for a float is
     refused with ``ValueError`` instead of the ``OverflowError`` of ``float()``.
     """
+    # A zero-dimensional object array hides the scalar type from dtype checks.
+    if getattr(value, "ndim", None) == 0 and value.dtype.kind == "O":
+        value = value[()]
     _check_real(name, value)
     if isinstance(value, bool) or getattr(getattr(value, "dtype", None), "kind", None) == "b":
         raise ValueError(f"{name} must be a number, not a boolean, got {bool(value)}")
@@ -144,7 +147,10 @@ def base_friction_resistance(submerged_weight_on_base: float, uplift: float, phi
 
 def passive_earth_coefficient(phi_deg: float) -> float:
     """Rankine passive coefficient ``tan^2(45 + phi/2)``."""
-    return math.tan(math.pi / 4.0 + 0.5 * _check_phi(phi_deg)) ** 2
+    phi = _check_phi(phi_deg)
+    if phi == 0.0:
+        return 1.0  # Exact cancellation of passive and active pressure.
+    return math.tan(math.pi / 4.0 + 0.5 * phi) ** 2
 
 
 def drained_reaction_factor(phi_deg: float) -> float:

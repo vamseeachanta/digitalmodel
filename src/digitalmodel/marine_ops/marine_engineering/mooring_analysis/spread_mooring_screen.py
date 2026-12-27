@@ -17,9 +17,8 @@ line forces on the platform are the horizontal tensions at the fairleads.
 Two pattern checks (#7849 F1) are reported, not refused: the resultant of the
 pretension forces at zero offset (a spread that does not balance there has no
 zero-load reference, so "pretension" does not describe its rest state), and, per
-case, the lines whose fairlead has moved past its own anchor along the line's
-layout azimuth (the line then pulls the platform outward). Either adds a
-warning; the values are still returned.
+case, the lines whose fairlead is at or beyond its anchor along the layout
+azimuth. Either adds a warning. The values are still returned.
 
 Only the quasi-static offset after a line is lost is reported. The transient
 overshoot after a line breaks is not included; it needs a time-domain analysis.
@@ -360,8 +359,8 @@ def screen(inputs: dict[str, Any]) -> dict[str, Any]:
     for case in [intact, *removed]:
         if case["lines_past_anchor"]:
             warnings.append(
-                f"{case['case']}: platform has passed the anchor of "
-                f"{', '.join(case['lines_past_anchor'])}; the result is outside the anchor pattern"
+                f"{case['case']}: fairlead at or beyond its anchor along the layout azimuth "
+                f"for {', '.join(case['lines_past_anchor'])}"
             )
     return {
         "method": {

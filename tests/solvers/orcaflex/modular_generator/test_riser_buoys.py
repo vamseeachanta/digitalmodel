@@ -480,7 +480,8 @@ def test_buoy_contact_data_omitted_when_not_given(example, tmp_path):
 
 
 @pytest.mark.parametrize("field", sorted(CONTACT_VECTORS))
-@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("nan")]))
+@pytest.mark.parametrize("value", ([-1, 0, 0], [1, 1], [1, 1, float("nan")],
+                                   [False, 0, 0], [0, True, 0], [0, 0, False]))
 def test_buoy_damping_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value
@@ -489,7 +490,7 @@ def test_buoy_damping_validated(example, field, value):
 
 
 @pytest.mark.parametrize("field", sorted(CONTACT_SCALARS))
-@pytest.mark.parametrize("value", (-0.1, float("inf"), float("nan")))
+@pytest.mark.parametrize("value", (-0.1, float("inf"), float("nan"), False, True))
 def test_buoy_slam_and_friction_validated(example, field, value):
     data = copy.deepcopy(example)
     data["riser"]["buoys"][0][field] = value

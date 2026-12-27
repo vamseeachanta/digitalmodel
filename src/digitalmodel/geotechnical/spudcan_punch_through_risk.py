@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import math
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -66,27 +67,30 @@ def punch_through_risk_zone(*, q_max_kn: float, q_min_kn: float,
     q_max = _number("q_max_kn", q_max_kn, positive=True)
     q_min = _number("q_min_kn", q_min_kn, positive=False)
     v_lo = _number("preload_kn", preload_kn, positive=True)
-    fs, rp = q_max / v_lo, q_min / v_lo
+    # Compare decimal load ratios before rounding them for JSON.
+    preload = Decimal(str(v_lo))
+    fs = Decimal(str(q_max)) / preload
+    rp = Decimal(str(q_min)) / preload
     strong_over_weak = q_min <= q_max
     zone: int | None = None
     risk = "not established"
     if strong_over_weak:
         zone, risk = 4, "Low"
-        if rp <= 1.0:
+        if rp <= 1:
             for number, label, fs_upper in ZONES:
-                if fs <= fs_upper:
+                if fs <= Decimal(str(fs_upper)):
                     zone, risk = number, label
                     break
     notes = []
     if not strong_over_weak:
         notes.append("Qmin > Qmax: not strong over weak; outside the chart (Fig. 5h).")
-    if fs < 0.4:
+    if fs < Decimal("0.4"):
         notes.append("Fs below 0.4 is about where the stillwater load falls for most "
                      "rigs; hull buoyancy then limits punch-through damage (paper).")
-    if rp < 0.2:
+    if rp < Decimal("0.2"):
         notes.append("Rp below 0.2 represents soil conditions the paper calls unlikely.")
     result = {
-        "tool": TOOL_NAME, "fs": fs, "rp": rp, "zone": zone, "risk": risk,
+        "tool": TOOL_NAME, "fs": float(fs), "rp": float(rp), "zone": zone, "risk": risk,
         "strong_over_weak": strong_over_weak, "notes": notes, "source": SOURCE,
         "status": STATUS, "limits": list(LIMITS),
         "inputs": {"q_max_kn": q_max, "q_min_kn": q_min, "preload_kn": v_lo},

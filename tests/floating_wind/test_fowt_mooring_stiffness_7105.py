@@ -9,7 +9,7 @@ value. Moving the body by a horizontal offset d changes each line's span by
 with k_t = dH/ds at a fixed rise. For three equal lines 120 deg apart this is
 K_11 = K_22 = 1.5 (k_t + H / s) and K_12 = 0. k_t is the (H, H) entry of the
 inverse Jacobian of the grounded elastic catenary (Jonkman 2007,
-NREL/TP-500-41958, Sec. 4.2), here differentiated by hand, not by the solver.
+NREL/TP-500-41958, Sec. 2.5), here differentiated by hand, not by the solver.
 
 F35: a zero, negative or boolean finite-difference step or angle was taken
 (step 0 gave a NaN stiffness, True was read as 1 m); a NaN or infinite step

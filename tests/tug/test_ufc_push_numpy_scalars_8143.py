@@ -49,7 +49,7 @@ def test_numpy_scalars_match_python_floats(cast):
     assert ufc.transverse_wind_coefficient(empirical_c=cast(1), **DDG) == pytest.approx(
         ufc.transverse_wind_coefficient(empirical_c=1.0, **DDG))
     assert ufc.screen_yaw_moment_coefficient(
-        ufc_yaw_coefficient=cast(0), ufc_lateral_coefficient=cast(1), tug_side="starboard",
+        ufc_yaw_coefficient=cast(0), ufc_lateral_coefficient=cast(1), tug_side="port",
         about="centre_of_gravity", cg_forward_of_midships_m=cast(10),
         ship_length_m=cast(100)) == pytest.approx(0.1)
     out = pa.tug_push_alongside(**{**PUSH, "wind_speed_m_s": cast(20)}, tugs_forward=np.int32(2),
@@ -72,7 +72,7 @@ def test_refused_inputs_are_value_errors(bad):
         lambda: ufc.transverse_current_coefficient(0.5, chi=bad),
         lambda: ufc.wind_yaw_coefficient(90.0, zero_moment_angle_deg=90.0, a1=bad, a2=0.1),
         lambda: ufc.screen_yaw_moment_coefficient(
-            ufc_yaw_coefficient=bad, ufc_lateral_coefficient=1.0, tug_side="starboard",
+            ufc_yaw_coefficient=bad, ufc_lateral_coefficient=1.0, tug_side="port",
             about="midships", cg_forward_of_midships_m=0.0, ship_length_m=100.0),
         lambda: pa.tug_push_alongside(**{**PUSH, "wind_lateral_coefficient": bad}),
         lambda: pa.tug_push_alongside(**PUSH, tugs_forward=bad if bad is not None else 2.0),

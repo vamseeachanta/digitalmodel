@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "README.md": "9a1c5db879bf77dc7599ca8f744eb0457b864d71a17070805b89077e6ef11afc",
+    "changes.json": "8a829cda91e4f4655dbc5028a1d30ce56da1cb94b26ff264e7f6a07cedca293f",
+    "index.html": "0b47aa645eb82d22abb4492d2109cbc9a68bb65f3d8c3adcc68943a09c4a87d9",
+    "results.json": "2c6d43c109e64d67208f78337aa2a112a38dc0b7a3ef4737e4b4b90e26cef295"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_field_development_concept_screening_module_report.py": "acfb14cd278b14e8e87727c97d08291f0d9d3a35c9155e33b10a15febb6ef33c",
+    "src/digitalmodel/field_development/capex_estimator.py": "ed0bff55177e0a5e6d33ac629384f9f1af125a0e7a1e913bbc81e1f0bcf35ff5",
+    "src/digitalmodel/field_development/concept_screening.py": "9a282aad1b0ee4cdbbf233529d04ac7262bd80efe5afdfd652443c24d125334f",
+    "src/digitalmodel/field_development/concept_selection.py": "9fe4ead2a859e82e47252614b3ab7399a702a4ad5283a7b3c35e74121d65526f",
+    "src/digitalmodel/field_development/data/concept_params.yml": "f9c7312e4a557ebc542110c6536755a0a2ec9d45b7bbde5836e6d8fa969b4374",
+    "tests/field_development/test_concept_screening.py": "db8b616b38951ba17190e7daeef553ea1dd0162cfc71e3746cf25eac7651475f",
+    "tests/reporting/test_field_development_concept_screening_module_report.py": "4ac595a4d63b674d98f98868e94fe49bc41c9d3e89d250ac6bdf397390bf043d"
+  }
+}

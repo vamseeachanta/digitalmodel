@@ -263,6 +263,34 @@ def test_capex_all_categories(inputs):
     assert set(r.category_status.values()) == {"EVALUATED"}
 
 
+def test_capex_concrete_sits_over_the_anticorrosion_coating(inputs):
+    """F4 (#8241): with a 0.005 m anti-corrosion coat on the 1.0 m steel OD the
+    concrete bore is 1.01 m, so the concrete volume is pi*0.1*(1.01+0.1)*24 m^3."""
+    r = estimate_pipeline_capex(
+        concrete_thickness_m=0.1, concrete_rate_per_m3=10.0,
+        anticorrosion_coating_thickness_m=0.005, **inputs,
+    )
+    assert r.breakdown["concrete_coating"] == pytest.approx(pi * 0.1 * 1.11 * 24 * 10, rel=1e-12)
+    # Unset, the bore is the steel OD and earlier results are unchanged.
+    same = estimate_pipeline_capex(concrete_thickness_m=0.1, concrete_rate_per_m3=10.0, **inputs)
+    assert same.breakdown["concrete_coating"] == pytest.approx(pi * 0.1 * 1.1 * 24 * 10, rel=1e-12)
+
+
+@pytest.mark.parametrize("t_ac", [-0.001, float("nan"), float("inf"), True])
+def test_capex_refuses_a_bad_anticorrosion_thickness(inputs, t_ac):
+    with pytest.raises(ValueError):
+        estimate_pipeline_capex(
+            concrete_thickness_m=0.1, concrete_rate_per_m3=10.0,
+            anticorrosion_coating_thickness_m=t_ac, **inputs,
+        )
+
+
+def test_capex_refuses_an_anticorrosion_thickness_without_concrete(inputs):
+    # The thickness only places the concrete; without the concrete group it would be dropped.
+    with pytest.raises(ValueError, match="anticorrosion_coating_thickness_m"):
+        estimate_pipeline_capex(anticorrosion_coating_thickness_m=0.005, **inputs)
+
+
 def test_capex_omitted_categories_not_evaluated(inputs):
     r = estimate_pipeline_capex(**inputs)
     assert r.breakdown["installation"] is None
@@ -307,3 +335,22 @@ def test_capex_refuses_an_input_its_category_would_drop(inputs, kw):
     left it out while the caller had supplied it."""
     with pytest.raises(ValueError, match="without"):
         estimate_pipeline_capex(**kw, **inputs)
+
+
+@pytest.mark.parametrize("where", ["case", "common"])
+def test_capex_sensitivity_refuses_an_unknown_key(inputs, where):
+    """#8241 F3: a misspelt key raised TypeError from estimate_pipeline_cost,
+    not the ValueError the other refusals use, and did not name the case."""
+    case = {"vesel_day_rate": 2000.0} if where == "case" else {"vessel_day_rate": 2000.0}
+    common = dict(inputs, lay_rate_m_per_day=12.0)
+    if where == "common":
+        common["vesel_day_rate"] = 1000.0
+    with pytest.raises(ValueError, match=r"unknown input 'vesel_day_rate'.*case 0"):
+        capex_sensitivity([case], **common)
+
+
+def test_capex_sensitivity_names_the_failing_case(inputs):
+    """#8241 F3: the index points at the case that holds the unknown key."""
+    cases = [{"vessel_day_rate": 1000.0}, {"lay_rate_m_per_dya": 6.0}]
+    with pytest.raises(ValueError, match=r"unknown input 'lay_rate_m_per_dya' in case 1"):
+        capex_sensitivity(cases, lay_rate_m_per_day=12.0, **inputs)

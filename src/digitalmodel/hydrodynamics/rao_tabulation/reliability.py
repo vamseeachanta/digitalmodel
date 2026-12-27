@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import numpy as np
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -34,11 +35,13 @@ class ScreeningPolicy:
 
 def _positive_frequency(value: Any) -> float:
     """Reject invalid angular frequencies, including booleans and non-finite data."""
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError("frequency must be positive finite rad/s")
     try:
         number = float(value)
     except (ValueError, TypeError, OverflowError) as exc:
         raise ValueError("frequency must be positive finite rad/s") from exc
-    if isinstance(value, bool) or not math.isfinite(number) or number <= 0:
+    if not math.isfinite(number) or number <= 0:
         raise ValueError("frequency must be positive finite rad/s")
     return number
 

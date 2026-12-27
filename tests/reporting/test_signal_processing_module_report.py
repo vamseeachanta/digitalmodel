@@ -91,6 +91,15 @@ def assert_oracle(data):
         assert row["amplitude"] == pytest.approx(hand, rel=1e-12)
         assert row["amplitude"] == pytest.approx(dft[row["bin"]][0], rel=1e-9)
         assert row["psd"] == pytest.approx(dft[row["bin"]][1], rel=1e-9)
+    # The constant term of the least-squares line makes residuals sum to zero.
+    assert data["fft"]["linear_detrend_dc"] == 0.0
+    # Fit the line analytically about the sample midpoint, then evaluate
+    # the 5 Hz bin by direct DFT, independent of SciPy's least-squares fit.
+    t = [k - (n - 1) / 2 for k in range(n)]
+    slope = math.fsum(u * v for u, v in zip(t, x)) / math.fsum(u * u for u in t)
+    residual = [v - i["dc"] - slope * u for u, v in zip(t, x)]
+    amplitude = dft_amplitude_psd(residual, fs)[5][0]
+    assert data["fft"]["linear_detrend_sine_amplitude"] == round(amplitude, 14)
     assert data["fft"]["spectrum_mean_square"] == pytest.approx(4.375, rel=1e-12)
     assert data["fft"]["nyquist_hz"] == 32.0 and data["fft"]["n_bins"] == 33
 
@@ -151,3 +160,43 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+@pytest.mark.parametrize("dc, expected", [
+    (2.7929047963226594e-16, 0.0),
+    (2.688821387764051e-16, 0.0),
+    (1.25e-9, 1.25e-9),
+])
+def test_detrended_dc_rounds_only_numerical_noise(monkeypatch, dc, expected):
+    from digitalmodel.signal_processing.signal_analysis.core import SpectralAnalyzer
+
+    compute = SpectralAnalyzer.compute_spectrum
+
+    def with_residual(self, signal, **kwargs):
+        spectrum = compute(self, signal, **kwargs)
+        if kwargs.get("detrend", "linear") == "linear":
+            spectrum.loc[spectrum.index[0], "magnitude"] = dc
+        return spectrum
+
+    monkeypatch.setattr(SpectralAnalyzer, "compute_spectrum", with_residual)
+    assert builder().calculate()["fft"]["linear_detrend_dc"] == expected
+
+
+@pytest.mark.parametrize("amplitude", [1.950410587205049, 1.9504105872050492])
+def test_detrended_sine_rebuild_agrees_across_platforms(monkeypatch, tmp_path, amplitude):
+    from digitalmodel.signal_processing.signal_analysis.core import SpectralAnalyzer
+
+    compute = SpectralAnalyzer.compute_spectrum
+
+    def with_amplitude(self, signal, **kwargs):
+        spectrum = compute(self, signal, **kwargs)
+        if kwargs.get("detrend", "linear") == "linear":
+            spectrum.loc[spectrum.index[5], "magnitude"] = amplitude
+        return spectrum
+
+    monkeypatch.setattr(SpectralAnalyzer, "compute_spectrum", with_amplitude)
+    builder().build(tmp_path)
+    fft = json.loads((tmp_path / "results.json").read_text())["fft"]
+    assert fft["linear_detrend_sine_amplitude"] == 1.95041058720505
+    for name in ARTIFACTS:
+        assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name

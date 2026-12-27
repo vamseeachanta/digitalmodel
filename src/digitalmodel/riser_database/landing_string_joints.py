@@ -21,7 +21,7 @@ per-metre totals over the built-in length (shoulder to shoulder):
 ``tension_screen`` stacks joint types top to bottom and solves the static axial
 ledger of ``digitalmodel.drilling_riser.landing_string`` (hydrostatic fluids,
 effective payload): hook load and effective tension are therefore exact for the
-sheet weights and volumes. At the top of each joint type it reports the tube
+sheet weights and volumes. At each joint type it reports the top and maximum tube
 wall tension ``Tw = Te - p_o A_o + p_i A_i`` with the tube body areas, and two
 utilisations against the sheet's tensile yields times the caller's allowable
 ratio: tube body and tool joint. The criterion is ``Tw <= ratio x tensile
@@ -30,9 +30,9 @@ yield``; the ratio is a caller input with a named source, not a code value.
 Combined check: ``tube_von_mises`` gives the von Mises stress of the tube body
 under the wall tension, the hydrostatic bore and outside pressures (thick-wall
 Lame) and a torque (``tau = T r / J``), at the bore and at the outer surface,
-and returns the larger. ``tension_screen`` applies it at the top of each joint
-type with the caller's surface torque carried unchanged down the string (a
-vertical string with no wall contact, so no torque is lost to friction). The
+and returns the larger. ``tension_screen`` applies it at both ends of each joint
+type using the torque there. Without wall contact the caller's surface torque
+is carried unchanged down the string (no torque is lost to friction). The
 tube yield stress is the sheet's tensile yield over the tube area from its OD
 and wall (the sheet's printed area agrees to 1e-4), and the
 criterion is ``sigma_vm <= ratio x yield stress``. Comparator: under pure
@@ -62,10 +62,9 @@ Directional Wells - Prediction and Measurement", JPT 36(6), SPE-11380-PA, an
 element of buoyed weight ``W`` on a straight path (no dogleg, so no tension
 term) has the normal force ``N = |W| sin(theta)`` and the torque loss
 ``mu N r``. With the optional ``turn_rate_deg_per_30m`` the path keeps its
-inclination and turns in azimuth at a constant rate ``a``, so the element
-normal force ``sqrt((T da sin(theta))^2 + (T dtheta + W sin(theta))^2)``
-becomes ``sin(theta) sqrt((a T)^2 + W^2)`` per metre, with ``T`` the
-effective tension at each joint midpoint (one element per joint). With the
+inclination and turns in azimuth at a constant rate ``a``. The orthogonal
+loads from turning and weight give ``sin(theta) sqrt((a T)^2 + W^2)``
+per metre, integrated exactly for linear effective tension ``T``. With the
 optional ``build_rate_deg_per_30m`` (``b``, positive for a build, negative for
 a drop) the inclination changes with depth, ``theta = theta_top + b z``, with
 ``inclination_deg`` the inclination at the top of the string. A string under
@@ -76,25 +75,25 @@ so the element normal force per metre is
 opposes the weight in a build and adds to it in a drop. In a build the term
 ``W sin(theta) - b T`` can change sign inside a joint, so each joint is
 integrated in pieces split at that sign change (8-point Gauss-Legendre per
-piece) rather than from one midpoint value. The sign of the
-paper's ``T dtheta`` term follows its element convention, which is not checked
-here; the sign used is the curvature-load sign above. The inclination at the
-bottom of the string must stay in ``0 <= theta < 90``.
+piece) rather than from one midpoint value. Agreement of the curvature-load
+sign with the paper's element convention is assumed pending verification.
+The bottom inclination must stay in ``0 <= theta < 90``.
 Here ``W`` per metre is the sheet weight in air less the
 closed-end displacement plus the capacity times their fluid weights, and
-``r`` is half the sheet tool-joint OD (the tool joints touch the wall). The
-torque falls linearly along each joint type, from the surface torque toward
-zero, and stops at zero: the string then does not turn to the bottom. The
-torque screens of each joint type use the torque left at its top. The
+``r`` is half the tool-joint OD for the selected condition. Torque magnitude
+falls toward zero, linearly within each joint type on straight runs only.
+A remainder within four units in the last place of the friction loss counts
+as zero. Only nonzero torque reaches bottom. The torque screens of each
+joint type use the torque left at its top. The
 friction factor and inclination are caller inputs with no defaults; the
 equation numbers in the paper are not checked here.
 
 Inclined axial ledger (optional): by default the axial ledger stays vertical
 (the weight component ``cos(theta)`` is not applied). With
 ``inclined_axial_ledger: True`` in ``wall_contact`` the soft string, rotating
-off bottom so the friction goes to torque only, gains effective tension along
-the measured depth ``s`` by the axial weight component alone,
-``dTe/ds = W cos(theta(s))``, and the hydrostatic pressures of the tube wall
+off bottom so the friction goes to torque only, gains effective tension
+upward. For measured depth ``s`` increasing downward,
+``dTe/ds = -W cos(theta(s))``, and the hydrostatic pressures of the tube wall
 tension, the von Mises check and the stretch act at the true vertical depth
 ``tvd(s) = integral of cos(theta) ds`` (``s cos(theta)`` at a constant
 inclination, ``(sin(theta_top + b s) - sin(theta_top)) / b`` with a build or
@@ -102,8 +101,8 @@ drop). The torque-loss terms then use that tension.
 
 Axial drag (optional): with the inclined ledger, ``trip`` in ``wall_contact``
 set to ``"pick_up"`` or ``"slack_off"`` slides the string without rotating it,
-so the wall friction acts as drag, in the same paper's tension balance
-``dTe/ds = W cos(theta) + mu N`` when picking up and ``W cos(theta) - mu N``
+so the wall friction acts as drag. The upward tension increment per metre
+is ``W cos(theta) + mu N`` when picking up and ``W cos(theta) - mu N``
 when slacking off, with ``N`` the normal force per metre above evaluated with
 that tension. Because ``N`` depends on ``Te`` on a curved path, the balance is
 integrated from the bottom up by fourth-order Runge-Kutta, ``STEPS_PER_JOINT``
@@ -111,8 +110,19 @@ steps per joint. Slacking off on a steep path the tension can rise toward the
 bottom, so the tension and von Mises checks of a tripping string are made at
 every integration node, not only at the top of each joint type, and the slip
 load comes from a second ledger without the overpull (taking the overpull off
-afterwards would leave its drag behind). The surface torque must be zero when
-tripping. Combined motion (rotating while tripping) is not modelled.
+afterwards would leave its drag behind). Without speeds, tripping requires
+zero surface torque.
+
+Rotation while tripping (optional): assume steady sliding at the tool-joint
+radius r, isotropic kinetic friction, axial speed v and rim speed u = omega r.
+Resolve one friction force opposite the local velocity. For V = hypot(v, u)
+the drag magnitude per metre is mu N v/V and the torque loss per metre is
+mu N r u/V. See OpenStax, University Physics Vol. 1, revision 12ebc76
+(2026-12-08), §§6.2 and 10.3 (m58304 and m58328). This application and
+the curvature sign are assumed. A published combined landing-string case
+and the SPE-11380-PA equation locators are not established. The screen
+requires positive residual torque for the assumed rotation along the string.
+It does not predict stall depth, stick-slip, or a change of speed.
 
 The stretch is an upper bound: it takes the whole length as tube body (tool
 joints and upsets are stiffer). Not established: slip crush unless slip
@@ -124,14 +134,17 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -163,16 +176,14 @@ NOT_ESTABLISHED = (
     "slip crush: the sheets give no slip-crush capacity; it is screened only when the "
     "caller gives the slip length, taper angle and friction coefficient",
     "dynamic heave loads, bending and shoulder separation: not checked",
-    "tool joint torque: screened against the sheet's New-column make-up torque and "
-    "tool-joint torsional yield only; the premium column gives no tool-joint torque "
-    "values, so with condition='premium' the tool-joint torque is not screened",
-    "torque loss to wall friction: without wall_contact the surface torque is carried "
-    "unchanged down the string; with it, an inclination with an optional constant "
-    "azimuth turn rate and build or drop rate, rotating off bottom (no axial drag)",
+    "torque loss to wall friction: only evaluated with wall_contact, assuming contact "
+    "at the tool-joint radius on a constant-rate path",
     "axial ledger: vertical (no cos(theta) weight component) unless wall_contact sets "
     "inclined_axial_ledger; the path is a single constant-rate arc from the top",
-    "axial drag: only with trip='pick_up' or 'slack_off' (no rotation); combined motion, "
-    "rotating while tripping, is not established",
+    "axial drag: only with trip='pick_up' or 'slack_off'. Steady speeds and isotropic "
+    "friction are assumed. Stick-slip and stall depth are not established",
+    "operating torque limit at maximum make-up is assumed. Code clause, SPE-11380-PA "
+    "equation locators and slip-crush page number are not established",
     "tool joint and upset lengths: the joint is one equivalent section, so the stretch is an upper bound",
 )
 
@@ -238,22 +249,45 @@ def joint_row(row_id: str, directory: str | Path = DATABASE_DIR) -> dict[str, An
 
 def equivalent_section(row: dict[str, Any]) -> dict[str, float]:
     """Uniform section in SI carrying the sheet's weight, capacity and displacement."""
-    a_o = row["closed_end_displacement_l_m"] * L_PER_M
-    a_i = row["capacity_l_m"] * L_PER_M
+    def positive(key: str) -> float:
+        return _number(row[key], key, positive=True)
+
+    a_o = positive("closed_end_displacement_l_m") * L_PER_M
+    a_i = positive("capacity_l_m") * L_PER_M
+    if a_i >= a_o:
+        raise ValueError("capacity_l_m must be below closed_end_displacement_l_m")
     return {
         "outer_diameter_m": math.sqrt(4 * a_o / math.pi),
         "inner_diameter_m": math.sqrt(4 * a_i / math.pi),
-        "steel_density_kg_m3": row["adjusted_weight_lb_ft"] * LB / FT / (a_o - a_i),
-        "joint_length_m": row["built_in_length_ft"] * FT,
+        "steel_density_kg_m3": positive("adjusted_weight_lb_ft") * LB / FT / (a_o - a_i),
+        "joint_length_m": positive("built_in_length_ft") * FT,
     }
 
 
+def _finite_number(value: Any, name: str) -> float:
+    """``validate.finite``, with its type refusal kept as this module's ValueError."""
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
 def _number(value: Any, name: str, *, positive: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    if value < 0 or (positive and value == 0):
-        raise ValueError(f"{name} must be {'> 0' if positive else '>= 0'}")
-    return float(value)
+    """``validate.positive`` or ``validate.non_negative``, refusals as ValueError."""
+    check = validate.positive if positive else validate.non_negative
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
+def _require_torque_reserve(applied: float, drag_nodes: list[list[_Node]], ledger: str) -> None:
+    """Refuse combined motion whose integrated torque loss uses up the applied torque."""
+    required = math.fsum(nodes[0].loss_below for nodes in drag_nodes)
+    # Refuse a residual within integration precision of exhaustion.
+    if applied <= required or math.isclose(applied, required, rel_tol=1e-9, abs_tol=1e-8):
+        raise ValueError(f"surface_torque_n_m cannot sustain combined motion to bottom "
+                         f"({ledger}: {applied:.6g} N m applied, {required:.6g} N m required)")
 
 
 def slip_crush_ratio(od_m: float, slip_length_m: float, taper_angle_deg: float,
@@ -319,17 +353,8 @@ def tube_von_mises(od_m: float, wall_m: float, *, axial_force_n: float,
             "bore_pa": out["bore"], "outer_pa": out["outer"]}
 
 
-def _tool_joint_torque(row: dict[str, Any], condition: str, torque_n_m: float,
-                       ratio: float) -> dict[str, float | None]:
-    """Tool-joint torque utilisations from the sheet's New column.
-
-    The make-up torque utilisation is |T| / sheet maximum make-up torque; the
-    torsion utilisation is |T| / (ratio x sheet tool-joint torsional yield).
-    The premium column holds no tool-joint torque values, so both are None.
-    """
-    if condition != "new":
-        return {"make_up_torque_max_n_m": None, "tool_joint_torsional_yield_n_m": None,
-                "make_up_torque_utilisation": None, "tool_joint_torsion_utilisation": None}
+def _tool_joint_torque(row: dict[str, Any], torque_n_m: float, ratio: float) -> dict[str, float]:
+    """Torque utilisations against the limits for the selected joint condition."""
     make_up = row["make_up_torque_max_lbf_ft"] * LBF * FT
     tj_torsion = row["tool_joint_torsional_yield_lbf_ft"] * LBF * FT
     t = abs(torque_n_m)
@@ -338,7 +363,33 @@ def _tool_joint_torque(row: dict[str, Any], condition: str, torque_n_m: float,
             "tool_joint_torsion_utilisation": t / (ratio * tj_torsion)}
 
 
+def _turn_mean_load(w: float, x: float, y: float) -> float:
+    """Mean hypot(w, a*T) for linear tension, with x and y the end values of a*T.
+
+    Divide the change in (u*hypot(w,u) + w²*asinh(u/|w|))/2 by x-y.
+    Rationalize the first difference and use the half-angle identity for
+    the second to avoid cancellation at small turns or nearly equal tensions.
+    """
+    if x == y:
+        return math.hypot(w, x)
+    s = math.hypot(w, x) + math.hypot(w, y)
+    mean = (s + (x + y)**2 / s) / 4
+    if w == 0.0:
+        return mean
+    d = (x - y) / s
+    if abs(d) < 0.5:
+        return mean + w**2 / s * (math.atanh(d) / d if d else 1.0)
+    # For widely separated ends d can round to ±1.
+    return mean + w**2 * (math.asinh(x / abs(w)) - math.asinh(y / abs(w))) / (2 * (x - y))
+
+
 _GL_X, _GL_W = (tuple(v) for v in np.polynomial.legendre.leggauss(8))
+
+
+def _vertical_rise(theta: float, b: float, length: float) -> float:
+    """Integral of cos(theta + b s) over length, stable through zero build."""
+    half = b * length / 2
+    return length * math.cos(theta + half) * (math.sin(half) / half if half else 1.0)
 
 
 def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_top: float,
@@ -351,9 +402,10 @@ def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_
     carries on across joint types) and ``T`` falls linearly from ``te_top`` at
     ``z_top`` to ``te_bottom``. The signed lateral load ``g = w sin(theta) - b T`` can change
     sign inside a joint (the tension load cancels the weight), where the
-    magnitude has a kink. Each joint is split at the stationary point of ``g``
-    (``cos(theta) = T'/w``), so ``g`` is monotone on each piece, then at its
-    zero, found by bisection; each piece takes an 8-point Gauss-Legendre rule.
+    magnitude has a kink without turn or a narrow minimum with turn. Split
+    each joint at the stationary point of ``g`` (``cos(theta) = T'/w``), then
+    at its zero by bisection on each monotone piece. With turn, refine the
+    8-point Gauss-Legendre integral by comparing whole and half intervals.
 
     With ``inclined`` the tension follows the inclined ledger,
     ``T(z) = te_bottom + w (tvd(z_bottom) - tvd(z))``, so ``T' = -w cos(theta)``
@@ -365,8 +417,7 @@ def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_
 
     def tension(z: float) -> float:
         if inclined:
-            return te_bottom + w_e * (math.sin(theta_top + b * z_bottom)
-                                      - math.sin(theta_top + b * z)) / b
+            return te_bottom + w_e * _vertical_rise(theta_top + b * z, b, z_bottom - z)
         return te_top + slope * (z - z_top)
 
     def g(z: float) -> float:
@@ -375,6 +426,18 @@ def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_
     def n(z: float) -> float:
         s_th = math.sin(theta_top + b * z)
         return math.hypot(a * tension(z) * s_th, g(z))
+
+    def gauss(lo: float, hi: float) -> float:
+        half, centre = 0.5 * (hi - lo), 0.5 * (hi + lo)
+        return half * math.fsum(wt * n(centre + half * x) for x, wt in zip(_GL_X, _GL_W))
+
+    def refine(lo: float, hi: float, whole: float) -> float:
+        # A turn rounds the zero into a minimum narrower than the node spacing.
+        mid = (lo + hi) / 2
+        left, right = gauss(lo, mid), gauss(mid, hi)
+        if mid in (lo, hi) or math.isclose(left + right, whole, rel_tol=1e-11, abs_tol=1e-12):
+            return left + right
+        return refine(lo, mid, left) + refine(mid, hi, right)
 
     stationary = []
     if not inclined and w_e != 0.0 and abs(slope / w_e) <= 1.0:
@@ -402,38 +465,82 @@ def _build_normal_force_integral(w_e: float, te_top: float, te_bottom: float, z_
                 points.append(0.5 * (x0 + x1))
             points.append(hi)
         for lo, hi in zip(points, points[1:]):
-            half, centre = 0.5 * (hi - lo), 0.5 * (hi + lo)
-            total += half * sum(wt * n(centre + half * x) for x, wt in zip(_GL_X, _GL_W))
+            whole = gauss(lo, hi)
+            total += refine(lo, hi, whole) if a else whole
     return total
+
+
+class _Node(NamedTuple):
+    depth: float
+    tension: float
+    # Friction torque from this node to the bottom of its section.
+    loss_below: float = 0.0
+
+
+def _friction_components(mu: float, speed: float, rpm: float, radius: float) -> tuple[float, float]:
+    """Axial and circumferential coefficients for one tool-joint radius."""
+    rim = rpm * (math.tau / 60) * radius
+    total = math.hypot(speed, rim)
+    if not math.isfinite(total) or min(speed / total, rim / total) <= 0:
+        raise ValueError("trip_speed_m_s and rotation_rpm give an unrepresentable speed ratio")
+    return mu * (speed / total), mu * (rim / total)
 
 
 def _drag_ledger(spans: list[tuple[float, float, float, int]], te_bottom: float,
                  theta_top: float, b: float, a: float, mu: float,
-                 drag_sign: float) -> list[list[tuple[float, float]]]:
+                 drag_sign: float, radii: list[float],
+                 motion: tuple[float, float] | None) -> list[list[_Node]]:
     """Soft-string tension balance with drag, integrated from the bottom up.
 
     ``spans`` lists (depth top, depth bottom, buoyed weight per metre, joint
-    count) per joint type, top to bottom. Going up, ``dT/ds = W cos(theta) +
-    drag_sign mu N`` with ``N = sqrt((a T sin(theta))^2 + (W sin(theta) - b T)^2)``
-    per metre and ``theta = theta_top + b s``. Fourth-order Runge-Kutta,
-    ``STEPS_PER_JOINT`` steps per joint. Returns, per joint type, the nodes
-    (depth, effective tension) from top to bottom.
+    count) per joint type, top to bottom. The upward increment per metre
+    is ``W cos(theta) + drag_sign mu N`` with normal load
+    ``N = sqrt((a T sin(theta))^2 + (W sin(theta) - b T)^2)`` per metre and ``theta = theta_top + b s``. Pure trips use fixed-step RK4.
+    For combined motion, integrate both components together with adaptive
+    RK45 and sample the same screening nodes, top to bottom.
     """
-    out: list[list[tuple[float, float]]] = [[] for _ in spans]
+    out: list[list[_Node]] = [[] for _ in spans]
     t = te_bottom
     for k in range(len(spans) - 1, -1, -1):
         z_top, z_bot, w, count = spans[k]
 
-        def f(z: float, te: float, w: float = w) -> float:
-            th = theta_top + b * z
-            s_th = math.sin(th)
-            n = math.hypot(a * te * s_th, w * s_th - b * te)
-            return -(w * math.cos(th) + drag_sign * mu * n)
+        def normal(z: float, te: float, w: float = w) -> float:
+            s_th = math.sin(theta_top + b * z)
+            return math.hypot(a * te * s_th, w * s_th - b * te)
 
         m = count * STEPS_PER_JOINT
         h = (z_top - z_bot) / m
+        if motion is not None:
+            from scipy.integrate import solve_ivp
+
+            radius = radii[k]
+            axial, circum = _friction_components(mu, *motion, radius)
+
+            def balance(z: float, state: np.ndarray) -> tuple[float, float]:
+                n = normal(z, float(state[0]))
+                dt = -(w * math.cos(theta_top + b * z) + drag_sign * axial * n)
+                dq = -circum * radius * n
+                if not math.isfinite(dt) or not math.isfinite(dq):
+                    raise ValueError("combined motion exceeds the finite load range")
+                return dt, dq
+
+            solution = solve_ivp(balance, (z_bot, z_top), (t, 0.0),
+                                 t_eval=np.linspace(z_bot, z_top, m + 1),
+                                 max_step=-h, rtol=1e-11, atol=1e-10)
+            if not solution.success or not np.isfinite(solution.y).all():
+                raise ValueError("combined motion integration failed")
+            if np.any(solution.y[0] < 0):
+                raise ValueError("combined motion requires nonnegative effective tension")
+            out[k] = [_Node(float(z), float(te), float(loss))
+                      for z, te, loss in zip(solution.t, *solution.y)][::-1]
+            t = out[k][0].tension
+            continue
+
+        def f(z: float, te: float, w: float = w) -> float:
+            return -(w * math.cos(theta_top + b * z) + drag_sign * mu * normal(z, te))
+
         z = z_bot
-        nodes = [(z, t)]
+        nodes = [_Node(z, t)]
         for i in range(m):
             k1 = f(z, t)
             k2 = f(z + h / 2, t + h / 2 * k1)
@@ -441,8 +548,8 @@ def _drag_ledger(spans: list[tuple[float, float, float, int]], te_bottom: float,
             k4 = f(z + h, t + h * k3)
             t += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
             z = z_bot + (i + 1) * h
-            nodes.append((z, t))
-        nodes[-1] = (z_top, t)
+            nodes.append(_Node(z, t))
+        nodes[-1] = _Node(z_top, t)
         out[k] = nodes[::-1]
     return out
 
@@ -452,17 +559,17 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                    surface_pressure_pa: float, gravity_m_s2: float, youngs_modulus_pa: float,
                    allowable_ratio: float, source: str, condition: str = "new",
                    surface_torque_n_m: float = 0.0, slips: dict[str, float] | None = None,
-                   wall_contact: dict[str, float] | None = None,
+                   wall_contact: dict[str, float | str] | None = None,
                    directory: str | Path = DATABASE_DIR) -> dict[str, Any]:
     """Static tension screen of a joint-by-joint stack, listed top to bottom.
 
     ``stack`` is a list of (row id, number of joints). ``payload_n`` is an
     effective force (weight in fluid of hanger and completion). ``condition``
     selects the sheet's "new" or "premium" (80 % remaining body wall) tensile
-    yields; weights and volumes are the sheet's single operational column.
+    yields and torque limits. Weights and volumes use the single operational column.
     ``source`` names where the caller's numbers come from; it is required.
-    ``surface_torque_n_m`` is carried unchanged down the string into the
-    combined (von Mises) check of the tube body; it is zero unless given.
+    ``surface_torque_n_m`` defaults to zero. The tube von Mises check
+    uses local torque after any loss to wall friction.
     ``slips`` (optional) holds ``slip_length_m``, ``taper_angle_deg`` and
     ``friction_coefficient`` for the slip-crush check of the top joint type.
     ``wall_contact`` (optional) holds ``inclination_deg`` (0 <= theta < 90)
@@ -471,10 +578,23 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     - drop; ``inclination_deg`` is then the top inclination), for the torque
     loss to wall friction, and optionally ``inclined_axial_ledger`` (bool,
     default False) for the ``cos(theta)`` axial ledger at true vertical depth,
-    and, with it, ``trip`` (``"pick_up"`` or ``"slack_off"``, zero surface
-    torque) for axial drag,
-    see the module docstring; without it the torque is carried unchanged and
-    the ledger is vertical.
+    and, with it, ``trip`` (``"pick_up"`` or ``"slack_off"``) for axial drag.
+    For rotation during a trip, supply both ``trip_speed_m_s`` and
+    ``rotation_rpm`` as positive magnitudes. The trip and surface torque
+    sign set the directions. A trip without speeds requires zero torque.
+    For combined motion the applied magnitude must exceed the integrated
+    loss by more than max(1e-8 N m, 1e-9 of applied torque), an assumed
+    numerical tolerance. Compression is outside this tension model. With
+    ``slips`` the same reserve is required of the slip ledger without
+    overpull, since on a build less tension can need more torque.
+
+    Accepted domain. Every numeric input is a real finite scalar checked by
+    ``digitalmodel.common.validate`` (Python or NumPy real, Decimal, Fraction,
+    0-d numeric array); booleans, NumPy booleans, masked values, NaN, inf,
+    None, timedelta, datetime, complex and text are refused with ValueError.
+    Joint counts are Python or NumPy integers >= 1; row ids are catalogue ids;
+    ``condition``, ``trip`` and ``source`` are text; ``inclined_axial_ledger``
+    is a Python bool. Ranges are as stated above.
     """
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source of the caller inputs is required")
@@ -493,9 +613,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     e = _number(youngs_modulus_pa, "youngs_modulus_pa", positive=True)
     payload = _number(payload_n, "payload_n")
     overpull = _number(overpull_n, "overpull_n")
-    torque = surface_torque_n_m
-    if isinstance(torque, bool) or not isinstance(torque, (int, float)) or not math.isfinite(torque):
-        raise ValueError("surface_torque_n_m must be a finite number")
+    torque = _finite_number(surface_torque_n_m, "surface_torque_n_m")
     src = source.strip()
     if slips is not None:
         if not isinstance(slips, dict) or set(slips) != {
@@ -505,18 +623,27 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     sin_theta = mu_w = turn_rad_m = build_rad_m = theta_rad = 0.0
     inclined = False
     trip = None
+    motion = None
     if wall_contact is not None:
         if not isinstance(wall_contact, dict) or not (
                 {"inclination_deg", "friction_factor"} <= set(wall_contact)
                 <= {"inclination_deg", "friction_factor", "turn_rate_deg_per_30m",
-                    "build_rate_deg_per_30m", "inclined_axial_ledger", "trip"}):
+                    "build_rate_deg_per_30m", "inclined_axial_ledger", "trip",
+                    "trip_speed_m_s", "rotation_rpm"}):
             raise ValueError("wall_contact must give inclination_deg and friction_factor, "
                              "optionally turn_rate_deg_per_30m, build_rate_deg_per_30m, "
-                             "inclined_axial_ledger and trip, and nothing else")
+                             "inclined_axial_ledger, trip, trip_speed_m_s and rotation_rpm")
         if "inclined_axial_ledger" in wall_contact:
             inclined = wall_contact["inclined_axial_ledger"]
             if not isinstance(inclined, bool):
                 raise ValueError("inclined_axial_ledger must be True or False")
+        if "trip_speed_m_s" in wall_contact or "rotation_rpm" in wall_contact:
+            if not {"trip", "trip_speed_m_s", "rotation_rpm"} <= wall_contact.keys():
+                raise ValueError("combined motion needs trip, trip_speed_m_s and rotation_rpm")
+            motion = (_number(wall_contact["trip_speed_m_s"], "trip_speed_m_s", positive=True),
+                      _number(wall_contact["rotation_rpm"], "rotation_rpm", positive=True))
+            if torque == 0:
+                raise ValueError("combined motion needs nonzero surface_torque_n_m")
         if "trip" in wall_contact:
             trip = wall_contact["trip"]
             if not isinstance(trip, str) or trip not in TRIPS:
@@ -524,7 +651,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
             if not inclined:
                 raise ValueError("trip needs inclined_axial_ledger: True (drag acts along "
                                  "the inclined path)")
-            if torque != 0.0:
+            if motion is None and torque != 0.0:
                 raise ValueError(f"trip={trip!r} slides the string without rotating it, so "
                                  "surface_torque_n_m must be 0")
         theta = _number(wall_contact["inclination_deg"], "inclination_deg")
@@ -537,19 +664,24 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
             turn = _number(wall_contact["turn_rate_deg_per_30m"], "turn_rate_deg_per_30m")
             turn_rad_m = math.radians(turn) / 30.0
         if "build_rate_deg_per_30m" in wall_contact:
-            build = wall_contact["build_rate_deg_per_30m"]
-            if (isinstance(build, bool) or not isinstance(build, (int, float))
-                    or not math.isfinite(build)):
-                raise ValueError("build_rate_deg_per_30m must be a finite number")
+            build = _finite_number(wall_contact["build_rate_deg_per_30m"], "build_rate_deg_per_30m")
             build_rad_m = math.radians(build) / 30.0
 
     def q(value: float, unit: str, status: str = "assumed", basis: str = src) -> Quantity:
         return Quantity(value, unit, status, basis)
 
     used, sections = [], []
-    for row_id, count in stack:
-        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+    for entry in stack:
+        if not isinstance(entry, (tuple, list)) or len(entry) != 2:
+            raise ValueError("stack entries must be (row id, number of joints)")
+        row_id, count = entry
+        # validate refuses bool, NumPy bool, timedelta64 and masked values first.
+        if (not isinstance(count, (int, np.integer))
+                or _number(count, "joint count", positive=True) != count):
             raise ValueError("joint count must be a positive integer")
+        count = int(count)
+        if not isinstance(row_id, str) or row_id not in rows:
+            raise ValueError(f"stack row id {row_id!r} is not in data/{DATABASE}")
         row = rows[row_id]
         eq = equivalent_section(row)
         cited = f"data/{DATABASE} row {row_id}: {row['citation']['publisher']} {row['spec_no']}"
@@ -567,17 +699,16 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     t_left = abs(torque)
     sign = -1.0 if torque < 0 else 1.0
     if build_rad_m != 0.0:
-        theta_bottom = math.degrees(theta_rad + build_rad_m * result.sections[-1].depth_bottom_m)
-        if not 0.0 <= theta_bottom < 90.0:
+        # Check the decimal inputs in degrees. An endpoint
+        # rounded across either boundary changes the validity of the whole path.
+        length_ft = sum(Decimal(str(row["built_in_length_ft"])) * count for row, count in used)
+        theta_bottom = Decimal(str(theta)) + Decimal(str(build)) * length_ft * Decimal(str(FT)) / 30
+        if not 0 <= theta_bottom < 90:
             raise ValueError(f"inclination at the bottom of the string is {theta_bottom:g} deg; "
                              "the build rate must keep it in 0 <= theta < 90")
 
     def tvd(s: float) -> float:
-        if not inclined:
-            return s
-        if build_rad_m == 0.0:
-            return s * math.cos(theta_rad)
-        return (math.sin(theta_rad + build_rad_m * s) - math.sin(theta_rad)) / build_rad_m
+        return _vertical_rise(theta_rad, build_rad_m, s)
 
     weights = []
     for row, _ in used:
@@ -586,32 +717,40 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         weights.append(g * (row["adjusted_weight_lb_ft"] * LB / FT - rho_o * eq_a_o
                             + rho_i * eq_a_i))
     # Effective tension at the joint-type ends: the vertical ledger as solved,
-    # or the inclined ledger dTe/ds = W cos(theta), from the bottom up.
+    # or the inclined ledger dTe/ds = -W cos(theta), integrated bottom up.
     tensions = [(s.effective_tension_top_n, s.effective_tension_bottom_n)
                 for s in result.sections]
     hook_load = result.hook_load_n
-    if inclined:
+    if inclined and trip is None:
         te, tensions = payload + overpull, []
         for w_e, sec in zip(reversed(weights), reversed(result.sections)):
             te_top = te + w_e * (tvd(sec.depth_bottom_m) - tvd(sec.depth_top_m))
             tensions.append((te_top, te))
             te = te_top
         tensions.reverse()
+    # Summing then subtracting mixed lengths can leave a negative surface
+    # depth of a few ulps. Anchor both the integrator and pressures at zero.
+    sections = (replace(result.sections[0], depth_top_m=0.0), *result.sections[1:])
     spans = [(sec.depth_top_m, sec.depth_bottom_m, w_e, count)
-             for w_e, sec, (_, count) in zip(weights, result.sections, used)]
-    drag_nodes: list[list[tuple[float, float]]] = []
+             for w_e, sec, (_, count) in zip(weights, sections, used)]
+    radii = [(row if condition == "new" else row["premium"])["tool_joint_od_in"] * IN / 2
+             for row, _ in used]
+    drag_nodes: list[list[_Node]] = []
     if trip is not None:
         drag_nodes = _drag_ledger(spans, payload + overpull, theta_rad, build_rad_m,
-                                  turn_rad_m, mu_w, TRIPS[trip])
-        tensions = [(nodes[0][1], nodes[-1][1]) for nodes in drag_nodes]
+                                  turn_rad_m, mu_w, TRIPS[trip], radii, motion)
+        tensions = [(nodes[0].tension, nodes[-1].tension) for nodes in drag_nodes]
+        if motion is not None:
+            _require_torque_reserve(t_left, drag_nodes, "ledger with overpull")
     if inclined:
-        hook_load = result.hook_load_n + tensions[0][0] - result.sections[0].effective_tension_top_n
+        hook_load = tensions[0][0]  # zero external head, internal end thrust removed
     for k, ((row, count), sec, w_e, (te_top_s, te_bot_s)) in enumerate(
-            zip(used, result.sections, weights, tensions)):
+            zip(used, sections, weights, tensions)):
         length = sec.depth_bottom_m - sec.depth_top_m
-        r_tj = row["tool_joint_od_in"] * IN / 2
+        tube = row if condition == "new" else row["premium"]
+        r_tj = radii[k]
         if trip is not None:
-            loss = 0.0  # no rotation: the friction is drag, carried in the ledger
+            loss = drag_nodes[k][0].loss_below
         elif build_rad_m != 0.0:
             # The tension term T b opposes the weight in a build, so the signed
             # lateral load can change sign inside a joint; the integral is split
@@ -622,15 +761,13 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         elif turn_rad_m == 0.0:
             loss = mu_w * abs(w_e) * sin_theta * length * r_tj
         else:
-            # One element per joint, effective tension at the joint midpoint.
-            dl = length / count
-            te_t, te_b = te_top_s, te_bot_s
-            loss = mu_w * sin_theta * r_tj * dl * sum(
-                math.hypot(turn_rad_m * (te_t + (te_b - te_t) * (j + 0.5) / count), w_e)
-                for j in range(count))
-        t_top, t_left = t_left, max(t_left - loss, 0.0)
+            loss = mu_w * sin_theta * r_tj * length * _turn_mean_load(
+                w_e, turn_rad_m * te_top_s, turn_rad_m * te_bot_s)
+        t_top = t_left
+        t_left = max(t_top - loss, 0.0)
+        if loss > 0.0 and t_left <= 4 * math.ulp(loss):
+            t_left = 0.0
         t_sec = sign * t_top
-        tube = row if condition == "new" else row["premium"]
         od = tube["tube_od_in"] * IN
         bore = od - 2 * tube["tube_wall_in"] * IN
         a_o, a_i = math.pi * od**2 / 4, math.pi * bore**2 / 4
@@ -638,13 +775,15 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         def wall(te: float, z: float) -> float:
             return te - rho_o * g * z * a_o + (p_s + rho_i * g * z) * a_i
 
-        v_top, v_bot = tvd(sec.depth_top_m), tvd(sec.depth_bottom_m)
+        # The default vertical ledger uses measured depth for hydrostatics.
+        v_top, v_bot = ((tvd(sec.depth_top_m), tvd(sec.depth_bottom_m)) if inclined
+                        else (sec.depth_top_m, sec.depth_bottom_m))
         tw_top = wall(te_top_s, v_top)
         tw_bot = wall(te_bot_s, v_bot)
         if trip is not None:
             nodes = drag_nodes[k]
-            tws = [wall(t, tvd(z_n)) for z_n, t in nodes]
-            stretch += sum((tw0 + tw1) / 2 * (n1[0] - n0[0]) for tw0, tw1, n0, n1
+            tws = [wall(node.tension, tvd(node.depth)) for node in nodes]
+            stretch += sum((tw0 + tw1) / 2 * (n1.depth - n0.depth) for tw0, tw1, n0, n1
                            in zip(tws, tws[1:], nodes, nodes[1:])) / (e * (a_o - a_i))
         elif inclined and build_rad_m != 0.0:
             # Tw is linear in tvd, not in s, on an arc: 8-point Gauss-Legendre along s.
@@ -663,33 +802,50 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                             outside_pressure_pa=rho_o * g * z, torque_n_m=t_sec)
         yield_pa = tube_yield / (a_o - a_i)
         tw_max, gov_depth, vm_max = tw_top, sec.depth_top_m, vm["von_mises_pa"]
-        if trip is not None:
+        if trip is None:
+            if tw_bot > tw_max:
+                tw_max, gov_depth = tw_bot, sec.depth_bottom_m
+            vm_max = max(vm_max, tube_von_mises(
+                od, tube["tube_wall_in"] * IN, axial_force_n=tw_bot,
+                inside_pressure_pa=p_s + rho_i * g * v_bot, outside_pressure_pa=rho_o * g * v_bot,
+                torque_n_m=t_left)["von_mises_pa"])
+        else:
             # Slacking off on a steep path the tension rises toward the bottom,
             # so every ledger node is screened, not only the top.
-            for (z_n, _), tw in zip(drag_nodes[k], tws):
+            vm_depth = sec.depth_top_m
+            for node, tw in zip(drag_nodes[k], tws):
+                z_n = node.depth
                 if tw > tw_max:
                     tw_max, gov_depth = tw, z_n
                 d = tvd(z_n)
-                vm_max = max(vm_max, tube_von_mises(
+                stress = tube_von_mises(
                     od, tube["tube_wall_in"] * IN, axial_force_n=tw,
                     inside_pressure_pa=p_s + rho_i * g * d, outside_pressure_pa=rho_o * g * d,
-                    torque_n_m=0.0)["von_mises_pa"])
+                    torque_n_m=t_left + node.loss_below)["von_mises_pa"]
+                if stress > vm_max:
+                    vm_max, vm_depth = stress, z_n
+        tube_util = tw_max / (ratio * tube_yield)
+        joint_util = tw_max / (ratio * tj_yield)
+        combined = vm_max / (ratio * yield_pa)
+        if trip is not None and combined > max(tube_util, joint_util):
+            gov_depth = vm_depth
         out.append({
             "joint_id": row["id"], "joints": count,
             "torque_top_n_m": t_sec, "torque_bottom_n_m": sign * t_left,
             "depth_top_m": sec.depth_top_m, "depth_bottom_m": sec.depth_bottom_m,
-            "true_vertical_depth_top_m": v_top, "true_vertical_depth_bottom_m": v_bot,
+            "true_vertical_depth_top_m": tvd(sec.depth_top_m),
+            "true_vertical_depth_bottom_m": tvd(sec.depth_bottom_m),
             "effective_tension_top_n": te_top_s,
             "tube_wall_tension_top_n": tw_top,
             "tube_wall_tension_max_n": tw_max, "governing_depth_m": gov_depth,
             "tube_tensile_yield_n": tube_yield, "tool_joint_tensile_yield_n": tj_yield,
-            "tube_utilisation": tw_max / (ratio * tube_yield),
-            "tool_joint_utilisation": tw_max / (ratio * tj_yield),
+            "tube_utilisation": tube_util,
+            "tool_joint_utilisation": joint_util,
             "tube_yield_stress_pa": yield_pa,
             "von_mises_top_pa": vm["von_mises_pa"], "von_mises_surface": vm["surface"],
             "von_mises_max_pa": vm_max,
-            "combined_utilisation": vm_max / (ratio * yield_pa),
-            **_tool_joint_torque(row, condition, t_sec, ratio),
+            "combined_utilisation": combined,
+            **_tool_joint_torque(tube, t_sec, ratio),
         })
     slip = None
     if slips is not None:
@@ -699,8 +855,13 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         if trip is not None:
             # Drag depends on tension, so taking the overpull off afterwards would
             # leave its friction behind: integrate a ledger with no overpull.
-            te0 = _drag_ledger(spans, payload, theta_rad, build_rad_m, turn_rad_m, mu_w,
-                               TRIPS[trip])[0][0][1]
+            # On a build, less tension can raise the normal load, so the slip
+            # ledger needs its own torque reserve (#8668 after-merge read).
+            nodes0 = _drag_ledger(spans, payload, theta_rad, build_rad_m, turn_rad_m, mu_w,
+                                  TRIPS[trip], radii, motion)
+            if motion is not None:
+                _require_torque_reserve(abs(torque), nodes0, "slip ledger without overpull")
+            te0 = nodes0[0][0].tension
             od0 = top_row["tube_od_in"] * IN
             bore0 = od0 - 2 * top_row["tube_wall_in"] * IN
             load = te0 + p_s * math.pi * bore0**2 / 4
@@ -715,37 +876,51 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                              f"({condition} column) of the top joint type"}
     contact = None
     if wall_contact is not None:
-        contact = {"inputs": dict(wall_contact),
-                   "torque_reaches_bottom": t_left > 0.0 or torque == 0.0,
-                   "method": ("Johancsik, Friesen and Dawson (1984), JPT 36(6), SPE-11380-PA, "
-                              "soft string: N = |W| sin(theta), torque loss mu N r, "
-                              "r = tool-joint OD / 2, "
-                              + ("build or drop of inclination (b, + build) with azimuth "
-                                 "turn a: N = sqrt((a T sin(theta))^2 + (W sin(theta) - b T)^2) "
-                                 "per metre, theta = theta_top + b z, integrated along each "
-                                 "joint (8-point Gauss-Legendre, split where "
-                                 "W sin(theta) - b T changes sign)" if build_rad_m != 0.0 else
-                                 "straight inclined path" if turn_rad_m == 0.0 else
-                                 "constant inclination with an azimuth turn (dogleg): "
-                                 "N = sin(theta) sqrt((T a)^2 + W^2) per metre, T the "
-                                 "effective tension at each joint midpoint")
-                              + (f"; inclined axial ledger with drag ({trip}): dTe/ds = "
-                                 f"W cos(theta) {'+' if trip == 'pick_up' else '-'} mu N, "
-                                 f"4th-order Runge-Kutta, {STEPS_PER_JOINT} steps per joint, "
-                                 "pressures at true vertical depth" if trip is not None else
-                                 "; inclined axial ledger dTe/ds = W cos(theta), pressures "
-                                 "at true vertical depth" if inclined else
-                                 "; vertical axial ledger"))}
+        contact = {"inputs": dict(wall_contact), "torque_reaches_bottom": t_left > 0.0}
+        if motion is not None:
+            contact["method"] = (
+                f"Steady rotation during {trip}, assumed isotropic sliding. "
+                "OpenStax University Physics Vol. 1 (rev 12ebc76), §§6.2, 10.3. "
+                "Soft-string normal load per metre N = hypot(a T sin(theta), W sin(theta) - b T), "
+                "build sign assumed. With tool-joint rim speed u and trip speed v, "
+                "drag = mu N v/hypot(v,u), torque loss = mu N r u/hypot(v,u) per metre. "
+                f"Adaptive RK45, {STEPS_PER_JOINT} screening intervals per joint at true vertical depth."
+            )
+        elif trip is not None:
+            contact["method"] = (
+                "Johancsik, Friesen and Dawson (1984), JPT 36(6), SPE-11380-PA, "
+                f"inclined axial ledger with drag ({trip}), upward tension increment per metre "
+                f"W cos(theta) {'+' if trip == 'pick_up' else '-'} mu N, "
+                "N = hypot(a T sin(theta), W sin(theta) - b T), build sign assumed. "
+                f"4th-order Runge-Kutta, {STEPS_PER_JOINT} steps per joint, "
+                "pressures at true vertical depth.")
+        else:
+            contact["method"] = (
+                "Johancsik, Friesen and Dawson (1984), JPT 36(6), SPE-11380-PA, "
+                "soft string (element sign convention assumed), torque loss mu N r per metre, "
+                "r = tool-joint OD / 2, "
+                + ("build or drop of inclination (b, + build) with azimuth "
+                   "turn a: N = sqrt((a T sin(theta))^2 + (W sin(theta) - b T)^2) "
+                   "per metre, theta = theta_top + b z, integrated along each "
+                   "joint (8-point Gauss-Legendre, split where "
+                   "W sin(theta) - b T changes sign, refined with turn)" if build_rad_m != 0.0 else
+                   "straight inclined path, N = |W| sin(theta) per metre"
+                   if turn_rad_m == 0.0 else
+                   "constant inclination with an azimuth turn (dogleg): "
+                   "N = sin(theta) sqrt((T a)^2 + W^2) per metre, integrated "
+                   "for linear effective tension")
+                + ("; inclined axial ledger dTe/ds = -W cos(theta), pressures "
+                   "at true vertical depth" if inclined else
+                   "; vertical axial ledger"))
     keys = ("tube_utilisation", "tool_joint_utilisation", "combined_utilisation")
     gov = max(out, key=lambda s: max(s[k] for k in keys))
     tkeys = ("make_up_torque_utilisation", "tool_joint_torsion_utilisation")
-    gov_t = None
-    if condition == "new":
-        t_sec = max(out, key=lambda s: max(s[k] for k in tkeys))
-        gov_t = {"section": t_sec["joint_id"],
-                 "utilisation": max(t_sec[k] for k in tkeys)}
+    t_sec = max(out, key=lambda s: max(s[k] for k in tkeys))
+    gov_t = {"section": t_sec["joint_id"],
+             "utilisation": max(t_sec[k] for k in tkeys)}
     return {
         "hook_load_n": hook_load,
+        "notice": "Screening result. Verify with a qualified engineer before use.",
         "axial_ledger": "inclined" if inclined else "vertical",
         "trip": trip,
         "string_length_m": result.sections[-1].depth_bottom_m,
@@ -753,14 +928,14 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         "sections": out,
         "governing": {"section": gov["joint_id"],
                       "utilisation": max(gov[k] for k in keys)},
-        "criterion": (f"tube wall tension at the top of each joint type (at every ledger "
+        "criterion": (f"tube wall tension at both ends of each joint type (at every ledger "
                       f"node when tripping) <= {ratio} x sheet "
                       f"tensile yield ({condition} column), tube body and tool joint; "
                       f"tube von Mises stress (tension, Lame pressure, torque) <= {ratio} x "
                       f"sheet tensile yield / tube area"),
         "governing_torque": gov_t,
-        "torque_criterion": (f"|surface torque| <= sheet maximum make-up torque, and "
-                             f"<= {ratio} x sheet tool-joint torsional yield (New column), with "
+        "torque_criterion": (f"|local torque| <= sheet maximum make-up torque, and "
+                             f"<= {ratio} x sheet tool-joint torsional yield ({condition.title()} column), with "
                              f"the torque at the top of each joint type"
                              + ("" if wall_contact is not None
                                 else "; no torque loss to wall friction")),

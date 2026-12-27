@@ -136,9 +136,10 @@ non-finite numbers, negative strengths, crossing boundaries and a units label
 other than SI are rejected. Numeric values are not checked for unit plausibility;
 the caller shall supply values in the declared units. Layer tops span the same
 horizontal extent. Vertical or
-overhanging polylines are unsupported. Head boundary polylines currently require
-increasing x; other boundaries remain no-flow by default. Upstream preflight
-checks whether specified heads bind mesh edges.
+overhanging ground, layer and water-table polylines are unsupported. Head
+boundary polylines may be vertical and run in either direction; other boundaries
+remain no-flow by default. Upstream preflight checks whether specified heads bind
+mesh edges.
 
 ## Running and reading results
 

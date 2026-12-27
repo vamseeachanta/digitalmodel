@@ -46,6 +46,6 @@
 <text x="890.0" y="386.0" class="b">B: 947.3 N = 1.62 x A</text>
 <text x="890.0" y="408.0" class="s">Reading B&#x27;s number as A&#x27;s</text>
 <text x="890.0" y="422.0" class="s">understates the force by 1.62.</text>
-<text x="70.0" y="470.0" class="s">Dashed: each storm&#x27;s hourly mean. Thick bar: the record&#x27;s largest 30 s mean. B&#x27;s hourly mean sits on the quoted value; A&#x27;s gusts only reach it.</text>
+<text x="70.0" y="470.0" class="s">Dashed lines show hourly means. Thick bars show the largest simulated 30 s means. The quote is A&#x27;s formula 30 s mean. Its instantaneous gusts can exceed it.</text>
 <text x="22" y="250" class="s" transform="rotate(-90 22 250)" text-anchor="middle">Wind speed at 10 m (m/s)</text>
 </svg>

@@ -1,0 +1,1 @@
+- Signal, metocean, CFD and lookup tests now check calculated values, including rainflow counts, FFT bins and pipe capacities (#6351).
