@@ -194,6 +194,47 @@
     "equivalent_factor_is_nan": true,
     "slope_finite": true
   },
+  "fire_water": {
+    "deluge_flow_m3_h": 450.0,
+    "demand_m3_h": 550.0,
+    "hydrant_flow_m3_h": 100.0,
+    "pump_discharge_pressure_kpa": 907.0462302465,
+    "pump_head_m": 90.23704847833,
+    "references": [
+      "SYNTHETIC (none) none — report input, not a code rate",
+      "SYNTHETIC (none) none — report input, not a code allowance",
+      "Deluge demand = sum(area x application rate); rates from the caller's cited basis",
+      "Ring main split by equal Darcy-Weisbach head loss on the two paths (line_pressure_drop)",
+      "Ring main with several offtakes: single-loop head balance (ring_main_network)",
+      "Ring main with cross-connections: Hardy Cross loop balance (ring_main_mesh)",
+      "Pump redundancy: foam_system.pump_redundancy.screen_pump_redundancy"
+    ],
+    "ring_main": {
+      "basis": "one supply node and one remote offtake; both paths open",
+      "elevation_change_m": 20.0,
+      "head_loss_m": 0.5978924700802,
+      "path_a_flow_m3_h": 275.0,
+      "path_a_velocity_m_s": 1.080681712352,
+      "path_b_flow_m3_h": 275.0,
+      "path_b_velocity_m_s": 1.080681712352,
+      "status": "computed"
+    },
+    "tool": "fire_water_demand",
+    "zones": [
+      {
+        "application_rate_lpm_m2": 10.0,
+        "area_m2": 500.0,
+        "flow_m3_h": 300.0,
+        "name": "zone A"
+      },
+      {
+        "application_rate_lpm_m2": 12.5,
+        "area_m2": 200.0,
+        "flow_m3_h": 150.0,
+        "name": "zone B"
+      }
+    ]
+  },
   "fixed_f_pipe": {
     "friction_head_m": 1.653101658851,
     "head_loss_m": 1.818411824736,
@@ -437,6 +478,46 @@
       "flow_m3_s": 1e-170,
       "hazen_williams_c": 130.0,
       "length_m": 100.0
+    },
+    "fire_water": {
+      "deluge_zones": [
+        {
+          "application_rate_lpm_m2": 10.0,
+          "area_m2": 500.0,
+          "name": "zone A"
+        },
+        {
+          "application_rate_lpm_m2": 12.5,
+          "area_m2": 200.0,
+          "name": "zone B"
+        }
+      ],
+      "hydrant_basis": {
+        "clause": "none",
+        "edition": "none",
+        "note": "report input, not a code allowance",
+        "standard": "SYNTHETIC"
+      },
+      "hydrant_count": 2,
+      "hydrant_flow_m3_h": 50.0,
+      "rate_basis": {
+        "clause": "none",
+        "edition": "none",
+        "note": "report input, not a code rate",
+        "standard": "SYNTHETIC"
+      },
+      "remote_pressure_required_kpa": 700.0,
+      "ring_main": {
+        "density_kg_m3": 1025.0,
+        "elevation_change_m": 20.0,
+        "inner_diameter_m": 0.3,
+        "kinematic_viscosity_m2_s": 1.19e-06,
+        "minor_loss_k_a": 2.0,
+        "minor_loss_k_b": 2.0,
+        "path_a_length_m": 150.0,
+        "path_b_length_m": 150.0,
+        "roughness_m": 4.6e-05
+      }
     },
     "fixed_f_pipe": {
       "diameter_m": 0.1,

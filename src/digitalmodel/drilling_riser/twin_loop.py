@@ -16,9 +16,15 @@ composed gauges into ONE conservative, fail-closed verdict per timestep:
     / INOPERABLE) — a missing / out-of-range operability value fails closed to NO_GO
     BEFORE any classify (never a silent GO); ESCALATE is indeterminate, never a clean
     CAUTION;
-  * the atlas is FROZEN at its build seastate — a rolling ``wave_hs`` above the build Hs
-    puts the operability gauge OUT OF ITS DOMAIN, so the verdict fails closed (the
-    seastate-domain guard) rather than trusting a frozen operability call;
+  * the atlas is FROZEN at its build seastate (built at zero Hs) — a rolling ``wave_hs``
+    more than 1e-9 m above ``hs_ceiling_m`` (default ``STATIC_SCREEN_HS_CEILING_M`` =
+    1.0 m) puts the operability gauge OUT OF ITS DOMAIN, so the verdict is NO_GO (the
+    seastate-domain guard) rather than trusting a frozen operability call. A valid Hs up to
+    ``hs_ceiling_m + 1e-9`` m does not trip the guard. An invalid ceiling or a negative,
+    boolean or non-finite Hs passed to ``_roll_verdict`` gives NO_GO. Through
+    ``run_twin_loop`` no verdict is returned for a bad Hs. An absent ``wave_hs_m`` raises
+    ``KeyError``, and a null, boolean or string raises ``TypeError``. A NaN or infinite
+    value raises ``ValueError`` in ``EnvironmentalConditions`` before the guard is reached;
   * drift-off is gated on the lead-time MAGNITUDE (a negative EDS window is NO_GO), not
     the categorical status alone;
   * ``lead_time_s`` is the drift-off physics projection only (``lead_time_margin_s``) —
@@ -37,6 +43,8 @@ from typing import Iterable, Mapping, NamedTuple
 
 import yaml
 
+from digitalmodel.common import validate as _v
+from digitalmodel.common.limits import within_limit
 from digitalmodel.decision_spine import DISPLAY_LABEL, _classify
 from digitalmodel.drilling_riser import operability_atlas as oa
 from digitalmodel.drilling_riser.conductor_response import solve_conductor_moment
@@ -153,9 +161,18 @@ def evaluate_point(
 #: The #1283 operability atlas is a STATIC screen (built at zero-Hs — waves enter only
 #: via the zero RAO term), so it does not see wave-induced flex-joint loading. This is
 #: the Hs (m) up to which that static operability screen is treated as valid; a rolling
-#: ``wave_hs`` above it puts the operability gauge OUT OF ITS DOMAIN and the verdict fails
+#: ``wave_hs`` more than 1e-9 m above it puts the operability gauge OUT OF ITS DOMAIN and the verdict fails
 #: closed (the seastate-domain guard) rather than trusting a wave-blind operability call.
 STATIC_SCREEN_HS_CEILING_M = 1.0
+
+
+def _valid_gauge(value) -> bool:
+    """Only finite, nonnegative real measurements can support a decision."""
+    try:
+        _v.non_negative("gauge", value)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
@@ -165,8 +182,9 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
       * operability — the atlas ``light`` directly (OPERABLE->GO, INOPERABLE->NO_GO,
         ESCALATE->NO_GO when the value is missing/out-of-range else MARGINAL). None is
         normalised to fail-closed BEFORE any classify (never ``_classify(None, ...)``).
-      * seastate-domain guard — a rolling Hs above the static-screen ceiling (or a
-        missing / NaN Hs) -> NO_GO.
+      * seastate-domain guard — a rolling Hs more than 1e-9 m above the static-screen
+        ceiling, or an invalid height or ceiling -> NO_GO. ``wave_hs_m`` must be a number here;
+        ``None`` raises ``TypeError``.
       * flex-joint — the twin-B decision UC via the shared ``_classify`` (caution 0.9).
       * drift-off — magnitude-gated: escalate, a non-positive OR a missing EDS window
         -> NO_GO; an open (finite, positive) window -> MARGINAL; station held -> GO.
@@ -177,22 +195,29 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
 
     light = point["light"]
     uc = point["operability_uc"]
-    if light == "OPERABLE":
-        states.append(DecisionState.GO)
-    elif light == "INOPERABLE":
+    if not _valid_gauge(uc):
         states.append(DecisionState.NO_GO)
-    else:  # ESCALATE — indeterminate; fail closed when there is no in-range value
-        states.append(DecisionState.NO_GO if uc is None else DecisionState.MARGINAL)
+    elif light == "OPERABLE" and within_limit(uc, 1.0):
+        states.append(DecisionState.GO)
+    elif light == "ESCALATE":
+        states.append(DecisionState.MARGINAL)
+    else:
+        states.append(DecisionState.NO_GO)
 
     # seastate-domain guard: the wave-blind static operability screen is out of its
-    # validated domain above the ceiling -> the verdict cannot be a trusted GO. A
-    # missing / NaN rolling Hs (a dropped metocean sample) is treated as out-of-domain
-    # too (fail-closed), never silently skipped.
-    if not math.isfinite(wave_hs_m) or wave_hs_m > hs_ceiling_m + 1e-9:
+    # validated domain more than 1e-9 m above the ceiling -> the verdict cannot be a
+    # trusted GO. A NaN or infinite Hs that reaches this guard is treated as
+    # out-of-domain too (fail-closed), never silently skipped. run_twin_loop raises
+    # before this point for an absent, null, NaN or infinite Hs.
+    if wave_hs_m is None:
+        raise TypeError("wave_hs_m must be a number")
+    if (not _valid_gauge(wave_hs_m) or not _valid_gauge(hs_ceiling_m)
+            or wave_hs_m > hs_ceiling_m + 1e-9):
         states.append(DecisionState.NO_GO)
 
     # flex-joint (twin-B decision UC = max(corrected, raw); trips before the raw atlas)
-    states.append(_classify(float(point["flexjoint_uc"]), 0.9, 1.0))
+    fj = point["flexjoint_uc"]
+    states.append(_classify(float(fj), 0.9, 1.0) if _valid_gauge(fj) else DecisionState.NO_GO)
 
     # drift-off, gated on the EDS lead-time MAGNITUDE, not the categorical status alone
     st = point["drift_status"]
@@ -203,7 +228,7 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
         states.append(DecisionState.GO)
     else:  # drift_off — fail-closed: only an OPEN (finite, positive) EDS window is
         # MARGINAL; a missing or non-positive window cannot be a trusted CAUTION.
-        states.append(DecisionState.MARGINAL if (lm is not None and lm > 0.0) else DecisionState.NO_GO)
+        states.append(DecisionState.MARGINAL if (_valid_gauge(lm) and lm > 0.0) else DecisionState.NO_GO)
 
     worst = max(states, key=lambda s: _SEVERITY[s])
     return worst, point["lead_time_margin_s"]
@@ -295,7 +320,7 @@ def run_twin_loop(
     t0 = snaps[0].timestamp
     out = []
     for snap, met in zip(snaps, mets):
-        hs = float(met["wave_hs_m"])
+        hs = _v.real("wave_hs_m", met["wave_hs_m"])
         cur = float(met["current_speed_mps"])
         condition = EnvironmentalConditions(
             wave_hs=hs, wave_tp=float(met["wave_tp_s"]), wave_direction=180.0,
