@@ -61,8 +61,9 @@ class PressureResults:
         internal pressure (burst), ExternalPressure alone for external pressure
         (collapse) and collapse propagation. Each one is required. Accepted
         domain: a real, finite, nonnegative number (no Booleans, NaN, None,
-        text, complex or time values), or a fluid-column mapping that resolves
-        to one.
+        text, complex or time values). A fluid-column mapping is resolved for
+        this check only; several burst routes still do arithmetic on the raw
+        mapping and do not support it (follow-up #4277).
         """
         design = self.cfg["Design"][load_condition_index]
         for key in keys:
