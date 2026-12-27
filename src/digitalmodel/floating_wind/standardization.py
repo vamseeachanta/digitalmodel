@@ -55,6 +55,7 @@ from typing import Any, Mapping
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
 from digitalmodel.floating_wind.economics import (
     LCOEResult,
     ProjectEconomics,
@@ -94,9 +95,10 @@ _FINITE = ConfigDict(allow_inf_nan=False)
 
 def _refuse_bool(value: Any, name: str) -> Any:
     """#7105 (F32): refuse a boolean where a number is expected (True is not 1)."""
-    if isinstance(value, bool):
-        raise ValueError(f"{name} must be a number, not a boolean: {value!r}")
-    return value
+    try:
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def _check_components(components: list[str]) -> list[str]:
@@ -146,9 +148,7 @@ class LearningCurve(BaseModel):
 
         The count must be a finite number > 0; a boolean is refused (F31).
         """
-        _refuse_bool(cumulative_units, "cumulative_units")
-        if not math.isfinite(cumulative_units):
-            raise ValueError(f"cumulative_units must be finite, got {cumulative_units!r}")
+        cumulative_units = _refuse_bool(cumulative_units, "cumulative_units")
         if cumulative_units <= 0.0:
             raise ValueError("cumulative_units must be > 0")
         return (cumulative_units / self.reference_units) ** math.log2(

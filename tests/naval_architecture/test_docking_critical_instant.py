@@ -22,6 +22,7 @@ from digitalmodel.naval_architecture.docking_critical_instant import (
     critical_instant,
     critical_instant_upthrust,
     dock_at_critical_instant,
+    lift_before_critical_instant,
     max_trim_for_critical_gm,
     section_on_blocks,
     virtual_gm,
@@ -492,3 +493,72 @@ def test_nonzero_moment_below_float_range_cannot_report_stable_zero():
     # Moment = 1e-200 * (2e-200 - 1e-200) = 1e-400 t m.
     with pytest.raises(ValueError):
         virtual_gm(1e-200, 2e-200, 1e-200, 0)
+
+
+# ------------------------------------------- trimmed lift before the critical instant
+# Barrass-attributed ship of test_critical_draught_parts: W 6000 t, KG 6.0 m,
+# KM 7.5 m, MCTC 90 t m/cm, TPC 20 t/cm, trim 0.3 m by the stern, LCF 45 m from
+# the after perpendicular, L 100 m, after block under the stern post.
+# By hand: per tonne of P the keel at the block rises 1/2000 + 45**2/(9000*100)
+# = 0.00275 m, so the rise to the critical instant is 60 * 0.00275 = 0.165 m.
+_SHIP = dict(displacement_t=6000.0, kg_m=6.0, km_m=7.5, mctc_t_m_per_cm=90.0,
+             tpc_t_per_cm=20.0, trim_m=0.3, lcf_from_aft_m=45.0, length_bp_m=100.0)
+
+
+def test_lift_halfway_hand_calculation():
+    s = lift_before_critical_instant(rise_m=0.0825, **_SHIP)
+    assert s.rise_to_critical_m == pytest.approx(0.165)
+    assert s.upthrust_t == pytest.approx(30.0)
+    assert s.trim_m == pytest.approx(0.15)
+    assert s.virtual.gm_method1_m == pytest.approx(1.5 - 30.0 * 7.5 / 6000.0)
+    assert s.at_critical_instant is False
+
+
+def test_lift_start_and_critical_instant_match_critical_instant():
+    first = lift_before_critical_instant(rise_m=0.0, **_SHIP)
+    assert first.upthrust_t == 0.0 and first.trim_m == 0.3
+    # Rise built the way a caller builds it, from decimal parts: 0.03 + 0.135.
+    rise = 60.0 / 2000.0 + 0.3 * 45.0 / 100.0
+    last = lift_before_critical_instant(rise_m=rise, **_SHIP)
+    ci = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 5.0, 45.0, 100.0)
+    assert last.at_critical_instant is True and last.trim_m == 0.0
+    assert last.upthrust_t == pytest.approx(ci.upthrust_t, rel=1e-12)
+    assert last.virtual.gm_method1_m == pytest.approx(ci.virtual.gm_method1_m)
+    # The rise is the fall of the keel at the block: arrival draught there less
+    # the level critical draught.
+    assert last.rise_to_critical_m == pytest.approx(5.0 - ci.draught_critical_m)
+
+
+def test_lift_block_forward_of_stern():
+    s = lift_before_critical_instant(rise_m=0.0, after_block_from_aft_m=9.0, **_SHIP)
+    ci = critical_instant(6000.0, 6.0, 7.5, 90.0, 20.0, 0.3, 5.0, 45.0, 100.0,
+                          after_block_from_aft_m=9.0)
+    assert s.rise_to_critical_m == pytest.approx(
+        (5.0 - 0.3 * 9.0 / 100.0) - ci.draught_critical_m)
+
+
+def test_lift_past_critical_instant_rejected():
+    with pytest.raises(ValueError, match="critical instant"):
+        lift_before_critical_instant(rise_m=0.166, **_SHIP)
+    with pytest.raises(ValueError):
+        lift_before_critical_instant(rise_m=-0.01, **_SHIP)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), True, np.bool_(True), "0.1",
+                                 None, 1j, np.timedelta64(5, "s"),
+                                 np.datetime64("2026-01-01"), np.ma.masked],
+                         ids=lambda v: type(v).__name__ + str(v)[:12])
+@pytest.mark.parametrize("field", ["rise_m", *_SHIP])
+def test_lift_unusual_inputs_rejected(field, bad):
+    kwargs = dict(_SHIP, rise_m=0.05)
+    kwargs[field] = bad
+    with pytest.raises(ValueError):
+        lift_before_critical_instant(**kwargs)
+
+
+def test_lift_numpy_integer_inputs():
+    s = lift_before_critical_instant(
+        displacement_t=np.int32(6000), kg_m=6.0, km_m=7.5, mctc_t_m_per_cm=np.int32(90),
+        tpc_t_per_cm=np.int64(20), trim_m=0.3, lcf_from_aft_m=np.int32(45),
+        length_bp_m=np.int32(100), rise_m=0.0825)
+    assert s.upthrust_t == pytest.approx(30.0)

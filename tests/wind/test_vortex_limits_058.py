@@ -11,7 +11,7 @@ from digitalmodel.wind.vortex import vortex_check
 
 CYLINDER = dict(speed=10, diameter=0.5, natural_frequency=4, mass_per_length=50, rho=1.25,
                 strouhal=0.2, log_decrement=0.01, lock_in_band=(4, 8), scruton_limit=25)
-# DNV 1977 Appendix B
+# DNV 1977 Appendix B screening endpoints, assumed pending verification (#8838 read, point 6)
 BANDS = dict(in_line_band=(1.7, 3.2), in_line_max_stability=1.8,
              cross_flow_band=(4.7, 8), cross_flow_max_stability=25)
 

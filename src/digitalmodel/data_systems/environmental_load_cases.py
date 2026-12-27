@@ -771,6 +771,26 @@ def _gulf_observations(region_id: str, hours: Sequence[datetime], depth: float) 
     return row, found
 
 
+_GULF_FIRST_YEAR = 2019  # first yearly stdmet file read by the Gulf hourly extracts
+
+
+def _source_files(station: str, hour: datetime) -> str:
+    """Yearly NDBC stdmet file(s) that may hold the record of an extract hour.
+
+    ``hour`` is a whole UTC hour already checked by
+    :func:`generate_operational_case_specs`. The extract keeps the record nearest
+    the hour within 30 minutes (scripts/data/ndbc_stdmet_wave_hourly.py) but not
+    the record time. Only at 00 UTC on 1 January can that record lie in the
+    previous year's file (for example 42001 at 2020-01-01 00Z is the 2019-12-31
+    23:40 record of 42001h2019), so both files are named there, except in the
+    first year, whose previous file was not read.
+    """
+    years = [hour.year]
+    if (hour.month, hour.day, hour.hour) == (1, 1, 0) and hour.year > _GULF_FIRST_YEAR:
+        years.insert(0, hour.year - 1)
+    return " or ".join(f"{station}h{year}" for year in years)
+
+
 def generate_operational_case_specs(
     region_id: str,
     base: Mapping[str, Any],
@@ -793,12 +813,19 @@ def generate_operational_case_specs(
     counterclockwise from wave travel. All three headings are
     directions of travel counterclockwise from east. NDBC MWD is a bearing
     *from* true north clockwise, so travel is (90 - MWD + 180) modulo 360.
-    The DPD to spectral Tp mapping is assumed. No gaps are filled.
+    The DPD to spectral Tp mapping is assumed. No gaps are filled. The
+    provenance locator names the yearly NDBC file of the hour, and at 00 UTC on
+    1 January both that file and the previous year's, because the nearest
+    record within 30 minutes may be at 23:30-23:59 the evening before.
     """
     if not isinstance(hours_utc, Sequence) or isinstance(hours_utc, (str, bytes)) or not hours_utc:
         raise ValueError("hours_utc: expected a nonempty sequence of UTC hours")
     for hour in hours_utc:
-        if (not isinstance(hour, datetime) or hour.utcoffset() != timedelta(0)
+        try:
+            offset = hour.utcoffset() if isinstance(hour, datetime) else None
+        except ValueError:  # pandas NaT is a datetime without an offset
+            offset = None
+        if (offset != timedelta(0)
                 or hour.minute or hour.second or hour.microsecond
                 or not 2019 <= hour.year <= 2023 or hour.month > 3):
             raise ValueError("hours_utc: expected whole UTC hours in January-March 2019-2023")
@@ -832,7 +859,7 @@ def generate_operational_case_specs(
             provenance = {
                 "citation_id": row["citation_id"],
                 "citation": f"{row['citation']['publisher']}, {row['citation']['revision']}",
-                "locator": f"{row['station']['publisher_id']}h{hour.year} WVHT, DPD, MWD "
+                "locator": f"{_source_files(row['station']['publisher_id'], hour)} WVHT, DPD, MWD "
                            f"at hourly extract {stamp}",
                 "station_depth_m": depth, "mwd_from_true_north_deg": mwd,
                 "headings": "travel counterclockwise from east",

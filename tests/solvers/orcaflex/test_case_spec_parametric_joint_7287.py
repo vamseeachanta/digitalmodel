@@ -4,17 +4,22 @@ The model coefficients below are synthetic (a test fixture, not a site fit).
 The values asserted are closed-form inverses of the stated distributions:
 3-parameter Weibull F(h) = 1 - exp(-((h - gamma) / alpha) ** beta) and a
 log-normal Tp given Hs with mu(h) = a0 + a1 h ** a2 and
-sigma(h) = b0 + b1 exp(b2 h), the conditional form of Bitner-Gregersen and
-Haver (1991). Stratification follows McKay, Beckman and Conover (1979).
+sigma(h) = b0 + b1 exp(b2 h) (form attributed to Bitner-Gregersen and Haver
+(1991), Proceedings of the First International Offshore and Polar Engineering
+Conference, Edinburgh; assumed: the publisher's text was not seen).
+Stratification follows McKay, Beckman and Conover (1979).
 """
 import copy
 import math
 from statistics import NormalDist
 
+import numpy as np
 import pytest
+import yaml
 
 from digitalmodel.parametrics.case_spec import (
     CaseSpecError,
+    dump_yaml,
     hs_tp_conditional_quantile,
     parametric_joint_sample,
     validate_case_spec,
@@ -86,6 +91,32 @@ def test_sample_is_stratified_in_probability_and_reproducible():
     assert first["parameters"]["joint_model"] == MODEL
 
 
+def test_positive_tail_draw_keeps_its_quantile():
+    case, = parametric_joint_sample(BASE, MODEL, n_samples=1, seed=1118768)
+    # Invert the two seed draws with the fixture's Weibull and conditional normal.
+    hs = 0.5 + 2 * (-math.log1p(-0.9505912566577687)) ** (2 / 3)
+    mu, sigma = _mu_sigma(hs)
+    tp = math.exp(mu + sigma * NormalDist().inv_cdf(7.419857916968198e-8))
+    assert case["parameters"][HS] == pytest.approx(hs)
+    assert case["parameters"][TP] == pytest.approx(tp)
+
+
+@pytest.mark.parametrize("path", ["hs_path", "tp_path"])
+def test_joint_paths_cannot_overlap(path):
+    with pytest.raises(CaseSpecError, match="overlap"):
+        parametric_joint_sample(BASE, {**MODEL, path: "environment.wave"}, n_samples=1, seed=0)
+
+
+def test_fitted_coefficients_round_trip_yaml(tmp_path):
+    model = copy.deepcopy(MODEL)
+    model["hs"]["scale"] = np.float64(2.0)
+    for key in ("mu", "sigma"):
+        model["tp_given_hs"][key] = list(np.array(model["tp_given_hs"][key]))
+    cases = parametric_joint_sample(BASE, model, n_samples=1, seed=0)
+    saved = yaml.safe_load(dump_yaml(cases, tmp_path / "cases.yml").read_text())
+    assert saved[0]["parameters"]["joint_model"] == MODEL
+
+
 def test_base_spec_is_not_changed():
     before = copy.deepcopy(BASE)
     parametric_joint_sample(BASE, MODEL, n_samples=5, seed=1)
@@ -119,3 +150,26 @@ def test_non_positive_sigma_at_a_sample_is_refused():
 def test_quantile_refuses_probabilities_outside_open_interval(u_hs, u_tp):
     with pytest.raises(CaseSpecError, match="probabilit"):
         hs_tp_conditional_quantile(MODEL, u_hs, u_tp)
+
+
+def test_unread_source_attribution_is_marked_assumed():
+    # After-merge read of #7478: the 1991 paper was not seen, so every place
+    # that names it must say the attribution is assumed, not state it as fact.
+    import re
+    import sys
+
+    from digitalmodel.parametrics import case_spec, hs_tp_fit
+
+    texts = {
+        "case_spec docstring": case_spec.__doc__,
+        "hs_tp_fit docstring": hs_tp_fit.__doc__,
+        "hs_tp_fit.METHOD": hs_tp_fit.METHOD,
+        "test docstring": sys.modules[__name__].__doc__,
+    }
+    for name, text in texts.items():
+        flat = " ".join(text.split())
+        hits = [m.start() for m in re.finditer("Bitner-Gregersen and Haver", flat)]
+        assert hits, name
+        for start in hits:
+            window = flat[max(0, start - 40):start + 220]
+            assert "attributed" in window and "assumed" in window, (name, window)

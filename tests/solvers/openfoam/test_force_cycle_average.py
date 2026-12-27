@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -388,3 +389,65 @@ def test_rising_envelope_still_blocks_settled_even_with_fit_fallback(tmp_path):
     r = fca.analyse(str(p), start=600)
     assert r["envelope_verdict"] == "rising"
     assert r["settling_verdict"] == "not settled"
+
+
+def test_settling_agreement_uses_the_shared_relative_error_criterion():
+    from digitalmodel.solvers.openfoam.force_cycle_average import (
+        SETTLING_AGREEMENT,
+        settling_agreement,
+    )
+
+    record = SETTLING_AGREEMENT.to_record()
+    assert record["operator"] == "relative_error"
+    assert record["comparator"] == "<="
+    assert record["response_unit"] == "N"
+    assert record["limit"] == {"value": "0.02", "unit": "1"}
+    assert record["reference_floor"] == {"value": "1E-9", "unit": "N"}
+
+    # The limit is inclusive, as the old `agreement <= 2.0` rule: exactly 2 % agrees.
+    at_limit = settling_agreement(-102.0, -100.0)
+    assert at_limit.status == "PASS"
+    assert at_limit.metric == Fraction(1, 50)
+    assert settling_agreement(-102.001, -100.0).status == "FAIL"
+    assert settling_agreement(-101.0, -100.0).status == "PASS"
+    # A zero reference uses the declared 1e-9 N floor, as `max(abs(ref), 1e-9)` did.
+    assert settling_agreement(0.0, 0.0).status == "PASS"
+    assert settling_agreement(1.0, 0.0).status == "FAIL"
+    # A missing or nonfinite estimator is not evaluated and never agrees.
+    assert settling_agreement(None, -100.0).status == "NOT_EVALUATED"
+    assert settling_agreement(float("nan"), -100.0).status == "NOT_EVALUATED"
+    assert settling_agreement(-100.0, float("inf")).status == "NOT_EVALUATED"
+
+
+def test_analyse_records_the_settling_agreement_criterion(tmp_path):
+    rows = 10_001
+    path = tmp_path / "large-residual.dat"
+    t = np.arange(rows, dtype=float)
+    pressure = 20_000.0 + 2_000_000.0 * np.exp(-t / (6.0 * PERIOD)) * np.cos(
+        2.0 * np.pi * t / PERIOD + PHASE
+    )
+    _write_series(path, t, pressure, pressure, np.zeros_like(t))
+
+    result = analyse(path, start=0.0, smooth=25)
+
+    record = result["estimator_agreement"]
+    assert record["status"] == "PASS"
+    assert record["criterion"]["operator"] == "relative_error"
+    assert record["criterion"]["comparator"] == "<="
+    metric = Fraction(int(record["metric"]["numerator"]), int(record["metric"]["denominator"]))
+    assert result["estimator_agreement_pct"] == pytest.approx(float(metric * 100), rel=0, abs=1e-12)
+    assert result["settling_verdict"] == "settled"
+    json.dumps(result)
+
+
+def test_short_history_records_settling_agreement_not_evaluated(tmp_path):
+    path = tmp_path / "flat.dat"
+    t = np.arange(200, dtype=float)
+    flat = np.full_like(t, -1_000.0)
+    _write_series(path, t, flat, flat, np.zeros_like(t))
+
+    result = analyse(path, start=0.0, smooth=25)
+
+    assert result["estimator_agreement_pct"] is None
+    assert result["estimator_agreement"]["status"] == "NOT_EVALUATED"
+    assert result["settling_verdict"] == "not settled"

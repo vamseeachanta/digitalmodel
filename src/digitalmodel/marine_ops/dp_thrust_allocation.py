@@ -56,7 +56,10 @@ __all__ = ["Allocation", "allocate_thrust"]
 # Limit violation allowed, relative to the largest thrust limit.
 _LIMIT_RTOL = 1e-6
 # Widening of every limit in the retry passes, relative to the largest thrust limit.
-_RELAX = (1e-2 * _LIMIT_RTOL, 0.5 * _LIMIT_RTOL)
+# Include the former HiGHS feasibility allowance (1e-7) explicitly in the
+# last margin. Both LPs and SLSQP then see the same usable region.
+_RELAX = (1e-2 * _LIMIT_RTOL, 0.6 * _LIMIT_RTOL)
+_LP_OPTIONS = {"primal_feasibility_tolerance": 1e-10}
 
 
 @dataclass(frozen=True)
@@ -175,16 +178,18 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
     for margin in (0.0, *_RELAX):
         lp = linprog(np.zeros(basis.shape[1]), A_ub=a_y if b_y.size else None,
                      b_ub=b_y + margin if b_y.size else None, bounds=(None, None),
-                     method="highs")
+                     method="highs", options=_LP_OPTIONS)
         if lp.status != 0:
             if lp.status != 2:  # not a proof of infeasibility (#7071 read)
                 message = f"feasibility check: {lp.message}"
             continue
         if start is None:
             start = lp.x
+        # Include any residual accepted by HiGHS in the optimisation rows.
+        rhs = np.maximum(b_y + margin, a_y @ lp.x)
         constraints = []
         if b_y.size:
-            constraints.append({"type": "ineq", "fun": lambda y, m=margin: b_y + m - a_y @ y,
+            constraints.append({"type": "ineq", "fun": lambda y: rhs - a_y @ y,
                                 "jac": lambda y: -a_y})
         res = minimize(lambda y: float(y @ hess @ y + 2.0 * grad0 @ y), start,
                        jac=lambda y: 2.0 * (hess @ y + grad0), method="SLSQP",
@@ -193,7 +198,7 @@ def _least_cost(a_ub: np.ndarray, b_ub: np.ndarray, a_eq: np.ndarray, b_eq: np.n
             return z0 + basis @ res.x
         message = res.message
         if margin == _RELAX[-1]:
-            y = _frank_wolfe(lp.x, res.x, a_y, b_y + margin, hess, grad0, float(z0 @ (cost_w * z0)))
+            y = _frank_wolfe(lp.x, res.x, a_y, rhs, hess, grad0, float(z0 @ (cost_w * z0)))
             if y is not None and np.max(a_y @ y - b_y, initial=0.0) <= _LIMIT_RTOL:
                 return z0 + basis @ y
             message = f"{message}; Frank-Wolfe gap above tolerance"
@@ -215,16 +220,24 @@ def _frank_wolfe(y_lp: np.ndarray, y_qp: np.ndarray, a_y: np.ndarray, b_y: np.nd
     linear-program point when it meets the limits and costs less.
     """
     starts = [y_lp]
-    if np.all(np.isfinite(y_qp)) and np.max(a_y @ y_qp - b_y, initial=0.0) <= 1e-2 * _LIMIT_RTOL:
+    if np.all(np.isfinite(y_qp)) and np.all(a_y @ y_qp <= b_y):
         starts.append(y_qp)
     costs = [float(y @ hess @ y + 2.0 * grad0 @ y) + cost0 for y in starts]
     y = starts[int(np.argmin(costs))]
     for _ in range(max_steps):
         grad = 2.0 * (hess @ y + grad0)
-        lp = linprog(grad, A_ub=a_y, b_ub=b_y, bounds=(None, None), method="highs")
+        lp = linprog(grad, A_ub=a_y, b_ub=b_y, bounds=(None, None), method="highs",
+                     options=_LP_OPTIONS)
         if lp.status != 0:
-            return None
-        step = lp.x - y
+            # Retry in displacements from the known feasible point. Zero is
+            # feasible and the same gap still certifies the cost.
+            lp = linprog(grad, A_ub=a_y, b_ub=b_y - a_y @ y_lp, bounds=(None, None),
+                         method="highs", options={**_LP_OPTIONS, "presolve": False})
+            if lp.status != 0:
+                return None
+            step = y_lp + lp.x - y
+        else:
+            step = lp.x - y
         gap = -float(grad @ step)
         if gap <= _LIMIT_RTOL * max(1.0, float(y @ hess @ y + 2.0 * grad0 @ y) + cost0):
             return y
@@ -264,7 +277,7 @@ def allocate_thrust(
     the moment balance within ``_BALANCE_RTOL`` times the largest force or
     moment in the problem (kN or kN m, as ``_check_balance``); a demand
     within that tolerance of a limit may return a feasible result just
-    outside it (with n thrusters at a limit, up to about n times half the
+    outside it (with n thrusters at a limit, up to about n times 0.6 of the
     tolerance past their combined reach). A region that the feasibility
     program finds non-empty gives a result, not a RuntimeError (#7632 read).
     """

@@ -29,6 +29,34 @@ SUPPORTED_LOAD_CONDITIONS = (
 )
 
 
+def _factor(name, value):
+    return validate.in_range(name, value, 0, 1, low_inclusive=False)
+
+
+def _wall(od, thickness):
+    diameter = validate.positive("Nominal_OD", od)
+    try:
+        return validate.in_range("assessed wall thickness", thickness, 0, diameter / 2,
+                                 low_inclusive=False, high_inclusive=False)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _burst_demand(design, pipe_flag):
+    internal = validate.non_negative('InternalPressure', design['InternalPressure'][pipe_flag])
+    external = validate.non_negative('ExternalPressure', design['ExternalPressure'][pipe_flag])
+    # External overpressure is a collapse case. It cannot give a negative burst wall.
+    return max(internal - external, 0.0)
+
+
+def _hoop_allowance(material, design, pipe_flag, code, factor):
+    return (validate.positive('SMYS', material['SMYS'])
+            * _factor('design factor', factor)
+            * _factor('Seamless', material['WeldFactor']['Seamless'])
+            * _factor('temperature_derating',
+                      design['Material']['temperature_derating'][pipe_flag][code]))
+
+
 class PipeCapacity(APIStd2RDCollapseInverse):
 
     def __init__(self, cfg):
@@ -84,9 +112,16 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                     self.collapse_propagation(pipe_flag, specification_code,
                                               load_condition_index)
 
+    def _design_wall(self, pipe_flag):
+        geometry = self.cfg[pipe_flag]['Geometry']
+        thickness = _wall(geometry['Nominal_OD'], geometry['Design_WT'])
+        allowance = validate.in_range('Corrosion_Allowance', geometry['Corrosion_Allowance'],
+                                      0, thickness)
+        return thickness, allowance
+
     def internal_pressure(self, pipe_flag, specification_code,
                           load_condition_index):
-        thickness = self.cfg[pipe_flag]['Geometry']['Design_WT']
+        thickness, allowance = self._design_wall(pipe_flag)
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
 
@@ -101,14 +136,12 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                                      custom_tag='Zero Corrosion Allowance',
                                      load_condition_index=load_condition_index)
 
-        thickness = self.cfg[pipe_flag]['Geometry']['Design_WT'] - self.cfg[
-            pipe_flag]['Geometry']['Corrosion_Allowance']
+        thickness -= allowance
         minimum_thickness, pressure = self.internal_pressure_specification_code_based_evaluation(
             load_condition_index, pipe_flag, specification_code, thickness)
 
         self.update_pressure_results(
-            minimum_thickness +
-            self.cfg[pipe_flag]['Geometry']['Corrosion_Allowance'],
+            minimum_thickness + allowance,
             pipe_flag,
             pressure,
             specification_code,
@@ -119,7 +152,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
 
     def collapse_propagation(self, pipe_flag, specification_code,
                              load_condition_index):
-        thickness = self.cfg[pipe_flag]['Geometry']['Design_WT']
+        thickness, allowance = self._design_wall(pipe_flag)
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
 
@@ -134,14 +167,12 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                                      custom_tag='Zero Corrosion Allowance',
                                      load_condition_index=load_condition_index)
 
-        thickness = self.cfg[pipe_flag]['Geometry']['Design_WT'] - self.cfg[
-            pipe_flag]['Geometry']['Corrosion_Allowance']
+        thickness -= allowance
         minimum_thickness, pressure = self.collapse_propagation_specification_code_based_evaluation(
             load_condition_index, pipe_flag, specification_code, thickness)
 
         self.update_pressure_results(
-            minimum_thickness +
-            self.cfg[pipe_flag]['Geometry']['Corrosion_Allowance'],
+            minimum_thickness + allowance,
             pipe_flag,
             pressure,
             specification_code,
@@ -152,7 +183,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
 
     def external_pressure(self, pipe_flag, specification_code,
                           load_condition_index):
-        thickness = self.cfg[pipe_flag]['Geometry']['Design_WT']
+        thickness, allowance = self._design_wall(pipe_flag)
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
 
@@ -167,14 +198,12 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                                      custom_tag='Zero Corrosion Allowance',
                                      load_condition_index=load_condition_index)
 
-        thickness = self.cfg[pipe_flag]['Geometry']['Design_WT'] - self.cfg[
-            pipe_flag]['Geometry']['Corrosion_Allowance']
+        thickness -= allowance
         minimum_thickness, pressure = self.external_pressure_specification_code_based_evaluation(
             load_condition_index, pipe_flag, specification_code, thickness)
 
         self.update_pressure_results(
-            minimum_thickness +
-            self.cfg[pipe_flag]['Geometry']['Corrosion_Allowance'],
+            minimum_thickness + allowance,
             pipe_flag,
             pressure,
             specification_code,
@@ -295,50 +324,42 @@ class PipeCapacity(APIStd2RDCollapseInverse):
 
         return minimum_thickness, pressure
 
+    def _api_strength(self, pipe_flag, code, index):
+        material = self.cfg[pipe_flag]['Material']
+        load = self.cfg['Design'][index]['Load Condition'][pipe_flag]
+        fd = _factor('Fd', self.cfg['DesignFactors'][code][load]['Fd'])
+        return fd * (validate.positive('SMYS', material['SMYS'])
+                     + validate.positive('SMUS', material['SMUS']))
+
+    def _std_burst_strength(self, pipe_flag, code, index):
+        load = self.cfg['Design'][index]['Load Condition'][pipe_flag]
+        k = _factor('API 5L', self.cfg['DesignFactors'][code][load]['k']['API 5L'])
+        return k * self._api_strength(pipe_flag, code, index)
+
     def evaluate_burst_pressure_API_STD_2RD(self, pipe_flag, specification_code,
                                             load_condition_index, thickness):
-        load_condition = self.cfg['Design'][load_condition_index][
-            'Load Condition'][pipe_flag]
-        pressure = self.cfg['DesignFactors'][specification_code][load_condition]['Fd'] \
-                *self.cfg['DesignFactors'][specification_code][load_condition]['k']['API 5L'] \
-                *(self.cfg[pipe_flag]['Material']['SMYS'] + self.cfg[pipe_flag]['Material']['SMUS']) \
-                *math.log(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                          /(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] - 2*thickness))
-        return pressure
+        od = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
+        thickness = _wall(od, thickness)
+        strength = self._std_burst_strength(pipe_flag, specification_code, load_condition_index)
+        return strength * math.log(od / (od - 2 * thickness))
 
     def _assessed_d_over_t(self, pipe_flag, thickness):
-        """D/t of the wall being assessed (#3279 A81).
-
-        The burst branches chose their thin- or thick-wall form from the
-        configured Design_WT, so a corrosion-reduced wall was evaluated with
-        the regime of the nominal wall.
-        """
+        """D/t of the wall being assessed (#3279 A81)."""
         od = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
-        if (isinstance(thickness, bool) or not isinstance(thickness, (int, float))
-                or not math.isfinite(thickness) or not 0 < thickness < od / 2):
-            raise ValueError(
-                f"assessed wall thickness must be finite, positive and below OD/2 "
-                f"({od / 2}), got {thickness!r}")
-        return od / thickness
+        return od / _wall(od, thickness)
+
+    def _transition(self, code):
+        return validate.positive('D/t transition',
+                                 self.cfg['DesignFactors'][code]['D_over_T_Trasition_Ratio'])
 
     def evaluate_burst_pressure_API_RP_1111(self, pipe_flag, specification_code,
                                             load_condition_index, thickness):
         d_over_t = self._assessed_d_over_t(pipe_flag, thickness)
-        load_condition = self.cfg['Design'][load_condition_index][
-            'Load Condition'][pipe_flag]
-
-        if d_over_t <= self.cfg['DesignFactors'][specification_code][
-                'D_over_T_Trasition_Ratio']:
-            pressure = self.cfg['DesignFactors'][specification_code][load_condition]['Fd'] \
-                *0.45*(self.cfg[pipe_flag]['Material']['SMYS'] + self.cfg[pipe_flag]['Material']['SMUS']) \
-                *math.log(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                          /(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] - 2*thickness))
-        else:
-            pressure = self.cfg['DesignFactors'][specification_code][load_condition]['Fd'] \
-                *0.90*(self.cfg[pipe_flag]['Material']['SMYS'] + self.cfg[pipe_flag]['Material']['SMUS']) \
-                *(thickness /(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] - thickness))
-
-        return pressure
+        strength = self._api_strength(pipe_flag, specification_code, load_condition_index)
+        od = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
+        if d_over_t <= self._transition(specification_code):
+            return 0.45 * strength * math.log(od / (od - 2 * thickness))
+        return 0.90 * strength * thickness / (od - thickness)
 
     @staticmethod
     def _required_wall_in_its_regime(od, transition, thin_wall, thick_wall, is_thin):
@@ -352,9 +373,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
     def _burst_design_inputs(self, pipe_flag, load_condition_index):
         design = self.cfg['Design'][load_condition_index]
         od = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
-        differential = (design['InternalPressure'][pipe_flag]
-                        - design['ExternalPressure'][pipe_flag])
-        return od, differential
+        return validate.positive("Nominal_OD", od), _burst_demand(design, pipe_flag)
 
     def evaluate_burst_minimum_thickness_API_RP_1111(self, pipe_flag,
                                                      specification_code,
@@ -366,12 +385,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         the wall solved for, not Design_WT (#5376).
         """
         od, differential = self._burst_design_inputs(pipe_flag, load_condition_index)
-        load_condition = self.cfg['Design'][load_condition_index][
-            'Load Condition'][pipe_flag]
-        factors = self.cfg['DesignFactors'][specification_code]
-        strength = factors[load_condition]['Fd'] * (
-            self.cfg[pipe_flag]['Material']['SMYS'] + self.cfg[pipe_flag]['Material']['SMUS'])
-        transition = factors['D_over_T_Trasition_Ratio']
+        strength = self._api_strength(pipe_flag, specification_code, load_condition_index)
+        transition = self._transition(specification_code)
 
         thick_ratio = differential / 0.45 / strength
         thick_wall = 0.5 * (od - od / math.exp(thick_ratio))
@@ -384,39 +399,26 @@ class PipeCapacity(APIStd2RDCollapseInverse):
     def evaluate_burst_minimum_thickness_API_STD_2RD(self, pipe_flag,
                                                      specification_code,
                                                      load_condition_index):
-        load_condition = self.cfg['Design'][load_condition_index][
-            'Load Condition'][pipe_flag]
-        burst_by_factored_strength = (self.cfg['Design'][load_condition_index]['InternalPressure'][pipe_flag] \
-                                       - self.cfg['Design'][load_condition_index]['ExternalPressure'][pipe_flag]) \
-                    /self.cfg['DesignFactors'][specification_code][load_condition]['k']['API 5L'] \
-                    /self.cfg['DesignFactors'][specification_code][load_condition]['Fd'] \
-                    /(self.cfg[pipe_flag]['Material']['SMYS'] + self.cfg[pipe_flag]['Material']['SMUS'])
-
-        minimum_thickness = 0.5*(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                 - self.cfg[pipe_flag]['Geometry']['Nominal_OD']/math.exp(burst_by_factored_strength))
-
-        return minimum_thickness
+        od, differential = self._burst_design_inputs(pipe_flag, load_condition_index)
+        strength = self._std_burst_strength(pipe_flag, specification_code, load_condition_index)
+        return 0.5 * (od - od / math.exp(differential / strength))
 
     def evaluate_burst_pressure_modified_burlow_equation(
             self, pipe_flag, specification_code, load_condition_index,
             thickness):
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
-        stress_hoop_allowable = self.cfg[pipe_flag]['Material']['SMYS'] \
-                      *self.cfg['DesignFactors'][specification_code][load_condition] \
-                      *self.cfg[pipe_flag]['Material']['WeldFactor']['Seamless'] \
-                      *self.cfg['Design'][load_condition_index]['Material']['temperature_derating'][pipe_flag][specification_code]
+        design = self.cfg['Design'][load_condition_index]
+        stress_hoop_allowable = _hoop_allowance(
+            self.cfg[pipe_flag]['Material'], design, pipe_flag, specification_code,
+            self.cfg['DesignFactors'][specification_code][load_condition])
+        external = validate.non_negative('ExternalPressure', design['ExternalPressure'][pipe_flag])
         d_over_t = self._assessed_d_over_t(pipe_flag, thickness)
 
-        if d_over_t >= self.cfg['DesignFactors'][specification_code][
-                'D_over_T_Trasition_Ratio']:
-            pressure = 2*thickness*stress_hoop_allowable/self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                       + self.cfg['Design'][load_condition_index]['ExternalPressure'][pipe_flag]
-        else:
-            pressure = 2*thickness*stress_hoop_allowable/(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] - thickness) \
-                       + self.cfg['Design'][load_condition_index]['ExternalPressure'][pipe_flag]
-
-        return pressure
+        diameter = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
+        if d_over_t < self._transition(specification_code):
+            diameter = diameter - thickness
+        return 2 * thickness * stress_hoop_allowable / diameter + external
 
     def evaluate_burst_minimum_thickness_modified_burlow_equation(
             self, pipe_flag, specification_code, load_condition_index):
@@ -428,13 +430,11 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         """
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
-        stress_hoop = self.cfg[pipe_flag]['Material']['SMYS']\
-                      *self.cfg['DesignFactors'][specification_code][load_condition]\
-                      *self.cfg[pipe_flag]['Material']['WeldFactor']['Seamless'] \
-                      *self.cfg['Design'][load_condition_index]['Material']['temperature_derating'][pipe_flag][specification_code]
+        stress_hoop = _hoop_allowance(
+            self.cfg[pipe_flag]['Material'], self.cfg['Design'][load_condition_index],
+            pipe_flag, specification_code, self.cfg['DesignFactors'][specification_code][load_condition])
         od, differential = self._burst_design_inputs(pipe_flag, load_condition_index)
-        transition = self.cfg['DesignFactors'][specification_code][
-            'D_over_T_Trasition_Ratio']
+        transition = self._transition(specification_code)
 
         thin_wall = differential * od / (2 * stress_hoop)
         thick_wall = differential * od / (2 * stress_hoop + differential)
@@ -463,6 +463,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                                                specification_code,
                                                load_condition_index, thickness):
         # The elastic/plastic collapse allowance tends to zero with the wall.
+        self._validate_collapse_inputs(pipe_flag, specification_code, load_condition_index)
         self._validate_collapse_wall(pipe_flag, thickness)
         if thickness == 0:
             return 0.0
@@ -499,13 +500,11 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             thickness):
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
-        Pp = 24*self.cfg[pipe_flag]['Material']['SMYS']\
-                              *((thickness/self.cfg[pipe_flag]['Geometry']['Nominal_OD'])**2.4)
-
-        pressure = Pp * self.cfg['DesignFactors'][specification_code][
-            load_condition]['Fp']
-
-        return pressure
+        od = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
+        wall = _wall(od, thickness)
+        smys = validate.positive('SMYS', self.cfg[pipe_flag]['Material']['SMYS'])
+        fp = _factor('Fp', self.cfg['DesignFactors'][specification_code][load_condition]['Fp'])
+        return 24 * smys * (wall / od) ** 2.4 * fp
 
     def evaluate_collapse_propagation_minimum_thickness_API_RP_1111(
             self, pipe_flag, specification_code, load_condition_index):
@@ -519,12 +518,10 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             raise ValueError(
                 "External pressure must be nonnegative for propagation sizing")
 
-        Pp = Po / self.cfg['DesignFactors'][specification_code][load_condition][
-            'Fp']
-        minimum_thickness = ((Pp/24/self.cfg[pipe_flag]['Material']['SMYS'])**(1/2.4)) \
-                        *self.cfg[pipe_flag]['Geometry']['Nominal_OD']
-
-        return minimum_thickness
+        od = validate.positive('Nominal_OD', self.cfg[pipe_flag]['Geometry']['Nominal_OD'])
+        smys = validate.positive('SMYS', self.cfg[pipe_flag]['Material']['SMYS'])
+        fp = _factor('Fp', self.cfg['DesignFactors'][specification_code][load_condition]['Fp'])
+        return (Po / fp / 24 / smys) ** (1 / 2.4) * od
 
 
 def _restrained_stress_inputs(data):
@@ -611,27 +608,25 @@ class InternalPressureMethods():
     pass
 
 
+def _legacy_internal_pressure(data, wall_key):
+    diameter = validate.positive('D', data['D'])
+    wall = _wall(diameter, data['t'])
+    hoop = validate.positive('S', data['S'])
+    for name in ('F', 'WeldFactor', 'T'):
+        hoop *= _factor(name, data[name])
+    demand = max(0.0, validate.non_negative('Pi', data['Pi'])
+                 - validate.non_negative('Po', data['Po']))
+    # Retain the legacy nominal D/t switch for positive demand.
+    divisor = 2 * hoop if diameter / wall >= 30 else 2 * hoop + demand
+    data.update({"MaximumDesignPressure": 2 * hoop * wall / diameter,
+                 wall_key: demand * diameter / divisor})
+    return data
+
+
 class OtherMethodsTobeIncorporated():
     # TODO LogitudinalStress, EquivalentStress
     def ASMEB314InternalPressure(data):
-        DesignPressure = 2 * data['S'] * data['t'] / data['D'] * data[
-            'F'] * data['WeldFactor'] * data['T']
-        Stress_Hoop = data['S'] * data['F'] * data['WeldFactor'] * data['T']
-
-        if data['D'] / data['t'] >= 30:
-            ThicknessMinimum_Pressure = (
-                data['Pi'] - data['Po']) * data['D'] / (2 * Stress_Hoop)
-        else:
-            ThicknessMinimum_Pressure = (data['Pi'] -
-                                         data['Po']) * data['D'] / (
-                                             2 * Stress_Hoop +
-                                             (data['Pi'] - data['Po']))
-
-        data.update({
-            "MaximumDesignPressure": DesignPressure,
-            "MinimumWallThickness_Pressure": ThicknessMinimum_Pressure
-        })
-        return data
+        return _legacy_internal_pressure(data, "MinimumWallThickness_Pressure")
 
     def ASMEB314LogitudinalStress(data):
         """Restrained longitudinal check; see ``_restrained_stress_inputs``."""
@@ -642,26 +637,7 @@ class OtherMethodsTobeIncorporated():
         return _restrained_equivalent(data)
 
     def ASMEB318InternalPressure(data):
-        DesignPressure = 2 * data['S'] * data['t'] / data['D'] * data[
-            'F'] * data['WeldFactor'] * data['T']
-
-        DbytRatio = data['D'] / data['t']
-        if DbytRatio >= 30:
-            ThicknessMinimum_Pressure = (
-                data['Pi'] - data['Po']) * data['D'] / (
-                    2 * data['S'] * data['F'] * data['WeldFactor'] * data['T'])
-        else:
-            ThicknessMinimum_Pressure = (
-                data['Pi'] - data['Po']) * data['D'] / (
-                    2 * data['S'] * data['F'] * data['WeldFactor'] * data['T'] +
-                    (data['Pi'] - data['Po']))
-
-        data.update({
-            "MaximumDesignPressure": DesignPressure,
-            "MinimumWallThickness": ThicknessMinimum_Pressure
-        })
-
-        return data
+        return _legacy_internal_pressure(data, "MinimumWallThickness")
 
     def ASMEB318LogitudinalStress(data):
         """Restrained longitudinal check; see ``_restrained_stress_inputs``."""
@@ -741,13 +717,11 @@ class API_TR_5C3(APITR5C3Citations):
 
     def get_collapse_minimum_thickness(self, external_pressure=None):
         import numpy as np
-        if external_pressure != None:
-            self.P_o = external_pressure
-
-        if not math.isfinite(self.t):
-            self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
-            raise ValueError(f"wall thickness must be finite, got {self.t}")
-        self.d_over_t = self.D_o / self.t
+        wall = _wall(self.D_o, self.t)
+        self.d_over_t = self.D_o / wall
+        x = (external_pressure if external_pressure is not None
+             else self.loads['ExternalPressure'][self.pipe_flag])
+        x = validate.non_negative('external pressure', x)
         d_over_t = []
         collapse_pressure = []
         number_of_steps = 100
@@ -763,13 +737,6 @@ class API_TR_5C3(APITR5C3Citations):
             collapse_pressure.append(
                 self.get_collapse_pressure(self.D_o / self.d_over_t))
 
-        # The argument sets the target when given; otherwise the load case (#4629).
-        x = (external_pressure if external_pressure is not None
-             else self.loads['ExternalPressure'][self.pipe_flag])
-        if not math.isfinite(x):
-            self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
-            self.d_over_t = self.D_o / self.t
-            raise ValueError(f"external pressure must be finite, got {x}")
         xp = collapse_pressure
         fp = d_over_t
         if x > max(xp):
@@ -824,24 +791,31 @@ class VonMises_Pipe():
         self.P_o = self.loads['ExternalPressure'][pipe_flag]
         self.P_i = self.loads['InternalPressure'][pipe_flag]
 
-        self.section_properties = self.cfg.equivalent_pipe[
-            'section_properties']['pipe']
+        # The combined pipe-in-pipe section has stiffnesses but no grade.
+        section = self.cfg[pipe_flag].get('section_properties')
+        if section is None:
+            section = self.cfg.equivalent_pipe['section_properties']
+        self.section_properties = section['pipe']
 
-        self.M = self.loads['BendingMoment'] * 8.850746 * 1000
+        self.P_i = validate.non_negative('InternalPressure', self.P_i)
+        self.P_o = validate.non_negative('ExternalPressure', self.P_o)
+        if validate.finite('Torsion', self.loads.get('Torsion', 0)) != 0:
+            raise NotImplementedError("Torsion is not included in the von Mises check")
+        self.M = validate.finite('BendingMoment', self.loads['BendingMoment']) * 8.850746 * 1000
         # Closed-end equilibrium: T_wall = T_eff + P_i*A_i - P_o*A_o, all in lbf
         # (#4277 item 24); pressure times diameter is a force per length.
         A_i = math.pi / 4 * self.D_i**2
         A_o = math.pi / 4 * self.D_o**2
-        if self.loads['AxialForce'] is None:
-            self.T_eff = Q_(self.loads['EffectiveTension'], 'kN').to('lbf').magnitude
+        axial = self.loads['AxialForce']
+        effective = self.loads['EffectiveTension']
+        if (axial is None) == (effective is None):
+            raise ValueError("Specify exactly one of AxialForce and EffectiveTension")
+        if axial is None:
+            self.T_eff = Q_(validate.finite('EffectiveTension', effective), 'kN').to('lbf').magnitude
             self.T = self.T_eff + self.P_i * A_i - self.P_o * A_o
-        elif self.loads['EffectiveTension'] is None:
-            self.T = Q_(self.loads['AxialForce'], 'kN').to('lbf').magnitude
-            self.T_eff = self.T - self.P_i * A_i + self.P_o * A_o
         else:
-            raise (
-                "Set Axial force or Effective tension to None to proceed with calculation"
-            )
+            self.T = Q_(validate.finite('AxialForce', axial), 'kN').to('lbf').magnitude
+            self.T_eff = self.T - self.P_i * A_i + self.P_o * A_o
 
     def _wall_tension(self):
         """Wall tension (lbf) at the current trial pressure and bore.
@@ -857,21 +831,30 @@ class VonMises_Pipe():
         A_o = math.pi / 4 * self.D_o**2
         return self.T_eff + self.P_i * A_i - self.P_o * A_o
 
+    def _limit_stress(self):
+        """Allowable von Mises stress (psi): ratio in (0, 1] times a finite, positive SMYS.
+
+        Each pipe's grade is checked here, before any search, so a zero, negative,
+        Boolean or non-numeric yield strength cannot return a capacity or a wall.
+        """
+        ratio = _factor('allowable_stress_to_yield_ratio',
+                        self.loads['allowable_stress_to_yield_ratio'])
+        return ratio * validate.positive('SMYS', self.section_properties['SMYS'])
+
     def get_stress(self):
         import copy
 
         from ..common.data import AttributeDict
         from .PipeSizing import PipeSizing
         cfg_temp = AttributeDict(copy.deepcopy(self.cfg))
-        cfg_temp['Outer_Pipe']['Geometry']['Design_WT'] = self.t
-        cfg_temp['Outer_Pipe']['Geometry']['Nominal_ID'] = cfg_temp[
-            'Outer_Pipe']['Geometry']['Nominal_OD'] - 2 * cfg_temp[
-                'Outer_Pipe']['Geometry']['Design_WT']
-        self.D_i = cfg_temp['Outer_Pipe']['Geometry']['Nominal_ID']
+        geometry = cfg_temp[self.pipe_flag]['Geometry']
+        geometry['Design_WT'] = self.t
+        geometry['Nominal_ID'] = self.D_o - 2 * self.t
+        self.D_i = geometry['Nominal_ID']
         Pipe = PipeSizing(cfg_temp)
         Pipe.evaluate_pipe_system_properties()
         T_wall = self._wall_tension()
-        section_properties = cfg_temp['Outer_Pipe']['section_properties'][
+        section_properties = cfg_temp[self.pipe_flag]['section_properties'][
             'pipe']
 
         import math
@@ -893,14 +876,16 @@ class VonMises_Pipe():
                                sigma_under_root_subtraction)
         sigma = math.sqrt(sigma_under_root / 2)
 
-        self.D_i = self.cfg['Outer_Pipe']['Geometry']['Nominal_ID']
+        self.D_i = self.cfg[self.pipe_flag]['Geometry']['Nominal_ID']
 
         return sigma
 
     def get_burst_minimum_thickness(self, internal_pressure=None):
         import numpy as np
-        if internal_pressure != None:
-            self.P_i = internal_pressure
+        x = self._limit_stress()
+        if internal_pressure is not None:
+            # Same domain as the load-case pressure: a finite, non-negative real.
+            self.P_i = validate.non_negative('internal_pressure', internal_pressure)
 
         t = []
         sigma = []
@@ -918,8 +903,6 @@ class VonMises_Pipe():
             t.append(self.t)
             sigma.append(self.get_stress())
 
-        x = self.loads[
-            'allowable_stress_to_yield_ratio'] * self.section_properties['SMYS']
         if not math.isfinite(x) or not all(math.isfinite(s) for s in sigma):
             # NaN stresses fail every comparison below and used to fall through
             # to the ceiling trial (#3279 A85).
@@ -994,8 +977,9 @@ class VonMises_Pipe():
 
     def get_burst_pressure(self, t=None):
         import numpy as np
-        if t != None:
-            self.t = t
+        x = self._limit_stress()
+        if t is not None:
+            self.t = validate.positive('wall thickness', t)
 
         P_i = []
         sigma = []
@@ -1013,8 +997,6 @@ class VonMises_Pipe():
             P_i.append(self.P_i)
             sigma.append(self.get_stress())
 
-        x = self.loads[
-            'allowable_stress_to_yield_ratio'] * self.section_properties['SMYS']
         xp = sigma
         fp = P_i
 
@@ -1058,34 +1040,20 @@ class CFR_30_Part_250():
         self.cfg = cfg
         self.specification_code = '30 CFR Part 250'
 
+    def _allowance(self, pipe_flag, design):
+        load = design['Load Condition'][pipe_flag]
+        factor = self.cfg['DesignFactors'][self.specification_code][load]['Fd']
+        return _hoop_allowance(self.cfg[pipe_flag]['Material'], design, pipe_flag,
+                               self.specification_code, factor)
+
     def get_burst_minimum_thickness(self, pipe_flag, load_condition_index):
-        specification_code = self.specification_code
-        load_condition = self.cfg['Design'][load_condition_index][
-            'Load Condition'][pipe_flag]
-        internal_pressure = self.cfg['Design'][load_condition_index][
-            'InternalPressure'][pipe_flag]
-        external_pressure = self.cfg['Design'][load_condition_index][
-            'ExternalPressure'][pipe_flag]
-        stress_hoop_allowable = self.cfg[pipe_flag]['Material']['SMYS'] \
-                      *self.cfg['DesignFactors'][specification_code][load_condition]['Fd'] \
-                      *self.cfg[pipe_flag]['Material']['WeldFactor']['Seamless'] \
-                      *self.cfg['Design'][load_condition_index]['Material']['temperature_derating'][pipe_flag][specification_code]
-
-        minimum_thickness = (internal_pressure - external_pressure) * self.cfg[
-            pipe_flag]['Geometry']['Nominal_OD'] / 2 / stress_hoop_allowable
-
-        return minimum_thickness
+        design = self.cfg['Design'][load_condition_index]
+        od = validate.positive('Nominal_OD', self.cfg[pipe_flag]['Geometry']['Nominal_OD'])
+        wall = _burst_demand(design, pipe_flag) * od / (2 * self._allowance(pipe_flag, design))
+        return _wall(od, wall) if wall else 0.0
 
     def get_burst_pressure(self, pipe_flag, load_condition_index, thickness):
-        specification_code = self.specification_code
-        load_condition = self.cfg['Design'][load_condition_index][
-            'Load Condition'][pipe_flag]
-        stress_hoop_allowable = self.cfg[pipe_flag]['Material']['SMYS'] \
-                      *self.cfg['DesignFactors'][specification_code][load_condition]['Fd'] \
-                      *self.cfg[pipe_flag]['Material']['WeldFactor']['Seamless'] \
-                      *self.cfg['Design'][load_condition_index]['Material']['temperature_derating'][pipe_flag][specification_code]
-
-        pressure = 2*thickness*stress_hoop_allowable/self.cfg[pipe_flag]['Geometry']['Nominal_OD'] \
-                   + self.cfg['Design'][load_condition_index]['ExternalPressure'][pipe_flag]
-
-        return pressure
+        design = self.cfg['Design'][load_condition_index]
+        od = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
+        external = validate.non_negative('ExternalPressure', design['ExternalPressure'][pipe_flag])
+        return 2 * _wall(od, thickness) * self._allowance(pipe_flag, design) / od + external

@@ -30,10 +30,19 @@ class RainflowCounter:
         Parameters
         ----------
         method : str, default='astm'
-            Counting method: 'astm', 'simplified', 'half_cycle', 'full_cycle'
+            'half_cycle' splits closed cycles. Other nonblank names count as 'astm'.
         bin_count : int, optional
-            Number of bins for histogram generation
+            Positive integer number of bins for histogram generation
         """
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("method must be a nonblank string")
+        if bin_count is not None and (
+            isinstance(bin_count, (bool, np.timedelta64))
+            or not isinstance(bin_count, (int, np.integer))
+            # The byte size of the n + 1 floating-point edges must fit np.intp.
+            or not 0 < int(bin_count) < np.iinfo(np.intp).max // np.dtype(float).itemsize
+        ):
+            raise ValueError("bin_count must be a positive integer with representable bin edges")
         self.method = method
         self.bin_count = bin_count
         self.cycles = None

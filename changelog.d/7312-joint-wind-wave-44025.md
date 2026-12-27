@@ -1,0 +1,1 @@
+- Joint wind-wave table at NDBC 44025 (New York Bight), 2015-2022, from the held hourly series (part of #7312).

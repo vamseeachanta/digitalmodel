@@ -71,6 +71,10 @@ SCREENING_NOTICE = (
 SEGMENTS = ("junction_to_case", "case_to_sink")
 MM = 1e-3
 MM2 = 1e-6
+# Die-edge screen: largest |perfect-bond curvature x die half diagonal| (inclusive)
+# and the relative allowance for float roundoff at that bound.
+SMALL_SLOPE_BOUND = 0.1
+SMALL_SLOPE_RTOL = 1e-12
 
 
 def _real(name: str, value: Any) -> float:
@@ -435,6 +439,16 @@ def package_die_edge_screen(
     shear or the larger of the compliant and perfect-bond substrate bows
     can exceed a caller limit. Otherwise the status is "not established"
     because the strip cannot bound peak die shear.
+
+    Accepted domain: dimensions as two-value lists or tuples, finite and
+    positive, die within substrate; ``layer_*`` as two-value lists or tuples
+    (substrate, die), CTEs finite, moduli and thicknesses finite and positive;
+    ``reflow_delta_t_c`` finite; stiffness and both limits finite and positive.
+    Each scalar is a Python or NumPy real (booleans, None, text, complex,
+    datetime, timedelta, masked and NaN values are refused). Each layer's free
+    strain is at most 1%, and |perfect-bond curvature| x die half diagonal is
+    at most 0.1, inclusive, with a 1e-12 relative allowance for roundoff.
+    Other types raise TypeError and other values ValueError.
     """
     die = _dims("die_dims_mm", die_dims_mm)
     sub = _dims("substrate_dims_mm", substrate_dims_mm)
@@ -471,8 +485,15 @@ def package_die_edge_screen(
     centre, slope, rise = _transfer_factors(z)
     force = mismatch / compliance
     curvature = force * d / bending
-    if abs(curvature * a) > 0.1:
-        raise ValueError("die_dims_mm and curvature exceed assumed small-slope bound of 0.1")
+    try:
+        # The bound is inclusive. The allowance covers float roundoff in the
+        # solve: 0.135 mm equal layers at 110 GPa reach 0.10000000000000002
+        # where hand arithmetic gives exactly 20/m x 0.005 m = 0.1.
+        _v.in_range("die edge rotation", abs(curvature * a), 0.0,
+                    SMALL_SLOPE_BOUND * (1 + SMALL_SLOPE_RTOL))
+    except ValueError as exc:
+        raise ValueError("die_dims_mm and curvature exceed assumed small-slope bound "
+                         f"of {SMALL_SLOPE_BOUND}") from exc
 
     shear = abs(force) * beta * math.tanh(z) / 1e6
     die_um = abs(curvature) * a * a * rise * 1e6
@@ -510,7 +531,7 @@ def package_die_edge_screen(
                  "Assumed linear shear spring and small rotations along the diagonal.",
         "references": [
             "thermal/README.md, die-edge screen v1 §1 (assumed shear transfer model)",
-            "NIST DLMF, online edition §§4.28(i), 4.33 (hyperbolic functions and series)",
+            "NIST DLMF, online edition §§4.28, 4.33 (hyperbolic functions and series)",
             "Timoshenko (1925), JOSA 11, 233–255, doi:10.1364/JOSA.11.000233 "
             "(perfect-bond curvature only)",
         ],

@@ -11,6 +11,7 @@ import math
 import pytest
 
 from digitalmodel.data_systems import wave_scatter
+from digitalmodel.parametrics import hs_tp_fit
 from digitalmodel.parametrics.hs_tp_fit import HELD_SERIES, fit_wave_scatter_row
 
 HS, TP = "environment.wave.hs_m", "environment.wave.tp_s"
@@ -54,8 +55,13 @@ def test_conditional_tp_in_bins_of_1000_hours(fit):
     err = {b["hs_low_m"]: math.exp(mu[0] + mu[1] * b["hs_mean_m"] ** mu[2])
            / math.exp(b["ln_tp_mean"]) - 1 for b in big}
     assert all(abs(e) <= 0.03 for k, e in err.items() if k != 3.0)
-    # 3.0-3.5 m bin, 1119 h: fitted median Tp 3.06 % under the record's.
-    assert err[3.0] == pytest.approx(-0.0306, abs=0.0005)
+    # In the 3.0-3.5 m bin the fitted median is 3.05 % below the geometric mean.
+    periods = sorted(r["tp_s"] for r in wave_scatter.read_hourly(wave_scatter.NDBC_44008_2015_2018)
+                     if r["tp_s"] is not None and r["hs_m"] is not None and 3 <= r["hs_m"] < 3.5)
+    assert len(periods) == 1119 and periods[559] == 9.09
+    assert math.exp(big[-1]["ln_tp_mean"]) == pytest.approx(9.357, abs=0.0001)
+    assert err[3.0] == pytest.approx(-0.030545, abs=0.00001)
+    assert "3.05 % below the geometric mean" in hs_tp_fit.__doc__
 
 
 def test_lowest_bin_swell_residual_is_reported(fit):

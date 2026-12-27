@@ -21,14 +21,19 @@ Method
   smaller path.
   ``"block_redundant"``: active blocks plus one reserve block (the last
   rating). Each active block carries an equal share; when an active block is
-  lost its share transfers to the reserve. Usable capacity is the sum of the
-  active blocks.
+  lost its share transfers to the reserve. Usable capacity is the largest
+  equal-share load: n_active x min(usable rating of each live active block,
+  reserve rating / blocks lost), and 0 when the reserve is out while a block
+  is lost.
 
 - Worst single failure: each path, module or block is taken out in turn; the
   shortfall is the load not carried. Concurrent maintainability (capacity view)
   passes when every single removal leaves no shortfall. Fault tolerance
   (capacity view) passes when that holds and no shared output bus exists
-  (2N, block redundant).
+  (2N, block redundant). Decimal inputs are compared exactly, so the worst
+  unit is the true largest shortfall whatever the order of the ratings; a
+  shortfall within one float step of roundoff counts as zero (see
+  ``_carries_load``).
 - ``maintenance_mode=True``: the unit whose removal leaves the worst further
   single failure is taken out first (planned maintenance); the result then
   describes that state and the worst further failure. At least two units.
@@ -197,7 +202,21 @@ def _shortfall(kind: str, usable: Sequence[Fraction], out: set[int], load: Fract
     return short
 
 
+def _block_capacity(usable: Sequence[Fraction], out: set[int]) -> Fraction:
+    """Largest load that equal sharing over the active blocks carries."""
+    reserve = len(usable) - 1
+    limits = [usable[i] for i in range(reserve) if i not in out]
+    lost = reserve - len(limits)
+    if lost:
+        if reserve in out:
+            return Fraction(0)  # a lost block's share has nowhere to go
+        limits.append(usable[reserve] / lost)
+    return reserve * min(limits)
+
+
 def _remaining(kind: str, usable: Sequence[Fraction], out: set[int]) -> Fraction:
+    if kind == "block":
+        return _block_capacity(usable, out)
     live = [u for i, u in enumerate(usable) if i not in out]
     if kind == "2N":
         return min(live) if len(live) == 2 else (live[0] if live else 0)
@@ -205,16 +224,7 @@ def _remaining(kind: str, usable: Sequence[Fraction], out: set[int]) -> Fraction
 
 
 def _usable_capacity(kind: str, usable: Sequence[Fraction], out: set[int]) -> Fraction:
-    if kind == "parallel":
-        return sum(u for i, u in enumerate(usable) if i not in out)
-    if kind == "2N":
-        return _remaining(kind, usable, out)
-    reserve = len(usable) - 1
-    actives = [i for i in range(reserve) if i not in out]
-    total = sum(usable[i] for i in actives)
-    if reserve not in out and len(actives) < reserve:
-        total += usable[reserve]  # reserve stands in for one removed block
-    return total
+    return _remaining(kind, usable, out)
 
 
 def _path_loads(
@@ -268,7 +278,9 @@ def critical_power_capacity_screen(
     each path A and B (``"2N"``) or each block with the reserve block last
     (``"block_redundant"``) [kW]. ``derating_factors`` maps a name to a factor
     in (0, 1] (ambient, altitude, continuous load and so on), applied to every
-    path. Omission assumes a factor of 1. See the module docstring for limits.
+    path. Omission assumes a factor of 1. ``usable_kw`` is the load the
+    in-service units carry; ``installed_kw`` is the sum of their usable ratings.
+    See the module docstring for limits.
 
     Accepted domain: ``design_it_load_kw`` a finite real > 0; ``topology`` one
     of the labels in ``TOPOLOGIES``; ``path_ratings_kw`` a nonempty list or
@@ -375,6 +387,9 @@ def critical_power_capacity_screen(
         "derating_product": _output("derating_factors", factor),
         "usable_kw_per_path": [_output("path_ratings_kw", u) for u in usable],
         "usable_kw": _output("path_ratings_kw", _usable_capacity(kind, usable, out)),
+        "installed_kw": _output(
+            "path_ratings_kw", sum(u for i, u in enumerate(usable) if i not in out)
+        ),
         "path_load_kw": [_output("path_load_kw", pl) for pl in loads],
         "utilisation": _output("utilisation", util),
         "normal_shortfall_kw": _output("normal_shortfall_kw", normal_short),

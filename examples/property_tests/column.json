@@ -1,0 +1,11 @@
+{
+  "function": "digitalmodel.hydrostatics.fluid_column.hydrostatic_pressure",
+  "fixed": {"density": 1025.0},
+  "vary": "height",
+  "domain": "nonnegative",
+  "samples": [1e-9, 10.0, 1e6],
+  "monotonic": "increasing",
+  "scale": {"input": 1000, "output": 1000},
+  "rtol": 1e-9,
+  "array": true
+}
