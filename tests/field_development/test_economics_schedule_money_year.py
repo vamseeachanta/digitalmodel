@@ -58,6 +58,7 @@ def stub_wed(monkeypatch):
         "worldenergydata.cost",
         "worldenergydata.cost.calibration",
         "worldenergydata.cost.calibration.index_adjustment",
+        "worldenergydata.decommissioning",  # mask any cached live ABEX estimator
         "worldenergydata.economics",
         "worldenergydata.economics.dcf",
     ]
