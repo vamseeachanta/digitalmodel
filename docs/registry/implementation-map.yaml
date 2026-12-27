@@ -4302,7 +4302,7 @@ families:
     signals: *a323f369cf7
     relation: independent
     module: structural/parametric_coordinator.py
-    file_sha256: 346dd37952336f64aaf0d93e9073922c1c5afa82153b91df2ad8a8fff4fe66ad
+    file_sha256: 51943d6c26d6112afef4162cd7d95e3e21063ae29961c25c544de377c57c7bc2
     body_sha256: ea0463559833e04db2339bc84513fd3c31d279cc81c1d11252580a704e34a64b
   - path: &aec661ca1f1 src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py
     symbol: *a2d5384007c
@@ -19596,27 +19596,27 @@ families:
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: d10a2092cb7ae9b93142e5691b95c17ee10c0f517879b26211da741376f07a88
-    body_sha256: e6fc18e622cb521a782dcd89a28e59eb021964aa91f1b3860c8b4ef4562e8dbf
+    file_sha256: 7a4a3bfe9c09f4448eac3516c592cf2270f75db3be248c4ddb8873a08930da77
+    body_sha256: 6632684c6866475885b6392d43ecaddbe2e7098511566d6fa7d23481bce4b409
   - path: *a9639bc1945
     symbol: compute_sensitivity._single_damage
-    line: 206
+    line: 197
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: d10a2092cb7ae9b93142e5691b95c17ee10c0f517879b26211da741376f07a88
-    body_sha256: 17a80f16449856c92f328debc9ec728b4a86efe55cd123254b86e8665d239a02
+    file_sha256: 7a4a3bfe9c09f4448eac3516c592cf2270f75db3be248c4ddb8873a08930da77
+    body_sha256: 9185da4c67bc189741419fbea6cb9fea7c1d5d31995dd6c40d6d2e86233c4519
   - path: *a9639bc1945
     symbol: _build_scatter_json
-    line: 489
+    line: 526
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: d10a2092cb7ae9b93142e5691b95c17ee10c0f517879b26211da741376f07a88
+    file_sha256: 7a4a3bfe9c09f4448eac3516c592cf2270f75db3be248c4ddb8873a08930da77
     body_sha256: 7d2fdc17b7056cfb48c9b28a8651fc8f9edf158051cffe02777e6f815830f410
   - path: &a99c85b63ba src/digitalmodel/structural/fatigue/rainflow.py
     symbol:
@@ -33156,7 +33156,7 @@ rejected_candidates:
   reason: *aba6a311013
 - path: *aeb233813e3
   symbol: ParametricCoordinator._run_orcaflex_campaign
-  line: 297
+  line: 300
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: src/digitalmodel/structural/pipe_capacity/PipeSizing.py
@@ -37141,7 +37141,7 @@ rejected_candidates:
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: *ac00f15cbbb
   symbol: TestCoordinatorOrcaFlex
-  line: 363
+  line: 372
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
 - path: tests/test_reporting.py
@@ -48635,7 +48635,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a9639bc1945
   symbol: _validate_histogram
-  line: 435
+  line: 472
   families:
   - *a7fa80f5c67
   disposition: needs_review
