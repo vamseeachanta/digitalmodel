@@ -109,3 +109,117 @@ def test_extreme_event_missing_related_quantity_has_reason():
     assert result.attrs["unknown_statistics"] == [
         {"column": "tension_maximum", "StartTime": START0,
          "reason": "no tension maximum statistic for this event"}]
+
+
+def _rank(data, count=1, related=()):
+    db = make_db()
+    db.data = data
+    cfg = dict(EVENT_CFG, df="data", table_name="T", number_of_events=count,
+               related_quantities=related)
+    return db.perform_extreme_event_analysis({"sets": [cfg]})[0]
+
+
+@pytest.mark.parametrize("dtype", ["int", "decimal", "FLOAT"])
+def test_numeric_extremes_are_ranked_by_value(dtype):
+    # The larger load occurs in the second interval, even in text storage.
+    result = _rank(rows(["9", "100"], data_type=dtype))
+    assert result.load_maximum.tolist() == [100]
+    assert result.StartTime.iloc[0] == pd.Timestamp(T1)
+
+
+@pytest.mark.parametrize("bad", [-1, None, True, "1", float("nan"), 1.5])
+def test_event_count_is_an_integer_count(bad):
+    with pytest.raises(ValueError, match="number_of_events"):
+        _rank(rows([9, 100]), bad)
+
+
+def test_empty_extremes_and_missing_related_column():
+    assert _rank(rows([1]).iloc[:0]).empty
+    result = _rank(rows([100]), related=[dict(EVENT_CFG, table_name="T", column_name="pressure")])
+    assert result.load_maximum.tolist() == [100]
+    assert pd.isna(result.pressure_maximum.iloc[0])
+    assert result.attrs["unknown_statistics"][0]["column"] == "pressure_maximum"
+
+
+def test_related_quantity_cannot_replace_governing_load():
+    data = pd.concat([rows([100]), rows([2], table="B")])
+    with pytest.raises(ValueError, match="load_maximum"):
+        _rank(data, related=[dict(EVENT_CFG, table_name="B")])
+
+
+def test_statistics_align_by_time_when_samples_are_missing():
+    pressure = rows([120, 5], column="pressure")
+    pressure.StartTime = [T1, "2020-01-01 02:00:00"]
+    data = pd.concat([rows([10, 20]), pressure])
+    result = make_db().format_table_statistics_df(data, dict(PLOT_CFG, y=["load", "pressure"]))
+    # Only 01:00 has both measurements.
+    assert result.dropna()[["load", "pressure"]].values.tolist() == [[20, 120]]
+    assert result.pressure.iloc[2] == 5
+    assert len(result.attrs["unknown_statistics"]) == 2
+
+
+def test_event_times_from_sql_and_invalid_time():
+    data = rows([9, 100])
+    for col in ("StartTime", "EndTime"):
+        data[col] = pd.to_datetime(data[col])
+    assert _rank(data).StartTime.iloc[0] == pd.Timestamp(T1)
+    data.StartTime = None
+    with pytest.raises(ValueError, match="StartTime"):
+        _rank(data)
+
+
+def _intervals(hours):
+    db = make_db()
+    db.get_schema_statistics_class = lambda: None
+    db.get_table_statistics_from_db = lambda table: pd.DataFrame({
+        "ColumnName": ["load", "time"], "Minimum": [9, T0], "Maximum": [100, T1]})
+    windows = []
+    db.get_table_timetrace_statistics = lambda table, start, end, *_: windows.append(
+        (start.hour, end.hour))
+    db.get_timeline_statistics({
+        "sets": [{"table": "T", "columns": ["load"], "time": "time"}],
+        "schema": "S", "time_interval_in_hours": hours}, [])
+    return windows
+
+
+def test_time_column_can_follow_load_column():
+    # Two hourly observations, at 00:00 and 01:00, require two bins.
+    assert _intervals(1) == [(0, 1), (1, 2)]
+
+
+@pytest.mark.parametrize("hours", [True, -1, 0, None, float("nan"), "1"])
+def test_invalid_time_interval_is_not_a_window(hours):
+    with pytest.raises((ValueError, TypeError), match="time_interval_in_hours"):
+        _intervals(hours)
+
+
+def test_repeated_records_are_kept_per_window():
+    # A rerun appends the same statistics again; every record stays a row.
+    data = pd.concat([rows([10, 20]), rows([10, 20])], ignore_index=True)
+    result = make_db().format_table_statistics_df(data, PLOT_CFG)
+    assert result.load.tolist() == [10, 10, 20, 20]
+    pressure = rows([120], column="pressure")
+    data = pd.concat([data, pressure], ignore_index=True)
+    result = make_db().format_table_statistics_df(data, dict(PLOT_CFG, y=["load", "pressure"]))
+    # One pressure record at 00:00 pairs with the first 00:00 load record only.
+    assert result.load.tolist() == [10, 10, 20, 20]
+    assert result.pressure.iloc[0] == 120
+    assert result.pressure.iloc[1:].isna().all()
+
+
+def test_parsed_bounds_clear_the_whole_fractional_second():
+    db = make_db()
+    db.get_schema_statistics_class = lambda: None
+    db.get_table_statistics_from_db = lambda table: pd.DataFrame({
+        "ColumnName": ["time"],
+        "Minimum": [pd.Timestamp("2020-01-01 00:15:00.1234567")],
+        "Maximum": [pd.Timestamp("2020-01-01 01:45:00.1234564")]})
+    windows = []
+    db.get_table_timetrace_statistics = lambda table, start, end, *_: windows.append(
+        (start, end))
+    db.get_timeline_statistics({
+        "sets": [{"table": "T", "columns": ["load"], "time": "time"}],
+        "schema": "S", "time_interval_in_hours": 1}, [])
+    # Readings at 00:15 and 01:45 fall in the 00:00 and 01:00 hourly bins.
+    assert [(s.hour, e.hour) for s, e in windows] == [(0, 1), (1, 2)]
+    assert all(s.nanosecond == 0 for s, _ in windows)
