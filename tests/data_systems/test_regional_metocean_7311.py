@@ -139,3 +139,49 @@ def test_audit_invalid_depth_edge(edge):
     with pytest.raises(RegionalMetoceanError, match="bin_edges_m"):
         summarise_current_profile([0, 1], [5, 15], [0.5, 1], [0, 0],
                                   bin_edges_m=[0, 10, edge], min_coverage=1)
+
+
+@pytest.mark.parametrize("times", [
+    [round(20000 + i / 24, 8) for i in range(48)],          # rounded fractional days
+    [round(20000 + (i + 0.5) / 24, 8) for i in range(48)],  # rounded half hours
+    [20000 + i / 48 for i in range(96)],                    # two samples per hour
+])
+def test_audit_r2_rounded_days_keep_hourly_coverage(times):
+    n = len(times)
+    bins, hours = summarise_current_profile(times, [5] * n, [0.3] * n, [0.4] * n,
+                                            bin_edges_m=[0, 10], min_coverage=1)
+    assert hours == 48
+    assert bins[0]["samples"] == n and bins[0]["mean_m_s"] == 0.5
+
+
+def test_audit_r2_one_shot_edges_and_numpy_integers():
+    bins, hours = summarise_current_profile([0.0], [5], [0.3], [0.4], bin_edges_m=iter([0, 10]))
+    assert (len(bins), hours) == (1, 1)
+    bins, hours = summarise_current_profile(
+        np.array([0, 1], dtype=np.int32), np.array([5, 5], dtype=np.int32), [0.3, 0.3],
+        [0.4, 0.4], bin_edges_m=np.array([0, 10], dtype=np.int32))
+    assert hours == 2 and bins[0]["mean_m_s"] == 0.5
+
+
+@pytest.mark.parametrize("bad", [
+    [True, 5.0], [None, 5.0], [np.timedelta64(1, "D"), 5.0], [1 + 1j, 5.0], ["5", 5.0],
+    [np.inf, 5.0],
+])
+def test_audit_r2_refuses_non_real_samples(bad):
+    with pytest.raises(RegionalMetoceanError):
+        summarise_current_profile([0.0, 1.0], bad, [0.3, 0.3], [0.4, 0.4],
+                                  bin_edges_m=[0, 10])
+
+
+@pytest.mark.parametrize("coverage", [True, np.nan, 0.0, 1.5, None, "0.5"])
+def test_audit_r2_refuses_bad_min_coverage(coverage):
+    with pytest.raises(RegionalMetoceanError, match="min_coverage"):
+        summarise_current_profile([0.0], [5], [0.3], [0.4], bin_edges_m=[0, 10],
+                                  min_coverage=coverage)
+
+
+def test_audit_r2_nan_and_masked_samples_mean_no_data():
+    u = np.ma.array([0.3, np.nan, 0.3], mask=[False, False, True])
+    bins, hours = summarise_current_profile([0.0, 1 / 24, 2 / 24], [5, 5, 5], u,
+                                            [0.4, 0.4, 0.4], bin_edges_m=[0, 10])
+    assert hours == 1 and bins[0]["samples"] == 1

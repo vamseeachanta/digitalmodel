@@ -22,6 +22,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.current_loads import (
@@ -508,3 +509,27 @@ def test_audit_undefined_step_ratios(empty):
     rows = [] if empty else reference_spread(surface_speed=0)
     with pytest.raises(ValueError, match="spread"):
         spread_by_step(rows)
+
+
+@pytest.mark.parametrize("depths", [
+    np.ma.array([0.0, 50.0, 100.0], mask=True),
+    np.ma.array([0.0, 50.0, 100.0], mask=[False, True, False]),
+    [0.0, True, 100.0], [0.0, np.timedelta64(50, "s"), 100.0], [0.0, 50 + 0j, 100.0],
+    [0.0, "50", 100.0], [0.0, np.nan, 100.0],
+])
+def test_audit_r2_tabulated_depths_refuse_masked_and_non_real(depths):
+    with pytest.raises(ValueError, match="depths"):
+        TabulatedProfile(depths, (1.0, 2.0, 1.0), 100.0)
+
+
+def test_audit_r2_tabulated_masked_speed_and_bool_depth():
+    with pytest.raises(ValueError, match="speeds"):
+        TabulatedProfile((0.0, 50.0, 100.0), np.ma.array([1.0, 2.0, 1.0], mask=[0, 1, 0]), 100.0)
+    with pytest.raises(ValueError, match="water_depth"):
+        TabulatedProfile((0.0, 1.0), (1.0, 1.0), True)
+
+
+def test_audit_r2_tabulated_unmasked_and_int32_accepted():
+    profile = TabulatedProfile(np.ma.array(np.array([0, 50, 100], dtype=np.int32)),
+                               np.array([1, 2, 1], dtype=np.int32), np.int32(100))
+    assert profile.depths == (0.0, 50.0, 100.0) and profile.speed(25) == 1.5

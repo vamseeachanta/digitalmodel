@@ -23,19 +23,30 @@ from typing import Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
+
+
+def _numeric_text(value: object) -> object:
+    """Numeric text (``"1025"``, accepted by main) as a float; other values unchanged."""
+    return float(value) if isinstance(value, str) else value
+
 
 def _check_positive(value: float, name: str) -> float:
-    value = float(value)
-    if not np.isfinite(value) or value <= 0.0:
-        raise ValueError(f"{name} must be finite and > 0")
-    return value
+    """A finite real scalar (or numeric text) above zero; booleans, None, time,
+    complex values and malformed text are refused."""
+    try:
+        return validate.positive(name, _numeric_text(value))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be finite and > 0") from exc
 
 
 def _check_speed(value: float, name: str) -> float:
-    value = float(value)
-    if not np.isfinite(value) or value < 0.0:
-        raise ValueError(f"{name} must be finite and >= 0 (unidirectional current)")
-    return value
+    """A finite real scalar (or numeric text) of at least zero; booleans, None,
+    time, complex values and malformed text are refused."""
+    try:
+        return validate.non_negative(name, _numeric_text(value))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be finite and >= 0 (unidirectional current)") from exc
 
 
 class CurrentProfile:
@@ -106,6 +117,12 @@ class TabulatedProfile(CurrentProfile):
 
     The first depth must be 0 and the last the water depth, so the profile
     covers the whole column without extrapolation.
+
+    Accepted inputs: ``depths`` a 1-D sequence or array of at least two
+    finite, strictly increasing real values (m); ``speeds_table`` the same
+    length, finite and >= 0 (m/s); ``water_depth`` finite and > 0 (m).
+    Booleans, masked entries, NaN, None, time values, complex values and
+    text are refused (``digitalmodel.common.validate``).
     """
 
     depths: tuple[float, ...]
@@ -115,16 +132,22 @@ class TabulatedProfile(CurrentProfile):
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "water_depth", _check_positive(self.water_depth, "water_depth"))
-        z = np.asarray(self.depths, dtype=float)
-        v = np.asarray(self.speeds_table, dtype=float)
-        if z.ndim != 1 or z.size < 2 or z.size != v.size:
+        # finite_values refuses a masked entry before the float cast drops the mask.
+        try:
+            z = validate.finite_values("depths", self.depths)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"depths must be finite and unmasked real values: {exc}") from exc
+        try:
+            v = validate.non_negative_values("speeds", self.speeds_table)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"speeds must be finite and >= 0 (unidirectional current): {exc}") from exc
+        if z.ndim != 1 or z.size < 2 or z.size != v.size or v.ndim != 1:
             raise ValueError("depths and speeds must be 1-D, equal length, at least 2 points")
-        if not np.isfinite(z).all() or np.any(np.diff(z) <= 0):
+        if np.any(np.diff(z) <= 0):
             raise ValueError("depths must be finite and increase strictly")
         if abs(z[0]) > 1e-9 or abs(z[-1] - self.water_depth) > 1e-9:
             raise ValueError("tabulated profile must run from depth 0 to the water depth")
-        for i, value in enumerate(v):
-            _check_speed(value, f"speeds[{i}]")
         object.__setattr__(self, "depths", tuple(float(x) for x in z))
         object.__setattr__(self, "speeds_table", tuple(float(x) for x in v))
 

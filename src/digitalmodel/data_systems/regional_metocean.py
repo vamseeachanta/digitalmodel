@@ -95,11 +95,12 @@ import gzip
 import itertools
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 import numpy as np
 import yaml
@@ -351,12 +352,21 @@ def summarise_current_profile(
     near-surface bins (side-lobe rejection) carry no statistic.
 
     Args:
-        time_days: Sample times (days); used only to count distinct hours.
+        time_days: Sample times (days); used only to count distinct hours,
+            each time taken to the nearest second (float64 days; float32
+            days near epoch day 20000 are only exact to about 84 s).
         depth_m: Sample depth below the surface (m).
         u_m_s: East velocity (m/s); NaN or masked means no data.
         v_m_s: North velocity (m/s); NaN or masked means no data.
         bin_edges_m: Increasing depth bin edges (m); bins are [lower, upper).
         min_coverage: Fraction of the fullest bin's sample count, in (0, 1].
+
+    Accepted inputs: the four arrays are 1-D-able sequences, arrays or
+    one-shot iterables of equal length whose entries are finite reals, NaN or
+    masked (no data); ``bin_edges_m`` is two or more finite, strictly
+    increasing reals (a one-shot iterable is read once); ``min_coverage`` a
+    real in (0, 1]. Booleans, None, infinities, time values, complex values
+    and text are refused (``digitalmodel.common.validate``).
 
     Returns:
         ``(bins, record_hours)``: one dict per kept bin with ``depth_m``
@@ -365,24 +375,52 @@ def summarise_current_profile(
     """
     import numpy as np
 
+    # A one-shot iterable (a generator, iter(list)) is read once into a list.
+    if isinstance(bin_edges_m, Iterator):
+        bin_edges_m = list(bin_edges_m)
     try:
         edges = validate.finite_values("bin_edges_m", bin_edges_m)
     except (TypeError, ValueError) as exc:
         raise RegionalMetoceanError(str(exc)) from exc
     if edges.ndim != 1 or edges.size < 2 or np.any(edges[1:] <= edges[:-1]):
         raise RegionalMetoceanError("bin_edges_m must be at least two increasing values")
-    if not 0 < min_coverage <= 1:
-        raise RegionalMetoceanError("min_coverage must be in (0, 1]")
-    arrays = [np.ma.filled(np.ma.asarray(a, dtype=float), np.nan).ravel()
-              for a in (time_days, depth_m, u_m_s, v_m_s)]
+    try:
+        min_coverage = validate.in_range("min_coverage", min_coverage, 0.0, 1.0,
+                                         low_inclusive=False)
+    except (TypeError, ValueError) as exc:
+        raise RegionalMetoceanError(f"min_coverage must be in (0, 1]: {exc}") from exc
+    arrays = []
+    for name, values in (("time_days", time_days), ("depth_m", depth_m),
+                         ("u_m_s", u_m_s), ("v_m_s", v_m_s)):
+        if isinstance(values, Iterator):
+            values = list(values)
+        raw = np.ma.asarray(values).ravel()
+        if hasattr(values, "dtype"):
+            present = raw.compressed()
+            if present.dtype.kind == "f":
+                present = present[~np.isnan(present)]
+        else:
+            # A plain list casts True to 1.0, so read its cells as objects.
+            present = [x for x in np.ravel(np.array(values, dtype=object))
+                       if not (isinstance(x, (float, np.floating)) and np.isnan(x))]
+        # Masked and NaN entries mean no data; every other entry must be a
+        # finite real number (booleans, None, time, complex and text refused).
+        try:
+            validate.finite_values(name, present)
+        except (TypeError, ValueError) as exc:
+            raise RegionalMetoceanError(str(exc)) from exc
+        arrays.append(np.ma.filled(raw.astype(float), np.nan))
     if len({a.size for a in arrays}) != 1:
         raise RegionalMetoceanError("time, depth, u and v must have the same length")
     time, depth, u, v = arrays
     speed = np.hypot(u, v)
     valid = np.isfinite(speed) & np.isfinite(depth) & np.isfinite(time)
-    # Allow one floating-point step for an exact hour stored as fractional days.
-    hours = np.nextafter(time[valid] * 24.0, np.inf)
-    record_hours = int(np.unique(np.floor(hours)).size)
+    # Snap each time to the nearest whole second, then count the hour that
+    # second falls in: fractional-day storage of an exact hour (rounded to
+    # 8 decimals, error <= 5e-9 day = 0.43 ms) stays in that hour, and a
+    # half-hour sample stays in its own hour rather than rounding to the next.
+    seconds = np.round(time[valid] * 86400.0)
+    record_hours = int(np.unique(np.floor_divide(seconds, 3600.0)).size)
     groups = []
     for lower, upper in zip(edges[:-1], edges[1:]):
         groups.append(((lower + upper) / 2.0, speed[valid & (depth >= lower) & (depth < upper)]))
@@ -509,7 +547,7 @@ def summarise_daily_current_file(
             depth = float(row["depth"])
             if abs(depth - depth_m) >= bin_half_width_m:
                 continue
-            stamp = datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
+            stamp = _utc_stamp(row["time"], "daily current")
             if stamp in seen:
                 raise RegionalMetoceanError("duplicate daily current timestamp")
             seen.add(stamp)
@@ -523,6 +561,28 @@ def summarise_daily_current_file(
     return summarise_current_profile(times, depths, us, vs, bin_edges_m=edges, min_coverage=1.0)
 
 
+_FULL_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
+
+
+def _utc_stamp(text: str, what: str) -> datetime:
+    """A complete ISO date and time as an aware UTC datetime.
+
+    Accepted: ``YYYY-MM-DDTHH:MM[:SS[.f]]`` with ``Z``, a UTC offset or no
+    zone (read as UTC). A date without a time, or malformed text, is refused,
+    so ``2020-01-01`` cannot stand in for midnight; a naive and a ``Z`` stamp
+    of the same instant compare equal after normalisation.
+    """
+    if not isinstance(text, str) or not _FULL_TIMESTAMP.match(text.strip()):
+        raise RegionalMetoceanError(f"{what} timestamp must hold a date and a time, got {text!r}")
+    try:
+        stamp = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise RegionalMetoceanError(f"invalid {what} timestamp {text!r}") from exc
+    if stamp.tzinfo is None:
+        return stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(timezone.utc)
+
+
 def _hourly_wind(path: str | Path) -> Iterable[tuple[datetime, float, float | None]]:
     seen = set()
     with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
@@ -530,7 +590,7 @@ def _hourly_wind(path: str | Path) -> Iterable[tuple[datetime, float, float | No
             if row["wspd_ms"] == "":
                 continue
             try:
-                stamp = datetime.fromisoformat(row["time_utc"].replace("Z", "+00:00"))
+                stamp = _utc_stamp(row["time_utc"], "hourly wind")
                 speed = float(row["wspd_ms"])
                 bearing = float(row["wdir_deg"]) if row["wdir_deg"] != "" else None
             except ValueError as exc:

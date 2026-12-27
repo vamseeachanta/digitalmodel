@@ -136,3 +136,24 @@ def test_audit_many_sectors_conserve_occurrence(tmp_path):
     assert sum(january) == pytest.approx(1)
     assert january[1] == pytest.approx(1 / 339)
     assert sum(compute_wind_resource(path, 360)["sector_frequencies"]) == pytest.approx(1)
+
+
+@pytest.mark.parametrize("extra", ["2020-01-01T00:00:00,10,0\n", "2020-01-01 00:00:00,10,0\n",
+                                   "2020-01-01T01:00:00+01:00,10,0\n"])
+def test_audit_r2_duplicate_hourly_after_utc_normalisation(tmp_path, extra):
+    from digitalmodel.data_systems.regional_metocean import compute_wind_resource
+
+    path = _audit_wind(tmp_path, extra)
+    for reader in (compute_monthly_wind, compute_wind_resource):
+        with pytest.raises(RegionalMetoceanError, match="duplicate"):
+            reader(path)
+
+
+@pytest.mark.parametrize("extra", ["2020-01-01,10,0\n", "2020-01-02,10,0\n", "00:00:00,10,0\n"])
+def test_audit_r2_hourly_needs_date_and_time(tmp_path, extra):
+    from digitalmodel.data_systems.regional_metocean import compute_wind_resource
+
+    path = _audit_wind(tmp_path, extra)
+    for reader in (compute_monthly_wind, compute_wind_resource):
+        with pytest.raises(RegionalMetoceanError, match="timestamp"):
+            reader(path)
