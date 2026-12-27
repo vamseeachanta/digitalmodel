@@ -331,9 +331,11 @@ def _arch_moorings(lines: list[dict[str, Any]], types: list[dict[str, Any]],
     section lengths real, finite and positive; tether and bridle end
     positions (m) and the tether End B azimuth and declination (deg) real and
     finite. Booleans, NaN, None, time and complex values, malformed text, a masked
-    entry or a missing key are refused. A NumPy integer or float is accepted,
-    and so is a YAML 1.2 float written as text (``252.50000000000006e3``, the
-    held EA), which YAML 1.1 loads as a string, in any of these inputs.
+    entry or a missing key are refused. A NumPy integer or float is accepted
+    in any of these inputs. A YAML 1.2 float written as text
+    (``252.50000000000006e3``, the held EA), which YAML 1.1 loads as a string,
+    is accepted in all of them except Cd and Ca: those must be numbers, and
+    any text Cd or Ca, ``"5e-2"`` included, is refused, as on main.
     """
     bridles = [item for item in lines if item[_CONNECTION][0][0] == buoy
                and len(item[_CONNECTION][1]) > 8 and item[_CONNECTION][1][8] == "End A"]

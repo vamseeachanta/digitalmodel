@@ -392,3 +392,15 @@ def test_arch_moorings_refuses_a_bad_tether_coordinate(bad):
     tether[CONNECTION][0][1] = bad
     with pytest.raises((TypeError, ValueError)):
         _frc._arch_moorings(lines, types, "Arch")
+
+
+# Cd and Ca must be numbers: unlike the other chain inputs, YAML 1.2 float text
+# is refused for them (as on main); the docstring says so (second-reader round 2).
+@pytest.mark.parametrize("key", ["Cd", "Ca"])
+@pytest.mark.parametrize("index", [0, 2])
+@pytest.mark.parametrize("text", ["5e-2", "1.0", "abc"])
+def test_arch_moorings_refuses_text_cd_and_ca(key, index, text):
+    lines, types = _moorings_inputs()
+    _chain(types)[key][index] = text
+    with pytest.raises(ValueError, match="numeric Cd and Ca only"):
+        _frc._arch_moorings(lines, types, "Arch")
