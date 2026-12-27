@@ -88,7 +88,7 @@ def rp1111_burst_pressure(
     transition ratio, thin-wall form 0.90 f_d (SMYS + SMUS) t / (D - t) above.
     """
     _check_wall(od, thickness)
-    validate.positive("transition", transition)
+    validate.non_negative("transition", transition)
     if od / thickness <= transition:
         return 0.45 * strength * math.log(od / (od - 2 * thickness))
     return 0.90 * strength * (thickness / (od - thickness))
@@ -99,7 +99,7 @@ def rp1111_required_wall(
 ) -> float:
     """Smallest wall whose API RP 1111 burst pressure meets ``net_pressure``."""
     validate.positive("OD", od)
-    validate.positive("transition", transition)
+    validate.non_negative("transition", transition)
     thick_wall = 0.5 * (od - od / math.exp(net_pressure / 0.45 / strength))
     ratio = net_pressure / 0.90 / strength
     thin_wall = ratio * od / (1 + ratio)
@@ -121,7 +121,7 @@ def barlow_burst_pressure(
     2 t S / (D - t) below it.
     """
     _check_wall(od, thickness)
-    validate.positive("transition", transition)
+    validate.non_negative("transition", transition)
     if od / thickness >= transition:
         return 2 * thickness * stress_hoop / od + external_pressure
     return 2 * thickness * stress_hoop / (od - thickness) + external_pressure
@@ -132,7 +132,7 @@ def barlow_required_wall(
 ) -> float:
     """Smallest wall whose modified Barlow burst pressure meets the design pressure."""
     validate.positive("OD", od)
-    validate.positive("transition", transition)
+    validate.non_negative("transition", transition)
     thin_wall = net_pressure * od / (2 * stress_hoop)
     thick_wall = net_pressure * od / (2 * stress_hoop + net_pressure)
     return required_wall_in_its_regime(
