@@ -35,6 +35,7 @@ LC7 (mu = 60 deg, w_v = 0.4, C_phi = -0.3, C_theta = 0.3):
 
 from math import cos, radians, sin
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture.abs_tank_accelerations import (
@@ -187,3 +188,32 @@ def test_bow_up_gravity_sign_in_public_vector():
 
     assert gravity_components(5, 0)[0] == pytest.approx(-.85413, abs=1e-5)
     assert "(-sin phi_e," in abs_tank_accelerations.__doc__
+
+
+def test_bow_up_head_is_measured_from_the_forward_boundary():
+    """5C-1-3/5.7.2(a): bow up uses (l - xi) sin(phi_e); bow down xi sin(-phi_e).
+
+    l = 10 m, xi = 2 m: (10 - 2) sin 5 deg = 0.697246 m and 2 sin 5 deg = 0.174311 m.
+    """
+    import numpy as np
+
+    from digitalmodel.naval_architecture import abs_tank_accelerations as mod
+
+    assert mod.longitudinal_head_m(10, 2, 5) == pytest.approx(0.697246, abs=1e-6)
+    assert mod.longitudinal_head_m(10, 2, -5) == pytest.approx(0.174311, abs=1e-6)
+    assert mod.longitudinal_head_m(np.int32(10), np.int32(2), np.int32(0)) == 0.0
+    assert gravity_components(5, 0)[0] < 0  # the signed vector is unchanged
+    assert "xi sin(-phi_e) for bow-up" not in mod.__doc__
+    assert "(l - xi) sin(phi_e)" in mod.__doc__
+
+
+@pytest.mark.parametrize("args", [
+    (True, 2, 5), (10, np.bool_(False), 5), (10, 2, float("nan")), (None, 2, 5),
+    (10, 2, np.timedelta64(5, "s")), (10, 2, 1 + 0j), (10, 2, "5"), (10, 11, 5),
+    (10, -1, 5), (0, 0, 5), (10, 2, 91), (10, 2, np.ma.masked),
+])
+def test_longitudinal_head_refuses_inputs_outside_its_domain(args):
+    from digitalmodel.naval_architecture.abs_tank_accelerations import longitudinal_head_m
+
+    with pytest.raises((TypeError, ValueError)):
+        longitudinal_head_m(*args)

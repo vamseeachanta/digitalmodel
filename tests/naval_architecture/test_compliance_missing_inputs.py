@@ -373,3 +373,34 @@ def test_propeller_needs_local_draft_and_shaft_height():
     report = run_compliance_checks({"draft_m": 8, "prop_diameter_m": 6, "shaft_height_m": 3.3})
     row = next(c for c in report["checks"] if c["name"] == "Propeller tip immersion")
     assert row["status"] == "NOT_EVALUATED"
+
+
+def test_legacy_draft_keyword_is_accepted_but_not_used_as_local_draft():
+    """Main's keyword call draft_m=7, prop_diameter_m=4 must still return a result."""
+    result = check_propeller_immersion(draft_m=7.0, prop_diameter_m=4.0)
+    assert result["status"] == "NOT_EVALUATED"
+    assert "draft_aft_m" in result["reason"] and "shaft_height_m" in result["reason"]
+    assert "not used as the local aft draft" in result["reason"]
+    # Mean draft is ignored even with shaft height: no local draft is inferred.
+    result = check_propeller_immersion(draft_m=7.0, prop_diameter_m=4.0, shaft_height_m=2.0)
+    assert result["status"] == "NOT_EVALUATED"
+    # 7 - 2 - 4/2 = 3 m against 0.1 x 4 = 0.4 m; draft_m does not change it.
+    result = check_propeller_immersion(draft_aft_m=7.0, prop_diameter_m=4.0,
+                                       shaft_height_m=2.0, draft_m=99.0)
+    assert (result["status"], result["value"], result["required"]) == ("PASS", 3.0, 0.4)
+
+
+@pytest.mark.parametrize("bad", [
+    np.timedelta64(7, "s"), np.datetime64("2020-01-01"), np.bool_(True), True,
+    float("nan"), None, 7 + 0j, "7", np.ma.masked, np.array([7.0]),
+])
+def test_propeller_refuses_values_outside_its_domain(bad):
+    for key in ("draft_aft_m", "prop_diameter_m", "shaft_height_m"):
+        args = {"draft_aft_m": 7.0, "prop_diameter_m": 4.0, "shaft_height_m": 2.0, key: bad}
+        assert check_propeller_immersion(**args)["status"] == "NOT_EVALUATED"
+
+
+def test_propeller_numpy_integer_inputs():
+    result = check_propeller_immersion(np.int32(7), np.int32(4), np.int32(2))
+    assert (result["status"], result["value"], result["required"]) == ("PASS", 3.0, 0.4)
+    assert type(result["value"]) is float
