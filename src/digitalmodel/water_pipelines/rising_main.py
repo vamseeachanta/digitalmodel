@@ -284,14 +284,25 @@ def hazen_williams_head_loss(
     ordinary temperatures in turbulent flow. The laminar exclusion uses
     water viscosity at 20 °C (Re < 2300).
     """
+    result = _hazen_williams_power_law(
+        flow_m3_s, diameter_m, length_m, c_factor, minor_loss_k=minor_loss_k)
+    reynolds = result.velocity_m_s * float(diameter_m) / WATER_20C.kinematic_viscosity
+    if result.flow_m3_s > 0 and reynolds < LAMINAR_LIMIT_RE:
+        raise ValueError("Hazen-Williams excludes laminar water flow at 20 °C; use Darcy-Weisbach")
+    return result
+
+
+def _hazen_williams_power_law(
+    flow_m3_s: float, diameter_m: float, length_m: float, c_factor: float, *,
+    minor_loss_k: float = 0.0,
+) -> HeadLoss:
+    """Evaluate the continuous pipe law, including trial flows in loop balancing."""
     diameter_m, length_m, c_factor = _positive(
         diameter_m=diameter_m, length_m=length_m, c_factor=c_factor)
     flow_m3_s, minor_loss_k = _nonnegative(flow_m3_s=flow_m3_s, minor_loss_k=minor_loss_k)
     velocity = flow_m3_s / _area(diameter_m)
     if flow_m3_s == 0:
         return HeadLoss("hazen_williams", 0.0, 0.0, 0.0, 0.0)
-    if velocity * diameter_m / WATER_20C.kinematic_viscosity < LAMINAR_LIMIT_RE:
-        raise ValueError("Hazen-Williams excludes laminar water flow at 20 °C; use Darcy-Weisbach")
     try:
         friction = (
             HW_SI_CONSTANT * length_m * flow_m3_s**1.852

@@ -47,7 +47,6 @@ def router(cfg: dict) -> dict:
     settings = cfg.get("spectral_fatigue") or {}
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
-    required_years = required_calculated_life(design_life_years, dff)
     damage_fn, method_name = _method(settings)
     sn_slope, sn_intercept = _sn_curve(settings)
 
@@ -56,7 +55,7 @@ def router(cfg: dict) -> dict:
     for location in _locations(settings):
         location_rows, summary = _evaluate_location(
             location, damage_fn, method_name, sn_slope, sn_intercept,
-            required_years,
+            design_life_years, dff,
         )
         rows.extend(location_rows)
         summaries.append(summary)
@@ -91,8 +90,10 @@ def _evaluate_location(
     method_name: str,
     sn_slope: float,
     sn_intercept: float,
-    required_years: float,
+    design_life_years: float,
+    dff: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    required_years = required_calculated_life(design_life_years, dff)
     location_id = str(location.get("id", location.get("name", "location")))
     sea_states = _sea_states(location, location_id)
     fractions = _occurrence_fractions(sea_states, location_id)
