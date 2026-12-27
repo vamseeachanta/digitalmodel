@@ -180,7 +180,10 @@ def wind_assist_saving(
         )
 
     speed_mps = ship_speed_kn * KNOT_MPS
-    if matrix.ship_speed_mps is not None and not math.isclose(speed_mps, matrix.ship_speed_mps):
+    # Allow 0.1% for rounding between knots and m/s.
+    if matrix.ship_speed_mps is not None and not math.isclose(
+        speed_mps, matrix.ship_speed_mps, rel_tol=1e-3
+    ):
         raise ValueError("sail thrust matrix was generated for a different ship speed")
     bins: list[WindAssistBinResult] = []
     expected = 0.0

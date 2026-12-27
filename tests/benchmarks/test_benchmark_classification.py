@@ -301,6 +301,16 @@ def test_invalid_summary_input(category, passed):
         build_benchmark_summary("m", category, passed, None, None)
 
 
+@pytest.mark.parametrize("error,expected", [
+    (0.01, BenchmarkPassFail.PASS), (0.06, BenchmarkPassFail.FAIL),
+])
+def test_numpy_statics_verdict(error, expected):
+    passed = np.float64(error) < 0.05
+    result = build_benchmark_summary("m", ModelCategory.STATICS_ONLY, passed, None, None)
+    assert result.overall_status == expected
+    assert result.statics_pass is bool(passed)
+
+
 def test_integer_metrics_preserve_range():
     stats = compute_time_domain_stats(np.array([-300, 300], dtype=np.int16), 1)
     assert stats.rms == 300

@@ -382,8 +382,9 @@ def build_benchmark_summary(
     freq_metrics:      Output of compare_frequency_domain (None if N/A).
     """
     category = ModelCategory(category)
-    if not isinstance(statics_pass, bool):
+    if not isinstance(statics_pass, (bool, np.bool_)):
         raise ValueError("statics_pass must be boolean")
+    statics_pass = bool(statics_pass)
     if not statics_pass:
         return BenchmarkSummary(
             model_name=model_name,

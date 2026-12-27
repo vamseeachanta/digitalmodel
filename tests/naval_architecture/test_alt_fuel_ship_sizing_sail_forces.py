@@ -144,11 +144,14 @@ class TestTables:
 
 
 def test_sail_matrix_is_speed_specific():
-    def saving(kn):
-        matrix = thrust_matrix_from_sail(SYNTH, 1000, kn * KNOT_MPS, [10, 12], [90, 180], RHO)
+    def saving(speed_mps):
+        matrix = thrust_matrix_from_sail(SYNTH, 1000, speed_mps, [10, 12], [90, 180], RHO)
         return wind_assist_saving(matrix, [WindRoseBin(12, 180, 1)], 15, 500, .65)
 
     v = 15 * KNOT_MPS
-    assert saving(15).expected_power_saving_kw == pytest.approx(.5 * RHO * (12 - v)**2 * v / .65)
-    with pytest.raises(ValueError, match="speed"):
-        saving(10)
+    for speed in (v, 7.717):  # 15 kn rounded to three decimal places in m/s
+        expected = .5 * RHO * (12 - speed)**2 * v / .65
+        assert saving(speed).expected_power_saving_kw == pytest.approx(expected)
+    for speed in (v * 1.0011, 10 * KNOT_MPS):
+        with pytest.raises(ValueError, match="speed"):
+            saving(speed)
