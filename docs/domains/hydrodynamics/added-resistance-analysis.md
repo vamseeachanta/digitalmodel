@@ -16,6 +16,7 @@ using the result for design. No solver is run.
 | --- | --- | --- |
 | 0 | 2026-10-22 | Initial sourced reflection screening and supplied-input workflow, with the radiated-energy source gap retained. |
 | 1 | 2026-12-24 | Radiated-energy force added from a public restatement of the 1972 method [7]; the example still has no sectional data. |
+| 2 | 2026-12-26 | Check every deferred row and link the separate published head-sea comparison. |
 
 ## Inputs
 
@@ -146,9 +147,9 @@ comparison between two completed resistance methods is claimed.
 
 ## Later slices and way forward
 
-- Check the radiated-energy force against a published worked example with its
-  sectional data, and confirm the bow-oblique cosine range against the 1972
-  text [5]; only the restatement [7] was read.
+- The [module report](../../reports/modules/added_resistance/index.html#s5)
+  checks the energy calculation against the public SailSim M7 head-sea case.
+  The bow-oblique cosine range remains assumed pending confirmation in [5].
 - Supply consistent sectional strip-theory damping and complex heave/pitch RAOs,
   with incident vertical velocities at the same sections and phase origin.
 - Qualify the external short-wave and bow-acceleration evidence for each speed.
