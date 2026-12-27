@@ -1,11 +1,11 @@
 """Zheng et al. (2016) stiff-over-soft clay peak and its depth (#7713).
 
-The equations are restated with L/D = 0 in two open sources: Lee et al. (2022),
+The fits are restated with L/D = 0 in Lee et al. (2022),
 Ocean Engineering 266, 112657, accepted manuscript, Equations 2 and 3; and
 J. Mar. Sci. Eng. 2025, 13, 1344, Equations 2 and 3:
 
     q_peak / s_ub = 6.35 + 5 [(s_ub/s_ut)^-1 (t/D)^0.75 (1 + kD/s_ub)^0.5]^0.77
-    d_peak / D    = 1.3 (s_ub/s_ut)^1.5 (t/D) (1 + kD/s_ub)^0.5
+    d_peak / D    = min(t/D, 1.3 (s_ub/s_ut)^1.5 (t/D) (1 + kD/s_ub)^0.5)  (Zheng Eq. 4)
 
 Expected values below are hand arithmetic of those two lines, written here
 without importing the code under test.
@@ -32,7 +32,7 @@ from digitalmodel.geotechnical.spudcan_zheng_2016_cases import (
 
 def hand(ratio, t_d, kd_s):
     x = (1.0 / ratio) * t_d ** 0.75 * (1.0 + kd_s) ** 0.5
-    return 6.35 + 5.0 * x ** 0.77, 1.3 * ratio ** 1.5 * t_d * (1.0 + kd_s) ** 0.5
+    return 6.35 + 5.0 * x ** 0.77, min(t_d, 1.3 * ratio ** 1.5 * t_d * (1.0 + kd_s) ** 0.5)
 
 
 def test_normalised_peak_matches_hand_arithmetic():
@@ -69,6 +69,7 @@ def test_lower_bound_governs_when_supplied_and_higher():
     out = zheng_2016_peak_screen(diameter_m=12.0, crust_thickness_m=12.0, su_crust_kpa=36.0,
                                  su_soft_kpa=14.0, q_u0_kpa=400.0)
     assert out["q_peak_kpa"] == 400.0
+    assert out["q_peak_over_su_soft"] == pytest.approx(400 / 14)
     assert out["lower_bound"]["status"] == "governs"
 
 
@@ -136,3 +137,33 @@ def test_new_citations_carry_provenance():
         assert len(entry["sha256"]) == 64 and int(entry["sha256"], 16) >= 0
         assert entry["retrieved"] == "2026-12-25"
         assert entry["url"].startswith("https://")
+
+
+def test_peak_depth_capped_at_interface():
+    # Zheng (2016) Eq. 4. The unconstrained prediction is 5.970631 m.
+    out = zheng_2016_peak_screen(diameter_m=10, crust_thickness_m=5,
+                                 su_crust_kpa=40, su_soft_kpa=30, soft_gradient_kpa_m=3)
+    assert out["d_peak_m"] == 5
+    assert out["d_peak_over_d"] == 0.5
+    assert out["peak_in_crust"] is False
+
+
+def test_original_calibration_thicknesses():
+    # Zheng (2016) Table 1, 3 m spudcans in 1.5, 4.5, 6 and 7.5 m crusts.
+    rows = {r["case"]: r for r in compare_cases() if r["case"] in HOSSAIN_RANDOLPH_2010A}
+    for name, depth in [("E2UU-I-T3", 1.5), ("E2UU-II-T6", 4.5), ("E2UNU-II-T6", 4.5),
+                        ("E2UU-III-T9", 6), ("E2UU-IV-T12", 7.5)]:
+        assert rows[name]["thickness_ratio"] == depth / 3
+        assert "Zheng" in rows[name]["locator"]
+    ratios = [r["q_ratio_predicted_to_measured"] for r in rows.values()]
+    assert sum(ratios) / len(ratios) == pytest.approx(1.049327, abs=1e-6)
+
+
+def test_lee_t1_net_load_and_datum():
+    out = zheng_2016_peak_screen(diameter_m=12, crust_thickness_m=12,
+                                 su_crust_kpa=36, su_soft_kpa=14)
+    assert out["peak_load_kn"] == pytest.approx(26437.026, abs=0.001)
+    assert out["method"]["pressure_basis"] == "net"
+    assert out["method"]["load_basis"] == "net"
+    assert out["method"]["depth_datum"] == "mudline to lowest point of largest cross-section"
+    assert not any("datum" in s or "net or gross" in s for s in out["not_established"])

@@ -77,6 +77,7 @@ def test_stress_amplitude_scales_by_one_plus_csf():
                                EI=freq.EI_Nm2, m_e=freq.m_effective_kgm)
         return amp.stress_from_amplitude(0.1, freq.fn_IL_hz, mode="IL")
 
+    assert stress(BASE) == pytest.approx(22.623845, abs=1e-6)
     ratio = stress(_with(concrete_stiffness_factor=CSF)) / stress(BASE)
     assert ratio == pytest.approx(1 + CSF, rel=1e-12)
 
@@ -104,3 +105,12 @@ def test_facade_runs_with_csf():
     result = FreespanVIVFatigue(_with(concrete_stiffness_factor=CSF)).assess()
     bare = FreespanVIVFatigue(BASE).assess()
     assert result.fn_IL_hz / bare.fn_IL_hz == pytest.approx(math.sqrt(1 + CSF), rel=1e-12)
+
+
+@pytest.mark.parametrize("csf", [-0.1, -1, math.nan, math.inf, None, True, False])
+@pytest.mark.parametrize("amplitude", [0, 0.1])
+def test_direct_stress_checks_csf_before_zero_return(csf, amplitude):
+    amp = SpanVIVAmplitude(_with(concrete_stiffness_factor=csf), 0.5, 1.0, 1.0,
+                           37864772.21769765, 265.54016536)
+    with pytest.raises(ValueError, match="concrete_stiffness_factor"):
+        amp.stress_from_amplitude(amplitude, 1.0)

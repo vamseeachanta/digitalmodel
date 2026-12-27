@@ -178,3 +178,19 @@ def test_rudder_gap_names_the_rudder_class(rudder):
 def test_rudder_k2_refuses_bad_values(bad):
     with pytest.raises(ValueError):
         kt.kcs_rudder_sensitivity(rudder_k2_values=bad)
+
+
+def test_rudder_summary_distinguishes_signed_and_absolute_differences(rudder, result):
+    bare = result["cases"][1]["points"]
+    increases = []
+    for case in rudder["cases"]:
+        closer = []
+        for b, p in zip(bare, case["points"], strict=True):
+            initial, final = b["percent_difference"], p["percent_difference"]
+            increases.append(final - initial)
+            if abs(final) < abs(initial):
+                closer.append(p["froude_lpp"])
+        assert closer == [0.152, 0.282]
+    summary = kt.kcs_rudder_sensitivity.__doc__
+    assert f"{min(increases):.3f} to {max(increases):.3f} percentage points" in summary
+    assert "smaller only at Fr 0.152 and 0.282" in summary

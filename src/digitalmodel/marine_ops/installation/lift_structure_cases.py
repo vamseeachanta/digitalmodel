@@ -995,12 +995,13 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             part_added, part_drag, part_cm = local, local_drag, local_cm
             part_rot = local_rot
             part_moment_drag = local_moment_drag
-        height = validate.non_negative("Height", _yaml_number(b["Height"]))
         wet = 1.0
         own_centre = _hydro_axes(b, "CentreOfVolume")
         centre = own_centre if b is parent else _turned_offset(
             _hydro_axes(b, "InitialPosition"), attitude, own_centre)
+        load_point = centre
         if wet_by_part is not None:
+            height = validate.non_negative("Height", _yaml_number(b["Height"]))
             eta = 0.0
             if surface_elevation_m is not None:
                 eta = surface_elevation_m(centre[0], centre[1])
@@ -1011,9 +1012,8 @@ def assembly_lumped_hydrodynamics(source_dir: str | Path, parent_name: str, *,
             wet = lumped_proportion_wet({"id": b["Name"], "height_m": height},
                                         float(parent_depth_m) - centre[2] + float(eta))
             wet_by_part[b["Name"]] = wet
-        # Centre of wetted volume: (1 - PW) h/2 below the centre of volume.
-        load_point = [centre[0], centre[1],
-                      centre[2] - (1.0 - wet) * height / 2.0]
+            # Centre of wetted volume lies (1 - PW) h/2 below the centre.
+            load_point = [centre[0], centre[1], centre[2] - (1.0 - wet) * height / 2.0]
         drag_parts.append({"name": b["Name"], "proportion_wet": wet,
                            "load_point_m": load_point,
                            "cd_area_tensor_m2": [[wet * v for v in row] for row in part_drag],

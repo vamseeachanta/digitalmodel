@@ -15,11 +15,11 @@ Equations (values and locators only):
   1.0 m and concrete thickness at most 150 mm.
 
 Where CSF enters F105: the approximate natural frequency and critical buckling
-load of Sec. 6.7.2 and the unit stress amplitude of Sec. 6.7.4 and 6.7.5. This
+load of Sec. 6.7.2 and the unit stress amplitude of Sec. 6.7.4 and 6.7.5
+(clause locators assumed). This
 module only computes CSF. ``PipeSpanInput.concrete_stiffness_factor`` applies it
-as an opt-in (default 0). Sec. 6.2.3 states that the positive effect
-of the coating on stiffness is normally disregarded, and Sec. 6.2.5 requires the
-field-joint bending stresses to be accounted for when it is used.
+as an opt-in (default 0). Check field-joint bending when taking credit for
+concrete stiffness (Sec. 6.2.5 assumed pending verification).
 
 Units: SI (m, Pa, N m2). Every input is a caller input; nothing is defaulted.
 """
@@ -43,8 +43,8 @@ FIELD_JOINT_LENGTH_RANGE_M = (0.5, 1.0)  # Sec. 6.2.5 validity
 NOTES = (
     f"{STANDARD} Sec. 6.2.3: the positive effect of the coating on stiffness and "
     "strength is normally disregarded",
-    f"{STANDARD} Sec. 6.2.5: when the stiffening is used, the increased bending "
-    "stresses at the field joints must also be accounted for",
+    f"{STANDARD} Sec. 6.2.5 assumed pending verification. Check increased bending "
+    "stresses at the field joints when using stiffening",
     f"{STANDARD} Sec. 6.2.7: EI_conc is the initial, uncracked stiffness",
 )
 

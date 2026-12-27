@@ -164,11 +164,10 @@ class PipeSpanInput:
     # Concrete stiffness factor CSF (#7298), appended likewise. Opt-in: the default
     # 0.0 keeps the bare steel stiffness, as F105 (2006) Sec. 6.2.3 normally
     # disregards the coating's stiffening. When given (for example from
-    # concrete_stiffening.concrete_stiffness_factor), it enters as in F105 (2006)
+    # concrete_stiffening.concrete_stiffness_factor), it enters as assumed for F105 (2006)
     # Sec. 6.7.2, f1 ~ C1 sqrt(1 + CSF) ..., Pcr = (1 + CSF) C2 pi^2 EI / Leff^2,
     # and Sec. 6.7.5, A = C4 (1 + CSF) D (Ds - t) E / Leff^2. EI stays the steel
-    # value. Sec. 6.2.5 then requires the field-joint bending stresses to be
-    # accounted for; that check is not made here.
+    # value. Check field-joint bending separately (Sec. 6.2.5 assumed).
     concrete_stiffness_factor: float = 0.0
 
 

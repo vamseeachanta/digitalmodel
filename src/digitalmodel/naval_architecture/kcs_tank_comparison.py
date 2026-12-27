@@ -216,7 +216,11 @@ def kcs_rudder_sensitivity(
     the bare-hull prediction, the tank rho and the SIMMAN 2008 model rudder
     area. Each 1+k2 value gives RT = (1 + k1) RF + RAPP + RW + RB + RTR and
     CT on the workshop S0. The KCS semi-balanced horn rudder is neither row
-    of the H82 table exactly, so the span 1.3 to 2.0 is reported.
+    of the H82 table exactly, so the default factors span 1.3 to 2.0.
+
+    With the defaults, adding the rudder raises predicted CT at all six speeds.
+    The signed difference from tank CT rises by 0.989 to 2.136 percentage points.
+    The absolute difference is smaller only at Fr 0.152 and 0.282.
     """
     if not rudder_k2_values:
         raise ValueError("rudder_k2_values must contain at least one value")

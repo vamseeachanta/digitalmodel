@@ -23,6 +23,7 @@ import pytest
 import yaml
 
 from digitalmodel.marine_ops.installation.lift_structure_cases import (
+    assembly_drag_moment_nm,
     assembly_lumped_hydrodynamics,
 )
 
@@ -150,3 +151,14 @@ def test_child_attitude_cannot_default_to_zero(manifold_inputs):
     del block["InitialAttitude"]
     with pytest.raises(ValueError, match="Block B.*InitialAttitude"):
         assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+
+
+@pytest.mark.parametrize("fields", [{}, {"Height": None}, {"Height": float("nan")}])
+def test_full_submergence_needs_no_height(manifold_inputs, fields):
+    _, buoys = manifold_inputs
+    block = next(b for b in buoys if b["Name"] == "Block B")
+    del block["Height"]
+    block.update(fields)
+    hydro = assembly_lumped_hydrodynamics(MANIFOLD, "Main Buoy")
+    # Block B alone carries x drag, 2357.5 N at (1.7, -1.8, -1) m.
+    assert assembly_drag_moment_nm(hydro, [1, 0, 0]) == pytest.approx([0, -2357.5, 4243.5])

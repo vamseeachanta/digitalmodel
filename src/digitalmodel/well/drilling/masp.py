@@ -52,6 +52,7 @@ definitions); IADC *Drilling Manual*, well-control chapter.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 import math
 
 from digitalmodel.common.validate import finite
@@ -116,10 +117,15 @@ def bottom_hole_pressure(MW: float, TD: float, dMW_ob: float = 0.0) -> float:
     pore pressure, so it raises ValueError (F2 of the module report, #7856).
     """
     mw = _pos("MW", MW)
+    ob = _overbalance(mw, dMW_ob)
+    return _G * (mw - ob) * _pos("TD", TD)
+
+
+def _overbalance(mw: float, dMW_ob: float) -> float:
     ob = _nonneg("dMW_ob", dMW_ob)
     if ob >= mw:
-        raise ValueError(f"dMW_ob ({dMW_ob!r}) must be less than MW ({MW!r})")
-    return _G * (mw - ob) * _pos("TD", TD)
+        raise ValueError(f"dMW_ob ({dMW_ob!r}) must be less than MW ({mw!r})")
+    return ob
 
 
 def shut_in_surface_pressure(
@@ -130,8 +136,14 @@ def shut_in_surface_pressure(
     td = _pos("TD", TD)
     h = _influx_height(h_i, td)
     mw = _pos("MW", MW)
-    return (bottom_hole_pressure(mw, td, dMW_ob) - _G * _pos("rho_i", rho_i) * h
-            - _G * mw * (td - h) + finite("P_app", P_app))
+    ob = _overbalance(mw, dMW_ob)
+    rho = _pos("rho_i", rho_i)
+    applied = finite("P_app", P_app)
+    # Cancel the common mud head first. Preserve decimal input balance at
+    # zero because even a tiny negative pressure signals a holding margin.
+    influx_head = (Decimal(str(mw)) - Decimal(str(rho))) * Decimal(str(h))
+    overbalance_head = Decimal(str(ob)) * Decimal(str(td))
+    return float(Decimal(str(_G)) * (influx_head - overbalance_head) + Decimal(str(applied)))
 
 
 def mudline_differential(
@@ -144,9 +156,11 @@ def mudline_differential(
     if wd >= td:
         raise ValueError(f"WD ({WD}) must be less than TD ({TD})")
     h = _influx_height(h_i, td)
+    if h > td - wd:
+        raise ValueError("h_i must not exceed TD - WD with a seawater-displaced riser")
     mw = _pos("MW", MW)
     return (bottom_hole_pressure(mw, td, dMW_ob) - _G * _pos("rho_i", rho_i) * h
-            - _G * mw * (td - h - wd) - _G * _pos("rho_sw", rho_sw) * wd
+            - _G * mw * (td - wd - h) - _G * _pos("rho_sw", rho_sw) * wd
             + finite("P_app", P_app))
 
 
@@ -211,6 +225,8 @@ def masp_screen(
 ) -> MaspScreen:
     """Evaluate every static case and name the governing (largest) surface case.
 
+    The shoe lies between WD and TD inclusive. The influx fits below the
+    mudline (h_i <= TD - WD) for the seawater-displaced riser case.
     Inputs as in the module docstring. One ``rho_i``, ``dMW_ob`` and ``D_h``
     apply to every case; call the single-case functions to mix them as the
     legacy workbook does.
@@ -219,7 +235,9 @@ def masp_screen(
     wd = _pos("WD", WD)
     if wd >= td:
         raise ValueError(f"WD ({WD}) must be less than TD ({TD})")
-    _influx_height(h_i, td)
+    if not wd <= _pos("D_shoe", D_shoe) <= td:
+        raise ValueError("D_shoe must lie between WD and TD")
+    p_ml = mudline_differential(wd, td, MW, h_i, rho_i, rho_sw, dMW_ob, P_app)
     _fraction(f_hc)
     p_s = shut_in_surface_pressure(td, MW, h_i, rho_i, dMW_ob, P_app)
     cases = {
@@ -233,8 +251,7 @@ def masp_screen(
         bottom_hole_psi=bottom_hole_pressure(MW, td, dMW_ob),
         shut_in_surface_psi=p_s,
         mud_column_holds_well=p_s < 0.0,
-        mudline_differential_psi=mudline_differential(
-            wd, td, MW, h_i, rho_i, rho_sw, dMW_ob, P_app),
+        mudline_differential_psi=p_ml,
         masp_partial_psi=cases["partial_evacuation"],
         masp_full_psi=cases["full_evacuation"],
         masp_shoe_psi=cases["shoe_limited"],

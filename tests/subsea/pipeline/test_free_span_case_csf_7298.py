@@ -51,6 +51,7 @@ def test_gap_text_follows_the_key():
     assert "bending stiffness is the steel pipe's" in gaps0
     assert "bending stiffness is the steel pipe's" not in gaps1
     assert "field-joint bending stress" in gaps1 and "Sec. 6.2.5" in gaps1
+    assert "Sec. 6.2.5 assumed" in gaps1
 
 
 def test_absent_key_and_zero_key_agree():
@@ -65,4 +66,16 @@ def test_bad_case_csf_is_refused(bad):
     case = _case()
     case["geometry"]["concrete_stiffness_factor"] = bad
     with pytest.raises(ValueError, match="concrete_stiffness_factor"):
+        evaluate_case(case)
+
+
+@pytest.mark.parametrize("omit", [True, False])
+def test_bare_case_cannot_take_stiffness_credit(omit):
+    case = expand_cases(pipes=[{"name": "bare", "od_m": OD, "wt_m": WT}],
+                        span_lengths_m=[26], gaps_m=[0.5], current_velocities_ms=[0.3])[0]
+    if omit:
+        case["geometry"].pop("coatings", None)
+    assert evaluate_case(case)["allowable_span_m"] == pytest.approx(24.397, abs=0.001)
+    case["geometry"]["concrete_stiffness_factor"] = 0.297601531111096
+    with pytest.raises(ValueError, match="coatings"):
         evaluate_case(case)

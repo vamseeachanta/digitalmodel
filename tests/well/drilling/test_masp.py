@@ -106,3 +106,29 @@ def test_screen_rejects_invalid_inputs(kwargs):
     base.update(kwargs)
     with pytest.raises(ValueError):
         masp_screen(**base)
+
+
+def test_influx_cannot_enter_displaced_riser():
+    assert mudline_differential(5000, 10000, 12, 5000) == pytest.approx(3250)
+    for height in (5500, 10000):
+        with pytest.raises(ValueError, match="h_i"):
+            mudline_differential(5000, 10000, 12, height)
+        with pytest.raises(ValueError, match="h_i"):
+            masp_screen(WD=5000, TD=10000, D_shoe=7500, MW=12, FG=15,
+                        h_i=height, D_h=8.5, D_p=5)
+
+
+@pytest.mark.parametrize("height, pressure", [(99, -0.468), (100, 0), (101, 0.468)])
+def test_holding_requires_negative_pressure(height, pressure):
+    # 0.052 * (9 * h_i - 0.1 * 9000)
+    out = masp_screen(WD=4500, TD=9000, D_shoe=6750, MW=12, FG=15,
+                      h_i=height, D_h=8.5, D_p=5, dMW_ob=0.1)
+    assert out.mud_column_holds_well is (pressure < 0)
+    assert out.shut_in_surface_psi == pytest.approx(pressure, abs=1e-14)
+
+
+@pytest.mark.parametrize("shoe", [4500, 11000])
+def test_shoe_outside_well_rejected(shoe):
+    with pytest.raises(ValueError, match="D_shoe"):
+        masp_screen(WD=5000, TD=10000, D_shoe=shoe, MW=10, FG=17, h_i=500,
+                    D_h=8.5, D_p=5, rho_i=5)
