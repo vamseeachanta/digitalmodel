@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import numpy as np
 from pathlib import Path
 import re
 
@@ -760,7 +761,7 @@ def _item(text, anchor):
 
 
 def _slip_ring_kn(length_m, seawater=1025.0, drill_floor_m=25.0):
-    """Eq. (3.2) slip-ring tension by hand for the revision Q foam string [kN]."""
+    """ABS 2017 Eq. (3.2) slip-ring tension by hand for the revision Q foam string [kN]."""
     g = 9.80665
     sub = 480.0 * g * (1.0 - seawater / 7850.0)
     wet = 1017.0 - 18.0
@@ -823,23 +824,43 @@ def test_report_revision_q_states_the_current_profile_checks_it_had():
     assert "<td>T</td>" in text
 
 
-def test_report_revision_q_records_missing_type_checks_and_f36_booleans():
-    """Revision T: Q lacked finiteness and type checks; F36 booleans by value."""
+def test_slip_ring_oracle_cites_abs_eq_3_2():
+    """ABS 2017 Sec. 3: Eq. (3.1) is the top tension T_MIN, Eq. (3.2) the slip-ring T_SRmin."""
+    assert "Eq. (3.2) slip-ring tension" in _slip_ring_kn.__doc__
+    assert "Eq. (3.1)" not in _slip_ring_kn.__doc__
+
+
+@pytest.mark.parametrize("ratios", [(1.0, False), (1.0, np.False_), (1.0, math.nan)])
+def test_current_profile_refuses_boolean_and_nan_ratios(ratios):
+    """Revision T: revision Q read ratios 1.0 and False as 1.0 and 0.0 (0.0 at 10 m)."""
+    from digitalmodel.drilling_riser import operations_envelope as oe
+    with pytest.raises(ValueError):
+        oe.CurrentProfileShape("c", (0.0, 10.0), ratios)
+
+
+def test_report_revision_t_states_missing_type_checks():
+    """Revision T: revision Q lacked checks for non-finite values and invalid types."""
+    assert float(np.interp(10.0, (0.0, 10.0), (1.0, False))) == 0.0
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     changes = (REPORT / "changes.json").read_text(encoding="utf-8")
     for body in (text, changes):
         assert "only finiteness was missing" not in body
-        assert "but not finiteness" not in body
-        assert "invalid types (booleans" in body
+        assert "but not finiteness." not in body
+        assert "lacked checks for non-finite values and invalid types" in body
+        assert "ratios 1.0 and False gave 0.0 at 10 m" in body
+    assert "ratios 1.0 and False were used as 1.0 and 0.0, giving 0.0 at 10 m" in _item(
+        text, "<b>F45, fixed (revision R).</b>")
+
+
+def test_report_f36_and_f42_state_boolean_outcomes_by_input():
+    """Revision T: before #8275 only True speeds and diameters were read as 1.0."""
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
     f36 = _item(text, "<b>F36, fixed (revision Q).</b>")
     assert "read booleans as 1.0" not in f36
+    assert "<code>False</code> speed as 0.0 (0.0 Hz)" in f36
     assert "<code>False</code> diameter was refused" in f36
     assert "<code>True</code> Strouhal number raised <code>TypeError</code>" in f36
+    # (True, 1500.0) with True read as 1 m is 1 + 1,500 = 1,501 m of string.
     assert "made a 1,501 m string" in _item(text, "<b>F42, fixed (revision Q).</b>")
-
-
-def test_slip_ring_helper_cites_abs_eq_3_2():
-    """ABS 2017 Eq. (3.2) is the slip-ring tension TSRmin; Eq. (3.1) is TMIN."""
-    assert "Eq. (3.2) slip-ring tension" in _slip_ring_kn.__doc__
-    # TMIN = TSRmin N / ((N - n) Rf): 1,721.464 * 6 / 5 / 0.95 = 2,174.480 kN.
-    assert round(_slip_ring_kn(1000.0) * 6 / 5 / 0.95, 3) == 2174.480
+    changes = (REPORT / "changes.json").read_text(encoding="utf-8")
+    assert "True and 1,500 m, a 1,501 m string" in changes

@@ -80,7 +80,7 @@
     "revision": "P"
   },
   {
-    "change": "Adds operations_envelope: the ABS 2017 Eqs. (3.1) and (3.2) tension budget of a synthetic foam-joint string and the St U / D shedding frequency, worked by hand. Records F35 and F36, fixed by #8275 (fractional, boolean and NaN counts, densities and factors; NaN, infinite and boolean shedding inputs). Fix F42: RiserString accepted NaN, infinite, boolean and negative inputs, and minimum_tension then returned NaN for a NaN length, water depth, height or seawater density, inf for an infinite length, and a finite wrong tension for a boolean length read as 1 m (4,197.682 kN for lengths True and 1,500 m, a 1,501 m string) or a negative water depth, drill-floor height or seawater density. A NaN or negative flex-joint stiffness was accepted and left the tension at 1,721.464 kN; the stiffnesses do not enter the budget. Fix F43: a tension budget that overflowed returned inf. Each now raises ValueError. F44 and F45 are open: JointType checks no input; CurrentProfileShape checks matching lengths, at least two entries and increasing depths, but not non-finite values or invalid types (booleans are read as numbers).",
+    "change": "Adds operations_envelope: the ABS 2017 Eqs. (3.1) and (3.2) tension budget of a synthetic foam-joint string and the St U / D shedding frequency, worked by hand. Records F35 and F36, fixed by #8275 (fractional, boolean and NaN counts, densities and factors; NaN, infinite and boolean shedding inputs). Fix F42: RiserString accepted NaN, infinite, boolean and negative inputs, and minimum_tension then returned NaN for a NaN length, water depth, height or seawater density, inf for an infinite length, and a finite wrong tension for a boolean length read as 1 m (4,197.682 kN for lengths True and 1,500 m, a 1,501 m string) or a negative water depth, drill-floor height or seawater density. A NaN or negative flex-joint stiffness was accepted and left the tension at 1,721.464 kN; the stiffnesses do not enter the budget. Fix F43: a tension budget that overflowed returned inf. Each now raises ValueError. F44 and F45 are open: JointType checks no input; CurrentProfileShape checks matching lengths, at least two entries and increasing depths, but neither finiteness nor type.",
     "date": "2026-12-26",
     "revision": "Q"
   },
@@ -95,7 +95,7 @@
     "revision": "S"
   },
   {
-    "change": "Corrects the pre-fix outcomes that revision Q recorded, after replaying the historical sources. F42: not every invalid input gave NaN; a boolean length gave a finite tension, an infinite length gave inf and a NaN stiffness left the tension unchanged. F36: an infinite diameter gave a silent 0.0 Hz, not NaN or inf. F45: CurrentProfileShape did check lengths and increasing depths at revision Q; it lacked checks for non-finite values and invalid types (booleans were read as numbers). No engineering values changed.",
+    "change": "Corrects the pre-fix outcomes that revision Q recorded, after replaying the historical sources. F42: not every invalid input gave NaN; a boolean length gave a finite tension, an infinite length gave inf and a NaN stiffness left the tension unchanged. F36: an infinite diameter gave a silent 0.0 Hz, not NaN or inf. F45: CurrentProfileShape did check lengths and increasing depths at revision Q, but lacked checks for non-finite values and invalid types: a boolean ratio was used as a number (ratios 1.0 and False gave 0.0 at 10 m). No engineering values changed.",
     "date": "2026-12-26",
     "revision": "T"
   }
