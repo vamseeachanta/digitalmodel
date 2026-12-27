@@ -65,6 +65,13 @@ Both implementations use a parabolic distribution:
 
 ## Deep-water force scaling
 
+The midship coefficient Cm gives the area Cm B T. Integrating the
+parabolic shape gives volume 2 L Cm B T / 3, so a volume-matched parabola
+has Cm = 1.5 Cb. For Cb above 2/3 the required area exceeds B T.
+Supply an independent `midship_coefficient` (`Cm` in the single-hull
+functions) to model the area separately. If the volumes differ the model
+warns and uses the specified area for forces and Cb for displacement.
+
 For unit parabolic shapes and dimensional midship areas A₁ and A₂, the
 surge integral carries ρU²A₁A₂/(2π). Sway and yaw carry ρU²A₁A₂/π.
 Yaw uses the derivative of the moored coordinate times its sectional

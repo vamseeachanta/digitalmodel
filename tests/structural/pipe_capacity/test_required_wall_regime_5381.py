@@ -167,3 +167,49 @@ def test_no_net_internal_pressure_needs_no_burst_wall(cls):
         pc.evaluate_burst_minimum_thickness_modified_burlow_equation(PIPE, CODE, 0)
         == 0.0
     )
+
+
+@pytest.mark.parametrize("side", ["InternalPressure", "ExternalPressure"])
+def test_riser_fluid_column(cls, side):
+    capacity = _capacity(cls, 0, 1, transition=30)
+    cfg = capacity.cfg
+    cfg[PIPE]["Geometry"]["Nominal_OD"] = 10
+    cfg[PIPE]["Material"].update(SMYS=80000, SMUS=100000)
+    cfg["DesignFactors"][CODE]["internal_pressure"] = {"Fd": 0.67}
+    case = cfg["Design"][0]
+    case["InternalPressure"][PIPE] = 5000
+    case["ExternalPressure"][PIPE] = 0
+    case[side][PIPE] = {"fluid_density": 0.037, "fluid_column": 1000}
+    net = 444 if side == "InternalPressure" else 5000 - 444
+    # RP 1111 inverse, D/t > 30 for 444 psi, log branch for 4556 psi.
+    expected = 10 * net / (0.90 * 120600 + net) if net == 444 else 5 * (1 - math.exp(-net / 54270))
+    assert capacity.evaluate_burst_minimum_thickness_API_RP_1111(
+        PIPE, CODE, 0
+    ) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("targets", [(60, 30), (30, 60)])
+def test_indexed_wall_results(cls, targets):
+    code = "API RP 1111-2009 Risers"
+    cfg = {
+        "basename": "Result",
+        PIPE: {
+            "Geometry": {"Nominal_OD": 300, "Design_WT": 25, "Corrosion_Allowance": 1},
+            "Material": {"SMYS": 450, "SMUS": 535},
+        },
+        "DesignFactors": {code: {"internal_pressure": {"Fd": 0.9}, "D_over_T_Trasition_Ratio": 15}},
+        "Design": [
+            {"Code": [{PIPE: code}], "Load Condition": {PIPE: "internal_pressure"},
+             "InternalPressure": {PIPE: target}, "ExternalPressure": {PIPE: 0}}
+            for target in targets
+        ],
+    }
+    cls(cfg).evaluate_load_conditions(PIPE)
+    result = cfg["Result"][PIPE]["internal_pressure"][code]
+    # Module report H2, one root on each side of D/t = 15.
+    walls = {60: 150 * (1 - math.exp(-60 / 398.925)), 30: 300 * 30 / (797.85 + 30)}
+    assert result["governing_load_index"]["Zero Corrosion Allowance"] == targets.index(60)
+    for index, target in enumerate(targets):
+        row = result["by_load_index"][index]["minimum_thickness"]
+        assert row["Zero Corrosion Allowance"] == pytest.approx(walls[target])
+        assert row["With Corrosion Allowance"] == pytest.approx(walls[target] + 1)

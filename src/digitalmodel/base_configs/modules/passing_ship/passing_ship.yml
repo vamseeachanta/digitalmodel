@@ -6,11 +6,13 @@ passing_ship:
     beam: 32.0
     draft: 12.0
     block_coefficient: 0.82
+    midship_coefficient: 0.82  # Independent example area assumption
   passing_vessel:
     length: 250.0
     beam: 42.0
     draft: 15.0
     block_coefficient: 0.78
+    midship_coefficient: 0.78  # Independent example area assumption
   environment:
     water_depth: null
     water_density: 1025.0
