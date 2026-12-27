@@ -92,6 +92,9 @@ def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     src, out = Path(argv[0]), Path(argv[1])
     rows, summary = build(src)
+    if not rows:
+        print(f"No qualifying wind hours for {STATION}", file=sys.stderr)
+        return 1
     with open(out, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
         text = io.TextIOWrapper(gz, encoding="utf-8", newline="")
         w = csv.writer(text, lineterminator="\n")

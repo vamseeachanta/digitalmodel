@@ -37,7 +37,7 @@ def test_miner_hand_value():
     assert MinersRuleDamage(CURVE).compute(np.array([]), np.array([])) == 0.0
 
 
-@pytest.mark.parametrize("area", [-100.0, math.nan, math.inf, 0.0, True])
+@pytest.mark.parametrize("area", [-100.0, math.nan, math.inf, 0.0, True, np.bool_(True)])
 def test_f3_history_damage_refuses_bad_area(area):
     with pytest.raises(ValueError):
         history_damage(STUD, area, np.array([10.0]), np.array([1.0]))
@@ -71,3 +71,19 @@ def test_f5_cycles_to_failure_refuses_nan():
     with pytest.raises(ValueError):
         CURVE.cycles_to_failure(math.nan)
     assert CURVE.cycles_to_failure(0.0) == math.inf
+
+
+@pytest.mark.parametrize("bad", [
+    np.ma.array([0.0], mask=[True]), np.array(["2026-01-01"], dtype="datetime64[D]"),
+    np.array([True]), np.array([1 + 2j]),
+])
+@pytest.mark.parametrize("field", ["ranges", "counts"])
+@pytest.mark.parametrize("method", ["history", "miner"])
+def test_cycle_validation_precedes_float_conversion(bad, field, method):
+    cycles = {"ranges": np.array([10.0]), "counts": np.array([0.5])}
+    cycles[field] = bad
+    with pytest.raises(ValueError, match=field):
+        if method == "history":
+            history_damage(STUD, 100.0, cycles["ranges"], cycles["counts"])
+        else:
+            MinersRuleDamage(CURVE).compute(cycles["ranges"], cycles["counts"])

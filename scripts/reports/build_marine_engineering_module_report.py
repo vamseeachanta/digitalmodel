@@ -59,9 +59,16 @@ SPEC = kit.ReportSpec(
               "which holds every bound source byte. The previous revision named 019a6d2c, a commit "
               "of #8632 that its squash merge left off main. No reported value changes. F2 stays open."},
              {"revision": "G", "date": "2026-12-27", "change":
+              "Binds the CALM fatigue input checks of #8848: cycle ranges and counts that are NaN, infinite, "
+              "negative, boolean, complex, masked or a date or time are refused, and so is a NumPy boolean "
+              "area. Rebinds the reviewed "
+              "source revision to 63d50dde, the #8848 branch commit that holds every bound source byte; "
+              "a rebind to the squash commit follows the merge. No reported value changes. F2 stays open."},
+             {"revision": "H", "date": "2026-12-27", "change":
               "Repeated histories now close at the largest peak. The H6 histories already "
               "contain whole cycles, so both damage values are unchanged. The fatigue route "
-              "rejects incomplete scatter histories, duplicate line names and invalid probabilities."}],
+              "rejects incomplete scatter histories, duplicate line names and invalid probabilities. "
+              "Rebinds the reviewed source revision to the merge of main into the #9153 branch, which holds every bound source byte."}],
     readme_intro=("inventories the spread-mooring screen of\n"
                   "`src/digitalmodel/marine_ops/marine_engineering` (quasi-static offset and line\n"
                   "tensions, intact and one line lost), works a synthetic four-line chain spread\n"
