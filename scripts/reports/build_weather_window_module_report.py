@@ -36,7 +36,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", *MODULES, "docs/agent
     "scripts/reports/build_weather_window_module_report.py",
     "tests/reporting/test_weather_window_module_report.py",
     "tests/weather_window/test_forecast_window.py",
-    "tests/weather_window/test_screening_inputs.py",
+    "tests/weather_window/test_boolean_inputs.py",
     "tests/weather_window/test_workability.py",
     "tests/weather_window/test_om_workability.py",
     "docs/api/_assets/brand.css",

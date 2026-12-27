@@ -16,6 +16,7 @@ from digitalmodel.weather_window.om_workability import (
     AccessLimits,
     access_workability,
     om_tradeoff,
+    workable_hours,
 )
 
 CTV = AccessLimits("CTV", hs_max_m=1.5, wind_max_ms=12.0, day_rate=2400.0)
@@ -202,3 +203,9 @@ def test_bad_time_step_refused(step):
 def test_numpy_integer_step_and_task():
     win = access_windows(LONG, CTV, time_step_hours=np.int64(3), task_hours=np.int32(9))
     assert win["usable_window_pct"] == pytest.approx(50.0)
+
+
+@pytest.mark.parametrize("values", [[True, False], [1., False]])
+def test_access_requires_measurements(values):
+    with pytest.raises(ValueError, match="hs_m"):
+        workable_hours(pd.DataFrame({"hs_m": values}), AccessLimits("test", 1.5, 2400))
