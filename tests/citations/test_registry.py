@@ -82,6 +82,10 @@ def test_registry_canonical_wiki_path_form_is_wikis_no_prefix():
 @pytest.mark.parametrize("field, wrong", [
     ("code_id", "DNV-OS-E301"), ("publisher", "DNV"), ("revision", "2021-07"),
     ("revision", "2019-01\nhistory:\n  revision: 2022-04"),
+    # Second reader round 2, point 3: a later duplicate key replaced the first.
+    ("revision", "2019-01\n'revision': 2022-04"),
+    ("revision", "2019-01\nrevision: 2022-04  # corrected"),
+    ("revision", "2022-04\nrevision: 2022-04"),
 ])
 def test_abs_factor_rejects_mismatched_wiki_metadata(tmp_path, field, wrong):
     relative = Path("knowledge/wikis/engineering-standards/wiki/standards/abs-position-mooring.md")
