@@ -11,7 +11,8 @@ revision G checks `compare_recovery` of the recovery comparison, H6;
 revision H checks `field_ooip` and `recovery_table`, H7;
 the ninth revision checks `scenario_rig_days` on the shipped scenario YAML, H8;
 revision J checks `wed_calibration` on the shipped snapshot, H9, and fixes F6
-and F7). The router module is
+and F7; revision K names the revision J merge on main as the reviewed
+source). The router module is
 outside this revision. Calibration against field history is `NOT_EVALUATED`.
 
 ## Rebuild
