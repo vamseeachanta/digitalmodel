@@ -1,0 +1,1 @@
+- The well_access module report (revision E) names the revision D merge on main as its reviewed source revision; a test checks that it holds every bound source (#7860).
