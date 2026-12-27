@@ -70,7 +70,7 @@ _MAX_SCAN_DEPTH = 3
 def _referenced_files(start: Path) -> set:
     """Return every existing file reachable from ``start`` by named paths.
 
-    A token is a reference when it is quoted or is the value of a key whose
+    A token is a reference when single or double quoted or the value of a key whose
     name contains ``File``, ``FileName``, ``Root`` or ``Name``. OpenFAST
     resolves a relative path from the folder of the file that names it.
     Referenced text files up to 5 MB are scanned in turn, three levels deep,
@@ -89,6 +89,7 @@ def _referenced_files(start: Path) -> set:
             except OSError:
                 continue
             tokens = set(_QUOTED.findall(text))
+            tokens.update(re.findall(r"'([^'\n]+)'", text))
             tokens.update(m.group(1).strip('"') for m in _FILE_KEY_LINE.finditer(text))
             for token in tokens:
                 token = token.strip()
@@ -127,8 +128,9 @@ def write_decay_case(
     folder, not a WAMIT root, as PotFile. The ElastoDyn, HydroDyn and SeaState
     files named by the ``.fst`` must sit in its folder. No output may be, or
     link to, a file the case names (any module input such as MooringFile or
-    ServoFile, and the files those name, three levels deep); nothing is
-    written when one would.
+    ServoFile, and the files those name, three levels deep). Linked
+    destinations are refused before writing, including aliases of implicit
+    inputs such as the WAMIT files selected by PotFile.
 
     Raises:
         FileNotFoundError: the ``.fst`` or a file it names does not exist.
@@ -138,7 +140,7 @@ def write_decay_case(
             ``tmax_s``, a ``wamit_root`` that is empty, ``"."`` or an
             existing directory, a key missing or repeated in an input file, or a
             named file outside the ``.fst`` folder.
-        FileExistsError: an output path is, or links to, a file the case names.
+        FileExistsError: an output path names an input or is a symbolic or hard link.
     """
     if not isinstance(dof, str) or dof not in DECAY_DOFS:
         raise ValueError(f"dof must be one of {sorted(DECAY_DOFS)}, got {dof!r}")
@@ -192,6 +194,10 @@ def write_decay_case(
     protected = _referenced_files(fst)
     protected.update(src.resolve() for src in sources)
     for destination in destinations:
+        # A root such as PotFile does not enumerate its component files.
+        # Never follow an output link into one of those implicit inputs.
+        if destination.is_symlink() or (destination.exists() and destination.stat().st_nlink > 1):
+            raise FileExistsError(f"linked decay output could replace an input: {destination}")
         if destination.resolve() in protected or (
             destination.exists() and any(destination.samefile(src) for src in protected)
         ):

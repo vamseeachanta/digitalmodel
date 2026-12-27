@@ -223,14 +223,16 @@ MOORING_LINES = (
 )
 
 
-def _add_mooring(fst, name="OC4_MoorDyn.dat"):
-    fst.write_text(fst.read_text() + MOORING_LINES.format(name=name))
+def _add_mooring(fst, name="OC4_MoorDyn.dat", quote='"'):
+    fst.write_text(fst.read_text() + MOORING_LINES.replace('"', quote).format(name=name))
 
 
-def test_linked_output_cannot_replace_mooring_input(case, tmp_path):
+@pytest.mark.parametrize("quote, name", [('"', "OC4_MoorDyn.dat"), ("'", "OC4 MoorDyn.dat")])
+def test_linked_output_cannot_replace_mooring_input(case, tmp_path, quote, name):
+    # OpenFAST NWTC_IO.GetWords accepts either delimiter around a file name.
     fst = case()
-    _add_mooring(fst)
-    mooring = tmp_path / "OC4_MoorDyn.dat"
+    mooring = tmp_path / name
+    _add_mooring(fst, mooring.name, quote)
     mooring.write_text("MoorDyn input\n")
     (tmp_path / "OC4_decay_pitch_HydroDyn.dat").symlink_to(mooring)
     original = {p: p.read_bytes() for p in tmp_path.iterdir()}
@@ -242,9 +244,10 @@ def test_linked_output_cannot_replace_mooring_input(case, tmp_path):
 
 @pytest.mark.parametrize("output", ["OC4_decay_pitch_HydroDyn.dat", "OC4_decay_pitch.fst",
                                     "OC4_decay_pitch_ElastoDyn.dat"])
-def test_directly_named_output_cannot_replace_input(case, tmp_path, output):
+@pytest.mark.parametrize("quote", ['"', "'"])
+def test_directly_named_output_cannot_replace_input(case, tmp_path, output, quote):
     fst = case()
-    _add_mooring(fst, output)
+    _add_mooring(fst, output, quote)
     (tmp_path / output).write_text("MoorDyn input\n")
     original = {p: p.read_bytes() for p in tmp_path.iterdir()}
     with pytest.raises(FileExistsError):
@@ -260,6 +263,21 @@ def test_file_named_by_a_module_input_is_protected(case, tmp_path):
     with pytest.raises(FileExistsError):
         write_decay_case(fst, "pitch", 8, tmax_s=600)
     assert (tmp_path / "OC4_decay_pitch_HydroDyn.dat").read_text() == "tower input\n"
+
+
+@pytest.mark.parametrize("link", ["symlink_to", "hardlink_to"])
+def test_linked_output_preserves_wamit_input_named_by_root(case, tmp_path, link):
+    # HydroDyn names a PotFile root. The .hst file is an implicit input.
+    fst = case()
+    hydro = tmp_path / "OC4_HydroDyn.dat"
+    hydro.write_text(set_value(HD, "PotFile", '"OC4"'))
+    restoring = tmp_path / "OC4.hst"
+    restoring.write_text("3 3 1.0\n")
+    getattr(tmp_path / "OC4_decay_pitch_HydroDyn.dat", link)(restoring)
+    original = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    with pytest.raises(FileExistsError):
+        write_decay_case(fst, "pitch", 8, tmax_s=600)
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == original
 
 
 def test_unrelated_mooring_input_still_writes(case, tmp_path):
