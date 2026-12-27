@@ -419,7 +419,7 @@ def test_router_proportioner_minimum_per_fire(tmp_path, policy, hose, design, ok
         assert any("small" in msg and "200" in msg and "500" in msg for msg in result["messages"])
 
 
-@pytest.mark.parametrize("missing", ["", "  ", None])
+@pytest.mark.parametrize("missing", ["", "  ", None, True, False])
 def test_router_rejects_fictitious_junction(tmp_path, missing):
     cfg = _base_config(tmp_path)
     hyd = cfg["foam_system_sizing"]["hydraulics"]
@@ -440,10 +440,28 @@ def test_router_rejects_fictitious_junction(tmp_path, missing):
     with pytest.raises(ValueError, match=r"terminals\[0\]\.node"):
         router(cfg)
     hyd["terminals"][0]["node"] = "A"
-    del hyd["pump"]["node"]
+    hyd["pump"]["node"] = missing
     with pytest.raises(ValueError, match=r"pump\.node"):
         router(cfg)
-    hyd["pump"]["node"] = "PUMP"
+
+
+@pytest.mark.parametrize("numbered", [True, False], ids=["integer-nodes", "default-pump"])
+def test_router_hydraulic_node_ids(tmp_path, numbered):
+    cfg = _base_config(tmp_path)
+    hyd = cfg["foam_system_sizing"]["hydraulics"]
+    hyd["pump"]["rated_head_m"] = 75
+    if numbered:
+        hyd["pump"]["node"] = 1
+    else:
+        del hyd["pump"]["node"]
+    start, junction, end = (1, 0, 2) if numbered else ("PUMP", "J", "A")
+    hyd["runs"] = [
+        {"from": start, "to": junction, "length_m": 10, "diameter_mm": 100},
+        {"from": junction, "to": end, "length_m": 90, "diameter_mm": 100},
+    ]
+    hyd["terminals"] = [{"node": end, "flow_lpm": 1000, "required_pressure_bar": 7}]
     result = router(cfg)["foam_system_sizing"]["hydraulics_result"]
+    assert result["governing_terminal"] == str(end)
+    # 7 bar gives 71.3801 m plus 5.6805 m Hazen-Williams loss over 100 m.
     assert result["required_pump_head_m"] == pytest.approx(77.061, abs=0.001)
     assert not result["pump_head_ok"]
