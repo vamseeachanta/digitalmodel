@@ -93,10 +93,22 @@ CHANGES = [{
         "NaN noise_std in SyntheticMMS returned the noiseless truth and an infinite one "
         "gave infinite motions (F19). All are now refused with ValueError."
     ),
+}, {
+    "revision": "H", "date": "2026-12-27",
+    "change": (
+        "Review reference_compare, the forecast-against-reference error by lead time, "
+        "and work it by hand: a 1 m, 10 s cosine sampled at 0.5 s over two 20 s bins "
+        "has m0 = 0.5 m2, so a reference of s times the forecast gives nrmse = |1 - s|: "
+        "1 against a flat sea, 0 against itself, 2 against its negative and 0.5 at half "
+        "height, with 40 samples per bin. One fix: a component with a NaN phase or "
+        "heading, or an infinite or boolean amplitude, returned NaN (or a silent 1 m) in "
+        "a bin holding samples, which reads like an empty bin (F20). It is now refused "
+        "by name."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "measured_source.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "measured_source.py", "reference_compare.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
@@ -105,6 +117,7 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py",
     "tests/motion_forecast/test_rao_mirror_7107.py",
     "tests/motion_forecast/test_measured_inputs_7107.py",
+    "tests/motion_forecast/test_reference_compare_inputs_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
@@ -229,6 +242,49 @@ def calculate():
         "wave_forecast": calculate_wave_forecast(),
         "rao_mirror": calculate_rao_mirror(),
         "measured": calculate_measured(),
+        "reference_compare": calculate_reference_compare(),
+    }
+
+
+def calculate_reference_compare():
+    """reference_compare: one-component hand cases and refusal F20 [H]."""
+    import math
+
+    import numpy as np
+
+    from digitalmodel.motion_forecast.models import WaveComponent, WaveForecast
+    from digitalmodel.motion_forecast.reference_compare import error_vs_lead
+    from digitalmodel.motion_forecast.wave_forecast import surface_elevation
+
+    omega = 2 * math.pi / 10.0
+    t = np.arange(0.0, 40.0, 0.5)
+    edges = [0.0, 20.0, 40.0]
+
+    def forecast(**component):
+        return WaveForecast([WaveComponent(**{"omega": omega, "amplitude": 1.0, "phase": 0.0,
+                                              "heading": 0.0, **component})], horizon=40.0)
+
+    def refusal(**component):
+        try:
+            error_vs_lead(forecast(**component), np.zeros_like(t), 0.0, 0.0, t, lead_edges=edges)
+            return "accepted"
+        except (TypeError, ValueError) as exc:
+            return str(exc)
+
+    f = forecast()
+    eta = surface_elevation(f, 0.0, 0.0, t)
+    cases = {}
+    for name, scale in (("flat_sea", 0.0), ("itself", 1.0), ("negative", -1.0), ("half_height", 0.5)):
+        out = error_vs_lead(f, scale * eta, 0.0, 0.0, t, lead_edges=edges)
+        cases[name] = {"scale": scale, "nrmse": [float(v) for v in out["nrmse"]]}
+    return {
+        "period_s": 10.0, "dt_s": 0.5, "lead_edges_s": edges,
+        "lead_s": [float(v) for v in out["lead"]], "count": [int(v) for v in out["count"]],
+        "cases": cases,
+        "nan_phase_refusal": refusal(phase=math.nan),
+        "nan_heading_refusal": refusal(heading=math.nan),
+        "infinite_amplitude_refusal": refusal(amplitude=math.inf),
+        "bool_amplitude_refusal": refusal(amplitude=True),
     }
 
 
@@ -450,6 +506,7 @@ def render(data):
     wf = data["wave_forecast"]
     rm = data["rao_mirror"]
     me = data["measured"]
+    rc = data["reference_compare"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -472,7 +529,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4) and from revision G <code>measured</code> and <code>measured_source</code> (section 5.6): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6) and from revision H <code>reference_compare</code> (section 5.7): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -510,6 +567,9 @@ nav a {{ margin-right: 1em; }}
 <h3>5.6 Measured-motion record and ingest: measured and measured_source</h3>
 <p>Revision G covers <code>measured</code> (<code>MeasuredMotion</code>, <code>now</code>, <code>at_now</code>, <code>window</code>) and <code>measured_source</code> (<code>MeasuredMotionSource</code>, <code>SyntheticMMS</code>, <code>from_csv</code>). A record's now is its last sample. A record from 100 to 160 s at 1 s with heave 0.01 t m, cut to a 20 s window, keeps t &ge; 160 - 20 = 140 s, so 160 - 140 + 1 = 21 samples (API {me['window']['n_samples']}, first {me['window']['first_t_s']:.1f} s, now {me['window']['now_s']:.1f} s), and heave now is 1.600 m (API {me['window']['heave_now_m']:.6f} m) [H, T]. A two-row CSV at 10.0 and 10.5 s has now = 10.5 s (API {me['csv']['now_s']:.1f} s) with the second row's heave 0.75 m and roll 1.5 deg (API {me['csv']['heave_now_m']:.2f} m, {me['csv']['roll_now_deg']:.1f} deg) [H, T].</p>
 <p>An infinite time stamp is now refused ("{esc(me['infinite_time_refusal'])}") (F17). A NaN window length is refused by name ("{esc(me['nan_window_refusal'][:80])}"), and so is True ("{esc(me['bool_window_refusal'][:80])}") (F18). <code>SyntheticMMS</code> refuses a negative noise ("{esc(me['negative_noise_refusal'])}") and a NaN noise ("{esc(me['nan_noise_refusal'])}") (F19) [T]. The seeded noise draw itself is not checked by hand. A NaN in a DOF series is kept as a sensor dropout, which <code>aggregate_skill</code> already excludes (F9).</p>
+<h3>5.7 Forecast against a reference surface: reference_compare</h3>
+<p>Revision H covers <code>error_vs_lead</code>, which bins the forecast-minus-reference surface error at one point by lead time and normalises its RMS by the forecast standard deviation, nrmse = rms(&eta;<sub>f</sub> - &eta;<sub>ref</sub>) / &radic;m<sub>0</sub> with m<sub>0</sub> = &Sigma; a<sub>i</sub><sup>2</sup>/2 [S]. One component of 1 m and 10 s, sampled at 0.5 s from 0 to 39.5 s into the bins 0-20 s and 20-40 s, gives m<sub>0</sub> = 0.5 m<sup>2</sup>, 40 samples per bin (API {rc['count'][0]} and {rc['count'][1]}) and bin centres 10 and 30 s. Each bin holds two whole periods, so the mean of cos<sup>2</sup> is exactly 1/2. A reference of s &times; &eta;<sub>f</sub> leaves (1 - s) &eta;<sub>f</sub>, so nrmse = |1 - s|: 1 against a flat sea (API {rc['cases']['flat_sea']['nrmse'][0]:.12f}), 0 against itself (API {rc['cases']['itself']['nrmse'][0]:.12f}), 2 against its negative (API {rc['cases']['negative']['nrmse'][0]:.12f}) and 0.5 at half height (API {rc['cases']['half_height']['nrmse'][0]:.12f}), the same in both bins [H, T].</p>
+<p>A component with a NaN phase ("{esc(rc['nan_phase_refusal'][:80])}"), a NaN heading ("{esc(rc['nan_heading_refusal'][:80])}"), an infinite amplitude ("{esc(rc['infinite_amplitude_refusal'][:80])}") or a boolean amplitude ("{esc(rc['bool_amplitude_refusal'][:80])}") is now refused (F20) [T]. The reference record itself is the caller's; no reference solver output is compared here.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -539,6 +599,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F17, fixed (revision G).</b> <code>MeasuredMotion</code> refused a NaN time stamp only through its ascending check, and accepted an infinite one, which then became now. Every time stamp must now be finite [S, T].</li>
 <li><b>F18, fixed (revision G).</b> <code>window(NaN)</code> passed the &gt; 0 check and failed later with "t must be a non-empty 1-D array"; <code>window(True)</code> was read as 1 s. The length must now be a finite number above 0, and a boolean is refused [S, T].</li>
 <li><b>F19, fixed (revision G).</b> <code>SyntheticMMS</code> with a negative or NaN <code>noise_std</code> returned the noiseless truth and recorded the bad value in its metadata; an infinite one gave infinite motions. The noise must now be finite and 0 or above [S, T].</li>
+<li><b>F20, fixed (revision H).</b> <code>error_vs_lead</code> checked the time, reference and lead arrays but not the forecast components. A NaN phase or heading, or an infinite amplitude, returned NaN nrmse in a bin holding 40 samples, which reads like an empty bin; a boolean amplitude was read as 1 m. Each component's amplitude, phase and heading must now be a finite number [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
@@ -586,6 +647,11 @@ Revision G reviews `measured` and `measured_source`: a 20 s window on a
 record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three
 input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
 window length; F19: a negative, NaN or infinite `noise_std`).
+
+Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
+itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
+fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
+refused instead of returning NaN in a bin with samples).
 
 Rebuild from the repository root:
 
