@@ -28,6 +28,34 @@ class ThermalChecks(unittest.TestCase):
             fire_water_demand_screen("ordinary_2", sprinkler_k=5.6, **args)
         r = fire_water_demand_screen("ordinary_2", sprinkler_k=8, **args)
         self.assertEqual(r["end_sprinkler_pressure_psi"], 6.25)
+        self.assertFalse(any("Minimum sprinkler K" in w for w in r["warnings"]))
+        # Table 9-3 minimum K, bands <=30 / >30-45 / >45-60 ft.
+        minima = {"light": (5.6, 11.2, 11.2), "ordinary_1": (8.0, 11.2, 11.2),
+                  "extra_1": (11.2, 11.2, 11.2)}
+        for hazard, row in minima.items():
+            for height, k_min in zip((20, 40, 50), row):
+                for system in ("wet", "dry"):
+                    case = dict(criteria="ufc_3_600_01", ceiling_height_ft=height,
+                                sprinkler_coverage_ft2=100, system_type=system)
+                    with self.subTest(hazard=hazard, height=height, system=system):
+                        with self.assertRaisesRegex(ValueError, f"at least {k_min}"):
+                            fire_water_demand_screen(hazard, sprinkler_k=k_min - 0.1, **case)
+                        fire_water_demand_screen(hazard, sprinkler_k=k_min, **case)
+        # The review's cases: extra <=30 ft at K 5.6, ordinary 40 ft at K 8.0.
+        with self.assertRaisesRegex(ValueError, "at least 11.2"):
+            fire_water_demand_screen("extra_1", sprinkler_k=5.6, **args)
+        with self.assertRaisesRegex(ValueError, "at least 11.2"):
+            fire_water_demand_screen("ordinary_2", sprinkler_k=8.0, **dict(args, ceiling_height_ft=40))
+        # NumPy integer K is a real scalar; non-real K is refused.
+        import numpy as np
+        self.assertEqual(fire_water_demand_screen("ordinary_2", sprinkler_k=np.int32(8), **args)
+                         ["end_sprinkler_pressure_psi"], 6.25)
+        for bad in (math.nan, math.inf, None, True, np.bool_(True), "8", 8j,
+                    np.timedelta64(8, "s"), np.datetime64("2020-01-01"), np.array([8.0]),
+                    np.ma.masked):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                fire_water_demand_screen("ordinary_2", sprinkler_k=bad,
+                                         **dict(args, sprinkler_coverage_ft2=100))
 
     def test_engine_air(self):
         with self.assertRaisesRegex(ValueError, "m_ad"):
@@ -104,4 +132,6 @@ class ThermalChecks(unittest.TestCase):
     def test_rti_source(self):
         r = rack_thermal_budget(1000, 10, 1, 20, 20, .8, 22, 1000, server_air_dt_k=10)
         self.assertAlmostEqual(r["rti_pct"], 35.104, places=3)
-        self.assertIn("114(2), 2008", " ".join(r["edition_basis"]))
+        basis = " ".join(r["edition_basis"])
+        self.assertIn("Herrlin, Return Temperature Index, ASHRAE Transactions, 2008", basis)
+        self.assertIn("114(2) and Eq. 2 assumed", basis)

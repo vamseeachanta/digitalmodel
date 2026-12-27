@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from digitalmodel.common import validate
+
 GAL_TO_M3 = 3.785411784e-3
 PSI_PER_FT_WATER = 0.433
 
@@ -86,12 +88,12 @@ UFC_TABLE_9_3: dict[str, dict[str, tuple[tuple[float, float], ...]]] = {
     "extra": {"wet": ((0.3, 2500.0), (0.3, 3600.0), (0.5, 3000.0)),
               "dry": ((0.3, 3500.0), (0.3, 4600.0), (0.5, 4000.0))},
 }
-# Change 6, Table 9-3. Minimum K by ceiling band. None means that the
-# minimum has not been established for this screen.
-UFC_MIN_K = {
-    "light": (None, None, None),
-    "ordinary": (8.0, None, None),
-    "extra": (None, None, None),
+# Change 6, Table 9-3 "Minimum K-Factor" rows (gpm/psi^0.5), by the same
+# ceiling bands. Wet and dry columns give the same K in every band.
+UFC_MIN_K: dict[str, tuple[float, float, float]] = {
+    "light": (5.6, 11.2, 11.2),
+    "ordinary": (8.0, 11.2, 11.2),
+    "extra": (11.2, 11.2, 11.2),
 }
 # UFC 3-600-01 Table 9-4: hose gpm (ceilings <= 60 ft) and duration min.
 UFC_TABLE_9_4: dict[str, tuple[float, float]] = {
@@ -116,16 +118,20 @@ REQUIREMENTS_SET_ELSEWHERE = (
 
 def _number(name: str, value: object, *, allow_zero: bool = False,
             allow_negative: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
-    x = float(value)
-    if not math.isfinite(x):
-        raise ValueError(f"{name} must be finite, got {value!r}")
-    if allow_negative:
-        return x
-    if x < 0 or (x == 0 and not allow_zero):
-        raise ValueError(f"{name} must be {'>= 0' if allow_zero else '> 0'}, got {value!r}")
-    return x
+    """Real finite scalar via ``digitalmodel.common.validate``; > 0 by default.
+
+    Python and NumPy real scalars (including int32 and 0-d arrays) are
+    accepted. Booleans, None, NaN, inf, complex, text, timedelta/datetime
+    and arrays are refused. Every refusal is raised as ValueError.
+    """
+    try:
+        if allow_negative:
+            return validate.finite(name, value)
+        if allow_zero:
+            return validate.non_negative(name, value)
+        return validate.positive(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def hazen_williams_psi_per_ft(flow_gpm: float, c_factor: float, diameter_in: float) -> float:
@@ -287,9 +293,7 @@ def fire_water_demand_screen(
         k = _number("sprinkler_k", sprinkler_k)
         if criteria == "ufc_3_600_01":
             minimum = UFC_MIN_K[group][band]
-            if minimum is None:
-                warnings.append("Minimum sprinkler K for this UFC band is not established")
-            elif k < minimum:
+            if k < minimum:
                 raise ValueError(f"sprinkler_k must be at least {minimum} for this UFC band")
         cov = _number("sprinkler_coverage_ft2", sprinkler_coverage_ft2)
         q_end = density * cov
