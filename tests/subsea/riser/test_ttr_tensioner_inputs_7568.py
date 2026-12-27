@@ -98,7 +98,7 @@ def test_n_nodes_is_a_whole_count_of_at_least_three(bad):
 @pytest.mark.parametrize("bad", [[(0.1143, math.nan)], [(0.1143, True)], [(np.timedelta64(1, "s"), 0.006)],
                                  [(0.1143, 0.0)], [(-0.1143, 0.006)], [(0.1143,)], (0.1143, 0.00688),
                                  [(0.1143, "0.006")], [(0.1143, 1j)],
-                                 np.ma.masked_array([[0.1143, 0.00688]], mask=[[False, True]])],
+                                 [[]], np.ma.masked_array([[0.1143, 0.00688]], mask=[[False, True]])],
                          ids=repr)
 def test_inner_strings_refuse_bad_pairs(bad):
     with pytest.raises((TypeError, ValueError), match="inner_strings"):
