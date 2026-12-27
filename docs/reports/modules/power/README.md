@@ -33,6 +33,29 @@ isochronous rating goes to the droop units at a lower frequency (700 kW at
 57.9 Hz for a 500 kW isochronous and a 1000 kW, 5 % droop unit at 1200 kW)
 instead of being reported as unserved.
 
+The ninth revision reviews `protection/fault_current` against the IAEI July/August 2018 worked
+example: 1804.220 A full load, 0.973 % source impedance and 26,835 A at the
+480 V bus (26,845 A published from rounded intermediates); 31,378 A on an
+infinite bus. No code change; F14 (the rating check does not use
+`within_limit`) is open.
+
+Revision J fixes F14: the interrupting-rating check uses `within_limit`, so a
+rating equal to the computed fault current within 1e-9 relative is satisfied.
+The reported margin is unchanged.
+
+Revision L reviews `microgrid/island_detector`: a four-sample least-squares ROCOF of
+-0.95 Hz/s and a 350 to 10 degree vector shift of 20 degrees are worked by
+hand. It fixes F15 (ROCOF from time and frequency lists of unequal length) and
+F16 (a NaN sample or angle, or equal timestamps, read as no trip); both are
+now refused with ValueError.
+
+Revision M reviews `protection/relay_coordination`: a very-inverse grading case is worked by
+hand (0.689081 s downstream, 2.616167 s upstream at 2000 A). It fixes F17 (a
+negative or NaN required margin, which passed a pair whose upstream relay
+trips first) and F18 (NaN, infinite or negative differential settings and a
+non-positive instantaneous pickup were stored); both are now refused with
+ValueError.
+
 Rebuild from the repository root:
 
 ```sh

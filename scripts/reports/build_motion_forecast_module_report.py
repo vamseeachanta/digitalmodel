@@ -71,16 +71,53 @@ CHANGES = [{
         "aperture and 0 s for an energetic fraction of 0 (F16). All are now refused "
         "with ValueError."
     ),
+}, {
+    "revision": "F", "date": "2026-12-27",
+    "change": (
+        "Fix F7: GridRAO takes mirror_xz for a hull symmetric about its xz plane. A "
+        "0-180 deg grid is extended to -180-180 deg by the reflection y -> -y (heading "
+        "beta to -beta): surge, heave and pitch keep their sign, sway, roll and yaw "
+        "change it (derived here). Worked by hand on a three-heading grid: yaw at 270 "
+        "deg is minus yaw at 90 deg. The option is off by default, and a grid that does "
+        "not run from 0 to 180 deg is refused."
+    ),
+}, {
+    "revision": "G", "date": "2026-12-27",
+    "change": (
+        "Review measured and measured_source, the measured-motion record and its "
+        "ingest, and work them by hand: a 20 s window on a record from 100 to 160 s at "
+        "1 s keeps t >= 140 s, so 21 samples, and a two-row CSV has now = 10.5 s with "
+        "the second row's values. Three fixes: an infinite time stamp passed the "
+        "ascending check and became now (F17); window(NaN) raised 't must be a "
+        "non-empty 1-D array' and window(True) was read as 1 s (F18); a negative or "
+        "NaN noise_std in SyntheticMMS returned the noiseless truth and an infinite one "
+        "gave infinite motions (F19). All are now refused with ValueError."
+    ),
+}, {
+    "revision": "H", "date": "2026-12-27",
+    "change": (
+        "Review reference_compare, the forecast-against-reference error by lead time, "
+        "and work it by hand: a 1 m, 10 s cosine sampled at 0.5 s over two 20 s bins "
+        "has m0 = 0.5 m2, so a reference of s times the forecast gives nrmse = |1 - s|: "
+        "1 against a flat sea, 0 against itself, 2 against its negative and 0.5 at half "
+        "height, with 40 samples per bin. One fix: a component with a NaN phase or "
+        "heading, or an infinite or boolean amplitude, returned NaN (or a silent 1 m) in "
+        "a bin holding samples, which reads like an empty bin (F20). It is now refused "
+        "by name."
+    ),
 }]
 LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py", "wave_forecast.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "criteria_defaults.yml",
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "measured_source.py", "reference_compare.py", "criteria_defaults.yml",
     "docs/agent-pack.md")] + [
     "tests/motion_forecast/test_skill.py",
     "tests/motion_forecast/test_feedback.py",
     "tests/motion_forecast/test_skill_feedback_inputs_7107.py",
     "tests/motion_forecast/test_wave_source_inputs_7107.py",
     "tests/motion_forecast/test_wave_forecast_inputs_7107.py",
+    "tests/motion_forecast/test_rao_mirror_7107.py",
+    "tests/motion_forecast/test_measured_inputs_7107.py",
+    "tests/motion_forecast/test_reference_compare_inputs_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
@@ -203,6 +240,94 @@ def calculate():
         "loop": calculate_loop(),
         "wave_source": calculate_wave_source(),
         "wave_forecast": calculate_wave_forecast(),
+        "rao_mirror": calculate_rao_mirror(),
+        "measured": calculate_measured(),
+        "reference_compare": calculate_reference_compare(),
+    }
+
+
+def calculate_reference_compare():
+    """reference_compare: one-component hand cases and refusal F20 [H]."""
+    import math
+
+    import numpy as np
+
+    from digitalmodel.motion_forecast.models import WaveComponent, WaveForecast
+    from digitalmodel.motion_forecast.reference_compare import error_vs_lead
+    from digitalmodel.motion_forecast.wave_forecast import surface_elevation
+
+    omega = 2 * math.pi / 10.0
+    t = np.arange(0.0, 40.0, 0.5)
+    edges = [0.0, 20.0, 40.0]
+
+    def forecast(**component):
+        return WaveForecast([WaveComponent(**{"omega": omega, "amplitude": 1.0, "phase": 0.0,
+                                              "heading": 0.0, **component})], horizon=40.0)
+
+    def refusal(**component):
+        try:
+            error_vs_lead(forecast(**component), np.zeros_like(t), 0.0, 0.0, t, lead_edges=edges)
+            return "accepted"
+        except (TypeError, ValueError) as exc:
+            return str(exc)
+
+    f = forecast()
+    eta = surface_elevation(f, 0.0, 0.0, t)
+    cases = {}
+    for name, scale in (("flat_sea", 0.0), ("itself", 1.0), ("negative", -1.0), ("half_height", 0.5)):
+        out = error_vs_lead(f, scale * eta, 0.0, 0.0, t, lead_edges=edges)
+        cases[name] = {"scale": scale, "nrmse": [float(v) for v in out["nrmse"]]}
+    return {
+        "period_s": 10.0, "dt_s": 0.5, "lead_edges_s": edges,
+        "lead_s": [float(v) for v in out["lead"]], "count": [int(v) for v in out["count"]],
+        "cases": cases,
+        "nan_phase_refusal": refusal(phase=math.nan),
+        "nan_heading_refusal": refusal(heading=math.nan),
+        "infinite_amplitude_refusal": refusal(amplitude=math.inf),
+        "bool_amplitude_refusal": refusal(amplitude=True),
+    }
+
+
+def calculate_measured():
+    """measured and measured_source: window and CSV hand cases, refusals F17, F18, F19 [H]."""
+    import tempfile
+
+    import numpy as np
+
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.measured_source import SyntheticMMS, from_csv
+    from digitalmodel.motion_forecast.models import DOF_NAMES
+
+    def record(t):
+        t = np.asarray(t, dtype=float)
+        return MeasuredMotion(t=t, dof={d: (0.01 * t if d == "heave" else np.zeros_like(t))
+                                        for d in DOF_NAMES})
+
+    def refusal(make):
+        try:
+            make()
+            return "accepted"
+        except ValueError as exc:
+            return str(exc)
+
+    w = record(np.arange(100.0, 161.0, 1.0)).window(20.0)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "mru.csv"
+        path.write_text("t,surge,sway,heave,roll,pitch,yaw\n10.0,0,0,0.5,1.0,0,0\n"
+                        "10.5,0,0,0.75,1.5,0,0\n", encoding="utf-8")
+        csv = from_csv(str(path))
+    truth = record([0.0, 1.0, 2.0, 3.0])
+    return {
+        "window": {"t_range_s": [100.0, 160.0], "dt_s": 1.0, "seconds": 20.0,
+                   "n_samples": int(w.t.size), "first_t_s": float(w.t[0]), "now_s": w.now,
+                   "heave_now_m": w.at_now()["heave"]},
+        "csv": {"rows": 2, "now_s": csv.now, "heave_now_m": csv.at_now()["heave"],
+                "roll_now_deg": csv.at_now()["roll"]},
+        "infinite_time_refusal": refusal(lambda: record([0.0, 1.0, float("inf")])),
+        "nan_window_refusal": refusal(lambda: truth.window(float("nan"))),
+        "bool_window_refusal": refusal(lambda: truth.window(True)),
+        "negative_noise_refusal": refusal(lambda: SyntheticMMS(truth, noise_std=-0.1)),
+        "nan_noise_refusal": refusal(lambda: SyntheticMMS(truth, noise_std=float("nan"))),
     }
 
 
@@ -223,6 +348,48 @@ def calculate_wave_source():
             out[key] = "accepted"
         except ValueError as exc:
             out[key] = str(exc)
+    return out
+
+
+def calculate_rao_mirror():
+    """GridRAO mirror_xz (F7): a 0-90-180 deg grid queried at 270 deg [H]."""
+    from types import SimpleNamespace
+
+    from digitalmodel.motion_forecast import GridRAO
+    from digitalmodel.motion_forecast.conventions import RAOSource
+
+    nodes = {"sway": (0.6, 40.0), "yaw": (0.2, 100.0)}   # amplitude, phase at 90 deg
+
+    def grid(headings):
+        def dof_data(dof):
+            amp, phase = nodes.get(dof, (1.0, 0.0))
+            row = [amp if h == 90.0 else 0.0 for h in headings]
+            return SimpleNamespace(amplitude=[row, row],
+                                   phase=[[phase if h == 90.0 else 0.0 for h in headings]] * 2)
+        return SimpleNamespace(frequencies=[0.5, 1.0], headings=headings,
+                               get_dof_data=dof_data)
+
+    def refusal(make):
+        try:
+            make()
+            return "accepted"
+        except ValueError as exc:
+            return str(exc)
+
+    half = grid([0.0, 90.0, 180.0])
+    out = {"headings_deg": half.headings,
+           "nodes_at_90_deg": {k: list(v) for k, v in nodes.items()},
+           "unmirrored_270_refusal": refusal(
+               lambda: GridRAO(half, RAOSource.ORCAFLEX).H("yaw", 0.5, 270.0)),
+           "quarter_grid_refusal": refusal(
+               lambda: GridRAO(grid([0.0, 90.0]), RAOSource.ORCAFLEX, mirror_xz=True))}
+    g = GridRAO(half, RAOSource.ORCAFLEX, mirror_xz=True)
+    for dof in ("sway", "yaw", "heave"):
+        h = g.H(dof, 0.5, 270.0)
+        # Rounded to 1e-12: the last binary digit of |e^(i phase)| differs between
+        # NumPy builds, and the report must rebuild byte for byte everywhere.
+        out[f"{dof}_270"] = {"amplitude": round(abs(h), 12),
+                             "phase_deg": round(math.degrees(math.atan2(h.imag, h.real)), 12)}
     return out
 
 
@@ -337,6 +504,9 @@ def render(data):
     lp = data["loop"]
     ws = data["wave_source"]
     wf = data["wave_forecast"]
+    rm = data["rao_mirror"]
+    me = data["measured"]
+    rc = data["reference_compare"]
     loop_rows = "".join(
         f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
         f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
@@ -359,7 +529,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) and from revision E <code>wave_forecast</code> (section 5.4): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), from revision D <code>wave_source</code> (section 5.3) from revision E <code>wave_forecast</code> (section 5.4), from revision G <code>measured</code> and <code>measured_source</code> (section 5.6) and from revision H <code>reference_compare</code> (section 5.7): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -391,6 +561,15 @@ nav a {{ margin-right: 1em; }}
 <p>Revision D covers <code>wave_source</code> (<code>jonswap_spectrum</code>, <code>bin_spectrum</code>, <code>synthesize_forecast</code>). Each component has amplitude a = (2 S d&omega;)<sup>0.5</sup>, and the bins are scaled so that the sum of a<sup>2</sup> / 2 is Hs<sup>2</sup> / 16. One bin from 0.5 to 1.0 rad/s therefore holds all of it: for Hs = 2 m the component is at the bin centre, 0.75 rad/s (API {ws['one_bin']['omega_rad_s']:.6f} rad/s), with a = (2 x 4 / 16)<sup>0.5</sup> = 0.707107 m (API {ws['one_bin']['amplitude_m']:.6f} m). For Hs = 3 m, Tp = 10 s over the default {ws['default_bins']['n_components']} bins the sum is 9 / 16 = 0.5625 m<sup>2</sup> (API {ws['default_bins']['variance_m2']:.6f} m<sup>2</sup>) [H, T]. Zero components are now refused ("{esc(ws['zero_components_refusal'])}"), and so is a NaN heading ("{esc(ws['nan_heading_refusal'])}") [T].</p>
 <h3>5.4 Short-crested forecast and horizons: wave_forecast</h3>
 <p>Revision E covers <code>wave_forecast</code> (<code>coherence_horizon</code>, <code>dpz_horizon</code>, <code>directional_spread</code>, <code>synthesize_directional_forecast</code>, <code>surface_elevation</code>). <code>dpz_horizon</code> takes the deep-water group velocity c<sub>g</sub> = g / (2 &omega;), so 1 / c<sub>g</sub> = 2 &omega; / g. Two equal components at 0.5 and 1.0 rad/s both fall in the default 0.9 energetic fraction, and a 1000 m aperture gives &tau; = 1000 x (2 x 1.0 - 2 x 0.5) / 9.80665 = 101.971621 s (API {wf['dpz_two_components']['horizon_s']:.6f} s) [H, T]. Zero frequency bins are now refused ("{esc(wf['zero_frequencies_refusal'])}"), and so are a NaN mean heading ("{esc(wf['nan_mean_heading_refusal'])}"), a NaN aperture ("{esc(wf['nan_aperture_refusal'][:80])}") and an energetic fraction of 0 ("{esc(wf['zero_fraction_refusal'])}") [T].</p>
+<h3>5.5 Port-starboard mirror of a half-symmetric RAO: GridRAO</h3>
+<p>Revision F fixes F7 with the option <code>mirror_xz</code> of <code>GridRAO</code>. For a hull symmetric about its xz plane, with the RAO origin on the centreline, the reflection y &rarr; -y sends the wave heading &beta; to -&beta;. Surge, heave and pitch keep their sign; sway, roll and yaw change it, so H(&omega;, -&beta;) = -H(&omega;, &beta;) for those three (derived here, not a cited clause). A grid from 0 to 180 deg is then extended to -180 to 180 deg, and 180 to 360 deg is reached by the existing 360 deg shift [S].</p>
+<p>On a 0, 90 and 180 deg grid with sway 0.6 at 40 deg and yaw 0.2 at 100 deg at 90 deg, the mirrored transfer at 270 deg is sway {rm['sway_270']['amplitude']:.6f} at {rm['sway_270']['phase_deg']:.6f} deg (hand 0.6 at 40 - 180 = -140 deg) and yaw {rm['yaw_270']['amplitude']:.6f} at {rm['yaw_270']['phase_deg']:.6f} deg (hand 0.2 at -80 deg). Heave keeps {rm['heave_270']['amplitude']:.6f} at {rm['heave_270']['phase_deg']:.6f} deg [H, T]. Without the option the 270 deg query still raises "{esc(rm['unmirrored_270_refusal'][:80])}". A 0 to 90 deg grid is refused for mirroring ("{esc(rm['quarter_grid_refusal'][:72])}"), because its mirror would leave 90 to 270 deg uncovered [T]. The symmetry of the hull is the caller's statement and is not checked.</p>
+<h3>5.6 Measured-motion record and ingest: measured and measured_source</h3>
+<p>Revision G covers <code>measured</code> (<code>MeasuredMotion</code>, <code>now</code>, <code>at_now</code>, <code>window</code>) and <code>measured_source</code> (<code>MeasuredMotionSource</code>, <code>SyntheticMMS</code>, <code>from_csv</code>). A record's now is its last sample. A record from 100 to 160 s at 1 s with heave 0.01 t m, cut to a 20 s window, keeps t &ge; 160 - 20 = 140 s, so 160 - 140 + 1 = 21 samples (API {me['window']['n_samples']}, first {me['window']['first_t_s']:.1f} s, now {me['window']['now_s']:.1f} s), and heave now is 1.600 m (API {me['window']['heave_now_m']:.6f} m) [H, T]. A two-row CSV at 10.0 and 10.5 s has now = 10.5 s (API {me['csv']['now_s']:.1f} s) with the second row's heave 0.75 m and roll 1.5 deg (API {me['csv']['heave_now_m']:.2f} m, {me['csv']['roll_now_deg']:.1f} deg) [H, T].</p>
+<p>An infinite time stamp is now refused ("{esc(me['infinite_time_refusal'])}") (F17). A NaN window length is refused by name ("{esc(me['nan_window_refusal'][:80])}"), and so is True ("{esc(me['bool_window_refusal'][:80])}") (F18). <code>SyntheticMMS</code> refuses a negative noise ("{esc(me['negative_noise_refusal'])}") and a NaN noise ("{esc(me['nan_noise_refusal'])}") (F19) [T]. The seeded noise draw itself is not checked by hand. A NaN in a DOF series is kept as a sensor dropout, which <code>aggregate_skill</code> already excludes (F9).</p>
+<h3>5.7 Forecast against a reference surface: reference_compare</h3>
+<p>Revision H covers <code>error_vs_lead</code>, which bins the forecast-minus-reference surface error at one point by lead time and normalises its RMS by the forecast standard deviation, nrmse = rms(&eta;<sub>f</sub> - &eta;<sub>ref</sub>) / &radic;m<sub>0</sub> with m<sub>0</sub> = &Sigma; a<sub>i</sub><sup>2</sup>/2 [S]. One component of 1 m and 10 s, sampled at 0.5 s from 0 to 39.5 s into the bins 0-20 s and 20-40 s, gives m<sub>0</sub> = 0.5 m<sup>2</sup>, 40 samples per bin (API {rc['count'][0]} and {rc['count'][1]}) and bin centres 10 and 30 s. Each bin holds two whole periods, so the mean of cos<sup>2</sup> is exactly 1/2. A reference of s &times; &eta;<sub>f</sub> leaves (1 - s) &eta;<sub>f</sub>, so nrmse = |1 - s|: 1 against a flat sea (API {rc['cases']['flat_sea']['nrmse'][0]:.12f}), 0 against itself (API {rc['cases']['itself']['nrmse'][0]:.12f}), 2 against its negative (API {rc['cases']['negative']['nrmse'][0]:.12f}) and 0.5 at half height (API {rc['cases']['half_height']['nrmse'][0]:.12f}), the same in both bins [H, T].</p>
+<p>A component with a NaN phase ("{esc(rc['nan_phase_refusal'][:80])}"), a NaN heading ("{esc(rc['nan_heading_refusal'][:80])}"), an infinite amplitude ("{esc(rc['infinite_amplitude_refusal'][:80])}") or a boolean amplitude ("{esc(rc['bool_amplitude_refusal'][:80])}") is now refused (F20) [T]. The reference record itself is the caller's; no reference solver output is compared here.</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -407,7 +586,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F4, fixed.</b> The YAML loader now rejects booleans, text and non-finite numbers in thresholds, offsets and alpha [S, T].</li>
 <li><b>F5, fixed.</b> A single time is valid for displacement. Velocity requires at least two strictly increasing sample times and raises ValueError for a shorter grid [S, T].</li>
 <li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
-<li><b>F7, open.</b> A half-symmetric RAO (0-180 deg) is not mirrored for headings strictly between 180 and 360 deg. These queries raise [S].</li>
+<li><b>F7, fixed (revision F).</b> A half-symmetric RAO (0-180 deg) was not mirrored for headings strictly between 180 and 360 deg, and those queries raised. <code>GridRAO(..., mirror_xz=True)</code> now mirrors it by the xz-plane sign rule of section 5.5; without the option the queries still raise [S, T].</li>
 <li><b>F8, fixed.</b> The first-order difference gave 0.08120 m/s at t = 0. The three-point endpoint gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s against 0.05698 m/s analytically, a 0.86% difference. With only two times the derivative is the secant slope [H, S, T].</li>
 <li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>
 <li><b>F10, fixed.</b> <code>operability_summary</code> counted any value other than <code>DecisionState.GO</code> as not operable, so the text "GO" gave an operable fraction of 0 with no error. A value that is not a <code>DecisionState</code> now raises ValueError [S, T].</li>
@@ -417,10 +596,14 @@ nav a {{ margin-right: 1em; }}
 <li><b>F14, fixed.</b> <code>synthesize_directional_forecast</code> returned a forecast with no components for <code>n_freq</code> 0, so a 2 m sea had the maximum coherence horizon and no surface. It now refuses any value that is not an integer of 1 or more, True included [S, T].</li>
 <li><b>F15, fixed.</b> With <code>n_dir</code> 1 a NaN or infinite <code>mean_heading</code> was put on every component; with more headings it was reported only as a degenerate spread. It is now refused by name [S, T].</li>
 <li><b>F16, fixed.</b> <code>dpz_horizon</code> passed a NaN <code>aperture</code> through its &gt; 0 check and returned a NaN horizon. An <code>energetic_fraction</code> of 0 kept one component and returned 0 s, and a fraction above 1 was accepted. Both inputs are now checked: the aperture must be finite and positive, and the fraction must lie in (0, 1] [S, T].</li>
+<li><b>F17, fixed (revision G).</b> <code>MeasuredMotion</code> refused a NaN time stamp only through its ascending check, and accepted an infinite one, which then became now. Every time stamp must now be finite [S, T].</li>
+<li><b>F18, fixed (revision G).</b> <code>window(NaN)</code> passed the &gt; 0 check and failed later with "t must be a non-empty 1-D array"; <code>window(True)</code> was read as 1 s. The length must now be a finite number above 0, and a boolean is refused [S, T].</li>
+<li><b>F19, fixed (revision G).</b> <code>SyntheticMMS</code> with a negative or NaN <code>noise_std</code> returned the noiseless truth and recorded the bad value in its metadata; an infinite one gave infinite motions. The noise must now be finite and 0 or above [S, T].</li>
+<li><b>F20, fixed (revision H).</b> <code>error_vs_lead</code> checked the time, reference and lead arrays but not the forecast components. A NaN phase or heading, or an infinite amplitude, returned NaN nrmse in a bin holding 40 samples, which reads like an empty bin; a boolean amplitude was read as 1 m. Each component's amplitude, phase and heading must now be a finite number [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. The F7 mirror should be checked on a port-starboard pair from a diffraction run of a symmetric hull before it is used on solver output. Follow-up reports are recommended for the rest of the measured-motion loop (<code>reconcile</code>, <code>recalibrate</code>) and the top-tension transfer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -444,7 +627,7 @@ The [module report](index.html) reviews the core of `{PACKAGE}`
 criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
-finite criteria and endpoint derivatives. Four limitations remain open.
+finite criteria and endpoint derivatives. Three limitations remain open.
 
 Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
 carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
@@ -454,6 +637,21 @@ Revision E reviews `wave_forecast`: the predictable-zone width of two equal
 components is worked by hand (1000 / g = 101.971621 s for a 1000 m aperture),
 and three input faults are fixed (F14: zero frequency bins; F15: a non-finite
 mean heading; F16: a NaN aperture or an energetic fraction outside (0, 1]).
+
+Revision F fixes F7: `GridRAO(..., mirror_xz=True)` extends a 0-180 deg RAO
+to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
+derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
+at 270 deg.
+
+Revision G reviews `measured` and `measured_source`: a 20 s window on a
+record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three
+input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
+window length; F19: a negative, NaN or infinite `noise_std`).
+
+Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
+itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
+fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
+refused instead of returning NaN in a bin with samples).
 
 Rebuild from the repository root:
 
