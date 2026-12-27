@@ -1,0 +1,1 @@
+- Free-span cases: `seabed_span_frequency_for_case` gives the DNV-RP-F105 (2006) Table 6-1 single-span-on-seabed natural frequencies (C1 3.56, C2 4.0) with Leff from the recorded KV and KL (#7298).

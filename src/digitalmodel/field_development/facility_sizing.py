@@ -21,7 +21,8 @@ pump efficiency at the duty point. Motor and drive losses are excluded.
 """
 
 from dataclasses import dataclass
-from math import isfinite
+
+from digitalmodel.common.validate import in_range, non_negative, positive
 
 
 @dataclass(frozen=True)
@@ -53,12 +54,9 @@ def water_injection_pump_power(
     Raises:
         ValueError: An input is nonfinite or outside its permitted range.
     """
-    if not isfinite(flow_m3_s) or flow_m3_s < 0:
-        raise ValueError("flow_m3_s must be finite and nonnegative")
-    if not isfinite(pressure_rise_pa) or pressure_rise_pa <= 0:
-        raise ValueError("pressure_rise_pa must be finite and positive")
-    if not isfinite(efficiency) or not 0 < efficiency <= 1:
-        raise ValueError("efficiency must be finite and in (0, 1]")
+    flow_m3_s = non_negative("flow_m3_s", flow_m3_s)
+    pressure_rise_pa = positive("pressure_rise_pa", pressure_rise_pa)
+    efficiency = in_range("efficiency", efficiency, 0, 1, low_inclusive=False)
 
     # NIST SI prefix kilo: 1000 W per kW (reference above).
     hydraulic_power_kw = pressure_rise_pa * flow_m3_s / 1000.0
