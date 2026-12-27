@@ -60,6 +60,55 @@ def test_heave_on_matching_frequencies():
         validate_shallow_water_results(deep, shallow, 10, 20)
 
 
+NAMES = ["Heave", "Roll", "Pitch"]
+
+
+def heave_pair(deep_heave, shallow_heave=(140, 220, 140)):
+    deep = bem([.5, .75, 1], NAMES, [[h, 0, 50] for h in deep_heave])
+    shallow = bem([.5, .75, 1], NAMES, [[h, 0, 50] for h in shallow_heave])
+    return deep, shallow
+
+
+@pytest.mark.parametrize("missing", [np.nan, np.inf])
+def test_missing_heave_sample_refused(missing):
+    deep, shallow = heave_pair([100, missing, 100])
+    with pytest.raises(ValueError, match="heave added mass"):
+        validate_shallow_water_results(deep, shallow, 10, 20)
+    deep, shallow = heave_pair([100, 100, 100], [140, missing, 140])
+    with pytest.raises(ValueError, match="heave added mass"):
+        validate_shallow_water_results(deep, shallow, 10, 20)
+
+
+def test_complete_heave_samples():
+    # Ratios 1.4, 2.2, 1.4: mean 5/3; error |5/3 - 1.4| / 1.4 = 4/21.
+    deep, shallow = heave_pair([100, 100, 100])
+    result = validate_shallow_water_results(deep, shallow, 10, 20)
+    assert result["capytaine_ratio"] == pytest.approx(5 / 3)
+    assert result["relative_error"] == pytest.approx(4 / 21)
+
+
+def test_zero_deep_sample_unavailable():
+    deep, shallow = heave_pair([100, 0, 100])
+    result = validate_shallow_water_results(deep, shallow, 10, 20)
+    assert np.isnan(result["capytaine_ratio"]) and np.isnan(result["relative_error"])
+
+
+@pytest.mark.parametrize("omega", [[True, 2.0, 3.0], [.5, np.nan, 1.0],
+                                   np.array([1, 2, 3], dtype="m8[s]")])
+def test_invalid_heave_frequencies(omega):
+    deep, shallow = heave_pair([100, 100, 100])
+    deep.omegas = omega
+    with pytest.raises(ValueError, match="frequenc"):
+        validate_shallow_water_results(deep, shallow, 10, 20)
+
+
+def test_int32_heave_values():
+    deep, shallow = heave_pair([100, 100, 100])
+    deep.added_mass = deep.added_mass.astype(np.int32)
+    shallow.omegas = shallow.omegas.astype(np.float32)
+    assert validate_shallow_water_results(deep, shallow, 10, 20)["capytaine_ratio"] == pytest.approx(5 / 3)
+
+
 def test_contour_first_depth(monkeypatch):
     from matplotlib import pyplot as plt
     from matplotlib.axes import Axes

@@ -15,6 +15,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 from .models import (
     BankEffectResult,
     BankSlopeType,
@@ -116,6 +118,13 @@ def validate_shallow_water_results(
     water_depth : float
         Water depth [m].
 
+    Accepted domain: positive finite draft and water depth with depth at
+    least the draft; heave added mass diagonals that are finite at every
+    frequency (NaN, infinity, Boolean, masked, time and complex entries raise
+    ValueError or TypeError); optional ``omegas`` finite, distinct and one per
+    sample, matching between the two results. A deep-water heave sample of
+    zero makes the comparison unavailable (NaN ratio and error).
+
     Returns
     -------
     dict with keys:
@@ -151,13 +160,17 @@ def validate_shallow_water_results(
             if labels.count("heave") != 1 or mass.shape[1:] != (len(labels), len(labels)):
                 raise ValueError("Expected a single heave DOF matching the added mass matrix")
             index = labels.index("heave")
-        values = mass[:, index, index]
+        # Every selected sample must be present before any denominator test,
+        # so a NaN, masked or Boolean heave entry cannot drop out of the mean.
+        values = finite_values("heave added mass", mass[:, index, index])
         frequencies = getattr(result, "omegas", None)
         if frequencies is None:
             return None, values
-        omega = np.asarray(frequencies)
-        if (omega.shape != values.shape or not np.isfinite(omega).all()
-                or len(np.unique(omega)) != len(values)):
+        try:
+            omega = finite_values("omegas", frequencies)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid added mass frequencies") from exc
+        if omega.shape != values.shape or len(np.unique(omega)) != len(values):
             raise ValueError("Invalid added mass frequencies")
         order = np.argsort(omega)
         return omega[order], values[order]
@@ -167,9 +180,10 @@ def validate_shallow_water_results(
     if A33_deep.shape != A33_shallow.shape or not np.array_equal(deep_grid, shallow_grid):
         raise ValueError("Added mass frequency grids differ")
 
-    # Avoid division by zero
+    # A zero deep-water sample leaves its ratio undefined; the comparison is
+    # unavailable rather than averaged over the remaining samples.
     mask = np.abs(A33_deep) > 1e-10
-    if not np.any(mask):
+    if A33_deep.size == 0 or not np.all(mask):
         return {
             "capytaine_ratio": float("nan"),
             "dnv_factor": dnv_shallow_water_factor(h_over_T, "heave"),

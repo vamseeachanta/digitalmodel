@@ -32,6 +32,30 @@ def test_linear_area_moment():
     assert (result.lcb_fraction + 0.5) * 100 == pytest.approx(400 / 9)
 
 
+def keel_profile(second):
+    return HullProfile.from_yaml_dict(dict(
+        name="keel", hull_type="ship", length_bp=40, beam=14, draft=2, depth=3,
+        source="synthetic", stations=[
+            dict(x_position=0, waterline_offsets=[(0, 1), (2, 7)]),
+            dict(x_position=40, waterline_offsets=second),
+        ],
+    ))
+
+
+def test_rising_keel_starts_at_section():
+    # Areas 2*(1+7)/2*2 = 16 and 2*(1+7)/2*1 = 8 m2; volume (16+8)/2*40 = 480 m3.
+    result = form_report(keel_profile([(1, 1), (2, 7)]))
+    assert result.displaced_volume == pytest.approx(480)
+    assert result.cb == pytest.approx(480 / (40 * 14 * 2))
+
+
+def test_dry_station_has_no_area():
+    # Keel above the 2 m draft: areas 16 and 0 m2, waterline breadths 14 and 0 m.
+    result = form_report(keel_profile([(2.5, 1), (3, 7)]))
+    assert result.displaced_volume == pytest.approx(320)
+    assert result.cwp == pytest.approx(0.5)
+
+
 def test_gdf_reflected_extents(tmp_path):
     path = tmp_path / "box.gdf"
     path.write_text("box\n1 9.81\n1 1\n1\n0 0 -5\n0 10 -5\n50 10 -5\n50 0 -5\n")

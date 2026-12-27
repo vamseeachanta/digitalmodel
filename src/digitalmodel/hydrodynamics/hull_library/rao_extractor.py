@@ -165,6 +165,14 @@ def _pipeline_frequencies(data_rows: list[tuple], sheet: str, header: str) -> np
     return frequencies
 
 
+# test01_unit_box.xlsx: compare_box_exports matches its RAOs, within export
+# precision, to the native L00_test01.xlsx (rad/m rotations, te/kN matrices).
+# The pipeline workbook itself declares neither unit.
+_VERIFIED_PIPELINE_BOX_SHA256 = (
+    "c51bf630758e597160b517c7ade4798f6139f7664b327fc466da6b1180336fe8"
+)
+
+
 class PipelineXlsxReader:
     """Read RAO data from pipeline-format xlsx files.
 
@@ -251,13 +259,17 @@ class PipelineXlsxReader:
             phases = phases[sort_idx, :, :]
 
         name = vessel_name or self._path.stem
-        return RAOData(
+        rao = RAOData(
             frequencies=frequencies,
             directions=directions,
             amplitudes=amplitudes,
             phases=phases,
             vessel_name=name,
         )
+        # Keep the verified rotation basis; other pipeline exports stay undeclared.
+        if self._sha256 == _VERIFIED_PIPELINE_BOX_SHA256:
+            rao.rotation_unit = "rad/m"
+        return rao
 
     def read_hydro_coefficients(self) -> HydroCoefficients:
         """Extract 6x6 added mass and damping matrices per frequency.
@@ -273,7 +285,7 @@ class PipelineXlsxReader:
             raise ValueError("Added mass and damping frequency grids differ")
         # Only this pipeline export has a matching native te/kN matrix set
         # (L00_test01.xlsx). A filename alone cannot establish mass units.
-        verified_box = self._sha256 == "c51bf630758e597160b517c7ade4798f6139f7664b327fc466da6b1180336fe8"
+        verified_box = self._sha256 == _VERIFIED_PIPELINE_BOX_SHA256
         return HydroCoefficients(
             frequencies=am_data[0],
             added_mass=am_data[1],

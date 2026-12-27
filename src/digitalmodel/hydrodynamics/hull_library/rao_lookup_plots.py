@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from digitalmodel.common.validate import in_range
+
 if TYPE_CHECKING:
     import plotly.graph_objects as go
 
@@ -51,13 +53,26 @@ _DEFAULT_DIR_IDX = 0
 # ---------------------------------------------------------------------------
 
 
-def _amplitude(entry, direction, dof):
+def _rotation_unit(entry):
     rao = entry.rao_data
-    values = rao.amplitudes[:, direction, dof]
-    unit = (getattr(rao, "rotation_unit", None) or entry.metadata.get("rotation_unit")
+    return (getattr(rao, "rotation_unit", None) or entry.metadata.get("rotation_unit")
             or entry.metadata.get("orcawave_source", {}).get("rotation_unit")
             or entry.metadata.get("basis", {}).get("rotations"))
-    return np.rad2deg(values) if dof >= 3 and unit == "rad/m" else values
+
+
+def _amplitude(entry, direction, dof):
+    values = entry.rao_data.amplitudes[:, direction, dof]
+    return np.rad2deg(values) if dof >= 3 and _rotation_unit(entry) == "rad/m" else values
+
+
+def _same_rotation_basis(entries):
+    """Refuse a shared axis when one entry declares its rotation unit and another does not."""
+    declared = [_rotation_unit(entry) is not None for entry in entries]
+    if any(declared) and not all(declared):
+        raise ValueError(
+            "Rotation units are declared for some entries only; "
+            "their rotation RAOs cannot share an axis"
+        )
 
 
 def per_hull_rao_plot(entry: "RAODatabaseEntry") -> "go.Figure":
@@ -146,6 +161,7 @@ def comparison_plot(entries: list["RAODatabaseEntry"]) -> "go.Figure":
     """
     import plotly.graph_objects as go
 
+    _same_rotation_basis(entries)
     fig = go.Figure()
 
     for entry in entries:
@@ -212,9 +228,17 @@ def parameter_sweep_plot(
     """
     import plotly.graph_objects as go
 
-    if isinstance(dof, bool) or not isinstance(dof, (int, np.integer)) or not 0 <= dof < 6:
+    # in_range refuses bool, NaN, None, time and complex values; the type
+    # test then refuses a fractional index such as 2.0 or 2.5.
+    try:
+        in_range("dof", dof, 0, 5)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("dof must be an integer from 0 through 5") from exc
+    if not isinstance(dof, (int, np.integer)):
         raise ValueError("dof must be an integer from 0 through 5")
+    dof = int(dof)
     dof_label = _DOF_NAMES[dof]
+    _same_rotation_basis(entries)
     fig = go.Figure()
 
     param_values = [

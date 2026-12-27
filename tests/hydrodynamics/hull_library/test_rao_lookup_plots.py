@@ -304,9 +304,49 @@ def test_heading_label_and_hover():
     assert trace.name in trace.hovertemplate
 
 
-@pytest.mark.parametrize("dof", [-1, 6, True, 1.5])
+@pytest.mark.parametrize("dof", [-1, 6, True, 1.5, 2.0, np.nan, None, 2j,
+                                 np.bool_(True), np.timedelta64(2), "2"])
 def test_invalid_sweep_motion(dof):
     from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import parameter_sweep_plot
 
     with pytest.raises(ValueError, match="dof"):
         parameter_sweep_plot([_make_entry("box", {"draft": 5})], "draft", dof)
+
+
+@pytest.mark.parametrize("dof", [2, np.int32(4), np.int64(5)])
+def test_integer_sweep_motion(dof):
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import parameter_sweep_plot
+
+    assert parameter_sweep_plot([_make_entry("box", {"draft": 5})], "draft", dof).data
+
+
+def test_box_exports_plot_alike():
+    from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabase
+    from digitalmodel.hydrodynamics.hull_library.rao_extractor import populate_database_from_xlsx
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import (
+        _rotation_unit, comparison_plot,
+    )
+
+    fixtures = Path(__file__).resolve().parents[2] / "fixtures/solver"
+    db = RAODatabase()
+    entries = [populate_database_from_xlsx(db, fixtures / name, name, {})
+               for name in ("test01_unit_box.xlsx", "L00_test01.xlsx")]
+    assert [_rotation_unit(e) for e in entries] == ["rad/m", "rad/m"]
+    fig = comparison_plot(entries)
+    pitch = [trace for trace in fig.data if trace.name.endswith("/ Pitch")]
+    values = []
+    for trace in pitch:
+        i = int(np.argmin(abs(np.asarray(trace.x) - 1.5)))
+        assert trace.x[i] == pytest.approx(1.5)
+        values.append(trace.y[i])
+    # 2.962735484 rad/m from both workbooks at 0 deg and 1.5 rad/s, in deg/m.
+    assert values == pytest.approx([np.degrees(2.962735484)] * 2)
+
+
+def test_mixed_rotation_basis_refused():
+    from digitalmodel.hydrodynamics.hull_library.rao_lookup_plots import comparison_plot
+
+    declared = _make_entry("a", {})
+    declared.rao_data.rotation_unit = "rad/m"
+    with pytest.raises(ValueError, match="Rotation units"):
+        comparison_plot([declared, _make_entry("b", {})])
