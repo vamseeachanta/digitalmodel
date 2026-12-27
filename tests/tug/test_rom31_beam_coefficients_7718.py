@@ -124,10 +124,10 @@ def test_rom_versus_ufc_spread_same_ship():
     rom_beam = _beam(cg_forward_of_midships_m=0.0)
     ufc_beam = _ufc_beam(0.0)
     spread = rom.spread_against_ufc(rom_beam, ufc_beam)
-    # Wind, same area: 1.3 against 0.92 x 0.940 (UFC destroyer, Eq. 4-2).
+    # Eq. 4-2 with hh = 1036.1 / 124.36 m gives Cyw = 0.898012.
     assert spread["wind_lateral_force_ratio"] == pytest.approx(
         1.3 / ufc_beam["wind"]["lateral_coefficient"])
-    assert 1.45 < spread["wind_lateral_force_ratio"] < 1.55
+    assert spread["wind_lateral_force_ratio"] == pytest.approx(1.3 / 0.898012)
     # Current in deep water: ROM 1.00 + friction against UFC C0 = 0.8489 (FFG-7).
     assert spread["current_lateral_force_ratio"] == pytest.approx(
         rom_beam["current"]["lateral_coefficient"] / ufc_beam["current"]["lateral_coefficient"])
@@ -188,7 +188,7 @@ def test_yaw_ratios_at_midships():
     for load in ("wind", "current"):
         assert r[load]["moment_origin"] == u[load]["moment_origin"] == "midships"
     # Equal areas cancel. Wind arm = 0.02 LOA - 2 m, current arm = -2 m.
-    assert spread["wind_yaw_moment_ratio"] == pytest.approx(1.3 * (0.02 * LOA - 2) / (-2 * 0.864604))
+    assert spread["wind_yaw_moment_ratio"] == pytest.approx(1.3 * (0.02 * LOA - 2) / (-2 * 0.898012))
     assert spread["current_yaw_moment_ratio"] == pytest.approx(-2 * 1.011299 / (LPP * 0.848928 * -0.0021))
 
 

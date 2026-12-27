@@ -257,3 +257,14 @@ def test_external_stability_basis_is_required(limits):
 def test_invalid_input(bad):
     with pytest.raises(ValueError):
         assess(**bad)
+
+
+def test_boolean_wind_cannot_complete_twelve_hour_window():
+    with pytest.raises(ValueError, match="wind"):
+        assess(forecast=[(1.6, 12)] * 5 + [(1.6, False)])
+
+
+@pytest.mark.parametrize("part", [WindPart(0, 1, 1), WindPart(100, 0, 1)])
+def test_jackup_needs_effective_wind_area(part):
+    with pytest.raises(ValueError, match="wind"):
+        assess(tow=replace(TOW, wind_parts=(part,)), pair=replace(PAIR, bp_t=40))

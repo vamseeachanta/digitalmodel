@@ -126,7 +126,7 @@ def escort_force(
 
     Returns:
         EscortForceResult with steering/braking force and whether the indirect
-        steering force exceeds the tug's direct bollard pull.
+        steering force magnitude exceeds the tug's direct bollard pull.
     """
     # #5364: refuse NaN and values with no physical meaning.
     v = float(drag_coefficient)
@@ -161,7 +161,7 @@ def escort_force(
         speed_kn=speed_kn,
         steering_force_t=steering_t,
         braking_force_t=braking_t,
-        exceeds_bollard_pull=not within_limit(steering_t, bp_ahead_t),
+        exceeds_bollard_pull=not within_limit(abs(steering_t), bp_ahead_t),
     )
 
 
@@ -183,6 +183,22 @@ class RequiredBollardPull:
     wave_drift_t: float
     tow_force_t: float
     required_bp_t: float
+
+
+def _effective_wind_area(wind_parts: Iterable[WindPart]) -> float:
+    effective_area = 0.0
+    for part in wind_parts:
+        factors = (
+            _number("wind part area_m2", part.area_m2),
+            _number("wind part shape_coefficient", part.shape_coefficient),
+            _number("wind part height_coefficient", part.height_coefficient),
+        )
+        if not all(math.isfinite(v) and v >= 0 for v in factors):
+            raise ValueError(
+                "wind areas and coefficients must be finite and nonnegative"
+            )
+        effective_area += math.prod(float(v) for v in factors)
+    return effective_area
 
 
 def required_bollard_pull(
@@ -237,18 +253,7 @@ def required_bollard_pull(
     if not 0 < tug_efficiency <= 1:
         raise ValueError("tug_efficiency must be in (0, 1]")
 
-    effective_area = 0.0
-    for part in wind_parts:
-        factors = (
-            _number("wind part area_m2", part.area_m2),
-            _number("wind part shape_coefficient", part.shape_coefficient),
-            _number("wind part height_coefficient", part.height_coefficient),
-        )
-        if not all(math.isfinite(v) and v >= 0 for v in factors):
-            raise ValueError(
-                "wind areas and coefficients must be finite and nonnegative"
-            )
-        effective_area += math.prod(float(v) for v in factors)
+    effective_area = _effective_wind_area(wind_parts)
 
     # #6400: work in Python floats, so overflow raises or gives inf without a
     # NumPy warning, and refuse any result that is not finite.

@@ -129,3 +129,22 @@ def test_input_validation():
         combine_wave_viv(OUTER_EDGES, WAVE_COUNTS, 1.0, 20.0, [], [], D_SW_CP, wall="middle")
     with pytest.raises(ValueError, match="wave_counts"):
         combine_wave_viv(OUTER_EDGES, WAVE_COUNTS[:-1], 1.0, 20.0, [], [], D_SW_CP)
+
+
+@pytest.mark.parametrize("name", ["scf", "thickness_factor", "damage_factor"])
+@pytest.mark.parametrize("value", [np.nan, np.inf, -1, 0])
+def test_invalid_plane_factor(name, value):
+    scf_v, inline, crossflow = CASES[3]
+    with pytest.raises(ValueError, match=name):
+        rayleigh_two_slope_damage(1, 5, D_SW_CP, **{name: value})
+    with pytest.raises(ValueError, match=name):
+        combine_wave_viv(OUTER_EDGES, WAVE_COUNTS, 1, 20, inline, crossflow,
+                         D_SW_CP, scf_viv_run=scf_v, **{name: value})
+
+
+@pytest.mark.parametrize("field", ["edges", "counts"])
+def test_masked_wave_bin(field):
+    edges = np.ma.array([0, 4, 8, 12], mask=field == "edges")
+    counts = np.ma.array([100, 200, 300], mask=field == "counts")
+    with pytest.raises(ValueError, match=field):
+        combine_wave_viv(edges, counts, 1, 20, [], [], D_SW_CP, n_bins=3)

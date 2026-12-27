@@ -281,7 +281,8 @@ def hazen_williams_head_loss(
     """Hazen-Williams friction head, SI form, plus minor losses.
 
     h_f = 10.67 L Q^1.852 / (C^1.852 D^4.8704). Valid only for water at
-    ordinary temperatures in turbulent flow; it ignores viscosity.
+    ordinary temperatures in turbulent flow. The laminar exclusion uses
+    water viscosity at 20 °C (Re < 2300).
     """
     diameter_m, length_m, c_factor = _positive(
         diameter_m=diameter_m, length_m=length_m, c_factor=c_factor)
@@ -289,6 +290,8 @@ def hazen_williams_head_loss(
     velocity = flow_m3_s / _area(diameter_m)
     if flow_m3_s == 0:
         return HeadLoss("hazen_williams", 0.0, 0.0, 0.0, 0.0)
+    if velocity * diameter_m / WATER_20C.kinematic_viscosity < LAMINAR_LIMIT_RE:
+        raise ValueError("Hazen-Williams excludes laminar water flow at 20 °C; use Darcy-Weisbach")
     try:
         friction = (
             HW_SI_CONSTANT * length_m * flow_m3_s**1.852
@@ -334,8 +337,8 @@ class SystemCurve:
     fluid: Fluid = field(default=WATER_20C)
 
     def __post_init__(self) -> None:
-        if not math.isfinite(self.static_head_m):
-            raise ValueError("static_head_m must be finite")
+        (head,) = _finite(static_head_m=self.static_head_m)
+        object.__setattr__(self, "static_head_m", head)
         if self.method == "colebrook_white":
             if self.roughness_m is None:
                 raise ValueError("colebrook_white needs roughness_m")
@@ -398,9 +401,7 @@ def pump_duty_point(
             or if the system curve jumps over the pump curve without meeting
             it (the laminar 64/Re to Colebrook switch at Re = 2300 is a step).
     """
-    pts = sorted((float(q), float(h)) for q, h in pump_curve)
-    if not all(math.isfinite(q) and math.isfinite(h) for q, h in pts):
-        raise ValueError("pump_curve points must be finite")
+    pts = sorted(_finite(pump_curve_flow=q, pump_curve_head=h) for q, h in pump_curve)
     if len(pts) < 2:
         raise ValueError("pump_curve needs at least two points")
     if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
@@ -607,7 +608,9 @@ def surge_screen(
             surge checks are made at every point.
         min_allowed_head_m: Lowest head before column separation risk
             [m gauge]; default -5 m leaves a margin above vapour pressure
-            (assumed screening value; set from the employer's specification).
+            at sea level for water at 20 °C. The screen enforces that vapour
+            pressure floor even with a lower input. Supply a stricter limit
+            for higher temperatures or lower atmospheric pressures.
         friction_head_m: Steady friction head over the main [m]. Omitted
             means the line-packing check is not made, which is flagged; pass
             0 for a frictionless case.
@@ -634,6 +637,9 @@ def surge_screen(
     (closure_time_s,) = _nonnegative(closure_time_s=closure_time_s)
     (velocity_change_m_s,) = _nonnegative(velocity_change_m_s=velocity_change_m_s)
     (min_allowed_head_m,) = _finite(min_allowed_head_m=min_allowed_head_m)
+    # Gauge head at water vapour pressure (NIST, 20 °C) at standard atmosphere.
+    vapour_head = (2339.0 - 101325.0) / (density * GRAVITY)
+    min_allowed_head_m = max(min_allowed_head_m, math.nextafter(vapour_head, math.inf))
     if head_profile is None:
         head_profile = ()
     if not isinstance(head_profile, Sequence) or isinstance(head_profile, (str, bytes, bytearray)):

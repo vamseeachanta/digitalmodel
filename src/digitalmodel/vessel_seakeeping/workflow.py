@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import csv
 import math
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -32,12 +34,14 @@ def router(cfg: dict) -> dict:
     settings = cfg.get("vessel_seakeeping") or {}
     vessel = str(settings.get("vessel", "vessel"))
     spectrum_type = _spectrum_type(settings)
-    gamma = float(settings.get("gamma", 3.3))
+    gamma = _finite("gamma", settings.get("gamma", 3.3))
     required_operability = _positive(
         settings,
         "required_operability_pct",
         "vessel_seakeeping.required_operability_pct",
     )
+    if required_operability > 100:
+        raise ValueError("required_operability_pct must not exceed 100")
     rao_freqs = _rao_frequencies(settings)
     scatter = _scatter(settings)
 
@@ -154,7 +158,7 @@ def _rao_frequencies(settings: dict[str, Any]) -> Any:
         raise ValueError(
             "vessel_seakeeping rao_frequency_rad_s must be a list of >=2 values"
         )
-    values = [float(v) for v in freqs]
+    values = [_finite("rao_frequency_rad_s", v) for v in freqs]
     if any(b <= a for a, b in zip(values, values[1:])):
         raise ValueError(
             "vessel_seakeeping rao_frequency_rad_s must be strictly increasing"
@@ -169,16 +173,19 @@ def _scatter(settings: dict[str, Any]) -> list[dict[str, Any]]:
     if not isinstance(sea_states, list) or not sea_states:
         raise ValueError("vessel_seakeeping sea_states must be a non-empty list")
     scatter = []
-    for entry in sea_states:
+    for index, entry in enumerate(sea_states):
+        if not isinstance(entry, Mapping):
+            raise ValueError(f"sea_states[{index}] must be a mapping")
         hs = _positive(entry, "hs", "sea_state.hs")
         tp = _positive(entry, "tp", "sea_state.tp")
-        prob = float(entry.get("probability", 1.0))
+        prob = _finite("sea_state.probability", entry.get("probability", 1.0))
         if prob < 0.0:
             raise ValueError("sea_state.probability must be non-negative")
         scatter.append({"hs": hs, "tp": tp, "probability": prob})
-    if sum(e["probability"] for e in scatter) <= 0.0:
+    total = sum(e["probability"] for e in scatter)
+    if not math.isfinite(total) or total <= 0.0:
         raise ValueError(
-            "vessel_seakeeping sea_state probabilities must sum to a positive value"
+            "vessel_seakeeping sea_state probabilities must sum to a finite positive value"
         )
     return scatter
 
@@ -190,7 +197,9 @@ def _dofs(settings: dict[str, Any], n_freqs: int) -> list[dict[str, Any]]:
     if not isinstance(dofs, list) or not dofs:
         raise ValueError("vessel_seakeeping dofs must be a non-empty list")
     parsed = []
-    for dof in dofs:
+    for index, dof in enumerate(dofs):
+        if not isinstance(dof, Mapping):
+            raise ValueError(f"dofs[{index}] must be a mapping")
         name = str(dof.get("name", "")).strip()
         if not name:
             raise ValueError("each vessel_seakeeping dof needs a name")
@@ -200,13 +209,14 @@ def _dofs(settings: dict[str, Any], n_freqs: int) -> list[dict[str, Any]]:
                 f"dof {name!r} rao_amplitude must be a list matching rao_frequency_rad_s "
                 f"(length {n_freqs})"
             )
-        if any(float(v) < 0.0 for v in amplitude):
+        amplitude = [_finite(f"dof {name!r} rao_amplitude", v) for v in amplitude]
+        if min(amplitude) < 0.0:
             raise ValueError(f"dof {name!r} rao_amplitude must be non-negative")
         criterion = _positive(dof, "criterion", f"dof {name!r} criterion")
         parsed.append(
             {
                 "name": name,
-                "rao_amplitude": np.asarray([float(v) for v in amplitude], dtype=float),
+                "rao_amplitude": np.asarray(amplitude, dtype=float),
                 "criterion": criterion,
                 "unit": str(dof.get("unit", "")),
             }
@@ -214,12 +224,19 @@ def _dofs(settings: dict[str, Any], n_freqs: int) -> list[dict[str, Any]]:
     return parsed
 
 
-def _positive(source: dict[str, Any], name: str, label: str) -> float:
+def _finite(label: str, value: Any) -> float:
+    try:
+        return finite(label, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _positive(source: Mapping[str, Any], name: str, label: str) -> float:
     value = source.get(name)
     if value is None:
         raise ValueError(f"{label} is required")
-    value = float(value)
-    if value <= 0.0 or math.isnan(value):
+    value = _finite(label, value)
+    if value <= 0.0:
         raise ValueError(f"{label} must be positive")
     return value
 

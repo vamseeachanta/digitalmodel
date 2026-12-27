@@ -89,7 +89,9 @@ def test_beam_inputs_feed_tug_push_alongside_and_report_spread():
         current_hull="series_60", water_depth_m=15.0,
         **DDG, **FFG7)
     w, c = beam["wind"], beam["current"]
-    assert w["lateral_coefficient"] == pytest.approx(0.92 * 0.940, abs=5e-4)
+    hh = 1036.1 / 124.36
+    cyw = .92 * (1203 * ((23.9 + hh) / 20)**(2/7) + 1036.1 * (hh / 20)**(2/7)) / 2239
+    assert w["lateral_coefficient"] == pytest.approx(cyw)
     assert w["spread"]["lateral_coefficient"] == pytest.approx(
         [0.82 * w["lateral_coefficient"] / 0.92, 1.02 * w["lateral_coefficient"] / 0.92])
     assert c["lateral_area_m2"] == pytest.approx(124.36 * 4.389)
@@ -119,3 +121,40 @@ def test_beam_inputs_feed_tug_push_alongside_and_report_spread():
 def test_current_coefficient_rejects_out_of_range(kwargs):
     with pytest.raises(ValueError):
         ufc.transverse_current_coefficient(kwargs["t_over_d"], chi=kwargs["chi"])
+
+
+# Synthetic 100 m hull. AH/L = 6 m and Ay = AH + As = 1000 m².
+HULL = dict(wind_ship_type="typical", wind_yaw_row="others_stern_superstructure",
+            current_hull="series_60", water_depth_m=20, waterline_length_m=100,
+            beam_m=20, draft_m=5, midship_coefficient=.96, displaced_volume_m3=8000,
+            superstructure_height_m=16, hull_height_m=6, superstructure_area_m2=400,
+            hull_area_m2=600, longitudinal_area_m2=1000, cg_forward_of_midships_m=0)
+
+
+def test_wind_uses_hull_area_over_length():
+    wind = ufc.beam_coefficients(**(HULL | dict(hull_height_m=3)))["wind"]
+    expected = .92 * (.4 * 1.1**(2/7) + .6 * .3**(2/7))
+    assert wind["lateral_coefficient"] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("longitudinal_area_m2", 600), ("displaced_volume_m3", 16000),
+    ("midship_coefficient", 96), ("cg_forward_of_midships_m", 80),
+    ("cg_forward_of_midships_m", -80),
+])
+def test_impossible_hull_geometry(field, value):
+    with pytest.raises(ValueError, match=field):
+        ufc.beam_coefficients(**(HULL | {field: value}))
+
+
+@pytest.mark.parametrize("a1,a2", [(-.02, .12), (.02, -.12)])
+def test_yaw_peaks_are_magnitudes(a1, a2):
+    with pytest.raises(ValueError):
+        ufc.wind_yaw_coefficient(34, zero_moment_angle_deg=68, a1=a1, a2=a2)
+
+
+def test_bare_hull_wind():
+    cy = ufc.transverse_wind_coefficient(
+        empirical_c=.82, superstructure_height_m=0, superstructure_area_m2=0,
+        hull_height_m=6, hull_area_m2=600, longitudinal_area_m2=600)
+    assert cy == pytest.approx(.82 * .3**(2/7))

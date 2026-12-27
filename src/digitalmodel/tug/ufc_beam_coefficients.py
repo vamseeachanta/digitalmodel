@@ -42,7 +42,7 @@ from __future__ import annotations
 import math
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import finite, positive
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.tug._inputs import _checked
 
 REFERENCE = "UFC 4-159-03 (12 March 2020) Design: Moorings"
@@ -110,14 +110,19 @@ def transverse_wind_coefficient(*, empirical_c: float, superstructure_height_m: 
                                 hull_area_m2: float, longitudinal_area_m2: float) -> float:
     """Eq. 4-2 transverse wind drag coefficient Cyw (hull height hh = AH/LwL)."""
     c = _pos("empirical_c", empirical_c)
-    hs = _pos("superstructure_height_m", superstructure_height_m)
+    hs = _checked(non_negative, "superstructure_height_m", superstructure_height_m)
     hh = _pos("hull_height_m", hull_height_m)
-    a_s = _pos("superstructure_area_m2", superstructure_area_m2)
+    a_s = _checked(non_negative, "superstructure_area_m2", superstructure_area_m2)
     a_h = _pos("hull_area_m2", hull_area_m2)
     a_y = _pos("longitudinal_area_m2", longitudinal_area_m2)
+    if (hs == 0) != (a_s == 0):
+        raise ValueError("superstructure height and area must be zero together")
     hr = REFERENCE_HEIGHT_M
     cyw = c * ((0.5 * (hs + hh) / hr) ** (2 / 7) * a_s + (0.5 * hh / hr) ** (2 / 7) * a_h) / a_y
     _all_finite("Cyw", cyw)
+    # Figure 4-5 rounds the total to 2239 m² from 2239.1 m².
+    if not math.isclose(a_y, a_h + a_s, rel_tol=1e-4):
+        raise ValueError("longitudinal_area_m2 must equal hull plus superstructure area")
     return cyw
 
 
@@ -136,7 +141,7 @@ def wind_yaw_coefficient(theta_deg: float, *, zero_moment_angle_deg: float,
     tz = _pos("zero_moment_angle_deg", zero_moment_angle_deg)
     if tz >= 180.0:
         raise ValueError("zero_moment_angle_deg must be below 180")
-    a1, a2 = _finite("a1", a1), _finite("a2", a2)
+    a1, a2 = _checked(non_negative, "a1", a1), _checked(non_negative, "a2", a2)
     if t <= tz:
         return -a1 * math.sin(math.radians(t * 180.0 / tz))
     return a2 * math.sin(math.radians((t - tz) * 180.0 / (180.0 - tz)))
@@ -150,6 +155,10 @@ def ship_parameter_chi(*, waterline_length_m: float, beam_m: float, draft_m: flo
     t = _pos("draft_m", draft_m)
     cm = _pos("midship_coefficient", midship_coefficient)
     v = _pos("displaced_volume_m3", displaced_volume_m3)
+    if cm > 1:
+        raise ValueError("midship_coefficient must be at most 1")
+    if not within_limit(v, lwl * b * t):
+        raise ValueError("displaced_volume_m3 exceeds waterline length × beam × draft")
     chi = lwl * lwl * (cm * b * t) / (b * v)  # a product, not **, overflows to inf
     _all_finite("chi", chi)
     return chi
@@ -202,6 +211,8 @@ def screen_yaw_moment_coefficient(*, ufc_yaw_coefficient: float, ufc_lateral_coe
     ufc_lateral_coefficient = _finite("ufc_lateral_coefficient", ufc_lateral_coefficient)
     cg_forward_of_midships_m = _finite("cg_forward_of_midships_m", cg_forward_of_midships_m)
     length = _pos("ship_length_m", ship_length_m)
+    if abs(cg_forward_of_midships_m) > length / 2:
+        raise ValueError("cg_forward_of_midships_m must lie within the ship length")
     sign = TUG_SIDES[tug_side]
     if sign * ufc_lateral_coefficient <= 0:
         raise ValueError(
@@ -223,6 +234,8 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
                       cg_forward_of_midships_m: float | None = None) -> dict:
     """Beam (90 deg) wind and current inputs for ``tug_push_alongside``, with the spread.
 
+    Mean hull height is derived from hull area and waterline length. The
+    supplied hull_height_m is retained for call compatibility.
     The signs hold for tugs on either side (``screen_yaw_moment_coefficient``).
     Given ``cg_forward_of_midships_m``, the wind yaw coefficient is moved from
     the centre of gravity to midships; otherwise it stays about the centre of
@@ -232,7 +245,10 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
         raise ValueError(f"wind_ship_type must be one of {sorted(EMPIRICAL_C)}, got {wind_ship_type!r}")
     if wind_yaw_row not in WIND_YAW_TABLE_4_5:
         raise ValueError(f"wind_yaw_row must be one of {sorted(WIND_YAW_TABLE_4_5)}, got {wind_yaw_row!r}")
-    geometry = dict(superstructure_height_m=superstructure_height_m, hull_height_m=hull_height_m,
+    # Eq. 4-2 uses the mean height of this hull, even for borrowed windage data.
+    _pos("hull_height_m", hull_height_m)
+    hh = _pos("hull_area_m2", hull_area_m2) / _pos("waterline_length_m", waterline_length_m)
+    geometry = dict(superstructure_height_m=superstructure_height_m, hull_height_m=hh,
                     superstructure_area_m2=superstructure_area_m2, hull_area_m2=hull_area_m2,
                     longitudinal_area_m2=longitudinal_area_m2)
     shape = transverse_wind_shape(90.0)
@@ -285,6 +301,7 @@ def beam_coefficients(*, wind_ship_type: str, wind_yaw_row: str, current_hull: s
             "the tugs, bow away from the tugs positive) hold for tugs on either side "
             "(UFC 4-159-03 Figure 3-3 mirrored)",
             "wind yaw uses L = LwL as the ship length",
+            f"mean hull height derived from hull area / LwL = {hh:g} m",
             f"wind empirical C = {EMPIRICAL_C[wind_ship_type]} ({wind_ship_type}, Table 4-2); "
             "spread over 0.82 to 1.02",
             "current C1 = 3.2 and K = 2, as recommended for currents of 1.5 m/s or less in wide "

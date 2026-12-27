@@ -813,3 +813,29 @@ def test_slow_closure_rejects_unrepresentable_positive_rise():
 def test_surge_screen_invalid_material(material):
     with pytest.raises(ValueError, match="material"):
         _screen(material=material)
+
+
+@pytest.mark.parametrize("steady", [15, 16.1])
+def test_surge_minimum_cannot_waive_vapour_pressure(steady):
+    result = _screen(length_m=1000, material="steel", velocity_change_m_s=.2,
+                     steady_head_m=steady, allowable_head_m=75, friction_head_m=.5,
+                     min_allowed_head_m=-12)
+    # Sea level, 20 °C. The second case reaches vapour pressure only with friction.
+    assert result.min_head_m == pytest.approx(steady - 25.893, abs=.001)
+    assert result.transient_analysis_needed
+    assert any("down-surge" in reason for reason in result.reasons)
+
+
+def test_hazen_williams_refuses_laminar_underestimate():
+    # Re = 634 at 20 °C. Hagen-Poiseuille gives 0.13035 m, versus 0.05850 m.
+    with pytest.raises(ValueError, match="laminar"):
+        hazen_williams_head_loss(.00001, .020, 500, 140)
+
+
+@pytest.mark.parametrize("static,curve", [
+    (True, [(0, 40), (.1, 0)]), (20, [(0, 40), (.1, False)]),
+    (20, [(False, 40), (.1, 0)]),
+])
+def test_boolean_pump_coordinates(static, curve):
+    with pytest.raises(ValueError):
+        pump_duty_point(SystemCurve(static, .2, 1000, roughness_m=.0001), curve)

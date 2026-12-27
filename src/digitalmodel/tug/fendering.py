@@ -15,6 +15,7 @@ References:
 """
 
 from dataclasses import dataclass
+from math import isclose
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.tug._inputs import _finite as _number
@@ -58,6 +59,9 @@ def _overlap_fraction(v: AssistedVessel, low: float, high: float) -> float:
         return 0.0
     lo = max(v.contact_low_m, low)
     hi = min(v.contact_high_m, high)
+    # The grid step and half-face addition can round a shared edge upward.
+    if isclose(hi, lo, rel_tol=0.0, abs_tol=1e-12):
+        return 0.0
     return max(0.0, hi - lo) / face
 
 
@@ -107,7 +111,8 @@ def optimize_fender_height(
             worst_overlap_fraction=overlaps[worst_idx],
             all_vessels_contact=all(o > 0 for o in overlaps),
         )
-        if best is None or candidate.mean_overlap_fraction > best.mean_overlap_fraction:
+        # Keep the first maximizer when equivalent overlaps differ by roundoff.
+        if best is None or mean_overlap > best.mean_overlap_fraction + 1e-15:
             best = candidate
 
     return best

@@ -10,17 +10,22 @@ from __future__ import annotations
 
 import csv
 import math
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite
+from digitalmodel.fatigue.design_fatigue_factor import required_calculated_life
 from digitalmodel.fatigue.spectral_fatigue import (
+    _MAX_LOG10_INTERCEPT,
     benasciutti_tovo_damage,
     compute_spectral_moments,
     dirlik_damage,
     narrow_band_damage,
     wirsching_light_damage,
 )
-from digitalmodel.common.limits import within_limit
 
 from ._occurrence import occurrence_weight
 
@@ -42,6 +47,7 @@ def router(cfg: dict) -> dict:
     settings = cfg.get("spectral_fatigue") or {}
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
+    required_years = required_calculated_life(design_life_years, dff)
     damage_fn, method_name = _method(settings)
     sn_slope, sn_intercept = _sn_curve(settings)
 
@@ -50,7 +56,7 @@ def router(cfg: dict) -> dict:
     for location in _locations(settings):
         location_rows, summary = _evaluate_location(
             location, damage_fn, method_name, sn_slope, sn_intercept,
-            design_life_years, dff,
+            required_years,
         )
         rows.extend(location_rows)
         summaries.append(summary)
@@ -58,8 +64,7 @@ def router(cfg: dict) -> dict:
     governing = min(summaries, key=lambda item: item["margin"])
     csv_path = _results_csv_path(cfg, settings)
     summary_path = _summary_csv_path(cfg, settings)
-    _write_csv(csv_path, rows)
-    _write_csv(summary_path, summaries)
+    _write_pair(csv_path, rows, summary_path, summaries)
 
     cfg["spectral_fatigue"] = {
         "design_life_years": design_life_years,
@@ -86,8 +91,7 @@ def _evaluate_location(
     method_name: str,
     sn_slope: float,
     sn_intercept: float,
-    design_life_years: float,
-    dff: float,
+    required_years: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     location_id = str(location.get("id", location.get("name", "location")))
     sea_states = _sea_states(location, location_id)
@@ -96,8 +100,13 @@ def _evaluate_location(
     for index, (sea_state, occurrence) in enumerate(zip(sea_states, fractions)):
         frequency, psd = _psd(sea_state, location_id)
         moments = compute_spectral_moments(frequency, psd)
-        result = damage_fn(moments, sn_slope, sn_intercept, duration=1.0)
-        contribution = result.damage_per_year * occurrence
+        # Calm states retain their exposure, but have no cycles or bandwidth.
+        damage = 0.0
+        if moments.m0 > 0:
+            if moments.m2 == 0:
+                raise ValueError(f"{location_id} PSD has energy only at zero frequency")
+            damage = damage_fn(moments, sn_slope, sn_intercept, duration=1.0).damage_per_year
+        contribution = damage * occurrence
         rows.append(
             {
                 "location_id": location_id,
@@ -105,18 +114,19 @@ def _evaluate_location(
                 "occurrence_fraction": occurrence,
                 "method": method_name,
                 "rms_stress_MPa": moments.rms,
-                "bandwidth_parameter": moments.bandwidth_parameter,
-                "peak_rate_Hz": moments.nu_p,
-                "damage_per_year_full": result.damage_per_year,
+                "bandwidth_parameter": moments.bandwidth_parameter if moments.m0 else None,
+                "peak_rate_Hz": moments.nu_p if moments.m0 else 0.0,
+                "damage_per_year_full": damage,
                 "damage_per_year_weighted": contribution,
             }
         )
 
     annual_damage = sum(row["damage_per_year_weighted"] for row in rows)
+    if not math.isfinite(annual_damage):
+        raise ValueError(f"{location_id} accumulated damage must be finite")
     if annual_damage <= 0.0:
         raise ValueError(f"{location_id} accumulated zero damage; check the PSD inputs")
     fatigue_life_years = 1.0 / annual_damage
-    required_years = design_life_years * dff
     margin = fatigue_life_years / required_years
     summary = {
         "location_id": location_id,
@@ -143,6 +153,8 @@ def _sn_curve(settings: dict[str, Any]) -> tuple[float, float]:
     sn = settings.get("sn_curve") or {}
     slope = _positive_float(sn, "slope", "sn_curve.slope")
     intercept = _positive_float(sn, "log_intercept", "sn_curve.log_intercept")
+    if intercept > _MAX_LOG10_INTERCEPT:
+        raise ValueError(f"sn_curve.log_intercept must be log10(a) <= {_MAX_LOG10_INTERCEPT:g}")
     return slope, intercept
 
 
@@ -171,7 +183,13 @@ def _psd(sea_state: dict[str, Any], location_id: str) -> tuple[list[float], list
         raise ValueError(
             f"{location_id} frequency_Hz and stress_psd_MPa2_Hz must be equal-length (>=2)"
         )
-    return [float(v) for v in frequency], [float(v) for v in psd]
+    frequency = [_finite("frequency_Hz", v) for v in frequency]
+    psd = [_finite("stress_psd_MPa2_Hz", v) for v in psd]
+    if frequency[0] < 0 or any(b <= a for a, b in zip(frequency, frequency[1:])):
+        raise ValueError(f"{location_id} frequency_Hz must be nonnegative and strictly increasing")
+    if min(psd) < 0:
+        raise ValueError(f"{location_id} stress_psd_MPa2_Hz must be nonnegative")
+    return frequency, psd
 
 
 def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) -> list[float]:
@@ -195,12 +213,19 @@ def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) ->
     return fractions
 
 
+def _finite(label: str, value: Any) -> float:
+    try:
+        return finite(label, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def _positive_float(source: dict[str, Any], name: str, label: str | None = None) -> float:
     label = label or name
     value = source.get(name)
     if value is None:
         raise ValueError(f"spectral_fatigue {label} is required")
-    value = float(value)
+    value = _finite(label, value)
     if value <= 0.0:
         raise ValueError(f"spectral_fatigue {label} must be positive")
     return value
@@ -233,6 +258,27 @@ def _input_stem(cfg: dict) -> str:
     if cfg.get("_config_file_path"):
         return Path(cfg["_config_file_path"]).stem
     return str(cfg.get("basename", "spectral_fatigue"))
+
+
+def _write_pair(detail: Path, rows: list[dict], summary: Path, summaries: list[dict]) -> None:
+    """Stage both CSVs on the destination filesystem and undo a partial publish."""
+    detail.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=detail.parent) as directory:
+        stage = Path(directory)
+        _write_csv(stage / detail.name, rows)
+        _write_csv(stage / summary.name, summaries)
+        backup = stage / "previous"
+        if detail.exists():
+            shutil.copy2(detail, backup)
+        (stage / detail.name).replace(detail)
+        try:
+            (stage / summary.name).replace(summary)
+        except OSError:
+            if backup.exists():
+                backup.replace(detail)
+            else:
+                detail.unlink()
+            raise
 
 
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:

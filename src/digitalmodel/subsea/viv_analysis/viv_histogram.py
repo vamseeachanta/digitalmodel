@@ -70,7 +70,21 @@ def _finite(name, value) -> float:
     return value
 
 
+def _positive(name, value) -> float:
+    value = _finite(name, value)
+    if value <= 0:
+        raise ValueError(f"{name} must be positive")
+    return value
+
+
+def _factors(scf, thickness_factor, damage_factor):
+    return (_positive("scf", scf), _positive("thickness_factor", thickness_factor),
+            _positive("damage_factor", damage_factor))
+
+
 def _edges(edges) -> np.ndarray:
+    if np.ma.is_masked(edges):
+        raise ValueError("edges must not contain masked values")
     e = np.asarray(edges, dtype=float)
     if e.ndim != 1 or e.size < 2 or not np.all(np.isfinite(e)) or e[0] < 0 or np.any(np.diff(e) <= 0):
         raise ValueError("edges must be finite, >= 0 and strictly ascending, with at least two values")
@@ -107,6 +121,7 @@ def rayleigh_two_slope_damage(n_cycles, stress_rms, curve, scf=1.0, thickness_fa
     """
     n = _finite("n_cycles", n_cycles)
     sigma = _finite("stress_rms", stress_rms)
+    scf, thickness_factor, damage_factor = _factors(scf, thickness_factor, damage_factor)
     log_a1, m1, log_a2, m2 = (_finite("curve", v) for v in curve)
     if n < 0 or sigma < 0 or m1 <= 0 or m2 <= 0 or m1 == m2:
         raise ValueError("n_cycles and stress_rms must be >= 0; curve slopes > 0 and different")
@@ -152,7 +167,10 @@ def combine_wave_viv(
     """
     if wall not in ("outer", "inner"):
         raise ValueError(f"wall must be 'outer' or 'inner', got {wall!r}")
+    scf, thickness_factor, damage_factor = _factors(scf, thickness_factor, damage_factor)
     e = _edges(wave_edges)
+    if np.ma.is_masked(wave_counts):
+        raise ValueError("wave_counts must not contain masked values")
     counts = np.asarray(wave_counts, dtype=float)
     if counts.shape != (e.size - 1,) or not np.all(np.isfinite(counts)) or np.any(counts < 0):
         raise ValueError("wave_counts must be finite, >= 0 and one per wave bin")

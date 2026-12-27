@@ -104,7 +104,8 @@ def test_edges_built_from_decimal_inputs_count_as_on_them():
     assert t / 0.3 > 1.0
     beam = ufc.beam_coefficients(
         wind_ship_type="typical", wind_yaw_row="others_midships_superstructure",
-        current_hull="series_60", water_depth_m=0.3, **DDG, **{**FFG7, "draft_m": t})
+        current_hull="series_60", water_depth_m=0.3, **DDG,
+        **{**FFG7, "draft_m": t, "displaced_volume_m3": 250})
     assert beam["current"]["t_over_d"] == 1.0
     assert beam["current"]["lateral_coefficient"] == pytest.approx(3.2)
     assert ufc.transverse_current_coefficient(t / 0.3, chi=10.0) == pytest.approx(3.2)

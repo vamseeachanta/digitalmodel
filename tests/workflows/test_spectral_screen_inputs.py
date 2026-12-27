@@ -1,0 +1,116 @@
+"""Synthetic fatigue and motion spectra with independent integral checks."""
+
+import csv
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from digitalmodel.spectral_fatigue import workflow as fatigue
+from digitalmodel.vessel_seakeeping import workflow as motions
+
+
+@pytest.fixture
+def stress(tmp_path):
+    return dict(output_dir=tmp_path, method="narrow_band", design_life_years=25, dff=3,
+                sn_curve=dict(slope=3, log_intercept=12),
+                locations=[dict(id="A", sea_states=[dict(
+                    frequency_Hz=[0, .1, .2, .3, .4],
+                    stress_psd_MPa2_Hz=[0, 100, 400, 100, 0])])])
+
+
+@pytest.mark.parametrize("field,value", [
+    ("frequency_Hz", [0, .2, .1, .3, .4]),
+    ("frequency_Hz", [-.1, .1, .2, .3, .4]),
+    ("frequency_Hz", [0, .1, .1, .3, .4]),
+    ("frequency_Hz", [False, .1, .2, .3, .4]),
+    ("stress_psd_MPa2_Hz", [0, 100, -30, 100, 0]),
+    ("stress_psd_MPa2_Hz", [0, 100, np.nan, 100, 0]),
+    ("stress_psd_MPa2_Hz", [0, 100, True, 100, 0]),
+    ("dff", .4), ("dff", np.nan), ("design_life_years", True),
+    ("slope", np.bool_(True)), ("log_intercept", 1e12),
+])
+def test_invalid_stress_inputs(stress, field, value):
+    state = stress["locations"][0]["sea_states"][0]
+    if field in state:
+        state[field] = value
+    elif field in stress:
+        stress[field] = value
+    else:
+        stress["sn_curve"][field] = value
+    with pytest.raises(ValueError, match="dff|factor" if field == "dff" else field):
+        fatigue.router(dict(spectral_fatigue=stress))
+
+
+@pytest.mark.parametrize("method", fatigue.METHODS)
+def test_quarter_year_exposure_with_calm_remainder(stress, method):
+    stress["method"] = method
+    full = fatigue.router(dict(spectral_fatigue=stress))["spectral_fatigue"]["locations"][0]
+    states = stress["locations"][0]["sea_states"]
+    states[0]["occurrence_fraction"] = .25
+    states.append(dict(states[0], occurrence_fraction=.75, stress_psd_MPa2_Hz=[0]*5))
+    result = fatigue.router(dict(spectral_fatigue=stress))["spectral_fatigue"]
+    assert result["locations"][0]["annual_damage"] == pytest.approx(.25 * full["annual_damage"])
+    if method == "narrow_band":
+        # Dirlik and Benasciutti (2021), Eq. 5, V=60 MPa² and B=2.6 MPa² Hz².
+        assert result["governing_fatigue_life_years"] == pytest.approx(43.556, abs=.001)
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_failed_summary_preserves_pair(stress, tmp_path, monkeypatch, existing):
+    if existing:
+        fatigue.router(dict(spectral_fatigue=stress))
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    stress["sn_curve"]["log_intercept"] = 13
+    replace = os.replace
+
+    def locked_summary(src, dst):
+        if Path(dst).name.endswith("_summary.csv") and Path(dst).parent == tmp_path:
+            raise PermissionError("locked summary")
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", locked_summary)
+    with pytest.raises(PermissionError):
+        fatigue.router(dict(spectral_fatigue=stress))
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.fixture
+def vessel(tmp_path):
+    return dict(output_dir=tmp_path, required_operability_pct=90,
+                rao_frequency_rad_s=[.4, 2], sea_states=[dict(hs=1, tp=8)],
+                dofs=[dict(name="heave", rao_amplitude=[1, 1], criterion=.75)])
+
+
+@pytest.mark.parametrize("field,value", [
+    ("required_operability_pct", True), ("required_operability_pct", 101),
+    ("required_operability_pct", np.inf), ("gamma", True),
+    ("rao_frequency_rad_s", [True, 2]), ("rao_amplitude", [1, True]),
+    ("criterion", np.bool_(True)), ("probability", np.nan), ("probability", np.inf),
+    ("probability", True), ("tp", np.inf), ("hs", True),
+    ("sea_states", [None]), ("dofs", [None]),
+])
+def test_invalid_motion_inputs(vessel, field, value):
+    if field in ("hs", "tp", "probability"):
+        vessel["sea_states"][0][field] = value
+    elif field in ("criterion", "rao_amplitude"):
+        vessel["dofs"][0][field] = value
+    else:
+        vessel[field] = value
+    with pytest.raises(ValueError, match=field):
+        motions.router(dict(vessel_seakeeping=vessel))
+
+
+def test_roll_resonance_below_wave_peak(vessel):
+    vessel.update(spectrum_type="bretschneider", sea_states=[dict(hs=1.5, tp=4.5)],
+                  rao_frequency_rad_s=[.2, .7, .75, .8, .85, .9, 4],
+                  dofs=[dict(name="roll", rao_amplitude=[0, 0, 5, 20, 5, 0, 0],
+                             criterion=.1)])
+    result = motions.router(dict(vessel_seakeeping=vessel))
+    with open(result["vessel_seakeeping"]["results_csv"], newline="") as stream:
+        amplitude = float(next(csv.DictReader(stream))["significant_amplitude"])
+    # Integrate the piecewise-linear RAO squared against the Bretschneider
+    # CDF exp(-1.25 (2π/(4.5ω))^4), normalized over [0.2, 4] rad/s.
+    assert amplitude == pytest.approx(.09966547, abs=2e-6)
+    assert result["screening_status"] == "pass"
