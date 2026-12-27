@@ -172,6 +172,29 @@ def test_wrong_plug_value_fails_oracle():
         assert_plug_oracle(data)
 
 
+def test_report_plug_refusals_match_api():
+    from digitalmodel.well.barriers.plug_placement import PlugRule, PlugZone
+
+    with pytest.raises(TypeError):
+        PlugZone("z", "reservoir", True)
+    with pytest.raises(TypeError):
+        PlugRule(2, True, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugRule(True, 30, 15, 0, "synthetic")
+    with pytest.raises(ValueError):
+        PlugZone("z", "reservoir", -1)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "A Boolean depth or length raises TypeError" in page
+    assert "A Boolean barrier count, an out-of-range depth or length" in page
+
+
+def test_report_cement_bond_scope():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    finding = page.split("<b>F4, open.</b>")[1].split("</li>")[0]
+    assert "does not locate the run" in finding
+    assert "Table 10" in finding
+
+
 def test_report_records_revision_b_plug_placement():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>B</td>", "Table 10.", "required_plug_interval", "cannot be met below MD 0"):

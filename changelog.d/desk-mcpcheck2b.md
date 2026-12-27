@@ -1,0 +1,1 @@
+- Check 14 marine Deckhand MCP tools against 108 independent cases in `benchmarks/mcp_independent_check/marine`. The saved run passed 100 cases. The current Python module also passes the flooded trim check after #6491.

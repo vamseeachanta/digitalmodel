@@ -94,7 +94,8 @@ def test_torque_criterion_uses_local_torque_after_friction():
                              **INPUTS)
     assert res["sections"][1]["make_up_torque_utilisation"] == pytest.approx(
         (59000 - 624.141289) / 58560, rel=1e-10)
-    assert "|torque at the top of each joint type|" in res["torque_criterion"]
+    assert "|local torque|" in res["torque_criterion"]
+    assert "the torque at the top of each joint type" in res["torque_criterion"]
     assert "|surface torque|" not in res["torque_criterion"]
 
 

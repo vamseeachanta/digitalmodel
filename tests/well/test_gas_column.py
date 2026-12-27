@@ -123,3 +123,16 @@ def test_z_factor_uses_the_shared_gas_pvt_hall_yarborough(comp, p_bh, tvd, t_bh,
     pc = pseudo_criticals(_comp(comp))
     shared, _ = z_hall_yarborough(t_bh + 459.67, p_bh, pc.tpc_r, pc.ppc_psia)
     assert z_factor(p_bh, t_bh, pc) == shared
+
+
+def test_short_steps_correct_the_initial_z_estimate():
+    # Case 1, 1500 steps with the exponential iterated to 1e-10 psi per step.
+    comp, p_bh, tvd, t_bh, t_s, _ = CASES[0]
+    whp = shut_in_wellhead_pressure(p_bh, t_bh, t_s, tvd, _comp(comp), step_ft=10)
+    assert whp == pytest.approx(8049.4861, abs=0.01)
+
+
+def test_low_pressure_cannot_accept_the_seed():
+    # Same converged exponential, ten isothermal 100 ft steps.
+    whp = shut_in_wellhead_pressure(0.5, 60, 60, 1000, {"C1": 1})
+    assert whp == pytest.approx(0.4901053, abs=1e-7)
