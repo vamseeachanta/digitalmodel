@@ -28,7 +28,7 @@ The registry records beta for the separate `digitalmodel/installation` package; 
 
 `compute_operability` accepts a structure but uses only crane-tip heave and velocity in the boundary calculation; hook-load, tilt, submerged weight and lowering-stage criteria do not enter that calculation. [src/digitalmodel/marine_ops/installation/operability.py:L108-L187]
 
-The splash calculation assumes uniform displacement over height. A supplied volume sets the mean waterplane area. The bounding box supplies the default volume. [src/digitalmodel/marine_ops/installation/splash_zone.py:L96-L99]
+The splash calculation assumes uniform displacement over height. A supplied volume sets the mean waterplane area. The bounding box supplies the default volume. A volume that is not finite and positive, or exceeds length × width × height, is refused, as in the submerged weight. [src/digitalmodel/marine_ops/installation/splash_zone.py:L102-L111] [src/digitalmodel/marine_ops/installation/models.py:L108-L129]
 
 The jumper path calculates properties, decision criteria and line-section outputs; at the pin the executed pipeline ended after writing outputs even though its signature exposed solver and report flags. On main `generate_report` (default now `False`) writes an installation report through `jumper_report.write_installation_report` and records its path in the outputs, while `run_orcaflex` is still not acted on in the function body [src/digitalmodel/marine_ops/installation/jumper_installation.py:L332-L399] (main 205ab782a). [src/digitalmodel/marine_ops/installation/jumper_installation.py:L333-L399]
 
