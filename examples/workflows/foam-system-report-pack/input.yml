@@ -64,7 +64,9 @@ report_pack:
         - Largest tank sectional area basis: 500 m2 at 6.0 L/min/m2 (basis 2).
         - Largest monitor protected area basis: 450 m2 at 3.0 L/min/m2
           (basis 3; monitor minimum 1250 L/min).
-        - Discharge duration: 20 min (inert-gas-fitted tanker basis).
+        - Discharge duration: 20 min, assuming a tanker fitted with and
+          required to use an inert gas system; otherwise 30 min (FSS Code
+          ch. 14, para. 2.2.1.3).
         - Concentrate: 3% proportioning, no reserve policy applied.
         - Proportioner rated envelope: 500-4000 L/min solution, 150 L/min
           concentrate, rated at 3%.
@@ -131,7 +133,7 @@ report_pack:
     - code_id: IMO-FSS-CODE
       publisher: IMO
       revision: Res. MSC.98(73) as amended (2015 consolidated edition)
-      section: Ch. 14 — Fixed deck foam systems, para. 2.2.2 (rate bases)
+      section: Ch. 14 — Fixed deck foam systems, paras 2.2.1.1 (rate bases) and 2.2.1.3 (duration)
       wiki_path: wikis/marine-engineering/wiki/standards/imo-fss-code.md
       note: Deck foam solution supply rate bases and duration used for the demand table.
     - code_id: NFPA-11

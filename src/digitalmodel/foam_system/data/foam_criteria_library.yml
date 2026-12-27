@@ -113,7 +113,9 @@ criteria:
       clause: "Ch. 14 (fixed deck foam systems), para. 2.2.1.1, item 1"
       note: >
         Deck basis, 0.6 L/min/m2. MSC.339(91).
-        Sizing duration with inert gas is 20 min. Without it use 30 min.
+        Duration, para. 2.2.1.3: 30 min where the tanker is not fitted
+        with an inert gas installation or is not required to use an inert
+        gas system. The 20 min here assumes both.
 
   fss_deck_foam_largest_tank_section:
     application: >
@@ -129,7 +131,9 @@ criteria:
       clause: "Ch. 14 (fixed deck foam systems), para. 2.2.1.1, item 2"
       note: >
         Tank section basis, 6 L/min/m2. MSC.339(91).
-        Sizing duration with inert gas is 20 min. Without it use 30 min.
+        Duration, para. 2.2.1.3: 30 min where the tanker is not fitted
+        with an inert gas installation or is not required to use an inert
+        gas system. The 20 min here assumes both.
 
   fss_deck_foam_largest_monitor_area:
     minimum_flow_lpm: 1250.0
@@ -147,7 +151,9 @@ criteria:
       clause: "Ch. 14 (fixed deck foam systems), para. 2.2.1.1, item 3"
       note: >
         Monitor basis, 3 L/min/m2, minimum 1250 L/min. MSC.339(91).
-        Sizing duration with inert gas is 20 min. Without it use 30 min.
+        Duration, para. 2.2.1.3: 30 min where the tanker is not fitted
+        with an inert gas installation or is not required to use an inert
+        gas system. The 20 min here assumes both.
 
   imo_modu_helideck_foam:
     application: >

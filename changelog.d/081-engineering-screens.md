@@ -1,1 +1,2 @@
 - Correct LNG and pipeline estimates, nozzle and plate qualification, foam demand and pump checks, and GIS station and imagery selection. Reject duplicate imagery outputs before writing.
+- Keep the monitor minimum in inline foam criteria, check injection against the rated concentration when none is given, require an explicit Boolean nozzle balance result, refuse imagery slugs that are not one file name or that share a destination, and state both 30-minute conditions of FSS Code chapter 14, paragraph 2.2.1.3.

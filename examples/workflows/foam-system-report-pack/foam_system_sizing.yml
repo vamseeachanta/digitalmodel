@@ -10,7 +10,7 @@
 #   largest tank section   500 m2 x 6.0 L/min/m2 = 3000 L/min  <- governs
 #   largest monitor area   450 m2 x 3.0 L/min/m2 = 1350 L/min  (>= 1250 min)
 #
-# Concentrate at 3%, 20 min (inert-gas-fitted basis): 3000 x 20 x 0.03 = 1800 L.
+# Concentrate at 3%, 20 min (fitted with and required to use inert gas): 3000 x 20 x 0.03 = 1800 L.
 # Hydraulics: two-monitor tree, pump rated 3500 L/min @ 130 m.
 #
 # Run: python -m digitalmodel examples/workflows/foam-system-report-pack/foam_system_sizing.yml

@@ -135,10 +135,20 @@ class SizeResult:
         return (min(p), max(p))
 
     @property
+    def balanced(self) -> bool:
+        """True only for an explicit Boolean True balance result.
+
+        Missing evidence, None and text such as "false" or "true" do not
+        establish pressure equilibrium.
+        """
+        value = self.diagnostics.get("balanced") if isinstance(self.diagnostics, dict) else None
+        return isinstance(value, (bool, np.bool_)) and bool(value)
+
+    @property
     def status(self) -> str:
         if (
             self.study_status == EvidenceStatus.REFERENCE_MATCH
-            and self.diagnostics.get("balanced", True)
+            and self.balanced
             and linearity_pct(self.points) <= LINEARITY_PCT
         ):
             return EvidenceStatus.REFERENCE_MATCH
@@ -217,7 +227,7 @@ class UtilizationCurve:
             raise ValueError("Supply a stated allowable with provenance")
         if self.size.study_status != EvidenceStatus.REFERENCE_MATCH:
             raise ValueError("Mesh study not established; no curve")
-        if not self.size.diagnostics.get("balanced", True):
+        if not self.size.balanced:
             raise ValueError("Pressure equilibrium not established")
         if len({pt.pressure_mpa for pt in self.size.points}) < 2:
             raise ValueError("Need at least two native pressures")

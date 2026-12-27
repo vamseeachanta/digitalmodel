@@ -65,7 +65,7 @@ def _size(**changes):
         row=row,
         study_status="REFERENCE_MATCH",
         points=(_point(1.0, 0.5), _point(2.0, 1.0)),
-        diagnostics={"remote_error_max_pct": 0.4},
+        diagnostics={"remote_error_max_pct": 0.4, "balanced": True},
     )
     return replace(base, **changes)
 
@@ -268,3 +268,22 @@ def test_invalid_pressures_rejected_before_solver(monkeypatch, tmp_path, pressur
     monkeypatch.setattr(curves, "run_pressure_study", lambda *args: pytest.fail("solver called"))
     with pytest.raises(ValueError):
         run_size(tmp_path, _size().row, pressures)
+
+
+# FIX 081 round 2, point 3: missing or textual balance evidence does not qualify.
+@pytest.mark.parametrize("diagnostics", [
+    {}, {"balanced": None}, {"balanced": "false"}, {"balanced": "true"}, {"balanced": 1},
+    {"balanced": False}, {"balanced": np.bool_(False)},
+])
+def test_balance_evidence_must_be_an_explicit_true_boolean(diagnostics):
+    size = SizeResult.from_dict(_size(diagnostics=diagnostics).to_dict())
+    assert size.status == "NOT_ESTABLISHED"
+    with pytest.raises(ValueError, match="equilibrium"):
+        UtilizationCurve(size, S100)
+
+
+@pytest.mark.parametrize("flag", [True, np.bool_(True)])
+def test_explicit_true_balance_qualifies(flag):
+    size = _size(diagnostics={"balanced": flag})
+    assert size.status == "REFERENCE_MATCH"
+    UtilizationCurve(size, S100)

@@ -315,3 +315,81 @@ def test_deck_rate_sources():
     for i, basis in enumerate(("cargo_deck_area", "largest_tank_section", "largest_monitor_area"), 1):
         source = get_criterion("fss_deck_foam_" + basis).citation
         assert f"para. 2.2.1.1, item {i}" in source.clause
+
+
+# FIX 081 round 2, point 1: 300 m2 x 3 = 900 L/min < 1250 L/min monitor minimum.
+# Library and inline selection must both give 1250 L/min and 1250 x 20 x 0.03 = 750 L.
+def _monitor_config(tmp_path, criteria=None, library=None):
+    settings = {
+        "protected_areas": [{"name": "monitor", "area_m2": 300.0, "criterion": "mon"}],
+        "demand_policy": "max",
+        "concentrate": {"concentration_percent": 3.0, "reserve_percent": 0.0},
+        "proportioner": {"min_solution_flow_lpm": 100.0, "max_solution_flow_lpm": 1000.0,
+                         "max_concentrate_flow_lpm": 30.0, "rated_concentration_percent": 3.0},
+        "output_dir": "results",
+    }
+    if criteria is not None:
+        settings["criteria"] = criteria
+    if library is not None:
+        settings["criteria_library"] = library
+        settings["protected_areas"][0]["criterion"] = library[0]
+    return {"basename": "foam_system_sizing", "_config_dir_path": str(tmp_path),
+            "foam_system_sizing": settings}
+
+
+def test_inline_criterion_keeps_monitor_minimum(tmp_path):
+    from dataclasses import asdict
+
+    key = "fss_deck_foam_largest_monitor_area"
+    library = router(_monitor_config(tmp_path / "a", library=[key]))["foam_system_sizing"]
+    inline_item = asdict(get_criterion(key)) | {"key": "mon"}
+    inline = router(_monitor_config(tmp_path / "b", criteria={"mon": inline_item}))[
+        "foam_system_sizing"]
+    for out in (library, inline):
+        assert out["demand"]["design_solution_flow_lpm"] == 1250
+        assert out["concentrate_result"]["total_concentrate_l"] == pytest.approx(750)
+        # 1250 L/min > 1000 L/min rating; 1250 x 0.03 = 37.5 L/min > 30 L/min limit.
+        # Without the minimum, 900 L/min and 27 L/min passed both.
+        prop = out["proportioner_result"]
+        assert prop["solution_flow_ok"] is False and prop["concentrate_flow_ok"] is False
+        assert prop["ok"] is False
+
+
+@pytest.mark.parametrize("minimum", [-1.0, float("nan"), float("inf"), True, None, "1250", 1j])
+def test_inline_minimum_flow_is_validated(tmp_path, minimum):
+    item = {"application_rate_lpm_per_m2": 3.0, "discharge_time_min": 20.0,
+            "minimum_flow_lpm": minimum,
+            "citation": {"standard": "X", "edition": "Y", "clause": "Z"}}
+    with pytest.raises(ValueError, match="minimum_flow_lpm"):
+        router(_monitor_config(tmp_path, criteria={"mon": item}))
+
+
+def test_inline_minimum_accepts_numpy_integer(tmp_path):
+    import numpy as np
+
+    item = {"application_rate_lpm_per_m2": np.int32(3), "discharge_time_min": np.int32(20),
+            "minimum_flow_lpm": np.int32(1250),
+            "citation": {"standard": "X", "edition": "Y", "clause": "Z"}}
+    out = router(_monitor_config(tmp_path, criteria={"mon": item}))["foam_system_sizing"]
+    assert out["demand"]["design_solution_flow_lpm"] == 1250
+
+
+@pytest.mark.parametrize("extra", [{"minimum_flow": 1250.0}, {"key": "other"}])
+def test_inline_criterion_refuses_fields_it_would_drop(tmp_path, extra):
+    item = {"application_rate_lpm_per_m2": 3.0, "discharge_time_min": 20.0,
+            "citation": {"standard": "X", "edition": "Y", "clause": "Z"}} | extra
+    with pytest.raises(ValueError, match="mon"):
+        router(_monitor_config(tmp_path, criteria={"mon": item}))
+
+
+# FIX 081 round 2, point 5: MSC.339(91), ch. 14, para. 2.2.1.3 (page 7) requires
+# 30 min where the tanker is not fitted with inert gas or not required to use it.
+def test_fss_duration_note_states_both_thirty_minute_conditions():
+    for basis in ("cargo_deck_area", "largest_tank_section", "largest_monitor_area"):
+        criterion = get_criterion("fss_deck_foam_" + basis)
+        note = " ".join(criterion.citation.note.split())
+        assert criterion.discharge_time_min == 20
+        assert "2.2.1.3" in note and "30 min" in note
+        assert "not fitted with an inert gas installation" in note
+        assert "not required to use an inert gas system" in note
+        assert "20 min here assumes both" in note

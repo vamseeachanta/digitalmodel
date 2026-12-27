@@ -34,6 +34,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import in_range, non_negative, positive
 from digitalmodel.process_piping.hydraulics import LAMINAR_LIMIT_RE, TURBULENT_LIMIT_RE
 
 G_M_S2 = 9.80665
@@ -89,20 +90,16 @@ class FoamCriterion:
     minimum_flow_lpm: float = 0.0
 
     def __post_init__(self) -> None:
-        _require_finite(
-            f"criterion '{self.key}'",
-            application_rate_lpm_per_m2=self.application_rate_lpm_per_m2,
-            discharge_time_min=self.discharge_time_min,
-            minimum_flow_lpm=self.minimum_flow_lpm,
-        )
-        if self.minimum_flow_lpm < 0:
-            raise ValueError("minimum_flow_lpm must be nonnegative")
-        if self.application_rate_lpm_per_m2 <= 0.0:
-            raise ValueError(
-                f"criterion '{self.key}': application_rate_lpm_per_m2 must be > 0"
-            )
-        if self.discharge_time_min <= 0.0:
-            raise ValueError(f"criterion '{self.key}': discharge_time_min must be > 0")
+        """Rate and time real, finite and > 0; minimum flow real, finite and >= 0.
+
+        Booleans, None, text, NaN, infinities, complex and timedelta values are
+        refused (``digitalmodel.common.validate``). Values are stored as float.
+        """
+        label = f"criterion '{self.key}'"
+        for name, check in (("application_rate_lpm_per_m2", positive),
+                            ("discharge_time_min", positive),
+                            ("minimum_flow_lpm", non_negative)):
+            object.__setattr__(self, name, check(f"{label}: {name}", getattr(self, name)))
 
 
 @dataclass(frozen=True)
@@ -301,16 +298,23 @@ class Proportioner:
     rated_concentration_percent: float | None = None
 
     def __post_init__(self) -> None:
-        if not 0.0 <= self.min_solution_flow_lpm < self.max_solution_flow_lpm:
+        """Flows real and finite, 0 <= min < max; concentrate limit > 0 or None;
+        rated concentration in (0, 100) % or None (``common.validate``)."""
+        low = non_negative("proportioner.min_solution_flow_lpm", self.min_solution_flow_lpm)
+        high = positive("proportioner.max_solution_flow_lpm", self.max_solution_flow_lpm)
+        if not low < high:
             raise ValueError(
                 "proportioner needs 0 <= min_solution_flow_lpm < max_solution_flow_lpm"
             )
-        for name in ("max_concentrate_flow_lpm", "rated_concentration_percent"):
-            value = getattr(self, name)
-            if value is not None and not (math.isfinite(value) and value > 0.0):
-                raise ValueError(
-                    f"proportioner.{name} must be finite and > 0, got {value}"
-                )
+        object.__setattr__(self, "min_solution_flow_lpm", low)
+        object.__setattr__(self, "max_solution_flow_lpm", high)
+        if self.max_concentrate_flow_lpm is not None:
+            object.__setattr__(self, "max_concentrate_flow_lpm", positive(
+                "proportioner.max_concentrate_flow_lpm", self.max_concentrate_flow_lpm))
+        if self.rated_concentration_percent is not None:
+            object.__setattr__(self, "rated_concentration_percent", in_range(
+                "proportioner.rated_concentration_percent", self.rated_concentration_percent,
+                0.0, 100.0, low_inclusive=False, high_inclusive=False))
 
 
 @dataclass(frozen=True)
@@ -323,6 +327,8 @@ class ProportionerCheck:
     concentration_match_ok: bool
     ok: bool
     messages: tuple[str, ...]
+    concentration_percent: float | None = None
+    concentration_established: bool = True
 
 
 def proportioner_check(
@@ -331,19 +337,23 @@ def proportioner_check(
     injection_rate_lpm: float,
     concentration_percent: float | None = None,
 ) -> ProportionerCheck:
-    """Screen the design point against the proportioner rated envelope."""
-    for name, value in (
-        ("design_solution_flow_lpm", design_solution_flow_lpm),
-        ("injection_rate_lpm", injection_rate_lpm),
-    ):
-        if not (math.isfinite(value) and value >= 0.0):
-            raise ValueError(f"{name} must be finite and >= 0, got {value}")
-    if concentration_percent is not None and not (
-        math.isfinite(concentration_percent) and concentration_percent > 0.0
-    ):
-        raise ValueError(
-            f"concentration_percent must be finite and > 0, got {concentration_percent}"
-        )
+    """Screen the design point against the proportioner rated envelope.
+
+    Accepted domain (``digitalmodel.common.validate``): flows real, finite and
+    >= 0; ``concentration_percent`` None or real in (0, 100). Booleans, None
+    flows, text, NaN, infinities, complex and timedelta values are refused.
+
+    The required injection is the design flow times the concentration. The
+    concentration is ``concentration_percent`` when given, otherwise the
+    proportioner's rated concentration. With neither, the injection rate cannot
+    be checked: ``concentration_established`` is False and ``ok`` is False.
+    """
+    design_solution_flow_lpm = non_negative("design_solution_flow_lpm", design_solution_flow_lpm)
+    injection_rate_lpm = non_negative("injection_rate_lpm", injection_rate_lpm)
+    if concentration_percent is not None:
+        concentration_percent = in_range(
+            "concentration_percent", concentration_percent, 0.0, 100.0,
+            low_inclusive=False, high_inclusive=False)
     messages: list[str] = []
     flow_ok = within_limit(
         proportioner.min_solution_flow_lpm, design_solution_flow_lpm
@@ -354,13 +364,24 @@ def proportioner_check(
             f"proportioner range [{proportioner.min_solution_flow_lpm:.0f}, "
             f"{proportioner.max_solution_flow_lpm:.0f}] L/min"
         )
+    basis = (concentration_percent if concentration_percent is not None
+             else proportioner.rated_concentration_percent)
+    established = basis is not None
     conc_ok = True
-    if concentration_percent is not None:
-        required = design_solution_flow_lpm * (concentration_percent / 100.0)
+    if established:
+        required = design_solution_flow_lpm * (basis / 100.0)
         if not math.isclose(injection_rate_lpm, required, rel_tol=1e-12):
             conc_ok = False
-            messages.append(f"injection rate disagrees with required {required:g} L/min")
+            messages.append(
+                f"injection rate {injection_rate_lpm:g} L/min disagrees with required "
+                f"{required:g} L/min at {basis:g}%"
+            )
         injection_rate_lpm = max(injection_rate_lpm, required)
+    else:
+        messages.append(
+            "concentration not given and proportioner has no rated concentration; "
+            "the injection rate is not qualified"
+        )
     if proportioner.max_concentrate_flow_lpm is not None:
         if not within_limit(injection_rate_lpm, proportioner.max_concentrate_flow_lpm):
             conc_ok = False
@@ -393,8 +414,10 @@ def proportioner_check(
         solution_flow_ok=flow_ok,
         concentrate_flow_ok=conc_ok,
         concentration_match_ok=match_ok,
-        ok=flow_ok and conc_ok and match_ok,
+        ok=flow_ok and conc_ok and match_ok and established,
         messages=tuple(messages),
+        concentration_percent=basis,
+        concentration_established=established,
     )
 
 

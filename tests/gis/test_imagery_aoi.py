@@ -139,3 +139,35 @@ def test_single_frame_and_invalid_year_limit():
     for limit in (0, -1):
         with pytest.raises(ValueError):
             choose_representative_by_year(items, limit)
+
+
+# FIX 081 round 2, point 4: Dock and ./Dock wrote out/Dock/aoi/Dock-point.geojson twice.
+@pytest.mark.parametrize("slug", [
+    "./Dock", "../Dock", "a/b", "a\\b", ".", "..", "", " Dock", "Dock ", "Dock.", "C:Dock",
+    "Do\x00ck", "Do\nck", "CON", "nul.txt", "Do*ck",
+])
+def test_slug_must_be_one_file_name_component(slug):
+    site = dict(EXAMPLE_SITE["addresses"][0], slug=slug)
+    with pytest.raises(ValueError, match="slug"):
+        ImageryManifest.model_validate(dict(EXAMPLE_SITE, addresses=[site]))
+
+
+@pytest.mark.parametrize("pair", [("Dock", "dock"), ("DOCK", "dock"), ("caf\u00e9", "cafe\u0301")])
+def test_slugs_that_share_a_destination_are_refused(tmp_path, pair):
+    site = EXAMPLE_SITE["addresses"][0]
+    addresses = [dict(site, slug=pair[0]), dict(site, slug=pair[1], longitude=-94)]
+    with pytest.raises(ValueError, match="same output path"):
+        ImageryManifest.model_validate(dict(EXAMPLE_SITE, output_root=tmp_path, addresses=addresses))
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("slug", ["example-site", "Dock_2", "site.v2", "caf\u00e9"])
+def test_ordinary_slugs_pass(slug):
+    site = dict(EXAMPLE_SITE["addresses"][0], slug=slug)
+    assert ImageryManifest.model_validate(dict(EXAMPLE_SITE, addresses=[site])).addresses[0].slug == slug
+
+
+def test_non_text_slug_is_refused():
+    site = dict(EXAMPLE_SITE["addresses"][0], slug=1)
+    with pytest.raises(ValueError):
+        ImageryManifest.model_validate(dict(EXAMPLE_SITE, addresses=[site]))
