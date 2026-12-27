@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "718c08e0c30283c6cb52c3e0466bf7e1aae7d4815fd710c7cad2a7f6ae39e47b",
-    "changes.json": "e0b1f85d5ac5013f8e0658ae87b1a5d41a9e032a65a346db62439c2be572540f",
-    "index.html": "086d5ea3c377c1db135b92a2508ee8082dc84145f6eede4819bbc7a14c95b217",
+    "README.md": "eaaa4d8913f187a53dafa78f002493e7e6326ce768bd59bc42c37d25a8aeaca5",
+    "changes.json": "20c413bcd0c9dd9abcb1bdbbb7df3fd5ff0685b4c8356fb15338bb875c37eb35",
+    "index.html": "3b385f01409984f34a9bceb6806d99827bd7d30bcfc7ed953628483584cda69a",
     "results.json": "4af65f2ff4a4fe1af378c09e685720e0ed31e8b163ac57906da2557ddc7791ae"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -12,7 +12,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/basis.yml": "c6e5bc65cf19687e4d1b09f545d77623bde9ded177820185beabd23c267f900c",
     "docs/domains/orcaflex/wind/fowt-oc3-hywind/generator_data.yml": "d5c8722bbd61bf2eebde533145d5a09581dc7f3ccb3735c4f8d2100c60ba6b47",
-    "scripts/reports/build_floating_wind_module_report.py": "fd03f5b7d6967f8c0b594ae299aa00fef1a585a4632e65a731ab75acfdeac01e",
+    "scripts/reports/build_floating_wind_module_report.py": "2c9cc4dca520208ece5d4b1bb16408a101b11d132727cdec2f3fa16c2216d7f6",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/economies_of_scale.yml": "b2765ab83955fb2e8e7129747db3216608913957caaeffd1dab971a76636bc50",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml": "c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe",
     "src/digitalmodel/base_configs/modules/floating_wind_economics/standardization.yml": "387dd285f35ef18e2031b7ad7600177bab68890529b781abbe5d422e0b596d2e",

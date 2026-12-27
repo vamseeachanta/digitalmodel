@@ -139,3 +139,14 @@ def test_build_floater_factory(topside):
     # Unknown archetype raises.
     with pytest.raises(ValueError):
         build_floater("monohull", foo=1)
+
+
+def test_report_barge_roll_radius_h13():
+    """H13 barge 60 x 50 x 10 m: kxx^2 = kyy^2 - (3600 - 2500) / 12."""
+    from digitalmodel.floating_wind.floaters import IEA_15MW_RNA, Barge
+
+    p = Barge(length=60.0, beam=50.0, draft=10.0, steel_mass_t=3000.0).properties(IEA_15MW_RNA)
+    assert p.pitch_radius_gyration_m == pytest.approx(36.959095, abs=1e-6)
+    assert p.roll_radius_gyration_m == pytest.approx(
+        math.sqrt(p.pitch_radius_gyration_m**2 - 1100.0 / 12.0), rel=1e-12)
+    assert p.roll_radius_gyration_m == pytest.approx(35.697451, abs=1e-6)
