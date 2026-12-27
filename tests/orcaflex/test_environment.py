@@ -123,6 +123,8 @@ class TestWaveSpectrum:
         f = np.arange(11) / 100
         S = WaveSpectrumParams().spectral_density(f)
         assert float(np.sum((S[1:] + S[:-1]) / 2 * np.diff(f))) == pytest.approx(0.5625)
+        # A descending grid gives the same densities in the caller's order.
+        np.testing.assert_allclose(WaveSpectrumParams().spectral_density(f[::-1]), S[::-1])
         S32 = WaveSpectrumParams().spectral_density(np.arange(5, dtype=np.int32))
         assert float(np.sum((S32[1:] + S32[:-1]) / 2)) == pytest.approx(0.5625)
 
