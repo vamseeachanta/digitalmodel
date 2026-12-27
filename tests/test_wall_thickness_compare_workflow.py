@@ -112,7 +112,8 @@ def compare(case):
 ])
 def test_boolean_is_not_a_measurement(case, section, field, value):
     case[section][field] = value
-    with pytest.raises(TypeError, match=field):
+    # PipeGeometry names the field by its label (#8970): "Outer diameter".
+    with pytest.raises(TypeError, match="(?i)" + field.replace("_", "[ _]")):
         compare(case)
 
 

@@ -19,6 +19,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.validate import finite
 from digitalmodel.floating_wind.floaters import TurbineTopside
 from digitalmodel.floating_wind.screening import (
     LoadCase,
@@ -43,7 +44,19 @@ class FloatingWindSizingWorkflow:
 
         results: list[ScreeningResults] = []
         for concept in spec["concepts"]:
-            sweeps = [ParameterSweep(**s) for s in concept.get("sweeps", [])]
+            sweeps = []
+            for sweep in concept.get("sweeps", []):
+                # ParameterSweep would coerce a boolean to a physical quantity.
+                try:
+                    if sweep.get("values") is not None:
+                        for value in sweep["values"]:
+                            finite(sweep["name"], value)
+                    for key in ("start", "stop", "step"):
+                        if sweep.get(key) is not None:
+                            finite(key, sweep[key])
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+                sweeps.append(ParameterSweep(**sweep))
             results.append(
                 screen_concept(
                     concept["archetype"],
