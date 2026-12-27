@@ -1,0 +1,1 @@
+- `WellProgram` refuses a boolean, fractional or non-numeric well count, and the well_access router refuses a fractional configured count instead of truncating it (#7860).
