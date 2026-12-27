@@ -7,6 +7,7 @@ are scripted test values.
 import sys
 from concurrent.futures import Future
 from types import SimpleNamespace
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -615,3 +616,36 @@ def test_direct_time_series_save_cannot_replace_recorded_exports(tmp_path, monke
         opp.opp_ts.get_time_series_data(cfg, MODEL, "case.sim")
     assert pd.read_csv(target)["max"].tolist() == [900]
     assert "time_series" not in cfg["orcaflex_post_process"]
+
+
+@pytest.mark.parametrize("second", ["linked", "summary"])
+def test_separate_saves_keep_earlier_destinations(tmp_path, monkeypatch, second):
+    # Review round 4, point 3: linked "T" (900 kN), then linked "U" (500 kN), replaced
+    # the record of case_linked_T.csv, and summary "linked_T" (400 kN) overwrote it.
+    cfg = _cfg(tmp_path, [], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [900]})}, cfg)
+    opp.opp_ls.save_linked_statistics({"U": pd.DataFrame({"max": [500]})}, cfg)
+    if second == "linked":
+        with pytest.raises(ValueError, match="collision"):
+            opp.opp_summary.save_summary({"linked_T": pd.DataFrame({"max": [400]})}, cfg)
+    else:
+        # The same holds for two summary saves followed by a linked save.
+        opp.opp_summary.save_summary({"linked_V": pd.DataFrame({"max": [300]})}, cfg)
+        opp.opp_summary.save_summary({"W": pd.DataFrame({"max": [200]})}, cfg)
+        with pytest.raises(ValueError, match="collision"):
+            opp.opp_ls.save_linked_statistics({"V": pd.DataFrame({"max": [100]})}, cfg)
+        assert pd.read_csv(tmp_path / "case_linked_V.csv")["max"].tolist() == [300]
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["max"].tolist() == [900]
+    assert pd.read_csv(tmp_path / "case_linked_U.csv")["max"].tolist() == [500]
+    linked = cfg["orcaflex_post_process"]["linked_statistics"]["groups"]
+    assert sorted(Path(g["data"]).name for g in linked) == ["case_linked_T.csv", "case_linked_U.csv"]
+
+
+def test_rewriting_a_group_keeps_one_record(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, [], linked=True)
+    monkeypatch.setattr(opp_linkedstatistics.ou, "add_basic_statistics_to_df", lambda df: df)
+    for value in (900, 950):
+        opp.opp_ls.save_linked_statistics({"T": pd.DataFrame({"max": [value]})}, cfg)
+    assert len(cfg["orcaflex_post_process"]["linked_statistics"]["groups"]) == 1
+    assert pd.read_csv(tmp_path / "case_linked_T.csv")["max"].tolist() == [950]

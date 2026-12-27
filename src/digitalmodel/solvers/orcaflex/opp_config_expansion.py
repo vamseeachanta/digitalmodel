@@ -75,6 +75,23 @@ def recorded_exports(cfg, skip=None):
             if isinstance(group, dict) and isinstance(group.get("data"), str)]
 
 
+def record_exports(cfg, kind, groups):
+    """Add ``groups`` to ``cfg[basename][kind]["groups"]``, keeping earlier records.
+
+    An earlier record of the same kind is replaced only when the new save rewrote
+    its file, so a group absent from this save keeps its destination and later
+    saves of any type still refuse that path.
+    """
+    block = cfg.setdefault(cfg["meta"]["basename"], {})
+    rewritten = {_destination_key(group["data"]) for group in groups}
+    kept = [
+        group for group in (block.get(kind) or {}).get("groups", [])
+        if not (isinstance(group, dict) and isinstance(group.get("data"), str)
+                and _destination_key(group["data"]) in rewritten)
+    ]
+    block[kind] = {"groups": kept + list(groups)}
+
+
 def check_export_paths(exports):
     """Refuse two exports, of any type, that would write the same file.
 

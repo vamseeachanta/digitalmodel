@@ -650,3 +650,58 @@ def test_host_pose_accepts_numpy_int32():
     })
     assert spec.mooring.lines[0].segments[0].length == pytest.approx(
         1.15 * math.hypot(910, 100), abs=0.0005)
+
+
+def _float_inputs(buoy, **extra):
+    return {"num_lines": 4, "water_depth": 100.0, "vessel_name": "Float",
+            "partial_spec": {"generic": {"buoys_6d": [{"name": "Float", **buoy}]}}, **extra}
+
+
+def test_anchored_host_is_refused_for_estimated_lengths():
+    # Review round 4, point 1: Anchored z = 90 m is height above the seabed (global
+    # z = -10 m); treating it as global gave 317.242 m instead of 252.215 m.
+    buoy = {"connection": "Anchored", "initial_position": [0, 0, 90]}
+    with pytest.raises(ValueError, match="Anchored"):
+        resolve("mooring_strength", _float_inputs(buoy, anchor_radius=240.0))
+
+
+@pytest.mark.parametrize("attitude", [[0, -10, 0], [5, 0, 0], [0, np.int32(3), 0]])
+def test_tilted_6d_host_is_refused_for_estimated_lengths(attitude):
+    # Review round 4, point 2: pitch -10 deg gave 157.046 m; the rotated chord is
+    # 1.15 * hypot(100.6077, 99.9459) = 163.086 m.
+    buoy = {"connection": "Free", "initial_position": [0, 0, -7],
+            "properties": {"InitialAttitude": attitude}}
+    with pytest.raises(ValueError, match="rotation about z"):
+        resolve("mooring_strength", _float_inputs(buoy, anchor_radius=140.0))
+
+
+@pytest.mark.parametrize("field", ["InitialHeel", "InitialTrim"])
+def test_heeled_or_trimmed_vessel_is_refused(field):
+    vessel = {"name": "vessel_1", "properties": {field: 2.0}}
+    with pytest.raises(ValueError, match="rotation about z"):
+        resolve("mooring_strength", {"partial_spec": {"generic": {"vessels": [vessel]}}})
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, np.bool_(True), "0", complex(0, 0),
+                                 np.timedelta64(0, "s"), [0, 0], "abc"])
+def test_host_attitude_refuses_invalid_values(bad):
+    attitude = bad if isinstance(bad, (list, str)) else [bad, 0, 0]
+    buoy = {"initial_position": [0, 0, 0], "properties": {"InitialAttitude": attitude}}
+    with pytest.raises((TypeError, ValueError)):
+        resolve("mooring_strength", _float_inputs(buoy))
+
+
+def test_tilted_or_anchored_host_accepts_explicit_length():
+    buoy = {"connection": "Anchored", "initial_position": [0, 0, 90],
+            "properties": {"InitialAttitude": [0, -10, 0]}}
+    spec, _ = resolve("mooring_strength", _float_inputs(buoy, line_length=250.0))
+    assert [line.segments[0].length for line in spec.mooring.lines] == [250.0] * 4
+
+
+def test_level_6d_host_with_zero_roll_pitch_keeps_chord():
+    # Level Free buoy at z = -7 m: fairlead 1 at (40, 0, -7), anchor (140, 0, -100):
+    # 1.15 * hypot(100, 93) = 157.046 m.
+    buoy = {"connection": "Free", "initial_position": [0, 0, -7],
+            "properties": {"InitialAttitude": [np.int32(0), 0.0, 0]}}
+    spec, _ = resolve("mooring_strength", _float_inputs(buoy, anchor_radius=140.0))
+    assert spec.mooring.lines[0].segments[0].length == pytest.approx(157.046, abs=0.0005)

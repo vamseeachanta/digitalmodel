@@ -15,6 +15,7 @@ from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
 from digitalmodel.solvers.orcaflex.opp_config_expansion import (
     check_export_paths,
     check_labels,
+    record_exports,
     recorded_exports,
 )
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
@@ -179,9 +180,7 @@ class OPPSummary:
 
             summary_array.append({"data": file_name, "label": key})
 
-        cfg.setdefault(cfg["meta"]["basename"], {})["summary"] = {
-            "groups": summary_array
-        }
+        record_exports(cfg, "summary", summary_array)
         return cfg
 
     def process_summary_by_model_and_cfg_item(self, model_dict, cfg_item):

@@ -8,6 +8,7 @@ import pandas as pd
 from digitalmodel.solvers.orcaflex.opp_config_expansion import (
     check_export_paths,
     check_labels,
+    record_exports,
     recorded_exports,
 )
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
@@ -153,6 +154,4 @@ class OPPLinkedStatistics:
         # #4951: added to the block, which also holds the other records.
         # #4966: the block is named by meta.basename, as for the summary; a
         # top-level "basename" is not in the module configuration.
-        cfg.setdefault(cfg["meta"]["basename"], {})["linked_statistics"] = {
-            "groups": linked_statistics_array
-        }
+        record_exports(cfg, "linked_statistics", linked_statistics_array)

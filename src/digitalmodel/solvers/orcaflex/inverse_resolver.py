@@ -434,7 +434,11 @@ def _resolve_mooring(
             impact=2,
         )
 
-    host_position, host_heading = _host_pose(data, vessel)
+    # The host pose is needed only to estimate lengths or place the free end.
+    needs_pose = inputs.line_length is None or inputs.pretension is not None
+    host_position, host_heading = (
+        _host_pose(data, vessel) if needs_pose else ([0.0, 0.0, 0.0], 0.0)
+    )
     lines = []
     for i in range(num_lines):
         azimuth = math.radians(i * 360.0 / num_lines)
@@ -485,7 +489,7 @@ def _resolve_mooring(
                 AssumptionSource.ASSUMED_DEFAULT,
                 "Initial free end 1% along the global fairlead-to-anchor chord, using the "
                 "generic host's initial position and heading (origin and zero heading if "
-                "absent); trim and heel are not applied. Confirm against wire geometry.",
+                "absent); tilted or Anchored hosts are refused. Confirm against wire geometry.",
                 Confidence.LOW,
             )
         lines.append(line)
@@ -501,7 +505,7 @@ def _as_mapping(value: Any) -> dict[str, Any]:
 
 
 # Connections that leave an object's initial position in the global frame.
-_GLOBAL_CONNECTIONS = frozenset({"", "none", "free", "fixed", "anchored"})
+_GLOBAL_CONNECTIONS = frozenset({"", "none", "free", "fixed"})
 
 
 def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
@@ -510,17 +514,21 @@ def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
     Position uses ``properties.InitialPosition`` only when ``initial_position`` is omitted.
     A null position resolves to the origin.
     Heading: vessel ``InitialHeading``; 6D buoy ``InitialAttitude[2]``; 3D buoy none.
+    Only rotation about z is supported: a nonzero vessel ``InitialHeel`` or
+    ``InitialTrim``, or a nonzero 6D buoy roll or pitch (``InitialAttitude[0:2]``),
+    is refused with ``ValueError``, because the chord would ignore it.
     A host whose ``connection`` (or ``properties.Connection``) names a generic vessel or
     6D buoy has its position and heading in that parent's frame; the chain is resolved
-    to the global frame, composing headings about z (parent trim and heel are not
-    applied). Missing, ``None``, ``Free``, ``Fixed`` and ``Anchored`` connections are
-    global. An unknown parent, a 3D buoy parent, any other connection and a cyclic
-    chain are refused with ``ValueError``.
+    to the global frame, composing headings about z. Missing, ``None``, ``Free`` and
+    ``Fixed`` connections are global. ``Anchored`` (z measured up from the seabed), an
+    unknown parent, a 3D buoy parent, any other connection and a cyclic chain are
+    refused with ``ValueError``.
 
-    Accepted domain: each position component and the heading are finite real scalars
-    (``validate.finite``), which refuses booleans, NaN, None, complex, text and
-    ``np.timedelta64``. A host name not in partial_spec resolves to the origin and
-    zero heading.
+    Accepted domain: each position component, the heading, heel, trim, roll and pitch
+    are finite real scalars (``validate.finite``), which refuses booleans, NaN, complex,
+    text and ``np.timedelta64``; a position or attitude must have exactly 3 entries.
+    A missing or null heading, heel, trim or attitude means zero. A host name not in
+    partial_spec resolves to the origin and zero heading.
     """
     generic = _as_mapping(data.get("generic"))
     hosts: dict[str, tuple[str, dict[str, Any]]] = {}
@@ -536,16 +544,33 @@ def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
         if isinstance(raw, (str, bytes)) or len(raw) != 3:
             raise ValueError(f"{host.get('name')!r} initial position must be [x, y, z]")
         position = [validate.finite(f"{host.get('name')} initial position", v) for v in raw]
-        heading = 0.0
+        label = host.get("name")
         if section == "vessels":
-            heading = props.get("InitialHeading")
-            heading = 0.0 if heading is None else heading
+            angles = {k: props.get(k) for k in ("InitialHeel", "InitialTrim", "InitialHeading")}
         elif section == "buoys_6d":
-            attitude = props.get("InitialAttitude") or [0.0, 0.0, 0.0]
-            heading = attitude[2] if len(attitude) > 2 else 0.0
-        heading = validate.finite(f"{host.get('name')} heading", heading)
+            attitude = props.get("InitialAttitude")
+            attitude = [0.0, 0.0, 0.0] if attitude is None else attitude
+            if isinstance(attitude, (str, bytes)) or len(attitude) != 3:
+                raise ValueError(f"{label!r} InitialAttitude must be [roll, pitch, yaw]")
+            angles = dict(zip(("roll", "pitch", "heading"), attitude))
+        else:
+            angles = {}
+        angles = {k: validate.finite(f"{label} {k}", 0.0 if v is None else v)
+                  for k, v in angles.items()}
+        heading = angles.pop("InitialHeading", angles.pop("heading", 0.0))
+        tilted = [k for k, v in angles.items() if v != 0.0]
+        if tilted:
+            raise ValueError(
+                f"{label!r} has nonzero {', '.join(tilted)}; only rotation about z is "
+                "applied to fairlead positions; give line_length and no pretension"
+            )
         connection = host.get("connection", props.get("Connection"))
         parent = "" if connection is None else str(connection).strip().casefold()
+        if parent == "anchored":
+            raise ValueError(
+                f"{label!r} is Anchored; its z is measured from the seabed, which is "
+                "not resolved here; give line_length and no pretension"
+            )
         if parent in _GLOBAL_CONNECTIONS:
             return position, heading
         if parent in chain:
