@@ -86,8 +86,11 @@ the ``total_*`` allowables are the seagoing permissible values from the
 approved loading manual and gate ``|still-water + S11 wave|`` per sign.
 
 ``screening_status`` is ``pass``, ``fail`` or ``not_evaluated``, with the
-grounds in ``status_reasons``. The whole hull is assessed: every station and
-allowable knot. ``frames`` only selects the rows that are reported. A failed
+grounds in ``status_reasons``. The whole hull is assessed: every station,
+allowable knot, S11 breakpoint, reporting frame and each interior point where
+``|demand| / allowable`` is stationary between them, so a reporting frame
+cannot fail under an overall pass. ``frames`` only selects the rows that are
+reported. A failed
 check always gives ``fail``. Otherwise the result is ``not_evaluated`` when a
 needed input is missing: an undeclared load group, a still-water SF or BM
 allowable, a total allowable when ``wave_loads`` is set, an allowable curve

@@ -49,9 +49,11 @@ mirrors the governance posture of the loading-computer screening lane.
    (hogging/sagging) magnitude curves are linearly interpolated; utilisation
    is `|value| / allowable` against a configurable limit. The pass/fail result
    and the summary maxima include stations, allowable knots, interior still-water
-   extrema and, for total loads, wave distribution breakpoints.
-   The reporting frames (default: the allowable-curve knots) only select the
-   rows of the utilisation tables.
+   extrema, the reporting frames, every interior point where `|demand| / allowable`
+   is stationary (still-water plus wave, cubic over linear between knots) and,
+   for total loads, wave distribution breakpoints. A reporting frame therefore
+   cannot fail while the summary passes. The reporting frames (default: the
+   allowable-curve knots) only select the rows of the utilisation tables.
 5. **IACS UR S11 wave loads + total utilisation (optional, `wave_loads`).**
    IACS UR S11 Rev.10 (Dec 2020) gives the following wave envelopes.
    * wave bending moment (S11.2.2.1) `Mwv,hog = +0.19·C·L²·B·Cb`,

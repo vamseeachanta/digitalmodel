@@ -11,7 +11,7 @@
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
-Behaviour change, 2026-12-18 (audit #3285), which supersedes the pinned statements below on these points: missing allowables, undeclared load groups, a missing keel modulus, partial hull coverage and a rule length outside 90 to 500 m give `not_evaluated` with `status_reasons`; a one-sided allowable needs `symmetric: true`; the status uses every station and allowable knot, not the reporting frames; section depth is required; a yield takes the highest grade it reaches. Tests: `tests/naval_architecture/test_hull_girder_fail_open.py` and `tests/naval_architecture/test_screening_numeric_guards.py`.
+Behaviour change, 2026-12-18 (audit #3285), which supersedes the pinned statements below on these points: missing allowables, undeclared load groups, a missing keel modulus, partial hull coverage and a rule length outside 90 to 500 m give `not_evaluated` with `status_reasons`; a one-sided allowable needs `symmetric: true`; the status uses every station, allowable knot, reporting frame and interior stationary point of utilisation (PR #9212); section depth is required; a yield takes the highest grade it reaches. Tests: `tests/naval_architecture/test_hull_girder_fail_open.py` and `tests/naval_architecture/test_screening_numeric_guards.py`.
 
 ## 1. Purpose and scope
 
