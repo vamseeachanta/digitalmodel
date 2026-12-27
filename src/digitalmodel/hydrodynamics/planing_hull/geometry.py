@@ -7,6 +7,7 @@ Lengths in metres, angles in degrees (stored), radians available via property.
 """
 
 import math
+import numpy as np
 from dataclasses import dataclass
 
 
@@ -44,7 +45,9 @@ class PlaningHullGeometry:
         # checked first (PS-14).
         for name in ("length", "beam", "deadrise", "chine_height", "lcg"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            if isinstance(value, (bool, np.bool_)):
+                raise TypeError(f"{name} must be a real number")
+            if not isinstance(value, (int, float)):
                 try:
                     value = float(value)
                 except (TypeError, ValueError) as exc:

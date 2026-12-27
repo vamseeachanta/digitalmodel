@@ -1,0 +1,2407 @@
+{
+ "tool": "ovality_collapse",
+ "website_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+ "server": "mcp-server/local.js at that commit",
+ "cases": [
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.01,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 34.85297916330222,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 45,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.01,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 432.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 33.832238017828956,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 43.199999999999996,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.02,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 360.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 10.991113697791747,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 24,
+    "d_over_t": 30
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.02,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 321.40799999999996,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 10.415312717232407,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 21.4272,
+    "d_over_t": 30
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 45.0,
+    "ovality": 0.005,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007197777777777779,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 4.733372014363054,
+    "elastic_collapse_pressure_mpa": 4.99253832587166,
+    "plastic_collapse_pressure_mpa": 21.555555555555557,
+    "d_over_t": 45
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 45.0,
+    "ovality": 0.005,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007197777777777779,
+    "smys_mpa": 395.75999999999993,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 4.6715536442559,
+    "elastic_collapse_pressure_mpa": 4.99253832587166,
+    "plastic_collapse_pressure_mpa": 17.58933333333333,
+    "d_over_t": 45
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 12.0,
+    "ovality": 0.03,
+    "smys_mpa": 555.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 555.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 72.34766604948706,
+    "elastic_collapse_pressure_mpa": 263.2783882783882,
+    "plastic_collapse_pressure_mpa": 92.5,
+    "d_over_t": 12
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 12.0,
+    "ovality": 0.03,
+    "smys_mpa": 555.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 532.8,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 69.68440277347321,
+    "elastic_collapse_pressure_mpa": 263.2783882783882,
+    "plastic_collapse_pressure_mpa": 88.8,
+    "d_over_t": 12
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.0,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 245.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.1062271062271063,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 8.166666666666668,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.0,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 218.736,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.1062271062271063,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 7.2912,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.0,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 45,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 45,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.0,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 432.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 43.199999999999996,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 43.199999999999996,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.0049995000000000005,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0049995000000000005
+   },
+   "result": {
+    "collapse_pressure_mpa": 38.553345316809555,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 45,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.0049995000000000005,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 432.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0049995000000000005
+   },
+   "result": {
+    "collapse_pressure_mpa": 37.360309562804986,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 43.199999999999996,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.005,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 38.55289823453485,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 45,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 20.0,
+    "ovality": 0.005,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.016195,
+    "smys_mpa": 432.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 37.35988733377344,
+    "elastic_collapse_pressure_mpa": 56.86813186813188,
+    "plastic_collapse_pressure_mpa": 43.199999999999996,
+    "d_over_t": 20
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.05,
+    "smys_mpa": 555.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 555.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.05
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.3774952905474125,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 11.1,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.05,
+    "smys_mpa": 555.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 452.87999999999994,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.05
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.36350671889815145,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 9.057599999999999,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.05,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 245.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.05
+   },
+   "result": {
+    "collapse_pressure_mpa": 86.25262515196513,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 98,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.05,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 199.92,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.05
+   },
+   "result": {
+    "collapse_pressure_mpa": 70.42180057745907,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 79.968,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.01,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 41.335815526874356,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 50,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.01,
+    "smys_mpa": 450.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 432.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 39.954353192939905,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 48,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.015,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 360.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.015
+   },
+   "result": {
+    "collapse_pressure_mpa": 8.040830697132318,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 20.571428571428573,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.015,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 321.40799999999996,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.015
+   },
+   "result": {
+    "collapse_pressure_mpa": 7.7506689109692335,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 18.366171428571427,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.02,
+    "smys_mpa": 555.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 555.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 42.09986146222819,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 61.66666666666667,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.02,
+    "smys_mpa": 555.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 452.87999999999994,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 36.18590105523316,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 50.319999999999986,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.0,
+    "smys_mpa": 415.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 415.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 166,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 166,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.0,
+    "smys_mpa": 415.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 398.4,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 159.35999999999999,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 159.35999999999999,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.001,
+    "smys_mpa": 320.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 320.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.001
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.0806021621997397,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 10.666666666666668,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.001,
+    "smys_mpa": 320.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 261.12,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.001
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.074296878105618,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 8.704,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.04,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 245.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.04
+   },
+   "result": {
+    "collapse_pressure_mpa": 9.777995263425758,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 19.599999999999998,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.04,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 218.736,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.04
+   },
+   "result": {
+    "collapse_pressure_mpa": 8.94975557313256,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 17.49888,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.025,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.025
+   },
+   "result": {
+    "collapse_pressure_mpa": 1.7584674779499823,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 16.166666666666668,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.025,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 395.75999999999993,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.025
+   },
+   "result": {
+    "collapse_pressure_mpa": 1.693784834072496,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 13.191999999999998,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 40.0,
+    "ovality": 0.02,
+    "smys_mpa": 485.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0080975,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 5.695029867482841,
+    "elastic_collapse_pressure_mpa": 7.108516483516485,
+    "plastic_collapse_pressure_mpa": 24.25,
+    "d_over_t": 40
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 40.0,
+    "ovality": 0.02,
+    "smys_mpa": 485.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0080975,
+    "smys_mpa": 465.59999999999997,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 5.643774889437745,
+    "elastic_collapse_pressure_mpa": 7.108516483516485,
+    "plastic_collapse_pressure_mpa": 23.279999999999998,
+    "d_over_t": 40
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 12.0,
+    "ovality": 0.03,
+    "smys_mpa": 415.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 415.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 55.18588553487885,
+    "elastic_collapse_pressure_mpa": 263.2783882783882,
+    "plastic_collapse_pressure_mpa": 69.16666666666667,
+    "d_over_t": 12
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 12.0,
+    "ovality": 0.03,
+    "smys_mpa": 415.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 338.64,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 45.47998845050026,
+    "elastic_collapse_pressure_mpa": 263.2783882783882,
+    "plastic_collapse_pressure_mpa": 56.44,
+    "d_over_t": 12
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 15.0,
+    "ovality": 0.04,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 290.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.04
+   },
+   "result": {
+    "collapse_pressure_mpa": 26.809140712968045,
+    "elastic_collapse_pressure_mpa": 134.7985347985348,
+    "plastic_collapse_pressure_mpa": 38.66666666666667,
+    "d_over_t": 15
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 15.0,
+    "ovality": 0.04,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 236.64,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.04
+   },
+   "result": {
+    "collapse_pressure_mpa": 22.19377608165474,
+    "elastic_collapse_pressure_mpa": 134.7985347985348,
+    "plastic_collapse_pressure_mpa": 31.552,
+    "d_over_t": 15
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.015,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 320.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.015
+   },
+   "result": {
+    "collapse_pressure_mpa": 123.1283041932993,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 128,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.015,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 307.2,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.015
+   },
+   "result": {
+    "collapse_pressure_mpa": 118.20957579932767,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 122.88,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 40.0,
+    "ovality": 0.01,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0080975,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 6.314293223008423,
+    "elastic_collapse_pressure_mpa": 7.108516483516485,
+    "plastic_collapse_pressure_mpa": 24.25,
+    "d_over_t": 40
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 40.0,
+    "ovality": 0.01,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.0080975,
+    "smys_mpa": 395.75999999999993,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 6.133497461771535,
+    "elastic_collapse_pressure_mpa": 7.108516483516485,
+    "plastic_collapse_pressure_mpa": 19.787999999999997,
+    "d_over_t": 40
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.03,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 245.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 19.169208988418305,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 27.222222222222218,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.03,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 218.736,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 17.29368789668463,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 24.304,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.001,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 360.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.001
+   },
+   "result": {
+    "collapse_pressure_mpa": 25.806671505445856,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 28.799999999999997,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.001,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 293.76,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.001
+   },
+   "result": {
+    "collapse_pressure_mpa": 22.282522721130846,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 23.500799999999998,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 10.0,
+    "ovality": 0.001,
+    "smys_mpa": 555.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 555.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.001
+   },
+   "result": {
+    "collapse_pressure_mpa": 110.26985946772822,
+    "elastic_collapse_pressure_mpa": 454.94505494505506,
+    "plastic_collapse_pressure_mpa": 110.99999999999999,
+    "d_over_t": 10
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 10.0,
+    "ovality": 0.001,
+    "smys_mpa": 555.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 495.50399999999996,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.001
+   },
+   "result": {
+    "collapse_pressure_mpa": 98.47043854609242,
+    "elastic_collapse_pressure_mpa": 454.94505494505506,
+    "plastic_collapse_pressure_mpa": 99.10079999999999,
+    "d_over_t": 10
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 50.0,
+    "ovality": 0.0049995000000000005,
+    "smys_mpa": 415.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 415.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0049995000000000005
+   },
+   "result": {
+    "collapse_pressure_mpa": 3.4424133522681526,
+    "elastic_collapse_pressure_mpa": 3.6395604395604404,
+    "plastic_collapse_pressure_mpa": 16.599999999999998,
+    "d_over_t": 50
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 50.0,
+    "ovality": 0.0049995000000000005,
+    "smys_mpa": 415.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 338.64,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0049995000000000005
+   },
+   "result": {
+    "collapse_pressure_mpa": 3.3961548487257778,
+    "elastic_collapse_pressure_mpa": 3.6395604395604404,
+    "plastic_collapse_pressure_mpa": 13.545599999999999,
+    "d_over_t": 50
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.005,
+    "smys_mpa": 415.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 415.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.0123226757924604,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 13.833333333333334,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.005,
+    "smys_mpa": 415.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 370.512,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.001087777315437,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 12.3504,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 50.0,
+    "ovality": 0.0075,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 3.393299721942334,
+    "elastic_collapse_pressure_mpa": 3.6395604395604404,
+    "plastic_collapse_pressure_mpa": 19.4,
+    "d_over_t": 50
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 50.0,
+    "ovality": 0.0075,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 433.008,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 3.36407982170227,
+    "elastic_collapse_pressure_mpa": 3.6395604395604404,
+    "plastic_collapse_pressure_mpa": 17.32032,
+    "d_over_t": 50
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.0,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 290.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 16.84981684981685,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 19.333333333333336,
+    "d_over_t": 30
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.0,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 236.64,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 15.776,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 15.776,
+    "d_over_t": 30
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.0,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.45494505494505505,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 9.7,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.0,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 395.75999999999993,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.45494505494505505,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 7.915199999999999,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.025,
+    "smys_mpa": 415.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 415.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.025
+   },
+   "result": {
+    "collapse_pressure_mpa": 16.772538837503618,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 33.199999999999996,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.025,
+    "smys_mpa": 415.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 398.4,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.025
+   },
+   "result": {
+    "collapse_pressure_mpa": 16.39167658481302,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 31.872,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 12.0,
+    "ovality": 0.0025,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 320.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 52.34415670656571,
+    "elastic_collapse_pressure_mpa": 263.2783882783882,
+    "plastic_collapse_pressure_mpa": 53.333333333333336,
+    "d_over_t": 12
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 12.0,
+    "ovality": 0.0025,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.026991666666666667,
+    "smys_mpa": 307.2,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 50.25959620258135,
+    "elastic_collapse_pressure_mpa": 263.2783882783882,
+    "plastic_collapse_pressure_mpa": 51.2,
+    "d_over_t": 12
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 45.0,
+    "ovality": 0.0075,
+    "smys_mpa": 415.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007197777777777779,
+    "smys_mpa": 415.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 4.549947514763465,
+    "elastic_collapse_pressure_mpa": 4.99253832587166,
+    "plastic_collapse_pressure_mpa": 18.444444444444443,
+    "d_over_t": 45
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 45.0,
+    "ovality": 0.0075,
+    "smys_mpa": 415.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.007197777777777779,
+    "smys_mpa": 398.4,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 4.531136641451116,
+    "elastic_collapse_pressure_mpa": 4.99253832587166,
+    "plastic_collapse_pressure_mpa": 17.706666666666667,
+    "d_over_t": 45
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.0049995000000000005,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 290.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0049995000000000005
+   },
+   "result": {
+    "collapse_pressure_mpa": 9.13933583216394,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 16.57142857142857,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.0049995000000000005,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 236.64,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0049995000000000005
+   },
+   "result": {
+    "collapse_pressure_mpa": 8.618154994554814,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 13.522285714285713,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 10.0,
+    "ovality": 0.0025,
+    "smys_mpa": 450.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 88.61371181654656,
+    "elastic_collapse_pressure_mpa": 454.94505494505506,
+    "plastic_collapse_pressure_mpa": 90,
+    "d_over_t": 10
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 10.0,
+    "ovality": 0.0025,
+    "smys_mpa": 450.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.03239,
+    "smys_mpa": 401.76000000000005,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 79.1452680136853,
+    "elastic_collapse_pressure_mpa": 454.94505494505506,
+    "plastic_collapse_pressure_mpa": 80.352,
+    "d_over_t": 10
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.03,
+    "smys_mpa": 245.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 245.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 19.169208988418305,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 27.222222222222218,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.03,
+    "smys_mpa": 245.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 235.2,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 18.474956068554093,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 26.13333333333333,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.01,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 320.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 18.3624090679061,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 25.6,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 25.0,
+    "ovality": 0.01,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.012956,
+    "smys_mpa": 307.2,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 17.875127570762793,
+    "elastic_collapse_pressure_mpa": 29.116483516483523,
+    "plastic_collapse_pressure_mpa": 24.576,
+    "d_over_t": 25
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.0075,
+    "smys_mpa": 485.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 190.19988828179135,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 194,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 5.0,
+    "ovality": 0.0075,
+    "smys_mpa": 485.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.06478,
+    "smys_mpa": 465.59999999999997,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 182.5998331083626,
+    "elastic_collapse_pressure_mpa": 3639.5604395604405,
+    "plastic_collapse_pressure_mpa": 186.23999999999998,
+    "d_over_t": 5
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 50.0,
+    "ovality": 0.03,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 360.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.6145421600585523,
+    "elastic_collapse_pressure_mpa": 3.6395604395604404,
+    "plastic_collapse_pressure_mpa": 14.399999999999999,
+    "d_over_t": 50
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 50.0,
+    "ovality": 0.03,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.006478,
+    "smys_mpa": 293.76,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.03
+   },
+   "result": {
+    "collapse_pressure_mpa": 2.449695194063831,
+    "elastic_collapse_pressure_mpa": 3.6395604395604404,
+    "plastic_collapse_pressure_mpa": 11.750399999999999,
+    "d_over_t": 50
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.02,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 290.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 24.819665976061422,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 32.22222222222222,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.02,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 258.912,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.02
+   },
+   "result": {
+    "collapse_pressure_mpa": 22.4062152407028,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 28.767999999999997,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.05,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.05
+   },
+   "result": {
+    "collapse_pressure_mpa": 1.5106103575330145,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 16.166666666666668,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 60.0,
+    "ovality": 0.05,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.005398333333333334,
+    "smys_mpa": 395.75999999999993,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.05
+   },
+   "result": {
+    "collapse_pressure_mpa": 1.4187332237670658,
+    "elastic_collapse_pressure_mpa": 2.1062271062271063,
+    "plastic_collapse_pressure_mpa": 13.191999999999998,
+    "d_over_t": 60
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.0,
+    "smys_mpa": 390.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 390.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 10.61096338064268,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 22.285714285714285,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.0,
+    "smys_mpa": 390.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 374.4,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 10.61096338064268,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 21.394285714285715,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.0,
+    "smys_mpa": 450.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 10.61096338064268,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 25.714285714285715,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 35.0,
+    "ovality": 0.0,
+    "smys_mpa": 450.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.009254285714285715,
+    "smys_mpa": 367.2,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 10.61096338064268,
+    "elastic_collapse_pressure_mpa": 10.61096338064268,
+    "plastic_collapse_pressure_mpa": 20.982857142857142,
+    "d_over_t": 35
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.01,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 290.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 28.01344497353223,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 32.22222222222222,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 18.0,
+    "ovality": 0.01,
+    "smys_mpa": 290.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.017994444444444445,
+    "smys_mpa": 258.912,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.01
+   },
+   "result": {
+    "collapse_pressure_mpa": 25.196693295111388,
+    "elastic_collapse_pressure_mpa": 78.00841134174466,
+    "plastic_collapse_pressure_mpa": 28.767999999999997,
+    "d_over_t": 18
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 15.0,
+    "ovality": 0.0025,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 485.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 62.44709386284832,
+    "elastic_collapse_pressure_mpa": 134.7985347985348,
+    "plastic_collapse_pressure_mpa": 64.66666666666667,
+    "d_over_t": 15
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 15.0,
+    "ovality": 0.0025,
+    "smys_mpa": 485.0,
+    "alpha_fab": 0.85
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 395.75999999999993,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 51.196811165382144,
+    "elastic_collapse_pressure_mpa": 134.7985347985348,
+    "plastic_collapse_pressure_mpa": 52.767999999999994,
+    "d_over_t": 15
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.0025,
+    "smys_mpa": 555.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 555.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 16.167311650775567,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 37,
+    "d_over_t": 30
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.0025,
+    "smys_mpa": 555.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 532.8,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 16.127055119453125,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 35.519999999999996,
+    "d_over_t": 30
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.0,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 360.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.45494505494505505,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 7.199999999999999,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.0,
+    "smys_mpa": 360.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 321.40799999999996,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.45494505494505505,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 6.428159999999999,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 15.0,
+    "ovality": 0.0075,
+    "smys_mpa": 450.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 450.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 54.59514524101904,
+    "elastic_collapse_pressure_mpa": 134.7985347985348,
+    "plastic_collapse_pressure_mpa": 60,
+    "d_over_t": 15
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 15.0,
+    "ovality": 0.0075,
+    "smys_mpa": 450.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.021593333333333336,
+    "smys_mpa": 401.76000000000005,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0075
+   },
+   "result": {
+    "collapse_pressure_mpa": 49.04067613971708,
+    "elastic_collapse_pressure_mpa": 134.7985347985348,
+    "plastic_collapse_pressure_mpa": 53.56800000000001,
+    "d_over_t": 15
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.005,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 320.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.43925877125588786,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 6.4,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 100.0,
+    "ovality": 0.005,
+    "smys_mpa": 320.0,
+    "alpha_fab": 1.0
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.003239,
+    "smys_mpa": 307.2,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.005
+   },
+   "result": {
+    "collapse_pressure_mpa": 0.4386225147833134,
+    "elastic_collapse_pressure_mpa": 0.45494505494505505,
+    "plastic_collapse_pressure_mpa": 6.144,
+    "d_over_t": 100
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.0025,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "smys",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 245.0,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 13.523062370529491,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 16.333333333333336,
+    "d_over_t": 30
+   },
+   "error": null
+  },
+  {
+   "cell": {
+    "D_t": 30.0,
+    "ovality": 0.0025,
+    "smys_mpa": 245.0,
+    "alpha_fab": 0.93
+   },
+   "form": "fy_fab",
+   "arguments": {
+    "outside_diameter_m": 0.3239,
+    "wall_thickness_m": 0.010796666666666668,
+    "smys_mpa": 218.736,
+    "youngs_modulus_mpa": 207000.0,
+    "poisson_ratio": 0.3,
+    "ovality_fraction": 0.0025
+   },
+   "result": {
+    "collapse_pressure_mpa": 12.582259626480791,
+    "elastic_collapse_pressure_mpa": 16.84981684981685,
+    "plastic_collapse_pressure_mpa": 14.5824,
+    "d_over_t": 30
+   },
+   "error": null
+  }
+ ]
+}

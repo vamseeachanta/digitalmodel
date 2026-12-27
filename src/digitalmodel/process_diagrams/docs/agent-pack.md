@@ -14,6 +14,7 @@
 | Implementation-map data revision | `270c8759c374b67a7f032953e7fcdb14e0224461` |
 
 Code citations below resolve at the code revision; the implementation-map inventory uses the separate map commit above.
+`check.py` (`check_sheet`, a P&ID consistency checker, #4237) was added after that revision and is not covered by this pack.
 
 Accuracy update, 2026-12-26: statements marked `#8197 308950485` were checked against revision `3089504857ce62f8bcae73cdeb63742ee9565165` (the F4 fix, #8197, with its pack checks); at the code pin those sheet.py lines hold the old raw-spelling duplicate key and test_sheet.py has 170 lines and 26 tests. All other citations keep the code pin above.
 
