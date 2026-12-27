@@ -2,15 +2,15 @@
   "artifacts": {
     "README.md": "d57327211bd87fd0639fe0a4e920b36fb81c974fc20c0725b520a2d94548f681",
     "changes.json": "8eb41e3a708c72bc3a31b4f68b193aec267021be03bb7888f3a1d6908c588243",
-    "index.html": "7a79243adfb273cf2c61d4a193c265752ee3752a9cf800ffbc5757d3c406118f",
+    "index.html": "a2c0d875d2a52e5270860255815eab2a64dbb75b65e1548de4533730316a1ee1",
     "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
-  "generator_sha256": "3cc401ba378778c9619a49a0ad3beb9ae71d94ec8f1766f5c5da1d446f063ee7",
+  "generator_sha256": "224b70925e9312d2a091cdf4364e333f068a40b54af794063a407a9602f93c6d",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "f2d62ddb679ec0555beb5476094e57f57b0ac566",
+  "reviewed_source_revision": "a917b54057e143161c920db3f0c8f0fe344320a7",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -23,7 +23,7 @@
     "src/digitalmodel/structural/structural_analysis/cli.py": "6811e277115317ae3623550eec7d8523f050d9b4b0f73cbeb3198931509009e3",
     "src/digitalmodel/structural/structural_analysis/corrugated_bulkhead.py": "605a84864e02ebdf0c2fdffc56d41462e281ef0aa1182830093f849896f81a7a",
     "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
-    "src/digitalmodel/structural/structural_analysis/grillage_buckling.py": "62280c3226cd8641aaf1ed61d5111d7594908b9db282b65680e5ac1386c0fbb1",
+    "src/digitalmodel/structural/structural_analysis/grillage_buckling.py": "d6417fa661e59cd00b042d183266d0b1d11e86bc994d65f6e6ec808228da67cf",
     "src/digitalmodel/structural/structural_analysis/models.py": "dfa3fa77d66a7e5bc6cbb0f560245cfc432a17b22458ce03413f79ebb4cae1c4",
     "src/digitalmodel/structural/structural_analysis/panel_buckling.py": "5d58f617c41658307fb3da50233932128bdae1f46e6826cea0e434f10514d5a2",
     "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py": "20d3286c773ed735b955359295122f2ff18dfbf5cb1a58bcdaa435c322065062",
