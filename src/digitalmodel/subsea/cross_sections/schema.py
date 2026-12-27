@@ -148,8 +148,8 @@ class RadialLayer(BaseModel):
         # conversion (review finding F2, #7866).
         self._require_same_length_units(geometry)
         if self.inner_diameter and self.outer_diameter and self.thickness:
-            expected = self.inner_diameter.value + 2 * self.thickness.value
-            if abs(self.outer_diameter.value - expected) > TOLERANCE:
+            implied_thickness = (self.outer_diameter.value - self.inner_diameter.value) / 2
+            if not math.isclose(implied_thickness, self.thickness.value, rel_tol=1e-6):
                 raise ValueError("outer_diameter must equal inner_diameter + 2 * thickness")
         if self.inner_diameter and self.outer_diameter:
             if self.inner_diameter.unit == self.outer_diameter.unit:

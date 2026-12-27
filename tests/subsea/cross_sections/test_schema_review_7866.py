@@ -1,9 +1,12 @@
 """Schema defects found by the module-report code review (#7866)."""
 
+import math
+
 import pytest
 from pydantic import ValidationError
 
 from digitalmodel.subsea.cross_sections import RadialLayer, UnitValue, validate_cross_section
+from digitalmodel.subsea.cross_sections.calculations import calculate_annular_layer
 
 SOURCE = {"source_id": "s", "source_type": "project_assumption"}
 
@@ -45,3 +48,18 @@ def test_two_dimensions_in_different_units_are_refused():
 def test_boolean_value_is_refused():
     with pytest.raises(ValidationError, match="boolean"):
         UnitValue(value=True, unit="m")
+
+
+@pytest.mark.parametrize("unit,scale", [("m", 1), ("mm", 1000), ("inch", 1 / 0.0254)])
+def test_thin_layer_redundant_diameters(unit, scale):
+    # A 10 micrometre coating on a 20 mm core adds 20 micrometres to OD.
+    dims = dict(inner_diameter=UnitValue(value=0.020 * scale, unit=unit),
+                thickness=UnitValue(value=0.000010 * scale, unit=unit),
+                density=UnitValue(value=8000, unit="kg/m^3"))
+    valid = layer(**dims, outer_diameter=UnitValue(value=0.020020 * scale, unit=unit))
+    if unit == "m":
+        # Annular area = circumference at mid-wall times thickness.
+        mass = calculate_annular_layer(valid).mass_per_length_kg_m
+        assert mass == pytest.approx(8000 * math.pi * 0.020010 * 0.000010, rel=1e-12)
+    with pytest.raises(ValidationError, match="outer_diameter"):
+        layer(**dims, outer_diameter=UnitValue(value=0.0200208 * scale, unit=unit))

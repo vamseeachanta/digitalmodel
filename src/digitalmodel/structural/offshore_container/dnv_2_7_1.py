@@ -65,6 +65,9 @@ class DesignFactors:
             usage_factor=(self.usage_factor, "fraction"),
             tare_fraction=(self.tare_fraction, "nonnegative"),
         )
+        # Fi = (structure_load_factor - T/R) R g cannot be negative.
+        if self.tare_fraction > self.structure_load_factor:
+            raise ValueError("tare_fraction must not exceed structure_load_factor")
         angle = self.default_sling_angle_to_vertical_deg
         if not math.isfinite(angle) or not 0 <= angle < 90:
             raise ValueError(

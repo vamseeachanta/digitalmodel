@@ -72,6 +72,25 @@ def test_floor_is_angle_independent():
     assert a.floor == pytest.approx(b.floor)
 
 
+@pytest.mark.parametrize("load_factor,tare", [(2.5, 25), (0.5, 0.75)])
+def test_negative_internal_load_is_refused(load_factor, tare):
+    # Fi = (load factor - T/R) R g. Even a valid T/R can exceed a custom factor.
+    with pytest.raises(ValueError, match="tare_fraction"):
+        DesignFactors(structure_load_factor=load_factor, tare_fraction=tare)
+
+
+def test_floor_load_boundary_and_report_overload():
+    section = SHS.from_mm(200, 10)
+    zero = DesignFactors(structure_load_factor=1, tare_fraction=1)
+    assert utilization(6, 2.5, BASE_LIFT, 20_000, section, factors=zero).floor == 0
+    # Report rating sweep, M = Fi L / 16 and W = (b^4 - bi^4) / (6b).
+    moment = (2.5 - 0.25) * 20_000 * 9.80665 * 6 / 16
+    modulus = (0.2**4 - 0.18**4) / 1.2
+    result = utilization(6, 2.5, BASE_LIFT, 20_000, section)
+    assert result.floor == pytest.approx(moment / (modulus * 301_750_000))
+    assert result.governing == result.floor > 1
+
+
 def test_bigger_section_reduces_utilization():
     small = utilization(6.0, 2.5, BASE_LIFT, 25_000, SHS.from_mm(200, 10)).governing
     big = utilization(6.0, 2.5, BASE_LIFT, 25_000, SHS.from_mm(250, 12)).governing
