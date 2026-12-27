@@ -137,3 +137,8 @@ def test_bridge_gaps_are_named():
     gaps = " ".join(span_cases.MODULAR_BRIDGE_GAPS)
     assert "static equilibrium" in gaps and "sag" in gaps and "soil" in gaps
     assert "external-pressure" in gaps
+
+
+def test_impossible_poisson_ratio():
+    with pytest.raises(ValueError, match="poisson_ratio"):
+        span_cases.to_modular_spec(_case(), bridge=dict(BRIDGE, poisson_ratio=.6))

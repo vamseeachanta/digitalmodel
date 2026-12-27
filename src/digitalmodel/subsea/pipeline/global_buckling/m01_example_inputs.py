@@ -36,6 +36,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import validate
+
 from .buckling_cases import expand_cases
 
 EXAMPLES = (Path(__file__).resolve().parents[5]
@@ -65,11 +67,17 @@ def _named(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
 def _expansion_coefficient(general: dict[str, Any]) -> float:
     table = _named(general["ExpansionTables"], "Expansion table steel")
     rows = table["ExpansionTableTemperature, ExpansionTablePressure, ExpansionTableExpansionFactor"]
-    points = [(float(t), float(f)) for t, _, f in rows]
+    try:
+        points = [(validate.finite("temperature", t), validate.finite("factor", f))
+                  for t, _, f in rows]
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid expansion table row") from exc
+    if len(points) < 2 or any(b[0] <= a[0] for a, b in zip(points, points[1:])):
+        raise ValueError("expansion table requires at least two increasing temperatures")
     if points[0] != (0.0, 1.0):
         raise ValueError("expansion table must start at factor 1 at 0 degC")
     slopes = [(f - 1.0) / t for t, f in points[1:]]
-    if not slopes or max(slopes) - min(slopes) > 1e-12:
+    if max(slopes) - min(slopes) > 1e-12:
         raise ValueError("expansion table is not linear; no single coefficient")
     return slopes[0]
 
@@ -130,11 +138,16 @@ def m01_pipe(row: dict[str, Any], *, gravity_m_s2: float) -> dict[str, Any]:
     if isinstance(gravity_m_s2, bool) or not isinstance(gravity_m_s2, (int, float)) \
             or not math.isfinite(gravity_m_s2) or gravity_m_s2 <= 0:
         raise ValueError("gravity_m_s2 must be a positive finite number")
-    p = row["pipe"]
-    outer = p["od_m"] + 2.0 * p["coating_thickness_m"]
+    p = {key: validate.positive(key, row["pipe"][key]) for key in
+         ("od_m", "id_m", "wt_m", "steel_density_kg_m3", "coating_density_kg_m3")}
+    if not math.isclose(p["od_m"] - 2 * p["wt_m"], p["id_m"]):
+        raise ValueError("id_m must equal od_m minus twice wt_m")
+    thickness = validate.non_negative("coating_thickness_m", row["pipe"]["coating_thickness_m"])
+    water = validate.positive("seawater_density_kg_m3", row["seawater_density_kg_m3"])
+    outer = p["od_m"] + 2.0 * thickness
     steel = math.pi / 4 * (p["od_m"] ** 2 - p["id_m"] ** 2) * p["steel_density_kg_m3"]
     coating = math.pi / 4 * (outer**2 - p["od_m"] ** 2) * p["coating_density_kg_m3"]
-    displaced = math.pi / 4 * outer**2 * row["seawater_density_kg_m3"]
+    displaced = math.pi / 4 * outer**2 * water
     return {"od_m": p["od_m"], "wt_m": p["wt_m"],
             "submerged_weight_n_per_m": (steel + coating - displaced) * gravity_m_s2}
 

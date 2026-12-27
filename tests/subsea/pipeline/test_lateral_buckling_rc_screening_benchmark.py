@@ -375,13 +375,13 @@ def test_reader_refuses_ambiguous_fields(tmp_path, change):
 
 
 @pytest.mark.parametrize("pipe,loads,key", [
-    (RCPipe(od_m=True), LOADS, "od_m"),
-    (RCPipe(), OperatingLoads(temperature_rise_K=True), "temperature_rise_K"),
-    (RCPipe(smys_pa=1e-300), LOADS, "index"),
+    (dict(od_m=True), dict(external_pressure_pa=1e6), "od_m"),
+    ({}, dict(temperature_rise_K=True), "temperature_rise_K"),
+    (dict(smys_pa=1e-300), dict(external_pressure_pa=1e6), "index"),
 ])
 def test_direct_screen_refuses_boolean_properties_and_overflow(pipe, loads, key):
     with pytest.raises(ValueError, match=key):
-        screening.hobbs_screening(pipe, loads, 0.6, 0.4)
+        screening.hobbs_screening(RCPipe(**pipe), OperatingLoads(**loads), 0.6, 0.4)
 
 
 def test_false_pipe_is_not_a_default_section():

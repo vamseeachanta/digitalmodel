@@ -272,6 +272,15 @@ class SpanAllowableLength:
         """Uc + Uw at pipe level [m/s]."""
         return self._inp.current_velocity_ms + (self._inp.wave_velocity_ms or 0.0)
 
+    def meets_frequency_screens(self) -> bool:
+        """Apply both strict frequency comparisons at the submitted length."""
+        inp = self._inp
+        length = inp.span_length_m
+        velocity = self._flow_velocity()
+        factor = 1.0 - length / (_LD_DIVISOR * hydrodynamic_diameter(inp))
+        return (self._frequency(length, 0) / inp.gamma_IL > _in_line_demand(inp, velocity) * factor
+                and self._frequency(length, 1) / inp.gamma_CF > _cross_flow_demand(inp, velocity))
+
     def _L_max_in_line(self) -> float:
         """Span limit of the in-line screen, Sec. 2.3.3 [m]."""
         inp = self._inp
@@ -334,7 +343,7 @@ class SpanAllowableLength:
         """True where Uc / (Uc + Uw) <= 2/3: Sec. 2.3.6 then requires a fatigue
         analysis for direct wave action, whatever the span length."""
         velocity = self._flow_velocity()
-        return velocity > 0.0 and self._inp.current_velocity_ms / velocity <= 2.0 / 3.0
+        return velocity > 0.0 and self._inp.current_velocity_ms <= 2 * (self._inp.wave_velocity_ms or 0.0)
 
     def expected_scour_span_m(self) -> float:
         """Estimated scour span at one outer diameter of static deflection [m].

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import math
 
-from .models import BoundaryConditionF105, PipeSpanInput, hydrodynamic_diameter
+from .models import BoundaryConditionF105, PipeSpanInput, combined_velocity, hydrodynamic_diameter
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
 
 # Fixed-pinned C4 from Euler-Bernoulli beam theory (assumed; not in Table 6-1).
@@ -66,6 +66,7 @@ class SpanVIVAmplitude:
         m_e: float,
     ) -> None:
         self._inp = inp
+        _validate_finite("Ks", Ks, minimum=0.0)
         self._Ks = Ks
         self._fn_IL = fn_IL
         self._fn_CF = fn_CF
@@ -79,9 +80,7 @@ class SpanVIVAmplitude:
     def _Ur(self, fn: float) -> float:
         SpanNaturalFrequency(self._inp).require_axial_stability()
         _validate_finite("fn", fn, strictly_positive=True)
-        wave_v = self._inp.wave_velocity_ms
-        total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
-        return total_v / (fn * hydrodynamic_diameter(self._inp))
+        return combined_velocity(self._inp) / (fn * hydrodynamic_diameter(self._inp))
 
     def _seabed_prox(self) -> float:
         e_D = self._inp.seabed_gap_m / hydrodynamic_diameter(self._inp)
@@ -182,7 +181,9 @@ class SpanVIVAmplitude:
         if A_over_D <= 0.0:
             return 0.0
         inp = self._inp
-        c4 = _C4_TABLE_6_1.get(inp.bc, _C4_TABLE_6_1[BoundaryConditionF105.PINNED_PINNED])
+        if not isinstance(inp.bc, BoundaryConditionF105):
+            raise ValueError("bc must be a BoundaryConditionF105")
+        c4 = _C4_TABLE_6_1[inp.bc]
         D_s = inp.od_m
         t = inp.wt_m
         id_m = D_s - 2.0 * t

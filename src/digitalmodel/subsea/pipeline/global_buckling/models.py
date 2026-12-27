@@ -107,7 +107,11 @@ class PipeSection:
             "submerged_weight_N_m",
             "thermal_expansion_per_K",
         ):
-            _v.positive(name, getattr(self, name))
+            object.__setattr__(self, name, _v.positive(name, getattr(self, name)))
+        if self.area_m2 > math.pi * self.outer_radius_m**2:
+            raise ValueError("area_m2 exceeds the solid section")
+        if self.inertia_m4 > math.pi * self.outer_radius_m**4 / 4:
+            raise ValueError("inertia_m4 exceeds the solid section")
 
     @classmethod
     def from_dimensions(
@@ -163,9 +167,7 @@ class SoilResistance:
 
     def __post_init__(self) -> None:
         for name in ("axial_friction", "lateral_friction"):
-            value = getattr(self, name)
-            if not math.isfinite(value) or value <= 0.0:
-                raise ValueError(f"{name} must be finite and positive, got {value!r}")
+            object.__setattr__(self, name, _v.positive(name, getattr(self, name)))
 
     def axial_resistance_N_m(self, submerged_weight_N_m: float) -> float:
         """q_A = phi_A * w [N/m]."""

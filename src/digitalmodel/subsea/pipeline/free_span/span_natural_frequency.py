@@ -1,18 +1,16 @@
 """
 DNV RP F105 Section 6.8 — Free span natural frequency.
 
-Formula (F105 Eq 6.8-1):
-    f_n = C1 / (2π L²) × √(EI / m_e) × √(1 + Ce × (δ/D)²)
+PET Eq. 4.18, using angular eigenvalues:
+    f_n = C1 / (2π L²) × √(EI / m_e) × √(1 + Se/Pcr + Ce × (δ/D)²)
 
 C1 boundary-condition factors (angular eigenvalue squared, Table 6-1):
     pinned-pinned  C1 = π²   ≈ 9.87
     fixed-fixed    C1 = 22.4
     fixed-pinned   C1 = 15.42
 
-Ce static-deflection correction (commentary Sec 6.8):
-    pinned-pinned  Ce_IL = 0.4,  Ce_CF = 0.2
-    fixed-fixed    Ce_IL = 0.2,  Ce_CF = 0.1
-    fixed-pinned   Ce_IL = 0.3,  Ce_CF = 0.15
+Vertical sag contributes only in cross-flow. The pinned coefficient is 0.8.
+The fixed and mixed CF coefficients remain model assumptions.
 """
 from __future__ import annotations
 
@@ -32,14 +30,9 @@ _C1 = {
     BoundaryConditionF105.FIXED_PINNED: 15.42,
 }
 
-# Ce IL/CF correction factors (sag effect on effective span stiffness)
-_CE_IL = {
-    BoundaryConditionF105.PINNED_PINNED: 0.4,
-    BoundaryConditionF105.FIXED_FIXED: 0.2,
-    BoundaryConditionF105.FIXED_PINNED: 0.3,
-}
+_CE_IL = {bc: 0.0 for bc in BoundaryConditionF105}
 _CE_CF = {
-    BoundaryConditionF105.PINNED_PINNED: 0.2,
+    BoundaryConditionF105.PINNED_PINNED: 0.8,
     BoundaryConditionF105.FIXED_FIXED: 0.1,
     BoundaryConditionF105.FIXED_PINNED: 0.15,
 }
@@ -147,9 +140,10 @@ class SpanNaturalFrequency:
     def __init__(self, inp: PipeSpanInput) -> None:
         _validate_span_input(inp)
         self._inp = inp
-        self._id_m = inp.od_m - 2.0 * inp.wt_m
-        self._EI = self._bending_stiffness()
-        self._m_e = self._effective_mass()
+
+    @property
+    def _id_m(self) -> float:
+        return self._inp.od_m - 2.0 * self._inp.wt_m
 
     # ------------------------------------------------------------------
     # Private geometry helpers
@@ -188,7 +182,7 @@ class SpanNaturalFrequency:
 
         Times (1 + CSF), DNV-RP-F105 (February 2006) Sec. 6.7.2; CSF = 0 by default.
         """
-        return (_EULER_FACTORS[self._inp.bc] * self._EI
+        return (_EULER_FACTORS[self._inp.bc] * self._bending_stiffness()
                 * (1.0 + self._inp.concrete_stiffness_factor) / self._inp.span_length_m**2)
 
     @property
@@ -208,14 +202,12 @@ class SpanNaturalFrequency:
     def _fn(self, ce: float) -> float:
         """f_n [Hz] for a given Ce sag-correction factor.
 
-        F105 Eq 6.8-1 (complete form):
-            f_n = C1/(2π L²) × √(EI/m_e) × √(1 + Se/Pcr) × √(1 + Ce(δ/D)²)
-
+        Axial load and vertical sag add in the squared frequency (PET Eq. 4.18).
         Se = effective axial force (positive = tension, raises fn)
         Pcr = (1 + CSF) × k_bc × EI / L², with k_bc from Euler end conditions.
         With concrete stiffening (opt-in, F105 2006 Sec. 6.7.2) f_n is also
         multiplied by √(1 + CSF).
-        The multiplicative axial correction remains an approximation for
+        The axial correction remains an approximation for
         fixed and mixed supports. At and beyond Pcr the straight span has
         buckled and has no natural frequency: ValueError, not 0 Hz.
         """
@@ -226,15 +218,12 @@ class SpanNaturalFrequency:
         # delta/D with D the outer diameter including coating: DNV-RP-F105 (2006)
         # Sec. 6.7.2 (p. 32) and the Sec. 1.14 symbol list (p. 11).
         sag_ratio = inp.sag_m / hydrodynamic_diameter(inp)
-        sag_factor = math.sqrt(max(0.0, 1.0 + ce * sag_ratio**2))
-        # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)
-        Pcr = self.critical_compressive_load_N
-        axial_factor = math.sqrt(1.0 + inp.effective_axial_force_N / Pcr)
+        stiffness_ratio = 1.0 + inp.effective_axial_force_N / self.critical_compressive_load_N
         # Concrete stiffening, F105 (2006) Sec. 6.7.2: sqrt(1 + CSF); 1 when CSF = 0.
         base_freq = (C1 / (_TWO_PI * inp.span_length_m**2)) * math.sqrt(
-            (1.0 + inp.concrete_stiffness_factor) * self._EI / self._m_e
+            (1.0 + inp.concrete_stiffness_factor) * self._bending_stiffness() / self._effective_mass()
         )
-        return base_freq * sag_factor * axial_factor
+        return base_freq * math.sqrt(stiffness_ratio + ce * sag_ratio**2)
 
     # ------------------------------------------------------------------
     # Public interface
@@ -242,13 +231,15 @@ class SpanNaturalFrequency:
 
     def fn_IL(self) -> float:
         """In-line natural frequency [Hz] (F105 Sec 6.8.3)."""
+        _validate_span_input(self._inp)
         return self._fn(_CE_IL[self._inp.bc])
 
     def fn_CF(self) -> float:
         """Cross-flow natural frequency [Hz] (F105 Sec 6.8.3).
 
-        CF uses a smaller Ce than IL; for δ=0 fn_CF equals fn_IL.
+        For δ=0 fn_CF equals fn_IL.
         """
+        _validate_span_input(self._inp)
         return self._fn(_CE_CF[self._inp.bc])
 
     def compute(self) -> NaturalFrequencyResult:
@@ -256,6 +247,6 @@ class SpanNaturalFrequency:
         return NaturalFrequencyResult(
             fn_IL_hz=self.fn_IL(),
             fn_CF_hz=self.fn_CF(),
-            m_effective_kgm=self._m_e,
-            EI_Nm2=self._EI,
+            m_effective_kgm=self._effective_mass(),
+            EI_Nm2=self._bending_stiffness(),
         )

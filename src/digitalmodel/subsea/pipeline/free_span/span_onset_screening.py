@@ -24,7 +24,7 @@ import math
 
 from digitalmodel.common.limits import within_limit
 
-from .models import OnsetScreeningResult, PipeSpanInput, hydrodynamic_diameter
+from .models import OnsetScreeningResult, PipeSpanInput, combined_velocity, hydrodynamic_diameter
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite, _validate_span_input
 
 
@@ -93,6 +93,7 @@ class SpanOnsetScreening:
             0.4–1.6   → Vr_onset = 0.6 + Ks
             Ks > 1.6  → Vr_onset = 2.2
         """
+        _validate_finite("Ks", Ks, minimum=0.0)
         if Ks < 0.4:
             Vr = 1.0
         elif Ks <= 1.6:
@@ -117,9 +118,7 @@ class SpanOnsetScreening:
         """Ur = (Uc + Uw) / (fn × D)."""
         SpanNaturalFrequency(self._inp).require_axial_stability()
         _validate_finite("fn", fn, strictly_positive=True)
-        wave_v = self._inp.wave_velocity_ms
-        total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
-        return total_v / (fn * hydrodynamic_diameter(self._inp))
+        return combined_velocity(self._inp) / (fn * hydrodynamic_diameter(self._inp))
 
     # ------------------------------------------------------------------
     # Public interface

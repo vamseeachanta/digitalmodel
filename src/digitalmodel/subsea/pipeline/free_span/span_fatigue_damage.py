@@ -33,6 +33,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common import validate
+
 from .models import EnvironmentType, PipeSpanInput
 
 # seconds per year (365.25 days)
@@ -55,11 +57,9 @@ class SpanFatigueDamage:
         fn: float,
         stress_mpa: float,
     ) -> None:
-        if not math.isfinite(fn) or fn < 0.0:
-            raise ValueError("frequency must be finite and nonnegative")
         self._inp = inp
-        self._fn = fn
-        self._stress_mpa = stress_mpa
+        self._fn = validate.non_negative("frequency", fn)
+        self._stress_mpa = validate.non_negative("stress range", stress_mpa)
         self._curve = self._load_sn_curve()
         # Screening cut-off: the selected curve's own fatigue limit (in air
         # the tabulated limit; seawater with CP has none).
@@ -145,9 +145,10 @@ class SpanFatigueDamage:
         Returns ``math.inf`` when *stress_mpa* is at or below the screening
         cut-off of the selected curve (in air only).
         """
-        if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
-            raise ValueError("stress range must be finite and nonnegative")
-        return self._curve.get_allowable_cycles(stress_mpa)
+        stress = validate.non_negative("stress range", stress_mpa)
+        if stress <= self._fatigue_limit_mpa:
+            return math.inf
+        return validate.positive("allowable cycles", self._curve.get_allowable_cycles(stress))
 
     # ------------------------------------------------------------------
     # Annual damage and life
@@ -159,7 +160,7 @@ class SpanFatigueDamage:
         Returns 0.0 at or below the screening cut-off (in air only).
         """
         N = self.allowable_cycles(self._stress_mpa)
-        if not math.isfinite(N) or N <= 0.0:
+        if N == math.inf:
             return 0.0
         cycles_per_year = self._fn * _SECONDS_PER_YEAR
         return cycles_per_year / N

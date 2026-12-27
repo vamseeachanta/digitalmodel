@@ -89,6 +89,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal, Sequence
 
 import numpy as np
+from scipy.linalg import cholesky_banded
 import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 
@@ -242,6 +243,8 @@ class RCLayout:
     def __post_init__(self) -> None:
         _check_positive("route_length_m", self.route_length_m)
         _check_non_negative("rc_length_m", self.rc_length_m)
+        if self.rc_count is not None:
+            _check_count("rc_count", self.rc_count, 0)
         _check_positive("rc_spacing_m", self.rc_spacing_m)
         _check_positive("rc_radius_m", self.rc_radius_m)
         if self.rc_length_m >= self.rc_spacing_m:
@@ -329,6 +332,8 @@ class SolverSettings:
     def __post_init__(self) -> None:
         _check_positive("element_length_m", self.element_length_m)
         _check_positive("tol", self.tol)
+        for name in ("lay_steps", "pressure_steps", "temperature_steps", "hold_steps_max"):
+            _check_count(name, getattr(self, name), 1)
         if self.material not in ("elastic", "ramberg_osgood"):
             raise ValueError("material must be 'elastic' or 'ramberg_osgood'")
 
@@ -579,6 +584,12 @@ def straight_pipe_axial_force(
 
         S(x) = max(S_fr, H - f_a * min(x, L_route - x))
     """
+    _check_positive("route_length_m", route_length_m)
+    x_m = np.asarray(x_m)
+    if x_m.dtype.kind not in "iuf" or not np.all(
+        np.isfinite(x_m) & (x_m >= 0) & (x_m <= route_length_m)
+    ):
+        raise ValueError("x_m must be finite and within the route")
     f_a = seabed.axial_friction * pipe.submerged_weight_N_m
     s_fr = fully_restrained_force(pipe, loads)
     dist = np.minimum(x_m, route_length_m - x_m)
@@ -661,7 +672,8 @@ class RCBuckleResult:
     screened with its own load fractions and its own sustained pressure
     (NaN where the DNV index is not available: external overpressure).
     ``converged`` requires the hold to settle laterally and the undamped residual ``static_residual_N`` on every
-    free DOF to fall below ``tol_force_N``.  ``rc_length_applied_m`` is the
+    free DOF to fall below ``tol_force_N``. A straight solution also requires
+    positive lateral tangent stiffness.  ``rc_length_applied_m`` is the
     element length carrying the residual curvature in the first RC section.
     """
 
@@ -694,13 +706,20 @@ class RCBuckleResult:
 # ---------------------------------------------------------------------------
 
 
+def _check_count(name: str, value: int, minimum: int) -> None:
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral) or value < minimum:
+        raise ValueError(f"{name} must be an integer >= {minimum}")
+
+
 def _check_positive(name: str, value: float) -> None:
-    if not (isinstance(value, numbers.Real) and math.isfinite(value) and value > 0.0):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+            or not math.isfinite(value) or value <= 0.0):
         raise ValueError(f"{name} must be positive and finite, got {value!r}")
 
 
 def _check_non_negative(name: str, value: float) -> None:
-    if not (isinstance(value, numbers.Real) and math.isfinite(value) and value >= 0.0):
+    if (isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real)
+            or not math.isfinite(value) or value < 0.0):
         raise ValueError(f"{name} must be zero or positive and finite, got {value!r}")
 
 
@@ -848,6 +867,26 @@ class _Model:
         r[1::3] += fl
         return r[self.free]
 
+    def straight_stable(self, d, eps0):
+        """Positive second variation on free lateral and rotation DOFs.
+
+        At zero lateral displacement the axial block decouples. Include soil
+        stiffness but no numerical damping. Two adjacent nodes span four DOFs.
+        """
+        _, tangent, *_ = self.assemble(d, eps0, self.k0_full)
+        lateral = self.free[self.free % 3 != 0]
+        block = tangent[lateral][:, lateral]
+        bands = np.zeros((4, len(lateral)))
+        for i in range(min(4, len(lateral))):
+            bands[i, :len(lateral) - i] = block.diagonal(-i)
+        translations = lateral % 3 == 1
+        bands[0, translations] += self.k_lat[lateral[translations] // 3]
+        try:
+            cholesky_banded(bands, lower=True)
+        except np.linalg.LinAlgError:
+            return False
+        return True
+
     # --- one load step ---------------------------------------------------
     def step(self, d, pl_ax, pl_lat, eps0, k0, f_ext, max_iter=40):
         d_prev = d.copy()
@@ -989,6 +1028,9 @@ def solve_rc_buckling(
         else:
             converged = False
 
+    if converged and not np.any(d[1::3]) and not np.any(d[2::3]):
+        converged = m.straight_stable(d, eps_final)
+
     peak, idx_node, strain, index, kap, kmech, n_node = _screen(
         m, d, crit_final, pipe, loads, (1.0, 1.0, 1.0))
     v = d[1::3]
@@ -1050,8 +1092,9 @@ def _screen(m: _Model, d, criterion, pipe, loads, fracs):
     # Mechanical curvature from element ends; nodes on an RC boundary take the
     # larger of the two sides.
     km = np.zeros(m.nn)
-    km[:-1] = np.maximum(km[:-1], np.abs(k_start - k0_state))
-    km[1:] = np.maximum(km[1:], np.abs(k_end - k0_state))
+    km[:-1] = k_start - k0_state
+    left = k_end - k0_state
+    km[1:] = np.where(np.abs(left) > np.abs(km[1:]), left, km[1:])
     r_o = pipe.od_m / 2.0
     # Effective force at the state, then the true wall force for the strain.
     eps0 = _eps0(pipe, loads, p_f, t_f, lay_f, m.layout.end_condition)
@@ -1067,7 +1110,7 @@ def _screen(m: _Model, d, criterion, pipe, loads, fracs):
     n_true = (s_node + loads.internal_pressure_at(p_f) * pipe.internal_area_m2
               - loads.external_pressure_pa * a_o)
     eps_ax = n_true / m.ea  # tension positive
-    strain = np.maximum(0.0, km * r_o - eps_ax)
+    strain = np.maximum(0.0, np.abs(km) * r_o - eps_ax)
     index = criterion.index(strain, pipe, loads)
     i = int(np.argmax(index))
     return float(index[i]), i, strain, index, kap, km, s_node
@@ -1167,6 +1210,8 @@ def rc_length_table(
     loads = loads or OperatingLoads()
     criterion = criterion or StrainLimit()
     settings = settings or SolverSettings()
+    if len({c[0] for c in cases}) != len(cases):
+        raise ValueError("duplicate RC case name")
     jobs = [(c[0], c[1], c[2], c[3], float(rc), pipe, seabed, layout, loads,
              criterion, settings) for c in cases for rc in rc_lengths_m]
     if workers > 1:
@@ -1180,6 +1225,10 @@ def rc_length_table(
 def _ok_points(rc_lengths_m, values, converged):
     if converged is None:
         converged = [True] * len(rc_lengths_m)
+    if not len(rc_lengths_m) == len(values) == len(converged):
+        raise ValueError("lengths, values and converged must have equal lengths")
+    if not all(isinstance(flag, (bool, np.bool_)) for flag in converged):
+        raise ValueError("converged flags must be boolean")
     return sorted(zip(rc_lengths_m, values, converged), key=lambda p: p[0])
 
 

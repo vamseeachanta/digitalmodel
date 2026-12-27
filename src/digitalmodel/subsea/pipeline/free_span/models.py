@@ -172,6 +172,15 @@ class PipeSpanInput:
     concrete_stiffness_factor: float = 0.0
 
 
+def combined_velocity(inp: PipeSpanInput) -> float:
+    """Current and resolved wave velocity at the pipe [m/s]."""
+    if inp.wave_velocity_ms is None and any(
+        value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)
+    ):
+        raise ValueError("Resolve wave_velocity_ms before screening a sea state")
+    return inp.current_velocity_ms + (inp.wave_velocity_ms or 0.0)
+
+
 def hydrodynamic_diameter(inp: PipeSpanInput) -> float:
     """Outer diameter seen by the flow [m]: the coated diameter, or od_m when bare."""
     return inp.od_m if inp.hydrodynamic_od_m is None else inp.hydrodynamic_od_m

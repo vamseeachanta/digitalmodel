@@ -280,9 +280,14 @@ def expand_cases(
     criteria = {mode.value: dict(constants[mode.value]) for mode in FINITE_MODES}
 
     cases = []
+    seen = set()
     for pipe, dt, p, soil in itertools.product(pipes, temperatures, pressures, soils):
+        case_id = f"{pipe['name']}-dt{dt:g}-p{p / 1e6:g}-{soil['label']}"
+        if case_id in seen:
+            raise ValueError(f"duplicate case_id {case_id}")
+        seen.add(case_id)
         cases.append({
-            "case_id": f"{pipe['name']}-dt{dt:g}-p{p / 1e6:g}-{soil['label']}",
+            "case_id": case_id,
             "status": "incomplete",
             "geometry": {"pipe": pipe["name"], "od_m": float(pipe["od_m"]),
                          "wt_m": float(pipe["wt_m"]),
