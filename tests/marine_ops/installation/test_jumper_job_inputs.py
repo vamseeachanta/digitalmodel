@@ -189,3 +189,46 @@ def test_incoming_bearing(spec, tmp_path):
     spec["environment"]["metocean"]["wave"]["direction"] = 0
     data = modular.build_modular_spec(write(spec, tmp_path))
     assert data["environment"]["waves"]["direction"] == 270
+
+
+@pytest.mark.parametrize("north,incoming,expected", [(180, 0, 0), (90, 0, 270)])
+def test_incoming_bearing_survives_schema_round_trip(spec, tmp_path, north, incoming, expected):
+    """Model north is kept by the schema; a YAML copy converts to the same direction.
+
+    Propagation = (north + 180 - incoming) % 360: (180 + 180 - 0) % 360 = 0 and
+    (90 + 180 - 0) % 360 = 270.
+    """
+    spec["simulation"] = {"north_direction": north}
+    spec["environment"]["metocean"]["wave"]["direction"] = incoming
+    direct = modular.build_modular_spec(write(spec, tmp_path))
+    copy = JumperInstallationSpec.from_yaml(write(spec, tmp_path)).to_yaml(tmp_path / "copy.yml")
+    copied = modular.build_modular_spec(str(copy))
+    for data in (direct, copied):
+        assert data["environment"]["waves"]["direction"] == expected
+    assert copied["simulation"]["north_direction"] == north
+
+
+@pytest.mark.parametrize("north", [True, "north", float("nan")])
+def test_bad_north_refused(spec, north):
+    spec["simulation"] = {"north_direction": north}
+    with pytest.raises(ValueError):
+        JumperInstallationSpec.from_dict(spec)
+
+
+def test_omitted_sling_rating_survives_to_dict(spec, tmp_path):
+    """to_dict writes sling_mbl_te: None when it was omitted; the configured
+    1,200 t rating stays, so both paths give 1200 / 47.200032 = 25.42371."""
+    spec["jumper"].pop("sling_mbl_te", None)
+    copied = JumperInstallationSpec.from_dict(spec).to_dict()
+    assert copied["jumper"]["sling_mbl_te"] is None
+    rows = []
+    for data in (spec, copied):
+        results = job.stage_2_calculate(data)
+        assert results["config"].sling_mbl_te == 1200
+        decision_ = job.stage_3_go_no_go(
+            results["config"].name, results,
+            dict(dynamic_factor=1.45, sling_static_load_te=47.2),
+            job.extract_metocean_conditions(data))
+        rows.append(decision_)
+    assert rows[0].overall_state == rows[1].overall_state
+    assert rows[0].overall_state.name == "MARGINAL"

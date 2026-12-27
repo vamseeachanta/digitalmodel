@@ -216,6 +216,26 @@ class CraneSpec(BaseModel):
     )
 
 
+class SimulationSpec(BaseModel):
+    """``simulation`` block, passed to the modular OrcaFlex spec.
+
+    ``north_direction`` (deg) orients incoming wave bearings in the model, so a
+    YAML round trip has to keep it; other simulation keys are kept as given.
+    """
+
+    model_config = {"extra": "allow", "allow_inf_nan": False}
+    north_direction: Optional[float] = Field(
+        None, strict=True, description="Model north direction (deg)"
+    )
+
+    @field_validator("north_direction", mode="before")
+    @classmethod
+    def reject_boolean_north(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("north_direction must be numeric")
+        return value
+
+
 # ---------------------------------------------------------------------------
 # Top-level spec
 # ---------------------------------------------------------------------------
@@ -246,6 +266,9 @@ class JumperInstallationSpec(BaseModel):
     crane_configuration: Dict[str, CraneSpec] = Field(
         default_factory=dict,
         description="Crane configurations keyed by crane id (SZ, DZ, ...)",
+    )
+    simulation: Optional[SimulationSpec] = Field(
+        None, description="Simulation settings, including model north"
     )
 
     @field_validator("crane_configuration")
@@ -306,6 +329,7 @@ class JumperInstallationSpec(BaseModel):
 
 
 __all__ = [
+    "SimulationSpec",
     "JumperMetadata",
     "WaterSpec",
     "SeabedSpec",

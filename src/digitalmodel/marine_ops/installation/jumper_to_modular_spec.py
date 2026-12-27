@@ -28,6 +28,8 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Tuple
 
+from digitalmodel.common import validate
+
 from digitalmodel.marine_ops.installation.jumper_lift import (
     BarePipeProperties,
     BuoyancyModuleProperties,
@@ -359,8 +361,13 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
     }
 
     # Incoming clockwise bearing from north to propagation angle from +X.
-    north = float(spec.get("simulation", {}).get("north_direction", 0))
-    direction = (north + 180 - float(wave["direction"])) % 360 if "direction" in wave else 0
+    # JumperInstallationSpec.to_dict writes None for an omitted block or field.
+    simulation = spec.get("simulation") or {}
+    north = simulation.get("north_direction")
+    north = 0.0 if north is None else validate.finite("simulation.north_direction", north)
+    incoming = wave.get("direction")
+    direction = (0.0 if incoming is None else
+                 (north + 180 - validate.finite("wave.direction", incoming)) % 360)
     meta_in = spec.get("metadata", {})
     name = meta_in.get("name", config.name)
 
@@ -432,6 +439,6 @@ def build_modular_spec(spec_path: str) -> Dict[str, Any]:
             "time_step": 0.1,
             "stages": [10.0, 60.0],
             # Field contract: modular_generator/schema/simulation.py, Simulation.
-            **spec.get("simulation", {}),
+            **{k: v for k, v in simulation.items() if v is not None},
         },
     }

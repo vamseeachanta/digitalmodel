@@ -154,7 +154,16 @@ def parse_jumper_config(spec: Dict) -> JumperConfig:
             "the override would be silently ignored. Fix the spec or add the "
             "field to JumperConfig."
         )
-    overrides = {k: v for k, v in jumper_data.items() if k != "config_name"}
+    # JumperInstallationSpec.to_dict writes None for an omitted optional
+    # schema field; keep the configured value for those. A None written for
+    # any other key is still refused below as a missing measurement.
+    from digitalmodel.marine_ops.installation.jumper_installation_schema import (
+        JumperGeometrySpec,
+    )
+    omitted = {k for k, f in JumperGeometrySpec.model_fields.items()
+               if not f.is_required() and f.default is None}
+    overrides = {k: v for k, v in jumper_data.items()
+                 if k != "config_name" and not (v is None and k in omitted)}
     for key, value in overrides.items():
         if isinstance(value, float) and not math.isfinite(value):
             raise ValueError(f"jumper.{key} must be finite, got {value}")
