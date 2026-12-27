@@ -105,7 +105,7 @@ def test_loader_refuses_a_table_whose_total_differs(row):
         _check_row(bad)
 
 
-NDBC_MWD_ROWS = ["ndbc-44008-2019-2023", "ndbc-42002-2019-2023", "ndbc-44008-2015-2018",
+NDBC_MWD_ROWS = ["ndbc-44008-2023", "ndbc-44008-2019-2023", "ndbc-42002-2019-2023", "ndbc-44008-2015-2018",
                  "ndbc-44008-2008-2013", "ndbc-42001-2019-2023", "ndbc-42040-2019-2023",
                  "ndbc-44017-2015-2022", ROW]
 

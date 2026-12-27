@@ -89,6 +89,20 @@ def test_non_real_statistic_refused(build, bad):
         build([bad])
 
 
+def test_known_bigint_events_remain_distinct_with_missing_maximum():
+    db = make_db()
+    data = pd.concat([rows([1, 2], data_type="bigint"), rows([None], data_type="bigint")],
+                     ignore_index=True)
+    data["maximum"] = pd.Series([2**53, 2**53 + 1, None], dtype=object)
+    data["StartTime"] = data["EndTime"] = ["2020-01-01", "2020-01-02", "2020-01-03"]
+    db.input_df = data
+    cfg = dict(EVENT_CFG, df="input_df", table_name="T", number_of_events=1,
+               related_quantities=[])
+    result = db.perform_extreme_event_analysis({"sets": [cfg]})[0]
+    assert result.StartTime.iloc[0] == pd.Timestamp("2020-01-02")
+    assert int(result.load_maximum.iloc[0]) == 2**53 + 1
+
+
 def test_non_float_column_keeps_missing_value_unknown():
     df = plot([np.nan], data_type="varchar")
     assert pd.isna(df["load"].iloc[0])
