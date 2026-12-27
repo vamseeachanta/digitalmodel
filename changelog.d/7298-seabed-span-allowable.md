@@ -1,1 +1,1 @@
-- Claim: allowable seabed span length with Leff (part of #7298).
+- `seabed_span_allowable_for_case`: allowable length of a single span on the seabed with Leff of DNV-RP-F105 (2006) Sec. 6.7.9, searched where beta lies inside Figure 6-1 (part of #7298).
