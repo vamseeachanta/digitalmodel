@@ -505,9 +505,10 @@ rows:
       rationals so that no floating-point slack is added at an inclusive boundary (comment,
       lines 85-87). Coverage and spread are one-sided against caller limits.
   - module: src/digitalmodel/solvers/openfoam/convergence_audit.py
-    line: 53
+    line: 54
     operator: >-
-      abs(aitken_total - fit_total) / max(abs(fit_total), 1e-9) < 0.02 (local relative
-      error; the cycle change on line 55 is one-sided against the caller gate)
-    class: gap
-    follow_up: 9017
+      ASYMPTOTE_AGREEMENT = Criterion(operator=relative_error, comparator=<, limit 0.02,
+      reference_floor 1E-9 N).evaluate(aitken_total, fit_total); the record is kept in
+      each row (#9017). The cycle change (line 86) is abs(...) / abs(...) * 100 from
+      force_cycle_average.py:299, non-negative, one-sided against the caller gate.
+    class: shared-operator
