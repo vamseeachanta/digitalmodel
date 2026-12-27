@@ -27,14 +27,15 @@ ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / "data/pipelay_installation"
 EXAMPLES = ROOT / "docs/domains/orcaflex/examples/modular"
 TE, KN = 1000.0, 1000.0
-# row id -> (model folder, pipe line type, tensioner winch or None)
+# row id -> (model folder, pipe line type, has a winch file); the tension is the
+# sum over every winch with a connection on the line Pipe (#7418 after-merge read).
 SOURCES = {
     "e01-simple-stinger": ("E01/E01 Simple geometry stinger",
                            "250mm OD x 15mm WT Steel Pipe", None),
     "e02-hinged-stinger-piggyback": ("E02/E02 Rigid hinged stinger with piggyback line",
-                                     "Laypipe", "Pipe Tensioner1"),
+                                     "Laypipe", True),
     "e03-detailed-hinged-stinger": ("E03/E03 Detailed hinged stinger",
-                                    "250mm OD x 15mm WT Steel Pipe", "Tensioner"),
+                                    "250mm OD x 15mm WT Steel Pipe", True),
     "e04-articulated-stinger": ("E04/E04 Articulated stinger",
                                 "250mm OD x 15mm WT Steel Pipe", None),
     "e01-explicit-stinger": ("E01/E01 Explicit geometry stinger",
@@ -78,9 +79,14 @@ def _expected(row_id):
         stinger = {"radius_m": None, "curved_length_m": None, "straight_length_m": None}
     tension = None
     if winch:
-        stages = _named(_model(folder, "12_winches.yml")["Winches"], winch)["StageMode, StageValue"]
-        assert stages[-1][0] == "Specified tension"
-        tension = stages[-1][1] * KN
+        tension = 0.0
+        for item in _model(folder, "12_winches.yml")["Winches"]:
+            (key,) = [k for k in item if k.startswith("Connection,")]
+            if not any(c[0] == "Pipe" for c in item[key]):
+                continue
+            stages = item["StageMode, StageValue"]
+            assert stages[-1][0] == "Specified tension"
+            tension += stages[-1][1] * KN
     return {
         "water_depth_m": env["WaterDepth"],
         "seawater_density_kg_m3": env["Density"] * TE,
@@ -100,7 +106,10 @@ def _expected(row_id):
                    "lateral_friction": pipe["SeabedLateralFrictionCoefficient"]},
         "source_environment": {
             "wave": {"type": wave["WaveType"], "hs_m": wave["WaveHs"], "tz_s": wave["WaveTz"],
-                     "direction_deg": wave["WaveDirection"]},
+                     "direction_deg": wave["WaveDirection"],
+                     "spectral_directions": wave["WaveNumberOfSpectralDirections"],
+                     "spreading_exponent": wave.get("WaveDirectionSpreadingExponent"),
+                     "jonswap_parameters": wave["WaveJONSWAPParameters"]},
             "current_reference_speed_m_s": env["RefCurrentSpeed"],
             "current_direction_deg": env["RefCurrentDirection"]},
     }
@@ -168,7 +177,8 @@ def test_spot_values(rows):
                               "radius_m": 150.0}
     assert e01["tensioner_set_tension_n"] is None
     assert e01["line_length_m"] == 595.0  # 120 + 205 + 50 + 220
-    assert rows["e02-hinged-stinger-piggyback"]["tensioner_set_tension_n"] == 240_000.0
+    # E02 12_winches.yml: Pipe Tensioner1 and Pipe Tensioner2, 240 kN each on the pipe.
+    assert rows["e02-hinged-stinger-piggyback"]["tensioner_set_tension_n"] == 480_000.0
     # E02 08_buoys.yml, "Stinger Buoy": one 50 m support-path section, bend radius 124 m.
     assert rows["e02-hinged-stinger-piggyback"]["stinger"] == {
         "straight_length_m": 0.0, "curved_length_m": 50.0, "radius_m": 124.0}
@@ -187,7 +197,9 @@ def test_spot_values(rows):
     assert e04["stinger"]["radius_m"] is None
     # E04 03_environment.yml: JONSWAP Hs 1.5 m, Tz 8 s from 180 deg; current 0.5 m/s at 180 deg.
     assert e04["source_environment"]["wave"] == {
-        "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0}
+        "type": "JONSWAP", "hs_m": 1.5, "tz_s": 8.0, "direction_deg": 180.0,
+        "spectral_directions": 1, "spreading_exponent": None,
+        "jonswap_parameters": "Automatic"}
     assert e04["source_environment"]["current_reference_speed_m_s"] == 0.5
 
 

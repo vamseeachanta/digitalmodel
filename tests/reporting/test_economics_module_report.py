@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 
 """Hand-calculation oracle and delivery-integrity checks for the economics
-module report (#8241). Expected values are the closed forms H1 to H16 of the
+module report (#8241). Expected values are the closed forms H1 to H19 of the
 report, section 5, never builder output."""
 
 import hashlib
@@ -61,6 +61,32 @@ def assert_oracle(data):
     assert_export_oracle(data["export"])
     assert_ppa_oracle(data["ppa"])
     assert_tech_oracle(data["tech"])
+    assert_queue_oracle(data["queue"])
+
+
+def assert_queue_oracle(case):
+    a, b, every, f10 = case["at_100_mw"], case["at_150_mw"], case["all_types"], case["f10"]
+    # H17. Solar in SY: records 1 to 5; withdrawn 3 and 5, operational 4.
+    assert (a["matched_entries"], a["active_entries"], a["withdrawn_entries"]) == (5, 2, 2)
+    close(a["active_mw"], 200.0 + 50.0)
+    close(a["withdrawal_share_of_exited"], 2 / 3)
+    close(a["withdrawal_share_of_matched"], 2 / 5)
+    # 2021 and 2019 are not leap years; 1 Jan to 2 Jul 2019 is 182 days.
+    assert a["study_durations_days"] == [365, 365, 365 + 182]
+    assert a["median_study_duration_days"] == 365
+    assert "median study duration rests on 3 entries" in a["warnings"]
+    # H18. All active types in SY: 200 + 50 + 120; headroom 500.
+    close(a["active_mw_any_type"], 370.0)
+    close(a["remaining_headroom_mw"], 130.0)
+    assert a["headroom_flag"] == "within headroom"
+    assert b["headroom_flag"] == "exceeds headroom"
+    assert every["matched_entries"] == 6
+    close(every["active_mw"], 370.0)
+    close(every["withdrawal_share_of_exited"], 2 / 3)
+    # H19 (F10). County Twin in SY and ZZ is two places: no headroom.
+    assert f10["remaining_headroom_mw"] is None
+    assert f10["headroom_flag"] == "not established: county name in more than one state"
+    assert a["queue_basis"] == "not established"
 
 
 def assert_tech_oracle(case):
@@ -219,6 +245,13 @@ def test_wrong_tech_value_fails_oracle():
         assert_tech_oracle(data["tech"])
 
 
+def test_wrong_queue_value_fails_oracle():
+    data = builder().calculate()
+    data["queue"]["at_100_mw"]["remaining_headroom_mw"] = 250.0  # solar only, not all types
+    with pytest.raises(AssertionError):
+        assert_queue_oracle(data["queue"])
+
+
 def test_wrong_lng_value_fails_oracle():
     data = builder().calculate()
     data["lng"]["scale_exponent"] = 0.8
@@ -260,12 +293,13 @@ def test_report_has_ten_sections_and_revision_table():
     assert "Revision C" in text and "NO_RECOVERY_IN_TERM" in text
     assert "margin of -0.100 USD/MMBtu" in text and "1.625 years" in text
     assert "NumPy Financial v1.0.0" in text
-    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "H"
+    assert json.loads((REPORT / "changes.json").read_text())[-1]["revision"] == "I"
     assert "[H11]" in text and "742.196 to 1347.354 USD/tpa" in text
     assert "[H14]" in text and "<b>F9, fixed.</b>" in text and "41.905 USD/MWh" in text
     assert "<b>F3, fixed.</b>" in text and "<b>F3, open.</b>" not in text
     assert "<b>F4, fixed in revision H.</b>" in text and "<b>F4, open.</b>" not in text
     assert "π × 0.1 × 1.11 × 24 = 8.369 m³" in text and "8.294 m³" in text
+    assert "[H19]" in text and "<b>F10, fixed in revision I.</b>" in text
 
 
 def test_report_names_every_package_module():
@@ -273,11 +307,11 @@ def test_report_names_every_package_module():
     modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py") if p.stem != "__init__")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert f"holds {words[len(modules)]} modules" in text
-    # Revisions A, B, C, F and G review five modules; one screen is left.
-    assert f"the other {words[len(modules) - 5]} module of the package" in text
+    # Revisions A, B, C, F, G and I review all six modules; none is left.
+    assert "Every module of the package is reviewed here." in text
+    assert "of the package." not in text and "is under issue #8068" not in text
     for name in modules:
         assert f"<code>{name}</code>" in text, name
-    assert "<code>interconnection_queue_screen</code> is under issue #8068" in text
 
 
 def test_module_list_drift_refuses_build(tmp_path, monkeypatch):
