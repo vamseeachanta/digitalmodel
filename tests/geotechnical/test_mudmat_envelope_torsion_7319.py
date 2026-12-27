@@ -90,3 +90,33 @@ def test_narrow_feasible_band_near_the_torsion_limit_is_found():
     result = evaluate_case(case)
     assert result["bearing_utilisation"] == pytest.approx(1.0, abs=1e-6)
     assert result["torsion_sliding_utilisation"] <= 1.0
+
+
+def test_factored_torsion_uses_the_envelopes_horizontal_load():
+    factors = {"bearing": 1.3, "sliding": 1.5, "source": "example"}
+    points = vh_envelope(BASE, CLAY, torsion_knm=800.0, resistance_factors=factors)
+    assert points[-1]["horizontal_factored_kn"] == pytest.approx(155.772459)
+    case = {"case_id": "t", "method": "test", "geometry": BASE, "soil": CLAY,
+            "resistance_factors": factors,
+            "load_case": dict(vertical_kn=1000, horizontal_kn=200, moment_knm=0, torsion_knm=800)}
+    result = evaluate_case(case)
+    assert result["status"] == "pass"
+    assert result["torsion_sliding_utilisation"] == pytest.approx(0.960848)
+    assert result["status_factored"] == "fail"
+    assert result["torsion_sliding_utilisation_factored"] == pytest.approx(1.085972)
+
+
+def test_envelope_at_and_just_below_pure_torsion():
+    # Dunne (2016), square base. Near the centre H' = 4 su b asinh(a/b)
+    # and T_max - T = H^2 / (2 H') to leading order.
+    limit = _sliding(5.0, 5.0, 0.0, 1.0)["torsion_capacity_knm"]
+    for torsion, reach in [(limit, 0.0), (956.49464558, 0.000306155893)]:
+        points = vh_envelope(BASE, CLAY, torsion_knm=torsion)
+        assert points[-1]["horizontal_kn"] == pytest.approx(reach, rel=0.001)
+        for point in points:
+            ic = (1.0 + math.sqrt(1.0 - point["horizontal_kn"] / 500.0)) / 2.0
+            assert point["vertical_kn"] == pytest.approx(500.0 * (2 + math.pi) * 1.2 * ic)
+    # At exactly T_max any positive H is outside, even if the loss is sub-ulp.
+    case = {"case_id": "pure", "method": "test", "geometry": BASE, "soil": CLAY,
+            "load_case": dict(vertical_kn=1000, horizontal_kn=1e-6, moment_knm=0, torsion_knm=limit)}
+    assert evaluate_case(case)["status"] == "fail"

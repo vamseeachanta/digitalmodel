@@ -1,0 +1,1 @@
+- `ansys.results_export.equilibrium_gate` takes an optional `distributed_loads` mapping of global (fx, fy, fz) resultants in N, added to the applied sum, so pressure and inertia loads can be gated; `inertia_load_n(mass_t, acel_mm_s2)` gives the `ACEL` inertia resultant as `-mass * ACEL`. The default gate output is unchanged.
