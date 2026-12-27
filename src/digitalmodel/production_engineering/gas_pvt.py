@@ -170,10 +170,10 @@ def z_hall_yarborough(
 def brill_beggs_coefficients(
     Tpr: float, Ppr: float
 ) -> tuple[float, float, float, float]:
-    """Brill-Beggs intermediates ``A, B, C, D`` (base-10 logs). Screened at 1.1 <= Tpr <= 2.0."""
+    """Brill-Beggs intermediates ``A, B, C, D`` (base-10 logs). Screened at 1.1 <= Tpr <= 2.4."""
     # Restrict the screen to the gas range, away from the near-critical pole.
-    if not 1.1 <= Tpr <= 2.0:
-        raise ValueError(f"Tpr must be in [1.1, 2.0] for Brill-Beggs, got {Tpr!r}")
+    if not 1.1 <= Tpr <= 2.4:
+        raise ValueError(f"Tpr must be in [1.1, 2.4] for Brill-Beggs, got {Tpr!r}")
     _positive("Ppr", Ppr)
     a = 1.39 * (Tpr - 0.92) ** 0.5 - 0.36 * Tpr - 0.101
     b = (

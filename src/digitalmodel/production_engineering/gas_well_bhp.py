@@ -32,7 +32,7 @@ Accepted inputs (each checked with ``digitalmodel.common.validate``; booleans,
 None, complex, time values, masked values and text raise TypeError): ``sg``,
 ``d``, ``e_d``, ``L``, ``p_hf`` real, finite and positive, ``e_d < 0.5``; ``q``
 real, finite and non-negative; ``theta`` finite with ``|theta| < 90``;
-``T_hf``, ``T_wf`` finite with 1.1 <= Tpr <= 2.0 at both ends;
+``T_hf``, ``T_wf`` finite with 1.1 <= Tpr <= 2.4 at both ends;
 ``degrees_per_radian`` None or real, finite and positive. A result is refused
 (ValueError) when Brill-Beggs z is not positive at a node the answer uses (the
 mean state for average T-z; wellhead, mid-depth and bottom for
@@ -121,9 +121,9 @@ def _common(sg, d, e_d, L, theta, p_hf, T_hf, T_wf, q, degrees_per_radian):
     # The temperature profile is linear, so its extrema are at the ends.
     for name, temp in (("T_hf", T_hf), ("T_wf", T_wf)):
         tpr = (temp + _RANKINE) / Tpc
-        if not 1.1 <= tpr <= 2.0:
+        if not 1.1 <= tpr <= 2.4:
             raise ValueError(
-                f"Brill-Beggs z needs 1.1 <= Tpr <= 2.0 along the tubing; at {name} = "
+                f"Brill-Beggs z needs 1.1 <= Tpr <= 2.4 along the tubing; at {name} = "
                 f"{temp!r} degF Tpr = {tpr:.4f} (Tpc = {Tpc:.4f} degR)")
     return sg, d, L, p_hf, q, T_hf, T_wf, math.cos(rad), Ppc, Tpc, _moody_fully_rough(e_d)
 

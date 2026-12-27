@@ -159,3 +159,20 @@ def test_average_tz_refuses_vanishing_mean_z_instead_of_overflow():
                p_hf=144.834818, T_hf=60.528663, T_wf=52.395236, q=28.818591)
     with pytest.raises(ValueError, match="Tpr"):
         gas_bhp_average_tz(**inp)
+
+
+def test_hot_gas_well_pressures():
+    # Synthetic vertical well, Tpr at bottom = 760 / 358.5. Independent fixed-point
+    # iteration of the average T-z and two Cullender-Smith steps (#7836).
+    well = dict(sg=0.6, d=2.5, e_d=0.0005, L=13000, theta=0, p_hf=2000,
+                T_hf=120, T_wf=300, q=5)
+    assert gas_bhp_average_tz(**well).p_wf_psia == pytest.approx(2669.355314, abs=1e-6)
+    assert gas_bhp_cullender_smith(**well).p_wf_psia == pytest.approx(2674.563898, abs=1e-6)
+
+
+@pytest.mark.parametrize("fn", [gas_bhp_average_tz, gas_bhp_cullender_smith])
+def test_hot_end_limit(fn):
+    # Standing Tpc = 358.5 degR, so 2.4 Tpc - 460 = 400.4 degF.
+    fn(**dict(INPUTS[2], T_wf=400.4))
+    with pytest.raises(ValueError, match="T_wf"):
+        fn(**dict(INPUTS[2], T_wf=400.5))
