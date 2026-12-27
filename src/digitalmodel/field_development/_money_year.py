@@ -9,8 +9,8 @@ apply to them:
 * ``money_year=None``: factor 1.0 and the unchanged ``2024 basis, not
   escalated`` clause.
 * worldenergydata not importable: factor 1.0; the clause says the amounts are
-  not escalated and names the requested year. Any integer year is accepted on
-  this path, because no index is read.
+  not escalated and names the requested year. The same year bounds apply
+  whether or not the index is installed.
 * worldenergydata importable: the factor is
   ``IndexAdjustment().factor(2024, money_year)``, which calls
   ``CostEscalator.factor(..., public_only=True)`` on the public BLS indices. The
@@ -19,7 +19,7 @@ apply to them:
   a covered year and raises ``ValueError``. A year resting on a provisional
   partial-year print is returned with a ``provisional partial-year index`` flag.
   The accepted year range (1970 to 2040) is worldenergydata's ``validate_year``
-  range and applies only on this path.
+  range. Actual coverage may be narrower.
 
 Only ``ImportError`` falls back, and the result then has
 ``unavailable=True``. A caller that returns amounts without the basis text
@@ -33,6 +33,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Optional
+
+from .production_profile import _validate_number
 
 HELD_BASIS_YEAR = 2024
 _PARTIAL_YEAR_MARK = "Provisional partial-year means"
@@ -56,7 +58,7 @@ def restatement(money_year: Optional[int]) -> Restatement:
     Raises
     ------
     ValueError
-        If ``money_year`` is not an ``int`` (``bool`` is rejected), or, with
+        If ``money_year`` is outside 1970 to 2040 or not an integer, or, with
         worldenergydata importable, if the year is outside the held index
         coverage or needs an extrapolated index.
     FileNotFoundError
@@ -66,6 +68,8 @@ def restatement(money_year: Optional[int]) -> Restatement:
         return Restatement(1.0, f"{HELD_BASIS_YEAR} basis, not escalated; ", "")
     if isinstance(money_year, bool) or not isinstance(money_year, int):
         raise ValueError(f"money_year must be an integer year, got {money_year!r}")
+    if not 1970 <= money_year <= 2040:
+        raise ValueError("money_year must be in [1970, 2040]")
     try:
         from worldenergydata.cost.calibration.index_adjustment import IndexAdjustment
     except ImportError:
@@ -82,6 +86,9 @@ def restatement(money_year: Optional[int]) -> Restatement:
             f"money_year={money_year} is outside held index coverage; "
             f"{escalation.index_used} requires extrapolation"
         )
+    _validate_number("index factor", escalation.factor)
+    if escalation.factor == 0:
+        raise ValueError("index factor must be positive")
     clause = (
         f"{HELD_BASIS_YEAR} basis restated to {money_year} USD by factor "
         f"{escalation.factor:.4f} via {escalation.index_used}"
