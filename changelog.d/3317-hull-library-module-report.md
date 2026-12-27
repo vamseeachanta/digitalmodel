@@ -1,0 +1,1 @@
+- The hull library report in `docs/reports/modules/hull_library/` checks lookup scores, screening displacements, mesh scaling, inclusive RAO queries and spectral motions against synthetic hand calculations. It records the signed draft, displacement and refusal fixes from #6847, #7220, #6853 and #6848 (#3317).

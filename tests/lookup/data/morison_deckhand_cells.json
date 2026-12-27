@@ -1,0 +1,467 @@
+{
+ "tool": "morison_pipe_loads",
+ "endpoint": "https://www.aceengineer.com/api/mcp",
+ "retrieved": "2026-12-23T22:27:23+00:00",
+ "water_density_kg_m3": 1025.0,
+ "cells": [
+  {
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": 0.5,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 152.074125,
+    "inertia_n_per_m": 237.96138182644256,
+    "total_horizontal_n_per_m": 390.03550682644254,
+    "lift_n_per_m": 195.523875
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.1,
+    "velocity_m_s": -2.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": -143.5,
+    "inertia_n_per_m": -26.485589565170454,
+    "total_horizontal_n_per_m": -169.98558956517044,
+    "lift_n_per_m": 184.5
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.1,
+    "velocity_m_s": -0.5,
+    "acceleration_m_s2": -1.0,
+    "cd": 1.2,
+    "cm": 2.0,
+    "cl": 1.5
+   },
+   "result": {
+    "drag_n_per_m": -15.375,
+    "inertia_n_per_m": -16.100662349647692,
+    "total_horizontal_n_per_m": -31.475662349647692,
+    "lift_n_per_m": 19.21875
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.1,
+    "velocity_m_s": 0.1,
+    "acceleration_m_s2": -1.0,
+    "cd": 2.0,
+    "cm": 1.0,
+    "cl": 0.0
+   },
+   "result": {
+    "drag_n_per_m": 1.0250000000000001,
+    "inertia_n_per_m": -8.050331174823846,
+    "total_horizontal_n_per_m": -7.025331174823846,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.1,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.0,
+    "cm": 2.0,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 0,
+    "inertia_n_per_m": -16.100662349647692,
+    "total_horizontal_n_per_m": -16.100662349647692,
+    "lift_n_per_m": 46.125
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.1,
+    "velocity_m_s": 4.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 574,
+    "inertia_n_per_m": -26.485589565170454,
+    "total_horizontal_n_per_m": 547.5144104348295,
+    "lift_n_per_m": 738
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.1,
+    "velocity_m_s": 0.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 1.2,
+    "cm": 2.0,
+    "cl": 1.5
+   },
+   "result": {
+    "drag_n_per_m": 0,
+    "inertia_n_per_m": -16.100662349647692,
+    "total_horizontal_n_per_m": -16.100662349647692,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": -2.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 2.0,
+    "cm": 1.0,
+    "cl": 0.0
+   },
+   "result": {
+    "drag_n_per_m": -1737.99,
+    "inertia_n_per_m": -144.6573749704818,
+    "total_horizontal_n_per_m": -1882.647374970482,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": -0.5,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.0,
+    "cm": 2.0,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 0,
+    "inertia_n_per_m": -289.3147499409636,
+    "total_horizontal_n_per_m": -289.3147499409636,
+    "lift_n_per_m": 48.88096875
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 0.1,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 1.5207412500000004,
+    "inertia_n_per_m": -475.9227636528851,
+    "total_horizontal_n_per_m": -474.4020224028851,
+    "lift_n_per_m": 1.9552387500000004
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 1.2,
+    "cm": 2.0,
+    "cl": 1.5
+   },
+   "result": {
+    "drag_n_per_m": 260.6985,
+    "inertia_n_per_m": -289.3147499409636,
+    "total_horizontal_n_per_m": -28.6162499409636,
+    "lift_n_per_m": 325.873125
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 4.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 2.0,
+    "cm": 1.0,
+    "cl": 0.0
+   },
+   "result": {
+    "drag_n_per_m": 6951.96,
+    "inertia_n_per_m": -144.6573749704818,
+    "total_horizontal_n_per_m": 6807.302625029518,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 0.4239,
+    "velocity_m_s": 0.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.0,
+    "cm": 2.0,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 0,
+    "inertia_n_per_m": -289.3147499409636,
+    "total_horizontal_n_per_m": -289.3147499409636,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 1.0,
+    "velocity_m_s": -2.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": -1435,
+    "inertia_n_per_m": -2648.558956517045,
+    "total_horizontal_n_per_m": -4083.558956517045,
+    "lift_n_per_m": 1845
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 1.0,
+    "velocity_m_s": -0.5,
+    "acceleration_m_s2": -1.0,
+    "cd": 1.2,
+    "cm": 2.0,
+    "cl": 1.5
+   },
+   "result": {
+    "drag_n_per_m": -153.75,
+    "inertia_n_per_m": -1610.066234964769,
+    "total_horizontal_n_per_m": -1763.816234964769,
+    "lift_n_per_m": 192.1875
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 1.0,
+    "velocity_m_s": 0.1,
+    "acceleration_m_s2": -1.0,
+    "cd": 2.0,
+    "cm": 1.0,
+    "cl": 0.0
+   },
+   "result": {
+    "drag_n_per_m": 10.25,
+    "inertia_n_per_m": -805.0331174823845,
+    "total_horizontal_n_per_m": -794.7831174823845,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 1.0,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.0,
+    "cm": 2.0,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 0,
+    "inertia_n_per_m": -1610.066234964769,
+    "total_horizontal_n_per_m": -1610.066234964769,
+    "lift_n_per_m": 461.25
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 1.0,
+    "velocity_m_s": 4.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 5740,
+    "inertia_n_per_m": -2648.558956517045,
+    "total_horizontal_n_per_m": 3091.441043482955,
+    "lift_n_per_m": 7380
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 1.0,
+    "velocity_m_s": 0.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 1.2,
+    "cm": 2.0,
+    "cl": 1.5
+   },
+   "result": {
+    "drag_n_per_m": 0,
+    "inertia_n_per_m": -1610.066234964769,
+    "total_horizontal_n_per_m": -1610.066234964769,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 3.0,
+    "velocity_m_s": -2.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 2.0,
+    "cm": 1.0,
+    "cl": 0.0
+   },
+   "result": {
+    "drag_n_per_m": -12300,
+    "inertia_n_per_m": -7245.29805734146,
+    "total_horizontal_n_per_m": -19545.29805734146,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 3.0,
+    "velocity_m_s": -0.5,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.0,
+    "cm": 2.0,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 0,
+    "inertia_n_per_m": -14490.59611468292,
+    "total_horizontal_n_per_m": -14490.59611468292,
+    "lift_n_per_m": 345.9375
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 3.0,
+    "velocity_m_s": 0.1,
+    "acceleration_m_s2": -1.0,
+    "cd": 0.7,
+    "cm": 3.29,
+    "cl": 0.9
+   },
+   "result": {
+    "drag_n_per_m": 10.762500000000001,
+    "inertia_n_per_m": -23837.030608653404,
+    "total_horizontal_n_per_m": -23826.268108653403,
+    "lift_n_per_m": 13.837500000000002
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 3.0,
+    "velocity_m_s": 1.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 1.2,
+    "cm": 2.0,
+    "cl": 1.5
+   },
+   "result": {
+    "drag_n_per_m": 1845,
+    "inertia_n_per_m": -14490.59611468292,
+    "total_horizontal_n_per_m": -12645.59611468292,
+    "lift_n_per_m": 2306.25
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  },
+  {
+   "inputs": {
+    "diameter_m": 3.0,
+    "velocity_m_s": 4.0,
+    "acceleration_m_s2": -1.0,
+    "cd": 2.0,
+    "cm": 1.0,
+    "cl": 0.0
+   },
+   "result": {
+    "drag_n_per_m": 49200,
+    "inertia_n_per_m": -7245.29805734146,
+    "total_horizontal_n_per_m": 41954.70194265854,
+    "lift_n_per_m": 0
+   },
+   "warnings": [
+    "The stability_weight tool requires extreme-cycle peaks. A single sample cannot establish them."
+   ]
+  }
+ ],
+ "code_commit": [
+  "c6f946f914a353106bfc9ce883aae396c6fa74b7"
+ ]
+}
