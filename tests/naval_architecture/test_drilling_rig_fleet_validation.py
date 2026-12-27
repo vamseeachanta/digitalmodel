@@ -112,13 +112,12 @@ def test_nonfinite_or_non_numeric_length_rejects_one_record_not_the_batch(bad):
     assert [r.rig_name for r in validate_drilling_rig_fleet(fleet)] == ["GOOD"]
 
 
-@pytest.mark.parametrize("bad", [float("inf"), "nan", np.bool_(True), 12 + 0j])
-def test_bad_draft_falls_back_to_estimate(bad):
-    (result,) = validate_drilling_rig_fleet(
+@pytest.mark.parametrize("bad", [float("inf"), "nan", np.bool_(True), 12 + 0j, -12, 0, "bad", False])
+def test_bad_draft_excludes_record(bad):
+    results = validate_drilling_rig_fleet(
         [_rig("D", LOA_M=228, BEAM_M=42, DRAFT_M=bad, WATER_DEPTH_RATING_FT=4000)]
     )
-    assert result.draft_m == 10.0
-    assert result.dimension_confidence == "estimated"
+    assert not results
 
 
 @pytest.mark.parametrize(

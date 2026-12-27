@@ -297,3 +297,45 @@ def test_bad_conditions_are_refused(box):
         hh.upright_hydrostatics(box, [D + 1.0])            # does not cut the hull
     with pytest.raises(MeshContractError):
         hh.cross_curves(box, [400.0, 300.0], [0.0, 10.0])  # not increasing
+
+
+def test_level_trim_needs_restoring_slope():
+    # KB + BM_L - KG = 1.5 + 100/36 - 5 = -0.7222 m.
+    with pytest.raises(MeshContractError, match="stable"):
+        hh.float_at(_box(10, 12, 6), 360, 0, lcg_m=5, vcg_m=5, rho_t_m3=1)
+
+
+def test_cut_between_pontoons_retains_only_one_closed_body():
+    v, f = box_mesh(20, 2, 4)
+    mesh = TriMesh(np.vstack((v - [0, 4, 0], v + [0, 4, 0])),
+                   np.vstack((f, f + len(v))), units="m", axes=AXES)
+    sec = hh.section_at(mesh, [0, 1, 0], 0)
+    assert sec.volume_m3 == pytest.approx(20 * 2 * 4)
+    assert sec.buoyancy_centre == pytest.approx([0, -4, 2])
+
+
+def test_trim_is_difference_of_keel_drafts(box):
+    def fixed(heel):
+        return hh.float_at(box, 600, heel, lcg_m=10, rho_t_m3=1,
+                           free_trim=False, trim_angle_deg=2)
+
+    # Solve z(x) at the two perpendiculars on the inclined plane.
+    assert fixed(30).trim_by_stern_m == pytest.approx(-20 * math.tan(math.radians(2))
+                                                     / math.cos(math.radians(30)))
+    assert math.isinf(fixed(90).trim_by_stern_m)
+
+
+@pytest.mark.parametrize("kg", [True, math.nan])
+def test_gz_requires_real_finite_kg(box, kg):
+    table = hh.cross_curves(box, [600], [0, 30], lcg_m=10, rho_t_m3=1)
+    pos = table.positions[0][1]
+    assert pos.gz_m(5) == pytest.approx(-0.12962963)
+    with pytest.raises(ValueError, match="kg"):
+        pos.gz_m(kg)
+    with pytest.raises(ValueError, match="kg"):
+        table.gz_curve(600, kg)
+
+
+def test_free_trim_requires_boolean(box):
+    with pytest.raises(ValueError, match="free_trim"):
+        hh.cross_curves(box, [600], [0], lcg_m=9.5, rho_t_m3=1, free_trim="false")

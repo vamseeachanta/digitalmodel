@@ -81,6 +81,7 @@ Limits:
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
@@ -2259,7 +2260,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
                                          else "not established: the source attaches no "
                                               "separate slam buoy to the structure"
                                          for end in ("entry", "exit")},
-                                      "cylinders": [dict(c) for c in row.get("cylinders", [])],
+                                      "cylinders": copy.deepcopy(row.get("cylinders", [])),
                                       "child_buoys": json.loads(json.dumps(row.get("child_buoys", []))),
                                       "axes": "structure local"},
                     "environment": {"water_depth_m": row["water_depth_m"],

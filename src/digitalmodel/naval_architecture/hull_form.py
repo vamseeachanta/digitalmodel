@@ -173,7 +173,12 @@ def validate_drilling_rig_hull_form(
         record.get("WATER_DEPTH_RATING_FT", record.get("MAX_WATER_DEPTH_FT"))
     )
     estimate = estimate_rig_hull_dimensions(rig_type, water_depth_ft=water_depth_ft)
-    draft_m = _coerce_positive_number(record.get("DRAFT_M"))
+    raw_draft = record.get("DRAFT_M")
+    draft_m = _coerce_positive_number(raw_draft)
+    if draft_m is None and raw_draft is not None and not (
+        isinstance(raw_draft, str) and not raw_draft.strip()
+    ):
+        return None
     if draft_m is None and estimate is not None:
         draft_m = estimate.draft_m
         dimension_confidence = estimate.confidence
@@ -289,6 +294,8 @@ def block_coefficient(
     positive(lwl_m=lwl_m, beam_m=beam_m, draft_m=draft_m)
     non_negative(displacement_m3=displacement_m3)
     box_vol = lwl_m * beam_m * draft_m
+    if displacement_m3 > box_vol:
+        raise ValueError("displacement_m3 exceeds the bounding box volume")
     return displacement_m3 / box_vol
 
 
@@ -360,24 +367,35 @@ def displacement_from_cb(
     Delta = Cb * L * B * T * rho / 1000
     """
     positive(cb=cb, lwl_m=lwl_m, beam_m=beam_m, draft_m=draft_m, rho=rho)
+    if cb > 1:
+        raise ValueError("cb must not exceed 1")
     return cb * lwl_m * beam_m * draft_m * rho / 1000.0
 
 
 def froude_number(speed_ms: float, lwl_m: float) -> float:
     """Froude number Fn = V / sqrt(g * L)."""
+    try:
+        speed_ms = validate.non_negative("speed_ms", speed_ms)
+        lwl_m = validate.positive("lwl_m", lwl_m)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     return speed_ms / math.sqrt(9.81 * lwl_m)
 
 
 def wetted_surface_denny_mumford(
     displacement_m3: float,
-    lwl_m: float,
+    lbp_m: float,
+    draft_m: float,
 ) -> float:
-    """Wetted surface approximation (Denny-Mumford formula).
+    """Denny–Mumford wetted area (m²), using length between perpendiculars.
 
-    S = 1.7 * L * T + V/T  (simplified)
-    More practical: S ≈ 2.6 * sqrt(displacement * L)
+    US Naval Research Laboratory, ICAIS 2017, slide 7.
+    https://icais.org/archive/pdf/2017presentations/Tuesday/PM/1E/230_Moser.pdf#page=7
     """
-    return 2.6 * math.sqrt(displacement_m3 * lwl_m)
+    validate.positive("displacement_m3", displacement_m3)
+    validate.positive("lbp_m", lbp_m)
+    validate.positive("draft_m", draft_m)
+    return 1.7 * lbp_m * draft_m + displacement_m3 / draft_m
 
 
 def series_60_cr(cb: float, fn: float) -> float:
@@ -402,11 +420,13 @@ def series_60_cr(cb: float, fn: float) -> float:
     return max(cr, 0.0)
 
 
-def lcb_from_cb(cb: float) -> float:
-    """Approximate LCB position (% LWL fwd of midship) from Cb.
+def lcb_from_cb(cb: float, cm: float) -> float:
+    """Approximate LCB (% of length forward of midship) using Cp = Cb / Cm.
 
-    Empirical: LCB ≈ -13.5 + 19.4 * Cb (Harvald approximation).
-    Negative = aft of midship.
+    GIGA worked calculation, p. 6.
+    https://journal.unas.ac.id/giga/article/download/769/636#page=6
     """
-    positive(cb=cb)
-    return -13.5 + 19.4 * cb
+    cp = prismatic_coefficient(cb, cm)
+    if cp > 1 or cm > 1:
+        raise ValueError("lcb_from_cb requires cb <= cm <= 1")
+    return -13.5 + 19.4 * cp

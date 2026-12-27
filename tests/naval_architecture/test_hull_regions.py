@@ -689,3 +689,35 @@ def _read_stl(path: Path) -> List[Tri]:
                 tris.append((verts[0], verts[1], verts[2]))
                 verts = []
     return tris
+
+
+@pytest.mark.parametrize("names", [("Hull",), ("./hull",), ("fin", "FIN"), ("../fin",)])
+def test_region_paths_checked_before_any_write(tmp_path, names):
+    with pytest.raises(ValueError):
+        ingest(tmp_path, appendages=dict.fromkeys(names, FIN))
+    assert not list(tmp_path.iterdir())
+
+
+def _prepare(tris, scale=1, offset=(0, 0, 0)):
+    from digitalmodel.naval_architecture.hull_regions import prepare_appendage
+
+    return prepare_appendage("fin", tris, scale_to_m=scale, forward="+x",
+                             offset=offset, weld_tolerance=1e-6)
+
+
+def test_coincident_faces_do_not_bound_a_solid():
+    tri = FIN[0]
+    with pytest.raises(ValueError, match="duplicate"):
+        _prepare([tri, tri[::-1]])
+
+
+def test_flat_tetrahedron_has_zero_volume():
+    a, b, c, d = (0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)
+    with pytest.raises(ValueError, match="volume"):
+        _prepare([(a, b, c), (a, d, b), (a, c, d), (b, d, c)])
+
+
+@pytest.mark.parametrize("change", [dict(scale=-1), dict(offset=(0, float("nan"), 0))])
+def test_invalid_placement_refused(change):
+    with pytest.raises(ValueError):
+        _prepare(FIN, **change)

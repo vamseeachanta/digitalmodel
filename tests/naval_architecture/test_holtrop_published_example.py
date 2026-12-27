@@ -77,7 +77,8 @@ def test_midship_section_and_bulb_height_enter_the_wave_resistance():
     """
     ship = without("appendage_areas", "appendage_factors")
     base = hm.wave_resistance(**ship)
-    assert base / hm.wave_resistance(**{**ship, "cm": 0.75}) == pytest.approx(
+    # Isolate c5: changing CM at constant CB and CP is not a possible hull.
+    assert hc.coeff_c5(16, 32, 10, .98) / hc.coeff_c5(16, 32, 10, .75) == pytest.approx(
         1.013222190284564, rel=1e-9
     )
     assert base / hm.wave_resistance(**{**ship, "hb": 0.0}) == pytest.approx(
@@ -144,5 +145,29 @@ def test_hull_form_outside_the_stated_range_is_flagged(change, named):
     flags = hm.range_flags(**{**form, **change})
     assert len(flags) == 1 and flags[0].startswith(named)
     slow = {**SHIP, **change, "speed_ms": 8.0}
+    if "cp" in change:
+        slow["cb"] = slow["cp"] * slow["cm"]
     with pytest.warns(UserWarning, match=f"Holtrop-Mennen range: {named}"):
         hm.total_resistance(**slow)
+
+
+def test_h82_prismatic_coefficient_must_agree_with_volume():
+    # H82 p. 170 gives Cp = 37500 / (205 * 32 * 10 * .98) = .583313.
+    bad = {**SHIP, "cp": 0.55}
+    with pytest.raises(ValueError, match="cp"):
+        hm.total_resistance(**bad)
+    with pytest.raises(ValueError, match="cp"):
+        hd.diagnose({"inputs": bad})
+    with pytest.raises(ValueError, match="cp"):
+        hm.wave_resistance(**without("appendage_areas", "appendage_factors", "cp"), cp=0.55)
+
+
+def test_positive_area_needs_appendage_multiplier():
+    with pytest.raises(ValueError, match="appendage"):
+        hm.appendage_resistance(SHIP["speed_ms"], [250], [0], 205)
+
+
+@pytest.mark.parametrize("cwp,lr", [(1, 81), (0, 81), (0.75, math.nan), (0.75, 0)])
+def test_c1_regression_domain(cwp, lr):
+    with pytest.raises(ValueError, match="cwp|lr"):
+        hc.coeff_c1(205, 32, 10, .57, cwp, .58, -.75, lr)

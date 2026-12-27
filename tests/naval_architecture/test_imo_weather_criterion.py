@@ -345,3 +345,24 @@ def test_compliance_without_weather_inputs_is_not_evaluated(weather):
     assert report["overall_pass"] is False
     assert check_imo_weather(GZ_ANGLES, GZ_VALUES, 1.5, 100.0, 20.0, 6.0,
                              8000.0, 0.62, weather)["status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("gm", [0, -0.1])
+def test_supplied_period_still_requires_positive_gm(gm):
+    result = wc.imo_weather_criterion(**worked_inputs(roll_period_s=15, gm_m=gm))
+    assert result["status"] == "NOT_EVALUATED"
+    assert "gm_m" in result["reason"]
+
+
+def test_weather_equilibrium_precedes_vanishing_stability():
+    result = wc.imo_weather_criterion(**worked_inputs(
+        heel_deg=list(range(0, 81, 10)), gz_m=[0, .17, .36, .52, .51, .31, 0, -.18, -.31],
+        displacement_t=10000, windage_lever_m=10, lwl_m=120, block_coefficient=.68,
+        kg_m=8, gm_m=1, deck_edge_immersion_deg=20, downflooding_angle_deg=50,
+        bilge_keel_area_m2=48, roll_period_s=15))
+    assert result["status"] == "PASS"
+    # Linear intercept on [0, 10] and trapezoids split at each GZ knot.
+    values = result["values"]
+    assert values["phi0_deg"] == pytest.approx(3.6266, abs=.0001)
+    assert values["area_a_m_rad"] == pytest.approx(.051418, abs=1e-6)
+    assert values["area_b_m_rad"] == pytest.approx(.223013, abs=1e-6)

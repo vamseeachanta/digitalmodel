@@ -12,6 +12,7 @@ import warnings
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common import validate
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
 from digitalmodel.naval_architecture._checks import (
@@ -125,9 +126,13 @@ def transverse_cg_after_weight_shift(
     Port shift subtracts, starboard adds. ``direction`` is "port" or
     "starboard", in any case; anything else raises ValueError.
     """
-    positive(displacement_lt=displacement_lt)
-    non_negative(weight_moved_lt=weight_moved_lt, distance_ft=distance_ft)
-    finite(initial_tcg_ft=initial_tcg_ft)
+    try:
+        displacement_lt = validate.positive("displacement_lt", displacement_lt)
+        weight_moved_lt = validate.in_range("weight_moved_lt", weight_moved_lt, 0, displacement_lt)
+        distance_ft = validate.non_negative("distance_ft", distance_ft)
+        initial_tcg_ft = validate.finite("initial_tcg_ft", initial_tcg_ft)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     side = direction.strip().lower() if isinstance(direction, str) else None
     if side not in ("port", "starboard"):
         raise ValueError(
@@ -153,8 +158,15 @@ def gm_from_inclining_experiment(
     other side. Opposite signs, or a zero, raise ValueError: they mean a sign
     error or a negative GM, which an inclining experiment cannot measure.
     """
-    positive(weight_moved_lt=weight_moved_lt, displacement_lt=displacement_lt)
-    finite(distance_ft=distance_ft, tan_phi=tan_phi)
+    try:
+        displacement_lt = validate.positive("displacement_lt", displacement_lt)
+        weight_moved_lt = validate.in_range(
+            "weight_moved_lt", weight_moved_lt, 0, displacement_lt, low_inclusive=False
+        )
+        distance_ft = validate.finite("distance_ft", distance_ft)
+        tan_phi = validate.finite("tan_phi", tan_phi)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if distance_ft * tan_phi <= 0.0:
         raise ValueError(
             "distance_ft and tan_phi must be nonzero and have the same sign, got "

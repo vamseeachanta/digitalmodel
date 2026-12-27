@@ -198,22 +198,15 @@ def _first_crossing(angles, gz, lever, start, upward=True) -> float | None:
     def f(phi):
         return _gz(angles, gz, phi) - lever
 
-    def hit(v):
-        return v >= 0.0 if upward else v < 0.0
-
-    # Upward search may stop at the start; the downward search starts at the
-    # lw2 intercept itself, where rounding can leave GZ - lw2 a hair below 0,
-    # so it looks only for a crossing past the start.
-    if upward and hit(f(start)):
-        return start
+    # A positive ordinate at the first knot does not establish a crossing.
+    # The downward search starts at lw2, allowing for roundoff there.
     nodes = [start] + [a for a in angles if a > start]
     for a, b in zip(nodes, nodes[1:]):
         fa, fb = f(a), f(b)
         if not upward and fa < 0.0:
             fa = 0.0
-        if hit(fb):
-            if fb == fa:
-                return b
+        crosses = (fa <= 0 <= fb and fa < fb) if upward else fb < 0
+        if crosses:
             return a + (0.0 - fa) / (fb - fa) * (b - a)
     return None
 
@@ -353,8 +346,8 @@ def imo_weather_criterion(
         return not_evaluated(
             f"wind_pressure_pa={wind_pressure_pa:g} differs from 504 N/m2 "
             "without a wind_pressure_basis (Administration acceptance)")
-    if roll_period_s is None and gm_m <= 0.0:
-        return not_evaluated("gm_m must be > 0 to estimate the roll period")
+    if gm_m <= 0.0:
+        return not_evaluated("gm_m must be > 0")
     curve = _curve(heel_deg, gz_m)
     if isinstance(curve, str):
         return not_evaluated(curve)
@@ -403,7 +396,10 @@ def imo_weather_criterion(
 
     # phi0: first upward crossing of lw1. If none within the covered range,
     # the curve must cover the phi0 limit to show the limit is exceeded.
-    phi0 = _first_crossing(angles, gz, lw1, angles[0])
+    # The mirrored side supplies roll-back area only. Beyond vanishing
+    # stability it can have positive GZ even before the upright crossing.
+    search_start = 0.0 if heel_deg[0] == 0.0 else angles[0]
+    phi0 = _first_crossing(angles, gz, lw1, search_start)
     values["phi0_deg"] = phi0
     if phi0 is None:
         if angles[-1] < phi0_limit:

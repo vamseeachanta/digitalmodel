@@ -1386,6 +1386,11 @@ def ingest_triangles(
     # --- emit -------------------------------------------------------------- #
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    from digitalmodel.naval_architecture import hull_regions  # noqa: PLC0415
+
+    hull_regions._check_destinations(
+        [f"{stl_name}.stl", *(f"{name}.stl" for name in appendages or {})]
+    )
     stl_path = write_stl(tris, out / f"{stl_name}.stl", name=stl_name)
 
     # The placement, recorded exactly as applied. x_ap was measured after the
@@ -1398,10 +1403,6 @@ def ingest_triangles(
     )
     regions_block = None
     if appendages:
-        from digitalmodel.naval_architecture import (  # noqa: PLC0415
-            hull_regions,
-        )
-
         regions_block = hull_regions.ingest_appendages(
             appendages,
             out_dir=out,

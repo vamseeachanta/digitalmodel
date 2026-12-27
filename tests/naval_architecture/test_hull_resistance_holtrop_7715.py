@@ -111,3 +111,11 @@ def test_signature_is_keyword_only_for_the_tool():
     params = inspect.signature(hm.hull_resistance_holtrop).parameters
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in params.values())
     assert set(H82_SHIP) | {"speeds_knots"} == set(params)
+
+
+def test_appendage_friction_cannot_be_zeroed():
+    with pytest.raises(ValueError, match="appendage"):
+        _sweep([25], appendage_areas_m2=[250], appendage_form_factors=[0])
+    row = _sweep([25], appendage_areas_m2=[250], appendage_form_factors=[1])["rows"][0]
+    # H82 p. 167, q * area * CF for k2 = 0.
+    assert row["rapp_n"] == pytest.approx(29456, abs=1)

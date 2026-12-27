@@ -15,6 +15,7 @@ lcb_pct is the centre of buoyancy forward of 0.5 LWL as a percentage of LWL
 
 import math
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture._checks import finite, non_negative, positive
 
 # --- Physical constants (SI) ---
@@ -78,6 +79,8 @@ def coeff_c1(
     lcb_pct: float, lr: float,
 ) -> float:
     """Wave coefficient c1 (H82 p. 167)."""
+    validate.positive("lr", lr)
+    validate.in_range("cwp", cwp, 0, 1, low_inclusive=False, high_inclusive=False)
     _c7 = coeff_c7(beam / lwl)
     ie = half_angle_of_entrance(
         lwl, beam, cwp, cp, lcb_pct, lr, cb, draft=draft,

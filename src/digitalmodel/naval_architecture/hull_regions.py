@@ -35,7 +35,7 @@ is a HULL step and is applied to the hull region only.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import (
     TYPE_CHECKING,
     Dict,
@@ -46,9 +46,11 @@ from typing import (
     Tuple,
 )
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture.kcs_geometry import (
     SurfaceCheck,
     check_surface,
+    enclosed_volume,
     orient_consistently,
     write_stl,
 )
@@ -123,6 +125,10 @@ def prepare_appendage(
     # so a top-level import would close the cycle.
     from digitalmodel.naval_architecture import hull_ingest  # noqa: PLC0415
 
+    scale_to_m = validate.positive("scale_to_m", scale_to_m)
+    if not isinstance(offset, (list, tuple)) or len(offset) != 3:
+        raise ValueError("offset requires three coordinates")
+    offset = tuple(validate.finite("offset", c) for c in offset)
     tris = [tuple(tri) for tri in triangles]  # type: ignore[misc]
     if not tris:
         raise hull_ingest.HullIngestError(f"appendage {name!r} has no triangles")
@@ -138,6 +144,8 @@ def prepare_appendage(
             f"every triangle of appendage {name!r} was degenerate after welding"
         )
 
+    if len({tuple(sorted(tri)) for tri in tris}) != len(tris):
+        raise ValueError(f"appendage {name!r} has duplicate faces")
     check = check_surface(tris)
     if not check.closed and not force:
         raise hull_ingest.NotWatertightError(
@@ -154,6 +162,8 @@ def prepare_appendage(
         )
     if check.closed:
         tris = orient_consistently(tris)
+        if not enclosed_volume(tris, _bounds(tris)[1][2]) > 0:
+            raise ValueError(f"appendage {name!r} must enclose positive volume")
     tris = [
         tuple(
             (p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]) for p in tri
@@ -165,6 +175,20 @@ def prepare_appendage(
     )
 
 
+def _check_destinations(filenames: Sequence[str]) -> None:
+    """Preflight all region filenames, including on case-insensitive filesystems."""
+    seen = set()
+    for filename in filenames:
+        path = PureWindowsPath(filename)
+        if (path.name != filename or path.is_reserved() or ":" in filename
+                or filename in {"", ".", "..", ".stl"} or "\0" in filename):
+            raise ValueError("each STL must have a simple filename")
+        key = filename.casefold()
+        if key in seen:
+            raise ValueError(f"{filename!r} collides with another region STL")
+        seen.add(key)
+
+
 def write_region_stls(
     regions: Sequence[PreparedRegion], out_dir: Path | str
 ) -> Tuple[PreparedRegion, ...]:
@@ -174,6 +198,9 @@ def write_region_stls(
     under the caller's chosen ``stl_name`` and re-writing it would give two
     files a chance to differ.
     """
+    _check_destinations([
+        r.stl_file if r.role == HULL else f"{r.name}.stl" for r in regions
+    ])
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     placed: List[PreparedRegion] = []

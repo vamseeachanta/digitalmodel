@@ -11,7 +11,8 @@ with surrounding whitespace). Revision E works the hull-girder global check
 offline workflow (`workflow.py`). Revision G adds the stiffened-panel path of
 `buckling.py` (column and tripping) worked by hand. Revision H fixes finding
 F9 (a fully consumed section member). Revision `I` fixes finding F8 (the workflow
-HTML revision row now comes from the configuration). It records six open
+HTML revision row now comes from the configuration). Revision J documents the limits of the overwrite check.
+The report records six open
 findings and three fixed.
 
 Rebuild from the repository root:

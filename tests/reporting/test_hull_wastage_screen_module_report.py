@@ -487,3 +487,11 @@ def test_report_records_revision_h_and_finding_f9():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<b>F9, fixed (revision H).</b>" in page
     assert "the check is RENEW (Section contains a fully consumed member: bottom, deck, web)" in page
+
+
+def test_workflow_retention_is_sequential_only():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "never overwritten" not in text
+    assert "sequential calls" in text
+    assert "Concurrent writers require separate output folders" in text
+    assert "exclusive file creation" in text

@@ -119,14 +119,14 @@ class TestLCBEstimate:
     def test_lcb_fine_hull(self):
         from digitalmodel.naval_architecture.hull_form import lcb_from_cb
 
-        lcb = lcb_from_cb(0.55)
+        lcb = lcb_from_cb(0.55, cm=0.97)
         # Fine hull: LCB slightly aft
         assert lcb < 0  # aft of midship
 
     def test_lcb_full_hull(self):
         from digitalmodel.naval_architecture.hull_form import lcb_from_cb
 
-        lcb = lcb_from_cb(0.80)
+        lcb = lcb_from_cb(0.80, cm=0.97)
         # Full hull: LCB forward of midship
         assert lcb > 0
 

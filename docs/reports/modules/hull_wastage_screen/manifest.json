@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "README.md": "76ac41ca9f2fd9fa7f3c5537942ac315b53e6102c5f607c7012546d2d81f296e",
-    "changes.json": "df036cc9bcf0f10803bc137e376e942fba5e0f7c59ae56935106ea1fd276457a",
-    "index.html": "8bc7125eb67d8368936c1fc6cc2a55d7aaf0a258eaa2253eb680f2f244b9b605",
+    "README.md": "8682480c36975f65c16a4c259ab327a0ccae5d241a9fdc46bcc43e7d08e01e62",
+    "changes.json": "70926701d5a103cf58941ff8e189594420009d67986af673127a930e220364d6",
+    "index.html": "c641d1fa9af816ab8834bfb0af06a4aa049eebea9ce4fbe3ccde9d96e1a4fbf9",
     "results.json": "1049b3a3f9a1282529ab7be24dabb45674e9fd8d50863012747c537a35fe72b9"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_hull_wastage_screen_module_report.py": "7061c3946e4e573090441cbdb3aed3365f8d32030da9fa0cc944136e6162c68a",
+    "scripts/reports/build_hull_wastage_screen_module_report.py": "71e7e2867783ab7bb459b77d0447420848dff9e0c35709ac0c04abc168a1ac42",
     "src/digitalmodel/asset_integrity/assessment/pitting.py": "129fbe0e008878c30edb08d9342dbf13f595a74fa2c8481a003de017768f3797",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/hull_wastage_screen/__init__.py": "262370dbd16277fe70fae4853e02f9ff10ef4f06e1d27e3c17017b750bba6032",
@@ -27,6 +27,6 @@
     "tests/asset_integrity/hull_wastage_screen/test_screen.py": "34be1988210c01f62af3f2a34dc711d9cbc4275c2cad181cd2337d612770b9cc",
     "tests/asset_integrity/hull_wastage_screen/test_tm_csv.py": "1b231f854eb0118b19c01cfe2ea06a47ec7de4f3e70835c012d243bfdbecb767",
     "tests/asset_integrity/hull_wastage_screen/test_workflow.py": "0c84f4743ff3c202959cbeccb0cc1b6653efd5496593630f89885d7e125b5481",
-    "tests/reporting/test_hull_wastage_screen_module_report.py": "2623efc417f4a0fc7bc3adaec0e95887686f33a7a365a8b58c066029cfed2392"
+    "tests/reporting/test_hull_wastage_screen_module_report.py": "33d28a14c0d44d250d16b6eed1e7911567d14f586dbfee8d49b605ea3d528bbc"
   }
 }

@@ -179,3 +179,11 @@ def test_f07_assembly_includes_wet_child_mass(anchor):
     doc = lift_structure_cases.__doc__
     assert "hand checks do not include the children" not in doc
     assert "hand checks leave them out" not in doc
+
+
+def test_f07_cylinder_edits_are_local_to_one_case(anchor):
+    first, second = expand_cases([anchor], sea_states=[{"name": "source"}],
+                                 lowering_depths_m=[0, 20])
+    first["hydrodynamics"]["cylinders"][0]["added_mass_coefficient"][0] = 1.5
+    for source in (second["hydrodynamics"], anchor):
+        assert source["cylinders"][0]["added_mass_coefficient"][0] == 0.915

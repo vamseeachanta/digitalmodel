@@ -17,6 +17,7 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.naval_architecture._checks import positive
 
 
@@ -79,7 +80,10 @@ def wigley_mesh(
     independent tessellations, not subdivisions of one mesh.
     """
     positive(length=length, beam=beam, draft=draft)
-    depth = 1.5 * draft if depth is None else float(depth)
+    depth = 1.5 * draft if depth is None else validate.positive("depth", depth)
+    for name, count in (("nx", nx), ("nz", nz), ("n_topside", n_topside)):
+        if isinstance(count, bool) or not isinstance(count, (int, np.integer)):
+            raise ValueError(f"{name} must be an integer")
     if depth <= draft or nx < 2 or nz < 1 or n_topside < 1:
         raise ValueError("wigley_mesh needs depth > draft, nx >= 2, nz >= 1, n_topside >= 1")
     if spacing == "uniform":

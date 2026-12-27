@@ -217,6 +217,9 @@ def wave_resistance(
     weight = RHO_SW * G * vol
 
     lr = _run_length(lwl, cp, lcb_pct)
+    # Allow tabulation of Cp to three decimal places.
+    if abs(cp - cb / cm) > 0.0005:
+        raise ValueError(f"cp = {cp} is inconsistent with cb / cm = {cb / cm}")
     _c1 = coeff_c1(lwl, beam, draft, cb, cwp, cp, lcb_pct, lr)
     _c2 = coeff_c2(coeff_c3(abt, beam, draft, tf, hb))
     _c5 = coeff_c5(at, beam, draft, cm)
@@ -256,6 +259,8 @@ def appendage_resistance(
     for i, (area, factor) in enumerate(zip(appendage_areas, appendage_factors)):
         if not math.isfinite(area) or area < 0.0:
             raise ValueError(f"appendage_areas[{i}] must be finite and >= 0, got {area}")
+        if area > 0 and factor == 0:
+            raise ValueError(f"appendage_factors[{i}] must be positive for a positive area")
         if not math.isfinite(factor) or factor < 0.0:
             raise ValueError(
                 f"appendage_factors[{i}] must be finite and >= 0, got {factor}"
@@ -421,6 +426,7 @@ def hull_resistance_holtrop(
     - LCB (percent of LWL forward of midships) and Cstern: finite;
     - bulb area ABT, bulb centre height hB and transom area AT: non-negative;
     - appendage areas and form factors: one-dimensional, non-negative, paired
+      with positive multipliers for positive areas
       one to one (both may be empty);
     - speeds: one-dimensional, at least one, each finite and positive.
 
@@ -452,6 +458,8 @@ def hull_resistance_holtrop(
             f"appendage_areas_m2 {areas.shape} and appendage_form_factors "
             f"{factors.shape} must be one-dimensional and paired one to one"
         )
+    if np.any((areas > 0) & (factors == 0)):
+        raise ValueError("appendage_form_factors must be positive for positive areas")
     if speeds.ndim != 1 or speeds.size == 0:
         raise ValueError("speeds_knots must be a one-dimensional list of at least one speed")
     if np.any(speeds == 0.0):

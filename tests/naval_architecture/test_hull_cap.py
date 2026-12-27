@@ -688,3 +688,18 @@ def test_real_open_hull_caps_to_a_watertight_stl(tmp_path: Path) -> None:
     assert capped.cap_triangles_added > 0
     assert capped.cap_loops and capped.cap_loops[0]["z_min_m"] > draft
     assert (tmp_path / "capped" / "hull.stl").exists()
+
+
+def test_nested_deck_loops_need_a_hole():
+    # Two open rims at z=3. The deck annulus is 40 - 4, not 40 + 4 m².
+    outer = lidless_box(10, 4, 3)
+    inner = [tuple((x + 4, y, z) for x, y, z in tri) for tri in lidless_box(2, 2, 3)]
+    with pytest.raises(CapTriangulationError, match="nested"):
+        cap_boundary_loops(outer + inner, waterline_z=2)
+
+
+@pytest.mark.parametrize("level,allow", [(math.nan, False), (2, "false")])
+def test_submerged_opt_in_requires_valid_inputs(level, allow):
+    with pytest.raises(ValueError):
+        cap_boundary_loops(closed_box(10, 4, 3)[2:], waterline_z=level,
+                           allow_below_waterline=allow)

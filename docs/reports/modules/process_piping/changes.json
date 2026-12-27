@@ -138,5 +138,10 @@
     "change": "H19 now requires formal analysis because the displacement factor is assumed. The screen caps displacement allowables, checks inverse pressure limits, preserves contraction and withholds the exemption for a straight run.",
     "date": "2026-12-27",
     "revision": "AB"
+  },
+  {
+    "change": "Binds the floater checks for duplicate pump supply categories, node elevations and malformed ring or pump inputs. The worked results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "AC"
   }
 ]

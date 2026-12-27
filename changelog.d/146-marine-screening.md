@@ -1,0 +1,1 @@
+- Correct heeled drafts, submerged volume, hull estimates and weather equilibrium. Reject inconsistent resistance, pump and stability inputs, protect region files and lift case data, and document concurrent report output limits. The LCB estimate now requires Cm and Denny–Mumford requires LBP and draft.
