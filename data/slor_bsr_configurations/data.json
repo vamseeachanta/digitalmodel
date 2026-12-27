@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "database": "slor_bsr_configurations",
+  "records": [
+    {
+      "id": "hybrid-slor-1500m",
+      "citation_id": "slor",
+      "status": "assumed",
+      "inputs": {
+        "water_depth_m": 1500,
+        "tower_length_m": 1360,
+        "riser_count": 1,
+        "line_weight_n_m": 930,
+        "drag_diameter_m": 0.32,
+        "drag_coefficient": 1.1,
+        "current_speed_m_s": 0.4,
+        "water_density_kg_m3": 1025,
+        "gravity_m_s2": 9.80665,
+        "can_diameter_m": 4.6,
+        "can_height_m": 20,
+        "can_mass_kg": 90000,
+        "compartments": 8,
+        "hang_off_depth_m": 10,
+        "jumper_span_m": 250,
+        "jumper_length_m": 340,
+        "jumper_weight_n_m": 300
+      },
+      "limits": {
+        "minimum_tension_factor": 0.2,
+        "maximum_inclination_deg": 4,
+        "minimum_bend_radius_m": 100,
+        "minimum_submergence_m": 100
+      },
+      "flooded_compartments": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "hybrid-slor-2500m",
+      "citation_id": "slor",
+      "status": "assumed",
+      "inputs": {
+        "water_depth_m": 2500,
+        "tower_length_m": 2330,
+        "riser_count": 1,
+        "line_weight_n_m": 1110,
+        "drag_diameter_m": 0.38,
+        "drag_coefficient": 1.1,
+        "current_speed_m_s": 0.45,
+        "water_density_kg_m3": 1025,
+        "gravity_m_s2": 9.80665,
+        "can_diameter_m": 5.6,
+        "can_height_m": 23,
+        "can_mass_kg": 145000,
+        "compartments": 8,
+        "hang_off_depth_m": 10,
+        "jumper_span_m": 300,
+        "jumper_length_m": 400,
+        "jumper_weight_n_m": 360
+      },
+      "limits": {
+        "minimum_tension_factor": 0.2,
+        "maximum_inclination_deg": 4,
+        "minimum_bend_radius_m": 100,
+        "minimum_submergence_m": 100
+      },
+      "flooded_compartments": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "bsr-1500m",
+      "citation_id": "bsr",
+      "status": "assumed",
+      "limits": {
+        "min_ratio": 0.35,
+        "max_angle_deg": 5,
+        "allowable_scr_n": 1250000,
+        "min_radius_m": 10
+      },
+      "uplift_factors": [
+        0.9,
+        1.0,
+        1.1
+      ],
+      "inputs": {
+        "depth_m": 1500,
+        "buoy_depth_m": 200,
+        "riser_count": 4,
+        "jumper_count": 4,
+        "uplift_n": 9000000,
+        "scr_weight_n_m": 600,
+        "departure_deg": 6,
+        "host_x_m": 300,
+        "jumper_length_m": 500,
+        "jumper_weight_n_m": 450
+      }
+    },
+    {
+      "id": "bsr-2000m",
+      "citation_id": "bsr",
+      "status": "assumed",
+      "limits": {
+        "min_ratio": 0.35,
+        "max_angle_deg": 5,
+        "allowable_scr_n": 1250000,
+        "min_radius_m": 10
+      },
+      "uplift_factors": [
+        0.9,
+        1.0,
+        1.1
+      ],
+      "inputs": {
+        "depth_m": 2000,
+        "buoy_depth_m": 225,
+        "riser_count": 6,
+        "jumper_count": 6,
+        "uplift_n": 15000000,
+        "scr_weight_n_m": 600,
+        "departure_deg": 6,
+        "host_x_m": 300,
+        "jumper_length_m": 500,
+        "jumper_weight_n_m": 450
+      }
+    },
+    {
+      "id": "bsr-2200m",
+      "citation_id": "bsr",
+      "status": "assumed",
+      "limits": {
+        "min_ratio": 0.35,
+        "max_angle_deg": 5,
+        "allowable_scr_n": 1250000,
+        "min_radius_m": 10
+      },
+      "uplift_factors": [
+        0.9,
+        1.0,
+        1.1
+      ],
+      "inputs": {
+        "depth_m": 2200,
+        "buoy_depth_m": 250,
+        "riser_count": 8,
+        "jumper_count": 8,
+        "uplift_n": 22000000,
+        "scr_weight_n_m": 600,
+        "departure_deg": 6,
+        "host_x_m": 300,
+        "jumper_length_m": 500,
+        "jumper_weight_n_m": 450
+      }
+    }
+  ]
+}
