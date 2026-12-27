@@ -57,9 +57,12 @@ integer counts and an empty mapping for no fittings. Confirm the flow
 path and K for each valve lineup. A closed or stagnant leg or an absent
 velocity limit leaves the velocity check **not established**. A leg is
 stagnant when its head loss is within the solver's head tolerance: 1e-9
-of the summed segment head losses for a single loop, and 1e-10 m (the
-Hardy Cross loop tolerance) for a mesh. The solver cannot tell such a
-flow from zero.
+of the summed segment head losses for a single loop, 1e-10 m (the
+Hardy Cross loop tolerance) for a mesh, and 2.1e-9 m for a mesh with
+fixed-head or pump-curve supplies. The Newton search leaves each such
+supply up to 1e-9 m off its head, so a pipe between two of them can show
+up to 1e-10 + 2 × 1e-9 = 2.1e-9 m of head loss at zero flow. The
+solver cannot tell a flow within the cut from zero.
 
 [Public sources and check value](../../../tests/process_piping/data/sources.yml)
 · [Line and suction tests](../../../tests/process_piping/test_floater_screen_7720.py)

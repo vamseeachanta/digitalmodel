@@ -208,6 +208,10 @@ _SCREEN_KEYS = {"minor_loss_k", "fittings", "service", "velocity_limit_m_s"}
 # the solver cannot tell from zero, so it gets no velocity verdict.
 RING_BALANCE_REL_TOL = 1e-9   # single-loop balance, relative to the summed |head loss|
 MESH_HEAD_TOL_M = 1e-10       # Hardy Cross loop head imbalance (m)
+SUPPLY_HEAD_TOL_M = 1e-9      # Newton: fixed-head or pump-curve node off its target head (m)
+# A mesh with such supplies: a pipe between two of them can show up to twice the
+# Newton tolerance of spurious head loss, on top of the loop tolerance.
+MESH_SUPPLY_STAGNANT_M = MESH_HEAD_TOL_M + 2 * SUPPLY_HEAD_TOL_M
 
 
 def _fitting_loss(fittings: object) -> float:
@@ -1123,8 +1127,9 @@ def ring_main_mesh(
     or a second main at a known pressure). The flow each one supplies is
     unknown: it is found by Newton iteration on those flows, each step a
     Hardy Cross balance with the flows given, until every fixed-head node is
-    within 1e-9 m of its head (a finite-difference Jacobian). Each Newton step is
-    halved until the inner balance converges and the largest head residual falls. A negative flow means
+    within 1e-9 m (``SUPPLY_HEAD_TOL_M``) of its head (a finite-difference
+    Jacobian). Each Newton step is halved until the inner balance converges and
+    the largest head residual falls. A negative flow means
     the node takes water from the network; it is reported in ``warnings``.
     ``supply_pump_curves`` are further supply nodes on a pump curve the caller
     supplies: a list of at least two ``{"flow_m3_h", "head_m"}`` points, flows
@@ -1134,6 +1139,11 @@ def ring_main_mesh(
     Newton iteration, with the target head taken from the curve at each trial
     flow. An operating point outside the supplied flows is refused (not
     established), and each one is given in ``pump_operating_points``.
+    A pipe whose head loss is within the solver's head tolerance carries a flow
+    the solver cannot tell from zero; it gets no velocity verdict (gap "no
+    flow"). The cut is 1e-10 m (the Hardy Cross loop tolerance) without
+    fixed-head or pump-curve supplies, and 1e-10 + 2 x 1e-9 = 2.1e-9 m with
+    them (a pipe between two such nodes, each up to 1e-9 m off its head).
     """
     if not isinstance(pipes, list) or not pipes:
         raise ValueError("pipes must be a non-empty list of pipes")
@@ -1272,7 +1282,7 @@ def ring_main_mesh(
         for _ in range(60):
             r = misfit(extra)
             head_residual = max(abs(v) for v in r)
-            if head_residual <= 1e-9:
+            if head_residual <= SUPPLY_HEAD_TOL_M:
                 break
             columns = []
             for j in range(len(names)):
@@ -1313,6 +1323,9 @@ def ring_main_mesh(
         given = math.fsum(feed.values())
     if live:
         solved = balance(extra)
+    # Stagnant cut: the loop tolerance alone, or with fixed-head or pump-curve
+    # supplies also twice the Newton head tolerance.
+    stagnant_m = MESH_SUPPLY_STAGNANT_M if names else MESH_HEAD_TOL_M
     pipe_out = []
     for i, (pipe, closed) in enumerate(parsed):
         k = live.index(i) if i in live else None
@@ -1329,8 +1342,8 @@ def ring_main_mesh(
             "reynolds": re, "regime": regime,
             "head_loss_m": 0.0 if k is None else abs(solved.head_losses_m[k]),
         })
-        # Head loss within the Hardy Cross loop tolerance: flow not resolved.
-        bases[i].report(pipe_out[-1], stagnant_head_m=MESH_HEAD_TOL_M)
+        # Head loss within the solver's head tolerance: flow not resolved.
+        bases[i].report(pipe_out[-1], stagnant_head_m=stagnant_m)
     heads = solved.node_heads_m if solved else {root: 0.0}
     z0 = z.get(root, 0.0)
     node_out = []
