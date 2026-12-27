@@ -116,7 +116,8 @@ class MeshStudy:
             return None
         kt3, kt2, kt1 = self.kt[-3:]
         e21, e32 = kt2 - kt1, kt3 - kt2
-        # Rounding of the middle Kt contributes twice to the second difference.
+        # The middle Kt enters the second difference twice. Allow half
+        # a unit in the last place for rounding each input.
         uncertainty = (ulp(kt3) + 2 * ulp(kt2) + ulp(kt1)) / 2
         if e21 == 0 or abs(e32 - e21) <= uncertainty:
             return None

@@ -66,7 +66,12 @@ SPEC = kit.ReportSpec(
              {"revision": "G", "date": "2026-12-26", "change":
               "Binds revision F to main commit 31423c7e (#8528), which holds the reviewed "
               "criteria library and all other bound sources (#8557). No reported value changes."},
-             {"revision": "H", "date": "2026-12-27", "change":
+             {"revision": "H", "date": "2026-12-26", "change":
+              "Binds the report to main commit d2d91cec (#8824), which holds all bound sources. "
+              "#8824 made the F7 match ignore every inner space (gen- 1 and gen-1 are one generator) "
+              "and named 87afd5a3, a pull request branch commit the squash merge left out of main "
+              "(#8876). No reported value changes."},
+             {"revision": "I", "date": "2026-12-27", "change":
               "FIX 081 applies the monitor minimum and corrects its source and the other deck rate "
               "references. It checks injection, hose duration, solution density and duplicate "
               "category or library keys. The synthetic duties are unchanged."}],
@@ -348,6 +353,8 @@ def sections(data):
 
 def build(scratch, output_dir):
     """Write the five deliverables."""
+    if not str(output_dir).strip() or Path(output_dir).resolve() == Path.cwd():
+        raise ValueError("--output-dir must name a nonblank directory other than the working directory")
     data = calculate(scratch)
     kit.build(SPEC, data, sections(data), output_dir)
 

@@ -143,3 +143,29 @@ def test_ascii_zero_is_not_48_mwh(buffer):
     with pytest.raises((ValueError, TypeError)):
         hourly_cfe_match([10] * 24, buffer)
     assert hourly_cfe_match([10] * 24, [0] * 24)["matched_mwh"] == 0
+
+
+# F9 (#8241, economics report revision F): the direct sums overflow on long or
+# steeply escalating contracts and returned NaN or inf without an error.
+def test_long_escalating_term_is_finite_by_the_geometric_series():
+    # q = 1.5 / 1.6 and d = 1 / 1.6; both sums are geometric series of 2000 terms.
+    # L = 40 (1 - q^N) / (1 - q) / ((1 - d^N) / (1 - d)) = 40 x 10 / (5 / 3) = 240.
+    q, d, n = 1.5 / 1.6, 1.0 / 1.6, 2000
+    expected = 40.0 * ((1 - q**n) / (1 - q)) / ((1 - d**n) / (1 - d))
+    assert expected == pytest.approx(240.0, rel=1e-12)
+    assert levelised_escalating_price(40.0, n, 50.0, 0.6) == pytest.approx(expected, rel=1e-9)
+
+
+def test_very_long_term_converges_to_the_perpetuity_ratio():
+    # N -> infinity: L = P1 (1 - 1/1.1) / (1 - 1.01/1.1) = 40 x 10 / 9.
+    assert levelised_escalating_price(40.0, 100_000, 1.0, 0.1) == pytest.approx(400.0 / 9.0, rel=1e-9)
+
+
+@pytest.mark.parametrize("args", [(1e308, 3, 100.0, 0.0), (40.0, 2000, 50.0, 0.0)])
+def test_levelised_price_beyond_float_range_is_refused(args):
+    with pytest.raises(ValueError, match="not representable"):
+        levelised_escalating_price(*args)
+
+
+def test_zero_price_stays_zero_when_the_escalation_overflows():
+    assert levelised_escalating_price(0.0, 2000, 50.0, 0.0) == 0.0

@@ -5,26 +5,32 @@
     "source": "https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py"
   },
   "artifacts": {
-    "README.md": "2aed42fd0451bee4b0697f9a44070d2a74a81d1cb9fbe5dc05bbd4e05688f7d5",
-    "changes.json": "9c7a6e7dbcf138dab2e3046e8e13ff0af30573cc271404b38af7c6dfbd64aac7",
-    "index.html": "796a9baa9215639f8ea485f40b4356cc510d7698be93ae6db54ab789664c8af5",
-    "results.json": "5749b7ec3aadd5fa095473046750e3c245cfea12f59df76e215b012cace05e66"
+    "README.md": "bff288fdd6e60f16dcaf49ff9ace04409ffa8af4c131276d7c873ceb70577d67",
+    "changes.json": "932c349948cf87b66b64e07e81696e7b1239851420433a5963935683e35e4cb0",
+    "index.html": "f75306388859863604fd0a89cd1b2d42010723e4195a61edb8d515d4371373eb",
+    "results.json": "b7313f794641f9e4e8bb2fc5a8cd542b8603134c582b437d48ab01db11f9e0f4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_economics_module_report.py": "da7ae807c20d2c487b6deeef8edb45a3f39f0063b67fd7ee86af220942c918f9",
+    "scripts/reports/build_economics_module_report.py": "a0fb8df3d0f0433e3d5efe358683b32acfc82a08490ffc94291d93e194d94cf6",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/economics/energy_tech_screen.py": "08f886f8ef5437274502d10b0c638f1588bfddea2f714534e5ad1d5c018dabab",
+    "src/digitalmodel/economics/interconnection_queue_screen.py": "829963bdce85f262ec2377d7e34cf367ed3cd8ae6d49a75534fa04f0baf8503e",
     "src/digitalmodel/economics/lng_export_economics.py": "1658dbf201a97d6a48d3b86f2dcc177b69276551154e9d34dcc4820e8592d8ac",
     "src/digitalmodel/economics/lng_terminal_cost.py": "0a3bd3c4a481d5804a8033478dc846fe1d9853fd384575607e3a27a4befcc6bf",
-    "src/digitalmodel/economics/pipeline_cost_model.py": "7a794862801d16df7d31eadc5273238a1fd1f41f0467733f3bc138fdd8fe7429",
-    "src/digitalmodel/field_development/lng_train_energy.py": "1b2b2ae0a84078213d825adbb7538bc48c08797fe8714ee491a91d15c5bbe265",
-    "tests/field_development/test_lng_export_economics.py": "d519d04825072ebcc599150fea51d122e4295d38ec2d38b22c5e475101da89bd",
+    "src/digitalmodel/economics/pipeline_cost_model.py": "e923adc6ae09afc6536806613c9d5e74d727b9a8ebd93c29ac244d76dc0bb631",
+    "src/digitalmodel/economics/ppa_vs_grid_screen.py": "397f5e9e98b03e4ad9fb3e49cce54180ae31103a2d9325585c41f6a4328f40e2",
+    "src/digitalmodel/field_development/lng_train_energy.py": "2f6ccc63e6a2205c0454a1d8b37286738c5162deb6e189cb5c51765df940e9d6",
+    "tests/field_development/test_energy_tech_screen_8068.py": "06010836414877b641e6e3ff074a1bedf64afc0c0a08e63b6b9355568bea41b6",
+    "tests/field_development/test_interconnection_queue_screen_8068.py": "fcb6b796a3bbc442fd9436ceb69e3c81701e0ecb353a9da0ec286891f5775415",
+    "tests/field_development/test_lng_export_economics.py": "64a903bfd7f7a0352efb32ca1fa42a086985f5451f2a04088edf0f46537f7141",
     "tests/field_development/test_lng_terminal_cost.py": "8043e45d5ef0a799347b29e8b3bcc4964c821d5baeb708ee54fc6a4b9d9f0e0c",
     "tests/field_development/test_lng_terminal_cost_interval_8241.py": "0280b271eba9251dea69f483134d4318f2b2392d7ac2716f1b79321118c30d03",
-    "tests/field_development/test_pipeline_cost_model.py": "aa02553a7865c7fb1d7fbc11967541b3d2c3cb45b6429fe9d6973d9887371852",
-    "tests/reporting/test_economics_module_report.py": "2e0a927996eac2e292de6771799f647038a3064869d97ae41a836e4bcdde135d"
+    "tests/field_development/test_pipeline_cost_model.py": "d16d912b8372c01e70eccd726d0d25417be4e8d4cad15d9af7a1c6ca0075e7e1",
+    "tests/field_development/test_ppa_vs_grid_screen_8068.py": "647c9449fee2db00a668bc83134361bdceef6da42669a1e4debe159968d724e5",
+    "tests/reporting/test_economics_module_report.py": "0f98045059749eaf9af3af77620b0b2ce33530bf54719fafe913be2725c073d9"
   }
 }

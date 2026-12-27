@@ -26,10 +26,17 @@ which this screen does not read.
 Hand-check (the test pins it): 50 USD/MWh escalating 2 % a year over 3 years at
 7 %: prices 50, 51, 52.02; discount factors 0.934579, 0.873439, 0.816298;
 133.7382 / 2.624316 = 50.961 USD/MWh.
+
+Long or steep terms: where the direct sums overflow, the same ratio is taken
+in log space (2000 years at 50 % and a 60 % rate give 240 USD/MWh, the
+geometric series); a levelised price above the largest float raises
+ValueError (#8241, F9).
 """
 
 from __future__ import annotations
 
+import math
+import sys
 from typing import Any
 
 import numpy as np
@@ -82,15 +89,36 @@ def levelised_escalating_price(
 
     Domain: ``price_per_mwh`` finite and >= 0; ``term_years`` a whole number >= 1;
     ``escalation_pct`` in (-100, 100]; ``discount_rate`` a finite fraction >= 0.
+    Where the direct sums overflow, the same ratio is taken in log space; a
+    levelised price above the largest float raises ValueError.
     """
     price = _v.non_negative("price_per_mwh", price_per_mwh)
     term = _whole_years(term_years)
     growth = _v.in_range("escalation_pct", escalation_pct, -100.0, 100.0, low_inclusive=False) / 100.0
     rate = _v.non_negative("discount_rate", discount_rate)
     years = np.arange(1, term + 1, dtype=float)
-    discount = (1.0 + rate) ** -years
-    prices = price * (1.0 + growth) ** (years - 1.0)
-    return float(np.sum(prices * discount) / np.sum(discount))
+    with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+        discount = (1.0 + rate) ** -years
+        prices = price * (1.0 + growth) ** (years - 1.0)
+        direct = float(np.sum(prices * discount) / np.sum(discount))
+    if math.isfinite(direct):
+        return direct
+    if price == 0.0:
+        return 0.0
+    # The direct sums overflowed (a long or steeply escalating term): take the
+    # same ratio of sums in log space, each shifted by its largest term (#8241, F9).
+    log_discount = -years * math.log1p(rate)
+    log_terms = (years - 1.0) * math.log1p(growth) + log_discount
+    log_ratio = (log_terms.max() - log_discount.max()
+                 + math.log(np.sum(np.exp(log_terms - log_terms.max())))
+                 - math.log(np.sum(np.exp(log_discount - log_discount.max()))))
+    log_price = math.log(price) + log_ratio
+    if log_price >= math.log(sys.float_info.max):
+        raise ValueError(
+            "levelised price is not representable as a float: the escalated price "
+            f"over {term} years at {growth * 100.0:g} % exceeds {sys.float_info.max:g}"
+        )
+    return math.exp(log_price)
 
 
 def hourly_cfe_match(load_mwh: object, carbon_free_mwh: object) -> dict[str, float]:

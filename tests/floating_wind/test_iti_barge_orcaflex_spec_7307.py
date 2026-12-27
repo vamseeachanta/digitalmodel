@@ -80,6 +80,8 @@ def test_every_value_carries_unit_and_pinned_source(system):
 
 def test_platform_component_spot_values_from_elastodyn(system):
     platform = system["system"]["components"][0]
+    # ElastoDyn lines 94-96 give all three products as zero.
+    assert "PtfmXYIner, PtfmYZIner and PtfmXZIner are zero" in platform["source"]
     assert platform["mass"] == 5452000.0  # PtfmMass, ElastoDyn line 90
     assert platform["centre"] == [0.0, 0.0, -0.281768]  # PtfmCMzt, line 69
     assert platform["inertia"] == [[726900000.0, 0, 0], [0, 726900000.0, 0],
@@ -148,6 +150,16 @@ def test_spec_carries_the_sources(spec, system):
     line_type = spec["fowt"]["mooring_line_types"][0]
     assert line_type["minimum_breaking_load"] is None
     assert line_type["axial_stiffness"] == 589000.0 and line_type["mass_per_length"] == 0.130403
+
+
+def test_barge_radiation_note_quantifies_symmetry_assumption(spec):
+    # Pinned Barge.1 lines 27 and 29. Undo the dimensional damping conversion.
+    hull = spec["fowt"]["hull"]
+    b44 = hull["radiation"][-1]["damping"][3][3] * 125.664 / (2 * math.pi * 1.025)
+    assert b44 == pytest.approx(0.1771003)
+    note = spec["fowt"]["source_note"]
+    assert "22 = 11, 44 = 55, 24 = -15" in note
+    assert "B44" in note and "0.1920742" in note and f"{b44:.7f}" in note
 
 
 def test_source_note_states_the_departures(spec):
