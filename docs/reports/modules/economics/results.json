@@ -559,6 +559,51 @@
     ],
     "usd_per_tpa": 1000.0
   },
+  "ppa": {
+    "inputs": {
+      "carbon_free_shape_mwh": [
+        0.0,
+        5.0,
+        15.0,
+        20.0
+      ],
+      "contract_price_per_mwh": 40.0,
+      "discount_rate": 0.1,
+      "emission_factor_t_per_mwh": 0.4,
+      "escalation_pct": 10.0,
+      "grid_escalation_pct": 0.0,
+      "grid_price_per_mwh": 50.0,
+      "load_shape_mwh": [
+        10.0,
+        10.0,
+        10.0,
+        10.0
+      ],
+      "region": "synthetic",
+      "term_years": 2
+    },
+    "long_term": {
+      "inputs": {
+        "discount_rate": 0.6,
+        "escalation_pct": 50.0,
+        "price_per_mwh": 40.0,
+        "term_years": 2000
+      },
+      "usd_per_mwh": 240.0
+    },
+    "screen": {
+      "avoided_tco2e": 10.0,
+      "emission_basis": "not established",
+      "levelised_contract_usd_per_mwh": 41.90476190476,
+      "levelised_grid_usd_per_mwh": 50.0,
+      "load_mwh": 40.0,
+      "match_pct": 62.5,
+      "matched_mwh": 25.0,
+      "premium_over_grid_usd_per_mwh": -8.095238095238,
+      "price_basis": "not established"
+    },
+    "zero_rate_usd_per_mwh": 42.0
+  },
   "sweep": [
     {
       "steel_mass_kg": 1837.83170235,

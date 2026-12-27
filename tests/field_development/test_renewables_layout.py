@@ -355,3 +355,15 @@ class TestWindVisualization:
         first = layout_summary(build_layout_model_from_file(WIND_CONFIG))
         second = layout_summary(build_layout_model_from_file(WIND_CONFIG))
         assert first == second
+
+
+@pytest.mark.parametrize("key", ["rated_power_mw", "voltage_kv", "conductor_size_mm2"])
+@pytest.mark.parametrize("value", [True, float("nan"), -100])
+def test_invalid_electrical_rating(key, value):
+    turbine = dict(id="T", kind="wind_turbine", x_m=0, y_m=0)
+    host = dict(id="H", kind="host", x_m=100, y_m=0)
+    cable = {"id": "C", "kind": "array_cable", "from": "T", "to": "H"}
+    target = turbine if key == "rated_power_mw" else cable
+    target[key] = value
+    with pytest.raises((ValueError, TypeError), match=key):
+        build_layout_model(_minimal_config([turbine, host], [cable]))
