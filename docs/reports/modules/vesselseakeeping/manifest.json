@@ -2,7 +2,7 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact committed UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_vessel_seakeeping_module_report.py",
-  "generator_sha256": "da1b4dc2b94ef907cece259a2c53be8f63c0e7c301e027ecf35f70b81ba5c6b6",
+  "generator_sha256": "f264d778e5afa3916755837003383a537e5b88b2dd5f430c9b5bf34056466668",
   "sources": {
     "examples/workflows/vessel-seakeeping/input.yml": "fc42a5a7c7d5601e4ca83d170ce34eeb43fe34fc84c773e018c417fc32e8debf",
     "examples/workflows/vessel-seakeeping/README.md": "5a2df6ab4e484fe8808b9c9f7ef936cb2d6815b5e3b5bd9b1314588e8b1f8e6d",
@@ -15,7 +15,7 @@
     "tests/reporting/fixtures/vessel_seakeeping_hand_calculation.json": "177f7a989e44a0e5605e81aa8e8425181ecb3de75200aa3ecdf274c1a1818e06"
   },
   "artifacts": {
-    "index.html": "4a78bb443707d6132565b4be5914bcccc30e430fb85f148196ede177217a1ea5",
-    "changes.json": "798aef82d4d90357421bab164b7ba8005074c1f33f459a4dede7c0514e6ceb3d"
+    "index.html": "8c84de615bdbbeeaae11a756fe751aba75a552382114dd9eb3042992265fc1f5",
+    "changes.json": "72eb0e71d83d8ca15e0c797538e9f9098250260423457310e68eaf8c01350305"
   }
 }

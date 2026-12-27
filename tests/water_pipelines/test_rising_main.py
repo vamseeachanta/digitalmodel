@@ -20,7 +20,6 @@ Sources (all public):
 """
 
 import math
-import numpy as np
 
 import pytest
 

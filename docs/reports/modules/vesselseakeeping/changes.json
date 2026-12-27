@@ -62,6 +62,6 @@
   {
     "revision": "M",
     "date": "2026-12-27",
-    "change": "Refine the spectrum until successive motion variances converge. The nine illustrative amplitudes change and the operability percentages stay the same."
+    "change": "Refine the spectrum until successive motion variances converge, with up to eleven doublings, and keep an unconverged result only when its last change cannot move the verdict. The nine illustrative amplitudes change and the operability percentages stay the same."
   }
 ]
