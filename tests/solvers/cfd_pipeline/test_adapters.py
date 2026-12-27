@@ -1,7 +1,7 @@
 """Geometry and mesh stage adapters for the CFD pipeline (#9053, part of #155)."""
 
+import builtins
 import math
-import sys
 
 import numpy as np
 import pytest
@@ -19,15 +19,19 @@ def _spec(base, **inputs):
     return {**base, "inputs": {**base["inputs"], **inputs}}
 
 
-def test_dry_run_maps_worked_case_unchanged(tmp_path):
+def test_dry_run_maps_worked_case_unchanged(tmp_path, monkeypatch):
     (tmp_path / "hull.step").write_text("ISO-10303-21;\n")
+    imported, real_import = [], builtins.__import__
+    monkeypatch.setattr(builtins, "__import__",
+                        lambda name, *a, **k: imported.append(name) or real_import(name, *a, **k))
     geo = adapters.geometry_stage(GEOMETRY, tmp_path, [], dry_run=True)
     mesh = adapters.mesh_stage(MESH, tmp_path, [], dry_run=True)
+    monkeypatch.undo()
     assert (geo["length_bp"], geo["beam"], geo["depth"], geo["draft"]) == (10, 4, 2, 2)
     assert mesh["element_size"] == 0.5
     assert [geo["path"], mesh["path"]] == [tmp_path / "hull.step", tmp_path / "hull.msh"]
     assert mesh["step_file"] == tmp_path / "hull.step"
-    assert "FreeCAD" not in sys.modules and "gmsh" not in sys.modules
+    assert not [n for n in imported if any(k in n for k in ("FreeCAD", "freecad", "gmsh"))]
 
 
 def test_box_profile_spans_length_beam_and_depth():
