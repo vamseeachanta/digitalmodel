@@ -28,7 +28,16 @@ def repo(tmp_path):
             "    print('diagnostic')\n"
             f"    return {side}\n"
             "def broken():\n"
-            "    return float('nan')\n",
+            "    return float('nan')\n"
+            f"SCALE = {1 if side == 'old' else 2}\n"
+            "def workability(windows, required_duration_hours, record_hours):\n"
+            "    usable = [w for w in windows if w >= required_duration_hours]\n"
+            "    return [SCALE * len(usable), SCALE * 100.0 * sum(usable) / record_hours]\n"
+            "def pressure_test(p_d):\n"
+            '    """Test pressure.\n\n    Args:\n        p_d: Design pressure [MPa].\n    """\n'
+            "    return SCALE * 1.05 * 1.10 * p_d\n"
+            "def seabed(density, height):\n"
+            "    return SCALE * density * 9.80665 * height\n",
             encoding="utf-8",
         )
         git("add", ".")
@@ -183,3 +192,84 @@ def test_exponent_and_plain_decimals_are_numbers(repo):
     assert result.returncode == 0, result.stderr
     assert "+1%" in result.stdout and "-1%" in result.stdout
     assert "count" not in result.stdout and "2 changed of 3" in result.stdout
+
+
+def unit_case(function, inputs, name="units", **kwargs):
+    return dict(id=name, function=f"digitalmodel.sample:{function}", inputs=inputs, **kwargs)
+
+
+def old_values(stdout):
+    """Map output label to the old-commit value in the change table."""
+    rows = [line.split(" | ") for line in stdout.splitlines()[1:-1]]
+    return {row[1].strip(): row[2].strip() for row in rows}
+
+
+WINDOW = dict(required_duration_hours=2, record_hours=100)
+
+
+@pytest.mark.parametrize(
+    "record, expected",
+    [
+        # 90 min is 1.5 h, shorter than the 2 h requirement: no usable window.
+        (unit_case("workability", dict(windows=[{"value": 90, "unit": "min"}], **WINDOW),
+                   units={"windows": "h"}, outputs={"usable": "0", "pct": "1"}), {}),
+        # 120 min is exactly 2 h: one window, 100 * 2 / 100 = 2 %.
+        (unit_case("workability", dict(windows=[{"value": 120, "unit": "min"}], **WINDOW),
+                   units={"windows": "h"}, outputs={"usable": "0", "pct": "1"}),
+         {"usable": "1", "pct": "2.0"}),
+        # 120 bar is 12 MPa (docstring unit); 1.05 * 1.10 * 12 = 13.86 MPa.
+        (unit_case("pressure_test", {"p_d": {"value": 120, "unit": "bar"}}),
+         {"return": str(1.05 * 1.10 * 12.0)}),
+        # 1000 ft is 304.8 m; 1025 * 9.80665 * 304.8 = 3,063,793.593 Pa.
+        (unit_case("seabed", {"height": {"value": 1000, "unit": "ft"},
+                              "density": {"value": 1025, "unit": "kg/m3"}},
+                   units={"height": "m", "density": "kg/m3"}),
+         {"return": str(1025 * 9.80665 * 304.8)}),
+    ],
+)
+def test_explicit_units_converted(repo, record, expected):
+    """Reviewer reproductions: the unit was dropped, so 90 min replayed as 90 h."""
+    result = run(repo, [record])
+    assert result.returncode == 1 if expected else result.returncode == 0, result.stderr
+    assert old_values(result.stdout) == expected
+    if not expected:
+        assert "0 changed of 2" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "inputs, units, message",
+    [
+        ({"windows": [{"value": 90, "unit": "min"}]}, {}, "not known"),
+        ({"p_d": {"value": 12, "unit": "MPa"}}, {"p_d": "Pa"}, "documents"),
+        ({"height": {"value": 1, "unit": "Hz"}}, {"height": "rad/s"}, "cannot be converted"),
+        ({"height": {"value": 20, "unit": "degC"}}, {"height": "K"}, "offset"),
+        ({"height": {"value": 1, "unit": "m,s"}}, {"height": "m"}, "invalid unit"),
+        ({"height": {"value": 1, "unit": "bananas"}}, {"height": "m"}, "registered"),
+        ({"height": {"value": 1, "unit": "ft"}}, {"height": "s"}, "cannot be converted"),
+        ({"height": {"value": True, "unit": "m"}}, {"height": "m"}, "real scalar"),
+        ({"height": {"value": None, "unit": "m"}}, {"height": "m"}, "real scalar"),
+        ({"height": {"value": "12", "unit": "m"}}, {"height": "m"}, "real scalar"),
+        ({"height": {"value": [], "unit": "m"}}, {"height": "m"}, "at least one"),
+    ],
+)
+def test_unverified_units_refused(repo, inputs, units, message):
+    """Without a declared or documented unit, or with an unsafe conversion, nothing replays."""
+    if "windows" in inputs:
+        function, inputs = "workability", dict(inputs, **WINDOW)
+    elif "p_d" in inputs:
+        function = "pressure_test"
+    else:
+        function, inputs = "seabed", dict(inputs, density=1025)
+    record = unit_case(function, inputs, units=units) if units else unit_case(function, inputs)
+    result = run(repo, [record])
+    assert result.returncode == 2 and not result.stdout
+    assert message in result.stderr
+
+
+def test_nan_quantity_refused(repo):
+    records = (
+        "cases: [{id: bad, function: 'digitalmodel.sample:seabed', units: {height: m},"
+        " inputs: {density: 1025, height: {value: .nan, unit: m}}}]"
+    )
+    result = run(repo, records)
+    assert result.returncode == 2 and "finite" in result.stderr

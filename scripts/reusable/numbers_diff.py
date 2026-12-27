@@ -11,7 +11,14 @@ Example:
 Supply YAML or JSON with a nonempty cases list. Each record needs id, function
 (digitalmodel.module:public_name) and inputs (keyword arguments, {} if none).
 The pipeline benchmark's {value, unit}, {new, fields}, enum and method with
-method_inputs are supported. Use kwargs instead of inputs for raw mappings, and args for positional values.
+method_inputs are supported. A {value, unit} input is passed in the unit the
+function takes: the record's units mapping (input name; new_input.field for a
+class field; method.name for a method input), else the bracketed unit on the
+parameter's docstring line (p_d: Design pressure [MPa]). A different unit is
+converted exactly with Pint (90 min to 1.5 h, 120 bar to 12 MPa, 1000 ft to
+304.8 m). The run is refused when no unit is declared, the record and the
+docstring disagree, or the units are not convertible, offset (degC) or
+angular against cyclic (Hz and rad/s). Use kwargs instead of inputs for raw mappings, and args for positional values.
 Use output for a dotted field/index or outputs for a label-to-path mapping
 (empty path for a scalar). Give safe_direction as higher or lower for a
 single result, or a mapping by output label. Omit it for unknown direction.
@@ -32,6 +39,7 @@ from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
 import importlib
+import inspect
 import json
 import math
 from numbers import Integral, Real
@@ -178,8 +186,17 @@ def normalize(record):
         or any(v not in ("higher", "lower") for v in safe.values())
     ):
         raise ValueError("safe_direction must specify higher or lower per output")
+    units = record.get("units", {})
+    if not isinstance(units, dict) or not all(
+        isinstance(k, str) and unit_text(u) for k, u in units.items()
+    ):
+        raise ValueError("units must map input names to unit text")
+    for scope in (inputs, record.get("method_inputs", {})):
+        if not ("kwargs" in record and scope is inputs):
+            check_quantities(scope)
     return dict(
         id=record["id"],
+        units=units,
         function=target,
         inputs=inputs,
         raw="kwargs" in record,
@@ -189,6 +206,45 @@ def normalize(record):
         outputs=outputs,
         safe=safe,
     )
+
+
+def unit_text(unit):
+    """Printable unit text with no comma, comment or quote (Pint reads m,s as ms)."""
+    return (
+        isinstance(unit, str)
+        and 0 < len(unit) <= 100
+        and re.fullmatch(r"[A-Za-z0-9_ */^().\u00b7%-]+", unit) is not None
+        and unit.strip() == unit
+    )
+
+
+def check_quantities(spec):
+    """Refuse a {value, unit} input unless every value is a finite real number.
+
+    Accepted domain: a finite int or float (or a list of them) and unit text.
+    Booleans, None, text, NaN and infinity are refused by validate.finite;
+    dates and times cannot reach here (load_cases refuses non-JSON values).
+    """
+    from digitalmodel.common import validate
+
+    if isinstance(spec, list):
+        for item in spec:
+            check_quantities(item)
+    elif isinstance(spec, dict):
+        if "unit" in spec and spec.keys() == {"value", "unit"}:
+            if not unit_text(spec["unit"]):
+                raise ValueError(f"invalid unit {spec['unit']!r}")
+            numbers = spec["value"] if isinstance(spec["value"], list) else [spec["value"]]
+            if not numbers:
+                raise ValueError("a {value, unit} list needs at least one number")
+            for number in numbers:
+                try:
+                    validate.finite("value", number)
+                except TypeError as exc:
+                    raise ValueError(str(exc)) from exc
+        else:
+            for item in spec.values():
+                check_quantities(item)
 
 
 def load_cases(path, selected):
@@ -230,25 +286,113 @@ def resolve(target):
     return obj
 
 
-def value(spec):
+_UNITS = None
+
+
+def registry():
+    global _UNITS
+    if _UNITS is None:
+        import pint
+
+        _UNITS = pint.UnitRegistry(non_int_type=Fraction)
+    return _UNITS
+
+
+def parse_unit(unit):
+    text = {"-": "dimensionless", "%": "percent"}.get(unit, unit)
+    # Benchmarks write kg/m3 and m/s2 for kg/m**3 and m/s**2.
+    text = re.sub(r"(?<=[A-Za-z])([0-9]+)", r"**\1", text)
+    if re.search(r"(?i)sq|square|cubic|squared|cubed", text):
+        raise ValueError(f"unit {unit!r} needs ** for a power")
+    try:
+        return registry().Unit(text)
+    except Exception as exc:
+        raise ValueError(f"unit {unit!r} is not a registered Pint unit") from exc
+
+
+def factor(given, expected):
+    """Exact multiplier from given to expected, or ValueError if unsafe."""
+    if given == expected:
+        return Fraction(1)
+    ureg = registry()
+    a, b = parse_unit(given), parse_unit(expected)
+    # Pint treats radians as dimensionless: Hz to rad/s would lose 2*pi.
+    if ureg.get_root_units(a)[1] != ureg.get_root_units(b)[1]:
+        raise ValueError(f"{given!r} cannot be converted to {expected!r}")
+    one = ureg.Quantity(Fraction(1), a)
+    if not one._is_multiplicative or not ureg.Quantity(Fraction(1), b)._is_multiplicative:
+        raise ValueError(f"offset unit {given!r} or {expected!r} is not converted")
+    return Fraction(one.to(b).magnitude)
+
+
+def documented_units(obj):
+    """Bracketed units from docstring lines such as 'p_d: Design pressure [MPa].'"""
+    if obj is None:
+        return {}
+    text = inspect.getdoc(obj) or ""
+    if isinstance(obj, type):
+        text += "\n" + (inspect.getdoc(obj.__init__) or "")
+    found = {}
+    for line in text.splitlines():
+        match = re.match(r"\s*([A-Za-z_]\w*)\b[^:\n]*:([^\n]*)", line)
+        if match:
+            bracket = re.search(r"\[([^\[\]]+)\]", match.group(2))
+            if bracket:
+                found.setdefault(match.group(1), bracket.group(1).strip())
+    return found
+
+
+def expected_unit(name, key, declared, documented):
+    record, doc = declared.get(key), documented.get(name)
+    if record and doc:
+        try:
+            same = factor(doc, record) == 1
+        except ValueError:
+            same = False
+        if not same:
+            raise ValueError(f"{key}: units says {record!r} but the function documents {doc!r}")
+    if not (record or doc):
+        raise ValueError(
+            f"{key}: the unit the function takes is not known; add units: {{{key}: <unit>}}"
+        )
+    return record or doc
+
+
+def value(spec, declared=None, documented=None, key=""):
+    """Decode an input spec; a {value, unit} becomes a number in the function's unit."""
+    declared = declared or {}
+    documented = documented or {}
     if isinstance(spec, list):
-        return [value(item) for item in spec]
+        return [value(item, declared, documented, key) for item in spec]
     if not isinstance(spec, dict):
         return spec
-    if spec.keys() in ({"value"}, {"value", "unit"}):
+    if spec.keys() == {"value"}:
         return value(spec["value"])
+    if spec.keys() == {"value", "unit"}:
+        name = key.rpartition(".")[2]
+        target = expected_unit(name, key, declared, documented)
+        scale = factor(spec["unit"], target)
+        numbers = spec["value"]
+        convert = lambda n: n if scale == 1 else float(Fraction(str(n)) * scale)
+        result = [convert(n) for n in numbers] if isinstance(numbers, list) else convert(numbers)
+        if not all(map(math.isfinite, result if isinstance(result, list) else [result])):
+            raise ValueError(f"{key}: converted value overflows")
+        return result
     if spec.keys() == {"new", "fields"}:
         cls = resolve(spec["new"])
         if not isinstance(cls, type):
             raise ValueError("new requires a class")
-        return cls(**{k: value(v) for k, v in spec["fields"].items()})
+        fields = documented_units(cls)
+        return cls(**{
+            k: value(v, declared, fields, f"{key}.{k}") for k, v in spec["fields"].items()
+        })
     if spec.keys() == {"enum"}:
         target, _, member = spec["enum"].rpartition(".")
         cls = resolve(target)
         if not isinstance(cls, type) or not issubclass(cls, Enum):
             raise ValueError("enum requires an enum class")
         return cls[member]
-    return {k: value(v) for k, v in spec.items()}
+    return {k: value(v, declared, {}, f"{key}.{k}") for k, v in spec.items()}
 
 
 def extract(result, path):
@@ -274,14 +418,21 @@ def extract(result, path):
 def evaluate(case):
     fn = resolve(case["function"])
     kwargs = case["inputs"]
+    units = case["units"]
     if not case["raw"]:
-        kwargs = {k: value(v) for k, v in kwargs.items()}
+        documented = documented_units(fn)
+        kwargs = {k: value(v, units, documented, k) for k, v in kwargs.items()}
     result = fn(*case["args"], **kwargs)
     if case["method"]:
-        method = getattr(result, case["method"])
+        name = case["method"]
+        method = getattr(result, name)
         if not getattr(method, "__module__", "").startswith("digitalmodel."):
             raise ValueError("method must be defined by digitalmodel")
-        result = method(**{k: value(v) for k, v in case["method_inputs"].items()})
+        documented = documented_units(method)
+        result = method(**{
+            k: value(v, units, documented, f"{name}.{k}")
+            for k, v in case["method_inputs"].items()
+        })
     return {name: extract(result, path) for name, path in case["outputs"].items()}
 
 
