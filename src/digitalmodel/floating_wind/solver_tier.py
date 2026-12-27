@@ -41,6 +41,7 @@ import yaml
 from digitalmodel.floating_wind.floaters import FloaterArchetype, FloaterProperties
 from digitalmodel.floating_wind.screening import VariantScreening
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import non_negative, positive
 
 __all__ = [
     "FrequencyGrid",
@@ -111,9 +112,9 @@ def box_gdf(length: float, beam: float, draft: float, *, nx: int = 6, ny: int = 
         for j in range(ny):
             panels.append([
                 (xs[i], ys[j], -draft),
-                (xs[i + 1], ys[j], -draft),
-                (xs[i + 1], ys[j + 1], -draft),
                 (xs[i], ys[j + 1], -draft),
+                (xs[i + 1], ys[j + 1], -draft),
+                (xs[i + 1], ys[j], -draft),
             ])
     # Sides at y = -hb and y = +hb.
     for i in range(nx):
@@ -123,15 +124,15 @@ def box_gdf(length: float, beam: float, draft: float, *, nx: int = 6, ny: int = 
                 (xs[i + 1], -hb, zs[k + 1]), (xs[i], -hb, zs[k + 1]),
             ])
             panels.append([
-                (xs[i], hb, zs[k]), (xs[i + 1], hb, zs[k]),
-                (xs[i + 1], hb, zs[k + 1]), (xs[i], hb, zs[k + 1]),
+                (xs[i + 1], hb, zs[k]), (xs[i], hb, zs[k]),
+                (xs[i], hb, zs[k + 1]), (xs[i + 1], hb, zs[k + 1]),
             ])
     # Sides at x = -hl and x = +hl.
     for j in range(ny):
         for k in range(nz):
             panels.append([
-                (-hl, ys[j], zs[k]), (-hl, ys[j + 1], zs[k]),
-                (-hl, ys[j + 1], zs[k + 1]), (-hl, ys[j], zs[k + 1]),
+                (-hl, ys[j + 1], zs[k]), (-hl, ys[j], zs[k]),
+                (-hl, ys[j], zs[k + 1]), (-hl, ys[j + 1], zs[k + 1]),
             ])
             panels.append([
                 (hl, ys[j], zs[k]), (hl, ys[j + 1], zs[k]),
@@ -154,8 +155,8 @@ def cylinder_gdf(diameter: float, draft: float, *, n_theta: int = 24, nz: int = 
     for t in range(n_theta):
         panels.append([
             (0.0, 0.0, -draft),
-            (r * math.cos(thetas[t]), r * math.sin(thetas[t]), -draft),
             (r * math.cos(thetas[t + 1]), r * math.sin(thetas[t + 1]), -draft),
+            (r * math.cos(thetas[t]), r * math.sin(thetas[t]), -draft),
             (0.0, 0.0, -draft),
         ])
     # Cylindrical side.
@@ -173,12 +174,14 @@ def cylinder_gdf(diameter: float, draft: float, *, n_theta: int = 24, nz: int = 
 def build_panel_mesh(variant: VariantScreening) -> tuple[str | None, str]:
     """Return ``(gdf_text_or_None, status)`` for the variant's hull.
 
-    Box/cylinder primitives (barge/spar) get an analytic mesh; column-stabilised
-    hulls (semi/TLP) return ``None`` with status ``needs_supplied_mesh`` -- their
+    Cylinder and unit-coefficient box hulls get an analytic mesh. Other
+    hulls return ``None`` with status ``needs_supplied_mesh`` -- their
     multi-body panelisation is supplied externally (registry note #942).
     """
     p, params = variant.properties, variant.params
     if p.archetype is FloaterArchetype.BARGE:
+        if params.get("block_coeff", 0.95) != 1 or params.get("waterplane_coeff", 1) != 1:
+            return None, "needs_supplied_mesh"
         return box_gdf(params["length"], params["beam"], p.draft_m), "prepared"
     if p.archetype is FloaterArchetype.SPAR:
         return cylinder_gdf(params["diameter"], p.draft_m), "prepared"
@@ -198,16 +201,19 @@ def build_orcawave_spec(
 ) -> dict[str, Any]:
     """Build an OrcaWave diffraction spec dict from a screened variant.
 
-    Inertia comes straight from :class:`FloaterProperties`: mass = displacement,
+    Inertia comes straight from :class:`FloaterProperties`: mass = moving mass,
     the CoG sits ``KG - draft`` below the still-water line, and the radii of
-    gyration use the screen's pitch radius of gyration (consistent with #1024).
+    gyration are the screen's roll and pitch radii of gyration (consistent
+    with #1024). A hull without a separate roll radius (spar, semi, TLP) uses
+    the pitch radius for roll.
     """
     grid = grid or FrequencyGrid()
     p = variant.properties
     cog_z = p.KG_m - p.draft_m  # relative to the still-water line (z = 0)
     kyy = p.pitch_radius_gyration_m
+    kxx = kyy if p.roll_radius_gyration_m is None else p.roll_radius_gyration_m
     # Yaw radius of gyration ~ horizontal extent; use kyy as a screening proxy.
-    radii = [round(kyy, 3), round(kyy, 3), round(kyy, 3)]
+    radii = [round(kxx, 3), round(kyy, 3), round(kyy, 3)]
 
     return {
         "version": "1.0",
@@ -224,9 +230,10 @@ def build_orcawave_spec(
                 "length_units": "m",
             },
             "inertia": {
-                "mass": round(p.displacement_t * 1000.0, 1),  # kg
+                "mass": round(p.total_mass_t * 1000.0, 1),  # kg
                 "centre_of_gravity": [0.0, 0.0, round(cog_z, 3)],
                 "radii_of_gyration": radii,
+                "inertia_tensor_origin": "centre_of_mass",
             },
         },
         "environment": {
@@ -266,6 +273,8 @@ def build_orcaflex_motion_config(
 ) -> dict[str, Any]:
     """Build an OrcaFlex motion + mooring config consuming the OrcaWave RAOs."""
     p = variant.properties
+    if p.archetype is FloaterArchetype.TLP:
+        raise ValueError("TLP tendon generation is unsupported in this motion tier")
     return {
         "basename": "orcaflex",
         "floating_wind_motion": {
@@ -290,9 +299,22 @@ def build_orcaflex_motion_config(
 # --- prepare / dispatch / fold ----------------------------------------------
 
 
+def _case_directory(variant: VariantScreening, out_dir: str | Path) -> Path:
+    name = variant.case_id
+    if not name or Path(name).name != name or name == "..":
+        raise ValueError(f"invalid case directory {name!r}")
+    folder = Path(out_dir) / name
+    for path in (folder / "hull.gdf", folder / "orcawave_spec.yml"):
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(path)
+    return folder
+
+
 def prepare_variant(variant: VariantScreening, out_dir: str | Path) -> SolverCase:
     """Write the mesh + OrcaWave spec for a variant; return a prepared case."""
-    out = Path(out_dir) / variant.case_id
+    out = _case_directory(variant, out_dir)
+    spec_path = out / "orcawave_spec.yml"
+    ofx_cfg = build_orcaflex_motion_config(variant, rao_source=str(spec_path))
     out.mkdir(parents=True, exist_ok=True)
 
     gdf, mesh_status = build_panel_mesh(variant)
@@ -300,25 +322,23 @@ def prepare_variant(variant: VariantScreening, out_dir: str | Path) -> SolverCas
     mesh_path: Path | None = None
     if gdf is not None:
         mesh_path = out / "hull.gdf"
-        mesh_path.write_text(gdf)
+        with mesh_path.open("x", encoding="utf-8") as stream:
+            stream.write(gdf)
         mesh_file = mesh_path.name
     else:
         mesh_file = "SUPPLIED_MESH.gdf"
         notes.append(
-            "column-stabilised hull: supply a panel mesh (registry note #942)"
+            "supply a panel mesh matching the screened displacement and waterplane"
         )
 
     spec = build_orcawave_spec(variant, mesh_file=mesh_file)
-    spec_path = out / "orcawave_spec.yml"
-    spec_path.write_text(yaml.safe_dump(spec, sort_keys=False))
+    with spec_path.open("x", encoding="utf-8") as stream:
+        yaml.safe_dump(spec, stream, sort_keys=False)
 
-    ofx_cfg = build_orcaflex_motion_config(variant, rao_source=str(spec_path))
-
-    status = "prepared" if gdf is not None else "needs_supplied_mesh"
     return SolverCase(
         case_id=variant.case_id,
         archetype=variant.properties.archetype,
-        status=status,
+        status=mesh_status,
         orcawave_spec_path=spec_path,
         mesh_path=mesh_path,
         orcaflex_config=ofx_cfg,
@@ -330,6 +350,9 @@ def prepare_shortlist(
     variants: list[VariantScreening], out_dir: str | Path
 ) -> list[SolverCase]:
     """Prepare solver inputs for every variant in a shortlist."""
+    directories = [_case_directory(v, out_dir).resolve() for v in variants]
+    if len(set(directories)) != len(directories):
+        raise FileExistsError("duplicate solver case directory")
     return [prepare_variant(v, out_dir) for v in variants]
 
 
@@ -361,6 +384,8 @@ def fold_rao_results(
     Returns a new :class:`VariantScreening` whose ``motion`` check carries the
     solved value; the verdict and governing check are recomputed.
     """
+    solved_motion_value = non_negative("solved_motion_value", solved_motion_value)
+    daf_limit = positive("daf_limit", daf_limit)
     checks = []
     for chk in variant.checks:
         if chk.name == "motion":

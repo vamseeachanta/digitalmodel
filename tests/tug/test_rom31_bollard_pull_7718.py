@@ -1,13 +1,14 @@
 """ROM 3.1-99 5.4.4 bollard pull from brake power, K_PF by propeller system (#7718).
 
-Source: Puertos del Estado, ROM 3.1-99 (Spanish edition, free PDF from
+Assumed source: Puertos del Estado, ROM 3.1-99 (Spanish edition, free PDF from
 puertos.es, sha256 77a5d964...8d88), 5.4.4, p. 159: T_PF = K_PF W_R / 1000,
-T_PF in t, W_R brake power in CV. The K_PF rows below are the printed values;
+T_PF in t, W_R brake power in CV. The formula, K_PF rows and bands are assumed.
 1 CV = 75 kgf m/s = 735.49875 W. The comparators are written out here and do
 not import the code under test.
 """
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -20,7 +21,7 @@ from digitalmodel.tug.rom31_bollard_pull import (
 CV = 0.73549875  # kW per CV
 
 
-def test_kpf_table_matches_printed_rows():
+def test_assumed_kpf_rows():
     assert W_PER_CV == pytest.approx(735.49875, abs=1e-9)
     assert KPF_TABLE["fixed_pitch"] == {"500-2000": (10.0, 11.0), "2000-4000": (9.0, 10.0)}
     assert KPF_TABLE["fixed_pitch_nozzle"] == {"500-2000": (11.5, 13.0), "2000-4000": (10.5, 12.0)}
@@ -32,7 +33,8 @@ def test_kpf_table_matches_printed_rows():
 
 def test_fixed_pitch_1500_cv():
     r = bollard_pull_from_brake_power(brake_power_kw=1500 * CV, propeller="fixed_pitch")
-    assert r["status"] == "cited"
+    assert r["status"] == "assumed"
+    assert "assumed" in r["references"][0]
     assert r["brake_power_cv"] == pytest.approx(1500.0, rel=1e-12)
     assert r["band_cv"] == "500-2000"
     assert r["bollard_pull_t"]["min"] == pytest.approx(15.0, rel=1e-12)
@@ -55,6 +57,7 @@ def test_schottel_3000_cv_against_toolkit_asd():
     tk = r["toolkit"]
     assert tk["propulsion"] == "asd"
     assert tk["bollard_pull_t"] == pytest.approx(31.994, abs=1e-3)
+    assert tk["ratio_to_rom_mid"] == pytest.approx(31.994195625 / 25.5)
     assert tk["within_rom_range"] is False
 
 
@@ -98,3 +101,27 @@ def test_voith_schneider_3000_cv_toolkit_factor_inside_rom_row():
     assert r["bollard_pull_t"]["min"] == pytest.approx(25.5, rel=1e-12)
     assert r["toolkit"]["bollard_pull_t"] == pytest.approx(26.478, abs=1e-3)
     assert r["toolkit"]["within_rom_range"] is True
+
+
+@pytest.mark.parametrize("kw", [367.5, 2942])
+def test_outside_power_message_preserves_cv(kw):
+    r = bollard_pull_from_brake_power(brake_power_kw=kw, propeller="schottel")
+    assert r["status"] == "not established"
+    assert f'{r["brake_power_cv"]} CV' in r["gaps"][0]
+
+
+def test_schottel_shared_edge_discloses_assumed_choice():
+    r = bollard_pull_from_brake_power(brake_power_kw=2000 * CV, propeller="schottel")
+    assert r["bollard_pull_t"] == pytest.approx({"min": 18, "mid": 19, "max": 20})
+    assert any("assumed" in gap and "500-2000" in gap and "2000-4000" in gap
+               for gap in r["gaps"])
+
+
+def test_published_toolkit_ratio_range():
+    # The release script folds the fragment into CHANGELOG.md.
+    root = Path(__file__).resolve().parents[2]
+    fragment = root / "changelog.d/7718-rom31-bollard-pull.md"
+    record = fragment if fragment.exists() else root / "CHANGELOG.md"
+    low = 0.011 * 1500 * CV / 15.75
+    high = 0.0145 * 3000 * CV / 25.5
+    assert f"{low:.2f} to {high:.2f} of the ROM mid" in record.read_text(encoding="utf-8")

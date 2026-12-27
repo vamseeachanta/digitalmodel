@@ -18,6 +18,7 @@ from digitalmodel.marine_ops.marine_analysis.rao_modify import (
     resample_roll,
     roll_damping,
     sdof_factor,
+    spectral_moments,
     static_roll,
     sway_correction,
 )
@@ -176,3 +177,65 @@ def test_fixed_damping_when_p_and_q_are_zero():
         linearised_roll_amplitude(T, static_x(c, T), 12.0, 0.0, 0.0, sea(3, 12, 1), 3.0, "std")
     with pytest.raises(ValueError):
         linearised_roll_amplitude(T, static_x(c, T), 12.0, 0.06, 0.01, sea(3, 12, 1), 3.0, "max")
+
+
+def test_amplitude_damping_at_resonance():
+    # Scalar bisection of the workbook m2 quadrature for a unit spectrum.
+    periods = np.arange(8., 13.)
+    phi, damping, stats = linearised_roll_amplitude(
+        periods, np.ones(5), 10, 0, 0.015, np.ones_like, 3, "std")
+    assert phi == pytest.approx(4.329983705)
+    assert damping == pytest.approx(0.010337075)
+    assert stats["rollvel_std"] == pytest.approx(phi * 2 * math.pi / 10)
+    phi, damping, stats = linearised_roll_amplitude(
+        periods, np.ones(5), 10, 0, 0.015, np.zeros_like, 3, "std")
+    assert phi == damping == stats["roll_std"] == 0
+
+
+@pytest.mark.parametrize("excitation,spectrum", [
+    ([1, 1, None, 1, 1], np.ones_like),
+    (np.ma.array(np.ones(5), mask=[0, 0, 1, 0, 0]), np.ones_like),
+    (np.ones(5), lambda f: np.where(f == 0.1, np.nan, 1)),
+    (np.ones(5), lambda f: None),
+])
+def test_missing_samples_cannot_give_zero_motion(excitation, spectrum):
+    with pytest.raises(ValueError):
+        linearised_roll_amplitude(
+            np.arange(8., 13.), excitation, 10, 0.06, 0.015, spectrum, 3, "std")
+
+
+def test_lightly_damped_fit_recovers_complex_excitation():
+    periods = np.arange(4., 31.)
+    roll = 0.25 / sdof_factor(periods, 10.06, 0.005)
+    fit = fit_roll_sdof(periods, roll)
+    assert fit.available and fit.zeta0 == pytest.approx(0.005)
+    excitation = static_roll(periods, roll, fit)
+    np.testing.assert_allclose(excitation, 0.25 + 0j)
+    new = redamp_roll(periods, excitation, fit.Tn, 0.04)
+    sway = sway_correction(0.9j, roll, new, 5)
+    assert abs(sway[6]) == pytest.approx(1.063173)
+
+
+def test_peak_fit_requires_distinct_periods():
+    periods = np.array([8., 9., 10., 10., 11., 12.])
+    with pytest.raises(ValueError, match="distinct"):
+        fit_roll_sdof(periods, 1 / sdof_factor(periods, 10.2, 0.03))
+
+
+def test_spectrum_cannot_broadcast_across_frequencies():
+    periods = np.arange(8., 13.)
+    # Unit response and spectrum integrate to the extended frequency span.
+    assert spectral_moments(periods, np.ones(5), np.ones_like)[0] == pytest.approx(1/8 - 1/15)
+    with pytest.raises(ValueError, match="spectrum"):
+        spectral_moments(periods, np.ones(5), lambda f: np.ones((len(f), 1)))
+
+
+@pytest.mark.parametrize("response", [[1, 1, 1, 1, 1, 100], np.ones((5, 1))])
+def test_one_response_per_period(response):
+    periods = np.arange(8., 13.)
+    with pytest.raises(ValueError):
+        spectral_moments(periods, response, np.ones_like)
+    with pytest.raises(ValueError):
+        resample_raos(periods, {"roll": response}, [10.])
+    with pytest.raises(ValueError):
+        redamp_roll(periods, response, 10, 0.04)

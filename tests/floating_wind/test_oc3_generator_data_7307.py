@@ -227,6 +227,17 @@ def test_heading_zero_matches_the_heading_zero_table(data):
     assert [[r[0], *r[1:3], *r[5:7], *r[9:11]] for r in zero] == _excitation(data)["value"]
 
 
+def test_axisymmetry_does_not_recover_phase(data):
+    entries = _by_heading(data)["value"]
+    # Spar.3 surge at 125.664 s, 0 and 180 deg. Equal magnitudes hide a sign change.
+    first, last = (entry["value"][-1] for entry in (entries[0], entries[-1]))
+    assert first[0] == last[0] == 125.664
+    assert first[1] == pytest.approx(last[1], rel=1e-4)
+    assert first[2] - last[2] == pytest.approx(180.0)
+    sources = (FOLDER / "SOURCES.md").read_text(encoding="utf-8")
+    assert "no independent comparator checks them" in sources
+
+
 def test_heading_table_is_axisymmetric(data):
     """An axisymmetric spar gives |X1| = |X1(0)| |cos b|, |X2| = |X1(0)| |sin b|,
     |X3| = |X3(0)|, |X4| = |X5(0)| |sin b|, |X5| = |X5(0)| |cos b| and no yaw.

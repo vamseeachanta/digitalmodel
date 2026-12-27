@@ -1,5 +1,8 @@
 import pandas as pd
-import math
+import numpy as np
+
+from digitalmodel.codes import API_STD_2RD
+from digitalmodel.common.validate import finite_values, non_negative_values
 
 # #3838: routed through the facade instead of `import OrcFxAPI`, so the binding
 # is not loaded before a version can be selected.
@@ -8,6 +11,35 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import available, lazy_api
 OrcFxAPI = lazy_api() if available() else None
 if OrcFxAPI is None:
     print("OrcaFlex license not available. Run on different computer")
+
+
+# #2519: the square root kept for this OrcaFlex result is labelled with its
+# standard. The edition is the one the repo cites elsewhere (codes.API_STD_2RD);
+# neither it nor a clause was checked against an official copy.
+API_2RD_METHOD_1 = "API STD 2RD Method 1"
+API_2RD_TRANSFORM = {
+    "operation": "square root of the OrcaFlex result",
+    "standard": API_STD_2RD.standard,
+    "edition": API_STD_2RD.edition,
+    "title": "Dynamic Risers for Floating Production Systems",
+    "clause": "unconfirmed: no clause number or title was checked",
+    "status": "UNVERIFIED",
+}
+
+
+def _text(name, value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be non-empty text, got {value!r}")
+    return value
+
+
+def _range_graph_units(line, names):
+    """Units of each named range-graph variable, as OrcFxAPI reports them."""
+    units = {info.VarName: info.VarUnits for info in line.varDetails(OrcFxAPI.rtRangeGraph)}
+    missing = [name for name in names if not isinstance(units.get(name), str)]
+    if missing:
+        raise ValueError(f"OrcaFlex reports no units for range-graph variable(s) {missing}")
+    return {name: units[name] for name in names}
 
 
 class OPPRangeGraph:
@@ -57,6 +89,14 @@ class OPPRangeGraph:
         (for example ``"Effective tension Max"``). Column ``<Variable>`` holds
         the first listed statistic, which is what the range plotters read.
 
+        ``DataFrame.attrs["units"]`` maps every column to the units OrcFxAPI
+        reports through ``varDetails(rtRangeGraph)``: ``X`` takes those of
+        ``"Arc length"``. A variable without reported units, a non-finite
+        channel value, or a non-text ``Variable`` or statistic raises
+        ``ValueError`` (#2519). For ``"API STD 2RD Method 1"`` the square-root
+        columns are listed in ``attrs["transforms"]`` with API STD 2RD (2013);
+        edition and clause are UNVERIFIED, and a negative value is refused.
+
         ``FileObjectName`` is unused and kept for call compatibility. Every
         entry must name its ``ObjectName``; a missing or unknown object raises
         instead of falling back to a placeholder name.
@@ -84,23 +124,30 @@ class OPPRangeGraph:
         for entry in cfg["RangeGraph"]:
             OrcFXAPIObject = model[entry["ObjectName"]]
             TimePeriod = of_objects.get_TimePeriodObject(entry["SimulationPeriod"])
-            VariableName = entry["Variable"]
+            VariableName = _text("RangeGraph Variable", entry["Variable"])
+            statistics = list(entry.get("AdditionalData") or [])
+            for statistic in statistics:
+                _text("RangeGraph AdditionalData statistic", statistic)
             arclengthRange = self._arclength_range(entry.get("ArcLength"))
             output = OrcFXAPIObject.RangeGraph(
                 VariableName, TimePeriod, arclengthRange=arclengthRange
             )
 
-            statistics = list(entry.get("AdditionalData") or [])
             if not statistics:
                 raise ValueError(
                     f"RangeGraph entry for {entry['ObjectName']!r} / "
                     f"{VariableName!r} lists no AdditionalData statistic"
                 )
+            # #2519: every column records the units OrcaFlex reports for it.
+            units = _range_graph_units(OrcFXAPIObject, ["Arc length", VariableName])
+            column_units = {"X": units["Arc length"]}
+            transforms = {}
 
-            RangeDF = pd.DataFrame({"X": list(output.X)})
+            RangeDF = pd.DataFrame({"X": finite_values("RangeGraph X", output.X)})
             for statistic in statistics:
-                values = list(getattr(output, statistic))
-                if VariableName == "API STD 2RD Method 1":
+                column = f"{VariableName} {statistic}"
+                values = finite_values(column, getattr(output, statistic))
+                if VariableName == API_2RD_METHOD_1:
                     # The existing square-root transform is kept for Max and
                     # Min only: it is monotone, so it commutes with an extreme
                     # but not with a mean (sqrt(mean(x)) != mean(sqrt(x))).
@@ -109,9 +156,16 @@ class OPPRangeGraph:
                             f"{statistic!r} of {VariableName!r} is not "
                             "established; only Max and Min are supported"
                         )
-                    values = [math.sqrt(x) for x in values]
-                RangeDF[f"{VariableName} {statistic}"] = values
+                    values = np.sqrt(non_negative_values(column, values))
+                    transforms[column] = dict(API_2RD_TRANSFORM)
+                RangeDF[column] = values
+                column_units[column] = units[VariableName]
             RangeDF[VariableName] = RangeDF[f"{VariableName} {statistics[0]}"]
+            column_units[VariableName] = units[VariableName]
+            RangeDF.attrs["units"] = column_units
+            if transforms:
+                transforms[VariableName] = transforms[f"{VariableName} {statistics[0]}"]
+                RangeDF.attrs["transforms"] = transforms
             RangeFile.append(RangeDF)
 
         return RangeFile

@@ -8,8 +8,10 @@ higher risk -> shorter interval), 5x5 matrix corners, interval guardrails
 run over the real anonymized GML results register (regression-anchored).
 """
 
+from decimal import Decimal
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -348,3 +350,231 @@ def test_summary_refuses_a_row_it_would_otherwise_skip(register, column, value):
 def test_summary_refuses_an_empty_ranking(register):
     with pytest.raises(ValueError, match="no rows"):
         summarize_ranking(rbi_rank_register(register, default_cof="C").iloc[:0])
+
+
+@pytest.mark.parametrize("bad", [1.9, 5.9, 4.5, float("inf"), float("-inf")])
+def test_cof_category_rejects_non_integral_before_truncation(bad):
+    # int(1.9) == 1 and int(5.9) == 5 would pass the 1-5 check; int(inf)
+    # raises OverflowError, not ValueError.
+    with pytest.raises(ValueError, match="consequence category"):
+        cof_category(bad)
+
+
+def test_cof_category_accepts_integral_float_and_numpy():
+    assert cof_category(4.0) == (4, "D")
+    assert cof_category(np.int32(2)) == (2, "B")
+
+
+@pytest.mark.parametrize("edges", [(25, 9, 15), (4, 9), (4, 9, 9), (4, float("nan"), 15)])
+def test_risk_band_rejects_malformed_edges(edges):
+    # (25, 9, 15) would label score 16 LOW.
+    with pytest.raises(ValueError, match="risk_band_edges"):
+        risk_band(4, 4, RBIParameters(risk_band_edges=edges))
+
+
+@pytest.mark.parametrize("bad", ["1.0000000000000001", "4.9999999999999999", "5.0000000000000001"])
+def test_cof_category_rejects_decimal_fraction_hidden_by_float(bad):
+    # float(Decimal("1.0000000000000001")) == 1.0, yet the input is not 1.
+    with pytest.raises(ValueError, match="consequence category"):
+        cof_category(Decimal(bad))
+
+
+def test_cof_category_accepts_integral_decimal_and_int64():
+    assert cof_category(Decimal("3")) == (3, "C")
+    assert cof_category(Decimal("3.000")) == (3, "C")
+    assert cof_category(np.int64(5)) == (5, "E")
+
+
+# --- second reader, round 3 ----------------------------------------------
+
+
+def test_risk_band_keeps_exact_decimal_edges():
+    # 4 x 4 = 16 > 15.9999999999999999 by 1e-16: HIGH. float() rounds the
+    # edge to 16.0 and gave MEDIUM-HIGH.
+    params = RBIParameters(risk_band_edges=(4, 9, Decimal("15.9999999999999999")))
+    assert risk_band(4, 4, params) == (16, "HIGH")
+    # 16 <= 16.0000000000000001: MEDIUM-HIGH.
+    params = RBIParameters(risk_band_edges=(4, 9, Decimal("16.0000000000000001")))
+    assert risk_band(4, 4, params) == (16, "MEDIUM-HIGH")
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), 1.9, Decimal("1.0000000000000001"),
+                                 Decimal("sNaN"), np.array([1])])
+@pytest.mark.parametrize("axis", ["pof", "cof"])
+def test_matrix_refuses_invalid_category(axis, bad):
+    args = {"pof": 3, "cof": 3, axis: bad}
+    with pytest.raises(ValueError, match=axis):
+        risk_band(**args)
+
+
+@pytest.mark.parametrize("edges", [b"123", {1, 2, 3}, {4: 0, 9: 0, 15: 0}])
+def test_band_edges_require_ordered_numbers(edges):
+    # ASCII 49, 50, 51 would put even 5 x 5 = 25 in LOW.
+    with pytest.raises(ValueError, match="risk_band_edges"):
+        risk_band(5, 5, RBIParameters(risk_band_edges=edges))
+
+
+def test_decimal_rsf_boundary_governs_interval():
+    # 0.99 / 0.90 = 1.10 and (12 - 10) / 0.05 = 40 yr. Both are PoF 1.
+    result = screen_component(
+        "J", "D", current_mm=12, required_mm=10, corrosion_rate_mm_yr=0.05,
+        rsf=0.99, rsf_a=0.90,
+    )
+    assert (result.risk_score, result.recommended_interval_yr) == (4, 10)
+    assert pof_category(rsf=0.945, rsf_a=0.90)[0] == 2  # exactly 1.05
+    assert pof_category(rsf=0.944999, rsf_a=0.90)[0] == 3
+
+
+@pytest.mark.parametrize("inputs", [
+    {"remaining_life_yr": float("nan")}, {"remaining_life_yr": -1},
+    {"remaining_life_yr": True}, {"remaining_life_yr": float("inf")},
+    {"rsf": 1.2, "rsf_a": 0.9}, {"rsf": 1, "rsf_a": 1.1},
+    {"remaining_life_yr": 20, "corrosion_rate_mm_yr": False},
+])
+def test_pof_refuses_invalid_condition(inputs):
+    # Level2Engine limits both strength factors to 1. Unbounded life needs zero rate.
+    with pytest.raises((TypeError, ValueError)):
+        pof_category(**inputs)
+
+
+@pytest.mark.parametrize("settings", [
+    {"life_ratio_edges": ()}, {"life_ratio_edges": (1, 2, 4, 8)},
+    {"rsf_margin_edges": (0.9, 1, 1.05, 1.1)}, {"reference_interval_yr": True},
+    {"high_corrosion_rate_mm_yr": float("nan")},
+    {"band_interval_cap_yr": {"HIGH": 2}},
+    {"band_interval_cap_yr": {**PARAMS.band_interval_cap_yr, "LOW": None}},
+    {"band_interval_cap_yr": {**PARAMS.band_interval_cap_yr, "HIGH": float("nan")}},
+])
+def test_bad_policy_cannot_issue_an_interval(settings):
+    # (13 - 10) / 0.3 = 10 yr. Default PoF 3 + 1, score 4 * 5, cap 2 yr.
+    inputs = dict(current_mm=13, required_mm=10, corrosion_rate_mm_yr=0.3)
+    assert screen_component("J", "E", **inputs).recommended_interval_yr == 2
+    with pytest.raises((TypeError, ValueError), match=next(iter(settings))):
+        screen_component("J", "E", **inputs, params=RBIParameters(**settings))
+
+
+@pytest.mark.parametrize("cell", [(True, 4), (1.5, 4), (4, True), (4, 1.5)])
+def test_matrix_requires_two_whole_categories(cell):
+    with pytest.raises((TypeError, ValueError)):
+        risk_band(*cell)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"corrosion_rate_in_per_yr": False}, {"rsf": True}, {"t_measured_min_in": True},
+    {"remaining_life_yr": True},
+    {"decision": {"corrosion_rate_in_per_yr": False}, "remaining_life_yr": float("inf")},
+])
+def test_ffs_projection_does_not_convert_flags_to_measurements(overrides):
+    overrides = overrides.copy()
+    rate = overrides.pop("corrosion_rate_in_per_yr", None)
+    with pytest.raises((TypeError, ValueError)):
+        screen_ffs_result(_ffs_result(**overrides), "D", corrosion_rate_in_per_yr=rate)
+
+
+def _numeric_register():
+    return pd.DataFrame(dict(component=[1], joint_id=[1], measured_avg_wt_mm=[12.0],
+                             min_required_wt_mm=[10.0], corrosion_rate_mm_per_year=[0.2]))
+
+
+def test_numeric_joint_keeps_mapped_consequence():
+    # Life = 2 / 0.2 = 10 yr. PoF 3 x E (5) = 15, min(5, 4) = 4 yr.
+    row = rbi_rank_register(_numeric_register(), cof_by_joint={"1": "E"}, default_cof="A").iloc[0]
+    assert (row.joint_id, row.risk_score, row.recommended_interval_yr) == ("1", 15, 4)
+
+
+@pytest.mark.parametrize("change", [
+    {"corrosion_rate_mm_per_year": False}, {"joint_id": None}, {"joint_id": " "}, {},
+])
+def test_register_requires_identified_measurements(change):
+    frame = _numeric_register()
+    with pytest.raises((TypeError, ValueError)):
+        rbi_rank_register(frame.assign(**change) if change else frame.iloc[:0], default_cof="A")
+
+
+def _two_ranks():
+    return pd.DataFrame(dict(joint_id=["A", "B"], risk_band=["HIGH", "MEDIUM"],
+                             risk_score=["16", "9"], recommended_interval_yr=["2", "10"],
+                             pof_category=[4, 3]))
+
+
+def test_summary_compares_numbers_even_for_csv_text():
+    summary = summarize_ranking(_two_ranks())
+    assert summary["min_recommended_interval_yr"] == 2
+    assert summary["max_risk_score"] == 16
+
+
+def test_summary_uses_highest_risk_even_after_reordering():
+    ranks = _two_ranks().assign(risk_score=[16, 9], recommended_interval_yr=[2, 10])
+    assert summarize_ranking(ranks.iloc[::-1])["most_critical"]["joint_id"] == "A"
+
+
+@pytest.mark.parametrize("change", [
+    {"pof_category": [4, None]}, {"pof_category": [4, 2.5]},
+    {"risk_score": [16, 26]}, {"recommended_interval_yr": [2, -1]},
+    {"recommended_interval_yr": [2, True]},
+])
+def test_summary_refuses_invalid_counts_or_intervals(change):
+    with pytest.raises(ValueError, match="invalid rows"):
+        summarize_ranking(_two_ranks().assign(**change))
+
+
+@pytest.mark.parametrize("base", [True, -1, float("nan")])
+def test_invalid_plan_cannot_set_an_interval(base):
+    plan = _plan()
+    plan.next_inspection_interval_years = base
+    with pytest.raises((TypeError, ValueError)):
+        recommend_interval("HIGH", plan)
+
+
+def test_repeated_measurement_column_is_refused():
+    # 0.30 mm/yr gives (13 - 10) / 0.3 = 10 yr, score 20 HIGH and 2 yr;
+    # keeping the 0.00 copy would give score 5 MEDIUM and 6 yr instead.
+    frame = pd.DataFrame(
+        [["X", "J", 13.0, 10.0, 0.30, 0.00]],
+        columns=["component", "joint_id", "measured_avg_wt_mm", "min_required_wt_mm",
+                 "corrosion_rate_mm_per_year", "corrosion_rate_mm_per_year"],
+    )
+    with pytest.raises(ValueError, match="repeats columns"):
+        rbi_rank_register(frame, default_cof="E")
+    single = rbi_rank_register(frame.iloc[:, :5], default_cof="E").iloc[0]
+    assert (single.risk_score, single.risk_band, single.recommended_interval_yr) == (20, "HIGH", 2)
+
+
+@pytest.mark.parametrize("interval", [
+    pd.to_timedelta([730, 3650], unit="D"), pd.to_datetime(["2026-01-01", "2027-01-01"]),
+    pd.Series([pd.Timedelta(days=730), 10], dtype=object), [2 + 0j, 10 + 0j],
+])
+def test_summary_refuses_temporal_or_complex_intervals(interval):
+    with pytest.raises(ValueError):
+        summarize_ranking(_two_ranks().assign(recommended_interval_yr=interval))
+
+
+def test_register_read_as_text_ranks_like_numbers():
+    text = pd.read_csv(DATA / "gml_results_register.csv", dtype=str)
+    ranked = rbi_rank_register(text, default_cof="C")
+    assert len(ranked) == 142
+    assert summarize_ranking(ranked)["min_recommended_interval_yr"] == pytest.approx(
+        ANCHOR_MIN_INTERVAL_YR, abs=1e-4
+    )
+    numeric = rbi_rank_register(pd.read_csv(DATA / "gml_results_register.csv"), default_cof="C")
+    pd.testing.assert_frame_equal(ranked.drop(columns="scan_location"),
+                                  numeric.drop(columns="scan_location"), check_dtype=False)
+
+
+@pytest.mark.parametrize("rate", [
+    "True", "nan", "", " ", "0,2", "1_0", "0x1", None, float("nan"), True, np.bool_(False),
+    np.timedelta64(1, "D"), pd.Timedelta(days=1), 0.2 + 0j, "0.2j",
+])
+def test_register_refuses_flags_gaps_and_malformed_rates(rate):
+    frame = _numeric_register().astype(object)
+    frame.loc[0, "corrosion_rate_mm_per_year"] = rate
+    with pytest.raises((TypeError, ValueError)):
+        rbi_rank_register(frame, default_cof="A")
+
+
+@pytest.mark.parametrize("rate", [np.int32(0), np.float32(0.25), " 0.2 ", "2e-1"])
+def test_register_accepts_numpy_and_decimal_text_rates(rate):
+    frame = _numeric_register().astype(object)
+    frame.loc[0, "corrosion_rate_mm_per_year"] = rate
+    row = rbi_rank_register(frame, default_cof="A").iloc[0]
+    assert row.corrosion_rate_mm_yr == pytest.approx(float(str(rate).strip()))

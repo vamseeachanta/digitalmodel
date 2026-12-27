@@ -494,6 +494,7 @@ def test_missing_electrical_basis_rejected(tmp_path, section, index, key, reason
     ("power_factor", 0.0, "power_factor"),
     ("power_factor", 1.1, "power_factor"),
     ("voltage_kv", float("nan"), "voltage"),
+    ("voltage_kv", True, "voltage"),
     ("resistance_ohm_per_m", -0.001, "resistance"),
 ])
 def test_invalid_electrical_basis_rejected(tmp_path, key, value, reason):
@@ -735,3 +736,36 @@ class TestAnalogs:
     def test_non_mapping_criteria_rejected(self):
         with pytest.raises(TypeError, match="mapping"):
             api.analogs(["not", "a", "mapping"])  # type: ignore[arg-type]
+
+
+def test_incomplete_hydraulics_cannot_pass(tmp_path):
+    report = tmp_path / "result.md"
+    result = api.screen(ONSHORE_CONFIG, inlet_pressure_kpa=2000, target_arrival_pressure_kpa=1500,
+                        fluid=ANCHOR_FLUID, report_path=report,
+                        wells={"W-1": {"rate_m3_per_day": 35000}},
+                        flowlines={"FL-1": {"roughness_m": None}})
+    assert not result["passes"]
+    assert "Overall: INCOMPLETE" in report.read_text()
+    assert "FL-1" in report.read_text()
+
+
+@pytest.mark.parametrize("inlet,target", [(math.inf, 1500), (2000, True)])
+def test_bad_pressure_refused(inlet, target):
+    with pytest.raises((TypeError, ValueError), match="pressure"):
+        api.screen(ONSHORE_CONFIG, inlet_pressure_kpa=inlet,
+                   target_arrival_pressure_kpa=target, fluid=ANCHOR_FLUID)
+
+
+def test_boolean_override_is_not_a_load(tmp_path):
+    config = _electrical_config()
+    config["cables"] = [dict(connection="BS", load_kw=True, line_voltage_v=66000)]
+    with pytest.raises(ValueError, match="load_kw"):
+        _screen_electrical(tmp_path, config)
+
+
+@pytest.mark.parametrize("key,value", [("power_factor", 0), ("power_factor", True),
+                                       ("length_m", True), ("line_voltage_v", math.inf)])
+def test_standalone_cable_input_domain(key, value):
+    cable = dict(load_kw=100, line_voltage_v=400, length_m=100, power_factor=1)
+    with pytest.raises((TypeError, ValueError), match=key):
+        size_cable(**{**cable, key: value})
