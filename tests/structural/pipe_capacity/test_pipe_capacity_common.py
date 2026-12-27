@@ -1284,7 +1284,7 @@ class TestASMEB314Methods:
         assert result["MinimumWallThickness_Pressure"] > 0
 
     def test_internal_pressure_thick_wall(self):
-        """D/t = 6/0.3 = 20 < 30 => thick wall."""
+        """D/t = 6/0.3 = 20: t = P D / (2 S), 49 CFR 192.105 and 195.106 use D at every D/t."""
         data = {
             "S": 65000,
             "t": 0.3,
@@ -1297,7 +1297,7 @@ class TestASMEB314Methods:
         }
         result = OtherMethodsTobeIncorporated.ASMEB314InternalPressure(data)
         stress_hoop = 65000 * 0.72 * 1.0 * 1.0
-        expected_t = (5000 - 500) * 6.0 / (2 * stress_hoop + (5000 - 500))
+        expected_t = (5000 - 500) * 6.0 / (2 * stress_hoop)  # 0.288462 in
         assert abs(result["MinimumWallThickness_Pressure"] - expected_t) < 1e-6
 
     def test_longitudinal_stress_restrained_thin_wall(self):
@@ -1403,7 +1403,7 @@ class TestASMEB318Methods:
         assert result["MaximumDesignPressure"] > 0
 
     def test_internal_pressure_thick_wall(self):
-        """D/t = 6/0.3 = 20 < 30 => thick wall."""
+        """D/t = 6/0.3 = 20: t = P D / (2 S), 49 CFR 192.105 and 195.106 use D at every D/t."""
         data = {
             "S": 52000,
             "t": 0.3,
@@ -1416,7 +1416,7 @@ class TestASMEB318Methods:
         }
         result = OtherMethodsTobeIncorporated.ASMEB318InternalPressure(data)
         s_allow = 52000 * 0.72 * 1.0 * 1.0
-        expected_t = (4000 - 300) * 6.0 / (2 * s_allow + (4000 - 300))
+        expected_t = (4000 - 300) * 6.0 / (2 * s_allow)  # 0.296474 in
         assert abs(result["MinimumWallThickness"] - expected_t) < 1e-6
 
     def test_longitudinal_stress_restrained_thin_wall(self):

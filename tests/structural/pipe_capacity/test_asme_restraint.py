@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.custom import ASMEMethods as asme
@@ -36,11 +37,23 @@ def test_unsupported_load(methods, key):
         assert data == case(**{key: 30000})
 
 
-def test_required_regime(methods):
+def wall(result):
+    return result.get("MinimumWallThickness", result.get("MinimumWallThickness_Pressure"))
+
+
+def test_outside_diameter(methods):
+    # 49 CFR 192.105 and 195.106: P = 2 S t / D x F E T at every D/t (D/t = 20 here).
     result = methods[0](case(t=.6, Pi=1800))
-    assert result["MaximumDesignPressure"] == pytest.approx(72000 * .6 / 11.4)
-    assert result.get("MinimumWallThickness", result.get("MinimumWallThickness_Pressure")) == .3
-    assert methods[0](case(t=.3))["MaximumDesignPressure"] == 1800
+    assert result["MaximumDesignPressure"] == pytest.approx(3600)
+    assert wall(result) == pytest.approx(.3)
+    assert methods[0](case(t=.3))["MaximumDesignPressure"] == pytest.approx(1800)
+    # 3700 psi exceeds the 3600 psi limit of the 0.6 in wall: 3700 x 12 / 72000 = 0.616667 in.
+    assert wall(methods[0](case(t=.6, Pi=3700))) == pytest.approx(.616667, abs=1e-6)
+
+
+def test_wall_exhausted(methods):
+    with pytest.raises(ValueError, match="D/2"):
+        methods[0](case(Pi=36000))
 
 
 def test_exhausted(methods):
@@ -50,12 +63,28 @@ def test_exhausted(methods):
 
 
 def test_external_pressure(methods):
-    result = methods[0](case(Po=1600))
-    assert result.get("MinimumWallThickness", result.get("MinimumWallThickness_Pressure")) == 0
+    assert wall(methods[0](case(Po=1600))) == 0
 
 
-@pytest.mark.parametrize("values", [dict(t=0), dict(t=math.nan), dict(F=72), dict(T=True), dict(t=6)])
+def test_numpy_integers(methods):
+    result = methods[0](case(D=np.int32(12), Pi=np.int64(1800), t=.6))
+    assert result["MaximumDesignPressure"] == pytest.approx(3600)
+
+
+@pytest.mark.parametrize("values", [
+    dict(t=0), dict(t=math.nan), dict(F=72), dict(T=True), dict(t=6), dict(S=None),
+    dict(Pi="1200"), dict(Po=np.timedelta64(1, "s")), dict(D=np.bool_(True)),
+    dict(WeldFactor=1j),
+])
 def test_bad_domain(methods, values):
     for check in methods:
-        with pytest.raises(ValueError):
+        with pytest.raises((ValueError, TypeError)):
+            check(case(**values))
+
+
+@pytest.mark.parametrize("values", [dict(Poissionsratio=.5), dict(E=math.nan), dict(T1=None),
+                                    dict(Alpha=True)])
+def test_bad_restraint_domain(methods, values):
+    for check in methods[1:]:
+        with pytest.raises((ValueError, TypeError)):
             check(case(**values))

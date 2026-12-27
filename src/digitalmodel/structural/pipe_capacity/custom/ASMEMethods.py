@@ -1,32 +1,44 @@
-"""ASME B31.4 and B31.8 pressure and restrained pipe checks, consistent units."""
+"""ASME B31.4 and B31.8 pressure and restrained pipe checks, consistent units.
+
+Accepted domain: real, finite D, t, S, Pi, Po (no Booleans, NaN, None or text);
+0 < t < D/2; S > 0; F, WeldFactor and T in (0, 1]. Pressure and required wall
+use the outside diameter D at every D/t, as the published formulas
+P = (2 S t / D) F E T of 49 CFR 192.105 (B31.8 Sec. 841.1.1) and
+P = (2 S t / D) E F of 49 CFR 195.106 (B31.4 Sec. 403.2.1) do. The hoop stress
+of the restrained check, S_H = P D / (2 t), uses D as well.
+"""
 
 import math
 
-from digitalmodel.structural.pipe_capacity.api_std_2rd import is_finite_real
-from digitalmodel.structural.pipe_capacity.burst_regime import (
-    barlow_burst_pressure, barlow_required_wall,
-)
+from digitalmodel.common import validate
 
 
 def _allowable(data):
-    for key in ("D", "t", "S", "F", "WeldFactor", "T", "Pi", "Po"):
-        if not is_finite_real(data[key]):
-            raise ValueError(f"{key} must be a finite real number")
-    if not 0 < data["t"] < data["D"] / 2 or data["S"] <= 0:
-        raise ValueError("require 0 < t < D/2 and positive S")
+    for key in ("D", "t", "S", "Pi", "Po"):
+        validate.finite(key, data[key])
+    validate.positive("S", data["S"])
+    validate.in_range("t", data["t"], 0, data["D"] / 2, low_inclusive=False,
+                      high_inclusive=False)
     for key in ("F", "WeldFactor", "T"):
-        if not 0 < data[key] <= 1:
-            raise ValueError(f"{key} must be in (0, 1]")
+        validate.in_range(key, data[key], 0, 1, low_inclusive=False)
     return data["S"] * data["F"] * data["WeldFactor"] * data["T"]
+
+
+def _required_wall(diameter, stress_hoop, net_pressure):
+    """t = (Pi - Po) D / (2 S); zero when there is no net internal pressure."""
+    if net_pressure <= 0:
+        return 0.0
+    wall = net_pressure * diameter / (2 * stress_hoop)
+    if wall >= diameter / 2:
+        raise ValueError("net pressure needs a wall of at least D/2: no pipe meets it")
+    return wall
 
 
 def _pressure(data, wall_key):
     allowable = _allowable(data)
     data.update({
-        "MaximumDesignPressure": barlow_burst_pressure(
-            data["D"], allowable, 30, data["t"], data["Po"]
-        ),
-        wall_key: barlow_required_wall(data["D"], allowable, 30, data["Pi"] - data["Po"]),
+        "MaximumDesignPressure": 2 * data["t"] * allowable / data["D"] + data["Po"],
+        wall_key: _required_wall(data["D"], allowable, data["Pi"] - data["Po"]),
     })
     return data
 
@@ -38,12 +50,11 @@ def _restrained(data, equivalent):
     for key in ("Stress_Axial", "Stress_Moment", "Stress_Torsion"):
         if data.get(key, 0) != 0:
             raise ValueError(f"nonzero {key} is unsupported")
-    for key in ("E", "Alpha", "T1", "T2", "Poissionsratio"):
-        if not is_finite_real(data[key]):
-            raise ValueError(f"{key} must be a finite real number")
-    nu = data["Poissionsratio"]
-    if not 0 < nu < .5 or data["E"] <= 0:
-        raise ValueError("require 0 < Poissionsratio < 0.5 and positive E")
+    for key in ("Alpha", "T1", "T2"):
+        validate.finite(key, data[key])
+    validate.positive("E", data["E"])
+    nu = validate.in_range("Poissionsratio", data["Poissionsratio"], 0, .5,
+                           low_inclusive=False, high_inclusive=False)
     thermal = -data["E"] * data["Alpha"] * (data["T1"] - data["T2"])
     if abs(thermal) >= limit:
         raise ValueError("thermal stress exhausts the unpressurised stress allowance")
@@ -61,7 +72,7 @@ def _restrained(data, equivalent):
     else:
         hoop = (limit - thermal) / nu
         mode, key = "Longitudinal", "Stress_Logitudinal"
-    wall = barlow_required_wall(data["D"], hoop, 30, data["Pi"] - data["Po"])
+    wall = _required_wall(data["D"], hoop, data["Pi"] - data["Po"])
     data.update({
         f"MinimumWallThickness_{mode}": wall, key: limit, "Stress_Hoop": hoop,
         "Stress_Elongation": thermal, "Stress_Axial": 0, "Stress_Moment": 0,

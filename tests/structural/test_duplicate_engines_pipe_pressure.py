@@ -449,11 +449,9 @@ def test_burst_members_agree():
             c["D"], c["smys"], 0.0, c["t"], 0.0
         ),
     }
-    modified_asme = {}
     for name, module in COPIES.items():
-        target = members if name == "asset_integrity" else modified_asme
         for method in ("ASMEB314InternalPressure", "ASMEB318InternalPressure"):
-            target[f"{name}.{method}"] = lambda c, m=module, f=method: getattr(
+            members[f"{name}.{method}"] = lambda c, m=module, f=method: getattr(
                 m.OtherMethodsTobeIncorporated, f
             )(
                 {
@@ -468,13 +466,6 @@ def test_burst_members_agree():
                 }
             )["MaximumDesignPressure"]
     _assert_agree(barlow, members)
-    # Both structural wrappers now use the modified denominator below D/t = 30.
-    _assert_agree(
-        lambda c: 2 * c["smys"] * c["t"] / (
-            c["D"] if c["D"] / c["t"] >= 30 else c["D"] - c["t"]
-        ),
-        modified_asme,
-    )
 
     modified = {
         copy: _copy_method(
