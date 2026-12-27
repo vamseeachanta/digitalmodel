@@ -18,7 +18,7 @@ Every input is made up and generic. Values from a standard carry their clause an
 | Breasting dolphins | at ±32 m, hooks 5.5 m above datum, fender faces on the ship's side line | generic |
 | Barges | two, 2.5 m draft, bitts 4.5 m above keel, two spuds each | generic |
 | Ropes | `megaflex 60 mm` PP/PET (795.3 kN); `force_8 36 mm` HMPE (784.5 kN) with an 11 m `nuflex 72 mm` tail at least 1.25 × stronger | `rope.csv`; tail factor OCIMF MEG4 (2018), figure 1.3, pp. 8-9 |
-| Pretension | balanced inside 5 to 10 % of MBL, target 7.5 % | PIANC MarCom WG 153B (2022), chapter 7, p. 7-166 |
+| Pretension | balanced inside 5 to 10 % of MBL, target 7.5 % | PIANC MarCom WG 153B (2022), chapter 7, p. 7-166 (assumed: clause not confirmed) |
 | Load | 60 kn beam wind off the berth, lateral coefficient 0.9 on 2900 m²: 1523 kN; 100 kN along the berth | wind speed OCIMF MEG4 (2018), section 2; coefficient and current ILLUSTRATIVE |
 | Limits | 50 % of ship design MBL (320 kN), brake 60 % of ship design MBL (384 kN), 25 deg vertical angle | `berth_limits.MEG4_EXAMPLE_LIMITS` (paraphrased; check the book first) |
 

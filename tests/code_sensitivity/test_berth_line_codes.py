@@ -12,6 +12,8 @@ PIANC MarCom WG 153B (2022), 7.5, p. 7-171: brake at 0.60 x 640 = 384.0 kN, not 
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from digitalmodel.code_sensitivity import REGISTRY, code_sensitivity
@@ -110,3 +112,20 @@ def test_meg4_weak_fitted_line_fails():
     m = row(code_sensitivity("berth_line_limit", {**CASE, "tension_kn": 480.0, "line_mbl_kn": 450.0,
                                                   "ship_design_mbl_kn": 1000.0}, MEG4), MEG4)
     assert m["value"] == pytest.approx(225.0) and m["verdict"] is False
+
+
+def test_unconfirmed_ufc_and_pianc_locators_are_marked_assumed():
+    # The second reader confirmed the factor of 3 and the 15 % wet-nylon cut in the 2020 UFC, Table 3-7, but not the
+    # 2026 Table 3-4 locator, nor the PIANC WG 153B brake setting (7.5, p. 7-171) or pretension range (p. 7-166).
+    from digitalmodel.code_sensitivity.registry import BERTH_LINE_LIMIT
+    from digitalmodel.subsea.mooring_analysis.berth_limits import PIANC_WG153B_LIMITS, UFC_4_159_03_LIMITS
+
+    for limit in (*UFC_4_159_03_LIMITS.values(), *PIANC_WG153B_LIMITS.values()):
+        assert "assumed" in limit.source, limit.source
+    res = run()
+    assert "assumed" in row(res, UFC)["basis"] and "assumed" in row(res, PIANC)["basis"]
+    assert BERTH_LINE_LIMIT.note.count("assumed") >= 2
+    doc = (Path(__file__).resolve().parents[2] / "docs/domains/mooring/line-limit-code-spread.md").read_text(encoding="utf-8")
+    for cell in ("Table 3-4, assumed", "Table 3-4, note b, assumed", "7.5, p. 7-171, assumed",
+                 "p. 7-166, assumed"):
+        assert cell in doc, cell

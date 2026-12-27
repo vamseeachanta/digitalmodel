@@ -426,16 +426,17 @@ BERTH_LINE_LIMIT = ModuleEntry(
                   "minimum quasi-static factor of safety on new break strength"),
         CodeEntry(_PIANC_153B, f"{_BERTH_LIMITS}.PIANC_WG153B_LIMITS", r.berth_line_pianc,
                   "winch brake setting as a share of ship design MBL",
-                  not_comparable=lambda inputs: "gives the winch brake setting (7.5, p. 7-171) and a typical "
-                  "pretension (p. 7-166); a working limit of the line itself is not established from the clauses "
+                  not_comparable=lambda inputs: "gives the winch brake setting (7.5, p. 7-171, assumed) and a "
+                  "typical pretension (p. 7-166, assumed); a working limit of the line itself is not established from the clauses "
                   "held"),
     ),
     other_codes=(OtherCode("BS 6349-4:2014", "not established: its clauses on mooring line loads and pretension "
                                              "are not held in a public source the repository can cite"),),
     note="MEG4 uses 50 % of ship design MBL for synthetic lines and 55 % for wire. "
-         "UFC divides new line strength by 3 and reduces wet nylon strength by 15 %. "
-         "MEG4 and PIANC use 60 % of ship design MBL for the brake. "
-         "PIANC gives a typical pretension range of 5 to 10 % of MBL.",
+         "UFC divides new line strength by 3 and reduces wet nylon strength by 15 % (2020 edition, Table 3-7; "
+         "the 2026 Table 3-4 locator is assumed). "
+         "MEG4 and PIANC use 60 % of ship design MBL for the brake (PIANC 7.5, p. 7-171, assumed). "
+         "PIANC gives a typical pretension range of 5 to 10 % of MBL (p. 7-166, assumed).",
     check_inputs=_check_berth_line,
 )
 

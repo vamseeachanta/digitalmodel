@@ -43,7 +43,8 @@ def test_boolean_override():
     armour = TensileArmour(0.002, 30, 1400e6, 0.12, 0.006)
     with pytest.raises(ValueError, match="utilisation_factor"):
         verify_flexible_pipe(armour, 1.5e6, 5, 4, edition="2008", utilisation_factor=True)
-    # API 17J (2008), Table 6 normal. (866.025 + 124.2) / 938 MPa.
+    # 0.67 normal-operation factor, assumed from API 17J (2008), Table 6: the row is not confirmed from the
+    # standard (the February 2009 errata do not establish it). (866.025 + 124.2) / 938 MPa.
     result = verify_flexible_pipe(armour, 1.5e6, 5, 4, edition="2008")
     assert result.u_combined == pytest.approx(1.05568, abs=1e-5)
     assert not result.passes

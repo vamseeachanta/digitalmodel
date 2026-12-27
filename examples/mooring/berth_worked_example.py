@@ -106,7 +106,7 @@ LINES = (  # name, chock, far body, fitting, number of lines
 )
 SPECS = tuple(LineSpec(n, "ship", c, b, f, LINE_MBL_KN, k) for n, c, b, f, k in LINES)
 
-# Pretension: PIANC MarCom WG 153B (2022), chapter 7, p. 7-166 gives 5 to 10 % of MBL as typical; target the middle.
+# Pretension: PIANC MarCom WG 153B (2022), chapter 7, p. 7-166 (assumed: clause not confirmed) gives 5 to 10 % of MBL as typical; target the middle.
 PRETENSION_RANGE_PERCENT = (5.0, 10.0)
 PRETENSION_TARGET_PERCENT = 7.5
 
@@ -365,7 +365,7 @@ def render(res: dict) -> str:
         f'<p>Load: {res["wind_kn"]:.0f} kN off the berth (60 kn beam wind, coefficient {LATERAL_COEFFICIENT}, '
         f'ILLUSTRATIVE) and {ALONG_BERTH_KN:.0f} kN along it. Pretension balanced inside '
         f'{PRETENSION_RANGE_PERCENT[0]:g} to {PRETENSION_RANGE_PERCENT[1]:g} % of MBL (PIANC MarCom WG 153B (2022), '
-        f'p. 7-166), target {PRETENSION_TARGET_PERCENT} %.</p>',
+        f'p. 7-166, assumed), target {PRETENSION_TARGET_PERCENT} %.</p>',
         _table(("Rope", "Case", "Highest line util. (tension / 0.50 MBL)", "Highest brake util.",
                 "Steepest line (deg)", "Sway / surge (m)", "Lowest fender reaction (kN)", "Status"), rows),
         '<p>Table 1. Static balance under the steady load. Utilisation is demand over limit; 1.000 is at the '

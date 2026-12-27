@@ -60,19 +60,20 @@ MEG4_EXAMPLE_LIMITS = {
 #: UFC 4-159-03, Moorings, Digital UFC version 12/04/2026 (published 4 December 2026 on digital.wbdg.org; it
 #: supersedes the PDF of 12 March 2020). 3-2.8, Table 3-4 gives minimum quasi-static factors of safety on new break
 #: strength; the values are those of the 2020 edition, Table 3-7, p. 23. The digital edition has no page numbers.
+#: The 2020 Table 3-7 gives the factor of 3 and the 15 % wet-nylon cut; the 2026 Table 3-4 locator is assumed.
 _UFC_2026 = "UFC 4-159-03 (Digital UFC, version 12/04/2026)"
 UFC_4_159_03_LIMITS = {
-    "line_fraction_synthetic": Limit(1 / 3.0, f"{_UFC_2026}, 3-2.8, Table 3-4: factor of safety 3.0 on new synthetic line"),
-    "line_fraction_wire": Limit(1 / 3.0, f"{_UFC_2026}, 3-2.8, Table 3-4: factor of safety 3.0 on new wire rope"),
+    "line_fraction_synthetic": Limit(1 / 3.0, f"{_UFC_2026}, 3-2.8, Table 3-4: factor of safety 3.0 on new synthetic line (assumed: locator not confirmed against the published text)"),
+    "line_fraction_wire": Limit(1 / 3.0, f"{_UFC_2026}, 3-2.8, Table 3-4: factor of safety 3.0 on new wire rope (assumed: locator not confirmed against the published text)"),
     "wet_nylon_strength_factor": Limit(
-        0.85, f"{_UFC_2026}, Table 3-4, note b: effective strength of wet nylon less 15 %"
+        0.85, f"{_UFC_2026}, Table 3-4, note b: effective strength of wet nylon less 15 % (assumed: locator not confirmed against the published text)"
     ),
 }
 
 #: PIANC MarCom WG 153B (2022). Paraphrased, see docs/domains/mooring/berth-pretension.md table 3. It gives the winch
 #: brake setting; a working limit of the line itself is not established from the clauses held in this repository.
 PIANC_WG153B_LIMITS = {
-    "brake_fraction_of_ship_mbl": Limit(0.60, "PIANC MarCom WG 153B (2022), 7.5, p. 7-171, winch brake setting"),
+    "brake_fraction_of_ship_mbl": Limit(0.60, "PIANC MarCom WG 153B (2022), 7.5, p. 7-171, winch brake setting (assumed: clause not confirmed from the book)"),
 }
 
 
