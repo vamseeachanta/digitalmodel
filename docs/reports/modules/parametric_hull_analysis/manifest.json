@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "0a71348049f22d4343307995035f2862df2317d28141a97306bc93b90deb63cc",
     "changes.json": "c0dd1147392619ea3d6bf182ec667eb3d61b3b0c37833ba4e7bf01dc84752d76",
-    "index.html": "ed20f95058574261fe96c1d889899c6beda73521728cc293574f31c058cb43b9",
+    "index.html": "8a3ac805dff5b794b47a5a4f18c4f87c4de7934fa62a7758a01281fb5fd87d21",
     "results.json": "388aba694a6c3964e5fcd0065b2c62f6042763b3e2075d1391b246403daa2594"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -17,7 +17,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/__init__.py": "0a306089d172c28ceee0d6e97959ffcba851bae7ce68c9074392a8f4f17408a4",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/docs/agent-pack.md": "cd018894d101185074c3061cd811d55fb99841504f4bdd9c1caa26802918ddd3",
-    "src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py": "c1afc3cef47d87292a706a623109b639ffd115291ffa16abd26cec3aa062633e",
+    "src/digitalmodel/hydrodynamics/parametric_hull_analysis/forward_speed.py": "5fc4923f0390147872993ea529f98cda43da5692332c97f7904c90c6820ae949",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/models.py": "e62059cd5495b4ae1f7e66cd92666b26fa4a8233677139046b961d393fd95be1",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/passing_ship_sweep.py": "6a60912640a5856a647bba40888efd58419f6f8383777192c2b2f8875f3aa50f",
     "src/digitalmodel/hydrodynamics/parametric_hull_analysis/shallow_water.py": "75fc0b33ffb456664d101d9d96d860dda9fd488fe90b1fce994c8becede9f6fd",

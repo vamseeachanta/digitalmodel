@@ -137,8 +137,9 @@ def _check_dispersion_range(omega: np.ndarray, water_depth: float, g: float) -> 
     """Refuse a positive omega whose omega^2, omega^2 / g or omega^2 h / g leaves float range (#6392).
 
     Each term must be finite and at least the smallest normal double
-    (``np.finfo(float).tiny``, about 2.2e-308); an overflow returned inf or
-    the floor 1e-12 and an underflow returned inf. This is a floating-point
+    (``np.finfo(float).tiny``, about 2.2e-308). Before, an overflow of
+    omega^2 returned inf, and an underflow returned the floor 1e-12 (0.0 in
+    deep water), both without an error. This is a floating-point
     domain check, not a physical limit. ``omega = 0`` keeps its floor value
     and is not checked; ``water_depth = inf`` (deep water) skips the depth term.
     """
