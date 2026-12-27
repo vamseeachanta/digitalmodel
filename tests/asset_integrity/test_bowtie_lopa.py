@@ -784,3 +784,13 @@ def test_sif_inputs_accept_numpy_integers():
     req = required_sif(np.int32(1), np.int64(10))
     assert req.required_pfd == 0.1
     assert req.check(np.float32(0.05)).meets
+
+
+@pytest.mark.parametrize("target", [1e-5, 1e-6, 1e-7])
+def test_displayed_pfd_limit_passes_the_numeric_check(target):
+    req = required_sif(target, 1.5e-5)
+    limit = float(req.message.split("<= ")[1])
+    assert req.check(limit).meets
+    assert limit == req.required_pfd
+    if target == 1e-6:
+        assert not req.check(0.0667).meets

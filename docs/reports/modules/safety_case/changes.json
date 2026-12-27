@@ -5,8 +5,13 @@
     "revision": "A"
   },
   {
+    "change": "Define the release and exposure endpoints, retain the exact PFD limit and distinguish the assumed SIL bands from the software cap.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
     "change": "Bow-tie mitigation now checks for elements shared with initiating causes and credited preventive barriers. The two-threat example has no such overlap and its consequence frequency is unchanged.",
     "date": "2026-12-27",
-    "revision": "B"
+    "revision": "C"
   }
 ]
