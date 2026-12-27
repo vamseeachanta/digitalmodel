@@ -15,9 +15,11 @@ from digitalmodel.hydrodynamics.added_resistance import (
     Status,
 )
 from digitalmodel.hydrodynamics.added_resistance.energy import (
+    complex_vector,
     radiated_energy_table,
     relative_vertical_velocity,
     sectional_energy,
+    wave_frequencies,
 )
 
 
@@ -229,3 +231,34 @@ def test_sectional_energy_refuses_bad_arrays(bad):
         sectional_energy(bad, [2, 4, 2], [1, 1, 1], 1)
     with pytest.raises((TypeError, ValueError), match="sectional damping"):
         sectional_energy([0, 2, 4], bad, [1, 1, 1], 1)
+
+
+@pytest.mark.parametrize("bad", [*BAD_SCALARS, float("inf"), 0, -1, 1e-320])
+def test_wave_frequencies_reject_invalid_wavelength(bad):
+    with pytest.raises((TypeError, ValueError), match="wavelength|frequency"):
+        wave_frequencies(Ship(100, 20, 80, 6, 1000, 4), OperatingPoint(1, 0), bad)
+
+
+def test_signed_encounter_frequency():
+    # MIT Marine Hydrodynamics (2005) lecture 20 §6.2.4 (6), deep water.
+    # k=1, omega=2. Following seas at U=3 give omega_e=2-3=-1.
+    ship = Ship(100, 20, 80, 6, 1000, 4)
+    assert wave_frequencies(ship, OperatingPoint(3, 180), 2 * math.pi) == (2, -1)
+
+
+@pytest.mark.parametrize("count", [True, np.bool_(True), None, "1", 1.0, 0, -1])
+def test_complex_vector_requires_positive_integer_count(count):
+    with pytest.raises(ValueError, match="count"):
+        complex_vector([1j], count, "motion")
+
+
+def test_nonfinite_derived_quantities_are_refused():
+    from digitalmodel.hydrodynamics.added_resistance import radiated_energy_resistance
+
+    with pytest.raises(ValueError, match="cycle"):
+        sectional_energy(X, B, V, 1e-310)
+    with pytest.raises(ValueError, match="velocity"):
+        relative_vertical_velocity(X, 1e308, 3, 1, 1, V, speed_m_s=0)
+    # Overflow in g*k used to produce a plausible zero force.
+    with pytest.raises(ValueError, match="frequency"):
+        radiated_energy_resistance(**dict(GOOD, wavelength_m=1, gravity_m_s2=1e308))
