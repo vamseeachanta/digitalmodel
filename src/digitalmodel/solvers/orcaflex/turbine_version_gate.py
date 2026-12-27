@@ -63,6 +63,21 @@ def contains_turbines(data: Any) -> bool:
     return isinstance(data, dict) and bool(data.get("Turbines"))
 
 
+def _merged_turbines(documents: Any) -> dict:
+    """One mapping holding the turbines of every YAML document in a text data file.
+
+    OrcaFlex text data files may hold several documents (``---``); a turbine in any
+    of them must be checked, and a file without one passes.
+    """
+    turbines: list = []
+    for document in documents:
+        if not contains_turbines(document):
+            continue
+        section = document["Turbines"]
+        turbines.extend(section if isinstance(section, list) else [section])
+    return {"Turbines": turbines} if turbines else {}
+
+
 def blade_data_format(data: Any) -> str | None:
     """``"pre-12"``, ``"12"`` or None, from the blade data names of the turbines.
 
@@ -98,7 +113,7 @@ def turbine_version_issue(
     if target < TURBINE_TEXT_BREAK:
         return None
     if data is None:
-        data = yaml.load(text, Loader=_SAFE_LOADER)
+        data = _merged_turbines(yaml.load_all(text, Loader=_SAFE_LOADER))
     if not contains_turbines(data):
         return None
     blades = blade_data_format(data)

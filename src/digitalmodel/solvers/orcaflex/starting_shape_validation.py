@@ -106,7 +106,9 @@ def _has_dependencies(value: Any, seen: set[int] | None = None) -> bool:
         return False
     seen.add(id(value))
     if isinstance(value, dict):
-        if {"BaseFile", "BaseFileNoTracking", "IncludeFile", "includefile"}.intersection(value):
+        # Orcina Restart analyses: RestartingFrom loads the parent and inherits its state.
+        if {"BaseFile", "BaseFileNoTracking", "IncludeFile", "includefile",
+                "RestartingFrom"}.intersection(value):
             return True
         value = value.values()
     return any(_has_dependencies(item, seen) for item in value)
@@ -137,7 +139,7 @@ def validate_starting_shapes(model: dict) -> list[StartingShapeFinding]:
             ))
 
         if unresolved:
-            add("table", "NOT_EVALUATED", "Unresolved BaseFile or include dependencies")
+            add("table", "NOT_EVALUATED", "Unresolved BaseFile, include or restart dependencies")
             continue
         _validate_line(line, si, add)
     return findings

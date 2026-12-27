@@ -121,6 +121,12 @@ def test_input_digest_hashes_references_inside_the_model_folder(tmp_path):
     "- IncludeFile: ../outside.yml",
     "RestartingFrom: \"../outside.yml\"",
     "IncludeFile: missing.yml",
+    "Lines: [{IncludeFile: ../outside.yml}]",
+    '{"BaseFileNoTracking": "../outside.yml"}',
+    '"Base\\u0046ile": ../outside.yml',
+    "---\nEnvironment: {BaseFile: ../outside.yml}",
+    "Lines: [{IncludeFile: ../outside.yml}, {: broken",
+    "IncludeFile: [../outside.yml]",
 ))
 def test_input_digest_refuses_references_it_cannot_hash(tmp_path, reference):
     """#2519: a reference outside the folder (or to no file) would load unhashed."""
@@ -130,6 +136,25 @@ def test_input_digest_refuses_references_it_cannot_hash(tmp_path, reference):
     (model / "master.yml").write_text(f"General: {{}}\n{reference}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="model folder"):
         pr.input_digest(model / "master.yml", {"case_id": "C1", "analysis": "statics"})
+
+
+def test_flow_style_master_refuses_external_parent(tmp_path):
+    """Review round 2, point 2: a flow mapping master over an outside parent (100 m, then 200 m)."""
+    model = tmp_path / "model"
+    model.mkdir()
+    (tmp_path / "outside.yml").write_text("Environment: {WaterDepth: 100}\n", encoding="utf-8")
+    (model / "master.yml").write_text("{BaseFileNoTracking: ../outside.yml}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="outside the model folder"):
+        pr.input_digest(model / "master.yml", {"case_id": "C1", "analysis": "statics"})
+
+
+def test_flow_style_reference_inside_folder_is_hashed(tmp_path):
+    (tmp_path / "parent.yml").write_text("Environment: {WaterDepth: 100}\n", encoding="utf-8")
+    (tmp_path / "master.yml").write_text("{BaseFileNoTracking: parent.yml}\n", encoding="utf-8")
+    case = {"case_id": "C1", "analysis": "statics"}
+    before = pr.input_digest(tmp_path / "master.yml", case)
+    (tmp_path / "parent.yml").write_text("Environment: {WaterDepth: 200}\n", encoding="utf-8")
+    assert pr.input_digest(tmp_path / "master.yml", case) != before
 
 
 def test_input_digest_refuses_absolute_reference_outside(tmp_path):
@@ -370,7 +395,7 @@ def test_input_digest_covers_non_yaml_model_files(tmp_path):
     assert pr.input_digest(tmp_path / "master.yml", case) != d0
 
 
-def _run_test_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False, error=None, channels=None):
+def _run_test_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False, error=None, channels=None, params=None):
     class Model:
         def __init__(self, path, *, threadCount):
             self.state = "static"
@@ -398,6 +423,8 @@ def _run_test_extract(monkeypatch, tmp_path, *, attempt=1, keep_sim=False, error
     monkeypatch.setattr(pr, "_api", lambda pin, dll: (ofx, "11.6c"))
     monkeypatch.setattr(pr, "_adapter", lambda path: Adapter())
     case = {"case_id": "F1", "analysis": "statics"}
+    if params is not None:
+        case["params"] = params
     prepared = Adapter().build(case, tmp_path / "prepared")
     return pr.run_one(case, adapter="x:y", out_dir=str(tmp_path), attempt=attempt, keep_sim=keep_sim,
                       admitted_input_sha256=control_fingerprint(prepared, case),
@@ -795,3 +822,25 @@ def test_nonfinite_completion_time(field):
 def test_invalid_attempt_limit(tmp_path, limit):
     with pytest.raises(ValueError, match="max_attempts"):
         pr.run_cases([], adapter="x:y", out_dir=tmp_path, max_attempts=limit)
+
+
+@pytest.mark.parametrize("params, status", [({"mud_density_kg_m3": 1200}, "ok"),
+                                            ({"mud_density_kg_m3": 1500}, "extraction_failed"),
+                                            ({}, "extraction_failed")])
+def test_reextract_requires_the_solved_case_parameters(monkeypatch, tmp_path, params, status):
+    rec = _run_test_extract(monkeypatch, tmp_path, keep_sim=True, channels={"peak_kN": 100},
+                            params={"mud_density_kg_m3": 1200})
+    assert rec["status"] == "ok" and rec["case_sha256"]
+    result = pr.reextract({"case_id": "F1", "analysis": "statics", "params": params},
+                          adapter="x:y", out_dir=tmp_path, ledger_record=rec)
+    assert result["status"] == status, result["message"]
+    if status != "ok":
+        assert "case_sha256" in result["message"]
+
+
+def test_reextract_refuses_a_ledger_without_case_digest(monkeypatch, tmp_path):
+    rec = _run_test_extract(monkeypatch, tmp_path, keep_sim=True, channels={"peak_kN": 100})
+    rec.pop("case_sha256")
+    result = pr.reextract({"case_id": "F1", "analysis": "statics"},
+                          adapter="x:y", out_dir=tmp_path, ledger_record=rec)
+    assert result["status"] == "extraction_failed" and "case_sha256" in result["message"]

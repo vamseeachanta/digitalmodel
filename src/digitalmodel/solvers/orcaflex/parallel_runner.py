@@ -53,6 +53,8 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any, Iterable
 
+import yaml
+
 from digitalmodel.common.validate import finite, positive
 
 from .qa_admission import AdmissionContext, AdmissionRefused
@@ -193,24 +195,70 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+_REFERENCE_KEYS = ("BaseFile", "BaseFileNoTracking", "IncludeFile", "RestartingFrom")
 _REFERENCE_LINE = re.compile(
     r"^[ \t]*(?:-[ \t]+)?(['\"]?)(BaseFile|BaseFileNoTracking|IncludeFile|RestartingFrom)\1[ \t]*:[ \t]*(.*?)[ \t]*$")
+_REFERENCE_WORD = re.compile(r"(BaseFile|BaseFileNoTracking|IncludeFile|RestartingFrom)", re.IGNORECASE)
+
+
+class _AnyTagLoader(yaml.SafeLoader):
+    """Safe loader that reads an unknown local tag as its untagged node."""
+
+
+def _construct_untagged(loader, suffix, node):
+    if isinstance(node, yaml.MappingNode):
+        return loader.construct_mapping(node, deep=True)
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node, deep=True)
+    return loader.construct_scalar(node)
+
+
+_AnyTagLoader.add_multi_constructor("!", _construct_untagged)
+
+
+def _yaml_references(node, found: list[tuple[str, object]]) -> None:
+    """Collect (key, value) for every reference key in every mapping, at any depth."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if isinstance(key, str) and key.strip().casefold() in {k.casefold() for k in _REFERENCE_KEYS}:
+                found.append((key.strip(), value))
+            _yaml_references(value, found)
+    elif isinstance(node, list):
+        for item in node:
+            _yaml_references(item, found)
+
+
+def _check_reference_target(root: Path, base: Path, path: Path, where: str, key: str, value: str) -> None:
+    target = (path.parent / value.replace("\\", "/")).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f"{where}: {key} {value!r} resolves outside the model folder; "
+                         "the referenced input would not enter the input digest")
+    if not target.is_file():
+        raise ValueError(f"{where}: {key} {value!r} names no file in the model folder")
 
 
 def _check_reference_closure(root: Path, files: list[Path]) -> None:
     """Refuse file references that leave ``root`` or name no file below it.
 
-    The scan is textual so it also covers YAML that a safe loader would refuse.
-    Quoted values are unquoted; empty values and comments are ignored.
+    Two passes per YAML file. A textual pass reads block-style ``Key: value`` lines, so it also
+    covers YAML that a safe loader would refuse. A parsed pass reads every document and every
+    mapping key at any depth (block, flow ``{BaseFile: x}``, quoted or escaped keys). A file the
+    loader cannot parse may not mention a reference key outside a block-style line, because that
+    reference could neither be resolved nor hashed. Quoted values are unquoted; empty values and
+    comments are ignored; a reference whose value is not text is refused.
     """
     base = root.resolve()
     for path in files:
         if path.suffix.lower() not in (".yml", ".yaml"):
             continue
         text = path.read_text(encoding="utf-8-sig", errors="replace")
+        rel = path.relative_to(root).as_posix()
+        unmatched: list[int] = []
         for number, line in enumerate(text.splitlines(), 1):
             match = _REFERENCE_LINE.match(line)
             if not match:
+                if not line.lstrip().startswith("#") and _REFERENCE_WORD.search(line):
+                    unmatched.append(number)
                 continue
             _, key, value = match.groups()
             value = value.split(" #", 1)[0].strip()
@@ -218,13 +266,35 @@ def _check_reference_closure(root: Path, files: list[Path]) -> None:
                 value = value[1:-1]
             if not value or value.startswith("#"):
                 continue
-            target = (path.parent / value.replace("\\", "/")).resolve()
-            where = f"{path.relative_to(root).as_posix()}:{number}"
-            if not target.is_relative_to(base):
-                raise ValueError(f"{where}: {key} {value!r} resolves outside the model folder; "
-                                 "the referenced input would not enter the input digest")
-            if not target.is_file():
-                raise ValueError(f"{where}: {key} {value!r} names no file in the model folder")
+            _check_reference_target(root, base, path, f"{rel}:{number}", key, value)
+        try:
+            documents = list(yaml.load_all(text, Loader=_AnyTagLoader))  # noqa: S506 - safe loader subclass
+        except yaml.YAMLError as exc:
+            if unmatched:
+                raise ValueError(f"{rel}:{unmatched[0]}: a file reference outside a block-style line in YAML "
+                                 "that cannot be parsed; it could not be resolved in the model folder") from exc
+            continue
+        found: list[tuple[str, object]] = []
+        for document in documents:
+            _yaml_references(document, found)
+        for key, value in found:
+            if value is None or (isinstance(value, str) and not value.strip()):
+                continue
+            if not isinstance(value, str):
+                raise ValueError(f"{rel}: {key} {value!r} is not a file name; "
+                                 "the referenced input could not enter the input digest")
+            _check_reference_target(root, base, path, rel, key, value.strip())
+
+
+def case_digest(case: dict) -> str:
+    """SHA-256 of the canonical case JSON (sorted keys, compact, NaN refused).
+
+    The ledger keeps it so a re-extraction can prove it was given the parameters the
+    ``.sim`` was solved with; ``input_digest`` alone cannot be recomputed without the
+    built model folder.
+    """
+    return hashlib.sha256(json.dumps(case, sort_keys=True, separators=(",", ":"),
+                                     allow_nan=False).encode()).hexdigest()
 
 
 def input_digest(master: Path, case: dict) -> str:
@@ -356,6 +426,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         t = time.perf_counter()
         master = Path(ad.build(case, work / "model"))
         rec["input_sha256"] = input_digest(master, case)
+        rec["case_sha256"] = case_digest(case)
         timings["build"] = time.perf_counter() - t
 
         phase = "admission"
@@ -483,7 +554,9 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
               expected_dll: str = "11.6c", tag: str = "reextract") -> dict:
     """Extract a kept ``.sim`` again with the adapter's current ``extract`` (no re-solve).
 
-    The ``.sim`` must still carry the digest of ``ledger_record`` and the DLL must equal the recorded one. The new
+    The case must carry the ledger's ``case_id``, ``analysis`` and ``case_sha256`` (the canonical case JSON the
+    ``.sim`` was solved with; a record without it is refused), the ``.sim`` must still carry the digest of
+    ``ledger_record`` and the DLL must equal the recorded one. The new
     results go to ``reextractions/<case>/<tag>.json`` and a successful ledger record (``event`` = ``tag``, with the original
     input digest and solver version) is appended, so the latest ok record points at the new results. If that
     append fails, the record is returned with ``ledger_error`` instead of raising."""
@@ -491,12 +564,14 @@ def reextract(case: dict, *, adapter: str, out_dir: str | Path, ledger_record: d
     cid = case["case_id"]
     rec = {k: ledger_record.get(k) for k in ("case_id", "attempt", "analysis", "input_sha256", "orcaflex_dll",
                                               "sim_sha256", "sim_bytes", "sim_kept", "threads",
-                                              "qa_evidence_sha256")}
+                                              "qa_evidence_sha256", "case_sha256")}
     rec.update(event=tag, started_utc=_utc(), results_path=None, results_sha256=None, message="")
     t0 = time.perf_counter()
     try:
         if cid != rec["case_id"] or case["analysis"] != rec["analysis"]:
             raise ValueError("case_id or analysis differs from the ledger record")
+        if not rec["case_sha256"] or case_digest(case) != rec["case_sha256"]:
+            raise ValueError("case parameters differ from the ledger record (case_sha256)")
         if not CASE_ID.fullmatch(tag):
             raise ValueError("invalid re-extraction tag")
         sim = out / ledger_record["sim_kept"]

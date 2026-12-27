@@ -140,3 +140,17 @@ def test_quoted_turbine_key_cannot_bypass_version_check(tmp_path):
     path.write_text(OLD_HEADER + SECTIONS_TURBINE.replace("Turbines:", "'Turbines':"))
     with pytest.raises(TurbineTextFileError):
         check_before_load(path, "12.0")
+
+
+def test_turbine_free_multi_document_model_passes(tmp_path):
+    """Review round 2, point 3: Orcina text data files may hold several documents."""
+    path = tmp_path / "multi.yml"
+    path.write_text("General: {UnitsSystem: SI}\n---\nEnvironment: {WaterDepth: 100}\n")
+    assert check_before_load(path, "12.0") is None
+
+
+def test_turbine_in_a_later_document_is_checked(tmp_path):
+    path = tmp_path / "multi.yml"
+    path.write_text(OLD_HEADER + "General: {UnitsSystem: SI}\n---\n" + SECTIONS_TURBINE)
+    with pytest.raises(TurbineTextFileError):
+        check_before_load(path, "12.0")

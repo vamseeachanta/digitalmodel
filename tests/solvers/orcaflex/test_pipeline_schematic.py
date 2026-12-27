@@ -436,6 +436,8 @@ Lines:
     Connection, ConnectionX, ConnectionY, ConnectionZ:
       - [Free, 0, 0, -20]
       - [Fixed, 100, 0, -20]
+    LineType, Length, NumberOfSegments:
+      - [pipe, 100, 4]
     StartingShapeX, StartingShapeY, StartingShapeZ, StartingShapeAzm, StartingShapeDec, StartingShapeGamma:
       - [0, 0, -20, 0, 90, 0]
       - [25, 0, -20, 0, 90, 0]
@@ -503,3 +505,71 @@ def test_fixed_position_retains_declared_rotational_stiffness(straight_pipe):
         "    Attachments:"))
     end = straight_pipe.parse_model().boundary_conditions[0]
     assert end.properties["ConnectionxBendingStiffness"] == 0
+
+
+def _rewrite(generator, old, new):
+    path = generator.yaml_file
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new))
+
+
+def _marker(generator, name):
+    return next(b for b in generator.parse_model().boundary_conditions if b.name == name)
+
+
+def test_attachment_snaps_to_nearest_reference_node(straight_pipe):
+    """Review round 2, point 4: 35 m from End B is reference arc 65 m; nodes at 50 and 75 m."""
+    _rewrite(straight_pipe, "AttachmentPosition: [0, 0, 25, End B]", "AttachmentPosition: [0, 0, 35, End B]")
+    assert _marker(straight_pipe, "Buoyancy Zone Start").position == pytest.approx((75, 0, -20))
+
+
+@pytest.mark.parametrize("sections", ["[pipe, 100, 4]", "[pipe, 100, ~, 25]"])
+def test_stretched_line_uses_reference_arc(straight_pipe, sections):
+    """100 m reference line stretched to 102 m: reference arc 38 m is nearest node 3 (50 m), at X = 51 m."""
+    text = straight_pipe.yaml_file.read_text()
+    for k in range(5):
+        text = text.replace(f"[{25 * k}, 0, -20, 0, 90, 0]", f"[{25.5 * k}, 0, -20, 0, 90, 0]")
+    text = text.replace("Fixed, 100, 0, -20", "Fixed, 102, 0, -20").replace(
+        "InitialPosition: [0, 0, 25]", "InitialPosition: [0, 0, 38]")
+    text = text.replace("LineType, Length, NumberOfSegments:\n      - [pipe, 100, 4]",
+                        "LineType, Length, NumberOfSegments, TargetSegmentLength:\n      - " + sections)
+    straight_pipe.yaml_file.write_text(text)
+    assert _marker(straight_pipe, "Buoyancy - float").position == pytest.approx((51, 0, -20))
+    # End B distance 25 m is reference arc 75 m, node 4 at X = 76.5 m.
+    assert _marker(straight_pipe, "Buoyancy Zone Start").position == pytest.approx((76.5, 0, -20))
+
+
+@pytest.mark.parametrize("row", ["[pipe, 100, 5]", "[pipe, .nan, 4]", "[pipe, 100, true]",
+                                 "[pipe, 100, 2.5]", "[pipe, ~, 4]", "[pipe, -100, 4]", "[pipe, 100, 0]"])
+def test_invalid_segmentation_is_refused(straight_pipe, row):
+    _rewrite(straight_pipe, "[pipe, 100, 4]", row)
+    with pytest.raises((ValueError, TypeError)):
+        straight_pipe.parse_model()
+
+
+def test_missing_sections_are_refused(straight_pipe):
+    _rewrite(straight_pipe, "    LineType, Length, NumberOfSegments:\n      - [pipe, 100, 4]\n", "")
+    with pytest.raises(ValueError, match="section"):
+        straight_pipe.parse_model()
+
+
+@pytest.mark.parametrize("value", [np.int32(4), np.int64(4), 4.0])
+def test_numpy_segment_count_is_accepted(value):
+    pipeline = {"LineType, Length, NumberOfSegments": [["pipe", 100, value]]}
+    arcs = PipelineSchematicGenerator._node_reference_arcs(pipeline, 5)
+    assert arcs.tolist() == [0, 25, 50, 75, 100]
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(4, "s"), np.bool_(True), 4 + 0j, "4", None])
+def test_odd_segment_count_is_refused(value):
+    pipeline = {"LineType, Length, NumberOfSegments": [["pipe", 100, value]]}
+    with pytest.raises((ValueError, TypeError)):
+        PipelineSchematicGenerator._node_reference_arcs(pipeline, 5)
+
+
+@pytest.mark.parametrize("value", [".nan", "-1", "true", "101", "~", "'25'"])
+def test_invalid_attachment_distance_is_refused(straight_pipe, value):
+    _rewrite(straight_pipe, "AttachmentPosition: [0, 0, 25, End B]", f"AttachmentPosition: [0, 0, {value}, End B]")
+    with pytest.raises((ValueError, TypeError)):
+        straight_pipe.parse_model()

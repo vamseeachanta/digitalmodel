@@ -20,6 +20,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from digitalmodel.common import fast_yaml
+from digitalmodel.common.validate import non_negative, positive
 from loguru import logger
 
 # Optional OrcaFlex API access.
@@ -302,12 +303,18 @@ class PipelineSchematicGenerator:
 
         pipeline = self._raw_yaml["Lines"]["pipeline"]
         path_x, path_y, path_z = self._parse_pipeline_path()
-        arc_lengths = self._calculate_arc_lengths(path_x, path_y, path_z)
+        node_arcs = None  # reference (unstretched) arc length of each node, read on first use
 
-        def from_a(distance, end):
-            if end not in ("End A", "End B") or not 0 <= distance <= arc_lengths[-1]:
+        def nearest_node(distance, end):
+            """Index of the node whose reference arc length is closest (Orcina attachments)."""
+            nonlocal node_arcs
+            if node_arcs is None:
+                node_arcs = self._node_reference_arcs(pipeline, len(path_x))
+            distance = non_negative("pipeline attachment z (m)", distance)
+            if end not in ("End A", "End B") or distance > node_arcs[-1]:
                 raise ValueError("invalid pipeline attachment distance or reference end")
-            return arc_lengths[-1] - distance if end == "End B" else distance
+            arc = node_arcs[-1] - distance if end == "End B" else distance
+            return int(np.argmin(np.abs(node_arcs - arc))), arc
 
         connections = _table(pipeline, ("Connection",)) or []
         end_a = pipeline.get("EndAConnection", connections[0]["Connection"] if connections else None)
@@ -359,8 +366,7 @@ class PipelineSchematicGenerator:
                     continue
 
                 if connection.lower() == "pipeline":
-                    arc = from_a(pos[2], buoy.get("ConnectionzRelativeTo", "End A"))
-                    node = int(np.argmin(np.abs(arc_lengths - arc)))
+                    node, _ = nearest_node(pos[2], buoy.get("ConnectionzRelativeTo", "End A"))
                     origin = np.array([path_x[node], path_y[node], path_z[node]])
                     if pos[0] or pos[1]:
                         # Orcina line axes at the connected node, in azimuth, declination, gamma order.
@@ -455,17 +461,18 @@ class PipelineSchematicGenerator:
                     att_pos = att.get("AttachmentPosition", [0, 0, 0])
                     if len(att_pos) >= 3:
                         end = att_pos[3] if len(att_pos) > 3 else att.get("AttachmentzRelativeTo", "End A")
-                        arc_positions.append(from_a(att_pos[2], end))
+                        arc_positions.append(nearest_node(att_pos[2], end))
 
                 if arc_positions:
-                    min_arc = min(arc_positions)
-                    max_arc = max(arc_positions)
+                    min_node, min_arc = min(arc_positions, key=lambda item: item[1])
+                    max_node, max_arc = max(arc_positions, key=lambda item: item[1])
                     count = len(arc_positions)
 
-                    # Get positions at start, middle, and end of buoyancy region
-                    key_arcs = [min_arc, (min_arc + max_arc) / 2, max_arc]
-                    for i, arc in enumerate(key_arcs):
-                        pos = self._interpolate_position(arc, arc_lengths, path_x, path_y, path_z)
+                    # Start and end are the nodes carrying the first and last module;
+                    # the middle marker is the node nearest the mid reference arc.
+                    mid_node, _ = nearest_node((min_arc + max_arc) / 2, "End A")
+                    for i, node in enumerate((min_node, mid_node, max_node)):
+                        pos = (float(path_x[node]), float(path_y[node]), float(path_z[node]))
                         label = ["Start", "Middle", "End"][i]
                         bcs.append(
                             BoundaryCondition(
@@ -482,6 +489,41 @@ class PipelineSchematicGenerator:
                         )
 
         return bcs
+
+    @staticmethod
+    def _node_reference_arcs(pipeline: Dict, node_count: int) -> np.ndarray:
+        """Reference (unstretched) arc length from End A of every node, in metres.
+
+        Orcina Line data, Structure: a section of unstretched ``Length`` L has
+        ``round(L / TargetSegmentLength)`` equal segments, or ``NumberOfSegments``
+        when the target is ``~``; consecutive sections share their boundary node.
+        Accepted input: a ``LineType, Length`` table whose lengths are finite and
+        positive, with a finite positive target or a positive whole segment count
+        per section, and one starting-shape row per node (sum of segments + 1).
+        Anything else raises, because a line-relative marker cannot then be put
+        on a node.
+        """
+        sections = _table(pipeline, ("LineType", "Length"))
+        if not sections:
+            raise ValueError("pipeline markers need the line's section lengths and segmentation")
+        arcs = [0.0]
+        for index, section in enumerate(sections):
+            length = positive(f"section {index + 1} Length (m)", section["Length"])
+            target = section.get("TargetSegmentLength")
+            if target is not None and target != "~":
+                ratio = length / positive(f"section {index + 1} TargetSegmentLength (m)", target)
+                count = max(1, int(np.floor(ratio + 0.5)))
+            else:
+                count = section.get("NumberOfSegments")
+                positive(f"section {index + 1} NumberOfSegments", count)
+                if not float(count).is_integer():
+                    raise ValueError(f"section {index + 1} NumberOfSegments must be a whole number, got {count!r}")
+                count = int(count)
+            start = arcs[-1]
+            arcs.extend(start + length * k / count for k in range(1, count + 1))
+        if len(arcs) != node_count:
+            raise ValueError(f"starting shape has {node_count} rows but the sections define {len(arcs)} nodes")
+        return np.array(arcs)
 
     def _calculate_arc_lengths(
         self, x: np.ndarray, y: np.ndarray, z: np.ndarray
