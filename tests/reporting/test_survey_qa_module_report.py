@@ -57,14 +57,11 @@ def assert_hand_values(data):
     assert data["yaw_deg"] == pytest.approx(math.degrees(math.atan(0.5 / 20)), **EXACT)
     assert data["latency_s"] == pytest.approx(0.08, **EXACT)
     assert data["refused"] == [
+        "ReciprocalSwaths mapping keys", "ReciprocalSwaths text profiles",
+        "estimate_pitch text shift", "estimate_pitch Boolean depth",
         "estimate_pitch depth = nan", "estimate_latency equal speeds", "estimate_yaw equal coordinates",
         "ReciprocalSwaths one coordinate", "synthetic_roll_swaths roll = 90"]
-    # F1 (open): float() coercion of text and booleans, as observed on the reviewed revision.
-    f1 = data["f1"]
-    assert f1["text_swaths_across_track_m"] == [1.0, 2.0]
-    assert f1["text_swaths_forward_depth_m"] == [3.0, 4.0]
-    assert f1["pitch_from_text_deg"] == pytest.approx(math.degrees(math.atan(0.7 / 40)), **EXACT)
-    assert f1["pitch_with_depth_true_deg"] == pytest.approx(math.degrees(math.atan(0.35)), **EXACT)
+    assert "f1" not in data  # Invalid observations no longer produce pitch or swath values.
     # F2 (open): the generated apparent depth is reported as depth_m.
     assert data["f2_message"] == "depth_m must be positive"
 
@@ -172,7 +169,7 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
         assert (REPORT / unquote(parts.path)).resolve().exists(), href
     for row in json.loads((REPORT / "changes.json").read_text(encoding="utf-8")):
         assert f"<td>{row['revision']}</td><td>{row['date']}</td>" in page
-    assert "NOT_EVALUATED" in page and "F1 (open)" in page and "F2 (open" in page
+    assert "NOT_EVALUATED" in page and "F1 (fixed)" in page and "F2 (open" in page
     # Index rule of docs/reports/modules/README.md (#8157).
     assert (REPORT / "index.html").is_file()
 
@@ -180,8 +177,19 @@ def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
 def test_package_sources_match_the_reviewed_revision():
     module = builder()
     manifest = json.loads((REPORT / "manifest.json").read_text(encoding="utf-8"))
+    # Resolve the commit carrying the delivery on this history, even after a squash.
+    from dataclasses import replace
+
+    delivery = module.kit._git("log", "-1", "--format=%H", "--", "docs/reports/modules/survey_qa/manifest.json")
+    assert delivery.returncode == 0
+    revision = delivery.stdout.decode().strip()
+    module.kit.check_reviewed_revision(
+        replace(module.SPEC, reviewed_revision=revision),
+        {**manifest, "reviewed_source_revision": revision},
+    )
+    assert manifest["reviewed_source_revision_role"] == "baseline for revisions A to C"
     try:
-        module.kit.check_reviewed_revision(module.SPEC, manifest)
+        module.kit.check_reviewed_revision(module.SPEC, {**manifest, "sources": manifest["baseline_sources"]})
     except LookupError as exc:
         pytest.skip(str(exc))
 
@@ -226,3 +234,13 @@ def test_rendered_hand_figures_match_the_closed_forms():
     assert f"atan(0.0175) = {math.degrees(math.atan(0.0175)):.6f}°" in steps
     assert f"atan(0.025) = {math.degrees(math.atan(0.025)):.6f}°" in steps
     assert "t = 0.32/(6 − 2) = 0.080000 s" in steps
+
+
+def test_noaa_manual_date_matches_cover():
+    # The NOAA download filename retains 2020. The cover dates the manual February 2021.
+    for path in (REPORT / "index.html", ROOT / builder().PACKAGE / "patch_test.py",
+                 ROOT / "docs/domains/subsea/survey_qa/patch_test_example.md"):
+        text = path.read_text(encoding="utf-8")
+        assert "Field Procedures Manual (February 2021)" in text
+        assert "Field Procedures Manual (2020)" not in text
+        assert "field_procedures_manual_2020.pdf" in text

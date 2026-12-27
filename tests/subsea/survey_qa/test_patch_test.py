@@ -2,7 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Independent synthetic geometry checks; no survey accuracy limits are implied.
 
-Geometry basis: NOAA Field Procedures Manual (2020), section 1.5.6.2,
+Geometry basis: NOAA Field Procedures Manual (February 2021), section 1.5.6.2,
 pages 26–28. Fixture lengths, speeds and noise are deliberately chosen synthetic
 inputs. Expected values are hand calculations below, independent of generation.
 pytest.approx tolerances concern floating-point evaluation, not survey acceptance.
@@ -10,6 +10,7 @@ pytest.approx tolerances concern floating-point evaluation, not survey acceptanc
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.survey_qa import (
@@ -218,3 +219,18 @@ def test_worked_example_runs_as_written():
     )
     code = document.read_text().split("```python\n", 1)[1].split("```", 1)[0]
     exec(compile(code, "patch_test_example", "exec"), {})
+
+
+def test_swath_mappings_are_not_observations():
+    profiles = ({1: -10, 2: 10}, {1: 19.9, 2: 20.1}, {1: 20.1, 2: 19.9})
+    with pytest.raises(ValueError, match="across_track_m"):
+        ReciprocalSwaths(*profiles)
+    pair = ReciprocalSwaths(*(p.values() for p in profiles))
+    assert estimate_roll(pair).roll_deg == pytest.approx(math.degrees(math.atan(0.4 / 40)))
+
+
+@pytest.mark.parametrize("depth", [True, np.bool_(True), "20", b"20"])
+def test_pitch_requires_measured_depth(depth):
+    with pytest.raises(ValueError, match="depth_m"):
+        estimate_pitch(0.7, depth_m=depth)
+    assert estimate_pitch(0.7, depth_m=20) == pytest.approx(math.degrees(math.atan(0.7 / 40)))
