@@ -6,6 +6,7 @@ Oil Companies International Marine Forum guidelines.
 
 import numpy as np
 from typing import Dict, Tuple, Optional
+from digitalmodel.common import validate
 from .models import VesselProperties, EnvironmentalConditions
 
 
@@ -146,13 +147,31 @@ class OCIMFLoading:
         """
         Calculate current loads on vessel
 
-        F = 0.5 · ρ · V² · L · T · C
+        With q = 0.5 · ρ · V², L = length overall, B = beam, T = draft:
+
+        - Fx = q · (B · T) · Cx, Cx = 0.45 + 0.1 · |cos θ|, times 0.3 when
+          45° <= |θ| <= 135° (θ wrapped to [-180°, 180°))
+        - Fy = q · (L · T) · Cy, Cy = 1.2 + 0.4 · |cos θ|
+        - Mz = q · (L · T) · L · Cmz, Cmz = 0.4 · sin θ · (1 + |cos θ|)
+
+        The surge coefficient is normalised on the frontal underwater area
+        B · T, not on L · T (#8571). These coefficients are uncited empirical
+        screening values. They are not OCIMF tabulated coefficients, which are
+        normalised on L_BP · T for every component, so OCIMF C_Xc values must
+        not be used with this B · T basis, nor these Cx values with L · T. The
+        result reports the areas used under ``reference_areas_m2`` and
+        ``coefficient_basis``.
 
         Args:
             vessel: VesselProperties object
-            current_speed: Current speed (m/s)
-            current_direction: Current direction from bow (degrees, 0=head current)
-            water_density: Water density (kg/m³), optional
+            current_speed: Current speed (m/s), real, finite, >= 0
+            current_direction: Current direction from bow (degrees,
+                0=head current), real and finite
+            water_density: Water density (kg/m³), real, finite, > 0;
+                None uses ``self.rho_water``
+
+        Booleans, None (except water_density), NaN, inf, complex, text and
+        other non-real values raise TypeError or ValueError.
 
         Returns:
             Dictionary with current loads:
@@ -166,13 +185,15 @@ class OCIMFLoading:
 
         Reference: OCIMF MEG4 Section 3.2
         """
+        current_speed = validate.non_negative("current_speed", current_speed)
+        current_direction = validate.finite("current_direction", current_direction)
         if water_density is None:
             water_density = self.rho_water
-        if not np.isfinite(current_direction):
-            raise ValueError("current_direction must be finite")
+        water_density = validate.positive("water_density", water_density)
 
         # Wrap to [-180, 180): 270 degrees used to take the head-current branch (HY-16)
-        theta = np.deg2rad((current_direction + 180.0) % 360.0 - 180.0)
+        wrapped = (current_direction + 180.0) % 360.0 - 180.0
+        theta = np.deg2rad(wrapped)
         # cos(90 deg) and sin(180 deg) are about 1e-16, not 0; np.sign would
         # turn that rounding into a full load component.
         cos_sign = _sign_or_zero(np.cos(theta))
@@ -182,7 +203,7 @@ class OCIMFLoading:
         L = vessel.length_overall
         T = vessel.draft
 
-        # Longitudinal projected area
+        # Frontal underwater area: the surge coefficient basis (#8571)
         A_long = vessel.beam * T
 
         # Lateral projected area
@@ -205,7 +226,11 @@ class OCIMFLoading:
 
         # Calculate forces
         # Surge force
-        if abs(theta) < np.pi/4 or abs(theta) > 3*np.pi/4:
+        # A heading within rounding of 45 or 135 degrees is on the band edge
+        # and takes the reduced branch, as an exact 45 or 135 does.
+        on_edge = any(np.isclose(abs(wrapped), edge, rtol=1e-9, atol=0.0)
+                      for edge in (45.0, 135.0))
+        if not on_edge and (abs(wrapped) < 45.0 or abs(wrapped) > 135.0):
             # More head/stern current
             Fx = q * A_long * Cx * cos_sign
         else:
@@ -224,6 +249,8 @@ class OCIMFLoading:
             'Mz_yaw_Nm': float(Mz),
             'current_speed_m_s': current_speed,
             'current_direction_deg': current_direction,
+            'reference_areas_m2': {'Fx_surge_N': float(A_long), 'Fy_sway_N': float(A_lat)},
+            'coefficient_basis': "Fx: B x T; Fy: L x T; Mz: L x T x L",
         }
 
     def combined_environmental_load(
