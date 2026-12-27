@@ -161,6 +161,14 @@ def test_fixed_malformed_period_refused(tmp_path, period):
         listing(tmp_path, text)
 
 
+@pytest.mark.parametrize("period", ["     NaN", "     inf", "    -inf", "   0.000", "  -5.000"])
+def test_fixed_period_refused_on_complete_grid(tmp_path, period):
+    # The grid is complete, so only the period check can refuse the record.
+    text = row(1) + row(9, -90, None) + period + row(2, period=5)[8:] + row(3, -90, None)
+    with pytest.raises(fixed.AQWAFileError):
+        listing(tmp_path, text)
+
+
 def test_fixed_complete_grid_with_negative_heading(tmp_path):
     text = (row(1) + row(9, -90, None) + row(2, period=5) + row(3, -90, None))
     data = listing(tmp_path, text)

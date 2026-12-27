@@ -9,6 +9,8 @@ from typing import Dict, List, Tuple, Any, Optional
 import numpy as np
 from pathlib import Path
 
+from digitalmodel.common.validate import positive
+
 
 class AQWAFileError(Exception):
     """Exception raised for AQWA file parsing errors."""
@@ -161,7 +163,9 @@ class AQWAReaderFixed:
                 continue
             try:
                 if line[:16].strip():
-                    float(line[:8])
+                    # A wave period is finite and positive; NaN, inf, zero or a
+                    # negative period refuses the record and its responses.
+                    positive("period", float(line[:8]))
                     current_freq = float(line[8:16])
                 direction = float(line[16:27])
                 values = [float(line[pos:pos + self.value_width])

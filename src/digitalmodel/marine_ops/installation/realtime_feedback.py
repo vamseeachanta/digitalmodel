@@ -140,7 +140,11 @@ class InstallationStateMachine:
         Parameters
         ----------
         buffer : MRUBuffer
-            Rolling buffer of MRU measurements.
+            Rolling buffer of MRU measurements. Accepted domain: each
+            timestamp is a ``datetime`` that converts to a finite POSIX time
+            (``pd.NaT`` does not), times strictly increase and none is later
+            than now; heave, roll and pitch pass ``validate.finite``. Any other
+            reading gives NO_GO with an ``invalid_mru_reading`` exceedance.
 
         Returns
         -------
@@ -151,11 +155,20 @@ class InstallationStateMachine:
         # A missing, date-only, time-only or NaN timestamp cannot be placed in
         # the window. Refuse it before trimming, so the refusal is recorded as
         # NO_GO and an earlier GO does not stay in force.
-        if any(not isinstance(r.timestamp, datetime) for r in buffer.readings):
+        # pandas NaT is a datetime whose timestamp() raises ValueError, and an
+        # out-of-order reading could be trimmed away unseen. Convert every
+        # timestamp and check the strict order before trimming.
+        try:
+            if any(not isinstance(r.timestamp, datetime) for r in buffer.readings):
+                raise TypeError("timestamp must be a datetime")
+            stamps = [finite("timestamp", r.timestamp.timestamp()) for r in buffer.readings]
+        except (TypeError, ValueError, OverflowError, OSError):
+            stamps = None
+        if stamps is None or any(not a < b for a, b in zip(stamps, stamps[1:])):
             self.exceedances.append(self._invalid_reading(now))
             return self._set_state(GoNoGoState.NO_GO, now)
         cutoff = now.timestamp() - buffer.window_seconds
-        buffer.readings = [r for r in buffer.readings if r.timestamp.timestamp() >= cutoff]
+        buffer.readings = [r for r, t in zip(buffer.readings, stamps) if t >= cutoff]
         # Too few readings gave a significant heave of 0.0 and so GO with no
         # data, and max() dropped a NaN roll or pitch after the first reading.
         # Both now give NO_GO with the reason recorded as an exceedance.

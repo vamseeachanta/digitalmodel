@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.marine_ops.installation.models import (
@@ -118,6 +119,7 @@ def test_pipe_crown_above_water():
 
 @pytest.mark.parametrize("stamp", [
     None, float("nan"), datetime.now().date(), datetime.now().time(), "2026-12-27T10:00",
+    pd.NaT,
 ])
 def test_unplaceable_timestamp_revokes_go(stamp):
     machine = InstallationStateMachine()
@@ -127,6 +129,24 @@ def test_unplaceable_timestamp_revokes_go(stamp):
     buffer.readings[-1].roll_deg = 10
     assert machine.check_criteria(buffer) == machine.current_state == GoNoGoState.NO_GO
     assert machine.exceedances[-1].criterion == "invalid_mru_reading"
+
+
+def test_out_of_order_reading_revokes_go():
+    # An hour-old reading added last breaks the strictly increasing order.
+    # Trimming the window first dropped it and kept GO with no record.
+    machine = InstallationStateMachine()
+    buffer = readings()
+    assert machine.check_criteria(buffer) == GoNoGoState.GO
+    buffer.add(MRUReading(datetime.now() - timedelta(hours=1), roll_deg=10))
+    assert machine.check_criteria(buffer) == machine.current_state == GoNoGoState.NO_GO
+    assert machine.exceedances[-1].criterion == "invalid_mru_reading"
+
+
+def test_aware_pandas_timestamps_accepted():
+    buffer = readings()
+    for sample in buffer.readings:
+        sample.timestamp = pd.Timestamp(sample.timestamp.astimezone())
+    assert InstallationStateMachine().check_criteria(buffer) == GoNoGoState.GO
 
 
 @pytest.mark.parametrize("value", [
