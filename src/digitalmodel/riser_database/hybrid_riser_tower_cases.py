@@ -806,13 +806,19 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
     ``tolerance_m``. The step is safeguarded: the relaxation is halved when
     the change grows, and a step that would make any jumper taut (no longer
     than its chord) is halved until every jumper hangs slack. If the trial
-    loads exhaust the uplift, the next step uses zero base tension. The
-    returned forces use the accepted position and require positive base tension.
+    loads exhaust the uplift, the next step uses zero base tension. A
+    displacement is accepted only when the forces recomputed at it place the
+    can within ``tolerance_m`` of it again and give positive base tension;
+    otherwise the iteration continues (a converged zero-tension trial is
+    refused). The returned forces, bundle top and chord angle all use the
+    accepted position.
 
     ``jumpers`` may be empty: the bundle then stands vertical above its base.
     Refuses lines of different length, jumpers of another can and a base
     tension that is not positive. Initial can coordinates must agree and any
     contents density override must be finite and non-negative.
+    ``tolerance_m`` must be a finite positive real and ``max_iterations`` a
+    positive whole number (Python or NumPy integer, or an integral float).
     Bending stiffness of the lines, current,
     can rotation and the base foundation are not carried; the result is a
     static screen, not the solver's static solution.
@@ -825,6 +831,11 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
             raise ValueError(f"{pipe['line_name']}: the base must be on the seabed")
     if riser_contents_density_kg_m3 is not None:
         validate.non_negative("riser_contents_density_kg_m3", riser_contents_density_kg_m3)
+    tolerance_m = validate.positive("tolerance_m", tolerance_m)
+    iterations = validate.positive("max_iterations", max_iterations)
+    if not iterations.is_integer():
+        raise ValueError(f"max_iterations must be a whole number, got {max_iterations!r}")
+    max_iterations = int(iterations)
     initial = list(row["buoyancy_can"]["initial_position_m"])
     jumpers = list(jumpers)
     for jumper in jumpers:
@@ -870,8 +881,16 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
         new = [top[i] - top_on_can[i] - initial[i] for i in range(3)]
         change = math.dist(new, shift)
         if change < tolerance_m:
-            shift = new
-            break
+            # PR #8827 review round 2: accept the displacement only when the
+            # forces recomputed there are taut and place the can within the
+            # tolerance; a zero-tension trial step alone proves neither.
+            loads, H, ux, uy, v_top, v_base = forces(new)
+            span, rise = _bundle_ends(H, max(v_base, 0.0), w, length, ea)
+            top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
+            check = [top[i] - top_on_can[i] - initial[i] for i in range(3)]
+            if math.dist(check, new) < tolerance_m:
+                shift = new
+                break
         # Safeguarded step (#8322 review): halve the relaxation when the map
         # overshoots, and shorten a step that would turn any jumper taut.
         if previous_change is not None and change > previous_change:
@@ -892,7 +911,6 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
     stack_top = can["stack_base_centre_m"][2] + sum(c["length_m"] for c in can["cylinders"])
     if initial[2] + shift[2] + stack_top > 0:
         raise ValueError("can crosses the surface, full submergence required for this balance")
-    loads, H, ux, uy, v_top, v_base = forces(shift)
     if not v_base > 0:
         raise ValueError(f"base tension {v_base:.3f} N is not positive at the solved position")
     return {

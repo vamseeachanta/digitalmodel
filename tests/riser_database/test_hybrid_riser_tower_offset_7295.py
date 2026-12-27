@@ -9,8 +9,10 @@ re-derived by integrating the bundle's tension along its length.
 from __future__ import annotations
 
 import copy
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.riser_database.flexible_jumper_cases import load_jumper_rows
@@ -192,3 +194,62 @@ def test_can_position_must_match(row, jumpers):
 def test_offset_refuses_emerged_stack(row):
     with pytest.raises(ValueError, match="surface"):
         can_static_offset({**row, "water_depth_m": row["tower"]["length_m"]}, [])
+
+
+def test_coarse_tolerance_cannot_accept_a_bundle_without_tension(row, jumpers):
+    # PR #8827 review round 2: at this mass no positive-tension equilibrium
+    # exists (zero-tension limit about 2,974,981 kg), but with 0.25 m tolerance
+    # the zero-tension trial step was accepted and +17.314 N returned, though
+    # the returned forces placed the can 0.333 m away from the returned position.
+    heavy = copy.deepcopy(row)
+    heavy["buoyancy_can"]["mass_kg"] = 2974984.0
+    for tolerance in (0.25, 1e-9):
+        with pytest.raises(ValueError, match="base tension"):
+            can_static_offset(heavy, jumpers, riser_contents_density_kg_m3=700.0,
+                              tolerance_m=tolerance)
+
+
+@pytest.mark.parametrize("mass, tolerance", [
+    (2915512.63468932, 1.0), (2923500.0, 0.1), (2924000.0, 0.25), (2974980.0, 1e-9),
+])
+def test_returned_forces_place_the_can_within_tolerance(row, jumpers, mass, tolerance):
+    # The returned forces, integrated along the bundle, put the can top within
+    # the requested tolerance of the returned can position (1e-4 m floor: the
+    # midpoint rule's error with 6 N base tension at 2,974,980 kg is 1.4e-5 m).
+    heavy = copy.deepcopy(row)
+    heavy["buoyancy_can"]["mass_kg"] = mass
+    result = can_static_offset(heavy, jumpers, riser_contents_density_kg_m3=700.0,
+                               tolerance_m=tolerance)
+    assert result["base_vertical_tension_n"] > 0
+    H, (ux, uy) = result["horizontal_force_n"], result["horizontal_direction"]
+    span, rise = _integrate(H, result["base_vertical_tension_n"],
+                            result["bundle_submerged_weight_n_m"], row["tower"]["length_m"],
+                            result["bundle_axial_stiffness_n"])
+    base = result["bundle_base_position_m"]
+    top = [base[0] + span * ux, base[1] + span * uy, base[2] + rise]
+    lines = [heavy["tower"], *heavy["risers"]]
+    on_can = [sum(p["top_on_can_m"][i] for p in lines) / len(lines) for i in range(3)]
+    placed = [top[i] - on_can[i] for i in range(3)]
+    assert math.dist(placed, result["can_position_m"]) < max(tolerance, 1e-4)
+    assert result["bundle_top_position_m"] == pytest.approx(top, abs=1e-3)
+
+
+@pytest.mark.parametrize("name, value", [
+    ("tolerance_m", 0.0), ("tolerance_m", -0.1), ("tolerance_m", float("nan")),
+    ("tolerance_m", float("inf")), ("tolerance_m", True), ("tolerance_m", np.bool_(True)),
+    ("tolerance_m", None), ("tolerance_m", "0.1"), ("tolerance_m", 1 + 0j),
+    ("tolerance_m", np.timedelta64(1, "s")), ("tolerance_m", datetime.timedelta(seconds=1)),
+    ("tolerance_m", datetime.datetime(2026, 1, 1)), ("tolerance_m", np.ma.masked),
+    ("max_iterations", 0), ("max_iterations", 2.5), ("max_iterations", True),
+    ("max_iterations", float("nan")), ("max_iterations", None),
+    ("max_iterations", np.timedelta64(5, "s")),
+])
+def test_solver_settings_are_validated(row, name, value):
+    with pytest.raises((TypeError, ValueError)):
+        can_static_offset(row, [], **{name: value})
+
+
+def test_numpy_integer_settings_are_accepted(row):
+    result = can_static_offset(row, [], tolerance_m=np.float32(1e-6),
+                               max_iterations=np.int32(50))
+    assert result["base_vertical_tension_n"] > 0
