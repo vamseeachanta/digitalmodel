@@ -7,6 +7,7 @@ and API SPEC 16F riser running equipment requirements.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from digitalmodel.common import validate as _v
 
@@ -43,11 +44,61 @@ def annular_clearance_mm(
     Returns
     -------
     float
-        Radial annular clearance [mm].
+        Radial annular clearance [mm]. Negative when the tool OD exceeds the
+        riser ID (interference). This function compares the clearance with no
+        criterion; ``tool_passage_check`` does.
     """
     riser_id_mm = _v.positive("riser_id_mm", riser_id_mm)
     tool_od_mm = _v.positive("tool_od_mm", tool_od_mm)
     return (riser_id_mm - tool_od_mm) / 2.0
+
+
+@dataclass(frozen=True)
+class ToolPassageCheck:
+    """Radial clearance of a tool in a riser bore against a caller criterion."""
+
+    clearance_mm: float
+    required_clearance_mm: float
+    margin_mm: float
+    passes: bool
+
+
+def tool_passage_check(
+    riser_id_mm: float,
+    tool_od_mm: float,
+    required_clearance_mm: float,
+) -> ToolPassageCheck:
+    """Compare the radial clearance of a tool with a required radial clearance.
+
+    clearance = (riser_ID - tool_OD) / 2; margin = clearance - required;
+    passes when margin >= 0 (inclusive).
+
+    The required radial clearance has no default: no public source for a
+    generic value is held, so the caller states the criterion it applies.
+
+    Parameters
+    ----------
+    riser_id_mm : float
+        Riser internal diameter [mm], > 0.
+    tool_od_mm : float
+        Tool outer diameter [mm], > 0.
+    required_clearance_mm : float
+        Required radial clearance [mm], >= 0.
+
+    Returns
+    -------
+    ToolPassageCheck
+        Clearance, criterion and margin [mm], and the verdict.
+    """
+    required_clearance_mm = _v.non_negative("required_clearance_mm", required_clearance_mm)
+    clearance = annular_clearance_mm(riser_id_mm, tool_od_mm)
+    margin = _finite_result(clearance - required_clearance_mm, "tool passage margin")
+    return ToolPassageCheck(
+        clearance_mm=float(clearance),
+        required_clearance_mm=float(required_clearance_mm),
+        margin_mm=float(margin),
+        passes=bool(margin >= 0.0),
+    )
 
 
 def minimum_riser_id_required(
