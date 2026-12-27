@@ -21,6 +21,9 @@ at the pipe centre (gap + OD/2) from the existing engine
 :func:`~.wave_velocity.compute_wave_velocity` (JONSWAP spectrum, linear wave
 theory), with the same elevation convention as ``FreespanVIVFatigue``.
 
+:func:`effective_span_for_case` gives Leff/L of Sec. 6.7.9 from the recorded
+KV and KL (:func:`effective_span_ratio`); it is reported, not applied.
+
 Not established in this slice (see #7298): the use of the shoulder soil
 stiffness in the boundary condition, so every case is ``incomplete`` and its
 boundary condition is a caller choice. :func:`soil_stiffness_for_case` gives
@@ -610,6 +613,89 @@ def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict
         raise ValueError(f"case {case['case_id']!r}: stiffness rs differs from the case")
     updated = {**case, "soil": {**case["soil"], "dynamic_stiffness": dict(stiffness)}}
     return updated
+
+
+EFFECTIVE_SPAN_SOURCE = f"{STANDARD} Sec. 6.7.9, p. 33 (after Hobbs, 1986)"
+#: beta range plotted in F105 (2006) Figure 6-1, p. 34; outside it Leff/L is refused.
+EFFECTIVE_SPAN_BETA_RANGE = (2.0, 6.0)
+_EFFECTIVE_SPAN_GAPS = (
+    f"{NOT_ESTABLISHED}: Leff/L here uses the dynamic stiffness of Sec. 7.4.10; "
+    f"{STANDARD} Sec. 6.7.6, Sec. 6.7.7 and Table 6-1 note 4 require the static soil "
+    "stiffness for the static bending moment, the static deflection and C5, and no "
+    "static stiffness is held",
+    f"{NOT_ESTABLISHED}: Leff/L is reported, not applied; the natural frequency and "
+    "allowable span screens still use the caller boundary condition",
+)
+
+
+def effective_span_ratio(
+    soil_stiffness_n_per_m2: float,
+    span_length_m: float,
+    bending_stiffness_nm2: float,
+    *,
+    concrete_stiffness_factor: float = 0.0,
+) -> dict[str, Any]:
+    """Leff/L of a single span on the seabed, F105 (2006) Sec. 6.7.9, p. 33.
+
+    ``beta = log10(K L^4 / ((1 + CSF) E I))`` with K the relevant soil
+    stiffness per unit length (vertical or horizontal, static or dynamic) in
+    N/m/m; ``Leff/L = 4.73 / (-0.066 beta^2 + 1.02 beta + 0.63)`` for
+    beta >= 2.7 and ``4.73 / (0.036 beta^2 + 0.61 beta + 1.0)`` below.
+    beta outside Figure 6-1 (2 to 6, p. 34) is refused: below it the lower
+    branch reaches negative lengths, for example a 0.5 m span.
+    """
+    for name, value in (("soil_stiffness_n_per_m2", soil_stiffness_n_per_m2),
+                        ("span_length_m", span_length_m),
+                        ("bending_stiffness_nm2", bending_stiffness_nm2)):
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value <= 0):
+            raise ValueError(f"{name} must be a finite number > 0, got {value!r}")
+    csf = concrete_stiffness_factor
+    if (isinstance(csf, bool) or not isinstance(csf, (int, float))
+            or not math.isfinite(csf) or csf < 0):
+        raise ValueError(f"concrete_stiffness_factor must be a finite number >= 0, got {csf!r}")
+    beta = math.log10(soil_stiffness_n_per_m2 * span_length_m**4
+                      / ((1.0 + csf) * bending_stiffness_nm2))
+    low, high = EFFECTIVE_SPAN_BETA_RANGE
+    if not low - 1e-9 <= beta <= high + 1e-9:
+        raise ValueError(
+            f"beta {beta:.6f} is outside {STANDARD} Figure 6-1 (p. 34, beta {low:g} to "
+            f"{high:g}); Leff/L is {NOT_ESTABLISHED} there (the lower branch turns "
+            "negative below beta -1.84 and the upper branch rises again above 7.73)")
+    if beta >= 2.7:
+        ratio = 4.73 / (-0.066 * beta**2 + 1.02 * beta + 0.63)
+    else:
+        ratio = 4.73 / (0.036 * beta**2 + 0.61 * beta + 1.0)
+    return {"beta": beta, "leff_over_l": ratio, "source": EFFECTIVE_SPAN_SOURCE}
+
+
+def effective_span_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Leff/L and Leff of a case from its recorded KV (cross-flow) and KL (in-line).
+
+    The case must carry ``soil.dynamic_stiffness`` from :func:`with_soil_stiffness`.
+    EI is the steel pipe's; the case CSF (:func:`case_concrete_stiffness_factor`)
+    enters beta as in Sec. 6.7.9. The screens are not changed (see ``gaps``).
+    """
+    stiffness = case["soil"].get("dynamic_stiffness")
+    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
+        raise ValueError(f"case {case['case_id']!r} has no recorded soil stiffness; "
+                         "record it with with_soil_stiffness first")
+    g, m = case["geometry"], case["material"]
+    od, wt, span = g["od_m"], g["wt_m"], g["span_length_m"]
+    ei = m["e_modulus_pa"] * math.pi / 64.0 * (od**4 - (od - 2 * wt) ** 4)
+    csf = case_concrete_stiffness_factor(case)
+    out: dict[str, Any] = {"case_id": case["case_id"], "bending_stiffness_nm2": ei,
+                           "concrete_stiffness_factor": csf,
+                           "stiffness_basis": "dynamic (Sec. 7.4.10)"}
+    for direction, key in (("cross_flow", "kv_kn_m_m"), ("in_line", "kl_kn_m_m")):
+        k = stiffness[key]
+        res = effective_span_ratio(k * 1e3, span, ei, concrete_stiffness_factor=csf)
+        out[direction] = {"soil_stiffness_kn_m_m": k, "beta": res["beta"],
+                          "leff_over_l": res["leff_over_l"],
+                          "leff_m": res["leff_over_l"] * span}
+    out["source"] = EFFECTIVE_SPAN_SOURCE
+    out["gaps"] = list(_EFFECTIVE_SPAN_GAPS)
+    return out
 
 
 _COATING_GAP = (

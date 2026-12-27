@@ -228,3 +228,28 @@ def test_sources_match_the_reviewed_revision_except_documented_corrections():
         if shown.returncode or hashlib.sha256(shown.stdout).hexdigest() != manifest["sources"][path]:
             changed.add(path)
     assert changed == corrected
+
+
+def test_f5_scope_is_specific_to_revision_c():
+    scope = "available_effective_power reference speed and efficiency"
+    assert scope in (REPORT / "changes.json").read_text(encoding="utf-8")
+    summary = (REPORT / "index.html").read_text(encoding="utf-8").split("Fix F5:", 1)[1]
+    assert scope in summary.split("</p>", 1)[0].replace("</code>", "")
+    fragment = ROOT / "changelog.d/7994-wind-propulsion-performance.md"
+    if fragment.exists():  # Consumed at release.
+        assert scope in fragment.read_text(encoding="utf-8").replace("`", "")
+
+
+def test_zero_weight_top_bin_can_change_q(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from digitalmodel.wind_propulsion import performance
+
+    cells = performance.load_circ896_wind_matrix()
+    shifted = [replace(c, tws10_mps=26) if c.tws10_mps == 25.5 else c for c in cells]
+    monkeypatch.setattr(performance, "load_circ896_wind_matrix", lambda: shifted)
+    result = builder().calculate(tmp_path)["circ896_matrix"]
+    assert result["q"] == 1047  # H10 gives 1049 at 25.5 m/s.
+    assert result["feff_peff_kw"] == pytest.approx(554.5370132902, **EXACT)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "changes no matrix result" not in page
+    assert "power is unchanged" in page
