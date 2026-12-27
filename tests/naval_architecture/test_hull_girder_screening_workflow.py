@@ -11,6 +11,7 @@ midship BM = -W L/16 = -62 500 t·m (sagging), closing to ~0 at the ends.
 
 import csv
 
+import numpy as np
 import pytest
 
 from digitalmodel.hull_girder_screening.workflow import router
@@ -524,3 +525,57 @@ def test_duplicate_hydrostatic_positions(tmp_path):
     table = {"method": "hydrostatics_table", "stations": stations}
     with pytest.raises(ValueError, match="duplicate"):
         router(_box(tmp_path, buoyancy=table))
+
+
+_AFT = {"name": "aft", "weight_t": 2000, "x_start_m": 25, "x_end_m": 30, "lcg_m": 28.25}
+_FWD = {"name": "fwd", "weight_t": 2000, "x_start_m": 70, "x_end_m": 75, "lcg_m": 71.75}
+
+
+def test_linear_load_moment_and_interior_extremum(tmp_path):
+    cfg = _box(tmp_path, n_stations=21, moment=13200)
+    cfg["hull_girder_screening"]["weights"]["lightship"] += [dict(_AFT), dict(_FWD)]
+    result = router(cfg)["hull_girder_screening"]
+    # Buoyancy 60 t/m. The aft load is 40 + 144 (x - 25) t/m on 25-30 m, so
+    # shear -1000 + 72 u**2 vanishes at u = sqrt(1000 / 72) past 25 m.
+    u = (1000 / 72) ** 0.5
+    sag = -20 * (25 + u) ** 2 + 20 * u**2 + 24 * u**3
+    assert result["x_max_sagging_m"] == pytest.approx(25 + u)
+    assert result["max_sagging_t_m"] == pytest.approx(sag)  # -14,984.52 t·m
+    assert result["max_bending_utilization"] == pytest.approx(-sag / 13200)
+    assert result["screening_status"] == "fail"
+    at_30 = next(r for r in result["stations"] if r["x_m"] == 30)
+    assert at_30["bending_moment_t_m"] == pytest.approx(-40 * 30**2 / 2 + 2000 * 1.75)
+
+
+def test_linear_load_lcg_sets_hydrostatic_trim(tmp_path):
+    stations = [{"x_m": x, "drafts_m": [0, 6], "areas_m2": [0, 120]} for x in (0, 100)]
+    cfg = _box(tmp_path, n_stations=21,
+               buoyancy={"method": "hydrostatics_table", "stations": stations})
+    cfg["hull_girder_screening"]["weights"]["lightship"].append(dict(_AFT))
+    result = router(cfg)["hull_girder_screening"]
+    assert result["lcg_m"] == pytest.approx((2000 * 50 + 2000 * 28.25) / 4000)
+    assert abs(result["closure_moment_fraction"]) < 1e-9
+    assert result["closure_ok"] is True
+    # Linear buoyancy 1.025 x 20 T(x): mean draft 4000 / 2050 m and slope
+    # 12 x 4000 x (39.125 - 50) / 100**3 / 20.5 per metre.
+    trim = 12 * 4000 * (39.125 - 50) / 100**3 / 20.5 * 100
+    assert result["equilibrium"]["trim_m"] == pytest.approx(trim)
+    assert result["equilibrium"]["draft_mean_m"] == pytest.approx(4000 / 2050)
+
+
+@pytest.mark.parametrize("lcg", [float("nan"), True, np.bool_(True), np.timedelta64(1, "s"),
+                                 "28.25 m", 28.25 + 0j, np.ma.masked])
+def test_linear_load_lcg_domain(tmp_path, lcg):
+    cfg = _box(tmp_path, n_stations=21)
+    cfg["hull_girder_screening"]["weights"]["lightship"].append({**_AFT, "lcg_m": lcg})
+    with pytest.raises(ValueError, match="lcg_m"):
+        router(cfg)
+
+
+def test_numpy_integer_loads_match_floats(tmp_path):
+    cfg = _box(tmp_path, n_stations=21, moment=13200)
+    load = {**_AFT, "weight_t": np.int32(2000), "x_start_m": np.int32(25),
+            "x_end_m": np.int64(30)}
+    cfg["hull_girder_screening"]["weights"]["lightship"] += [load, dict(_FWD)]
+    result = router(cfg)["hull_girder_screening"]
+    assert result["max_sagging_t_m"] == pytest.approx(-14984.519975)

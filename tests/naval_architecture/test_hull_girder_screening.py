@@ -30,6 +30,8 @@ BM(L/2) = +W L/16 = +62 500 t·m.
 import numpy as np
 import pytest
 
+from digitalmodel.naval_architecture import hull_girder_screening as hgs
+
 from digitalmodel.naval_architecture.hull_girder_screening import (
     G_M_S2,
     AllowableCurve,
@@ -488,3 +490,26 @@ def test_section_properties_validation():
         section_properties([])
     with pytest.raises(ValueError, match="neutral axis"):
         section_properties([SectionElement("deck", z_m=5.0, area_m2=1.0)], depth_m=5.0)
+
+
+@pytest.mark.parametrize("flag", [1, np.bool_(True), "true", None])
+def test_piecewise_linear_flag_must_be_boolean(flag):
+    x = np.linspace(0.0, 10.0, 3)
+    with pytest.raises(ValueError, match="piecewise_linear"):
+        hgs.still_water_sf_bm(x, np.ones(3), np.ones(3), piecewise_linear=flag)
+
+
+@pytest.mark.parametrize("bad", [[0.0, np.nan, 0.0], [0.0, 1.0], [True, False, True], []])
+def test_stationary_points_refuse_invalid_curves(bad):
+    with pytest.raises(ValueError):
+        hgs.stationary_points(np.array([0.0, 1.0, 2.0]), np.asarray(bad), np.zeros(3))
+
+
+def test_stationary_points_of_quadratic_shear():
+    # q = -1 + x on [0, 2]: shear -x + x**2 / 2 is stationary at 1; the moment
+    # roots 0 and 2 are stations, so they are not added.
+    x = np.array([0.0, 2.0])
+    assert list(hgs.stationary_points(x, np.array([-1.0, 1.0]), np.zeros(2))) == [1.0]
+    q = np.array([-1, 1], dtype=np.int32)
+    sf = np.array([0.5, 0.5])  # moment 0.5 - t + t**2 / 2 = 0 has a double root at 1
+    assert list(hgs.stationary_points(x, q, sf)) == [1.0]

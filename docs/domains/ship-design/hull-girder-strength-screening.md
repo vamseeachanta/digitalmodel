@@ -26,8 +26,9 @@ mirrors the governance posture of the loading-computer screening lane.
    linear-density trapezoids over their longitudinal extent, pinned to total
    weight and LCG (an LCG outside the middle third of the extent is rejected
    — subdivide the block). Point weights are smeared over a short extent.
-   Stations carry the cell-averaged density over their tributary cell, so
-   grid-aligned uniform blocks integrate exactly under the trapezoidal rule.
+   The registry workflow adds a station pair at each block edge, keeping both
+   one-sided densities, so each block is linear between stations. The library
+   `build_weight_curve` helper still carries cell-averaged densities.
 2. **Buoyancy** in one of three modes:
    * `box` — rectangular barge: linear (trimmed-waterplane) distribution
      pinned so the discrete force and moment exactly balance the weight curve;
@@ -38,7 +39,13 @@ mirrors the governance posture of the loading-computer screening lane.
    * `direct` — a buoyancy-per-metre curve exported from a hydrostatics
      program (GHS, ShipLoad, ...).
 3. **Still-water SF/BM.** Load curve `q(x) = w(x) − b(x)`; `SF = ∫ q dx`;
-   `BM = ∫ SF dx` (cumulative trapezoidal). **Positive BM = hogging.**
+   `BM = ∫ SF dx`. **Positive BM = hogging.** The registry workflow sets
+   `piecewise_linear`: shear is integrated exactly, bending moment exactly as
+   the integral of a quadratic shear, LCG and the hydrostatic trim from the
+   exact first moment, and each interior point where shear or moment is
+   stationary (still water, and still water plus the S11 wave curve) becomes a
+   station. Library callers that omit the flag keep cumulative trapezoidal
+   integration of both curves.
    In equilibrium both integrals vanish at the free ends: the *raw* end
    residuals are reported as fractions of displacement (and
    displacement x length) and gated against a closure tolerance (default

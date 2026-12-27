@@ -87,7 +87,10 @@ approved loading manual and gate ``|still-water + S11 wave|`` per sign.
 
 ``screening_status`` is ``pass``, ``fail`` or ``not_evaluated``, with the
 grounds in ``status_reasons``. The assessment includes load edges, direct
-buoyancy knots, wave breakpoints and allowable knots between output stations.
+buoyancy knots, wave breakpoints, frames and allowable knots between output
+stations. Loads are linear between stations and are integrated exactly: the
+bending moment of a linearly varying load, its first moment for LCG and trim,
+and each interior shear or moment extremum, with and without the S11 wave.
 The station table retains the requested spacing and averages the two weight
 densities at a step. ``frames`` only selects the rows that are reported. A failed
 check always gives ``fail``. Otherwise the result is ``not_evaluated`` when a
@@ -127,6 +130,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     rule_wave_loads,
     section_modulus_screen,
     section_properties,
+    stationary_points,
     still_water_sf_bm,
     total_utilization_at_frames,
     utilization_at_frames,
@@ -162,26 +166,6 @@ def router(cfg: dict) -> dict:
     if not isinstance(correction, bool):
         raise ValueError("closure_correction must be true or false")
 
-    knots = []
-    if str(buoyancy_cfg.get("method")).lower() == "direct":
-        knots = [_s11_scalar("x_m", v) for v in buoyancy_cfg.get("x_m") or []]
-    if settings.get("wave_loads") is not None:
-        # S11.2.2.1-2 bending and both shear distribution breakpoints.
-        knots.extend(length * f for f in (0.2, 0.3, 0.4, 0.6, 0.65, 0.7, 0.85))
-    x, w_per_m = _integration_grid(report_x, distributed, points, knots)
-    b_per_m, equilibrium = _buoyancy(settings, x, w_per_m)
-    result = still_water_sf_bm(
-        x,
-        w_per_m,
-        b_per_m,
-        closure_correction=correction,
-        closure_tolerance=_s11_scalar(
-            "closure_tolerance",
-            buoyancy_cfg.get("closure_tolerance", DEFAULT_CLOSURE_TOLERANCE)
-        ),
-        equilibrium=equilibrium,
-    )
-
     allowable_sf = _allowable(settings, "shear_force", "positive_t", "negative_t")
     allowable_bm = _allowable(settings, "bending_moment", "hogging_t_m", "sagging_t_m")
     allowable_sf_total = _allowable(
@@ -191,6 +175,42 @@ def router(cfg: dict) -> dict:
         settings, "total_bending_moment", "hogging_t_m", "sagging_t_m"
     )
     frames = _frames(settings, allowable_sf, allowable_bm, length)
+
+    # Stations at every input breakpoint, so demand is not interpolated there.
+    knots = [xf for _, xf in frames]
+    for curve in (allowable_sf, allowable_bm, allowable_sf_total, allowable_bm_total):
+        if curve is not None:
+            knots.extend(curve.x_m)
+    if str(buoyancy_cfg.get("method")).lower() == "direct":
+        knots += [_s11_scalar("x_m", v) for v in buoyancy_cfg.get("x_m") or []]
+    if settings.get("wave_loads") is not None:
+        # S11.2.2.1-2 bending and both shear distribution breakpoints.
+        rule_length = _rule_length(settings, length)
+        knots.extend(rule_length * f for f in (0.2, 0.3, 0.4, 0.6, 0.65, 0.7, 0.85))
+    closure_tolerance = _s11_scalar(
+        "closure_tolerance",
+        buoyancy_cfg.get("closure_tolerance", DEFAULT_CLOSURE_TOLERANCE),
+    )
+
+    def solve(extra):
+        x, w_per_m = _integration_grid(report_x, distributed, points, knots + extra)
+        b_per_m, equilibrium = _buoyancy(settings, x, w_per_m)
+        solved = still_water_sf_bm(
+            x, w_per_m, b_per_m,
+            closure_correction=correction,
+            closure_tolerance=closure_tolerance,
+            equilibrium=equilibrium,
+            piecewise_linear=True,
+        )
+        return solved, _wave_loads(settings, np.asarray(solved.x_m), length)
+
+    result, wave = solve([])
+    if wave is not None:
+        # Still water plus a wave curve linear between stations has its own
+        # interior extrema. Add them as stations and solve once more.
+        extra = _total_stationary_points(result, wave)
+        if extra:
+            result, wave = solve(extra)
     limit = _s11_scalar("utilization_limit", settings.get("utilization_limit", 1.0))
     utilization = utilization_at_frames(
         result, frames, allowable_sf, allowable_bm, utilization_limit=limit
@@ -201,7 +221,6 @@ def router(cfg: dict) -> dict:
         allowable_sf, allowable_bm, utilization_limit=limit,
     )
 
-    wave = _wave_loads(settings, x, length)
     if wave is None and (allowable_sf_total or allowable_bm_total):
         raise ValueError(
             "hull_girder_screening total allowables require the wave_loads "
@@ -275,6 +294,8 @@ def router(cfg: dict) -> dict:
             )
     # Keep the requested station table. At a step report the mean of the two
     # one-sided densities. Both faces have identical integrated SF and BM.
+    x = np.asarray(result.x_m)
+    w_per_m = np.asarray(result.weight_per_m_t)
     left = np.searchsorted(x, report_x)
     right = np.searchsorted(x, report_x, side="right") - 1
     stations_rows = [stations_rows[i] for i in left]
@@ -419,7 +440,7 @@ def _buoyancy(
     raw = settings.get("buoyancy")
     method = str(raw.get("method", "")).lower()
     if method == "box":
-        return buoyancy_box(x, w_per_m)
+        return buoyancy_box(x, w_per_m, piecewise_linear=True)
     if method == "hydrostatics_table":
         stations_raw = raw.get("stations")
         if not isinstance(stations_raw, list) or len(stations_raw) < 2:
@@ -441,7 +462,9 @@ def _buoyancy(
             if settings.get("water_density_t_m3") is None
             else _positive_float(settings, "water_density_t_m3")
         )
-        return buoyancy_hydrostatics_table(x, w_per_m, stations, rho)
+        return buoyancy_hydrostatics_table(
+            x, w_per_m, stations, rho, piecewise_linear=True
+        )
     if method == "direct":
         return buoyancy_direct(
             x,
@@ -526,20 +549,43 @@ def _frames(
     return [(f"x={xi:g} m", float(xi)) for xi in positions]
 
 
+def _rule_length(settings: dict, length: float) -> float:
+    raw = settings.get("wave_loads")
+    if not isinstance(raw, dict):
+        raise ValueError("hull_girder_screening wave_loads must be a mapping")
+    if raw.get("length_m") is None:
+        return length
+    return _positive_float(raw, "length_m", "wave_loads.length_m")
+
+
 def _wave_loads(settings: dict, x, length: float) -> WaveLoads | None:
     raw = settings.get("wave_loads")
     if raw is None:
         return None
-    if not isinstance(raw, dict):
-        raise ValueError("hull_girder_screening wave_loads must be a mapping")
+    rule_length = _rule_length(settings, length)
     beam = _positive_float(raw, "beam_m", "wave_loads.beam_m")
     cb = _positive_float(raw, "block_coefficient", "wave_loads.block_coefficient")
-    rule_length = (
-        length
-        if raw.get("length_m") is None
-        else _positive_float(raw, "length_m", "wave_loads.length_m")
-    )
     return rule_wave_loads(x, beam, cb, length_m=rule_length)
+
+
+def _total_stationary_points(result, wave: WaveLoads) -> list[float]:
+    """Interior points where still water plus a wave curve is stationary."""
+    x = np.asarray(result.x_m)
+    q = np.asarray(result.weight_per_m_t) - np.asarray(result.buoyancy_per_m_t)
+    sf = np.asarray(result.shear_force_t)
+    h = np.diff(x)
+
+    def slope(values):
+        dv = np.diff(np.asarray(values, dtype=float))
+        return np.divide(dv, h, out=np.zeros_like(dv), where=h > 0)
+
+    found = set()
+    for shear, moment in (
+        (wave.shear_positive_t, wave.hogging_t_m),
+        (wave.shear_negative_t, wave.sagging_t_m),
+    ):
+        found.update(stationary_points(x, q, sf, slope(shear), slope(moment)))
+    return sorted(found)
 
 
 def _section_modulus(
