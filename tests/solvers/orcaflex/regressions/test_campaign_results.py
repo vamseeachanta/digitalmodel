@@ -252,3 +252,81 @@ def test_method_one_history(campaign, version, samples):
 def test_method_one_bad_history(campaign, bad):
     with pytest.raises(ValueError):
         time_history(campaign, "10.1b", [0.04, bad], ["Max"])
+
+
+@pytest.mark.parametrize(
+    "statistic, curve",
+    [
+        ("Max", [240, np.nan]),
+        ("Max", None),
+        ("Max", [240, None]),
+        ("StdDev", None),
+        ("StdDev", [30, np.nan]),
+        ("Max", np.array([240, 1], dtype="timedelta64[s]")),
+        ("Max", [240, True]),
+    ],
+)
+def test_incomplete_station_result(campaign, statistic, curve):
+    # Review round 3, point 1: np.max of [240, NaN] is NaN, and the campaign
+    # maximum then skips that file and reports the other file's 120 kN.
+    campaign.cfg.RangeGraph[0].update(AdditionalData=[statistic], Label=[statistic])
+    graph = SimpleNamespace(X=[0, 1], **{statistic: curve})
+    with pytest.raises(ValueError, match=f"Tension {statistic}"):
+        results(campaign, graph, True)
+
+
+def test_campaign_maximum_needs_every_station(campaign):
+    campaign.cfg.Files["data"].append(
+        dict(campaign.cfg.Files["data"][0], Name="two.yml", Label="LC2")
+    )
+    campaign.get_simulation_filenames()
+
+    def load(file_name):
+        curve = [110, 120] if file_name == "one.yml" else [240, np.nan]
+        graph = SimpleNamespace(X=[0, 1], Max=curve)
+        return {"L1": SimpleNamespace(RangeGraph=lambda *args, **kwargs: graph)}
+
+    campaign.get_model_from_filename = load
+    campaign.post_process_histograms = lambda *args: [np.array([4])]
+    with pytest.raises(ValueError, match="Tension Max"):
+        campaign.postProcess()
+
+
+def test_complete_stations_keep_int32(campaign):
+    graph = SimpleNamespace(X=[0, 1], Max=np.array([110, 240], dtype=np.int32))
+    assert results(campaign, graph, True).Max.iloc[0] == 240
+
+
+def two_stress_channels(run):
+    run.cfg.Files["data"][0]["ProbabilityRatio"] = 0.5
+    run.cfg.Files["data"].append(
+        dict(run.cfg.Files["data"][0], Name="two.yml", Label="LC2")
+    )
+    run.get_simulation_filenames()
+    run.HistogramAllFiles = [[np.array([4]), np.array([12])]] * 2
+
+
+def test_shared_channel_label(campaign):
+    # Review round 3, point 4: one label summed 2 x (4 + 12) x 8,766 x 0.5 =
+    # 140,256 half-cycles/yr instead of 35,064 and 105,192 per channel.
+    two_stress_channels(campaign)
+    campaign.histogram_labels = ["stress", "stress"]
+    with pytest.raises(ValueError, match="more than one channel"):
+        campaign.generate_cummulative_histograms()
+
+
+def test_separate_channel_totals(campaign):
+    two_stress_channels(campaign)
+    campaign.histogram_labels = ["stress A", "stress B"]
+    campaign.generate_cummulative_histograms()
+    total = campaign.all_histogram_file_dfs[2]
+    assert total["stress A"].item() == 4 * 8766 * 0.5 * 2 == 35064
+    assert total["stress B"].item() == 12 * 8766 * 0.5 * 2 == 105192
+
+
+@pytest.mark.parametrize("labels", [["stress", "stress"], ["stress", None], ["", "b"], [1, 2]])
+def test_channel_labels_checked_before_reading(campaign, labels):
+    campaign.cfg["time_series"] = [{"Label": label} for label in labels]
+    campaign.get_histogram_object_from_orcaflex_run = lambda *args: pytest.fail("read")
+    with pytest.raises(ValueError, match="Label"):
+        campaign.post_process_histograms({}, "L1")

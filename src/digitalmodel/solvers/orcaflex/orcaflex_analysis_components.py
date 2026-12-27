@@ -32,6 +32,22 @@ def _range_values(api, variable, graph, statistic):
     return values
 
 
+def _channel_labels(labels):
+    """Fatigue channel labels: non-empty text, each used once.
+
+    A label names the column a channel's cycles are added into, so two
+    channels with one label would be summed into one annual total.
+    """
+    labels = list(labels)
+    for label in labels:
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError(f"time_series Label must be non-empty text, got {label!r}")
+    repeated = sorted({label for label in labels if labels.count(label) > 1})
+    if repeated:
+        raise ValueError(f"time_series Label used by more than one channel: {repeated}")
+    return labels
+
+
 def _time_history_values(api, variable, samples):
     # Each legacy sample is converted before any statistic is taken.
     return _unity_checks(samples) if _legacy_method_one(api, variable) else samples
@@ -480,11 +496,10 @@ class OrcaFlexAnalysis():
 
     def post_process_histograms(self, model, FileObjectName):
         histogram_array = []
-        self.histogram_labels = []
+        self.histogram_labels = _channel_labels(item['Label'] for item in self.cfg['time_series'])
 
         for time_series_index in range(0, len(self.cfg['time_series'])):
             cfg_temp = self.cfg['time_series'][time_series_index]
-            self.histogram_labels.append(cfg_temp['Label'])
             histogram_object = self.get_histogram_object_from_orcaflex_run(FileObjectName, cfg_temp, model)
             histogram_array.append(histogram_object)
 
@@ -590,6 +605,9 @@ class OrcaFlexAnalysis():
                 else:
                     values = _time_history_values(OrcFxAPI, VariableName, output)
                     reduction = {'Max': np.max, 'Min': np.min, 'Mean': np.mean, 'StdDev': np.std}
+                # A NaN or missing station would be skipped by the campaign
+                # maximum later, so an incomplete result is refused here.
+                values = validate.finite_values(f"{VariableName} {AdditionalDataName}", values)
                 output_value = reduction[AdditionalDataName](values)
                 if summary_group_item_cfg.__contains__('transform'):
                     trans_cfg = summary_group_item_cfg['transform']
@@ -786,6 +804,7 @@ class OrcaFlexAnalysis():
         # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
         bins = rainflow_bin_starts(rainflow_settings(self.cfg))
         cummulative_histogram_df = pd.DataFrame(bins, columns=['bins'])
+        _channel_labels(self.histogram_labels)
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]
             cummulative_histogram_df[label] = pd.Series([0] * len(bins))

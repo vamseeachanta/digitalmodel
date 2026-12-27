@@ -310,3 +310,150 @@ def test_dean_stream_bad_period(catenary, period):
     catenary.WriteOrcaflexModel = lambda parts: None
     with pytest.raises((TypeError, ValueError)):
         catenary.build_model(False)
+
+
+# Orcina, Text data files: Examples of setting data. Wave drift RAOs of two
+# directions; each RAOYawAmp[2] applies to the direction selected above it.
+DIRECTIONAL_RAOS = """\
+VesselTypes:
+  Vessel type1:
+    Draughts:
+      Draught1:
+        WaveDrift:
+          SelectedDirection: 22.5
+          RAOYawAmp[2]: 0.13
+          SelectedDirectionIndex: 2
+          RAOYawAmp[2]: 0.18
+"""
+
+
+@pytest.mark.parametrize("markers", [("", ""), ("%YAML 1.1\n---\n", "...\n")])
+def test_repeated_assignments_kept(builder, tmp_path, markers):
+    # Review round 3, point 2: loading and dumping kept only the 0.18.
+    fragment = tmp_path / "vessel.yml"
+    fragment.write_text(markers[0] + DIRECTIONAL_RAOS + markers[1], encoding="utf-8")
+    builder.lines = lambda: {}
+    builder.riser_model.cfg["EnvironmentLoad"]["Extreme"].pop()
+    builder.build_model(False)
+    text = (tmp_path / "case_Mild_FE.yml").read_text(encoding="utf-8")
+    assert DIRECTIONAL_RAOS in text
+    assert text.index("RAOYawAmp[2]: 0.13") < text.index("SelectedDirectionIndex: 2")
+    data = yaml.safe_load(text)
+    assert list(data)[:3] == ["General", "Environment", "VesselTypes"]
+    assert "%YAML" not in text and "\n..." not in text
+
+
+@pytest.mark.parametrize(
+    "content", ["VesselTypes: []\n---\nLines: []\n", "General: {}\n", "- a\n"]
+)
+def test_bad_fragment_refused(builder, tmp_path, content):
+    (tmp_path / "vessel.yml").write_text(content, encoding="utf-8")
+    builder.lines = lambda: {}
+    builder.riser_model.cfg["EnvironmentLoad"]["Extreme"].pop()
+    builder.riser_model.cfg["Analysis"]["fe_filename"] = str(tmp_path / "out.yml")
+    builder.orcaflex_model(builder.riser_model)
+    with pytest.raises((ValueError, yaml.YAMLError)):
+        builder.WriteOrcaflexModel([builder.model1, str(tmp_path / "vessel.yml"), builder.model2])
+    assert not (tmp_path / "out.yml").exists()
+
+
+def pipe(model):
+    # Real component methods: one pipe joint, no flex joints, no soil, no
+    # tensioner table (catenary configurations specify none).
+    del model.riser_joints_to_line_types, model.customize_py_models, model.py_models
+    del model.add_tensioners, model.add_support_spring
+    riser = model.riser_model
+    properties = dict(
+        Name="pipe joint", Category="General", OD=0.3, internal_fluid_ID=0.25,
+        MassPerUnitLength=100.0, EI=1e4, EA=1e6, PoissonRatio=0.3, GJ=1e4, Cd=1.2,
+        Ca=1.0, drag_diameter=0.3, StressOD=0.3, StressID=0.25, SMYS=448e3,
+        E=207e6, SMUS=531e3,
+    )
+    riser.riser_joints = pd.DataFrame({"Joint Type": ["pipe"]})
+    riser.pipe_properties = [{"section_properties": {"pipe": properties}}]
+    riser.stack_up_table = pd.DataFrame(
+        {"Component": ["Pipe"], "No. Of. Joints": [10], "Component Length": [90]}
+    )
+    riser.project_flexible_joints = pd.DataFrame(columns=["Component", "Rotational Stiffness"])
+    riser.project_geotechnical = pd.DataFrame(columns=["depth_below_seabed", "y", "p"])
+    riser.py_model_name = "soil"
+    cfg = riser.cfg
+    cfg["FEASettings"]["Seabed"]["FrictionCoefficient"] = dict(Normal=0.5, Axial=0.5)
+    for load in cfg["EnvironmentLoad"]["Extreme"]:
+        load["CodeChecks"] = dict(
+            APISTD2RDFd1=0.6, APISTD2RDFd2=0.8, APISTD2RDDelta=0.004,
+            APISTD2RDAlphaFab=1, APISTD2RDk=0.45,
+        )
+    assert not hasattr(riser, "project_tensioners")
+
+
+def test_catenary_without_tensioners(catenary, tmp_path):
+    # Review round 3, point 3: both shapes asked for project_tensioners.
+    pipe(catenary)
+    catenary.build_model(False)
+    paths = sorted(tmp_path.glob("case*.yml"))
+    assert len(paths) == 2
+    for path in paths:
+        model = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert model["Links"] == []
+        assert model["LineTypes"][0]["Name"] == "pipe joint"
+
+
+def airy(model, period=10):
+    model.cfg["EnvironmentLoad"]["Extreme"][1]["Wave"]["WaveTrains"] = [
+        dict(WaveType="Airy", Name="Dean", WaveHeight=4, WavePeriod=period,
+             WaveDirection=90)
+    ]
+
+
+@pytest.mark.parametrize("period", [10, np.int32(10), 10.0])
+def test_airy_damping(catenary, period):
+    # Review round 3, point 5: Airy left customData unbound after case 1.
+    airy(catenary.riser_model, period)
+    periods = []
+    catenary.WriteOrcaflexModel = lambda parts: periods.append(
+        parts[2]["RayleighDampingCoefficients"][0]["Period1"]
+    )
+    catenary.build_model(False)
+    assert periods == [8, 10]
+
+
+@pytest.mark.parametrize("kind", ["Torsethaugen", None])
+def test_unknown_damping_wave_writes_nothing(catenary, tmp_path, kind):
+    catenary.riser_model.cfg["EnvironmentLoad"]["Extreme"][1]["Wave"]["WaveTrains"][0][
+        "WaveType"] = kind
+    with pytest.raises(ValueError, match="WaveType|wave type"):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+@pytest.mark.parametrize("shape", [dean, airy])
+@pytest.mark.parametrize(
+    "period", [np.nan, None, 0, -10, np.inf, True, np.bool_(True), "10", 10 + 0j,
+               np.timedelta64(10, "s"), np.ma.masked]
+)
+@pytest.mark.parametrize("damping", ["~", 5, "WavePeriod1"])
+def test_regular_period_without_wave_damping(catenary, tmp_path, shape, period, damping):
+    # Review round 3, point 6: with Period1 "~" a NaN Dean period was written.
+    shape(catenary.riser_model, period)
+    catenary.riser_model.cfg["FEASettings"]["Damping"]["Extreme"]["Period1"] = damping
+    with pytest.raises((TypeError, ValueError)):
+        catenary.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+def test_vertical_regular_period(builder, tmp_path):
+    builder.lines = lambda: {}
+    airy(builder.riser_model, np.nan)
+    builder.riser_model.cfg["FEASettings"]["Damping"]["Extreme"]["Period1"] = "~"
+    with pytest.raises(ValueError, match="WavePeriod"):
+        builder.build_model(False)
+    assert not list(tmp_path.glob("case*.yml"))
+
+
+def test_missing_regular_period(builder):
+    trains = [dict(WaveType="Dean Stream", WaveHeight=4, WaveDirection=0)]
+    builder.fea_type, builder.loading_index = "Extreme", 0
+    builder.riser_model.cfg["EnvironmentLoad"]["Extreme"][0]["Wave"]["WaveTrains"] = trains
+    with pytest.raises(TypeError, match="WavePeriod"):
+        builder.wave()
