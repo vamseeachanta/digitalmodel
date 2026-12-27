@@ -194,3 +194,10 @@ def test_every_input_is_required():
     del args["salt_passage"]
     with pytest.raises(TypeError):
         ro_stage(**args)
+
+
+@pytest.mark.parametrize("feed, permeate", [(9, -2), (0, -0.5)])
+def test_negative_absolute_pressure(feed, permeate):
+    with pytest.raises(ValueError, match="absolute"):
+        ro_stage(**dict(BASE, feed_pressure_bar=feed, permeate_pressure_bar=permeate,
+                        feed_channel_drop_bar=1 if feed else 2))

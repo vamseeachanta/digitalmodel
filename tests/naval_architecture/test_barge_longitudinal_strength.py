@@ -212,3 +212,11 @@ def test_missing_conditions_and_invalid_elements():
         # The element itself now refuses these values (#3285, H15).
         with pytest.raises(ValueError, match=row[0]):
             SectionElement(*row)
+
+
+def test_long_barge_integer_square():
+    import numpy as np
+
+    # ABS 2024 3-2-1/3.1, C1 = 10.497018 and K = 1.
+    rule = abs_barge_requirements(BargeDimensions(np.int16(260), 60, 16, .9), 0)
+    assert rule.required_sm_m3 == pytest.approx(68.12145)

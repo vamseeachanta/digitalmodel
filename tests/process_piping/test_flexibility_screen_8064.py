@@ -80,7 +80,7 @@ def test_allowable_displacement_range_eq_1a_and_1c():
     # f = 6 N^-0.2 held to 1.0; SA = f (1.25 Sc + 0.25 Sh)
     assert screen()["allowable_displacement_stress_range_mpa"] == pytest.approx(207.0)
     f = 6.0 * 20000 ** -0.2
-    r = screen(cycles=20000)
+    r = screen(cycles=20000, cycle_edition=2020)
     assert r["stress_range_factor_f"] == pytest.approx(f, abs=1e-12)
     assert r["allowable_displacement_stress_range_mpa"] == pytest.approx(f * 207.0, abs=1e-9)
 
@@ -206,7 +206,7 @@ def test_a_symmetric_loop_keeps_the_eq16_exemption():
 
 
 def test_assumed_factor_cannot_exempt_a_high_cycle_loop():
-    args = dict(cycles=100000, leg_lengths_m=[4.7, 4.7])
+    args = dict(cycles=100000, cycle_edition=2020, leg_lengths_m=[4.7, 4.7])
     r = screen(**args)
     assert r["stress_range_factor_f"] == pytest.approx(0.60)
     assert r["leg_bending_stress_mpa"] == pytest.approx(106.05, abs=0.01)
@@ -283,3 +283,14 @@ def test_returning_runs_outside_the_assumed_loop(legs):
 def test_eq16_source_is_identified_as_assumed():
     refs = screen()["method_references"]
     assert any("319.4.1(c)" in ref and "assumed" in ref and "U" in ref for ref in refs)
+
+
+def test_2022_high_cycle_stress_decision():
+    # Paulin Research, ASME B31 Piping Updates for Stress Range Factors.
+    mat = dict(MATERIAL, allowable_stress_hot_mpa=120, allowable_stress_cold_mpa=120,
+               elastic_modulus_mpa=200000, expansion_coefficient_per_c=1e-5)
+    r = screen(cycles=100000, material=mat, outside_diameter_mm=100, wall_thickness_mm=5,
+               anchor_spacing_m=30, design_temp_c=120, install_temp_c=20, leg_lengths_m=[3, 3])
+    assert r["leg_bending_stress_mpa"] == pytest.approx(100)
+    assert r["allowable_displacement_stress_range_mpa"] == pytest.approx(180 * 20 * 100000**-0.333)
+    assert not r["flexibility_ok"]

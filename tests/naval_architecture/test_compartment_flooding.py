@@ -341,3 +341,69 @@ def test_no_compartments_reduces_to_intact_float(hull):
     b = hh.float_at(hull, W, 12.0, lcg_m=L / 2, vcg_m=KG, rho_t_m3=RHO)
     assert a.kn_m == pytest.approx(b.kn_m, abs=1e-10)
     assert a.plane_offset_m == pytest.approx(b.plane_offset_m, abs=1e-10)
+
+
+@pytest.fixture
+def barge():
+    return cf.box_body((-50, 50), (-10, 10), (0, 10))
+
+
+def _damage(barge, mass=8200, kg=6, openings=(), **kw):
+    return cf.damaged_stability(barge, [_mid(barge, 20)], mass, lcg_m=50, kg_fluid_m=kg,
+                                heel_deg=[0, 10, 20, 30, 40], downflooding_points=openings, **kw)
+
+
+def test_immersion_between_dry_endpoints(barge):
+    vent = cf.DownfloodingPoint("vent", 50, -2, 3.72)
+    result = _damage(barge, 4920, openings=[vent])
+    # First root of sqrt(120 tan(phi)) - 8 tan(phi) = 3.72.
+    assert result.downflooding_angle_deg == pytest.approx(21.23849, abs=1e-5)
+    case, _ = cf.evaluate_lost_buoyancy_case(
+        "vent", result, _criteria(min_range_beyond_equilibrium_deg=25))
+    assert not case.passed
+
+
+def test_free_communication_of_wings(barge):
+    wings = [cf.Compartment(name, cf.box_body((-10, 10), y, (0, 10)))
+             for name, y in [("port", (5, 10)), ("starboard", (-10, -5))]]
+    result = cf.added_weight_equilibrium_from_geometry(barge, wings, 9225, lcg_m=50, kg_fluid_m=6)
+    # Parallel axes add 2 * 100 * 7.5^2 = 11250 m4.
+    assert result.gm_added_weight_m == pytest.approx(3.475 - 11250 / 10000)
+    assert result.righting_moment_aw_t_m == pytest.approx(24087.5)
+    assert result.righting_moment_aw_t_m == pytest.approx(result.righting_moment_lb_t_m)
+
+
+@pytest.mark.parametrize("shift", [0, 10])
+def test_overlapping_tanks(barge, shift):
+    tanks = [cf.Compartment(name, cf.box_body((-20+x, 20+x), (-10, 10), (0, 2)))
+             for name, x in [("A", 0), ("B", shift)]]
+    with pytest.raises(MeshContractError, match="overlap"):
+        cf.float_damaged(barge, tanks, 8200, 0, lcg_m=50, vcg_m=9)
+
+
+def test_trim_flag_cannot_be_null(barge):
+    with pytest.raises(MeshContractError, match="free_trim"):
+        _damage(barge, free_trim=None)
+
+
+def test_loll_inside_first_interval(barge):
+    result = _damage(barge, kg=9.2)
+    # GM = -1/30 m, BM = 20/3 m, tan²(phi) = -2 GM/BM.
+    assert result.equilibrium_heel_deg == pytest.approx(math.degrees(math.atan(.1)), abs=1e-5)
+
+
+def test_scaled_plane_and_invalid_coefficients(barge):
+    wp = cf.body_below(barge, [0, 0, 2], 10).waterplane
+    assert wp.area_m2 == pytest.approx(2000)
+    assert wp.i_trans_m4 == pytest.approx(100 * 20**3 / 12)
+    for normal, offset in [([0, 0, 1], np.nan), ([0, np.inf, 1], 5), ([0, 0, 0], 5)]:
+        with pytest.raises(MeshContractError):
+            cf.body_below(barge, normal, offset)
+
+
+def test_nonfinite_margin_limit(barge):
+    result = _damage(barge, openings=[cf.DownfloodingPoint("vent", 50, -5, 9)])
+    assert result.downflooding_angle_deg == pytest.approx(38.65981, abs=1e-5)
+    with pytest.raises(MeshContractError, match="limit_angle_deg"):
+        cf.evaluate_lost_buoyancy_case("vent", result, _criteria(min_range_beyond_equilibrium_deg=25),
+                                      limit_angle_deg=np.nan)

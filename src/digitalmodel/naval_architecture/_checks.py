@@ -3,26 +3,29 @@
 from __future__ import annotations
 
 import math
+from numbers import Real
 
 
 def finite(**values: float) -> None:
     """Raise ValueError naming the first value that is NaN or infinite."""
     for name, value in values.items():
-        if not math.isfinite(value):
+        if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
             raise ValueError(f"{name} must be finite, got {value}")
 
 
 def positive(**values: float) -> None:
     """Raise ValueError naming the first value that is not finite and > 0."""
+    finite(**values)
     for name, value in values.items():
-        if not (math.isfinite(value) and value > 0.0):
+        if value <= 0.0:
             raise ValueError(f"{name} must be finite and > 0, got {value}")
 
 
 def non_negative(**values: float) -> None:
     """Raise ValueError naming the first value that is not finite and >= 0."""
+    finite(**values)
     for name, value in values.items():
-        if not (math.isfinite(value) and value >= 0.0):
+        if value < 0.0:
             raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 

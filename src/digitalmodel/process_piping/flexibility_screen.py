@@ -22,8 +22,8 @@ Method
 * Allowable displacement stress range: ASME B31.3 302.3.5(d) eq. (1a),
   SA = f(1.25 Sc + 0.25 Sh). This screen assumes a 138 MPa cap on each
   stress for displacement only and takes no credit for unused sustained
-  margin. The assumed older curve f = 6.0 N^-0.2 held to 0.15..1.0 gives
-  an estimate only. Exemption requires a caller-confirmed edition factor.
+  margin. Cycle estimates use the 2022 curve by default or the legacy
+  2020 curve on request, with a screening ceiling of 1.0. Exemption requires a caller-confirmed edition factor.
 * Guided cantilever after M. W. Kellogg Co., Design of Piping Systems (2nd ed.,
   Wiley, 1956): a leg of length L with both ends held against rotation and one
   end displaced by delta has end moment M = 6EI delta/L^2, so the bending stress
@@ -85,7 +85,7 @@ REFERENCES = (
     "implemented by digitalmodel process_piping.pressure.pressure_thickness",
     "ASME B31.3 302.3.5(d) eq. (1a), SA = f(1.25Sc + 0.25Sh). Assumed 138 MPa "
     "cap on Sc and Sh for displacement from the Stressman 2022 comparison. "
-    "The older cycle curve is assumed unless the caller supplies edition_confirmed_f.",
+    "Cycle curves per Paulin Research, ASME B31 Piping Updates for Stress Range Factors.",
     "ASME B31.3 319.4.1(c) eq. (16) assumed for U (anchor distance) and SI limit, "
     "D y/(L - U)^2 <= 208000 SA/Ea (SI) (edition not checked)",
     "M. W. Kellogg Co., Design of Piping Systems, 2nd ed. (Wiley, 1956): guided "
@@ -111,13 +111,17 @@ def _real(name: str, value: Any, *, positive: bool = False, non_negative: bool =
     return x
 
 
-def stress_range_factor(cycles: int | None) -> float:
-    """Assumed older curve f = 6.0 N^-0.2 held to 0.15..1.0, defaulting to 1.0."""
+def stress_range_factor(cycles: int | None, *, edition: int = 2022) -> float:
+    """B31.3 cycle estimate, limited to f <= 1 for this screen."""
+    if edition not in (2020, 2022):
+        raise ValueError("cycle edition must be 2020 or 2022")
     if cycles is None:
         return F_MAX
     if isinstance(cycles, bool) or not isinstance(cycles, Real):
         raise TypeError(f"cycles must be a number, got {cycles!r}")
     n = _real("cycles", cycles, positive=True)
+    if edition == 2022:
+        return min(20.0 * n ** -0.333, F_MAX)
     return min(max(6.0 * n ** -0.2, F_MIN), F_MAX)
 
 
@@ -134,6 +138,7 @@ def pipe_flexibility_screen(
     *,
     mill_tolerance_fraction: float = 0.0,
     cycles: int | None = None,
+    cycle_edition: int = 2022,
 ) -> dict[str, Any]:
     """Wall thickness, MAWP, free growth, guided-cantilever leg and anchor force.
 
@@ -142,7 +147,8 @@ def pipe_flexibility_screen(
     install-to-design range, quality factor E, weld strength factor W and the
     Y coefficient. Optionally include ``edition_confirmed_f`` in ``material``
     for the governing edition, material and cycle count (0 < f <= 1 here).
-    Otherwise ``cycles`` gives an assumed factor (default 1). In that case
+    Otherwise cycles use cycle_edition (2022 or legacy 2020, f=1 without cycles).
+    In that case
     ``flexibility_ok`` compares stresses only and cannot grant an exemption.
     Growth is signed. Stress, force and exemption checks use its magnitude.
     """
@@ -174,7 +180,7 @@ def pipe_flexibility_screen(
     if isinstance(leg_lengths_m, (str, bytes)) or not isinstance(leg_lengths_m, Sequence):
         raise TypeError("leg_lengths_m must be a sequence of lengths in m")
     legs = [_real(f"leg_lengths_m[{i}]", v, positive=True) for i, v in enumerate(leg_lengths_m)]
-    f = stress_range_factor(cycles)
+    f = stress_range_factor(cycles, edition=cycle_edition)
 
     warnings: list[str] = []
     confirmed = "edition_confirmed_f" in material
@@ -183,7 +189,7 @@ def pipe_flexibility_screen(
         if f > F_MAX:
             raise ValueError("edition_confirmed_f must be at most 1 for this screen")
     else:
-        basis = "cycles not given" if cycles is None else "older cycle curve"
+        basis = "cycles not given" if cycles is None else f"B31.3-{cycle_edition} cycle curve"
         warnings.append(
             f"Displacement factor f = {f:g} assumed ({basis}). Formal analysis is "
             "required without edition_confirmed_f for the applicable material and cycles."

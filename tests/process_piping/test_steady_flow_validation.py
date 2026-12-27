@@ -199,32 +199,26 @@ def test_isothermal_gas_against_integrated_momentum(q, length):
     assert result.outlet_pressure_pa_abs == pytest.approx(p2, rel=1e-6)
 
 
-def test_gas_small_drop_limit_is_incompressible_darcy_weisbach():
+def test_gas_small_drop_matches_momentum_integration():
     result = evaluate_line(_gas(0.01, 1000.0), nps=6, schedule="40", velocity_limit_m_s=200)
     d = result.inner_diameter_m
     v = 4 * 0.01 / (math.pi * d**2)
-    assert result.method == "inlet_density"
+    assert result.method == "isothermal"
     assert result.pressure_drop_pa / P1 < 1e-3
-    assert result.pressure_drop_pa == pytest.approx(
-        result.friction_factor * 1000.0 / d * RHO1 * v**2 / 2, rel=1e-12
-    )
+    p2 = isothermal_outlet_rk4(P1, RHO1 * v, P1 / RHO1, result.friction_factor, 1000, d)
+    assert result.pressure_drop_pa == pytest.approx(P1 - p2, rel=1e-8)
 
 
-def test_gas_inlet_density_branch_underpredicts_drop_below_switch():
-    """Recorded disagreement D1: inlet-density branch below dp/p1 = 0.10.
-
-    At q=0.065 m3/s, 20 km, the branch gives dp/p1 = 0.097 and under-predicts
-    the integrated isothermal drop by 5.1 %. The 10 % switch is the project's
-    stated policy (line_sizing docstring), so this is reported, not changed.
-    """
+def test_gas_momentum_below_former_switch():
+    """Regression D1, the inlet-density estimate was 5.1% low."""
     q, length = 0.065, 20_000.0
     result = evaluate_line(_gas(q, length), nps=6, schedule="40", velocity_limit_m_s=200)
-    assert result.method == "inlet_density"
+    assert result.method == "isothermal"
     d = result.inner_diameter_m
     mass_flux = RHO1 * 4 * q / (math.pi * d**2)
     p2 = isothermal_outlet_rk4(P1, mass_flux, P1 / RHO1, result.friction_factor, length, d, 4000)
     deviation = result.pressure_drop_pa / (P1 - p2) - 1
-    assert -0.06 < deviation < -0.04
+    assert abs(deviation) < 1e-9
 
 
 # --- V5: subsea Pressureloss (Haaland, rounded) --------------------------------

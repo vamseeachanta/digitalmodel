@@ -193,10 +193,8 @@ def evaluate_line(
     Friction coefficients and validity: Swamee & Jain (1976), ASCE 102(5),
     657-664; see shared helper. Re 2300..5000 is marked transitional.
 
-    Gas: when inlet-density dp/P1 >0.10, solve horizontal isothermal
-    momentum including acceleration. The 10% rule is the explicit project
-    switching policy, not an ASME requirement or an accuracy guarantee.
-    Outlet velocity governs the velocity check even on the low-drop branch.
+    Gas: solve horizontal isothermal momentum including acceleration
+    at every flow. Outlet velocity governs the velocity check.
     Constant viscosity, temperature and Z are assumed. Inlet or calculated
     outlet isothermal choking is rejected. No acoustic-noise prediction.
     A result that overflows a float (an infinite or NaN velocity, Re, f,
@@ -291,16 +289,10 @@ def evaluate_line(
     else:
         # Python number: p1 * p1 in a NumPy uint32/int32 inlet pressure wraps.
         p1 = as_python(flow.inlet_pressure_pa_abs)
-        method = "inlet_density"
-        if dp / p1 > 0.10:
-            p2 = _isothermal_outlet(p1, density, velocity, resistance)
-            dp = p1 - p2
-            method = "isothermal"
-        else:
-            p2 = p1 - dp
+        p2 = _isothermal_outlet(p1, density, velocity, resistance)
+        dp = p1 - p2
+        method = "isothermal"
         velocity *= p1 / p2
-        # Isothermal sonic speed sqrt(RT); this also catches high-velocity
-        # inlet cases with negligible resistance that bypass method switching.
         if velocity >= math.sqrt(p1 / density):
             raise ValueError(
                 "gas outlet reaches isothermal choking; increase candidate size"

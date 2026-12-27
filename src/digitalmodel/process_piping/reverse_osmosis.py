@@ -132,6 +132,9 @@ def ro_stage(
         raise ValueError(f"feed_channel_drop_bar must not be negative, got {feed_channel_drop_bar!r}")
     pf = _real("feed_pressure_bar", feed_pressure_bar)
     pp = _real("permeate_pressure_bar", permeate_pressure_bar)
+    # Gauge reference is one standard atmosphere (101325 Pa).
+    if min(pf - dp, pp) < -1.01325:
+        raise ValueError("feed exit and permeate absolute pressures cannot be negative")
     area = _positive("membrane_area_m2", membrane_area_m2)
 
     r = qp / qf

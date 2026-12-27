@@ -141,6 +141,9 @@ class Pipe:
     hazen_williams_c: float | None = None
 
     def __post_init__(self) -> None:
+        for node in (self.start, self.end):
+            if not isinstance(node, str) or not node.strip():
+                raise ValueError("pipe node IDs must be nonblank strings")
         if self.start == self.end:
             raise ValueError(f"pipe {self.label} starts and ends at node {self.start!r}")
         object.__setattr__(self, "length_m", _positive("length_m", self.length_m))
@@ -170,6 +173,7 @@ class Pipe:
 
     def resistance(self, friction: float) -> float:
         """r in s2/m5 with h = r Q|Q| for a Darcy f held at ``friction``."""
+        friction = _positive("friction", friction)
         d = self.diameter_m
         return (friction * self.length_m / d + self.minor_loss_k) * 8.0 / (
             GRAVITY_M_S2 * math.pi**2 * d**4
@@ -444,6 +448,11 @@ def solve_network(
             )
 
     results = [state(i) for i in range(len(pipes))]
+    # Trial flows may be laminar during iteration. Check the balanced solution.
+    for pipe, result in zip(pipes, results):
+        if (pipe.hazen_williams_c is not None and result.flow_m3_s
+                and result.reynolds < LAMINAR_LIMIT_RE):
+            raise ValueError(f"{pipe.label}: laminar flow outside Hazen-Williams range")
     heads = {root: h_ref}
     for n in order[1:]:
         up, k = parent[n]

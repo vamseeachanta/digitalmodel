@@ -926,6 +926,8 @@ def _normalise_layer_filter(layers: Optional[Iterable[str]]) -> Optional[set]:
     """
     if layers is None:
         return None
+    if isinstance(layers, str):
+        layers = (layers,)
     wanted = {name.strip().lower() for name in layers if name and name.strip()}
     return wanted or None
 
@@ -1096,7 +1098,7 @@ def _tessellate_breps_of(
         source, layers=layers, linear_deflection=linear_deflection
     )
     fidelity = result.fidelity
-    if fidelity is not None and not fidelity.within_reference_box:
+    if fidelity is not None and fidelity.within_reference_box is False:
         raise NotWatertightError(
             f"the Brep tessellation of {source.name} reaches "
             f"{fidelity.max_overshoot:g} file units OUTSIDE the Brep's own "

@@ -108,6 +108,7 @@ def complete_inputs():
         "gm_m": 1.20, "freeboard_m": 5.0, "lwl_m": 150.0,
         "beam_m": 20.0, "draft_m": 7.0, "depth_m": 10.0,
         "displacement_tonnes": 14000.0, "cb": 0.65,
+        "draft_aft_m": 7.0, "shaft_height_m": 2.0,
         "actual_z_cm3": 6.0e6, "prop_diameter_m": 4.0, "trim_m": 0.0,
         "imo_weather": {
             "windage_area_m2": 500.0, "windage_lever_m": 6.0, "kg_m": 8.0,
@@ -125,7 +126,7 @@ def test_complete_legacy_screen_remains_evaluable():
     #6241); freeboard requirement=0.025*150=3.75;
     Z requirement=C1*150^2*20*(0.65+0.7)=5.415e6 cm^3 with
     C1=10.75-1.5^1.5=8.9129 (#6241);
-    tip immersion=7-4=3 and requirement=0.1*4=0.4;
+    tip immersion=7-2-4/2=3 and requirement=0.1*4=0.4;
     trim=0 compared with 0.015*150=2.25.
     Trapezoidal GZ areas to 30 and 40 degrees are 14.5*pi/180 and
     26*pi/180 m rad; their difference is 11.5*pi/180. GZ at 30 is 1 m,
@@ -238,7 +239,7 @@ def direct_check_cases():
             "lwl_m", "beam_m", "draft_m", "cb", "actual_z_cm3")}),
         (check_displacement_lwl_ratio, {"displacement_tonnes": 14000.0,
                                        "lwl_m": 150.0}),
-        (check_propeller_immersion, {"draft_m": 7.0, "prop_diameter_m": 4.0}),
+        (check_propeller_immersion, {"draft_aft_m": 7.0, "shaft_height_m": 2.0, "prop_diameter_m": 4.0}),
         (check_max_trim, {"trim_m": 0.0, "lwl_m": 150.0,
                           "max_trim_fraction": 0.015}),
     ]
@@ -267,7 +268,7 @@ def test_direct_checks_validate_each_argument(function, arguments, key, invalid)
 @pytest.mark.parametrize("function,arguments,key", [
     (function, arguments, key)
     for function, arguments in direct_check_cases() for key in arguments
-    if key in {"draft_m", "depth_m", "lwl_m", "beam_m", "prop_diameter_m",
+    if key in {"draft_aft_m", "shaft_height_m", "draft_m", "depth_m", "lwl_m", "beam_m", "prop_diameter_m",
                "displacement_tonnes", "max_ratio", "min_ratio", "max_trim_fraction"}
 ])
 @pytest.mark.parametrize("invalid", [0.0, -7.0])
@@ -289,7 +290,7 @@ def test_direct_checks_reject_nonpositive_dimensions_and_bounds(
     (check_section_modulus, {"lwl_m": 150.0, "beam_m": 20.0,
                              "draft_m": 7.0, "cb": 0.65, "actual_z_cm3": 0.0}),
     (check_displacement_lwl_ratio, {"displacement_tonnes": 1.0, "lwl_m": 150.0}),
-    (check_propeller_immersion, {"draft_m": 7.0, "prop_diameter_m": 10.0}),
+    (check_propeller_immersion, {"draft_aft_m": 7.0, "shaft_height_m": 2.0, "prop_diameter_m": 10.0}),
     (check_max_trim, {"trim_m": -3.0, "lwl_m": 150.0}),
 ])
 def test_direct_checks_include_evaluated_fail_status(function, arguments):
@@ -361,3 +362,14 @@ def test_failed_curve_stays_a_fail_without_the_downflooding_angle():
     """GM 0.10 m is below 0.15 m (Part A 2.2.4) whatever the openings."""
     angles, gz, _ = DOWNFLOODING_CURVE
     assert check_imo_intact(angles, gz, 0.10)["status"] == "FAIL"
+
+
+def test_propeller_needs_local_draft_and_shaft_height():
+    assert check_propeller_immersion(6.7, 6)["status"] == "NOT_EVALUATED"
+    result = check_propeller_immersion(6.7, 6, 3.3)
+    assert result["value"] == .4
+    assert result["required"] == .6
+    assert not result["pass"]
+    report = run_compliance_checks({"draft_m": 8, "prop_diameter_m": 6, "shaft_height_m": 3.3})
+    row = next(c for c in report["checks"] if c["name"] == "Propeller tip immersion")
+    assert row["status"] == "NOT_EVALUATED"

@@ -1,6 +1,6 @@
 # Steady single-phase pipeline flow: independent validation
 
-Answer: the repository's steady single-phase liquid and gas pipe-flow functions agree with independent analytic references within the stated tolerances, with two recorded disagreements (D1, D2) whose causes are documented approximations, and one input-validation defect (D3) that is fixed.
+Answer: the repository's steady single-phase liquid and gas pipe-flow functions agree with independent analytic references within the stated tolerances, with one remaining rounding difference (D2). The gas approximation (D1) and input validation (D3) have been corrected.
 Transient flow, surge, multiphase pressure drop and leak detection are outside this validation and no claim is made about them.
 
 Executable cases: `tests/process_piping/test_steady_flow_validation.py`.
@@ -35,7 +35,7 @@ None of them is validated by this set.
 | V3b | Elevation sign, onshore function, dz = -120, 0, +35 m | rho g dz, positive uphill | 1e-9 Pa absolute | exact |
 | V3c | Turbulent liquid, onshore function, 5 km, 0.1524 m bore | Darcy-Weisbach with Colebrook f | 3 % | 0.02 % below |
 | V4a | Isothermal gas, 5 MPa inlet, NPS 6, two flows (dp/p1 0.26) | RK4 integration of dp/dx = -(f G^2 RT/2Dp)/(1 - G^2 RT/p^2); Shapiro (1953), isothermal flow with friction | 1e-6 relative on outlet pressure | agreement about 1e-14 |
-| V4b | Gas small-drop limit, dp/p1 below 1e-3 | incompressible Darcy-Weisbach at inlet density | 1e-12 relative | exact |
+| V4b | Gas small-drop limit, dp/p1 below 1e-3 | RK4 integration as in V4a | 1e-8 relative on pressure drop | passes |
 | V5 | `Pressureloss`, 6 in bore, 1000 ft vertical, 10 bbl/min, 10 ppg, 20 cP | Darcy-Weisbach with Colebrook f, unrounded SI conversion | 2 % on friction head | 6.32 m against 6.283 m (+0.6 %) |
 
 Table 2. Independent cases, sources, criteria and results.
@@ -45,10 +45,9 @@ The 30-point grid is a sample, not an exhaustive search of the fit range.
 
 ## Disagreements
 
-**D1. Gas inlet-density branch (not changed).**
-`evaluate_line` uses inlet density whenever the inlet-density drop is at most 10 % of inlet pressure.
-At 0.065 m3/s through 20 km of NPS 6, dp/p1 is 0.097 and the branch under-predicts the integrated isothermal drop by 5.1 %.
-The docstring records the 10 % switch as project policy, not as an accuracy limit, so the code is unchanged; a lower switch threshold or always solving the isothermal equation needs an owner decision.
+**D1. Gas pressure drop at low flow (fixed).**
+At 0.065 m3/s through 20 km of NPS 6, the former inlet-density estimate gave dp/p1 of 0.097 and understated the isothermal drop by 5.1 %.
+The gas calculation now checks choking and solves the momentum equation at all flows. The pressure drop in this case agrees with independent RK4 integration within 1e-9 relative.
 
 **D2. `Pressureloss` intermediate rounding (not changed).**
 The retained method rounds the bore to 3 decimals in metres, the area to 4, velocity to 2 and the friction factor to 3.

@@ -260,6 +260,12 @@ def knot_vector_to_occ(
         else:
             values.append(float(knot))
             mults.append(1)
+    if len(full) < 2 * (degree + 1) or len(values) < 2:
+        raise BrepTessellationError("knot vector has no active span")
+    if mults[0] > degree + 1 or mults[-1] > degree + 1 or any(m > degree for m in mults[1:-1]):
+        raise BrepTessellationError("knot multiplicity exceeds the degree limit")
+    if full[degree] >= full[-degree - 1]:
+        raise BrepTessellationError("knot vector has no active span")
     return values, mults
 
 
@@ -379,13 +385,11 @@ def _dehomogenise(point) -> Tuple[float, float, float, float]:
 
 
 def _check_knot_budget(values, mults, n_poles, degree, label) -> None:
-    """A wrong knot count is the one transfer error that does not raise.
+    """OpenCASCADE rejects inconsistent pole counts in its spline constructors.
 
-    OpenCASCADE would accept a plausible-but-wrong vector and hand back a
-    surface of the right degree with the wrong parameterisation, which then
-    misses the trim edges by a small, hard-to-attribute amount. So the identity
-    ``sum(multiplicities) == poles + degree + 1`` is asserted before the
-    constructor sees it.
+    Check the nonperiodic identity here to identify the affected curve or
+    surface direction before transfer (OCCT 7.9 Geom_BSplineCurve and
+    Geom_BSplineSurface).
     """
     want = n_poles + degree + 1
     got = sum(mults)
@@ -393,7 +397,7 @@ def _check_knot_budget(values, mults, n_poles, degree, label) -> None:
         raise BrepTessellationError(
             f"{label} knot vector does not match the control net: "
             f"{got} knots for {n_poles} poles at degree {degree} "
-            f"(expected {want}); the surface would be mis-parameterised"
+            f"(expected {want})"
         )
 
 
@@ -415,7 +419,7 @@ class TrimFidelity:
         proves a trim was ignored. That is what caught the earlier attempt.
 
     ``trim_bbox``
-        The box of the 3D trim edges themselves, sampled. Those edges ARE the
+        The box of the 3D trim edges, bounded per knot span. Those edges ARE the
         face boundaries, so this is tight to within the amount a trimmed
         surface interior bulges past its own boundary -- millimetres on a hull.
         This is the reference that catches a mesh which is too SMALL, which the
@@ -425,22 +429,33 @@ class TrimFidelity:
     mesh_bbox: Box
     reference_bbox: Optional[Box]
     trim_bbox: Optional[Box]
-    overshoot: Dict[str, float] = field(default_factory=dict)
-    trim_deviation: Dict[str, float] = field(default_factory=dict)
+    overshoot: Dict[str, float] = field(init=False, default_factory=dict)
+    trim_deviation: Dict[str, float] = field(init=False, default_factory=dict)
+
+    def __post_init__(self):
+        for box in (self.mesh_bbox, self.reference_bbox, self.trim_bbox):
+            if box is not None:
+                _validate_box(box)
+        mesh, ref, trim = self.mesh_bbox, self.reference_bbox, self.trim_bbox
+        for i, axis in enumerate("xyz"):
+            if ref is not None:
+                self.overshoot[axis] = max(0.0, ref[0][i] - mesh[0][i], mesh[1][i] - ref[1][i])
+            if trim is not None:
+                self.trim_deviation[axis] = max(abs(mesh[j][i] - trim[j][i]) for j in (0, 1))
 
     @property
-    def max_overshoot(self) -> float:
+    def max_overshoot(self) -> Optional[float]:
         """Furthest the mesh reaches outside the reference box. Must be ~0."""
-        return max(self.overshoot.values(), default=0.0)
+        return max(self.overshoot.values(), default=None)
 
     @property
-    def max_trim_deviation(self) -> float:
+    def max_trim_deviation(self) -> Optional[float]:
         """Largest disagreement with the trim-edge box, either direction."""
-        return max(self.trim_deviation.values(), default=0.0)
+        return max(self.trim_deviation.values(), default=None)
 
     @property
-    def within_reference_box(self) -> bool:
-        return self.max_overshoot == 0.0
+    def within_reference_box(self) -> Optional[bool]:
+        return None if self.reference_bbox is None else self.max_overshoot == 0.0
 
     def describe(self) -> str:
         lines = []
@@ -458,9 +473,12 @@ class TrimFidelity:
                     f"{self.reference_bbox[1][i]:14.4f}"
                 )
             lines.append(row)
+        def display(value):
+            return "unchecked" if value is None else f"{value:.6g}"
+
         lines.append(
-            f"  max overshoot beyond brep box {self.max_overshoot:.6g}; "
-            f"max deviation from trim box {self.max_trim_deviation:.6g}"
+            f"  max overshoot beyond brep box {display(self.max_overshoot)}; "
+            f"max deviation from trim box {display(self.max_trim_deviation)}"
         )
         return "\n".join(lines)
 
@@ -708,20 +726,32 @@ def _triangle_bbox(triangles: Sequence[Tri]) -> Box:
     return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
 
 
-def _curve_bbox(curves, samples: int = 33) -> Optional[Box]:
-    """Box of the trim edges, sampled. Tight to within the surface's bulge."""
+def _curve_bbox(curves) -> Optional[Box]:
+    """Bound each trim span including its endpoints and interior extrema."""
     if not curves:
         return None
-    lo = [math.inf] * 3
-    hi = [-math.inf] * 3
+    from OCP.Bnd import Bnd_Box
+    from OCP.BndLib import BndLib_Add3dCurve
+    from OCP.GeomAdaptor import GeomAdaptor_Curve
+
+    bounds = Bnd_Box()
     for curve in curves:
-        first, last = curve.FirstParameter(), curve.LastParameter()
-        for i in range(samples + 1):
-            point = curve.Value(first + (last - first) * i / samples)
-            for k, value in enumerate((point.X(), point.Y(), point.Z())):
-                lo[k] = min(lo[k], value)
-                hi[k] = max(hi[k], value)
-    return tuple(lo), tuple(hi)
+        adaptor = GeomAdaptor_Curve(curve)
+        for i in range(curve.FirstUKnotIndex(), curve.LastUKnotIndex()):
+            a, b = curve.Knot(i), curve.Knot(i + 1)
+            BndLib_Add3dCurve.AddOptimal_s(adaptor, a, b, 0.0, bounds)
+            bounds.Add(curve.Value(a))
+            bounds.Add(curve.Value(b))
+    bounds.SetGap(0.0)
+    coords = bounds.Get()
+    return coords[:3], coords[3:]
+
+
+def _validate_box(box: Box) -> None:
+    if (len(box) != 2 or any(len(point) != 3 for point in box)
+            or any(not math.isfinite(x) for point in box for x in point)
+            or any(lo > hi for lo, hi in zip(*box))):
+        raise BrepTessellationError("expected finite, ordered 3D bounds")
 
 
 def _diagonal(box: Optional[Box]) -> float:
@@ -734,26 +764,7 @@ def _diagonal(box: Optional[Box]) -> float:
 def _fidelity(
     mesh_box: Box, reference: Optional[Box], trim: Optional[Box]
 ) -> TrimFidelity:
-    overshoot: Dict[str, float] = {}
-    deviation: Dict[str, float] = {}
-    for i, axis in enumerate("xyz"):
-        if reference is not None:
-            overshoot[axis] = max(
-                0.0,
-                reference[0][i] - mesh_box[0][i],
-                mesh_box[1][i] - reference[1][i],
-            )
-        if trim is not None:
-            deviation[axis] = max(
-                abs(mesh_box[0][i] - trim[0][i]), abs(mesh_box[1][i] - trim[1][i])
-            )
-    return TrimFidelity(
-        mesh_bbox=mesh_box,
-        reference_bbox=reference,
-        trim_bbox=trim,
-        overshoot=overshoot,
-        trim_deviation=deviation,
-    )
+    return TrimFidelity(mesh_box, reference, trim)
 
 
 # --------------------------------------------------------------------------- #
@@ -911,6 +922,7 @@ def tessellate_3dm(
     flags: List[bool] = []
     layer_faces: Dict[str, int] = {}
     reference: Optional[Box] = None
+    complete_reference = True
 
     # Several Breps on one layer are rebuilt into ONE shell so that sewing can
     # close the seams between them; edge indices are rebased per Brep.
@@ -930,7 +942,12 @@ def tessellate_3dm(
         )
         flags.extend(f)
         layer_faces[name] = layer_faces.get(name, 0) + len(s)
-        reference = _union(reference, _rhino_bbox(brep))
+        box = _rhino_bbox(brep)
+        if box is None:
+            complete_reference = False
+        else:
+            _validate_box(box)
+            reference = _union(reference, box)
 
     result = tessellate_patches(
         surfaces=surfaces,
@@ -941,7 +958,7 @@ def tessellate_3dm(
         linear_deflection=linear_deflection,
         angular_deflection=angular_deflection,
         sewing_tolerance=sewing_tolerance,
-        reference_bbox=reference,
+        reference_bbox=reference if complete_reference else None,
         declared_units=declared,
     )
     return BrepTessellation(

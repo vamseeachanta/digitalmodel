@@ -46,7 +46,7 @@ from __future__ import annotations
 import math
 import sys
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.common.limits import within_limit
@@ -224,6 +224,8 @@ def _leg_lengths(values: object) -> tuple[float, ...]:
     A string or bytes value is refused whole: iterated, "6" was one 6 m leg and
     "60" legs of 6 m and 0 m. A Boolean item is refused rather than read as 1 m.
     """
+    if isinstance(values, Mapping):
+        raise ValueError("leg_lengths_m cannot be a mapping")
     if isinstance(values, (str, bytes, bytearray)):
         raise ValueError(
             "leg_lengths_m must be a sequence of numbers, not a string"
@@ -277,14 +279,21 @@ def allowable_displacement_stress_range(
     eq. (1b) is never returned below eq. (1a).
 
     Sc, Sh and f are caller inputs: Sc and Sh from the material allowable at
-    the cold and hot condition, f the stress-range factor for the expected
-    number of equivalent full cycles.
+    the cold and hot condition (each capped at 138 MPa for displacement),
+    f the stress-range factor for the expected number of equivalent full cycles.
     """
     positive(
         cold_allowable_stress_pa=cold_allowable_stress_pa,
         hot_allowable_stress_pa=hot_allowable_stress_pa,
     )
-    _stress_range_factor(stress_range_factor)
+    stress_range_factor = _stress_range_factor(stress_range_factor)
+    if sustained_longitudinal_stress_pa is not None:
+        # Preserve rejection of an unrepresentable liberal input combination.
+        _normal("combined allowable", 1.25 * (float(cold_allowable_stress_pa)
+                                               + float(hot_allowable_stress_pa)))
+    # Displacement only, B31.3 302.3.5(d), Bentley defect 974207.
+    cold_allowable_stress_pa = min(float(cold_allowable_stress_pa), 138e6)
+    hot_allowable_stress_pa = min(float(hot_allowable_stress_pa), 138e6)
     base = stress_range_factor * (
         1.25 * cold_allowable_stress_pa + 0.25 * hot_allowable_stress_pa
     )
@@ -294,7 +303,7 @@ def allowable_displacement_stress_range(
         nonnegative(sustained_longitudinal_stress_pa=sustained_longitudinal_stress_pa)
         liberal = stress_range_factor * (
             1.25 * (cold_allowable_stress_pa + hot_allowable_stress_pa)
-            - sustained_longitudinal_stress_pa
+            - float(sustained_longitudinal_stress_pa)
         )
         if liberal > base:
             value = liberal
@@ -413,6 +422,8 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         temperature = getattr(case, name)
         if not is_real(temperature) or not _isfinite(name, temperature):
             raise ValueError(f"{name} must be a finite number")
+        if temperature <= -273.15:
+            raise ValueError(f"{name} must be above absolute zero")
     if case.straight_line_distance_m is not None:
         positive(straight_line_distance_m=case.straight_line_distance_m)
     positive(
@@ -482,6 +493,9 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
         sustained_longitudinal_stress_pa=case.sustained_longitudinal_stress_pa,
     )
 
+    peak_temperature = max(case.design_temperature_c, case.install_temperature_c)
+    if case.stress_range_factor > 1 and peak_temperature > 371:
+        raise ValueError("stress_range_factor cannot exceed 1 above 371 degC")
     results = tuple(
         guided_cantilever_leg(
             leg_length_m=leg,
@@ -512,7 +526,7 @@ def screen_flexibility(case: FlexibilityCase) -> FlexibilityScreen:
             raise ValueError(
                 "straight_line_distance_m is required with simplified_criterion_constant"
             )
-        span = case.anchor_spacing_m - case.straight_line_distance_m
+        span = float(case.anchor_spacing_m) - float(case.straight_line_distance_m)
         if span <= 0:
             raise ValueError(
                 "straight_line_distance_m must be less than anchor_spacing_m "

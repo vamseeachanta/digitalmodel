@@ -39,10 +39,10 @@ Why the pitch term is not multiplied by cos(roll)
   either. Multiplying it by cos(theta) would lower a_v at every point and depart
   from the rule.
 - Roll and pitch angles meet only in the gravity projection. Delta h_i takes the
-  longitudinal head as xi sin(phi_e), with no cos(theta_e). It takes the transverse
-  head as zeta_e sin(theta_e) cos(phi_e), and the vertical head as
+  longitudinal head as xi sin(-phi_e) for bow-up positive pitch, with no cos(theta_e).
+  It takes the transverse head as zeta_e sin(theta_e) cos(phi_e), and the vertical head as
   eta_e cos(theta_e) cos(phi_e). These are the components of the unit gravity
-  vector for pitch applied before roll: (sin phi_e, sin theta_e cos phi_e,
+  vector for pitch applied before roll: (-sin phi_e, sin theta_e cos phi_e,
   cos theta_e cos phi_e).
 - So cos(theta_e) multiplies only the gravity component normal to the deck, and
   pitch carries no cos(roll) term. ``gravity_components`` returns all three
@@ -228,7 +228,7 @@ def point_accelerations(
     ):
         if not isfinite(value):
             raise ValueError(f"{name} must be finite")
-    L, B, cb = ship.length_m, ship.beam_m, ship.block_coefficient
+    L, B, cb = float(ship.length_m), ship.beam_m, ship.block_coefficient
     if formulation == "strength":
         k0 = 1.3 - 0.47 * cb
     elif formulation == "fatigue":

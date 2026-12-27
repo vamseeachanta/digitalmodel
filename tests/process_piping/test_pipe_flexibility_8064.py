@@ -10,7 +10,9 @@ read from a code table.
 """
 
 import math
+from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from digitalmodel.process_piping.pipe_flexibility import (
@@ -367,3 +369,35 @@ def test_a_factor_above_one_is_flagged_as_needing_the_low_cycle_qualification(ca
     r = screen_flexibility(high)
     assert r.allowable_stress_range_pa == pytest.approx(246.0e6, rel=1e-12)
     assert any("302.3.5" in note for note in r.notes)
+
+
+@pytest.mark.parametrize("sustained, expected", [(None, 207), (40e6, 305)])
+def test_displacement_stress_caps(sustained, expected):
+    # B31.3 302.3.5(d), Bentley defect 974207. Both Sc and Sh limited to 138 MPa.
+    result = allowable_displacement_stress_range(
+        cold_allowable_stress_pa=160e6, hot_allowable_stress_pa=150e6,
+        stress_range_factor=1, sustained_longitudinal_stress_pa=sustained)
+    assert result.stress_range_pa == expected * 1e6
+
+
+def test_hot_factor(case):
+    with pytest.raises(ValueError, match="stress_range_factor"):
+        screen_flexibility(replace(case, design_temperature_c=420, stress_range_factor=1.2))
+
+
+def test_unsigned_anchor_span(case):
+    with pytest.raises(ValueError, match="straight_line_distance_m"):
+        screen_flexibility(replace(case, anchor_spacing_m=np.uint32(30),
+                                   straight_line_distance_m=np.uint32(35),
+                                   simplified_criterion_constant=202.8))
+
+
+def test_leg_identifiers_are_not_lengths(case):
+    with pytest.raises(ValueError, match="leg_lengths_m"):
+        screen_flexibility(replace(case, leg_lengths_m={10: 2}))
+
+
+@pytest.mark.parametrize("field", ["design_temperature_c", "install_temperature_c"])
+def test_absolute_zero(case, field):
+    with pytest.raises(ValueError, match=field):
+        screen_flexibility(replace(case, **{field: -273.15}))

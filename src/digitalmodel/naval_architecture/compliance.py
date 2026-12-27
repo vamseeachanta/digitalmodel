@@ -39,7 +39,7 @@ _DISPLACEMENT_LENGTH_BASIS = (
 )
 _IMO_INTACT_NAME = "IMO Intact Stability (Part A 2.2, 6 criteria)"
 _POSITIVE_INPUTS = {
-    "lwl_m", "beam_m", "draft_m", "depth_m", "prop_diameter_m",
+    "lwl_m", "beam_m", "draft_m", "depth_m", "prop_diameter_m", "draft_aft_m", "shaft_height_m",
     "displacement_tonnes", "min_ratio", "max_ratio", "max_trim_fraction",
 }
 
@@ -286,14 +286,14 @@ def check_displacement_lwl_ratio(displacement_tonnes, lwl_m) -> dict:
                       basis=_DISPLACEMENT_LENGTH_BASIS)
 
 
-def check_propeller_immersion(draft_m, prop_diameter_m=None) -> dict:
-    """Minimum propeller immersion for cavitation avoidance."""
+def check_propeller_immersion(draft_aft_m, prop_diameter_m=None, shaft_height_m=None) -> dict:
+    """Tip immersion using local aft draft and shaft centre above the same baseline."""
     name, code = "Propeller tip immersion", "DNV-RU-SHIP"
-    invalid = _validate_inputs(name, code, "m", draft_m=draft_m,
-                               prop_diameter_m=prop_diameter_m)
+    invalid = _validate_inputs(name, code, "m", draft_aft_m=draft_aft_m,
+                               prop_diameter_m=prop_diameter_m, shaft_height_m=shaft_height_m)
     if invalid is not None:
         return invalid
-    tip = draft_m - prop_diameter_m
+    tip = float(draft_aft_m) - float(shaft_height_m) - float(prop_diameter_m) / 2
     req = 0.1 * prop_diameter_m
     return _evaluated(name, code, within_limit(req, tip),
                       value=round(tip, 2), required=round(req, 2), unit="m")
@@ -336,7 +336,7 @@ def run_compliance_checks(vessel: dict) -> dict:
         (check_draft_depth_ratio, ("draft_m", "depth_m")),
         (check_displacement_lwl_ratio, ("displacement_tonnes", "lwl_m")),
         (check_section_modulus, ("lwl_m", "beam_m", "draft_m", "cb", "actual_z_cm3")),
-        (check_propeller_immersion, ("draft_m", "prop_diameter_m")),
+        (check_propeller_immersion, ("draft_aft_m", "prop_diameter_m", "shaft_height_m")),
         (check_max_trim, ("trim_m", "lwl_m")),
     )
     weather = vessel.get("imo_weather")

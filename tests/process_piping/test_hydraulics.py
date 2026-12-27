@@ -412,3 +412,25 @@ def test_cdu_secondary_loop_example():
     assert r["duty_head_m"] > r["design_head_m"]
     assert r["npsh"].acceptable
     assert r["warnings"] == ()
+
+
+def test_laminar_network_refuses_hazen_williams():
+    pipe = Pipe("a", "b", 100, .006, hazen_williams_c=140)
+    # Re 634. Hagen-Poiseuille gives 0.96558 m against 0.44305 m.
+    assert 128 * NU * 100 * 3e-6 / (GRAVITY_M_S2 * math.pi * .006**4) == pytest.approx(.96558, abs=1e-5)
+    with pytest.raises(ValueError, match="laminar"):
+        solve_network([pipe], {"a": -3e-6, "b": 3e-6})
+
+
+@pytest.mark.parametrize("node", [np.nan, None, 1, " "])
+def test_missing_junction(node):
+    with pytest.raises(ValueError, match="node"):
+        Pipe("A", node, 100, .1)
+
+
+@pytest.mark.parametrize("factor", [-.02, 0, True, np.nan])
+def test_passive_pipe_resistance(factor):
+    pipe = Pipe("A", "B", 100, .1)
+    assert pipe.resistance(.02) == pytest.approx(16531.02)
+    with pytest.raises(ValueError, match="friction"):
+        pipe.resistance(factor)

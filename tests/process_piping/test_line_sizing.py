@@ -84,7 +84,7 @@ def gas(**changes):
 
 def test_gas_low_drop_and_isothermal_residual():
     small = evaluate_line(gas(length_m=1), nps=4, schedule="40", velocity_limit_m_s=40)
-    assert small.method == "inlet_density"
+    assert small.method == "isothermal"
     assert small.pressure_drop_pa / 1e6 <= 0.1
     large = evaluate_line(gas(), nps=4, schedule="40", velocity_limit_m_s=40)
     assert large.method == "isothermal"
@@ -105,7 +105,7 @@ def test_gas_threshold_choking_and_fittings():
         size_line(gas(), velocity_limit_m_s=40, maximum_pressure_drop_pa=1e5).nps == 5
     )
     result = evaluate_line(gas(length_m=1), nps=4, schedule="40", velocity_limit_m_s=40)
-    # Inlet-density dp scales with length; exactly 10% stays on screening branch.
+    # Both sides of the former 10% switch use the momentum balance.
     threshold_length = 0.1e6 / result.pressure_drop_pa
     below = evaluate_line(
         gas(length_m=threshold_length * 0.999),
@@ -119,7 +119,7 @@ def test_gas_threshold_choking_and_fittings():
         schedule="40",
         velocity_limit_m_s=40,
     )
-    assert below.method == "inlet_density"
+    assert below.method == "isothermal"
     assert above.method == "isothermal"
     assert (
         evaluate_line(
@@ -212,3 +212,22 @@ def test_wall_filter_and_transition(water):
         evaluate_line(re3000, nps=4, schedule="40", velocity_limit_m_s=2).regime
         == "transitional"
     )
+
+
+@pytest.mark.parametrize("q, length, limit", [(0.246391721, 100, 35), (1.724742045, 2, 235)])
+def test_low_drop_budget_and_choking(q, length, limit):
+    flow = gas(flow_m3_s=q, density_kg_m3=1.2, viscosity_pa_s=1.8e-5,
+               length_m=length, inlet_pressure_pa_abs=1e5)
+    if length == 100:
+        # Integrated isothermal momentum, p2/p1 = 0.8952525.
+        small = evaluate_line(flow, nps=4, schedule="40", velocity_limit_m_s=limit)
+        assert small.pressure_drop_pa == pytest.approx(10474.75, abs=.01)
+    else:
+        # fL/D = 0.326783 exceeds 1/a - 1 + ln(a) = 0.253256 at a = 0.5292.
+        with pytest.raises(ValueError, match="choked"):
+            evaluate_line(flow, nps=4, schedule="40", velocity_limit_m_s=limit)
+    chosen = size_line(flow, candidate_nps=(4, 6), velocity_limit_m_s=limit,
+                       maximum_pressure_drop_pa=10000)
+    assert chosen.nps == 6
+    if length == 100:
+        assert chosen.pressure_drop_pa == pytest.approx(1278.36, abs=.01)

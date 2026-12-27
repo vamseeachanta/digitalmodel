@@ -1,0 +1,1 @@
+- Correct piping stress and gas sizing decisions, flange and network input checks, ballast and hull calculations, trim bounds, propeller immersion and damaged stability. Gas sizing checks choking at every flow. Propeller immersion needs local aft draft and shaft height.

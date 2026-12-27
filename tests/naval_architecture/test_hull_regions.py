@@ -689,3 +689,38 @@ def _read_stl(path: Path) -> List[Tri]:
                 tris.append((verts[0], verts[1], verts[2]))
                 verts = []
     return tris
+
+
+def test_unsigned_draft_exposure():
+    import numpy as np
+
+    triangle = ((10, 0, 6), (10, 1, 6), (10, 0, 5))
+    attitude = Attitude("trim", np.uint8(4), np.uint8(6), 100)
+    result, = check_submergence([("fin", [triangle])], [attitude])
+    assert result.min_clearance_m == pytest.approx(-.2)
+    assert result.exposed_area_m2 == pytest.approx(.5 * (1 - .8**2))
+
+
+def test_boolean_length_is_not_one_metre():
+    from digitalmodel.naval_architecture import _checks
+
+    triangle = ((2, 0, 5), (2, 1, 5), (2, 0, 3))
+    with pytest.raises(ValueError, match="reference_length_m"):
+        check_submergence([("fin", [triangle])], [Attitude("trim", 6, 4, True)])
+    for check in (_checks.finite, _checks.positive, _checks.non_negative):
+        with pytest.raises(ValueError, match="length"):
+            check(length=True)
+
+
+def test_waterline_contact_is_not_submerged():
+    triangle = ((25, 0, 4.3), (25, 1, 4.3), (25, 0, 3))
+    result, = check_submergence([("fin", [triangle])], [Attitude("trim", 4, 4.4, 100)])
+    assert not result.fully_submerged
+    assert result.min_clearance_m == 0
+
+
+def test_stern_draft_in_report():
+    triangle = ((0, 0, 5), (0, 1, 5), (0, 0, 3))
+    result, = check_submergence([("fin", [triangle])], [Attitude("trim", 6, 4, 100)])
+    assert result.min_clearance_m == -1
+    assert "mean minus half the trim" in submergence_report([result])["note"]

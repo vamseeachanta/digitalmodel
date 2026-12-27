@@ -311,7 +311,7 @@ def test_bad_input_is_refused(name):
 
 VALID = {
     "knot_vector_to_occ": (
-        lambda: bt.knot_vector_to_occ([-1.0, -1.0, 0.0, 4.0, 4.0], 1),
+        lambda: bt.knot_vector_to_occ([-1.0, -1.0, 0.0, 4.0, 4.0], 2),
         ([-1.0, 0.0, 4.0], [3, 1, 3]),
     ),
     "angle_of_max_gz": (lambda: ds.angle_of_max_gz(ANGLES, GZ), 30.0),

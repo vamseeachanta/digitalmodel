@@ -172,3 +172,18 @@ def test_gm_table_and_inputs():
         vertical_acceleration(TANKER, case="LC1", c_dp=0.0, **POINT)
     with pytest.raises(ValueError):
         point_accelerations(TANKER, float("inf"), 0.0, 0.0, 0.0)
+
+
+def test_long_ship_integer_square():
+    import numpy as np
+
+    ship = ShipParticulars(np.int16(260), 46, .8, 16, 16, 15)
+    acc = point_accelerations(ship, 117, 0, 0, 0)
+    assert acc.vertical == pytest.approx(9.8 * .924 * (2.4 / 260**.5 + 34 / 260 - 600 / 67600))
+
+
+def test_bow_up_gravity_sign_in_public_vector():
+    from digitalmodel.naval_architecture import abs_tank_accelerations
+
+    assert gravity_components(5, 0)[0] == pytest.approx(-.85413, abs=1e-5)
+    assert "(-sin phi_e," in abs_tank_accelerations.__doc__

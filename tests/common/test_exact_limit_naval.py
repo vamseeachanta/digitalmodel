@@ -127,7 +127,7 @@ PROBES = [
           "section_modulus"),
     Probe(NA + "compliance", _disp_lwl, 300.0, 1000.0, "disp_lwl_max"),
     Probe(NA + "compliance", _disp_lwl, 300.0, 5.0, "disp_lwl_min"),
-    Probe(NA + "compliance", lambda d: cmp.check_propeller_immersion(d, 4.0)["pass"], 10.0, 4.0,
+    Probe(NA + "compliance", lambda d: cmp.check_propeller_immersion(d, 4.0, 2.0)["pass"], 10.0, 4.0,
           "propeller_immersion"),
     Probe(NA + "compliance", lambda t: cmp.check_max_trim(t, 100.0)["pass"], 0.5, 3.0, "max_trim"),
     Probe(NA + "damage_stability", lambda v: ds._minimum("m", v, 0.15, "m")["pass"], 1.0, 0.01,
