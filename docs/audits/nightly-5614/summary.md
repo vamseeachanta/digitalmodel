@@ -31,6 +31,22 @@ one or two relative differences. All stored periods, verdicts and Markdown
 matched. Haswell reproduced all nine current files byte for byte. CPUs without
 AVX2 and FMA keep their native kernel and can still show the rounding difference.
 
+On a self-hosted Linux X64 runner, the 23 Dec sweep
+([run 50999179503](https://github.com/vamseeachanta/digitalmodel/actions/runs/50999179503),
+commit `a1b2a34c45`) passed this byte check with its native kernel. The
+762 m results JSON and its YAML input are unchanged at this branch. The
+builder, the hand checks and the stack-up module have changed since then. The
+1524 m and 3048 m files (#5637) came later. Neither has yet run on that runner
+class. Their match there is assumed until the first push run of the subsea
+domain after merge. The static solver uses `np.exp`. An AVX-512 CPU
+takes NumPy's own float64 exp, which returns `x + 1` for |x| < 2⁻⁵⁴
+([NumPy v1.26.4 source, lines 748 and 843](https://github.com/numpy/numpy/blob/v1.26.4/numpy/core/src/umath/loops_exponent_log.dispatch.c.src#L748-L843)).
+`test_outputs_ignore_few_ulp_exp_differences` shifts every other exp value by
+±1 and ±4 ULP and all nine files stay byte-identical. Shifting `exp(0)` as
+well changes them. With the Haswell kernel pinned, any remaining runner
+difference would come from glibc's scalar `math` functions. Their agreement is
+assumed.
+
 The merged lookup and main returned identical coefficients by `repr` for
 1,776 queries (10,656 values). The sample generator produced 13 × 3 knots
 for one vessel type and 37 × 15 for each of two larger runs. Requests for

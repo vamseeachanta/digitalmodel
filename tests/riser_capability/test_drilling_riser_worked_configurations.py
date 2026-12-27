@@ -228,6 +228,35 @@ def test_check_mode_reproduces_and_detects_drift(builder, tmp_path):
     assert builder.write_or_check(outputs, root=tmp_path, check=True) == 1
 
 
+def test_outputs_ignore_few_ulp_exp_differences(builder, monkeypatch):
+    """NumPy's AVX-512F float64 exp differs from libm by a few ULP but returns
+    x + 1 for |x| < 2**-54 (numpy v1.26.4 loops_exponent_log.dispatch.c.src,
+    lines 748 and 843). The committed bytes must survive that (#5614)."""
+    import numpy as np
+    from digitalmodel.drilling_riser import riser_response
+
+    base = builder.build_outputs()
+    real_exp = np.exp
+
+    def shifted(ulps, keep_zero):
+        def exp(x, *args, **kwargs):
+            x = np.asarray(x)
+            y = real_exp(x, *args, **kwargs)
+            for _ in range(abs(ulps)):
+                moved = np.nextafter(y, np.inf if ulps > 0 else -np.inf)
+                y = np.where(x == 0, y, moved) if keep_zero else moved
+            return y
+        return exp
+
+    for ulps in (1, -1, 4, -4):
+        monkeypatch.setattr(riser_response.np, "exp", shifted(ulps, keep_zero=True))
+        assert builder.build_outputs() == base, ulps
+    # Control: moving exp(0) off 1 changes the pinned-end residual, so the
+    # comparison above is sensitive to the solver's exp values.
+    monkeypatch.setattr(riser_response.np, "exp", shifted(1, keep_zero=False))
+    assert builder.build_outputs() != base
+
+
 def test_half_point_rounding_ignores_floating_point_noise(builder):
     """The current load is 82.01025, on a 6-digit half-point; one ulp either side
     must not change the committed digit (issue #5482)."""
