@@ -63,12 +63,25 @@ def test_density_applies_to_every_load():
     assert "Density 1025 kg/m³ to verify for all loads" in text
 
 
-def test_current_inputs_pending_verification():
+def test_current_dnv_sources_and_applicability():
     text = page("current_loads")
     for locator in ("Table F-1", "6.7.1.5", "4.1.4.1"):
-        assert re.search(re.escape(locator) + r"[^<]*assumed", text)
+        assert re.search(re.escape(locator) + r"[^<]*confirmed</td>", text)
+    assert "Re &gt; 1e6 for DNV-RP-C205 Sec. 6.7.1.5 (confirmed)" in text
+    assert "assumed 1e6" not in text
+    assert "assumed pending source verification" not in text
     assert "840336" in text and "Cd applicable at this Re" in text
     assert "sub-critical" not in text
+
+
+def test_current_dnv_rows_match_register():
+    from digitalmodel.current_loads import reference_bases
+
+    rows = re.findall(r"<tr><td>DNV-RP-C205</td>(.*?)</tr>", page("current_loads"))
+    bases = [b for b in reference_bases() if b.code == "DNV-RP-C205"]
+    assert len(rows) == len(bases) == 4
+    for row, basis in zip(rows, bases, strict=True):
+        assert row.endswith(f"<td>{', '.join(basis.statuses())}</td>")
 
 
 def test_current_no_load_row_aligns_status():
@@ -86,6 +99,8 @@ def test_power_curve_near_bed():
 
 def test_current_domain_uses_register_locators():
     text = (ROOT / "docs/domains/current/README.md").read_text(encoding="utf-8")
+    assert "Sec. 4.1.4 (profile, confirmed)" in text
+    assert "confirmed, to verify" not in text
     assert "19901-1:2015 cl. 9.3 and 9.4" in text
     assert "Sec. 3.5 (to verify)" in text
 

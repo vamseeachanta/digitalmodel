@@ -14,7 +14,7 @@ water in 100 m of water. The steady surface speed is 2 m/s and the density is
 1,025 kg/m³. Current acts normal to the cylinder. These are trial inputs.
 The interval keeps all four profiles within the registered DNV Reynolds range.
 Even at the lower end under linear shear, `Re = 1.5 × 1 / 1.19e-6 = 1.26e6`,
-above the Sec. 6.7.1.5 limit of 1e6 with the assumed viscosity.
+above the Sec. 6.7.1.5 limit of 1e6 using the viscosity at 15 °C.
 
 The slab force at unit Cd is `0.5 × 1025 × 2² × 1 × 1 = 2050 N`.
 For each row, `force_N = 2050 × K`, where `K = profile_factor × Cd`.
@@ -92,13 +92,14 @@ retrievable when the register was built, so every entry was `clause_status: to v
 Under #5198 the steady-flow drag entries of DNV-RP-C205 (2010) Sec. 6.7.1.5, p. 56
 (smooth, rough, transition, and the Re > 1e6 range) are `confirmed`. The source is
 the repository's wind register (`cylinder.dnv.cds`), which records a read of the
-public October 2010 copy. The other 15 entries remain `to verify`, including the
-Sec. 4.1.4 profile entries and every API RP 2A-WSD entry.
+public October 2010 copy. The check in #5705 also confirmed the tidal and
+wind profiles in Sec. 4.1.4 and the viscosity at 15 °C in App. F, Table F-1.
+The design density and the API and ISO entries remain `to verify`.
 A value and its clause shall be read against the project edition before design use.
 
 | Code | Profile rule | Cd, circular member | Clause |
 |---|---|---|---|
-| DNV-RP-C205 (2010) | tidal: 1/7 power law; wind-generated: linear to zero at `d0 = 50 m`; total = sum of components | steady flow `C_DS(Δ)`: 0.65 for `Δ < 1e-4`, `(29 + 4 log10 Δ)/20` between, 1.05 for `Δ > 1e-2`; `Δ = k/D` | Sec. 4.1.4 (profile, to verify); Sec. 6.7.1.5, p. 56 (`C_DS`, confirmed, Re > 1e6); Table 6-1, p. 56 (roughness, marine growth to verify) |
+| DNV-RP-C205 (2010) | tidal: 1/7 power law; wind-generated: linear to zero at `d0 = 50 m`; total = sum of components | steady flow `C_DS(Δ)`: 0.65 for `Δ < 1e-4`, `(29 + 4 log10 Δ)/20` between, 1.05 for `Δ > 1e-2`; `Δ = k/D` | Sec. 4.1.4 (profile, confirmed); Sec. 6.7.1.5, p. 56 (`C_DS`, confirmed, Re > 1e6); Table 6-1, p. 56 (roughness, marine growth to verify) |
 | API RP 2A-WSD (21st ed.) | site-specific profile, stretched to the wave surface; no default shape | 0.65 smooth, 1.05 rough | Sec. 2.3.1b (profile), 2.3.1b(7) (Cd) |
 | ISO 19901-1 / ISO 19902 | 19901-1: site-specific profile from data; coefficients in 19902 | 0.65 smooth, 1.05 rough | 19901-1:2015 cl. 9.3 and 9.4 and Annex A (to verify); 19902 cl. 9.5.2 |
 | API RP 2SK (3rd ed.) | site-specific speed and profile | not established | Sec. 3.5 (to verify) |
@@ -116,21 +117,21 @@ analyst selects a slab for API RP 2A-WSD and a 1/7 power law for ISO.
 
 | Code | Profile | Surface | Cd | f at surface (N/m) | Total force (kN) | Moment about seabed (kN m) | Lever above seabed (m) | Clause status |
 |---|---|---|---|---|---|---|---|---|
-| DNV-RP-C205 | power_1_7 | smooth | 0.65 | 333.1 | 25.91 | 1457.4 | 56.25 | confirmed, to verify |
-| DNV-RP-C205 | power_1_7 | rough | 1.05 | 538.1 | 41.85 | 2354.3 | 56.25 | confirmed, to verify |
-| DNV-RP-C205 | dnv_wind_linear_d0 | smooth | 0.65 | 333.1 | 5.55 | 485.8 | 87.50 | confirmed, to verify (component only) |
-| DNV-RP-C205 | dnv_wind_linear_d0 | rough | 1.05 | 538.1 | 8.97 | 784.8 | 87.50 | confirmed, to verify (component only) |
+| DNV-RP-C205 | power_1_7 | smooth | 0.65 | 333.1 | 25.91 | 1457.4 | 56.25 | confirmed |
+| DNV-RP-C205 | power_1_7 | rough | 1.05 | 538.1 | 41.85 | 2354.3 | 56.25 | confirmed |
+| DNV-RP-C205 | dnv_wind_linear_d0 | smooth | 0.65 | 333.1 | 5.55 | 485.8 | 87.50 | confirmed (component only) |
+| DNV-RP-C205 | dnv_wind_linear_d0 | rough | 1.05 | 538.1 | 8.97 | 784.8 | 87.50 | confirmed (component only) |
 | API RP 2A-WSD | slab | smooth | 0.65 | 333.1 | 33.31 | 1665.6 | 50.00 | to verify |
 | API RP 2A-WSD | slab | rough | 1.05 | 538.1 | 53.81 | 2690.6 | 50.00 | to verify |
 | ISO 19902 | power_1_7 | smooth | 0.65 | 333.1 | 25.91 | 1457.4 | 56.25 | to verify |
 | ISO 19902 | power_1_7 | rough | 1.05 | 538.1 | 41.85 | 2354.3 | 56.25 | to verify |
 | API RP 2SK | slab | not established | not established | not established | not established | not established | not established | not established |
 
-Table 4. Full-column results from `codes.spread_table_markdown(codes.reference_spread())`.
+Table 4. Status covers the profile and Cd. Verify the density for all loads. Full-column results from `codes.spread_table_markdown(codes.reference_spread())`.
 Only an explicit `cd_2sk` input produces a numerical API RP 2SK example.
 The default spread excludes its missing load.
 
-The full-column case is below the Reynolds range of DNV-RP-C205 Sec. 6.7.1.5: `Re = V D / nu = 1.0 × 1.0 / 1.19e-6 = 8.4e5`, and the clause states its `C_DS` for `Re > 1e6`. `reference_spread()` therefore warns with `PostCriticalReynoldsWarning`. The DNV-RP-C205 rows apply the post-critical coefficients outside that range. The 1.19e-6 m2/s viscosity is itself `to verify`.
+The full-column case is below the Reynolds range of DNV-RP-C205 Sec. 6.7.1.5: `Re = V D / nu = 1.0 × 1.0 / 1.19e-6 = 8.4e5`, and the clause states its `C_DS` for `Re > 1e6`. `reference_spread()` therefore warns with `PostCriticalReynoldsWarning`. The DNV-RP-C205 rows apply the post-critical coefficients outside that range. The register confirms the 1.19e-6 m²/s viscosity at 15 °C.
 
 The full-column hand checks use surface drag
 `f₀ = 0.5 × 1025 × 0.65 × 1 × 1² = 333.125 N/m`.
