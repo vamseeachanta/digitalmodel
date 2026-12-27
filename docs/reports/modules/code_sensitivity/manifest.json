@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "e66c9d6ab2b29471c54413502a33d0d98d7ba9ecc5c33e19f520599dc2907561",
     "changes.json": "24dc45455d13d3575cd90c1e244f00557480ad40293870645eaddee8930aef7b",
-    "index.html": "98166fd267df99168bf86c70cb0e1e8f8a09d9f0f35aa5db272a10c1b33f7057",
+    "index.html": "867d4114f7401d90665724b25fd9a1d865d89ae9000ca1882e1eb20e4920eaf4",
     "results.json": "4ffa9c0bd9fa6f50187447dfefd9fecd76ad60aa30adbf7fab0b867b9c5fdc4c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -17,7 +17,7 @@
     "src/digitalmodel/code_sensitivity/runners.py": "18ce16c7144b3dec57523a6c6b2a30df28ecb2f9a3f4f0fe06d336cca183fa55",
     "src/digitalmodel/code_sensitivity/splash_allowance.py": "750e67c382e71d02dfd8b63489a6fa93588e7036939eba368d9616dc3965d2f1",
     "src/digitalmodel/code_sensitivity/towline.py": "fbc5e2553ed4e6b42a5a24b572627c4f25a97cc8671492aebf15f11bf6d97491",
-    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/common/limits.py": "b556fc1c4356651612c31549295d8aa851c3d2f7a22543ccb9c9895029cef118",
     "src/digitalmodel/corrosion_allowance/allowance.py": "861a72cf8cf353a33f16f571ca17d38e94ee5b6f1c7b485401dfd0f214d06218",
     "src/digitalmodel/corrosion_allowance/data/corrosion_basis_register.yml": "a6611200d2b4afaf698909a1b6279316feeb76ce4b7d360b2261ea284f4fa70f",
     "src/digitalmodel/tug/constants.py": "0e703efb289125d53ade9f9c454928204bc31b83b50746676d5d1b182997dfe0",

@@ -1,6 +1,6 @@
 # Subsea tree knowledge pack
 
-Engineering calculations (EC) · source revision `3e6c000b7` · screening
+Engineering calculations (EC) · source revision `40f5054be` · screening
 
 ## 1. Purpose and scope
 

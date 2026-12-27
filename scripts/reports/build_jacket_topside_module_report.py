@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/jacket_topside"
-REVIEWED_REVISION = "286010101ba624e9e4e9ad877f68a311476b6cc1"
+REVIEWED_REVISION = "40f5054be49c7c743ae31f8664266806b5c68502"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
 REVIEWED_MODULES = ["member_checks", "joint_checks"]
 INVENTORIED_MODULES = ["hydrostatic_checks", "dented_axial_screen", "damaged_member_screen", "workflow"]
@@ -33,7 +33,9 @@ SOURCES = [f"{PACKAGE}/{name}.py" for name in ["__init__", *REVIEWED_MODULES, *I
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3307: public API inventory, synthetic member and T/Y joint "
             "worked examples against hand calculations, two builder-drawn sweeps, review findings "
-            "F1 to F3 open."}]
+            "F1 to F3 open."},
+            {"revision": "B", "date": "2026-12-26", "change":
+             "Refresh the shared limit comparison source. Worked values are unchanged."}]
 
 # All inputs are synthetic illustrations chosen for this report. They are not
 # a project member, a project load case or a qualified material basis.

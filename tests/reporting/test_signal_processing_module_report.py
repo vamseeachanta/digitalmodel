@@ -200,3 +200,43 @@ def test_detrended_sine_rebuild_agrees_across_platforms(monkeypatch, tmp_path, a
     assert fft["linear_detrend_sine_amplitude"] == 1.95041058720505
     for name in ARTIFACTS:
         assert (tmp_path / name).read_bytes() == (REPORT / name).read_bytes(), name
+
+
+def test_grouped_cycle_count_and_first_pair():
+    from digitalmodel.signal_processing.signal_analysis.core import RainflowCounter
+
+    cycles = RainflowCounter().count_cycles([0, 1, 0, 1, 0], extract_info=True)
+    assert cycles.values.tolist() == [[1, 0.5, 2, 0, 1]]
+    assert "first reversal pair" in builder().INVENTORY["RainflowCounter"][1]
+
+
+def test_nyquist_sine_depends_on_phase():
+    from digitalmodel.signal_processing.signal_analysis.core import SpectralAnalyzer
+
+    analyzer = SpectralAnalyzer(sampling_rate=64)
+    for phase, expected in [(0, 0), (math.pi / 2, 2)]:
+        signal = [2 * math.sin(math.pi * k + phase) for k in range(64)]
+        assert analyzer.compute_spectrum(signal, detrend="none").magnitude.iloc[32] == pytest.approx(expected)
+    assert "A|sin(φ)|" in (REPORT / "index.html").read_text(encoding="utf-8")
+
+
+def test_fixed_half_bin_keeps_negative_frequency_contribution():
+    n = 4096
+    x = [math.sin(11 * math.pi * k / n) for k in range(n)]
+    peak = 2 * abs(sum(v * cmath.exp(-10j * math.pi * k / n) for k, v in enumerate(x))) / n
+    assert peak == pytest.approx(2 / math.pi * (1 + 1 / 21), rel=2e-6)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "far from DC and Nyquist" in page
+    assert "isolated-tone approximation" in page.split("<figcaption>")[-1]
+
+
+def test_only_fft_measures_phase():
+    from digitalmodel.signal_processing.signal_analysis.core import SpectralAnalyzer
+
+    module = builder()
+    signal = module.tone_signal(module.INPUTS)
+    for method, expected in [("fft", -math.pi / 2), ("welch", 0), ("periodogram", 0)]:
+        analyzer = SpectralAnalyzer(sampling_rate=64, method=method)
+        spectrum = analyzer.compute_spectrum(signal, **({"detrend": "none"} if method == "fft" else {}))
+        assert spectrum.phase.iloc[5] == pytest.approx(expected)
+    assert "zero placeholders" in module.INVENTORY["SpectralAnalyzer"][1]

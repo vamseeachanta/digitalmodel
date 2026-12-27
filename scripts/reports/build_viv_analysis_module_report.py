@@ -24,6 +24,9 @@ CHANGES = [{
         "the smooth value. shedding_frequency now refuses booleans; True was "
         "taken as 1 and gave a frequency."
     ),
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Reject empty output paths and preserve unrelated or edited files during rebuilds.",
 }]
 SOURCES = [
     CORE, f"{PACKAGE}/models.py", f"{PACKAGE}/validation.py", f"{PACKAGE}/__init__.py",
@@ -246,13 +249,37 @@ calculation against `results.json`, a byte-identical rebuild and the manifest.
 """
 
 
+def _check_outputs(directory, names):
+    """Only replace unmodified artifacts of a prior VIV build."""
+    manifest = directory / "manifest.json"
+    targets = [directory / name for name in names] + [manifest]
+    for path in targets:
+        if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
+            raise ValueError(f"Unsafe report target: {path.name}")
+    if not any(path.exists() for path in targets):
+        return
+    previous = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
+    if not isinstance(previous, dict) or CORE not in previous.get("sources", {}):
+        raise ValueError("Output files do not belong to a VIV report")
+    artifacts = previous.get("artifacts", {})
+    if not isinstance(artifacts, dict) or artifacts.keys() != names:
+        raise ValueError("Unexpected VIV report manifest")
+    for name in names:
+        path = directory / name
+        if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() != artifacts[name]:
+            raise ValueError(f"Edited report artifact: {name}")
+
+
 def build(output_dir):
     """Write deterministic artifacts and bind their bytes in a manifest."""
+    if not str(output_dir).strip():
+        raise ValueError("Empty output directory")
     data = calculate()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs = {"index.html": render(data), "results.json": json_text(data),
                "changes.json": json_text(CHANGES), "README.md": README}
+    _check_outputs(output_dir, outputs.keys())
     for name, text in outputs.items():
         (output_dir / name).write_text(text, encoding="utf-8", newline="\n")
     manifest = {
@@ -266,8 +293,11 @@ def build(output_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    build(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", required=True)
+    try:
+        build(parser.parse_args().output_dir)
+    except ValueError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

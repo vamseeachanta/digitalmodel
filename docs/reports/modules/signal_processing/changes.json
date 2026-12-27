@@ -13,5 +13,10 @@
     "change": "Round both linearly detrended amplitudes to 14 decimal places for reproducible builds (#6324).",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Describe grouped cycles, phase availability and the frequency limits of the FFT examples.",
+    "date": "2026-12-26",
+    "revision": "D"
   }
 ]

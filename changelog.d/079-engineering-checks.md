@@ -1,0 +1,1 @@
+- Correct bracket stress, limit comparisons, pipe properties and wave cases. Reject distorted or malformed meshes, preserve unrelated VIV report files and correct the stability and signal processing reports.

@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "3e6c000b7bef3fa962d261efa8cc57c3a870aa19"
+REVIEWED_REVISION = "40f5054be49c7c743ae31f8664266806b5c68502"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
@@ -31,7 +31,9 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "D", "date": "2026-12-26", "change":
             "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."},
            {"revision": "E", "date": "2026-12-26", "change":
-            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."}]
+            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."},
+            {"revision": "F", "date": "2026-12-26", "change":
+             "Refresh the shared limit comparison source. Worked values are unchanged."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {

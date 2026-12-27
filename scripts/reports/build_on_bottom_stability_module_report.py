@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Submerged weight, diameter-mean current, peak loads and the no-slip lateral and "
               "uplift checks with caller-supplied factors; draft for technical review"),
     package=PACKAGE,
-    reviewed_revision="e0161057e85cc044c559e530e0b22702a069544b",
+    reviewed_revision="569c466a41828afc9b97c45a7255f8dc760e0bad",
     builder="scripts/reports/build_on_bottom_stability_module_report.py",
     report_test="tests/reporting/test_on_bottom_stability_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "dnv_rp_f109", "simplified")]
@@ -33,8 +33,11 @@ SPEC = kit.ReportSpec(
               "Initial module report for #7858: public API inventory, a synthetic concrete-coated "
               "pipe checked by hand through submerged weight, diameter-mean current, peak loads, "
               "the no-slip check and the required weight, a concrete thickness sweep, fix F1 "
-              "(text, None and containers raise ValueError, not TypeError) and open findings "
-              "F2 to F5."}],
+              "(text and None raise ValueError, not TypeError) and open findings "
+              "F2 to F5."},
+             {"revision": "B", "date": "2026-12-26", "change":
+              "Reject NumPy arrays as scalar demands (F1). Correct the sweep description "
+              "because the velocities and their ratio stay fixed (F2)."}],
     readme_intro=("reviews the absolute static check of\n"
                   "`src/digitalmodel/subsea/on_bottom_stability` (`dnv_rp_f109`), works one\n"
                   "synthetic concrete-coated pipe by hand, sweeps the concrete thickness and\n"
@@ -195,13 +198,14 @@ def sections(data):
                     "loads through D_c; coefficients held fixed.")
           + "<p>Displayed values are rounded; results.json keeps 13 significant digits.</p>")
     s8 = ("<ul>"
-          "<li><b>F1, fixed.</b> <code>_finite</code> refused booleans but passed text, None and "
-          "containers to <code>math.isfinite</code>, which raised TypeError. Every public function "
-          "now raises ValueError for them; refused in this run: "
+          "<li><b>F1, fixed.</b> <code>_finite</code> now raises ValueError for text, None "
+          "and NumPy arrays. A singleton Boolean array could previously give zero horizontal "
+          "demand and a false pass. Refused weights in this run: "
           f"{html.escape(', '.join(data['f1_refused_weights']))} [S, T].</li>"
-          "<li><b>F2, open.</b> The sweep holds C<sub>H</sub> and C<sub>Z</sub> fixed although KC "
-          "and the current ratio change with D<sub>c</sub>; the coefficients are lookups the caller "
-          "must redo per diameter. The module does not warn when the coordinates move.</li>"
+          "<li><b>F2, open.</b> The sweep holds C<sub>H</sub> and C<sub>Z</sub> fixed. "
+          "KC falls from 25 to 16.6667 as coated diameter rises from 0.4 to 0.6 m. "
+          "M = V/U stays at 0.5 because both velocities are fixed. The caller must check "
+          "the coefficients at each KC. The module gives no warning when KC changes.</li>"
           "<li><b>F3, open.</b> <code>submerged_weight_per_meter</code> takes one coating layer; "
           "multilayer coatings (corrosion coat plus concrete) and concrete water absorption are "
           "NOT_EVALUATED.</li>"

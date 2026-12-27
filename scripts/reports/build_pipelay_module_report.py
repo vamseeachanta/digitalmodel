@@ -17,7 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/installation/pipelay"
-REVIEWED_REVISION = "9a5884c4697f7dbf6a6c4bada23fc23e76f14670"
+REVIEWED_REVISION = "40f5054be49c7c743ae31f8664266806b5c68502"
 REVIEWED_MODULES = ["stress", "integrity"]
 STRESS_TEST = "tests/installation/test_pipelay_stress_finite_inputs.py"
 INTEGRITY_TEST = "tests/installation/test_pipelay_integrity.py"
@@ -32,7 +32,9 @@ SOURCES = [f"{PACKAGE}/{name}.py" for name in ["__init__", *REVIEWED_MODULES]] +
 CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "Initial module report for #3312: public stress and integrity API inventory, "
             "hand-checked synthetic S-lay values, and review finding F1 (compressive wall "
-            "force subtracted from the bending stress) corrected."}]
+            "force subtracted from the bending stress) corrected."},
+            {"revision": "B", "date": "2026-12-26", "change":
+             "Refresh the shared limit comparison source. Worked values are unchanged."}]
 # Synthetic S-lay case in SI units (N, m, Pa reported as MPa); not a project pipe.
 INPUTS = {
     "outer_diameter_m": 0.3239,

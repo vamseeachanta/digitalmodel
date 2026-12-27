@@ -8,5 +8,10 @@
     "change": "Adds level1_screener: B31.8, B31.4 and ASME VIII Div 1 UG-27(c)(1) minimum thickness worked by hand (H5 to H7), the ACCEPT boundary at equality, input refusals (H8) and finding F2 (UG-27 with R = OD/2 instead of the inside radius). F1 narrows to fifteen modules.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Refresh the shared limit comparison source. Worked values are unchanged.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]
