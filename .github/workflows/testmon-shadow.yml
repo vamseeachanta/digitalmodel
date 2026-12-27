@@ -1,0 +1,53 @@
+name: Testmon shadow
+
+# Shadow run of pytest-testmon beside the fast gate (#8761, docs/ci/testmon-cross-check.md).
+# Nightly on main: run the suite under `pytest --testmon-forceselect -n auto` through
+# `make testmon-check`, which builds its own environment with coverage 7.10 or later
+# (the test extra pins 7.3.2), and upload .testmondata as an artifact. Advisory only:
+# no check is required, test failures are left to the Full Matrix Sweep, and
+# scripts/ci/testmon_shadow.py only reports tests testmon selects beyond the gate.
+
+on:
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: testmon-shadow-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: "3.12"
+
+jobs:
+  testmon-nightly:
+    name: Testmon nightly database
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
+      - name: Record the testmon database
+        run: |
+          status=0
+          make testmon-check TESTMON_VENV="$RUNNER_TEMP/venv-testmon" TESTMON_WORKERS=auto \
+            TESTMON_ARGS="--continue-on-collection-errors -q tests" || status=$?
+          echo "pytest exit status: $status (failures are reported by the Full Matrix Sweep)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the testmon database
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: testmondata
+          path: .testmondata
+          if-no-files-found: error
+          retention-days: 7

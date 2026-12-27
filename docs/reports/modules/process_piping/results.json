@@ -40,6 +40,39 @@
     ],
     "thinnest_nominal_thickness_m": 0.008296593730602
   },
+  "ballast_rate": {
+    "basis": "constant flow per pump; no pump curve, tank venting or head change",
+    "list_and_trim": {
+      "gap": "list_trim (hydrostatics, tanks, fill_fractions) not supplied",
+      "status": "not established"
+    },
+    "number_of_pumps": 2,
+    "pump_flow_m3_h": 200.0,
+    "suction": {
+      "margin_m": 7.165742089808,
+      "margin_ratio": 3.388580696603,
+      "npsha_m": 10.16574208981,
+      "npshr_m": 3.0,
+      "required_margin": "not established",
+      "suction_loss_m": 1.21555672522,
+      "suction_velocity_m_s": 1.768388256577
+    },
+    "time_h": 3.0,
+    "tool": "ballast_time",
+    "volume_m3": 1200.0
+  },
+  "ballast_target": {
+    "basis": "constant flow per pump; no pump curve, tank venting or head change",
+    "list_and_trim": {
+      "gap": "list_trim (hydrostatics, tanks, fill_fractions) not supplied",
+      "status": "not established"
+    },
+    "number_of_pumps": 2,
+    "pump_flow_m3_h": 150.0,
+    "time_h": 4.0,
+    "tool": "ballast_time",
+    "volume_m3": 1200.0
+  },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
     "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
@@ -255,6 +288,75 @@
       "simplified_criterion_value": 218.79
     }
   },
+  "flexibility_screen": {
+    "screen": {
+      "allowable_displacement_stress_range_mpa": 205.0,
+      "anchor_force_kn": 3.046220111447,
+      "available_wall_mm": 4.72125,
+      "displacement_stress_utilisation": 0.3201804878049,
+      "edition_basis": {
+        "asme_b31_3_flexibility": "edition not checked (302.3.5(d), 319.4.1(c))",
+        "asme_b31_3_wall": "2024",
+        "kellogg": "Design of Piping Systems, 2nd ed., 1956"
+      },
+      "eq16_assessed": true,
+      "eq16_limit": 213.2,
+      "eq16_value": 54.6975,
+      "flexibility_ok": true,
+      "formal_stress_analysis_required": false,
+      "fully_restrained_force_kn": 1123.34242925,
+      "leg_bending_stress_mpa": 65.637,
+      "leg_count": 2,
+      "mawp_barg": 74.61114859321,
+      "method_references": [
+        "ASME B31.3-2024 304.1.1; 304.1.2(a) eq. (3a): wall for internal pressure, as implemented by digitalmodel process_piping.pressure.pressure_thickness",
+        "ASME B31.3 302.3.5(d) eq. (1a) and (1c): allowable displacement stress range SA = f(1.25Sc + 0.25Sh), f = 6.0 N^-0.2 (edition not checked)",
+        "ASME B31.3 319.4.1(c) eq. (16) assumed for U (anchor distance) and SI limit, D y/(L - U)^2 <= 208000 SA/Ea (SI) (edition not checked)",
+        "M. W. Kellogg Co., Design of Piping Systems, 2nd ed. (Wiley, 1956): guided cantilever, S = 3ED delta/L^2",
+        "OpenStax University Physics Volume 2, section 1.3, eq. 1.2: free growth L alpha dT, as implemented by digitalmodel free_thermal_expansion"
+      ],
+      "pressure_thickness_mm": 1.286697247706,
+      "required_leg_length_m": 3.395069595896,
+      "required_nominal_thickness_mm": 3.184796854522,
+      "review": [],
+      "screening_notice": "Screening result only: no bend flexibility, stress intensification, sustained or occasional stress is computed. A qualified piping engineer checks it before use.",
+      "stress_range_factor_f": 1.0,
+      "temperature_change_c": 130.0,
+      "thermal_growth_mm": 46.8,
+      "wall_ok": true,
+      "wall_utilisation": 0.4479320470495,
+      "warnings": [
+        "cycles not given: f = 1.0, which eq. (1c) gives for N up to 7776"
+      ]
+    }
+  },
+  "floater_line": {
+    "elevation_change_m": 4.0,
+    "friction_factor": 0.01649514120224,
+    "friction_head_m": 0.6575073612173,
+    "head_loss_m": 1.21555672522,
+    "minor_head_m": 0.5580493640027,
+    "pressure_drop_kpa": 12.21855284336,
+    "references": [
+      "Darcy-Weisbach with Colebrook-White friction factor (process_piping.hydraulics)",
+      "Swamee and Jain (1976), J. Hydraulics Div. 102(5), 657-664, doi:10.1061/JYCEAJ.0004542",
+      "Laminar f = 64/Re (Hagen-Poiseuille)"
+    ],
+    "regime": "turbulent",
+    "reynolds": 297208.110349,
+    "swamee_jain_friction_factor": 0.01656221914705,
+    "swamee_jain_spread_percent": 0.4066527469707,
+    "tool": "line_pressure_drop",
+    "total_head_m": 5.21555672522,
+    "total_pressure_drop_kpa": 52.42581784336,
+    "velocity_check": {
+      "limit_m_s": 3.0,
+      "status": "within",
+      "utilisation": 0.5894627521922
+    },
+    "velocity_m_s": 1.768388256577,
+    "warnings": []
+  },
   "inputs": {
     "b31_1": {
       "allowable_stress_pa": 130000000.0,
@@ -284,6 +386,28 @@
       "pressure_pa": 10000000.0,
       "smts_pa": 455000000.0,
       "smys_pa": 358000000.0
+    },
+    "ballast_rate": {
+      "density_kg_m3": 1025.0,
+      "npshr_m": 3.0,
+      "number_of_pumps": 2,
+      "pump_flow_m3_h": 200.0,
+      "suction_line": {
+        "inner_diameter_m": 0.2,
+        "kinematic_viscosity_m2_s": 1.19e-06,
+        "length_m": 50.0,
+        "minor_loss_k": 3.5,
+        "roughness_m": 4.6e-05
+      },
+      "surface_height_m": 1.5,
+      "surface_pressure_pa_abs": 101325.0,
+      "vapour_pressure_pa_abs": 2000.0,
+      "volume_m3": 1200.0
+    },
+    "ballast_target": {
+      "number_of_pumps": 2,
+      "target_time_h": 4.0,
+      "volume_m3": 1200.0
     },
     "bolt_up": {
       "bolt_area_m2": 0.0001,
@@ -385,6 +509,40 @@
       "wall_thickness_mm": 7.11,
       "weld_strength_factor": 1.0,
       "y": 0.4
+    },
+    "flexibility_screen": {
+      "anchor_spacing_m": 30.0,
+      "corrosion_allowance_mm": 1.5,
+      "design_pressure_barg": 20.0,
+      "design_temp_c": 150.0,
+      "install_temp_c": 20.0,
+      "leg_lengths_m": [
+        6.0,
+        6.0
+      ],
+      "material": {
+        "allowable_stress_cold_mpa": 138.0,
+        "allowable_stress_hot_mpa": 130.0,
+        "elastic_modulus_mpa": 200000.0,
+        "expansion_coefficient_per_c": 1.2e-05,
+        "quality_factor": 1.0,
+        "weld_strength_factor": 1.0,
+        "y": 0.4
+      },
+      "mill_tolerance_fraction": 0.125,
+      "outside_diameter_mm": 168.3,
+      "wall_thickness_mm": 7.11
+    },
+    "floater_line": {
+      "density_kg_m3": 1025.0,
+      "elevation_change_m": 4.0,
+      "flow_m3_h": 200.0,
+      "inner_diameter_m": 0.2,
+      "kinematic_viscosity_m2_s": 1.19e-06,
+      "length_m": 50.0,
+      "minor_loss_k": 3.5,
+      "roughness_m": 4.6e-05,
+      "velocity_limit_m_s": 3.0
     },
     "gas_flows_m3_s": {
       "gas_isothermal": 0.1,

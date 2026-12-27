@@ -20,6 +20,11 @@
 # eleven DoT WA files dated 2010-12-31 to 2020-12-31 (--start 2011-01-01T00:00:00Z
 # --end 2020-12-31T23:00:00Z; 32 zero-period samples skipped; sha256 listed in the
 # citation page field).
+# Row dotwa-exmouth-2006-2009, component_direction: swell and wind-sea Hs by peak
+# direction from data/wave_scatter/series/dotwa_exmouth_2006_2009_components_hourly.csv,
+# built by scripts/data/dotwa_waverider_components_hourly.py from the four Waverider
+# FV01 files of deployment EXM52 (same --start and --end as the row's extract). The
+# DoT WA WAVE-PARAMETERS files of all three DoT WA rows hold no direction variable.
 # Not established (#7313): NDBC multi-year (long-term) scatter, wave direction
 # distributions, other buoys; NDBC was not reachable from the run that built this
 # slice.
@@ -114,6 +119,17 @@ citations:
     table: null
     source_class: "public_agency_report"
     reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
+  ndbc-44025-stdmet-2015-2022:
+    title: "Station 44025 (Long Island, 30 NM south of Islip, NY, 3 m foam buoy) historical standard meteorological data, 2015 to 2022"
+    publisher: "NOAA National Data Buoy Center"
+    url: "https://www.ndbc.noaa.gov/data/historical/stdmet/"
+    catalogue_number: "44025h2015, 44025h2016, 44025h2017, 44025h2018, 44025h2019, 44025h2020, 44025h2021, 44025h2022"
+    revision: "Annual historical files, as fetched 26 Dec 2026"
+    date: "2026-12-26"
+    page: "columns WVHT (significant wave height, m), DPD (dominant wave period, s) and MWD (direction the waves at DPD come from, degT); station position 40.258 N 73.175 W and water depth 40.2 m from the station page https://www.ndbc.noaa.gov/station_page.php?station=44025 as read 26 Dec 2026; hourly extracts in data/wave_scatter/series/ndbc_44025_2015_2022_hourly.csv and ndbc_44025_2015_2022_hourly_mwd.csv built by scripts/data/ndbc_stdmet_wave_hourly.py (MWD with --mwd); file sha256: dbd31e466080f3cde16ad43ca7ebe9ac184486b21c4e8a995f8beec879bd7a45 2015; d3d66396c6436b8b4f8f8259fb03edfa9b1fdb7e9c74b8faf690e181b0dd1450 2016; 464cf5c7310de2f8334b1a3241a7e5bcdd31083bc59b2d740547a66a05e17d30 2017; 10959c2957ec7ce4dff740da2a92aded0eba24485a4d060a62a1c4e41ba3fca4 2018; 0b005a3f071cacc6f55bb7cc6bb67fee6b697662ecbfc86c07e4b5d37fad009c 2019; 8eb224b7ab3aec237fd36db9397c900a93cd8d2b891dac6cac6c59a1417bb676 2020; e131aabde2f3fc2deb1829a7e682e8ba33e0b86e503ddcec1bece438541953d8 2021; 32c7e0652f3d175015e1383446886c7dd2524eea17d9a40f52c89b52e7b1f04b 2022"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "United States Government work, public domain (https://www.weather.gov/disclaimer)."
   ndbc-42002-stdmet-2019-2023:
     title: "Station 42002 (West Gulf, 3 m foam buoy) historical standard meteorological data, 2019 to 2023"
     publisher: "NOAA National Data Buoy Center"
@@ -166,6 +182,17 @@ citations:
     revision: "Delayed-mode (DM) files as fetched 25 Dec 2026"
     date: "2026-12-25"
     page: "variables WSSH (spectral significant wave height, m), WPPE (peak spectral period, s), WAVE_quality_control (flag 1 = good; every sample of the four files carries flag 1); global attributes site_name Exmouth, instrument Datawell Directional Waverider MK III, geospatial_lat_min -21.699431, geospatial_lon_min 114.098621, water_depth 54.0; hourly extract in data/wave_scatter/series/dotwa_exmouth_2006_2009_hourly.csv; file sha256 (with the file start date): 96aabb07fc225f655fbade4e5850abc3bb8d2f843936a4e0b9469e6351cc5dfa 20061003; 2af6aecdf55ce88bf7b681029ac6e4a6f0e1e5d37d2dbcab69255845cc95c2be 20061231; 4fdded7ce25beb58af243485c6db6fa2fb9296daa13af099ec1056090315c819 20080103; 87f71b29dc6b1b716ac19b7a8a608ee07ba308409f9e2dac99898578399013aa 20081231"
+    table: null
+    source_class: "public_agency_report"
+    reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
+  dotwa-exmouth-waverider-fv01-2006-2009:
+    title: "Waverider buoys measurements at Exmouth (deployment EXM52), delayed-mode FV01 files 2006-10-03 to 2009-08-17"
+    publisher: "Department of Transport (DoT), Western Australian Government; distributed by the Australian Ocean Data Network (AODN) of the Integrated Marine Observing System (IMOS)"
+    url: "https://imos-data.s3-ap-southeast-2.amazonaws.com/Department_of_Transport-Western_Australia/Waverider_Buoys/DELAYED/Exmouth/EXM52/"
+    catalogue_number: "DOT-WA_W_20061003T160700Z_EXM52_WAVERIDER_FV01_END-20061231T141900Z.nc to DOT-WA_W_20081231T160900Z_EXM52_WAVERIDER_FV01_END-20090817T033900Z.nc"
+    revision: "FV01 files as fetched 27 Dec 2026"
+    date: "2026-12-27"
+    page: "variables SWSSH and WWSSH (swell and wind-wave significant height, m), SWPD and WWPD (swell and wind-wave from direction at variance spectral density maximum, degree, reference_datum magnetic north, positive clockwise); the files carry no quality-flag variable; hourly extract in data/wave_scatter/series/dotwa_exmouth_2006_2009_components_hourly.csv built by scripts/data/dotwa_waverider_components_hourly.py; file sha256 (with the file start time): e43538120e0097dd18b9b496645f01a114f95a9d725ec235dc6513ed90d2d167 20061003T160700Z; 2cf315798f3853c8a534db5a00af58bdf4c3a03aafa85b5e12cc9b23ebc170e1 20061231T161900Z; 080f4bb9eedde054f4abfe9f267261bdbbfcbc0869f70a3e2e1b55fb120e35bf 20080103T213900Z; 2a028545e50e11d50d23eca13da5e98de627906ece9701809e3ac99ae2d4d1dc 20081231T160900Z"
     table: null
     source_class: "public_agency_report"
     reuse_terms: "Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/), as stated in the file licence attribute. Acknowledgement: data collected and quality controlled by the Department of Transport (DoT), Western Australian Government, made freely available by the AODN, a data facility of IMOS."
