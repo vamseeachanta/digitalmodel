@@ -1,1 +1,2 @@
 - `scripts/reusable/numbers_diff.py` runs the same numeric cases at two commits and lists each change, its percentage and the direction of safety when recorded. A change above 1% or away from zero returns exit code 1.
+- YAML records with implicit YAML 1.1 numbers such as `1:30` (read as 90) or `012` (read as 10) are refused before replay; `1.0e6` is read as a number.

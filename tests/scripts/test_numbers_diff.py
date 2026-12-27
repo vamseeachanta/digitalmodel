@@ -152,3 +152,34 @@ def test_bad_revision_and_dry(repo):
     assert result.returncode == 2 and "missing-commit" in result.stderr
     dry = run(repo, records, "--dry")
     assert dry.returncode == 0 and "example" in dry.stdout and "%" not in dry.stdout
+
+
+@pytest.mark.parametrize(
+    "text, same",
+    [
+        ("1:30", "90"),  # sexagesimal: 1 h 30 min would replay as 90, not 1.5
+        ("012", "10"),  # octal: a design pressure of 12 would replay as 10
+        ("0x1A", "26"),
+        ("1_000", "1000"),
+        ("1:30.5", "90.5"),
+        ("yes", "true"),
+    ],
+)
+def test_ambiguous_yaml_scalars_refused(repo, text, same):
+    """YAML 1.1 converts these silently; both commits would agree on the wrong input."""
+    records = f"cases: [{{id: lift, function: '{FUNCTION}', inputs: {{old: {text}, new: {same}}}}}]"
+    result = run(repo, records)
+    assert result.returncode == 2 and not result.stdout
+    assert "ambiguous YAML value" in result.stderr and repr(text) in result.stderr
+
+
+def test_exponent_and_plain_decimals_are_numbers(repo):
+    records = (
+        f"cases: [{{id: stiff, function: '{FUNCTION}', inputs: {{old: 1.0e6, new: 1.01e+6}}}},"
+        f" {{id: count, function: '{FUNCTION}', inputs: {{old: 1e5, new: 100000}}}},"
+        f" {{id: plain, function: '{FUNCTION}', inputs: {{old: -0.5, new: -0.505}}}}]"
+    )
+    result = run(repo, records)
+    assert result.returncode == 0, result.stderr
+    assert "+1%" in result.stdout and "-1%" in result.stdout
+    assert "count" not in result.stdout and "2 changed of 3" in result.stdout

@@ -16,6 +16,9 @@ Use output for a dotted field/index or outputs for a label-to-path mapping
 (empty path for a scalar). Give safe_direction as higher or lower for a
 single result, or a mapping by output label. Omit it for unknown direction.
 Expected values and benchmark tolerances never enter the calculation.
+YAML numbers must be plain decimals (1.5, 12, 1.0e6) and booleans true or false;
+1:30, 012, 0x1A, 1_000 and yes are refused rather than read as 90, 10, 26,
+1000 and true. Quote a value to pass it as text.
 
 Percent = 100 * (new - old) / abs(old). Exit 0 within 1% inclusive, 1 above
 1% or on a change from zero (undefined percent), 2 on invalid or failed runs.
@@ -58,6 +61,41 @@ class CaseLoader(yaml.SafeLoader):
         if len(result) != len(node.value):
             raise ValueError(f"duplicate key at line {node.start_mark.line + 1}")
         return result
+
+    # YAML 1.1 reads 1:30 as 90, 012 as 10, 0x1A, 1_000 and yes/on as numbers or
+    # booleans. Accept only decimal numbers (optionally with an exponent) and
+    # true/false; quote anything else to pass it as text.
+    def strict(pattern, construct):
+        def build(self, node):
+            if not re.fullmatch(pattern, node.value):
+                raise ValueError(
+                    f"ambiguous YAML value {node.value!r} at line {node.start_mark.line + 1};"
+                    " write a plain decimal number or quote it"
+                )
+            return construct(self, node)
+
+        return build
+
+    construct_yaml_int = strict(r"[-+]?(?:0|[1-9][0-9]*)", yaml.SafeLoader.construct_yaml_int)
+    construct_yaml_float = strict(
+        r"[-+]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"
+        r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)",
+        yaml.SafeLoader.construct_yaml_float,
+    )
+    construct_yaml_bool = strict(r"true|false", yaml.SafeLoader.construct_yaml_bool)
+    del strict
+
+
+# YAML 1.1 leaves 1e5 and 1.0e5 as text; read them as floats, as JSON and YAML 1.2 do.
+CaseLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(r"[-+]?(?:[0-9][0-9_:]*(?:\.[0-9_]*)?|\.[0-9_]+)[eE][-+]?[0-9]+$"),
+    list("-+.0123456789"),
+)
+for _tag in ("int", "float", "bool"):
+    CaseLoader.add_constructor(
+        f"tag:yaml.org,2002:{_tag}", getattr(CaseLoader, f"construct_yaml_{_tag}")
+    )
 
 
 def public_path(path, *, index=False):
