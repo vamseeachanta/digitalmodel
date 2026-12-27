@@ -84,3 +84,38 @@ def test_profile_below_installation_temperature_is_refused():
     temps = _profile([0.0, 20000.0])
     with pytest.raises(ValueError, match="installation"):
         restrained_force_profile(pipe, temps, installation_temperature_c=40.0)
+
+
+# Internal pressure per route point (#7299, pressure profile).
+# Same pipe; EA = 3.184697e9 N, alpha 1.17e-5, A_i = 0.067012064 m2, nu 0.3:
+#   inlet (rise 86 K), 12 MPa: S = EA alpha 86 + 12e6 A_i 0.4 = 3 526 099.59 N
+#   10 km (rise 48.239932 K), 8 MPa: S = 1 797 465.7 + 214 438.6 = 2 011 904.29 N
+def _pipe():
+    return PipeSection.from_dimensions(e_modulus_pa=207e9, od_m=0.3239, wt_m=0.0159,
+                                       submerged_weight_N_m=900.0)
+
+
+def test_pressure_per_point_hand_values():
+    out = restrained_force_profile(_pipe(), _profile([0.0, 10000.0]),
+                                   installation_temperature_c=4.0,
+                                   internal_pressure_pa=[12e6, 8e6], poisson_ratio=0.3)
+    assert out["restrained_force_n"] == pytest.approx([3526099.59, 2011904.29], rel=1e-8)
+    assert out["internal_pressure_pa"] == [12e6, 8e6]
+    assert "per point" in out["basis"]
+
+
+def test_constant_pressure_is_listed_per_point():
+    out = restrained_force_profile(_pipe(), _profile([0.0, 10000.0]),
+                                   installation_temperature_c=4.0,
+                                   internal_pressure_pa=10e6)
+    assert out["internal_pressure_pa"] == [10e6, 10e6]
+    assert out["restrained_force_n"][1] == pytest.approx(2065513.9, rel=1e-7)
+
+
+@pytest.mark.parametrize("pressure", [[10e6], [10e6, 9e6, 8e6], [10e6, math.nan],
+                                      [10e6, -1.0], [10e6, True], []])
+def test_bad_pressure_profiles_are_refused(pressure):
+    with pytest.raises(ValueError):
+        restrained_force_profile(_pipe(), _profile([0.0, 10000.0]),
+                                 installation_temperature_c=4.0,
+                                 internal_pressure_pa=pressure)
