@@ -45,7 +45,8 @@ def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
 # |S_ij| / sqrt(S_ii S_jj) by at most (1 + r) / (1 - r) - 1 = 2r / (1 - r)
 # = 1.005 %. A rank-1 pair (coupling exactly 1) can thus print up to
 # 1.01005; 2e-2 is about twice that. The WEC-Sim WAMIT sphere fixture
-# (7 digits, pitch radiation = 2 x surge) reaches 1 + 1.3e-5.
+# reaches 1 + 1.3e-5 in its heave-yaw pair, where yaw damping is solver
+# noise (about 2e-13 of heave on an axisymmetric body).
 PASSIVITY_TOLERANCE = 2e-2
 
 
@@ -94,7 +95,7 @@ def _passivity_problem(matrix: np.ndarray, tolerance: float = PASSIVITY_TOLERANC
     largest = _largest_scaled_coupling(matrix)
     if isinstance(largest, str):
         return largest
-    if largest - 1.0 > limit:
+    if largest > 1.0 + limit:
         return (f"Negative dissipation: scaled damping coupling {largest:.6g} "
                 f"exceeds 1 + {limit:g} (Cauchy-Schwarz)")
     return None

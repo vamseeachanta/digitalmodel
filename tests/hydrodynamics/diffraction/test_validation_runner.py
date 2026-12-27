@@ -235,9 +235,10 @@ def test_passivity_scaling_cases():
 def _sphere_damping():
     """Symmetrised SI damping of the WEC-Sim WAMIT hemisphere, one 6x6 per frequency.
 
-    The body origin is 2 m below the centre, so pitch radiation is 2 x surge:
-    B15 = 2 B11 and B55 = 4 B11, a rank-deficient block whose printed
-    7-digit coefficients give scaled couplings up to about 1 + 1.3e-5.
+    The largest scaled coupling, about 1 + 1.3e-5 at 0.8 rad/s, is the
+    heave-yaw pair: yaw damping there is solver noise (B66 about 2e-13 of
+    B33 on an axisymmetric body). Surge-pitch and sway-roll peak below
+    1 + 2e-6.
     """
     import numpy as np
 
@@ -268,6 +269,20 @@ def test_genuine_wamit_damping_passes(dense_diffraction_results):
     assert notes and all("within the print tolerance" in n for n in notes)
 
 
+def test_sphere_largest_coupling_is_heave_yaw_noise():
+    import numpy as np
+
+    peak = {}
+    for b in _sphere_damping():
+        d = np.diagonal(b)
+        for i, j in ((0, 4), (1, 3), (2, 5)):
+            c = abs(b[i, j]) / np.sqrt(d[i] * d[j])
+            peak[(i, j)] = max(peak.get((i, j), 0.0), c)
+    assert 1.3e-5 < peak[(2, 5)] - 1 < 1.4e-5
+    assert peak[(0, 4)] - 1 < 2e-6
+    assert peak[(1, 3)] - 1 < 2e-6
+
+
 def test_passivity_tolerance_boundary_and_domain():
     import numpy as np
 
@@ -280,6 +295,13 @@ def test_passivity_tolerance_boundary_and_domain():
     # [[1, r], [r, 1]] has scaled coupling r.
     assert _passivity_problem(np.array([[1.0, 1.0199], [1.0199, 1.0]])) is None
     assert "1.0201" in _passivity_problem(np.array([[1.0, 1.0201], [1.0201, 1.0]]))
+    # Exactly 1 + tolerance passes (strict); 1.02 - 1.0 > 0.02 in binary.
+    for tol in (0.02, 0.05, 0.1, 0.25):
+        r = 1.0 + tol
+        assert _passivity_problem(np.array([[1.0, r], [r, 1.0]]), tolerance=tol) is None
+    # A tolerance equal to largest - 1 also passes.
+    assert _passivity_problem(np.array([[1.0, 1.0201], [1.0201, 1.0]]),
+                              tolerance=1.0201 - 1.0) is None
     # 3-figure rounding of a rank-1 pair: (1 + 0.005) / (1 - 0.005) = 1.01005.
     assert _passivity_problem(np.array([[0.995, 1.005], [1.005, 0.995]])) is None
     tight = np.array([[1.0, 1.0001], [1.0001, 1.0]])

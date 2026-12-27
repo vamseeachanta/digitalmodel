@@ -44470,84 +44470,84 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator
-  line: 97
+  line: 104
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator.run_all_validations
-  line: 115
+  line: 122
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_equilibrium
-  line: 189
+  line: 196
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_data_integrity
-  line: 219
+  line: 226
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_physical_validity
-  line: 325
+  line: 332
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_ranges
-  line: 384
+  line: 391
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_frequency_coverage
-  line: 428
+  line: 435
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_heading_coverage
-  line: 474
+  line: 481
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_resonance
-  line: 514
+  line: 521
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._validate_symmetry
-  line: 553
+  line: 560
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: OutputValidator._print_validation_summary
-  line: 614
+  line: 621
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/output_validator.py
   symbol: validate_results
-  line: 656
+  line: 663
   families:
   - irregular-frequency-treatment
   disposition: needs_review
