@@ -13,7 +13,7 @@ EXPORTS = {
     swath: ("SwathLine", "estimate_roll_from_lines", "flat_roll_line"),
     yaw_lines: ("FeatureLine", "estimate_yaw_from_lines", "feature_x", "feature_yaw_line"),
 }
-PAGE = Path(__file__).resolve().parents[3] / "docs/domains/subsea/survey_qa/patch_test_example.md"
+PAGE = Path(__file__).resolve().parents[3] / "docs/domains/subsea/survey_qa/beam_by_beam_example.md"
 
 
 @pytest.mark.parametrize("module, name", [(m, n) for m, names in EXPORTS.items() for n in names])

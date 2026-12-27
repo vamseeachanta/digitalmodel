@@ -21,10 +21,10 @@ SPEC = kit.ReportSpec(
     title="Survey QA (MBES patch test) module analysis",
     subtitle="Synthetic reciprocal-line roll fit and correction, pitch, yaw and latency inverses",
     package=PACKAGE,
-    reviewed_revision="ea90e7d0338b9131171f4a96c69afd88dfcd23b7",
+    reviewed_revision="f20f55701c1194f46b8d461a9362f83caafd90c9",
     builder="scripts/reports/build_survey_qa_module_report.py",
     report_test="tests/reporting/test_survey_qa_module_report.py",
-    sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "patch_test")]
+    sources=[f"{PACKAGE}/patch_test.py"]
             + ["docs/domains/subsea/survey_qa/patch_test_example.md",
                "tests/subsea/survey_qa/test_patch_test.py"],
     changes=[{"revision": "A", "date": "2026-12-26", "change":
@@ -37,9 +37,9 @@ SPEC = kit.ReportSpec(
               "Record F3, the exact 90° pitch returned when the shift-to-depth ratio overflows. "
               "List each observed refusal separately. The calculation module is unchanged."},
              {"revision": "C", "date": "2026-12-27", "change":
-              "Rebind __init__ and the worked-example page after #2955 re-exported the beam-by-beam, "
-              "slope-matching and overlap functions; those modules are not reviewed here. No reported "
-              "value changes."}],
+              "Stop binding __init__, which #2955 made re-export the beam-by-beam, slope-matching and "
+              "overlap functions that this report does not review; patch_test, its tests and the "
+              "worked-example page stay bound at the same main revision. No reported value changes."}],
     readme_intro=("inventories the public functions of `src/digitalmodel/subsea/survey_qa`,\n"
                   "checks the reciprocal-line roll fit and correction and the pitch, yaw and latency\n"
                   "inverses of `patch_test` against hand calculations on one synthetic example, and\n"
@@ -155,7 +155,7 @@ def sections(data):
         "F2 concerns an error message that attributes a non-positive apparent depth to the input depth. "
         f"F3 shows that an overflowing shift-to-depth ratio gives a pitch of exactly {f3['pitch_deg']}°."
         " Real-survey calibration, feature matching and IHO S-44 acceptance are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>; the module is not changed by this report. The package estimates multibeam echo-sounder (MBES) patch-test biases from a planar model of the line geometries of the NOAA Field Procedures Manual (2020), section 1.5.6.2, as cited by the module [N]; the manual itself is not re-read in this report. The relations are the module's own derivations, documented in [W]. This revision covers every public function and class of <code>patch_test</code>; <code>__init__</code> re-exports them and the public names of <code>survey</code>, <code>contours</code>, <code>overlap</code>, <code>swath</code> and <code>yaw_lines</code>, which this revision does not review.</p>{inv}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>; the module is not changed by this report. The package estimates multibeam echo-sounder (MBES) patch-test biases from a planar model of the line geometries of the NOAA Field Procedures Manual (2020), section 1.5.6.2, as cited by the module [N]; the manual itself is not re-read in this report. The relations are the module's own derivations, documented in [W]. This revision covers every public function and class of <code>patch_test</code>; <code>__init__</code> [I] re-exports them and the public names of <code>survey</code>, <code>contours</code>, <code>overlap</code>, <code>swath</code> and <code>yaw_lines</code>, which this revision does not review, so the manifest does not bind it.</p>{inv}",
         "<p>All inputs are synthetic; none is a field recommendation or an acquisition limit.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Roll profiles", "across-track y = −10, −5, 0, 5, 10 m in one shared frame; flat bottom at 20 m; injected roll 0.5°", "Synthetic, as in [W]"),
@@ -195,7 +195,7 @@ def sections(data):
         "diagnostics and pitch overflow handling. The coupled survey example [W] covers "
         "slope contours, matched targets and coupled offsets separately.</p>",
         f"<ul><li>[P] {kit.source_link(PACKAGE + '/patch_test.py')}: swaths, roll fit and correction, pitch, yaw and latency.</li>"
-        f"<li>[I] {kit.source_link(PACKAGE + '/__init__.py')}: public re-exports.</li>"
+        f"<li>[I] {kit.source_link(PACKAGE + '/__init__.py')}: public re-exports, linked but not bound by the manifest.</li>"
         f"<li>[W] {kit.source_link('docs/domains/subsea/survey_qa/patch_test_example.md')}: derivations, sign conventions and limits.</li>"
         "<li>[N] NOAA, Field Procedures Manual (2020), section 1.5.6.2, pp. 26–28, as cited by [P]: <a href=\"https://nauticalcharts.noaa.gov/publications/docs/standards-and-requirements/fpm/field_procedures_manual_2020.pdf\">nauticalcharts.noaa.gov</a>.</li>"
         "<li>[L] NIST/SEMATECH e-Handbook of Statistical Methods, section 4.4.3.1, Least Squares, as cited by [P]: <a href=\"https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm\">itl.nist.gov</a>.</li>"

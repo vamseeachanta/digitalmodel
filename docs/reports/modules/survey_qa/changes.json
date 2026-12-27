@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Rebind __init__ and the worked-example page after #2955 re-exported the beam-by-beam, slope-matching and overlap functions; those modules are not reviewed here. No reported value changes.",
+    "change": "Stop binding __init__, which #2955 made re-export the beam-by-beam, slope-matching and overlap functions that this report does not review; patch_test, its tests and the worked-example page stay bound at the same main revision. No reported value changes.",
     "date": "2026-12-27",
     "revision": "C"
   }
