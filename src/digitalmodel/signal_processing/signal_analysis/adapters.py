@@ -11,7 +11,7 @@ import warnings
 from typing import Union, Tuple, Dict, Any, Optional
 import logging
 
-from digitalmodel.common.validate import non_negative_values
+from digitalmodel.common.validate import non_negative_values, positive
 
 from .core.rainflow import RainflowCounter
 from .core.spectral import SpectralAnalyzer
@@ -141,6 +141,10 @@ class TimeSeriesComponentsAdapter:
         if cfg is None:
             cfg = self.cfg
             
+        if time_window is not None:
+            fft = cfg.get('fft', {})
+            window = {**fft.get('window', {}), 'size': time_window}
+            cfg = {**cfg, 'fft': {**fft, 'window': window}}
         return self.window_average_fft(cfg, signal, time_step)
     
     def get_filtered_fft(self, cfg: Dict, average_fft_df: pd.DataFrame) -> pd.DataFrame:
@@ -245,15 +249,12 @@ class TimeSeriesComponentsAdapter:
             
         # Extract filter parameters
         min_freq = cfg_fft['filter']['band_pass'].get('frequency_minimum', 0)
-        max_freq = cfg_fft['filter']['band_pass'].get('frequency_maximum', float('inf'))
-        
-        # Filter in frequency domain
         fft_df = signal_dict['fft']
-        if 'fft_freq' in fft_df.columns:
-            freq_col = 'fft_freq'
-        else:
-            freq_col = 'frequency'
-            
+        legacy = 'fft_freq' in fft_df
+        if legacy:
+            fft_df = fft_df.rename(columns={'fft_freq': 'frequency', 'fft': 'magnitude'})
+        max_freq = cfg_fft['filter']['band_pass'].get('frequency_maximum', fft_df['frequency'].max())
+
         # Create filtered spectrum
         filtered_fft = self.spectral_analyzer.filter_spectrum(
             fft_df,
@@ -268,6 +269,8 @@ class TimeSeriesComponentsAdapter:
         else:
             filtered_signal = signal_dict['time_trace']
         
+        if legacy:
+            filtered_fft = filtered_fft.rename(columns={'frequency': 'fft_freq', 'magnitude': 'fft'})
         return {
             'time_trace': filtered_signal,
             'fft': filtered_fft
@@ -335,28 +338,12 @@ class FatigueAnalysisAdapter:
         """
         logger.info("Using legacy damage calculation interface")
         
-        # Miner's rule damage accumulation
-        total_damage = 0.0
-        
-        # Extract S-N curve parameters
-        # Assuming format: N = A * S^(-m)
-        A = fatigue_curve.get('A', 1e12)
-        m = fatigue_curve.get('m', 3.0)
-        
-        non_negative_values("cycle range", rainflow_df['range'])
-        non_negative_values("cycle count", rainflow_df['count'])
-        for _, cycle in rainflow_df.iterrows():
-            stress_range = cycle['range']
-            n_cycles = cycle['count']
-            
-            # Calculate allowable cycles from S-N curve
-            N_allowable = A * (stress_range ** (-m))
-            
-            # Accumulate damage
-            damage = n_cycles / N_allowable
-            total_damage += damage
-        
-        return total_damage
+        # Miner damage n/N for N = A / S**m. A zero range contributes zero.
+        A = positive("A", fatigue_curve.get('A', 1e12))
+        m = positive("m", fatigue_curve.get('m', 3.0))
+        ranges = non_negative_values("cycle range", rainflow_df['range'])
+        counts = non_negative_values("cycle count", rainflow_df['count'])
+        return float(np.sum(counts * ranges**m / A))
 
 
 class OrcaFlexAdapter:

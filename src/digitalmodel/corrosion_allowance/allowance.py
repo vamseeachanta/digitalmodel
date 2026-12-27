@@ -26,10 +26,9 @@ Reference case (issue #5003): 12 in pipe (OD 323.9 mm), 12.7 mm wall,
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, in_range, non_negative, positive
 from digitalmodel.corrosion_allowance.sources import load_register
 
 ZONES = ("splash", "submerged_cp", "submerged_free", "internal")
@@ -152,9 +151,10 @@ def norsok_splash_allowance(design_life_yr: float, coating: str) -> tuple[float 
 def evaluate(zone: str, service: str, basis: AllowanceBasis, design_life_yr: float,
              coating_credit_yr: float = 0.0) -> AllowanceRow:
     """One row. ``coating_credit_yr`` applies to ``rate`` rules only."""
-    for name, v in (("design_life_yr", design_life_yr), ("coating_credit_yr", coating_credit_yr)):
-        if not math.isfinite(v) or v < 0.0:
-            raise ValueError(f"{name} must be finite and >= 0, got {v}")
+    if basis not in bases_for(zone, service):
+        raise ValueError(f"basis is not registered for {zone}/{service}")
+    design_life_yr = non_negative("design_life_yr", design_life_yr)
+    coating_credit_yr = non_negative("coating_credit_yr", coating_credit_yr)
     reg = load_register()
     entry = reg[basis.key]
     rate = allowance = None
@@ -214,8 +214,7 @@ def reference_spread(design_life_yr: float | None = None, wall_mm: float | None 
     """
     life = REFERENCE_CASE["design_life_yr"] if design_life_yr is None else design_life_yr
     wall = REFERENCE_CASE["wall_mm"] if wall_mm is None else wall_mm
-    if not math.isfinite(wall) or wall <= 0.0:
-        raise ValueError(f"wall_mm must be finite and > 0, got {wall}")
+    wall = positive("wall_mm", wall)
     out = []
     for zone in ZONES:
         for service in REFERENCE_SERVICES:
@@ -233,6 +232,8 @@ def spread_summary(rows: list[SpreadRow]) -> dict[str, float | None]:
     below 17.5 years has no transcribed minimum) or its denominator is zero
     (every rate row is 0 mm at a zero design life).
     """
+    if len({r.row.design_life_yr for r in rows}) > 1:
+        raise ValueError("spread_summary requires one design life")
     splash = {(r.row.service, r.row.basis.key, r.row.basis.coating): r.row.allowance_mm
               for r in rows if r.row.zone == "splash" and r.row.allowance_mm is not None}
     values = list(splash.values())
@@ -278,18 +279,14 @@ def spread_table_markdown(rows: list[SpreadRow]) -> str:
 def b314_pressure_wall(p_internal_mpa: float, outer_diameter_mm: float, smys_mpa: float,
                        weld_joint_factor: float = 1.0) -> float:
     """ASME B31.4 pressure-design wall t = P_i D / (2 S), S = F E SMYS (mm)."""
-    for name, v in (("p_internal_mpa", p_internal_mpa), ("outer_diameter_mm", outer_diameter_mm),
-                    ("smys_mpa", smys_mpa), ("weld_joint_factor", weld_joint_factor)):
-        if not math.isfinite(v) or v <= 0.0:
-            raise ValueError(f"{name} must be finite and > 0")
+    p_internal_mpa = positive("p_internal_mpa", p_internal_mpa)
+    outer_diameter_mm = positive("outer_diameter_mm", outer_diameter_mm)
+    smys_mpa = positive("smys_mpa", smys_mpa)
+    weld_joint_factor = in_range("weld_joint_factor", weld_joint_factor, 0, 1, low_inclusive=False)
     f = float(load_register()["b314.design_factor"].require())
     return p_internal_mpa * outer_diameter_mm / (2.0 * f * weld_joint_factor * smys_mpa)
 
 
 def b314_nominal_wall(pressure_wall_mm: float, allowance_mm: float) -> float:
     """ASME B31.4 t_n = t + A (mm); A here is the corrosion allowance only."""
-    if not (math.isfinite(pressure_wall_mm) and math.isfinite(allowance_mm)):
-        raise ValueError("pressure_wall_mm and allowance_mm must be finite")
-    if pressure_wall_mm <= 0.0 or allowance_mm < 0.0:
-        raise ValueError("pressure_wall_mm must be > 0 and allowance_mm >= 0")
-    return pressure_wall_mm + allowance_mm
+    return positive("pressure_wall_mm", pressure_wall_mm) + non_negative("allowance_mm", allowance_mm)

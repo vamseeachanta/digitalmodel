@@ -26,7 +26,7 @@ established by a returned category.
 The package screens pairs using differences between stored anodic indices and
 returns software categories. It does not calculate penetration, loss of
 thickness, service life, current demand or protection-system sizing.
-[src/digitalmodel/corrosion/galvanic_screening.py:L136-L258]
+[src/digitalmodel/corrosion/galvanic_screening.py:L128-L257]
 
 This inventory covers definitions throughout the package, including public
 class members under the shared AST checker contract. The initializer re-exports
@@ -39,29 +39,31 @@ dataclass methods are not separate definition rows.
 ## 2. Inputs and outputs
 
 Voltage inputs and outputs use V on a common potential reference. There is no
-runtime unit conversion, finite-value check or physical-domain validation.
+runtime unit conversion. The classifier checks for finite nonnegative numbers.
 Defaults below are named without reproducing the unqualified material table or
 its environmental limits. The result constructor performs no domain checks.
 
 | Public symbol          | Inputs, units, defaults and validation                                                                                                                                                                                                                   | Output convention                                                                                                                                                                                                                                                             | Evidence                                                     |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `GalvanicScreenResult` | Required `metal_a`, `metal_b`, `environment` strings; `delta_v`, `allowable_delta_v` in V; `verdict` string; required `anodic`, `cathodic` strings or None. `notes` defaults to a new list. No validation.                                               | Frozen dataclass; the notes list remains mutable. Categories are OK, MARGINAL, PROTECT. None identifies equal-index pairs, not missing data.                                                                                                                                  | [src/digitalmodel/corrosion/galvanic_screening.py:L103-L115] |
-| `verdict_for_delta`    | Required `delta_v`, `allowable_delta_v` in V; optional `marginal_band_v=MARGINAL_BAND_V` in V. No type, sign or finiteness checks.                                                                                                                       | Category string from successive upper-bound comparisons; supplied thresholds override defaults only when explicitly passed.                                                                                                                                                   | [src/digitalmodel/corrosion/galvanic_screening.py:L136-L146] |
-| `screen_couple`        | Required `metal_a`, `metal_b` keys in ANODIC_INDEX_V. `environment='harsh_marine'`; keyword-only `environments=ENVIRONMENTS` maps keys to allowable V; `marginal_band_v=MARGINAL_BAND_V` in V. Unknown keys raise KeyError; a NaN or negative selected allowable or `marginal_band_v` raises ValueError.                              | GalvanicScreenResult; verdict and absolute difference are pair-order symmetric. Larger stored index is labeled anodic; equal indices set both member labels to None. Returned delta is rounded after classification. Notes are generated text, not qualified design guidance. | [src/digitalmodel/corrosion/galvanic_screening.py:L149-L226] |
-| `compatibility_matrix` | `environment='harsh_marine'`; keyword-only `metals=None` selects all stored keys in table order, otherwise a supplied name list; `environments=ENVIRONMENTS`, `marginal_band_v=MARGINAL_BAND_V`. Populated entries delegate key checks to screen_couple. | pandas DataFrame with the same ordered names on both axes and category strings in cells. With valid nonnegative thresholds it is symmetric with an OK diagonal. An empty list returns an empty frame without evaluating an environment.                                       | [src/digitalmodel/corrosion/galvanic_screening.py:L229-L253] |
-| `verdict_rank`         | Required case-sensitive `verdict` string.                                                                                                                                                                                                                | Dimensionless ordering code; unknown categories raise KeyError. Ranking is specified in section 3.                                                                                                                                                                            | [src/digitalmodel/corrosion/galvanic_screening.py:L256-L258] |
+| `GalvanicScreenResult` | Required `metal_a`, `metal_b`, `environment` strings; `delta_v`, `allowable_delta_v` in V; `verdict` string; required `anodic`, `cathodic` strings or None. `notes` defaults to a new list. No validation.                                               | Frozen dataclass; the notes list remains mutable. Categories are OK, MARGINAL, PROTECT. None identifies equal-index pairs, not missing data.                                                                                                                                  | [src/digitalmodel/corrosion/galvanic_screening.py:L95-L107] |
+| `verdict_for_delta`    | Required `delta_v`, `allowable_delta_v` in V; optional `marginal_band_v=MARGINAL_BAND_V` in V. Rejects flags, nonfinite and negative voltages.                                                                                                                       | Category string from successive upper-bound comparisons; supplied thresholds override defaults only when explicitly passed.                                                                                                                                                   | [src/digitalmodel/corrosion/galvanic_screening.py:L128-L144] |
+| `screen_couple`        | Required `metal_a`, `metal_b` keys in ANODIC_INDEX_V. `environment='harsh_marine'`; keyword-only `environments=ENVIRONMENTS` maps keys to allowable V; `marginal_band_v=MARGINAL_BAND_V` in V. Unknown keys raise KeyError; a NaN or negative selected allowable or `marginal_band_v` raises ValueError.                              | GalvanicScreenResult; verdict and absolute difference are pair-order symmetric. Larger stored index is labeled anodic; equal indices set both member labels to None. Returned delta is rounded after classification. Notes are generated text, not qualified design guidance. | [src/digitalmodel/corrosion/galvanic_screening.py:L147-L225] |
+| `compatibility_matrix` | `environment='harsh_marine'`; keyword-only `metals=None` selects all stored keys in table order, otherwise a supplied name list; `environments=ENVIRONMENTS`, `marginal_band_v=MARGINAL_BAND_V`. Populated entries delegate key checks to screen_couple. | pandas DataFrame with the same ordered names on both axes and category strings in cells. With valid nonnegative thresholds it is symmetric with an OK diagonal. An empty list returns an empty frame without evaluating an environment.                                       | [src/digitalmodel/corrosion/galvanic_screening.py:L228-L252] |
+| `verdict_rank`         | Required case-sensitive `verdict` string.                                                                                                                                                                                                                | Dimensionless ordering code; unknown categories raise KeyError. Ranking is specified in section 3.                                                                                                                                                                            | [src/digitalmodel/corrosion/galvanic_screening.py:L255-L257] |
 
 Table 1. Public definitions and their implementation contracts.
 
 No explicit public methods are defined on GalvanicScreenResult. Constructor
 fields are documented in its row; generated dataclass methods are supplied by
 the Python library. Both package Python files are accounted for above.
-[src/digitalmodel/corrosion/galvanic_screening.py:L103-L115]
+[src/digitalmodel/corrosion/galvanic_screening.py:L95-L107]
 `[src/digitalmodel/corrosion/__init__.py:L1-L21]`
 
 ## 3. Method and governing sources
 
-The implemented pair statistic is the absolute difference of stored indices.
+The pair statistic is the absolute difference of stored indices. For distinct
+metals involving passive stainless, it includes the half-widths of the
+assumed potential ranges to screen the largest separation.
 The environment mapping supplies the allowable difference. The classifier tests
 the allowable first, then allowable plus marginal band, and otherwise returns
 PROTECT. This describes source behavior, not an established corrosion criterion.
@@ -72,16 +74,16 @@ returned pair delta to six decimal places, and encodes the severity order as
 OK=0, MARGINAL=1, PROTECT=2. These are software policies; their source is the
 implementation, not a licensed acceptance table. Classification precedes
 rounding, so a displayed delta need not reproduce a near-boundary verdict.
-[src/digitalmodel/corrosion/galvanic_screening.py:L93-L93]
-[src/digitalmodel/corrosion/galvanic_screening.py:L136-L146]
+[src/digitalmodel/corrosion/galvanic_screening.py:L84-L86]
+[src/digitalmodel/corrosion/galvanic_screening.py:L128-L144]
 [src/digitalmodel/corrosion/galvanic_screening.py:L216-L225]
 
-The source describes MIL-STD-889, _Dissimilar Metals_, and broadly republished
-tables without a qualified edition, clause or traceable primary table. Those
-descriptions do not establish the values' applicability. No primary material
+The heuristic traces to MIL-F-14072D Table VI. The passive stainless screen
+uses grouped ranges based on Dexter Table 1 for flowing seawater.
+MIL-STD-889D compatibility requires evidence of anodic corrosion rates. No primary material
 table or environmental criterion is qualified by this pack, and no numeric
 licensed-source material is reproduced.
-[src/digitalmodel/corrosion/galvanic_screening.py:L38-L47]
+[src/digitalmodel/corrosion/galvanic_screening.py:L1-L41]
 
 | Topic                    | Status        | Evidence gap / requirement before engineering use                                                                                |
 | ------------------------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -155,15 +157,14 @@ Table 3. Package-specific checks in `tests/docs/test_corrosion_agent_pack.py`.
 ## 6. Known failure modes and pitfalls
 
 - Unknown metal, environment or rank keys raise KeyError. There is no key
-  normalization. Nonfinite, negative or inconsistent numeric inputs are not
-  rejected explicitly by the classifier or result constructor.
-  [src/digitalmodel/corrosion/galvanic_screening.py:L103-L146]
-  [src/digitalmodel/corrosion/galvanic_screening.py:L256-L258]
+  normalization. The classifier rejects invalid voltages. Direct result
+  construction bypasses these checks.
+  [src/digitalmodel/corrosion/galvanic_screening.py:L95-L144]
+  [src/digitalmodel/corrosion/galvanic_screening.py:L255-L257]
 - Overriding the environment or marginal-band mapping does not replace the
   built-in metal potentials. Engineering inputs still need qualification.
   [src/digitalmodel/corrosion/galvanic_screening.py:L149-L188]
-- Marginal notes contain fixed default-band wording even when a custom band is
-  supplied. Notes are not parameter-aware acceptance evidence. Area-ratio and
+- Marginal notes give the excess and the supplied band. Area-ratio and
   protection notes do not calculate a rate, area effect or protection demand.
   [src/digitalmodel/corrosion/galvanic_screening.py:L198-L214]
 - Equal indices return None for both member labels, including different keys
@@ -172,7 +173,7 @@ Table 3. Package-specific checks in `tests/docs/test_corrosion_agent_pack.py`.
 - A frozen result does not freeze its notes list. Rounded output can hide a
   small boundary difference used by classification. Empty matrix input skips
   pairwise validation entirely.
-  [src/digitalmodel/corrosion/galvanic_screening.py:L103-L115]
+  [src/digitalmodel/corrosion/galvanic_screening.py:L95-L107]
   [src/digitalmodel/corrosion/galvanic_screening.py:L216-L253]
 
 ## 7. Lessons log
@@ -239,9 +240,8 @@ in scratch. No routing repair or dependency declaration change is included.
 
 The new checks cover the inventory/registry contract, synthetic drift controls,
 the documented classification example and pack structure. Near-epsilon
-boundaries, invalid numeric domains, result-note mutability and custom-band
-note accuracy are inspected source behaviors without added runtime regression
-tests here. Full-repository execution, solver integration, independent material
+boundaries and result-note mutability remain source observations.
+Regression tests cover invalid voltages and custom-band notes. Full-repository execution, solver integration, independent material
 data qualification and physical validation are NOT_EVALUATED. The related
 foam-system and lifting-lug packs now share inventory and drift tests in
 `tests/docs/test_screening_agent_packs.py`. Engineering qualification remains

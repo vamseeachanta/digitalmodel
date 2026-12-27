@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import csv
 import sys
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 
 from digitalmodel.corrosion_allowance.allowance import SERVICES, ZONES, allowance_table
@@ -70,10 +71,17 @@ def build_rows() -> list[dict[str, str]]:
 
 def write_csv(path: str | Path) -> Path:
     path = Path(path)
-    with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, lineterminator="\n")
-        w.writeheader()
-        w.writerows(build_rows())
+    rows = build_rows()
+    fh = NamedTemporaryFile("w", dir=path.parent, newline="", encoding="utf-8", delete=False)
+    temp = Path(fh.name)
+    try:
+        with fh:
+            w = csv.DictWriter(fh, fieldnames=COLUMNS, lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
     return path
 
 

@@ -3,7 +3,7 @@
 """Build the galvanic compatibility explorer (#1294).
 
 All verdicts are computed by :mod:`digitalmodel.corrosion.galvanic_screening`
-(MIL-STD-889 anodic-index method) and embedded as JSON — the page's JS only
+(preliminary anodic-index heuristic) and embedded as JSON — the page's JS only
 selects an environment and draws, so the heatmap is the Python result by
 construction.
 
@@ -125,9 +125,7 @@ _TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <h1>Galvanic Compatibility Explorer</h1>
-<p class="sub">Dissimilar-metal couple screening by the published
-<b>MIL-STD-889 anodic-index method</b>: a couple's risk statistic is the
-difference ΔV between the two metals' anodic indices (V vs gold), judged
+<p class="sub">Preliminary screening compares the index separation ΔV
 against an environment-dependent allowable. Every verdict is precomputed in
 Python (<code>digitalmodel.corrosion.galvanic_screening</code>) — the page
 only draws. Hover a cell for ΔV and the anodic (sacrificial) member.</p>
@@ -146,14 +144,18 @@ only draws. Hover a cell for ΔV and the anodic (sacrificial) member.</p>
 <div class="panel"><h2 id="title">Couple verdicts</h2>
   <div id="chart" style="height:680px"></div></div>
 
-<p class="note"><b>Basis (public sources only).</b> Anodic-index values are the
-standard published MIL-STD-889 group values (gold 0.00 V &hellip; magnesium 1.75 V,
-table below). Allowable-ΔV thresholds are the widely published rule of thumb:
+<p class="note"><b>Basis.</b> The gold-relative index heuristic traces to
+MIL-F-14072D Table VI. MIL-STD-889D requires corrosion-rate evidence.
+For passive 304 and 316 we use a common flowing-seawater screening envelope
+based on Dexter, Table 1. Assumed potentials are −0.10 to 0 V vs SCE for passive
+steel and −0.36 to −0.28 V for copper. We align the midpoints to the copper
+index and use the widest separation for dissimilar pairs involving passive
+steel. The table shows nominal indices. Screening limits are
 <b>0.15&nbsp;V</b> harsh/marine, <b>0.25&nbsp;V</b> normal industrial,
 <b>0.50&nbsp;V</b> controlled indoor environments. The metal with the larger
 anodic index is anodic (sacrificial). <b>Area ratio:</b> a small anode coupled to
-a large cathode is the dangerous configuration — anodic penetration rate scales
-with the cathode/anode area ratio, so make fasteners the cathodic member.
+a large cathode can suffer concentrated attack. Proportional area scaling
+requires cathodic control, similar current density and a conductive electrolyte.
 <b>Practice caution:</b> series positions can invert in specific chemistries and
 temperatures (e.g. zinc/steel polarity reversal above ~60&nbsp;°C in some waters);
 this screen is a materials-selection first pass, not a substitute for

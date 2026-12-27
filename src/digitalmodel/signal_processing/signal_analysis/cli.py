@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 
-from . import __version__, RainflowCounter, SpectralAnalyzer, TimeSeriesProcessor
+from . import __version__, RainflowCounter, SpectralAnalyzer
+from .filters.frequency import FrequencyFilter
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -58,8 +59,8 @@ def rainflow_cmd(input_file, column, method, output, bins):
         click.echo(f"Method:        {method.upper()}")
         click.echo(f"Total Cycles:  {stats['total_cycles']:.1f}")
         click.echo(f"Max Range:     {stats['max_range']:.2f}")
-        click.echo(f"Mean Range:    {stats['mean_range']:.2f}")
-        click.echo(f"Std Range:     {stats['std_range']:.2f}")
+        click.echo(f"Mean Range:    {stats['weighted_mean_range']:.2f}")
+        click.echo(f"Std Range:     {stats['weighted_std_range']:.2f}")
 
         if output:
             output_data = {
@@ -67,18 +68,14 @@ def rainflow_cmd(input_file, column, method, output, bins):
                 'statistics': {
                     'total_cycles': float(stats['total_cycles']),
                     'max_range': float(stats['max_range']),
-                    'mean_range': float(stats['mean_range']),
-                    'std_range': float(stats['std_range']),
+                    'mean_range': float(stats['weighted_mean_range']),
+                    'std_range': float(stats['weighted_std_range']),
                 },
-                'cycles': [
-                    {
-                        'range': float(c.get('range', c.get('Range', 0))),
-                        'mean': float(c.get('mean', c.get('Mean', 0))),
-                        'count': float(c.get('count', c.get('Count', 1))),
-                    }
-                    for c in cycles[:100]  # Limit to first 100 for JSON size
-                ]
+                'cycles': cycles[['range', 'mean', 'count']].head(100).to_dict('records')
             }
+            if stats['total_cycles'] == 0:
+                # JSON has no NaN literal for undefined cycle statistics.
+                output_data['statistics'].update(max_range=None, mean_range=None, std_range=None)
             with open(output, 'w') as f:
                 json.dump(output_data, f, indent=2)
             click.echo(f"\nResults saved to: {output}")
@@ -117,7 +114,8 @@ def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
         spectrum = analyzer.compute_spectrum(signal)
 
         # Find peaks
-        peaks = analyzer.find_peaks(spectrum, n_peaks=n_peaks)
+        peaks = analyzer.find_peaks(spectrum, n_peaks=n_peaks).to_dict('records')
+        units = 'signal units' if method == 'fft' else 'signal units/sqrt(Hz)'
 
         # Output results
         click.echo("\n=== FFT/Spectral Analysis Results ===\n")
@@ -126,23 +124,24 @@ def fft_cmd(input_file, column, sampling_rate, method, output, n_peaks):
         click.echo(f"Signal Length:  {len(signal)} samples")
         click.echo(f"\nDominant Frequencies:")
         for i, peak in enumerate(peaks[:n_peaks], 1):
-            click.echo(f"  {i}. {peak['frequency']:.4f} Hz (amplitude: {peak['amplitude']:.2e})")
+            click.echo(f"  {i}. {peak['frequency']:.4f} Hz ({peak['magnitude']:.2e} {units})")
 
         if output:
             output_data = {
                 'method': method,
                 'sampling_rate': sampling_rate,
                 'signal_length': len(signal),
+                'magnitude_units': units,
                 'peaks': [
                     {
                         'frequency': float(p['frequency']),
-                        'amplitude': float(p['amplitude']),
+                        'amplitude': float(p['magnitude']),
                     }
                     for p in peaks
                 ],
                 'spectrum': {
-                    'frequencies': spectrum['frequencies'][:500].tolist(),
-                    'amplitudes': spectrum['amplitudes'][:500].tolist(),
+                    'frequencies': spectrum['frequency'][:500].tolist(),
+                    'amplitudes': spectrum['magnitude'][:500].tolist(),
                 }
             }
             with open(output, 'w') as f:
@@ -181,8 +180,8 @@ def psd_cmd(input_file, column, sampling_rate, output):
         psd = analyzer.compute_psd(signal)
 
         # Calculate statistics
-        total_power = _trapezoid(psd['psd'], psd['frequencies'])
-        peak_freq = psd['frequencies'][np.argmax(psd['psd'])]
+        total_power = _trapezoid(psd['psd'], psd['frequency'])
+        peak_freq = psd['frequency'][np.argmax(psd['psd'])]
         peak_psd = np.max(psd['psd'])
 
         # Output results
@@ -199,7 +198,7 @@ def psd_cmd(input_file, column, sampling_rate, output):
                 'peak_frequency': float(peak_freq),
                 'peak_psd': float(peak_psd),
                 'psd': {
-                    'frequencies': psd['frequencies'][:500].tolist(),
+                    'frequencies': psd['frequency'][:500].tolist(),
                     'psd': psd['psd'][:500].tolist(),
                 }
             }
@@ -218,7 +217,8 @@ def psd_cmd(input_file, column, sampling_rate, output):
 @click.option('--column', '-c', type=str, default='0', help='Column name or index')
 @click.option('--sampling-rate', '-fs', type=float, required=True, help='Sampling rate (Hz)')
 @click.option('--filter-type', type=click.Choice(['lowpass', 'highpass', 'bandpass']), default='lowpass')
-@click.option('--cutoff', type=float, required=True, help='Cutoff frequency (Hz)')
+@click.option('--cutoff', type=float, multiple=True, required=True,
+              help='Cutoff in Hz. For bandpass, supply twice in ascending order.')
 @click.option('--order', type=int, default=4, help='Filter order')
 def filter_cmd(input_file, output_file, column, sampling_rate, filter_type, cutoff, order):
     """Apply frequency domain filter to signal"""
@@ -238,13 +238,13 @@ def filter_cmd(input_file, output_file, column, sampling_rate, filter_type, cuto
             sys.exit(1)
 
         # Apply filter
-        processor = TimeSeriesProcessor(sampling_rate=sampling_rate)
-        filtered = processor.filter_signal(
-            signal,
-            filter_type=filter_type,
-            cutoff_freq=cutoff,
-            order=order
-        )
+        expected = 2 if filter_type == 'bandpass' else 1
+        if len(cutoff) != expected:
+            raise ValueError(f"{filter_type} requires {expected} cutoff value(s)")
+        cutoff = cutoff if expected == 2 else cutoff[0]
+        processor = FrequencyFilter(order=order)
+        b, a = processor.design_filter(cutoff, sampling_rate, btype=filter_type)
+        filtered = processor.apply_filter(signal, b, a)
 
         # Save filtered signal
         if output_file.endswith('.csv'):

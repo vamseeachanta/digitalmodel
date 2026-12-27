@@ -1,7 +1,7 @@
 """Corrosion screening tools — galvanic (dissimilar-metal) compatibility.
 
-Public-domain basis only: MIL-STD-889 galvanic series / anodic-index method
-plus widely published environment thresholds. No operator-proprietary data.
+Preliminary anodic-index heuristic with environmental screening limits.
+For passive stainless, use the maximum separation across assumed ranges.
 """
 
 from digitalmodel.corrosion.galvanic_screening import (

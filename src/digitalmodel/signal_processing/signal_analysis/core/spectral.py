@@ -457,7 +457,8 @@ class SpectralAnalyzer:
         peaks_df = pd.DataFrame({
             'frequency': freq[peak_indices],
             'power': power[peak_indices],
-            'magnitude': np.sqrt(heights[peak_indices])
+            'magnitude': (spectrum['magnitude'].values[peak_indices] if 'magnitude' in spectrum
+                          else np.sqrt(heights[peak_indices]))
         })
         
         # Numeric order is independent of a categorical column's ordering.
@@ -599,6 +600,13 @@ class SpectralAnalyzer:
         if spectrum is None:
             raise ValueError("No spectrum available")
         
+        if low_freq is not None:
+            low_freq = _validate.non_negative("low_freq", low_freq)
+        if high_freq is not None:
+            high_freq = _validate.non_negative("high_freq", high_freq)
+        if low_freq is not None and high_freq is not None and low_freq > high_freq:
+            raise ValueError("low_freq must not exceed high_freq")
+
         # Copy spectrum
         filtered_spectrum = spectrum.copy()
         freq = filtered_spectrum['frequency'].values

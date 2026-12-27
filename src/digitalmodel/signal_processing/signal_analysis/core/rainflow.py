@@ -168,7 +168,13 @@ class RainflowCounter:
         ranges = cycles_df['range'].values
         means = cycles_df['mean'].values
         
+        if stats['total_cycles'] == 0:
+            stats.update(weighted_mean_range=np.nan, weighted_mean_mean=np.nan,
+                         weighted_std_range=np.nan)
+            return stats
         stats['weighted_mean_range'] = np.average(ranges, weights=weights)
+        stats['weighted_std_range'] = np.sqrt(np.average(
+            (ranges - stats['weighted_mean_range']) ** 2, weights=weights))
         stats['weighted_mean_mean'] = np.average(means, weights=weights)
         
         return stats

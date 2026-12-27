@@ -5,9 +5,6 @@
 DFT/PSD references: NumPy 1.26 DFT and SciPy 1.14.1 Spectral Analysis
 (2024), cited in the worked example. All inputs are synthetic test choices.
 An absolute 1e-9 allowance covers FFT, detrending and CSV roundoff.
-Known interface mismatches are strict expected failures, not golden outputs.
-Rainflow count values are NOT_EVALUATED: the CLI uses the defective in-house
-path recorded in the repository rainflow exposure assessment and linked issue.
 """
 
 import json
@@ -37,11 +34,6 @@ def _arguments(command, source, output):
     return args
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="FFT CLI iterates DataFrame labels and expects plural spectrum columns",
-)
 def test_fft_json_peak_has_hand_amplitude_and_frequency(tmp_path):
     """A symmetric phase-shifted sine has amplitude 4 at 16 Hz, N=fs=256.
 
@@ -64,11 +56,6 @@ def test_fft_json_peak_has_hand_amplitude_and_frequency(tmp_path):
     assert max(data["spectrum"]["amplitudes"]) == pytest.approx(4, rel=0, abs=1e-9)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="PSD CLI reads frequencies but the analyzer returns frequency",
-)
 def test_psd_json_has_hand_area_and_peak(tmp_path):
     """Four seconds of A=4, f=16 Hz sine: PSD area=A²/2=8.
 
@@ -87,11 +74,6 @@ def test_psd_json_has_hand_area_and_peak(tmp_path):
     assert data["peak_psd"] == pytest.approx(16 / 3, rel=0, abs=1e-9)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Filter CLI calls TimeSeriesProcessor.filter_signal, which does not exist",
-)
 def test_filter_csv_preserves_constant_input(tmp_path):
     """A unit-DC-gain lowpass leaves a constant 4 unchanged at every sample.
 
@@ -130,3 +112,45 @@ def test_nonnumeric_column_has_analysis_error(command, tmp_path):
     assert result.exit_code == 1
     assert "Error:" in result.output
     assert not output.exists()
+
+
+def test_grouped_rainflow_statistics_and_json(tmp_path):
+    source, output = tmp_path / "cycles.txt", tmp_path / "cycles.json"
+    np.savetxt(source, [0, 10, 0, 10, 0, 2, 0])
+    result = CliRunner().invoke(rainflow_cmd, [str(source), "-o", str(output)])
+    assert "7.33" in result.output and "3.77" in result.output
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    assert sorted((r["range"], r["count"]) for r in data["cycles"]) == [(2, 1), (10, 2)]
+    assert data["statistics"]["mean_range"] == pytest.approx(22 / 3)
+    assert data["statistics"]["std_range"] == pytest.approx(np.sqrt(128 / 9))
+
+
+@pytest.mark.parametrize("cmd", [fft_cmd, psd_cmd, filter_cmd])
+def test_quarter_rate_tone(cmd, tmp_path):
+    source, output = tmp_path / "tone.txt", tmp_path / "result.txt"
+    np.savetxt(source, [1, -1, -1, 1] * 256)
+    args = [str(source), "--sampling-rate", "64"]
+    args += [str(output), "--cutoff", "8"] if cmd is filter_cmd else ["-o", str(output)]
+    result = CliRunner().invoke(cmd, args)
+    assert result.exit_code == 0, result.output
+    if cmd is filter_cmd:
+        values = np.loadtxt(output)
+        assert len(values) == 1024 and np.max(np.abs(values[50:-50])) < .01
+    elif cmd is psd_cmd:
+        data = json.loads(output.read_text())
+        assert data["peak_frequency"] == 16
+        assert data["total_power"] == pytest.approx(1)
+    else:
+        data = json.loads(output.read_text())
+        assert data["peaks"][0]["frequency"] == 16
+        assert data["magnitude_units"] == "signal units/sqrt(Hz)"
+
+
+def test_constant_history_json(tmp_path):
+    source, output = tmp_path / "constant.txt", tmp_path / "result.json"
+    np.savetxt(source, [3, 3, 3])
+    result = CliRunner().invoke(rainflow_cmd, [str(source), "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    assert data["cycles"] == [] and data["statistics"]["mean_range"] is None

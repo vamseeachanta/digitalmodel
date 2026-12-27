@@ -64,12 +64,12 @@ def _corrosion_standards() -> list[dict]:
     )
 
     # build_cathodic_protection_explorer.py passes no edition, so the engine
-    # default applies. The galvanic generator names MIL-STD-889 without an edition.
+    # default applies.
     return [
         {"table": "cathodic_protection", "id": "DNV-RP-B401",
          "edition": DEFAULT_EDITION, "reference": standard_for_edition(DEFAULT_EDITION)},
-        {"table": "galvanic_compatibility", "id": "MIL-STD-889",
-         "edition": "not stated in scripts/corrosion/build_galvanic_explorer.py"},
+        {"table": "galvanic_compatibility", "id": "MIL-F-14072",
+         "edition": "D, Table VI (preliminary index heuristic, passive stainless ranges based on Dexter Table 1)"},
     ]
 
 

@@ -1589,10 +1589,10 @@ cases:
   function: screen_couple
   inputs: {metal_a: {value: carbon_steel}, metal_b: {value: stainless_316_passive}, environment: {value: harsh_marine}}
   output: "[r.delta_v, r.verdict]"
-  expected: {value: [0.35, PROTECT], unit: "V, -"}
+  expected: {value: [0.82, PROTECT], unit: "V, -"}
   tolerance: {abs: 1.0e-9}
-  source: {kind: standard, ref: "MIL-STD-889 anodic index: carbon steel 0.85 V, 18 Cr stainless 0.50 V; harsh environment limit 0.15 V",
-           calc: "0.85 - 0.50 = 0.35 V > 0.15 + 0.05 marginal band -> PROTECT"}
+  source: {kind: hand, ref: "Preliminary index heuristic, passive 316 screening envelope relative to copper (Dexter Table 1)",
+           calc: "0.85 - (0.08 - 0.05) = 0.82 V > 0.15 + 0.05 marginal band -> PROTECT"}
 
 # ---------------------------------------------------------------------------
 # Corrosion allowance and remaining life

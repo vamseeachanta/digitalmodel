@@ -1,17 +1,13 @@
-# ABOUTME: Galvanic (dissimilar-metal) compatibility screening via the published
-# ABOUTME: MIL-STD-889 anodic-index method with environment-dependent allowable dV.
-"""Galvanic compatibility screening — anodic-index method (MIL-STD-889 basis).
+"""Preliminary galvanic screening for dissimilar metals.
 
-Method
-------
-Each metal (or alloy group) carries a published *anodic index*: its galvanic
-potential difference relative to gold (0.00 V), measured in seawater. For a
-dissimilar-metal couple the screening statistic is::
+The gold-relative anodic-index heuristic traces to MIL-F-14072D Table VI.
+MIL-STD-889D assesses anodic corrosion rates. This voltage screen cannot
+establish compliance or predict penetration. Indices are engineering groups,
+not measured potentials for a particular joint.
 
-    delta_v = |anodic_index(A) - anodic_index(B)|
-
-and the widely published rule-of-thumb allowable difference depends on the
-service environment:
+For passive stainless, use the largest separation across the screening
+ranges below. Other pairs use the absolute difference of nominal indices.
+The allowable difference depends on the service environment.
 
 ======================  ==================  =======================
 Environment class       Allowable ``dV``    Typical description
@@ -29,36 +25,33 @@ coating (coat the **cathode** — coating only the anode concentrates attack at
 coating defects), or cathodic protection. The metal with the **larger** anodic
 index is the anodic (sacrificial) member of the couple.
 
-Area-ratio principle (published guidance, e.g. MIL-STD-889 and standard
-corrosion texts): a **small anode coupled to a large cathode** is the dangerous
-configuration — the anodic current density, hence penetration rate, scales with
-the cathode/anode area ratio. Fasteners should therefore be the *cathodic*
-member of a joint.
+A small anode facing a large cathode can suffer concentrated attack.
+Proportional scaling requires cathodic control, similar cathodic current
+density and adequate electrolyte conductivity.
 
-Sources (public)
-----------------
-- MIL-STD-889 (Dissimilar Metals): galvanic series / groupings and the
-  anodic-index compatibility approach.
-- Widely republished anodic-index table (gold 0.00 V ... magnesium 1.75 V)
-  and the 0.15 / 0.25 / 0.50 V environment rule of thumb, as found in
-  standard electronics/structural design references.
-
-No operator-proprietary matrix is transcribed here; verdicts are computed
-from the public values below.
+Sources
+-------
+- MIL-F-14072D Table VI (historical index basis), DLA record 36032
+  (MIL-STD-889D), and the Tiger Fasteners anodic-index comparison.
+- Dexter, Table 1, flowing seawater series, for copper versus passive
+  stainless. The grouped ranges and environmental limits are screening
+  assumptions. Verify the alloy condition and electrolyte for design.
 """
 
 from __future__ import annotations
-
-import math
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Mapping, Optional
 
 import pandas as pd
 
-#: Anodic index (volts, relative to gold = 0.00 V) — standard published
-#: MIL-STD-889 values for common construction-metal groups. Values are the
-#: group values from the widely republished MIL-STD-889 anodic-index table.
+from digitalmodel.common.validate import non_negative
+
+# Screening indices relative to gold. For passive 304 and 316 use a common
+# envelope, assuming -0.10 to 0 V vs SCE and copper -0.36 to -0.28 V.
+# Anchor the two midpoints to copper's existing index: 0.35 - (0.32 - 0.05).
+_PASSIVE = ("stainless_316_passive", "stainless_304_passive")
+_HALF_RANGE_V = {"copper": 0.04, **dict.fromkeys(_PASSIVE, 0.05)}
 ANODIC_INDEX_V: Dict[str, float] = {
     "gold": 0.00,
     "silver": 0.15,
@@ -68,8 +61,8 @@ ANODIC_INDEX_V: Dict[str, float] = {
     "cupronickel": 0.35,          # copper-nickel alloys (grouped with copper)
     "brass": 0.40,                # brasses (brass-and-bronze group)
     "bronze": 0.45,               # high brasses and bronzes group
-    "stainless_316_passive": 0.50,  # 18% chromium type corrosion-resistant steel
-    "stainless_304_passive": 0.50,  # 18% chromium type corrosion-resistant steel
+    "stainless_316_passive": 0.08,
+    "stainless_304_passive": 0.08,
     "carbon_steel": 0.85,         # plain carbon and low-alloy steels
     "cast_iron": 0.85,            # iron, wrought/gray/malleable (same group)
     "aluminum_alloy": 0.90,       # wrought Al other than 2000-series; Si-type castings
@@ -93,10 +86,9 @@ MARGINAL_BAND_V = 0.05
 _VERDICT_ORDER = {"OK": 0, "MARGINAL": 1, "PROTECT": 2}
 
 _AREA_RATIO_NOTE = (
-    "Avoid a small anode with a large cathode (e.g. anodic fasteners in a "
-    "cathodic structure): anodic penetration rate scales with the "
-    "cathode/anode area ratio. Make the fastener/small part the cathodic "
-    "member, or isolate."
+    "Avoid a small anode with a large cathode. Penetration may scale with the "
+    "cathode/anode area ratio under cathodic control with uniform cathodic "
+    "current density and adequate electrolyte conductivity."
 )
 
 
@@ -107,7 +99,7 @@ class GalvanicScreenResult:
     metal_a: str
     metal_b: str
     environment: str
-    delta_v: float                 #: |anodic index difference| (V)
+    delta_v: float                 #: screening separation (V)
     allowable_delta_v: float       #: environment allowable (V)
     verdict: str                   #: OK | MARGINAL | PROTECT
     anodic: Optional[str]          #: sacrificial member (None if same index)
@@ -139,6 +131,12 @@ def verdict_for_delta(
     marginal_band_v: float = MARGINAL_BAND_V,
 ) -> str:
     """Map an anodic-index difference to OK / MARGINAL / PROTECT."""
+    try:
+        delta_v = non_negative("delta_v", delta_v)
+        allowable_delta_v = non_negative("allowable_delta_v", allowable_delta_v)
+        marginal_band_v = non_negative("marginal_band_v", marginal_band_v)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if delta_v <= allowable_delta_v + 1e-12:
         return "OK"
     if delta_v <= allowable_delta_v + marginal_band_v + 1e-12:
@@ -175,19 +173,16 @@ def screen_couple(
     """
     idx_a, idx_b = _lookup(metal_a), _lookup(metal_b)
     allow = _allowable(environment, environments)
-    if not (math.isfinite(allow) and allow >= 0.0):
-        raise ValueError(
-            f"environments[{environment!r}] (allowable dV) must be finite and "
-            f">= 0 V, got {allow}"
-        )
-    if not (math.isfinite(marginal_band_v) and marginal_band_v >= 0.0):
-        raise ValueError(
-            f"marginal_band_v must be finite and >= 0 V, got {marginal_band_v}"
-        )
     delta_v = abs(idx_a - idx_b)
-    verdict = verdict_for_delta(delta_v, allow, marginal_band_v)
+    ranged = metal_a != metal_b and (metal_a in _PASSIVE or metal_b in _PASSIVE)
+    if ranged:
+        delta_v += _HALF_RANGE_V.get(metal_a, 0) + _HALF_RANGE_V.get(metal_b, 0)
+    try:
+        verdict = verdict_for_delta(delta_v, allow, marginal_band_v)
+    except ValueError as exc:
+        raise ValueError(f"{environment}: {exc}") from exc
 
-    if delta_v > 0.0:
+    if idx_a != idx_b:
         # larger anodic index = more active = anodic (sacrificial) member
         anodic, cathodic = (
             (metal_a, metal_b) if idx_a > idx_b else (metal_b, metal_a)
@@ -195,7 +190,11 @@ def screen_couple(
     else:
         anodic = cathodic = None
 
-    notes: List[str] = []
+    notes = ["Preliminary screening based on MIL-F-14072D Table VI. "
+             "MIL-STD-889D compatibility requires corrosion-rate evidence."]
+    if ranged:
+        notes.append("Maximum screening separation using the assumed flowing-seawater "
+                     "envelope for passive stainless. Verify service potentials.")
     if anodic is not None:
         notes.append(
             f"{anodic} is the anodic (sacrificial) member; {cathodic} is "
@@ -209,8 +208,8 @@ def screen_couple(
         )
     elif verdict == "MARGINAL":
         notes.append(
-            "Marginal (within 0.05 V of the allowable): acceptable with "
-            "area-ratio control, coatings, or dry/sheltered detailing."
+            f"Marginal, {delta_v - float(allow):g} V over the allowable "
+            f"within the {float(marginal_band_v):g} V band. Review protection."
         )
 
     return GalvanicScreenResult(

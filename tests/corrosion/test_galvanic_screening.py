@@ -1,4 +1,4 @@
-# ABOUTME: Tests for galvanic compatibility screening (MIL-STD-889 anodic-index
+# ABOUTME: Tests for galvanic compatibility screening (preliminary anodic-index
 # ABOUTME: method): symmetry, known couples, monotonicity, matrix, env ordering.
 """Tests for :mod:`digitalmodel.corrosion.galvanic_screening`."""
 
@@ -11,6 +11,7 @@ from digitalmodel.corrosion.galvanic_screening import (
     ENVIRONMENTS,
     compatibility_matrix,
     screen_couple,
+    verdict_for_delta,
     verdict_rank,
 )
 
@@ -20,7 +21,7 @@ ENVS = list(ENVIRONMENTS)
 
 class TestAnodicIndexTable:
     def test_published_anchor_values(self):
-        # Anchor points of the published MIL-STD-889 anodic-index table.
+        # Anchor points of the published preliminary anodic-index table.
         assert ANODIC_INDEX_V["gold"] == 0.00
         assert ANODIC_INDEX_V["silver"] == 0.15
         assert ANODIC_INDEX_V["carbon_steel"] == 0.85
@@ -62,20 +63,24 @@ class TestScreenCouple:
         assert r.anodic == "zinc"
         assert r.cathodic == "carbon_steel"
 
-    def test_stainless_copper_ok_in_harsh_marine(self):
-        # dV = 0.50 - 0.35 = 0.15 V — exactly at the harsh-marine allowable.
-        r = screen_couple("stainless_316_passive", "copper", "harsh_marine")
-        assert r.delta_v == pytest.approx(0.15)
-        assert r.verdict == "OK"
+    @pytest.mark.parametrize("steel", ["stainless_316_passive", "stainless_304_passive"])
+    def test_passive_stainless_is_cathodic_to_copper(self, steel):
+        # Dexter, Table 1. Even the closest ends differ by 0.28 - 0.10 V.
+        r = screen_couple(steel, "copper")
+        assert r.anodic == "copper" and r.cathodic == steel
+        assert r.delta_v == pytest.approx(.36)  # widest separation, 0 - (-0.36)
+        assert screen_couple(steel, "copper", "normal_industrial").verdict != "OK"
+        assert r.verdict == "PROTECT"
+        assert compatibility_matrix().loc["copper", steel] == "PROTECT"
 
     def test_marginal_band(self):
         # dV = 0.20 V: 0.05 V over the harsh-marine allowable -> MARGINAL,
         # but OK in normal_industrial (0.25 V allowable).
-        r = screen_couple("stainless_316_passive", "nickel", "harsh_marine")
+        r = screen_couple("silver", "copper", "harsh_marine")
         assert r.delta_v == pytest.approx(0.20)
         assert r.verdict == "MARGINAL"
         assert (
-            screen_couple("stainless_316_passive", "nickel",
+            screen_couple("silver", "copper",
                           "normal_industrial").verdict == "OK"
         )
 
@@ -155,3 +160,36 @@ class TestEnvironmentOrdering:
         assert (ENVIRONMENTS["harsh_marine"]
                 < ENVIRONMENTS["normal_industrial"]
                 < ENVIRONMENTS["controlled_indoor"])
+
+
+@pytest.mark.parametrize("options", [{"environments": {"site": True}},
+                                     {"environments": {"site": .15}, "marginal_band_v": False}])
+def test_boolean_thresholds(options):
+    with pytest.raises(ValueError):
+        screen_couple("zinc", "carbon_steel", "site", **options)
+    with pytest.raises(ValueError):
+        compatibility_matrix("site", **options)
+
+
+@pytest.mark.parametrize("value", [True, -.4, float("inf"), float("nan")])
+@pytest.mark.parametrize("index", range(3))
+def test_direct_voltage_domain(index, value):
+    args = [.4, .15, .05]
+    args[index] = value
+    with pytest.raises(ValueError):
+        verdict_for_delta(*args)
+
+
+def test_screening_basis():
+    notes = " ".join(screen_couple("carbon_steel", "aluminum_alloy").notes)
+    assert "MIL-F-14072D" in notes and "preliminary" in notes.lower()
+
+
+def test_custom_band_reports_excess_and_width():
+    notes = " ".join(screen_couple("zinc", "carbon_steel", marginal_band_v=.3).notes)
+    assert "0.25 V over" in notes and "0.3 V band" in notes
+
+
+def test_area_scaling_is_conditional():
+    notes = " ".join(screen_couple("copper", "carbon_steel").notes)
+    assert "cathodic control" in notes and "electrolyte" in notes
