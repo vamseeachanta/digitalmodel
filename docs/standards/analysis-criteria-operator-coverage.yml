@@ -20,7 +20,14 @@
 # convergence_guard.py and heat_run_monitor.py. Three more are read one file each:
 # near_wall_acceptance.py, convergence_audit.py and grid_convergence.py. grid_convergence.py
 # has no row: its hit (line 61) computes the two-window drift of a coefficient mean,
-# which is reported and compared with no limit. The other 23 are not yet read.
+# which is reported and compared with no limit. Five more are read one file each:
+# force_cycle_average.py (row), domain_builder.py, hull_placement.py, partial_fill.py
+# and results_models.py. The last four have no row: domain_builder.py takes abs() of
+# bounding-box extents (lines 105-106), hull_placement.py checks that a refinement box
+# contains the hull to a relative geometric tolerance (line 160, a mesh input check),
+# partial_fill.py flags a fill level snapped to the cell grid (line 100) and
+# results_models.py reports force maxima (lines 75-85); none compares a response with
+# a limit. The other 18 are not yet read.
 # warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
@@ -124,6 +131,11 @@ packages:
       - src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
       - src/digitalmodel/solvers/openfoam/convergence_audit.py
       - src/digitalmodel/solvers/openfoam/grid_convergence.py
+      - src/digitalmodel/solvers/openfoam/force_cycle_average.py
+      - src/digitalmodel/solvers/openfoam/domain_builder.py
+      - src/digitalmodel/solvers/openfoam/hull_placement.py
+      - src/digitalmodel/solvers/openfoam/partial_fill.py
+      - src/digitalmodel/solvers/openfoam/results_models.py
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -504,6 +516,15 @@ rows:
       measured range so that both ends are held; it compares exact decimal inputs as
       rationals so that no floating-point slack is added at an inclusive boundary (comment,
       lines 85-87). Coverage and spread are one-sided against caller limits.
+  - module: src/digitalmodel/solvers/openfoam/force_cycle_average.py
+    line: 386
+    operator: >-
+      agreement <= 2.0, agreement = abs(aitken_total - fit_total) / max(abs(fit_total),
+      1e-9) * 100 (lines 375 and 380; local relative error in percent, inclusive). The
+      cycle power gate (line 300) is abs(...) / abs(...) * 100, non-negative, one-sided
+      against the caller gate.
+    class: gap
+    follow_up: 9030
   - module: src/digitalmodel/solvers/openfoam/convergence_audit.py
     line: 53
     operator: >-
