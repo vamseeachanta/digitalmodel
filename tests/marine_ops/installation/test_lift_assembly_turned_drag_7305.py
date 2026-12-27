@@ -8,15 +8,15 @@ gives the drag on each local buoy axis as
     f_Ri = -1/2 p rho Cd_i A_i v_i |v|
 
 with ``v`` the buoy velocity relative to the fluid and ``|v|`` the magnitude
-of the whole vector, not of its component. With ``B`` the buoy axes (columns)
-in the parent axes, ``v_local = B^T v`` and ``|v_local| = |v|``, so the force
-in parent axes is ``1/2 rho |v| B diag(Cd A) B^T v``: the drag of a turned
-part is the tensor ``B diag(Cd A) B^T`` times ``1/2 rho |v| v``.
+of the whole vector. The comparator uses fluid velocity relative to the buoy,
+``u = -v``. With buoy axes B expressed in parent axes, ``u_local = B^T u``
+and ``|u_local| = |u|``. The fully submerged force in parent axes is
+``1/2 rho |u| B diag(Cd A) B^T u``.
 
 The comparator turns the axes one step at a time with the Rodrigues formula,
 as in the added-mass test, applies the theory-page formula per local axis and
 sums the parts. It does not import the code under test for the hand values.
-Block B: Cd 1.15 on drag area 4 m2 on x and y; each of the 40 mud-mat and 24
+Block B: Cd 1.15 on drag area 4 m2 on x and y; each of the 32 mud-mat and 24
 roof parts: Cd 1.14 on 1.3125 m2 on z; water density 1.025 te/m3.
 """
 
@@ -144,3 +144,26 @@ def test_drag_force_refuses_bad_velocity():
     for bad in ([1.0, 0.0], [math.nan, 0.0, 0.0], [1.0, math.inf, 0.0]):
         with pytest.raises(ValueError, match="velocity_m_s"):
             assembly_drag_force_n(hydro, bad)
+
+
+def test_axial_flow_can_give_transverse_drag(tmp_path):
+    copy = _edited_copy(tmp_path, {"Block B": {"InitialAttitude": [90, 30, 0]}})
+    hydro = assembly_lumped_hydrodynamics(copy, "Main Buoy")
+    force = assembly_drag_force_n(hydro, [1, 0, 0])
+    assert force == pytest.approx([1768.125, 1020.827, 0], abs=0.001)
+    assert "along the flow" not in assembly_drag_force_n.__doc__
+    assert "axial component" in assembly_lumped_hydrodynamics.__doc__
+
+
+def test_hand_check_reverses_buoy_velocity():
+    buoy_velocity = np.array([1.0, 0.0, 0.0])
+    assert _hand_force([0, 0, 0], -buoy_velocity) == pytest.approx([-2357.5, 0, 0])
+    assert "u = -v" in __doc__
+
+
+def test_hand_check_plate_areas_match_f01():
+    buoys = yaml.safe_load((MANIFOLD / "includes/08_buoys.yml").read_text())["6DBuoys"]
+    mats = sum(b["Name"].startswith("MudMat") for b in buoys)
+    roofs = sum(b["Name"].startswith("Roof") for b in buoys)
+    assert PLATES_Z_CDA == pytest.approx((mats + roofs) * 1.3125 * 1.14)
+    assert f"{mats} mud-mat and {roofs}" in __doc__
