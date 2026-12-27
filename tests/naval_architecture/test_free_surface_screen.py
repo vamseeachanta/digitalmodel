@@ -125,3 +125,19 @@ def test_tank_inputs_are_checked():
     with pytest.raises(ValueError):
         slack_tank_free_surface_screen(
             tanks=[{**TANK, "liquid_density_t_m3": math.nan}], **SHIP)
+
+
+# One more bulkhead bisects ONE existing compartment and keeps the rest:
+# (n - 1) parts of B/n and 2 parts of B/(2n), so the loss is
+# LOSS_ONE * ((n - 1) / n**3 + 2 / (2 n)**3) = LOSS_ONE * (n - 3/4) / n**3
+# (review thread on #9274). n = 2 gives 5/32 of the undivided loss.
+@pytest.mark.parametrize("n, fraction", [
+    (1, 1 / 4), (2, 5 / 32), (3, 9 / 4 / 27), (5, 17 / 4 / 125)])
+def test_one_more_bulkhead_bisects_one_existing_compartment(n, fraction):
+    out = slack_tank_free_surface_screen(
+        tanks=[{**TANK, "compartments": n}], **SHIP)
+    option = out["tanks"][0]["options"]["one_more_lengthwise_bulkhead"]
+    assert option["gm_loss_m"] == pytest.approx(LOSS_ONE * fraction, rel=1e-12)
+    assert option["gm_regained_m"] == pytest.approx(
+        LOSS_ONE / n**2 - LOSS_ONE * fraction, rel=1e-12)
+    assert option["compartments"] == n + 1

@@ -94,6 +94,23 @@ def _loss(length, breadth, density_t_m3, fill_state, compartments, displacement_
     return gm_loss_m(moment, displacement_kg)
 
 
+def _loss_one_more_bulkhead(length, breadth, density_t_m3, fill_state, compartments,
+                            displacement_kg) -> float:
+    """GM loss in m after one more lengthwise bulkhead bisects ONE compartment.
+
+    The other ``compartments - 1`` parts keep breadth ``B / n``; the bisected
+    one becomes two parts of ``B / (2 n)``. The loss is the undivided loss
+    times ``(n - 3/4) / n**3`` (1/4 for n = 1, 5/32 for n = 2).
+    """
+    n = compartments
+    rho_kg = density_t_m3 * _T_TO_KG
+    moment = (n - 1) * rectangular_free_surface_moment_kg_m(
+        length, breadth / n, rho_kg, fill_state=fill_state)
+    moment += 2 * rectangular_free_surface_moment_kg_m(
+        length, breadth / (2 * n), rho_kg, fill_state=fill_state)
+    return gm_loss_m(moment, displacement_kg)
+
+
 def _tank(index: int, raw: Mapping[str, Any]) -> dict:
     name = str(raw.get("name") or f"tank {index + 1}")
     for key in ("length_m", "breadth_m", "liquid_density_t_m3", "fill_state"):
@@ -151,12 +168,14 @@ def slack_tank_free_surface_screen(
         t = _tank(index, raw)
         geometry = (t["length_m"], t["breadth_m"], t["liquid_density_t_m3"])
         loss = _loss(*geometry, t["fill_state"], t["compartments"], delta_kg)
-        split = _loss(*geometry, t["fill_state"], t["compartments"] + 1, delta_kg)
+        split = _loss_one_more_bulkhead(
+            *geometry, t["fill_state"], t["compartments"], delta_kg)
         options = {
             "pressed_full": {"gm_loss_m": 0.0, "gm_regained_m": loss},
             "emptied": {"gm_loss_m": 0.0, "gm_regained_m": loss},
             "one_more_lengthwise_bulkhead": {
                 "compartments": t["compartments"] + 1,
+                "arrangement": "the new bulkhead bisects one existing compartment",
                 "gm_loss_m": split, "gm_regained_m": loss - split},
         }
         results.append({**t, "gm_loss_m": loss, "options": options})
