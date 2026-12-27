@@ -8,5 +8,10 @@
     "change": "Rebinds the reviewed source revision to main commit 20560854 (the merge of #7180), which holds the bound bytes. Revision A named branch commit 033f3bfd, which the squash merge dropped, so the reviewed-revision test failed on main (#8540). No reported value changes.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "The criteria register now links to the public-source audit (#6208). The source digest changed. All calculation results are unchanged.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]

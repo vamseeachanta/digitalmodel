@@ -255,6 +255,9 @@ def test_orcaflex_reporting_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
 
+    reason = rows[f"{sub}/models/design_checks.py"]["reason"]
+    assert "Either failure gives FAIL" in reason
+
 
 def test_orcaflex_results_analysis_is_enumerated(register):
     """The results-analysis limit checks have rows; the typical-maximum check
@@ -289,3 +292,39 @@ def test_orcaflex_modular_generator_is_enumerated(register):
         line = (ROOT / row["module"]).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert comparison in line, (row, line)
         assert row["class"] == cls, row
+
+
+def test_diffraction_solver_is_enumerated_with_no_criterion_rows(register):
+    """diffraction/solver extracts solver results and evaluates no criterion (part of #2122).
+
+    Its hits are complex magnitudes (np.abs, abs(rao_value)) and period and heading
+    matching (orcawave_data_extraction.py:158, :159, :231, :290), which the header excludes.
+    """
+    sub = "src/digitalmodel/hydrodynamics/diffraction/solver"
+    assert sub in enumerated_roots(register)
+    status = {p["path"]: p["status"] for p in register["packages"]}
+    assert status["src/digitalmodel/hydrodynamics/diffraction"] == "partly-enumerated"
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+
+
+def test_orcaflex_modular_input_validation_is_enumerated_with_no_criterion_rows(register):
+    """modular_input_validation checks model inputs and evaluates no response criterion.
+
+    Its hits compare model inputs (Hs, Tp, line MBL, buoy and safety-factor values)
+    with project data and CALM buoy reference ranges, which the header excludes as
+    input validation (part of #2122).
+    """
+    sub = "src/digitalmodel/solvers/orcaflex/modular_input_validation"
+    assert sub in enumerated_roots(register)
+    assert not [row for row in register["rows"] if row["module"].startswith(sub + "/")]
+    assert unlisted_modules(register, (SHARED_IMPORT, "within_limit(") + REFERENCE_MARKERS) == []
+    header = REGISTER.read_text(encoding="utf-8").split("schema_version:")[0]
+    excluded = {
+        "utils.py": (93, "diff_percent <= tolerance_percent"),
+        "config.py": (59, "0 < self.tolerance_percent <= 100"),
+        "level_3_physical.py": (672, "abs(mbl_diff) < 5.0"),
+    }
+    for module, (line, text) in excluded.items():
+        assert f"modular_input_validation/{module}:{line}" in " ".join(header.replace("#", "").split()), module
+        assert text in (ROOT / sub / module).read_text(encoding="utf-8").splitlines()[line - 1], module

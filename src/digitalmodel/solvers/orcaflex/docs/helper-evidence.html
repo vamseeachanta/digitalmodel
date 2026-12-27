@@ -216,7 +216,7 @@ library, third-party packages and other closed helpers. The package
 <code>__init__.py</code> resolves its optional exports through
 <code>import_module</code> on attribute access; such dynamic imports, and
 third-party packages, are not traced. Closed is a source-parsing result, not a
-test run. Reach counts: 9 sibling, 14 outside, 32 closed.</p>
+test run. Reach counts: 9 sibling, 15 outside, 31 closed.</p>
 <table>
   <caption>Import-chain reach of each helper without its own interface import, from source parsing.</caption>
   <tr><th>Helper file</th><th>Reach</th></tr>
@@ -274,7 +274,7 @@ test run. Reach counts: 9 sibling, 14 outside, 32 closed.</p>
   <tr data-reach-module="windio_reader.py" data-reach="closed"><td><code>windio_reader.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="yaml_timestep_validation.py" data-reach="closed"><td><code>yaml_timestep_validation.py</code></td><td>no interface import in its helper chain</td></tr>
   <tr data-reach-module="yaml_utils.py" data-reach="outside"><td><code>yaml_utils.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
-  <tr data-reach-module="yaml_validator.py" data-reach="closed"><td><code>yaml_validator.py</code></td><td>no interface import in its helper chain</td></tr>
+  <tr data-reach-module="yaml_validator.py" data-reach="outside"><td><code>yaml_validator.py</code></td><td>reaches a module outside this inventory; unclassified</td></tr>
 </table>
 
 <h2>Package-wide chains of outside helpers</h2>
@@ -288,7 +288,7 @@ time (the lazy attribute loaders in the <code>digitalmodel</code> and
 <code>digitalmodel.reporting</code> package files, the compatibility redirect
 finder, and the file loader in <code>model_catalogue.py</code>). Closed is a
 source-parsing result, not a test run.
-Package reach counts: 0 interface, 14 closed.</p>
+Package reach counts: 0 interface, 15 closed.</p>
 <table>
   <caption>Package-wide static import reach of each outside-reach helper, from source parsing.</caption>
   <tr><th>Helper file</th><th>Package-wide reach</th></tr>
@@ -306,6 +306,7 @@ Package reach counts: 0 interface, 14 closed.</p>
   <tr data-package-module="spec_upgrader.py" data-package-reach="closed"><td><code>spec_upgrader.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="windio_orcaflex.py" data-package-reach="closed"><td><code>windio_orcaflex.py</code></td><td>no interface or gate import in its static package chain</td></tr>
   <tr data-package-module="yaml_utils.py" data-package-reach="closed"><td><code>yaml_utils.py</code></td><td>no interface or gate import in its static package chain</td></tr>
+  <tr data-package-module="yaml_validator.py" data-package-reach="closed"><td><code>yaml_validator.py</code></td><td>no interface or gate import in its static package chain</td></tr>
 </table>
 
 <h2>Top-level test file status</h2>
@@ -330,11 +331,12 @@ loads a module by a name or path that is not a resolvable literal, or a file tha
 read, so the file is not claimed offline. <strong>offline</strong>: none of these. The root
 and OrcaFlex conftest files are offline by the same trace. Subdirectory tests, third-party
 packages and computed names inside <code>digitalmodel</code> modules (for example lazy
-<code>__getattr__</code> registries) are not traced. Test file counts: 130 files; 62 offline, 0 untraced,
-68 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
+<code>__getattr__</code> registries) are not traced. Test file counts: 134 files; 64 offline, 0 untraced,
+70 interface-dependent, 4 external-service-dependent (the 4 are also interface-dependent).</p>
 <table>
   <caption>Static dependency status of each top-level OrcaFlex test file; no test is executed for this table.</caption>
   <tr><th>Test file</th><th>Dependency status</th></tr>
+  <tr data-test-file="test_agent_pack_water_depth_citation.py" data-test-status="offline"><td><code>test_agent_pack_water_depth_citation.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_analysis_and_objects_4966.py" data-test-status="interface-dependent"><td><code>test_analysis_and_objects_4966.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_browser_data_server_4957.py" data-test-status="offline"><td><code>test_browser_data_server_4957.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_c13_removed_dat_references.py" data-test-status="offline"><td><code>test_c13_removed_dat_references.py</code></td><td>offline</td></tr>
@@ -354,6 +356,7 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_case_spec_parametric_joint_7287.py" data-test-status="interface-dependent"><td><code>test_case_spec_parametric_joint_7287.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_calm_workflow.py" data-test-status="offline"><td><code>test_calm_workflow.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_case_spec_plain_values_7347.py" data-test-status="interface-dependent"><td><code>test_case_spec_plain_values_7347.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_case_spec_stream_order_7379.py" data-test-status="interface-dependent"><td><code>test_case_spec_stream_order_7379.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_converter_enhanced_threads_2130.py" data-test-status="interface-dependent"><td><code>test_converter_enhanced_threads_2130.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_converters_lose_nothing_4962.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_converters_lose_nothing_4962.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
   <tr data-test-file="test_corpus_inventory.py" data-test-status="offline"><td><code>test_corpus_inventory.py</code></td><td>offline</td></tr>
@@ -420,6 +423,7 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_public_calculations_4966.py" data-test-status="interface-dependent"><td><code>test_public_calculations_4966.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_qa_admission.py" data-test-status="interface-dependent"><td><code>test_qa_admission.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_rainflow_bins_definition_4349.py" data-test-status="interface-dependent"><td><code>test_rainflow_bins_definition_4349.py</code></td><td>interface-dependent</td></tr>
+  <tr data-test-file="test_range_graph_units_2519.py" data-test-status="interface-dependent"><td><code>test_range_graph_units_2519.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_reporting_validation_values_4966.py" data-test-status="interface-dependent"><td><code>test_reporting_validation_values_4966.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_resource_audit.py" data-test-status="interface-dependent"><td><code>test_resource_audit.py</code></td><td>interface-dependent</td></tr>
   <tr data-test-file="test_review_regressions.py" data-test-status="interface-dependent external-service-dependent"><td><code>test_review_regressions.py</code></td><td>interface-dependent, external-service-dependent</td></tr>
@@ -465,6 +469,7 @@ packages and computed names inside <code>digitalmodel</code> modules (for exampl
   <tr data-test-file="test_yaml_validator.py" data-test-status="offline"><td><code>test_yaml_validator.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_yaml_validator_input_contract.py" data-test-status="offline"><td><code>test_yaml_validator_input_contract.py</code></td><td>offline</td></tr>
   <tr data-test-file="test_yaml_validator_timestep.py" data-test-status="offline"><td><code>test_yaml_validator_timestep.py</code></td><td>offline</td></tr>
+  <tr data-test-file="test_yaml_validator_water_depth_2519.py" data-test-status="offline"><td><code>test_yaml_validator_water_depth_2519.py</code></td><td>offline</td></tr>
 </table>
 
 <h2>Remaining evidence</h2>

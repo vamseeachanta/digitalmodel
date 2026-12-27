@@ -84,3 +84,12 @@ def test_block_that_is_not_a_mapping_is_refused(tmp_path, block, value):
         cfg["parametric_query"][block] = value
     with pytest.raises(ValueError, match="must be a mapping"):
         query.router(cfg)
+
+
+@pytest.mark.parametrize("policy", [False, [], 0, "", None])
+def test_false_valued_policy_cannot_return_a_pass(tmp_path, policy):
+    cfg = {"parametric_query": {"atlas": "fowt_mooring", "output_dir": str(tmp_path),
+                                "point": {"watch_circle_radius": 12.5, "mbr_limit_m": 5.0},
+                                "policy": policy}}
+    with pytest.raises(ValueError, match="parametric_query.policy must be a mapping"):
+        query.router(cfg)

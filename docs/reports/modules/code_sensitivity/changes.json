@@ -8,5 +8,15 @@
     "change": "Validate wind and pipe inputs before calculation. Refuse unresolved wind speeds and invalid wind forces. Apply the step tolerance to unexplained differences, retain disagreement when the chosen verdict is missing and show the sweep minimum.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Review the splash_allowance adapter and work it by hand: a 25-year thin-coated structure with an 8 mm allowance under NORSOK M-001 and the two DNV-OS-J101 rate bounds (8.0, 7.5 and 12.5 mm; the upper bound fails), with a design-life sweep and the thick-coating refusals at 15 and 17.5 years. Its input checks refuse boolean, NaN and infinite inputs; no code change. Finding F6 is open: a thick coating above 17.5 years gets (life - 10) x 0.4 mm with no minimum, because the thick-coating minimum is not held.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Review the tubular_column adapter and work it by hand: a 610 x 20.000 mm tube, 20 m effective length, S355, 4500 kN unfactored, under API RP 2A-WSD 3.2.2 (Eq. 3.2.2-1, utilisation 1.077, fail) and EN 1993-1-1 6.3.1.2 (curve a, load factor 1.35, utilisation 0.929, pass), with an effective-length sweep and the class 4 refusal of an 8.000 mm wall. Its input checks refuse boolean, NaN and infinite inputs, an unknown buckling curve and a wall of half the diameter or more; no code change.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

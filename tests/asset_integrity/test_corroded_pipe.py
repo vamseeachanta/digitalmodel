@@ -4,6 +4,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.asset_integrity.corroded_pipe import (
@@ -16,6 +17,7 @@ from digitalmodel.asset_integrity.corroded_pipe import (
     folias_original,
     modified_b31g,
     rstreng_effective_area,
+    safety_factor_for_location_class,
 )
 
 # Reference defect: 30 in OD x 0.375 in WT, d=0.15 in (40% WT), L=8 in, X52.
@@ -183,3 +185,77 @@ def test_b31g_allowable_length_decreases_with_depth():
     shallow = b31g_original_allowable_length(ASME_OD, 0.5, 0.10)
     deep = b31g_original_allowable_length(ASME_OD, 0.5, 0.30)
     assert deep < shallow
+
+
+@pytest.mark.parametrize("fn", [folias_original, folias_modified])
+@pytest.mark.parametrize("z", [True, None, "4", math.nan, math.inf, -1])
+def test_folias_requires_a_squared_length_ratio(fn, z):
+    with pytest.raises(ValueError, match="z"):
+        fn(z)
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(True), []])
+def test_location_class_cannot_be_a_flag_or_list(value):
+    with pytest.raises(ValueError, match="location_class"):
+        safety_factor_for_location_class(value)
+
+
+@pytest.mark.parametrize("fn", [b31g_original, modified_b31g])
+def test_pressure_requires_positive_bore(fn):
+    with pytest.raises(ValueError, match="geometry"):
+        fn(2, 1, 0.2, 10, SMYS, maop_psi=1000)
+
+
+@pytest.mark.parametrize("fn, expected", [(b31g_original, 858), (modified_b31g, 1127.184)])
+def test_small_integer_length_does_not_wrap(fn, expected):
+    # 16**2 / 11.25 = 22.75556. Original gives 1430 * 0.6.
+    # Modified gives 1550 * 0.66 / (1 - 0.34/M) with M = 3.6785...
+    r = fn(D, T, DEPTH, np.uint8(16), SMYS, maop_psi=900)
+    assert r.failure_pressure_psi == pytest.approx(expected, abs=0.001)
+    assert r.acceptable is False
+
+
+@pytest.mark.parametrize("x, depths", [
+    ([0, 8], [False, DEPTH]),
+    ([0, 8], ["0", "0.15"]),
+    ([False, 8], [DEPTH, DEPTH]),
+    ([0, 8], np.ma.array([0, DEPTH], mask=[True, False])),
+    ([[0, 8]], [[DEPTH, DEPTH]]),
+])
+def test_rstreng_requires_two_measured_vectors(x, depths):
+    with pytest.raises(ValueError, match="positions_in|depths_in"):
+        rstreng_effective_area(D, T, x, depths, SMYS, maop_psi=900)
+
+
+@pytest.mark.parametrize("method", ["", None, "rstreng", "model"])
+def test_length_inversion_requires_a_known_method(method):
+    with pytest.raises(ValueError, match="method"):
+        allowable_flaw_length(D, T, DEPTH, SMYS, 900, method=method)
+
+
+@pytest.mark.parametrize("method", ["original", "modified"])
+def test_no_length_when_intact_pipe_fails(method):
+    # Even the higher intact pressure gives only 1550 / 1.39 = 1115.11 psi.
+    assert allowable_flaw_length(D, T, DEPTH, SMYS, 1200, method=method) == 0
+
+
+def test_chart_uses_full_diameter_wall_product():
+    # d/t = 1/3, B = sqrt((20/13)^2 - 1), D*t = 270 square inches.
+    assert b31g_original_allowable_length(np.uint8(90), np.uint8(3), 1) == pytest.approx(
+        1.12 * math.sqrt((20 / 13)**2 - 1) * math.sqrt(270)
+    )
+
+
+def test_chart_includes_exact_decimal_depth_limit():
+    # 0.276 / 0.345 = 0.8 exactly. B = sqrt((80/73)^2 - 1).
+    expected = 1.12 * math.sqrt((80 / 73)**2 - 1) * math.sqrt(20 * 0.345)
+    assert b31g_original_allowable_length(20, 0.345, 0.276) == pytest.approx(expected)
+    assert b31g_original_allowable_length(20, 0.345, 0.276001) == 0
+
+
+def test_rstreng_uses_full_diameter_wall_product():
+    # Uniform depth gives A/A0 = 1/3, z = 400/270 and M = 1.386...
+    r = rstreng_effective_area(np.uint8(90), np.uint8(3), [0, 20], [1, 1],
+                               SMYS, maop_psi=2500)
+    assert r.failure_pressure_psi == pytest.approx(3627.753, abs=0.001)
+    assert r.acceptable is True
