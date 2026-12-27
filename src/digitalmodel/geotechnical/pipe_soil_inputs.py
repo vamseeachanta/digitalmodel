@@ -447,7 +447,10 @@ def case_embedment(
     got: dict[str, float] = {}
     missing: dict[str, str] = {}
     for key, factor in _EMBEDMENT_INPUTS[drainage]:
-        v = (values.get(key) or {}).get("value")
+        record = values.get(key) or {}
+        v = record.get("value")
+        if "unit" in record and record["unit"] != _unit_for(key):
+            raise PipeSoilInputError(f"{key} requires {_unit_for(key)}, got {record['unit']!r}")
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             got[key] = float(v) * factor
         else:

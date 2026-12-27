@@ -3,8 +3,8 @@
 """Mudmat V-H-M envelope and solver-neutral case matrix.
 
 Built on :func:`digitalmodel.geotechnical.mudmat.mudmat_bearing_capacity`
-(general bearing capacity equation, Brinch Hansen (1970) factors as used by
-DNV-RP-C212; Meyerhof effective area for the moment). That calculator gives
+(general bearing capacity equation, Brinch Hansen (1970) bearing factors,
+Vesic (1973) drained sq, Meyerhof effective area for the moment). That calculator gives
 the vertical capacity available under a horizontal load H and moment M, and
 that capacity depends on V itself (eccentricity e = M/V; drained inclination
 factors). A point on the envelope is therefore the largest V with
@@ -141,7 +141,7 @@ from digitalmodel.geotechnical.mudmat_torsion import (
 CONDITIONS = ("undrained", "drained")
 _FACTOR_MAX = sys.float_info.max  # resistance factors: [1, largest float], i.e. finite and >= 1
 CASE_KEYS = ("case_id", "geometry", "soil", "load_case", "method")
-METHOD = "DNV-RP-C212 / Brinch Hansen (1970), via mudmat_bearing_capacity"
+METHOD = "DNV-RP-C212 / Brinch Hansen (1970), Vesic (1973) drained sq, via mudmat_bearing_capacity"
 SKIRT_REFERENCE = ("API RP 2GEO (2011) skirt sliding form as implemented in groundhog 0.15.0 "
                    "slidingcapacity_undrained_api / slidingcapacity_drained_api; clause "
                    "locator not established")
@@ -434,7 +434,7 @@ def vh_envelope(
         h_max = _bisect(lambda h: v_max(h) is not None, 0.0, h_upper, iterations=40)
     points = []
     for index in range(n_points):
-        horizontal = h_max * index / (n_points - 1)
+        horizontal = h_max if index == n_points - 1 else h_max * index / (n_points - 1)
         vertical = v_max(horizontal)
         point = {"horizontal_kn": horizontal, "vertical_kn": vertical or 0.0}
         if factors is not None:

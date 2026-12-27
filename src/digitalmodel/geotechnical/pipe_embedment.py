@@ -276,7 +276,7 @@ def touchdown_lay_factor(
 ) -> float:
     """Touchdown load concentration k_lay = 0.6 + 0.4 (EI k / T0^2)^0.25.
 
-    ``secant_stiffness_kpa`` is Qv/z in kN/m per m. A lay tension below the
+    ``secant_stiffness_kpa`` is Qv/z in kN/m per m. A lay tension at or below the
     minimum, or a factor below 1, is outside the form and refused.
 
     Accepted domain: every input a real, finite, positive Python or NumPy
@@ -289,7 +289,7 @@ def touchdown_lay_factor(
     t0 = _checked(validate.positive, "lay_tension_kn", lay_tension_kn)
     w = _checked(validate.positive, "submerged_weight_kn_per_m", submerged_weight_kn_per_m)
     t_min = minimum_lay_tension_kn(ei, w)
-    if t0 <= t_min:
+    if t0 <= t_min or t0**3 <= 9 * ei * w**2:
         raise PipeEmbedmentError(
             f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
             "for the lay-factor form")
@@ -310,9 +310,10 @@ def touchdown_embedment(
     """As-laid embedment where Qv(z) = k_lay(z) W, with k = Qv(z)/z.
 
     Starts from :func:`static_embedment` (same soil inputs and method limits)
-    and bisects between the static penetration and the method limit. The
-    secant stiffness Qv/z, and so k_lay, falls with z; the factor is refused
-    only when it is below 1 at the static embedment. Deeper, the search uses
+    and bisects the equilibrium residual Qv(z) - k_lay(z) W between the
+    static penetration and the method limit. The continuous residual changes
+    sign across the bracket even when secant stiffness rises with depth.
+    The factor is refused when below 1 at static embedment. Deeper, the search uses
     max(1, form): the root has k_lay above 1 (Qv > W there), so the floor
     never sets the result. A concentrated load beyond the limit is refused
     as not established.
@@ -368,7 +369,7 @@ def touchdown_embedment(
         z_max = d
 
     lo = static.penetration_m
-    if t0 <= t_min:
+    if t0 <= t_min or t0**3 <= 9 * ei * w**2:
         raise PipeEmbedmentError(
             f"lay_tension_kn {t0:g} kN is not above the minimum {t_min:.4g} kN "
             "for the lay-factor form")

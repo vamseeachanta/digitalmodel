@@ -38,9 +38,11 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from digitalmodel.common import validate
 from digitalmodel.geotechnical.pile_axial_cases import DEFAULT_CATALOGUE
-from digitalmodel.geotechnical.pile_load_transfer import case_load_transfer, mobilised
+from digitalmodel.geotechnical.pile_load_transfer import _checked_curve, _interpolate, case_load_transfer
 
 METHOD = ("Load-transfer marching from the tip over t-z and Q-z springs; "
           "springs by API RP 2GEO (2011) Sec. 8.4")
@@ -75,7 +77,7 @@ def _tip_displacements(values: Any) -> list[float]:
 def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
            ea: float, tip_displacement: float, free_length: float = 0.0) -> dict[str, Any]:
     """Head load and displacement for one tip displacement (segments top to bottom)."""
-    force = mobilised(tip, tip_displacement)
+    force = _interpolate(tip, tip_displacement)
     tip_force = force
     z = tip_displacement
     shaft = 0.0
@@ -84,7 +86,7 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
         p = segment["perimeter_m"]
         z_mid = z
         for _ in range(_MAX_ITERATIONS):
-            friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+            friction = _interpolate(segment["tz_kpa"], z_mid) * p * h
             z_top = z + (2.0 * force + friction) / 2.0 * h / ea
             new_mid = 0.5 * (z + z_top)
             if abs(new_mid - z_mid) <= _TOLERANCE_M + 1e-12 * abs(new_mid):
@@ -94,7 +96,7 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
         else:
             raise RuntimeError("element displacement did not converge; "
                                "use shorter segments")
-        friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+        friction = _interpolate(segment["tz_kpa"], z_mid) * p * h
         z = z + (2.0 * force + friction) / 2.0 * h / ea
         force += friction
         shaft += friction
@@ -133,6 +135,8 @@ def load_displacement_curve(
     free = _free_length(free_length_m)
     if not segments:
         raise ValueError("segments must not be empty")
+    tip_qz_kn = _checked_curve(tip_qz_kn)
+    segments = [dict(s, tz_kpa=_checked_curve(s["tz_kpa"])) for s in segments]
     for segment in segments:
         _positive("thickness_m", segment["thickness_m"])
         _positive("perimeter_m", segment["perimeter_m"])
@@ -150,10 +154,43 @@ def load_displacement_curve(
     }
 
 
+def _softening_brackets(model, last_tip):
+    """Propagate spring knots through the piecewise-linear midpoint equations.
+
+    Between knots the force and displacement are affine in tip displacement.
+    At each element, split these intervals wherever its midpoint reaches a
+    shaft knot. This retains peaks even when both trace endpoints miss them.
+    """
+    ea = model["axial_stiffness_kn"]
+    tip_z, tip_q = np.asarray(model["tip_qz_kn"]).T
+    tips = np.append(tip_z[tip_z < last_tip], last_tip)
+    force = np.interp(tips, tip_z, tip_q)
+    z = tips
+    for segment in reversed(model["segments"]):
+        h = segment["thickness_m"]
+        area = segment["perimeter_m"] * h
+        mid, friction = np.asarray(segment["tz_kpa"]).T
+        # z_bottom + F_bottom h/(2EA) = z_mid - t(z_mid) p h²/(4EA).
+        bottom = z + force * h / (2 * ea)
+        knots = mid - friction * area * h / (4 * ea)
+        if np.any(np.diff(knots) <= 0) or np.any(np.diff(bottom) <= 0):
+            raise ValueError("ambiguous spring branch, use shorter segments")
+        refined = np.union1d(tips, np.interp(knots, bottom, tips))
+        z = np.interp(refined, tips, z)
+        force = np.interp(refined, tips, force)
+        shaft = area * np.interp(z + force * h / (2 * ea), knots, friction)
+        z = z + (2 * force + shaft) * h / (2 * ea)
+        force = force + shaft
+        tips = refined
+    return [{"tip_displacement_m": float(t), "head_load_kn": float(f)}
+            for t, f in zip(tips, force)]
+
+
 def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> dict[str, Any]:
     """Head displacement at one compressive head load, on the rising branch.
 
-    The load is bracketed between two traced points and the tip displacement
+    For softening springs, include intervening spring knots before selecting
+    the first load bracket. Within that bracket the tip displacement
     is bisected until the head load matches. A load above the highest traced
     head load returns status ``not established``: the load-displacement
     curve does not reach it in the traced range.
@@ -176,11 +213,15 @@ def head_displacement_at_load(result: dict[str, Any], head_load_kn: float) -> di
     model = result["model"]
     free = model.get("free_length_m", 0.0)
     points = result["points"]
-    if target > result["peak_head_load_kn"]:
+    if any(a[1] > b[1] for segment in model["segments"]
+           for a, b in zip(segment["tz_kpa"], segment["tz_kpa"][1:])):
+        points = _softening_brackets(model, points[-1]["tip_displacement_m"])
+    peak = max(point["head_load_kn"] for point in points)
+    if target > peak:
         return {"status": "not established", "head_load_kn": target,
                 "head_displacement_m": None,
                 "reason": (f"load exceeds the peak traced head load "
-                           f"{result['peak_head_load_kn']:.1f} kN")}
+                           f"{peak:.1f} kN")}
     low = 0.0
     high = None
     for point in points:

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Integral
 
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
 
@@ -56,7 +57,9 @@ def _at_least_one(name: str, value: float) -> float:
 
 
 def _neqv(neqv: float) -> float:
-    return _at_least_one("neqv", neqv)
+    # Limit extrapolation to the largest plotted count (Fig. 3-4).
+    # Beyond it the reference a0 tends to zero and the correction diverges.
+    return in_range("neqv", neqv, 1.0, NEQV_PLOTTED[1])
 
 
 def _tau_ratio(tau_ratio: float) -> float:
@@ -64,13 +67,13 @@ def _tau_ratio(tau_ratio: float) -> float:
 
 
 def drammen_coefficients(neqv: float) -> tuple[float, float, float, float]:
-    """a0, a1, a2, a3 of Eq. (3.13) for Neqv >= 1 equivalent cycles."""
+    """a0, a1, a2, a3 of Eq. (3.13) for 1 to 25 equivalent cycles."""
     log_n = math.log(_neqv(neqv))
     return tuple(slope * log_n + intercept for slope, intercept in DRAMMEN_COEFFICIENTS)
 
 
 def ucy_drammen(neqv: float, tau_ratio: float) -> float:
-    """Ucy,Drammen of Eq. (3.11) for Neqv >= 1 and 0 <= tau_a / su,D <= 1."""
+    """Ucy,Drammen of Eq. (3.11) for 1 <= Neqv <= 25 and 0 <= tau_a / su,D <= 1."""
     a0, a1, a2, a3 = drammen_coefficients(neqv)
     x = _tau_ratio(tau_ratio)
     return a0 + a1 * x + a2 * x * x + a3 * x ** 3
@@ -186,7 +189,8 @@ def characteristic_cyclic_loading_factor(
 def partial_factors(limit_state: str, consequence_class: int) -> tuple[float, float, float]:
     """(gamma_mean, gamma_dyn, gamma_m) of Table 3-1 for ULS or ALS and class 1 or 2."""
     key = (limit_state, consequence_class)
-    if isinstance(consequence_class, bool) or key not in PARTIAL_FACTORS:
+    if (isinstance(consequence_class, bool) or not isinstance(consequence_class, Integral)
+            or key not in PARTIAL_FACTORS):
         raise ValueError(f"no Table 3-1 factors for limit state {limit_state!r} and "
                          f"consequence class {consequence_class!r} (ULS or ALS, class 1 or 2)")
     return PARTIAL_FACTORS[key]

@@ -144,3 +144,10 @@ def test_non_case_is_refused():
     with pytest.raises(PipeSoilInputError, match="not a case"):
         case_embedment({"soil": {}}, water_unit_weight_kn_m3=WATER,
                        water_unit_weight_source=WATER_SOURCE)
+
+
+def test_reject_inconsistent_declared_unit():
+    case = cases()[0]
+    case["soil"]["values"]["su_mudline_pa"].update(value=2, unit="kPa")
+    with pytest.raises(PipeSoilInputError, match="su_mudline_pa"):
+        case_embedment(case, water_unit_weight_kn_m3=WATER, water_unit_weight_source=WATER_SOURCE)

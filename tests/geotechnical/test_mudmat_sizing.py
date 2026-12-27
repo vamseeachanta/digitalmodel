@@ -179,8 +179,8 @@ def test_documented_calls(sizing, tmp_path, monkeypatch):
     assert namespace["infeasible"].status == "NO_CANDIDATE"
 
 
-@pytest.mark.parametrize("weight,factor,width", [(0, 2, 2), (8, 0.5, 2)])
-def test_zero_unit_weight_and_positive_factor_below_one(sizing, inputs, weight,
+@pytest.mark.parametrize("weight,factor,width", [(0, 2, 2), (8, 1, 2)])
+def test_zero_unit_weight_and_unity_factor(sizing, inputs, weight,
                                                        factor, width):
     inputs.update(submerged_unit_weight_kn_m3=weight, factor_of_safety=factor)
     result = sizing.size_mudmat(**inputs)

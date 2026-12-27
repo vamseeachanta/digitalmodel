@@ -6,7 +6,7 @@ FHWA-NHI-16-009 (July 2016), Sec. 7.2.2 (US government, public domain):
 - efficiency eta = R_group / (n R_single), Eq. 7-35;
 - cohesionless soil not underlain by a weak deposit, piles neither jetted nor
   predrilled: the sum of single-pile resistances, eta = 1 (Sec. 7.2.2.1 item 1);
-- cohesive soil: the lesser of eta n R_single (Sec. 7.2.2.2 items 1-3) and
+- cohesive soil: the lesser of spacing_factor n R_single (Sec. 7.2.2.2 items 1-3) and
   block failure of the equivalent pier (item 4, Sec. 7.2.2.3);
 - block failure R = 2 D (B + Z) su1 + B Z su2 Nc, Eq. 7-36, with
   Nc = 5 (1 + D / 5B)(1 + B / 5Z) <= 9, Eq. 7-37. B and Z run to the outer
@@ -17,7 +17,7 @@ FHWA-NHI-16-009 (July 2016), Sec. 7.2.2 (US government, public domain):
 
 The earlier FHWA NHI-06-089 (2006), Sec. 9.6.1.2, starts the soft-clay
 interpolation at 0.7 for 3 diameters. This module uses the 2016 endpoints.
-It assumes the shaft average sets the efficiency and assigns equality at
+It assumes the shaft average sets the spacing factor and assigns equality at
 2 ksf (about 95.7605 kPa) to the stronger clay case.
 
 The calculation does not check installation spacing recommendations
@@ -40,12 +40,13 @@ SU_LIMIT_KPA = float(2 * Fraction("4.4482216152605") / Fraction("0.3048")**2)
 @dataclass(frozen=True)
 class PileGroupResult:
     total_kn: float
-    efficiency_kn: float  # eta * n * single-pile resistance
+    efficiency_kn: float  # spacing factor * n * single-pile resistance
     block_kn: float | None  # None for sand
     efficiency: float
     governing: str  # "efficiency", "block" or "sum"
     n_piles: int
     source: str = SOURCE
+    spacing_factor: float = 1.0
 
 
 def _flag(name: str, value: object) -> bool:
@@ -134,5 +135,6 @@ def pile_group_capacity(n_rows, n_columns, spacing_m, pile_diameter_m, single_pi
     block = block_failure_kn(embedded_length_m, (cols - 1) * s + d, (rows - 1) * s + d,
                              su_shaft_kpa, su_base_kpa)
     governing = "block" if block < eta * total else "efficiency"
-    return PileGroupResult(min(block, eta * total), eta * total, block, eta, governing,
-                           rows * cols)
+    resistance = min(block, eta * total)
+    return PileGroupResult(resistance, eta * total, block, resistance / total, governing,
+                           rows * cols, spacing_factor=eta)

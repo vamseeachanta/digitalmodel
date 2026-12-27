@@ -51,24 +51,28 @@ def validate_pile_inputs(
         ValueError: If any provided value is outside its valid range.
     """
     if pile_diameter_m is not None:
+        pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
         lo, hi = _RANGE_PILE_DIAMETER_M
         if not (lo <= pile_diameter_m <= hi):
             raise ValueError(
                 f"pile_diameter_m={pile_diameter_m} out of the typical range [{lo}, {hi}] m"
             )
     if pile_length_m is not None:
+        pile_length_m = _finite("pile_length_m", pile_length_m)
         lo, hi = _RANGE_PILE_LENGTH_M
         if not (lo <= pile_length_m <= hi):
             raise ValueError(
                 f"pile_length_m={pile_length_m} out of the typical range [{lo}, {hi}] m"
             )
     if su_kpa is not None:
+        su_kpa = _finite("su_kpa", su_kpa)
         lo, hi = _RANGE_SU_KPA
         if not (lo <= su_kpa <= hi):
             raise ValueError(
                 f"su_kpa={su_kpa} out of the typical range [{lo}, {hi}] kPa"
             )
     if sigma_v_kpa is not None:
+        sigma_v_kpa = _finite("sigma_v_kpa", sigma_v_kpa)
         lo, hi = _RANGE_SIGMA_V_KPA
         if not (lo <= sigma_v_kpa <= hi):
             raise ValueError(
@@ -254,6 +258,8 @@ def skin_friction_sand(
             values with their source.
     """
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    if not isinstance(parameters, SandDesignParameters):
+        raise ValueError("parameters must be SandDesignParameters")
     unlimited = parameters.beta * sigma_v
     limit = parameters.limiting_friction_kpa
     return SkinFrictionSandResult(
@@ -303,6 +309,8 @@ def end_bearing_sand(
         parameters: As for :func:`skin_friction_sand`.
     """
     sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    if not isinstance(parameters, SandDesignParameters):
+        raise ValueError("parameters must be SandDesignParameters")
     unlimited = parameters.nq * sigma_v
     limit = parameters.limiting_bearing_kpa
     return EndBearingResult(unit_bearing_kpa=min(unlimited, limit), limited=unlimited > limit)
@@ -379,7 +387,10 @@ def _layer_sand_parameters(layer: dict[str, Any]) -> SandDesignParameters:
         return sand_design_parameters(layer["relative_density"], layer.get("soil", "sand"))
     if isinstance(supplied, SandDesignParameters):
         return supplied
-    return SandDesignParameters(**supplied)
+    try:
+        return SandDesignParameters(**supplied)
+    except TypeError as exc:
+        raise ValueError("sand_parameters must supply beta, nq, both limits and source") from exc
 
 
 def _check_layer_keys(layers: list[dict[str, Any]]) -> None:
@@ -445,12 +456,13 @@ def axial_capacity(
                     layer has no usable parameters, if pile dimensions are invalid, or validate=True and
                     inputs are outside the typical ranges.
     """
-    if not layers:
-        raise ValueError("layers must not be empty")
+    if not isinstance(layers, list) or not layers:
+        raise ValueError("layers must be a nonempty list")
     _check_layer_keys(layers)
-    _finite("pile_diameter_m", pile_diameter_m)
-    _finite("pile_length_m", pile_length_m)
-    total_thickness = math.fsum(_finite("thickness_m", layer["thickness_m"]) for layer in layers)
+    pile_diameter_m = _finite("pile_diameter_m", pile_diameter_m)
+    pile_length_m = _finite("pile_length_m", pile_length_m)
+    thicknesses = [_finite("thickness_m", layer["thickness_m"]) for layer in layers]
+    total_thickness = math.fsum(thicknesses)
     if not math.isclose(total_thickness, pile_length_m, rel_tol=1e-6):
         raise ValueError(
             f"layer thicknesses add up to {total_thickness:g} m, not pile_length_m = {pile_length_m:g} m"
@@ -468,9 +480,8 @@ def axial_capacity(
 
     sand_sources: list[str] = []
 
-    for layer in layers:
+    for layer, thickness in zip(layers, thicknesses):
         layer_type = layer["type"]
-        thickness = layer["thickness_m"]
 
         if layer_type == "clay":
             sf = skin_friction_clay(

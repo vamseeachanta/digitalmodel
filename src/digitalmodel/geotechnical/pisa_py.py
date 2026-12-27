@@ -182,8 +182,11 @@ def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float
     a = 1.0 - 2.0 * n
     b = 2.0 * n * x / x_u - (1.0 - n) * (1.0 + x * k / y_u)
     c = x * (k / y_u) * (1.0 - n) - n * (x / x_u) ** 2
-    # Smaller root in the form that stays finite at n = 0.5 (a = 0).
-    return y_u * 2.0 * c / (-b + math.sqrt(b * b - 4.0 * a * c))
+    # Choose the form without cancellation. At a = 0, b is nonpositive.
+    root = math.sqrt(b * b - 4.0 * a * c)
+    if b > 0:
+        return y_u * (-b - root) / (2.0 * a)
+    return y_u * 2.0 * c / (-b + root)
 
 
 def _check_fractions(fractions: Sequence[float]) -> tuple[float, ...]:
@@ -210,6 +213,19 @@ def _curve(v_u: float, n: float, k: float, p_u: float, displacement_scale: float
     fractions = _check_fractions(fractions)
     xs = [0.0] + [f * v_u for f in fractions]
     ys = [0.0] + [pisa_conic(x, x_u=v_u, n=n, k=k, y_u=p_u) for x in xs[1:]]
+    if fractions == DEFAULT_NORMALIZED_DISPLACEMENTS:
+        # Bisect high-curvature intervals until midpoint resistance agrees
+        # within 0.1%. A custom grid retains the caller's exact knots.
+        i = 1
+        while i < len(xs):
+            mid = (xs[i - 1] + xs[i]) / 2
+            actual = pisa_conic(mid, x_u=v_u, n=n, k=k, y_u=p_u)
+            if (xs[i] - xs[i - 1] > 1e-12 * v_u
+                    and abs(actual - (ys[i - 1] + ys[i]) / 2) > .001 * actual):
+                xs.insert(i, mid)
+                ys.insert(i, actual)
+            else:
+                i += 1
     return Curve(tuple(x * displacement_scale for x in xs),
                  tuple(y * resistance_scale for y in ys), "kN/m", True)
 

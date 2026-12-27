@@ -121,7 +121,7 @@ def test_caller_supplied_parameters_need_all_four_and_a_source():
     assert result.skin_friction_kn == pytest.approx(math.pi * 10 * 25)
     assert result.end_bearing_kn == pytest.approx(800 * math.pi / 4)
     assert result.sand_sources == ["site CPT report"]
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match="sand_parameters"):
         axial_capacity(1.0, 10.0, [{**layer, "sand_parameters": {"beta": 0.3, "source": "x"}}])
     with pytest.raises(ValueError, match="source"):
         SandDesignParameters(0.3, 25.0, 10.0, 800.0, source=" ")

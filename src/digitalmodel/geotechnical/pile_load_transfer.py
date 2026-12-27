@@ -2,22 +2,21 @@
 # ABOUTME: Builds the curves for one solver-neutral case spec from pile_axial_cases.
 """Axial load-transfer curves for driven piles, API RP 2GEO (2011) Sec. 8.4.
 
-The curve ordinates are those of API RP 2GEO (2011) Sec. 8.4; the same numbers
-are in API RP 2A-WSD 21st edition, Sec. 6.7.2 and Figure 6.7.2-1 (t-z) and
-Sec. 6.7.3 and Figure 6.7.3-1 (Q-z). Only values are held here, no text.
+The shaft springs use a peak displacement of 0.01 D for both soils
+(API RP 2GEO, 2011, Sec. 8.4, as illustrated by OPILE t-z curves).
 
 - Clay t-z: t/tmax 0.30, 0.50, 0.75, 0.90 and 1.00 at z/D 0.0016, 0.0031,
   0.0057, 0.0080 and 0.0100; after the peak, t falls to the residual
   t_res/tmax at z/D 0.0200 and stays there. The standard gives the residual
   as a range, 0.70 to 0.90; the caller chooses, there is no default.
-- Sand t-z: t rises linearly to tmax at z = 0.1 in (2.54 mm), whatever the
-  diameter, and stays at tmax.
+- Sand t-z follows the same rising branch as clay and holds full friction
+  beyond the peak.
 - Q-z: Q/Qp 0.25, 0.50, 0.75, 0.90 and 1.00 at z/D 0.002, 0.013, 0.042, 0.073
   and 0.100; Q stays at Qp beyond.
 
-tmax is the unit shaft friction and Qp the end bearing of the static capacity
-(Sec. 8.1), so the curves of a case end at the capacity that
-:func:`digitalmodel.geotechnical.pile_axial_cases.evaluate_case` gives.
+The peak shaft resistance plus Qp gives the static capacity from
+:func:`digitalmodel.geotechnical.pile_axial_cases.evaluate_case`.
+The terminal clay springs contribute residual shaft resistance instead.
 
 Not covered here (see #7316): curves from CPT-based methods, cyclic
 degradation, tension (the standard's t-z applies to tension and compression;
@@ -32,6 +31,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common import validate
 from digitalmodel.geotechnical.pile_axial_cases import DEFAULT_CATALOGUE, _layers, evaluate_case
 from digitalmodel.geotechnical.piles import (
     _layer_sand_parameters,
@@ -39,8 +39,7 @@ from digitalmodel.geotechnical.piles import (
     skin_friction_sand,
 )
 
-SOURCE = ("API RP 2GEO (2011) Sec. 8.4; values also in API RP 2A-WSD 21st ed. "
-          "Sec. 6.7.2, Figure 6.7.2-1 and Sec. 6.7.3, Figure 6.7.3-1")
+SOURCE = "API RP 2GEO (2011) Sec. 8.4, peak shaft displacement 0.01 D"
 
 # (z/D, t/tmax) up to the peak; API RP 2GEO (2011) Sec. 8.4.
 TZ_CLAY_ORDINATES = ((0.0, 0.0), (0.0016, 0.30), (0.0031, 0.50),
@@ -49,8 +48,6 @@ TZ_CLAY_ORDINATES = ((0.0, 0.0), (0.0016, 0.30), (0.0031, 0.50),
 TZ_CLAY_RESIDUAL_Z_OVER_D = 0.0200
 # Range of t_res/tmax that the standard gives.
 TZ_CLAY_RESIDUAL_RANGE = (0.70, 0.90)
-# Displacement at tmax in sand: 0.1 in.
-SAND_TZ_PEAK_DISPLACEMENT_M = 0.00254
 # (z/D, Q/Qp); API RP 2GEO (2011) Sec. 8.4.
 QZ_ORDINATES = ((0.0, 0.0), (0.002, 0.25), (0.013, 0.50),
                 (0.042, 0.75), (0.073, 0.90), (0.100, 1.00))
@@ -82,8 +79,9 @@ def tz_curve(
     """
     diameter = _positive("diameter_m", diameter_m)
     t_max = _positive("t_max_kpa", t_max_kpa)
+    rising = [(z * diameter, t * t_max) for z, t in TZ_CLAY_ORDINATES]
     if soil_type == "sand":
-        return [(0.0, 0.0), (SAND_TZ_PEAK_DISPLACEMENT_M, t_max)]
+        return rising
     if soil_type != "clay":
         raise ValueError(f"soil_type must be 'clay' or 'sand', got {soil_type!r}")
     if residual_ratio is None:
@@ -93,9 +91,7 @@ def tz_curve(
     low, high = TZ_CLAY_RESIDUAL_RANGE
     if not low <= ratio <= high:
         raise ValueError(f"residual_ratio must be 0.70 to 0.90, got {ratio:g}")
-    curve = [(z * diameter, t * t_max) for z, t in TZ_CLAY_ORDINATES]
-    curve.append((TZ_CLAY_RESIDUAL_Z_OVER_D * diameter, ratio * t_max))
-    return curve
+    return [*rising, (TZ_CLAY_RESIDUAL_Z_OVER_D * diameter, ratio * t_max)]
 
 
 def qz_curve(diameter_m: float, q_max: float) -> list[tuple[float, float]]:
@@ -105,11 +101,31 @@ def qz_curve(diameter_m: float, q_max: float) -> list[tuple[float, float]]:
     return [(z * diameter, q * q_max) for z, q in QZ_ORDINATES]
 
 
+def _checked_curve(curve):
+    """Check once before repeated interpolation in a pile trace."""
+    try:
+        points = [(validate.non_negative("curve displacement", z),
+                   validate.non_negative("curve resistance", v)) for z, v in curve]
+    except (TypeError, ValueError) as exc:
+        raise ValueError("curve must contain finite nonnegative numeric pairs") from exc
+    if (len(points) < 2 or points[0] != (0, 0)
+            or any(a[0] >= b[0] for a, b in zip(points, points[1:]))):
+        raise ValueError("curve needs a zero origin and strictly increasing displacements")
+    return points
+
+
 def mobilised(curve: list[tuple[float, float]], displacement_m: float) -> float:
-    """Resistance at one displacement: linear between points, constant beyond the last."""
+    """Interpolate nonnegative knots starting at (0, 0) with increasing displacement.
+
+    Resistance is constant beyond the final point.
+    """
     if isinstance(displacement_m, bool) or not isinstance(displacement_m, (int, float)) \
             or not math.isfinite(displacement_m) or displacement_m < 0:
         raise ValueError("displacement_m must be finite and not negative")
+    return _interpolate(_checked_curve(curve), displacement_m)
+
+
+def _interpolate(curve, displacement_m):
     zs = [point[0] for point in curve]
     if displacement_m >= zs[-1]:
         return curve[-1][1]

@@ -60,6 +60,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -284,7 +285,7 @@ def expand_cases(
                          "penetration_m": penetration, "tip_condition": tip_condition},
             "material": {"type": "steel pipe pile"},
             "environment": {"water_depth_m": depth},
-            "soil": {**profile, "slice_m": slice_m},
+            "soil": {**deepcopy(profile), "slice_m": slice_m},
             "load_case": {"type": f"static_axial_{load_direction}"},
             "method": UNIFIED_CPT_SOURCE if profile["type"] == "cpt" else API_METHOD,
         })
@@ -306,8 +307,10 @@ def _strata(soil: dict[str, Any], length: float) -> list[dict[str, Any]]:
                  "relative_density": soil.get("relative_density"),
                  "soil": soil.get("soil", "sand")}]
     strata, top = [], 0.0
+    thicknesses = []
     for layer in soil["layers"]:
-        bottom = top + layer["thickness_m"]
+        thicknesses.append(float(layer["thickness_m"]))
+        bottom = math.fsum(thicknesses)
         # A decimal interface such as 3.1 + 4.1 can fall just short of a 7.2 m tip.
         if math.isclose(bottom, length, rel_tol=0.0, abs_tol=1e-9):
             bottom = length

@@ -102,7 +102,8 @@ def size_mudmat(
     Widths shall be a nonempty strictly increasing sequence of positive finite
     numbers. Length equals aspect_ratio * width, with aspect_ratio >= 1.
     Supply widths as a list or tuple; NumPy arrays are not supported.
-    Vertical demand, shear strength and factor shall be positive; horizontal
+    Vertical demand and strength must be positive. The factor must be >= 1.
+    Horizontal
     demand and submerged unit weight may be zero. Booleans are rejected.
     Invalid inputs or nonfinite arithmetic raise ValueError. Unsupported
     condition, embedment or moment keywords raise TypeError.
@@ -117,7 +118,7 @@ def size_mudmat(
     horizontal = _number("horizontal_load_kn", horizontal_load_kn, 0, False)
     strength = _number("undrained_shear_strength_kpa", undrained_shear_strength_kpa, 0, True)
     weight = _number("submerged_unit_weight_kn_m3", submerged_unit_weight_kn_m3, 0, False)
-    factor = _number("factor_of_safety", factor_of_safety, 0, True)
+    factor = _number("factor_of_safety", factor_of_safety, 1, False)
     if isinstance(width_candidates_m, (str, bytes)) or not isinstance(
         width_candidates_m, Sequence
     ):

@@ -130,6 +130,11 @@ def pile_axial_soil_profile(
     if missing:
         reasons = "; ".join(f"{k}: {profile.gaps.get(k, NOT_ESTABLISHED)}" for k in missing)
         raise PileAxialSoilError(f"{soil_id} is not evaluable, {NOT_ESTABLISHED}: {reasons}")
+    for key in _SU_LAW:
+        value = profile.values[key].value
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value < 0):
+            raise PileAxialSoilError(f"{key} must be finite and nonnegative")
     su0, grad = (profile.values[k] for k in _SU_LAW)
     return {
         "name": soil_id,
