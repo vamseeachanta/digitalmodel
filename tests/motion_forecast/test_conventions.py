@@ -17,7 +17,8 @@ from digitalmodel.motion_forecast.rao_adapter import GridRAO
 
 
 def test_phase_sign_rules():
-    assert np.allclose(normalize_phase_deg([90.0], RAOSource.ORCAFLEX, phase_convention="leads"), [90.0])
+    assert np.allclose(normalize_phase_deg([90.0], RAOSource.ORCAFLEX, phase_convention="leads",
+                                           phase_units="degrees", phase_reference="crest"), [90.0])
     assert np.allclose(normalize_phase_deg([90.0], RAOSource.CANONICAL), [90.0])
     assert np.allclose(normalize_phase_deg([90.0], RAOSource.AQWA), [-90.0])
 
@@ -55,7 +56,9 @@ def test_aqwa_normalises_to_orcaflex():
     raw = _one_freq_rao(-psi)
     with pytest.raises(ValueError, match="RAOPhaseConvention"):
         GridRAO(raw, RAOSource.ORCAFLEX)
-    raw.metadata.additional_info["RAOPhaseConvention"] = "leads"
+    raw.metadata.additional_info.update(RAOPhaseConvention="leads",
+                                        RAOPhaseUnitsConvention="degrees",
+                                        RAOPhaseRelativeToConvention="crest")
     orca = GridRAO(raw, RAOSource.ORCAFLEX)
     Ha = aqwa.H("heave", 0.8, 0.0)
     Ho = orca.H("heave", 0.8, 0.0)

@@ -11,8 +11,9 @@ Canonical internal convention:
   ``arg H`` is a **phase lead** of the response over the incident wave.
 - Heading:         *going-to*, degrees from +x.
 
-OrcaFlex vessel types declare RAOPhaseConvention as leads or lags.
-Negate lags to obtain a lead. AQWA phases are assumed to be lags.
+OrcaFlex vessel types declare the phase sign (leads or lags), the phase units
+(degrees or radians) and the wave point the phase is relative to; all three are
+converted, and unsupported references are refused. AQWA phases are assumed to be lags.
 
 IMPORTANT: the AQWA sign is an explicit, documented assumption pending
 validation against a matched-vessel dataset (no such fixture exists in-repo).
@@ -25,11 +26,13 @@ from enum import Enum
 
 import numpy as np
 
+from digitalmodel.common.validate import finite_values
+
 
 class RAOSource(Enum):
     """Origin of an RAO dataset — selects the phase-normalisation rule."""
 
-    ORCAFLEX = "orcaflex"   # requires RAOPhaseConvention
+    ORCAFLEX = "orcaflex"   # requires the three RAOPhase* settings
     AQWA = "aqwa"           # phase lag -> negated to canonical lead
     CANONICAL = "canonical"  # already in internal convention (e.g. analytic)
 
@@ -42,24 +45,48 @@ _PHASE_SIGN = {
 }
 
 
+_ORCAFLEX_REFERENCE_SHIFT_DEG = {"crest": 0.0, "trough": 180.0}
+
+
 def normalize_phase_deg(
     phase_deg: np.ndarray, source: RAOSource, *, phase_convention: str | None = None,
+    phase_units: str | None = None, phase_reference: str | None = None,
 ) -> np.ndarray:
     """Return RAO phase (deg) in the canonical lead convention.
 
     Parameters
     ----------
     phase_deg:
-        Raw RAO phase array as parsed, in degrees.
+        Raw RAO phase array as parsed. Degrees, except for an OrcaFlex source
+        whose ``phase_units`` is ``radians``.
     source:
         Which solver produced it (selects the sign rule).
-    phase_convention:
-        For OrcaFlex, supply the vessel type setting ``leads`` or ``lags``.
+    phase_convention, phase_units, phase_reference:
+        Required for OrcaFlex, which sets all three independently on the
+        vessel type: ``RAOPhaseConvention`` (``leads`` or ``lags``),
+        ``RAOPhaseUnitsConvention`` (``degrees`` or ``radians``) and
+        ``RAOPhaseRelativeToConvention``. The reference may be ``crest`` or
+        ``trough``; a trough passes the phase origin half a period from a
+        crest, so a trough-referenced lead is the crest-referenced lead less
+        180 deg, i.e. lead_crest = lead_trough + 180 deg (mod 360). The
+        zero up- and down-crossing references are refused because the Orcina
+        conventions page does not define their sign, and any other value or
+        a missing setting raises ValueError.
     """
     if source == RAOSource.ORCAFLEX:
-        if phase_convention not in ("leads", "lags"):
-            raise ValueError("OrcaFlex RAOPhaseConvention must be leads or lags")
-        return (1 if phase_convention == "leads" else -1) * np.asarray(phase_deg, dtype=float)
+        settings = (("RAOPhaseConvention", phase_convention, ("leads", "lags")),
+                    ("RAOPhaseUnitsConvention", phase_units, ("degrees", "radians")),
+                    ("RAOPhaseRelativeToConvention", phase_reference,
+                     tuple(_ORCAFLEX_REFERENCE_SHIFT_DEG)))
+        for key, value, allowed in settings:
+            if not isinstance(value, str) or value not in allowed:
+                raise ValueError(
+                    f"OrcaFlex {key} must be one of {', '.join(allowed)}; got {value!r}")
+        phase = finite_values("RAO phase", phase_deg)
+        if phase_units == "radians":
+            phase = np.rad2deg(phase)
+        lead = phase if phase_convention == "leads" else -phase
+        return lead + _ORCAFLEX_REFERENCE_SHIFT_DEG[phase_reference]
     return _PHASE_SIGN[source] * np.asarray(phase_deg, dtype=float)
 
 

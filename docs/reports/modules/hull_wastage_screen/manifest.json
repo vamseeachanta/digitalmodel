@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "76ac41ca9f2fd9fa7f3c5537942ac315b53e6102c5f607c7012546d2d81f296e",
     "changes.json": "df036cc9bcf0f10803bc137e376e942fba5e0f7c59ae56935106ea1fd276457a",
-    "index.html": "1ee5d19045eb6e9f57d737fa0207f1467065c530bda387bd8f73f7e3e564b116",
+    "index.html": "c564dd3ca4217c41324a5233d433dd86afb1c552eb4de2bffe8dd10fd4937ff0",
     "results.json": "96578c88b8bce5ed62e0bbee2eb386ce526881dbb3106bde87225a666e20e7e4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,13 +10,13 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_hull_wastage_screen_module_report.py": "81231ba88a2a0ed18d291ccbe1f43b707a82f2017c947ea72d9cd7ac5b0f5ec5",
-    "src/digitalmodel/asset_integrity/assessment/pitting.py": "dc9141ff2059f10f022383ddf8fff43a8db24cb0dd5e962f9e29a46d6d7c877a",
+    "scripts/reports/build_hull_wastage_screen_module_report.py": "cd9becaf005a4840c530afb33e97650c70cf7d3108652d1017959884e1ae63d2",
+    "src/digitalmodel/asset_integrity/assessment/pitting.py": "129fbe0e008878c30edb08d9342dbf13f595a74fa2c8481a003de017768f3797",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/hull_wastage_screen/__init__.py": "262370dbd16277fe70fae4853e02f9ff10ef4f06e1d27e3c17017b750bba6032",
     "src/digitalmodel/hull_wastage_screen/buckling.py": "886af0927f4860cec35fd5c6a1ef38d838d86463215bf68ff085bede2a40856b",
     "src/digitalmodel/hull_wastage_screen/pitting.py": "46a1541bdfef5455bc0f7c83424e584ed816ff005eef3322734ec8dcd1709b9c",
-    "src/digitalmodel/hull_wastage_screen/screen.py": "d4bdd3f1c36569199e4ae15c97ecedde5ea487aa953b632636141a0c26a2367a",
+    "src/digitalmodel/hull_wastage_screen/screen.py": "2222482d3125c77364f7f5a501cb4a84fc9836033f3bac1489392ad59207f077",
     "src/digitalmodel/hull_wastage_screen/tm_csv.py": "97ce1f8584ca312ad24a6e47c8597e02c56e37ed00bdd8e9748a5b780e18e0ae",
     "src/digitalmodel/hull_wastage_screen/workflow.py": "ac8b217792c22f6a6559c7bef3ae5cd29c5bef1995310e7485349ac551f443a6",
     "src/digitalmodel/naval_architecture/hull_girder_screening.py": "113c1d9d496e48848fc4092a039eb16c3a3dfd9a74fb2eb6079cb182801be6b8",

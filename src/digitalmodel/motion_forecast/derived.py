@@ -35,8 +35,6 @@ class GoverningSeries:
 
 def vertical_velocity_magnitude(motion: MotionForecast, offset: Offset) -> np.ndarray:
     """|d/dt| of vertical motion at a rigid-body point (m/s)."""
-    if offset[0] == offset[1] == 0:
-        return heave_velocity_magnitude(motion)
     z = vertical_motion_at(motion, offset)
     return np.abs(time_derivative(motion.t, z))
 

@@ -83,3 +83,85 @@ def test_unordered_forecast():
 def test_duplicate_irf_dof():
     with pytest.raises(ValueError, match="distinct"):
         irf(("heave", "heave"))
+
+
+def _orcaflex(tmp_path, *, conv="leads", units="degrees", ref="crest", phase="30.0"):
+    text = (Path(__file__).parent / "fixtures/orcaflex_rao_min.yml").read_text()
+    text = (text.replace("RAOPhaseConvention: leads", f"RAOPhaseConvention: {conv}")
+            .replace("RAOPhaseUnitsConvention: degrees", f"RAOPhaseUnitsConvention: {units}")
+            .replace("RAOPhaseRelativeToConvention: crest", f"RAOPhaseRelativeToConvention: {ref}")
+            .replace("0.80, 30.0,", f"0.80, {phase},"))
+    path = tmp_path / "rao.yml"
+    path.write_text(text)
+    grid = GridRAO.from_file(str(path), RAOSource.ORCAFLEX)
+    waves = WaveForecast([WaveComponent(2*np.pi/10, 1, 0)], horizon=10)
+    return reconstruct_motion(waves, grid, dt=.5)
+
+
+def test_radian_phase_lag(tmp_path):
+    # A 90 deg lag, crest reference: heave 0.8*sin(wt); 0.518626 m/s by the
+    # three-point endpoint at t=0, over the 0.40 m/s limit (second reader R2-1).
+    helideck = load_criteria()["helideck_landing"]
+    radians = rolling_decision(_orcaflex(tmp_path, conv="lags", units="radians",
+                                         phase="1.5707963267948966"), helideck)
+    degrees = rolling_decision(_orcaflex(tmp_path, conv="lags", phase="90.0"), helideck)
+    assert radians.current_value == pytest.approx(degrees.current_value)
+    assert radians.current_value == pytest.approx(0.518626, abs=1e-6)
+    assert radians.display == "NO-GO"
+
+
+def test_trough_phase_reference(tmp_path):
+    # Trough reference: crest lead = -90 + 180 = 90 deg; 0.8*cos(90+90 deg) = -0.8 m at 2.5 s.
+    motion = _orcaflex(tmp_path, conv="lags", ref="trough", phase="90.0")
+    assert motion.dof["heave"][5] == pytest.approx(-.8)
+
+
+@pytest.mark.parametrize("change", [dict(ref="zero up-crossing"), dict(ref="zero down-crossing"),
+                                    dict(units="grads"), dict(ref="null"), dict(units="null")])
+def test_unsupported_phase_settings(tmp_path, change):
+    with pytest.raises(ValueError, match="RAOPhase"):
+        _orcaflex(tmp_path, **change)
+
+
+def test_phase_sign_needs_all_settings():
+    from digitalmodel.motion_forecast.conventions import normalize_phase_deg
+    with pytest.raises(ValueError, match="RAOPhaseUnitsConvention"):
+        normalize_phase_deg([90.0], RAOSource.ORCAFLEX, phase_convention="lags",
+                            phase_reference="crest")
+    with pytest.raises(ValueError, match="RAO phase"):
+        normalize_phase_deg([np.nan], RAOSource.ORCAFLEX, phase_convention="lags",
+                            phase_units="degrees", phase_reference="crest")
+
+
+def _reduced(dofs, rotation):
+    waves = WaveForecast([WaveComponent(2*np.pi/10, 1, 0)], horizon=10)
+    rao = AnalyticRAO({"heave": lambda w, h: 0.5, rotation: lambda w, h: 2j})
+    return reconstruct_motion(waves, rao, dt=.5, dofs=dofs)
+
+
+@pytest.mark.parametrize("dofs, rotation, offset", [
+    (("heave", "pitch"), "pitch", (35, 0, 0)),
+    (("heave", "roll"), "roll", (0, np.int32(-35), 0)),
+])
+def test_reduced_forecast_offset(dofs, rotation, offset):
+    # Only the rotation with a nonzero lever arm is read (second reader R2-2).
+    helideck = load_criteria()["helideck_landing"]
+    reduced = rolling_decision(_reduced(dofs, rotation), helideck, offset=offset)
+    motion = _reduced(dofs, rotation)
+    other = ({"roll", "pitch"} - {rotation}).pop()
+    full = MotionForecast(motion.t, {**motion.dof, other: motion.t * 0},
+                          origin_time=motion.origin_time, horizon=motion.horizon)
+    assert reduced.current_value == pytest.approx(
+        rolling_decision(full, helideck, offset=offset).current_value)
+    # Rotation -2 deg*sin(wt), 35 m lever: |dz/dt| at 0 is 70*pi/180*w = 0.7677 m/s.
+    assert reduced.current_value == pytest.approx(70 * np.pi / 180 * 2 * np.pi / 10, rel=.05)
+    assert reduced.display == "NO-GO"
+
+
+@pytest.mark.parametrize("offset", [(np.nan, 0, 0), (True, 0, 0), (None, 0, 0),
+                                    (1j, 0, 0), (np.timedelta64(1), 0, 0), ("35", 0, 0),
+                                    (35, 0), "350"])
+def test_offset_domain(offset):
+    motion = _reduced(("heave", "pitch"), "pitch")
+    with pytest.raises((TypeError, ValueError)):
+        rolling_decision(motion, load_criteria()["helideck_landing"], offset=offset)

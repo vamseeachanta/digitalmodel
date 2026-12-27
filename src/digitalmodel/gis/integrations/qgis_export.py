@@ -12,7 +12,9 @@ GeoPackage written with GeoPandas. No QGIS runtime is needed.
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
+import math
 import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -20,6 +22,53 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from digitalmodel.gis.layers.feature_layer import FeatureLayer
+
+
+def _json_property(value: object) -> object:
+    """Return a JSON-encodable copy of one feature attribute (#8938).
+
+    Missing values (None, NaN, NaT, pandas NA) become JSON null. Dates, times,
+    datetimes and NumPy datetimes are written as ISO 8601 text, durations as
+    ISO 8601 durations, NumPy numbers and booleans as JSON numbers and
+    booleans. An infinite number has no JSON form and raises ValueError. Any
+    other object is written as its text, as the earlier inline layer did.
+    """
+    import numpy as np
+    import pandas as pd
+
+    if value is None or value is pd.NaT or value is pd.NA:
+        return None
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (np.datetime64, np.timedelta64)):
+        if np.isnat(value):
+            return None
+        value = pd.Timestamp(value) if isinstance(value, np.datetime64) else pd.Timedelta(value)
+    if isinstance(value, (_dt.datetime, _dt.date, _dt.time)):
+        return value.isoformat()
+    if isinstance(value, _dt.timedelta):
+        return pd.Timedelta(value).isoformat()
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        number = float(value)
+        if math.isnan(number):
+            return None
+        if math.isinf(number):
+            raise ValueError(f"feature attribute {value!r} is infinite and has no JSON form")
+        return number
+    if isinstance(value, str):
+        return value
+    return str(value)
+
+
+def _inline_geojson(layer: "FeatureLayer") -> str:
+    collection = layer.to_geojson()
+    for feature in collection["features"]:
+        feature["properties"] = {
+            str(key): _json_property(value) for key, value in feature["properties"].items()
+        }
+    return json.dumps(collection, allow_nan=False)
 
 
 # ---------------------------------------------------------------------------
@@ -153,7 +202,7 @@ class QGISExporter:
         ET.SubElement(maplayer, "layername").text = layer.name
         if datasource is None:
             # A pipe separates OGR provider options in QGIS.
-            datasource = json.dumps(layer.to_geojson(), default=lambda v: v.item()).replace("|", "\\u007c")
+            datasource = _inline_geojson(layer).replace("|", "\\u007c")
         ET.SubElement(maplayer, "datasource").text = datasource
         ET.SubElement(maplayer, "provider", encoding="UTF-8").text = "ogr"
 

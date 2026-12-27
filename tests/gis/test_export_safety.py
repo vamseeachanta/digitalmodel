@@ -1,11 +1,14 @@
 """Synthetic export checks, including the actual OGR data source."""
 import ast
+import datetime
+import json
 import math
 import sys
 import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 import pyogrio
 import pytest
@@ -109,3 +112,24 @@ def test_route_bounds(tmp_path, point):
     with pytest.raises(ValueError):
         GoogleEarthExporter.export_pipeline_routes([dict(name="A", coordinates=[(-90, 28), point])], path)
     assert not path.exists()
+
+
+def test_inline_attribute_types():
+    # Temporal values were written as text on main; missing values stay null (second reader R2-3).
+    layer = wells(longitude=[-90.], latitude=[28.], well_name=["A"],
+                  survey=[datetime.date(2026, 1, 1)], start=[datetime.time(6, 30)],
+                  stamp=[datetime.datetime(2026, 1, 1, 6, 30)], count=[np.int32(3)],
+                  depth_m=[np.nan], flag=[np.bool_(True)], when=[pd.NaT])
+    source = ET.fromstring(QGISExporter.generate_project(layer)).findtext(".//datasource")
+    properties = json.loads(source)["features"][0]["properties"]
+    assert properties["survey"] == "2026-01-01"
+    assert properties["start"] == "06:30:00"
+    assert properties["stamp"] == "2026-01-01T06:30:00"
+    assert properties["count"] == 3
+    assert properties["depth_m"] is None and properties["when"] is None
+    assert properties["flag"] is True
+
+
+def test_inline_infinite_attribute():
+    with pytest.raises(ValueError, match="infinite"):
+        QGISExporter.generate_project(wells(depth_m=[np.inf, 1.]))

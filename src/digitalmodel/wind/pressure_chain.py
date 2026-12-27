@@ -20,6 +20,10 @@ import math
 import warnings
 from dataclasses import dataclass
 
+import numpy as np
+
+from digitalmodel.common import validate
+
 from digitalmodel.wind import coefficients as co
 from digitalmodel.wind.averaging import FroyaTypeModel
 from digitalmodel.wind.mooring import KNOT, comparison
@@ -209,11 +213,28 @@ def ship_parts(ship: Ship, ballast: bool = False):
     return [(ship.hull(ballast), 0.5 * hh), (ship.superstructure_area, 0.5 * (top + hh))]
 
 
-def _check_geometry(system):
+def _check_geometry(system, ballast: bool = False):
+    """Refuse a geometry outside the accepted domain; ``ballast`` selects the ship's draft.
+
+    Accepted domain (``digitalmodel.common.validate``): every dimension and the
+    water depth finite and above zero, except a ship's ``superstructure_area``
+    (finite, at least zero) and its ``superstructure_height``, which is finite
+    and at least zero, and above zero only when the superstructure area is
+    above zero (a ship with no superstructure has no superstructure height).
+    The selected draft (``ballast_draft`` in ballast, ``draft`` laden) must not
+    exceed the water depth; the ballast draft must not exceed the laden draft,
+    because the ballast hull area adds the strip between them. ``ballast`` is a
+    ``bool`` or ``np.bool_``; booleans, NaN, None, time values, complex numbers
+    and text are refused for every numeric input.
+    """
+    if not isinstance(ballast, (bool, np.bool_)):
+        raise TypeError(f"ballast must be a boolean, got {ballast!r}")
     if isinstance(system, Ship):
-        dimensions = ("waterline_length", "beam", "draft", "ballast_draft", "superstructure_height")
-        non_negative_number(system.superstructure_area, "superstructure_area")
-        positive_number(system.hull_area, "hull_area")
+        dimensions = ("waterline_length", "beam", "draft", "ballast_draft", "hull_area")
+        if validate.non_negative("superstructure_area", system.superstructure_area) > 0:
+            validate.positive("superstructure_height", system.superstructure_height)
+        else:
+            validate.non_negative("superstructure_height", system.superstructure_height)
     elif isinstance(system, Barge):
         dimensions = ("length", "beam", "depth", "draft")
     elif isinstance(system, Dolphin):
@@ -221,18 +242,23 @@ def _check_geometry(system):
     else:
         raise TypeError("unknown system")
     for name in (*dimensions, "water_depth"):
-        positive_number(getattr(system, name), name)
-    if isinstance(system, (Ship, Barge)) and system.draft > system.water_depth:
-        raise ValueError("draft exceeds water depth")
-    if isinstance(system, Ship) and system.ballast_draft > system.draft:
-        raise ValueError("ballast draft exceeds laden draft")
-    if isinstance(system, Barge) and system.freeboard <= 0:
-        raise ValueError("barge draft must be less than depth")
+        validate.positive(name, getattr(system, name))
+    if isinstance(system, Ship):
+        draft = system.ballast_draft if ballast else system.draft
+        if draft > system.water_depth:
+            raise ValueError("draft exceeds water depth")
+        if system.ballast_draft > system.draft:
+            raise ValueError("ballast draft exceeds laden draft")
+    if isinstance(system, Barge):
+        if system.draft > system.water_depth:
+            raise ValueError("draft exceeds water depth")
+        if system.freeboard <= 0:
+            raise ValueError("barge draft must be less than depth")
 
 
 def wind_models(system, ballast: bool = False):
     """Coefficient models for ``system``: name -> (coefficient, height treatment, area, parts, clause)."""
-    _check_geometry(system)
+    _check_geometry(system, ballast)
     reg = load_register()
     if isinstance(system, Ship):
         c = reg["ship.ufc.c"].require()[system.ship_type]

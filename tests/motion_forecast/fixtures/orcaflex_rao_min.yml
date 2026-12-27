@@ -6,6 +6,8 @@
 VesselTypes:
   - Name: TestVessel
     RAOPhaseConvention: leads
+    RAOPhaseUnitsConvention: degrees
+    RAOPhaseRelativeToConvention: crest
     Draughts:
       - Name: Loaded
         DisplacementRAOs:

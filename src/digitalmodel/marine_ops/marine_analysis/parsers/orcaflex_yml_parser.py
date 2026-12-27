@@ -88,7 +88,9 @@ class OrcaFlexYMLParser:
             source_file=str(file_path),
             source_format=SourceFormat.ORCAFLEX_YML,
             vessel_name=vessel_name,
-            additional_info={"RAOPhaseConvention": vessel_data.get("RAOPhaseConvention")},
+            additional_info={key: vessel_data.get(key) for key in (
+                "RAOPhaseConvention", "RAOPhaseUnitsConvention",
+                "RAOPhaseRelativeToConvention")},
             license_required=False  # YAML reading doesn't require license
         )
 

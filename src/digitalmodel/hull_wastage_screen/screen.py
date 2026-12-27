@@ -239,8 +239,12 @@ def global_screen(block, items, local, family):
                 "age_applicability": age}
     g = section_properties(gross, depth_m=depth)
     m = section_properties(measured, depth_m=depth)
-    # CSR 2025 Ch13 Sec2 [2.2.2 a]: both extreme-fibre moduli must pass.
-    # Thinning can shift the neutral axis favourably at either extreme fibre.
+    # CSR 2025 Ch13 Sec2 [2.2.2 a]: the measured-section moduli at both
+    # extreme fibres must reach the fraction of gross. ASSUMED screening
+    # convention, not established from the cited CSR text: the section at the
+    # lower bounds (measured less uncertainty) is also compared and the smaller
+    # ratio governs, because thinning can move the neutral axis favourably at
+    # either fibre.
     observed = section_properties(as_read, depth_m=depth)
     ratios = {key: min(m[key], observed[key]) / g[key] for key in ("sm_deck_m3", "sm_keel_m3")}
     failed = [name for name, key in (("deck_modulus", "sm_deck_m3"),

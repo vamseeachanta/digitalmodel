@@ -142,3 +142,35 @@ def test_loader_rejects_a_duplicate_pair(tmp_path):
     (copy / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError, match="duplicate"):
         load_f110_friction_bounds(copy)
+
+
+def test_decimal_zero_lower_bound_is_refused():
+    with pytest.raises(ValueError, match="lower bound"):
+        friction_bounds_from_mean(0.45, 0.30, n_sd=1.5)
+
+
+def test_mixed_scenarios_cannot_overwrite_a_case():
+    pairs = friction_pairs_for_scenario("maybe_global_buckling", AXIAL, LATERAL)
+    pairs += friction_pairs_for_scenario(
+        "global_buckling", friction_bounds_from_mean(0.6, 0.1), friction_bounds_from_mean(0.8, 0.1))
+    with pytest.raises(ValueError, match="duplicate case_id"):
+        expand_cases(friction_pairs=pairs, **COMMON)
+
+
+@pytest.mark.parametrize("change", ["missing", "wrong_pair", "wrong_code", "wrong_edition"])
+def test_scenario_requires_the_complete_cited_catalogue(tmp_path, change):
+    copy = shutil.copytree(CATALOGUE, tmp_path / "f110_friction_bounds")
+    if change in ("missing", "wrong_pair"):
+        path = copy / "data.json"
+        data = json.loads(path.read_text())
+        if change == "missing":
+            data["records"].pop()
+        else:
+            data["records"][-1]["lateral_bound"] = "LB"
+        path.write_text(json.dumps(data))
+    else:
+        path = copy / "sources.yml"
+        old, new = ("F110", "F109") if change == "wrong_code" else ("October 2007", "October 2010")
+        path.write_text(path.read_text().replace(old, new))
+    with pytest.raises(CatalogueValidationError, match="F110"):
+        friction_pairs_for_scenario("global_buckling", AXIAL, LATERAL, catalogue=copy)
