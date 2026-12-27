@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
-REVIEWED_REVISION = "b36466aa8ee07ef084ae8f84c81bc572328459f9"
+REVIEWED_REVISION = "eee3303b5df22070a0ffaf14a3811e2c7f11628f"
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -41,7 +41,11 @@ SPEC = kit.ReportSpec(
               "not a commit of main (#8532). No reported value changes."},
              {"revision": "D", "date": "2026-12-26", "change":
               "Refresh the source record after marking the ROM bollard pull basis as assumed "
-              "in the package overview. The worked results are unchanged."}],
+              "in the package overview. The worked results are unchanged."},
+             {"revision": "E", "date": "2026-12-27", "change":
+              "Rebinds the reviewed source revision to main commit eee3303b (the squash merge "
+              "of #8831), which holds the bound source bytes. The earlier revision b36466aa is "
+              "not a commit of main (#8950). No reported value changes."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
                   "hand calculations and records fix F1 and open findings F2 and F3. All\n"
