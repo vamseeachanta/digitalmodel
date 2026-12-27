@@ -205,3 +205,21 @@ def test_lazy_wave_hang_off_elevation_accepts_real_scalars(elevation):
     # upper drop = 1500 - 50 + elevation; length = 1.1 * drop / cos(8 deg)
     expected = 1.1 * (1450 + float(elevation)) / math.cos(math.radians(8))
     assert design.size_buoyancy_section()["upper_catenary_length_m"] == round(expected, 1)
+
+
+# Issue #1147: the riser grade table takes the canonical ISO 3183 strengths.
+# Old (legacy) values: SMYS 358/414/448/483/552, SMTS 455/517/531/565/621 MPa.
+@pytest.mark.parametrize("grade, smys, smts", [
+    ("X52", 360.0, 460.0), ("X60", 415.0, 520.0), ("X65", 450.0, 535.0),
+    ("X70", 485.0, 570.0), ("X80", 555.0, 625.0),
+])
+def test_pipe_grades_use_canonical_strengths(grade, smys, smts):
+    from digitalmodel.orcaflex.riser_config import PIPE_GRADES
+
+    row = PIPE_GRADES[grade]
+    assert row["smys_mpa"] == smys
+    assert row["smts_mpa"] == smts
+    # E and density stay on the canonical record (unchanged by #1147).
+    assert row["E_gpa"] == 207.0
+    assert row["density_kg_m3"] == 7850.0
+
