@@ -5,7 +5,7 @@
 GTM Demo 6: Sacrificial-Anode Cathodic Protection (Jackets & Monopiles)
 =======================================================================
 
-Runs a parametric CP design sweep over offshore structures using the existing
+Runs a parametric CP screening sweep over offshore structures using the existing
 ``digitalmodel.cathodic_protection.marine_structure_cp`` module (DNV-RP-B401).
 This is a PRESENTATION / SCREENING layer over that backing module — it does NOT
 reimplement any DNV-RP-B401 math; every per-zone current demand, total anode
@@ -991,7 +991,7 @@ def build_report(
     report = GTMReportBuilder(
         title="Sacrificial-Anode Cathodic Protection — Offshore Structures",
         subtitle=(
-            f"{total_cases} parametric CP-design cases across "
+            f"{total_cases} parametric CP screening cases across "
             f"{len(axes['structures'])} structure types, "
             f"{len(axes['climate_regions'])} climate regions, "
             f"{len(axes['design_lives_years'])} design lives, and "
@@ -1098,7 +1098,7 @@ def build_report(
 
     left_out = summary_gaps(all_results, ref_life, ref_coating, axes)
     report.add_table(
-        f"Summary: CP Design at {ref_life:g}-yr Life, {ref_coating}",
+        f"Summary: CP Screening at {ref_life:g}-yr Life, {ref_coating}",
         summary_df,
         subtitle=(
             "Mean current demand, total anode mass, and anode count per structure and "
@@ -1108,7 +1108,7 @@ def build_report(
         ),
     )
 
-    report.add_live_mode_teaser(analysis_type="this CP design screening")
+    report.add_live_mode_teaser(analysis_type="this CP screening")
 
     report.add_section("Provenance and Inputs", _provenance_html(provenance, standard))
 

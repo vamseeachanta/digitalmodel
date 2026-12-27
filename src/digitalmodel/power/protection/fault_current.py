@@ -29,6 +29,13 @@ bounds the current above. The margin uses the equal-angle estimate. A rating
 between that estimate (inclusive) and the upper bound is unresolved because
 the utility angle is unknown.
 
+Interrupting-rating check: the computed fault current is compared with the
+equipment rating the caller supplies, with equality judged to 1e-9 relative by
+``common.limits.within_limit`` (F14, #7106). A rating below the estimate fails;
+a rating at or above the infinite-bus bound (same tolerance) passes; between
+them the result is unresolved. The result reports the margin; it does not
+select equipment.
+
 Not established by this module
 -----------------------------
 - X/R ratio. ``%Z`` alone does not give the resistance and reactance split.
@@ -51,6 +58,8 @@ import math
 import sys
 from dataclasses import dataclass, field
 from typing import Any
+
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "ROOT_THREE",
@@ -208,11 +217,13 @@ def fault_current_point_to_point(
     else:
         rating = _positive("equipment_rating_a", equipment_rating_a)
         margin = rating - fault
-        if fault <= rating < infinite:
+        if not within_limit(fault, rating):
+            satisfied = False
+        elif within_limit(infinite, rating):
+            satisfied = True
+        else:
             satisfied = None
             warnings.append("Rating adequacy is not established below the infinite-bus current.")
-        else:
-            satisfied = margin >= 0.0
 
     warnings.append(
         "screening value from the caller's data: motor contribution, transformer impedance "
