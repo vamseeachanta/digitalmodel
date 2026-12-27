@@ -289,10 +289,10 @@ def test_xy_survey_across_6e_stays_in_zone_31():
     assert result["x"][1] - result["x"][0] == pytest.approx(2228.574, abs=0.001)
 
 
-def test_xy_survey_across_the_equator_keeps_one_false_northing():
-    # At 3 E, 0.01 degree of latitude is 1105.300 m either side of the equator.
-    # A per-point southern false northing put the first point 10,000 km away.
-    result = _xy_survey(31, [-0.01, 0.01], [3, 3])
+@pytest.mark.parametrize("zone, meridian", [(31, 3), (32, 9)])
+def test_xy_survey_across_the_equator_keeps_one_false_northing(zone, meridian):
+    # PROJ (WGS84 UTM north) gives ±1105.300 m at ±0.01° on either central meridian.
+    result = _xy_survey(zone, [-0.01, 0.01], [meridian, meridian])
     assert result["y"].tolist() == pytest.approx([-1105.300, 1105.300], abs=0.001)
 
 
