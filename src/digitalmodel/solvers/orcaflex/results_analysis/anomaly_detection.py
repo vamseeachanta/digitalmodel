@@ -565,26 +565,30 @@ class AnomalyDetectionService:
                 # Calculate Z-scores relative to rolling statistics
                 z_scores = np.abs((column_data - rolling_mean) / rolling_std)
                 
-                # Find anomalies
-                anomaly_mask = z_scores > threshold
-                anomaly_indices = column_data.index[anomaly_mask]
-                
+                # Find anomalies by position: concatenated batches can
+                # repeat index labels, so the label is kept only for reporting.
+                scores = z_scores.to_numpy(dtype=float)
+                readings = column_data.to_numpy()
+                labels = column_data.index
+
                 anomalies = []
-                for idx in anomaly_indices:
-                    if not np.isnan(z_scores.loc[idx]):
-                        severity = self._classify_anomaly_severity(z_scores.loc[idx], 'time_series')
+                for pos in np.flatnonzero(scores > threshold):
+                    score = scores[pos]
+                    reading = readings[pos]
+                    if not np.isnan(score):
+                        severity = self._classify_anomaly_severity(score, 'time_series')
                         
                         anomaly = AnomalyResult(
-                            index=idx,
-                            value=column_data.loc[idx],
+                            index=labels[pos],
+                            value=reading,
                             anomaly_type=AnomalyType.TEMPORAL.value,
                             detection_method='rolling_z_score',
                             severity=severity,
-                            score=z_scores.loc[idx],
+                            score=score,
                             threshold=threshold,
                             description=f"Time series anomaly in {column}",
                             recommendations=self._generate_temporal_recommendations(
-                                column, column_data.loc[idx], severity
+                                column, reading, severity
                             )
                         )
                         anomalies.append(anomaly)

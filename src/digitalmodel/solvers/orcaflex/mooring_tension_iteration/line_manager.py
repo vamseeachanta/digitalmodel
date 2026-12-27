@@ -133,6 +133,20 @@ class LinePropertyManager:
         sections[sections.index(None)] = variable
         return sections
 
+    @staticmethod
+    def _bounded_total(prop, total):
+        """Total length (m) held inside the configured min/max length bounds.
+
+        Accepted input: ``total`` a finite positive real (checked here);
+        ``prop.min_length``/``prop.max_length`` None or validated by the config.
+        """
+        total = positive(f"{prop.name} total length", total)
+        if prop.min_length and total < prop.min_length:
+            return float(prop.min_length)
+        if prop.max_length and total > prop.max_length:
+            return float(prop.max_length)
+        return total
+
     def adjust_line_lengths(self, new_lengths: Dict[str, List[float]]) -> None:
         """
         Adjust line lengths with validation.
@@ -161,7 +175,9 @@ class LinePropertyManager:
                     scale = prop.max_length / total
                     sections = [s * scale if s else None for s in sections]
             
-                if None in prop.sections and len(prop.sections) > 1:
+                # A list still carrying the model's own None marker (the
+                # Newton baseline restore) is passed through unchanged.
+                if None in prop.sections and len(prop.sections) > 1 and None not in sections:
                     if len(prop.sections) != len(sections):
                         raise ValueError(f"{line_name}: section count differs from model")
                     sections = self._variable_sections(prop, sum(sections))
@@ -232,7 +248,7 @@ class LinePropertyManager:
 
             strain_change = finite(f"tension error of {line_name}", error) / prop.EA
             if None in prop.sections and len(prop.sections) == len(state.sections):
-                total = state.total_length * (1.0 + strain_change)
+                total = self._bounded_total(prop, state.total_length * (1.0 + strain_change))
                 updated_lengths[line_name] = self._variable_sections(prop, total)
             else:
                 # Keep the model's own variable-section marker (None).

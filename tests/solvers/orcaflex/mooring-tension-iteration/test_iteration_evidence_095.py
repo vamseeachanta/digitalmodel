@@ -145,3 +145,64 @@ def test_builtin_mock_default_sections():
     iterator.iterate_to_targets()
     lengths = iterator.line_manager.current_state["Line1"].sections
     assert lengths[1] is None and all(s > 0 for s in (lengths[0], lengths[2]))
+
+
+def test_minimum_length_before_variable_section():
+    # First EA trial 1000 * (1 - 5100 / 100000) = 949 m lies below 951.5 m.
+    # Clamped: T = 100000 * (1010 / 951.5 - 1) = 6148.187 kN, inside 1 % of 6100.
+    cfg = case(6100, sections=[475, None, 475], min_length=951.5)
+    interface = OrcaFlexModelInterface(use_mock=True)
+    interface.api = ElasticMockAPI({
+        "A": {"EA": 100000, "sections": [475, 50, 475], "stretched_length": 1010},
+    })
+    iterator = MooringTensionIterator(IterationConfig(config_dict=cfg), model_interface=interface)
+    iterator.load_model("synthetic")
+    result = iterator.iterate_to_targets()
+    assert result.converged
+    assert result.final_lengths["A"] == pytest.approx([475, 1.5, 475])
+    assert result.final_tensions["A"] == pytest.approx(6148.187, abs=0.001)
+
+
+def test_bounded_total_still_rejects_no_variable_length(iterator):
+    # Bounded total 70 m still leaves 70 - 80 m for the variable section.
+    manager = iterator.line_manager
+    prop = manager.line_properties["A"]
+    prop.min_length, prop.max_length = 60, 70
+    manager.current_state["A"].total_length = 100
+    with pytest.raises(ValueError, match="variable"):
+        manager.calculate_length_updates_ea({"A": 0.0})
+
+
+@pytest.mark.parametrize("sections", [[100, None, 100], [80, None, 80]])
+def test_newton_restores_model_variable_marker(sections):
+    cfg = {"mooring_tension_iteration": {
+        "method": "newton_raphson",
+        "groups": [{
+            "target_pretension": {"type": "yaml", "tensions": {"Line1": 1000}},
+            "line_properties": {"Line1": {"EA": 100000, "sections": sections}},
+        }],
+    }}
+    iterator = MooringTensionIterator(IterationConfig(config_dict=cfg), use_mock=True)
+    iterator.load_model("test.dat")
+    baseline = iterator.line_manager.get_current_lengths()["Line1"]
+    iterator.iterate_to_targets()
+    iterator.line_manager.adjust_line_lengths({"Line1": baseline})
+    assert iterator.line_manager.current_state["Line1"].sections == [100, None, 100]
+    assert baseline == [100, None, 100]
+
+
+@pytest.mark.parametrize("total", [float("nan"), float("inf"), True, None, 0, -1, 1j, "100"])
+def test_bounded_total_domain(iterator, total):
+    prop = iterator.line_manager.line_properties["A"]
+    with pytest.raises((TypeError, ValueError)):
+        iterator.line_manager._bounded_total(prop, total)
+
+
+def test_bounded_total_numpy_integer(iterator):
+    import numpy as np
+    prop = iterator.line_manager.line_properties["A"]
+    prop.min_length, prop.max_length = 90, 110
+    assert iterator.line_manager._bounded_total(prop, np.int32(80)) == 90
+    assert iterator.line_manager._bounded_total(prop, np.int32(100)) == 100
+    with pytest.raises((TypeError, ValueError)):
+        iterator.line_manager._bounded_total(prop, np.timedelta64(100))

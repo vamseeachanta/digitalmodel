@@ -42,7 +42,7 @@
 # guards (wave_tank.py:116), refinement-ratio input checks (kcs_step1.py:390) and the
 # resonance band choice (wave_excited_body_rao.py:237), which selects a limit.
 # orcaflex is enumerated by sub-package. mooring_tension_iteration also excludes the
-# line-length clamps (line_manager.py:152, :158, :268), which limit a step and set no verdict.
+# line-length clamps (line_manager.py:144, :146, :166, :172, :284), which limit a step and set no verdict.
 # mooring_analysis also excludes the eigenvalue zero clamp (natural_periods.py:317),
 # a rounding bound on each mode that sets no verdict.
 # The small orcaflex sub-packages (analysis, browser, core, examples_integration,
@@ -57,7 +57,7 @@
 # verdict, which only aggregates each check's shown_pass (models/report.py:52), and
 # display rounding against the limit (number_text, display_round).
 # results_analysis also excludes statistical outlier scores against a threshold factor
-# (anomaly_detection.py:231, :251, :569; data_validator.py:864), the missing-data
+# (anomaly_detection.py:231, :251, :575; data_validator.py:864), the missing-data
 # fraction (data_validator.py:328), and effect-size, correlation and p-value
 # classification (sensitivity_analysis.py, statistical_analysis.py); none compares a
 # response with an engineering limit.

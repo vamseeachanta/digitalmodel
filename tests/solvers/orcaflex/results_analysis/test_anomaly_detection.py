@@ -995,3 +995,14 @@ def test_limit_bound_types(service, bound):
             service.detect_engineering_limit_violations(frame, limits)
     else:
         assert service.detect_engineering_limit_violations(frame, limits)["total_violations"] == 1
+
+
+def test_spike_with_repeated_index_labels(service):
+    # Concatenated batches repeat labels 0..14; the spike sits at position 15.
+    df = pd.DataFrame({"time": range(30), "signal": [99, 101] * 15})
+    df.loc[15, "signal"] = 200
+    df.index = list(range(15)) * 2
+    result = service.detect_time_series_anomalies(df, "time", ["signal"])
+    spike, = result["time_series_anomalies"]["signal"]["anomalies"]
+    assert spike.index == 0 and spike.value == 200
+    assert spike.score == pytest.approx(100 / math.sqrt(10 / 9))
