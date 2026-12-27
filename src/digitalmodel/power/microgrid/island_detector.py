@@ -1,16 +1,16 @@
 """Islanding detection — ROCOF and vector shift methods.
 
 Implements rate-of-change-of-frequency (ROCOF) via linear regression
-and voltage vector shift detection per IEEE 1547.4 §6.4.
-
-References
-----------
-IEEE 1547.4-2011 §6.4 — Islanding detection requirements.
+and voltage vector shift detection. A basis in IEEE 1547.4-2011 §6.4
+for the trip settings is not established. Both thresholds must be finite
+and positive. A trip occurs at or above either threshold.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from digitalmodel.common.validate import in_range, positive
 
 
 @dataclass
@@ -26,9 +26,9 @@ class DetectionResult:
     vector_shift_value : float
         Computed vector shift [degrees].
     rocof_tripped : bool
-        True if |ROCOF| exceeded threshold.
+        True if |ROCOF| reached the threshold.
     vector_shift_tripped : bool
-        True if vector shift exceeded threshold.
+        True if vector shift reached the threshold.
     """
 
     tripped: bool
@@ -44,9 +44,9 @@ class IslandDetector:
     Parameters
     ----------
     rocof_threshold : float
-        ROCOF trip threshold [Hz/s]. Default 1.0 per IEEE 1547.4 §6.4.
+        ROCOF trip threshold [Hz/s]. Default 1.0 (assumed value).
     vector_shift_threshold : float
-        Vector shift trip threshold [degrees]. Default 10.0.
+        Vector shift trip threshold in (0, 180] degrees. Default 10.0.
     """
 
     def __init__(
@@ -54,8 +54,10 @@ class IslandDetector:
         rocof_threshold: float = 1.0,
         vector_shift_threshold: float = 10.0,
     ) -> None:
-        self.rocof_threshold = rocof_threshold
-        self.vector_shift_threshold = vector_shift_threshold
+        self.rocof_threshold = positive("rocof_threshold", rocof_threshold)
+        self.vector_shift_threshold = in_range(
+            "vector_shift_threshold", vector_shift_threshold, 0, 180, low_inclusive=False
+        )
 
     @staticmethod
     def compute_rocof(

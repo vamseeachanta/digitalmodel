@@ -89,3 +89,12 @@ def test_worked_matrix_has_eighteen_cases_with_unique_ids():
 def test_caller_inputs_are_checked(bad):
     with pytest.raises(ValueError):
         base_case_spec(ROW, **(CALLER | bad))
+
+
+@pytest.mark.parametrize("key", ["payloads_n", "overpulls_n", "outside_fluid_densities_kg_m3"])
+@pytest.mark.parametrize("bad", [[], None])
+def test_matrix_axes_required(key, bad):
+    axes = dict(payloads_n=[0], overpulls_n=[0], outside_fluid_densities_kg_m3=[1025])
+    axes[key] = bad
+    with pytest.raises(ValueError, match=key):
+        expand_matrix(ROW, **axes, gravity_m_s2=9.80665, surface_pressure_pa=0, source="example")
