@@ -9,9 +9,11 @@ inputs, written out here independently of the reader.
 import math
 
 import pytest
+import yaml
 
 from digitalmodel.subsea.pipeline.global_buckling.buckling_cases import evaluate_case
 from digitalmodel.subsea.pipeline.global_buckling.m01_example_inputs import (
+    EXAMPLES,
     VARIANTS,
     m01_cases,
     m01_pipe,
@@ -111,9 +113,11 @@ def test_worked_matrix_two_models_three_temperatures_two_pressures():
 
 
 # --- #7468 after-merge read: end restraint of the walking model -------------
-# The walking line is 3000 m long, anchored at End A and free at End B. Its
-# effective axial force builds up from the free end by axial friction, so it
-# can never exceed mu_a * W * L (hand value below), whatever the temperature.
+# The walking line is 3000 m long, anchored at End A (seabed z = -1000 m) and
+# free at End B (z = -900 m). Heated, it expands uphill; its effective axial
+# force builds up from the free end by axial friction plus the weight
+# component along the slope, so it can never exceed W * (mu_a * L + 100 m)
+# (hand values below), whatever the temperature.
 
 import numpy as np  # noqa: E402
 
@@ -127,6 +131,7 @@ def friction_limited_force(**kwargs):
     return buckling_cases.friction_limited_force(**kwargs)
 
 W_HAND = _hand_submerged_mass_kg_per_m() * G  # 296.757 N/m
+RISE_M = 100.0  # -900 - (-1000), 03_environment.yml profile at x = 0 and 3000 m
 
 
 def _walking(axial, temperatures=(40.0,)):
@@ -139,37 +144,83 @@ def test_walking_case_records_its_end_conditions():
     (case,) = _walking(0.2)
     g = case["geometry"]
     assert (g["line_length_m"], g["end_a"], g["end_b"]) == (3000.0, "Anchored", "Free")
+    assert g["seabed_elevation_range_m"] == pytest.approx(RISE_M, abs=1e-9)
+
+
+def test_lateral_buckling_seabed_range_reaches_its_end_b():
+    # End B at x = 999.543 m: z = -970.841 - 0.457/50 * 2.486 = -970.863 m,
+    # so 1000 - 970.863 = 29.137 m (linear between profile points).
+    assert read_m01_inputs("lateral_buckling")["seabed_elevation_range_m"] == pytest.approx(
+        29.1368, abs=1e-4)
 
 
 def test_walking_mu_0_2_is_not_susceptible():
-    # 0.2 * 296.757 * 3000 = 178 054 N, below the 269 146 N critical force.
+    # 296.757 * (0.2 * 3000 + 100) = 207 730 N, below the 269 146 N critical force.
     result = evaluate_case(_walking(0.2)[0])
-    assert result["driving_force_N"] == pytest.approx(0.2 * W_HAND * 3000.0, rel=1e-12)
-    assert result["driving_force_N"] == pytest.approx(178_054, abs=1)
+    assert result["driving_force_N"] == pytest.approx(W_HAND * (0.2 * 3000.0 + RISE_M),
+                                                      rel=1e-12)
+    assert result["driving_force_N"] == pytest.approx(207_730, abs=1)
+    assert result["utilisation"] == pytest.approx(0.7718, abs=1e-4)
     assert result["critical_force_N"] == pytest.approx(269_146, abs=1)
     assert result["susceptible"] is False
     assert result["fully_restrained_force_N"] == pytest.approx(1_099_455, abs=1)
 
 
-def test_walking_mu_0_5_force_is_capped_at_mu_w_l():
-    # 0.5 * 296.757 * 3000 = 445 136 N; utilisation 445 136 / 312 734 = 1.42.
+def test_walking_mu_0_5_force_is_capped_with_the_slope():
+    # 296.757 * (0.5 * 3000 + 100) = 474 811 N; utilisation 474 811 / 312 734 = 1.518.
     results = [evaluate_case(c) for c in _walking(0.5, (40.0, 70.0, 100.0))]
     for r in results:
-        assert r["driving_force_N"] == pytest.approx(445_136, abs=1)
-        assert r["utilisation"] == pytest.approx(445_136 / 312_734, abs=1e-4)
+        assert r["driving_force_N"] == pytest.approx(474_811, abs=1)
+        assert r["utilisation"] == pytest.approx(474_811 / 312_734, abs=1e-4)
         assert "friction-limited" in r["restraint"]
+
+
+# (mu_a, mu_l) at 40 K that the flat-seabed cap passed but the sloped cap
+# fails (second reader, round 2): 296.757 * (0.3 * 3000 + 100) = 296 757 N
+# against 287 995 N critical for (0.3, 0.5).
+@pytest.mark.parametrize("axial, lateral", [(0.3, 0.5), (0.25, 0.3), (0.35, 0.6), (0.4, 0.8)])
+def test_walking_slope_cases_are_susceptible(axial, lateral):
+    (case,) = m01_cases(gravity_m_s2=G, temperature_rises_K=[40.0],
+                        internal_pressures_pa=[0.0], axial_frictions=[axial],
+                        lateral_frictions=[lateral], variants=("walking",))
+    result = evaluate_case(case)
+    assert result["driving_force_N"] == pytest.approx(W_HAND * (axial * 3000.0 + RISE_M),
+                                                      rel=1e-12)
+    assert result["susceptible"] is True
+
+
+def test_walking_mu_0_3_utilisation():
+    result = evaluate_case(_walking(0.3)[0])
+    assert result["driving_force_N"] == pytest.approx(296_757, abs=1)
+    assert result["critical_force_N"] == pytest.approx(287_995, abs=1)
+    assert result["utilisation"] == pytest.approx(1.0304, abs=1e-4)
+
+
+def _distance_to_full_restraint(force_N, axial):
+    # s from End B where W * (mu_a * s + z(End B) - z(3000 - s)) = force,
+    # z linear between the 03_environment.yml profile points.
+    rows = yaml.safe_load((EXAMPLES / "M01 Pipeline walking" / "includes"
+                           / "03_environment.yml").read_text(encoding="utf-8"))
+    profile = np.array(rows["Environment"]["SeabedProfileDistanceFromSeabedOrigin, SeabedProfileZ"],
+                       dtype=float)
+    s = np.linspace(0.0, 3000.0, 3_000_001)
+    built = W_HAND * (axial * s + (-900.0 - np.interp(3000.0 - s, *profile.T)))
+    return float(s[np.argmax(built >= force_N)])
 
 
 def test_walking_line_reaches_full_restraint_and_is_susceptible_below_the_cap():
     # 12 K, mu_a 0.5: fully restrained 329 836 N is below the cap
-    # 0.5 * 296.757 * 3000 = 445 136 N, so full restraint is reached
-    # 329 836 / (0.5 * 296.757) = 2 222.94 m from the free end, inside 3 000 m.
+    # 296.757 * (0.5 * 3000 + 100) = 474 811 N. Full restraint is reached
+    # where 0.5 * s + rise over s = 329 836 / 296.757 = 1 111.47 m: at
+    # s = 2 074.1 m from the free end (x = 925.9 m, z = -974.41 m, rise
+    # 74.41 m; 1 037.05 + 74.41 = 1 111.46), inside 3 000 m.
     # It still exceeds the 312 734 N critical force: utilisation 1.054686.
     (result,) = [evaluate_case(c) for c in _walking(0.5, (12.0,))]
     assert result["fully_restrained_force_N"] == pytest.approx(329_836, abs=1)
     assert result["driving_force_N"] == result["fully_restrained_force_N"]
     assert result["restraint"].startswith("fully restrained")
-    assert result["driving_force_N"] / (0.5 * W_HAND) == pytest.approx(2_222.94, abs=0.01)
+    assert _distance_to_full_restraint(result["driving_force_N"], 0.5) == pytest.approx(
+        2_074.1, abs=0.1)
     assert result["critical_force_N"] == pytest.approx(312_734, abs=1)
     assert result["utilisation"] == pytest.approx(1.054686, abs=1e-6)
     assert result["susceptible"] is True
@@ -189,20 +240,28 @@ def test_lateral_buckling_model_stays_fully_restrained():
 def test_friction_limit_by_end_conditions():
     assert friction_limited_force(axial_friction=0.5, submerged_weight_N_m=300.0,
                                   line_length_m=1000.0, end_a="Anchored",
-                                  end_b="Free") == pytest.approx(150_000.0)
+                                  end_b="Free", seabed_elevation_range_m=0.0) == pytest.approx(150_000.0)
+    # 300 * (0.5 * 1000 + 20) = 156 000 N; both free: 300 * (250 + 20) = 81 000 N.
+    assert friction_limited_force(axial_friction=0.5, submerged_weight_N_m=300.0,
+                                  line_length_m=1000.0, end_a="Anchored", end_b="Free",
+                                  seabed_elevation_range_m=20.0) == pytest.approx(156_000.0)
+    assert friction_limited_force(axial_friction=0.5, submerged_weight_N_m=300.0,
+                                  line_length_m=1000.0, end_a="Free", end_b="Free",
+                                  seabed_elevation_range_m=20.0) == pytest.approx(81_000.0)
     assert friction_limited_force(axial_friction=0.5, submerged_weight_N_m=300.0,
                                   line_length_m=1000.0, end_a="Free",
-                                  end_b="Free") == pytest.approx(75_000.0)
+                                  end_b="Free", seabed_elevation_range_m=0) == pytest.approx(75_000.0)
     assert friction_limited_force(axial_friction=0.5, submerged_weight_N_m=300.0,
                                   line_length_m=1000.0, end_a="Anchored",
-                                  end_b="Fixed") == math.inf
+                                  end_b="Fixed", seabed_elevation_range_m=20.0) == math.inf
 
 
 @pytest.mark.parametrize("end", ["Vessel1", "", "free", None, True])
 def test_unknown_end_condition_is_refused(end):
     with pytest.raises((ValueError, TypeError)):
         friction_limited_force(axial_friction=0.5, submerged_weight_N_m=300.0,
-                               line_length_m=1000.0, end_a="Anchored", end_b=end)
+                               line_length_m=1000.0, end_a="Anchored", end_b=end,
+                               seabed_elevation_range_m=0.0)
 
 
 _BAD_SCALARS = [True, np.bool_(True), np.nan, None, np.timedelta64(1, "s"),
@@ -210,9 +269,13 @@ _BAD_SCALARS = [True, np.bool_(True), np.nan, None, np.timedelta64(1, "s"),
 
 
 @pytest.mark.parametrize("bad", _BAD_SCALARS)
-@pytest.mark.parametrize("field", ["axial_friction", "submerged_weight_N_m", "line_length_m"])
+@pytest.mark.parametrize("field", ["axial_friction", "submerged_weight_N_m", "line_length_m",
+                                   "seabed_elevation_range_m"])
 def test_friction_limit_refuses_bad_numbers(field, bad):
-    kwargs = {"axial_friction": 0.5, "submerged_weight_N_m": 300.0, "line_length_m": 1000.0}
+    if field == "seabed_elevation_range_m" and bad == 0.0:
+        pytest.skip("a flat seabed (zero range) is in the domain")
+    kwargs = {"axial_friction": 0.5, "submerged_weight_N_m": 300.0, "line_length_m": 1000.0,
+              "seabed_elevation_range_m": 0.0}
     kwargs[field] = bad
     with pytest.raises((ValueError, TypeError)):
         friction_limited_force(end_a="Anchored", end_b="Free", **kwargs)
@@ -222,10 +285,12 @@ def test_friction_limit_takes_numpy_integers():
     assert friction_limited_force(axial_friction=np.float64(0.5),
                                   submerged_weight_N_m=np.int64(300),
                                   line_length_m=np.int32(1000), end_a="Anchored",
-                                  end_b="Free") == pytest.approx(150_000.0)
+                                  end_b="Free",
+                                  seabed_elevation_range_m=np.int32(20)) == pytest.approx(156_000.0)
 
 
-@pytest.mark.parametrize("key", ["line_length_m", "end_a", "end_b"])
+@pytest.mark.parametrize("key", ["line_length_m", "end_a", "end_b",
+                                 "seabed_elevation_range_m"])
 def test_partial_end_conditions_are_refused(key):
     (case,) = _walking(0.2)
     del case["geometry"][key]
@@ -315,3 +380,53 @@ def test_expansion_table_malformed_is_refused(rows):
     }]}
     with pytest.raises((ValueError, TypeError)):
         _expansion_coefficient(general)
+
+
+def _seabed_env(rows, **extra):
+    env = {"SeabedType": "Profile", "SeabedOrigin": [0, 0], "SeabedSlopeDirection": 0,
+           "SeabedProfileDistanceFromSeabedOrigin, SeabedProfileZ": rows}
+    env.update(extra)
+    return env
+
+
+_ENDS = [["Anchored", 0, 0, 0.1], ["Free", 300, 0, -90]]
+
+
+def test_seabed_range_takes_numpy_integers_and_holds_beyond_the_profile():
+    from digitalmodel.subsea.pipeline.global_buckling.m01_example_inputs import (
+        _seabed_elevation_range,
+    )
+    rows = [[np.int32(0), np.int32(-100)], [100, -95], [200, -90.0]]
+    # End B at x = 300 is past the last point: held at -90, range 10 m.
+    assert _seabed_elevation_range(_seabed_env(rows), _ENDS) == pytest.approx(10.0)
+    # End B at x = 50: z = -97.5 (linear), range 2.5 m.
+    ends = [["Anchored", 0, 0, 0], ["Free", np.int64(50), 0, 0]]
+    assert _seabed_elevation_range(_seabed_env(rows), ends) == pytest.approx(2.5)
+
+
+@pytest.mark.parametrize("env", [
+    _seabed_env([[0, -100], [100, float("nan")]]),          # NaN z
+    _seabed_env([[0, -100], [100, None]]),                  # missing value
+    _seabed_env([[0, -100], [0, -90]]),                     # repeated distance
+    _seabed_env([[0, -100]]),                               # one point
+    _seabed_env([[0, -100], [100, True]]),                  # boolean z
+    _seabed_env([[0, -100], [100, "-90"]]),                 # text z
+    _seabed_env([[0, -100], [100, -90]], SeabedType="Flat"),
+    _seabed_env([[0, -100], [100, -90]], SeabedSlopeDirection=float("nan")),
+    {"SeabedType": "Profile", "SeabedOrigin": [0, 0], "SeabedSlopeDirection": 0},
+])
+def test_seabed_range_refuses_malformed_profiles(env):
+    from digitalmodel.subsea.pipeline.global_buckling.m01_example_inputs import (
+        _seabed_elevation_range,
+    )
+    with pytest.raises((ValueError, TypeError, KeyError)):
+        _seabed_elevation_range(env, _ENDS)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), np.nan, None, np.timedelta64(1, "s"),
+                                 1 + 0j, "100", -1.0, math.inf])
+def test_evaluate_case_refuses_bad_seabed_range(bad):
+    (case,) = _walking(0.2)
+    case["geometry"]["seabed_elevation_range_m"] = bad
+    with pytest.raises((ValueError, TypeError)):
+        evaluate_case(case)

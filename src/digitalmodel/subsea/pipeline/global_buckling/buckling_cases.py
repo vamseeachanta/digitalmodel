@@ -10,11 +10,13 @@ environment, soil, load case, criteria). ``evaluate_case`` screens one spec
 with the existing engine: the fully restrained effective axial force by
 :func:`effective_driving_force` against the snap-through force of every
 finite mode by :func:`screen_modes`. A spec whose geometry gives the line
-length and both end conditions (``line_length_m``, ``end_a``, ``end_b``) has
-that force capped by :func:`friction_limited_force`. A line with a free end
-reaches the fully restrained force only where the friction length from the
-free end suffices (mu_a * W * L is at least that force); otherwise the cap
-governs (#7468 after-merge read).
+length, both end conditions and the seabed elevation range along the line
+(``line_length_m``, ``end_a``, ``end_b``, ``seabed_elevation_range_m``) has
+that force capped by :func:`friction_limited_force` at
+W * (mu_a * L + dz) with one free end, or W * (mu_a * L / 2 + dz) with both
+ends free, dz being the elevation range. A line with a free end reaches the
+fully restrained force only where friction and the weight component along a
+slope suffice; otherwise the cap governs (#7468 after-merge read).
 
 Expansion refuses a catalogue whose coefficients differ from the engine's
 ``MODE_CONSTANTS``, so the cases and the engine cannot drift apart.
@@ -309,9 +311,11 @@ def expand_cases(
 
 RESTRAINED_ENDS = ("Anchored", "Fixed")
 FREE_END = "Free"
+_END_KEYS = ("line_length_m", "end_a", "end_b", "seabed_elevation_range_m")
 _FULLY_RESTRAINED = "fully restrained"
 _ASSUMED_RESTRAINED = (
-    f"{_FULLY_RESTRAINED} (assumed: the case gives no line length and end conditions)"
+    f"{_FULLY_RESTRAINED} (assumed: the case gives no line length, end conditions "
+    "and seabed elevation range)"
 )
 
 
@@ -322,25 +326,39 @@ def friction_limited_force(
     line_length_m: float,
     end_a: str,
     end_b: str,
+    seabed_elevation_range_m: float,
 ) -> float:
-    """Largest effective axial force [N] axial friction can build in the line.
+    """Upper bound [N] on the effective axial force friction and slope can build.
 
-    A free end carries no effective axial force; friction mu_a * W per metre
-    builds it up from there. So the force cannot exceed mu_a * W * L with one
-    end free, or mu_a * W * L / 2 (at mid-line) with both ends free. With both
-    ends restrained ("Anchored" or "Fixed") friction sets no limit and the
-    result is ``math.inf``.
+    A free end carries no effective axial force. Moving in from it, each metre
+    adds at most the axial friction mu_a * W (mu_a * W * cos(slope) on a slope)
+    plus the weight component along the seabed, W * sin(slope), whose sum over
+    any part of the line is at most W * dz, with dz the seabed elevation range
+    (highest minus lowest point) along the line. A heated line anchored at
+    the lower end and free at the upper end expands uphill; friction and the
+    weight component then both act towards the anchor. So the force cannot
+    exceed W * (mu_a * L + dz) with one end free, or W * (mu_a * L / 2 + dz)
+    with both ends free. With both ends restrained ("Anchored" or "Fixed")
+    friction sets no limit and the result is ``math.inf``. On a flat seabed
+    (dz = 0) the bound is mu_a * W * L (or mu_a * W * L / 2).
+
+    The bound uses the line's seabed friction only. Supports with their own
+    friction (such as sleepers) are not included: where their friction
+    coefficient exceeds mu_a, the bound can be below the real force.
 
     Domain: ``axial_friction``, ``submerged_weight_N_m`` and ``line_length_m``
-    are finite and positive real scalars (Python or NumPy integers and floats;
-    booleans, NaN, None, time, complex and text values are refused).
-    ``end_a`` and ``end_b`` are "Anchored", "Fixed" or "Free" (OrcaFlex
-    connection names, case-sensitive); any other end, such as a vessel, is
-    refused as not established.
+    are finite and positive real scalars, and ``seabed_elevation_range_m`` is
+    a finite non-negative real scalar (Python or NumPy integers and floats;
+    booleans, NaN, None, time, complex and text values are refused by
+    ``digitalmodel.common.validate``). ``end_a`` and ``end_b`` are
+    "Anchored", "Fixed" or "Free" (OrcaFlex connection names,
+    case-sensitive); any other end, such as a vessel, is refused as not
+    established.
     """
     mu = _v.positive("axial_friction", axial_friction)
     weight = _v.positive("submerged_weight_N_m", submerged_weight_N_m)
     length = _v.positive("line_length_m", line_length_m)
+    rise = _v.non_negative("seabed_elevation_range_m", seabed_elevation_range_m)
     free = 0
     for name, end in (("end_a", end_a), ("end_b", end_b)):
         if not isinstance(end, str):
@@ -354,7 +372,7 @@ def friction_limited_force(
             )
     if free == 0:
         return math.inf
-    return mu * weight * length / free
+    return weight * (mu * length / free + rise)
 
 
 def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -365,7 +383,8 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
 
     The driving force is the fully restrained effective axial force, capped
     by :func:`friction_limited_force` when the geometry gives
-    ``line_length_m``, ``end_a`` and ``end_b`` (all three or none). The
+    ``line_length_m``, ``end_a``, ``end_b`` and ``seabed_elevation_range_m``
+    (all four or none; without them the line is assumed fully restrained). The
     driving force is min(fully restrained force, cap); the line is fully
     restrained over part of its length whenever the cap is at least the fully
     restrained force. Susceptibility compares this driving force with the
@@ -384,11 +403,11 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     g, m, soil_spec, load = case["geometry"], case["material"], case["soil"], case["load_case"]
     axial_friction = _v.positive("axial_friction", soil_spec["axial_friction"])
     lateral_friction = _v.positive("lateral_friction", soil_spec["lateral_friction"])
-    ends = [key for key in ("line_length_m", "end_a", "end_b") if key in g]
-    if ends and len(ends) != 3:
+    ends = [key for key in _END_KEYS if key in g]
+    if ends and len(ends) != len(_END_KEYS):
         raise ValueError(
-            f"case {case['case_id']!r}: end conditions need line_length_m, end_a and "
-            f"end_b together, got only {', '.join(ends)}"
+            f"case {case['case_id']!r}: end conditions need {', '.join(_END_KEYS)} "
+            f"together, got only {', '.join(ends)}"
         )
     pipe = PipeSection.from_dimensions(
         e_modulus_pa=m["e_modulus_pa"], od_m=g["od_m"], wt_m=g["wt_m"],
@@ -406,12 +425,15 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
         limit = friction_limited_force(
             axial_friction=axial_friction, submerged_weight_N_m=pipe.submerged_weight_N_m,
             line_length_m=g["line_length_m"], end_a=g["end_a"], end_b=g["end_b"],
+            seabed_elevation_range_m=g["seabed_elevation_range_m"],
         )
         ends_text = f"End A {g['end_a']}, End B {g['end_b']}"
         if limit < restrained:
             driving = limit
             half = " / 2" if g["end_a"] == g["end_b"] == FREE_END else ""
-            restraint = (f"friction-limited ({ends_text}): mu_a * W * L{half} = {limit:.6g} N "
+            restraint = (f"friction-limited ({ends_text}, seabed elevation range "
+                         f"{float(g['seabed_elevation_range_m']):.6g} m): "
+                         f"W * (mu_a * L{half} + dz) = {limit:.6g} N "
                          f"is below the fully restrained {restrained:.6g} N")
         else:
             restraint = f"{_FULLY_RESTRAINED} ({ends_text})"

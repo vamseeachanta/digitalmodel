@@ -83,6 +83,48 @@ def _expansion_coefficient(general: dict[str, Any]) -> float:
     return slopes[0]
 
 
+def _seabed_elevation_range(env: dict[str, Any], connection: list[list[Any]]) -> float:
+    """Highest minus lowest seabed point [m] between the line's two end positions.
+
+    The seabed is the OrcaFlex profile: z against distance from the seabed
+    origin along the slope direction. The range takes every tabulated point
+    between the two ends and the seabed at each end, interpolated linearly
+    between points and held at the first or last point beyond the profile
+    (assumed: OrcaFlex interpolates by the model's spline; the M01 profile is
+    tabulated every 50 m and rises smoothly, so the two differ by much less
+    than the range). The line is assumed to follow the straight route between
+    its end positions.
+    """
+    if env.get("SeabedType") != "Profile":
+        raise ValueError(f"seabed type {env.get('SeabedType')!r}: elevation range "
+                         f"{NOT_ESTABLISHED}; the reader handles a Profile seabed")
+    x0, y0 = (_v.finite("seabed origin", v) for v in env["SeabedOrigin"])
+    direction = math.radians(_v.finite("seabed slope direction", env["SeabedSlopeDirection"]))
+    rows = env["SeabedProfileDistanceFromSeabedOrigin, SeabedProfileZ"]
+    if len(rows) < 2:
+        raise ValueError("seabed profile needs at least two points")
+    distance = [_v.finite("seabed profile distance", d) for d, _ in rows]
+    depth = [_v.finite("seabed profile z", z) for _, z in rows]
+    if any(b <= a for a, b in zip(distance, distance[1:])):
+        raise ValueError("seabed profile distances must increase")
+    ends = [math.cos(direction) * (_v.finite("connection x", end[1]) - x0)
+            + math.sin(direction) * (_v.finite("connection y", end[2]) - y0)
+            for end in connection]
+    lo, hi = min(ends), max(ends)
+
+    def z_at(d: float) -> float:
+        if d <= distance[0]:
+            return depth[0]
+        if d >= distance[-1]:
+            return depth[-1]
+        i = next(k for k in range(1, len(distance)) if distance[k] >= d)
+        f = (d - distance[i - 1]) / (distance[i] - distance[i - 1])
+        return depth[i - 1] + f * (depth[i] - depth[i - 1])
+
+    zs = [z_at(lo), z_at(hi)] + [z for d, z in zip(distance, depth) if lo <= d <= hi]
+    return max(zs) - min(zs)
+
+
 def read_m01_inputs(variant: str, examples: str | Path = EXAMPLES) -> dict[str, Any]:
     """Return the cited numerical inputs of one M01 model (``VARIANTS`` key)."""
     folder = Path(examples) / VARIANTS[variant]
@@ -117,6 +159,7 @@ def read_m01_inputs(variant: str, examples: str | Path = EXAMPLES) -> dict[str, 
         "line_length_m": float(sum(r[1] for r in line["LineType, Length, TargetSegmentLength"])),
         "end_a": connection[0][0],
         "end_b": connection[1][0],
+        "seabed_elevation_range_m": _seabed_elevation_range(env, connection),
         "as_laid_tension_n": float(line["AsLaidTension"]) * _KN,
         "soil": {
             "line_type_axial_friction": float(line_type["SeabedAxialFrictionCoefficient"]),
@@ -176,16 +219,22 @@ def m01_cases(
 ) -> list[dict[str, Any]]:
     """Hobbs screening case specs for the M01 pipes, one ``expand_cases`` call each.
 
-    Pipe, material, as-laid tension, line length and end conditions come from
-    the models; temperature rise, pressure and friction are the caller's
-    ranges. Each case's geometry carries ``line_length_m``, ``end_a`` and
-    ``end_b``, so :func:`buckling_cases.evaluate_case` caps the walking
-    model's driving force at mu_a * W * L: anchored at End A and free at
-    End B, that line reaches the fully restrained force only when
-    mu_a * W * L is at least that force, i.e. at distance (fully restrained
-    force) / (mu_a * W) from End B, within the line (#7468 after-merge
-    read). Susceptibility compares the capped driving force with the
-    critical force. The lateral buckling model is anchored at both ends.
+    Pipe, material, as-laid tension, line length, end conditions and the
+    seabed elevation range along the line come from the models; temperature
+    rise, pressure and friction are the caller's ranges. Each case's geometry
+    carries ``line_length_m``, ``end_a``, ``end_b`` and
+    ``seabed_elevation_range_m``, so :func:`buckling_cases.evaluate_case`
+    caps the walking model's driving force at W * (mu_a * L + dz). That line
+    is 3000 m long, anchored at End A (seabed z = -1000 m) and free at End B
+    (z = -900 m), so dz = 100 m. Heated, it expands uphill towards End B;
+    friction and the weight component along the slope then both build the
+    force towards End A. It reaches the fully restrained force only where
+    W * (mu_a * s + rise over s) is at least that force, s being the
+    distance from End B (#7468 after-merge read). Susceptibility compares
+    the capped driving force with the critical force. The walking model's
+    sleepers (support friction 0.1) are not in the cap: for mu_a below 0.1
+    it can be below the real force. The lateral buckling model is anchored
+    at both ends.
 
     Domain: ``gravity_m_s2`` as :func:`m01_pipe`. The four ranges are
     one-dimensional, non-empty sequences or arrays of finite real numbers
@@ -222,6 +271,7 @@ def m01_cases(
         )
         for case in own:
             case["geometry"].update(line_length_m=row["line_length_m"],
-                                    end_a=row["end_a"], end_b=row["end_b"])
+                                    end_a=row["end_a"], end_b=row["end_b"],
+                                    seabed_elevation_range_m=row["seabed_elevation_range_m"])
         cases.extend(own)
     return cases
