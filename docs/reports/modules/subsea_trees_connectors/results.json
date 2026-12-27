@@ -21,7 +21,7 @@
   },
   "inventory": [
     {
-      "inputs": "Design pressure and rating (psi), class and well temperatures (°F)",
+      "inputs": "Design pressure and rating (psi), class, equipment exposure (°F) and qualified pressure for X/Y (psi)",
       "interface": "select_rated_working_pressure; tree_rating_check; TreeRatingResult",
       "limits": "INSPECTED ONLY. Embedded rating tables and qualification claims are not independently established.",
       "outputs": "Discrete rating, pressure/temperature flags, margin (psi), utilization and passed",

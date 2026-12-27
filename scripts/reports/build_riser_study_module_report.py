@@ -27,7 +27,9 @@ CHANGES = [{
         "TypeError for an unhashable result kind and portable_path for a value that is not "
         "text; each is now ValueError."
     ),
-}]
+},
+    {"revision": "B", "date": "2026-12-27",
+     "change": "Validate exported angles and tensions, preserve exceedances and show gaps in touchdown ratios."}]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "results_exchange.py", "results_exchange.schema.json",
     "riser_strength_runs.py", "plotting.py", "riser_configuration_plot.py", "README.md",

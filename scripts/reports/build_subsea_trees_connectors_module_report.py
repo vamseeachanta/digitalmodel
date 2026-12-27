@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "3e6c000b7bef3fa962d261efa8cc57c3a870aa19"
+REVIEWED_REVISION = "8e4e608bad4349b46b8ed649ee9acd420868db93"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
@@ -31,7 +31,9 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "D", "date": "2026-12-26", "change":
             "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."},
            {"revision": "E", "date": "2026-12-26", "change":
-            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."}]
+            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."},
+    {"revision": "F", "date": "2026-12-27",
+     "change": "Require qualified X and Y pressure limits and include ambient exposure. Correct unsigned margins and critical onset."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
@@ -85,7 +87,7 @@ def inventory():
     """Describe every public callable; inventories are not execution evidence."""
     rows = [
         ("trees/design_checks.py", "select_rated_working_pressure; tree_rating_check; TreeRatingResult",
-         "Design pressure and rating (psi), class and well temperatures (°F)",
+         "Design pressure and rating (psi), class, equipment exposure (°F) and qualified pressure for X/Y (psi)",
          "Discrete rating, pressure/temperature flags, margin (psi), utilization and passed",
          "INSPECTED ONLY. Embedded rating tables and qualification claims are not independently established."),
         ("trees/flow_capacity.py", "bore_capacity; BoreCapacity",

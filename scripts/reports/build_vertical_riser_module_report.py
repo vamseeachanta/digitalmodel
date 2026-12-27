@@ -24,7 +24,9 @@ CHANGES = [{
         "is neither measured nor calculated is now refused with its name; it had "
         "failed later on an unbound variable."
     ),
-}]
+},
+    {"revision": "B", "date": "2026-12-27",
+     "change": "Apply auxiliary bores only to flagged components. Select extreme-only loading and validate joint properties."}]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
         "vertical_riser.py", "vertical_riser_components.py",
@@ -121,7 +123,7 @@ def calculate():
     riser = VerticalRiser({"Material": copy.deepcopy(MATERIAL)})
     riser.fea_type = "Fatigue"
     riser.riser_joints = pd.DataFrame(JOINTS, columns=JOINT_COLUMNS)
-    riser.stack_up_table = pd.DataFrame({"Component": ["Riser"], "Aux Lines Present": [1]})
+    riser.stack_up_table = pd.DataFrame({"Component": ["Bare joint", "Buoyancy joint"], "Aux Lines Present": [1, 1]})
     riser.calculate_auxiliary_line_properties()
     riser.calculate_joint_properties()
     joints = []
@@ -189,7 +191,7 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
 <p>For a synthetic 21 in × 0.875 in steel riser joint carrying two 4.5 in × 0.500 in auxiliary lines, the module returns a dry mass of {bare['MassPerUnitLength']:.2f} kg/m, a flooded submerged mass of {bare['wet_weight_per_unit_length']:.2f} kg/m and an effective internal fluid diameter of {bare['internal_fluid_ID']:.4f} m [H, S]. Every value in Table 5 agrees with the hand calculation of section 5 to a relative tolerance of 1e-12, or 1e-6 where a NIST conversion factor is used [T].</p>
-<p>The code review found two defects, both fixed. F1: the auxiliary-line bore area was always zero in the workflow, so the effective internal diameter was the main bore alone ({bore_only:.4f} m instead of {bare['internal_fluid_ID']:.4f} m) and the stack-up left out the auxiliary-line contents. F2: a joint with an unknown Weight Method failed later on an unbound variable; it is now refused with its name. Six findings remain open (section 8). The stack-up tensions, the OrcaFlex and Shear7 model builders and the spreadsheet reader are not evaluated in this report.</p>
+<p>The original review identified two workflow defects. F1: the auxiliary-line bore area was always zero in the workflow, so the effective internal diameter was the main bore alone ({bore_only:.4f} m instead of {bare['internal_fluid_ID']:.4f} m) and the stack-up left out the auxiliary-line contents. F2: a joint with an unknown Weight Method failed later on an unbound variable; it is now refused with its name. Section 8 records the revised scope of the remaining findings. The stack-up tensions, the OrcaFlex and Shear7 model builders and the spreadsheet reader are not evaluated in this report.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -224,22 +226,22 @@ nav a {{ margin-right: 1em; }} table {{ display: block; overflow-x: auto; }}
 <p><code>tests/subsea/vertical_riser/test_joint_properties_3320.py</code> asserts the auxiliary bore area, the effective internal diameter and the refusal of an unknown Weight Method from expressions written out with numbers. <code>tests/reporting/test_vertical_riser_module_report.py</code> repeats the hand calculation on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a 1 % error fails it, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation; the material values are checked only against the module's own configuration.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Joint</th><th>Dry [kg/m]</th><th>Submerged [kg/m]</th><th>ID [m]</th><th>Buoyancy D [m]</th><th>Drag D [m]</th><th>Internal fluid D [m]</th><th>EA [kN]</th><th>EI [kN·m²]</th></tr></thead><tbody>{joint_rows}</tbody></table>
-<p class="caption">Table 5. Joint properties from the public API. Because the stack-up table flags auxiliary lines, every joint row takes √(4/π (its own bore area + all auxiliary bore areas)) as its internal fluid diameter; the auxiliary lines therefore count their own bore twice (finding F3).</p>
+<p class="caption">Table 5. Both main joints carry the two auxiliary lines. Each auxiliary row retains its own 0.0889 m bore.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
 <li><b>F1, fixed.</b> <code>prepare_riser_model</code> calls <code>calculate_auxiliary_line_properties</code> before <code>calculate_joint_properties</code>, and the method looked the auxiliary rows up in the still-empty property list; it also added the first entry's area for every match. The auxiliary bore area was therefore always zero and the effective internal diameter equalled the main bore, so the stack-up contents term omitted the auxiliary-line contents. The area is now summed from the auxiliary rows' own OD and WT [S, T].</li>
 <li><b>F2, fixed.</b> A Weight Method other than "measured" or "calculated" was logged and the method continued to an unbound <code>buoyancy_diameter</code>. It now raises <code>ValueError</code> naming the joint [S, T].</li>
-<li><b>F3, open.</b> If any stack-up row has "Aux Lines Present" equal to 1, every joint row adds all auxiliary bore areas to its own: joints that carry no auxiliary lines receive them, and each auxiliary line counts its own bore twice (Table 5). A per-component rule needs a decision on the intended spreadsheet contract [S].</li>
-<li><b>F4, open.</b> The analysis type is fixed to Fatigue, so the Extreme and Axial geotechnical branches cannot be reached; no riser type is set when all three type flags are false [S].</li>
+<li><b>F3, fixed.</b> The component name matches the stack row carrying the auxiliary flag. Auxiliary rows retain their own bore [S, T].</li>
+<li><b>F4, partial.</b> Extreme alone selects static soil and extreme drag. When both load cases are enabled, the single model retains the fatigue basis. Axial loading and an absent riser type remain open [S].</li>
 <li><b>F5, open.</b> Every joint is given material grade API 5L X80 and zero corrosion allowance; the base configuration marks the X80 strengths "Assumed" [S, C].</li>
 <li><b>F6, open.</b> The pound-to-kilogram factor is coded as 0.4536 instead of 0.45359237, which overstates masses by 0.0017 %; the measured branch also assumes the spreadsheet weights are in kip without a unit tag [S, N].</li>
 <li><b>F7, open.</b> <code>save_data</code> and <code>prepare_plots</code> join the result folder and file name without a separator, as the knowledge pack records [S, W].</li>
-<li><b>F8, open.</b> No input is range-checked: a zero or negative OD, WT or length passes to the arithmetic [S].</li>
+<li><b>F8, fixed for joint properties.</b> The model checks tube geometry, measured length, dry mass, displacement, drag diameter and sea water density. The configuration declares the steel density unit separately [S].</li>
 <li>NOT_EVALUATED: the stack-up tensions and stroke, tensioner and flexible-joint data, p-y selection, the spreadsheet reader, the OrcaFlex and Shear7 model builders and any comparison with a riser analysis or a code check. These need a public stack-up case and, for the builders, a licensed solver run.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>A public stack-up example with hand-checked effective tension is recommended as the next step, since F1 changes the contents weight in every riser with auxiliary lines. F3 and F5 need a decision on the spreadsheet contract before any change in results. Results computed before this revision for risers with auxiliary lines should be re-run.</p>
+<p>A public stack-up example with hand-checked effective tension is recommended as the next step, since F1 changes the contents weight in every riser with auxiliary lines. F5 needs a decision on the spreadsheet contract before any change in results. Results computed before this revision for risers with auxiliary lines should be re-run.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -261,8 +263,8 @@ README = """# Vertical riser module report
 
 The [module report](index.html) reviews `src/digitalmodel/subsea/vertical_riser`
 and works the joint properties of a synthetic riser joint, a buoyancy joint and
-two auxiliary lines by hand. It records two fixed defects (auxiliary-line bore
-area, unknown Weight Method) and six open findings. The stack-up tensions and
+two auxiliary lines by hand. It records checks on joint geometry, auxiliary contents,
+measured weights and extreme loading. The stack-up tensions and
 the solver model builders are not evaluated.
 
 Rebuild from the repository root:

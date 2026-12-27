@@ -1,12 +1,12 @@
 # Subsea tree knowledge pack
 
-Engineering calculations (EC) · source revision `3e6c000b7` · screening
+Engineering calculations (EC) · source revision `8e4e608ba` · screening
 
 ## 1. Purpose and scope
 
 Check both production and annulus rates before passing a tree outlet to a gathering model.
 A pressure rating alone cannot establish flow capacity. Equipment selection also needs
-the well temperature range and a sourced catalogue entry.
+the equipment exposure range including ambient temperature, a qualified pressure for X/Y equipment and a sourced catalogue entry.
 
 ## 2. Inputs and outputs
 
@@ -14,7 +14,7 @@ the well temperature range and a sourced catalogue entry.
 | --- | --- | --- |
 | `TreeRatingResult` | Pressure margin (psi), utilisation and envelope flags | [src/digitalmodel/subsea/trees/design_checks.py:L90-L121] |
 | `select_rated_working_pressure` | Design psi to smallest covering discrete rating in psi | [src/digitalmodel/subsea/trees/design_checks.py:L124-L143] |
-| `tree_rating_check` | Design and rated psi, class and well range (°F) to combined result | [src/digitalmodel/subsea/trees/design_checks.py:L146-L222] |
+| `tree_rating_check` | Design and rated psi, class and exposure range (°F) to combined result | [src/digitalmodel/subsea/trees/design_checks.py:L146-L222] |
 | `BoreCapacity` | Positive velocity (m/s) and rate (m³/s) ceilings | [src/digitalmodel/subsea/trees/flow_capacity.py:L30-L39] |
 | `bore_capacity` | Diameter (m), density (kg/m³) and SI coefficient to port limits | [src/digitalmodel/subsea/trees/flow_capacity.py:L42-L54] |
 | `FlowHandoff` | Two rates (m³/s), outlet pressure (Pa) and joint capacity flag | [src/digitalmodel/subsea/trees/flow_capacity.py:L58-L64] |

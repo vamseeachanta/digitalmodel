@@ -58,11 +58,9 @@ def assert_hand_values(data):
     assert data["latency_s"] == pytest.approx(0.08, **EXACT)
     assert data["refused"] == [
         "estimate_pitch depth = nan", "estimate_latency equal speeds", "estimate_yaw equal coordinates",
-        "ReciprocalSwaths one coordinate", "synthetic_roll_swaths roll = 90"]
+        "ReciprocalSwaths text sequences", "ReciprocalSwaths one coordinate", "synthetic_roll_swaths roll = 90"]
     # F1 (open): float() coercion of text and booleans, as observed on the reviewed revision.
     f1 = data["f1"]
-    assert f1["text_swaths_across_track_m"] == [1.0, 2.0]
-    assert f1["text_swaths_forward_depth_m"] == [3.0, 4.0]
     assert f1["pitch_from_text_deg"] == pytest.approx(math.degrees(math.atan(0.7 / 40)), **EXACT)
     assert f1["pitch_with_depth_true_deg"] == pytest.approx(math.degrees(math.atan(0.35)), **EXACT)
     # F2 (open): the generated apparent depth is reported as depth_m.

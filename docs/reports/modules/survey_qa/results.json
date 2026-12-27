@@ -18,15 +18,7 @@
   },
   "f1": {
     "pitch_from_text_deg": 1.00257380376,
-    "pitch_with_depth_true_deg": 19.29004621919,
-    "text_swaths_across_track_m": [
-      1.0,
-      2.0
-    ],
-    "text_swaths_forward_depth_m": [
-      3.0,
-      4.0
-    ]
+    "pitch_with_depth_true_deg": 19.29004621919
   },
   "f2_message": "depth_m must be positive",
   "f3": {
@@ -74,6 +66,7 @@
     "estimate_pitch depth = nan",
     "estimate_latency equal speeds",
     "estimate_yaw equal coordinates",
+    "ReciprocalSwaths text sequences",
     "ReciprocalSwaths one coordinate",
     "synthetic_roll_swaths roll = 90"
   ],

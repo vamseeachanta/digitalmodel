@@ -3,7 +3,7 @@
 
 """Build the survey_qa module report from committed code.
 
-Revision B covers ``patch_test`` (synthetic MBES patch-test geometry): public
+Revision C covers ``patch_test`` (synthetic MBES patch-test geometry): public
 inventory, one synthetic worked example of the roll fit and correction and the
 pitch, yaw and latency inverses checked by hand, open findings F1 to F3, and
 the NOT_EVALUATED limits. The module is not changed by this report.
@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Survey QA (MBES patch test) module analysis",
     subtitle="Synthetic reciprocal-line roll fit and correction, pitch, yaw and latency inverses",
     package=PACKAGE,
-    reviewed_revision="f20f55701c1194f46b8d461a9362f83caafd90c9",
+    reviewed_revision="8e4e608bad4349b46b8ed649ee9acd420868db93",
     builder="scripts/reports/build_survey_qa_module_report.py",
     report_test="tests/reporting/test_survey_qa_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "patch_test")]
@@ -35,7 +35,9 @@ SPEC = kit.ReportSpec(
               "depth_m), and the NOT_EVALUATED limits. The module is unchanged."},
              {"revision": "B", "date": "2026-12-26", "change":
               "Record F3, the exact 90° pitch returned when the shift-to-depth ratio overflows. "
-              "List each observed refusal separately. The calculation module is unchanged."}],
+              "List each observed refusal separately. The calculation module is unchanged."},
+    {"revision": "C", "date": "2026-12-27",
+     "change": "Reject text and byte sequences as swath observations."}],
     readme_intro=("inventories the public functions of `src/digitalmodel/subsea/survey_qa`,\n"
                   "checks the reciprocal-line roll fit and correction and the pitch, yaw and latency\n"
                   "inverses of `patch_test` against hand calculations on one synthetic example, and\n"
@@ -78,6 +80,7 @@ def calculate(scratch):
                                                                          second_speed_m_s=2.0)),
             ("estimate_yaw equal coordinates", lambda: estimate_yaw(0.5, first_across_track_m=3.0,
                                                                      second_across_track_m=3.0)),
+            ("ReciprocalSwaths text sequences", lambda: ReciprocalSwaths("12", "34", "56")),
             ("ReciprocalSwaths one coordinate", lambda: ReciprocalSwaths((1.0, 1.0), (20.0, 20.0),
                                                                           (20.0, 20.0))),
             ("synthetic_roll_swaths roll = 90", lambda: synthetic_roll_swaths((-1.0, 1.0), depth_m=20.0,
@@ -86,11 +89,8 @@ def calculate(scratch):
             call()
         except ValueError:
             refused.append(label)
-    # F1: text and booleans pass float() coercion; a text sequence is split into characters.
-    text_pair = ReciprocalSwaths("12", "34", "56")
-    f1 = {"text_swaths_across_track_m": text_pair.across_track_m,
-          "text_swaths_forward_depth_m": text_pair.forward_depth_m,
-          "pitch_from_text_deg": estimate_pitch("0.7", depth_m="20"),
+    # F1 remains open for individual scalars.
+    f1 = {"pitch_from_text_deg": estimate_pitch("0.7", depth_m="20"),
           "pitch_with_depth_true_deg": estimate_pitch(0.7, depth_m=True)}
     # F2: a valid depth_m and roll_deg whose apparent depth y*tan(r) exceeds depth.
     try:
@@ -151,7 +151,7 @@ def sections(data):
         "F2 concerns an error message that attributes a non-positive apparent depth to the input depth. "
         f"F3 shows that an overflowing shift-to-depth ratio gives a pitch of exactly {f3['pitch_deg']}°."
         " Real-survey calibration, feature matching and IHO S-44 acceptance are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>; the module is not changed by this report. The package estimates multibeam echo-sounder (MBES) patch-test biases from a planar model of the line geometries of the NOAA Field Procedures Manual (2020), section 1.5.6.2, as cited by the module [N]; the manual itself is not re-read in this report. The relations are the module's own derivations, documented in [W]. This revision covers every public function and class of <code>patch_test</code>; <code>__init__</code> only re-exports them.</p>{inv}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>; text sequences are rejected at the observation boundary. The package estimates multibeam echo-sounder (MBES) patch-test biases from a planar model of the line geometries of the NOAA Field Procedures Manual (2020), section 1.5.6.2, as cited by the module [N]; the manual itself is not re-read in this report. The relations are the module's own derivations, documented in [W]. This revision covers every public function and class of <code>patch_test</code>; <code>__init__</code> only re-exports them.</p>{inv}",
         "<p>All inputs are synthetic; none is a field recommendation or an acquisition limit.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Roll profiles", "across-track y = −10, −5, 0, 5, 10 m in one shared frame; flat bottom at 20 m; injected roll 0.5°", "Synthetic, as in [W]"),
@@ -168,14 +168,14 @@ def sections(data):
         + f"<p>[H3] p = atan(0.7/(2 × 20)) = atan(0.0175) = {math.degrees(math.atan(0.0175)):.6f}°.</p>"
         f"<p>[H4] h = atan(0.5/(10 − (−10))) = atan(0.025) = {math.degrees(math.atan(0.025)):.6f}°.</p>"
         "<p>[H5] t = 0.32/(6 − 2) = 0.080000 s.</p>",
-        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative 1e-12 (absolute 1e-15 m for the near-zero mismatch). A negative control regenerates a consistent report with a wrong roll value and requires the hand checks to fail. Two clean builds must give identical bytes, every manifest digest is read back, and the bound package sources must equal the reviewed revision. The module's own tests [T] are bound by the manifest and are not changed.</p>"
+        "<p>The report test [Q] compares the delivered results and a fresh run with H1 to H5 at relative 1e-12 (absolute 1e-15 m for the near-zero mismatch). A negative control regenerates a consistent report with a wrong roll value and requires the hand checks to fail. Two clean builds must give identical bytes, every manifest digest is read back, and the bound package sources must equal the reviewed revision. The module's own tests [T] are bound by the manifest.</p>"
         "<p>The builder observed refusals for these inputs.</p><ul>"
         + "".join(f"<li>{html_escape(label)}</li>" for label in data["refused"])
         + "</ul>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
-        "<p>F1 (open). <code>_finite</code> converts with <code>float()</code>, so text and booleans pass as numbers, and <code>_values</code> iterates any sequence. <code>ReciprocalSwaths(\"12\", \"34\", \"56\")</code> is accepted as across-track "
-        f"{list(f1['text_swaths_across_track_m'])} m with depths {list(f1['text_swaths_forward_depth_m'])} m, one coordinate per character. <code>estimate_pitch(\"0.7\", depth_m=\"20\")</code> returns {f1['pitch_from_text_deg']:.6f}°, and <code>depth_m=True</code> is read as 1 m and returns {f1['pitch_with_depth_true_deg']:.6f}°. No error is raised in either case. A later change should refuse <code>str</code>, <code>bytes</code> and <code>bool</code> where a number or a numeric sequence is required.</p>"
+        "<p>F1 (partly open). Swaths reject text and byte containers. Individual scalar inputs still allow text and booleans. "
+        f"<code>estimate_pitch(\"0.7\", depth_m=\"20\")</code> returns {f1['pitch_from_text_deg']:.6f}°, and <code>depth_m=True</code> is read as 1 m and returns {f1['pitch_with_depth_true_deg']:.6f}°. No error is raised in either case. A later change should refuse <code>str</code>, <code>bytes</code> and <code>bool</code> where a number or a numeric sequence is required.</p>"
         f"<p>F2 (open, message only). <code>synthetic_roll_swaths((-10, 10), depth_m=20, roll_deg=89.99)</code> raises <code>ValueError(\"{html_escape(data['f2_message'])}\")</code>: depth_m = 20 m is valid, and the non-positive value is the generated apparent depth d − y tan r. The refusal is correct; the message names the wrong quantity. The same message comes from <code>correct_roll</code> when a correction drives a depth to zero or below.</p>"
         f"<p>F3 (open). For a synthetic shift of {f3['along_track_shift_m']:g} m and depth of "
         f"{f3['depth_m']:g} m, <code>estimate_pitch</code> returns exactly {f3['pitch_deg']}° [P, Q]. "

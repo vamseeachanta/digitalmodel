@@ -8,5 +8,10 @@
     "change": "Scatter and single checks multiply the same converted inputs. Figure 1 shows only the evaluated points because operability changes in steps as each sea state qualifies.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "Use harmonic velocity for deployment and require finite velocity limits. Preserve task iterators and reject boolean ratings.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]
