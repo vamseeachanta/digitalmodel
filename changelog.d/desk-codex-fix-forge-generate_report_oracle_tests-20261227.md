@@ -1,0 +1,1 @@
+- `generate_report_oracle_tests` generates pytest checks for committed report values, calculation replay and deliberate errors from one YAML file.

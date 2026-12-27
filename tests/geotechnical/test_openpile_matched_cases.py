@@ -25,11 +25,13 @@ unless ``DIGITALMODEL_GPL_PYTHON`` names an interpreter that has openpile;
 see ``digitalmodel.geotechnical.crosscheck``. The hand calculations run always.
 """
 
+import datetime
 import json
 import math
 import os
 import sys
 
+import numpy as np
 import pytest
 
 from digitalmodel.geotechnical import crosscheck
@@ -764,3 +766,115 @@ def test_worker_chord_refuses_nonphysical_values():
         chord(springs, [*zg[:-1], "-24"], k)
     with pytest.raises(ValueError, match="mudline"):
         chord([], [], k)
+
+
+# --- 5. PISA moment and base springs (m-theta, H_B, M_B) ---------------------
+
+PISA_SPRING_CASES = [
+    ("distributed_moment", "cowden_clay", dict(X=4.0, Su=100.0, G0=50_000.0, D=8.0)),
+    ("base_shear", "cowden_clay", dict(Su=100.0, G0=50_000.0, D=8.0, L=32.0)),
+    ("base_moment", "cowden_clay", dict(Su=100.0, G0=50_000.0, D=8.0, L=32.0)),
+    ("distributed_moment", "dunkirk_sand", dict(sig=40.0, X=4.0, Dr=75.0, G0=60_000.0, p=500.0, D=8.0, L=32.0)),
+    ("base_shear", "dunkirk_sand", dict(sig=320.0, Dr=75.0, G0=150_000.0, D=8.0, L=32.0)),
+    ("base_moment", "dunkirk_sand", dict(sig=320.0, Dr=75.0, G0=150_000.0, D=8.0, L=32.0)),
+]
+
+
+def test_pisa_spring_ultimate_points_by_hand():
+    # Cowden m-theta, z/D = 0.5 (Byrne et al. 2020, Table 4): k = 1.420 - 0.09643 (0.5) = 1.371785,
+    # m_u = 0.2899 - 0.04775 (0.5) = 0.266025; m = m_u su D^2 = 0.266025 (100)(64) = 1702.56 kN m/m
+    # at theta = (m_u / k) su / G0 = 0.193926 (0.002) = 3.87852e-4 rad.
+    ours = crosscheck.pisa_spring_ultimate("distributed_moment", "cowden_clay", **PISA_SPRING_CASES[0][2])
+    assert ours == pytest.approx((3.87852e-4, 1702.56), rel=1e-5)
+    # GDSM M_B, Dr 0.75, L/D 4 (Burd et al. 2020, Table 6): m_u = 0.09981 + 0.3710 (0.75)
+    # + (0.01998 - 0.09041 (0.75)) 4 = 0.37806 - 0.19131 = 0.18675; M = 0.18675 (320)(512) = 30597 kN m
+    # at theta = psi_u sig / G0 = 44.89 (320 / 150000) = 0.095765 rad.
+    ours = crosscheck.pisa_spring_ultimate("base_moment", "dunkirk_sand", **PISA_SPRING_CASES[5][2])
+    assert ours == pytest.approx((0.095765, 30597.0), rel=1e-4)
+
+
+@pytest.mark.parametrize("component,model,args", PISA_SPRING_CASES)
+def test_openpile_pisa_springs_match_digitalmodel(gpl, component, model, args):
+    diff = crosscheck.pisa_spring_difference(component, model, **args)
+    assert diff["points"] == 20
+    assert diff["max_abs_difference_over_ultimate"] < 1e-5  # openpile float32
+    assert diff["ultimate_openpile"] == pytest.approx(diff["ultimate_ours"], rel=1e-6)
+
+
+def _spring_reply(n=20, last=1.0):
+    x = [0.0] + [i / (n - 2) for i in range(1, n - 1)] + [1.1]
+    return {"deformation": x, "resistance": [min(v, 1.0) * last for v in x]}
+
+
+def test_pisa_spring_request_and_point_count(monkeypatch):
+    sent = []
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda op, a: sent.append((op, a)) or _spring_reply())
+    crosscheck.openpile_pisa_spring("base_shear", "cowden_clay", Su=np.int32(100), G0=50_000, D=8.0, L=32.0)
+    op, a = sent[0]
+    # openpile's base functions take the base depth X; it is the embedded length.
+    assert op == "pisa_spring" and a == {"component": "base_shear", "model": "cowden_clay", "output_length": 20,
+                                         "Su": 100.0, "G0": 50_000.0, "D": 8.0, "L": 32.0, "X": 32.0}
+    assert all(type(v) is float for k, v in a.items() if k not in ("component", "model", "output_length"))
+
+
+@pytest.mark.parametrize("change", [
+    {"Su": True}, {"Su": np.bool_(True)}, {"Su": 0}, {"G0": math.nan}, {"G0": math.inf}, {"D": None},
+    {"D": "8"}, {"L": complex(32, 0)}, {"L": np.timedelta64(32, "s")}, {"L": datetime.timedelta(1)},
+    {"X": 1.0}, {"output_length": 20},
+])
+def test_pisa_spring_refuses_invalid_case_before_worker(monkeypatch, change):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid PISA spring case sent"))
+    with pytest.raises(ValueError):
+        crosscheck.openpile_pisa_spring("base_moment", "cowden_clay", **(PISA_SPRING_CASES[2][2] | change))
+
+
+@pytest.mark.parametrize("component,model,change", [
+    ("distributed_moment", "dunkirk_sand", {"p": 0}),
+    ("distributed_moment", "dunkirk_sand", {"X": 33}),
+    ("distributed_moment", "dunkirk_sand", {"Dr": 100.5}),
+    ("distributed_moment", "cowden_clay", {"X": -1}),
+    ("distributed_moment", "cowden_clay", {"X": 30 * 8}),  # m_u < 0 below z/D 6.07
+    ("base_shear", "dunkirk_sand", {"Dr": -1}),
+    ("lateral", "cowden_clay", {}),
+    ("base_shear", "bothkennar_clay", {}),
+])
+def test_pisa_spring_refuses_out_of_domain(monkeypatch, component, model, change):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("out-of-domain case sent"))
+    base = next((a for c, m, a in PISA_SPRING_CASES if (c, m) == (component, model)), PISA_SPRING_CASES[1][2])
+    with pytest.raises(ValueError):
+        crosscheck.openpile_pisa_spring(component, model, **(base | change))
+
+
+def test_pisa_spring_domain_edges(monkeypatch):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: _spring_reply())
+    mt = PISA_SPRING_CASES[3][2]
+    for change in ({"Dr": 0}, {"Dr": 100}, {"X": 0}, {"X": 32}, {"X": 0.1 * 3 * 32 / 0.3}, {"p": -500.0}):
+        crosscheck.openpile_pisa_spring("distributed_moment", "dunkirk_sand", **(mt | change))
+    # A base depth built from decimal steps is on the base for the p-y spring too; just below it is refused.
+    from digitalmodel.geotechnical.pisa_py import pisa_dunkirk_sand_py
+
+    py = dict(sigma_v_kpa=320.0, relative_density=0.75, g0_kpa=150_000.0, diameter_m=8.0, embedded_length_m=32.0)
+    assert pisa_dunkirk_sand_py(depth_m=0.1 * 3 * 32 / 0.3, **py) == pisa_dunkirk_sand_py(depth_m=32.0, **py)
+    with pytest.raises(ValueError):
+        pisa_dunkirk_sand_py(depth_m=32.001, **py)
+
+
+@pytest.mark.parametrize("reply", [
+    {}, {"deformation": [0.0, 1.0], "resistance": [0.0, 1.0]},
+    {"deformation": [0.0] * 20, "resistance": [0.0] * 20},
+    {"deformation": _spring_reply()["deformation"], "resistance": [math.nan] * 20},
+])
+def test_pisa_spring_refuses_malformed_reply(monkeypatch, reply):
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: reply)
+    with pytest.raises(RuntimeError):
+        crosscheck.openpile_pisa_spring("base_shear", "cowden_clay", **PISA_SPRING_CASES[1][2])
+
+
+def test_pisa_spring_difference_detects_a_changed_curve(monkeypatch):
+    # The ultimate point of the reply is 1 % above digitalmodel's: the difference must show it.
+    x_u, y_u = crosscheck.pisa_spring_ultimate("base_shear", "cowden_clay", **PISA_SPRING_CASES[1][2])
+    reply = _spring_reply(last=1.01 * y_u)
+    reply["deformation"] = [v * x_u for v in reply["deformation"]]
+    monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: reply)
+    diff = crosscheck.pisa_spring_difference("base_shear", "cowden_clay", **PISA_SPRING_CASES[1][2])
+    assert diff["max_abs_difference_over_ultimate"] >= 0.01 - 1e-12
