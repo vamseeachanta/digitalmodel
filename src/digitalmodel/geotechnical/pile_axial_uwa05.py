@@ -47,11 +47,15 @@ SOURCE = ("UWA-05, Lehane, Schneider and Xu (2005), as restated in Gandina (2018
           "MSc thesis, Table 2.1 (shaft, p. 13) and Table 2.2 (base, p. 15)")
 P_ATM_KPA = 100.0  # reference stress pa, Table 2.1 notes
 RADIAL_DISPLACEMENT_M = 0.02e-3  # dy = 0.02 mm, Table 2.1 notes
+SHAFT_GRID_LIMIT = ("shaft: trapezoid on the CPT nodes, L, a uniform 4000-step grid and the "
+                    "depth where tau_f changes form; this reduces, not removes, the "
+                    "dependence on how densely the CPT is sampled")
 LIMITS = ("siliceous sand, driven piles; the method's own calibration range applies",
           "qc,avg is the mean qc within 1.5 D of the tip, not the Dutch average UWA-05 "
           "specifies",
           "one filling ratio is used for the shaft (IFR) and the base (FFR)",
-          "tension: no base resistance; pile and plug weight not added")
+          "tension: no base resistance; pile and plug weight not added",
+          SHAFT_GRID_LIMIT)
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz  # NumPy 2 renamed trapz
 
 

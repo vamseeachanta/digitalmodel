@@ -1,19 +1,26 @@
 {
   "artifacts": {
-    "README.md": "0a2d99b74fe25099a51bd669a9470220e5555da52c3f5ec235755c04344c4c5b",
-    "changes.json": "c212dd3cb5e2ba2a22d53455080de4c4d9f4784476da3fd903dc1724b675a15d",
-    "index.html": "328c208ca3e61f26053a353b79b250fc231394734b90efd989c85d0a446c1488",
-    "results.json": "f9dfdb81fc5af95261216621753fe48730ce970b69538fadda328ea0775fc35f"
+    "README.md": "68a32f8e6b7be8f8a188d2be08fd1e9bb70230f8e7bc3149afb2b5d6a4a5648e",
+    "changes.json": "f0a2ce9a2f103b9f4a1d6daf21af06573e690842f7994a02e6575ca1181d97e2",
+    "index.html": "c42104c8fc413667d88e77e9694862cf3bc73a8329ff0216fef2513333585ba0",
+    "results.json": "ef3d19f7822435ab802109b38af25b15fce25295eb75ef6632fcaf75902848b7"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "cbd8b4cea067d102bcc3a132fe2b75314ed412bfa17ad4ffb2cff1d4e991aa41",
+    "scripts/reports/build_power_module_report.py": "65de2e960c5b53fa4c1fd036c619b332bf3adcdf6ac662ef0f4199703b3da928",
+    "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
+    "src/digitalmodel/power/analysis/load_flow.py": "7dd2742f7ec84433e6c271f65fadb3558e5ad65a56f0ca64b2de9d63a775ae43",
+    "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
     "src/digitalmodel/power/microgrid/droop_control.py": "b074e185b4191cba1d4040e2637e337d7870bd0fc51c319e759436e07460a8f6",
+    "tests/power/analysis/test_load_flow.py": "bfeba35c22a0a4c2ae634b25604c43758b2be0ee4dc64d891a095e59faf7dc8a",
+    "tests/power/analysis/test_load_flow_inputs_7106.py": "17bcf17fecea019b3182594b23d4610539687427f7ffeb62fef19444dadc21ea",
+    "tests/power/microgrid/test_bess_controller.py": "2ef7cf2276d624cc2708d25f955e16752d5f3cb91a6d6289f70e074e74583169",
+    "tests/power/microgrid/test_bess_inputs_7106.py": "66db7778f5e9785419e9ec8cda70ddfb675d9144a159bb352de50463618bac6d",
     "tests/power/microgrid/test_droop_control.py": "9d3c23f83ee9fd299341322c55ee60066041b86deac9b3b2a19b95e78cd1040f",
     "tests/power/microgrid/test_droop_inputs_7106.py": "a57626171573a8a94649dbcb6799c8f711725aee4d127d158caebe4e05bd6496",
-    "tests/reporting/test_power_module_report.py": "144f889ab1170615ec9bddcf5e8d5e5a09a4d8ea898b74b97835283a042007ca"
+    "tests/reporting/test_power_module_report.py": "ad4c333f1fbcf3151c7a894dc1ba441370c93bbdd67045bd6dfc2a190b75e050"
   }
 }

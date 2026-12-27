@@ -177,3 +177,26 @@ def test_lh2_lhv_and_latent_heat_cite_checkable_sources():
     assert "[S]" in lhv and "241.826" in lhv and "2.01588" in lhv and "not confirmed" in lhv
     assert round(241.826 / 2.01588, 4) == 119.9605 and round(241.826 / 2.01588, 2) == 119.96
     assert "Table 13" in hvap and round(446.06 - (-0.00251)) == 446
+
+
+def assert_trade_study_oracle(ts):
+    """Revision C: cube law from 950 kW at 10 kn; curve (8, 500)-(12, 1600)."""
+    assert ts["inputs"]["speeds_kn"] == [6.0, 8.0, 10.0, 12.0]
+    for got, want in zip(ts["cube_law_kw"], (205.2, 486.4, 950.0, 1641.6), strict=True):
+        assert got == pytest.approx(want, rel=1e-9)
+    assert ts["curve_kw"] == pytest.approx(500.0 + 1100.0 * 2.0 / 4.0, rel=1e-12)
+    assert ts["f8_zero_iterations"].startswith("ValueError: max_iterations")
+    assert ts["f9_zero_reference_speed"].startswith("ValueError: reference_speed_kn")
+    assert ts["f10_wind_only_saving_percent"] is None
+
+
+def test_trade_study_matches_hand_calculation():
+    assert_trade_study_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8"))["trade_study"])
+    assert_trade_study_oracle(builder().calculate()["trade_study"])
+
+
+def test_wrong_trade_study_value_fails_oracle():
+    data = builder().calculate()["trade_study"]
+    data["cube_law_kw"][3] = 950.0 * 1.2  # linear, not the cube law
+    with pytest.raises(AssertionError):
+        assert_trade_study_oracle(data)

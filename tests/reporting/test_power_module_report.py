@@ -6,6 +6,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,82 @@ def assert_oracle(data):
     assert data["inputs"]["load_sweep_kw"] == [300, 600, 900, 1200, 1400, 1450, 1500, 1800]
     for load, row in zip(data["inputs"]["load_sweep_kw"], data["load_sweep"], strict=True):
         assert_row(row, load)
+    assert_load_flow_oracle(data["load_flow"])
+    assert_bess_oracle(data["bess"])
+
+
+def hand_bess_limits(soc):
+    """100 kWh, 50 kW, SOC 0.10 to 0.90, 0.05 derating band, 0.20 island reserve:
+    (discharge, island discharge, charge) [kW]."""
+    def derate(margin):
+        return 0.0 if margin <= 0 else 50.0 * min(1.0, margin / 0.05)
+    return derate(soc - 0.10), derate(soc - 0.30), derate(0.90 - soc)
+
+
+def assert_bess_oracle(b):
+    assert b["inputs"]["soc_sweep"] == [0.1, 0.12, 0.15, 0.3, 0.32, 0.35, 0.5, 0.85, 0.87, 0.9]
+    for row in b["soc_sweep"]:
+        hand = hand_bess_limits(row["soc"])
+        got = (row["max_discharge_kw"], row["max_discharge_island_kw"], row["max_charge_kw"])
+        assert got == pytest.approx(hand, abs=1e-9), row["soc"]
+    w = b["worked"]
+    assert w["setpoint_kw"] == 50.0  # 80 kW asked, clamped to the 50 kW rating
+    assert w["soc_after"] == pytest.approx(0.5 - 50.0 * 0.5 / 100.0, abs=1e-12)  # 0.25
+    assert w["island_discharge_after_kw"] == 0.0  # 0.25 is below the 0.30 island floor
+    assert w["discharge_after_kw"] == 50.0
+    assert w["charge_request_kw"] == pytest.approx(-30.0, abs=1e-9)  # at SOC 0.87
+    # F13: 50 kW for 2 h asks 100 kWh; 40 kWh lie above soc_min; SOC is clamped.
+    assert w["f13_soc_after"] == 0.1
+    assert w["f13_energy_asked_kwh"] == 100.0 and w["f13_energy_available_kwh"] == pytest.approx(40.0)
+    assert w["f13_energy_delivered_kwh"] == pytest.approx(40.0, abs=1e-9)  # F13 fixed: 40 of 100 kWh
+    for key in ("f11_nan_soc", "f11_zero_capacity", "f12_nan_request", "f12_negative_dt"):
+        assert b[key].startswith("ValueError"), key
+
+
+def test_wrong_bess_value_fails_oracle():
+    data = builder().calculate()
+    data["bess"]["soc_sweep"][1]["max_discharge_kw"] += 1.0
+    with pytest.raises(AssertionError):
+        assert_bess_oracle(data["bess"])
+
+
+def hand_two_bus(p):
+    """Lossless 1 pu slack, x = 0.1 pu, unity-pf load p: (V2, angle2 [deg], Q1), high-voltage root."""
+    c = (1.0 - (p / 5.0) ** 2) ** 0.5
+    return ((1.0 + c) / 2.0) ** 0.5, -math.degrees(0.5 * math.asin(p / 5.0)), 5.0 * (1.0 - c)
+
+
+def assert_load_flow_oracle(lf):
+    assert lf["inputs"]["p_load_pu"] == [1.0, 2.0, 3.0, 4.0, 4.9, 5.5]
+    cases = {c["p_load_pu"]: c for c in lf["cases"]}
+    # The solver stops at a 1e-6 pu mismatch; 1e-5 bounds the state error here.
+    for p in (1.0, 2.0, 3.0, 4.0, 4.9):
+        c = cases[p]
+        assert c["converged"] is True
+        v2, angle2, q1 = hand_two_bus(p)
+        b1, b2 = c["bus_results"]
+        assert b1["v_pu"] == 1.0 and b1["angle_deg"] == 0.0
+        assert b2["v_pu"] == pytest.approx(v2, abs=1e-5)
+        assert b2["angle_deg"] == pytest.approx(angle2, abs=1e-5)
+        assert b1["p_net_pu"] == pytest.approx(p, abs=1e-5)
+        assert b1["q_net_pu"] == pytest.approx(q1, abs=1e-5)
+        (br,) = c["branch_results"]
+        assert br["p_loss_pu"] == pytest.approx(0.0, abs=1e-9)
+        assert br["q_loss_pu"] == pytest.approx(q1, abs=1e-5)
+    # Closed-form spot values of section 5.
+    assert hand_two_bus(3.0)[0] == pytest.approx(0.9 ** 0.5, rel=1e-12)
+    assert hand_two_bus(4.0)[2] == pytest.approx(2.0, rel=1e-12)
+    assert cases[5.5] == {"p_load_pu": 5.5, "converged": False, "iterations": 50}
+    assert lf["f8_unknown_bus"].startswith("ValueError") and "bus 9" in lf["f8_unknown_bus"]
+    assert lf["f8_self_loop"].startswith("ValueError") and "same bus" in lf["f8_self_loop"]
+    assert lf["f9_nan_tap"].startswith("ValueError") and "finite" in lf["f9_nan_tap"]
+
+
+def test_wrong_load_flow_value_fails_oracle():
+    data = builder().calculate()
+    data["load_flow"]["cases"][2]["bus_results"][1]["v_pu"] += 1e-3
+    with pytest.raises(AssertionError):
+        assert_load_flow_oracle(data["load_flow"])
 
 
 def test_committed_results_match_hand_calculation():
@@ -103,6 +180,20 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+    assert "<b>F13, fixed in revision E.</b>" in text and "<b>F13, open.</b>" not in text
+    assert "<b>F10, fixed in revision F except PV reactive limits.</b>" in text
+    assert "<b>F10, open.</b>" not in text
+
+
+def test_f10_load_flow_flags_low_voltage_and_drops_non_converged_values():
+    lf = builder().calculate()["load_flow"]
+    low = lf["f10_low_voltage"]
+    # Closed form at 3 pu: V2 = 0.9**0.5 = 0.948683 pu, below the 0.95 pu floor.
+    assert low["v_pu"] == pytest.approx(0.9 ** 0.5, abs=1e-5)
+    assert low["v_status"] == "low" and low["voltage_violations"] == [2]
+    past = lf["f10_not_converged"]
+    assert past["converged"] is False
+    assert past["bus_results"] == [] and past["branch_results"] == []
 
 
 def test_sweep_covers_the_single_unsaturated_machine():

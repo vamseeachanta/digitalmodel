@@ -1,0 +1,1 @@
+- Add the AIC-09 survey of floating data centres with cooling, power and economic calculations and offline checks (#5855).

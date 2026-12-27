@@ -40,6 +40,15 @@ def test_other_triplets_are_not_called_converged(f, state):
     assert (u["U_fine_pct"] is None) == (state == "divergent")
 
 
+def test_oscillatory_uncertainty_is_half_the_range():
+    # ITTC 7.5-03-01-01 (rev. 03, 2017), condition (ii): U = 1/2 (S_U - S_L).
+    # Coarse to fine 1.0, 1.1, 1.05: R = e21/e32 = 0.05/-0.1 = -0.5 (oscillatory);
+    # U = (1.1 - 1.0) / 2 = 0.05, which is 100 x 0.05 / 1.05 = 4.76190 % of the fine value.
+    u = load("study").uncertainty([4, 2, 1], [1.0, 1.1, 1.05])
+    assert u["R"] == pytest.approx(-0.5, rel=1e-12)
+    assert u["U_fine_pct"] == pytest.approx(100 * 0.05 / 1.05, rel=1e-12)
+
+
 
 @pytest.mark.parametrize("f", [[1.0, 1.0, 1.1], [1.0, 1.0, 0.9], [2, 2, 3]])
 def test_equal_coarse_pair_with_moving_fine_grid_claims_no_uncertainty(f):

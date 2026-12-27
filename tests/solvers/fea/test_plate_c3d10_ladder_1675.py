@@ -83,3 +83,28 @@ def test_c3d10_receipt_agrees_with_the_screen():
     assert MESH_CHANGE_LIMIT_PCT == receipt["criterion"]["limit_pct"]
     for sxx, kt in zip(ladder["hole_sxx_mpa"], ladder["kt"]):
         assert kt == pytest.approx(sxx / 100.0, rel=1e-12)
+
+
+def test_c3d10_receipt_states_the_null_order_as_a_reporting_policy():
+    """Celik et al. (2008) Eqs. 3a-3c define p for oscillatory triplets.
+
+    Eq. 3a takes |e32 / e21| and Eq. 3c a sign term; q(p) = 0 for constant r.
+    On the receipt's Kt this gives p = ln(0.04390 / 0.00877) / ln 2 = 2.3236,
+    so the null order is this implementation's monotone-only restriction,
+    not a quantity Celik leaves undefined (after-merge read of #8516).
+    """
+    from math import log
+
+    ladder = json.loads(RECEIPT.read_text(encoding="utf-8"))["ladder"]
+    kt3, kt2, kt1 = ladder["kt"]
+    e21, e32 = kt2 - kt1, kt3 - kt2
+    assert e32 / e21 < 0  # oscillatory convergence (Celik, after Eq. 3c)
+    p_celik = log(abs(e32 / e21)) / log(ladder["rim_sizes_mm"][0] / ladder["rim_sizes_mm"][1])
+    assert p_celik == pytest.approx(2.3235721919779877, rel=1e-12)
+    # The screen still reports no order for an oscillating triplet ...
+    study = MeshStudy(tuple(ladder["rim_sizes_mm"]), tuple(ladder["kt"]))
+    assert study.observed_order is None and ladder["observed_order_last_three"] is None
+    # ... and the receipt must say that is a policy, not Celik's undefinedness.
+    basis = ladder["observed_order_basis"]
+    assert "not defined" not in basis
+    assert "oscillatory" in basis and "policy" in basis
