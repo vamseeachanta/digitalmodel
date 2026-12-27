@@ -737,3 +737,117 @@ def test_beyond_table_accepts_numpy_integer_types_everywhere():
         limit_value=np.int16(2), sentinel_ratio=np.int64(1000),
     )
     assert result["legacy_linear_value"] == pytest.approx(1.1)
+
+
+def _on_prism_side(ratio):
+    """Independent restatement of the documented tolerant bound rule."""
+    return ratio >= 1 or math.isclose(ratio, 1, rel_tol=1e-9)
+
+
+@pytest.mark.parametrize(
+    "length, width, height, axes_hit, low, high",
+    [
+        # x face (a,b,c) = (0.3, 0.1*3, 0.3), 0.1*3 = 0.30000000000000004:
+        # c/b = 0.9999999999999998, c/a = 1.0; z face is the same triple.
+        (0.3, 0.1 * 3, 0.3, ("x", "z"), 0.9999999999999998, 1.0),
+        # x face (0.3, 0.3, 0.30000000000000004) sorts to a=0.3, b=0.3...04,
+        # c=0.3; the y face is the same triple.
+        (0.3, 0.3, 0.30000000000000004, ("x", "y"), 0.9999999999999998, 1.0),
+        # Non-decimal: a=1, b=1+1e-10, c=1. c/b = 1/(1+1e-10) = 0.9999999999,
+        # c/sqrt(ab) = 0.99999999995 < 1 (plate), c/a = 1 (prism).
+        (1, 1 + 1e-10, 1, ("x", "z"), 0.9999999999, 1.0),
+    ],
+)
+def test_legacy_plate_with_bound_on_unity_is_sensitive(
+    length, width, height, axes_hit, low, high
+):
+    """Legacy ratio just under 1 takes plate; c/a = 1 is prism, so the branch
+    changes across the bounds and the record must not say BRANCH_STABLE."""
+    axes = qualify_rectangular_h103(length_m=length, width_m=width, height_m=height)[
+        "axes"
+    ]
+    for axis in axes_hit:
+        row = axes[axis]
+        assert row["streamwise_aspect_ratio"] < 1
+        assert row["drag_branch"] == "plate"
+        assert row["streamwise_ratio_bounds"] == pytest.approx((low, high), abs=1e-15)
+        assert row["streamwise_ratio_bounds"][1] == 1.0
+        assert row["drag_branch_sensitivity"] == "BRANCH_SENSITIVE"
+
+
+def test_square_face_ratio_just_under_unity_is_sensitive():
+    """a = b = 1, c = 1 - 5e-10: all three ratios are 1 - 5e-10. The solver
+    takes plate (strict < 1) while the bound rule calls it prism (within
+    rel_tol=1e-9), so the record is sensitive. c = 1 - 2e-9 is outside the
+    tolerance: plate on every reference, stable."""
+    near = qualify_rectangular_h103(length_m=1 - 5e-10, width_m=1, height_m=1)
+    row = near["axes"]["x"]
+    assert row["drag_branch"] == "plate"
+    assert row["drag_branch_sensitivity"] == "BRANCH_SENSITIVE"
+    far = qualify_rectangular_h103(length_m=1 - 2e-9, width_m=1, height_m=1)
+    row = far["axes"]["x"]
+    assert row["drag_branch"] == "plate"
+    assert row["drag_branch_sensitivity"] == "BRANCH_STABLE"
+
+
+def test_numpy_integer_dimensions_report_the_legacy_side():
+    """(4, 1, 1) as np.int64/np.int32/np.uint8: z face (1, 4, 1), bounds
+    (0.25, 1.0), legacy 1/sqrt(4) = 0.5 plate, so sensitive; x face (1, 1, 4)
+    gives 4 on every reference, prism, stable."""
+    axes = qualify_rectangular_h103(
+        length_m=np.int64(4), width_m=np.int32(1), height_m=np.uint8(1)
+    )["axes"]
+    assert axes["z"]["streamwise_aspect_ratio"] == 0.5
+    assert axes["z"]["drag_branch"] == "plate"
+    assert axes["z"]["drag_branch_sensitivity"] == "BRANCH_SENSITIVE"
+    assert axes["x"]["streamwise_ratio_bounds"] == (4.0, 4.0)
+    assert axes["x"]["drag_branch_sensitivity"] == "BRANCH_STABLE"
+
+
+def test_decimal_grid_stable_flag_implies_bounds_on_reported_branch():
+    """Property over literal k/10 and decimal-built 0.1*k sizes, k=1..10.
+
+    The union has 13 distinct floats (0.1*3, 0.1*6 and 0.1*7 differ from
+    0.3, 0.6 and 0.7 by one ulp), so near-unity ratios occur. The legacy ratio
+    lies within the bounds, and BRANCH_STABLE holds exactly when both bounds
+    sit on the reported branch's side (21 records broke this before the fix).
+    """
+    sizes = sorted({k / 10 for k in range(1, 11)} | {0.1 * k for k in range(1, 11)})
+    assert len(sizes) == 13
+    for length in sizes:
+        for width in sizes:
+            for height in sizes:
+                axes = qualify_rectangular_h103(
+                    length_m=length, width_m=width, height_m=height
+                )["axes"]
+                for row in axes.values():
+                    low, high = row["streamwise_ratio_bounds"]
+                    assert low <= row["streamwise_aspect_ratio"] <= high
+                    on_branch = row["drag_branch"] == "prism"
+                    stable = _on_prism_side(low) == _on_prism_side(high) == on_branch
+                    assert row["drag_branch_sensitivity"] == (
+                        "BRANCH_STABLE" if stable else "BRANCH_SENSITIVE"
+                    )
+
+
+@pytest.mark.parametrize("field", ["length_m", "width_m", "height_m"])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        float("nan"),
+        np.float64("nan"),
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-01-01"),
+        np.ma.array(1.0, mask=True),
+        np.complex128(1),
+        datetime.date(2026, 1, 1),
+        "1e",
+        np.array([1.0]),
+    ],
+)
+def test_every_dimension_refuses_numpy_and_nan_inputs(field, invalid):
+    """validate.positive refuses these before any branch or bound is formed."""
+    inputs = dict(length_m=1, width_m=1, height_m=1)
+    inputs[field] = invalid
+    with pytest.raises((TypeError, ValueError), match=field):
+        qualify_rectangular_h103(**inputs)
