@@ -473,6 +473,10 @@ def _apply_overrides(
             raise ValueError(f"environment {env_name!r} not in matrix.environments")
         spec.environment.waves = env_var.waves
         spec.environment.current = env_var.current
+        # The base raw rows belong to the replaced profile; a kept row whose
+        # depth and factor match the new profile would rotate it.
+        spec.environment.raw_properties.pop(
+            "CurrentDepth, CurrentFactor, CurrentRotation", None)
         spec.environment.wind = env_var.wind
 
     if "soil" in combo and matrix.soils:

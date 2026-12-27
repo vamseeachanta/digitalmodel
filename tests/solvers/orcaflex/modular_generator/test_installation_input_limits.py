@@ -177,3 +177,23 @@ def test_buoyancy_bounds(end):
     )
     with pytest.raises(ValueError, match="arc_length|buoyancy"):
         ProjectInputSpec(**data).get_buoyancy_module_positions()
+
+
+def test_named_support_diameter_kept_when_station_omits_it():
+    # Orcina Supports, Support type data: contact radius = Diameter / 2.
+    spec = _make_floating_spec(roller_arrangement={
+        "type": "flat",
+        "stations": [dict(position=[0, 0, 0], support_type="Deck", support_count=1)],
+    })
+    data = spec.model_dump(exclude_unset=True)
+    data["equipment"]["support_types"] = [
+        {"name": "Deck", "geometry": "Flat", "diameter": 1.2, "flat_length": 3}]
+    spec = ProjectInputSpec(**data)
+    assert "diameter" not in spec.equipment.roller_arrangement.stations[0].model_fields_set
+    context = BuilderContext()
+    types = {s["Name"]: s for s in SupportsBuilder(spec, context).build()["SupportTypes"]}
+    (buoy,) = RollerBuilder(spec, context).build()["buoys"]
+    used = types[buoy["Supports"][0]["SupportType"]]
+    assert used["Diameter"] / 2 == pytest.approx(0.60)
+    assert used["Geometry"] == "Flat" and used["FlatSupportLength"] == 3
+    assert types["Deck"]["Diameter"] == 1.2

@@ -9,10 +9,16 @@ from ._buoy_geometry import DEFAULT_WIREFRAME_EDGES, DEFAULT_WIREFRAME_VERTICES
 
 
 def roller_types(equipment):
-    """Resolve each station to a type with one diameter and friction pair."""
+    """Resolve each station to a type with one diameter and friction pair.
+
+    A station that omits ``diameter`` and names an ``equipment.support_types``
+    geometry takes that geometry's diameter, not the 0.5 m station default.
+    The returned station is a copy carrying the diameter that is written.
+    """
     arrangement = equipment.get_effective_rollers()
     if not arrangement:
         return []
+    geometry = {g.name: g.diameter for g in equipment.support_types}
     reserved = {r.support_type for r in equipment.stinger.rollers} if equipment.stinger else set()
     if equipment.tugs:
         reserved.add("Support type1")
@@ -22,6 +28,8 @@ def roller_types(equipment):
     result = []
     for i, station in enumerate(arrangement.stations, 1):
         base = station.support_type
+        if "diameter" not in station.model_fields_set and base in geometry:
+            station = station.model_copy(update={"diameter": geometry[base]})
         key = (base, station.diameter, station.friction_coefficient)
         if key not in types:
             name = base

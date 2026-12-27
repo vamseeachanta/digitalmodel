@@ -35,8 +35,8 @@ catalogue ``data/mooring_chain`` (``mooring_chain_cases.chain_properties``) and
 anchor (End A) to the fairlead (End B), as the modular-generator router builds
 them. A chain bridges only with a cited breaking load (R4 today) and a grade the
 modular generator knows (ORQ is refused). The chain mass is the router's
-studless 0.0199 d^2 kg/m for every grade, and ``mass_note`` reports the
-difference from the catalogue. Every spread (single or composite segment) refuses a fairlead at or below the
+Orcina mass for the selected construction (studless 0.0199 d^2, studlink
+0.0219 d^2 kg/m), and ``mass_note`` reports the difference from the catalogue. Every spread (single or composite segment) refuses a fairlead at or below the
 seabed, a fairlead radius not smaller than the anchor radius, and a leg not
 longer than the straight anchor-to-fairlead distance; no catenary or
 pretension check is made here. A fairlead above the waterline (z > 0, a deck
@@ -71,6 +71,7 @@ from digitalmodel.data_systems.mooring_chain_cases import chain_properties
 from digitalmodel.parametrics.case_spec import validate_case_spec
 from digitalmodel.parametrics.case_spec_orcaflex import to_modular_spec
 from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import (
+    CHAIN_CONSTRUCTIONS,
     CHAIN_DATABASE,
     POLYESTER_DEFAULTS,
     WIRE_ROPE_DEFAULTS,
@@ -178,7 +179,7 @@ def chain_segment(grade: str, diameter_mm: float, construction: str, *, length_m
         if props[key] is None:
             raise ValueError(props["sources"][key])
     d = props["nominal_diameter_mm"]
-    router = CHAIN_DATABASE[grade]["mass_coeff"] * d**2 * 1000.0
+    router = CHAIN_CONSTRUCTIONS[construction]["mass_coeff"] * d**2 * 1000.0
     catalogue = props["mass_in_air_kg_per_m"]
     sources = props.pop("sources")
     props["source"] = "; ".join(f"{k}: {v}" for k, v in sources.items())
@@ -206,6 +207,7 @@ def _neutral_segment(segment: dict[str, Any]) -> dict[str, Any]:
         out = {"type": segment["segment_type"], **out}
     if segment["segment_type"] == "chain":
         out["grade"] = props["grade"]
+        out["construction"] = props["construction"]
     return out
 
 

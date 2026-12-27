@@ -143,3 +143,34 @@ def test_singular_attitude(sign):
 def test_finite_attitude():
     with pytest.raises(ValueError, match="finite"):
         buoy_attitude([[1, 0, math.nan], [0, 1, 0], [0, 0, 1]])
+
+
+def test_studlink_chain_keeps_its_construction():
+    # Orcina Chain, studlink: 21.9 d² te/m, OD 1.89 d, Cd 2.6 normal, 1.4 axial.
+    # 100 mm: 0.219 - 1.025 * pi/4 * 0.189² = 0.1902445 te/m -> 1.86565 kN/m.
+    from digitalmodel.data_systems import mooring_chain_cases as chain
+
+    (case,) = chain.expand_cases(water_depths_m=[500], diameters_mm=[100], grades=["R4"],
+                                 constructions=["studlink"], line_length_m=[1000])
+    segment = MooringSegment(**chain.to_modular_segment(case))
+    linetype = MooringRouter()._segment_to_linetype(segment)
+    p = linetype["properties"]
+    assert p["MassPerUnitLength"] == pytest.approx(0.219)
+    assert p["EA"] == pytest.approx(1_010_000)
+    assert p["OD"] == pytest.approx(0.189)
+    assert p["Cd"] == [2.6, None, 1.4]
+    assert submerged_weight(p) == pytest.approx(1.86565, abs=5e-6)
+    assert linetype["name"] != MooringRouter()._linetype_name(
+        segment.model_copy(update={"construction": None}))
+
+
+@pytest.mark.parametrize("value", ["studded", True, 1, math.nan])
+def test_chain_construction_domain(value):
+    data = dict(type="chain", diameter=0.1, length=200, grade="R4", construction=value)
+    with pytest.raises(ValueError, match="construction"):
+        MooringSegment(**data)
+
+
+def test_construction_is_chain_only():
+    with pytest.raises(ValueError, match="construction"):
+        MooringSegment(type="wire_rope", diameter=0.076, length=200, construction="studless")

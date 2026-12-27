@@ -71,6 +71,19 @@ CHAIN_DATABASE: dict[str, dict[str, float]] = {
     },
 }
 
+# Construction-dependent chain data, Orcina OrcaFlex help "Chain" (d in m):
+# mass 19.9 d^2 (studless) or 21.9 d^2 te/m (studlink); displacement OD 1.80 d
+# or 1.89 d; normal drag Cd 2.4 or 2.6 on d; axial drag Cd 1.15 or 1.4 on
+# d/pi; EA 0.854e8 d^2 or 1.01e8 d^2 kN. Added mass 1.0 normal, 0.5 axial.
+# https://www.orcina.com/webhelp/OrcaFlex/Content/html/Chain.htm
+# The grade table above holds the studless values; studlink replaces them.
+CHAIN_CONSTRUCTIONS: dict[str, dict[str, float]] = {
+    "studless": {"mass_coeff": 0.0199e-3, "od_factor": 1.80, "cd": 2.4,
+                 "cd_axial": 1.15, "ea_coeff": 0.854},
+    "studlink": {"mass_coeff": 0.0219e-3, "od_factor": 1.89, "cd": 2.6,
+                 "cd_axial": 1.4, "ea_coeff": 1.01},
+}
+
 # Default wire rope properties (6x36 IWRC, as in the curated library
 # components docs/domains/orcaflex/library/line_types/wire_rope_*.yml).
 # EA (kN) = ea_coeff * d^2 * 100   where d = diameter in mm
@@ -206,10 +219,11 @@ class MooringRouter(BaseRouter):
         mbl = seg.breaking_load if seg.breaking_load else (
             db["mbl_coeff"] * d_mm ** 2 * (44 - 0.08 * d_mm)
         )
-        mass = db["mass_coeff"] * d_mm ** 2
-        ea = seg.axial_stiffness if seg.axial_stiffness else db["ea_coeff"] * d_mm ** 2 * 100
+        kind = CHAIN_CONSTRUCTIONS[seg.construction or "studless"]
+        mass = kind["mass_coeff"] * d_mm ** 2
+        ea = seg.axial_stiffness if seg.axial_stiffness else kind["ea_coeff"] * d_mm ** 2 * 100
 
-        # Orcina Chain (studless). Normal drag uses d, axial drag uses
+        # Orcina Chain, by construction. Normal drag uses d, axial drag uses
         # circumference pi * (d/pi). Keep the original contact envelope.
         name = self._linetype_name(seg)
 
@@ -217,7 +231,7 @@ class MooringRouter(BaseRouter):
             "name": name,
             "properties": {
                 "Category": "General",
-                "OD": 1.8 * seg.diameter,
+                "OD": kind["od_factor"] * seg.diameter,
                 "OuterContactDiameter": 2 * seg.diameter,
                 "NormalDragLiftDiameter": seg.diameter,
                 "AxialDragLiftDiameter": seg.diameter / math.pi,
@@ -227,7 +241,7 @@ class MooringRouter(BaseRouter):
                 "EI": [0, None],
                 "GJ": 0,
                 "PoissonRatio": 0.5,
-                "Cd": [db["cd"], None, 1.15],
+                "Cd": [kind["cd"], None, kind["cd_axial"]],
                 "Ca": [db["ca"], None, 0.5],
                 "Cm": [None, None, None],
                 "CompressionIsLimited": "Yes",
@@ -485,7 +499,7 @@ class MooringRouter(BaseRouter):
     def _linetype_name(seg: MooringSegment) -> str:
         """Generate a consistent line type name for deduplication.
 
-        Format: {type}_{diameter_mm}mm[_{grade}][_mbl{kN}][_ea{kN}][_mu{friction}].
+        Format: {type}_{diameter_mm}mm[_{grade}][_studlink][_mbl{kN}][_ea{kN}][_mu{friction}].
         Each segment override that changes the exported line-type data is part
         of the name, so that de-duplication by name cannot merge it with the
         material default or with another override:
@@ -507,6 +521,8 @@ class MooringRouter(BaseRouter):
         if seg.type == MooringSegmentType.CHAIN:
             grade = seg.grade.value if seg.grade else "R3"
             name = f"chain_{d_mm}mm_{grade}"
+            if seg.construction == "studlink":
+                name += "_studlink"
         elif seg.type == MooringSegmentType.WIRE_ROPE:
             name = f"wire_{d_mm}mm"
         elif seg.type in (MooringSegmentType.HMPE, MooringSegmentType.NYLON):

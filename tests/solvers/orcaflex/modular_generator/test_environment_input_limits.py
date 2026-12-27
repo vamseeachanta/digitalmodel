@@ -39,6 +39,27 @@ def test_rotation_at_scaled_depth():
     assert spec.environment.raw_properties[key][-1] == [100, 0.5, 90]
 
 
+def test_replaced_current_drops_base_rotation():
+    # Orcina current variation data. After the 200 m sweep the base row
+    # [100, 0.5, 90] matches the replacement profile's [100, 0.5]; its
+    # rotation would turn the 30° current to 120° at 100 m.
+    key = "CurrentDepth, CurrentFactor, CurrentRotation"
+    spec = _make_env_spec(current=dict(speed=2, profile=[[0, 1], [50, 0.5], [100, 0.2]]),
+                          raw_properties={key: [[0, 1, 0], [50, 0.5, 90], [100, 0.2, 60]]})
+    base = spec.environment
+    replacement = dict(name="storm", waves=base.waves.model_dump(), wind=base.wind.model_dump(),
+                       current=dict(speed=1, direction=30,
+                                    profile=[[0, 1], [100, 0.5], [200, 0.1]]))
+    campaign = CampaignSpec(base=spec, campaign={"water_depths": [200],
+                                                 "environments": [replacement]},
+                            output_naming="{base_name}_{water_depth}_{environment}")
+    _, run = next(campaign.generate_run_specs())
+    env = _build(run)
+    assert env[key] == [[0, 1, 0], [100, 0.5, 0], [200, 0.1, 0]]
+    assert env["RefCurrentDirection"] == 30
+    assert spec.environment.raw_properties[key][1] == [50, 0.5, 90]
+
+
 def test_global_azimuth_contract():
     # Orcina direction conventions. North at global 90°, bearing 30° goes to 60°.
     for model in (WaveTrain, Current, Wind):
