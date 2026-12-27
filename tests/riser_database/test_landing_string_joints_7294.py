@@ -232,3 +232,20 @@ def test_surface_torque_is_checked(rows):
     with pytest.raises(ValueError):
         lsj.tension_screen([(rows["DP-6.625-04"]["id"], 10)],
                            **(INPUTS | {"surface_torque_n_m": float("inf")}))
+
+
+def test_stationary_bottom_bore_governs(rows):
+    inputs = dict(INPUTS, payload_n=1e5, overpull_n=0, outside_fluid_density_kg_m3=1025, inside_fluid_density_kg_m3=2200,
+                  surface_pressure_pa=80e6, allowable_ratio=0.6)
+    result = lsj.tension_screen([(rows["DP-6.625-04"]["id"], 300)], **inputs)
+    # Lame bore equivalent stress at 2916.0216 m, differential pressure 113.601 MPa.
+    assert result["sections"][0]["von_mises_max_pa"] / 1e6 == pytest.approx(575.885, abs=0.001)
+    assert result["governing"]["utilisation"] == pytest.approx(1.0312, abs=0.0001)
+
+
+
+@pytest.mark.parametrize("key,value", [("capacity_l_m", 23.31), ("capacity_l_m", 0),
+                                       ("adjusted_weight_lb_ft", -1), ("built_in_length_ft", 0)])
+def test_equivalent_section_requires_positive_steel_and_length(key, value):
+    with pytest.raises(ValueError, match=key):
+        lsj.equivalent_section({**lsj.load_joints()[0], key: value})

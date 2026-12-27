@@ -31,7 +31,7 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "D", "date": "2026-12-26", "change":
             "Add the Fp and FLP fitting-factor helpers to Table A (issue #2003); repin the reviewed source."},
            {"revision": "E", "date": "2026-12-26", "change":
-            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main. No reported value changes."}]
+            "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {

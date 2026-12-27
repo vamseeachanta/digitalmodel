@@ -5,7 +5,9 @@ Each row is read from the cited rig records in
 securities filings, keys S1 to S5); no value is copied into this module or
 the stack-up catalogue. A row gives the rig's designed and outfitted water
 depth, its BOP stacks (highest rating and number of stacks) and its hookload,
-with the source key of each field.
+with the source key of each field. The S3 to S5 stack records give an
+18.75 in nominal BOP bore. Usable clearance is not established, and the
+interface supplies no bore dimension to the stack-up model.
 
 Unit conversions use exact definitions (NIST SP 811, 2008, Appendix B.9 and
 its footnote 22): 1 ft = 0.3048 m (bold, exact, in B.9) and 1 short ton =
@@ -123,7 +125,9 @@ def _systems(rec: dict[str, Any]) -> dict[str, Any]:
     riser = dict(rec["marine_riser"])
     riser["joint_length_m"] = _optional_ft_to_m(riser.get("joint_length_ft"), "joint_length_ft")
     t = dict(rec["riser_tensioners"])
-    count = int(positive("riser_tensioners count", t.get("count")))
+    count = t.get("count")
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+        raise ValueError("riser_tensioners count must be a positive integer")
     each = _kips(t.get("rating_each"), "rating_each")
     combined = _kips(t.get("combined_capacity"), "combined_capacity")
     t.update({
@@ -137,6 +141,16 @@ def _systems(rec: dict[str, Any]) -> dict[str, Any]:
     return {"marine_riser": riser, "riser_tensioners": t}
 
 
+class _RigLoader(yaml.SafeLoader):
+    """Keep YAML 1.1 base-60 scalars such as 12:30 out of numeric fields."""
+
+    def resolve(self, kind, value, implicit):
+        tag = super().resolve(kind, value, implicit)
+        if tag in ("tag:yaml.org,2002:int", "tag:yaml.org,2002:float") and ":" in value:
+            return self.DEFAULT_SCALAR_TAG
+        return tag
+
+
 def load_rig_interfaces(path: str | Path = RIG_FILE,
                         systems_path: str | Path = SYSTEMS_FILE) -> list[dict[str, Any]]:
     """Return one rig-interface row per rig record, in source order.
@@ -144,13 +158,19 @@ def load_rig_interfaces(path: str | Path = RIG_FILE,
     Raises:
         ValueError: a record lacks a water depth, BOP stack or hookload value,
             or a water depth or hookload is not a finite number above zero;
-            the riser-system file does not name the same rigs; or a tensioner
-            rating or capacity is not above zero or not in kips or st.
+            the riser-system file does not name each rig once, the count is
+            not a positive integer, or a tensioner rating or capacity is not
+            above zero or not in kips or st.
     """
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     rows = [_row(rig) for rig in data["rigs"]]
-    systems = yaml.safe_load(Path(systems_path).read_text(encoding="utf-8"))
-    by_rig = {rec["rig"]: rec for rec in systems["rigs"]}
+    systems = yaml.load(Path(systems_path).read_text(encoding="utf-8"), Loader=_RigLoader)
+    by_rig = {}
+    for rec in systems["rigs"]:
+        name = rec["rig"]
+        if name in by_rig:
+            raise ValueError(f"duplicate riser-system rig {name!r}")
+        by_rig[name] = rec
     names = [row["rig"] for row in rows]
     if sorted(by_rig) != sorted(names):
         raise ValueError(f"riser-system rigs {sorted(by_rig)} differ from the rig file {names}")
