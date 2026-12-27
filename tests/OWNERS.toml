@@ -1208,6 +1208,7 @@ tests = [
   "tests/orcaflex/test_report_builder.py",
   "tests/orcaflex/test_riser_config.py",
   "tests/orcaflex/test_riser_input_schema.py",
+  "tests/orcaflex/test_sacs_wf_local.py",
   "tests/orcaflex/test_synthetic_rope_design.py",
   "tests/orcaflex/test_viv_input_domains.py",
   "tests/orcaflex/test_viv_screening.py",
@@ -7174,6 +7175,13 @@ tests = [
   "tests/workflows/test_orcaflex_solver_thread_budget.py",
   "tests/workflows/test_parametric_run.py",
   "tests/workflows/test_sweep_catalog.py",
+]
+
+[sources."src/digitalmodel/orcaflex/data/"]
+tests = [
+  "tests/data_systems/data_procurement/test_catalogue_consistency_5426.py",
+  "tests/orcaflex/test_sacs_wf_local.py",
+  "tests/scripts/test_detect_touched_domains.py",
 ]
 
 [sources."src/digitalmodel/orcaflex/reporting/"]
