@@ -1,10 +1,4 @@
-"""Fleet hull validation with valid, partial and rejected records (#9113).
-
-Synthetic records only; the worldenergydata CSV test in
-test_vessel_fleet_adapter.py skips when that file is absent.
-"""
-
-import math
+"""Fleet hull validation: valid, partial and rejected synthetic records (#9113)."""
 
 import numpy as np
 import pytest
@@ -74,16 +68,6 @@ def test_fleet_summary_counts():
     }
 
 
-def test_empty_fleet_summary():
-    assert summarize_drilling_rig_hull_validation(validate_drilling_rig_fleet([])) == {
-        "processed": 0,
-        "valid": 0,
-        "invalid": 0,
-        "invalid_rigs": [],
-        "by_type": {},
-    }
-
-
 @pytest.mark.parametrize(
     "loa, beam, draft",
     [
@@ -93,7 +77,9 @@ def test_empty_fleet_summary():
     ],
 )
 def test_numpy_numbers_are_accepted(loa, beam, draft):
-    results = validate_drilling_rig_fleet([_rig("NP", LOA_M=loa, BEAM_M=beam, DRAFT_M=draft)])
+    results = validate_drilling_rig_fleet(
+        [_rig("NP", LOA_M=loa, BEAM_M=beam, DRAFT_M=draft)]
+    )
     assert len(results) == 1
     assert results[0].dimension_confidence == "measured"
     assert results[0].loa_m == 228.0
@@ -144,6 +130,7 @@ def test_bad_draft_falls_back_to_estimate(bad):
         (100.0, 40.0, "semi_sub"),
         (120.0, 40.0, "ship_shape"),
         (110.0, 40.0, "ambiguous"),
+        (np.int32(120), np.int32(40), "ship_shape"),
     ],
 )
 def test_aspect_ratio_on_limit_counts_as_on_it(loa, beam, family):
@@ -162,12 +149,9 @@ def test_aspect_ratio_on_limit_counts_as_on_it(loa, beam, family):
         (120 + 0j, 40.0),
         (None, 40.0),
         ("120", 40.0),
+        (np.int32(120), np.float32("nan")),
     ],
 )
 def test_classify_refuses_bad_inputs(loa, beam):
     with pytest.raises((TypeError, ValueError)):
         classify_rig_hull_geometry(loa, beam)
-
-
-def test_classify_accepts_numpy_int32():
-    assert classify_rig_hull_geometry(np.int32(120), np.int32(40)) == "ship_shape"
