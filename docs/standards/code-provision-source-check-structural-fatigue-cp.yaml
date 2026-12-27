@@ -74,6 +74,13 @@
 # to assumed: MIL-HDBK-1004/10 p. 104 repeats the TP-16 p. 5 sentence (the
 # code's cited source), and the code's 9,071.8 g lies 0.8 % above the top of
 # USNA's 45:1 range, which is not agreement under the rule above.
+#
+# Review round 6 (27 Dec 2026, the second reader): the NeqSim pin was read
+# through the GitHub API. Commit 308bef1d is dated 18 Nov 2026 (#5142), and
+# NorsokM506Rev2.java at that commit is git blob 6fb6544a. Its nine Kt
+# constants and equations give 4.78223 and 6.30919 mm/yr. ASME's own preview of
+# B31.4-2016 (issued 31 March 2016) lists Table 403.2.1-1 on PDF p. 4. It is
+# added as the 2016 contents source.
 meta:
   revision: "b19f094ba19d358e49f4bddbb8b5c26e0b3e75c2"
   observed_on: "2026-12-23"
@@ -398,7 +405,7 @@ provisions:
     followup: "#5897 replaced the simplified calculation and the expected failure. The test now checks 4.7822 mm/yr against the Rev. 2 implementation."
     finding: "An operator's open Java implementation of M-506 Rev. 2 (2005) gives the nine Kt constants (4.762 at 20 degC), the fugacity, f(pH) and shear equations; recomputed CR 4.762 x (5.1885 - 1.2353 x 4.6 + 0.0708 x 4.6^2) = 4.762 x 1.004248 = 4.78223 mm/yr, inside the test's 5 % band (4.524-5.000). The same Java equations give 6.30919 mm/yr at 60 degC, 40 bara, 1 mol% CO2, pH 4, 19 Pa. The NeqSim documentation page is not a source for either value: it describes a 2017 screening model, its example uses 60 degC, 100 bara, 2 mol% and pH 4.2, and it does not show 4.762 or Table 1. The earlier simplified model gave 0.826 mm/yr (#5789). Whether the 2017 edition changed Table 1 was not checked."
     sources:
-      - {title: "NeqSim NorsokM506Rev2.java", publisher: Equinor, year: 2026, url: "https://raw.githubusercontent.com/equinor/neqsim/308bef1dfb17a2c01ce6f6a22997e0b656d9dc75/src/main/java/neqsim/process/corrosion/NorsokM506Rev2.java", locator: "RATE_CONSTANT table; fugacityBar; phFactor knots 2 (20 degC) and 4 (60 degC, pH < 4.6)", value: "Kt 5/15/20/40/60/80/90/120/150 degC = 0.42/1.59/4.762/8.927/10.695/9.949/6.250/7.770/5.203", kind: operator-open-source}
+      - {title: "NeqSim NorsokM506Rev2.java", publisher: Equinor, year: 2026, url: "https://raw.githubusercontent.com/equinor/neqsim/308bef1dfb17a2c01ce6f6a22997e0b656d9dc75/src/main/java/neqsim/process/corrosion/NorsokM506Rev2.java", commit_date: "2026-11-18", blob: "6fb6544a1c22f6aaee252643efb4638d5654653a", locator: "RATE_CONSTANT table; fugacityBar; phFactor knots 2 (20 degC) and 4 (60 degC, pH < 4.6)", value: "Kt 5/15/20/40/60/80/90/120/150 degC = 0.42/1.59/4.762/8.927/10.695/9.949/6.250/7.770/5.203", kind: operator-open-source}
     checks:
       - {what: "earlier simplified model at 20 degC, 1 bar, pH 4.6, 19 Pa", expr: "(0.42 + 5*0.066)*(19/10)**0.15", value: 0.826}
       - {what: "CR at 20 degC, fCO2 1 bar, 19 Pa, pH 4.6", expr: "4.762*(5.1885 - 1.2353*4.6 + 0.0708*4.6**2)", value: 4.78223}
@@ -464,6 +471,7 @@ provisions:
     verdict: assumed
     finding: "403.2.1 exists (Table 403.2.1-1 in the 2016 and 2022 tables of contents); 403.2.2 and the A term not seen in a public source."
     sources:
+      - {title: "ASME B31.4-2016 preview (title page and contents)", publisher: ASME, year: 2016, url: "https://www.asme.org/getmedia/f01b24e0-3f31-4ac0-916b-6ecb2b1d9b64/35826.pdf#page=4", locator: "contents, Tables, PDF p. 4", value: "Table 403.2.1-1 Weld Joint Factors Applicable to Common Pipe Specifications (title only)", kind: standards-body}
       - {title: "ASME B31.4-2022 table of contents", publisher: ASME, year: 2022, url: "https://www.asme.org/getmedia/5b87b58b-6d3b-44b0-aa92-700af6074a06/b31-4_2022_toc.pdf#page=6", locator: "para 403, Table 403.2.1-1", value: "clause exists (title only)", kind: standards-body}
       - {title: "49 CFR 195.106", publisher: "US eCFR / LII", year: 2025, url: "https://www.law.cornell.edu/cfr/text/49/195.106", locator: "195.106(a)", value: "P = (2St/D) E F with nominal t; no allowance term", kind: regulator}
   - id: corrosion.b314.design_factor

@@ -503,6 +503,39 @@ def test_neqsim_source_revision(rows):
     assert "/308bef1dfb17a2c01ce6f6a22997e0b656d9dc75/" in source["url"]
 
 
+def test_neqsim_pin_date_blob_and_values(rows):
+    """Review round 6: the pin was read through the GitHub API. Commit 308bef1d
+    is dated 18 Nov 2026, and the Java file is blob 6fb6544a. Its Kt table
+    and equations give both checked rates."""
+    row = rows["cp.norsok_m506_expected_point"]
+    source, = row["sources"]
+    assert source["commit_date"] == "2026-11-18"
+    assert source["blob"] == "6fb6544a1c22f6aaee252643efb4638d5654653a"
+    kt = dict(zip((5, 15, 20, 40, 60, 80, 90, 120, 150),
+                  map(float, source["value"].split("= ")[1].split("/"))))
+    assert kt[20] == 4.762 and kt[60] == 10.695
+    # Knot 2 (20 degC, pH 4.6 is not below 4.6): quadratic f(pH); fCO2 1 bar, 19 Pa.
+    assert round(kt[20] * (5.1885 + 4.6 * (-1.2353 + 0.0708 * 4.6)), 5) == 4.78223
+    # Knot 4 (60 degC, pH 4 < 4.6): fugacityBar at 40 bara, 1 mol%, shear 19 Pa.
+    fco2 = 0.01 * 40 * 10 ** (40 * (0.0031 - 1.4 / (60 + 273.15)))
+    assert round(kt[60] * fco2 ** 0.62 * (1.836 - 0.1818 * 4), 5) == 6.30919
+    values = {c["value"] for c in row["checks"]}
+    assert {4.78223, 6.30919} <= values
+
+
+def test_b314_403_2_1_in_2016_and_2022_contents(rows):
+    """Review round 6: the 2016 contents claim rests on ASME's own preview."""
+    row = rows["corrosion.b314.ca.treatment"]
+    assert row["verdict"] == "assumed"
+    assert "2016 and 2022 tables of contents" in row["finding"]
+    by_year = {s["year"]: s for s in row["sources"] if s["publisher"] == "ASME"}
+    assert set(by_year) == {2016, 2022}
+    assert by_year[2016]["url"] == (
+        "https://www.asme.org/getmedia/f01b24e0-3f31-4ac0-916b-6ecb2b1d9b64/35826.pdf#page=4")
+    assert "PDF p. 4" in by_year[2016]["locator"]
+    assert "Table 403.2.1-1" in by_year[2016]["value"]
+
+
 def test_checklist_refuses_lost_calculation(audit):
     incomplete = deepcopy(audit)
     incomplete["provisions"][0]["checks"].pop()
