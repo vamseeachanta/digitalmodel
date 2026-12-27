@@ -31,8 +31,8 @@ from digitalmodel.subsea.pipeline.free_span.span_cases import (
 OD, WT, L = 0.3239, 0.0159, 20.0
 
 
-def _case(**overrides):
-    case = expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT}],
+def _case(pipe=None, **overrides):
+    case = expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT, **(pipe or {})}],
                         span_lengths_m=[L], gaps_m=[0.5], current_velocities_ms=[0.5],
                         water_depth_m=100.0, content_density_kgm3=0.0)[0]
     case = with_soil_stiffness(case, soil_stiffness_for_case(
@@ -72,13 +72,19 @@ def test_compression_lowers_frequency_by_axial_factor():
 
 
 def test_concrete_stiffness_factor_enters_frequency_and_pcr():
-    out = seabed_span_frequency_for_case(_case(geometry={"concrete_stiffness_factor": 0.25}))
+    # CSF credit needs a coating layer (a bare pipe takes none), so this case is coated.
+    out = seabed_span_frequency_for_case(_case(
+        pipe={"coatings": [{"name": "concrete", "thickness_m": 0.025, "density_kgm3": 2400.0}]},
+        geometry={"concrete_stiffness_factor": 0.25}))
     # beta falls by log10(1.25), so Leff changes; check the Sec. 6.7.2 form at that Leff.
+    # EI stays the steel pipe's; me includes the coating mass.
     ei = 207e9 * math.pi / 64 * (OD**4 - (OD - 2 * WT) ** 4)
+    me = out["m_effective_kgm"]
+    assert me > 205.229308
     for direction in ("cross_flow", "in_line"):
         le = out[direction]["leff_m"]
         assert out[direction]["fn_hz"] == pytest.approx(
-            3.56 * math.sqrt(1.25) * math.sqrt(ei / (205.229308 * le**4)), rel=1e-6)
+            3.56 * math.sqrt(1.25) * math.sqrt(ei / (me * le**4)), rel=1e-6)
         assert out[direction]["critical_buckling_load_n"] == pytest.approx(
             1.25 * 4.0 * math.pi**2 * ei / le**2, rel=1e-12)
 
