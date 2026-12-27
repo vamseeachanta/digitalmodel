@@ -1,1 +1,1 @@
-- Code sensitivity report revision G: the `morison` adapter worked by hand for a 1.5 m cylinder in 40 m (DNV-RP-C205 118,253.8 N; API RP 2A-WSD and ISO 19902 73,062.5 N; spread 1.6185, inertia coefficient the main cause). No code change.
+- Code sensitivity report revision G: the `morison` adapter worked by hand for a 1.5 m cylinder in 40 m (DNV-RP-C205 118,253.8 N; API RP 2A-WSD and ISO 19902 73,062.5 N; spread 1.6185, inertia coefficient the main cause). No code change; existing published values are unchanged.
