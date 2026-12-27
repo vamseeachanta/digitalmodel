@@ -75,3 +75,28 @@ def test_million_sample_broadband_matches_pylife():
     assert miner_damage(cycles["range"], cycles["count"]) == pytest.approx(
         miner_damage(reference.stress_range, reference.cycles), rel=1e-9, abs=0
     )
+
+
+@pytest.mark.parametrize("bad", [np.nan, None, True, "", [], -1, 0, 1e308])
+def test_malformed_method_cannot_silently_select_astm(bad):
+    with pytest.raises((TypeError, ValueError), match="method"):
+        RainflowCounter(method=bad)
+
+
+@pytest.mark.parametrize("bad", [np.nan, True, "2", "", [], -1, 0, 1e308])
+def test_rainflow_bin_count_must_be_a_positive_integer(bad):
+    with pytest.raises((TypeError, ValueError), match="bin_count"):
+        RainflowCounter(bin_count=bad)
+
+
+@pytest.mark.parametrize("bins", [10**400, np.timedelta64(2, "s")])
+def test_histogram_requires_a_representable_bin_count(bins):
+    with pytest.raises(ValueError, match="bin_count"):
+        RainflowCounter(bin_count=bins)
+
+
+def test_histogram_bin_edges_must_fit_numpy_byte_limit():
+    # A float64 array needs eight bytes for each of n + 1 edges.
+    max_edges = np.iinfo(np.intp).max // 8
+    with pytest.raises(ValueError, match="bin_count"):
+        RainflowCounter(bin_count=max_edges)
