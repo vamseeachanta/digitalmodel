@@ -708,10 +708,11 @@ _SEABED_SPAN_GAPS = (
     _EFFECTIVE_SPAN_GAPS[0],
     f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
     "held, so a case with sag is refused",
-    f"{NOT_ESTABLISHED}: the allowable span length and the fatigue screen still use "
-    "the caller boundary condition and L, not Leff (seabed_span_onset_for_case and "
-    "seabed_span_screen_for_case apply Leff to the onset screen and to the Sec. 2.3.3 "
-    "and 2.3.4 criteria at the case span)",
+    f"{NOT_ESTABLISHED}: in evaluate_case the allowable span length and the fatigue "
+    "screen still use the caller boundary condition and L, not Leff "
+    "(seabed_span_onset_for_case, seabed_span_screen_for_case and "
+    "seabed_span_allowable_for_case apply Leff to the onset screen, to the Sec. 2.3.3 "
+    "and 2.3.4 criteria at the case span and to the allowable span length)",
     f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
 )
 
@@ -835,6 +836,108 @@ def seabed_span_screen_for_case(case: dict[str, Any]) -> dict[str, Any]:
     out["span_within_screen"] = out["in_line"]["meets_screen"] and out["cross_flow"]["meets_screen"]
     out["source"] = SEABED_SPAN_SCREEN_SOURCE
     out["gaps"] = list(freq["gaps"])
+    return out
+
+
+def _seabed_span_range(case: dict[str, Any]) -> tuple[float, float]:
+    """Span lengths [m] at which beta of KV and KL both lie inside Figure 6-1.
+
+    ``L(beta) = ((1 + CSF) EI 10^beta / K)^(1/4)``, the inverse of the beta of
+    :func:`effective_span_ratio`; the range is the overlap of the KV and KL ranges.
+    """
+    stiffness = case["soil"].get("dynamic_stiffness")
+    if not isinstance(stiffness, dict) or "kv_kn_m_m" not in stiffness:
+        raise ValueError(f"case {case['case_id']!r} has no recorded soil stiffness; "
+                         "record it with with_soil_stiffness first")
+    g = case["geometry"]
+    od, wt = g["od_m"], g["wt_m"]
+    # The EI and CSF of effective_span_for_case, which itself refuses a case span outside the figure.
+    ei = case["material"]["e_modulus_pa"] * math.pi / 64.0 * (od**4 - (od - 2 * wt) ** 4)
+    csf = case_concrete_stiffness_factor(case)
+    low_beta, high_beta = EFFECTIVE_SPAN_BETA_RANGE
+    lows, highs = [], []
+    for key in ("kv_kn_m_m", "kl_kn_m_m"):
+        k = stiffness[key] * 1e3
+        lows.append(((1.0 + csf) * ei * 10.0**low_beta / k) ** 0.25)
+        highs.append(((1.0 + csf) * ei * 10.0**high_beta / k) ** 0.25)
+    low, high = max(lows), min(highs)
+    if low >= high:
+        raise ValueError(f"case {case['case_id']!r}: no span length puts beta of both KV "
+                         f"and KL inside {STANDARD} Figure 6-1; the allowable span is "
+                         f"{NOT_ESTABLISHED}")
+    return low, high
+
+
+def _seabed_span_margins(case: dict[str, Any], span_m: float) -> dict[str, float]:
+    """fn / gamma - demand [Hz] per direction at span ``span_m``; -inf once the span buckles."""
+    trial = {**case, "geometry": {**case["geometry"], "span_length_m": span_m}}
+    try:
+        screen = seabed_span_screen_for_case(trial)
+    except ValueError as exc:
+        if "buckled" not in str(exc):
+            raise
+        return {"axial_buckling": -math.inf}
+    return {direction: screen[direction]["factored_frequency_hz"] - screen[direction]["demand_hz"]
+            for direction in ("in_line", "cross_flow")}
+
+
+def seabed_span_allowable_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """Allowable length of a single span on the seabed with Leff, F105 (2006).
+
+    The allowable length is the shortest L at which the Sec. 2.3.3 (in-line) or
+    Sec. 2.3.4 (cross-flow) criterion of :func:`seabed_span_screen_for_case`
+    fails, with Leff/L of Sec. 6.7.9 recomputed at each trial L (beta depends on
+    L). The search runs only where beta of KV and KL lies inside Figure 6-1
+    (p. 34). When the screen fails at the shortest span of that range, or
+    passes at the longest, the allowable length is not established and only
+    the bound is returned. A trial span at or beyond Pcr counts as failing.
+    The search is the march and bisection of :class:`SpanAllowableLength`.
+    """
+    from .span_allowable_length import _first_violation
+
+    if case["geometry"]["sag_m"] > 0:
+        raise ValueError(f"case {case['case_id']!r} has sag; Table 6-1 C3 for a single "
+                         f"span on seabed is {NOT_ESTABLISHED} here")
+    low, high = _seabed_span_range(case)
+
+    def margin(span_m: float) -> float:
+        return min(_seabed_span_margins(case, span_m).values())
+
+    span = case["geometry"]["span_length_m"]
+    out: dict[str, Any] = {"case_id": case["case_id"], "status": "incomplete",
+                           "boundary_condition": "single span on seabed",
+                           "span_length_m": span, "span_range_m": [low, high],
+                           "beta_range": list(EFFECTIVE_SPAN_BETA_RANGE),
+                           "allowable_span_m": None, "allowable_span_at_least_m": None,
+                           "governing_criterion": None}
+    gaps = list(_SEABED_SPAN_GAPS)
+    if margin(low) < 0.0:
+        out["bound"] = "below_figure_6_1"
+        out["span_within_screen"] = None
+        gaps.append(f"{NOT_ESTABLISHED}: the screen fails at {low:.3f} m, the shortest span "
+                    f"inside {STANDARD} Figure 6-1; an allowable length below it needs Leff/L "
+                    "outside the figure")
+    else:
+        allowable = _first_violation(margin, low, high)
+        if math.isinf(allowable):
+            out["bound"] = "above_figure_6_1"
+            out["allowable_span_at_least_m"] = high
+            out["span_within_screen"] = True if low <= span <= high else None
+            gaps.append(f"{NOT_ESTABLISHED}: the screen passes up to {high:.3f} m, the longest "
+                        f"span inside {STANDARD} Figure 6-1; a longer allowable length needs "
+                        "Leff/L outside the figure")
+        else:
+            out["bound"] = "solved"
+            out["allowable_span_m"] = allowable
+            past = _seabed_span_margins(case, min(allowable * (1.0 + 1e-6), high))
+            out["governing_criterion"] = min(past, key=past.get)
+            out["span_within_screen"] = None if span < low else bool(span <= allowable)
+    if span < low and out["bound"] != "below_figure_6_1":
+        gaps.append(f"{NOT_ESTABLISHED}: the case span {span:.3f} m is shorter than {low:.3f} m, "
+                    f"the shortest span inside {STANDARD} Figure 6-1, so it was not screened; "
+                    "its Leff/L lies outside the figure")
+    out["source"] = SEABED_SPAN_SCREEN_SOURCE
+    out["gaps"] = gaps
     return out
 
 
