@@ -510,32 +510,32 @@ rows:
   C5_note: 'no write to a committed repository path; outputs stay in caller-chosen work, case or result directories'
 - module: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
   calls:
-  - 241
-  - 411
-  - 485
+  - 243
+  - 413
+  - 487
   C1: absent
   C1_note: 'a batch script runs with the config path as its argument (no shell=True since #6978; on Windows cmd.exe still parses the .bat line); no digest or approved packet binds the inputs, runtime or argv'
   C1_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 241
+    line: 243
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 242
+    line: 244
   C2: absent
   finding: batch script and Python helper scripts run with no timeout; no containment found
   evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 241
+    line: 243
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 411
+    line: 413
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 485
+    line: 487
   C3: absent
   C3_note: 'the installation check looks for the executable at fixed paths only; the launched batch script runs orcawave.exe -check-license but offers "Continue anyway? (Y/N)" when it fails, so the check does not fail closed; a licence denial in stdout or stderr is classed as its own failure kind ahead of the exit code (#7050)'
   C3_evidence:
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 350
+    line: 352
   - file: src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py
-    line: 258
+    line: 260
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
     line: 55
   - file: src/digitalmodel/solvers/orcawave/diffraction/scripts/run_diffraction_analysis.bat
