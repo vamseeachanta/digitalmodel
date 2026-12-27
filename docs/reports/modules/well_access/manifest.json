@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "4d9aebdd51343df489c808bbc66b91f5f9f90ca6cb65c24be9b1d7890d89bb64",
-    "changes.json": "aa86bcd6d1dd1e8ff60fa3c7f816fdffde0e2090eef41769bf894aa02b3ebd05",
-    "index.html": "2d9e2207cb14610b38c16af120e558c4433f517d2f46b8f45fd9b310fc084f78",
-    "results.json": "98d92a48aa487dd2d078d486bc8f1328f804fd9d3981e36b685c89cf2df52ea2"
+    "README.md": "8195219c18fb0df31131c62ee063711b97893c65b5aa372f96c1bc75b940392c",
+    "changes.json": "d59c22e0f5557e9dd12fbcbe3d8dd2de6cde0c42f091a3e819346e06499364d0",
+    "index.html": "4a8ba0932e58440f5c6d3443d7ddaa5bdbf847973e4a1a6a16d9582b5ecf81a8",
+    "results.json": "ff83137b4b9d80aaf214d48de3bb20bb8dc9aeb715b108b0c41000a4b16c7010"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_well_access_module_report.py",
-  "generator_sha256": "a5a7ebf81eb2f2d4ce0b56411e82560838242c8533dec76472ebeef73735ae48",
+  "generator_sha256": "5e6a6beba2fa2eec1ad56b331612bd40afe9c272f4dc7eb8a2d3ce768f172c94",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "dd571f0c8c3386d68a14023d26873ad63cd23ceb",
@@ -16,6 +16,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "examples/workflows/well-access/input.yml": "b0b8df02dbc9f19f4db708c7b6fae7721c7f129c05c0e0a84d8dd80f6c808313",
+    "src/digitalmodel/base_configs/modules/well_access/intervention_demand_scenario.yml": "a7e6f04c53061f15722d82744c163534ee96a361d8aa857e9f9fbf54e8a77464",
     "src/digitalmodel/well_access/__init__.py": "c1d6a5f54a8a3308e07b0c9e73f92fe1e232845cac3e9c2a1f9e75725400ae28",
     "src/digitalmodel/well_access/demand_projection.py": "708d29dfa4218f017ead9a23df67f24f4cbc27e46c9e4c5826e150590545d604",
     "src/digitalmodel/well_access/intervention_rates.py": "1ec1bdc92655a0c6158f21e996b160f9b25268eccd7097b1de953d423116b229",

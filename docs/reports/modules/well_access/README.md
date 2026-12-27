@@ -7,8 +7,10 @@ subsea access against hand calculations and records findings F1 to F5 (F1
 fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open;
 revision E names the revision D merge on main as the reviewed source;
 revision F checks `project_rig_days` of the demand projection, H5;
-revision G checks `compare_recovery` of the recovery comparison, H6). The
-scenario runner, calibration and router modules are
+revision G checks `compare_recovery` of the recovery comparison, H6;
+revision H checks `field_ooip` and `recovery_table`, H7;
+the ninth revision checks `scenario_rig_days` on the shipped scenario YAML, H8). The
+calibration and router modules are
 outside this revision. Calibration against field history is `NOT_EVALUATED`.
 
 ## Rebuild
