@@ -6,7 +6,7 @@ Drag anchor, H = m W^b in kips. NAVFAC SP-2209-OCN Eq. 7-2, Table 7.5-1
 and coefficient pairs are assumed pending publisher verification.
   stevpris_mk3 of 10 kips (44.482 kN) in soft clay, (m, b) = (22.7, 0.92):
   H = 22.7 x 10^0.92 = 188.810 kips = 839.870 kN
-  the hard group (sand or very stiff to hard clay, API key stiff_clay), (m, b) = (24.1, 0.94):
+  the hard group (assumed: sand or very stiff to hard clay; API key stiff_clay), (m, b) = (24.1, 0.94):
   H = 24.1 x 10^0.94 = 209.902 kips = 933.692 kN
 Suction caisson in uniform clay (synthetic, not a site or a published case):
   D 5 m, L 10 m, s_u 10 kPa, alpha 0.65, N_c 9, t 0.04 m, D_i 4.92 m

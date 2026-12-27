@@ -140,7 +140,7 @@
     "revision": "AB"
   },
   {
-    "change": "Limits the hard group in Table 4ah to sand or very stiff to hard clay and identifies the assumed source. Anchor checks reject complex inputs. Spring reflection preserves the sign for unsigned force inputs and layer interpolation preserves zero at endpoints and at the worked zero crossing.",
+    "change": "Marks the Table 4ah hard group (sand or very stiff to hard clay) and its source as assumed. Anchor checks reject complex inputs. Spring reflection preserves the sign for unsigned force inputs and layer interpolation preserves zero at endpoints and at the worked zero crossing.",
     "date": "2026-12-27",
     "revision": "AC"
   }
