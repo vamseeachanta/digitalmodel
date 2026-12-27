@@ -26,6 +26,11 @@ which this screen does not read.
 Hand-check (the test pins it): 50 USD/MWh escalating 2 % a year over 3 years at
 7 %: prices 50, 51, 52.02; discount factors 0.934579, 0.873439, 0.816298;
 133.7382 / 2.624316 = 50.961 USD/MWh.
+
+Long or steep terms: where the direct sums overflow, the same ratio is taken
+in log space (2000 years at 50 % and a 60 % rate give 240 USD/MWh, the
+geometric series); a levelised price above the largest float raises
+ValueError (#8241, F9).
 """
 
 from __future__ import annotations

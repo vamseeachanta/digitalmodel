@@ -7,7 +7,7 @@
   "artifacts": {
     "README.md": "cd324322283e9bfbd466f1c2a202bdb9494072822ba2f6acf0d0b0028079b0fa",
     "changes.json": "3a475420f434ba9f09dd55b0a23664c58c2f7b5d7fa690ee9f4f4fc0126344ef",
-    "index.html": "13fb8cfb737fb662af0e3ee3860b8f27bdb257ce6c818adc9849518bae424b11",
+    "index.html": "d704b81b140b6355d24ab4e8bac06071c22a6aeb4d5351144c550a9d0c270476",
     "results.json": "f5a367bf1862ab70cfa2acef09a50b9997f8fd9eb527afea496c2653771a449f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -20,7 +20,7 @@
     "src/digitalmodel/economics/lng_export_economics.py": "1658dbf201a97d6a48d3b86f2dcc177b69276551154e9d34dcc4820e8592d8ac",
     "src/digitalmodel/economics/lng_terminal_cost.py": "a936631a12992eb738ea5486f0df10b11d602a80e95b34e18cdbe1a42938860d",
     "src/digitalmodel/economics/pipeline_cost_model.py": "9db87508542cecadf930ed373123ee9a8de6627ebb3643c9a043f6f78b3d7a48",
-    "src/digitalmodel/economics/ppa_vs_grid_screen.py": "5d7916979e26e78a9368edc3c9729a20229e626e457c1989c0948ce7d776b1f2",
+    "src/digitalmodel/economics/ppa_vs_grid_screen.py": "ba1d3cd5e7012d6ccb38b2039715c5fd46e2e32e6a32786486b943c3c6416c56",
     "src/digitalmodel/field_development/lng_train_energy.py": "1b2b2ae0a84078213d825adbb7538bc48c08797fe8714ee491a91d15c5bbe265",
     "tests/field_development/test_lng_export_economics.py": "d519d04825072ebcc599150fea51d122e4295d38ec2d38b22c5e475101da89bd",
     "tests/field_development/test_lng_terminal_cost.py": "d951db7e0197a822fd40aa2336d3914788e97a5584e2c9abc03a3b645461279b",
