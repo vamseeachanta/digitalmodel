@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import json
 import math
+from urllib.parse import quote
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -131,6 +132,8 @@ def extract_row(source_dir: str | Path, can_name: str, tower_line: str,
     env = _include(source_dir, "03_environment.yml")["Environment"]
     if env.get("SeabedType") != "Flat":
         raise ValueError("extract_row reads flat seabeds only")
+    if any(wave.get("WaveType") != "Dean stream" for wave in env["WaveTrains"]):
+        raise ValueError("extract_row supports only WaveType Dean stream")
     can = _named(_include(source_dir, "08_buoys.yml")["6DBuoys"], can_name)
     if can["BuoyType"] != "Spar buoy":
         raise ValueError("the buoyancy can must be a spar buoy")
@@ -246,11 +249,17 @@ def can_net_buoyancy_n(row: dict[str, Any]) -> float:
 def line_submerged_weight_n_m(pipe: dict[str, Any], water_density_kg_m3: float,
                               contents_density_kg_m3: float | None = None) -> float:
     """Weight in water per unit length of a steel pipe with contents, N/m."""
-    od, id_ = pipe["outer_diameter_m"], pipe["inner_diameter_m"]
-    rho_c = (pipe["contents_density_kg_m3"] if contents_density_kg_m3 is None
-             else float(contents_density_kg_m3))
+    od = validate.positive("outer_diameter_m", pipe["outer_diameter_m"])
+    id_ = validate.in_range("inner_diameter_m", pipe["inner_diameter_m"], 0, od,
+                            high_inclusive=False)
+    if "length_m" in pipe:
+        validate.positive("length_m", pipe["length_m"])
+    rho_c = validate.non_negative("contents_density_kg_m3", pipe["contents_density_kg_m3"]
+                                  if contents_density_kg_m3 is None else contents_density_kg_m3)
+    water_density_kg_m3 = validate.positive("water_density_kg_m3", water_density_kg_m3)
     steel = math.pi / 4 * (od**2 - id_**2)
-    return (pipe["steel_density_kg_m3"] * steel + rho_c * math.pi / 4 * id_**2
+    return (validate.positive("steel_density_kg_m3", pipe["steel_density_kg_m3"]) * steel
+            + rho_c * math.pi / 4 * id_**2
             - water_density_kg_m3 * math.pi / 4 * od**2) * STANDARD_GRAVITY
 
 
@@ -313,6 +322,7 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
     if len(set(names)) != len(names):
         raise ValueError("sea state names must be unique")
     cases = []
+    identifiers = set()
     for row in rows:
         env = row["source_environment"]
         cited_contents = {r["contents_density_kg_m3"] for r in row["risers"]}
@@ -326,8 +336,14 @@ def expand_cases(rows: list[dict[str, Any]], *, sea_states: list[dict[str, Any]]
             for density in contents:
                 density = float(density)
                 risers = [{**r, "contents_density_kg_m3": density} for r in row["risers"]]
+                name = quote(sea_state["name"], safe="").replace(".", "%2E")
+                tag = repr(density).removesuffix(".0").replace(".", "p")
+                case_id = f"{row['id']}_{name}_c{tag}"
+                if case_id in identifiers:
+                    raise ValueError(f"duplicate case_id {case_id}")
+                identifiers.add(case_id)
                 cases.append({
-                    "case_id": f"{row['id']}_{sea_state['name']}_c{density:g}".replace(".", "p"),
+                    "case_id": case_id,
                     "geometry": {"type": "hybrid_riser_tower", "tower_type": row["tower_type"],
                                  "buoyancy_can": json.loads(json.dumps(row["buoyancy_can"])),
                                  "tower": dict(row["tower"]), "risers": risers},
@@ -731,6 +747,7 @@ def tower_balance_with_jumpers(row: dict[str, Any], jumpers: Iterable[dict[str, 
     loads = []
     for jumper in jumpers:
         if (jumper["end_b"].get("buoy_name") != row["can_name"]
+                or jumper["end_b"].get("buoy_initial_position_m") != row["buoyancy_can"]["initial_position_m"]
                 or jumper["source_dir"] != row["source_dir"]):
             raise ValueError(f"jumper {jumper['id']!r} does not hang from can {row['can_name']!r} "
                              f"of {row['id']!r}")
@@ -860,6 +877,10 @@ def can_static_offset(row: dict[str, Any], jumpers: Iterable[dict[str, Any]],
         shift = trial
     else:
         raise ValueError(f"can offset did not converge in {max_iterations} iterations")
+    can = row["buoyancy_can"]
+    stack_top = can["stack_base_centre_m"][2] + sum(c["length_m"] for c in can["cylinders"])
+    if initial[2] + shift[2] + stack_top > 0:
+        raise ValueError("can crosses the surface, full submergence required for this balance")
     loads = [jumper_can_load(j, can_shift_m=shift) for j in jumpers]
     return {
         "can_shift_m": shift,

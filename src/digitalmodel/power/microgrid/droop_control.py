@@ -8,6 +8,13 @@ References
 PowerSimulationsDynamics.jl, outer control equations (2f, 2g), steady state
 with zero power references. See the power module report for the source link.
 Applicability of IEEE 1547.4-2011 §5 is not established.
+
+No-load speed (#7106 finding F7): a governor's optional ``no_load_freq_hz``
+shifts its droop line, P = rated * (f_nl - f) / (f_nom * droop/100), clamped
+to [0, rated]. The droop slope stays referred to the nominal frequency. Left
+unset, f_nl is the nominal frequency and every result is as before. The shift
+is algebraically the same as a non-zero power reference
+P_ref = rated * (f_nl - f_nom) / (f_nom * droop/100) in the droop equation.
 """
 
 from __future__ import annotations
@@ -41,6 +48,14 @@ def _check_governor(governor: "GovernorDroop") -> None:
     _require_positive("governor.rated_power_kw", governor.rated_power_kw)
     _require_droop("droop_percent", governor.droop_percent)
     _require_positive("governor.nominal_freq_hz", governor.nominal_freq_hz)
+    if governor.no_load_freq_hz is not None:
+        _require_positive("governor.no_load_freq_hz", governor.no_load_freq_hz)
+
+
+def _no_load_freq(governor: "GovernorDroop") -> float:
+    if governor.no_load_freq_hz is None:
+        return governor.nominal_freq_hz
+    return governor.no_load_freq_hz
 
 
 def _check_avr(avr: "AVRDroop") -> None:
@@ -63,11 +78,15 @@ class GovernorDroop:
         Speed droop setting [%]. Must be in [0, 10]. Typical: 4-5%.
     nominal_freq_hz : float
         Nominal system frequency [Hz]. Default 60.0.
+    no_load_freq_hz : float or None
+        No-load speed setting as a frequency [Hz], finite and > 0. Default None
+        (the nominal frequency, so the unit carries 0 kW at nominal frequency).
     """
 
     rated_power_kw: float
     droop_percent: float
     nominal_freq_hz: float = 60.0
+    no_load_freq_hz: float | None = None
 
     def __post_init__(self) -> None:
         _check_governor(self)
@@ -121,9 +140,9 @@ def power_at_frequency(governor: GovernorDroop, frequency_hz: float) -> float:
     """Compute active power output at a given frequency.
 
     Uses the linear droop equation:
-        P = rated_power * (f_nom - f) / (f_nom * droop/100)
+        P = rated_power * (f_nl - f) / (f_nom * droop/100)
 
-    Clamped to [0, rated_power].
+    with f_nl the no-load frequency (default f_nom). Clamped to [0, rated_power].
 
     Parameters
     ----------
@@ -143,7 +162,7 @@ def power_at_frequency(governor: GovernorDroop, frequency_hz: float) -> float:
     if governor.droop_percent == 0:
         return 0.0
     f_nom = governor.nominal_freq_hz
-    drop_pct = max(0.0, f_nom - frequency_hz) / f_nom * 100.0
+    drop_pct = max(0.0, _no_load_freq(governor) - frequency_hz) / f_nom * 100.0
     return governor.rated_power_kw * min(1.0, drop_pct / governor.droop_percent)
 
 
@@ -247,6 +266,10 @@ def _check_generators(generators: list[Generator]) -> None:
         _check_governor(g.governor)
         if g.governor.nominal_freq_hz != generators[0].governor.nominal_freq_hz:
             raise ValueError("generators must share nominal_freq_hz")
+        if g.is_isochronous and g.governor.no_load_freq_hz is not None:
+            raise ValueError(
+                f"generator {g.gen_id!r} is isochronous; no_load_freq_hz applies to droop units only"
+            )
 
 
 def _check_load_case(
@@ -274,8 +297,14 @@ def _solve_with_isochronous(
     """Solve load sharing with isochronous generator(s).
 
     Isochronous generators hold nominal frequency. Droop generators
-    output zero at nominal frequency. Isochronous generators absorb
-    all remaining load.
+    output their droop-line power at nominal frequency (zero unless a
+    no-load setting is above nominal). Isochronous generators absorb
+    the remaining load. If the droop units alone carry more than the load
+    at nominal frequency, the isochronous units unload to 0 kW and the droop
+    units set a frequency above nominal; reverse power is not modelled.
+    If the load is above the droop output at nominal plus the isochronous
+    rating, the isochronous units run at their ratings and the droop units
+    carry the rest at a frequency below nominal (isochronous saturation).
     """
     _check_load_case(generators, total_load_kw, nominal_freq_hz)
     if not any(g.is_isochronous for g in generators):
@@ -286,8 +315,43 @@ def _solve_with_isochronous(
     )
     if not math.isfinite(iso_capacity):
         raise ValueError("isochronous capacity exceeds the finite range")
-    remaining = min(total_load_kw, iso_capacity)
-    unserved = total_load_kw - remaining
+    droop_units = [g for g in generators if not g.is_isochronous]
+    droop_at_nominal = sum(power_at_frequency(g.governor, freq) for g in droop_units)
+    if droop_units and droop_at_nominal > total_load_kw:
+        result = _solve_droop_only(droop_units, total_load_kw, nominal_freq_hz)
+        by_id = {o["gen_id"]: o for o in result["gen_outputs"]}
+        outputs = [by_id.get(g.gen_id, {"gen_id": g.gen_id, "power_kw": 0.0, "pct_rated": 0.0})
+                   for g in generators]
+        return {"frequency_hz": result["frequency_hz"], "gen_outputs": outputs,
+                "unserved_kw": result["unserved_kw"]}
+    if droop_units and total_load_kw - droop_at_nominal > iso_capacity:
+        # Isochronous saturation (#7106, F7): at their ratings the isochronous
+        # units cannot hold nominal frequency, so it falls and the droop units
+        # carry the excess on their droop lines.
+        residual = total_load_kw - iso_capacity
+        droop_capacity = sum(float(g.governor.rated_power_kw) for g in droop_units)
+        if not math.isfinite(droop_capacity):
+            raise ValueError("generator capacity exceeds the finite range")
+        if residual >= droop_capacity:
+            # Every unit at rating: report the highest frequency at which every
+            # droop unit is at rating, never above nominal (an isochronous unit
+            # above nominal would unload, not stay saturated).
+            full = min(_no_load_freq(g.governor) - nominal_freq_hz * g.governor.droop_percent / 100.0
+                       for g in droop_units)
+            freq = max(0.0, min(nominal_freq_hz, full))
+            outputs = [{"gen_id": g.gen_id, "power_kw": float(g.governor.rated_power_kw),
+                        "pct_rated": 100.0} for g in generators]
+            return {"frequency_hz": freq, "gen_outputs": outputs,
+                    "unserved_kw": residual - droop_capacity}
+        result = _solve_droop_only(droop_units, residual, nominal_freq_hz)
+        by_id = {o["gen_id"]: o for o in result["gen_outputs"]}
+        outputs = [by_id[g.gen_id] if not g.is_isochronous else
+                   {"gen_id": g.gen_id, "power_kw": float(g.governor.rated_power_kw),
+                    "pct_rated": 100.0} for g in generators]
+        return {"frequency_hz": result["frequency_hz"], "gen_outputs": outputs,
+                "unserved_kw": result["unserved_kw"]}
+    remaining = min(total_load_kw - droop_at_nominal, iso_capacity)
+    unserved = total_load_kw - droop_at_nominal - remaining
 
     outputs = []
     for gen in generators:
@@ -327,8 +391,9 @@ def _solve_droop_only(
     unserved = total_load_kw - effective_load
 
     max_droop_pct = max(g.governor.droop_percent for g in generators)
-    f_low = max(0.0, nominal_freq_hz * (1.0 - max_droop_pct / 100.0) - 0.1)
-    f_high = nominal_freq_hz
+    f_nl_low = min(_no_load_freq(g.governor) for g in generators)
+    f_low = max(0.0, f_nl_low - nominal_freq_hz * max_droop_pct / 100.0 - 0.1)
+    f_high = max(_no_load_freq(g.governor) for g in generators)
     # An absolute tolerance alone can exceed the entire load on small systems.
     tolerance = min(0.01, effective_load * 0.001)
     for _ in range(200):
@@ -367,7 +432,7 @@ def recommend_droop_settings(
     For generators with equal rated power, droop is inversely
     proportional to the desired load share. The function normalizes
     so that the average droop equals 5%. This assumes a common nominal
-    frequency and operation below saturation. Settings outside [0.01, 10]%
+    frequency, a common no-load setting and operation below saturation. Settings outside [0.01, 10]%
     cannot preserve both the split and the mean and raise ValueError.
 
     Parameters
@@ -385,6 +450,8 @@ def recommend_droop_settings(
     _check_generators(generators)
     if any(g.is_isochronous for g in generators):
         raise ValueError("target_splits require non-isochronous generators")
+    if len({_no_load_freq(g.governor) for g in generators}) > 1:
+        raise ValueError("target_splits require a common no_load_freq_hz")
     n = len(generators)
     if not isinstance(target_splits, (list, tuple)) or n != len(target_splits):
         raise ValueError("generators and target_splits must be same length")

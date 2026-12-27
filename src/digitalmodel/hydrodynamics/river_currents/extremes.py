@@ -21,6 +21,7 @@ performed. Series units and bank location must be consistent before fitting.
 """
 
 import math
+import numpy as np
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -28,7 +29,13 @@ from .bank_effects import _positive
 
 
 def _series(values: Sequence[float], *, strictly_positive: bool = False) -> list[float]:
-    data = [float(x) for x in values]
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError("expected a series of numerical observations")
+    data = []
+    for value in values:
+        if isinstance(value, (bool, np.bool_, str, bytes)):
+            raise ValueError("observations must be numbers")
+        data.append(float(value))
     if len(data) < 3 or any(not math.isfinite(x) or x < 0 for x in data):
         raise ValueError("at least three finite nonnegative observations are required")
     if strictly_positive and any(x == 0 for x in data):

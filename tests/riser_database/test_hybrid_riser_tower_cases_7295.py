@@ -256,7 +256,8 @@ def test_jumper_balance_rejects_invalid_riser_density(rows, jumpers, density):
 def test_jumper_balance_rejects_nonfinite_weight(rows, jumpers):
     row = rows[0]
     bad = {**row, "tower": {**row["tower"], "length_m": math.nan}}
-    with pytest.raises(ValueError, match="suspended_weight_n"):
+    # Main (8f8511269) rejects the NaN length before the weight is summed.
+    with pytest.raises(ValueError, match="length_m must be finite"):
         tower_balance_with_jumpers(bad, jumpers)
 
 
@@ -277,3 +278,35 @@ def test_a03_balance_scope_matches_the_converted_example(rows, jumpers):
     assert empty["uplift_ratio"] == pytest.approx(104.044193, abs=1e-6)
     assert "three of the eight A03 jumpers" in tower_balance_with_jumpers.__doc__
     assert all(name in tower_balance_with_jumpers.__doc__ for name in selected)
+
+
+@pytest.mark.parametrize("density", [True, -1000, math.nan])
+def test_invalid_contents_cannot_create_uplift(rows, density):
+    with pytest.raises((TypeError, ValueError), match="contents"):
+        tower_balance(rows[0], density)
+
+
+@pytest.mark.parametrize("key,value", [("inner_diameter_m", 0.32), ("inner_diameter_m", -0.1),
+                                       ("length_m", 0)])
+def test_impossible_riser_cannot_create_uplift(rows, key, value):
+    riser = {**rows[0]["risers"][0], "outer_diameter_m": 0.30, key: value}
+    with pytest.raises(ValueError):
+        tower_balance({**rows[0], "risers": [riser]})
+
+
+def test_only_dean_stream_is_extracted_as_dean(rows, tmp_path):
+    row = rows[0]
+    shutil.copytree(ROOT / row["source_dir"] / "includes", tmp_path / "includes")
+    env = tmp_path / "includes/03_environment.yml"
+    env.write_text(env.read_text().replace("WaveType: Dean stream", "WaveType: Airy"))
+    with pytest.raises(ValueError, match="WaveType"):
+        extract_row(tmp_path, row["can_name"], row["tower_line"], row["riser_lines"])
+
+
+def test_tower_output_names_preserve_wave_and_density(rows):
+    states = [{"name": name, "trains": [{"height_m": 5, "period_s": 12, "direction_deg": d}]}
+              for name, d in [("H5.0", 90), ("H5p0", 180)]]
+    cases = expand_cases(rows, sea_states=states, riser_contents_kg_m3=[1025, 1025.001])
+    assert len({c["case_id"] for c in cases}) == 4
+    with pytest.raises(ValueError, match="duplicate"):
+        expand_cases(rows * 2, sea_states=states, riser_contents_kg_m3=[1025])
