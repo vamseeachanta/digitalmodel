@@ -89,19 +89,22 @@ def _load_catalogue(catalogue: str | Path) -> dict[str, Any]:
 def dynamic_cable_sets(catalogue: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
     """Return the dynamic cable property sets in SI units, each with its source.
 
-    Raises ValueError when the catalogue fails its schema or a unit differs.
+    Raises ValueError for schema, unit, source or nonfinite property errors.
     """
     data = _load_catalogue(catalogue)
     sources = {source["id"]: source["source"] for source in data["sources"]}
     rows = []
     for item in data["dynamic_cable_66kv"]["property_sets"]:
         props = item["properties"]
-        out: dict[str, Any] = {"conductor_mm2": item["conductor_mm2"]}
+        validate.positive("conductor_mm2", item["conductor_mm2"])
+        out: dict[str, Any] = {}
         for name, (unit, scale) in _UNITS.items():
             prop = props[name]
             if prop["unit"] != unit:
                 raise ValueError(f"{name} must be in {unit}, not {prop['unit']}")
-            out[name] = prop["value"] * scale
+            out[name] = validate.positive(name, prop["value"]) * scale
+        if item["source_id"] not in sources:
+            raise ValueError(f"power cable catalogue has unresolved source_id {item['source_id']}")
         title = sources[item["source_id"]].split(",")[0]
         year = sources[item["source_id"]].rsplit("(", 1)[-1].rstrip(")")
         rows.append({
@@ -275,6 +278,8 @@ def expand_cases(
                          "source": cable["source"]},
             "method": METHOD,
         })
+    if len({case["case_id"] for case in cases}) != len(cases):
+        raise ValueError("duplicate case_id in cable cases")
     return cases
 
 
@@ -284,9 +289,10 @@ def evaluate_case(case: dict[str, Any]) -> dict[str, Any]:
     The status stays ``incomplete``: bending, buoyancy and dynamic loads are
     not established, so only the static free-hanging tension is screened.
     """
-    depth = case["environment"]["water_depth_m"]
-    horizontal = case["load_case"]["horizontal_tension_n"]
-    w = case["material"]["mass_in_seawater_kg_m"] * GRAVITY_M_S2
+    depth = validate.positive("water_depth_m", case["environment"]["water_depth_m"])
+    horizontal = validate.positive("horizontal_tension_n", case["load_case"]["horizontal_tension_n"])
+    mass = validate.positive("mass_in_seawater_kg_m", case["material"]["mass_in_seawater_kg_m"])
+    w = mass * GRAVITY_M_S2
     top = horizontal + w * depth
     shape = SimplifiedCatenarySolver().solve_from_force(top, w, depth)
     ratio = top / case["criteria"]["working_load_limit_n"]

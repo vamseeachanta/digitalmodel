@@ -1,0 +1,1 @@
+- Check the legacy PlateBuckling_212 stress curves and strip forces by hand in plate capacity report revision E. Reject invalid compression inputs and flag design capacity as NOT_EVALUATED (#7844).

@@ -12,6 +12,8 @@ case specs of :func:`buckling_cases.expand_cases`.
 
 Method notes:
 
+- ``sleepers.buoy_origin_x_m`` gives the global x coordinates of the sleeper
+  buoy origins. Each buoy carries two supports at local offsets of ±10 m.
 - The linear thermal expansion coefficient is (factor - 1) / temperature from
   the model's "Expansion table steel"; the reader refuses a table that is not
   linear through (0, 1).
@@ -118,7 +120,7 @@ def read_m01_inputs(variant: str, examples: str | Path = EXAMPLES) -> dict[str, 
                 [float(x), float(y)] for x, y in profile["IndependentValue, DependentValue"]],
         },
         "sleepers": {
-            "x_m": [float(b["InitialPosition"][0]) for b in sleepers],
+            "buoy_origin_x_m": [float(b["InitialPosition"][0]) for b in sleepers],
             "support_lateral_friction": float(friction[0][2]),
         },
         "contents": NOT_ESTABLISHED,
@@ -154,6 +156,10 @@ def m01_cases(
     Pipe, material and as-laid tension come from the models; temperature rise,
     pressure and friction are the caller's ranges.
     """
+    temperature_rises_K = tuple(temperature_rises_K)
+    internal_pressures_pa = tuple(internal_pressures_pa)
+    axial_frictions = tuple(axial_frictions)
+    lateral_frictions = tuple(lateral_frictions)
     cases: list[dict[str, Any]] = []
     for variant in variants:
         row = read_m01_inputs(variant, examples)
