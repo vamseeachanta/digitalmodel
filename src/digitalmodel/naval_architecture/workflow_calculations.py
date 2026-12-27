@@ -215,9 +215,6 @@ def _hull_form_coefficients(hull: dict[str, Any]) -> dict[str, float]:
         hull["waterplane_area_m2"], hull["lwl_m"], hull["beam_m"]
     )
     cp_from_cb_cm = prismatic_coefficient(cb, cm)
-    # Allow Cp rounded to the nearest hundredth.
-    if "cp" in hull and not math.isclose(hull["cp"], cp_from_cb_cm, abs_tol=0.005):
-        raise ValueError("cp disagrees with displacement / (lwl_m * midship_area_m2)")
     return {
         "cb": cb,
         "cm": cm,

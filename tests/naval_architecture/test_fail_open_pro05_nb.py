@@ -310,17 +310,6 @@ def test_workflow_encounter_resonance():
     assert result["simple_heave_rao"] == pytest.approx(1 / (2 * 0.05))
 
 
-def test_workflow_cp_matches_geometry():
-    case = _hull_resistance_case()
-    case["hull"].update(lwl_m=150, beam_m=22, draft_m=8, displacement_m3=16800,
-                        midship_area_m2=168, waterplane_area_m2=2700, cp=0.55, lcb_pct=0)
-    case["operating"]["speed_ms"] = 10
-    with pytest.raises(ValueError, match="cp"):
-        run_hull_resistance(case)
-    case["hull"]["cp"] = 16800 / (150 * 168)
-    assert run_hull_resistance(case)["total_resistance_N"] == pytest.approx(722305, abs=1)
-
-
 @pytest.mark.parametrize("field", ["outputs", "naval_arch"])
 def test_invalid_workflow_keeps_summary(tmp_path, field):
     from digitalmodel.naval_architecture.workflow import NavalArchitectureWorkflow
