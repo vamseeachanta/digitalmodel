@@ -67,8 +67,11 @@ def gate(tmp_path, monkeypatch):
     )
     # fast_gate run writes the JUnit files after reading the selection, then the result.
     now = time.time()
-    for age, names in ((30, ["selection.json"]), (20, ["junit.xml", "junit-1.xml"]),
-                       (10, ["result.json"])):
+    for age, names in (
+        (30, ["selection.json"]),
+        (20, ["junit.xml", "junit-1.xml"]),
+        (10, ["result.json"]),
+    ):
         for name in names:
             os.utime(name, (now - age, now - age))
     return ["render_local_gate_evidence", "--reports", "."]

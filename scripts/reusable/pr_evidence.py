@@ -170,7 +170,9 @@ def render(args):
     require(set(folder.glob("junit*.xml")) == set(files), "missing or extra JUnit XML")
     # fast_gate run reads the selection, writes each JUnit file, then the result.
     # Older reports belong to an earlier selection, even when the counts agree.
-    chosen, done = (os.stat(folder / n).st_mtime_ns for n in ("selection.json", "result.json"))
+    chosen, done = (
+        os.stat(folder / n).st_mtime_ns for n in ("selection.json", "result.json")
+    )
     require(
         all(chosen < os.stat(f).st_mtime_ns <= done for f in files),
         "reports predate the selection",
