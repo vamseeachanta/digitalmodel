@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "4f9705ee727b7cd6ca09548010cfe14f7f85e29118b7c63c81fa24dcea1c17c4",
     "changes.json": "4b458e3331a850e08de56f0b05a55fbe7396756b9f4598956540a85bc2f2413c",
-    "index.html": "a4a5ec8531801a83680dafce70fb03f23d7cb2b8d205f22873bd509e115793a9",
+    "index.html": "cb51eaeed6bd0f79b632d68c37343618401cec41d559b598d3352c94724eb210",
     "results.json": "374f2575568041e11f441b1814b65a6b01baaa57ab492201c554036e94b2e867"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -14,7 +14,7 @@
     "src/digitalmodel/fatigue/counting_contract.py": "3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc",
     "src/digitalmodel/signal_processing/signal_analysis/core/__init__.py": "6412e2726d59b599063613a4cf824fb8b7134d4027cc88e3a2abc2da4dda9048",
     "src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py": "1a336eb6e8cd83cdcadd09b0d3a634d870416021d7aae504adc5da6ae65d7d6c",
-    "src/digitalmodel/signal_processing/signal_analysis/core/spectral.py": "3718c7324e74a2ff4e4ec25908af9df28c41ed921ade8fb3802c91a5470195fe",
+    "src/digitalmodel/signal_processing/signal_analysis/core/spectral.py": "03ed826296e6d5d370bc101d614e420c4e42c89d5c7ef6a8a5b375f5bb77b480",
     "src/digitalmodel/signal_processing/signal_analysis/core/timeseries.py": "430187ba916bf7b4e2c179192fc63676f7a8f6616db6d7284ac29f24b6fa80c2",
     "src/digitalmodel/structural/rainflow_cycles.py": "35188d6ca040cc8e5141a37e9736afeb7c69f9196182fc31e86cb45f63c32cd3",
     "tests/reporting/test_signal_processing_module_report.py": "541a1d547975224b7c6c52060d9c2474913f21b03b68de077c31e374f20d5887",
