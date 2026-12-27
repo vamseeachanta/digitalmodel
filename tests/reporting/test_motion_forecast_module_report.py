@@ -236,3 +236,18 @@ def test_committed_measured_results_match_hand_case():
     data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
     assert data["measured"]["window"]["n_samples"] == 21
     assert data["measured"]["csv"]["now_s"] == 10.5
+
+
+def test_reference_compare_hand_cases_and_refusals():
+    """Revision H: a reference of s x a 1 m cosine over whole periods gives nrmse = |1 - s|."""
+    rc = builder().calculate_reference_compare()
+    assert rc["count"] == [40, 40] and rc["lead_s"] == [10.0, 30.0]
+    for case in rc["cases"].values():
+        assert case["nrmse"] == pytest.approx([abs(1 - case["scale"])] * 2, abs=1e-12)
+    assert "phase" in rc["nan_phase_refusal"] and "heading" in rc["nan_heading_refusal"]
+    assert "amplitude" in rc["infinite_amplitude_refusal"] and "amplitude" in rc["bool_amplitude_refusal"]
+
+
+def test_committed_reference_compare_results_match_hand_case():
+    data = json.loads((REPORT / "results.json").read_text(encoding="utf-8"))
+    assert data["reference_compare"]["cases"]["negative"]["nrmse"] == pytest.approx([2.0, 2.0], abs=1e-12)
