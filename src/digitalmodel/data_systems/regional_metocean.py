@@ -1,6 +1,6 @@
 # ABOUTME: Regional metocean criteria in one schema for all regions; Gulf of Mexico (#7308), North Sea (#7309),
 # ABOUTME: US East Coast (#7312), North West Australia (#7311), WA buoy scatters (#7313), Brazil and West Africa (#7310). Loads extremes, scatter references, wind statistics
-# ABOUTME: and measured current profiles; expands solver-neutral cases.
+# ABOUTME: measured current profiles and joint wind-wave tables; expands solver-neutral cases.
 """Regional metocean criteria.
 
 ``data/regional_metocean`` holds one schema shared by all regions: extremes by
@@ -244,6 +244,9 @@ def load_regional_metocean(directory: str | Path = DATA_DIR) -> RegionalMetocean
         if wind is not None:
             _check_citation(known, rid, wind["citation_id"], wind["locator"])
             _check_wind_resource(rid, wind)
+        joint = region.get("joint_wind_wave")
+        if joint is not None:
+            _check_joint_wind_wave(known, rid, joint)
         for profile in region["current_profiles"]:
             _check_citation(known, rid, profile["citation_id"], profile["locator"])
             _check_current_profile(rid, profile)
@@ -300,6 +303,19 @@ def _check_wind_resource(rid: str, wind: Mapping[str, Any]) -> None:
                 raise RegionalMetoceanError(f"{rid}: month {month} sector row does not match direction_sector_count")
             if abs(sum(row) - 1.0) > 1e-3:
                 raise RegionalMetoceanError(f"{rid}: month {month} sector frequencies sum to {sum(row):.4f}, not 1")
+
+
+def _check_joint_wind_wave(known: Mapping[str, Any], rid: str, joint: Mapping[str, Any]) -> None:
+    for key in ("wind_citation_id", "wave_citation_id"):
+        if joint[key] not in known:
+            raise RegionalMetoceanError(f"{rid}: citation {joint[key]} not in sources.yml")
+    counts = joint["counts"]
+    rows, columns = len(joint["wspd_edges_m_s"]) - 1, len(joint["hs_edges_m"]) - 1
+    if len(counts) != rows or any(len(row) != columns for row in counts):
+        raise RegionalMetoceanError(f"{rid}: joint counts are not {rows} by {columns}")
+    if sum(map(sum, counts)) != joint["joint_hours"]:
+        raise RegionalMetoceanError(f"{rid}: joint counts sum to {sum(map(sum, counts))}, "
+                                    f"not joint_hours {joint['joint_hours']}")
 
 
 def _check_current_profile(rid: str, profile: Mapping[str, Any]) -> None:
@@ -556,6 +572,80 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
         if bearing is not None:
             directions.append(bearing)
     return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=1)
+
+
+def _joint_bin(value: float, edges: list[float], label: str) -> int:
+    if not math.isfinite(value) or value < edges[0] or value >= edges[-1]:
+        raise RegionalMetoceanError(
+            f"{label} {value} lies outside the bin edges [{edges[0]}, {edges[-1]})")
+    return max(i for i, edge in enumerate(edges[:-1]) if value >= edge)
+
+
+def compute_joint_wind_wave(
+    wind_path: str | Path,
+    wave_path: str | Path,
+    wspd_edges_m_s: Iterable[float],
+    hs_edges_m: Iterable[float],
+) -> dict[str, Any]:
+    """Joint counts of hourly wind speed and Hs, paired on the ``time_utc`` key.
+
+    ``wind_path`` is an hourly gzip CSV with ``time_utc, wspd_ms`` (the
+    ``isd_hourly_csv_gz`` layout); ``wave_path`` a plain CSV with
+    ``time_utc, hs_m`` (the ``data/wave_scatter/series`` layout). An hour counts
+    when both values are present. Bins are ``[edge_i, edge_i+1)``; a value
+    outside the outer edges is refused, not dropped. ``pearson_r`` is the
+    linear correlation of the paired values, to four decimals.
+    """
+    wspd_edges = [float(e) for e in wspd_edges_m_s]
+    hs_edges = [float(e) for e in hs_edges_m]
+    for label, edges in (("wind speed", wspd_edges), ("Hs", hs_edges)):
+        if len(edges) < 2 or any(b <= a for a, b in zip(edges, edges[1:])):
+            raise RegionalMetoceanError(f"{label} edges must be at least two increasing values")
+    with gzip.open(Path(wind_path), "rt", encoding="utf-8", newline="") as handle:
+        wind = {r["time_utc"]: float(r["wspd_ms"]) for r in csv.DictReader(handle) if r["wspd_ms"]}
+    with open(Path(wave_path), encoding="utf-8", newline="") as handle:
+        wave = {r["time_utc"]: float(r["hs_m"]) for r in csv.DictReader(handle) if r["hs_m"]}
+    keys = sorted(set(wind) & set(wave))
+    counts = [[0] * (len(hs_edges) - 1) for _ in range(len(wspd_edges) - 1)]
+    for key in keys:
+        counts[_joint_bin(wind[key], wspd_edges, "wind speed")][
+            _joint_bin(wave[key], hs_edges, "Hs")] += 1
+    if len(keys) < 2:
+        raise RegionalMetoceanError("a joint table needs at least two paired hours")
+    u = [wind[k] for k in keys]
+    v = [wave[k] for k in keys]
+    mu, mv = sum(u) / len(u), sum(v) / len(v)
+    suv = sum((a - mu) * (b - mv) for a, b in zip(u, v))
+    suu = sum((a - mu) ** 2 for a in u)
+    svv = sum((b - mv) ** 2 for b in v)
+    if suu == 0.0 or svv == 0.0:
+        raise RegionalMetoceanError(
+            "pearson_r is undefined: the paired wind speeds or Hs values do not vary")
+    return {
+        "wspd_edges_m_s": wspd_edges,
+        "hs_edges_m": hs_edges,
+        "joint_hours": len(keys),
+        "wind_only_hours": len(wind) - len(keys),
+        "wave_only_hours": len(wave) - len(keys),
+        "pearson_r": round(suv / math.sqrt(suu * svv), 4),
+        "counts": counts,
+    }
+
+
+def check_joint_wind_wave(catalogue: RegionalMetocean | None = None) -> list[str]:
+    """Regions whose stored joint wind-wave table differs from a recomputation."""
+    catalogue = catalogue if catalogue is not None else load_regional_metocean()
+    drifted = []
+    for rid, region in catalogue.regions.items():
+        joint = region.get("joint_wind_wave")
+        if joint is None:
+            continue
+        computed = compute_joint_wind_wave(_ROOT / joint["wind_series_file"],
+                                           _ROOT / joint["wave_series_file"],
+                                           joint["wspd_edges_m_s"], joint["hs_edges_m"])
+        if any(joint[key] != value for key, value in computed.items()):
+            drifted.append(rid)
+    return drifted
 
 
 def summarise_daily_wind_file(path: str | Path, n_sectors: int = 12) -> dict[str, Any]:
@@ -1010,7 +1100,11 @@ def main(argv: list[str] | None = None) -> int:
     if drifted:
         print("wind statistics differ from the series: " + ", ".join(drifted))
         return 1
-    print("regional metocean: dataset valid; wind statistics match their series")
+    drifted = check_joint_wind_wave()
+    if drifted:
+        print("joint wind-wave tables differ from the series: " + ", ".join(drifted))
+        return 1
+    print("regional metocean: dataset valid; wind statistics and joint tables match their series")
     return 0
 
 
