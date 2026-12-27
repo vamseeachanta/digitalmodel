@@ -115,7 +115,7 @@ def test_heavier_coating_never_reduces_the_margin():
 
 @pytest.mark.parametrize("bad", [
     {"coating_thicknesses_m": []},
-    {"coating_thicknesses_m": [True]},
+    # [True] now raises TypeError via common.validate (test_after_merge_7417.py).
     {"soils": ["silt"]},
     {"friction_coefficients": {"sand_rock": 0.6}},
     {"table": "3-4"},

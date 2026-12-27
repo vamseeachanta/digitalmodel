@@ -316,6 +316,11 @@ def _check_seawater_row(row: dict[str, Any], citation: dict[str, Any]) -> None:
     if citation["table"] not in SEAWATER_TABLES:
         raise CatalogueValidationError(
             "seawater properties citation table must be Table 3, Table 4 or Appendix B")
+    if citation["table"] == "Table 4" and row["status"] == "cited":
+        if row["temperature_c"] != 15:
+            raise CatalogueValidationError("Table 4 rows share one temperature of 15 degC")
+        if row["absolute_salinity_g_kg"] not in range(10, 41):
+            raise CatalogueValidationError("Table 4 requires integer salinity from 10 to 40 g/kg")
     nu, rho, mu = (row[k] for k in (
         "kinematic_viscosity_m2_s", "density_kg_m3", "dynamic_viscosity_pa_s"))
     bound = 0.5e-6 + _half_last_digit(nu, 5) * rho

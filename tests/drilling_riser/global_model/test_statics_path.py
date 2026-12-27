@@ -511,3 +511,23 @@ def test_continuation_paths_reach_the_directly_solved_state(base_spec, tmp_path,
         assert te1[k] == pytest.approx(te0[k], rel=1e-5, abs=10.0)
     assert m1.environment.RefCurrentDirection == pytest.approx(45.0)
     assert m1["Riser"].ContentsDensity == pytest.approx(m0["Riser"].ContentsDensity)
+
+@pytest.mark.parametrize("yaw", [float("nan"), float("inf"), True])
+def test_invalid_yaw_cannot_confirm_a_physical_branch(base_spec, monkeypatch, yaw):
+    m = _FakeModel()
+    m.yaw = yaw
+    monkeypatch.setattr(cp, "physical_state_checks", lambda *_: {})
+    with pytest.raises(pr.CaseFailed, match="yaw"):
+        cp.robust_statics(m, _spec(base_spec, current=CURRENT), {"statics_paths": ["direct_at_target"]})
+
+
+@pytest.mark.parametrize("params", [
+    {"statics_step_pct": -1}, {"statics_step_pct": True}, {"statics_step_pct": float("inf")},
+    {"heading_deg": float("nan")}, {"heading_deg": False},
+])
+def test_reject_invalid_continuation_inputs_before_solving(base_spec, monkeypatch, params):
+    m = _FakeModel()
+    monkeypatch.setattr(cp, "physical_state_checks", lambda *_: {})
+    with pytest.raises((ValueError, TypeError), match=next(iter(params))):
+        cp.robust_statics(m, _spec(base_spec, current=CURRENT), params)
+    assert not m.calls
