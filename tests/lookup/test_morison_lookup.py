@@ -468,3 +468,38 @@ def test_unknown_table_cannot_select_a_calculation(instant_table):
         _direct("typo", instant_table.inputs_of(instant_table[0]))
     with pytest.raises(ValueError):
         ml.invariants("member_typo")
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).tiny == np.finfo(float).tiny, reason="no wider exponent range")
+def test_nonzero_input_cannot_round_to_zero(instant_table):
+    tiny = -np.finfo(np.longdouble).tiny
+    with pytest.raises(ValueError, match="cd"):
+        ml.instant_cell(1, 1, 1, tiny, 1, 1)
+    with pytest.raises(ValueError, match="cd"):
+        ml.lookup_load(instant_table, diameter_m=1, velocity_m_s=2, acceleration_m_s2=0.5,
+                       cd=tiny, cm=1, cl=0)
+
+
+def test_elevation_checks_limit_before_float_conversion():
+    below = np.nextafter(np.longdouble(-1), np.longdouble(-2))
+    with pytest.raises(ValueError, match="z_over_d"):
+        ml.elevation_cell(below, 2, 18, 200)
+
+
+def test_lookup_checks_grid_limits_before_float_conversion(member_table):
+    above = np.nextafter(np.longdouble(6), np.longdouble(7))
+    result = ml.lookup_load(member_table, height_m=above, period_s=8, depth_m=50)
+    assert not result.trusted and result.outside_grid == ["height_m"]
+
+
+def test_lookup_checks_fixed_current_before_float_conversion():
+    t = ml.build_table("member_u1", dict(height_m=[1], period_s=[16], depth_m=[50]), refine=False)
+    above = np.nextafter(np.longdouble(1), np.longdouble(2))
+    with pytest.raises(ValueError, match="current_m_s"):
+        ml.lookup_load(t, height_m=1, period_s=16, depth_m=50, current_m_s=above)
+
+
+def test_lookup_requires_scalar_case_name():
+    t = ml.build_table("coeff_airy_none", dict(diameter_m=[1], cd=[0], cm=[1]), refine=False)
+    with pytest.raises(ValueError, match="case"):
+        ml.lookup_load(t, diameter_m=1, cd=0, cm=1, case=np.array(["airy_none"]))

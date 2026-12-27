@@ -182,7 +182,10 @@ def _f(x, name: str = "input") -> float:
         raise ValueError(f"{name} must be a real number, not {type(x).__name__} {x!r}")
     if isinstance(x, np.generic) and x.dtype.kind not in "iuf":
         raise ValueError(f"{name} must be a real number, not {type(x).__name__} {x!r}")
-    return validate.real(name, x)
+    value = validate.real(name, x)
+    if value == 0.0 and x != 0:
+        raise ValueError(f"{name} is nonzero but underflows to zero as a float")
+    return value
 
 
 _POSITIVE = {"height_m", "period_s", "depth_m", "diameter_m"}
@@ -198,7 +201,7 @@ def _checked(name: str, raw) -> float:
         raise ValueError(f"{name} must be positive, got {raw!r}")
     if name in _NON_NEGATIVE and v < 0:
         raise ValueError(f"{name} must be non-negative, got {raw!r}")
-    if name == "z_over_d" and not -1.0 <= v <= 0.0:
+    if name == "z_over_d" and not -1.0 <= raw <= 0.0:
         raise ValueError(f"z_over_d must be in [-1, 0] (seabed to still water), got {raw!r}")
     return v
 
@@ -769,8 +772,17 @@ def lookup_load(table: Table, outputs: Optional[Sequence[str]] = None, **point: 
         if isinstance(fixed, numbers.Real) and not isinstance(fixed, (bool, np.bool_)):
             # lookup() compares float(v) == float(fixed), which reads a timedelta64 as its raw count.
             validate.finite(k, _f(v, k))
+            if v != fixed:
+                raise ValueError(f"{k} must equal the fixed value {fixed!r}")
+        elif isinstance(fixed, str) and not isinstance(v, str):
+            raise ValueError(f"{k} must be a string")
     if outputs is not None:
         unknown = [o for o in outputs if o not in table.outputs]
         if unknown:
             raise KeyError(f"outputs {unknown} are not in the table; it holds {table.outputs}")
-    return lookup(table, {**point, **clean}, outputs)
+    result = lookup(table, {**point, **clean}, outputs)
+    # A wider scalar just outside the grid can round onto a boundary node.
+    for a, axis in table.axes.items():
+        if a not in result.outside_grid and not axis[0] <= point[a] <= axis[-1]:
+            result.outside_grid.append(a)
+    return result
