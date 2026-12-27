@@ -31,6 +31,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.common.validate import positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
@@ -216,6 +217,17 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
     if "wind" in env:
         out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
     raw: dict[str, Any] = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
+    if "KinematicViscosity" in raw:
+        try:
+            raw["KinematicViscosity"] = validate.positive(
+                "environment.kinematic_viscosity_m2_s", raw["KinematicViscosity"])
+        except (TypeError, ValueError) as exc:
+            raise CaseSpecError(str(exc)) from exc
+    if "ReynoldsNumberCalculation" in raw:
+        mode = raw["ReynoldsNumberCalculation"]
+        if not isinstance(mode, str) or mode not in ("Flow direction", "Cross flow"):
+            raise CaseSpecError(
+                "environment.reynolds_number_calculation: expected 'Flow direction' or 'Cross flow'")
     if "stream_order" in env.get("wave", {}):
         raw["WaveTrains"] = _stream_order_trains(env["wave"])
     if raw:

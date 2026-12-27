@@ -98,3 +98,30 @@ def damage_sum(fractions: list[float]) -> float:
     if total == 1.0 and sum(map(decimal_fraction, fractions)) > 1:
         return math.nextafter(1.0, math.inf)
     return total
+
+
+def limit_text(limit: float) -> str:
+    """The shortest text of ``limit`` that reads back as the same float.
+
+    ``f"{limit:g}"`` when it round-trips (1.0 gives "1"), else ``repr`` (0.9999999
+    stays "0.9999999", where ``:g`` would print "1").
+    """
+    text = f"{limit:g}"
+    return text if float(text) == limit else repr(limit)
+
+
+def compared_texts(value: float, limit: float, sig: int = 4) -> tuple[str, str]:
+    """Texts of ``value`` and ``limit`` for a note that compares them.
+
+    The value is rounded to ``sig`` significant digits unless the rounding would
+    move it onto, or across, the limit as printed: then it is printed in full
+    (``repr``), so the printed pair keeps the order of the two floats and a note
+    never reads "UC 1 > 1" for a UC of 1.00004 (#7511 after-merge read).
+    Domain: finite floats; the caller checks them.
+    """
+    lim = limit_text(limit)
+    text = f"{value:.{sig}g}"
+    shown = float(text)
+    if (shown > limit) != (value > limit) or (shown < limit) != (value < limit):
+        text = repr(value)
+    return text, lim
