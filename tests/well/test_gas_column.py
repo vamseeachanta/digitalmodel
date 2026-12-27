@@ -1,9 +1,9 @@
 """Golden cases for the real-gas static column and shut-in WHP (#7827).
 
 Synthetic inputs from the issue. Pseudo-criticals, gas gravity and Z are pinned
-at the issue's 1e-6 relative tolerance. Density and gradient carry the issue's
-459.69 vs 459.67 degF-to-degR difference (2.8e-5 relative, wider than the
-issue's 1e-5). The stepwise wellhead pressure is pinned at the issue's 1e-5
+at the issue's 1e-6 relative tolerance. The largest relative errors against
+the rounded density and gradient are 3.0296e-05 and 3.3734e-05 respectively.
+The stepwise wellhead pressure is pinned at the issue's 1e-5
 relative tolerance; see the module docstring for the step's convergence test.
 """
 from __future__ import annotations
@@ -153,3 +153,37 @@ def test_rk4_case_one_scalar_conversions(temperature):
 def test_rk4_validates_composition_at_zero_depth(composition):
     with pytest.raises(ValueError):
         shut_in_wellhead_pressure_ode(10000, 250, 60, 0, composition)
+
+
+@pytest.mark.parametrize("depth, step", [(50, 100), (1000, 2000)])
+def test_positive_half_step_reaches_surface(depth, step):
+    args = (515, 75, 70, depth, {"C1": 1})
+    profile = pressure_profile(*args, step_ft=step)
+    assert [p.depth_ft for p in profile] == [depth, 0]
+    assert profile[-1].pressure_psia == pytest.approx(
+        shut_in_wellhead_pressure_ode(*args), rel=5e-4)
+
+
+@pytest.mark.parametrize("bad", [0, -999, float("nan"), float("inf")])
+def test_density_requires_positive_absolute_pressure(bad):
+    with pytest.raises(ValueError, match="p_psia"):
+        gas_density(bad, 60, 1, 16.042)
+
+
+@pytest.mark.parametrize("bad", [-459.67, -999, float("nan"), float("inf")])
+def test_density_requires_positive_absolute_temperature(bad):
+    with pytest.raises(ValueError, match="t_f"):
+        gas_density(1000, bad, 1, 16.042)
+
+
+def test_published_maximum_relative_errors():
+    from digitalmodel.well import gas_column
+
+    errors = []
+    for comp, p, _, t, _, expected in CASES:
+        pc = pseudo_criticals(_comp(comp))
+        rho = gas_density(p, t, z_factor(p, t, pc), pc.mw)
+        errors.append((abs(rho / expected[4] - 1),
+                       abs(gas_gradient_psi_ft(p, t, pc) / expected[5] - 1)))
+    for name, values in zip(("density", "gradient"), zip(*errors)):
+        assert f"{name} {max(values):.4e}" in gas_column.__doc__

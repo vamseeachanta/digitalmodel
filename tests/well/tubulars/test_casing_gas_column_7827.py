@@ -34,3 +34,9 @@ def test_average_gradient_against_the_constant():
 def test_zero_depth_is_refused():
     with pytest.raises(ValueError):
         gas_column_gradient_psi_ft(P_BH, 0.0, T_BH, T_S, CASE1)
+
+
+def test_half_step_column_retains_pressure_drop():
+    # Independent RK4 integration of rho/144 gives 489.6104 psia at surface.
+    g = gas_column_gradient_psi_ft(500, 1000, 80, 60, {"C1": 1}, step_ft=2000)
+    assert g == pytest.approx((500 - 489.6104) / 1000, rel=1e-3)
