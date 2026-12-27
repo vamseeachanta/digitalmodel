@@ -1,5 +1,6 @@
 """Boolean leak paths, shared events and hand-calculated probability bands."""
 
+import math
 from dataclasses import replace
 from itertools import product
 
@@ -14,6 +15,11 @@ from digitalmodel.well.barriers import (
 POLICY = ConsequencePolicy(10, 0.01, 1, 2, 3, 5, 10,
                            "Synthetic comparison policy, not an acceptance criterion")
 INDEPENDENCE = "Illustrative independent events and independent random proof-test phases"
+
+
+def average(q):
+    """Integrate the exponential for a rate with first-order estimate q."""
+    return 1 - (1 - math.exp(-2 * q)) / (2 * q) if q else 0
 
 
 def event(name, q=0.01, mode="leak_in_closed_position", **changes):
@@ -34,8 +40,8 @@ def run(edges, events, nodes=None, sinks=None, **changes):
 def test_pfd_units_and_caller_rate_band():
     rate = RateBand(4e-7, 5e-7, 6e-7, "Synthetic sensitivity inputs")
     q = pfd_average(rate, 800)
-    assert (q.low, q.nominal, q.high) == pytest.approx((.00016, .0002, .00024))
-    assert pfd_average(rate, 1600).nominal == pytest.approx(2 * q.nominal)
+    assert (q.low, q.nominal, q.high) == pytest.approx(tuple(map(average, (.00016, .0002, .00024))))
+    assert pfd_average(rate, 1600).nominal == pytest.approx(average(.0004))
 
 
 def test_rates_have_no_builtin_handbook_proxy():
@@ -50,9 +56,10 @@ def test_series_events_and_consequence_hand_example():
     edges = (LeakConnection("r", "a", "v1", "A"),
              LeakConnection("a", "s", "v2", "B"))
     rows = run(edges, (event("A"), event("B", 0.02)))
-    # A AND B: .01*.02=.0002. Synthetic HP sour gas weight: 3*5*10=150.
-    assert rows[0].probability.nominal == pytest.approx(0.0002)
-    assert rows[0].risk.nominal == pytest.approx(0.03)
+    # A AND B, synthetic HP sour gas weight 3*5*10=150.
+    joint = average(.01) * average(.02)
+    assert rows[0].probability.nominal == pytest.approx(joint)
+    assert rows[0].risk.nominal == pytest.approx(150 * joint)
     assert rows[0].consequence_class == "HP_SOUR_GAS"
     assert rows[0].paths[0].event_ids == ("A", "B")
 
@@ -62,8 +69,8 @@ def test_shared_event_union_is_not_sum_or_independent_paths():
              LeakConnection("a", "s", "v2", "B"),
              LeakConnection("a", "s", "v3", "C"))
     row = run(edges, (event("A"), event("B", 0.02), event("C", 0.03)))[0]
-    # A AND (B OR C) = .01*(.02+.03-.02*.03)=.000494.
-    assert row.probability.nominal == pytest.approx(0.000494)
+    a, b, c = map(average, (.01, .02, .03))
+    assert row.probability.nominal == pytest.approx(a * (b + c - b*c))
     assert len(row.paths) == 2
 
 
@@ -73,7 +80,7 @@ def test_repeated_event_is_one_failure_and_supersets_are_absorbed():
              LeakConnection("r", "s", "v2", "B"),
              LeakConnection("r", "s", "v1", "A"))
     row = run(edges, (event("A"), event("B", 0.02)))[0]
-    assert row.probability.nominal == pytest.approx(0.0298)
+    assert row.probability.nominal == pytest.approx(1 - (1 - average(.01)) * (1 - average(.02)))
     assert {p.event_ids for p in row.paths} == {("A",), ("B",)}
 
 
@@ -102,7 +109,7 @@ def test_cycles_disconnected_sink_and_open_conduit():
 ])
 def test_failure_mode_state_applicability(mode, state, demand, expected):
     edge = LeakConnection("r", "s", "v", "A", state, demand)
-    assert run((edge,), (event("A", mode=mode),))[0].probability.nominal == expected
+    assert run((edge,), (event("A", mode=mode),))[0].probability.nominal == pytest.approx(average(expected))
 
 
 def test_common_cause_requires_explicit_shared_event_model():
@@ -129,7 +136,7 @@ def test_invalid_pfd_and_outside_rare_event_approximation_rejected(rate, tau):
 
 def test_zero_rate_and_exact_rare_event_boundary():
     assert pfd_average(RateBand(0, 0, 0, "test"), 1000).nominal == 0
-    assert pfd_average(RateBand(.0001, .0001, .0001, "test"), 1000).nominal == .05
+    assert pfd_average(RateBand(.0001, .0001, .0001, "test"), 1000).nominal == pytest.approx(average(.05))
 
 
 def test_path_limit_raises_instead_of_returning_incomplete_ranking():
@@ -163,7 +170,7 @@ def test_shared_union_matches_exhaustive_boolean_reference():
     for bits in product((False, True), repeat=4):
         if (bits[0] and bits[1]) or (bits[1] and bits[2]) or (bits[2] and bits[3]):
             mass = 1
-            for failed, q in zip(bits, (.01, .02, .03, .04)):
+            for failed, q in zip(bits, map(average, (.01, .02, .03, .04))):
                 mass *= q if failed else 1 - q
             expected += mass
     row = run(edges, tuple(event(n, q) for n, q in zip("ABCD", (.01, .02, .03, .04))), nodes)[0]
@@ -173,7 +180,7 @@ def test_shared_union_matches_exhaustive_boolean_reference():
 def test_confirmed_failed_element_has_probability_one():
     edges = (LeakConnection("r", "a", "v1", "A"), LeakConnection("a", "s", "v2", "B"))
     row = run(edges, (event("A", known_failed=True), event("B", .02)))[0]
-    assert row.probability.nominal == pytest.approx(.02)
+    assert row.probability.nominal == pytest.approx(average(.02))
     assert "known_failed_event" in row.flags
 
 
@@ -270,7 +277,7 @@ def test_known_failed_event_does_not_evaluate_rate_approximation():
         run((edge,), (replace(failed, known_failed=False),))
 
 
-def test_first_order_pfd_against_exact_average_unavailability_at_bound():
+def test_pfd_against_exact_average_unavailability_at_bound():
     # NUREG-0492 ch. XI: exact time-averaged unavailability of a periodically
     # tested component is 1 - (1 - exp(-x)) / x with x = lambda*tau; the
     # first-order form is x / 2. At the module's x = 0.1 limit:
@@ -281,6 +288,27 @@ def test_first_order_pfd_against_exact_average_unavailability_at_bound():
     q = pfd_average(RateBand(1e-4, 1e-4, 1e-4, "Synthetic boundary rate"), 1000)
     exact = 1 - (1 - math.exp(-0.1)) / 0.1
     assert exact == pytest.approx(0.0483742, rel=1e-6)
-    assert q.nominal == pytest.approx(0.05)
-    assert q.nominal / exact == pytest.approx(1.0336, abs=1e-4)
-    assert q.nominal >= exact
+    assert q.nominal == pytest.approx(exact, rel=1e-12)
+    tiny = pfd_average(RateBand(0, 1e-16, 1e-16, "field"), 1)
+    assert tiny.nominal == pytest.approx(5e-17, abs=1e-30)
+
+
+@pytest.mark.parametrize("rate", [None, RateBand(1e-5, 1e-5, 1e-5, "field", "norsok"),
+                                  RateBand(1e-5, 1e-5, 1e-5, "field", "unknown")])
+def test_observed_failure_uses_no_rate_evidence(rate):
+    edges = (LeakConnection("r", "s", "v", "A"),)
+    failed = event("A", rate=rate, known_failed=True)
+    row = run(edges, (failed,))[0]
+    assert row.probability.nominal == 1 and not row.rate_basis
+    assert {c.code_id for c in row.citations} == {"NUREG-0492"}
+    with pytest.raises(ValueError):
+        run(edges, (replace(failed, known_failed=False),))
+
+
+def test_exact_average_reverses_first_order_ranking():
+    nodes = (Node("r", "source"), Node("s", "sink"), Node("w", "sink"))
+    edges = (LeakConnection("r", "s", "v1", "A"), LeakConnection("r", "w", "v2", "B"))
+    rows = run(edges, (event("A", .05), event("B", .00495)), nodes,
+               (SinkConsequence("s", "water", 1, 0), SinkConsequence("w", "water", 1, .02)))
+    assert [r.sink_id for r in rows] == ["w", "s"]
+    assert [r.risk.nominal for r in rows] == pytest.approx([.04933705, .04837418], abs=1e-7)

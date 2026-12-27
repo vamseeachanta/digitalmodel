@@ -1,0 +1,1 @@
+- `timeseries_summary` checks CSV histories, reports extremes, population statistics, Rayleigh peak estimates and rainflow cycles, and identifies the governing case per channel.
