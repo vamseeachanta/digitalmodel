@@ -288,3 +288,18 @@ def test_report_resolves_port_and_quartering_winds():
     assert f"X = {factor * (1.5 * wind - 0.3 * 6):.3f} kN" in page
     assert f"Y = {-factor * (1.5 * 6 + 0.3 * wind):.3f} kN" in page
     assert f"Y = {61.25 * (0.3 - 1.5) / math.sqrt(2):.3f} kN" in page
+
+
+def test_f4_explains_the_projected_force_sign():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    # Synthetic polar and loads from the F4 test, aft of the beam.
+    y = -6125 / 2 + 612.5 * math.sqrt(3) / 2
+    assert f"{y:.3f} N at 120°" in page
+    assert f"{-y:.3f} N at −120°" in page
+    assert "−300°" in page and "below 0 deg" not in page
+
+
+def test_f4_identifies_the_imo_bearings():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "2.5.2.1" in page and "90° starboard" in page and "270° port" in page
+    assert "no side convention" not in page
