@@ -79,6 +79,7 @@ def _duration_values(
 ) -> list[float]:
     """Extract non-None inter-phase durations (years) from a project list.
 
+    Year zero and negative years are missing calendar dates.
     Retrograde timelines (``to_yr < from_yr``) are silently excluded.
     Zero-duration phases (``to_yr == from_yr``) are **included** as 0.0 —
     same-year phase transitions are valid data (e.g. fast-track tiebacks).
@@ -87,7 +88,7 @@ def _duration_values(
     for p in projects:
         from_yr = getattr(p, from_attr)
         to_yr = getattr(p, to_attr)
-        if from_yr is not None and to_yr is not None and to_yr >= from_yr:
+        if from_yr is not None and to_yr is not None and 0 < from_yr <= to_yr:
             result.append(float(to_yr - from_yr))
     return result
 

@@ -235,7 +235,7 @@ def test_axisymmetry_does_not_recover_phase(data):
     assert first[1] == pytest.approx(last[1], rel=1e-4)
     assert first[2] - last[2] == pytest.approx(180.0)
     sources = (FOLDER / "SOURCES.md").read_text(encoding="utf-8")
-    assert "omitted phases remain unverified" in sources
+    assert "no independent comparator checks them" in sources
 
 
 def test_heading_table_is_axisymmetric(data):

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/depth_workability.py: public API review, a host by depth map for the dry-tree hosts (TLP, Spar, dry-tree unit) at six synthetic depths, the depth gaps it leaves, the band-edge tolerance and the CAPEX and schedule envelope, all worked by hand. No code change and no published value change; three open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  }
+]

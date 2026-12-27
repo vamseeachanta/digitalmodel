@@ -4,7 +4,9 @@ The [module report](index.html) reviews `pipeline_cost_model` in
 `src/digitalmodel/economics` (revision A). It prices a synthetic 24 m pipe by hand through
 the steel, coating and weld base and the eight installed-cost categories,
 and sweeps the wall thickness. It records two fixed defects (F1, F2: an
-input whose category was not evaluated was dropped) and two open findings.
+input whose category was not evaluated was dropped) and two open findings;
+revision D fixes one of them (F3: a misspelt `capex_sensitivity` key raised
+TypeError) and leaves F4 open.
 
 Revision B reviews `lng_terminal_cost` on a synthetic reference class of
 ten rows built on chosen multipliers: the fit, the 10 mtpa estimate and the
@@ -16,6 +18,23 @@ Revision C reviews `lng_export_economics`. An assumed cargo loses
 while the lower fee falls short at expiry. Sections 5 and 6 give the hand
 checks and the NumPy Financial v1.0.0 `pmt` example. F6 to F8 cover invalid
 inputs, term limits and margins without port charges.
+
+Revision E checks the `lng_terminal_cost` prediction interval by hand on a
+case with known residuals (2 degrees of freedom): the 80 % interval is
+742.196 to 1347.354 USD/tpa about 1000 USD/tpa. No code changed.
+
+Revision F reviews `ppa_vs_grid_screen` on a synthetic two-year contract:
+the levelised price is 88 / 2.1 = 41.905 USD/MWh against a flat 50 USD/MWh
+grid, the hourly match is 62.5 % and 10 t CO2e are avoided at an assumed
+0.4 t/MWh. It fixes F9: the levelised price returned NaN or inf where its
+direct sums overflowed; it is now taken in log space there, and a value above
+the largest float is refused.
+
+Revision G reviews `energy_tech_screen` on a synthetic plant at a zero cost
+of capital: CRF 1 / 20, (60 + 27.6) / 4.38 = 20 USD/MWh of capital and fixed
+O&M, 3 USD/MWh variable and 7.5 x 4 = 30 USD/MWh fuel give 53.000 USD/MWh;
+the capacity-factor and WACC rows span 43.000 to 73.000 USD/MWh. No code
+changed.
 
 Rebuild from the repository root:
 
