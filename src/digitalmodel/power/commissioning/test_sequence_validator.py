@@ -43,7 +43,11 @@ class TestStep:
 
 @dataclass
 class TestResult:
-    """Result of executing a test step."""
+    """Result of executing a test step.
+
+    Use an ISO date or datetime, a same-day clock time, or MM/DD/YYYY
+    for timestamp. A date alone does not establish order within a day.
+    """
 
     step_id: str
     status: str  # "pass" | "fail" | "not_run"
@@ -294,7 +298,7 @@ class TestResultsValidator:
 
     @staticmethod
     def _span(text: str):
-        """Return (earliest instant, resolution, dated) of an ISO date, datetime or time.
+        """Return (earliest instant, resolution, dated) of a date, datetime or time.
 
         The resolution is the unit of the last field given: a date alone covers
         its whole day, ``09:00`` covers a minute and ``09:00:00.5`` a tenth of a
@@ -303,6 +307,11 @@ class TestResultsValidator:
         if not isinstance(text, str):
             return None
         text = text.strip()
+        if "/" in text:
+            try:
+                return datetime.strptime(text, "%m/%d/%Y"), timedelta(days=1), True
+            except ValueError:
+                return None
         dated = _DATE.fullmatch(text)
         date_part, clock_text = dated.groups() if dated else (None, text)
         clock = None if clock_text is None else _CLOCK.fullmatch(clock_text)
@@ -330,19 +339,19 @@ class TestResultsValidator:
         return start, resolution, date_part is not None
 
     @classmethod
-    def _earlier(cls, first: str, second: str) -> bool:
-        """True only when every instant ``first`` can name precedes ``second``.
+    def _earlier(cls, first: str, second: str) -> bool | None:
+        """Return None for two date-only entries on the same day.
 
-        Both must be ISO datetimes (or dates) or both same-day times, with
-        matching time-zone awareness. A prerequisite given only to the day
-        (or minute) can have happened at any instant of that day (or minute),
-        so it is strictly earlier only if that whole period ends no later
-        than the dependent's earliest instant.
+        Otherwise require the whole first period to precede the second.
+        Mixed precision, including a date paired with a clock reading on
+        that date, does not establish strict order if the periods overlap.
         """
         a, b = cls._span(first), cls._span(second)
         if a is None or b is None:
             return False
         (start_a, res_a, dated_a), (start_b, _, dated_b) = a, b
+        if a == b and res_a == timedelta(days=1):
+            return None
         if dated_a != dated_b:  # a time of day alone cannot be placed against a date
             return False
         try:
@@ -354,13 +363,14 @@ class TestResultsValidator:
         """Validate results against expected sequence.
 
         A blocked pass counts as not_run and names the unmet dependency.
-        Duplicate step IDs raise ValueError. Timestamps on dependent passes
-        must establish strict order, using ISO datetimes or same-day times.
-        A timestamp covers the whole unit of its last field (a date alone,
-        its day), so ``2026-12-24`` is not earlier than ``2026-12-24T09:00``.
+        Duplicate step IDs raise ValueError. Two date-only entries on the
+        same day retain their reported passes with an order warning.
+        Earlier dates establish order and reversed dates block the pass.
+        When either entry includes a time, strict order is required.
         """
         by_id = self._unique(results)
         errors = [f"Unknown step_id '{key}'" for key in by_id if key not in self._step_map]
+        warnings = []
         credited = {}
         failed = not_run = 0
         # Follow the planned sequence, independent of CSV row order.
@@ -374,7 +384,12 @@ class TestResultsValidator:
                 errors.append(error)
             if status == "pass":
                 for dep in step.dependencies:
-                    if dep not in credited or not self._earlier(credited[dep], r.timestamp):
+                    earlier = self._earlier(credited[dep], r.timestamp) if dep in credited else False
+                    if earlier is None:
+                        warnings.append(
+                            f"Step {r.step_id}: order after {dep} not established from date alone"
+                        )
+                    elif not earlier:
                         errors.append(f"Step {r.step_id} requires an earlier pass for {dep}")
                         not_run += 1
                         break
@@ -390,6 +405,7 @@ class TestResultsValidator:
             "failed": failed,
             "not_run": not_run,
             "errors": errors,
+            "warnings": warnings,
         }
 
     def generate_punch_list(self, results: list[TestResult]) -> list[PunchItem]:

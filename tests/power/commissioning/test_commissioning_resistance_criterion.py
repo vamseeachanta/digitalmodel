@@ -275,3 +275,32 @@ def test_prerequisite_precision_must_establish_strict_order(first_time, second_t
     summary = _FAT.validate([first, second])
     assert summary["passed"] == credited
     assert bool(summary["errors"]) is (credited == 1)
+
+
+@pytest.mark.parametrize("date", ["2026-03-01", "03/01/2026"])
+def test_same_day_fat_log_reports_unproven_order_separately(date):
+    results = [
+        TestResult(f"FAT-{i:03}", "pass", "250 MOhm" if i == 1 else "OK", "", date)
+        for i in range(1, 6)
+    ]
+    summary = _FAT.validate(results)
+    assert (summary["passed"], summary["failed"], summary["not_run"]) == (5, 0, 0)
+    assert summary["errors"] == []
+    assert summary["warnings"] == [
+        f"Step FAT-{i:03}: order after FAT-{i-1:03} not established from date alone"
+        for i in range(2, 6)
+    ]
+
+
+def test_slash_dates_use_calendar_order_across_years():
+    first = TestResult("FAT-001", "pass", "250 MOhm", "", "12/31/2025")
+    second = TestResult("FAT-002", "pass", "OK", "", "01/01/2026")
+    summary = _FAT.validate([second, first])
+    assert summary["passed"] == 2
+    assert summary["warnings"] == summary["errors"] == []
+
+    first.timestamp, second.timestamp = second.timestamp, first.timestamp
+    summary = _FAT.validate([first, second])
+    assert summary["passed"] == 1
+    assert summary["warnings"] == []
+    assert summary["errors"] == ["Step FAT-002 requires an earlier pass for FAT-001"]
