@@ -590,5 +590,33 @@
     "wait_days": 92.0
   },
   "uptime_delta": 0.0188,
+  "wed_calibration": {
+    "band_500_3000": {
+      "demand_rig_days_per_yr": 820.8,
+      "gap_vs_gom_resident": 309.8,
+      "heavy_duration_days_median": 48.0,
+      "interventions_per_yr": 17.1,
+      "subsea_wells": 114
+    },
+    "f6_refusal_misspelt_scope": "supply_scope must be 'gom_resident' or 'global', got 'gom-resident'",
+    "f7_refusal_nan_ratio": "utilization_ratio for 'band_500_3000' (gom_resident) is NaN; an undefined ratio must be null in the snapshot",
+    "global_days_per_year": 120340.5,
+    "gom_resident_days_per_year": 511.0,
+    "m_access": {
+      "band_5000_10000": {
+        "m_access": 0.2294,
+        "utilization_ratio": 4.359
+      },
+      "band_500_3000": {
+        "m_access": 0.6227,
+        "utilization_ratio": 1.606
+      },
+      "band_gt_10000": {
+        "m_access": 1.0,
+        "utilization_ratio": null
+      }
+    },
+    "pool_days_per_year": 511.0
+  },
   "workover_demand_per_well": 0.6
 }
