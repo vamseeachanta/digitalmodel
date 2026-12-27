@@ -42,15 +42,18 @@ def retrofit_result(
     proposed_capacity = number(
         proposed.get("capacity_Ah_kg", capacity), "proposed capacity", positive=True
     )
-    gross = shortfall * capacity / (utilization * proposed_capacity)
     existing_output, output_basis = _existing_output(
         item, family, remaining_count, usable, edition
     )
+    hours = float(item["future_life_years"]) * kernel.HOURS_PER_YEAR
+    sustained = min(existing_output, max(usable, 0.0) * capacity / hours)
+    # Credit only the charge the existing anodes can both hold and deliver.
+    credited = sustained * hours / capacity
+    charge_shortfall = max(future - credited, 0.0)
+    gross = charge_shortfall * capacity / (utilization * proposed_capacity)
     # After depletion the additions alone must carry the final peak.
     existing = {"initial": existing_output, "final": 0.0 if shortfall else existing_output}
     counts = _counts(item, proposed, gross, existing)
-    hours = float(item["future_life_years"]) * kernel.HOURS_PER_YEAR
-    sustained = min(existing_output, max(usable, 0.0) * capacity / hours)
     proposed_output = min(float(proposed[f"current_output_{case}_A"]) for case in existing)
     counts["count_by_mean_output"] = kernel.anodes_for_current(
         max(float(item["future_mean_current_A"]) - sustained, 0.0), proposed_output
@@ -70,6 +73,8 @@ def retrofit_result(
         "raw_usable_balance_kg": usable,
         "future_usable_mass_required_kg": future,
         "mass_shortfall_kg": shortfall,
+        "existing_deliverable_mass_kg": credited,
+        "charge_shortfall_Ah": charge_shortfall * capacity,
         "additional_gross_mass_kg": gross,
         **counts,
         "recommended_additional_count": recommended,

@@ -22,10 +22,10 @@ References
 from __future__ import annotations
 
 import math
-
 from typing import Optional
 
-from pydantic import BaseModel, Field, model_validator
+import numpy as np
+from pydantic import BaseModel, Field, field_validator, model_validator
 from scipy.optimize import brentq
 
 from digitalmodel.cathodic_protection._experimental import require_experimental
@@ -54,6 +54,23 @@ class CO2CorrosionInput(BaseModel):
     pipe_diameter_m: float = Field(
         default=0.2, gt=0, description="Pipe inner diameter [m]"
     )
+
+    # Booleans, text, timedelta and nonfinite values must not be coerced to a
+    # temperature, pressure or pH before the de Waard-Milliams relation.
+    @field_validator("temperature_c", mode="before")
+    @classmethod
+    def _temperature(cls, value: object) -> float:
+        return _v.finite("temperature_c", value)
+
+    @field_validator("co2_partial_pressure_bar", mode="before")
+    @classmethod
+    def _pressure(cls, value: object) -> float:
+        return _v.positive("co2_partial_pressure_bar", value)
+
+    @field_validator("ph", mode="before")
+    @classmethod
+    def _ph(cls, value: object) -> float:
+        return _v.in_range("ph", value, 0.0, 14.0)
 
 
 class CO2CorrosionResult(BaseModel):
@@ -158,13 +175,20 @@ def de_waard_milliams_co2(
     Parameters
     ----------
     input_params : CO2CorrosionInput
-        Corrosion input parameters.
+        Corrosion input parameters: finite temperature above -273.15 °C,
+        finite positive CO2 partial pressure in bar, pH in [0, 14].
+    apply_ph_correction : bool
+        Python or NumPy Boolean. Text, numbers, NaN and None are refused.
 
     Returns
     -------
     CO2CorrosionResult
         Predicted corrosion rate and model details.
     """
+    if not isinstance(apply_ph_correction, (bool, np.bool_)):
+        raise TypeError(
+            f"apply_ph_correction must be a Boolean, got {apply_ph_correction!r}"
+        )
     T = input_params.temperature_c
     pCO2 = input_params.co2_partial_pressure_bar
 

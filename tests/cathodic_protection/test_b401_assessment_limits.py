@@ -146,6 +146,28 @@ def test_proposed_zinc_charge(phased):
     assert row["recommended_additional_count"] == 3
 
 
+def test_existing_charge_deliverable(phased):
+    """Existing credit is capped by deliverable current: 5 x 0.05 A x 87,600 h."""
+    cfg, assessment = phased
+    cfg["inputs"]["anode_families"][0].update(material="zinc", density_kg_m3=7140)
+    assessment["retrofit"].update(
+        historical_mean_current_A=0.1,
+        future_mean_current_A=1.4,
+        existing_output_per_anode_A=0.05,
+        existing_output_basis={"source": "project_practice", "reason": "Repro."},
+    )
+    assessment["retrofit"]["proposed_anode"]["capacity_Ah_kg"] = 2000
+    row = _run(cfg)["riser_base_assessment"]["retrofit"]
+    hours = 10 * 8760
+    required = 1.4 * hours
+    existing = 5 * 0.05 * hours
+    assert (required, existing) == pytest.approx((122640, 21900))
+    assert row["additional_gross_mass_kg"] == pytest.approx(
+        (required - existing) / (0.9 * 2000)
+    )
+    assert row["recommended_additional_count"] == 3
+
+
 @pytest.mark.parametrize("phase", [True, False])
 def test_boolean_demand(phased, phase):
     cfg, assessment = phased

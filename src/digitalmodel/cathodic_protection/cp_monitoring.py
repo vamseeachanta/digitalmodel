@@ -354,7 +354,17 @@ def set_alarm_thresholds(
     Other supported electrodes use reference_electrodes.convert_potential
     (CEOCOR Rev 11 Table 1; ASTM G215-17 Table 1). Zinc requires calibration;
     MMO has no universal offset. Conversion supports the tabulated 25 deg C.
+
+    Accepted inputs: a ReferenceElectrodeType and a MonitoringEnvironment
+    member or their text values; ``zinc_potential_she_V`` is None or a finite
+    real scalar. A missing, blank, NaN, Boolean or unknown electrode or
+    environment is refused rather than defaulted to the seawater criteria.
     """
+    # Enum lookup refuses None, blank, NaN, Boolean and unknown values.
+    reference_electrode = ReferenceElectrodeType(reference_electrode)
+    environment = MonitoringEnvironment(environment)
+    if zinc_potential_she_V is not None:
+        zinc_potential_she_V = validate.finite("zinc_potential_she_V", zinc_potential_she_V)
     if reference_electrode == ReferenceElectrodeType.MMO:
         raise ValueError("MMO reference requires a separately calibrated criterion")
     target = (ReferenceElectrode.ZINC if reference_electrode == ReferenceElectrodeType.ZN

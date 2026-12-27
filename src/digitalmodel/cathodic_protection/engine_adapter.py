@@ -1026,10 +1026,20 @@ def _f103_field_joint_coating(
     Table A-2 (:func:`resolve_field_joint_coating_2019`), where an id whose
     row splits by infill (3A FBE) requires ``field_joint_infill``. No
     ``field_joint_coating`` keeps the bare-steel ``none`` row of either edition.
+    An infill given without ``field_joint_coating`` is read as the ``none``
+    row with that infill: 2019 resolves it like an explicit ``"none"``; 2010
+    has no infilled bare-steel member, so the combination is refused rather
+    than the infill discarded.
     """
-    if fj_name is None or (str(fj_name).strip().lower() == "none" and infill is None):
+    bare = fj_name is None or str(fj_name).strip().lower() == "none"
+    if bare and infill is None:
         return FieldJointCoating.NONE
-    name = str(fj_name)
+    if bare and edition != "2019":
+        raise ValueError(
+            f"field_joint_infill {infill!r} needs a field_joint_coating id under "
+            "DNV-RP-F103 (2010); this model treats the Table A.2 none row as bare steel"
+        )
+    name = "none" if fj_name is None else str(fj_name)
     if edition == "2019":
         return resolve_field_joint_coating_2019(name, None if infill is None else str(infill))
     try:

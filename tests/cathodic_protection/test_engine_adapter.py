@@ -879,3 +879,26 @@ def test_f103_bare_joint_basis() -> None:
     assert coating["field_joint_infill"] == "none"
     assert coating["field_joint_a"] == coating["mean_factor_field_joint"] == 1
     assert coating["field_joint_b_per_yr"] == 0
+
+
+def _f103_infill_only_cfg(fjc: str | None, edition: str = "2019") -> dict[str, Any]:
+    cfg = _f103_2019_field_joint_cfg(fjc, "4E(1)")
+    cfg["inputs"]["design_data"]["edition"] = edition
+    return cfg
+
+
+def test_f103_infill_without_coating_id_is_kept() -> None:
+    # Table A-2 (2019) row "none" with 4E(1) moulded PU: a = 0.30, b = 0.030.
+    implicit = run_cathodic_protection(_f103_infill_only_cfg(None))["results"]
+    explicit = run_cathodic_protection(_f103_infill_only_cfg("none"))["results"]
+    coating = implicit["coating_breakdown_factors"]
+    assert coating["field_joint_a"] == pytest.approx(0.30)
+    assert coating["field_joint_b_per_yr"] == pytest.approx(0.030)
+    assert coating == explicit["coating_breakdown_factors"]
+    assert implicit["anode_requirements"] == explicit["anode_requirements"]
+
+
+@pytest.mark.parametrize("fjc", [None, "none"])
+def test_f103_2010_bare_joint_with_infill_is_refused(fjc: str | None) -> None:
+    with pytest.raises(ValueError, match="field_joint_infill"):
+        run_cathodic_protection(_f103_infill_only_cfg(fjc, "2010"))

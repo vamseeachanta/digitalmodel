@@ -39,6 +39,50 @@ def test_original_co2_model():
         assert result.fugacity_correction == 1
 
 
+@pytest.mark.parametrize("flag", ["false", "true", float("nan"), None, 0, 1, np.int32(1)])
+def test_ph_flag_requires_boolean(flag):
+    data = rates.CO2CorrosionInput(temperature_c=60, co2_partial_pressure_bar=1, ph=6)
+    with pytest.raises(TypeError, match="apply_ph_correction"):
+        rates.de_waard_milliams_co2(data, apply_ph_correction=flag)
+
+
+def test_ph_flag_booleans():
+    data = rates.CO2CorrosionInput(temperature_c=60, co2_partial_pressure_bar=1, ph=6)
+    base = 10 ** (5.8 - 1710 / 333.15)  # 4.647046 mm/year
+    for flag, expected in ((False, base), (np.bool_(True), base / 10 ** 0.64)):
+        rate = rates.de_waard_milliams_co2(data, apply_ph_correction=flag)
+        assert rate.corrosion_rate_mm_yr == pytest.approx(expected, abs=0.00005)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("temperature_c", True),
+        ("temperature_c", np.timedelta64(60)),
+        ("temperature_c", "60"),
+        ("co2_partial_pressure_bar", float("inf")),
+        ("co2_partial_pressure_bar", np.bool_(True)),
+        ("co2_partial_pressure_bar", 1 + 0j),
+        ("ph", True),
+        ("ph", None),
+    ],
+)
+def test_co2_inputs_refused(field, value):
+    fields = {"temperature_c": 60, "co2_partial_pressure_bar": 1, "ph": 6}
+    fields[field] = value
+    with pytest.raises(INVALID):
+        rates.CO2CorrosionInput(**fields)
+
+
+def test_co2_numpy_integer_inputs():
+    data = rates.CO2CorrosionInput(
+        temperature_c=np.int32(60), co2_partial_pressure_bar=np.int64(1), ph=np.int32(6)
+    )
+    assert rates.de_waard_milliams_co2(data).corrosion_rate_mm_yr == pytest.approx(
+        4.647, abs=0.00005
+    )
+
+
 def test_diffusion_limit_voltage_balance():
     data = rates.GalvanicCorrosionInput(
         anode_material="zinc",
@@ -211,3 +255,31 @@ def test_anode_temperature(lookup, edition, temperature):
 def test_joint_identifier(args):
     with pytest.raises(ValueError):
         f103_tables.resolve_field_joint_coating_2019(*args)
+
+
+@pytest.mark.parametrize("environment", [None, "", float("nan"), True, "seabed"])
+def test_alarm_environment_required(environment):
+    with pytest.raises(INVALID):
+        monitor.set_alarm_thresholds(
+            monitor.ReferenceElectrodeType.CU_CUSO4, environment
+        )
+
+
+@pytest.mark.parametrize("electrode", [None, "", float("nan"), "calomel"])
+def test_alarm_electrode_required(electrode):
+    with pytest.raises(INVALID):
+        monitor.set_alarm_thresholds(electrode, OFFSHORE)
+
+
+@pytest.mark.parametrize("zinc", [True, np.bool_(False), float("nan"), "0.8", 1j])
+def test_alarm_zinc_potential(zinc):
+    with pytest.raises(INVALID):
+        monitor.set_alarm_thresholds(
+            monitor.ReferenceElectrodeType.ZN, OFFSHORE, zinc_potential_she_V=zinc
+        )
+
+
+def test_alarm_environment_text():
+    # Buried CSE criteria stay in their native basis: -0.850 / -1.200 V.
+    result = monitor.set_alarm_thresholds("cu_cuso4", "onshore_buried")
+    assert (result.underprotection_V, result.overprotection_V) == (-0.850, -1.200)
