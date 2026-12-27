@@ -140,3 +140,48 @@ def test_numpy_numbers_are_accepted_as_csf(ok):
     case = _case()
     case["geometry"]["concrete_stiffness_factor"] = ok
     assert evaluate_case(case)["concrete_stiffness_factor"] == float(ok)
+
+
+def _bare_case_with_concrete(thickness):
+    case = expand_cases(pipes=[{"name": "p1", "od_m": OD, "wt_m": WT}],
+                        span_lengths_m=[26], gaps_m=[0.5], current_velocities_ms=[0.3])[0]
+    case["geometry"]["coatings"] = [{"name": "concrete", "thickness_m": thickness,
+                                     "density_kgm3": 3040.0}]
+    return case
+
+
+def test_zero_thickness_concrete_layer_cannot_take_stiffness_credit():
+    # The second reader's round-3 case: a zero-thickness ring has no area and no
+    # bending stiffness, yet CSF 0.2976 lifted the allowable span from 24.397 m
+    # to 26.548 m (+8.82 %) and passed a 26 m span.
+    case = _bare_case_with_concrete(0.0)
+    assert evaluate_case(case)["allowable_span_m"] == pytest.approx(24.397, abs=1e-3)
+    case["geometry"]["concrete_stiffness_factor"] = 0.297601531111096
+    with pytest.raises(ValueError, match="thickness_m"):
+        evaluate_case(case)
+
+
+@pytest.mark.parametrize("bad", [0.0, -0.05, math.nan, math.inf, None, True, np.bool_(True),
+                                 np.timedelta64(1, "s"), np.datetime64("2026-01-01"),
+                                 0.05 + 0j, np.ma.masked, "0.05"])
+def test_credited_layer_needs_finite_positive_thickness(bad):
+    case = _bare_case_with_concrete(0.05)
+    case["geometry"]["concrete_stiffness_factor"] = 0.3
+    case["geometry"]["coatings"][0]["thickness_m"] = bad
+    with pytest.raises((ValueError, TypeError), match="thickness_m"):
+        evaluate_case(case)
+
+
+def test_credited_layer_without_thickness_is_refused():
+    case = _bare_case_with_concrete(0.05)
+    case["geometry"]["concrete_stiffness_factor"] = 0.3
+    del case["geometry"]["coatings"][0]["thickness_m"]
+    with pytest.raises((ValueError, TypeError), match="thickness_m"):
+        evaluate_case(case)
+
+
+@pytest.mark.parametrize("ok", [np.int32(1), np.float32(0.05), 0.05])
+def test_positive_thickness_of_numpy_type_is_accepted(ok):
+    case = _bare_case_with_concrete(ok)
+    case["geometry"]["concrete_stiffness_factor"] = 0.3
+    assert evaluate_case(case)["concrete_stiffness_factor"] == 0.3
