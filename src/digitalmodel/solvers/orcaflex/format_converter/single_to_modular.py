@@ -22,6 +22,27 @@ from .section_mapping import INPUT_PARAMETERS, SECTION_MAPPING
 _UNMAPPED_FILENAME = '99_unmapped.yml'
 
 
+def _first_wave_train(wave_trains: object) -> object:
+    """Return the first wave train, or None when there is none.
+
+    OrcaFlex text models write ``WaveTrains`` either as a list of trains
+    (each with a ``Name``) or as a mapping keyed by train name (#9068).
+    The first train is taken in file order for both.  ``None`` or an
+    empty list/mapping gives ``None``; any other type raises
+    ``ValueError`` naming the field.
+    """
+    if wave_trains is None:
+        return None
+    if isinstance(wave_trains, list):
+        return wave_trains[0] if wave_trains else None
+    if isinstance(wave_trains, dict):
+        return next(iter(wave_trains.values()), None)
+    raise ValueError(
+        "Environment.WaveTrains must be a list or a mapping of wave trains, "
+        f"not {type(wave_trains).__name__}"
+    )
+
+
 class SingleToModularConverter:
     """Convert a single monolithic OrcaFlex YAML to modular format.
 
@@ -151,11 +172,12 @@ class SingleToModularConverter:
                         if value is not None and value != "~":
                             inputs[input_key] = value
 
-        # Extract wave parameters from WaveTrains
+        # Extract wave parameters from the first wave train (#9068: a
+        # list or a mapping keyed by train name).
         if "Environment" in data:
             env = data["Environment"]
-            if isinstance(env, dict) and "WaveTrains" in env and env["WaveTrains"]:
-                wave = env["WaveTrains"][0]
+            if isinstance(env, dict):
+                wave = _first_wave_train(env.get("WaveTrains"))
                 if isinstance(wave, dict):
                     # Deterministic trains carry WaveHeight/WavePeriod and
                     # spectral trains WaveHs with WaveTp or WaveTz (#4962:

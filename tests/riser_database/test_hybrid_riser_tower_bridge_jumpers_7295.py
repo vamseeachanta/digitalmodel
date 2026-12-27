@@ -125,7 +125,20 @@ def test_an_empty_jumper_list_is_refused(case):
         hrt.to_modular_spec(case, bridge=BRIDGE, jumpers=[])
 
 
+def test_tower_name_is_preserved_independently_of_jumper_names(jumpers):
+    row = hrt.load_tower_rows()[0]
+    row["can_name"] = "Other Can"
+    case = hrt.expand_cases([row], sea_states=[{"name": "source"}],
+                            riser_contents_kg_m3=[860.0])[0]
+    with pytest.raises(ValueError, match="Other Can"):
+        hrt.to_modular_spec(case, bridge=BRIDGE, jumpers=jumpers)
+    riser = hrt.to_modular_spec(case, bridge=BRIDGE)["riser"]
+    assert riser["buoys"][0]["name"] == "Other Can"
+    assert all(line["end_a"]["name"] == "Other Can" for line in riser["lines"])
+
+
 def test_bridge_gaps_name_the_jumper_basis():
     gaps = " ".join(hrt.MODULAR_BRIDGE_GAPS)
-    for word in ("``jumpers``", "no motion", "environment"):
+    for word in ("``jumpers``", "no motion", "environment", "Control N", "Product N In",
+                 "Product S In", "Control S", "Product S Out"):
         assert word in gaps
