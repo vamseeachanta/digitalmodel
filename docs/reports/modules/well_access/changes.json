@@ -35,8 +35,13 @@
     "revision": "G"
   },
   {
-    "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a capacity verdict always rests on established demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
+    "change": "Part of F5: checks field_ooip on three synthetic sands with two blank sands (100 MMbbl, a lower bound) and recovery_table on the revision G comparison against hand calculation H7: rows, units, caption below the table, ratio line and caveat. No defect found. Earlier values are unchanged.",
     "date": "2026-12-27",
     "revision": "H"
+  },
+  {
+    "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a capacity verdict always rests on established demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
+    "date": "2026-12-27",
+    "revision": "I"
   }
 ]

@@ -25,7 +25,7 @@ from .models import EventExpectation, InterventionType, ResourceDemand, Resource
 # Demand within this relative distance of capacity counts as equal to it. The
 # sum of a few products has an error of a few ulps (about 1e-16 relative):
 # 0.1 events x 24 days is 2.4000000000000004 against 2.4 available. The
-# smallest overload the tests keep is 0.001 in 192 days, about 5e-6 relative.
+# smallest overload the tests keep is 1e-6 in 2.4 days, about 4e-7 relative.
 _EQUAL_REL_TOL = 1e-9
 
 

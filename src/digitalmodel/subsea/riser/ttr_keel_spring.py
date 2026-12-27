@@ -16,13 +16,12 @@ Model (SI units, small deflection, Euler beam):
 * effective tension ``T(z) = T_base + q z`` with ``q`` the submerged weight
   per metre, the same tension line as the screen;
 * the current load ``w`` [N/m] acts below the keel only, as in the screen;
-* the keel guide is a linear lateral spring ``K`` [N/m] at ``z_k`` from the
-  riser to the host at ``X``; its force on the riser is ``K (X - y(z_k))``;
+* at zero clearance the lateral spring ``K`` [N/m] at ``z_k`` applies
+  ``K (X - y(z_k))`` to the riser;
 * an optional radial guide clearance ``c`` [m]: the guide pushes only once
   ``|X - y(z_k)| > c``, with force ``K (|X - y(z_k)| - c)`` towards ``X``.
-  The response is linear on each side of contact, so the guideless solve
-  decides contact and a second solve with the spring's rest point moved by
-  ``c`` gives the contact state exactly (no iteration);
+  The guideless gap decides contact. The response to a unit guide force
+  gives the flexibility needed to solve for the contact force;
 * ``keel_joint="hinge"`` releases the moment at the keel (a free keel joint,
   the screen's assumption), optionally with a linear rotational spring
   ``k_r`` [N·m/rad] on the relative rotation of the two sides;
@@ -32,11 +31,12 @@ Model (SI units, small deflection, Euler beam):
 
 Cubic Hermite beam elements with the consistent geometric stiffness of the
 linearly varying tension (three-point Gauss, exact for this integrand) and
-consistent nodal loads. Element boundaries fall on the keel. As ``K`` grows,
-the hinge model tends to the rigid screen: the keel gap is ``H / K`` and the
-keel force tends to the screen's contact force ``H``. The continuous model
-tends to a continuous beam over a rigid support, which carries a keel moment
-the screen does not; that moment is reported, not judged.
+consistent nodal loads. Element boundaries fall on the keel. With a free hinge
+and zero clearance, increasing ``K`` gives the rigid screen limit. With clearance
+and contact, the gap magnitude tends to ``c`` and the limiting force depends
+on the displaced support position. A rotational spring transmits moment
+``k_r (theta_upper - theta_lower)``. A continuous beam can also carry moment
+at the guide.
 
 Not modelled: hull pitch, guide friction, keel-joint taper,
 tensioner lateral compliance, current above the keel, large rotation. This
@@ -68,14 +68,14 @@ class TTRKeelSpringResult:
     keel_stiffness_n_per_m: float
     #: Riser deflection at the keel [m].
     keel_deflection_m: float
-    #: ``X - y(z_k)`` [m]; tends to zero as the stiffness grows.
+    #: Signed gap ``g = X - y(z_k)`` [m]. In contact its magnitude is ``c + |F| / K``.
     keel_gap_m: float
-    #: Lateral force of the guide on the riser, ``K (X - y(z_k))`` [N].
+    #: Guide force on the riser ``F = sign(g) K max(|g| - c, 0)`` [N].
     keel_force_n: float
     #: Slope just below and just above the keel [rad].
     keel_angle_lower_rad: float
     keel_angle_upper_rad: float
-    #: Bending moment in the riser at the keel [N·m]; zero for a hinge.
+    #: Keel moment [N·m]. A hinge carries ``k_r (upper slope - lower slope)``, zero if free.
     keel_moment_nm: float
     #: Lateral reactions at the wellhead and the tensioner [N], on the riser.
     wellhead_reaction_n: float
@@ -175,76 +175,82 @@ def solve_ttr_keel_spring(
     z = np.concatenate([np.linspace(0.0, zk, n1 + 1), np.linspace(zk, L, n2 + 1)[1:]])
     nn = z.size
     kn = n1  # keel node index
-    # DOFs: v_i = 2 i, theta_i = 2 i + 1; a hinge adds theta_k+ at the end.
-    ndof = 2 * nn + (1 if keel_joint == "hinge" else 0)
-    th_up = 2 * nn if keel_joint == "hinge" else 2 * kn + 1
+    # Use increments y_{i+1} - y_i in place of absolute displacements.
+    # Translation costs no element energy. Removing it locally avoids large
+    # cancelling EI/h^3 terms on fine meshes. Slopes occupy even entries,
+    # with an extra slope at the end for the upper side of a hinge.
+    ndof = 2 * nn - 1 + int(keel_joint == "hinge")
+    th_lo = 2 * kn
+    th_up = ndof - 1 if keel_joint == "hinge" else th_lo
 
-    def solve(guide: bool, rest: float):
+    increments = slice(1, 2 * (nn - 1), 2)
+    upper = slice(2 * kn + 1, 2 * (nn - 1), 2)
+
+    def solve():
         rows, cols, vals = [], [], []
-        F = np.zeros(ndof)
-        elements = []
+        # Current, unit tensioner reaction and unit guide force. A point
+        # load does work on every displacement increment below its node.
+        loads = np.zeros((ndof, 3))
+        loads[increments, 1] = 1.0
+        loads[1:2 * kn:2, 2] = 1.0
         for e in range(nn - 1):
             a, b = z[e], z[e + 1]
             ke, fe = _element(b - a, ei, tb + q * a, tb + q * b, w if b <= zk else 0.0)
-            th_a = th_up if e == kn else 2 * e + 1
-            dofs = [2 * e, th_a, 2 * e + 2, 2 * e + 3]
-            elements.append((dofs, ke, fe))
-            for i in range(4):
-                F[dofs[i]] += fe[i]
-                for j in range(4):
-                    rows.append(dofs[i])
-                    cols.append(dofs[j])
+            dofs = [th_up if e == kn else 2 * e, 2 * e + 1, 2 * e + 2]
+            # Local left displacement is zero. Moving the right end also
+            # translates the full distributed load above this element.
+            loads[2 * e + 1, 0] += w * max(zk - b, 0.0)
+            for i, row in enumerate(dofs, start=1):
+                loads[row, 0] += fe[i]
+                for j, col in enumerate(dofs, start=1):
+                    rows.append(row)
+                    cols.append(col)
                     vals.append(ke[i, j])
+            if e == kn - 1:
+                lower_end = dofs, ke[3, 1:], fe[3]
         if kr > 0.0:
-            th_lo = 2 * kn + 1
             for i, j, v in ((th_lo, th_lo, kr), (th_up, th_up, kr),
                             (th_lo, th_up, -kr), (th_up, th_lo, -kr)):
                 rows.append(i)
                 cols.append(j)
                 vals.append(v)
-        if guide:
-            rows.append(2 * kn)
-            cols.append(2 * kn)
-            vals.append(K)
-            F[2 * kn] += K * rest
-        Kg = coo_matrix((vals, (rows, cols)), shape=(ndof, ndof)).tocsr()
+        Kg = coo_matrix((vals, (rows, cols)), shape=(ndof, ndof)).tocsc()
+        return spsolve(Kg, loads).T, lower_end
 
-        fixed = {0: 0.0, 2 * (nn - 1): X}
-        free = np.array([d for d in range(ndof) if d not in fixed])
-        u = np.zeros(ndof)
-        for d, val in fixed.items():
-            u[d] = val
-        rhs = F[free] - Kg[free][:, list(fixed)] @ np.array(list(fixed.values()))
-        u[free] = spsolve(Kg[free][:, free].tocsc(), rhs)
-        reaction = Kg @ u - F
-        return u, reaction, elements
+    (current, top, guide), (dofs, moment_row, end_load) = solve()
+    # Hold the sum of increments at X, first under current alone and then
+    # under an additional unit guide force. Recover reactions directly.
+    flexibility = top[increments].sum()
+    reaction = (X - current[increments].sum()) / flexibility
+    u = current + reaction * top
+    free_gap = float(u[upper].sum())
+    contact = c == 0.0 or abs(free_gap) > c
+    force, gap = 0.0, free_gap
+    if contact:
+        share = guide[increments].sum() / flexibility
+        unit = guide - share * top
+        # A positive guide force reduces the gap by the keel flexibility.
+        rest_gap = math.copysign(c, free_gap)
+        force = float((free_gap - rest_gap) / (1.0 / K - unit[upper].sum()))
+        gap = rest_gap + force / K
+        u += force * unit
+        reaction -= force * share
 
-    contact = True
-    rest = X
-    if c > 0.0:
-        u, _, _ = solve(False, X)
-        free_gap = X - float(u[2 * kn])
-        contact = abs(free_gap) > c
-        rest = X - math.copysign(c, free_gap)
-    u, reaction, elements = solve(contact, rest)
-
-    dofs_low, ke_low, fe_low = elements[kn - 1]
-    end = ke_low @ u[dofs_low] - fe_low
-    # End force vector entry 3 is the moment the node applies to the element
-    # end; the internal moment EI y'' at the element end is its value.
-    moment = 0.0 if keel_joint == "hinge" and kr == 0.0 else float(end[3])
-    yk = float(u[2 * kn])
+    if keel_joint == "hinge":
+        moment = kr * (u[th_up] - u[th_lo])
+    else:
+        moment = moment_row @ u[dofs] - end_load
     return TTRKeelSpringResult(
         keel_joint=keel_joint,
         keel_stiffness_n_per_m=K,
-        keel_deflection_m=yk,
-        keel_gap_m=X - yk,
-        keel_force_n=K * (rest - yk) if contact else 0.0,
-        keel_angle_lower_rad=float(u[2 * kn + 1]),
+        keel_deflection_m=X - gap,
+        keel_gap_m=gap,
+        keel_force_n=force,
+        keel_angle_lower_rad=float(u[th_lo]),
         keel_angle_upper_rad=float(u[th_up]),
-        keel_moment_nm=moment,
-        wellhead_reaction_n=float(reaction[0]),
-        tensioner_reaction_n=float(reaction[2 * (nn - 1)]),
+        keel_moment_nm=float(moment),
+        wellhead_reaction_n=float(-w * zk - force - reaction),
+        tensioner_reaction_n=float(reaction),
         elements_lower=n1,
         elements_upper=n2,
         guide_clearance_m=c,

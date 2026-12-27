@@ -137,3 +137,14 @@ def test_f43_numpy_integer_step_count_accepted(spec):
 def test_f43_boolean_rotation_message_names_booleans(spec):
     with pytest.raises(ValueError, match="not booleans"):
         tower_top_deflection(spec, (True, 0.0, 0.0))
+
+
+def test_one_step_includes_distributed_load_and_tip_force(spec):
+    tower = copy.deepcopy(spec)
+    tower.gravity = 9.81
+    tower.tower.sections[0].mass_per_length = 5
+    tower.rna.mass = 500
+    angle = math.radians(5)
+    expected = 9.81 * math.sin(angle) * (500 * 100**3 / 3 + 5 * 100**4 / 8) / 1e9
+    result = tower_top_deflection(tower, (0, angle, 0), steps_per_section=1)
+    assert result["top_displacement_x"] == pytest.approx(expected, rel=1e-12)
