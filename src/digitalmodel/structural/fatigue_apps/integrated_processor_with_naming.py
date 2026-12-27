@@ -199,6 +199,7 @@ class IntegratedFatigueProcessorWithNaming:
         
         # Process all combinations
         results = []
+        missing = []
         for condition in conditions:
             for strut_num in struts:
                 logger.info(f"  Processing FC{condition.id:03d} - Strut{strut_num}")
@@ -207,6 +208,8 @@ class IntegratedFatigueProcessorWithNaming:
                 )
                 if result:
                     results.append(result)
+                else:
+                    missing.append(f"{config_name} {f"FC{condition.id:03d}"} Strut{strut_num}")
         
         # Create configuration summary
         if results:
@@ -231,7 +234,8 @@ class IntegratedFatigueProcessorWithNaming:
                 'critical_strut': f"Strut{critical_strut}",
                 'min_fatigue_life': min_life,
                 'strut_lives': {f"Strut{s}": life for s, life in 
-                              zip(strut_summary['strut'], strut_summary['fatigue_life_years'])}
+                              zip(strut_summary['strut'], strut_summary['fatigue_life_years'])},
+                'missing_contributions': missing
             }
             
             return results, config_summary
@@ -260,6 +264,7 @@ class IntegratedFatigueProcessorWithNaming:
         
         # Process all combinations
         results = []
+        missing = []
         for sea_state in sea_states:
             for strut_num in struts:
                 logger.info(f"  Processing {sea_state.id} - Strut{strut_num}")
@@ -268,6 +273,8 @@ class IntegratedFatigueProcessorWithNaming:
                 )
                 if result:
                     results.append(result)
+                else:
+                    missing.append(f"{config_name} {sea_state.id} Strut{strut_num}")
         
         # Create configuration summary
         if results:
@@ -293,6 +300,7 @@ class IntegratedFatigueProcessorWithNaming:
                 'min_fatigue_life': min_life,
                 'strut_lives': {f"Strut{s}": life for s, life in 
                               zip(strut_summary['strut'], strut_summary['fatigue_life_years'])},
+                'missing_contributions': missing,
                 'naming_convention': 'new'
             }
             
@@ -328,12 +336,14 @@ class IntegratedFatigueProcessorWithNaming:
         
         all_results = []
         config_summaries = {}
+        missing = []
         
         # Process each configuration
         for config_name in self.data_handler.configurations:
             config_path = self.data_handler.base_path / config_name
             if not config_path.exists():
                 logger.warning(f"Skipping {config_name} - path does not exist")
+                missing.append(f"{config_name} (no data folder)")
                 continue
             
             if use_sea_states:
@@ -348,6 +358,8 @@ class IntegratedFatigueProcessorWithNaming:
             if results:
                 all_results.extend(results)
                 config_summaries[config_name] = summary
+            else:
+                missing.append(f"{config_name} (no results)")
         
         # Create overall summary
         if all_results:
@@ -357,11 +369,14 @@ class IntegratedFatigueProcessorWithNaming:
             overall_namer = self.namers['overall']
             overall_file = overall_namer.get_overall_summary_filename()
             
-            overall_fatigue_life = _overall_life(config_summaries)
+            overall_fatigue_life = _overall_life(config_summaries, missing)
+            n_missing = len(missing) + sum(
+                len(summary.get('missing_contributions', ())) for summary in config_summaries.values())
 
             # Save overall summary
             overall_summary = pd.DataFrame([{
                 'Overall_Fatigue_Life_Years': overall_fatigue_life,
+                'Missing_Contributions': n_missing,
                 'Total_Configurations': len(config_summaries),
                 'Total_Conditions': len(conditions),
                 'Total_Struts': len(struts)
@@ -382,7 +397,10 @@ class IntegratedFatigueProcessorWithNaming:
             df_comparison = pd.DataFrame(comparison_data)
             df_comparison.to_csv(comparison_file, index=False)
             
-            logger.info(f"\nOverall Weighted Fatigue Life: {overall_fatigue_life:.2f} years")
+            if overall_fatigue_life is None:
+                logger.info("\nOverall Weighted Fatigue Life: withheld (missing contributions)")
+            else:
+                logger.info(f"\nOverall Weighted Fatigue Life: {overall_fatigue_life:.2f} years")
             logger.info(f"Results saved with proper naming convention in {self.output_path}")
             
             return df_all, config_summaries

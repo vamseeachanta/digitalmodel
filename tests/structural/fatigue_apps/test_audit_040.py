@@ -187,3 +187,71 @@ def test_overall_life_tracks_each_strut(processors, caplog):
     with caplog.at_level(logging.INFO):
         batch.main(processor=plain)
     assert "Weighted Overall Fatigue Life: 100.0 years" in caplog.text
+
+
+def _strut_traces(handler, drop=None):
+    """[0,5,0,10,0] kN on a1, b1 and b2, zero on a2, zero wave; drop one wind trace."""
+    trace = np.array([0., 5., 0., 10., 0.])
+
+    def load(name, ref, strut):
+        if (name, strut) == drop and ref.startswith("wind"):
+            return np.array([]), np.array([])
+        live = ref.startswith("wind") and (name, strut) != ("a", 2)
+        return np.arange(5) * 0.1, trace if live else trace * 0
+
+    handler.load_strut_data = load
+
+
+# (5^3 + 10^3) MPa^3 / 10^12 per 0.5 s sample, annualised.
+ANNUAL = (5**3 + 10**3) * 1e-12 * YEAR / 0.5  # 0.0710046 per year
+
+
+@pytest.mark.parametrize("drop", [None, ("b", 1)])
+def test_missing_strut_data_withholds_overall_life(processors, caplog, drop):
+    plain, files = processors
+    plain.fatigue_conditions = files.fatigue_conditions = [replace(CASE, hs=0)]
+    _strut_traces(plain.data_handler, drop)
+    files.run_complete_analysis()
+    overall = pd.read_csv(files.namers["overall"].get_overall_summary_filename())
+    with caplog.at_level(logging.INFO):
+        _, summary = batch.main(processor=plain)
+    if drop is None:
+        # Strut 1: 0.5 * ANNUAL + 0.5 * ANNUAL; strut 2 carries half that.
+        assert overall.Overall_Fatigue_Life_Years.iloc[0] == pytest.approx(1 / ANNUAL)
+        assert 1 / ANNUAL == pytest.approx(14.0836, abs=1e-4)
+        assert overall.Missing_Contributions.iloc[0] == 0
+        assert summary["a"]["strut_lives"]["Strut2"] == float("inf")  # genuine zero damage
+        assert f"Weighted Overall Fatigue Life: {1 / ANNUAL:.1f} years" in caplog.text
+    else:
+        # Counting b1 as zero would report 2 / ANNUAL = 28.1672 years.
+        assert overall.Overall_Fatigue_Life_Years.isna().iloc[0]
+        assert overall.Missing_Contributions.iloc[0] == 1
+        assert summary["b"]["missing_contributions"] == ["b FC001 Strut1"]
+        assert "Weighted Overall Fatigue Life: withheld" in caplog.text
+        assert "28.2 years" not in caplog.text
+
+
+def test_skipped_configuration_withholds_overall_life(processors, tmp_path, caplog):
+    plain, files = processors
+    plain.fatigue_conditions = files.fatigue_conditions = [replace(CASE, hs=0)]
+    _strut_traces(plain.data_handler)
+    (tmp_path / "b").rmdir()
+    files.run_complete_analysis()
+    overall = pd.read_csv(files.namers["overall"].get_overall_summary_filename())
+    assert overall.Overall_Fatigue_Life_Years.isna().iloc[0]
+    with caplog.at_level(logging.INFO):
+        batch.main(processor=plain)
+    assert "Weighted Overall Fatigue Life: withheld" in caplog.text
+
+
+@pytest.mark.parametrize("weight", [np.nan, True, None, np.int32(150)])
+def test_overall_life_rejects_bad_weight(weight):
+    with pytest.raises((ValueError, TypeError)):
+        batch._overall_life({"a": {"weight_pct": weight, "strut_lives": {"Strut1": 10.0}}})
+
+
+def test_overall_life_int32_weight_and_zero_damage():
+    lives = {"a": {"weight_pct": np.int32(50), "strut_lives": {"Strut1": 10.0, "Strut2": float("inf")}},
+             "b": {"weight_pct": np.int32(50), "strut_lives": {"Strut1": float("inf"), "Strut2": float("inf")}}}
+    assert batch._overall_life(lives) == pytest.approx(20)  # 1 / (0.5 / 10)
+    assert batch._overall_life(lives, ["b FC001 Strut1"]) is None
