@@ -26,8 +26,9 @@ IEEE 141 and IEEE 551 (locators not held here; the free article is the
 comparator).
 
 Interrupting-rating check: the computed fault current is compared with the
-equipment rating the caller supplies. The result reports the margin; it does
-not select equipment.
+equipment rating the caller supplies, with equality judged to 1e-9 relative by
+``common.limits.within_limit`` (F14, #7106). The result reports the margin; it
+does not select equipment.
 
 Not established by this module
 -----------------------------
@@ -53,6 +54,8 @@ import math
 import sys
 from dataclasses import dataclass, field
 from typing import Any
+
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "ROOT_THREE",
@@ -205,7 +208,7 @@ def fault_current_point_to_point(
     else:
         rating = _positive("equipment_rating_a", equipment_rating_a)
         margin = rating - fault
-        satisfied = margin >= 0.0
+        satisfied = within_limit(fault, rating)
 
     warnings.append(
         "screening value from the caller's data: motor contribution, transformer impedance "
