@@ -402,6 +402,18 @@ def test_proportioner_needs_full_concentrate_flow():
     assert result.injection_rate_lpm == 30  # 3% of 1000 L/min
 
 
+def test_proportioner_accepts_rounding_without_relaxing_capacity():
+    # PR #8935 hand check: 1234 L/min x 3% = 37.02 L/min, reported as 37.0.
+    prop = Proportioner(100, 1500, 150, 3)
+    result = proportioner_check(prop, 1234, 37.0, 3)
+    assert result.ok
+    assert result.injection_rate_lpm == pytest.approx(37.02)
+    assert not proportioner_check(Proportioner(100, 1500, 37, 3), 1234, 37.0, 3).ok
+    assert not proportioner_check(prop, 1234, 36.6, 3).ok  # Over 1% short.
+    assert proportioner_check(prop, 1000, 30.3).ok  # Rated 3%, exactly 1% over.
+    assert not proportioner_check(prop, 1000, 30.31).ok
+
+
 @pytest.mark.parametrize("density", [math.inf, math.nan])
 def test_terminal_pressure_needs_finite_density(density):
     args = Pump("P", 1200, 50), [PipeRun("P", "T", 10, 100)], [Terminal("T", 1000, 7)]

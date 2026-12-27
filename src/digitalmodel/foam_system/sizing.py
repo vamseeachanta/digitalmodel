@@ -343,10 +343,10 @@ def proportioner_check(
     >= 0; ``concentration_percent`` None or real in (0, 100). Booleans, None
     flows, text, NaN, infinities, complex and timedelta values are refused.
 
-    The required injection is the design flow times the concentration. The
-    concentration is ``concentration_percent`` when given, otherwise the
-    proportioner's rated concentration. With neither, the injection rate cannot
-    be checked: ``concentration_established`` is False and ``ok`` is False.
+    Required injection is design flow times the given or rated concentration.
+    With neither, ``concentration_established`` and ``ok`` are False.
+    Allow rounding within 1% of required injection. Check capacity against
+    the higher of the reported and required rates.
     """
     design_solution_flow_lpm = non_negative("design_solution_flow_lpm", design_solution_flow_lpm)
     injection_rate_lpm = non_negative("injection_rate_lpm", injection_rate_lpm)
@@ -370,7 +370,7 @@ def proportioner_check(
     conc_ok = True
     if established:
         required = design_solution_flow_lpm * (basis / 100.0)
-        if not math.isclose(injection_rate_lpm, required, rel_tol=1e-12):
+        if not within_limit(abs(injection_rate_lpm - required), 0.01 * required):
             conc_ok = False
             messages.append(
                 f"injection rate {injection_rate_lpm:g} L/min disagrees with required "
