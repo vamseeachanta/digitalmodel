@@ -85,7 +85,14 @@ SPEC = kit.ReportSpec(
               "0.7 = 511.0, gap 309.8, ratio 1.606 and m_access 0.6227. Two defects fixed: a "
               "misspelt supply_scope took the global ratio and returned m_access 1.0 (F6); a "
               "NaN utilisation ratio returned m_access 1.0, full access (F7). Both are now "
-              "refused with ValueError. Earlier values are unchanged."}],
+              "refused with ValueError. Earlier values are unchanged."},
+             {"revision": "K", "date": "2026-12-27", "change":
+              "Part of F5: H8 is rewritten for the shipped scenario YAML as rebuilt by #7331 "
+              "from the BSEE OGOR-A 2025 file: 36 yearly rows, 870 wells, central new wells "
+              "34.7 and high 55 a year. Low 3219.0 rig-days every year (870 x 0.10 x 37), "
+              "central 6400.35 in 2026 and 6747.95 in 2027, high 13690.0 in 2026 and 21016.0 "
+              "in 2035. The YAML's committed one-decimal curve agrees. No defect found. "
+              "Revision I's values (859 wells) are superseded; other values are unchanged."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
@@ -97,7 +104,8 @@ SPEC = kit.ReportSpec(
                   "revision H checks `field_ooip` and `recovery_table`, H7;\n"
                   "the ninth revision checks `scenario_rig_days` on the shipped scenario YAML, H8;\n"
                   "revision J checks `wed_calibration` on the shipped snapshot, H9, and fixes F6\n"
-                  "and F7). The router module is\n"
+                  "and F7; revision K rewrites H8 for the 870-well yearly inventory).\n"
+                  "The router module is\n"
                   "outside this revision. Calibration against field history is `NOT_EVALUATED`."),
 )
 CALIBRATION = {"base_rates": {
@@ -358,9 +366,9 @@ def sections(data):
         "<p>[H6] [C] Oil per well is cumulative over wells, per well-year over 10 years, and the recovery factor cumulative over OOIP: A 30/10 = 3.0 MMbbl, 0.30; B 8/4 = 2.0, 0.20; C 5/5 = 1.0, 0.10; D 6/4 = 1.5, 0.20. Play P holds both architectures, so its ratio pools the dry-tree fields: (30 + 6)/(10 + 4) = 2.571 MMbbl per well against 8/4 = 2.0 subsea, 36/28 = 9/7 = 1.2857. The mean of the per-well values would give 1.125; the module pools. Play Q holds subsea only, which gives the single caveat; every field has an OOIP that is not a lower bound and the same age, so no other caveat applies. "
         + "Module ratio line: " + ", ".join(f"{play}: {ratio:.2f}" for play, ratio in sorted(data["recovery_comparison"]["within_play_dry_to_subsea_ratio"].items()))
         + ".</p>"
-        f"<p>[H8] [P] [Y] <code>scenario_rig_days</code> on the shipped scenario: the four decade rows (55, 165, 333 and 306 wells, 859 in all) are spread evenly over 1990–1999, 2000–2009, 2010–2019 and 2020–2025. Low: 859 × 0.10 × 37 = 3178.3 rig-days in every year, with no new wells. Central 2026: the 1990s at 0.20 give 11.0; 2000–2006 at 0.20 give 7 × 16.5 × 0.20 = 23.1 and 2007–2009 at 0.15 give 7.425; 2010–2016 at 0.15 give 7 × 33.3 × 0.15 = 34.965 and 2017–2019 at 0.10 give 9.99; 2020–2025 and the 33.3 new wells at 0.10 give 30.6 + 3.33. That is 120.41 interventions and 120.41 × 55 = 6622.55 rig-days. Central 2027: 2007 reaches age 20 and 2017 age 10, giving 11.0 + 26.4 + 4.95 + 39.96 + 6.66 + 30.6 + 6.66 = 126.23 interventions and 6942.65 rig-days. High: (859 + 51) × 0.20 × 74 = 13 468.0 in 2026 and (859 + 510) × 0.20 × 74 = 20 261.2 in 2035. "
+        f"<p>[H8] [P] [Y] <code>scenario_rig_days</code> on the shipped scenario (revision K): 36 yearly rows, 1990 to 2025, 870 wells. By age in 2026 they sum to 126 first producing to 2006 (37 in 1990–1999 and 89 in 2000–2006), 266 in 2007–2016 and 478 in 2017–2025. Low: 870 × 0.10 × 37 = 3219.0 rig-days in every year, with no new wells. Central 2026: 126 at age 20 or more at 0.20 give 25.2; 266 at age 10 to 19 at 0.15 give 39.9; 478 at age 1 to 9 and the 34.7 new wells at 0.10 give 51.27. That is 116.37 interventions and 116.37 × 55 = 6400.35 rig-days. Central 2027: the 18 wells of 2007 reach age 20 and the 39 of 2017 age 10, giving 144 × 0.20 + 287 × 0.15 + (439 + 69.4) × 0.10 = 28.8 + 43.05 + 50.84 = 122.69 interventions and 6747.95 rig-days. High: (870 + 55) × 0.20 × 74 = 13 690.0 in 2026 and (870 + 550) × 0.20 × 74 = 21 016.0 in 2035. The oldest well is 45 in 2035, so none leaves the last band. "
         + "Module: " + "; ".join(f"{case} {rows[0]['year']} {rows[0]['rig_days']:.2f}, {rows[-1]['year']} {rows[-1]['rig_days']:.2f}" for case, rows in data["scenario_rig_days"].items())
-        + ". The YAML's committed one-decimal curve gives 3178.3 (low), 6622.6 and 6942.7 (central, 2026 and 2027) and 13468.0 and 20261.2 (high, 2026 and 2035); 6622.55 and 6942.65 lie on the half-step.</p>"
+        + ". The YAML's committed one-decimal curve gives 3219.0 (low), 6400.4 and 6748.0 (central, 2026 and 2027) and 13690.0 and 21016.0 (high, 2026 and 2035); 6400.35 and 6747.95 lie on the half-step. Revision I checked the earlier four decade rows (859 wells, low 3178.3); those values are superseded.</p>"
         f"<p>[H9] [W] <code>wed_calibration</code> on the shipped snapshot (as of 2026-06-26). Supply: 2 GoM-resident heavy units × 365 days × 0.7 utilisation = 511.0 rig-days per year (module {data['wed_calibration']['gom_resident_days_per_year']:.1f}); the global pool 471 × 365 × 0.7 = 120 340.5 (module {data['wed_calibration']['global_days_per_year']:.1f}). Band 500–3,000 ft: 114 subsea wells × 0.15 per well-year = 17.1 interventions per year, × 48 days median heavy duration = 820.8 rig-days per year (snapshot {data['wed_calibration']['band_500_3000']['demand_rig_days_per_yr']:.1f}); gap 820.8 − 511.0 = 309.8 (snapshot {data['wed_calibration']['band_500_3000']['gap_vs_gom_resident']:.1f}); ratio 820.8/511.0 = 1.6063, held as 1.606; m_access = min(1, 1/1.606) = 0.6227 (module {data['wed_calibration']['m_access']['band_500_3000']['m_access']:.4f}). Band 5,000–10,000 ft: 1/4.359 = 0.2294 (module {data['wed_calibration']['m_access']['band_5000_10000']['m_access']:.4f}). Band above 10,000 ft has a null ratio and keeps m_access 1.0 (module {data['wed_calibration']['m_access']['band_gt_10000']['m_access']:.1f}). The calibrated pool carries 511.0 days per year. The snapshot's own caveat applies: a ratio above 1 is a forward-looking access-risk indicator, not a measured shortfall.</p>"
         f"<p>[H7] [C] <code>field_ooip</code>: 60 + 25 + 15 = 100 MMbbl over 3 reported sands; the 2 blank sands make it a lower bound, module {data['field_ooip']['ooip_bbl'] / 1e6:.2f} MMbbl, lower bound {data['field_ooip']['lower_bound']}. "
         "<code>recovery_table</code> renders the H6 comparison: field A prints 30.00 MMbbl, 10 wells, 3.00 MMbbl per well, 0.30 MMbbl per well-year and 30.0 %; field C 5.00, 5, 1.00, 0.10 and 10.0 %; the caption follows the table, the Play P ratio prints 9/7 to two decimals as 1.29, and the one caveat is the Play Q confounding. The module's Markdown is held as <code>recovery_table</code> in results.json and in the canonical calculation data below.</p>",

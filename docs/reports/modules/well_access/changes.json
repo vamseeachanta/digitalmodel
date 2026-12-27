@@ -48,5 +48,10 @@
     "change": "Part of F5: binds wed_calibration.py and the shipped worldenergydata snapshot and checks the 500-3,000 ft band against hand calculation H9: 114 wells x 0.15 per year x 48 days = 820.8 rig-days against the GoM-resident supply 2 x 365 x 0.7 = 511.0, gap 309.8, ratio 1.606 and m_access 0.6227. Two defects fixed: a misspelt supply_scope took the global ratio and returned m_access 1.0 (F6); a NaN utilisation ratio returned m_access 1.0, full access (F7). Both are now refused with ValueError. Earlier values are unchanged.",
     "date": "2026-12-27",
     "revision": "J"
+  },
+  {
+    "change": "Part of F5: H8 is rewritten for the shipped scenario YAML as rebuilt by #7331 from the BSEE OGOR-A 2025 file: 36 yearly rows, 870 wells, central new wells 34.7 and high 55 a year. Low 3219.0 rig-days every year (870 x 0.10 x 37), central 6400.35 in 2026 and 6747.95 in 2027, high 13690.0 in 2026 and 21016.0 in 2035. The YAML's committed one-decimal curve agrees. No defect found. Revision I's values (859 wells) are superseded; other values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "K"
   }
 ]

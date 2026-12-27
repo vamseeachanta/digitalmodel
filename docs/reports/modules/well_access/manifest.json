@@ -1,13 +1,13 @@
 {
   "artifacts": {
-    "README.md": "e9c1d94713b909f8764932932876d4c6090452cbf651407113642684c68f4321",
-    "changes.json": "89ebc6ddf8d7542571b31d1c4cc691b3d77b26d6e5a54e544c6cc5391214ffd5",
-    "index.html": "ffbcc85e064f728130b690bbaedfb01d8ed50df3b3f961e01cbc66eeb558c622",
-    "results.json": "24050bfe4d22814c79daa19fff63f427be193b4592a8e1219d39e9d40120d9f3"
+    "README.md": "342a7962db93f5dabf5b25f4612fea4e8c5d2b56196e0bf3969d8cf08530def1",
+    "changes.json": "54ee3020bd5e2353109536781646f40e8e8eb9e5abf97349ccc1326c11c1f4fd",
+    "index.html": "dc6f445c2a97cf11530bd9a9f63648255b3bde74d554b65329f0a568d2ea8dfc",
+    "results.json": "cd5de8930bacb9c6bca2d722834257fdfd84f4ea0ca8ffe5dc39588c2d3aefed"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_well_access_module_report.py",
-  "generator_sha256": "45d713cebd117e49dd39faa852bc30777ba58e32768a982d2eb03d2c809a6091",
+  "generator_sha256": "9240a4bf51d4622f35846d619bfa97ed646a094be71e4eefbba18be5e654b80e",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
   "reviewed_source_revision": "dd571f0c8c3386d68a14023d26873ad63cd23ceb",
@@ -16,7 +16,7 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "examples/workflows/well-access/input.yml": "b0b8df02dbc9f19f4db708c7b6fae7721c7f129c05c0e0a84d8dd80f6c808313",
-    "src/digitalmodel/base_configs/modules/well_access/intervention_demand_scenario.yml": "a7e6f04c53061f15722d82744c163534ee96a361d8aa857e9f9fbf54e8a77464",
+    "src/digitalmodel/base_configs/modules/well_access/intervention_demand_scenario.yml": "dbed42fd4ea817f0c3e8ea2625dc9ffc214726a7ef564d23d21098917d59669c",
     "src/digitalmodel/base_configs/modules/well_access/wed_intervention_snapshot.yml": "22b3912f4b110a25ab2e2270ae818731aefb772ec16261429ca62f17a1c75e2f",
     "src/digitalmodel/well_access/__init__.py": "c1d6a5f54a8a3308e07b0c9e73f92fe1e232845cac3e9c2a1f9e75725400ae28",
     "src/digitalmodel/well_access/demand_projection.py": "708d29dfa4218f017ead9a23df67f24f4cbc27e46c9e4c5826e150590545d604",
