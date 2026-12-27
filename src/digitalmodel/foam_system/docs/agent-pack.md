@@ -53,12 +53,12 @@ rows show getter signatures; access those members as attributes.
 | `Citation.label` | `Citation.label(self)` | str | [src/digitalmodel/foam_system/sizing.py:L72-L74] |
 | `FoamCriterion` | `key: str; application_rate_lpm_per_m2: float; discharge_time_min: float; citation: Citation` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L81-L101] |
 | `ProtectedArea` | `name: str; area_m2: float; criterion: FoamCriterion` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L104-L121] |
-| `ProtectedArea.solution_flow_lpm` | `ProtectedArea.solution_flow_lpm(self)` | float | [src/digitalmodel/foam_system/sizing.py:L114-L116] |
-| `ProtectedArea.solution_volume_l` | `ProtectedArea.solution_volume_l(self)` | float | [src/digitalmodel/foam_system/sizing.py:L118-L120] |
+| `ProtectedArea.solution_flow_lpm` | `ProtectedArea.solution_flow_lpm(self)` | float | [src/digitalmodel/foam_system/sizing.py:L117-L118] |
+| `ProtectedArea.solution_volume_l` | `ProtectedArea.solution_volume_l(self)` | float | [src/digitalmodel/foam_system/sizing.py:L121-L122] |
 | `HoseStream` | `name: str; flow_lpm: float; count: int = 1; duration_min: float = 0.0; citation: Citation \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L124-L146] |
-| `HoseStream.total_flow_lpm` | `HoseStream.total_flow_lpm(self)` | float | [src/digitalmodel/foam_system/sizing.py:L143-L145] |
+| `HoseStream.total_flow_lpm` | `HoseStream.total_flow_lpm(self)` | float | [src/digitalmodel/foam_system/sizing.py:L146-L147] |
 | `FoamDemandResult` | `per_area: tuple[ProtectedArea, ...]; demand_policy: str; governing_area: str; governing_area_flow_lpm: float; hose_flow_lpm: float; design_solution_flow_lpm: float; hose_streams: tuple[HoseStream, ...] = ()` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L149-L157] |
-| `foam_demand` | `foam_demand(areas: list[ProtectedArea], hose_streams: list[HoseStream] \| None=None, demand_policy: str='max')` | FoamDemandResult | [src/digitalmodel/foam_system/sizing.py:L160-L196] |
+| `foam_demand` | `foam_demand(areas: list[ProtectedArea], hose_streams: Iterable[HoseStream] \| None=None, demand_policy: str='max')` | FoamDemandResult | [src/digitalmodel/foam_system/sizing.py:L161-L197] |
 | `ConcentrateResult` | `concentration_percent: float; reserve_percent: float; area_concentrate_l: float; hose_concentrate_l: float; base_concentrate_l: float; reserve_concentrate_l: float; total_concentrate_l: float; injection_rate_lpm: float; concentrate_area: str = ''; warnings: tuple[str, ...] = ()` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L202-L213] |
 | `concentrate_quantity` | `concentrate_quantity(demand: FoamDemandResult, concentration_percent: float, reserve_percent: float=0.0, hose_streams: list[HoseStream] \| None=None)` | ConcentrateResult | [src/digitalmodel/foam_system/sizing.py:L216-L283] |
 | `Proportioner` | `min_solution_flow_lpm: float; max_solution_flow_lpm: float; max_concentrate_flow_lpm: float \| None = None; rated_concentration_percent: float \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/foam_system/sizing.py:L289-L308] |
