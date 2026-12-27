@@ -7,7 +7,9 @@ remaining cells that break the proposed environment ordering all involve free co
 * **#6185, continuous life at the knee.** The library keeps both rounded segments and
   uses the larger life. This removes the step in nine classes. Allowable cycles rise by
   at most 0.154 % within 0.08 % of the nominal knee stress. This choice increases
-  allowable life locally and is an implementation decision.
+  allowable life locally and is an implementation decision (assumed: DNV-RP-C203 (2011)
+  Tables 2-1 and 2-2 give each segment only by cycle count, N <= 1e7 and N > 1e7 in air
+  and 1e6 with CP, and do not say which governs where the rounded segments disagree).
 * **#6186, B1 and B2 below 1e5 cycles: the ordering check fails, not the module.** On the
   published 2011 curves, free corrosion gives more life than CP below 98,401 cycles and more than
   air below 24,717 cycles. The module evaluates those curves correctly. DNV-RP-C203 (2011) sets

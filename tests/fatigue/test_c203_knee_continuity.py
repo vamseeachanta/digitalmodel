@@ -14,6 +14,11 @@ where they meet. Hand check, F in air (log a1 = 11.855, m1 = 3): one part in
 1e9 below S_D = 10^((11.855 - 7) / 3) = 41.527 MPa, N = 1e7 (1 - 1e-9)^-3; the
 step gave 10^15.091 S^-5 = 9.98466e6. F1 at its air knee 36.841 MPa: air and
 CP both give 10^14.832 S^-5 = 1.000768e7.
+
+Table values checked row by row against the official 2011 PDF:
+https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2011-10/RP-C203.pdf
+(pinned in test_c203_sn_values.py). Taking the larger segment is assumed:
+the tables define the segments by cycle count only.
 """
 
 from __future__ import annotations
@@ -119,3 +124,28 @@ def test_extreme_stress_preserves_representable_life_and_refuses_overflow():
         for s in (1e300, 1e-100):
             with pytest.raises(OverflowError, match="stress_range"):
                 cycles(s)
+
+
+def test_max_rule_reaches_only_the_28_bilinear_2011_records():
+    """Every record that takes the larger-of-two-segments rule (#6488 review U5).
+
+    The rule ignores the nominal switch, so a record tagged DNV-RP-C203 whose
+    segments met far from S_D would change silently. Pin the set: 14 classes in
+    air, seawater with CP and free corrosion, 2011 edition only, no T curve, and
+    every bilinear pair meets within 0.08 % in stress of S_D (largest 0.0767 %).
+    """
+    from digitalmodel.fatigue.sn_library import _KNEE_SWITCH_CURVES, get_catalog
+
+    recs = [r for r in get_catalog().curves if r.standard == "DNV-RP-C203"]
+    envs = ("air", "seawater_cp", "free_corrosion")
+    assert sorted(r.curve_id for r in recs) == sorted(_id(c, e) for c in CLASSES for e in envs)
+    assert {r.standard_edition for r in recs} == {"2011"}
+    assert not any(c.startswith("DNV-RP-C203") for c in _KNEE_SWITCH_CURVES)
+    bilinear = [r for r in recs if r.m2 is not None and r.log_a2 is not None and r.m2 > r.m1]
+    assert sorted(r.curve_id for r in bilinear) == sorted(_id(c, e) for c in CLASSES for e in BILINEAR)
+    for r in recs:
+        assert get_curve(r.curve_id).standard == "DNV-RP-C203"
+        if r in bilinear:
+            assert abs(r.slope_change_stress / r.knee_stress - 1) < 8e-4, r.curve_id
+        else:
+            assert r.environment == "free_corrosion" and r.m2 is None, r.curve_id

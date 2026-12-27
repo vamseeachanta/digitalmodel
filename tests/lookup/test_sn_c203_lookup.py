@@ -66,6 +66,8 @@ def test_no_nan_scf_or_thickness_break(reports):
                 assert n == 0, name
 
 
+F1_AIR_KNEE = 36.84116315316318  # 10**((11.699 - 7) / 3) MPa
+
 # Hand calculations from the 2011 tabulated values (docs/lookup/sn_c203/README.md, Table 3).
 HAND = [
     # class, env key, stress, t, scf, log10 N by hand
@@ -74,7 +76,16 @@ HAND = [
     ("W3", "fc", 50.118723, 100.0, 1.0, 10.493 - 3 * math.log10(50.118723 * 4 ** 0.25)),
     ("C", "air", 19.952623, 10.0, 2.0, 16.320 - 5 * math.log10(19.952623 * 2.0)),
     ("F1", "air", 31.622777, 200.0, 1.0, 11.699 - 3 * math.log10(31.622777 * 8 ** 0.25)),
+    # G1 and G2: the F1 air knee, where both environments use the second segment (#6185).
+    ("F1", "cp", F1_AIR_KNEE, 25.0, 1.0, 14.832 - 5 * math.log10(F1_AIR_KNEE)),
+    ("F1", "air", F1_AIR_KNEE, 25.0, 1.0, 14.832 - 5 * math.log10(F1_AIR_KNEE)),
 ]
+
+
+def test_g1_g2_equal_the_published_10_007_678():
+    """README Table 3, cells G1 and G2: 10,007,678 cycles in both environments."""
+    row = sn.sn_cell(F1_AIR_KNEE, 25.0, 1.0, weld_class="F1")
+    assert round(row["N_cp"]) == round(row["N_air"]) == 10_007_678
 
 
 @pytest.mark.parametrize("cls,key,s,t,scf,log_n", HAND)

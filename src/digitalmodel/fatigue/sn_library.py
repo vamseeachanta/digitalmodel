@@ -268,6 +268,9 @@ _KNEE_SWITCH_STANDARDS = frozenset({"DNV-RP-C203"})
 #: S_D made life rise with stress there, and in F1 and W3 put seawater with CP
 #: above air at the air knee. The segments meet within 0.08 % in stress of S_D;
 #: :attr:`SNCurveRecord.switch_stress` still reports S_D.
+#: Assumed: Tables 2-1 and 2-2 give the segments only by cycle count (N <= 1e7
+#: and N > 1e7 in air, 1e6 with CP) and do not say which governs where the
+#: rounded segments disagree; taking the larger life is this library's reading.
 _CONTINUOUS_STANDARDS = frozenset({"DNV-RP-C203"})
 
 #: Individual curves whose knee is defined in cycles (no stated fatigue limit
