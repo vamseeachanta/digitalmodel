@@ -609,6 +609,8 @@ def with_soil_stiffness(case: dict[str, Any], stiffness: dict[str, Any]) -> dict
 
 
 EFFECTIVE_SPAN_SOURCE = f"{STANDARD} Sec. 6.7.9, p. 33 (after Hobbs, 1986)"
+#: beta range plotted in F105 (2006) Figure 6-1, p. 34; outside it Leff/L is refused.
+EFFECTIVE_SPAN_BETA_RANGE = (2.0, 6.0)
 _EFFECTIVE_SPAN_GAPS = (
     f"{NOT_ESTABLISHED}: Leff/L here uses the dynamic stiffness of Sec. 7.4.10; "
     f"{STANDARD} Sec. 6.7.6, Sec. 6.7.7 and Table 6-1 note 4 require the static soil "
@@ -632,6 +634,8 @@ def effective_span_ratio(
     stiffness per unit length (vertical or horizontal, static or dynamic) in
     N/m/m; ``Leff/L = 4.73 / (-0.066 beta^2 + 1.02 beta + 0.63)`` for
     beta >= 2.7 and ``4.73 / (0.036 beta^2 + 0.61 beta + 1.0)`` below.
+    beta outside Figure 6-1 (2 to 6, p. 34) is refused: below it the lower
+    branch reaches negative lengths, for example a 0.5 m span.
     """
     for name, value in (("soil_stiffness_n_per_m2", soil_stiffness_n_per_m2),
                         ("span_length_m", span_length_m),
@@ -645,6 +649,12 @@ def effective_span_ratio(
         raise ValueError(f"concrete_stiffness_factor must be a finite number >= 0, got {csf!r}")
     beta = math.log10(soil_stiffness_n_per_m2 * span_length_m**4
                       / ((1.0 + csf) * bending_stiffness_nm2))
+    low, high = EFFECTIVE_SPAN_BETA_RANGE
+    if not low - 1e-9 <= beta <= high + 1e-9:
+        raise ValueError(
+            f"beta {beta:.6f} is outside {STANDARD} Figure 6-1 (p. 34, beta {low:g} to "
+            f"{high:g}); Leff/L is {NOT_ESTABLISHED} there (the lower branch turns "
+            "negative below beta -1.84 and the upper branch rises again above 7.73)")
     if beta >= 2.7:
         ratio = 4.73 / (-0.066 * beta**2 + 1.02 * beta + 0.63)
     else:
