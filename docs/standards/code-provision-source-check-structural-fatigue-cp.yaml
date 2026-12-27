@@ -61,6 +61,11 @@
 # The NeqSim revision was checked directly. Access to the other publishers
 # was blocked, so independent verification of those sources in this read is
 # not established. Their verdicts remain those of the dated audit.
+#
+# Review round 4 (27 Dec 2026, the second reader): the X and X' rows date the
+# WJ replacement to Errata and Supplement 3 (October 2007) of the 21st edition,
+# as main's sn_library.py already does, not to the 22nd edition (2014). The
+# API supplement and the DNV comparison for BOEMRE are added as sources.
 meta:
   revision: "b19f094ba19d358e49f4bddbb8b5c26e0b3e75c2"
   observed_on: "2026-12-23"
@@ -76,7 +81,7 @@ provisions:
     verdict: issue
     issue: "#6021"
     followup: "#6136 added the 21st-edition X curve without a cutoff. The old row remains disabled."
-    finding: "Sources give X at 100 MPa at 2e6 cycles, m 4.38, A 1.15e15 (log a 15.061), from API RP 2A-WSD 21st edition (2000) and earlier; the 22nd edition (2014) replaced X and X' by WJ. The 35 MPa endurance at 2e8 cycles applies with effective cathodic protection, not in air: the ABS Table 5 footnote and the paragraph before Arianta et al. Table 1 both say so. For regular atmospheric cycling ABS moves the endurance to 1e7 cycles for X, which the stated A and m put at 69.24 MPa. The air endurance the code needs is unresolved where the loading is not specified. The code's 14.5 matches the reference stress in ksi (14.5 ksi = 99.97 MPa), not an endurance in MPa."
+    finding: "Sources give X at 100 MPa at 2e6 cycles, m 4.38, A 1.15e15 (log a 15.061), from API RP 2A-WSD 21st edition as first issued in December 2000 and earlier. WJ (with CJ for cast joints) had replaced X and X' within the 21st edition by Errata and Supplement 3 (October 2007), whose Section 5.5.1 text refers to the WJ curves; the DNV comparison for BOEMRE reads that revision as giving only WJ and CJ. The replacement predates the 22nd edition (2014), so the code's 2014 label is wrong for X and X' either way. The 35 MPa endurance at 2e8 cycles applies with effective cathodic protection, not in air: the ABS Table 5 footnote and the paragraph before Arianta et al. Table 1 both say so. For regular atmospheric cycling ABS moves the endurance to 1e7 cycles for X, which the stated A and m put at 69.24 MPa. The air endurance the code needs is unresolved where the loading is not specified. The code's 14.5 matches the reference stress in ksi (14.5 ksi = 99.97 MPa), not an endurance in MPa."
     checks:
       - {what: "X endurance with effective CP, (A/N)^(1/m) at 2e8", expr: "(1.15e15/2e8)**(1/4.38)", value: 34.94}
       - {what: "X endurance, regular atmospheric cycling, at 1e7", expr: "(1.15e15/1e7)**(1/4.38)", value: 69.24}
@@ -84,14 +89,16 @@ provisions:
       - {what: "X stress at 2e6 from the code's log a 15.01", expr: "(10**15.01/2e6)**(1/4.38)", value: 97.35}
     sources:
       - {title: "Guide for the Fatigue Assessment of Offshore Structures (2003, consolidated March 2018)", publisher: ABS, year: 2018, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/115_fatigueassessmentofoffshorestructures/Fatigue_Guide_e-Mar18.pdf#page=26", locator: "Section 3, 5.3, Table 5 and its footnote, printed p. 18 (source named as API RP 2A WSD 21st edition)", value: "m 4.38, A 1.15e15 MPa units; endurance 35 MPa at 2e8 with effective CP; regular atmospheric cycling at 1e7", kind: publisher}
-      - {title: "Arianta et al., Perbandingan Kurva S-N dalam Menentukan Umur Kelelahan Struktur", publisher: "Journal of Sustainable Construction 1(1), Univ. Parahyangan", year: 2021, url: "https://journal.unpar.ac.id/index.php/josc/article/download/5215/3527#page=3", locator: "paragraph before Table 1, and Table 1, p. 3", value: "100 MPa (14.5 ksi) at 2e6 cycles, endurance with effective CP, WJ replaces X and X' in the 22nd edition. A comes from ABS.", kind: peer-reviewed}
+      - {title: "Arianta et al., Perbandingan Kurva S-N dalam Menentukan Umur Kelelahan Struktur", publisher: "Journal of Sustainable Construction 1(1), Univ. Parahyangan", year: 2021, url: "https://journal.unpar.ac.id/index.php/josc/article/download/5215/3527#page=3", locator: "paragraph before Table 1, and Table 1, p. 3", value: "100 MPa (14.5 ksi) at 2e6 cycles, endurance with effective CP. The paper dates the WJ replacement to the 22nd edition; the API supplement below shows it by October 2007. A comes from ABS.", kind: peer-reviewed}
+      - {title: "Errata and Supplement 3 to API RP 2A-WSD, 21st edition (December 2000)", publisher: API, year: 2007, url: "https://www.api.org/publications-standards-and-statistics/standards-addenda-and-errata/standards-addenda-and-errata/~/media/f86ed982222e44c3b6ee42dc9ba39833.ashx#page=4", locator: "p. 1 date of issue October 2007 and affected publication; p. 4 Section 5.5.1 last paragraph", value: "Section 5.5.1 text refers to the WJ curves and the cast-joint curve", kind: standards-body}
+      - {title: "Comparison of API, ISO, and NORSOK Offshore Structural Standards, TA&R No. 677, report EP034373-2011-01 rev. 1", publisher: "DNV for BOEMRE (BSEE research report)", year: 2011, url: "https://www.bsee.gov/sites/bsee.gov/files/research-reports/677aa.pdf#page=60", locator: "Table 1-1, p. 15 (API RP 2A-WSD 21st edition, October 2007); fatigue comparison, p. 60", value: "API RP 2A gives only two S-N curves, WJ for tubular joints and CJ for cast joints", kind: government}
   - id: fatigue.api2a.x_prime
     file: src/digitalmodel/fatigue/sn_library.py
     provision: "API-RP-2A:X':air; held as m 3.74, log a 13.28, endurance 10.3, knee 2e6, labelled 2014 Table 5.5-1"
     verdict: issue
     issue: "#6021"
     followup: "#6136 added the 21st-edition X' curve without a cutoff. The old row remains disabled."
-    finding: "Sources give X' at 79 MPa at 2e6 cycles, m 3.74, A 2.50e13 (log a 13.398), 21st edition and earlier. The 23 MPa endurance at 2e8 cycles applies with effective cathodic protection, not in air; for regular atmospheric cycling ABS moves it to 2e7 cycles, which the stated A and m put at 42.68 MPa. The air endurance the code needs is unresolved where the loading is not specified. The origin of 10.3 is not established. Even interpreting it as ksi gives 71.02 MPa, about 10 % below the 79 MPa reference (11.4 ksi)."
+    finding: "Sources give X' at 79 MPa at 2e6 cycles, m 3.74, A 2.50e13 (log a 13.398), 21st edition as first issued in December 2000 and earlier; by Errata and Supplement 3 (October 2007) WJ had replaced X and X', so the 2014 label is wrong. The 23 MPa endurance at 2e8 cycles applies with effective cathodic protection, not in air; for regular atmospheric cycling ABS moves it to 2e7 cycles, which the stated A and m put at 42.68 MPa. The air endurance the code needs is unresolved where the loading is not specified. The origin of 10.3 is not established. Even interpreting it as ksi gives 71.02 MPa, about 10 % below the 79 MPa reference (11.4 ksi)."
     checks:
       - {what: "10.3 if expressed in ksi, converted to MPa", expr: "10.3*6.894757293168", value: 71.02}
       - {what: "X' endurance with effective CP, (A/N)^(1/m) at 2e8", expr: "(2.50e13/2e8)**(1/3.74)", value: 23.06}
@@ -101,6 +108,8 @@ provisions:
     sources:
       - {title: "Guide for the Fatigue Assessment of Offshore Structures (consolidated March 2018)", publisher: ABS, year: 2018, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/115_fatigueassessmentofoffshorestructures/Fatigue_Guide_e-Mar18.pdf#page=26", locator: "Section 3, 5.3, Table 5 and its footnote, printed p. 18", value: "m 3.74, A 2.50e13; endurance 23 MPa at 2e8 with effective CP; regular atmospheric cycling at 2e7", kind: publisher}
       - {title: "Arianta et al., Perbandingan Kurva S-N dalam Menentukan Umur Kelelahan Struktur", publisher: "Journal of Sustainable Construction 1(1)", year: 2021, url: "https://journal.unpar.ac.id/index.php/josc/article/download/5215/3527#page=3", locator: "paragraph before Table 1, and Table 1, p. 3", value: "79 MPa (11.4 ksi) at 2e6 cycles, endurance with effective CP. A comes from ABS.", kind: peer-reviewed}
+      - {title: "Errata and Supplement 3 to API RP 2A-WSD, 21st edition (December 2000)", publisher: API, year: 2007, url: "https://www.api.org/publications-standards-and-statistics/standards-addenda-and-errata/standards-addenda-and-errata/~/media/f86ed982222e44c3b6ee42dc9ba39833.ashx#page=4", locator: "p. 1 date of issue October 2007 and affected publication; p. 4 Section 5.5.1 last paragraph", value: "Section 5.5.1 text refers to the WJ curves and the cast-joint curve", kind: standards-body}
+      - {title: "Comparison of API, ISO, and NORSOK Offshore Structural Standards, TA&R No. 677, report EP034373-2011-01 rev. 1", publisher: "DNV for BOEMRE (BSEE research report)", year: 2011, url: "https://www.bsee.gov/sites/bsee.gov/files/research-reports/677aa.pdf#page=60", locator: "Table 1-1, p. 15 (API RP 2A-WSD 21st edition, October 2007); fatigue comparison, p. 60", value: "API RP 2A gives only two S-N curves, WJ for tubular joints and CJ for cast joints", kind: government}
   - id: fatigue.api2a.e_et_k_k2
     file: src/digitalmodel/fatigue/sn_library.py
     provision: "API-RP-2A:E, ET, K, K2 (air), labelled API RP 2A-WSD 2014, Section 5.4, Table 5.5-1"

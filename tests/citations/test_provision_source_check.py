@@ -507,3 +507,15 @@ def test_checklist_refuses_lost_calculation(audit):
 def test_hsci_density_includes_the_module_datasheet(rows):
     sources = rows["cp.iccp.hsci_density"]["sources"]
     assert any("04-200-R1" in s["title"] and "7.0 g/cm3" in s["value"] for s in sources)
+
+
+def test_wj_replacement_dated_to_21st_edition_supplement_3(rows):
+    """Review round 4: WJ replaced X and X' by October 2007, not in 2014."""
+    assert "22nd edition (2014) replaced" not in AUDIT.read_text(encoding="utf-8")
+    for rid in ("fatigue.api2a.x", "fatigue.api2a.x_prime"):
+        row = rows[rid]
+        assert "Supplement 3 (October 2007)" in row["finding"], rid
+        assert "December 2000" in row["finding"], rid
+        urls = [s["url"] for s in row["sources"]]
+        assert any("f86ed982222e44c3b6ee42dc9ba39833" in u for u in urls), rid
+        assert any("677aa.pdf" in u for u in urls), rid
