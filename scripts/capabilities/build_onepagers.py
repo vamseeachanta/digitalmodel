@@ -440,7 +440,7 @@ SPECS: list[dict] = [
          std="Faltinsen linear potential theory · McIver · API 650 Annex E",
          path="structural/sloshing-explorer.html",
          blurb="Fundamental sloshing natural period across tank shapes — rectangular, upright "
-               "cylinder, horizontal cylinder (road tanker) and elliptical/obround fuel tanks — as a "
+               "cylinder, horizontal cylinder (road tanker) and elliptical fuel tanks — as a "
                "normalized master curve that collapses every size onto one dimensionless family, a "
                "shape-selector lookup for real periods, and a resonance screen showing partial-fill "
                "coupling with vessel roll. Backed by a worldwide relationship survey.",

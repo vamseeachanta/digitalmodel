@@ -123,6 +123,12 @@ def forced_roll_coefficients(
         raise ForcedRollDataError("fewer than one whole cycle after the start-up window")
     end = start + cycles * period
     end = min(end, t[-1])
+    # Resolve each cycle, including samples bracketing interpolated ends.
+    # A large gap can bias both first-harmonic projections despite a high
+    # total sample count. Require at least 16 intervals per cycle locally.
+    used = (t[:-1] < end) & (t[1:] > start)
+    if np.any(np.diff(t)[used] > period / 16 * (1 + 1e-9)):
+        raise ForcedRollDataError("time gap exceeds 1/16 of the roll period")
     inside = t[(t > start) & (t < end)]
     if len(inside) < 14:
         raise ForcedRollDataError("too few samples in the analysis window")

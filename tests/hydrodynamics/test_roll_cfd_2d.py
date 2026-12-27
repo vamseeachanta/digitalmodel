@@ -252,3 +252,54 @@ def test_runner_collects_with_saved_settings_and_keeps_cases(tmp_path, capsys):
     assert row["summary"]["scale"] == 20.0
     with pytest.raises(SystemExit, match="--overwrite"):
         runner.main(only)
+
+
+@pytest.mark.parametrize("overwrite,angle", [("false", 10), (True, 45)])
+def test_failed_replacement_preserves_results(tmp_path, overwrite, angle):
+    case = rc.RollSectionCase(period=8, amplitude_deg=angle)
+    saved = tmp_path / case.name / "results/moment.dat"
+    saved.parent.mkdir(parents=True)
+    saved.write_bytes(b"finished")
+    with pytest.raises(ValueError):
+        rc.write_case(case, tmp_path, overwrite=overwrite)
+    assert saved.read_bytes() == b"finished"
+
+
+def test_legacy_forces_are_not_moments(tmp_path):
+    path = tmp_path / "forces.dat"
+    path.write_text("0 ((100 0 0) (20 0 0) (0 0 0)) ((3 0 0) (2 0 0) (0 0 0))")
+    with pytest.raises(rc.ForcedRollDataError, match="line 1"):
+        rc.read_moment_dat(path)
+
+
+@pytest.mark.parametrize("thickness", [-.02, True, math.inf, .02])
+def test_section_projection_needs_thickness_and_resolved_cycles(thickness):
+    case = rc.RollSectionCase(period=8, scale=64)
+    t = np.linspace(0, 8, 3201)
+    moment = -.02 * 5 * case.omega * case.amplitude * np.cos(case.omega * t)
+    if thickness == .02:
+        full = rc.section_damping(case, t, moment, slab_thickness=.02)
+        assert full["b44_model_per_m"] == pytest.approx(5)
+        keep = (t <= 4) | (t >= 4.5)
+        t, moment = t[keep], moment[keep]
+    with pytest.raises(rc.ForcedRollDataError):
+        rc.section_damping(case, t, moment, slab_thickness=thickness)
+
+
+def test_text_cannot_enable_keels():
+    with pytest.raises(ValueError, match="keels"):
+        rc.RollSectionCase(period=8, keels="false")
+
+
+def test_skin_friction_has_no_uniform_one_percent_bound():
+    from digitalmodel.hydrodynamics import roll_damping_components as dc
+
+    case = rc.RollSectionCase(shape="rounded", period=8.46)
+    hull = lib.HullForm("model", "rounded", 1, .6, .1, .14, corner=.03)
+    radius = dc.friction_radius(hull.sigma, hull.girth, 1, hull.og)
+    friction = dc.friction_damping_laminar(
+        case.rho, case.nu, hull.girth, radius, case.amplitude, case.omega)
+    eddy = dc.eddy_damping_section(
+        case.rho, .6, .1, hull.sigma, hull.og, .03, case.amplitude, case.omega)
+    assert friction / (friction + eddy) == pytest.approx(.1721, abs=.0001)
+    assert "under 1 %" not in rc.__doc__

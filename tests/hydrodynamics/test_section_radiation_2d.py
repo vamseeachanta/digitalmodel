@@ -102,3 +102,27 @@ def test_bad_contours_raise(contour):
 def test_bad_frequency_raises():
     with pytest.raises(SectionRadiationError):
         solve_section_radiation(box(2.0, 1.0, 40), 0.0)
+
+
+def test_roll_resolution_and_far_field_disagreement():
+    r = solve_section_radiation(box(20, 4, 56), 1.2, (0, 2))
+    # The coarse midpoint pressure integral disagrees with outgoing wave energy.
+    assert r.b44() == pytest.approx(2220.63, rel=.001)
+    assert abs(r.b44() / r.energy_damping()[2] - 1) > .09
+    assert "roll_energy_mismatch" in r.flags
+
+
+def test_three_panel_box_cannot_resolve_roll():
+    with pytest.raises(SectionRadiationError, match="roll"):
+        solve_section_radiation([(10, 0), (10, -4), (-10, -4), (-10, 0)], .8, (0, -2))
+
+
+def test_crossing_section_rejected():
+    with pytest.raises(SectionRadiationError, match="intersect"):
+        solve_section_radiation([(10, 0), (-10, -4), (10, -4), (-10, 0)], .8)
+
+
+@pytest.mark.parametrize("fluid", [{"rho": -1025}, {"rho": 0}, {"gravity": 0}])
+def test_invalid_fluid(fluid):
+    with pytest.raises(SectionRadiationError):
+        solve_section_radiation(box(20, 4, 56), 1.2, **fluid)

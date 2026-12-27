@@ -16,6 +16,7 @@ from typing import Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.hydrodynamics.roll_damping_components import equivalent_linear_damping
 
 
@@ -49,12 +50,10 @@ class RollDecayFit:
 def _record(
     time_s: Sequence[float], roll_rad: Sequence[float]
 ) -> tuple[np.ndarray, np.ndarray]:
-    time = np.asarray(time_s, dtype=float)
-    roll = np.asarray(roll_rad, dtype=float)
+    time = validate.finite_values("time", time_s)
+    roll = validate.finite_values("roll", roll_rad)
     if time.ndim != 1 or time.shape != roll.shape:
         raise ValueError("time and roll must be vectors of equal length")
-    if not np.isfinite(time).all() or not np.isfinite(roll).all():
-        raise ValueError("time and roll must be finite")
     if np.any(np.diff(time) <= 0):
         raise ValueError("time must be strictly increasing")
     return time, roll
@@ -74,14 +73,19 @@ def fit_decay_peaks(
 
     The cycle is treated as locally harmonic with slowly varying amplitude.
     Use at least three decreasing peaks, above the measurement noise floor.
+    A peak relative to equilibrium cannot exceed half a turn (pi radians).
     Reject periods differing by more than 20% from their median: missing or
     false crests cannot be treated as full cycles. Arithmetic mean amplitudes
     can bias B2 low under strong damping. With only three peaks, the period
     check is weak because the median lies between the two periods.
     """
     time, peaks = _record(time_s, amplitude_rad)
-    if not math.isfinite(effective_inertia) or effective_inertia <= 0:
-        raise ValueError("effective inertia must be finite and positive")
+    try:
+        effective_inertia = validate.positive("effective inertia", effective_inertia)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if np.any(peaks > math.pi):
+        raise ValueError("peak amplitude exceeds half a turn in radians")
     if len(peaks) < 3 or np.any(peaks <= 0) or np.any(np.diff(peaks) >= 0):
         raise ValueError("need at least three positive, strictly decreasing peaks")
     periods = np.diff(time)
@@ -171,6 +175,8 @@ def fit_roll_decay(
             # Center time at the crest so the vertex also works for irregular
             # sampling and timestamps far from zero.
             half_width = (time[end] - time[start]) / 4
+            # Include samples on either boundary despite timestamp roundoff.
+            half_width += 4 * max(math.ulp(time[start]), math.ulp(time[end]))
             left = max(start, int(np.searchsorted(time, t - half_width)))
             right = min(end + 1, int(np.searchsorted(time, t + half_width, side="right")))
             # Retain the immediate neighbours for coarsely sampled records.

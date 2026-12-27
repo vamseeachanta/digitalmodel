@@ -737,3 +737,35 @@ def test_beyond_table_accepts_numpy_integer_types_everywhere():
         limit_value=np.int16(2), sentinel_ratio=np.int64(1000),
     )
     assert result["legacy_linear_value"] == pytest.approx(1.1)
+
+
+def test_unsigned_plate_area_and_lookup():
+    domain = FiniteLookupDomain(1, 2, "synthetic")
+    z = qualify_rectangular_h103(
+        length_m=np.uint8(30), width_m=np.uint8(10), height_m=np.uint8(8),
+        plate_drag_domain=domain, prism_drag_domain=domain,
+    )["axes"]["z"]
+    assert z["projected_area_m2"] == 300
+    assert z["streamwise_aspect_ratio"] == pytest.approx(8 / math.sqrt(300))
+    assert z["drag_branch"] == "plate"
+    assert z["drag_lookup_status"] == "OUTSIDE_SUPPLIED_DOMAIN"
+
+
+@pytest.mark.parametrize("length,key,expected", [(100, "reynolds", 3e8), (5, "kc", 60)])
+def test_unsigned_flow_products(length, key, expected):
+    # UD/nu and UT/D, respectively.
+    result = flow_numbers(
+        speed_m_s=np.uint8(3), characteristic_length_m=np.uint8(length),
+        kinematic_viscosity_m2_s=1e-6, period_s=np.uint8(100),
+        reynolds_range=SuppliedFlowRange(1e6, 1e8, "synthetic"),
+        kc_range=SuppliedFlowRange(0, 10, "synthetic"),
+    )
+    number = "reynolds_number" if key == "reynolds" else "keulegan_carpenter_number"
+    assert result[number] == expected
+    assert result[key + "_range_status"] == "OUTSIDE_SUPPLIED_RANGE"
+
+
+@pytest.mark.parametrize("domain", [False, SuppliedFlowRange(0, 5, "synthetic")])
+def test_drag_domain_requires_lookup(domain):
+    with pytest.raises(TypeError, match="plate_drag_domain"):
+        qualify_rectangular_h103(length_m=8, width_m=2, height_m=1, plate_drag_domain=domain)

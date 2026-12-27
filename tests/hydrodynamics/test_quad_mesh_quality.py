@@ -656,3 +656,30 @@ def test_worked_example_emits_complete_strict_json(capsys):
     assert payload["panels"][0]["status"] == "PASS"
     assert payload["check_summaries"]["planarity"]["failed_panels"] == [4]
     assert payload["solver_qualification"]["status"] == "NOT_EVALUATED"
+
+
+def test_boolean_planarity_cannot_qualify_warp():
+    with pytest.raises(ValueError, match="planarity_tolerance"):
+        assess([[0, 0, 0], [1, 0, 0], [1, 1, .2], [0, 1, 0]], tolerance=True)
+
+
+def test_boolean_jacobian_limit():
+    with pytest.raises(ValueError, match="min_jacobian"):
+        QuadQualityCriteria("synthetic", min_jacobian=False)
+
+
+@pytest.mark.parametrize("invalid", ["masked", "complex", "index_mask", "index_bool"])
+def test_invalid_panel_data_cannot_qualify(invalid):
+    nodes = np.ma.array([[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.]])
+    panels = [[0, 1, 2, 3]]
+    if invalid == "masked":
+        nodes[2, 2] = np.ma.masked
+    elif invalid == "complex":
+        nodes = nodes.astype(complex)
+        nodes[2, 2] = complex(0, np.nan)
+    elif invalid == "index_mask":
+        panels = np.ma.array(panels, mask=[[0, 1, 0, 0]])
+    else:
+        panels[0][1] = True
+    with pytest.raises(ValueError):
+        assess_quad_mesh(nodes, panels, planarity_tolerance=.001)

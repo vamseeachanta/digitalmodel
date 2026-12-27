@@ -223,3 +223,38 @@ class TestOperabilityAnalysis:
                 scatter_diagram=bad_scatter,
                 criteria={"heave": 2.0},
             )
+
+
+def test_rao_power_promotes_before_squaring():
+    response = compute_response_spectrum(np.array([16, 16], dtype=np.uint8), [.25, .25])
+    np.testing.assert_allclose(response, [64, 64])
+    assert significant_amplitude(spectral_moments([.5, 1.5], response)[0]) == 16
+
+
+def test_fractional_scatter_operability():
+    # Unity RAO gives significant amplitudes Hs/2 = 1 and 2 m.
+    states = [dict(hs=2, tp=10, probability=.9), dict(hs=4, tp=10, probability=.1)]
+    result = operability_analysis([.1, 3], [1, 1], states, {"heave": 1.1})
+    assert result["operability_pct"] == pytest.approx(90)
+
+
+@pytest.mark.parametrize("probs", [(90, .1), (math.nan, .1), (True, .1), (0, 0)])
+def test_invalid_scatter_probability(probs):
+    states = [dict(hs=h, tp=10, probability=p) for h, p in zip([2, 4], probs)]
+    with pytest.raises(ValueError, match="probability"):
+        operability_analysis([.1, 3], [1, 1], states, {"heave": 1.1})
+
+
+@pytest.mark.parametrize("rao,tp", [([False, False], 10), ([1, False], 10), ([1, 1], 0)])
+def test_invalid_motion_samples(rao, tp):
+    with pytest.raises(ValueError):
+        operability_analysis([.1, 3], rao, [dict(hs=4, tp=tp, probability=1)], {"heave": 1.1})
+
+
+@pytest.mark.parametrize("freq,density", [
+    ([1, 3, 2], [1, 3, 2]), ([1, 2, 3], [1, -1, 1]), ([], []),
+    ([1, 2], [1]), ([1, 2], [1, np.nan]), ([[1, 2]], [[1, 2]]),
+])
+def test_invalid_moment_samples(freq, density):
+    with pytest.raises(ValueError):
+        spectral_moments(np.array(freq), np.array(density))

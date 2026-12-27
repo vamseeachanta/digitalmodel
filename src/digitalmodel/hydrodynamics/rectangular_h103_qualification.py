@@ -137,17 +137,17 @@ def flow_numbers(
     for name, limits in (("reynolds_range", reynolds_range), ("kc_range", kc_range)):
         if limits is not None and not isinstance(limits, SuppliedFlowRange):
             raise TypeError(f"{name} must be a SuppliedFlowRange or None")
-    validate.non_negative("speed_m_s", speed_m_s)
-    _positive("characteristic_length_m", characteristic_length_m)
+    speed_m_s = validate.non_negative("speed_m_s", speed_m_s)
+    characteristic_length_m = _positive("characteristic_length_m", characteristic_length_m)
     missing = []
-    for name, value in (
-        ("kinematic_viscosity_m2_s", kinematic_viscosity_m2_s),
-        ("period_s", period_s),
-    ):
-        if value is None:
-            missing.append(name)
-        else:
-            _positive(name, value)
+    if kinematic_viscosity_m2_s is None:
+        missing.append("kinematic_viscosity_m2_s")
+    else:
+        kinematic_viscosity_m2_s = _positive("kinematic_viscosity_m2_s", kinematic_viscosity_m2_s)
+    if period_s is None:
+        missing.append("period_s")
+    else:
+        period_s = _positive("period_s", period_s)
     # NASA Glenn, Reynolds Number (undated): Re=UD/nu; no fitted coefficient.
     reynolds = (
         None
@@ -318,12 +318,16 @@ def qualify_rectangular_h103(
     These synthetic dimensions define geometry only; no engineering properties
     or applicability limits are assumed. Inspect status and each axis record.
     """
-    for name, value in (
-        ("length_m", length_m),
-        ("width_m", width_m),
-        ("height_m", height_m),
+    length_m = _positive("length_m", length_m)
+    width_m = _positive("width_m", width_m)
+    height_m = _positive("height_m", height_m)
+    for name, domain in (
+        ("plate_drag_domain", plate_drag_domain),
+        ("prism_drag_domain", prism_drag_domain),
+        ("added_mass_domain", added_mass_domain),
     ):
-        _positive(name, value)
+        if domain is not None and not isinstance(domain, FiniteLookupDomain):
+            raise TypeError(f"{name} must be a FiniteLookupDomain or None")
     faces = {
         "x": (width_m, height_m, length_m),
         "y": (length_m, height_m, width_m),

@@ -45,18 +45,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from numbers import Real
 
-
-def _finite_number(value: float, name: str, *, positive: bool = False) -> None:
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f'{name} must be a finite number')
-    try:
-        valid = math.isfinite(value) and (not positive or value > 0)
-    except (OverflowError, TypeError):
-        valid = False
-    if not valid:
-        raise ValueError(f'{name} must be finite' + (' and positive' if positive else ''))
+from digitalmodel.common import validate
 
 
 @dataclass(frozen=True)
@@ -71,9 +61,13 @@ class RectangularSurfaceGrid:
     perforation_fraction: float
 
     def __post_init__(self) -> None:
-        for name in ('length_m', 'width_m', 'height_m'):
-            _finite_number(getattr(self, name), name, positive=True)
-        _finite_number(self.perforation_fraction, 'perforation_fraction')
+        try:
+            for name in ('length_m', 'width_m', 'height_m'):
+                object.__setattr__(self, name, validate.positive(name, getattr(self, name)))
+            fraction = validate.finite('perforation_fraction', self.perforation_fraction)
+            object.__setattr__(self, 'perforation_fraction', fraction)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
         if not 0 <= self.perforation_fraction <= 1:
             raise ValueError('perforation_fraction must lie in [0, 1]')
         for name in ('x_count', 'y_count'):

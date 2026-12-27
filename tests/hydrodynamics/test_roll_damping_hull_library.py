@@ -182,3 +182,35 @@ def test_sweep_reports_a_zero_period_and_continues():
     hull = lib.HullForm("box", "box", 100.0, 30.0, 5.0, 7.0)
     bad, good = lib.sweep([hull], [5.0], [0.0, 9.0])
     assert "period" in bad["error"] and good["error"] == ""
+
+
+def test_rounded_eddy_alternative_is_not_an_upper_bound():
+    hull = lib.HullForm("rounded", "rounded", 100, 10, 5, 2.5, corner=.25)
+    result = lib.evaluate(hull, .1, .6)
+    assert result.eddy / result.eddy_alternative == pytest.approx((2/3)*3.210665/(1.5*1.25))
+    assert "(upper bound)" not in lib.__doc__
+
+
+@pytest.mark.parametrize("name", ["rho", "gravity"])
+def test_boolean_fluid_properties(name):
+    with pytest.raises(ValueError, match=name):
+        lib.evaluate(BOX, .1, **{name: True})
+
+
+def test_boolean_kg():
+    with pytest.raises(ValueError, match="kg"):
+        lib.HullForm("box", "box", 100, 30, 5, True)
+
+
+@pytest.mark.parametrize("amplitude", [True, None])
+def test_bad_amplitude_preserves_next_row(amplitude):
+    bad, good = lib.sweep([BOX], [amplitude, 5], [10])
+    assert bad["error"]
+    assert good["pct_total"] == pytest.approx(8.16883, abs=.00001)
+
+
+@pytest.mark.parametrize("periods", [[], [None]])
+def test_only_omitted_periods_select_natural_frequency(periods):
+    rows = lib.sweep([BOX], [5], periods)
+    assert len(rows) == len(periods)
+    assert all(row["error"] for row in rows)

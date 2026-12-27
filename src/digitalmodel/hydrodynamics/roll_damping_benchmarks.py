@@ -286,6 +286,8 @@ def verdict(
     if quantity not in bands:
         raise RollDampingDataError(table="acceptance_criteria.yaml", reason=f"unknown quantity {quantity!r}")
     band = _check_band(bands[quantity])
+    calculated = _number(calculated, "calculated", quantity)
+    reference = _number(reference, "reference", quantity)
     if not (math.isfinite(calculated) and math.isfinite(reference)):
         raise RollDampingDataError(table="acceptance_criteria.yaml", reason="non-finite value")
     if reference <= 0.0 or calculated < 0.0:

@@ -210,3 +210,9 @@ def test_report_change_description_is_required():
         render_roll_reduction_html(
             reduction_sweep(None, []), revision="B", date="2026-10-20"
         )
+
+
+def test_undamped_resonance_despite_stiffness_roundoff():
+    vessel = VesselRollBasis(1e7, 1.1, 20, 0, 9.81, "synthetic")
+    with pytest.raises(ValueError, match="singular"):
+        reduction_sweep(vessel, [TankImpedance(4, 20, -1e7j, .05, "synthetic")])

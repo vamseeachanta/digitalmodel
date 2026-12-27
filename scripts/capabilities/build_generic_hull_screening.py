@@ -83,6 +83,7 @@ REVISIONS = (
         'Source links, visible revision history, schematic labels and chart legend corrected; repeated cross-references consolidated. Calculated values retained.',
     ),
     ('R4', '2026-10-26', 'summary chart and 3D schematic, appendix plots'),
+    ('R5', '2026-12-27', 'Common forcing for both tank volume components. Roll estimates recalculated.'),
 )
 
 
@@ -783,7 +784,10 @@ nav{{display:none}}a{{color:inherit;text-decoration:none}}details>table{{display
 <section id="summary"><h2>1 Executive summary</h2>
 <p>The coupled model can be used to compare generic hull roll with and without the connected tank.
 The results are screening estimates; no result represents a real hull.</p>
-<p class="notice">The implications of the model's stated moment fit are listed in <a href="#limits">Section 7</a>.</p>
+<p class="notice">The historical fit predates the common forcing correction.
+In the <a href="#ref-measurements">reference cases [I6]</a>,
+quadrature errors exceed 15 % at 22, 24, 26 and 40 s, reaching 22.21 % at 26 s.
+The implications of the model's stated moment fit are listed in <a href="#limits">Section 7</a>.</p>
 <ul>
 <li>At an 18 s hull roll period, alpha 0.05, and conduit area A_c = 6.8 m²,
 the peak roll reduction screening estimates are {lower_damping_benefit:.1f} % at 2 % hull damping and {higher_damping_benefit:.1f} % at 5 %.
@@ -791,7 +795,7 @@ See <a href="#fig-damping">Figure 5.1</a>.</li>
 <li>At 60 s forcing and 18 s hull period with 2 % hull damping, there is {case(0.02)["long_period_penalty_percent"]:.1f} % more roll at alpha 0.05
 and {case(0.02, 0.20)["long_period_penalty_percent"]:.1f} % at alpha 0.20, compared with the {100 * (1 / (1 - 0.20) - 1):.1f} % slow-forcing limit at alpha 0.20, from 1/(1−α).
 See <a href="#penalty">Section 5.2</a>.</li>
-<li>The moment fit has 4.3 % RMS error for forcing periods of 20 s and longer; it degrades below about 16 s for a reason not established.
+<li>The earlier moment fit has 4.3 % RMS error for forcing periods of 20 s and longer; it degrades below about 16 s for a reason not established.
 See <a href="#validation">Section 6</a>.</li>
 <li>The reference tank's natural period is {natural_period:.1f} s <a href="#ref-builder">[I4]</a>; the 18 s sweep starts at {record["cases"][0]["forcing_periods_s"][0]:.1f} s.
 Every sampled forcing period below 20 s lies outside the model's stated moment-fit band (≥20 s), including parts of the 21 s sweep.
@@ -875,7 +879,7 @@ The slow-forcing limit understates the penalty at 60 s. A near-resonance reducti
 The comparison is recorded in <a href="#ref-data">[I1]</a>.</p></section>
 <section id="validation"><h2>6 Validation and benchmark</h2>
 <p>The model's stated moment fit and the mathematical hand checks address different quantities.
-The moment fit has 4.3 % RMS error for forcing periods of 20 s and longer; it degrades below about 16 s for a reason not established <a href="#ref-public">[R1]</a>.</p>
+The earlier moment fit has 4.3 % RMS error for forcing periods of 20 s and longer; it degrades below about 16 s for a reason not established <a href="#ref-public">[R1]</a>.</p>
 <p>No tank-on and tank-off real-vessel comparison establishes these reductions. No full-scale roll reduction has been calculated here.</p>
 <p>Alpha = 0 gives zero reduction, or 0 %.
 An undamped box hand check copies the model's own moment formula, so it checks arithmetic and the coupling denominator,
@@ -906,7 +910,7 @@ The missing real-vessel tank-on and tank-off comparison in <a href="#validation"
 <p>The public model basis and the calculation records identify the inputs, results and mathematical checks used in this report.</p>
 <h3>9.1 Public references</h3>
 <p>No external publication is used. The moment-fit statement below comes from the model documentation.</p>
-<ul><li id="ref-public">[R1] The model's stated moment fit: 4.3 % RMS error for forcing periods of 20 s and longer; degradation below about 16 s has no established cause.
+<ul><li id="ref-public">[R1] The earlier moment fit had 4.3 % RMS error for forcing periods of 20 s and longer; degradation below about 16 s has no established cause.
 The statement is retained in the <a href="#ref-model">model reference [I2]</a>; no independent coupled-hull validation is cited.</li></ul>
 <h3>9.2 Data record and builder links</h3>
 <ul>
@@ -920,6 +924,8 @@ The illustrative tank differs from the reference tank used here.</li>
 {source_note()}</li>
 <li id="ref-tests">[I5] Mathematical benchmark: <a href="{REPOSITORY_FILES}{TEST}">{TEST}</a>.
 Hand-check inputs and rational oracle values are defined in test_undamped_two_degree_hand_check.</li>
+<li id="ref-measurements">[I6] Quadrature comparison at 5° imposed roll and 6.8 m² conduit area.
+<a href="{REPOSITORY_FILES}tests/hydrodynamics/test_utube_tank.py">Reference measurements and residuals</a>.</li>
 </ul></section>
 <section id="sensitivity"><h2>Appendix A Sensitivity matrix</h2>
 <p>The full matrix retains every calculated hull-period, damping and alpha combination.
@@ -1185,14 +1191,15 @@ def test_build_without_existing_outputs(builder, tmp_path, monkeypatch):
 def test_published_reductions_are_preserved(record):
     rows = [row for row in record["cases"]
             if row["roll_period_s"] == 18 and row["alpha"] == .05]
-    assert [round(row["reduction_percent"], 1) for row in rows] == [46.1, 23.3]
+    assert [round(row["reduction_percent"], 1) for row in rows] == [49.3, 25.7]
 
 
 def test_summary_qualifies_fit_and_names_slow_forcing_limit(builder, record):
     page = builder.render(record)
     summary = page.split('<section id="summary">')[1].split('</section>')[0]
     assert "model's stated moment-fit band (≥20 s)" in summary
-    assert "46.1 % peak at 18.5 s lies outside it" in summary
+    assert "quadrature errors exceed 15 % at 22, 24, 26 and 40 s" in summary
+    assert "49.3 % peak at 18.5 s lies outside it" in summary
     assert "25.0 % slow-forcing limit" in summary
     assert "1/(1−α)" in summary
     assert 'natural period is 14.3 s <a href="#ref-builder">[I4]</a>' in summary
@@ -1237,7 +1244,7 @@ def test_calculation_record_is_unchanged(builder):
     saved = json.loads((ROOT / builder.DATA).read_text(encoding="utf-8"))
     saved.pop("provenance")
     digest = hashlib.sha256(json.dumps(saved, sort_keys=True).encode()).hexdigest()
-    assert digest == "a41b54eb0653e046d90d15db80f30cfc6bde47faef7e76da4e0144186a4e628c"
+    assert digest == "5c01b91f51fef3839bc0e773887ca1156482d582e518d5729ad0a751993c6595"
 
 
 def test_schematic_uses_record_dimensions(builder, record):
@@ -1307,12 +1314,12 @@ def test_chart_points_and_csv_have_identical_values(builder, record, index):
 
 
 @pytest.mark.parametrize("index,approved_digest", [
-    (0, "9d7328e01507f4bc90d66742e191c137322e4e9dad32b6ad792a8747c87592b1"),
-    (1, "16cdfb89566bafa1e483c12db134f419a363c93265c0f1f0a091070bf0797a8e"),
-    (2, "242d3beda99f74a7096adeb614f963214c2bb48b968b549f05492dec0bf16bca"),
-    (3, "242d3beda99f74a7096adeb614f963214c2bb48b968b549f05492dec0bf16bca"),
-    (4, "5b33752a322e0e72a35713adc49273fac7be8636ec733fcfa27ad3d8e8171730"),
-    (5, "87287dc72f3273cd608a1902db184cc04616ba6324b93cd032f3aa1666d2a304"),
+    (0, "7f87d5da4e5f674f09e70750942856ea52671455a047165e6fb9fed3a5678798"),
+    (1, "f3a6bc0e74cb792003dbf24dae1255edf4b10c37ef56cc25cf6292c3b0fd16ac"),
+    (2, "9a497252596fed47f66ca1e9a193d4b5850432514e81ff1e71810fb937790e9b"),
+    (3, "9a497252596fed47f66ca1e9a193d4b5850432514e81ff1e71810fb937790e9b"),
+    (4, "828a1a13d4641aca09c5bb151b64f98d0cf2df840a65c574fdb18a1ed916f012"),
+    (5, "244b1e90fd6f6dafb1d6ca6dacd13805fd737e70cd33b22d14dde9c46bbece5f"),
 ])
 def test_every_visible_chart_value_matches_csv_and_approved_page(
     builder, record, index, approved_digest,
@@ -1367,12 +1374,12 @@ def test_ratio_display_preserves_approved_precision(builder, record):
     import re
 
     for page in (builder.render(record), (ROOT / builder.PAGE).read_text(encoding="utf-8")):
-        assert re.search(r'ranges from (.*?) across the matrix', page).group(1) == "0.43 to 0.72"
+        assert re.search(r'ranges from (.*?) across the matrix', page).group(1) == "0.44 to 0.74"
         # Decimal points belong to the values; terminate at the paragraph's newline.
         groups = re.search(r'the ratios are ([^\n]+)', page).group(1)
-        assert groups == ("18 s: 0.43, 0.505, 0.62, 0.69, 0.72; "
-                          "21 s: 0.43, 0.51, 0.59, 0.64, 0.66.")
-        assert "roughly halves the benefit (ratio 0.505)." in page
+        assert groups == ("18 s: 0.44, 0.522, 0.64, 0.71, 0.74; "
+                          "21 s: 0.44, 0.52, 0.61, 0.65, 0.67.")
+        assert "roughly halves the benefit (ratio 0.522)." in page
 
 
 def test_page_section_order_and_visible_revisions(builder, record):
@@ -1415,7 +1422,7 @@ def test_page_section_order_and_visible_revisions(builder, record):
     assert positions == sorted(positions)
     assert '<details id="revisions" open' not in page
     assert '<h2>Appendix C Revision history</h2>' in page
-    assert '46.1 % at 2 % hull damping and 23.3 % at 5 %' in page
+    assert '49.3 % at 2 % hull damping and 25.7 % at 5 %' in page
     assert ': screening estimate</h' not in page
     assert '<h2>Left</h2>' not in page
 
@@ -1502,7 +1509,7 @@ def test_page_wording_links_and_preservation(builder, record):
     assert 'AI generated' in text
     assert 'Revision history' in text
     assert 'quote' not in text.lower()
-    assert '46.1 % at 2 % hull damping and 23.3 % at 5 %' in text
+    assert '49.3 % at 2 % hull damping and 25.7 % at 5 %' in text
     assert 'conduit area A_c = 6.8 m²' in text
     assert '120 m² in plan' in text
     assert 'Kₛ also includes water redistribution between the legs' in text
@@ -1510,8 +1517,8 @@ def test_page_wording_links_and_preservation(builder, record):
     assert '4.3 % RMS error' in text
     assert 'below about 16 s' in text
     assert '14.3 s' in text
-    assert 'ratio 0.505' in text
-    assert '0.43 to 0.72' in text
+    assert 'ratio 0.522' in text
+    assert '0.44 to 0.74' in text
     assert '6.0 % more roll' in text
     assert '29.5 %' in text
     assert '25.0 % slow-forcing limit' in text
@@ -1725,7 +1732,7 @@ def test_summary_figures_precede_introduction_and_share_alpha_data(builder, reco
         assert point.get('stroke')
         assert point.get('tabindex') == '0'
     labels = svgs['es-alpha'].findall('.//text[@data-highlight-x="0.05"]')
-    assert [label.text for label in labels] == ['46.1 %', '23.3 %']
+    assert [label.text for label in labels] == ['49.3 %', '25.7 %']
     assert "outside the model's moment-fit band (forcing period below 20 s)" in figures['es-alpha']
 
 
@@ -1873,6 +1880,9 @@ def test_new_figure_numbering_contents_and_revision(builder, record):
         assert f'<figcaption>Figure {number} ' in figure
         assert f'href="#fig-{identifier}">Figure {number}</a>' in nav
     assert builder.REVISIONS[-1] == (
+        'R5', '2026-12-27', 'Common forcing for both tank volume components. Roll estimates recalculated.',
+    )
+    assert builder.REVISIONS[-2] == (
         'R4', '2026-10-26', 'summary chart and 3D schematic, appendix plots',
     )
 '''

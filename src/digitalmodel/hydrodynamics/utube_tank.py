@@ -1,10 +1,13 @@
-# ABOUTME: CFD-validated analytical model for a prismatic U-tube anti-roll tank.
+# ABOUTME: Analytical model for a prismatic U-tube anti-roll tank.
 
 """Analytical U-tube anti-roll tank dynamics.
 
-The model is calibrated for conduit form loss and rigid-column inertia.  Its
+The model is calibrated for conduit form loss and rigid-column inertia.  The earlier
 moment correlation has 4.3 percent RMS error for forcing periods of 20 seconds
 and longer.  Below about 16 seconds it degrades, and the CAUSE IS NOT ESTABLISHED.
+That error statistic predates the common forcing for both phasor components.
+With common forcing the quadrature error exceeds 15 percent for the 22, 24,
+26 and 40 second reference cases. A new aggregate fit is not established.
 
 An earlier note here attributed the degradation to the legs' own longitudinal
 (6.25 s) sloshing mode.  That explanation is withdrawn: roll about the
@@ -229,13 +232,6 @@ def _forced_volume_response(
         * math.tan(roll_amplitude)
         / inertia_length
     )
-    quadrature_forcing = (
-        2.0
-        * gravity
-        * geometry.centroid_offset
-        * math.sin(roll_amplitude)
-        / inertia_length
-    )
     inertia_forcing = (
         2.0
         * (
@@ -289,7 +285,7 @@ def _forced_volume_response(
     denominator = detuning**2 + damping**2
     return (
         forcing * detuning / denominator,
-        -quadrature_forcing * damping / denominator,
+        -forcing * damping / denominator,
     )
 
 
@@ -355,6 +351,8 @@ def tank_moment(
         area_exponent=area_exponent,
         gravity=gravity,
     )
+    if math.hypot(q_s, q_c) >= geometry.leg_area * geometry.fill_depth:
+        raise ValueError("transferred volume would empty a tank leg")
     volume, z_c, frozen_volume_inertia, free_surface_inertia = _prismatic_properties(
         geometry, conduit_area
     )
@@ -409,6 +407,10 @@ def coupled_roll_response(
         _positive(name, value)
     _non_negative("hull_damping_ratio", hull_damping_ratio)
     _non_negative("tank_authority", tank_authority)
+    if not isinstance(tank_enabled, bool):
+        raise ValueError("tank_enabled must be a boolean")
+    if hull_damping_ratio == 0 and forcing_period == vessel_roll_period:
+        raise ValueError("undamped resonance has no finite bare response")
 
     omega = 2.0 * math.pi / forcing_period
     vessel_omega = 2.0 * math.pi / vessel_roll_period

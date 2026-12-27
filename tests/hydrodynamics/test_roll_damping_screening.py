@@ -231,3 +231,44 @@ def test_reproduction_figure_without_q6(monkeypatch):
     assert chart.count('rx="3"><title>') == 8
     assert "Ungraded" in caption and "Row 9" in caption and "Row 10" in caption
     assert "C_M 0.95" in caption and "C_M 0.99" in caption
+
+
+def test_direct_screening_rejects_misplaced_amplitude():
+    data = rs.load_input(EXAMPLE)
+    with pytest.raises(rs.ScreeningInputError, match="roll_amplitude_deg"):
+        rs.screening(dict(data, roll_amplitude_deg=2), CITATION_ROOT)
+
+
+def test_boolean_deviation_is_ungraded():
+    assert "not evaluated" in rr.deviation_chart([("A", False, "green")], "X", 10, 20)
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), float("inf")])
+def test_damping_bar_requires_finite_measurement(value):
+    spec = dict(type="hbar", rows=[dict(label="A", value="x")],
+                title="Damping", xlabel="%", xrange=[0, 10])
+    with pytest.raises(ValueError):
+        rr.figure_from_spec(spec, {"x": value})
+
+
+@pytest.mark.parametrize("alias", ["direct", "hard", "symbolic"])
+def test_report_preserves_markdown_and_results(tmp_path, alias):
+    md = tmp_path / "note.md"
+    md.write_bytes(b"# Case")
+    data = {}
+    results = {"calculation_input_sha256": rs.calculation_input_digest(data)}
+    source = tmp_path / "results.json"
+    content = json.dumps(results).encode()
+    source.write_bytes(content)
+    out = tmp_path / "note.html"
+    if alias == "hard":
+        out.hardlink_to(source)
+    elif alias == "symbolic":
+        out.symlink_to(source)
+    with pytest.raises(ValueError, match="output"):
+        if alias == "direct":
+            rr.build(md, md, {}, "Report")
+        else:
+            rr.build_note(data, results, md, out, source_paths=[source])
+    assert source.read_bytes() == content
+    assert md.read_bytes() == b"# Case"

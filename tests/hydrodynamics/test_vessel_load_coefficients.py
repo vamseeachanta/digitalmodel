@@ -46,3 +46,16 @@ def test_radii_of_gyration_and_inertia():
     kxx, kyy, kzz = vl.radii_of_gyration(50.0, 300.0)
     assert (kxx, kyy, kzz) == pytest.approx((17.0, 75.0, 78.0))
     assert vl.mass_moment_of_inertia(1.0e8, 17.0) == pytest.approx(2.89e10)
+
+
+@pytest.mark.parametrize("fn,args", [
+    (vl.current_force_coefficient, (1, 1025, 100, -8)),
+    (vl.mass_moment_of_inertia, (1e7, False)),
+    (vl.force_coefficient, (1, math.inf, 100)),
+    (vl.radii_of_gyration, (True, 100)),
+])
+def test_invalid_physical_load_inputs(fn, args):
+    with pytest.raises((TypeError, ValueError)):
+        fn(*args)
+    assert vl.current_force_coefficient(-1, 1025, 100, 8) == -410000
+    assert vl.mass_moment_of_inertia(1e7, 10) == 1e9

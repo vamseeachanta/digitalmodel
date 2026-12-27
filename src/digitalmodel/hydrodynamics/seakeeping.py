@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
 
 from .wave_spectra import SpectrumBandCoverageError, WaveSpectra
@@ -34,6 +35,20 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 SPECTRUM_STEP_PER_PEAK = 0.01
 """Largest spectrum grid step in an operability check, as a fraction of the peak frequency."""
+
+
+def _rao_values(values) -> np.ndarray:
+    """Preserve phase and promote integer samples before taking powers."""
+    if not np.iscomplexobj(values):
+        return validate.finite_values("rao_amplitudes", values)
+    if np.ma.is_masked(values) or (not hasattr(values, "dtype") and any(
+        isinstance(x, (bool, np.bool_)) for x in np.asarray(values, dtype=object).flat
+    )):
+        raise ValueError("RAO samples must be numeric and unmasked")
+    samples = np.asarray(values, dtype=complex)
+    if not np.all(np.isfinite(samples)):
+        raise ValueError("rao_amplitudes must be finite")
+    return samples
 
 
 def compute_response_spectrum(
@@ -56,22 +71,13 @@ def compute_response_spectrum(
         ValueError: If arrays have different lengths, an RAO value is not
             finite, or a spectral ordinate is negative or not finite.
     """
-    if len(rao_amplitudes) != len(wave_spectrum):
-        raise ValueError(
-            f"RAO and wave spectrum arrays must have same length "
-            f"(got {len(rao_amplitudes)} and {len(wave_spectrum)})"
-        )
-    # RAO amplitudes are signed or complex transfer values (magnitude used);
-    # a spectral density is nonnegative (#5364).
-    if not np.all(np.isfinite(rao_amplitudes)):
-        raise ValueError(
-            "rao_amplitudes must be finite; a non-finite RAO gives a "
-            "non-finite response moment"
-        )
-    wave = np.asarray(wave_spectrum, dtype=float)
-    if not np.all(np.isfinite(wave)) or np.any(wave < 0.0):
+    amplitudes = _rao_values(rao_amplitudes)
+    wave = validate.finite_values("wave_spectrum", wave_spectrum)
+    if amplitudes.ndim != 1 or amplitudes.shape != wave.shape:
+        raise ValueError("RAO and wave spectrum arrays must have same length and be 1-D")
+    if np.any(wave < 0.0):
         raise ValueError("wave_spectrum must be finite and >= 0 at every frequency")
-    return np.abs(rao_amplitudes) ** 2 * wave_spectrum
+    return np.abs(amplitudes) ** 2 * wave
 
 
 def spectral_moments(
@@ -93,7 +99,12 @@ def spectral_moments(
     """
     if orders is None:
         orders = [0, 2, 4]
-
+    frequencies = validate.finite_values("frequencies", frequencies)
+    spectrum = validate.finite_values("spectrum", spectrum)
+    if frequencies.ndim != 1 or frequencies.shape != spectrum.shape or frequencies.size < 2:
+        raise ValueError("frequencies and spectrum need matching vectors of at least two samples")
+    if np.any(np.diff(frequencies) <= 0) or np.any(spectrum < 0):
+        raise ValueError("frequencies must increase strictly and spectrum must be nonnegative")
 
     result: Dict[int, float] = {}
     for n in orders:
@@ -202,26 +213,16 @@ def operability_analysis(
     finding 5 on HY-02).
 
     Raises:
-        ValueError: If any probability is negative, or if the RAO frequencies
+        ValueError: If probabilities are outside [0, 1] or sum to zero, or if the RAO frequencies
             are not strictly increasing, do not match the amplitudes, or
             contain masked or nonfinite samples.
     """
-    # Validate probabilities
-    for entry in scatter_diagram:
-        if entry["probability"] < 0:
-            raise ValueError(
-                f"Scatter diagram probability must be non-negative, "
-                f"got {entry['probability']}"
-            )
-
     if np.ma.is_masked(rao_freqs) or np.ma.is_masked(rao_amplitudes):
         raise ValueError("RAO frequencies and amplitudes must not contain masked samples")
-    rao_freqs = np.asarray(rao_freqs, dtype=float)
-    rao_amplitudes = np.asarray(rao_amplitudes)
+    rao_freqs = validate.finite_values("RAO frequencies", rao_freqs)
+    rao_amplitudes = _rao_values(rao_amplitudes)
     if rao_freqs.ndim != 1 or rao_freqs.shape != rao_amplitudes.shape:
         raise ValueError("RAO frequencies and amplitudes must be 1-D and equal length")
-    if not np.all(np.isfinite(rao_freqs)) or not np.all(np.isfinite(rao_amplitudes)):
-        raise ValueError("RAO frequencies and amplitudes must be finite")
     if rao_freqs.size < 2 or np.any(np.diff(rao_freqs) <= 0):
         raise ValueError("RAO frequencies must be strictly increasing")
 
@@ -250,8 +251,13 @@ def operability_analysis(
 
     for entry in scatter_diagram:
         hs = entry["hs"]
-        tp = entry["tp"]
-        prob = entry["probability"]
+        try:
+            tp = validate.positive("tp", entry["tp"])
+            prob = validate.non_negative("probability", entry["probability"])
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
+        if prob > 1:
+            raise ValueError("probability must be in [0, 1]")
         total_weight += prob
 
         # Generate wave spectrum on the RAO frequency grid
@@ -325,14 +331,11 @@ def operability_analysis(
             "operable": is_operable,
         })
 
-    if total_weight > 0:
-        operability_pct = operable_weight / total_weight * 100.0
-        operability_upper_pct = (
-            (operable_weight + not_evaluated_weight) / total_weight * 100.0
-        )
-        not_evaluated_pct = not_evaluated_weight / total_weight * 100.0
-    else:
-        operability_pct = operability_upper_pct = not_evaluated_pct = 0.0
+    if total_weight <= 0:
+        raise ValueError("total probability must be positive")
+    operability_pct = operable_weight / total_weight * 100.0
+    operability_upper_pct = (operable_weight + not_evaluated_weight) / total_weight * 100.0
+    not_evaluated_pct = not_evaluated_weight / total_weight * 100.0
 
     return {
         "operability_pct": operability_pct,

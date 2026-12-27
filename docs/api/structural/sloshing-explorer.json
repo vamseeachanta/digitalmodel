@@ -449,7 +449,7 @@
     },
     {
       "key": "elliptical",
-      "label": "Elliptical / obround (fuel tanker)",
+      "label": "Elliptical (fuel tanker)",
       "lc": "W (cross-section width)",
       "formula": "equivalent rectangle on the oval cross-section (a, b_s, h_eq)",
       "ratio": "fill fraction F (at width/height = 1.5)",

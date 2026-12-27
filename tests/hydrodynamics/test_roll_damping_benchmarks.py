@@ -517,3 +517,11 @@ def test_public_data_reproduction_scope(monkeypatch, tmp_path):
     assert "regenerates every calculated number and verdict" not in readme
     assert "8 of the 12 reproduction items" in readme
     assert "private source metadata" in readme and "Q6 coefficient table" in readme
+
+
+@pytest.mark.parametrize("values", [(True, 1.), (1., True)])
+def test_boolean_measurements_cannot_grade_green(values):
+    key = "solver_to_solver_damping"
+    bands = {key: rb.Band(key, "test", 1, 5, "synthetic")}
+    with pytest.raises(rb.RollDampingDataError):
+        rb.verdict(key, *values, criteria=bands)
