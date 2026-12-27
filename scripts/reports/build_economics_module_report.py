@@ -505,6 +505,7 @@ MODULE_SCOPE = {
     "lng_terminal_cost": "B",
     "pipeline_cost_model": "A",
     "ppa_vs_grid_screen": "F",
+    "public_rate_basis": "#3962",
 }
 NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven",
                 "eight", "nine", "ten", "eleven", "twelve")
@@ -527,7 +528,8 @@ def scope_text():
     names = package_modules()
     screens = [f"<code>{html.escape(n)}</code>" for n in names if MODULE_SCOPE[n] == "#8068"]
     listed = screens[0] if len(screens) == 1 else ", ".join(screens[:-1]) + " and " + screens[-1]
-    other = f"{count_word(len(screens))} module{'' if len(screens) == 1 else 's'}"
+    unreviewed = sum(MODULE_SCOPE[n].startswith("#") for n in names)
+    other = f"{count_word(unreviewed)} module{'' if unreviewed == 1 else 's'}"
     return count_word(len(names)), listed, other
 
 
@@ -662,7 +664,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. Revision F reviews <code>ppa_vs_grid_screen</code> (issue #8068): the levelised price of an escalating contract, the hourly carbon-free match and avoided emissions, all from caller inputs [S]. Revision G reviews <code>energy_tech_screen</code> (issue #8068): the annualised levelised cost of one technology from caller costs [S]. {screens} is under issue #8068 and is not reviewed here.</p>
+<p>The package <code>{PACKAGE}</code> holds {n_modules} modules. Revision A covers <code>pipeline_cost_model</code> (issue #1740): steel mass times a rate per kg, external coating area times a rate per m², connecting welds times a rate per weld, and optional concrete, installation, survey, shore-approach and tie-in categories [S]. A category without inputs is NOT_EVALUATED and is left out of the total, never priced at zero. Revision B covers <code>lng_terminal_cost</code>: a log-linear least-squares fit of unit cost on public LNG projects, with a prediction interval and the cost growth after FID of completed projects [S]. Revision C reviews <code>lng_export_economics</code> from plant output through delivery and fee recovery. Revision F reviews <code>ppa_vs_grid_screen</code> (issue #8068): the levelised price of an escalating contract, the hourly carbon-free match and avoided emissions, all from caller inputs [S]. Revision G reviews <code>energy_tech_screen</code> (issue #8068): the annualised levelised cost of one technology from caller costs [S]. {screens} is under issue #8068 and is not reviewed here. <code>public_rate_basis</code> (issue #3962) builds the steel rate of <code>pipeline_cost_model</code> from a public unit-rate row and is not reviewed here.</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All project inputs are synthetic and assumed [H]. Section 6 identifies the separate published annuity check [P].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>

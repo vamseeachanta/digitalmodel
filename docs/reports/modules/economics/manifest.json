@@ -7,7 +7,7 @@
   "artifacts": {
     "README.md": "864d6630d9417a5f9e5eaa6cef8ccca6af97e0a39656d6a1bd2c29fbcac517f0",
     "changes.json": "ccc6d36b72e6ad094af1de4adebe5d4d83864ccbee5ca60df14b0b4e2a453a9f",
-    "index.html": "12ffdf047e61661c4375e86a17dd25bcc43a305b1dca76dcbeb7c69f8a7d404c",
+    "index.html": "6dfb25af7ffcf1504c9f6565c392f79909424ab35d772bc201df52ff405c39d2",
     "results.json": "dc21a9a530d4e6d8b932da0ccd1daee7de49be9e00ab7533e89154ef36ee35af"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -15,7 +15,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_economics_module_report.py": "50cf0731a974c48feff33433187d8a67b4248eb5711c2387feed935472c0cd1f",
+    "scripts/reports/build_economics_module_report.py": "181fdd7629078bd438dc19047d11eb21da411ef43ad92d35864393228617cb74",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/economics/energy_tech_screen.py": "71a377b0de4cdc6030e7f450273e1087b20b9cb693e660d8da80d268dec79038",
     "src/digitalmodel/economics/lng_export_economics.py": "1658dbf201a97d6a48d3b86f2dcc177b69276551154e9d34dcc4820e8592d8ac",
@@ -29,6 +29,6 @@
     "tests/field_development/test_lng_terminal_cost_interval_8241.py": "0280b271eba9251dea69f483134d4318f2b2392d7ac2716f1b79321118c30d03",
     "tests/field_development/test_pipeline_cost_model.py": "35bc47e5d4681b6b181549eed5d24d76751bc4d4a23fa28220a2bbdc3f41e829",
     "tests/field_development/test_ppa_vs_grid_screen_8068.py": "bb61b7ec82f4a9f8f80b107fc705740235700e651b5da966e6cabda8f0c8d4ea",
-    "tests/reporting/test_economics_module_report.py": "1255e2ff47184dead718847bd434acd46b35a45d7c889f2ed20784ae2e33c79f"
+    "tests/reporting/test_economics_module_report.py": "332a7fd77d40e6de3b62c5009065f2f7dd21df402fc9450a93706d435a9aff60"
   }
 }

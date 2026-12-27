@@ -273,8 +273,8 @@ def test_report_names_every_package_module():
     modules = sorted(p.stem for p in (ROOT / "src/digitalmodel/economics").glob("*.py") if p.stem != "__init__")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert f"holds {words[len(modules)]} modules" in text
-    # Revisions A, B, C, F and G review five modules; one screen is left.
-    assert f"the other {words[len(modules) - 5]} module of the package" in text
+    # Revisions A, B, C, F and G review five modules; the rest are not reviewed.
+    assert f"the other {words[len(modules) - 5]} modules of the package" in text
     for name in modules:
         assert f"<code>{name}</code>" in text, name
     assert "<code>interconnection_queue_screen</code> is under issue #8068" in text
