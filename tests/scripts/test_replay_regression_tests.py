@@ -1,5 +1,6 @@
 """End-to-end checks in a disposable repository with synthetic code."""
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,12 @@ import sys
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts/reusable/replay_regression_tests.py"
+SCRIPT = (
+    Path(__file__).resolve().parents[2] / "scripts/reusable/replay_regression_tests.py"
+)
+_spec = importlib.util.spec_from_file_location("replay_regression_tests", SCRIPT)
+replay_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(replay_module)
 
 
 @pytest.fixture
@@ -65,7 +71,8 @@ def test_excluded():
         encoding="utf-8",
     )
     (tests / "test_added.py").write_text(
-        "from added import available\ndef test_new(): assert available\n", encoding="utf-8"
+        "from added import available\ndef test_new(): assert available\n",
+        encoding="utf-8",
     )
     changed = commit()
     # Neither dirty source nor tests should leak into either run.
@@ -76,7 +83,9 @@ def test_excluded():
 
 def invoke(root, config, *args):
     (root / "regression.yaml").write_text(config, encoding="utf-8")
-    return subprocess.run([sys.executable, SCRIPT, *args], cwd=root, capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, SCRIPT, *args], cwd=root, capture_output=True, text=True
+    )
 
 
 def test_replay_and_repeat(repo):
@@ -103,7 +112,9 @@ pytest_args: [-q, -k, 'not excluded']
     assert "test_added.py</code> | Collection errors (" in proof
     assert "test_excluded" not in proof
     assert not (root / "marker").exists()
-    assert (root / "tests/test_fix.py").read_text(encoding="utf-8") == "raise RuntimeError\n"
+    assert (root / "tests/test_fix.py").read_text(
+        encoding="utf-8"
+    ) == "raise RuntimeError\n"
 
 
 @pytest.mark.parametrize(
@@ -140,10 +151,14 @@ def test_changed_failure_is_reported(repo):
 def test_empty_selection_preserves_evidence(repo):
     root, _, _ = repo
     out = root / "proof.md"
-    old = "# Regression replay\nprevious evidence\n"
+    body = "# Regression replay\nprevious evidence\n"
+    old = replay_module.marker(body) + body
     out.write_text(old, encoding="utf-8")
     result = invoke(
-        root, "base: HEAD\ntests: [tests/test_fix.py]\npytest_args: [-k, absent]", "-o", out.name
+        root,
+        "base: HEAD\ntests: [tests/test_fix.py]\npytest_args: [-k, absent]",
+        "-o",
+        out.name,
     )
     assert result.returncode == 2
     assert "pytest exit 5" in result.stderr
@@ -158,3 +173,196 @@ def test_protect_existing_file(repo):
     assert result.returncode == 2
     assert "unrelated" in result.stderr
     assert out.read_text(encoding="utf-8") == "keep these notes"
+
+
+def commit_test(root, name, text):
+    (root / name).write_text(text, encoding="utf-8")
+    for args in (
+        ["add", "-f", name],
+        [
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "t",
+        ],
+    ):
+        subprocess.check_output(["git", *args], cwd=root)
+
+
+@pytest.mark.parametrize("first", ["assert False", "pass"])
+def test_stopped_run_is_incomplete(repo, first):
+    # pytest.exit(returncode=0) once made the replay report success (review round 2, point 1).
+    root, _, _ = repo
+    commit_test(
+        root,
+        "tests/test_stop.py",
+        f"""import pytest
+
+def test_first():
+    {first}
+
+def test_stop():
+    pytest.exit("stop", returncode=0)
+
+def test_last():
+    assert False
+""",
+    )
+    result = invoke(root, "base: HEAD\ntests: [tests/test_stop.py]", "-o", "proof.md")
+    assert result.returncode == 2, result.stdout
+    assert "stopped before 2 of 3 selected tests finished" in result.stderr
+    assert not (root / "proof.md").exists()
+
+
+def entry(outcome):
+    return {"t::a": [[outcome, None]]}
+
+
+@pytest.mark.parametrize(
+    "code, nodes",
+    [(0, entry("Failed")), (0, entry("Setup/teardown errors")), (1, entry("Passed"))],
+)
+def test_contradictory_exit_code_is_rejected(code, nodes):
+    data = {"nodes": nodes, "selected": ["t::a"], "finished": ["t::a"]}
+    with pytest.raises(ValueError, match="contradicts"):
+        replay_module.check("changed", code, data)
+
+
+@pytest.mark.parametrize(
+    "code, outcome", [(0, "Passed"), (1, "Failed"), (0, "Skipped")]
+)
+def test_consistent_exit_code_is_accepted(code, outcome):
+    data = {"nodes": entry(outcome), "selected": ["t::a"], "finished": ["t::a"]}
+    assert replay_module.check("changed", code, data) == entry(outcome)
+
+
+@pytest.mark.parametrize(
+    "data", [None, [], {"nodes": {}}, {"nodes": {}, "selected": []}]
+)
+def test_malformed_worker_result_is_rejected(data):
+    with pytest.raises(ValueError):
+        replay_module.check("changed", 0, data)
+
+
+def test_teardown_error_keeps_call_outcome(repo):
+    # A teardown error once overwrote the call result and its cause (point 2).
+    root, _, _ = repo
+    commit_test(
+        root,
+        "tests/test_teardown.py",
+        """import pytest
+
+@pytest.fixture
+def broken():
+    yield
+    raise RuntimeError("teardown")
+
+def test_fails(broken):
+    assert False
+
+def test_passes(broken):
+    pass
+""",
+    )
+    result = invoke(root, "base: HEAD\ntests: [tests/test_teardown.py]")
+    assert result.returncode == 1, result.stderr
+    assert "| 1 | 0 | 1 | 2 | 0 | 0 | 0 |" in result.stdout
+    assert (
+        "test_fails</code> | Failed (AssertionError); Setup/teardown errors (RuntimeError) |"
+        in result.stdout
+    )
+    assert (
+        "test_passes</code> | Passed; Setup/teardown errors (RuntimeError) |"
+        in result.stdout
+    )
+
+
+def fake_replay(effect=None):
+    def replay(*args):
+        if effect:
+            effect()
+        return replay_module.evidence(
+            "a" * 40, "b" * 40, entry("Failed"), entry("Passed")
+        ), 0
+
+    return replay
+
+
+def call_main(monkeypatch, root, out, replay):
+    monkeypatch.chdir(root)
+    (root / "regression.yaml").write_text("base: HEAD\ntests: [tests/test_fix.py]\n")
+    monkeypatch.setattr(replay_module, "replay", replay)
+    monkeypatch.setattr(sys, "argv", ["replay", "regression.yaml", "-o", str(out)])
+    try:
+        return replay_module.main()
+    except SystemExit as exc:
+        return exc.code
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        "# Regression replay\nhandwritten review notes\n",
+        "<!-- replay_regression_tests sha256:0 -->\n# Regression replay\n",
+    ],
+)
+def test_title_alone_does_not_prove_ownership(repo, monkeypatch, existing):
+    # A file starting with the title was once treated as a generated report (point 3).
+    root, _, _ = repo
+    out = root / "proof.md"
+    out.write_text(existing, encoding="utf-8")
+    assert call_main(monkeypatch, root, out, fake_replay()) == 2
+    assert out.read_text(encoding="utf-8") == existing
+
+
+def test_edited_report_is_kept(repo, monkeypatch):
+    root, _, _ = repo
+    out = root / "proof.md"
+    assert call_main(monkeypatch, root, out, fake_replay()) == 0
+    edited = out.read_text(encoding="utf-8") + "reviewer note\n"
+    out.write_text(edited, encoding="utf-8")
+    assert call_main(monkeypatch, root, out, fake_replay()) == 2
+    assert out.read_text(encoding="utf-8") == edited
+
+
+def test_generated_report_is_replaced(repo, monkeypatch):
+    root, _, _ = repo
+    out = root / "proof.md"
+    body = "# Regression replay\nolder run\n"
+    out.write_text(replay_module.marker(body) + body, encoding="utf-8")
+    assert call_main(monkeypatch, root, out, fake_replay()) == 0
+    text = out.read_text(encoding="utf-8")
+    assert replay_module.generated(text) and "older run" not in text
+
+
+@pytest.mark.parametrize("start", [None, "generated"])
+def test_destination_changed_during_replay_is_kept(repo, monkeypatch, start):
+    root, _, _ = repo
+    out = root / "proof.md"
+    if start:
+        body = "# Regression replay\nolder run\n"
+        out.write_text(replay_module.marker(body) + body, encoding="utf-8")
+
+    def intrude():
+        out.write_text("unrelated notes\n", encoding="utf-8")
+
+    assert call_main(monkeypatch, root, out, fake_replay(intrude)) == 2
+    assert out.read_text(encoding="utf-8") == "unrelated notes\n"
+
+
+def test_file_created_after_check_is_not_replaced(repo, tmp_path):
+    out = tmp_path / "late.md"
+
+    # Simulate a file created between the state check and the write itself.
+    out.write_text("late notes\n", encoding="utf-8")
+    original = replay_module.state
+    try:
+        replay_module.state = lambda path: None
+        with pytest.raises(ValueError, match="appeared"):
+            replay_module.write(out, "report\n", None)
+    finally:
+        replay_module.state = original
+    assert out.read_text(encoding="utf-8") == "late notes\n"

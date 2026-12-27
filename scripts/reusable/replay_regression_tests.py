@@ -16,11 +16,18 @@ Example regression.yaml for the mooring stiffness fix
 
 Use individual test files and optional -k, -m, verbosity and traceback flags.
 Exit 0 for a clean changed run, 1 for changed failures and 2 for invalid
-input or an incomplete run. Base failures are evidence.
+input, an incomplete run (a selected test did not finish) or an exit code that
+contradicts the recorded outcomes. Base failures are evidence. Each test phase
+(setup, call, teardown) is counted separately, as pytest reports it.
+
+-o replaces only an unedited report from this script, identified by a first
+line that holds the SHA-256 of the rest, and refuses to write if the file
+appeared or changed while tests ran.
 """
 
 import argparse
 from collections import Counter
+import hashlib
 import html
 import json
 import os
@@ -34,6 +41,7 @@ import tempfile
 import yaml
 
 TITLE = "# Regression replay"
+MARKER = "<!-- replay_regression_tests"
 COLUMNS = (
     "Failed",
     "Collection errors",
@@ -61,13 +69,17 @@ def revision(ref):
     if not isinstance(ref, str) or not re.fullmatch(r"[\w][\w./~^-]*", ref):
         raise ValueError(f"invalid local revision {ref!r}")
     try:
-        return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
+        return git(
+            "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"
+        ).strip()
     except ValueError as exc:
         raise ValueError(f"cannot resolve local revision {ref!r}: {exc}") from exc
 
 
 def validate_args(args):
-    if not isinstance(args, list) or not all(isinstance(a, str) and a.strip() for a in args):
+    if not isinstance(args, list) or not all(
+        isinstance(a, str) and a.strip() for a in args
+    ):
         raise ValueError("pytest_args must be a list of nonempty strings")
     tokens = iter(args)
     for arg in tokens:
@@ -76,7 +88,8 @@ def validate_args(args):
             if not expr or expr.startswith(("-", "@")) or "\0" in expr:
                 raise ValueError(f"expected an expression after {arg}")
         elif not re.fullmatch(
-            r"-q{1,3}|-v{1,3}|-s|--disable-warnings|--tb=(auto|long|short|line|native|no)", arg
+            r"-q{1,3}|-v{1,3}|-s|--disable-warnings|--tb=(auto|long|short|line|native|no)",
+            arg,
         ):
             raise ValueError(f"unsupported pytest argument {arg!r}")
 
@@ -86,8 +99,15 @@ def read_plan(path):
         raise ValueError("run from the repository root")
     data = path.read_text(encoding="utf-8")
     plan = yaml.safe_load(data)
-    if not isinstance(plan, dict) or set(plan) - {"base", "changed", "tests", "pytest_args"}:
-        raise ValueError("expected a mapping with base, optional changed, tests and pytest_args")
+    if not isinstance(plan, dict) or set(plan) - {
+        "base",
+        "changed",
+        "tests",
+        "pytest_args",
+    }:
+        raise ValueError(
+            "expected a mapping with base, optional changed, tests and pytest_args"
+        )
     if len(yaml.compose(data, Loader=yaml.SafeLoader).value) != len(plan):
         raise ValueError("duplicate regression.yaml keys")
     if "base" not in plan:
@@ -129,11 +149,18 @@ def snapshot(commit, folder):
 
 
 class Outcomes:
-    """Read pytest reports directly, independent of terminal formatting."""
+    """Read pytest reports directly, independent of terminal formatting.
+
+    Each node keeps one [outcome, cause] entry per reported phase, so a teardown
+    error does not hide the call result. selected and finished let the caller
+    reject runs that stopped before every selected test completed.
+    """
 
     def __init__(self):
         self.nodes = {}
         self.causes = {}
+        self.selected = []
+        self.finished = set()
 
     def pytest_exception_interact(self, node, call, report):
         # Exception types are useful evidence without machine paths or tracebacks.
@@ -141,11 +168,18 @@ class Outcomes:
         if cause == "Failed" and "DID NOT RAISE" in str(call.excinfo.value):
             cause = "DID NOT RAISE"
         if re.fullmatch(r"[\w ]+", cause):
-            self.causes[report.nodeid] = cause
+            self.causes[(report.nodeid, getattr(report, "when", "collect"))] = cause
+
+    def add(self, report, outcome):
+        when = getattr(report, "when", "collect")
+        self.nodes.setdefault(report.nodeid, []).append([outcome, when])
 
     def pytest_collectreport(self, report):
         if report.failed or report.skipped:
-            self.nodes[report.nodeid] = "Collection errors" if report.failed else "Skipped"
+            self.add(report, "Collection errors" if report.failed else "Skipped")
+
+    def pytest_collection_finish(self, session):
+        self.selected = [item.nodeid for item in session.items]
 
     def pytest_runtest_logreport(self, report):
         if report.failed:
@@ -156,7 +190,19 @@ class Outcomes:
             outcome = "XPassed" if hasattr(report, "wasxfail") else "Passed"
         else:
             return
-        self.nodes[report.nodeid] = outcome
+        self.add(report, outcome)
+
+    def pytest_runtest_logfinish(self, nodeid, location):
+        self.finished.add(nodeid)
+
+    def result(self):
+        nodes = {
+            node: [
+                [outcome, self.causes.get((node, when))] for outcome, when in entries
+            ]
+            for node, entries in self.nodes.items()
+        }
+        return dict(nodes=nodes, selected=self.selected, finished=sorted(self.finished))
 
 
 def worker(result, *args):
@@ -175,17 +221,55 @@ def worker(result, *args):
         ],
         plugins=[outcomes],
     )
-    Path(result).write_text(json.dumps([outcomes.nodes, outcomes.causes]), encoding="utf-8")
+    Path(result).write_text(json.dumps(outcomes.result()), encoding="utf-8")
     return code
+
+
+FAILURES = {"Failed", "Setup/teardown errors", "Collection errors"}
+
+
+def check(name, code, data):
+    """Return node outcomes when pytest finished every selected test consistently.
+
+    Accepts pytest exit codes 0 and 1 with a worker result of the form
+    {nodes: {id: [[outcome, cause|None], ...]}, selected: [id], finished: [id]}.
+    Anything else is an incomplete or contradictory run and raises ValueError.
+    """
+    if not isinstance(data, dict) or set(data) != {"nodes", "selected", "finished"}:
+        raise ValueError(f"{name} pytest result is malformed")
+    nodes = data["nodes"]
+    finished = set(data["finished"])
+    missing = [node for node in data["selected"] if node not in finished]
+    if missing:
+        raise ValueError(
+            f"{name} pytest stopped before {len(missing)} of {len(data['selected'])}"
+            f" selected tests finished, first {missing[0]}"
+        )
+    failed = any(
+        outcome in FAILURES for entries in nodes.values() for outcome, _ in entries
+    )
+    if not nodes:
+        raise ValueError(f"{name} pytest returned no conclusive results")
+    if failed != (code == 1):
+        raise ValueError(f"{name} pytest exit {code} contradicts the recorded outcomes")
+    return nodes
 
 
 def run(folder, tests, args):
     # -S bypasses editable-install .pth files pointing at the live checkout.
     # Use the same interpreter and installed dependencies for both snapshots.
-    packages = [p for p in sys.path if Path(p).name in ("site-packages", "dist-packages")]
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "GIT_", "PYTHON"))}
+    packages = [
+        p for p in sys.path if Path(p).name in ("site-packages", "dist-packages")
+    ]
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("PYTEST_", "GIT_", "PYTHON"))
+    }
     if "PYTEST_DISABLE_PLUGIN_AUTOLOAD" in os.environ:
-        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"]
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = os.environ[
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD"
+        ]
     env.update(
         PYTHONPATH=os.pathsep.join([str(folder / "src"), str(folder), *packages]),
         PYTHONHASHSEED="0",
@@ -204,15 +288,8 @@ def run(folder, tests, args):
     if proc.returncode not in (0, 1) or not result.is_file():
         detail = (proc.stderr or proc.stdout).strip()[-1200:]
         raise ValueError(f"{folder.name} pytest exit {proc.returncode}: {detail}")
-    nodes, causes = json.loads(result.read_text(encoding="utf-8"))
-    if not nodes or (
-        proc.returncode
-        and not set(nodes.values()).intersection(
-            {"Failed", "Setup/teardown errors", "Collection errors"}
-        )
-    ):
-        raise ValueError(f"{folder.name} pytest returned no conclusive results")
-    return nodes, causes, proc.returncode
+    data = json.loads(result.read_text(encoding="utf-8"))
+    return check(folder.name, proc.returncode, data), proc.returncode
 
 
 def replay(base, changed, tests, args):
@@ -222,16 +299,19 @@ def replay(base, changed, tests, args):
         snapshot(changed, after)
         for test in tests:
             target = before / test
-            if any((before / part).is_symlink() for part in [Path(test), *Path(test).parents]):
+            if any(
+                (before / part).is_symlink()
+                for part in [Path(test), *Path(test).parents]
+            ):
                 raise ValueError(f"symlink in base test path: {test}")
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(after / test, target)
-        old, old_causes, _ = run(before, tests, args)
-        new, new_causes, code = run(after, tests, args)
-    return evidence(base, changed, old, new, old_causes, new_causes), code
+        old, _ = run(before, tests, args)
+        new, code = run(after, tests, args)
+    return evidence(base, changed, old, new), code
 
 
-def evidence(base, changed, old, new, old_causes, new_causes):
+def evidence(base, changed, old, new):
     rows = [
         TITLE,
         "",
@@ -239,18 +319,70 @@ def evidence(base, changed, old, new, old_causes, new_causes):
         "| --- |" + " ---: |" * len(COLUMNS),
     ]
     for label, sha, results in [("Base", base, old), ("Changed", changed, new)]:
-        totals = Counter(results.values())
+        totals = Counter(
+            outcome for entries in results.values() for outcome, _ in entries
+        )
         counts = [str(totals[key]) for key in COLUMNS]
         rows.append(f"| {label} `{sha}` | " + " | ".join(counts) + " |")
-    for results, causes in [(old, old_causes), (new, new_causes)]:
-        for node, cause in causes.items():
-            if node in results and cause != results[node]:
-                results[node] += f" ({cause})"
+
+    def cell(entries):
+        if entries is None:
+            return "—"
+        parts = [f"{o} ({c})" if c and c != o else o for o, c in entries]
+        return "; ".join(parts)
+
     rows += ["", "| Test or collector | Base | Changed |", "| --- | --- | --- |"]
     for node in sorted(old.keys() | new.keys()):
         name = html.escape(node).replace("|", "&#124;").replace("\n", " ")
-        rows.append(f"| <code>{name}</code> | {old.get(node, '—')} | {new.get(node, '—')} |")
-    return "\n".join(rows) + "\n"
+        rows.append(
+            f"| <code>{name}</code> | {cell(old.get(node))} | {cell(new.get(node))} |"
+        )
+    body = "\n".join(rows) + "\n"
+    return marker(body) + body
+
+
+def marker(body):
+    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    return f"{MARKER} sha256:{digest} -->\n"
+
+
+def generated(text):
+    """True only for an unedited report written by this script."""
+    head, sep, body = text.partition("\n")
+    return bool(sep) and head + sep == marker(body)
+
+
+def state(out):
+    """Fingerprint the destination: None when absent, else its stat and bytes."""
+    try:
+        info = out.lstat()
+    except FileNotFoundError:
+        return None
+    if not out.is_file() or out.is_symlink():
+        raise ValueError("output must be a regular .md path in an existing directory")
+    return (info.st_ino, info.st_size, info.st_mtime_ns, out.read_bytes())
+
+
+def write(out, text, before):
+    """Write text to out only if out is still in the state seen before replay."""
+    if state(out) != before:
+        raise ValueError(
+            f"refusing to replace {out}: it appeared or changed during replay"
+        )
+    with tempfile.TemporaryDirectory(dir=out.parent) as temp:
+        pending = Path(temp) / "report.md"
+        pending.write_text(text, encoding="utf-8")
+        if before is None:
+            try:
+                os.link(
+                    pending, out
+                )  # fails instead of replacing a file created meanwhile
+            except FileExistsError as exc:
+                raise ValueError(
+                    f"refusing to replace {out}: it appeared during replay"
+                ) from exc
+        else:
+            pending.replace(out)
 
 
 def main():
@@ -258,9 +390,13 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("config", type=Path, nargs="?", default=Path("regression.yaml"))
-    parser.add_argument("-o", "--output", type=Path, help="Markdown file (default stdout)")
     parser.add_argument(
-        "--dry", action="store_true", help="validate and print the plan without writing or testing"
+        "-o", "--output", type=Path, help="Markdown file (default stdout)"
+    )
+    parser.add_argument(
+        "--dry",
+        action="store_true",
+        help="validate and print the plan without writing or testing",
     )
     options = parser.parse_args()
     try:
@@ -268,20 +404,24 @@ def main():
         out = options.output
         if out:
             if out.suffix != ".md" or out.is_symlink() or not out.parent.is_dir():
-                raise ValueError("output must be a regular .md path in an existing directory")
-            if out.exists() and (
-                not out.is_file() or not out.read_text(encoding="utf-8").startswith(TITLE + "\n")
+                raise ValueError(
+                    "output must be a regular .md path in an existing directory"
+                )
+            before = state(out)
+            if before is not None and not generated(
+                before[3].decode("utf-8", "replace")
             ):
-                raise ValueError("refusing to replace unrelated output")
+                raise ValueError("refusing to replace unrelated or edited output")
         if options.dry:
-            print(json.dumps(dict(base=base, changed=changed, tests=tests, pytest_args=args)))
+            print(
+                json.dumps(
+                    dict(base=base, changed=changed, tests=tests, pytest_args=args)
+                )
+            )
             return 0
         table, code = replay(base, changed, tests, args)
         if out:
-            with tempfile.TemporaryDirectory(dir=out.parent) as temp:
-                pending = Path(temp) / "report.md"
-                pending.write_text(table, encoding="utf-8")
-                pending.replace(out)
+            write(out, table, before)
         else:
             print(table, end="")
         return code

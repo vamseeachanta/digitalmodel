@@ -1,0 +1,1 @@
+- `replay_regression_tests` rejects runs that stop before every selected test finishes or whose exit code contradicts the outcomes, counts each pytest phase separately, and replaces only unedited reports it generated.
