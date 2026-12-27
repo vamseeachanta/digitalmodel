@@ -207,13 +207,14 @@ def test_report_section_2_names_numpy():
 
 
 def test_revision_f_names_the_reviewed_commit_truthfully():
-    """Revision F calls the reviewed revision a merge commit only if git shows two parents (#8505)."""
+    """The newest revision naming the reviewed commit calls it a merge commit only if git shows two parents (#8505)."""
     report = json.loads((IMPORT_ROOT / "docs/reports/modules/process_diagrams/changes.json").read_text(encoding="utf-8"))
     manifest = json.loads((IMPORT_ROOT / "docs/reports/modules/process_diagrams/manifest.json").read_text(encoding="utf-8"))
-    entry = next(item for item in report if item["revision"] == "F")
     sha = manifest["reviewed_source_revision"]
+    naming = [item for item in report if sha[:8] in item["change"]]
+    assert naming, f"no revision names the reviewed commit {sha[:8]}"
+    entry = naming[-1]  # the newest entry that names it, so a later rebind entry is checked, not F
     says_merge = "merge commit of the pull request" in entry["change"]
-    assert sha[:8] in entry["change"]
     try:
         parents = subprocess.run(["git", "-C", str(IMPORT_ROOT), "log", "-1", "--format=%P", sha],
                                  capture_output=True, text=True, check=True).stdout.split()
