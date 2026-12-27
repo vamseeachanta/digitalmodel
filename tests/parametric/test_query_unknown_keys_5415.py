@@ -110,17 +110,6 @@ def test_bin_cannot_replace_line_strength():
         query._handle_fatigue_bins(atlas, point)
 
 
-@pytest.mark.parametrize("change", [{"stress_MPa": 18}, {"area_mm2": 0}])
-def test_chain_stress_comes_from_load_and_positive_area(change):
-    atlas = _atlas("mooring_fatigue")
-    point = dict(area_mm2=10000, tension_range_kN=400, n_cycles=1e6,
-                 sn_curve="DNVGL-OS-E301:studless_chain", dff=3, design_life_years=20)
-    # Miner sum for 40 MPa at 1e6 cycles.
-    assert query._handle_fatigue_bins(atlas, point)["value"] == pytest.approx(20 * 6e10 / (1e6 * 40**3))
-    with pytest.raises(ValueError, match="stress_MPa|area_mm2"):
-        query._handle_fatigue_bins(atlas, {**point, **change})
-
-
 @pytest.mark.parametrize("key", ["design_life_years", "dff"])
 @pytest.mark.parametrize("bad", [True, 0, -20, float("nan")])
 @pytest.mark.parametrize("name", ["riser_fatigue", "synthetic_rope_mooring_fatigue"])

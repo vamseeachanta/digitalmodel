@@ -6951,13 +6951,13 @@ families:
     body_sha256: 52e8528bf24228757aa50d36b6b982e34bb4d30fe4d0bb3ec6668344b60240ae
   - path: src/digitalmodel/parametric/query.py
     symbol: _write_result
-    line: 667
+    line: 663
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: parametric/query.py
-    file_sha256: 8fd041c303a569719748f4a234816a924dc69ba9e7c6d1312b4a4635e8f6b5a7
+    file_sha256: fee4fef465e384d1b94ee45044b6a6ea5739ddf9e0663aea0e2d0ad3965708b4
     body_sha256: efc68fe20aadd207789413a655319678a630ab0c101e261b6e7c095624af3880
   - path: &ac40d73cf52 src/digitalmodel/parametrics/pilots.py
     symbol: orcawave_depth_sweep.runner
@@ -52604,14 +52604,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _utilisation_result
-  line: 400
+  line: 396
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _handle_utilisation
-  line: 421
+  line: 417
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -60528,7 +60528,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/parametric/query.py
   symbol: _handle_capacity_demand
-  line: 454
+  line: 450
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

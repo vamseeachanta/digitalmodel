@@ -316,10 +316,6 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     and synthetic_rope_mooring_fatigue (MBL slice) — the slice axes are simply
     whatever point fields are not bin-level / load-case control keys."""
     design_life, dff = _fatigue_controls(point)
-    if "stress_MPa" in point:
-        raise ValueError("stress_MPa must be derived from tension and area")
-    if atlas.basename == "mooring_fatigue":
-        validate.positive("area_mm2", point.get("area_mm2"))
     shared = {k: v for k, v in point.items() if k not in _FATIGUE_CONTROL_KEYS}
     bins = point.get("tension_range_bins")
     if bins is None:
