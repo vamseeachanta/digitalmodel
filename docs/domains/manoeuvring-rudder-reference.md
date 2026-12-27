@@ -64,17 +64,18 @@ they need continuous corrective helm to hold a straight course but turn readily 
 
 ## 3 · Threshold speed — objective: keep steerage
 
-Minimum steerage speed from a rudder-vs-beam-wind balance:
+At 35° helm, the lateral component of rudder normal force balances beam wind.
+The ballast case uses an 8 m span and the kick-ahead inflow factor is 1.5.
 
-> **U_min = (V_w / c) · √( ρ_air·A_L·C_Y / (ρ_w·A_Re·a·sinδ) )**
+> **U_min = (V_w / c) · √( ρ_air·A_L·C_Y / (ρ_w·A_Re·a·sinδ·cosδ) )**
 
 `c` = inflow factor (≈ 1 coasting; 1.3–1.6 with a kick-ahead feeding the rudder race).
 
 | Condition | A_L | A_Re | U_min @ 20 kn beam wind |
 |---|---:|---:|---:|
-| Laden, coasting | 2200 m² | 41.6 m² | ≈ **2.97 kn** |
-| Ballast, coasting (estimated immersion) | 3500 m² | 35 m² | ≈ **4.1 kn** |
-| Ballast, kick-ahead (estimated immersion) | 3500 m² | 35 m² | ≈ **2.7 kn** |
+| Laden, coasting | 2200 m² | 41.6 m² | ≈ **3.38 kn** |
+| Ballast, coasting (estimated immersion) | 3500 m² | 35 m² | ≈ **4.63 kn** |
+| Ballast, kick-ahead (estimated immersion) | 3500 m² | 35 m² | ≈ **3.09 kn** |
 
 Below U_min the ship "won't answer the helm" — tug/thruster assist required. Ballast is the
 governing low-speed case (reduced rudder immersion + higher windage).

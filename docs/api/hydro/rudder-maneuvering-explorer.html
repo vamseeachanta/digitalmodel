@@ -122,7 +122,7 @@
     <b>Method &amp; scope.</b> Screening-level. Turning circle from the Nomoto relation R/L = 1/(K'·δ)
     (K' calibrated to the Lyster &amp; Knights 1979 sea-trial regression, TD/L ≈ 3.2 laden at 35°);
     threshold speed from a rudder-vs-beam-wind force balance
-    U<sub>min</sub> = (V<sub>w</sub>/c)·√(ρ<sub>air</sub>·A<sub>L</sub>·C<sub>Y</sub> / (ρ<sub>w</sub>·A<sub>Re</sub>·a·sinδ));
+    U<sub>min</sub> = (V<sub>w</sub>/c)·√(ρ<sub>air</sub>·A<sub>L</sub>·C<sub>Y</sub> / (ρ<sub>w</sub>·A<sub>Re</sub>·a·sinδ·cosδ));
     engine-on rudder authority from the Söding/Brix slipstream model
     (yaw ∝ C<sub>rp</sub>·F<sub>prop</sub>·[1+1/√(1+C<sub>th</sub>)]·sinδ);
     current load from the OCIMF form N = C<sub>XYc</sub>·½ρV<sub>c</sub>²·L²·T, F<sub>y</sub> = C<sub>Yc</sub>·½ρV<sub>c</sub>²·L·T.
@@ -185,7 +185,7 @@ function CXYc(hdgDeg){ return 0.05*Math.sin(2*hdgDeg*DEG); }             // zero
 function liftSlope(area, span){ const arEff = 2*span*span/area; return 6.13*arEff/(arEff+2.25); }
 function thresholdSpeed(Vw, A_L, A_Re, span, Cy, c){
   const a = liftSlope(A_Re, span), d = 35*DEG;
-  return (Vw/c)*Math.sqrt((RHO_AIR*A_L*Cy)/(RHO_W*A_Re*a*Math.sin(d)));
+  return (Vw/c)*Math.sqrt((RHO_AIR*A_L*Cy)/(RHO_W*A_Re*a*Math.sin(d)*Math.cos(d)));
 }
 function currentYaw(cxy, Vc, T){ return cxy*0.5*RHO_W*Vc*Vc*L*L*T; }
 function currentSway(cy, Vc, T){ return cy*0.5*RHO_W*Vc*Vc*L*T; }

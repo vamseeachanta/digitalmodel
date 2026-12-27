@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, List, Mapping, Sequence, Tuple
 
+from digitalmodel.naval_architecture._checks import finite
 from digitalmodel.naval_architecture.kcs_geometry import (
     check_surface,
     enclosed_volume,
@@ -137,6 +138,9 @@ def region_set(
     centreplane_y: float = 0.0,
 ) -> RegionSet:
     """Measure a placed set of regions: areas, volumes and centreplane cuts."""
+    finite(waterline_z=waterline_z, centreplane_y=centreplane_y)
+    if len({r.name for r in regions}) != len(regions):
+        raise ValueError("region names must be unique")
     indices = {
         region.name: SolidIndex(region.triangles)
         for region in regions

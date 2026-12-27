@@ -191,11 +191,6 @@ def test_damage_stability_zero_permeability_limit(uniform_box):
     ) == pytest.approx((0.0, 2.0, 0.0, 3.166666666666667, 0.0), abs=1e-10, rel=0)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="parallel sinkage uses the full intact waterplane",
-)
 @pytest.mark.parametrize(
     "field, expected",
     [
@@ -209,11 +204,10 @@ def test_damage_stability_exact_lost_buoyancy_values(uniform_box, field, expecte
     A centred full-breadth, 4 m long compartment is fully permeable.
     Intact waterplane=400 m2; damaged effective waterplane=400-4*10=360 m2.
     At the final draft, (400-40)*T'=800 => T'=20/9=2.222222222222222 m.
-    Sinkage=2/9 m. The approximation currently returns 2.2 m, not 20/9 m.
+    Sinkage=2/9 m.
     The compartment is centred and extends through the final waterline.
     S20 sec.3.3.2.1: KB'=10/9; I'=36*10^3/12=3000 m4;
     BM'=3000/800=15/4; GM'=10/9+15/4-2=103/36=2.861111111111111 m.
-    The approximate draft instead gives GM'=2.85 m.
     """
     hull, _, eq = uniform_box
     result = damage_stability(

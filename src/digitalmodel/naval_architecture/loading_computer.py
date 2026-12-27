@@ -60,8 +60,6 @@ from typing import Any
 # REUSE: SI-unit stability primitives already in the naval_architecture package.
 from digitalmodel.naval_architecture.damage_stability import (
     check_imo_intact_stability,
-    gz_area_under_curve,
-    interpolate_gz,
     lost_buoyancy_sinkage,
 )
 from digitalmodel.common.limits import within_limit
@@ -314,6 +312,8 @@ def solve_equilibrium(
     #   tan(theta) = (LCG - LCB) / GM_L ;  trim = L * tan(theta)
     lcb = hull.length_m / 2.0
     trim = hull.length_m * (lcg - lcb) / gm_l
+    if draft - abs(trim) / 2 < 0 or draft + abs(trim) / 2 > hull.depth_m:
+        raise ValueError("trim places an end draft outside the hull")
     if abs(trim) < 1e-9:
         direction = "even keel"
     elif trim > 0:
@@ -351,9 +351,8 @@ def wall_sided_validity_limit_deg(eq: Equilibrium) -> float | None:
     """
     if eq.beam_m is None or eq.depth_m is None:
         return None
-    deck_edge = math.degrees(math.atan(2.0 * (eq.depth_m - eq.draft_m) / eq.beam_m))
-    bilge = math.degrees(math.atan(2.0 * eq.draft_m / eq.beam_m))
-    return min(deck_edge, bilge)
+    clearance = min(eq.draft_m, eq.depth_m - eq.draft_m) - abs(eq.trim_m) / 2
+    return math.degrees(math.atan(2.0 * clearance / eq.beam_m))
 
 
 def gz_wall_sided(gm_m: float, bm_t_m: float, heel_deg: float) -> float:
@@ -391,12 +390,19 @@ def intact_stability(
 
     max_gz = max(gz)
     angle_max = angles[gz.index(max_gz)]
-    area_30 = gz_area_under_curve(angles, gz, 30.0)
-    area_40 = gz_area_under_curve(angles, gz, 40.0)
+
+    def area_to(angle_deg: float) -> float:
+        # Integrate the wall-sided arm in radians, independent of plot spacing.
+        c = math.cos(math.radians(angle_deg))
+        return eq.gm_t_m * (1 - c) + 0.5 * eq.bm_t_m * (1 / c + c - 2)
+
+    area_30 = area_to(min(30, angles[-1]))
+    area_40 = area_to(min(40, angles[-1]))
     imo = check_imo_intact_stability(
         angles,
         gz,
         eq.gm_t_m,
+        _area_to=area_to,
         downflooding_angle_deg=downflooding_angle_deg,
         downflooding_not_limiting=downflooding_not_limiting,
     )
@@ -449,11 +455,11 @@ def damage_stability(
 
     Lost-buoyancy method (PNA Vol. I / Derrett & Barrass): the flooded
     compartment is treated as open to the sea, so the volume of buoyancy it used
-    to provide is lost and must be regained by parallel sinkage over the intact
+    to provide is lost and must be regained by parallel sinkage over the remaining
     waterplane. The compartment's waterplane no longer contributes to the
     waterplane moment of inertia, so the transverse BM (and hence GM) drops::
 
-        sinkage   = mu * v_compartment / A_wp                 (parallel rise)
+        sinkage   = mu * v_compartment / (A_wp - mu*l*b)     (parallel rise)
         I_lost    = mu * (l * b^3 / 12)                        (own-centroid)
         GM_damage = KB' + (I_T - I_lost)/V - KG
 
@@ -474,7 +480,9 @@ def damage_stability(
             f"outside the hull length [0, {hull.length_m:g}] m"
         )
 
-    a_wp = hull.length_m * hull.beam_m
+    a_wp = hull.length_m * hull.beam_m - damage.permeability * damage.length_m * breadth
+    if a_wp <= 0:
+        raise ValueError("flooding leaves no effective waterplane")
     # Volume of the compartment up to the intact waterline.
     comp_volume = damage.length_m * breadth * eq.draft_m
     # REUSE: parallel sinkage from the lost-buoyancy helper.
@@ -566,62 +574,45 @@ def longitudinal_strength(
     L = hull.length_m
     x = [i * L / (n_stations - 1) for i in range(n_stations)]
 
-    # --- weight per unit length (smear each item over its extent) ---
+    # Integrate linear buoyancy analytically. Its centroid is the loaded LCG.
+    dx = x[1]
+    a = eq.displacement_t / L
+    c = 12.0 * eq.displacement_t * (eq.lcg_m - L / 2.0) / L**3
+    b_per_m = [a + c * (xi - L / 2) for xi in x]
+    sf = [b_per_m[0] * xi + c * xi**2 / 2 for xi in x]
+    bm = [b_per_m[0] * xi**2 / 2 + c * xi**3 / 6 for xi in x]
+
+    # Integrate the part of each block aft of each cut. For the plot only,
+    # distribute each interval's mass to its ends by the centroid lever arms.
     w_per_m = [0.0] * n_stations
-    for it in items:
-        extent = it.length_m if it.length_m else L / (n_stations - 1)
-        x0 = it.lcg_m - extent / 2.0
-        x1 = it.lcg_m + extent / 2.0
-        # Clip to hull, keep the density so total integrates back to weight.
-        x0c, x1c = max(0.0, x0), min(L, x1)
-        span = x1c - x0c
-        if span <= 0.0:
-            # Point falls outside; lump onto nearest station.
-            idx = min(range(n_stations), key=lambda k: abs(x[k] - it.lcg_m))
-            dx = x[1] - x[0]
-            w_per_m[idx] += it.weight_t / dx
+    for item in items:
+        centre = item.lcg_m
+        half = item.length_m / 2 if item.length_m else min(dx / 2, centre, L - centre)
+        if half <= 0:  # point at a hull end
+            w_per_m[0 if centre <= 0 else -1] += item.weight_t / dx
+            for i, xi in enumerate(x):
+                if i and xi >= centre:
+                    sf[i] -= item.weight_t
+                    bm[i] -= item.weight_t * (xi - centre)
             continue
-        density = it.weight_t / span  # t/m over the (un-clipped) extent
-        for k in range(n_stations):
-            if x0c <= x[k] <= x1c:
-                w_per_m[k] += density
-
-    # --- buoyancy per unit length: linear (trimmed box waterplane) ---
-    # b(x) = a + c*(x - L/2). The continuous closed form is a = W/L and
-    # c = 12 W (LCG - L/2) / L^3. We instead pin (a, c) so the *discrete*
-    # trapezoidal force and moment of the buoyancy exactly match those of the
-    # discretised weight curve — this makes SF and BM vanish at both free ends
-    # to floating-point regardless of how the weight blocks fall on the grid.
-    phi = [xi - L / 2.0 for xi in x]
-    ones = [1.0] * n_stations
-
-    def _double_end(y: list[float]) -> float:
-        """End value of the double cumulative-trapezoidal integral (~∫∫y)."""
-        return _cumulative_trapz(_cumulative_trapz(y, x), x)[-1]
-
-    A1 = _cumulative_trapz(ones, x)[-1]
-    P1 = _cumulative_trapz(phi, x)[-1]
-    Sw = _cumulative_trapz(w_per_m, x)[-1]
-    A2 = _double_end(ones)
-    P2 = _double_end(phi)
-    Bw = _double_end(w_per_m)
-
-    det = A1 * P2 - P1 * A2
-    if abs(det) < 1e-12:
-        # Degenerate grid — fall back to the closed-form trimmed distribution.
-        a = eq.displacement_t / L
-        c = 12.0 * eq.displacement_t * (eq.lcg_m - L / 2.0) / L**3
-    else:
-        a = (Sw * P2 - P1 * Bw) / det
-        c = (A1 * Bw - Sw * A2) / det
-    b_per_m = [a + c * pi for pi in phi]
-    # A box waterplane cannot carry negative buoyancy; deep trim would need a
-    # non-linear waterplane, out of scope for this screening load curve.
-
-    # --- integrate ---
-    q = [b_per_m[k] - w_per_m[k] for k in range(n_stations)]
-    sf = _cumulative_trapz(q, x)
-    bm = _cumulative_trapz(sf, x)
+        left, right = centre - half, centre + half
+        density = item.weight_t / (2 * half)
+        for i in range(1, n_stations):
+            if x[i] <= left:
+                continue
+            end = min(x[i], right)
+            load = item.weight_t if end == right else density * (end - left)
+            sf[i] -= load
+            bm[i] -= load * (x[i] - (left + end) / 2)
+            start = max(x[i - 1], left)
+            if start < end:
+                mass = density * (end - start)
+                fraction = ((start + end) / 2 - x[i - 1]) / dx
+                w_per_m[i - 1] += mass * (1 - fraction) / dx
+                w_per_m[i] += mass * fraction / dx
+    # Trapezoidal integration gives the end stations half weight.
+    w_per_m[0] *= 2
+    w_per_m[-1] *= 2
 
     max_sf = max(sf, key=abs)
     x_max_sf = x[sf.index(max_sf)]

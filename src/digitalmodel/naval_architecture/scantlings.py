@@ -224,6 +224,8 @@ def minimum_plate_thickness(length_m: float, location: str,
 def plate_aspect_factor(spacing_m: float, span_m: float) -> float:
     """DNV plate aspect factor ``k_a = (1.1 - 0.25 s/l)^2``, capped at 1.0."""
     s, l = _require_positive(spacing_m=spacing_m, span_m=span_m)
+    if s > l:
+        raise ValueError("plate spacing must not exceed span")
     return min(1.0, (1.1 - 0.25 * s / l) ** 2)
 
 

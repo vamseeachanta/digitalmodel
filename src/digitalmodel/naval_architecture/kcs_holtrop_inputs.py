@@ -29,6 +29,7 @@ from __future__ import annotations
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from digitalmodel.naval_architecture import kcs_geometry as kg
+from digitalmodel.naval_architecture._checks import finite
 
 Vec3 = Tuple[float, float, float]
 Tri = Tuple[Vec3, Vec3, Vec3]
@@ -45,7 +46,7 @@ def _normal(tri: Tri) -> Vec3:
             u[0] * v[1] - u[1] * v[0])
 
 
-def _cut(tri: Tri, axis: int, value: float) -> Optional[Tuple[Vec3, Vec3]]:
+def _cut(tri: Tri, axis: int, value: float, *, from_above: bool = False) -> Optional[Tuple[Vec3, Vec3]]:
     """The segment where a triangle crosses the plane coordinate[axis] = value.
 
     Vertices are classed half-open (below: < value), so a vertex lying exactly
@@ -54,7 +55,10 @@ def _cut(tri: Tri, axis: int, value: float) -> Optional[Tuple[Vec3, Vec3]]:
     pts: List[Vec3] = []
     for i in range(3):
         a, b = tri[i], tri[(i + 1) % 3]
-        if (a[axis] < value) != (b[axis] < value):
+        # At the minimum station only the higher-X side is interior.
+        a_in = a[axis] > value if from_above else a[axis] < value
+        b_in = b[axis] > value if from_above else b[axis] < value
+        if a_in != b_in:
             t = (value - a[axis]) / (b[axis] - a[axis])
             pts.append(tuple(a[k] + t * (b[k] - a[k]) for k in range(3)))
     if len(pts) != 2:
@@ -63,6 +67,7 @@ def _cut(tri: Tri, axis: int, value: float) -> Optional[Tuple[Vec3, Vec3]]:
 
 
 def _below(tris: Iterable[Tri], z0: float) -> List[Tri]:
+    finite(waterline_z=z0)
     out: List[Tri] = []
     for tri in tris:
         out.extend(kg._clip_polygon_below(tri, z0))
@@ -75,9 +80,11 @@ def section(tris: Sequence[Tri], x: float, waterline_z: float = 0.0) -> Dict:
     ``tris`` is a closed, consistently oriented full-body surface.
     """
     area2 = 0.0
+    finite(x=x)
+    from_above = x == min((p[0] for tri in tris for p in tri), default=None)
     moment6 = 0.0
     for tri in _below(tris, waterline_z):
-        seg = _cut(tri, 0, x)
+        seg = _cut(tri, 0, x, from_above=from_above)
         if seg is None:
             continue
         n = _normal(tri)
@@ -100,6 +107,7 @@ def section(tris: Sequence[Tri], x: float, waterline_z: float = 0.0) -> Dict:
 def waterplane(tris: Sequence[Tri], waterline_z: float = 0.0) -> Dict:
     """Waterplane area [m^2], waterline length and beam [m], and X extent."""
     area2 = 0.0
+    finite(waterline_z=waterline_z)
     xs: List[float] = []
     ys: List[float] = []
     for tri in tris:

@@ -123,12 +123,9 @@ are not independently qualified by these tests.
 For a fully flooded centred compartment 4 m long and spanning the beam, the
 lost-buoyancy relation in S20 section 4.7.1 preserves mass and effective displaced
 volume. The remaining waterplane is 400 − 40 = 360 m². Thus 360 T′ = 800,
-T′ = 20/9 m and sinkage = 2/9 m. The implementation returns 11/5 m from an
-intact-waterplane approximation, a draft underestimate of 1.0 %. The exact final
-draft is retained as a strict expected failure. The remaining transverse inertia
+T′ = 20/9 m and sinkage = 2/9 m. The remaining transverse inertia
 is 3000 m⁴ and volume remains 800 m³, so BM′ = 15/4 m, KB′ = 10/9 m and
-GM′ = 103/36 m. This GM is a second strict expected failure; the lost-waterplane
-inertia is tested independently. Zero permeability independently
+GM′ = 103/36 m. Zero permeability independently
 checks the unchanged-draft, unchanged-inertia and unchanged-GM limit.
 
 ## Hull-girder examples

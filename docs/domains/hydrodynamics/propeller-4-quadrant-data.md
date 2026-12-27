@@ -371,7 +371,7 @@ survey. For WRK-1150 implementation:
 **Implemented (59 TDD tests passing):**
 - Wageningen B-series 1st-quadrant polynomials (39 KT + 47 KQ coefficients)
 - β-angle parameterisation with atan2(V_A, 0.7π·n·D)
-- CT*/CQ* ↔ KT/KQ conversion (Viviani Eqs. 2–6)
+- CT*/CQ* ↔ KT/KQ conversion (Roddy et al. Eqs. 2–6)
 - FourQuadrantPropeller class with Q1 polynomial + Q2-Q4 physics estimates
 - Fourier coefficient loading interface (load_fourier()) for MARIN data
 - Dimensional thrust/torque output at any operating point
@@ -384,13 +384,13 @@ survey. For WRK-1150 implementation:
 
 | Test class | Source | Verification |
 |------------|--------|-------------|
-| TestAdvanceAngle | Viviani Eq. 4 (exact math) | Boundary conditions at 0°, 90°, 180°, 270° |
-| TestCoefficientConversion | Viviani Eqs. 5–6 (exact math) | Round-trip KT→CT*→KT |
+| TestAdvanceAngle | Roddy et al. Eq. 4 (exact math) | Boundary conditions at 0°, 90°, 180°, 270° |
+| TestCoefficientConversion | Roddy et al. Eqs. 5–6 (exact math) | Round-trip KT→CT*→KT |
 | TestWageningenFirstQuadrant | Bernitsas et al. (1981) polynomials | B4-70 at design J, bollard, monotonicity |
 | TestEssoOsaka | McTaggart (2005) Eq. 79 | KT = 0.394 − 0.197J − 0.148J² |
 | TestMehdipourValidation | Mehdipour (2013) Table 4.3 | STREAMLINE 7000 DWT tanker |
 | TestPhysicalConstraints | Carlton (2007) Ch. 4 | Sign conventions across all quadrants |
-| TestVivianiBSeriesGeometries | Viviani Table III | All 14 propellers with 4-quadrant test data |
+| TestRoddyBSeriesGeometries | Roddy et al. Table III | All 14 propellers with 4-quadrant test data |
 
 ---
 
@@ -506,7 +506,7 @@ where [a,b] is the blending interval, A=g(a), B=h(b), C=g'(a), D=h'(b).
 
 | Document | Location |
 |----------|----------|
-| Viviani/Roddy (2007) PDF | `${ACE_DATA_ROOT}/digitalmodel/docs/domains/hydrodynamics/literature/viviani-2007-four-quadrant-wageningen-b-series.pdf` |
+| Roddy et al. (2007) PDF | `${ACE_DATA_ROOT}/digitalmodel/docs/domains/hydrodynamics/literature/viviani-2007-four-quadrant-wageningen-b-series.pdf` |
 | McTaggart (2005) PDF | `digitalmodel/docs/domains/ship-design/maneuvering_ship.pdf` |
 | Mehdipour (2013) PDF | `digitalmodel/docs/domains/openfoam/naval_architecture/propeller_hull_interaction.pdf` |
 

@@ -1504,7 +1504,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             (5.0 / 3.0) ** 2, rel=1e-6
         )
         # Frozen deterministic values.
-        assert r3["threshold_speed_engine_on_kn"] == pytest.approx(1.9054868442)
+        assert r3["threshold_speed_engine_on_kn"] == pytest.approx(2.1053470444)
         assert r3["current_yaw_moment_MNm"] == pytest.approx(37.864787106557)
         assert r3["required_rudder_angle_deg"] == pytest.approx(33.407753387878)
     elif workflow["id"] == "rudder-stock-torque":

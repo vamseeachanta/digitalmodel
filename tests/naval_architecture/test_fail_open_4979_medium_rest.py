@@ -66,7 +66,7 @@ def test_nb05_threshold_speed_inputs(name, value):
         wind_speed_m_s=10.0, windage_area_m2=2200, rudder_effective_area_m2=44.9,
         rudder_span_m=9.0,
     )
-    assert envelope.threshold_speed_for_steerage(**good) == pytest.approx(1.47080, abs=1e-5)
+    assert envelope.threshold_speed_for_steerage(**good) == pytest.approx(1.62507, abs=1e-5)
     with pytest.raises(ValueError, match=name):
         envelope.threshold_speed_for_steerage(**{**good, name: value})
 

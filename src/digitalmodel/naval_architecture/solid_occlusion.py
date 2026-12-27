@@ -44,7 +44,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Sequence, Tuple
 
-from digitalmodel.naval_architecture.kcs_geometry import wetted_surface_area
+from digitalmodel.naval_architecture.kcs_geometry import _dot, _normal, wetted_surface_area
 
 __all__ = [
     "AreaSplit",
@@ -134,6 +134,20 @@ class SolidIndex:
 
     def _gz(self, z: float) -> int:
         return min(self._n - 1, max(0, int((z - self._z0) / self._dz)))
+
+    def surface_candidates(self, tri: Tri):
+        """Nearby faces from the same spatial index used for ray casting."""
+        lo, hi = _bounds((tri,))
+        seen = set()
+        for gy in range(self._gy(lo[1]), self._gy(hi[1]) + 1):
+            for gz in range(self._gz(lo[2]), self._gz(hi[2]) + 1):
+                for i in self._grid.get((gy, gz), ()):
+                    if i not in seen:
+                        seen.add(i)
+                        face = self._tris[i]
+                        a, b = _bounds((face,))
+                        if all(lo[k] <= b[k] and hi[k] >= a[k] for k in range(3)):
+                            yield face
 
     def bbox_contains(self, point: Vec3, *, pad: float = 0.0) -> bool:
         """Cheap reject. A point outside the box is outside the solid."""
@@ -309,6 +323,42 @@ def _may_touch(tri: Tri, others: Sequence[SolidIndex]) -> bool:
     return False
 
 
+def _overlap_in_plane(a: Tri, b: Tri, normal: Vec3) -> bool:
+    """Strict separating-axis test after dropping the dominant normal axis."""
+    k = max(range(3), key=lambda i: abs(normal[i]))
+    i, j = (k + 1) % 3, (k + 2) % 3
+    for tri in (a, b):
+        for n, p in enumerate(tri):
+            q = tri[n - 1]
+            dx, dy = q[i] - p[i], q[j] - p[j]
+            u = [dx * (v[j] - p[j]) - dy * (v[i] - p[i]) for v in a]
+            v = [dx * (w[j] - p[j]) - dy * (w[i] - p[i]) for w in b]
+            if max(u) <= min(v) or max(v) <= min(u):
+                return False
+    return True
+
+
+def _possible_crossing(tri: Tri, others: Sequence[SolidIndex]) -> bool:
+    """A separating face plane rules out intersection even for a thin blade."""
+    normal = _normal(*tri)
+    offset = _dot(normal, tri[0])
+    for solid in others:
+        for face in solid.surface_candidates(tri):
+            distances = [_dot(normal, p) - offset for p in face]
+            if max(map(abs, distances)) <= 1e-10:
+                if _overlap_in_plane(tri, face, normal):
+                    raise ValueError("coincident surface patches need a geometric union")
+                continue
+            if min(distances) > 0 or max(distances) < 0:
+                continue
+            other = _normal(*face)
+            level = _dot(other, face[0])
+            projections = [_dot(other, p) for p in tri]
+            if min(projections) <= level <= max(projections):
+                return True
+    return False
+
+
 def _inside_any(point: Vec3, others: Sequence[SolidIndex]) -> bool:
     return any(solid.contains(point) for solid in others)
 
@@ -324,7 +374,7 @@ def _split_triangle(
     """``(external, occluded, undecided)`` area below the waterline for ``tri``.
 
     The three corners and the centroid are tested; agreement decides the whole
-    triangle, disagreement subdivides it into four. At depth zero a still-mixed
+    triangle only if no surface can cross it. Otherwise subdivide it into four. At depth zero a still-mixed
     triangle is assigned by its centroid AND counted as undecided, so the
     reported area carries its own error bar rather than an assumption.
 
@@ -353,10 +403,8 @@ def _split_triangle(
         )
 
     flags = [_inside_any(p, others) for p in (*tri, centroid)]
-    if not any(flags):
-        return wet, 0.0, 0.0
-    if all(flags):
-        return 0.0, wet, 0.0
+    if (all(flags) or not any(flags)) and not _possible_crossing(tri, others):
+        return (0.0, wet, 0.0) if flags[3] else (wet, 0.0, 0.0)
     if depth <= 0:
         return (0.0, wet, wet) if flags[3] else (wet, 0.0, wet)
     return _recurse(tri, waterline_z, others, depth - 1, feature, coarse_budget)

@@ -40,6 +40,8 @@ from typing import Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.naval_architecture._checks import positive
+
 from .compartment_flooding import ClosedBody, _as_body, body_below
 from .heeled_hydrostatics import _plane_normal
 from .mesh_geometry import MeshContractError
@@ -64,6 +66,7 @@ class TankRow:
 
     def fsm_t_m(self, density_t_m3: float) -> float:
         """Free-surface moment rho i_t (t m) for the screener's :class:`WeightItem`."""
+        positive(density_t_m3=density_t_m3)
         return float(density_t_m3) * self.i_t_m4
 
 
@@ -187,6 +190,8 @@ def capacity_table(
         soundings = [i * step for i in range(k + 1)]
         if href - soundings[-1] > 1e-9 * href:
             soundings.append(href)
+        else:
+            soundings[-1] = href
     else:
         soundings = [float(s) for s in soundings_m]
     if not soundings or any(not math.isfinite(s) or not 0.0 <= s <= href for s in soundings) \

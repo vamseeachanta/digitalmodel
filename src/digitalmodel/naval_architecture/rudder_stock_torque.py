@@ -14,6 +14,8 @@ from __future__ import annotations
 import csv
 import json
 import math
+from collections.abc import Sequence
+from numbers import Real
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -95,6 +97,8 @@ class RudderStockTorqueInput:
 
 
 def _validate_finite(name: str, value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
     value = float(value)
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite, got {value}")
@@ -144,6 +148,7 @@ def rudder_stock_torque(
     is the equal/opposite counteracting torque.
     """
 
+    behind_hull = behind_hull_flag({"behind_hull": behind_hull})
     velocity_m_s = _validate_nonnegative("velocity_m_s", velocity_m_s)
     rho_kg_m3 = _validate_positive("rho_kg_m3", rho_kg_m3)
     rudder_area_m2 = _validate_positive("rudder_area_m2", rudder_area_m2)
@@ -276,6 +281,9 @@ def validate_rudder_stock_torque_input(payload: dict[str, Any]) -> RudderStockTo
     sweep = payload["sweep"]
     outputs = payload["outputs"]
 
+    for values in (sweep["rudder_angles_deg"], sweep["speeds"]["values"]):
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            raise ValueError("sweep angles and speeds must be numeric sequences")
     rudder_angles_deg = [
         _validate_angle("rudder_angle_deg", value)
         for value in sweep["rudder_angles_deg"]
@@ -431,10 +439,21 @@ def write_rudder_stock_torque_results(
     """Write CSV/JSON tables, provenance sidecar, manifest, and required charts."""
 
     output_path = Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
     table_formats = tuple(table_formats)
     chart_formats = tuple(chart_formats)
     manifest: dict[str, Any] = {"tables": {}, "charts": {}, "sidecars": {}}
+
+    metadata = result.get("metadata", {})
+    sidecars = metadata.get("sidecars", {})
+    provenance_path = output_path / sidecars.get("provenance", "rudder_stock_torque_provenance.json")
+    manifest_path = output_path / sidecars.get("artifact_manifest", "artifact_manifest.json")
+    charts = metadata.get("required_charts") or REQUIRED_CHARTS
+    paths = [provenance_path, manifest_path]
+    paths.extend(output_path / f"rudder_stock_torque_sweep.{fmt}" for fmt in table_formats)
+    paths.extend(output_path / f"{name}.{fmt}" for name in charts for fmt in chart_formats)
+    if len({path.resolve() for path in paths}) != len(paths):
+        raise ValueError("rudder stock torque artifact paths must be unique")
+    output_path.mkdir(parents=True, exist_ok=True)
 
     if "csv" in table_formats:
         csv_path = output_path / "rudder_stock_torque_sweep.csv"
@@ -456,13 +475,6 @@ def write_rudder_stock_torque_results(
         json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         manifest["tables"]["json"] = json_path
 
-    provenance_name = result.get("metadata", {}).get("sidecars", {}).get(
-        "provenance", "rudder_stock_torque_provenance.json"
-    )
-    manifest_name = result.get("metadata", {}).get("sidecars", {}).get(
-        "artifact_manifest", "artifact_manifest.json"
-    )
-    provenance_path = output_path / provenance_name
     provenance_path.write_text(
         json.dumps(result["provenance"], indent=2), encoding="utf-8"
     )
@@ -471,7 +483,6 @@ def write_rudder_stock_torque_results(
         result, output_path, chart_formats
     )
 
-    manifest_path = output_path / manifest_name
     manifest["sidecars"]["artifact_manifest"] = manifest_path
     manifest_path.write_text(
         json.dumps(_stringify_manifest(manifest), indent=2), encoding="utf-8"

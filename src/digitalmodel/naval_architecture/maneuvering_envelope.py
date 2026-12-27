@@ -40,6 +40,7 @@ import math
 import warnings
 from dataclasses import dataclass
 
+from digitalmodel.naval_architecture._checks import finite_real
 from digitalmodel.naval_architecture.depth_validity import turning_depth_warning
 
 from digitalmodel.hydrodynamics.propeller_rudder import (
@@ -49,6 +50,7 @@ from digitalmodel.hydrodynamics.propeller_rudder import (
     soding_forces,
 )
 from digitalmodel.naval_architecture.maneuverability import (
+    directional_stability_criterion,
     rudder_normal_force,
 )
 from digitalmodel.common.limits import within_limit
@@ -68,7 +70,7 @@ IMO_STOPPING_TRACK_REACH_LIMIT_L = 15.0
 
 def _require_finite(**values: float) -> None:
     """Raise ValueError naming each input that is not a finite number."""
-    bad = [name for name, value in values.items() if not math.isfinite(value)]
+    bad = [name for name, value in values.items() if not finite_real(value)]
     if bad:
         raise ValueError(f"{', '.join(bad)} must be finite")
 
@@ -77,7 +79,7 @@ def _require_positive_finite(**values: float) -> None:
     """Raise ValueError naming each input that is not finite and > 0."""
     bad = [
         name for name, value in values.items()
-        if not (math.isfinite(value) and value > 0)
+        if not (finite_real(value) and value > 0)
     ]
     if bad:
         raise ValueError(f"{', '.join(bad)} must be finite and > 0")
@@ -159,10 +161,9 @@ def course_stability_discriminant(derivs: dict[str, float], xG_prime: float = 0.
     Full-form tankers typically sit near C ≈ 0 (marginally unstable).
     Raises ValueError when C is not finite.
     """
-    m = derivs["m"]
-    c = derivs["Yv"] * (derivs["Nr"] - m * xG_prime) - derivs["Nv"] * (derivs["Yr"] - m)
-    _require_finite(course_stability_discriminant=c)
-    return c
+    return directional_stability_criterion(
+        derivs["Yv"], derivs["Nr"], derivs["Nv"], derivs["Yr"], derivs["m"], xG_prime
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -271,10 +272,10 @@ def threshold_speed_for_steerage(
     Equates the rudder side force (at the inflow speed U_R = inflow_factor * U)
     to a beam-wind side force and solves for U:
 
-        0.5*rho_w*U_R^2*A_Re*a*delta = 0.5*rho_air*V_w^2*A_L*C_Y
+        0.5*rho_w*U_R^2*A_Re*a*sin(delta)*cos(delta) = 0.5*rho_air*V_w^2*A_L*C_Y
 
         U_min = (V_w / inflow_factor) *
-                sqrt( rho_air*A_L*C_Y / (rho_w*A_Re*a*sin(delta)) )
+                sqrt( rho_air*A_L*C_Y / (rho_w*A_Re*a*sin(delta)*cos(delta)) )
 
     ``inflow_factor`` is ~1 coasting (engine-off) and ~1.3-1.6 with the
     propeller race feeding the rudder (kick-ahead), which is why engine-on
@@ -282,7 +283,7 @@ def threshold_speed_for_steerage(
 
     Raises ValueError unless the areas, span, wind coefficient and inflow factor
     are finite and > 0, the wind speed is finite and >= 0, and the rudder angle
-    magnitude is above 0 and at most 90 deg (NB-05).
+    magnitude is above 0 and below 90 deg (NB-05).
     """
     _require_positive_finite(
         windage_area_m2=windage_area_m2,
@@ -291,15 +292,16 @@ def threshold_speed_for_steerage(
         wind_force_coeff=wind_force_coeff,
         inflow_factor=inflow_factor,
     )
-    if not (math.isfinite(wind_speed_m_s) and wind_speed_m_s >= 0):
+    if not (finite_real(wind_speed_m_s) and wind_speed_m_s >= 0):
         raise ValueError(f"wind_speed_m_s must be finite and >= 0, got {wind_speed_m_s}")
-    if not 0.0 < abs(rudder_angle_deg) <= 90.0:
+    _require_finite(rudder_angle_deg=rudder_angle_deg)
+    if not 0.0 < abs(rudder_angle_deg) < 90.0:
         raise ValueError(
             f"rudder_angle_deg must be non-zero and within 90 deg, got {rudder_angle_deg}"
         )
     a = rudder_lift_slope_per_rad(rudder_effective_area_m2, rudder_span_m, behind_hull)
     delta = math.radians(abs(rudder_angle_deg))
-    rudder_term = RHO_SEAWATER * rudder_effective_area_m2 * a * math.sin(delta)
+    rudder_term = RHO_SEAWATER * rudder_effective_area_m2 * a * math.sin(delta) * math.cos(delta)
     ratio = (RHO_AIR * windage_area_m2 * wind_force_coeff) / rudder_term
     return (wind_speed_m_s / inflow_factor) * math.sqrt(ratio)
 
@@ -369,6 +371,7 @@ def rudder_angle_to_hold_heading(
     )
     if not (math.isfinite(max_rudder_angle_deg) and 0.0 < max_rudder_angle_deg <= 90.0):
         raise ValueError("max_rudder_angle_deg must be finite and in (0, 90]")
+    _require_positive_finite(rudder_area_m2=rudder.area)
     forces: RudderForces = soding_forces(
         ship_speed_m_s, shaft_speed_rev_s, max_rudder_angle_deg, vessel, rudder
     )
@@ -417,6 +420,7 @@ def critical_current_speed_for_heading(
             "CXYc == 0: no current yaw moment at this heading; the critical "
             "current speed is not evaluated"
         )
+    _require_positive_finite(rudder_area_m2=rudder.area)
     forces = soding_forces(ship_speed_m_s, shaft_speed_rev_s, max_rudder_angle_deg, vessel, rudder)
     authority = abs(forces.F_yaw)
     if not math.isfinite(authority):
@@ -442,13 +446,16 @@ def engine_off_rudder_yaw_moment(
 ) -> float:
     """Engine-off rudder yaw moment [N·m] from Whicker-Fehlner normal force.
 
-    F_N from :func:`maneuverability.rudder_normal_force`, times the lever arm.
+    Project the normal force laterally before applying the longitudinal arm.
     Engine-off the rudder only sees the current as inflow, so this is small
     and current-speed-limited — contrast with the thrust-scaled engine-on
     authority from :func:`rudder_angle_to_hold_heading`.
     """
+    _require_finite(rudder_angle_deg=rudder_angle_deg)
+    if abs(rudder_angle_deg) >= 90:
+        raise ValueError("lateral rudder projection requires |angle| < 90 degrees")
     f_n = rudder_normal_force(
         current_speed_m_s, RHO_SEAWATER, rudder_area_m2, rudder_span_m,
         rudder_angle_deg, behind_hull,
     )
-    return f_n * lever_arm_m
+    return f_n * math.cos(math.radians(rudder_angle_deg)) * lever_arm_m

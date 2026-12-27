@@ -102,9 +102,10 @@ class IncliningFit:
     @property
     def passed(self) -> bool:
         """Screen linearity, both directions and the caller's absolute heel limit."""
+        tol = 1e-12 * max(map(abs, self.moments_t_m))
         return (
             within_limit(self.min_r_squared, self.r_squared)
-            and min(self.moments_t_m) < 0 < max(self.moments_t_m)
+            and min(self.moments_t_m) < -tol and max(self.moments_t_m) > tol
             and within_limit(max(map(abs, self.tangents)),
                              math.tan(math.radians(self.max_heel_deg)))
         )
@@ -401,6 +402,8 @@ def reduce_inclining(
         _positive(volume_m3=hydrostatics.volume_m3, km_m=hydrostatics.km_m)
         if not (math.isfinite(hydrostatics.lcb_m) and math.isfinite(hydrostatics.kb_m)):
             raise ValueError("finite LCB and KB required")
+        if hydrostatics.km_m <= hydrostatics.kb_m:
+            raise ValueError("KM must exceed KB for positive waterplane inertia")
         displacement = hydrostatics.volume_m3 * drafts.water_density_t_m3
         km = hydrostatics.km_m
         lcg = hydrostatics.lcb_m
@@ -408,6 +411,7 @@ def reduce_inclining(
     # The fitted change in tangent per unit moment is independent of list.
     # The scalar GM relation is homogeneous in any consistent mass/length units.
     gm = gm_from_inclining_experiment(1.0, 1.0, displacement, fit.slope_per_t_m)
+    deduct, relocate = tuple(deduct), tuple(relocate)
     fsm = retained_fsm_t_m + sum(w.fsm_t_m for w in deduct)
     fsm += sum(move.item.fsm_t_m for move in relocate)
     fsc = fsm / displacement

@@ -167,14 +167,14 @@ class TestDirectionalStability:
     """Linear directional stability criterion."""
 
     def test_stable_ship(self):
-        """C = Yv'*Nr' - Nv'*Yr' > 0 -> stable."""
+        """C = Yv'*Nr' - Nv'*(Yr' - m') > 0 -> stable."""
         C = directional_stability_criterion(
             Yv_prime=-0.015,
             Nr_prime=-0.005,
             Nv_prime=-0.008,
-            Yr_prime=0.003,
+            Yr_prime=0.003, m_prime=0.001,
         )
-        assert C == pytest.approx(0.000099, abs=0.000005)
+        assert C == pytest.approx(0.000091, abs=1e-10)
 
     def test_stable_flag(self):
         """is_directionally_stable returns True for stable derivatives."""
@@ -182,20 +182,19 @@ class TestDirectionalStability:
             Yv_prime=-0.015,
             Nr_prime=-0.005,
             Nv_prime=-0.008,
-            Yr_prime=0.003,
+            Yr_prime=0.003, m_prime=0.001,
         )
 
     def test_unstable_ship(self):
         """Manipulated derivatives to give C < 0.
 
-        C = (-0.015)(-0.005) - (0.010)(0.003) = 0.000075 - 0.000030
-        Flip Nv sign to positive -> C = 0.000075 - 0.030*0.003 = -0.000015
+        C = (-0.015)(-0.005) - 0.010(0.010 - 0.001) = -0.000015
         """
         assert not is_directionally_stable(
             Yv_prime=-0.015,
             Nr_prime=-0.005,
             Nv_prime=0.010,
-            Yr_prime=0.010,
+            Yr_prime=0.010, m_prime=0.001,
         )
 
 

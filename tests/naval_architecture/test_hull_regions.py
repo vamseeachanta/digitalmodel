@@ -114,7 +114,8 @@ def test_each_appendage_is_emitted_as_its_own_closed_stl(tmp_path: Path) -> None
     is not a manifold, and snappyHexMesh does not need it to be one -- it
     forms the union from per-surface inside/outside tests.
     """
-    manifest = ingest(tmp_path, appendages={"fin": FIN, "boss": FIN})
+    boss = closed_box((-1, 1), (1, 2), (1, 2))
+    manifest = ingest(tmp_path, appendages={"fin": FIN, "boss": boss})
     block = manifest.to_dict()["regions"]
 
     assert (tmp_path / "hull.stl").is_file()
@@ -254,7 +255,7 @@ def test_the_union_area_is_reported_below_the_naive_sum(tmp_path: Path) -> None:
     union = data["regions"]["union"]
 
     # Fin: a 2 x 1 x 2 box whose top sits exactly at the waterline, so all six
-    # faces are wet; the x > 0 half of it is inside the hull.
+    # faces except the cap are wet; the x > 0 half of it is inside the hull.
     fin = _region(data, "fin")
     assert fin["wetted_area_m2"] == pytest.approx(fin_wetted_area(), rel=1e-9)
     assert fin["wetted_area_occluded_m2"] == pytest.approx(
@@ -309,14 +310,14 @@ def test_the_error_bar_shrinks_and_the_estimate_converges(tmp_path: Path) -> Non
 
 
 def fin_wetted_area() -> float:
-    """All six faces of a 2 (x) by 1 (y) by 2 (z) box, all at or below z = 3."""
-    return 2 * (1.0 * 2.0) + 2 * (2.0 * 2.0) + 2 * (2.0 * 1.0)
+    """Sides and bottom of a 2 by 1 by 2 box, excluding the top at z = 3."""
+    return 2 * (1.0 * 2.0) + 2 * (2.0 * 2.0) + (2.0 * 1.0)
 
 
 def fin_occluded_area() -> float:
-    """The half at x > 0, inside the hull: the +x end, and half of the four
-    faces that span x."""
-    return (1.0 * 2.0) + 2 * (1.0 * 2.0) + 2 * (1.0 * 1.0)
+    """The half at x > 0, inside the hull: the +x end, and half of the three
+    wet faces that span x."""
+    return (1.0 * 2.0) + 2 * (1.0 * 2.0) + (1.0 * 1.0)
 
 
 def test_the_reported_union_area_is_never_the_sum(tmp_path: Path) -> None:
@@ -381,8 +382,8 @@ def test_classify_falls_back_to_the_plain_area_with_no_other_regions() -> None:
     """The single-region path must cost nothing and change nothing."""
     box = closed_box((0.0, 1.0), (0.0, 1.0), (0.0, 1.0))
     split = classify_wetted_area(box, 1.0, [])
-    assert split.total_m2 == pytest.approx(6.0)
-    assert split.external_m2 == pytest.approx(6.0)
+    assert split.total_m2 == pytest.approx(5.0)
+    assert split.external_m2 == pytest.approx(5.0)
     assert split.occluded_m2 == 0.0
     assert split.undecided_m2 == 0.0
 

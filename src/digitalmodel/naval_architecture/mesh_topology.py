@@ -85,7 +85,8 @@ def _check_components(canon, faces, diag, face_e, face_t):
         tol = _OVERLAP_REL * diag
         for i in range(ncomp):
             ov = np.minimum(hi[i], hi[i + 1:]) - np.maximum(lo[i], lo[i + 1:])
-            clash = np.all(ov > tol, axis=1)
+            # A common face would be counted twice in the wetted surface.
+            clash = np.all(ov >= 0, axis=1) & (np.sum(ov > tol, axis=1) >= 2)
             if np.any(clash):
                 j = i + 1 + int(np.nonzero(clash)[0][0])
                 raise MeshContractError(

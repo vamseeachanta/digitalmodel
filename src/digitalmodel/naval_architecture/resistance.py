@@ -28,10 +28,11 @@ _EN400_STANDALONE_WARNED = False
 def shaft_horsepower(ehp: float, propulsive_coefficient: float) -> float:
     """Calculate shaft horsepower from EHP and propulsive coefficient.
 
-    SHP = EHP / PC
+    SHP = EHP / PC. Supply PC as a fraction in (0, 1], e.g. 0.70 for 70%.
     """
-    if not (math.isfinite(propulsive_coefficient) and propulsive_coefficient > 0):
-        raise ValueError("Propulsive coefficient must be positive")
+    finite(propulsive_coefficient=propulsive_coefficient)
+    if not 0 < propulsive_coefficient <= 1:
+        raise ValueError("Propulsive coefficient must be positive and at most 1")
     non_negative(ehp=ehp)
     return ehp / propulsive_coefficient
 
@@ -63,7 +64,8 @@ def ittc_1957_cf(rn: float) -> float:
     be finite and > 100. It is a turbulent-flow correlation; whether the flow
     is turbulent at a given Rn is for the caller to establish.
     """
-    if not (math.isfinite(rn) and rn > 100.0):
+    finite(rn=rn)
+    if rn <= 100.0:
         raise ValueError(f"Reynolds number must be finite and exceed 100, got {rn}")
     denom = math.log10(rn) - 2
     if denom <= 0:  # log10 rounds to 2 just above Rn = 100 (e.g. 100.00000000000001)

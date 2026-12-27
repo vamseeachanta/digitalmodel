@@ -7,7 +7,7 @@ Implements the Wageningen B-series propeller using:
   (Fourier series from van Lammeren et al. 1969 / MARIN Report 60482-1)
 
 References:
-- Viviani, Roddy, Hess & Faller (2007), Ship Technology Research 54:3
+- Roddy, Hess & Faller (2007), Ship Technology Research 54:3, doi:10.1179/str.2007.54.3.002
 - Carlton (2007), Marine Propellers and Propulsion, Ch. 4
 - McTaggart (2005), DRDC Atlantic TM 2005-071
 
@@ -17,7 +17,7 @@ WRK-1280 | Parent: WRK-1147
 import math
 from typing import Optional
 
-from digitalmodel.naval_architecture._checks import finite, positive
+from digitalmodel.naval_architecture._checks import finite, finite_real, positive
 
 # ---------------------------------------------------------------------------
 # 1st-quadrant polynomial coefficients
@@ -117,12 +117,12 @@ def _validate_bseries_geometry(PD: float, AE_A0: float, Z: int) -> None:
             f"Z={Z!r} is outside the B-series regression range "
             f"{_Z_RANGE[0]}-{_Z_RANGE[1]} blades"
         )
-    if not (math.isfinite(AE_A0) and _AE_A0_RANGE[0] <= AE_A0 <= _AE_A0_RANGE[1]):
+    if not (finite_real(AE_A0) and _AE_A0_RANGE[0] <= AE_A0 <= _AE_A0_RANGE[1]):
         raise ValueError(
             f"AE_A0={AE_A0!r} is outside the B-series regression range "
             f"{_AE_A0_RANGE[0]}-{_AE_A0_RANGE[1]}"
         )
-    if not (math.isfinite(PD) and _PD_RANGE[0] <= PD <= _PD_RANGE[1]):
+    if not (finite_real(PD) and _PD_RANGE[0] <= PD <= _PD_RANGE[1]):
         raise ValueError(
             f"PD={PD!r} is outside the B-series regression range "
             f"{_PD_RANGE[0]}-{_PD_RANGE[1]}"
@@ -181,7 +181,7 @@ def kt_zero_advance_ratio(PD: float, AE_A0: float, Z: int) -> float:
 def _validate_advance_ratio(J: float, PD: float, AE_A0: float, Z: int) -> None:
     """NB-08: J must lie in [0, J(KT=0)] for the 1st-quadrant regression."""
     _validate_bseries_geometry(PD, AE_A0, Z)
-    if not (math.isfinite(J) and J >= 0.0):
+    if not (finite_real(J) and J >= 0.0):
         raise ValueError(f"J={J!r} must be finite and >= 0")
     j_max = kt_zero_advance_ratio(PD, AE_A0, Z)
     if J > j_max + 1e-9:
@@ -232,7 +232,7 @@ def wageningen_kq(J: float, PD: float, AE_A0: float, Z: int) -> float:
 
 
 # ---------------------------------------------------------------------------
-# 4-quadrant parameterisation — Viviani (2007) Eqs. 1-6
+# 4-quadrant parameterisation — Roddy et al. (2007) Eqs. 1-6
 # ---------------------------------------------------------------------------
 
 def advance_angle(V_A: float, n: float, D: float) -> float:
@@ -264,7 +264,7 @@ def reference_velocity(V_A: float, n: float, D: float) -> float:
 
 
 def ct_star_from_kt(KT: float, J: float) -> float:
-    """Convert KT to CT* — Viviani Eq. 5.
+    """Convert KT to CT* — Roddy et al. Eq. 5.
 
     CT* = 8·KT / (π·(J² + (0.7π)²))
     """
@@ -273,7 +273,7 @@ def ct_star_from_kt(KT: float, J: float) -> float:
 
 
 def cq_star_from_kq(KQ: float, J: float) -> float:
-    """Convert KQ to CQ* — Viviani Eq. 6.
+    """Convert KQ to CQ* — Roddy et al. Eq. 6.
 
     CQ* = 8·KQ / (π·(J² + (0.7π)²))
     """
@@ -282,7 +282,7 @@ def cq_star_from_kq(KQ: float, J: float) -> float:
 
 
 def kt_from_ct_star(ct_star: float, J: float) -> float:
-    """Convert CT* back to KT — inverse of Viviani Eq. 5.
+    """Convert CT* back to KT — inverse of Roddy et al. Eq. 5.
 
     KT = CT* · π · (J² + (0.7π)²) / 8
     """
@@ -290,7 +290,7 @@ def kt_from_ct_star(ct_star: float, J: float) -> float:
 
 
 def kq_from_cq_star(cq_star: float, J: float) -> float:
-    """Convert CQ* back to KQ — inverse of Viviani Eq. 6.
+    """Convert CQ* back to KQ — inverse of Roddy et al. Eq. 6.
 
     KQ = CQ* · π · (J² + (0.7π)²) / 8
     """
@@ -323,7 +323,7 @@ def _q234_physics_estimate(beta_deg: float, ct0: float, cq0: float,
 
     Uses the physical behaviour documented in Carlton (2007) Ch. 4:
     - Q2 (90-180): crash-stop, CT*<0 (braking), CQ*<0 (windmilling)
-    - Q3 (180-270): astern driving, CT*<0, CQ*>0
+    - Q3 (180-270): astern driving needs signed torque data
     - Q4 (270-360): backing with ahead rotation, CT*>0, CQ*>0
 
     Approximated as sinusoidal variation with amplitude scaled to Q1 bollard.
@@ -338,7 +338,8 @@ def _q234_physics_estimate(beta_deg: float, ct0: float, cq0: float,
         # CT* ≈ positive in Q1/Q4, negative in Q2/Q3
         # Dominant shape: ~cos(β) with higher harmonics
         return amp * (0.6 * math.cos(beta_rad) + 0.4 * math.cos(2 * beta_rad))
-    # CQ* ≈ positive in Q1/Q3/Q4, negative in Q2
+    if 90 < beta_deg < 270:
+        raise NotImplementedError("reverse rotation requires signed torque data via load_fourier()")
     return amp * (0.5 + 0.3 * math.cos(beta_rad) + 0.2 * math.cos(2 * beta_rad))
 
 
@@ -350,7 +351,8 @@ class FourQuadrantPropeller:
     coefficients; ``ct_star``/``cq_star`` raise ValueError (NB-08).
     Q2–Q4 (90°–360°): NotImplementedError without Fourier coefficients, unless
     ``allow_unsourced_estimate`` is True. The estimate is a sinusoid scaled to
-    Q1 bollard whose coefficients have no source (NB-08).
+    Q1 bollard whose coefficients have no source (NB-08). Reverse rotation
+    always requires Fourier data for torque.
 
     For exact Q2-Q4 data, load MARIN Fourier coefficients via load_fourier().
 
@@ -379,7 +381,7 @@ class FourQuadrantPropeller:
         )
 
     def _check_beta(self, beta_deg: float) -> float:
-        if not math.isfinite(beta_deg):
+        if not finite_real(beta_deg):
             raise ValueError(f"beta_deg={beta_deg!r} must be finite")
         beta_deg = beta_deg % 360.0
         if self._q1_beta_max < beta_deg < _Q1_BETA_MAX:
@@ -404,14 +406,19 @@ class FourQuadrantPropeller:
         Source: MARIN Report 60482-1 (1984) or Carlton (2007) Table 4.3.
         When loaded, these override the physics-based Q2-Q4 estimates.
         """
-        self._fourier_ct = {"A": ct_A, "B": ct_B}
-        self._fourier_cq = {"C": cq_C, "D": cq_D}
+        arrays = [list(values) for values in (ct_A, ct_B, cq_C, cq_D)]
+        if not arrays[0] or len({len(values) for values in arrays}) != 1:
+            raise ValueError("Fourier arrays must be nonempty and have matching lengths")
+        if not all(finite_real(v) for values in arrays for v in values):
+            raise ValueError("Fourier coefficients must be finite real numbers")
+        self._fourier_ct = {"A": arrays[0], "B": arrays[1]}
+        self._fourier_cq = {"C": arrays[2], "D": arrays[3]}
 
     def ct_star(self, beta_deg: float) -> float:
         """CT*(β) at any advance angle."""
         if self._fourier_ct is None:
             beta_deg = self._check_beta(beta_deg)
-        elif not math.isfinite(beta_deg):
+        elif not finite_real(beta_deg):
             raise ValueError(f"beta_deg={beta_deg!r} must be finite")
         beta_deg = beta_deg % 360.0
 
@@ -434,7 +441,7 @@ class FourQuadrantPropeller:
         """CQ*(β) at any advance angle."""
         if self._fourier_cq is None:
             beta_deg = self._check_beta(beta_deg)
-        elif not math.isfinite(beta_deg):
+        elif not finite_real(beta_deg):
             raise ValueError(f"beta_deg={beta_deg!r} must be finite")
         beta_deg = beta_deg % 360.0
 
@@ -462,6 +469,8 @@ class FourQuadrantPropeller:
         """Dimensional torque Q (N·m) at any operating point."""
         positive(rho=rho)
         beta = advance_angle(V_A, n, D)
+        if n < 0 and self._fourier_cq is None:
+            raise NotImplementedError("reverse rotation requires signed torque data via load_fourier()")
         V_R = reference_velocity(V_A, n, D)
         cq = self.cq_star(beta)
         return cq * 0.5 * rho * V_R**2 * math.pi / 4.0 * D**3

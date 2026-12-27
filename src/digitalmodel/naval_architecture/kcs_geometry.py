@@ -60,6 +60,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence, Tuple
 
+from digitalmodel.naval_architecture._checks import finite
+
 # --------------------------------------------------------------------------- #
 #  Published particulars - the independent check on the generated surface
 # --------------------------------------------------------------------------- #
@@ -305,7 +307,7 @@ def orient_consistently(
     The fix does not depend on any block's convention. On a closed manifold,
     two triangles sharing an edge are consistently oriented exactly when they
     traverse that shared edge in OPPOSITE directions, so orientation propagates
-    across the whole surface from a single seed. That fixes consistency; the
+    across each connected component from its own seed. That fixes consistency; the
     enclosed volume then fixes the global sense, since outward normals give a
     positive volume.
     """
@@ -332,9 +334,11 @@ def orient_consistently(
         if seen[seed]:
             continue
         seen[seed] = True
+        component = []
         stack = [seed]
         while stack:
             n = stack.pop()
+            component.append(n)
             f = faces[n]
             if flipped[n]:
                 f = (f[2], f[1], f[0])
@@ -351,13 +355,14 @@ def orient_consistently(
                     seen[m] = True
                     stack.append(m)
 
-    oriented = [
-        (tri[2], tri[1], tri[0]) if flipped[n] else tri
-        for n, tri in enumerate(tris)
-    ]
-    if sum(_flux_z(tri, 0.0) for tri in oriented) < 0.0:
-        oriented = [(c, b, a) for a, b, c in oriented]
-    return oriented
+        volume = math.fsum(
+            (-1 if flipped[i] else 1) * _flux_z(tris[i], 0.0) for i in component
+        )
+        if volume < 0:
+            for i in component:
+                flipped[i] = not flipped[i]
+
+    return [(tri[2], tri[1], tri[0]) if flipped[i] else tri for i, tri in enumerate(tris)]
 
 
 def _mirror(p: Vec3) -> Vec3:
@@ -471,6 +476,7 @@ def wetted_surface_area(
     wetted area rather than a whole-triangle approximation. This matters: the
     gate divides by this quantity, so a 1% error here is a 1% error in Ct.
     """
+    finite(waterline_z=waterline_z)
     total = 0.0
     for tri in tris:
         total += _clipped_area_below(tri, waterline_z)
@@ -480,7 +486,7 @@ def wetted_surface_area(
 def _clipped_area_below(tri: Tuple[Vec3, Vec3, Vec3], z: float) -> float:
     below = [p for p in tri if p[2] <= z]
     if len(below) == 3:
-        return _triangle_area(*tri)
+        return _triangle_area(*tri) if any(p[2] < z for p in tri) else 0.0
     if not below:
         return 0.0
     # Clip the triangle against the plane and re-triangulate the polygon.
@@ -511,6 +517,7 @@ def enclosed_volume(
     not need to be tessellated. The sign is taken as absolute because the
     generator's winding is verified separately by the closure check.
     """
+    finite(waterline_z=waterline_z)
     total = 0.0
     for tri in tris:
         for sub in _clip_polygon_below(tri, waterline_z):

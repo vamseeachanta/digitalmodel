@@ -114,6 +114,8 @@ class FloatingPart:
     def __post_init__(self) -> None:
         _real("draft_aft_m", self.draft_aft_m)
         _real("draft_fwd_m", self.draft_fwd_m)
+        if max(self.draft_aft_m, self.draft_fwd_m) <= 0:
+            raise ValueError("a floating part needs positive immersion at a mark")
         _positive("mark_span_m", self.mark_span_m)
         _real("joint_from_aft_mark_m", self.joint_from_aft_mark_m)
         heel = _real("heel_deg", self.heel_deg)

@@ -18,6 +18,8 @@ import csv
 import dataclasses
 import json
 import math
+from numbers import Real
+from collections.abc import Sequence
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -57,6 +59,8 @@ SUPPORTED_TABLE_FORMATS = {"csv", "json"}
 def _finite(name: str, value: Any) -> float:
     if value is None:
         raise ValueError(f"{name} is required")
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a real number")
     value = float(value)
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite, got {value}")
@@ -207,7 +211,15 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
         for lc in loadings_cfg
     )
 
+    if any(lc.Cb > 1 for lc in loadings):
+        raise ValueError("loading.Cb must be in (0, 1]")
+    angle = _positive("imo.rudder_angle_deg", imo.get("rudder_angle_deg", 35.0))
+    if angle > 35:
+        raise ValueError("imo.rudder_angle_deg exceeds the 35 degree trial limit")
+
     speeds = payload["sweep"]["current_speeds"]
+    if not isinstance(speeds["values"], Sequence) or isinstance(speeds["values"], (str, bytes)):
+        raise ValueError("current speeds must be a numeric sequence")
     values = [_nonnegative("current_speed", v) for v in speeds["values"]]
     if not values:
         raise ValueError("sweep.current_speeds.values must contain at least one value")
@@ -245,7 +257,7 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
         wind_speed_m_s=_nonnegative("environment.wind_speed_m_s", env["wind_speed_m_s"]),
         wind_force_coeff=_positive("environment.wind_force_coeff", env.get("wind_force_coeff")),
         CXYc=cxyc,
-        imo_rudder_angle_deg=_positive("imo.rudder_angle_deg", imo.get("rudder_angle_deg", 35.0)),
+        imo_rudder_angle_deg=angle,
         imo_advance_m=_positive("imo.advance_m", imo["advance_m"]),
         loadings=loadings,
         current_speeds_kn=current_speeds_kn,
@@ -277,7 +289,7 @@ def run_maneuvering_envelope_sweep(config: ManeuveringEnvelopeInput) -> dict[str
     lift_slope = me.rudder_lift_slope_per_rad(
         config.rudder_area_m2, config.rudder_span_m, config.behind_hull
     )
-    ref = config.loadings[0]  # reference (typically laden) for turning circle + stability
+    ref = max(config.loadings, key=lambda lc: (lc.draft_m, lc.Cb))
     clarke = me.clarke_derivatives(config.lbp_m, config.beam_m, ref.draft_m, ref.Cb)
     stability_C = me.course_stability_discriminant(clarke)
     r_over_l = me.steady_turning_radius_over_L(config.K_prime, config.imo_rudder_angle_deg)
@@ -438,4 +450,4 @@ def load_packaged_maneuvering_envelope_yaml() -> ManeuveringEnvelopeInput:
         "maneuvering_envelope_typical_ship.yml"
     )
     with resource.open("r", encoding="utf-8") as stream:
-        return validate_maneuvering_envelope_input(yaml.safe_load(stream))
+        return validate_maneuvering_envelope_input(yaml.safe_load(stream)["naval_arch"]["maneuvering_envelope"])

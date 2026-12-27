@@ -15,7 +15,7 @@ References:
 
 import math
 from bisect import bisect_left
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from digitalmodel.naval_architecture._checks import finite, non_negative, positive
@@ -135,6 +135,8 @@ def imo_curve_properties(
     gz_values: Sequence[float],
     required_gz_m: float,
     downflooding_angle_deg: float | None,
+    *,
+    _area_to: Callable[[float], float] | None = None,
 ) -> ImoCurveProperties:
     """Measure a piecewise-linear GZ curve for both intact screens.
 
@@ -161,10 +163,15 @@ def imo_curve_properties(
             angles = angles[:end] + [downflooding_angle_deg]
             arms = arms[:end] + [last_arm]
 
+    def area_to(angle):
+        if _area_to is not None:
+            return _area_to(angle)
+        return gz_area_under_curve(angles, arms, angle)
+
     area_30 = area_limit = area_30_limit = None
     gz_angle, gz_arm = 30.0, None
     if angles[-1] >= 30.0:
-        area_30 = gz_area_under_curve(angles, arms, 30.0)
+        area_30 = area_to(30.0)
         gz_arm = interpolate_gz(angles, arms, 30.0)
         # Retain the familiar 30° result if it qualifies. Otherwise report
         # the largest available lever from 30° onwards (§2.2.2).
@@ -173,7 +180,7 @@ def imo_curve_properties(
                 if heel > 30.0 and arm > gz_arm:
                     gz_angle, gz_arm = heel, arm
     if angles[-1] >= limit:
-        area_limit = gz_area_under_curve(angles, arms, limit)
+        area_limit = area_to(limit)
         area_30_limit = area_limit - area_30 if area_30 is not None else 0.0
 
     return ImoCurveProperties(
@@ -223,6 +230,7 @@ def check_imo_intact_stability(
     *,
     downflooding_angle_deg: float | None = None,
     downflooding_not_limiting: str | None = None,
+    _area_to: Callable[[float], float] | None = None,
 ) -> dict:
     """Screen the six IMO IS Code 2008 Part A §2.2 criteria.
 
@@ -252,7 +260,7 @@ def check_imo_intact_stability(
             )
 
     curve = imo_curve_properties(
-        angles_deg, gz_values, IMO_GZ_30_MIN, downflooding_angle_deg
+        angles_deg, gz_values, IMO_GZ_30_MIN, downflooding_angle_deg, _area_to=_area_to
     )
     end = f"{curve.limit_deg:g}°"
     if curve.limit_deg < 40.0:

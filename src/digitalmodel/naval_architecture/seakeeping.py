@@ -12,7 +12,9 @@ References:
 - Journée & Massie — Offshore Hydromechanics
 """
 
+import cmath
 import math
+from numbers import Complex
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +24,7 @@ from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
 from digitalmodel.common import validate
 
-from ._checks import finite, non_negative, positive
+from ._checks import finite, finite_real, non_negative, positive
 from .effective_rotational_inertia import EffectiveRotationalInertiaResult
 from .gyradius import SHIP_RATIOS, CentroidalGyradiusResult
 
@@ -47,7 +49,7 @@ def _rotational_period(
     """Use one source of centroidal inertia for the requested uncoupled mode."""
     roll = mode == "roll"
     name = "kxx_m" if roll else "kyy_m"
-    if isinstance(gm_m, bool) or not math.isfinite(gm_m) or gm_m <= 0:
+    if not finite_real(gm_m) or gm_m <= 0:
         raise ValueError(f"{mode} GM must be finite and positive")
     if inertia is not None:
         if radius_m is not None:
@@ -61,8 +63,9 @@ def _rotational_period(
     elif radius_m is None:
         # Legacy pitch calls supply waterline length in place of Lpp.
         ratio = SHIP_RATIOS.kxx_over_beam if roll else SHIP_RATIOS.kyy_over_lpp
+        positive(span_m=span_m)
         radius_m = ratio * span_m
-    if isinstance(radius_m, bool) or not math.isfinite(radius_m) or radius_m <= 0:
+    if not finite_real(radius_m) or radius_m <= 0:
         raise ValueError(f"{name} must be finite and positive")
     return 2 * math.pi * radius_m / math.sqrt(G * gm_m)
 
@@ -322,43 +325,47 @@ def motion_sickness_incidence(
     vertical_accel_rms_g: float,
     exposure_hours: float = 2.0,
 ) -> float:
-    """Motion Sickness Incidence (MSI) percentage.
+    """Legacy acceleration and exposure index, capped at 100.
 
-    Simplified O'Hanlon & McCauley model:
-    MSI ≈ min(100, K * a_rms * sqrt(t))
-    where K ≈ 120 for bridge location
+    The coefficient 120 is unverified. This index omits frequency dependence
+    and cannot establish the percentage of people affected.
     """
     non_negative(vertical_accel_rms_g=vertical_accel_rms_g)
     positive(exposure_hours=exposure_hours)
+    warnings.warn(
+        "Unqualified motion sickness index omits frequency dependence. "
+        "Incidence is not established.", UserWarning, stacklevel=2,
+    )
     k = 120.0
     msi = k * vertical_accel_rms_g * math.sqrt(exposure_hours)
     return min(100.0, msi)
 
 
 def significant_motion(
-    rao_values: list[float],
+    rao_values: list[complex],
     wave_spectrum_values: list[float],
     freq_step_rad: float,
 ) -> float:
     """Significant motion amplitude from spectral analysis.
 
     s_1/3 = 2 * sqrt(m0)
-    where m0 = integral(RAO² * S(omega) * d_omega)
+    where m0 = integral(|RAO|² * S(omega) * d_omega)
     """
     if len(rao_values) != len(wave_spectrum_values):
         raise ValueError("RAO and spectrum arrays must have same length")
     # NB-14: empty data or a zero step would report zero motion demand.
     if len(rao_values) == 0:
         raise ValueError("RAO and spectrum arrays must not be empty")
-    if not (math.isfinite(freq_step_rad) and freq_step_rad > 0):
+    if not (finite_real(freq_step_rad) and freq_step_rad > 0):
         raise ValueError("freq_step_rad must be finite and > 0")
-    if not all(math.isfinite(r) for r in rao_values):
+    if not all(isinstance(r, Complex) and not isinstance(r, bool) and cmath.isfinite(r)
+               for r in rao_values):
         raise ValueError("rao_values must be finite")
-    if not all(math.isfinite(v) and v >= 0 for v in wave_spectrum_values):
+    if not all(finite_real(v) and v >= 0 for v in wave_spectrum_values):
         raise ValueError("wave_spectrum_values must be finite and >= 0")
 
     m0 = sum(
-        rao**2 * s_w * freq_step_rad
+        abs(rao)**2 * s_w * freq_step_rad
         for rao, s_w in zip(rao_values, wave_spectrum_values)
     )
     return 2.0 * math.sqrt(m0)

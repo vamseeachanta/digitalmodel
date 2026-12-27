@@ -3,7 +3,7 @@
 Test data sources:
 - Oosterveld & van Oossanen (1975): 1st-quadrant B-series polynomials
   (39 KT + 47 KQ coefficients from Bernitsas et al. 1981 / nickholt15/wageningen)
-- Viviani, Roddy, Hess & Faller (2007): 4-quadrant formulation, Eqs. 1-6
+- Roddy, Hess & Faller (2007): 4-quadrant formulation, Eqs. 1-6
   PDF: ${ACE_DATA_ROOT}/digitalmodel/docs/domains/hydrodynamics/literature/
        viviani-2007-four-quadrant-wageningen-b-series.pdf
 - McTaggart (2005): Esso Osaka KT polynomial, DRDC Atlantic TM 2005-071
@@ -29,7 +29,7 @@ from digitalmodel.naval_architecture.propeller import (
 
 
 # ---------------------------------------------------------------------------
-# 1. β angle computation — Viviani Eq. 4
+# 1. β angle computation — Roddy et al. Eq. 4
 #    β = atan2(V_A, 0.7π·n·D)
 # ---------------------------------------------------------------------------
 class TestAdvanceAngle:
@@ -80,7 +80,7 @@ class TestAdvanceAngle:
         assert 270.0 < beta < 360.0
 
     def test_relation_to_advance_ratio(self):
-        """In 1st quadrant: tan(β) = J / (0.7π) — Viviani Eq. 1 rearranged."""
+        """In 1st quadrant: tan(β) = J / (0.7π) — Roddy et al. Eq. 1 rearranged."""
         n, D = 2.0, 5.0
         V_A = 5.0
         J = V_A / (n * D)
@@ -113,10 +113,10 @@ class TestReferenceVelocity:
 
 
 # ---------------------------------------------------------------------------
-# 3. Conversion between (J, KT, KQ) and (β, CT*, CQ*) — Viviani Eqs. 2-6
+# 3. Conversion between (J, KT, KQ) and (β, CT*, CQ*) — Roddy et al. Eqs. 2-6
 # ---------------------------------------------------------------------------
 class TestCoefficientConversion:
-    """Round-trip: KT → CT* → KT must be identity. Source: Viviani Eqs. 5, 2."""
+    """Round-trip: KT → CT* → KT must be identity. Source: Roddy et al. Eqs. 5, 2."""
 
     @pytest.mark.parametrize("J, KT", [
         (0.1, 0.45),   # high loading
@@ -142,14 +142,14 @@ class TestCoefficientConversion:
         assert kq_back == pytest.approx(KQ, rel=1e-10)
 
     def test_ct_star_formula(self):
-        """CT* = 8·KT / (π·(J² + (0.7π)²)) — Viviani Eq. 5."""
+        """CT* = 8·KT / (π·(J² + (0.7π)²)) — Roddy et al. Eq. 5."""
         J, KT = 0.5, 0.20
         ct_star = ct_star_from_kt(KT, J)
         expected = 8.0 * KT / (math.pi * (J**2 + (0.7 * math.pi) ** 2))
         assert ct_star == pytest.approx(expected, rel=1e-10)
 
     def test_cq_star_formula(self):
-        """CQ* = 8·KQ / (π·(J² + (0.7π)²)) — Viviani Eq. 6."""
+        """CQ* = 8·KQ / (π·(J² + (0.7π)²)) — Roddy et al. Eq. 6."""
         J, KQ = 0.5, 0.030
         cq_star = cq_star_from_kq(KQ, J)
         expected = 8.0 * KQ / (math.pi * (J**2 + (0.7 * math.pi) ** 2))
@@ -275,9 +275,9 @@ class TestPhysicalConstraints:
         """
         assert prop.cq_star(0.0) > 0
 
-    def test_cq_star_positive_in_q3(self, prop):
-        """In Q3 (backing), CQ* > 0 (torque resists astern rotation)."""
-        assert prop.cq_star(200.0) > 0
+    def test_cq_star_requires_signed_data_in_q3(self, prop):
+        with pytest.raises(NotImplementedError, match="signed torque"):
+            prop.cq_star(200.0)
 
 
 # ---------------------------------------------------------------------------
@@ -322,9 +322,9 @@ class TestDimensionalOutput:
 
 
 # ---------------------------------------------------------------------------
-# 8. Viviani Table III — propellers with 4-quadrant data
+# 8. Roddy et al. Table III — propellers with 4-quadrant data
 # ---------------------------------------------------------------------------
-class TestVivianiBSeriesGeometries:
+class TestRoddyBSeriesGeometries:
     """Verify model instantiation for all B-series geometries in Table III."""
 
     @pytest.mark.parametrize("Z, AE_A0, PD", [
