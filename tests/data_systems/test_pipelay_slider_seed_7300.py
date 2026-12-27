@@ -92,6 +92,30 @@ def test_slider_on_the_level_firing_line_has_no_arc_drop_there(level):
     assert _end_b(spec) == pytest.approx(end_a_x - _hand_span(spec), abs=1e-3)
 
 
+def test_firing_line_exhausts_grounded_pipe_at_depth():
+    spec = _e02_spec()
+    spec.environment.water.depth = 200
+    spec.equipment.stinger.firing_line_length = 20
+    # The seven E02 sections total 620 m. The 20 m level run, 40 m arc
+    # and 570.379 m suspended pipe require 630.379 m before touchdown.
+    with pytest.raises(ValueError, match="positive grounded remainder"):
+        _end_b(spec)
+
+
+def test_firing_line_requires_strictly_positive_grounded_pipe():
+    spec = _e02_spec()
+    spec.equipment.stinger.firing_line_length = 20
+    # At the source depth, the slider is level. The catenary in _hand_span
+    # gives 197.24128396783212 m suspended beyond the 40 m arc.
+    slider, pipe = spec.pipeline.segments[:2]
+    spec.pipeline.segments = [slider, pipe]
+    pipe.length = 40 + 197.24128396783212
+    with pytest.raises(ValueError, match="positive grounded remainder"):
+        _end_b(spec)
+    pipe.length += 0.001
+    assert math.isfinite(_end_b(spec))
+
+
 def test_slider_with_the_pipe_weight_gives_the_all_pipe_seed():
     spec = _e02_spec()
     pipe_type = spec.pipeline.segments[1].type

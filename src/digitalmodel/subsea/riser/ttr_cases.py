@@ -91,7 +91,7 @@ def _count(name: str, value: Any) -> int:
 def _inner_strings(value: Any) -> list[list[float]]:
     """(OD, wall) pairs in m, each finite and positive; an empty sequence means none."""
     pairs = validate.finite_values("inner_strings", value)
-    if pairs.size == 0:
+    if pairs.shape == (0,):
         return []
     if pairs.ndim != 2 or pairs.shape[1] != 2:
         raise ValueError(f"inner_strings must be (OD, wall) pairs in m, got shape {pairs.shape}")
@@ -373,17 +373,16 @@ MODULAR_BRIDGE_GAPS = (
     "in the generated geometry and statics changes it by the link stiffness x top movement",
     "inner strings add weight only; their bending and axial stiffness are not carried",
     "a hydropneumatic tensioner in the case is written as caller-supplied linear springs",
-    "a spar keel guide is written as four horizontal linear spring/damper links of caller-supplied "
-    "lateral stiffness and no preload, in place of the rigid pinned support of the keel-guide "
-    "screen; a radial clearance is written as a dead-band length-tension table on each link, "
-    "exact for motion along a link axis (the four links bound a square, not the circular gap "
-    "of solve_ttr_keel_spring, off those axes), and the table covers link lengths 0 to 2 r; "
-    "a hinged keel joint (keel_joint_rotational_stiffness_kn_m_per_rad) is written as two lines, "
+    "a spar keel guide uses four spring/damper links with no preload in the centred, level "
+    "reference geometry. A clearance table on each link covers lengths 0 to 2 r and matches "
+    "the radial guide along each axis up to the anchor. Off axis the contact boundaries are "
+    "circular arcs about the anchors. A square is a small-displacement approximation. "
+    "A hinged keel joint (keel_joint_rotational_stiffness_kn_m_per_rad) is written as two lines, "
     "TTR and TTR_Lower, joined at the keel node by a line connection of that end bending "
     "stiffness, whose zero-moment direction is the upper line's End B axis (declination 0, "
     "assumed: not checked in OrcaFlex); without the key the line is continuous through the keel; "
     "friction, hull pitch and the keel-joint taper are not carried",
-    "without a stress joint the line is one uniform section, pinned at the seabed anchor",
+    "without a stress joint the casing is uniform and pinned at the seabed anchor",
     "a tapered stress joint is written as stepped sections at the taper wall of each section "
     "midpoint, so its weight and stiffness differ from the linear taper of the screen by the "
     "step approximation (stress_joint_step_difference reports the weight and top-tension "
@@ -468,6 +467,8 @@ def _keel_guide(guide: dict[str, Any], c: dict[str, Any],
     if not zk < c["water_depth_m"]:
         raise ValueError(f"keel_guide elevation_m {zk} m above the wellhead must be below mean "
                          f"water level (water depth {c['water_depth_m']} m)")
+    if zk > c["length_m"]:
+        raise ValueError(f"keel_guide elevation_m {zk} m exceeds riser length {c['length_m']} m")
     if joint is not None and not zk > joint["length_m"]:
         raise ValueError(f"keel_guide elevation_m {zk} m must be above the stress joint top "
                          f"({joint['length_m']} m)")
@@ -480,6 +481,8 @@ def _keel_guide(guide: dict[str, Any], c: dict[str, Any],
         out["clearance_m"] = gap
     key = "keel_joint_rotational_stiffness_kn_m_per_rad"
     if key in guide:
+        if zk == c["length_m"]:
+            raise ValueError("keel_guide elevation_m must leave an upper span for a hinge")
         out[key] = validate.non_negative(f"keel_guide {key}", guide[key])
     return out
 
@@ -579,11 +582,11 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             links ``KeelGuide_1..4`` at the plan angles
             ``KEEL_GUIDE_ANGLES_DEG``, from the host at ``z_k - water depth``
             in vessel axes to the riser node at arc length ``L - z_k`` from
-            End A. Each link has unstretched length equal to the link
-            length (no preload in the written geometry) and stiffness half
-            the lateral stiffness, so an opposed pair gives the lateral
-            stiffness. A large stiffness approaches the rigid pinned guide
-            of the screen; its value is a caller input. The optional key
+            End A. A section boundary fixes that node even between nominal
+            mesh points. In the centred, level reference geometry each
+            linear link is unstretched. Offset or deformation can load it.
+            Each linear link has half the lateral stiffness, so an opposed
+            pair gives the specified stiffness at the centre. The optional key
             ``clearance_m`` (finite, at least zero and less than the link
             length) is the radial gap ``c`` of
             :func:`~digitalmodel.subsea.riser.ttr_keel_spring.solve_ttr_keel_spring`.
@@ -591,7 +594,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
             ``[[0, -K (r - c)], [r - c, 0], [2 r, 0]]`` (m, kN): zero tension
             from ``r - c`` to ``2 r`` and a compression of slope ``K``
             below, so an opposed pair carries ``K max(|u| - c, 0)`` for an
-            in-line riser displacement ``u``. The optional key
+            in-line displacement ``|u| < r``. Off axis the positive-x link
+            starts to compress at ``(r - x)^2 + y^2 = (r - c)^2`` for
+            level links. The other three boundaries follow by rotation.
+            The optional key
             ``keel_joint_rotational_stiffness_kn_m_per_rad`` (finite, at
             least zero) writes the hinged keel joint of ``solve_ttr_keel_spring``
             (``keel_joint="hinge"``, ``k_r`` in kN.m/rad): the line is cut
@@ -612,15 +618,16 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     finite; ``tensioner_count`` is a positive Python or NumPy integer. In
     ``stress_joint``: length and base wall finite and positive, the end
     stiffness finite and non-negative, ``section_count`` a positive integer.
-    In ``keel_guide``: every value finite and positive, the elevation below
-    the water depth and, with a stress joint, above the joint top.
+    In ``keel_guide``: required values finite and positive, elevation below
+    water level, no higher than the riser top (strictly below for a hinge)
+    and, with a stress joint, above the joint top.
 
     Raises:
         ValueError: A bridge key is missing or unknown, or the case holds a
             non-zero distributed current load, or a stress-joint input is
             missing, unknown or out of range, or a keel guide is given for a
-            TLP, at or above mean water level, or at or below the stress
-            joint top.
+            TLP, outside the riser, at or above mean water level, or at or
+            below the stress joint top.
         TypeError: A value is not a real scalar (from ``validate``).
     """
     c = _checked(case)
@@ -651,10 +658,10 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
     weight_n = _written_weight_n(c, joint)
     end_b = {"type": "anchor", "position": [0.0, 0.0, 0.0], "declination": 180}
     hinged = guide is not None and "keel_joint_rotational_stiffness_kn_m_per_rad" in guide
-    if hinged:
-        # Cut the uniform casing at the keel node, arc length L - z_k from End A.
+    if guide is not None and guide["elevation_m"] < length:
+        # A line connection snaps to a node. Put a section end at the guide.
         above = length - guide["elevation_m"]
-        below = uniform - above
+        below = guide["elevation_m"] - (joint["length_m"] if joint else 0.0)
         sections = [{"line_type": "ttr_casing", "length": above,
                      "segment_length": min(b["segment_length_m"], above)},
                     {"line_type": "ttr_casing", "length": below,
@@ -684,6 +691,9 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
         lower = dict(line, name=KEEL_LOWER_LINE, sections=sections[1:],
                      contents=dict(contents))
         line["sections"] = sections[:1]
+        # Orcina, Object connections: the parent needs torsion to take child moments.
+        stiffness = guide["keel_joint_rotational_stiffness_kn_m_per_rad"]
+        line["include_torsion"] = stiffness > 0.0
         # Upper End B free at the keel point of the straight top-to-wellhead line.
         line["end_b"] = {"type": "free",
                          "position": [offset * zk / length, 0.0, zk - c["water_depth_m"]],
@@ -691,7 +701,7 @@ def to_modular_spec(case: dict[str, Any], *, bridge: dict[str, Any],
         lower["end_a"] = {
             "type": "line", "name": "TTR", "position": [0.0, 0.0, 0.0],
             "z_relative_to": "End B", "declination": 0,
-            "bending_stiffness": guide["keel_joint_rotational_stiffness_kn_m_per_rad"]}
+            "bending_stiffness": stiffness}
         lines.append(lower)
     return {
         "metadata": {"name": case["case_id"],
