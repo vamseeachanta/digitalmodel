@@ -25,6 +25,22 @@ Cullender-Smith, two steps with a mid-depth node:
 ``p_lo - p_up = 18.75 sg L/(I_lo + I_up)`` per step (trapezoid over L/2).
 
 Each implicit pressure is found by bisection on ``[p_upper, 10 p_hf + 5000]``.
+The average T-z residual uses ``expm1(s)`` for ``e^s - 1`` so the friction
+term survives near horizontal (issue #8753).
+
+Accepted inputs (each checked with ``digitalmodel.common.validate``; booleans,
+None, complex, time values, masked values and text raise TypeError): ``sg``,
+``d``, ``e_d``, ``L``, ``p_hf`` real, finite and positive, ``e_d < 0.5``; ``q``
+real, finite and non-negative; ``theta`` finite with ``|theta| < 90``;
+``T_hf``, ``T_wf`` finite with Tpr > 0.92 at the colder end (the refusal names
+it; a Tpr within 1e-9 of 0.92 counts as on the limit and is refused);
+``degrees_per_radian`` None or real, finite and positive. A result is refused
+(ValueError) when Brill-Beggs z is not positive at a node the answer uses (the
+mean state for average T-z; wellhead, mid-depth and bottom for
+Cullender-Smith), or when the answer does not satisfy its own equation: the
+average T-z residual within ``1e-9 p_wf^2``, each Cullender-Smith step within
+``1e-9 * 18.75 sg L + 1e-11 p_lo |I_lo + I_up|``. Bisection may probe
+pressures where z <= 0 on its way.
 The legacy workbook converts degrees with ``theta/57.3``; the default here is
 exact radians. Pass ``degrees_per_radian=57.3`` to reproduce the workbook to
 the last digit (for theta = 20 deg the bottom pressure moves by about 2e-6
@@ -42,7 +58,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from digitalmodel.common.validate import finite
+from digitalmodel.common.validate import finite, positive
 
 __all__ = [
     "AverageTzResult",
@@ -52,6 +68,12 @@ __all__ = [
 ]
 
 _RANKINE = 460.0
+_TPR_MIN = 0.92
+
+
+def _tpr_ok(t: float) -> bool:
+    """Brill-Beggs range ``Tpr > 0.92``; a value within 1e-9 of 0.92 counts as on it."""
+    return t > _TPR_MIN and not math.isclose(t, _TPR_MIN, rel_tol=1e-9)
 
 
 def _standing_pseudo_criticals(sg: float) -> tuple[float, float]:
@@ -63,7 +85,7 @@ def _z_brill_beggs(T_R: float, p_psia: float, Tpc: float, Ppc: float) -> float:
     """Brill-Beggs (1974) explicit z-factor; refuses ``Tpr <= 0.92``."""
     t = T_R / Tpc
     pr = p_psia / Ppc
-    if t <= 0.92:
+    if not _tpr_ok(t):
         raise ValueError(f"Brill-Beggs z needs Tpr > 0.92, got {t:.4f}")
     a = 1.39 * math.sqrt(t - 0.92) - 0.36 * t - 0.101
     b = ((0.62 - 0.23 * t) * pr + (0.066 / (t - 0.86) - 0.037) * pr * pr
@@ -95,6 +117,12 @@ def _bisect(fn, lo: float, hi: float) -> float:
     return 0.5 * (lo + hi)
 
 
+def _require_positive_z(where: str, z: float) -> None:
+    if not z > 0.0:
+        raise ValueError(f"Brill-Beggs z is {z!r} (not positive) at {where}; "
+                         "the correlation is outside its range for these inputs")
+
+
 def _common(sg, d, e_d, L, theta, p_hf, T_hf, T_wf, q, degrees_per_radian):
     sg, d, e_d, L = (finite(n, v) for n, v in (("sg", sg), ("d", d), ("e_d", e_d), ("L", L)))
     theta, p_hf, q = finite("theta", theta), finite("p_hf", p_hf), finite("q", q)
@@ -108,9 +136,16 @@ def _common(sg, d, e_d, L, theta, p_hf, T_hf, T_wf, q, degrees_per_radian):
         raise ValueError(f"|theta| must be below 90 deg from vertical, got {theta!r}")
     if e_d >= 0.5:
         raise ValueError(f"e_d must be below 0.5, got {e_d!r}")
-    rad = math.radians(theta) if degrees_per_radian is None else theta / finite(
+    rad = math.radians(theta) if degrees_per_radian is None else theta / positive(
         "degrees_per_radian", degrees_per_radian)
     Ppc, Tpc = _standing_pseudo_criticals(sg)
+    # The linear temperature profile reaches both ends; name the colder one.
+    name, T_cold = ("T_wf", T_wf) if T_wf < T_hf else ("T_hf", T_hf)
+    t_cold = (T_cold + _RANKINE) / Tpc
+    if not _tpr_ok(t_cold):
+        raise ValueError(
+            f"Brill-Beggs z needs Tpr > 0.92 along the tubing; at {name} = {T_cold!r} degF "
+            f"Tpr = {t_cold:.4f} (Tpc = {Tpc:.4f} degR)")
     return sg, d, L, p_hf, q, T_hf, T_wf, math.cos(rad), Ppc, Tpc, _moody_fully_rough(e_d)
 
 
@@ -161,12 +196,17 @@ def gas_bhp_average_tz(
 
     def residual(p_wf: float) -> float:
         z, s = terms(p_wf)
-        es = math.exp(s)
-        return p_wf * p_wf - (es * p_hf * p_hf + 6.67e-4 * (es - 1.0) * f * q_m * q_m
-                              * z * z * T * T / (d ** 5 * cos_t))
+        if s > 700.0:  # z -> 0+ while bisecting: the right side overflows to +inf
+            return -math.inf
+        # expm1 keeps the friction term when s is tiny (theta near 90 deg).
+        return p_wf * p_wf - (math.exp(s) * p_hf * p_hf + 6.67e-4 * math.expm1(s) * f
+                              * q_m * q_m * z * z * T * T / (d ** 5 * cos_t))
 
     p_wf = _bisect(residual, p_hf, 10.0 * p_hf + 5000.0)
     z, s = terms(p_wf)
+    _require_positive_z("the mean pressure and temperature", z)
+    if not abs(residual(p_wf)) <= 1e-9 * p_wf * p_wf:
+        raise ValueError("average T-z did not converge to its equation for these inputs")
     return AverageTzResult(p_wf, Ppc, Tpc, f, T, z, s)
 
 
@@ -183,17 +223,32 @@ def gas_bhp_cullender_smith(
     friction = 0.6666 * f * q * q / d ** 5
     T_mf = 0.5 * (T_hf + T_wf)
 
+    def z_at(p: float, T_F: float) -> float:
+        return _z_brill_beggs(T_F + _RANKINE, p, Tpc, Ppc)
+
     def integrand(p: float, T_F: float) -> float:
         T = T_F + _RANKINE
-        x = p / (_z_brill_beggs(T, p, Tpc, Ppc) * T)
+        x = p / (z_at(p, T_F) * T)
         return x / (0.001 * cos_t * x * x + friction)
+
+    def check_step(where: str, p_up: float, i_up: float, p_lo: float, i_lo: float) -> None:
+        # The bisection can land on the pole I_lo = -I_up; the step must satisfy its equation.
+        s_i = i_lo + i_up
+        if not abs((p_lo - p_up) * s_i - rhs) <= 1e-9 * rhs + 1e-11 * p_lo * abs(s_i):
+            raise ValueError(f"Cullender-Smith step to {where} does not satisfy its equation")
 
     rhs = 18.75 * sg * L
     hi = 10.0 * p_hf + 5000.0
+    # Bisection may probe z <= 0 pressures; only the nodes of the answer must have z > 0.
+    _require_positive_z("the wellhead", z_at(p_hf, T_hf))
     i_hf = integrand(p_hf, T_hf)
     p_mf = _bisect(lambda p: p - p_hf - rhs / (integrand(p, T_mf) + i_hf), p_hf, hi)
+    _require_positive_z("the mid-depth node", z_at(p_mf, T_mf))
     i_mf = integrand(p_mf, T_mf)
+    check_step("the mid-depth node", p_hf, i_hf, p_mf, i_mf)
     p_wf = _bisect(lambda p: p - p_mf - rhs / (integrand(p, T_wf) + i_mf), p_mf, hi)
+    z_wf = z_at(p_wf, T_wf)
+    _require_positive_z("the bottom", z_wf)
     i_wf = integrand(p_wf, T_wf)
-    z_wf = _z_brill_beggs(T_wf + _RANKINE, p_wf, Tpc, Ppc)
+    check_step("the bottom", p_mf, i_mf, p_wf, i_wf)
     return CullenderSmithResult(p_wf, p_mf, Ppc, Tpc, f, i_hf, i_mf, i_wf, z_wf)

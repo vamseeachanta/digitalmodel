@@ -233,3 +233,24 @@ def test_balanced_dead_leg_does_not_claim_a_velocity_pass():
 def test_missing_limit_is_not_a_velocity_pass():
     ring = ring_main_network(**PIPE, segments=[_seg(20), _seg(20)], offtakes_m3_h={1: 50})
     assert all(s["velocity_check"]["status"] == "not established" for s in ring["segments"])
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_loop_refuses_friction_jump_in_either_direction(reverse):
+    # At Re 2300 the 100 m loss jumps from 7.505 to 12.851 m across
+    # the other path's 10.380 m. No circulation balances these losses.
+    lengths, takes = [100, 50, 150], [80, 40]
+    if reverse:
+        lengths.reverse()
+        takes.reverse()
+    with pytest.raises(ValueError, match="head balance"):
+        ring_main_network(segments=[_seg(x) for x in lengths],
+                          offtakes_m3_h=dict(enumerate(takes, 1)), inner_diameter_m=0.1,
+                          roughness_m=45e-6, kinematic_viscosity_m2_s=1e-4, density_kg_m3=900)
+
+
+@pytest.mark.parametrize("levels", [{"1": 20, "01": 0}, {"01": 0, "1": 20}])
+def test_conflicting_elevations_cannot_remove_twenty_metres_of_head(levels):
+    with pytest.raises(ValueError, match="node_elevations_m"):
+        ring_main_network(segments=[_seg(100), _seg(100)], offtakes_m3_h={1: 240},
+                          node_elevations_m=levels, **PIPE)

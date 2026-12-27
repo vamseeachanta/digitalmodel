@@ -1,0 +1,1 @@
+- The API RP 1102 crossing screen checks effective and Barlow hoop stress using supplied earth and live-load stresses. Weld fatigue remains unevaluated (#4670).

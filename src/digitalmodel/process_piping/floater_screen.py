@@ -49,7 +49,8 @@ correlation:
   the reference draft unless a ``hydrostatic_table`` (rows of displacement,
   draft, KM_T, LCF and MCT 1 m) is given: then KM_T, LCF and MCT are
   interpolated linearly at the final displacement of each step and the sinkage
-  is the table draft difference. A tank's centroid stays at x_m, y_m, z_m
+  is the table draft difference. The buoyancy moment integrates LCF over
+  the added displacement. A tank's centroid stays at x_m, y_m, z_m
   unless it has a ``centroid_table`` (liquid centroid against fill fraction,
   from the caller's tank tables), interpolated linearly at f. Its free-surface
   inertias stay fixed unless it has a ``free_surface_table`` (i_T and/or i_L
@@ -303,6 +304,16 @@ def service_line_pressure_drop(
     return line
 
 
+def _fill_fraction(value: object, name: str = "fill_fractions") -> float:
+    f = _number(name, value, allow_negative=True)
+    for edge in (0.0, 1.0):
+        if abs(f - edge) <= 4 * math.ulp(1.0):
+            return edge
+    if not 0 < f < 1:
+        raise ValueError(f"{name} must lie in [0, 1], got {value!r}")
+    return f
+
+
 def ballast_time(
     *, volume_m3: float, number_of_pumps: int = 1, pump_flow_m3_h: float | None = None,
     target_time_h: float | None = None, density_kg_m3: float | None = None,
@@ -317,8 +328,9 @@ def ballast_time(
     surface height above the pump datum and ``suction_line`` (keywords of
     ``line_pressure_drop`` except flow and density) are all given. Use
     ``fittings`` in place of K and ``service`` in place of a velocity limit.
-    ``list_trim`` takes the keywords of ``ballast_list_trim``; each fill step
-    then carries the elapsed time ``f t`` at the constant flow.
+    ``list_trim`` takes the keywords of ``ballast_list_trim`` and optionally
+    ``initial_fill_fraction``. The default start is empty for filling and
+    full for descending steps. Time is volume moved divided by total flow.
     """
     volume = _number("volume_m3", volume_m3)
     if isinstance(number_of_pumps, bool) or not isinstance(number_of_pumps, int) \
@@ -342,9 +354,20 @@ def ballast_time(
     if list_trim is not None:
         if not isinstance(list_trim, dict):
             raise ValueError("list_trim must be a dict of ballast_list_trim keywords")
-        lt = ballast_list_trim(**list_trim)
-        for step in lt["steps"]:
-            step["time_h"] = hours * step["fill_fraction"]
+        inputs = dict(list_trim)
+        initial = inputs.pop("initial_fill_fraction", None)
+        lt = ballast_list_trim(**inputs)
+        steps = lt["steps"]
+        if "initial_fill_fraction" in list_trim:
+            start = _fill_fraction(initial, "initial_fill_fraction")
+        else:
+            start = 1.0 if steps[0]["fill_fraction"] > steps[-1]["fill_fraction"] else 0.0
+        capacity = sum(float(t["capacity_m3"]) for t in inputs["tanks"])
+        for step in steps:
+            moved = abs(step["fill_fraction"] - start) * capacity
+            if moved > volume + 4 * math.ulp(capacity):
+                raise ValueError("fill_fractions require a transfer beyond volume_m3")
+            step["time_h"] = moved / (number_of_pumps * per_pump)
         result["list_and_trim"] = lt
     suction_inputs = (density_kg_m3, surface_pressure_pa_abs, vapour_pressure_pa_abs,
                       surface_height_m, suction_line)
@@ -379,13 +402,14 @@ HYDROSTATIC_KEYS = ("displacement_t", "kg_m", "tcg_m", "km_t_m", "lcf_m", "mct_t
                     "tonnes_per_m_immersion", "lbp_m")
 
 LIST_TRIM_REFERENCES = (
-    "Small-weight method: sinkage w / TPM, trim change w (x - LCF) / MCT 1 m",
+    "Small-weight method: sinkage w / TPM, trim change -w (x - LCF) / MCT 1 m",
     "tan(list) = TCG / GM with free-surface-corrected GM "
-    "(naval_architecture.stability.list_angle_deg; EN400 3.4, 4.8.5)",
+    "(naval_architecture.stability.list_angle_deg; EN400 3.4, 4.8.5 assumed)",
     "Free-surface correction rho i / displacement (naval_architecture.stability"
     ".free_surface_correction)",
     "Longitudinal free surface: MCT 1 m = D GM_L / L reduced by sum rho i_L / L",
-    "Hydrostatic table: KM_T, LCF, MCT and draft interpolated linearly in displacement",
+    "Hydrostatic table: linear interpolation in displacement, mean LCF for added "
+    "buoyancy and final LCF for end drafts",
 )
 
 TABLE_KEYS = ("displacement_t", "draft_m", "km_t_m", "lcf_m", "mct_t_m_per_m")
@@ -401,17 +425,24 @@ def _hydrostatic_table(rows: object, lbp: float) -> list[dict[str, float]]:
         missing = [k for k in TABLE_KEYS if k not in row]
         if missing:
             raise ValueError(f"hydrostatic_table[{i}] missing {', '.join(missing)}")
-        entry = {k: _number(f"hydrostatic_table[{i}].{k}", row[k]) for k in TABLE_KEYS}
+        entry = {k: _number(f"hydrostatic_table[{i}].{k}", row[k], allow_zero=k == "lcf_m")
+                 for k in TABLE_KEYS}
         if entry["lcf_m"] > lbp:
             raise ValueError(f"hydrostatic_table[{i}].lcf_m must not exceed lbp_m")
         if table and entry["displacement_t"] <= table[-1]["displacement_t"]:
             raise ValueError("hydrostatic_table displacement_t must increase strictly")
+        if table and entry["draft_m"] <= table[-1]["draft_m"]:
+            raise ValueError("hydrostatic_table draft_m must increase strictly")
         table.append(entry)
     return table
 
 
 def _table_at(table: list[dict[str, float]], disp: float) -> dict[str, float]:
     lo, hi = table[0]["displacement_t"], table[-1]["displacement_t"]
+    if disp < lo and lo - disp <= 4 * math.ulp(lo):
+        return table[0]
+    if disp > hi and disp - hi <= 4 * math.ulp(hi):
+        return table[-1]
     if not lo <= disp <= hi:
         raise ValueError(f"displacement {disp!r} t lies outside the hydrostatic_table "
                          f"range [{lo!r}, {hi!r}] t")
@@ -420,6 +451,18 @@ def _table_at(table: list[dict[str, float]], disp: float) -> dict[str, float]:
             u = (disp - a["displacement_t"]) / (b["displacement_t"] - a["displacement_t"])
             return {k: a[k] + u * (b[k] - a[k]) for k in TABLE_KEYS}
     raise AssertionError("unreachable")
+
+
+def _mean_lcf(table: list[dict[str, float]], start: dict[str, float],
+              end: dict[str, float]) -> float:
+    """Centre of added buoyancy from the integral of piecewise linear LCF over displacement."""
+    lo, hi = start["displacement_t"], end["displacement_t"]
+    if hi == lo:
+        return start["lcf_m"]
+    rows = [start] + [r for r in table if lo < r["displacement_t"] < hi] + [end]
+    moment = math.fsum((b["displacement_t"] - a["displacement_t"]) *
+                       (a["lcf_m"] + b["lcf_m"]) / 2 for a, b in zip(rows, rows[1:]))
+    return moment / (hi - lo)
 
 
 CENTROID_KEYS = ("fill_fraction", "x_m", "y_m", "z_m")
@@ -438,6 +481,8 @@ def _centroid_table(name: str, rows: object) -> list[dict[str, float]]:
             table.append({k: _v.finite(f"{name}[{j}].{k}", row[k]) for k in CENTROID_KEYS})
         except TypeError as exc:
             raise ValueError(str(exc)) from None
+        if j and table[j]["fill_fraction"] <= table[j - 1]["fill_fraction"]:
+            raise ValueError(f"{name} fill_fraction must increase strictly")
     for row, edge in ((table[0], 0.0), (table[-1], 1.0)):
         if not math.isclose(row["fill_fraction"], edge, rel_tol=1e-9, abs_tol=1e-9):
             raise ValueError(f"{name} must run from fill_fraction 0 to 1, "
@@ -451,6 +496,9 @@ def _centroid_table(name: str, rows: object) -> list[dict[str, float]]:
 def _centroid_at(tank: dict[str, Any], f: float) -> dict[str, float]:
     if tank["centroids"] is None:
         return {"x_m": tank["x"], "y_m": tank["y"], "z_m": tank["z"]}
+    for row in tank["centroids"]:
+        if f == row["fill_fraction"]:
+            return {k: row[k] for k in CENTROID_KEYS[1:]}
     for a, b in zip(tank["centroids"], tank["centroids"][1:]):
         if math.isclose(f, b["fill_fraction"], rel_tol=1e-9, abs_tol=1e-12):
             return {k: b[k] for k in CENTROID_KEYS[1:]}
@@ -544,18 +592,19 @@ def ballast_list_trim(
     positive by the stern; list is positive to starboard.
 
     ``hydrostatic_table`` (optional) is a list of rows with displacement_t
-    (strictly increasing), draft_m, km_t_m, lcf_m and mct_t_m_per_m, from the
+    and draft_m (both strictly increasing), km_t_m, lcf_m and mct_t_m_per_m, from the
     caller's hydrostatic curves. With it, KM_T, LCF and MCT come from the table
     at each step's final displacement and the sinkage is the table draft
     difference; displacements outside the table raise ValueError. MCT is taken
-    as tabulated, on the table's own KG basis.
+    as tabulated, on the table's own KG basis. Added buoyancy acts at the
+    displacement-weighted mean LCF. Trim rotates about the final LCF.
     """
     if not isinstance(hydrostatics, dict):
         raise ValueError("hydrostatics must be a dict")
     missing = [k for k in HYDROSTATIC_KEYS if k not in hydrostatics]
     if missing:
         raise ValueError(f"hydrostatics missing {', '.join(missing)}")
-    h = {k: _number(k, hydrostatics[k],
+    h = {k: _number(k, hydrostatics[k], allow_zero=k == "lcf_m",
                     allow_negative=k in ("kg_m", "tcg_m"))
          for k in HYDROSTATIC_KEYS}
     if not 0 <= h["lcf_m"] <= h["lbp_m"]:
@@ -601,17 +650,12 @@ def ballast_list_trim(
         parsed.append(entry)
     if not isinstance(fill_fractions, list) or not fill_fractions:
         raise ValueError("fill_fractions must be a non-empty list")
-    fractions = []
-    for f in fill_fractions:
-        x = _number("fill_fractions", f, allow_zero=True)
-        if x > 1:
-            raise ValueError(f"fill_fractions must lie in [0, 1], got {f!r}")
-        fractions.append(x)
+    fractions = [_fill_fraction(f) for f in fill_fractions]
 
     disp0, length = h["displacement_t"], h["lbp_m"]
     table = None if hydrostatic_table is None else _hydrostatic_table(
         hydrostatic_table, length)
-    draft0 = None if table is None else _table_at(table, disp0)["draft_m"]
+    ref = None if table is None else _table_at(table, disp0)
     steps = []
     for f in fractions:
         masses = [f * t["mass_full_t"] for t in parsed]
@@ -620,12 +664,14 @@ def ballast_list_trim(
         disp1 = disp0 + w
         if table is None:
             km, lcf, mct0 = h["km_t_m"], h["lcf_m"], h["mct_t_m_per_m"]
+            moment_lcf = lcf
             sinkage = w / h["tonnes_per_m_immersion"]
             basis = "reference draft (small-weight method)"
         else:
             row = _table_at(table, disp1)
             km, lcf, mct0 = row["km_t_m"], row["lcf_m"], row["mct_t_m_per_m"]
-            sinkage = row["draft_m"] - draft0
+            moment_lcf = _mean_lcf(table, ref, row)
+            sinkage = row["draft_m"] - ref["draft_m"]
             basis = "table at the final displacement"
         kg1 = (disp0 * h["kg_m"] + sum(m * c["z_m"] for m, c in zip(masses, cents))) / disp1
         tcg1 = (disp0 * h["tcg_m"] + sum(m * c["y_m"] for m, c in zip(masses, cents))) / disp1
@@ -636,9 +682,14 @@ def ballast_list_trim(
         fsc = sum(t["density"] * i for t, i in zip(parsed, i_t)
                   if part and i is not None) / disp1
         gm1 = km - kg1 - fsc
+        if abs(gm1) <= 4 * math.ulp(max(km, abs(kg1), fsc)):
+            gm1 = 0.0
         fs_moment_long = sum(t["density"] * i for t, i in zip(parsed, i_l)
                              if part and i is not None)
-        mct = mct0 - fs_moment_long / length
+        reduction = fs_moment_long / length
+        mct = mct0 - reduction
+        if abs(mct) <= 4 * math.ulp(max(mct0, reduction)):
+            mct = 0.0
         step: dict[str, Any] = {
             "fill_fraction": f, "added_mass_t": w, "displacement_t": disp1,
             "kg_m": kg1, "tcg_m": tcg1, "km_t_m": km, "lcf_m": lcf,
@@ -655,7 +706,7 @@ def ballast_list_trim(
                  "free_surface_inertia_long_m4": b if part else 0.0}
                 for t, a, b in zip(parsed, i_t, i_l)]
         if mct > 0:
-            trim = -sum(m * (c["x_m"] - lcf) for m, c in zip(masses, cents)) / mct
+            trim = -sum(m * (c["x_m"] - moment_lcf) for m, c in zip(masses, cents)) / mct
             step["trim_change_m"] = trim
             step["trim_status"] = "estimate"
             step["draft_change_aft_m"] = sinkage + trim * lcf / length
@@ -753,21 +804,22 @@ def _ring_split(ring: dict[str, Any], flow_m3_h: float) -> dict[str, Any]:
                                **common)
         return a, b
 
-    lo, hi = flow_m3_h * 1e-9, flow_m3_h * (1 - 1e-9)
+    # A narrow flow bracket can straddle the friction jump at Re = 2300.
+    # Accept the actual trial split only when its heads agree.
+    lo, hi = 0.0, flow_m3_h
     for _ in range(200):
-        mid = 0.5 * (lo + hi)
-        a, b = heads(mid)
-        if a["head_loss_m"] == b["head_loss_m"]:
-            lo = hi = mid
+        qa = 0.5 * (lo + hi)
+        a, b = heads(qa)
+        if math.isclose(a["head_loss_m"], b["head_loss_m"], rel_tol=1e-12):
             break
         if a["head_loss_m"] > b["head_loss_m"]:
-            hi = mid
+            hi = qa
         else:
-            lo = mid
-        if hi - lo <= 1e-13 * flow_m3_h:
-            break
-    qa = 0.5 * (lo + hi)
-    a, b = heads(qa)
+            lo = qa
+        if 0.5 * (lo + hi) == qa:
+            raise ValueError("ring_main path head balance unresolved")
+    else:
+        raise ValueError("ring_main path head balance did not converge")
     path_a.report(a)
     path_b.report(b)
     return {"path_a_velocity_check": a["velocity_check"],
@@ -851,9 +903,14 @@ def ring_main_network(
     if total <= 0:
         raise ValueError("offtakes_m3_h must carry a positive total flow")
     z = [0.0] * n
+    seen = set()
     for key, value in (node_elevations_m or {}).items():
         node = _node_index("node_elevations_m", key, n)
-        z[node] = _number(f"node_elevations_m[{node}]", value, allow_negative=True)
+        elevation = _number(f"node_elevations_m[{node}]", value, allow_negative=True)
+        if node in seen and z[node] != elevation:
+            raise ValueError(f"conflicting node_elevations_m for node {node}")
+        seen.add(node)
+        z[node] = elevation
     s = [sum(take[1:i + 1]) for i in range(n)]   # offtake before segment i, clockwise
 
     def head(i: int, q: float) -> dict[str, Any] | None:
@@ -909,6 +966,9 @@ def ring_main_network(
             "head_loss_m": 0.0 if h is None else h["head_loss_m"],
         })
         segs[i]["basis"].report(seg_out[-1])
+    residual = 0.0 if closed else math.fsum(signed_h)
+    if abs(residual) > 1e-9 * sum(map(abs, signed_h)):
+        raise ValueError(f"ring_main_network head balance unresolved, residual {residual:g} m")
     drops: list[float | None] = [0.0] + [None] * (n - 1)
     cw_end = closed[0] if closed else n - 1
     for node in range(1, cw_end + 1):
@@ -930,7 +990,7 @@ def ring_main_network(
     result = {
         "tool": "ring_main_network", "status": "computed", "basis": basis,
         "total_offtake_m3_h": total, "segments": seg_out, "nodes": nodes,
-        "loop_head_residual_m": 0.0 if closed else sum(signed_h),
+        "loop_head_residual_m": residual,
         "governing_node": governing,
         "head_loss_m": nodes[governing]["head_below_supply_m"] - (z[governing] - z[0]),
         "elevation_change_m": z[governing] - z[0],
@@ -1319,7 +1379,7 @@ def fire_water_demand(
 
     ``deluge_zones`` are the simultaneously discharging zones, each
     ``{"name", "area_m2", "application_rate_lpm_m2"}``; ``rate_basis`` and
-    (with hydrants) ``hydrant_basis`` are ``{"standard", "edition", "clause"}``.
+    (for any positive hydrant flow) ``hydrant_basis`` are ``{"standard", "edition", "clause"}``.
     ``ring_main`` gives the pipe (``inner_diameter_m``, ``roughness_m``,
     ``density_kg_m3``, ``kinematic_viscosity_m2_s``), the two path lengths
     ``path_a_length_m`` and ``path_b_length_m``, optional ``minor_loss_k_a``,
@@ -1333,7 +1393,9 @@ def fire_water_demand(
     ``ring_main_mesh`` (cross-connections, further supplies at stated flows),
     with the same rule; the pump check is refused when it has further supplies
     (``supply_flows_m3_h`` or ``supply_heads_m``), since its head assumes they run.
-    ``pump_systems`` are ``{"name", "flow_m3_h", "head_m", "common_mode"}``;
+    Each pump in ``pump_systems`` gives name, flow_m3_h, head_m, common_mode and
+    its own duty-point basis (standard, edition, clause).
+    A positive hydrant count requires positive flow per hydrant.
     ``redundancy`` is ``{"required_independent_systems", "capacity_fraction",
     "standard", "edition", "clause"}``.
     """
@@ -1354,9 +1416,10 @@ def fire_water_demand(
     if isinstance(hydrant_count, bool) or not isinstance(hydrant_count, int) \
             or hydrant_count < 0:
         raise ValueError(f"hydrant_count must be a non-negative integer, got {hydrant_count!r}")
-    hydrant = hydrant_count * _number("hydrant_flow_m3_h", hydrant_flow_m3_h, allow_zero=True)
+    per_hydrant = _number("hydrant_flow_m3_h", hydrant_flow_m3_h, allow_zero=hydrant_count == 0)
+    hydrant = hydrant_count * per_hydrant
     references = [rate_cite.label()]
-    if hydrant > 0:
+    if per_hydrant > 0:
         references.append(_basis("hydrant_basis", hydrant_basis).label())
     demand = deluge + hydrant
     result: dict[str, Any] = {
@@ -1364,6 +1427,8 @@ def fire_water_demand(
         "hydrant_flow_m3_h": hydrant, "demand_m3_h": demand,
         "ring_main": {"status": "not established", "gap": "ring_main not supplied"},
     }
+    if remote_pressure_required_kpa is not None:
+        p_remote = _number("remote_pressure_required_kpa", remote_pressure_required_kpa)
     if ring_main is not None:
         if not isinstance(ring_main, dict):
             raise ValueError("ring_main must be a mapping")
@@ -1379,7 +1444,6 @@ def fire_water_demand(
         result["warnings"] = ring["warnings"]
         if remote_pressure_required_kpa is not None:
             rho = float(ring_main["density_kg_m3"])
-            p_remote = _number("remote_pressure_required_kpa", remote_pressure_required_kpa)
             p_pump = p_remote + rho * GRAVITY_M_S2 * (
                 ring["head_loss_m"] + ring["elevation_change_m"]) / 1000.0
             result["pump_discharge_pressure_kpa"] = p_pump
@@ -1414,8 +1478,9 @@ def fire_water_demand(
         systems = [FireWaterPumpSystem.from_units(
             name=p.get("name"), flow=p.get("flow_m3_h"), flow_unit="m3/h", head=p.get("head_m"),
             head_unit="m", common_mode=p.get("common_mode"),
-            citation=Citation("caller pump data", "project", "pump curve"))
-            for p in (pump_systems or [])]
+            citation=_basis(f"pump_systems[{i}].basis", p.get("basis")))
+            for i, p in enumerate(pump_systems or [])]
+        references.extend(f"{p.name}: {p.citation.label()}" for p in systems)
         check = screen_pump_redundancy(
             FireWaterDemand.from_units(flow=demand, flow_unit="m3/h", head=result["pump_head_m"],
                                        head_unit="m", citation=rate_cite),
