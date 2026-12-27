@@ -404,6 +404,30 @@ def test_rao_resonance_is_refined_until_resolved(tmp_path, freq, hs, gamma, life
     assert row["passes"] == "False"
 
 
+@pytest.mark.parametrize("years,passes", [(0.01, True), (20, True), (380, False)])
+def test_rao_ten_second_resonance_uses_resolved_life(tmp_path, years, passes):
+    # Synthetic #8919 case. Wave samples alone gave 389.09 and 376.94 years
+    # at 400 and 799 points. Integrating H² times the JONSWAP shape between
+    # knots (400-point Hs normalisation) gives m0 = 43.680803 MPa² and
+    # m2 = 0.408749717 MPa² Hz². Bendat narrow-band life is 377.22938 years.
+    settings = _pm_screen(tmp_path)
+    settings["design_life_years"] = years
+    settings["sn_curve"]["log_intercept"] = 13
+    loc = settings["locations"][0]
+    loc.update(rao_frequency_Hz=[0, 0.08, 0.1, 0.105, 0.2],
+               rao_stress_MPa_per_m=[0, 11, 25, 4, 0])
+    loc["sea_states"][0]["wave_spectrum"] = {"type": "jonswap", "Hs": 2, "Tp": 10}
+
+    result = rao_router({RAO: settings})[RAO]
+    (summary,) = result["locations"]
+    assert summary["fatigue_life_years"] == pytest.approx(377.22938, rel=0.001)
+    assert summary["grid_qualified"] is True
+    assert summary["passes"] is passes
+    with open(result["summary_csv"], encoding="utf-8", newline="") as stream:
+        (row,) = list(csv.DictReader(stream))
+    assert row["passes"] == str(passes)
+
+
 def test_unresolved_rao_subdivisions_are_not_qualified(tmp_path, monkeypatch):
     """A resonance still changing at the subdivision cap refuses qualification."""
     import digitalmodel.rao_spectral_fatigue.workflow as module
