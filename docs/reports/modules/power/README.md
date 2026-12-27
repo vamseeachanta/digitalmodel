@@ -61,6 +61,12 @@ trips first) and F18 (NaN, infinite or negative differential settings and a
 non-positive instantaneous pickup were stored); both are now refused with
 ValueError.
 
+Revision O reviews `protection/arc_flash`: the Lee case at 34.5 kV, 20 kA, 0.1 s and
+914.4 mm is worked by hand (176.765 J/cm2, boundary 5425.60 mm) and agrees
+with the Inshaw and Wilson (2004) cal/cm2 form to 1e-4. F19 is open: the Lee
+interface accepts a working distance below 305 mm. The IEEE 1584-2018 VCB path
+is not evaluated.
+
 Rebuild from the repository root:
 
 ```sh

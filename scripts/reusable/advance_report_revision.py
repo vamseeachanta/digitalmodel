@@ -11,7 +11,11 @@ Example revision.yaml for a pile capacity update
 Omit --dry to run the repository builder and update docs/reports/modules/<slug>.
 Run in the project test environment after editing the calculations and report
 content. Supply approved text only. An identical request checks the delivery
-again without advancing it.
+again without advancing it, and refuses it as stale when the builder, the kit
+or any calculation source bound by manifest.json has changed since the build.
+results.json must be a non-empty JSON object with finite numbers. A file that
+another writer edits during the advance is kept, never overwritten or rolled
+back, and the run fails with a conflict.
 """
 
 import argparse
@@ -34,7 +38,13 @@ ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "src"))
+from digitalmodel.common import validate  # noqa: E402
 from scripts.reports.module_report_kit import ARTIFACTS, json_text  # noqa: E402
+
+
+class Conflict(ValueError):
+    """Another writer changed a file this run was about to replace or restore."""
 
 
 def read_request(path):
@@ -132,13 +142,65 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _refuse_constant(token):
+    raise ValueError(f"results.json holds non-finite number {token}")
+
+
+def check_results(data):
+    """Accept a non-empty JSON object whose every number is finite.
+
+    Domain: the bytes of results.json. Refused: invalid JSON, a top-level
+    value other than an object, an empty object (no computed results), and
+    NaN, Infinity or -Infinity anywhere. Null leaves stay allowed, because
+    delivered reports use them for quantities a case does not evaluate.
+    """
+    results = json.loads(data, parse_constant=_refuse_constant)
+    if not isinstance(results, dict) or not results:
+        raise ValueError("results.json holds no computed results")
+    stack = [("results", results)]
+    while stack:
+        name, value = stack.pop()
+        if isinstance(value, dict):
+            stack.extend((f"{name}.{k}", v) for k, v in value.items())
+        elif isinstance(value, list):
+            stack.extend((f"{name}[{i}]", v) for i, v in enumerate(value))
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            validate.finite(name, value)
+    return results
+
+
+def bound_sources(manifest):
+    """Return the path to SHA-256 map the manifest binds, inside the checkout."""
+    bound = {}
+    for key in ("sources", "sources_at_build"):
+        part = manifest.get(key, {})
+        if not isinstance(part, dict):
+            raise ValueError("invalid report manifest")
+        bound.update(part)
+    if manifest.get("kit") is not None:
+        bound[manifest["kit"]] = manifest.get("kit_sha256")
+    for name, value in bound.items():
+        path = (ROOT / str(name)).resolve()
+        if (
+            not isinstance(name, str)
+            or not isinstance(value, str)
+            or (ROOT not in path.parents)
+        ):
+            raise ValueError(f"invalid manifest source entry {name!r}")
+    return bound
+
+
 def check_bundle(folder, expected, builder=None):
-    """Check the full ordered history and the bytes covered by the manifest."""
+    """Check the full ordered history and the bytes covered by the manifest.
+
+    With ``builder``, also require the builder and every bound calculation
+    source to match the bytes on disk, so a stale delivery is refused.
+    """
     for name in ARTIFACTS:
         path = folder / name
         if not path.is_file() or path.is_symlink():
             raise ValueError(f"missing or unsafe report file {name}")
-    json.loads((folder / "results.json").read_bytes())
+    check_results((folder / "results.json").read_bytes())
     if json.loads((folder / "changes.json").read_bytes()) != expected:
         raise ValueError("changes.json differs from builder history")
     page = (folder / "index.html").read_text(encoding="utf-8")
@@ -155,10 +217,9 @@ def check_bundle(folder, expected, builder=None):
     if embedded and json.loads(embedded[1]) != expected:
         raise ValueError("embedded history differs from builder history")
     manifest = json.loads((folder / "manifest.json").read_bytes())
-    if not isinstance(manifest, dict) or not isinstance(
-        manifest.get("sources", {}), dict
-    ):
+    if not isinstance(manifest, dict):
         raise ValueError("invalid report manifest")
+    bound_files = bound_sources(manifest)
     hashes = {n: digest(folder / n) for n in ARTIFACTS if n != "manifest.json"}
     if manifest.get("artifacts", manifest.get("files")) != hashes:
         raise ValueError("manifest does not match report files")
@@ -169,6 +230,13 @@ def check_bundle(folder, expected, builder=None):
             bound = manifest.get("generator_sha256")
         if bound != digest(builder):
             raise ValueError("manifest does not match the revised builder")
+        for source, recorded in bound_files.items():
+            path = ROOT / source
+            if not path.is_file() or digest(path) != recorded:
+                raise ValueError(
+                    f"stale delivery: {source} changed since the report was built;"
+                    " advance the revision to rebuild it"
+                )
 
 
 def replace(path, data):
@@ -180,33 +248,62 @@ def replace(path, data):
         staged.replace(path)
 
 
-def rebuild(builder, source, updated, folder, expected, needs_scratch):
+def swap(path, expected, data):
+    """Replace ``path`` with ``data`` only while it still holds ``expected``.
+
+    A file another writer changed is left as it is and reported, so saved
+    work is never overwritten by the advance or by its rollback.
+    """
+    if path.read_bytes() != expected:
+        raise Conflict(f"{path.relative_to(ROOT)} changed during the advance; kept it")
+    replace(path, data)
+
+
+def restore(path, written, original, conflicts):
+    try:
+        swap(path, written, original)
+    except Conflict as exc:
+        conflicts.append(str(exc))
+
+
+def rebuild(builder, source, updated, folder, expected, needs_scratch, delivered):
     # Builders hash their own source at its canonical path. Restore it and any
-    # replaced artifacts if the build, validation or publication fails.
-    with tempfile.TemporaryDirectory() as temp, ExitStack() as rollback:
-        output = Path(temp) / "bundle"
-        command = [sys.executable, "-B", str(builder), "--output-dir", str(output)]
-        if needs_scratch:
-            command.extend(["--scratch", str(Path(temp) / "scratch")])
-        replace(builder, updated)
-        rollback.callback(replace, builder, source)
-        subprocess.run(
-            command,
-            cwd=ROOT,
-            check=True,
-            stdout=sys.stderr,
-            timeout=60,
-            env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
-        )
-        if {p.name for p in output.iterdir()} != set(ARTIFACTS):
-            raise ValueError("builder must deliver the five module report files")
-        check_bundle(output, expected, builder)
-        for name in ARTIFACTS:
-            path = folder / name
-            original = path.read_bytes()
-            replace(path, (output / name).read_bytes())
-            rollback.callback(replace, path, original)
-        rollback.pop_all()
+    # replaced artifacts if the build, validation or publication fails, but
+    # only where this run's bytes are still on disk.
+    conflicts = []
+    try:
+        with tempfile.TemporaryDirectory() as temp, ExitStack() as rollback:
+            output = Path(temp) / "bundle"
+            command = [sys.executable, "-B", str(builder), "--output-dir", str(output)]
+            if needs_scratch:
+                command.extend(["--scratch", str(Path(temp) / "scratch")])
+            swap(builder, source, updated)
+            rollback.callback(restore, builder, updated, source, conflicts)
+            subprocess.run(
+                command,
+                cwd=ROOT,
+                check=True,
+                stdout=sys.stderr,
+                timeout=60,
+                env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+            )
+            if {p.name for p in output.iterdir()} != set(ARTIFACTS):
+                raise ValueError("builder must deliver the five module report files")
+            check_bundle(output, expected, builder)
+            if builder.read_bytes() != updated:
+                raise Conflict(f"{builder.relative_to(ROOT)} changed during the build")
+            for name in ARTIFACTS:
+                path = folder / name
+                new = (output / name).read_bytes()
+                swap(path, delivered[name], new)
+                rollback.callback(restore, path, new, delivered[name], conflicts)
+            rollback.pop_all()
+    except Exception as exc:
+        if conflicts:
+            raise Conflict(
+                f"{exc}; " + "; ".join(conflicts) + "; resolve the edits and rerun"
+            ) from exc
+        raise
 
 
 def advance(path, dry):
@@ -219,6 +316,7 @@ def advance(path, dry):
     history, last, needs_scratch = builder_history(source)
     current = history[-1]
     repeat = all(current[k] == v for k, v in request.items())
+    delivered = {name: (folder / name).read_bytes() for name in ARTIFACTS}
     check_bundle(folder, history, builder if repeat else None)
     if repeat:
         status, revision = "unchanged", current["revision"]
@@ -232,7 +330,15 @@ def advance(path, dry):
         updated = append_row(source, last, row)
         status = "planned" if dry else "advanced"
         if not dry:
-            rebuild(builder, source, updated, folder, [*history, row], needs_scratch)
+            rebuild(
+                builder,
+                source,
+                updated,
+                folder,
+                [*history, row],
+                needs_scratch,
+                delivered,
+            )
     return {
         "slug": slug,
         "status": status,
