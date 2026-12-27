@@ -1,1 +1,2 @@
 - `advance_report_revision` appends an approved module report revision, runs the builder and checks the delivered history and file digests.
+- `advance_report_revision` refuses a repeat request whose bound calculation sources changed since the build, refuses empty or non-finite `results.json`, and keeps files edited by another writer during an advance instead of overwriting or rolling them back.
