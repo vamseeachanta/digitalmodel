@@ -45,6 +45,18 @@ from itertools import pairwise
 from typing import Sequence
 
 FS_THREE_MESH = 1.25
+MIN_REFINEMENT_RATIO = 1.1
+
+
+def _below_min_ratio(r: float) -> bool:
+    """True when r is under 1.1; a ratio within 1e-9 of 1.1 is on the limit.
+
+    Decimal sizes such as 1.1 and 1.21 give 1.21 / 1.1 = 1.0999999999999999,
+    which a strict comparison would refuse (#9059).
+    """
+    if math.isclose(r, MIN_REFINEMENT_RATIO, rel_tol=1e-9):
+        return False
+    return r < MIN_REFINEMENT_RATIO
 
 
 class GridConvergenceError(ValueError):
@@ -92,7 +104,7 @@ def grid_convergence(
     if not (0 < h1 < h2 < h3):
         raise GridConvergenceError(f"sizes must increase fine -> coarse, got {h}")
     r21, r32 = h2 / h1, h3 / h2
-    if min(r21, r32) < 1.1:
+    if _below_min_ratio(min(r21, r32)):
         raise GridConvergenceError(
             f"refinement ratios too close to 1 for a usable estimate: r21={r21:.3f}, r32={r32:.3f}"
         )
@@ -248,7 +260,7 @@ def mesh_independence(
         raise GridConvergenceError("relative GCI requires finite nonzero values")
 
     ratios = [b / a for a, b in pairwise(sizes)]
-    if min(ratios) < 1.1:
+    if _below_min_ratio(min(ratios)):
         raise GridConvergenceError("refinement ratios must be at least 1.1")
     # Positive-order power laws have increasing absolute slopes vs log(h).
     slopes = [
