@@ -1,0 +1,1 @@
+- well_access: `access_multiplier_from_supply_ratio` refuses a misspelt `supply_scope` and a NaN utilisation ratio, which both returned full access; module report revision J checks `wed_calibration` on the shipped snapshot by hand (#7860).
