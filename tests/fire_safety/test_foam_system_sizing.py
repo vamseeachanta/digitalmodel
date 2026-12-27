@@ -429,7 +429,7 @@ def test_unknown_concentration_withholds_qualification():
     assert proportioner_check(Proportioner(100, 1500, 20), 1000, 10, 1).ok  # 1% x 1000 = 10
 
 
-def test_numpy_and_decimal_scalars_are_accepted():
+def test_numpy_scalars_are_accepted():
     import numpy as np
 
     result = proportioner_check(Proportioner(np.int32(100), np.float64(1500), np.int32(30),
