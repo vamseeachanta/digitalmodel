@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 from functools import lru_cache
+from digitalmodel.common import validate as common_validate
 from digitalmodel.seismic.sdof import integrate_sdof
 from digitalmodel.wind.mooring import comparison, spectrum_series
 from digitalmodel.wave_loads.loads import line_load
@@ -47,26 +48,93 @@ def water_force(time):
 
 
 def validate(config):
+    """Refuse a configuration outside the study's domain.
+
+    Accepted domain: exactly the keys of ``DEFAULT``. ``periods_s`` and
+    ``damping_ratios`` are nonempty one-dimensional sequences of finite
+    positive reals (at most five damping ratios, each below 1). ``seeds`` holds
+    at least ten distinct nonnegative Python or NumPy integers. ``mass_kg``,
+    ``max_dt_s``, ``settling_efolds`` (at least 8) and ``duration_s`` (a whole
+    number of hours) are finite positive real scalars. Booleans, NaN, None,
+    complex, masked, time and text values are refused by the shared checks.
+    """
     if set(config) != set(DEFAULT):
         raise ValueError('input keys must match the synthetic example')
     for name in ('periods_s', 'damping_ratios'):
-        v = np.asarray(config[name], dtype=float)
-        if v.ndim != 1 or not len(v) or np.any(~np.isfinite(v)) or np.any(v <= 0):
+        v = common_validate.finite_values(name, config[name])
+        if v.ndim != 1 or not len(v) or np.any(v <= 0):
             raise ValueError(name + ' must contain positive finite values')
-    if np.any(np.asarray(config['damping_ratios']) >= 1):
+    if np.any(np.asarray(config['damping_ratios'], dtype=float) >= 1):
         raise ValueError('this settling study requires undercritical damping')
     if len(config['damping_ratios']) > 5:
         raise ValueError('at most five damping curves are supported')
     seeds = config['seeds']
-    if len(seeds) < 10 or len(set(seeds)) != len(seeds) or any(type(s) is not int or s < 0 for s in seeds):
+    try:
+        values = common_validate.non_negative_values('seeds', seeds)
+    except (TypeError, ValueError) as exc:
+        raise ValueError('at least ten distinct nonnegative integer seeds required') from exc
+    integral = all(isinstance(s, (int, np.integer)) for s in seeds)
+    if values.ndim != 1 or len(values) < 10 or not integral or len(set(int(s) for s in seeds)) != len(values):
         raise ValueError('at least ten distinct nonnegative integer seeds required')
     for name in ('mass_kg', 'max_dt_s', 'settling_efolds', 'duration_s'):
-        if not np.isfinite(config[name]) or config[name] <= 0:
-            raise ValueError(name + ' must be positive and finite')
+        try:
+            common_validate.positive(name, config[name])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(name + ' must be positive and finite') from exc
     if config['settling_efolds'] < 8:
         raise ValueError('at least eight settling e-folds required')
     if config['duration_s'] < 3600 or config['duration_s'] % 3600:
         raise ValueError('duration must be a positive whole number of hours')
+
+
+# Successive step halvings must agree within this fraction for every peak.
+PEAK_TOLERANCE = .005
+MAX_HALVINGS = 7
+
+
+def _solve(cfg, period, damping, dt, winds):
+    """Water and per-seed wind responses on one grid, burn-in removed."""
+    k = cfg['mass_kg']*(2*np.pi/period)**2
+    duration = cfg['duration_s']
+    burn = int(np.ceil(cfg['settling_efolds']*period/(2*np.pi*damping)/dt))
+    n = int(round(duration/dt))
+    time = (np.arange(burn+n)-burn)*dt
+    water = water_force(time)
+    yw = response(water, dt, period, damping, cfg['mass_kg'], water.mean()/k)[burn:]
+    wind = {}
+    for seed, source in winds.items():
+        force = np.interp(time % duration, np.arange(len(source)+1)*.5, np.r_[source, source[0]])
+        y = response(force, dt, period, damping, cfg['mass_kg'], force.mean()/k)[burn:]
+        wind[seed] = (force[burn:], y)
+    return water[burn:], yw, wind
+
+
+def _peaks(solution):
+    """Peak of every reported response: water, then wind and combined per seed."""
+    water, yw, wind = solution
+    out = [np.max(np.abs(yw))]
+    for _, y in wind.values():
+        out += [np.max(np.abs(y)), np.max(np.abs(y+yw))]
+    return np.array(out)
+
+
+def converged_solution(cfg, period, damping, winds, base_dt):
+    """Halve the step until the water, every wind and every combined peak agree.
+
+    Successive peaks must differ by at most PEAK_TOLERANCE of the finer peak;
+    the finer solution is returned with its step. Raise if MAX_HALVINGS do not
+    suffice.
+    """
+    dt = base_dt
+    previous = _peaks(current := _solve(cfg, period, damping, dt, winds))
+    for _ in range(MAX_HALVINGS):
+        dt /= 2
+        current = _solve(cfg, period, damping, dt, winds)
+        peaks = _peaks(current)
+        if np.all(np.abs(peaks-previous) <= PEAK_TOLERANCE*peaks):
+            return dt, current
+        previous = peaks
+    raise ValueError("response peaks did not converge under step refinement")
 
 
 def study(config=None):
@@ -74,42 +142,27 @@ def study(config=None):
 
     Source wind dt=.5 s, linearly interpolated periodically, fixed for convergence.
     Water and wind act at one generalized coordinate; no modal projection assumed.
+    The step starts at min(max_dt_s, period/40), an exact divisor of 0.5 s, and
+    halves until the water, wind and combined peaks of every seed converge.
     """
     cfg = DEFAULT.copy() if config is None else config
     validate(cfg)
     basis = comparison()
     steady = next(r['F_N'] for r in basis if r['code'] == 'OCIMF MEG4 (2018)')
     duration = cfg['duration_s']
-    winds = {s: .5*1.225*spectrum_series(basis[0]['U_m_s'], s, duration=duration)**2 for s in cfg['seeds']}
+    winds = {int(s): .5*1.225*spectrum_series(basis[0]['U_m_s'], int(s), duration=duration)**2
+             for s in cfg['seeds']}
     rows = []
     for period in cfg['periods_s']:
         # Divide source interval exactly, retaining a common time grid.
         base_dt = .5/np.ceil(.5/min(cfg['max_dt_s'], period/40))
         k = cfg['mass_kg']*(2*np.pi/period)**2
         for damping in cfg['damping_ratios']:
-            dt = base_dt
-            # Check the water peak near either harmonic of the 16 s forcing.
-            near_resonance = any(abs(period / t - 1) <= .1 for t in (8, 16))
-            previous = None
-            for _ in range(7):
-                burn = int(np.ceil(cfg['settling_efolds']*period/(2*np.pi*damping)/dt))
-                n = int(round(duration/dt))
-                time = (np.arange(burn+n)-burn)*dt
-                water = water_force(time)
-                yw = response(water, dt, period, damping, cfg['mass_kg'], water.mean()/k)[burn:]
-                peak = np.max(np.abs(yw))
-                if not near_resonance or (previous is not None and abs(peak-previous) <= .005*peak):
-                    break
-                previous = peak
-                dt /= 2
-            else:
-                raise ValueError("wave-current peak did not converge under step refinement")
-            for seed, source in winds.items():
-                force = np.interp(time % duration, np.arange(len(source)+1)*.5, np.r_[source, source[0]])
-                y = response(force, dt, period, damping, cfg['mass_kg'], force.mean()/k)[burn:]
-                for case, load, disp in [('wind', force[burn:], y),
-                        ('wave_current', water[burn:], yw),
-                        ('combined', force[burn:]+water[burn:], y+yw)]:
+            dt, (water, yw, wind) = converged_solution(cfg, period, damping, winds, base_dt)
+            for seed, (force, y) in wind.items():
+                for case, load, disp in [('wind', force, y),
+                        ('wave_current', water, yw),
+                        ('combined', force+water, y+yw)]:
                     peak = float(np.max(np.abs(disp)))
                     load_peak = float(np.max(np.abs(load)))
                     rows.append(dict(case=case, period_s=period, damping_ratio=damping,

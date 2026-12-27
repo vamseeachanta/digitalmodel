@@ -68,18 +68,18 @@ The CSVs retain signed means, absolute peaks, sample SD, minimum and maximum.
 <!-- generated:dynamic-summary -->
 | Case | T (s) | Damping | Mean x (m) | Peak x (m) | Peak/static peak, mean +/- SD | Peak/static 30 s, mean +/- SD |
 |---|---:|---:|---:|---:|---:|---:|
-| wind | 16 | 1% | 2.4921 | 10.305 | 1.9021 +/- 0.1851 | 2.7231 +/- 0.1991 |
-| wave_current | 16 | 1% | 342.67 | 8649.9 | 16.7073 +/- 0.0000 | 2285.8466 +/- 0.0000 |
-| combined | 16 | 1% | 345.17 | 8658.6 | 16.5758 +/- 0.0078 | 2288.1280 +/- 0.3936 |
+| wind | 16 | 1% | 2.4921 | 10.311 | 1.9033 +/- 0.1863 | 2.7249 +/- 0.2000 |
+| wave_current | 16 | 1% | 342.67 | 8653.7 | 16.7147 +/- 0.0000 | 2286.8547 +/- 0.0000 |
+| combined | 16 | 1% | 345.17 | 8662.4 | 16.5828 +/- 0.0076 | 2289.1371 +/- 0.3901 |
 | wind | 16 | 20% | 2.4921 | 5.2919 | 0.9746 +/- 0.0520 | 1.3984 +/- 0.0895 |
 | wave_current | 16 | 20% | 342.68 | 761.17 | 1.4702 +/- 0.0000 | 201.1488 +/- 0.0000 |
 | combined | 16 | 20% | 345.17 | 765.99 | 1.4664 +/- 0.0007 | 202.4223 +/- 0.0919 |
-| wind | 200 | 1% | 389.4 | 1326.9 | 1.5676 +/- 0.1243 | 2.2441 +/- 0.1086 |
-| wave_current | 200 | 1% | 53543 | 53708 | 0.6642 +/- 0.0000 | 90.8354 +/- 0.0000 |
-| combined | 200 | 1% | 53933 | 55023 | 0.6743 +/- 0.0007 | 93.0585 +/- 0.0986 |
+| wind | 200 | 1% | 389.4 | 1326.9 | 1.5677 +/- 0.1243 | 2.2441 +/- 0.1086 |
+| wave_current | 200 | 1% | 53543 | 53708 | 0.6639 +/- 0.0000 | 90.8357 +/- 0.0000 |
+| combined | 200 | 1% | 53933 | 55023 | 0.6741 +/- 0.0008 | 93.0589 +/- 0.0986 |
 | wind | 200 | 20% | 389.4 | 621.67 | 0.7349 +/- 0.0886 | 1.0514 +/- 0.0975 |
-| wave_current | 200 | 20% | 53543 | 53708 | 0.6642 +/- 0.0000 | 90.8352 +/- 0.0000 |
-| combined | 200 | 20% | 53933 | 54327 | 0.6658 +/- 0.0006 | 91.8814 +/- 0.0966 |
+| wave_current | 200 | 20% | 53543 | 53708 | 0.6639 +/- 0.0000 | 90.8357 +/- 0.0000 |
+| combined | 200 | 20% | 53933 | 54327 | 0.6656 +/- 0.0006 | 91.8818 +/- 0.0966 |
 <!-- /generated:dynamic-summary -->
 
 Table 1. Selected seed means; +/- denotes sample SD, not a confidence interval.
@@ -87,7 +87,7 @@ Displacements are metres. Huge displacements under weak synthetic stiffness
 show where this linear normalization ceases to represent a physical member.
 They cannot be used as predictions of actual geometry or clearance.
 
-At 16 s and 1% damping, the wave-current dynamic/static-peak ratio is 16.707.
+At 16 s and 1% damping, the wave-current dynamic/static-peak ratio is 16.715.
 The nonzero current mean explains why the total-force ratio differs from
 the pure harmonic resonance factor 1/(2 zeta) = 50. At 200 s, the same
 water-force ratio is 0.664: rapid wave fluctuations are filtered while the
@@ -108,10 +108,15 @@ Figure 2. Seed-mean A30 on the same period grid and damping patterns.
 
 ## Verification and numerical limits
 
-The time step divides 0.5 s exactly and is no greater than min(0.25 s,Tn/40).
-Within 10% of 16 s or 8 s, the study halves the step until successive
-wave-current peaks differ by at most 0.5% of the finer peak. The wind and
-combined cases use that same refined grid.
+The starting time step divides 0.5 s exactly and is no greater than
+min(0.25 s,Tn/40). For every period and damping ratio the study halves the
+step until the wave-current peak and the wind and combined peaks of every
+seed each differ by at most 0.5% from the previous step, relative to the
+finer peak, and reports the finer solution; seven halvings without agreement
+raise an error. At 7.7 s, 0.5% damping, seed 8 the wind peak is 2.843963 m
+at 1/48 s against 2.847412 m from the frequency-domain steady state (0.12%
+low). A criterion on the wave-current peak alone stops at
+1/12 s with 2.790774 m (1.99% low).
 The source record repeats periodically during settling. Initial displacement
 is mean force/k, initial velocity zero. At least eight decay e-folds are
 discarded: 8 Tn/(2 pi zeta), up to 25465 s at 200 s and 1% damping.
@@ -138,7 +143,8 @@ Independent tests check:
   e-folds and comparing consecutive retained periodic hours changes peaks by
   less than 0.1%. These bounds apply to integration, not source bandwidth.
   Halving the step for resonant 16 s wave-current response also satisfies the
-  1.5% peak-change bound.
+  1.5% peak-change bound. The study itself applies the tighter 0.5% bound to
+  every reported peak.
 
 | Record duration (s) | Apeak, mean +/- SD | A30, mean +/- SD |
 | ---: | ---: | ---: |

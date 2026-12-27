@@ -68,3 +68,64 @@ def test_fractional_damping(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["report", "--input", str(config), "--output", str(tmp_path)])
     dynamic_report.main()
     assert "| wave_current | 20 | 0.5% |" in (tmp_path / "dynamic-tables.md").read_text()
+
+
+def _spectral_peak(force_of_time, period, damping, per_second=96):
+    """Periodic steady-state peak by transfer function; no time integrator."""
+    t = np.arange(3600*per_second)/per_second
+    force = force_of_time(t)
+    r = np.fft.rfftfreq(len(force), 1/per_second)*period
+    x = np.fft.irfft(np.fft.rfft(force)/(1-r*r+2j*damping*r), n=len(force))
+    return np.abs(x).max()/(1000*(2*np.pi/period)**2)
+
+
+def test_wind_and_combined_peaks_converge_independently():
+    # The water peak alone converges at 1/12 s, where this wind peak is 1.99% low.
+    from digitalmodel.wind.mooring import comparison, spectrum_series
+    source = .5*1.225*spectrum_series(comparison()[0]["U_m_s"], 8)**2
+    wind = lambda t: np.interp(t, np.arange(len(source)+1)*.5, np.r_[source, source[0]])
+    rows = dynamic.study(dict(dynamic.DEFAULT, periods_s=[7.7], damping_ratios=[.005]))
+    got = {r["case"]: r["peak_response_m"] for r in rows if r["seed"] == 8}
+    expected_wind = _spectral_peak(wind, 7.7, .005)
+    assert expected_wind == pytest.approx(2.847412, abs=2e-5)
+    assert got["wind"] == pytest.approx(expected_wind, rel=.005)
+    combined = _spectral_peak(lambda t: wind(t)+dynamic.water_force(t), 7.7, .005)
+    assert got["combined"] == pytest.approx(combined, rel=.005)
+
+
+def test_refinement_waits_for_every_peak(monkeypatch):
+    # Water converges at once; one wind seed keeps moving until the fourth step.
+    wind_peaks = iter([1., 1.1, 1.2, 1.201, 1.2011])
+    monkeypatch.setattr(dynamic, "_solve", lambda cfg, p, z, dt, winds: dt)
+    monkeypatch.setattr(dynamic, "_peaks", lambda dt: np.array([5., next(wind_peaks)]))
+    dt, solution = dynamic.converged_solution(None, 10, .01, {}, .25)
+    assert dt == solution == .25/8
+
+
+def test_refinement_refuses_unconverged_wind(monkeypatch):
+    wind_peaks = iter(np.arange(1, 10.))
+    monkeypatch.setattr(dynamic, "_solve", lambda cfg, p, z, dt, winds: dt)
+    monkeypatch.setattr(dynamic, "_peaks", lambda dt: np.array([5., next(wind_peaks)]))
+    with pytest.raises(ValueError, match="converge"):
+        dynamic.converged_solution(None, 10, .01, {}, .25)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("mass_kg", True), ("mass_kg", np.bool_(True)), ("mass_kg", float("nan")),
+    ("mass_kg", None), ("mass_kg", 1000+0j), ("mass_kg", "1000"),
+    ("mass_kg", np.timedelta64(1000, "s")), ("max_dt_s", np.datetime64("2026-01-01")),
+    ("periods_s", [True, 2.]), ("periods_s", [np.nan]), ("periods_s", [1+0j]),
+    ("periods_s", np.ma.masked_array([1., 2.], mask=[0, 1])), ("periods_s", ["5"]),
+    ("periods_s", np.array([10], dtype="timedelta64[s]")), ("periods_s", [None]),
+    ("damping_ratios", [np.bool_(True)]), ("seeds", list(range(9))+[True]),
+    ("seeds", list(range(9))+[np.timedelta64(9, "s")]), ("seeds", list(range(9))+[9.]),
+    ("seeds", list(range(9))+[np.nan]), ("seeds", list(range(9))+[-1]),
+])
+def test_config_domain(key, value):
+    with pytest.raises(ValueError):
+        dynamic.validate(dict(dynamic.DEFAULT, **{key: value}))
+
+
+def test_config_accepts_numpy_integers():
+    dynamic.validate(dict(dynamic.DEFAULT, seeds=list(np.arange(10, dtype=np.int32)),
+                          mass_kg=np.int32(1000), periods_s=np.array([16], dtype=np.int32)))
