@@ -1,0 +1,1 @@
+- `panel_stress` table writer for the ANSYS results export block (#6787): pending.
