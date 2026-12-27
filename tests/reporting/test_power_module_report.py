@@ -294,6 +294,13 @@ def test_wrong_commissioning_value_fails_oracle():
         assert_commissioning_oracle(case)
 
 
+def test_f20_counted_once_fails_oracle():
+    case = builder().calculate()["commissioning"]
+    case["f20_duplicate"] = {"passed": 0, "failed": 1, "not_run": 5, "errors": []}  # a retest replacing the pass
+    with pytest.raises(AssertionError):
+        assert_commissioning_oracle(case)
+
+
 def test_committed_results_match_hand_calculation():
     assert_oracle(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
