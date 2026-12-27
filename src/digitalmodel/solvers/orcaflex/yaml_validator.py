@@ -54,6 +54,8 @@ class ValidationResult:
     format_detected: str = ""  # "flat" or "include-based" or "hybrid" or "unknown"
 
     starting_shapes: list[StartingShapeFinding] = field(default_factory=list)
+    # File name -> the UnitsSystem and unit names that file states (#2519).
+    units: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @property
     def errors(self) -> list[ValidationIssue]:
@@ -180,6 +182,44 @@ def _check_water_depth(container, result, filename):
             Severity.ERROR, f"WaterDepth must be numeric, finite and positive, got {got}",
             file=filename, prop="WaterDepth",
         )
+
+
+UNITS_SYSTEMS = ("SI", "US", "User")
+USER_UNIT_KEYS = ("LengthUnits", "MassUnits", "ForceUnits", "TemperatureUnits")
+
+
+def _check_units(container, result, filename):
+    """Check and record the UnitsSystem a General section or fragment states.
+
+    Accepted: ``SI``, ``US`` or ``User`` written exactly; with ``User`` each
+    stated unit name must be nonblank text. Any other value, unit names
+    under ``SI`` or ``US``, and a non-text unit name are errors (#2519).
+    An absent key or ``~`` is not inferred; unit names stated without it
+    are checked and recorded, since another include can state the system.
+    """
+    stated = {}
+    system = container.get("UnitsSystem")
+    if system is not None:
+        if type(system) is not str or system not in UNITS_SYSTEMS:
+            result.add(Severity.ERROR, f"UnitsSystem must be one of {UNITS_SYSTEMS}, "
+                       f"got {system!r}", file=filename, prop="UnitsSystem")
+            return
+        stated["UnitsSystem"] = system
+    for key in USER_UNIT_KEYS:
+        if key not in container:
+            continue
+        value = container[key]
+        if system in ("SI", "US"):
+            result.add(Severity.ERROR, f"{key} needs UnitsSystem: User, got UnitsSystem "
+                       f"{system!r}", file=filename, prop=key)
+            return
+        if type(value) is not str or not value.strip():
+            result.add(Severity.ERROR, f"{key} must be a nonblank unit name, got {value!r}",
+                       file=filename, prop=key)
+            return
+        stated[key] = value
+    if stated:
+        result.units[filename] = stated
 
 
 def _add_source_issues(result, source_issues, filename):
@@ -329,6 +369,7 @@ class OrcaFlexYAMLValidator:
             file_result = self.validate_file(yml_file)
             result.issues.extend(file_result.issues)
             result.starting_shapes.extend(file_result.starting_shapes)
+            result.units.update(file_result.units)
             if not file_result.valid:
                 result.valid = False
 
@@ -483,6 +524,7 @@ class OrcaFlexYAMLValidator:
         """Validate a fragment file (bare properties, not wrapped in a section)."""
         self._check_invalid_properties_recursive(data, result, filename)
         _check_water_depth(data, result, filename)
+        _check_units(data, result, filename)
 
         # Check for wave properties at top level (valid only inside WaveTrains list)
         for prop in WAVE_TRAIN_ONLY_PROPERTIES:
@@ -555,6 +597,7 @@ class OrcaFlexYAMLValidator:
     def _validate_general(self, gen: dict, result: ValidationResult, filename: str) -> None:
         """Validate General section properties."""
         self._check_invalid_properties(gen, result, filename)
+        _check_units(gen, result, filename)
 
         # StageDuration should be a list of positive numbers
         if "StageDuration" in gen:
