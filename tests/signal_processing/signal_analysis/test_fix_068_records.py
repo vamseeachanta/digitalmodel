@@ -320,3 +320,143 @@ def test_summary_text_unavailable():
             "rainflow": {"statistics": {"total_cycles": 64.0, "max_range": 20.0,
                                         "mean_range": 20.0}}}
     assert "Mean: 5.00" in summary_text(done) and "Cycles: 64.0" in summary_text(done)
+
+
+def run_job(tmp_path, monkeypatch, config):
+    job = tmp_path / "job.json"
+    job.write_text(json.dumps(config))
+    monkeypatch.setattr(sys, "argv", ["analysis", "--config", str(job)])
+    return cli.main()
+
+
+PREPROCESS = {"preprocessing": {"enable": True}, "output": {"plots": {"enable": False}}}
+
+
+def test_preprocess_excel_timestamps(tmp_path):
+    pytest.importorskip("openpyxl")
+    path = tmp_path / "load.xlsx"
+    tone = np.cos(2 * np.pi * np.arange(256) / 8)
+    pd.DataFrame({"Time": excel_times(), "Tension": tone}).to_excel(path, index=False)
+    result = TimeSeriesAnalyzer(PREPROCESS).process_file(path)
+    assert peak(result) == pytest.approx(1.25)  # 10 Hz / 8 samples per cycle
+    assert result["analysis_complete"]
+
+
+def test_preprocess_calendar_dates():
+    # Python dates one day apart; the missing middle value is 10 + 40 × 1/2.
+    days = pd.Series([pd.Timestamp("2026-01-01").date() + pd.Timedelta(days=d)
+                      for d in range(3)], dtype=object)
+    df = pd.DataFrame({"Time": days, "Tension": [10, np.nan, 50]})
+    out = GenericTimeSeriesReader().preprocess(df, {"time": "Time", "data_columns": ["Tension"]})
+    assert out.Tension.tolist() == [10, 30, 50]
+    assert out.Time.equals(df.Time)  # the time column is left as read
+
+
+def nonuniform_record(path):
+    # 32 repetitions of the offsets below, 800 ms per repetition; the median
+    # step 120 ms gives 8.333 Hz and a false 8.333 / 8 = 1.041667 Hz peak.
+    offsets = np.array([0, 120, 240, 360, 480, 600, 660, 720]) / 1000
+    t = (offsets + 0.8 * np.arange(32)[:, None]).ravel()
+    pd.DataFrame({"Time": t, "Tension": np.cos(2 * np.pi * t / 0.8)}).to_csv(path, index=False)
+    return path
+
+
+@pytest.mark.parametrize("fft", [True, False])
+def test_nonuniform_times(tmp_path, fft):
+    config = {"analysis": {"fft": {"enable": fft}}, "output": {"plots": {"enable": False}}}
+    result = TimeSeriesAnalyzer(config).process_file(nonuniform_record(tmp_path / "n.csv"))
+    assert result["validation"]["statistics"]["uniform_sampling"] is False
+    # Rainflow alone does not use the time axis; the FFT does.
+    assert result["analysis_complete"] is (not fft)
+
+
+def test_nonuniform_times_fail_the_cli(tmp_path, monkeypatch):
+    config = {"input": {"mode": "single", "file_path": str(nonuniform_record(tmp_path / "n.csv"))},
+              "output": {"plots": {"enable": False}, "directory": str(tmp_path / "out")}}
+    assert run_job(tmp_path, monkeypatch, config) == 1
+
+
+def test_flat_exports_keep_every_result(tmp_path, monkeypatch, capsys):
+    files = [record(tmp_path / str(a) / "load.csv", 20, [0, a, 0, -a] * 64) for a in (10, 40)]
+    out = tmp_path / "out"
+    config = {"input": {"mode": "list", "file_list": [str(f) for f in files]},
+              "output": {"plots": {"enable": False}, "directory": str(out),
+                         "organization": {"by_file": False}}}
+    assert run_job(tmp_path, monkeypatch, config) == 0
+    ranges = [pd.read_csv(p)["range"].max() for p in out.glob("rainflow_*.csv")]
+    assert sorted(ranges) == [20, 80]
+
+
+def test_export_never_replaces_the_input(tmp_path, monkeypatch):
+    out = tmp_path / "out"
+    path = record(out / "rainflow_Tension.csv", 20, [0, 10, 0, -10] * 64)
+    original = path.read_bytes()
+    config = {"input": {"mode": "single", "file_path": str(path)},
+              "output": {"plots": {"enable": False}, "directory": str(out),
+                         "organization": {"by_file": False}}}
+    assert run_job(tmp_path, monkeypatch, config) == 0
+    assert path.read_bytes() == original
+    assert pd.read_csv(out / "rainflow_Tension_2.csv")["range"].max() == 20
+
+
+def test_same_safe_names(tmp_path):
+    path = tmp_path / "two.csv"
+    pd.DataFrame({"Time": np.arange(256) / 20, "Tension A": [0, 10, 0, -10] * 64,
+                  "Tension_A": [0, 40, 0, -40] * 64}).to_csv(path, index=False)
+    mapping = {"time": "Time", "data_columns": ["Tension A", "Tension_A"]}
+    config = {"output": {"plots": {"enable": False}}, "analysis": {"fft": {"enable": False}}}
+    result = TimeSeriesAnalyzer(config).process_file(path, mapping, tmp_path / "out")
+    exports = [result["columns"][c]["exports"]["rainflow"] for c in ("Tension A", "Tension_A")]
+    assert [pd.read_csv(p)["range"].max() for p in exports] == [20, 80]
+
+
+def force_record(path, force):
+    pd.DataFrame({"Time": np.arange(256) / 20, "Tension": [0, 10, 0, -10] * 64,
+                  **force}).to_csv(path, index=False)
+    return path
+
+
+@pytest.mark.parametrize("column_mapping", [
+    # Force present but entirely empty, named by original_name only.
+    {"manual": {"time": "Time", "data_columns": ["Tension", {"original_name": "Force"}]}},
+    {"manual": {"time": "Time", "data_columns": ["Tension", {"name": None, "original_name": "Force"}]}},
+])
+def test_original_name_is_validated(tmp_path, monkeypatch, column_mapping):
+    path = force_record(tmp_path / "f.csv", {"Force": [np.nan] * 256})
+    config = {"input": {"mode": "single", "file_path": str(path)}, "column_mapping": column_mapping,
+              "output": {"plots": {"enable": False}, "directory": str(tmp_path / "out")}}
+    assert run_job(tmp_path, monkeypatch, config) == 1
+
+
+@pytest.mark.parametrize("requested", [["Tension", "Force"],
+                                       ["Tension", {"name": "Force"}]])
+def test_profile_missing_column_fails(tmp_path, monkeypatch, requested):
+    path = force_record(tmp_path / "f.csv", {})
+    profile = {"time": "Time", "data_columns": requested}
+    config = {"input": {"mode": "single", "file_path": str(path)},
+              "column_mapping": {"active_profile": "p", "profiles": {"p": profile}},
+              "output": {"plots": {"enable": False}, "directory": str(tmp_path / "out")}}
+    assert run_job(tmp_path, monkeypatch, config) == 1
+
+
+def test_optional_missing_column_is_skipped(tmp_path):
+    path = force_record(tmp_path / "f.csv", {})
+    mapping = {"time": "Time", "data_columns": ["Tension", {"name": "Force", "optional": True}]}
+    reader = GenericTimeSeriesReader()
+    df, mapping = reader.read_file(path, mapping)
+    assert reader.validate_data(df, mapping)["valid"]
+    report = reader.validate_data(df, {"time": "Time", "data_columns": ["Tension", "Force"]})
+    assert not report["valid"] and "Required column 'Force' not found" in report["errors"]
+
+
+@pytest.mark.parametrize("time,tension,valid", [
+    (np.arange(4, dtype=np.int32), np.array([0, 10, 0, -10], dtype=np.int32), True),
+    ([0, np.nan, 2, 3], [0., 10, 0, -10], False),       # bad time: file fails, no crash
+    (np.arange(4) / 2, [np.nan] * 4, False),             # wholly missing measurement
+    ([True, False, True, False], [0., 10, 0, -10], False),
+])
+def test_preprocess_unusual_inputs(tmp_path, time, tension, valid):
+    path = tmp_path / "u.csv"
+    pd.DataFrame({"Time": time, "Tension": tension}).to_csv(path, index=False)
+    config = {**PREPROCESS, "analysis": {"fft": {"enable": False}}}
+    assert TimeSeriesAnalyzer(config).process_file(path)["analysis_complete"] is valid

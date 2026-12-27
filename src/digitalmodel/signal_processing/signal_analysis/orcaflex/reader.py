@@ -40,6 +40,38 @@ def elapsed_seconds(values: pd.Series, name: str) -> np.ndarray:
     return times
 
 
+def column_name(col_spec):
+    """DataFrame column named by one ``data_columns`` entry.
+
+    A text entry is the column itself. A dict entry names it by ``name``,
+    or by ``original_name`` when ``name`` is absent or None. Every reader
+    and analyser step resolves entries through this function, so that the
+    column checked by ``validate_mapping`` is the one validated and analysed.
+    """
+    if isinstance(col_spec, dict):
+        name = col_spec.get('name')
+        return col_spec.get('original_name') if name is None else name
+    return col_spec
+
+
+def column_required(col_spec) -> bool:
+    """False only for a dict entry marked ``optional``."""
+    return not (isinstance(col_spec, dict) and col_spec.get('optional'))
+
+
+def uniform_steps(times: np.ndarray) -> bool:
+    """True when every interval equals the mean interval.
+
+    Accepted domain: finite, strictly increasing float seconds with at least
+    two samples (``validate_data`` checks this first). The tolerance is a
+    relative 1e-6 of the mean interval plus 1 µs, the resolution of
+    datetime values read from Excel.
+    """
+    steps = np.diff(times)
+    mean = (times[-1] - times[0]) / steps.size
+    return bool(np.allclose(steps, mean, rtol=1e-6, atol=1e-6))
+
+
 class GenericTimeSeriesReader:
     """Flexible time series data reader with auto-detection capabilities"""
     
@@ -352,14 +384,15 @@ class GenericTimeSeriesReader:
         elif 'data_columns' in profile:
             for col_spec in profile['data_columns']:
                 if isinstance(col_spec, str):
-                    if col_spec in df.columns:
-                        mapping['data_columns'].append({
-                            'name': col_spec,
-                            'original_name': col_spec,
-                            'units': profile.get('units', '')
-                        })
+                    # A requested column is kept even when absent, so that
+                    # validation fails instead of dropping it silently.
+                    mapping['data_columns'].append({
+                        'name': col_spec,
+                        'original_name': col_spec,
+                        'units': profile.get('units', '')
+                    })
                 elif isinstance(col_spec, dict):
-                    if col_spec.get('name') in df.columns:
+                    if column_name(col_spec) in df.columns or column_required(col_spec):
                         mapping['data_columns'].append(col_spec)
         
         return mapping
@@ -387,14 +420,11 @@ class GenericTimeSeriesReader:
             return True  # Allow empty data columns
             
         for col_spec in mapping['data_columns']:
-            if isinstance(col_spec, dict):
-                col_name = col_spec.get('name', col_spec.get('original_name'))
-            else:
-                col_name = col_spec
-                
+            col_name = column_name(col_spec)
+
             if col_name not in df.columns:
                 # Check if optional
-                if isinstance(col_spec, dict) and col_spec.get('optional'):
+                if not column_required(col_spec):
                     continue
                 logger.error(f"Data column '{col_name}' not found")
                 return False
@@ -437,17 +467,20 @@ class GenericTimeSeriesReader:
                     results['warnings'].append(f"Found {gaps} time gaps")
                 results['statistics']['sampling_rate'] = 1.0 / dt_median
                 results['statistics']['duration'] = times[-1] - times[0]
+                # An ordinary FFT needs equal intervals; the analyser fails
+                # the file when the spectrum is requested and this is False.
+                results['statistics']['uniform_sampling'] = uniform_steps(times)
 
         # Check data columns
         for col_spec in mapping.get('data_columns', []):
-            if isinstance(col_spec, dict):
-                col_name = col_spec.get('name')
-            else:
-                col_name = col_spec
-                
+            col_name = column_name(col_spec)
+
             if col_name not in df.columns:
+                if column_required(col_spec):
+                    results['valid'] = False
+                    results['errors'].append(f"Required column '{col_name}' not found")
                 continue
-                
+
             col_data = df[col_name]
             
             if (col_data.dtype.kind not in "iuf" or not col_data.notna().any()
@@ -490,53 +523,63 @@ class GenericTimeSeriesReader:
             
         Returns:
             Preprocessed DataFrame
+
+        Accepted domain: the time column in any form ``elapsed_seconds``
+        accepts (numeric seconds or milliseconds, datetimes, dates,
+        timedeltas); gaps are interpolated against elapsed seconds. Only
+        real-valued measurement columns named by the mapping are changed.
+        A time column that ``elapsed_seconds`` refuses (NaN, NaT, None,
+        booleans, complex, text) is not an error here, because
+        ``validate_data`` has already failed the file; interpolation then
+        uses sample position.
         """
         df = df.copy()
-        
-        # Use elapsed coordinates for both original and outlier-created gaps.
+        # Only real-valued measurement columns are filled; the time column,
+        # other columns (text, flags) and non-numeric measurements, which
+        # validate_data has already refused, are left as read.
+        columns = [name for name in map(column_name, mapping.get('data_columns', []))
+                   if name in df.columns and df[name].dtype.kind in "iuf"]
+
+        # Use elapsed seconds as the coordinate for both original and
+        # outlier-created gaps, so that datetime, date and millisecond time
+        # columns interpolate like numeric seconds. A time column that does
+        # not convert (validate_data has already failed the file) falls back
+        # to sample position.
         original_index = df.index
         time_col = mapping.get("time")
+        interpolation = "linear"
         if time_col is not None:
-            df.index = df[time_col]
-        interpolation = "index" if time_col is not None else "linear"
+            try:
+                df.index = pd.Index(elapsed_seconds(df[time_col], str(time_col)))
+                interpolation = "index"
+            except (TypeError, ValueError):
+                pass
 
         # Fill gaps
-        if fill_gaps:
+        if fill_gaps and columns:
             method = self.config.get('fill_na_method', 'interpolate')
             if method == 'interpolate':
-                df = df.interpolate(method=interpolation)
+                df[columns] = df[columns].interpolate(method=interpolation)
             elif method == 'forward':
-                df = df.fillna(method='ffill')
+                df[columns] = df[columns].ffill()
             elif method == 'backward':
-                df = df.fillna(method='bfill')
+                df[columns] = df[columns].bfill()
         
         # Remove outliers
         if remove_outliers:
             threshold = self.config.get('outlier_threshold', 5)
-            for col_spec in mapping.get('data_columns', []):
-                if isinstance(col_spec, dict):
-                    col_name = col_spec.get('name')
-                else:
-                    col_name = col_spec
-                    
-                if col_name in df.columns:
-                    col_data = df[col_name]
-                    z_scores = np.abs((col_data - col_data.mean()) / col_data.std())
-                    df.loc[z_scores > threshold, col_name] = np.nan
-                    df[col_name] = df[col_name].interpolate(method=interpolation)
+            for col_name in columns:
+                col_data = df[col_name].astype(float)
+                z_scores = np.abs((col_data - col_data.mean()) / col_data.std())
+                col_data[z_scores > threshold] = np.nan
+                df[col_name] = col_data.interpolate(method=interpolation)
         
         df.index = original_index
 
         # Detrend
         if detrend:
             from scipy import signal
-            for col_spec in mapping.get('data_columns', []):
-                if isinstance(col_spec, dict):
-                    col_name = col_spec.get('name')
-                else:
-                    col_name = col_spec
-                    
-                if col_name in df.columns:
-                    df[col_name] = signal.detrend(df[col_name])
+            for col_name in columns:
+                df[col_name] = signal.detrend(df[col_name])
         
         return df

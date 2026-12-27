@@ -17,7 +17,7 @@ from digitalmodel.common.validate import finite, positive
 from ..core.rainflow import RainflowCounter
 from ..core.spectral import SpectralAnalyzer
 from ..core.timeseries import TimeSeriesProcessor
-from .reader import GenericTimeSeriesReader
+from .reader import GenericTimeSeriesReader, column_name
 from .error_handling import SafeAnalyzer, ErrorHandler, safe_analysis
 
 logger = logging.getLogger(__name__)
@@ -76,6 +76,26 @@ Rainflow:
 Cycles: {_shown(cycles, 1)}
 Max Range: {_shown(rainflow_stats.get('max_range'))}
 Mean Range: {_shown(rainflow_stats.get('mean_range'))}"""
+
+
+def reserve_path(directory: Path, stem: str, suffix: str) -> Path:
+    """Create and return a new, empty file ``stem`` + ``suffix`` in ``directory``.
+
+    An existing file is never replaced: the name takes ``_2``, ``_3`` ...
+    until exclusive creation succeeds. Exclusive creation is atomic across
+    threads and processes, so two results (two files in one flat output
+    directory, or columns such as ``Tension A`` and ``Tension_A`` whose safe
+    names agree) and the job's own input files always keep distinct paths.
+    """
+    path = directory / f"{stem}{suffix}"
+    number = 1
+    while True:
+        try:
+            with open(path, "x"):
+                return path
+        except FileExistsError:
+            number += 1
+            path = directory / f"{stem}_{number}{suffix}"
 
 
 class TimeSeriesAnalyzer:
@@ -141,6 +161,15 @@ class TimeSeriesAnalyzer:
         
         # Validate data
         validation = self.reader.validate_data(df, mapping)
+        # An ordinary FFT assumes equal intervals: unequal timestamps would
+        # give a wrong frequency axis (the review case of 60 and 120 ms steps
+        # gave 1.041667 Hz for a 1.25 Hz tone), so they fail the file.
+        analysis_cfg = self.config.get("analysis", {})
+        if (analysis_cfg.get("fft", {}).get("enable", True)
+                and validation["statistics"].get("uniform_sampling") is False):
+            validation["valid"] = False
+            validation["errors"].append(
+                "Time intervals are not uniform; the FFT needs equally spaced samples")
         if validation['warnings']:
             for warning in validation['warnings']:
                 logger.warning(warning)
@@ -175,13 +204,9 @@ class TimeSeriesAnalyzer:
         time_data = df[time_col].values if time_col is not None else np.arange(len(df))
         
         for col_spec in mapping.get('data_columns', []):
-            if isinstance(col_spec, dict):
-                col_name = col_spec.get('name')
-                col_info = col_spec
-            else:
-                col_name = col_spec
-                col_info = {'name': col_name}
-            
+            col_name = column_name(col_spec)
+            col_info = col_spec if isinstance(col_spec, dict) else {'name': col_name}
+
             if col_name not in df.columns:
                 continue
             
@@ -426,7 +451,8 @@ class TimeSeriesAnalyzer:
             if 'cycles' in col_results.get('rainflow', {}):
                 cycles = col_results['rainflow']['cycles']
                 if isinstance(cycles, pd.DataFrame):
-                    csv_path = output_dir / f"rainflow_{safe_name}.csv"
+                    csv_path = reserve_path(output_dir, f"rainflow_{safe_name}", ".csv")
+                    col_results.setdefault('exports', {})['rainflow'] = str(csv_path)
                     cycles.to_csv(csv_path, index=False)
                     logger.info(f"Exported rainflow cycles: {csv_path}")
             
@@ -434,7 +460,8 @@ class TimeSeriesAnalyzer:
             if 'window_fft' in col_results.get('spectral', {}):
                 spectrum = col_results['spectral']['window_fft']
                 if isinstance(spectrum, pd.DataFrame):
-                    csv_path = output_dir / f"fft_{safe_name}.csv"
+                    csv_path = reserve_path(output_dir, f"fft_{safe_name}", ".csv")
+                    col_results.setdefault('exports', {})['fft'] = str(csv_path)
                     spectrum.to_csv(csv_path, index=False)
                     logger.info(f"Exported FFT spectrum: {csv_path}")
             
@@ -501,7 +528,8 @@ class TimeSeriesAnalyzer:
         plt.tight_layout()
         
         # Save figure
-        plot_path = output_dir / f"analysis_{safe_name}.png"
+        plot_path = reserve_path(output_dir, f"analysis_{safe_name}", ".png")
+        col_results.setdefault('exports', {})['plot'] = str(plot_path)
         plt.savefig(plot_path, dpi=150, bbox_inches='tight')
         plt.close(fig)
         logger.info(f"Saved plot: {plot_path}")
