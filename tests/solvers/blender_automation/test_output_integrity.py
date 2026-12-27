@@ -127,10 +127,10 @@ def test_example_preserves_inputs(wrapper, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     model = Path("examples/input/model_0.obj")
     model.parent.mkdir(parents=True)
-    model.write_text("v 9 0 0")
+    model.write_text("v 9 0 0", encoding="utf-8")
     monkeypatch.setattr(basic, "BatchProcessor", lambda **kw: BatchProcessor(wrapper))
     basic.example_batch_conversion()
-    assert model.read_text() == "v 9 0 0"
+    assert model.read_text(encoding="utf-8") == "v 9 0 0"
 
 
 def test_mooring_imports_one_assembly(wrapper, tmp_path, monkeypatch):
