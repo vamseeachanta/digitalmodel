@@ -64,10 +64,10 @@ def test_project_file_with_significant_statistic(tmp_path):
 
 def _write(tmp_path, text):
     (tmp_path / "bad.yml").write_text(text)
-    return {"vessel_class": "c", "operation": "o", "file": "bad.yml"}
+    return {"vessel_class": "cls", "operation": "op", "file": "bad.yml"}
 
 
-_HEAD = "source: s\nstatistic: rms\nvessel_classes:\n  c:\n    o:\n      roll: "
+_HEAD = "source: s\nstatistic: rms\nvessel_classes:\n  cls:\n    op:\n      roll: "
 
 
 @pytest.mark.parametrize("dof, spec, match", [
@@ -90,10 +90,10 @@ def test_refused_selections(tmp_path, dof, spec, match):
 
 
 @pytest.mark.parametrize("text, match", [
-    ("statistic: rms\nvessel_classes: {c: {o: {roll: {value: 1, unit: deg}}}}\n", "source"),
-    ("source: ''\nstatistic: rms\nvessel_classes: {c: {o: {roll: {value: 1, unit: deg}}}}\n",
+    ("statistic: rms\nvessel_classes: {cls: {op: {roll: {value: 1, unit: deg}}}}\n", "source"),
+    ("source: ''\nstatistic: rms\nvessel_classes: {cls: {op: {roll: {value: 1, unit: deg}}}}\n",
      "source"),
-    ("source: s\nstatistic: peak\nvessel_classes: {c: {o: {roll: {value: 1, unit: deg}}}}\n",
+    ("source: s\nstatistic: peak\nvessel_classes: {cls: {op: {roll: {value: 1, unit: deg}}}}\n",
      "statistic"),
     (_HEAD + "{value: .nan, unit: deg}\n", "finite"),
     (_HEAD + "{value: .inf, unit: deg}\n", "finite"),
