@@ -1,0 +1,27 @@
+# RAO read-across: plot the displacement RAOs of two vessel types side by side
+# from bundled OrcaFlex vessel-type files, offline. Both files are synthetic.
+basename: rao_analysis
+
+rao_plot:
+  displacement:
+    flag: true
+    xaxis_range: []
+    RAODirections: [0, 90]
+  seastate:
+    flag: false
+
+Files:
+  - Label: reference
+    Name: examples/workflows/rao-read-across/data/reference_barge.yml
+    vessel_name: reference_barge
+    draughts: [operating]
+  - Label: candidate
+    Name: examples/workflows/rao-read-across/data/candidate_barge.yml
+    vessel_name: candidate_barge
+    draughts: [operating]
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true

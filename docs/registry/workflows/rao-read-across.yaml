@@ -1,0 +1,12 @@
+order: 139
+id: rao-read-across
+basename: rao_analysis
+title: Displacement RAO read-across between two bundled vessel types
+input: examples/workflows/rao-read-across/input.yml
+outputs:
+  - examples/workflows/rao-read-across/results/input_reference_barge_operating_rao_amp.html
+  - examples/workflows/rao-read-across/results/input_reference_barge_operating_rao_phase.html
+  - examples/workflows/rao-read-across/results/input_candidate_barge_operating_rao_amp.html
+  - examples/workflows/rao-read-across/results/input_candidate_barge_operating_rao_phase.html
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[rao-read-across]
+runtime: offline

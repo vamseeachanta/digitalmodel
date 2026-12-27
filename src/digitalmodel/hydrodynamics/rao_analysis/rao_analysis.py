@@ -154,9 +154,11 @@ class RAOAnalysis:
             ].copy()
 
         showlegend_array = [True, False, False, False, False, False]
-        file_name = (
-            self.cfg["Analysis"]["result_folder"]
-            + self.cfg["Analysis"]["file_name_for_overwrite"]
+        # Join, not concatenate: the engine gives the folder without a
+        # trailing separator, and the plots then landed beside it (#711).
+        file_name = os.path.join(
+            self.cfg["Analysis"]["result_folder"],
+            self.cfg["Analysis"]["file_name_for_overwrite"],
         )
         vessel = quote(RAOs.attrs.get("vessel", "vessel"), safe="")
         file_name = file_name + f"_{vessel}_{quote(str(draught), safe='')}_rao_amp"
@@ -267,9 +269,11 @@ class RAOAnalysis:
             ].copy()
 
         showlegend_array = [True, False, False, False, False, False]
-        file_name = (
-            self.cfg["Analysis"]["result_folder"]
-            + self.cfg["Analysis"]["file_name_for_overwrite"]
+        # Join, not concatenate: the engine gives the folder without a
+        # trailing separator, and the plots then landed beside it (#711).
+        file_name = os.path.join(
+            self.cfg["Analysis"]["result_folder"],
+            self.cfg["Analysis"]["file_name_for_overwrite"],
         )
         vessel = quote(RAOs.attrs.get("vessel", "vessel"), safe="")
         file_name = file_name + f"_{vessel}_{quote(str(draught), safe='')}_rao_phase"
