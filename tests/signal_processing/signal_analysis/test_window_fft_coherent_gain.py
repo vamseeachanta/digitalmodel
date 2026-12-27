@@ -16,6 +16,7 @@ Tolerance 1e-9 absolute is FFT roundoff for these noise-free blocks.
 
 import numpy as np
 import pytest
+import scipy.signal
 
 from digitalmodel.signal_processing.signal_analysis.core.spectral import (
     SpectralAnalyzer,
@@ -43,16 +44,21 @@ def test_tone_amplitude_independent_of_window(window_function):
     assert spectrum.magnitude.idxmax() == BIN
 
 
-def test_hann_peak_power_matches_boxcar():
-    """Power carries the squared coherent-gain correction, so the tonal
-    peak power equals the rectangular-window value 2|X|^2/N = N*A^2/2 = 512."""
+def test_peak_power_is_one_sided_psd():
+    """Power is the one-sided PSD 2|X|^2/(fs*sum(w^2)) per Hz (#6160), so it
+    carries the window's noise bandwidth, not the coherent-gain correction.
+    Boxcar: |X| = N*A/2 = 256, sum(w^2) = 256, power 2*256**2/(100*256) = 5.12.
+    Hann: |X| = sum(w)*A/2 = 128, sum(w^2) = 3N/8 = 96,
+    power 2*128**2/(100*96) = 3.41333."""
     analyzer = SpectralAnalyzer(sampling_rate=FS)
     hann = analyzer.window_averaged_fft(_tone(), window_size=WINDOW)
     boxcar = analyzer.window_averaged_fft(
         _tone(), window_size=WINDOW, window_function="boxcar"
     )
-    assert boxcar.power.iloc[BIN] == pytest.approx(512, rel=0, abs=1e-9)
-    assert hann.power.iloc[BIN] == pytest.approx(512, rel=0, abs=1e-9)
+    assert boxcar.power.iloc[BIN] == pytest.approx(5.12, rel=0, abs=1e-9)
+    assert hann.power.iloc[BIN] == pytest.approx(
+        2 * 128**2 / (FS * 96), rel=0, abs=1e-9
+    )
 
 
 def test_numpy_integer_inputs():
@@ -83,9 +89,10 @@ def test_nan_sample_propagates():
 def test_constant_input_dc_not_doubled(window_function, dtype):
     """DC has no negative-frequency partner, so its one-sided factor is 1.
 
-    Hann: X[0] = sum(w) = 128, gain 0.5, so magnitude = 128/(256*0.5) = 1
-    and power = 128**2/(256*0.5**2) = 256. Boxcar: X[0] = 256, gain 1, so
-    magnitude 256/256 = 1 and power 256**2/256 = 256. Every other bin is 0.
+    Hann: X[0] = sum(w) = 128, gain 0.5, so magnitude = 128/(256*0.5) = 1.
+    Boxcar: X[0] = 256, gain 1, so magnitude 256/256 = 1. Power is the PSD
+    sum(w)**2/(fs*sum(w^2)) (#6160): Hann 128**2/(100*96) = 1.70667, boxcar
+    256**2/(100*256) = 2.56.
     """
     spectrum = SpectralAnalyzer(sampling_rate=FS).window_averaged_fft(
         np.ones(WINDOW, dtype=dtype), window_size=WINDOW,
@@ -94,7 +101,9 @@ def test_constant_input_dc_not_doubled(window_function, dtype):
     dc = spectrum.iloc[0]
     assert dc.frequency == 0
     assert dc.magnitude == pytest.approx(1.0, rel=0, abs=1e-12)
-    assert dc.power == pytest.approx(256.0, rel=0, abs=1e-9)
+    window = scipy.signal.get_window(window_function, WINDOW)
+    expected_power = window.sum() ** 2 / (FS * np.sum(window**2))
+    assert dc.power == pytest.approx(expected_power, rel=0, abs=1e-9)
 
 
 def test_offset_tone_keeps_amplitude_and_dc():
