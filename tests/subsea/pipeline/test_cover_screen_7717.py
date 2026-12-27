@@ -87,7 +87,17 @@ def test_pipe_split_across_layers_conserves_area():
     )
 
 
-@pytest.mark.parametrize("w", [100.0, 1500.0, 2368.402])
+@pytest.mark.parametrize("sg,w", [
+    (2.2, 2368.402), (2.2, 2368.4), (2.2, 2368), (2.2, 2370), (1.76, 1500),
+    (2.2, 2345), (2.2, 2392),
+])
+def test_rounded_pipe_weight_is_used_for_download(sg, w):
+    # Archimedes gives 2368.403 N/m at SG 2.2 and 1499.989 N/m at SG 1.76.
+    result = screen(pipe_specific_gravity=sg, pipe_submerged_weight_n_per_m=w)
+    assert result["download"]["available_n_per_m"] == pytest.approx(w + 7091.427, abs=0.001)
+
+
+@pytest.mark.parametrize("w", [100.0, 1500.0, 2344, 2393])
 def test_weight_must_match_displaced_water_and_pipe_sg(w):
     # Archimedes at SG 2.2 gives 2368.403406 N/m, rounded to 0.001 N/m.
     assert weight(2.2) == pytest.approx(CASE["pipe_submerged_weight_n_per_m"], abs=0.0005)

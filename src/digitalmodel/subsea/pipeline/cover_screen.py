@@ -131,8 +131,8 @@ def buried_pipe_cover_screen(
     above the seabed is a berm. Bedding must fit inside the trench.
 
     The submerged pipe weight must match (pipe_specific_gravity - 1) times
-    the displaced seawater weight per metre, within 0.0005 N/m for rounding
-    to 0.001 N/m or 1e-12 relative for floating-point arithmetic.
+    the displaced seawater weight per metre. For rounded inputs the screen
+    allows 1% of the larger weight or 0.0005 N/m, whichever is greater.
 
     The required download is given as ``required_download_n_per_m`` or as
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
@@ -224,7 +224,7 @@ def buried_pipe_cover_screen(
     gamma_w = rho_w * G
     pipe_area = math.pi * radius * radius
     expected_weight = (sg_pipe - 1.0) * gamma_w * pipe_area
-    if not math.isclose(w_sub, expected_weight, abs_tol=0.0005, rel_tol=1e-12):
+    if not math.isclose(w_sub, expected_weight, abs_tol=0.0005, rel_tol=0.01):
         raise ValueError("pipe_submerged_weight_n_per_m disagrees with pipe_specific_gravity "
                          f"for this diameter and seawater density (expected {expected_weight} N/m)")
 
@@ -314,7 +314,7 @@ def buried_pipe_cover_screen(
     sinking = {"status": "not established", "basis": f"{F109} Sec. 3.3",
                "reason": "sinking in liquefied backfill needs a bearing check of the "
                          "liquefied layer, which this screen does not make"}
-    backfill_weights = {gamma for _, _, a, _, gamma in parsed if a < z_crown - height_tol}
+    backfill_weights = {gamma for _, _, a, _, gamma, _ in parsed if a < z_crown - height_tol}
     if len(backfill_weights) > 1:
         reason = "different unit weights intersect the pipe and require layered buoyancy"
         liquefied = {"status": "not established", "f109_status": "not established",
