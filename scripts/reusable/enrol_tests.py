@@ -2,15 +2,15 @@
 """Apply reviewed test enrolments from the repository root. Stage new tests first.
 
 Examples:
-  python scripts/reusable/test_enrolment.py domain test-enrolment.yaml --dry
+  python scripts/reusable/enrol_tests.py domain test-enrolment.yaml --dry
     domain: solver-smoke
     paths: [tests/solvers/elmer/]
 
-  python scripts/reusable/test_enrolment.py domain test_enrollment.yaml --dry
+  python scripts/reusable/enrol_tests.py domain test_enrollment.yaml --dry
     selectors:
       tests/common/test_optimize.py: tests-infrastructure-core
 
-  python scripts/reusable/test_enrolment.py orphans approved_test_exceptions.yaml --dry
+  python scripts/reusable/enrol_tests.py orphans approved_test_exceptions.yaml --dry
     unselected:
       - issue: 2083
         reason: Only the manual publish workflow selects these files at the baseline. Adding them to automatic CI requires separate runner checks.

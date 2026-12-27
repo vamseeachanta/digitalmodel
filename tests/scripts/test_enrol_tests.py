@@ -7,7 +7,7 @@ import tomllib
 import pytest
 import yaml
 
-from scripts.reusable import test_enrolment as enrol
+from scripts.reusable import enrol_tests as enrol
 
 
 @pytest.fixture
