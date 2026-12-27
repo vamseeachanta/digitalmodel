@@ -1,4 +1,5 @@
-- Reject invalid span stiffness, unsupported coating credit and inconsistent well depths.
+- Reject invalid span stiffness, unsupported coating credit (positive CSF needs a named
+  concrete layer) and inconsistent well depths.
   Preserve zero pressure at exact balance and use the centre of volume for submerged drag.
   Correct the Zheng peak depth, net pressure basis and five calibration geometries.
   Correction to #7839 at the default KCS factors and Cstern 0 — the signed difference
