@@ -352,3 +352,29 @@ def test_openfoam_top_level_gate_modules_have_rows(register):
         assert row["class"] == cls, row
         line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
         assert text in line, (module, line)
+
+
+OPENFOAM_READ_ROWS = {
+    "src/digitalmodel/solvers/openfoam/near_wall_acceptance.py": (
+        "signed-by-design", "y_pass = (lower <= Fraction(str(measurement.y_plus_min))"),
+    "src/digitalmodel/solvers/openfoam/convergence_audit.py": (
+        "gap", 'abs(row["aitken_total"] - row["fit_total"]) / max(abs(row["fit_total"]), 1e-9) < 0.02'),
+}
+
+
+def test_openfoam_near_wall_and_audit_modules_have_rows(register):
+    """Two more top-level openfoam modules are listed at their verdict line (part of #6960)."""
+    assert set(OPENFOAM_READ_ROWS) <= enumerated_roots(register)
+    rows = {row["module"]: row for row in register["rows"]}
+    for module, (cls, text) in OPENFOAM_READ_ROWS.items():
+        row = rows[module]
+        assert row["class"] == cls, row
+        line = (ROOT / module).read_text(encoding="utf-8").splitlines()[row["line"] - 1]
+        assert text in line, (module, line)
+
+
+def test_openfoam_grid_convergence_is_read_with_no_row(register):
+    """grid_convergence.py reports a two-window drift and sets no verdict (part of #6960)."""
+    module = "src/digitalmodel/solvers/openfoam/grid_convergence.py"
+    assert module in enumerated_roots(register)
+    assert module not in {row["module"] for row in register["rows"]}
