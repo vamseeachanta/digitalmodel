@@ -182,4 +182,4 @@ Tabulated burst/collapse ratings, anisotropic envelopes, material selection,
 connections, wear, corrosion, ovality, buckling, fatigue and thermal loads are
 not evaluated. A negative hoop result illustrates pressure sign only; it is not
 a collapse resistance. This thin-wall illustration does not qualify a casing
-design. The full module report, builder and index remain open under issue #3344.
+design. The module report is in `docs/reports/modules/well_tubulars/` (issue #3344).
