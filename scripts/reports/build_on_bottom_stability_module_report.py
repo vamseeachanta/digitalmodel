@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Submerged weight, diameter-mean current, peak loads and the no-slip lateral and "
               "uplift checks with caller-supplied factors; draft for technical review"),
     package=PACKAGE,
-    reviewed_revision="569c466a41828afc9b97c45a7255f8dc760e0bad",
+    reviewed_revision="3bf22882c8eca0153300680b09f1d3da557e6412",
     builder="scripts/reports/build_on_bottom_stability_module_report.py",
     report_test="tests/reporting/test_on_bottom_stability_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "dnv_rp_f109", "simplified")]
@@ -36,7 +36,8 @@ SPEC = kit.ReportSpec(
               "(text and None raise ValueError, not TypeError) and open findings "
               "F2 to F5."},
              {"revision": "B", "date": "2026-12-26", "change":
-              "Reject NumPy arrays as scalar demands (F1). Correct the sweep description "
+              "The manifest binds the correction to the reviewed main baseline. Reject NumPy arrays "
+              "as scalar demands (F1). Correct the sweep description "
               "because the velocities and their ratio stay fixed (F2)."}],
     readme_intro=("reviews the absolute static check of\n"
                   "`src/digitalmodel/subsea/on_bottom_stability` (`dnv_rp_f109`), works one\n"

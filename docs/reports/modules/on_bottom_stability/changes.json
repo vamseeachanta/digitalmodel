@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Reject NumPy arrays as scalar demands (F1). Correct the sweep description because the velocities and their ratio stay fixed (F2).",
+    "change": "The manifest binds the correction to the reviewed main baseline. Reject NumPy arrays as scalar demands (F1). Correct the sweep description because the velocities and their ratio stay fixed (F2).",
     "date": "2026-12-26",
     "revision": "B"
   }

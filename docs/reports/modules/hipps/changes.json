@@ -5,7 +5,7 @@
     "revision": "A"
   },
   {
-    "change": "Refresh the shared limit comparison source. Worked values are unchanged.",
+    "change": "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged.",
     "date": "2026-12-26",
     "revision": "B"
   }

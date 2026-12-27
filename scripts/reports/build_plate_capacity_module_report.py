@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Plate capacity module analysis",
     subtitle="Classical elastic plate buckling, Perry-Robertson first-yield strut strength, square-plate bending and legacy stress curves",
     package=PACKAGE,
-    reviewed_revision="e2dbf7301bf7114cd0c1e2ad2d22a2a2dca8833e",
+    reviewed_revision="3bf22882c8eca0153300680b09f1d3da557e6412",
     builder="scripts/reports/build_plate_capacity_module_report.py",
     report_test="tests/reporting/test_plate_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -30,7 +30,7 @@ SPEC = kit.ReportSpec(
             + [f"tests/structural/plate_capacity/{name}.py" for name in
                ("test_elastic_buckling", "test_classical_elastic_buckling", "test_perry_robertson",
                 "test_plate_capacity_bool_inputs", "test_plate_buckling_212_rigidity")]
-            + ["src/digitalmodel/common/validate.py", "tests/structural/mesh_machine/test_supported_square.py"],
+            + ["tests/structural/mesh_machine/test_supported_square.py"],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
               "Initial module report for #7844: API inventory of the closed-form core "
               "(elastic_buckling, classical_elastic_buckling, perry_robertson), a synthetic steel "
@@ -58,7 +58,10 @@ SPEC = kit.ReportSpec(
               "arithmetic and compares the first inverse-square ordinate with elastic "
               "buckling. H7 checks the strip loads. The script now refuses applied "
               "stresses outside the assumed compression range. The linear ordinate "
-              "exceeds yield. Design capacity remains NOT_EVALUATED."}],
+              "exceeds yield. Design capacity remains NOT_EVALUATED."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "Pin the reviewed plate package on main. Bind the shared validator used at build "
+              "time by its current digest. Worked values are unchanged."}],
     readme_intro=("inventories the closed-form core of\n"
                   "`src/digitalmodel/structural/plate_capacity` (square and rectangular elastic plate\n"
                   "buckling and the Perry-Robertson first-yield strut), works a synthetic steel plate\n"
@@ -407,7 +410,9 @@ def sections(data):
 def build(scratch, output_dir):
     """Write the five deliverables."""
     data = calculate(scratch)
-    kit.build(SPEC, data, sections(data), output_dir)
+    # The shared validator changes independently of the reviewed plate package.
+    build_spec = dataclasses.replace(SPEC, sources=[*SPEC.sources, "src/digitalmodel/common/validate.py"])
+    kit.build(build_spec, data, sections(data), output_dir)
 
 
 if __name__ == "__main__":

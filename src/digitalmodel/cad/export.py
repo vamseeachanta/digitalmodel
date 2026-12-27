@@ -34,7 +34,7 @@ indices shall lie in 0 <= i < len(points). Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle
 that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m,
 where the float32 spacing is 2**-4 = 0.0625 m) is refused. Export also
-refuses a change above 1% in any triangle edge length or area.
+refuses a change above 1% in any face boundary edge length or total area.
 
 Formats:
 
@@ -424,21 +424,21 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             raise CadExportError("a triangle needs three point indices")
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
-        unit = None
+        polygon_normal = None
         prev = None  # (stored, input) normals of the previous fan triangle
         if len(indices) > 3:
-            unit = _check_convex_planar([geometry.points[i] for i in indices])
+            polygon_normal = _check_convex_planar([geometry.points[i] for i in indices])
             # The same shape tests on the float32 points that are written: rounding
             # can bend a flat polygon (a fold between fan triangles) or make it reflex.
-            _check_convex_planar([at(i) for i in indices], _STORED_PLANAR_TOL, _STORED_TURN_TOL)
-        distorted = False
+            stored_normal = _check_convex_planar(
+                [at(i) for i in indices], _STORED_PLANAR_TOL, _STORED_TURN_TOL)
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             # Each output triangle, fan or standalone: non-zero area in the input,
             # non-zero area as stored, and the stored winding that of the input.
             n = _cross(*(at(i) for i in tri))  # first: refuses non-finite points
             n_in = _cross(*(geometry.points[i] for i in tri))
-            if unit is not None and not any(n_in):
+            if polygon_normal is not None and not any(n_in):
                 # A straight vertex next to the fan start: in a polygon that has
                 # passed the convex and planar checks this fan triangle is a
                 # segment and adds no area, so it is not written. It must stay a
@@ -453,7 +453,8 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
                 raise CadExportError("triangle reversed after float32 rounding")
             # A fan triangle facing against the polygon normal (input or stored)
             # means the fan folds over itself: the polygon crosses or is concave.
-            if unit is not None and not (_dot(n_in, unit) > 0.0 and _dot(n, unit) > 0.0):
+            if polygon_normal is not None and not (
+                    _dot(n_in, polygon_normal) > 0.0 and _dot(n, polygon_normal) > 0.0):
                 raise CadExportError("fan triangle opposes the polygon normal; "
                                      "the polygon is self-intersecting or concave")
             # Adjacent fan triangles shall lie flat against each other, input and
@@ -464,13 +465,17 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             if prev is not None and _folds(prev[0], n):
                 raise CadExportError("adjacent fan triangles fold by more than "
                                      f"{_FOLD_TOL} rad; the polygon is not flat as stored")
-            distorted |= _distorted(_dot(n_in, n_in), _dot(n, n))
-            for i, j in zip(tri, tri[1:] + tri[:1]):
-                distorted |= _distorted(_edge_squared(geometry.points[i], geometry.points[j]),
-                                        _edge_squared(at(i), at(j)))
             prev = (n, n_in)
             triangles.append(tri)
-        if distorted:
+        # Fan diagonals and sliver areas depend on the starting vertex.
+        # Compare the face itself using its exact double-area vectors.
+        if polygon_normal is None:
+            polygon_normal, stored_normal = n_in, n
+        if _distorted(_dot(polygon_normal, polygon_normal), _dot(stored_normal, stored_normal)) or any(
+            _distorted(_edge_squared(geometry.points[i], geometry.points[j]),
+                       _edge_squared(at(i), at(j)))
+            for i, j in zip(indices, indices[1:] + indices[:1])
+        ):
             raise CadExportError("float32 rounding distorts an edge or area by more than 1%")
     if not triangles:
         raise CadExportError("geometry has no triangle or polygon faces to export")

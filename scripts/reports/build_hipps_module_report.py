@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/hipps"
-REVIEWED_REVISION = "40f5054be49c7c743ae31f8664266806b5c68502"
+REVIEWED_REVISION = "3bf22882c8eca0153300680b09f1d3da557e6412"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
 REVIEWED_MODULES = ["sil_analysis", "overpressure", "pressure_surge", "valve_sizing"]
 PACK_TEST = "tests/subsea/hipps/test_agent_pack_examples.py"
@@ -35,7 +35,7 @@ CHANGES = [{"revision": "A", "date": "2026-12-21", "change":
             "surge and valve-sizing values against hand calculations, review findings F1 and F2 "
             "corrected, F3 to F6 open."},
             {"revision": "B", "date": "2026-12-26", "change":
-             "Refresh the shared limit comparison source. Worked values are unchanged."}]
+             "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged."}]
 
 # All inputs are synthetic illustrations chosen for this report. They are not
 # vendor failure rates, a project design pressure or a qualified fluid basis.

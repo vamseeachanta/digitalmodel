@@ -1019,3 +1019,31 @@ def test_refuse_distorted_float32_width(tmp_path, writer):
     geometry = CadGeometry(points, (GeometryEntity("triangle", (0, 1, 2)),), M, "dxf")
     with pytest.raises(CadExportError, match="distort"):
         writer(geometry, tmp_path / "face")
+
+
+@pytest.mark.parametrize("count,radius,x", [(64, 0.1, 500), (360, 0.5, 100)])
+def test_polygon_fidelity_uses_boundary_and_total_area(tmp_path, count, radius, x):
+    # Regular n-gon area from n equal isosceles triangles about the centre.
+    step = math.tau / count
+    points = [(x + radius * math.cos(i * step), radius * math.sin(i * step), 0)
+              for i in range(count)]
+    path = tmp_path / "disc.stl"
+    result = write_stl(_one(points, "polygon", range(count)), path)
+    assert result["facets"] == count - 2
+    data = path.read_bytes()
+    area = 0.0
+    for i in range(count - 2):
+        ax, ay, _, bx, by, _, cx, cy, _ = struct.unpack_from("<9f", data, 96 + 50 * i)
+        area += ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2
+    assert area == pytest.approx(count * radius**2 * math.sin(step) / 2, rel=0.0001)
+
+
+@pytest.mark.parametrize("points", [
+    # A 40 mm boundary edge becomes 31.25 mm. Trapezoid area changes by 0.84%.
+    [(500000, 0, 0), (500000.04, 0, 0), (500001, 1, 0), (500000, 1, 0)],
+    # Shear keeps each edge within 1%, but the parallelogram loses 21.875% of its area.
+    [(500000, 0, 0), (500000.04, 1, 0), (500000.04, 2, 0), (500000, 1, 0)],
+])
+def test_polygon_refuses_distorted_boundary_or_area(tmp_path, points):
+    with pytest.raises(CadExportError, match="distort"):
+        write_stl(_one(points, "polygon", range(4)), tmp_path / "face.stl")

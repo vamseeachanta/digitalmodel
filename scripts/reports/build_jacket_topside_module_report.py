@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/structural/jacket_topside"
-REVIEWED_REVISION = "40f5054be49c7c743ae31f8664266806b5c68502"
+REVIEWED_REVISION = "3bf22882c8eca0153300680b09f1d3da557e6412"
 PACK = f"{PACKAGE}/docs/agent-pack.md"
 REVIEWED_MODULES = ["member_checks", "joint_checks"]
 INVENTORIED_MODULES = ["hydrostatic_checks", "dented_axial_screen", "damaged_member_screen", "workflow"]
@@ -35,7 +35,7 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
             "worked examples against hand calculations, two builder-drawn sweeps, review findings "
             "F1 to F3 open."},
             {"revision": "B", "date": "2026-12-26", "change":
-             "Refresh the shared limit comparison source. Worked values are unchanged."}]
+             "Pin the reviewed package on main. The manifest binds the updated shared limit checks by digest. Worked values are unchanged."}]
 
 # All inputs are synthetic illustrations chosen for this report. They are not
 # a project member, a project load case or a qualified material basis.

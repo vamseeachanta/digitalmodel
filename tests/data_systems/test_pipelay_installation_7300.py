@@ -373,7 +373,7 @@ def test_unmodelled_coating_cannot_omit_displacement():
 
 
 @pytest.mark.parametrize("path,value", [("water_depth_m", -10), ("water_depth_m", 0),
-                                        ("wave.hs_m", -3)])
+                                        ("wave.hs_m", -3), ("wave.tz_s", -4), ("wave.tz_s", 0)])
 def test_impossible_environment_axis(path, value):
     with pytest.raises(ValueError):
         pipelay_cases.expand_matrix("e01-simple-stinger", {"environment." + path: [value]})
