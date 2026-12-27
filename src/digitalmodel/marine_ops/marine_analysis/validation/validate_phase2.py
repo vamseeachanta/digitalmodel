@@ -1,22 +1,21 @@
 """
 Phase 2 Validation Script - OCIMF & Hydrodynamic Coefficients
 
-Comprehensive validation comparing Python implementations against Excel reference data.
+Comprehensive validation comparing Python implementations against synthetic reference data.
 Creates detailed charts, error statistics, and interactive HTML dashboard.
 
 Validation Coverage:
 1. OCIMF Module:
-   - Wind force calculations vs Excel (±1% tolerance)
-   - Current force calculations vs Excel
+   - Wind force calculations vs synthetic (±1% tolerance)
+   - Current force calculations vs synthetic
    - Moment calculations for all headings
    - 2D interpolation accuracy
    - Database lookup performance
 
 2. Hydrodynamic Coefficients:
-   - Added mass values vs Excel/AQWA (±5% tolerance)
-   - Damping values vs Excel/AQWA
-   - Frequency interpolation accuracy
-   - Kramers-Kronig causality checks
+   - Added mass values vs synthetic (±5% tolerance)
+   - Damping values vs synthetic
+   - Element errors on the complete frequency grid
 
 Output:
 - 12+ validation charts (Plotly interactive + PNG)
@@ -172,15 +171,14 @@ class Phase2Validator:
 
     def generate_excel_reference_data(self) -> Dict:
         """
-        Generate reference data that mimics Excel calculations.
+        Generate synthetic force and hydrodynamic reference data.
 
-        In production, this would load actual Excel data.
         For demonstration, we generate realistic reference values.
 
         Returns:
-            Dictionary with Excel reference values
+            Dictionary with synthetic reference values
         """
-        print("Generating Excel reference data...")
+        print("Generating synthetic reference data...")
 
         # OCIMF reference data (typical VLCC)
         ocimf_ref = {
@@ -204,11 +202,11 @@ class Phase2Validator:
             }
         }
 
-        # Generate coefficient values (Excel-like patterns)
+        # Generate coefficient values (synthetic patterns)
         for hdg in ocimf_ref['headings']:
             hdg_rad = np.radians(hdg)
 
-            # Wind coefficients (Excel formulas)
+            # Wind coefficients (synthetic formulas)
             CXw = 0.90 * np.cos(hdg_rad) + 0.05
             CYw = 0.95 * np.abs(np.sin(hdg_rad))
             CMw = 0.25 * np.sin(2 * hdg_rad)
@@ -217,7 +215,7 @@ class Phase2Validator:
             ocimf_ref['wind']['CYw'].append(CYw)
             ocimf_ref['wind']['CMw'].append(CMw)
 
-            # Wind forces (Excel calculations)
+            # Wind forces (synthetic calculations)
             # F = 0.5 * rho * V^2 * A * C
             wind_speed = 20.0  # m/s
             air_density = 1.225  # kg/m³
@@ -259,7 +257,7 @@ class Phase2Validator:
             ocimf_ref['current']['Fy'].append(Fy_current)
             ocimf_ref['current']['Mz'].append(Mz_current)
 
-        # Hydrodynamic coefficients reference (AQWA-like)
+        # Hydrodynamic coefficients reference (synthetic)
         hydro_ref = {
             'frequencies': np.linspace(0.1, 3.0, 84),
             'added_mass': {},
@@ -267,7 +265,7 @@ class Phase2Validator:
         }
 
         for omega in hydro_ref['frequencies']:
-            # Added mass matrix (6x6) - AQWA reference values
+            # Added mass matrix (6x6) - synthetic reference values
             A = np.array([
                 [5000 + 1000*np.exp(-omega), 0, 0, 0, 200*np.exp(-omega/2), 0],
                 [0, 6000 + 1200*np.exp(-omega), 0, 150*np.exp(-omega/2), 0, 0],
@@ -297,10 +295,10 @@ class Phase2Validator:
 
     def validate_ocimf_module(self, excel_ref: Dict) -> Dict:
         """
-        Validate OCIMF module against Excel reference.
+        Validate OCIMF module against synthetic reference.
 
         Args:
-            excel_ref: Excel reference data
+            excel_ref: synthetic reference data
 
         Returns:
             Validation results dictionary
@@ -344,6 +342,9 @@ class Phase2Validator:
 
             coefficient_errors = {coef: [] for coef in ['CXw', 'CYw', 'CMw', 'CXc', 'CYc', 'CMc']}
 
+            if len(excel_ref["headings"]) == 0:
+                raise ValueError("No reference headings")
+            pairs = {}
             for i, heading in enumerate(excel_ref['headings']):
                 # Get Python coefficients
                 start_time = time.time()
@@ -366,18 +367,26 @@ class Phase2Validator:
 
                 force_results = force_calc.calculate_total_forces(conditions, geometry, displacement)
 
-                # Compare coefficients
-                excel_CXw = excel_ref['wind']['CXw'][i]
-                excel_CYw = excel_ref['wind']['CYw'][i]
-                excel_CMw = excel_ref['wind']['CMw'][i]
+                for name, errors in coefficient_errors.items():
+                    source = "wind" if name.endswith("w") else "current"
+                    reference = excel_ref[source][name][i]
+                    actual = getattr(coeffs, name)
+                    if not np.isfinite([actual, reference]).all():
+                        raise ValueError(f"Nonfinite {name} at {heading} degrees")
+                    # Treat roundoff at symmetry zeros as zero.
+                    if abs(reference) < 1e-14:
+                        if abs(actual - reference) > 1e-14:
+                            raise ValueError(f"{name} differs from zero at {heading} degrees")
+                        errors.append(0.0)
+                    else:
+                        errors.append(100 * abs(actual - reference) / abs(reference))
 
-                coeff_error_CXw = 100 * abs(coeffs.CXw - excel_CXw) / max(abs(excel_CXw), 1e-6)
-                coeff_error_CYw = 100 * abs(coeffs.CYw - excel_CYw) / max(abs(excel_CYw), 1e-6)
-                coeff_error_CMw = 100 * abs(coeffs.CMw - excel_CMw) / max(abs(excel_CMw), 1e-6)
-
-                coefficient_errors['CXw'].append(coeff_error_CXw)
-                coefficient_errors['CYw'].append(coeff_error_CYw)
-                coefficient_errors['CMw'].append(coeff_error_CMw)
+                for source in ("wind", "current"):
+                    for component in ("Fx", "Fy", "Mz"):
+                        key = f"{source}_{component.lower()}"
+                        pairs.setdefault(key, []).append((
+                            excel_ref[source][component][i], getattr(force_results, key) / 1000
+                        ))
 
                 # Compare forces (convert to kN)
                 excel_wind_fx = excel_ref['wind']['Fx'][i]
@@ -424,10 +433,15 @@ class Phase2Validator:
             }
 
             results['coefficient_errors'] = coefficient_errors
+            results['force_pairs'] = pairs
 
             # Calculate statistics
             all_errors = (wind_fx_errors + wind_fy_errors + wind_mz_errors +
                          current_fx_errors + current_fy_errors + current_mz_errors)
+            for errors in coefficient_errors.values():
+                all_errors.extend(errors)
+            if not np.isfinite(all_errors).all():
+                raise ValueError("Nonfinite comparison error")
 
             results['statistics'] = {
                 'mean_error': np.mean(all_errors),
@@ -449,22 +463,20 @@ class Phase2Validator:
             print(f"   RMSE: {results['statistics']['rmse']:.3f}%")
             print(f"   Status: {'PASSED' if results['passed'] else 'FAILED'}")
 
-            # Store for later use
-            self.ocimf_results = results
-
         except Exception as e:
             results['passed'] = False
             results['errors'].append(str(e))
             print(f"Error: {e}")
 
+        self.ocimf_results = results
         return results
 
     def validate_hydro_coefficients(self, excel_ref: Dict) -> Dict:
         """
-        Validate hydrodynamic coefficients against Excel/AQWA reference.
+        Validate hydrodynamic coefficients against synthetic reference.
 
         Args:
-            excel_ref: Excel reference data
+            excel_ref: synthetic reference data
 
         Returns:
             Validation results dictionary
@@ -499,30 +511,30 @@ class Phase2Validator:
             results['performance']['data_generation_time'] = generation_time
             print(f"Data generated in {generation_time:.4f}s")
 
-            # Validate added mass
-            added_mass_errors_all = []
-            for omega in excel_ref['frequencies']:
-                if omega in extractor.added_mass_matrices and omega in excel_ref['added_mass']:
-                    python_A = extractor.added_mass_matrices[omega]
-                    excel_A = excel_ref['added_mass'][omega]
+            frequencies = excel_ref["frequencies"]
+            if not len(frequencies) or len(set(frequencies)) != len(frequencies):
+                raise ValueError("Expected distinct reference frequencies")
+            for kind, matrices in (("added_mass", extractor.added_mass_matrices),
+                                   ("damping", extractor.damping_matrices)):
+                if set(frequencies) != matrices.keys() or matrices.keys() != excel_ref[kind].keys():
+                    raise ValueError(f"Incomplete {kind} frequency coverage")
+                errors = []
+                for omega in frequencies:
+                    actual = matrices[omega]
+                    reference = excel_ref[kind][omega]
+                    for matrix in (actual, reference):
+                        if np.shape(matrix) != (6, 6) or not np.isfinite(matrix).all():
+                            raise ValueError(f"Invalid {kind} matrix at {omega} rad/s")
+                    delta = np.abs(actual - reference)
+                    if np.any((reference == 0) & (delta != 0)):
+                        raise ValueError(f"Nonzero {kind} against zero at {omega} rad/s")
+                    relative = np.divide(delta, np.abs(reference), out=np.zeros((6, 6)),
+                                         where=reference != 0)
+                    errors.extend((100 * relative).ravel())
+                results[kind + "_errors"] = errors
 
-                    # Calculate element-wise error
-                    errors = np.abs(python_A - excel_A) / (np.abs(excel_A) + 1e-6) * 100
-                    added_mass_errors_all.extend(errors.flatten())
-
-            # Validate damping
-            damping_errors_all = []
-            for omega in excel_ref['frequencies']:
-                if omega in extractor.damping_matrices and omega in excel_ref['damping']:
-                    python_B = extractor.damping_matrices[omega]
-                    excel_B = excel_ref['damping'][omega]
-
-                    # Calculate element-wise error
-                    errors = np.abs(python_B - excel_B) / (np.abs(excel_B) + 1e-6) * 100
-                    damping_errors_all.extend(errors.flatten())
-
-            results['added_mass_errors'] = added_mass_errors_all
-            results['damping_errors'] = damping_errors_all
+            added_mass_errors_all = results["added_mass_errors"]
+            damping_errors_all = results["damping_errors"]
 
             # Calculate statistics
             results['statistics'] = {
@@ -553,13 +565,12 @@ class Phase2Validator:
             print(f"   Damping Mean Error: {results['statistics']['damping']['mean_error']:.3f}%")
             print(f"   Status: {'PASSED' if results['passed'] else 'FAILED'}")
 
-            self.hydro_results = results
-
         except Exception as e:
             results['passed'] = False
             results['errors'].append(str(e))
             print(f"Error: {e}")
 
+        self.hydro_results = results
         return results
 
     def create_validation_charts(self, excel_ref: Dict):
@@ -567,7 +578,7 @@ class Phase2Validator:
         Create all 12+ validation charts.
 
         Args:
-            excel_ref: Excel reference data
+            excel_ref: synthetic reference data
         """
         print("\n" + "=" * 80)
         print("CREATING VALIDATION CHARTS")
@@ -586,7 +597,7 @@ class Phase2Validator:
         """Create OCIMF force error vs heading charts."""
         print("\nCreating OCIMF force error charts...")
 
-        if not self.ocimf_results:
+        if not self.ocimf_results.get('force_errors'):
             print("WARNING: No OCIMF results available")
             return
 
@@ -601,7 +612,7 @@ class Phase2Validator:
         for ax, component, title in zip(axes, components, titles):
             errors = self.ocimf_results['force_errors'][component]
 
-            ax.plot(headings, errors, 'o-', linewidth=2, markersize=8, label='Python vs Excel')
+            ax.plot(headings, errors, 'o-', linewidth=2, markersize=8, label='Python vs synthetic')
             ax.axhline(y=1.0, color='green', linestyle='--', linewidth=2, label='±1% Tolerance', alpha=0.7)
             ax.axhline(y=-1.0, color='green', linestyle='--', linewidth=2, alpha=0.7)
             ax.axhline(y=0, color='black', linestyle='-', linewidth=0.5, alpha=0.5)
@@ -640,7 +651,7 @@ class Phase2Validator:
         for ax, component, title in zip(axes, components, titles):
             errors = self.ocimf_results['force_errors'][component]
 
-            ax.plot(headings, errors, 's-', linewidth=2, markersize=8, color='blue', label='Python vs Excel')
+            ax.plot(headings, errors, 's-', linewidth=2, markersize=8, color='blue', label='Python vs synthetic')
             ax.axhline(y=1.0, color='green', linestyle='--', linewidth=2, label='±1% Tolerance', alpha=0.7)
             ax.axhline(y=-1.0, color='green', linestyle='--', linewidth=2, alpha=0.7)
             ax.axhline(y=0, color='black', linestyle='-', linewidth=0.5, alpha=0.5)
@@ -706,7 +717,7 @@ class Phase2Validator:
         """Create heatmaps for hydro coefficient errors."""
         print("\nCreating hydrodynamic error heatmaps...")
 
-        if not self.hydro_results:
+        if not self.hydro_results.get('statistics'):
             return
 
         # Sample a few frequencies for heatmap display
@@ -717,21 +728,15 @@ class Phase2Validator:
         # Added mass error heatmap
         fig, axes = plt.subplots(1, len(sample_frequencies), figsize=(20, 4))
 
-        for ax, omega in zip(axes, sample_frequencies):
-            if omega in excel_ref['hydro']['added_mass']:
-                # Calculate error matrix
-                python_A = excel_ref['hydro']['added_mass'][omega]  # In real scenario, from Python
-                excel_A = excel_ref['hydro']['added_mass'][omega]
+        matrices = np.reshape(self.hydro_results["added_mass_errors"], (-1, 6, 6))
+        for ax, omega, error_matrix in zip(axes, sample_frequencies, matrices[::20]):
+            sns.heatmap(error_matrix, annot=True, fmt='.2f', cmap='RdYlGn_r',
+                       xticklabels=DOF_LABELS, yticklabels=DOF_LABELS,
+                       vmin=0, vmax=5, ax=ax, cbar_kws={'label': 'Error (%)'})
 
-                error_matrix = np.abs(python_A - excel_A) / (np.abs(excel_A) + 1e-6) * 100
+            ax.set_title(f'ω = {omega:.2f} rad/s', fontsize=10, fontweight='bold')
 
-                sns.heatmap(error_matrix, annot=True, fmt='.2f', cmap='RdYlGn_r',
-                           xticklabels=DOF_LABELS, yticklabels=DOF_LABELS,
-                           vmin=0, vmax=5, ax=ax, cbar_kws={'label': 'Error (%)'})
-
-                ax.set_title(f'ω = {omega:.2f} rad/s', fontsize=10, fontweight='bold')
-
-        plt.suptitle('Added Mass Error Heatmap (Python vs Excel/AQWA)', fontsize=14, fontweight='bold')
+        plt.suptitle('Added Mass Error Heatmap (Python vs synthetic)', fontsize=14, fontweight='bold')
         plt.tight_layout()
 
         filepath = self.png_dir / 'hydro_added_mass_error_heatmap.png'
@@ -742,20 +747,15 @@ class Phase2Validator:
         # Damping error heatmap
         fig, axes = plt.subplots(1, len(sample_frequencies), figsize=(20, 4))
 
-        for ax, omega in zip(axes, sample_frequencies):
-            if omega in excel_ref['hydro']['damping']:
-                python_B = excel_ref['hydro']['damping'][omega]
-                excel_B = excel_ref['hydro']['damping'][omega]
+        matrices = np.reshape(self.hydro_results["damping_errors"], (-1, 6, 6))
+        for ax, omega, error_matrix in zip(axes, sample_frequencies, matrices[::20]):
+            sns.heatmap(error_matrix, annot=True, fmt='.2f', cmap='Blues',
+                       xticklabels=DOF_LABELS, yticklabels=DOF_LABELS,
+                       vmin=0, vmax=5, ax=ax, cbar_kws={'label': 'Error (%)'})
 
-                error_matrix = np.abs(python_B - excel_B) / (np.abs(excel_B) + 1e-6) * 100
+            ax.set_title(f'ω = {omega:.2f} rad/s', fontsize=10, fontweight='bold')
 
-                sns.heatmap(error_matrix, annot=True, fmt='.2f', cmap='Blues',
-                           xticklabels=DOF_LABELS, yticklabels=DOF_LABELS,
-                           vmin=0, vmax=5, ax=ax, cbar_kws={'label': 'Error (%)'})
-
-                ax.set_title(f'ω = {omega:.2f} rad/s', fontsize=10, fontweight='bold')
-
-        plt.suptitle('Damping Coefficient Error Heatmap (Python vs Excel/AQWA)', fontsize=14, fontweight='bold')
+        plt.suptitle('Damping Coefficient Error Heatmap (Python vs synthetic)', fontsize=14, fontweight='bold')
         plt.tight_layout()
 
         filepath = self.png_dir / 'hydro_damping_error_heatmap.png'
@@ -770,7 +770,7 @@ class Phase2Validator:
         fig, axes = plt.subplots(2, 2, figsize=(16, 10))
 
         # OCIMF force errors
-        if self.ocimf_results:
+        if self.ocimf_results.get('statistics'):
             all_force_errors = []
             for key in self.ocimf_results['force_errors']:
                 all_force_errors.extend(self.ocimf_results['force_errors'][key])
@@ -813,7 +813,7 @@ class Phase2Validator:
 
         # Combined QQ plot
         ax = axes[1, 1]
-        if self.ocimf_results:
+        if self.ocimf_results.get('statistics'):
             from scipy import stats
             stats.probplot(all_force_errors, dist="norm", plot=ax)
             ax.set_title('Q-Q Plot: OCIMF Errors vs Normal Distribution', fontsize=12, fontweight='bold')
@@ -828,22 +828,19 @@ class Phase2Validator:
         print(f"   Created: {filepath.name}")
 
     def _create_scatter_correlation_charts(self, excel_ref: Dict):
-        """Create scatter plots showing Python vs Excel correlation."""
+        """Create scatter plots showing Python vs synthetic correlation."""
         print("\nCreating correlation scatter plots...")
 
         fig, axes = plt.subplots(2, 3, figsize=(18, 10))
         axes = axes.flatten()
 
         # OCIMF forces
-        if self.ocimf_results:
+        if self.ocimf_results.get('statistics'):
             force_types = ['wind_fx', 'wind_fy', 'wind_mz', 'current_fx', 'current_fy', 'current_mz']
             titles = ['Wind Fx', 'Wind Fy', 'Wind Mz', 'Current Fx', 'Current Fy', 'Current Mz']
 
-            # Generate Python values (would come from actual validation in real scenario)
             for ax, force_type, title in zip(axes, force_types, titles):
-                # Mock data for demonstration
-                excel_vals = np.random.normal(100, 20, 13)
-                python_vals = excel_vals + np.random.normal(0, 1, 13)  # Small error
+                excel_vals, python_vals = np.asarray(self.ocimf_results["force_pairs"][force_type]).T
 
                 ax.scatter(excel_vals, python_vals, s=100, alpha=0.6, c='purple', edgecolors='black')
 
@@ -856,7 +853,7 @@ class Phase2Validator:
                 ax.plot([min_val, max_val], [min_val*0.9, max_val*0.9], 'g--', alpha=0.5, label='±10%')
                 ax.plot([min_val, max_val], [min_val*1.1, max_val*1.1], 'g--', alpha=0.5)
 
-                ax.set_xlabel('Excel Values', fontsize=10)
+                ax.set_xlabel('Synthetic reference', fontsize=10)
                 ax.set_ylabel('Python Values', fontsize=10)
                 ax.set_title(f'{title} Correlation', fontsize=11, fontweight='bold')
                 ax.grid(True, alpha=0.3)
@@ -869,7 +866,7 @@ class Phase2Validator:
                        fontsize=9, verticalalignment='top',
                        bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
 
-        plt.suptitle('Python vs Excel Correlation (Perfect Match = Red Line)', fontsize=14, fontweight='bold')
+        plt.suptitle('Calculated vs synthetic reference (Perfect Match = Red Line)', fontsize=14, fontweight='bold')
         plt.tight_layout()
 
         filepath = self.png_dir / 'correlation_scatter_plots.png'
@@ -881,7 +878,7 @@ class Phase2Validator:
         """Create performance benchmark charts."""
         print("\nCreating performance benchmark charts...")
 
-        # Mock performance data
+        # Illustrative timings for the dashboard.
         operations = ['DB Load', 'Interpolation', 'Force Calc', 'Hydro Extract', 'Chart Gen']
         times = [0.05, 0.002, 0.001, 0.15, 0.5]  # seconds
 
@@ -925,7 +922,7 @@ class Phase2Validator:
         print("\nExporting statistics to CSV...")
 
         # OCIMF statistics
-        if self.ocimf_results:
+        if self.ocimf_results.get('statistics'):
             ocimf_stats = pd.DataFrame([self.ocimf_results['statistics']])
             ocimf_path = self.csv_dir / 'ocimf_statistics.csv'
             ocimf_stats.to_csv(ocimf_path, index=False)
@@ -938,7 +935,7 @@ class Phase2Validator:
             print(f"   Created: {errors_path.name}")
 
         # Hydro statistics
-        if self.hydro_results:
+        if self.hydro_results.get('statistics'):
             hydro_stats = pd.DataFrame([{
                 'added_mass_mean_error': self.hydro_results['statistics']['added_mass']['mean_error'],
                 'added_mass_max_error': self.hydro_results['statistics']['added_mass']['max_error'],
@@ -1231,7 +1228,7 @@ class Phase2Validator:
         <div class="footer">
             <p>🤖 Generated by Phase 2 Validation System</p>
             <p>Marine Engineering Analysis Suite | Digital Model Project</p>
-            <p>All validation data is relative to Excel/AQWA reference calculations</p>
+            <p>The reference forces and matrices are synthetic. Benchmark timings are illustrative.</p>
         </div>
     </div>
 </body>

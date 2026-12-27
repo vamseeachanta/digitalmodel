@@ -40,32 +40,27 @@ class AQWADataExtractor:
     """Extracts specific data sections from AQWA output files."""
 
     # Regular expression patterns for AQWA output
-    FREQUENCY_PATTERN = re.compile(r'FREQUENCY\s*=\s*([\d.]+)')
+    FREQUENCY_PATTERN = re.compile(r'FREQUENCY\s*=\s*(\S+)')
     ADDED_MASS_HEADER = re.compile(r'ADDED\s+MASS\s+MATRIX')
     DAMPING_HEADER = re.compile(r'DAMPING\s+MATRIX')
-    MATRIX_ROW_PATTERN = re.compile(r'^\s*\d+\s+([\d.E+-]+(?:\s+[\d.E+-]+)*)')
 
     @staticmethod
-    def find_section_boundaries(lines: List[str],
-                               start_pattern: re.Pattern,
-                               max_lines: int = 50) -> Optional[Tuple[int, int]]:
-        """Find start and end line indices for a data section.
-
-        Args:
-            lines: List of file lines
-            start_pattern: Regex pattern to identify section start
-            max_lines: Maximum lines to search after start
-
-        Returns:
-            Tuple of (start_line, end_line) or None if not found
-        """
+    def find_section_boundaries(lines, start_pattern, max_lines=50):
+        """Skip leading separators and stop at the next block or separator."""
         for i, line in enumerate(lines):
             if start_pattern.search(line):
-                # Find end of section (blank line or next section)
                 end = min(i + max_lines, len(lines))
+                started = False
                 for j in range(i + 1, end):
-                    if not lines[j].strip() or lines[j].startswith('*'):
+                    text = lines[j].strip()
+                    if any(p.search(text) for p in (AQWADataExtractor.FREQUENCY_PATTERN,
+                           AQWADataExtractor.ADDED_MASS_HEADER, AQWADataExtractor.DAMPING_HEADER)):
                         return i, j
+                    if not text or text.startswith("*"):
+                        if started:
+                            return i, j
+                    else:
+                        started = True
                 return i, end
         return None
 
@@ -85,23 +80,18 @@ class AQWADataExtractor:
         Returns:
             Extracted matrix as numpy array
         """
-        matrix = np.zeros((matrix_size, matrix_size))
-        row_idx = 0
-
-        for i in range(start_idx, end_idx):
-            line = lines[i].strip()
-
-            # Match matrix row pattern
-            match = AQWADataExtractor.MATRIX_ROW_PATTERN.match(line)
-            if match and row_idx < matrix_size:
-                # Extract values
-                values = [float(x) for x in match.group(1).split()]
-                # Handle partial rows (some AQWA formats split matrices)
-                n_values = min(len(values), matrix_size)
-                matrix[row_idx, :n_values] = values[:n_values]
-                row_idx += 1
-
-        return matrix
+        rows = {}
+        for line in lines[start_idx:end_idx]:
+            fields = line.split()
+            if not fields or not fields[0].isdigit():
+                continue
+            index = int(fields[0])
+            if index in rows or not 1 <= index <= matrix_size or len(fields) != matrix_size + 1:
+                raise ValueError("Invalid AQWA matrix row")
+            rows[index] = [float(x.upper().replace("D", "E")) for x in fields[1:]]
+        if len(rows) != matrix_size or not np.isfinite(list(rows.values())).all():
+            raise ValueError("Incomplete or nonfinite AQWA matrix")
+        return np.array([rows[i] for i in sorted(rows)])
 
     @staticmethod
     def extract_frequency(lines: List[str], search_start: int = 0) -> Optional[float]:
@@ -117,7 +107,7 @@ class AQWADataExtractor:
         for line in lines[search_start:search_start + 10]:
             match = AQWADataExtractor.FREQUENCY_PATTERN.search(line)
             if match:
-                return float(match.group(1))
+                return float(match.group(1).upper().replace("D", "E"))
         return None
 
 
@@ -158,26 +148,25 @@ class AQWAParser:
         """
         db = CoefficientDatabase()
 
-        # Extract all added mass sections
-        added_mass_sections = self._extract_added_mass_sections()
-        for section in added_mass_sections:
-            db.added_mass_matrices[section.frequency] = FrequencyDependentMatrix(
-                frequency=section.frequency,
-                matrix=section.data,
-                matrix_type='added_mass'
-            )
+        frequency = None
+        extractor = AQWADataExtractor
+        for i, line in enumerate(self.lines):
+            if extractor.FREQUENCY_PATTERN.search(line):
+                frequency = extractor.extract_frequency([line])
+            if extractor.ADDED_MASS_HEADER.search(line):
+                kind, records = "added_mass", db.added_mass_matrices
+            elif extractor.DAMPING_HEADER.search(line):
+                kind, records = "damping", db.damping_matrices
+            else:
+                continue
+            if frequency is None or not np.isfinite(frequency):
+                raise ValueError("AQWA matrix without a finite frequency")
+            header = extractor.ADDED_MASS_HEADER if kind == "added_mass" else extractor.DAMPING_HEADER
+            _, end = extractor.find_section_boundaries(self.lines[i:i + 50], header)
+            matrix = extractor.extract_matrix_from_lines(self.lines, i + 1, i + end)
+            records[frequency] = FrequencyDependentMatrix(frequency, matrix, kind)
 
-        # Extract all damping sections
-        damping_sections = self._extract_damping_sections()
-        for section in damping_sections:
-            db.damping_matrices[section.frequency] = FrequencyDependentMatrix(
-                frequency=section.frequency,
-                matrix=section.data,
-                matrix_type='damping'
-            )
-
-        # Build frequency array
-        db.frequencies = np.array(sorted(db.added_mass_matrices.keys()))
+        db.frequencies = np.array(sorted(db.added_mass_matrices.keys() | db.damping_matrices.keys()))
 
         # Validate
         if len(db.added_mass_matrices) == 0:
@@ -186,102 +175,6 @@ class AQWAParser:
             warnings.warn("No damping matrices found in AQWA file")
 
         return db
-
-    def _extract_added_mass_sections(self) -> List[AQWASection]:
-        """Extract all added mass matrix sections.
-
-        Returns:
-            List of AQWASection objects for added mass
-        """
-        sections = []
-        search_start = 0
-
-        while True:
-            # Find next added mass section
-            boundaries = AQWADataExtractor.find_section_boundaries(
-                self.lines[search_start:],
-                AQWADataExtractor.ADDED_MASS_HEADER
-            )
-
-            if boundaries is None:
-                break
-
-            start, end = boundaries
-            start += search_start
-            end += search_start
-
-            # Extract frequency
-            frequency = AQWADataExtractor.extract_frequency(
-                self.lines, start - 5
-            )
-
-            if frequency is not None:
-                # Extract matrix
-                matrix = AQWADataExtractor.extract_matrix_from_lines(
-                    self.lines, start + 1, end
-                )
-
-                sections.append(AQWASection(
-                    section_type='ADDED_MASS',
-                    frequency=frequency,
-                    data=matrix,
-                    header_info={}
-                ))
-
-            search_start = end + 1
-
-            if search_start >= len(self.lines):
-                break
-
-        return sections
-
-    def _extract_damping_sections(self) -> List[AQWASection]:
-        """Extract all damping matrix sections.
-
-        Returns:
-            List of AQWASection objects for damping
-        """
-        sections = []
-        search_start = 0
-
-        while True:
-            # Find next damping section
-            boundaries = AQWADataExtractor.find_section_boundaries(
-                self.lines[search_start:],
-                AQWADataExtractor.DAMPING_HEADER
-            )
-
-            if boundaries is None:
-                break
-
-            start, end = boundaries
-            start += search_start
-            end += search_start
-
-            # Extract frequency
-            frequency = AQWADataExtractor.extract_frequency(
-                self.lines, start - 5
-            )
-
-            if frequency is not None:
-                # Extract matrix
-                matrix = AQWADataExtractor.extract_matrix_from_lines(
-                    self.lines, start + 1, end
-                )
-
-                sections.append(AQWASection(
-                    section_type='DAMPING',
-                    frequency=frequency,
-                    data=matrix,
-                    header_info={}
-                ))
-
-            search_start = end + 1
-
-            if search_start >= len(self.lines):
-                break
-
-        return sections
 
     def export_to_csv(self, output_dir: Union[str, Path]):
         """Parse AQWA file and export matrices to CSV.
@@ -337,7 +230,7 @@ class AQWAParser:
 
         # Rebuild frequency array
         combined_db.frequencies = np.array(
-            sorted(combined_db.added_mass_matrices.keys())
+            sorted(combined_db.added_mass_matrices.keys() | combined_db.damping_matrices.keys())
         )
 
         # Export combined data

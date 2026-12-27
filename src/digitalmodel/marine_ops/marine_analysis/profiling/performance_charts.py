@@ -10,11 +10,12 @@ Generates comprehensive performance charts from profiling data including:
 - Performance trends
 
 Usage:
-    python scripts/generate_performance_charts.py --input outputs/profiling/metrics
-    python scripts/generate_performance_charts.py --baseline baseline_metrics.json
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.performance_charts --input outputs/profiling/metrics
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.performance_charts --baseline baseline_metrics.json
 """
 
 import json
+from digitalmodel.marine_ops.marine_analysis.profiling.profile_modules import summarize
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -47,6 +48,7 @@ class PerformanceVisualizer:
         # Load metrics
         with open(self.metrics_file, 'r') as f:
             self.data = json.load(f)
+        self.data['summary'] = summarize(self.data['metrics'])
 
         self.metrics = pd.DataFrame(self.data['metrics'])
         self.timestamp = self.data['timestamp']
@@ -103,7 +105,7 @@ class PerformanceVisualizer:
                   label=module, color=colors[i], alpha=0.7)
 
         ax.set_xlabel('Test Case', fontsize=12, fontweight='bold')
-        ax.set_ylabel('Memory Usage (MB)', fontsize=12, fontweight='bold')
+        ax.set_ylabel('Memory Usage (MiB)', fontsize=12, fontweight='bold')
         ax.set_title('Memory Usage by Test Case', fontsize=14, fontweight='bold')
         ax.legend(fontsize=10)
         ax.grid(True, alpha=0.3, axis='y')

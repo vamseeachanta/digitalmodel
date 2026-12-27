@@ -9,10 +9,11 @@ Generates comprehensive markdown report with:
 - Actionable next steps
 
 Usage:
-    python scripts/generate_optimization_report.py --input metrics.json --output report.md
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.optimization_report --input metrics.json --output report.md
 """
 
 import json
+from digitalmodel.marine_ops.marine_analysis.profiling.profile_modules import summarize
 import argparse
 from pathlib import Path
 from datetime import datetime
@@ -37,6 +38,7 @@ class OptimizationReportGenerator:
         # Load metrics
         with open(self.metrics_file, 'r') as f:
             self.data = json.load(f)
+        self.data['summary'] = summarize(self.data['metrics'])
 
         self.metrics = self.data['metrics']
         self.summary = self.data['summary']
@@ -44,6 +46,9 @@ class OptimizationReportGenerator:
 
     def generate_report(self):
         """Generate complete optimization report."""
+        if not self.metrics:
+            self.output_file.write_text(self._header() + "\nNo data available.\n", encoding="utf-8")
+            return
         sections = [
             self._header(),
             self._executive_summary(),
@@ -101,7 +106,7 @@ class OptimizationReportGenerator:
 - **Pass Rate:** {pass_rate:.1f}% ({passed}/{self.summary['total_tests']} tests)
 - **Failed Tests:** {failed}
 - **Average Execution Time:** {avg_time:.2f} ms
-- **Average Memory Usage:** {avg_memory:.2f} MB
+- **Average Memory Usage:** {avg_memory:.2f} MiB
 
 ### Key Findings
 
@@ -120,41 +125,10 @@ class OptimizationReportGenerator:
         """Generate key findings bullet points."""
         findings = []
 
-        # Check wave spectra
-        wave_tests = [m for m in self.metrics if m['module_name'] == 'wave_spectra']
-        if wave_tests:
-            avg_wave_time = sum(t['execution_time_ms'] for t in wave_tests) / len(wave_tests)
-            if avg_wave_time < 10.0:
-                findings.append(f"[OK] Wave spectrum generation is **excellent** ({avg_wave_time:.2f}ms < 10ms target)")
-            else:
-                findings.append(f"[FAIL] Wave spectrum generation **needs optimization** ({avg_wave_time:.2f}ms > 10ms target)")
-
-        # Check OCIMF
-        ocimf_tests = [m for m in self.metrics if m['module_name'] == 'environmental_loading']
-        if ocimf_tests:
-            avg_ocimf_time = sum(t['execution_time_ms'] for t in ocimf_tests) / len(ocimf_tests)
-            if avg_ocimf_time < 1.0:
-                findings.append(f"[OK] OCIMF coefficient lookup is **excellent** ({avg_ocimf_time:.4f}ms < 1ms target)")
-            else:
-                findings.append(f"[FAIL] OCIMF lookup **needs optimization** ({avg_ocimf_time:.4f}ms > 1ms target)")
-
-        # Check catenary
-        cat_tests = [m for m in self.metrics if m['module_name'] == 'catenary']
-        if cat_tests:
-            avg_cat_time = sum(t['execution_time_ms'] for t in cat_tests) / len(cat_tests)
-            if avg_cat_time < 10.0:
-                findings.append(f"[OK] Catenary solver is **excellent** ({avg_cat_time:.2f}ms < 10ms target)")
-            else:
-                findings.append(f"[FAIL] Catenary solver **needs optimization** ({avg_cat_time:.2f}ms > 10ms target)")
-
-        # Check hydro
-        hydro_tests = [m for m in self.metrics if m['module_name'] == 'hydrodynamic_coefficients']
-        if hydro_tests:
-            avg_hydro_time = sum(t['execution_time_ms'] for t in hydro_tests) / len(hydro_tests)
-            if avg_hydro_time < 5.0:
-                findings.append(f"[OK] Hydro interpolation is **excellent** ({avg_hydro_time:.2f}ms < 5ms target)")
-            else:
-                findings.append(f"[FAIL] Hydro interpolation **needs optimization** ({avg_hydro_time:.2f}ms > 5ms target)")
+        for row in self.metrics:
+            status = "[OK]" if row["meets_target"] else "[FAIL]"
+            findings.append(f"{status} {row['test_name']} took {row['execution_time_ms']:.3f} ms "
+                            f"against a target below {row['target_time_ms']:.2f} ms.")
 
         return '\n'.join(f"- {f}" for f in findings)
 
@@ -195,7 +169,7 @@ class OptimizationReportGenerator:
             sections.append(f"- Tests Run: {module_data['tests']}")
             sections.append(f"- Tests Passed: {module_data['passed']}")
             sections.append(f"- Average Time: {module_data['avg_time_ms']:.3f} ms")
-            sections.append(f"- Average Memory: {module_data['total_memory_mb']:.2f} MB\n")
+            sections.append(f"- Average Memory: {module_data['total_memory_mb']:.2f} MiB\n")
 
             sections.append("**Individual Tests:**")
             for test in module_tests:
@@ -363,10 +337,12 @@ interpolator = interp1d(x, y, kind='linear', assume_sorted=True)
 
 ```python
 # Improved initial guess
-def get_initial_guess(length, span):
-    # Use catenary approximation
-    sag = length - span
-    a_estimate = span**2 / (8 * sag)
+def get_initial_guess(length, span, weight):
+    # Shallow, level span. Expanding L = 2a sinh(span / (2a))
+    # gives L - span ≈ span³ / (24a²) and sag ≈ span² / (8a).
+    if not length > span > 0 or weight <= 0:
+        raise ValueError("Expected a slack span and positive line weight")
+    a_estimate = (span**3 / (24 * (length - span)))**0.5
     return weight * a_estimate
 ```
 
@@ -430,7 +406,7 @@ def get_initial_guess(length, span):
 
         section = ["## Memory Usage Analysis\n", "### Top Memory Consumers\n"]
 
-        section.append("| Rank | Test Case | Module | Memory (MB) |")
+        section.append("| Rank | Test Case | Module | Memory (MiB) |")
         section.append("|------|-----------|--------|-------------|")
 
         for i, (test, module, mem) in enumerate(all_memory[:5], 1):
@@ -439,8 +415,8 @@ def get_initial_guess(length, span):
         total_memory = sum(x[2] for x in all_memory)
         avg_memory = total_memory / len(all_memory)
 
-        section.append(f"\n**Total Memory Usage:** {total_memory:.2f} MB")
-        section.append(f"**Average Memory per Test:** {avg_memory:.2f} MB")
+        section.append(f"\n**Maximum sampled RSS:** {max(x[2] for x in all_memory):.2f} MiB")
+        section.append(f"**Average Memory per Test:** {avg_memory:.2f} MiB")
 
         section.append("\n### Memory Optimization Opportunities\n")
         section.append("1. **Large Array Allocations:** Use memory views instead of copies")
@@ -452,33 +428,19 @@ def get_initial_guess(length, span):
 
     def _scaling_analysis(self) -> str:
         """Generate scaling analysis section."""
-        return """## Scaling Analysis
-
-### Problem Size Impact
-
-Analysis of how execution time scales with problem size:
-
-| Module | Scaling Behavior | Recommendation |
-|--------|------------------|----------------|
-| Wave Spectra | O(n) linear | Excellent - vectorized |
-| OCIMF Lookup | O(1) constant | Excellent - interpolation |
-| Catenary Solver | O(n) with iterations | Good - consider tolerance |
-| Hydro Coefficients | O(n²) for matrices | Consider sparse matrices |
-
-### Multi-Element Scaling
-
-**Mooring Analysis (8 lines):**
-- Current: ~80ms (8 × 10ms per line)
-- Target: <100ms [OK]
-- Parallel Opportunity: 8x speedup with multiprocessing
-
-**Wave Spectrum Batch (100 frequencies):**
-- Current: Vectorized, ~10ms
-- Target: <50ms [OK]
-- Well optimized
-
----
-"""
+        section = ["## Scaling Analysis"]
+        scenarios = {
+            "catenary": ("Eight sequential lines", 8, 100),
+            "wave_spectra": ("Wave spectrum", 1, 50),
+        }
+        for row in self.metrics:
+            if row["module_name"] in scenarios:
+                label, count, target = scenarios[row["module_name"]]
+                estimate = count * row["execution_time_ms"]
+                status = "[OK]" if estimate < target else "[FAIL]"
+                section.append(f"- {status} {label} ({row['test_name']}) "
+                               f"estimated at {estimate:.2f} ms against a target below {target} ms.")
+        return "\n".join(section)
 
     def _action_plan(self) -> str:
         """Generate actionable next steps."""

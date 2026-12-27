@@ -359,6 +359,11 @@ class OCIMFDatabase:
         self.data = read_coefficient_csv(csv_path)
         self._validate_data()
         self._setup_interpolators()
+        self._type_ranges = {}
+        self._type_interpolators = {}
+        if "vessel_type" in self.data:
+            for name, group in self.data.groupby("vessel_type"):
+                self._type_ranges[name] = (group.displacement.min(), group.displacement.max())
 
     def _validate_data(self):
         """Validate that required columns exist."""
@@ -393,7 +398,8 @@ class OCIMFDatabase:
         Args:
             heading: Heading angle in degrees (0-180)
             displacement: Vessel displacement in tonnes
-            vessel_type: Optional vessel type filter
+            vessel_type: Filter before interpolation. Required where the
+                displacement ranges of two or more vessel types overlap.
 
         Returns:
             OCIMFCoefficients object with interpolated values
@@ -426,7 +432,24 @@ class OCIMFDatabase:
         point = np.array([[heading_norm, displacement]])
 
         coeffs = {}
-        for coef_name, interpolator in self.interpolators.items():
+        interpolators = self.interpolators
+        if vessel_type is None and len(self._type_ranges) > 1:
+            matches = [name for name, (low, high) in self._type_ranges.items()
+                       if low <= displacement <= high]
+            if len(matches) > 1:
+                raise ValueError("Ambiguous displacement, specify vessel_type")
+            if matches:
+                vessel_type = matches[0]
+        if vessel_type is not None:
+            if vessel_type not in self._type_ranges:
+                raise ValueError(f"Unknown vessel_type {vessel_type!r}")
+            if vessel_type not in self._type_interpolators:
+                subset = self.data[self.data.vessel_type == vessel_type]
+                self._type_interpolators[vessel_type] = {
+                    key: _CoefficientInterpolator(subset, key) for key in self.interpolators
+                }
+            interpolators = self._type_interpolators[vessel_type]
+        for coef_name, interpolator in interpolators.items():
             try:
                 value = float(interpolator(point)[0])
                 coeffs[coef_name] = value
@@ -871,12 +894,10 @@ class EnvironmentalForces:
         excel_vals = [excel_results.get(m, 0) for m in metrics]
         python_vals = [getattr(python_results, m, 0) for m in metrics]
 
-        # Convert to appropriate units
-        for i in range(3):
-            excel_vals[i] *= 1e-3  # Wind forces to kN
-            python_vals[i] *= 1e-3
-            excel_vals[i+3] *= 1e-3  # Current forces to kN
-            python_vals[i+3] *= 1e-3
+        for i, metric in enumerate(metrics):
+            factor = 1e-6 if metric.endswith("_mz") else 1e-3
+            excel_vals[i] *= factor
+            python_vals[i] *= factor
 
         # Plot 1: Wind forces comparison
         x = np.arange(3)

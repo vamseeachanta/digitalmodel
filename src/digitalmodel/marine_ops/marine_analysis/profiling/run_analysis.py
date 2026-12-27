@@ -8,13 +8,13 @@ Runs the complete performance analysis workflow:
 4. Create optimization report
 
 Usage:
-    python scripts/run_performance_analysis.py
-    python scripts/run_performance_analysis.py --quick  # Skip benchmarks
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.run_analysis
+    python -m digitalmodel.marine_ops.marine_analysis.profiling.run_analysis --quick  # Skip benchmarks
 """
 
 import subprocess
 import sys
-import json
+from uuid import uuid4
 from pathlib import Path
 from datetime import datetime
 import argparse
@@ -50,7 +50,8 @@ def main():
 
     args = parser.parse_args()
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    package = "digitalmodel.marine_ops.marine_analysis.profiling"
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + uuid4().hex
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -64,7 +65,7 @@ def main():
     # Step 1: Run profiling script
     print("\n### STEP 1: Running Performance Profiler ###")
     success1 = run_command(
-        [sys.executable, 'scripts/profile_marine_modules.py',
+        [sys.executable, '-m', f'{package}.profile_modules',
          '--module', 'all', '--output', str(output_dir)],
         "Performance Profiling"
     )
@@ -78,7 +79,8 @@ def main():
         print("\n### STEP 2: Running Pytest Benchmarks ###")
         success2 = run_command(
             [sys.executable, '-m', 'pytest',
-             'tests/marine_engineering/test_performance.py',
+             str(Path(__file__).resolve().parents[5] /
+                 'tests/marine_ops/marine_engineering/test_marine_eng_perf.py'),
              '--benchmark-only',
              '--benchmark-json', str(output_dir / 'metrics' / f'benchmark_{timestamp}.json')],
             "Pytest Benchmarks"
@@ -102,9 +104,10 @@ def main():
 
     # Step 4: Generate charts
     print("\n### STEP 4: Generating Performance Charts ###")
-    charts_output = f'docs/charts/phase3/performance/{timestamp}'
+    charts_output = str(output_dir / "charts" / timestamp)
+    report = output_dir / f"performance_optimization_report_{timestamp}.md"
     success4 = run_command(
-        [sys.executable, 'scripts/generate_performance_charts.py',
+        [sys.executable, '-m', f'{package}.performance_charts',
          '--input', str(latest_metrics),
          '--output', charts_output],
         "Chart Generation"
@@ -116,9 +119,9 @@ def main():
     # Step 5: Generate optimization report
     print("\n### STEP 5: Generating Optimization Report ###")
     success5 = run_command(
-        [sys.executable, 'scripts/generate_optimization_report.py',
+        [sys.executable, '-m', f'{package}.optimization_report',
          '--input', str(latest_metrics),
-         '--output', f'docs/performance_optimization_report_{timestamp}.md'],
+         '--output', str(report)],
         "Optimization Report"
     )
 
@@ -130,10 +133,10 @@ def main():
     print(f"  - Profiling data: {output_dir}")
     print(f"  - Metrics: {latest_metrics}")
     print(f"  - Charts: {charts_output}")
-    print(f"  - Report: docs/performance_optimization_report_{timestamp}.md")
+    print(f"  - Report: {report}")
     print("\n" + "="*60)
 
-    return 0
+    return 0 if success4 and success5 and (args.quick or success2) else 1
 
 
 if __name__ == '__main__':

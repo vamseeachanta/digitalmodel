@@ -9,6 +9,7 @@ All parsing is done via text file reading without requiring AQWA license.
 """
 
 import re
+from decimal import Decimal
 from typing import Dict, List, Tuple, Optional, Set
 from pathlib import Path
 import numpy as np
@@ -55,26 +56,8 @@ class AQWALISParser:
     def __init__(self):
         """Initialize AQWA LIS parser with patterns for all RAO types."""
 
-        # Displacement RAO pattern (exclude VEL and ACC)
-        self.displacement_pattern = re.compile(
-            r'(?<!VEL\s)(?<!ACC\s)R\.A\.O\.S-VARIATION\s+WITH\s+WAVE\s+DIRECTION',
-            re.IGNORECASE
-        )
-
-        # Velocity RAO pattern
-        self.velocity_pattern = re.compile(
-            r'VEL\s+R\.A\.O\.S-VARIATION\s+WITH\s+WAVE\s+DIRECTION',
-            re.IGNORECASE
-        )
-
-        # Acceleration RAO pattern
-        self.acceleration_pattern = re.compile(
-            r'ACC\s+R\.A\.O\.S-VARIATION\s+WITH\s+WAVE\s+DIRECTION',
-            re.IGNORECASE
-        )
-
         self.any_rao_pattern = re.compile(
-            r'(?:VEL\s+|ACC\s+)?R\.A\.O\.S-VARIATION\s+WITH\s+WAVE\s+DIRECTION',
+            r'(?:(VEL|ACC)\s+)?R\.A\.O\.S-VARIATION\s+WITH\s+WAVE\s+DIRECTION',
             re.IGNORECASE
         )
 
@@ -183,7 +166,7 @@ class AQWALISParser:
                                   content: str,
                                   metadata: RAOMetadata) -> Optional[DisplacementRAO]:
         """Extract displacement RAOs from content."""
-        sections = self._find_rao_sections(content, self.displacement_pattern)
+        sections = self._find_rao_sections(content, None)
 
         if not sections:
             return None
@@ -210,7 +193,7 @@ class AQWALISParser:
                               content: str,
                               metadata: RAOMetadata) -> Optional[VelocityRAO]:
         """Extract velocity RAOs from content."""
-        sections = self._find_rao_sections(content, self.velocity_pattern)
+        sections = self._find_rao_sections(content, "VEL")
 
         if not sections:
             return None
@@ -235,7 +218,7 @@ class AQWALISParser:
                                   content: str,
                                   metadata: RAOMetadata) -> Optional[AccelerationRAO]:
         """Extract acceleration RAOs from content."""
-        sections = self._find_rao_sections(content, self.acceleration_pattern)
+        sections = self._find_rao_sections(content, "ACC")
 
         if not sections:
             return None
@@ -256,10 +239,12 @@ class AQWALISParser:
         # Convert to AccelerationRAO
         return self._create_acceleration_rao(merged_data, metadata)
 
-    def _find_rao_sections(self, content: str, pattern: re.Pattern) -> List[str]:
+    def _find_rao_sections(self, content: str, kind: Optional[str]) -> List[str]:
         """Find all RAO sections matching the given pattern."""
         sections = []
-        for match in pattern.finditer(content):
+        for match in self.any_rao_pattern.finditer(content):
+            if (match.group(1) or "").upper() != (kind or ""):
+                continue
             start_pos = match.start()
             end_pos = self._find_section_end(content, match)
             sections.append(content[start_pos:end_pos])
@@ -331,15 +316,18 @@ class AQWALISParser:
         if self._should_skip_table_line(line):
             return None
 
-        values = self._numeric_values(line)
-        if len(values) >= 15:
+        tokens = self._numeric_tokens(line)
+        values = [float(token) for token in tokens]
+        if not np.isfinite(values).all():
+            raise AQWAParseError("Nonfinite RAO field")
+        if len(values) == 15:
             period, freq, direction = values[:3]
             dof_numbers = values[3:15]
-        elif len(values) >= 14 and current_heading is not None:
+        elif len(values) == 14 and current_heading is not None:
             period, freq = values[:2]
             direction = current_heading
             dof_numbers = values[2:14]
-        elif len(values) >= 13 and current_freq is not None:
+        elif len(values) == 13 and current_freq is not None:
             period = current_period
             freq = current_freq
             direction = values[0]
@@ -350,6 +338,13 @@ class AQWALISParser:
         if period is None or not self._is_valid_direction(direction):
             return None
 
+        if period <= 0 or freq <= 0:
+            raise AQWAParseError("Period and frequency must be positive")
+        if len(values) >= 14:
+            # Each printed value may differ by half a unit in its last place.
+            dt, dw = (0.5 * 10.0**Decimal(x).as_tuple().exponent for x in tokens[:2])
+            if not (period-dt)*(freq-dw) <= 2*np.pi <= (period+dt)*(freq+dw):
+                raise AQWAParseError("Inconsistent period and angular frequency")
         return period, freq, direction, self._extract_dof_values(dof_numbers)
 
     def _should_skip_table_line(self, line: str) -> bool:
@@ -363,13 +358,21 @@ class AQWALISParser:
             return True
         return stripped.upper().startswith(('PERIOD', '(SECS)', '(RAD/S)'))
 
-    def _numeric_values(self, line: str) -> List[float]:
-        """Extract numeric tokens, including scientific Fortran notation."""
-        values = []
-        for match in self.number_pattern.finditer(line):
-            token = match.group(0).replace('D', 'E').replace('d', 'e')
-            values.append(float(token))
-        return values
+    def _numeric_tokens(self, line: str) -> List[str]:
+        """Keep adjacent signed Fortran fields, refusing gaps in data rows."""
+        text = line.strip()
+        if not self.number_pattern.match(text) and len(text.split()) < 13:
+            return []
+        tokens = []
+        end = 0
+        for match in self.number_pattern.finditer(text):
+            if text[end:match.start()].strip():
+                raise AQWAParseError("Malformed RAO field")
+            tokens.append(match.group().upper().replace("D", "E"))
+            end = match.end()
+        if text[end:].strip():
+            raise AQWAParseError("Malformed RAO field")
+        return tokens
 
     def _is_valid_direction(self, direction: float) -> bool:
         """Check whether a parsed wave direction is in the AQWA heading range."""
@@ -475,11 +478,12 @@ class AQWALISParser:
         # Fill arrays
         for i, freq in enumerate(frequencies):
             for j, heading in enumerate(headings):
-                if heading in parsed_data[freq]:
-                    for dof_name, dof_data in dof_arrays.items():
-                        rao_value = parsed_data[freq][heading][dof_name]
-                        dof_data.amplitude[i, j] = rao_value['amplitude']
-                        dof_data.phase[i, j] = rao_value['phase']
+                if heading not in parsed_data[freq]:
+                    raise AQWAParseError(f"Missing RAO at {freq} rad/s, {heading} degrees")
+                for dof_name, dof_data in dof_arrays.items():
+                    rao_value = parsed_data[freq][heading][dof_name]
+                    dof_data.amplitude[i, j] = rao_value['amplitude']
+                    dof_data.phase[i, j] = rao_value['phase']
 
         return (
             np.array(frequencies),

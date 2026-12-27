@@ -238,6 +238,8 @@ class OrcaFlexTensionReader:
             if col == time_col:
                 continue
             line_name = self.parse_line_name(col)
+            if line_name in result:
+                raise ValueError(f"Duplicate tension line {line_name!r}")
             result[line_name] = df[col].to_numpy(dtype=float)
         return result
 
@@ -277,6 +279,14 @@ class RainflowFatigue:
     Uses the shared structural kernel.  Half-cycles from incomplete
     sequences are counted with weight 0.5.
     """
+
+    def repeated_cycles(self, tension):
+        """Close the repeated block at a maximum (NASA CR-189670, p. 17)."""
+        data = np.asarray(tension, dtype=float)
+        if data.ndim != 1 or len(data) < 2 or not np.isfinite(data).all():
+            raise ValueError("A repeated history needs at least two finite samples")
+        peak = int(np.argmax(data))
+        return self.count_cycles(np.concatenate((data[peak:], data[:peak + 1])))
 
     def count_cycles(
         self, tension: np.ndarray
@@ -470,6 +480,7 @@ def history_damage(
     The area must be a positive finite number, and ranges and counts must be of
     one length with every value finite and >= 0; otherwise ValueError.
     """
+    curve = _sourced_curve(curve)
     area_mm2 = _positive(area_mm2, "area_mm2")
     ranges_kN, counts = _paired_cycles(ranges_kN, counts)
     if ranges_kN.size == 0:
@@ -542,7 +553,10 @@ class ScatterDiagramFatigue:
         area_mm2 = nominal_area_mm2(curve, nominal_diameter_mm)
         design_life_s = _positive(design_life_years, "design_life_years") * SECONDS_PER_YEAR
 
-        prob_sum = float(scatter["probability"].sum())
+        probabilities = scatter["probability"].to_numpy(dtype=float)
+        if not np.all((probabilities >= 0) & (probabilities <= 1)):
+            raise ValueError("Each probability must be finite and in [0, 1]")
+        prob_sum = float(probabilities.sum())
         if abs(prob_sum - 1.0) > self._PROB_TOLERANCE:
             raise ValueError(
                 f"Scatter diagram probabilities sum to {prob_sum:.4f}; "
@@ -555,6 +569,8 @@ class ScatterDiagramFatigue:
             hs = float(row["Hs"])
             tp = float(row["Tp"])
             prob = float(row["probability"])
+            if prob == 0:
+                continue
             key = (hs, tp)
 
             if key not in tension_per_seastate_kN:
@@ -572,8 +588,10 @@ class ScatterDiagramFatigue:
             duration_s = _positive(duration_s, "history_duration_s")
 
             line_tensions = tension_per_seastate_kN[key]
+            if not line_tensions or (weighted and line_tensions.keys() != weighted.keys()):
+                raise ValueError("Every occupied sea state must cover the same lines")
             for line_name, tension in line_tensions.items():
-                ranges_kN, counts = self._rf.count_cycles(tension)
+                ranges_kN, counts = self._rf.repeated_cycles(tension)
                 damage = history_damage(curve, area_mm2, ranges_kN, counts)
                 weighted[line_name] = weighted.get(line_name, 0.0) + (
                     prob * damage * design_life_s / duration_s
@@ -781,7 +799,7 @@ def compute_fatigue_life(
     rf = RainflowFatigue()
     damages: Dict[str, float] = {}
     for line_name, tension in line_tensions.items():
-        ranges_kN, counts = rf.count_cycles(tension)
+        ranges_kN, counts = rf.repeated_cycles(tension)
         history = history_damage(curve, area_mm2, ranges_kN, counts)
         damages[line_name] = history * design_life_s / duration_s
 

@@ -1,0 +1,95 @@
+"""Repeated 10 s histories and vessel-specific environmental loads."""
+
+from io import StringIO
+from types import SimpleNamespace
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.marine_ops.marine_engineering import calm_buoy_fatigue as fatigue
+from digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf import (
+    EnvironmentalForces, OCIMFDatabase,
+)
+
+
+CURVE = "DNVGL-OS-E301:studless_chain"
+HISTORY = [560, 620, 560, 500, 560]
+COLUMN = "A Effective Tension (kN)"
+
+
+def test_peak_across_boundary():
+    csv = StringIO(f"Time (s),{COLUMN}\n" + "".join(
+        f"{2.5*i},{value}\n" for i, value in enumerate(HISTORY)))
+    result = fatigue.compute_fatigue_life(
+        csv, CURVE, nominal_diameter_mm=84, design_life_years=20,
+        inspection_interval_safety_factor=3,
+    )["A"]
+    # One 120 kN cycle per 10 seconds on two circular bars.
+    damage = 63115200 * (120000 / (np.pi * 84**2 / 2))**3 / 6e10
+    assert result.damage == pytest.approx(damage)
+    assert result.fatigue_life_years == pytest.approx(14.981, abs=0.001)
+
+
+def scatter(probabilities, second):
+    return fatigue.ScatterDiagramFatigue(CURVE).compute(
+        pd.DataFrame({"Hs": [1, 2], "Tp": [5, 6], "probability": probabilities}),
+        {(1, 5): {"A": [500, 600, 500]}, (2, 6): second},
+        history_duration_s=10, design_life_years=20, nominal_diameter_mm=84,
+    )
+
+
+def test_scatter_cycle():
+    assert scatter([0.5, 0.5], {"A": HISTORY})["A"] == pytest.approx(1.053809)
+
+
+@pytest.mark.parametrize("p", [[1.01, -0.01], [1, np.nan]])
+def test_probability(p):
+    with pytest.raises(ValueError):
+        scatter(p, {"A": HISTORY})
+
+
+@pytest.mark.parametrize("second", [{"B": HISTORY}, {"A": []}, {"A": [np.nan]}, {}])
+def test_line_coverage(second):
+    with pytest.raises(ValueError):
+        scatter([0.5, 0.5], second)
+
+
+def test_duplicate_line():
+    csv = StringIO(f"Time (s),{COLUMN},{COLUMN}\n0,500,500\n5,620,600\n10,500,500\n")
+    with pytest.raises(ValueError, match="uplicate"):
+        fatigue.OrcaFlexTensionReader().read_csv_with_time(csv)
+
+
+def test_curve_variable():
+    with pytest.raises(ValueError, match="tension-ratio"):
+        fatigue.history_damage(fatigue.MOORING_CURVES["API-RP-2SK:studless_chain"],
+                               11083.54, [200], [1])
+
+
+@pytest.fixture
+def database():
+    return OCIMFDatabase(StringIO(
+        "vessel_type,displacement,heading,CXw,CYw,CMw,CXc,CYc,CMc\n"
+        "tanker,50000,60,1,0.8,0.1,1,0.8,0.1\n"
+        "bulker,50000,60,1,0.4,0.1,1,0.4,0.1\n"
+    ))
+
+
+def test_vessel_type(database):
+    assert database.get_coefficients(60, 50000, "tanker").CYw * 490 == pytest.approx(392)
+    assert database.get_coefficients(60, 50000, "bulker").CYw == 0.4
+    with pytest.raises(ValueError):
+        database.get_coefficients(60, 50000)
+
+
+def test_validation_units(database, monkeypatch):
+    monkeypatch.setattr(plt, "show", lambda: None)
+    values = dict(wind_fy=392000, wind_mz=9800000, current_mz=20500000)
+    EnvironmentalForces(database).plot_validation_chart(values, SimpleNamespace(**values))
+    fig = plt.gcf()
+    wind, current = fig.axes[:2]
+    plt.close(fig)
+    assert [p.get_height() for p in wind.patches] == pytest.approx([0, 392, 9.8]*2)
+    assert [p.get_height() for p in current.patches] == pytest.approx([0, 0, 20.5]*2)

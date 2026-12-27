@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Optional, Union
 from dataclasses import dataclass
 from scipy.interpolate import interp1d, interp2d, RectBivariateSpline
-from scipy.signal import hilbert
 import warnings
 
 
@@ -81,10 +80,12 @@ class FrequencyDependentMatrix:
 
 
 class KramersKronigValidator:
-    """Validates causality relationships using Kramers-Kronig relations.
+    """Screen a finite band for a stable radiation impedance model.
 
-    The Kramers-Kronig relations connect the real (added mass) and imaginary
-    (damping) parts of the frequency response function, ensuring physical causality.
+    Following the OrcaFlex vessel convolution convention, fit
+    B + s*A = s*A_inf + P(s)/Q(s), s = i*omega. A strictly proper real
+    transfer function with left-half-plane poles satisfies the dispersion
+    relations. Finite samples cannot establish causality outside the band.
     """
 
     @staticmethod
@@ -101,31 +102,59 @@ class KramersKronigValidator:
             tolerance: Maximum allowed relative error
 
         Returns:
-            Tuple of (is_valid, max_error)
+            Fit verdict and maximum complex residual relative to peak radiation
+            impedance. A missing stable fit returns (False, 1.0).
         """
-        # Sort by frequency
-        sort_idx = np.argsort(frequencies)
-        freq = frequencies[sort_idx]
-        A = added_mass[sort_idx]
-        B = damping[sort_idx]
+        w, mass, b = (np.asarray(x, dtype=float) for x in
+                      (frequencies, added_mass, damping))
+        if any(x.ndim != 1 or x.shape != w.shape or not np.isfinite(x).all()
+               for x in (w, mass, b)):
+            raise ValueError("Expected matching finite radiation series")
+        if len(w) < 2 or np.any(w < 0) or len(np.unique(w)) != len(w):
+            raise ValueError("Need distinct nonnegative radiation frequencies")
 
-        # Create complex frequency response
-        # H(ω) = A(ω) + iB(ω)
-        H = A + 1j * B
+        # Remove a nominal inertial slope for conditioning. Fit its correction
+        # alongside the kernel so the last sample need not equal A_inf.
+        z = b + 1j * w * (mass - mass[w.argmax()])
+        if not np.any(z):
+            return True, 0.0
+        s = 1j * w / w.max()
 
-        # Use Hilbert transform to check causality
-        # For causal systems: Im[H(ω)] = Hilbert[Re[H(ω)]]
-        damping_reconstructed = np.imag(hilbert(A))
+        def real_fit(columns, target):
+            matrix = np.column_stack(columns)
+            return np.linalg.lstsq(np.vstack((matrix.real, matrix.imag)),
+                                   np.r_[target.real, target.imag], rcond=None)[0]
 
-        # Calculate relative error
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            relative_error = np.abs((B - damping_reconstructed) / (B + 1e-10))
+        # Identify a monic denominator by cross multiplication. Keep the fit
+        # overdetermined and limit polynomial order on wide grids.
+        best = None
+        for n in range(1, min(8, len(w) - 2) + 1):
+            powers = [s**j for j in range(n + 2)]
+            fit = real_fit([-z * x for x in powers[:n]] + powers, z * s**n)
+            q = np.r_[fit[:n], 1.0]
+            if np.any(np.polynomial.polynomial.polyroots(q).real >= 0):
+                continue
+            denominator = np.polynomial.polynomial.polyval(s, q)
+            basis = np.column_stack([s] + [x / denominator for x in powers[:n]])
+            weights = real_fit(basis.T, z)
+            radiation = z - weights[0] * s
+            error = np.max(abs(z - basis @ weights)) / np.max(abs(radiation))
+            if np.isfinite(error) and (best is None or error < best):
+                best = float(error)
+        if best is None:
+            return False, 1.0
+        return best < tolerance, best
 
-        max_error = np.max(relative_error[~np.isnan(relative_error)])
-        is_valid = bool(max_error < tolerance)
 
-        return is_valid, max_error
+def _read_matrix(file):
+    frame = pd.read_csv(file, index_col=0)
+    for labels in (frame.index, frame.columns):
+        if not labels.is_unique or set(labels) != set(DOF_NAMES):
+            raise ValueError("Expected each DOF once on both matrix axes")
+    matrix = frame.loc[DOF_NAMES, DOF_NAMES].to_numpy(dtype=float)
+    if not np.isfinite(matrix).all():
+        raise ValueError("Coefficient matrix must be finite")
+    return matrix
 
 
 class CoefficientDatabase:
@@ -174,8 +203,7 @@ class CoefficientDatabase:
             frequency = float(freq_str)
 
             # Load matrix
-            df = pd.read_csv(file, index_col=0)
-            matrix = df.values
+            matrix = _read_matrix(file)
 
             # Store matrix
             db.added_mass_matrices[frequency] = FrequencyDependentMatrix(
@@ -192,8 +220,7 @@ class CoefficientDatabase:
             frequency = float(freq_str)
 
             # Load matrix
-            df = pd.read_csv(file, index_col=0)
-            matrix = df.values
+            matrix = _read_matrix(file)
 
             # Store matrix
             db.damping_matrices[frequency] = FrequencyDependentMatrix(
@@ -343,17 +370,13 @@ class CoefficientDatabase:
         """
         dof_idx = DOF_INDEX[dof] if isinstance(dof, str) else dof
 
-        # Get damping coefficient
-        B = self.get_damping(frequency, dof_idx, dof_idx)
-
         # Critical damping: C_critical = 2 * sqrt(k * m)
         # Damping ratio: ζ = C / C_critical = B / (2 * sqrt(k * m))
-        critical_damping = 2.0 * np.sqrt(stiffness * mass)
-
-        if critical_damping > 0:
-            return B / critical_damping
-        else:
-            return 0.0
+        mass, stiffness = float(mass), float(stiffness)
+        if not (0 < mass < np.inf and 0 < stiffness < np.inf):
+            raise ValueError("Mass and stiffness must be finite and positive")
+        B = self.get_damping(frequency, dof_idx, dof_idx)
+        return B / (2.0 * np.sqrt(stiffness * mass))
 
     def validate_causality(self, dof_i: Union[int, str],
                           dof_j: Union[int, str],
@@ -432,21 +455,16 @@ class CoefficientDatabase:
         output_path = Path(output_dir)
         output_path.mkdir(parents=True, exist_ok=True)
 
-        # Export added mass matrices
-        for freq, matrix_obj in self.added_mass_matrices.items():
-            filename = f'added_mass_omega_{freq:.4f}.csv'
-            df = pd.DataFrame(matrix_obj.matrix,
-                            index=DOF_NAMES,
-                            columns=DOF_NAMES)
-            df.to_csv(output_path / filename)
-
-        # Export damping matrices
-        for freq, matrix_obj in self.damping_matrices.items():
-            filename = f'damping_omega_{freq:.4f}.csv'
-            df = pd.DataFrame(matrix_obj.matrix,
-                            index=DOF_NAMES,
-                            columns=DOF_NAMES)
-            df.to_csv(output_path / filename)
+        outputs = {}
+        for kind, matrices in (("added_mass", self.added_mass_matrices),
+                               ("damping", self.damping_matrices)):
+            for freq, record in matrices.items():
+                path = output_path / f"{kind}_omega_{float(freq)!r}.csv"
+                if path in outputs or path.exists():
+                    raise FileExistsError(path)
+                outputs[path] = record.matrix
+        for path, matrix in outputs.items():
+            pd.DataFrame(matrix, index=DOF_NAMES, columns=DOF_NAMES).to_csv(path, mode="x")
 
     def __repr__(self) -> str:
         """String representation of database."""
