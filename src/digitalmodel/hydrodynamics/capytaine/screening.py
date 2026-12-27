@@ -151,6 +151,8 @@ def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, sti
     outside the stored periods is not bracketed by the added-mass data and
     raises ValueError.
     https://openstax.org/books/university-physics-volume-1/pages/15-1-simple-harmonic-motion
+    The result has the "added_inertia" basis of
+    `naval_architecture.seakeeping.resonance_margin` (#9109).
 
     Args:
         periods: Stored periods in s.
