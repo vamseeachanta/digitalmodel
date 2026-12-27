@@ -572,8 +572,10 @@ def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft
     outside the grid.
 
     Accepted inputs: finite real numbers (Python or NumPy, not booleans) with
-    0 < pipe_in < hole_in and 0 <= rho_ppg < mw_ppg; points beyond the grid
-    are clamped and flagged.
+    0 < pipe_in < hole_in, 0 <= rho_ppg < mw_ppg (not within rounding of it),
+    fg_ppg > 0, ki_ppg >= 0 and 0 <= shoe_ft < td_ft, the domain of the
+    module's ``kick_tolerance``; anything else raises ValueError or TypeError
+    before the table is read. Points beyond the grid are clamped and flagged.
     """
     h, p = _clean("hole_in", hole_in), _clean("pipe_in", pipe_in)
     if not 0.0 < p < h:
@@ -581,6 +583,16 @@ def kick_volume(table: Table, *, mw_ppg, rho_ppg, fg_ppg, ki_ppg, shoe_ft, td_ft
     mw, rho = _clean("mw_ppg", mw_ppg), _clean("rho_ppg", rho_ppg)
     if not 0.0 <= rho < mw:
         raise ValueError("need 0 <= rho_ppg < mw_ppg")
+    # The requested point must lie in the module's own domain before any
+    # interpolated or direct margin is used (kick_tolerance in casing_seats).
+    validate.positive("mw_ppg", mw)
+    validate.positive("fg_ppg", _clean("fg_ppg", fg_ppg))
+    validate.non_negative("ki_ppg", _clean("ki_ppg", ki_ppg))
+    if validate.non_negative("shoe_ft", _clean("shoe_ft", shoe_ft)) >= validate.positive(
+            "td_ft", _clean("td_ft", td_ft)):
+        raise ValueError("need shoe_ft < td_ft")
+    if within_limit(mw, rho):
+        raise ValueError("influx density must be below mud weight")
     r = lookup_kick(table, ["available_ft_ppg"], mw_ppg=mw, rho_ppg=rho, fg_ppg=fg_ppg,
                     ki_ppg=ki_ppg, shoe_ft=shoe_ft, td_ft=td_ft)
     s = r.values["available_ft_ppg"] / (mw - rho)

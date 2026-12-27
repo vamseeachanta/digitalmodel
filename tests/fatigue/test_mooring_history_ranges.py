@@ -1,6 +1,10 @@
 """Miner damage from E301 studless chain and API 2SK component curves."""
 
 import math
+import subprocess
+import sys
+
+import numpy as np
 
 import pytest
 
@@ -130,3 +134,46 @@ def test_class_d_comparison_names_its_stress_and_environment(tmp_path):
     assert welded / MOORING_CURVES[CHAIN].cycles([25])[0] == pytest.approx(
         107.64, abs=0.01
     )
+
+
+def test_curves_import_without_riser_real_number():
+    # Review round 2 point 2: an older main has no riser_fatigue real_number.
+    code = (
+        "import sys, types\n"
+        "import digitalmodel.riser_fatigue.validation as v\n"
+        "del v.real_number\n"
+        "from digitalmodel.mooring_fatigue.curves import MOORING_CURVES\n"
+        "from digitalmodel.mooring_fatigue import workflow\n"
+        "print(MOORING_CURVES['DNVGL-OS-E301:studless_chain'].cycles([100])[0])\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    # 6.0e10 / 100^3 = 60,000 cycles.
+    assert float(out.stdout) == pytest.approx(60000.0)
+
+
+@pytest.mark.parametrize("bad", [
+    "100", "", None, True, np.bool_(True), np.timedelta64(5, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, math.nan, math.inf, -1,
+])
+def test_load_range_refuses_unusual_values(bad):
+    with pytest.raises(ValueError, match="load_range"):
+        MOORING_CURVES[CHAIN].cycles([100, bad])
+
+
+def test_load_range_accepts_numpy_integers():
+    got = MOORING_CURVES[CHAIN].cycles(np.array([100, 0], dtype=np.int32))
+    assert got[0] == pytest.approx(60000.0)
+    assert math.isinf(got[1])
+
+
+@pytest.mark.parametrize("bad", ["0.3", np.timedelta64(1, "s"), np.bool_(True), None, 0])
+def test_mean_load_ratio_refuses_unusual_values(bad):
+    with pytest.raises(ValueError, match="mean_load_ratio"):
+        MOORING_CURVES[WIRE].at_mean_load(bad)
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(5, "s"), "10", None, np.bool_(False), math.nan])
+def test_history_sample_refuses_unusual_values(tmp_path, bad):
+    with pytest.raises(ValueError, match="history"):
+        screen(tmp_path, n_repeats=1, stress_history_MPa=[10, bad, 10])

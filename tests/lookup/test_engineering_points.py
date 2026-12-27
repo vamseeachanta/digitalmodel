@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.lookup import (
@@ -156,6 +157,47 @@ def test_kick_beside_invalid_density():
     p.pop("open_ft")
     r = kick.kick_volume(t, td_ft=3500, hole_in=8.5, pipe_in=5, **p)
     assert r["volume_bbl"] == pytest.approx(500 * (8.5**2 - 25) / 1029.4)
+
+
+KICK_POINT = dict(mw_ppg=10, rho_ppg=8, fg_ppg=11, ki_ppg=0.25, shoe_ft=1000, td_ft=3500,
+                  hole_in=8.5, pipe_in=5)
+
+
+@pytest.fixture(scope="module")
+def kick_ki_table():
+    return kick.build_table("kick", {
+        "mw_ppg": [10], "rho_ppg": [8], "fg_ppg": [11],
+        "ki_ppg": [-1, 0], "shoe_ft": [1000], "open_ft": [2500],
+    }, refine=False)
+
+
+@pytest.mark.parametrize("change", [
+    {"ki_ppg": -0.5}, {"ki_ppg": -1e-12}, {"fg_ppg": 0}, {"fg_ppg": -1},
+    {"shoe_ft": -1}, {"shoe_ft": 3500}, {"td_ft": 0}, {"rho_ppg": 10 - 1e-12},
+])
+def test_kick_volume_refuses_point_outside_module_domain(kick_ki_table, change):
+    # Review round 2 point 1: the neighbouring-density fallback must not
+    # supply a volume for a point the module itself rejects.
+    with pytest.raises(ValueError):
+        kick.kick_volume(kick_ki_table, **dict(KICK_POINT, **change))
+
+
+@pytest.mark.parametrize("bad", [
+    math.nan, math.inf, None, True, np.bool_(False), np.timedelta64(1, "s"),
+    np.datetime64("2026-01-01"), 1 + 0j, "0.25", "", np.ma.masked,
+])
+def test_kick_volume_refuses_unusual_intensity(kick_ki_table, bad):
+    with pytest.raises((TypeError, ValueError)):
+        kick.kick_volume(kick_ki_table, **dict(KICK_POINT, ki_ppg=bad))
+
+
+def test_kick_volume_zero_intensity_and_numpy_integers(kick_ki_table):
+    # KI = 0 at the node: height = 1000 (11 - 10) / (10 - 8) = 500 ft,
+    # volume = 500 (8.5^2 - 5^2) / 1029.4 = 500 x 47.25 / 1029.4 = 22.950262 bbl.
+    point = dict(KICK_POINT, ki_ppg=np.int32(0), mw_ppg=np.int32(10), shoe_ft=np.int64(1000))
+    r = kick.kick_volume(kick_ki_table, **point)
+    assert r["influx_height_ft"] == pytest.approx(500.0)
+    assert r["volume_bbl"] == pytest.approx(22.950262, rel=1e-7)
 
 
 @pytest.mark.parametrize(

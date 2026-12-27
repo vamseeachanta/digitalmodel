@@ -27,7 +27,8 @@ from digitalmodel.mooring_fatigue.curves import (
     TENSION_RATIO,
     orq_breaking_strength_kN,
 )
-from digitalmodel.riser_fatigue.validation import finite_number, real_number
+from digitalmodel.common import validate
+from digitalmodel.riser_fatigue.validation import finite_number
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
@@ -198,8 +199,10 @@ def _history_bins(values, line, scale=1.0, strength=None) -> list[dict[str, floa
     raw = np.asarray(values, dtype=object)
     if raw.ndim != 1 or raw.size < 2:
         raise ValueError("mooring_fatigue history needs at least two samples")
-    samples = np.array([real_number(x, "mooring_fatigue history samples", positive=False)
-                        for x in raw])
+    try:
+        samples = np.array([validate.finite("mooring_fatigue history samples", x) for x in raw])
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
     if strength is not None and (samples.min() < 0 or samples.max() >= strength):
         raise ValueError("wire tension must be non-negative and below breaking_strength_kN")
     repeats = _first_float(line, ("n_repeats", "n_histories"), "n_repeats")
