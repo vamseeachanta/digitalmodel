@@ -17,8 +17,12 @@ calibration of the same clay formulation; ``openpile/core/misc.py``
 The Cowden till calibration (p, m, H_B and M_B) was later re-read first-hand
 from Byrne et al. (2020), Geotechnique 70(11), 1030-1047,
 doi:10.1680/jgeot.18.P.255, Table 4, second-stage column, p. 1040: every
-held value matches (``CALIBRATION_SOURCES``). The Bothkennar and Dunkirk
-calibrations are still cited through OpenPile only. This module is written
+held value matches (``CALIBRATION_SOURCES``). The General Dunkirk Sand Model
+(p, m, H_B and M_B) was re-read first-hand from Burd et al. (2020),
+Geotechnique 70(11), 1048-1066, doi:10.1680/jgeot.18.P.277, Table 6, p. 1060:
+every held value matches. Table 6 is calibrated for 2 <= L/D <= 6,
+5 <= h/D <= 15 and 45% <= DR <= 90%; inputs outside that range are not
+refused here. The Bothkennar calibration is still cited through OpenPile only. This module is written
 from the equations; no OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
@@ -44,7 +48,10 @@ CALIBRATION_SOURCES: dict[str, str] = {
                     "doi:10.1680/jgeot.18.P.255, Table 4, second-stage calibration, p. 1040 "
                     "(read first-hand; matches OpenPile 1.0.3 cowden_clay)"),
     "bothkennar_clay": "Burd et al. (2020) as cited by OpenPile 1.0.3 bothkennar_clay",
-    "dunkirk_sand": "Burd et al. (2020) as cited by OpenPile 1.0.3 dunkirk_sand",
+    "dunkirk_sand": ("Burd et al. (2020), Geotechnique 70(11), 1048-1066, "
+                     "doi:10.1680/jgeot.18.P.277, Table 6, GDSM relative density functions, p. 1060, "
+                     "calibrated for 2 <= L/D <= 6, 5 <= h/D <= 15, 45% <= DR <= 90% "
+                     "(read first-hand; matches OpenPile 1.0.3 dunkirk_sand)"),
 }
 
 # Cowden till, Byrne et al. (2020) Table 4 second stage (p. 1040), as in OpenPile 1.0.3.
@@ -73,8 +80,8 @@ BOTHKENNAR_CLAY: dict[str, float] = {
     "p_u_decay": -0.8456,
 }
 
-# General Dunkirk Sand Model, Burd et al. (2020), as in OpenPile 1.0.3
-# dunkirk_sand. Each parameter is "<name>_0 + <name>_dr * Dr", Dr a fraction.
+# General Dunkirk Sand Model, Burd et al. (2020) Table 6 (p. 1060), as in
+# OpenPile 1.0.3 dunkirk_sand. Each parameter is "<name>_0 + <name>_dr * Dr", Dr a fraction.
 DUNKIRK_SAND: dict[str, float] = {
     "v_pu_0": 146.1,
     "v_pu_dr": -92.11,

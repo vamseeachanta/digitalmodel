@@ -267,11 +267,11 @@ functions:
       hydrant_basis: "{standard, edition, clause} of the hydrant flow"
       ring_main: "{inner_diameter_m m, roughness_m m, density_kg_m3 kg/m3, kinematic_viscosity_m2_s m2/s, path_a_length_m m, path_b_length_m m, minor_loss_k_a, minor_loss_k_b, elevation_change_m m}"
       remote_pressure_required_kpa: kPa gauge at the remote node, user basis
-      pump_systems: list of {name, flow_m3_h m3/h, head_m m, common_mode}
+      pump_systems: list of {name, flow_m3_h m3/h, head_m m, common_mode, basis {standard, edition, clause} for each duty point}
       redundancy: "{required_independent_systems, capacity_fraction, standard, edition, clause}"
       output: demand_m3_h m3/h; path_a_flow_m3_h m3/h; head_loss_m m; pump_discharge_pressure_kpa kPa
     limits:
-      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a rate or hydrant flow without a basis naming standard, edition and clause; a pump check without the ring main and remote pressure
+      refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); zero or negative area, rate or path length; a positive hydrant count without positive flow per hydrant; a rate, positive hydrant flow or pump duty without a basis naming standard, edition and clause; an unresolved ring head balance; a pump check without the ring main and remote pressure
       server_only: none proposed
     known_limits: one design fire area; ring main with one supply node and one remote offtake, both paths open; no rate table held; hose streams beyond the hydrant allowance not established
     inputs:
@@ -285,18 +285,18 @@ functions:
   - path: digitalmodel.process_piping.floater_screen.ballast_list_trim
     issue: 7720
     tool: ballast_list_trim
-    standard: no design code; small-weight method (sinkage w / TPM, trim w (x - LCF) / MCT 1 m, tan(list) = TCG / GM with free-surface correction rho i / displacement), as naval_architecture.stability (EN400 3.4, 4.8.5)
+    standard: no design code; small-weight method (sinkage w / TPM, trim -w (x - LCF) / MCT 1 m, tan(list) = TCG / GM with free-surface correction rho i / displacement), as naval_architecture.stability (EN400 3.4, 4.8.5 assumed)
     parameters: [hydrostatics, tanks, fill_fractions, hydrostatic_table]
     units:
       hydrostatics: "{displacement_t t, kg_m m, tcg_m m (+ starboard), km_t_m m, lcf_m m from the aft perpendicular, mct_t_m_per_m t m/m, tonnes_per_m_immersion t/m, lbp_m m}, tank set empty"
       tanks: list of {name, capacity_m3 m3, density_t_m3 t/m3, x_m m, y_m m, z_m m, free_surface_inertia_m4 m4 (optional), free_surface_inertia_long_m4 m4 (optional), centroid_table (optional, replaces x_m, y_m, z_m) list of {fill_fraction from empty to full, strictly increasing, x_m m, y_m m, z_m m}, free_surface_table (optional, replaces the two fixed inertias) list of {fill_fraction from empty to full, strictly increasing, free_surface_inertia_m4 m4 and/or free_surface_inertia_long_m4 m4, same columns in every row}}
       fill_fractions: list of fractions in [0, 1]
-      hydrostatic_table: optional list of {displacement_t t (strictly increasing), draft_m m, km_t_m m, lcf_m m, mct_t_m_per_m t m/m}
+      hydrostatic_table: optional list of {displacement_t t and draft_m m (both strictly increasing), km_t_m m, lcf_m m, mct_t_m_per_m t m/m}
       output: list_deg deg (+ starboard); trim_change_m m (+ by the stern); draft_change_fwd_m m; gm_t_m m
     limits:
       refused: boolean, NaN, infinite or non-numeric values (ValueError naming the input); a missing hydrostatic key or tank field; an empty tank list; a fill fraction outside [0, 1]; lcf_m outside [0, lbp_m]; a centroid_table with fewer than two rows, not running from an empty to a full fill fraction, not strictly increasing or given with x_m, y_m or z_m; a free_surface_table with fewer than two rows, no inertia column, different columns between rows, a negative inertia, not running from an empty to a full fill fraction, not strictly increasing or given with a fixed free-surface inertia
       server_only: none proposed
-    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft unless hydrostatic_table is given (then linear interpolation at the final displacement, MCT on the table's KG basis, ValueError outside the table); tank centroids fixed unless a tank gives centroid_table (linear in fill fraction); longitudinal free surface reduces MCT only for tanks given free_surface_inertia_long_m4 or that column of free_surface_table; free-surface inertias fixed unless a tank gives free_surface_table (linear in fill fraction; the wedge-tank chord overstates i_T by 1.545 % at f = 0.6 between rows 0.5 and 0.75); list not established when GM <= 0; trim not established when the reduced MCT is not positive
+    known_limits: estimate; KM_T, LCF, MCT and TPM held at the reference draft unless hydrostatic_table is given (then linear interpolation, mean LCF over added displacement for buoyancy, final LCF for end drafts, MCT on the table's KG basis, ValueError outside the table); tank centroids fixed unless a tank gives centroid_table (linear in fill fraction); longitudinal free surface reduces MCT only for tanks given free_surface_inertia_long_m4 or that column of free_surface_table; free-surface inertias fixed unless a tank gives free_surface_table (linear in fill fraction; the wedge-tank chord overstates i_T by 1.545 % at f = 0.6 between rows 0.5 and 0.75); list not established when GM <= 0; trim not established when the reduced MCT is not positive
     inputs:
       hydrostatics: {displacement_t: 10250.0, kg_m: 6.0, tcg_m: 0.0, km_t_m: 9.166666666666668, lcf_m: 50.0, mct_t_m_per_m: 16724.583333333332, tonnes_per_m_immersion: 2050.0, lbp_m: 100.0}
       tanks: [{name: fwd stbd, capacity_m3: 200.0, density_t_m3: 1.025, x_m: 80.0, y_m: 5.0, z_m: 2.0}]
@@ -337,3 +337,75 @@ functions:
     output: [push_fraction_of_bollard_pull, minimum_push_fraction, margin_tf]
     expected: [0.48, 0.5, -1]
     source: Hand check with assumed readings. (40/50) x (32/40) x (24/32) = 0.48. Demand is 20 x 1.25 = 25 tf, requiring 25/50 = 0.50. Margin is 24 - 25 = -1 tf. Published push factors are not established.
+
+  - path: digitalmodel.power.protection.arc_flash.arc_flash_incident_energy
+    issue: 8056
+    tool: arc_flash_incident_energy
+    standard: IEEE 1584-2018 §4.2, Eqs. (1)–(25) for VCB, Annex D.2 (locators assumed from public examples)
+    parameters: [bolted_fault_current_ka, system_voltage_kv, gap_mm, electrode_config, working_distance_mm, clearing_time_s, enclosure_size_mm]
+    units:
+      bolted_fault_current_ka: symmetrical rms kA
+      system_voltage_kv: line-to-line kV
+      gap_mm: mm
+      electrode_config: VCB, or open-air VOA or HOA for Lee above 15 kV
+      working_distance_mm: mm
+      clearing_time_s: s, scalar or normal and reduced times for VCB
+      enclosure_size_mm: width, height and depth in mm for VCB
+      output: incident energy in J/cm² and cal/cm², arcing current in kA, boundary in mm
+    limits:
+      refused: invalid quantities, voltage below 0.208 kV, distance below 305 mm, unsupported geometry or current outside the voltage-dependent range
+      server_only: none proposed
+    inputs:
+      bolted_fault_current_ka: 45
+      system_voltage_kv: 0.48
+      gap_mm: 32
+      electrode_config: VCB
+      working_distance_mm: 609.6
+      clearing_time_s: {normal: 0.0613, reduced: 0.319}
+      enclosure_size_mm: [610, 610, 254]
+    output: incident_energy_j_per_cm2
+    expected: 53.1563283689902
+    source: Regression value for the governing reduced current. Public Annex D.2 example gives 53.156 J/cm² (D.103) in LiaungYip/arcflash at 2a4bd82, checked separately to 1e-3 relative in test_arc_flash_1584_8056.py.
+
+  - path: digitalmodel.asset_integrity.api570_piping.assess_piping
+    issue: 5910
+    tool: api570_piping_inspection
+    standard: API 570 (5th ed.) §7.1.2 long- and short-term rates (larger governs), §7.2 remaining life, §6.3.3 and class table for the interval (class values assumed, to be confirmed against the edition in use); ASME B31.3-2024 304.1.2(a) eq. (3a) and 304.1.1 eq. (2) for t-min; unknown material takes the lowest S x E among the stated candidates
+    parameters: [readings, design_pressure_mpa, outside_diameter_mm, design_temperature_c, candidate_materials, material_known, piping_class, code_max_interval_years, y, weld_strength_factor, mechanical_allowance_mm, corrosion_allowance_mm, structural_minimum_mm, required_remaining_life_years]
+    units:
+      readings: list of {date ISO YYYY-MM-DD, thickness_mm mm}, at least two
+      design_pressure_mpa: MPa gauge
+      outside_diameter_mm: mm
+      design_temperature_c: degC
+      candidate_materials: list of {name, allowable_stress_mpa MPa at design temperature, quality_factor E}
+      material_known: boolean
+      piping_class: API 570 class "1", "2", "3" or "injection_point" (CLASS_MAX_INTERVAL_YEARS)
+      code_max_interval_years: yr, overrides the class maximum
+      y: dimensionless
+      weld_strength_factor: dimensionless
+      mechanical_allowance_mm: mm
+      corrosion_allowance_mm: mm
+      structural_minimum_mm: mm
+      required_remaining_life_years: yr
+      output: long_term_rate_mm_yr and short_term_rate_mm_yr mm/yr; t_min_mm mm; remaining_life_years yr; next_inspection_date ISO date (checked here as days after the latest reading)
+    limits:
+      refused: boolean, None, NaN, infinite, complex or non-numeric values (TypeError or ValueError naming the input); fewer than two readings; a wall of at least half the outside diameter; wall gain with no measured loss above t-min; a candidate without a quality factor; a date past 9999-12-31
+      server_only: none proposed; run_tool in the same module wraps the function as the JSON tool and returns status "refused" with the reason
+    known_limits: one condition monitoring location; S and E are stated by the user, no allowable-stress table is held; the class maximum intervals and default Y and W are screening assumptions
+    inputs:
+      readings:
+        - {date: "2016-03-01", thickness_mm: 5.49}
+        - {date: "2021-03-01", thickness_mm: 5.10}
+        - {date: "2024-03-01", thickness_mm: 4.95}
+      design_pressure_mpa: 10.0
+      outside_diameter_mm: 88.9
+      design_temperature_c: 38.0
+      candidate_materials:
+        - {name: candidate A (synthetic), allowable_stress_mpa: 115.0, quality_factor: 1.0}
+        - {name: candidate B (synthetic), allowable_stress_mpa: 138.0, quality_factor: 0.85}
+      material_known: false
+      piping_class: "2"
+      structural_minimum_mm: 2.0
+    output: [long_term_rate_mm_yr, short_term_rate_mm_yr, t_min_mm, remaining_life_years, days from the latest reading to next_inspection_date]
+    expected: [0.0675, 0.04998859489051094, 3.735294117647059, 17.995642701525057, 3286]
+    source: "hand, NPS 3 worked example in docs/domains/asset-integrity/api570-piping-worked-examples.md (synthetic inputs): LT = 0.54 / (2922 / 365.25) = 0.0675; ST = 0.15 / (1096 / 365.25); t = 10 x 88.9 / (2 (115 x 1 + 10 x 0.4)) = 889 / 238 above the 2.0 mm structural minimum; RL = (4.95 - 889/238) / 0.0675; interval RL / 2 = 8.997821 yr below the class 2 maximum of 10 yr, 8.997821 x 365.25 = 3286.45 d floored to 3286 d, 2024-03-01 + 3286 d = 2033-02-28"
