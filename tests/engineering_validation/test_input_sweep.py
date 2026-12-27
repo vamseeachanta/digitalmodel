@@ -75,10 +75,11 @@ def test_axial_compression():
         axial_compression_uc(replace(section, outer_diameter=nan), 40)
 
 
+# Full Weibull moments at 20 years, with the pipeline split at its S-N knee.
 @pytest.mark.parametrize("example,damage", [
-    (fatigue.scr_touchdown, 55.555621981),
-    (fatigue.pipeline_girth_weld, 64.914008857),
-    (fatigue.mooring_chain, 110.668327713),
+    (fatigue.scr_touchdown, 557.868508085),
+    (fatigue.pipeline_girth_weld, 1733.734120094),
+    (fatigue.mooring_chain, 5732.192979956),
 ])
 @pytest.mark.parametrize("life", [nan, -20])
 def test_fatigue_life(example, damage, life):
