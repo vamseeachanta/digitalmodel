@@ -23,5 +23,10 @@
     "change": "Updated the contact law and harmonic fit description. The hydrostatic example is unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Correct the harmonic source, input checks, strip units and optional inertia inputs.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]

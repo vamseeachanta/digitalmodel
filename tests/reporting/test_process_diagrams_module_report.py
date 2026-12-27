@@ -32,9 +32,9 @@ def assert_hand_values(data):
     assert [t["PDIC-1204"][k] for k in ("variable", "variable_modifier", "functions", "function_modifier")] == ["P", "D", "IC", None]
     assert [t["LSHH-102"][k] for k in ("variable_modifier", "functions", "function_modifier")] == [None, "S", "HH"]
     assert t["LSHH-102"]["describe"] == "level, switch, high-high"
-    assert t["LSHH-102"]["trip"] and not t["LSHH-102"]["safety"]
+    assert t["LSHH-102"]["hh_ll"] and not t["LSHH-102"]["safety"]
     assert [t["PSV-101"][k] for k in ("variable_modifier", "functions")] == ["S", "V"]
-    assert [t["PZHH-401"][k] for k in ("variable_modifier", "functions", "function_modifier", "safety", "trip")] == ["Z", "", "HH", True, True]
+    assert [t["PZHH-401"][k] for k in ("variable_modifier", "functions", "function_modifier", "safety", "hh_ll")] == ["Z", "", "HH", True, True]
     assert [t["FQI-416"][k] for k in ("variable_modifier", "functions")] == ["Q", "I"]
     # H2: 12, 1 + 1/2 and 3/4 in; zero size and zero denominator refused (F2).
     ln = data["line_numbers"]

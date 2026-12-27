@@ -228,3 +228,11 @@ def test_rendered_hand_steps_match_independent_values():
         assert text in section, text
     tie = (2 / math.sqrt(6) + math.sqrt(6) / 2) ** 2
     assert f"k = {tie:.6f}" in section
+
+
+def test_review_282_table_deflection_coefficients():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    # N and G from the independent series solutions checked above.
+    for label, alpha in (("Navier series α", 0.004062352661), ("Galerkin α", 0.001265319088)):
+        cell = page.split(f"<td>{label}", 1)[1].split("</td><td>", 1)[1].split("</td>", 1)[0]
+        assert float(cell) == pytest.approx(alpha, rel=1e-6)

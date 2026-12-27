@@ -363,3 +363,22 @@ def test_historical_reference_is_not_a_rebuild_dependency(tmp_path, monkeypatch)
         after = build.source_digests(register)
         assert after[source["path"]] != before[source["path"]]
         before = after
+
+
+def test_review_282_harmonic_source():
+    from digitalmodel.hydrodynamics.planing_hull import solver
+
+    sources = json.loads((REPORT / "source_register.json").read_text(encoding="utf-8"))
+    locator = next(row["locator"] for row in sources["sources"] if row["id"] == "S")
+    assert solver._harmonics.__name__ in locator
+    assert "_nearest_freq_index" not in locator
+
+
+@pytest.mark.parametrize("statement", [
+    "fewer than five samples",
+    "contact half-width in metres",
+    "estimates only omitted mass and pitch inertia",
+    "restoring takes no speed argument",
+])
+def test_review_282_solver_scope(statement):
+    assert statement in (REPORT / "index.html").read_text(encoding="utf-8")

@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="2a58a10a9e447627e7b59f735b401ece87850d01",
+    reviewed_revision="c38deaa2427ae1f8dee20a6f9fdd2ebd5be7b9dd",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -45,7 +45,9 @@ SPEC = kit.ReportSpec(
              {"revision": "F", "date": "2026-12-26", "change":
               "Binds revision E to main commit 2a58a10a (the merge of #6324), which holds "
               "the bound bytes. Revision E named commit 2c7eaf5c, which is not on main, so the "
-              "reviewed-revision test failed on main (#8905). No reported value changes."}],
+              "reviewed-revision test failed on main (#8905). No reported value changes."},
+             {"revision": "G", "date": "2026-12-27", "change":
+              "Identify HH/LL thresholds independently of trip logic and check sheet zone rows."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
@@ -89,7 +91,7 @@ def calculate(scratch):
         tag = parse_tag(text)
         tags[text] = {"variable": tag.variable, "variable_modifier": tag.variable_modifier,
                       "functions": tag.functions, "function_modifier": tag.function_modifier,
-                      "loop": tag.loop, "safety": tag.is_safety_function, "trip": tag.is_trip,
+                      "loop": tag.loop, "safety": tag.is_safety_function, "hh_ll": tag.has_hh_ll,
                       "describe": tag.describe()}
     lines = {}
     for text in INPUTS["line_numbers"]:
@@ -133,7 +135,7 @@ def sections(data):
     t, ln, runs = data["tags"], data["line_numbers"], data["runs"]
     tag_rows = [(f"<code>{kit.html.escape(k)}</code>", v["variable"], v["variable_modifier"] or "–",
                  v["functions"] or "–", v["function_modifier"] or "–",
-                 "yes" if v["safety"] else "no", "yes" if v["trip"] else "no",
+                 "yes" if v["safety"] else "no", "yes" if v["hh_ll"] else "no",
                  kit.html.escape(v["describe"])) for k, v in t.items()]
     line_rows = [(f"<code>{kit.html.escape(k)}</code>", f'{v["size_in"]:.3f}', v["service"],
                   v["sequence"], v["piping_class"], v["insulation"] or "–") for k, v in ln.items()]
@@ -149,7 +151,7 @@ def sections(data):
         ("Sheet lint problems", len(data["sheet"]["lint"]), "count", "[S, H6]"),
     ])
     inventory = kit.inventory(PACKAGE, [
-        ("tags", "tag text → Tag (letters, loop, safety, trip); line-number text → LineNumber (size in inches)"),
+        ("tags", "tag text → Tag (letters, loop, safety, HH/LL); line-number text → LineNumber (size in inches)"),
         ("geometry", "SVG user units, y down → SVG path data; run length in user units"),
         ("check", "line numbers, items (size in inches), connections, index → Finding list"),
         ("sheet", "sheet size in user units, title block, fragments → SVG text and lint strings"),
@@ -169,8 +171,8 @@ def sections(data):
             ("Sheet", "bubbles LIC-101, lic-101, PZHH-102 (SIS), PZHH-102; control valve LV-101 with no fail action", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
         "<p>[T] A tag is a first letter, an optional variable modifier, succeeding letters, an optional function modifier (HH, LL, H or L, longest first) and the loop number. Z in second position is the safety-system modifier. Another modifier letter is a modifier only when letters follow it; after F1 a letter that is also a succeeding letter (S, Q, X) and is followed only by a function modifier is the function. A line number is size\"-service-sequence-class[-insulation]; the size is whole, a fraction or whole-fraction, and must be positive after F2. [G] A run jumps each crossing strictly inside it with a semicircle of radius 7 (from x − 7 to x + 7 in the direction of travel); a crossing at an endpoint is a connection. The run length is the sum of segment lengths. [C] The check compares tags (letters and loop) with the index, groups loops by role, compares a line's size with each valve or inline item it joins, and compares service and class across direct joins and across the unmarked ports of one device. [S] The sheet lint reports control valves with no fail action and a tag (letters and loop, as in the check) used more than once.</p>",
-        "<p>[H1] PDIC-1204: P first, D is a modifier (IC follows), functions IC, no function modifier. LSHH-102: S followed only by HH, so S is the function (F1). PSV-101: S followed by V is the safety modifier, function V. PZHH-401: Z second is the safety-system modifier, function modifier HH, so both safety and trip. FQI-416: Q followed by I is the modifier.</p>"
-        + kit.table(["Tag", "First", "Modifier", "Functions", "Function modifier", "Safety", "Trip", "Description"],
+        "<p>[H1] HH and LL mark thresholds. Automatic trip action is not established without documented control logic. PDIC-1204: P first, D is a modifier (IC follows), functions IC, no function modifier. LSHH-102: S followed only by HH, so S is the function (F1). PSV-101: S followed by V is the safety modifier, function V. PZHH-401: Z second is the safety-system modifier, function modifier HH, so both safety and trip. FQI-416: Q followed by I is the modifier.</p>"
+        + kit.table(["Tag", "First", "Modifier", "Functions", "Function modifier", "Safety", "HH/LL", "Description"],
                     tag_rows, "Table 5.1. Parsed tags.")
         + "<p>[H2] 1-1/2 = 1 + 1/2 = 1.500 in; 3/4 = 0.750 in; 12 = 12.000 in. Zero size and the denominator 0 are refused with TagError (F2).</p>"
         + kit.table(["Line number", "Size (in)", "Service", "Sequence", "Class", "Insulation"],
