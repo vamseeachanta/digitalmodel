@@ -307,3 +307,22 @@ def test_capex_refuses_an_input_its_category_would_drop(inputs, kw):
     left it out while the caller had supplied it."""
     with pytest.raises(ValueError, match="without"):
         estimate_pipeline_capex(**kw, **inputs)
+
+
+@pytest.mark.parametrize("where", ["case", "common"])
+def test_capex_sensitivity_refuses_an_unknown_key(inputs, where):
+    """#8241 F3: a misspelt key raised TypeError from estimate_pipeline_cost,
+    not the ValueError the other refusals use, and did not name the case."""
+    case = {"vesel_day_rate": 2000.0} if where == "case" else {"vessel_day_rate": 2000.0}
+    common = dict(inputs, lay_rate_m_per_day=12.0)
+    if where == "common":
+        common["vesel_day_rate"] = 1000.0
+    with pytest.raises(ValueError, match=r"unknown input 'vesel_day_rate'.*case 0"):
+        capex_sensitivity([case], **common)
+
+
+def test_capex_sensitivity_names_the_failing_case(inputs):
+    """#8241 F3: the index points at the case that holds the unknown key."""
+    cases = [{"vessel_day_rate": 1000.0}, {"lay_rate_m_per_dya": 6.0}]
+    with pytest.raises(ValueError, match=r"unknown input 'lay_rate_m_per_dya' in case 1"):
+        capex_sensitivity(cases, lay_rate_m_per_day=12.0, **inputs)
