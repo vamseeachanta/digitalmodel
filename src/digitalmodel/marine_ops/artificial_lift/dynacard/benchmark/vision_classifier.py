@@ -180,6 +180,18 @@ class StubVisionClassifier(VisionModelClassifier):
 # ---------------------------------------------------------------------------
 
 
+def _parse_prediction(parsed: dict) -> tuple[str, float]:
+    if not isinstance(parsed, dict):
+        raise ValueError("Expected a classification object")
+    label = parsed.get("prediction")
+    confidence = parsed.get("confidence")
+    if not isinstance(label, str) or label.strip().upper() not in _VALID_MODES:
+        raise ValueError("Unknown prediction")
+    if type(confidence) not in (int, float) or not 0 <= confidence <= 1:
+        raise ValueError("Expected confidence between zero and one")
+    return label.strip().upper(), float(confidence)
+
+
 class ClaudeVisionClassifier(VisionModelClassifier):
     """Classify dynacard images using Anthropic's Claude vision API.
 
@@ -258,11 +270,7 @@ class ClaudeVisionClassifier(VisionModelClassifier):
 
         raw = message.content[0].text
         parsed = _json.loads(raw)
-        prediction = parsed.get("prediction", "NORMAL")
-        confidence = float(parsed.get("confidence", 0.5))
-
-        if prediction not in _VALID_MODES:
-            prediction = "NORMAL"
+        prediction, confidence = _parse_prediction(parsed)
 
         return VisionClassificationResult(
             prediction=prediction,
@@ -341,11 +349,7 @@ class GPT4VClassifier(VisionModelClassifier):
 
         raw = response.choices[0].message.content
         parsed = _json.loads(raw)
-        prediction = parsed.get("prediction", "NORMAL")
-        confidence = float(parsed.get("confidence", 0.5))
-
-        if prediction not in _VALID_MODES:
-            prediction = "NORMAL"
+        prediction, confidence = _parse_prediction(parsed)
 
         return VisionClassificationResult(
             prediction=prediction,

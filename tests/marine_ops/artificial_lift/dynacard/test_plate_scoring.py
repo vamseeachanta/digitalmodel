@@ -403,3 +403,12 @@ def test_model_reader_propagates_missing_and_corrupt_files(tmp_path):
     corrupt.write_bytes(b"invalid gzip")
     with pytest.raises(gzip.BadGzipFile):
         read_model_bytes(corrupt)
+
+
+def test_nonfinite_plate_rejected_before_scoring():
+    from digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.plate_scoring import score_plate
+    from digitalmodel.marine_ops.artificial_lift.dynacard.models import CardData
+
+    card = CardData(position=[0, 0, 100, 100], load=[4000, 6000, 6000, np.nan])
+    with pytest.raises(ValueError, match="finite"):
+        score_plate(lambda _: "NORMAL", [(rectangle(), card)])

@@ -181,7 +181,7 @@ class Survey:
                 self.inclination, self.measured_depth
             )
         if self.azimuth_gradient is None:
-            self.azimuth_gradient = np.gradient(self.azimuth, self.measured_depth)
+            self.azimuth_gradient = np.gradient(np.unwrap(self.azimuth), self.measured_depth)
         self.inclination_gradient = np.asarray(
             self.inclination_gradient, dtype=np.float64
         )
@@ -443,8 +443,8 @@ def build_simulation(
             sim.buoyant_rho_a[i] * gravity * remaining_length
         )
 
-    # Index at which the stroke turns from down to up.
-    sim.up_dn = int(np.mean(np.where(sim.u == np.min(sim.u))[0]))
+    # Top of stroke. Exclude the duplicate closing sample.
+    sim.up_dn = int(np.mean(np.where(sim.u[:-1] == np.min(sim.u[:-1]))[0]))
 
     # Boundary forcing at the polished rod.
     #
@@ -476,21 +476,17 @@ def build_coefficients(sim: Simulation, survey: Survey) -> Coefficients:
             matrix[mask, :] = values[i]
         setattr(coeff, name, matrix)
 
-    # Damping varies with BOTH depth and stroke direction. The upstroke value
-    # applies to time steps before the turnaround, the downstroke value after.
-    #
-    # NOTE: the reference implementation sliced the spatial axis twice here
-    # (`c[lo:hi][:up_dn]`), which applied upstroke damping to the first `up_dn`
-    # *nodes* of each section rather than the first `up_dn` *time steps*. The
-    # sibling direction-coefficient routine indexes `[:, :up_dn]`, confirming
-    # the intent. Fixed below; see the porting notes on the tracking issue.
+    # Positive-down displacement is largest at bottom dead centre.
+    # The upstroke can straddle the recording boundary.
+    bottom = int(np.argmax(sim.u[:-1]))
+    phase = (np.arange(n_t) - bottom) % (n_t - 1)
+    upstroke = phase < (sim.up_dn - bottom) % (n_t - 1)
     damping = np.reshape(sim.damping, (2, sim.n_tap)).T
     coeff.damping = np.empty((n_x, n_t), dtype=np.float64)
     for i in range(len(cuts) - 1):
         lo = np.searchsorted(sim.x, cuts[i])
         hi = np.searchsorted(sim.x, cuts[i + 1], side="right")
-        coeff.damping[lo:hi, : sim.up_dn] = damping[i, 0]
-        coeff.damping[lo:hi, sim.up_dn :] = damping[i, 1]
+        coeff.damping[lo:hi] = np.where(upstroke, damping[i, 0], damping[i, 1])
 
     phi = survey.phi(sim.x)
     d_phi = survey.d_phi(sim.x)
@@ -524,7 +520,7 @@ def _normal_force_per_length(
     curvature_normal = axial_force * d_phi
     azimuth_normal = axial_force * d_psi * np.sin(phi)
     return np.sqrt(
-        (gravity_normal + curvature_normal) ** 2 + azimuth_normal ** 2
+        (curvature_normal - gravity_normal) ** 2 + azimuth_normal ** 2
     )
 
 
@@ -589,16 +585,11 @@ def _march(
         )
         u[i + 1, n_t - 1] = u[i + 1, 0]
 
-    # Downhole load from Hooke's law on the strain at the pump. This is the
-    # step that rebuilds load rather than inheriting it from the surface.
-    load = np.empty(n_t, dtype=np.float64)
-    alpha = e_mod[n_x - 1, 0] * area[n_x - 1, 0] / (2 * dx)
-    load[0] = alpha * (3 * u[n_x - 1, 0] - 4 * u[n_x - 2, 0] + u[n_x - 3, 0])
-    load[n_t - 1] = load[0]
-    for j in range(1, n_t - 1):
-        load[j] = (e_mod[n_x - 1, j] * area[n_x - 1, j] / dx) * (
-            u[n_x - 1, j] - u[n_x - 2, j]
-        )
+    # Use the same interface EA as the march and the same strain stencil
+    # throughout the cycle, including the first and closing samples.
+    ea_end = (e_mod[-1] * area[-1] + e_mod[-2] * area[-2]) / 2
+    load = (ea_end / dx) * (u[-1] - u[-2])
+    load[-1] = load[0]
 
     # Back to the conventional positive-up sign.
     downhole_position = -u[n_x - 1, :]
@@ -610,7 +601,8 @@ def _full_load(u: np.ndarray, moduli: np.ndarray, areas: np.ndarray, dx: float) 
     full = np.empty_like(u)
     full[0] = 0.0
     for i in range(1, u.shape[0]):
-        full[i] = (moduli[i] * areas[i] / dx) * (u[i] - u[i - 1])
+        ea = (moduli[i] * areas[i] + moduli[i - 1] * areas[i - 1]) / 2
+        full[i] = (ea / dx) * (u[i] - u[i - 1])
     return full
 
 
@@ -627,7 +619,7 @@ class DownholeCard:
     max_inclination_deg: Optional[float] = None
     # Unfiltered F = EA du/dx, with the same backward strain stencil at
     # every cyclic sample. See _full_load and the forward-model boundary in
-    # card_generators.py. The historical filtered load remains unchanged.
+    # card_generators.py.
     diagnostic_load: Optional[np.ndarray] = None
 
     @property
@@ -759,19 +751,18 @@ class EverittJenningsSolver:
         # window_length/polyorder). Preserve strain before that operation.
         # F = EA*strain: OpenStax University Physics vol. 1 (2016), sec. 12.3,
         # eqs. 12.34-12.36; see the linked source in the package README.
-        # Unlike _march's special first sample, use the same stencil around
-        # the entire closed cycle, matching the forward model's boundary.
-        diagnostic_load = (coeff.moduli[-1] * coeff.areas[-1] / sim.dx) * (
-            u[-1] - u[-2]
-        )
-        diagnostic_load[-1] = diagnostic_load[0]
+        diagnostic_load = dh_load.copy()
 
         if self.smooth_window and self.smooth_window > self.smooth_order:
             window = min(self.smooth_window, len(dh_load))
             if window % 2 == 0:
                 window -= 1
             if window > self.smooth_order:
-                dh_load = savgol_filter(dh_load, window, self.smooth_order)
+                # Anchor the filter endpoints at bottom dead centre on a closed cycle.
+                start = int(np.argmax(sim.u[:-1]))
+                ordered = np.roll(dh_load[:-1], -start)
+                filtered = savgol_filter(np.append(ordered, ordered[0]), window, self.smooth_order)
+                dh_load[:-1] = np.roll(filtered[:-1], start)
 
         # Close the loop: one stroke must return to where it began.
         dh_load[sim.n_t - 1] = dh_load[0]
@@ -792,6 +783,12 @@ class EverittJenningsSolver:
             full_load[interfaces, :] = (
                 full_load[interfaces - 1, :] + full_load[interfaces + 1, :]
             ) / 2.0
+
+        # Roundoff in the march can move the first maximum of a flat pump
+        # stroke by one sample. Preserve ties within a few machine epsilons.
+        top = np.max(dh_position)
+        dh_position[top - dh_position <= 4 * np.finfo(float).eps * np.ptp(dh_position)] = top
+        full_position[-1] = dh_position
 
         validate_stroke(position, dh_position, dh_load, "everitt_jennings")
         flags, maximum = deviation_metadata(

@@ -2,8 +2,8 @@
 
 Section 3, cases 1 to 3. Source SHA-256 prefix 8473929399353235.
 
-The public path accepts Fc and string weight, but has no tapered Er input.
-Its spring rate uses the single top (largest) rod diameter for the full length.
+The public path takes the published net lift, Fc, mean weight and effective
+compliance. Checks of Er therefore verify input propagation only.
 Published net stroke uses chart stroke less tubing stretch (Fo / kt). The path
 has no tubing-stretch term. It subtracts rod stretch from surface stroke and
 leaves overtravel at its default because the RP 11L examples do not supply it.
@@ -28,49 +28,11 @@ CASES = [
 CHART_OUTPUTS = ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp", "CBE_lb")
 
 # Record only observed misses. A result entering its band must produce XPASS.
-SPRING = (
-    "single top diameter determines spring rate instead of the tapered Er; "
-    "a second, smaller cause remains: a Wr-weighted taper Er at E = 3.1e7 psi "
-    "still misses the RP 11L Table 4.1 Er by about -0.75 % (modulus or area "
-    "basis, not established)"
-)
-STROKE = "static rod stretch at top diameter, without chart stroke or tubing stretch"
-TAPER_STROKE = (
-    f"{STROKE}; with the tapered Er supplied, Sp and PD for this case enter "
-    "their bands by cancellation: the stroke-method gap and the spring-rate "
-    "change offset each other, so a pass there does not validate the stroke method"
-)
-GIPSON_STROKE = (
-    f"{STROKE}; two errors partly cancel here: the stroke-method gap alone "
-    "(S - Fo/kr with the published 1/kr = 80.86 in against 108.5 in) is about "
-    "-25 %, offset by the stiffer top-diameter spring rate"
-)
-COMMON_MISSES = {
-    "Er_in_per_lb_ft": SPRING,
-    "inv_kr_in_per_lb": SPRING,
-    "Skr_lb": SPRING,
-    "Fo_over_Skr": SPRING,
-    "Wrf_over_Skr": SPRING,
-    "Sp_in": STROKE,
-    "PD_bpd": f"displacement follows stroke: {STROKE}",
-}
+STROKE = "static rod stretch without chart stroke or tubing stretch"
 KNOWN_MISSES = {
-    API: {
-        **COMMON_MISSES,
-        "Sp_in": TAPER_STROKE,
-        "PD_bpd": f"displacement follows stroke: {TAPER_STROKE}",
-    },
-    TAKACS: {
-        **COMMON_MISSES,
-        "kr_lb_per_in": SPRING,
-        "Sp_in": TAPER_STROKE,
-        "PD_bpd": f"{TAPER_STROKE}; Takacs also uses the 0.116 displacement coefficient",
-    },
-    GIPSON: {
-        **COMMON_MISSES,
-        "Sp_in": GIPSON_STROKE,
-        "PD_bpd": f"displacement follows stroke: {GIPSON_STROKE}",
-    },
+    API: {},
+    TAKACS: {},
+    GIPSON: {"Sp_in": STROKE, "PD_bpd": f"displacement follows stroke: {STROKE}"},
 }
 
 # References computed from other printed values rather than printed themselves.
@@ -90,7 +52,9 @@ def run_case(case):
         surface_stroke_in=inputs["stroke_in"],
         strokes_per_minute=inputs["spm"],
         plunger_diameter_in=inputs["plunger_diameter_in"],
-        fluid_level_ft=inputs["fluid_level_ft"],
+        fluid_level_ft=None,
+        net_lift_ft=inputs["fluid_level_ft"],
+        taper_compliance_in_per_lb_ft=factors["Er_in_per_lb_ft"],
         specific_gravity=inputs["fluid_sg"],
         taper_factor=factors["Fc"],
         is_tapered=len(diameters) > 1,

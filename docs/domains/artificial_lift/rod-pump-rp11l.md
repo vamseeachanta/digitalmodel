@@ -22,7 +22,7 @@ result = analyse(
     surface_stroke_in=41.0,
     strokes_per_minute=6.4,
     plunger_diameter_in=1.25,
-    fluid_level_ft=4300.0,
+    fluid_level_ft=None, net_lift_ft=4300.0,
     specific_gravity=0.85,
     tubing_pressure_psi=150.0,
     casing_pressure_psi=25.0,
@@ -63,7 +63,7 @@ analysis lists what it needs under `result.undetermined`.
 | 0.15 – 0.35 | Typical RP 11L design range. Valid. |
 | > 0.35 | Resonance. **Raises `ValidityError`** — use a wave-equation solver. |
 
-Also refused: tapered strings without an explicit `Fc`; Mark II, RotaFlex and
+Also refused: tapered strings missing `Fc`, mean weight or effective compliance; Mark II, RotaFlex and
 hydraulic long-stroke geometries passed to the correlations for Class I; non-steel
 sonic velocity used with the steel-derived 245,000 constant (caught by the
 cross-check that `245,000/L` and `15c/L` agree within 0.5%).
@@ -108,9 +108,8 @@ lift the whole card.
 
 On the Collide fixture the measured MPRL of 9,274 lb exceeds the 6,863 lb air
 weight by 2,411 lb. The two candidate causes are a load-cell zero or scale
-offset, and a rod string heavier than recorded. Load *differences* remain
-usable while absolute loads do not, so this surfaces as a warning in
-`result.warnings` rather than failing the analysis.
+offset, and a rod string heavier than recorded. Only a confirmed additive offset preserves
+load differences and card work. Check instrument gain before using either.
 
 ## Validation fixtures
 

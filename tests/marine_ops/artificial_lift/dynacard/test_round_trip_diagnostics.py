@@ -104,8 +104,8 @@ def test_calculation_wrappers_agree_and_diagnostic_card_survives_serialization()
 @pytest.mark.parametrize(
     "solver_options,expected_load",
     [
-        ({"smooth_window": 0}, [7, 14, 6, 15, 11, 10, 10, 7]),
-        ({}, np.array([1660, 2976, 2031, 2605, 2941, 2010, 2430, 1660]) / 231),
+        ({"smooth_window": 0}, [8, 14, 6, 15, 11, 10, 10, 8]),
+        ({}, np.array([7563, 11910, 8109, 10440, 11784, 8025, 9726, 7563]) / 924),
     ],
     ids=["unfiltered", "default_filter"],
 )
@@ -115,16 +115,15 @@ def test_manufactured_calculation_samples(solver_options, expected_load):
     Synthetic SI inputs set EA = rho*A = dx = dt = 1, zero damping and zero
     buoyant weight. The surface boundary gives u1 = -position + load. One
     spatial step gives u2[j] = u1[j+1] + u1[j-1] - u0[j], cyclically:
-    u2 = [18, 23, 18, 22, 18, 18, 19, 18]. Calculation load at sample zero
-    uses (3*u2 - 4*u1 + u0)/2 = 7; the other unique samples use u2 - u1.
+    u2 = [18, 23, 18, 22, 18, 18, 19, 18]. The same interface force
+    u2 - u1 applies to every sample, including the closing pair.
 
     The default window clips to seven samples, with polynomial order five.
     For seven equally spaced points the vector v = [1,-6,15,-20,15,-6,1]
     is orthogonal to every polynomial through degree five and v.v = 924.
     Hence the fitted values are y - v*(v.y)/924. The left and right windows
-    have v.y = -172 and 80, respectively. This gives the rational samples
-    above, with the last replaced by the first AFTER filtering to close the
-    loop (the unclosed final fit would be 1597/231).
+    have v.y = -171 and 81, respectively. This gives the rational samples
+    above, with the last replaced by the first after filtering to close the loop.
 
     These are manufactured numerical inputs, not material or design values.
     The tolerance allows float64 arithmetic round-off only.

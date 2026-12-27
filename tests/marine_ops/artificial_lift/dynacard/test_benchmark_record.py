@@ -382,3 +382,72 @@ def test_recommendation_does_not_describe_real_cards_as_synthetic():
     runner = comparison_runner(["NORMAL", "NORMAL"])
     runner.test_set[0].provenance = provenance("real")
     assert runner.run().recommendation == "Not Evaluated"
+
+
+@pytest.mark.parametrize("ids", ["well-12", [None], [float("nan")], [" "]])
+def test_invalid_training_ids(ids):
+    measurements = importlib.import_module(PACKAGE + ".measurements")
+    with pytest.raises(ValueError):
+        measurements.cross_validation([dict(train_ids=ids, test_ids=["well-12"],
+                                            labels=["NORMAL"], predictions=["NORMAL"])],
+                                      minimum_count=1)
+
+
+@pytest.mark.parametrize("axis", ["position", "load"])
+def test_recorded_booleans(axis):
+    document = fixture_document()
+    document["cards"][0][axis] = [False, False, True, True]
+    with pytest.raises(ValueError):
+        api().load_labelled_set(document)
+
+
+def test_missing_stub_model(monkeypatch):
+    vision = importlib.import_module(PACKAGE + ".vision_classifier")
+    monkeypatch.setattr(vision.PumpDiagnostics, "_load_model", lambda: None)
+    cards = api().build_hold_out_test_set(1)[:1]
+    result = api().BenchmarkRunner(cards, vision.StubVisionClassifier(), minimum_count=1).run()
+    assert result.vision.accuracy is None
+    assert result.recommendation == "Not Evaluated"
+
+
+@pytest.mark.parametrize("method", ["heuristic", "vision", "absent"])
+def test_missing_prediction(method):
+    from unittest.mock import Mock
+    vision = Mock()
+    if method == "absent":
+        vision.classify.return_value = None
+    else:
+        vision.classify.return_value.prediction = " " if method == "vision" else "NORMAL"
+    cards = api().build_hold_out_test_set(1)[:1]
+    with pytest.raises(ValueError, match="prediction"):
+        api().BenchmarkRunner(cards, vision, minimum_count=1,
+                              heuristic_classifier=lambda _: None if method == "heuristic" else "NORMAL").run()
+
+
+@pytest.mark.parametrize("h,v,n,action", [(32, 34, 40, "REPLACE"), (45, 44, 50, "AUGMENT")])
+def test_exact_decision_boundaries(h, v, n, action):
+    runner = importlib.import_module(PACKAGE + ".runner")
+
+    def method(k):
+        return runner.MethodResult("stub", k, n - k, per_mode_statistics={"NORMAL": {"count": n}})
+
+    assert runner._derive_recommendation(method(h), method(v)).startswith(f"[{action}]")
+
+
+def test_plate_iterator_covers_all_modes():
+    measurements = importlib.import_module(PACKAGE + ".measurements")
+    plate = json.loads((Path(__file__).parent / "testdata/plate_reference_cards.json").read_text())["cards"]
+    classes = measurements.plate_distances(iter(api().build_hold_out_test_set(1)), plate)["per_class"]
+    assert sum(row["status"] == "Evaluated" for row in classes.values()) == 10
+    assert classes["GAS_INTERFERENCE"]["median_distance"] == pytest.approx(.04965815)
+
+
+@pytest.mark.parametrize("args", [(True, 1, 2), (1, True, 2), (1, 1, True)])
+def test_boolean_wilson_inputs(args):
+    with pytest.raises(ValueError):
+        api().wilson_interval(*args[:2], z=args[2])
+
+
+def test_boolean_reporting_threshold():
+    with pytest.raises(ValueError):
+        api().score_predictions(["NORMAL"], ["NORMAL"], minimum_count=True)

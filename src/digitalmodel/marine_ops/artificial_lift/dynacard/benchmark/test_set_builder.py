@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from datetime import date as calendar_date
 from pathlib import Path
 
+import numpy as np
+
 from ..card_generators import ALL_GENERATORS, SYNTHETIC_LABEL_EXCLUSIONS
 from ..models import CardData
 
@@ -131,6 +133,9 @@ def load_labelled_set(document: dict | str | Path) -> LabelledSet:
     for record in records:
         try:
             provenance = LabellingProvenance(**record["provenance"])
+            for axis in ("position", "load"):
+                if any(isinstance(v, (bool, np.bool_)) for v in record[axis]):
+                    raise ValueError(f"Boolean {axis} is not a measurement")
             card = CardData(position=record["position"], load=record["load"])
             external = record["label"]
         except KeyError as exc:

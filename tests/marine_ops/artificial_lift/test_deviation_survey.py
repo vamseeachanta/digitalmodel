@@ -149,12 +149,9 @@ def test_loader_abstains_exactly_when_the_survey_is_unusable():
 # ---------------------------------------------------------------------------
 # The contact force must follow the soft-string formula the issue states
 # ---------------------------------------------------------------------------
-def test_contact_force_sums_gravity_and_curvature_components():
-    """N' = sqrt((F dphi/ds + w_b sin phi)^2 + (F dpsi/ds sin phi)^2).
-
-    Gravity pulls the rod onto the low side and curvature in a build presses
-    it the same way, so the two add. Subtracting them cancels a real contact
-    load and can drive the normal force to zero where it is largest.
+def test_contact_force_projects_gravity_against_build_curvature():
+    """For a downhole tangent (sin φ, cos φ), the increasing-inclination
+    normal is (cos φ, -sin φ). Weight projects as -w_b sin φ.
     """
     buoyant_line_density = 10.0  # kg/m
     gravity = 10.0  # m/s^2
@@ -175,7 +172,7 @@ def test_contact_force_sums_gravity_and_curvature_components():
     # gravity  = 10 * 10 * 0.5             = 50 N/m
     # curvature= 1000 * 0.03               = 30 N/m
     # azimuth  = 1000 * 0.008 * 0.5        =  4 N/m
-    expected = np.sqrt((50.0 + 30.0) ** 2 + 4.0 ** 2)
+    expected = np.sqrt((30.0 - 50.0) ** 2 + 4.0 ** 2)
     assert normal_force == pytest.approx(expected, rel=1e-12)
 
 

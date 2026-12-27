@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from math import isfinite, sqrt
+from numbers import Real
 from statistics import NormalDist
 
 import numpy as np
@@ -29,13 +30,13 @@ DEFAULT_CONFIDENCE = 0.95
 def wilson_interval(correct: int, total: int, *, z: float | None = None,
                     confidence: float = DEFAULT_CONFIDENCE) -> tuple[float, float]:
     """Return the two-sided Wilson interval without rounding the calculation."""
-    if (not isinstance(correct, int) or not isinstance(total, int)
+    if (type(correct) is not int or type(total) is not int
             or total <= 0 or not 0 <= correct <= total):
         raise ValueError("Require integer counts with 0 <= correct <= total and total > 0")
     if not 0 < confidence < 1:
         raise ValueError("Confidence must lie strictly between zero and one")
     z = NormalDist().inv_cdf((1 + confidence) / 2) if z is None else z
-    if not isfinite(z) or z <= 0:
+    if isinstance(z, (bool, np.bool_)) or not isfinite(z) or z <= 0:
         raise ValueError("Normal quantile must be finite and positive")
     p = correct / total
     denominator = 1 + z * z / total
@@ -48,7 +49,7 @@ def score_predictions(labels, predictions, *, minimum_count=DEFAULT_MINIMUM_COUN
                       confidence=DEFAULT_CONFIDENCE) -> dict:
     """Count every current class; suppress percentages below the threshold."""
     labels, predictions = list(labels), list(predictions)
-    if not isinstance(minimum_count, int) or minimum_count < 1:
+    if type(minimum_count) is not int or minimum_count < 1:
         raise ValueError("Minimum count must be a positive integer")
     if not 0 < confidence < 1:
         raise ValueError("Confidence must lie strictly between zero and one")
@@ -104,7 +105,14 @@ def cross_validation(folds, **scoring) -> dict:
         return _not_evaluated(path, "No synthetic out-of-fold predictions supplied; archived accuracy is not rescored")
     labels, predictions, seen = [], [], set()
     for fold in folds:
-        train_ids, test_ids = fold["train_ids"], fold["test_ids"]
+        train_ids, test_ids = fold.get("train_ids"), fold.get("test_ids")
+        for ids in (train_ids, test_ids):
+            if not isinstance(ids, (list, tuple)) or any(
+                not (isinstance(item, str) and item.strip()
+                     or isinstance(item, Real) and not isinstance(item, bool) and isfinite(item))
+                for item in ids
+            ):
+                raise ValueError("Fold IDs must be lists of nonempty names or finite numbers")
         if not train_ids or not test_ids or len(set(test_ids)) != len(test_ids):
             raise ValueError("Folds require training IDs and unique held-out IDs")
         if set(train_ids) & set(test_ids) or seen & set(test_ids):
@@ -180,6 +188,7 @@ def plate_distances(cards, exemplars) -> dict:
     path = "synthetic generator pump card -> per-axis normalised loop -> CC0 plate exemplar distance"
     if cards is None or exemplars is None:
         return _not_evaluated(path, "Generator cards and plate exemplars must both be supplied")
+    cards = list(cards)
     by_mode = {}
     for name, exemplar in exemplars.items():
         mode = exemplar["mode"]

@@ -132,7 +132,7 @@ def analyse(
     surface_stroke_in: float,
     strokes_per_minute: float,
     plunger_diameter_in: float,
-    fluid_level_ft: float,
+    fluid_level_ft: Optional[float],
     specific_gravity: float,
     tubing_pressure_psi: float = 0.0,
     casing_pressure_psi: float = 0.0,
@@ -147,17 +147,23 @@ def analyse(
     measured_rate_bpd: Optional[float] = None,
     runtime_hours_per_day: Optional[float] = None,
     formation_volume_factor: Optional[float] = None,
+    *,
+    net_lift_ft: Optional[float] = None,
+    taper_compliance_in_per_lb_ft: Optional[float] = None,
 ) -> RodPumpAnalysis:
     """Run the full RP 11L analysis for one well.
 
     Args:
-        rod_diameter_in: Rod body diameter. Single-diameter strings only;
-            supply ``taper_factor`` and set ``is_tapered`` otherwise.
+        rod_diameter_in: Rod body diameter (top diameter for tapered strings).
         rod_length_ft: Total rod string length.
         surface_stroke_in: Polished-rod stroke, ``S``.
         strokes_per_minute: Pumping speed, ``N``.
         plunger_diameter_in: Pump bore.
-        fluid_level_ft: Fluid column height above the pump.
+        fluid_level_ft: Submergence above a vertical pump at rod_length_ft.
+            Pass None when supplying net_lift_ft directly.
+        net_lift_ft: Vertical distance below surface to the dynamic fluid level.
+        taper_compliance_in_per_lb_ft: Sum of section length fractions times
+            12/(EA), required with is_tapered and the mean rod weight.
         specific_gravity: Produced-fluid specific gravity.
         taper_factor: ``Fc``. Required when ``is_tapered``.
         overtravel_in: Plunger overtravel; zero gives the conservative stroke.
@@ -184,12 +190,22 @@ def analyse(
         speed_ratio, sonic_velocity_ft_s, taper_factor, is_tapered, unit_geometry
     )
 
+    if is_tapered and (taper_compliance_in_per_lb_ft is None or rod_weight_lb_per_ft is None):
+        raise ValidityError("A taper requires string compliance and mean rod weight")
+    if net_lift_ft is None:
+        if fluid_level_ft is None or not 0 <= fluid_level_ft <= rod_length_ft:
+            raise ValidityError("fluid_level_ft must lie between zero and vertical pump depth")
+        net_lift_ft = rod_length_ft - fluid_level_ft
+    elif fluid_level_ft is not None:
+        raise ValidityError("Supply only one of fluid_level_ft and net_lift_ft")
+
     string = analyse_rod_string(
         diameter_in=rod_diameter_in,
         length_ft=rod_length_ft,
         surface_stroke_in=surface_stroke_in,
         plunger_diameter_in=plunger_diameter_in,
-        fluid_level_ft=fluid_level_ft,
+        fluid_level_ft=net_lift_ft,
+        taper_compliance_in_per_lb_ft=taper_compliance_in_per_lb_ft,
         specific_gravity=specific_gravity,
         tubing_pressure_psi=tubing_pressure_psi,
         casing_pressure_psi=casing_pressure_psi,

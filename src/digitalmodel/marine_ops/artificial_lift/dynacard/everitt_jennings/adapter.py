@@ -29,9 +29,8 @@ from .solver import (
     Survey,
 )
 
-# 2-7/8 in tubing is the common default for a rod-pumped well; its drift ID is
-# 2.441 in. Only the damping estimate depends on this, and it is a weak
-# dependence, but the value should be supplied whenever it is known.
+# 2-7/8 in, 6.40 lb/ft tubing has a nominal ID of 2.441 in
+# (Tenaris Blue brochure, p. 12). Supply the actual bore for damping if known.
 DEFAULT_TUBING_ID_IN = 2.441
 
 # Steel properties in oilfield units, matching the package defaults.
@@ -248,6 +247,5 @@ class EverittJenningsContextSolver:
         if not self.results.downhole_card:
             return False
         loads = np.asarray(self.results.downhole_card.load, dtype=np.float64)
-        if float(np.min(loads)) < BUCKLING_DETECTION_LOAD_THRESHOLD_LBS:
-            self.results.buckling_detected = True
+        self.results.buckling_detected = float(np.min(loads)) < BUCKLING_DETECTION_LOAD_THRESHOLD_LBS
         return self.results.buckling_detected

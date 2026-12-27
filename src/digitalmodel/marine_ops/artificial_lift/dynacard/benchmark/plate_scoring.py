@@ -18,6 +18,7 @@ from ..diagnostics import (
 )
 from ..models import CardData, DiagnosticResult
 from .measurements import wilson_interval
+from .test_set_builder import validate_card
 
 # Literal modes remain owned by the pinned plate reader. These two mechanisms
 # are ASSUMED crosswalks, not diagnoses established by the source labels.
@@ -120,6 +121,7 @@ def score_plate(classify, cards) -> dict:
             raise ValueError("Repeated plate label; one exemplar per class is required")
         seen.add(curve.label)
         literal_mode = _LOAD_CLASSES[curve.label]
+        validate_card(card)
         predicted = classify(card)
         if isinstance(predicted, DiagnosticResult):
             predicted = predicted.classification

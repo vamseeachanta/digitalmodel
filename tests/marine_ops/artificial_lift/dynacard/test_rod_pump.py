@@ -48,7 +48,7 @@ FORUM_WELL = dict(
     surface_stroke_in=41.0,
     strokes_per_minute=6.4,
     plunger_diameter_in=1.25,
-    fluid_level_ft=4300.0,
+    fluid_level_ft=None, net_lift_ft=4300.0,
     specific_gravity=0.85,
     tubing_pressure_psi=150.0,
     casing_pressure_psi=25.0,

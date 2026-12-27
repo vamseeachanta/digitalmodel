@@ -177,6 +177,8 @@ class DynacardWorkflow:
             'surface_unit': surface_unit_cfg,
             'spm': well_cfg.get('spm', 10.0),
         }
+        if "fluid_density" in well_cfg:
+            well_data["fluid_density"] = well_cfg["fluid_density"]
         synthetic_ctx = DynacardAnalysisContext(**well_data)
         surface_card = surface_card_from_pump_card(pump_card, synthetic_ctx)
         well_data['surface_card'] = surface_card.model_dump()

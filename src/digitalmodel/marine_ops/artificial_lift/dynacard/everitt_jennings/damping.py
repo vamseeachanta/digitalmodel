@@ -87,6 +87,8 @@ def estimate_damping_coeff(
     # becomes NaN, so refuse explicitly rather than propagate it. This is the
     # regime you land in when a casing ID is passed where a tubing ID belongs.
     coupling_ratio = od_connect / id_well
+    if not coupling_ratio < 1:
+        raise ValueError("coupling OD must be smaller than tubing ID")
     if coupling_ratio <= COUPLING_RATIO_FLOOR:
         raise ValueError(
             f"coupling OD / bore ID = {coupling_ratio:.4f} is at or below the "

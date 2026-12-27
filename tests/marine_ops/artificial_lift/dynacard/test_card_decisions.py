@@ -1,0 +1,110 @@
+"""Synthetic pumping-unit reference cycle and field guidance regressions."""
+
+import numpy as np
+import pytest
+
+from digitalmodel.marine_ops.artificial_lift.dynacard.exceptions import DynacardException
+from digitalmodel.marine_ops.artificial_lift.dynacard.models import (
+    CardData, DynacardAnalysisContext, PumpProperties, RodSection, SurfaceUnit,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.solver import DynacardWorkflow
+from digitalmodel.marine_ops.artificial_lift.dynacard.torque_balance import (
+    calculate_torque_balance, calculate_torque_objective, estimate_optimal_counterbalance,
+)
+from digitalmodel.marine_ops.artificial_lift.dynacard.troubleshooting import guide_for
+
+
+@pytest.fixture
+def cycle():
+    t = 2 * np.pi * np.arange(100) / 100
+    return DynacardAnalysisContext(
+        api14="SYNTHETIC", spm=10,
+        rod_string=[RodSection(diameter=.875, length=5000)],
+        pump=PumpProperties(diameter=1.75, depth=5000),
+        surface_card=CardData(position=48.771395 * (1 - np.cos(t)),
+                              load=10000 + 2500 * np.sin(t)),
+        surface_unit=SurfaceUnit(geometry="CW", dimensional_a=160, dimensional_c=100,
+                                 dimensional_i=90, dimensional_k=180, dimensional_p=150,
+                                 radius=30, structural_imbalance=0, phase_angle=0,
+                                 counterbalance_moment=400),
+    )
+
+
+@pytest.mark.parametrize("shift,offset,direction", [(50, 0, "CW"), (0, 20, "CW"), (0, 0, " cw ")])
+def test_peaks_invariant(cycle, shift, offset, direction):
+    card = cycle.surface_card
+    card.position = (np.roll(card.position, shift) + offset).tolist()
+    card.load = np.roll(card.load, shift).tolist()
+    cycle.surface_unit.geometry = direction
+    result = calculate_torque_balance(cycle, raise_on_error=True)
+    # Independent crank displacement derivative times load less crank moment.
+    assert result.upstroke_peak_torque == pytest.approx(246.624, abs=.05)
+    assert result.downstroke_peak_torque == pytest.approx(36.714, abs=.05)
+    assert result.objective_at_actual == pytest.approx(209.910, abs=.05)
+
+
+def test_equal_peaks_move_as_balance_changes(cycle):
+    cycle.surface_unit.counterbalance_moment = 0
+    moment = estimate_optimal_counterbalance(cycle)
+    assert moment == pytest.approx(514.2 + .089032 / (.797614 + .995640), abs=.0001)
+    assert calculate_torque_objective(cycle, moment) == 0
+
+
+@pytest.mark.parametrize("moment", [None, "400", True, np.nan])
+def test_invalid_moment(cycle, moment):
+    with pytest.raises((ValueError, DynacardException)):
+        calculate_torque_objective(cycle, moment)
+
+
+@pytest.mark.parametrize("key,value", [
+    ("radius", 0), ("radius", np.nan), ("dimensional_p", 100), ("geometry", "unknown"),
+])
+def test_invalid_linkage(cycle, key, value):
+    setattr(cycle.surface_unit, key, value)
+    with pytest.raises(DynacardException):
+        estimate_optimal_counterbalance(cycle)
+    with pytest.raises(DynacardException):
+        calculate_torque_objective(cycle, 400)
+
+
+@pytest.mark.parametrize("position,load", [
+    ([0, 1, 2, 1], [10000]), ([], []), ([1] * 4, [10000] * 4),
+    ([0, 1, 2, 3], [10000] * 4), ([0, 1, 2, 1], [1, 2, np.nan, 3]),
+])
+def test_incomplete_cycle(cycle, position, load):
+    cycle.surface_card = CardData(position=position, load=load)
+    with pytest.raises(DynacardException):
+        estimate_optimal_counterbalance(cycle)
+
+
+def test_synthetic_buoyancy():
+    well = dict(rod=dict(diameter=.875, length=5000), pump=dict(diameter=1.75, depth=5000),
+                spm=10, fluid_density=45)
+    cfg = {"well": well, "synthetic_card": {"mode": "NORMAL", "seed": 0}}
+    DynacardWorkflow()._apply_synthetic_card(cfg)
+    # Archimedes correction relative to water, in lbf.
+    water = {"well": dict(well, fluid_density=62.4), "synthetic_card": cfg["synthetic_card"]}
+    DynacardWorkflow()._apply_synthetic_card(water)
+    expected = (62.4 - 45) * 5000 * np.pi * .875**2 / 576
+    means = [np.mean(c["well_data"]["surface_card"]["load"]) for c in (cfg, water)]
+    assert means[0] - means[1] == pytest.approx(expected, abs=.01)
+    # Both turnarounds now select damping. The water baseline is 19272.50 lbf.
+    assert means[0] == pytest.approx(19272.50 + expected, abs=.01)
+
+
+@pytest.mark.parametrize("mode,field,terms", [
+    ("GAS_INTERFERENCE", "actions", ("lower the pump-off controller fillage setpoint",)),
+    ("TUBING_MOVEMENT", "mechanism", ("contracts when the rods pick up", "stretches when")),
+    ("VALVE_LEAK_TV", "symptom", ("traveling valve", "stopped upstroke")),
+    ("GAS_LOCK", "symptom", ("load varies", "net work")),
+    ("INCOMPLETE_FILLAGE", "actions", ("intake restriction", "strainer")),
+    ("FLUMPING", "actions", ("unloading", "backpressure", "equipment limits", "rod load")),
+])
+def test_field_decision(mode, field, terms):
+    value = getattr(guide_for(mode), field)
+    if mode == "INCOMPLETE_FILLAGE":
+        value = value[0]
+    elif field == "actions":
+        value = " ".join(value)
+    for term in terms:
+        assert term in value.lower()

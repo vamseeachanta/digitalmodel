@@ -148,8 +148,8 @@ def analyse_undulations(
     Fc must be supplied: one for a uniform bar, otherwise externally derived.
 
     Interval bounds use worst-case subtraction of adjacent time bounds.
-    Compatibility means the predicted interval lies in every observed bound;
-    it is neither a pump-health verdict nor a fitted phase/amplitude model.
+    Compatibility requires a shared phase for all measured peaks.
+    This check does not diagnose pump health.
     No acceptance coefficient or statistical uncertainty is assumed.
     """
     _positive(
@@ -185,11 +185,9 @@ def analyse_undulations(
     )
     status = "NOT_EVALUATED"
     if intervals:
-        status = (
-            "COMPATIBLE"
-            if all(i.lower_s <= period <= i.upper_s for i in intervals)
-            else "INCOMPATIBLE"
-        )
+        earliest = max(t.lower_s - i * period for i, t in enumerate(times))
+        latest = min(t.upper_s - i * period for i, t in enumerate(times))
+        status = "COMPATIBLE" if earliest <= latest else "INCOMPATIBLE"
     return UndulationAnalysis(
         period_s=period,
         natural_frequency_spm=frequency,

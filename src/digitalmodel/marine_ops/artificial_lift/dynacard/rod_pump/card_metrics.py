@@ -96,9 +96,9 @@ def load_datum_check(
             f"in air ({rod_weight_in_air_lb:,.0f} lb) by {excess:,.0f} lb. "
             "Friction cannot produce this — it acts upward on the downstroke "
             "and lowers polished-rod load. Candidate causes: (1) load-cell "
-            "zero/scale offset; (2) rod string heavier than recorded. Treat "
-            "absolute loads as unreliable until resolved; load *differences* "
-            "remain usable."
+            "zero or gain error, (2) rod string heavier than recorded. Check "
+            "calibration before using absolute loads. Only a confirmed additive offset "
+            "preserves load differences and card work. A gain error scales both."
         )
     elif (
         buoyant_rod_weight_lb is not None

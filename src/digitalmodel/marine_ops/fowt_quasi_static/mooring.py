@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.optimize import brentq
 
+from digitalmodel.common.validate import positive
+
 if TYPE_CHECKING:
     import moorpy as mp
 
@@ -27,6 +29,8 @@ def grounded_horizontal_tension(distance: float, rise: float, length: float,
         suspended = math.sqrt(rise**2 + 2*a*rise)
         return suspended-a*math.acosh(1+rise/a)-(length-distance)
     root: float = brentq(residual, 1e-6, 1e7)
+    if math.sqrt(rise**2 + 2*root*rise) > length:
+        raise ValueError("Line is fully suspended, outside the grounded catenary model")
     return weight * root
 
 
@@ -104,7 +108,7 @@ def line_results(system: mp.System, position: np.ndarray, basis: dict,
     forces(system, position)
     key = "damaged_tension_factor" if damaged else "intact_tension_factor"
     factor = basis["analysis"][key]["value"]
-    breaking = basis["mooring"]["minimum_breaking_load"]["value"]
+    breaking = positive("minimum_breaking_load", basis["mooring"]["minimum_breaking_load"]["value"])
     rows = []
     for line in system.lineList:
         tension = max(float(line.TA), float(line.TB))

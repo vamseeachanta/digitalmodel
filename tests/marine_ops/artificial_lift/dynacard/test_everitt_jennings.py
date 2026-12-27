@@ -91,7 +91,14 @@ def well():
     }
 
 
-def solve(well, n_nodes=200, viscosity=0.01, tubing_id_in=TUBING_ID_IN):
+def test_fixture_coupling_does_not_fit_default_tubing(well):
+    with pytest.raises(ValueError, match="coupling OD"):
+        solve(well, tubing_id_in=TUBING_ID_IN)
+
+
+# The fixture omits tubing and includes a 2.5 in coupling. Assume a
+# 2.992 in bore for this comparison so every section has clearance.
+def solve(well, n_nodes=200, viscosity=0.01, tubing_id_in=2.992):
     """Run the solver against the fixture well."""
     return EverittJenningsSolver(n_nodes=n_nodes, viscosity=viscosity).solve(
         position=well["position"],
