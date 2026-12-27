@@ -3,7 +3,7 @@
 | Header | Value |
 | --- | --- |
 | Package | `src/digitalmodel/foam_system` |
-| Code pin | `22950870b279d578726b3565e08be6cf998c2049` |
+| Code pin | `f9f305a697065c641aa1732a66f22781c8650b8e` |
 | Status | DRAFT; software contracts documented, engineering qualification incomplete |
 | Import | `digitalmodel.foam_system` |
 
@@ -119,10 +119,13 @@ The router takes a mutable cfg dictionary under foam_system_sizing. It requires
 criteria or criteria_library, protected_areas and concentrate concentration;
 proportioner and hydraulics are optional. It returns the same cfg with nested
 results and CSV locations. Library/inline collisions and repeated library keys
-are rejected. Hydraulic nodes require nonblank identifiers. Under max, the
+are rejected. Hydraulic nodes accept numbered identifiers. An omitted pump node
+defaults to `PUMP`. Run endpoints and terminal nodes are required. Null, blank
+and boolean identifiers are rejected. Under max, the
 smallest fire plus hose flow governs the proportioner minimum. Config-relative output selection is implemented by private helpers.
 [src/digitalmodel/foam_system/workflow.py:L104-L281]
 [src/digitalmodel/foam_system/workflow.py:L284-L337]
+[src/digitalmodel/foam_system/workflow.py:L388-L426]
 [src/digitalmodel/foam_system/workflow.py:L463-L481]
 
 The pump redundancy screen takes a cited demand (L/min, m), cited pump

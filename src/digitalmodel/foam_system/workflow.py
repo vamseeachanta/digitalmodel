@@ -385,11 +385,11 @@ def _hose_stream(item: dict[str, Any], index: int) -> HoseStream:
     )
 
 
-def _node(item: dict, key: str, label: str) -> str:
-    value = item.get(key)
-    if not isinstance(value, str) or not value.strip():
+def _node(item: dict, key: str, label: str, default: str | None = None) -> str:
+    value = item.get(key, default)
+    if value is None or isinstance(value, bool) or not str(value).strip():
         raise ValueError(f"foam_system_sizing hydraulics.{label}.{key} requires a nonblank node")
-    return value
+    return str(value)
 
 
 def _hydraulics(hyd_cfg: dict[str, Any]) -> HydraulicsResult:
@@ -397,7 +397,7 @@ def _hydraulics(hyd_cfg: dict[str, Any]) -> HydraulicsResult:
     if not isinstance(pump_cfg, dict):
         raise ValueError("foam_system_sizing hydraulics.pump is required")
     pump = Pump(
-        node=_node(pump_cfg, "node", "pump"),
+        node=_node(pump_cfg, "node", "pump", default="PUMP"),
         rated_flow_lpm=_req_float(pump_cfg, "rated_flow_lpm", "hydraulics.pump.rated_flow_lpm"),
         rated_head_m=_req_float(pump_cfg, "rated_head_m", "hydraulics.pump.rated_head_m"),
         elevation_m=float(pump_cfg.get("elevation_m", 0.0)),
