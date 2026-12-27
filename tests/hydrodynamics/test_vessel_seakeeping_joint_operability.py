@@ -119,3 +119,36 @@ def test_report_builder_checks_joint_verdict(tmp_path, monkeypatch):
                 "passes": True, "status": "pass"}]
     with pytest.raises(ValueError, match="stale overall verdict"):
         build.validate_output(one, rows, summary, "fail")
+
+
+def test_joint_equals_lowest_axis_when_one_axis_fails_in_every_failing_state(tmp_path):
+    # Pitch with unit RAO and a 1 deg criterion fails at 14 s and 5 s, the union
+    # of the heave and roll failures, so the joint figure equals pitch's 50 %.
+    dofs = [
+        {"name": "heave", "unit": "m", "rao_amplitude": HEAVE_RAO, "criterion": 1.0},
+        {"name": "roll", "unit": "deg", "rao_amplitude": ROLL_RAO, "criterion": 1.0},
+        {"name": "pitch", "unit": "deg", "rao_amplitude": [1.0] * 7, "criterion": 1.0},
+    ]
+    result = router(_cfg(tmp_path, dofs=dofs))["vessel_seakeeping"]
+    per_axis = [d["operability_pct"] for d in result["dofs"]]
+    assert per_axis == pytest.approx([75.0, 75.0, 50.0])
+    assert result["joint_operability_pct"] == pytest.approx(min(per_axis))
+    assert [s["failing_dofs"] for s in result["joint_sea_states"]] == [
+        [], ["heave", "pitch"], ["roll", "pitch"]]
+
+
+def test_workflow_doc_says_joint_can_fall_below_lowest_axis():
+    doc = " ".join(workflow.__doc__.split())
+    assert "can fall below" in doc
+    assert "and falls below" not in doc
+
+
+def test_report_limitation_matches_joint_calculation():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    for rel in ("scripts/reports/build_vessel_seakeeping_module_report.py",
+                "docs/reports/modules/vesselseakeeping/index.html"):
+        text = (root / rel).read_text(encoding="utf-8")
+        assert "simultaneous operability percentage across components" not in text, rel
+        assert "instantaneous" in text, rel

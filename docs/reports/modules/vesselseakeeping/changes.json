@@ -62,6 +62,6 @@
   {
     "revision": "M",
     "date": "2026-12-27",
-    "change": "The overall disposition now uses joint operability: a sea state counts only when every component meets its criterion in it. In the example only roll fails, in the two higher sea states, so the joint operability equals the roll operability and the disposition is unchanged."
+    "change": "The overall disposition now uses joint operability: a sea state counts only when every component meets its criterion in it. In the example only roll fails, in the two higher sea states, so the joint operability equals the roll operability and the disposition is unchanged. The limitations now distinguish this sea-state joint screening from instantaneous joint exceedance probability, which is not calculated."
   }
 ]

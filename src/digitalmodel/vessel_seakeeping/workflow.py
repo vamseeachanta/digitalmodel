@@ -9,7 +9,7 @@ sea-state scatter, weighted by occurrence. Each DOF gets an operability
 percentage. A sea state is jointly operable only when every DOF meets its
 criterion in that state; the vessel passes when the joint operability meets the
 required operability (issue #9111). The joint figure is never above the lowest
-per-DOF figure, and falls below it when DOFs fail in different sea states.
+per-DOF figure, and can fall below it when DOFs fail in different sea states.
 
 This wires the tested ``digitalmodel.hydrodynamics.seakeeping`` engine
 (``operability_analysis``, ``compute_response_spectrum``, ``spectral_moments``,
