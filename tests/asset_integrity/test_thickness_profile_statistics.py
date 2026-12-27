@@ -58,3 +58,10 @@ def test_invalid_profile_is_rejected(values):
 def test_profile_is_immutable():
     with pytest.raises(FrozenInstanceError):
         ThicknessReadings((0.01, 0.02)).thicknesses_m = (0.02, 0.03)
+
+
+@pytest.mark.parametrize('profile', [None, [], True, '0.01', math.nan, 0])
+def test_missing_profile_is_an_input_error(profile):
+    """Sample variance needs at least two readings for n - 1 > 0."""
+    with pytest.raises(ValueError, match='ThicknessReadings'):
+        sample_thickness_statistics(profile)

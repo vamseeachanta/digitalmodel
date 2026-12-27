@@ -219,7 +219,7 @@ Table 9. The four thickness-correction members, run on 50 thicknesses from 5 mm 
 
 Table 10. Spectral fatigue members compared on 50 cases (10 stress PSDs with irregularity factor α2 from 0.56 to 0.997, times the slopes 3, 3.5, 4, 4.38 and 5 with log10(a) 12.164). The two-slope check uses 5 RMS stresses from 0.5 MPa to 200 MPa.
 
-All members of each method agree to floating-point precision, so no member is corrected. Wirsching-Light has one member, `fatigue.spectral_fatigue.wirsching_light_damage`, so it has no comparison. Test: `tests/structural/test_duplicate_engines_spectral_fatigue.py`. It also checks that neither wide-band method exceeds the narrow-band damage. Families D7 (critical plane) and D8 (plotting) are still to be compared; D6 is below.
+All members of each method agree to floating-point precision, so no member is corrected. Wirsching-Light has one member, `fatigue.spectral_fatigue.wirsching_light_damage`, so it has no comparison. Test: `tests/structural/test_duplicate_engines_spectral_fatigue.py`. Neither wide-band method exceeds narrow-band damage in the 50 cases above. In a separate bimodal test at slope 3, both Dirlik implementations give 1.02916 times the narrow-band damage. Families D7 (critical plane) and D8 (plotting) are still to be compared; D6 is below.
 
 ## Miner sum (#5433, family D2 of #4949)
 

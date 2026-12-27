@@ -12,6 +12,7 @@ complete fixed-platform assessment or select design-basis criteria.
 | --- | --- | --- |
 | Initial | 2026-10-28 | Define supplied-data subtraction and sampled comparisons with independent arithmetic checks. |
 | 2 | 2026-12-24 | Add the supplied-coefficient wave-in-deck silhouette screen (#3443). |
+| 3 | 2026-12-27 | Add the remediation option screen: required deck raise over supplied samples (#3443). |
 
 ## API and datum contract
 
@@ -72,8 +73,9 @@ calendar-year duration convention, interpolation, forecast rate or subsidence
 model is introduced. No uncertainty allowance is inferred. A result above the
 supplied minimum establishes only this geometric comparison.
 
-Environmental selection, code criteria, raising or remediation
-advice and economic decisions remain outside this API. The capability status
+Environmental selection, code criteria, remediation advice and economic
+decisions remain outside this API; the remediation screen below reports
+geometry only. The capability status
 (engine, Not Evaluated) is unchanged; revision 2 adds the wave-in-deck screen to
 the offering-catalog notes. Issue #3443 remains open for those
 independently sourced parts and broader platform qualification.
@@ -130,3 +132,32 @@ Hand check (synthetic): D = 10, W = 2, C = 3, S = 7, silhouette 5 m high and
 With a 1.5 m silhouette the cap governs: A = 45 m2, F = 738.0 kN at 3.75 m.
 Remediation options (living with the load, raising the topside, decommissioning)
 remain outside this API.
+
+## Remediation option screen
+
+`screen_remediation_options(basis, samples, through_label, lift_capacity_m=None)`
+screens three options over the supplied samples up to `through_label`, the last
+annual label of the target life. A supplied sample must carry that label; no
+subsidence rate is fitted and no sample is extrapolated. Raising the deck
+underside by L adds L to every sampled clearance, so:
+
+```text
+required lift = max(0, max over samples of (required clearance - clearance))
+```
+
+The governing label is the sample with the largest shortfall, which need not be
+the last one when supplied subsidence values decrease.
+
+| Option | Decided by the screen | Not established by the screen |
+| --- | --- | --- |
+| `continue` | True when every sample meets the supplied minimum, else False | Wave-in-deck and platform assessment, manning or shut-in limits |
+| `raise_topside` | Required lift; True or False against a supplied jacking capacity (equality meets it) | Structural, jacking and lift feasibility; None when no capacity is supplied |
+| `decommission` | Nothing (None) | Timing and cost |
+
+`decision` reads "not established": the choice between the options is economic
+and operational. With the example above (shortfall = S - 4 m) and a further
+sample 2004 with S = 6.5 m, the screen through 2002 needs no lift, through 2003
+needs 5 - 4 = 1 m (governing 2003) and through 2004 needs 6.5 - 4 = 2.5 m
+(governing 2004). A supplied capacity of 2.0 m is short of 2.5 m; 2.5 m meets
+it. `tests/asset_integrity/test_remediation_screen.py` asserts these values and
+re-runs the sampled check on the raised deck.

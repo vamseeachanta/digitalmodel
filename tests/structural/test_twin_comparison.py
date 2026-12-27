@@ -150,3 +150,25 @@ def test_non_mapping_inputs_are_refused(reference, twins):
     plan = _plan("displacement")
     with pytest.raises(ValueError):
         compare_twins(plan, plan.fingerprint, reference, twins)
+
+
+@pytest.mark.parametrize("cls, ref, twin, status", [
+    ("displacement", 1, 1.01, "AGREE"),
+    ("displacement", 1, 1.02, "WITHIN TOLERANCE"),
+    # The 5% upper limit is 1.37 * 1.05 = 1.4385 exactly (#6800).
+    ("buckling_factor", 1.37, 1.4385000000000001, "MISS"),
+])
+def test_decimal_tolerance_boundaries(cls, ref, twin, status):
+    plan = _plan(cls)
+    report = compare_twins(plan, plan.fingerprint, {"q": ref}, {"calculix": {"q": twin}})
+    assert report.rows[0].status == status
+    assert report.status == ("FAIL" if status == "MISS" else "PASS")
+
+
+def test_malformed_comparison_inputs():
+    with pytest.raises(ValueError, match="checks"):
+        TwinPlan("part", None)
+    with pytest.raises(ValueError, match="tolerance"):
+        _plan([])
+    with pytest.raises(ValueError, match="explanations"):
+        _row("displacement", 1.2, explanations="miss")
