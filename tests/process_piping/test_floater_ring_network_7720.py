@@ -254,3 +254,33 @@ def test_conflicting_elevations_cannot_remove_twenty_metres_of_head(levels):
     with pytest.raises(ValueError, match="node_elevations_m"):
         ring_main_network(segments=[_seg(100), _seg(100)], offtakes_m3_h={1: 240},
                           node_elevations_m=levels, **PIPE)
+
+
+def test_solver_residual_on_symmetric_legs_is_not_a_velocity_pass():
+    # Reflection symmetry puts zero flow in the opposite ring segment and the
+    # mesh cross-connection. The solvers leave 2.7e-13 and -7.9e-8 m3/h there.
+    pipe = dict(inner_diameter_m=0.3, roughness_m=4.5e-5, density_kg_m3=1025,
+                kinematic_viscosity_m2_s=1.19e-6)
+    seg = dict(length_m=20, service="general_water")
+    ring = ring_main_network(**pipe, segments=[seg] * 5,
+                             offtakes_m3_h={1: 25.2, 2: 12.6, 3: 12.6, 4: 25.2})
+    edges = [(0, 1), (1, 2), (2, 3), (3, 0), (1, 3)]
+    mesh = ring_main_mesh(**pipe, supply_node="0", offtakes_m3_h={"2": 600},
+                          pipes=[{"from": str(a), "to": str(b), **seg} for a, b in edges])
+    for row, total in ((ring["segments"][2], 75.6), (mesh["pipes"][4], 600)):
+        assert abs(row["flow_m3_h"]) <= 1e-6 * total
+        assert row["velocity_check"] == {"status": "not established", "gap": "no flow"}
+    # Legs that carry the flow keep their verdict.
+    assert ring["segments"][0]["velocity_check"]["status"] == "within"
+    assert mesh["pipes"][0]["velocity_check"]["status"] == "within"
+
+
+def test_cross_connection_with_real_flow_keeps_its_velocity_verdict():
+    # Unequal offtakes at nodes 1 and 3 drive flow through the 1-3 cross pipe.
+    seg = dict(length_m=20, service="general_water")
+    edges = [(0, 1), (1, 2), (2, 3), (3, 0), (1, 3)]
+    mesh = ring_main_mesh(**PIPE, supply_node="0", offtakes_m3_h={"2": 300, "3": 300},
+                          pipes=[{"from": str(a), "to": str(b), **seg} for a, b in edges])
+    cross = mesh["pipes"][4]
+    assert abs(cross["flow_m3_h"]) > 1
+    assert cross["velocity_check"]["status"] == "within"

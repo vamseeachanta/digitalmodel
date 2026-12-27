@@ -55,7 +55,11 @@ Elbows use `elbow_short`, `elbow_medium`, `elbow_long` or `elbow_45`.
 Choose `tee_run` or `tee_branch` for the actual flow path. Use positive
 integer counts and an empty mapping for no fittings. Confirm the flow
 path and K for each valve lineup. A closed or stagnant leg or an absent
-velocity limit leaves the velocity check **not established**.
+velocity limit leaves the velocity check **not established**. A leg is
+stagnant when its head loss is within the solver's head tolerance: 1e-9
+of the summed segment head losses for a single loop, and 1e-10 m (the
+Hardy Cross loop tolerance) for a mesh. The solver cannot tell such a
+flow from zero.
 
 [Public sources and check value](../../../tests/process_piping/data/sources.yml)
 · [Line and suction tests](../../../tests/process_piping/test_floater_screen_7720.py)

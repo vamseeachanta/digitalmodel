@@ -204,6 +204,10 @@ _FITTING_K = {
 }
 _K_SOURCE = "EPANET 2.2 §3.1 Table 3.3 (water, fitting geometry assumed)"
 _SCREEN_KEYS = {"minor_loss_k", "fittings", "service", "velocity_limit_m_s"}
+# Solver head tolerances. A leg whose head loss is within them carries a flow
+# the solver cannot tell from zero, so it gets no velocity verdict.
+RING_BALANCE_REL_TOL = 1e-9   # single-loop balance, relative to the summed |head loss|
+MESH_HEAD_TOL_M = 1e-10       # Hardy Cross loop head imbalance (m)
 
 
 def _fitting_loss(fittings: object) -> float:
@@ -253,16 +257,20 @@ class _LineBasis:
             return cls(k, source, limit, "caller upper bound")
         return cls(k, source, None, "velocity limit by service not supplied")
 
-    def check(self, speed: float) -> dict[str, Any]:
-        if speed == 0 or self.limit is None:
-            return {"status": "not established", "gap": "no flow" if speed == 0 else self.basis}
+    def check(self, speed: float, stagnant: bool = False) -> dict[str, Any]:
+        # ``stagnant``: the solver cannot tell this leg's flow from zero (its
+        # head loss is within the solver's head-balance tolerance).
+        if speed == 0 or stagnant or self.limit is None:
+            return {"status": "not established",
+                    "gap": "no flow" if speed == 0 or stagnant else self.basis}
         return {"status": "exceeds" if speed > self.limit else "within",
                 "basis": self.basis, "limit_m_s": self.limit,
                 "margin_m_s": self.limit - speed, "utilisation": speed / self.limit}
 
-    def report(self, row: dict[str, Any]) -> None:
+    def report(self, row: dict[str, Any], stagnant_head_m: float | None = None) -> None:
+        stagnant = stagnant_head_m is not None and abs(row["head_loss_m"]) <= stagnant_head_m
         row.update(minor_loss_k=self.k, minor_loss_basis=self.k_source,
-                   velocity_check=self.check(row["velocity_m_s"]))
+                   velocity_check=self.check(row["velocity_m_s"], stagnant))
 
 
 def _water_line(spec: dict[str, Any]) -> dict[str, Any]:
@@ -965,10 +973,14 @@ def ring_main_network(
             "regime": "none" if h is None else h["regime"],
             "head_loss_m": 0.0 if h is None else h["head_loss_m"],
         })
-        segs[i]["basis"].report(seg_out[-1])
     residual = 0.0 if closed else math.fsum(signed_h)
-    if abs(residual) > 1e-9 * sum(map(abs, signed_h)):
+    balance_tol_m = RING_BALANCE_REL_TOL * sum(map(abs, signed_h))
+    if abs(residual) > balance_tol_m:
         raise ValueError(f"ring_main_network head balance unresolved, residual {residual:g} m")
+    # A segment whose head loss is within the balance tolerance carries a flow
+    # the bisection cannot tell from zero: no velocity verdict for it.
+    for i, row in enumerate(seg_out):
+        segs[i]["basis"].report(row, stagnant_head_m=None if closed else balance_tol_m)
     drops: list[float | None] = [0.0] + [None] * (n - 1)
     cw_end = closed[0] if closed else n - 1
     for node in range(1, cw_end + 1):
@@ -1242,7 +1254,8 @@ def ring_main_mesh(
         demands = {n: (take.get(n, 0.0) - supplied.get(n, 0.0)) / 3600.0 for n in reach}
         demands[root] = -(total - stated_total - math.fsum(extra)) / 3600.0
         return solve_network(live_pipes, demands, reference_node=root, reference_head_m=0.0,
-                             fluid=fluid, method="colebrook", tolerance_m=1e-10)
+                             fluid=fluid, method="colebrook",
+                             tolerance_m=MESH_HEAD_TOL_M)
 
     solved = None
     extra = [0.0] * len(names)
@@ -1316,7 +1329,8 @@ def ring_main_mesh(
             "reynolds": re, "regime": regime,
             "head_loss_m": 0.0 if k is None else abs(solved.head_losses_m[k]),
         })
-        bases[i].report(pipe_out[-1])
+        # Head loss within the Hardy Cross loop tolerance: flow not resolved.
+        bases[i].report(pipe_out[-1], stagnant_head_m=MESH_HEAD_TOL_M)
     heads = solved.node_heads_m if solved else {root: 0.0}
     z0 = z.get(root, 0.0)
     node_out = []
