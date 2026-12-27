@@ -287,7 +287,7 @@ class WatchCircleConstraint(BaseModel):
 
         return WatchCircleResult(
             passes=passes,
-            governing_bend_radius_m=round(governing_radius, 3),
+            governing_bend_radius_m=governing_radius,
             arc_bend_radius_m=round(arc_radius, 3),
             mbr_limit_m=c.mbr_limit_m,
             margin_m=round(margin, 3),

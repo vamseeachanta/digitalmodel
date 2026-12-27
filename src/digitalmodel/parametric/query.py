@@ -305,11 +305,21 @@ _FATIGUE_CONTROL_KEYS = {
 }
 
 
+def _fatigue_controls(point):
+    return (validate.positive("design_life_years", point.get("design_life_years")),
+            validate.positive("dff", point.get("dff")))
+
+
 def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Per-cell damage atlas, Miner-summed over the queried bins, with fatigue
     life derived analytically. Shared by mooring_fatigue (area/sn_curve slice)
     and synthetic_rope_mooring_fatigue (MBL slice) — the slice axes are simply
     whatever point fields are not bin-level / load-case control keys."""
+    design_life, dff = _fatigue_controls(point)
+    if "stress_MPa" in point:
+        raise ValueError("stress_MPa must be derived from tension and area")
+    if atlas.basename == "mooring_fatigue":
+        validate.positive("area_mm2", point.get("area_mm2"))
     shared = {k: v for k, v in point.items() if k not in _FATIGUE_CONTROL_KEYS}
     bins = point.get("tension_range_bins")
     if bins is None:
@@ -321,6 +331,9 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("parametric_query: tension_range_bins is empty; "
                          "at least one bin is required")
 
+    for b in bins:
+        if not isinstance(b, Mapping) or set(b) != {"tension_range_kN", "n_cycles"}:
+            raise ValueError("each fatigue bin requires only tension_range_kN and n_cycles")
     total_damage = 0.0
     for b in bins:
         prediction = atlas.predict({**shared, **b})
@@ -332,11 +345,10 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     if unvalidated is not None:
         return unvalidated
 
-    design_life = float(point["design_life_years"])
     life = math.inf if total_damage <= 0 else design_life / total_damage
     # local error of the worst bin (#828)
     e = max(atlas.local_error({**shared, **b}) for b in bins)
-    return _life_result(atlas, life, design_life * float(point["dff"]), e,
+    return _life_result(atlas, life, design_life * dff, e,
                         {"total_damage": total_damage})
 
 
@@ -445,6 +457,9 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     utilisation = demand * FoS / capacity. The atlas axes stay geometry/soil
     only; the demand is not baked into the grid. Every result echoes the load
     case it used."""
+    if atlas.basename == "anchor_capacity":
+        allowed = [ax.name for ax in atlas.axes] + ["demand_kN", "factor_of_safety"]
+        refuse_unknown_keys("parametric_query.point", point, allowed)
     demand, fos = _load_case(point)
     result = _capacity_verdict(atlas, point, demand, fos)
     return {**result, "demand_kN": demand, "factor_of_safety": fos}
@@ -582,13 +597,14 @@ def _handle_rao(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     # interpolation space), so convert here, then treat as a plain value.
     lookup = dict(point)
     if "frequency_rad_s" not in lookup and "period_s" in lookup:
-        lookup["frequency_rad_s"] = 2.0 * math.pi / float(lookup["period_s"])
+        lookup["frequency_rad_s"] = 2.0 * math.pi / validate.positive("period_s", lookup["period_s"])
     return _handle_value(atlas, lookup)
 
 
 def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Single-sea-state spectral fatigue: atlas predicts annual damage; life =
     1/annual_damage, margin against design_life*dff (spectral_fatigue)."""
+    design_life, dff = _fatigue_controls(point)
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
@@ -596,7 +612,7 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     unvalidated = _unvalidated(atlas, lambda: atlas.local_error(point))
     if unvalidated is not None:
         return unvalidated
-    required = float(point["design_life_years"]) * float(point["dff"])
+    required = design_life * dff
     life = math.inf if annual <= 0 else 1.0 / annual
     return _life_result(atlas, life, required, atlas.local_error(point),
                         {"annual_damage": annual})

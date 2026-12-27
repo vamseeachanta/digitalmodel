@@ -125,6 +125,8 @@ def _set(spec: dict[str, Any], path: str, value: Any) -> None:
         if last:
             node[key] = value
         else:
+            # Detach this branch from any YAML aliases before descending.
+            node[key] = copy.copy(node[key])
             node = node[key]
 
 
@@ -136,7 +138,10 @@ def _case_id(base_id: str, parameters: dict[str, Any]) -> str:
 def _make(base: dict[str, Any], parameters: dict[str, Any]) -> dict[str, Any]:
     spec = copy.deepcopy(base)
     for path, value in parameters.items():
-        _set(spec, path, value)
+        parts = _parts(path)
+        if any(".".join(parts[:i]) in parameters for i in range(1, len(parts))):
+            raise CaseSpecError(f"overlapping variation paths at {path!r}")
+        _set(spec, path, copy.deepcopy(value))
     spec["parameters"] = dict(parameters)
     spec["case_id"] = _case_id(base["case_id"], parameters)
     validate_case_spec(spec)
@@ -187,6 +192,15 @@ def _numeric_text(text: str) -> bool:
     return True
 
 
+def _value_key(value):
+    """Hash plain values using numeric equality, including nested coordinates."""
+    if isinstance(value, list):
+        return tuple(map(_value_key, value))
+    if isinstance(value, dict):
+        return frozenset((k, _value_key(v)) for k, v in value.items())
+    return value
+
+
 def full_factorial(base: dict[str, Any], axes: dict[str, list[Any]]) -> list[dict[str, Any]]:
     """Every combination of the axis values, in axis order (last axis fastest).
 
@@ -210,6 +224,8 @@ def full_factorial(base: dict[str, Any], axes: dict[str, list[Any]]) -> list[dic
             raise CaseSpecError(f"axis {path!r} needs at least one value")
         plain_axes[path] = [_plain_value(f"axis {path!r} value {i}", v)
                             for i, v in enumerate(values)]
+        if len(set(map(_value_key, plain_axes[path]))) != len(values):
+            raise CaseSpecError("repeated axis values give duplicate cases")
     paths = list(plain_axes)
     cases = [_make(base, dict(zip(paths, combo)))
              for combo in itertools.product(*(plain_axes[p] for p in paths))]
@@ -246,6 +262,8 @@ def _check_ranges(ranges: dict[str, tuple[float, float]]) -> None:
         raise CaseSpecError("ranges must not be empty")
     for path, bounds in ranges.items():
         _parts(path)
+        if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
+            raise CaseSpecError(f"range {path!r} requires two bounds")
         low, high = bounds
         if not (_finite(low) and _finite(high)) or not low < high:
             raise CaseSpecError(f"range {path!r} must be finite with low < high")
@@ -275,6 +293,8 @@ def _cases_from_columns(base: dict[str, Any], ranges: dict[str, Any],
 
 
 def _check_correlation(correlation: Any, size: int) -> np.ndarray:
+    if np.ma.is_masked(correlation):
+        raise CaseSpecError("correlation contains masked entries")
     try:
         matrix = np.asarray(correlation, dtype=float)
     except (TypeError, ValueError):
@@ -352,7 +372,8 @@ def _check_table(table: Any) -> tuple[list[str], list[tuple[list[Any], float]]]:
             raise CaseSpecError(f"cell {index}: needs one value per path ({len(paths)})")
         if not _finite(weight) or weight < 0:
             raise CaseSpecError(f"cell {index}: weight must be finite and not negative")
-        key = json.dumps(values, sort_keys=True)
+        values = _plain_value(f"cell {index}", values)
+        key = _value_key(values)
         if key in seen:
             raise CaseSpecError(f"cell {index}: repeats the values of an earlier cell")
         seen.add(key)

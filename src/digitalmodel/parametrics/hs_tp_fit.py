@@ -103,6 +103,8 @@ def _sigma(h, b0, b1, b2):
 
 def _pairs(hs: Sequence[float], tp: Sequence[float]) -> tuple[np.ndarray, np.ndarray]:
     try:
+        if any(isinstance(v, (bool, np.bool_)) for seq in (hs, tp) for v in seq):
+            raise TypeError("boolean measurement")
         h = np.asarray(hs, dtype=float)
         t = np.asarray(tp, dtype=float)
     except (TypeError, ValueError):
@@ -142,13 +144,17 @@ def fit_hs_tp_joint_model(
                             f"[{2 * TAIL_STEP:g}, 1)")
     if hs_method not in HS_METHODS:
         raise CaseSpecError(f"hs_method must be one of {sorted(HS_METHODS)}")
-    if not (isinstance(bin_width_m, (int, float)) and math.isfinite(bin_width_m)
+    if not (isinstance(bin_width_m, (int, float)) and not isinstance(bin_width_m, bool)
+            and math.isfinite(bin_width_m)
             and bin_width_m > 0):
         raise CaseSpecError("bin_width_m must be finite and positive")
     if isinstance(min_bin_count, bool) or not isinstance(min_bin_count, int) or min_bin_count < 2:
         raise CaseSpecError("min_bin_count must be an integer of at least 2")
 
-    index = np.floor(h / bin_width_m).astype(int)
+    # Decimal boundaries such as 0.30/0.10 can land one ulp below an integer.
+    q = h / bin_width_m
+    nearest = np.rint(q)
+    index = np.floor(np.where(abs(q - nearest) <= np.spacing(q), nearest, q)).astype(int)
     bins = []
     for k in np.unique(index):
         members = index == k

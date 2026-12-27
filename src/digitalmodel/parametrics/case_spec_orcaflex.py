@@ -31,7 +31,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 # Field -> unit suffix of the neutral key; None means the key carries no unit.
@@ -176,7 +176,14 @@ def _stream_order_trains(wave: dict[str, Any]) -> list[dict[str, Any]]:
              _WAVE_RAW["stream_order"]: int(order)}]
 
 
-def _environment(env: dict[str, Any]) -> dict[str, Any]:
+def _number(name, value, check=finite):
+    try:
+        return check(name, value)
+    except (ValueError, TypeError) as exc:
+        raise CaseSpecError(str(exc)) from None
+
+
+def _environment(env: dict[str, Any], soil: dict[str, Any]) -> dict[str, Any]:
     known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind",
              *_ENV_RAW}
     unknown = sorted(set(env) - known)
@@ -184,10 +191,15 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
         raise CaseSpecError(f"environment.{unknown[0]}: unknown key; expected one of {sorted(known)}")
     if "water_depth_m" not in env:
         raise CaseSpecError("environment.water_depth_m is required (no default depth)")
-    water = {"depth": env["water_depth_m"]}
+    water = {"depth": _number("water_depth_m", env["water_depth_m"])}
     if "water_density_te_m3" in env:
-        water["density"] = env["water_density_te_m3"]
+        water["density"] = _number("water_density_te_m3", env["water_density_te_m3"])
     seabed = _rename(env.get("seabed", {}), _SEABED, "environment.seabed")
+    seabed = {key: _number(f"seabed.{key}", value) for key, value in seabed.items()}
+    if "seabed_stiffness_pa_m" in soil:
+        if "normal" in seabed:
+            raise CaseSpecError("specify seabed normal stiffness only once")
+        seabed["normal"] = _number("soil.seabed_stiffness_pa_m", soil["seabed_stiffness_pa_m"]) / 1000
     out: dict[str, Any] = {
         "water": water,
         "seabed": {"stiffness": {k: seabed.pop(k) for k in ("normal", "shear") if k in seabed},
@@ -205,16 +217,30 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
             raise CaseSpecError(
                 f"environment.wave.{wrong}: a {'spectral' if spectral else 'regular'} wave "
                 f"({theory or 'no theory'}) takes {height_key}")
-        out["waves"] = {field: wave[key] for key, (field, _unit) in _WAVE.items() if key in wave}
+        out["waves"] = {
+            field: wave[key] if key == "theory" else _number(f"wave.{key}", wave[key])
+            for key, (field, _unit) in _WAVE.items() if key in wave
+        }
         unknown = sorted(set(wave) - set(_WAVE) - set(_WAVE_RAW))
         if unknown:
             raise CaseSpecError(f"environment.wave.{unknown[0]}: unknown key or unit; "
                                 f"expected one of {sorted({*_WAVE, *_WAVE_RAW})}")
     if "current" in env:
-        out["current"] = _rename(env["current"], _CURRENT, "environment.current")
+        current = _rename(env["current"], _CURRENT, "environment.current")
+        if "profile" in current:
+            rows = _items(current["profile"], "current.profile")
+            if any(not isinstance(row, (tuple, list)) or len(row) != 2 for row in rows):
+                raise CaseSpecError("current.profile requires depth and factor pairs")
+            current["profile"] = [[_number("current.profile", v) for v in row] for row in rows]
+            if current["profile"][0] != [0, 1]:
+                raise CaseSpecError("current.profile must start at [0, 1]")
+        out["current"] = {k: v if k == "profile" else _number(f"current.{k}", v)
+                          for k, v in current.items()}
     if "wind" in env:
         out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
     raw: dict[str, Any] = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
+    if "KinematicViscosity" in raw:
+        raw["KinematicViscosity"] = _number("kinematic_viscosity_m2_s", raw["KinematicViscosity"], positive)
     if "stream_order" in env.get("wave", {}):
         raw["WaveTrains"] = _stream_order_trains(env["wave"])
     if raw:
@@ -344,7 +370,7 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
     meta.setdefault("operation", case["load_case"].get("name", "not established"))
     meta.setdefault("project", "not established")
     meta["structure"] = kind
-    data: dict[str, Any] = {"metadata": meta, "environment": _environment(case["environment"])}
+    data: dict[str, Any] = {"metadata": meta, "environment": _environment(case["environment"], case["soil"])}
     if kind == "riser":
         data["riser"] = _riser(case["structure"], case["line_types"])
     else:
@@ -359,6 +385,11 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
         raise CaseSpecError("analysis.duration_s: modular_generator Simulation has no total "
                             "duration field (it would be ignored); give stages_s")
     analysis = _rename(settings, {"time_step_s": "time_step", "stages_s": "stages"}, "analysis")
+    if "stages" in analysis:
+        analysis["stages"] = [_number("analysis.stages_s", v)
+                              for v in _items(analysis["stages"], "analysis.stages_s")]
+    if "time_step" in analysis:
+        analysis["time_step"] = _number("analysis.time_step_s", analysis["time_step"])
     if analysis:
         data["simulation"] = analysis
     return data
