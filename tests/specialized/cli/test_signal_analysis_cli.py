@@ -35,14 +35,14 @@ class TestRainflowCommand:
             {'range': 1.2, 'mean': 0.1, 'count': 1.0},
             {'range': 0.8, 'mean': 0.0, 'count': 2.0},
         ]
-        mock_counter_instance.count_cycles.return_value = mock_cycles
+        mock_counter_instance.count_cycles.return_value = pd.DataFrame(mock_cycles)
 
         # Mock statistics
         mock_stats = {
             'total_cycles': 4.0,
             'max_range': 1.5,
-            'mean_range': 1.17,
-            'std_range': 0.35
+            'weighted_mean_range': 1.17,
+            'weighted_std_range': 0.35
         }
         mock_counter_instance.get_statistics.return_value = mock_stats
 
@@ -72,13 +72,13 @@ class TestRainflowCommand:
         mock_counter.return_value = mock_counter_instance
 
         mock_cycles = [{'range': 2.0, 'mean': 0.0, 'count': 1.0}]
-        mock_counter_instance.count_cycles.return_value = mock_cycles
+        mock_counter_instance.count_cycles.return_value = pd.DataFrame(mock_cycles)
 
         mock_stats = {
             'total_cycles': 25.0,
             'max_range': 2.5,
-            'mean_range': 1.2,
-            'std_range': 0.4
+            'weighted_mean_range': 1.2,
+            'weighted_std_range': 0.4
         }
         mock_counter_instance.get_statistics.return_value = mock_stats
 
@@ -105,13 +105,13 @@ class TestRainflowCommand:
             {'range': 1.5, 'mean': 0.2, 'count': 1.0},
             {'range': 1.2, 'mean': 0.1, 'count': 1.0},
         ]
-        mock_counter_instance.count_cycles.return_value = mock_cycles
+        mock_counter_instance.count_cycles.return_value = pd.DataFrame(mock_cycles)
 
         mock_stats = {
             'total_cycles': 10.0,
             'max_range': 1.8,
-            'mean_range': 1.1,
-            'std_range': 0.3
+            'weighted_mean_range': 1.1,
+            'weighted_std_range': 0.3
         }
         mock_counter_instance.get_statistics.return_value = mock_stats
 
@@ -164,18 +164,18 @@ class TestFFTCommand:
 
         # Mock spectrum
         mock_spectrum = {
-            'frequencies': np.linspace(0, 500, 1000),
-            'amplitudes': np.random.rand(1000)
+            'frequency': np.linspace(0, 500, 1000),
+            'magnitude': np.random.rand(1000)
         }
-        mock_analyzer_instance.compute_spectrum.return_value = mock_spectrum
+        mock_analyzer_instance.compute_spectrum.return_value = pd.DataFrame(mock_spectrum)
 
         # Mock peaks
         mock_peaks = [
-            {'frequency': 5.0, 'amplitude': 0.5},
-            {'frequency': 12.0, 'amplitude': 0.25},
-            {'frequency': 24.0, 'amplitude': 0.1},
+            {'frequency': 5.0, 'magnitude': 0.5},
+            {'frequency': 12.0, 'magnitude': 0.25},
+            {'frequency': 24.0, 'magnitude': 0.1},
         ]
-        mock_analyzer_instance.find_peaks.return_value = mock_peaks
+        mock_analyzer_instance.find_peaks.return_value = pd.DataFrame(mock_peaks)
 
         result = cli_runner.invoke(cli, [
             'fft',
@@ -203,16 +203,16 @@ class TestFFTCommand:
         mock_analyzer.return_value = mock_analyzer_instance
 
         mock_spectrum = {
-            'frequencies': np.linspace(0, 250, 500),
-            'amplitudes': np.random.rand(500)
+            'frequency': np.linspace(0, 250, 500),
+            'magnitude': np.random.rand(500)
         }
-        mock_analyzer_instance.compute_spectrum.return_value = mock_spectrum
+        mock_analyzer_instance.compute_spectrum.return_value = pd.DataFrame(mock_spectrum)
 
         mock_peaks = [
-            {'frequency': 10.5, 'amplitude': 0.8},
-            {'frequency': 25.0, 'amplitude': 0.4},
+            {'frequency': 10.5, 'magnitude': 0.8},
+            {'frequency': 25.0, 'magnitude': 0.4},
         ]
-        mock_analyzer_instance.find_peaks.return_value = mock_peaks
+        mock_analyzer_instance.find_peaks.return_value = pd.DataFrame(mock_peaks)
 
         result = cli_runner.invoke(cli, [
             'fft',
@@ -234,17 +234,17 @@ class TestFFTCommand:
         mock_analyzer.return_value = mock_analyzer_instance
 
         mock_spectrum = {
-            'frequencies': np.linspace(0, 500, 1000),
-            'amplitudes': np.random.rand(1000)
+            'frequency': np.linspace(0, 500, 1000),
+            'magnitude': np.random.rand(1000)
         }
-        mock_analyzer_instance.compute_spectrum.return_value = mock_spectrum
+        mock_analyzer_instance.compute_spectrum.return_value = pd.DataFrame(mock_spectrum)
 
         # 10 peaks
         mock_peaks = [
-            {'frequency': float(i*5), 'amplitude': float(1.0 / (i+1))}
+            {'frequency': float(i*5), 'magnitude': float(1.0 / (i+1))}
             for i in range(10)
         ]
-        mock_analyzer_instance.find_peaks.return_value = mock_peaks
+        mock_analyzer_instance.find_peaks.return_value = pd.DataFrame(mock_peaks)
 
         result = cli_runner.invoke(cli, [
             'fft',
@@ -266,16 +266,16 @@ class TestFFTCommand:
         mock_analyzer.return_value = mock_analyzer_instance
 
         mock_spectrum = {
-            'frequencies': np.linspace(0, 500, 1000),
-            'amplitudes': np.random.rand(1000)
+            'frequency': np.linspace(0, 500, 1000),
+            'magnitude': np.random.rand(1000)
         }
-        mock_analyzer_instance.compute_spectrum.return_value = mock_spectrum
+        mock_analyzer_instance.compute_spectrum.return_value = pd.DataFrame(mock_spectrum)
 
         mock_peaks = [
-            {'frequency': 15.5, 'amplitude': 0.6},
-            {'frequency': 30.0, 'amplitude': 0.3},
+            {'frequency': 15.5, 'magnitude': 0.6},
+            {'frequency': 30.0, 'magnitude': 0.3},
         ]
-        mock_analyzer_instance.find_peaks.return_value = mock_peaks
+        mock_analyzer_instance.find_peaks.return_value = pd.DataFrame(mock_peaks)
 
         output_file = temp_output_dir / "fft_results.json"
 
@@ -316,10 +316,10 @@ class TestPSDCommand:
         mock_analyzer.return_value = mock_analyzer_instance
 
         mock_psd = {
-            'frequencies': np.linspace(0, 500, 1000),
+            'frequency': np.linspace(0, 500, 1000),
             'psd': np.random.rand(1000)
         }
-        mock_analyzer_instance.compute_psd.return_value = mock_psd
+        mock_analyzer_instance.compute_psd.return_value = pd.DataFrame(mock_psd)
 
         result = cli_runner.invoke(cli, [
             'psd',
@@ -347,10 +347,10 @@ class TestPSDCommand:
         mock_analyzer.return_value = mock_analyzer_instance
 
         mock_psd = {
-            'frequencies': np.linspace(0, 250, 500),
+            'frequency': np.linspace(0, 250, 500),
             'psd': np.random.rand(500)
         }
-        mock_analyzer_instance.compute_psd.return_value = mock_psd
+        mock_analyzer_instance.compute_psd.return_value = pd.DataFrame(mock_psd)
 
         output_file = temp_output_dir / "psd_results.json"
 
@@ -391,21 +391,12 @@ class TestPSDCommand:
 class TestFilterCommand:
     """Tests for the 'filter' command"""
 
-    @patch('digitalmodel.signal_processing.signal_analysis.cli.TimeSeriesProcessor')
-    def test_lowpass_filter(self, mock_processor, cli_runner, temp_output_dir):
+    def test_lowpass_filter(self, cli_runner, temp_output_dir):
         """Test lowpass filter application"""
         # Create input file
         input_file = temp_output_dir / "signal.csv"
         signal = np.random.randn(500)
         pd.DataFrame({'signal': signal}).to_csv(input_file, index=False)
-
-        # Mock processor
-        mock_processor_instance = MagicMock()
-        mock_processor.return_value = mock_processor_instance
-
-        # Mock filtered signal
-        filtered_signal = signal * 0.8  # Simulated filtered signal
-        mock_processor_instance.filter_signal.return_value = filtered_signal
 
         output_file = temp_output_dir / "filtered.csv"
 
@@ -427,20 +418,13 @@ class TestFilterCommand:
             'Filtered signal saved'
         )
 
-        # Check output file was created
         assert output_file.exists()
+        assert len(pd.read_csv(output_file)["filtered"]) == len(signal)
 
-    @patch('digitalmodel.signal_processing.signal_analysis.cli.TimeSeriesProcessor')
-    def test_filter_output_creation(self, mock_processor, cli_runner, temp_output_dir):
+    def test_filter_output_creation(self, cli_runner, temp_output_dir):
         """Test that filter creates output file"""
         input_file = temp_output_dir / "signal.txt"
         np.savetxt(input_file, np.random.randn(300))
-
-        mock_processor_instance = MagicMock()
-        mock_processor.return_value = mock_processor_instance
-
-        filtered = np.random.randn(300)
-        mock_processor_instance.filter_signal.return_value = filtered
 
         output_file = temp_output_dir / "filtered.txt"
 
@@ -456,6 +440,7 @@ class TestFilterCommand:
 
         assert_cli_success(result)
         assert output_file.exists()
+        assert np.loadtxt(output_file).shape == (300,)
 
 
 class TestCLIHelp:
