@@ -51,3 +51,47 @@ models:
       - horizontal applied loads (case 3, 120 kN) are not converted (unsupported check)
       - water depth 100 m from the converter template, not the LDOPT 45 m (unsupported check)
       - converted lines all connect to one fixed COG buoy; joints are not shared
+  - id: sacs-wf-local
+    structure_type: two-member frame (wide-flange sections, MEMBER2 local end offsets, no plates or loads)
+    source:
+      url: https://github.com/vamseeachanta/digitalmodel/blob/8759d65c370364c22c3d79b3c4340eb05ee3d50c/src/digitalmodel/orcaflex/data/sacs_examples/wf_local/sacinp.wf_local
+      commit: 8759d65c370364c22c3d79b3c4340eb05ee3d50c
+      licence: MIT
+      copyright: Copyright (c) 2022 Vamsee Achanta
+      derivation: >-
+        Synthetic digitalmodel deck (#8682): one SECT WF section from its
+        dimensions (DIM) and one from given properties (PRP), a 3-4-5 chord
+        with flag-2 local offsets and a vertical member. Hand values in the
+        case README.
+    converter:
+      url: https://github.com/Maurina98/SACS2OrcaFlex
+      commit: 2978783be1e4c50c101373e78445f5b17ffc8d6c
+      licence: MIT
+      version: 1.0.0
+      options: --section-mode general (COG buoy at origin, offsets applied)
+    node_count: 3
+    member_count: 2
+    plate_count: 0
+    structural_mass_t: 0.2911
+    member_mass_t: 0.2911
+    plate_mass_t: 0.0
+    applied_vertical_load_kn: 0.0
+    bounding_box_m: [[0.04, 0.22, -0.05], [3.0, 4.0, 4.0]]
+    files:
+      sacinp: sacs_examples/wf_local/sacinp.wf_local
+      upstream_licence: sacs_examples/wf_local/LICENSE.upstream
+      orcaflex_yml: sacs_examples/wf_local/wf_local_general.yml
+      orcaflex_yml_pipe: sacs_examples/wf_local/wf_local_pipe.yml
+      readme: sacs_examples/wf_local/README.md
+    checks:
+      matched_case:  # General conversion; WF bending stiffnesses compared as a pair
+        passed: 21
+        failed: 0
+        unsupported: 0
+      frame_analysis: not run  # WF axis orientation in sacs_frame_analysis is not established
+      orcaflex_statics: not run  # needs a licensed machine
+    known_gaps:
+      - which OrcaFlex bending axis takes SACS Iy is not established; EIx and EIy are checked as a pair
+      - the pipe-mode conversion (equivalent cylinder) is not tallied; its OD and ID are rounded to 6 decimals, so area and mass checks at rel 1e-6 do not hold
+      - flag-2 offsets on vertical members or with a roll angle are refused by the reader (convention not established)
+      - converted lines all connect to one fixed COG buoy; joints are not shared
