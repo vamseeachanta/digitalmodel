@@ -580,3 +580,27 @@ def test_explicit_drag_diameter_written_in_metre_units(single_riser, tmp_path, u
     upgraded = _feet_riser(single_riser, units)
     upgraded["riser"]["line_types"][0]["drag_diameter"] = 0.316992
     assert _drag_diameters(upgraded, tmp_path / "edited") == (0.316992, 0.316992)
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 0.0, -0.25, True, "nan", "", [0.3]])
+def test_in_place_drag_diameter_edit_is_revalidated(single_riser, tmp_path, method, bad):
+    """Attribute assignment skips the schema; generation must check it again."""
+    spec = ProjectInputSpec(**upgrade_spec(single_riser, DetectedModelType.RISER))
+    generator = ModularModelGenerator.from_spec(spec)
+    spec.riser.line_types[0].drag_diameter = bad
+    output = tmp_path / "out"
+    with pytest.raises(ValueError, match="drag_diameter"):
+        getattr(generator, method)(output)
+    assert not (output / "includes/20_generic_objects.yml").exists()
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize(("value", "expected"), [(0.316992, (0.316992, 0.316992)), (None, (None, None))])
+def test_in_place_valid_drag_diameter_and_null_are_written(single_riser, tmp_path, method, value, expected):
+    spec = ProjectInputSpec(**upgrade_spec(single_riser, DetectedModelType.RISER))
+    generator = ModularModelGenerator.from_spec(spec)
+    spec.riser.line_types[0].drag_diameter = value
+    getattr(generator, method)(tmp_path)
+    objects = yaml.safe_load((tmp_path / "includes/20_generic_objects.yml").read_text())
+    assert tuple(objects["LineTypes"][0][key] for key in DRAG_KEYS) == expected

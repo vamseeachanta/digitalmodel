@@ -17,7 +17,7 @@ from typing import Any
 from ..yaml_utils import read_compound_table
 from .builders.riser_lines_builder import RiserLinesBuilder
 from .schema.generic import GenericModel, TYPED_FIELD_MAP
-from .schema.riser import EndConnection, Riser
+from .schema.riser import EndConnection, Riser, RiserLineType
 
 # Native property names from the existing riser and generic schema/builders.
 _LINE_TYPE_FIELDS = {
@@ -261,7 +261,10 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         obj.name for obj in riser.line_types
     }.issubset(type_templates):
         raise ValueError("Riser line types must match the generic fallback")
-    for line_type in riser.line_types:
+    for edited in riser.line_types:
+        # Attribute assignment after construction skips the schema validators;
+        # check each line type again so NaN, zero or text never reaches the YAML.
+        line_type = RiserLineType.model_validate(edited.model_dump(exclude_unset=True))
         template = type_templates[line_type.name]
         _restore_scalars(template, line_type, _LINE_TYPE_FIELDS)
         # Native diameters can differ. Only an authored common value replaces both.
