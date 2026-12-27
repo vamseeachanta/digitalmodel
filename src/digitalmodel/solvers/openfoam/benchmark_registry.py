@@ -27,6 +27,7 @@ import argparse
 from dataclasses import dataclass
 from decimal import Decimal
 import json
+import math
 from pathlib import Path
 import re
 import sys
@@ -213,8 +214,10 @@ def select(obj: Any, selector: str | list[Any]) -> Any:
     return current
 
 
-def _exact(value: float) -> Decimal:
-    """The shortest decimal text of a float, as written in the record (0.05, not 0.0500...03)."""
+def _exact(value: float | int) -> Decimal:
+    """An int exactly; a float as its shortest decimal text, as written (0.05, not 0.0500...03)."""
+    if isinstance(value, int):
+        return Decimal(value)
     return Decimal(repr(float(value)))
 
 
@@ -227,6 +230,8 @@ def _compare(
         return False, f"{value!r} is not a number"
     if "max_abs" in check:
         unit = check.get("unit")
+        if isinstance(value, float) and not math.isfinite(value):
+            return False, f"{value!r} is not finite"
         if unit not in MAX_ABS_UNITS:
             return False, f"max_abs check needs a unit in {MAX_ABS_UNITS}, got {unit!r}"
         # Shared absolute_residual of the stored value about zero: its magnitude,

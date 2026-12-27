@@ -271,3 +271,21 @@ def test_max_abs_without_unit_is_refused_9148(tmp_path: Path) -> None:
     assert not result.ok and "unit" in result.message
     registry = {"entries": [{**entry, "status": "not run", "last_run": None}]}
     assert any("unit" in p for p in br.validate_registry(registry))
+
+
+@pytest.mark.parametrize("raw", ["NaN", "Infinity", "-Infinity"])
+def test_max_abs_nonfinite_value_is_a_failed_check_9148(tmp_path: Path, raw: str) -> None:
+    """#9148 review: json reads NaN and Infinity; they fail the check, not the run."""
+    (tmp_path / "r.json").write_text('{"a": %s, "b": 1.0}' % raw, encoding="utf-8")
+    check = {"record": "r.json", "max_abs": 5.0, "unit": "%", "stored": "signed"}
+    entry = {"id": "X", "evidence": [{**check, "select": "a"}, {**check, "select": "b"}]}
+    bad, good = br.check_evidence(entry, tmp_path)
+    assert not bad.ok and "not finite" in bad.message and bad.criterion is None
+    assert good.ok
+
+
+def test_max_abs_integer_value_stays_exact_9148(tmp_path: Path) -> None:
+    (tmp_path / "r.json").write_text(json.dumps({"a": 2**53 + 1}), encoding="utf-8")
+    check = {"record": "r.json", "select": "a", "max_abs": 2**53, "unit": "1", "stored": "magnitude"}
+    (result,) = br.check_evidence({"id": "X", "evidence": [check]}, tmp_path)
+    assert not result.ok
