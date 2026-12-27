@@ -71,12 +71,15 @@ def test_dry_stage_and_repeat(repo):
     assert not git(repo, "diff")
 
 
-@pytest.mark.parametrize("other,reason", [
-    (atlas("a", "b").replace(b'["b"]', b'["c"]'), "competing values"),
-    (atlas("c"), "base row deleted"),
-    (atlas("a", "c", "c"), "duplicate key"),
-    (b"{\n", "property name"),
-])
+@pytest.mark.parametrize(
+    "other,reason",
+    [
+        (atlas("a", "b").replace(b'["b"]', b'["c"]'), "competing values"),
+        (atlas("c"), "base row deleted"),
+        (atlas("a", "c", "c"), "duplicate key"),
+        (b"{\n", "property name"),
+    ],
+)
 def test_no_partial_resolution_of_unsafe_file(repo, other, reason):
     conflict(repo, ATLAS, atlas("a"), atlas("a", "b"), other)
     original = (repo / ATLAS).read_bytes()
@@ -97,25 +100,50 @@ def test_names_manual_unknown_and_edited_conflicts(repo):
     assert index == git(repo, "ls-files", "-u")
 
 
+def test_resolve_independent_file_beside_manual_conflict(repo):
+    conflict(repo, README, table("a"), table("a", "b"), table("a", "c"))
+    conflict(repo, ".gitignore", b"dir/\n", b"one/\n", b"two/\n")
+    original = (repo / ".gitignore").read_bytes()
+    output = run(repo, code=1)
+    assert "staged docs/README.md" in output and "untouched '.gitignore'" in output
+    assert git(repo, "show", ":" + README) == table("a", "b", "c")
+    assert git(repo, "diff", "--name-only", "--diff-filter=U") == b".gitignore\n"
+    assert (repo / ".gitignore").read_bytes() == original
+
+
 def test_missing_checkout(repo):
     assert "missing repository" in run(repo / "missing", code=2)
 
 
 def test_regenerate_from_reviewed_observations(repo):
     (repo / "reports").mkdir()
+    (repo / "reports/extra.html").write_bytes(b"<p>Unreviewed</p>")
+    git(repo, "add", "reports/extra.html")
     observations = {
         "source_revision": "a" * 40,
         "observed_at": "2026-01-01T00:00:00Z",
         "revision_history": [{"revision": "1", "date": "2026-01-01", "change": "Initial"}],
         "scope_roots": ["reports"],
-        "reports": [{
-            "id": "example", "capability": "Synthetic", "criterion": "Documented",
-            "observation": "Unavailable", "evidence_status": "MISSING", "qualification": "UNKNOWN",
-            "limitations": ["No report"], "report_path": None, "generator_path": None,
-            "test_paths": [], "proposed_card_link": None, "evidence_refs": [], "source_digests": {},
-        }],
+        "reports": [
+            {
+                "id": "example",
+                "capability": "Synthetic",
+                "criterion": "Documented",
+                "observation": "Unavailable",
+                "evidence_status": "MISSING",
+                "qualification": "UNKNOWN",
+                "limitations": ["No report"],
+                "report_path": None,
+                "generator_path": None,
+                "test_paths": [],
+                "proposed_card_link": None,
+                "evidence_refs": [],
+                "source_digests": {},
+            }
+        ],
     }
     expected = builder.build_inventory(repo, observations)
+    assert any(gap["kind"] == "coverage" for gap in expected["gaps"])
     versions = []
     pages = []
     for count in range(3):

@@ -40,8 +40,10 @@ def unique(pairs):
 def document(data):
     def number(token):
         value = float(token)
-        require(Decimal(token).is_finite() and Decimal(str(value)) == Decimal(token),
-                "non-finite or lossy JSON number")
+        require(
+            Decimal(token).is_finite() and Decimal(str(value)) == Decimal(token),
+            "non-finite or lossy JSON number",
+        )
         return value
 
     doc = json.loads(data, object_pairs_hook=unique, parse_float=number, parse_constant=number)
@@ -79,11 +81,15 @@ def reports(data):
 def atlases(data):
     doc = document(data)
     rows = doc.pop("atlases")
-    require(isinstance(rows, list) and doc.get("schema") == "historical-atlas-provenance-v1",
-            "invalid atlas provenance schema")
+    require(
+        isinstance(rows, list) and doc.get("schema") == "historical-atlas-provenance-v1",
+        "invalid atlas provenance schema",
+    )
     for row in rows:
-        require(isinstance(row, dict) and isinstance(row.get("manifest"), str)
-                and row["manifest"].strip(), "missing manifest key")
+        require(
+            isinstance(row, dict) and isinstance(row.get("manifest"), str) and row["manifest"].strip(),
+            "missing manifest key",
+        )
     return doc, unique((row["manifest"], row) for row in rows)
 
 
@@ -108,8 +114,10 @@ def union(parse, inputs):
         data = (json.dumps(doc, indent=2, ensure_ascii=False) + "\n").encode()
 
     saved, actual = parse(data)
-    require(canonical(saved) == canonical(metadata) and actual.keys() == merged.keys(),
-            "union readback mismatch")
+    require(
+        canonical(saved) == canonical(metadata) and actual.keys() == merged.keys(),
+        "union readback mismatch",
+    )
     sides = [[canonical(v) for v in rows.values()] for _, rows in parts[1:]]
     return data, prove(sides, [canonical(v) for v in actual.values()])
 
@@ -119,18 +127,21 @@ def inventory(root, inputs):
 
     docs = [document(data) for data in inputs[1:]]
     observations = docs[0]["observations"]
-    require(canonical(observations) == canonical(docs[1]["observations"]),
-            "reviewed observations differ")
+    require(canonical(observations) == canonical(docs[1]["observations"]), "reviewed observations differ")
     built = builder.committed_view(builder.build_inventory(root, observations))
     data = (json.dumps(built, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
     actual = document(data)
-    require(canonical(actual["observations"]) == canonical(observations),
-            "builder changed reviewed observations")
+    require(
+        canonical(actual["observations"]) == canonical(observations),
+        "builder changed reviewed observations",
+    )
     for doc in docs:
         # Only transient discovery fields and the coverage count may disappear.
         require(doc["schema_version"] in (1, 2), "unexpected inventory schema")
-        require(canonical(builder.committed_view(doc)) == canonical(actual),
-                "inventory contains changes beyond discovery metadata")
+        require(
+            canonical(builder.committed_view(doc)) == canonical(actual),
+            "inventory contains changes beyond discovery metadata",
+        )
     sides = [[canonical(row) for row in doc["reports"]] for doc in docs]
     return data, prove(sides, [canonical(row) for row in actual["reports"]])
 
@@ -142,8 +153,15 @@ def inventory_html(root, inputs, source):
         sections = re.findall(rb'<section id="[^"]+">.*?</section>', data, re.S)
         require(sections and len(sections) == data.count(b"<section"), "invalid inventory sections")
         history = re.findall(rb"<tr><td>.*?</tr>", data, re.S)
-        gaps = [line for line in data.splitlines() if line.startswith(b"<li>Priority ")
-                and b"; coverage; coverage;" not in line]
+        # Schema 1 rendered a discovery-only coverage count alongside reviewed gaps.
+        gaps = [
+            line
+            for line in data.splitlines()
+            if line.startswith(b"<li>Priority ")
+            and not re.match(
+                rb"<li>Priority \d+; coverage; coverage: Review \d+ additional tracked HTML pages ", line
+            )
+        ]
         require(history and len(history) == data.count(b"<tr><td>"), "invalid revision history")
         return sections + history + gaps
 
@@ -163,9 +181,12 @@ def register(root, inputs, name):
             require(lines and b"| Category | Path |" in data, "missing register table")
             return lines
         doc = document(data)
-        require(set(doc) == {"rows", "not_yet_counted"} and doc["not_yet_counted"] == []
-                and isinstance(doc["rows"], list),
-                "unexpected uncounted inputs or invalid register")
+        require(
+            set(doc) == {"rows", "not_yet_counted"}
+            and doc["not_yet_counted"] == []
+            and isinstance(doc["rows"], list),
+            "unexpected uncounted inputs or invalid register",
+        )
         return [canonical(row) for row in doc["rows"]]
 
     data = builder.render(builder.build_register(root))[name]
@@ -213,8 +234,10 @@ def conflicts(root):
 
 def regular(root, name):
     path = root / name
-    require(path.resolve() == path and path.is_file() and path.stat().st_nlink == 1,
-            "missing file, link or unsafe path")
+    require(
+        path.resolve() == path and path.is_file() and path.stat().st_nlink == 1,
+        "missing file, link or unsafe path",
+    )
     return path
 
 
@@ -236,11 +259,13 @@ def read_conflict(root, name, stages):
         for path, data in zip(files, inputs, strict=True):
             path.write_bytes(data)
         base, ours, theirs = files
-        merge = subprocess.run(["git", "merge-file", "-p", ours, base, theirs],
-                               cwd=root, capture_output=True)
-    require(0 < merge.returncode <= 127 and
-            MARKER.sub(rb"\1", merge.stdout) == MARKER.sub(rb"\1", current),
-            "edited or unsupported conflict text")
+        merge = subprocess.run(
+            ["git", "merge-file", "-p", ours, base, theirs], cwd=root, capture_output=True
+        )
+    require(
+        0 < merge.returncode <= 127 and MARKER.sub(rb"\1", merge.stdout) == MARKER.sub(rb"\1", current),
+        "edited or unsupported conflict text",
+    )
     return inputs, current
 
 
@@ -277,12 +302,16 @@ def resolve(root, dry):
             if handler in (reports, atlases):
                 data, proof = union(handler, inputs)
             elif handler is register:
-                require("scripts/riser_capability/build_database_register.py" not in pending,
-                        "resolve the register builder first")
+                require(
+                    "scripts/riser_capability/build_database_register.py" not in pending,
+                    "resolve the register builder first",
+                )
                 data, proof = register(root, inputs, name)
             else:
-                require("scripts/reporting/capability_report_inventory.py" not in pending,
-                        "resolve the inventory builder first")
+                require(
+                    "scripts/reporting/capability_report_inventory.py" not in pending,
+                    "resolve the inventory builder first",
+                )
                 if handler is inventory:
                     data, proof = inventory(root, inputs)
                 else:
