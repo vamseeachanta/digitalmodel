@@ -525,8 +525,11 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
         else:
             return {'error': 'No time column found'}
     
+    # The missing-timestamp mask is read from the original column: the
+    # numeric conversion turns NaT into a finite integer sentinel (#9060 r3).
+    time_present = df[time_col].notna()
     times = pd.to_numeric(df[time_col], errors='coerce')
-    time_data = times[df[time_col].notna()]
+    time_data = times[time_present]
     if not np.isfinite(time_data).all():
         return {'error': 'Invalid timestamps'}
     if len(time_data) < 2:
@@ -552,7 +555,7 @@ def extract_time_series_stats(df: pd.DataFrame, time_col: str = 'time') -> Dict:
                 # Additional statistics for time series
                 # Pairs are integrated in time order; a repeated timestamp
                 # leaves the integral undefined, so no time RMS is given.
-                paired = times.notna() & df[col].notna()
+                paired = time_present & times.notna() & df[col].notna()
                 t = times[paired].to_numpy(dtype=float)
                 y = df.loc[paired, col].to_numpy(dtype=float)
                 order = np.argsort(t, kind='stable')

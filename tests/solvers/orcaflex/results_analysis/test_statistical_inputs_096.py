@@ -109,3 +109,56 @@ def test_distribution_drops_nan_and_takes_int32(service):
     assert out["basic_statistics"]["mean"] == 2.5
     out = service.analyze_distribution([1.0, np.nan, 3.0], ["kstest"])
     assert out["basic_statistics"]["n_samples"] == 2
+
+
+# --- second-reader round 3 -------------------------------------------------
+
+
+@pytest.mark.parametrize("method", ["moving_average", "linear"])
+def test_numeric_text_timestamps_sorted_as_numbers(service, method):
+    # Point 3: "10" follows "9"; y = t gives slope 1 (main gave 1 too).
+    df = pd.DataFrame({"t": ["8", "9", "10", "11", "12", "13"], "y": [8, 9, 10, 11, 12, 13]})
+    out = service.perform_trend_analysis(df, "t", "y", method)
+    assert out["slope"] == pytest.approx(1.0)
+
+
+def test_numeric_timestamps_int32_and_timedelta(service):
+    df = pd.DataFrame({"t": np.array([3, 1, 2, 0], dtype=np.int32), "y": [3.0, 1.0, 2.0, 0.0]})
+    assert service.perform_trend_analysis(df, "t", "y")["slope"] == pytest.approx(1.0)
+    df = pd.DataFrame({"t": pd.to_timedelta([0, 1, 2, 3], unit="s"), "y": [0.0, 1.0, 2.0, 3.0]})
+    # Timedelta is read as nanosecond ticks: 1 per second = 1e-9 per tick.
+    assert service.perform_trend_analysis(df, "t", "y")["slope"] == pytest.approx(1e-9)
+
+
+@pytest.mark.parametrize("bad", [["0", "bad", "2", "3"], [True, False, True, False]])
+def test_malformed_or_boolean_timestamps_refused(service, bad):
+    df = pd.DataFrame({"t": bad, "y": [0.0, 1.0, 2.0, 3.0]})
+    with pytest.raises(ValueError):
+        service.perform_trend_analysis(df, "t", "y")
+
+
+def test_regression_refuses_masked_observation(service):
+    # Point 6: the masked 100 must not enter the fit (slope 20 before).
+    y = np.ma.array([1., 2., 3., 4., 100.], mask=[0, 0, 0, 0, 1])
+    with pytest.raises((TypeError, ValueError)):
+        service.perform_linear_regression(np.arange(5), y)
+
+
+@pytest.mark.parametrize("bad", [
+    np.array([True, False, True, False]),
+    [1.0, 2.0, True, 4.0],
+    np.array([0, 1, 2, 3], dtype="timedelta64[s]"),
+    [1.0, None, 3.0, 4.0],
+    ["1", "2", "3", "4"],
+])
+def test_regression_refuses_hidden_values(service, bad):
+    with pytest.raises((TypeError, ValueError)):
+        service.perform_linear_regression(bad, [1.0, 2.0, 3.0, 4.0])
+
+
+def test_regression_drops_nan_pairs_and_takes_int32(service):
+    x = np.array([0, 1, 2, 3, 4], dtype=np.int32)
+    out = service.perform_linear_regression(x, [0.0, 1.0, np.nan, 3.0, 4.0])
+    assert out.slope == pytest.approx(1.0)
+    out = service.perform_linear_regression([0.0, 1.0, float("nan"), 3.0], [0, 1, 99, 3])
+    assert out.slope == pytest.approx(1.0)

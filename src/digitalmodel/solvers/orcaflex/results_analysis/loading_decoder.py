@@ -406,7 +406,11 @@ class LoadingDecoder:
         
         return loading_conditions
     
-    _SPEED_FACTORS = {'m/s': 1, 'km/h': 1 / 3.6, 'cm/s': .01, 'ft/s': .3048}
+    # Exact factors to m/s: 1 kn = 1852 m/h, 1 mph = 0.44704 m/s (NIST
+    # SP 811, appendix B.8).  Spellings are matched in lower case.
+    _SPEED_FACTORS = {'m/s': 1, 'km/h': 1 / 3.6, 'cm/s': .01, 'ft/s': .3048,
+                      'kt': 1852 / 3600, 'kts': 1852 / 3600, 'knot': 1852 / 3600,
+                      'knots': 1852 / 3600, 'mph': .44704}
     _ENV_FACTORS = {
         'wave_height': {'m': 1, 'ft': .3048, 'cm': .01},
         'wave_period': {'s': 1},
@@ -442,8 +446,10 @@ class LoadingDecoder:
                     # A unit may sit before a qualifier ("Wind speed km/h
                     # Mean"), so every token after the first is checked.
                     tokens = [t for t in re.split(r'[\s_]+', str(col).strip()) if t][1:]
-                    unit = next((t for t in tokens if t in factors),
+                    unit = next((t for t in tokens if t.lower() in factors),
                                 next((t for t in tokens if '/' in t), None))
+                if unit is not None and unit.lower() in factors:
+                    unit = unit.lower()
                 if unit is not None and unit not in factors:
                     raise ValueError(f"Unsupported {attr} unit {unit}")
                 data = df[col].dropna()

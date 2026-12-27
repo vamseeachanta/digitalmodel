@@ -469,3 +469,18 @@ def test_speed_unit_before_qualifier_9060():
     with pytest.raises(ValueError, match="Unsupported"):
         LoadingDecoder()._infer_environmental_from_data(
             pd.DataFrame({"Wind speed mi/h Mean": [10]}))
+
+
+@pytest.mark.parametrize("col, value", [
+    ("Wind speed kt", 19.43844),          # 19.43844 x 1852/3600 = 10.0000 m/s
+    ("Wind speed KT", 19.43844),
+    ("Wind speed knots", 19.43844),
+    ("Wind speed mph Mean", 22.36936),    # 22.36936 x 0.44704 = 10.0000 m/s
+])
+def test_knot_and_mph_speeds_are_converted_9060_r3(col, value):
+    # Round 3 point 5: the preferred speed column must be converted.
+    from digitalmodel.solvers.orcaflex.results_analysis.loading_decoder import LoadingDecoder
+
+    df = pd.DataFrame({"Wind velocity (m/s)": [10], col: [value]})
+    env = LoadingDecoder()._infer_environmental_from_data(df)
+    assert env.wind_speed == pytest.approx(10.0, rel=1e-6)

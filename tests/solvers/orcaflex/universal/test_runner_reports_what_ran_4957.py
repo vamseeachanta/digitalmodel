@@ -343,3 +343,17 @@ def test_literal_name_only_in_a_subfolder(api, tmp_path):
     _file(tmp_path / "sub", "Case 1.yml")
     out = UniversalOrcaFlexRunner(base_dir=tmp_path).run(pattern="Case (1).yml", recursive=True)
     assert [r["model"] for r in out.results] == ["Case (1).yml"]
+
+
+def test_literal_name_uses_windows_case_rule(api, tmp_path, monkeypatch):
+    # #9060 r3 point 1: on Windows a.yml and sub/A.yml are the same name.
+    import ntpath
+
+    from digitalmodel.solvers.orcaflex.universal import model_discovery
+
+    monkeypatch.setattr(model_discovery, "_normcase", ntpath.normcase)
+    _file(tmp_path)
+    _file(tmp_path / "sub", "A.yml")
+    out = UniversalOrcaFlexRunner(base_dir=tmp_path).run(pattern="a.yml", recursive=True)
+    assert out.total == 2
+    assert sum(r["success"] for r in out.results) == 1

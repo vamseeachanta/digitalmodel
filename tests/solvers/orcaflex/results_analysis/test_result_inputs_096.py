@@ -165,3 +165,31 @@ def test_polar_unit_before_qualifier(template):
     assert list(out) == ["Tension Max"]
     assert len(out["Tension Max"].values) == 24
     assert max(out["Tension Max"].values) == pytest.approx(2000.0)
+
+
+# --- second-reader round 3 -------------------------------------------------
+
+
+@pytest.mark.parametrize("time", [
+    pd.to_timedelta([0, None, 2], unit="s"),
+    pd.to_datetime([0, None, 2], unit="s"),
+])
+def test_missing_timestamp_is_not_integrated(time):
+    # Point 2: pairs (0 s, 10) and (2 s, 10) remain; RMS = sqrt(200/2) = 10.
+    df = pd.DataFrame({"time": time, "F": [10.0, 0.0, 10.0]})
+    assert extract_time_series_stats(df)["F"]["time_rms"] == pytest.approx(10.0)
+
+
+def test_all_missing_timestamps_refused():
+    df = pd.DataFrame({"time": pd.to_timedelta([None, None, None]), "F": [1.0, 2.0, 3.0]})
+    assert "error" in extract_time_series_stats(df)
+
+
+def test_polar_bare_newton_before_qualifier():
+    # Point 4: 23 headings at 900 kN; 345 deg at 2,000,000 N = 2,000 kN.
+    cols = {f"Tension {h} deg kN Max": [900.0] for h in range(0, 345, 15)}
+    cols["Tension 345 deg N Max"] = [2_000_000.0]
+    out = CSVParser().extract_polar_data(pd.DataFrame(cols))
+    assert list(out) == ["Tension Max"]
+    assert len(out["Tension Max"].values) == 24
+    assert max(out["Tension Max"].values) == pytest.approx(2000.0)

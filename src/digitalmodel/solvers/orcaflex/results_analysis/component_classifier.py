@@ -62,7 +62,8 @@ def extract_unit(column_name: str) -> Optional[str]:
     brackets, from the first ``_``/space-separated token, after the first,
     that is a whole recognised unit spelling (``"Fx_kN"``, ``"Tension kN 0
     deg"``). ``in``, ``s`` and ``n`` are ordinary words too and count as
-    units only as the last token. Nothing is assumed otherwise.
+    units only as the last token or when followed only by summary
+    qualifiers such as ``Max`` (``"Tension N Max"``). Nothing is assumed otherwise.
     """
     match = _BRACKET_UNIT.search(column_name)
     if match:
@@ -70,7 +71,8 @@ def extract_unit(column_name: str) -> Optional[str]:
     parts = [t for t in re.split(r'[\s_]+', column_name.strip()) if t]
     for i, part in enumerate(parts[1:], start=1):
         low = part.lower()
-        if low in _AMBIGUOUS_UNIT_WORDS and i != len(parts) - 1:
+        if low in _AMBIGUOUS_UNIT_WORDS and not all(
+                p.lower() in _QUALIFIER_WORDS for p in parts[i + 1:]):
             continue
         if low in UNIT_TABLE or low in UNIT_QUANTITY_ONLY:
             return part
@@ -78,6 +80,10 @@ def extract_unit(column_name: str) -> Optional[str]:
 
 
 _AMBIGUOUS_UNIT_WORDS = {'in', 's', 'n'}
+# Summary qualifiers that may follow a unit ("Tension 345 deg N Max"); an
+# ambiguous unit word followed only by these is a unit (#9060 r3).
+_QUALIFIER_WORDS = {'max', 'min', 'mean', 'avg', 'average', 'std', 'rms',
+                    'range', 'peak', 'abs'}
 
 
 # Name words (whole tokens) that state a quantity. Order matters: a more

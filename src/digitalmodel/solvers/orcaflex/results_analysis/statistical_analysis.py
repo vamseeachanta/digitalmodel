@@ -273,25 +273,40 @@ class StatisticalAnalysisService:
             for equations, sources and a worked example.
         """
         try:
-            # Validate input
+            # Accepted: real numbers, NumPy integers and floats included; a
+            # float NaN marks a missing observation and drops its pair.
+            # Complex, boolean, time, text, None and masked entries are
+            # refused by finite_values before any float cast (#9060 r3).
+            raws = []
             for name, values in (("x_data", x_data), ("y_data", y_data)):
-                if np.iscomplexobj(values):
-                    finite_values(name, values)  # refuses complex before the cast
-            x_data = np.asarray(x_data, dtype=float)
-            y_data = np.asarray(y_data, dtype=float)
-            if x_data.ndim != 1 or y_data.ndim != 1:
-                raise ValueError("X and Y data must be one-dimensional")
+                if np.ma.isMaskedArray(values) or np.iscomplexobj(values):
+                    values = finite_values(name, values)
+                if hasattr(values, "dtype"):
+                    raw = np.asarray(values)
+                else:
+                    raw = np.asarray(values, dtype=object)
+                if raw.ndim != 1:
+                    raise ValueError("X and Y data must be one-dimensional")
+                if raw.dtype.kind == "f":
+                    missing = np.isnan(raw)
+                elif raw.dtype == object:
+                    missing = np.array([isinstance(c, (float, np.floating)) and np.isnan(c)
+                                        for c in raw], dtype=bool)
+                else:
+                    missing = np.zeros(raw.shape, dtype=bool)
+                raws.append((name, raw, missing))
+            (_, x_raw, x_missing), (_, y_raw, y_missing) = raws
 
-            if len(x_data) != len(y_data):
+            if len(x_raw) != len(y_raw):
                 raise ValueError("X and Y data must have the same length")
 
             # Student quantile domain: NIST e-Handbook (2012), section 1.3.6.7.2.
             confidence_level = _confidence(confidence_level)
 
-            # Remove NaN values
-            valid_indices = ~(np.isnan(x_data) | np.isnan(y_data))
-            x_clean = x_data[valid_indices]
-            y_clean = y_data[valid_indices]
+            # Remove pairs with a missing value, then check what remains.
+            valid_indices = ~(x_missing | y_missing)
+            x_clean = finite_values("x_data", x_raw[valid_indices])
+            y_clean = finite_values("y_data", y_raw[valid_indices])
 
             # NIST section 4.4.3.1: n-p > 0, with p=2 fitted coefficients.
             n = len(x_clean)
@@ -473,18 +488,30 @@ class StatisticalAnalysisService:
             
             # Clean data
             clean_data = time_series_data.dropna(subset=[time_column, value_column])
-            
-            if trend_method == "moving_average":
-                clean_data = clean_data.sort_values(time_column, kind="stable")
             if len(clean_data) < 3:
                 raise ValueError("Need at least 3 data points for trend analysis")
-            
-            # Convert time to numeric if needed
-            if pd.api.types.is_datetime64_any_dtype(clean_data[time_column]):
-                time_numeric = pd.to_numeric(clean_data[time_column])
+
+            # Timestamps: datetime or timedelta (read as nanosecond ticks),
+            # or real numbers, numeric text included ("10" is 10). They are
+            # converted before the chronological sort, so "10" follows "9"
+            # (#9060 r3). Booleans and malformed text are refused.
+            times = clean_data[time_column]
+            if (pd.api.types.is_datetime64_any_dtype(times)
+                    or pd.api.types.is_timedelta64_dtype(times)):
+                time_numeric = pd.to_numeric(times)
             else:
-                time_numeric = clean_data[time_column]
-            
+                if pd.api.types.is_bool_dtype(times) or any(
+                        isinstance(t, (bool, np.bool_)) for t in times):
+                    raise ValueError("Timestamps must not be Boolean")
+                try:
+                    time_numeric = pd.to_numeric(times, errors="raise")
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Timestamps must be numeric, datetime or timedelta") from exc
+            clean_data = clean_data.assign(_time_numeric=time_numeric.to_numpy())
+            if trend_method == "moving_average":
+                clean_data = clean_data.sort_values("_time_numeric", kind="stable")
+            time_numeric = clean_data["_time_numeric"]
+
             values = clean_data[value_column].values
             
             if trend_method == 'linear':
