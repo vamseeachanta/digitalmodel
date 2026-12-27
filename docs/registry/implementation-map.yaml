@@ -19626,7 +19626,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
+    file_sha256: 3c6a7cbcf2c7a2828b0ab937678850c8ae15d77f9a24f2965e5ab710faa7979a
   - path: *a99c85b63ba
     symbol: *a8b42a3c232
     line: 113
@@ -19635,51 +19635,51 @@ families:
     signals: *a811d300025
     relation: caller
     module: structural/fatigue
-    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
+    file_sha256: 3c6a7cbcf2c7a2828b0ab937678850c8ae15d77f9a24f2965e5ab710faa7979a
     delegates_to:
     - {path: *a99c85b63ba, symbol: &a2c50feb162 RainflowCounter._rainflow_count}
-    body_sha256: 826a83b67c8b1c7bc44ba65bf84d2fbc449080f79bebba9eed0cc23dcd4c74ad
+    body_sha256: 65d16120884b27857272a194344ab7d515b543c677ec693d319394740f93bed8
   - path: *a99c85b63ba
     symbol: *a2c50feb162
-    line: 217
+    line: 229
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
+    file_sha256: 3c6a7cbcf2c7a2828b0ab937678850c8ae15d77f9a24f2965e5ab710faa7979a
     body_sha256: 85694030f62337cf979d64975b3355a365fd9d110fe0a2450822a3e2bcd83c87
   - path: *a99c85b63ba
     symbol: RainflowCounter.extract_cycles_with_means
-    line: 411
+    line: 423
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: caller
     module: structural/fatigue
-    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
+    file_sha256: 3c6a7cbcf2c7a2828b0ab937678850c8ae15d77f9a24f2965e5ab710faa7979a
     delegates_to:
     - {path: *a99c85b63ba, symbol: *a8b42a3c232}
     body_sha256: 0a769566186b1842aeb0b362329a6a929f9be0e001f420d76df84d3e20a583eb
   - path: *a99c85b63ba
     symbol: rainflow_count
-    line: 592
+    line: 604
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
+    file_sha256: 3c6a7cbcf2c7a2828b0ab937678850c8ae15d77f9a24f2965e5ab710faa7979a
     body_sha256: 6a24e39c31ed266fae65b41bafc3b9e3810a7e6172212d8dfc82c90de9254d8d
   - path: *a99c85b63ba
     symbol: rainflow_with_means
-    line: 618
+    line: 630
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: structural/fatigue
-    file_sha256: bf2b547fe5e8237eae49267fa61d51ef3dd510c78f9097c367d3a5a2cdca5dbf
+    file_sha256: 3c6a7cbcf2c7a2828b0ab937678850c8ae15d77f9a24f2965e5ab710faa7979a
     body_sha256: 588bae2cdef75c6e501dc20f700a58988fd737abc2400951adc6b89a72f32363
   - path: *ae41ff6a6ca
     symbol: scatter_fatigue_damage
@@ -19705,13 +19705,13 @@ families:
     body_sha256: 7a41e59c1e3cbb68f8a8262ef0febf8e06eec22b2a7defee26346e349aeb7136
   - path: &a5d8892052d src/digitalmodel/structural/fatigue/sn_curve_plotter.py
     symbol: main
-    line: 367
+    line: 441
     kind: function
     what: *a0b83b0ff16
     signals: *a3c15e3ae40
     relation: independent
     module: structural/fatigue
-    file_sha256: adb7b3fe7cc93369211a134a67cfdf30a57c8ddc98ce89e24ac7cf5df394f8fa
+    file_sha256: 591bad2715abdadf0c4d657537b31944819024025ff6112a32f243351d2889c9
     body_sha256: abb5c139eb13f090ae53e5758ac7a50360280f5b4481100069df1c0026f34f2c
   - path: *a72abaf30f8
     symbol:
@@ -33035,7 +33035,7 @@ rejected_candidates:
   families: [*a71442a175b]
 - path: *a99c85b63ba
   symbol: RainflowBatch.__init__
-  line: 490
+  line: 502
   reason: *a0957e52299
   families: *adde808aa94
 - path: *aaec54cb23b
@@ -33049,22 +33049,22 @@ rejected_candidates:
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.__init__
-  line: 32
+  line: 86
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.calculate_sn_points
-  line: 80
+  line: 134
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.plot_curves
-  line: 144
+  line: 218
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a5d8892052d
   symbol: SNCurvePlotter.create_comparison_plot
-  line: 276
+  line: 350
   reason: *a0957e52299
   families: *adde808aa94
 - path: *a72abaf30f8
@@ -48649,7 +48649,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a5d8892052d
   symbol: SNCurvePlotter._validate_data
-  line: 55
+  line: 109
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50840,21 +50840,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter._combine_similar_cycles
-  line: 259
+  line: 271
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter.extract_cycles_with_means
-  line: 411
+  line: 423
   families:
   - *a39dabc73ba
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowBatch.get_combined_cycles
-  line: 566
+  line: 578
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51526,14 +51526,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowCounter._rainflow_with_means
-  line: 447
+  line: 459
   families:
   - *a71442a175b
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a99c85b63ba
   symbol: RainflowBatch
-  line: 483
+  line: 495
   families:
   - *a71442a175b
   disposition: needs_review
@@ -51547,7 +51547,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a5d8892052d
   symbol: SNCurvePlotter
-  line: 24
+  line: 78
   families:
   - *a71442a175b
   disposition: needs_review

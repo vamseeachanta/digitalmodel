@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "Reviewed source revision moved to 168e28b2 for audit 036. Rainflow histograms retain single ranges and clear prior counts. Mean stress extraction applies the gate. Batch totals preserve distinct ranges. The worked example results are unchanged.",
+    "change": "Reviewed source revision moved to 26921945 for audit 036. Rainflow histograms retain single ranges and clear prior counts, and masked samples are refused. Mean stress extraction applies the gate. Batch totals preserve distinct ranges. The worked example results are unchanged.",
     "date": "2026-12-26",
     "revision": "H"
   }

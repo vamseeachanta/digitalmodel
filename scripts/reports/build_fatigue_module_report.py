@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Structural fatigue module analysis",
     subtitle="S-N curves, rainflow counting, Miner damage and narrow-band spectral damage",
     package=PACKAGE,
-    reviewed_revision="168e28b271c0aca9f15fa3217320fe9fc86bc1ba",
+    reviewed_revision="269219451cfec84ea7b910960250ef7c9bd4b229",
     builder="scripts/reports/build_fatigue_module_report.py",
     report_test="tests/reporting/test_fatigue_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -63,8 +63,9 @@ SPEC = kit.ReportSpec(
               "grid and reject duplicate input frequencies, invalid transfer function "
               "values and nonfinite results. No report result changed."},
              {"revision": "H", "date": "2026-12-26", "change":
-              "Reviewed source revision moved to 168e28b2 for audit 036. Rainflow "
-              "histograms retain single ranges and clear prior counts. Mean stress "
+              "Reviewed source revision moved to 26921945 for audit 036. Rainflow "
+              "histograms retain single ranges and clear prior counts, and masked "
+              "samples are refused. Mean stress "
               "extraction applies the gate. Batch totals preserve distinct ranges. "
               "The worked example results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
