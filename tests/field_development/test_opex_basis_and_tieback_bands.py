@@ -73,3 +73,11 @@ def test_10_to_20_km_interpolates_near_to_far(distance_km):
                          tieback_distance_km=distance_km)
     got = (est.low_usd_bn, est.base_usd_bn, est.high_usd_bn)
     assert got == pytest.approx(expected, abs=1e-3)
+
+
+def test_module_docstring_states_the_basis_range_not_15_to_50():
+    # PR #6324 r2: the module docstring must say what the basis string says.
+    doc = opex_estimator.__doc__
+    assert "15-50" not in doc
+    lo, hi = _stated_range(estimate_opex(HostType.TLP, 100_000, 5).basis)
+    assert f"${lo:.2f}-{hi:.2f}/bbl" in doc

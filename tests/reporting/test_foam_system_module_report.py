@@ -109,6 +109,12 @@ def test_public_functions_match_hand_values(tmp_path):
     assert_hand_values(builder().calculate(tmp_path / "calc"))
 
 
+def test_h6_extra_space_does_not_create_a_third_generator(tmp_path):
+    module = builder()
+    module.INPUTS["pump_redundancy"]["systems"][2][3] = "Gen- 1"
+    assert_hand_values(module.calculate(tmp_path / "calc"))
+
+
 def test_delivered_results_match_hand_values():
     assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
 
