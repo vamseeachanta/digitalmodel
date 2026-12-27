@@ -31,8 +31,9 @@
 # warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
-# manifest without a Python verdict (dam_break.py, flat_plate.py, floating_body.py,
-# kleefsman.py, cylinder.py, wave_tank.py), modules with no limit comparison
+# manifest without a Python verdict (dam_break.py, flat_plate.py, kleefsman.py,
+# cylinder.py), the shallow-water absorption input check (wave_tank.py:158,
+# 0 < kh < pi/10, enforced before writing at line 501), modules with no limit comparison
 # (airfoil_polar.py, cylinder_mesh.py, reattachment.py, sloshing_2d.py,
 # sloshing_2d_case.py, sloshing_2d_config.py, sloshing_2d_dicts.py, sloshing_3d.py,
 # sloshing_sweep.py, sloshing_sweep_cli.py, sloshing_sweep_reduction.py,
@@ -342,6 +343,12 @@ rows:
       max(drift, half_range) <= FORCE_STABILITY_BUDGET (local relative drift over abs(mean); sign check line 219 and band line 262 are signed)
     class: gap
     follow_up: 8265
+  - module: src/digitalmodel/solvers/openfoam/validation/floating_body.py
+    line: 649
+    operator: >-
+      all(p2 <= p1 * 1.05) for successive peaks (monotone_decay allows 5% growth)
+    class: gap
+    follow_up: 2122
   - module: src/digitalmodel/solvers/openfoam/validation/free_surface_closed_form.py
     line: 178
     operator: >-
