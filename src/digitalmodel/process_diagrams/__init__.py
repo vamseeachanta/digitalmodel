@@ -1,6 +1,6 @@
 """Piping and instrumentation diagram (P&ID) authoring to ISA-5.1.
 
-Builds P&ID sheets as standalone SVG: the ISA-5.1 symbol set, pipe runs with
+Builds P&ID sheets as inline ``<svg>`` fragments (no ``xmlns``): ISA-5.1 symbols, pipe runs with
 line-crossing jumps, instrument-tag and line-number parsing, and the sheet
 scaffold (zone-gridded border, numbered notes column, title block).
 

@@ -118,3 +118,10 @@ def test_report_has_ten_sections_and_revision_table():
     for k in range(1, 11):
         assert f'id="s{k}"' in text
     assert "Revision history" in text and "changes-panel" in text
+
+
+def test_resultant_screen_distinguishes_rms_from_peaks():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "twice the vector RMS" in text
+    assert "any correlation" in text
+    assert "distribution of resultant peaks" in text
