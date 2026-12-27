@@ -172,3 +172,126 @@ def test_error_reporting(values):
                    safe.safe_spectral_analysis(values, None, {})):
         assert not result["success"]
         assert result["error"]["error_message"]
+
+
+def excel_times(n=256):
+    # 256 Excel timestamps 100 ms apart: 255 × 0.1 s = 25.5 s at 10 Hz.
+    return pd.Timestamp("2026-01-01 08:00") + pd.to_timedelta(np.arange(n) * 100, unit="ms")
+
+
+@pytest.mark.parametrize("convert", [
+    lambda t: t,                                    # datetime64 column
+    lambda t: t.tz_localize("UTC"),                 # zone-aware
+    lambda t: pd.Series(list(t.to_pydatetime()), dtype=object),  # Python datetimes
+    lambda t: t - t[0],                             # timedelta64
+])
+def test_datetime_times(convert):
+    tone = np.cos(2 * np.pi * np.arange(256) / 8)
+    df = pd.DataFrame({"Time": convert(excel_times()), "Tension": tone})
+    stats = GenericTimeSeriesReader().validate_data(df, {"time": "Time", "data_columns": ["Tension"]})
+    assert stats["valid"]
+    assert stats["statistics"]["duration"] == pytest.approx(25.5)
+    assert stats["statistics"]["sampling_rate"] == pytest.approx(10)
+
+
+def test_excel_timestamps(tmp_path):
+    pytest.importorskip("openpyxl")
+    path = tmp_path / "load.xlsx"
+    tone = np.cos(2 * np.pi * np.arange(256) / 8)
+    pd.DataFrame({"Time": excel_times(), "Tension": tone}).to_excel(path, index=False)
+    result = TimeSeriesAnalyzer({"output": {"plots": {"enable": False}}}).process_file(path)
+    assert result["validation"]["statistics"]["sampling_rate"] == pytest.approx(10)
+    # Eight samples per cycle at 10 Hz: 1.25 Hz.
+    assert peak(result) == pytest.approx(1.25)
+    assert result["analysis_complete"]
+
+
+@pytest.mark.parametrize("times", [
+    [pd.Timestamp("2026-01-01"), pd.NaT, pd.Timestamp("2026-01-02")],
+    [pd.Timestamp("2026-01-01"), None, pd.Timestamp("2026-01-02")],
+    [True, False, True], [0, 1j, 2], ["a", "b", "c"], ["0", "1", "2"],
+    [np.timedelta64(1, "s"), 2, 3],
+])
+def test_bad_time_values(times):
+    df = pd.DataFrame({"Time": pd.Series(times, dtype=object), "Tension": [0., 1., 0.]})
+    report = GenericTimeSeriesReader().validate_data(df, {"time": "Time"})
+    assert not report["valid"] and report["statistics"]["sampling_rate"] is None
+
+
+def stuck_clock(tmp_path):
+    path = tmp_path / "stuck.csv"
+    pd.DataFrame({"Time": np.zeros(256), "Tension": [0, 10, 0, -10] * 64}).to_csv(path, index=False)
+    return path
+
+
+@pytest.mark.parametrize("fft", [True, False])
+def test_invalid_times_fail_the_file(tmp_path, fft):
+    config = {"analysis": {"sampling": {"auto_detect": False, "default_rate": 20},
+                           "fft": {"enable": fft}},
+              "output": {"plots": {"enable": False}}}
+    result = TimeSeriesAnalyzer(config).process_file(stuck_clock(tmp_path))
+    assert result["columns"]["Tension"]["analysis_complete"]
+    assert not result["validation"]["valid"]
+    assert not result["analysis_complete"]
+
+
+def test_invalid_times_fail_the_cli(tmp_path, monkeypatch):
+    config = {"analysis": {"sampling": {"auto_detect": False, "default_rate": 20}},
+              "output": {"plots": {"enable": False}, "directory": str(tmp_path / "out")},
+              "input": {"mode": "single", "file_path": str(stuck_clock(tmp_path))}}
+    job = tmp_path / "job.json"
+    job.write_text(json.dumps(config))
+    monkeypatch.setattr(sys, "argv", ["analysis", "--config", str(job)])
+    assert cli.main() == 1
+
+
+def gap_record(path):
+    values = np.cos(2 * np.pi * np.arange(256) / 8)
+    values[20] = np.nan
+    return record(path, 20, values)
+
+
+@pytest.mark.parametrize("mode", ["list", "directory", "pattern"])
+def test_config_batch_failure(tmp_path, monkeypatch, capsys, mode):
+    path = gap_record(tmp_path / "data" / "gap.csv")
+    job_input = {"list": {"mode": "list", "file_list": [str(path)]},
+                 "directory": {"mode": "directory", "directory": str(path.parent)},
+                 "pattern": {"mode": "pattern", "pattern": "*.csv",
+                             "directory": str(path.parent)}}[mode]
+    config = {"input": job_input, "analysis": {"fft": {"enable": False}},
+              "output": {"plots": {"enable": False}, "directory": str(tmp_path / "out")}}
+    job = tmp_path / "job.json"
+    job.write_text(json.dumps(config))
+    monkeypatch.setattr(sys, "argv", ["analysis", "--config", str(job)])
+    assert cli.main() == 1
+    captured = capsys.readouterr()
+    assert "successfully" not in captured.out
+    assert "Analysis failed for 1 of 1 files" in captured.err
+
+
+def test_batch_refuses_time_only(tmp_path):
+    path = tmp_path / "time.csv"
+    pd.DataFrame({"Time": np.arange(256) / 20}).to_csv(path, index=False)
+    batch = BatchProcessor(TimeSeriesAnalyzer({"output": {"plots": {"enable": False}}}),
+                           {"batch": {"retry_failed": False}})
+    assert batch.process_files([path], parallel=False) == {}
+    assert list(batch.errors) == [str(path)]
+
+
+def test_recursive_pattern(tmp_path, monkeypatch, capsys):
+    data = tmp_path / "data"
+    files = [record(data / "a.csv", 20, [0, 10, 0, -10] * 64),
+             record(data / "sub" / "b.csv", 20, [0, 40, 0, -40] * 64)]
+    config = {"input": {"mode": "pattern", "pattern": "*.csv", "directory": str(data),
+                        "recursive": True},
+              "output": {"plots": {"enable": False}, "directory": str(tmp_path / "out")}}
+    job = tmp_path / "job.json"
+    job.write_text(json.dumps(config))
+    monkeypatch.setattr(sys, "argv", ["analysis", "--config", str(job), "--dry-run"])
+    assert cli.main() == 0
+    assert "Would process 2 files" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["analysis", "--config", str(job)])
+    assert cli.main() == 0
+    ranges = [pd.read_csv(p)["range"].max() for p in (tmp_path / "out").rglob("rainflow_*.csv")]
+    assert sorted(ranges) == [20, 80]
+    assert "Processed 2 files successfully" in capsys.readouterr().out

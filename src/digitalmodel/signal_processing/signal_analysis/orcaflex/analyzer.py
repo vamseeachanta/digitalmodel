@@ -23,6 +23,31 @@ from .error_handling import SafeAnalyzer, ErrorHandler, safe_analysis
 logger = logging.getLogger(__name__)
 
 
+def file_analysis_complete(results: Dict) -> bool:
+    """Success rule for one analysed file, shared by every caller.
+
+    The file's data must pass ``validate_data`` (time axis and measured
+    columns), at least one column must have been analysed, and every
+    analysed column must report ``analysis_complete``.
+    """
+    columns = results.get("columns") or {}
+    return (
+        bool(results.get("validation", {}).get("valid"))
+        and bool(columns)
+        and all(column.get("analysis_complete") for column in columns.values())
+    )
+
+
+def file_errors(results: Dict) -> List[str]:
+    """Validation and column errors of one file, for failure messages."""
+    errors = list(results.get("validation", {}).get("errors", []))
+    for name, column in (results.get("columns") or {}).items():
+        errors.extend(f"{name}: {error}" for error in column.get("errors", []))
+    if not results.get("columns"):
+        errors.append("No measured column was analysed")
+    return errors
+
+
 class TimeSeriesAnalyzer:
     """Main analyzer for time series data processing"""
     
@@ -144,6 +169,10 @@ class TimeSeriesAnalyzer:
         if output_dir:
             self._generate_outputs(results, output_dir)
         
+        # A failed file validation (time axis or columns) fails the file
+        # even when a configured sampling rate lets the FFT run.
+        results['analysis_complete'] = file_analysis_complete(results)
+
         # Store results
         self.results[str(filepath)] = results
         
@@ -235,7 +264,8 @@ class TimeSeriesAnalyzer:
                        pattern: str,
                        directory: Union[str, Path],
                        output_dir: Optional[Union[str, Path]] = None,
-                       parallel: bool = False) -> Dict:
+                       parallel: bool = False,
+                       recursive: bool = False) -> Dict:
         """
         Process files matching a pattern
         
@@ -244,12 +274,15 @@ class TimeSeriesAnalyzer:
             directory: Directory to search
             output_dir: Output directory
             parallel: Whether to process in parallel
+            recursive: Whether to search subdirectories too
             
         Returns:
             Dictionary of results keyed by filename
         """
         # Discover files
-        files = self.reader.discover_files(pattern=pattern, directory=directory)
+        files = self.reader.discover_files(
+            pattern=pattern, directory=directory, recursive=recursive
+        )
         
         if not files:
             logger.warning(f"No files found matching pattern: {pattern}")

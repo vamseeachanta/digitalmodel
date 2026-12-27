@@ -19,6 +19,8 @@ except ImportError:
     HAS_TQDM = False
     tqdm = lambda x, **kwargs: x
 
+from .analyzer import file_analysis_complete, file_errors
+
 logger = logging.getLogger(__name__)
 
 
@@ -234,9 +236,10 @@ class BatchProcessor:
                     logger.info(f"Retry {attempt}/{self.max_retries} for {file}")
                 
                 result = self.analyzer.process_file(file, output_dir=output_dir)
-                for column in result["columns"].values():
-                    if not column["analysis_complete"]:
-                        raise ValueError("; ".join(column["errors"]) or "Incomplete analysis")
+                # Same success rule as a single-file run: valid file data,
+                # at least one measured column, every column complete.
+                if not file_analysis_complete(result):
+                    raise ValueError("; ".join(file_errors(result)) or "Incomplete analysis")
                 return result
                 
             except Exception as e:

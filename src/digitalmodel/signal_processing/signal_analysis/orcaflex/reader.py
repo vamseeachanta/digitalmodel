@@ -17,8 +17,39 @@ import numpy as np
 from pathlib import Path
 from typing import List, Dict, Union, Optional, Tuple
 import logging
+from datetime import date
+
+from digitalmodel.common.validate import finite_values
 
 logger = logging.getLogger(__name__)
+
+
+def elapsed_seconds(values: pd.Series, name: str) -> np.ndarray:
+    """Time column as float seconds, for rate and duration.
+
+    Accepted domain: real numbers in seconds (milliseconds when the column
+    name ends in ``(ms)``, ``[ms]`` or ``_ms``); ``datetime64`` values,
+    naive or zone-aware, and an object column of ``datetime``/``date``
+    values (an Excel ``Time`` column), returned as seconds after the first
+    sample; ``timedelta64`` values, returned as their seconds. Refused with
+    ``ValueError`` or ``TypeError``: NaN, NaT, None, booleans, complex
+    values, text and masked entries (numbers via
+    ``digitalmodel.common.validate.finite_values``).
+    """
+    if values.dtype.kind == "O" and len(values) and all(
+        isinstance(item, (date, pd.Timestamp)) for item in values
+    ):
+        values = pd.to_datetime(values, errors="raise")
+    if values.dtype.kind in "Mm":
+        if values.isna().any():
+            raise ValueError(f"{name} has a missing time")
+        if values.dtype.kind == "M":
+            values = values - values.iloc[0]
+        return values.dt.total_seconds().to_numpy(dtype=float)
+    times = finite_values(name, values)
+    if re.search(r"(?:\(ms\)|\[ms\]|_ms)$", str(name), re.IGNORECASE):
+        times = times / 1000
+    return times
 
 
 class GenericTimeSeriesReader:
@@ -402,9 +433,10 @@ class GenericTimeSeriesReader:
         
         if mapping.get('time') is not None:
             name = mapping['time']
-            times = df[name].to_numpy(dtype=float, na_value=np.nan)
-            if re.search(r"(?:\(ms\)|\[ms\]|_ms)$", str(name), re.IGNORECASE):
-                times = times / 1000
+            try:
+                times = elapsed_seconds(df[name], str(name))
+            except (TypeError, ValueError):
+                times = np.array([np.nan])
             dt = np.diff(times)
             if not dt.size or not np.isfinite(dt).all() or np.any(dt <= 0):
                 results['valid'] = False
