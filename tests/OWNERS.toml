@@ -1968,6 +1968,7 @@ tests = [
   "tests/structural/fatigue_analysis/test_fatigue_cli.py",
   "tests/structural/fatigue_analysis/test_rainflow_counter.py",
   "tests/structural/fatigue_analysis/test_reference_seastate_processor.py",
+  "tests/structural/fatigue_apps/test_doc_code_fences.py",
   "tests/structural/fatigue_apps/test_tension_stress_conversion_hand_calcs.py",
   "tests/structural/fe/test_elastic_buckling_workflow.py",
   "tests/structural/fe/test_von_mises_workflow.py",
