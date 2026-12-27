@@ -283,8 +283,9 @@ def assess_panel_uniform_loss(
             # Recheck each mode at proportional load, including the quadratic
             # shear term and the load-dependent restraint against tripping.
             def passes(scale):
-                return _panel_eval(material, panel, t, sigma_x * scale, sigma_y,
-                                   tau * scale, gamma_m)[0] <= 1.0
+                utilization = _panel_eval(material, panel, t, sigma_x * scale,
+                                          sigma_y, tau * scale, gamma_m)[0]
+                return within_limit(utilization, 1.0)
 
             # Yield bounds the plate resistance in both compression and shear.
             lo = 0.0
