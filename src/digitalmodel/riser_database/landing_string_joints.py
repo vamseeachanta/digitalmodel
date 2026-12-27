@@ -144,6 +144,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
+from digitalmodel.common import validate
 from digitalmodel.data_systems.engineering_databases import (
     CatalogueValidationError,
     _citation_address,
@@ -267,22 +268,29 @@ def equivalent_section(row: dict[str, Any]) -> dict[str, float]:
 
 
 def _finite_number(value: Any, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a finite number")
+    """``validate.finite``, with its type refusal kept as this module's ValueError."""
     try:
-        value = float(value)
-    except OverflowError:
-        raise ValueError(f"{name} must fit in a float") from None
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
-    return value
+        return validate.finite(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
 
 
 def _number(value: Any, name: str, *, positive: bool = False) -> float:
-    value = _finite_number(value, name)
-    if value < 0 or (positive and value == 0):
-        raise ValueError(f"{name} must be {'> 0' if positive else '>= 0'}")
-    return value
+    """``validate.positive`` or ``validate.non_negative``, refusals as ValueError."""
+    check = validate.positive if positive else validate.non_negative
+    try:
+        return check(name, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from None
+
+
+def _require_torque_reserve(applied: float, drag_nodes: list[list[_Node]], ledger: str) -> None:
+    """Refuse combined motion whose integrated torque loss uses up the applied torque."""
+    required = math.fsum(nodes[0].loss_below for nodes in drag_nodes)
+    # Refuse a residual within integration precision of exhaustion.
+    if applied <= required or math.isclose(applied, required, rel_tol=1e-9, abs_tol=1e-8):
+        raise ValueError(f"surface_torque_n_m cannot sustain combined motion to bottom "
+                         f"({ledger}: {applied:.6g} N m applied, {required:.6g} N m required)")
 
 
 def slip_crush_ratio(od_m: float, slip_length_m: float, taper_angle_deg: float,
@@ -568,7 +576,17 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
     sign set the directions. A trip without speeds requires zero torque.
     For combined motion the applied magnitude must exceed the integrated
     loss by more than max(1e-8 N m, 1e-9 of applied torque), an assumed
-    numerical tolerance. Compression is outside this tension model.
+    numerical tolerance. Compression is outside this tension model. With
+    ``slips`` the same reserve is required of the slip ledger without
+    overpull, since on a build less tension can need more torque.
+
+    Accepted domain. Every numeric input is a real finite scalar checked by
+    ``digitalmodel.common.validate`` (Python or NumPy real, Decimal, Fraction,
+    0-d numeric array); booleans, NumPy booleans, masked values, NaN, inf,
+    None, timedelta, datetime, complex and text are refused with ValueError.
+    Joint counts are Python or NumPy integers >= 1; row ids are catalogue ids;
+    ``condition``, ``trip`` and ``source`` are text; ``inclined_axial_ledger``
+    is a Python bool. Ranges are as stated above.
     """
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source of the caller inputs is required")
@@ -645,9 +663,17 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         return Quantity(value, unit, status, basis)
 
     used, sections = [], []
-    for row_id, count in stack:
-        if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+    for entry in stack:
+        if not isinstance(entry, (tuple, list)) or len(entry) != 2:
+            raise ValueError("stack entries must be (row id, number of joints)")
+        row_id, count = entry
+        # validate refuses bool, NumPy bool, timedelta64 and masked values first.
+        if (not isinstance(count, (int, np.integer))
+                or _number(count, "joint count", positive=True) != count):
             raise ValueError("joint count must be a positive integer")
+        count = int(count)
+        if not isinstance(row_id, str) or row_id not in rows:
+            raise ValueError(f"stack row id {row_id!r} is not in data/{DATABASE}")
         row = rows[row_id]
         eq = equivalent_section(row)
         cited = f"data/{DATABASE} row {row_id}: {row['citation']['publisher']} {row['spec_no']}"
@@ -704,10 +730,7 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
                                   turn_rad_m, mu_w, TRIPS[trip], radii, motion)
         tensions = [(nodes[0].tension, nodes[-1].tension) for nodes in drag_nodes]
         if motion is not None:
-            required = math.fsum(nodes[0].loss_below for nodes in drag_nodes)
-            # Refuse a residual within integration precision of exhaustion.
-            if t_left <= required or math.isclose(t_left, required, rel_tol=1e-9, abs_tol=1e-8):
-                raise ValueError("surface_torque_n_m cannot sustain combined motion to bottom")
+            _require_torque_reserve(t_left, drag_nodes, "ledger with overpull")
     if inclined:
         hook_load = tensions[0][0]  # zero external head, internal end thrust removed
     for k, ((row, count), sec, w_e, (te_top_s, te_bot_s)) in enumerate(
@@ -822,8 +845,13 @@ def tension_screen(stack: list[tuple[str, int]], *, payload_n: float, overpull_n
         if trip is not None:
             # Drag depends on tension, so taking the overpull off afterwards would
             # leave its friction behind: integrate a ledger with no overpull.
-            te0 = _drag_ledger(spans, payload, theta_rad, build_rad_m, turn_rad_m, mu_w,
-                               TRIPS[trip], radii, motion)[0][0].tension
+            # On a build, less tension can raise the normal load, so the slip
+            # ledger needs its own torque reserve (#8668 after-merge read).
+            nodes0 = _drag_ledger(spans, payload, theta_rad, build_rad_m, turn_rad_m, mu_w,
+                                  TRIPS[trip], radii, motion)
+            if motion is not None:
+                _require_torque_reserve(abs(torque), nodes0, "slip ledger without overpull")
+            te0 = nodes0[0][0].tension
             od0 = top_row["tube_od_in"] * IN
             bore0 = od0 - 2 * top_row["tube_wall_in"] * IN
             load = te0 + p_s * math.pi * bore0**2 / 4
