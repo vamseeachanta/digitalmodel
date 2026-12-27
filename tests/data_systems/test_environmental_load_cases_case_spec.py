@@ -7,6 +7,7 @@ waves. Other inputs and the riser base are synthetic, chosen for hand checks.
 
 import copy
 import datetime
+from collections import defaultdict
 
 import numpy as np
 import pytest
@@ -173,6 +174,19 @@ def test_zero_peak_period_is_refused_and_zero_hs_is_kept():
         elc.to_case_specs([case], BASE)
     case["environment"]["wave"].update(tp_s=14.0, hs_m=0.0)
     assert elc.to_case_specs([case], BASE)[0]["environment"]["wave"]["hs_m"] == 0.0
+
+
+def test_defaultdict_cannot_supply_a_missing_current_speed():
+    case = _cases()[-1]
+    assert case["environment"]["current"]["speed_m_s"] == 1.5
+    current = defaultdict(float, direction_deg=135)
+    case["environment"]["current"] = current
+    with pytest.raises(CaseSpecError, match="current.speed_m_s"):
+        elc.to_case_specs([case], BASE)
+    assert "speed_m_s" not in current
+    current["speed_m_s"] = 0.0
+    spec, = elc.to_case_specs([case], BASE)
+    assert spec["environment"]["current"]["surface_speed_m_s"] == 0.0
 
 
 def test_missing_direction_is_refused_not_read_as_zero():
