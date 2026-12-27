@@ -1,0 +1,19 @@
+catalogues:
+  - path: data/slwr_design_bases/data.json
+    category: Steel lazy-wave risers
+    selector: records
+    unit: published design bases
+    expected_count: 6
+    provenance: citation_id per row resolved in sources.yml
+    domains: [infrastructure-core, subsea]
+    database: slwr_design_bases
+    validator: _check_slwr_design_basis
+  - path: data/ttr_design_bases/data.json
+    category: Top-tensioned risers
+    selector: records
+    unit: published design bases
+    expected_count: 1
+    provenance: citation_id per row resolved in sources.yml
+    domains: [infrastructure-core, subsea]
+    database: ttr_design_bases
+    validator: _check_ttr_design_basis

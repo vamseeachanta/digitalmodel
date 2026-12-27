@@ -1,0 +1,9 @@
+{
+  "name": "reference_catalogue",
+  "need": "Use this when a reviewed reference catalogue needs register entries, CI coverage or a shared loader.",
+  "replaces": "Hand-editing INPUTS, DOMAIN_PATHS, loader dispatch and wrappers, and writing independent count and citation tests.",
+  "input": "Reviewed YAML catalogue entries or a directory-to-domains mapping and existing data.json, schema.json and sources.yml files.",
+  "output": "Verified register declarations, builder-rendered register, parametrized tests, CI routes or validated loader wiring.",
+  "example": "python scripts/reusable/reference_catalogue.py register examples/reusable/reference_catalogue.yml --dry",
+  "minutes_saved_per_use": 20
+}
