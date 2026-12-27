@@ -82,6 +82,7 @@ def test_alarm_thresholds_cse():
     """Cu/CuSO4 alarm thresholds per NACE SP0169."""
     thresholds = set_alarm_thresholds(
         reference_electrode=ReferenceElectrodeType.CU_CUSO4,
+        environment=MonitoringEnvironment.ONSHORE_BURIED,
     )
     assert thresholds.underprotection_V == pytest.approx(-0.850, abs=0.001)
     assert thresholds.overprotection_V == pytest.approx(-1.200, abs=0.001)

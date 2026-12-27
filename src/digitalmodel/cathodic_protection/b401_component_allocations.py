@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from digitalmodel.cathodic_protection import _kernels as kernel
+from digitalmodel.cathodic_protection._edition import Edition
 from digitalmodel.cathodic_protection.b401_anode_families import AnodeFamily
 from digitalmodel.cathodic_protection.b401_family_route import _family
 from digitalmodel.common.limits import within_limit
@@ -68,6 +69,7 @@ def parse_allocations(
 
 
 def parse_families(
+    edition: Edition,
     inputs: Mapping[str, Any],
     components: Mapping[str, Mapping[str, Any]],
     loads: Mapping[str, Any],
@@ -99,7 +101,7 @@ def parse_families(
             ],
             "anode_surface_temperature_C": environment["anode_surface_temperature_C"],
         }
-        parsed[name] = _family(enriched)
+        parsed[name] = _family(enriched, edition)
         hosts[name] = host
     return parsed, hosts
 

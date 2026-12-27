@@ -603,6 +603,7 @@ def anode_temperature_row(
     """
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    finite("anode_surface_temperature_c", anode_surface_temperature_c)
     rows = [
         row
         for row in _ANODE_ROWS_BY_TEMPERATURE
@@ -627,6 +628,7 @@ def _ambient_anode_row(
     edition: Edition,
 ) -> tuple[str, float, float]:
     """Row note, potential and capacity for editions with Table 10-6 / A-6."""
+    finite("anode_surface_temperature_c", anode_surface_temperature_c)
     if anode_surface_temperature_c > AMBIENT_ANODE_TEMPERATURE_C:
         raise ValueError(
             f"{standard_for_edition(edition)} {table_label(edition, 6)} tabulates "

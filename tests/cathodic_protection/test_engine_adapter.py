@@ -571,8 +571,8 @@ def test_pipeline_temperature_band_follows_the_edition() -> None:
 def test_pipeline_f103_spacing_failure_reports_fail() -> None:
     cfg = _load("pipeline")
     # 100 km buried 3LPP line (f_cf ~ 0.0019, i_cm 0.020 A/m2) with 400 kg bracelets:
-    # both the mass and the final-current counts give 2 anodes, so the spacing is
-    # 50 km while Eq. 14 with WT 6 mm gives PL ~ 10.8 km (2 PL ~ 21.6 km).
+    # Combined voltage losses require 4 anodes. At 25 km the pitch still
+    # exceeds the separate spacing limit of about 21.6 km.
     cfg["inputs"]["pipeline"].update(
         length_m=100000.0,
         wall_thickness_m=0.006,
@@ -582,8 +582,8 @@ def test_pipeline_f103_spacing_failure_reports_fail() -> None:
     )
     cfg["inputs"]["anode"].update(individual_anode_mass_kg=400.0, length_m=1.0, thickness_m=0.1)
     results = run_cathodic_protection(cfg)["results"]
-    assert results["anode_requirements"]["anode_count"] == 2
-    assert results["anode_spacing_m"]["spacing_m"] == pytest.approx(50000.0)
+    assert results["anode_requirements"]["anode_count"] == 4
+    assert results["anode_spacing_m"]["spacing_m"] == pytest.approx(25000.0)
     assert results["anode_spacing_m"]["spacing_ok"] is False
     assert results["attenuation_analysis"]["protected_length_m"] == pytest.approx(10780.9, abs=0.5)
     assert results["attenuation_analysis"]["protection_adequate"] is False
@@ -871,3 +871,11 @@ def test_engine_dispatches_cathodic_protection_to_adapter(monkeypatch: pytest.Mo
     assert seen == [cfg]
     assert out["results"]["status"]["result"] == STATUS_PASS
     assert engine_adapter.run_cathodic_protection is not fake
+
+
+def test_f103_bare_joint_basis() -> None:
+    cfg = _f103_2019_field_joint_cfg("none", None)
+    coating = run_cathodic_protection(cfg)["results"]["coating_breakdown_factors"]
+    assert coating["field_joint_infill"] == "none"
+    assert coating["field_joint_a"] == coating["mean_factor_field_joint"] == 1
+    assert coating["field_joint_b_per_yr"] == 0

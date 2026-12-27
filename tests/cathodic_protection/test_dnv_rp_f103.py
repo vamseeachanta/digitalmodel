@@ -154,23 +154,18 @@ class TestReviewAppendixA3:
 
 class TestFieldJoints:
     def test_bare_field_joints_raise_demand_and_shorten_protected_length(self):
-        """2 % bare field joints (Table A.2 'None': a 0.30, b 0.03).
-
-        f_cm,fjc = 0.30 + 0.03 * 12.5 = 0.675; f_cf,fjc = 1.0 (capped).
-        I_cm = 0.98 A_lp i f_cm,lp + 0.02 A i 0.675 grows from 6.996 to
-        10 175.6 * 0.05 * (0.98 * 0.01375 + 0.02 * 0.675) = 13.72 A.
-        """
+        """Bare joints draw current over the entire joint area throughout life."""
         result = design_bracelet_cp(
             _a3_input(field_joint_area_fraction=0.02), edition=EDITION
         )
         plain = design_bracelet_cp(_a3_input(), edition=EDITION)
         assert result.field_joint_area_m2 == pytest.approx(0.02 * plain.surface_area_m2)
-        assert result.f_cm_field_joint == pytest.approx(0.675)
+        assert result.f_cm_field_joint == 1.0
         assert result.f_cf_field_joint == 1.0
-        expected = 10175.6186 * 0.05 * (0.98 * 0.01375 + 0.02 * 0.675)
+        expected = 10175.6186 * 0.05 * (0.98 * 0.01375 + 0.02)
         assert result.mean_current_demand_A == pytest.approx(expected, rel=1e-6)
         assert result.protected_length_m < plain.protected_length_m
-        assert "dnv-rp-f103 2010 Table A.2" in result.citations
+        assert "dnv-rp-f103 2010 Table A.2" not in result.citations
         assert "dnv-rp-f103 2010 Table A.2" not in plain.citations
 
     def test_joint_count_equals_area_fraction(self):

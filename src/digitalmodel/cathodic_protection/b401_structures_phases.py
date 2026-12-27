@@ -85,11 +85,11 @@ def _phase_family_row(
     }
 
 
-def _output_checks(raw: Mapping[str, Any], family: Mapping[str, Any]) -> dict[str, Any]:
+def _output_checks(raw: Mapping[str, Any], family: Mapping[str, Any], available: bool = True) -> dict[str, Any]:
     checks: dict[str, Any] = {}
     for case in ("initial", "final"):
         demand_key = f"{case}_current_A"
-        output = float(family[f"total_output_{case}_A"])
+        output = float(family[f"total_output_{case}_A"]) if available else 0.0
         if demand_key not in raw:
             checks[f"{case}_output"] = {
                 "demand_A": None,
@@ -99,7 +99,7 @@ def _output_checks(raw: Mapping[str, Any], family: Mapping[str, Any]) -> dict[st
             }
             continue
         demand = number(raw[demand_key], demand_key)
-        ratio = demand / output if output else math.inf
+        ratio = demand / output if output else (math.inf if demand else 0.0)
         checks[f"{case}_output"] = {
             "demand_A": demand,
             "output_A": output,
@@ -162,7 +162,7 @@ def _one_phase(
         state["life_years"] = life
         row = _phase_family_row(item, family, state)
         row["basis"] = basis(item.get("basis"), f"phase {name}.{family_name}.basis")
-        row["output_checks"] = _output_checks(item, family)
+        row["output_checks"] = _output_checks(item, family, row["usable_mass_start_kg"] > 0)
         family_rows[family_name] = row
     return {
         "name": name,
@@ -234,7 +234,16 @@ def _set_assessment_status(
     )
     retrofit_failed = bool(retrofit and retrofit["recommended_additional_count"] > 0)
     if "FAIL" in output_results:
+        ratio, name = max(
+            (check["ratio"], name)
+            for phase in phases
+            for name, family in phase["families"].items()
+            for check in family["output_checks"].values()
+            if check["result"] == "FAIL"
+        )
         status.update(
+            governing_family=name,
+            governing_ratio=ratio,
             result="FAIL",
             governing_case="phase_output",
             reason="one or more phase output checks fail",

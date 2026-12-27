@@ -15,13 +15,17 @@ References
 
 from __future__ import annotations
 
+import math
 from enum import Enum
 
 from pydantic import BaseModel, Field
 
 from digitalmodel.cathodic_protection.reference_electrodes import (
-    ReferenceElectrode, convert_potential, electrode_reference,
+    ReferenceElectrode,
+    convert_potential,
+    electrode_reference,
 )
+from digitalmodel.common import validate
 
 
 class ReferenceElectrodeType(str, Enum):
@@ -208,6 +212,8 @@ def select_reference_electrode(
         [ReferenceElectrodeType.MMO],
     )
 
+    validate.finite("temperature_c", temperature_c)
+    validate.positive("design_life_years", design_life_years)
     # Score candidates by life and stability
     best = None
     best_score = -1.0
@@ -231,8 +237,7 @@ def select_reference_electrode(
             best = electrode
 
     if best is None:
-        # Fallback to MMO (most versatile)
-        best = ReferenceElectrodeType.MMO
+        raise ValueError("No suitable reference electrode at this temperature")
 
     spec = REFERENCE_ELECTRODE_SPECS[best]
     typical_life = spec["typical_life_years"]
@@ -243,9 +248,10 @@ def select_reference_electrode(
     replacement_interval = min(typical_life, drift_limit_years)
 
     notes = f"Suitable for {environment.value}. "
-    if typical_life < design_life_years:
-        n_replacements = int(design_life_years / replacement_interval)
-        notes += f"Plan for {n_replacements} replacements over design life."
+    n_replacements = math.ceil(design_life_years / replacement_interval) - 1
+    if n_replacements:
+        suffix = "" if n_replacements == 1 else "s"
+        notes += f"Plan for {n_replacements} replacement{suffix} over design life."
     else:
         notes += "Single installation may cover entire design life."
 
@@ -353,19 +359,13 @@ def set_alarm_thresholds(
         raise ValueError("MMO reference requires a separately calibrated criterion")
     target = (ReferenceElectrode.ZINC if reference_electrode == ReferenceElectrodeType.ZN
               else _REFERENCE_KEYS[reference_electrode.value])
-    if reference_electrode == ReferenceElectrodeType.CU_CUSO4:
-        # NACE SP0169 criteria vs CSE
-        underprotection = -0.850
-        overprotection = -1.200
-    elif reference_electrode == ReferenceElectrodeType.AG_AGCL:
-        # DNV-RP-B401 criteria vs Ag/AgCl
-        underprotection = -0.800
-        overprotection = -1.100
+    if environment in (MonitoringEnvironment.ONSHORE_BURIED, MonitoringEnvironment.FRESHWATER):
+        source, under, over = ReferenceElectrode.CSE, -0.850, -1.200
     else:
-        # Preserve native marine criteria, converting their electrode basis.
-        options = {"zinc_potential_she_V": zinc_potential_she_V}
-        underprotection = convert_potential(-0.800, "Ag/AgCl/seawater", target, **options)
-        overprotection = convert_potential(-1.100, "Ag/AgCl/seawater", target, **options)
+        source, under, over = ReferenceElectrode.AG_AGCL_SEAWATER, -0.800, -1.100
+    options = {"zinc_potential_she_V": zinc_potential_she_V}
+    underprotection = convert_potential(under, source, target, **options)
+    overprotection = convert_potential(over, source, target, **options)
 
     # Rapid change alarm: 50 mV/hr suggests interference or equipment issue
     rapid_change = 50.0

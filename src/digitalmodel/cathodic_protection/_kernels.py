@@ -76,14 +76,14 @@ COUNT_RELATIVE_TOLERANCE: Final = 1e-12
 
 def _require_positive(name: str, value: float) -> float:
     """Return ``value`` or raise ``ValueError`` when it is not > 0."""
-    if not math.isfinite(value) or value <= 0.0:
+    if validate.finite(name, value) <= 0.0:
         raise ValueError(f"{name} must be a positive finite number, got {value!r}")
     return value
 
 
 def _require_non_negative(name: str, value: float) -> float:
     """Return ``value`` or raise ``ValueError`` when it is not >= 0."""
-    if not math.isfinite(value) or value < 0.0:
+    if validate.finite(name, value) < 0.0:
         raise ValueError(
             f"{name} must be a non-negative finite number, got {value!r}"
         )
@@ -92,7 +92,7 @@ def _require_non_negative(name: str, value: float) -> float:
 
 def _require_fraction(name: str, value: float) -> float:
     """Return ``value`` or raise ``ValueError`` when it is not in (0, 1]."""
-    if not math.isfinite(value) or value <= 0.0 or value > 1.0:
+    if validate.finite(name, value) <= 0.0 or value > 1.0:
         raise ValueError(f"{name} must be in (0, 1], got {value!r}")
     return value
 

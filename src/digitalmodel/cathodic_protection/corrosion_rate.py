@@ -141,15 +141,18 @@ CORROSION_RATE_FACTOR: dict[str, float] = {
 
 def de_waard_milliams_co2(
     input_params: CO2CorrosionInput,
+    *, apply_ph_correction: bool = False,
 ) -> CO2CorrosionResult:
     """Predict CO2 corrosion rate using the de Waard-Milliams model (1975).
 
     The base corrosion rate is:
-        log10(V_cor) = 5.8 - 1710/(T+273) + 0.67*log10(pCO2)
+        log10(V_cor) = 5.8 - 1710/(T+273.15) + 0.67*log10(pCO2)
 
     where V_cor is in mm/year, T in °C, and pCO2 in bar.
 
-    A pH correction factor is applied for pH > 4:
+    The optional pH adjustment and the legacy pressure multiplier above
+    10 bar are separate assumptions. Adjusted results identify the extensions.
+    For apply_ph_correction=True and pH > 4 the rate is divided by:
         f_pH = 10^(0.32 * (pH - 4))
 
     Parameters
@@ -170,7 +173,9 @@ def de_waard_milliams_co2(
     vcor = 10.0**log_vcor
 
     # pH correction (higher pH reduces corrosion)
-    if input_params.ph > 4.0:
+    model = "de_Waard_Milliams_1975"
+    if apply_ph_correction and input_params.ph > 4.0:
+        model += "_with_pH_adjustment"
         ph_factor = 10.0 ** (0.32 * (input_params.ph - 4.0))
         vcor = vcor / ph_factor
 
@@ -179,10 +184,11 @@ def de_waard_milliams_co2(
     if pCO2 > 10.0:
         fugacity_corr = 0.9  # simplified correction
         vcor = vcor * fugacity_corr
+        model += '_with_pressure_adjustment'
 
     return CO2CorrosionResult(
         corrosion_rate_mm_yr=round(max(vcor, 0.0), 4),
-        model_used="de_Waard_Milliams_1975",
+        model_used=model,
         temperature_c=T,
         co2_pressure_bar=pCO2,
         fugacity_correction=fugacity_corr,
@@ -511,11 +517,13 @@ def _o2_reduction_density(p: GalvanicCorrosionInput, potential_V: float) -> floa
     ``i_act = i_corr,c * 10**(-(E - E_corr,c)/beta_c)``;
     ``i_O2 = i_act / (1 + i_act/i_L)``, i.e. ``1/i_O2 = 1/i_act + 1/i_L``.
     """
-    i_act: float = p.cathode_corrosion_current_density_A_m2 * math.pow(
-        10.0, -(potential_V - p.cathode_corrosion_potential_V) / p.cathode_tafel_slope_V
-    )
+    exponent = (p.cathode_corrosion_potential_V - potential_V) / p.cathode_tafel_slope_V
     i_lim = p.cathode_limiting_current_density_A_m2
-    return i_act if math.isinf(i_lim) else i_act / (1.0 + i_act / i_lim)
+    intercept = p.cathode_corrosion_current_density_A_m2
+    if math.isinf(i_lim):
+        return intercept * 10.0**exponent
+    # Evaluate the reciprocal form so a saturated Tafel term cannot overflow.
+    return 1.0 / (10.0**(-exponent) / intercept + 1.0 / i_lim)
 
 
 def _anode_potential(p: GalvanicCorrosionInput, current_A: float) -> float:
@@ -523,27 +531,6 @@ def _anode_potential(p: GalvanicCorrosionInput, current_A: float) -> float:
     return p.anode_corrosion_potential_V + p.anode_tafel_slope_V * math.log10(
         1.0 + current_A / (p.anode_area_m2 * p.anode_corrosion_current_density_A_m2)
     )
-
-
-def _cathode_potential(p: GalvanicCorrosionInput, current_A: float) -> float:
-    """E_c(I): invert ``I/A_c = i_O2(E) - i_O2(E_corr,c)`` (net cathodic current)."""
-    i_lim = p.cathode_limiting_current_density_A_m2
-    i_o2 = current_A / p.cathode_area_m2 + _o2_reduction_density(
-        p, p.cathode_corrosion_potential_V
-    )
-    if math.isinf(i_lim):
-        i_act = i_o2
-    else:
-        if i_o2 >= i_lim:
-            return -math.inf
-        i_act = i_o2 * i_lim / (i_lim - i_o2)
-    return p.cathode_corrosion_potential_V - p.cathode_tafel_slope_V * math.log10(
-        i_act / p.cathode_corrosion_current_density_A_m2
-    )
-
-
-_LN10 = math.log(10.0)
-
 
 
 def galvanic_corrosion(
@@ -571,7 +558,8 @@ def galvanic_corrosion(
     The balance falls strictly from ``E_corr,c - E_corr,a > 0`` at I = 0 to
     -inf (the cathode diffusion plateau, or I -> inf without a limit), so
     the root is unique and lies with ``E_corr,a < E_a <= E_c < E_corr,c``.
-    It is bracketed in ln(I) and solved with Brent's method.
+    Brent's method solves in cathode potential to avoid inverting a
+    nearly saturated current at the diffusion plateau.
 
     Corrosion rate = total anodic density ``i_corr,a + I/A_a`` [mA/m²] x
     :func:`faraday_rate_factor`; the galvanic part alone is reported too.
@@ -608,61 +596,23 @@ def galvanic_corrosion(
     )
     p = input_params
 
-    def balance(ln_current: float) -> float:
-        current = math.exp(ln_current)
-        return (
-            _cathode_potential(p, current)
-            - _anode_potential(p, current)
-            - current * p.solution_resistance_ohm
-        )
+    free = _o2_reduction_density(p, p.cathode_corrosion_potential_V)
 
-    # Lower bracket: a current far below both Tafel-intercept currents.
-    lo = math.log(
-        min(
-            p.anode_corrosion_current_density_A_m2 * p.anode_area_m2,
-            p.cathode_corrosion_current_density_A_m2 * p.cathode_area_m2,
-        )
-    ) - 12.0 * _LN10
-    while balance(lo) <= 0.0:  # pragma: no cover - balance(0+) = E_c0 - E_a0 > 0
-        lo -= _LN10
+    def cathode_current(potential: float) -> float:
+        return p.cathode_area_m2 * (_o2_reduction_density(p, potential) - free)
 
-    # Upper bracket: grow (no limit) or approach the diffusion plateau.
-    if math.isinf(p.cathode_limiting_current_density_A_m2):
-        i_cap = math.inf
-    else:
-        i_cap = p.cathode_area_m2 * (
-            p.cathode_limiting_current_density_A_m2
-            - _o2_reduction_density(p, p.cathode_corrosion_potential_V)
-        )
-    hi: Optional[float] = None
-    if math.isinf(i_cap):
-        candidate = lo
-        for _ in range(400):
-            candidate += _LN10
-            if balance(candidate) < 0.0:
-                hi = candidate
-                break
-    else:
-        for k in range(1, 16):
-            candidate = math.log(i_cap * (1.0 - 10.0 ** (-k)))
-            if candidate > lo and balance(candidate) < 0.0:
-                hi = candidate
-                break
+    def balance(potential: float) -> float:
+        current = cathode_current(potential)
+        return potential - _anode_potential(p, current) - current * p.solution_resistance_ohm
 
-    if hi is not None:
-        ln_root, info = brentq(
-            balance, lo, hi, xtol=1e-13, rtol=1e-13, maxiter=200, full_output=True
-        )
-        converged = bool(info.converged)
-        current = math.exp(ln_root)
-    else:
-        # Balance still positive within 1e-15 of the plateau: diffusion limited.
-        converged = False
-        current = i_cap * (1.0 - 1e-15)
-
+    e_c, info = brentq(
+        balance, p.anode_corrosion_potential_V, p.cathode_corrosion_potential_V,
+        xtol=1e-14, rtol=1e-14, maxiter=200, full_output=True,
+    )
+    current = cathode_current(e_c)
     e_a = _anode_potential(p, current)
-    e_c = _cathode_potential(p, current)
-    residual = e_c - e_a - current * p.solution_resistance_ohm
+    residual = balance(e_c)
+    converged = bool(info.converged) and abs(residual) <= 1e-10
     i_galv = current / p.anode_area_m2
     i_anodic = p.anode_corrosion_current_density_A_m2 + i_galv
     diffusion_fraction = (

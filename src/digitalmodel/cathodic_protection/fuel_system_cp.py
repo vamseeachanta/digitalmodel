@@ -56,12 +56,10 @@ class FuelPipeSegment:
     burial_depth_m: float = 0.9
 
     def __post_init__(self) -> None:
-        if self.length_m <= 0:
-            raise ValueError("length_m must be positive")
-        if self.outer_diameter_m <= 0:
-            raise ValueError("outer_diameter_m must be positive")
-        if self.soil_resistivity_ohm_m <= 0:
-            raise ValueError("soil_resistivity_ohm_m must be positive")
+        _v.positive("length_m", self.length_m)
+        _v.positive("outer_diameter_m", self.outer_diameter_m)
+        _v.positive("soil_resistivity_ohm_m", self.soil_resistivity_ohm_m)
+        self.coating_type = CoatingType(self.coating_type)
 
 
 @dataclass
@@ -96,6 +94,8 @@ def effective_bare_area(segment: FuelPipeSegment, years: int = 20) -> float:
     Breakdown factor increases linearly: f_final = f_initial + 0.01 * years,
     capped at 1.0.
     """
+    if not _v.non_negative("years", years).is_integer():
+        raise ValueError("years must be an integer")
     f_initial = COATING_BREAKDOWN_FACTOR[segment.coating_type]
     f_final = min(f_initial + 0.01 * years, 1.0)
     return pipe_surface_area(segment) * f_final
@@ -150,6 +150,8 @@ def design_ground_bed(
     _v.non_negative("total_current_a", total_current_a)
     _v.positive("anode_length_m", anode_length_m)
     _v.positive("anode_diameter_m", anode_diameter_m)
+    if anode_length_m <= anode_diameter_m:
+        raise ValueError("anode_length_m must exceed anode_diameter_m")
     max_current_per_anode = 2.0
     n_anodes = max(1, math.ceil(total_current_a / max_current_per_anode))
     anode_spacing = max(3.0, anode_length_m * 3.0)
@@ -194,6 +196,7 @@ def design_rectifier(
     _v.non_negative("total_current_a", total_current_a)
     _v.non_negative("structure_resistance_ohm", structure_resistance_ohm)
     _v.non_negative("cable_resistance_ohm", cable_resistance_ohm)
+    _v.positive("ground_bed_resistance_ohm", ground_bed.ground_bed_resistance_ohm)
     total_resistance = (
         ground_bed.ground_bed_resistance_ohm
         + structure_resistance_ohm

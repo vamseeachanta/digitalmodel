@@ -59,6 +59,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     linepipe_coating_constants,
 )
 from digitalmodel.citations import Citation, CitedValue
+from digitalmodel.common import validate
 
 
 class CoatingCategory(str, Enum):
@@ -436,6 +437,7 @@ def coating_life_estimate(
     constants = _constants_for(cat, depth_m, edition, f103_edition)
     a, b = constants.a, constants.b
 
+    validate.in_range("threshold_factor", threshold_factor, 0, 1)
     if a >= threshold_factor:
         time_to_threshold = 0.0
         estimated_life = 0.0
@@ -499,6 +501,7 @@ def effective_bare_area_coated(
         concrete_weight_coating,
     )
     fc = kernel.coating_breakdown_linear(constants.a, constants.b, elapsed_years)
+    validate.non_negative("total_surface_area_m2", total_surface_area_m2)
     return total_surface_area_m2 * fc
 
 

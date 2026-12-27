@@ -32,6 +32,7 @@ from digitalmodel.cathodic_protection.cp_survey import (
     analyze_pcm_survey,
     classify_acvg_indication,
 )
+from digitalmodel.common.limits import within_limit
 
 SURVEYS = ("cis", "dcvg", "pcm", "acvg")
 CLASS_ORDER = {"high priority": 0, "further assessment": 1, "conflicting signals": 2}
@@ -186,7 +187,9 @@ def correlate_surveys(
     while index < len(events):
         anchor = events[index][0]
         evidence: dict[str, list[dict[str, Any]]] = {name: [] for name in SURVEYS}
-        while index < len(events) and events[index][0] - anchor <= config.alignment_tolerance_m:
+        while index < len(events) and within_limit(
+            events[index][0] - anchor, config.alignment_tolerance_m
+        ):
             distance, name, point = events[index]
             evidence[name].append(dict(point, offset_m=distance - anchor))
             index += 1

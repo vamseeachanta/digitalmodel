@@ -128,6 +128,8 @@ def _zone_basis(
         _b401_breakdown,
         _b401_densities,
         _b401_zones,
+        _published_densities,
+        ExposureZone,
     )
 
     life = float(component["design_life_years"])
@@ -147,6 +149,13 @@ def _zone_basis(
             {citation_label(cv.citation) for cv in coating_cited}
         )
         citations, unknown = breakdown["citations"], False
+    source = _published_densities(
+        raw, density, breakdown,
+        draws_cp_current=zone.exposure_zone not in (ExposureZone.SPLASH, ExposureZone.ATMOSPHERIC),
+    )
+    if source:
+        density["density_source"] = source
+        citations = []
     values = {
         case: kernel.current_demand(
             zone.design_area_m2,
@@ -164,6 +173,8 @@ def _designed_zone(
     raw: dict[str, Any], component: Mapping[str, Any], edition: Edition
 ) -> tuple[dict[str, Any], str | None, dict[str, float], list[str], bool]:
     coating = isinstance(raw.get("coating"), Mapping)
+    if "coating" in raw and not coating:
+        raise ValueError("coating must be a mapping")
     if coating and "coating_category" in raw:
         raise ValueError("coating and coating_category are mutually exclusive")
     if coating and component.get("type") != "riser_pipe_joints":

@@ -57,6 +57,7 @@ def _design_family(
         1.0,
         edition,
         mean_current_years_A_year=current_years,
+        allocated_loads=tuple((loads[target], share) for target, share in fractions.items()),
     )
     paths, continuity = _continuity_records(host, loads, components, graph)
     result.update(
@@ -300,7 +301,7 @@ def run_b401_components(cfg: dict[str, Any]) -> dict[str, Any]:
         components, edition
     )
     allocations = parse_allocations(inputs.get("allocations"), loads)
-    families, hosts = parse_families(inputs, components, loads)
+    families, hosts = parse_families(edition, inputs, components, loads)
     graph = _continuity(inputs.get("electrical_continuity"), components)
     family_results, family_citations = _design_families(
         families,

@@ -1027,7 +1027,7 @@ def _f103_field_joint_coating(
     row splits by infill (3A FBE) requires ``field_joint_infill``. No
     ``field_joint_coating`` keeps the bare-steel ``none`` row of either edition.
     """
-    if fj_name is None:
+    if fj_name is None or (str(fj_name).strip().lower() == "none" and infill is None):
         return FieldJointCoating.NONE
     name = str(fj_name)
     if edition == "2019":
@@ -1180,8 +1180,12 @@ def _f103_results(
     names: Mapping[str, str],
     u_source: str,
 ) -> dict[str, Any]:
-    _, fj_row = field_joint_coating_row(inp.field_joint_coating, res.edition_used)
-    fj_a, fj_b = field_joint_coating_constants(inp.field_joint_coating, res.edition_used)
+    if inp.field_joint_coating is FieldJointCoating.NONE:
+        infill, a, b = "none", 1.0, 0.0
+    else:
+        _, fj_row = field_joint_coating_row(inp.field_joint_coating, res.edition_used)
+        fj_a, fj_b = field_joint_coating_constants(inp.field_joint_coating, res.edition_used)
+        infill, a, b = fj_row.infill, fj_a.value, fj_b.value
     return {
         "standard": res.standard,
         "edition": res.edition_used,
@@ -1200,9 +1204,9 @@ def _f103_results(
             "linepipe_coating": names["coating_type"],
             "concrete_weight_coating": inp.concrete_weight_coating,
             "field_joint_coating": inp.field_joint_coating.value,
-            "field_joint_infill": fj_row.infill,
-            "field_joint_a": fj_a.value,
-            "field_joint_b_per_yr": fj_b.value,
+            "field_joint_infill": infill,
+            "field_joint_a": a,
+            "field_joint_b_per_yr": b,
             "design_life_years": inp.design_life_years,
             "mean_factor": round(res.f_cm_linepipe, 6),
             "final_factor": round(res.f_cf_linepipe, 6),

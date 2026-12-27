@@ -113,8 +113,8 @@ class BraceletDesignInput(BaseModel):
         default=FieldJointCoating.NONE,
         description=(
             "Field-joint coating system (2010 Table A.2 id, or a "
-            "FieldJointCoating2019 id for the 2019 Table A-2; NONE maps to "
-            "the 2019 bare-steel row)"
+            "FieldJointCoating2019 id for the 2019 Table A-2). NONE means bare "
+            "steel. Use none+4E(1) for the 2019 polyurethane infill."
         ),
     )
     field_joint_area_fraction: float | None = Field(
@@ -140,7 +140,7 @@ class BraceletDesignInput(BaseModel):
         default=Exposure.NON_BURIED, description="Table 5-1 / 6-2 exposure condition"
     )
     fluid_temperature_c: float = Field(
-        ...,
+        ..., strict=True,
         gt=ABSOLUTE_ZERO_C,
         description="Internal fluid temperature [°C] (Table 5-1 / 6-2 column)",
     )
@@ -158,7 +158,7 @@ class BraceletDesignInput(BaseModel):
         description="Anode alloy (B401 Table 10-6 for 2010, F103 Table 6-3 for 2019)",
     )
     anode_surface_temperature_c: float = Field(
-        default=AMBIENT_ANODE_TEMPERATURE_C,
+        strict=True, default=AMBIENT_ANODE_TEMPERATURE_C,
         gt=ABSOLUTE_ZERO_C,
         description=(
             "Anode surface temperature [°C] selecting the 2019 Table 6-3 row "
@@ -390,8 +390,8 @@ def protected_length(
     ):
         if not math.isfinite(value) or value <= 0.0:
             raise ValueError(f"{name} must be a positive finite number, got {value!r}")
-    if WT >= D:
-        raise ValueError(f"WT must be less than D (WT={WT!r}, D={D!r})")
+    if 2 * WT >= D:
+        raise ValueError(f"WT must be less than D/2 (WT={WT!r}, D={D!r})")
     return math.sqrt((delta_E_me * WT * (D - WT)) / (rho_me * D * f_cf * i_cm))
 
 
@@ -447,11 +447,14 @@ def design_bracelet_cp(
     f_cm_lp = kernel.coating_breakdown_mean(a_lp.value, b_lp.value, inp.design_life_years)
     f_cf_lp = kernel.coating_breakdown_final(a_lp.value, b_lp.value, inp.design_life_years)
 
-    a_fj, b_fj = field_joint_coating_constants(inp.field_joint_coating, ed)
-    if area_fjc > 0.0:
-        _add_citation(citations, a_fj)
-    f_cm_fj = kernel.coating_breakdown_mean(a_fj.value, b_fj.value, inp.design_life_years)
-    f_cf_fj = kernel.coating_breakdown_final(a_fj.value, b_fj.value, inp.design_life_years)
+    if inp.field_joint_coating is FieldJointCoating.NONE:
+        f_cm_fj = f_cf_fj = 1.0
+    else:
+        a_fj, b_fj = field_joint_coating_constants(inp.field_joint_coating, ed)
+        if area_fjc > 0.0:
+            _add_citation(citations, a_fj)
+        f_cm_fj = kernel.coating_breakdown_mean(a_fj.value, b_fj.value, inp.design_life_years)
+        f_cf_fj = kernel.coating_breakdown_final(a_fj.value, b_fj.value, inp.design_life_years)
 
     I_cm = kernel.current_demand(area_lp, i_cm.value, f_cm_lp) + kernel.current_demand(
         area_fjc, i_cm.value, f_cm_fj
@@ -484,7 +487,16 @@ def design_bracelet_cp(
     anode_area = inp.bracelet_area_m2
     R_a = kernel.short_flush_or_bracelet(inp.seawater_resistivity_ohm_m, anode_area)
     I_a = kernel.anode_current_output(delta_E.value, R_a)
-    n_final = kernel.anodes_for_current(I_cf, I_a)
+    # Uniform demand drains each half pitch linearly from I_cf/(2n) to zero.
+    # One voltage budget covers both I_cf*R_a/n and I_cf*r*length/(8*n²).
+    line_term = kernel.longitudinal_resistance_per_m(
+        inp.steel_resistivity_ohm_m, inp.outer_diameter_m, inp.wall_thickness_m
+    ) * inp.length_m / 8.0
+    required = kernel.positive_quadratic_root(delta_E.value, -I_cf * R_a, -I_cf * line_term)
+    nearest = round(required)
+    n_final = nearest if math.isclose(
+        required, nearest, rel_tol=kernel.COUNT_RELATIVE_TOLERANCE
+    ) else math.ceil(required)
 
     n_anodes = max(1, n_mass, n_final)
     governing = GOVERNING_MASS if n_mass >= n_final else GOVERNING_FINAL
@@ -535,7 +547,9 @@ def design_bracelet_cp(
         bracelet_exposed_area_m2=anode_area,
         anode_resistance_ohm=R_a,
         anode_current_output_A=I_a,
-        current_output_ok=within_limit(I_cf, n_anodes * I_a),
+        current_output_ok=within_limit(
+            I_cf / n_anodes * (R_a + line_term / n_anodes), delta_E.value
+        ),
         citations=citations,
         edition_used=ed,
         standard=f103_standard_for_edition(ed),

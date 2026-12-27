@@ -12,7 +12,6 @@ from digitalmodel.cathodic_protection._edition import (
     standard_for_edition,
 )
 from digitalmodel.cathodic_protection.anode_sizing import AnodeType
-from digitalmodel.common.limits import display_round
 from digitalmodel.cathodic_protection.b401_anode_families import (
     AnodeFamily,
     FamilyDemand,
@@ -24,6 +23,8 @@ from digitalmodel.cathodic_protection.b401_tables import (
     AnodeMaterial,
     edition_provenance,
 )
+from digitalmodel.common.limits import display_round
+from digitalmodel.common.validate import positive
 
 _MATERIAL = {
     "aluminium": AnodeMaterial.ALUMINIUM,
@@ -53,7 +54,9 @@ def _token(table: Mapping[str, Any], value: Any, label: str) -> Any:
     return table[token]
 
 
-def _family(raw: Mapping[str, Any]) -> AnodeFamily:
+def _family(raw: Mapping[str, Any], edition: Edition) -> AnodeFamily:
+    from digitalmodel.cathodic_protection.engine_adapter import _b401_stand_off_factor
+
     type_name = str(raw.get("type", "stand_off"))
     anode_type = _token(_ANODE_TYPE, type_name, "anode family type")
     fields = {
@@ -63,6 +66,7 @@ def _family(raw: Mapping[str, Any]) -> AnodeFamily:
             _ENVIRONMENT, raw.get("environment", "seawater"), "environment"
         ),
         "anode_type": anode_type,
+        "resistance_factor": _b401_stand_off_factor(raw, anode_type, edition) or 1.0,
         "individual_mass_kg": raw.get("individual_anode_mass_kg"),
         "length_m": raw.get("length_m"),
         "electrolyte_resistivity_ohm_m": raw.get("electrolyte_resistivity_ohm_m"),
@@ -87,10 +91,10 @@ def _family(raw: Mapping[str, Any]) -> AnodeFamily:
     return AnodeFamily.model_validate(fields)
 
 
-def _families(raw: Any) -> dict[str, AnodeFamily]:
+def _families(raw: Any, edition: Edition) -> dict[str, AnodeFamily]:
     if not isinstance(raw, list) or not raw:
         raise ValueError("inputs.anode_families must be a non-empty list")
-    families = [_family(item) for item in raw]
+    families = [_family(item, edition) for item in raw]
     names = [family.name for family in families]
     if len(names) != len(set(names)):
         raise ValueError("duplicate anode family name")
@@ -213,9 +217,9 @@ def b401_family_results(inputs: Mapping[str, Any]) -> dict[str, Any]:
     design_data = inputs.get("design_data", {})
     environment = inputs.get("environment", {})
     edition = normalize_edition(str(design_data.get("edition", DEFAULT_EDITION)))
-    design_life = float(design_data.get("design_life", 25.0))
+    design_life = positive("design_life", design_data.get("design_life", 25.0))
     temp_c = float(environment.get("seawater_temperature_C", 10.0))
-    families = _families(inputs.get("anode_families"))
+    families = _families(inputs.get("anode_families"), edition)
     structure = inputs.get("structure", {})
     zones = _b401_zones(structure)
     connected, connected_by_family, input_sources = _connected_allowances(structure, families)

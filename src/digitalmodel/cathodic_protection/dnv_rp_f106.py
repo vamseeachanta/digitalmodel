@@ -11,8 +11,8 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field
 
 from digitalmodel.citations import Citation, validate_citation
+from digitalmodel.common import validate
 from digitalmodel.common.limits import within_limit
-
 
 _F106_WIKI_PATH = "wikis/engineering-standards/wiki/standards/dnv-rp-f106.md"
 
@@ -47,6 +47,7 @@ class CoatingProperties(BaseModel):
     """F106 coating-property envelope used by selection and inspection checks."""
 
     nominal_thickness_mm: float = Field(..., gt=0.0)
+    max_thickness_mm: float | None = Field(default=None, gt=0.0)
     min_thickness_mm: float | None = Field(default=None, ge=0.0)
     holiday_detection_voltage_v: float | None = Field(default=None, ge=0.0)
     service_temp_min_c: float
@@ -143,6 +144,7 @@ COATING_LIBRARY: dict[CoatingType, CoatingProperties] = {
     CoatingType.ASPHALT_ENAMEL: CoatingProperties(
         nominal_thickness_mm=7.0,
         min_thickness_mm=5.0,
+        max_thickness_mm=9.0,
         holiday_detection_voltage_v=15000.0,
         service_temp_min_c=-10.0,
         service_temp_max_c=70.0,
@@ -151,6 +153,7 @@ COATING_LIBRARY: dict[CoatingType, CoatingProperties] = {
     CoatingType.COAL_TAR_ENAMEL: CoatingProperties(
         nominal_thickness_mm=7.0,
         min_thickness_mm=5.0,
+        max_thickness_mm=9.0,
         holiday_detection_voltage_v=15000.0,
         service_temp_min_c=-10.0,
         service_temp_max_c=70.0,
@@ -191,8 +194,10 @@ def select_coating(
     Uses Sec. 5 material-selection factors and the Annex 1 data-sheet
     temperature envelopes. Temperatures at or above 110 deg C route to 3LPP.
     """
-    if expected_life_years <= 0.0:
-        raise ValueError("expected_life_years must be positive")
+    validate.positive("expected_life_years", expected_life_years)
+    validate.finite("service_temp_c", service_temp_c)
+    if not isinstance(mechanical_protection_required, bool):
+        raise ValueError("mechanical_protection_required must be boolean")
     if service_temp_c >= 110.0:
         candidate = CoatingType.THREE_LAYER_PP
         rationale = "service temperature at or above the 3LPE/3LPP selection boundary"
@@ -231,11 +236,12 @@ def validate_thickness(
 ) -> ValidationResult:
     """Check coating thickness against F106 Sec. 5.4 / 5.6.5 acceptance basis."""
     coating = _coerce_coating_type(coating_type)
-    if measured_thickness_mm < 0.0:
-        raise ValueError("measured_thickness_mm must be non-negative")
+    validate.non_negative("measured_thickness_mm", measured_thickness_mm)
+    if project_min_thickness_mm is not None:
+        validate.positive("project_min_thickness_mm", project_min_thickness_mm)
     props = COATING_LIBRARY[coating]
     if props.thickness_is_project_specific:
-        if project_min_thickness_mm is None or project_min_thickness_mm <= 0.0:
+        if project_min_thickness_mm is None:
             raise ValueError(
                 "project_min_thickness_mm is required and must be positive"
             )
@@ -243,18 +249,23 @@ def validate_thickness(
     elif props.min_thickness_mm is None:
         raise ValueError(f"minimum thickness for {coating.value} is not configured")
     else:
-        minimum = props.min_thickness_mm
+        minimum = max(props.min_thickness_mm, project_min_thickness_mm or 0.0)
     citation = _f106_citation(
         "§5.4 / §5.6.5", "Coating material and thickness control."
     )
-    is_valid = within_limit(minimum, measured_thickness_mm)
+    above_maximum = props.max_thickness_mm is not None and not within_limit(
+        measured_thickness_mm, props.max_thickness_mm
+    )
+    is_valid = within_limit(minimum, measured_thickness_mm) and not above_maximum
     return ValidationResult(
         coating_type=coating,
         measured_thickness_mm=measured_thickness_mm,
         minimum_thickness_mm=minimum,
         is_valid=is_valid,
         citation=citation,
-        message="accepted" if is_valid else "below minimum coating thickness",
+        message="accepted" if is_valid else (
+            "above maximum coating thickness" if above_maximum else "below minimum coating thickness"
+        ),
     )
 
 
@@ -264,15 +275,15 @@ def holiday_detection_result(
 ) -> HolidayDetectionResult:
     """Return F106 holiday-detection voltage with citation metadata."""
     coating = _coerce_coating_type(coating_type)
-    if thickness_mm <= 0.0:
-        raise ValueError("thickness_mm must be positive")
+    validate.positive("thickness_mm", thickness_mm)
     props = COATING_LIBRARY[coating]
     if props.holiday_detection_is_project_specific:
         raise ValueError(
             f"holiday detection voltage for {coating.value} is project-specific"
         )
-    if not validate_thickness(coating, thickness_mm).is_valid:
-        raise ValueError("thickness_mm is below the F106 minimum for this coating")
+    check = validate_thickness(coating, thickness_mm)
+    if not check.is_valid:
+        raise ValueError(f"thickness_mm: {check.message}")
     if coating in (CoatingType.THREE_LAYER_PE, CoatingType.THREE_LAYER_PP):
         voltage = _pe_pp_voltage(thickness_mm)
     elif coating in (CoatingType.ASPHALT_ENAMEL, CoatingType.COAL_TAR_ENAMEL):

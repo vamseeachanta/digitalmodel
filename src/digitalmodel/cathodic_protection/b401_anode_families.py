@@ -44,8 +44,13 @@ class AnodeFamily(BaseModel):
     electrolyte_resistivity_ohm_m: float = Field(..., gt=0)
     utilization_factor: float | None = Field(default=None, gt=0, le=1)
     installed_count: int | None = Field(default=None, ge=1)
-    anode_surface_temperature_c: float = AMBIENT_ANODE_TEMPERATURE_C
-    density_kg_m3: float = Field(default=kernel.ANODE_DENSITY_ALZNI, gt=0)
+    anode_surface_temperature_c: float = Field(default=AMBIENT_ANODE_TEMPERATURE_C, strict=True)
+    resistance_factor: float = Field(default=1.0, ge=1, allow_inf_nan=False)
+    # Zinc alloy density: https://www.esenmetal.net/en/zinc_anodes.htm
+    density_kg_m3: float = Field(
+        default_factory=lambda data: 7130.0 if data["material"] is AnodeMaterial.ZINC
+        else kernel.ANODE_DENSITY_ALZNI, gt=0,
+    )
     radius_m: float | None = Field(default=None, gt=0)
     width_m: float | None = Field(default=None, gt=0)
     thickness_m: float | None = Field(default=None, gt=0)
@@ -180,7 +185,7 @@ def _resistances(
         thickness_m=family.final_thickness_m,
         exposed_area_m2=family.final_exposed_area_m2,
     )
-    return initial, final
+    return initial * family.resistance_factor, final * family.resistance_factor
 
 
 def _governing(ratios: Mapping[str, float]) -> tuple[str, float]:
@@ -200,6 +205,7 @@ def _verification(
     driving_voltage_v: float,
     utilization: float,
     mean_current_years_A_year: float | None = None,
+    allocated_loads: tuple[tuple[Mapping[str, float], float], ...] = (),
 ) -> dict[str, Any]:
     current_years = (
         demand.mean * design_life_years
@@ -218,6 +224,14 @@ def _verification(
         "initial": kernel.anodes_for_current(demand.initial, output_initial),
         "final": kernel.anodes_for_current(demand.final, output_final),
     }
+    # Each component can draw only its fixed share of the installed family.
+    for load, share in allocated_loads:
+        mass = kernel.anode_mass_from_current_years(
+            load["current_years"], capacity_ah_kg, utilization
+        )
+        counts["mass"] = max(counts["mass"], kernel.anode_count(mass, share * family.individual_mass_kg))
+        for case, output in (("initial", output_initial), ("final", output_final)):
+            counts[case] = max(counts[case], kernel.anodes_for_current(load[case], share * output))
     recommended = max(1, *counts.values())
     count = family.installed_count or recommended
     ratios = {
@@ -257,6 +271,7 @@ def design_anode_family(
     edition: Edition,
     *,
     mean_current_years_A_year: float | None = None,
+    allocated_loads: tuple[tuple[Mapping[str, float], float], ...] = (),
 ) -> dict[str, Any]:
     """Size and verify one family with its own cited electrochemistry."""
     capacity = anode_capacity(
@@ -298,6 +313,7 @@ def design_anode_family(
             voltage.value,
             utilization,
             mean_current_years_A_year,
+            allocated_loads,
         )
     )
     return result

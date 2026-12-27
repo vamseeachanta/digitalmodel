@@ -1,0 +1,204 @@
+"""Decision boundaries for B401 family, component and remaining-life assessments."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from digitalmodel.cathodic_protection import b401_tables, cli
+from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+
+TESTS = Path(__file__).resolve().parents[1]
+
+
+def _config(name):
+    path = TESTS / "fixtures/cathodic_protection/workflow_inputs" / f"{name}.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def _run(cfg):
+    return run_cathodic_protection(cfg)["results"]
+
+
+def _sea(**fields):
+    cfg = _config("mixed_family")
+    inputs = cfg["inputs"]
+    inputs["design_data"]["design_life"] = 1
+    inputs["structure"]["zones"] = inputs["structure"]["zones"][:1]
+    inputs["anode_families"] = inputs["anode_families"][:1]
+    inputs["anode_families"][0].update(count=1, **fields)
+    return cfg
+
+
+def test_zinc_density():
+    # https://www.esenmetal.net/en/zinc_anodes.htm — 50 kg / (7130 kg/m³ × 2 m)
+    results = _run(_sea(material="zinc"))
+    row = results["anode_families"]["sea"]
+    assert row["equivalent_radius_initial_m"] == pytest.approx(0.033408, abs=1e-6)
+    assert row["current_output_initial_A"] == pytest.approx(2.1513, abs=1e-4)
+    assert results["status"]["result"] == "FAIL"
+
+
+def test_family_clearance():
+    cfg = _sea(stand_off_clearance_m=0.2, stand_off_resistance_factor=1.3)
+    cfg["inputs"]["design_data"]["edition"] = "2005"
+    result = _run(cfg)
+    row = result["anode_families"]["sea"]
+    assert row["current_output_initial_A"] == pytest.approx(2.6167 / 1.3, abs=1e-4)
+    assert row["current_output_final_A"] == pytest.approx(1.9665 / 1.3, abs=1e-4)
+    assert result["status"]["result"] == "FAIL"
+
+
+@pytest.mark.parametrize("life", [0, False, True])
+def test_family_life(life):
+    cfg = _sea()
+    cfg["inputs"]["design_data"]["design_life"] = life
+    with pytest.raises((TypeError, ValueError), match="design_life"):
+        _run(cfg)
+
+
+def test_component_coating_mapping():
+    cfg = _config("multi_component_riser")
+    zone = cfg["inputs"]["components"][0]["zones"][0]
+    del zone["coating_category"]
+    zone["coating"] = "bare"
+    with pytest.raises(ValueError, match="coating"):
+        _run(cfg)
+
+
+def test_component_effective_density():
+    cfg = _config("multi_component_riser")
+    cfg["inputs"]["anode_families"][-1]["count"] = 41
+    zone = cfg["inputs"]["components"][0]["zones"][0]
+    zone.update(
+        area_m2=15,
+        coating_category="bare",
+        effective_current_density_A_m2=dict(initial=0.4, mean=0.2, final=0.3),
+        density_source=dict(
+            url="https://example.org",
+            title="Synthetic",
+            locator="Table 1",
+            read_on="2026-01-01",
+        ),
+    )
+    result = _run(cfg)
+    tank = result["components"]["buoyancy_tank"]
+    assert tank["current_demand_A"]["mean"] == 3
+    assert tank["required_mass_kg"] == pytest.approx(292)
+    assert result["status"]["result"] == "FAIL"
+
+
+def test_allocated_count():
+    cfg = _config("multi_component_riser")
+    result = _run(cfg)
+    assert result["anode_families"]["lower_bracelet"]["recommended_anode_count"] == 41
+    assert result["anode_requirements"]["required_anode_count"] == 50
+    for family in cfg["inputs"]["anode_families"]:
+        family["count"] = result["anode_families"][family["name"]][
+            "recommended_anode_count"
+        ]
+    assert _run(cfg)["status"]["result"] == "PASS"
+    cfg["inputs"]["anode_families"][-1]["count"] = 40
+    assert _run(cfg)["status"]["result"] == "FAIL"
+
+
+@pytest.fixture
+def phased():
+    cfg = _config("riser_base_phased")
+    return cfg, cfg["inputs"]["riser_base_assessment"]
+
+
+def test_spent_phase(phased):
+    cfg, assessment = phased
+    storage, operation = assessment["phases"]
+    storage["life_years"] = 5
+    storage["families"][0]["mean_current_A"] = 5
+    operation["families"][0].update(initial_current_A=1, final_current_A=1)
+    phases = _run(cfg)["riser_base_assessment"]["phases"]
+    assert phases[0]["families"]["sea"]["consumed_mass_kg"] == 109.5
+    for check in phases[1]["families"]["sea"]["output_checks"].values():
+        assert check["output_A"] == 0
+        assert check["result"] == "FAIL"
+
+
+def test_phase_governor(phased):
+    status = _run(phased[0])["status"]
+    assert status["governing_family"] == "sea"
+    assert status["governing_ratio"] == pytest.approx(20 / 8.641125)
+
+
+@pytest.mark.parametrize("mass", [10, 10.1])
+def test_remaining_charge(phased, mass):
+    cfg, assessment = phased
+    assessment["retrofit"].update(
+        measured_remaining_mass_kg=mass,
+        remaining_mass_basis="measured_remaining_mass",
+        remaining_mass_source="measurement",
+        future_life_years=2,
+        future_mean_current_A=2,
+        future_initial_current_A=2,
+        future_final_current_A=2,
+    )
+    row = _run(cfg)["riser_base_assessment"]["retrofit"]
+    if mass == 10:
+        assert row["usable_remaining_mass_kg"] == 0
+        assert row["combined_output_checks"]["initial"]["existing_output_A"] == 0
+    assert row["recommended_additional_count"] == 2
+    assert row["combined_output_checks"]["final"]["total_output_A"] == 2
+
+
+def test_proposed_zinc_charge(phased):
+    cfg, assessment = phased
+    assessment["retrofit"]["proposed_anode"].update(material="zinc", capacity_Ah_kg=780)
+    row = _run(cfg)["riser_base_assessment"]["retrofit"]
+    assert row["additional_gross_mass_kg"] == pytest.approx(39000 / (780 * 0.9))
+    assert row["recommended_additional_count"] == 3
+
+
+@pytest.mark.parametrize("phase", [True, False])
+def test_boolean_demand(phased, phase):
+    cfg, assessment = phased
+    if phase:
+        assessment["phases"][0]["families"][0]["mean_current_A"] = False
+    else:
+        assessment["retrofit"]["future_mean_current_A"] = False
+    with pytest.raises((TypeError, ValueError)):
+        _run(cfg)
+
+
+@pytest.mark.parametrize(
+    "edition, temp", [("2017", float("nan")), ("2021", -float("inf")), ("2021", True)]
+)
+def test_b401_temperature(edition, temp):
+    with pytest.raises((TypeError, ValueError)):
+        b401_tables.anode_capacity("Al-based", "seawater", edition, temp)
+
+
+def test_component_separator(phased):
+    cfg, assessment = phased
+    assessment["components"][-1]["name"] = "base::hatch"
+    with pytest.raises(ValueError, match="component"):
+        _run(cfg)
+
+
+@pytest.mark.parametrize("alias", ["same", "hardlink", "symlink"])
+def test_preserve_spec(tmp_path, alias):
+    original = (
+        TESTS.parent / "examples/cathodic_protection/synthetic_design.yml"
+    ).read_bytes()
+    spec = tmp_path / "design.yml"
+    spec.write_bytes(original)
+    target = tmp_path / "ledger.json"
+    if alias == "same":
+        target = spec
+    elif alias == "hardlink":
+        target.hardlink_to(spec)
+    else:
+        target.symlink_to(spec)
+    assert (
+        cli.main(
+            ["design", "--checked", "--config", str(spec), "--ledger-out", str(target)]
+        )
+        == 1
+    )
+    assert spec.read_bytes() == original

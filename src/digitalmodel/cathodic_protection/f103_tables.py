@@ -33,7 +33,6 @@ Both editions are verified against the text layer of the licensed PDFs
 
 from __future__ import annotations
 
-import math
 from dataclasses import replace
 from enum import Enum
 from typing import Final, NamedTuple
@@ -59,6 +58,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     utilisation_factor,
 )
 from digitalmodel.citations import Citation, CitedValue
+from digitalmodel.common.validate import finite
 
 
 _WIKI_STANDARDS: Final = "wikis/engineering-standards/wiki/standards/"
@@ -721,8 +721,8 @@ def fluid_temperature_band(
         Temperature band enum member.
     """
     ed = normalize_f103_edition(edition, stacklevel=3)
-    if not math.isfinite(fluid_temp_c):
-        raise ValueError(f"fluid_temp_c must be a finite number, got {fluid_temp_c!r}")
+    if finite("fluid_temp_c", fluid_temp_c) <= -273.15:
+        raise ValueError("fluid_temp_c must exceed absolute zero")
     for band, upper in _BANDS_BY_EDITION[ed]:
         if upper is None or fluid_temp_c <= upper:
             return band
@@ -1010,6 +1010,8 @@ _FJC_2019_INFILL_SPLIT: Final[dict[str, dict[str, FieldJointCoating2019]]] = {
 
 def _fjc_key(text: str) -> str:
     """Case- and whitespace-insensitive matching key for FJC / infill ids."""
+    if not isinstance(text, str):
+        raise ValueError("field-joint identifier and infill must be text")
     return "".join(text.split()).lower()
 
 
@@ -1148,11 +1150,6 @@ def _deferred_to_b401(b401: CitedValue, edition: F103Edition, what: str) -> Cite
 
 
 def _check_ambient_for_2010(anode_surface_temperature_c: float) -> None:
-    if not math.isfinite(anode_surface_temperature_c):
-        raise ValueError(
-            "anode_surface_temperature_c must be a finite number, got "
-            f"{anode_surface_temperature_c!r}"
-        )
     if anode_surface_temperature_c > AMBIENT_ANODE_TEMPERATURE_C:
         raise ValueError(
             "DNV-RP-F103 (October 2010) defers to DNV-RP-B401 (2010) Table 10-6, "
@@ -1197,6 +1194,8 @@ def anode_capacity(
     ed = normalize_f103_edition(edition, stacklevel=3)
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    if finite("anode_surface_temperature_c", anode_surface_temperature_c) <= -273.15:
+        raise ValueError("anode_surface_temperature_c must exceed absolute zero")
     if ed in _OWN_ANODE_TABLE_EDITIONS:
         row = anode_temperature_row(mat, env, anode_surface_temperature_c)
         citation = _cite(
@@ -1230,6 +1229,8 @@ def anode_closed_circuit_potential(
     ed = normalize_f103_edition(edition, stacklevel=3)
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    if finite("anode_surface_temperature_c", anode_surface_temperature_c) <= -273.15:
+        raise ValueError("anode_surface_temperature_c must exceed absolute zero")
     if ed in _OWN_ANODE_TABLE_EDITIONS:
         row = anode_temperature_row(mat, env, anode_surface_temperature_c)
         citation = _cite(
@@ -1286,6 +1287,8 @@ def design_driving_voltage(
     ed = normalize_f103_edition(edition, stacklevel=3)
     mat = AnodeMaterial(material)
     env = AnodeEnvironment(environment)
+    if finite("anode_surface_temperature_c", anode_surface_temperature_c) <= -273.15:
+        raise ValueError("anode_surface_temperature_c must exceed absolute zero")
     if ed in _OWN_ANODE_TABLE_EDITIONS:
         row = anode_temperature_row(mat, env, anode_surface_temperature_c)
         value = round(
