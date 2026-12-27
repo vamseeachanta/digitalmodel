@@ -1,11 +1,15 @@
 """Synthetic berth cases with closed-form reactions."""
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.mooring_analysis.berth_geometry import Body, Condition
-from digitalmodel.subsea.mooring_analysis.berth_limits import MEG4_EXAMPLE_LIMITS, Limit, Limits, check_lines
+from digitalmodel.subsea.mooring_analysis.berth_limits import (
+    MEG4_EXAMPLE_LIMITS, Limit, Limits, check_lines, line_working_limit_kn,
+)
 from digitalmodel.subsea.mooring_analysis.berth_pretension import BerthLine, equal_pretension_shift
 from digitalmodel.subsea.mooring_analysis.berth_static import ExternalLoad, LoadStrain, SolverLine, solve_berth
 from digitalmodel.subsea.mooring_analysis.berth_stiffness import StiffLine, berth_stiffness
@@ -23,6 +27,29 @@ def test_meg4_design_strength():
     with pytest.raises(ValueError, match="ship_design_mbl"):
         check_lines([LINE], {"A": 510}, Limits(fraction))
 
+
+
+def test_meg4_weak_fitted_line():
+    # The fitted line breaks at 450 kN, below the 1000 kN ship design MBL: 480 / (0.5 * 450) = 2.1333.
+    fraction = MEG4_EXAMPLE_LIMITS["line_fraction_synthetic"]
+    weak = BerthLine("A", ORIGIN, (20, 0, 0), 450)
+    (row,) = check_lines([weak], {"A": 480}, Limits(fraction, ship_design_mbl_kn=SHIP))
+    assert row.line_utilisation == pytest.approx(480 / 225) and not row.passes
+    assert line_working_limit_kn(450, fraction, ship_design_mbl_kn=1000) == pytest.approx(225)
+    # A line inside MEG4's 100 to 105 % keeps the ship design basis: 0.5 * 1000.
+    assert line_working_limit_kn(1050, fraction, ship_design_mbl_kn=1000) == pytest.approx(500)
+    assert line_working_limit_kn(np.int32(450), fraction, ship_design_mbl_kn=np.int32(1000)) == pytest.approx(225)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, True, np.bool_(True), None, 1 + 0j, "450", 0, -1,
+                                 np.timedelta64(450, "s"), datetime.datetime(2026, 1, 1),
+                                 datetime.timedelta(seconds=450), np.ma.masked])
+def test_meg4_limit_domain(bad):
+    fraction = MEG4_EXAMPLE_LIMITS["line_fraction_synthetic"]
+    with pytest.raises((TypeError, ValueError)):
+        line_working_limit_kn(bad, fraction, ship_design_mbl_kn=1000)
+    with pytest.raises((TypeError, ValueError)):
+        line_working_limit_kn(450, fraction, ship_design_mbl_kn=bad)
 
 def test_trim_pivot():
     ship = Body("ship", 0, 0, 0, {"chock": (0, 10, 16)})

@@ -4,7 +4,8 @@ For each line the table gives the tension, the utilisation of the line and of th
 angle, and the check that governs. Utilisation is demand over limit: 1.0 is exactly at the limit, and a line
 passes when each utilisation is at or below 1.0 and the brake-to-line ratio is strictly below 1.0.
 
-* Line: tension / (fraction x applicable MBL). MEG4 uses ship design MBL, UFC uses line strength.
+* Line: tension / (fraction x applicable MBL). MEG4 uses the lesser of ship design MBL and the fitted line's
+  MBL, UFC uses line strength.
 * Brake: tension / brake holding load, where the holding load is a fraction of the ship design MBL. The
   brake should render before the line parts, so its holding load must also be below the line MBL:
   ``brake_to_line_ratio`` is reported and must be below 1.0.
@@ -24,6 +25,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Mapping, Sequence
+
+from digitalmodel.common.validate import positive
 
 from .berth_pretension import BerthLine
 
@@ -77,16 +80,24 @@ def line_working_limit_kn(
     mbl_kn: float, fraction: Limit, strength_factor: Limit | None = None, *,
     ship_design_mbl_kn: float | None = None,
 ) -> float:
-    """Highest steady tension a code allows in one line: fraction x MBL, times a strength reduction if given."""
-    if isinstance(mbl_kn, bool) or not math.isfinite(mbl_kn) or mbl_kn <= 0:
-        raise ValueError("the line MBL must be a finite positive number")
+    """Highest steady tension a code allows in one line: fraction x MBL, times a strength reduction if given.
+
+    Input domain: ``mbl_kn`` and, when given, ``ship_design_mbl_kn`` are finite positive real scalars in kN
+    (``digitalmodel.common.validate.positive``); booleans, NaN, None, complex, timedelta and text are refused.
+
+    A fraction on ship design MBL (MEG4) uses the lesser of the ship design MBL and the fitted line's MBL. OCIMF
+    MEG4 asks for a line design break force of 100 to 105 % of ship design MBL, so a compliant line leaves the
+    limit at fraction x ship design MBL; a weaker fitted line cannot carry more than fraction x its own MBL.
+    """
+    mbl_kn = positive("the line MBL (mbl_kn)", mbl_kn)
     if fraction.value > 1 or (strength_factor and strength_factor.value > 1):
         raise ValueError("working fraction and reduction factor must be in (0, 1]")
     # OCIMF STS Mooring Load Guide (2022), p. 5.
     if fraction.uses_ship_design_mbl:
-        if ship_design_mbl_kn is None or not math.isfinite(ship_design_mbl_kn) or ship_design_mbl_kn <= 0:
+        if ship_design_mbl_kn is None:
             raise ValueError("positive ship_design_mbl_kn required for the working limit")
-        mbl_kn = ship_design_mbl_kn
+        ship = positive("ship_design_mbl_kn", ship_design_mbl_kn)
+        mbl_kn = min(ship, mbl_kn)
     return fraction.value * mbl_kn * (strength_factor.value if strength_factor else 1.0)
 
 

@@ -511,6 +511,10 @@ def berth_line_meg4(inputs: Mapping[str, Any]) -> CodeRun:
         "paraphrased values held in berth_limits; the clause for the line limit by material is not confirmed from "
         "the book",
     ]
+    if inputs["line_mbl_kn"] < inputs["ship_design_mbl_kn"]:
+        notes.append(f"line MBL {inputs['line_mbl_kn']:.1f} kN is below the ship design MBL "
+                     f"{inputs['ship_design_mbl_kn']:.1f} kN (MEG4 asks for 100 to 105 %); the limit is "
+                     "the working fraction of the line MBL")
     if inputs["wet_nylon"]:
         notes.append("the MEG4 values held here carry no wet-strength reduction for nylon: not established")
     return CodeRun(allowed, within_limit(inputs["tension_kn"], allowed),

@@ -103,3 +103,10 @@ def test_report_renders_one_page_and_appendix():
     assert not any(a["unusual"] for a in input_assessments(res))
     html = render_report(res)
     assert "Sign-off" in html and "Appendix" in html and "BS 6349-4:2014" in html
+
+
+def test_meg4_weak_fitted_line_fails():
+    # Line MBL 450 kN below a 1000 kN ship design MBL: MEG4 limit 0.5 x 450 = 225 kN, so 480 kN fails.
+    m = row(code_sensitivity("berth_line_limit", {**CASE, "tension_kn": 480.0, "line_mbl_kn": 450.0,
+                                                  "ship_design_mbl_kn": 1000.0}, MEG4), MEG4)
+    assert m["value"] == pytest.approx(225.0) and m["verdict"] is False
