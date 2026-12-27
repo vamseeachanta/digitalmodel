@@ -1,6 +1,8 @@
 """Golden cases for centrifugal and reciprocating compressor stage power (#7837).
 
-Centrifugal corrected fields use the inlet/base Z ratio (Eq. 14.1).
+Centrifugal corrected fields use the inlet/base Z ratio: inlet z1 as in
+Natural Gas Compression Eq. 14.1; the base-z divisor is derived from
+conservation of molar flow, not stated by that equation.
 The other expected values were computed by evaluating the legacy workbooks' own formulas
 on synthetic inputs and are transcribed from issue #7837. They check the port
 against the workbook method, not against vendor compressor performance data.

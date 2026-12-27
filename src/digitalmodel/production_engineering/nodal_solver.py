@@ -30,6 +30,7 @@ from scipy.optimize import brentq
 
 from digitalmodel.common.validate import in_range, positive
 
+from digitalmodel.production_engineering.ipr_models import liquid_fraction_of_ipr_rate
 from digitalmodel.production_engineering.vlp_correlations import (
     FlowConditions,
     FluidProperties,
@@ -128,7 +129,10 @@ class NodalSolver:
             ipr:                  IPR model (Vogel, Fetkovich, Composite, etc.)
             tubing:               Tubing geometry
             fluid:                Fluid PVT properties
-            watercut:             Water fraction (0-1)
+            watercut:             Water fraction, a finite real in [0, 1]. For an
+                                  IPR with rate_basis "oil" the rate is stock-tank
+                                  oil and the traverse runs at q / (1 - watercut);
+                                  watercut 1 is then refused.
             gor_scf_per_bbl:      Producing GOR
             whp_psi:              Wellhead pressure (psi)
             test_quality_score:   Optional quality score (0-100); drives confidence bounds
@@ -141,9 +145,13 @@ class NodalSolver:
             NodalOperatingPoint with rate, pressure, and confidence bounds.
         """
 
+        # The IPR rate may be oil only (rate_basis "oil"); the traverse
+        # needs gross liquid, so convert with the same rule as GigoDetector.
+        fraction = liquid_fraction_of_ipr_rate(ipr, watercut)
+
         def vlp_pwf(q: float) -> float:
             flow = FlowConditions(
-                q_l_bopd=q,
+                q_l_bopd=q / fraction,
                 watercut=watercut,
                 gor_scf_per_bbl=gor_scf_per_bbl,
             )

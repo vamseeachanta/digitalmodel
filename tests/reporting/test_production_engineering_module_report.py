@@ -486,6 +486,7 @@ def assert_gigo_oracle(gg):
     assert gg["refusals"]["end rate infinite (F22)"] == "rate_end_bopd must be finite, got inf"
     assert "static_wellhead_pressure_psi must be positive" in gg["refusals"]["static WHP 0 psi (F22)"]
     assert "non-finite model rate" in gg["refusals"]["IPR returns NaN (F24)"]
+    assert "gas but no oil" in gg["refusals"]["gas without oil (F25)"]
 
 
 def test_committed_gigo_matches_hand_rules(results):
@@ -503,10 +504,18 @@ def test_wrong_gigo_value_fails_oracle():
         assert_gigo_oracle(data)
 
 
+def test_report_states_fetkovich_coefficient_checks():
+    """F4: a negative C is refused, not turned into a negative rate."""
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "<b>F4, partly fixed.</b> Fetkovich now requires finite positive C and n" in page
+    assert "Fetkovich does not check C or n" not in page
+    assert "A negative C gives a negative rate" not in page
+
+
 def test_report_records_revision_h_and_f22_f26():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<b>F22, fixed (revision H).</b>", "<b>F23, fixed (revision H).</b>",
-                   "<b>F24, fixed (revision H).</b>", "<b>F25, open (revision H).</b>",
+                   "<b>F24, fixed (revision H).</b>", "<b>F25, fixed.</b>",
                    "<b>F26, open (revision H).</b>", "Table 3f.", "Table 4i.", "Table 4j."):
         assert marker in page
 

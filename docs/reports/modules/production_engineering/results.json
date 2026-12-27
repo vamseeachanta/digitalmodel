@@ -184,6 +184,7 @@
     "refusals": {
       "IPR returns NaN (F24)": "the IPR gave a non-finite model rate, nan at Pwf 1218.4888840558124 psi",
       "end rate infinite (F22)": "rate_end_bopd must be finite, got inf",
+      "gas without oil (F25)": "a test with gas but no oil cannot be compared: the traverse carries gas as oil rate x GOR and would discard 500.0 Mscf/d of measured gas",
       "static WHP 0 psi (F22)": "static_wellhead_pressure_psi must be positive, got 0.0"
     }
   },

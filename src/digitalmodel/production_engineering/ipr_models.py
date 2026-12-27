@@ -31,7 +31,7 @@ from typing import Optional
 
 from scipy.optimize import brentq
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import in_range, positive
 
 
 @dataclass
@@ -70,6 +70,27 @@ def _finite_rate(q_bopd: float) -> float:
 # ---------------------------------------------------------------------------
 # Linear IPR (PI model) — above bubble point
 # ---------------------------------------------------------------------------
+
+def liquid_fraction_of_ipr_rate(ipr: object, watercut: float) -> float:
+    """Return the fraction of gross liquid that ``ipr``'s rate measures.
+
+    An IPR declares ``rate_basis`` "liquid" (default) or "oil". Gross liquid
+    rate is the IPR rate divided by this fraction: 1 for a liquid basis and
+    1 - watercut for an oil basis. Accepted domain: watercut a finite real in
+    [0, 1] (``validate.in_range``); an oil basis with watercut 1 has no oil and
+    is refused with ValueError.
+    """
+    wc = in_range("watercut", watercut, 0.0, 1.0)
+    basis = getattr(ipr, "rate_basis", "liquid")
+    if basis == "liquid":
+        return 1.0
+    if basis != "oil":
+        raise ValueError(f"rate_basis must be 'liquid' or 'oil', got {basis!r}")
+    fraction = 1.0 - wc
+    if fraction <= 0.0:
+        raise ValueError("an oil-rate IPR needs a positive oil fraction (watercut < 1)")
+    return fraction
+
 
 class LinearIpr:
     """

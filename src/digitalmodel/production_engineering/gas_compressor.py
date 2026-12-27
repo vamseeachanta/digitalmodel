@@ -10,8 +10,11 @@ Method source (unconfirmed against the edition): Guo, Lyons and Ghalambor
 (2007), *Petroleum Production Engineering: A Computer-Assisted Approach*,
 ch. 13, field-unit constants 3.027 and 229 and the fixed 50 hp bearing and
 seal allowance; GPSA *Engineering Data Book* section 13 for the polytropic
-relations. Conservation of molar flow (Natural Gas Compression, Eq. 14.1)
-corrects centrifugal inlet volume by ``z1/zbase``. The reciprocating
+relations. Natural Gas Compression, Eq. 14.1, gives the actual inlet volume
+in proportion to the inlet z1 with a fixed conversion coefficient (cited,
+unconfirmed against the publisher's text). The division by ``zbase`` at base
+conditions is derived here from conservation of molar flow, not taken from
+Eq. 14.1; the centrifugal inlet volume is corrected by ``z1/zbase``. The reciprocating
 discharge exponent is ``z1*(k - 1)/k``.
 """
 

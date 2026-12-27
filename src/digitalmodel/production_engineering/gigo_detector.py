@@ -27,8 +27,8 @@ Diagnostic logic:
 
 ``compare`` refuses a record that fails ``validate_test_record`` and a
 non-finite model rate (review findings F22 and F24, #7109). A test without
-oil has no GOR; the traverse then takes a placeholder of 500 scf/bbl, which
-has no cited source (F25, open).
+oil has no GOR. The traverse carries gas as oil rate x GOR, so such a test is
+compared gas-free when it has no gas and refused when it has gas (F25).
 
 All thresholds are screening heuristics without a published source.
 
@@ -47,6 +47,7 @@ from typing import Optional, Protocol
 
 from scipy.optimize import brentq
 
+from digitalmodel.production_engineering.ipr_models import liquid_fraction_of_ipr_rate
 from digitalmodel.production_engineering.pi_diagnostics import (
     PwfSource,  # noqa: F401  (re-exported for triage callers)
     ReservoirRockFluid,
@@ -165,15 +166,23 @@ class GigoDetector:
             raise ValueError("skin must be finite")
 
         # Solve q = IPR(VLP(q)) at the measured water cut and GOR.
-        # A test without oil has undefined GOR (placeholder, F25).
+        # The traverse carries gas as oil rate x GOR, so a test without oil
+        # can only be represented when it also has no gas (GOR is then moot).
+        # Measured gas with zero oil would be discarded, so it is refused.
         gor = test.gor_scf_per_bbl
+        if gor is None:
+            if test.gas_rate_mscfd > 0:
+                raise ValueError(
+                    "a test with gas but no oil cannot be compared: the traverse "
+                    "carries gas as oil rate x GOR and would discard "
+                    f"{test.gas_rate_mscfd!r} Mscf/d of measured gas"
+                )
+            gor = 0.0
         oil_basis = getattr(ipr, "rate_basis", "liquid") == "oil"
-        fraction = 1.0 - test.watercut if oil_basis else 1.0
-        if fraction == 0:
-            raise ValueError("an oil IPR needs a positive oil fraction")
+        fraction = liquid_fraction_of_ipr_rate(ipr, test.watercut)
 
         def residual(q: float) -> float:
-            flow = FlowConditions(q / fraction, test.watercut, 500.0 if gor is None else gor)
+            flow = FlowConditions(q / fraction, test.watercut, gor)
             pwf = simplified_homogeneous_pwf(flow, tubing, fluid, whp_psi)
             rate = ipr.flow_rate(pwf)
             if isinstance(rate, bool) or not math.isfinite(rate):

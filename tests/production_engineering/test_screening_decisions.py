@@ -4,6 +4,8 @@ import math
 import tempfile
 import unittest
 
+import numpy as np
+
 from digitalmodel.production_engineering import gas_pvt, gas_well_bhp
 from digitalmodel.production_engineering.esp_pump_hydraulics import size_esp
 from digitalmodel.production_engineering.gas_compressor import centrifugal_stage_power
@@ -41,7 +43,8 @@ class ProductionChecks(unittest.TestCase):
                 size_esp(100, level, 1000, 500, .9, .06, 8, .4, 200, 100, 50, 200)
 
     def test_actual_suction_volume(self):
-        # Natural Gas Compression, Eq. 14.1. 212.019 * .809796 / .996738.
+        # Inlet z1 per Natural Gas Compression Eq. 14.1; base z from molar balance.
+        # 212.019 * .809796 / .996738.
         stage = centrifugal_stage_power(20, 80, 1000, 1600, .7, 1.3)
         self.assertAlmostEqual(stage.q_corrected_cfm, 172.254, places=3)
         self.assertAlmostEqual(stage.brake_hp, 629.89, places=2)
@@ -126,6 +129,34 @@ class ProductionChecks(unittest.TestCase):
         pressure, = vlp_curve([r.model_rate_bopd / .75], .25, 0, TubingConfig(5000, 2.5),
                               FluidProperties(), 200)
         self.assertAlmostEqual(r.model_rate_bopd, ipr.flow_rate(pressure))
+
+    def test_gas_without_oil_is_refused(self):
+        # The traverse carries gas as oil x GOR; with no oil, 1000 Mscf/d would be lost.
+        ipr = LinearIpr(ReservoirConditions(3384.405, 1000, 1), 1)
+        args = (ipr, TubingConfig(5000, 2.441), FluidProperties(), 200)
+        with self.assertRaisesRegex(ValueError, "gas but no oil"):
+            GigoDetector().compare(record(0, 1000, 200, 120, 1000), *args)
+        # Neither oil nor gas: gas-free water column, matched at 1000 bbl/d.
+        r = GigoDetector().compare(record(0, 1000, 200, 120, 0), *args)
+        self.assertAlmostEqual(r.model_rate_bopd, 1000, places=2)
+        self.assertFalse(r.flagged)
+
+    def test_nodal_oil_basis(self):
+        # Oil-calibrated Vogel: traverse at q / (1 - 0.75). Independent bisection
+        # gives 596.709 BOPD at 2498.656 psia; liquid read as oil gave 791.41.
+        ipr = VogelIpr.from_test_point(ReservoirConditions(3000, 3000, 0), 1500, 1500)
+        op = NodalSolver().solve(ipr, TubingConfig(5000, 2), FluidProperties(), .75, 0, 200)
+        self.assertAlmostEqual(op.q_bopd, 596.709, places=3)
+        self.assertAlmostEqual(op.pwf_psi, 2498.656, places=3)
+        pressure, = vlp_curve([op.q_bopd / .25], .75, 0, TubingConfig(5000, 2), FluidProperties(), 200)
+        self.assertAlmostEqual(ipr.flowing_pressure(op.q_bopd), pressure, places=6)
+        self.assertAlmostEqual(NodalSolver().solve(ipr, TubingConfig(5000, 2), FluidProperties(),
+                                                   np.int32(0), 0, 200).q_bopd,
+                               NodalSolver().solve(ipr, TubingConfig(5000, 2), FluidProperties(),
+                                                   0.0, 0, 200).q_bopd)
+        for cut in (1, True, np.bool_(False), math.nan, None, np.timedelta64(1, "D"), 1j, "0.5", 1.5):
+            with self.subTest(cut=cut), self.assertRaises((TypeError, ValueError)):
+                NodalSolver().solve(ipr, TubingConfig(5000, 2), FluidProperties(), cut, 0, 200)
 
     def test_static_column(self):
         p, = vlp_curve([0], 0, 500, TubingConfig(5000, 2.5), FluidProperties(), 200)
