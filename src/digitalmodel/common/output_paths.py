@@ -18,9 +18,15 @@ def _windows_key(path):
 def output_paths(cfg, outputs, default_directory, default_summary, *, html=False):
     """Return distinct JSON and optional HTML paths, preserving the configuration.
 
-    Accepted names: nonempty strings whose components do not end in a space or a period ("." and
-    ".." stay valid); every destination must differ from the configuration and from each other
-    also under Windows name rules (case and trailing spaces or periods ignored).
+    Accepted names: nonempty strings whose components (after any drive or root) do not end in a
+    space or a period ("." and ".." stay valid) and hold no colon and no control character
+    (code 0-31); every destination must differ from the configuration and from each other also
+    under Windows name rules (case and trailing spaces or periods ignored).
+
+    Microsoft, "File Streams (Local File Systems)": "filename::$DATA" fully specifies the default
+    data stream and "is the equivalent of "filename"", and a colon names an alternate stream.
+    https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams
+    "Naming Files, Paths, and Namespaces" lists the colon, NUL and characters 1 through 31 as reserved.
     """
     def name(key, default):
         value = outputs.get(key, default)
@@ -31,6 +37,9 @@ def output_paths(cfg, outputs, default_directory, default_summary, *, html=False
             if part not in (".", "..") and part != part.rstrip(" ."):
                 raise ValueError(f"{key} component {part!r} ends in a space or a period, "
                                  "which Windows drops; it can alias another file")
+            if ":" in part or any(ord(ch) < 32 for ch in part):
+                raise ValueError(f"{key} component {part!r} holds a colon or a control character; "
+                                 "Windows reserves them, and 'name::$DATA' opens 'name'")
         return value
 
     directory = Path(cfg.get("_config_dir_path", Path.cwd())) / name("directory", default_directory)

@@ -277,10 +277,17 @@ def test_output_collisions_are_refused_before_writes(tmp_path, outputs):
     dict(summary_json="case.json", report_html="case.json "), dict(summary_json="case.json", report_html="case.json."),
     dict(summary_json="case.json", report_html="CASE.JSON"), dict(summary_json="input.json "),
     dict(report_html="input.json.."), dict(directory="out ", summary_json="a.json"),
-    dict(summary_json="out./case.json"), dict(summary_json="case.json", report_html="sub/../case.json. ")])
+    dict(summary_json="out./case.json"), dict(summary_json="case.json", report_html="sub/../case.json. "),
+    dict(summary_json="case.json", report_html="case.json::$DATA"),
+    dict(summary_json="case.json::$DATA", report_html="case.json"),
+    dict(summary_json="case.json", report_html="case.json:s"), dict(directory="out:s", summary_json="a.json"),
+    dict(summary_json="case.json", report_html="case.json\t")])
 def test_windows_aliases_are_refused_before_writes(tmp_path, outputs):
     # second reader, round 2, point 2: Windows drops a trailing space or period from each path
-    # component and compares names without case, so these names reach one file there
+    # component and compares names without case, so these names reach one file there.
+    # Round 3, point 1: "case.json::$DATA" is the default data stream of case.json (Microsoft,
+    # "File Streams (Local File Systems)"), so a colon in a component is refused; so are control
+    # characters, which Windows reserves in names and which would fail only after the JSON write.
     from digitalmodel.code_sensitivity.workflow import router
 
     source = tmp_path / "input.json"
