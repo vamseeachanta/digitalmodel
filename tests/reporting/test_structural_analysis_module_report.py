@@ -188,11 +188,15 @@ def assert_manifest(directory):
     manifest = json.loads((directory / "manifest.json").read_text())
     assert set(manifest["artifacts"]) == ARTIFACTS - {"manifest.json"}
     assert manifest["reviewed_source_revision"] == REVISION
-    # #8557: the revision is a commit of main holding the calculation source,
-    # revision D (#6112) included.
-    assert manifest["reviewed_source_revision_role"] == "holds the bound package sources"
-    assert "package files" in manifest["calculation_source"]
+    # #8557: the revision is a commit of main holding the calculation of
+    # revisions A to D. #8978: it is the calculation baseline, not the holder
+    # of the hashed bytes, which are the current files.
+    assert manifest["reviewed_source_revision_role"] == "calculation baseline of revisions A to D"
     assert "#6112" in manifest["calculation_source"]
+    assert manifest["sources_basis"] == "current bytes at the commit that carries this manifest"
+    differs = manifest["sources_differing_from_baseline"]
+    assert set(differs) <= set(manifest["sources"])
+    assert "#8970" in differs["src/digitalmodel/structural/analysis/wall_thickness.py"]
     assert manifest["sources"]
     for name, digest in manifest["artifacts"].items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == digest
@@ -276,10 +280,31 @@ def test_report_links_and_required_sections():
         assert all(html_value in page for html_value in (change["revision"], change["date"]))
         assert change["change"].replace("'", "&#x27;") in page
     changes = json.loads((REPORT / "changes.json").read_text())
-    assert changes[-2]["revision"] == "D" and "#6112" in changes[-2]["change"]
-    assert changes[-1]["revision"] == "E" and "#8557" in changes[-1]["change"]
-    assert "a commit of main that holds the package files hashed" in page
+    assert changes[-3]["revision"] == "D" and "#6112" in changes[-3]["change"]
+    assert changes[-2]["revision"] == "E" and "#8557" in changes[-2]["change"]
+    assert changes[-1]["revision"] == "F" and "#8970" in changes[-1]["change"]
+    assert "a commit of main that holds the package files hashed" not in page
+    assert "Calculation baseline: <code>" + REVISION in page
+    assert "differs from the baseline: #8970" in page
     assert "Public package source at reviewed revision" not in page
+
+
+def test_baseline_claim_matches_git_history():
+    """#8978: each hashed file is byte-identical at the baseline unless listed.
+
+    Needs the baseline commit in the local history; a shallow clone skips.
+    """
+    manifest = json.loads((REPORT / "manifest.json").read_text())
+    differs = manifest["sources_differing_from_baseline"]
+    probe = subprocess.run(["git", "cat-file", "-e", f"{REVISION}^{{commit}}"],
+                           cwd=ROOT, capture_output=True)
+    if probe.returncode:
+        pytest.skip("baseline commit not in local history")
+    for path, digest in manifest["sources"].items():
+        shown = subprocess.run(["git", "show", f"{REVISION}:{path}"], cwd=ROOT,
+                               capture_output=True, check=True).stdout
+        same = hashlib.sha256(shown).hexdigest() == digest
+        assert same == (path not in differs), path
 
 
 def test_index_points_to_report():

@@ -8,5 +8,10 @@
     "change": "F1 fixed: models.finite and the OperatingPoint heading check refuse booleans, so added_shaft_power(True, True, propulsive_efficiency=True) raises ValueError instead of returning 1.0 W; module tests that fail on revision A cover Ship, OperatingPoint, RegularWaves and added_shaft_power. No reported value changes. F2 stays open.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "F2 covers energy and example. Added a hand calculation, a public SailSim M7 comparison and both example sea states. Reject invalid wave and spectral inputs, overflow and inconsistent example rows. H1 to H4 are unchanged.",
+    "date": "2026-12-26",
+    "revision": "C"
   }
 ]
