@@ -112,7 +112,8 @@ def test_rounded_decay_extrema():
 
 
 def test_interrupted_harmonic_with_constant_moment():
-    t = np.delete(np.linspace(0, 60, 601), np.s_[300:310])
+    # The 0.6 s gap is below T/16 but biases a separate sine/cosine projection.
+    t = np.delete(np.linspace(0, 60, 601), np.s_[300:305])
     omega = 2 * math.pi / 10
     result = forced_roll_coefficients(
         t, 0.1 * np.sin(omega*t), 1000 - 10 * omega * np.cos(omega*t), omega
