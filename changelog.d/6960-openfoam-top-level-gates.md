@@ -1,0 +1,1 @@
+- The analysis-criteria operator coverage register lists five top-level `solvers/openfoam` gate modules. `ladder_mesh_gate.py` is signed by design. `vent_runup.py`, `phase_volume_gate.py`, `convergence_guard.py` and `heat_run_monitor.py` are gaps with follow-ups #8980, #8981, #8982 and #8984 (part of #6960).

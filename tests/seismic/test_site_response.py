@@ -422,7 +422,9 @@ def test_strain_record_of_large_magnitude_scales_bit_for_bit():
 
 
 def test_strain_beyond_the_float_range_names_the_magnitude_not_the_phase():
-    """1e307 m/s2 for 2 s at density 2000: stress about 2.5e5*1e307, over the range."""
+    """Check the mid-depth stress scale at unit acceleration before scaling by 1e307."""
+    _, stress = layer_strain_stress([1.0] * 200, 0.01, **UNIFORM)
+    assert stress[0, 100] == pytest.approx(2.5e4, rel=1e-5)  # 2000 kg/m³ × 12.5 m × 1 m/s²
     with pytest.raises(ValueError, match="strain or stress exceeds floating-point range"):
         layer_strain_stress([1e307] * 200, 0.01, **UNIFORM)
 
