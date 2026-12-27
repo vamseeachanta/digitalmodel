@@ -163,6 +163,7 @@ from digitalmodel.data_systems.engineering_databases import (
     _unique_pairs,
     _UniqueSafeLoader,
 )
+from digitalmodel.common import validate
 from digitalmodel.parametrics.case_spec import full_factorial, validate_case_spec
 
 DATABASE = "wave_scatter"
@@ -468,20 +469,53 @@ def read_hourly(path: str | Path = NDBC_44008_2023) -> list[dict[str, Any]]:
     return rows
 
 
+def _utc_instant(value: object) -> datetime:
+    """A timezone-aware ``datetime`` as the same instant in UTC; anything else is refused."""
+    if not isinstance(value, datetime) or value.utcoffset() is None:
+        raise TypeError(f"time_utc must be a timezone-aware datetime, got {value!r}")
+    return value.astimezone(timezone.utc)
+
+
+def _wave_value(name: str, value: object, check: Any) -> float | None:
+    """``None`` or NaN mean a missing value; anything else must pass ``check``."""
+    if value is None:
+        return None
+    number = validate.real(name, value)
+    if math.isnan(number):
+        return None
+    return check(name, value)
+
+
 def record_summary(rows: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Record length, valid pairs and gaps of an hourly record.
 
     The record runs from the first to the last timestamp. Hours absent from the
     file count as missing, as do hours without both ``Hs`` and ``Tp``.
+
+    Accepted input domain, per row:
+
+    - ``time_utc``: a timezone-aware ``datetime`` on a whole hour from the first
+      row. Any offset is converted to UTC before it is compared or written, so
+      ``start_utc`` and ``end_utc`` are UTC instants. A naive ``datetime``, a
+      ``date`` without a time, a ``time``, ``numpy.datetime64``, text and numbers
+      are refused (``TypeError``).
+    - ``hs_m`` and ``tp_s``: ``None`` or NaN mark a missing value. Otherwise a
+      real scalar (Python or NumPy integer or float, ``Decimal``) checked by
+      ``digitalmodel.common.validate``: ``Hs`` finite and at least zero, ``Tp``
+      finite and greater than zero. Booleans, NumPy booleans, masked entries,
+      infinities, complex numbers, ``timedelta`` and ``numpy.timedelta64``,
+      datetimes, text and arrays are refused.
     """
     if not rows:
         raise ValueError("empty record")
-    times = [row["time_utc"] for row in rows]
+    times = [_utc_instant(row["time_utc"]) for row in rows]
     if any(b <= a for a, b in zip(times, times[1:])):
         raise ValueError("timestamps must be strictly increasing")
     if any((t - times[0]) % _HOUR for t in times):
         raise ValueError("timestamps must lie on whole hours from the first")
-    valid = {row["time_utc"] for row in rows if row["hs_m"] is not None and row["tp_s"] is not None}
+    pairs = [(_wave_value("hs_m", row["hs_m"], validate.non_negative),
+              _wave_value("tp_s", row["tp_s"], validate.positive)) for row in rows]
+    valid = {t for t, (hs, tp) in zip(times, pairs) if hs is not None and tp is not None}
     hours = int((times[-1] - times[0]) / _HOUR) + 1
     gaps: list[int] = []
     run = 0
@@ -1184,8 +1218,13 @@ RECORD_BUILDERS = (build_record, build_dotwa_rottnest_record, build_dotwa_exmout
 def load_wave_scatter(directory: str | Path = DEFAULT_CATALOGUE) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation`` mapping.
 
-    Beyond the schema: the count table matches the edges, its total equals
-    ``valid_hours``, and valid plus missing hours equal the record length.
+    Accepted input: a directory holding ``schema.json``, ``data.json`` and
+    ``sources.yml``; JSON numbers must be finite. Beyond the schema: the count
+    table matches the edges, its total equals ``valid_hours``, valid plus
+    missing hours equal the record length, ``record_hours`` equals the hours
+    from ``start_utc`` to ``end_utc`` inclusive (both ``YYYY-MM-DDTHH:MM:SSZ``),
+    and the gap count and longest gap are possible for the missing and valid
+    hours (``_check_gaps``).
 
     Raises:
         CatalogueValidationError: files, schema, citations or values fail.
@@ -1257,10 +1296,7 @@ def _check_row(row: dict[str, Any]) -> None:
         raise CatalogueValidationError("count table total differs from valid hours")
     if record["valid_hours"] + record["missing_hours"] != record["record_hours"]:
         raise CatalogueValidationError("valid and missing hours do not sum to the record")
-    if (record["gap_count"] == 0) != (record["missing_hours"] == 0) or (
-        record["longest_gap_hours"] > record["missing_hours"]
-    ):
-        raise CatalogueValidationError("gap summary disagrees with missing hours")
+    _check_gaps(record)
     direction = row["wave_direction"]
     if direction is not None:
         table = direction["counts"]
@@ -1286,6 +1322,35 @@ def _check_row(row: dict[str, Any]) -> None:
         ):
             raise CatalogueValidationError(
                 "Tp-by-direction table total differs from the direction table's valid hours")
+
+
+def _check_gaps(record: dict[str, Any]) -> None:
+    """Refuse a record summary that no hourly record can produce.
+
+    With ``n`` record hours, ``v`` valid, ``m`` missing in ``g`` gaps: ``n`` is
+    the hour count from ``start_utc`` to ``end_utc`` inclusive; ``g`` is 0
+    exactly when ``m`` is 0; each gap holds at least one hour (``g <= m``) and
+    two gaps are separated by at least one valid hour (``g <= v + 1``); the
+    longest gap is at least the average, ``ceil(m / g)``, and at most what the
+    other ``g - 1`` gaps of one hour leave, ``m - g + 1``.
+    """
+    try:
+        start = _parse_time(record["start_utc"])
+        end = _parse_time(record["end_utc"])
+    except ValueError:
+        raise CatalogueValidationError("record start and end must be YYYY-MM-DDTHH:MM:SSZ") from None
+    if end < start or (end - start) % _HOUR:
+        raise CatalogueValidationError("record end must be a whole number of hours after its start")
+    if record["record_hours"] != (end - start) // _HOUR + 1:
+        raise CatalogueValidationError("record hours differ from the hours from start to end")
+    gaps, missing, longest = (record["gap_count"], record["missing_hours"],
+                              record["longest_gap_hours"])
+    if (gaps == 0) != (missing == 0) or gaps > missing or gaps > record["valid_hours"] + 1:
+        raise CatalogueValidationError("gap count disagrees with missing and valid hours")
+    if gaps and not -(-missing // gaps) <= longest <= missing - gaps + 1:
+        raise CatalogueValidationError("longest gap disagrees with gap count and missing hours")
+    if not gaps and longest != 0:
+        raise CatalogueValidationError("longest gap of a record without gaps must be 0")
 
 
 def _check_components(row: dict[str, Any]) -> None:
