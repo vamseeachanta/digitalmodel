@@ -162,3 +162,23 @@ def test_power_in_requires_positive_frequency(frequency):
     assert long_riser.power_in(1, 0.2, z, u) == pytest.approx((1, 172.8))
     with pytest.raises(ValueError, match="frequency"):
         long_riser.power_in(frequency, 0.2, z, u)
+
+
+def test_echo_fallback_does_not_overwrite_existing_file(tmp_path):
+    """Second reader, round 2: an independent riser_echo.yml must survive."""
+    cfg = _riser(tmp_path, [(0, 6)])
+    source = tmp_path / "riser.yml"
+    original = "# original\nproject: example\n"
+    source.write_text(original, encoding="utf-8")
+    other = tmp_path / "riser_echo.yml"
+    second = "project: second-design\n"
+    other.write_text(second, encoding="utf-8")
+    cfg["_config_file_path"] = str(source)
+    cfg["viv_screening"]["output_dir"] = "."
+    result = router(cfg)
+    save_echo(result)
+    save_echo(result)
+    assert source.read_text(encoding="utf-8") == original
+    assert other.read_text(encoding="utf-8") == second
+    for name in ("riser_echo_2.yml", "riser_echo_3.yml"):
+        assert "screening_status" in (tmp_path / name).read_text(encoding="utf-8")

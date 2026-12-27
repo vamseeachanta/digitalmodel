@@ -491,9 +491,21 @@ def save_echo(cfg: dict) -> None:
     }
     path = _output_dir(cfg, cfg["viv_screening"]) / f"{_input_stem(cfg)}.yml"
     path.parent.mkdir(parents=True, exist_ok=True)
+    text = yaml.safe_dump(echo, sort_keys=False)
     source = cfg.get("_config_file_path")
     if source and path.exists() and Path(source).exists() and path.samefile(source):
-        path = path.with_name(f"{path.stem}_echo.yml")
-        if path.exists() and path.samefile(source):
-            raise ValueError("viv_screening echo would overwrite the input")
-    path.write_text(yaml.safe_dump(echo, sort_keys=False), encoding="utf-8")
+        # The echo would replace its own input. Write a fallback name with
+        # exclusive creation so no existing file (an independent
+        # <stem>_echo.yml or a hard link to the input) is ever replaced.
+        stem = path.stem
+        for index in range(1, 1000):
+            suffix = "_echo" if index == 1 else f"_echo_{index}"
+            candidate = path.with_name(f"{stem}{suffix}.yml")
+            try:
+                with candidate.open("x", encoding="utf-8") as stream:
+                    stream.write(text)
+                return
+            except FileExistsError:
+                continue
+        raise ValueError(f"viv_screening echo: no free name beside {path.name}")
+    path.write_text(text, encoding="utf-8")
