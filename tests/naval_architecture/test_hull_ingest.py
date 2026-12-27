@@ -681,3 +681,58 @@ def test_publish_error_rolls_back_hull(out_dir, monkeypatch):
     with pytest.raises(OSError, match="manifest unavailable"):
         _ingest(box_hull(20, 4, 2), out_dir)
     assert {p.name: p.read_bytes() for p in out_dir.iterdir()} == before
+
+
+def test_failed_restore_keeps_the_earlier_outputs(out_dir, monkeypatch):
+    # Second-reader case (PR #9212): the manifest replace and the restore of
+    # the STL both fail. The earlier STL must survive and be named.
+    from digitalmodel.naval_architecture.hull_ingest import PublishRecoveryError
+
+    _ingest(box_hull(10, 4, 2), out_dir)
+    before = {p.name: p.read_bytes() for p in out_dir.iterdir()}
+    replace = Path.replace
+
+    def fail(source, target):
+        if Path(target).suffix == ".json" or "previous" in source.parent.name:
+            raise PermissionError("locked")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail)
+    with pytest.raises(PublishRecoveryError, match="kept in") as caught:
+        _ingest(box_hull(20, 4, 2), out_dir)
+    monkeypatch.undo()
+    recovery = caught.value.recovery_dir
+    assert str(recovery) in str(caught.value)
+    assert recovery.parent == out_dir and recovery.is_dir()
+    stls = [name for name in before if name.endswith(".stl")]
+    assert stls
+    for name in stls:
+        assert (recovery / name).read_bytes() == before[name]
+    jsons = [name for name in before if name.endswith(".json")]
+    for name in jsons:
+        assert (out_dir / name).read_bytes() == before[name]
+
+
+def _sloping_deck():
+    # Second-reader case (PR #9212): box_hull(10, 4, 2) with z -> z(1 + x/20),
+    # a closed hull whose deck rises from 2 m aft to 3 m forward.
+    return [tuple((x, y, z * (1 + x / 20)) for x, y, z in tri) for tri in box_hull(10, 4, 2)]
+
+
+@pytest.mark.parametrize("draft", [None, 3.0, 3.1])
+def test_sloping_deck_top_contact_is_fully_submerged(out_dir, draft):
+    # The 3 m plane touches only the high deck edge at x = 10 m. Volume
+    # = 4 x integral of 2(1 + x/20) dx over 0..10 = 4 x 25 = 100 m³.
+    manifest = ingest_triangles(_sloping_deck(), out_dir, units_in="m",
+                                forward="+x", draft_m=draft)
+    assert manifest.lpp_m == pytest.approx(10)
+    assert manifest.displacement_m3 == pytest.approx(100)
+    assert manifest.length_measure.startswith("fully submerged")
+
+
+def test_sloping_deck_mid_draft_uses_the_waterline(out_dir):
+    manifest = ingest_triangles(_sloping_deck(), out_dir, units_in="m",
+                                forward="+x", draft_m=2.5)
+    # 2.5 m cuts the deck at x = 20(2.5/2 - 1) = 5 m; the waterline runs 0..5 m.
+    assert manifest.lpp_m == pytest.approx(5)
+    assert manifest.length_measure.startswith("waterline length")

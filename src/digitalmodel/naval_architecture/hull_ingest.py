@@ -54,7 +54,7 @@ import math
 import shutil
 from contextlib import contextmanager
 from numbers import Real
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
@@ -188,6 +188,17 @@ _AXIS_NAMES = ("x", "y", "z")
 
 class HullIngestError(Exception):
     """Base class for every failure this stage raises deliberately."""
+
+
+class PublishRecoveryError(HullIngestError, OSError):
+    """Publishing failed and some earlier outputs could not be restored.
+
+    ``recovery_dir`` keeps the earlier copies of those outputs.
+    """
+
+    def __init__(self, message: str, recovery_dir: Path):
+        super().__init__(message)
+        self.recovery_dir = recovery_dir
 
 
 class MissingCadDependencyError(HullIngestError):
@@ -1191,14 +1202,18 @@ def _require_separate_shells(tris: Sequence[Tri]) -> None:
 
 @contextmanager
 def _staged_outputs(out: Path):
-    """Finish every file before publishing. Restore earlier files on a failed replace."""
+    """Finish every file before publishing. Restore earlier files on a failed replace.
+
+    Earlier outputs are copied to a backup folder outside the staging folder.
+    If any restore fails, the remaining outputs are still restored, the backup
+    folder is kept and PublishRecoveryError names it.
+    """
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out) as directory:
         stage = Path(directory)
         yield stage
         files = sorted(stage.iterdir(), key=lambda p: p.suffix == ".json")
-        backup = stage / "previous"
-        backup.mkdir()
+        backup = Path(mkdtemp(prefix=".hull-ingest-previous-", dir=out))
         published = []
         try:
             for source in files:
@@ -1207,14 +1222,26 @@ def _staged_outputs(out: Path):
                     shutil.copy2(target, backup / source.name)
                 source.replace(target)
                 published.append(target)
-        except OSError:
+        except OSError as error:
+            failed = []
             for target in reversed(published):
                 previous = backup / target.name
-                if previous.exists():
-                    previous.replace(target)
-                else:
-                    target.unlink()
+                try:
+                    if previous.exists():
+                        previous.replace(target)
+                    else:
+                        target.unlink()
+                except OSError:
+                    failed.append(target.name)
+            if failed:
+                raise PublishRecoveryError(
+                    f"publishing failed ({error}); restoring {', '.join(sorted(failed))} "
+                    f"failed; the earlier copies are kept in {backup}",
+                    backup,
+                ) from error
+            shutil.rmtree(backup, ignore_errors=True)
             raise
+        shutil.rmtree(backup, ignore_errors=True)
 
 
 def ingest_triangles(
@@ -1462,6 +1489,16 @@ def ingest_triangles(
     # --- measure ----------------------------------------------------------- #
     wet = _waterline_points(tris, waterline_z)
     line = [p[0] for p in wet if p[2] == waterline_z]
+    if line and max(line) - min(line) <= tolerance:
+        # The plane only touches the hull at one station (a sloping deck's
+        # high edge, say). At the top of the hull that is the fully submerged
+        # case; anywhere else the length is undefined, so refuse it.
+        if waterline_z < hi[2] - tolerance:
+            raise HullIngestError(
+                f"the waterline at {waterline_z:g} m meets the hull at a single "
+                "station; give a draft_m that cuts the hull"
+            )
+        line = []
     if wet:
         lpp = max(line) - min(line) if line else hi[0] - lo[0]
         beam = max(p[1] for p in wet) - min(p[1] for p in wet)
