@@ -322,6 +322,8 @@ def flowline_diameter_sweep(
 
     ``selected`` is the smallest passing size (``None`` if none passes).
     """
+    if abs(elevation_change_m) > length_m:
+        raise ValueError("absolute elevation_change_m cannot exceed length_m")
     if inlet_pressure_kpa <= target_arrival_pressure_kpa:
         raise ValueError(
             "inlet_pressure_kpa must exceed target_arrival_pressure_kpa "
@@ -385,12 +387,14 @@ def flowline_diameter_sweep(
     }
 
 
-def _co_located_rate(model: FieldLayoutModel, asset_id: str) -> Optional[float]:
+def _co_located_rate(
+    model: FieldLayoutModel, asset_id: str, connected: set[str]
+) -> Optional[float]:
     """Summed rate of OTHER rated assets at the same plan position, if any."""
     asset = model.asset(asset_id)
     total, found = 0.0, False
     for other in model.assets:
-        if other.asset_id == asset.asset_id or other.rate_m3_per_day is None:
+        if other.asset_id in connected or other.asset_id == asset_id or other.rate_m3_per_day is None:
             continue
         if (
             abs(other.x_m - asset.x_m) <= CO_LOCATION_TOLERANCE_M
@@ -414,15 +418,16 @@ def _asset_throughput(
     ``visiting`` guards against connection-graph cycles.
     """
     asset = model.asset(asset_id)
+    incoming = [c for c in model.connections if c.kind in kinds and c.to_id == asset_id]
     own = asset.rate_m3_per_day
     if own is None:
-        own = _co_located_rate(model, asset_id)
+        own = _co_located_rate(model, asset_id, {c.from_id for c in incoming})
     total = own or 0.0
-    for conn in model.connections:
-        if conn.kind in kinds and conn.to_id == asset_id:
-            inflow = _connection_rate(model, conn, kinds, visiting)
-            if inflow is not None:
-                total += inflow
+    for conn in incoming:
+        inflow = _connection_rate(model, conn, kinds, visiting)
+        if inflow is None:
+            return None
+        total += inflow
     return total if total > 0.0 else None
 
 

@@ -169,10 +169,110 @@
       "field_life_years": 20,
       "n_wells": 10
     },
+    "recovery_comparison": [
+      {
+        "access_class": "dry_tree_tlp",
+        "cumulative_oil_bbl": 30000000.0,
+        "name": "A",
+        "ooip_bbl": 100000000.0,
+        "play": "Play P",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 10,
+        "well_count_unit": "wells"
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cumulative_oil_bbl": 8000000.0,
+        "name": "B",
+        "ooip_bbl": 40000000.0,
+        "play": "Play P",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 4,
+        "well_count_unit": "wells"
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cumulative_oil_bbl": 5000000.0,
+        "name": "C",
+        "ooip_bbl": 50000000.0,
+        "play": "Play Q",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 5,
+        "well_count_unit": "wells"
+      },
+      {
+        "access_class": "dry_tree_spar",
+        "cumulative_oil_bbl": 6000000.0,
+        "name": "D",
+        "ooip_bbl": 30000000.0,
+        "play": "Play P",
+        "producing_years": 10.0,
+        "production_scope": "field",
+        "well_count": 4,
+        "well_count_unit": "wells"
+      }
+    ],
     "tight_lwi_days_per_year": 25.0
   },
   "lwi_demand_per_well": 4.0,
   "mobilisation_delta_days": 490.0,
+  "recovery_comparison": {
+    "architecture_effect_separable": true,
+    "caveats": [
+      "architecture and play are confounded in Play Q: each holds one architecture only, so its per-well difference against another play mixes architecture with reservoir quality"
+    ],
+    "production_scope": "field",
+    "rows": [
+      {
+        "access_class": "dry_tree_tlp",
+        "cum_per_well_bbl": 3000000.0,
+        "cum_per_well_year_bbl": 300000.0,
+        "cumulative_oil_bbl": 30000000.0,
+        "name": "A",
+        "play": "Play P",
+        "recovery_factor": 0.3,
+        "well_count": 10
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cum_per_well_bbl": 2000000.0,
+        "cum_per_well_year_bbl": 200000.0,
+        "cumulative_oil_bbl": 8000000.0,
+        "name": "B",
+        "play": "Play P",
+        "recovery_factor": 0.2,
+        "well_count": 4
+      },
+      {
+        "access_class": "subsea_hub_spoke",
+        "cum_per_well_bbl": 1000000.0,
+        "cum_per_well_year_bbl": 100000.0,
+        "cumulative_oil_bbl": 5000000.0,
+        "name": "C",
+        "play": "Play Q",
+        "recovery_factor": 0.1,
+        "well_count": 5
+      },
+      {
+        "access_class": "dry_tree_spar",
+        "cum_per_well_bbl": 1500000.0,
+        "cum_per_well_year_bbl": 150000.0,
+        "cumulative_oil_bbl": 6000000.0,
+        "name": "D",
+        "play": "Play P",
+        "recovery_factor": 0.2,
+        "well_count": 4
+      }
+    ],
+    "undefined_ratio_plays": [],
+    "well_count_unit": "wells",
+    "within_play_dry_to_subsea_ratio": {
+      "Play P": 1.285714285714
+    }
+  },
   "subsea": {
     "events": {
       "light_well_intervention": [

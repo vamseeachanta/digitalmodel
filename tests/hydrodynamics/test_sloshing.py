@@ -204,6 +204,19 @@ def test_api650_convective_period_refuses_underflowed_depth_ratio():
         s.api650_convective_period(1e300, 1e-300)
 
 
+@pytest.mark.parametrize("field", ["diameter", "fill_height"])
+@pytest.mark.parametrize("ticks", [20, "NaT"])
+def test_api650_refuses_temporal_lengths(field, ticks):
+    np = pytest.importorskip("numpy")
+    dims = {"diameter": 40.0, "fill_height": 20.0}
+    dims[field] = np.timedelta64(ticks, "ns")
+    with pytest.raises(ValueError, match=field):
+        s.api650_convective_period(**dims)
+    with pytest.raises(ValueError):
+        s.router({"geometry": "cylindrical", "diameter": dims["diameter"],
+                  "fill_depth": dims["fill_height"], "excitation_periods": [6.4]})
+
+
 def test_api650_convective_period_accepts_numpy_integers():
     np = pytest.importorskip("numpy")
     assert s.api650_convective_period(np.int64(40), np.int64(20)) == pytest.approx(
