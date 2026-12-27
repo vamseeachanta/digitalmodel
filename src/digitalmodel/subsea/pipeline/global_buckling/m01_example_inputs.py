@@ -12,6 +12,8 @@ case specs of :func:`buckling_cases.expand_cases`.
 
 Method notes:
 
+- ``sleepers.buoy_origin_x_m`` gives the global x coordinates of the sleeper
+  buoy origins. Each buoy carries two supports at local offsets of ±10 m.
 - The linear thermal expansion coefficient is (factor - 1) / temperature from
   the model's "Expansion table steel"; the reader refuses a table that is not
   linear through (0, 1).
@@ -170,7 +172,7 @@ def read_m01_inputs(variant: str, examples: str | Path = EXAMPLES) -> dict[str, 
                 [float(x), float(y)] for x, y in profile["IndependentValue, DependentValue"]],
         },
         "sleepers": {
-            "x_m": [float(b["InitialPosition"][0]) for b in sleepers],
+            "buoy_origin_x_m": [float(b["InitialPosition"][0]) for b in sleepers],
             "support_lateral_friction": float(friction[0][2]),
         },
         "contents": NOT_ESTABLISHED,
@@ -237,13 +239,20 @@ def m01_cases(
     at both ends.
 
     Domain: ``gravity_m_s2`` as :func:`m01_pipe`. The four ranges are
-    one-dimensional, non-empty sequences or arrays of finite real numbers
-    (``validate.non_negative_values``: booleans, masked entries, NaN, None,
-    time, complex and text entries are refused); temperature rises and
+    one-dimensional, non-empty iterables of finite real numbers: sequences,
+    arrays or one-pass iterables such as iterators and generators, each read
+    once into a tuple (a scalar or None is refused with TypeError). The
+    entries are checked with ``validate.non_negative_values``: booleans,
+    masked entries, NaN, None, time, complex and text entries, and nested
+    (2-D) ranges are refused; temperature rises and
     frictions must also be positive, as ``expand_cases`` requires.
     ``variants`` is a tuple or list of ``VARIANTS`` keys (empty gives no
     cases).
     """
+    temperature_rises_K = tuple(temperature_rises_K)
+    internal_pressures_pa = tuple(internal_pressures_pa)
+    axial_frictions = tuple(axial_frictions)
+    lateral_frictions = tuple(lateral_frictions)
     if not isinstance(variants, (tuple, list)):
         raise TypeError(f"variants must be a tuple or list of {sorted(VARIANTS)}, got {variants!r}")
     for variant in variants:

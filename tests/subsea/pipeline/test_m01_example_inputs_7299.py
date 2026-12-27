@@ -68,8 +68,8 @@ def test_variant_geometry_spot_values():
     assert walk["line_length_m"] == 3000.0
     assert (lb["end_a"], lb["end_b"]) == ("Anchored", "Anchored")
     assert (walk["end_a"], walk["end_b"]) == ("Anchored", "Free")
-    assert lb["sleepers"]["x_m"] == [250.0, 750.0]
-    assert walk["sleepers"]["x_m"] == [250.0, 750.0, 1250.0, 1750.0, 2250.0, 2750.0]
+    assert lb["sleepers"]["buoy_origin_x_m"] == [250.0, 750.0]
+    assert walk["sleepers"]["buoy_origin_x_m"] == [250.0, 750.0, 1250.0, 1750.0, 2250.0, 2750.0]
 
 
 def test_submerged_weight_is_the_hand_value():
@@ -449,3 +449,32 @@ def test_evaluate_case_refuses_bad_seabed_range(bad):
     case["geometry"]["seabed_elevation_range_m"] = bad
     with pytest.raises((ValueError, TypeError)):
         evaluate_case(case)
+
+
+def test_one_pass_ranges_apply_to_both_models():
+    cases = m01_cases(gravity_m_s2=G, temperature_rises_K=iter([40, 70, 100]),
+                      internal_pressures_pa=iter([0, 1e7]), axial_frictions=iter([0.5]),
+                      lateral_frictions=iter([0.5]))
+    assert len(cases) == 12
+    assert [c["load_case"] for c in cases[:6]] == [c["load_case"] for c in cases[6:]]
+
+
+@pytest.mark.parametrize("make", [iter, lambda v: (x for x in v), tuple, np.array])
+def test_m01_cases_accepts_one_pass_and_sequence_ranges(make):
+    # Main #9205 reads each range once into a tuple; the PR's validation
+    # then runs on that tuple, so iterators and generators pass it.
+    cases = m01_cases(gravity_m_s2=G, temperature_rises_K=make([40.0, 70.0]),
+                      internal_pressures_pa=make([0.0]), axial_frictions=make([0.5]),
+                      lateral_frictions=make([0.5]), variants=("walking",))
+    assert [c["load_case"]["temperature_rise_K"] for c in cases] == [40.0, 70.0]
+
+
+@pytest.mark.parametrize("bad", [
+    iter([40.0, np.nan]), iter([True]), iter([None]), iter(["40"]), iter([]),
+    (x for x in [40.0, -1.0]), iter([[40.0]]), iter([np.timedelta64(40, "s")]),
+    np.ma.masked_array([40.0, 70.0], mask=[0, 1]), [], "40", None, np.int32(40),
+])
+def test_m01_cases_refuses_bad_one_pass_ranges(bad):
+    with pytest.raises((ValueError, TypeError)):
+        m01_cases(gravity_m_s2=G, temperature_rises_K=bad, internal_pressures_pa=[0.0],
+                  axial_frictions=[0.5], lateral_frictions=[0.5], variants=("walking",))

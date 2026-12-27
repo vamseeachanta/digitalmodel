@@ -31,6 +31,17 @@ itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
 fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
 refused instead of returning NaN in a bin with samples).
 
+Revision `I` reviews `recalibrate`: a measured heave of 2 x + 0.5 against the
+forecast x gives gain 2 and bias 0.5, worked by hand, and F21 is fixed (a DOF
+with no finite measured and forecast pair is refused instead of giving NaN
+gain, bias and RMSE).
+
+Revision J reviews `reconcile`: heave 2t + 0.5 against a forecast of t gives
+the seam offset 8.5 m, bias 5.5 m and RMSE sqrt(239.75 / 7), and linear
+resampling of t squared gives roll bias -3/7, worked by hand. F22 is fixed
+(`min_overlap_samples` shall be an integer >= 1); F23 (NaN residuals without
+a warning) stays open.
+
 Rebuild from the repository root:
 
 ```sh
