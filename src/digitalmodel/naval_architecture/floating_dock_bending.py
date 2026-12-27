@@ -25,8 +25,8 @@ time values are refused (``digitalmodel.common.validate``).
 
 Not covered: the dock's section modulus and any allowable moment (these come
 from the dock's class rules or operating manual and are caller inputs),
-wave bending, hull form outside a box, and the distribution of the block
-reaction other than uniform over the blocked length.
+wave bending and hull form outside a box. A block reaction that is not
+uniform enters as strips from ``keel_block_load.uniform_strips``.
 """
 
 from __future__ import annotations
