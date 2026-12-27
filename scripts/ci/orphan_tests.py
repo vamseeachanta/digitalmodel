@@ -82,6 +82,9 @@ OPAQUE_STEPS = {
     "repo-structure": "45b010c487b5fcf76039",
     # #2554: the install step pins pytest, pytest-asyncio and pyyaml; no test command changed.
     "store-data-tests": "8546e02724881d7ca0e6",
+    # #8761: nightly and manual only; `make testmon-check` runs the whole tests/ tree under
+    # testmon as an advisory shadow and uploads .testmondata. It selects no PR test.
+    "testmon-shadow": "c0c996a49d2629be44b8",
     # c131: runs only when a Python file or this workflow changes.
     "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",
