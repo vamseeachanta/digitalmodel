@@ -19,9 +19,10 @@ Resistance per unit length (SI: m, N/m^3, N/m):
 - Eq. (B.3): ``Rmax = (1 + f Hc/D) g Hc D`` with ``Hc = H + D/2``, the depth to
   the pipe centre. It equals Eq. (B.1) plus ``g D^2 pi/8``, the soil the pipe
   displaces; both are reported so the spread is visible.
-- Mobilisation displacement: 0.005 to 0.010 times H (App. B.3.3 text). The
-  0.010 H upper limit is assumed and TO CONFIRM: two published reviews
-  attribute 0.005 to 0.008 H to F110 (2007) for peak mobilisation.
+- Mobilisation displacement: 0.005 to 0.010 times H, the text of App. B.3.3
+  (p. 44). Table B-2 of App. B.3.5 (p. 46) recommends the narrower 0.005 to
+  0.008 H for loose and for medium/dense sand. The full 0.005 to 0.010 H is
+  reported.
 
 Uplift factor f, friction angle phi in degrees:
 
@@ -76,13 +77,13 @@ F110 = "DNV-RP-F110 (October 2007)"
 F_RANGE = 0.38
 #: Mean above the lower bound, Eq. (B.9).
 F_MEAN_OFFSET = 0.19
-#: Mobilisation displacement as a fraction of H (F110 App. B.3.3 text). The
-#: upper limit 0.010 is assumed and TO CONFIRM (see ``MOBILISATION_NOTE``).
+#: Mobilisation displacement as a fraction of H, F110 App. B.3.3 (p. 44);
+#: Table B-2 (App. B.3.5, p. 46) recommends 0.005 to 0.008 for sand.
 MOBILISATION_FRACTION = (0.005, 0.010)
 MOBILISATION_NOTE = (
-    "0.005 H lower limit as F110 App. B.3.3; the 0.010 H upper limit is assumed, "
-    "TO CONFIRM: two published reviews attribute 0.005 to 0.008 H to DNV-RP-F110 "
-    "(2007) for peak mobilisation")
+    "0.005 to 0.010 H as DNV-RP-F110 (October 2007) App. B.3.3 (p. 44); its "
+    "Table B-2 (App. B.3.5, p. 46) recommends 0.005 to 0.008 H for loose and for "
+    "medium/dense sand")
 #: Provisions taken from F110 that have not been confirmed against a second source.
 SOURCE_STATUS = (
     "assumed, TO CONFIRM against the October 2007 edition: the App. B.3 clause "

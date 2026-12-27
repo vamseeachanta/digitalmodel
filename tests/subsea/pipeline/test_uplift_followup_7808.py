@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline.cover_screen import buried_pipe_cover_screen
+from digitalmodel.subsea.pipeline import uplift_resistance
 from digitalmodel.subsea.pipeline.uplift_resistance import (
     MOBILISATION_FRACTION,
     jetted_clay_uplift,
@@ -91,13 +92,22 @@ def test_smooth_pipe_near_90_deg_does_not_crash():
 
 # --- points 3 and 4: unconfirmed provisions are marked ---------------------------
 
-def test_mobilisation_upper_limit_marked_to_confirm():
+def test_mobilisation_range_cites_both_f110_statements():
+    # DNV-RP-F110 (Oct 2007) p. 44, App. B.3.3: "0.005-0.010 times the height H";
+    # p. 46, App. B.3.5, Table B-2: delta_f in [0.5 %, 0.8 %] H, loose and
+    # medium/dense sand. H = 1.2 m: 0.005 x 1.2 = 0.006 m, 0.010 x 1.2 = 0.012 m.
     r = sand_uplift_resistance(pipe_outer_diameter_m=0.5, cover_height_m=1.2,
                                submerged_unit_weight_n_per_m3=9000.0, uplift_factor=0.47)
     assert MOBILISATION_FRACTION == (0.005, 0.010)
     assert r["mobilisation_displacement_m"] == pytest.approx([0.006, 0.012], rel=1e-12)
     note = r["mobilisation_note"]
-    assert "TO CONFIRM" in note and "0.008" in note and "assumed" in note
+    assert "B.3.3" in note and "p. 44" in note and "0.005 to 0.010 H" in note
+    assert "Table B-2" in note and "B.3.5" in note and "p. 46" in note
+    assert "0.005 to 0.008 H" in note
+    for word in ("assumed", "TO CONFIRM", "published reviews"):
+        assert word not in note
+    doc = uplift_resistance.__doc__
+    assert "Table B-2" in doc and "upper limit is assumed" not in doc
 
 
 def test_unconfirmed_provisions_marked_in_results():
@@ -266,3 +276,20 @@ def test_jetted_clay_refuses_bad_wall_angle(bad):
                            trench_width_m=1.5, fluidised_height_m=2.0,
                            consolidation_coefficient_m2_per_year=2.0, time_years=1.0,
                            wall_friction_angle_deg=bad)
+
+
+def test_flotation_floor_refuses_numpy_and_bool_factors():
+    # Main's floor (#8652) after the merge: 1.0 is accepted, anything below or
+    # not a real number is refused whatever its NumPy type.
+    assert _screen(flotation_safety_factor=np.int32(1))["liquefied_backfill"]["required_ratio"] == 1.0
+    for bad in (0.5, np.float32(0.99), np.int32(0)):
+        with pytest.raises(ValueError, match="flotation_safety_factor"):
+            _screen(flotation_safety_factor=bad)
+    for bad in (True, np.bool_(True), np.timedelta64(2, "s"), "2"):
+        with pytest.raises((TypeError, ValueError), match="flotation_safety_factor"):
+            _screen(flotation_safety_factor=bad)
+
+
+def test_bedding_thicker_than_trench_refused_after_merge():
+    with pytest.raises(ValueError, match="must not exceed trench_depth_m"):
+        _screen(bedding_thickness_m=10.0)
