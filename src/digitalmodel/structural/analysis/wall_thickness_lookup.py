@@ -18,7 +18,7 @@ from typing import List, Optional
 import numpy as np
 import pandas as pd
 
-from digitalmodel.common.validate import non_negative
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -46,7 +46,13 @@ def _validate_grid_inputs(geometry, material, codes, safety_class, **steps):
     if any(not isinstance(c, DesignCode) or c not in CODE_REGISTRY for c in codes):
         raise ValueError("codes must contain registered DesignCode values")
     for name, count in steps.items():
-        if isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < 1:
+        # positive() refuses bool, timedelta64 and datetime64 before the
+        # integer test; np.timedelta64 subclasses np.signedinteger.
+        try:
+            positive(name, count)
+        except TypeError as exc:
+            raise ValueError(f"{name} must be a positive integer") from exc
+        if not isinstance(count, (int, np.integer)):
             raise ValueError(f"{name} must be a positive integer")
 
 

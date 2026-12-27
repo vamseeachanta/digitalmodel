@@ -221,7 +221,8 @@ def test_unsigned_pressures_keep_signed_burst_differential():
 
 @pytest.mark.parametrize("name, value", [
     ("wt_min", float("nan")), ("wt_min", False), ("wt_min", -0.01),
-    ("wt_max", 0.2), ("wt_max", None), ("wt_max", "0.02"),
+    ("wt_max", 0.2), ("wt_max", None), ("wt_max", "0.02"), ("wt_min", None),
+    ("wt_max", np.timedelta64(1)), ("wt_min", np.int32(0)),
     ("wt_steps", True), ("wt_steps", 0), ("wt_steps", None),
     ("internal_pressure", float("nan")), ("external_pressure", -1),
     ("codes", []), ("codes", ["ASME-B31.8"]), ("safety_class", "high"),
@@ -245,3 +246,47 @@ def test_empty_phase_run_has_no_utilisation_to_compare():
     for comparison in (empty, None):
         with pytest.raises(ValueError, match="comparison"):
             InteractiveReportBuilder().add_phase_comparison_chart(comparison)
+
+
+@pytest.mark.parametrize("od", [0.0603, 0.073, 0.080])
+def test_report_command_accepts_small_diameter_pipe(od, tmp_path):
+    from click.testing import CliRunner
+    from digitalmodel.structural.analysis.cli import cli
+
+    out = tmp_path / "report.html"
+    result = CliRunner().invoke(cli, [
+        "report", "--od", str(od), "--wt", "0.00554", "--codes", "ASME", "--output", str(out),
+    ])
+    assert result.exit_code == 0, result.output + repr(result.exception)
+    html = out.read_text()
+    assert "chart-util-vs-wt" in html and "chart-phase-comparison" in html
+
+
+@pytest.mark.parametrize("od, low_mm, high_mm", [
+    # wt_max = min(40, 0.45 OD); wt_min = min(10, wt_max / 4), in mm.
+    (0.0603, 6.78375, 27.135),   # 0.45 * 60.3 = 27.135; 27.135 / 4 = 6.78375
+    (0.080, 9.0, 36.0),          # 0.45 * 80 = 36; 36 / 4 = 9
+    (0.1143, 10.0, 40.0),        # 0.45 * 114.3 = 51.435 > 40, so unchanged
+])
+def test_default_sweep_follows_diameter(od, low_mm, high_mm):
+    builder = InteractiveReportBuilder()
+    builder.add_utilisation_vs_wt_chart(
+        geometry=PipeGeometry(od, 0.00554), material=PipeMaterial("synthetic", 400e6, 500e6),
+        internal_pressure=20e6, external_pressure=0, codes=[DesignCode.ASME_B31_8], wt_steps=3,
+    )
+    fig = builder._charts[0]["fig"]
+    x = list(fig.data[0].x)
+    assert x[0] == pytest.approx(low_mm)
+    assert x[-1] == pytest.approx(high_mm)
+    assert x[-1] < od * 1000 / 2
+
+
+def test_explicit_bounds_at_half_diameter_still_refused():
+    with pytest.raises(ValueError, match="half the outer diameter"):
+        _wall_chart(geometry=PipeGeometry(0.0603, 0.00554), wt_min=0.01, wt_max=0.04)
+
+
+@pytest.mark.parametrize("value", [np.timedelta64(3), np.datetime64(3, "D"), np.bool_(True), 3.0])
+def test_wall_chart_refuses_non_integer_step_counts(value):
+    with pytest.raises((TypeError, ValueError), match="wt_steps"):
+        _wall_chart(wt_steps=value)

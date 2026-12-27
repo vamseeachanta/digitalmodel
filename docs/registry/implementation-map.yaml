@@ -4166,13 +4166,13 @@ families:
     body_sha256: c971519c187689e54318f824d3cebcb4dc0cc1aa6f69786b904d7563082eaa97
   - path: src/digitalmodel/structural/analysis/wall_thickness_lookup.py
     symbol: MTLookupGenerator.generate
-    line: 81
+    line: 87
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 140819a847b204e886b2a356929c55c093a7d5734597bb967746b2b275d4656a
+    file_sha256: 7174e49f0797cf37956249fa1168c9cc0ea4b4d93f998c64e08da8cb47c04f4c
     body_sha256: f837188a2ce6a33419400756887391bbd7cb3863a32c3c1e0c12bb2296cb778e
   - path: &a40d72a877a src/digitalmodel/structural/analysis/wall_thickness_parametric.py
     symbol: ParametricSweep.run
@@ -52681,7 +52681,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/analysis/wall_thickness_interactive_report.py
   symbol: InteractiveReportBuilder.add_utilisation_vs_wt_chart
-  line: 79
+  line: 82
   families:
   - *a794c4a707f
   disposition: needs_review

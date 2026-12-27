@@ -48,6 +48,9 @@ from digitalmodel.structural.analysis.wall_thickness_phases import (
 
 logger = logging.getLogger(__name__)
 
+# Marks an omitted sweep bound; the bound is then derived from the diameter.
+_DIAMETER_DEFAULT = object()
+
 # Consistent color palette for codes
 CODE_COLORS = {
     "DNV-ST-F101": "#1f77b4",
@@ -84,18 +87,33 @@ class InteractiveReportBuilder:
         external_pressure: float,
         codes: List[DesignCode],
         safety_class: SafetyClass = SafetyClass.MEDIUM,
-        wt_min: float = 0.010,
-        wt_max: float = 0.040,
+        wt_min: float = _DIAMETER_DEFAULT,
+        wt_max: float = _DIAMETER_DEFAULT,
         wt_steps: int = 15,
     ):
         """Add a utilisation vs wall thickness overlay chart.
 
         One trace per (code, check) combination.
         Color = code, dash pattern = check type.
+
+        Accepted inputs: ``wt_min`` and ``wt_max`` are finite positive reals
+        (m) below half the outer diameter; omit them for the default (None is
+        refused); the
+        pressures are finite non-negative reals (Pa); ``wt_steps`` is a
+        positive integer. Booleans, NaN, text, timedelta and datetime values
+        are refused.
+
+        Default sweep (m): ``wt_max = min(0.040, 0.45 * OD)`` and
+        ``wt_min = min(0.010, wt_max / 4)``. For OD >= 88.9 mm this is the
+        former 10-40 mm range; a 60.3 mm OD gives 6.784-27.135 mm.
         """
         _validate_grid_inputs(geometry, material, codes, safety_class, wt_steps=wt_steps)
-        wt_min = positive("wt_min", wt_min)
+        if wt_max is _DIAMETER_DEFAULT:
+            wt_max = min(0.040, 0.45 * geometry.outer_diameter)
         wt_max = positive("wt_max", wt_max)
+        if wt_min is _DIAMETER_DEFAULT:
+            wt_min = min(0.010, wt_max / 4)
+        wt_min = positive("wt_min", wt_min)
         if max(wt_min, wt_max) >= geometry.outer_diameter / 2:
             raise ValueError("wt_min and wt_max must be below half the outer diameter")
         loads = DesignLoads(
