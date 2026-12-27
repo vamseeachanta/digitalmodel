@@ -60,6 +60,38 @@ def test_replaced_current_drops_base_rotation():
     assert spec.environment.raw_properties[key][1] == [50, 0.5, 90]
 
 
+@pytest.mark.parametrize("parameter", ["environment.current", "environment.current.profile"])
+def test_dotted_current_sweep_drops_base_rotation(parameter):
+    # Orcina current variation data. A dotted sweep that replaces the current
+    # or its whole profile must not keep the base row [100, 0.5, 90], which
+    # matches the new [100, 0.5] after the 200 m depth sweep (30° to 120°).
+    key = "CurrentDepth, CurrentFactor, CurrentRotation"
+    spec = _make_env_spec(current=dict(speed=2, profile=[[0, 1], [50, 0.5], [100, 0.2]]),
+                          raw_properties={key: [[0, 1, 0], [50, 0.5, 90], [100, 0.2, 60]]})
+    profile = [[0, 1], [100, 0.5], [200, 0.1]]
+    value = (dict(speed=1, direction=30, profile=profile)
+             if parameter == "environment.current" else profile)
+    campaign = CampaignSpec(base=spec, campaign={
+        "water_depths": [200], "sweeps": [dict(parameter=parameter, values=[value], alias="c")]},
+        output_naming="{base_name}_{water_depth}_{c}")
+    _, run = next(campaign.generate_run_specs())
+    env = _build(run)
+    assert env[key] == [[0, 1, 0], [100, 0.5, 0], [200, 0.1, 0]]
+    assert spec.environment.raw_properties[key][1] == [50, 0.5, 90]
+
+
+def test_dotted_single_row_sweep_keeps_other_rotations():
+    # Editing one row is not a replacement; untouched rows keep their rotation.
+    key = "CurrentDepth, CurrentFactor, CurrentRotation"
+    spec = _make_env_spec(current=dict(speed=2, profile=[[0, 1], [100, 0.5]]),
+                          raw_properties={key: [[0, 1, 0], [100, 0.5, 90]]})
+    campaign = CampaignSpec(base=spec, campaign={"sweeps": [dict(
+        parameter="environment.current.speed", values=[1.5], alias="v")]},
+        output_naming="{base_name}_{v}")
+    _, run = next(campaign.generate_run_specs())
+    assert _build(run)[key][-1] == [100, 0.5, 90]
+
+
 def test_global_azimuth_contract():
     # Orcina direction conventions. North at global 90°, bearing 30° goes to 60°.
     for model in (WaveTrain, Current, Wind):

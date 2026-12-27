@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.solvers.orcaflex.modular_generator.builders.context import BuilderContext
@@ -197,3 +198,88 @@ def test_named_support_diameter_kept_when_station_omits_it():
     assert used["Diameter"] / 2 == pytest.approx(0.60)
     assert used["Geometry"] == "Flat" and used["FlatSupportLength"] == 3
     assert types["Deck"]["Diameter"] == 1.2
+
+
+def _deck_spec(**station):
+    spec = _make_floating_spec(roller_arrangement={
+        "type": "flat",
+        "stations": [dict(position=[0, 0, 0], support_type="Deck", support_count=1, **station)],
+    })
+    data = spec.model_dump(exclude_unset=True)
+    data["equipment"]["support_types"] = [
+        {"name": "Deck", "geometry": "Flat", "diameter": 1.2, "flat_length": 3}]
+    return ProjectInputSpec(**data)
+
+
+def _contact_diameter(spec):
+    context = BuilderContext()
+    types = {s["Name"]: s for s in SupportsBuilder(spec, context).build()["SupportTypes"]}
+    (buoy,) = RollerBuilder(spec, context).build()["buoys"]
+    return types[buoy["Supports"][0]["SupportType"]]["Diameter"]
+
+
+def test_named_support_diameter_survives_export_and_reload():
+    # Orcina Supports, Support type data: a full model_dump and reload keeps
+    # the omitted diameter omitted, so the radius stays 1.2 / 2 = 0.60 m.
+    spec = _deck_spec()
+    spec = ProjectInputSpec(**spec.model_dump())
+    assert _contact_diameter(spec) / 2 == pytest.approx(0.60)
+    explicit = ProjectInputSpec(**_deck_spec(diameter=0.6).model_dump())
+    assert _contact_diameter(explicit) == pytest.approx(0.6)
+
+
+def test_default_station_diameter_without_named_geometry():
+    spec = _make_floating_spec(roller_arrangement={
+        "type": "flat", "stations": [dict(position=[0, 0, 0], support_count=1)]})
+    assert _contact_diameter(ProjectInputSpec(**spec.model_dump())) == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("diameter", True), ("diameter", np.bool_(True)), ("diameter", math.nan),
+    ("diameter", np.timedelta64(1, "s")), ("diameter", 1 + 0j), ("diameter", "abc"),
+    ("friction_coefficient", True), ("friction_coefficient", np.bool_(False)),
+    ("friction_coefficient", None), ("friction_coefficient", math.nan),
+    ("height_offset", True), ("v_angle", True),
+])
+def test_roller_station_refuses_non_measurements(field, value):
+    with pytest.raises(ValueError, match=field):
+        _deck_spec(**{field: value})
+
+
+def test_roller_station_takes_numpy_numbers():
+    spec = _deck_spec(diameter=np.float32(0.75), friction_coefficient=np.int32(0))
+    station = spec.equipment.roller_arrangement.stations[0]
+    assert station.diameter == pytest.approx(0.75) and station.friction_coefficient == 0
+
+
+@pytest.mark.parametrize("size", [[12, True, True], [12, 1, np.bool_(True)],
+                                  [math.nan, 1, 1], [12, None, 1]])
+def test_ramp_size_refuses_non_measurements(size):
+    with pytest.raises(ValueError, match="size"):
+        Ramp(name="r", type="curved_plate", size=size)
+
+
+def test_named_geometry_refuses_boolean_diameter():
+    data = _deck_spec().model_dump(exclude_unset=True)
+    data["equipment"]["support_types"][0]["diameter"] = True
+    with pytest.raises(ValueError, match="diameter"):
+        ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_blank_roller_support_name_refused(name):
+    spec = _make_floating_spec(roller_arrangement={"type": "flat", "stations": [
+        dict(position=[0, 0, 0], support_count=1)]})
+    data = spec.model_dump(exclude_unset=True)
+    data["equipment"]["roller_arrangement"]["stations"][0]["support_type"] = name
+    with pytest.raises(ValueError, match="support_type"):
+        ProjectInputSpec(**data)
+
+
+def test_bare_station_support_geometry_uses_default_diameter():
+    from digitalmodel.solvers.orcaflex.modular_generator.schema._enums import RollerType
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.equipment import RollerStation
+    station = RollerStation(position=[0, 0, 0], v_angle=120)
+    supports = RollerBuilder.get_support_geometry(station, RollerType.V_ROLLER)
+    # r = 0.5 / 2 = 0.25 m; lateral = 0.25 sin 60° = 0.216506 m.
+    assert abs(supports[0]["SupportPosition"][1]) == pytest.approx(0.25 * math.sin(math.radians(60)))

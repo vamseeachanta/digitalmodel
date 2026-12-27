@@ -260,13 +260,13 @@ Station geometry → roller buoy/support output; individual consumer audit defer
 
 | Field                | Type / unit or declared meaning                          | Allowed field bounds       | Default         | Declaration                                                                           |
 | -------------------- | -------------------------------------------------------- | -------------------------- | --------------- | ------------------------------------------------------------------------------------- |
-| position             | list[float]; [x, y, z] position (m)                      | min_length=3, max_length=3 | required        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L84-L86]`   |
-| support_count        | int; Supports per station                                | ge=1, le=20                | 4               | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L87-L89]`   |
-| support_type         | str; Support type name                                   | type only                  | 'Support type2' | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L90-L92]`   |
-| v_angle              | float or None; V-angle (deg), required for v_roller only | ge=30, le=180              | None            | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L93-L96]`   |
-| diameter             | float; Roller drum diameter (m)                          | gt=0.05, le=5.0            | 0.5             | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L97-L99]`   |
-| friction_coefficient | float; Roller friction coefficient                       | ge=0, le=1                 | 0.1             | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L100-L102]` |
-| height_offset        | float; Vertical offset from reference (m)                | type only                  | 0.0             | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L103-L105]` |
+| position | list[float]; [x, y, z] position (m) | min_length=3, max_length=3 | required | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L98-L100]` |
+| support_count | int; Supports per station | ge=1, le=20 | 4 | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L101-L103]` |
+| support_type | str; Support type name | not blank | 'Support type2' | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L104-L106]` |
+| v_angle | finite float or None; V-angle (deg), required for v_roller only | ge=30, le=180 | None | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L107-L110]` |
+| diameter | finite float or None; Roller drum diameter (m). None: named support_types diameter, else 0.5 m | gt=0.05, le=5.0 | None | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L111-L116]` |
+| friction_coefficient | finite float; Roller friction coefficient | ge=0, le=1 | 0.1 | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L117-L119]` |
+| height_offset | finite float; Vertical offset from reference (m) | finite | 0.0 | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/equipment.py:L120-L122]` |
 
 #### RollerArrangement
 

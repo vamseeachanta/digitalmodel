@@ -8,12 +8,18 @@ from .base import BaseBuilder
 from ._buoy_geometry import DEFAULT_WIREFRAME_EDGES, DEFAULT_WIREFRAME_VERTICES
 
 
+# Roller drum diameter (m) when neither the station nor a named geometry gives one.
+DEFAULT_STATION_DIAMETER = 0.5
+
+
 def roller_types(equipment):
     """Resolve each station to a type with one diameter and friction pair.
 
-    A station that omits ``diameter`` and names an ``equipment.support_types``
-    geometry takes that geometry's diameter, not the 0.5 m station default.
-    The returned station is a copy carrying the diameter that is written.
+    A station that omits ``diameter`` (None) takes the diameter of the named
+    ``equipment.support_types`` geometry, else the 0.5 m station default.
+    None survives ``model_dump`` and reload, so the choice does not depend on
+    ``model_fields_set``. The returned station is a copy carrying the
+    diameter that is written.
     """
     arrangement = equipment.get_effective_rollers()
     if not arrangement:
@@ -28,8 +34,9 @@ def roller_types(equipment):
     result = []
     for i, station in enumerate(arrangement.stations, 1):
         base = station.support_type
-        if base in geometry and "diameter" not in station.model_fields_set:
-            station = station.model_copy(update={"diameter": geometry[base]})
+        if station.diameter is None:
+            station = station.model_copy(
+                update={"diameter": geometry.get(base, DEFAULT_STATION_DIAMETER)})
         key = (base, station.diameter, station.friction_coefficient)
         if key not in types:
             name = base
@@ -142,7 +149,10 @@ class RollerBuilder(BaseBuilder):
         from digitalmodel.solvers.orcaflex.modular_generator.schema._enums import RollerType
 
         supports: list[dict[str, Any]] = []
-        r = station.diameter / 2
+        # A bare station with no diameter takes the station default; named
+        # geometry diameters are resolved by roller_types().
+        diameter = DEFAULT_STATION_DIAMETER if station.diameter is None else station.diameter
+        r = diameter / 2
         h_off = station.height_offset
 
         if roller_type == RollerType.V_ROLLER and station.v_angle is not None:
