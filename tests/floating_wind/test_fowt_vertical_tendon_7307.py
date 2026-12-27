@@ -53,6 +53,20 @@ def test_small_span_converges_to_the_bar_limit():
     assert h == pytest.approx(0.01 / (math.log(v / va) / W + L0 / EA), rel=1e-6)
 
 
+def test_taut_tendon_closes_at_small_surge():
+    h, v = solve_catenary(0.375, RISE, L0, W, EA)
+    assert catenary_endpoint(h, v, L0, W, EA) == pytest.approx((0.375, RISE), abs=1e-9)
+    assert (h, v) == pytest.approx((9271.364, 3837893.812), abs=0.001)
+
+
+def test_zero_anchor_tension_is_slack():
+    # Hanging length L + w L^2 / (2 EA) = 100.01 m.
+    with pytest.raises(ValueError, match="slack"):
+        solve_catenary(0, 100.01, 100, 1000, 5e8)
+    _, v = solve_catenary(0, 100.010001, 100, 1000, 5e8)
+    assert v - 100000 == pytest.approx(5.0)
+
+
 def test_slack_vertical_line_is_refused():
     # rise shorter than the hanging length: the anchor end would be in compression
     with pytest.raises(ValueError, match="slack"):
@@ -73,8 +87,10 @@ def test_tlp_still_water_equilibrium_against_the_hand_balance():
     assert -still["mooring_load"][2] == pytest.approx(
         surplus - rho * G * c33 * q[2], rel=1e-6)
     # The CG lies 0.015 m aft, so the hull pitches by 4.6e-5 rad and the
-    # tendons at x = +/-27 m differ by about 12 kN; their mean is the bar
-    # tension at the mean rise.
+    # tendons at x = +/-27 m each deviate by 12.261 kN from the mean.
+    # Their tension difference is EA / L0 times the rise across 54 m.
     tensions = [line["tension"] for line in still["lines"]]
     assert sum(tensions) / 8 == pytest.approx(_bar(RISE + q[2]), rel=1e-6)
-    assert max(tensions) - min(tensions) < 30e3
+    spread = max(tensions) - min(tensions)
+    assert spread == pytest.approx(EA / L0 * 54 * abs(math.sin(q[4])), abs=1.0)
+    assert spread == pytest.approx(24.523e3, abs=1.0)

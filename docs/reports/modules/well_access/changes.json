@@ -25,8 +25,18 @@
     "revision": "E"
   },
   {
-    "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a capacity verdict always rests on established demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
-    "date": "2026-12-26",
+    "change": "Part of F5: binds demand_projection.py and checks project_rig_days on a synthetic 10-well 2020 cohort plus 2 new wells a year, 2023 to 2026, against hand calculation H5. No defect found; scenario_rig_days and the shipped scenario YAML stay outside the report, with wed_calibration, recovery_comparison and router. Earlier values are unchanged.",
+    "date": "2026-12-27",
     "revision": "F"
+  },
+  {
+    "change": "Part of F5: binds recovery_comparison.py and checks compare_recovery on four synthetic fields in two plays against hand calculation H6: oil per well, per well-year and recovery factor of each field, the pooled within-play dry/subsea ratio 9/7 and the single confounding caveat. No defect found. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "G"
+  },
+  {
+    "change": "After-merge read of #8669. A calibration without base rates or age bands is refused, so a capacity verdict always rests on established demand. The queue assesses unrounded realized counts, so display rounding cannot hide an overload, and reads demand within 1e-9 of capacity, relative, as equal to it. Values in this report are unchanged. The manifest hashes identify the updated sources pending a new main revision.",
+    "date": "2026-12-27",
+    "revision": "H"
   }
 ]

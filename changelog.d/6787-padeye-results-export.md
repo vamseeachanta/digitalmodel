@@ -1,0 +1,1 @@
+- `ansys.padeye.generate_padeye_apdl` and `write_padeye_inp` take an optional `export_load_case` (and `export_mesh_level`) that appends the #6787 results-export block, so the padeye run's reactions and applied forces can go through `equilibrium_gate`; the default deck is unchanged.

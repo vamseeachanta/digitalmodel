@@ -18,7 +18,7 @@ topside tubulars exposed to wind:
    :func:`~digitalmodel.wind.vortex.scruton_number`);
 4. band screen for in-line and cross-flow lock-in (:func:`screen_vortex_bands`),
    the band limits being inputs read from the chosen code (for example the
-   DNV 1977 rules, Appendix B: in-line ``1.7 <= V_r < 3.2`` with ``K_s < 1.8``,
+   DNV 1977 rules, Appendix B, endpoints assumed pending verification: in-line ``1.7 <= V_r < 3.2`` with ``K_s < 1.8``,
    cross-flow ``4.7 <= V_r < 8.0`` with ``K_s < 25``);
 5. for a member that may lock in: Reynolds number, critical (resonance) speed
    ``U_cr = f_n D / St`` (:func:`~digitalmodel.wind.vortex.critical_speed`),
@@ -151,7 +151,8 @@ def screen_vortex_bands(
 
     A member may lock in when ``low <= V_r < high`` for a band and its
     stability parameter is below that band's limit. The band limits are code
-    inputs, for example the DNV 1977 rules (Appendix B): in-line (1.7, 3.2)
+    inputs, for example the DNV 1977 rules (Appendix B; endpoints assumed
+    pending verification): in-line (1.7, 3.2)
     with ``K_s < 1.8`` and cross-flow (4.7, 8.0) with ``K_s < 25``.
 
     Every input must be finite: a NaN would make each band comparison false
