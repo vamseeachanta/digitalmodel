@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Union, Any
 import logging
 from datetime import datetime
 
+from digitalmodel.common.validate import positive
 from ..core.rainflow import RainflowCounter
 from ..core.spectral import SpectralAnalyzer
 from ..core.timeseries import TimeSeriesProcessor
@@ -47,7 +48,6 @@ class TimeSeriesAnalyzer:
             method=self.config.get('analysis', {}).get('rainflow', {}).get('method', 'astm')
         )
         self.processor = TimeSeriesProcessor()
-        self.spectral_analyzer = None  # Will be initialized with sampling rate
         
         # Initialize error handling
         self.error_handler = ErrorHandler(
@@ -91,9 +91,14 @@ class TimeSeriesAnalyzer:
                 logger.warning(warning)
         
         # Get sampling rate
-        sampling_rate = validation['statistics'].get('sampling_rate', 10.0)
-        self.spectral_analyzer = SpectralAnalyzer(sampling_rate=sampling_rate)
-        
+        sampling = self.config.get("analysis", {}).get("sampling", {})
+        if sampling.get("auto_detect", True) and mapping.get("time") is not None:
+            # Invalid timestamps must never fall back to a nominal rate.
+            rate = validation["statistics"]["sampling_rate"]
+        else:
+            rate = positive("sampling rate", sampling.get("default_rate", 10.0))
+        spectral_analyzer = SpectralAnalyzer(sampling_rate=rate)
+
         # Preprocess if configured
         if self.config.get('preprocessing', {}).get('enable', False):
             df = self.reader.preprocess(
@@ -112,7 +117,7 @@ class TimeSeriesAnalyzer:
         }
         
         time_col = mapping.get('time')
-        time_data = df[time_col].values if time_col else np.arange(len(df))
+        time_data = df[time_col].values if time_col is not None else np.arange(len(df))
         
         for col_spec in mapping.get('data_columns', []):
             if isinstance(col_spec, dict):
@@ -130,7 +135,7 @@ class TimeSeriesAnalyzer:
                 df[col_name].values,
                 time_data,
                 col_info,
-                sampling_rate
+                spectral_analyzer
             )
             
             results['columns'][col_name] = col_results
@@ -148,7 +153,7 @@ class TimeSeriesAnalyzer:
                        signal: np.ndarray,
                        time: np.ndarray,
                        col_info: Dict,
-                       sampling_rate: float) -> Dict:
+                       spectral_analyzer: SpectralAnalyzer) -> Dict:
         """
         Analyze a single data column with error handling
         
@@ -156,7 +161,7 @@ class TimeSeriesAnalyzer:
             signal: Signal data
             time: Time array
             col_info: Column information
-            sampling_rate: Sampling rate in Hz
+            spectral_analyzer: FFT analyzer for this file
             
         Returns:
             Analysis results dictionary
@@ -175,6 +180,11 @@ class TimeSeriesAnalyzer:
         if validation['warnings']:
             results['warnings'].extend(validation['warnings'])
         
+        if not validation["valid"]:
+            results["errors"].extend(validation["errors"])
+            results["analysis_complete"] = False
+            return results
+
         # Calculate statistics with error handling
         try:
             stats = self.processor.calculate_statistics(signal)
@@ -205,7 +215,7 @@ class TimeSeriesAnalyzer:
             fft_config = self.config.get('analysis', {}).get('fft', {})
             spectral_results = self.safe_analyzer.safe_spectral_analysis(
                 signal,
-                self.spectral_analyzer,
+                spectral_analyzer,
                 fft_config
             )
             results['spectral'] = spectral_results
@@ -213,12 +223,12 @@ class TimeSeriesAnalyzer:
                 results['errors'].append(f"Spectral: {spectral_results['error']['error_message']}")
         
         # Add analysis success flag
-        results['analysis_complete'] = (
-            len(results['errors']) == 0 or 
-            (results['rainflow'].get('success', False) or 
-             results['spectral'].get('success', False))
+        results["analysis_complete"] = not results["errors"] and all(
+            results[key].get("success", False)
+            for key, option in (("rainflow", "rainflow"), ("spectral", "fft"))
+            if self.config.get("analysis", {}).get(option, {}).get("enable", True)
         )
-        
+
         return results
     
     def process_pattern(self,
@@ -331,13 +341,23 @@ class TimeSeriesAnalyzer:
         # Create output directory structure
         if self.config.get('output', {}).get('organization', {}).get('by_file', True):
             file_name = Path(results['file']).stem
-            output_dir = output_dir / file_name
-        
-        output_dir.mkdir(parents=True, exist_ok=True)
-        
+            # Atomic reservation works across both thread and process workers.
+            target = output_dir / file_name
+            number = 1
+            while True:
+                try:
+                    target.mkdir(parents=True)
+                    break
+                except FileExistsError:
+                    number += 1
+                    target = output_dir / f"{file_name}_{number}"
+            output_dir = target
+        else:
+            output_dir.mkdir(parents=True, exist_ok=True)
+
         # Export data for each column
         for col_name, col_results in results['columns'].items():
-            safe_name = col_name.replace(' ', '_').replace('(', '').replace(')', '')
+            safe_name = str(col_name).replace(' ', '_').replace('(', '').replace(')', '')
             
             # Export rainflow cycles
             if 'cycles' in col_results.get('rainflow', {}):
@@ -361,7 +381,7 @@ class TimeSeriesAnalyzer:
     
     def _generate_plots(self, col_name: str, col_results: Dict, output_dir: Path):
         """Generate visualization plots for a column"""
-        safe_name = col_name.replace(' ', '_').replace('(', '').replace(')', '')
+        safe_name = str(col_name).replace(' ', '_').replace('(', '').replace(')', '')
         
         # Create figure with subplots
         fig, axes = plt.subplots(2, 2, figsize=(12, 10))

@@ -679,6 +679,9 @@ class WallThicknessAnalyzer:
         if "edition" in params:
             return strategy_cls(edition=self.edition, **kwargs)
         reference = _CODE_REFERENCES.get(code)
+        # Accept both the F201 edition year and the existing amendment-year key.
+        if code == DesignCode.DNV_ST_F201 and str(self.edition) in {"2020", "2021"}:
+            return strategy_cls(**kwargs)
         if reference and reference.edition == str(self.edition):
             return strategy_cls(**kwargs)
         raise ValueError(f"Unsupported edition {self.edition} for {code.value}")

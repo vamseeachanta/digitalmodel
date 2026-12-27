@@ -109,7 +109,10 @@ def test_item11_selected_reference(code, edition, reference):
 
 def test_item12_unsupported_fixed_edition():
     code = wt.DesignCode.DNV_ST_F201
-    assert audit_analyzer(code, 2021).perform_analysis().code_reference == "DNV-ST-F201 (2021)"
+    for year in (2020, 2021):
+        assert audit_analyzer(code, year).perform_analysis().code_reference == (
+            "DNV-ST-F201 (January 2020, amended October 2021)"
+        )
     with pytest.raises(ValueError, match="1800"):
         audit_analyzer(code, 1800).perform_analysis()
 

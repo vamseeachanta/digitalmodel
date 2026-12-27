@@ -14,10 +14,12 @@ import math
 
 import numpy as np
 
+from digitalmodel.common.validate import positive
+
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
-@lru_cache
+@lru_cache(typed=True)
 def normalising_factor(gamma: float) -> float:
     """Return the multiplier that preserves Hs²/16 for the full spectrum.
 
@@ -28,6 +30,7 @@ def normalising_factor(gamma: float) -> float:
 
     Numerical qualification covers 1 <= gamma <= 7 (issue #2543).
     """
+    gamma = positive("gamma", gamma)
     # Numerical mesh: step=1/2048, with the sigma transition at a node.
     # On [0.5, 2], discarded enhancement is below 2e-11 for gamma<=7;
     # see the derivation and independent Simpson check in the basis document.

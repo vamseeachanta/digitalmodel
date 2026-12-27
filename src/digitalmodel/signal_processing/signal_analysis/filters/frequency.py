@@ -274,6 +274,15 @@ class FrequencyFilter:
         ndarray
             Filtered signal
         """
+        if self.filter_type == "butterworth":
+            # Design sections directly to avoid ill-conditioned polynomial roots.
+            sos = scipy.signal.butter(
+                self.order, (low_freq, high_freq), btype="bandstop", fs=sampling_rate, output="sos"
+            )
+            self.last_filter = scipy.signal.sos2tf(sos)
+            apply = scipy.signal.sosfiltfilt if zero_phase else scipy.signal.sosfilt
+            return apply(sos, signal)
+
         b, a = self.design_filter(
             (low_freq, high_freq),
             sampling_rate,

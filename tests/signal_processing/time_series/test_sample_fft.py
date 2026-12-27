@@ -33,7 +33,7 @@ def test_sample_fft_peak_frequency_and_amplitude(components):
     signal = np.asarray(signal_dict["time_trace"])
     spectrum = signal_dict["fft"]
     assert len(signal) == 1000
-    np.testing.assert_allclose(spectrum["fft_freq"], np.arange(500) * 0.05, rtol=1e-12)
+    np.testing.assert_allclose(spectrum["fft_freq"], np.arange(501) * 0.05, rtol=1e-12)
     assert np.isfinite(spectrum["power"]).all()
     peak = spectrum["power"].iloc[1:].idxmax()
     assert spectrum.loc[peak, "fft_freq"] == pytest.approx(0.2, rel=1e-12)

@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # DNV-ST-F201 LRFD design factors (Dynamic Risers).
 #
-# Standard: DNV-ST-F201 "Dynamic risers" (2021 edition; formerly DNV-OS-F201,
+# Standard: DNV-ST-F201 (January 2020, amended October 2021, formerly DNV-OS-F201,
 # 2010). The pressure-containment (bursting) limit state is checked in the
 # Load and Resistance Factor Design (LRFD) format of Sec. 5.
 #

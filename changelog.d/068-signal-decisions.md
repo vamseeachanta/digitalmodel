@@ -1,0 +1,1 @@
+- Correct fatigue damage, sampling, FFT and integration results. Preserve separate file exports, report incomplete jobs, validate wave and operating inputs, require approval evidence, correct publication dates and reject ambiguous workflow outputs.

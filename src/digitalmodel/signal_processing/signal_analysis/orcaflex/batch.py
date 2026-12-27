@@ -7,7 +7,7 @@ Supports parallel processing, progress tracking, and result aggregation.
 import logging
 import time
 from pathlib import Path
-from typing import List, Dict, Optional, Union, Any, Callable
+from typing import Tuple, List, Dict, Optional, Union, Any, Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from datetime import datetime
 import pandas as pd
@@ -179,7 +179,9 @@ class BatchProcessor:
                     
                     if isinstance(file_or_chunk, list):
                         # Chunk result
-                        results.update(result)
+                        completed, failures = result
+                        results.update(completed)
+                        self.errors.update(failures)
                     else:
                         # Single file result
                         results[str(file_or_chunk)] = result
@@ -205,9 +207,10 @@ class BatchProcessor:
         
         return results
     
-    def _process_chunk(self, files: List[Path], output_dir: Optional[Path]) -> Dict:
-        """Process a chunk of files"""
+    def _process_chunk(self, files: List[Path], output_dir: Optional[Path]) -> Tuple[Dict, Dict]:
+        """Return successes and failures to the parent, including across processes."""
         results = {}
+        failures = {}
         
         for file in files:
             try:
@@ -215,11 +218,12 @@ class BatchProcessor:
                 results[str(file)] = result
             except Exception as e:
                 logger.error(f"Failed to process {file}: {e}")
+                failures[str(file)] = str(e)
                 if not self.continue_on_error:
                     raise
-        
-        return results
-    
+
+        return results, failures
+
     def _process_with_retry(self, file: Path, output_dir: Optional[Path]) -> Dict:
         """Process a file with retry logic"""
         last_error = None
@@ -230,6 +234,9 @@ class BatchProcessor:
                     logger.info(f"Retry {attempt}/{self.max_retries} for {file}")
                 
                 result = self.analyzer.process_file(file, output_dir=output_dir)
+                for column in result["columns"].values():
+                    if not column["analysis_complete"]:
+                        raise ValueError("; ".join(column["errors"]) or "Incomplete analysis")
                 return result
                 
             except Exception as e:

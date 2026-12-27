@@ -18,6 +18,7 @@ from typing import Optional
 import numpy as np
 
 from digitalmodel.marine_ops.installation.go_no_go import DecisionState
+from digitalmodel.common.validate import positive
 from digitalmodel.common.limits import within_limit, within_limit_each
 
 #: "CAUTION" is the operator-facing display label for ``DecisionState.MARGINAL``.
@@ -35,6 +36,10 @@ def _first_crossing(t: np.ndarray, v: np.ndarray, level: float, now: float) -> O
     ``go_no_go._check_criterion`` band (``value == limit`` is still MARGINAL, so
     it must not register as a NO-GO crossing).
     """
+    t = np.asarray(t, dtype=float)
+    if (t.ndim != 1 or not t.size or t.shape != np.shape(v) or not np.isfinite(t).all()
+            or not np.isfinite(now) or t[0] < now or np.any(np.diff(t) <= 0)):
+        raise ValueError("Forecast times must align with values, be finite and increase from now")
     mask = ~(within_limit_each(v, level) | np.isnan(v))
     if not mask.any():
         return None
@@ -46,6 +51,8 @@ def _classify(value: float, caution: float, limit: float) -> DecisionState:
 
     ``value > limit`` -> NO_GO (FAIL); ``value > caution`` -> MARGINAL (WARNING);
     else GO (PASS). NaN is unsafe -> NO_GO (fail-closed)."""
+    if positive("caution", caution) > positive("limit", limit):
+        raise ValueError("caution must not exceed limit")
     if not np.isfinite(value):
         return DecisionState.NO_GO
     if not within_limit(value, limit):

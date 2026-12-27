@@ -1012,7 +1012,7 @@ class TestEngineEdgeCases:
             mock_app_manager.save_cfg = MagicMock()
 
             with patch('digitalmodel.engine.logger'):
-                with pytest.raises(KeyError):  # Should fail when accessing inputs.shape
+                with pytest.raises(ValueError, match="inputs.shape"):
                     engine(cfg=cfg, config_flag=False)
 
     def test_engine_with_malformed_yaml_input(self):

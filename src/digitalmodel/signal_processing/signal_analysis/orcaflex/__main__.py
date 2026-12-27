@@ -163,7 +163,6 @@ Examples:
         '--output-directory', '--output', '-o',
         type=str,
         dest='output',
-        default='output/analysis',
         help='Output directory (default: output/analysis)'
     )
     output_group.add_argument(
@@ -347,7 +346,23 @@ def main():
         logger.info(f"Loading configuration from {args.config}")
         config_mgr = ConfigurationManager(args.config)
         config = config_mgr.to_dict()
+        args.output = args.output or config["output"]["directory"]
+        if not any((args.file, args.pattern, args.directory, args.file_list)):
+            job = config["input"]
+            mode = job["mode"]
+            if mode == "single":
+                args.file = job.get("file_path")
+            elif mode == "list":
+                args.file_list = job.get("file_list")
+            elif mode == "pattern":
+                args.pattern = job.get("pattern")
+                if args.pattern:
+                    args.directory = job.get("directory", ".")
+            elif mode == "directory":
+                args.directory = job.get("directory")
+            args.recursive = args.recursive or job.get("recursive", False)
     else:
+        args.output = args.output or "output/analysis"
         config = build_config_from_args(args)
         config_mgr = ConfigurationManager()
         config_mgr.config = config
@@ -358,7 +373,7 @@ def main():
         logger.info(f"Configuration saved to {args.save_config}")
     
     # Validate input
-    if not any([args.file, args.pattern, args.directory, args.file_list, args.config]):
+    if not any([args.file, args.pattern, args.directory, args.file_list]):
         parser.error("No input specified. Use --file, --pattern, --directory, or --config")
     
     # Dry run mode
@@ -401,6 +416,11 @@ def main():
                 output_dir=args.output
             )
             
+            columns = results["columns"]
+            if not columns or any(not column["analysis_complete"] for column in columns.values()):
+                print("Analysis failed. Cycle count unavailable.", file=sys.stderr)
+                return 1
+
             # Print summary
             print("\nAnalysis Complete:")
             for col_name, col_results in results.get('columns', {}).items():
@@ -409,7 +429,8 @@ def main():
                 print(f"\n  {col_name}:")
                 print(f"    Mean: {stats.get('mean', 0):.2f}")
                 print(f"    Std: {stats.get('std', 0):.2f}")
-                print(f"    Cycles: {rainflow.get('total_cycles', 0)}")
+                if "total_cycles" in rainflow:
+                    print(f"    Cycles: {rainflow['total_cycles']}")
                 
         elif args.pattern:
             # Pattern-based processing

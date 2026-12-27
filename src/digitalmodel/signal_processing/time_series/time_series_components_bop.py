@@ -131,6 +131,7 @@ class TimeSeriesComponents:
             self.fft_analysis_for_df(df, set_info)
 
     def fft_analysis_for_df(self, df, set_info):
+        import numpy as np
         import pandas as pd
 
         columns = df.columns
@@ -144,10 +145,12 @@ class TimeSeriesComponents:
                 fft_df, filtered_signal = self.fft_analysis(signal)
                 average_fft_df = self.fft_window_analysis(signal)
                 fft_filtered_signal_df[columns[col_index]] = filtered_signal
+                rms = np.sqrt(np.mean(np.square(signal.to_numpy(dtype=float))))
+                filtered_rms = np.sqrt(np.mean(np.square(filtered_signal)))
                 setattr(
                     self,
                     "output_rms_signal" + set_info["label"] + "_" + columns[col_index],
-                    signal.std(),
+                    rms,
                 )
                 print(
                     "output_rms_signal"
@@ -155,7 +158,7 @@ class TimeSeriesComponents:
                     + "_"
                     + columns[col_index]
                     + ":"
-                    + str(signal.std())
+                    + str(rms)
                 )
                 setattr(
                     self,
@@ -163,7 +166,7 @@ class TimeSeriesComponents:
                     + set_info["label"]
                     + "_"
                     + columns[col_index],
-                    filtered_signal.std(),
+                    filtered_rms,
                 )
                 print(
                     self,
@@ -172,7 +175,7 @@ class TimeSeriesComponents:
                     + "_"
                     + columns[col_index]
                     + ":"
-                    + str(filtered_signal.std()),
+                    + str(filtered_rms),
                 )
                 setattr(
                     self,
@@ -294,12 +297,12 @@ class TimeSeriesComponents:
         if time_step is None:
             time_step = cfg_fft["time_step"]
 
+        signal = np.asarray(signal)
+        if not np.isfinite(signal).all():
+            raise ValueError("FFT samples must be finite")
         sig_fft = scipy.fftpack.fft(signal)
         power = np.abs(sig_fft) ** 2
-        if type(signal) is list:
-            fft_freq = scipy.fftpack.fftfreq(len(signal), d=time_step)
-        else:
-            fft_freq = scipy.fftpack.fftfreq(signal.size, d=time_step)
+        fft_freq = scipy.fftpack.fftfreq(signal.size, d=time_step)
 
         filtered_sig_fft = sig_fft.copy()
         if (
@@ -498,18 +501,20 @@ class TimeSeriesComponents:
         cfg_integration = self.cfg["default"]["analysis"]["integration"].copy()
 
         columns = df.columns
+        times = df[columns[0]]
+        elapsed = times - times.iloc[0]
+        seconds = elapsed.dt.total_seconds() if hasattr(elapsed, "dt") else elapsed
         for column_index in range(1, len(columns)):
-            dx = df[columns[0]].diff().min().microseconds / 1000000
             column_name = columns[column_index]
             y = df[column_name].to_list()
             if cfg_integration["solver"] in ["trapz"]:
                 df["single_integration_" + column_name] = _cumtrapz(
-                    y, dx=dx, initial=0
+                    y, x=seconds, initial=0
                 )
                 if cfg_integration.__contains__("double"):
                     y = df["single_integration_" + column_name].to_list()
                     df["double_integration_" + column_name] = _cumtrapz(
-                        y, dx=dx, initial=0
+                        y, x=seconds, initial=0
                     )
 
         setattr(self, "output_integration_" + data_set_info["label"], df)

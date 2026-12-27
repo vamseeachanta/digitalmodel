@@ -562,18 +562,11 @@ class SNCurve:
         m = -coeffs[0]
         A = 10 ** coeffs[1]
 
-        # Estimate fatigue limit (if data available)
-        if len(test_data) > 10:
-            # Use 10% lowest stress as estimate
-            fatigue_limit = test_data['stress_range'].quantile(0.1)
-        else:
-            fatigue_limit = 0
-
-        params = {
-            'A': A,
-            'm': m,
-            'fatigue_limit': fatigue_limit
-        }
+        # Observed failures alone provide no evidence of an endurance limit.
+        params = {"A": A, "m": m, "fatigue_limit": 0}
+        if curve_type == "basquin":
+            # S/2 = sigma_f (2N)^b, with N = A / S^m.
+            params.update(b=-1 / m, sigma_f=(2 * A) ** (1 / m) / 2)
 
         logger.info(f"Fitted S-N curve: A={A:.2e}, m={m:.2f}")
 

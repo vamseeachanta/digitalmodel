@@ -190,7 +190,7 @@ def test_safe_analysis_success_and_reraise():
     [([0, 2], "Signal too short", 2), ([4, 4, 4], "Signal is constant", 0)],
 )
 def test_safe_rainflow_validation_wraps_error_without_counting(signal, message, span):
-    """Invalid signals return typed error reports and zero cycles before counting.
+    """Invalid signals return typed error reports and no cycle count before counting.
 
     Hand spans: max(0,2)-min(0,2)=2; a constant has span zero.
     No known defective counter path is evaluated.
@@ -200,7 +200,7 @@ def test_safe_rainflow_validation_wraps_error_without_counting(signal, message, 
     assert result["cycles"] is None
     assert result["error"]["error_type"] == "DataValidationError"
     assert message in result["error"]["error_message"]
-    assert result["statistics"]["total_cycles"] == 0
+    assert result["statistics"]["total_cycles"] is None
     assert result["statistics"]["max_range"] == span
 
 

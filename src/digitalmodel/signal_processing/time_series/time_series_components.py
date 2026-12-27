@@ -167,7 +167,11 @@ class TimeSeriesComponents:
 
                     signal = df[group_cfg["columns"]["signal"]].to_list()
                     time = df[group_cfg["columns"]["time"]].to_list()
-                    time_step = time[1] - time[0]
+                    steps = np.diff(np.asarray(time, dtype=float))
+                    if (not steps.size or not np.isfinite(steps).all() or np.any(steps <= 0)
+                            or not np.allclose(steps, steps[0], rtol=1e-6, atol=0)):
+                        raise ValueError("FFT timestamps must be finite, increasing and uniform")
+                    time_step = steps[0]
                     average_fft_df = self.fft_window_analysis(cfg, signal, time_step)
                     average_fft_df = self.filter_spectrum(cfg, average_fft_df)
                     signal_dict = {"time_trace": signal, "fft": average_fft_df}
@@ -396,8 +400,10 @@ class TimeSeriesComponents:
             average_fft_df["power"] = (
                 average_fft_df["power"].rolling(window=rolling_window_size).mean()
             )
+            coefficients = average_fft_df["fft"].to_numpy()
             average_fft_df["fft"] = (
-                average_fft_df["fft"].rolling(window=rolling_window_size).mean()
+                pd.Series(coefficients.real).rolling(rolling_window_size).mean()
+                + 1j * pd.Series(coefficients.imag).rolling(rolling_window_size).mean()
             )
 
         average_fft_df.fillna(value=0, inplace=True)
@@ -459,12 +465,15 @@ class TimeSeriesComponents:
         if time_step is None:
             time_step = cfg_fft["time_step"]
 
+        signal = np.asarray(signal)
+        if not np.isfinite(signal).all():
+            raise ValueError("FFT samples must be finite")
         sig_fft = scipy.fftpack.fft(signal)
         power = np.abs(sig_fft) ** 2
-        if type(signal) is list:
-            fft_freq = scipy.fftpack.fftfreq(len(signal), d=time_step)
-        else:
-            fft_freq = scipy.fftpack.fftfreq(signal.size, d=time_step)
+        fft_freq = scipy.fftpack.fftfreq(signal.size, d=time_step)
+        # Keep both sides for inversion, but count the unique Nyquist bin as positive.
+        if signal.size % 2 == 0:
+            fft_freq[signal.size // 2] = 0.5 / time_step
 
         columns = ["fft", "power", "fft_freq"]
         with PandasChainedAssignent():
@@ -508,10 +517,7 @@ class TimeSeriesComponents:
 
             filtered_fft_df.fillna(value=0, inplace=True)
             fft_df_pos_freq = filtered_fft_df[filtered_fft_df["fft_freq"] >= 0].copy()
-            try:
-                filtered_signal = np.real(scipy.fftpack.ifft(filtered_sig_fft))
-            except:
-                filtered_signal = None
+            filtered_signal = np.real(scipy.fftpack.ifft(filtered_sig_fft.to_numpy()))
             filtered_signal_dict = {
                 "time_trace": filtered_signal,
                 "fft": fft_df_pos_freq,
@@ -823,18 +829,20 @@ class TimeSeriesComponents:
     def integration_for_df(self, df, data_set_info):
         cfg_integration = self.cfg["default"]["analysis"]["integration"].copy()
         columns = df.columns
+        times = df[columns[0]]
+        elapsed = times - times.iloc[0]
+        seconds = elapsed.dt.total_seconds() if hasattr(elapsed, "dt") else elapsed
         for column_index in range(1, len(columns)):
-            dx = df[columns[0]].diff().min().microseconds / 1000000
             column_name = columns[column_index]
             y = df[column_name].to_list()
             if cfg_integration["solver"] in ["trapz"]:
                 df["single_integration_" + column_name] = _cumtrapz(
-                    y, dx=dx, initial=0
+                    y, x=seconds, initial=0
                 )
                 if cfg_integration.__contains__("double"):
                     y = df["single_integration_" + column_name].to_list()
                     df["double_integration_" + column_name] = _cumtrapz(
-                        y, dx=dx, initial=0
+                        y, x=seconds, initial=0
                     )
 
         setattr(self, "output_integration_" + data_set_info["label"], df)

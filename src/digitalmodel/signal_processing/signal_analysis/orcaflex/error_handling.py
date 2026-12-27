@@ -152,6 +152,16 @@ def safe_analysis(fallback_result: Any = None,
     return decorator
 
 
+def _measurements(signal):
+    """Reject unusable records before counting or reducing their values."""
+    values = np.asarray(signal)
+    if values.ndim != 1 or not values.size or values.dtype.kind not in "iuf":
+        raise DataValidationError("Signal needs a nonempty numeric vector")
+    if np.isinf(values).any() or not np.isfinite(values).any():
+        raise DataValidationError("Signal needs finite measurements without infinities")
+    return values
+
+
 class SafeAnalyzer:
     """Analyzer with enhanced error handling"""
     
@@ -180,7 +190,7 @@ class SafeAnalyzer:
         }
         
         try:
-            # Check signal validity
+            signal = _measurements(signal)
             if len(signal) < 3:
                 raise DataValidationError("Signal too short for rainflow analysis")
             
@@ -204,21 +214,17 @@ class SafeAnalyzer:
             results['success'] = True
             
         except Exception as e:
-            error_report = self.error_handler.log_error(
-                "Rainflow analysis",
-                e,
-                {'signal_length': len(signal), 'signal_range': np.ptp(signal)}
-            )
-            results['error'] = error_report
-            
-            # Provide partial results if possible
+            span = None
+            if isinstance(signal, np.ndarray) and signal.size and signal.dtype.kind in "iuf":
+                if np.isfinite(signal).all():
+                    span = np.ptp(signal)
+            results['error'] = self.error_handler.log_error("Rainflow analysis", e)
             results['statistics'] = {
-                'total_cycles': 0,
-                'max_range': np.ptp(signal) if len(signal) > 0 else 0,
-                'mean_range': 0,
+                'total_cycles': None,
+                'max_range': span,
                 'error': str(e)
             }
-        
+
         return results
     
     def safe_spectral_analysis(self, signal: np.ndarray,
@@ -245,7 +251,7 @@ class SafeAnalyzer:
         }
         
         try:
-            # Check signal validity
+            signal = _measurements(signal)
             if len(signal) < 16:
                 raise DataValidationError("Signal too short for FFT analysis")
             
@@ -330,17 +336,8 @@ class SafeAnalyzer:
             ])
             
         except Exception as e:
-            error_report = self.error_handler.log_error(
-                "Spectral analysis",
-                e,
-                {
-                    'signal_length': len(signal),
-                    'signal_mean': np.mean(signal) if len(signal) > 0 else 0,
-                    'signal_std': np.std(signal) if len(signal) > 0 else 0
-                }
-            )
-            results['error'] = error_report
-        
+            results['error'] = self.error_handler.log_error("Spectral analysis", e)
+
         return results
     
     def validate_signal(self, signal: np.ndarray, 
@@ -362,12 +359,13 @@ class SafeAnalyzer:
             'characteristics': {}
         }
         
-        # Basic checks
-        if len(signal) == 0:
+        try:
+            signal = _measurements(signal)
+        except (TypeError, ValueError, DataValidationError) as exc:
             report['valid'] = False
-            report['errors'].append("Signal is empty")
+            report['errors'].append(str(exc))
             return report
-        
+
         # Calculate characteristics
         report['characteristics'] = {
             'length': len(signal),
@@ -383,9 +381,6 @@ class SafeAnalyzer:
         if report['characteristics']['nan_count'] > 0:
             report['warnings'].append(f"Signal contains {report['characteristics']['nan_count']} NaN values")
             
-        if report['characteristics']['inf_count'] > 0:
-            report['warnings'].append(f"Signal contains {report['characteristics']['inf_count']} Inf values")
-        
         # Check for constant signal
         if report['characteristics']['std'] == 0:
             report['warnings'].append("Signal is constant (zero variance)")

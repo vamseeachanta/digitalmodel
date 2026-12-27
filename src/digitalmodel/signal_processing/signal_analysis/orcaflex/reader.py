@@ -28,6 +28,7 @@ class GenericTimeSeriesReader:
     TIME_PATTERNS = [
         r'^time$', r'^Time$', r'^TIME$', r'^t$', r'^T$',
         r'^Time\s*\(s\)$', r'^Time\s*\[s\]$', r'^Time_s$',
+        r'^Time\s*(?:\(ms\)|\[ms\]|_ms)$',
         r'^Simulation\s*Time$', r'^elapsed[_\s]*time$',
         r'^timestamp$', r'^Timestamp$'
     ]
@@ -163,11 +164,11 @@ class GenericTimeSeriesReader:
                     mapping['time'] = col
                     logger.info(f"Auto-detected time column: {col}")
                     break
-            if mapping['time']:
+            if mapping['time'] is not None:
                 break
         
         # If no time column found, check if first column is numeric and monotonic
-        if not mapping['time'] and len(df.columns) > 0:
+        if mapping['time'] is None and len(df.columns) > 0:
             first_col = df.columns[0]
             if pd.api.types.is_numeric_dtype(df[first_col]):
                 if df[first_col].is_monotonic_increasing:
@@ -356,7 +357,7 @@ class GenericTimeSeriesReader:
             True if valid, False otherwise
         """
         # Check time column
-        if mapping.get('time'):
+        if mapping.get('time') is not None:
             if mapping['time'] not in df.columns:
                 logger.error(f"Time column '{mapping['time']}' not found")
                 return False
@@ -368,7 +369,7 @@ class GenericTimeSeriesReader:
             
         for col_spec in mapping['data_columns']:
             if isinstance(col_spec, dict):
-                col_name = col_spec.get('name') or col_spec.get('original_name')
+                col_name = col_spec.get('name', col_spec.get('original_name'))
             else:
                 col_name = col_spec
                 
@@ -399,24 +400,24 @@ class GenericTimeSeriesReader:
             'statistics': {}
         }
         
-        # Check for time column monotonicity
-        if mapping.get('time'):
-            time_col = df[mapping['time']]
-            
-            if not time_col.is_monotonic_increasing:
-                results['warnings'].append("Time column is not monotonic")
-                
-            # Check for gaps
-            if len(time_col) > 1:
-                dt = np.diff(time_col)
+        if mapping.get('time') is not None:
+            name = mapping['time']
+            times = df[name].to_numpy(dtype=float, na_value=np.nan)
+            if re.search(r"(?:\(ms\)|\[ms\]|_ms)$", str(name), re.IGNORECASE):
+                times = times / 1000
+            dt = np.diff(times)
+            if not dt.size or not np.isfinite(dt).all() or np.any(dt <= 0):
+                results['valid'] = False
+                results['errors'].append("Time needs at least two finite, strictly increasing samples")
+                results['statistics']['sampling_rate'] = None
+            else:
                 dt_median = np.median(dt)
-                gaps = np.where(dt > 2 * dt_median)[0]
-                if len(gaps) > 0:
-                    results['warnings'].append(f"Found {len(gaps)} time gaps")
-                    
-            results['statistics']['sampling_rate'] = 1.0 / dt_median if dt_median > 0 else None
-            results['statistics']['duration'] = time_col.iloc[-1] - time_col.iloc[0]
-        
+                gaps = np.count_nonzero(dt > 2 * dt_median)
+                if gaps:
+                    results['warnings'].append(f"Found {gaps} time gaps")
+                results['statistics']['sampling_rate'] = 1.0 / dt_median
+                results['statistics']['duration'] = times[-1] - times[0]
+
         # Check data columns
         for col_spec in mapping.get('data_columns', []):
             if isinstance(col_spec, dict):
@@ -429,6 +430,12 @@ class GenericTimeSeriesReader:
                 
             col_data = df[col_name]
             
+            if (col_data.dtype.kind not in "iuf" or not col_data.notna().any()
+                    or np.isinf(col_data).any()):
+                results['valid'] = False
+                results['errors'].append(f"Column '{col_name}' needs finite numeric measurements")
+                continue
+
             # Check for NaN values
             nan_count = col_data.isna().sum()
             if nan_count > 0:
@@ -466,11 +473,18 @@ class GenericTimeSeriesReader:
         """
         df = df.copy()
         
+        # Use elapsed coordinates for both original and outlier-created gaps.
+        original_index = df.index
+        time_col = mapping.get("time")
+        if time_col is not None:
+            df.index = df[time_col]
+        interpolation = "index" if time_col is not None else "linear"
+
         # Fill gaps
         if fill_gaps:
             method = self.config.get('fill_na_method', 'interpolate')
             if method == 'interpolate':
-                df = df.interpolate(method='linear')
+                df = df.interpolate(method=interpolation)
             elif method == 'forward':
                 df = df.fillna(method='ffill')
             elif method == 'backward':
@@ -489,8 +503,10 @@ class GenericTimeSeriesReader:
                     col_data = df[col_name]
                     z_scores = np.abs((col_data - col_data.mean()) / col_data.std())
                     df.loc[z_scores > threshold, col_name] = np.nan
-                    df[col_name] = df[col_name].interpolate(method='linear')
+                    df[col_name] = df[col_name].interpolate(method=interpolation)
         
+        df.index = original_index
+
         # Detrend
         if detrend:
             from scipy import signal
