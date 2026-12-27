@@ -1,0 +1,1 @@
+- Claim: allowable seabed span length with Leff (part of #7298).
