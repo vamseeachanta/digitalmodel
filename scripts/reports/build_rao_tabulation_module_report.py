@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="RAO tabulation module analysis",
     subtitle="Bilinear RAO lookup by period or frequency and heading, and the low-frequency screen",
     package=PACKAGE,
-    reviewed_revision="d2b1b338a7368775da28ae49fb4117ad5b0e10bf",
+    reviewed_revision="99c38bcff69f26bfd14245033500eebc3655d697",
     builder="scripts/reports/build_rao_tabulation_module_report.py",
     report_test="tests/reporting/test_rao_tabulation_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "reliability", "workflow")]
@@ -168,7 +168,7 @@ def sections(data):
     refusal_rows = [(name.capitalize(), f"<code>{html.escape(msg)}</code>") for name, msg in r.items()]
     return [
         f"<p>The <code>hydrodynamics/rao_tabulation</code> lookup reproduces independent hand values on a synthetic two-by-two RAO table: heave {t[0]['heave']:.6f} m/m at phase {t[0]['heave_phase_deg']:.6f}° mid-cell [H1] and {t[1]['heave']:.6f} m/m at {t[1]['heave_phase_deg']:.6f}° at ω = 0.6 rad/s, 30° [H2]; the router reports the larger, at {s['peak_heave_period_s']:.6f} s [H3]. The low-frequency screen marks only frequencies strictly below its bound and keeps earlier labels [H5]. Fix F1 refuses booleans as periods, frequencies, headings and table axes; before it, <code>heading_deg: True</code> was read as 1°. The router preserves existing results by default [F3]. F2 and F4 remain open. The workflow refuses a heading the interpolator could answer (350° on a 0 to 315° table, {data['wrap_heave_350']:.6f} m/m by wrapping) [H4]. Diffraction results and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code>. The package tabulates six-degree-of-freedom RAOs from a supplied table at query periods or frequencies and headings, through <code>CoefficientsInterpolator</code> [I], and screens raw diffraction rows against a dataset-specific lower frequency bound. It runs no solver.</p>"
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package tabulates six-degree-of-freedom RAOs from a supplied table at query periods or frequencies and headings, through <code>CoefficientsInterpolator</code> [I], and screens raw diffraction rows against a dataset-specific lower frequency bound. It runs no solver.</p>"
         + inventory,
         "<p>All inputs are synthetic.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [

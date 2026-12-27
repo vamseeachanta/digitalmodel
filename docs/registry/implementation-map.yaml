@@ -12018,67 +12018,67 @@ families:
     signals: *aa78a02b006
     relation: caller
     module: &a8548fd75e6 hydrodynamics/rao_tabulation
-    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    file_sha256: e808dc87e95df529441378a42459940e4f156525ec3434e8c490d03f704b2aaa
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L25-L46'}
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L25-L48'}
     delegates_to:
     - {path: *a97a62e7649, symbol: _interpolated_rows}
-    body_sha256: f4c7c33369c073a8f69b38a9934d6f5f5da6f2100de6412bc60576f9a115529a
+    body_sha256: 3f0a302c577a928d6da2f921e096f82038b2520e41d209cc8f8ac7e1be9b9b57
   - path: *a97a62e7649
     symbol: _database
-    line: 69
+    line: 71
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: *a8548fd75e6
-    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    file_sha256: e808dc87e95df529441378a42459940e4f156525ec3434e8c490d03f704b2aaa
     defects:
-    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L69-L73'}
+    - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L71-L75'}
     body_sha256: e6a12ea053c6b516adb7ead35b1ebaf239e57707ff868164f17614408677421f
   - path: *a97a62e7649
     symbol: _rao_array
-    line: 106
+    line: 108
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: independent
     module: *a8548fd75e6
-    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    file_sha256: e808dc87e95df529441378a42459940e4f156525ec3434e8c490d03f704b2aaa
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L106-L128'
+      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L108-L130'
     body_sha256: 8f3014e17f98ab0e46593edf83e8302c4167ae0ebd58bc4fe0f6b0b44bee6e34
   - path: *a97a62e7649
     symbol: _interpolated_rows
-    line: 214
+    line: 222
     kind: reader
     what: *aaa8e7d5515
     signals: *aa78a02b006
     relation: caller
     module: *a8548fd75e6
-    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    file_sha256: e808dc87e95df529441378a42459940e4f156525ec3434e8c490d03f704b2aaa
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L214-L230'
+      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L222-L238'
     delegates_to:
     - {path: *a97a62e7649, symbol: _check_query_bounds}
     body_sha256: 723cca2231b34ca25bb4593064f8d375ab32f5e1dac666d2da5e6c589ff1ff99
   - path: *a97a62e7649
     symbol: _check_query_bounds
-    line: 233
+    line: 241
     kind: reader
     what: *aaa8e7d5515
     signals: *a84c9fb2c69
     relation: independent
     module: *a8548fd75e6
-    file_sha256: 5402f18d9cb2c7f36df71ac4e2458c751f5274461595a143438685039fb03c09
+    file_sha256: e808dc87e95df529441378a42459940e4f156525ec3434e8c490d03f704b2aaa
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L233-L245'
+      evidence: 'src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L241-L253'
     body_sha256: 07bc331007f962906e691a5487086d7dbdc1118d2a023ce060666a8ce0d7fd58
   - path: &a03dcaf000e src/digitalmodel/installation/installation_pamphlet/calculations.py
     symbol: _extract_rao_dict
@@ -40536,7 +40536,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a97a62e7649
   symbol: _rao_data
-  line: 49
+  line: 51
   families:
   - *a453a1f09d6
   disposition: needs_review
