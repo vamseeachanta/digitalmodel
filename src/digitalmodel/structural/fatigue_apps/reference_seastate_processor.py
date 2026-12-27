@@ -21,6 +21,8 @@ from typing import Dict, List, Tuple, Optional, Any
 from dataclasses import dataclass, asdict
 import logging
 from datetime import datetime
+
+from digitalmodel.structural.fatigue_apps._reference_inputs import condition_rows, elapsed_seconds
 import json
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -262,21 +264,8 @@ class ReferenceSeaStateProcessor:
         Returns:
             List of fatigue conditions
         """
-        if conditions_file and Path(conditions_file).exists():
-            df = pd.read_csv(conditions_file)
-            conditions = []
-            
-            for _, row in df.iterrows():
-                conditions.append(FatigueCondition(
-                    id=int(row.get('Row', len(conditions) + 1)),
-                    wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                    wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                    hs=float(row.get('Hs (m)', 0.15)),
-                    tp=float(row.get('Tp (s)', 2.0)),
-                    wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                    occurrence=float(row.get('Occurrence (%)', 1.0))
-                ))
-            
+        if conditions_file is not None:
+            conditions = [FatigueCondition(*row) for row in condition_rows(conditions_file)]
             logger.info(f"Loaded {len(conditions)} fatigue conditions from {conditions_file}")
             return conditions
         else:
@@ -451,16 +440,13 @@ class ReferenceSeaStateProcessor:
             return None
         
         # Load reference data
-        _, wind_tension = self.load_strut_data(config_name, wind_ref, strut_num)
-        _, wave_tension = self.load_strut_data(config_name, wave_ref, strut_num)
+        wind_time, wind_tension = self.load_strut_data(config_name, wind_ref, strut_num)
+        wave_time, wave_tension = self.load_strut_data(config_name, wave_ref, strut_num)
         
         if len(wind_tension) == 0 or len(wave_tension) == 0:
             return None
         
-        # Ensure same length
-        min_len = min(len(wind_tension), len(wave_tension))
-        wind_tension = wind_tension[:min_len]
-        wave_tension = wave_tension[:min_len]
+        duration = elapsed_seconds(wind_time, wave_time)
         
         # Scale and combine tensions
         scaled_wind = wind_tension * wind_scale
@@ -470,17 +456,15 @@ class ReferenceSeaStateProcessor:
         # Apply rainflow counting
         tension_ranges, cycle_counts = self.rainflow_counter.count_cycles(effective_tension)
         
-        if len(tension_ranges) == 0:
-            return None
-        
-        # Convert to stress
-        stress_ranges = self.stress_converter.convert_array(tension_ranges)
+        # A measured flat history has no stress cycles.
+        stress_ranges = (self.stress_converter.convert_array(tension_ranges)
+                         if len(tension_ranges) else np.array([]))
         
         # Calculate fatigue damage
         damage_result = self.fatigue_calculator.calculate_fatigue_life(
             stress_ranges=stress_ranges,
             cycle_counts=cycle_counts,
-            time_duration=min_len * 0.1,  # 0.1s timestep
+            time_duration=duration,
             occurrence_weight=condition.occurrence / 100.0
         )
         
@@ -533,10 +517,11 @@ class ReferenceSeaStateProcessor:
                 logger.debug(f"  Processing FC{condition.id:03d} - Strut{strut_num}")
                 
                 result = self.process_fatigue_condition(config_name, condition, strut_num)
-                if result:
-                    config_results.append(result)
-                    self.results.append(result)
-                    strut_damages[f"Strut{strut_num}"] += result.annual_damage
+                if result is None:
+                    return {}
+                config_results.append(result)
+                strut_damages[f"Strut{strut_num}"] += result.annual_damage
+        self.results.extend(config_results)
         
         # Calculate configuration fatigue life
         strut_lives = {}
@@ -601,7 +586,8 @@ class ReferenceSeaStateProcessor:
         Returns:
             True if successful
         """
-        # Set defaults
+        self.results.clear()
+        self.summary.clear()
         if conditions is None:
             conditions = self.load_fatigue_conditions()
         
@@ -621,15 +607,18 @@ class ReferenceSeaStateProcessor:
         # Process each configuration
         config_summaries = []
         
+        if not conditions or not strut_nums or not config_names:
+            return False
         for config_name in config_names:
             if config_name not in self.configurations:
-                logger.warning(f"Unknown configuration: {config_name}")
-                continue
-            
+                self.results.clear()
+                return False
             summary = self.process_configuration(config_name, conditions, strut_nums)
-            if summary:
-                config_summaries.append(summary)
-        
+            if not summary:
+                self.results.clear()
+                return False
+            config_summaries.append(summary)
+
         # Calculate overall fatigue life
         overall_life = self.calculate_overall_fatigue_life(config_summaries)
         

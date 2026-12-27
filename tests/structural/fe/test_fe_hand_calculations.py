@@ -135,3 +135,36 @@ def test_fixed_free_column_matches_euler_with_k_2(tmp_path):
         math.pi**2 * 2.0e11 * 5.0e-6 / 16.0, rel=1e-12
     )
     assert summary["first_critical_load"] == pytest.approx(616850.275, rel=1e-4)
+
+
+def _unit_beam(tmp_path, load=-1000):
+    cfg = _beam(tmp_path, [dict(node=1, direction="y", magnitude=load)], n=1)
+    cfg["von_mises"]["nodes"][1]["x"] = 1
+    cfg["von_mises"]["material"]["sigma_y"] = 250e6
+    return cfg
+
+
+def test_circle_extreme_fibre(tmp_path):
+    cfg = _unit_beam(tmp_path, -25500)
+    inertia = math.pi*0.1**4/64
+    cfg["von_mises"]["elements"][0].update(A=math.pi*0.1**2/4, I=inertia, c=0.05)
+    result = von_mises_workflow.router(cfg)["von_mises"]
+    assert result["max_stress"] == pytest.approx(25500*0.05/inertia)
+    assert result["n_critical"] == 1
+
+
+def test_translation_only(tmp_path):
+    result = von_mises_workflow.router(_unit_beam(tmp_path))["von_mises"]
+    assert result["max_displacement"] == pytest.approx(1000/(3*E*I))
+
+
+@pytest.mark.parametrize("group,key,value", [
+    ("elements", "A", -A), ("elements", "A", math.nan), ("elements", "I", -I),
+    ("loads", "magnitude", math.nan), ("loads", "node", 0.9), ("loads", "node", False),
+    ("elements", "node1", 0.1),
+])
+def test_unusable_beam_input(tmp_path, group, key, value):
+    cfg = _unit_beam(tmp_path, -27000)
+    cfg["von_mises"][group][0][key] = value
+    with pytest.raises(ValueError):
+        von_mises_workflow.router(cfg)

@@ -74,3 +74,15 @@ def test_anti_recoil_schedule_closes_to_the_hold_tension():
     assert vals[-1] == pytest.approx(3.0e6) and all(a > b for a, b in zip(vals, vals[1:]))
     failed = ev.anti_recoil_stages(t0_n=6.0e6, hold_n=3.0e6, closure_s=2.5, step_s=0.5, open_fraction=1 / 6)
     assert failed[-1]["tension_n"] == pytest.approx(5 / 6 * 3.0e6 + 1 / 6 * 6.0e6)
+
+
+def test_waves_require_period():
+    with pytest.raises(ValueError, match="tp_s"):
+        ev.drift_trajectory(VESSEL, ev.DriftEnvironment(heading_deg=90, hs_m=4), duration_s=5)
+
+
+def test_fractional_step():
+    env = ev.DriftEnvironment(heading_deg=0, wind_u10_m_s=20)
+    tr = ev.drift_trajectory(FREE, env, duration_s=10.4, dt_s=1)
+    assert tr["t"][-1] == 10.4
+    assert tr["x"][-1] == pytest.approx(294000 * 10.4**2 / (2 * 52500000))

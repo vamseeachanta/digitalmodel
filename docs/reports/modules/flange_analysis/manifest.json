@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "51a38fd4afd9cb8a6b897d1236f43a75ba3a87fbcf8665f2916f688759decc41",
     "changes.json": "bda0f65091e46a65b2b6911dba2fd9872f2d309032d791cbb9f3bb7f4e3bf88e",
-    "index.html": "930615b1ccafc7e60aad7790bbd6deef9983cf4310dedb5936a012ed835205aa",
+    "index.html": "4765819489446d6025a93910f2e462dc096a174a5929937fd28ecdedc1d56eaf",
     "results.json": "464d55b86dc51698fa7961eff96077609b88f243362f6c9396ad9d1800d3c376"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -16,12 +16,12 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/flange_analysis/__init__.py": "7d916d81477fca79a470f5a3674811238374be7f23d612d4cbd04e57f530cccc",
-    "src/digitalmodel/structural/flange_analysis/calculations.py": "1c8add9a9659e01135f820001a708fd05c770f4f959ac39bfca8eda27847cfd2",
-    "src/digitalmodel/structural/flange_analysis/factors.py": "6d394fa95053c811ce67975f6551fcd7774c6cf99febf0a92ed5a273c82fb4e7",
+    "src/digitalmodel/structural/flange_analysis/calculations.py": "f146cda33da600842d5edd515c11f5e7c9c6b463057fa263170e24485e79f8ed",
+    "src/digitalmodel/structural/flange_analysis/factors.py": "d9117b6233fbd6de9d7d597d0d729bd87b915c60359092efe6d6a3eebb21bd78",
     "src/digitalmodel/structural/flange_analysis/render.py": "cd5ffadaeee6c0e995aca37ae5803cb99f00749f989a8986670e9d44acc9ce65",
-    "src/digitalmodel/structural/flange_analysis/workflow.py": "4ac68e3660b8ec442f3a0293950da33175728a4190288e410cf5df6dc28b2a04",
+    "src/digitalmodel/structural/flange_analysis/workflow.py": "7da12d1b77c1589c8b597c708adfa58697b31ebcd614b999c375410f5832f5f4",
     "tests/reporting/test_flange_analysis_module_report.py": "e29469ce743199e9834aa4840ecd05cccd8943ca4cdee8c5366d16673c111c4b",
     "tests/structural/test_flange_analysis.py": "3143c79e1ae2175839274c5b5d686e14f1cf52e0cfb92b6ecf07b07635384758",
-    "tests/structural/test_flange_analysis_inputs_7990.py": "be629ff1ef37371d07d9769072920f12dc13237c10da9becea6176040553fb35"
+    "tests/structural/test_flange_analysis_inputs_7990.py": "af33e846bfa22dc6c0126cb5fff3b9909b91874caf61d23a0e49cfdcc04a4025"
   }
 }

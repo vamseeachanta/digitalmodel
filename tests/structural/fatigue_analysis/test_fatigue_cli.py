@@ -280,9 +280,9 @@ class TestAnalysisExecution:
             summary = json.loads((out / "configuration_summary.json").read_text(encoding="utf-8"))
             runs[workers] = (rows.sort_values(["strut", "condition_id"]), summary["fsts_l015"])
 
-        # One cycle at 800 MPa on strut 7 in each 0.3 s record, four conditions at 25 %.
+        # One cycle at 800 MPa on strut 7 in each 2 s record (timestamps 0, 1, 2), four conditions at 25 %.
         curve = FatigueDamageCalculator.CURVES["ABS_E_AIR"]
-        annual = 800.0**curve.m1 / curve.a1 * (365.25 * 24 * 3600 / 0.3)
+        annual = 800.0**curve.m1 / curve.a1 * (365.25 * 24 * 3600 / 2.0)
         for rows, summary in runs.values():
             assert len(rows) == 8
             assert summary["critical_strut"] == "Strut7"

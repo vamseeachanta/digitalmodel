@@ -186,3 +186,9 @@ def test_buckling_rows_accept_numpy_and_integer_loads(monkeypatch, cast):
     assert row["first_critical_load"] == 616860.0
     # |616860 - 616850.2751| / 616850.2751 = 9.7249 / 616850.2751 = 1.5765414060e-05
     assert row["euler_relative_error"] == 1.576541406e-05
+
+
+def test_static_section_and_displacement_basis():
+    text = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "F4, fixed" in text and "distance <code>c</code> in metres" in text
+    assert "F7, fixed" in text and "excludes nodal rotations" in text

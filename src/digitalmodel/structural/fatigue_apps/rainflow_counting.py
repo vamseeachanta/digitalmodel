@@ -198,6 +198,7 @@ class RainflowCounter:
         # Create bins
         if self.bin_width:
             bin_edges = np.arange(0, np.max(ranges) + self.bin_width, self.bin_width)
+            bin_edges[-1] = max(bin_edges[-1], np.max(ranges))
         else:
             bin_edges = np.linspace(0, np.max(ranges), n_bins + 1)
         
@@ -269,6 +270,9 @@ class RainflowCounter:
         """
         input_dir = Path(input_dir)
         files = sorted(input_dir.glob(pattern))
+        outputs = [self.output_dir / f"{path.stem}_cycles.csv" for path in files]
+        if len({path.resolve() for path in outputs}) != len(files):
+            raise ValueError("duplicate cycle output paths")
         
         logger.info(f"Processing {len(files)} files from {input_dir}")
         
@@ -279,8 +283,7 @@ class RainflowCounter:
             result = self.process_scaled_load_file(file_path)
             
             # Save individual results
-            output_file = self.output_dir / f"{result['label']}_cycles.csv"
-            self.save_cycle_data(result, output_file)
+            self.save_cycle_data(result, outputs[i])
             
             # Add to summary
             results.append({

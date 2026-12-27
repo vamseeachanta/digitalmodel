@@ -1750,3 +1750,20 @@ class TestPipeCapacityF201:
         )
         assert t_min > 0.0
         assert p > 0.0
+
+
+def test_ovality_domain():
+    dnv = DNVWallThickness(_make_dnv_cfg(od=10, wt=0.5), "Outer_Pipe", 0, "DNV-OS-F101-2013")
+    dnv.design_factors["external_pressure"]["ovality"] = -0.005
+    with pytest.raises(ValueError, match="ovality"):
+        dnv.get_collapse_pressure(0.5)
+
+
+@pytest.mark.parametrize("factory,code", [
+    (_make_cfr_cfg, "30 CFR Part 250"), (_make_api_std_2rd_cfg, "API STD 2RD-2013")
+])
+def test_external_overpressure_burst_wall(factory, code):
+    cfg = factory(od=10, p_internal=0, p_external=2000)
+    wall, _ = PipeCapacity(cfg).internal_pressure_specification_code_based_evaluation(
+        0, "Outer_Pipe", code, 0.5)
+    assert wall == 0

@@ -121,7 +121,11 @@ def test_conductor_stations_run_down_from_the_datum():
 
 def test_fatigue_counting_edge_cases():
     assert fc.half_cycles([1.0]) == []
-    assert fc.peak_to_valley_ok([], [])
+    for missing in ([], [0, float("nan"), 10]):
+        with pytest.raises(ValueError, match="history"):
+            fc.peak_to_valley_ok([10], missing)
+        with pytest.raises(ValueError, match="history"):
+            fc.half_cycles(missing)
     out = fc.half_cycle_histogram([-1.0, 2.0], n_bins=2)
     assert (out["counts"], out["out_of_range"]) == ([0, 1], 1)
 

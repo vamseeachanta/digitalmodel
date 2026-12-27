@@ -321,7 +321,7 @@ PROBES = [
         0.9, 0.2, "bank_status"),
     Probe(CP + "pipeline_anode_bank", lambda x: bank_mod.design_anode_bank_cp(_bank(
         net_mass=10.0, initial_density=x, installed=3, max_count=1)).banks[0].status.checks[
-        "initial_output"], 0.15, 5.0, "bank_check_initial", -1),
+        "initial_output"], 0.15, 5.0, "bank_check_initial", -2),  # last change is now attenuation
     Probe(CP + "pipeline_cp", _spacing_feasible, 1.5, 2.5, "spacing_supply"),
     Probe(CP + "pipeline_cp", lambda v: pipeline_cp.check_potential_criteria(v).is_protected,
           -1.0, -0.5, "pipeline_protected"),

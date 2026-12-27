@@ -1,0 +1,1 @@
+- Correct cathodic protection sizing and retrofit decisions, drilling riser loads and drift duration, pipe burst wall and collapse input checks, beam stress and displacement, flange geometry and fatigue exposure. Reject incomplete inputs and prevent flange and rainflow output collisions.

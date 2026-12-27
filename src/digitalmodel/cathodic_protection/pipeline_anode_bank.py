@@ -77,6 +77,8 @@ def _side_basis(side: PipelineSideInput, life: float, edition: F103Edition) -> d
     )
     return {"input": side, "density": density.value, "demand": demand,
             "coating": coating, "effective": lp[2] + ratio * fjc[2],
+            "phase_loads": {phase: math.pi * side.outer_diameter_m * density.value * (l + ratio * j)
+                            for phase, l, j in zip(("initial", "mean", "final"), lp, fjc)},
             "citations": citations, "areas": areas,
             "isolated_bank_reference": ISOLATED_BANK_LENGTH_REFERENCE[edition]}
 
@@ -123,10 +125,8 @@ def _output_scores(
     totals = {phase: getattr(structure, phase) +
               sum(getattr(basis["demand"], phase) for basis in bases)
               for phase in ("initial", "mean", "final")}
-    scores = {"initial_output": _ratio(driving / resistance.total.initial,
-                                        totals["initial"]),
-              "final_output": _ratio(driving / resistance.total.final,
-                                      totals["final"])}
+    scores = {f"{phase}_output": _ratio(driving / getattr(resistance.total, phase), demand)
+              for phase, demand in totals.items()}
     return totals, scores
 
 
@@ -136,7 +136,6 @@ def _evaluate(bank: BankInput, bases: list[dict[str, Any]], structure: PhaseValu
     driving = ep - ea
     totals, scores = _output_scores(structure, bases, resistance, driving)
     side_results: list[SideResult] = []
-    bank_potential = ea + totals["final"] * resistance.total.final
     for basis in bases:
         side: PipelineSideInput = basis["input"]
         q_metal = math.pi * side.outer_diameter_m * basis["effective"] * basis["density"]
@@ -144,11 +143,14 @@ def _evaluate(bank: BankInput, bases: list[dict[str, Any]], structure: PhaseValu
         r_line = kernel.longitudinal_resistance_per_m(
             side.steel_resistivity_ohm_m, side.outer_diameter_m, side.wall_thickness_m
         )
-        metallic = kernel.conservative_metallic_drop(r_line, q_metal, side.length_m)
+        # Report the envelope for the phase governing the far-end potential.
+        drops = {phase: (totals[phase] * getattr(resistance.total, phase),
+                         kernel.conservative_metallic_drop(r_line, load, side.length_m))
+                 for phase, load in basis["phase_loads"].items()}
+        bank_drop, metallic = max(drops.values(), key=sum)
+        bank_potential = ea + bank_drop
         far = bank_potential + metallic
-        scores[f"attenuation:{side.side_id}"] = driving / (
-            resistance.total.final * totals["final"] + metallic
-        )
+        scores[f"attenuation:{side.side_id}"] = driving / (bank_drop + metallic)
         fixed = totals["final"] - basis["demand"].final
         extended = None
         try:
@@ -162,7 +164,7 @@ def _evaluate(bank: BankInput, bases: list[dict[str, Any]], structure: PhaseValu
             r_line * q_metal, 2.0 * resistance.total.final * q_metal, ea - ep
         )
         distances = [side.length_m * f for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
-        potentials = [bank_potential + r_line * q_metal * side.length_m * x
+        potentials = [bank_potential + metallic * x / side.length_m
                       for x in distances]
         side_results.append(SideResult(
             side_id=side.side_id,
@@ -196,18 +198,17 @@ def _cable_limit_possible(
     """Check the infinite-anode resistance asymptote set by the cable."""
     cable = bank.anode.cable_resistance_ohm
     driving = ep - ea
-    scores = [_ratio(driving / cable, total.initial),
-              _ratio(driving / cable, total.final)] if cable else [math.inf]
+    scores = [_ratio(driving, cable * demand) for demand in total.model_dump().values()]
     for basis in bases:
         side: PipelineSideInput = basis["input"]
-        q_metal = math.pi * side.outer_diameter_m * basis["effective"] * basis["density"]
         line_r = kernel.longitudinal_resistance_per_m(
             side.steel_resistivity_ohm_m, side.outer_diameter_m, side.wall_thickness_m
         )
-        drop = cable * total.final + kernel.conservative_metallic_drop(
-            line_r, q_metal, side.length_m
-        )
-        scores.append(driving / drop)
+        for phase, load in basis["phase_loads"].items():
+            drop = cable * getattr(total, phase) + kernel.conservative_metallic_drop(
+                line_r, load, side.length_m
+            )
+            scores.append(_ratio(driving, drop))
     return within_limit(1.0, min(scores))
 
 

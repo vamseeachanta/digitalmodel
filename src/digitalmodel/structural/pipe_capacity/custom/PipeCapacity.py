@@ -225,6 +225,8 @@ class DNVWallThickness:
         if E <= 0.0 or fy <= 0.0:
             return None
         ovality = self.design_factors["external_pressure"]["ovality"]
+        if not is_finite_real(ovality) or ovality < 0:
+            raise ValueError("ovality must be finite and nonnegative")
         alpha_fab = self.design_factors["external_pressure"]["alpha_fab"]
         d_over_t = D / thickness
         t_over_d = thickness / D
@@ -598,19 +600,24 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         taken for every pipe.
         """
         factors = self.cfg["DesignFactors"][specification_code][load_condition]
+        def checked(value):
+            if not is_finite_real(value) or value <= 0:
+                raise ValueError("burst factor k must be a finite positive real")
+            return float(value)
+
         table = factors["k"]
         named = factors.get("k_basis")
         if not isinstance(table, dict):
-            k, row, basis = float(table), None, "single k given"
+            k, row, basis = checked(table), None, "single k given"
         elif named is not None:
             if named not in table:
                 raise ValueError(
                     f"DesignFactors.{specification_code}.{load_condition}.k_basis "
                     f"{named!r} is not a row of k; rows: {sorted(table)}"
                 )
-            k, row, basis = float(table[named]), named, "k_basis names the row"
+            k, row, basis = checked(table[named]), named, "k_basis names the row"
         else:
-            k = min(float(v) for v in table.values())
+            k = min(checked(v) for v in table.values())
             row = ", ".join(sorted(name for name, v in table.items() if float(v) == k))
             basis = "k_basis not given: the lowest k governs (lower burst capacity)"
         update_deep_dictionary(
@@ -694,7 +701,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             pipe_flag
         ]
         burst_by_factored_strength = (
-            (
+            max(0.0,
                 self.cfg["Design"][load_condition_index]["InternalPressure"][pipe_flag]
                 - self.cfg["Design"][load_condition_index]["ExternalPressure"][
                     pipe_flag
@@ -1484,7 +1491,7 @@ class CFR_30_Part_250:
         )
 
         minimum_thickness = (
-            (internal_pressure - external_pressure)
+            max(0.0, internal_pressure - external_pressure)
             * self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
             / 2
             / stress_hoop_allowable

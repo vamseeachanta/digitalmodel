@@ -34,7 +34,8 @@ class BeamElement:
         coord2: np.ndarray,
         E: float,
         I: float,
-        A: float
+        A: float,
+        extreme_fibre_m: float | None = None,
     ):
         """
         Initialize beam element.
@@ -48,6 +49,7 @@ class BeamElement:
             E: Young's modulus (Pa)
             I: Second moment of inertia (m^4)
             A: Cross-sectional area (m^2)
+            extreme_fibre_m: Distance to the extreme fibre (m), default solid rectangle.
         """
         self.elem_id = elem_id
         self.node1 = node1
@@ -58,6 +60,7 @@ class BeamElement:
         # Material and geometric properties
         self.E = float(E)  # Young's modulus
         self.I = float(I)  # Second moment of inertia
+        self.extreme_fibre_m = extreme_fibre_m
         self.A = float(A)  # Cross-sectional area
 
         # Compute element length and orientation
@@ -251,7 +254,9 @@ class BeamElement:
         governing_moment = max(end_moments, key=abs)
 
         # Extreme-fibre distance of a solid rectangle: I / (A / 12) = h^2.
-        y_top = 0.5 * np.sqrt(self.I / (self.A / 12.0))
+        y_top = self.extreme_fibre_m
+        if y_top is None:
+            y_top = 0.5 * np.sqrt(self.I / (self.A / 12.0))
         bending_stress_top = -governing_moment * y_top / self.I
         bending_stress_bot = -bending_stress_top
 

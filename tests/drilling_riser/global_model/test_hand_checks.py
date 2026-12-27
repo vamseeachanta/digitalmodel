@@ -303,3 +303,9 @@ def test_failed_tensioner_periods_match_the_equivalent_intact_set(spec):
     t.count, t.failed_count, t.total_vertical_tension_n = 3, 0, 3.0e6
     intact = reference_periods(spec, n_modes=3, max_element_m=5.0)
     assert failed == pytest.approx(intact, rel=1e-12)
+
+
+def test_dry_barrel_tension(spec):
+    segments, ring = beam_model(spec)
+    # Six dry metres above MSL, steel plus contents only.
+    assert segments[ring+5].te_bottom_n == pytest.approx(2705800.5 - 6*3108.28954*9.80665)

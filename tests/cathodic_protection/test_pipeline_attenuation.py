@@ -166,3 +166,8 @@ def test_serialized_screening_context(line):
         assert "passes" not in data
         properties = data if result is line else data["line"]
         assert all(properties[key] == value for key, value in INPUTS.items())
+
+
+def test_boolean_voltage(line):
+    with pytest.raises(pa.AttenuationValidationError):
+        pa.drain_point_spacing(line, True, 0.1)

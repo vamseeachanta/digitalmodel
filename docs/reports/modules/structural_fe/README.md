@@ -2,8 +2,8 @@
 
 The [module report](index.html) reviews `src/digitalmodel/structural/fe`, works a
 synthetic cantilever and two Euler columns by hand and sweeps the mesh. It
-records three fixed defects (bending stress, load direction, inclined members)
-and five open findings. It is a verification report, not a code check.
+records the corrections to beam stress, load direction, element orientation,
+extreme-fibre distance and displacement. Section 8 lists the remaining limits.
 
 Rebuild from the repository root:
 

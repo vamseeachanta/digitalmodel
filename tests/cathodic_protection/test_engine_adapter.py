@@ -871,3 +871,77 @@ def test_engine_dispatches_cathodic_protection_to_adapter(monkeypatch: pytest.Mo
     assert seen == [cfg]
     assert out["results"]["status"]["result"] == STATUS_PASS
     assert engine_adapter.run_cathodic_protection is not fake
+
+
+def _bare_design(area, **anode):
+    cfg = _load("jacket")
+    data = cfg["inputs"]
+    data["design_data"].update(edition="2010", design_life=3)
+    data["structure"]["zones"] = [dict(zone="submerged", area_m2=area, coating_category="bare")]
+    data["anode"] = anode
+    return cfg
+
+
+def test_zinc_standoff_density():
+    # https://cathwell.com/tech-categories/data-sheet/zinc-sacrificial-anodes/
+    # Zinc density 7130 kg/m³. R = rho (ln(4L/r)-1)/(2 pi L).
+    cfg = _bare_design(100, material="zinc", individual_anode_mass_kg=60,
+                       length_m=1, utilization_factor=0.85, count=14)
+    check = run_cathodic_protection(cfg)["results"]["current_output_verification"]
+    assert check["equivalent_radius_initial_m"] == pytest.approx(math.sqrt(60/(7130*math.pi)), abs=5e-7)
+    assert check["total_anode_current_output_initial_A"] == 17.518
+    assert not check["adequate"] and check["recommended_anode_count"] == 16
+
+
+def _plate(**overrides):
+    return _bare_design(5, type="flush_mount", individual_anode_mass_kg=10, length_m=0.5,
+                        width_m=0.2, thickness_m=0.05, utilization_factor=0.8,
+                        **{"count": 1, **overrides})
+
+
+def test_plate_exposed_sides():
+    check = run_cathodic_protection(_plate())["results"]["current_output_verification"]
+    assert check["anode_resistance_initial_ohm"] == pytest.approx(0.315*0.30/math.sqrt(0.17), abs=5e-7)
+    assert check["adequate"]
+
+
+def test_plate_final_diameter():
+    with pytest.raises(ValueError, match="final_radius"):
+        run_cathodic_protection(_plate(final_radius_m=0.2))
+
+
+@pytest.mark.parametrize("count", [True, 1.9])
+def test_integral_installed_count(count):
+    with pytest.raises(ValueError, match="count"):
+        run_cathodic_protection(_plate(count=count))
+
+
+@pytest.mark.parametrize("fixture,section,key,value", [
+    ("pipeline", "anode", "max_spacing_m", 0.15),  # 10000 x 0.2 > 1500 m
+    ("pipeline", "design_data", "design_life", True),
+    ("pipeline", "pipeline", "length_m", True),
+    ("pipeline", "design", "metallic_voltage_drop_V", True),
+    ("pipeline", "pipeline", "internal_fluid_temperature_C", False),
+    ("fpso", "anode", "utilisation_factor", 80),
+    ("fpso", "anode", "utilisation_factor", 0),
+    ("fpso", "structure", "water_depth_m", math.nan),
+    ("fpso", "structure", "surface_area_m2", -100),
+    ("fpso", "design_data", "design_life", 0),
+])
+def test_invalid_project_data(fixture, section, key, value):
+    cfg = _load(fixture)
+    cfg["inputs"].setdefault(section, {})[key] = value
+    if key == "surface_area_m2":
+        cfg["inputs"]["anode"].pop("physical_properties")
+    with pytest.raises(ValueError):
+        run_cathodic_protection(cfg)
+
+
+def test_malformed_design_section():
+    cfg = _load("pipeline")
+    cfg["inputs"]["design_data"] = [{"design_life": 40}]
+    with pytest.raises(ValueError, match="design_data"):
+        run_cathodic_protection(cfg)
+    cfg["inputs"]["design_data"] = {"design_life": 40}
+    # pi * 0.3239 * 1500 * 0.075 * 0.05 * 40 * 8760 / 1600 = 1253.509 kg
+    assert run_cathodic_protection(cfg)["results"]["anode_requirements"]["anode_count"] == 51

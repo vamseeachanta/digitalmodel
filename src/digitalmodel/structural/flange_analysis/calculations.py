@@ -11,6 +11,8 @@ from math import isfinite, pi, sin, sqrt
 from copy import deepcopy
 from numbers import Real
 
+import numpy as np
+
 from digitalmodel.common.limits import within_limit
 
 from .factors import flange_factors, hub_factors
@@ -151,7 +153,7 @@ def _stress_checks(condition, moment, settings, factors):
 
 
 def _number(value, name, *, zero_allowed=False):
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite number")
     try:
         number = float(value)
@@ -212,6 +214,8 @@ def _validate_geometry(data):
     geo, gasket, bolts = (data[k] for k in ("geometry", "gasket", "bolts"))
     if not geo["B"] < geo["C"] < geo["A"] or geo["g1"] < geo["g0"]:
         raise ValueError("Geometry requires B < C < A and g1 >= g0")
+    if geo["C"] * sin(pi / bolts["count"]) <= bolts["diameter"]:
+        raise ValueError("bolt centre spacing must exceed bolt diameter")
     if bolts["root_area"] > pi * bolts["diameter"]**2 / 4:
         raise ValueError("bolts.root_area cannot exceed the nominal bolt cross-section")
     if geo["C"] - bolts["diameter"] <= geo["B"] + 2*geo["g1"]:

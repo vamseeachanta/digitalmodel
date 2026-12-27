@@ -1,0 +1,123 @@
+"""Synthetic checks for reference histories and rainflow exports."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from digitalmodel.structural.fatigue_apps import reference_seastate_processor as ref
+from digitalmodel.structural.fatigue_apps import strut_foundation_processor as strut
+from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
+
+
+CONDITION = ref.FatigueCondition(7, 10, 90, 0.5, 2.7, 90, 100)
+CONFIG = next(iter(ref.ReferenceSeaStateProcessor.DEFAULT_CONFIGS))
+
+
+def _csv(path, time, tension):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    pd.DataFrame({"time": time, "Effective Vessel End": tension}).to_csv(path, index=False)
+
+
+@pytest.mark.parametrize("processor", ["reference", "strut"])
+def test_condition_csv(tmp_path, monkeypatch, processor):
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / "input/fatigue_conditions.csv"
+    path.parent.mkdir()
+    # INPUT_FILE_STRUCTURE.md
+    path.write_text("condition_id,wind_speed,wind_direction,hs,tp,wave_direction,occurrence_pct\n"
+                    "7,10,90,0.5,2.7,90,100\n")
+    def load():
+        if processor == "reference":
+            return ref.ReferenceSeaStateProcessor(tmp_path).load_fatigue_conditions(path)
+        return strut.LoadScaler(strut.ProductionDataHandler(tmp_path)).fatigue_conditions
+
+    assert vars(load()[0]) == vars(CONDITION)
+    path.write_text("condition_id,hs\n7,0.5\n")
+    with pytest.raises(ValueError, match="wind_speed"):
+        load()
+
+
+def _processor(tmp_path):
+    table = tmp_path / "stress.csv"
+    table.write_text("Tension Range (kN),Stress Range (Mpa)\n0,0\n400,100\n")
+    return ref.ReferenceSeaStateProcessor(
+        tmp_path, output_path=tmp_path / "results", stress_table_path=table,
+        sn_curve=ref.SNCurveParameters("synthetic", 12, 3),
+    )
+
+
+def test_missing_history_cannot_establish_life(tmp_path):
+    for name in ("wind_090deg", "wave_090deg_Tp270cs"):
+        (tmp_path / CONFIG / name).mkdir(parents=True)
+    proc = _processor(tmp_path)
+    assert not proc.run_analysis([CONDITION], [2], [CONFIG])
+    assert not proc.summary and not proc.results
+
+
+@pytest.mark.parametrize("peak", [400, 0])
+def test_elapsed_damage(tmp_path, peak):
+    time = np.linspace(0, 20, 401)
+    loads = np.zeros_like(time)
+    loads[200] = peak
+    _csv(tmp_path / CONFIG / "wind_090deg/Strut2.csv", time, loads)
+    _csv(tmp_path / CONFIG / "wave_090deg_Tp270cs/Strut2.csv", time, 0)
+    result = _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)
+    # One cycle with N = 10**12 / 100**3 or a measured flat trace.
+    assert result.annual_damage == pytest.approx(31557600 / (20 * 1e6) if peak else 0)
+
+
+def test_new_reference_names(tmp_path):
+    for name, loads in [("REF_WIND01", [10, 20, 10]), ("REF_WAVE01", [5, 15, 5])]:
+        _csv(tmp_path / f"unit_mwl_{name}_Strut1.csv", [0, 1, 2], loads)
+    scaler = strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+    sea = strut.SeaState("SS002", 10, 0, 0.5, 2.7, 0, 100)
+    loads, _ = scaler.process_sea_state("unit", sea, 1)
+    np.testing.assert_array_equal(loads, [15, 35, 15])
+
+
+def test_misaligned_loads(tmp_path):
+    time = np.arange(5)*0.5
+    _csv(tmp_path / "unit_mwl_wind01_Strut1.csv", time, [10, 20, 10, 20, 10])
+    _csv(tmp_path / "unit_mwl_wave01_Strut1.csv", time+0.5, [20, 10, 20, 10, 20])
+    scaler = strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+    sea = strut.SeaState("SS002", 10, 0, 0.5, 2.7, 0, 100)
+    with pytest.raises(ValueError, match="timestamp"):
+        scaler.process_sea_state("unit", sea, 1)
+
+
+def test_unique_cycle_files(tmp_path):
+    out = tmp_path / "out"
+    for i in [1, 2]:
+        np.savez(tmp_path / f"FC001_Strut{i}.npz", combined_loads=[0, 20*i, 0],
+                 metadata=json.dumps({"condition_id": 1}))
+    RainflowCounter(output_dir=out).process_batch(tmp_path)
+    for i in [1, 2]:
+        data = pd.read_csv(out / f"FC001_Strut{i}_cycles.csv", comment="#")
+        assert data["range"].tolist() == [20*i]
+        assert data["cycles"].tolist() == [1]
+
+
+def test_histogram_maximum(tmp_path):
+    counter = RainflowCounter(output_dir=tmp_path, bin_width=0.3)
+    _, counts = counter.create_cycle_histogram(np.array([0.9]), np.array([1]))
+    np.testing.assert_array_equal(counts, [0, 0, 1])
+
+
+def test_duplicate_output_stems(tmp_path):
+    for name in ("a", "b"):
+        folder = tmp_path / name
+        folder.mkdir()
+        np.savez(folder / "same.npz", combined_loads=[0, 20, 0])
+    counter = RainflowCounter(output_dir=tmp_path / "out")
+    with pytest.raises(ValueError, match="duplicate"):
+        counter.process_batch(tmp_path, "*/*.npz")
+    assert not list(counter.output_dir.glob("*.csv"))
+
+
+def test_bad_timestamps(tmp_path):
+    for name in ("wind_090deg", "wave_090deg_Tp270cs"):
+        _csv(tmp_path / CONFIG / name / "Strut2.csv", [0, 1, 1], [0, 400, 0])
+    with pytest.raises(ValueError, match="timestamp"):
+        _processor(tmp_path).process_fatigue_condition(CONFIG, CONDITION, 2)

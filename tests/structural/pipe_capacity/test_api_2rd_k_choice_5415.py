@@ -51,3 +51,9 @@ def test_k_basis_names_the_row():
 def test_unknown_k_basis_is_refused():
     with pytest.raises(ValueError, match="k_basis"):
         _burst(_cfg({"API 5L": 0.45}, k_basis="API 5B"))
+
+
+@pytest.mark.parametrize("k,basis", [(True, None), ({"a": True}, "a"), ({"a": True, "b": 0.45}, None)])
+def test_boolean_factor(k, basis):
+    with pytest.raises(ValueError, match="factor k"):
+        _burst(_cfg(k, basis))

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from numbers import Integral
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from digitalmodel.common.validate import finite as _finite
 from digitalmodel.infrastructure.base_solvers.structural.elements.beam_element import (
     BeamElement,
 )
@@ -88,6 +90,24 @@ def display_path(path: Path) -> str:
         return str(resolved)
 
 
+def _number(name, value, *, positive=False):
+    # YAML 1.1 can load scientific notation such as 2.07e11 as text.
+    if isinstance(value, str):
+        value = float(value)
+    number = _finite(name, value)
+    if positive and number <= 0:
+        raise ValueError(f"{name} must be positive")
+    return number
+
+
+def _identifier(value):
+    if isinstance(value, str) and value.isdecimal():
+        return int(value)
+    if isinstance(value, bool) or not isinstance(value, Integral):
+        raise ValueError(f"node or element id must be an integer, got {value!r}")
+    return int(value)
+
+
 def _nodes(raw_nodes: Any, workflow_name: str) -> dict[int, np.ndarray]:
     if raw_nodes is None:
         raise ValueError(f"{workflow_name} nodes are required")
@@ -99,7 +119,7 @@ def _nodes(raw_nodes: Any, workflow_name: str) -> dict[int, np.ndarray]:
             nodes[node_id] = coords
     elif isinstance(raw_nodes, dict):
         for key, value in raw_nodes.items():
-            node_id = int(key)
+            node_id = _identifier(key)
             nodes[node_id] = _node_coords(value, workflow_name)
     else:
         raise TypeError(f"{workflow_name} nodes must be a list or mapping")
@@ -118,7 +138,7 @@ def _nodes(raw_nodes: Any, workflow_name: str) -> dict[int, np.ndarray]:
 def _node_item(item: Any, workflow_name: str) -> tuple[int, np.ndarray]:
     if not isinstance(item, dict) or item.get("id") is None:
         raise ValueError(f"{workflow_name} node entries require id, x, and y")
-    return int(item["id"]), _node_coords(item, workflow_name)
+    return _identifier(item["id"]), _node_coords(item, workflow_name)
 
 
 def _node_coords(value: Any, workflow_name: str) -> np.ndarray:
@@ -134,7 +154,7 @@ def _node_coords(value: Any, workflow_name: str) -> np.ndarray:
 
     if len(coords) != 2:
         raise ValueError(f"{workflow_name} node coordinates must have x and y")
-    return np.array([float(coords[0]), float(coords[1])], dtype=float)
+    return np.array([_number("x", coords[0]), _number("y", coords[1])], dtype=float)
 
 
 def _elements(
@@ -150,9 +170,9 @@ def _elements(
     for item in raw_elements:
         if not isinstance(item, dict):
             raise TypeError(f"{workflow_name} element entries must be mappings")
-        elem_id = int(item["id"])
-        node1 = int(item["node1"])
-        node2 = int(item["node2"])
+        elem_id = _identifier(item["id"])
+        node1 = _identifier(item["node1"])
+        node2 = _identifier(item["node2"])
         _require_node(node1, nodes, workflow_name)
         _require_node(node2, nodes, workflow_name)
         _require_along_x(elem_id, nodes[node1], nodes[node2], workflow_name)
@@ -166,6 +186,7 @@ def _elements(
                 E=float(item.get("E", material["E"])),
                 I=float(item["I"]),
                 A=float(item["A"]),
+                extreme_fibre_m=_number("c", item["c"], positive=True) if "c" in item else None,
             )
         )
     return elements
@@ -190,13 +211,13 @@ def _boundary_conditions(
 
     bcs = dict(raw_bcs)
     for key in ("fixed_nodes", "pinned_nodes"):
-        node_ids = [int(node) for node in bcs.get(key, [])]
+        node_ids = [_identifier(node) for node in bcs.get(key, [])]
         for node in node_ids:
             _require_node(node, nodes, workflow_name)
         if node_ids:
             bcs[key] = node_ids
     for item in bcs.get("fixed_dofs", []):
-        _require_node(int(item["node"]), nodes, workflow_name)
+        _require_node(_identifier(item["node"]), nodes, workflow_name)
     return bcs
 
 
@@ -213,7 +234,7 @@ def _loads(
     for item in raw_loads:
         if not isinstance(item, dict):
             raise TypeError(f"{workflow_name} load entries must be mappings")
-        node = int(item["node"])
+        node = _identifier(item["node"])
         _require_node(node, nodes, workflow_name)
         direction = str(item["direction"]).lower()
         if direction not in allowed_directions:

@@ -19,6 +19,7 @@ sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
 # Import existing modules
 from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.structural.fatigue_apps._reference_inputs import elapsed_seconds
 from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounter
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator, SNCurveParameters
@@ -299,17 +300,14 @@ class IntegratedFatigueProcessor:
             return {}
         
         # Load reference data
-        _, wind_tension = self.data_handler.load_strut_data(config_name, wind_ref, strut_num)
-        _, wave_tension = self.data_handler.load_strut_data(config_name, wave_ref, strut_num)
+        wind_time, wind_tension = self.data_handler.load_strut_data(config_name, wind_ref, strut_num)
+        wave_time, wave_tension = self.data_handler.load_strut_data(config_name, wave_ref, strut_num)
         
         if len(wind_tension) == 0 or len(wave_tension) == 0:
             return {}
         
-        # Ensure same length
-        min_len = min(len(wind_tension), len(wave_tension))
-        wind_tension = wind_tension[:min_len]
-        wave_tension = wave_tension[:min_len]
-        
+        sample_seconds = elapsed_seconds(wind_time, wave_time)
+
         # Scale and combine
         scaled_wind = wind_tension * wind_scale
         scaled_wave = wave_tension * wave_scale
@@ -335,7 +333,6 @@ class IntegratedFatigueProcessor:
         
         # Scale to annual damage
         seconds_per_year = 365.25 * 24 * 3600
-        sample_seconds = min_len * 0.1  # 0.1s timestep
         annual_damage = weighted_damage * (seconds_per_year / sample_seconds)
         
         # Calculate fatigue life

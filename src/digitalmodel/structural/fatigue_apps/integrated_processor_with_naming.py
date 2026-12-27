@@ -139,7 +139,7 @@ class IntegratedFatigueProcessorWithNaming:
         
         # Scale to annual damage
         seconds_per_year = 365.25 * 24 * 3600
-        sample_seconds = len(effective_tension) * 0.1  # 0.1s timestep
+        sample_seconds = metadata['duration_s']
         annual_damage = weighted_damage * (seconds_per_year / sample_seconds)
         fatigue_life = 1 / annual_damage if annual_damage > 0 else float('inf')
         

@@ -15,6 +15,8 @@ from dataclasses import dataclass, asdict
 import logging
 from datetime import datetime
 
+from digitalmodel.structural.fatigue_apps._reference_inputs import condition_rows, elapsed_seconds
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO,
@@ -129,7 +131,7 @@ class ProductionDataHandler:
             # Legacy: fsts_l015_mwl_wind01_Strut1.csv
             parts = filename.replace('.csv', '').split('_mwl_')
             if len(parts) == 2:
-                ref_part = parts[1].split('_')[0]  # Get 'REF_WIND01', 'wind01', etc.
+                ref_part = parts[1].rsplit('_Strut', 1)[0]  # Get 'REF_WIND01', 'wind01', etc.
                 
                 # Check for new naming convention
                 if ref_part.startswith('REF_WIND'):
@@ -275,22 +277,8 @@ class LoadScaler:
             # Create sample fatigue conditions for testing
             return self.create_sample_fatigue_conditions()
         
-        df = pd.read_csv(fatigue_file)
-        conditions = []
-        
-        for _, row in df.iterrows():
-            conditions.append(FatigueCondition(
-                id=int(row.get('Row', len(conditions) + 1)),
-                wind_speed=float(row.get('Wind Speed (m/s)', 5.0)),
-                wind_dir=float(row.get('Wind Dir (°)', 0.0)),
-                hs=float(row.get('Hs (m)', 0.15)),
-                tp=float(row.get('Tp (s)', 2.0)),
-                wave_dir=float(row.get('Wave Dir (°)', 0.0)),
-                occurrence=float(row.get('Occurrence (%)', 1.0))
-            ))
-        
-        return conditions
-    
+        return [FatigueCondition(*row) for row in condition_rows(fatigue_file)]
+
     def load_sea_states(self) -> List[SeaState]:
         """Load sea states using new SS naming convention"""
         sea_state_file = Path("input/sea_states.csv")
@@ -479,10 +467,7 @@ class LoadScaler:
         if len(tension_wind) == 0 or len(tension_wave) == 0:
             return np.array([]), {}
         
-        # Ensure same length
-        min_len = min(len(tension_wind), len(tension_wave))
-        tension_wind = tension_wind[:min_len]
-        tension_wave = tension_wave[:min_len]
+        duration = elapsed_seconds(time_wind, time_wave)
         
         # Scale and combine
         scaled_wind = tension_wind * wind_scale
@@ -492,6 +477,7 @@ class LoadScaler:
         # Metadata
         metadata = {
             'fatigue_condition': condition.id,
+            'duration_s': duration,
             'wind_reference': wind_ref,
             'wave_reference': wave_ref,
             'wind_scale_factor': wind_scale,
@@ -537,10 +523,7 @@ class LoadScaler:
         if len(tension_wind) == 0 or len(tension_wave) == 0:
             return np.array([]), {}
         
-        # Ensure same length
-        min_len = min(len(tension_wind), len(tension_wave))
-        tension_wind = tension_wind[:min_len]
-        tension_wave = tension_wave[:min_len]
+        duration = elapsed_seconds(time_wind, time_wave)
         
         # Scale and combine
         scaled_wind = tension_wind * wind_scale
@@ -550,6 +533,7 @@ class LoadScaler:
         # Metadata
         metadata = {
             'sea_state_id': sea_state.id,
+            'duration_s': duration,
             'wind_reference': wind_ref,
             'wave_reference': wave_ref,
             'wind_scale_factor': wind_scale,

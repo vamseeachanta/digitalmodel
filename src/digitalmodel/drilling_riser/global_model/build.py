@@ -39,7 +39,8 @@ def equivalent_string_top_tension_n(spec: RiserGlobalModelSpec) -> float:
     representation - so the tension below the ring is the same in both representations."""
     w_ib = sum((s.mass_per_m_kg + spec.contents.density_kg_m3 * math.pi / 4 * s.bore_id_m ** 2) * s.length_m
                for s in spec.inner_barrel) * G
-    return spec.tensioners.total_vertical_tension_n + w_ib
+    t = spec.tensioners
+    return t.total_vertical_tension_n * (t.count - t.failed_count) / t.count + w_ib
 
 
 def hydrodynamic_od_m(displaced_volume_per_m_m3: float) -> float:
@@ -255,13 +256,18 @@ def build_generic_spec(spec: RiserGlobalModelSpec) -> dict[str, Any]:
     extra_lines, links = _foundation_objects(spec, ref_z)
     lines += extra_lines
     t = spec.tensioners
-    tension_kn = winch_tension_n(spec) / 1000.0
+    survivors = t.count - t.failed_count
+    initial = t.total_vertical_tension_n * survivors / t.count
     winches = []
     n_stages = len(_stages(spec))
-    factors = [1.0] * (n_stages + 1)  # statics row + one row per stage
+    # Preserve the intact line tension for statics and build-up.
+    vertical = [initial] * (n_stages + 1)
+    line_kn = [winch_tension_n(spec) / 1000.0] * (n_stages + 1)
     if spec.recoil is not None:  # anti-recoil: stage k >= 1 carries the schedule's total tension
+        _, dz, length = _tensioner_geometry(spec)
         for k, st in enumerate(spec.recoil.stages):
-            factors[2 + k] = st["tension_n"] / t.total_vertical_tension_n
+            vertical[2 + k] = st["tension_n"]
+            line_kn[2 + k] = st["tension_n"] * length / (1000 * survivors * dz)
     # a failed tensioner (API RP 16Q n) is removed; the remaining lines keep the intact line tension
     n_lines = 0 if (vertical_only or ho is not None) else t.count
     for i in range(0 if n_lines == 0 else t.failed_count, n_lines):
@@ -276,7 +282,7 @@ def build_generic_spec(spec: RiserGlobalModelSpec) -> dict[str, Any]:
                 "Stiffness": t.wire_stiffness_n / 1000.0,
                 "Damping": 0,
                 "WinchControlType": "By stage",
-                "StageMode, StageValue": [["Specified tension", tension_kn * f] for f in factors],
+                "StageMode, StageValue": [["Specified tension", force] for force in line_kn],
             },
         })
     r = spec.tension_ring
@@ -319,12 +325,13 @@ def build_generic_spec(spec: RiserGlobalModelSpec) -> dict[str, Any]:
                            "InFrameInitialAttitude": [0, 0, 0],
                            "DOFFree, DOFInitialValue": [[False], [False], [True, 0.0], [False], [False], [False]],
                            "StiffnessAndDampingMethod": "Coefficients", "TranslationalStiffness": 0.0}})
+        barrel_weight = equivalent_string_top_tension_n(spec) - initial
         winches.append({"name": "TopTensioner", "properties": {
             "WinchType": "Simple",
             WINCH_CONN_KEY: [[vessel, 0, 0, spec.upper_flex_joint.pivot_z_m + TOP_WINCH_HEIGHT_M], [TOP, 0, 0, 0]],
             "Stiffness": t.wire_stiffness_n / 1000.0, "Damping": 0, "WinchControlType": "By stage",
-            "StageMode, StageValue": [["Specified tension", equivalent_string_top_tension_n(spec) / 1000.0 * f]
-                                      for f in factors]}})
+            "StageMode, StageValue": [["Specified tension", (force + barrel_weight) / 1000.0]
+                                      for force in vertical]}})
     ring_props: dict[str, Any] = {
         "DegreesOfFreedomInStatics": "All", "InitialAttitude": [0, 0, 0],
         "MomentsOfInertia": [m / 1000.0 for m in r.moments_of_inertia_kgm2],
@@ -498,12 +505,11 @@ def _stages(spec: RiserGlobalModelSpec) -> list[float]:
     """Simulation stage durations: build-up and main stage; a recoil case splits the main stage into the anti-recoil
     steps and the rest."""
     dyn = spec.dynamics
-    if dyn is None:
-        return list(STAGES_S)
+    build_up, duration = STAGES_S if dyn is None else (dyn.build_up_s, dyn.duration_s)
     if getattr(spec, "recoil", None) is None:
-        return [dyn.build_up_s, dyn.duration_s]
+        return [build_up, duration]
     steps = [float(s["duration_s"]) for s in spec.recoil.stages if s.get("duration_s")]
-    rest = dyn.duration_s - sum(steps)
+    rest = duration - sum(steps)
     if rest <= 0:
         raise ValueError("the recoil steps exceed the main stage")
-    return [dyn.build_up_s, *steps, rest]
+    return [build_up, *steps, rest]
