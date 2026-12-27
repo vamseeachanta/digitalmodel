@@ -82,12 +82,12 @@ src/digitalmodel/hydrodynamics/passing_ship/
 
 ## Validation evidence
 
-- [`tests/hydrodynamics/passing_ship/test_mathcad_validation.py`](../../../../tests/hydrodynamics/passing_ship/test_mathcad_validation.py):
-  one legacy MathCAD case; sway force within 1 % of the reference, surge and yaw near zero at stagger 0.
+- The accepted depth placeholder gives 36,490 lbf abeam sway against the
+  76,440 lbf MathCAD reference at 95 ft depth, outside the 5% band.
 - [`tests/hydrodynamics/passing_ship/test_wang_cross_check.py`](../../../../tests/hydrodynamics/passing_ship/test_wang_cross_check.py)
   and its [report](../../passing_ship/wang_benchmark/REPORT.md): an independent
-  evaluation of Wang's equations. `PassingShipCalculator` fails all six
-  comparisons (peaks differ by 15 % to 319 %). Treat its results as screening values.
+  evaluation of Wang's equations. `PassingShipCalculator` matches all three
+  components in deep water. At 12 m the placeholder underestimates peak loads by 70% to 80%.
 - [`tests/hydrodynamics/passing_ship/test_documentation_examples.py`](../../../../tests/hydrodynamics/passing_ship/test_documentation_examples.py):
   basic usage, configuration, formulation, export and plot examples.
 

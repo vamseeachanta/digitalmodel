@@ -141,6 +141,11 @@ def load_rules(directory: str | Path | None = None) -> dict[str, Any]:
     for row in document["combination_rules"]:
         if row["governing"] in row["associated"]:
             raise RuleValidationError(f"{row['id']}: governing is also associated")
+    for row in document["dominant_effect_candidate_rules"]:
+        other = row["other_effects"]
+        if other["basis"] == "exceedance_probability" and not 0 < other["probability"] < 1:
+            raise RuleValidationError(
+                f"rule data invalid: {row['id']} requires 0 < exceedance probability < 1")
     return {**document, "citations": citations}
 
 
@@ -378,9 +383,9 @@ def _check_metocean(metocean: Any, return_period_years: int,
         raise ValueError(f"metocean.return_period_years: "
                          f"{metocean['return_period_years']!r} is not "
                          f"{return_period_years} years")
-    if metocean.get("extreme_status") != "cited":
-        raise ValueError(f"metocean.extreme_status: expected 'cited', got "
-                         f"{metocean.get('extreme_status')!r}")
+    status = metocean.get("extreme_status")
+    if not isinstance(status, str) or status != "cited":
+        raise ValueError(f"metocean.extreme_status: expected 'cited', got {status!r}")
     for key in ("region", "citation", "locator"):
         if not isinstance(metocean.get(key), str) or not metocean[key].strip():
             raise ValueError(f"metocean.{key}: expected nonempty text")
@@ -581,10 +586,13 @@ _LOAD_CASE_PARAMETER = "environmental_load_case"
 def _case_value(case: Mapping[str, Any], name: str, key: str, where: str) -> float:
     """One load-case value, checked against its domain, as a Python float."""
     path = f"{where}.environment.{name}.{key}"
-    try:
-        value = case["environment"][name][key]
-    except (KeyError, TypeError, IndexError) as exc:
-        raise CaseSpecError(f"{path}: missing") from exc
+    environment = case.get("environment")
+    if not isinstance(environment, Mapping) or name not in environment:
+        raise CaseSpecError(f"{path}: missing")
+    component = environment[name]
+    if not isinstance(component, Mapping) or key not in component:
+        raise CaseSpecError(f"{path}: missing")
+    value = component[key]
     try:
         number = _CASE_DOMAIN[key](path, value)
     except (TypeError, ValueError) as exc:

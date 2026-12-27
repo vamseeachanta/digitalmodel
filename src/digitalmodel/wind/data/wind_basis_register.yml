@@ -590,10 +590,10 @@ values:
     document: ufc-2016
     locator: "Figure 3-5, p39"
     locator_status: confirmed
-    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    note: "Supplied reading of 2016 Change 2. The 400 s hurricane ordinate is from the follow-up reading of Figure 3-5."
     unit: "-"
     meaning: "2016 Change 2 reading: V3600/V30 and other ratios to the 30 s speed. Not the 2020 edition, whose p37 graph plots Vt/V3600 with hurricane below non-hurricane at 30 s; a 2020 basis is not established"
-    value: {hour_over_30_non_hurricane: 0.753, hour_over_30_hurricane: 0.706, three_over_30_non_hurricane: 1.145, three_over_30_hurricane: 1.175, sixty_over_30_non_hurricane: 0.938, sixty_over_30_hurricane: 0.932}
+    value: {hour_over_30_non_hurricane: 0.753, hour_over_30_hurricane: 0.706, three_over_30_non_hurricane: 1.145, three_over_30_hurricane: 1.175, sixty_over_30_non_hurricane: 0.938, sixty_over_30_hurricane: 0.932, four_hundred_over_30_hurricane: 0.780}
 
   gust.api2sk.older_api:
     document: api-2sk

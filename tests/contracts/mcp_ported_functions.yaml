@@ -592,7 +592,7 @@ functions:
   - path: digitalmodel.geotechnical.mudmat.mudmat_bearing_capacity
     tool: mudmat_bearing_capacity
     tool_file: mcp-server/tools/mudmat-bearing-capacity.js
-    parameters: [width_b_m, length_l_m, embedment_depth_m, condition, submerged_unit_weight_kn_m3, vertical_load_kn, moment_knm, undrained_shear_strength_kpa, friction_angle_deg, effective_cohesion_kpa, interface_friction_angle_deg, eccentricity_axis, horizontal_load_kn, moment_other_axis_knm]
+    parameters: [width_b_m, length_l_m, embedment_depth_m, condition, submerged_unit_weight_kn_m3, vertical_load_kn, moment_knm, undrained_shear_strength_kpa, friction_angle_deg, effective_cohesion_kpa, interface_friction_angle_deg, eccentricity_axis, horizontal_load_kn, moment_other_axis_knm, unsupported_area_fraction]
     output: vertical_capacity_kn
     expected: 1575.0469108865736
     source: 'website parity, mudmat_bearing_capacity "undrained clay with horizontal load and moment" (the tool example; tests/parity/mcp-parity/mudmat_bearing_capacity.json first case, digitalmodel 5f209c11); by hand, 4 m x 8 m mudmat at 0.5 m, su 10 kPa, gamma prime 6 kN/m3, V 800 kN, H 100 kN, M 200 kN m: B prime = 4 - 2 x 200 / 800 = 3.5 m, A prime = 28 m2; Nc = pi + 2, sc = 1 + 0.2 x 3.5 / 8 = 1.0875, dc = 1 + 0.4 x 0.5 / 3.5 = 1.057143, ic = 0.5 + 0.5 x (1 - 100 / (28 x 10))^0.5 = 0.900892; q_ult = 10 x 5.141593 x 1.0875 x 1.057143 x 0.900892 + 6 x 0.5 = 56.252 kPa, x 28 = 1575.047 kN; the call also checks the sliding capacity su A prime = 280 kN and the factors (synthetic case, no site data; digitalmodel#7319)'

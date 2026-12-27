@@ -5,4 +5,4 @@
   in the inclination factors. `ABS_DATA_CENTER_BARGE_UNSUPPORTED_FRACTION`
   (0.20) is the ABS Requirements for Data Centers (October 2026) 2/22 value for
   a broad mat type support. The mudmat atlas is rebuilt as `a19a9471739a` with
-  values equal to `70d5ff44b7b9`, the atlas on main.
+  values equal to `70d5ff44b7b9`, the previous atlas.
