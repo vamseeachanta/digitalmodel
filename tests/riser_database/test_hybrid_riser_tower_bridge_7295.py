@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import math
+import numpy as np
 
 import pytest
 import yaml
@@ -162,3 +163,43 @@ def test_bridge_gaps_are_named():
     gaps = " ".join(hrt.MODULAR_BRIDGE_GAPS)
     for word in ("lumped", "jumpers", "vessel", "drag table", "stream function", "static equilibrium"):
         assert word in gaps
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(False), np.timedelta64(8), float("nan"),
+                                   float("inf"), None, 8 + 0j, "8", np.ma.masked, -8.0, 0.0])
+@pytest.mark.parametrize("field", ["length_m", "outer_diameter_m"])
+def test_can_cylinder_dimensions_refuse_non_positive_or_non_real(case, field, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][-1][field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+@pytest.mark.parametrize("value", [True, float("nan"), None, -1.0, "0"])
+def test_can_cylinder_inner_diameter_refuses_negative_or_non_real(case, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"]["cylinders"][0]["inner_diameter_m"] = value
+    with pytest.raises((TypeError, ValueError), match="inner_diameter_m"):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("stack_base_centre_m", [0.0, float("nan"), -20.0]),
+    ("stack_base_centre_m", [0.0, True, -20.0]),
+    ("stack_base_centre_m", [0.0, 0.0]),
+    ("cylinders", []),
+])
+def test_can_stack_refuses_malformed_base_or_empty_stack(case, field, value):
+    changed = copy.deepcopy(case)
+    changed["geometry"]["buoyancy_can"][field] = value
+    with pytest.raises((TypeError, ValueError), match=field):
+        hrt.to_modular_spec(changed, bridge=BRIDGE)
+
+
+def test_can_cylinder_accepts_numpy_integer_dimensions(case):
+    changed = copy.deepcopy(case)
+    for cylinder in changed["geometry"]["buoyancy_can"]["cylinders"]:
+        cylinder["length_m"] = np.int32(8)
+        cylinder["outer_diameter_m"] = np.int64(10)
+    buoy = hrt.to_modular_spec(changed, bridge=BRIDGE)["riser"]["buoys"][0]
+    assert buoy["volume"] == pytest.approx(5 * math.pi * 100 * 8 / 4, rel=1e-12)

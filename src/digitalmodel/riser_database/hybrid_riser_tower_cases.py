@@ -405,14 +405,33 @@ def _bridge(bridge: Any) -> dict[str, float]:
 
 
 def _lumped_can(can: dict[str, Any]) -> dict[str, Any]:
-    """One lumped buoy from the stacked cylinders (OrcaFlex units: te, te.m2)."""
+    """One lumped buoy from the stacked cylinders (OrcaFlex units: te, te.m2).
+
+    Accepted domain: a non-empty list of cylinders, each with real, finite
+    ``length_m`` > 0, ``outer_diameter_m`` > 0 and ``inner_diameter_m`` >= 0
+    with a positive displaced area; ``stack_base_centre_m`` is three real,
+    finite coordinates. Booleans, NaN, None, complex, timedelta, masked and
+    text values are refused (``digitalmodel.common.validate``); NumPy integer
+    types are accepted.
+    """
     cylinders = can["cylinders"]
+    if not isinstance(cylinders, list) or not cylinders:
+        raise ValueError("cylinders must be a non-empty list")
+    cylinders = [dict(c, length_m=validate.positive("length_m", c["length_m"]),
+                      outer_diameter_m=validate.positive("outer_diameter_m",
+                                                         c["outer_diameter_m"]),
+                      inner_diameter_m=validate.non_negative("inner_diameter_m",
+                                                             c["inner_diameter_m"]))
+                 for c in cylinders]
     for key in ("drag_coefficient_normal_axial", "added_mass_coefficient_normal_axial"):
         if len({tuple(c[key]) for c in cylinders}) != 1:
             raise ValueError(f"the cylinders differ in {key}: one lumped buoy holds one value "
                              "per axis")
     first = cylinders[0]
-    base = can["stack_base_centre_m"]
+    base = [float(v) for v in validate.finite_values("stack_base_centre_m",
+                                                     can["stack_base_centre_m"])]
+    if len(base) != 3:
+        raise ValueError("stack_base_centre_m must hold three coordinates")
     height = volume = first_moment = 0.0
     # OrcaFlex numbers spar cylinders backwards along the stack axis: the
     # first listed is at the top, the last listed sits on the stack base.
