@@ -1,0 +1,1 @@
+- OC3-Hywind generator data: WAMIT Spar.3 wave excitation at headings 0 to 180 deg in 30 deg steps, with an axisymmetry check (part of #7307).

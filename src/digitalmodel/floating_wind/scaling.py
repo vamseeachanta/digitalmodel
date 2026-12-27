@@ -54,9 +54,10 @@ from pathlib import Path
 from typing import Any, Mapping
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from digitalmodel.floating_wind.economics import (
+    _checked_number,
     LCOEResult,
     ProjectEconomics,
     compute_lcoe,
@@ -100,6 +101,8 @@ class ComponentScaling(BaseModel):
     per_unit: float = Field(0.0, ge=0.0, le=1.0)
     per_farm: float = Field(0.0, ge=0.0, le=1.0)
 
+    _fractions = field_validator("per_unit", "per_farm", mode="before")(_checked_number)
+
     @model_validator(mode="after")
     def _sum_ok(self) -> "ComponentScaling":
         if self.per_unit + self.per_farm > 1.0 + 1e-9:
@@ -126,6 +129,10 @@ class EconomiesOfScale(BaseModel):
     reference_farm_mw: float = Field(..., gt=0.0)
     capex: dict[str, ComponentScaling] = Field(default_factory=dict)
     opex: ComponentScaling = ComponentScaling()
+
+    _references = field_validator(
+        "reference_turbine_mw", "reference_farm_mw", mode="before"
+    )(_checked_number)
 
     @model_validator(mode="after")
     def _known_fields(self) -> "EconomiesOfScale":
@@ -160,6 +167,19 @@ def scale_economics(
     energy/CAPEX totals follow. Identity when the target equals the reference.
     """
     sc = scaling if scaling is not None else default_scaling()
+    # #7105 F6: model_copy does not validate, so a count of True was read as
+    # one turbine ($1,395.62/MWh for the base case), 33.5 turbines passed, an
+    # infinite rating gave a NaN LCOE and a zero rating divided by zero.
+    if isinstance(turbine_rating_mw, bool):
+        raise ValueError("turbine_rating_mw must be a number, not a boolean")
+    target = ProjectEconomics.model_validate(
+        {
+            **base.model_dump(),
+            "turbine_rating_mw": turbine_rating_mw,
+            "turbine_count": turbine_count,
+        }
+    )
+    turbine_rating_mw, turbine_count = target.turbine_rating_mw, target.turbine_count
     farm_mw = turbine_rating_mw * turbine_count
     unit_ratio = sc.reference_turbine_mw / turbine_rating_mw
     farm_ratio = sc.reference_farm_mw / farm_mw
@@ -175,11 +195,10 @@ def scale_economics(
 
     new_opex = base.opex_per_kw_year * sc.opex.factor(unit_ratio, farm_ratio)
 
-    return base.model_copy(
-        update={
-            "turbine_rating_mw": turbine_rating_mw,
-            "turbine_count": turbine_count,
-            "capex": new_capex,
+    return ProjectEconomics.model_validate(
+        {
+            **target.model_dump(),
+            "capex": new_capex.model_dump(),
             "opex_per_kw_year": new_opex,
         }
     )

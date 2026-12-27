@@ -33,7 +33,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from typing import Dict, List, Tuple, Optional
+from numbers import Real
+from typing import Dict, Tuple, Optional
 import json
 import time
 from datetime import datetime
@@ -77,7 +78,8 @@ def _stat(results: Dict, *keys: str) -> Optional[float]:
 
 
 def _missing(value) -> bool:
-    return value is None or bool(np.isnan(value))
+    return (not isinstance(value, Real) or isinstance(value, (bool, np.timedelta64))
+            or not 0 <= value < np.inf)
 
 
 def _pct(value, digits: int, limit: Optional[float] = None) -> str:
@@ -101,13 +103,32 @@ def _verdict_td(value, tolerance: float) -> str:
     return '<td class="metric-bad">❌ Fail</td>'
 
 
-def _module_badge(results: Dict, governing: List[Tuple[str, ...]]) -> str:
+OCIMF_LIMIT = 1.0  # percent
+HYDRO_LIMIT = 5.0  # percent
+OCIMF_GOVERNING = {("max_error",): OCIMF_LIMIT}
+HYDRO_GOVERNING = {("added_mass", "max_error"): HYDRO_LIMIT,
+                   ("damping", "max_error"): HYDRO_LIMIT}
+
+
+def _module_passed(results: Dict, governing: Dict[Tuple[str, ...], float]) -> bool:
+    """Require a boolean pass and a valid maximum error within each limit."""
+    passed = results.get('passed')
+    if not isinstance(passed, (bool, np.bool_)) or not passed:
+        return False
+    for keys, limit in governing.items():
+        value = _stat(results, *keys)
+        if _missing(value) or not within_limit(value, limit):
+            return False
+    return True
+
+
+def _module_badge(results: Dict, governing: Dict[Tuple[str, ...], float]) -> str:
     """Module badge; a missing governing statistic withholds PASSED (#5438)."""
-    if 'passed' not in results or (results['passed'] and any(
+    if not isinstance(results.get('passed'), (bool, np.bool_)) or (results['passed'] and any(
         _missing(_stat(results, *keys)) for keys in governing
     )):
         icon, css, text = '⚠️', 'status-fail', 'NOT EVALUATED'
-    elif results.get('passed', False):
+    elif _module_passed(results, governing):
         icon, css, text = '✅', 'status-pass', 'PASSED'
     else:
         icon, css, text = '❌', 'status-fail', 'FAILED'
@@ -225,13 +246,14 @@ class Phase2Validator:
             # Current forces
             current_speed = 1.5  # m/s
             water_density = 1025  # kg/m³
-            frontal_area_current = 1320  # m²
-            lateral_area_current = 7260  # m²
+            draft = 22.0  # m
+            # Oh, Ham & Ku (2020), Eq. 7. LOA approximates L_BP for this case.
+            current_area = loa * draft  # m² for both surge and sway
 
             q_current = 0.5 * water_density * current_speed**2
-            Fx_current = q_current * frontal_area_current * CXc / 1000
-            Fy_current = q_current * lateral_area_current * CYc / 1000
-            Mz_current = q_current * lateral_area_current * loa * CMc / 1000
+            Fx_current = q_current * current_area * CXc / 1000
+            Fy_current = q_current * current_area * CYc / 1000
+            Mz_current = q_current * current_area * loa * CMc / 1000
 
             ocimf_ref['current']['Fx'].append(Fx_current)
             ocimf_ref['current']['Fy'].append(Fy_current)
@@ -416,7 +438,7 @@ class Phase2Validator:
             }
 
             # Check tolerance (±1%)
-            tolerance = 1.0  # percent
+            tolerance = OCIMF_LIMIT
             if not within_limit(results['statistics']['max_error'], tolerance):
                 results['passed'] = False
                 results['errors'].append(f"Max error {results['statistics']['max_error']:.2f}% exceeds {tolerance}% tolerance")
@@ -517,7 +539,7 @@ class Phase2Validator:
             }
 
             # Check tolerance (±5%)
-            tolerance = 5.0
+            tolerance = HYDRO_LIMIT
             if not within_limit(results['statistics']['added_mass']['max_error'], tolerance):
                 results['passed'] = False
                 results['errors'].append(f"Added mass max error {results['statistics']['added_mass']['max_error']:.2f}% exceeds {tolerance}%")
@@ -1076,12 +1098,12 @@ class Phase2Validator:
         <div class="summary">
             <div class="stat-card">
                 <div class="stat-label">OCIMF Module</div>
-                {_module_badge(self.ocimf_results, [("max_error",)])}
+                {_module_badge(self.ocimf_results, OCIMF_GOVERNING)}
             </div>
 
             <div class="stat-card">
                 <div class="stat-label">Hydro Coefficients</div>
-                {_module_badge(self.hydro_results, [("added_mass", "max_error"), ("damping", "max_error")])}
+                {_module_badge(self.hydro_results, HYDRO_GOVERNING)}
             </div>
 
             <div class="stat-card">
@@ -1229,12 +1251,12 @@ class Phase2Validator:
         summary = {
             'timestamp': datetime.now().isoformat(),
             'ocimf': {
-                'passed': self.ocimf_results.get('passed', False),
+                'passed': _module_passed(self.ocimf_results, OCIMF_GOVERNING),
                 'statistics': self.ocimf_results.get('statistics', {}),
                 'errors': self.ocimf_results.get('errors', [])
             },
             'hydro': {
-                'passed': self.hydro_results.get('passed', False),
+                'passed': _module_passed(self.hydro_results, HYDRO_GOVERNING),
                 'statistics': self.hydro_results.get('statistics', {}),
                 'errors': self.hydro_results.get('errors', [])
             },
@@ -1247,8 +1269,13 @@ class Phase2Validator:
         print(f"JSON summary: {json_path}")
         return json_path
 
-    def run_complete_validation(self):
-        """Run complete validation suite."""
+    def suite_passed(self) -> bool:
+        """True only when both the OCIMF and the hydro checks passed."""
+        return (_module_passed(self.ocimf_results, OCIMF_GOVERNING)
+                and _module_passed(self.hydro_results, HYDRO_GOVERNING))
+
+    def run_complete_validation(self) -> bool:
+        """Run complete validation suite; True only if every module passed."""
         print("\n" + "=" * 80)
         print("STARTING COMPLETE PHASE 2 VALIDATION")
         print("=" * 80)
@@ -1280,17 +1307,18 @@ class Phase2Validator:
         print("VALIDATION COMPLETE!")
         print("=" * 80)
         print(f"\nSummary:")
-        print(f"   OCIMF: {'PASSED' if self.ocimf_results.get('passed', False) else 'FAILED'}")
-        print(f"   Hydro: {'PASSED' if self.hydro_results.get('passed', False) else 'FAILED'}")
+        print(f"   OCIMF: {'PASSED' if _module_passed(self.ocimf_results, OCIMF_GOVERNING) else 'FAILED'}")
+        print(f"   Hydro: {'PASSED' if _module_passed(self.hydro_results, HYDRO_GOVERNING) else 'FAILED'}")
         print(f"   Total Time: {total_time:.2f}s")
         print(f"\nOutputs:")
         print(f"   Charts: {self.png_dir}/")
         print(f"   CSV Stats: {self.csv_dir}/")
         print(f"   Dashboard: {self.output_dir}/phase2_validation_dashboard.html")
         print("\n" + "=" * 80)
+        return self.suite_passed()
 
 
-def main():
+def main(argv=None):
     """Main execution."""
     import argparse
 
@@ -1298,12 +1326,13 @@ def main():
     parser.add_argument('--output', type=str, default='docs/charts/phase2/validation',
                        help='Output directory for validation results')
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    # Run validation
+    # Run validation; exit 0 only when both modules passed.
     validator = Phase2Validator(output_dir=args.output)
-    validator.run_complete_validation()
+    return 0 if validator.run_complete_validation() is True else 1
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    sys.exit(main())

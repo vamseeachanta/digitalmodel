@@ -174,7 +174,7 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
     depth : float
         Water depth h [m].
     tol : float
-        Convergence tolerance on k·h.
+        Stop when every relative Newton step |Δk|/k is below ``tol``.
     max_iter : int
         Maximum Newton iterations.
 
@@ -190,7 +190,9 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
         or not > 0; ``depth`` not finite or not > 0; ``tol`` not finite or
         not > 0; ``max_iter`` not an integer >= 0. These are domain checks
         on the calculation (k and L are undefined at omega = 0 or h <= 0),
-        not limits taken from DNV-RP-C205 or DNV-RP-F105.
+        not limits taken from DNV-RP-C205 or DNV-RP-F105. ``omega`` whose
+        omega^2, omega^2 / g or omega^2 h / g is not a finite normal float
+        (below about 2.2e-308 or overflowing) is refused too (#6392).
 
     Examples
     --------
@@ -226,6 +228,12 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
     g = _G
     h = float(depth)
 
+    # #6392: omega^2, omega^2 / g and omega^2 h / g must stay finite normal
+    # floats, as in long_wave_limits.wavenumber (#6627) and
+    # capytaine.screening.finite_depth_wave_number. An overflow gave
+    # inf - inf = NaN in the Newton step; an underflow to 0 gave 0 / 0.
+    _check_dispersion_range(omega, h, g)
+
     # Deep-water initial guess
     k = omega**2 / g
 
@@ -238,13 +246,36 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
         tanh_kh = np.tanh(kh_clipped)
         sech2_kh = 1.0 - tanh_kh**2
         df = -g * (tanh_kh + kh_clipped * sech2_kh)
-        dk = -f / df
-        k = k + dk
-        k = np.maximum(k, 1e-12)  # keep positive
-        if np.max(np.abs(dk * h)) < tol:
+        k_next = np.maximum(k - f / df, 1e-12)  # keep positive
+        step = np.abs(k_next - k) / k_next  # relative step |dk|/k (#6389)
+        k = k_next
+        if np.max(step) < tol:
             break
 
     return k
+
+
+def _check_dispersion_range(omega: np.ndarray, depth: float, g: float) -> None:
+    """Refuse omega whose omega^2, omega^2 / g or omega^2 h / g leaves float range (#6392).
+
+    Each term must be finite and at least the smallest normal double
+    (``np.finfo(float).tiny``, about 2.2e-308). This is a floating-point
+    domain check, not a physical limit. ``depth = inf`` (deep water) skips
+    the depth term.
+    """
+    tiny = np.finfo(float).tiny
+    with np.errstate(over="ignore", under="ignore"):
+        omega_squared = omega * omega
+        terms = [("omega^2", omega_squared), ("omega^2 / g", omega_squared / g)]
+        if math.isfinite(depth):
+            terms.append(("omega^2 h / g", omega_squared / g * depth))
+    for name, term in terms:
+        bad = ~(np.isfinite(term) & (term >= tiny))
+        if np.any(bad):
+            raise ValueError(
+                f"{name} is outside the floating-point range for omega "
+                f"{omega[bad].tolist()!r} rad/s (depth={depth!r} m, g={g!r} m/s2)"
+            )
 
 
 # =========================================================================

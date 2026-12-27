@@ -1424,9 +1424,10 @@ class IntegrationChartGenerator:
         print("=" * 80)
 
 
-def main():
-    """Main execution function."""
-    generator = IntegrationChartGenerator()
+def main(output_dir=None):
+    """Generate all charts; ``output_dir`` overrides the class default."""
+    generator = (IntegrationChartGenerator() if output_dir is None
+                 else IntegrationChartGenerator(output_dir=output_dir))
     generator.generate_all_charts()
 
     # Save metrics

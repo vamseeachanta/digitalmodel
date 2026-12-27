@@ -1,0 +1,1 @@
+- `solvers.calculix.tensile_bar` writes a displacement-controlled C3D8 bar with `*PLASTIC` and NLGEOM and reads the end force per increment; the engineering peak matches the hand Considere value within 1 % when `ccx` is present (#3874).

@@ -1,12 +1,12 @@
-"""F2/F3 goldens from the F1 validation record and Decimal re-evaluation; #1148.
+"""Short-chord checks for #1148 and #4068.
 
-The approved fallback retains the fixed-end axial base equations and leaves
-the unverified OPB brace equation unchanged. These are factor-wiring tests,
-not validation of a complete general-fixity or OPB brace model.
+DNV-RP-C203 (October 2011) App. B Table B-1 as recorded in the F2/F3
+validation record. Agreement with the 2021 amendment is assumed.
 """
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.fatigue import scf_library as scf
@@ -141,3 +141,185 @@ def test_ipb_is_independent_of_chord_length():
     short = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25, L=2500)
     long = short.model_copy(update={"L": 7200})
     assert scf.efthymiou_ty_ipb(short) == scf.efthymiou_ty_ipb(long)
+
+
+# General chord-end fixity, DNV-RP-C203 (October 2011) App. B Table B-1,
+# Eqns 5, 6a, 3 and 7a with C1 = 2(C-0.5), C2 = C/2, C3 = C/5 (#4068).
+# Goldens: independent 30-digit mpmath evaluation of the printed equations.
+@pytest.mark.parametrize("fixity, chord, brace", [
+    (0.5, 2.695, 2.530),  # 2.69537975723 / max(2.52983188629, 2.41277298911)
+    (0.7, 2.617, 2.530),  # 2.61681018863 / 2.52983188629
+    (1.0, 2.499, 2.538),  # 2.49895583572 / brace crown 2.53777298911
+])
+def test_general_fixity_oblique_goldens(fixity, chord, brace):
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=45)
+    result = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=fixity)
+    assert (result.scf_chord, result.scf_brace) == (chord, brace)
+    assert result.governing == max(chord, brace)
+    assert f"C={fixity:g}" in result.method
+    assert "Eqns 5, 6a, 3, 7a" in result.method
+
+
+def test_general_fixity_chord_crown_governs():
+    # Independent Eqn 6a hand check at C=0.8, alpha=10, sin(theta)=0.5.
+    # 1.584893 * 0.8 * 2.7625 + 0.64 * (4 - 3) * 0.5 = 3.822614.
+    # Eqn 5 gives 2.534028. Eqn 7a gives 2.475899 + 0.256 = 2.731899.
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=800, t=40, L=5000, theta=30)
+    result = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.8)
+    assert result.governing == result.scf_chord == 3.823
+    assert result.scf_brace == 2.732
+
+
+def test_opb_brace_governs_after_f3():
+    # Published F2/F3 validation record, Table 3a, beta=tau=0.3.
+    # Eqn 10 gives 1.504485 * 0.970996923. Eqn 11 multiplies the unrounded
+    # chord value by 1.450753283, giving 2.119333 (2.120 if rounded early).
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=300, t=15)
+    result = scf.efthymiou_ty_opb(geom)
+    assert result.scf_chord == 1.461
+    assert result.governing == result.scf_brace == 2.119
+
+
+def test_short_chord_results_qualify_edition():
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25)
+    for result in (
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7),
+        scf.efthymiou_ty_opb(geom),
+    ):
+        assert "DNV-RP-C203 (October 2011) App. B Table B-1" in result.method
+        assert "2021" in result.method and "assumed" in result.method
+        # #4068 round 2: the October 2011 equation attribution itself is not
+        # re-verified against the edition text, so it is marked assumed too.
+        assert "October 2011 equation attribution assumed" in result.method
+
+
+def test_opb_small_brace_method_marks_2011_attribution_assumed():
+    result = scf.efthymiou_ty_opb(
+        scf.TubularJointGeometry(D=1000, T=50, d=300, t=15)
+    )
+    assert "October 2011 equation attribution assumed" in result.method
+    assert "2021 equivalence assumed" in result.method
+
+
+def test_general_fixity_half_equals_pinned():
+    for theta in (30, 45, 60, 90):
+        for length in (0, 3000, 7200):
+            geom = scf.TubularJointGeometry(
+                D=1200, T=50, d=600, t=25, theta=theta, L=length)
+            pinned = scf.efthymiou_ty_axial(geom, chord_ends="pinned")
+            general = scf.efthymiou_ty_axial(
+                geom, chord_ends="general", fixity=0.5)
+            assert (general.scf_chord, general.scf_brace) == (
+                pinned.scf_chord, pinned.scf_brace)
+
+
+def test_pinned_is_not_an_upper_bound_when_brace_crown_governs():
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=45)
+    pinned = scf.efthymiou_ty_axial(geom, chord_ends="pinned")
+    fixed_c = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=1.0)
+    assert fixed_c.scf_brace > pinned.scf_brace
+
+
+@pytest.mark.parametrize("fixity", [None, 0.49, 1.01, float("nan"), True])
+def test_general_fixity_requires_c_in_range(fixity):
+    geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
+    with pytest.raises(ValueError, match="fixity"):
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=fixity)
+
+
+@pytest.mark.parametrize("chord_ends", ["fixed", "pinned"])
+def test_fixity_refused_outside_general(chord_ends):
+    geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
+    with pytest.raises(ValueError, match="fixity"):
+        scf.efthymiou_ty_axial(geom, chord_ends=chord_ends, fixity=0.7)
+
+
+# OPB brace saddle, DNV-RP-C203 (October 2011) App. B Table B-1 Eqn 11 (#4068):
+# tau^-0.54 gamma^-0.05 (0.99 - 0.47 beta + 0.08 beta^4) x Eqn 10 (with F3).
+# Goldens: independent 40-digit mpmath evaluation. Hand check at alpha = 12:
+# 4.70625 x 2^0.54 x 12^-0.05 x 0.76 = 4.70625 x 0.975912 = 4.593.
+@pytest.mark.parametrize("dims, length, brace", [
+    ((1200, 50, 600, 25), 0, 4.185),     # 4.18463267970
+    ((1200, 50, 600, 25), 7200, 4.593),  # 4.59288658431, F3 = 1
+    ((1000, 50, 800, 40), 0, 4.017),     # 4.01745897990, brace < chord
+])
+def test_opb_brace_saddle_independent_golden(dims, length, brace):
+    D, T, d, t = dims
+    geom = scf.TubularJointGeometry(D=D, T=T, d=d, t=t, L=length)
+    assert scf.efthymiou_ty_opb(geom).scf_brace == brace
+
+
+@pytest.mark.parametrize("update", [
+    {"t": float("nan")}, {"L": float("nan")}, {"theta": float("inf")},
+    {"D": 0.0}, {"L": -1.0}, {"d": 1500.0}, {"theta": 10.0},
+])
+def test_opb_refuses_inputs_outside_its_validity(update):
+    base = dict(D=1000, T=50, d=500, t=25)
+    geom = scf.TubularJointGeometry(**{**base, **update})
+    with pytest.raises(ValueError):
+        scf.efthymiou_ty_opb(geom)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("D", "1000"), ("T", "50"), ("d", True), ("t", "25"), ("theta", "45"),
+    ("L", False), ("L", np.False_), ("L", "0"), ("L", None),
+])
+def test_geometry_refuses_coercion_before_equations(field, value):
+    # False and "0" would otherwise select the valid default alpha=5.
+    inputs = dict(D=1000, T=50, d=500, t=25)
+    inputs[field] = value
+    with pytest.raises(ValueError, match=field):
+        scf.TubularJointGeometry(**inputs)
+
+
+@pytest.mark.parametrize("geom", [None, True, "joint", float("nan")])
+def test_missing_or_invalid_geometry_refused(geom):
+    with pytest.raises(ValueError, match="geom"):
+        scf.efthymiou_ty_opb(geom)
+    with pytest.raises(ValueError, match="geom"):
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7)
+
+
+_FACTORS = ["short_chord_factor_f1", "short_chord_factor_f2",
+            "short_chord_factor_f3"]
+
+
+@pytest.mark.parametrize("factor_name", _FACTORS)
+@pytest.mark.parametrize("args", [
+    (float("nan"), 12, 5), (0.5, float("nan"), 5), (0.5, 12, float("nan")),
+    (None, 12, 5), (0.5, None, 5), (True, 12, 5), (0.5, 12, np.True_),
+    ("0.5", 12, 5), (0.5, 0.0, 5), (0.5, 12, -1.0), (1.2, 12, 5),
+    (0.19, 12, 5), (0.5, 7.9, 5), (0.5, 32.1, 5),
+    (0.5, 12, 3.9), (0.5, 12, 40.1),
+])
+def test_factors_refuse_unusual_inputs(factor_name, args):
+    with pytest.raises(ValueError):
+        getattr(scf, factor_name)(*args)
+
+
+@pytest.mark.parametrize("factor_name", _FACTORS)
+def test_factors_accept_numpy_scalars(factor_name):
+    factor = getattr(scf, factor_name)
+    assert factor(np.float64(0.5), np.int64(12), np.float32(5)) == factor(
+        0.5, 12, 5.0)
+
+
+@pytest.mark.parametrize("fixity", [
+    "0.7", np.True_, [0.7],
+    # np.timedelta64 subclasses np.signedinteger, so numbers.Real let it in
+    # as C = 1 (#7206 after-merge follow-up).
+    np.timedelta64(1, "D"), np.datetime64("2026-01-01"), 0.7 + 0j,
+    np.ma.masked, np.array(True),
+])
+def test_general_fixity_refuses_non_numbers(fixity):
+    geom = scf.TubularJointGeometry(D=1200, T=50, d=600, t=25)
+    with pytest.raises(ValueError, match="fixity"):
+        scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=fixity)
+
+
+def test_general_fixity_accepts_numpy_scalar():
+    geom = scf.TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=45)
+    plain = scf.efthymiou_ty_axial(geom, chord_ends="general", fixity=0.7)
+    numpy_c = scf.efthymiou_ty_axial(
+        geom, chord_ends="general", fixity=np.float64(0.7))
+    assert numpy_c == plain

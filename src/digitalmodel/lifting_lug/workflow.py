@@ -11,14 +11,16 @@
 
 The AISC check covers three failure modes of a circular padeye:
 
-- Pin-hole bearing:        sigma_b = P / (d_pin * t)       <= 0.90 * Fy
-- Net-section tension:     sigma_t = P / (2 * t * (R - r)) <= 0.60 * Fy
-- Shear tear-out to edge:  tau     = P / (2 * t * (R - r)) <= 0.40 * Fy
+- Pin-hole bearing:        sigma_b = P / (d_pin * t) <= 0.90 * Fy
+- Net-section tension:     sigma_t = P / A           <= 0.60 * Fy
+- Shear tear-out to edge:  tau     = P / A           <= 0.40 * Fy
 
 where t = main-plate thickness + 2 * cheek-plate thickness (total thickness at
-the hole), R = padeye outer radius (hole centre to loaded edge), r = hole
-radius, and P = static sling load x dynamic amplification x skew factor x
-consequence factor. AISC gives no lifting factors, so all of them are inputs.
+the hole), A = 2 * (t_main * (R - r) + 2 * t_cheek * (R_cheek - r)) counts each
+plate over its own radius (#6865), R = main-plate outer radius (hole centre to
+loaded edge), R_cheek = cheek-plate radius (R if not given), r = hole radius,
+and P = static sling load x dynamic amplification x skew factor x consequence
+factor. AISC gives no lifting factors, so all of them are inputs.
 The consequence factor is required: DNVGL-ST-N001 (2016) Table 16-5 gives 1.30
 for lift points, and leaving it out can turn a fail into a pass (#5102).
 """
@@ -46,6 +48,7 @@ from digitalmodel.lifting_lug.code_checks import (
 from digitalmodel.lifting_lug.mechanics import plate_demands_mpa
 from digitalmodel.orcaflex.installation_analysis import _SKL_BY_LEG_COUNT, _SKL_REFERENCE
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 # AISC allowable-stress factors on yield.
 BEARING_FACTOR = 0.90
@@ -88,33 +91,48 @@ def lug_checks(
     hole_diameter_mm: float,
     outer_radius_mm: float,
     yield_strength_mpa: float,
+    *,
+    cheek_thickness_mm: float = 0.0,
+    cheek_radius_mm: float | None = None,
 ) -> list[LugCheck]:
-    """Bearing, net-tension and shear-tear-out checks for a circular padeye."""
-    if total_thickness_mm <= 0.0:
-        raise ValueError("total thickness must be positive")
-    if hole_diameter_mm < pin_diameter_mm:
+    """Bearing, net-tension and shear-tear-out checks for a circular padeye.
+
+    ``total_thickness_mm`` is the main plate plus both cheek plates and
+    ``cheek_thickness_mm`` one cheek plate. Net tension and tear-out count each
+    plate over its own radius, A = 2 * sum(n_i * t_i * (R_i - r)) (#6865);
+    ``cheek_radius_mm=None`` means the cheeks reach ``outer_radius_mm``.
+    Accepted: real finite numbers (NumPy too), load >= 0 kN, every length and the
+    yield > 0, cheek thickness >= 0 leaving a main plate, and r < cheek radius <=
+    R. Booleans, NaN, inf, text, complex, time values and None are refused.
+    """
+    load = _v.non_negative("design_load_kn", design_load_kn)
+    thickness = _v.positive("total_thickness_mm", total_thickness_mm)
+    pin = _v.positive("pin_diameter_mm", pin_diameter_mm)
+    hole = _v.positive("hole_diameter_mm", hole_diameter_mm)
+    radius = _v.positive("outer_radius_mm", outer_radius_mm)
+    fy = _v.positive("yield_strength_mpa", yield_strength_mpa)
+    cheek_t = _v.non_negative("cheek_thickness_mm", cheek_thickness_mm)
+    cheek_r = radius if cheek_radius_mm is None else _v.positive("cheek_radius_mm", cheek_radius_mm)
+    if hole < pin:
         raise ValueError("hole_diameter_mm must be >= pin_diameter_mm")
-    ligament_mm = outer_radius_mm - hole_diameter_mm / 2.0
-    if ligament_mm <= 0.0:
-        raise ValueError(
-            "outer_radius_mm must exceed the hole radius (positive ligament)"
-        )
-    if yield_strength_mpa <= 0.0:
-        raise ValueError("yield_strength_mpa must be positive")
-
+    if radius - hole / 2.0 <= 0.0:
+        raise ValueError("outer_radius_mm must exceed the hole radius (positive ligament)")
+    if thickness - 2.0 * cheek_t <= 0.0:
+        raise ValueError("cheek_thickness_mm must leave a main plate: 2 x cheek < total")
+    if cheek_t > 0.0 and not hole / 2.0 < cheek_r <= radius:
+        raise ValueError("cheek_radius_mm must exceed the hole radius and not exceed outer_radius_mm")
     # Circular outline: width is two radii and centre-to-edge distance is R.
-    # Share nominal demands with the typed assessment; legacy limits stay here.
-    demands = plate_demands_mpa(
-        design_load_kn, total_thickness_mm, pin_diameter_mm, hole_diameter_mm,
-        2.0 * outer_radius_mm, outer_radius_mm,
-    )
-
-    checks = [
-        _check("pin_bearing", demands.pin_bearing, BEARING_FACTOR * yield_strength_mpa),
-        _check("net_tension", demands.net_tension, TENSION_FACTOR * yield_strength_mpa),
-        _check("shear_tearout", demands.shear_tearout, SHEAR_FACTOR * yield_strength_mpa),
+    demands = plate_demands_mpa(load, thickness, pin, hole, 2.0 * radius, radius)
+    net, tearout = demands.net_tension, demands.shear_tearout
+    if cheek_t > 0.0 and cheek_r != radius:  # main plate once, two cheeks at their own radius
+        main_t, r = thickness - 2.0 * cheek_t, hole / 2.0
+        area_mm2 = 2.0 * (main_t * (radius - r) + 2.0 * cheek_t * (cheek_r - r))
+        net = tearout = 1000.0 * load / area_mm2  # kN to N; N/mm2 = MPa
+    return [
+        _check("pin_bearing", demands.pin_bearing, BEARING_FACTOR * fy),
+        _check("net_tension", net, TENSION_FACTOR * fy),
+        _check("shear_tearout", tearout, SHEAR_FACTOR * fy),
     ]
-    return checks
 
 
 def _check(name: str, demand: float, allowable: float) -> LugCheck:
@@ -178,9 +196,10 @@ def _run_aisc(lug: dict[str, Any], load: dict[str, Any]) -> dict[str, Any]:
         skew_factor=governing_skl,
         consequence_factor=consequence,
     )
-    total_thickness = float(lug["plate_thickness_mm"]) + 2.0 * float(
-        lug.get("cheek_plate_thickness_mm", 0.0)
-    )
+    cheek_t = lug.get("cheek_plate_thickness_mm", 0.0)
+    total_thickness = float(lug["plate_thickness_mm"]) + 2.0 * float(cheek_t)
+    if float(cheek_t) > 0.0 and lug.get("cheek_plate_radius_mm") is None:
+        warnings.append("cheek_plate_radius_mm not given: cheek plates counted at outer_radius_mm")
     checks = lug_checks(
         design_load_kn=p_design,
         total_thickness_mm=total_thickness,
@@ -188,6 +207,8 @@ def _run_aisc(lug: dict[str, Any], load: dict[str, Any]) -> dict[str, Any]:
         hole_diameter_mm=float(lug["hole_diameter_mm"]),
         outer_radius_mm=float(lug["outer_radius_mm"]),
         yield_strength_mpa=float(lug["yield_strength_mpa"]),
+        cheek_thickness_mm=cheek_t,
+        cheek_radius_mm=lug.get("cheek_plate_radius_mm"),
     )
 
     return {

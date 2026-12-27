@@ -527,3 +527,25 @@ def test_yaml_duplicate_key_refused(tmp_path):
     path.write_text(text + "top_event: again\n", encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate"):
         BowTie.from_file(path)
+
+
+def test_bpcs_rrf_clause_uses_2016_numbering():
+    """#6192: in IEC 61511-1:2016 the BPCS protection layer is clause 9.3.
+
+    9.4.2 is the edition 1 (2003) number; in 2016, 9.4 is common cause failure.
+    """
+    cap = load_lopa_criteria().require("bpcs_max_rrf")
+    assert cap.citation.edition == "2016"
+    assert cap.citation.clause.split()[0] == "9.3"
+    if "9.4.2" in cap.citation.clause:
+        assert "edition 1" in cap.citation.clause
+
+
+@pytest.mark.parametrize("target", [1e-5, 1e-6, 1e-7])
+def test_displayed_pfd_limit_passes_the_numeric_check(target):
+    req = required_sif(target, 1.5e-5)
+    limit = float(req.message.split("<= ")[1])
+    assert req.check(limit).meets
+    assert limit == req.required_pfd
+    if target == 1e-6:
+        assert not req.check(0.0667).meets

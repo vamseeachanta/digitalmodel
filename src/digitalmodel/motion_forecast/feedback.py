@@ -31,11 +31,15 @@ def operability_summary(
     ``operable`` = ``DecisionState.GO`` (or GO + MARGINAL when
     ``marginal_operable``). ``waiting_on_weather_fraction`` = the not-operable
     fraction (a downtime proxy). ``longest_operable_run`` counts the longest
-    consecutive operable stretch, in samples.
+    consecutive operable stretch, in samples. Every state must be a
+    ``DecisionState``; any other value raises ValueError.
     """
     n = len(states)
     if n == 0:
         raise ValueError("operability_summary needs a non-empty state sequence")
+    bad = [s for s in states if not isinstance(s, DecisionState)]
+    if bad:
+        raise ValueError(f"operability_summary needs DecisionState values, got {bad[0]!r}")
 
     def _operable(s: DecisionState) -> bool:
         return s is DecisionState.GO or (marginal_operable and s is DecisionState.MARGINAL)

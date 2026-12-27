@@ -30,10 +30,19 @@ class RainflowCounter:
         Parameters
         ----------
         method : str, default='astm'
-            Counting method: 'astm', 'simplified', 'half_cycle', 'full_cycle'
+            'half_cycle' splits closed cycles. Other nonblank names count as 'astm'.
         bin_count : int, optional
-            Number of bins for histogram generation
+            Positive integer number of bins for histogram generation
         """
+        if not isinstance(method, str) or not method.strip():
+            raise ValueError("method must be a nonblank string")
+        if bin_count is not None and (
+            isinstance(bin_count, (bool, np.timedelta64))
+            or not isinstance(bin_count, (int, np.integer))
+            # The byte size of the n + 1 floating-point edges must fit np.intp.
+            or not 0 < int(bin_count) < np.iinfo(np.intp).max // np.dtype(float).itemsize
+        ):
+            raise ValueError("bin_count must be a positive integer with representable bin edges")
         self.method = method
         self.bin_count = bin_count
         self.cycles = None
@@ -173,37 +182,70 @@ class RainflowCounter:
         
         return stats
     
-    def validate_against_astm(self, signal: Union[list, np.ndarray]) -> bool:
+    def validate_against_astm(self, signal: None = None) -> bool:
         """
-        Validate implementation against ASTM E1049-85 test cases
-        
+        Check this counter against the ASTM E1049-85 worked signal.
+
+        Counts ``[-2, 1, -3, 5, -1, 3, -4, 4, -2]`` with this counter's own
+        ``count_cycles`` (a subclass is checked) and compares every
+        ``(range, mean, count)`` row with the hand-derived table
+        ``CONTRACT_EXACT`` in :mod:`digitalmodel.fatigue.counting_contract`
+        (counts by range: 3 -> 0.5, 4 -> 1.5, 6 -> 0.5, 8 -> 1.0, 9 -> 0.5).
+        Rows with the same range and mean are summed first, so grouped and
+        ``half_cycle`` output are compared alike. ``self.cycles`` is left as
+        it was.
+
         Parameters
         ----------
-        signal : array-like
-            Test signal
-            
+        signal : None
+            Not used; the check always runs on the fixed worked signal. Any
+            other value raises ``TypeError``.
+
         Returns
         -------
         bool
-            True if validation passes
+            True when every row matches, False otherwise (each difference
+            is logged as a warning). Also False when the count has no
+            ``range``, ``mean`` or ``count`` column, a nonfinite range, mean
+            or count, or a negative count.
         """
-        # ASTM E1049-85 Example test case
-        test_signal = [-2, 1, -3, 5, -1, 3, -4, 4, -2]
-        expected_cycles = [
-            (8, 0.5, 0.5),  # Range 8, mean 0.5
-            (6, -0.5, 0.5),  # Range 6, mean -0.5
-            (4, 1, 0.5),    # Range 4, mean 1
-            (4, 1, 0.5),    # Range 4, mean 1
-            (3, -0.5, 0.5), # Range 3, mean -0.5
-        ]
-        
-        # Count cycles
-        cycles_df = self.count_cycles(test_signal, extract_info=False)
-        
-        # Check against expected
-        # Note: Exact matching depends on implementation details
-        # This is a simplified validation
-        
-        logger.info("ASTM E1049-85 validation completed")
-        
-        return True
+        if signal is not None:
+            raise TypeError(
+                "validate_against_astm takes no signal; it checks the fixed "
+                "ASTM E1049-85 worked signal"
+            )
+        from digitalmodel.fatigue.counting_contract import (
+            CONTRACT_EXACT,
+            CycleCount,
+            check_exact_distribution,
+        )
+
+        stored = self.cycles
+        try:
+            df = self.count_cycles(CONTRACT_EXACT["signal"], extract_info=False)
+        finally:
+            self.cycles = stored
+        if not {"range", "mean", "count"} <= set(getattr(df, "columns", ())):
+            logger.warning("ASTM E1049-85 check: count has no range, mean or count column")
+            return False
+        columns = {
+            name: pd.to_numeric(df[name], errors="coerce").to_numpy(dtype=float)
+            for name in ("range", "mean", "count")
+        }
+        # The table comparison passes a NaN count (abs(nan - w) > tol is
+        # False), so refuse nonfinite rows here.
+        if not all(np.isfinite(values).all() for values in columns.values()):
+            logger.warning("ASTM E1049-85 check: nonfinite range, mean or count")
+            return False
+        # A negative count is never valid, and summing would let it offset
+        # a spurious positive count at the same (range, mean).
+        if (columns["count"] < 0).any():
+            logger.warning("ASTM E1049-85 check: negative cycle count")
+            return False
+        result = CycleCount(
+            ranges=columns["range"], counts=columns["count"], means=columns["mean"]
+        )
+        violations = check_exact_distribution(result, CONTRACT_EXACT["expected"])
+        for violation in violations:
+            logger.warning("ASTM E1049-85 check: %s", violation)
+        return not violations

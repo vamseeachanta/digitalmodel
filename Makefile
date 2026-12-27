@@ -22,11 +22,11 @@ install-dev:
 
 install-test:
 	@echo "Installing test dependencies..."
-	@uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -c "print('Test dependencies ready')"
+	@uv run --no-project --python 3.12 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python -c "print('Test dependencies ready')"
 
 test:
 	@echo "Running tests..."
-	@uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest $(TEST_ARGS)
+	@uv run --no-project --python 3.12 --no-sources --with 'wkhtmltopdf==0.2' --with-editable '.[test]' python -m pytest $(TEST_ARGS)
 
 lint:
 	@echo "Running linters..."
@@ -71,6 +71,11 @@ fast-check:
 	  --uv-with '$(FAST_GATE_AU)' --selection reports/fast-gate/selection.json \
 	  --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 
+# The PR gate selection for this branch, run locally (Linux and Git Bash on Windows).
+.PHONY: test-changed
+test-changed:
+	@bash scripts/test_changed.sh
+
 # The whole suite in about two minutes on four cores (the nightly run adds the
 # tests listed in scripts/ci/nightly_only_tests.txt; FULL_ARGS=--all runs them too).
 .PHONY: full-check
@@ -83,6 +88,31 @@ check-register:
 
 check-register-self-test:
 	@python scripts/enforcement/check-engineering-register.py --self-test
+
+# Optional cross-check of the fast gate (issue #5806, docs/ci/testmon-cross-check.md).
+# Not part of fast-check, full-check or CI, and not a dependency of the package.
+# pytest-testmon needs coverage 7.10 or later while the test extra pins 7.3.2, so the
+# check builds its own environment in $(TESTMON_VENV) with that pin overridden.
+# The first run records .testmondata; later runs include previous failures
+# and tests affected by Python changes. Run fast-check as well for data files.
+# The nightly shadow job (.github/workflows/testmon-shadow.yml, #8761) runs it on main.
+.PHONY: testmon-check
+TESTMON_VENV ?= .venv-testmon
+TESTMON_ARGS ?= tests
+TESTMON_WORKERS ?= logical
+testmon-check: export TESTMON_ENV_DIR = $(TESTMON_VENV)
+testmon-check:
+	@set -e; venv="$${TESTMON_ENV_DIR:?TESTMON_VENV cannot be empty}"; \
+	  test -x "$$venv/bin/python" || uv venv -q --python 3.12 "$$venv"; \
+	  test -f "$$venv/pyvenv.cfg"; \
+	  if ! test -f "$$venv/.testmon-ready"; then \
+	    printf 'coverage>=7.10\nwkhtmltopdf==0.2\n' > "$$venv/overrides.txt"; \
+	    uv pip install -q --python "$$venv/bin/python" --no-sources --override "$$venv/overrides.txt" \
+	      -e '.[test]' '$(FAST_GATE_AU)' 'pytest-testmon==2.4.2'; \
+	    touch "$$venv/.testmon-ready"; \
+	  fi; \
+	  PATH="$$(cd "$$venv/bin" && pwd):$$PATH" "$$venv/bin/python" -m pytest --testmon-forceselect \
+	    -m "not slow" -p no:randomly -n $(TESTMON_WORKERS) $(TESTMON_ARGS)
 
 # Git Management Commands (MANDATORY)
 .PHONY: git-sync git-commit git-push git-pr git-clean git-status git-flow

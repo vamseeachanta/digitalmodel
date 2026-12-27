@@ -4,7 +4,7 @@ A P&ID sheet is not just a drawing — it is a controlled document. The border
 grid lets a continuation cite a zone, the title block carries the revision and
 the issue-status stamp, and the numbered notes column is where the engineering
 that does not fit on the drawing lives. This module builds that scaffold and
-renders the whole sheet as a standalone SVG fragment.
+renders the whole sheet as one ``<svg>`` fragment for HTML inlining (no ``xmlns``).
 
 Sheets carry a ``NOT FOR CONSTRUCTION`` stamp by default. A drawing that has
 not been through a hazard review and a relief study should say so on its face.
@@ -22,7 +22,7 @@ ZONE_LETTERS = "HGFEDCBA"
 
 @dataclass
 class TitleBlock:
-    """Title-block content. ``scale`` is always NONE — P&IDs are schematic."""
+    """Title-block content. ``scale`` defaults to NONE — P&IDs are schematic."""
 
     drawing_number: str
     title: str
@@ -82,10 +82,11 @@ class Sheet:
         from .symbols import control_valve
 
         parsed = parse_tag(tag)
+        valve = control_valve(cx, cy, fail=fail, **kwargs)
         self._tags.append(parsed)
-        if not fail:
+        if not fail or not fail.strip():
             self._valves_without_fail.append(parsed.raw)
-        return self.add(control_valve(cx, cy, fail=fail, **kwargs))
+        return self.add(valve)
 
     def note(self, text: str) -> int:
         """Append a numbered note and return its number, for flagging."""
@@ -99,7 +100,10 @@ class Sheet:
         Checks that are cheap and catch real errors:
 
         - a control valve with no fail action annotated
-        - two devices sharing a tag
+        - two devices sharing a tag. Identity is the parsed letters and loop,
+          as in :func:`~digitalmodel.process_diagrams.check.check_sheet`, so
+          ``LIC-101`` and ``lic-101``, or ``PZHH-102 (SIS)`` and ``PZHH-102``,
+          count as one tag used twice; ``(SIS)`` is an annotation
         - a safety-instrumented tag drawn in a non-SIS bubble is *not* checked
           here, because the bubble kind is not recorded against the tag
         """
@@ -107,9 +111,10 @@ class Sheet:
                     for tag in self._valves_without_fail]
         seen: dict[str, int] = {}
         for tag in self._tags:
-            seen[tag.raw] = seen.get(tag.raw, 0) + 1
-        problems.extend(f"tag {raw} is used {count} times"
-                        for raw, count in sorted(seen.items()) if count > 1)
+            key = f"{tag.letters}-{tag.loop}"
+            seen[key] = seen.get(key, 0) + 1
+        problems.extend(f"tag {key} is used {count} times"
+                        for key, count in sorted(seen.items()) if count > 1)
         return problems
 
     def loops(self) -> dict[str, list[str]]:
@@ -121,7 +126,10 @@ class Sheet:
 
     # ----------------------------------------------------------------- render
     def render(self, marker_id: str = "arrow") -> str:
-        """Render the sheet as a standalone ``<svg>`` fragment."""
+        """Render the sheet as an inline ``<svg>`` fragment (no ``xmlns``)."""
+        if not isinstance(marker_id, str) or not marker_id or any(c.isspace() for c in marker_id):
+            raise ValueError("marker_id must be a nonempty string without whitespace")
+        marker_id = escape(marker_id)
         parts = [
             f'<svg viewBox="0 0 {_n(self.width)} {_n(self.height)}" role="img" '
             f'width="{_n(self.width)}" aria-label="{escape(self.aria_label)}">',

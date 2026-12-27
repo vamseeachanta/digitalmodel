@@ -1,0 +1,26 @@
+{
+  "artifacts": {
+    "README.md": "49b67dff2b48e7d69ab71834fbd81c19b8acbcfa99a1828aced4fb17175bf0ef",
+    "changes.json": "7a9ce3274f2a9839702bf25e54c4efbb5e07a572d58f67f8d4680f1ae2e45ed0",
+    "index.html": "0788c8aeb962780a7120c0a254ad5fff6df35863feeb89b4ff66794f4400cb89",
+    "results.json": "842082fbc5c3e4268699347af11102e264749502208d8efffe1e964a28f96e52"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_process_diagrams_module_report.py",
+  "generator_sha256": "39bfbecd46f2ab87dda5f6ae1f146c8864124ebe5fff0a8c3f5285e9da46abcd",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
+  "reviewed_source_revision": "2c7eaf5cb2af4ebadb5f2cb01ba20eb6db83a799",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/process_diagrams/__init__.py": "4ea30e4ee8189d93faf9f0691119c05280187f94fb47eb23b73e99f9b075e84d",
+    "src/digitalmodel/process_diagrams/check.py": "09fae12ab7b46f0741b9d6526b1338b53dea844f6150c7aa8e73cbc3e33412c3",
+    "src/digitalmodel/process_diagrams/geometry.py": "88d6f644754d75019bf792938d6772e6aee17411d346a96bc3acbbd6c9057911",
+    "src/digitalmodel/process_diagrams/sheet.py": "79dc1a7e34003e5a40e0bb8a16c85f7d5a06ad5ea4ea3ca5820202d5feebf19d",
+    "src/digitalmodel/process_diagrams/symbols.py": "1dcde87572240ef3ca3afdf7e647f7b3ce6770ce05c41754bebbd584866b75d5",
+    "src/digitalmodel/process_diagrams/tags.py": "dde1ef24bc2a10f7f4685e9a8c2ad2522906079fb0f8d30fa3114b51c65ded0e",
+    "tests/reporting/test_process_diagrams_module_report.py": "c1b391403e8a5e2336e95e5a334213d6eb6aeb2ac75a1d8afba4c2ca7bd49794"
+  }
+}

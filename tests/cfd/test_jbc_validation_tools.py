@@ -79,6 +79,30 @@ def test_xing_stern_monotonic():
     assert out["FS"] == pytest.approx(1.6)
 
 
+@pytest.mark.parametrize(
+    "p, fs, ug_pct",
+    [
+        # P = p/2 = 0.75: FS = 2.45 - 0.85 P = 1.8125; S = 4 + 0.1 h^1.5 gives
+        # delta_RE = 0.1, U_G = 0.18125 and U_G/S1 = 0.18125/4.1 = 4.42073 %.
+        (1.5, 1.8125, 100 * 0.18125 / 4.1),
+        # P = 1.5: FS = 16.4 P - 14.8 = 9.8; S = 4 + 0.1 h^3 gives delta_RE = 0.1,
+        # U_G = 0.98 and U_G/S1 = 0.98/4.1 = 23.9024 %.
+        (3.0, 9.8, 100 * 0.98 / 4.1),
+    ],
+)
+def test_xing_stern_factor_of_safety_off_the_asymptotic_range(p, fs, ug_pct):
+    # At P = 1 both FS branches give 1.6, so the case above cannot detect a wrong
+    # 2.45 or 14.8. Coefficients as in Xing and Stern (2010); assumed, not
+    # confirmed from a second source.
+    r = math.sqrt(2)
+    s = [4.0 + 0.1 * (r**k) ** p for k in range(3)]
+    out = post.xing_stern_ug(s[1] - s[0], s[2] - s[1], r, s[0])
+    assert out["p"] == pytest.approx(p, rel=1e-9)
+    assert out["delta_RE"] == pytest.approx(0.1, rel=1e-9)
+    assert out["FS"] == pytest.approx(fs, rel=1e-9)
+    assert out["UG_pct_S1"] == pytest.approx(ug_pct, rel=1e-9)
+
+
 def test_xing_stern_oscillatory_flagged():
     out = post.xing_stern_ug(0.01, -0.02, math.sqrt(2), 4.0)
     assert out["convergence"] == "oscillatory"
@@ -113,3 +137,62 @@ def test_xing_stern_zero_s1_gives_no_percentage():
     out = post.xing_stern_ug(0.025, 0.1, 2.0, 0.0)
     assert out["convergence"] == "monotonic"
     assert out["UG_pct_S1"] is None
+
+
+def _grid_row(ct, h, cf=None):
+    return {"CT": ct, "CF": 0.003 + 0.01 * h if cf is None else cf, "CP": 0.001 * h,
+            "h0_m": h, "h_cells_m": h}
+
+
+@pytest.mark.parametrize("ct_fine", [float("nan"), np.float64("nan")])
+def test_grid_study_nan_coefficient_is_not_established(ct_fine):
+    """#6525 after-merge read: a NaN CT made xing_stern_ug raise inside grid_study."""
+    gs = post.grid_study({"fine": _grid_row(ct_fine, 0.01), "medium": _grid_row(4.3e-3, 0.02),
+                          "coarse": _grid_row(4.4e-3, 0.04)})
+    assert gs["status"] == "computed"
+    xs = gs["CT"]["xing_stern"]
+    assert xs["convergence"].startswith("not established")
+    assert xs["UG_pct_S1"] is None
+    assert gs["CF"]["xing_stern"]["convergence"] == "monotonic"
+
+
+def test_grid_study_equal_medium_fine_spacing_is_not_established():
+    """r = h_medium / h_fine = 1 is refused by xing_stern_ug; grid_study reports it."""
+    gs = post.grid_study({"fine": _grid_row(4.2e-3, 0.02), "medium": _grid_row(4.3e-3, 0.02),
+                          "coarse": _grid_row(4.4e-3, 0.04)})
+    assert gs["CT"]["xing_stern"]["UG_pct_S1"] is None
+    assert gs["CT"]["xing_stern"]["convergence"].startswith("not established")
+
+
+@pytest.mark.parametrize("cf_medium", [1e-4, np.float64(1e-4)])
+def test_grid_study_zero_fine_value_gives_no_eps12_percentage(cf_medium):
+    """CF fine 0: eps12 % of S1 divided by zero. CF = [0, 1e-4, 5e-4] is monotonic, R = 0.25."""
+    gs = post.grid_study({"fine": _grid_row(4.2e-3, 0.01, cf=0.0),
+                          "medium": _grid_row(4.3e-3, 0.02, cf=cf_medium),
+                          "coarse": _grid_row(4.4e-3, 0.04, cf=5e-4)})
+    cf = gs["CF"]
+    assert cf["eps12_pct_S1"] is None
+    assert cf["xing_stern"]["convergence"] == "monotonic"
+    assert cf["xing_stern"]["UG_pct_S1"] is None
+    # e21 = 1e-4, e32 = 4e-4, p = ln 4 / ln 2 = 2, delta_RE = 1e-4 / 3
+    assert cf["xing_stern"]["delta_RE"] == pytest.approx(1e-4 / 3)
+
+
+def test_grid_study_numpy_int_coefficients():
+    """NumPy integer coefficients: S = [1, 2, 6], e21 = 1, e32 = 4, eps12 = 100 %."""
+    gs = post.grid_study({"fine": _grid_row(np.int64(1), 0.01), "medium": _grid_row(np.int32(2), 0.02),
+                          "coarse": _grid_row(np.int64(6), 0.04)})
+    ct = gs["CT"]
+    assert ct["eps12_pct_S1"] == pytest.approx(100.0)
+    assert ct["xing_stern"]["p"] == pytest.approx(2.0)
+    # P = 1, FS = 1.6, delta_RE = 1/3, UG = 0.5333, 53.33 % of S1 = 1
+    assert ct["xing_stern"]["UG_pct_S1"] == pytest.approx(160 / 3)
+
+
+def test_grid_study_fully_missing_coefficient_column():
+    """A run with no CP column at all: KeyError, as before; not hidden as a result."""
+    rows = {g: _grid_row(4.2e-3, h) for g, h in (("fine", 0.01), ("medium", 0.02), ("coarse", 0.04))}
+    for row in rows.values():
+        del row["CP"]
+    with pytest.raises(KeyError):
+        post.grid_study(rows)

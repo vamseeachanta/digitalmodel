@@ -16,9 +16,12 @@ import subprocess
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Optional, Any
+import math
 import time
 from string import Template
 
+from digitalmodel.ansys.runner import license_failure_excerpt
+from digitalmodel.common import validate
 from digitalmodel.common.yaml_dump import NoAliasDumper
 
 # Add parent directory to path
@@ -69,6 +72,9 @@ class OrcaWaveOrchestrator:
             'results_converted': False,
             'quality_checked': False
         }
+        # #7050 (C3): "license", "solver_error" or "invocation" after a
+        # failed phase 2; None otherwise.
+        self.failure_kind: Optional[str] = None
     
     def _create_vessel_config(self, vessel_name: str) -> Path:
         """Create vessel-specific configuration from template"""
@@ -215,9 +221,12 @@ class OrcaWaveOrchestrator:
         logger.info("PHASE 2: OrcaWave Execution")
         logger.info("=" * 60)
         
+        self.failure_kind = None
+        # S006 (#2738): the flag records a solver run only; a dry run or a
+        # failed run leaves it False, also after an earlier successful run.
+        self.workflow_state['orcawave_executed'] = False
         if self.dry_run:
             logger.info("DRY RUN: Skipping actual OrcaWave execution")
-            self.workflow_state['orcawave_executed'] = True
             return True
         
         # Execute batch script
@@ -230,16 +239,36 @@ class OrcaWaveOrchestrator:
         logger.info(f"Executing: {batch_script}")
         
         try:
-            # Pass configuration file as argument
+            # No shell=True (Bandit B602). On Windows a .bat still runs
+            # under cmd.exe, which parses the command line, so a config
+            # path must not contain % or &.
             result = subprocess.run(
                 [str(batch_script), str(self.config_path)],
                 cwd=str(self.scripts_dir),
                 capture_output=True,
                 text=True,
-                shell=True
             )
             
+            # #7050: a licence denial is its own failure kind and outranks
+            # the exit code, so a denial reported with exit code 0 still
+            # fails closed. Output that is not text cannot be scanned and
+            # also fails closed.
+            licence_error = None
+            for where, text in (("stdout", result.stdout), ("stderr", result.stderr)):
+                if text is not None and not isinstance(text, str):
+                    self.failure_kind = "invocation"
+                    logger.error(f"OrcaWave {where} is not text; run not accepted")
+                    return False
+                excerpt = license_failure_excerpt(text or "")
+                if excerpt is not None:
+                    licence_error = f"OrcaWave {where} reported a licence failure: {excerpt!r}"
+                    break
+            if licence_error is not None:
+                self.failure_kind = "license"
+                logger.error(licence_error)
+                return False
             if result.returncode != 0:
+                self.failure_kind = "solver_error"
                 logger.error(f"OrcaWave execution failed: {result.stderr}")
                 return False
             
@@ -248,6 +277,7 @@ class OrcaWaveOrchestrator:
             return True
             
         except Exception as e:
+            self.failure_kind = "invocation"
             logger.error(f"Failed to execute OrcaWave: {e}")
             return False
     
@@ -359,20 +389,26 @@ class OrcaWaveOrchestrator:
         # Get geometry path from config
         geometry_path = self.config.get('analysis', {}).get('vessel', {}).get('geometry_path', '')
         
-        if not geometry_path:
-            logger.warning("Geometry path not specified in configuration")
-            return True  # Continue without validation
-        
+        # G0-GEOMETRY (issue 2738, S011/S012): the setting must be non-blank
+        # text naming an existing directory; anything else fails validation.
+        if not isinstance(geometry_path, str) or not geometry_path.strip():
+            logger.error(
+                "Geometry path not specified as text in configuration: "
+                f"{geometry_path!r}")
+            return False
+        if "${" in geometry_path:
+            logger.error(f"Geometry path placeholder not substituted: {geometry_path}")
+            return False
+
         # Resolve path relative to repo root if not absolute
         geometry_path = Path(geometry_path)
         if not geometry_path.is_absolute():
             repo_root = self._find_repo_root()
             geometry_path = repo_root / geometry_path
-        
-        if not geometry_path.exists():
-            logger.warning(f"Geometry path does not exist: {geometry_path}")
-            logger.info("Attempting to continue without validation")
-            return True
+
+        if not geometry_path.is_dir():
+            logger.error(f"Geometry directory does not exist: {geometry_path}")
+            return False
         
         try:
             # Run validation script with geometry path and vessel name
@@ -538,12 +574,55 @@ class OrcaWaveOrchestrator:
         
         return True
     
+    def _report_duration(self) -> str:
+        """Elapsed workflow time as report text.
+
+        Accepted domain: ``start_time`` is a finite real scalar (seconds since
+        the epoch, as ``time.time()`` gives). Anything else, including None,
+        NaN, booleans, text and datetime, reads "not recorded", never zero.
+        """
+        try:
+            start = validate.finite("start_time", self.start_time)
+        except (TypeError, ValueError):
+            return "not recorded"
+        return f"{(time.time() - start)/60:.1f} minutes"
+
+    def _configured_heading_count(self) -> int:
+        """Number of wave headings in the configured ``wave_directions`` grid.
+
+        Accepted domain: a mapping with finite real ``start`` and ``end``
+        (end >= start) and a positive ``increment`` that divides the span into
+        a whole number of steps (within rel_tol 1e-9, so 0 to 1.5 by 0.1 is
+        15 steps). Both ends are headings, so the count is steps + 1.
+        Raises TypeError or ValueError for any other input.
+        """
+        grid = self.config.get('wave_directions')
+        if not isinstance(grid, dict):
+            raise TypeError(f"wave_directions must be a mapping, got {grid!r}")
+        start = validate.finite("wave_directions start", grid.get('start'))
+        end = validate.finite("wave_directions end", grid.get('end'))
+        increment = validate.positive("wave_directions increment", grid.get('increment'))
+        span = validate.non_negative("wave_directions end - start", end - start)
+        steps = validate.finite("wave_directions steps", span / increment)
+        whole = round(steps)
+        if not (steps == whole or math.isclose(steps, whole, rel_tol=1e-9)):
+            raise ValueError(
+                f"wave_directions increment {increment} does not divide {start} to {end}")
+        return whole + 1
+
+    def _report_heading_count(self) -> str:
+        """Configured heading count as report text, or "not established"."""
+        try:
+            return f"{self._configured_heading_count()} points"
+        except (TypeError, ValueError) as exc:
+            logger.warning(f"Heading count not established: {exc}")
+            return "not established (no usable wave_directions grid)"
+
     def _generate_final_report(self):
         """Generate comprehensive final report"""
         
         report_file = self.results_dir / f"final_report_{datetime.now():%Y%m%d_%H%M%S}.txt"
         
-        elapsed = time.time() - self.start_time if self.start_time else 0
         vessel_info = f" - {self.vessel_name.upper()}" if self.vessel_name else ""
         
         report = []
@@ -551,7 +630,7 @@ class OrcaWaveOrchestrator:
         report.append(f"ORCAWAVE DIFFRACTION ANALYSIS - FINAL REPORT{vessel_info}")
         report.append("=" * 80)
         report.append(f"Date: {datetime.now():%Y-%m-%d %H:%M:%S}")
-        report.append(f"Duration: {elapsed/60:.1f} minutes")
+        report.append(f"Duration: {self._report_duration()}")
         report.append("")
         report.append("Workflow Status:")
         for phase, completed in self.workflow_state.items():
@@ -561,7 +640,7 @@ class OrcaWaveOrchestrator:
         report.append("Configuration:")
         report.append(f"  Vessel: {self.config.get('analysis', {}).get('vessel', {}).get('name', 'Unknown')}")
         report.append(f"  Frequencies: {self.config.get('frequency_range', {}).get('steps', 'Unknown')} points")
-        report.append(f"  Directions: {len(range(0, 195, 15))} points")
+        report.append(f"  Directions: {self._report_heading_count()}")
         report.append("")
         report.append("Output Files Generated:")
         for file in sorted(self.results_dir.glob("*")):
@@ -635,6 +714,7 @@ Configuration: {self.config_path.name}
             'timestamp': datetime.now().isoformat(),
             'error': error_msg,
             'workflow_state': self.workflow_state,
+            'failure_kind': self.failure_kind,
             'config': str(self.config_path),
             'vessel': self.vessel_name
         }

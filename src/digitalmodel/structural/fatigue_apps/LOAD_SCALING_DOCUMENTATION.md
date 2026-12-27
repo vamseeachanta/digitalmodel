@@ -133,39 +133,24 @@ Summary statistics for all processed conditions.
 ### 1. Basic Usage
 
 ```python
-from digitalmodel.structural.fatigue_analysis.load_scaling import LoadScaler
+from digitalmodel.structural.fatigue_apps.load_scaling import LoadScalingProcessor
 
-# Initialize the scaler
-scaler = LoadScaler(
-    reference_seastates_path="input/reference_seastates.csv",
-    fatigue_conditions_path="input/fatigue_conditions.csv",
-    output_dir="output/scaled_loads"
-)
+# The YAML configuration names the reference seastates, fatigue conditions
+# and output directory
+processor = LoadScalingProcessor("config.yml")
 
-# Process all conditions
-summary = scaler.process_all_conditions()
+# Load inputs, scale every case and save the outputs
+processor.run()
 ```
 
 ### 2. Command Line Interface
 
+`cli_load_scaling.py` is not wired to a load scaling processor (#6509). Only
+`--dry-run` works; every other run exits with code 2. Run the module with a
+YAML configuration instead:
+
 ```bash
-# Basic execution
-python cli_load_scaling.py
-
-# Specify input files
-python cli_load_scaling.py \
-    --reference-seastates ref_seastates.csv \
-    --fatigue-conditions fatigue_conds.csv \
-    --output-dir output/
-
-# Process specific configuration
-python cli_load_scaling.py --config fsts_l015
-
-# Batch process with parallel execution
-python cli_load_scaling.py --batch --parallel 4
-
-# Test mode with validation
-python cli_load_scaling.py --test --validate --verbose
+python -m digitalmodel.structural.fatigue_apps.load_scaling config.yml
 ```
 
 ### 3. Running the Example
@@ -272,7 +257,7 @@ Tests include:
 Enable verbose logging for detailed troubleshooting:
 
 ```bash
-python cli_load_scaling.py --verbose --validate
+python -m digitalmodel.structural.fatigue_apps.load_scaling config.yml --verbose
 ```
 
 This will show:
@@ -286,15 +271,19 @@ This will show:
 The load scaling module outputs are designed to feed directly into the next stage (Rainflow Counting):
 
 ```python
-# Output from Load Scaling
-scaled_loads_dir = "output/scaled_loads/"
+# Output from Load Scaling, with output.base_folder = "output/scaled_loads":
+# the bundled writer puts one CSV per case in tension_data/,
+# named {config}_FC{nnn}_Strut{n}_tension.csv
 
 # Input to Rainflow Counting
-from digitalmodel.structural.fatigue_analysis.rainflow_counting import RainflowCounter
+from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
 
 counter = RainflowCounter()
-counter.process_batch(scaled_loads_dir, pattern="*.npz")
+counter.process_batch("output/scaled_loads/tension_data", pattern="*_tension.csv")
 ```
+
+The default pattern `*.npz` finds none of these files. With no file matched,
+the summary step raises `KeyError: 'total_cycles'`.
 
 ## References
 

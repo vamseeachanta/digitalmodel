@@ -191,3 +191,91 @@ def test_holiday_detection_voltage_rejects_bad_inputs():
     # F106 has no tabulated rule for polychloroprene (project-specific).
     with pytest.raises(ValueError, match="project-specific"):
         holiday_detection_voltage(1.0, "neoprene")
+
+
+@pytest.mark.parametrize("length,demand", [(50, 0.1), (300, 1.0), (300, 0)])
+def test_conflicting_spacing_bounds_are_refused(length, demand):
+    with pytest.raises(ValueError, match="min_spacing_m"):
+        anode_spacing(length, demand, 0.5, min_spacing_m=100, max_spacing_m=75)
+
+
+def test_short_line_has_no_inter_anode_pitch():
+    # #4346: one anode covers 50 m. Two would have 50/2 = 25 m pitch.
+    result = anode_spacing(50, 0.1, 0.5)
+    assert (result.number_of_anodes, result.anode_spacing_m) == (1, 50)
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(50, 0.6, 0.5)
+
+
+def test_spacing_count_preserves_input_precision():
+    import numpy as np
+
+    # Review #4346. Three outputs of 0.5 A fall short by 1e-12 A.
+    result = anode_spacing(400, 1.500000000001, 0.5)
+    assert (result.number_of_anodes, result.anode_spacing_m) == (4, 100)
+    # At 300 m a fourth anode cannot fit. Do not round the current down.
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(300, 1.500000000001, 0.5)
+    # Three outputs of 0.1 A meet 0.3 A at the supplied precision.
+    result = anode_spacing(300, np.float32(0.3), np.float32(0.1))
+    assert (result.number_of_anodes, result.anode_spacing_m) == (3, 100)
+
+
+def test_spacing_cap_requires_an_integer_layout():
+    # 250/120 requires three segments, but 250/3 < 100 m.
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(250, 0.5, 0.5, max_spacing_m=120)
+    result = anode_spacing(250, 0.5, 0.5, max_spacing_m=150)
+    assert (result.number_of_anodes, result.anode_spacing_m) == (2, 125)
+
+
+@pytest.mark.parametrize("length", [0, -1, math.inf, math.nan])
+def test_invalid_spacing_length(length):
+    with pytest.raises(ValueError, match="pipeline_length_m"):
+        anode_spacing(length, 0.5, 0.5)
+
+
+@pytest.mark.parametrize("coating_type", ["FBE", "PE", "ASPHALT"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_holiday_detection_voltage_refuses_non_finite_thickness(coating_type, bad):
+    """Issue #6420: NaN FBE thickness returned nan; NaN PE raised pydantic's error."""
+    with pytest.raises(ValueError, match="coating_thickness_mm must be finite"):
+        holiday_detection_voltage(bad, coating_type)
+
+
+@pytest.mark.parametrize("bad", [True, False, "0.4", [0.4], b"0.4"])
+def test_holiday_detection_voltage_refuses_non_numeric_thickness(bad):
+    with pytest.raises(TypeError, match="coating_thickness_mm must be a real scalar"):
+        holiday_detection_voltage(bad, "FBE")
+
+
+@pytest.mark.parametrize("bad", [None, 1, b"FBE"])
+def test_holiday_detection_voltage_refuses_non_text_coating_type(bad):
+    with pytest.raises(TypeError, match="coating_type must be a str"):
+        holiday_detection_voltage(0.4, bad)
+
+
+def test_holiday_detection_voltage_numpy_scalars():
+    """NumPy scalars give the float result; a NumPy NaN is refused like a float NaN."""
+    import numpy as np
+
+    assert holiday_detection_voltage(np.int32(2), "PE") == pytest.approx(20000.0)
+    assert holiday_detection_voltage(np.float32(0.4), "FBE") == pytest.approx(
+        holiday_detection_voltage(0.4, "FBE"), rel=1e-6
+    )
+    with pytest.raises(ValueError, match="coating_thickness_mm must be finite"):
+        holiday_detection_voltage(np.float64("nan"), "FBE")
+
+
+def test_spacing_large_capacity_and_tiny_demand():
+    # Two 2000 m pitches. The sum of the outputs need not fit a float.
+    result = anode_spacing(4000, 1, 1e308)
+    assert (result.number_of_anodes, result.current_per_anode_A) == (2, 0.5)
+    with pytest.raises(ValueError, match="current_per_anode"):
+        anode_spacing(4000, math.ulp(0.0), 1)
+
+
+@pytest.mark.parametrize("bad", [True, None, "1", [], 10**400], ids=["bool", "none", "text", "empty", "huge"])
+def test_spacing_rejects_unusable_scalars_by_name(bad):
+    with pytest.raises(ValueError, match="current_demand_A"):
+        anode_spacing(300, bad, 0.5)

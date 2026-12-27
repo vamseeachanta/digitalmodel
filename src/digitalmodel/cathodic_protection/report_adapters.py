@@ -44,6 +44,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence, cast
 
+import yaml  # type: ignore[import-untyped]
+
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import normalize_edition
 from digitalmodel.cathodic_protection.anode_depletion import DepletionProfile
@@ -181,10 +183,75 @@ def _results_digest(results: Mapping[str, Any]) -> str:
     return _sha256(json.dumps(results, sort_keys=True, default=str).encode("utf-8"))
 
 
+def _same_value(expected: Any, used: Any, where: str, *, subset: bool) -> None:
+    """Raise unless ``used`` holds ``expected`` (type-strict; NaN equals NaN).
+
+    With ``subset`` a mapping in ``used`` may carry extra keys (module defaults
+    the engine merged in); lists and mappings inside lists must match exactly.
+    """
+    if isinstance(expected, Mapping):
+        if not isinstance(used, Mapping):
+            raise ValueError(f"{where} is a mapping in the input file but not in cfg['inputs']")
+        extra = set(used) - set(expected)
+        if extra and not subset:
+            raise ValueError(f"{where} has keys absent from the input file: {sorted(map(str, extra))}")
+        for key, value in expected.items():
+            if key not in used:
+                raise ValueError(f"{where}.{key} is in the input file but not in cfg['inputs']")
+            _same_value(value, used[key], f"{where}.{key}", subset=subset)
+        return
+    if isinstance(expected, list):
+        if not isinstance(used, list) or len(used) != len(expected):
+            raise ValueError(f"{where} differs between the input file and cfg['inputs']")
+        for index, (item, other) in enumerate(zip(expected, used)):
+            _same_value(item, other, f"{where}[{index}]", subset=False)
+        return
+    both_nan = (type(expected) is float and type(used) is float
+                and math.isnan(expected) and math.isnan(used))
+    if not both_nan and (type(expected) is not type(used) or expected != used):
+        raise ValueError(f"{where} differs between the input file and cfg['inputs']")
+
+
+def _require_inputs_in_file(data: bytes, inputs: Any, identifier: str) -> None:
+    """Refuse a file digest whose bytes do not hold the ``inputs`` reported (#2120).
+
+    The bytes are the ones hashed, so the parsed values and the digest describe
+    one read. Every value the file sets under ``inputs`` must equal the value in
+    ``cfg['inputs']``; keys only in ``cfg['inputs']`` (merged defaults) are allowed.
+    """
+    from assetutilities.common.yml_utilities import WorkingWithYAML
+
+    try:
+        parsed = WorkingWithYAML().process_placeholders(yaml.safe_load(data))
+    except (yaml.YAMLError, UnicodeDecodeError) as exc:
+        raise ValueError(f"routed input file {identifier} cannot be parsed: {exc}") from exc
+    expected = parsed.get("inputs") if isinstance(parsed, Mapping) else None
+    if not isinstance(expected, Mapping):
+        raise ValueError(f"routed input file {identifier} has no inputs mapping")
+    _same_value(expected, inputs, "inputs", subset=True)
+
+
 def _provenance(
-    cfg: Mapping[str, Any], results: Mapping[str, Any], what: str
+    cfg: Mapping[str, Any],
+    results: Mapping[str, Any],
+    what: str,
+    *,
+    bind_inputs: bool,
 ) -> Provenance:
-    """Input YAML (relative to the config dir, sha256) plus the results digest."""
+    """Input YAML (relative to the config dir, sha256) plus the results digest.
+
+    The input file is read once. With ``bind_inputs`` (the reports that show
+    ``cfg['inputs']``) its digest is recorded only when those bytes hold the
+    reported ``cfg['inputs']`` (see :func:`_require_inputs_in_file`). Reports
+    that never show ``cfg['inputs']`` (the assessment report) pass ``False``:
+    the file is then recorded as read, with no input binding (#7380 follow-up).
+
+    Accepted domain: ``cfg`` and ``results`` are mappings; ``what`` is a
+    string; ``bind_inputs`` is exactly ``True`` or ``False`` (no default, so a
+    new adapter must choose; ``np.bool_``, 0/1 and None are refused).
+    """
+    if type(bind_inputs) is not bool:
+        raise TypeError(f"bind_inputs must be True or False, got {bind_inputs!r}")
     prov = Provenance(
         code_edition=package_code_edition(),
         units_system="SI",
@@ -199,11 +266,18 @@ def _provenance(
                 identifier = path.resolve().relative_to(base.resolve()).as_posix()
             except ValueError:
                 identifier = path.name
+            data = path.read_bytes()
+            if bind_inputs:
+                _require_inputs_in_file(data, cfg.get("inputs"), identifier)
             prov.add(
                 "file",
                 identifier,
-                digest=_sha256(path.read_bytes()),
-                description="routed input YAML (cathodic_protection)",
+                digest=_sha256(data),
+                description=(
+                    "routed input YAML (cathodic_protection)" if bind_inputs
+                    else "routed input YAML (cathodic_protection); not bound to "
+                    "the reported block"
+                ),
             )
     prov.add(
         "results",
@@ -2001,7 +2075,8 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
         document, _ = _document(cfg, f"Cathodic protection analysis: jacket at {depth:g} m water depth")
         return ReportSpec(document=document, sections=reference_sections(cfg),
                           standards=_standards(results, calc_type),
-                          provenance=_provenance(cfg, results, "results"),
+                          provenance=_provenance(
+                              cfg, results, "results", bind_inputs=True),
                           verification_presentation=True)
     display = _mapping(_mapping(inputs.get("structure")).get("report_geometry"))
     default_title = f"Cathodic protection anode design - {standard}".strip(" -")
@@ -2042,7 +2117,7 @@ def anode_design_report(cfg: Mapping[str, Any]) -> ReportSpec:
             for c in _citations_from_labels(results.get("citations") or [], note)
         ],
         sections=sections,
-        provenance=_provenance(cfg, results, "results"),
+        provenance=_provenance(cfg, results, "results", bind_inputs=True),
         input_echo=echo,
         appendices=appendices,
     )
@@ -2369,6 +2444,7 @@ def assessment_report(cfg: Mapping[str, Any]) -> ReportSpec:
         cfg,
         {"report": report.model_dump(), "cis_points": len(cis_points)},
         "assessment",
+        bind_inputs=False,
     )
     return build_assessment_spec(
         report,

@@ -55,7 +55,7 @@ is the input to the mooring-response solver.
 |--------|--------|
 | `to_json(path)` | `{"metadata": {...}, "results": ...}` |
 | `to_csv(path)`, `to_dataframe()`, `to_excel(path)` | one row per dict; nested dicts are flattened with `_`; Excel adds a `Metadata` sheet |
-| `to_orcaflex_format(path)` | JSON with `ForceType`, `TimeHistories` (`Time`, `SurgeForce`, `SwayForce`, `YawMoment`), `Units`; a list is indexed 0, 1, 2 … as time |
+| `to_orcaflex_format(path)` | JSON with `ForceType`, `TimeHistories` (`Time`, `SurgeForce`, `SwayForce`, `YawMoment`), `Units`; uses strictly increasing time values in seconds when supplied, otherwise row indices |
 | `to_aqwa_format(path)` | text, one `FORC` and one `MOMT` line per case |
 | `to_summary_report(path)` | markdown with statistics |
 
@@ -80,8 +80,9 @@ exporter.to_aqwa_format("aqwa.dat")
 ```
 
 The OrcaFlex file is plain JSON, not a native OrcaFlex data file; convert it with your own script.
-The AQWA writer does not change axes. AQWA's +y is port and its yaw is counter-clockwise, so negate sway and yaw
-before use; see the mapping table in [CONVENTIONS.md](../../../../src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md).
+Both writers change axes. AQWA and OrcaFlex vessel axes are right-handed with +z up, so +y is port and yaw is
+positive bow-to-port: the files carry the calculator's sway and yaw negated and its surge unchanged. See the mapping
+table in [CONVENTIONS.md](../../../../src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md).
 
 ## Mooring response
 

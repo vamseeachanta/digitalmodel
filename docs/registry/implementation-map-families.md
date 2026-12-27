@@ -1,7 +1,8 @@
 # Supplemental engineering families
 
 The [implementation map](implementation-map.yaml) includes existing drift,
-extreme-statistics, design-wave, sloshing, geotechnics, scour and pipelay members for
+extreme-statistics, design-wave, sloshing, geotechnics, scour, pipelay and riser
+database members for
 review and module knowledge packs. These are bounded inventories of source
 definitions, with calculations, data models and delegates identified separately.
 Membership establishes neither numerical correctness nor design suitability.
@@ -17,6 +18,12 @@ Membership establishes neither numerical correctness nor design suitability.
 | 5 | 2026-12-22 | Added `post_scour_vertical_stress_kpa` to the scour lookup and refreshed the scour file digest (#5832). Existing member lines and bodies are unchanged. |
 | 6 | 2026-12-23 | `gumbel_quantile` now refuses a `p` outside (0, 1) (#6211), so its body digest and the `drilling_riser/postprocess/extremes.py` file digest were refreshed and `gumbel_fit` moved from line 117 to 122. No member was added or removed. |
 | 7 | 2026-12-23 | `assess_liquefaction` now refuses a non-finite `N1_60cs` (#6299), so its body digest and the `geotechnical/liquefaction.py` file digest were refreshed. Member lines are unchanged and no member was added or removed. |
+| 8 | 2026-12-24 | Added the riser database family at `8a8a29a81` (#6725), covering its four method families, and rejected `get_buoyancy_tension_factor` as an on-bottom stability candidate. |
+| 9 | 2026-12-24 | `run_reel_lay` now adds the reeling-cycle ECA inputs on request (#5870), so its body digest, the `pipelay/workflow.py` file digest and five member lines were refreshed. No member was added or removed. |
+| 10 | 2026-12-26 | `api650_convective_period` now refuses NaN, infinity, bool and an underflowed H/D ratio (#6297), so its body digest, the `hydrodynamics/sloshing.py` file digest and five member lines were refreshed. No member was added or removed. |
+| 11 | 2026-12-26 | The regeneration at `fdeec718a` (#8397) added `gumbel_mpm` as an extreme-statistics name awaiting review; the text now states it apart from the 30 names that were read (#8510). No member was added or removed. |
+| 12 | 2026-12-26 | `LayerFriction` in `geotechnical/pile_capacity.py` (#8553) was read and rejected as a result record, so 31 other matching names were read, not 30 (#8584). No member was added or removed. |
+| 13 | 2026-12-26 | Refresh sloshing digests and definition lines after rejecting temporal dimensions (#8140). Membership is unchanged. |
 
 ## Scope and method
 
@@ -39,7 +46,7 @@ Algorithm, vocabulary and key searches run independently over each family's
 listed source files. `search_audit` counts files per signal, not implementations.
 Other matching definition names are kept in `rejected_candidates`, each with the
 reason it is not a member; a name found later starts as
-`disposition: needs_review`. These rows are excluded from member counts. All seven
+`disposition: needs_review`. These rows are excluded from member counts. All eight
 families remain `partial`, including when every matching name is accounted for.
 Dynamic dispatch and semantic completeness are not established by name searches.
 
@@ -59,10 +66,14 @@ A full regeneration can rebuild groups across all families.
 | `geotechnics` | 22 | Piles, anchors, mudmat bearing, liquefaction and configuration routes; a slope-analysis delegate is identified. Soil parameters, empirical factors and compliance are NOT_EVALUATED. |
 | `scour` | 7 | Sediment-motion threshold conversion, pipeline and monopile screens, the HEC-18 circular-pier screen, armour thickness, post-scour vertical stress and a configuration delegate. Marine HEC-18 use is limited to steady-current screening. Legacy curve attribution and design suitability are NOT_EVALUATED. |
 | `pipelay-screening` | 9 | Five delegates connect the router to four calculations for sagbend, residual curvature, lay rate and stinger radius. Numerical and native solver qualification are not established. |
+| `riser-database-tables-and-lookups` | 12 | Bounded table loading and its manifest delegate, two unit-converting catalogue extractors in the table generator, seven cited factor lookups and one wiki-side criteria lookup. Factor values and clause text are not checked against the licensed standards. |
 
-The inventory holds 70 members. The 30 other matching names in the same source
+The inventory holds 82 members. The 31 other matching names in the same source
 files were read and are not members: they are result records, classes that hold a
-mapped method, configuration adapters, input checks and simple accessors. These
+mapped method, configuration adapters, input checks and simple accessors. One
+more name, `gumbel_mpm` in `drilling_riser/postprocess/extremes.py`, was found by
+the regeneration at `fdeec718a` (#8397) and awaits review
+(`disposition: needs_review`), so it is not among the 31 or the members. These
 counts cover the listed files only.
 
 ## Pipelay screening routes

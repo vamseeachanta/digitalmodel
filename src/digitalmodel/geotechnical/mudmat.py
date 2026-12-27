@@ -14,6 +14,15 @@ Bearing-capacity factors (Brinch Hansen 1970 / DNV-RP-C212):
     Nc     = (Nq - 1) / tan(phi)          (phi -> 0: Nc = 2 + pi = 5.14)
     Ngamma = 1.5 * (Nq - 1) * tan(phi)
 
+Drained shape factors (phi > 0), with B'/L' the effective plan ratio:
+    sc     = 1 + (B'/L') * Nq/Nc
+    sq     = 1 + (B'/L') * tan(phi)
+    sgamma = 1 - 0.4 * (B'/L')
+sq and sgamma are the De Beer (1970) factors as modified by Vesic (1973), not
+Brinch Hansen's own set: Brinch Hansen (1970) writes sq = 1 + (B'/L') * sin(phi)
+(Lyamin et al., Table 1; Qureshi et al. 2026, Eqs. 22 and 36; issue #8204).
+``_shape_factors`` states the source of each factor.
+
 Load-inclination factors, for a horizontal load H at base level:
     undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced.
                This is the multiplicative variant. Brinch Hansen (1970) writes
@@ -34,6 +43,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from digitalmodel.common import validate as _validate
 from digitalmodel.common.limits import within_limit
 
 
@@ -57,31 +67,79 @@ class BearingCapacityResult:
 
 
 def _validate_finite_inputs(**inputs: float | None) -> None:
-    """Reject Boolean and non-finite inputs before calculator arithmetic."""
+    """Reject non-real and non-finite inputs before calculator arithmetic.
+
+    ``common.validate.finite`` accepts a Python or NumPy real scalar (a 0-d
+    numeric array too) and refuses Python and NumPy booleans, NaN, infinities,
+    complex numbers, text, ``np.timedelta64`` and ``np.datetime64``. Every
+    refusal is raised here as ``ValueError`` naming the argument. ``None``
+    marks an optional argument left unset.
+    """
     for name, value in inputs.items():
-        if value is not None and (
-            isinstance(value, bool) or not math.isfinite(value)
+        if value is None and name in (
+            "undrained_shear_strength_kpa", "friction_angle_deg", "interface_friction_angle_deg"
         ):
-            raise ValueError(f"{name} must be a finite number")
+            continue
+        try:
+            _validate.finite(name, value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must be a finite number") from exc
 
 
 def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
     """Brinch Hansen bearing-capacity factors (Nc, Nq, Ngamma)."""
     _validate_finite_inputs(phi_deg=phi_deg)
     if phi_deg < 0.0:
-        raise ValueError("friction angle must be non-negative")
+        raise ValueError("friction_angle_deg (friction angle) must be non-negative")
+    if phi_deg >= 90.0:
+        raise ValueError(f"friction_angle_deg (friction angle) must be below 90 deg, got {phi_deg!r}")
     phi = math.radians(phi_deg)
     if phi_deg == 0.0:
         return 2.0 + math.pi, 1.0, 0.0
-    nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
-    nc = (nq - 1.0) / math.tan(phi)
-    ngamma = 1.5 * (nq - 1.0) * math.tan(phi)
+    if phi == 0.0:
+        raise ValueError("friction_angle_deg is too small to represent in radians")
+    t = math.tan(phi)
+    # log(tan(pi/4 + phi/2)) = asinh(t). Form Nq - 1 directly so
+    # cancellation near zero cannot give a negative Nc (#5990).
+    try:
+        excess = math.expm1(math.pi * t + 2.0 * math.asinh(t))
+    except OverflowError as error:
+        raise ValueError(
+            f"friction_angle_deg (friction angle) {phi_deg!r} deg overflows Nq"
+        ) from error
+    nq = 1.0 + excess
+    # At subnormal t even the quotient of two rounded subnormals loses precision.
+    nc = 2.0 + math.pi if t < math.ulp(1.0) else excess / t
+    ngamma = 1.5 * excess * t
+    # Ngamma can still overflow even when Nq is finite (89.74 deg).
+    if not all(math.isfinite(x) for x in (nc, nq, ngamma)):
+        raise ValueError(
+            f"friction_angle_deg {phi_deg!r} is too close to 90 deg: "
+            "a bearing-capacity factor overflows"
+        )
     return nc, nq, ngamma
 
 
 def _shape_factors(
     phi_deg: float, b_eff: float, l_eff: float, nc: float, nq: float
 ) -> dict[str, float]:
+    """Shape factors sc, sq and sgamma for the effective plan ratio B'/L'.
+
+    Drained, phi > 0 (issue #8204):
+
+    - sc = 1 + (B'/L') Nq/Nc: source assumed (one secondary source, Qureshi
+      et al. 2026, Eqs. 19 and 37).
+    - sq = 1 + (B'/L') tan(phi): Vesic's (1973) form, De Beer (1970) as
+      modified by Vesic (1973). Brinch Hansen (1970) gives
+      sq = 1 + (B'/L') sin(phi) (Lyamin et al., Table 1; Qureshi et al.
+      2026, Eq. 36); this module does not use that form.
+    - sgamma = 1 - 0.4 B'/L': De Beer (1970) as modified by Vesic (1973)
+      (Lyamin et al., Table 1; Qureshi et al. 2026, Eq. 38).
+
+    phi = 0 (undrained, or drained with phi' = 0): sc = 1 + 0.2 B'/L', the
+    additive s'c of Brinch Hansen (1970) used as a product (source assumed,
+    #5989), and sq = sgamma = 1.
+    """
     ratio = b_eff / l_eff
     if phi_deg == 0.0:
         return {"sc": 1.0 + 0.2 * ratio, "sq": 1.0, "sgamma": 1.0}
@@ -104,8 +162,10 @@ def _depth_factors(
     if phi_deg == 0.0:
         return {"dc": 1.0 + 0.4 * k, "dq": 1.0, "dgamma": 1.0}
     phi = math.radians(phi_deg)
-    dq = 1.0 + 2.0 * math.tan(phi) * (1.0 - math.sin(phi)) ** 2 * k
-    dc = dq - (1.0 - dq) / (nc * math.tan(phi))
+    # Cancel tan(phi) before rounding dq to one at small positive angles.
+    slope = 2.0 * (1.0 - math.sin(phi)) ** 2 * k
+    dq = 1.0 + math.tan(phi) * slope
+    dc = dq + slope / nc
     return {"dc": dc, "dq": dq, "dgamma": 1.0}
 
 
@@ -128,10 +188,20 @@ def _inclination_factors(
         mobilised = min(horizontal / (area_eff * cohesion), 1.0)
         return {"ic": 0.5 + 0.5 * math.sqrt(1.0 - mobilised), "iq": 1.0, "igamma": 1.0}
     tan_phi = math.tan(math.radians(phi_deg))
-    ratio = horizontal / (vertical + area_eff * cohesion / tan_phi)
-    iq = max(1.0 - 0.5 * ratio, 0.0) ** 5
+    # For small phi, avoid overflowing c A / tan(phi) and losing 1 - iq.
+    # With x = 1 - ratio/2, 1 - x**5 = (ratio/2) (1 + x + ... + x**4).
+    shear = area_eff * cohesion
+    if tan_phi < 1.0 and shear > 0.0:
+        scaled = horizontal / (vertical * tan_phi + shear)
+        ratio = scaled * tan_phi
+    else:
+        ratio = horizontal / (vertical + shear / tan_phi)
+        scaled = ratio / tan_phi
+    x = max(1.0 - 0.5 * ratio, 0.0)
+    iq = x**5
     igamma = max(1.0 - 0.7 * ratio, 0.0) ** 5
-    ic = max(iq - (1.0 - iq) / (nc * tan_phi), 0.0)
+    loss = 0.5 * scaled * (1.0 + x + x**2 + x**3 + x**4)
+    ic = max(iq - loss / nc, 0.0)
     return {"ic": ic, "iq": iq, "igamma": igamma}
 
 
@@ -149,6 +219,7 @@ def mudmat_bearing_capacity(
     interface_friction_angle_deg: float | None = None,
     eccentricity_axis: Literal["B", "L"] = "B",
     horizontal_load_kn: float = 0.0,
+    moment_other_axis_knm: float = 0.0,
 ) -> BearingCapacityResult:
     """General bearing capacity + sliding for a rectangular mudmat.
 
@@ -161,6 +232,11 @@ def mudmat_bearing_capacity(
     Returned effective dimensions retain their original axis identities;
     bearing factors use the shorter/longer effective dimensions.
 
+    ``moment_other_axis_knm`` gives two-way eccentricity: its eccentricity
+    e2 = abs(M2)/V reduces the other plan dimension, so B' = B - 2 e_B and
+    L' = L - 2 e_L (Meyerhof 1953; the effective area of DNV-RP-C212). The
+    default 0 leaves the one-way result unchanged.
+
     ``horizontal_load_kn`` is the size of the horizontal load at base level. It
     lowers ``vertical_capacity_kn`` through the load-inclination factors, so that
     value is the vertical capacity available while this horizontal load acts. If
@@ -168,10 +244,6 @@ def mudmat_bearing_capacity(
     horizontal load above ``sliding_capacity_kn`` cannot be carried: the base
     slides, and the bearing capacity is returned as zero with a note.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(submerged_unit_weight_kn_m3)
-    if not (math.isfinite(v) and v >= 0):
-        raise ValueError(f"submerged_unit_weight_kn_m3 must be finite and >= 0, got {submerged_unit_weight_kn_m3!r}")
     _validate_finite_inputs(
         width_b_m=width_b_m,
         length_l_m=length_l_m,
@@ -184,7 +256,17 @@ def mudmat_bearing_capacity(
         effective_cohesion_kpa=effective_cohesion_kpa,
         interface_friction_angle_deg=interface_friction_angle_deg,
         horizontal_load_kn=horizontal_load_kn,
+        moment_other_axis_knm=moment_other_axis_knm,
     )
+    # Use binary64 before abs(), products and division. Fixed-width NumPy
+    # integers can wrap on abs(min_int) and on gamma' times depth.
+    width_b_m, length_l_m = float(width_b_m), float(length_l_m)
+    moment_knm, moment_other_axis_knm = float(moment_knm), float(moment_other_axis_knm)
+    vertical_load_kn, horizontal_load_kn = float(vertical_load_kn), float(horizontal_load_kn)
+    embedment_depth_m = float(embedment_depth_m)
+    submerged_unit_weight_kn_m3 = float(submerged_unit_weight_kn_m3)
+    if submerged_unit_weight_kn_m3 < 0.0:
+        raise ValueError("submerged_unit_weight_kn_m3 must be non-negative")
     if width_b_m <= 0.0 or length_l_m <= 0.0:
         raise ValueError("foundation width and length must be positive")
     if width_b_m > length_l_m:
@@ -197,8 +279,19 @@ def mudmat_bearing_capacity(
         raise ValueError("horizontal_load_kn must be nonnegative")
     if eccentricity_axis not in ("B", "L"):
         raise ValueError("eccentricity_axis must be 'B' or 'L'")
+    # #5990: a negative strength or interface angle gives a negative capacity.
+    if undrained_shear_strength_kpa is not None and undrained_shear_strength_kpa < 0.0:
+        raise ValueError("undrained_shear_strength_kpa must be non-negative")
+    if effective_cohesion_kpa < 0.0:
+        raise ValueError("effective_cohesion_kpa must be non-negative")
+    if interface_friction_angle_deg is not None and not (
+        0.0 <= interface_friction_angle_deg < 90.0
+    ):
+        raise ValueError("interface_friction_angle_deg must be in [0, 90) deg")
 
     notes: list[str] = []
+    if not isinstance(condition, str):
+        raise ValueError("condition must be 'undrained' or 'drained'")
     condition = condition.strip().lower()
     if condition == "undrained":
         if undrained_shear_strength_kpa is None:
@@ -224,20 +317,24 @@ def mudmat_bearing_capacity(
         raise ValueError("condition must be 'undrained' or 'drained'")
 
     # Effective dimensions (Meyerhof effective area) for moment eccentricity.
+    # Two-way eccentricity: the second moment reduces the other dimension.
     eccentricity = abs(moment_knm) / vertical_load_kn if moment_knm else 0.0
-    b_eff = width_b_m - (2.0 * eccentricity if eccentricity_axis == "B" else 0.0)
-    l_eff = length_l_m - (2.0 * eccentricity if eccentricity_axis == "L" else 0.0)
+    other = abs(moment_other_axis_knm) / vertical_load_kn if moment_other_axis_knm else 0.0
+    e_b, e_l = (eccentricity, other) if eccentricity_axis == "B" else (other, eccentricity)
+    b_eff = width_b_m - 2.0 * e_b
+    l_eff = length_l_m - 2.0 * e_l
     if b_eff <= 0.0 or l_eff <= 0.0:
+        axis = "B" if b_eff <= 0.0 else "L"
         raise ValueError(
-            f"load eccentricity falls outside the base ({eccentricity_axis} - 2e <= 0): "
+            f"load eccentricity falls outside the base ({axis} - 2e <= 0): "
             "foundation overturns"
         )
-    if eccentricity > 0.0:
-        dimension = "width" if eccentricity_axis == "B" else "length"
-        notes.append(
-            f"effective {dimension} reduced for eccentricity e={eccentricity:.3f} m"
-        )
+    for dimension, value in (("width", e_b), ("length", e_l)):
+        if value > 0.0:
+            notes.append(f"effective {dimension} reduced for eccentricity e={value:.3f} m")
     area_eff = b_eff * l_eff
+    if not math.isfinite(area_eff) or area_eff == 0.0:
+        raise ValueError("effective area must be finite and positive")
     bearing_b, bearing_l = sorted((b_eff, l_eff))
 
     nc, nq, ngamma = bearing_capacity_factors(phi_deg)
@@ -284,6 +381,18 @@ def mudmat_bearing_capacity(
     )
     q_ult = q_c + q_q + q_g
     vertical_capacity = q_ult * area_eff
+    # Finite inputs can still overflow here (e.g. phi = 89.738 deg: q_ult is
+    # finite but q_ult * A' is not). Refuse rather than report unlimited capacity.
+    for name, value in (
+        ("q_ult_kpa", q_ult),
+        ("vertical_capacity_kn", vertical_capacity),
+        ("sliding_capacity_kn", sliding_capacity),
+    ):
+        if not math.isfinite(value):
+            raise ValueError(
+                f"{name} is not finite ({value!r}): the inputs overflow the "
+                "calculation"
+            )
 
     return BearingCapacityResult(
         standard="DNV-RP-C212 / Brinch Hansen (1970)",

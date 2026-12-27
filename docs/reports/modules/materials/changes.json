@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report: code review of the grade matrix and the line-pipe catalog, a hand-calculated X52 NPS 10 STD worked example and a wall sweep. A boolean NPS or dimension is now refused (nps=True had found NPS 1); a hull, structural or stainless grade is now refused by line_pipe (it had been labelled API 5L line pipe); the plain-end weight coefficient in the docstring is corrected from 10.68 to the code's own 10.691.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "For 3.000 mm ≤ t ≤ 16.000 mm the EN 10025-2 tensile minima are 410 MPa for S275 and 470 MPa for S355 (#5999). S420 is counted separately because its product standard is unresolved.",
+    "date": "2026-12-26",
+    "revision": "B"
+  }
+]

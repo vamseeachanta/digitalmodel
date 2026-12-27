@@ -3,5 +3,20 @@
     "change": "Initial module report for #3327: API inventory, wave number, encounter frequency, depth class and shallow-water factor values checked by hand, fix F1 (wave_number refuses a non-physical g), open findings F2 to F4.",
     "date": "2026-12-22",
     "revision": "A"
+  },
+  {
+    "change": "Rebuilt on #6391: wave_number stops on a relative Newton step; no computed value in this report changed.",
+    "date": "2026-12-24",
+    "revision": "B"
+  },
+  {
+    "change": "Fix F5 (passing-ship hull parameters keep underscore keys such as length_scale), F6 (two passing-ship sweep settings were ignored; corrected on main by #6775, issue #6744 closed), issue #6743 for F2, passing_ship_sweep added to the inventory, source status of ITTC (2002) and DNV-RP-C205 stated; no computed value in this report changed.",
+    "date": "2026-12-24",
+    "revision": "C"
+  },
+  {
+    "change": "Rebuilt on #6392: wave_number refuses a positive omega whose omega^2, omega^2 / g or omega^2 h / g is not a finite normal float; no computed value in this report changed.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

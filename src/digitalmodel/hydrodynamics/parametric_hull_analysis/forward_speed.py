@@ -21,6 +21,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
+
 logger = logging.getLogger(__name__)
 
 
@@ -58,7 +60,9 @@ def wave_number(
     max_iter : int
         Maximum Newton iterations for finite depth.
     tol : float
-        Convergence tolerance for Newton iteration.
+        Relative convergence tolerance for the Newton iteration: it stops
+        when ``max(|delta k| / k) < tol`` over all frequencies above zero
+        (``omega = 0`` returns the floor value ``k = 1e-12``).
 
     Returns
     -------
@@ -68,22 +72,30 @@ def wave_number(
     Raises
     ------
     ValueError
-        If the water depth is NaN, zero or negative (``np.inf`` is deep water),
+        If *omega*, the water depth or *g* is a boolean or holds one
+        (#6393), if the water depth is
+        NaN, zero or negative (``np.inf`` is deep water),
         if *g* is not finite and positive, or if *omega* is not finite or is
-        negative.
+        negative, or if a positive *omega* gives omega^2, omega^2 / g or
+        (finite depth) omega^2 h / g that is not a finite normal float
+        (#6392). *omega* is read by ``validate.finite_values``, so text,
+        complex, masked entries and time values (``timedelta64``,
+        ``datetime64``) are refused too, as ValueError.
     ArithmeticError
         If the Newton iteration does not meet *tol* in *max_iter* steps (HL-11).
     """
+    for name, value in (("omega", omega), ("water_depth", water_depth), ("g", g)):
+        if _holds_boolean(value):
+            raise ValueError(f"{name} must be a number, not a boolean, got {value!r}")
     if not water_depth > 0:
         raise ValueError(f"water_depth must be > 0 or np.inf, got {water_depth!r}")
     # #3327 F1: g = 0 gave infinite k, a negative g negative k, NaN a NaN array.
     if not (np.isfinite(g) and g > 0):
         raise ValueError(f"g must be finite and > 0 m/s^2, got {g!r}")
-    omega = np.atleast_1d(np.asarray(omega, dtype=float))
-    if not np.all(np.isfinite(omega)):
-        raise ValueError("omega must be finite")
+    omega = np.atleast_1d(_v.finite_values("omega", omega))
     if np.any(omega < 0.0):
         raise ValueError("omega must be >= 0 rad/s (wave angular frequency)")
+    _check_dispersion_range(omega, water_depth, g)
     k_deep = omega**2 / g
 
     if not np.isfinite(water_depth):
@@ -92,6 +104,7 @@ def wave_number(
     # Finite depth: Newton iteration on f(k) = omega^2 - g*k*tanh(k*h) = 0
     h = water_depth
     k = k_deep.copy()  # Initial guess: deep water
+    active = omega > 0.0
 
     for _ in range(max_iter):
         tanh_kh = np.tanh(k * h)
@@ -105,13 +118,72 @@ def wave_number(
         k -= delta
         k = np.maximum(k, 1e-12)  # Ensure positive
 
-        if np.max(np.abs(delta), initial=0.0) < tol:
+        # #6391: relative stop.  An absolute 1e-10 rad/m let k ~ 1e-7 rad/m
+        # (periods over ~20,000 s) stop at a relative step of ~1e-3.  k is
+        # floored at 1e-12 above, so the division is safe.  omega = 0 has
+        # the root k = 0, which the floor holds at 1e-12; it is left out of
+        # the test because its relative step never shrinks.
+        rel = np.abs(delta[active]) / k[active]
+        if np.max(rel, initial=0.0) < tol:
             return k
 
     raise ArithmeticError(
         f"wave_number did not converge to {tol} in {max_iter} iterations "
         f"at water_depth={water_depth}"
     )
+
+
+def _check_dispersion_range(omega: np.ndarray, water_depth: float, g: float) -> None:
+    """Refuse a positive omega whose omega^2, omega^2 / g or omega^2 h / g leaves float range (#6392).
+
+    Each term must be finite and at least the smallest normal double
+    (``np.finfo(float).tiny``, about 2.2e-308). Before, an overflow of
+    omega^2 returned inf, and an underflow returned the floor 1e-12 (0.0 in
+    deep water), both without an error. This is a floating-point
+    domain check, not a physical limit. ``omega = 0`` keeps its floor value
+    and is not checked; ``water_depth = inf`` (deep water) skips the depth term.
+    """
+    positive = omega[omega > 0.0]
+    tiny = np.finfo(float).tiny
+    with np.errstate(over="ignore", under="ignore"):
+        omega_squared = positive * positive
+        terms = [("omega^2", omega_squared), ("omega^2 / g", omega_squared / g)]
+        if np.isfinite(water_depth):
+            terms.append(("omega^2 h / g", omega_squared / g * water_depth))
+    for name, term in terms:
+        bad = ~(np.isfinite(term) & (term >= tiny))
+        if np.any(bad):
+            raise ValueError(
+                f"{name} is outside the floating-point range for omega "
+                f"{positive[bad].tolist()!r} rad/s (water_depth={water_depth!r} m, g={g!r} m/s2)"
+            )
+
+
+def _holds_boolean(value: object) -> bool:
+    """True for a bool, a NumPy bool, a boolean array or column, or an array holding one.
+
+    ``float()`` and NumPy arithmetic read ``np.array(True)``, ``np.array([True])``
+    (a bool table column through ``.to_numpy()``) and an object array holding a
+    bool as 1, so an ``isinstance`` test alone misses them (#6608 read).
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    if hasattr(value, "to_numpy") and not isinstance(value, np.ndarray):
+        # A categorical column reports kind "O" but is not object, and a
+        # DataFrame has no single dtype; both hide a bool (#7354 read).
+        value = value.to_numpy()
+    dtype = getattr(value, "dtype", None)
+    if getattr(dtype, "kind", None) == "b":
+        return True
+    if dtype is None and not isinstance(value, (list, tuple)):
+        return False
+    if dtype is not None and dtype != object:
+        return False
+    try:
+        cells = np.asarray(value, dtype=object).ravel()
+    except (TypeError, ValueError):
+        return False
+    return any(_holds_boolean(cell) for cell in cells)
 
 
 # ---------------------------------------------------------------------------

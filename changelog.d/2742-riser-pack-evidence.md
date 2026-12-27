@@ -1,0 +1,1 @@
+- riser_database knowledge pack (#2742 items 1, 2 and 4): the 83-passed, 0-skipped totals are withdrawn as evidence because the private files behind them have no recorded revision; RDB-11 (G5) is now an executable test of the pack's named test nodes and line citations; the four "issue pending" items are filed as #6723–#6726.

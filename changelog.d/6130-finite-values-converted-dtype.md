@@ -1,1 +1,1 @@
-- `seabed_pressure` also refuses a structured (record) `surface_pressure`, input whose own dtype is not complex but which converts to complex (such as a pandas categorical of complex values), and timedelta or datetime input, with a `ValueError` naming the argument and no `ComplexWarning` (follow-up to #6130).
+- `finite_values` (and so `seabed_pressure`) also refuses an object-array cell that holds a pandas categorical of complex values, with a `ValueError` naming the argument; before, the float cast kept only the real part (follow-up to #6130).
