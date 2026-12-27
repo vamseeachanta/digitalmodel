@@ -67,6 +67,6 @@
       "change": "API STD 2RD module: p_b and p_c use the corroded wall t_nom - t_corr (#8922). The comparison assumes zero corrosion allowance; comparison values unchanged."
     }
   ],
-  "criteria_sha256": "5ea364e349392953fc3ea03c844f420e022ce0ecf36ba3bf62c10595496725a6",
+  "criteria_sha256": "df6a58b591db05c778d51d974016b4b9ba4af13658927496c4475bfd35fd9a34",
   "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

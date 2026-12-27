@@ -86,7 +86,7 @@ class ApiStd2rdStrategy:
         Design factor F_d = 0.80 (SLS/ULS internal pressure).
         """
         D = geometry.outer_diameter
-        t = geometry.t2  # t_min = t_nom - t_corr (Orcina API STD 2RD page)
+        t = geometry.t2  # t_min = t_nom - t_corr (Orcina 2RD code-check page)
         smys = material.smys
         smts = material.smts
 
