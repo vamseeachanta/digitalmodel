@@ -164,3 +164,63 @@ def test_sobol_requires_nonzero_variance():
     # Var(E[g|X])/Var(g) is 0/0 for a constant g.
     with pytest.raises(ValueError, match="variance"):
         sensitivity_analysis(CURVE, 100, 1e6, 0, 0, seed=42)
+
+
+def test_curve_dictionary_keeps_second_segment():
+    # DNV D in air: N(100) = A / 100^3; 50 MPa lies below the knee
+    # (A / 10^7)^(1/3) = 52.63 MPa, so N(50) = A2 / 50^5 = 12,916,652.575.
+    from digitalmodel.structural.fatigue.sn_curves import StandardSNCurves
+    StandardSNCurves._ensure_loaded()
+    params = StandardSNCurves.DNV_CURVES["D"]
+    histogram = [{"range": 100, "count": 100_000}, {"range": 50, "count": 20_000_000}]
+    expected = 100_000 / (params["A"] / 100**3) + 20_000_000 / (params["A2"] / 50**5)
+    assert expected == pytest.approx(1.616938, abs=1e-6)
+    report = DesignCodeReport("DNV", {**params, "histogram": histogram})
+    same = DesignCodeReport("DNV", {"sn_curve": StandardSNCurves.get_curve("DNV", "D"),
+                                    "histogram": histogram})
+    assert report.payload["damage"] == pytest.approx(expected)
+    assert same.payload["damage"] == pytest.approx(expected)
+    assert report.payload["life_years"] == pytest.approx(20 / expected)
+    assert "<strong>FAIL</strong>" in report.generate()
+
+
+@pytest.mark.parametrize("payload", [{"A": 1e14}, {"m": 4}])
+def test_intercept_or_slope_alone_gives_no_verdict(payload):
+    # m = 4 would give N = 10^14 / 100^4 = 10^6 and D = 1.2; the slope is unknown.
+    report = DesignCodeReport("DNV", {**payload,
+                                      "histogram": [{"range": 100, "count": 1_200_000}]})
+    assert math.isnan(report.payload["damage"])
+    html = report.generate()
+    assert "NOT EVALUATED" in html and "<strong>PASS</strong>" not in html
+
+
+def test_valid_second_segment_and_numpy_integer_slope():
+    # Knee stress (10^12 / 10^6)^(1/3) = 100 MPa; N(80) = 10^16 / 80^5 = 3,051,757.8125.
+    curve = PowerLawSNCurve("two", 1e12, np.int32(3), A2=1e16, m2=np.int32(5),
+                            knee_cycles=1e6)
+    report = DesignCodeReport("DNV", {"sn_curve": curve,
+                                      "histogram": [{"range": 80, "count": 4_000_000}]})
+    assert report.payload["damage"] == pytest.approx(1.31072)
+    assert "<strong>FAIL</strong>" in report.generate()
+
+
+@pytest.mark.parametrize("segment", [
+    {"m2": -5}, {"m2": 0}, {"m2": math.nan}, {"m2": True}, {"m2": np.timedelta64(5, "s")},
+    {"A2": -1e16}, {"A2": math.inf}, {"A2": 1e16 + 0j}, {"knee_cycles": 0},
+    {"knee_cycles": np.bool_(True)}, {"knee_cycles": "1e6"},
+])
+def test_bad_second_segment_is_refused(segment):
+    values = {"A2": 1e16, "m2": 5, "knee_cycles": 1e6, **segment}
+    histogram = [{"range": 80, "count": 4_000_000}]
+    with pytest.raises((ValueError, TypeError)):
+        DesignCodeReport("DNV", {"sn_curve": PowerLawSNCurve("two", 1e12, 3, **values),
+                                 "histogram": histogram}).generate()
+    with pytest.raises((ValueError, TypeError)):
+        DesignCodeReport("DNV", {"A": 1e12, "m": 3, **values,
+                                 "histogram": histogram}).generate()
+
+
+def test_partial_second_segment_in_dictionary_is_refused():
+    with pytest.raises(ValueError, match="A2, m2 and knee_cycles"):
+        DesignCodeReport("DNV", {"A": 1e12, "m": 3, "m2": 5,
+                                 "histogram": [{"range": 80, "count": 10}]})

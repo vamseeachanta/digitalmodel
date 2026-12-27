@@ -117,12 +117,38 @@ def _build_curve(payload: Dict[str, Any], standard: str) -> PowerLawSNCurve:
     A = payload.get("A", 5.73e11)
     m = payload.get("m", 3.0)
     fatigue_limit = payload.get("fatigue_limit", 0.0)
+    # Keep the second segment and cap of a curve dictionary such as
+    # StandardSNCurves.DNV_CURVES["D"]; dropping them understated damage.
     return PowerLawSNCurve(
         name=f"{standard}-{curve_class}",
         A=A,
         m=m,
         fatigue_limit=fatigue_limit,
+        cutoff_cycles=payload.get("cutoff_cycles", 1e7),
+        A2=payload.get("A2"),
+        m2=payload.get("m2"),
+        knee_cycles=payload.get("knee_cycles"),
     )
+
+
+def _check_curve(curve: PowerLawSNCurve) -> None:
+    """Refuse a curve whose damage cannot be trusted.
+
+    Accepted domain: A, m > 0 and finite; fatigue_limit >= 0 and finite;
+    cutoff_cycles > 0 (finite, or +inf for no cap); with a second segment,
+    A2, m2 and knee_cycles > 0 and finite. Booleans, NaN, None, complex,
+    timedelta, datetime and text are refused by digitalmodel.common.validate.
+    """
+    positive("A", curve.A)
+    positive("m", curve.m)
+    non_negative("fatigue_limit", curve.fatigue_limit)
+    cutoff = curve.cutoff_cycles
+    if not (isinstance(cutoff, float) and cutoff == math.inf):
+        positive("cutoff_cycles", cutoff)
+    if curve.m2 is not None:
+        positive("A2", curve.A2)
+        positive("m2", curve.m2)
+        positive("knee_cycles", curve.knee_cycles)
 
 
 def _compute_contributions(
@@ -217,11 +243,12 @@ class DesignCodeReport:
         payload["histogram"] = histogram
         for key, default in (("scf", 1.0), ("dff", 1.0), ("design_life_years", 20.0)):
             payload[key] = positive(key, payload.get(key, default))
-        has_curve = isinstance(payload.get("sn_curve"), PowerLawSNCurve) or "A" in payload
+        # An intercept alone does not fix the curve: a total is inferred only
+        # from a curve object or from both A and m.
+        has_curve = isinstance(payload.get("sn_curve"), PowerLawSNCurve) or (
+            "A" in payload and "m" in payload)
         curve = _build_curve(payload, self.standard)
-        positive("A", curve.A)
-        positive("m", curve.m)
-        non_negative("fatigue_limit", curve.fatigue_limit)
+        _check_curve(curve)
         payload["sn_curve"] = curve
         payload["references"] = list(payload.get("references", []))
         contributions = list(payload.get("damage_contributions", []))
