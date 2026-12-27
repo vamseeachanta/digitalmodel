@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "609828b91d0cd993a7dbbc76a8871cc3254907463c46863e93c08ed4884126bb",
     "changes.json": "737c2f98fae8b246241f0b9bd87ef901e928503ad20aed132ab5c8b7bb1f52f5",
-    "index.html": "cbf1bd793aeac3ac717fbcaacc1898f5d0562f0706e8d18002603af41c9341f8",
+    "index.html": "2fde8d14e49626c8ee9f55eb9969a89d39142c19c6817ec18c1118229b258d54",
     "results.json": "463fb55dd3ab06613231fbb878a1a155e028199bb6b4a55e6eee166b9baf0b30"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,16 +10,16 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_safety_case_module_report.py": "a0a1f825a546374462f3486a3169e99258e54d69ad740bca8809029578c97b59",
+    "scripts/reports/build_safety_case_module_report.py": "ce650d0720943a2ab8d46719621065e4cffa163a1d036281ea995946a9a9e4fa",
     "src/digitalmodel/asset_integrity/safety_case/__init__.py": "bde58dbf18075e76b1358e89dc8bfba042a6ce12c53af3f75af8c61ab8b7dca9",
     "src/digitalmodel/asset_integrity/safety_case/alarp_demonstration.py": "8de2e8e4b7e628f14bb2537a68051a02a6e7bcdce6207e66f0ba6b2ad832de49",
-    "src/digitalmodel/asset_integrity/safety_case/bowtie.py": "02912e2b63e4f975e686904bc63f16718c8aa2477afa8e06e9083e144bb2ea78",
+    "src/digitalmodel/asset_integrity/safety_case/bowtie.py": "faf0e9dfa1af9fdf282ca0e0fb5ca3d11361dacde3d272c758674c268bbd1ea2",
     "src/digitalmodel/asset_integrity/safety_case/data/lopa_criteria.yml": "87b8418eedf06f41bb1ba04303cbb82af870107f23706a285d08b9788e9130ff",
     "src/digitalmodel/asset_integrity/safety_case/mah_register.py": "b6ae91e3242733347fc7b6a909ce43c253b5fec158a0e75cd10945e951183009",
     "src/digitalmodel/asset_integrity/safety_case/qra_mooring_failure.py": "575aa05e78130b081e33c99129a94b24b3f4e242d0accd4db1c9046e150f8895",
     "src/digitalmodel/asset_integrity/safety_case/qra_vessel_collision.py": "8fa3a746b2aeba71e4e3cf58f956364d63a44ad6de462ebd1b4ee7381f1f4a0c",
     "tests/asset_integrity/test_alarp_demonstration.py": "1533821feca6adffc4a814115ac938d0dc158eea001c2a4bcba580b4341feeb5",
-    "tests/asset_integrity/test_bowtie_lopa.py": "fc6585b551b3b09d8a6171a02b885a8635c924c1f4c484fc8ddf2d957ee8afb8",
+    "tests/asset_integrity/test_bowtie_lopa.py": "b49a171618d30ecd4919f46013c0487e5acb14d2851dfce1b4a650192f53a3f1",
     "tests/reporting/test_safety_case_module_report.py": "cb82d30bd3ca79ab6859968e2aa80d61a14402d7c4a92b77be66888810047f41"
   }
 }

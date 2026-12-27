@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import Enum
 from fractions import Fraction as _Rational
@@ -530,13 +530,47 @@ def _credit_path(
     return out
 
 
+def _merge_mitigation_credit(
+    barrier_id: str, consequence_id: str, records: list[tuple[str, BarrierCredit]]
+) -> BarrierCredit:
+    """Join one mitigative barrier's per-threat records into one record.
+
+    The outcome is the credited PFD (None for no credit). A credited PFD is
+    fixed by the barrier and the criteria, so equal outcomes give equal
+    ``capped`` flags when credited. Raise ValueError if the outcome differs.
+    """
+    first = records[0][1]
+    if len({credit.credited_pfd for _, credit in records}) > 1:
+        detail = ", ".join(f"{tid}: {credit.reason}" for tid, credit in records)
+        raise ValueError(
+            f"{barrier_id} on {consequence_id}: mitigation credit differs by "
+            f"threat ({detail})"
+        )
+    if all(credit == first for _, credit in records):
+        return first
+    shared = tuple(dict.fromkeys(e for _, c in records for e in c.shared_elements))
+    others = tuple(
+        dict.fromkeys(c.conflicts_with for _, c in records if c.conflicts_with)
+    )
+    return replace(
+        first,
+        capped=any(c.capped for _, c in records),
+        shared_elements=shared,
+        conflicts_with=", ".join(others) or None,
+        reason="; ".join(f"{tid}: {c.reason}" for tid, c in records),
+    )
+
+
 def analyse_bowtie(
     bowtie: BowTie, criteria: LopaCriteria | None = None
 ) -> BowTieResult:
     """Run the LOPA over every threat and consequence path of ``bowtie``.
 
-    Raise ValueError if a consequence needs different mitigation credit
-    records for different threats. Analyse those threats separately.
+    A mitigative barrier must get the same credit outcome (the same credited
+    PFD, or no credit) on every threat. When only the reasons differ, for
+    example each threat's own preventive barrier holds the shared element,
+    one record joins the reasons. Raise ValueError when the outcome differs
+    by threat; analyse those threats separately.
     """
     # Recheck nested model_copy updates before granting barrier credit.
     bowtie = BowTie.model_validate(bowtie)
@@ -559,6 +593,7 @@ def analyse_bowtie(
     # frequency only when its credit is valid for every contributing threat.
     for consequence in bowtie.consequences:
         on_path = [b for b in bowtie.barriers if b.path == consequence.consequence_id]
+        by_threat: dict[str, list[tuple[str, BarrierCredit]]] = {}
         for threat in bowtie.threats:
             mitigation = _credit_path(
                 on_path,
@@ -567,13 +602,11 @@ def analyse_bowtie(
                 preventive_elements[threat.threat_id],
             )
             for barrier_id, credit in mitigation.items():
-                prior = credits.setdefault(barrier_id, credit)
-                if prior != credit:
-                    raise ValueError(
-                        f"{barrier_id} on {consequence.consequence_id}: mitigation "
-                        f"credit differs by threat ({bowtie.threats[0].threat_id}: "
-                        f"{prior.reason}, {threat.threat_id}: {credit.reason})"
-                    )
+                by_threat.setdefault(barrier_id, []).append((threat.threat_id, credit))
+        for barrier_id, records in by_threat.items():
+            credits[barrier_id] = _merge_mitigation_credit(
+                barrier_id, consequence.consequence_id, records
+            )
     ordered = tuple(credits[b.barrier_id] for b in bowtie.barriers)
 
     def credited_on(path: str) -> list[BarrierCredit]:

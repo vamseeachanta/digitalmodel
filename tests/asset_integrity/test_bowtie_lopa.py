@@ -262,6 +262,76 @@ def test_rejects_mitigation_credit_that_varies_by_threat(reverse):
         analyse_bowtie(BowTie.model_validate(data))
 
 
+def shared_sdv_data():
+    """One SDV-1 closes on the T1 trip, the T2 trip and the ESD isolation."""
+    return {
+        "top_event": "LOC",
+        "threats": [
+            {"threat_id": "T1", "description": "Blocked outlet",
+             "frequency_per_year": 0.1, "frequency_basis": BASIS},
+            {"threat_id": "T2", "description": "CV fails open",
+             "frequency_per_year": 0.2, "frequency_basis": BASIS},
+        ],
+        "consequences": [
+            {"consequence_id": "C1", "description": "Jet fire",
+             "modifiers": [{"name": "Ignition", "probability": 0.1, "basis": BASIS}],
+             "tolerable_frequency_per_year": 1e-5, "tolerable_basis": BASIS},
+        ],
+        "barriers": [
+            {"barrier_id": "P1", "name": "HP trip T1", "side": "preventive",
+             "path": "T1", "pfd": 0.01, "pfd_basis": BASIS,
+             "elements": ["PT-1", "SDV-1"]},
+            {"barrier_id": "P2", "name": "HP trip T2", "side": "preventive",
+             "path": "T2", "pfd": 0.01, "pfd_basis": BASIS,
+             "elements": ["PT-2", "SDV-1"]},
+            {"barrier_id": "M1", "name": "ESD isolation", "side": "mitigative",
+             "path": "C1", "pfd": 0.1, "pfd_basis": BASIS,
+             "elements": ["GD-1", "SDV-1"]},
+        ],
+    }
+
+
+def test_shared_sdv_uncredited_on_every_threat_gives_one_record():
+    """M1 is not credited on T1 (P1 holds SDV-1) nor on T2 (P2 holds it).
+
+    f_top = 0.1 x 0.01 + 0.2 x 0.01 = 3.0e-3/yr; f_C1 = 3.0e-3 x 0.1
+    = 3.0e-4/yr; required PFD = 1e-5 / 3.0e-4 = 0.0333 (SIL 1).
+    """
+    result = analyse_bowtie(BowTie.model_validate(shared_sdv_data()))
+    assert result.top_event_frequency_per_year == pytest.approx(3.0e-3)
+    path = result.consequences[0]
+    assert path.frequency_per_year == pytest.approx(3.0e-4)
+    assert path.unprotected
+    assert path.sif_requirement.required_pfd == pytest.approx(1 / 30)
+    assert path.sif_requirement.sil == SIL.SIL1
+    m1 = credit(result, "M1")
+    assert not m1.credited
+    assert m1.shared_elements == ("SDV-1",)
+    assert m1.conflicts_with == "P1, P2"
+    assert m1.reason == (
+        "T1: not credited: shares SDV-1 with credited P1; "
+        "T2: not credited: shares SDV-1 with credited P2"
+    )
+
+
+def test_uncredited_bpcs_mitigation_for_different_reasons_is_merged():
+    """M1 (BPCS, claimed PFD 0.01 below the cap) fails on T1 as part of the
+    cause and on T2 because P2 holds SDV-1: no credit either way, one record.
+
+    f_top = 0.1 + 0.2 x 0.01 = 0.102/yr; f_C1 = 0.102 x 0.1 = 1.02e-2/yr.
+    """
+    data = shared_sdv_data()
+    del data["barriers"][0]
+    data["threats"][0]["initiating_elements"] = ["SDV-1"]
+    data["barriers"][-1] |= {"bpcs": True, "pfd": 0.01}
+    result = analyse_bowtie(BowTie.model_validate(data))
+    assert result.consequences[0].frequency_per_year == pytest.approx(1.02e-2)
+    m1 = credit(result, "M1")
+    assert not m1.credited
+    assert m1.conflicts_with == "P2"
+    assert "T1: not credited: shares SDV-1 with the initiating cause" in m1.reason
+
+
 def test_shared_element_on_mitigative_path():
     """Two mitigative barriers share ESD-LS: only PFD 0.05 credited.
 
