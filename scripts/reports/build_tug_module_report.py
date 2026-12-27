@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
-REVIEWED_REVISION = "bc9fc2b9554e1d324f7a6c316bd5d44f249b9cba"
+REVIEWED_REVISION = "47e34350d89e6b8a748bc8fc1891e44ab4e0a1ca"
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -38,7 +38,10 @@ SPEC = kit.ReportSpec(
              {"revision": "C", "date": "2026-12-26", "change":
               "Rebinds the reviewed source revision to main commit bc9fc2b9 (the squash merge "
               "of #7185), which holds the bound source bytes. The earlier revision 47d2da49 is "
-              "not a commit of main (#8532). No reported value changes."}],
+              "not a commit of main (#8532). No reported value changes."},
+             {"revision": "D", "date": "2026-12-27", "change":
+              "Compare steering force magnitude with bollard pull and exclude edge-only "
+              "fender contact. The worked example values stay the same."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
                   "hand calculations and records fix F1 and open findings F2 and F3. All\n"

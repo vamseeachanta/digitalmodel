@@ -44,7 +44,9 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
            {"revision": "K", "date": "2026-12-19", "change":
             "The workflow summary now carries the upper operability bound, the not-evaluated share, its reason and a status, and each sea-state row carries the reason. The report checks the full key set and refuses bounded results; the example is fully evaluated, so its operability values are unchanged."},
            {"revision": "L", "date": "2026-12-19", "change":
-            "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."}]
+            "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."},
+           {"revision": "M", "date": "2026-12-27", "change":
+            "Refine the spectrum until successive motion variances converge. The nine illustrative amplitudes change and the operability percentages stay the same."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
            "src/digitalmodel/hydrodynamics/seakeeping.py",
@@ -245,7 +247,7 @@ def render(scratch):
 <p>Here ω is angular frequency in radians per second, R is the response amplitude operator, Sη is wave elevation spectral density, Sᵣ is motion spectral density, n is the spectral moment order, m₀ is motion variance and aₛ is significant single amplitude. The coefficient in the amplitude expression is the implementation convention [D], based on narrow-band Gaussian response; it is not a peak-to-peak motion.</p>
 <div class="eq">O = 100 × Σ pᵢ χ(aₛ,ᵢ ≤ c) / Σ pᵢ [D].</div>
 <p>O is operability in percent, pᵢ is occurrence weight for sea state i, c is the component criterion and χ is the indicator of criterion satisfaction. The percentage conversion is definitional. Sea-state weights are normalized by their sum, so the result is a fraction of the supplied distribution rather than an annual weather forecast.</p>
-<p>The selected wave spectrum is generated on a uniform angular-frequency grid between the supplied endpoints, with a step of at most 1% of the peak frequency [D, E]. Its integrated energy is normalized to the supplied significant wave height through mη = Hₛ²/16, where Hₛ is significant wave height and mη is elevation variance [E]. Trapezoidal integration is used. The normalization redistributes energy within the supplied band and does not establish spectral-tail convergence.</p>
+<p>The selected wave spectrum is generated on a uniform angular-frequency grid between the supplied endpoints, with a step of at most 1% of the peak frequency [D, E]. The engine doubles the interval count up to eight times until consecutive motion variances agree within 0.001% relative. Its integrated energy is normalized to the supplied significant wave height through mη = Hₛ²/16, where Hₛ is significant wave height and mη is elevation variance [E]. Trapezoidal integration is used. The normalization redistributes energy within the supplied band and does not establish spectral-tail convergence.</p>
 <p>The published implementation is the equation source for this software analysis [C–E]. External standard editions and clauses have not been verified; conformity with a standard is NOT_EVALUATED. Empirical spectrum coefficients are not independently prescribed by this report.</p>
 <h2 id="s5">5. Detailed Results</h2>
 <p>The documented illustrative example is calculated by calling the module router [A–C]. The returned component operability is compared with the returned required percentage below.</p>

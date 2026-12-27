@@ -13,5 +13,10 @@
     "change": "Rebinds the reviewed source revision to main commit bc9fc2b9 (the squash merge of #7185), which holds the bound source bytes. The earlier revision 47d2da49 is not a commit of main (#8532). No reported value changes.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Compare steering force magnitude with bollard pull and exclude edge-only fender contact. The worked example values stay the same.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]
