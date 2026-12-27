@@ -18,6 +18,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
+from digitalmodel.common import validate
 from digitalmodel.parametric.atlas import Atlas, Axis
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -62,10 +63,11 @@ def _synthetic_rope_damage(
     a synthetic rope, mirroring synthetic_rope_mooring_fatigue's formula:
     allowable = a_eff * (range/MBL)^-slope, damage = n / allowable. Covers the
     FATIGUE limit state only (creep + min-tension stay full-run checks)."""
+    cycles = validate.positive("n_cycles", point["n_cycles"])
     a_eff = tn_intercept * math.exp(-mean_load_knockdown * load_ratio)
     normalised_range = float(point["tension_range_kN"]) / float(point["MBL_kN"])
     allowable_cycles = a_eff * normalised_range ** (-tn_slope)
-    return float(point["n_cycles"]) / allowable_cycles
+    return cycles / allowable_cycles
 
 
 def _code_check_utilisation(
@@ -546,7 +548,7 @@ def _inspection_remaining_life_years(point: dict[str, Any]) -> float:
         current_mm=float(point["current_wall_thickness_mm"]),
         required_mm=6.0,
         code_max_interval_years=10.0,
-        corrosion_rate=float(point["corrosion_rate_mm_yr"]),
+        corrosion_rate=validate.positive("corrosion_rate_mm_yr", point["corrosion_rate_mm_yr"]),
     )
     return float(plan.remaining_life_years)
 
@@ -622,10 +624,10 @@ def _grid_points(axes: list[Axis]) -> list[dict[str, Any]]:
     return [dict(zip(names, combo)) for combo in itertools.product(*value_lists)]
 
 
-def _holdout_points(axes: list[Axis]) -> list[dict[str, Any]]:
+def _holdout_points(axes: list[Axis], *, cell_centres: bool = False) -> list[dict[str, Any]]:
     """Interior test entries: each is a midpoint between adjacent knots on one
     continuous axis (others at their median), tagged with the slice / axis /
-    interval it measures so generation can build a per-interval error map.
+    interval it measures. Optional cell centres contribute to each interval.
     Catches grid-too-coarse error the publish gate enforces against."""
     cont = [ax for ax in axes if not ax.is_categorical]
     cats = [ax for ax in axes if ax.is_categorical]
@@ -635,18 +637,27 @@ def _holdout_points(axes: list[Axis]) -> list[dict[str, Any]]:
     for cat_combo in cat_combos:
         cat_part = {ax.name: v for ax, v in zip(cats, cat_combo)}
         cat_key = "|".join(str(v) for v in cat_combo)  # "" when no categorical axis
+        intervals = {}
         for ax in cont:
             for i, (a, b) in enumerate(zip(ax.grid, ax.grid[1:])):
                 mid = (a * b) ** 0.5 if ax.scale == "log" else (a + b) / 2.0
+                intervals.setdefault(ax.name, []).append((ax.name, i, mid))
                 entries.append({"point": {**base, **cat_part, ax.name: mid},
-                                "cat_key": cat_key, "axis": ax.name, "interval": i})
+                                "cat_key": cat_key, "intervals": [(ax.name, i)]})
+        if cell_centres and len(intervals) > 1:
+            for cell in itertools.product(*intervals.values()):
+                point = {**base, **cat_part, **{name: mid for name, _, mid in cell}}
+                entries.append({"point": point, "cat_key": cat_key,
+                                "intervals": [(name, i) for name, i, _ in cell]})
     return entries
 
 
 def _atlas_id(spec: dict[str, Any], provenance: dict[str, Any]) -> str:
     blob = json.dumps(
         {"spec": spec, "code_version": provenance.get("code_version"),
-         "standards": provenance.get("standards")},
+         "standards": provenance.get("standards"),
+         "response_kwargs": provenance.get("response_kwargs"),
+         "input_template_sha256": provenance.get("input_template_sha256")},
         sort_keys=True,
     )
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
@@ -753,7 +764,8 @@ def generate_atlas(
     # local_error_map[cat_key][axis] = [rel_error per interval] (#828); None
     # marks an interval whose error is undefined (see below).
     local_error_map: dict[str, dict[str, list[float | None]]] = {}
-    for entry in _holdout_points(axes):
+    # Weather persistence changes with both the wave limit and duration.
+    for entry in _holdout_points(axes, cell_centres=basename == "weather_window"):
         point = entry["point"]
         predicted = atlas.predict(point)
         actual = fn(point, **response_kwargs)
@@ -773,9 +785,13 @@ def generate_atlas(
             zero_reference_misses += reason == _ZERO_MISS
             sample["undefined"] = reason
         samples.append(sample)
-        per_axis = local_error_map.setdefault(entry["cat_key"], {}).setdefault(
-            entry["axis"], [])
-        per_axis.append(rel)  # intervals arrive in ascending order
+        per_axis = local_error_map.setdefault(entry["cat_key"], {})
+        for name, i in entry["intervals"]:
+            errors = per_axis.setdefault(name, [])
+            if i == len(errors):  # axis midpoints precede cell centres
+                errors.append(rel)
+            elif errors[i] is not None:
+                errors[i] = None if rel is None else max(errors[i], rel)
     # Undefined errors rank first so the worst-sample list, and the knot the
     # adaptive refinement inserts, never skip them for a scored sample.
     worst_samples = sorted(
@@ -799,8 +815,7 @@ def generate_atlas(
 
 def _refine_axis(axes: list[Axis], worst_point: dict[str, Any]):
     """Find the continuous axis whose worst-holdout value lies between knots and
-    return (axis_name, new_knot, new_axes) with that midpoint inserted. Holdout
-    points vary one axis at a time, so exactly one axis is off-knot."""
+    return (axis_name, new_knot, new_axes) with that midpoint inserted. Cell centres can be off-knot on several axes."""
     import dataclasses
 
     for i, ax in enumerate(axes):
@@ -836,13 +851,19 @@ def generate_atlas_adaptive(
     while not atlas.validation["passes"] and rounds < max_rounds:
         if not atlas.validation["worst_samples"]:
             break  # no hold-out to refine toward (single-knot grid)
-        name, knot, axes = _refine_axis(axes, atlas.validation["worst_samples"][0]["point"])
-        if name is None:
-            break  # nothing left to refine (e.g. categorical-only error)
-        log.append({
-            "round": rounds + 1, "axis": name, "added_knot": knot,
-            "max_rel_error_before": atlas.validation["max_rel_error"],
-        })
+        # Insert every off-grid coordinate of a failed cell centre together.
+        worst = atlas.validation["worst_samples"][0]["point"]
+        previous = axes
+        for _ in axes:
+            name, knot, axes = _refine_axis(axes, worst)
+            if name is None:
+                break
+            log.append({
+                "round": rounds + 1, "axis": name, "added_knot": knot,
+                "max_rel_error_before": atlas.validation["max_rel_error"],
+            })
+        if axes is previous:
+            break
         atlas = generate_atlas(basename, physics, response, axes, **kwargs)
         rounds += 1
     atlas.validation["densification_log"] = log

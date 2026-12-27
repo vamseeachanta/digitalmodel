@@ -278,12 +278,25 @@ def short_term_statistics(
     if n_cycles <= 1:
         raise ValueError("Rayleigh maximum asymptote requires more than one cycle")
 
-    # Most probable maximum (Rayleigh)
-    mp_max = sigma * np.sqrt(2.0 * np.log(max(n_cycles, 1.0)))
+    if n_cycles < 300:
+        # For x in RMS units the maximum CDF is (1-exp(-x²/2))**N.
+        # Solve d log(pdf)/dx = 0 and integrate the survival probability.
+        from scipy.integrate import quad
+        from scipy.optimize import brentq
 
-    # Narrow-band Rayleigh/Gumbel asymptote; see engineering-citations.md, R1.
-    euler_gamma = 0.5772156649015329  # Euler-Mascheroni constant
-    e_max = mp_max + euler_gamma * sigma**2 / mp_max
+        def slope(x):
+            return 1 / x - x + (n_cycles - 1) * x / np.expm1(x*x/2)
+
+        def survival(x):
+            return -np.expm1(n_cycles * np.log1p(-np.exp(-x*x/2)))
+
+        mp_max = sigma * brentq(slope, 1, 10)
+        e_max = sigma * quad(survival, 0, np.inf)[0]
+    else:
+        # Retain the long-record asymptote (R1). At N=300 the modal
+        # error is below 1% and decreases as the cycle count increases.
+        mp_max = sigma * np.sqrt(2.0 * np.log(n_cycles))
+        e_max = mp_max + np.euler_gamma * sigma**2 / mp_max
 
     return ShortTermStatistics(
         significant_single_amplitude=float(2 * sigma),
@@ -499,6 +512,8 @@ def motion_sickness_incidence(
         raise ValueError("MSI inputs must be finite")
     if vertical_acc_rms < 0 or exposure_hours <= 0:
         raise ValueError("Require nonnegative acceleration and positive exposure")
+    if not isinstance(already_weighted, (bool, np.bool_)):
+        raise ValueError("already_weighted must be boolean")
     if not already_weighted and (
         dominant_frequency_hz is None
         or not np.isfinite(dominant_frequency_hz)

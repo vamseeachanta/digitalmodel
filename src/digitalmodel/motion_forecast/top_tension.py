@@ -24,7 +24,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .reconstruct import time_derivative, vertical_motion_at
+from scipy.interpolate import make_interp_spline
+
+from .reconstruct import vertical_motion_at
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,8 @@ class LumpedLine:
     static_tension: float
 
     def __post_init__(self):
+        if not all(np.isfinite(value) for value in vars(self).values()):
+            raise ValueError("line properties must be finite")
         if self.payload_mass <= 0 or self.ea <= 0 or self.length <= 0:
             raise ValueError("payload_mass, ea, length must be > 0")
         if self.added_mass < 0:
@@ -145,35 +149,35 @@ def dynamic_tension(motion, line: LumpedLine, *, top_offset=(0.0, 0.0, 0.0)) -> 
 
     The deployment-point vertical motion base-excites the payload; the line
     tension is screened for dynamic amplification (``daf``) and slack onset
-    (``snatch``). Refines the time grid to ``<= Tn/20`` for integrator accuracy
-    near a short natural period.
+    (``snatch``). Halves the step from at most Tn/20 until both extrema converge.
     """
     if motion.t.size < 2 or not (float(motion.t[-1]) > float(motion.t[0])):
         raise ValueError("dynamic_tension needs a motion with >= 2 samples spanning t1 > t0")
     z_coarse = vertical_motion_at(motion, top_offset)
-    zdot_coarse = time_derivative(motion.t, z_coarse)
+    # Differentiate the same smooth base motion used for displacement.
+    # make_interp_spline checks finite values and strictly increasing times.
+    degree = 5 if motion.t.size >= 6 else min(3, motion.t.size - 1)
+    base = make_interp_spline(motion.t, z_coarse, k=degree)
     t0, t1 = float(motion.t[0]), float(motion.t[-1])
-
     tn = 2.0 * np.pi / line.wn
-    dt_grid = (t1 - t0) / (motion.t.size - 1)
-    dt = min(dt_grid, tn / 20.0)
-    n = max(2, int(np.ceil((t1 - t0) / dt)) + 1)
-    if n > 2_000_000:
-        raise ValueError(
-            f"refined grid too large ({n} steps): line too stiff (Tn={tn:.3g}s) "
-            f"or record too long for this SDOF screen"
-        )
-    t = np.linspace(t0, t1, n)
-    z = np.interp(t, motion.t, z_coarse)
-    # Interpolate the coarse derivative (not re-differentiate the kinked interpolant);
-    # when refinement triggers, the screen's fidelity ceiling is the input sampling.
-    zdot = np.interp(t, motion.t, zdot_coarse)
-
-    x, v = _newmark(z, zdot, t[1] - t[0], line)
-    tension = line.static_tension + line.k * (z - x) + line.c * (zdot - v)
-
-    tmax = float(np.max(tension))
-    tmin = float(np.min(tension))
+    steps = max(motion.t.size - 1, int(np.ceil(20 * (t1 - t0) / tn)))
+    previous = None
+    while steps < 2_000_000:
+        t = np.linspace(t0, t1, steps + 1)
+        z, zdot = base(t), base(t, nu=1)
+        x, v = _newmark(z, zdot, t[1] - t[0], line)
+        tension = line.static_tension + line.k * (z - x) + line.c * (zdot - v)
+        tmin, tmax = float(tension.min()), float(tension.max())
+        if not np.isfinite([tmin, tmax, tmax / line.static_tension]).all():
+            raise ValueError("nonfinite dynamic tension or DAF")
+        if previous is not None and np.allclose(
+            previous, (tmin, tmax), rtol=0.002, atol=1e-8
+        ):
+            break
+        previous = tmin, tmax
+        steps *= 2
+    else:
+        raise ValueError("dynamic tension did not converge within the grid limit")
     snatch = tmin <= 0.0
     return TensionResult(
         t=t, tension=tension,

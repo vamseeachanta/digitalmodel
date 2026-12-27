@@ -175,3 +175,21 @@ def test_engine_dispatch_wired():
     ).read_text()
     assert 'basename == "motion_forecast"' in engine_src
     assert "motion_forecast.workflow import" in engine_src
+
+
+@pytest.mark.parametrize("source", ["File", "unrecognised"])
+def test_missing_vessel_cannot_authorise_lift(source):
+    with pytest.raises((ValueError, FileNotFoundError)):
+        router({"motion_forecast": {"operation": "crane_lift",
+                                    "rao": {"source": source, "file": "missing.yml"}}})
+
+
+def test_new_forecast_invalidates_previous_go():
+    mf = {"sea": {"hs": 0}, "operation": "crane_lift"}
+    cfg = {"motion_forecast": mf}
+    router(cfg)
+    assert mf["decision"]["current_value"] == 0
+    del mf["operation"]
+    mf["sea"] = {"hs": 4, "seed": 2}
+    router(cfg)
+    assert "decision" not in mf

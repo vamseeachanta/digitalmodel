@@ -10,7 +10,7 @@ import io
 from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -42,6 +42,13 @@ class RAOTable(BaseModel):
         ...,
         description="Phase matrix [n_headings x n_periods] in degrees",
     )
+
+    @field_validator("periods", "headings_deg", "amplitudes", "phases_deg", mode="before")
+    @classmethod
+    def reject_boolean_samples(cls, values):
+        if any(isinstance(v, (bool, np.bool_)) for v in np.asarray(values, dtype=object).flat):
+            raise ValueError("RAO samples cannot be boolean")
+        return values
 
 
 class RAOComparisonResult(BaseModel):
@@ -188,43 +195,10 @@ def interpolate_rao(
     # Convert to complex for smooth interpolation across phase wrapping
     z = amplitude_phase_to_complex(amp, pha)
 
-    # Clamp to bounds
-    tp = np.clip(target_period, periods.min(), periods.max())
-    th = np.clip(target_heading_deg, headings.min(), headings.max())
-
-    # Find bracketing indices for period
-    ip = np.searchsorted(np.sort(periods), tp) - 1
-    ip = np.clip(ip, 0, len(periods) - 2)
-    sorted_periods = np.sort(periods)
-    t_frac = (tp - sorted_periods[ip]) / max(
-        sorted_periods[ip + 1] - sorted_periods[ip], 1e-12
-    )
-
-    # Find bracketing indices for heading
-    sorted_headings = np.sort(headings)
-    ih = np.searchsorted(sorted_headings, th) - 1
-    ih = np.clip(ih, 0, len(headings) - 2)
-    h_frac = (th - sorted_headings[ih]) / max(
-        sorted_headings[ih + 1] - sorted_headings[ih], 1e-12
-    )
-
-    # Sort z to match sorted axes
-    period_order = np.argsort(periods)
-    heading_order = np.argsort(headings)
-    z_sorted = z[np.ix_(heading_order, period_order)]
-
-    # Bilinear interpolation in complex domain
-    z00 = z_sorted[ih, ip]
-    z01 = z_sorted[ih, ip + 1]
-    z10 = z_sorted[ih + 1, ip]
-    z11 = z_sorted[ih + 1, ip + 1]
-
-    z_interp = (
-        z00 * (1 - t_frac) * (1 - h_frac)
-        + z01 * t_frac * (1 - h_frac)
-        + z10 * (1 - t_frac) * h_frac
-        + z11 * t_frac * h_frac
-    )
+    # Interpolate complex ordinates, clamping periods and wrapping headings.
+    order = np.argsort(periods)
+    by_heading = [np.interp(target_period, periods[order], row[order]) for row in z]
+    z_interp = np.interp(target_heading_deg, headings, by_heading, period=360)
 
     amp_out, pha_out = complex_to_amplitude_phase(np.array([z_interp]))
     return float(amp_out[0]), float(pha_out[0])
@@ -249,6 +223,10 @@ def combine_raos_multi_body(
     Returns:
         Combined RAOTable.
     """
+    if rao_a.unit != rao_b.unit:
+        raise ValueError("RAO units must match")
+    if rao_a.periods != rao_b.periods or rao_a.headings_deg != rao_b.headings_deg:
+        raise ValueError("RAO period and heading grids must match in order")
     amp_a = np.array(rao_a.amplitudes)
     pha_a = np.array(rao_a.phases_deg)
     amp_b = np.array(rao_b.amplitudes)
@@ -284,6 +262,8 @@ def compare_raos(
     Returns:
         RAOComparisonResult with difference metrics.
     """
+    if table_a.unit != table_b.unit:
+        raise ValueError("RAO units must match")
     common_periods = sorted(set(table_a.periods) & set(table_b.periods))
     common_headings = sorted(set(table_a.headings_deg) & set(table_b.headings_deg))
 

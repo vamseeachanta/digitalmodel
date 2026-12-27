@@ -118,3 +118,25 @@ def test_invalid_line_raises(kw):
     base.update(kw)
     with pytest.raises(ValueError):
         LumpedLine(**base)
+
+
+def test_resonant_slack_between_samples():
+    # x'' + .06 x' + x = z + .06 z', x(0)=.25, x'(0)=0.
+    # Harmonic particular solution plus decaying free motion gives
+    # T(62.7) = -755.99 N and a nearby trough of about -775 N.
+    t = np.linspace(0, 120, 401)
+    res = dynamic_tension(_heave_motion(.25, 1.04, t), _line(29000, .03))
+    assert res.min_tension == pytest.approx(-775, abs=5)
+    assert res.snatch and not res.daf_valid
+
+
+def test_nonfinite_motion_has_no_daf():
+    motion = _heave_motion(1, 1, np.arange(3.0))
+    motion.dof["heave"][1] = np.nan
+    with pytest.raises(ValueError):
+        dynamic_tension(motion, _line())
+
+
+def test_nonfinite_static_tension_rejected():
+    with pytest.raises(ValueError):
+        _line(np.nan)

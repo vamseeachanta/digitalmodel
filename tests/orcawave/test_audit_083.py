@@ -1,0 +1,146 @@
+"""Synthetic hydrodynamic checks for FIX 083."""
+
+import numpy as np
+import pytest
+
+from digitalmodel.orcawave import hydro_coefficients as hydro
+from digitalmodel.orcawave import motion_statistics as stats
+from digitalmodel.orcawave import panel_mesh as mesh
+from digitalmodel.orcawave import rao_processing as rao
+from digitalmodel.orcawave.drift_forces import MeanDriftCoefficients, compute_mean_drift_force
+from digitalmodel.orcawave.qa_gates import check_normals
+from digitalmodel.orcawave.wave_spectrum import compute_spectral_moments
+from tests.orcawave.test_audit_p1 import box
+
+
+def test_imperial_gdf_rejected():
+    # WAMIT 7.5 §6.1, gravity in ft/s². A 2 ft cube displaces 8*0.3048³ m³.
+    hull = box()
+    hull.gravity = 32.174
+    with pytest.raises(ValueError):
+        mesh.read_gdf(mesh.write_gdf(hull))
+
+
+def test_symmetry_cannot_double_full_box():
+    hull = box()
+    hull.isx = 1
+    with pytest.raises(ValueError):
+        mesh.compute_mesh_summary(hull)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_bottom_gap_or_reversal(reverse):
+    hull = box(lid=False)
+    if reverse:
+        hull.panels[0].vertices.reverse()
+    else:
+        hull.panels.pop(0)
+    with pytest.raises(ValueError, match="edge"):
+        mesh.compute_mesh_summary(hull)
+
+
+def test_each_shell_needs_positive_volume():
+    hull = box()
+    small = box()
+    for panel in small.panels:
+        panel.vertices = [[3 + x/2, y/2, z/2] for x, y, z in panel.vertices]
+    hull.panels.extend(small.panels)
+    assert check_normals(hull)["signed_volume_m3"] == pytest.approx(8 + 1)
+    for panel in small.panels:
+        panel.vertices.reverse()
+    with pytest.raises(ValueError, match="signed volume"):
+        check_normals(hull)
+
+
+@pytest.mark.parametrize("bad", ["coefficients", "grid", "empty", "negative", "nan", "short"])
+def test_drift_requires_ordered_matching_samples(bad):
+    w = np.array([.5, 1, 1.5])
+    s = np.array([0., 2., 0.])
+    c = MeanDriftCoefficients(
+        heading_deg=0, frame="x_forward_y_port_z_up", heading_convention="from_clockwise_bow",
+        frequencies_rad_s=w, surge_kn_m2=[2, 10, 4], sway_kn_m2=[0]*3, yaw_knm_m2=[0]*3)
+    # Triangular spectrum area = 1, weighted surge = 2 * 10 kN.
+    assert compute_mean_drift_force(c, s, w)[0] == pytest.approx(20)
+    if bad == "coefficients":
+        c.frequencies_rad_s.reverse()
+        c.surge_kn_m2.reverse()
+    elif bad == "grid":
+        w = w[::-1]
+    elif bad == "empty":
+        w, s = w[:0], s[:0]
+    elif bad == "short":
+        s = s[:1]
+    else:
+        s[1] = -1 if bad == "negative" else np.nan
+    with pytest.raises(ValueError):
+        compute_mean_drift_force(c, s, w)
+
+
+def test_excitation_uses_one_heading():
+    forces = [hydro.ExcitationForceVector(
+        frequency_rad_s=w, heading_deg=h, amplitudes=[0, a, 0, 0, 0, 0], phases_deg=[0]*6)
+        for w in (.5, 1) for h, a in [(0, 0), (.25, 10)]]
+    for w in (.5, .75):
+        assert hydro.interpolate_excitation_at_frequency(forces, .25, w)[0][1] == 10
+
+
+@pytest.mark.parametrize("export", [hydro.to_native_added_mass, hydro.to_native_damping])
+def test_native_zero_frequency_row(export):
+    matrices = [hydro.HydroMatrix6x6(frequency_rad_s=w, values=a*np.eye(6))
+                for w, a in [(.5, 0), (1, 1000)]]
+    text = export(hydro.HydroCoefficients(added_mass=matrices, radiation_damping=matrices))
+    data = hydro.from_native_added_mass(text)  # same dimensional row layout
+    assert hydro.interpolate_matrix_at_frequency(data, .75)[0, 0] == 500
+
+
+def test_ten_rayleigh_cycles():
+    response = stats.ResponseSpectrum(frequencies=[], spectral_density=[], m0=1, m2=1, m4=1)
+    result = stats.short_term_statistics(response, duration_s=20*np.pi)
+    # Root of d log(pdf)/dx = 1/x - x + 9x/(exp(x²/2)-1).
+    assert result.most_probable_maximum == pytest.approx(2.238331, abs=1e-6)
+    # Integral of 1 - (1-exp(-x²/2))^10 by binomial expansion.
+    from math import comb
+    mean = sum((-1)**(k+1)*comb(10, k)*np.sqrt(np.pi/(2*k)) for k in range(1, 11))
+    assert result.expected_maximum == pytest.approx(mean)
+
+
+def test_weighting_flag_requires_boolean():
+    assert stats.motion_sickness_incidence(.5, 2, .1).msi_percent == pytest.approx(9.8301, abs=.0001)
+    with pytest.raises(ValueError):
+        stats.motion_sickness_incidence(.5, 2, .1, already_weighted="false")
+
+
+def table(unit="m/m", periods=(5,), headings=(0,), values=((1,),)):
+    return rao.RAOTable(dof="Heave" if unit == "m/m" else "Roll", unit=unit, periods=periods,
+                        headings_deg=headings, amplitudes=values, phases_deg=np.zeros_like(values, dtype=float))
+
+
+@pytest.mark.parametrize("op", [rao.combine_raos_multi_body, rao.compare_raos])
+def test_incompatible_units(op):
+    with pytest.raises(ValueError):
+        op(table("rad/m"), table("deg/m"))
+
+
+@pytest.mark.parametrize("axis", ["periods", "headings"])
+def test_combine_requires_ordered_axes(axis):
+    values = [[.1, 1]] if axis == "periods" else [[.1], [1]]
+    with pytest.raises(ValueError):
+        rao.combine_raos_multi_body(table(**{axis: [5, 10]}, values=values),
+                                   table(**{axis: [10, 5]}, values=np.flip(values)))
+
+
+def test_periodic_heading():
+    data = table(headings=[0, 90, 180, 270], values=[[.1], [.6], [.2], [.6]])
+    assert rao.interpolate_rao(data, 5, -90)[0] == pytest.approx(.6)
+    assert rao.interpolate_rao(data, 5, 315)[0] == pytest.approx(.35)
+
+
+def test_no_masked_spectral_bins():
+    density = np.ma.array([0, 1, 2, 1, 0], mask=[0, 0, 1, 0, 0])
+    with pytest.raises(ValueError):
+        compute_spectral_moments(np.linspace(.5, 1.5, 5), density)
+
+
+def test_boolean_is_not_heave_evidence():
+    with pytest.raises(ValueError):
+        table(values=[[True]])

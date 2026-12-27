@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .panel_mesh import compute_mesh_summary, compute_panel_quality
+from .panel_mesh import _shells, compute_displaced_volume, compute_mesh_summary, compute_panel_quality
 from .rao_processing import RAOTable
 
 
@@ -46,7 +46,7 @@ def implementation_map():
 
 def check_balance(mesh, mass_kg, rho=1025.0):
     """Require rho*V and declared free-floating mass within 1 percent."""
-    volume = compute_mesh_summary(mesh).displaced_volume
+    volume = compute_displaced_volume(mesh)
     if (
         not np.isfinite(mass_kg)
         or mass_kg <= 0
@@ -69,7 +69,7 @@ def compute_buoyancy_centroid(mesh):
     """
     if mesh.isx or mesh.isy:
         raise ValueError("Centroid requires a reconstructed full mesh")
-    volume = compute_mesh_summary(mesh).displaced_volume
+    volume = compute_displaced_volume(mesh)
     if volume <= 0:
         raise ValueError("Positive signed volume required")
     moments = np.zeros(3)
@@ -165,15 +165,13 @@ def check_normals(mesh):
     summary = compute_mesh_summary(mesh)
     if not mesh.panels or summary.displaced_volume <= 0:
         raise ValueError("Normals gate requires positive signed volume")
-    edges = {}
-    for panel in mesh.panels:
-        if compute_panel_quality(panel).area <= 0:
-            raise ValueError("Zero-area panel")
-        vertices = [tuple(v) for v in panel.vertices]
-        for a, b in zip(vertices, vertices[1:] + vertices[:1]):
-            edges[(a, b)] = edges.get((a, b), 0) + 1
-    if any(n != 1 or edges.get((b, a), 0) != 1 for (a, b), n in edges.items()):
-        raise ValueError("Unclosed surface or inconsistent shared-edge normals")
+    if any(compute_panel_quality(p).area <= 0 for p in mesh.panels):
+        raise ValueError("Zero-area panel")
+    for panels in _shells(mesh, allow_boundary=False):
+        if len(panels) != len(mesh.panels):
+            shell = mesh.model_copy(update={"panels": panels})
+            if compute_mesh_summary(shell).displaced_volume <= 0:
+                raise ValueError("Each exterior shell requires positive signed volume")
     return {"signed_volume_m3": summary.displaced_volume, "inconsistent_edges": 0}
 
 

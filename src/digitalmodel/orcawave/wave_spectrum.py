@@ -545,6 +545,8 @@ def torsethaugen(omega: np.ndarray, hs: float, tp: float) -> np.ndarray:
 
 def validate_spectral_grid(omega, density):
     """Reject empty, unordered, nonfinite or mismatched spectral records."""
+    if np.ma.is_masked(omega) or np.ma.is_masked(density):
+        raise ValueError("Spectrum requires unmasked frequency and density bins")
     omega, density = np.asarray(omega), np.asarray(density)
     if omega.ndim != 1 or omega.size < 2 or density.shape != omega.shape:
         raise ValueError(

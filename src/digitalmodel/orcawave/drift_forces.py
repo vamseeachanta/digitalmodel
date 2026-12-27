@@ -124,7 +124,15 @@ def compute_mean_drift_force(
     Returns:
         (surge_kN, sway_kN, yaw_kNm) mean drift forces.
     """
+    from .wave_spectrum import validate_spectral_grid
+
+    validate_spectral_grid(omega, wave_spectrum)
     freqs = np.array(drift_coeffs.frequencies_rad_s)
+    if not freqs.size or not np.isfinite(freqs).all() or np.any(np.diff(freqs) <= 0):
+        raise ValueError("Drift frequencies must be finite and strictly increasing")
+    for values in (drift_coeffs.surge_kn_m2, drift_coeffs.sway_kn_m2, drift_coeffs.yaw_knm_m2):
+        if len(values) != freqs.size or not np.isfinite(values).all():
+            raise ValueError("Require one finite drift coefficient per frequency")
     d_surge = np.interp(omega, freqs, drift_coeffs.surge_kn_m2)
     d_sway = np.interp(omega, freqs, drift_coeffs.sway_kn_m2)
     d_yaw = np.interp(omega, freqs, drift_coeffs.yaw_knm_m2)

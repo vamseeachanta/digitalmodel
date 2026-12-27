@@ -52,7 +52,7 @@ def test_dpz_horizon_matches_formula():
     comps = [WaveComponent(0.5, 1.0, 0.0), WaveComponent(1.0, 1.0, 0.0)]
     L = 200.0
     tau = dpz_horizon(comps, aperture=L)
-    assert tau == pytest.approx(2 * L * (1.0 - 0.5) / GRAVITY, abs=1e-9)
+    assert tau == pytest.approx(2 * L * 0.5 / GRAVITY, abs=1e-9)
 
 
 # ---- directional ----
@@ -194,3 +194,13 @@ def test_synthetic_wave_field_flows_through_reconstruct():
     rao = AnalyticRAO({"heave": lambda w, b: 1.0 + 0j})
     mf = reconstruct_motion(fc, rao, dt=0.5)
     assert mf.dof["heave"].shape == mf.t.shape
+
+
+def test_upstream_aperture_limits_fastest_group():
+    # Naaijen, Appendix C, Eq. C.2, observation reaches the target.
+    comps = [WaveComponent(w, 1, 0) for w in np.linspace(.5, 1.5, 5)]
+    assert dpz_horizon(comps, aperture=100) == pytest.approx(100 / 9.80665)
+
+
+def test_uniform_spread_includes_antipode():
+    np.testing.assert_allclose(directional_spread([0, 90, 180, 270], 0, 0), .25)

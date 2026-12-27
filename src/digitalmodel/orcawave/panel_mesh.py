@@ -102,6 +102,11 @@ def read_gdf(text: str) -> GDFMesh:
     ulen = float(parts1[0])
     gravity = float(parts1[1]) if len(parts1) > 1 else 9.81
 
+    # WAMIT 7.5 §6.1. Coordinates are dimensional, ULEN is a
+    # reference length. Only terrestrial SI gravity is supported here.
+    if not 9.7 <= gravity <= 9.9:
+        raise ValueError("GDF requires metric coordinates and gravity in m/s²")
+
     parts2 = lines[2].split()
     isx = int(parts2[0])
     isy = int(parts2[1]) if len(parts2) > 1 else 0
@@ -230,35 +235,52 @@ def compute_panel_quality(panel: PanelQuad, panel_index: int = 0) -> MeshQuality
     )
 
 
-def _is_closed_submerged(mesh: GDFMesh) -> bool:
-    """Establish zero waterplane only below the C4-WATERLINE 1 mm band.
+def _shells(mesh: GDFMesh, *, allow_boundary: bool):
+    """Group faces by opposite shared edges, without snapping across gaps."""
+    edges = {}
+    neighbours = [set() for _ in mesh.panels]
+    for i, panel in enumerate(mesh.panels):
+        vertices = [tuple(v) for v in panel.vertices]
+        for a, b in zip(vertices, vertices[1:] + vertices[:1]):
+            if a == b:  # GDF triangle
+                continue
+            if (a, b) in edges:
+                raise ValueError("Duplicate directed edge or inconsistent normals")
+            edges[a, b] = i
+    for (a, b), i in edges.items():
+        if (b, a) in edges:
+            neighbours[i].add(edges[b, a])
+        elif not (allow_boundary and (
+            a[2] == b[2] == 0
+            or (mesh.isx and a[0] == b[0] == 0)
+            or (mesh.isy and a[1] == b[1] == 0)
+        )):
+            raise ValueError("Unclosed surface or inconsistent shared-edge normals")
 
-    Exact shared vertices and opposite directed edges are required. Unmatched
-    edges on declared symmetry planes close under reflection. Other unmatched
-    edges remain unqualified; no coordinate snapping hides gaps in a mesh.
-    """
+    unseen = set(range(len(mesh.panels)))
+    while unseen:
+        stack = [unseen.pop()]
+        shell = []
+        while stack:
+            i = stack.pop()
+            shell.append(mesh.panels[i])
+            for j in neighbours[i] & unseen:
+                unseen.remove(j)
+                stack.append(j)
+        yield shell
+
+
+def _is_closed_submerged(mesh: GDFMesh) -> bool:
+    """Establish zero waterplane only below the C4-WATERLINE 1 mm band."""
     if not mesh.panels or any(
         v[2] >= -0.001 for panel in mesh.panels for v in panel.vertices
     ):
         return False
-    edges = {}
-    for panel in mesh.panels:
-        if compute_panel_quality(panel).area <= 0:
-            return False
-        vertices = [tuple(v) for v in panel.vertices]
-        for a, b in zip(vertices, vertices[1:] + vertices[:1]):
-            if a != b:  # Triangles may repeat their final vertex in GDF.
-                edges[(a, b)] = edges.get((a, b), 0) + 1
-    return bool(edges) and all(
-        count == 1 and (
-            edges.get((b, a), 0) == 1
-            or (edges.get((b, a), 0) == 0 and (
-                (mesh.isx == 1 and a[0] == b[0] == 0)
-                or (mesh.isy == 1 and a[1] == b[1] == 0)
-            ))
-        )
-        for (a, b), count in edges.items()
-    )
+    try:
+        list(_shells(mesh, allow_boundary=True))
+    except ValueError:
+        return False
+    return all(compute_panel_quality(p).area > 0 for p in mesh.panels)
 
 
 def compute_mesh_summary(mesh: GDFMesh) -> MeshSummary:
@@ -285,6 +307,14 @@ def compute_mesh_summary(mesh: GDFMesh) -> MeshSummary:
             n_inconsistent_normals=0,
             refinement_suggestions=["Nonpositive signed volume: empty mesh"],
         )
+
+    for axis, flag in enumerate((mesh.isx, mesh.isy)):
+        if flag and any(v[axis] < 0 for p in mesh.panels for v in p.vertices):
+            raise ValueError("Coordinates outside declared GDF symmetry half-plane")
+
+    # A submerged mesh without a waterline retains the diagnostic below.
+    if any(v[2] == 0 for p in mesh.panels for v in p.vertices):
+        list(_shells(mesh, allow_boundary=True))
 
     areas = np.array([m.area for m in metrics])
     aspect_ratios = np.array([m.aspect_ratio for m in metrics])
@@ -394,6 +424,8 @@ def compute_displaced_volume(mesh: GDFMesh) -> float:
         Displaced volume in m^3 (accounting for symmetry).
     """
     summary = compute_mesh_summary(mesh)
+    if mesh.panels and summary.waterplane_area <= 0:
+        list(_shells(mesh, allow_boundary=True))
     if summary.displaced_volume <= 0:
         raise ValueError("Positive signed volume requires outward normals and hull closure")
     return summary.displaced_volume

@@ -447,3 +447,80 @@ def test_save_load_roundtrip(tmp_path):
     pd.testing.assert_frame_equal(reloaded.grid, atlas.grid)
     point = {"tension_range_kN": 275, "n_cycles": 2e5, "area_mm2": 6000, "sn_curve": "F"}
     assert reloaded.predict(point).value == pytest.approx(atlas.predict(point).value)
+
+
+def test_conflicting_chain_stress():
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT, _handle_fatigue_bins
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "mooring_fatigue")
+    point = dict(sn_curve="DNVGL-OS-E301:studless_chain", tension_range_kN=800,
+                 area_mm2=8000, n_cycles=100000, design_life_years=20, dff=3)
+    # 100 MPa, Miner damage = 100000 * 100³ / 6e10.
+    assert atlas.predict(point).value == pytest.approx(5 / 3)
+    result = _handle_fatigue_bins(atlas, dict(point, stress_MPa=20))
+    assert result["in_range"] is False
+
+
+@pytest.mark.parametrize("load,area", [(-160, -8000), (160, 0), (True, 50)])
+def test_invalid_chain_coordinates(load, area):
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "mooring_fatigue")
+    assert not atlas.predict(dict(sn_curve="DNVGL-OS-E301:studless_chain",
+                                  tension_range_kN=load, area_mm2=area, n_cycles=1e5)).in_range
+
+
+@pytest.mark.parametrize("scf", [True, "1"])
+def test_invalid_dimension_cannot_receive_fatigue_verdict(scf):
+    from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT, _handle_annual_damage
+
+    atlas = Atlas.load(DEFAULT_ATLAS_ROOT, "riser_fatigue")
+    point = dict(scf=scf, viv_stress_scale=1, design_life_years=20, dff=3)
+    assert not _handle_annual_damage(atlas, point)["in_range"]
+
+
+def _rope(cycles, **kwargs):
+    axes = [Axis("tension_range_kN", grid=[2000]), Axis("MBL_kN", grid=[5000]),
+            Axis("n_cycles", grid=cycles)]
+    return generate_atlas("synthetic_rope_mooring_fatigue", "linear", "damage", axes, **kwargs)
+
+
+@pytest.mark.parametrize("cycles", [[1e6, 1e4], [-1, 1e5], [0, 1e5]])
+def test_invalid_rope_grid(cycles):
+    with pytest.raises(ValueError):
+        _rope(cycles)
+
+
+def test_build_id_tracks_response_inputs(tmp_path):
+    template = tmp_path / "case.yml"
+    template.write_text("case: 1")
+    a = _rope([1e4, 1e6], input_template=template)
+    b = _rope([1e4, 1e6], input_template=template, response_kwargs={"tn_intercept": .1295})
+    assert b.grid.damage.iloc[-1] == pytest.approx(2 * 1e6 * .4**13.46 / .259)
+    template.write_text("case: 2")
+    c = _rope([1e4, 1e6], input_template=template)
+    assert len({a.atlas_id, b.atlas_id, c.atlas_id}) == 3
+
+
+def test_unbounded_life_is_not_a_numeric_knot():
+    axes = [Axis("current_wall_thickness_mm", grid=[10]),
+            Axis("corrosion_rate_mm_yr", grid=[0, .1])]
+    with pytest.raises(ValueError, match="corrosion_rate"):
+        generate_atlas("inspection_planning", "linear", "life", axes)
+
+
+def test_weather_centres_detect_and_refine():
+    from math import exp
+    from digitalmodel.parametric.generate import generate_atlas_adaptive
+
+    args = ("weather_window", "linear", "operability_pct",
+            [Axis("hs_limit_m", grid=[2, 2.5, 3, 3.5, 4]),
+             Axis("required_window_hours", grid=[12, 24, 36, 48, 72])])
+    point = dict(hs_limit_m=2.25, required_window_hours=60)
+    direct = 100 * 3222 / 8760 * exp(-60 / 34.3)
+    coarse = generate_atlas(*args)
+    assert not coarse.validation["passes"]
+    assert coarse.local_error(point) >= .1318
+    fine = generate_atlas_adaptive(*args)
+    assert fine.validation["passes"]
+    assert fine.predict(point).value == pytest.approx(direct, rel=.01)

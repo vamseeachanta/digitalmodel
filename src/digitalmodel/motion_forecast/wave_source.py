@@ -80,6 +80,8 @@ def bin_spectrum(
             raise ValueError(f"d_omega must be finite and >= 0, got an element {v}")
     s = jonswap_spectrum(omega, hs, tp, gamma)
     m0_bins = float(np.sum(s * np.asarray(d_omega, dtype=float)))
+    if hs > 0 and not (math.isfinite(m0_bins) and m0_bins > 0):
+        raise ValueError("positive hs requires positive finite bin energy")
     if m0_bins > 0:
         s = s * (hs**2 / 16.0) / m0_bins
     return s
@@ -138,6 +140,8 @@ def synthesize_forecast(
         raise ValueError(f"heading must be finite, got {heading!r}")
     wp = 2.0 * np.pi / tp
     lo, hi = omega_range or (0.4 * wp, 3.2 * wp)
+    if not (0 <= lo < hi and math.isfinite(hi)):
+        raise ValueError("omega_range must be finite, nonnegative and increasing")
     edges = np.linspace(lo, hi, n_components + 1)
     omega = 0.5 * (edges[:-1] + edges[1:])
     d_omega = np.diff(edges)
