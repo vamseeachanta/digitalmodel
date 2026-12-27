@@ -27,7 +27,13 @@
 # contains the hull to a relative geometric tolerance (line 160, a mesh input check),
 # partial_fill.py flags a fill level snapped to the cell grid (line 100) and
 # results_models.py reports force maxima (lines 75-85); none compares a response with
-# a limit. The other 18 are not yet read.
+# a limit. Five more are read one file each: study_archive.py, benchmark_registry.py
+# and effective_time_controls.py (rows), gravity_conduit.py and hull_manifest.py.
+# The last two have no row: gravity_conduit.py checks tank volume against empty and
+# capacity within a numerical tolerance (lines 82 and 86, a state validity check) and
+# hull_manifest.py checks hull bounding-box geometry against the stated draft and beam
+# (lines 346-371, an input check); neither compares a response with a limit. The other
+# 13 are not yet read.
 # warm_start also excludes
 # time-directory ordering (cli.py) and the class bands of mesh levels (admissibility.py:126).
 # validation also excludes modules that only compute an error or record a tolerance in a
@@ -136,6 +142,11 @@ packages:
       - src/digitalmodel/solvers/openfoam/hull_placement.py
       - src/digitalmodel/solvers/openfoam/partial_fill.py
       - src/digitalmodel/solvers/openfoam/results_models.py
+      - src/digitalmodel/solvers/openfoam/study_archive.py
+      - src/digitalmodel/solvers/openfoam/benchmark_registry.py
+      - src/digitalmodel/solvers/openfoam/effective_time_controls.py
+      - src/digitalmodel/solvers/openfoam/gravity_conduit.py
+      - src/digitalmodel/solvers/openfoam/hull_manifest.py
 rows:
   - module: src/digitalmodel/solvers/calculix/stress_linearization.py
     line: 96
@@ -514,6 +525,28 @@ rows:
       against the caller gate.
     class: gap
     follow_up: 9030
+  - module: src/digitalmodel/solvers/openfoam/study_archive.py
+    line: 429
+    operator: >-
+      rel_pct > spread_pct fails the restore, rel_pct = abs(restored - archived) /
+      abs(archived) * 100 (line 399; local relative error in percent, pass inclusive;
+      zero archived value refused, line 397)
+    class: gap
+    follow_up: 9146
+  - module: src/digitalmodel/solvers/openfoam/benchmark_registry.py
+    line: 205
+    operator: >-
+      abs(value) <= check["max_abs"] (local absolute magnitude; min and max on lines 207
+      and 208 are one-sided signed comparisons, equals on line 201 is exact)
+    class: gap
+    follow_up: 9148
+  - module: src/digitalmodel/solvers/openfoam/effective_time_controls.py
+    line: 353
+    operator: >-
+      difference <= limit fails, difference = max(abs(after - before)) over matched
+      samples (line 341; local absolute residual in s or 1/s, pass strict)
+    class: gap
+    follow_up: 9150
   - module: src/digitalmodel/solvers/openfoam/near_wall_acceptance.py
     line: 92
     operator: >-
