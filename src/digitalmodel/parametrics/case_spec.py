@@ -456,6 +456,8 @@ def _check_joint_model(model: Any) -> tuple[str, str, dict[str, float], list[flo
     _parts(tp_path)
     if hs_path == tp_path:
         raise CaseSpecError("hs_path and tp_path must be distinct")
+    if hs_path.startswith(tp_path + ".") or tp_path.startswith(hs_path + "."):
+        raise CaseSpecError("hs_path and tp_path must not overlap")
     hs = model.get("hs")
     if not isinstance(hs, dict) or hs.get("distribution") != "weibull_3p":
         raise CaseSpecError("model.hs.distribution must be 'weibull_3p'")
@@ -554,15 +556,23 @@ def parametric_joint_sample(
     validate_case_spec(base)
     _check_count_seed(n_samples, seed)
     hs_path, tp_path, weibull, mu, sigma = _check_joint_model(model)
+    # Keep the caller's metadata, but store YAML-safe Python coefficients.
+    recorded = copy.deepcopy(model)
+    for key, value in weibull.items():
+        if key in ("scale", "shape", "location"):
+            recorded["hs"][key] = value
+        else:
+            recorded["hs"]["lower_tail"][key] = value
+    recorded["tp_given_hs"].update(mu=mu, sigma=sigma)
     rng = np.random.default_rng(seed)
     columns = _lhs_columns({"u_hs": (0.0, 1.0), "u_tp": (0.0, 1.0)}, n_samples, rng)
     cases = []
     for index, (u_hs, u_tp) in enumerate(zip(columns["u_hs"], columns["u_tp"])):
         # rng.random() lies in [0, 1); a zero draw in stratum 0 is moved inside (0, 1).
-        u_hs, u_tp = (max(u, 0.5 / (n_samples * 1e6)) for u in (u_hs, u_tp))
+        u_hs, u_tp = (0.5 / (n_samples * 1e6) if u == 0 else u for u in (u_hs, u_tp))
         hs, tp = _joint_quantile(weibull, mu, sigma, u_hs, u_tp)
         spec = _make(base, {hs_path: hs, tp_path: tp})
-        spec["parameters"].update(seed=seed, sample=index, joint_model=copy.deepcopy(model))
+        spec["parameters"].update(seed=seed, sample=index, joint_model=copy.deepcopy(recorded))
         cases.append(spec)
     return cases
 
