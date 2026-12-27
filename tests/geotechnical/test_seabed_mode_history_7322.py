@@ -167,3 +167,20 @@ def test_state_arrays_have_the_history_shape():
 def test_bad_histories_refused(history):
     with pytest.raises(SeabedSoilModelError):
         _run(history)
+
+
+@pytest.mark.parametrize("end", [0.0, -0.01, 0.000001])
+def test_deeper_suction_onset_survives_a_single_uplift_step(end):
+    # Table 1, Eqs (5)-(7) give the deeper zero. Eqs (13)-(14) then cap re-entry.
+    history = [0.035, 0.025, 0.050]
+    out = _run([*history, end, 0.035])
+    assert out["suction_start_penetration_m"][3] == pytest.approx(0.04594903, abs=5e-9)
+    assert out["resistance_kn_per_m"][-1] == pytest.approx(2.691053, abs=5e-7)
+    refined = _run([*history, 0.040, end, 0.035])
+    assert out["resistance_kn_per_m"][-1] == pytest.approx(refined["resistance_kn_per_m"][-1])
+
+
+def test_small_reversal_under_suction_reaches_the_decay_bound():
+    # Table 1, Eqs (5)-(9). At 1 mm the denominator is 13.69719 despite A_UL < 0.
+    out = _run([0.035, 0.025, 0.0251, 0.001])
+    assert out["resistance_kn_per_m"][2:] == pytest.approx([-0.973012, -0.072855], abs=5e-7)
