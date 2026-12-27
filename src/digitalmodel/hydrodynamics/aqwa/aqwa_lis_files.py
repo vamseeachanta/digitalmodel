@@ -226,7 +226,16 @@ class AqwaLISFiles:
     def get_output_transformed_data(self, df, cfg):
         ot_cfg = cfg.get("output_transformation", None)
         if ot_cfg is not None and ot_cfg["flag"]:
-            frequency_column = ot_cfg["input"]["columns"]["frequency"]
+            columns = ot_cfg["input"]["columns"]
+            frequency_column = columns["frequency"]
+            reserved = {frequency_column, *columns["transform"]}
+            for key in ("rao_velocity", "rao_acceleration"):
+                output = ot_cfg["output"][key]
+                if output["flag"]:
+                    for name in output["columns"]:
+                        if name in reserved:
+                            raise ValueError(f"Conflicting LIS output column: {name}")
+                        reserved.add(name)
             transform_data_key = "rao_velocity"
             df = self.transform_by_data_key(
                 df, ot_cfg, frequency_column, transform_data_key

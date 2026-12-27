@@ -127,24 +127,31 @@ class GDFHandler(BaseMeshHandler):
         vertex_map = {}
 
         corners = []
+        coordinates = []
         for index in range(line_idx, len(lines)):
             if not lines[index].strip():
                 continue
-            if len(corners) == 4 * npan:
-                raise fail(f"Data after the declared {npan} panels", index)
-            try:
-                x, y, z = (float(v) for v in lines[index].split()[:3])
-            except ValueError as e:
-                # With an error in the first panel no panel is usable at all.
-                prefix = "No valid panels: i" if len(corners) < 4 else "I"
-                raise fail(f"{prefix}nvalid vertex {lines[index].strip()!r}", index) from e
-            vertex = (x, y, z)
-            if not np.all(np.isfinite(vertex)):
-                raise fail("Vertex is not finite", index)
-            if vertex not in vertex_map:
-                vertex_map[vertex] = len(vertices)
-                vertices.append(vertex)
-            corners.append(vertex_map[vertex])
+            # WAMIT 7.4 section 6.1 permits line breaks within a panel.
+            for field in lines[index].split():
+                if len(corners) == 4 * npan:
+                    raise fail(f"Data after the declared {npan} panels", index)
+                try:
+                    coordinates.append(float(field))
+                except ValueError as e:
+                    prefix = "No valid panels: i" if len(corners) < 4 else "I"
+                    raise fail(f"{prefix}nvalid vertex {lines[index].strip()!r}", index) from e
+                if len(coordinates) < 3:
+                    continue
+                vertex = tuple(coordinates)
+                coordinates.clear()
+                if not np.all(np.isfinite(vertex)):
+                    raise fail("Vertex is not finite", index)
+                if vertex not in vertex_map:
+                    vertex_map[vertex] = len(vertices)
+                    vertices.append(vertex)
+                corners.append(vertex_map[vertex])
+        if coordinates:
+            raise fail("Incomplete vertex", len(lines) - 1)
         if len(corners) != 4 * npan:
             raise MeshError(
                 f"GDF file declares {npan} panels but holds {len(corners)} vertices",

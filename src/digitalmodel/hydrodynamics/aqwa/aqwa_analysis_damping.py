@@ -65,11 +65,13 @@ class AqwaDamping:
         """Compute RMS of RAO amplitudes across headings."""
 
         values = np.asarray(amplitudes, dtype=float)
+        if not np.isfinite(values).all():
+            raise ValueError("heading amplitudes must be finite")
         if values.size == 0:
             return values
         if values.ndim == 1:
             values = values[:, np.newaxis]
-        return np.sqrt(np.nanmean(np.square(values), axis=axis))
+        return np.sqrt(np.mean(np.square(values), axis=axis))
 
     def derive_viscous_damping_statistical(
         self, frequencies, raos, drag_properties, fluid_density=1025.0,

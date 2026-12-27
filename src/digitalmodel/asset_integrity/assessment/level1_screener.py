@@ -17,8 +17,8 @@ design code:
 | B31.4            | t = P * D / (2 * SMYS * F * E_joint)                     |
 |                  | F = 0.72, E_joint = 1.0 (typical liquid transmission)    |
 +------------------+-----------------------------------------------------------+
-| ASME_VIII_DIV1   | t = P * R / (S * E - 0.6 * P)   [UG-27(c)(1)]           |
-|                  | R = OD / 2 (conservative thin-wall approximation)        |
+| ASME_VIII_DIV1   | t = P * R / (S * E + 0.4 * P)   [UG-27(c)(1)]           |
+|                  | R = OD / 2 (outside radius)                              |
 |                  | S = allowable stress, E = weld joint efficiency = 1.0    |
 +------------------+-----------------------------------------------------------+
 
@@ -182,8 +182,8 @@ class Level1Screener:
     def _t_min_asme8_ug27(self) -> float:
         """ASME VIII Div 1 UG-27(c)(1) minimum thickness.
 
-        t = P * R / (S * E - 0.6 * P)
-          where R = OD / 2 (thin-wall conservative approximation),
+        t = P * R / (S * E + 0.4 * P)
+          where R = OD / 2 (outside radius),
           S = allowable stress, E = weld joint efficiency.
         """
         if self._s_allow is None:
@@ -192,13 +192,14 @@ class Level1Screener:
                 "for design_code='ASME_VIII_DIV1'; no SMYS-based default is applied."
             )
         r = self._od / 2.0
-        denominator = self._s_allow * self._weld_eff - 0.6 * self._pressure
-        if denominator <= 0:
+        # Retain the pressure guard on the original inside-radius equation.
+        se = self._s_allow * self._weld_eff
+        if se <= 0.6 * self._pressure:
             raise ValueError(
                 "Pressure exceeds allowable limit for ASME VIII Div 1 "
                 "(S*E - 0.6*P <= 0).  Check inputs."
             )
-        return (self._pressure * r) / denominator
+        return (self._pressure * r) / (se + 0.4 * self._pressure)
 
 
 def _positive_finite(value, name: str) -> float:

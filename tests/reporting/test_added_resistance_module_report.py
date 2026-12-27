@@ -181,3 +181,18 @@ def test_m7_mean_squares_are_marked_assumed():
     m7 = page.split("<li>[M7]", 1)[1].split("</li>", 1)[0]
     assert "identical diagnostics (assumed: writer's own run" in m7
     assert "mean-square velocities q are assumed" in page
+
+
+def test_higher_height_limit_requires_measured_spectrum():
+    from digitalmodel.hydrodynamics.added_resistance import OperatingPoint, Ship, Status
+    from digitalmodel.hydrodynamics.added_resistance.reflection import ReflectionEvidence, stawave1
+
+    # ITTC 2024 sections 6.3 and 7.6.5. At 100 m the two limits are 1.5 and 2.25 m.
+    ship = Ship(100, 16, 20, 6, 1025, 9.81)
+    point = OperatingPoint(6, 0)
+    sea = ReflectionEvidence(2, 0.2, "measured", True)
+    assert stawave1(ship, point, sea).status == Status.NOT_EVALUATED
+    confirmed = ReflectionEvidence(2, 0.2, "measured", True, spectrum_measured=True)
+    assert stawave1(ship, point, confirmed).resistance_n == pytest.approx(35974.756)
+    with pytest.raises(ValueError, match="spectrum"):
+        ReflectionEvidence(2, 0.2, "measured", True, spectrum_measured="no")

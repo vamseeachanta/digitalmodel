@@ -77,6 +77,8 @@ class SailCoefficients:
             raise ValueError("SailCoefficients needs at least 2 apparent wind angles")
         if len(self.cl) != len(self.awa_deg) or len(self.cd) != len(self.awa_deg):
             raise ValueError("SailCoefficients.cl and .cd must match awa_deg in length")
+        for angle in self.awa_deg:
+            _check_finite("awa_deg", angle)
         if any(b <= a for a, b in zip(self.awa_deg, self.awa_deg[1:])):
             raise ValueError("SailCoefficients.awa_deg must be strictly increasing")
         if self.awa_deg[0] < 0.0 or self.awa_deg[-1] > 180.0:
@@ -100,6 +102,7 @@ class SailCoefficients:
 
     def at(self, awa_deg: float) -> tuple[float, float]:
         """(CL, CD) at an apparent wind angle, folded to [0, 180] deg."""
+        _check_finite("awa_deg", awa_deg)
         awa = fold_twa_deg(awa_deg)
         lo, hi = self.awa_deg[0], self.awa_deg[-1]
         if awa < lo - 1e-9 or awa > hi + 1e-9:
