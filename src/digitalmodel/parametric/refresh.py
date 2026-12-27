@@ -41,6 +41,8 @@ DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 # The scheme new builds record (manifest provenance ``content_fingerprint_scheme``).
 # A manifest without that key was recorded under ``legacy-raw-v1``.
 FINGERPRINT_SCHEME = schemes.AST
+# Historical readers recover this literal to distinguish pre-policy records.
+DEFAULT_TOLERANCE: dict[str, Any] = {"metric": "max_rel_error", "threshold": 0.10}
 LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 
 # Cited standard editions per basename — the documentary source of the curves
@@ -269,9 +271,8 @@ def content_fingerprint(
     spec = {key: block[key] for key in ("physics", "response", "axes")}
     # Preserve the historical encoding of the generator's default gate.
     # Every other validation policy is part of the build identity.
-    default = {"metric": "max_rel_error", "threshold": 0.10}
-    tolerance = block.get("tolerance", default)
-    if tolerance != default:
+    tolerance = block.get("tolerance", DEFAULT_TOLERANCE)
+    if tolerance != DEFAULT_TOLERANCE:
         spec["tolerance"] = tolerance
     return schemes.fingerprint(
         scheme, spec,
