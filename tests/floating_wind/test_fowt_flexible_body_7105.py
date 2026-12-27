@@ -114,8 +114,9 @@ def test_f42_zero_mass_part_is_kept():
     np.testing.assert_allclose(centre, [1.0, 0.0, 0.0])
 
 
-@pytest.mark.parametrize("steps", [0, -3, True, np.True_, 2.5],
-                         ids=["zero", "negative", "bool", "numpy-bool", "fraction"])
+@pytest.mark.parametrize("steps", [np.timedelta64(1, "ns"), np.timedelta64("NaT"),
+                                   0, -3, True, np.True_, 2.5],
+                         ids=["duration", "nat", "zero", "negative", "bool", "numpy-bool", "fraction"])
 def test_f43_refuses_step_count(spec, steps):
     with pytest.raises(ValueError, match="steps_per_section"):
         tower_top_deflection(spec, steps_per_section=steps)

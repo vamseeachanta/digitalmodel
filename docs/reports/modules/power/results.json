@@ -1,4 +1,26 @@
 {
+  "arc_flash": {
+    "dispatcher_voa": {
+      "arcing_current_ka": null,
+      "incident_energy_j_per_cm2": 176.76493686320705
+    },
+    "f19_dispatcher_100_mm": "ValueError: working_distance_mm must be at least 305 mm",
+    "f19_lee_100_mm_j_per_cm2": 14779.8,
+    "inputs": {
+      "bolted_fault_current_ka": 20.0,
+      "clearing_time_s": 0.1,
+      "system_voltage_kv": 34.5,
+      "working_distance_mm": 914.4
+    },
+    "lee": {
+      "arc_flash_boundary_mm": 5425.60056504308,
+      "boundary_energy_j_per_cm2": 5.0208,
+      "incident_energy_cal_per_cm2": 42.24783385831908,
+      "incident_energy_j_per_cm2": 176.76493686320705,
+      "ppe_category": null,
+      "within_ieee_1584_voltage_range": false
+    }
+  },
   "bess": {
     "f11_nan_soc": "ValueError: soc (nan) must be in [0.1, 0.9]",
     "f11_zero_capacity": "ValueError: capacity_kwh (0.0) must be finite and positive",
@@ -124,12 +146,35 @@
       "fault_current_infinite_source_a": 31377.732021175314,
       "full_load_current_a": 1804.2195912175807,
       "rating_margin_a": 3165.1202368665618,
-      "rating_satisfied": true,
+      "rating_satisfied": null,
       "short_circuit_kva": 154097.09624778785,
       "source_percent_impedance": 0.9734122423617917,
       "total_percent_impedance": 6.723412242361792,
       "x_over_r": null
     }
+  },
+  "grading": {
+    "downstream_time_s": 0.6890808080808081,
+    "f17_nan_margin": "ValueError: min_margin_s must be finite",
+    "f17_negative_margin": "ValueError: min_margin_s must not be negative",
+    "f18_nan_minimum_operate": "ValueError: minimum_operate_current_A must be finite",
+    "f18_negative_restraint": "ValueError: restraint_current_A must not be negative",
+    "f18_zero_instantaneous": "ValueError: instantaneous_pickup_A must be positive",
+    "inputs": {
+      "downstream": {
+        "pickup_a": 200.0,
+        "tds": 1.0
+      },
+      "fault_current_a": 2000.0,
+      "upstream": {
+        "pickup_a": 400.0,
+        "tds": 2.0
+      }
+    },
+    "margin_s": 1.9270858585858583,
+    "min_margin_s": 0.3,
+    "pass": true,
+    "upstream_time_s": 2.6161666666666665
   },
   "inputs": {
     "a": {
@@ -163,6 +208,37 @@
       0.6,
       0.4
     ]
+  },
+  "island": {
+    "f15_unequal_lengths": "ValueError: timestamps and frequencies must have the same length",
+    "f16_equal_times": "ValueError: timestamps must hold at least two distinct times",
+    "f16_nan_angle": "ValueError: angle_prev must be finite",
+    "f16_nan_frequency": "ValueError: frequencies must be finite",
+    "inputs": {
+      "angle_curr_deg": 10.0,
+      "angle_prev_deg": 350.0,
+      "frequencies_hz": [
+        60.0,
+        59.9,
+        59.85,
+        59.7
+      ],
+      "timestamps_s": [
+        0.0,
+        0.1,
+        0.2,
+        0.3
+      ]
+    },
+    "rocof_hz_per_s": -0.9499999999999887,
+    "rocof_tripped": false,
+    "thresholds": {
+      "rocof_hz_per_s": 1.0,
+      "vector_shift_deg": 10.0
+    },
+    "tripped": true,
+    "vector_shift_deg": 20.0,
+    "vector_shift_tripped": true
   },
   "load_flow": {
     "cases": [

@@ -126,7 +126,7 @@ class TestAssess:
         assert out["ranked_rigs"][0]["qualified"]
         assert out["ranked_rigs"][-1]["rig_id"] == "NBR"
         # ranks assigned 1..n
-        ranks = [r["dimension_scores"]["_rank"] for r in qualified]
+        ranks = [r["rank"] for r in qualified]
         assert ranks == list(range(1, len(qualified) + 1))
 
     def test_precision_outranks_flexrig_on_capability_margin_only(self):

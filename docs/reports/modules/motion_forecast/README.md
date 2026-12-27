@@ -21,6 +21,16 @@ to the port side by the xz-plane sign rule (sway, roll and yaw change sign;
 derived here). Hand case: yaw 0.2 at 100 deg at 90 deg gives 0.2 at -80 deg
 at 270 deg.
 
+Revision G reviews `measured` and `measured_source`: a 20 s window on a
+record from 100 to 160 s at 1 s keeps 21 samples, worked by hand, and three
+input faults are fixed (F17: an infinite time stamp; F18: a NaN or boolean
+window length; F19: a negative, NaN or infinite `noise_std`).
+
+Revision H reviews `reference_compare`: a 1 m, 10 s cosine against s times
+itself gives nrmse = |1 - s| in each 20 s bin, worked by hand, and F20 is
+fixed (a NaN phase or heading, or an infinite or boolean amplitude, is
+refused instead of returning NaN in a bin with samples).
+
 Rebuild from the repository root:
 
 ```sh

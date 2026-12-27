@@ -73,3 +73,13 @@ def test_pipeline_hand_values():
     assert out.critical_velocity_ms == pytest.approx(ucr, rel=1e-12)
     assert out.sediment_motion_status == ("AT_OR_ABOVE_THRESHOLD" if 0.3 >= ucr else "BELOW_THRESHOLD")
     assert out.scour_depth_m is None and out.status == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("name", ["depth_below_scour_base_m", "scour_depth_m"])
+@pytest.mark.parametrize("bad", [True, "1"])
+def test_post_scour_stress_refuses_non_numeric_depth(name, bad):
+    inputs = dict(depth_below_scour_base_m=1.0, scour_depth_m=2.0, pile_diameter_m=3.0,
+                  effective_unit_weight_kn_m3=10.0, top_width_m=None)
+    assert scour.post_scour_vertical_stress_kpa(**inputs) == 10.0  # gamma' z' in kPa
+    with pytest.raises(ValueError, match=name):
+        scour.post_scour_vertical_stress_kpa(**{**inputs, name: bad})

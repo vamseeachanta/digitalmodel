@@ -127,8 +127,8 @@ def test_rainflow_reproduces_astm_e1049_example_cycle_for_cycle():
     # one-pass figure; counting the repeated block gives fewer repeats.
     assert r["block_closed"] is False
     assert r["steady_state_damage_per_block"] == pytest.approx(1.163e-6, rel=1e-12)
-    assert r["repeats_to_failure"] == pytest.approx(859845.287188, rel=1e-9)
-    assert r["repeats_to_failure"] < 1 / 1.094e-6
+    assert r["equivalent_blocks_to_failure"] == pytest.approx(859845.287188, rel=1e-9)
+    assert r["equivalent_blocks_to_failure"] < 1 / 1.094e-6
     assert sum(row["count"] for row in r["cycle_matrix"]) == pytest.approx(4.0)
     json.dumps(r, allow_nan=False)
 
@@ -197,7 +197,7 @@ def test_repeats_come_from_the_repeated_block_when_it_does_not_close():
     """Concatenating an unclosed history creates boundary reversals, so the
     damage of one pass does not scale by the repeat count. For [0, 100, 50],
     m = 3 and a = 1000 the counted damage of n passes is 0.001 n - 0.0004375,
-    so failure (D = 1) arrives at 1000.4375 repeats, not the 1777.78 that the
+    so D = 1 corresponds to 1000.4375 equivalent blocks, not the 1777.78 that the
     one-pass damage of 0.0005625 would give."""
     r = rainflow_miner_damage([0, 100, 50], sn_slope_m=3.0, sn_intercept=1000.0,
                               mean_stress_correction="none")
@@ -205,7 +205,7 @@ def test_repeats_come_from_the_repeated_block_when_it_does_not_close():
     assert r["block_closed"] is False
     assert r["residual_half_cycles"] == 2
     assert r["steady_state_damage_per_block"] == pytest.approx(0.001, rel=1e-12)
-    assert r["repeats_to_failure"] == pytest.approx(1000.4375, rel=1e-12)
+    assert r["equivalent_blocks_to_failure"] == pytest.approx(1000.4375, rel=1e-12)
     assert any("does not close" in w for w in r["warnings"])
 
 
@@ -228,6 +228,26 @@ def test_a_single_loop_block_repeats_once_per_pass():
                               mean_stress_correction="none")
     assert r["steady_state_damage_per_block"] == pytest.approx(1e-3, rel=1e-12)
     assert r["repeats_to_failure"] == pytest.approx(1000.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("cycles,intercept", [(1000, 1000), (27, 300)])
+def test_unit_damage_stops_in_first_pass(cycles, intercept):
+    # cycles * (100/intercept)^3 = 1. Even a precise sum of 27 rounded
+    # contributions of (1/3)^3 can fall just short of unity.
+    r = rainflow_miner_damage([0, 100] * cycles + [0] * 8000, 3, intercept, "none")
+    assert r["damage"] == pytest.approx(1.0, abs=1e-15)
+    assert r["repeats_to_failure"] is None
+    assert any("first pass" in w for w in r["warnings"])
+
+
+def test_equivalent_blocks_do_not_locate_failure_within_a_pass():
+    history = [0, 100] * 3071 + [0] * 34817 + [100]
+    r = rainflow_miner_damage(history, 3, 1600, "none")
+    # Each cycle consumes 1/4096. The next 2049 samples add 1024.5 cycles.
+    assert r["damage"] == 3071.5 / 4096
+    assert r["repeats_to_failure"] is None
+    assert r["equivalent_blocks_to_failure"] == 1 + 1024.5 / 3072
+    assert any("within" in item for item in r["not_established"])
 
 
 def test_failure_inside_the_first_pass_reports_no_repeat_count():

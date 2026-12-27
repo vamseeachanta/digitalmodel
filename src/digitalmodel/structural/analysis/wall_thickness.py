@@ -28,6 +28,7 @@ import logging
 import numpy as np
 
 from digitalmodel import codes as _codes
+from digitalmodel.common import validate as _validate
 from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
 from digitalmodel.common.limits import within_limit
 
@@ -195,8 +196,12 @@ class PipeGeometry:
             ("corrosion_allowance", "Corrosion allowance"),
             ("fabrication_tolerance", "Fabrication tolerance"),
         ):
-            if not math.isfinite(getattr(self, field_name)):
+            # real() refuses bool, np.bool_, complex, text and None: True
+            # would otherwise be read as a 1 m diameter, wall or allowance.
+            value = _validate.real(label, getattr(self, field_name))
+            if not math.isfinite(value):
                 raise ValueError(f"{label} must be finite")
+            setattr(self, field_name, value)
         if self.outer_diameter <= 0:
             raise ValueError("Outer diameter must be positive")
         if self.wall_thickness <= 0:
