@@ -29,7 +29,7 @@ ROW = {
 CITATION = {
     "title": "Invented buoyancy fixture", "publisher": "Synthetic fixture",
     "url": None, "catalogue_number": "synthetic-fixture",
-    "revision": "synthetic", "date": "2026-11-13", "page": "fixture 1",
+    "revision": "synthetic", "date": "2026-11-13", "page": "fixture 1, water_density_kg_m3=1025, gravity_m_s2=9.81",
     "table": None, "source_class": "synthetic_fixture",
     "reuse_terms": "Invented test data only; unsuitable for engineering use",
 }
@@ -160,3 +160,19 @@ def test_registered_identifier_needs_explicit_engineering_checks(tmp_path, monke
     monkeypatch.setattr(catalogues, "DATABASES", catalogues.DATABASES | {"future_catalogue"})
     with pytest.raises(catalogues.CatalogueValidationError, match="no engineering checks for database"):
         catalogues.load_database("future_catalogue", tmp_path, allow_synthetic=True)
+
+
+def test_audit_buoyancy_cannot_exceed_displaced_water(catalogue):
+    # Full external cylinder: (1025 * pi * 0.8^2 * 2 / 4 - 200) * 9.81 N.
+    row = catalogue[1]["records"][0]
+    row["net_buoyancy_n"] = 8146
+    assert save_and_load(catalogue)[0]["net_buoyancy_n"] == 8146
+    row["net_buoyancy_n"] = 50000
+    with pytest.raises(catalogues.CatalogueValidationError, match="buoyancy"):
+        save_and_load(catalogue)
+
+
+def test_audit_buoyancy_requires_rating_conditions(catalogue):
+    catalogue[2]["citations"]["fixture-source"]["page"] = "fixture 1"
+    with pytest.raises(catalogues.CatalogueValidationError, match="water_density_kg_m3"):
+        save_and_load(catalogue)

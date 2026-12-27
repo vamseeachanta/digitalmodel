@@ -52,6 +52,7 @@ class MooringSegment(BaseModel):
         diameter: Nominal diameter (m).
         length: Segment length (m).
         grade: Chain grade (for chain segments only).
+        chain_construction: Selects the chain mass coefficient. Omission keeps the legacy mass.
         breaking_load: Minimum breaking load (kN). For wire/polyester.
         axial_stiffness: Override axial stiffness EA (kN).
         segment_length: FE mesh target segment length (m). Default 5.0.
@@ -64,6 +65,7 @@ class MooringSegment(BaseModel):
     type: MooringSegmentType = Field(..., description="Segment material type")
     diameter: float = Field(..., gt=0, description="Nominal diameter (m)")
     length: float = Field(..., gt=0, description="Segment length (m)")
+    chain_construction: Literal["studless", "studlink"] | None = None
     grade: ChainGrade | None = Field(default=None, description="Chain grade (chain only)")
     breaking_load: float | None = Field(default=None, gt=0, description="MBL (kN)")
     axial_stiffness: float | None = Field(default=None, gt=0, description="EA override (kN)")
@@ -118,6 +120,8 @@ class MooringSegment(BaseModel):
     @model_validator(mode="after")
     def validate_chain_grade(self) -> "MooringSegment":
         """Chain segments should have a grade."""
+        if self.type != MooringSegmentType.CHAIN and self.chain_construction is not None:
+            raise ValueError("chain_construction applies only to chain")
         if self.type == MooringSegmentType.CHAIN and self.grade is None:
             raise ValueError("Chain segments require 'grade' field")
         return self

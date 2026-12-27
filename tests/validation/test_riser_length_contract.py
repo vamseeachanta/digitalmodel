@@ -71,3 +71,15 @@ def test_invalid_length_contract_fails_closed(change):
     data.update(change)
     with pytest.raises(ValidationError):
         RiserLengthContract(**data)
+
+
+def test_audit_boolean_lengths_and_tolerance():
+    import numpy as np
+
+    for segments, total, tolerance in [
+        ([10], 11, np.bool_(True)), ([10], 11, np.array(True)),
+        (np.array([True]), 1, 0), ([1], np.bool_(True), 0),
+    ]:
+        with pytest.raises(ValidationError):
+            RiserLengthContract(segments_m=segments, total_m=total,
+                                absolute_tolerance_m=tolerance, units="m")

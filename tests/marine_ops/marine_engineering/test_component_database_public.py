@@ -255,6 +255,11 @@ def test_utf8_sidecar_preserves_source_name_in_c_locale(copied_data, monkeypatch
     provenance = json.loads(sidecar.read_bytes())
     name = 'Référence'
     provenance['sources']['moorpy']['name'] = name
+    excerpt = copied_data / 'sources' / 'moorpy_coefficients.json'
+    retained = json.loads(excerpt.read_bytes())
+    retained['source']['name'] = name
+    excerpt.write_text(json.dumps(retained, ensure_ascii=False), encoding='utf-8')
+    provenance['excerpt_sha256'] = hashlib.sha256(excerpt.read_bytes()).hexdigest()
     sidecar.write_text(json.dumps(provenance, ensure_ascii=False), encoding='utf-8')
 
     # Python selects UTF-8 mode and the default text encoding at startup.
@@ -288,3 +293,62 @@ def test_utf8_bom_sidecar_is_malformed_json(tmp_path):
     (tmp_path / 'provenance.json').write_text('{}', encoding='utf-8-sig')
     with pytest.raises(ValueError, match='provenance: malformed JSON:'):
         ComponentDatabase(tmp_path)
+
+
+@pytest.mark.parametrize("on_disk", [True, False])
+def test_audit_wire_mbl_bound_to_csv_and_coefficients(copied_data, on_disk):
+    from digitalmodel.data import mooring_component_schema as schema
+
+    tables, provenance = schema.load_tables(copied_data)
+    wire = tables["wire"]
+    assert wire.loc[0, "mbl"] == pytest.approx(1022000000 * 0.020**2 / 1000)
+    wire.loc[0, "mbl"] = 550
+    if on_disk:
+        path = copied_data / "wire_properties.csv"
+        wire.to_csv(path, index=False)
+        provenance["tables"]["wire"]["sha256"] = schema.sha256(path)
+        (copied_data / "provenance.json").write_text(json.dumps(provenance))
+        with pytest.raises(ValueError, match="mbl"):
+            schema.load_tables(copied_data)
+    else:
+        with pytest.raises(ValueError, match="CSV"):
+            schema.validate_provenance(copied_data, tables, provenance)
+
+
+@pytest.mark.parametrize("field", ["MBL_d2", "n_per_kn", "file", "formula"])
+def test_audit_derivation_must_match_excerpt(copied_data, field):
+    path = copied_data / "provenance.json"
+    p = json.loads(path.read_text())
+    record = p["rows"]["wire"][0]
+    if field == "MBL_d2":
+        record["coefficients"][field] *= 2
+    elif field == "file":
+        p["sources"]["moorpy"][field] = "other.yaml"
+    else:
+        record[field] = 1 if field == "n_per_kn" else "unrelated"
+    path.write_text(json.dumps(p))
+    with pytest.raises(ValueError, match="provenance"):
+        ComponentDatabase(copied_data)
+
+
+def test_audit_curated_part_number(copied_data):
+    from digitalmodel.data import mooring_component_schema as schema
+
+    path = copied_data / "chain_properties.csv"
+    with path.open("a") as stream:
+        stream.write("76,R4,studless,6000,493000,115,100,1,A,test,example,000123,\n")
+    manifest = copied_data / "provenance.json"
+    p = json.loads(manifest.read_text())
+    p["tables"]["chain"].update(row_count=1, sha256=schema.sha256(path))
+    p["rows"]["chain"] = [{"kind": "catalogue", "source": "moorpy",
+                           "identity": {"diameter": 76, "grade": "R4", "link_type": "studless"}}]
+    manifest.write_text(json.dumps(p))
+    assert schema.load_tables(copied_data)[0]["chain"].loc[0, "part_number"] == "000123"
+
+
+@pytest.mark.parametrize("specification", [None, {"material": None}])
+def test_audit_invalid_identity_filter(specification):
+    from digitalmodel.data.mooring_component_schema import find_provenance
+
+    with pytest.raises(ValueError, match="specification"):
+        find_provenance(ComponentDatabase().provenance, "wire", 20, specification)

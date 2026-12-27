@@ -80,9 +80,9 @@ class PowerLawProfile(CurrentProfile):
     label: str = field(default="power law")
 
     def __post_init__(self) -> None:
-        _check_speed(self.surface_speed, "surface_speed")
-        _check_positive(self.water_depth, "water_depth")
-        _check_positive(self.exponent, "exponent")
+        object.__setattr__(self, "surface_speed", _check_speed(self.surface_speed, "surface_speed"))
+        object.__setattr__(self, "water_depth", _check_positive(self.water_depth, "water_depth"))
+        object.__setattr__(self, "exponent", _check_positive(self.exponent, "exponent"))
 
     def speed(self, depth: float) -> float:
         s = self._check_depth(depth)
@@ -114,13 +114,13 @@ class TabulatedProfile(CurrentProfile):
     label: str = field(default="tabulated")
 
     def __post_init__(self) -> None:
-        _check_positive(self.water_depth, "water_depth")
+        object.__setattr__(self, "water_depth", _check_positive(self.water_depth, "water_depth"))
         z = np.asarray(self.depths, dtype=float)
         v = np.asarray(self.speeds_table, dtype=float)
         if z.ndim != 1 or z.size < 2 or z.size != v.size:
             raise ValueError("depths and speeds must be 1-D, equal length, at least 2 points")
-        if np.any(np.diff(z) <= 0):
-            raise ValueError("depths must increase strictly")
+        if not np.isfinite(z).all() or np.any(np.diff(z) <= 0):
+            raise ValueError("depths must be finite and increase strictly")
         if abs(z[0]) > 1e-9 or abs(z[-1] - self.water_depth) > 1e-9:
             raise ValueError("tabulated profile must run from depth 0 to the water depth")
         for i, value in enumerate(v):
@@ -149,7 +149,7 @@ class TabulatedProfile(CurrentProfile):
 
 def slab_profile(surface_speed: float, water_depth: float) -> TabulatedProfile:
     """Uniform speed from surface to seabed."""
-    _check_speed(surface_speed, "surface_speed")
+    surface_speed = _check_speed(surface_speed, "surface_speed")
     return TabulatedProfile((0.0, water_depth), (surface_speed, surface_speed), water_depth, label="slab")
 
 
@@ -165,13 +165,14 @@ def linear_shear_profile(
     ``shear_depth=None`` the shear runs over the full water depth. The
     DNV-RP-C205 wind-generated current is ``bottom_speed=0, shear_depth=d0``.
     """
-    _check_speed(surface_speed, "surface_speed")
-    _check_speed(bottom_speed, "bottom_speed")
+    surface_speed = _check_speed(surface_speed, "surface_speed")
+    bottom_speed = _check_speed(bottom_speed, "bottom_speed")
     water_depth = _check_positive(water_depth, "water_depth")
     L = water_depth if shear_depth is None else _check_positive(shear_depth, "shear_depth")
     if L >= water_depth:
         # shear reaches (or passes) the seabed: interpolate the seabed speed
-        vb = surface_speed + (bottom_speed - surface_speed) * water_depth / L
+        vb = bottom_speed if L == water_depth else (
+            surface_speed + (bottom_speed - surface_speed) * water_depth / L)
         return TabulatedProfile((0.0, water_depth), (surface_speed, vb), water_depth, label="linear shear")
     return TabulatedProfile(
         (0.0, L, water_depth), (surface_speed, bottom_speed, bottom_speed), water_depth, label="linear shear"

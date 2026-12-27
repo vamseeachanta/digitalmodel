@@ -41,10 +41,20 @@ def fsync_directory(path: Path) -> None:
         os.close(descriptor)
 
 
+def manifest_composition(root: dict[str, Any]) -> dict[str, Any]:
+    composition = root.get("composition")
+    if not isinstance(composition, dict) or not isinstance(composition.get("base"), dict):
+        raise ContractValidationError("invalid composition or base declaration")
+    components = composition.get("components")
+    if not isinstance(components, list) or not all(isinstance(c, dict) for c in components):
+        raise ContractValidationError("invalid composition components")
+    return composition
+
+
 def validate_manifest_declarations(root: dict[str, Any]) -> None:
     """Require the exact approved base, component set, paths, and load order."""
 
-    composition = root.get("composition", {})
+    composition = manifest_composition(root)
     base = composition.get("base", {})
     if (
         base.get("component_id") != "solver_neutral_base_v2"

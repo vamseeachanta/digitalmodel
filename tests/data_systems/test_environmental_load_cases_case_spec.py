@@ -451,3 +451,31 @@ def test_invalid_observation_never_becomes_a_case(monkeypatch, hs, period, mwd, 
         {"time_utc": _FIRST, "mwd_deg": mwd}])
     with pytest.raises(ValueError, match=f"not established.*{field}"):
         _operational()
+
+
+def test_audit_regional_depth_matches_base():
+    out = elc.regional_events("gom_west", 100, water_depth_m=1200, associated={
+        name: values["associated"] for name, values in EVENTS.items()})
+    cases = elc.generate_cases(rules=elc.load_rules(), rule_id="permanent-mooring-uls",
+                               return_period_years=100, headings=[0], alignments=ALIGNMENTS,
+                               basis_id="regional", **out)
+    with pytest.raises(CaseSpecError, match="water_depth_m"):
+        elc.to_case_specs(cases, BASE)
+
+
+def test_audit_zero_peak_period():
+    events = copy.deepcopy(EVENTS)
+    events["wave"]["extreme"]["tp_s"] = 0
+    with pytest.raises(ValueError, match="tp_s"):
+        elc.generate_cases(rules=elc.load_rules(), rule_id="permanent-mooring-uls",
+                           return_period_years=100, headings=[0], alignments=ALIGNMENTS,
+                           basis_id="synthetic", events=events)
+
+
+def test_audit_shared_base_mappings():
+    base = copy.deepcopy(BASE)
+    base["environment"]["wind"] = base["environment"]["current"] = {}
+    case = next(c for c in _cases() if c["load_case"]["alignment"] == "spread")
+    env = elc.to_case_specs([case], base)[0]["environment"]
+    assert env["wind"]["heading_deg"] == 30
+    assert env["current"]["heading_deg"] == 315

@@ -352,3 +352,24 @@ def test_preflight_performs_no_file_network_process_or_solver_access(
         context.setattr(builtins, "__import__", forbidden)
         result = check_monitoring_bindings(contract, *records)
     assert result["status"] == "binding-consistent"
+
+
+def test_audit_incomplete_equalities(contract):
+    records = _triplet(contract)
+    for field in _equalities(contract):
+        partial = copy.deepcopy(contract)
+        _equalities(partial).remove(field)
+        result = check_monitoring_bindings(partial, *records)
+        assert result["status"] == "binding-inconsistent"
+        assert result["diagnostics"][0]["code"] == "invalid_contract"
+
+
+def test_audit_array_versions(contract):
+    import numpy as np
+
+    candidate, receipt, envelope = _triplet(contract)
+    for version in (np.array([INTERFACE_VERSION]), np.array([])):
+        candidate["schema_version"] = version
+        result = check_monitoring_bindings(contract, candidate, receipt, envelope)
+        assert result["status"] == "binding-inconsistent"
+        assert result["diagnostics"][0]["code"] == "unsupported_schema_version"

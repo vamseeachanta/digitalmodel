@@ -95,3 +95,44 @@ def test_schema_refuses_eleven_monthly_sector_rows():
             region["wind_resource"]["monthly"]["sector_frequencies"].pop()
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate(data, schema)
+
+
+def _audit_wind(tmp_path, extra):
+    path = tmp_path / "hourly.csv.gz"
+    with gzip.open(path, "wt") as handle:
+        handle.write("time_utc,wspd_ms,wdir_deg\n")
+        for month in range(1, 13):
+            handle.write(f"2020-{month:02d}-01T00:00:00Z,5,0\n")
+        handle.write(extra)
+    return path
+
+
+@pytest.mark.parametrize("extra", [
+    "2020-01-01T01:00:00Z,-1,0", "2020-01-01T01:00:00Z,nan,0",
+    "2020-01-01T01:00:00Z,5,999", "2020-00-01T01:00:00Z,15,90",
+    "2020-13-01T01:00:00Z,15,90", "2020-02-30T01:00:00Z,15,90",
+])
+def test_audit_monthly_inputs(tmp_path, extra):
+    with pytest.raises(RegionalMetoceanError):
+        compute_monthly_wind(_audit_wind(tmp_path, extra))
+
+
+def test_audit_duplicate_hourly_wind(tmp_path):
+    from digitalmodel.data_systems.regional_metocean import compute_wind_resource
+
+    path = _audit_wind(tmp_path, "2020-01-01T00:00:00Z,10,0\n")
+    for reader in (compute_monthly_wind, compute_wind_resource):
+        with pytest.raises(RegionalMetoceanError, match="duplicate"):
+            reader(path)
+
+
+def test_audit_many_sectors_conserve_occurrence(tmp_path):
+    from digitalmodel.data_systems.regional_metocean import compute_wind_resource
+
+    rows = "".join(f"2020-01-{1+i//24:02d}T{i%24:02d}:00:00Z,{3+i%5},{i}\n"
+                   for i in range(1, 339))
+    path = _audit_wind(tmp_path, rows)
+    january = compute_monthly_wind(path, 360)["sector_frequencies"][0]
+    assert sum(january) == pytest.approx(1)
+    assert january[1] == pytest.approx(1 / 339)
+    assert sum(compute_wind_resource(path, 360)["sector_frequencies"]) == pytest.approx(1)

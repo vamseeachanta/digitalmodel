@@ -349,8 +349,11 @@ def summarise_current_profile(
     """
     import numpy as np
 
-    edges = [float(e) for e in bin_edges_m]
-    if len(edges) < 2 or edges != sorted(edges) or len(set(edges)) != len(edges):
+    try:
+        edges = validate.finite_values("bin_edges_m", bin_edges_m)
+    except (TypeError, ValueError) as exc:
+        raise RegionalMetoceanError(str(exc)) from exc
+    if edges.ndim != 1 or edges.size < 2 or np.any(edges[1:] <= edges[:-1]):
         raise RegionalMetoceanError("bin_edges_m must be at least two increasing values")
     if not 0 < min_coverage <= 1:
         raise RegionalMetoceanError("min_coverage must be in (0, 1]")
@@ -361,7 +364,9 @@ def summarise_current_profile(
     time, depth, u, v = arrays
     speed = np.hypot(u, v)
     valid = np.isfinite(speed) & np.isfinite(depth) & np.isfinite(time)
-    record_hours = int(np.unique(np.round(time[valid] * 24.0)).size)
+    # Allow one floating-point step for an exact hour stored as fractional days.
+    hours = np.nextafter(time[valid] * 24.0, np.inf)
+    record_hours = int(np.unique(np.floor(hours)).size)
     groups = []
     for lower, upper in zip(edges[:-1], edges[1:]):
         groups.append(((lower + upper) / 2.0, speed[valid & (depth >= lower) & (depth < upper)]))
@@ -475,9 +480,13 @@ def summarise_daily_current_file(
         means used (each daily mean is stamped 12:00 UTC, so one per day).
     """
     times, depths, us, vs = [], [], [], []
+    seen = set()
     with Path(path).open("r", encoding="utf-8", newline="") as handle:
         rows = csv.DictReader(handle)
-        next(rows, None)  # units line
+        units = next(rows, {})
+        if (units.get("time") != "UTC" or units.get("depth") != "m"
+                or any(units.get(key) != "cm s-1" for key in ("U_320", "V_321"))):
+            raise RegionalMetoceanError("expected ERDDAP current units UTC, m and cm s-1")
         for row in rows:
             if not 1.0 <= float(row["QCS_5300"]) <= 3.0:
                 continue
@@ -485,6 +494,9 @@ def summarise_daily_current_file(
             if abs(depth - depth_m) >= bin_half_width_m:
                 continue
             stamp = datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
+            if stamp in seen:
+                raise RegionalMetoceanError("duplicate daily current timestamp")
+            seen.add(stamp)
             times.append(stamp.timestamp() / 86400.0)
             depths.append(depth)
             us.append(float(row["U_320"]) / 100.0)
@@ -495,6 +507,38 @@ def summarise_daily_current_file(
     return summarise_current_profile(times, depths, us, vs, bin_edges_m=edges, min_coverage=1.0)
 
 
+def _hourly_wind(path: str | Path) -> Iterable[tuple[datetime, float, float | None]]:
+    seen = set()
+    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["wspd_ms"] == "":
+                continue
+            try:
+                stamp = datetime.fromisoformat(row["time_utc"].replace("Z", "+00:00"))
+                speed = float(row["wspd_ms"])
+                bearing = float(row["wdir_deg"]) if row["wdir_deg"] != "" else None
+            except ValueError as exc:
+                raise RegionalMetoceanError("invalid hourly wind timestamp or value") from exc
+            if stamp in seen:
+                raise RegionalMetoceanError("duplicate hourly wind timestamp")
+            seen.add(stamp)
+            if not math.isfinite(speed) or speed < 0:
+                raise RegionalMetoceanError("wind speeds must be finite and non-negative")
+            if bearing is not None and not 0 <= bearing <= 360:
+                raise RegionalMetoceanError("directions must contain bearings from 0 to 360 degrees")
+            yield stamp, speed, bearing
+
+
+def _sector_shares(directions: list[float], n_sectors: int) -> list[float]:
+    from digitalmodel.wind_energy.resource import sector_frequencies
+
+    shares = sector_frequencies(directions, n_sectors)
+    # Four-place rounding can accumulate more than the catalogue's 0.001 tolerance.
+    if n_sectors > 20:
+        return shares.tolist()
+    return [round(float(f), 4) for f in shares]
+
+
 def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> dict[str, Any]:
     """Long-term statistics of an hourly wind series (``time_utc, wspd_ms, wdir_deg`` columns).
 
@@ -502,18 +546,15 @@ def compute_wind_resource(path: str | Path = ISD_44008, n_sectors: int = 12) -> 
     standard deviation and the method-of-moments Weibull. The maximum
     likelihood Weibull is fitted to the non-calm hours only (it cannot take a
     zero speed); the calm share is reported beside it. Direction sectors are
-    centred on north and count the hours that carry a direction. The four-decimal
-    frequencies support 1 to 10,000 sectors.
+    centred on north and count the hours that carry a direction. Frequencies retain full
+    precision above 20 sectors.
     """
     speeds, directions, years = [], [], set()
-    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if row["wspd_ms"] == "":
-                continue
-            speeds.append(float(row["wspd_ms"]))
-            years.add(datetime.fromisoformat(row["time_utc"]).year)
-            if row["wdir_deg"] != "":
-                directions.append(float(row["wdir_deg"]))
+    for stamp, speed, bearing in _hourly_wind(path):
+        speeds.append(speed)
+        years.add(stamp.year)
+        if bearing is not None:
+            directions.append(bearing)
     return _wind_statistics(speeds, directions, years, n_sectors, hours_per_sample=1)
 
 
@@ -567,7 +608,6 @@ def _wind_statistics(
     from digitalmodel.wind_energy.resource import (
         fit_weibull_mle,
         fit_weibull_moments,
-        sector_frequencies,
     )
 
     if type(hours_per_sample) is not int or hours_per_sample not in (1, 24):
@@ -612,8 +652,7 @@ def _wind_statistics(
         "weibull_moments_all": {"k": round(float(moments.k), 4),
                                 "scale_m_s": round(float(moments.A), 3)},
         "direction_sector_count": n_sectors,
-        "sector_frequencies": [round(float(f), 4)
-                               for f in sector_frequencies(directions, n_sectors)],
+        "sector_frequencies": _sector_shares(directions, n_sectors),
     }
 
 
@@ -629,21 +668,15 @@ def compute_monthly_wind(path: str | Path, n_sectors: int = 12) -> dict[str, lis
     A month with no hours, or no direction, is refused: its values are not
     established.
     """
-    from digitalmodel.wind_energy.resource import sector_frequencies
-
     hours, sums, peaks = [0] * 12, [0.0] * 12, [0.0] * 12
     directions: list[list[float]] = [[] for _ in range(12)]
-    with gzip.open(Path(path), "rt", encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            if row["wspd_ms"] == "":
-                continue
-            month = int(row["time_utc"][5:7]) - 1
-            speed = float(row["wspd_ms"])
-            hours[month] += 1
-            sums[month] += speed
-            peaks[month] = max(peaks[month], speed)
-            if row["wdir_deg"] != "":
-                directions[month].append(float(row["wdir_deg"]))
+    for stamp, speed, bearing in _hourly_wind(path):
+        month = stamp.month - 1
+        hours[month] += 1
+        sums[month] += speed
+        peaks[month] = max(peaks[month], speed)
+        if bearing is not None:
+            directions[month].append(bearing)
     empty = [i + 1 for i, h in enumerate(hours) if h == 0]
     if empty:
         raise RegionalMetoceanError(f"no hours in month(s) {empty} of {Path(path).name}")
@@ -655,8 +688,7 @@ def compute_monthly_wind(path: str | Path, n_sectors: int = 12) -> dict[str, lis
         "mean_m_s": [round(total / h, 3) for total, h in zip(sums, hours)],
         "max_m_s": [round(peak, 3) for peak in peaks],
         "direction_hours": [len(d) for d in directions],
-        "sector_frequencies": [[round(float(f), 4) for f in sector_frequencies(d, n_sectors)]
-                               for d in directions],
+        "sector_frequencies": [_sector_shares(d, n_sectors) for d in directions],
     }
 
 

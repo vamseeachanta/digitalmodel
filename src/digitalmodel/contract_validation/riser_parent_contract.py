@@ -18,6 +18,7 @@ import yaml  # type: ignore[import-untyped]
 from .errors import ContractValidationError
 from .riser_manifest_rules import (
     fsync_directory,
+    manifest_composition,
     resolve_bound_path,
     validate_manifest_declarations,
 )
@@ -55,7 +56,7 @@ _UniqueKeySafeLoader.add_constructor(
 def _parse_yaml(data: bytes, label: str) -> dict[str, Any]:
     try:
         value = yaml.load(data, Loader=_UniqueKeySafeLoader)  # nosec B506
-    except (UnicodeError, yaml.YAMLError) as exc:
+    except (ValueError, yaml.YAMLError) as exc:
         raise ContractValidationError(f"cannot load YAML {label}: {exc}") from exc
     if not isinstance(value, dict):
         raise ContractValidationError(f"YAML root must be a mapping: {label}")
@@ -95,7 +96,7 @@ def _read_manifest(path: Path) -> tuple[dict[str, Any], tuple[int, int]]:
 
 
 def _bound_declarations(root: dict[str, Any]) -> list[dict[str, Any]]:
-    composition = root.get("composition", {})
+    composition = manifest_composition(root)
     declarations = [composition.get("base", {})]
     declarations.extend(composition.get("components", []))
     declarations.extend(

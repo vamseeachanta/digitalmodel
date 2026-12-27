@@ -114,3 +114,21 @@ def test_cases_carry_the_daily_averaging_and_gebco_depth(catalogue):
     for profile in _profiles(catalogue).values():
         assert "daily means" in profile["averaging"]
         assert "GEBCO" in profile["not_established"]
+
+
+def test_audit_current_units(tmp_path):
+    path = tmp_path / "current.csv"
+    path.write_text("time,depth,U_320,V_321,QCS_5300\nUTC,m,m/s,m/s,\n"
+                    "2020-01-01T12:00:00Z,10,0.3,0.4,1\n")
+    with pytest.raises(RegionalMetoceanError, match="units"):
+        summarise_daily_current_file(path, depth_m=10)
+
+
+def test_audit_duplicate_daily_current(tmp_path):
+    path = tmp_path / "current.csv"
+    path.write_text("time,depth,U_320,V_321,QCS_5300\nUTC,m,cm s-1,cm s-1,\n"
+                    "2020-01-01T12:00:00Z,10,30,40,1\n"
+                    "2020-01-02T12:00:00Z,10,60,80,1\n"
+                    "2020-01-01T12:00:00Z,10,30,40,1\n")
+    with pytest.raises(RegionalMetoceanError, match="duplicate"):
+        summarise_daily_current_file(path, depth_m=10)

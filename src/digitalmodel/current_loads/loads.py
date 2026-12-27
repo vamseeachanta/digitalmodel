@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from digitalmodel.current_loads.profiles import CurrentProfile, _check_positive
+from digitalmodel.current_loads.profiles import CurrentProfile, _check_positive, _check_speed
 
 #: Sea water density, kg/m3 (register key ``fluid.seawater_density``).
 RHO_SEAWATER = 1025.0
@@ -37,10 +37,9 @@ def drag_per_metre(speed: float, diameter: float, cd: float, rho: float = RHO_SE
 
 def reynolds_number(speed: float, diameter: float, nu: float = NU_SEAWATER) -> float:
     """Re = V D / nu for in-line speed ``speed`` >= 0 (m/s)."""
-    _check_positive(diameter, "diameter")
-    _check_positive(nu, "nu")
-    if not math.isfinite(speed) or speed < 0:
-        raise ValueError(f"speed must be finite and >= 0, got {speed}")
+    diameter = _check_positive(diameter, "diameter")
+    nu = _check_positive(nu, "nu")
+    speed = _check_speed(speed, "speed")
     return speed * diameter / nu
 
 
@@ -71,11 +70,12 @@ def member_load(
     rho: float = RHO_SEAWATER,
 ) -> MemberLoad:
     """Integrated drag force and moments on a vertical member from ``s_top`` to ``s_bottom``."""
-    _check_positive(diameter, "diameter")
-    _check_positive(cd, "cd")
-    _check_positive(rho, "rho")
+    diameter = _check_positive(diameter, "diameter")
+    cd = _check_positive(cd, "cd")
+    rho = _check_positive(rho, "rho")
     d = profile.water_depth
-    s_bottom = d if s_bottom is None else s_bottom
+    s_top = profile._check_depth(s_top)
+    s_bottom = d if s_bottom is None else profile._check_depth(s_bottom)
     i0, i1 = profile.integrals(s_top, s_bottom)
     k = 0.5 * rho * cd * diameter
     force = k * i0

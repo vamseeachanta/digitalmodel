@@ -124,3 +124,18 @@ def test_loader_refuses_a_decreasing_statistic(tmp_path):
     (tmp_path / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(RegionalMetoceanError, match="increase"):
         load_regional_metocean(tmp_path)
+
+
+def test_audit_half_hours_are_distinct():
+    for start in (0.0, 0.5):
+        _, hours = summarise_current_profile(
+            (np.arange(48) + start) / 24, [5] * 48, [0.3] * 48, [0.4] * 48,
+            bin_edges_m=[0, 10], min_coverage=1)
+        assert hours == 48
+
+
+@pytest.mark.parametrize("edge", [np.nan, np.inf])
+def test_audit_invalid_depth_edge(edge):
+    with pytest.raises(RegionalMetoceanError, match="bin_edges_m"):
+        summarise_current_profile([0, 1], [5, 15], [0.5, 1], [0, 0],
+                                  bin_edges_m=[0, 10, edge], min_coverage=1)
