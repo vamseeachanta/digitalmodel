@@ -180,9 +180,12 @@ def estimate_opex(
     True
     """
     # --- Validation ---
+    # #7104 F1: a host-type string reached ``host_type.value`` and raised
+    # AttributeError (an unknown one raised KeyError); coerce as estimate_capex does.
+    host_type = HostType(host_type)
     # #6299: NaN passed the <= / < checks and gave a NaN OPEX.
-    _v.finite("production_capacity_bopd", production_capacity_bopd)
-    _v.finite("field_age_years", field_age_years)
+    production_capacity_bopd = _v.finite("production_capacity_bopd", production_capacity_bopd)
+    field_age_years = _v.finite("field_age_years", field_age_years)
     if production_capacity_bopd <= 0:
         raise ValueError(
             f"production_capacity_bopd must be positive, got {production_capacity_bopd!r}. "

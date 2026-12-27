@@ -90,7 +90,7 @@ def solve_catenary(span: float, rise: float, length: float, w: float, ea: float,
     ``L + (V L - w L^2 / 2) / EA`` equals the rise, so ``H = 0`` and
     ``V = EA (rise - L) / L + w L / 2``, with ``H`` from the near-vertical
     limit ``span = H (ln(V / Va) / w + L / EA)``. A vertical line whose anchor end
-    would carry less than zero tension (slack) is refused. A taut line whose
+    would carry zero or negative tension (slack) is refused. A taut line whose
     chord is longer than ``length`` starts from the bar tension along the
     chord, which lets a near-vertical tendon converge.
     """
@@ -103,10 +103,12 @@ def solve_catenary(span: float, rise: float, length: float, w: float, ea: float,
                 raise ValueError(f"{name} must be finite and > 0, got {value}")
         v = ea * (rise - length) / length + 0.5 * w * length
         va = v - w * length
-        if va <= 0.0:
+        # Compare lengths before subtraction roundoff is amplified by EA / L.
+        hanging = length + 0.5 * w * length ** 2 / ea
+        if rise <= hanging + math.ulp(hanging) or va <= 0.0:
             raise ValueError(
-                f"vertical line is slack: anchor-end tension {va:.6g} N <= 0 "
-                f"for rise {rise} m and length {length} m; a slack tendon is not modelled")
+                f"vertical line is slack: rise {rise} m does not exceed the "
+                f"hanging length {hanging} m within roundoff")
         # Near vertical, asinh(V/H) = ln(2V/H) to (H/V)^2, so the span is
         # H (ln(V/Va) / w + L / EA); V is the bar tension to the same order.
         return span / (math.log(v / va) / w + length / ea), v
@@ -123,6 +125,10 @@ def solve_catenary(span: float, rise: float, length: float, w: float, ea: float,
         return [x - span, z - rise]
 
     sol, info, ier, msg = fsolve(residual, guess, full_output=True, xtol=1e-12)
+    # MINPACK can stall at a root. Check both endpoint errors in metres
+    # and return the forces used by residual, including its horizontal offset.
+    if ier in (4, 5) and np.max(np.abs(info["fvec"])) <= 1e-9:
+        return abs(sol[0]) + 1e-6, abs(sol[1])
     if ier != 1:
         raise RuntimeError(f"catenary did not converge: {msg}")
     return abs(sol[0]), abs(sol[1])
@@ -149,6 +155,7 @@ class Model:
     radiation_added_mass: tuple = ()
     # Global seabed elevation (m); None where the anchors are taken to rest on it.
     seabed_z: float | None = None
+    buoyancy_xy: tuple[float, float] = (0.0, 0.0)  # hull axes, m
 
 
 def model_from_spec(spec: dict) -> Model:
@@ -191,7 +198,7 @@ def model_from_spec(spec: dict) -> Model:
         mbl=None if lt.minimum_breaking_load is None else lt.minimum_breaking_load * KILO,
         radiation_added_mass=tuple((entry.period, np.array(entry.added_mass) * KILO)
                                    for entry in hull.radiation),
-        seabed_z=-depth)
+        seabed_z=-depth, buoyancy_xy=tuple(hull.centre_of_buoyancy[:2]))
 
 
 def rotation(rx: float, ry: float, rz: float) -> np.ndarray:
@@ -240,9 +247,11 @@ def mooring_loads(model: Model, q: np.ndarray) -> tuple[np.ndarray, list[dict]]:
 def hydro_and_weight(model: Model, q: np.ndarray) -> np.ndarray:
     """Linear hydrostatic plus weight load about the origin (global axes)."""
     load = np.zeros(6)
-    load[2] = model.rho * model.g * model.volume - model.mass * model.g
-    load[4] = model.mass * model.g * model.cog[0]  # weight lever arm at zero pitch
-    load[3] = -model.mass * model.g * model.cog[1]
+    buoyancy = model.rho * model.g * model.volume
+    weight = model.mass * model.g
+    load[2] = buoyancy - weight
+    load[4] = weight * model.cog[0] - buoyancy * model.buoyancy_xy[0]
+    load[3] = buoyancy * model.buoyancy_xy[1] - weight * model.cog[1]
     restoring = model.k_hydro @ np.array([q[2], q[3], q[4]])
     load[2] -= restoring[0]
     load[3] -= restoring[1]
@@ -434,7 +443,8 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
                     infinite_frequency_added_mass: bool = False) -> dict:
     """Coupled surge-heave-pitch and uncoupled yaw periods (s).
 
-    By default the added mass is taken at each mode's own frequency. With
+    By default each final modal frequency must lie within the radiation
+    table, including its zero-frequency endpoint. With
     ``infinite_frequency_added_mass`` the infinite-frequency matrix is used
     for every mode, which reproduces time-domain models whose radiation
     memory does not recover the low-frequency added mass. In both cases the
@@ -471,6 +481,8 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
     if (isinstance(iterations, bool) or not isinstance(iterations, numbers.Integral)
             or iterations < 1):
         raise ValueError(f"iterations must be a positive integer, got {iterations!r}")
+    if not isinstance(infinite_frequency_added_mass, bool):
+        raise ValueError("infinite_frequency_added_mass must be boolean")
     check_spec_radiation(model, data)
     if infinite_frequency_added_mass:
         a_inf = model.rho * np.array(
@@ -479,6 +491,10 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
         def added(omega: float) -> np.ndarray:
             return a_inf
     else:
+        rows = data["hydrodynamics"]["radiation_by_period_nondimensional"]["value"]
+        if not rows:
+            raise ValueError("natural periods require finite-frequency radiation rows")
+        shortest = min(row[0] for row in rows)
         added = added_mass_function(data, model.rho)
     stiffness = mooring_stiffness(model, q0)
     stiffness[2:5, 2:5] += model.k_hydro
@@ -513,6 +529,13 @@ def natural_periods(model: Model, data: dict, q0: np.ndarray, iterations: int = 
                                            blocks, iterations)}
     else:
         six = {"basis": "blocks uncoupled", "cross_terms": [], "periods": blocks}
+    # Trial frequencies may start outside the table. Only report supported roots.
+    if not infinite_frequency_added_mass:
+        for modes in (periods, lateral, six["periods"]):
+            for name, t in modes.items():
+                if t < shortest and not math.isclose(t, shortest, rel_tol=0, abs_tol=1e-9):
+                    raise ValueError(f"{name} period {t:g} s is below the shortest "
+                                     f"radiation period {shortest:g} s")
     return {"periods": periods, "mooring_stiffness": stiffness - _hydro6(model),
             "yaw_coupling": coupling, "coupled_periods_6dof": six}
 
@@ -521,6 +544,11 @@ def _cross_block_terms(stiffness: np.ndarray, masses: list[np.ndarray]) -> list[
     """Terms joining surge-heave-pitch to sway-roll-yaw above 1e-9 of their diagonal."""
     found = []
     for prefix, matrices in (("K", [stiffness]), ("M", masses)):
+        for matrix in matrices:
+            missing = np.argwhere(~np.isfinite(matrix))
+            if missing.size:
+                i, j = missing[0]
+                raise ValueError(f"{prefix}{i + 1}{j + 1} must be finite to assess coupling")
         for i in (0, 2, 4):
             for j in (1, 3, 5):
                 if any(abs(x[i, j]) > 1e-9 * math.sqrt(abs(x[i, i] * x[j, j]))
