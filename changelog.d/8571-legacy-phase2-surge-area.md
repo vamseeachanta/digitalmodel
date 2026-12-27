@@ -1,0 +1,1 @@
+- The legacy phase 2 validation script now refers the surge current reference force to L × T (7,260 m²), as the active phase 2 case does, instead of B × T (1,320 m²). Its head-current surge reference rises from 1,598.23 kN to 8,790.27 kN (#8571).
