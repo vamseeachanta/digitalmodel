@@ -86,8 +86,9 @@ def line_working_limit_kn(
     (``digitalmodel.common.validate.positive``); booleans, NaN, None, complex, timedelta and text are refused.
 
     A fraction on ship design MBL (MEG4) uses the lesser of the ship design MBL and the fitted line's MBL. OCIMF
-    MEG4 asks for a line design break force of 100 to 105 % of ship design MBL, so a compliant line leaves the
-    limit at fraction x ship design MBL; a weaker fitted line cannot carry more than fraction x its own MBL.
+    MEG4 (2018) is cited for a line design break force of 100 to 105 % of ship design MBL (assumed: the clause is
+    not confirmed from the book), so a compliant line leaves the limit at fraction x ship design MBL; a weaker
+    fitted line cannot carry more than fraction x its own MBL.
     """
     mbl_kn = positive("the line MBL (mbl_kn)", mbl_kn)
     if fraction.value > 1 or (strength_factor and strength_factor.value > 1):
