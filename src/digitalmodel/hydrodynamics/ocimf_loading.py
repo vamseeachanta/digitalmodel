@@ -149,17 +149,23 @@ class OCIMFLoading:
 
         With q = 0.5 · ρ · V², L = length overall, B = beam, T = draft:
 
-        - Fx = q · (B · T) · Cx, Cx = 0.45 + 0.1 · |cos θ|, times 0.3 when
-          45° <= |θ| <= 135° (θ wrapped to [-180°, 180°))
-        - Fy = q · (L · T) · Cy, Cy = 1.2 + 0.4 · |cos θ|
+        - Fx = q · (B · T) · Cx · sign(cos θ), Cx = 0.45 + 0.1 · |cos θ|,
+          times 0.3 when 45° <= |θ| <= 135° (θ wrapped to [-180°, 180°))
+        - Fy = q · (L · T) · Cy · sign(sin θ), Cy = 1.2 + 0.4 · |cos θ|
         - Mz = q · (L · T) · L · Cmz, Cmz = 0.4 · sin θ · (1 + |cos θ|)
+
+        Zero-component convention: sign(x) = 0 when |x| < 1e-12, so Fy = 0
+        at 0° and 180° and Fx = 0 at 90° and 270°. Fx is positive for a head
+        current (0°) and negative for a stern current (180°); Fy is positive
+        at 90° and negative at 270°.
 
         The surge coefficient is normalised on the frontal underwater area
         B · T, not on L · T (#8571). These coefficients are uncited empirical
         screening values, not OCIMF tabulated coefficients. OCIMF C_Xc is
-        normalised on L_BP · T (assumed here, as in Oh, Ham & Ku (2020),
-        Eq. 7; the OCIMF text was not reopened), so OCIMF C_Xc values must
-        not be used with this B · T basis, nor these Cx values with L · T. The
+        applied to L_BP · T (OCIMF, Estimating the Environmental Loads on
+        Anchoring Systems, 2010, §4.2.1 step 5; also Oh, Ham & Ku (2020),
+        Eq. 7), so OCIMF C_Xc values must not be used with this B · T
+        basis, nor these Cx values with L · T. The
         result reports the areas used under ``reference_areas_m2`` and
         ``coefficient_basis``.
 

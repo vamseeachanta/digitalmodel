@@ -99,3 +99,24 @@ def test_band_edge_built_from_tenths_counts_as_on_the_edge(steps):
     exact = round(direction)
     assert _load(1.5, direction)["Fx_surge_N"] == pytest.approx(
         _load(1.5, float(exact))["Fx_surge_N"], rel=1e-9)
+
+
+def test_docstring_equations_carry_both_direction_factors():
+    # Review round 2: Fx needs sign(cos theta), Fy needs sign(sin theta),
+    # with the zero-component convention stated.
+    doc = OCIMFLoading.current_load.__doc__
+    assert "Fx = q · (B · T) · Cx · sign(cos θ)" in doc
+    assert "Fy = q · (L · T) · Cy · sign(sin θ)" in doc
+    assert "sign(x) = 0 when |x| < 1e-12" in doc
+
+
+@pytest.mark.parametrize("direction, fx, fy", [
+    (0.0, 456_637.5, 0.0),
+    (90.0, 0.0, 6_642_000.0),
+    (180.0, -456_637.5, 0.0),
+    (270.0, 0.0, -6_642_000.0),
+])
+def test_axis_headings_have_signed_and_zero_components(direction, fx, fy):
+    load = _load(1.5, direction)
+    assert load["Fx_surge_N"] == pytest.approx(fx, rel=1e-12, abs=1e-6)
+    assert load["Fy_sway_N"] == pytest.approx(fy, rel=1e-12, abs=1e-6)
