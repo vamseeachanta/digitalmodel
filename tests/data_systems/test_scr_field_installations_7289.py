@@ -98,3 +98,36 @@ def test_register_lists_the_dataset_with_its_row_count() -> None:
     rows = json.loads(register.read_text(encoding="utf-8"))["rows"]
     entry = next(row for row in rows if row["path"] == "data/scr_field_installations/data.json")
     assert (entry["count"], entry["status"]) == (2, "populated")
+
+
+NULL_GAPS = (
+    ("service_fluid", "export_product"), ("nominal_size_in", "nominal_size"),
+    ("riser_count", "riser_count"), ("top_termination", "top_termination"),
+    ("first_installed_year", "installation_year"),
+)
+
+
+def test_shipped_rows_explain_every_null_field() -> None:
+    # The shipped catalogue carries all five fields on every row, and each
+    # null one has its gap, so the loader's gap check accepts it.
+    schema = json.loads((DATA / "schema.json").read_text(encoding="utf-8"))
+    required = schema["properties"]["records"]["items"]["required"]
+    document = json.loads((DATA / "data.json").read_text(encoding="utf-8"))
+    nulls = 0
+    for row in document["records"]:
+        for field, gap in NULL_GAPS:
+            assert field in required
+            assert field in row
+            if row[field] is None:
+                nulls += 1
+                assert gap in row["gaps"]
+    assert nulls == 5
+    assert len(load_scr_field_installations(DATA)) == len(document["records"])
+
+
+@pytest.mark.parametrize("field", [field for field, _ in NULL_GAPS])
+def test_row_lacking_a_gap_field_is_refused_by_the_schema(tmp_path: Path, field: str) -> None:
+    directory = _copy(tmp_path)
+    _rewrite(directory, lambda rows: rows[0].pop(field))
+    with pytest.raises(CatalogueValidationError, match="required"):
+        load_scr_field_installations(directory)

@@ -200,3 +200,12 @@ def test_whole_number_return_periods_are_accepted(catalogue, good):
 def test_region_id_must_be_text(catalogue, bad):
     with pytest.raises(RegionalMetoceanError, match="region_id"):
         extreme_values(catalogue, bad, 50)
+
+
+def test_shipped_hywind_region_triggers_the_assumed_default():
+    # Pins the shipped data the loader's setdefault keys on: only the Buchan
+    # Deep region cites the Hywind design basis, by exactly this identifier.
+    data = json.loads((DATA_DIR / "data.json").read_text(encoding="utf-8"))
+    hywind = [r["id"] for r in data["regions"]
+              if r["citation_id"] == "hywind_buchan_deep_mdb_rev2"]
+    assert hywind == [REGION]
