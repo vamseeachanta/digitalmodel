@@ -21,7 +21,7 @@ SPEC = kit.ReportSpec(
     title="Asset integrity assessment module analysis",
     subtitle="Paris-law crack growth and Level 1 and 2 wall-thickness screens",
     package=PACKAGE,
-    reviewed_revision="525c112ef69daa0062b1e25d39eddb4d1a875079",
+    reviewed_revision="3818d08ec30fb68db6ecd7cf8b27f4c915cc28f6",
     builder="scripts/reports/build_assessment_module_report.py",
     report_test="tests/reporting/test_assessment_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in (
@@ -317,14 +317,15 @@ def sections(data):
         "withhold acceptance. A failing RSF keeps its failure verdict.</p>"
         "<p>F4 (fixed). Projection now checks both wall bases and FCA, and requires a complete "
         "grid with physical pitch or length. Text and boolean readings are refused. Missing "
-        "cells cannot establish a favourable screen. Circumferential extent, supplemental "
+        "cells, including an entirely missing column, are reported as unmeasured and "
+        "cannot establish a favourable screen. Circumferential extent, supplemental "
         "loads and complete Part 5 qualification remain NOT_EVALUATED [S].</p>"
         "<p>NOT_EVALUATED: Paris constants and thresholds for any material; SMYS, allowable stresses, design factors, location class and joint factors for any real pipe or vessel; the ΔK(a) history, which the caller supplies from FE or handbook solutions; near-threshold and short-crack behaviour; code acceptance under API 579-1/ASME FFS-1, BS 7910 or DNV-RP-C210.</p>",
         "<p>The next revision should extend the report to <code>level3_escalation</code>, then <code>crack_fad</code> and <code>fe_crack_screen</code>, then the other fitness-for-service modules one at a time (F1).</p>",
         f"<ul><li>[G] {kit.source_link(PACKAGE + '/fe_crack_growth.py')}: piecewise-linear Paris integration; AFGROW Handbook for Damage Tolerant Design (2002), section 2.2.5, Eq. 2.2.7, as cited in the module.</li>"
         f"<li>[L] {kit.source_link(PACKAGE + '/level1_screener.py')} and {kit.source_link('src/digitalmodel/common/limits.py')}: ASME B31.8-2022 §841.1.1, ASME B31.4-2022 §403.2.1 and ASME BPVC Section VIII Div 1-2023 UG-27(c)(1), as cited in the module; equality tolerance.</li>"
         f"<li>[S] {kit.source_link(PACKAGE + '/level2_engine.py')} and {kit.source_link(REVIEW_TEST)}. "
-        "API 579-1/ASME FFS-1 (2021), Part 4 §4.4.2 and Part 5 §5.4, Eq. (5.13), as cited "
+        "API 579-1/ASME FFS-1 (2021), Part 4 §4.4.3 and Part 5 §5.4.3 (Level 2), Eq. (5.13), as cited "
         "by the engine. Clause correspondence, mask, wall bases, simplified Folias model "
         f"and limits are assumed. See the {kit.source_link(AUDIT, 'public qualification audit')}.</li>"
         f'<li>[P] {kit.source_link(METAL_LOSS, "Synthetic metal-loss input")} and '

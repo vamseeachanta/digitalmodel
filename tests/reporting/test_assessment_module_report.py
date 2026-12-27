@@ -192,3 +192,13 @@ def test_rendered_f2_ratio_matches_independent_value():
     ratio = (17060.0 / 16910.0 - 1.0) * 100.0
     assert f"{ratio:.1f} %" == "0.9 %"
     assert "this gives 0.9 % more thickness than R = OD/2 − t" in page
+
+
+def test_level2_source_cites_the_level2_clauses():
+    # ASME FFS-1 (2021) contents: §4.4.2 and §5.4.2 are Level 1; §4.4.3 and §5.4.3 Level 2.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    source = (ROOT / "src/digitalmodel/asset_integrity/assessment/level2_engine.py").read_text(
+        encoding="utf-8")
+    for text in (page, source):
+        assert "§4.4.3 and Part 5 §5.4.3" in text
+        assert "§4.4.2" not in text
