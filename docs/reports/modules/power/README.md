@@ -4,7 +4,7 @@ The [module report](index.html) reviews `microgrid/droop_control` in `src/digita
 It works the droop curves by hand, shares an island load between two
 generators and recommends droop settings for a target split. It also sweeps
 the island load to the total rating and beyond. It records six corrected findings
-and the common no-load frequency assumption.
+and F7, the no-load frequency setting (revision G).
 
 Revision C reviews `analysis/load_flow`: a lossless two-bus load flow is solved in
 closed form from 1 pu to past the 5 pu transfer limit. It records two fixed
@@ -22,6 +22,10 @@ energy actually delivered in kWh.
 Revision F fixes F10 except PV reactive limits: a non-converged load flow
 returns no bus or branch values, and each bus result reports `v_status`
 against its voltage limits.
+
+Revision G fixes F7 except isochronous saturation: a droop governor takes an
+optional no-load frequency setting (`no_load_freq_hz`), so a droop unit can
+carry load at nominal frequency.
 
 Rebuild from the repository root:
 
