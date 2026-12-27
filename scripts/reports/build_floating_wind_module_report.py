@@ -397,6 +397,12 @@ CHANGES = [{
         "The barge keeps a separate beam-based roll radius of gyration (H13), and the "
         "1.0 m GM screening default is marked assumed."
     ),
+}, {
+    "revision": "AH", "date": "2026-12-27",
+    "change": (
+        "Refuses NumPy booleans and boolean modal band endpoints (F8, F9), "
+        "accepts named tuples for the band and limits the motion result to H10 (F11)."
+    ),
 }]
 SOURCES = [
     "tests/floating_wind/test_screening.py",
@@ -1952,7 +1958,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F8, fixed (revision C).</b> <code>LoadCase</code> accepted an infinite peak period. The DAF then has r = 0 and equals 1.0, so the motion check passed without a sea state; <code>tp_s=True</code> was read as 1 s. Non-finite values and booleans are now refused: <code>{esc(scr['f8_infinite_tp'])}</code> [S, T].</li>
 <li><b>F9, fixed (revision C).</b> <code>ScreeningCriteria</code> accepted a reversed band (16, 5) or a NaN band, and then no period could fall inside it: the spar of H10 passed a 40-5 s band although its periods lie in 5-40 s. Infinite limits made a check vacuous, and a mooring stiffness without an allowable offset skipped the offset check without a note. These are now refused: <code>{esc(scr['f9_reversed_band'])}</code>; <code>{esc(scr['f9_half_mooring'])}</code> [S, T].</li>
 <li><b>F10, fixed (revision C).</b> <code>screen_concept</code> with no load case raised a bare <code>min()</code> error; it now raises <code>{esc(scr['f10_no_load_case'])}</code> [S, T].</li>
-<li><b>F11, open.</b> The motion check is a one-degree-of-freedom proxy at the peak period only, with a caller-set damping ratio (default 0.05). It ignores the spectral width and the coupling of surge and pitch. A spar whose periods sit above the band shows a DAF well below 1, which is a screen value, not a response [S].</li>
+<li><b>F11, open.</b> The motion check is a one-degree-of-freedom proxy at the peak period only, with a caller-set damping ratio (default 0.05). It ignores the spectral width and the coupling of surge and pitch. The H10 spar has a maximum DAF of {chk['motion']['value']:.4f} across its two sea states. Periods above the band alone do not guarantee a DAF below 1 [S].</li>
 <li><b>F12, fixed (revision D).</b> <code>SemiSubmersible</code> accepted an infinite diameter, radius, draft, pontoon volume, steel mass or added-mass ratio. The properties then held a NaN or infinite GM or period while <code>feasible</code> stayed True, and <code>column_diameter=True</code> was read as a 1 m column, which gave GM -29.6 m for the H11 semi. Non-finite values and booleans are now refused: <code>{esc(sm['f12_infinite_diameter'])}</code>; <code>{esc(sm['f12_boolean_diameter'])}</code> [S, T].</li>
 <li><b>F13, fixed (revision D).</b> Columns closer than their diameter on the ring (spacing 2 R sin(&pi;/n)) were accepted; their waterplane and volume were counted twice. They are now refused: <code>{esc(sm['f13_overlapping_columns'])}</code> [S, T].</li>
 <li><b>F14, partly fixed.</b> The semi model had no centre column and no heave plates; a design with either (OC4-DeepCwind, VolturnUS-S) was not represented by these inputs. Revision L adds the centre column (H19); heave plates are still not modelled. <code>TLP</code> was reviewed in revision E: it accepted an infinite tendon stiffness and read a boolean dimension as 1, and both are now refused: <code>{esc(tl['f14_infinite_ea'])}</code>; <code>{esc(tl['f14_boolean_diameter'])}</code> [S, T]. <code>Spar</code>, <code>Barge</code> and <code>TurbineTopside</code> were reviewed in revision F: each accepted infinite dimensions, masses or coefficients and read a boolean as 1, and both are now refused: <code>{esc(bg['f14_barge_infinite_beam'])}</code>; <code>{esc(bg['f14_spar_boolean_draft'])}</code>; <code>{esc(bg['f14_topside_infinite_hub'])}</code> [S, T]. The open part of F14 is the semi model's missing heave plates [S].</li>
@@ -2075,6 +2081,8 @@ Revision AG updates TLP and barge pitch, uses the exact section integrals for
 tower bending and holds the Table 1 mass fixed for the comparison cases.
 It keeps a separate beam-based barge roll radius of gyration (H13) and marks
 the 1.0 m GM screening default as assumed.
+Revision AH checks boolean inputs and named modal bands and limits the
+reported motion result to the H10 spar.
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

@@ -11,7 +11,9 @@ infinite limits made the checks vacuous; an empty load-case list raised a bare
 """
 
 import math
+from collections import namedtuple
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -23,6 +25,7 @@ SPAR = {"diameter": 15.0, "draft": 120.0, "steel_mass_t": 3000.0}
 
 @pytest.mark.parametrize("field, value", [
     ("tp_s", math.inf), ("tp_s", math.nan), ("tp_s", True),
+    ("tp_s", np.bool_(True)), ("tp_s", np.array(True)),
     ("hs_m", math.inf), ("hs_m", True),
     ("steady_load_kN", math.inf), ("steady_load_kN", math.nan), ("steady_load_kN", False),
 ])
@@ -41,6 +44,9 @@ def test_load_case_refuses_non_finite_and_boolean(field, value):
     {"gm_min_m": math.nan},
     {"gm_min_m": -math.inf},
     {"gm_min_m": True},
+    {"gm_min_m": np.bool_(True)},
+    {"modal_band_s": iter([True, 16])},
+    {"modal_band_s": (np.bool_(True), 16)},
     {"daf_limit": math.inf},
     {"damping_ratio": True},
     {"max_offset_m": math.inf},
@@ -51,6 +57,12 @@ def test_load_case_refuses_non_finite_and_boolean(field, value):
 def test_criteria_refuse_vacuous_or_malformed_limits(kwargs):
     with pytest.raises(ValidationError):
         ScreeningCriteria(**kwargs)
+
+
+def test_named_tuple_modal_band():
+    Band = namedtuple("Band", "low high")
+    criteria = ScreeningCriteria(modal_band_s=Band(5, 16))
+    assert criteria.modal_band_s == (5.0, 16.0)
 
 
 def test_reversed_band_no_longer_hides_a_spar_in_band():
