@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import non_negative, positive
 
 # --- super-spec defaults (H&P FY2025 10-K numeric definition) ---------------
 SUPERSPEC_MIN_HOOKLOAD_LBF = 750_000.0
@@ -181,7 +181,10 @@ def derive_required_capability(cfg: dict[str, Any]) -> RequiredCapability:
         if key in explicit:
             positive(key, explicit[key])
 
-    heaviest = float(well.get("heaviest_string_lbf", 0.0) or 0.0)
+    # #7104 F2: a negative or NaN well-design value made a gate every rig passed.
+    heaviest = non_negative("heaviest_string_lbf", well.get("heaviest_string_lbf", 0.0) or 0.0)
+    if well.get("mud_max_circulating_psi") is not None:
+        positive("mud_max_circulating_psi", well["mud_max_circulating_psi"])
     derived_hookload = heaviest * DEFAULT_HOOKLOAD_DESIGN_FACTOR
     min_hookload = float(
         explicit.get("min_hookload_lbf")
@@ -271,9 +274,9 @@ def score_rig(
         + _margin_score(float(rig.get("mud_psi", 0)), req.min_mud_psi)
     ) / 3.0
 
-    pad_mobility = min(
-        1.0, float(rig.get("walk_speed_ft_hr", 0)) / WALK_SPEED_SATURATION_FT_HR
-    )
+    # #7104 F1: a NaN walk speed scored 1.0 and a negative one scored below zero.
+    walk_speed = non_negative("walk_speed_ft_hr", rig.get("walk_speed_ft_hr", 0))
+    pad_mobility = min(1.0, walk_speed / WALK_SPEED_SATURATION_FT_HR)
 
     automation_digital = 0.5 * _as_bool(rig.get("automation", False)) + 0.5 * _as_bool(
         rig.get("data_interop", False)
@@ -301,6 +304,8 @@ def assess(cfg_params: dict[str, Any]) -> dict[str, Any]:
     """Run stages 1-4 and return a JSON-able summary."""
     req = derive_required_capability(cfg_params)
     weights = {**DEFAULT_SCORING_WEIGHTS, **(cfg_params.get("scoring_weights") or {})}
+    # #7104 F3: a NaN, infinite or negative weight gave a NaN or unbounded fit score.
+    weights = {k: non_negative(f"scoring_weights.{k}", v) for k, v in weights.items()}
 
     candidates = cfg_params.get("candidate_rigs") or []
     results: list[RigAssessment] = []
