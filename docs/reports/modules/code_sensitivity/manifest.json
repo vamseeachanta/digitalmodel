@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "3bb6b3b56156189aa5413aa9fe55e440e1a7abb95c5c25e69e7a9998392c5d95",
     "changes.json": "b2cdbf8354c7801c149d8bb8349e79608dfb3ea835230aeef9a5c88a2fd97a1c",
-    "index.html": "922b14bcbc442b188e0970f50700b75e164ca8b8ee0e3cde859e15c4cab8ed1c",
-    "results.json": "6ea4698bdb647716bbba04fc5614c6c36a3086e3afb84866dbf624b33c8a6cd9"
+    "index.html": "2dbe0d7fcbab452f58f36de27c89d792a1f3bca887d50636c8057eae2ca86cd7",
+    "results.json": "fc095fb6aaf5d64653ea37322859680006aac74c90bdd39dae48d71907b8c428"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
@@ -15,7 +15,7 @@
     "src/digitalmodel/code_sensitivity/berthing.py": "2cc2b7b0afc0fa08a6e32321da5c45d6d07339f7ad392f10c7c2d68565cc0292",
     "src/digitalmodel/code_sensitivity/core.py": "0cd014f52ddb9a9034d06de7ebcca1e5f9b866b3a9040e85a1b66fdadf180e92",
     "src/digitalmodel/code_sensitivity/lift_point.py": "72aa0d8bb4a6e2f5b1f11886bac93428f4d757baa0087e26d8440097a007ebfa",
-    "src/digitalmodel/code_sensitivity/morison.py": "f9a437457122e211a7dd9e45f7cb9e177cca51e1a7f8b9a372881e36d09a40d2",
+    "src/digitalmodel/code_sensitivity/morison.py": "f9b6615a528830aedebd530867d51786c48150dc9aae7cdc61bb402accc3f449",
     "src/digitalmodel/code_sensitivity/registry.py": "5e7cde35b0a0aaf3b775bb5f02763f00a83c438d4f08cc0d638e4967923ce96f",
     "src/digitalmodel/code_sensitivity/runners.py": "18ce16c7144b3dec57523a6c6b2a30df28ecb2f9a3f4f0fe06d336cca183fa55",
     "src/digitalmodel/code_sensitivity/splash_allowance.py": "750e67c382e71d02dfd8b63489a6fa93588e7036939eba368d9616dc3965d2f1",
@@ -35,7 +35,7 @@
     "tests/code_sensitivity/test_berthing_energy_codes.py": "dd4344a94be610fea80b0d45253ce9d2de8c99357b201d814bce1d3ef0a52909",
     "tests/code_sensitivity/test_code_sensitivity.py": "14d752b9bb65195c08acffb96b40f700911016175426c808f6dd2706bf0c611d",
     "tests/code_sensitivity/test_lift_point_codes.py": "1a8155060310e7be7bcb1770d50f5217dc953b5f5e5dacbbed401ddef438dc07",
-    "tests/code_sensitivity/test_morison_codes.py": "871b3ac4d638656216fc9b4db67475e8ba9d516b48b3942f0dc2545df6c23dfe",
+    "tests/code_sensitivity/test_morison_codes.py": "9d7d45e9fbf874ebec0842fc83ad49b71df40fe66fb9bd389b5cf1cb5147b9fd",
     "tests/code_sensitivity/test_pipe_wall_codes.py": "87b3a062e58e3e05284ed4f4e4a5f76eb1c8e86dc23dfd9d8adf1c0162a5bc64",
     "tests/code_sensitivity/test_splash_allowance_codes.py": "1043945b78bb6ff46c8d06653ba739fedeb8264ae8296ca5ee05b09e0f6215e4",
     "tests/code_sensitivity/test_towline_codes.py": "3b9818f8fd432e0cc9a5d365dc558d28074b37a3b5ce3e195a68d99c85ecaff9",
