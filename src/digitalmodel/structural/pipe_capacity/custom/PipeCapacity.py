@@ -20,6 +20,7 @@ from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
 from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 from assetutilities.common.update_deep import update_deep_dictionary
+from digitalmodel.common import validate
 
 
 def _extract_year_from_code(specification_code):
@@ -700,13 +701,13 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag
         ]
+        # Domain: both pressures finite reals (NaN, inf, booleans refused) before
+        # the external-overpressure floor, so a missing pressure is not zero wall.
+        design = self.cfg["Design"][load_condition_index]
+        internal = validate.finite("InternalPressure", design["InternalPressure"][pipe_flag])
+        external = validate.finite("ExternalPressure", design["ExternalPressure"][pipe_flag])
         burst_by_factored_strength = (
-            max(0.0,
-                self.cfg["Design"][load_condition_index]["InternalPressure"][pipe_flag]
-                - self.cfg["Design"][load_condition_index]["ExternalPressure"][
-                    pipe_flag
-                ]
-            )
+            max(0.0, internal - external)
             / self.api_std_2rd_k(pipe_flag, specification_code, load_condition)
             / self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
             / (
@@ -1490,6 +1491,9 @@ class CFR_30_Part_250:
             ][pipe_flag][specification_code]
         )
 
+        # Domain: both pressures finite reals, checked before the floor at zero.
+        internal_pressure = validate.finite("InternalPressure", internal_pressure)
+        external_pressure = validate.finite("ExternalPressure", external_pressure)
         minimum_thickness = (
             max(0.0, internal_pressure - external_pressure)
             * self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
