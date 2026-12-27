@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "86c19a99c750871c425284d8e0a9b520734e9fe1cb5c98df18e14327f2039c59",
-    "changes.json": "3a84722bfb4168d59d48d0a99d6398996a7b8aebfc8928f8bd956f6ffe718240",
-    "index.html": "0cff54d1c688fb40901f974cd919ee38f41ce4c9bc5baae4c0fc86982c69d606",
-    "results.json": "259859c32d0668bce7aa4e9722eb1a5a38b15dc0d24110c11aa55958b649a761"
+    "changes.json": "11fb2d5fce41dd6a907b069545b6c4bac012d8f71f92a9a89f1d029a6cc8666a",
+    "index.html": "561429d7771a723430c55ab7db53eda0ba64ad3791e3e63ed06c1ef4f4a5474f",
+    "results.json": "41864d0ddd247e2072f797f10c27603cabbed060c4dd8f3282e689d705f11032"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_tug_module_report.py",
-  "generator_sha256": "50fe9e167a1400bd072155c904c43246eecfb242062f13d57c5d6594954ad0f8",
+  "generator_sha256": "f9ad229af08876dd0b64152c8d1151546305663bbfaaf7413b37fae922ca632e",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "eee3303b5df22070a0ffaf14a3811e2c7f11628f",
+  "reviewed_source_revision": "ca0f48847cd5ff49c811ee9846d44966bddbb63c",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -20,7 +20,7 @@
     "src/digitalmodel/tug/bollard_pull.py": "cffb7e7c952d0dc61777bb53fcb3ed356bd21b977f28fd047c21ba5d5cf6942a",
     "src/digitalmodel/tug/constants.py": "0e703efb289125d53ade9f9c454928204bc31b83b50746676d5d1b182997dfe0",
     "src/digitalmodel/tug/fendering.py": "c8484a3e308d891179cbf2461b259a40debc2c867639d7ad870729bc01809415",
-    "src/digitalmodel/tug/towline.py": "536222b7330157764acfd55e037498daf2df21b0c72ec4f0f00104faa7785365",
-    "tests/reporting/test_tug_module_report.py": "b586f8fe4cbe3a8d30e3035c9dcb06107ba13bbc252feb95308aba2cb02c68dd"
+    "src/digitalmodel/tug/towline.py": "146ae7af38bc49f93a3b994278cea1a021c884551a00e90a6c493734e39fd76e",
+    "tests/reporting/test_tug_module_report.py": "85dac271cc5c226ad037ae9f7a34355d834b8bf36719bbd9733fc36e6fea6ee9"
   }
 }

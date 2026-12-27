@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_report_kit as kit  # noqa: E402
 
 PACKAGE = "src/digitalmodel/tug"
-REVIEWED_REVISION = "eee3303b5df22070a0ffaf14a3811e2c7f11628f"
+REVIEWED_REVISION = "ca0f48847cd5ff49c811ee9846d44966bddbb63c"
 MODULES = ("__init__", "_inputs", "constants", "bollard_pull", "towline", "fendering")
 SPEC = kit.ReportSpec(
     slug="tug",
@@ -45,7 +45,10 @@ SPEC = kit.ReportSpec(
              {"revision": "E", "date": "2026-12-27", "change":
               "Rebinds the reviewed source revision to main commit eee3303b (the squash merge "
               "of #8831), which holds the bound source bytes. The earlier revision b36466aa is "
-              "not a commit of main (#8950). No reported value changes."}],
+              "not a commit of main (#8950). No reported value changes."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "Use the unloaded length for stiffness. At 50 t and 100 m stretched "
+              "length the stored energy falls from 2451.663 to 2228.784 kJ."}],
     readme_intro=("inventories the bollard pull, towline and fendering API of\n"
                   "`src/digitalmodel/tug`, works one synthetic example against independent\n"
                   "hand calculations and records fix F1 and open findings F2 and F3. All\n"
@@ -150,15 +153,15 @@ def sections(data):
             ("Escort", "10 kn, lateral area 100 m², C_L = 1.6, C_D = 0.9 (defaults)", "Synthetic"),
             ("Tow", "wind 400 m² at C_s = C_h = 1, 20 m/s; current 1 m/s on 100 m², C_D = 1; beam 20 m, Hs 2 m, R = 0.5; efficiency 0.8", "Synthetic"),
             ("Towline", "bollard pull 43.5 t; DNV 2020, DNV 2010 and ABS 2014 rules", "Synthetic pull; module rule register"),
-            ("Snap-back", "load 50 t, length 100 m, MBL 100 t, elongation at break 0.2", "Synthetic"),
+            ("Snap-back", "load 50 t, stretched length 100 m, MBL 100 t, elongation at break 0.2", "Synthetic"),
             ("Berthing", "10 000 t, 0.2 m/s, C_m = 1.5, C_e = 0.7, C_s = 1.0, fender rated 300 kJ", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[B] BP = factor × power; escort F = ½ ρ V² A C; wind F = ½ ρ_air V² Σ C_s C_h A (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101); current F = ½ ρ V² A C_D (DNV-RP-H103, 2011, 3.2.4.1); zero-speed wave drift F = ρ g B (R Hs)²/8 (DNV-RP-H103, 2011, 7.2.6.4); required pull = Σ F / efficiency; one tonne-force is 9.80665 kN. [T] Required MBL = BP × dynamic factor × K(BP), with K from the cited class rule; snap-back U = F²/(2k), k = MBL g/(L ε). [F] Berthing E = ½ M V² C_m C_e C_s; utilisation E/E_rated.</p>",
+        "<p>[B] BP = factor × power; escort F = ½ ρ V² A C; wind F = ½ ρ_air V² Σ C_s C_h A (DNV-OS-C301, April 2011, Ch. 2 Sec. 1 B101); current F = ½ ρ V² A C_D (DNV-RP-H103, 2011, 3.2.4.1); zero-speed wave drift F = ρ g B (R Hs)²/8 (DNV-RP-H103, 2011, 7.2.6.4); required pull = Σ F / efficiency; one tonne-force is 9.80665 kN. [T] Required MBL = BP × dynamic factor × K(BP), with K from the cited class rule; snap-back U = F²/(2k), k = MBL g/(L₀ ε) with unloaded length L₀. [F] Berthing E = ½ M V² C_m C_e C_s; utilisation E/E_rated.</p>",
         "<p>[H1] 0.0145 × 3000 = 43.500 t; astern 0.95 × 43.5 = 41.325 t; transverse 1.00 × 43.5 = 43.500 t.</p>"
         "<p>[H2] V = 10 × 0.514444 = 5.14444 m/s; q = ½ × 1025 × 5.14444² = 13 563.4 Pa; steering = q × 100 × 1.6/9806.65 = 221.294 t; braking = q × 100 × 0.9/9806.65 = 124.478 t. The steering force exceeds the 43.5 t bollard pull.</p>"
         "<p>[H3] Wind = ½ × 0.001222 × 20² × 400/9.80665 = 9.969 t; current = ½ × 1.025 × 1² × 100/9.80665 = 5.226 t; drift = 1.025 × 9.80665 × 20 × 1²/8/9.80665 = 2.563 t; required = (9.969 + 5.226 + 2.563)/0.8 = 22.197 t.</p>"
         "<p>[H4] T_b = 43.5 × 9.80665 = 426.589 kN, inside 200–1000 kN, so K = 2.625 − 426.589/1600 = 2.358; MBL = 43.5 × 2.358 = 102.590 t. DNV 2010: 3.64 − 0.8 × 43.5/50 = 2.944. ABS 2014: 2.000.</p>"
-        "<p>[H5] With g = 9806.65 N per tonne-force, U = F² L ε/(2 MBL g) = (50 g)² × 100 × 0.2/(2 × 100 g) = 250 g J = 2451.663 kJ.</p>"
+        "<p>[H5] Strain at half MBL is 0.1. The unloaded length is 100/1.1 m and extension is 100/11 m. U = ½ × 50 × 9.80665 × 100/11 = 2228.784 kJ.</p>"
         "<p>[H6] E = ½ × 10⁷ × 0.2² × 1.5 × 0.7 × 1.0/1000 = 210.000 kJ; utilisation 210/300 = 0.700.</p>",
         "<p>The report test [Q] compares the delivered results and a fresh run of the public functions with H1 to H6 at relative tolerance 1e-9, and checks that the F1 probes are refused. A negative control regenerates a consistent report with a wrong required MBL and requires the hand checks to fail. Two clean builds must give identical bytes, equal to the committed files, and every manifest digest is read back. The F1 regressions are in <code>tests/tug/test_bollard_escort_nonfinite_7113.py</code>.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>.</p>"

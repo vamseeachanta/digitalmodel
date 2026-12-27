@@ -13,5 +13,10 @@
     "change": "The criteria register now links to the public-source audit (#6208). The source digest changed. All calculation results are unchanged.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "Check the pressure and strength breakpoints during heat-up, bound the thermal step and validate the quantities used for impact and move-off.",
+    "date": "2026-12-27",
+    "revision": "D"
   }
 ]

@@ -62,7 +62,7 @@
     "wave_drift_t": 2.5625,
     "wind_t": 9.968745698072
   },
-  "snapback_kj": 2451.6625,
+  "snapback_kj": 2228.784090909,
   "towline": {
     "abs_factor": 2.0,
     "dnv_2010_factor": 2.944,
