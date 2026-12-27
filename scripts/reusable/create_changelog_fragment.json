@@ -1,0 +1,9 @@
+{
+  "name": "create_changelog_fragment",
+  "need": "Use this when a change has an issue number, a short name and approved release-note text.",
+  "replaces": "Naming, creating, formatting and checking one new changelog fragment by hand, excluding writing the note.",
+  "input": "change.yaml with issue (positive decimal integer), short_name (letters and digits with hyphen, underscore or dot separators) and release_note (one line of approved text without a bullet).",
+  "output": "One checked Markdown list item in changelog.d/<issue>-<short-name>.md. Existing files are never overwritten.",
+  "example": "python scripts/reusable/create_changelog_fragment.py change.yaml --dry",
+  "minutes_saved_per_use": 1
+}
