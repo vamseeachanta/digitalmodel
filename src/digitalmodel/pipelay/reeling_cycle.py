@@ -33,6 +33,7 @@ from typing import Iterable, List
 import numpy as np
 from scipy.optimize import brentq
 
+from digitalmodel.common.validate import finite as _finite
 from digitalmodel.pipelay.moment_curvature import TubeSection, epp_moment
 
 __all__ = [
@@ -42,13 +43,6 @@ __all__ = [
     "straightener_curvature_for_zero_residual",
     "straightener_sensitivity",
 ]
-
-
-def _finite(name: str, value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite; got {value!r}")
-    return value
 
 
 class FibreSection:

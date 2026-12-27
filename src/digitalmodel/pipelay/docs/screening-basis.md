@@ -28,7 +28,8 @@ their editions and clause text have not been qualified by this change.
   bending strain is ε=Dκ/2=D/(2a); the elastic stress proxy is Eε.
   Stinger radius is the rearrangement Rmin=D/(2εmax). This proxy does not
   establish elastic material response when the computed stress exceeds yield.
-- **E6 — reel assumption.** κreel=1/R; assumed straightener removal fraction
+- **E6 — reel assumption.** R is the core radius plus half the coated diameter.
+  Total nominal steel bending strain is D/(2R). With κreel=1/R, removal fraction
   η gives κres=(1−η)/R. Then Rres=1/κres, εres=Dκres/2 and the small-slope
   span offset δ≈κres L²/8. At η=1, κres=εres=δ=0; Rres is unbounded,
   encoded as null with `residual_radius_status=unbounded_zero_curvature`.
@@ -65,8 +66,8 @@ The J-lay template E1 arithmetic gives w=1658.331318 N/m. With h=1500 m,
 ε=0.001954383687, x=301.745330 m and s=1580.670188 m.
 The supplied rounded tension is 2624.9 kN. Tests use relative tolerance 0.001.
 
-For the reel template D=0.2731 m, R=8 m, η=0.95 and L=12 m:
-εreel=0.01706875, κres=0.00625 1/m, Rres=160 m,
-εres=0.0008534375 and δ=0.1125 m (E5–E6).
+For the reel template D=0.2731 m, core radius 8 m, R=8.13655 m, η=0.95 and L=12 m:
+εreel=0.01678230, κres=0.00614511 1/m, Rres=162.731 m,
+εres=0.000839115 and δ=0.110612 m (E5–E6).
 The J-lay rate at Hs=2.5 m is 3−0.5×2.5=1.75 km/day;
 at Hs=3 m it is zero because 3>2.5 m (E7).

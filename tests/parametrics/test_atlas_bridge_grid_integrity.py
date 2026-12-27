@@ -214,3 +214,22 @@ def test_ignores_uncompleted_rows(study, frame):
         (x, y, x + 10 * y) for x, y in POINTS
     ]
     pd.testing.assert_frame_equal(combined, original)
+
+
+def test_result_name_cannot_replace_coordinates():
+    from digitalmodel.parametrics import CaseResult, ParametricResultsSummary
+
+    study = ParametricStudy(name="offset", parameters=[ParameterSweep(name="max_offset_m", values=[1, 2])])
+    summary = ParametricResultsSummary(results=[
+        CaseResult(case_id=str(x), parameters={"max_offset_m": x}, max_offset_m=3-x,
+                   max_utilisation=u, status="completed") for x, u in [(1, .5), (2, 1.2)]
+    ])
+    with pytest.raises(ValueError, match="max_offset_m"):
+        atlas_bridge.atlas_from_summary(study, summary, "max_utilisation", basename="offset", atlas_id="a")
+
+
+@pytest.mark.parametrize("options", [{"physics": "log_log"}, {"scales": {"x": "log"}}])
+def test_log_arguments_must_be_positive(study, frame, options):
+    with pytest.raises(ValueError, match="positive"):
+        atlas_bridge.atlas_from_summary(study, SimpleNamespace(to_dataframe=lambda: frame),
+                                        "metric", basename="log", atlas_id="a", **options)

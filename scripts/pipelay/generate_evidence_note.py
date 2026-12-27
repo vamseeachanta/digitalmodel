@@ -24,12 +24,6 @@ CATENARY = (
     "https://phys.libretexts.org/Bookshelves/Classical_Mechanics/"
     "Classical_Mechanics_(Tatum)/18%3A_The_Catenary"
 )
-TEXTBOOK = (
-    "https://www.sciencedirect.com/book/9780123868886/"
-    "subsea-pipeline-design-analysis-and-installation"
-)
-
-
 def fenced(value):
     """Render strict JSON without changing any recorded field."""
     return "```json\n" + json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n```"
@@ -48,7 +42,7 @@ def build_note(work_dir: Path) -> str:
     diameter, radius, efficiency, span = 0.2, 10.0, 0.8, 8.0
     settings["pipe"]["outer_diameter"] = diameter
     settings["config"].update(
-        reel_core_radius_m=radius, straightener_efficiency=efficiency,
+        reel_core_radius_m=radius - diameter / 2, straightener_efficiency=efficiency,
         residual_out_of_straightness_span_m=span,
     )
     settings["outputs"] = {"directory": "issued", "summary_json": "screening.json"}
@@ -82,7 +76,7 @@ def build_note(work_dir: Path) -> str:
     revision = 1  # First issue of this generated note, not an engineering value.
     issued = date(2026, 10, 22)
     source_modified = date(2022, 8, 8)  # Opened catenary text's last-modified date.
-    textbook_year, force_section, geometry_section = 2014, "18.2", "18.3"
+    force_section, geometry_section = "18.2", "18.3"
     return f"""# Pipelay screening evidence manifest
 
 ## Summary
@@ -126,7 +120,8 @@ inputs, including the output locator, are shown:
 ## Method and worked answer
 
 The local derivation is [screening-basis.md](screening-basis.md), equations E5-E6:
-outer-fibre strain is half the diameter times curvature;
+R is the core radius plus half the coated diameter. The total nominal
+outer-fibre strain is half the steel diameter times curvature.
 residual curvature is the unrecovered fraction of reel curvature. Integrating a
 constant small-slope curvature over a symmetric span gives the sagitta expression.
 For this synthetic set the arithmetic is:
@@ -184,10 +179,7 @@ consistency checks of a static, inextensible, uniformly weighted flexible line.
 
 ## Sources and NOT_EVALUATED
 
-- [Bai and Bai, Subsea Pipeline Design, Analysis and Installation]({TEXTBOOK})
-  ({textbook_year}), chapters 5 and 6: inherited equation-form background in
-  `workflow.py`. Publisher access returned HTTP 403; chapter text and page
-  confirmation are NOT_EVALUATED. No inaccessible allowable is used.
+- [Local screening derivation](screening-basis.md), E5-E6, for first-wrap bending and residual curvature.
 - [Classical Mechanics, The Catenary]({CATENARY}), sections {force_section}
   and {geometry_section} (public text, last modified {source_modified.year}): force
   resolution, catenary parameter, arc length and tension identities were opened.

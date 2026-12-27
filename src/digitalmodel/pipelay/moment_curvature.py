@@ -56,6 +56,8 @@ from typing import Iterable, List
 
 import numpy as np
 
+from digitalmodel.common import validate
+
 __all__ = [
     "TubeSection",
     "thin_ring_moment_ratio",
@@ -65,13 +67,6 @@ __all__ = [
 ]
 
 _GAUSS_POINTS = 64
-
-
-def _finite_positive(name: str, value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value) or value <= 0.0:
-        raise ValueError(f"{name} must be finite and positive; got {value!r}")
-    return value
 
 
 @dataclass(frozen=True)
@@ -97,10 +92,9 @@ class TubeSection:
     yield_stress_pa: float
 
     def __post_init__(self) -> None:
-        d = _finite_positive("outer_diameter_m", self.outer_diameter_m)
-        t = _finite_positive("wall_thickness_m", self.wall_thickness_m)
-        _finite_positive("youngs_modulus_pa", self.youngs_modulus_pa)
-        _finite_positive("yield_stress_pa", self.yield_stress_pa)
+        for name in ("outer_diameter_m", "wall_thickness_m", "youngs_modulus_pa", "yield_stress_pa"):
+            object.__setattr__(self, name, validate.positive(name, getattr(self, name)))
+        d, t = self.outer_diameter_m, self.wall_thickness_m
         if t > d / 2.0:
             raise ValueError(f"wall_thickness_m {t!r} exceeds outer radius {d / 2.0!r}")
 
@@ -146,9 +140,7 @@ def thin_ring_moment_ratio(phi: float) -> float:
     Odd in ``phi``. Equal to ``phi`` up to first yield and to
     ``(2/pi)(phi*asin(1/phi) + sqrt(1 - 1/phi^2))`` beyond it.
     """
-    phi = float(phi)
-    if not math.isfinite(phi):
-        raise ValueError(f"phi must be finite; got {phi!r}")
+    phi = validate.finite("phi", phi)
     a = abs(phi)
     if a <= 1.0:
         return phi
@@ -159,9 +151,7 @@ def thin_ring_moment_ratio(phi: float) -> float:
 
 def epp_moment(section: TubeSection, curvature_1_per_m: float) -> float:
     """Bending moment (N m) of the tube at a signed curvature (1/m)."""
-    kappa = float(curvature_1_per_m)
-    if not math.isfinite(kappa):
-        raise ValueError(f"curvature_1_per_m must be finite; got {kappa!r}")
+    kappa = validate.finite("curvature_1_per_m", curvature_1_per_m)
     if kappa == 0.0:
         return 0.0
     ri, ro = section.inner_radius_m, section.outer_radius_m
@@ -193,7 +183,7 @@ def springback_residual_curvature(
     Raises ``ValueError`` if unloading would reverse-yield the outer fibre
     (stress change above ``2 sigma_y``); EPP monotonic bending never does.
     """
-    kappa = float(curvature_1_per_m)
+    kappa = validate.finite("curvature_1_per_m", curvature_1_per_m)
     moment = epp_moment(section, kappa)
     delta_sigma = abs(moment) * section.outer_radius_m / section.second_moment_m4
     if delta_sigma > 2.0 * section.yield_stress_pa * (1.0 + 1e-12):
@@ -208,13 +198,16 @@ def moment_curvature_table(
     rows = []
     ky = section.yield_curvature_1_per_m
     my = section.yield_moment_nm
+    if isinstance(curvature_ratios, (str, bytes)):
+        raise TypeError("curvature_ratios must be an iterable of real numbers")
     for ratio in curvature_ratios:
-        kappa = float(ratio) * ky
+        ratio = validate.finite("curvature_ratio", ratio)
+        kappa = ratio * ky
         moment = epp_moment(section, kappa)
         residual = springback_residual_curvature(section, kappa)
         rows.append(
             {
-                "curvature_ratio": float(ratio),
+                "curvature_ratio": ratio,
                 "curvature_1_per_m": kappa,
                 "moment_nm": moment,
                 "moment_ratio": moment / my,

@@ -185,3 +185,24 @@ def test_stated_kh_matches_the_dispersion_relation():
     for where, match in stated.items():
         assert match is not None, where
         assert float(match.group(1)) == round(kh, 1), where
+
+
+@pytest.mark.parametrize("field", ["current", "wave"])
+def test_companion_conflict_keeps_first_deck_loads(tmp_path, field):
+    from digitalmodel.parametrics.case_spec_moordyn import write_moordyn_input
+
+    case = wave_case(dict(WAVE, height_m=6))
+    case["environment"]["current"] = dict(surface_speed_m_s=2, heading_deg=0, profile=[[0, 1], [100, .5]])
+    write_moordyn_input(case, tmp_path / "a.txt")
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    case["environment"][field]["height_m" if field == "wave" else "surface_speed_m_s"] = 1
+    with pytest.raises(CaseSpecError, match="conflicting"):
+        write_moordyn_input(case, tmp_path / "b.txt")
+    assert before == {p: p.read_bytes() for p in tmp_path.iterdir()}
+
+
+def test_documented_initial_join():
+    from digitalmodel.parametrics import case_spec_moordyn as writer
+
+    assert "level run" in writer.__doc__ and "straight incline" in writer.__doc__
+    assert writer._initial_join([0, 0, -150], [760, 0, 0], 800, 300) == [300, 0, -150]

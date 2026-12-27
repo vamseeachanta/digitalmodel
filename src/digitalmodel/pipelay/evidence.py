@@ -11,6 +11,7 @@ import json
 import re
 from importlib import metadata
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 # Version of this local evidence contract, not an engineering criterion.
 SCHEMA_VERSION = 1
@@ -26,28 +27,44 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
     summary_path = Path(summary_path)
     input_path = summary_path.with_name(summary_path.name + ".input.json")
     manifest_path = summary_path.with_name(summary_path.name + ".manifest.json")
-    input_path.write_bytes(input_bytes)
+    summary_digest = hashlib.sha256(summary_path.read_bytes()).hexdigest()
     try:
         tool_revision = metadata.version("digitalmodel")
     except metadata.PackageNotFoundError:
         tool_revision = "NOT_EVALUATED"
-    manifest = {
-        "schema_version": SCHEMA_VERSION,
-        "hash_algorithm": "sha256",
-        "tool_revision": tool_revision,
-        "input": {
-            "file": input_path.name,
-            "sha256": hashlib.sha256(input_path.read_bytes()).hexdigest(),
-        },
-        "output": {
-            "file": summary_path.name,
-            "sha256": hashlib.sha256(summary_path.read_bytes()).hexdigest(),
-        },
-    }
-    manifest_path.write_text(
-        json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
+    with TemporaryDirectory(dir=summary_path.parent) as directory:
+        staged_input = Path(directory) / input_path.name
+        staged_manifest = Path(directory) / manifest_path.name
+        staged_input.write_bytes(input_bytes)
+        manifest = {
+            "schema_version": SCHEMA_VERSION,
+            "hash_algorithm": "sha256",
+            "tool_revision": tool_revision,
+            "input": {
+                "file": input_path.name,
+                "sha256": hashlib.sha256(staged_input.read_bytes()).hexdigest(),
+            },
+            "output": {
+                "file": summary_path.name,
+                "sha256": summary_digest,
+            },
+        }
+        staged_manifest.write_text(
+            json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+        previous = Path(directory) / "previous"
+        if input_path.exists():
+            input_path.replace(previous)
+        try:
+            staged_input.replace(input_path)
+            staged_manifest.replace(manifest_path)
+        except OSError:
+            if previous.exists():
+                previous.replace(input_path)
+            else:
+                input_path.unlink(missing_ok=True)
+            raise
     return manifest_path
 
 

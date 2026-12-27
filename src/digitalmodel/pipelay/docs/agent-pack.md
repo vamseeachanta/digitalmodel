@@ -15,7 +15,7 @@ Table 1. Pack identification. Current source citations name symbols; the histori
 `digitalmodel.pipelay.workflow.router` dispatches analytical J-lay or reel-lay
 screening, writes strict JSON, and merges the output into the supplied configuration.
 `run_jlay` delegates geometry to `JLayConfig.calculate_sagbend`;
-`run_reel_lay` reports core strain, residual curvature and out-of-straightness.
+`run_reel_lay` reports first-wrap total nominal bending strain, residual curvature and out-of-straightness.
 The package also contains `validation.py`, which validates inputs and records defaults.
 `moment_curvature.py` gives the elastic-perfectly-plastic tube moment at a curvature and the springback residual curvature; `run_reel_lay` uses it only through the optional `reeling_cycle` block (`TubeSection`, and `epp_moment` via `reeling_stages.bilinear_moment`); the fixed-efficiency screen does not use it ([reeling-cycle-scope.md](reeling-cycle-scope.md), #5870).
 `reeling_stages.py` traces the section through reel on, reel off, aligner and straightener with bilinear kinematic hardening and reports per-stage strains ([reeling-stages.md](reeling-stages.md), #5870). When `config.cycle_aligner_radius_m` is given, `run_reel_lay` adds a `reeling_cycle` block from `reeling_cycle_eca_inputs` (yield stress `pipe.smys`, straight reel-off span, aligner in the reel sense): peak outer-fibre strain and its stage, accumulated plastic strain, residual curvature and out-of-straightness over `residual_out_of_straightness_span_m`. The fixed-efficiency outputs and `screening_status` do not change.
@@ -91,7 +91,7 @@ qualify the regression formulas, not a native installation model.
 | Example | Executable node ID | Assertions |
 |---|---|---|
 | J-lay template | `tests/pipelay/test_pipelay_workflow.py::test_jlay_template_runs_offline` | w=1658.33 N/m, a=82.8394 m, strain=0.00195438, T=2624.9 kN, offset=301.7453 m, length=1580.6702 m; relative tolerance 0.001 |
-| Reel template | `tests/pipelay/test_pipelay_workflow.py::test_reel_lay_template_runs_offline` | core strain=0.017069, residual curvature=0.00625 1/m, radius=160 m, strain=0.000853, offset=0.1125 m; relative tolerance 0.001; core formula uses input values |
+| Reel template | `tests/pipelay/test_pipelay_workflow.py::test_reel_lay_template_runs_offline` | first-wrap strain=0.016782, residual curvature=0.00614511 1/m, radius=162.7 m, strain=0.000839, offset=0.11061 m; relative tolerance 0.001; core formula uses input values |
 | EPP section | `tests/pipelay/test_moment_curvature.py` | ring M/M_y=2/3+sqrt(3)/pi at phi=2 and 4/pi plastic; tube M=EI kappa elastic, M_p=sigma_y(D^3-D_i^3)/6; fibre-grid agreement within relative 1e-4 |
 | Reeling stages | `tests/pipelay/test_reeling_stages.py` | reel strain D/(2R)=0.01706875; thin-wall M_p=4R_m^2 t sigma_y=413.61 kN m and exact identity +sigma_y t^3/3; EPP accumulated plastic strain 0.014895, 0.027616, 0.036923, 0.049096 by hand; Masing memory against kinematic fibre model within 3e-4; zero-residual setting -0.020985 1/m independent of h |
 | Tight core | `tests/pipelay/test_pipelay_workflow.py::test_reeling_strain_exceeding_limit_fails` | `run_reel_lay` utilisation exceeds one and status is fail |
@@ -112,7 +112,7 @@ artifact readback, not a signed issued-report appendix.
 | G0 / C01 | `workflow.router` | `tests/pipelay/test_pack_gates.py::test_c01_router_rejects_unsupported_method`: unsupported method raises ValueError |
 | G0 / C02 | `workflow.router` | `tests/pipelay/test_pack_gates.py::test_c02_router_rejects_unknown_key`: wrong diameter key raises ValueError; zero output files. Missing/finite/geometry boundaries are parameterized in `test_audit_regressions.py` |
 | G2 / C03 | `workflow.run_jlay` sagbend and derived tension | `tests/pipelay/test_pack_gates.py::test_c03_jlay_hand_check`: a=82.8394 m, strain=0.00195438, T=2624.872 kN, relative tolerance 0.001 |
-| G2 / C04 | `workflow.run_reel_lay` residual outputs and status | `tests/pipelay/test_pack_gates.py::test_c04_reel_residual_hand_check`: curvature=0.00625 1/m, radius=160 m, strain=0.000853, offset=0.1125 m, relative tolerance 0.001; tight core fails |
+| G2 / C04 | `workflow.run_reel_lay` residual outputs and status | `tests/pipelay/test_pack_gates.py::test_c04_reel_residual_hand_check`: curvature=0.00614511 1/m, radius=162.7 m, strain=0.000839, offset=0.11061 m, relative tolerance 0.001; tight core fails |
 | G2 / C05 | `workflow.run_jlay` strain and closure error | `tests/pipelay/test_pack_gates.py::test_c05_feasible_tension_trend`: strain decreases; closure error at most 0.001 |
 | G5 / C06 | `workflow.router` and `_write_summary` output | `tests/pipelay/test_pack_gates.py::test_c06_summary_matches_router`: both methods/statuses match; no native-model/time-history output |
 | G5 / C07 | `workflow.router` summary bytes | `tests/pipelay/test_audit_regressions.py::test_c07_summary_digest_readback`: both templates parse with non-finite tokens rejected; input and output SHA-256 match rereads; payload equals returned fields |

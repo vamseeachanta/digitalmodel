@@ -52,3 +52,15 @@ def test_run_sweep_is_fail_soft_per_case():
     assert len(failed) == 1
     assert "boom" in failed[0].notes
     assert len([r for r in summary.results if r.status == "completed"]) == 5
+
+
+def test_nested_load_is_independent():
+    study = ParametricStudy(name="load", base_config={"load": {"kN": 100}},
+                            parameters=[ParameterSweep(name="factor", values=[.5, 1.2])])
+
+    def runner(cfg):
+        cfg["load"]["kN"] *= cfg["factor"]
+        return CaseResult(case_id=cfg["case_id"], max_tension_kN=cfg["load"]["kN"])
+
+    assert [r.max_tension_kN for r in run_sweep(study, runner).results] == [50, 120]
+    assert study.base_config["load"]["kN"] == 100

@@ -103,3 +103,66 @@ def test_latin_hypercube_is_stratified_and_seeded():
 def test_latin_hypercube_rejects_bad_ranges(ranges):
     with pytest.raises(CaseSpecError):
         latin_hypercube(RISER, ranges, n_samples=4, seed=1)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_overlapping_axes(reverse):
+    base = {**RISER, "structure": {"position": [760, 0, 0]}}
+    axes = {"structure.position": [[760, 0, 0]], "structure.position.0": [740, 780]}
+    with pytest.raises(CaseSpecError, match="overlap"):
+        full_factorial(base, dict(reversed(axes.items())) if reverse else axes)
+
+
+def test_aliases_are_independent():
+    base = {**RISER, "line_types": yaml.safe_load("[&line {d: 1}, *line]")}
+    cases = full_factorial(base, {"line_types.0.d": [.3, .4], "line_types.1.d": [.2]})
+    assert [[line["d"] for line in c["line_types"]] for c in cases] == [[.3, .2], [.4, .2]]
+
+
+def test_masked_correlation():
+    import numpy as np
+    from digitalmodel.parametrics.case_spec import correlated_latin_hypercube
+
+    matrix = np.ma.array([[1, .9], [.9, 1]], mask=[[0, 1], [1, 0]])
+    with pytest.raises(CaseSpecError, match="correlation"):
+        correlated_latin_hypercube(RISER, {"environment.wave.hs_m": (1, 9),
+                                          "environment.wave.tp_s": (6, 16)},
+                                   correlation=matrix, n_samples=200, seed=11)
+
+
+def _wave_table(*heights):
+    return {"paths": ["environment.wave.hs_m"],
+            "cells": [{"values": [h], "weight": 1} for h in heights]}
+
+
+@pytest.mark.parametrize("bad", [None, True, float("nan"), "3"])
+def test_joint_heights(bad):
+    from digitalmodel.parametrics.case_spec import joint_table_cases, joint_table_sample
+
+    with pytest.raises(CaseSpecError):
+        joint_table_cases(RISER, _wave_table(bad))
+    with pytest.raises(CaseSpecError):
+        joint_table_sample(RISER, _wave_table(bad), n_samples=3, seed=1)
+
+
+def test_joint_numpy_height():
+    import numpy as np
+    from digitalmodel.parametrics.case_spec import joint_table_cases
+
+    case, = joint_table_cases(RISER, _wave_table(np.int64(4)))
+    assert type(case["environment"]["wave"]["hs_m"]) is int
+
+
+def test_same_physical_state_is_duplicate():
+    from digitalmodel.parametrics.case_spec import joint_table_cases
+
+    with pytest.raises(CaseSpecError, match="repeats"):
+        joint_table_cases(RISER, _wave_table(1, 1.0, 3))
+    with pytest.raises(CaseSpecError, match="duplicate"):
+        full_factorial(RISER, {"environment.wave.hs_m": [1, 1.0, 3]})
+
+
+@pytest.mark.parametrize("bounds", [None, [1], [1, 2, 3]])
+def test_two_bounds_required(bounds):
+    with pytest.raises(CaseSpecError, match="hs_m"):
+        latin_hypercube(RISER, {"environment.wave.hs_m": bounds}, n_samples=3, seed=0)

@@ -73,3 +73,37 @@ def test_jlay_workflow_optional_screening_step(tmp_path):
     assert vm["screening_status"] == "information"
     assert vm["locations"]["stern_roller"]["governing"]["heave_m"]["heading_deg"] == 0.0
     assert out["screening_status"] == "pass"  # motion screening does not change the verdict
+
+
+def _motion_input():
+    raos = dict(frequencies_rad_s=[.5, .7, .9], headings_deg=[0])
+    for dof in ("heave", "pitch", "roll", "yaw", "surge", "sway"):
+        raos[dof] = {"amplitude": [[0]] * 3}
+    raos["heave"] = dict(amplitude=[[1]] * 3, phase=[[0]] * 3)
+    raos["pitch"] = dict(amplitude=[[np.degrees(.02)]] * 3, phase=[[180]] * 3)
+    return dict(raos=raos, hs_m=2, tp_s=9, point=dict(x_m=50, y_m=0, z_m=0))
+
+
+def test_missing_pitch_phase_cannot_establish_cancellation():
+    cfg = _motion_input()
+    rows = run_vessel_motion(cfg)["locations"]
+    # Unit heave minus 50 m times -0.02 rad/m doubles the point response.
+    assert rows["lay_point"]["governing"]["heave_m"]["mpm"] == pytest.approx(3.760034)
+    del cfg["raos"]["pitch"]["phase"]
+    with pytest.raises(ValueError, match="pitch phase"):
+        run_vessel_motion(cfg)
+
+
+@pytest.mark.parametrize("key,bad", [("headings_deg", [None]), ("headings_deg", []),
+                                      ("headings_deg", [[0]]), ("frequencies_rad_s", [.5, .7, np.nan]),
+                                      ("frequencies_rad_s", [[.5, .7, .9]])])
+def test_invalid_motion_axes(key, bad):
+    cfg = _motion_input()
+    cfg["raos"][key] = bad
+    with pytest.raises(ValueError):
+        run_vessel_motion(cfg)
+
+
+def test_boolean_wave_height():
+    with pytest.raises(TypeError, match="hs_m"):
+        run_vessel_motion(dict(_motion_input(), hs_m=True))

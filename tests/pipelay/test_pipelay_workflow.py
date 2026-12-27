@@ -94,13 +94,13 @@ def test_reel_lay_template_runs_offline(tmp_path):
 
     # reeling strain = D / (2 * R_reel)
     inputs = _settings(REEL_INPUT)
-    expected_strain = inputs['pipe']['outer_diameter'] / (2 * inputs['config']['reel_core_radius_m'])
+    expected_strain = inputs['pipe']['outer_diameter'] / (2 * 8.13655)
     # Independent E6 anchors, including the residual branch.
-    assert result['reeling_bending_strain'] == pytest.approx(0.017069, rel=1e-3)
-    assert result['residual_curvature_1_per_m'] == pytest.approx(0.00625, rel=1e-3)
-    assert result['residual_radius_m'] == pytest.approx(160.0, rel=1e-3)
-    assert result['residual_bending_strain'] == pytest.approx(0.000853, rel=1e-3)
-    assert result['residual_out_of_straightness_m'] == pytest.approx(0.1125, rel=1e-3)
+    assert result['reeling_bending_strain'] == pytest.approx(0.016782, rel=1e-3)
+    assert result['residual_curvature_1_per_m'] == pytest.approx(0.00614511, rel=1e-3)
+    assert result['residual_radius_m'] == pytest.approx(162.7, rel=1e-3)
+    assert result['residual_bending_strain'] == pytest.approx(0.000839, rel=1e-3)
+    assert result['residual_out_of_straightness_m'] == pytest.approx(0.11061, rel=1e-3)
     assert result["reeling_bending_strain"] == pytest.approx(expected_strain, rel=1e-4)
     assert result["reeling_strain_utilisation"] == pytest.approx(
         expected_strain / result["allowable_reeling_strain"], rel=1e-3
@@ -118,7 +118,7 @@ def test_reel_lay_template_runs_offline(tmp_path):
 
 
 def test_reeling_strain_exceeding_limit_fails():
-    # a tight reel core drives the reeling strain over the plastic-strain limit
+    # a tight reel core drives the reeling strain over the total nominal strain limit
     settings = _settings(REEL_INPUT)
     settings['config']['reel_core_radius_m'] = 3.0
     settings['pipe'].update(outer_diameter=0.3238, wall_thickness=0.0206)

@@ -2,9 +2,7 @@
 # Licensed under the MIT License. See LICENSE file for details.
 """Synthetic arithmetic anchors, not independent physical qualification.
 
-Equation forms: screening-basis.md E1-E6. Background: Bai and Bai, Subsea
-Pipeline Design, Analysis and Installation (2014), chapters 5 and 6; pages
-NOT_EVALUATED (publisher access refused). Catenary source opened separately:
+Equation forms from screening-basis.md E1-E6. Catenary source
 Tatum, Classical Mechanics, The Catenary, sections 18.2 and 18.3 (2022),
 https://phys.libretexts.org/Bookshelves/Classical_Mechanics/Classical_Mechanics_(Tatum)/18%3A_The_Catenary
 Equations 18.2.1-18.2.6 and 18.3.3-18.3.6 give force and geometry identities.
@@ -29,7 +27,7 @@ def reel_config(diameter, radius, efficiency, span):
     cfg["pipelay"].pop("operability")
     cfg["pipelay"]["pipe"]["outer_diameter"] = diameter
     cfg["pipelay"]["config"].update(
-        reel_core_radius_m=radius,
+        reel_core_radius_m=radius - diameter / 2,  # bare pipe, R is the centreline radius
         straightener_efficiency=efficiency,
         residual_out_of_straightness_span_m=span,
     )
@@ -57,7 +55,7 @@ def assert_reel_values(result, reeling, curvature, radius, residual, sagitta):
 def test_synthetic_reel_partial_straightening():
     """Synthetic D=0.2 m, R=10 m, eta=0.8, L=8 m; E5-E6 hand arithmetic.
 
-    Bai and Bai (2014), chs. 5-6, pages NOT_EVALUATED; repository E5-E6:
+    First wrap on a bare pipe, screening-basis.md E5-E6
     reeling = 0.2/(2*10) = 0.01; kappa = (1-0.8)/10 = 0.02 /m;
     radius = 1/0.02 = 50 m; residual = 0.2*0.02/2 = 0.002;
     sagitta = 0.02*8**2/8 = 0.16 m. These are synthetic, not benchmarks.
@@ -69,7 +67,7 @@ def test_synthetic_reel_partial_straightening():
 def test_synthetic_reel_repeating_curvature():
     """Synthetic D=0.3 m, R=12 m, eta=0.9, L=10 m; E5-E6 arithmetic.
 
-    Bai and Bai (2014), chs. 5-6, pages NOT_EVALUATED; repository E5-E6:
+    First wrap on a bare pipe, screening-basis.md E5-E6
     reeling = 0.3/(2*12) = 0.0125; kappa = (1-0.9)/12 = 1/120 /m;
     radius = 120 m; residual = 0.3/(120*2) = 0.00125;
     sagitta = 10**2/(120*8) = 5/48 m. Synthetic, not physical validation.
@@ -81,7 +79,7 @@ def test_synthetic_reel_repeating_curvature():
 def test_synthetic_reel_perfect_straightening(tmp_path):
     """Synthetic D=0.4 m, R=20 m, eta=1, L=16 m; E5-E6 arithmetic.
 
-    Bai and Bai (2014), chs. 5-6, pages NOT_EVALUATED; repository E5-E6:
+    First wrap on a bare pipe, screening-basis.md E5-E6
     reeling = 0.4/(2*20) = 0.01; kappa = (1-1)/20 = 0 /m;
     residual = 0.4*0/2 = 0; sagitta = 0*16**2/8 = 0 m.
     The reciprocal of zero curvature is unbounded, encoded as JSON null.

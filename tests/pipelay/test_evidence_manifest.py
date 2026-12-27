@@ -205,3 +205,15 @@ def test_unreadable_file_is_refused(tmp_path, monkeypatch, artefact):
     assert evidence.verify_evidence_manifest(path) == {
         "ok": False, "failures": [{"artefact": artefact, "reason": "unreadable_file"}],
     }
+
+
+def test_missing_summary_preserves_prior_input(tmp_path):
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    manifest = evidence.write_evidence_manifest(summary, b'{"radius":10}')
+    prior = manifest.read_bytes()
+    summary.unlink()
+    with pytest.raises(FileNotFoundError):
+        evidence.write_evidence_manifest(summary, b'{"radius":9}')
+    assert (tmp_path / "bend.json.input.json").read_bytes() == b'{"radius":10}'
+    assert manifest.read_bytes() == prior

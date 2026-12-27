@@ -43,7 +43,7 @@ inputs, including the output locator, are shown:
     "config": {
       "allowable_overbend_strain": 0.002,
       "allowable_reeling_strain": 0.02,
-      "reel_core_radius_m": 10.0,
+      "reel_core_radius_m": 9.9,
       "residual_out_of_straightness_span_m": 8.0,
       "straightener_efficiency": 0.8
     },
@@ -69,7 +69,8 @@ inputs, including the output locator, are shown:
 ## Method and worked answer
 
 The local derivation is [screening-basis.md](screening-basis.md), equations E5-E6:
-outer-fibre strain is half the diameter times curvature;
+R is the core radius plus half the coated diameter. The total nominal
+outer-fibre strain is half the steel diameter times curvature.
 residual curvature is the unrecovered fraction of reel curvature. Integrating a
 constant small-slope curvature over a symmetric span gives the sagitta expression.
 For this synthetic set the arithmetic is:
@@ -107,7 +108,8 @@ against the supplied illustrative criterion:
   "min_stinger_radius_m": 50.0,
   "pipe_outer_diameter_m": 0.2,
   "pipe_submerged_weight_N_per_m": 519.839,
-  "reel_core_radius_m": 10.0,
+  "reel_centreline_radius_m": 10.0,
+  "reel_core_radius_m": 9.9,
   "reeling_bending_strain": 0.01,
   "reeling_strain_utilisation": 0.5,
   "residual_bending_strain": 0.002,
@@ -128,14 +130,14 @@ The issued manifest is read back without modifying its fields:
   "hash_algorithm": "sha256",
   "input": {
     "file": "screening.json.input.json",
-    "sha256": "2bf921e06a2a0828f281092282e58207b73ff747890f60e2de374415e580f0af"
+    "sha256": "252923667e15ecd66086332b868cd1b3ee0d0dd1273e74ca139e14304e387433"
   },
   "output": {
     "file": "screening.json",
-    "sha256": "d560cb0dff509ebdce36cd534257677960c27aa7ec3bea6c36dc24c722ead87f"
+    "sha256": "632b04ae3410ff9176bfe1e7912a1fb35921e135c1c226dd5aaec355c59d87d9"
   },
   "schema_version": 1,
-  "tool_revision": "NOT_EVALUATED"
+  "tool_revision": "2.1.0"
 }
 ```
 
@@ -190,10 +192,7 @@ consistency checks of a static, inextensible, uniformly weighted flexible line.
 
 ## Sources and NOT_EVALUATED
 
-- [Bai and Bai, Subsea Pipeline Design, Analysis and Installation](https://www.sciencedirect.com/book/9780123868886/subsea-pipeline-design-analysis-and-installation)
-  (2014), chapters 5 and 6: inherited equation-form background in
-  `workflow.py`. Publisher access returned HTTP 403; chapter text and page
-  confirmation are NOT_EVALUATED. No inaccessible allowable is used.
+- [Local screening derivation](screening-basis.md), E5-E6, for first-wrap bending and residual curvature.
 - [Classical Mechanics, The Catenary](https://phys.libretexts.org/Bookshelves/Classical_Mechanics/Classical_Mechanics_(Tatum)/18%3A_The_Catenary), sections 18.2
   and 18.3 (public text, last modified 2022): force
   resolution, catenary parameter, arc length and tension identities were opened.

@@ -132,3 +132,18 @@ def test_record_fit_flags_the_mu_exponent_on_its_bound():
     hs, tp = _synthetic(n=20000)
     synthetic = fit_hs_tp_joint_model(hs, tp, hs_path=HS, tp_path=TP)
     assert synthetic["diagnostics"]["mu_exponent_at_lower_bound"] is False
+
+
+def test_decimal_boundary_belongs_to_upper_bin():
+    h = np.repeat([.21, .30, .31, .41, .51, .61], 60)
+    fit = fit_hs_tp_joint_model(h, [5, 7] * 180, hs_path=HS, tp_path=TP, bin_width_m=.1)
+    bins = fit["diagnostics"]["bins"]
+    assert [b["count"] for b in bins[:2]] == [60, 120]
+    assert [b["hs_mean_m"] for b in bins[:2]] == pytest.approx([.21, .305])
+
+
+@pytest.mark.parametrize("height,width", [(True, 1), (1, True)])
+def test_boolean_measurement_or_bin_width(height, width):
+    with pytest.raises(CaseSpecError):
+        fit_hs_tp_joint_model([height, 2, 3, 4] * 60, [5, 7, 5, 7, 7, 5, 7, 5] * 30,
+                              hs_path=HS, tp_path=TP, bin_width_m=width)

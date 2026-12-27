@@ -69,6 +69,13 @@ def _real_array(name: str, value) -> np.ndarray:
     as a finite -9.2e18), and complex input would silently lose its imaginary
     part in ``astype(float)``.
     """
+    if np.ma.is_masked(value):
+        raise TypeError(f"{name} contains masked entries")
+    if isinstance(value, (tuple, list)) and any(
+        isinstance(item, (bool, np.bool_)) or np.ma.is_masked(item)
+        for item in np.asarray(value, dtype=object).flat
+    ):
+        raise TypeError(f"{name} must contain unmasked real numbers")
     raw = np.asarray(value)
     if raw.dtype.kind not in "iuf":
         raise TypeError(f"{name} must be real numbers; got dtype {raw.dtype}")
@@ -175,7 +182,10 @@ def tube_moment_from_stress(
     r = (ro + ri) / 2.0 + (ro - ri) / 2.0 * _XR
     th = math.pi / 4.0 * (1.0 + _XT)
     y = np.outer(r, np.sin(th))
-    sig = np.asarray(stress_of_strain(k * y), dtype=float)
+    stresses = stress_of_strain(k * y)
+    if np.ma.is_masked(stresses):
+        raise ValueError("stress_of_strain returned masked stresses")
+    sig = np.asarray(stresses, dtype=float)
     if sig.shape != y.shape:
         raise ValueError(f"stress_of_strain returned shape {sig.shape}; expected {y.shape}")
     if not np.all(np.isfinite(sig)):

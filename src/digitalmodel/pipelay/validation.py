@@ -1,5 +1,8 @@
 """Explicit screening inputs; bounds follow docs/screening-basis.md, V1-V4."""
 import math
+from pathlib import PureWindowsPath
+
+import numpy as np
 from collections.abc import Mapping
 
 from digitalmodel.common import validate
@@ -38,12 +41,14 @@ def require(values, keys, label):
 
 
 def finite_number(value, key, lower=0.0, upper=math.inf, inclusive=False):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f'{key} must be a finite number')
     try:
         number = float(value)
     except (TypeError, ValueError, OverflowError) as error:
         raise ValueError(f'{key} must be a finite number') from error
     in_range = lower <= number <= upper if inclusive else lower < number < upper
-    if isinstance(value, bool) or not math.isfinite(number) or not in_range:
+    if not math.isfinite(number) or not in_range:
         bounds = f'[{lower}, {upper}]' if inclusive else f'({lower}, {upper})'
         raise ValueError(f'{key} must be finite and in {bounds}')
     return number
@@ -62,7 +67,7 @@ def validate_outputs(outputs):
         raise ValueError('outputs.directory must be a non-empty path string')
     name = outputs.get('summary_json', OUTPUT_DEFAULTS['summary_json'])
     if (not isinstance(name, str) or name in ('.json', '..') or '/' in name or '\\' in name
-            or not name.lower().endswith('.json') or name != name.strip()):
+            or PureWindowsPath(name).drive or not name.lower().endswith('.json') or name != name.strip()):
         raise ValueError('outputs.summary_json must be a bare .json file name inside outputs.directory')
     return outputs
 

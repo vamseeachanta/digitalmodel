@@ -90,10 +90,7 @@ __all__ = [
 
 
 def _finite(name: str, value: float) -> float:
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite; got {value!r}")
-    return value
+    return _scalar(validate.finite, name, value)
 
 
 def _positive(name: str, value: float) -> float:
@@ -333,6 +330,8 @@ def reeling_stage_curvatures(
     as the reel depends on the vessel layout; it is an input.
     """
     kr = 1.0 / _positive("reel_radius_m", reel_radius_m)
+    if not isinstance(aligner_same_sense, (bool, np.bool_)):
+        raise TypeError("aligner_same_sense must be boolean")
     ka = 1.0 / _positive("aligner_radius_m", aligner_radius_m)
     return {
         "reel_on": kr,
@@ -460,8 +459,8 @@ def reeling_cycle_report(
         section, reel_radius_m, aligner_radius_m, h, aligner_same_sense,
         reel_off_curvature_1_per_m,
     )
-    ks = ks_zero if straightener_curvature_1_per_m is None else float(
-        straightener_curvature_1_per_m
+    ks = ks_zero if straightener_curvature_1_per_m is None else _finite(
+        "straightener_curvature_1_per_m", straightener_curvature_1_per_m
     )
     c = reeling_stage_curvatures(
         reel_radius_m, aligner_radius_m, ks, aligner_same_sense,
