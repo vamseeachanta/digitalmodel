@@ -18,6 +18,7 @@ import math
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -25,6 +26,7 @@ import yaml
 from digitalmodel.asset_integrity.common.BS7910_critical_flaw_limits import (
     AttributeDict,
     BS7910_2013,
+    _validate_histogram_demand,
 )
 
 COLS = ["a_over_B", "a_over_c", "B_over_ri", "theta", "theta_location", "Mm", "Mb"]
@@ -476,3 +478,120 @@ def test_remaining_life_includes_exact_decimal_step(pipe, life):
     pipe.get_initial_allowable_flaw_for_life(histograms)
     # 0.6 - 0.2 = 0.4 years, the last row with at least 0.2 years remaining.
     assert pipe.initial_allowable_flaw_df.final_flaw_depth.iloc[0] == 3
+
+
+# After-merge read of #8721: each depth sweep stops at its first FAD failure.
+_APPROX_COLS = (
+    "component life geometry orientation location theta initial_flaw_depth "
+    "initial_flaw_length a_final c_final K_r L_r K_r_allowable"
+).split()
+_GROWTH_COLS = (
+    "component service_life geometry flaw_orientation flaw_location theta "
+    "final_flaw_depth final_flaw_length K_r L_r K_r_allowable"
+).split()
+
+
+def test_limit_kept_when_deeper_flaw_leaves_code_limits(pipe):
+    # Kr = 0.932 * 0.5 * 413.685 MPa * sqrt(pi a) / 553.4645 with Lr = 0:
+    # 0.873085 at 2 mm passes, 1.069306 at 3 mm fails (Kr scales as sqrt a). At 7 mm a/c = 7/6
+    # exceeds 1.0 (Annex M.7.2.2), which used to discard the whole length.
+    pipe.cfg.default["settings"].update(c_array=[6], a_array=dict(start=1, end=7, step=1))
+    pipe.iterate_flaw_length_for_unstable_limits()
+    assert pipe.critical_allowable_flaw_df.flaw_depth.tolist() == [2]
+    assert pipe.fad_properties_df.flaw_depth.tolist() == [1, 2, 3]
+    assert pipe.fad_properties_df.K_r.tolist() == pytest.approx([0.617364, 0.873085, 1.069306], abs=1e-6)
+    assert pipe.not_assessed_flaws == []
+
+
+@pytest.mark.parametrize("end", [7, 8])
+def test_approximate_sweep_stops_at_first_failure(pipe, end):
+    # 1 mm passes (0.797829 <= 0.935174) and 2 mm fails (1.138405 > 0.932101).
+    # At 8 mm the external bending range is negative (delta_K = -2.557).
+    pipe.cfg.loading["primary_membrane_stress"]["value"] = 30000
+    pipe.cfg.default["settings"].update(
+        c_array=[10], a_array=dict(start=1, end=end, step=1),
+        approximate_initial_flaw_properties_columns=_APPROX_COLS)
+    histogram = pd.DataFrame({"bins": [0, 20000], "A": [2000, 0]})
+    df = pipe.get_approximate_flaw_growth_solution_for_single_flaw_location(
+        1, 1, 1, histogram, "external_surface", 1, "circumferential")
+    assert df.initial_flaw_depth.tolist() == [1]
+    assert df.K_r.tolist() == pytest.approx([0.797829], abs=1e-6)
+    assert df.K_r_allowable.tolist() == pytest.approx([0.935174], abs=1e-6)
+    assert pipe.approximate_flaw_growth_for_single_flaw_location_and_length_df.initial_flaw_depth.tolist() == [1, 2]
+
+
+def test_negative_range_still_rejected_before_any_failure(pipe):
+    # 8 mm is the first depth, so no limit is known and the range is refused.
+    pipe.cfg.loading["primary_membrane_stress"]["value"] = 30000
+    pipe.cfg.default["settings"].update(
+        c_array=[10], a_array=dict(start=8, end=8, step=1),
+        approximate_initial_flaw_properties_columns=_APPROX_COLS)
+    histogram = pd.DataFrame({"bins": [0, 20000], "A": [2000, 0]})
+    with pytest.raises(ValueError, match="delta_K_I"):
+        pipe.get_approximate_flaw_growth_solution_for_single_flaw_location(
+            1, 1, 1, histogram, "external_surface", 1, "circumferential")
+
+
+def test_wall_penetration_ends_detailed_history(pipe):
+    # Embedded, p = 1 mm on a 10 mm wall: 2a + p reaches 10 mm in year 12.
+    settings = pipe.cfg.default["settings"]
+    settings.update(c_array=[6], a_array=dict(start=3, end=4, step=0.5),
+                    approximate_initial_flaw_properties_columns=_APPROX_COLS,
+                    flaw_growth_properties_columns=_GROWTH_COLS,
+                    service_life=dict(values=[1], solution_step=0.25))
+    histogram = pd.DataFrame({"bins": [0, 20000], "A": [4000, 0]})
+    args = (1, 1, 1, histogram, "embedded")
+    approximate = pipe.get_approximate_flaw_growth_solution_for_single_flaw_location(
+        *args, 1, "circumferential")
+    pipe.approximate_flaw_growth_df = approximate.rename(
+        columns={"location": "flaw_location", "orientation": "flaw_orientation"})
+    rows = pipe.get_flaw_growth_for_single_flaw_location(*args, "circumferential")
+    assert rows.service_life.tolist()[-3:] == [9, 10, 11]
+    assert rows.final_flaw_depth.tolist()[-2:] == pytest.approx([4.330598, 4.462551], abs=1e-6)
+    assert len(rows) == 16 and rows.attrs["not_assessed"] == []
+
+
+@pytest.mark.parametrize("name, value", [
+    ("a_nsteps", True), ("a_nsteps", np.bool_(True)), ("a_nsteps", 2.5), ("a_nsteps", 0),
+    ("a_nsteps", np.timedelta64(3)), ("a_start", math.nan), ("a_start", None),
+    ("a_step", "1"), ("a_step", 1 + 0j), ("c", np.timedelta64(6)), ("c", -6),
+    ("c", np.datetime64("2026-01-01")),
+])
+def test_fracture_sweep_input_domain(pipe, name, value):
+    kwargs = dict(a_nsteps=3, a_start=1, a_step=1, c=6)
+    kwargs[name] = value
+    with pytest.raises((TypeError, ValueError), match=name):
+        pipe.iterate_flaw_length_for_unstable_limits_for_single_c_value(**kwargs)
+
+
+def test_fracture_sweep_accepts_numpy_integers(pipe):
+    pipe.iterate_flaw_length_for_unstable_limits_for_single_c_value(
+        np.int64(7), np.int32(1), np.int64(1), np.int64(6))
+    assert pipe.critical_allowable_flaw_df.flaw_depth.tolist() == [2]
+
+
+@pytest.mark.parametrize("f_o_s, life", [
+    (np.timedelta64(1), 1), (1, np.timedelta64(1)), (np.bool_(True), 1),
+    (1, True), (1 + 0j, 1), ("1", 1), (1, None), (1, math.nan),
+])
+def test_histogram_demand_scalar_domain(f_o_s, life):
+    histogram = pd.DataFrame({"bins": [0, 20000], "A": [2000, 0]})
+    with pytest.raises((TypeError, ValueError), match="Fatigue"):
+        _validate_histogram_demand(histogram, 1, f_o_s, life, "service life")
+
+
+@pytest.mark.parametrize("counts", [
+    [True, False], [np.nan, np.nan], [None, None], ["2000", "0"],
+    [np.timedelta64(1), np.timedelta64(0)], [1 + 0j, 0], [-1, 0],
+])
+def test_histogram_count_domain(counts):
+    histogram = pd.DataFrame({"bins": [0, 20000], "A": counts})
+    with pytest.raises((TypeError, ValueError), match="cycle counts"):
+        _validate_histogram_demand(histogram, 1, 1, 1, "service life")
+
+
+def test_histogram_demand_accepts_numpy_integers():
+    histogram = pd.DataFrame({"bins": [0, 20000], "A": np.array([2000, 0], dtype=np.int64)})
+    assert _validate_histogram_demand(histogram, 1, np.int64(1), np.int32(1), "service life") == "HISTOGRAM"
+    zero = pd.DataFrame({"bins": [0, 20000], "A": np.zeros(2, dtype=np.int64)})
+    assert _validate_histogram_demand(zero, 1, 1, 1, "service life") == "CONFIRMED_ZERO"

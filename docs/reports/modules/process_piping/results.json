@@ -40,6 +40,39 @@
     ],
     "thinnest_nominal_thickness_m": 0.008296593730602
   },
+  "ballast_rate": {
+    "basis": "constant flow per pump; no pump curve, tank venting or head change",
+    "list_and_trim": {
+      "gap": "list_trim (hydrostatics, tanks, fill_fractions) not supplied",
+      "status": "not established"
+    },
+    "number_of_pumps": 2,
+    "pump_flow_m3_h": 200.0,
+    "suction": {
+      "margin_m": 7.165742089808,
+      "margin_ratio": 3.388580696603,
+      "npsha_m": 10.16574208981,
+      "npshr_m": 3.0,
+      "required_margin": "not established",
+      "suction_loss_m": 1.21555672522,
+      "suction_velocity_m_s": 1.768388256577
+    },
+    "time_h": 3.0,
+    "tool": "ballast_time",
+    "volume_m3": 1200.0
+  },
+  "ballast_target": {
+    "basis": "constant flow per pump; no pump curve, tank venting or head change",
+    "list_and_trim": {
+      "gap": "list_trim (hydrostatics, tanks, fill_fractions) not supplied",
+      "status": "not established"
+    },
+    "number_of_pumps": 2,
+    "pump_flow_m3_h": 150.0,
+    "time_h": 4.0,
+    "tool": "ballast_time",
+    "volume_m3": 1200.0
+  },
   "bolting": {
     "bolt_count_6": "ValueError: supported bolt counts are 4, 8, 12, 16 and 32",
     "f12_huge_bolt_count": "ValueError: bolt_count is too large for a float",
@@ -353,6 +386,28 @@
       "pressure_pa": 10000000.0,
       "smts_pa": 455000000.0,
       "smys_pa": 358000000.0
+    },
+    "ballast_rate": {
+      "density_kg_m3": 1025.0,
+      "npshr_m": 3.0,
+      "number_of_pumps": 2,
+      "pump_flow_m3_h": 200.0,
+      "suction_line": {
+        "inner_diameter_m": 0.2,
+        "kinematic_viscosity_m2_s": 1.19e-06,
+        "length_m": 50.0,
+        "minor_loss_k": 3.5,
+        "roughness_m": 4.6e-05
+      },
+      "surface_height_m": 1.5,
+      "surface_pressure_pa_abs": 101325.0,
+      "vapour_pressure_pa_abs": 2000.0,
+      "volume_m3": 1200.0
+    },
+    "ballast_target": {
+      "number_of_pumps": 2,
+      "target_time_h": 4.0,
+      "volume_m3": 1200.0
     },
     "bolt_up": {
       "bolt_area_m2": 0.0001,
