@@ -372,39 +372,6 @@ rows:
       rel_err <= band, rel_err = abs(rao_cfd - rao_ref) / rao_ref (local relative error, line 264)
     class: gap
     follow_up: 8286
-  - module: src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py
-    line: 198
-    operator: "record.severe_faces <= limit and record.error_faces == 0 (face counts)"
-    class: signed-by-design
-    reason: >-
-      Severe and error face counts are non-negative integers against a one-sided upper
-      limit; fewer faces is the pass, so the signed comparison is the magnitude comparison.
-  - module: src/digitalmodel/solvers/openfoam/vent_runup.py
-    line: 100
-    operator: >-
-      max(abs(d)) <= tolerance_pct, d = 100 (v - V0) / V0 (local relative deviation, line 95)
-    class: gap
-    follow_up: 8980
-  - module: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
-    line: 258
-    operator: >-
-      max drift <= tol, drift = abs(f - f_ref) / f_ref * 100 (local relative error, line 252)
-    class: gap
-    follow_up: 8981
-  - module: src/digitalmodel/solvers/openfoam/convergence_guard.py
-    line: 139
-    operator: >-
-      worst > DT_RATIO_TOL, worst = max _rel(r_h, r_dt) (local relative error, lines 120, 137;
-      the max Courant check at line 145 is one-sided)
-    class: gap
-    follow_up: 8982
-  - module: src/digitalmodel/solvers/openfoam/heat_run_monitor.py
-    line: 306
-    operator: >-
-      last <= tol, last = max of 100 abs(net) / incoming over the window (local relative
-      residual, line 275)
-    class: gap
-    follow_up: 8984
   - module: src/digitalmodel/solvers/orcaflex/reporting/models/design_checks.py
     line: 20
     operator: within_limit(self.uc, 1.0) from digitalmodel.common.limits
@@ -487,3 +454,36 @@ rows:
       The wire length band, End A reaction, S1 conformity and grounded tension rows
       (lines 272-286) are signed bounds.
     class: shared-operator
+  - module: src/digitalmodel/solvers/openfoam/ladder_mesh_gate.py
+    line: 198
+    operator: "record.severe_faces <= limit and record.error_faces == 0 (face counts)"
+    class: signed-by-design
+    reason: >-
+      Severe and error face counts are non-negative integers against a one-sided upper
+      limit; fewer faces is the pass, so the signed comparison is the magnitude comparison.
+  - module: src/digitalmodel/solvers/openfoam/vent_runup.py
+    line: 100
+    operator: >-
+      max(abs(d)) <= tolerance_pct, d = 100 (v - V0) / V0 (local relative deviation, line 95)
+    class: gap
+    follow_up: 8980
+  - module: src/digitalmodel/solvers/openfoam/phase_volume_gate.py
+    line: 258
+    operator: >-
+      max drift <= tol, drift = abs(f - f_ref) / f_ref * 100 (local relative error, line 252)
+    class: gap
+    follow_up: 8981
+  - module: src/digitalmodel/solvers/openfoam/convergence_guard.py
+    line: 139
+    operator: >-
+      worst > DT_RATIO_TOL, worst = max _rel(r_h, r_dt) (local relative error, lines 120, 137;
+      the max Courant check at line 145 is one-sided)
+    class: gap
+    follow_up: 8982
+  - module: src/digitalmodel/solvers/openfoam/heat_run_monitor.py
+    line: 306
+    operator: >-
+      last <= tol, last = max of 100 abs(net) / incoming over the window (local relative
+      residual, line 275)
+    class: gap
+    follow_up: 8984
