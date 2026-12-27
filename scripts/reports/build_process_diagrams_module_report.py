@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Process diagrams (P&ID) module report",
     subtitle="ISA-5.1 tag and line-number grammar, pipe-run geometry, sheet lint and the connected-sheet check",
     package=PACKAGE,
-    reviewed_revision="2c7eaf5cb2af4ebadb5f2cb01ba20eb6db83a799",
+    reviewed_revision="d28871dd25143d34fdd5ab04f809e49a2eefd51b",
     builder="scripts/reports/build_process_diagrams_module_report.py",
     report_test="tests/reporting/test_process_diagrams_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -50,8 +50,9 @@ SPEC = kit.ReportSpec(
               "non-text index entry or line number as invalid-tag or invalid-line instead of "
               "crashing (#8459). The tag input checks go through digitalmodel.common.validate, so "
               "importing the package now loads NumPy; section 2 says so. No reported value changes. "
-              "The reviewed revision is the merge commit of the pull request branch that holds "
-              "the bound source bytes, revision E included; it is to be rebound to the merge commit on main."}],
+              "The reviewed revision is d28871dd, the merge commit of the pull request branch that "
+              "holds the bound source bytes, revision E included; it is to be rebound to the merge "
+              "commit on main."}],
     readme_intro=("inventories the public tag, line-number, geometry, check and sheet API of\n"
                   "`src/digitalmodel/process_diagrams`, works one synthetic example against\n"
                   "hand derivations and records fixes F1, F2 and F4 and open findings F3 and F5. All inputs\n"
