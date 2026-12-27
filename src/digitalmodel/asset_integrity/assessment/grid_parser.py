@@ -17,11 +17,13 @@ All unit conversion is performed here so downstream modules stay unit-agnostic.
 
 from __future__ import annotations
 
+from io import StringIO
 from numbers import Integral
 from typing import IO, Optional, Union
 
 import numpy as np
 import pandas as pd
+from pandas.io.common import get_handle
 
 from digitalmodel.common.validate import positive
 
@@ -42,6 +44,29 @@ def is_default_unit_range(index: pd.Index) -> bool:
     """True for ``RangeIndex(0, n, 1)``: indistinguishable from generated labels."""
     return (isinstance(index, pd.RangeIndex) and index.start == 0
             and index.step == 1)
+
+
+def _grid_csv(source: Union[str, IO], skip_rows: int, skip_footer: int) -> StringIO:
+    """Keep blank lines only between CSV records, before pandas infers the header."""
+    grid = StringIO()
+    pending = 0
+    with get_handle(source, "r", compression="infer", encoding="utf-8-sig") as handles:
+        lines = handles.handle
+        if skip_footer:
+            lines = lines.readlines()[:-int(skip_footer)]
+        for number, line in enumerate(lines):
+            if number < skip_rows:
+                continue
+            # An explicit empty station (e.g. ",") is a record even at an edge.
+            if not line.strip():
+                pending += 1
+                continue
+            if pending and grid.tell():
+                grid.write("\n" * pending)
+            pending = 0
+            grid.write(line)
+    grid.seek(0)
+    return grid
 
 
 class GridParser:
@@ -201,6 +226,9 @@ class GridParser:
     ) -> pd.DataFrame:
         """Parse a CSV file or file-like object into a wall-thickness DataFrame.
 
+        Blank lines surrounding the CSV are padding. Interior blank lines
+        represent unmeasured stations, as do explicit empty fields anywhere.
+
         Args:
             source: File path string or file-like object.
             header: Row number(s) to use as column names.  None means no
@@ -224,16 +252,9 @@ class GridParser:
                 continue  # Multiple header rows are supported by pandas.
             if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
                 raise ValueError(f"{key} must be a nonnegative integer")
-        read_kwargs: dict = {
-            "skip_blank_lines": False,
-            "header": header,
-            "skiprows": skip_rows,
-            "skipfooter": skip_footer,
-            "engine": "python" if skip_footer else "c",
-            "index_col": index_col,
-        }
+        csv = _grid_csv(source, skip_rows, skip_footer)
         try:
-            df = pd.read_csv(source, **read_kwargs)
+            df = pd.read_csv(csv, header=header, index_col=index_col, skip_blank_lines=False)
         except IndexError as exc:
             raise ValueError("index_col is outside the CSV columns") from exc
         # pandas can silently consume the first reading as an implicit index.

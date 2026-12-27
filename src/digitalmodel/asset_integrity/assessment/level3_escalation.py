@@ -46,6 +46,8 @@ from dataclasses import dataclass, field
 import math
 from numbers import Real
 
+import numpy as np
+
 from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.common.limits import within_limit
 
@@ -133,7 +135,7 @@ def should_escalate_to_level3(
     for name, indicator in (("has_crack_like_flaw", has_crack_like_flaw),
                             ("interacting_defects", interacting_defects),
                             ("complex_geometry", complex_geometry)):
-        if not isinstance(indicator, bool):
+        if not isinstance(indicator, (bool, np.bool_)):
             raise ValueError(f"{name} must be boolean")
     floor = _finite(rsf_floor)
     if floor is None or not 0.0 <= floor <= 1.0:
@@ -244,7 +246,7 @@ def _raised_flags(record) -> list:
         return ["applicability.not_ok"]
     if not isinstance(flags, (list, tuple)):
         return ["applicability.not_ok"]
-    if ok is True and not flags:
+    if isinstance(ok, (bool, np.bool_)) and ok and not flags:
         return []
     return [str(f) for f in flags] or ["applicability.not_ok"]
 

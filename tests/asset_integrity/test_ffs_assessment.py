@@ -1162,11 +1162,47 @@ class TestInspectionInputBoundaries:
         with pytest.raises(ValueError, match="header"):
             GridParser.from_csv(io.StringIO("a,b\n0.05,0.4,0.4\n"), header=0)
 
-    def test_blank_csv_station_is_unmeasured(self):
+    @pytest.mark.parametrize("header", [None, 0])
+    @pytest.mark.parametrize("leading, trailing", [("\n", ""), ("", "\n"), (" \n\n", "\t\n")])
+    def test_csv_padding_does_not_add_stations(self, header, leading, trailing):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+        from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+        names = "a,b\n" if header == 0 else ""
+        grid = GridParser.from_csv(
+            io.StringIO(leading + names + "0.45,0.45\n" * 2 + trailing), header=header
+        )
+        assert grid.shape == (2, 2)
+        assert GridParser.unmeasured_count(grid) == 0
+        # API 579-1 (2021) Part 4 §4.4, simplified GML screen: 0.450 / 0.500.
+        result = Level2Engine("GML", 12, 0.5, 0.5).evaluate(grid)
+        assert result["rsf"] == pytest.approx(0.9)
+        assert result["verdict"] == "ACCEPT"
+
+    def test_csv_file_padding_inside_skipped_lines(self, tmp_path):
         from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
 
-        grid = GridParser.from_csv(io.StringIO("0.4,0.4\n\n0.4,0.4\n"))
+        path = tmp_path / "grid.csv"
+        path.write_bytes(b"scan\r\n\r\nx,a,b\r\n0,0.45,0.45\r\n \r\n2,0.45,0.45\r\n\r\nend\r\n")
+        grid = GridParser.from_csv(str(path), skip_rows=1, skip_footer=1, header=0, index_col=0)
+        assert grid.shape == (3, 2)
+        assert grid.iloc[1].isna().all()
+        assert grid.index[[0, 2]].tolist() == [0, 2]
+        assert GridParser.axial_coordinate_origin(grid) == "supplied"
+
+    @pytest.mark.parametrize("rows", [
+        "0.4,0.4\n\n0.4,0.4\n",
+        ",\n0.4,0.4\n0.4,0.4\n",
+        "0.4,0.4\n0.4,0.4\n,\n",
+    ])
+    def test_blank_csv_station_is_unmeasured(self, rows):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+        from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+        grid = GridParser.from_csv(io.StringIO(rows))
+        assert grid.shape == (3, 2)
         assert GridParser.unmeasured_count(grid) == 2
+        assert Level2Engine("GML", 12, 0.5, 0.4).evaluate(grid)["verdict"] == "NOT_EVALUATED"
 
     @pytest.mark.parametrize("option", [
         {"index_col": 2}, {"index_col": False}, {"skip_rows": True},
