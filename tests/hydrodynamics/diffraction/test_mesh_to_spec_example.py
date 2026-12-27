@@ -30,6 +30,12 @@ def documented_example(tmp_path, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("The example must not use network or solver discovery")
 
+    # trimesh binds shutil.which at import; a first import under the patch
+    # would leave the stub cached for later tests in the same process.
+    try:
+        import trimesh  # noqa: F401
+    except ImportError:
+        pass
     monkeypatch.setattr(socket, "create_connection", forbidden)
     monkeypatch.setattr(socket.socket, "connect", forbidden)
     monkeypatch.setattr(subprocess, "Popen", forbidden)

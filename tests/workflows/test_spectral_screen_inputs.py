@@ -108,7 +108,7 @@ def test_roll_resonance_below_wave_peak(vessel):
                   dofs=[dict(name="roll", rao_amplitude=[0, 0, 5, 20, 5, 0, 0],
                              criterion=.1)])
     result = motions.router(dict(vessel_seakeeping=vessel))
-    with open(result["vessel_seakeeping"]["results_csv"], newline="") as stream:
+    with open(result["vessel_seakeeping"]["results_csv"], newline="", encoding="utf-8") as stream:
         amplitude = float(next(csv.DictReader(stream))["significant_amplitude"])
     # Integrate the piecewise-linear RAO squared against the Bretschneider
     # CDF exp(-1.25 (2π/(4.5ω))^4), normalized over [0.2, 4] rad/s.
