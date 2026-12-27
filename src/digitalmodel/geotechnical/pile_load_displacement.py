@@ -11,8 +11,12 @@ Method (load-transfer marching from the tip): choose a tip displacement
 ``z_b``; the tip carries ``Q(z_b)``. Going up one element of length h, the
 axial force grows by the mobilised shaft friction ``t(z_mid) p h`` and the
 displacement grows by the elastic shortening ``(P_bottom + P_top) / 2 * h / EA``.
-The element mid-point displacement is iterated to convergence. The head load
-and head displacement of each chosen tip displacement give one point of the
+On a two-point t-z spring (linear rise, then a plateau) the rising branch
+is integrated exactly from the hyperbolic solution of EA w'' = k p w and the
+element is split where the spring yields, so the result does not depend on
+the element length. Other springs use the midpoint displacement, iterated to
+convergence; an element too long for it to converge is refused.
+The head load and displacement at each chosen tip displacement give one point of the
 load-displacement curve, so the curve is traced without a stiffness matrix
 and follows a softening (clay residual) branch.
 
@@ -49,27 +53,57 @@ _TOLERANCE_M = 1e-14
 _LOAD_MATCH_REL = 1e-9
 
 
-def _positive(name: str, value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number")
-    if not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{name} must be finite and positive")
-    return float(value)
-
-
-def _free_length(value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("free_length_m must be a number")
-    if not math.isfinite(value) or value < 0:
-        raise ValueError("free_length_m must be finite and not negative")
-    return float(value)
+def _curve(name: str, points: Any) -> list[tuple[float, float]]:
+    values = validate.non_negative_values(name, points)
+    if values.ndim != 2 or values.shape[0] < 1 or values.shape[1] != 2:
+        raise ValueError(f"{name} must be (displacement, resistance) pairs")
+    return [(float(z), float(v)) for z, v in values]
 
 
 def _tip_displacements(values: Any) -> list[float]:
-    out = [_positive("tip_displacements_m", value) for value in values]
+    out = [validate.positive("tip_displacements_m", value) for value in values]
     if not out or any(b <= a for a, b in zip(out, out[1:])):
         raise ValueError("tip_displacements_m must be positive and increasing")
     return out
+
+
+def _linear_elastic_step(curve: list[tuple[float, float]], p: float, ea: float, h: float,
+                         force: float, z: float) -> tuple[float, float, float] | None:
+    """Exact march over the rising branch of a two-point t-z spring.
+
+    On ``t = a + k z`` (k > 0) the element obeys EA w'' = k p w with
+    w = z + a / k, so from the element bottom (w0, F) the solution is
+    w(x) = w0 cosh(lam x) + b sinh(lam x), F(x) = EA lam (w0 sinh + b cosh),
+    lam = sqrt(k p / EA), b = F / (EA lam). The spring yields where w reaches
+    w_y = z_y + a / k, at x_y = ln((w_y + sqrt(w_y^2 - w0^2 + b^2)) / (w0 + b)) / lam,
+    and there F_y = EA lam sqrt(w_y^2 - w0^2 + b^2). The step covers
+    min(h, x_y) whatever the element length; the plateau above x_y is constant
+    friction, which the midpoint iteration then integrates exactly.
+
+    Returns ``(length, force_top, z_top)``, or None when the curve is not two
+    points rising from a non-negative intercept or ``z`` is not on its rising branch.
+    """
+    if len(curve) != 2:
+        return None
+    (z_0, t_0), (z_y, t_y) = curve
+    if not (z_0 <= z < z_y) or t_0 < 0.0 or t_y <= t_0:
+        return None
+    k = (t_y - t_0) / (z_y - z_0)
+    shift = (t_0 - k * z_0) / k
+    w0 = z + shift
+    w_y = z_y + shift
+    lam = math.sqrt(k * p / ea)
+    b = force / (ea * lam)
+    if w0 + b <= 0.0:
+        return h, force, z
+    root = math.sqrt(w_y * w_y - w0 * w0 + b * b)
+    crossing = math.log((w_y + root) / (w0 + b)) / lam
+    if crossing < h:
+        return crossing, ea * lam * root, z_y
+    x = lam * h
+    w = w0 * math.cosh(x) + b * math.sinh(x)
+    force_top = ea * lam * (w0 * math.sinh(x) + b * math.cosh(x))
+    return h, force_top, min(w - shift, z_y)
 
 
 def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
@@ -82,9 +116,19 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
     for segment in reversed(segments):
         h = segment["thickness_m"]
         p = segment["perimeter_m"]
+        curve = segment["tz_kpa"]
+        elastic = _linear_elastic_step(curve, p, ea, h, force, z)
+        if elastic is not None:
+            length, force_top, z_top = elastic
+            shaft += force_top - force
+            force, z = force_top, z_top
+            h -= length
+            if h <= 0.0:
+                continue
+        z_mid = z
         z_mid = z
         for _ in range(_MAX_ITERATIONS):
-            friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+            friction = mobilised(curve, z_mid) * p * h
             z_top = z + (2.0 * force + friction) / 2.0 * h / ea
             new_mid = 0.5 * (z + z_top)
             if abs(new_mid - z_mid) <= _TOLERANCE_M + 1e-12 * abs(new_mid):
@@ -94,7 +138,7 @@ def _march(segments: list[dict[str, Any]], tip: list[tuple[float, float]],
         else:
             raise RuntimeError("element displacement did not converge; "
                                "use shorter segments")
-        friction = mobilised(segment["tz_kpa"], z_mid) * p * h
+        friction = mobilised(curve, z_mid) * p * h
         z = z + (2.0 * force + friction) / 2.0 * h / ea
         force += friction
         shaft += friction
@@ -125,17 +169,26 @@ def load_displacement_curve(
         free_length_m: Unsupported pile length above the mudline (m), with
             the same EA and no soil resistance. Default 0 (head at mudline).
 
+    Accepted inputs: ``axial_stiffness_kn``, every ``thickness_m``,
+    ``perimeter_m`` and tip displacement finite and positive; ``free_length_m``
+    finite and not negative; every spring a non-empty list of finite,
+    non-negative (displacement, resistance) pairs. Python or NumPy real
+    scalars are accepted; booleans, NaN, None, text, complex, masked and
+    time values are refused (``digitalmodel.common.validate``).
+
     Returns:
         ``points`` (tip, mudline and head displacement m, tip, shaft and head load kN),
         ``peak_head_load_kn``, ``method`` and the ``model`` inputs used.
     """
-    ea = _positive("axial_stiffness_kn", axial_stiffness_kn)
-    free = _free_length(free_length_m)
+    ea = validate.positive("axial_stiffness_kn", axial_stiffness_kn)
+    free = validate.non_negative("free_length_m", free_length_m)
     if not segments:
         raise ValueError("segments must not be empty")
-    for segment in segments:
-        _positive("thickness_m", segment["thickness_m"])
-        _positive("perimeter_m", segment["perimeter_m"])
+    segments = [{**segment,
+                 "thickness_m": validate.positive("thickness_m", segment["thickness_m"]),
+                 "perimeter_m": validate.positive("perimeter_m", segment["perimeter_m"]),
+                 "tz_kpa": _curve("tz_kpa", segment["tz_kpa"])} for segment in segments]
+    tip_qz_kn = _curve("tip_qz_kn", tip_qz_kn)
     if tip_displacements_m is None:
         last = tip_qz_kn[-1][0]
         tip_displacements_m = [last * 10.0 ** (-3.0 + 3.0 * i / 39) for i in range(40)]
