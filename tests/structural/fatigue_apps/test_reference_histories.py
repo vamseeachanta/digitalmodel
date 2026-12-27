@@ -191,3 +191,15 @@ def test_repeated_condition_header(tmp_path, monkeypatch, processor):
             ref.ReferenceSeaStateProcessor(tmp_path).load_fatigue_conditions(path)
         else:
             strut.LoadScaler(strut.ProductionDataHandler(tmp_path))
+
+
+def test_output_cannot_overwrite_input(tmp_path):
+    """Review round 2 point 4: unit.npz must not write over the input unit_cycles.csv."""
+    np.savez(tmp_path / "unit.npz", combined_loads=[0, 20, 0],
+             metadata=json.dumps({"condition_id": 7}))
+    history = tmp_path / "unit_cycles.csv"
+    pd.DataFrame({"time": [0, 1, 2], "load": [0, 30, 0]}).to_csv(history, index=False)
+    before = history.read_bytes()
+    with pytest.raises(ValueError, match="overwrite"):
+        RainflowCounter(output_dir=tmp_path).process_batch(tmp_path, "unit*")
+    assert history.read_bytes() == before

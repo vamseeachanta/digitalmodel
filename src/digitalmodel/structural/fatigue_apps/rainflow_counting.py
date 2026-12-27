@@ -271,8 +271,13 @@ class RainflowCounter:
         input_dir = Path(input_dir)
         files = sorted(input_dir.glob(pattern))
         outputs = [self.output_dir / f"{path.stem}_cycles.csv" for path in files]
-        if len({path.resolve() for path in outputs}) != len(files):
+        resolved = {path.resolve() for path in outputs}
+        if len(resolved) != len(files):
             raise ValueError("duplicate cycle output paths")
+        # unit.npz writes unit_cycles.csv; that name may itself be an input.
+        overwritten = sorted(str(path) for path in resolved & {f.resolve() for f in files})
+        if overwritten:
+            raise ValueError(f"cycle output paths would overwrite batch inputs: {overwritten}")
         
         logger.info(f"Processing {len(files)} files from {input_dir}")
         
