@@ -87,6 +87,7 @@ from .concrete_stiffening import concrete_stiffness_factor
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_allowable_length import SpanAllowableLength
 from .span_natural_frequency import SpanNaturalFrequency
+from .span_onset_screening import SpanOnsetScreening
 from .wave_velocity import compute_wave_velocity, jonswap_gamma
 
 DEFAULT_CATALOGUE = Path(__file__).resolve().parents[5] / "data" / "free_span"
@@ -702,8 +703,9 @@ _SEABED_SPAN_GAPS = (
     _EFFECTIVE_SPAN_GAPS[0],
     f"{NOT_ESTABLISHED}: Table 6-1 C3 (sag term) for a single span on seabed is not "
     "held, so a case with sag is refused",
-    f"{NOT_ESTABLISHED}: the allowable span, onset and fatigue screens still use the "
-    "caller boundary condition and L, not Leff",
+    f"{NOT_ESTABLISHED}: the allowable span and fatigue screens still use the "
+    "caller boundary condition and L, not Leff (seabed_span_onset_for_case applies "
+    "Leff to the onset screen)",
     f"{NOT_ESTABLISHED}: ULS check of {STANDARD} Sec. 2.5",
 )
 
@@ -753,6 +755,40 @@ def seabed_span_frequency_for_case(case: dict[str, Any]) -> dict[str, Any]:
     out["source"] = SEABED_SPAN_SOURCE
     out["gaps"] = list(_SEABED_SPAN_GAPS)
     return out
+
+
+SEABED_SPAN_ONSET_SOURCE = (f"{STANDARD} Sec. 4.3.5 (in-line) and Sec. 4.4.6 "
+                            f"(cross-flow) onset, fn from {SEABED_SPAN_SOURCE}")
+
+
+def seabed_span_onset_for_case(case: dict[str, Any]) -> dict[str, Any]:
+    """VIV onset screen of a single span on the seabed with the Leff frequencies.
+
+    The onset reduced velocities are those of :class:`SpanOnsetScreening`
+    (Sec. 4.3.5 in-line, Sec. 4.4.6 cross-flow, with the case's gamma_k,
+    gamma_on_IL and gamma_on_CF); ``Ur = (Uc + Uw) / (fn D)`` uses fn,IL and
+    fn,CF of :func:`seabed_span_frequency_for_case`, not the caller boundary
+    condition. That function's refusals (sag, Seff at or beyond Pcr, beta
+    outside Figure 6-1) apply here.
+    """
+    freq = seabed_span_frequency_for_case(case)
+    # Axial stability was checked against the Leff Pcr above; Seff 0 keeps the
+    # caller-BC check of SpanOnsetScreening out (Ks and Ur do not use Seff).
+    unloaded = {**case, "load_case": {**case["load_case"], "effective_axial_force_n": 0.0}}
+    flags = SpanOnsetScreening(_span_input(unloaded), freq["fn_IL_hz"], freq["fn_CF_hz"],
+                               freq["m_effective_kgm"]).screening_flags()
+    return {
+        "case_id": case["case_id"], "status": "incomplete",
+        "boundary_condition": freq["boundary_condition"],
+        "fn_IL_hz": freq["fn_IL_hz"], "fn_CF_hz": freq["fn_CF_hz"],
+        "leff_IL_m": freq["in_line"]["leff_m"], "leff_CF_m": freq["cross_flow"]["leff_m"],
+        "m_effective_kgm": freq["m_effective_kgm"],
+        "Ks": flags.Ks, "Ur_IL": flags.Ur_IL, "Ur_CF": flags.Ur_CF,
+        "Ur_onset_IL": flags.Ur_onset_IL, "Ur_onset_CF": flags.Ur_onset_CF,
+        "il_viv_onset": bool(flags.il_viv_onset), "cf_viv_onset": bool(flags.cf_viv_onset),
+        "source": SEABED_SPAN_ONSET_SOURCE,
+        "gaps": list(freq["gaps"]),
+    }
 
 
 _COATING_GAP = (
