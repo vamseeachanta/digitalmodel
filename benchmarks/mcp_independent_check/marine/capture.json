@@ -1,0 +1,3880 @@
+{
+ "berthing_energy": {
+  "cedd_example_a2": {
+   "args": {
+    "approach_speed_m_s": 0.3,
+    "displacement_t": 940,
+    "eccentricity_coefficient": 0.67,
+    "fender_rated_energy_kj": 50,
+    "mass_coefficient": 1.33,
+    "softness_coefficient": 1.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "adequate": true,
+    "berthing_energy_kj": 37.693529999999996,
+    "eccentricity_coefficient": 0.67,
+    "fender_rated_energy_kj": 50,
+    "mass_coefficient": 1.33,
+    "softness_coefficient": 1,
+    "utilisation": 0.7538706
+   },
+   "warnings": []
+  },
+  "defaults_stated": {
+   "args": {
+    "approach_speed_m_s": 0.2,
+    "displacement_t": 10000,
+    "fender_rated_energy_kj": 300
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "adequate": true,
+    "berthing_energy_kj": 210.00000000000003,
+    "eccentricity_coefficient": 0.7,
+    "fender_rated_energy_kj": 300,
+    "mass_coefficient": 1.5,
+    "softness_coefficient": 1,
+    "utilisation": 0.7000000000000001
+   },
+   "warnings": [
+    "Default values were used for mass_coefficient, eccentricity_coefficient, softness_coefficient. Supply case-specific coefficients where they are known."
+   ]
+  },
+  "equality": {
+   "args": {
+    "approach_speed_m_s": 0.1,
+    "displacement_t": 10000,
+    "eccentricity_coefficient": 0.7,
+    "fender_rated_energy_kj": 52.5,
+    "mass_coefficient": 1.5,
+    "softness_coefficient": 1.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "adequate": true,
+    "berthing_energy_kj": 52.50000000000001,
+    "eccentricity_coefficient": 0.7,
+    "fender_rated_energy_kj": 52.5,
+    "mass_coefficient": 1.5,
+    "softness_coefficient": 1,
+    "utilisation": 1.0000000000000002
+   },
+   "warnings": []
+  },
+  "mass_coefficient_below_one": {
+   "args": {
+    "approach_speed_m_s": 0.2,
+    "displacement_t": 10000,
+    "fender_rated_energy_kj": 300,
+    "mass_coefficient": 0.9
+   },
+   "error": "Input refused. mass_coefficient: must be at least 1, received 0.9. Enter a value from 1 to 5."
+  },
+  "over_capacity": {
+   "args": {
+    "approach_speed_m_s": 0.2,
+    "displacement_t": 80000,
+    "eccentricity_coefficient": 0.6,
+    "fender_rated_energy_kj": 1000,
+    "mass_coefficient": 1.8,
+    "softness_coefficient": 0.9
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "adequate": false,
+    "berthing_energy_kj": 1555.2000000000003,
+    "eccentricity_coefficient": 0.6,
+    "fender_rated_energy_kj": 1000,
+    "mass_coefficient": 1.8,
+    "softness_coefficient": 0.9,
+    "utilisation": 1.5552000000000004
+   },
+   "warnings": []
+  },
+  "tanker_typical": {
+   "args": {
+    "approach_speed_m_s": 0.15,
+    "displacement_t": 60000,
+    "eccentricity_coefficient": 0.5,
+    "fender_rated_energy_kj": 1200,
+    "mass_coefficient": 1.6,
+    "softness_coefficient": 1.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "adequate": true,
+    "berthing_energy_kj": 540,
+    "eccentricity_coefficient": 0.5,
+    "fender_rated_energy_kj": 1200,
+    "mass_coefficient": 1.6,
+    "softness_coefficient": 1,
+    "utilisation": 0.45
+   },
+   "warnings": []
+  },
+  "vlcc_slow": {
+   "args": {
+    "approach_speed_m_s": 0.08,
+    "displacement_t": 300000,
+    "eccentricity_coefficient": 0.5,
+    "fender_rated_energy_kj": 1100,
+    "mass_coefficient": 1.5,
+    "softness_coefficient": 1.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "adequate": true,
+    "berthing_energy_kj": 720,
+    "eccentricity_coefficient": 0.5,
+    "fender_rated_energy_kj": 1100,
+    "mass_coefficient": 1.5,
+    "softness_coefficient": 1,
+    "utilisation": 0.6545454545454545
+   },
+   "warnings": []
+  },
+  "zero_speed": {
+   "args": {
+    "approach_speed_m_s": 0.0,
+    "displacement_t": 5000,
+    "fender_rated_energy_kj": 10
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "adequate": true,
+    "berthing_energy_kj": 0,
+    "eccentricity_coefficient": 0.7,
+    "fender_rated_energy_kj": 10,
+    "mass_coefficient": 1.5,
+    "softness_coefficient": 1,
+    "utilisation": 0
+   },
+   "warnings": [
+    "Default values were used for mass_coefficient, eccentricity_coefficient, softness_coefficient. Supply case-specific coefficients where they are known."
+   ]
+  }
+ },
+ "bollard_pull_required": {
+  "all_zero": {
+   "args": {
+    "beam_m": 30,
+    "bow_area_m2": 0,
+    "current_speed_m_s": 0,
+    "drag_coefficient": 0,
+    "hs_m": 0,
+    "reflection_coefficient": 0.5,
+    "tug_efficiency": 1.0,
+    "wind_parts": [],
+    "wind_speed_m_s": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "current_force_tf": 0,
+    "required_bollard_pull_tf": 0,
+    "tow_force_tf": 0,
+    "wave_drift_force_tf": 0,
+    "wind_force_tf": 0
+   },
+   "warnings": []
+  },
+  "combined_barge": {
+   "args": {
+    "beam_m": 36,
+    "bow_area_m2": 180,
+    "current_speed_m_s": 1.0,
+    "drag_coefficient": 1.0,
+    "hs_m": 2.5,
+    "reflection_coefficient": 0.67,
+    "tug_efficiency": 0.75,
+    "wind_parts": [
+     {
+      "area_m2": 600,
+      "height_coefficient": 1.1,
+      "shape_coefficient": 1.0
+     },
+     {
+      "area_m2": 250,
+      "height_coefficient": 1.2,
+      "shape_coefficient": 1.5
+     }
+    ],
+    "wind_speed_m_s": 21
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "current_force_tf": 9.406882064721387,
+    "required_bollard_pull_tf": 70.395554220701,
+    "tow_force_tf": 52.79666566552575,
+    "wave_drift_force_tf": 12.9409453125,
+    "wind_force_tf": 30.448838288304366
+   },
+   "warnings": []
+  },
+  "current_only": {
+   "args": {
+    "beam_m": 30,
+    "bow_area_m2": 200,
+    "current_speed_m_s": 1.5,
+    "drag_coefficient": 1.0,
+    "hs_m": 0,
+    "reflection_coefficient": 0.5,
+    "tug_efficiency": 0.8,
+    "wind_parts": [],
+    "wind_speed_m_s": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "current_force_tf": 23.51720516180347,
+    "required_bollard_pull_tf": 29.396506452254336,
+    "tow_force_tf": 23.51720516180347,
+    "wave_drift_force_tf": 0,
+    "wind_force_tf": 0
+   },
+   "warnings": []
+  },
+  "drift_only": {
+   "args": {
+    "beam_m": 40,
+    "bow_area_m2": 0,
+    "current_speed_m_s": 0,
+    "drag_coefficient": 0,
+    "hs_m": 3,
+    "reflection_coefficient": 0.88,
+    "tug_efficiency": 0.75,
+    "wind_parts": [],
+    "wind_speed_m_s": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "current_force_tf": 0,
+    "required_bollard_pull_tf": 47.6256,
+    "tow_force_tf": 35.7192,
+    "wave_drift_force_tf": 35.7192,
+    "wind_force_tf": 0
+   },
+   "warnings": []
+  },
+  "efficiency_zero": {
+   "args": {
+    "beam_m": 30,
+    "bow_area_m2": 200,
+    "current_speed_m_s": 1.5,
+    "drag_coefficient": 1.0,
+    "hs_m": 0,
+    "reflection_coefficient": 0.5,
+    "tug_efficiency": 0,
+    "wind_parts": [],
+    "wind_speed_m_s": 0
+   },
+   "error": "Input refused. tug_efficiency: must be greater than 0, received 0. Enter a value greater than 0 and at most 1."
+  },
+  "local_gravity_current": {
+   "args": {
+    "beam_m": 40,
+    "bow_area_m2": 200,
+    "current_speed_m_s": 1.5,
+    "drag_coefficient": 1.0,
+    "gravity_m_s2": 9.78,
+    "hs_m": 0,
+    "reflection_coefficient": 0.5,
+    "tug_efficiency": 1.0,
+    "wind_parts": [],
+    "wind_speed_m_s": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "current_force_tf": 23.581288343558285,
+    "required_bollard_pull_tf": 23.581288343558285,
+    "tow_force_tf": 23.581288343558285,
+    "wave_drift_force_tf": 0,
+    "wind_force_tf": 0
+   },
+   "warnings": []
+  },
+  "local_gravity_drift": {
+   "args": {
+    "beam_m": 40,
+    "bow_area_m2": 0,
+    "current_speed_m_s": 0,
+    "drag_coefficient": 0,
+    "gravity_m_s2": 9.78,
+    "hs_m": 3,
+    "reflection_coefficient": 0.88,
+    "tug_efficiency": 0.75,
+    "wind_parts": [],
+    "wind_speed_m_s": 0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "current_force_tf": 0,
+    "required_bollard_pull_tf": 47.6256,
+    "tow_force_tf": 35.7192,
+    "wave_drift_force_tf": 35.7192,
+    "wind_force_tf": 0
+   },
+   "warnings": []
+  },
+  "wind_only": {
+   "args": {
+    "beam_m": 30,
+    "bow_area_m2": 0,
+    "current_speed_m_s": 0,
+    "drag_coefficient": 0,
+    "hs_m": 0,
+    "reflection_coefficient": 0.5,
+    "tug_efficiency": 1.0,
+    "wind_parts": [
+     {
+      "area_m2": 1000,
+      "height_coefficient": 1.0,
+      "shape_coefficient": 1.0
+     }
+    ],
+    "wind_speed_m_s": 20
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "current_force_tf": 0,
+    "required_bollard_pull_tf": 24.88107559666145,
+    "tow_force_tf": 24.88107559666145,
+    "wave_drift_force_tf": 0,
+    "wind_force_tf": 24.88107559666145
+   },
+   "warnings": []
+  }
+ },
+ "current_drag": {
+  "cd_and_roughness": {
+   "args": {
+    "current_speed_m_s": 1.0,
+    "diameter_m": 1.0,
+    "drag_coefficient": 1.0,
+    "roughness_ratio": 0.001
+   },
+   "error": "Input refused. give exactly one of drag_coefficient and roughness_ratio. Received: drag_coefficient 1; roughness_ratio 0.001."
+  },
+  "fresh_water": {
+   "args": {
+    "current_speed_m_s": 1.0,
+    "diameter_m": 0.5,
+    "drag_coefficient": 1.2,
+    "kinematic_viscosity_m2_s": 1e-06,
+    "water_density_kg_m3": 1000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 1.2,
+    "drag_coefficient_source": "supplied",
+    "drag_n_per_m": 300,
+    "reynolds_number": 500000,
+    "water_density_kg_m3": 1000
+   },
+   "warnings": []
+  },
+  "given_cd": {
+   "args": {
+    "current_speed_m_s": 1.0,
+    "diameter_m": 1.0,
+    "drag_coefficient": 1.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 1,
+    "drag_coefficient_source": "supplied",
+    "drag_n_per_m": 512.5,
+    "reynolds_number": 840336.1344537815,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": []
+  },
+  "knee_1e-2": {
+   "args": {
+    "current_speed_m_s": 1.5,
+    "diameter_m": 1.0,
+    "roughness_ratio": 0.01
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 1.05,
+    "drag_coefficient_source": "dnv_rp_c205_roughness",
+    "drag_n_per_m": 1210.78125,
+    "reynolds_number": 1260504.2016806721,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": []
+  },
+  "knee_1e-4": {
+   "args": {
+    "current_speed_m_s": 1.5,
+    "diameter_m": 1.0,
+    "roughness_ratio": 0.0001
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 0.65,
+    "drag_coefficient_source": "dnv_rp_c205_roughness",
+    "drag_n_per_m": 749.53125,
+    "reynolds_number": 1260504.2016806721,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": []
+  },
+  "rough_1e-3": {
+   "args": {
+    "current_speed_m_s": 1.5,
+    "diameter_m": 1.2,
+    "roughness_ratio": 0.001
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 0.85,
+    "drag_coefficient_source": "dnv_rp_c205_roughness",
+    "drag_n_per_m": 1176.1875,
+    "reynolds_number": 1512605.0420168065,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": []
+  },
+  "smooth": {
+   "args": {
+    "current_speed_m_s": 2.0,
+    "diameter_m": 0.8,
+    "roughness_ratio": 0.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 0.65,
+    "drag_coefficient_source": "dnv_rp_c205_roughness",
+    "drag_n_per_m": 1066,
+    "reynolds_number": 1344537.8151260505,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": []
+  },
+  "subcritical_roughness": {
+   "args": {
+    "current_speed_m_s": 0.1,
+    "diameter_m": 0.5,
+    "roughness_ratio": 0.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 0.65,
+    "drag_coefficient_source": "dnv_rp_c205_roughness",
+    "drag_n_per_m": 1.6656250000000001,
+    "reynolds_number": 42016.80672268908,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": [
+    "The Reynolds number is not above 1,000,000, the range of the DNV-RP-C205 roughness relation. Cd can be higher here, so supply a drag coefficient for this flow."
+   ]
+  },
+  "very_rough": {
+   "args": {
+    "current_speed_m_s": 1.2,
+    "diameter_m": 2.0,
+    "roughness_ratio": 0.05
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 1.05,
+    "drag_coefficient_source": "dnv_rp_c205_roughness",
+    "drag_n_per_m": 1549.8,
+    "reynolds_number": 2016806.7226890754,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": []
+  },
+  "zero_speed": {
+   "args": {
+    "current_speed_m_s": 0.0,
+    "diameter_m": 1.0,
+    "drag_coefficient": 1.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "drag_coefficient": 1,
+    "drag_coefficient_source": "supplied",
+    "drag_n_per_m": 0,
+    "reynolds_number": 0,
+    "water_density_kg_m3": 1025
+   },
+   "warnings": []
+  }
+ },
+ "mooring_catenary": {
+  "deep_polyester": {
+   "args": {
+    "height_m": 1500,
+    "horizontal_tension_kn": 2500,
+    "length_m": 4000,
+    "submerged_weight_kg_per_m": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "arc_length_m": 3145.67320916174,
+    "catenary_parameter_m": 2548.4199796126404,
+    "fairlead_angle_deg": 50.98785702936259,
+    "fairlead_tension_kn": 3971.4999999999995,
+    "grounded_length_m": 854.32679083826,
+    "horizontal_distance_m": 2644.7164821066995,
+    "horizontal_tension_kn": 2500,
+    "submerged_weight_kn_per_m": 0.981,
+    "touchdown_tension_kn": 2500,
+    "vertical_height_m": 1500
+   },
+   "warnings": []
+  },
+  "length_equals_arc": {
+   "args": {
+    "height_m": 150,
+    "horizontal_tension_kn": 1000,
+    "length_m": 475.787347,
+    "submerged_weight_kg_per_m": 150
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "arc_length_m": 475.7873457428342,
+    "catenary_parameter_m": 679.5786612300374,
+    "fairlead_angle_deg": 34.996675860310134,
+    "fairlead_tension_kn": 1220.725,
+    "grounded_length_m": 1.257165820334194e-06,
+    "horizontal_distance_m": 443.60567805393896,
+    "horizontal_tension_kn": 1000,
+    "submerged_weight_kn_per_m": 1.4715,
+    "touchdown_tension_kn": 1000,
+    "vertical_height_m": 150
+   },
+   "warnings": []
+  },
+  "lift_off_refused": {
+   "args": {
+    "height_m": 150,
+    "horizontal_tension_kn": 1000,
+    "length_m": 400,
+    "submerged_weight_kg_per_m": 150
+   },
+   "error": "Input refused. length_m must be at least the suspended arc length for the given tension, height and weight, 475.787 m. Give a longer line, or check horizontal_tension_kn (kN) and submerged_weight_kg_per_m (kg/m). Received: horizontal_tension_kn 1000 kN; length_m 400 m; submerged_weight_kg_per_m 150 "
+  },
+  "n_per_m_typed_as_kg": {
+   "args": {
+    "height_m": 150,
+    "horizontal_tension_kn": 1000,
+    "length_m": 1200,
+    "submerged_weight_kg_per_m": 1471.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "arc_length_m": 208.04379840784597,
+    "catenary_parameter_m": 69.27407351988148,
+    "fairlead_angle_deg": 71.58336005359497,
+    "fairlead_tension_kn": 3165.3122500000004,
+    "grounded_length_m": 991.956201592154,
+    "horizontal_distance_m": 126.04122917894041,
+    "horizontal_tension_kn": 1000,
+    "submerged_weight_kn_per_m": 14.435415,
+    "touchdown_tension_kn": 1000,
+    "vertical_height_m": 150
+   },
+   "warnings": [
+    "The submerged weight is above 700 kg/m, heavier than 200 mm studless chain. Check that it is in kg/m and not N/m. submerged_weight_kn_per_m gives the weight the calculation used."
+   ]
+  },
+  "slack_near_vertical": {
+   "args": {
+    "height_m": 100,
+    "horizontal_tension_kn": 10,
+    "length_m": 500,
+    "submerged_weight_kg_per_m": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "arc_length_m": 104.97317748760898,
+    "catenary_parameter_m": 5.096839959225281,
+    "fairlead_angle_deg": 87.22025885039218,
+    "fairlead_tension_kn": 206.2,
+    "grounded_length_m": 395.02682251239105,
+    "horizontal_distance_m": 18.95423119117834,
+    "horizontal_tension_kn": 10,
+    "submerged_weight_kn_per_m": 1.962,
+    "touchdown_tension_kn": 10,
+    "vertical_height_m": 100
+   },
+   "warnings": [
+    "Check the unit of horizontal_tension_kn. It is read in kN, and the value, read as 10 kN, is 0.1158 % of the breaking load of studless chain of this weight, about 8600 kN, below the ordinary range of 2 % or more (mooring lines ordinarily work at 5 to 20 %). Is it in tonnes-force? Then enter 98.1: the fairlead tension is 294.3 kN at 70.53 degrees instead of 206.2 kN at 87.22 degrees. A slack line can be this light: if it is in kN, the result stands."
+   ]
+  },
+  "taut_shallow": {
+   "args": {
+    "height_m": 30,
+    "horizontal_tension_kn": 20000,
+    "length_m": 3000,
+    "submerged_weight_kg_per_m": 50
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "arc_length_m": 1564.4114485735952,
+    "catenary_parameter_m": 40774.71967380225,
+    "fairlead_angle_deg": 2.197200402872217,
+    "fairlead_tension_kn": 20014.715,
+    "grounded_length_m": 1435.5885514264048,
+    "horizontal_distance_m": 1564.0278895449196,
+    "horizontal_tension_kn": 20000,
+    "submerged_weight_kn_per_m": 0.4905,
+    "touchdown_tension_kn": 20000,
+    "vertical_height_m": 30
+   },
+   "warnings": []
+  },
+  "tiny_rise": {
+   "args": {
+    "height_m": 0.01,
+    "horizontal_tension_kn": 100,
+    "length_m": 50,
+    "submerged_weight_kg_per_m": 80
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "arc_length_m": 1.5964084626475268,
+    "catenary_parameter_m": 127.42099898063199,
+    "fairlead_angle_deg": 0.7177991281293483,
+    "fairlead_tension_kn": 100.007848,
+    "grounded_length_m": 48.403591537352476,
+    "horizontal_distance_m": 1.5963667019130114,
+    "horizontal_tension_kn": 100,
+    "submerged_weight_kn_per_m": 0.7848,
+    "touchdown_tension_kn": 100,
+    "vertical_height_m": 0.01
+   },
+   "warnings": [
+    "Check the unit of height_m. It is read in m, and the value, read as 0.01 m, is below the ordinary range of 1 to 3000 m (the deepest moored floating platforms stand in about 2,900 m of water). A height in feet must be multiplied by 0.3048 and in km by 1000."
+   ]
+  },
+  "typical_chain": {
+   "args": {
+    "height_m": 150,
+    "horizontal_tension_kn": 1000,
+    "length_m": 1200,
+    "submerged_weight_kg_per_m": 150
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "arc_length_m": 475.7873457428342,
+    "catenary_parameter_m": 679.5786612300374,
+    "fairlead_angle_deg": 34.996675860310134,
+    "fairlead_tension_kn": 1220.725,
+    "grounded_length_m": 724.2126542571658,
+    "horizontal_distance_m": 443.60567805393896,
+    "horizontal_tension_kn": 1000,
+    "submerged_weight_kn_per_m": 1.4715,
+    "touchdown_tension_kn": 1000,
+    "vertical_height_m": 150
+   },
+   "warnings": []
+  }
+ },
+ "scatter_workability": {
+  "all_zero_counts": {
+   "args": {
+    "Hs": [
+     0.5,
+     1.5,
+     2.5,
+     3.5
+    ],
+    "Tp": [
+     6,
+     8,
+     10
+    ],
+    "counts": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0
+     ]
+    ],
+    "limits": 2.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "operability_pct": 0
+   },
+   "warnings": [
+    "Total occurrence is zero. The reported 0% follows digitalmodel and provides no evidence of workability."
+   ]
+  },
+  "curve": {
+   "args": {
+    "Hs": [
+     0.5,
+     1.5,
+     2.5,
+     3.5
+    ],
+    "Tp": [
+     6,
+     8,
+     10
+    ],
+    "counts": [
+     [
+      10,
+      20,
+      5
+     ],
+     [
+      15,
+      30,
+      10
+     ],
+     [
+      5,
+      20,
+      15
+     ],
+     [
+      0,
+      5,
+      10
+     ]
+    ],
+    "limits": {
+     "Hs": [
+      3,
+      1
+     ],
+     "Tp": [
+      6,
+      10
+     ]
+    }
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "operability_pct": 58.62068965517241
+   },
+   "warnings": []
+  },
+  "curve_ends_held": {
+   "args": {
+    "Hs": [
+     0.5,
+     1.5,
+     2.5,
+     3.5
+    ],
+    "Tp": [
+     6,
+     8,
+     10
+    ],
+    "counts": [
+     [
+      10,
+      20,
+      5
+     ],
+     [
+      15,
+      30,
+      10
+     ],
+     [
+      5,
+      20,
+      15
+     ],
+     [
+      0,
+      5,
+      10
+     ]
+    ],
+    "limits": {
+     "Hs": [
+      3,
+      1
+     ],
+     "Tp": [
+      7,
+      9
+     ]
+    }
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "operability_pct": 58.62068965517241
+   },
+   "warnings": [
+    "Some Tp bins lie beyond the supplied curve. The nearest endpoint Hs limit applies to those bins."
+   ]
+  },
+  "inclusive_bin_centre": {
+   "args": {
+    "Hs": [
+     0.5,
+     1.5,
+     2.5,
+     3.5
+    ],
+    "Tp": [
+     6,
+     8,
+     10
+    ],
+    "counts": [
+     [
+      10,
+      20,
+      5
+     ],
+     [
+      15,
+      30,
+      10
+     ],
+     [
+      5,
+      20,
+      15
+     ],
+     [
+      0,
+      5,
+      10
+     ]
+    ],
+    "limits": 1.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "operability_pct": 62.06896551724138
+   },
+   "warnings": []
+  },
+  "per_tp_list": {
+   "args": {
+    "Hs": [
+     0.5,
+     1.5,
+     2.5,
+     3.5
+    ],
+    "Tp": [
+     6,
+     8,
+     10
+    ],
+    "counts": [
+     [
+      10,
+      20,
+      5
+     ],
+     [
+      15,
+      30,
+      10
+     ],
+     [
+      5,
+      20,
+      15
+     ],
+     [
+      0,
+      5,
+      10
+     ]
+    ],
+    "limits": [
+     3,
+     2,
+     1
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "operability_pct": 58.62068965517241
+   },
+   "warnings": []
+  },
+  "percent_weights": {
+   "args": {
+    "Hs": [
+     0.5,
+     1.5
+    ],
+    "Tp": [
+     7,
+     9
+    ],
+    "counts": [
+     [
+      40.5,
+      20.25
+     ],
+     [
+      30.0,
+      9.25
+     ]
+    ],
+    "limits": 1.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "operability_pct": 60.75
+   },
+   "warnings": []
+  },
+  "scalar": {
+   "args": {
+    "Hs": [
+     0.5,
+     1.5,
+     2.5,
+     3.5
+    ],
+    "Tp": [
+     6,
+     8,
+     10
+    ],
+    "counts": [
+     [
+      10,
+      20,
+      5
+     ],
+     [
+      15,
+      30,
+      10
+     ],
+     [
+      5,
+      20,
+      15
+     ],
+     [
+      0,
+      5,
+      10
+     ]
+    ],
+    "limits": 2.0
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "operability_pct": 62.06896551724138
+   },
+   "warnings": []
+  }
+ },
+ "semisub_heave": {
+  "added_mass_without_pontoon": {
+   "args": {
+    "added_mass_t": 500,
+    "mass_t": 1610,
+    "members": [
+     {
+      "diameter_m": 10,
+      "x_m": 0,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": 10
+     }
+    ]
+   },
+   "error": "Input refused. added_mass_t: no member is fully submerged, so there is no pontoon or plate to carry the added mass. Add the submerged members, or give 0. Received: added_mass_t 500 t."
+  },
+  "column_on_pontoon": {
+   "args": {
+    "added_mass_t": 3000,
+    "damping_kn_s_m": 300,
+    "mass_t": 5000,
+    "members": [
+     {
+      "diameter_m": 8,
+      "x_m": 0,
+      "y_m": 0,
+      "z_bottom_m": -10,
+      "z_top_m": 10
+     },
+     {
+      "length_m": 20,
+      "width_m": 20,
+      "x_m": 0,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": -10
+     }
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "added_mass_t": 3000,
+    "cancellation_period_s": 23.115397396919043,
+    "natural_period_s": 25.001592001751057,
+    "rao_table": [
+     {
+      "period_s": 5,
+      "rao_m_m": 0.046624927904881396
+     },
+     {
+      "period_s": 6,
+      "rao_m_m": 0.12628315602680315
+     },
+     {
+      "period_s": 7,
+      "rao_m_m": 0.21724764391451132
+     },
+     {
+      "period_s": 8,
+      "rao_m_m": 0.30267379779995596
+     },
+     {
+      "period_s": 9,
+      "rao_m_m": 0.37606824075006223
+     },
+     {
+      "period_s": 10,
+      "rao_m_m": 0.43630283477415355
+     },
+     {
+      "period_s": 11,
+      "rao_m_m": 0.48430664217838654
+     },
+     {
+      "period_s": 12,
+      "rao_m_m": 0.5215203549994495
+     },
+     {
+      "period_s": 13,
+      "rao_m_m": 0.5492681995862588
+     },
+     {
+      "period_s": 14,
+      "rao_m_m": 0.5685218651209222
+     },
+     {
+      "period_s": 15,
+      "rao_m_m": 0.5798022299333836
+     },
+     {
+      "period_s": 16,
+      "rao_m_m": 0.583096333066214
+     },
+     {
+      "period_s": 17,
+      "rao_m_m": 0.577712526471006
+     },
+     {
+      "period_s": 18,
+      "rao_m_m": 0.5619869695721045
+     },
+     {
+      "period_s": 19,
+      "rao_m_m": 0.5326837736547123
+     },
+     {
+      "period_s": 20,
+      "rao_m_m": 0.4837417213773818
+     },
+     {
+      "period_s": 21,
+      "rao_m_m": 0.4035529081599715
+     },
+     {
+      "period_s": 22,
+      "rao_m_m": 0.2689380316033591
+     },
+     {
+      "period_s": 23,
+      "rao_m_m": 0.033571356947428424
+     },
+     {
+      "period_s": 24,
+      "rao_m_m": 0.37087789190596065
+     },
+     {
+      "period_s": 25,
+      "rao_m_m": 0.885570755910704
+     },
+     {
+      "period_s": 26,
+      "rao_m_m": 1.1846357634578981
+     },
+     {
+      "period_s": 27,
+      "rao_m_m": 1.2392867321594496
+     },
+     {
+      "period_s": 28,
+      "rao_m_m": 1.2161268674343442
+     },
+     {
+      "period_s": 29,
+      "rao_m_m": 1.182157018967979
+     },
+     {
+      "period_s": 30,
+      "rao_m_m": 1.1521314674376677
+     }
+    ],
+    "stiffness_kn_m": 505.25939337975194,
+    "waterplane_area_m2": 50.26548245743669
+   },
+   "warnings": []
+  },
+  "four_column_ring": {
+   "args": {
+    "added_mass_t": 12000,
+    "damping_kn_s_m": 500,
+    "mass_t": 30700.8,
+    "members": [
+     {
+      "length_m": 72,
+      "width_m": 12,
+      "x_m": 0,
+      "y_m": -30,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 72,
+      "width_m": 12,
+      "x_m": 0,
+      "y_m": 30,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 12,
+      "width_m": 48,
+      "x_m": -30,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 12,
+      "width_m": 48,
+      "x_m": 30,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": -30,
+      "y_m": -30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": -30,
+      "y_m": 30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": 30,
+      "y_m": -30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": 30,
+      "y_m": 30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     }
+    ],
+    "water_depth_m": 1000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "added_mass_t": 12000,
+    "cancellation_period_s": 15.043148646947834,
+    "natural_period_s": 17.063352472894902,
+    "rao_table": [
+     {
+      "period_s": 5,
+      "rao_m_m": 0.0019582525196527793
+     },
+     {
+      "period_s": 6,
+      "rao_m_m": 0.04424098109855113
+     },
+     {
+      "period_s": 7,
+      "rao_m_m": 0.014985189383135769
+     },
+     {
+      "period_s": 8,
+      "rao_m_m": 0.0725812643381764
+     },
+     {
+      "period_s": 9,
+      "rao_m_m": 0.17129396696831592
+     },
+     {
+      "period_s": 10,
+      "rao_m_m": 0.25546932447030846
+     },
+     {
+      "period_s": 11,
+      "rao_m_m": 0.31557274071416036
+     },
+     {
+      "period_s": 12,
+      "rao_m_m": 0.3475590943111972
+     },
+     {
+      "period_s": 13,
+      "rao_m_m": 0.34548465665434114
+     },
+     {
+      "period_s": 14,
+      "rao_m_m": 0.2927004202875708
+     },
+     {
+      "period_s": 15,
+      "rao_m_m": 0.13497922709475116
+     },
+     {
+      "period_s": 16,
+      "rao_m_m": 0.3850092729989455
+     },
+     {
+      "period_s": 17,
+      "rao_m_m": 4.266202320057744
+     },
+     {
+      "period_s": 18,
+      "rao_m_m": 2.0451279635278445
+     },
+     {
+      "period_s": 19,
+      "rao_m_m": 1.4540963355315943
+     },
+     {
+      "period_s": 20,
+      "rao_m_m": 1.2613816654650085
+     },
+     {
+      "period_s": 21,
+      "rao_m_m": 1.1703136134700807
+     },
+     {
+      "period_s": 22,
+      "rao_m_m": 1.1191533907011202
+     },
+     {
+      "period_s": 23,
+      "rao_m_m": 1.0873668966611423
+     },
+     {
+      "period_s": 24,
+      "rao_m_m": 1.0662603672416366
+     },
+     {
+      "period_s": 25,
+      "rao_m_m": 1.0515635842181668
+     },
+     {
+      "period_s": 26,
+      "rao_m_m": 1.0409560065611163
+     },
+     {
+      "period_s": 27,
+      "rao_m_m": 1.0330805546018695
+     },
+     {
+      "period_s": 28,
+      "rao_m_m": 1.0270980247312025
+     },
+     {
+      "period_s": 29,
+      "rao_m_m": 1.0224661281184217
+     },
+     {
+      "period_s": 30,
+      "rao_m_m": 1.0188217298972138
+     }
+    ],
+    "stiffness_kn_m": 5789.846159999999,
+    "waterplane_area_m2": 576
+   },
+   "warnings": []
+  },
+  "single_column_deep": {
+   "args": {
+    "added_mass_t": 0,
+    "damping_kn_s_m": 200,
+    "mass_t": 1610,
+    "members": [
+     {
+      "diameter_m": 10,
+      "x_m": 0,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": 10
+     }
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "added_mass_t": 0,
+    "cancellation_period_s": null,
+    "natural_period_s": 8.972750571464498,
+    "rao_table": [
+     {
+      "period_s": 5,
+      "rao_m_m": 0.016398527453006365
+     },
+     {
+      "period_s": 6,
+      "rao_m_m": 0.08122523653903799
+     },
+     {
+      "period_s": 7,
+      "rao_m_m": 0.2775642672686099
+     },
+     {
+      "period_s": 8,
+      "rao_m_m": 0.8616471096460993
+     },
+     {
+      "period_s": 9,
+      "rao_m_m": 2.0752500364390807
+     },
+     {
+      "period_s": 10,
+      "rao_m_m": 1.7674868641596972
+     },
+     {
+      "period_s": 11,
+      "rao_m_m": 1.4051779757927345
+     },
+     {
+      "period_s": 12,
+      "rao_m_m": 1.238679526065333
+     },
+     {
+      "period_s": 13,
+      "rao_m_m": 1.1528147913842994
+     },
+     {
+      "period_s": 14,
+      "rao_m_m": 1.1035727211216955
+     },
+     {
+      "period_s": 15,
+      "rao_m_m": 1.0731339390787762
+     },
+     {
+      "period_s": 16,
+      "rao_m_m": 1.053266728761229
+     },
+     {
+      "period_s": 17,
+      "rao_m_m": 1.039754098265962
+     },
+     {
+      "period_s": 18,
+      "rao_m_m": 1.030260702386299
+     },
+     {
+      "period_s": 19,
+      "rao_m_m": 1.023413387478682
+     },
+     {
+      "period_s": 20,
+      "rao_m_m": 1.018365600919017
+     },
+     {
+      "period_s": 21,
+      "rao_m_m": 1.0145750101055324
+     },
+     {
+      "period_s": 22,
+      "rao_m_m": 1.0116829399043554
+     },
+     {
+      "period_s": 23,
+      "rao_m_m": 1.0094457154641017
+     },
+     {
+      "period_s": 24,
+      "rao_m_m": 1.0076939288186508
+     },
+     {
+      "period_s": 25,
+      "rao_m_m": 1.0063074198300959
+     },
+     {
+      "period_s": 26,
+      "rao_m_m": 1.005199445080033
+     },
+     {
+      "period_s": 27,
+      "rao_m_m": 1.0043063982832081
+     },
+     {
+      "period_s": 28,
+      "rao_m_m": 1.0035809822621429
+     },
+     {
+      "period_s": 29,
+      "rao_m_m": 1.0029875814179052
+     },
+     {
+      "period_s": 30,
+      "rao_m_m": 1.0024990686621915
+     }
+    ],
+    "stiffness_kn_m": 789.4678021558625,
+    "waterplane_area_m2": 78.53981633974483
+   },
+   "warnings": [
+    "The column and pontoon forces do not cancel between 3 and 60 s: no cancellation period."
+   ]
+  },
+  "single_column_finite_depth": {
+   "args": {
+    "added_mass_t": 0,
+    "damping_kn_s_m": 200,
+    "mass_t": 1610,
+    "members": [
+     {
+      "diameter_m": 10,
+      "x_m": 0,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": 10
+     }
+    ],
+    "water_depth_m": 30
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "added_mass_t": 0,
+    "cancellation_period_s": null,
+    "natural_period_s": 8.972750571464498,
+    "rao_table": [
+     {
+      "period_s": 5,
+      "rao_m_m": 0.01704467734352244
+     },
+     {
+      "period_s": 6,
+      "rao_m_m": 0.08925064431867048
+     },
+     {
+      "period_s": 7,
+      "rao_m_m": 0.32039438938897674
+     },
+     {
+      "period_s": 8,
+      "rao_m_m": 1.0192615034653885
+     },
+     {
+      "period_s": 9,
+      "rao_m_m": 2.462599983369055
+     },
+     {
+      "period_s": 10,
+      "rao_m_m": 2.0796759454068594
+     },
+     {
+      "period_s": 11,
+      "rao_m_m": 1.6317416471725557
+     },
+     {
+      "period_s": 12,
+      "rao_m_m": 1.4180809880154903
+     },
+     {
+      "period_s": 13,
+      "rao_m_m": 1.3018911513222005
+     },
+     {
+      "period_s": 14,
+      "rao_m_m": 1.2308743970922444
+     },
+     {
+      "period_s": 15,
+      "rao_m_m": 1.1837486472289906
+     },
+     {
+      "period_s": 16,
+      "rao_m_m": 1.150571982244689
+     },
+     {
+      "period_s": 17,
+      "rao_m_m": 1.126160751512533
+     },
+     {
+      "period_s": 18,
+      "rao_m_m": 1.1075754328676395
+     },
+     {
+      "period_s": 19,
+      "rao_m_m": 1.0930365904615458
+     },
+     {
+      "period_s": 20,
+      "rao_m_m": 1.0814095801392831
+     },
+     {
+      "period_s": 21,
+      "rao_m_m": 1.07193968418359
+     },
+     {
+      "period_s": 22,
+      "rao_m_m": 1.0641070278926728
+     },
+     {
+      "period_s": 23,
+      "rao_m_m": 1.0575428162550364
+     },
+     {
+      "period_s": 24,
+      "rao_m_m": 1.0519787896896244
+     },
+     {
+      "period_s": 25,
+      "rao_m_m": 1.047215556414343
+     },
+     {
+      "period_s": 26,
+      "rao_m_m": 1.0431020988482422
+     },
+     {
+      "period_s": 27,
+      "rao_m_m": 1.0395221324404282
+     },
+     {
+      "period_s": 28,
+      "rao_m_m": 1.0363847984318044
+     },
+     {
+      "period_s": 29,
+      "rao_m_m": 1.033618173213705
+     },
+     {
+      "period_s": 30,
+      "rao_m_m": 1.0311646528648775
+     }
+    ],
+    "stiffness_kn_m": 789.4678021558625,
+    "waterplane_area_m2": 78.53981633974483
+   },
+   "warnings": [
+    "The column and pontoon forces do not cancel between 3 and 60 s: no cancellation period."
+   ]
+  },
+  "two_columns_beam_seas": {
+   "args": {
+    "added_mass_t": 0,
+    "damping_kn_s_m": 100,
+    "heading_deg": 90,
+    "mass_t": 800,
+    "members": [
+     {
+      "diameter_m": 6,
+      "x_m": -25,
+      "y_m": 0,
+      "z_bottom_m": -15,
+      "z_top_m": 10
+     },
+     {
+      "diameter_m": 6,
+      "x_m": 25,
+      "y_m": 0,
+      "z_bottom_m": -15,
+      "z_top_m": 10
+     }
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "added_mass_t": 0,
+    "cancellation_period_s": null,
+    "natural_period_s": 7.454034568217386,
+    "rao_table": [
+     {
+      "period_s": 5,
+      "rao_m_m": 0.06982849844652587
+     },
+     {
+      "period_s": 6,
+      "rao_m_m": 0.3211105845067146
+     },
+     {
+      "period_s": 7,
+      "rao_m_m": 1.397652659411892
+     },
+     {
+      "period_s": 8,
+      "rao_m_m": 2.029183258137623
+     },
+     {
+      "period_s": 9,
+      "rao_m_m": 1.4032475499666759
+     },
+     {
+      "period_s": 10,
+      "rao_m_m": 1.1917167452977726
+     },
+     {
+      "period_s": 11,
+      "rao_m_m": 1.1023324400941406
+     },
+     {
+      "period_s": 12,
+      "rao_m_m": 1.0577819422548531
+     },
+     {
+      "period_s": 13,
+      "rao_m_m": 1.0332826682882865
+     },
+     {
+      "period_s": 14,
+      "rao_m_m": 1.0189329915572427
+     },
+     {
+      "period_s": 15,
+      "rao_m_m": 1.0101643685001727
+     },
+     {
+      "period_s": 16,
+      "rao_m_m": 1.0046507397689628
+     },
+     {
+      "period_s": 17,
+      "rao_m_m": 1.0011203595452598
+     },
+     {
+      "period_s": 18,
+      "rao_m_m": 0.9988394342092941
+     },
+     {
+      "period_s": 19,
+      "rao_m_m": 0.9973663450399789
+     },
+     {
+      "period_s": 20,
+      "rao_m_m": 0.9964261750433274
+     },
+     {
+      "period_s": 21,
+      "rao_m_m": 0.9958429907802834
+     },
+     {
+      "period_s": 22,
+      "rao_m_m": 0.995501603203622
+     },
+     {
+      "period_s": 23,
+      "rao_m_m": 0.9953251478682352
+     },
+     {
+      "period_s": 24,
+      "rao_m_m": 0.9952615162215004
+     },
+     {
+      "period_s": 25,
+      "rao_m_m": 0.9952749174453767
+     },
+     {
+      "period_s": 26,
+      "rao_m_m": 0.9953405059734142
+     },
+     {
+      "period_s": 27,
+      "rao_m_m": 0.9954408898523842
+     },
+     {
+      "period_s": 28,
+      "rao_m_m": 0.9955638200736422
+     },
+     {
+      "period_s": 29,
+      "rao_m_m": 0.9957006367760555
+     },
+     {
+      "period_s": 30,
+      "rao_m_m": 0.9958452094515761
+     }
+    ],
+    "stiffness_kn_m": 568.416817552221,
+    "waterplane_area_m2": 56.548667764616276
+   },
+   "warnings": [
+    "The column and pontoon forces do not cancel between 3 and 60 s: no cancellation period."
+   ]
+  },
+  "two_columns_head_seas": {
+   "args": {
+    "added_mass_t": 0,
+    "damping_kn_s_m": 100,
+    "mass_t": 800,
+    "members": [
+     {
+      "diameter_m": 6,
+      "x_m": -25,
+      "y_m": 0,
+      "z_bottom_m": -15,
+      "z_top_m": 10
+     },
+     {
+      "diameter_m": 6,
+      "x_m": 25,
+      "y_m": 0,
+      "z_bottom_m": -15,
+      "z_top_m": 10
+     }
+    ]
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "added_mass_t": 0,
+    "cancellation_period_s": null,
+    "natural_period_s": 7.454034568217386,
+    "rao_table": [
+     {
+      "period_s": 5,
+      "rao_m_m": 0.044271052087809494
+     },
+     {
+      "period_s": 6,
+      "rao_m_m": 0.30208241664277996
+     },
+     {
+      "period_s": 7,
+      "rao_m_m": 0.6492730629997452
+     },
+     {
+      "period_s": 8,
+      "rao_m_m": 0.003519087735587577
+     },
+     {
+      "period_s": 9,
+      "rao_m_m": 0.45245916395265967
+     },
+     {
+      "period_s": 10,
+      "rao_m_m": 0.6374365767081379
+     },
+     {
+      "period_s": 11,
+      "rao_m_m": 0.7425113863066231
+     },
+     {
+      "period_s": 12,
+      "rao_m_m": 0.809783667200126
+     },
+     {
+      "period_s": 13,
+      "rao_m_m": 0.8554133778390458
+     },
+     {
+      "period_s": 14,
+      "rao_m_m": 0.8875320856330263
+     },
+     {
+      "period_s": 15,
+      "rao_m_m": 0.9107836615722953
+     },
+     {
+      "period_s": 16,
+      "rao_m_m": 0.928009480761731
+     },
+     {
+      "period_s": 17,
+      "rao_m_m": 0.9410271626592425
+     },
+     {
+      "period_s": 18,
+      "rao_m_m": 0.9510382103547907
+     },
+     {
+      "period_s": 19,
+      "rao_m_m": 0.958858095810241
+     },
+     {
+      "period_s": 20,
+      "rao_m_m": 0.9650528178698012
+     },
+     {
+      "period_s": 21,
+      "rao_m_m": 0.9700229968497454
+     },
+     {
+      "period_s": 22,
+      "rao_m_m": 0.974057199313516
+     },
+     {
+      "period_s": 23,
+      "rao_m_m": 0.9773665905024985
+     },
+     {
+      "period_s": 24,
+      "rao_m_m": 0.9801079369727139
+     },
+     {
+      "period_s": 25,
+      "rao_m_m": 0.9823991673996495
+     },
+     {
+      "period_s": 26,
+      "rao_m_m": 0.9843300802988141
+     },
+     {
+      "period_s": 27,
+      "rao_m_m": 0.985969827819185
+     },
+     {
+      "period_s": 28,
+      "rao_m_m": 0.9873722216475667
+     },
+     {
+      "period_s": 29,
+      "rao_m_m": 0.9885795448897393
+     },
+     {
+      "period_s": 30,
+      "rao_m_m": 0.9896253244322128
+     }
+    ],
+    "stiffness_kn_m": 568.416817552221,
+    "waterplane_area_m2": 56.548667764616276
+   },
+   "warnings": [
+    "The column and pontoon forces do not cancel between 3 and 60 s: no cancellation period."
+   ]
+  },
+  "undamped_resonance_band": {
+   "args": {
+    "added_mass_t": 12000,
+    "mass_t": 30700.8,
+    "members": [
+     {
+      "length_m": 72,
+      "width_m": 12,
+      "x_m": 0,
+      "y_m": -30,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 72,
+      "width_m": 12,
+      "x_m": 0,
+      "y_m": 30,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 12,
+      "width_m": 48,
+      "x_m": -30,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 12,
+      "width_m": 48,
+      "x_m": 30,
+      "y_m": 0,
+      "z_bottom_m": -20,
+      "z_top_m": -12
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": -30,
+      "y_m": -30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": -30,
+      "y_m": 30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": 30,
+      "y_m": -30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     },
+     {
+      "length_m": 12,
+      "width_m": 12,
+      "x_m": 30,
+      "y_m": 30,
+      "z_bottom_m": -12,
+      "z_top_m": 16
+     }
+    ],
+    "water_depth_m": 1000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "added_mass_t": 12000,
+    "cancellation_period_s": 15.043148646947834,
+    "natural_period_s": 17.063352472894902,
+    "rao_table": [
+     {
+      "period_s": 5,
+      "rao_m_m": 0.0019583542508327537
+     },
+     {
+      "period_s": 6,
+      "rao_m_m": 0.044244582129931855
+     },
+     {
+      "period_s": 7,
+      "rao_m_m": 0.014987032571307854
+     },
+     {
+      "period_s": 8,
+      "rao_m_m": 0.07259451521139326
+     },
+     {
+      "period_s": 9,
+      "rao_m_m": 0.17134020638323563
+     },
+     {
+      "period_s": 10,
+      "rao_m_m": 0.25557222131619317
+     },
+     {
+      "period_s": 11,
+      "rao_m_m": 0.3157668213887456
+     },
+     {
+      "period_s": 12,
+      "rao_m_m": 0.3478991473848807
+     },
+     {
+      "period_s": 13,
+      "rao_m_m": 0.346060157268241
+     },
+     {
+      "period_s": 14,
+      "rao_m_m": 0.29363160161193114
+     },
+     {
+      "period_s": 15,
+      "rao_m_m": null
+     },
+     {
+      "period_s": 16,
+      "rao_m_m": null
+     },
+     {
+      "period_s": 17,
+      "rao_m_m": null
+     },
+     {
+      "period_s": 18,
+      "rao_m_m": null
+     },
+     {
+      "period_s": 19,
+      "rao_m_m": null
+     },
+     {
+      "period_s": 20,
+      "rao_m_m": 1.2676358951314397
+     },
+     {
+      "period_s": 21,
+      "rao_m_m": 1.1736925723790204
+     },
+     {
+      "period_s": 22,
+      "rao_m_m": 1.1212955510292417
+     },
+     {
+      "period_s": 23,
+      "rao_m_m": 1.0888627594338822
+     },
+     {
+      "period_s": 24,
+      "rao_m_m": 1.0673741144592697
+     },
+     {
+      "period_s": 25,
+      "rao_m_m": 1.0524313252862305
+     },
+     {
+      "period_s": 26,
+      "rao_m_m": 1.0416552107298975
+     },
+     {
+      "period_s": 27,
+      "rao_m_m": 1.033658705316653
+     },
+     {
+      "period_s": 28,
+      "rao_m_m": 1.0275859407634953
+     },
+     {
+      "period_s": 29,
+      "rao_m_m": 1.022884744198472
+     },
+     {
+      "period_s": 30,
+      "rao_m_m": 1.0191858038493053
+     }
+    ],
+    "stiffness_kn_m": 5789.846159999999,
+    "waterplane_area_m2": 576
+   },
+   "warnings": [
+    "No damping given: no RAO value within 15 % of the natural period 17.06 s."
+   ]
+  }
+ },
+ "semisub_stability": {
+  "draft_at_pontoon_top": {
+   "args": {
+    "columns_m": [
+     10,
+     10,
+     50,
+     40,
+     30
+    ],
+    "draft_m": 6,
+    "kg_m": 12,
+    "lcg_m": 0,
+    "pontoon": "twin",
+    "pontoon_m": [
+     10,
+     6
+    ],
+    "weight_t": 9000
+   },
+   "error": "Input refused. draft_m must lie between the pontoon height and the column top. Received: draft_m 6 m. Correct the inputs named above and call again."
+  },
+  "ring_cross_pontoon_trim": {
+   "args": {
+    "columns_m": [
+     12,
+     12,
+     60,
+     60,
+     36
+    ],
+    "compartments": [
+     {
+      "box_m": [
+       24,
+       36,
+       -5,
+       5,
+       0,
+       8
+      ],
+      "permeability": 0.95
+     }
+    ],
+    "draft_m": 20,
+    "kg_m": 24,
+    "lcg_m": 0,
+    "pontoon": "ring",
+    "pontoon_m": [
+     12,
+     8
+    ],
+    "tanks": [
+     {
+      "box_m": [
+       -35,
+       -19,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       -17,
+       -1,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       1,
+       17,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       19,
+       35,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       -35,
+       -19,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       -17,
+       -1,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       1,
+       17,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       19,
+       35,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     }
+    ],
+    "weight_t": 23000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "ballast": {
+     "assumptions": [
+      "Water needed = displacement at draft_m - weight_t; each tank in turn taken as unavailable; sea water 1.025 t/m3."
+     ],
+     "ballast_kg_m": 3.1679600886917947,
+     "ballast_lcg_m": 4.724156979913405e-16,
+     "ballast_tcg_m": 0,
+     "fill_fraction": 0.7778309296477536,
+     "margin_with_one_unavailable_t": 962.0080000000034,
+     "required_t": 7700.799999999996,
+     "sufficient_with_one_unavailable": true,
+     "usable_t": 9900.351999999999,
+     "usable_with_one_unavailable_t": 8662.807999999999,
+     "worst_unavailable_tank": "tank 1"
+    },
+    "flooded": [
+     {
+      "compartment": "compartment 1",
+      "draft_m": 21.583333333333332,
+      "equilibrium_heel_deg": 0,
+      "flooded_volume_m3": 912,
+      "gm_damaged_m": 5.4404371502869076,
+      "note": "the small-angle heel is within 5 % of the solved heel",
+      "permeability": 0.95,
+      "small_angle_differs_more_than_5pct": false,
+      "small_angle_heel_deg": 0,
+      "swept_to_deg": 30,
+      "trim_by_stern_m": -12.263051216440319
+     }
+    ],
+    "intact": {
+     "assumptions": [
+      "Level waterline at draft_m; G on the centreline; ballast in all tanks to the same fraction of usable height."
+     ],
+     "bm_long_m": 17.53846153846154,
+     "bm_trans_m": 17.53846153846154,
+     "displacement_t": 30700.799999999996,
+     "free_surface_correction_long_m": 1.002849002849003,
+     "free_surface_correction_m": 0.474002849002849,
+     "gm_long_m": 4.068685711197607,
+     "gm_trans_m": 4.597531865043761,
+     "kb_m": 6.307692307692308,
+     "kg_m": 18.774619132107237,
+     "lcb_m": 0,
+     "volume_m3": 29952,
+     "waterplane_area_m2": 576
+    },
+    "notes": []
+   },
+   "warnings": []
+  },
+  "ring_side_compartment": {
+   "args": {
+    "columns_m": [
+     12,
+     12,
+     60,
+     60,
+     36
+    ],
+    "compartments": [
+     {
+      "box_m": [
+       -1,
+       1,
+       24,
+       36,
+       0,
+       8
+      ],
+      "permeability": 0.95
+     }
+    ],
+    "draft_m": 20,
+    "kg_m": 24,
+    "lcg_m": 0,
+    "pontoon": "ring",
+    "pontoon_m": [
+     12,
+     8
+    ],
+    "tanks": [
+     {
+      "box_m": [
+       -35,
+       -19,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       -17,
+       -1,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       1,
+       17,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       19,
+       35,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       -35,
+       -19,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       -17,
+       -1,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       1,
+       17,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     },
+     {
+      "box_m": [
+       19,
+       35,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 0.98
+     }
+    ],
+    "weight_t": 23000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "ballast": {
+     "assumptions": [
+      "Water needed = displacement at draft_m - weight_t; each tank in turn taken as unavailable; sea water 1.025 t/m3."
+     ],
+     "ballast_kg_m": 3.1679600886917947,
+     "ballast_lcg_m": 4.724156979913405e-16,
+     "ballast_tcg_m": 0,
+     "fill_fraction": 0.7778309296477536,
+     "margin_with_one_unavailable_t": 962.0080000000034,
+     "required_t": 7700.799999999996,
+     "sufficient_with_one_unavailable": true,
+     "usable_t": 9900.351999999999,
+     "usable_with_one_unavailable_t": 8662.807999999999,
+     "worst_unavailable_tank": "tank 1"
+    },
+    "flooded": [
+     {
+      "compartment": "compartment 1",
+      "draft_m": 20.316666666666674,
+      "equilibrium_heel_deg": -2.2216952740969065,
+      "flooded_volume_m3": 182.39999999999998,
+      "gm_damaged_m": 4.739089447913113,
+      "note": "the small-angle heel is within 5 % of the solved heel",
+      "permeability": 0.95,
+      "small_angle_differs_more_than_5pct": false,
+      "small_angle_heel_deg": 2.2279330289286383,
+      "swept_to_deg": 30,
+      "trim_by_stern_m": 0
+     }
+    ],
+    "intact": {
+     "assumptions": [
+      "Level waterline at draft_m; G on the centreline; ballast in all tanks to the same fraction of usable height."
+     ],
+     "bm_long_m": 17.53846153846154,
+     "bm_trans_m": 17.53846153846154,
+     "displacement_t": 30700.799999999996,
+     "free_surface_correction_long_m": 1.002849002849003,
+     "free_surface_correction_m": 0.474002849002849,
+     "gm_long_m": 4.068685711197607,
+     "gm_trans_m": 4.597531865043761,
+     "kb_m": 6.307692307692308,
+     "kg_m": 18.774619132107237,
+     "lcb_m": 0,
+     "volume_m3": 29952,
+     "waterplane_area_m2": 576
+    },
+    "notes": []
+   },
+   "warnings": []
+  },
+  "tanks_pressed_full": {
+   "args": {
+    "columns_m": [
+     12,
+     12,
+     60,
+     60,
+     36
+    ],
+    "draft_m": 20,
+    "kg_m": 24,
+    "lcg_m": 0,
+    "pontoon": "ring",
+    "pontoon_m": [
+     12,
+     8
+    ],
+    "tanks": [
+     {
+      "box_m": [
+       -35,
+       -19,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     },
+     {
+      "box_m": [
+       -17,
+       -1,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     },
+     {
+      "box_m": [
+       1,
+       17,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     },
+     {
+      "box_m": [
+       19,
+       35,
+       24.5,
+       35.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     },
+     {
+      "box_m": [
+       -35,
+       -19,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     },
+     {
+      "box_m": [
+       -17,
+       -1,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     },
+     {
+      "box_m": [
+       1,
+       17,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     },
+     {
+      "box_m": [
+       19,
+       35,
+       -35.5,
+       -24.5,
+       0.5,
+       7.5
+      ],
+      "usable_fraction": 1.0
+     }
+    ],
+    "weight_t": 20598.399999999998
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "ballast": {
+     "assumptions": [
+      "Water needed = displacement at draft_m - weight_t; each tank in turn taken as unavailable; sea water 1.025 t/m3."
+     ],
+     "ballast_kg_m": 3.9999999999999996,
+     "ballast_lcg_m": 0,
+     "ballast_tcg_m": -1.4404414028712836e-15,
+     "fill_fraction": 0.9999999999999998,
+     "margin_with_one_unavailable_t": -1262.7999999999975,
+     "required_t": 10102.399999999998,
+     "sufficient_with_one_unavailable": false,
+     "usable_t": 10102.4,
+     "usable_with_one_unavailable_t": 8839.6,
+     "worst_unavailable_tank": "tank 1"
+    },
+    "flooded": [],
+    "intact": {
+     "assumptions": [
+      "Level waterline at draft_m; G on the centreline; ballast in all tanks to the same fraction of usable height."
+     ],
+     "bm_long_m": 17.53846153846154,
+     "bm_trans_m": 17.53846153846154,
+     "displacement_t": 30700.799999999996,
+     "free_surface_correction_long_m": 1.002849002849003,
+     "free_surface_correction_m": 0.474002849002849,
+     "gm_long_m": 5.424501424501423,
+     "gm_trans_m": 5.953347578347577,
+     "kb_m": 6.307692307692308,
+     "kg_m": 17.41880341880342,
+     "lcb_m": 0,
+     "volume_m3": 29952,
+     "waterplane_area_m2": 576
+    },
+    "notes": []
+   },
+   "warnings": []
+  },
+  "twin_no_tanks": {
+   "args": {
+    "columns_m": [
+     10,
+     10,
+     50,
+     40,
+     30
+    ],
+    "draft_m": 15,
+    "kg_m": 12,
+    "lcg_m": 0,
+    "pontoon": "twin",
+    "pontoon_m": [
+     10,
+     6
+    ],
+    "weight_t": 9000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "ballast": {
+     "assumptions": [
+      "Water needed = displacement at draft_m - weight_t; each tank in turn taken as unavailable; sea water 1.025 t/m3."
+     ],
+     "ballast_kg_m": null,
+     "ballast_lcg_m": null,
+     "ballast_tcg_m": null,
+     "fill_fraction": 0,
+     "margin_with_one_unavailable_t": -2069.999999999998,
+     "required_t": 2069.999999999998,
+     "sufficient_with_one_unavailable": false,
+     "usable_t": 0,
+     "usable_with_one_unavailable_t": 0,
+     "worst_unavailable_tank": null
+    },
+    "flooded": [],
+    "intact": {
+     "assumptions": [
+      "Level waterline at draft_m; G on the centreline; ballast in all tanks to the same fraction of usable height."
+     ],
+     "bm_long_m": 23.45679012345679,
+     "bm_trans_m": 15.123456790123456,
+     "displacement_t": 11069.999999999998,
+     "free_surface_correction_long_m": 0,
+     "free_surface_correction_m": 0,
+     "gm_long_m": 16.95679012345679,
+     "gm_trans_m": 8.623456790123456,
+     "kb_m": 5.5,
+     "kg_m": 12,
+     "lcb_m": 0,
+     "volume_m3": 10800,
+     "waterplane_area_m2": 400
+    },
+    "notes": []
+   },
+   "warnings": []
+  },
+  "twin_overweight": {
+   "args": {
+    "columns_m": [
+     10,
+     10,
+     50,
+     40,
+     30
+    ],
+    "draft_m": 15,
+    "kg_m": 12,
+    "lcg_m": 0,
+    "pontoon": "twin",
+    "pontoon_m": [
+     10,
+     6
+    ],
+    "weight_t": 12000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "ballast": {
+     "assumptions": [
+      "Water needed = displacement at draft_m - weight_t; each tank in turn taken as unavailable; sea water 1.025 t/m3."
+     ],
+     "ballast_kg_m": null,
+     "ballast_lcg_m": null,
+     "ballast_tcg_m": null,
+     "fill_fraction": 0,
+     "margin_with_one_unavailable_t": 930.0000000000018,
+     "required_t": -930.0000000000018,
+     "sufficient_with_one_unavailable": true,
+     "usable_t": 0,
+     "usable_with_one_unavailable_t": 0,
+     "worst_unavailable_tank": null
+    },
+    "flooded": [],
+    "intact": {
+     "assumptions": [
+      "Level waterline at draft_m; G on the centreline; ballast in all tanks to the same fraction of usable height."
+     ],
+     "bm_long_m": 23.45679012345679,
+     "bm_trans_m": 15.123456790123456,
+     "displacement_t": 11069.999999999998,
+     "free_surface_correction_long_m": 0,
+     "free_surface_correction_m": 0,
+     "gm_long_m": 16.95679012345679,
+     "gm_trans_m": 8.623456790123456,
+     "kb_m": 5.5,
+     "kg_m": 12,
+     "lcb_m": 0,
+     "volume_m3": 10800,
+     "waterplane_area_m2": 400
+    },
+    "notes": [
+     "The weight exceeds the displacement at the draft by 930.0 t; no ballast is added and the upright figures are for the stated draft."
+    ]
+   },
+   "warnings": [
+    "The weight exceeds the displacement at the draft by 930.0 t; no ballast is added and the upright figures are for the stated draft."
+   ]
+  },
+  "twin_weight_equals_displacement": {
+   "args": {
+    "columns_m": [
+     10,
+     10,
+     50,
+     40,
+     30
+    ],
+    "draft_m": 15,
+    "kg_m": 12,
+    "lcg_m": 0,
+    "pontoon": "twin",
+    "pontoon_m": [
+     10,
+     6
+    ],
+    "weight_t": 11070
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "ballast": {
+     "assumptions": [
+      "Water needed = displacement at draft_m - weight_t; each tank in turn taken as unavailable; sea water 1.025 t/m3."
+     ],
+     "ballast_kg_m": null,
+     "ballast_lcg_m": null,
+     "ballast_tcg_m": null,
+     "fill_fraction": 0,
+     "margin_with_one_unavailable_t": 1.8189894035458565e-12,
+     "required_t": -1.8189894035458565e-12,
+     "sufficient_with_one_unavailable": true,
+     "usable_t": 0,
+     "usable_with_one_unavailable_t": 0,
+     "worst_unavailable_tank": null
+    },
+    "flooded": [],
+    "intact": {
+     "assumptions": [
+      "Level waterline at draft_m; G on the centreline; ballast in all tanks to the same fraction of usable height."
+     ],
+     "bm_long_m": 23.45679012345679,
+     "bm_trans_m": 15.123456790123456,
+     "displacement_t": 11069.999999999998,
+     "free_surface_correction_long_m": 0,
+     "free_surface_correction_m": 0,
+     "gm_long_m": 16.95679012345679,
+     "gm_trans_m": 8.623456790123456,
+     "kb_m": 5.5,
+     "kg_m": 12,
+     "lcb_m": 0,
+     "volume_m3": 10800,
+     "waterplane_area_m2": 400
+    },
+    "notes": [
+     "The weight exceeds the displacement at the draft by 0.0 t; no ballast is added and the upright figures are for the stated draft."
+    ]
+   },
+   "warnings": [
+    "The weight exceeds the displacement at the draft by 0.0 t; no ballast is added and the upright figures are for the stated draft."
+   ]
+  }
+ },
+ "sling_tension": {
+  "forty_five_deg": {
+   "args": {
+    "angle_from_vertical_deg": 45,
+    "load_kn": 500
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "left_horizontal_force_kn": -249.99999999999994,
+    "right_horizontal_force_kn": 249.99999999999994,
+    "tension_per_leg_kn": 353.5533905932737,
+    "vertical_force_per_leg_kn": 250
+   },
+   "warnings": []
+  },
+  "horizontal_refused": {
+   "args": {
+    "angle_from_vertical_deg": 90,
+    "load_kn": 200
+   },
+   "error": "Input refused. angle_from_vertical_deg: must be less than 90 degrees, received 90 degrees. Enter a value at least 0 and less than 90 degrees. Check the reference line of angle_from_vertical_deg: it is read in degrees from vertical and is ordinarily 0 to 45 degrees from vertical. An angle from horizo"
+  },
+  "near_horizontal": {
+   "args": {
+    "angle_from_vertical_deg": 89.9,
+    "load_kn": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "left_horizontal_force_kn": -57295.721335430324,
+    "right_horizontal_force_kn": 57295.721335430324,
+    "tension_per_leg_kn": 57295.80860191508,
+    "vertical_force_per_leg_kn": 100
+   },
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 89.9 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 0.1: the tension is 100 kN per leg instead of 57300 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  "sixty_deg": {
+   "args": {
+    "angle_from_vertical_deg": 60,
+    "load_kn": 120
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "left_horizontal_force_kn": -103.92304845413261,
+    "right_horizontal_force_kn": 103.92304845413261,
+    "tension_per_leg_kn": 119.99999999999997,
+    "vertical_force_per_leg_kn": 60
+   },
+   "warnings": [
+    "Check the reference line of angle_from_vertical_deg. It is read in degrees from vertical, and the value, read as 60 degrees from vertical, is above the ordinary range of 0 to 45 degrees from vertical (sling legs ordinarily stand at 45 degrees or more from horizontal). Is it the angle from horizontal? Then enter 30: the tension is 69.28 kN per leg instead of 120 kN per leg. If it is from vertical, the result stands."
+   ]
+  },
+  "thirty_deg": {
+   "args": {
+    "angle_from_vertical_deg": 30,
+    "load_kn": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "left_horizontal_force_kn": -57.73502691896257,
+    "right_horizontal_force_kn": 57.73502691896257,
+    "tension_per_leg_kn": 115.47005383792515,
+    "vertical_force_per_leg_kn": 100
+   },
+   "warnings": []
+  },
+  "tiny_load": {
+   "args": {
+    "angle_from_vertical_deg": 45,
+    "load_kn": 0.001
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "left_horizontal_force_kn": -0.0004999999999999999,
+    "right_horizontal_force_kn": 0.0004999999999999999,
+    "tension_per_leg_kn": 0.0007071067811865475,
+    "vertical_force_per_leg_kn": 0.0005
+   },
+   "warnings": [
+    "Check the unit of load_kn. It is read in kN, and the value, read as 0.001 kN, is below the ordinary range of 1 to 10000 kN (1 kN is the weight of 100 kg, and 10,000 kN is 1,020 t, above what a pair of slings ordinarily lifts). A force in N must be divided by 1000. A mass in tonnes must be multiplied by 9.81."
+   ]
+  },
+  "vertical_legs": {
+   "args": {
+    "angle_from_vertical_deg": 0,
+    "load_kn": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "left_horizontal_force_kn": 0,
+    "right_horizontal_force_kn": 0,
+    "tension_per_leg_kn": 100,
+    "vertical_force_per_leg_kn": 100
+   },
+   "warnings": []
+  }
+ },
+ "snapback_energy": {
+  "at_mbl": {
+   "args": {
+    "elongation_at_break_percent": 20,
+    "line_length_m": 100,
+    "line_load_t": 100,
+    "line_mbl_t": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "line_stretch_m": 20,
+    "load_to_mbl_ratio": 1,
+    "stored_energy_kj": 9806.65
+   },
+   "warnings": [
+    "A low value does not mean that a line is safe to stand near. Treat every loaded line as a snap-back hazard."
+   ]
+  },
+  "full_elongation": {
+   "args": {
+    "elongation_at_break_percent": 100,
+    "line_length_m": 1,
+    "line_load_t": 10,
+    "line_mbl_t": 20
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "line_stretch_m": 0.5,
+    "load_to_mbl_ratio": 0.5,
+    "stored_energy_kj": 24.516625
+   },
+   "warnings": [
+    "Check the unit of elongation_at_break_percent. It is read in percent, and the value, read as 100 percent, is above the ordinary range of 1 to 60 percent (steel wire breaks at about 2 to 4 %, HMPE at about 3.5 %, polyester at 12 to 20 % and nylon at 20 to 50 %). An elongation given as a fraction must be multiplied by 100: 0.2 is 20 percent.",
+    "A low value does not mean that a line is safe to stand near. Treat every loaded line as a snap-back hazard."
+   ]
+  },
+  "half_mbl_synthetic": {
+   "args": {
+    "elongation_at_break_percent": 20,
+    "line_length_m": 100,
+    "line_load_t": 50,
+    "line_mbl_t": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "line_stretch_m": 10,
+    "load_to_mbl_ratio": 0.5,
+    "stored_energy_kj": 2451.6625
+   },
+   "warnings": [
+    "A low value does not mean that a line is safe to stand near. Treat every loaded line as a snap-back hazard."
+   ]
+  },
+  "load_above_mbl": {
+   "args": {
+    "elongation_at_break_percent": 20,
+    "line_length_m": 100,
+    "line_load_t": 120,
+    "line_mbl_t": 100
+   },
+   "error": "Input refused. line_load_t must be at most line_mbl_t. Received: line_load_t 120 tonnes-force; line_mbl_t 100 tonnes-force. Correct the inputs named above and call again."
+  },
+  "quadratic_in_load": {
+   "args": {
+    "elongation_at_break_percent": 20,
+    "line_length_m": 100,
+    "line_load_t": 75,
+    "line_mbl_t": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "line_stretch_m": 15,
+    "load_to_mbl_ratio": 0.75,
+    "stored_energy_kj": 5516.240625
+   },
+   "warnings": [
+    "A low value does not mean that a line is safe to stand near. Treat every loaded line as a snap-back hazard."
+   ]
+  },
+  "tiny_load": {
+   "args": {
+    "elongation_at_break_percent": 20,
+    "line_length_m": 50,
+    "line_load_t": 0.001,
+    "line_mbl_t": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "line_stretch_m": 9.999999999999999e-05,
+    "load_to_mbl_ratio": 1e-05,
+    "stored_energy_kj": 4.903324999999999e-07
+   },
+   "warnings": [
+    "A low value does not mean that a line is safe to stand near. Treat every loaded line as a snap-back hazard."
+   ]
+  },
+  "wire_low_stretch": {
+   "args": {
+    "elongation_at_break_percent": 2.5,
+    "line_length_m": 600,
+    "line_load_t": 80,
+    "line_mbl_t": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "line_stretch_m": 6,
+    "load_to_mbl_ratio": 0.4,
+    "stored_energy_kj": 2353.596
+   },
+   "warnings": [
+    "A low value does not mean that a line is safe to stand near. Treat every loaded line as a snap-back hazard."
+   ]
+  }
+ },
+ "stability_weight": {
+  "equality": {
+   "args": {
+    "gamma_sc": 1.5,
+    "horizontal_peak_n_per_m": 120,
+    "lift_peak_n_per_m": 0,
+    "mu_soil": 0.6,
+    "submerged_weight_n_per_m": 300
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "governing_check": "absolute_lateral",
+    "is_stable": true,
+    "lateral_utilisation": 1,
+    "required_lateral_weight_n_per_m": 300,
+    "required_vertical_weight_n_per_m": 0,
+    "required_weight_n_per_m": 300,
+    "supplied_weight_n_per_m": 300,
+    "vertical_utilisation": 0,
+    "weight_margin_n_per_m": 0,
+    "weight_margin_ratio": 1
+   },
+   "warnings": []
+  },
+  "max_friction": {
+   "args": {
+    "gamma_sc": 1.0,
+    "horizontal_peak_n_per_m": 1000,
+    "lift_peak_n_per_m": 300,
+    "mu_soil": 2.0,
+    "submerged_weight_n_per_m": 2000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "governing_check": "absolute_lateral",
+    "is_stable": true,
+    "lateral_utilisation": 0.4,
+    "required_lateral_weight_n_per_m": 800,
+    "required_vertical_weight_n_per_m": 300,
+    "required_weight_n_per_m": 800,
+    "supplied_weight_n_per_m": 2000,
+    "vertical_utilisation": 0.15,
+    "weight_margin_n_per_m": 1200,
+    "weight_margin_ratio": 2.5
+   },
+   "warnings": []
+  },
+  "no_load": {
+   "args": {
+    "gamma_sc": 1.1,
+    "horizontal_peak_n_per_m": 0,
+    "lift_peak_n_per_m": 0,
+    "mu_soil": 0.6,
+    "submerged_weight_n_per_m": 800
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "governing_check": "no_load",
+    "is_stable": true,
+    "lateral_utilisation": 0,
+    "required_lateral_weight_n_per_m": 0,
+    "required_vertical_weight_n_per_m": 0,
+    "required_weight_n_per_m": 0,
+    "supplied_weight_n_per_m": 800,
+    "vertical_utilisation": 0,
+    "weight_margin_n_per_m": 800,
+    "weight_margin_ratio": null
+   },
+   "warnings": []
+  },
+  "passive_exceeds_demand": {
+   "args": {
+    "gamma_sc": 1.2,
+    "horizontal_peak_n_per_m": 100,
+    "lift_peak_n_per_m": 10,
+    "mu_soil": 0.5,
+    "passive_resistance_basis": "prior_loading",
+    "passive_resistance_n_per_m": 500,
+    "submerged_weight_n_per_m": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "governing_check": "uplift",
+    "is_stable": true,
+    "lateral_utilisation": 0.2290909090909091,
+    "required_lateral_weight_n_per_m": 0,
+    "required_vertical_weight_n_per_m": 12,
+    "required_weight_n_per_m": 12,
+    "supplied_weight_n_per_m": 100,
+    "vertical_utilisation": 0.12,
+    "weight_margin_n_per_m": 88,
+    "weight_margin_ratio": 8.333333333333334
+   },
+   "warnings": []
+  },
+  "passive_without_basis": {
+   "args": {
+    "gamma_sc": 1.0,
+    "horizontal_peak_n_per_m": 100,
+    "lift_peak_n_per_m": 500,
+    "mu_soil": 0.5,
+    "passive_resistance_n_per_m": 200,
+    "submerged_weight_n_per_m": 450
+   },
+   "error": "Input refused. positive passive_resistance_n_per_m requires passive_resistance_basis of initial_penetration or prior_loading. Received: passive_resistance_n_per_m 200 N/m. Correct the inputs named above and call again."
+  },
+  "typical": {
+   "args": {
+    "gamma_sc": 1.1,
+    "horizontal_peak_n_per_m": 300,
+    "lift_peak_n_per_m": 200,
+    "mu_soil": 0.6,
+    "submerged_weight_n_per_m": 1500
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "governing_check": "absolute_lateral",
+    "is_stable": true,
+    "lateral_utilisation": 0.5133333333333334,
+    "required_lateral_weight_n_per_m": 770.0000000000001,
+    "required_vertical_weight_n_per_m": 220.00000000000003,
+    "required_weight_n_per_m": 770.0000000000001,
+    "supplied_weight_n_per_m": 1500,
+    "vertical_utilisation": 0.1466666666666667,
+    "weight_margin_n_per_m": 729.9999999999999,
+    "weight_margin_ratio": 1.9480519480519478
+   },
+   "warnings": []
+  },
+  "unstable": {
+   "args": {
+    "gamma_sc": 1.3,
+    "horizontal_peak_n_per_m": 400,
+    "lift_peak_n_per_m": 150,
+    "mu_soil": 0.5,
+    "submerged_weight_n_per_m": 600
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "governing_check": "absolute_lateral",
+    "is_stable": false,
+    "lateral_utilisation": 2.058333333333333,
+    "required_lateral_weight_n_per_m": 1235,
+    "required_vertical_weight_n_per_m": 195,
+    "required_weight_n_per_m": 1235,
+    "supplied_weight_n_per_m": 600,
+    "vertical_utilisation": 0.325,
+    "weight_margin_n_per_m": -635,
+    "weight_margin_ratio": 0.48582995951417
+   },
+   "warnings": [
+    "The supplied submerged weight fails the lateral slip check."
+   ]
+  },
+  "uplift_governs_passive": {
+   "args": {
+    "gamma_sc": 1.0,
+    "horizontal_peak_n_per_m": 100,
+    "lift_peak_n_per_m": 500,
+    "mu_soil": 0.5,
+    "passive_resistance_basis": "initial_penetration",
+    "passive_resistance_n_per_m": 200,
+    "submerged_weight_n_per_m": 450
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "governing_check": "uplift",
+    "is_stable": false,
+    "lateral_utilisation": 0.8235294117647058,
+    "required_lateral_weight_n_per_m": 300,
+    "required_vertical_weight_n_per_m": 500,
+    "required_weight_n_per_m": 500,
+    "supplied_weight_n_per_m": 450,
+    "vertical_utilisation": 1.1111111111111112,
+    "weight_margin_n_per_m": -50,
+    "weight_margin_ratio": 0.9
+   },
+   "warnings": [
+    "The supplied submerged weight fails the uplift check."
+   ]
+  }
+ },
+ "tank_sloshing_period": {
+  "fill_below_minimum": {
+   "args": {
+    "liquid_height_m": 0.05,
+    "tank_diameter_m": 30
+   },
+   "error": "Input refused. liquid_height_m: must be at least 0.1 m, received 0.05 m. Enter a value from 0.1 to 100 m."
+  },
+  "linear_theory_cross_check": {
+   "args": {
+    "liquid_height_m": 15,
+    "tank_diameter_m": 45
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "convective_period_s": 7.60766226313549,
+    "liquid_height_to_diameter": 0.3333333333333333,
+    "sloshing_period_coefficient_ks": 0.630046295193735
+   },
+   "warnings": []
+  },
+  "maximum_inputs": {
+   "args": {
+    "liquid_height_m": 100,
+    "tank_diameter_m": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "convective_period_s": 15.089396274815867,
+    "liquid_height_to_diameter": 0.5,
+    "sloshing_period_coefficient_ks": 0.5927674683296293
+   },
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 200 m, is above the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048.",
+    "Check the unit of liquid_height_m. It is read in m, and the value, read as 100 m, is above the ordinary range of 0.3 to 35 m (storage tank shells are seldom higher than 25 m). A height in feet must be multiplied by 0.3048."
+   ]
+  },
+  "minimum_inputs": {
+   "args": {
+    "liquid_height_m": 0.1,
+    "tank_diameter_m": 1
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "convective_period_s": 1.7529936053062303,
+    "liquid_height_to_diameter": 0.1,
+    "sloshing_period_coefficient_ks": 0.9738853362812391
+   },
+   "warnings": [
+    "Check the unit of tank_diameter_m. It is read in m, and the value, read as 1 m, is below the ordinary range of 3 to 120 m (the largest storage tanks are about 110 m across). A diameter in feet must be multiplied by 0.3048.",
+    "Check the unit of liquid_height_m. It is read in m, and the value, read as 0.1 m, is below the ordinary range of 0.3 to 35 m (storage tank shells are seldom higher than 25 m). A height in feet must be multiplied by 0.3048."
+   ]
+  },
+  "shallow_fill": {
+   "args": {
+    "liquid_height_m": 1.0,
+    "tank_diameter_m": 100
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "convective_period_s": 54.24683772091847,
+    "liquid_height_to_diameter": 0.01,
+    "sloshing_period_coefficient_ks": 3.013713206717693
+   },
+   "warnings": []
+  },
+  "tall_fill": {
+   "args": {
+    "liquid_height_m": 30,
+    "tank_diameter_m": 20
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "convective_period_s": 4.652884910978622,
+    "liquid_height_to_diameter": 1.5,
+    "sloshing_period_coefficient_ks": 0.5780092751350697
+   },
+   "warnings": []
+  },
+  "typical": {
+   "args": {
+    "liquid_height_m": 12,
+    "tank_diameter_m": 30
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "convective_period_s": 6.006891399488272,
+    "liquid_height_to_diameter": 0.4,
+    "sloshing_period_coefficient_ks": 0.6092796148117597
+   },
+   "warnings": []
+  }
+ },
+ "towline_load": {
+  "benign": {
+   "args": {
+    "continuous_bollard_pull_t": 70,
+    "towing_area": "benign"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 2,
+    "required_bridle_leg_ulc_t": 175,
+    "required_towline_mbl_t": 140,
+    "towline_strong_enough": null,
+    "towline_utilisation": null
+   },
+   "warnings": []
+  },
+  "knee_100": {
+   "args": {
+    "continuous_bollard_pull_t": 100,
+    "towing_area": "other"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 2,
+    "required_bridle_leg_ulc_t": 240,
+    "required_towline_mbl_t": 200,
+    "towline_strong_enough": null,
+    "towline_utilisation": null
+   },
+   "warnings": []
+  },
+  "knee_40": {
+   "args": {
+    "continuous_bollard_pull_t": 40,
+    "towing_area": "other"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 3,
+    "required_bridle_leg_ulc_t": 150,
+    "required_towline_mbl_t": 120,
+    "towline_strong_enough": null,
+    "towline_utilisation": null
+   },
+   "warnings": []
+  },
+  "large_tug": {
+   "args": {
+    "continuous_bollard_pull_t": 150,
+    "towing_area": "other"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 2,
+    "required_bridle_leg_ulc_t": 340,
+    "required_towline_mbl_t": 300,
+    "towline_strong_enough": null,
+    "towline_utilisation": null
+   },
+   "warnings": []
+  },
+  "mid_range": {
+   "args": {
+    "continuous_bollard_pull_t": 70,
+    "towing_area": "other"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 2.5,
+    "required_bridle_leg_ulc_t": 215,
+    "required_towline_mbl_t": 175,
+    "towline_strong_enough": null,
+    "towline_utilisation": null
+   },
+   "warnings": []
+  },
+  "selected_ok": {
+   "args": {
+    "continuous_bollard_pull_t": 70,
+    "selected_mbl_t": 180,
+    "towing_area": "other"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 2.5,
+    "required_bridle_leg_ulc_t": 215,
+    "required_towline_mbl_t": 175,
+    "towline_strong_enough": true,
+    "towline_utilisation": 0.9722222222222222
+   },
+   "warnings": []
+  },
+  "selected_short": {
+   "args": {
+    "continuous_bollard_pull_t": 70,
+    "selected_mbl_t": 170,
+    "towing_area": "other"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 2.5,
+    "required_bridle_leg_ulc_t": 215,
+    "required_towline_mbl_t": 175,
+    "towline_strong_enough": false,
+    "towline_utilisation": 1.0294117647058822
+   },
+   "warnings": [
+    "The selected towline is weaker than the required minimum breaking load."
+   ]
+  },
+  "small_tug": {
+   "args": {
+    "continuous_bollard_pull_t": 30,
+    "towing_area": "other"
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "bollard_pull_factor": 3,
+    "required_bridle_leg_ulc_t": 112.5,
+    "required_towline_mbl_t": 90,
+    "towline_strong_enough": null,
+    "towline_utilisation": null
+   },
+   "warnings": []
+  }
+ },
+ "wave_number": {
+  "cem_example_deep": {
+   "args": {
+    "period_s": 10,
+    "water_depth_m": 200
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 0.6283185307179586,
+    "deep_water_wavelength_m": 156.07768226721353,
+    "depth_regime": "deep",
+    "depth_to_wavelength": 1.281413445629743,
+    "kh": 8.051358134003168,
+    "phase_speed_m_s": 15.607765056789395,
+    "wave_number_rad_per_m": 0.04025679067001584,
+    "wavelength_m": 156.07765056789395,
+    "wavelength_to_deep_water_wavelength": 0.9999997969003697,
+    "wavelength_to_shallow_water_wavelength": 0.3524239247621216
+   },
+   "warnings": []
+  },
+  "cem_example_shallow": {
+   "args": {
+    "period_s": 10,
+    "water_depth_m": 3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 0.6283185307179586,
+    "deep_water_wavelength_m": 156.07768226721353,
+    "depth_regime": "intermediate",
+    "depth_to_wavelength": 0.05644783592494582,
+    "kh": 0.3546722133057036,
+    "phase_speed_m_s": 5.314641298186985,
+    "wave_number_rad_per_m": 0.1182240711019012,
+    "wavelength_m": 53.14641298186985,
+    "wavelength_to_deep_water_wavelength": 0.3405125717518042,
+    "wavelength_to_shallow_water_wavelength": 0.9798350998946613
+   },
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  "deep": {
+   "args": {
+    "period_s": 8,
+    "water_depth_m": 500
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 0.7853981633974483,
+    "deep_water_wavelength_m": 99.88971665101667,
+    "depth_regime": "deep",
+    "depth_to_wavelength": 5.005520255371663,
+    "kh": 31.450611323341043,
+    "phase_speed_m_s": 12.486214581377082,
+    "wave_number_rad_per_m": 0.06290122264668209,
+    "wavelength_m": 99.88971665101666,
+    "wavelength_to_deep_water_wavelength": 0.9999999999999999,
+    "wavelength_to_shallow_water_wavelength": 0.1783140048849675
+   },
+   "warnings": []
+  },
+  "intermediate": {
+   "args": {
+    "period_s": 10,
+    "water_depth_m": 20
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 0.6283185307179586,
+    "deep_water_wavelength_m": 156.07768226721353,
+    "depth_regime": "intermediate",
+    "depth_to_wavelength": 0.16500309985991682,
+    "kh": 1.0367450526789155,
+    "phase_speed_m_s": 12.120984403916932,
+    "wave_number_rad_per_m": 0.05183725263394577,
+    "wavelength_m": 121.20984403916933,
+    "wavelength_to_deep_water_wavelength": 0.7765994617452829,
+    "wavelength_to_shallow_water_wavelength": 0.865491001345697
+   },
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  "local_gravity": {
+   "args": {
+    "gravity_m_s2": 9.78,
+    "period_s": 12,
+    "water_depth_m": 50
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 0.5235987755982988,
+    "deep_water_wavelength_m": 224.141089455178,
+    "depth_regime": "intermediate",
+    "depth_to_wavelength": 0.24468390128610482,
+    "kh": 1.537394293464234,
+    "phase_speed_m_s": 17.028773224416806,
+    "wave_number_rad_per_m": 0.030747885869284678,
+    "wavelength_m": 204.3452786930017,
+    "wavelength_to_deep_water_wavelength": 0.9116814734402595,
+    "wavelength_to_shallow_water_wavelength": 0.770067743983843
+   },
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  "long_period_tide": {
+   "args": {
+    "period_s": 44712,
+    "water_depth_m": 4000
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 0.0001405257046694307,
+    "deep_water_wavelength_m": 3120247187.740192,
+    "depth_regime": "shallow",
+    "depth_to_wavelength": 0.00045169589558836405,
+    "kh": 0.0028380890144741335,
+    "phase_speed_m_s": 198.05679660187624,
+    "wave_number_rad_per_m": 7.095222536185334e-07,
+    "wavelength_m": 8855515.48966309,
+    "wavelength_to_deep_water_wavelength": 0.0028380813944668946,
+    "wavelength_to_shallow_water_wavelength": 0.9999986575452152
+   },
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 44712 s, is above the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands.",
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  "shallow": {
+   "args": {
+    "period_s": 20,
+    "water_depth_m": 2
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 0.3141592653589793,
+    "deep_water_wavelength_m": 624.3107290688541,
+    "depth_regime": "shallow",
+    "depth_to_wavelength": 0.02265606791237733,
+    "kh": 0.14235227302551212,
+    "phase_speed_m_s": 4.413828577260249,
+    "wave_number_rad_per_m": 0.07117613651275606,
+    "wavelength_m": 88.27657154520497,
+    "wavelength_to_deep_water_wavelength": 0.14139845342217258,
+    "wavelength_to_shallow_water_wavelength": 0.9966441606247828
+   },
+   "warnings": [
+    "The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m."
+   ]
+  },
+  "short_period_min": {
+   "args": {
+    "period_s": 0.1,
+    "water_depth_m": 10
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "angular_frequency_rad_s": 62.83185307179586,
+    "deep_water_wavelength_m": 0.015607768226721355,
+    "depth_regime": "deep",
+    "depth_to_wavelength": 640.7065926875729,
+    "kh": 4025.678249387654,
+    "phase_speed_m_s": 0.15607768226721352,
+    "wave_number_rad_per_m": 402.5678249387654,
+    "wavelength_m": 0.015607768226721353,
+    "wavelength_to_deep_water_wavelength": 0.9999999999999999,
+    "wavelength_to_shallow_water_wavelength": 0.01576088025433646
+   },
+   "warnings": [
+    "Check the unit of period_s. It is read in s, and the value, read as 0.1 s, is below the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands."
+   ]
+  }
+ },
+ "weather_window": {
+  "all_calm_exact_duration": {
+   "args": {
+    "hs_limit_m": 2.0,
+    "hs_series_m": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "required_duration_hours": 24,
+    "time_step_hours": 6
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "calm_hours_pct": 100,
+    "longest_window_hours": 24,
+    "max_windows": 20,
+    "mean_window_hours": 24,
+    "number_of_windows": 1,
+    "number_of_windows_long_enough": 1,
+    "operation_fits_a_window": true,
+    "p10_window_hours": 24,
+    "p90_window_hours": 24,
+    "pass_fail": "PASS",
+    "record_hours": 24,
+    "windows": [
+     {
+      "duration_hours": 24,
+      "start_hours": 0
+     }
+    ],
+    "windows_truncated": false,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "workability_pct": 100
+   },
+   "warnings": []
+  },
+  "half_hour_steps": {
+   "args": {
+    "hs_limit_m": 1.0,
+    "hs_series_m": [
+     0.4,
+     0.6,
+     0.9,
+     0.7,
+     0.5,
+     1.3,
+     0.2,
+     0.1
+    ],
+    "required_duration_hours": 1.5,
+    "time_step_hours": 0.5
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "calm_hours_pct": 87.5,
+    "longest_window_hours": 2.5,
+    "max_windows": 20,
+    "mean_window_hours": 1.8,
+    "number_of_windows": 2,
+    "number_of_windows_long_enough": 1,
+    "operation_fits_a_window": true,
+    "p10_window_hours": 1.1,
+    "p90_window_hours": 2.4,
+    "pass_fail": "PASS",
+    "record_hours": 4,
+    "windows": [
+     {
+      "duration_hours": 2.5,
+      "start_hours": 0
+     },
+     {
+      "duration_hours": 1,
+      "start_hours": 3
+     }
+    ],
+    "windows_truncated": false,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "workability_pct": 62.5
+   },
+   "warnings": []
+  },
+  "mixed_record": {
+   "args": {
+    "hs_limit_m": 1.5,
+    "hs_series_m": [
+     0.5,
+     1.0,
+     1.5,
+     2.5,
+     1.2,
+     1.4,
+     1.5,
+     1.1,
+     3.0,
+     0.9
+    ],
+    "required_duration_hours": 9,
+    "time_step_hours": 3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "calm_hours_pct": 80,
+    "longest_window_hours": 12,
+    "max_windows": 20,
+    "mean_window_hours": 8,
+    "number_of_windows": 3,
+    "number_of_windows_long_enough": 2,
+    "operation_fits_a_window": true,
+    "p10_window_hours": 4.2,
+    "p90_window_hours": 11.4,
+    "pass_fail": "PASS",
+    "record_hours": 30,
+    "windows": [
+     {
+      "duration_hours": 9,
+      "start_hours": 0
+     },
+     {
+      "duration_hours": 12,
+      "start_hours": 12
+     },
+     {
+      "duration_hours": 3,
+      "start_hours": 27
+     }
+    ],
+    "windows_truncated": false,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "workability_pct": 70
+   },
+   "warnings": []
+  },
+  "never_calm": {
+   "args": {
+    "hs_limit_m": 2.0,
+    "hs_series_m": [
+     2.1,
+     2.5,
+     3.0
+    ],
+    "required_duration_hours": 3,
+    "time_step_hours": 3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "calm_hours_pct": 0,
+    "longest_window_hours": 0,
+    "max_windows": 20,
+    "mean_window_hours": 0,
+    "number_of_windows": 0,
+    "number_of_windows_long_enough": 0,
+    "operation_fits_a_window": false,
+    "p10_window_hours": 0,
+    "p90_window_hours": 0,
+    "pass_fail": "FAIL",
+    "record_hours": 9,
+    "windows": [],
+    "windows_truncated": false,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "workability_pct": 0
+   },
+   "warnings": []
+  },
+  "target_met_exactly": {
+   "args": {
+    "hs_limit_m": 1.5,
+    "hs_series_m": [
+     0.5,
+     1.0,
+     1.5,
+     2.5,
+     1.2,
+     1.4,
+     1.5,
+     1.1,
+     3.0,
+     0.9
+    ],
+    "required_duration_hours": 9,
+    "required_workability_pct": 70,
+    "time_step_hours": 3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "calm_hours_pct": 80,
+    "longest_window_hours": 12,
+    "max_windows": 20,
+    "mean_window_hours": 8,
+    "number_of_windows": 3,
+    "number_of_windows_long_enough": 2,
+    "operation_fits_a_window": true,
+    "p10_window_hours": 4.2,
+    "p90_window_hours": 11.4,
+    "pass_fail": "PASS",
+    "record_hours": 30,
+    "windows": [
+     {
+      "duration_hours": 9,
+      "start_hours": 0
+     },
+     {
+      "duration_hours": 12,
+      "start_hours": 12
+     },
+     {
+      "duration_hours": 3,
+      "start_hours": 27
+     }
+    ],
+    "windows_truncated": false,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "workability_pct": 70
+   },
+   "warnings": []
+  },
+  "target_missed": {
+   "args": {
+    "hs_limit_m": 1.5,
+    "hs_series_m": [
+     0.5,
+     1.0,
+     1.5,
+     2.5,
+     1.2,
+     1.4,
+     1.5,
+     1.1,
+     3.0,
+     0.9
+    ],
+    "required_duration_hours": 9,
+    "required_workability_pct": 70.1,
+    "time_step_hours": 3
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "calm_hours_pct": 80,
+    "longest_window_hours": 12,
+    "max_windows": 20,
+    "mean_window_hours": 8,
+    "number_of_windows": 3,
+    "number_of_windows_long_enough": 2,
+    "operation_fits_a_window": true,
+    "p10_window_hours": 4.2,
+    "p90_window_hours": 11.4,
+    "pass_fail": "FAIL",
+    "record_hours": 30,
+    "windows": [
+     {
+      "duration_hours": 9,
+      "start_hours": 0
+     },
+     {
+      "duration_hours": 12,
+      "start_hours": 12
+     },
+     {
+      "duration_hours": 3,
+      "start_hours": 27
+     }
+    ],
+    "windows_truncated": false,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "workability_pct": 70
+   },
+   "warnings": []
+  },
+  "zero_heights": {
+   "args": {
+    "hs_limit_m": 0.5,
+    "hs_series_m": [
+     0,
+     0,
+     0,
+     5,
+     0
+    ],
+    "required_duration_hours": 24,
+    "time_step_hours": 12
+   },
+   "commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+   "result": {
+    "calm_hours_pct": 80,
+    "longest_window_hours": 36,
+    "max_windows": 20,
+    "mean_window_hours": 24,
+    "number_of_windows": 2,
+    "number_of_windows_long_enough": 1,
+    "operation_fits_a_window": true,
+    "p10_window_hours": 14.4,
+    "p90_window_hours": 33.6,
+    "pass_fail": "PASS",
+    "record_hours": 60,
+    "windows": [
+     {
+      "duration_hours": 36,
+      "start_hours": 0
+     },
+     {
+      "duration_hours": 12,
+      "start_hours": 48
+     }
+    ],
+    "windows_truncated": false,
+    "workability_basis": "workability_pct = 100 x hours in continuous windows at least the required duration / record hours; calm_hours_pct = 100 x hours with Hs at or below the limit / record hours; required_workability_pct is judged on workability_pct",
+    "workability_pct": 60
+   },
+   "warnings": []
+  }
+ }
+}

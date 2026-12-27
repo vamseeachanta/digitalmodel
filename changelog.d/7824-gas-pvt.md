@@ -1,0 +1,1 @@
+- `production_engineering.gas_pvt`: sour and Standing gas pseudo-criticals, Hall-Yarborough and Brill-Beggs z factor, gas density and Carr-Kobayashi-Burrows viscosity, with four golden cases from the legacy workbooks (#7824).

@@ -1,5 +1,7 @@
-"""ANSYS extraction for verification composition (#5281); fixtures are synthetic
-except the recorded v261 shape log, and nothing here establishes readiness."""
+"""ANSYS extraction for verification composition (#5281). Every fixture is
+synthetic or a format reproduction: the v261 shape fixture is classed
+``format_reproduction`` in fixtures/pressure-coarse-v261-provenance.json (the
+full native log is not published). Nothing here establishes readiness."""
 import copy
 import math
 from pathlib import Path
@@ -17,9 +19,10 @@ ON = 'ELEMENT SHAPE CHECKING IS ON WITH DEFAULT LIMITS\n'
 SUMMARY = 'SHAPE TESTING SUMMARY\n'
 
 
-def test_native_log_binds_summary_to_latest_complete_snapshot():
+def test_v261_format_fixture_binds_summary_to_latest_complete_snapshot():
     result = shape_settings_history(FIXTURE.read_text())
-    # Line 1 sets limits only; line 2 completes the state; line 3 restates it.
+    # In the format reproduction, line 1 sets limits only, line 2 completes the
+    # state and line 3 restates it; the order is reproduced, not native.
     assert [e['event'] for e in result['settings_history']] == [2, 3]
     assert result['result'] == {'event': 4, 'settings_event': 3}
     assert result['settings_history'][-1]['values'] == {
@@ -43,7 +46,41 @@ def test_superseding_unknown_or_incomplete_settings_refuse(text):
         shape_settings_history(text)
 
 
-@pytest.mark.parametrize('bad', [None, b'text', 1, True, ['x']])
+# Generic MAPDL wording of the warning printed while shape checking is off.
+INACTIVE = (' *** WARNING ***\n'
+            ' Element shape checking is currently inactive.  Issue SHPP,ON or\n'
+            ' SHPP,WARN to reactivate, if desired.\n')
+
+
+@pytest.mark.parametrize('middle', [
+    INACTIVE,                                    # after-merge read, point 1
+    'element shape checking is off\n',           # lower-case status
+    'Element Shape Checking Is On With Modified Limits\n',
+    '  ELEMENT  SHAPE CHECKING IS OFF\n',         # doubled inner space
+    'SHPP,OFF\n',                                # command echo, no status
+    ' shape-checking deactivated\n',
+])
+def test_other_shape_checking_wording_before_summary_refuses(middle):
+    with pytest.raises(ValueError, match='shape-checking'):
+        shape_settings_history(ON + middle + SUMMARY)
+
+
+def test_unrelated_lines_and_wording_after_summary_are_ignored():
+    text = ON + ' *** NOTE ***\n Element shape testing is done.\n' + SUMMARY + INACTIVE
+    assert shape_settings_history(text)['result'] == {'event': 4, 'settings_event': 1}
+
+
+def test_file_extraction_refuses_inactive_warning(tmp_path):
+    path = tmp_path / 'log.txt'
+    path.write_text(ON + INACTIVE + SUMMARY)
+    with pytest.raises(ValueError):
+        _artifact_module().shape_settings_from_file(path)
+
+
+@pytest.mark.parametrize('bad', [None, b'text', 1, True, ['x'], float('nan'),
+                                 np.int64(1), np.bool_(True), np.timedelta64(1, 's'),
+                                 np.datetime64('2026-01-01'), 1+2j, np.array('x'),
+                                 np.ma.masked])
 def test_nontext_log_refuses(bad):
     with pytest.raises(ValueError):
         shape_settings_history(bad)

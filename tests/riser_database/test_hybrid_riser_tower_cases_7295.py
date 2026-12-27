@@ -137,3 +137,142 @@ def test_unresolved_citation_fails_closed(tmp_path):
     (target / "data.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(CatalogueValidationError):
         load_tower_rows(target)
+
+
+# Jumpers' share of the can load. Comparators with math only: integrating the
+# elastic line from End A with the returned end tensions (dx/ds = H/T + H/EA,
+# dz/ds = V/T + V/EA, V = V_A + w s, 20,000 midpoint strips over the unstretched
+# length) must land on End B; the two end vertical tensions must sum to w L; a
+# level jumper must hang half its weight on each end. Jumper rows: data/flexible_jumpers (A03, three lines on
+# 'Top Can').
+
+
+@pytest.fixture(scope="module")
+def jumpers():
+    from digitalmodel.riser_database.flexible_jumper_cases import load_jumper_rows
+
+    return load_jumper_rows()
+
+
+def _integrate(H, va, w, length, ea, n=20000):
+    x = z = 0.0
+    ds = length / n
+    for i in range(n):
+        vs = va + w * (i + 0.5) * ds
+        t = math.hypot(H, vs)
+        x += (H / t + H / ea) * ds
+        z += (vs / t + vs / ea) * ds
+    return x, z
+
+
+def test_jumper_catenary_meets_both_ends_with_its_length(jumpers):
+    from digitalmodel.riser_database.hybrid_riser_tower_cases import jumper_can_load
+
+    for jumper in jumpers:
+        load = jumper_can_load(jumper)
+        w, h, v, length = (load["submerged_weight_n_m"], load["span_m"], load["rise_m"],
+                           load["length_m"])
+        x, z = _integrate(load["horizontal_tension_n"], -load["vertical_load_at_host_n"], w,
+                          length, load["axial_stiffness_n"])
+        assert x == pytest.approx(h, abs=1e-4) and z == pytest.approx(v, abs=1e-4)
+        total = load["vertical_load_on_can_n"] + load["vertical_load_at_host_n"]
+        assert total == pytest.approx(w * length, rel=1e-9)
+
+
+def test_level_jumper_hangs_half_its_weight_on_the_can(jumpers):
+    import copy
+
+    from digitalmodel.riser_database.flexible_jumper_cases import end_positions_m
+    from digitalmodel.riser_database.hybrid_riser_tower_cases import jumper_can_load
+
+    jumper = copy.deepcopy(jumpers[0])
+    a_end, b_end = end_positions_m(jumper)
+    jumper["end_b"]["position_on_buoy_m"][2] += a_end[2] - b_end[2]
+    load = jumper_can_load(jumper)
+    assert load["rise_m"] == pytest.approx(0.0, abs=1e-9)
+    assert load["vertical_load_on_can_n"] == pytest.approx(
+        0.5 * load["submerged_weight_n_m"] * load["length_m"], rel=1e-9)
+
+
+def test_tower_balance_with_the_a03_jumpers(rows, jumpers):
+    from digitalmodel.riser_database.hybrid_riser_tower_cases import (
+        jumper_can_load,
+        tower_balance_with_jumpers,
+    )
+
+    base = tower_balance(rows[0])
+    with_jumpers = tower_balance_with_jumpers(rows[0], jumpers)
+    share = sum(jumper_can_load(j)["vertical_load_on_can_n"] for j in jumpers)
+    assert len(with_jumpers["jumpers"]) == 3
+    # engine output pinned for the A03 rows (not a published value)
+    assert share == pytest.approx(421308.244, rel=1e-6)
+    assert with_jumpers["uplift_ratio"] == pytest.approx(9.677, abs=1e-3)
+    assert with_jumpers["jumper_vertical_load_n"] == pytest.approx(share, rel=1e-12)
+    assert with_jumpers["suspended_weight_n"] == pytest.approx(base["suspended_weight_n"] + share,
+                                                               rel=1e-12)
+    assert with_jumpers["base_uplift_n"] == pytest.approx(base["base_uplift_n"] - share, rel=1e-12)
+    assert 0.0 < share < sum(jumper_can_load(j)["submerged_weight_n_m"]
+                             * jumper_can_load(j)["length_m"] for j in jumpers)
+
+
+def test_jumper_from_another_can_or_a_taut_jumper_is_refused(rows, jumpers):
+    import copy
+
+    from digitalmodel.riser_database.hybrid_riser_tower_cases import (
+        jumper_can_load,
+        tower_balance_with_jumpers,
+    )
+
+    other = copy.deepcopy(jumpers[0])
+    other["end_b"]["buoy_name"] = "Other Can"
+    with pytest.raises(ValueError, match="does not hang from can"):
+        tower_balance_with_jumpers(rows[0], [other])
+    taut = copy.deepcopy(jumpers[0])
+    for section in taut["sections"]:
+        section["length_m"] = 1.0
+    with pytest.raises(ValueError, match="not longer than its chord"):
+        jumper_can_load(taut)
+
+
+def test_register_lists_the_hybrid_riser_tower_dataset_with_its_row_count():
+    register = ROOT / "docs" / "domains" / "risers" / "riser-input-database-register.json"
+    register_rows = json.loads(register.read_text(encoding="utf-8"))["rows"]
+    entry = next((row for row in register_rows
+                  if row["path"] == "data/hybrid_riser_towers/data.json"), None)
+    assert entry is not None, "data/hybrid_riser_towers/data.json is not in the register"
+    records = json.loads((ROOT / "data" / "hybrid_riser_towers" / "data.json")
+                         .read_text(encoding="utf-8"))["records"]
+    assert (entry["count"], entry["status"]) == (len(records), "populated") == (1, "populated")
+    assert entry["provenance"] == "citation_id per row resolved in sources.yml"
+
+
+@pytest.mark.parametrize("density", [True, -1000, math.nan])
+def test_invalid_contents_cannot_create_uplift(rows, density):
+    with pytest.raises((TypeError, ValueError), match="contents"):
+        tower_balance(rows[0], density)
+
+
+@pytest.mark.parametrize("key,value", [("inner_diameter_m", 0.32), ("inner_diameter_m", -0.1),
+                                       ("length_m", 0)])
+def test_impossible_riser_cannot_create_uplift(rows, key, value):
+    riser = {**rows[0]["risers"][0], "outer_diameter_m": 0.30, key: value}
+    with pytest.raises(ValueError):
+        tower_balance({**rows[0], "risers": [riser]})
+
+
+def test_only_dean_stream_is_extracted_as_dean(rows, tmp_path):
+    row = rows[0]
+    shutil.copytree(ROOT / row["source_dir"] / "includes", tmp_path / "includes")
+    env = tmp_path / "includes/03_environment.yml"
+    env.write_text(env.read_text().replace("WaveType: Dean stream", "WaveType: Airy"))
+    with pytest.raises(ValueError, match="WaveType"):
+        extract_row(tmp_path, row["can_name"], row["tower_line"], row["riser_lines"])
+
+
+def test_tower_output_names_preserve_wave_and_density(rows):
+    states = [{"name": name, "trains": [{"height_m": 5, "period_s": 12, "direction_deg": d}]}
+              for name, d in [("H5.0", 90), ("H5p0", 180)]]
+    cases = expand_cases(rows, sea_states=states, riser_contents_kg_m3=[1025, 1025.001])
+    assert len({c["case_id"] for c in cases}) == 4
+    with pytest.raises(ValueError, match="duplicate"):
+        expand_cases(rows * 2, sea_states=states, riser_contents_kg_m3=[1025])

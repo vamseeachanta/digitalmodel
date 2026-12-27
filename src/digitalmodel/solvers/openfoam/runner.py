@@ -98,6 +98,9 @@ class OpenFOAMRunConfig:
         detach: Launch the solver with ``setsid nohup`` and return immediately.
             Nothing in-process bounds a detached run, so the budget is enforced
             out of band by the poller — see ``wallclock_budget_hours``.
+            Refused together with a prebuilt mesh manifest: the snapshot is
+            attested and its lock released when ``run`` returns, while a
+            detached solver is still writing into it.
         wallclock_budget_hours: Declared budget for a detached stage. Required
             when ``detach`` is set. This is where the fail-closed property
             actually lives: the poller compares elapsed time against it and
@@ -236,11 +239,14 @@ class OpenFOAMRunner:
                 result.metadata["failed_snapshot"] = str(exc.retained_snapshot)
             result.duration_seconds = time.monotonic() - start
         finally:
+            # One status for every recording failure below: after a release
+            # failure the status is FAILED, which is not the execution's.
+            execution_status = result.status
             if execution is not None:
                 try:
                     execution.release()
                 except Exception as exc:
-                    self._recording_failed(result, "lock release", exc)
+                    self._recording_failed(result, "lock release", exc, execution_status)
         if result.stages and result.status is not OpenFOAMRunStatus.RUNNING:
             try:
                 result.metadata["mesh_cells"] = mesh_cells(result.case_dir)
@@ -250,17 +256,32 @@ class OpenFOAMRunner:
                 (result.case_dir / "run_manifest.json").write_text(
                     json.dumps(record, indent=2) + "\n")
             except Exception as exc:
-                self._recording_failed(result, "run manifest", exc)
+                self._recording_failed(result, "run manifest", exc, execution_status)
         return result
 
     @staticmethod
-    def _recording_failed(result: OpenFOAMRunResult, boundary: str, exc: Exception) -> None:
+    def _recording_failed(
+        result: OpenFOAMRunResult,
+        boundary: str,
+        exc: Exception,
+        execution_status: OpenFOAMRunStatus,
+    ) -> None:
         """Fail the run without erasing it when a post-execution record fails (#2128).
 
         The stages already ran, so the result is returned rather than raised; the
         message keeps the execution status, any earlier error and the error type.
+        ``execution_status`` is the status the stages left, read once before the
+        lock release, so a second recording failure still names it.
         """
-        reason = f"execution {result.status.value}, {boundary} failed ({type(exc).__name__})"
+        if not isinstance(execution_status, OpenFOAMRunStatus):
+            raise TypeError(
+                "execution_status must be an OpenFOAMRunStatus, got "
+                f"{type(execution_status).__name__}"
+            )
+        reason = (
+            f"execution {execution_status.value}, {boundary} failed "
+            f"({type(exc).__name__})"
+        )
         if result.error_message:
             reason = f"{result.error_message} ({reason})"
         result.status = OpenFOAMRunStatus.FAILED
@@ -289,6 +310,17 @@ class OpenFOAMRunner:
             self._execution_preflight()
         except ValueError as exc:
             self._fail(result, str(exc))
+            return None
+        if using_prebuilt and self._config.detach:
+            # A configuration error, so it is refused before the dry-run and
+            # toolchain short circuits. run() checks the snapshot and drops
+            # the lock as soon as it returns; a detached solver is then still
+            # writing into the snapshot, so its result is never attested.
+            self._fail(
+                result,
+                "prebuilt mesh execution cannot be detached: the snapshot is "
+                "attested and its lock released before a detached solver ends",
+            )
             return None
         solver = self._config.solver or self._read_solver(case)
         result.solver = solver

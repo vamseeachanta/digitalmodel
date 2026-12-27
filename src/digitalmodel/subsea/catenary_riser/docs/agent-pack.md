@@ -1410,7 +1410,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/offshore-engineering/riser-fatigue-fundamentals.md:L1-L131].
 - [docs/session-handoffs/2026-10-12-catenary-canonicalization.md:L1-L32].
 - [docs/domains/risers/scr-slwr-coverage-2026-10.md:L1-L289].
-- [docs/domains/catenary/catenary_usage_analysis.md:L1-L684].
+- [docs/domains/catenary/catenary_usage_analysis.md:L1-L49].
 - [docs/domains/catenary/catenary_consolidation_plan.md:L1-L1036].
 - [docs/domains/catenary/CATENARY_CONSOLIDATION_EXECUTIVE_SUMMARY.md:L1-L349].
 - [docs/domains/infrastructure/SKILL_VERSIONING.md:L1-L431].
@@ -1442,7 +1442,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/project-docs/MODEL_GENERATOR_IMPLEMENTATION_SUMMARY.md:L1-L400].
 - [docs/domains/orcaflex/templates/risers/scr_catenary/README.md:L1-L389].
 - [docs/domains/orcaflex/templates/risers/scr_hybrid/README.md:L1-L146].
-- [docs/domains/orcaflex/QUICKSTART_MODEL_GENERATOR.md:L1-L319].
+- [docs/domains/orcaflex/QUICKSTART_MODEL_GENERATOR.md:L1-L318].
 - [docs/domains/orcaflex/property_routing/walkthrough_examples.md:L1-L254].
 - [docs/domains/orcaflex/SEMANTIC_DIFF_TAXONOMY.md:L1-L455].
 - [docs/domains/orcaflex/MODULAR_GENERATOR_METHODS.md:L1-L585].

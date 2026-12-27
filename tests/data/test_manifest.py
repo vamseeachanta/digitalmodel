@@ -60,3 +60,36 @@ def test_git_ignores_inherited_repository_bindings(monkeypatch, tmp_path):
     monkeypatch.setenv("GIT_INDEX_FILE", str(other / ".git/index"))
     listed = git("ls-files", "-z", "data/MANIFEST.tsv", capture_output=True, check=True)
     assert listed.stdout.decode().split("\0")[0] == "data/MANIFEST.tsv"
+
+
+def _manifest_paths():
+    with (ROOT / "data/MANIFEST.tsv").open(encoding="utf-8", newline="") as stream:
+        return [row["path"] for row in csv.DictReader(stream, delimiter="\t")]
+
+
+def test_relocated_data_doc_does_not_call_store_payloads_tracked():
+    """A paragraph naming a manifest-held path must point at the manifest (#2554)."""
+    paths = _manifest_paths()
+    text = (ROOT / "docs/RELOCATED-DATA.md").read_text(encoding="utf-8")
+    for paragraph in re.split(r"\n\s*\n", text):
+        flat = " ".join(re.sub(r"(?m)^\s*>", " ", paragraph).split())
+        cited = [c.rstrip("/") for c in re.findall(r"`([^`]+)`", flat)
+                 if len(PurePosixPath(c).parts) >= 3]
+        held = [c for c in cited if any(p == c or p.startswith(c + "/") for p in paths)]
+        if held:
+            assert "data/MANIFEST.tsv" in flat, held
+            assert "tracked in this repo" not in flat.casefold(), held
+
+
+def test_legacy_rangegraph_csvs_are_flat_and_documented():
+    """Legacy rangegraph CSVs sit flat in their folder; the exporter now nests by run."""
+    roots = ("docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/"
+             "monolithic/postproc/rangegraphs", "docs/domains/orcaflex/pipeline/"
+             "installation/floating/24in_pipeline/monolithic/postproc/rangegraphs_env_case")
+    csvs = [p for p in _manifest_paths() if p.startswith(tuple(r + "/" for r in roots))]
+    assert len(csvs) == 26
+    assert all(str(PurePosixPath(p).parent) in roots and p.endswith("_rangegraph.csv")
+               for p in csvs)
+    text = " ".join((ROOT / "docs/RELOCATED-DATA.md").read_text(encoding="utf-8").split())
+    assert all(f"`{r}/`" in text for r in roots)
+    assert "retained by digest" in text

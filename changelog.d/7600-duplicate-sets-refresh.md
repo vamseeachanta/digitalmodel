@@ -1,0 +1,1 @@
+- `docs/domains/orcaflex/library/DUPLICATE_SETS.md` states the duplicate counts of the current tree again (405 sets, 1,842 files, 1,437 redundant copies), and a slow test compares its Table 2 with a fresh scan (#7600).

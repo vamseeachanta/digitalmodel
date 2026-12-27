@@ -1,0 +1,1 @@
+- The CAD reader triangulates STEP and IGES faces in metres with explicit unit checks using the existing optional OCCT dependency (#2903).

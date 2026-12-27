@@ -33,7 +33,10 @@ CHANGES = [{
         "accepted impossible inputs: a heat exchanger effectiveness of 1.5 gave "
         "a cold aisle of 5.98 C below a 10 C sea, a negative cap length gave a "
         "positive cap area, and a vessel shorter than its two caps lost hull "
-        "area through a negative cylinder length. These inputs are now refused."
+        "area through a negative cylinder length. These inputs are now refused. "
+        "So are inputs for which the lumped hull path cools the gas below the "
+        "sea (an effectiveness of 1.0, a 5 kW load or an internal h of 100 "
+        "W/(m2 K) gave a cold aisle below a 10 C sea), and booleans."
     ),
 }, {
     "revision": "C", "date": "2026-12-25",
@@ -76,6 +79,7 @@ SOURCES = [f"{PACKAGE}/__init__.py"] + [f"{PACKAGE}/{m}.py" for m in MODULES] + 
     "tests/thermal/test_thermal_hand_calcs.py",
     "tests/thermal/test_natick_inputs_7116.py",
     "tests/thermal/test_natick_nonfinite_6299.py",
+    "tests/thermal/test_natick_overcool_7228.py",
     "tests/thermal/test_lumped_network_inputs_7116.py",
     "tests/thermal/test_liquid_cooling_inputs_7116.py",
     "tests/thermal/test_cold_plate_inputs_7116.py",
@@ -138,7 +142,7 @@ INVENTORY = {
     "cold_plate.nu_h1_rect": ("Channel aspect ratio w/h.", "Fully developed Nu, H1 boundary condition, four walls heated, Shah and London fit."),
     "cold_plate.spreading_resistance": ("Source radius a, plate radius b, thickness t [m]; k [W/(m K)]; h [W/(m2 K)].", "(R_spread_avg, R_spread_max) [K/W], Lee et al. (1995); ValueError for a > b or a non-positive input."),
     "cold_plate.ColdPlate": ("Power [W]; flow [L/min]; inlet [C]; die, TIM, base, fin and channel dimensions [m]; channels; plate length [m]; k of Si, TIM, Cu [W/(m K)]; water rho, cp, mu, k.", "Flow (Dh, v, Re, Pr, fRe, Gz, dp), heat (Nu, h, fin efficiency, footprint h), resistances [K/W] and case, junction and outlet temperatures [C]."),
-    "natick.NatickNetwork": ("IT load [W]; sea [C]; server rise [K]; HX effectiveness; seawater rise [K]; internal h [W/(m2 K)]; current [m/s]; Vessel.", "Cold and hot aisle [C], heat split between rack HX and hull [W], discharge rise [K], hull flux [W/m2]."),
+    "natick.NatickNetwork": ("IT load [W]; sea [C]; server rise [K]; HX effectiveness; seawater rise [K]; internal h [W/(m2 K)]; current [m/s]; Vessel.", "Cold and hot aisle [C], heat split between rack HX and hull [W], discharge rise [K], hull flux [W/m2]; ValueError when the cold aisle would sit at or below the sea."),
 }
 # [H] synthetic inputs, chosen for clean hand arithmetic; not a design.
 INPUTS = {
@@ -337,6 +341,11 @@ def natick_calculation(nt, i):
         f6 = "accepted"
     except ValueError as exc:
         f6 = f"ValueError: {exc}"
+    try:
+        nt.NatickNetwork(hx_effectiveness=1.0).solve()
+        f6_overcool = "accepted"
+    except ValueError as exc:
+        f6_overcool = f"ValueError: {exc}"
     return {
         "inputs": i,
         "cap_area_m2": nt.spheroid_cap_area(1.0, 1.4),
@@ -344,6 +353,7 @@ def natick_calculation(nt, i):
         "h_internal_sweep": [nt.NatickNetwork(h_internal=h).solve() for h in i["sweep_h_internal"]],
         "current_sweep": [nt.NatickNetwork(current_m_s=u).solve() for u in i["sweep_current_m_s"]],
         "f6_effectiveness_1_5": f6,
+        "f6_effectiveness_1_0": f6_overcool,
     }
 
 
@@ -441,7 +451,7 @@ nav a {{ margin-right: 1em; }}
 <h2 id="s1">1. Summary</h2>
 <p>For the synthetic pod (10 racks of 40 kW, all heat to air, 15 K rack rise, 20 C supply, supply ratio 1.1) each rack needs {r['rack_kg_s']:.4f} kg/s ({r['rack_m3_s']:.4f} m&sup3;/s) of air. The mixed return is {r['return_c_hand']:.3f} C and the RTI is {r['rti_hand_pct']:.3f} %, which indicates bypass air [H]. Six synthetic inlets give RCI<sub>HI</sub> {w['rci_hi_pct']:.3f} % and RCI<sub>LO</sub> {w['rci_lo_pct']:.3f} %; both are below the 90 % that the module docstring calls poor [H, S]. For the module's generic engine room the ISO 8861 supply air is {v['q_total_m3s']:.3f} m&sup3;/s, governed by {esc(v['governing'])} [H]. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
 <p>The code review found one defect, now fixed: <code>rci</code> counted a NaN inlet reading as inside the recommended range, so four NaN readings scored RCI<sub>HI</sub> = RCI<sub>LO</sub> = 100 %. A missing sensor therefore read as a compliant room. Non-finite inlets are now refused. Four further findings are recorded in section 8.</p>
-<p>Revision B adds <code>natick</code>. With the module's published vessel facts and its stated assumptions (240 kW, 10 C sea, 12 K server rise, rack heat exchanger effectiveness 0.80, internal h 3 W/(m&sup2; K), 0.5 m/s current), the cold aisle is {n['t_cold_aisle_c']:.3f} C and the hull carries {n['hull_share'] * 100:.3f} % of the heat; the rack heat exchangers carry the rest [H, S]. The values agree with hand arithmetic and an independent quadrature of the end-cap area to a relative tolerance of 1e-9 [T]. This is not a validation against the 12 C cold aisle reported at deployment: six of the inputs are assumptions, not published data. The code review found that <code>natick</code> accepted impossible inputs; an effectiveness of 1.5 gave a cold aisle of 5.98 C, below the 10 C sea. These inputs are now refused (F6).</p>
+<p>Revision B adds <code>natick</code>. With the published vessel facts and 240 kW IT load, and the module's stated assumptions (10 C sea, 12 K server rise, rack heat exchanger effectiveness 0.80, internal h 3 W/(m&sup2; K), 0.5 m/s current), the cold aisle is {n['t_cold_aisle_c']:.3f} C and the hull carries {n['hull_share'] * 100:.3f} % of the heat; the rack heat exchangers carry the rest [H, S]. The values agree with hand arithmetic and an independent quadrature of the end-cap area to a relative tolerance of 1e-9 [T]. This is not a validation against the 12 C cold aisle reported at deployment (<a href="https://www.datacenterknowledge.com/hyperscalers/why-microsoft-thinks-underwater-data-centers-may-cost-less">Data Center Knowledge, June 2018</a>): seven of the inputs (server rise, heat exchanger effectiveness, seawater flow, wall thickness, cap shape, internal h and current) are assumptions, and the 10 C sea and the steel conductivity are not published either. The code review found that <code>natick</code> accepted impossible inputs; an effectiveness of 1.5 gave a cold aisle of 5.98 C, below the 10 C sea. These inputs are now refused, and so are inputs for which the lumped hull path would cool the gas below the sea, such as an effectiveness of 1.0 (F6).</p>
 <p>Revision C adds <code>lumped_network</code>. For the synthetic air duct and fin array of the module README (Re 20,000, Pr 0.70, 10 fins of k 200 W/(m K), 100 W), Dittus-Boelter gives h = {net['h_w_m2k']:.2f} W/(m&sup2; K), the fin array {net['sink_r_k_w']:.5f} K/W and a base {net['base_c'] - ni['ambient_c']:.3f} K above the 25 C bulk air [H, S]. The values agree with hand arithmetic to a relative tolerance of 1e-12 [T]. Gnielinski gives a Nusselt number {(1 - net['correlation_sweep'][1]['nu_gnielinski'] / net['correlation_sweep'][1]['nu_dittus_boelter']) * 100:.1f} % lower at the same Re, so the choice of correlation raises the base temperature by {net['correlation_sweep'][1]['base_c_gnielinski'] - net['correlation_sweep'][1]['base_c_dittus_boelter']:.3f} K (Table 9). The code review found that <code>lumped_network</code> read a boolean as a number and could return an infinite result from finite inputs; both are now refused (F9).</p>
 <p>Revision D adds <code>liquid_cooling</code>. A synthetic 40 kW rack loop with a 10 K rise (30 to 40 C, c<sub>p</sub> 4180 J/(kg K), 1000 kg/m&sup3;) needs {lq['coolant']['mass_flow_kg_s']:.4f} kg/s ({lq['coolant']['volume_flow_lpm']:.2f} L/min). A counterflow CDU with facility water from 24 to 32 C has an LMTD of {lq['cdu']['lmtd_k']:.3f} K and needs UA = {lq['cdu']['ua_w_k']:,.1f} W/K at a {lq['cdu']['approach_k']:.1f} K approach; the same temperatures in parallel flow are refused. Three branches with loss coefficients 2, 4 and 8 share {lq['split']['head_loss_m']:.4f} m of head, and the largest branch carries {lq['split']['imbalance_ratio']:.4f} times the flow of the smallest [H]. The values agree with hand arithmetic to a relative tolerance of 1e-12 [T]. The code review found that <code>liquid_cooling</code> returned non-finite results from finite inputs; these are now refused (F10).</p>
 <p>Revision E adds <code>cold_plate</code>. For the module's default bare die (700 W, 26 &times; 31 mm, 40 copper channels of 0.6 &times; 3.0 mm under a 50 mm plate, water at 1.5 L/min and 30 C) the channel flow is laminar at Re {cf['re']:.1f}, the mean channel h is {ch['h_w_m2k']:,.1f} W/(m&sup2; K), and the junction is {cs['t_junction_avg_c']:.3f} C on average and {cs['t_junction_max_c']:.3f} C at the die centre, with a {cs['dp_pa']:.1f} Pa pressure drop [H, S]. The TIM (0.10 mm at 5 W/(m K)) is the largest single resistance, {cr['tim'] / cr['junction_to_inlet'] * 100:.1f} % of R<sub>ja</sub>. The values agree with hand arithmetic from the published forms to a relative tolerance of 1e-12 [T]. The code review found that <code>cold_plate</code> accepted impossible inputs; a source larger than the plate gave a complex spreading resistance. These are now refused (F12).</p>
@@ -538,7 +548,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F3, open.</b> <code>RowDesign</code> does not check the liquid share (a share above 1 gives negative air heat) or the supply ratio (0 raises ZeroDivisionError) [S].</li>
 <li><b>F4, open.</b> <code>HeatSource</code> does not check the generator efficiency: 0 raises ZeroDivisionError and a value above 1 gives a negative loss. Negative radiated heat is not refused [S].</li>
 <li><b>F5, open.</b> The ASHRAE ranges, the RCI and RTI definitions and the ISO 8861 clause numbers and design values are stated as the module docstrings give them; they are not checked against publisher copies here [S].</li>
-<li><b>F6, fixed.</b> <code>natick</code> accepted impossible inputs. An effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea; a negative cap length gave a positive cap area of 10.049 m&sup2;; a 1.5 m vessel with 1.0 m caps lost hull area through a negative cylinder length; NaN inputs gave NaN temperatures and a zero internal h divided by zero. They now raise <code>{esc(nat['f6_effectiveness_1_5'])}</code> and similar messages [S, T].</li>
+<li><b>F6, fixed.</b> <code>natick</code> accepted impossible inputs. An effectiveness of 1.5 gave a cold aisle of 5.98 C below a 10 C sea; a negative cap length gave a positive cap area of 10.049 m&sup2;; a 1.5 m vessel with 1.0 m caps lost hull area through a negative cylinder length; NaN inputs gave NaN temperatures and a zero internal h divided by zero. They now raise <code>{esc(nat['f6_effectiveness_1_5'])}</code> and similar messages [S, T]. The after-merge read found that the check still accepted an effectiveness of 1.0, and that the lumped hull path cools the gas below the sea whenever e C<sub>min</sub>/C<sub>g</sub> + UA/(2 C<sub>g</sub>) &ge; 1: with a 10 C sea, e = 1.0 gave a cold aisle of 9.903 C, a 5 kW load 8.539 C and an internal h of 100 W/(m&sup2; K) 9.695 C. These now raise <code>{esc(nat['f6_effectiveness_1_0'])}</code>; booleans are refused as well [S, T].</li>
 <li><b>F7, open.</b> The seawater flow is sized from the design rise with all heat to the rack exchangers, then reused while part of the heat leaves through the hull; the computed discharge rise is therefore slightly below the design rise. The hull path uses the mean gas temperature and a single internal coefficient for the whole hull [S].</li>
 <li><b>F8, open.</b> <code>wake_mixed_rise</code> does not check its stream-tube area or heat; a zero area divides by zero [S].</li>
 <li><b>F9, fixed.</b> <code>lumped_network</code> read a boolean as a number: <code>plane_wall_resistance(True, 1, 1)</code> gave 1.0 K/W and <code>node_temperature(True, 1, 1)</code> gave 2.0. Finite inputs could also give an infinite result: <code>node_temperature(1e308, 1e308, 10)</code> returned inf and <code>flat_plate_turbulent</code> returned h = inf for k = 1e308 W/(m K) and L = 1e-308 m. Both now raise, for example <code>{esc(net['f9_boolean_thickness'])}</code> [S, T].</li>

@@ -1,0 +1,32 @@
+[
+  {
+    "change": "Initial module report for the core of code_sensitivity: code review, the comparison rules of run_module, and a towline worked example by hand (three class rules at a 60 t bollard pull, a 150 t line, one verdict that changes) with a bollard-pull sweep. The wind_basis entry had no input check, and the wind functions check only positive and finite, so True was read as 1 m/s, 1 s or 1 kg/m3 and gave a force with no error; text and None raised TypeError. The five wind inputs now pass the shared finite-number check and a non-number raises ValueError.",
+    "date": "2026-12-25",
+    "revision": "A"
+  },
+  {
+    "change": "Validate wind and pipe inputs before calculation. Refuse unresolved wind speeds and invalid wind forces. Apply the step tolerance to unexplained differences, retain disagreement when the chosen verdict is missing and show the sweep minimum.",
+    "date": "2026-12-26",
+    "revision": "B"
+  },
+  {
+    "change": "Review the splash_allowance adapter and work it by hand: a 25-year thin-coated structure with an 8 mm allowance under NORSOK M-001 and the two DNV-OS-J101 rate bounds (8.0, 7.5 and 12.5 mm; the upper bound fails), with a design-life sweep and the thick-coating refusals at 15 and 17.5 years. Its input checks refuse boolean, NaN and infinite inputs; no code change. Finding F6 is open: a thick coating above 17.5 years gets (life - 10) x 0.4 mm with no minimum, because the thick-coating minimum is not held.",
+    "date": "2026-12-26",
+    "revision": "C"
+  },
+  {
+    "change": "Review the tubular_column adapter and work it by hand: a 610 x 20.000 mm tube, 20 m effective length, S355, 4500 kN unfactored, under API RP 2A-WSD 3.2.2 (Eq. 3.2.2-1, utilisation 1.077, fail) and EN 1993-1-1 6.3.1.2 (curve a, load factor 1.35, utilisation 0.929, pass), with an effective-length sweep and the class 4 refusal of an 8.000 mm wall. Its input checks refuse boolean, NaN and infinite inputs, an unknown buckling curve and a wall of half the diameter or more; no code change.",
+    "date": "2026-12-27",
+    "revision": "D"
+  },
+  {
+    "change": "Review the lift_point adapter and work it by hand: a 40 t offshore lift on one lift point, 4000 mm2 net section, S355, DNV 2.7-3 R60 chosen. With the factors held in lifting_lug.code_checks, DNVGL-ST-N001 gives a utilisation of 0.749 (pass), DNV 2.7-3 1.044 (fail) and API RP 2A-WSD 0.921 (pass), with a gross-mass sweep. Its input checks refuse an unknown location or operational class and a non-positive mass, net area or yield; no code change.",
+    "date": "2026-12-27",
+    "revision": "E"
+  },
+  {
+    "change": "Review the berthing adapter and work it by hand: a 50,000 t (40,000 DWT) bulk carrier at an open berth, keel clearance 0.3 of the draught, first contact at the quarter point, PIANC WG33 (2002) chosen, a 700 kNm fender. PIANC 2002 needs 534.704 kNm (pass), WG211 971.246 (fail), BS 6349-4 466.084 (pass), EAU 2012 1022.426 (fail), ROM 2.0-11 691.797 (pass) and UFC 4-152-01 569.017 kNm (pass), with a water-depth sweep. Finding F7 fixed: a ship outside one method's table (EAU velocities from 5,000 DWT) made the whole comparison raise; that method is now listed as not available with its reason, and the case errors common to every method (no keel clearance, a contact off the ship) are refused first.",
+    "date": "2026-12-27",
+    "revision": "F"
+  }
+]

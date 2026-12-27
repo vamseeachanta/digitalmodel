@@ -272,3 +272,12 @@ def test_shallow_sweep_raises_only_when_unmeetable():
         assert check_plug_placement(zone, table, top, base).passes, (ref, length, above, below)
         assert not check_plug_placement(zone, table, top, base - 1e-3).passes
     assert clamped > 100 and raised > 100
+
+
+def test_placement_freezes_validated_scalars():
+    length, ref = np.array(50.), np.array(100.)
+    table = {"shallow": PlugRule(1, length, 10, 5, "field")}
+    zone = PlugZone("S", "shallow", ref)
+    length[...] = ref[...] = np.nan
+    assert zone.reference_md_m == 100
+    assert check_plug_placement(zone, table, 90, 105).defects == ("plug_length",)

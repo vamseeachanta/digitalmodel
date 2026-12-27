@@ -113,6 +113,18 @@ def test_reviewed_revision_holds_the_bound_source_bytes():
         pytest.skip(str(error))
 
 
+def test_reviewed_revision_is_in_the_history_of_head():
+    # #7529: a squash merge leaves a branch-only commit out of main, and the
+    # main-after-merge clone, which fetches main only, then cannot find it.
+    module = builder()
+    revision = module.SPEC.reviewed_revision
+    if module.kit._git("cat-file", "-e", f"{revision}^{{commit}}").returncode:
+        if module.kit._git("rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+            pytest.skip(f"{revision} is not in this shallow checkout")
+    ancestor = module.kit._git("merge-base", "--is-ancestor", revision, "HEAD")
+    assert ancestor.returncode == 0, f"reviewed revision {revision} is not in the history of HEAD"
+
+
 @pytest.mark.parametrize("revision", [
     "7b434eb4ded08a52c121bd37975f2119a723cb2c",  # pre-fix accumulator
     "7b434eb4ded0",  # abbreviated

@@ -319,7 +319,7 @@ capacity_result = checker.check_tension_member(
 ### What Worked Well
 
 1. **Skill Document Quality**
-   - Complete implementation pattern in `.claude/skills/mooring-design/`
+   - Complete implementation pattern in workspace-hub `.agents/skills/engineering/marine-offshore/mooring-design/`
    - Actual Python code examples (not just descriptions)
    - Clear formulas and standards references
 

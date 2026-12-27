@@ -112,13 +112,13 @@ def test_de_waard_milliams_cold_but_physical_temperature_finite():
 
 
 def test_norsok_m506_moderate_conditions():
-    """NORSOK M-506 at 60°C, 2 bar CO2."""
+    """NORSOK M-506 at 60°C, 2 bar CO2 fugacity."""
     result = norsok_m506_co2(
         temperature_c=60.0,
-        co2_partial_pressure_bar=2.0,
+        co2_fugacity_bar=2.0,
         ph=4.5,
     )
-    assert result.model_used == "NORSOK_M506_simplified"
+    assert result.model_used == "NORSOK_M506_rev2"
     assert result.corrosion_rate_mm_yr > 0
 
 

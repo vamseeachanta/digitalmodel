@@ -13,9 +13,16 @@ water depth is required.
 
 Covered structures (``structure.type``): ``riser`` (``Riser``: vessel, line
 types, lines, with per-line ``buoyancy_zone`` and ``clump_attachments`` and
-structure-level ``clump_types``, ``buoys``, ``links`` and ``tensioners``) and ``mooring`` (``MooringSystem`` plus the host vessel under
+structure-level ``clump_types``, ``buoys``, ``links``, ``tensioners``,
+``end_stiffness_tables`` and ``drag_tables``) and ``mooring`` (``MooringSystem`` plus the host vessel under
 ``generic``). ``analysis.solver`` must be ``orcaflex``. Wave and current
 headings are passed unchanged as the generator's ``direction`` (degrees).
+``environment.kinematic_viscosity_m2_s`` and
+``environment.reynolds_number_calculation`` go to the generator's
+``Environment.raw_properties`` overlay as ``KinematicViscosity`` and
+``ReynoldsNumberCalculation``. ``environment.wave.stream_order`` (Dean stream
+only) goes to ``raw_properties.WaveTrains[0].WaveStreamFunctionOrder``, because
+``WaveTrain`` has no stream-order field.
 """
 
 from __future__ import annotations
@@ -24,6 +31,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from digitalmodel.common import validate
+from digitalmodel.common.validate import positive
 from digitalmodel.parametrics.case_spec import CaseSpecError, validate_case_spec
 
 # Field -> unit suffix of the neutral key; None means the key carries no unit.
@@ -42,8 +51,10 @@ _VESSEL = {
 }
 _END = {
     "type": None, "name": None, "position": "m", "azimuth": "deg", "declination": "deg",
-    "gamma": "deg", "bending_stiffness": "kn_m_rad",
+    "gamma": "deg", "bending_stiffness": "kn_m_rad", "bending_stiffness_table": None,
 }
+_END_STIFFNESS_TABLE = {"name": None, "angle": "deg", "moment": "kn_m"}
+_DRAG_TABLE = {"name": None, "reynolds_number": None, "drag_coefficient": None}
 _SECTION = {"line_type": None, "length": "m", "segment_length": "m"}
 _CONTENTS = {"density": "te_m3", "pressure": "kpa"}
 _RISER_LINE = {
@@ -91,12 +102,18 @@ _WAVE = {
     "theory": ("type", None), "height_m": ("height", "m"), "hs_m": ("height", "m"),
     "period_s": ("period", "s"), "tp_s": ("tp", "s"), "tz_s": ("tz", "s"),
     "heading_deg": ("direction", "deg"), "gamma": ("gamma", None),
-    "stream_order": ("stream_order", None),
 }
+# WaveTrain has no stream-order field (pydantic would drop it): the order goes
+# to raw_properties.WaveTrains[0].WaveStreamFunctionOrder, which the builder reads.
+_WAVE_RAW = {"stream_order": "WaveStreamFunctionOrder"}
 _CURRENT = {"surface_speed_m_s": "speed", "heading_deg": "direction", "profile": "profile"}
 _WIND = {"speed_m_s": "speed", "heading_deg": "direction"}
 _SEABED = {"slope_deg": "slope", "normal_stiffness_kn_m_m2": "normal",
            "shear_stiffness_kn_m_m2": "shear"}
+# Neutral environment keys written to Environment.raw_properties, which the
+# generator overlays from a whitelist of mode-independent OrcaFlex properties.
+_ENV_RAW = {"kinematic_viscosity_m2_s": "KinematicViscosity",
+            "reynolds_number_calculation": "ReynoldsNumberCalculation"}
 _SPECTRAL = {"jonswap", "pierson_moskowitz", "pierson-moskowitz", "torsethaugen", "ochi-hubble"}
 
 
@@ -132,8 +149,37 @@ def _items(obj: Any, where: str) -> list[Any]:
     return obj
 
 
+def _stream_order_trains(wave: dict[str, Any]) -> list[dict[str, Any]]:
+    """Raw ``WaveTrains`` base layer carrying ``wave['stream_order']`` (follow-up to #7379).
+
+    Accepted domain: a finite whole number >= 1 (Python or NumPy integer, or a
+    whole float) on a Dean stream wave. ``positive`` refuses Booleans, NumPy
+    Booleans, masked entries, NaN, inf, None, timedelta, datetime, complex and
+    text; a fraction or an order on another theory is refused here.
+    """
+    try:
+        order = positive("environment.wave.stream_order", wave["stream_order"])
+    except (TypeError, ValueError) as exc:
+        raise CaseSpecError(str(exc)) from None
+    if not order.is_integer():
+        raise CaseSpecError(f"environment.wave.stream_order must be a whole number, "
+                            f"got {wave['stream_order']!r}")
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.environment import (
+        native_wave_type,
+    )
+
+    theory = wave.get("theory")
+    if not isinstance(theory, str) or native_wave_type(theory) != "Dean stream":
+        raise CaseSpecError(f"environment.wave.stream_order applies to a dean_stream wave "
+                            f"only, not theory {theory!r}")
+    # The generator's own defaults for a train without a raw layer, plus the order.
+    return [{"Name": "Wave 1", "WaveOrigin": [0, 0], "WaveTimeOrigin": 0,
+             _WAVE_RAW["stream_order"]: int(order)}]
+
+
 def _environment(env: dict[str, Any]) -> dict[str, Any]:
-    known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind"}
+    known = {"water_depth_m", "water_density_te_m3", "seabed", "wave", "current", "wind",
+             *_ENV_RAW}
     unknown = sorted(set(env) - known)
     if unknown:
         raise CaseSpecError(f"environment.{unknown[0]}: unknown key; expected one of {sorted(known)}")
@@ -161,14 +207,30 @@ def _environment(env: dict[str, Any]) -> dict[str, Any]:
                 f"environment.wave.{wrong}: a {'spectral' if spectral else 'regular'} wave "
                 f"({theory or 'no theory'}) takes {height_key}")
         out["waves"] = {field: wave[key] for key, (field, _unit) in _WAVE.items() if key in wave}
-        unknown = sorted(set(wave) - set(_WAVE))
+        unknown = sorted(set(wave) - set(_WAVE) - set(_WAVE_RAW))
         if unknown:
             raise CaseSpecError(f"environment.wave.{unknown[0]}: unknown key or unit; "
-                                f"expected one of {sorted(_WAVE)}")
+                                f"expected one of {sorted({*_WAVE, *_WAVE_RAW})}")
     if "current" in env:
         out["current"] = _rename(env["current"], _CURRENT, "environment.current")
     if "wind" in env:
         out["wind"] = _rename(env["wind"], _WIND, "environment.wind")
+    raw: dict[str, Any] = {native: env[key] for key, native in _ENV_RAW.items() if key in env}
+    if "KinematicViscosity" in raw:
+        try:
+            raw["KinematicViscosity"] = validate.positive(
+                "environment.kinematic_viscosity_m2_s", raw["KinematicViscosity"])
+        except (TypeError, ValueError) as exc:
+            raise CaseSpecError(str(exc)) from exc
+    if "ReynoldsNumberCalculation" in raw:
+        mode = raw["ReynoldsNumberCalculation"]
+        if not isinstance(mode, str) or mode not in ("Flow direction", "Cross flow"):
+            raise CaseSpecError(
+                "environment.reynolds_number_calculation: expected 'Flow direction' or 'Cross flow'")
+    if "stream_order" in env.get("wave", {}):
+        raw["WaveTrains"] = _stream_order_trains(env["wave"])
+    if raw:
+        out["raw_properties"] = raw
     return out
 
 
@@ -223,6 +285,15 @@ def _riser(structure: dict[str, Any], line_types: list[Any]) -> dict[str, Any]:
         if key in structure:
             riser[key] = [_map(item, table, f"structure.{key}.{i}")
                           for i, item in enumerate(_items(structure[key], f"structure.{key}"))]
+    if "end_stiffness_tables" in structure:
+        riser["end_stiffness_tables"] = [
+            _map(t, _END_STIFFNESS_TABLE, f"structure.end_stiffness_tables.{i}")
+            for i, t in enumerate(_items(structure["end_stiffness_tables"],
+                                         "structure.end_stiffness_tables"))]
+    if "drag_tables" in structure:
+        riser["drag_tables"] = [
+            _map(t, _DRAG_TABLE, f"structure.drag_tables.{i}")
+            for i, t in enumerate(_items(structure["drag_tables"], "structure.drag_tables"))]
     if "links" in structure:
         riser["links"] = [_link(link, f"structure.links.{i}")
                           for i, link in enumerate(_items(structure["links"], "structure.links"))]
@@ -272,7 +343,8 @@ def to_modular_dict(case: dict[str, Any]) -> dict[str, Any]:
     if kind not in ("riser", "mooring"):
         raise CaseSpecError(f"structure.type {kind!r} has no modular_generator bridge yet; "
                             "covered: riser, mooring")
-    riser_keys = {"clump_types", "buoys", "links", "tensioners"}
+    riser_keys = {"clump_types", "buoys", "links", "tensioners", "end_stiffness_tables",
+                  "drag_tables"}
     allowed = {"type", "vessel", "lines"} | (riser_keys if kind == "riser" else set())
     extra = sorted(set(case["structure"]) - allowed)
     if extra:

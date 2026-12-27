@@ -60,7 +60,16 @@ def _scope(code_name: str):
     return reason
 
 
+def _check_wall_numbers(inputs: Mapping[str, Any]) -> None:
+    from .core import _number
+
+    for name in WALL_UNITS:
+        if name in inputs:
+            _number(name, inputs[name])
+
+
 def _check_wall(inputs: Mapping[str, Any]) -> None:
+    _check_wall_numbers(inputs)
     if inputs["zone"] not in ("pipeline", "riser"):
         raise ValueError("zone must be 'pipeline' or 'riser'")
 
@@ -133,7 +142,7 @@ PROPAGATING_BUCKLE = ModuleEntry(
          "propagate. Mixed formats: DNV applies partial factors to 35 f_y alpha_fab (t2/D)^2.5; the others apply "
          "0.80 to 24 SMYS (t/D)^2.4. DNV-ST-F101 and ISO 13623 and PD 8010-2 use the corroded wall; "
          "API RP 1111 and ASME B31.4 and B31.8 use the nominal wall.",
-    check_inputs=lambda inputs: None,
+    check_inputs=_check_wall_numbers,
 )
 
 REQUIRED_WALL = ModuleEntry(
@@ -151,7 +160,7 @@ REQUIRED_WALL = ModuleEntry(
     note="Each code's containment check is run at trial walls (bisection on the nominal wall) until its utilisation "
          "is 1, so the value is the wall that code needs at this pressure, including the corrosion allowance and, "
          "where the code takes it, the mill tolerance. It is not a rounded commercial wall. No verdict is given.",
-    check_inputs=lambda inputs: _check_required_wall(inputs),
+    check_inputs=_check_required_wall,
 )
 
 # ---------------------------------------------------------------- S-N fatigue
@@ -451,6 +460,15 @@ TUBULAR_JOINTS = ModuleEntry(
                  OtherCode("NORSOK N-004 (2004)", "no function")),
 )
 
+def _check_wind(inputs: Mapping[str, Any]) -> None:
+    """Validate all five inputs before dispatching to the wind runners."""
+    from .core import _number
+
+    for name in ("speed_m_s", "period_s", "rho", "area_m2", "cf"):
+        if _number(name, inputs[name]) <= 0:
+            raise ValueError(f"{name} must be positive")
+
+
 WIND_BASIS = ModuleEntry(
     module="wind_basis", title="Wind averaging basis at 10 m",
     quantity="nominal wind force", unit="N", higher_is_more_onerous=True,
@@ -466,6 +484,7 @@ WIND_BASIS = ModuleEntry(
                  OtherCode("UFC (2016) Figure 3-5, 3 s speed step", "onshore speed step only, not a mooring design force"),
                  OtherCode("ISO/API component", "local component action, not steady global mooring load")),
     note="Common density and coefficient isolate wind basis choice. No capacity, margin or jurisdiction is established.",
+    check_inputs=_check_wind,
 )
 
 REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (

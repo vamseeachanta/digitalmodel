@@ -118,6 +118,7 @@
        "minimum_bend_radius_m",
        "allowable_tension_n",
        "normal_drag_coefficient",
+       "normal_drag_vs_reynolds",
        "normal_added_mass_coefficient",
        "seabed_lateral_friction"
       ],
@@ -171,6 +172,32 @@
        "normal_drag_coefficient": {
         "type": "number",
         "minimum": 0
+       },
+       "normal_drag_vs_reynolds": {
+        "anyOf": [
+         {
+          "type": "null"
+         },
+         {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+           "type": "array",
+           "minItems": 2,
+           "maxItems": 2,
+           "prefixItems": [
+            {
+             "type": "number",
+             "exclusiveMinimum": 0
+            },
+            {
+             "type": "number",
+             "minimum": 0
+            }
+           ]
+          }
+         }
+        ]
        },
        "normal_added_mass_coefficient": {
         "type": "number",

@@ -1,0 +1,1 @@
+- Corrected the drilling riser revision K history to show the 0.026 % conductor grid shortfall (#7698).

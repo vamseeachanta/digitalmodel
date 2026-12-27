@@ -1,0 +1,1 @@
+- `build_reference_catalogue_files` generates a checked reference catalogue, Draft 2020-12 schema and linked citations from one YAML file.

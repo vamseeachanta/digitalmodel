@@ -55,6 +55,8 @@ def wind_force(spec: PassingShipSpec) -> np.ndarray:
     values = list(wind.model_dump().values()) + [env.wind_speed, env.wind_direction_deg]
     if not np.isfinite(values).all():
         raise ValueError("wind inputs must be finite")
+    env = type(env).model_validate(env.model_dump())
+    wind = type(wind).model_validate(wind.model_dump())
     angle = np.deg2rad(env.wind_direction_deg)
     velocity = -env.wind_speed * np.array([np.cos(angle), np.sin(angle)])
     area = np.array([wind.frontal_area_m2, wind.lateral_area_m2])
@@ -115,6 +117,10 @@ def run_analysis_cases(
     if not _finite(spec.model_dump()):
         raise ValueError("all analysis inputs must be finite")
     spec = PassingShipSpec.model_validate(spec.model_dump())
+    if isinstance(start_stagger_m, (bool, np.bool_)) or any(
+        isinstance(t, (bool, np.bool_)) for t in np.asarray(time_s, dtype=object).flat
+    ):
+        raise ValueError("time and start stagger cannot be booleans")
     time = np.asarray(time_s, dtype=float)
     if (
         time.ndim != 1

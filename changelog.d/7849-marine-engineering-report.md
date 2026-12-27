@@ -1,0 +1,1 @@
+- `marine_ops/marine_engineering` module report revision A: core sub-package inventory, a synthetic worked example checked by hand, and open findings (#7849).

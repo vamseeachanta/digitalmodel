@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #7870: public API inventory, a synthetic six-element section and a pressure screen at 1000 m checked by hand, depth and sheath sweeps, fix F1 (a bool or a non-number is refused as a quantity; True had passed as 1 Pa, 1 m or a unit fraction) and open findings F2 to F5.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

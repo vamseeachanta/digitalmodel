@@ -1,0 +1,1 @@
+- Mooring screens cite DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1 for chain breaking load and distinguish air mass from submerged mass. Invalid chain diameters and nonpositive or nonfinite line results now stop the screen (#4363).

@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -138,6 +139,42 @@ def _representation_rule():
     }
 
 
+#: Missing-member classes (#2104). ``display_only`` names keys that OrcaFlex
+#: documents on its "Drawing" data pages. The row is still reported, and
+#: ``reference_compatible`` stays strict. Any other missing member is unclassified.
+MEMBER_CLASSES = ("display_only", "unclassified")
+_DISPLAY_ONLY = re.compile(
+    r"/General/DefaultView(Mode|Size|Centre|Azimuth|Elevation)"
+    r"|/Lines/[0-9]+/(ContactPen|DrawNodesAsDiscs|DrawShadedNodesAsSpheres)")
+_HELP = "https://www.orcina.com/webhelp/OrcaFlex/Content/html/"
+
+
+def _member_class(path, kind):
+    """Classify one missing_key or missing_item row by its exact path."""
+    if kind == "missing_key" and _DISPLAY_ONLY.fullmatch(path):
+        return "display_only"
+    return "unclassified"
+
+
+def _missing_member_rule():
+    return {
+        "id": "digitalmodel.reference-missing-member.v1",
+        "applies_to_kind": ["missing_key", "missing_item"],
+        "classes": {
+            "display_only": {
+                "paths": ["/General/DefaultView{Mode,Size,Centre,Azimuth,Elevation}",
+                          "/Lines/<index>/{ContactPen,DrawNodesAsDiscs,"
+                          "DrawShadedNodesAsSpheres}"],
+                "basis": [_HELP + "Generaldata,Drawing.htm", _HELP + "Linedata,Drawing.htm"],
+                "blocking": False,
+            },
+            "unclassified": {"paths": ["any other missing member"], "blocking": True},
+        },
+        "waives_difference": False,
+        "establishes_product_semantics": False,
+    }
+
+
 def _differences(reference, candidate, path=""):
     if isinstance(reference, dict) and isinstance(candidate, dict):
         for key in sorted(reference.keys() | candidate.keys(), key=str):
@@ -150,6 +187,7 @@ def _differences(reference, candidate, path=""):
                     yield from _differences(reference.get(key, {}), candidate.get(key, {}), child)
                     continue
                 yield {"path": child, "kind": "missing_key",
+                       "member_class": _member_class(child, "missing_key"),
                        "reference_present": reference_present,
                        "candidate_present": candidate_present,
                        "reference_value_sha256": _value_hash(
@@ -164,6 +202,7 @@ def _differences(reference, candidate, path=""):
                 reference_present = index < len(reference)
                 candidate_present = index < len(candidate)
                 yield {"path": f"{path}/{index}", "kind": "missing_item",
+                       "member_class": "unclassified",
                        "reference_present": reference_present,
                        "candidate_present": candidate_present,
                        "reference_value_sha256": _value_hash(
@@ -186,15 +225,23 @@ def _reference_report(root, manifest):
     generated = _generated_sections(root / "bundle")
     differences = list(_differences(reference, generated))
     counts = {name: 0 for name in REPRESENTATION_CLASSES}
+    member_counts = {name: 0 for name in MEMBER_CLASSES}
     for item in differences:
         if item["kind"] == "value_or_type":
             counts[item["representation"]] += 1
-    report = {"schema_version": 3,
+        else:
+            member_counts[item["member_class"]] += 1
+    report = {"schema_version": 4,
               "missing_member_hash_rule": _missing_member_hash_rule(),
               "representation_rule": _representation_rule(),
               "value_or_type_representation_counts": counts,
               "missing_member_count": sum(
                   item["kind"] in ("missing_key", "missing_item") for item in differences),
+              "missing_member_rule": _missing_member_rule(),
+              "missing_member_class_counts": member_counts,
+              "residual_unclassified_paths": [
+                  item["path"] for item in differences
+                  if "unclassified" in (item.get("representation"), item.get("member_class"))],
               "reference_sha256": digest(REFERENCE), "source_sha256": manifest["source"]["sha256"],
               "input_files": manifest["files"], "reference_compatible": not differences,
               "difference_count": len(differences), "differences": differences,

@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, a synthetic coated jumper section carried by hand into a flexible catenary, a catenary mesh, an inverted-U polyline mesh and tangent-arc bends. bend_geometry now refuses a vertex with a NaN or infinite coordinate, which had given a zero-angle bend and a NaN length, and a line that mixes two- and three-coordinate vertices, which had been truncated by zip.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

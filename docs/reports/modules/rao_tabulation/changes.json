@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #8003: API inventory, a synthetic two-by-two RAO table interpolated by hand (amplitude bilinear, phase through its unit phasor), the router peak, the low-frequency screen, fix F1 (booleans refused as periods, frequencies, headings and axis values) and open findings F2 to F4.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -563,6 +563,30 @@ def license_failure_excerpt(text: str) -> Optional[str]:
     return None
 
 
+# AQWA information lines. Aqwa.exe prefixes its messages with "I?" or "E!";
+# "I? No parallel licenses available - Continue in serial" is a fall-back to a
+# serial run, not a denial (#7078 after-merge read). Reading "I?" as an
+# information marker is inferred from the solver's own strings; no ANSYS
+# manual was found for it.
+_AQWA_INFO_LINE = re.compile(r"^[ \t]*I\?|(?i:continue in serial)")
+
+
+def aqwa_license_failure_excerpt(text: str) -> Optional[str]:
+    """Return the first licence-denial excerpt in AQWA output, or None.
+
+    The shared class of :func:`license_failure_excerpt`, applied to *text*
+    without its AQWA information lines (an ``I?`` prefix, or ``Continue in
+    serial``). Lines are split on ``\\n`` only, as the patterns are.
+    *text* must be a ``str``; anything else raises ``TypeError``.
+    """
+    if not isinstance(text, str):
+        raise TypeError(f"text must be str, not {type(text).__name__}")
+    kept = "\n".join(
+        line for line in text.split("\n") if not _AQWA_INFO_LINE.search(line)
+    )
+    return license_failure_excerpt(kept)
+
+
 def _license_failure(text: str, where: str) -> Optional[tuple[str, str]]:
     excerpt = license_failure_excerpt(text)
     if excerpt is not None:

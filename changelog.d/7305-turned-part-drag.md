@@ -1,0 +1,1 @@
+- Subsea lift structures: drag of turned lumped parts as R diag(Cd A) R^T, and `assembly_drag_force_n` with the OrcaFlex lumped-buoy drag 1/2 rho Cd A v_i |v| on the whole speed (part of #7305).

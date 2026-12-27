@@ -22,6 +22,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import types
 from urllib.parse import unquote, urlsplit
 
 import pytest
@@ -199,6 +200,37 @@ def test_manifest_binds_delivered_bytes():
     assert manifest["reviewed_source_revision"] in (REPORT / "index.html").read_text(encoding="utf-8")
 
 
+def kit():
+    path = ROOT / "scripts/reports/module_report_kit.py"
+    spec = importlib.util.spec_from_file_location("subsea_report_kit", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_pinned_revision_holds_the_inspected_package_bytes():
+    """Table A says its inventory is at the pin; every linked package file must match it.
+
+    Uses main's rule (module_report_kit.check_reviewed_revision): the pin must be
+    a full lowercase 40-hex SHA; a commit missing from a full clone fails; only a
+    shallow clone that lacks it skips. The squash merge leaves the pin, a commit of
+    the pull request branch, out of main, so full-history runs of main fail here
+    until the report is repinned to the squash commit right after the merge.
+    """
+    build = builder()
+    revision = build.REVIEWED_REVISION
+    _, _, manifest = read_delivery(REPORT)
+    packages = sorted(path for path in manifest["sources"] if path.startswith("src/digitalmodel/subsea/"))
+    assert packages, "no package source is pinned"
+    spec = types.SimpleNamespace(reviewed_revision=revision, sources=packages)
+    try:
+        kit().check_reviewed_revision(spec, manifest)
+    except OSError:
+        pytest.skip("git is unavailable")
+    except LookupError as missing:
+        pytest.skip(str(missing))
+
+
 @pytest.mark.parametrize("group,key,factor", [
     ("geometry", "area_m2", 2), ("bending", "stress_pa", -1),
     ("tree", "rate_ceiling_m3_s", 2), ("handoff", "downstream_pressure_pa", -1),
@@ -293,3 +325,17 @@ def test_embedded_text_and_json_are_escaped(tmp_path, monkeypatch):
     assert probe not in text
     assert "&lt;/script&gt;&lt;img" in text
     assert json.loads(Page(text).payloads["calculation"])["inventory"][0]["limits"] == probe
+
+
+def test_agent_pack_header_matches_reviewed_revision():
+    """The knowledge pack's line cites are read at the report's reviewed revision."""
+    pack = ROOT / "src/digitalmodel/subsea/trees/docs/agent-pack.md"
+    header = pack.read_text(encoding="utf-8").splitlines()[2]
+    pin = header.split("source revision `", 1)[1].split("`", 1)[0]
+    assert len(pin) >= 7 and builder().REVIEWED_REVISION.startswith(pin)
+
+
+def test_revision_letters_are_unique_and_consecutive():
+    """A merge of two branches must not leave two rows with one revision letter."""
+    letters = [row["revision"] for row in builder().CHANGES]
+    assert letters == [chr(ord("A") + index) for index in range(len(letters))]

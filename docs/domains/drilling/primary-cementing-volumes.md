@@ -104,9 +104,11 @@ compression and slurry yield from dry material are not modelled. Slurry volume
 means mixed, placed fluid volume; spacer volume is separate. The predicted bump
 volume excludes surface equipment and is not an operational bump confirmation.
 
-Hydrostatic and displacement pressure against the existing drilling window,
-bump pressure, two-barrier checks, pressure-test and cement-bond acceptance,
-zone-specific abandonment criteria and kick tolerance remain open. The barrier
-package proposed in #3822 is absent from this base; no parallel implementation
-of it is introduced. No standards-based acceptance table or field validation
-is established by these geometric tests.
+`PrimaryCementing.placement_pressures` separately gives static (no friction)
+end-of-displacement pressures for a vertical well, including the shoe fracture
+margin and the top-plug bump differential. Circulating friction, pressure
+against the drilling window during displacement, pressure-test and cement-bond
+acceptance remain open. Barrier screening (`digitalmodel.well.barriers`) and
+kick tolerance (`digitalmodel.well.drilling.casing_seats`) are separate and not
+connected to this calculation. No standards-based acceptance table or field
+validation is established by these geometric tests.

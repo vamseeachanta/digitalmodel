@@ -50,7 +50,7 @@ _INPUT_COMPANIONS = {
     "ship-design-seasam": (
         "fatigue_data.csv",
         "seasam_test/MinDraft/SigXX-Lower_P1.txt",
-        "seasam_test/MaxDraft/SigXX-Lower_P1.txt",
+        "seasam_test/MaxDraft-matched/SigXX-Lower_P1.txt",
     ),
     "riser-joint-ffs": (
         f"{_INSPECTION_DATA}/gml_results_register.csv",
@@ -341,9 +341,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # (#4277 item 2); f_cb = min(0.96 x 552, 0.96 x 621 / 1.15) = 518.4 MPa;
         # p_b = 2 t1/(D - t1) x 2/sqrt(3) x f_cb = 38.0887 MPa;
         # u = 26 MPa / (38.0887 / (1.15 x 1.138)) = 0.89334, above combined 0.87458.
+        # STD 2RD survival combined (Method 1), p_b on t_min = 0.022225 - 0.003
+        # = 0.019225 m (#8922): p_b = 0.45 x 1173 MPa x ln(0.5334/0.49495)
+        # = 39.4910 MPa; F_d_corr = sqrt(0.80^2 - (26/39.4910)^2) = 0.454466;
+        # T_y = 19.7015 MN and M_y = 2.51773 MN m on the nominal wall;
+        # u = (4.6/19.7015 + 1.25/2.51773) / 0.454466 = 1.60620
+        # (1.29133 on the nominal wall before #8922).
         assert result["governing_check"] == ("pressure_containment" if f201 else "combined")
         assert result["max_utilisation"] == pytest.approx(
-            0.8933401780337311 if f201 else 1.29133127215775, rel=1e-12)
+            0.8933401780337311 if f201 else 1.6061984560411309, rel=1e-12)
         assert result["screening_status"] == ("pass" if f201 else "fail")
         assert cfg["screening_status"] == result["overall_status"].lower() == result["screening_status"]
         assert [row["max_utilisation"] for row in result["cases"]] == sorted(
@@ -1405,13 +1411,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]
         lml = cfg["Result"]["LML"][0][0]
         assert gml["Min WT (inch)"] == pytest.approx(0.312)
-        assert gml["Avg. WT (inch)"] == pytest.approx(0.329727273)
-        assert gml_mawp["MAWP"] == pytest.approx(930.994652)
+        assert gml["Avg. WT (inch)"] == pytest.approx(1.986 / 6)
+        assert gml_mawp["MAWP"] == pytest.approx(934.588235)
         assert cfg["Result"]["GML_Acceptable_FCA"][0] == pytest.approx(0.06)
-        assert lml["MAWP"] == pytest.approx(970.588235)
+        assert lml["MAWP"] == pytest.approx(971.205882)
         assert lml["RSF, L2"] == pytest.approx(1.0)
         assert lml["RSF, L2"] >= cfg["API579Parameters"]["RSFa"]
-        assert lml["MAWPr, L2"] == pytest.approx(970.588235)
+        assert lml["MAWPr, L2"] == pytest.approx(971.205882)
         # The FFS verdict: measured-lattice MAWP must cover the design pressure
         design_pressure = cfg["Design"][0]["InternalPressure"]["Outer_Pipe"]
         assert gml_mawp["MAWP"] >= design_pressure
@@ -1421,13 +1427,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]
         lml = cfg["Result"]["LML"][0][0]
         assert gml["Min WT (inch)"] == pytest.approx(0.548)
-        assert gml["Avg. WT (inch)"] == pytest.approx(0.584454545)
-        assert gml_mawp["MAWP"] == pytest.approx(3548.686981)
+        assert gml["Avg. WT (inch)"] == pytest.approx(3.523 / 6)
+        assert gml_mawp["MAWP"] == pytest.approx(3565.781762)
         assert cfg["Result"]["GML_Acceptable_FCA"][0] == pytest.approx(0.16)
-        assert lml["MAWP"] == pytest.approx(3726.454203)
+        assert lml["MAWP"] == pytest.approx(3730.297719)
         assert lml["RSF, L2"] == pytest.approx(1.0)
         assert lml["RSF, L2"] >= cfg["API579Parameters"]["RSFa"]
-        assert lml["MAWPr, L2"] == pytest.approx(3726.454203)
+        assert lml["MAWPr, L2"] == pytest.approx(3730.297719)
         # The FFS verdict: measured-lattice MAWP must cover the design pressure
         design_pressure = cfg["Design"][0]["InternalPressure"]["Outer_Pipe"]
         assert gml_mawp["MAWP"] >= design_pressure
@@ -1455,9 +1461,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert wind["fx_N"] == pytest.approx(73500.000472)
         assert wind["fy_N"] == pytest.approx(665172.461887)
         assert wind["mz_Nm"] == pytest.approx(57764978.137437)
-        assert current["fx_N"] == pytest.approx(1394305.164879)
+        # Surge current force on L x T (#5973), not B x T: 5.5 x the old value.
+        assert current["fx_N"] == pytest.approx(7668678.422545)
         assert current["fy_N"] == pytest.approx(4185843.706462)
-        assert total["fx_N"] == pytest.approx(1467805.165352)
+        assert total["fx_N"] == pytest.approx(7742178.423017)
         assert total["fy_N"] == pytest.approx(4851016.168349)
         assert total["mz_Nm"] == pytest.approx(727673679.141325)
     elif workflow["id"] == "naval-arch-yaw-moment":
@@ -2042,8 +2049,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["screening_status"] in {"pass", "fail"}
     elif workflow["id"] == "ffs-metal-loss":
         # workflow-API adoption row (workspace-hub#3285): the `ffs` route parks the
-        # #1066 indexed 16-key FFSAssessmentResult.to_dict() on cfg["ffs"].
+        # #1066 indexed 17-key FFSAssessmentResult.to_dict() on cfg["ffs"].
         result = cfg["ffs"]
+        # #2180: the run also writes the dated HTML report into the case tree.
+        report = output_root / "examples/workflows/ffs-metal-loss/results/ffs-metal-loss-report.html"
+        assert Path(cfg["ffs_report_path"]) == report
+        text = report.read_text(encoding="utf-8")
+        for needle in ("LINE-001", "RE_RATE", "TAKE_MORE", "2026-09-25"):
+            assert needle in text
         assert result["component_id"] == "LINE-001"
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
         # #5415 (PRO-121): t_c from the wall outside the spot gives RSF 0.803

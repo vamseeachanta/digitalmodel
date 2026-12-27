@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIV analysis module report: vortex shedding core</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>VIV analysis module report: vortex shedding core</h1>
+<p>Strouhal shedding frequency and Reynolds number of a tubular member in current; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic member of outside diameter 0.5 m in a 1.0 m/s current, with a kinematic viscosity of 1.0 × 10⁻⁶ m²/s, the public API gives Re = 5e+05 and, with the smooth Strouhal number 0.20, a shedding frequency of 0.4000 Hz [H, S]. Along a linear profile from 1.0 m/s at the top to 0.5 m/s at 50 m, the maximum frequency is 0.4000 Hz and the root-mean-square frequency 0.30768 Hz. All values agree with the closed forms in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found two defects, now fixed. <code>analyze_with_profile</code> had no surface-condition input, so the automatic Strouhal number along a profile was always the smooth value (0.20 for a rough member instead of 0.21). <code>shedding_frequency</code> accepted booleans, taking True as 1. Four further findings are recorded in section 8 without a change in method. The core computes the shedding frequency only; lock-in, response amplitude and fatigue are in other modules of the package and are not covered by this report.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-25</td><td>Initial module report for the vortex shedding core: code review, hand-calculated shedding frequency, Reynolds number and profile statistics, and a velocity sweep. analyze_with_profile now passes a surface condition to the automatic Strouhal selection; it always took the smooth value. shedding_frequency now refuses booleans; True was taken as 1 and gave a frequency.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/viv_analysis</code> holds 20 Python files: vortex shedding, natural frequencies, tensioned-beam modes, screening, fatigue, measured-response tools and legacy wrappers [S]. This report covers the core sub-module <code>vortex_shedding.py</code> (class <code>VortexSheddingAnalyzer</code>), one worked example, the four surface keys, a current profile and a velocity sweep. The other sub-modules are listed as follow-up in the issue.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a catalogue member or a design case. The kinematic viscosity 1.0 × 10⁻⁶ m²/s is supplied explicitly; the module default 1.19 × 10⁻⁶ m²/s is not used (finding F4).</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Outside diameter D</td><td>500.000</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Wall thickness (enters no shedding value)</td><td>20.000</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Member length</td><td>50.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Kinematic viscosity ν</td><td>1.0e-6</td><td>m²/s</td><td>[H]</td></tr>
+<tr><td>Current velocity V</td><td>1.00</td><td>m/s</td><td>[H]</td></tr>
+<tr><td>Linear profile: top velocity; gradient</td><td>1.00; -0.01</td><td>m/s; 1/s</td><td>[H]; 6 points from 0 to 50 m</td></tr>
+<tr><td>Strouhal numbers smooth, rough, straked, helical strake</td><td>0.20, 0.21, 0.17, 0.16</td><td>-</td><td>[S] module table; no source cited (finding F4)</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public API inventory</h2>
+<p>Strouhal relation f_s = St V / D and Reynolds number Re = V D / ν [S]. For Re ≥ 1000 the Strouhal number is the surface-key table value, independent of Re; below 1000 the automatic selection raises, and zero current gives f_s = 0 [S]. Along a profile the velocity is evaluated at n equally spaced points from 0 to the member length; the maximum and the root-mean-square of the frequencies are reported [S].</p>
+<table><thead><tr><th>Public name</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>__init__</code></td><td>FluidProperties (density [kg/m³], kinematic viscosity [m²/s]); seawater default.</td><td>Analyzer bound to one fluid. [S]</td></tr><tr><td><code>shedding_frequency</code></td><td>Diameter D [m], velocity V [m/s], Strouhal number St [-].</td><td>f_s = St V / D [Hz]. [S]</td></tr><tr><td><code>reynolds_number</code></td><td>Diameter D [m], velocity V [m/s].</td><td>Re = V D / ν [-]. [S]</td></tr><tr><td><code>strouhal_from_reynolds</code></td><td>Re [-]; surface key smooth, rough, straked or helical_strake.</td><td>Tabulated St [-] for Re ≥ 1000; refuses Re below 1000. [S]</td></tr><tr><td><code>analyze_member</code></td><td>TubularMember; V [m/s]; optional St; optional depth [m]; surface key.</td><td>VortexSheddingResult: D, V, St, f_s, Re, depth. [S]</td></tr><tr><td><code>analyze_with_profile</code></td><td>TubularMember; CurrentProfile; n_points; optional St; surface key.</td><td>One result per point at 0 to member length [m] along the member. [S]</td></tr><tr><td><code>dominant_shedding_frequency</code></td><td>List of results.</td><td>Maximum f_s [Hz] (finding F5). [S]</td></tr><tr><td><code>rms_shedding_frequency</code></td><td>List of results.</td><td>√(mean f_s²) [Hz]. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public methods of <code>VortexSheddingAnalyzer</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Re = 1.0 × 0.5 / 1.0e-6 = 5.0 × 10⁵. Smooth: f_s = 0.20 × 1.0 / 0.5 = 0.4000 Hz; rough 0.21 → 0.4200 Hz; straked 0.17 → 0.3400 Hz; helical strake 0.16 → 0.3200 Hz [H].</p>
+<p>Profile: V(z) = 1.0 − 0.01 z at z = 0, 10, 20, 30, 40, 50 m gives V = 1.0, 0.9, 0.8, 0.7, 0.6, 0.5 m/s and, with St / D = 0.20 / 0.5 = 0.4 m⁻¹, f_s = 0.4 V = 0.40, 0.36, 0.32, 0.28, 0.24, 0.20 Hz. Maximum 0.4000 Hz. Σ V² = 3.55 m²/s², mean 0.591667, so f_rms = 0.4 × √0.591667 = 0.4 × 0.769199 = 0.30768 Hz [H].</p>
+<table><thead><tr><th>Surface key</th><th>St [-]</th><th>f_s [Hz]</th><th>Re [-]</th></tr></thead><tbody><tr><td>smooth</td><td>0.20</td><td>0.4000</td><td>5e+05</td></tr><tr><td>rough</td><td>0.21</td><td>0.4200</td><td>5e+05</td></tr><tr><td>straked</td><td>0.17</td><td>0.3400</td><td>5e+05</td></tr><tr><td>helical_strake</td><td>0.16</td><td>0.3200</td><td>5e+05</td></tr></tbody></table>
+<p class="caption">Table 4. Worked example from the public API, V = 1.0 m/s.</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/subsea/viv_analysis/test_vortex_shedding_review_7850.py</code> asserts the two fixes. <code>tests/reporting/test_viv_analysis_module_report.py</code> repeats the closed forms on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a wrong value fails, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation; no measured or cross-solver comparison exists for this core.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>z [m]</th><th>V [m/s]</th><th>Re [-]</th><th>f_s [Hz]</th></tr></thead><tbody><tr><td>0.0</td><td>1.000</td><td>5e+05</td><td>0.4000</td></tr><tr><td>10.0</td><td>0.900</td><td>4.5e+05</td><td>0.3600</td></tr><tr><td>20.0</td><td>0.800</td><td>4e+05</td><td>0.3200</td></tr><tr><td>30.0</td><td>0.700</td><td>3.5e+05</td><td>0.2800</td></tr><tr><td>40.0</td><td>0.600</td><td>3e+05</td><td>0.2400</td></tr><tr><td>50.0</td><td>0.500</td><td>2.5e+05</td><td>0.2000</td></tr></tbody></table>
+<p class="caption">Table 5. Linear profile along the member, smooth surface. Maximum 0.4000 Hz; root-mean-square 0.30768 Hz.</p>
+<table><thead><tr><th>V [m/s]</th><th>Re [-]</th><th>St [-]</th><th>f_s [Hz]</th></tr></thead><tbody><tr><td>0.00</td><td>0</td><td>0.20</td><td>0.0000</td></tr><tr><td>0.25</td><td>1.25e+05</td><td>0.20</td><td>0.1000</td></tr><tr><td>0.50</td><td>2.5e+05</td><td>0.20</td><td>0.2000</td></tr><tr><td>1.00</td><td>5e+05</td><td>0.20</td><td>0.4000</td></tr><tr><td>1.50</td><td>7.5e+05</td><td>0.20</td><td>0.6000</td></tr><tr><td>2.00</td><td>1e+06</td><td>0.20</td><td>0.8000</td></tr></tbody></table>
+<p class="caption">Table 6. Velocity sweep, smooth surface, D = 500.000 mm.</p>
+<figure><svg viewBox="0 0 720 210" role="img" aria-label="Shedding frequency against current velocity"><polyline points="70.0,170.0 140.0,152.5 210.0,135.0 350.0,100.0 490.0,65.0 630.0,30.0" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="70.0" cy="170.0" r="4" fill="var(--brand)"/><circle cx="140.0" cy="152.5" r="4" fill="var(--brand)"/><circle cx="210.0" cy="135.0" r="4" fill="var(--brand)"/><circle cx="350.0" cy="100.0" r="4" fill="var(--brand)"/><circle cx="490.0" cy="65.0" r="4" fill="var(--brand)"/><circle cx="630.0" cy="30.0" r="4" fill="var(--brand)"/><line x1="70" y1="170" x2="630" y2="170" stroke="currentColor"/><line x1="70" y1="30" x2="70" y2="170" stroke="currentColor"/><text x="60" y="190">0</text><text x="610" y="190">2.0 m/s</text><text x="10" y="35">0.8 Hz</text><text x="300" y="205">current velocity V</text></svg><figcaption>Figure 1. Shedding frequency against current velocity from the public API; the line is f_s = 0.4 V [H, S].</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>analyze_with_profile</code> had no surface-condition input, so <code>analyze_member</code> always took the smooth Strouhal number: a rough member gave St 0.20 instead of 0.21 along a profile. A <code>surface_condition</code> argument, default smooth, is now passed through [S, T].</li>
+<li><b>F2, fixed.</b> <code>shedding_frequency</code> accepted True as a diameter, velocity or Strouhal number and returned a frequency. Booleans now raise ValueError, as <code>strouhal_from_reynolds</code> already does for Re (#6233) [S, T].</li>
+<li><b>F3, open.</b> The Strouhal number is constant for every Re ≥ 1000. The module's own comment notes that St varies in the supercritical range; the critical transition is not represented. The worked example at Re = 5 × 10⁵ lies in that range, so its St is the module table value and its agreement with measured data is not established.</li>
+<li><b>F4, open.</b> The Strouhal table (0.20, 0.21, 0.17, 0.16) and the default kinematic viscosity 1.19 × 10⁻⁶ m²/s carry no cited source in the module [S]. Callers should supply cited values.</li>
+<li><b>F5, open.</b> <code>dominant_shedding_frequency</code> is the maximum along the length, which is the frequency at the fastest point, not a mode-weighted or power-in frequency [S].</li>
+<li><b>F6, recorded.</b> In <code>analyze_with_profile</code> the depth is the distance along the member from a top at the surface; an inclined member or a top below the surface is not represented. The docstring now says so [S].</li>
+<li>NOT_EVALUATED: lock-in, cross-flow and in-line amplitude, natural frequencies, mode shapes, fatigue damage, strake efficiency and any code acceptance check.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>F3 and F4 need cited data before results change: a Strouhal-against-Reynolds curve with its source and edition, and a cited seawater viscosity with its temperature and salinity. The other sub-modules (natural frequencies, tensioned-beam modes, screening, fatigue and the measured-response tools) should each be reported in a follow-up.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report for the vortex shedding core: code review, hand-calculated shedding frequency, Reynolds number and profile statistics, and a velocity sweep. analyze_with_profile now passes a surface condition to the automatic Strouhal selection; it always took the smooth value. shedding_frequency now refuses booleans; True was taken as 1 and gave a frequency.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the arithmetic in section 5.</li>
+<li>[S] Module source; digests below.</li>
+<li>[T] The two test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/viv_analysis/vortex_shedding.py</code>; SHA-256: <code>be2ca0efc69b5ba21ced9a2b412ff338812a4c00bde8eb5fd03f462e25f442ab</code></li><li><code>src/digitalmodel/subsea/viv_analysis/models.py</code>; SHA-256: <code>8307238b1a4712b474af64b0cb0f42fafd0cea4eea892e796d276e2ff3554555</code></li><li><code>src/digitalmodel/subsea/viv_analysis/validation.py</code>; SHA-256: <code>1efe2601216833c50a5d481d6dbf75016b99f270f651660d8d85d21999f06684</code></li><li><code>src/digitalmodel/subsea/viv_analysis/__init__.py</code>; SHA-256: <code>3b89cd470c4273c17da217d25675f2fd927344e53927a16e1dec81f9667b36f4</code></li><li><code>scripts/reports/build_viv_analysis_module_report.py</code>; SHA-256: <code>0f30162ce768c355e2d8150b1dabd6b5757d0346bbe8e23711292e08830df7d6</code></li><li><code>tests/reporting/test_viv_analysis_module_report.py</code>; SHA-256: <code>2c4d0c78abc7da0f0490b402777678d5ddc53cc9f4816c1448fc6a4928efa7bc</code></li><li><code>tests/subsea/viv_analysis/test_vortex_shedding_review_7850.py</code>; SHA-256: <code>62e690add6d1ef30eb8b07cdf9628afe63edbfe970d9371198bbbe5d012c7191</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"inputs": {"kinematic_viscosity_m2_s": 1e-06, "length_m": 50.0, "outer_diameter_m": 0.5, "profile_gradient_1_s": -0.01, "profile_points": 6, "profile_surface_velocity_m_s": 1.0, "steel_density": 7850.0, "sweep_velocity_m_s": [0.0, 0.25, 0.5, 1.0, 1.5, 2.0], "velocity_m_s": 1.0, "wall_thickness_m": 0.02, "youngs_modulus_mpa": 207000.0}, "profile": [{"depth_m": 0.0, "frequency_hz": 0.4, "reynolds": 500000.0, "strouhal": 0.2, "velocity_m_s": 1.0}, {"depth_m": 10.0, "frequency_hz": 0.36000000000000004, "reynolds": 450000.00000000006, "strouhal": 0.2, "velocity_m_s": 0.9}, {"depth_m": 20.0, "frequency_hz": 0.32000000000000006, "reynolds": 400000.00000000006, "strouhal": 0.2, "velocity_m_s": 0.8}, {"depth_m": 30.0, "frequency_hz": 0.27999999999999997, "reynolds": 350000.0, "strouhal": 0.2, "velocity_m_s": 0.7}, {"depth_m": 40.0, "frequency_hz": 0.24, "reynolds": 300000.0, "strouhal": 0.2, "velocity_m_s": 0.6}, {"depth_m": 50.0, "frequency_hz": 0.2, "reynolds": 250000.0, "strouhal": 0.2, "velocity_m_s": 0.5}], "profile_dominant_hz": 0.4, "profile_rms_hz": 0.30767948691238206, "velocity_sweep": [{"depth_m": null, "frequency_hz": 0.0, "reynolds": 0.0, "strouhal": 0.2, "velocity_m_s": 0.0}, {"depth_m": null, "frequency_hz": 0.1, "reynolds": 125000.0, "strouhal": 0.2, "velocity_m_s": 0.25}, {"depth_m": null, "frequency_hz": 0.2, "reynolds": 250000.0, "strouhal": 0.2, "velocity_m_s": 0.5}, {"depth_m": null, "frequency_hz": 0.4, "reynolds": 500000.0, "strouhal": 0.2, "velocity_m_s": 1.0}, {"depth_m": null, "frequency_hz": 0.6000000000000001, "reynolds": 750000.0, "strouhal": 0.2, "velocity_m_s": 1.5}, {"depth_m": null, "frequency_hz": 0.8, "reynolds": 1000000.0, "strouhal": 0.2, "velocity_m_s": 2.0}], "worked": {"helical_strake": {"depth_m": null, "frequency_hz": 0.32, "reynolds": 500000.0, "strouhal": 0.16, "velocity_m_s": 1.0}, "rough": {"depth_m": null, "frequency_hz": 0.42, "reynolds": 500000.0, "strouhal": 0.21, "velocity_m_s": 1.0}, "smooth": {"depth_m": null, "frequency_hz": 0.4, "reynolds": 500000.0, "strouhal": 0.2, "velocity_m_s": 1.0}, "straked": {"depth_m": null, "frequency_hz": 0.34, "reynolds": 500000.0, "strouhal": 0.17, "velocity_m_s": 1.0}}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report for the vortex shedding core: code review, hand-calculated shedding frequency, Reynolds number and profile statistics, and a velocity sweep. analyze_with_profile now passes a surface condition to the automatic Strouhal selection; it always took the smooth value. shedding_frequency now refuses booleans; True was taken as 1 and gave a frequency.", "date": "2026-12-25", "revision": "A"}]</script></body></html>

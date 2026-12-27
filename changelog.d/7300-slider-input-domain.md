@@ -1,0 +1,1 @@
+- Pipeline segments and General line types refuse Boolean, infinite, NaN and non-real numbers through `digitalmodel.common.validate` (follow-up to #8387, part of #7300).

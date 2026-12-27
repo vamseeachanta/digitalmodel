@@ -1,0 +1,1 @@
+- Umbilical configurations take environmental load cases (#7296).

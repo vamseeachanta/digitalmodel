@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.data_systems.regional_metocean import (
@@ -123,3 +124,62 @@ def test_maximum_depth_below_minimum_is_refused(tmp_path):
     _edit(target, lambda r: r["applicability"].update(max_water_depth_m=50))
     with pytest.raises(RegionalMetoceanError, match="max_water_depth_m"):
         load_regional_metocean(target)
+
+
+# Follow-up to #7459 (after-merge read).
+
+def _edit_raw(target, change):
+    """Edit the region and write data.json with json.dumps defaults (bare NaN allowed)."""
+    data = json.loads((target / "data.json").read_text(encoding="utf-8"))
+    change(next(r for r in data["regions"] if r["id"] == REGION))
+    (target / "data.json").write_text(json.dumps(data, allow_nan=True), encoding="utf-8")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+def test_non_finite_maximum_depth_is_refused(tmp_path, bad):
+    target = _copy(tmp_path)
+    _edit_raw(target, lambda r: r["applicability"].update(max_water_depth_m=bad))
+    with pytest.raises(RegionalMetoceanError, match="max_water_depth_m"):
+        load_regional_metocean(target)
+
+
+def test_non_finite_series_value_is_refused(tmp_path):
+    target = _copy(tmp_path)
+    _edit_raw(target, lambda r: r["extremes"].update(hs_m=[7.8, 9.4, float("nan"), 13.8]))
+    with pytest.raises(RegionalMetoceanError, match="hs_m"):
+        load_regional_metocean(target)
+
+
+def test_values_carry_an_assumed_basis_until_the_table_header_is_re_read(catalogue):
+    # Table 3.8's column headers have not been read against the source; the
+    # return-period labels may be 1/10/100/10000 years, not 1/10/50/100.
+    status = catalogue.regions[REGION]["basis_status"]
+    assert status.startswith("assumed")
+    for rp in (1, 10, 50, 100):
+        for entry in extreme_values(catalogue, REGION, rp).values():
+            assert entry["basis_status"] == status
+    case = expand_metocean_cases([REGION], return_periods_years=[100], water_depths_m=[120.0],
+                                 catalogue=catalogue)[0]["environment"]
+    assert case["wave"]["hs_m"]["basis_status"] == status
+    assert "is as in the source table" not in catalogue.regions[REGION]["not_established"]
+    assert "not confirmed against the source" in catalogue.regions[REGION]["not_established"]
+    assert extreme_values(catalogue, "gom_west", 100)["hs_m"]["basis_status"] == "cited"
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, float("nan"), float("inf"), 50.5,
+                                 "50", 50 + 0j, np.timedelta64(50, "D"),
+                                 np.datetime64("2026-01-01"), -50, 0])
+def test_return_period_outside_the_domain_is_refused(catalogue, bad):
+    with pytest.raises(RegionalMetoceanError, match="return_period_years"):
+        extreme_values(catalogue, REGION, bad)
+
+
+@pytest.mark.parametrize("good", [50, np.int64(50), np.int32(50), 50.0, np.float64(50.0)])
+def test_whole_number_return_periods_are_accepted(catalogue, good):
+    assert extreme_values(catalogue, REGION, good)["hs_m"]["value"] == 10.9
+
+
+@pytest.mark.parametrize("bad", [None, 7, ["north_sea_buchan_deep"]])
+def test_region_id_must_be_text(catalogue, bad):
+    with pytest.raises(RegionalMetoceanError, match="region_id"):
+        extreme_values(catalogue, bad, 50)

@@ -1,0 +1,1 @@
+- Floater marine-systems screen, list and trim slice: MCP-ready `ballast_list_trim` (small-weight list, trim and draft change at fill steps of a tank set, with free-surface correction for part-filled tanks), reported by `ballast_time` through `list_trim` (part of #7720).

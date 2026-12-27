@@ -46,17 +46,21 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from digitalmodel.common.validate import in_range, non_negative, positive
+
+from ._yaml import UniqueKeyLoader
 
 _INT_TAG = "tag:yaml.org,2002:int"
 _FLOAT_TAG = "tag:yaml.org,2002:float"
 
 
-class _DecimalSafeLoader(yaml.SafeLoader):
+class _DecimalSafeLoader(UniqueKeyLoader):
     """SafeLoader reading plain decimal integers and dotted floats, no YAML 1.1 forms."""
 
 
@@ -190,6 +194,15 @@ class ResourceCheck:
     exceeds_resource: bool
 
 
+def _volume_key(value):
+    """Compare validated scalars without rounding exact volumes to binary64."""
+    if isinstance(value, (np.ndarray, np.generic)):
+        value = value.item()
+    if isinstance(value, (float, np.floating)):
+        return Fraction(*value.as_integer_ratio())
+    return value
+
+
 def reconcile_with_resource(
     result, resource_low_mmboe, resource_high_mmboe
 ) -> ResourceCheck:
@@ -198,15 +211,27 @@ def reconcile_with_resource(
     ``exceeds_resource`` is True when the high stranded volume is above the
     low resource bound, a sign that the field inputs or the resource basis
     need review before the aggregate is quoted.
+
+    Accepted domain: ``result`` is a StrandedBarrels whose stranded volumes
+    are finite and >= 0 MMbbl with low <= high (a hand-built result is checked
+    too); each resource bound is finite and > 0 MMboe with low <= high.
+    Booleans, NaN, None, complex, dates, durations, masked entries and text
+    are refused.
     """
     if not isinstance(result, StrandedBarrels):
         raise TypeError(f"result must be StrandedBarrels, got {type(result).__name__}")
+    s_low = non_negative("stranded_low_mmbbl", result.stranded_low_mmbbl)
+    s_high = non_negative("stranded_high_mmbbl", result.stranded_high_mmbbl)
+    high_key = _volume_key(result.stranded_high_mmbbl)
+    if _volume_key(result.stranded_low_mmbbl) > high_key:
+        raise ValueError(f"stranded_low_mmbbl {s_low} exceeds stranded_high_mmbbl {s_high}")
     r_low = positive("resource_low_mmboe", resource_low_mmboe)
     r_high = positive("resource_high_mmboe", resource_high_mmboe)
-    if r_low > r_high:
+    low_key = _volume_key(resource_low_mmboe)
+    if low_key > _volume_key(resource_high_mmboe):
         raise ValueError(f"resource_low_mmboe {r_low} exceeds resource_high_mmboe {r_high}")
     return ResourceCheck(
-        share_low=result.stranded_low_mmbbl / r_high,
-        share_high=result.stranded_high_mmbbl / r_low,
-        exceeds_resource=result.stranded_high_mmbbl > r_low,
+        share_low=s_low / r_high,
+        share_high=s_high / r_low,
+        exceeds_resource=high_key > low_key,
     )

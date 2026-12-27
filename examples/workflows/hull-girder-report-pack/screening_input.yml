@@ -27,7 +27,7 @@ hull_girder_screening:
     point_weights: []
   buoyancy:
     method: box
-  wave_loads:                       # IACS UR S11 (Rev.7, 2010) 2.2.1-2.2.2
+  wave_loads:                       # IACS UR S11 Rev.10 (Dec 2020) S11.2.2.1-S11.2.2.2
     beam_m: 20.0
     block_coefficient: 0.9
   allowables:

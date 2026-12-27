@@ -20,10 +20,10 @@ published:
     unit: kg
     source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line 90 (PtfmMass, platform only, without tower and rotor-nacelle); commit dd5feaaa
   system_mass:
-    value: null
+    value: 6149066.72
     unit: kg
-    source: not established; the model files give the platform mass only, and the tower and rotor-nacelle
-      masses are not aggregated here
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; derived as the sum of the ElastoDyn masses under mass_components
+      (NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat lines 90, 83, 87, 89 and 45; tower and blade files); mooring line mass excluded; commit dd5feaaa
 mooring:
   line_count:
     value: 8
@@ -65,3 +65,78 @@ mooring:
     value: [386.92, 171.985]
     unit: m
     source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_MAP.dat line 8 (node 1, fix, at the seabed; node 3 on line 10 is at 171.985, 386.95); commit dd5feaaa
+mass_components:
+  method: system mass = PtfmMass + tower + HubMass + NacMass + YawBrMass + NumBl x blade mass, ElastoDyn masses
+    only (mooring line mass excluded); distributed masses by the trapezoidal integral of the input stations
+  blade_count:
+    value: 3
+    unit: count
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line 45
+      (NumBl); commit dd5feaaa
+  hub_mass:
+    value: 56780.0
+    unit: kg
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line 83
+      (HubMass); commit dd5feaaa
+  nacelle_mass:
+    value: 240000.0
+    unit: kg
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line 87
+      (NacMass); commit dd5feaaa
+  yaw_bearing_mass:
+    value: 0.0
+    unit: kg
+    source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line 89
+      (YawBrMass); commit dd5feaaa
+  blade_mass:
+    value: 17608.83
+    unit: kg
+    source: docs/domains/orcaflex/wind/nrel5mw-rotor/blade_mass.yml (blade_mass), the BldFile of this ElastoDyn
+      input (lines 99-101)
+  tower:
+    tower_height:
+      value: 87.6
+      unit: m
+      source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line
+        65 (TowerHt); commit dd5feaaa
+    tower_base_height:
+      value: 0.0
+      unit: m
+      source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn.dat line
+        66 (TowerBsHt); commit dd5feaaa
+    adj_tw_ma:
+      value: 1.0
+      unit: '-'
+      source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn_Tower.dat
+        line 14 (AdjTwMa); commit dd5feaaa
+    stations:
+      source: OpenFAST/r-test 5MW_ITIBarge_DLL_WTurb_WavesIrr; NRELOffshrBsline5MW_ITIBarge4_ElastoDyn_Tower.dat
+        lines 20-30 (HtFract, TMassDen; 11 stations, NTwInpSt line 4); commit dd5feaaa
+      ht_fract:
+      - 0.0
+      - 0.1
+      - 0.2
+      - 0.3
+      - 0.4
+      - 0.5
+      - 0.6
+      - 0.7
+      - 0.8
+      - 0.9
+      - 1.0
+      tmass_den_kg_m:
+      - 5590.87
+      - 5232.43
+      - 4885.76
+      - 4550.87
+      - 4227.75
+      - 3916.41
+      - 3616.83
+      - 3329.03
+      - 3053.01
+      - 2788.75
+      - 2536.27
+    tower_mass:
+      value: 347460.23
+      unit: kg
+      source: 'derived: AdjTwMa x trapezoidal integral of TMassDen over TowerHt - TowerBsHt, from the values above'

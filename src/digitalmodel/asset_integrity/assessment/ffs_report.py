@@ -36,7 +36,9 @@ import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.common.limits import within_limit
-from .ffs_decision import ASSET_CLASSES, Verdict, action_for
+from digitalmodel.common import validate
+from .ffs_decision import ASSET_CLASSES, Verdict, _allowable_text, action_for
+from .ffs_router import _validate_grid
 
 _VERDICT_COLORS = {
     "ACCEPT": "#2e7d32",  # green
@@ -70,16 +72,35 @@ def _fixed_beside(value: float, digits: int, limit: float, failing: bool) -> str
     return repr(float(value))
 
 
+def _inch_text(value: float) -> str:
+    """A wall to four decimals in inches; an unmeasured wall reads "Not evaluated"."""
+    return f"{value:.4f} inch" if math.isfinite(value) else "Not evaluated"
+
+
 def _rsf_text(rsf: float, rsf_a: float) -> str:
     """RSF to four decimals; a failing RSF never reads as its RSFa (#5438)."""
     failing = math.isfinite(rsf_a) and not within_limit(rsf_a, rsf)
     return _fixed_beside(rsf, 4, rsf_a, failing)
 
 
+def _mawp_text(value: float) -> str:
+    """Keep whole psi only for a whole limit within calculation roundoff."""
+    whole = round(value)
+    return str(whole) if math.isclose(whole, value) else str(value)
+
+
+def _projection_text(value: float, digits: int) -> str:
+    """Use three significant digits if fixed decimals lose more than 0.5%."""
+    text = f"{value:.{digits}f}"
+    if value > 0 and math.isfinite(value) and not math.isclose(float(text), value, rel_tol=0.005):
+        return np.format_float_positional(value, precision=3, fractional=False, trim="-")
+    return text
+
+
 def _life_text(life: Optional[float], rate: Optional[float], *, summary: bool = False) -> str:
     """Infinity describes a projection only with an explicit zero-rate basis."""
     if life is not None and math.isfinite(life) and life >= 0:
-        return f"{life:.1f} yr" if summary else f"{life:.2f} years"
+        return f"{_projection_text(life, 1)} yr" if summary else f"{_projection_text(life, 2)} years"
     if life == math.inf and rate == 0.0:
         return ("&#x221e; (no corrosion)" if summary
                 else "Unlimited (no further corrosion assumed)")
@@ -145,7 +166,7 @@ def _combined_applicability(
         records.append(embedded)
     elif isinstance(embedded, Mapping):
         records.append(Applicability(
-            ok=bool(embedded.get("ok", True)),
+            ok=embedded.get("ok") is True,
             flags=list(embedded.get("flags", []) or []),
             notes=list(embedded.get("notes", []) or []),
         ))
@@ -156,7 +177,7 @@ def _combined_applicability(
     notes: list = []
     for record in present:
         record_flags = list(record.flags)
-        if not record.ok and not record_flags:
+        if record.ok is not True and not record_flags:
             record_flags = ["applicability.not_ok"]
         record_notes = list(record.notes)
         for index, flag in enumerate(record_flags):
@@ -166,6 +187,37 @@ def _combined_applicability(
             notes.append(str(record_notes[index]) if index < len(record_notes)
                          else f"{flag} raised (no note supplied).")
     return Applicability(ok=not flags, flags=flags, notes=notes)
+
+
+def _component_geometry(od, wt, id_, t_min, pressure, smys):
+    """Return the report's sizes as floats, refusing any outside its domain.
+
+    A zero or missing-looking ID is never replaced: ``None`` derives
+    ``OD - 2 * wall``; any other value must be a real ID (#3279 A25). Sums on
+    a limit are compared with ``math.isclose`` (rel_tol=1e-9) first, so an ID
+    built as ``OD - 2 * wall`` counts as fitting exactly.
+    """
+    od = validate.positive("nominal_od_in", od)
+    wt = validate.positive("nominal_wt_in", wt)
+    if 2.0 * wt > od or math.isclose(2.0 * wt, od, rel_tol=1e-9):
+        raise ValueError(
+            f"nominal_wt_in must be less than half of nominal_od_in {od!r}, got {wt!r}"
+        )
+    if id_ is None:
+        id_ = od - 2.0 * wt
+    else:
+        id_ = validate.positive("nominal_id_in", id_)
+        outer = id_ + 2.0 * wt
+        if outer > od and not math.isclose(outer, od, rel_tol=1e-9):
+            raise ValueError(
+                f"nominal_id_in + 2 * nominal_wt_in must not exceed nominal_od_in "
+                f"{od!r}, got nominal_id_in {id_!r} with wall {wt!r}"
+            )
+    t_min = validate.non_negative("t_min_in", t_min)
+    pressure = validate.non_negative("design_pressure_psi", pressure)
+    if smys is not None:
+        smys = validate.positive("smys_psi", smys)
+    return od, wt, id_, t_min, pressure, smys
 
 
 class FFSReport:
@@ -319,10 +371,19 @@ class FFSReport:
         Raises:
             ValueError: if ``decision["action"]`` is not the asset-class
                 wording of ``decision["verdict"]`` (#3279 A23).
+            TypeError, ValueError: if a component size is not in its domain
+                (#3279 A25): OD and wall finite and positive with
+                ``2 * wall < OD``; ``nominal_id_in``, when given, finite and
+                positive with ``ID + 2 * wall <= OD``; ``t_min_in`` and
+                ``design_pressure_psi`` finite and nonnegative; ``smys_psi``,
+                when given, finite and positive. A zero ID is refused, not
+                replaced by ``OD - 2 * wall``.
         """
         today = assessment_date or datetime.utcnow().strftime("%Y-%m-%d")
-        nominal_id = (
-            nominal_id_in if nominal_id_in else nominal_od_in - 2.0 * nominal_wt_in
+        (nominal_od_in, nominal_wt_in, nominal_id, t_min_in, design_pressure_psi,
+         smys_psi) = _component_geometry(
+            nominal_od_in, nominal_wt_in, nominal_id_in, t_min_in,
+            design_pressure_psi, smys_psi,
         )
 
         # A missing verdict reads "not evaluated", never "UNKNOWN" (#5438).
@@ -336,11 +397,26 @@ class FFSReport:
         applicability = _combined_applicability(applicability, decision.get("applicability"))
         rsf = decision.get("rsf", float("nan"))
         rsf_a = decision.get("rsf_a", float("nan"))
-        rsf = float("nan") if rsf is None else rsf
-        rsf_a = float("nan") if rsf_a is None else rsf_a
+        rsf = float("nan") if rsf is None else validate.real("rsf", rsf)
+        rsf_a = float("nan") if rsf_a is None else validate.real("rsf_a", rsf_a)
+        if not math.isnan(rsf):
+            validate.in_range("rsf", rsf, 0, 1)
+        if not math.isnan(rsf_a):
+            validate.in_range("rsf_a", rsf_a, 0, 1, low_inclusive=False)
+        rerated = decision.get("rerated_mawp_psi")
+        if rerated is not None and verdict in ("RE_RATE", "DERATE"):
+            rerated = validate.non_negative("rerated_mawp_psi", rerated)
         remaining_life = decision.get("remaining_life_yr", float("nan"))
+        if remaining_life is not None:
+            remaining_life = validate.real("remaining_life_yr", remaining_life)
+        if corrosion_rate_in_per_yr is not None:
+            corrosion_rate_in_per_yr = validate.real(
+                "corrosion_rate_in_per_yr", corrosion_rate_in_per_yr
+            )
         if "corrosion_rate_in_per_yr" in decision:
             basis_rate = decision["corrosion_rate_in_per_yr"]
+            if basis_rate is not None:
+                basis_rate = validate.real("corrosion_rate_in_per_yr", basis_rate)
             if (corrosion_rate_in_per_yr is not None
                     and corrosion_rate_in_per_yr != basis_rate
                     and not (basis_rate is not None
@@ -358,8 +434,13 @@ class FFSReport:
 
         # Derive t_mm / t_am from grid.  t_am is the true area-average over all
         # valid cells (mean-of-column-means is biased under unequal NaNs, #1094).
-        t_mm = float(grid_df.min(skipna=True).min())
-        t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
+        # A grid without any measured cell is reported as unevaluated: an explicit
+        # route can still return ESCALATE, so no wall number is invented for it.
+        if _validate_grid(grid_df, require_measured=False):
+            t_mm = float(grid_df.min(skipna=True).min())
+            t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
+        else:
+            t_mm = t_am = float("nan")
 
         # A favourable verdict cannot stand beside a raised validity record;
         # decide() never pairs them, so the badge is withheld (#3279 A24).
@@ -388,7 +469,7 @@ class FFSReport:
                 design_code,
                 rsf,
                 rsf_a,
-                rerated_mawp_psi=decision.get("rerated_mawp_psi"),
+                rerated_mawp_psi=rerated,
                 verdict_label=verdict_label,
                 corrosion_rate_in_per_yr=corrosion_rate_in_per_yr,
             ),
@@ -456,7 +537,8 @@ class FFSReport:
             )
             parts.append(f"<h2>Required Actions</h2><ul>{items}</ul>")
         if routing_basis:
-            text = f"{routing_basis['part']}: {routing_basis['reason']}"
+            part = routing_basis.get("part")
+            text = f"{part}: {routing_basis['reason']}" if part else routing_basis["reason"]
             if routing_basis.get("reference"):
                 text += f" Reference: {routing_basis['reference']}."
             parts.append(f"<h3>Assessment routing</h3><p>{html.escape(text)}</p>")
@@ -637,7 +719,7 @@ class FFSReport:
         label = verdict_label or verdict
         rl_str = _life_text(remaining_life, corrosion_rate_in_per_yr, summary=True)
         rsf_str = _rsf_text(rsf, rsf_a)
-        rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
+        rsfa_str = _allowable_text(rsf_a) if math.isfinite(rsf_a) else "Not evaluated"
         # A decision without a governing criterion reads "Not evaluated",
         # never an empty cell (#5438).
         criterion_str = (
@@ -662,7 +744,7 @@ class FFSReport:
             f"<tr><td>Estimated Remaining Life</td><td>{rl_str}</td></tr>\n"
             + (
                 f"<tr><td>Re-rated MAWP (MAWP_r = MAWP &times; RSF/RSFa, "
-                f"&sect;2.4.2.2)</td><td>{rerated_mawp_psi:.0f} psi</td></tr>\n"
+                f"&sect;2.4.2.2)</td><td>{_mawp_text(rerated_mawp_psi)} psi</td></tr>\n"
                 if verdict in ("RE_RATE", "DERATE") and rerated_mawp_psi is not None
                 else ""
             )
@@ -683,9 +765,9 @@ class FFSReport:
         smys: Optional[float],
         corr_rate: Optional[float],
     ) -> str:
-        smys_str = f"{smys:,} psi" if smys else "Not specified"
+        smys_str = f"{smys:,} psi" if smys is not None else "Not specified"
         rate_str = (
-            f"{corr_rate:.4f} in/yr" if corr_rate is not None else "Not specified"
+            f"{_projection_text(corr_rate, 4)} in/yr" if corr_rate is not None else "Not specified"
         )
         return (
             "<div class='section'>\n"
@@ -716,7 +798,7 @@ class FFSReport:
         # The decision's Level 1 verdict (FCA, pitting ligament screen) governs
         # when supplied; the raw wall comparison cannot override it, and an
         # absent verdict is not evaluated, never an ACCEPT (#3279 A24).
-        if level1_verdict is None:
+        if level1_verdict is None or not math.isfinite(t_mm):
             verdict, color = "NOT EVALUATED", _DEFAULT_COLOR
         else:
             passed = within_limit(t_min, t_mm) and level1_verdict == "ACCEPT"
@@ -747,7 +829,7 @@ class FFSReport:
         applicability: Optional[Applicability] = None,
     ) -> str:
         rsf_str = _rsf_text(rsf, rsf_a)
-        rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
+        rsfa_str = _allowable_text(rsf_a) if math.isfinite(rsf_a) else "Not evaluated"
         verdict = (("ACCEPT" if within_limit(rsf_a, rsf) else "FAIL")
                    if math.isfinite(rsf) and math.isfinite(rsf_a) else "NOT_EVALUATED")
         # An ACCEPT badge needs a qualified method and an accepting Level 2
@@ -768,8 +850,8 @@ class FFSReport:
             "<h2>4. Level 2 Assessment (API 579 Part 4/5 §4.4 / §5.4)</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th><th>Status</th></tr>\n"
-            f"<tr><td>Area-Averaged Thickness (t_am)</td><td>{t_am:.4f} inch</td><td>—</td></tr>\n"
-            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{t_mm:.4f} inch</td><td>—</td></tr>\n"
+            f"<tr><td>Area-Averaged Thickness (t_am)</td><td>{_inch_text(t_am)}</td><td>—</td></tr>\n"
+            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{_inch_text(t_mm)}</td><td>—</td></tr>\n"
             f"<tr><td>Folias Bulging Factor (M_t)</td><td>{folias_str}</td><td>—</td></tr>\n"
             f"<tr><td>Remaining Strength Factor (RSF)</td><td>{rsf_str}</td>"
             f"<td style='color:{color}'><strong>{html.escape(verdict)}</strong></td></tr>\n"
@@ -791,13 +873,14 @@ class FFSReport:
     ) -> str:
         rl_str = _life_text(remaining_life, corr_rate)
         t_mm_str = _fixed_beside(t_mm, 4, t_min, not within_limit(t_min, t_mm))
-        rate_str = f"{corr_rate:.4f} in/yr" if corr_rate is not None else "Not provided"
+        t_mm_str += " inch" if math.isfinite(t_mm) else ""
+        rate_str = f"{_projection_text(corr_rate, 4)} in/yr" if corr_rate is not None else "Not provided"
         return (
             "<div class='section'>\n"
             "<h2>5. Remaining Life Projection</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th></tr>\n"
-            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm_str} inch</td></tr>\n"
+            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm_str}</td></tr>\n"
             f"<tr><td>Acceptance Threshold (t_min)</td><td>{t_min:.4f} inch</td></tr>\n"
             f"<tr><td>Corrosion Rate</td><td>{rate_str}</td></tr>\n"
             f"<tr><td>Estimated Remaining Life</td><td><strong>{rl_str}</strong></td></tr>\n"

@@ -15,7 +15,7 @@ What is **not yet built** (from the unchecked acceptance bullets): the mooring-r
 ## Plan
 
 ### Task 1 — Stand up the mooring-response coupling
-Add a `MooringResponseRunner` in `src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py` that consumes a `PassingShipForceTimeHistory` (existing, in `force_time_history.py`) and drives either an OrcaFlex model or an AQWA mooring solve. Define the dispatch via a `solver: orcaflex|aqwa` field on `PassingShipSpec`. For machines without OrcaFlex license, emit a deterministic synthetic-tension stub so tests run on dev-primary.
+Add a `MooringResponseRunner` in `src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py` that consumes a `PassingShipForceTimeHistory` (existing, in `force_time_history.py`) and drives either an OrcaFlex model or an AQWA mooring solve. Define the dispatch via a `solver: orcaflex|aqwa` field on `PassingShipSpec`. For machines without OrcaFlex license, emit a deterministic synthetic-tension stub so tests run on the unlicensed Linux development workstation.
 
 ### Task 2 — Parametric matrix driver
 Extend `passing_ship_sweep.py` to consume the matrix axes (passing-ship speed × lateral distance × wind on/off × passing angle) declared in `PassingShipSpec.analysis_matrix`. Cartesian-product the axes; persist each case's results YAML to a run directory; write a manifest `cases.yaml` keyed by case-id.
@@ -27,7 +27,7 @@ Reproduce 5–7 archived projects from `<private-data>\`. For each, sanitize inp
 Add an `html_report` exporter to `src/digitalmodel/hydrodynamics/passing_ship/exporters.py` (or a new `report.py`) producing the WRK-129 layout: force time-history plots, mooring-tension envelopes per line group, vessel-motion (surge/sway/yaw) traces, and a parametric-summary table. Reuse the visualization helpers already in `visualization.py`.
 
 ### Task 5 — Test coverage and CI
-Add unit tests in `tests/hydrodynamics/passing_ship/test_mooring_response.py` (synthetic stub path), `test_parametric_sweep.py` (matrix expansion with 2×2×2 axes), and `test_benchmark_regression.py` (fixture-based, license-free). Mark license-required tests with `@pytest.mark.requires_orcaflex` so dev-primary CI skips them.
+Add unit tests in `tests/hydrodynamics/passing_ship/test_mooring_response.py` (synthetic stub path), `test_parametric_sweep.py` (matrix expansion with 2×2×2 axes), and `test_benchmark_regression.py` (fixture-based, license-free). Mark license-required tests with `@pytest.mark.requires_orcaflex` so unlicensed CI skips them.
 
 ## Acceptance Criteria
 
@@ -35,7 +35,7 @@ Add unit tests in `tests/hydrodynamics/passing_ship/test_mooring_response.py` (s
 - [ ] Parametric driver produces a results manifest for a 3×3×2×2 = 36-case matrix in <30 minutes on the licensed machine.
 - [ ] 5–7 sanitized benchmark `spec.yml` files committed under `docs/domains/orcaflex/passing_ship/benchmarks/`; each reproduces original peak line tensions within the documented tolerance band.
 - [ ] HTML report renders with all four section types (forces, tensions, motions, parametric summary).
-- [ ] `uv run pytest tests/hydrodynamics/passing_ship/ -v` passes on dev-primary; license-marked tests pass on `ace-win-1`.
+- [ ] `uv run pytest tests/hydrodynamics/passing_ship/ -v` passes on the unlicensed Linux development workstation; license-marked tests pass on `ace-win-1`.
 - [ ] No raw client identifiers in any committed file; sanitization checked by an explicit grep gate.
 
 ## Open questions

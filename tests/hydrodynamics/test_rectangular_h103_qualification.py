@@ -305,6 +305,27 @@ def test_beyond_table_decreasing_limit_and_above_sentinel():
     assert _beyond()["sentinel_coverage"] == "WITHIN_SENTINEL"
 
 
+@pytest.mark.parametrize(
+    "last_value, limit_value",
+    [(0.6, 1.99), (0.7, 2.9), (2.9, 0.3), (1e17, 1.0)],
+)
+def test_beyond_table_on_sentinel_returns_the_node_value(last_value, limit_value):
+    """At r = sentinel the fraction (1e5-10)/(1e5-10) is exactly 1.0.
+
+    interp1d returns the node value limit_value there. The difference form
+    gives 0.6 + (1.99 - 0.6) * 1.0 = 1.9900000000000002 (an ulp above both
+    nodes) and, with sentinel 1000, 1e17 + (1 - 1e17) * 1.0 = 0.0, because
+    1 - 1e17 rounds to -1e17.
+    """
+    for sentinel in (1e5, 1e3):
+        result = _beyond(ratio=sentinel, sentinel_ratio=sentinel,
+                         last_value=last_value, limit_value=limit_value)
+        low, high = result["monotone_bounds"]
+        assert result["legacy_linear_value"] == limit_value
+        assert result["legacy_deviation_from_limit"] == 0.0
+        assert low <= result["legacy_linear_value"] <= high
+
+
 def test_beyond_table_accepts_numpy_integers():
     result = _beyond(ratio=np.int32(109), last_ratio=np.int64(10))
     assert result["legacy_linear_value"] == pytest.approx(1.1)
@@ -329,6 +350,16 @@ def test_beyond_table_accepts_numpy_integers():
         (np.ma.masked, TypeError),
         (datetime.timedelta(seconds=1), TypeError),
         (datetime.datetime(2026, 1, 1), TypeError),
+        (datetime.date(2026, 1, 1), TypeError),
+        (datetime.time(1, 0), TypeError),
+        (np.timedelta64(1, "s"), TypeError),
+        (np.datetime64("2026-01-01"), TypeError),
+        (np.complex128(1), TypeError),
+        (np.array(np.nan), ValueError),
+        (np.float64(np.nan), ValueError),
+        (np.ma.masked_array([1.0], mask=[True])[0], TypeError),
+        (" 2 ", TypeError),
+        ("1e5x", TypeError),
     ],
 )
 def test_beyond_table_refuses_invalid_scalars(field, invalid, error):
@@ -629,3 +660,80 @@ def test_heave_correction_numpy_integer_dimensions():
         assert typed[axis]["heave_correction_factor"] == pytest.approx(
             plain[axis]["heave_correction_factor"], rel=1e-12
         )
+
+
+@pytest.mark.parametrize(
+    "inputs,exact",
+    [
+        # 1 + 999 * (2e305 - 1) / (3e305 - 1) = 667 - 333 / (3e305 - 1),
+        # which is 667 to within 1.1e-303.
+        (dict(ratio=2e305, last_ratio=1, last_value=1, limit_value=1e3,
+              sentinel_ratio=3e305), 667.0),
+        # 1 + (1e308 - 1) * (1e308 - 1) / (1.5e308 - 1) = 1e308 / 1.5 = 6.667e307.
+        (dict(ratio=1e308, last_ratio=1, last_value=1, limit_value=1e308,
+              sentinel_ratio=1.5e308), 1e308 / 1.5),
+        # 1e-300 + 1e-300 * (1e-300 / 2e-300) = 1.5e-300.
+        (dict(ratio=2e-300, last_ratio=1e-300, last_value=1e-300,
+              limit_value=2e-300, sentinel_ratio=3e-300), 1.5e-300),
+    ],
+)
+def test_beyond_table_extreme_magnitudes_stay_finite_and_exact(inputs, exact):
+    """Finite inputs in the stated domain give a finite, correct legacy value.
+
+    Multiplying the two differences before dividing overflowed to inf in the
+    first two cases and underflowed to 0 in the third (legacy 1e-300).
+    """
+    result = _beyond(**inputs)
+    legacy = result["legacy_linear_value"]
+    assert math.isfinite(legacy)
+    assert legacy == pytest.approx(exact, rel=1e-12, abs=0)
+    limit = inputs["limit_value"]
+    assert result["legacy_deviation_from_limit"] == pytest.approx(
+        abs(limit - exact), rel=1e-12, abs=0
+    )
+    low, high = result["monotone_bounds"]
+    assert low <= legacy <= high
+
+
+def test_beyond_table_ratio_on_sentinel_is_within_and_equals_limit():
+    """At r = sentinel = 1000 interp1d returns the sentinel node value 2.0."""
+    result = _beyond(ratio=1000)
+    assert result["sentinel_coverage"] == "WITHIN_SENTINEL"
+    assert result["legacy_linear_value"] == 2.0
+    assert result["legacy_deviation_from_limit"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["ratio", "last_ratio", "last_value", "limit_value", "sentinel_ratio"],
+)
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        np.timedelta64(5, "s"),
+        np.datetime64("2026-01-01"),
+        datetime.date(2026, 1, 1),
+        np.complex128(1 + 0j),
+        np.float64("nan"),
+        np.array([2.0]),
+        np.ma.masked_array(2.0, mask=True),
+    ],
+)
+def test_beyond_table_refuses_numpy_non_reals(field, invalid):
+    with pytest.raises((TypeError, ValueError), match=field):
+        _beyond(**{field: invalid})
+
+
+@pytest.mark.parametrize("source", ["", "\t\n", b"S", 1, np.str_(" ")])
+def test_beyond_table_refuses_malformed_source(source):
+    with pytest.raises(ValueError, match="source"):
+        _beyond(source=source)
+
+
+def test_beyond_table_accepts_numpy_integer_types_everywhere():
+    """np.uint8/int16 coefficients and ratios give the hand value 1.1."""
+    result = _beyond(
+        ratio=np.uint16(109), last_ratio=np.int8(10), last_value=np.uint8(1),
+        limit_value=np.int16(2), sentinel_ratio=np.int64(1000),
+    )
+    assert result["legacy_linear_value"] == pytest.approx(1.1)

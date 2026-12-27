@@ -14,10 +14,13 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/capping_stack"
-REVIEWED_REVISION = "09089a121a16069c4b657d1a320a630a23ab1dd5"
+REVIEWED_REVISION = "f81c9b5221f289e0986b92272084f71e04ffb9b5"
 CHANGES = [{
     "revision": "A", "date": "2026-10-28",
     "change": "Initial scalar module report added to expose the input, method and answer chain and its limits.",
+}, {
+    "revision": "B", "date": "2026-12-26",
+    "change": "Rebinds the reviewed source revision to main commit f81c9b52 (the merge of #5344), which holds the bound package bytes. The earlier revision 09089a12 is not a commit of main (#8557). No reported value changes.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

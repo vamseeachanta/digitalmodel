@@ -1,0 +1,1 @@
+- `technical_safety.summarise_pile_tension_fos` gives the tension pile FOS from caller tension capacities in kN (a `pile_capacity` result is refused: its tension capacity is not established), and `read_collapse_result` summarises a `pile_axial_tension_kn` section with its own required FOS and source (#3840).

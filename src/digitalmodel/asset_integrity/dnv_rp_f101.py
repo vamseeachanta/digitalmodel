@@ -144,6 +144,8 @@ def factored_depth_at_limit(factored_depth: float) -> bool:
     ``dnv_f101_combined_loading`` both use it.  At the limit the allowable
     pressure is zero, the depth flag is set and acceptance is False.
     """
+    if not _is_finite_number(factored_depth) or factored_depth < 0:
+        raise ValueError("factored_depth must be finite and nonnegative")
     return factored_depth >= 1.0 - FACTORED_DEPTH_LIMIT_TOL
 
 # ---------------------------------------------------------------------------
@@ -316,8 +318,9 @@ def length_correction_factor(D: float, t: float, L: float) -> float:
 
     ``Q = sqrt(1 + 0.31 * (L / sqrt(D*t))**2)``.
     """
+    _validate_geometry(D, t)
     _v.non_negative("L", L)
-    return math.sqrt(1.0 + 0.31 * (L / math.sqrt(D * t)) ** 2)
+    return math.sqrt(1.0 + 0.31 * (L / math.sqrt(float(D) * float(t))) ** 2)
 
 
 def _intact_pressure(t: float, f_u: float, D: float) -> float:
@@ -667,7 +670,8 @@ def dnv_f101_psf(
 def interaction_spacing_limit(D: float, t: float) -> float:
     """DNV-RP-F101 axial interaction limit: defects interact if the gap between
     them is shorter than ``2 * sqrt(D * t)``."""
-    return 2.0 * math.sqrt(D * t)
+    _validate_geometry(D, t)
+    return 2.0 * math.sqrt(float(D) * float(t))
 
 
 def dnv_f101_interacting(
@@ -714,12 +718,16 @@ def dnv_f101_interacting(
         raise ValueError("defects must be a non-empty sequence.")
 
     items = []
-    for pos, length, depth in defects:
+    for defect in defects:
+        try:
+            pos, length, depth = defect
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Each defect needs a position, length and depth") from exc
         if not _is_finite_number(pos):
             raise ValueError(f"defect position {pos!r} must be finite.")
         if not _is_finite_number(length) or length < 0:
             raise ValueError(f"defect length {length} must be >= 0.")
-        if not (0.0 <= depth <= t):
+        if not _is_finite_number(depth) or not (0.0 <= depth <= t):
             raise ValueError(f"defect depth {depth} must be in [0, t={t}].")
         items.append((float(pos), float(length), float(depth)))
     # Sort by axial start position.

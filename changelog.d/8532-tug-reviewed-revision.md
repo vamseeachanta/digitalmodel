@@ -1,0 +1,1 @@
+- The tug report now identifies the reviewed sources by their commit on main. The check verifies ancestry and package contents (#8532).

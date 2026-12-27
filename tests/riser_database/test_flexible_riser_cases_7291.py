@@ -33,11 +33,12 @@ WAVES = [{"name": "source", "height_m": 6.0, "period_s": 7.0},
 
 @pytest.fixture(scope="module")
 def rows():
-    # The untethered A01 rows; the A02 lazy-S row is tested below and the A01
-    # pliant-wave row in test_flexible_riser_pliant_wave_7291.py.
+    # The untethered A01 rows; the A02 lazy-S row is tested below, the A01
+    # pliant-wave rows in test_flexible_riser_pliant_wave_7291.py and
+    # test_flexible_riser_pliant_wave_detailed_7291.py.
     return [row for row in load_flexible_rows(DATABASE_DIR)
             if row["citation"]["catalogue_number"] == "A01"
-            and row["configuration"] != "pliant_wave"]
+            and row["configuration"] not in ("pliant_wave", "pliant_wave_detailed")]
 
 
 def test_three_cited_configurations(rows):
@@ -93,10 +94,12 @@ def test_worked_matrix_3_configurations_3_waves_3_offsets(rows):
     mean = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_source_x0")
     assert mean["environment"]["wave_source"].startswith("cited")
     assert mean["geometry"]["end_a"]["host_position_m"] == [-35.0, 0.0, 0.0]
-    far = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_h8_x5")
-    assert far["geometry"]["end_a"]["host_position_m"][0] == -30.0
-    assert far["environment"]["wave_source"] == "parametric input, not site data"
-    assert far["criteria"]['10" flexible']["minimum_bend_radius_m"] == 3.675
+    # The anchor (x = 89.5) lies at larger x than End A (x = -33.27), so +5 m is a near offset.
+    near = next(c for c in cases if c["case_id"] == "orcina-a01-lazy-wave_h8_x5")
+    assert near["geometry"]["end_a"]["host_position_m"][0] == -30.0
+    assert near["load_case"]["offset_relative_to_anchor"] == "near"
+    assert near["environment"]["wave_source"] == "parametric input, not site data"
+    assert near["criteria"]['10" flexible']["minimum_bend_radius_m"] == 3.675
     assert mean["soil"]["soil_type"].startswith("not established")
     # The source rows are not mutated by an offset.
     assert rows[1]["end_a"]["host_position_m"] == [-35.0, 0.0, 0.0]

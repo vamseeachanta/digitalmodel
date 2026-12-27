@@ -21,7 +21,7 @@
    "buoy_name": "Lumped Cone",
    "slam_buoy_name": "Slam Buoy",
    "structure": "cone",
-   "description": "Cone lowered through the splash zone, 10 m high, 10 m base diameter (drag area 78.54 m2); slam area from the attached 'Slam Buoy'",
+   "description": "Cone lowered through the splash zone, 10 m high, 10 m base diameter (drag area 78.54 m2); slam area and entry and exit slam coefficients from the attached 'Slam Buoy'",
    "water_depth_m": 100.0,
    "mass_kg": 300000.0,
    "displaced_volume_m3": 281.762,
@@ -62,6 +62,8 @@
     1.183031542
    ],
    "slam_area_m2": 78.54,
+   "slam_coefficient_entry": 5.0,
+   "slam_coefficient_exit": 2.5,
    "source_environment": {
     "water_density_kg_m3": 1025.0,
     "sea_state": {
@@ -78,7 +80,6 @@
    },
    "gaps": [
     "structure geometry beyond the lumped inputs (member sizes, perforation ratio): not established",
-    "slam force coefficients for entry and exit: not established",
     "rigging (sling lengths, hook position) and crane tip motion: not carried",
     "the example's own sea state is calm (Dean stream wave height 0 m)"
    ]
@@ -132,6 +133,8 @@
     0.08
    ],
    "slam_area_m2": null,
+   "slam_coefficient_entry": null,
+   "slam_coefficient_exit": null,
    "source_environment": {
     "water_density_kg_m3": 1025.0,
     "sea_state": {
@@ -200,6 +203,8 @@
    ],
    "added_mass_coefficient": null,
    "slam_area_m2": null,
+   "slam_coefficient_entry": null,
+   "slam_coefficient_exit": null,
    "source_environment": {
     "water_density_kg_m3": 1025.0,
     "sea_state": {
@@ -215,7 +220,7 @@
    },
    "gaps": [
     "added mass: the reference volume OrcaFlex applies to a spar-buoy cylinder's added-mass coefficient is not held in the repository; the cylinder coefficients are kept, the lumped equivalent is not established",
-    "trapped water: the example models the trapped water and the axial added mass once the top cap reaches the sea surface with two child buoys ('Extra mass from trapped water', 'Axial added mass when top cap hits sea surface'); their values are not carried",
+    "trapped water: the example's two child buoys ('Extra mass from trapped water', 'Axial added mass when top cap hits sea surface') are held in child_buoys as inputs; the hand checks do not include them, and the immersion dependence of their forces is not established here",
     "slam area: the example gives a slam coefficient per cylinder (entry 5.15 on the cap), not a lumped slam area",
     "soil penetration and suction installation: not carried (lowering only)",
     "rigging (crane, winch, slings) and vessel motion: not carried",
@@ -717,6 +722,82 @@
      ],
      "slam_coefficient_entry": 0.0,
      "slam_coefficient_exit": 0.0
+    }
+   ],
+   "child_buoys": [
+    {
+     "name": "Extra mass from trapped water",
+     "position_on_parent_m": [
+      0.0,
+      0.0,
+      29.975
+     ],
+     "height_m": 0.05,
+     "mass_kg": 0.0,
+     "volume_m3": 0.0,
+     "hydrodynamic_mass_kg": [
+      0.0,
+      0.0,
+      578900.0
+     ],
+     "added_mass_coefficient": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "fluid_acceleration_force_coefficient": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "drag_area_m2": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "drag_coefficient": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "slam_area_m2": 0.0
+    },
+    {
+     "name": "Axial added mass when top cap hits sea surface",
+     "position_on_parent_m": [
+      0.0,
+      0.0,
+      29.975
+     ],
+     "height_m": 0.05,
+     "mass_kg": 0.0,
+     "volume_m3": 0.0,
+     "hydrodynamic_mass_kg": [
+      0.0,
+      0.0,
+      72410.0
+     ],
+     "added_mass_coefficient": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "fluid_acceleration_force_coefficient": [
+      0.0,
+      0.0,
+      9.28
+     ],
+     "drag_area_m2": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "drag_coefficient": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "slam_area_m2": 0.0
     }
    ]
   }

@@ -80,6 +80,11 @@ def run_orcaflex(work_dir: Path, threads: int) -> dict:
     env.WaveSeed = p["wave"]["seed"]
     env.WaveNumberOfComponents = p["wave"]["components"]
     model.general.StageDuration = list(p["stage_durations_s"])
+    # The constant step is read only by implicit integration with the variable
+    # step off (Orcina online help, General data: Implicit integration), so
+    # set both before the step instead of relying on the model defaults.
+    model.general.DynamicsSolutionMethod = "Implicit time domain"
+    model.general.ImplicitUseVariableTimeStep = "No"
     model.general.ImplicitConstantTimeStep = p["time_step_s"]
     lines = []
     for k in range(p["risers"]):

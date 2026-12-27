@@ -1,0 +1,1 @@
+- Reports scout (26 Dec 2026): `docs/oss-landscape/units-reports-export.md` and an optional LibreOffice headless pilot that recomputes the fender check workbook as a second formula engine (`scripts/oss_pilots/libreoffice_recalc_crosscheck.py`, part of #8511).

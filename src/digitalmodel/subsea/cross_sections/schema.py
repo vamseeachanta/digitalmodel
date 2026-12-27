@@ -56,6 +56,14 @@ class UnitValue(BaseModel):
     value: float
     unit: AllowedUnit
 
+    @field_validator("value", mode="before")
+    @classmethod
+    def value_must_not_be_boolean(cls, value: Any) -> Any:
+        # Pydantic's lax float mode reads True as 1.0 (review finding F3, #7866).
+        if isinstance(value, bool):
+            raise ValueError("value must be a number, not a boolean")
+        return value
+
     @field_validator("value")
     @classmethod
     def value_must_be_finite(cls, value: float) -> float:
@@ -136,10 +144,10 @@ class RadialLayer(BaseModel):
                 value.require_nonnegative(field_name)
             else:
                 value.require_positive(field_name)
+        # Two given dimensions in different units were combined without
+        # conversion (review finding F2, #7866).
+        self._require_same_length_units(geometry)
         if self.inner_diameter and self.outer_diameter and self.thickness:
-            self._require_same_length_units(
-                [self.inner_diameter, self.outer_diameter, self.thickness]
-            )
             expected = self.inner_diameter.value + 2 * self.thickness.value
             if abs(self.outer_diameter.value - expected) > TOLERANCE:
                 raise ValueError("outer_diameter must equal inner_diameter + 2 * thickness")
@@ -147,6 +155,10 @@ class RadialLayer(BaseModel):
             if self.inner_diameter.unit == self.outer_diameter.unit:
                 if self.outer_diameter.value <= self.inner_diameter.value:
                     raise ValueError("outer_diameter must be greater than inner_diameter")
+        inner = self.derived_inner_diameter
+        if inner is not None and inner.value < 0:
+            # OD - 2t < 0: a wall thicker than the radius (review finding F1, #7866).
+            raise ValueError("derived inner diameter must be non-negative (thickness <= outer_diameter / 2)")
         if self.density is not None:
             if self.density.unit not in DENSITY_UNITS:
                 raise ValueError("density must use kg/m^3")

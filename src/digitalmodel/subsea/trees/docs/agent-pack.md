@@ -1,6 +1,6 @@
 # Subsea tree knowledge pack
 
-Engineering calculations (EC) · source revision `a4f93b328` · screening
+Engineering calculations (EC) · source revision `3e6c000b7` · screening
 
 ## 1. Purpose and scope
 
@@ -15,20 +15,26 @@ the well temperature range and a sourced catalogue entry.
 | `TreeRatingResult` | Pressure margin (psi), utilisation and envelope flags | [src/digitalmodel/subsea/trees/design_checks.py:L90-L121] |
 | `select_rated_working_pressure` | Design psi to smallest covering discrete rating in psi | [src/digitalmodel/subsea/trees/design_checks.py:L124-L143] |
 | `tree_rating_check` | Design and rated psi, class and well range (°F) to combined result | [src/digitalmodel/subsea/trees/design_checks.py:L146-L222] |
-| `BoreCapacity` | Positive velocity (m/s) and rate (m³/s) ceilings | [src/digitalmodel/subsea/trees/flow_capacity.py:L34-L44] |
-| `bore_capacity` | Diameter (m), density (kg/m³) and SI coefficient to port limits | [src/digitalmodel/subsea/trees/flow_capacity.py:L47-L54] |
+| `BoreCapacity` | Positive velocity (m/s) and rate (m³/s) ceilings | [src/digitalmodel/subsea/trees/flow_capacity.py:L30-L39] |
+| `bore_capacity` | Diameter (m), density (kg/m³) and SI coefficient to port limits | [src/digitalmodel/subsea/trees/flow_capacity.py:L42-L54] |
 | `FlowHandoff` | Two rates (m³/s), outlet pressure (Pa) and joint capacity flag | [src/digitalmodel/subsea/trees/flow_capacity.py:L58-L64] |
-| `flow_handoff` | Rates, capacities and pressure budget (Pa) to unchanged rates and remaining pressure | [src/digitalmodel/subsea/trees/flow_capacity.py:L67-L81] |
-| `liquid_critical_drop` | Absolute inlet and vapour psi, recovery and critical factors to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L52-L85] |
-| `trim_cv` | Full Cv, travel fraction and characteristic to effective Cv | [src/digitalmodel/subsea/trees/pressure_control.py:L88-L100] |
-| `valve_pressure_drop` | U.S. gal/min, Cv and specific gravity to loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L103-L111] |
-| `series_pressure_drop` | Common U.S. gal/min, valve coefficients and specific gravity to total loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L114-L119] |
-| `ChokeFlow` | U.S. gal/min, effective differential (psi) and regime | [src/digitalmodel/subsea/trees/pressure_control.py:L123-L128] |
-| `liquid_choke_flow` | Absolute pressures, Cv, specific gravity and limiting psi to capped flow | [src/digitalmodel/subsea/trees/pressure_control.py:L131-L145] |
-| `TreeEntry` | Equipment geometry (m), mass (kg), rating (Pa), range (°C) and source | [src/digitalmodel/subsea/trees/tree_catalog.py:L31-L71] |
-| `TreeCatalog` | Immutable collection with unique keys | [src/digitalmodel/subsea/trees/tree_catalog.py:L75-L101] |
-| `TreeCatalog.get` | Stable key to one entry or KeyError | [src/digitalmodel/subsea/trees/tree_catalog.py:L86-L91] |
-| `TreeCatalog.select` | Orientation, minimum bore (m) and pressure (Pa) to matching entries | [src/digitalmodel/subsea/trees/tree_catalog.py:L93-L101] |
+| `flow_handoff` | Rates, capacities and pressure budget (Pa) to unchanged rates and remaining pressure | [src/digitalmodel/subsea/trees/flow_capacity.py:L67-L92] |
+| `liquid_critical_drop` | Absolute inlet and vapour psi, recovery and critical factors to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L59-L92] |
+| `liquid_critical_drop_with_fittings` | Absolute inlet and vapour psi, FLP, Fp and critical factor to limiting psi | [src/digitalmodel/subsea/trees/pressure_control.py:L95-L129] |
+| `liquid_critical_pressure_ratio` | Absolute vapour and critical pressure to FF | [src/digitalmodel/subsea/trees/pressure_control.py:L132-L147] |
+| `reducer_resistance_coefficient` | Valve size and pipe bore (same unit) and position to concentric reducer K | [src/digitalmodel/subsea/trees/pressure_control.py:L164-L178] |
+| `bernoulli_coefficient` | Valve size and pipe bore (same unit) to KB | [src/digitalmodel/subsea/trees/pressure_control.py:L181-L187] |
+| `piping_geometry_factor` | Fitting K sum, full-travel Cv and valve size (in) to Fp | [src/digitalmodel/subsea/trees/pressure_control.py:L214-L222] |
+| `combined_recovery_factor` | FL, inlet K plus KB1, full-travel Cv and valve size (in) to FLP | [src/digitalmodel/subsea/trees/pressure_control.py:L225-L236] |
+| `trim_cv` | Full Cv, travel fraction and characteristic to effective Cv | [src/digitalmodel/subsea/trees/pressure_control.py:L239-L260] |
+| `valve_pressure_drop` | U.S. gal/min, Cv and specific gravity to loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L263-L275] |
+| `series_pressure_drop` | Common U.S. gal/min, valve coefficients and specific gravity to total loss in psi | [src/digitalmodel/subsea/trees/pressure_control.py:L278-L288] |
+| `ChokeFlow` | U.S. gal/min, effective differential (psi) and regime | [src/digitalmodel/subsea/trees/pressure_control.py:L292-L297] |
+| `liquid_choke_flow` | Absolute pressures, Cv, specific gravity and limiting psi to capped flow | [src/digitalmodel/subsea/trees/pressure_control.py:L300-L317] |
+| `TreeEntry` | Equipment geometry (m), mass (kg), rating (Pa), range (°C) and source | [src/digitalmodel/subsea/trees/tree_catalog.py:L40-L102] |
+| `TreeCatalog` | Immutable collection with unique keys | [src/digitalmodel/subsea/trees/tree_catalog.py:L105-L139] |
+| `TreeCatalog.get` | Stable key to one entry or KeyError | [src/digitalmodel/subsea/trees/tree_catalog.py:L119-L124] |
+| `TreeCatalog.select` | Orientation, minimum bore (m) and pressure (Pa) to matching entries | [src/digitalmodel/subsea/trees/tree_catalog.py:L126-L139] |
 
 Table 1. Public definitions and their implementation.
 
@@ -41,6 +47,9 @@ and report rated minus design pressure. Convert catalogue Pa and °C to psi and 
 For turbulent liquid, `pressure_control.py` cites Emerson, *Control Valve Handbook*,
 sixth edition §5.8.3 for Cv and Fisher, *Control Valve Sourcebook — Oil & Gas*
 (2013), p. 3-5 for the no-fittings differential FL²(P₁ − FF Pv).
+With attached fittings the same page gives (FLP/Fp)²(P₁ − FF Pv). FLP and Fp come
+from fitting K values (pp. 3-4–3-5, N2 = 890 for inches), or the caller supplies
+them. FF = 0.96 − 0.28√(Pv/Pc) is from p. 3-4.
 
 ## 4. Worked examples and regression examples
 
@@ -78,7 +87,7 @@ the source, pressure margin, trim factors and velocity basis. Independent review
 
 `digitalmodel.common.limits.within_limit` compares the port rates. The field
 workflow consumes the handoff and applies jumper losses separately
-[src/digitalmodel/subsea/trees/__init__.py:L18-L24].
+[src/digitalmodel/subsea/trees/__init__.py:L19-L25].
 
 ## 10. Coverage and open items
 

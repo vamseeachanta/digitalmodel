@@ -1,0 +1,1 @@
+- `tug.ufc_beam_coefficients` gives the beam wind and current force and yaw coefficients of UFC 4-159-03 (12 March 2020) Eq. 4-2, 4-3, 4-8, 4-10 and 4-25 as inputs for `tug_push_alongside`, with the spread over Table 4-2 C and the K exponents; the destroyer, Figure 4-4 and FFG-7 Table 4-6 examples are pinned (part of #7718).

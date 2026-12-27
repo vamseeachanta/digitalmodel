@@ -1,0 +1,1 @@
+- Drilling riser `operations_envelope`: `minimum_tension` refuses a boolean or fractional tensioner or failure count and a NaN, negative, infinite or boolean mud density or factor (F35); `shedding_frequency_hz` refuses NaN, infinite, boolean and text speed or diameter and a result that overflows (F36). Each raises ValueError (#7102).

@@ -15,12 +15,32 @@ of static pile capacity. Only a settled blow has a reported permanent set.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass
 from typing import Sequence
 
 
+def _finite(name: str, value: float) -> float:
+    """Return ``value`` as a finite float; refuse booleans, text and overflow.
+
+    A boolean was read as 1 (F23, #7103), and an integer too large for a float
+    or a text value raised OverflowError or TypeError (F24, #7103).
+    """
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError(f"{name} must be a finite real number, got {value!r}")
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be a finite real number, got an integer too large "
+                         "for a float") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite real number, got {value!r}")
+    return number
+
+
 def _positive(name: str, value: float, *, zero: bool = False) -> None:
-    if not math.isfinite(value) or (value < 0 if zero else value <= 0):
+    value = _finite(name, value)
+    if value < 0 if zero else value <= 0:
         qualifier = "nonnegative" if zero else "positive"
         raise ValueError(f"{name} must be finite and {qualifier}")
 
@@ -439,9 +459,12 @@ def _remaining_pile_energy(
 
 def _initial_motion(values: Sequence[float] | None, count: int, name: str) -> list[float]:
     result = [0.0] * count if values is None else list(values)
-    if len(result) != count or not all(math.isfinite(x) for x in result):
+    if len(result) != count:
         raise ValueError(f"{name} requires one finite value per pile node")
-    return result
+    try:
+        return [_finite(name, x) for x in result]
+    except ValueError:
+        raise ValueError(f"{name} requires one finite value per pile node") from None
 
 
 def simulate(

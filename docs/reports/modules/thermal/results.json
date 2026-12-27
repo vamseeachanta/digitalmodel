@@ -561,7 +561,8 @@
         "ua_hull_w_k": 328.200999159298
       }
     ],
-    "f6_effectiveness_1_5": "ValueError: hx_effectiveness must be in (0, 1], got 1.5",
+    "f6_effectiveness_1_0": "ValueError: hx_effectiveness, q_it_w, h_internal: e C_min/C_gas + UA/(2 C_gas) = 1.0081917475051105 >= 1, so the lumped hull path over-cools the gas and the cold aisle would sit at or below the sea",
+    "f6_effectiveness_1_5": "ValueError: hx_effectiveness must be in (0.0, 1.0], got 1.5",
     "h_internal_sweep": [
       {
         "bounding_all_heat_through_hull": {

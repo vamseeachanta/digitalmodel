@@ -1,0 +1,1 @@
+- The Tokyo 2015 Case 2.1 KCS tank table is read back from `vary_Fr_2-1.xls` (Sheet1, source SHA-256 recorded): all six Fr, CT, sinkage and trim rows match the fixture, sinkage is confirmed in centimetres, and the `kcs_step1` reference check now passes on the committed fixture (#7715).

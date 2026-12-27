@@ -205,6 +205,23 @@ class TestTensionCheck:
         assert buoyancy_factor(0.0) == 1.0
         assert buoyancy_factor(10.0) == pytest.approx(1.0 - 10.0 / 65.4)
 
+    @pytest.mark.parametrize("mud", [65.4, 70.0])
+    def test_buoyancy_requires_positive_hanging_weight_factor(self, mud):
+        with pytest.raises(ValueError, match="mud_ppg"):
+            buoyancy_factor(mud)
+
+    def test_buoyancy_just_below_steel_density(self):
+        assert buoyancy_factor(math.nextafter(65.4, 0.0)) > 0.0
+
+    def test_tension_rejects_mud_at_steel_density(self, p110_55_23):
+        with pytest.raises(ValueError, match="mud_ppg"):
+            check_tension(p110_55_23, 23.0, 12_000.0, 65.4)
+
+    def test_triaxial_rejects_mud_above_steel_density(self, p110_55_23):
+        profile = fluid_column_profile(10.0, 12_000.0)
+        with pytest.raises(ValueError, match="mud_ppg"):
+            check_triaxial(p110_55_23, profile, profile, 23.0, 12_000.0, 70.0)
+
     def test_axial_profile_max_at_surface(self):
         z, f = axial_load_profile(23.0, 12_000.0, 10.0)
         assert f[0] == pytest.approx(

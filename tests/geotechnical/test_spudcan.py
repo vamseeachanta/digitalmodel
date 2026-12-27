@@ -178,11 +178,13 @@ def test_invalid_preload_rejected(preload):
 
 def test_published_gulf_site2_disagreement_is_exposed():
     # Hossain 2019 Site 2: observed final penetration 15.8–18.5 m at 53.4 MN,
-    # with punch-through. The earlier Hu 2015 formulation does not reproduce it.
+    # with punch-through (section 4.1(b), manuscript p. 15). This screen, with
+    # its illustrative critical-state friction and crushing strength, does not
+    # reproduce it; the source's own Hu evaluation does estimate it (4.1(c), p. 13).
     p = SandOverClay(13.5, 143.6, 7.0, 17.87, 1.31, 9.4, 6.7, 0.649)
     result = punch_through_screen(p, 53400)
     assert result.capacity_drop
-    assert not result.preload_reaches_peak  # a documented false negative
+    assert not result.preload_reaches_peak  # this screen's miss, not the source's
     assert result.preload_equilibrium_depth_m < 15.8
     # Even the clay-branch equilibrium at peak is shallower than the field range.
     assert result.peak_recovery_depth_m < 15.8

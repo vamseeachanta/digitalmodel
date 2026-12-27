@@ -177,6 +177,10 @@ def watch_circle_limit(
     """The largest allowable vessel offset (governing UC <= 1) at THIS condition,
     as a watch-circle radius [m], plus the governing limit name.
 
+    When every offset of the sweep is allowable no limit is reached: the radius
+    is the sweep end (a lower bound on the watch circle) and the name is
+    ``None`` (#7102, F16).
+
     The current in ``condition`` drives both this limit (via the flex-joint angle
     the offset produces) AND the drift force in ``drift_off_screen`` — one design
     condition. The angle limits come fail-closed from the cited getters through
@@ -205,10 +209,13 @@ def watch_circle_limit(
         return 0.0, gov
     last = int(allowable_idx.max())
     r_watch_m = watch_circle_radius_m(float(offsets_pct[last]), water_depth_m)
-    # the limit that first bites just outside the allowable region (or the last
-    # governing limit if the whole sweep is allowable)
-    gov_idx = min(last + 1, len(offsets_pct) - 1)
-    governing = str(result.governing_limit[gov_idx, 0, 0])
+    if last == len(offsets_pct) - 1:
+        # The whole sweep is allowable: no limit is reached, so the radius is the
+        # sweep end, a lower bound on the watch circle, and no limit governs
+        # (review finding F16, #7102).
+        return r_watch_m, None
+    # the limit that first bites just outside the allowable region
+    governing = str(result.governing_limit[last + 1, 0, 0])
     return r_watch_m, governing
 
 
@@ -236,6 +243,9 @@ def drift_off_screen(
     varying along the riser. ``constant_tension=True`` is the explicit choice of
     the constant-tension model, which understates the lower flex-joint angle
     and so overstates the watch circle. Exactly one of the two is required.
+
+    ``lead_time_margin_s = time_to_limit_s - t_eds - t_now_s``; the status is
+    ``escalate`` when it is at or below 0 s (#7102, F15).
     """
     config = config or load_config()
     _check_inputs(condition, config)
@@ -268,6 +278,8 @@ def drift_off_screen(
         "m_eff_used_kg": m_eff_low,
         "thrust_efficiency": eta,
         "governing_limit": governing,
+        # "sweep_end": no limit within the offset sweep; r_watch_m is a lower bound
+        "watch_circle_basis": "limit" if governing is not None else "sweep_end",
         "environmental_force_components_kn": components_kn,
         "standards": [
             {"id": "API-RP-16Q", "note": "flex-joint angle limit (cited getter)"},
@@ -301,8 +313,10 @@ def drift_off_screen(
 
     t_disc = t_limit - t_eds
     lead_time_margin_s = t_limit - t_eds - t_now_s
-    if t_disc <= 0.0:
-        # cannot complete an EDS before the limit — escalate (disconnect now)
+    if t_disc <= 0.0 or lead_time_margin_s <= 0.0:
+        # cannot complete an EDS before the limit — escalate (disconnect now).
+        # The status follows the reported margin, which also subtracts t_now_s
+        # (review finding F15, #7102: a negative margin was reported as drift_off).
         return _result(ESCALATE, t_limit, x0_m, lead_time_margin_s)
 
     # velocity at EDS initiation is v0 + a*t_disc (nonzero) -> disconnect offset

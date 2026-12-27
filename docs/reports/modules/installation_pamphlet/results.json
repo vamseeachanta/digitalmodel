@@ -1,0 +1,200 @@
+{
+  "combined_set": [
+    {
+      "bottom_area_m2": 10.0,
+      "combined_hs_by_tp": {
+        "10.0": 10.6,
+        "12.0": 3.0,
+        "14.0": 2.0,
+        "16.0": 1.5,
+        "6.0": 2.0,
+        "8.0": 2.5
+      },
+      "daf": 1.3,
+      "gov_by_tp": {
+        "10.0": "slam",
+        "12.0": "slam",
+        "14.0": "slam",
+        "16.0": "slam",
+        "6.0": "slam",
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "10.0": 10.6,
+        "12.0": 12.75,
+        "14.0": 14.9,
+        "16.0": 17.05,
+        "6.0": 6.31,
+        "8.0": 8.45
+      },
+      "id": "SYN-1",
+      "item": "SYN-1",
+      "kind": "structure",
+      "name": "synthetic box",
+      "submerged_weight_kn": 500.0,
+      "v_lowering_ms": 0.5
+    }
+  ],
+  "constants": {
+    "seawater_density_kg_m3": 1025.0,
+    "snap_daf": 1.3,
+    "tp_grid_s": [
+      6.0,
+      8.0,
+      10.0,
+      12.0,
+      14.0,
+      16.0
+    ],
+    "v_lowering_ms": 0.5
+  },
+  "envelope": {
+    "bottom_area_m2": 10.0,
+    "daf": 1.3,
+    "gov_by_tp": {
+      "10.0": "slam",
+      "12.0": "slam",
+      "14.0": "slam",
+      "16.0": "slam",
+      "6.0": "slam",
+      "8.0": "slam"
+    },
+    "hs_by_tp": {
+      "10.0": 10.6,
+      "12.0": 12.75,
+      "14.0": 14.9,
+      "16.0": 17.05,
+      "6.0": 6.31,
+      "8.0": 8.45
+    },
+    "id": "SYN-1",
+    "name": "synthetic box",
+    "submerged_weight_kn": 500.0,
+    "v_lowering_ms": 0.5
+  },
+  "inputs": {
+    "Ca": 1.0,
+    "Cd": 2.0,
+    "Cs": 3.0,
+    "bottom_m2": 10.0,
+    "submerged_weight_kn": 500.0,
+    "sweep_weight_kn": [
+      200.0,
+      500.0,
+      1000.0,
+      2000.0
+    ],
+    "vessel_heavy_lift_hs_m": {
+      "10.0": 12.0,
+      "12.0": 3.0,
+      "14.0": 2.0,
+      "16.0": 1.5,
+      "6.0": 2.0,
+      "8.0": 2.5
+    },
+    "volume_m3": 2.0,
+    "worked_tp_s": 8.0
+  },
+  "linear_case": {
+    "bottom_area_m2": 0.0,
+    "daf": 1.3,
+    "gov_by_tp": {
+      "8.0": "inertia"
+    },
+    "hs_by_tp": {
+      "8.0": 304.15
+    },
+    "id": "SYN-1",
+    "name": "synthetic box",
+    "submerged_weight_kn": 500.0,
+    "v_lowering_ms": 0.5
+  },
+  "refusals": [
+    {
+      "case": "Tp of 0 s",
+      "raised": "ValueError"
+    },
+    {
+      "case": "negative Tp",
+      "raised": "ValueError"
+    },
+    {
+      "case": "snap DAF of 0",
+      "raised": "ValueError"
+    },
+    {
+      "case": "negative slamming coefficient",
+      "raised": "ValueError"
+    },
+    {
+      "case": "negative displaced volume",
+      "raised": "ValueError"
+    },
+    {
+      "case": "no bottom area and no volume",
+      "raised": "ValueError"
+    },
+    {
+      "case": "boolean Tp",
+      "raised": "TypeError"
+    }
+  ],
+  "weight_sweep": [
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 4.84
+      },
+      "id": "SYN-1",
+      "name": "synthetic box",
+      "submerged_weight_kn": 200.0,
+      "v_lowering_ms": 0.5
+    },
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 8.45
+      },
+      "id": "SYN-1",
+      "name": "synthetic box",
+      "submerged_weight_kn": 500.0,
+      "v_lowering_ms": 0.5
+    },
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 12.53
+      },
+      "id": "SYN-1",
+      "name": "synthetic box",
+      "submerged_weight_kn": 1000.0,
+      "v_lowering_ms": 0.5
+    },
+    {
+      "bottom_area_m2": 10.0,
+      "daf": 1.3,
+      "gov_by_tp": {
+        "8.0": "slam"
+      },
+      "hs_by_tp": {
+        "8.0": 18.31
+      },
+      "id": "SYN-1",
+      "name": "synthetic box",
+      "submerged_weight_kn": 2000.0,
+      "v_lowering_ms": 0.5
+    }
+  ]
+}

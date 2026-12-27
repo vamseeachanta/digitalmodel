@@ -1,0 +1,1 @@
+- Keep main-red issues and comments within the body limit, flag unreadable JUnit reports and file a fallback issue if the report is missing.

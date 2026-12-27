@@ -41,8 +41,8 @@ from digitalmodel.structural.plate_capacity.elastic_buckling import (
 
 
 def _positive_finite(name: str, value: float) -> None:
-    """Reject nonphysical scalar dimensions and aspect ratios."""
-    if not isfinite(value) or value <= 0:
+    """Reject booleans and nonphysical scalar dimensions and aspect ratios."""
+    if isinstance(value, bool) or not isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be finite and positive")
 
 

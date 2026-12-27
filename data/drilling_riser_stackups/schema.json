@@ -28,6 +28,12 @@
       "items": {
         "$ref": "#/$defs/record"
       }
+    },
+    "bop_stacks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/bop_stack"
+      }
     }
   },
   "$defs": {
@@ -78,6 +84,7 @@
         "drill_pipe",
         "mud_density_kg_m3",
         "tensioners",
+        "flex_joint",
         "source_environment",
         "gaps"
       ],
@@ -247,7 +254,7 @@
           "required": [
             "count",
             "connection_height_on_host_m",
-            "stroke_tension_m_kn",
+            "link_length_tension_m_kn",
             "damping_kn_s_m"
           ],
           "properties": {
@@ -258,7 +265,7 @@
             "connection_height_on_host_m": {
               "type": "number"
             },
-            "stroke_tension_m_kn": {
+            "link_length_tension_m_kn": {
               "type": "array",
               "minItems": 2,
               "items": {
@@ -280,6 +287,40 @@
             }
           }
         },
+        "flex_joint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source_line",
+            "upper_end",
+            "lower_end_bending_stiffness_kn_m_per_deg",
+            "stiffness_unit_basis"
+          ],
+          "properties": {
+            "source_line": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "upper_end": {
+              "type": "string",
+              "pattern": "^(rigid|not established): \\S"
+            },
+            "lower_end_bending_stiffness_kn_m_per_deg": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/pos"
+                },
+                {
+                  "$ref": "#/$defs/gap"
+                }
+              ]
+            },
+            "stiffness_unit_basis": {
+              "type": "string",
+              "pattern": "^(assumed|confirmed): \\S"
+            }
+          }
+        },
         "source_environment": {
           "type": "object",
           "additionalProperties": false,
@@ -288,7 +329,9 @@
             "wave_height_m",
             "wave_period_s",
             "wave_direction_deg",
-            "current_reference_speed_m_s"
+            "current_reference_speed_m_s",
+            "current_reference_direction_deg",
+            "current_profile_depth_m_factor_rotation_deg"
           ],
           "properties": {
             "wave_theory": {
@@ -304,14 +347,37 @@
             "wave_direction_deg": {
               "type": "number"
             },
+            "wave_stream_function_order": {
+              "type": "integer",
+              "minimum": 1
+            },
             "current_reference_speed_m_s": {
               "$ref": "#/$defs/nonneg"
+            },
+            "current_reference_direction_deg": {
+              "type": "number"
+            },
+            "current_profile_depth_m_factor_rotation_deg": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number"
+                }
+              }
             }
           }
         },
         "gaps": {
           "type": "object",
           "minProperties": 1,
+          "required": [
+            "buoyancy",
+            "lmrp_bop"
+          ],
           "additionalProperties": {
             "$ref": "#/$defs/gap"
           }
@@ -414,6 +480,98 @@
           "minProperties": 1,
           "additionalProperties": {
             "$ref": "#/$defs/citation"
+          }
+        }
+      }
+    },
+    "bop_stack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "citation_id",
+        "source_dir",
+        "operation",
+        "water_depth_m",
+        "seawater_density_kg_m3",
+        "mass_kg",
+        "moments_of_inertia_kg_m2",
+        "centre_of_mass_above_stack_base_m",
+        "cylinders",
+        "gaps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "status": {
+          "enum": [
+            "cited",
+            "synthetic"
+          ]
+        },
+        "citation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "water_depth_m": {
+          "$ref": "#/$defs/pos"
+        },
+        "seawater_density_kg_m3": {
+          "$ref": "#/$defs/pos"
+        },
+        "mass_kg": {
+          "$ref": "#/$defs/pos"
+        },
+        "moments_of_inertia_kg_m2": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/pos"
+          }
+        },
+        "centre_of_mass_above_stack_base_m": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "cylinders": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "outer_diameter_m",
+              "inner_diameter_m",
+              "length_m"
+            ],
+            "properties": {
+              "outer_diameter_m": {
+                "$ref": "#/$defs/pos"
+              },
+              "inner_diameter_m": {
+                "$ref": "#/$defs/nonneg"
+              },
+              "length_m": {
+                "$ref": "#/$defs/pos"
+              }
+            }
+          }
+        },
+        "gaps": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/gap"
           }
         }
       }

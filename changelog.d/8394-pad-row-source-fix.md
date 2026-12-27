@@ -1,0 +1,1 @@
+- The `equipment_pad_bearing_check` contract row cites ASCE 7-16 2.4.5 combination 8 (not 12.4.2.3 (5)) and labels its 40 kN lateral force an assumed synthetic input below the Eq. 13.3-3 minimum of 60 kN; pinned value 31.09 kPa unchanged (follow-up to #8394).

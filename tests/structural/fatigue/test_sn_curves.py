@@ -712,36 +712,49 @@ class TestSNDataFitting:
         with pytest.raises(ValueError, match="at least 3 data points"):
             SNDataFitting.fit_power_law(df)
 
-    def test_fit_with_invalid_data_filtered(self):
-        """Rows with zero/negative/inf should be filtered out."""
+    def test_fit_with_invalid_data_refused(self):
+        """Zero or negative stress is refused, not dropped (#5433 D6)."""
         df = pd.DataFrame(
             {
                 "stress_range": [100.0, 200.0, 300.0, -50.0, 0.0, 150.0],
                 "cycles_to_failure": [1e6, 1e5, 5e4, 1e6, 1e6, 2e5],
             }
         )
-        curve, stats = SNDataFitting.fit_power_law(df)
-        assert stats["n_points"] == 4  # only positive/finite kept
+        with pytest.raises(ValueError, match="above zero"):
+            SNDataFitting.fit_power_law(df)
 
-    def test_fit_all_invalid_raises(self):
-        """If all data is invalid after filtering, should raise."""
+    def test_fit_infinite_stress_refused(self):
         df = pd.DataFrame(
             {
-                "stress_range": [-100.0, 0.0, np.inf],
+                "stress_range": [100.0, 150.0, np.inf],
                 "cycles_to_failure": [1e6, 1e5, 5e4],
             }
         )
-        with pytest.raises(ValueError, match="Insufficient valid data"):
+        with pytest.raises(ValueError, match="finite"):
             SNDataFitting.fit_power_law(df)
 
-    def test_fit_estimates_fatigue_limit_wide_range(self):
-        """When cycle range > 100x, a fatigue limit should be estimated."""
+    def test_fit_one_stress_level_refused(self):
+        df = pd.DataFrame(
+            {"stress_range": [100.0] * 3, "cycles_to_failure": [1e6, 2e6, 3e6]}
+        )
+        with pytest.raises(ValueError, match="distinct stress"):
+            SNDataFitting.fit_power_law(df)
+
+    def test_fit_stresses_one_rounding_step_apart_are_one_level(self):
+        df = pd.DataFrame(
+            {"stress_range": [0.1 * 3, 0.3, 0.3], "cycles_to_failure": [1e6, 2e6, 3e6]}
+        )
+        with pytest.raises(ValueError, match="distinct stress"):
+            SNDataFitting.fit_power_law(df)
+
+    def test_fit_no_fatigue_limit_wide_range(self):
+        """Failure-only data give no endurance limit, even over 100x in cycles."""
         stress = np.array([50, 80, 100, 150, 200, 300, 400, 500])
         cycles = 5e12 * stress ** (-3.0)
         df = pd.DataFrame({"stress_range": stress, "cycles_to_failure": cycles})
         curve, stats = SNDataFitting.fit_power_law(df)
-        # Wide range => fatigue_limit estimated from 10th percentile
-        assert curve.fatigue_limit > 0
+        assert curve.fatigue_limit == 0.0
+        assert np.isfinite(curve.get_allowable_cycles(50.0))
 
     def test_fit_no_fatigue_limit_narrow_range(self):
         """When cycle range < 100x, fatigue limit should be 0."""

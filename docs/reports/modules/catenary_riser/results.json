@@ -1,0 +1,138 @@
+{
+  "effective_weight": {
+    "buoyancy": 2038.028152,
+    "coating_weight": 0.0,
+    "contents_weight": 1373.753369,
+    "effective_weight": 2257.021972,
+    "steel_weight": 2921.296755,
+    "total_dry_weight": 4295.050124,
+    "total_submerged_weight": 2257.021972
+  },
+  "from_geometry": {
+    "arc_length": 1201.275084,
+    "catenary_parameter": 221.5309143,
+    "converged": true,
+    "grounded_length": 1798.724916,
+    "horizontal_offset": 529.9284207,
+    "horizontal_tension": 500000.1411,
+    "max_curvature": 0.00451404267,
+    "top_angle": 10.44870304,
+    "top_tension": 2757022.113,
+    "touchdown_angle": 0.0,
+    "touchdown_tension": 500000.1411
+  },
+  "from_top_tension": {
+    "arc_length": 1201.275032,
+    "catenary_parameter": 221.5308518,
+    "converged": true,
+    "grounded_length": 1798.724968,
+    "horizontal_offset": 529.9283232,
+    "horizontal_tension": 500000.0,
+    "max_curvature": 0.004514043944,
+    "top_angle": 10.4487006,
+    "top_tension": 2757021.972,
+    "touchdown_angle": 0.0,
+    "touchdown_tension": 500000.0
+  },
+  "inputs": {
+    "contents_density": 850.0,
+    "gravity": 9.81,
+    "horizontal_tension": 500000.0,
+    "length": 3000.0,
+    "limits": {
+      "max_curvature": 0.01,
+      "max_top_tension": 3000000.0,
+      "min_touchdown_angle": 5.0
+    },
+    "module": {
+      "foam_density": 500.0,
+      "outer_diameter": 1.0,
+      "riser_coated_diameter": 0.3
+    },
+    "outer_diameter": 0.508,
+    "steel_density": 7850.0,
+    "sweep_horizontal_tension": [
+      250000.0,
+      500000.0,
+      1000000.0,
+      2000000.0
+    ],
+    "wall_thickness": 0.025,
+    "water_density": 1025.0,
+    "water_depth": 1000.0
+  },
+  "limit_checks": {
+    "all_pass": false,
+    "curvature_ok": true,
+    "top_tension_ok": true,
+    "touchdown_angle_ok": false
+  },
+  "module_force": -3680.947171,
+  "tension_sweep": [
+    {
+      "arc_length": 1105.228869,
+      "catenary_parameter": 110.7654259,
+      "converged": true,
+      "grounded_length": 1894.771131,
+      "horizontal_offset": 331.8578447,
+      "horizontal_tension": 250000.0,
+      "max_curvature": 0.009028087888,
+      "top_angle": 5.723041759,
+      "top_tension": 2507021.972,
+      "touchdown_angle": 0.0,
+      "touchdown_tension": 250000.0
+    },
+    {
+      "arc_length": 1201.275032,
+      "catenary_parameter": 221.5308518,
+      "converged": true,
+      "grounded_length": 1798.724968,
+      "horizontal_offset": 529.9283232,
+      "horizontal_tension": 500000.0,
+      "max_curvature": 0.004514043944,
+      "top_angle": 10.4487006,
+      "top_tension": 2757021.972,
+      "touchdown_angle": 0.0,
+      "touchdown_tension": 500000.0
+    },
+    {
+      "arc_length": 1373.362082,
+      "catenary_parameter": 443.0617036,
+      "converged": true,
+      "grounded_length": 1626.637918,
+      "horizontal_offset": 819.4488909,
+      "horizontal_tension": 1000000.0,
+      "max_curvature": 0.002257021972,
+      "top_angle": 17.88027145,
+      "top_tension": 3257021.972,
+      "touchdown_angle": 0.0,
+      "touchdown_tension": 1000000.0
+    },
+    {
+      "arc_length": 1665.006551,
+      "catenary_parameter": 886.1234072,
+      "converged": true,
+      "grounded_length": 1334.993449,
+      "horizontal_offset": 1230.085414,
+      "horizontal_tension": 2000000.0,
+      "max_curvature": 0.001128510986,
+      "top_angle": 28.02209364,
+      "top_tension": 4257021.972,
+      "touchdown_angle": 0.0,
+      "touchdown_tension": 2000000.0
+    }
+  ],
+  "worked": {
+    "arc_length": 1201.275032,
+    "catenary_parameter": 221.5308518,
+    "converged": true,
+    "grounded_length": 1798.724968,
+    "horizontal_offset": 529.9283232,
+    "horizontal_tension": 500000.0,
+    "max_curvature": 0.004514043944,
+    "top_angle": 10.4487006,
+    "top_tension": 2757021.972,
+    "touchdown_angle": 0.0,
+    "touchdown_tension": 500000.0
+  }
+}

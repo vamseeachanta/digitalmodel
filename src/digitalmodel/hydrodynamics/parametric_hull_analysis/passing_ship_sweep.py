@@ -284,17 +284,39 @@ def pianc_operability_check(
 
 
 def _parse_variation_id(variation_id: str) -> dict[str, float]:
-    """Parse hull parameters from a variation_id string."""
+    """Parse hull parameters from a variation_id string.
+
+    ``HullParametricSpace`` builds ``<base>__<k1>=<v1>_<k2>=<v2>``; keys such
+    as ``length_scale`` contain ``_``, values do not. Each value therefore ends
+    at its first ``_`` and the rest up to the next ``=`` is the next key.
+    Ignore malformed pairs, non-finite values and non-positive hull scales.
+    """
+    if not isinstance(variation_id, str):
+        raise ValueError("variation_id must be a string")
+
     params: dict[str, float] = {}
-    if "__" in variation_id:
-        suffix = variation_id.split("__", 1)[1]
-        for part in suffix.split("_"):
-            if "=" in part:
-                key, val_str = part.split("=", 1)
-                try:
-                    params[key] = float(val_str)
-                except ValueError:
-                    pass
+    # A base hull can itself have a variation label.
+    _, separator, suffix = variation_id.rpartition("__")
+    if not separator:
+        return params
+
+    key_parts = []
+    for part in suffix.split("_"):
+        name, equals, raw = part.partition("=")
+        key_parts.append(name)
+        if not equals:
+            continue
+        key = "_".join(key_parts)
+        key_parts.clear()
+        try:
+            value = float(raw)
+        except ValueError:
+            continue
+        if not key or not np.isfinite(value):
+            continue
+        if key.endswith("_scale") and value <= 0:
+            continue
+        params[key] = value
     return params
 
 

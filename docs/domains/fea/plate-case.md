@@ -219,7 +219,7 @@ For completed runs, pass `simply_supported=` and `clamped=` lists of
 `PlateResult` from `read_plate_result` in 8, 16, 32 order. The table checks
 the full ladders before displaying the finest values and convergence status.
 To repeat the six solves with Python 3.12, run these commands from the
-repository root with CalculiX 2.21 or 2.22 on the search path.
+repository root with CalculiX 2.21, 2.22 or 2.23 on the search path.
 
 ```sh
 ccx -v  # Version 2.21 returns status 201 for this probe.

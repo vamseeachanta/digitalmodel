@@ -55,7 +55,13 @@ def _positive(value: Any, label: str) -> float:
 
 
 def _row_float(case: Document, key: str) -> float:
-    value = float(case[key])
+    raw = case[key]
+    if isinstance(raw, bool):
+        raise ValueError(f"{key}: expected a number, not a boolean")
+    try:
+        value = float(raw)
+    except OverflowError:
+        raise ValueError(f"{key}: invalid numeric value") from None
     return _positive(value, key)
 
 

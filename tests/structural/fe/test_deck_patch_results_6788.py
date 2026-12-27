@@ -1,0 +1,147 @@
+"""Solved CalculiX checks for the deck patch (#6788).
+
+Reader and comparison tests use a synthetic FRD and run everywhere; the
+native tests solve with ccx and skip without it.
+"""
+
+import math
+import shutil
+
+import numpy as np
+import pytest
+
+from digitalmodel.structural.fe.deck_patch import DeckPatch
+from digitalmodel.structural.fe.deck_patch_results import (
+    beam_section_stress, pedestal_far_field, read_frd_stress, solve_calculix,
+    web_bottom_stress,
+)
+
+_LOAD = (5.0e3, -3.0e3, -2.0e5, 4.0e7, -6.0e7, 1.5e7)   # N and N*mm, top centre
+
+
+def _patch(**kw):
+    base = dict(length=1000.0, bay_spacing=500.0, n_bays=2, plate_t=10.0,
+                web_h=200.0, web_t=8.0, e_mpa=210000.0, nu=0.3,
+                footprint=(250.0, 750.0, 250.0, 750.0), load_n=100000.0,
+                supports={"x0": (1, 2, 3), "x1": (2, 3)})
+    base.update(kw)
+    return DeckPatch(**base)
+
+
+def _tall(**kw):   # h = 8 r: a mid-height section far from the base and the top
+    return _patch(load_n=1.0, pedestal=(250.0, 250.0, 120.0, 960.0, 15.0),
+                  pedestal_load=_LOAD, **kw)
+
+
+def _frd(rows):
+    def rec(n, vals):
+        return " -1" + f"{n:10d}" + "".join(f"{v:12.5E}" for v in vals)
+    out = ["    1C", "    2C                          %d" % len(rows)]
+    out += [rec(n, xyz) for n, xyz, _ in rows] + [" -3"]
+    out += [" -4  DISP        4    1"] + [rec(n, (0, 0, 0)) for n, _, _ in rows] + [" -3"]
+    out += [" -4  STRESS      6    1"] + [rec(n, s) for n, _, s in rows] + [" -3", "9999"]
+    return "\n".join(out) + "\n"
+
+
+def test_beam_section_stress_hand_values():
+    # A = 2 pi r t = 11309.73 mm^2; I = pi r^3 t = 81430088 mm^4.
+    # 360 mm below the top: Mx = 4e7 - 360 * (-3e3) = 4.108e7,
+    # My = -6e7 + 360 * 5e3 = -5.82e7 N*mm.
+    b = beam_section_stress(_tall(), z=600.0)
+    assert b["axial_mpa"] == pytest.approx(-2.0e5 / (2 * math.pi * 120 * 15), rel=1e-12)
+    assert b["axial_mpa"] == pytest.approx(-17.684, abs=5e-4)
+    i = math.pi * 120 ** 3 * 15
+    assert b["cos_mpa"] == pytest.approx(5.82e7 * 120 / i, rel=1e-12)    # -My r / I
+    assert b["sin_mpa"] == pytest.approx(4.108e7 * 120 / i, rel=1e-12)   # Mx r / I
+
+
+def test_reader_and_far_field_on_synthetic_beam_field(tmp_path):
+    patch = _tall()
+    cx, cy, r, _, t = patch.pedestal
+    b = beam_section_stress(patch, z=600.0)
+    rows, n = [], 1
+    for face in (r - t / 2, r + t / 2):
+        for th in np.linspace(0, 2 * math.pi, 16, endpoint=False):
+            s = b["axial_mpa"] + face / r * (b["cos_mpa"] * math.cos(th) + b["sin_mpa"] * math.sin(th))
+            rows.append((n, (cx + face * math.cos(th), cy + face * math.sin(th), 600.0),
+                         (0, 0, s, 0, 0, 0)))
+            n += 1
+    path = tmp_path / "s.frd"
+    path.write_text(_frd(rows))
+    xyz, stress = read_frd_stress(path)
+    assert xyz.shape == (32, 3) and stress.shape == (32, 6)
+    ff = pedestal_far_field(patch, xyz, stress, z=600.0)
+    assert ff["n_nodes"] == 32
+    assert ff["axial_rel_diff"] < 1e-5 and ff["bending_rel_diff"] < 1e-5
+    assert ff["peak_rel_diff"] < 1e-5
+    assert ff["n_node_pairs"] == 16
+    assert ff["max_node_dev_rel"] < 1e-5
+    sampled = max(abs(b["axial_mpa"] + b["cos_mpa"] * math.cos(th) + b["sin_mpa"] * math.sin(th))
+                  for th in np.linspace(0, 2 * math.pi, 16, endpoint=False))
+    assert ff["fe_node_peak_mpa"] == pytest.approx(sampled, rel=1e-4)   # 16 angles miss the peak
+
+
+def test_far_field_refuses_a_missing_section(tmp_path):
+    path = tmp_path / "e.frd"
+    path.write_text(_frd([(1, (0.0, 0.0, 0.0), (0, 0, 0, 0, 0, 0))]))
+    xyz, stress = read_frd_stress(path)
+    with pytest.raises(ValueError, match="no pedestal nodes"):
+        pedestal_far_field(_tall(), xyz, stress, z=600.0)
+    with pytest.raises(ValueError, match="pedestal"):
+        pedestal_far_field(_patch(), xyz, stress, z=600.0)
+
+
+def test_reader_refuses_frd_without_stress(tmp_path):
+    path = tmp_path / "n.frd"
+    path.write_text("    2C   1\n -1         1 0.00000E+00 0.00000E+00 0.00000E+00\n -3\n")
+    with pytest.raises(ValueError, match="STRESS"):
+        read_frd_stress(path)
+
+
+_NATIVE = pytest.mark.skipif(shutil.which("ccx") is None, reason="needs CalculiX (ccx)")
+
+
+@_NATIVE
+def test_native_pedestal_far_field_within_5_percent_of_beam_theory(tmp_path):
+    patch = _tall()
+    xyz, stress = solve_calculix(patch, per_bay=8, work_dir=tmp_path)
+    for z in (480.0, 600.0, 720.0):
+        ff = pedestal_far_field(patch, xyz, stress, z=z)
+        assert ff["axial_rel_diff"] < 0.05
+        assert ff["bending_rel_diff"] < 0.05
+        assert ff["peak_rel_diff"] < 0.05
+        assert ff["node_peak_rel_diff"] < 0.05   # largest node membrane stress
+
+
+@_NATIVE
+def test_native_web_stress_change_over_last_two_ladder_meshes(tmp_path):
+    patch = _patch()
+    values = []
+    for n in (4, 8):     # the last two meshes of mesh_ladder (2, 4, 8)
+        xyz, stress = solve_calculix(patch, per_bay=n, work_dir=tmp_path / str(n))
+        values.append(web_bottom_stress(patch, xyz, stress, x=500.0, y=500.0))
+    assert 100 * abs(values[1] - values[0]) / abs(values[1]) <= 2.0
+    assert values[1] > 0           # bottom edge of a sagging stiffener is in tension
+
+
+def test_reader_refuses_a_truncated_stress_block(tmp_path):
+    text = _frd([(1, (0.0, 0.0, 0.0), (1, 2, 3, 4, 5, 6))])
+    path = tmp_path / "t.frd"
+    path.write_text(text.rsplit(" -3", 1)[0])       # cut before the STRESS terminator
+    with pytest.raises(ValueError, match="not terminated"):
+        read_frd_stress(path)
+
+
+def test_pure_axial_load_gives_no_bending_ratio(tmp_path):
+    patch = _patch(load_n=1.0, pedestal=(250.0, 250.0, 120.0, 960.0, 15.0),
+                   pedestal_load=(0.0, 0.0, -2.0e5, 0.0, 0.0, 0.0))
+    cx, cy, r, _, t = patch.pedestal
+    axial = -2.0e5 / (2 * math.pi * r * t)
+    rows = [(k * 16 + i + 1, (cx + f * math.cos(th), cy + f * math.sin(th), 600.0),
+             (0, 0, axial, 0, 0, 0))
+            for k, f in enumerate((r - t / 2, r + t / 2))
+            for i, th in enumerate(np.linspace(0, 2 * math.pi, 16, endpoint=False))]
+    (tmp_path / "a.frd").write_text(_frd(rows))
+    ff = pedestal_far_field(patch, *read_frd_stress(tmp_path / "a.frd"), z=600.0)
+    assert ff["bending_rel_diff"] is None
+    assert ff["axial_rel_diff"] < 1e-5 and ff["peak_rel_diff"] < 1e-5

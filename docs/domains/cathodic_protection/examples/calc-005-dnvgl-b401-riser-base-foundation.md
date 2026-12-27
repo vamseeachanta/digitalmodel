@@ -159,8 +159,8 @@ Note: Same FM-65 anode type as used on the riser base structure (calc-004).
 **Reproduction note (this branch, `DNV_RP_B401_offshore` route, edition "2017", cfg below):**
 the route represents the CAT III seawater-exposed zones of the 4-RBF group (407.0 m² with
 contingency) at >300 m, arctic band (3.9 °C), and the sediment-buried bare steel (1 410.2 m²
-with contingency) as a `buried` zone. The values come from DNV-RP-B401 Tables 10-1 / 10-2 /
-10-4 and Sec. 6.3 as of #2207: seawater densities 0.220 / 0.110 / 0.170 A/m², buried
+with contingency) as a `buried` zone. The values come from DNV-RP-B401 Tables A-1 / A-2 /
+A-4 and Sec. 6.3 as of #2207: seawater densities 0.220 / 0.110 / 0.170 A/m², buried
 0.020 A/m², CAT III f_ci / f_cm / f_cf = 0.020 / 0.128 / 0.236 at 27 yr — identical to the
 tabulated source values. The code returns seawater-zone mean currents of 5.545 A (foundation)
 and 0.186 A (hatch covers), a buried-zone current of 28.204 A, totals of 29.995 / 33.935 /

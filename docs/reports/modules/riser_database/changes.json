@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report of the core sub-package (loader, citation getters, code-check getter): code review, database load and join worked by hand, factor arithmetic. A malformed manifest table entry (digest missing or not 64 hex characters, entry not a mapping, table list not a mapping) now raises RiserDatabaseError; it had escaped as KeyError or TypeError, against the loader's fail-closed contract. A boolean override of the DNV safety class factor is now refused; True had returned 1.0.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

@@ -1,0 +1,1 @@
+- `docs/RELOCATED-DATA.md` no longer says the AQWA multibody QTF set is tracked in the repo. It now points to `data/MANIFEST.tsv` and explains that the legacy rangegraph CSVs are retained by digest. Current exporters do not regenerate them.

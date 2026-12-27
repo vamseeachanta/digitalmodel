@@ -342,13 +342,13 @@ class TestSubseaTiebackSchematic:
         assert fig is not None
         plt.close(fig)
 
-    def test_n_wells_clamped_to_max_8(self):
+    def test_over_eight_wells_rejected(self):
         schematic = SubseaTiebackSchematic(
             n_templates=2, water_depth_m=300,
             flowline_length_km=10.0, host_type="FPSO",
         )
-        well_pos = schematic.compute_well_positions((0.5, 0.3), n_wells=12)
-        assert len(well_pos) <= 8
+        with pytest.raises(ValueError, match="n_wells"):
+            schematic.compute_well_positions((0.5, 0.3), n_wells=12)
 
 
 # ---------------------------------------------------------------------------
@@ -606,3 +606,77 @@ class TestGenerateFieldSchematic:
             }
             result = generate_field_schematic(config)
             assert Path(result).exists(), f"Failed for host_type={host}"
+
+
+@pytest.mark.parametrize("change", [
+    {"n_templates": 7}, {"water_depth_m": True}, {"n_wells": 9}, {"flowline_length_km": True},
+])
+def test_invalid_public_schematic(basic_tieback_config, tmp_path, change):
+    config = dict(basic_tieback_config, output_path=str(tmp_path / "field.png"), **change)
+    with pytest.raises((TypeError, ValueError)):
+        generate_field_schematic(config)
+
+
+@pytest.mark.parametrize("diagram", [
+    lambda: SubseaTiebackSchematic(1, 20.5, 0.4, "FPSO"),
+    lambda: PlatformSchematic(20.5, 4, "fixed", 1, 0.4),
+])
+def test_unscaled_distances(diagram):
+    import matplotlib.pyplot as plt
+
+    fig = diagram().render("Synthetic")
+    labels = " ".join(t.get_text() for t in fig.axes[0].texts)
+    plt.close(fig)
+    assert "not to scale" in labels.lower()
+    assert "0.4 km" in labels and "20.5 m" in labels
+
+
+@pytest.mark.parametrize("templates,wells", [(6, 8), (2, 4)])
+def test_distinct_wells_connect_inside_templates(templates, wells):
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Circle
+
+    schematic = SubseaTiebackSchematic(templates, 120, 12, "FPSO")
+    fig = schematic.render("Synthetic", n_wells=wells)
+    ax = fig.axes[0]
+    circles = sorted((p.center[0], p.radius) for p in ax.patches if isinstance(p, Circle))
+    plt.close(fig)
+    assert len(circles) == templates * wells
+    assert all(x + r < y - s for (x, r), (y, s) in zip(circles, circles[1:]))
+    for i, (cx, cy) in enumerate(schematic.compute_template_positions()):
+        for x, _ in circles[i*wells:(i+1)*wells]:
+            assert abs(x - cx) <= TEMPLATE_WIDTH / 2
+            assert any(list(line.get_xdata()) == [x, x] and
+                       line.get_ydata()[0] == pytest.approx(cy - TEMPLATE_HEIGHT / 2)
+                       for line in ax.lines)
+
+
+def test_fpso_wells_inside_axes():
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Circle
+
+    fig = FpsoSpreadSchematic(800, 8, 20).render("Synthetic")
+    wells = [p for p in fig.axes[0].patches if isinstance(p, Circle)]
+    plt.close(fig)
+    assert len(wells) == 20
+    assert all(p.radius <= p.center[0] <= 1 - p.radius for p in wells)
+
+
+@pytest.mark.parametrize("distance", [-3, math.nan, 0])
+def test_invalid_active_distance(distance):
+    with pytest.raises(ValueError):
+        SubseaTiebackSchematic(1, 120, distance, "FPSO")
+    with pytest.raises(ValueError):
+        PlatformSchematic(120, 4, "fixed", 1, distance)
+
+
+@pytest.mark.parametrize("build", [
+    lambda: FpsoSpreadSchematic(800, 0, 1),
+    lambda: FpsoSpreadSchematic(800, 8, 0),
+    lambda: PlatformSchematic(120, 0, "fixed"),
+    lambda: SubseaTiebackSchematic(1, True, 3, "FPSO"),
+    lambda: compute_water_column_height(100, 200, 0.8, 0.2),
+])
+def test_invalid_equipment_or_water_column(build):
+    with pytest.raises((ValueError, TypeError)):
+        build()

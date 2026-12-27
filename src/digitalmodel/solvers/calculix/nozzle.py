@@ -5,6 +5,7 @@ import subprocess
 
 import numpy as np
 
+from ..owned_process import run_owned
 from .result_parser import CalculiXResultParser
 
 
@@ -38,15 +39,12 @@ def run_deck(directory, cards):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "vessel.inp"
     path.write_text("\n".join(cards) + "\n")
-    result = subprocess.run(
-        ["ccx", "-i", "vessel"],
-        cwd=directory,
-        timeout=180,
-        env={**os.environ, "OMP_NUM_THREADS": "1"},
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+    argv, env = ["ccx", "-i", "vessel"], {**os.environ, "OMP_NUM_THREADS": "1"}
+    if os.name == "posix":  # kill the whole process group on timeout (#2096)
+        result = run_owned(argv, 180, cwd=directory, env=env)
+    else:
+        result = subprocess.run(argv, cwd=directory, timeout=180, env=env,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     if (
         result.returncode
         or "*ERROR" in result.stdout

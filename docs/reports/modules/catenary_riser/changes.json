@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the simple catenary and effective weight path (simple_catenary.py, effective_weight.py, models.py): code review, the engineering-basis unit riser worked by hand, a horizontal-tension sweep, the top-tension and geometry solution routes and the buoyancy-module balance. The review found no defect that changes a result; six findings are recorded without a change in method. Stored results are rounded to 10 significant figures so that the rebuild does not depend on the numpy build.",
+    "date": "2026-12-25",
+    "revision": "A"
+  }
+]

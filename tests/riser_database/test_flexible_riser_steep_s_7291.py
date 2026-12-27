@@ -31,8 +31,10 @@ WAVES = [{"name": "source", "height_m": 7.0, "period_s": 8.0},
 
 @pytest.fixture(scope="module")
 def steep_s():
+    # The East pair; the West pair on the same arch is tested in
+    # test_flexible_riser_steep_s_west_7291.py.
     rows = [row for row in load_flexible_rows(DATABASE_DIR)
-            if row["configuration"] == "steep_s"]
+            if row["id"] == "orcina-a02-steep-s"]
     assert len(rows) == 1
     return rows[0]
 
@@ -98,7 +100,7 @@ def test_steep_s_spot_values(steep_s):
 
 def test_rows_with_one_line_carry_no_lower_line():
     for row in load_flexible_rows(DATABASE_DIR):
-        if row["configuration"] != "steep_s":
+        if row["configuration"] not in ("steep_s", "pliant_s", "pliant_wave_detailed"):
             assert "lower_line" not in row and "arch_buoy" not in row
 
 
@@ -117,10 +119,13 @@ def test_steep_s_cases_carry_both_lines_and_keep_the_anchor(steep_s):
     assert steep_s["end_a"]["host_position_m"] == [35.0, 0.0, 0.0]
 
 
-def test_bridge_refuses_the_two_line_arch(steep_s):
+def test_bridge_writes_the_two_line_arch(steep_s):
+    # Was refused before the arch bridge; the built model is checked in
+    # test_flexible_riser_steep_s_bridge_7291.py.
     case = expand_cases([steep_s], waves=WAVES[:1], vessel_offsets_m=[0.0])[0]
-    with pytest.raises(ValueError, match="not established"):
-        to_modular_spec(case)
+    spec = to_modular_spec(case)
+    assert [b["name"] for b in spec["riser"]["buoys"]] == ["Arch"]
+    assert len(spec["riser"]["lines"]) == 8  # upper, lower, 2 tethers, 4 bridles
 
 
 def test_upper_line_on_a_buoy_needs_its_lower_line():
@@ -134,7 +139,7 @@ def test_lower_line_type_must_be_defined(tmp_path):
     shutil.copytree(DATABASE_DIR, tmp_path / "db")
     path = tmp_path / "db" / "data.json"
     data = json.loads(path.read_text(encoding="utf-8"))
-    row = next(r for r in data["records"] if r["configuration"] == "steep_s")
+    row = next(r for r in data["records"] if r["id"] == "orcina-a02-steep-s")
     row["lower_line"]["sections"][0]["line_type"] = "missing"
     path.write_text(json.dumps(data), encoding="utf-8")
     from digitalmodel.data_systems.engineering_databases import CatalogueValidationError

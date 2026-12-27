@@ -1,0 +1,1 @@
+- `subsea.riser.ttr_stress_joint.screen_ttr_tapered_stress_joint` takes an optional `top_internal_pressure_pa` and then reports, for a single casing, the true wall tension along the tapered stress joint (Sparks relation, water surface at the riser top), the axial stress `T_tw / A_steel` and the extreme-fibre axial-plus-bending stress (part of #7292).

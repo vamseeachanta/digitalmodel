@@ -4,6 +4,22 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common import validate
+
+
+def _checked(check, name: str, value: object, *args: object) -> float:
+    """Run a ``digitalmodel.common.validate`` check before Pydantic coerces.
+
+    Pydantic's lax mode reads ``True`` as 1, ``"1.5"`` as 1.5 and accepts
+    infinity; the check refuses those (#8387 after-merge read). Its
+    ``TypeError`` is raised as ``ValueError`` so the caller sees a
+    ``ValidationError``.
+    """
+    try:
+        return check(name, value, *args)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+
 
 class Dimensions(BaseModel):
     """
@@ -87,19 +103,56 @@ class Segment(BaseModel):
     """
     Pipeline segment definition for sectioned pipelines.
 
+    A segment gives its mesh by a target segment length or by a segment count,
+    not both, as an OrcaFlex line section does (a tensioner slider section of
+    one segment, #7300).
+
     Attributes:
         type: Segment type identifier (e.g., 'X65+coating+CWC120').
         length: Total length of this segment (m).
-        segment_length: OrcaFlex mesh segment length (m).
+        segment_length: OrcaFlex mesh target segment length (m).
+        number_of_segments: OrcaFlex segment count of this section.
         start_arc_length: Optional explicit start position (m from End A).
     """
 
     type: str = Field(..., min_length=1, description="Segment type identifier")
     length: float = Field(..., gt=0, description="Total segment length (m)")
-    segment_length: float = Field(..., gt=0, description="Mesh segment length (m)")
+    segment_length: float | None = Field(
+        default=None, gt=0, description="Mesh target segment length (m)"
+    )
+    number_of_segments: int | None = Field(
+        default=None, ge=1, description="Mesh segment count"
+    )
     start_arc_length: float | None = Field(
         default=None, ge=0, description="Start position from End A (m)"
     )
+
+    @field_validator("length", "segment_length", mode="before")
+    @classmethod
+    def require_finite_positive(cls, v: object, info) -> float | None:
+        """Lengths are finite positive reals; a mesh target may be None (not given)."""
+        if v is None and info.field_name == "segment_length":
+            return v
+        return _checked(validate.positive, info.field_name, v)
+
+    @field_validator("start_arc_length", mode="before")
+    @classmethod
+    def require_finite_non_negative(cls, v: object) -> float | None:
+        """Start position is a finite real >= 0, or None (not given)."""
+        if v is None:
+            return v
+        return _checked(validate.non_negative, "start_arc_length", v)
+
+    @field_validator("number_of_segments", mode="before")
+    @classmethod
+    def require_whole_count(cls, v: object) -> int | None:
+        """Segment count is a whole real >= 1 (np.int64 included), or None (not given)."""
+        if v is None:
+            return v
+        count = _checked(validate.positive, "number_of_segments", v)
+        if not count.is_integer():
+            raise ValueError(f"number_of_segments must be a whole number, got {v!r}")
+        return int(count)
 
     @field_validator("length")
     @classmethod
@@ -113,8 +166,10 @@ class Segment(BaseModel):
 
     @field_validator("segment_length")
     @classmethod
-    def validate_segment_length(cls, v: float) -> float:
+    def validate_segment_length(cls, v: float | None) -> float | None:
         """Validate mesh segment length is reasonable."""
+        if v is None:
+            return v
         if v < 0.1:
             raise ValueError(
                 f"Segment length {v}m is too small. Minimum recommended is 0.1m"
@@ -127,13 +182,83 @@ class Segment(BaseModel):
 
     @model_validator(mode="after")
     def validate_segment_count(self) -> "Segment":
-        """Validate that segment length divides evenly into total length."""
-        if self.length > 0 and self.segment_length > 0:
-            segment_count = self.length / self.segment_length
-            if segment_count < 1:
-                raise ValueError(
-                    f"Segment length ({self.segment_length}m) exceeds total length ({self.length}m)"
-                )
+        """One mesh rule per segment; a target length must not exceed the length."""
+        if (self.segment_length is None) == (self.number_of_segments is None):
+            raise ValueError(
+                "give segment_length or number_of_segments for each segment, not both"
+            )
+        if self.segment_length is not None and self.length / self.segment_length < 1:
+            raise ValueError(
+                f"Segment length ({self.segment_length}m) exceeds total length ({self.length}m)"
+            )
+        return self
+
+
+class GeneralLineType(BaseModel):
+    """
+    OrcaFlex General-category line type named by a segment (#7300).
+
+    Used for a section that is not the pipe, such as a tensioner slider.
+    Values are in the OrcaFlex SI units of the generated model. The y entries
+    of EI, Ca and Cd are written blank (equal to x), as in the source models.
+
+    Attributes:
+        name: Line type name; segments reference it by ``type``.
+        outer_diameter, inner_diameter: Diameters (m).
+        mass_per_length: Mass per unit length (te/m).
+        bending_stiffness: EI about x (kN.m2).
+        axial_stiffness: EA (kN).
+        torsional_stiffness: GJ (kN.m2).
+        poissons_ratio: Poisson's ratio.
+        drag_coefficient_normal, drag_coefficient_axial: Cd x and z.
+        added_mass_coefficient_normal, added_mass_coefficient_axial: Ca x and z.
+        seabed_lateral_friction: Seabed lateral friction; None takes the
+            spec seabed friction.
+    """
+
+    name: str = Field(..., min_length=1)
+    outer_diameter: float = Field(..., gt=0)
+    inner_diameter: float = Field(..., ge=0)
+    mass_per_length: float = Field(..., gt=0)
+    bending_stiffness: float = Field(..., ge=0)
+    axial_stiffness: float = Field(..., gt=0)
+    torsional_stiffness: float = Field(..., ge=0)
+    poissons_ratio: float = Field(..., ge=0, le=0.5)
+    drag_coefficient_normal: float = Field(..., ge=0)
+    drag_coefficient_axial: float = Field(..., ge=0)
+    added_mass_coefficient_normal: float = Field(..., ge=0)
+    added_mass_coefficient_axial: float = Field(..., ge=0)
+    seabed_lateral_friction: float | None = Field(default=None, ge=0)
+
+    @field_validator("outer_diameter", "mass_per_length", "axial_stiffness", mode="before")
+    @classmethod
+    def require_finite_positive(cls, v: object, info) -> float:
+        """Finite real > 0."""
+        return _checked(validate.positive, info.field_name, v)
+
+    @field_validator(
+        "inner_diameter", "bending_stiffness", "torsional_stiffness",
+        "drag_coefficient_normal", "drag_coefficient_axial",
+        "added_mass_coefficient_normal", "added_mass_coefficient_axial",
+        "seabed_lateral_friction", mode="before",
+    )
+    @classmethod
+    def require_finite_non_negative(cls, v: object, info) -> float | None:
+        """Finite real >= 0; seabed friction may be None (takes the seabed value)."""
+        if v is None and info.field_name == "seabed_lateral_friction":
+            return v
+        return _checked(validate.non_negative, info.field_name, v)
+
+    @field_validator("poissons_ratio", mode="before")
+    @classmethod
+    def require_poisson_in_range(cls, v: object) -> float:
+        """Finite real in [0, 0.5]."""
+        return _checked(validate.in_range, "poissons_ratio", v, 0.0, 0.5)
+
+    @model_validator(mode="after")
+    def validate_diameters(self) -> "GeneralLineType":
+        if self.inner_diameter >= self.outer_diameter:
+            raise ValueError("inner diameter must be below outer diameter")
         return self
 
 
@@ -151,6 +276,8 @@ class Pipeline(BaseModel):
         segments: List of pipeline segments with varying properties.
         youngs_modulus: Optional override for Young's modulus (kN/m2).
         poissons_ratio: Optional override for Poisson's ratio.
+        general_line_types: General-category line types that segments name
+            instead of the pipe (e.g. a tensioner slider, #7300).
     """
 
     name: str = Field(..., min_length=1, description="Pipeline name for OrcaFlex")
@@ -166,6 +293,9 @@ class Pipeline(BaseModel):
     poissons_ratio: float | None = Field(
         default=None, gt=0, lt=0.5, description="Poisson's ratio override"
     )
+    general_line_types: list[GeneralLineType] = Field(
+        default_factory=list, description="General-category line types of non-pipe sections"
+    )
 
     @field_validator("segments")
     @classmethod
@@ -174,3 +304,19 @@ class Pipeline(BaseModel):
         if not v:
             raise ValueError("At least one segment is required")
         return v
+
+    @model_validator(mode="after")
+    def validate_general_line_types(self) -> "Pipeline":
+        """General line type names are unique and each is used by a segment."""
+        names = [t.name for t in self.general_line_types]
+        if len(names) != len(set(names)):
+            raise ValueError("general line type names must be unique")
+        if set(names) - {s.type for s in self.segments}:
+            raise ValueError("each general line type must be used by a segment")
+        if all(s.type in names for s in self.segments):
+            raise ValueError("at least one segment must be the pipe")
+        return self
+
+    def general_line_type_names(self) -> set[str]:
+        """Names of the segments' General-category line types."""
+        return {t.name for t in self.general_line_types}

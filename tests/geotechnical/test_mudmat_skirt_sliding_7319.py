@@ -87,5 +87,6 @@ def test_default_is_unchanged_and_option_passes_through_expand_cases():
 
 @pytest.mark.parametrize("value", [0.5, 7.0, float("nan"), True])
 def test_reaction_coefficient_out_of_range_is_refused(value):
-    with pytest.raises(ValueError, match="skirt_reaction_coefficient"):
+    # A boolean is not a real number (TypeError from digitalmodel.common.validate).
+    with pytest.raises((TypeError, ValueError), match="skirt_reaction_coefficient"):
         evaluate_case(_case(CLAY, True, 100.0, skirt_reaction_coefficient=value))

@@ -1,0 +1,1 @@
+- TTR case specs: `ttr_cases.to_modular_spec` writes a case as a modular-generator spec with linear tensioner links at the screen top tension (part of #7292).

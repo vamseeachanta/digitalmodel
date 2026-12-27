@@ -1,0 +1,1 @@
+- `fatigue_margin_screen` and `rainflow_miner_damage`: Goodman, Gerber and Soderberg factors of safety with Basquin life, and ASTM E1049 rainflow with Palmgren-Miner damage (#8062).

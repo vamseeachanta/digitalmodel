@@ -1,0 +1,1 @@
+- `PipeStressAnalyzer.calculate_combined_stress` checks both outer fibres and reports the governing one, with its `bending` stress and `fibre` position; `set_design_factors` refuses nonfinite and non-real factors before storing either (#8564).
