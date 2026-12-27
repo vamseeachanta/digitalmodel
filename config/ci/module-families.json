@@ -6949,6 +6949,7 @@
   "tests/power/analysis/__init__.py": "energy-production",
   "tests/power/analysis/test_load_flow.py": "energy-production",
   "tests/power/analysis/test_load_flow_inputs_7106.py": "energy-production",
+  "tests/power/analysis/test_load_flow_integer_inputs_7106.py": "energy-production",
   "tests/power/analysis/test_load_flow_q_limits_7106.py": "energy-production",
   "tests/power/analysis/test_load_flow_results_7106.py": "energy-production",
   "tests/power/analysis/test_reference_cases.py": "energy-production",
