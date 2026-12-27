@@ -664,7 +664,8 @@ def surge_screen(
     (closure_time_s,) = _nonnegative(closure_time_s=closure_time_s)
     (velocity_change_m_s,) = _nonnegative(velocity_change_m_s=velocity_change_m_s)
     (min_allowed_head_m,) = _finite(min_allowed_head_m=min_allowed_head_m)
-    # Gauge head at water vapour pressure (NIST, 20 °C) at standard atmosphere.
+    # Gauge head at water vapour pressure at standard atmosphere. 2,339 Pa at
+    # 20 °C: P. F. Egan (NIST), Precision Engineering 77 (2022) 46-64, p. 9.
     vapour_head = (2339.0 - 101325.0) / (density * GRAVITY)
     min_allowed_head_m = max(min_allowed_head_m, math.nextafter(vapour_head, math.inf))
     if head_profile is None:
