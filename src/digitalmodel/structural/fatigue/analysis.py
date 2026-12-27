@@ -273,16 +273,31 @@ class MultislopeSNCurve(SNCurveBase):
         return float(N[0]) if scalar_input else N
 
     def get_stress_range(self, cycles: Union[float, np.ndarray]) -> Union[float, np.ndarray]:
-        """Calculate stress range for given cycles (inverse function)"""
-        N = np.asarray(cycles)
-        if N.dtype.kind not in "iuf" or not np.all(N > 0):
+        """Return the largest stress range whose allowable life is at least N.
+
+        ``cycles`` is a real scalar or array of positive counts; ``+inf`` is
+        allowed and gives the fatigue limit. NaN, zero, negatives, ``-inf``,
+        booleans, masked entries, time, text, complex and object arrays are
+        refused (``ValueError``). Ranges at or below the fatigue limit have
+        infinite life, so the result is never below the fatigue limit.
+        """
+        try:
+            N = finite_values("cycles", cycles)
+        except ValueError as exc:
+            # A cause means not real numbers (masked, boolean, time, text, complex).
+            if exc.__cause__ is not None or np.asarray(cycles).dtype.kind not in "iuf":
+                raise
+            # Real numbers with a non-finite entry: only +inf passes the check below.
+            N = np.asarray(cycles, dtype=float)
+        if not np.all(N > 0):
             raise ValueError("cycles must be positive or +inf")
         # The last interval is the entire curve when there are no knees.
         S = np.full_like(N, self.fatigue_limit, dtype=float)
         branch = np.searchsorted(self.transition_cycles[:len(self.slopes) - 1], N)
         for i, (constant, slope) in enumerate(zip(self.constants, self.slopes)):
             mask = np.isfinite(N) & (branch == i)
-            S[mask] = (constant / N[mask].astype(float)) ** (1 / slope)
+            S[mask] = (constant / N[mask]) ** (1 / slope)
+        S = np.maximum(S, self.fatigue_limit)
         return float(S) if N.ndim == 0 else S
 
 
@@ -486,8 +501,7 @@ class FatigueAnalysisEngine:
         # Validate inputs
         duration = _positive("duration", duration)
         stress_psd = finite_values("stress_psd", stress_psd)
-        # Keep integer frequencies intact for the spectral moment bin widths.
-        frequency = np.asarray(frequency)
+        frequency = finite_values("frequency", frequency)
         validation = self._validate_psd_input(stress_psd, frequency)
         if not validation.is_valid:
             raise ValueError(f"Input validation failed: {validation.errors}")
@@ -724,8 +738,7 @@ class FatigueAnalysisEngine:
         """Validate PSD input data"""
         validation = FatigueValidationResults()
 
-        if (frequency.ndim != 1 or frequency.dtype.kind not in "iuf"
-                or len(frequency) < 2 or psd.ndim != 1):
+        if frequency.ndim != 1 or len(frequency) < 2 or psd.ndim != 1:
             validation.add_error("PSD and frequency need at least two bins in one dimension")
             return validation
         if len(psd) != len(frequency):
@@ -777,19 +790,37 @@ class FatigueAnalysisEngine:
             contributions = damage_result['damage_contributions']
             if contributions:
                 damages = [c['damage_increment'] for c in contributions]
-                stress_ranges = [c['stress_range'] for c in contributions]
 
-                governing_range = float(stress_ranges[np.argmax(damages)])
-                stats['cycle_statistics']['most_damaging_range'] = governing_range
+                governing = contributions[int(np.argmax(damages))]
+                stats['cycle_statistics']['most_damaging_range'] = self._observed_range(
+                    cycles, governing)
                 stats['damage_distribution'] = {
                     'max_contribution': float(np.max(damages)),
                     'top_10_percent_contribution': float(
                         np.sum(sorted(damages, reverse=True)[:max(1, len(damages)//10)])
                     ),
-                    'most_damaging_stress': governing_range,
+                    # The range the S-N curve saw, after any mean stress correction.
+                    'most_damaging_stress': float(governing['stress_range']),
                 }
 
         return stats
+
+    def _observed_range(self, cycles: pd.DataFrame, governing: Dict) -> float:
+        """Observed rainflow range of the counted row that gives ``governing``.
+
+        The damage calculator records the range after mean stress correction.
+        The same correction is applied to every row here, and the first row
+        with that corrected range and count is the governing row.
+        """
+        corrected = cycles
+        if getattr(self.damage_calculator, 'mean_stress_correction', None):
+            corrected = self.damage_calculator._apply_mean_stress_correction(
+                cycles, self.sn_curve)
+        match = ((corrected['range'].to_numpy(float) == governing['stress_range'])
+                 & (corrected['count'].to_numpy(float) == governing['cycles_applied']))
+        if not match.any():
+            raise RuntimeError("governing damage contribution matches no cycle row")
+        return float(cycles['range'].to_numpy(float)[np.argmax(match)])
 
     def _perform_engineering_validation(self,
                                       stress: np.ndarray,

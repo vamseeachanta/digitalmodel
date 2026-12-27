@@ -234,3 +234,90 @@ def test_invalid_frequency(frequency):
 def test_column_mean_does_not_broadcast_to_ten_histories():
     result = engine().analyze_time_series(HISTORY, mean_stress=np.zeros((10, 1)))
     assert result["input_statistics"]["stress_range"] == (0, 100)
+
+
+@pytest.mark.parametrize("frequency", [
+    np.ma.array([0., 1., 2.], mask=True),
+    np.ma.array([0., 1., 2.], mask=[False, True, False]),
+    [np.ma.array([0., 1.], mask=[False, True]), 2.],
+])
+def test_masked_frequency_is_refused(frequency):
+    # Unmasked, the 1 Hz line gives D = 1 * 8 * 1000 / 10^6 = 0.008, factor 125.
+    calc = engine(custom_sn_curve=PowerLawSNCurve("synthetic", 1e6, 2, cutoff_cycles=np.inf),
+                  safety_factor_target=20)
+    with pytest.raises(ValueError, match="frequency"):
+        calc.analyze_psd(LINE, frequency, 1)
+
+
+@pytest.mark.parametrize("cycles", [
+    np.ma.array([1e6, 8e6], mask=[False, True]),
+    np.ma.array(8e6, mask=True),
+    np.array([1000000, 8000000], dtype="m8[s]"),
+    np.timedelta64(8000000, "s"),
+    np.array([1e6, None], dtype=object),
+    np.array([1e6, np.inf], dtype=object),
+    np.array([1e6 + 0j]),
+])
+def test_masked_or_hidden_cycles_are_refused(cycles):
+    curve = MultislopeSNCurve("synthetic", [3], [1e12], [])
+    with pytest.raises(ValueError, match="cycles"):
+        curve.get_stress_range(cycles)
+
+
+def test_integer_cycles_and_frequencies_are_accepted():
+    curve = MultislopeSNCurve("synthetic", [3], [1e12], [])
+    np.testing.assert_allclose(curve.get_stress_range(np.array([1000000, 8000000], np.int32)),
+                               [100, 50])
+    calc = engine(custom_sn_curve=PowerLawSNCurve("synthetic", 1e6, 2, cutoff_cycles=np.inf))
+    result = calc.analyze_psd(LINE.astype(np.int32), HZ.astype(np.int32), 1)
+    assert result["damage_results"]["total_damage"] == pytest.approx(0.008)
+
+
+@pytest.mark.parametrize("cycles,expected", [
+    (1e9, 20.0),          # 10^12/10^9 = 1000, cube root 10 < 20
+    (1.25e8, 20.0),       # 10^12/20^3 = 1.25*10^8, the knee itself
+    (1e6, 100.0),         # above the limit the curve governs
+    (np.inf, 20.0),
+])
+def test_single_slope_inverse_honours_fatigue_limit(cycles, expected):
+    curve = MultislopeSNCurve("synthetic", [3], [1e12], [], 20)
+    power = PowerLawSNCurve("synthetic", 1e12, 3, fatigue_limit=20, cutoff_cycles=np.inf)
+    assert curve.get_stress_range(cycles) == pytest.approx(expected)
+    assert power.get_stress_range(cycles) == pytest.approx(expected)
+    # Every range above the result has fewer allowable cycles than requested.
+    assert curve.get_allowable_cycles(expected * 1.001) < cycles
+
+
+def test_multislope_inverse_floor_below_last_knee():
+    # 10^14/10^10 = 10^4, fourth root 10 < 20, so the limit governs.
+    curve = MultislopeSNCurve("synthetic", [3, 4], [1e12, 1e14], [1e6], 20)
+    np.testing.assert_allclose(curve.get_stress_range(np.array([1e10, 1e6])), [20, 100])
+
+
+def _goodman_engine():
+    from digitalmodel.structural.fatigue.sn_curves import MaterialProperties
+    curve = MultislopeSNCurve("synthetic", [3], [1e12], [],
+                              material=MaterialProperties(400, 300))
+    return engine(custom_sn_curve=curve, mean_stress_correction="goodman")
+
+
+def test_goodman_governing_range_is_observed():
+    result = _goodman_engine().analyze_time_series(HISTORY)
+    stats = result["analysis_statistics"]
+    # Each 0-100 cycle has mean 50: corrected range 100 / (1 - 50/400) = 800/7.
+    assert stats["cycle_statistics"]["max_range"] == 100
+    assert stats["cycle_statistics"]["most_damaging_range"] == 100
+    assert stats["damage_distribution"]["most_damaging_stress"] == pytest.approx(800 / 7)
+
+
+def test_goodman_ranking_uses_corrected_damage():
+    import pandas as pd
+    calc = _goodman_engine()
+    # 100 at mean 50 -> 800/7 = 114.29; 120 at mean -200 -> 120 / 1.5 = 80.
+    cycles = pd.DataFrame({"range": [120., 100.], "mean": [-200., 50.], "count": [1., 1.]})
+    damage = calc.damage_calculator.calculate_damage(cycles, calc.sn_curve)
+    stats = calc._calculate_analysis_statistics(np.asarray(HISTORY, float), cycles, damage)
+    assert stats["cycle_statistics"]["max_range"] == 120
+    assert stats["cycle_statistics"]["most_damaging_range"] == 100
+    assert stats["damage_distribution"]["max_contribution"] == pytest.approx(
+        (800 / 7) ** 3 / 1e12)

@@ -53,3 +53,32 @@ def test_collapse_domain_before_zero_ovality_shortcut(strategy, field, value):
     args[field] = value
     with pytest.raises((TypeError, ValueError), match=field):
         strategy._solve_collapse_pressure(**args)
+
+
+@pytest.mark.parametrize("obj,field,value", [
+    ("geometry", "corrosion_allowance", -.002),
+    ("geometry", "corrosion_allowance", .02),
+    ("geometry", "wall_thickness", .3),
+    ("geometry", "fabrication_tolerance", 1.0),
+    ("material", "smys", -400e6),
+    ("material", "poissons_ratio", .7),
+])
+def test_recheck_pipe_properties_after_change(strategy, obj, field, value):
+    # Unchanged, 24 MPa on a 0.5 m OD, 20 mm wall pipe: hoop 24*0.5/0.04 = 300 MPa,
+    # utilisation ISO 300*1.39/400 = 1.0425 and PD 300/(400*0.72) = 1.041667.
+    # A corrosion allowance of -2 mm would read 22 mm of wall and pass (0.947727, 0.946970).
+    parts = {"geometry": PipeGeometry(.5, .02, 0.0),
+             "material": PipeMaterial("synthetic", 400e6, 500e6)}
+    setattr(parts[obj], field, value)
+    with pytest.raises(ValueError):
+        strategy.run_checks(parts["geometry"], parts["material"],
+                            DesignLoads(24e6), DesignFactors())
+
+
+def test_unchanged_pipe_fails_at_24_mpa(strategy):
+    checks = strategy.run_checks(PipeGeometry(.5, .02, 0.0),
+                                 PipeMaterial("synthetic", 400e6, 500e6),
+                                 DesignLoads(24e6), DesignFactors())
+    name = "pressure_containment" if isinstance(strategy, Iso13623Strategy) else "hoop_stress"
+    expected = 300 * 1.39 / 400 if isinstance(strategy, Iso13623Strategy) else 300 / 288
+    assert checks[name][0] == pytest.approx(expected)

@@ -42,9 +42,14 @@ class Iso13623Strategy:
         loads.validate()
         # Dataclass construction permits bools as numbers. Check before arithmetic.
         finite_values("pipe geometry", [geometry.outer_diameter, geometry.wall_thickness,
-                                        geometry.corrosion_allowance])
-        finite_values("pipe material", [material.smys, material.youngs_modulus,
+                                        geometry.corrosion_allowance,
+                                        geometry.fabrication_tolerance])
+        finite_values("pipe material", [material.smys, material.smts, material.youngs_modulus,
                                         material.poissons_ratio])
+        # A field changed after construction skips the dataclass checks; rerun them.
+        geometry.__post_init__()
+        geometry.validate_remaining_wall()
+        material.__post_init__()
         results = {}
         results["pressure_containment"] = self._check_pressure_containment(geometry, material, loads)
         results["collapse"] = self._check_collapse(geometry, material, loads)
