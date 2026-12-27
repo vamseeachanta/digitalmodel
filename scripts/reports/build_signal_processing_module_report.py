@@ -41,6 +41,9 @@ CHANGES = [{
 }, {
     "revision": "C", "date": "2026-12-26",
     "change": "Round both linearly detrended amplitudes to 14 decimal places for reproducible builds (#6324).",
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": "The counting checks now reject nonfinite data and apply the selected residual policy to text inputs. The worked results are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (

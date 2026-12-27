@@ -30,6 +30,9 @@ CHANGES = [{
         "numeric text and SCF below unity. The calculation shows the actual "
         "knee continuation, histogram duration check and usage margin."
     ),
+}, {
+    "revision": "C", "date": "2026-12-27",
+    "change": "The S-N lookup now rejects missing and non-text identifiers. The worked results for named curves are unchanged.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in ("__init__.py", "touchdown.py", "validation.py")] + [
     f"{PACKAGE}/workflow.py",

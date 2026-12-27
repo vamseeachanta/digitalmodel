@@ -1,7 +1,7 @@
 {
   "report": "Riser fatigue module analysis",
-  "revision": "A",
-  "date": "2026-10-22",
+  "revision": "B",
+  "date": "2026-12-27",
   "changes": [
     {
       "section": "Supplied-response fatigue screening",
@@ -12,6 +12,11 @@
       "section": "Calculation traceability and report reproduction",
       "change": "Independent arithmetic checks, identifier-based location labels, UTF-8 and LF reproduction, and engineering table presentation are added.",
       "reason": "The screening evidence remains reproducible across platforms and input ordering."
+    },
+    {
+      "section": "Calculation traceability",
+      "change": "Refresh the S-N lookup digest after the curve identifier check.",
+      "reason": "The example uses named curves and gives the same damage."
     }
   ]
 }

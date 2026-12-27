@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "4f9705ee727b7cd6ca09548010cfe14f7f85e29118b7c63c81fa24dcea1c17c4",
-    "changes.json": "4b458e3331a850e08de56f0b05a55fbe7396756b9f4598956540a85bc2f2413c",
-    "index.html": "84a6b9be311babc25ee5daccd0f3d57124a1f9d8c38f0241f147fd96dd8ba6d4",
+    "changes.json": "980d5a8a3c40c0142df12d4e451ab05d9e6540104dd3d22fd7bbb4637dd4b193",
+    "index.html": "abf8d34b5ff87f893f69b41288b4f6a6c31b76823737146e67bbd710d0bdb3ab",
     "results.json": "374f2575568041e11f441b1814b65a6b01baaa57ab492201c554036e94b2e867"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,8 +10,8 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_signal_processing_module_report.py": "f19c2b2dfffa4b8057cd5b07c207ac4c6571167429e915dc6e8cdfb53ecf8e9e",
-    "src/digitalmodel/fatigue/counting_contract.py": "3a5f30fecbb1471c35128d460f80b6279e32182e0a21ceddbfa6e2c0ce1021dc",
+    "scripts/reports/build_signal_processing_module_report.py": "6b8c7a65350e632d60f382f529e50c6f11a05f0808bbb97451b79c5feff5a771",
+    "src/digitalmodel/fatigue/counting_contract.py": "74d8a2181dd4a4201cb79e15e2814c130c04065eb71b42db5cbe199ad0b7d5aa",
     "src/digitalmodel/signal_processing/signal_analysis/core/__init__.py": "6412e2726d59b599063613a4cf824fb8b7134d4027cc88e3a2abc2da4dda9048",
     "src/digitalmodel/signal_processing/signal_analysis/core/rainflow.py": "0994b96d6533b691fcce5d233ac28f5a7aa573202eb7796167aa5fc5b04e8e9f",
     "src/digitalmodel/signal_processing/signal_analysis/core/spectral.py": "1dbdb844dd1d43f27afd681cfb5d064ccc41f9d3e1c1ded8235099ccd7c20ff8",

@@ -8,5 +8,10 @@
     "change": "The DFF limit now covers VIV-only segments. The touchdown check refuses numeric text and SCF below unity. The calculation shows the actual knee continuation, histogram duration check and usage margin.",
     "date": "2026-12-26",
     "revision": "B"
+  },
+  {
+    "change": "The S-N lookup now rejects missing and non-text identifiers. The worked results for named curves are unchanged.",
+    "date": "2026-12-27",
+    "revision": "C"
   }
 ]
