@@ -20,11 +20,11 @@ SPEC = kit.ReportSpec(
     title="Well access module analysis",
     subtitle="Age-banded intervention demand, resource-pool loading and lifecycle uptime, dry tree against subsea",
     package=PACKAGE,
-    reviewed_revision="afb48bc57d6e1f6f1e0ec3ab4b6cb1157d4e7161",
+    reviewed_revision="dd571f0c8c3386d68a14023d26873ad63cd23ceb",
     builder="scripts/reports/build_well_access_module_report.py",
     report_test="tests/reporting/test_well_access_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in CORE] + [
-        f"{PACKAGE}/router.py", "examples/workflows/well-access/input.yml",
+        f"{PACKAGE}/router.py", f"{PACKAGE}/demand_projection.py", "examples/workflows/well-access/input.yml",
         "tests/well_access/test_well_access.py",
     ],
     changes=[{"revision": "A", "date": "2026-12-25", "change":
@@ -40,13 +40,31 @@ SPEC = kit.ReportSpec(
               "F2 and F3 fixed. The queue rejects invalid inputs and preserves small overloads. "
               "Separate dry-tree and subsea pools give the mobilisation difference in H4. "
               "The reviewed baseline is the revision B merge (#8524). The manifest hashes "
-              "identify the updated sources pending a new main revision."}],
+              "identify the updated sources pending a new main revision."},
+             {"revision": "D", "date": "2026-12-26", "change":
+              "F4 fixed. WellProgram refuses a boolean, fractional or non-numeric well count, "
+              "and the router refuses a fractional configured count instead of truncating it. "
+              "Section 8 records the three refusals; valid-input values are unchanged. "
+              "The reviewed baseline stays at revision C; the manifest hashes identify the "
+              "updated sources pending a new main revision."},
+             {"revision": "E", "date": "2026-12-27", "change":
+              "The reviewed source revision moves from revision A's commit to the revision D merge "
+              "on main (#8792, dd571f0c), which holds every bound source byte for byte. A test "
+              "checks this against main. Values are unchanged."},
+             {"revision": "F", "date": "2026-12-27", "change":
+              "Part of F5: binds demand_projection.py and checks project_rig_days on a synthetic "
+              "10-well 2020 cohort plus 2 new wells a year, 2023 to 2026, against hand calculation "
+              "H5. No defect found; scenario_rig_days and the shipped scenario YAML stay outside "
+              "the report, with wed_calibration, recovery_comparison and router. Earlier values "
+              "are unchanged."}],
     readme_intro=("inventories the lifecycle core of\n"
                   "`src/digitalmodel/well_access` (age-banded intervention demand, resource-pool\n"
                   "loading and lifecycle uptime), works a synthetic 10-well field for dry-tree and\n"
                   "subsea access against hand calculations and records findings F1 to F5 (F1\n"
-                  "fixed in revision B, F2 and F3 fixed in C, F4 and F5 open). The\n"
-                  "demand projection, calibration, recovery comparison and router modules are\n"
+                  "fixed in revision B, F2 and F3 fixed in C, F4 fixed in D, F5 open;\n"
+                  "revision E names the revision D merge on main as the reviewed source;\n"
+                  "revision F checks `project_rig_days` of the demand projection, H5). The\n"
+                  "scenario runner, calibration, recovery comparison and router modules are\n"
                   "outside this revision. Calibration against field history is `NOT_EVALUATED`."),
 )
 CALIBRATION = {"base_rates": {
@@ -66,7 +84,12 @@ POOLS_SUBSEA = [{"resource_class": "lwi_vessel", "available_days_per_year": 60.0
 PROGRAM = {"n_wells": 10, "field_life_years": 20, "facility_availability": 0.95}
 DEFERRED_LOSS_DAYS = 90.0
 TIGHT_CAPACITY = 25.0
-INPUTS = {"tight_lwi_days_per_year": TIGHT_CAPACITY, "program": PROGRAM,
+# Revision F, demand_projection.project_rig_days: synthetic cohort, curve and pipeline.
+DEMAND_PROJECTION = {"cohorts": {"2020": 10.0}, "duration_days": 20.0, "start_year": 2023,
+                     "end_year": 2026, "new_wells_per_year": 2.0, "age_curve": [
+                         {"age_min_yr": 0, "age_max_yr": 5, "rate_per_well_year": 0.1},
+                         {"age_min_yr": 5, "age_max_yr": 30, "rate_per_well_year": 0.2}]}
+INPUTS = {"demand_projection": DEMAND_PROJECTION, "tight_lwi_days_per_year": TIGHT_CAPACITY, "program": PROGRAM,
           "calibration": CALIBRATION, "multipliers": MULTIPLIERS,
           "pools_dry_tree": POOLS_DRY, "pools_subsea": POOLS_SUBSEA,
           "deferred_loss_per_event_days": DEFERRED_LOSS_DAYS}
@@ -117,6 +140,14 @@ def calculate(scratch):
     def multiplier_refusal(multiplier):
         return refusal(expected_events, replace(program, access_class=AccessClass.SUBSEA_HUB_SPOKE), [lwi], multiplier)
 
+    from digitalmodel.well_access.demand_projection import project_rig_days
+    from digitalmodel.well_access.models import AgeBandRate
+
+    dp = DEMAND_PROJECTION
+    projection = [asdict(r) for r in project_rig_days(
+        {int(k): v for k, v in dp["cohorts"].items()}, [AgeBandRate(**b) for b in dp["age_curve"]],
+        dp["duration_days"], dp["start_year"], dp["end_year"], dp["new_wells_per_year"])]
+
     tight, = compute_resource_demand(
         events, [lwi], [replace(pool, available_days_per_year=TIGHT_CAPACITY)], life,
     )
@@ -138,8 +169,14 @@ def calculate(scratch):
             "mobilisation_lead_days": refusal(compute_resource_demand, events, [lwi],
                                                [replace(pool, mobilisation_lead_days=float("nan"))], life),
         },
+        "f4_refusals": {
+            "n_wells_true": refusal(WellProgram, True, life, AccessClass.DRY_TREE_TLP),
+            "n_wells_2p5": refusal(WellProgram, 2.5, life, AccessClass.DRY_TREE_TLP),
+            "n_wells_string": refusal(WellProgram, "4", life, AccessClass.DRY_TREE_TLP),
+        },
         "mobilisation_delta_days": comparison["deltas"]["mobilisation_delta_days"],
         "tight_lwi": asdict(tight),
+        "demand_projection": projection,
     })
 
 
@@ -169,13 +206,15 @@ def sections(data):
         ("Subsea field uptime U", sub["uptime"]["field_uptime"], "fraction", "[U, H3]"),
         ("Dry-tree field uptime U", dry["uptime"]["field_uptime"], "fraction", "[U, H3]"),
         ("Uptime delta, dry tree minus subsea", data["uptime_delta"], "fraction", "[L, H3]"),
-    ], digits=4)
+    ] + [(f"Projected rig-days {r['year']}", r["rig_days"], "days", "[P, H5]")
+         for r in data["demand_projection"]], digits=4)
     inventory = kit.inventory(PACKAGE, [
         ("models", "Dataclasses: rates in events per well-year, durations and leads in days, availability as a fraction"),
         ("intervention_rates", "age bands, life (years), n_wells, m_access → demand, realized and deferred events"),
         ("resource_queue", "realized events, durations (days), pools (days per year) → demand days, ρ, wait days"),
         ("uptime_rollup", "events, durations, deferred loss (days per event) → f_intervention, f_deferred, U"),
         ("lifecycle_summary", "well program, calibration dict, multiplier table, pools → summary and dry-tree/subsea deltas"),
+        ("demand_projection", "cohorts (first-production year → wells), age bands, days per intervention, years, new wells per year → wells in service, interventions and rig-days per calendar year"),
     ])
     return [
         f"<p>The subsea light-well intervention (LWI) vessel needs {sl['demand_days']:g} days "
@@ -187,7 +226,7 @@ def sections(data):
         f"Uptime is {sub['uptime']['field_uptime']:.4f} subsea and {dry['uptime']['field_uptime']:.4f} "
         "dry tree [H3]. The uptime model excludes queue delays. "
         "Screening result. Verify with a qualified engineer before use.</p>",
-        f"<p>Reviewed source revision (B baseline before F2 and F3): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below. <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p>{inventory}",
+        f"<p>Reviewed source revision (the revision D merge on main, F1 to F4 fixed): <code>{SPEC.reviewed_revision}</code>. The package is a statistical screening engine for well access: intervention demand from age-banded rates (a non-homogeneous Poisson process integrated by band), realized events through an access multiplier, rig and vessel loading, and a lifecycle uptime fraction. It is not a reservoir or flow model, and its rates are inputs. This revision covers the lifecycle core below and, from revision F, <code>project_rig_days</code> of <code>demand_projection</code>. <code>scenario_rig_days</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are follow-ups (F5).</p>{inventory}",
         "<p>All inputs are assumed and synthetic. They are not calibrated rates, durations or access multipliers of any field or fleet.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Well program", "10 wells, 20-year life, A_facility 0.95", "Synthetic"),
@@ -198,6 +237,7 @@ def sections(data):
             ("Subsea pools", "LWI vessel 60 days per year, 20-day lead, batched; MODU 30 days per year, 30-day lead per event", "Synthetic"),
             ("Reduced LWI capacity", "25 days per year, all other subsea inputs unchanged", "Synthetic sensitivity"),
             ("Deferred loss", "90 production days per deferred event", "Synthetic"),
+            ("Demand projection", "10 wells first producing in 2020, 2 new wells a year from 2023; 0.1 per well-year for ages 0–5 years, 0.2 for 5–30; 20 rig-days per intervention; 2023 to 2026", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
         "<p>[R] Demand per well is the integral of the age-banded rate over the field life, Σ rate × (years of the band inside [0, L]); demand = N × that; realized = demand × m with m required to lie in [0, 1]; deferred = demand − realized. Demand is taken as access-neutral (calibrated on dry-tree analogs) and subsea enters only through m. [Q] Each pool sums realized events × duration; mobilisation adds the lead per campaign, one campaign per event, or with batching min(events, life in years); ρ = demand days/(days per year × life) and the screening wait is the excess over capacity. [U] U = A_facility × (1 − f_intervention − f_deferred), with f_intervention = Σ realized × duration/(N × L × 365) and f_deferred = Σ deferred × deferred loss/(N × L × 365), the bracket clipped at 0. [L] <code>run_lifecycle</code> chains the three; <code>compare_architectures</code> runs it twice with pool lists keyed by <code>dry_tree</code> and <code>subsea</code>. The pool model is deterministic and comparative, not a queue simulation.</p>",
         "<p>[H1] LWI per well: 0.15 × 10 + 0.25 × 10 = 4.000 events; workover: 0.03 × 20 = 0.600. Ten wells: 40 and 6. Subsea: 40 × 0.6 = 24 realized, 16 deferred; 6 × 0.5 = 3 realized, 3 deferred. Dry tree realizes all 46.</p>"
@@ -206,7 +246,8 @@ def sections(data):
         "<p>[H4] The dry-tree pools have zero lead. Subsea mobilisation adds "
         "20 × 20 + 3 × 30 − 0 = 490 days [H2]. The base LWI margin is 1200 − 592 = 608 days. "
         "Reducing annual LWI capacity alone gives 25 × 20 = 500 days. "
-        "592/500 = 1.184 exceeds the limit of 1 by 0.184. Excess demand is 592 − 500 = 92 days.</p>",
+        "592/500 = 1.184 exceeds the limit of 1 by 0.184. Excess demand is 592 − 500 = 92 days.</p>"
+        "<p>[H5] [P] Each cohort first producing in year F has age Y − F in year Y and adds wells × rate of its band; new wells enter at age 0 from the start year. 2023: ages 3 (10 wells) and 0 (2), 10 × 0.1 + 2 × 0.1 = 1.2 interventions, 24 rig-days. 2024: 1.0 + 0.2 + 0.2 = 1.4, 28 rig-days. 2025: the 2020 cohort is 5 and moves to 0.2, 2.0 + 3 × 2 × 0.1 = 2.6, 52 rig-days. 2026: 2.0 + 4 × 2 × 0.1 = 2.8, 56 rig-days. Wells in service rise 12, 14, 16 and 18.</p>",
         "<p>The report test [K] compares the delivered results and a fresh run with H1 to H4 at relative tolerance 1e-12 on the module's rounded outputs, and pins the finding probes of section 8. A negative control regenerates a consistent report with a wrong subsea uptime and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The module tests [T] cover the circularity guard, the FrPS assumption flag and determinism.</p>",
         "<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href=\"results.json\">results.json</a>. Outputs are rounded inside the module (events to 4 decimals, days to 2, ρ to 4, f to 6, U to 4). The queue checks capacity before rounding and retains extra precision when rounding would hide an overload.</p>"
         + kit.table(["Quantity", "Value", "Unit", "Source"], numbers, "Table 7.1. Numbers in this report with their sources (section 10)."),
@@ -230,16 +271,23 @@ def sections(data):
         f"<p>The {kit.source_link('examples/workflows/well-access/input.yml', 'workflow example')} "
         "sets <code>comparison.resources.dry_tree</code> and <code>comparison.resources.subsea</code> "
         "separately. The primary run uses <code>resources</code>.</p>"
-        "<p>F4 (open). <code>WellProgram</code> accepts <code>n_wells=True</code> and fractional well counts. F5 (open). <code>demand_projection</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are not reviewed; their results are not established by this report.</p>"
+        "<p>F4 (fixed in D). <code>WellProgram</code> accepted <code>n_wells=True</code> as one well and fractional well counts, and the router truncated a configured 2.5 wells to 2. A well count must now be a whole number.</p>"
+        + kit.table(["Invalid input", "Refusal"], [
+            ("n_wells = True", data["f4_refusals"]["n_wells_true"]),
+            ("n_wells = 2.5", data["f4_refusals"]["n_wells_2p5"]),
+            ("n_wells = \"4\"", data["f4_refusals"]["n_wells_string"]),
+        ], "Table 8.3. F4 probes on the well program.") +
+        "<p>F5 (open, in part). Revision F reviews <code>project_rig_days</code> [H5] and finds no defect. <code>scenario_rig_days</code>, <code>wed_calibration</code>, <code>recovery_comparison</code> and <code>router</code> are not reviewed; their results are not established by this report.</p>"
         "<p>NOT_EVALUATED: the demand rates, durations, multipliers and deferred loss of any real field (calibration is a worldenergydata input); queue dynamics beyond the deterministic excess; production or recovery effects of uptime; economics.</p>",
-        "<p>The next revision should refuse booleans and fractional counts (F4), and then extend the report to the four uncovered modules one at a time (F5).</p>",
+        "<p>The next revision should extend the report to the four uncovered modules one at a time (F5).</p>",
         f"<ul><li>[R] {kit.source_link(PACKAGE + '/intervention_rates.py')}: age-banded demand, realized and deferred events.</li>"
         f"<li>[Q] {kit.source_link(PACKAGE + '/resource_queue.py')}: pool demand days, mobilisation and utilisation.</li>"
         f"<li>[U] {kit.source_link(PACKAGE + '/uptime_rollup.py')}: lifecycle uptime fraction.</li>"
         f"<li>[L] {kit.source_link(PACKAGE + '/lifecycle_summary.py')} and {kit.source_link(PACKAGE + '/models.py')}: orchestration and data models.</li>"
         f"<li>[T] {kit.source_link('tests/well_access/test_well_access.py')}: module tests including refusal, overload and pool checks.</li>"
         f"<li>[K] {kit.source_link(SPEC.report_test)}: hand checks, finding probes, negative control, links and byte rebuild.</li>"
-        "<li>[H1] to [H4] are hand calculations in section 5. The base case reproduces "
+        f"<li>[P] {kit.source_link(PACKAGE + '/demand_projection.py')}: cohort-age projection of interventions and rig-days per calendar year.</li>"
+        "<li>[H1] to [H5] are hand calculations in section 5. The base case reproduces "
         "<a href='https://github.com/vamseeachanta/digitalmodel/blob/afb48bc57d6e1f6f1e0ec3ab4b6cb1157d4e7161/docs/reports/modules/well_access/results.json'>"
         "revision B, subsea.pools.lwi_vessel</a> [H2]. This is a regression check. "
         "An independent published benchmark is not established. No standard edition or clause "

@@ -13,5 +13,20 @@
     "change": "F2 and F3 fixed. The queue rejects invalid inputs and preserves small overloads. Separate dry-tree and subsea pools give the mobilisation difference in H4. The reviewed baseline is the revision B merge (#8524). The manifest hashes identify the updated sources pending a new main revision.",
     "date": "2026-12-26",
     "revision": "C"
+  },
+  {
+    "change": "F4 fixed. WellProgram refuses a boolean, fractional or non-numeric well count, and the router refuses a fractional configured count instead of truncating it. Section 8 records the three refusals; valid-input values are unchanged. The reviewed baseline stays at revision C; the manifest hashes identify the updated sources pending a new main revision.",
+    "date": "2026-12-26",
+    "revision": "D"
+  },
+  {
+    "change": "The reviewed source revision moves from revision A's commit to the revision D merge on main (#8792, dd571f0c), which holds every bound source byte for byte. A test checks this against main. Values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "E"
+  },
+  {
+    "change": "Part of F5: binds demand_projection.py and checks project_rig_days on a synthetic 10-well 2020 cohort plus 2 new wells a year, 2023 to 2026, against hand calculation H5. No defect found; scenario_rig_days and the shipped scenario YAML stay outside the report, with wed_calibration, recovery_comparison and router. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]

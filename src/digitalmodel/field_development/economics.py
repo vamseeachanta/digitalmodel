@@ -59,13 +59,18 @@ from dataclasses import dataclass, field
 from enum import Enum
 from importlib import import_module, resources
 from importlib.util import module_from_spec
-from math import isfinite
+from numbers import Integral
 from pkgutil import iter_modules
-from typing import Callable, Optional
+from typing import TYPE_CHECKING, Callable, Optional
 
 import numpy as np
 
 from .production_profile import ProductionPeriod, _validate_number
+
+if TYPE_CHECKING:
+    from worldenergydata.brazil_anp.analysis.field_economics import ParticipationSchedule
+    from worldenergydata.economics.carbon import CarbonSensitivityResult
+    from worldenergydata.economics.dcf import CashFlowSchedule
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +103,7 @@ class FiscalRegime(str, Enum):
     - US:      ``worldenergydata.eia_us``
     - Norway:  ``worldenergydata.sodir`` (78% marginal)
     - UK:      ``worldenergydata.ukcs`` (RFCT + SC + EPL)
-    - Brazil:  ``worldenergydata.brazil_anp`` (concession + PSA)
+    - Brazil:  ``worldenergydata.brazil_anp`` (illustrative concession)
     - Nigeria: ``worldenergydata.west_africa`` (deepwater PSC)
     """
 
@@ -160,6 +165,25 @@ def _derive_decline_rate_from_eur(
 # ---------------------------------------------------------------------------
 
 
+def _numeric_series(name, values, *, signed=False) -> list[float]:
+    """Check before coercion so text and booleans cannot become amounts."""
+    if isinstance(values, (str, bytes)):
+        raise ValueError(f"{name} requires a numeric sequence")
+    try:
+        items = list(values)
+    except TypeError as exc:
+        raise ValueError(f"{name} requires a numeric sequence") from exc
+    for item in items:
+        _validate_number(name, item, signed=signed)
+    return items
+
+
+def _check_discount(rate: float) -> None:
+    _validate_number("discount_rate", rate)
+    if rate > 1:
+        raise ValueError("discount_rate must be in [0, 1]")
+
+
 @dataclass(frozen=True)
 class AnnualPrices:
     """Realized prices and retained share of sales for one producing year.
@@ -192,6 +216,10 @@ class EconomicsInput:
     year end through field_life_years. The optional price_deck has one entry
     per producing year. Without it, oil earns the flat input price and gas
     earns zero. Production capacity remains the cost estimation basis.
+
+    Brazil is pre-tax unless a worldenergydata ParticipationSchedule is
+    supplied with currency="USD", period="annual" and band limits in dollars.
+    The concession screen does not establish statutory quarterly liability.
     """
 
     # Required
@@ -223,49 +251,23 @@ class EconomicsInput:
     reservoir_recovery_factor: float = 0.15  # Fraction of OOIP used to derive EUR
     production_profile: tuple[ProductionPeriod, ...] | None = None
     price_deck: tuple[AnnualPrices, ...] | None = None
+    brazil_participation_schedule: ParticipationSchedule | None = None
 
     def __post_init__(self) -> None:
-        # Validate host_type against HostType enum values
-        from digitalmodel.field_development.concept_selection import HostType
-        valid_hosts = {h.value for h in HostType}
-        if self.host_type not in valid_hosts:
-            raise ValueError(
-                f"host_type must be one of {sorted(valid_hosts)}, got {self.host_type!r}"
-            )
-        if self.water_depth_m <= 0:
-            raise ValueError(
-                f"water_depth_m must be positive, got {self.water_depth_m!r}"
-            )
-        if self.production_capacity_bopd <= 0:
-            raise ValueError(
-                f"production_capacity_bopd must be positive, got {self.production_capacity_bopd!r}"
-            )
-        if self.oil_price_usd_per_bbl <= 0:
-            raise ValueError(
-                f"oil_price_usd_per_bbl must be positive, got {self.oil_price_usd_per_bbl!r}"
-            )
-        if self.discount_rate < 0 or self.discount_rate > 1:
-            raise ValueError(
-                f"discount_rate must be in [0, 1], got {self.discount_rate!r}"
-            )
-        if self.field_life_years < 1:
-            raise ValueError(
-                f"field_life_years must be >= 1, got {self.field_life_years!r}"
-            )
-        if not (0 < self.reservoir_recovery_factor < 1):
-            raise ValueError(
-                "reservoir_recovery_factor must be in (0, 1), "
-                f"got {self.reservoir_recovery_factor!r}"
-            )
-
-        if self.price_deck is not None:
-            self.price_deck = tuple(self.price_deck)
-            if len(self.price_deck) != self.field_life_years or not all(
-                isinstance(prices, AnnualPrices) for prices in self.price_deck
-            ):
-                raise ValueError("price_deck requires one AnnualPrices per producing year")
+        try:
+            self.fiscal_regime = FiscalRegime(self.fiscal_regime)
+        except ValueError as exc:
+            raise ValueError(f"invalid fiscal_regime {self.fiscal_regime!r}") from exc
+        self.decline_type = DeclineType(self.decline_type)
+        for name in ("price_deck", "production_profile"):
+            items = getattr(self, name)
+            if items is not None:
+                try:
+                    setattr(self, name, tuple(items))
+                except TypeError as exc:
+                    raise ValueError(f"{name} requires a sequence") from exc
+        self._validate_inputs()
         if self.production_profile is not None:
-            self.production_profile = tuple(self.production_profile)
             _annual_volumes(self.production_profile, self.field_life_years)
 
         # EUR-based decline rate derivation — only fires when caller did NOT
@@ -290,24 +292,59 @@ class EconomicsInput:
         if self.decline_type == DeclineType.LINEAR and self.decline_rate is None:
             self.decline_rate = 0.0
 
-        # Decline curve validation
-        if not isinstance(self.decline_type, DeclineType):
-            self.decline_type = DeclineType(self.decline_type)
-        if self.decline_type != DeclineType.LINEAR and (
-            self.decline_rate is None or self.decline_rate <= 0
+        if self.decline_type != DeclineType.LINEAR and not self.decline_rate:
+            raise ValueError(f"decline_rate must be > 0 for {self.decline_type.value} decline")
+
+    def _validate_inputs(self) -> None:
+        """Recheck mutable inputs at evaluation as well as construction."""
+        from .concept_selection import HostType
+
+        if not isinstance(self.host_type, str) or self.host_type not in {h.value for h in HostType}:
+            raise ValueError(f"invalid host_type {self.host_type!r}")
+        if not isinstance(self.field_name, str) or not self.field_name.strip():
+            raise ValueError("field_name must be nonempty text")
+        if not isinstance(self.fiscal_regime, FiscalRegime):
+            raise ValueError(f"invalid fiscal_regime {self.fiscal_regime!r}")
+        for name in ("water_depth_m", "production_capacity_bopd", "oil_price_usd_per_bbl"):
+            value = getattr(self, name)
+            _validate_number(name, value)
+            if value <= 0:
+                raise ValueError(f"{name} must be positive")
+        _check_discount(self.discount_rate)
+        years = self.field_life_years
+        if isinstance(years, bool) or not isinstance(years, Integral) or years < 1:
+            raise ValueError("field_life_years must be a positive integer")
+        self.field_life_years = int(years)
+        if self.price_deck is not None and (
+            len(self.price_deck) != years
+            or not all(isinstance(prices, AnnualPrices) for prices in self.price_deck)
         ):
-            raise ValueError(
-                f"decline_rate must be > 0 for {self.decline_type.value} decline, "
-                f"got {self.decline_rate!r}"
-            )
-        if self.decline_type == DeclineType.HYPERBOLIC:
-            # b=1 is the harmonic limit and is physically valid (reduces to
-            # 1/(1+Dt)), so the upper bound is inclusive.
-            if not (0 < self.b_factor <= 1):
-                raise ValueError(
-                    f"b_factor must be in (0, 1] for hyperbolic decline, "
-                    f"got {self.b_factor!r}"
-                )
+            raise ValueError("price_deck requires one AnnualPrices per producing year")
+        if not isinstance(self.decline_type, DeclineType):
+            raise ValueError("invalid decline_type")
+        if self.decline_type != DeclineType.LINEAR and self.decline_rate is None:
+            raise ValueError("decline_rate is required for nonlinear decline")
+        for name in ("reservoir_size_mmbbl", "opex_usd_per_bbl", "capex_usd_mm",
+                     "abex_usd_mm", "carbon_cost_usd_per_tonne", "decline_rate"):
+            value = getattr(self, name)
+            if value is not None:
+                _validate_number(name, value)
+        if self.reservoir_size_mmbbl == 0:
+            raise ValueError("reservoir_size_mmbbl must be positive")
+        _validate_number("reservoir_recovery_factor", self.reservoir_recovery_factor)
+        if not 0 < self.reservoir_recovery_factor < 1:
+            raise ValueError("reservoir_recovery_factor must be in (0, 1)")
+        _validate_number("b_factor", self.b_factor)
+        if self.b_factor > 1:
+            raise ValueError("b_factor must be in [0, 1]")
+        if self.decline_type == DeclineType.HYPERBOLIC and self.b_factor == 0:
+            raise ValueError("b_factor must be in (0, 1] for hyperbolic decline")
+
+
+def _check_scenario(inp: EconomicsInput) -> None:
+    if not isinstance(inp, EconomicsInput):
+        raise ValueError("inp must be an EconomicsInput")
+    inp._validate_inputs()
 
 
 # ---------------------------------------------------------------------------
@@ -452,7 +489,7 @@ def _resolve_capex_adapter() -> Callable[[EconomicsInput], tuple[float, str]]:
                     f"worldenergydata.cost.CostPredictor "
                     f"({predictor._n_train} projects)"
                 )
-        except (ImportError, Exception):
+        except ImportError:
             pass
 
         # --- Fallback: digitalmodel GoM benchmark ---
@@ -558,7 +595,7 @@ def internal_rates_of_return(cash_flows) -> list[float]:
     to zero. A stream that changes sign more than once, such as one that ends
     with an abandonment (ABEX) cost, can have several. A repeated root is one rate.
     """
-    values = np.asarray(cash_flows, dtype=float)
+    values = np.asarray(_numeric_series("cash_flows", cash_flows, signed=True), dtype=float)
     if not (np.any(values > 0) and np.any(values < 0)):
         return []
     roots = np.roots(values[::-1])
@@ -583,6 +620,9 @@ def select_internal_rate(rates: list[float]) -> tuple[float, list[float]]:
     Raises:
         ValueError: If there is no rate, or no unique one. The message lists them.
     """
+    rates = _numeric_series("rates", rates, signed=True)
+    if any(rate <= -1 for rate in rates):
+        raise ValueError("rates must exceed -1")
     if not rates:
         raise ValueError("no rate gives a net present value of zero")
     chosen = rates if len(rates) == 1 else [r for r in rates if r >= _ZERO_RATE]
@@ -601,6 +641,7 @@ def _numpy_financial_metrics(cashflows: np.ndarray, discount_rate: float) -> dic
     only one at or above zero; otherwise ``irr_annual`` is None and
     ``irr_error`` gives the reason (#5235).
     """
+    # NumPy Financial 1.0.0, npv, Notes (first cash flow at time zero).
     n = len(cashflows)
     t = np.arange(n, dtype=float)
     discount_factors = (1.0 + discount_rate) ** t
@@ -756,6 +797,11 @@ def _annual_sales(inp: EconomicsInput) -> list[tuple[float, float]]:
     return sales
 
 
+def _capex_fractions(years: int) -> tuple[float, ...]:
+    """Assumed screening phasing. Settle any outstanding CAPEX by shutdown."""
+    return (0.30, 0.70) if years == 1 else (0.30, 0.50, 0.20)
+
+
 def _build_annual_cashflows(
     inp: EconomicsInput,
     capex_mm: float,
@@ -765,7 +811,7 @@ def _build_annual_cashflows(
     """Build a simplified annual cashflow array for screening-level evaluation.
 
     Assumptions:
-    - Year 0-2: CAPEX spread 30/50/20
+    - Year 0-2: CAPEX spread 30/50/20 (30/70 for a one-year life)
     - Year 1 onwards: supplied profile or screening decline model
     - Final year: ABEX
     - Carbon cost applied if provided
@@ -773,11 +819,8 @@ def _build_annual_cashflows(
     n = inp.field_life_years
     cashflows = np.zeros(n + 1)  # year 0..n
 
-    # CAPEX spread: 30% year 0, 50% year 1, 20% year 2
-    capex_schedule = [0.30, 0.50, 0.20]
-    for i, frac in enumerate(capex_schedule):
-        if i <= n:
-            cashflows[i] -= capex_mm * frac
+    for i, frac in enumerate(_capex_fractions(n)):
+        cashflows[i] -= capex_mm * frac
 
     # Revenue and OPEX from year 1 onwards
     sales = _annual_sales(inp)
@@ -817,7 +860,7 @@ def _resolve_fiscal_calculator(
 
     Returns a callable ``(revenue_mm, opex_mm, capex_mm, prod_rate_bpd) ->
     government_take_mm`` or ``None`` if the regime's worldenergydata module
-    is unavailable.
+    is unavailable or the Brazil participation schedule is absent.
     """
     regime = inp.fiscal_regime
 
@@ -847,14 +890,26 @@ def _resolve_fiscal_calculator(
             return _uk
 
         if regime == FiscalRegime.Brazil:
+            schedule = inp.brazil_participation_schedule
+            if schedule is None:
+                return None
             from worldenergydata.brazil_anp.analysis.field_economics import (
                 ConcessionRegime,
+                ParticipationSchedule,
             )
 
+            if not isinstance(schedule, ParticipationSchedule):
+                raise ValueError("brazil_participation_schedule requires a ParticipationSchedule")
             fiscal = ConcessionRegime()
 
             def _br(rev: float, opex: float, capex: float, pr: float) -> float:
-                return fiscal.calculate(rev, opex, capex, pr).total_government_take
+                # The schedule thresholds are in USD. The facade uses USD MM.
+                result = fiscal.calculate(
+                    rev * 1e6, opex * 1e6, capex * 1e6, pr,
+                    participation_schedule=schedule, currency="USD", period="annual",
+                )
+                _validate_number("government_take", result.total_government_take)
+                return result.total_government_take / 1e6
 
             return _br
 
@@ -884,12 +939,12 @@ def _resolve_fiscal_calculator(
                 taxable = rev - opex - capex
                 if taxable <= 0:
                     return 0.0
-                taxes = calc_obj.calculate_taxes(taxable)
-                return sum(taxes.values())
+                # The breakdown also contains both components and a unitless rate.
+                return calc_obj.calculate_taxes(taxable)["total_tax"]
 
             return _no
 
-    except (ImportError, Exception):
+    except ImportError:
         return None
 
     return None
@@ -916,7 +971,7 @@ def _apply_fiscal_regime(
     adjusted = cashflows.copy()
     sales = _annual_sales(inp)
 
-    capex_schedule = [0.30, 0.50, 0.20]
+    capex_schedule = _capex_fractions(n)
 
     for yr in range(n + 1):
         prod_factor, revenue_usd = sales[yr]
@@ -934,12 +989,9 @@ def _apply_fiscal_regime(
 
         prod_rate_yr = inp.production_capacity_bopd * prod_factor
 
-        try:
-            gov_take = calc(revenue_yr, opex_yr, capex_yr, prod_rate_yr)
-            if gov_take > 0:
-                adjusted[yr] -= gov_take
-        except Exception:
-            continue  # skip year on calculation error
+        gov_take = calc(revenue_yr, opex_yr, capex_yr, prod_rate_yr)
+        _validate_number(f"government_take for year {yr}", gov_take)
+        adjusted[yr] -= gov_take
 
     return adjusted
 
@@ -966,6 +1018,7 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
     EconomicsResult
         Complete economics evaluation with cost breakdown and financial metrics.
     """
+    _check_scenario(inp)
     # --- Cost estimation ---
     if inp.capex_usd_mm is not None:
         capex_mm = inp.capex_usd_mm
@@ -974,7 +1027,9 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
         capex_adapter = _resolve_capex_adapter()
         capex_mm, capex_source = capex_adapter(inp)
 
+    _validate_number("capex_usd_mm", capex_mm)
     opex_mm_yr = _estimate_opex_mm_per_yr(inp)
+    _validate_number("opex_usd_mm_per_yr", opex_mm_yr)
 
     if inp.abex_usd_mm is not None:
         abex_mm = inp.abex_usd_mm
@@ -982,7 +1037,8 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
     else:
         abex_adapter = _resolve_abex_adapter()
         abex_mm, abex_source = abex_adapter(inp)
-        if abex_mm <= 0:
+        _validate_number("abex_usd_mm", abex_mm)
+        if abex_mm == 0:
             # Fallback: 7% of CAPEX as rule-of-thumb
             abex_mm = capex_mm * 0.07
             abex_source = "Rule-of-thumb (7% of CAPEX)"
@@ -1007,20 +1063,45 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
     # --- Financial metrics ---
     financial_adapter = _resolve_financial_adapter()
 
+    def checked_metrics(flows):
+        if not np.isfinite(flows).all():
+            raise ValueError("cashflows must be finite")
+        result = financial_adapter(flows, inp.discount_rate)
+        if not isinstance(result, dict):
+            raise ValueError("financial metrics must include npv")
+        _validate_number("npv", result.get("npv"), signed=True)
+        # worldenergydata.fdas reports +inf for an investment never recovered
+        # and NaN for MIRR without both signs. Confirm each against the flows.
+        result = result.copy()
+        payback = result.get("payback_years")
+        if isinstance(payback, (float, np.floating)) and np.isposinf(payback):
+            cumulative = np.cumsum(flows)
+            negative = np.flatnonzero(cumulative < 0)
+            if negative.size and np.all(cumulative[negative[0]:] < 0):
+                result["payback_years"] = None
+        mirr = result.get("mirr_annual")
+        if isinstance(mirr, (float, np.floating)) and np.isnan(mirr):
+            if not (np.any(flows > 0) and np.any(flows < 0)):
+                result["mirr_annual"] = None
+        for name in ("irr_annual", "mirr_annual", "payback_years"):
+            if result.get(name) is not None:
+                _validate_number(name, result[name], signed=name != "payback_years")
+        return result
+
     # Pre-tax metrics (only computed when fiscal adjustment is applied)
     pre_tax_npv: Optional[float] = None
     pre_tax_irr: Optional[float] = None
     pre_tax_dict: dict = {}
     if fiscal_applied:
-        pre_tax_dict = financial_adapter(cashflows, inp.discount_rate)
-        pre_tax_npv = pre_tax_dict.get("npv", 0.0) or 0.0
+        pre_tax_dict = checked_metrics(cashflows)
+        pre_tax_npv = pre_tax_dict["npv"]
         pre_tax_irr = pre_tax_dict.get("irr_annual")
 
     # Post-tax metrics (or pre-tax if fiscal was not applied)
-    metrics_dict = financial_adapter(post_tax_cashflows, inp.discount_rate)
+    metrics_dict = checked_metrics(post_tax_cashflows)
 
     metrics = EvaluationMetrics(
-        npv_usd_mm=metrics_dict.get("npv", 0.0) or 0.0,
+        npv_usd_mm=metrics_dict["npv"],
         irr=metrics_dict.get("irr_annual"),
         mirr=metrics_dict.get("mirr_annual"),
         payback_years=metrics_dict.get("payback_years"),
@@ -1043,8 +1124,14 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
         f"{inp.host_type} at {inp.water_depth_m:.0f} m; "
         f"regime={inp.fiscal_regime.value}; "
         f"{pricing}; "
-        f"discount rate={inp.discount_rate:.0%}."
+        f"discount rate={inp.discount_rate:.0%}. "
+        + ("Fiscal adjustment applied." if fiscal_applied else "Pre-tax only. Tax not evaluated.")
     )
+    if inp.fiscal_regime == FiscalRegime.Brazil:
+        if inp.brazil_participation_schedule is None:
+            basis += " No Brazil participation schedule supplied."
+        elif fiscal_applied:
+            basis += " Illustrative concession with an annual USD participation schedule."
 
     return EconomicsResult(
         field_name=inp.field_name,
@@ -1104,10 +1191,15 @@ def build_economics_schedule(
         is not importable, so the year cannot be applied. The schedule holds
         amounts only, so 2024 figures are never returned for another year.
     ValueError
-        If ``money_year`` is not an integer year or, with the worldenergydata
+        If ``money_year`` is outside 1970 to 2040, not an integer or, with the worldenergydata
         cost index importable, not covered by it.
     """
-    from worldenergydata.economics.dcf import CashFlowSchedule
+    _check_scenario(inp)
+    for name, value in (("capex_usd_mm", capex_usd_mm),
+                        ("opex_usd_mm_per_yr", opex_usd_mm_per_yr),
+                        ("abex_usd_mm", abex_usd_mm)):
+        if value is not None:
+            _validate_number(name, value)
 
     from ._money_year import HELD_BASIS_YEAR as _HELD_BASIS_YEAR
     from ._money_year import restatement
@@ -1115,6 +1207,7 @@ def build_economics_schedule(
     # Validate the year before any cost is estimated, even when every cost is
     # supplied and nothing is restated.
     money = restatement(money_year)
+    from worldenergydata.economics.dcf import CashFlowSchedule
 
     def _refuse_unrestated(cost: str) -> None:
         # The schedule carries amounts only, no basis text, so a requested
@@ -1139,21 +1232,24 @@ def build_economics_schedule(
             capex_usd_mm = inp.capex_usd_mm
         else:
             capex_usd_mm, capex_source = _resolve_capex_adapter()(inp, money_year)
+            _validate_number("capex_usd_mm", capex_usd_mm)
             if capex_source.startswith("digitalmodel GoM benchmark"):
                 _refuse_unrestated("CAPEX")
 
     if opex_usd_mm_per_yr is None:
         opex_usd_mm_per_yr = _estimate_opex_mm_per_yr(inp, money_year)
+        _validate_number("opex_usd_mm_per_yr", opex_usd_mm_per_yr)
 
     if abex_usd_mm is None:
         if inp.abex_usd_mm is not None:
             abex_usd_mm = inp.abex_usd_mm
         else:
             abex_usd_mm, _ = _resolve_abex_adapter()(inp)
-            if abex_usd_mm <= 0:
+            _validate_number("abex_usd_mm", abex_usd_mm)
+            if abex_usd_mm == 0:
                 abex_usd_mm = capex_usd_mm * 0.07
 
-    # --- Build per-year arrays (USD MM) ---
+    # --- Build per-year arrays (USD) ---
     years = list(range(n + 1))
     capex_arr = [0.0] * (n + 1)
     revenue_arr = [0.0] * (n + 1)
@@ -1161,11 +1257,8 @@ def build_economics_schedule(
     carbon_arr = [0.0] * (n + 1)
     emission_arr = [0.0] * (n + 1)
 
-    # CAPEX spread: 30/50/20 in years 0-2
-    capex_schedule = [0.30, 0.50, 0.20]
-    for i, frac in enumerate(capex_schedule):
-        if i <= n:
-            capex_arr[i] = capex_usd_mm * frac * 1_000_000.0  # to USD
+    for i, frac in enumerate(_capex_fractions(n)):
+        capex_arr[i] = capex_usd_mm * frac * 1_000_000.0  # to USD
 
     # ABEX in final year
     capex_arr[n] += abex_usd_mm * 1_000_000.0
@@ -1186,6 +1279,10 @@ def build_economics_schedule(
         carbon_price = inp.carbon_cost_usd_per_tonne or 0.0
         carbon_arr[yr] = emissions * carbon_price
 
+    for name, amounts in (("capex", capex_arr), ("revenue", revenue_arr), ("opex", opex_arr),
+                          ("carbon_cost", carbon_arr), ("emissions", emission_arr)):
+        for amount in amounts:
+            _validate_number(name, amount)
     return CashFlowSchedule(
         years=years,
         capex=capex_arr,
@@ -1229,11 +1326,16 @@ def carbon_sensitivity(
     ImportError
         If ``worldenergydata.economics.carbon`` is not available.
     """
+    _check_scenario(inp)
+    rate = discount_rate if discount_rate is not None else inp.discount_rate
+    _check_discount(rate)
+    prices = ([0, 25, 50, 75, 100, 150, 200] if carbon_prices is None
+              else _numeric_series("carbon_prices", carbon_prices))
+    if not prices:
+        raise ValueError("carbon_prices must contain at least one price")
     from worldenergydata.economics.carbon import carbon_npv_curve
 
     schedule = build_economics_schedule(inp)
-    rate = discount_rate if discount_rate is not None else inp.discount_rate
-    prices = carbon_prices or [0, 25, 50, 75, 100, 150, 200]
     return carbon_npv_curve(schedule, rate, prices)
 
 
@@ -1272,6 +1374,7 @@ def decline_sensitivity(
     bracket. No crossing yields None; no extrapolation is performed. All
     NPVs use the evaluator's USD MM units and existing fiscal/adapter rules.
     """
+    _check_scenario(inp)
     if inp.production_profile is not None:
         raise ValueError("Cannot sweep decline with a fixed production_profile")
     try:
@@ -1281,19 +1384,13 @@ def decline_sensitivity(
     if model == DeclineType.LINEAR:
         raise ValueError("decline_type must be exponential, hyperbolic or harmonic")
 
-    rates = list(decline_rates) if decline_rates is not None else [
+    rates = _numeric_series("decline_rates", decline_rates) if decline_rates is not None else [
         0.05, 0.10, 0.15, 0.20, 0.25, 0.30,  # issue #1777 default grid
     ]
-    if any(not isfinite(rate) or rate < 0 for rate in rates):
-        raise ValueError("decline_rates must contain finite nonnegative rates")
     rates.sort()
 
     rate = inp.discount_rate if discount_rate is None else discount_rate
-    for value in (inp.discount_rate, rate):
-        if not isfinite(value) or not 0 <= value <= 1:
-            raise ValueError("discount_rate must be finite and in [0, 1]")
-    if model == DeclineType.HYPERBOLIC and not 0 < inp.b_factor <= 1:
-        raise ValueError("b_factor must be in (0, 1] for hyperbolic decline")
+    _check_discount(rate)
 
     base_npv = evaluate_economics(deepcopy(inp)).metrics.npv_usd_mm
     npvs: list[float] = []

@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from digitalmodel.field_development.concept_screening import (
@@ -289,3 +291,30 @@ class TestCapexProvenance:
         norms = {row.host_type: row.axes.norm["capex"] for row in overridden.ranked}
         assert norms[cheap.host_type] == 0
         assert norms[expensive.host_type] == 100
+
+
+def test_depth_gate_excludes_higher_scoring_host(spec):
+    result = screen_concepts(replace(spec, water_depth_m=2000), candidates=[HostType.TLP, HostType.FPSO])
+    assert result.selected == HostType.FPSO
+    assert result.ranked[0].composite == pytest.approx(14.1)
+    assert screen_concepts(replace(spec, water_depth_m=3100)).selected is None
+
+
+@pytest.mark.parametrize("changes", [dict(reservoir_size_mmbbl=float("nan")),
+                                     dict(workover_frequency_per_well_decade=-1),
+                                     dict(workover_frequency_per_well_decade=float("inf"))])
+def test_invalid_prospect_cannot_rank(spec, changes):
+    with pytest.raises(ValueError):
+        screen_concepts(replace(spec, **changes))
+
+
+@pytest.mark.parametrize("bad", [float("nan"), -95, 0, True])
+def test_bad_benchmark_cannot_rank(spec, bad):
+    with pytest.raises(ValueError, match="benchmark"):
+        screen_concepts(spec, bsee_benchmark=bad)
+
+
+@pytest.mark.parametrize("bad", [True, None])
+def test_explicit_invalid_cost_is_not_a_default(spec, bad):
+    with pytest.raises(ValueError, match="capex_override"):
+        screen_concepts(spec, capex_override={"FPSO": bad})
