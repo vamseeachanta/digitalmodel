@@ -76,12 +76,10 @@ that report prints ``h/D < 0.5`` over both coefficient columns, so only the
 first column, ``0 < h/D < 0.5``, is applied; deeper trenches are not
 established.
 
-``typical_hang_off_angle_screen`` compares hang-off angles (from vertical)
-with the range a 2007 MMS TA&R project 572 report gives as typical for SCRs,
-8 to 24 deg (page 24 of 98, section 7.2). The range is industry practice as
-the report states it, not a design limit: an angle outside it is flagged, not
-refused. The Orcina A05 semisubmersible rows (7 deg, vessel axes) lie 1 deg
-below it.
+``typical_hang_off_angle_screen`` assumes a range of 8 to 24 deg and a
+vertical reference axis. Neither is established from MMS TA&R project 572,
+section 7.2. The screen flags the Orcina A05 semisubmersible rows (7 deg,
+vessel axes) as 1 deg below the assumed range.
 
 Not covered (see #7289): as-built field configurations, TLP hosts,
 site soil at a named field, ranges wider than those design bases, and in the modular writer the source's
@@ -643,8 +641,9 @@ TYPICAL_HANG_OFF_ANGLE_RANGE: dict[str, Any] = {
     "minimum_deg": 8.0,
     "maximum_deg": 24.0,
     "axes": "from vertical",
-    "status": "cited",
-    "basis": "industry practice as the report states it; not a design limit",
+    "status": "assumed",
+    "axes_status": "assumed",
+    "basis": "Screening assumption only. The cited range and axis are not established.",
     "citation": {
         "title": "Deepwater Riser Design, Fatigue Life and Standards Study Report",
         "publisher": "J P Kenny, Inc., prepared for the US Department of the Interior, "
@@ -659,16 +658,16 @@ TYPICAL_HANG_OFF_ANGLE_RANGE: dict[str, Any] = {
 
 
 def typical_hang_off_angle_screen(angles_deg) -> dict[str, Any]:
-    """Flag SCR hang-off angles outside the cited typical range (#7289).
+    """Flag SCR hang-off angles outside an assumed range (#7289).
 
     ``angles_deg`` are hang-off angles from vertical, in degrees, each in
-    ``[0, 90)``. The range is ``TYPICAL_HANG_OFF_ANGLE_RANGE`` (8 to 24 deg,
-    MMS TA&R project 572 report, page 24 of 98, section 7.2), bounds included.
+    ``[0, 90)``. Both the vertical axis and the inclusive range of 8 to 24 deg
+    are assumed pending verification of MMS TA&R project 572, section 7.2.
     Each entry of ``angles`` holds the angle, ``within_typical_range`` and
     ``outside_by_deg`` (0 inside, else the distance to the nearer bound);
-    ``outside`` lists the angles outside, in input order. An angle outside is
-    not refused: the range is typical practice, not a criterion. Catalogue
-    angles in vessel axes (``data/scr_configurations``) exclude host trim.
+    ``outside`` lists the angles outside, in input order. The screen sets no
+    design limit. Catalogue angles in vessel axes (``data/scr_configurations``)
+    exclude host trim.
     """
     values = list(angles_deg)
     if not values:
@@ -690,7 +689,8 @@ def typical_hang_off_angle_screen(angles_deg) -> dict[str, Any]:
         "axes": TYPICAL_HANG_OFF_ANGLE_RANGE["axes"],
         "angles": angles,
         "outside": [a["angle_deg"] for a in angles if not a["within_typical_range"]],
-        "source": TYPICAL_HANG_OFF_ANGLE_RANGE["citation"]["locator"],
+        "source": "Range and axis assumed pending verification of MMS TA&R 572, "
+                  + TYPICAL_HANG_OFF_ANGLE_RANGE["citation"]["locator"],
     }
 
 

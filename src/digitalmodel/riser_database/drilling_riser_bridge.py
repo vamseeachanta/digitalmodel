@@ -185,6 +185,9 @@ def _stream_order_raw_train(wave: dict[str, Any]) -> list[dict[str, Any]] | None
     if "stream_function_order" not in wave:
         return None
     order = wave["stream_function_order"]
+    # The catalogue reader scales B01's integral order to a float.
+    if isinstance(order, float) and order.is_integer():
+        order = int(order)
     if isinstance(order, bool) or not isinstance(order, int) or order < 1:
         raise ValueError(f"wave stream function order must be a positive integer, got {order!r}")
     if wave["type"] != "dean_stream":

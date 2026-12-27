@@ -273,15 +273,17 @@ def test_case_wave_carries_the_source_stream_function_order():
     assert wave["stream_function_order"] == 5
 
 
-def test_case_stream_function_order_reaches_the_generated_model(tmp_path):
+@pytest.mark.parametrize("order", [5.0, 9])
+def test_case_stream_function_order_reaches_the_generated_model(tmp_path, order):
     case = drs.base_case_spec(ROW)
-    case["environment"]["wave"]["stream_function_order"] = 9  # not the generator default 5
+    case["environment"]["wave"]["stream_function_order"] = order
     data = bridge_mod.to_modular_spec(case, bridge=_bridge())
     ModularModelGenerator.from_spec(ProjectInputSpec(**data)).generate(tmp_path)
     env = yaml.safe_load((tmp_path / "includes" / "03_environment.yml").read_text())["Environment"]
     train = env["WaveTrains"][0]
     assert train["WaveType"] == "Dean stream"
-    assert train["WaveStreamFunctionOrder"] == 9
+    assert train["WaveStreamFunctionOrder"] == order
+    assert type(train["WaveStreamFunctionOrder"]) is int
     assert (train["WaveHeight"], train["WavePeriod"], train["WaveDirection"]) == (1.5, 8.0, 180.0)
 
 
