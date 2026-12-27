@@ -33,6 +33,9 @@ class FrequencyFilter:
         self.filter_type = filter_type
         self.order = order
         self.last_filter = None
+        # Second-order sections of the last filter, when it was designed as
+        # sections; its response is evaluated from them (see bandstop_filter).
+        self.last_sos = None
     
     def design_filter(self, cutoff_freq: Union[float, Tuple[float, float]],
                      sampling_rate: float,
@@ -89,6 +92,7 @@ class FrequencyFilter:
             raise ValueError(f"Unknown filter type: {self.filter_type}")
         
         self.last_filter = (b, a)
+        self.last_sos = None
         logger.info(f"Designed {self.filter_type} {btype} filter, order={self.order}")
         
         return b, a
@@ -279,7 +283,10 @@ class FrequencyFilter:
             sos = scipy.signal.butter(
                 self.order, (low_freq, high_freq), btype="bandstop", fs=sampling_rate, output="sos"
             )
+            # sos2tf is kept for callers that read last_filter, but its
+            # polynomial is ill-conditioned; the response uses the sections.
             self.last_filter = scipy.signal.sos2tf(sos)
+            self.last_sos = sos
             apply = scipy.signal.sosfiltfilt if zero_phase else scipy.signal.sosfilt
             return apply(sos, signal)
 
@@ -369,6 +376,8 @@ class FrequencyFilter:
         if b is None or a is None:
             if self.last_filter is None:
                 raise ValueError("No filter designed yet")
+            if self.last_sos is not None:
+                return scipy.signal.sosfreqz(self.last_sos, worN=worN, fs=fs)
             b, a = self.last_filter
         
         w, h = scipy.signal.freqz(b, a, worN=worN, fs=fs)

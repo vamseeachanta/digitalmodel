@@ -68,3 +68,17 @@ def test_bandstop_dc():
     # A constant is entirely at 0 Hz, outside the 2 to 5 Hz stop band.
     out = FrequencyFilter().bandstop_filter(np.ones(2000), 2, 5, 1000)
     np.testing.assert_allclose(out, 1., atol=1e-9)
+
+
+def test_bandstop_response():
+    # Response from the sections: unity at 0 Hz (pass band) and a stop-band
+    # gain near 1.5e-4 at 3 Hz. The sos2tf polynomial gave 1.46 and 0.44.
+    filt = FrequencyFilter()
+    filt.bandstop_filter(np.ones(2000), 2, 5, 1000)
+    w, h = filt.get_frequency_response(fs=1000, worN=1000)
+    assert w[0] == 0 and w[6] == 3  # 0.5 Hz spacing
+    assert abs(h[0]) == pytest.approx(1, abs=1e-9)
+    assert abs(h[6]) < 1e-3
+    # A later polynomial design drops the stored sections.
+    filt.design_filter(5, 1000, btype="lowpass")
+    assert filt.last_sos is None
