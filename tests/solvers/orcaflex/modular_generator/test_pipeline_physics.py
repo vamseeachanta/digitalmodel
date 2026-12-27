@@ -5,7 +5,7 @@ import math
 import pytest
 import yaml
 
-from digitalmodel.solvers.orcaflex.modular_generator.builders.buoys_builder import BuoysBuilder
+from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
 from digitalmodel.solvers.orcaflex.modular_generator.builders.context import BuilderContext
 from digitalmodel.solvers.orcaflex.modular_generator.builders.lines_builder import LinesBuilder
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
@@ -135,18 +135,22 @@ def test_no_fixed_radius_correction(tmp_path, pipe):
     assert "0.2-0.4" not in base["touchdown_assumption"]
 
 
-@pytest.mark.parametrize("floating,stations", [(False, [20, 40, 60]), (True, [100, 110, 120, 130, 140])])
-def test_one_module_per_station(pipe, floating, stations):
+@pytest.mark.parametrize("floating,stations", [
+    (False, [20, 40, 60]), (False, [100, 110, 120, 130, 140]), (True, [100, 110, 120, 130, 140]),
+])
+def test_one_module_per_station(tmp_path, pipe, floating, stations):
     # Orcina, Line data, Attachments. The parent is itself connected to the line.
     spec = model(pipe, floating, buoyancy_modules={
         "spacing": stations[1] - stations[0], "properties": {"volume": 1},
         "start_arc_length": stations[0], "end_arc_length": stations[-1]})
-    context = BuilderContext()
-    builder = BuoysBuilder(spec, context)
-    assert builder.should_generate()
-    parent, = [b for b in builder.build()["6DBuoys"] if b["Name"] == "BM"]
+    output = tmp_path / "model"
+    ModularModelGenerator.from_spec(spec).generate(output)
+    includes = output / "includes"
+    buoys = yaml.safe_load((includes / "08_buoys.yml").read_text())["6DBuoys"]
+    parent, = [b for b in buoys if b["Name"] == "BM"]
     assert parent["Connection"] == "Pipe"
-    clones = LinesBuilder(spec, context).build()["Lines"][0]["Attachments"]
+    lines = yaml.safe_load((includes / "07_lines.yml").read_text())["Lines"]
+    clones = lines[0]["Attachments"]
     assert all(a["AttachmentType"] == "BM" for a in clones)
     assert [parent["InitialPosition"][2], *[a["AttachmentPosition"][2] for a in clones]] == stations
 

@@ -512,6 +512,10 @@ def test_buoyancy_modules_include_the_last_position(start, end, spacing, count):
             start_arc_length=start, end_arc_length=end, spacing=spacing)),
         get_total_pipeline_length=lambda: 10.0,
     )
+    if end < start:
+        with pytest.raises(ValueError, match="Buoyancy zone"):
+            ProjectInputSpec.get_buoyancy_module_positions(spec)
+        return
     positions = ProjectInputSpec.get_buoyancy_module_positions(spec)
     assert positions == [round(start + i * spacing, 6) for i in range(count)]
 
