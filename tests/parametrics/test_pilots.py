@@ -92,3 +92,11 @@ def test_near_fold_radius():
     radius = 4.5 / row.max_utilisation
     span = 320 - math.sqrt(90**2 + 180 * radius) + radius * math.acosh(1 + 90 / radius)
     assert span == pytest.approx(230.1, abs=1e-8)
+
+
+def test_explicit_null_cable_is_refused():
+    # #8944 review round 2, point 4: only omission selects the example cable.
+    with pytest.raises(ValueError, match="cable is None"):
+        orcaflex_fowt_watch_circle_sweep(watch_circle_radii_m=[15], cable=None)
+    row, = orcaflex_fowt_watch_circle_sweep(watch_circle_radii_m=[15]).results
+    assert row.max_utilisation == pytest.approx(4.5 / 6.014996)

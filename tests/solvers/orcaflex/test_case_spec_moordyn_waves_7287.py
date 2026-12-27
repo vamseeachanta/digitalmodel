@@ -206,3 +206,20 @@ def test_documented_initial_join():
 
     assert "level run" in writer.__doc__ and "straight incline" in writer.__doc__
     assert writer._initial_join([0, 0, -150], [760, 0, 0], 800, 300) == [300, 0, -150]
+
+
+def test_hard_linked_deck_keeps_wave_frequencies(tmp_path):
+    # #8944 review round 2, point 2: a deck path that is a hard link to the
+    # companion must not overwrite the frequency rows.
+    import os
+
+    from digitalmodel.parametrics.case_spec_moordyn import write_moordyn_input
+
+    case = wave_case(WAVE)
+    write_moordyn_input(case, tmp_path / "deck.txt")
+    companion = tmp_path / "wave_frequencies.txt"
+    before = companion.read_bytes()
+    os.link(companion, tmp_path / "alias.txt")
+    with pytest.raises(CaseSpecError, match="same file"):
+        write_moordyn_input(case, tmp_path / "alias.txt")
+    assert companion.read_bytes() == before

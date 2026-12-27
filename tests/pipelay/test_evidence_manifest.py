@@ -236,3 +236,17 @@ def test_manifest_publish_error_restores_previous_input(tmp_path, monkeypatch):
         evidence.write_evidence_manifest(summary, b'{"radius":9}')
     assert (tmp_path / "bend.json.input.json").read_bytes() == b'{"radius":10}'
     assert manifest.read_bytes() == prior
+
+
+@pytest.mark.parametrize("suffix", [".input.json", ".manifest.json"])
+def test_directory_at_destination_is_refused_and_kept(tmp_path, suffix):
+    # #8944 review round 2, point 1: the directory must survive untouched.
+    summary = tmp_path / "bend.json"
+    summary.write_bytes(b"{}")
+    blocker = tmp_path / ("bend.json" + suffix)
+    blocker.mkdir()
+    (blocker / "original.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(IsADirectoryError):
+        evidence.write_evidence_manifest(summary, b"{}")
+    assert (blocker / "original.txt").read_text(encoding="utf-8") == "keep"
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["bend.json", blocker.name])

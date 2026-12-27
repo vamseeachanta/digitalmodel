@@ -295,12 +295,12 @@ def _cases_from_columns(base: dict[str, Any], ranges: dict[str, Any],
 
 
 def _check_correlation(correlation: Any, size: int) -> np.ndarray:
-    if np.ma.is_masked(correlation):
-        raise CaseSpecError("correlation contains masked entries")
+    # finite_values refuses masked entries, also inside a list of masked rows.
     try:
-        matrix = np.asarray(correlation, dtype=float)
-    except (TypeError, ValueError):
-        raise CaseSpecError("correlation must be a square matrix of numbers") from None
+        matrix = validate.finite_values("correlation", correlation)
+    except ValueError:
+        raise CaseSpecError(
+            "correlation must be a square matrix of finite, unmasked numbers") from None
     if matrix.shape != (size, size):
         raise CaseSpecError(f"correlation must be {size} x {size}, one row per range")
     if not np.all(np.isfinite(matrix)) or np.any(np.abs(matrix) > 1.0):

@@ -27,6 +27,12 @@ def write_evidence_manifest(summary_path: Path, input_bytes: bytes) -> Path:
     summary_path = Path(summary_path)
     input_path = summary_path.with_name(summary_path.name + ".input.json")
     manifest_path = summary_path.with_name(summary_path.name + ".manifest.json")
+    # Only regular files (or absent paths) may be replaced. A directory at a
+    # destination is refused before anything is moved, so its contents never
+    # enter the temporary workspace that cleanup deletes.
+    for destination in (input_path, manifest_path):
+        if destination.exists() and not destination.is_file():
+            raise IsADirectoryError(f"{destination.name} exists and is not a regular file")
     summary_digest = hashlib.sha256(summary_path.read_bytes()).hexdigest()
     try:
         tool_revision = metadata.version("digitalmodel")

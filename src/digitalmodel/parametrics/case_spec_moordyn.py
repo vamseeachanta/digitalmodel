@@ -522,6 +522,9 @@ def write_moordyn_input(case: dict[str, Any], path: str | Path) -> Path:
     for target, content in companions.items():
         if path.resolve() == target.resolve():
             raise CaseSpecError(f"reserved MoorDyn filename {target.name}")
+        # A hard link has its own name but the companion's file identity.
+        if path.exists() and target.exists() and path.samefile(target):
+            raise CaseSpecError(f"{path.name} is the same file as {target.name}")
         if content is not None and target.exists() and target.read_text(encoding="utf-8") != content:
             raise CaseSpecError(f"conflicting {target.name}, use a separate case directory")
     for target, content in companions.items():

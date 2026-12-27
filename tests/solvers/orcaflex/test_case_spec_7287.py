@@ -130,6 +130,19 @@ def test_masked_correlation():
                                    correlation=matrix, n_samples=200, seed=11)
 
 
+def test_list_of_masked_correlation_rows():
+    # #8944 review round 2, point 3: list() of a masked matrix gives masked
+    # rows, whose plain cast would read the hidden 0.9.
+    import numpy as np
+    from digitalmodel.parametrics.case_spec import correlated_latin_hypercube
+
+    rows = list(np.ma.array([[1, .9], [.9, 1]], mask=[[0, 1], [1, 0]]))
+    with pytest.raises(CaseSpecError, match="correlation"):
+        correlated_latin_hypercube(RISER, {"environment.wave.hs_m": (1, 9),
+                                          "environment.wave.tp_s": (6, 16)},
+                                   correlation=rows, n_samples=200, seed=11)
+
+
 def _wave_table(*heights):
     return {"paths": ["environment.wave.hs_m"],
             "cells": [{"values": [h], "weight": 1} for h in heights]}

@@ -135,18 +135,27 @@ def orcawave_depth_sweep(
 # --- OrcaFlex: FOWT watch-circle sweep -> real analytical results ------------
 
 
+# Distinguishes an omitted ``cable`` from an explicit ``cable=None``.
+_OMITTED = object()
+
+
 def orcaflex_fowt_watch_circle_sweep(
     *,
     watch_circle_radii_m=(15.0, 25.0, 35.0),
     mbr_limits_m=None,
-    cable=None,
+    cable=_OMITTED,
 ):
     """Sweep FOWT watch-circle radius x cable MBR limit -> closed-form MBR check
     per case (offline). A single ``mbr_limits_m`` value gives a 1-D sweep; several
-    give a 2-D response grid (atlas-ready, P2)."""
+    give a 2-D response grid (atlas-ready, P2).
+
+    Only omitting ``cable`` selects the example cable; an explicit ``None``
+    is a missing cable and is refused."""
     from digitalmodel.orcaflex.fowt_mooring_workflow import FOWTMooringWorkflow
 
-    base_cable = cable if cable is not None else {
+    if cable is None:
+        raise ValueError("cable is None; omit it to use the example cable")
+    base_cable = cable if cable is not _OMITTED else {
         "suspended_length": 320.0,
         "hang_off_elevation": 90.0,
         "nominal_horizontal_span": 260.0,

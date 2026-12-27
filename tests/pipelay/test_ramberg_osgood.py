@@ -398,3 +398,31 @@ def test_invalid_strain_entries(bad):
     material = RambergOsgood(200e9, 400e6, .002, 10)
     with pytest.raises(TypeError):
         material.stress(bad)
+
+
+def test_list_of_masked_strain_rows_is_refused():
+    # #8944 review round 2, point 3: the old guard returned 334.032 MPa here.
+    material = RambergOsgood(200e9, 400e6, .002, 10)
+    with pytest.raises(TypeError, match="masked"):
+        material.stress([np.ma.array([.002], mask=[True])])
+    with pytest.raises(TypeError, match="masked"):
+        material.strain([np.ma.array([4e8], mask=[True])])
+
+
+def test_list_of_masked_stress_rows_cannot_contribute_to_moment():
+    # #8944 review round 2, point 3: the old guard returned 3,465,805 N m.
+    with pytest.raises(ValueError, match="finite numbers"):
+        tube_moment_from_stress(
+            .30, .02, lambda x: list(np.ma.masked_where(abs(x) > .002, 200e9 * x)), .1)
+
+
+@pytest.mark.parametrize("bad", [np.ma.masked, np.ma.array(0.1, mask=True), np.timedelta64(1, "s")])
+def test_masked_or_time_curvature_is_refused(bad):
+    with pytest.raises(TypeError):
+        tube_moment_from_stress(.30, .02, lambda x: 200e9 * x, bad)
+
+
+def test_int32_curvature_and_strain_pass():
+    material = RambergOsgood(200e9, 400e6, .002, 10)
+    assert tube_moment_from_stress(.30, .02, lambda x: 200e9 * x, np.int32(0)) == 0.0
+    assert material.stress(np.array([0], dtype=np.int32)).tolist() == [0.0]

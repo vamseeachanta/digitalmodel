@@ -25,12 +25,13 @@ pressure and liner.
 from __future__ import annotations
 
 import math
-import numbers
 from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
 from scipy.optimize import brentq
+
+from digitalmodel.common.validate import finite, finite_values
 
 __all__ = [
     "RambergOsgood",
@@ -47,42 +48,39 @@ _XT, _WT = np.polynomial.legendre.leggauss(_NT)
 
 
 def _real(name: str, value) -> float:
-    """Finite real number; refuses bool, None, text, times and NaN/inf.
+    """Finite real number; refuses bool, None, text, times, masked and NaN/inf.
 
-    ``np.timedelta64`` subclasses ``np.signedinteger`` (so it passes
-    ``numbers.Real``) and ``float()`` returns its raw count for the ``ns`` and
-    generic units; it is refused as a time, as in ``_real_array``.
+    The check is :func:`digitalmodel.common.validate.finite`. ``np.timedelta64``
+    subclasses ``np.signedinteger`` (so it passes ``numbers.Real``); the
+    validator reads the NumPy dtype kind and refuses it as a time.
     """
-    if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(value, numbers.Real):
-        raise TypeError(f"{name} must be a real number; got {value!r}")
-    value = float(value)
-    if not math.isfinite(value):
-        raise ValueError(f"{name} must be finite; got {value!r}")
-    return value
+    try:
+        return finite(name, value)
+    except TypeError as exc:
+        raise TypeError(f"{name} must be a real number; got {value!r}") from exc
 
 
 def _real_array(name: str, value) -> np.ndarray:
     """Finite float array; refuses bool, None, text, complex, dates and times.
 
-    Only signed, unsigned and float dtypes (kinds ``i``, ``u``, ``f``) pass:
-    ``timedelta64`` is an ``np.number`` but carries a time unit (and NaT reads
-    as a finite -9.2e18), and complex input would silently lose its imaginary
-    part in ``astype(float)``.
+    The check is :func:`digitalmodel.common.validate.finite_values`, which
+    also refuses a masked entry, including one inside a list of masked rows
+    (whose plain cast would drop each row's mask). A refusal caused by the
+    type of an entry is raised as ``TypeError``; a NaN or infinity as
+    ``ValueError``.
     """
-    if np.ma.is_masked(value):
-        raise TypeError(f"{name} contains masked entries")
-    if isinstance(value, (tuple, list)) and any(
-        isinstance(item, (bool, np.bool_)) or np.ma.is_masked(item)
-        for item in np.asarray(value, dtype=object).flat
+    # The float cast reads None as NaN; a missing entry is a type error here.
+    if value is None or (
+        isinstance(value, (list, tuple, np.ndarray))
+        and any(item is None for item in np.asarray(value, dtype=object).flat)
     ):
-        raise TypeError(f"{name} must contain unmasked real numbers")
-    raw = np.asarray(value)
-    if raw.dtype.kind not in "iuf":
-        raise TypeError(f"{name} must be real numbers; got dtype {raw.dtype}")
-    out = raw.astype(float)
-    if not np.all(np.isfinite(out)):
-        raise ValueError(f"{name} must be finite")
-    return out
+        raise TypeError(f"{name} must be real numbers; got a missing (None) entry")
+    try:
+        return finite_values(name, value)
+    except ValueError as exc:
+        if isinstance(exc.__cause__, TypeError):
+            raise TypeError(f"{name} must be unmasked real numbers; {exc.__cause__}") from exc
+        raise
 
 
 def _pos(name: str, value) -> float:
@@ -185,11 +183,10 @@ def tube_moment_from_stress(
     stresses = stress_of_strain(k * y)
     if np.ma.is_masked(stresses):
         raise ValueError("stress_of_strain returned masked stresses")
-    sig = np.asarray(stresses, dtype=float)
+    # finite_values also refuses a list of masked rows, whose cast drops the masks.
+    sig = finite_values("stress_of_strain result", stresses)
     if sig.shape != y.shape:
         raise ValueError(f"stress_of_strain returned shape {sig.shape}; expected {y.shape}")
-    if not np.all(np.isfinite(sig)):
-        raise ValueError("stress_of_strain returned a non-finite stress")
     w = np.outer(_WR * (ro - ri) / 2.0 * r, _WT * math.pi / 4.0)
     return float(4.0 * np.sum(w * sig * y))
 
