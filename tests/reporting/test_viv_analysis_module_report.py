@@ -91,12 +91,12 @@ def test_report_has_ten_sections_and_revision_table():
 
 def test_empty_output_preserves_project(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    Path("README.md").write_text("project notes")
+    Path("README.md").write_text("project notes", encoding="utf-8")
     monkeypatch.setattr("sys.argv", [str(SCRIPT), "--output-dir", ""])
     with pytest.raises(SystemExit) as error:
         builder().main()
     assert error.value.code == 2
-    assert Path("README.md").read_text() == "project notes"
+    assert Path("README.md").read_text(encoding="utf-8") == "project notes"
     assert list(tmp_path.iterdir()) == [tmp_path / "README.md"]
 
 
@@ -107,8 +107,8 @@ def test_output_conflict_precedes_any_write(tmp_path, previous_build):
         module.build(tmp_path)
         module.build(tmp_path)
         (tmp_path / "index.html").unlink()
-    (tmp_path / "README.md").write_text("project notes")
+    (tmp_path / "README.md").write_text("project notes", encoding="utf-8")
     with pytest.raises(ValueError):
         module.build(tmp_path)
-    assert (tmp_path / "README.md").read_text() == "project notes"
+    assert (tmp_path / "README.md").read_text(encoding="utf-8") == "project notes"
     assert not (tmp_path / "index.html").exists()

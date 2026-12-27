@@ -108,7 +108,7 @@ def test_reviewed_baseline_survives_squash(report):
         pytest.skip("shallow checkout cannot prove ancestry")
     if git("rev-parse", "--verify", "--quiet", MAIN).returncode:
         pytest.skip("origin/main is unavailable")
-    manifest = json.loads((ROOT / f"docs/reports/modules/{report}/manifest.json").read_text())
+    manifest = json.loads((ROOT / f"docs/reports/modules/{report}/manifest.json").read_text(encoding="utf-8"))
     revision = manifest["reviewed_source_revision"]
     assert git("merge-base", "--is-ancestor", revision, MAIN).returncode == 0, revision
     sources = {**package_sources(manifest), **manifest.get("dependencies", {})}
