@@ -131,7 +131,9 @@ class LinesBuilder(BaseBuilder):
 
         line_def = {
             "Name": name,
-            "IncludeTorsion": "No" if self.spec.is_s_lay() else "Yes",
+            # 6D buoy attachments need torsion (Orcina, Line data, Attachments).
+            "IncludeTorsion": "Yes" if (self.spec.equipment.buoyancy_modules
+                                       or not self.spec.is_s_lay()) else "No",
             "TopEnd": "End A",
             "LengthAndEndOrientations": "Explicit",
             "Representation": "Finite element",

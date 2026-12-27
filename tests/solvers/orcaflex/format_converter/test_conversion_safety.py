@@ -95,3 +95,20 @@ def test_no_partial_dictionary(paths):
     master.write_text("Environment: {WaterDepth: 100}\nincludefile: missing.yml")
     with pytest.raises(ValueError, match="missing.yml"):
         ModularToSingleConverter().merge_to_dict(master)
+
+
+@pytest.mark.parametrize("text,success", [
+    ("General:\nEnvironment: {WaterDepth: 100}", True),
+    ("General: {NorthDirection: 90}\nEnvironment: {WaterDepth: 100, "
+     "WaveTrains: [{WaveType: Airy, WaveDirection: ~}]}", True),
+    ("General: {NorthDirection: 90}\nEnvironment: {WaterDepth: 100, RefCurrentDirection: east}", False),
+    ("General: {NorthDirection: .nan}\nEnvironment: {WaterDepth: 100, RefCurrentDirection: 10}", False),
+    ("General: [1]\nEnvironment: {WaterDepth: 100}", False),
+])
+def test_missing_or_malformed_values_give_a_report(paths, text, success):
+    master, output = paths
+    master.write_text(text)
+    report = ModularToSpecConverter().convert(master, output)
+    assert report.success is success
+    if not success:
+        assert "250" in output.read_text()

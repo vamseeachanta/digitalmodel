@@ -111,6 +111,36 @@ def _topo_sort_groups(structure: dict[str, str]) -> dict[str, str]:
     return {name: structure[name] for name in ordered}
 
 
+# Native names for one quantity. OrcaFlex reads a text data file line by
+# line into one model (Orcina, Text data files), so a later document's value
+# replaces an earlier value spelled with another name.
+_EQUIVALENT_NAMES = (
+    {"WaterDepth", "SeabedOriginDepth"},
+    {"CurrentMethod", "VerticalCurrentVariationMethod"},
+)
+
+
+def _property_identity(key: str):
+    """One identity per quantity: alias groups, and compound keys by column set."""
+    if not isinstance(key, str):
+        return key
+    for names in _EQUIVALENT_NAMES:
+        if key in names:
+            return frozenset(names)
+    if "," in key:
+        return frozenset(name.strip() for name in key.split(","))
+    return key
+
+
+def _assign_in_order(section: dict, update: dict) -> None:
+    """Apply a later document's section, dropping equivalent earlier spellings."""
+    for key, value in update.items():
+        identity = _property_identity(key)
+        for earlier in [k for k in section if k != key and _property_identity(k) == identity]:
+            del section[earlier]
+        section[key] = value
+
+
 class MonolithicExtractor:
     """Extract a spec.yml-compatible dict from a monolithic OrcaFlex YAML.
 
@@ -167,10 +197,19 @@ class MonolithicExtractor:
             if isinstance(doc, dict):
                 for section, data in doc.items():
                     if isinstance(data, dict) and isinstance(merged.get(section), dict):
-                        merged[section].update(data)
+                        _assign_in_order(merged[section], data)
                     else:
                         merged[section] = data
         return merged
+
+    def _general(self) -> dict[str, Any]:
+        """The General section; a blank ``General:`` holds no data."""
+        general = self._raw.get("General")
+        if general is None or general == "":
+            return {}
+        if not isinstance(general, dict):
+            raise ValueError("General must be a mapping")
+        return general
 
     # ------------------------------------------------------------------
     # Metadata
@@ -333,7 +372,7 @@ class MonolithicExtractor:
 
         direction = wt.get("WaveDirection")
         if direction is not None:
-            train["direction"] = model_direction(direction, self._raw.get("General", {}).get("NorthDirection"))
+            train["direction"] = model_direction(direction, self._general().get("NorthDirection"))
 
         # Only capture gamma when it fits the typed schema range (1 < g <= 7).
         # Real exports can carry values outside it (e.g. WaveGamma: 1 in
@@ -362,7 +401,7 @@ class MonolithicExtractor:
         if speed is not None:
             result["speed"] = speed
         if direction is not None:
-            result["direction"] = model_direction(direction, self._raw.get("General", {}).get("NorthDirection"))
+            result["direction"] = model_direction(direction, self._general().get("NorthDirection"))
 
         # Extract current profile from multi-column key
         profile_key = "CurrentDepth, CurrentFactor, CurrentRotation"
@@ -395,7 +434,7 @@ class MonolithicExtractor:
         if speed is not None:
             result["speed"] = speed
         if direction is not None:
-            result["direction"] = model_direction(direction, self._raw.get("General", {}).get("NorthDirection"))
+            result["direction"] = model_direction(direction, self._general().get("NorthDirection"))
         return result
 
     # ------------------------------------------------------------------
@@ -408,7 +447,7 @@ class MonolithicExtractor:
         Returns:
             Dict with ``stages`` and optionally ``time_step`` keys.
         """
-        general = self._raw.get("General", {})
+        general = self._general()
         result: dict[str, Any] = {}
 
         if general.get("NorthDirection") is not None:
@@ -615,7 +654,7 @@ class MonolithicExtractor:
         Returns:
             Dict of remaining General properties, empty if none.
         """
-        general = self._raw.get("General", {})
+        general = self._general()
         if not general:
             return {}
         return {

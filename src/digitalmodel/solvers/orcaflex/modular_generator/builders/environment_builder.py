@@ -5,6 +5,8 @@
 
 from typing import Any
 
+from digitalmodel.common import validate
+
 from ...yaml_utils import model_direction
 from .base import BaseBuilder
 from .registry import BuilderRegistry
@@ -218,6 +220,15 @@ class EnvironmentBuilder(BaseBuilder):
                     environment[key] = raw[key]
             if "speed" in env.current.model_fields_set or "CurrentSpeedAtSurface" not in raw:
                 environment["CurrentSpeedAtSurface"] = env.current.speed
+            # Orcina, Variation scheme current data: the seabed speed cannot
+            # exceed the surface speed.
+            surface = validate.non_negative(
+                "CurrentSpeedAtSurface", environment["CurrentSpeedAtSurface"])
+            seabed = environment.get("CurrentSpeedAtSeabed")
+            if seabed is not None and validate.non_negative("CurrentSpeedAtSeabed", seabed) > surface:
+                raise ValueError(
+                    f"Power law current: seabed speed {seabed} m/s exceeds surface speed "
+                    f"{surface} m/s")
             environment["RefCurrentDirection"] = self._azimuth(env.current.direction)
             # Do NOT emit RefCurrentSpeed, CurrentDepth/Factor/Rotation
             # — they are Interpolated-mode properties and will cause
@@ -238,7 +249,9 @@ class EnvironmentBuilder(BaseBuilder):
         return {"Environment": environment}
 
     def _azimuth(self, bearing):
-        return model_direction(bearing, self.spec.simulation.north_direction)
+        sim = self.spec.simulation  # an omitted North takes no reflection
+        return model_direction(
+            bearing, sim.north_direction if "north_direction" in sim.model_fields_set else None)
 
     def _build_wave_trains(
         self, waves: Any, raw: dict[str, Any] | None = None
@@ -425,8 +438,9 @@ class EnvironmentBuilder(BaseBuilder):
         Converts [[depth, factor], ...] to [[depth, factor, rotation], ...].
         The typed spec profile carries no rotation column, so the rotation is
         recovered from the raw ``CurrentDepth, CurrentFactor, CurrentRotation``
-        rows (matched by depth) when available; otherwise
-        it defaults to 0.
+        rows when available: the row at the same position if its depth is
+        unchanged, else the one rotation found at that depth (several distinct
+        rotations at a repeated depth are refused); otherwise it defaults to 0.
 
         OrcFxAPI requires NumberOfCurrentLevels >= 2. When only one level is
         provided, a second level is added at the seabed depth with the same
@@ -446,11 +460,21 @@ class EnvironmentBuilder(BaseBuilder):
         if not isinstance(raw_profile, list):
             raw_profile = []
 
-        rotations = {
-            float(row[0]): row[2] for row in raw_profile
-            if isinstance(row, list) and len(row) >= 3 and row[2] is not None
-        }
-        result = [[depth, factor, rotations.get(depth, 0)] for depth, factor in profile]
+        rows = [row for row in raw_profile if isinstance(row, list) and len(row) >= 3]
+        result = []
+        for index, (depth, factor) in enumerate(profile):
+            # The raw row at the same position keeps its rotation, so repeated
+            # depths (a step in rotation) keep one rotation per row.
+            if index < len(rows) and float(rows[index][0]) == depth:
+                rotation = rows[index][2]
+            else:
+                found = {row[2] for row in rows if float(row[0]) == depth}
+                if len(found) > 1:
+                    raise ValueError(
+                        f"Current rotation at repeated depth {depth} m is ambiguous after "
+                        "the profile rows moved; edit the rows in their original order")
+                rotation = found.pop() if found else 0
+            result.append([depth, factor, 0 if rotation is None else rotation])
         if len(result) < 2:
             seabed_depth = self.spec.environment.water.depth
             last_factor = result[0][1] if result else 1.0

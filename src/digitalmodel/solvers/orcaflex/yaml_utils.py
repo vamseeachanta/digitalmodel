@@ -14,7 +14,7 @@ from typing import Any
 
 import yaml
 
-from digitalmodel.common import fast_yaml
+from digitalmodel.common import fast_yaml, validate
 from digitalmodel.common.yaml_dump import NoAliasSafeDumper
 
 logger = logging.getLogger(__name__)
@@ -165,11 +165,14 @@ def read_compound_table(properties: dict, required: set[str]) -> tuple[str, list
 def model_direction(direction, north):
     """Convert between global azimuth and clockwise bearing from declared North.
 
-    The same reflection converts in either direction. Without a North
-    reference the legacy input convention is global azimuth.
+    The same reflection converts in either direction. ``north`` is None when
+    the model declares no North; directions are then global azimuths (the
+    legacy input convention) and are returned unchanged. A declared North,
+    zero included, reflects. Accepted domain: when North is declared, both
+    angles are finite real scalars in degrees; booleans, None, NaN, text,
+    complex and time values are refused.
     """
-    if north is None or north == 0:  # GeneralBuilder omits the zero default.
+    if north is None:
         return direction
-    if isinstance(direction, bool) or isinstance(north, bool):
-        raise ValueError("Directions must be numeric angles")
-    return (float(north) - float(direction)) % 360
+    north = validate.finite("NorthDirection", north)
+    return (north - validate.finite("direction", direction)) % 360

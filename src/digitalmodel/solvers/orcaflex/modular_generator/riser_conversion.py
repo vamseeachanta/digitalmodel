@@ -343,4 +343,30 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
                 row[end_columns.index(native)] = getattr(end, field)
             elif getattr(end, field) != EndConnection.model_fields[field].default:
                 raise ValueError(f"Cannot render riser connection angle without a table cell: {native}")
+    _render_end_stiffness_tables(generic, riser)
     return GenericModel.model_validate(generic)
+
+
+def _render_end_stiffness_tables(generic: dict, riser: Riser) -> None:
+    """Write each typed end stiffness table as native variable data.
+
+    A named end spring is written into the connection table by name, so its
+    ``Bendingconnectionstiffness`` source must be emitted with it (rows of
+    deflection angle in degrees against moment in kN.m, as VarDataBuilder
+    writes them for typed risers). A typed table replaces a fallback source of
+    the same name in that category.
+    """
+    if not riser.end_stiffness_tables:
+        return
+    names = {table.name for table in riser.end_stiffness_tables}
+    sources = [
+        source for source in generic.get("variable_data_sources") or []
+        if not (str(source.get("data_type", "")).lower() == "bendingconnectionstiffness"
+                and source.get("name") in names)
+    ]
+    sources += [
+        {"name": table.name, "data_type": "Bendingconnectionstiffness",
+         "entries": [[angle, moment] for angle, moment in zip(table.angle, table.moment, strict=True)]}
+        for table in riser.end_stiffness_tables
+    ]
+    generic["variable_data_sources"] = sources

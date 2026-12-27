@@ -90,7 +90,6 @@ base:
   simulation:
     time_step: 0.1
     stages: [8, 200]
-    north_direction: 0
 
 campaign:
   water_depths: [15, 20, 30]

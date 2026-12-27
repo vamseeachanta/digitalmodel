@@ -2793,4 +2793,3 @@ simulation:
   stages:
   - 10
   - 30
-  north_direction: 0

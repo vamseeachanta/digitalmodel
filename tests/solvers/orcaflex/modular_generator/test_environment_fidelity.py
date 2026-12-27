@@ -1,11 +1,15 @@
 """Offline native-to-typed checks against Orcina environment data conventions."""
 
+import math
 from argparse import Namespace
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 import yaml
 
 from digitalmodel.solvers.orcaflex.modular_generator import cli
+from digitalmodel.solvers.orcaflex.yaml_utils import model_direction
 from digitalmodel.solvers.orcaflex.modular_generator.builders.context import BuilderContext
 from digitalmodel.solvers.orcaflex.modular_generator.builders.environment_builder import EnvironmentBuilder
 from digitalmodel.solvers.orcaflex.modular_generator.builders.generic_builder import GenericModelBuilder
@@ -145,3 +149,68 @@ def test_compound_link_targets():
                         [[0, "Ghost", 0, 0], [0, "L", 0, 0]]}]}}
     errors = PostGenerationValidator().validate_data(files)
     assert len(errors) == 1 and "Ghost" in errors[0].message and errors[0].level == "error"
+
+
+def test_later_document_depth_alias_wins(tmp_path):
+    # Orcina, Text data files: the file is read in order into one model.
+    data = extract(tmp_path, {"RefCurrentSpeed": 2},
+                   extra="---\nEnvironment: {SeabedOriginDepth: 250}\n")
+    assert data["environment"]["water"]["depth"] == 250
+    assert "WaterDepth" not in data["environment"]["raw_properties"]
+
+
+def test_later_document_reordered_profile_wins(tmp_path):
+    data = extract(tmp_path, {"RefCurrentSpeed": 1, PROFILE: [[0, 1, 0], [100, 1, 0]]},
+                   extra="---\nEnvironment:\n  CurrentDepth, CurrentRotation, CurrentFactor: "
+                         "[[0, 30, 1], [100, 30, 0.5]]\n")
+    assert build(data)[PROFILE] == [[0, 1, 30], [100, 0.5, 30]]
+
+
+@pytest.mark.parametrize("general,azimuth", [({"NorthDirection": 0}, 270), ({}, 90)])
+def test_declared_zero_north_is_a_reference(tmp_path, general, azimuth):
+    data = extract(tmp_path, {"WaveTrains": [{"WaveType": "Airy", "WaveDirection": 25}],
+        "RefCurrentDirection": 25, "WindDirection": 25}, general)
+    env = data["environment"]
+    for source in (env["waves"]["trains"][0], env["current"], env["wind"]):
+        source["direction"] = 90
+    native = build(data)
+    assert native["WaveTrains"][0]["WaveDirection"] == azimuth
+    assert native["RefCurrentDirection"] == native["WindDirection"] == azimuth
+
+
+def test_zero_surface_below_seabed_speed_refused(tmp_path):
+    # Orcina, Variation scheme current data: seabed speed cannot exceed surface speed.
+    data = extract(tmp_path, {"CurrentMethod": "Power law", "CurrentSpeedAtSurface": 1.2,
+        "CurrentSpeedAtSeabed": 0.8, "CurrentExponent": 7})
+    data["environment"]["current"]["speed"] = 0
+    with pytest.raises(ValueError, match="seabed speed 0.8"):
+        build(data)
+
+
+def test_repeated_depth_keeps_each_rotation(tmp_path):
+    rows = [[0, 1, 45], [50, 1, 45], [50, 0.5, 135], [100, 0.5, 135]]
+    assert build(extract(tmp_path, {"RefCurrentSpeed": 1, PROFILE: rows}))[PROFILE] == rows
+
+
+def test_moved_repeated_depth_refused(tmp_path):
+    data = extract(tmp_path, {"RefCurrentSpeed": 1,
+                              PROFILE: [[0, 1, 45], [50, 1, 45], [50, 0.5, 135], [100, 0.5, 135]]})
+    del data["environment"]["current"]["profile"][0]
+    with pytest.raises(ValueError, match="ambiguous"):
+        build(data)
+
+
+@pytest.mark.parametrize("bad", [True, np.bool_(True), None, math.nan, "east", 1j,
+                                 np.timedelta64(5, "s"), datetime(2026, 1, 1), timedelta(1)])
+def test_model_direction_domain(bad):
+    for direction, north in [(bad, 90), (90, bad)]:
+        if north is None:
+            assert model_direction(direction, north) is direction
+            continue
+        with pytest.raises((TypeError, ValueError)):
+            model_direction(direction, north)
+
+
+def test_model_direction_numpy_integers():
+    assert model_direction(np.int32(90), np.int64(0)) == 270
+    assert model_direction(np.float32(25), 90) == 65

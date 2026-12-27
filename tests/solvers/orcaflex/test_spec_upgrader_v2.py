@@ -579,6 +579,8 @@ def test_riser_edit_reaches_native_object(single_riser, tmp_path, edit):
     assert lt["MinRadius"] == [5 if edit == "radius" else 2, None]
     # 0.1 rad = 5.72957795 degrees. The native spring is per degree.
     assert line[stiffness][0][0] * 5.72957795 == pytest.approx(100 if edit == "stiffness" else 0)
+    # 1000 kN.m/rad x pi/180 = 17.453293 kN.m/degree.
+    assert line[stiffness][0][0] == pytest.approx(17.453293 if edit == "stiffness" else 0)
     assert line[stiffness][0][1] is None and line[stiffness][1] == [0, None]
     assert line["ContentsDensity"] == (1.2 if edit == "contents" else 0.8)
     assert line["ContentsPressure"] == (5000 if edit == "contents" else 0)
@@ -586,3 +588,17 @@ def test_riser_edit_reaches_native_object(single_riser, tmp_path, edit):
         0.45 if edit == "diameter" else 0.3)
     assert native["Vessels"][0]["InitialHeading"] == (90 if edit == "heading" else 25)
     assert line["IncludeTorsion"] == ("Yes" if edit == "torsion" else "No")
+
+
+def test_named_end_spring_emits_its_table(single_riser, tmp_path):
+    """A named end spring is defined in the same generated model."""
+    stiffness = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+    single_riser["generic"]["lines"][0]["properties"][stiffness] = [[0, None], [0, None]]
+    spec = upgrade_spec(single_riser, DetectedModelType.RISER)
+    spec["riser"]["end_stiffness_tables"] = [{"name": "springA", "angle": [0, 10], "moment": [0, 90]}]
+    spec["riser"]["lines"][0]["end_a"]["bending_stiffness_table"] = "springA"
+    native = generated_mapping(spec, tmp_path / "model")["includes/20_generic_objects.yml"]
+    assert native["Lines"][0][stiffness] == [["springA", None], [0, None]]
+    assert native["VariableData"]["Bendingconnectionstiffness"] == [
+        {"Name": "springA", "IndependentValue, DependentValue": [[0, 0], [10, 90]]}]
+    assert list(native).index("VariableData") < list(native).index("Lines")

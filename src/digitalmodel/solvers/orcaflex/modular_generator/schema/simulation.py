@@ -14,7 +14,11 @@ class Simulation(BaseModel):
     Attributes:
         time_step: Outer time step for dynamics (s).
         stages: Stage durations [build-up, main] (s).
-        north_direction: Direction of model North in degrees.
+        north_direction: Direction of model North in degrees. When given,
+            zero included, wave, current and wind directions are bearings
+            clockwise from North and are written as global azimuths
+            ``(north - bearing) % 360``. When omitted, they are global
+            azimuths and are written unchanged.
         inner_time_step: Refused when given (#4954). The generator writes the
             implicit solver with a constant time step equal to ``time_step``;
             an inner time step belongs to the explicit solver.

@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 import yaml
 
@@ -153,6 +154,8 @@ def test_one_module_per_station(tmp_path, pipe, floating, stations):
     clones = lines[0]["Attachments"]
     assert all(a["AttachmentType"] == "BM" for a in clones)
     assert [parent["InitialPosition"][2], *[a["AttachmentPosition"][2] for a in clones]] == stations
+    # 6D buoy attachments can only be used when the line includes torsion.
+    assert lines[0]["IncludeTorsion"] == "Yes"
 
 
 @pytest.mark.parametrize("start,end", [(None, 0), (480, 520)])
@@ -196,3 +199,9 @@ def test_boolean_modulus(pipe):
     pipe["youngs_modulus"] = True
     with pytest.raises(ValueError, match="youngs_modulus"):
         model(pipe)
+
+
+@pytest.mark.parametrize("modulus", [207000000, 207e6, np.int32(207000)])
+def test_valid_modulus_override(pipe, modulus):
+    pipe["youngs_modulus"] = modulus
+    assert model(pipe).pipeline.youngs_modulus == pytest.approx(float(modulus))

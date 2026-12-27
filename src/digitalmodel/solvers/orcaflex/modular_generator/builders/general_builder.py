@@ -74,8 +74,9 @@ class GeneralBuilder(BaseBuilder):
             "RestartStateRecordingTest": "",
         })
 
-        # Only emit NorthDirection if non-zero (OrcaFlex defaults to 0)
-        if sim.north_direction:
+        # Emit a declared North, zero included, so the bearing convention
+        # survives re-extraction; an omitted North keeps OrcaFlex's default.
+        if sim.north_direction or "north_direction" in sim.model_fields_set:
             general["NorthDirection"] = sim.north_direction
 
         return {"General": general}
