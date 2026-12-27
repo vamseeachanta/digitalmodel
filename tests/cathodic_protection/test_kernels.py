@@ -263,3 +263,38 @@ def test_counts_refuse_non_finite_and_accept_numpy():
                 count(bad, 1.0)
         assert count(np.float32(3.0), 1.0) == 3
         assert count(np.int32(7), 1.0) == 7
+
+
+@pytest.fixture
+def weak_promotion():
+    """Exercise NumPy 2 scalar promotion on NumPy 1.24+ (NEP 50)."""
+    import numpy as np
+
+    if not hasattr(np, "_set_promotion_state"):
+        yield
+        return
+    previous = np._get_promotion_state()
+    try:
+        np._set_promotion_state("weak")
+        yield
+    finally:
+        np._set_promotion_state(previous)
+
+
+def test_integer_exposure_preserves_anode_mass(weak_promotion):
+    """B401 Eq. 2, synthetic report case at 35 A for 20 years."""
+    import numpy as np
+
+    current = np.uint8(35)
+    mass = k.anode_mass(current, 20, 2000, 0.9)
+    assert mass == pytest.approx(35 * 20 * 8760 / 1800)
+    assert k.anode_count(mass, 200) == 18
+    assert k.mass_consumed(current, 20, 2000) == pytest.approx(3066)
+
+
+def test_integer_length_preserves_metallic_drop(weak_promotion):
+    """F103:2019 Eq. (15) with 0.0034 A/m over 1 km."""
+    import numpy as np
+
+    drop = k.conservative_metallic_drop(5.361008609411212e-6, 0.0034, np.int16(1000))
+    assert drop == pytest.approx(0.01822742927)

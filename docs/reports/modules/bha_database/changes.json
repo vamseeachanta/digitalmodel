@@ -1,7 +1,12 @@
 [
   {
-    "change": "Initial module report: code review, hand-calculated worked example for the three synthetic teaching assemblies and a mud-weight sweep. The available weight-on-bit sum stopped only at HWDP, so an assembly with no HWDP counted its drill pipe as weight on bit (bit, collar and drill pipe gave 15 634 N against the collar-only 7 945 N). The sum now stops at the first HWDP or drill pipe.",
+    "change": "Initial module report: code review, hand-calculated worked example for the three synthetic teaching assemblies and a mud-weight sweep. The available weight-on-bit sum stopped only at HWDP, so an assembly with no HWDP counted its drill pipe as weight on bit (bit, collar and drill pipe gave 15 634 N against 7 945 N for the bit and collar). The sum now stops at the first HWDP or drill pipe.",
     "date": "2026-12-25",
     "revision": "A"
+  },
+  {
+    "change": "The pendulum advisory includes the bit and collar (31 ft). Mud weights in lb/bbl now use 42 US gallons per oilfield barrel [B]. The worked example uses lb/gal and its results are unchanged.",
+    "date": "2026-12-27",
+    "revision": "B"
   }
 ]

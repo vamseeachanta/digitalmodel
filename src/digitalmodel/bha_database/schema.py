@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Literal
 
 import pint
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-UNITS = pint.UnitRegistry()
+# SLB Energy Glossary, bbl or BBL. Use the 42 US gal oilfield barrel in both
+# directions while retaining the original unit string on the catalogue record.
+UNITS = pint.UnitRegistry(preprocessors=[lambda unit: re.sub(r'\bbbl\b', 'oil_bbl', unit)])
 DataClass = Literal['STANDARD-NOMINAL', 'VENDOR-PUBLISHED', 'REAL-EXTERNAL',
                     'SYNTHETIC-EXAMPLE', 'CLIENT-PRIVATE']
 COMPONENT_TYPES = {

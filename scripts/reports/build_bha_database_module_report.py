@@ -21,8 +21,15 @@ CHANGES = [{
         "the three synthetic teaching assemblies and a mud-weight sweep. The "
         "available weight-on-bit sum stopped only at HWDP, so an assembly with "
         "no HWDP counted its drill pipe as weight on bit (bit, collar and drill "
-        "pipe gave 15 634 N against the collar-only 7 945 N). The sum now stops "
+        "pipe gave 15 634 N against 7 945 N for the bit and collar). The sum now stops "
         "at the first HWDP or drill pipe."
+    ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "The pendulum advisory includes the bit and collar (31 ft). "
+        "Mud weights in lb/bbl now use 42 US gallons per oilfield barrel [B]. "
+        "The worked example uses lb/gal and its results are unchanged."
     ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
@@ -150,8 +157,8 @@ nav a {{ margin-right: 1em; }}
 <nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>For the synthetic pendulum assembly (bit 1 ft, collar 30 ft, HWDP 30 ft, drill pipe 30 ft, all at an assumed 80 lbf/ft), the public API gives a length of {p['total_length_m']:.4f} m, an air weight of {p['air_weight_N']:.1f} N (7 280 lbf) and a buoyed weight of {p['buoyed_weight_N']:.1f} N in 10 lb/gal mud [H, S]. The available weight on bit, collar weight below the HWDP buoyed and reduced by the assumed 15 % margin, is {p['available_wob_N']:.1f} N (1 786.2 lbf) [H, S]. The planned 100 lbf is within that assumed limit. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
-<p>The code review found one defect, now fixed (F1). The weight-on-bit sum stopped only at HWDP, so an assembly with collars directly under drill pipe counted the drill pipe as weight on bit: the pendulum without its HWDP gave 15 634 N against the collar-only 7 945 N. The sum now stops at the first HWDP or drill pipe. Five further findings are recorded in section 8 without a change in method. Every catalogue value is a synthetic assumption; the module is a data and bookkeeping layer, not a drill-string design check.</p>
+<p>For the synthetic pendulum assembly (bit 1 ft, collar 30 ft, HWDP 30 ft, drill pipe 30 ft, all at an assumed 80 lbf/ft), the public API gives a length of {p['total_length_m']:.4f} m, an air weight of {p['air_weight_N']:.1f} N (7 280 lbf) and a buoyed weight of {p['buoyed_weight_N']:.1f} N in 10 lb/gal mud [H, S]. The available weight on bit includes the bit and collar below the HWDP. After buoyancy and the assumed 15 % margin it is {p['available_wob_N']:.1f} N (1 786.2 lbf) [H, S]. The planned 100 lbf is within that assumed limit. All values agree with the hand arithmetic in section 5 to a relative tolerance of 1e-12 [T].</p>
+<p>The code review found one defect, now fixed (F1). The weight-on-bit sum stopped only at HWDP, so an assembly with collars directly under drill pipe counted the drill pipe as weight on bit: the pendulum without its HWDP gave 15 634 N against 7 945 N for the bit and collar. The sum now stops at the first HWDP or drill pipe. Five further findings are recorded in section 8 without a change in method. Every catalogue value is a synthetic assumption; the module is a data and bookkeeping layer, not a drill-string design check.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
@@ -189,7 +196,7 @@ nav a {{ margin-right: 1em; }}
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
-<li><b>F1, fixed.</b> The R7 weight-on-bit sum stopped only at the first HWDP. An assembly without HWDP counted its drill pipe as weight on bit (15 634 N against 7 945 N for the pendulum without HWDP). The sum now stops at HWDP or drill pipe, and the formula label reads <code>below_HWDP_or_drill_pipe_air_weight</code> [S, T].</li>
+<li><b>F1, fixed.</b> The R7 weight-on-bit sum stopped only at the first HWDP. An assembly without HWDP counted its drill pipe as weight on bit (15 634 N against 7 945 N for the bit and collar). The sum now stops at HWDP or drill pipe, and the formula label reads <code>below_HWDP_or_drill_pipe_air_weight</code> [S, T].</li>
 <li><b>F2, open.</b> HWDP is always excluded from the weight on bit. Some directional practice runs HWDP in compression; whether to allow it is a design decision, not a defect [S].</li>
 <li><b>F3, open.</b> One material density is applied to the whole string; a string with non-magnetic collars or other alloys needs a per-component density [S].</li>
 <li><b>F4, open.</b> <code>max_od_m</code> includes the bit, so it always equals the hole size for a valid assembly; it does not give the largest OD above the bit [S].</li>
@@ -205,6 +212,7 @@ nav a {{ margin-right: 1em; }}
 <li>[H] Hand arithmetic in sections 4 and 5 and the assumed sweep values.</li>
 <li>[C] Committed synthetic catalogue <code>data/bha_database/examples.yml</code>.</li>
 <li>[U] 1 lbf = 0.45359237 kg × 9.80665 m/s² = 4.4482216152605 N, from the exact definitions of the pound and of standard gravity; <a href="https://www.nist.gov/pml/special-publication-811">NIST SP 811</a>, appendix B.</li>
+<li>[B] <a href="https://glossary.slb.com/en/terms/b/bbl_or_bbl">SLB Energy Glossary, bbl or BBL</a>, oilfield volume conversion.</li>
 <li>[O] <a href="https://github.com/Open-Source-Drilling-Community/DrillString">Open Source Drilling Community DrillString</a>, terminology only.</li>
 <li>[S] Module source; digests below.</li>
 <li>[T] The test files named in section 6.</li>

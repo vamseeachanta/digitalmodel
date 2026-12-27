@@ -160,7 +160,7 @@ def anode_mass(
     _require_positive("capacity_Ah_kg", capacity_Ah_kg)
     _require_fraction("utilisation", utilisation)
     return anode_mass_from_current_years(
-        I_mean_A * life_years, capacity_Ah_kg, utilisation
+        float(I_mean_A) * float(life_years), capacity_Ah_kg, utilisation
     )
 
 
@@ -191,7 +191,7 @@ def mass_consumed(I_mean_A: float, elapsed_years: float, capacity_Ah_kg: float) 
     _require_non_negative("I_mean_A", I_mean_A)
     _require_non_negative("elapsed_years", elapsed_years)
     _require_positive("capacity_Ah_kg", capacity_Ah_kg)
-    return I_mean_A * elapsed_years * HOURS_PER_YEAR / capacity_Ah_kg
+    return float(I_mean_A) * float(elapsed_years) * HOURS_PER_YEAR / capacity_Ah_kg
 
 
 def coating_breakdown_linear(a: float, b: float, t_years: float) -> float:
@@ -376,7 +376,7 @@ def conservative_metallic_drop(
     resistance = _require_non_negative("resistance_per_m_ohm", resistance_per_m_ohm)
     demand = _require_non_negative("demand_per_m_A", demand_per_m_A)
     length = _require_non_negative("length_m", length_m)
-    return resistance * demand * length**2
+    return resistance * demand * float(length)**2
 
 
 def positive_quadratic_root(a: float, b: float, c: float) -> float:

@@ -21593,75 +21593,75 @@ families:
     body_sha256: 12078c958ea8bfd35d088bcd69ba4b3578de0d0e34f68649ad9ee33878800ed9
   - path: &a03debb5852 src/digitalmodel/cathodic_protection/_kernels.py
     symbol: current_demand
-    line: 103
+    line: 105
     kind: function
     what: *a0dda86fbaf
     signals: *aac6a17f29b
     relation: independent
     module: &a7f61a947e9 cathodic_protection/_kernels.py
-    file_sha256: 7c72158deae70a1aa04f7fb1660d2e0b0490c1be9d8694a1fef5d2f771787a0c
+    file_sha256: 4fb1633cda0bc6924a15dc3c402a035c6777ad1cee4358ca9dbe51aadaa93e71
     body_sha256: 12bbf54709df4873cfb70d8972d1f75a65c4f71588adf64abafdf05073f34100
   - path: *a03debb5852
     symbol: anode_mass
-    line: 132
+    line: 134
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *a7f61a947e9
-    file_sha256: 7c72158deae70a1aa04f7fb1660d2e0b0490c1be9d8694a1fef5d2f771787a0c
+    file_sha256: 4fb1633cda0bc6924a15dc3c402a035c6777ad1cee4358ca9dbe51aadaa93e71
     delegates_to:
     - {path: *a03debb5852, symbol: &aebf43dd493 anode_mass_from_current_years}
-    body_sha256: 7cd616059ef564603bf970a6cfd70eb926caeb2f9d8f1b6c00b51a78db47d1b1
+    body_sha256: bb06ecb42c5c469a58b13d5826b1da871390b5e6add251c52d23e745f0dd29f2
   - path: *a03debb5852
     symbol: *aebf43dd493
-    line: 165
+    line: 167
     kind: function
     what: *a0dda86fbaf
     signals: &a7892f92637 [*a19ed7909e7]
     relation: independent
     module: *a7f61a947e9
-    file_sha256: 7c72158deae70a1aa04f7fb1660d2e0b0490c1be9d8694a1fef5d2f771787a0c
+    file_sha256: 4fb1633cda0bc6924a15dc3c402a035c6777ad1cee4358ca9dbe51aadaa93e71
     body_sha256: 842bcebb7265fa93b7587811196f258fc377f25d05a2553cc6211c0df72c5829
   - path: *a03debb5852
     symbol: coating_breakdown_mean
-    line: 213
+    line: 215
     kind: function
     what: *a0dda86fbaf
     signals: *a7892f92637
     relation: independent
     module: *a7f61a947e9
-    file_sha256: 7c72158deae70a1aa04f7fb1660d2e0b0490c1be9d8694a1fef5d2f771787a0c
+    file_sha256: 4fb1633cda0bc6924a15dc3c402a035c6777ad1cee4358ca9dbe51aadaa93e71
     body_sha256: 40f9a136c6f737f4dd397930b0a5914a24ed18a3e28cc48a662cc3f2edaccae9
   - path: *a03debb5852
     symbol: coating_breakdown_final
-    line: 218
+    line: 267
     kind: function
     what: *a0dda86fbaf
     signals: *a7892f92637
     relation: independent
     module: *a7f61a947e9
-    file_sha256: 7c72158deae70a1aa04f7fb1660d2e0b0490c1be9d8694a1fef5d2f771787a0c
+    file_sha256: 4fb1633cda0bc6924a15dc3c402a035c6777ad1cee4358ca9dbe51aadaa93e71
     body_sha256: 9a0711cefeeafbea2f9714a58bfc5b8f6e65369ebe704033d0a1fa34ad521a31
   - path: *a03debb5852
     symbol: anodes_for_current
-    line: 273
+    line: 322
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *a7f61a947e9
-    file_sha256: 7c72158deae70a1aa04f7fb1660d2e0b0490c1be9d8694a1fef5d2f771787a0c
+    file_sha256: 4fb1633cda0bc6924a15dc3c402a035c6777ad1cee4358ca9dbe51aadaa93e71
     body_sha256: 3ccdb3282c150562e29f045c8ec5f4912a9823c50d093990be6c61c3bf4f544b
   - path: *a03debb5852
     symbol: longitudinal_resistance_per_m
-    line: 304
+    line: 353
     kind: function
     what: *a0dda86fbaf
     signals: *a7892f92637
     relation: independent
     module: *a7f61a947e9
-    file_sha256: 7c72158deae70a1aa04f7fb1660d2e0b0490c1be9d8694a1fef5d2f771787a0c
+    file_sha256: 4fb1633cda0bc6924a15dc3c402a035c6777ad1cee4358ca9dbe51aadaa93e71
     body_sha256: 96deee61b5772d734f19f30b9ad0e522a42ea4a26c5c28d2001deb12336106d7
   - path: &a2e4c107eb7 src/digitalmodel/cathodic_protection/abs_ships.py
     symbol: depleted_long_flush
@@ -29448,7 +29448,7 @@ rejected_candidates:
   families: [*a794c4a707f]
 - path: *a03debb5852
   symbol: anode_count
-  line: 251
+  line: 300
   reason: *a0957e52299
   families: *ad83741651f
 - path: &ae3fd8ca4b5 src/digitalmodel/cathodic_protection/_pipeline_anode_bank_models.py
@@ -51827,14 +51827,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a03debb5852
   symbol: coating_breakdown_linear
-  line: 195
+  line: 197
   families:
   - *a794c4a707f
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a03debb5852
   symbol: anode_current_output
-  line: 236
+  line: 285
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -58757,7 +58757,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a03debb5852
   symbol: current_demand
-  line: 103
+  line: 105
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
