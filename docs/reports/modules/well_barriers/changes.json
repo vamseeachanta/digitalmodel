@@ -28,5 +28,10 @@
     "change": "Integrate constant failure rates over the test interval, exclude unused rate evidence and preserve validated plug inputs.",
     "date": "2026-12-26",
     "revision": "F"
+  },
+  {
+    "change": "Mark the exponential failure model as an assumption and the interval average as a derivation; reference C gives only its first-order limit.",
+    "date": "2026-12-27",
+    "revision": "G"
   }
 ]

@@ -1,11 +1,14 @@
 """Counterexamples using the synthetic drawing and its matching register."""
 
+import datetime
 import json
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.drilling_riser.stackup_drawing import reconcile, render
+from digitalmodel.drilling_riser.stackup_drawing.reconcile import _check_totals
 from digitalmodel.drilling_riser.stackup_drawing.render import ElevationTransform, Layout
 from digitalmodel.drilling_riser.stackup_drawing.schema import NOT_FOUND
 from digitalmodel.drilling_riser.stackup_drawing.workflow import router
@@ -121,7 +124,8 @@ def test_residual_basis(spec, basis):
         item.source_class = basis
         item.note = spec.design_item("D-19").note
     svg = render(spec)
-    assert f"({basis})" in svg and "source-flagged" not in svg
+    assert f"(not established: {basis})" in svg and "source-flagged" not in svg
+    # The fixture residual is 0 m: closure holds without the flag's evidence.
     assert reconcile(spec, svg)["result"] == "pass"
 
 
@@ -213,3 +217,106 @@ def test_input_collision_preserves_history(spec_text, tmp_path):
         router({"_config_file_path": str(tmp_path / "case.yml"),
                 "riser_stackup_drawing": {"spec": path.name, "output_dir": "."}})
     assert path.read_text() == original and list(tmp_path.iterdir()) == [path]
+
+
+# After-merge read of #9142, point 1: a missing joint length leaves the length
+# sum open but must not hide the independent UFJ-LFJ length check.
+# UFJ top 22 m, LFJ top -1478.5 m: 22 - (-1478.5) = 1500.5 m; 1500.5 - 1200 = 300.5 m.
+@pytest.mark.parametrize("value", [None, NOT_FOUND])
+def test_missing_joint_length_keeps_ufj_lfj_check(spec, value):
+    _set(spec, 8, joint_length_m=value)
+    _ref(spec, "riser_length_ufj_lfj_m", 1200)
+    report = reconcile(spec, render(spec))
+    totals = report["checks"]["d_totals"]
+    assert report["result"] == "fail"
+    assert "UFJ-LFJ length 1500.5000 m != 1200 (synthetic fixture)" in totals["failures"]
+    assert totals["values"]["riser_length_ufj_top_to_lfj_top_m"] == 1500.5
+    assert "sum_component_lengths_m" not in totals["values"]
+
+
+def test_fully_missing_joint_length_column_stays_open(spec):
+    for c in spec.components:
+        c.joint_length_m = NOT_FOUND
+        for item in spec.design_data:
+            item.values.pop(f"components.{c.id}.joint_length_m", None)
+    report = reconcile(spec, render(spec))
+    totals = report["checks"]["d_totals"]
+    assert report["result"] == "pass_with_open_items", totals
+    assert totals["values"]["riser_length_ufj_top_to_lfj_top_m"] == 1500.5
+    # 25 - (-1500) = 1525 m of elevation span above the mudline.
+    assert totals["values"]["sum_elevation_spans_m"] == 1525
+    _ref(spec, "rkb_node_above_mudline_m", 1524)
+    assert reconcile(spec, render(spec))["result"] == "fail"
+
+
+# Point 2: an assumed or derived residual has no establishing source, so it
+# cannot excuse a nonzero closure residual (1523 - 1525 = -2 m).
+@pytest.mark.parametrize("basis", ["assumed", "derived"])
+def test_unestablished_residual_cannot_pass_closure(spec, basis):
+    _set(spec, 1, top_el_m=23, joint_length_m=1)
+    _set(spec, 16, bottom_el_m=-1498, joint_length_m=13)
+    spec.components[15].nested_in = spec.components[16].id
+    _ref(spec, "rkb_node_above_mudline_m", 1523)
+    _ref(spec, "stackup_length_m", 1523)
+    _ref(spec, "closure_residual_m", -2)
+    spec.reference_totals["closure_residual_m"].basis = basis
+    if basis == "assumed":
+        item = spec.design_item("D-23")
+        item.source_class = "assumed"
+        item.note = spec.design_item("D-19").note
+    assert spec.validate() == []
+    svg = render(spec)
+    assert f"(not established: {basis})" in svg
+    report = reconcile(spec, svg)
+    totals = report["checks"]["d_totals"]
+    assert totals["values"]["closure_residual_m"] == -2
+    assert report["result"] == "pass_with_open_items", totals
+    assert any("closure not established" in item for item in totals["open_items"])
+    assert not any("source's own flag" in n for n in totals["notes"])
+
+
+def _totals(spec):
+    res = {"d_totals": {"status": "pass", "failures": [], "notes": [], "open_items": []}}
+
+    def fail(k, msg):
+        res[k]["status"] = "fail"
+        res[k]["failures"].append(msg)
+
+    def open_item(k, msg):
+        if res[k]["status"] == "pass":
+            res[k]["status"] = "not_established"
+        res[k]["open_items"].append(msg)
+
+    _check_totals(spec, res, fail, lambda k, msg: None, open_item)
+    return res["d_totals"]
+
+
+_REFUSED = [True, np.bool_(True), np.ma.masked, math.nan, math.inf, np.timedelta64(5, "s"),
+            datetime.timedelta(seconds=5), datetime.datetime(2026, 1, 1), 1 + 0j, "12a"]
+
+
+@pytest.mark.parametrize("value", _REFUSED, ids=repr)
+@pytest.mark.parametrize("target", ["joint_length_m", "top_el_m", "residual", "datum"])
+def test_totals_refuse_values_outside_domain(spec, value, target):
+    if target == "residual":
+        spec.reference_totals["closure_residual_m"].value = value
+    elif target == "datum":
+        spec.datums.water_depth_m = value
+    else:
+        setattr(spec.components[7], target, value)
+    totals = _totals(spec)
+    assert totals["status"] == "fail"
+    assert any(f.startswith("input refused") for f in totals["failures"]), totals
+
+
+@pytest.mark.parametrize("count", [np.int64(3), np.float64(3.0), 3])
+def test_totals_accept_numpy_numbers(spec, count):
+    spec.components[7].count = count
+    spec.components[7].joint_length_m = np.float64(22.86)
+    assert _totals(spec)["status"] == "pass"
+
+
+@pytest.mark.parametrize("count", [np.int64(0), 2.5, np.float64(-1)])
+def test_totals_refuse_bad_counts(spec, count):
+    spec.components[7].count = count
+    assert _totals(spec)["status"] == "fail"

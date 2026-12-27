@@ -529,3 +529,15 @@ def test_report_scopes_synchronized_test_factor():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "exact under independent random proof-test phases" in page
     assert "unfailed events tested together at a common interval" in page
+
+
+def test_report_marks_exact_pfd_as_assumption_and_derivation():
+    # After-merge read of #9142, point 3: reference C is not cited for the
+    # exact expression; the exponential model is [A] and the average derived.
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    sentence = next(s for s in page.split(". ") if "q = 1 − (1 − exp(−x))/x" in s)
+    assert "C]" not in sentence and "a derivation [S, H]" in sentence
+    assert "probability 1 − exp(−λt) [A]" in page
+    assert "<li>[A] Assumption stated in the text" in page
+    assert "the exact expression is not attributed to it [C]" in page
+    assert "<td>G</td>" in page

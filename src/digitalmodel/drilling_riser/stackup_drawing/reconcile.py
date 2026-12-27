@@ -1,7 +1,8 @@
 """Reconcile a rendered riser stack-up SVG against its spec (#2152, #2158).
 
-``reconcile(spec, svg_text) -> dict`` depends only on :mod:`.schema` and the
-standard library; it does not import the renderer. Every layout number it
+``reconcile(spec, svg_text) -> dict`` depends only on :mod:`.schema`,
+:mod:`digitalmodel.common.validate` and the standard library; it does not
+import the renderer. Every layout number it
 needs (table columns, row pitch, band heights) is frozen below, independent
 of the renderer's copy. Steps:
 
@@ -145,6 +146,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Optional
 
+from digitalmodel.common import validate
 from digitalmodel.drilling_riser.stackup_drawing.schema import (
     NOT_FOUND,
     SOURCE_CLASSES,
@@ -2772,10 +2774,62 @@ def _number_problem(fld: str, value: float, txt: str, sp: ET.Element) -> Optiona
     return None
 
 
+#: Closure-residual bases that are not independent evidence of a nonzero
+#: residual: the adapter computed it from the same data, an assumed value has
+#: no establishing source and a derived value restates other inputs.
+_NOT_EVIDENCE_BASES = ("adapter", "assumed", "derived")
+
+
+def _totals_domain(spec: StackupDrawingSpec) -> list[str]:
+    """Domain of every number :func:`_check_totals` reads.
+
+    Each value is ``None`` or ``NOT_FOUND`` (missing) or a finite real scalar
+    (Python or NumPy integer or float); a component or tensioner count is
+    also a positive whole number. Booleans, NumPy booleans, masked entries,
+    NaN, infinity, timedelta, datetime, complex values and other text are
+    refused.
+    """
+    out = []
+
+    def check(name, value, count=False):
+        if value is None or (isinstance(value, str) and value == NOT_FOUND):
+            return
+        try:
+            number = (validate.positive if count else validate.finite)(name, value)
+        except (TypeError, ValueError) as exc:
+            out.append(str(exc))
+            return
+        if count and number != int(number):
+            out.append(f"{name} must be a whole number, got {value!r}")
+
+    for name in ("msl_el_m", "mudline_el_m", "water_depth_m", "air_gap_m",
+                 "drill_floor_el_m"):
+        check(f"datums.{name}", getattr(spec.datums, name))
+    for c in spec.components:
+        check(f"{c.id}.count", c.count, count=True)
+        for name in ("joint_length_m", "top_el_m", "bottom_el_m"):
+            check(f"{c.id}.{name}", getattr(c, name))
+    for key, ref in spec.reference_totals.items():
+        check(f"reference_totals.{key}", ref.value)
+    return out
+
+
 def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
+    """Length, datum and closure checks of the stack-up (step d).
+
+    Accepted domain: see :func:`_totals_domain`; any refused value fails (d)
+    before arithmetic. A missing joint length leaves the length-sum checks
+    open but every independent check (count x length per component, datums,
+    continuity, UFJ-LFJ length, RKB node) still runs.
+    """
     d_ = spec.datums
     rt = spec.reference_totals
     k = "d_totals"
+    problems = _totals_domain(spec)
+    for problem in problems:
+        fail(k, f"input refused: {problem}")
+    if problems:
+        return
     offset_keys = ("tj_ib_tensioned_m", "tj_ib_mid_stroke_m", "tj_offset_from_mid_m")
     for suffix in ("", "_workbook"):
         keys = [key + suffix for key in offset_keys]
@@ -2869,6 +2923,7 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
     # Top-down union above mudline. Deduct the same trimmed length from
     # each independent sum so count/length discrepancies remain visible.
     sum_el = sum_len = 0.0
+    lengths_known = True
     previous_bottom = math.inf
     for c in stacked:
         top, bottom = float(c.top_el_m), float(c.bottom_el_m)
@@ -2876,16 +2931,44 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
         previous_bottom = min(previous_bottom, bottom)
         if exposed == 0:
             continue
-        if not c.known("joint_length_m"):
-            open_item(k, f"{c.id}: joint length unavailable, closure not established")
-            return
         sum_el += exposed
+        if not c.known("joint_length_m"):
+            # Only the length sum is unavailable; the checks that do not
+            # use it (UFJ-LFJ length, RKB node) still run below.
+            open_item(k, f"{c.id}: joint length unavailable, closure not established")
+            lengths_known = False
+            continue
         trimmed = top - bottom - exposed
         sum_len += int(c.count) * float(c.joint_length_m) - trimmed
-    res[k]["values"] = vals = {
-        "sum_component_lengths_m": round(sum_len, 4),
-        "sum_elevation_spans_m": round(sum_el, 4),
-    }
+    res[k]["values"] = vals = {"sum_elevation_spans_m": round(sum_el, 4)}
+    if lengths_known:
+        _check_length_sums(spec, k, sum_len, sum_el, vals, fail, note, open_item)
+    # flex joints may be overlays (e.g. inside the LMRP): search every component
+    ufj = next((c for c in spec.components if c.type == CT.UPPER_FLEX_JOINT), None)
+    lfj = next((c for c in spec.components if c.type == CT.LOWER_FLEX_JOINT), None)
+    rl = rt.get("riser_length_ufj_lfj_m")
+    if ufj and lfj and rl is not None and _known(rl.value):
+        L = float(ufj.top_el_m) - float(lfj.top_el_m)
+        vals["riser_length_ufj_top_to_lfj_top_m"] = round(L, 4)
+        if abs(L - float(rl.value)) > LEN_TOL_M:
+            fail(k, f"UFJ-LFJ length {L:.4f} m != {rl.value} ({rl.source})")
+    top = stacked[0] if stacked else None
+    rk = rt.get("rkb_node_above_mudline_m")
+    if (
+        top is not None
+        and rk is not None
+        and _known(rk.value)
+        and _known(top.top_el_m)
+        and abs(float(top.top_el_m) - (float(rk.value) + mud)) > LEN_TOL_M
+    ):
+        fail(k, f"top of stack {top.top_el_m} != RKB node {rk.value} + mudline")
+
+
+def _check_length_sums(spec, k, sum_len, sum_el, vals, fail, note, open_item):
+    """Checks that need the sum of count x joint length above the mudline."""
+    d_ = spec.datums
+    rt = spec.reference_totals
+    vals["sum_component_lengths_m"] = round(sum_len, 4)
     if abs(sum_len - sum_el) > LEN_TOL_M:
         fail(
             k,
@@ -2909,15 +2992,6 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
             k,
             f"sum of lengths {sum_len * M2FT:.3f} ft != {reff.value} ft ({reff.source})",
         )
-    # flex joints may be overlays (e.g. inside the LMRP): search every component
-    ufj = next((c for c in spec.components if c.type == CT.UPPER_FLEX_JOINT), None)
-    lfj = next((c for c in spec.components if c.type == CT.LOWER_FLEX_JOINT), None)
-    rl = rt.get("riser_length_ufj_lfj_m")
-    if ufj and lfj and rl is not None and _known(rl.value):
-        L = float(ufj.top_el_m) - float(lfj.top_el_m)
-        vals["riser_length_ufj_top_to_lfj_top_m"] = round(L, 4)
-        if abs(L - float(rl.value)) > LEN_TOL_M:
-            fail(k, f"UFJ-LFJ length {L:.4f} m != {rl.value} ({rl.source})")
     if _known(d_.water_depth_m) and _known(d_.air_gap_m):
         wd_ag = float(d_.water_depth_m) + float(d_.air_gap_m)
         resid = sum_len - wd_ag
@@ -2936,9 +3010,10 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
                     k,
                     f"closure residual {resid:.4f} m != flagged {flag.value} ({flag.source})",
                 )
-            elif abs(resid) > 0.01 and flag.basis == "adapter":
-                # the adapter computed this residual from the same data: an
-                # identity, not evidence. Closure is open, not passed.
+            elif abs(resid) > 0.01 and flag.basis in _NOT_EVIDENCE_BASES:
+                # An adapter-computed, assumed or derived residual has no
+                # establishing source: matching it is an identity, not
+                # evidence. Closure is open, not passed.
                 if resid > 0.01:
                     fail(
                         k,
@@ -2948,7 +3023,8 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
                     open_item(
                         k,
                         f"stack-up does NOT close to the drill floor: residual {resid:+.3f} m "
-                        f"computed by an adapter ({flag.source}); closure not established",
+                        f"with basis {flag.basis!r} ({flag.source}), not independent "
+                        "evidence; closure not established",
                     )
             elif abs(resid) > 0.01:
                 note(
@@ -2963,16 +3039,6 @@ def _check_totals(spec: StackupDrawingSpec, res, fail, note, open_item) -> None:
             )
     else:
         open_item(k, "water depth or air gap NOT_FOUND: closure not established")
-    top = stacked[0] if stacked else None
-    rk = rt.get("rkb_node_above_mudline_m")
-    if (
-        top is not None
-        and rk is not None
-        and _known(rk.value)
-        and _known(top.top_el_m)
-        and abs(float(top.top_el_m) - (float(rk.value) + mud)) > LEN_TOL_M
-    ):
-        fail(k, f"top of stack {top.top_el_m} != RKB node {rk.value} + mudline")
 
 
 def _resolve(fld: str, cid, comps, sd, derived):
