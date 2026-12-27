@@ -1,0 +1,7 @@
+slug: field_development_hp_modu_supply_draft
+title: HP-MODU supply and demand crossover
+package: src/digitalmodel/field_development
+sources:
+  - src/digitalmodel/field_development/hp_modu_supply.py
+  - tests/field_development/test_hp_modu_supply.py
+entry_point: scripts.reports.build_field_development_hp_modu_supply_module_report:calculate

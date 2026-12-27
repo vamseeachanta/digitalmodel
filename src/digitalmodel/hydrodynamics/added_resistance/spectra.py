@@ -8,6 +8,8 @@ from typing import Sequence
 
 import numpy as np
 
+from digitalmodel.common import validate as _v
+
 from ..wave_spectra import WaveSpectra
 from .models import ResistanceRow, Status, finite
 
@@ -15,11 +17,10 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
 def frequency_grid(values: Sequence[float]) -> np.ndarray:
-    omega = np.asarray(values, dtype=float)
+    omega = _v.finite_values("wave frequencies", values)
     if (
         omega.ndim != 1
         or len(omega) < 2
-        or not np.all(np.isfinite(omega))
         or np.any(omega <= 0)
         or np.any(np.diff(omega) <= 0)
     ):
@@ -32,12 +33,8 @@ def frequency_grid(values: Sequence[float]) -> np.ndarray:
 def nonnegative_samples(
     values: Sequence[float], omega: np.ndarray, name: str
 ) -> np.ndarray:
-    samples = np.asarray(values, dtype=float)
-    if (
-        samples.shape != omega.shape
-        or not np.all(np.isfinite(samples))
-        or np.any(samples < 0)
-    ):
+    samples = _v.non_negative_values(name, values)
+    if samples.shape != omega.shape:
         raise ValueError(
             f"{name} must be finite, nonnegative and match the frequency grid"
         )
@@ -104,6 +101,10 @@ def integrate_regular_table(
     points = {(row.speed_m_s, row.heading_deg) for row in rows}
     if any(None in point for point in points):
         raise ValueError("every row must state its speed and heading")
+    for row in rows:
+        finite(row.speed_m_s, "speed")
+        _v.in_range("heading", row.heading_deg, -180, 180)
+        finite(row.resistance_n, "regular resistance")
     if len(points) != 1:
         raise ValueError(
             f"one speed and heading is required per integration, got {sorted(points)}"

@@ -28,6 +28,15 @@ The ANSYS PyMAPDL 0.74.1 command reference lists NODE RF under postprocessing
 and NODE F and ANG under preprocessing. Retrieval of F and ANG in /POST1 and
 zero RF on unconstrained nodes are not established by a licensed run. Applied forces
 cover ``F`` commands only; pressure and inertia totals are not in that table.
+The caller passes them to :func:`equilibrium_gate` as ``distributed_loads``:
+a mapping of name to a global (fx, fy, fz) resultant in N, added to the
+applied sum. :func:`inertia_load_n` gives the inertia resultant of an
+``ACEL`` command as ``-mass * ACEL``: the PyMAPDL 0.74.1 ``acel`` notes state
+that the structure accelerates opposite in sign to ``ACEL``, so gravity is
+simulated by an ``ACEL`` opposite to it. The block does not export these
+totals; a pressure resultant (``SFE``/``SFA``) is computed by the caller from
+the loaded area, and its direction is the caller's, because the pressure sign
+convention is not established from the held command reference.
 
 Element stress (optional, ``tables=STATIC_TABLES + ("element_stress",)``):
 ``ETABLE,DMXSEQV,S,EQV`` stores one value per selected element (ETABLE
@@ -572,6 +581,45 @@ def check_equilibrium(reaction_sum, applied_sum, *, rel_tol=1e-3, abs_floor_n=1.
     return out
 
 
+def _vector(value, label: str) -> tuple:
+    """Three finite real components; bools, strings and other lengths raise."""
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    if (not isinstance(value, Sequence) or isinstance(value, (str, bytes, bytearray))
+            or len(value) != 3):
+        raise ResultsExportError(f"{label}: expected three components (x, y, z)")
+    return tuple(_real(v, f"{label} {c}") for c, v in zip("xyz", value))
+
+
+def inertia_load_n(mass_t, acel_mm_s2) -> tuple:
+    """Global inertia resultant (N) of an ``ACEL`` command: ``-mass * ACEL``.
+
+    ``mass_t`` in tonnes and ``acel_mm_s2`` in mm/s², the mm, N, t unit set.
+    Sign from the PyMAPDL 0.74.1 ``acel`` notes (the structure accelerates
+    opposite in sign to ``ACEL``; gravity is an ``ACEL`` opposite to it).
+    """
+    mass = _real(mass_t, "mass_t")
+    if not mass > 0:
+        raise ResultsExportError("mass_t must be > 0")
+    return tuple(-mass * a + 0.0 for a in _vector(acel_mm_s2, "acel_mm_s2"))
+
+
+def _distributed(loads) -> tuple:
+    """Validated name -> resultant mapping and its component sums (N)."""
+    if not isinstance(loads, dict) or not loads:
+        raise ResultsExportError("distributed_loads must be a non-empty dict of name -> (fx, fy, fz)")
+    out = {}
+    for name, value in loads.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ResultsExportError(f"distributed load name must be a non-empty string, got {name!r}")
+        out[name] = _vector(value, f"distributed load {name!r}")
+    try:
+        sums = tuple(math.fsum(v[k] for v in out.values()) for k in range(3))
+    except OverflowError:
+        raise ResultsExportError("distributed load sums must be finite") from None
+    return out, sums
+
+
 def _gate_rows(export, name: str) -> dict:
     """Validated rows of one gate table, keyed by node id; missing or empty raises."""
     rows = export.tables.get(name) if isinstance(export.tables, dict) else None
@@ -593,12 +641,17 @@ def _gate_rows(export, name: str) -> dict:
     return out
 
 
-def equilibrium_gate(export: ResultsExport, **tolerances) -> dict:
+def equilibrium_gate(export: ResultsExport, distributed_loads=None, **tolerances) -> dict:
     """Check the reactions, applied_loads and node_rotations tables, then gate the force sums.
 
     Forces are summed as global components, so a rotated node carrying a
     non-zero reaction or applied force raises ResultsExportError.
+    ``distributed_loads`` (optional) maps a name to a global (fx, fy, fz)
+    resultant in N, such as :func:`inertia_load_n` or a pressure total; the
+    resultants are added to the applied sum and echoed under
+    ``"distributed_loads"`` in the result.
     """
+    extra = None if distributed_loads is None else _distributed(distributed_loads)
     if not isinstance(export, ResultsExport):
         raise ResultsExportError(f"export must be a ResultsExport, got {type(export).__name__}")
     if not isinstance(export.units, str) or export.units != UNITS:
@@ -618,4 +671,12 @@ def equilibrium_gate(export: ResultsExport, **tolerances) -> dict:
                     f"in nodal axes rotated {angles} deg")
     sums = [tuple(math.fsum(f[k] for f in rows.values()) for k in range(3))
             for rows in (reactions, applied)]
-    return check_equilibrium(*sums, **tolerances)
+    if extra is None:
+        return check_equilibrium(*sums, **tolerances)
+    try:
+        sums[1] = tuple(math.fsum((a, d)) for a, d in zip(sums[1], extra[1]))
+    except OverflowError:
+        raise ResultsExportError("applied sum must be finite") from None
+    out = check_equilibrium(*sums, **tolerances)
+    out["distributed_loads"] = extra[0]
+    return out
