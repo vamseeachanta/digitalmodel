@@ -423,15 +423,22 @@ def expand_matrix(
     booleans, masked entries, NaN, None, dates, times, time spans, complex
     numbers and text; ``full_factorial`` refuses them in the axis values
     first): water depth, sea water density, Hs and Tz > 0; wave and current
-    directions finite; current speed >= 0; ``spectral_directions`` a whole
-    number >= 1, with a spreading exponent > 0 exactly when it is above 1;
+    directions finite; current speed >= 0; the wave ``type`` non-blank text,
+    and ``jonswap_parameters``, when given, non-blank text (absent, the solver
+    writer sets them); ``spectral_directions``, when given, a whole number
+    >= 1, with a spreading exponent > 0 exactly when it is given and above 1.
+    A wave without ``spectral_directions`` is long-crested (one direction), so
+    it may not carry a spreading exponent; the four-key wave ``type``,
+    ``hs_m``, ``tz_s``, ``direction_deg`` stays valid;
     the line type inputs as ``line_type`` states; each pipe tensioner's set
     tension > 0, its connection arc lengths a non-empty list in [0, line
     length] (the case's line length before a depth axis drops it), and the
     winch names unique. No two axes may overlap (one path a part of the
     other, such as ``structure.pipe_tensioners`` and
     ``structure.pipe_tensioners.0.set_tension_n``). Python and NumPy integers
-    are accepted. A missing field is refused.
+    are accepted. A missing required field is refused; the optional ones are
+    ``spectral_directions``, ``spreading_exponent`` (as above) and
+    ``jonswap_parameters``.
 
     Raises:
         CaseSpecError: from ``full_factorial`` (empty or malformed axes).
@@ -489,17 +496,22 @@ def _derive(case: dict[str, Any], row_id: str, *, drop_length: bool) -> None:
         validate.non_negative("environment.current.reference_speed_m_per_s",
                               current["reference_speed_m_per_s"])
         validate.finite("environment.current.direction_deg", current["direction_deg"])
+        _check_wave_text("environment.wave.type", wave["type"])
+        if "jonswap_parameters" in wave:
+            _check_wave_text("environment.wave.jonswap_parameters",
+                             wave["jonswap_parameters"])
+        directions = 1.0
         if "spectral_directions" in wave:
             directions = validate.positive("environment.wave.spectral_directions",
                                            wave["spectral_directions"])
             if not directions.is_integer():
                 raise ValueError("environment.wave.spectral_directions must be a whole number")
-            if (directions > 1) != ("spreading_exponent" in wave):
-                raise ValueError("environment.wave.spreading_exponent is given exactly when "
-                                 "spectral_directions is above 1")
-            if directions > 1:
-                validate.positive("environment.wave.spreading_exponent",
-                                  wave["spreading_exponent"])
+        if (directions > 1) != ("spreading_exponent" in wave):
+            raise ValueError("environment.wave.spreading_exponent is given exactly when "
+                             "spectral_directions is given and above 1")
+        if directions > 1:
+            validate.positive("environment.wave.spreading_exponent",
+                              wave["spreading_exponent"])
         pipe = case["line_types"][0]
         row = {"id": row_id,
                "pipe": {key: pipe[name] for key, name in _PIPE_INPUTS.items()},
@@ -526,6 +538,14 @@ def _derive(case: dict[str, Any], row_id: str, *, drop_length: bool) -> None:
         structure["line_length_note"] = (
             "not established: water depth is varied, so the solver's static lay "
             "catenary must set the length")
+
+
+def _check_wave_text(name: str, value: Any) -> None:
+    """A wave text field: a ``str`` with a non-blank value (no number, None or NaN)."""
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be text, got {type(value).__name__}")
+    if not value.strip():
+        raise ValueError(f"{name} must not be blank")
 
 
 def _check_writable(value: float, what: str) -> float:
@@ -727,7 +747,11 @@ def slay_tensioner(row_id: str, directory: str | Path = DEFAULT_CATALOGUE) -> di
         raise ValueError(f"row {row_id!r}: tension not established; the source example "
                          "fixes the pipe end on the vessel")
     winches = row["pipe_tensioners"]
-    notes = ["tension is the source winch set tension in its final stage, not a capacity",
+    setpoint = ("the sum of the source winch set tensions" if len(winches) > 1
+                else "the source winch set tension")
+    notes = [f"tension is {setpoint} in their final stage, not a capacity"
+             if len(winches) > 1 else
+             f"tension is {setpoint} in its final stage, not a capacity",
              "tensioner capacity is not established; the capacity check is not evaluated"]
     if len(winches) > 1:
         parts = ", ".join(

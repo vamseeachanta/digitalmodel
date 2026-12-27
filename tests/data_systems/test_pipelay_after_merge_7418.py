@@ -437,3 +437,86 @@ def test_tensioner_docstring_calls_one_winch_an_approximation():
     doc = pipelay_cases.slay_tensioner.__doc__
     assert "approximation" in doc and "very similar results" in doc
     assert "gives the same tension" not in doc
+
+
+# Round 2 of the second reader, point 2: a whole-wave axis is held to the
+# spreading rule even when it leaves out ``spectral_directions``.
+_E03 = "e03-detailed-hinged-stinger"
+
+
+def _e03_wave(**changes):
+    wave = dict(pipelay_cases.base_case_spec(_E03, DIRECTORY)["environment"]["wave"])
+    for key, value in changes.items():
+        if value is _DROP:
+            wave.pop(key)
+        else:
+            wave[key] = value
+    return wave
+
+
+_DROP = object()
+
+
+@pytest.mark.parametrize("wave", [
+    {"type": "JONSWAP", "hs_m": 1, "tz_s": 8, "direction_deg": 0, "spreading_exponent": -3},
+    {"type": "JONSWAP", "hs_m": 1, "tz_s": 8, "direction_deg": 0, "spreading_exponent": 24.0},
+], ids=["negative", "positive"])
+def test_matrix_refuses_an_exponent_without_spectral_directions(wave):
+    with pytest.raises(ValueError, match="spreading_exponent"):
+        pipelay_cases.expand_matrix(_E03, {"environment.wave": [wave]}, DIRECTORY)
+
+
+def test_matrix_refuses_the_e03_wave_without_its_direction_count():
+    wave = _e03_wave(spectral_directions=_DROP)
+    with pytest.raises(ValueError, match="spreading_exponent"):
+        pipelay_cases.expand_matrix(_E03, {"environment.wave": [wave]}, DIRECTORY)
+
+
+def test_matrix_refuses_a_wave_without_its_type():
+    with pytest.raises(ValueError, match="no field 'type'"):
+        pipelay_cases.expand_matrix(
+            _E03, {"environment.wave": [_e03_wave(type=_DROP)]}, DIRECTORY)
+
+
+@pytest.mark.parametrize("field", ["type", "jonswap_parameters"])
+@pytest.mark.parametrize("value", ["", "  ", None, 1, np.int32(1), math.nan, True])
+def test_matrix_refuses_malformed_wave_text(field, value):
+    with pytest.raises((TypeError, ValueError), match=field):
+        pipelay_cases.expand_matrix(
+            _E03, {"environment.wave": [_e03_wave(**{field: value})]}, DIRECTORY)
+
+
+def test_long_crested_four_key_wave_stays_valid():
+    """A wave without a direction count is long-crested: one direction, no exponent."""
+    wave = {"type": "JONSWAP", "hs_m": np.int32(1), "tz_s": 8, "direction_deg": 0}
+    [case] = pipelay_cases.expand_matrix(_E03, {"environment.wave": [wave]}, DIRECTORY)
+    assert case["environment"]["wave"] == wave
+
+
+def test_wave_without_jonswap_parameters_is_accepted():
+    """The JONSWAP parameters are optional: absent, the solver writer sets them."""
+    wave = _e03_wave(jonswap_parameters=_DROP)
+    [case] = pipelay_cases.expand_matrix(_E03, {"environment.wave": [wave]}, DIRECTORY)
+    assert "jonswap_parameters" not in case["environment"]["wave"]
+    assert case["environment"]["wave"]["spectral_directions"] == 5
+
+
+def test_readme_table_gives_each_row_total_in_kn(rows):
+    """Round 2, point 1: the README's Table 1 tension column equals data.json."""
+    table = {}
+    for line in (DIRECTORY / "README.md").read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 8 and cells[0].startswith("`e0"):
+            table[cells[0].strip("`")] = cells[6]
+    by_id = rows
+    assert set(table) == set(by_id)
+    for row_id, cell in table.items():
+        total = by_id[row_id]["tensioner_set_tension_n"]
+        expected = "not established" if total is None else f"{total / 1000.0:g}"
+        assert cell == expected, row_id
+
+
+def test_e02_tensioner_notes_speak_of_the_sum():
+    notes = pipelay_cases.slay_tensioner("e02-hinged-stinger-piggyback", DIRECTORY)["notes"]
+    assert not any("the source winch set tension in its" in note for note in notes)
+    assert any("sum of the source winch set tensions" in note for note in notes)
