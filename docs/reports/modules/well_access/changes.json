@@ -33,5 +33,10 @@
     "change": "Part of F5: binds recovery_comparison.py and checks compare_recovery on four synthetic fields in two plays against hand calculation H6: oil per well, per well-year and recovery factor of each field, the pooled within-play dry/subsea ratio 9/7 and the single confounding caveat. No defect found. Earlier values are unchanged.",
     "date": "2026-12-27",
     "revision": "G"
+  },
+  {
+    "change": "Part of F5: checks field_ooip on three synthetic sands with two blank sands (100 MMbbl, a lower bound) and recovery_table on the revision G comparison against hand calculation H7: rows, units, caption below the table, ratio line and caveat. No defect found. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "H"
   }
 ]
