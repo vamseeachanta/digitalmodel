@@ -15,6 +15,9 @@ All selected writers must succeed for a row to be published.
                      DeckPatch without pedestal in mm, N, MPa, explicit per_bay
 
 Use propagation headings in degrees from +x, counterclockwise, [0, 360).
+Unquoted YAML numbers in the matrix are read from their text, as in CSV
+(0100000 is 100000, 12:30:00 refuses). In model YAML, padded, clock, hex or
+underscore numbers refuse instead of their YAML 1.1 octal or base-60 value.
 See examples/load_case_matrix for the tank and patch fields. No solver runs.
 Exit 1 for refused rows, 2 for input, count or publication errors. Use a
 fresh destination for changed inputs. Identical reruns leave files untouched.
@@ -64,10 +67,45 @@ def read_bytes(path):
     return path.read_bytes()
 
 
-def parse_yaml(raw):
-    return load_bounded_yaml(
+DECIMAL = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?"
+# Plain decimal without a padded integer part, which YAML 1.1 reads as octal.
+PLAIN_DECIMAL = r"[+-]?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?"
+YAML_NUMBER = {"tag:yaml.org,2002:int", "tag:yaml.org,2002:float"}
+
+
+def yaml_tokens(node, value, keep):
+    """Undo YAML 1.1 implicit octal, sexagesimal, hex and underscore numbers.
+
+    keep=True returns each unquoted numeric token as its source text, so the
+    caller parses it like a CSV cell. keep=False refuses any such token that
+    is not a plain decimal, so a padded or clock-style number cannot change.
+    """
+    import yaml
+
+    if isinstance(node, yaml.MappingNode):
+        for key, item in node.value:
+            value[key.value] = yaml_tokens(item, value[key.value], keep)
+    elif isinstance(node, yaml.SequenceNode):
+        value[:] = [yaml_tokens(n, v, keep) for n, v in zip(node.value, value)]
+    elif node.style is None and node.tag in YAML_NUMBER:
+        if keep:
+            return node.value
+        require(
+            re.fullmatch(PLAIN_DECIMAL, node.value),
+            f"ambiguous YAML number {node.value!r}: write a plain decimal or quote it",
+        )
+    return value
+
+
+def parse_yaml(raw, keep_numbers=False):
+    import yaml
+
+    value = load_bounded_yaml(
         raw, max_bytes=8_000_000, max_nodes=250_000, max_depth=40, max_aliases=0
     )
+    # Bounds, tags, aliases and keys are checked above; compose the same text.
+    node = yaml.compose(raw.decode("utf-8"), Loader=yaml.SafeLoader)
+    return yaml_tokens(node, value, keep_numbers) if node is not None else value
 
 
 def mapping(value, name):
@@ -91,28 +129,31 @@ def read_rows(path):
         require(
             path.suffix.lower() in {".yaml", ".yml"}, "expected .csv, .yaml or .yml"
         )
-        rows = parse_yaml(raw)
+        rows = parse_yaml(raw, keep_numbers=True)
     require(isinstance(rows, list) and rows, "expected a nonempty list of cases")
     return rows
 
 
 def number(value, key):
+    """Return a finite float from decimal text or a plain int or float.
+
+    Accepted domain: a str matching DECIMAL (CSV cells and unquoted YAML
+    numeric tokens), or a Python int or float. bool, None, NumPy scalars,
+    datetime, timedelta, complex and other text refuse. wave_heading_deg lies
+    in [0, 360); every other key is finite and positive.
+    """
+    from digitalmodel.common import validate
+
     if isinstance(value, str):
-        require(
-            re.fullmatch(
-                r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?", value
-            ),
-            f"{key} needs a decimal number",
-        )
+        require(re.fullmatch(DECIMAL, value), f"{key} needs a decimal number")
         value = float(value)
-    require(
-        type(value) in (int, float) and math.isfinite(value), f"{key} must be finite"
-    )
-    if key == "wave_heading_deg":
-        require(0 <= value < 360, f"{key} must be in [0, 360)")
-    else:
-        require(value > 0, f"{key} must be positive")
-    return float(value)
+    require(type(value) in (int, float), f"{key} must be a decimal number")
+    try:
+        if key == "wave_heading_deg":
+            return validate.in_range(key, value, 0, 360, high_inclusive=False)
+        return validate.positive(key, value)
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 def orcaflex(base, loads, out):

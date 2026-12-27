@@ -1,11 +1,13 @@
 """Native input readback only. No solver installation or solve is needed."""
 
+import datetime
 import hashlib
 import json
 import re
 import shlex
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -228,3 +230,131 @@ def test_unrelated_destination_never_scanned(tmp_path, monkeypatch):
             ]
         )
     assert read(tmp_path / "keep.txt") == "keep"
+
+
+def run_matrix(path, solvers, out):
+    code = matrix.main([str(path), *solvers, "--out", str(out)])
+    return code, json.loads(read(out / "manifest.json"))
+
+
+def test_yaml_numbers_read_back_like_csv(tmp_path):
+    # YAML 1.1 reads 0100000 as octal 32768, 010 as 8, 045 as 37 and 12:30:00
+    # as sexagesimal 45000; YAML 1.2 and CSV read them as decimals or text.
+    rows = [
+        ("padded", "0100000", "010", "045"),
+        ("clock", "12:30:00", "8", "0"),
+        ("hex", "0x10", "8", "0"),
+        ("under", "1_000", "8", "0"),
+        ("plain", "+1.5e+3", "10.0", "90"),
+    ]
+    head = "case_id,load_n,wave_height_m,wave_period_s,wave_heading_deg"
+    csv_path = tmp_path / "cases.csv"
+    csv_path.write_text(
+        head + "\n" + "".join(f"{k},{n},2,{t},{h}\n" for k, n, t, h in rows),
+        encoding="utf-8",
+    )
+    yaml_path = tmp_path / "cases.yml"
+    yaml_path.write_text(
+        "%YAML 1.2\n---\n"
+        + "".join(
+            f"- {{case_id: {k}, load_n: {n}, wave_height_m: 2,"
+            f" wave_period_s: {t}, wave_heading_deg: {h}}}\n"
+            for k, n, t, h in rows
+        ),
+        encoding="utf-8",
+    )
+    solvers = [
+        "--calculix",
+        str(EXAMPLE / "patch.yml"),
+        "--orcaflex",
+        str(RISER),
+        "--orcawave",
+        str(CYLINDER / "spec.yml"),
+    ]
+    csv_code, by_csv = run_matrix(csv_path, solvers, tmp_path / "csv")
+    yaml_code, by_yaml = run_matrix(yaml_path, solvers, tmp_path / "yaml")
+    assert csv_code == yaml_code == 1
+    assert by_csv["cases"] == by_yaml["cases"]
+    assert by_csv["refused"] == by_yaml["refused"]
+    assert [r["case_id"] for r in by_yaml["refused"]] == ["clock", "hex", "under"]
+    loads = {c["case_id"]: c["loads"] for c in by_yaml["cases"]}
+    assert loads["padded"] == {
+        "load_n": 100000.0,
+        "wave_height_m": 2.0,
+        "wave_period_s": 10.0,
+        "wave_heading_deg": 45.0,
+    }
+    assert loads["plain"]["load_n"] == 1500.0
+    folder = tmp_path / "yaml/padded"
+    train = yaml.safe_load(read(folder / "orcaflex/model.yml"))["Environment"][
+        "WaveTrains"
+    ][0]
+    assert (train["WavePeriod"], train["WaveDirection"]) == (10, 45)
+    wave = yaml.safe_load(read(folder / "orcawave/QTFCylinder.yml"))
+    assert wave["WaveHeading"] == [45] and wave["PeriodOrFrequency"] == [10]
+    inp = read(folder / "calculix/patch.inp")
+    groups = dict(re.findall(r"\*NSET, NSET=(LOAD\d+)\n([^*]+)", inp))
+    total = sum(
+        len(groups[group].split()) * float(force)
+        for group, force in re.findall(r"\*CLOAD\n(LOAD\d+), 3, (.+)", inp)
+    )
+    assert abs(total) == pytest.approx(100000)
+
+
+@pytest.mark.parametrize(
+    "name,old,new",
+    [
+        ("tank.yml", "nx: 250", "nx: 0372"),
+        ("tank.yml", "end_time_s: 16.0", "end_time_s: 0:16.0"),
+        ("patch.yml", "per_bay: 4", "per_bay: 010"),
+        ("patch.yml", "n_bays: 2", "n_bays: 0x2"),
+    ],
+)
+def test_ambiguous_model_numbers_refused(tmp_path, name, old, new):
+    text = read(EXAMPLE / name)
+    assert old in text
+    base = tmp_path / name
+    base.write_text(text.replace(old, new), encoding="utf-8")
+    flag = "--openfoam" if name == "tank.yml" else "--calculix"
+    cases = tmp_path / "cases.csv"
+    cases.write_text(
+        "case_id,wave_height_m,wave_period_s\nx,0.05,8\n"
+        if name == "tank.yml"
+        else "case_id,load_n\nx,100000\n",
+        encoding="utf-8",
+    )
+    code, manifest = run_matrix(cases, [flag, str(base)], tmp_path / "out")
+    assert code == 1
+    assert "ambiguous YAML number" in manifest["refused"][0]["reason"]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        None,
+        float("nan"),
+        np.int32(5),
+        np.float64(5.0),
+        np.timedelta64(5, "s"),
+        datetime.timedelta(seconds=5),
+        datetime.datetime(2026, 1, 1),
+        complex(5, 0),
+        "5 s",
+        "0x5",
+        "",
+    ],
+)
+def test_number_refuses_non_decimal(value):
+    with pytest.raises(ValueError):
+        matrix.number(value, "load_n")
+
+
+def test_number_domain():
+    assert matrix.number("0100000", "load_n") == 100000.0
+    assert matrix.number(7, "load_n") == 7.0
+    assert matrix.number("0", "wave_heading_deg") == 0.0
+    for value, key in (("360", "wave_heading_deg"), ("-1", "wave_heading_deg"), ("0", "load_n")):
+        with pytest.raises(ValueError):
+            matrix.number(value, key)
