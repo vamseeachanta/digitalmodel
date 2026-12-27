@@ -50,7 +50,17 @@ import re
 import sys
 from typing import Any, Iterable
 
-from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
+try:
+    from digitalmodel.infrastructure.analysis_criteria import Criterion, Quantity
+except ImportError:  # run as a file from an uninstalled checkout (scripts/cfd/restore_case.sh)
+    import importlib.util
+
+    _CRITERIA = Path(__file__).resolve().parents[2] / "infrastructure" / "analysis_criteria.py"
+    _SPEC = importlib.util.spec_from_file_location("_analysis_criteria", _CRITERIA)
+    _MODULE = importlib.util.module_from_spec(_SPEC)
+    sys.modules[_SPEC.name] = _MODULE
+    _SPEC.loader.exec_module(_MODULE)
+    Criterion, Quantity = _MODULE.Criterion, _MODULE.Quantity
 
 __all__ = [
     "ARCHIVE_FILES",
@@ -413,7 +423,7 @@ def compare_restore(
         "<=",
         unit,
         Quantity(Fraction(_exact(spread_pct)) / 100, "1"),
-        spread_source,
+        spread_source.strip(),
     )
     result = criterion.evaluate(
         Quantity(_exact(restored_value), unit), Quantity(_exact(archived_value), unit)

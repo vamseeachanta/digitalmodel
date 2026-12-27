@@ -396,3 +396,21 @@ def test_restore_spread_equal_in_written_decimals_agrees_9146(store: Path, tmp_p
     assert res.agrees, res.message()
     assert res.checks["difference_pct"] == 3.0
     assert res.checks["criterion"]["status"] == "PASS"
+
+
+def test_cli_runs_standalone_without_the_installed_package_9146() -> None:
+    """#9146 review: restore_case.sh runs this file with ``python -I``; with -S no
+    site-packages are on the path, as on an OpenFOAM host without digitalmodel."""
+    script = REPO / "src" / "digitalmodel" / "solvers" / "openfoam" / "study_archive.py"
+    done = subprocess.run([sys.executable, "-I", "-S", str(script), "--help"],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
+def test_restore_spread_source_with_surrounding_whitespace_9146(store: Path, tmp_path: Path) -> None:
+    """#9146 review: a source with a trailing newline passes the text check and is stored stripped."""
+    row = _row(store)
+    res = compare_restore(row, _restored(tmp_path, total_x=-16.0), quantity=QTY, spread_pct=2.5,
+                          spread_source=" programme section 1.2\n", machine_class="B")
+    assert res.agrees, res.message()
+    assert res.checks["criterion"]["criterion"]["source"] == "programme section 1.2"
