@@ -23,7 +23,7 @@ SPEC = kit.ReportSpec(
     subtitle=("Spread-mooring screen (quasi-static offset and line tensions, intact and one line lost) "
               "and CALM buoy mooring fatigue (Miner damage of a tension history)"),
     package=PACKAGE,
-    reviewed_revision="37311a6012aed052421df4c84a5a516e7626e1c0",
+    reviewed_revision="9a5fb4f790c3f0725541039dbe4dd6c578ffc406",
     builder="scripts/reports/build_marine_engineering_module_report.py",
     report_test="tests/reporting/test_marine_engineering_module_report.py",
     sources=[f"{PACKAGE}/__init__.py", f"{PACKAGE}/mooring_analysis/__init__.py", f"{PACKAGE}/{SCREEN}.py",
