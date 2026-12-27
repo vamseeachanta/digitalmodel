@@ -187,7 +187,7 @@ def test_unusable_numeric_input_before_conversion(tmp_path, field, value):
 ])
 def test_csv_withholds_pressure_clearance(tmp_path, code, field):
     result = _run(tmp_path, code, {**ROUTES[code], field: [12, 15]})
-    with open(result["results_csv"], newline="") as stream:
+    with open(result["results_csv"], encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert [float(row[field]) for row in rows] == [12, 15]
     assert all(row["status"] == "not_evaluated" and row["pass"] == "False" for row in rows)
