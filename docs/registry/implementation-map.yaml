@@ -4136,14 +4136,14 @@ families:
     body_sha256: 515bb0201a8a1e22cc71ace857ef19e39164b9eed76d11938ed3418d2b41ff66
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py
     symbol: ApiStd2rdStrategy._check_combined
-    line: 164
+    line: 185
     kind: function
     what: *a4cbd82cf2b
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693
-    body_sha256: 83ed9519ef04aa2fd3b795fc1ae7092ee2f29eee42328ca35da7b2465e957cbe
+    file_sha256: 1180a01d602631778b93b2af1db8d321133fd9630926c3d0edc9ed88c86e6261
+    body_sha256: 2ce29dca0dc9fcd2b5b17ca9aba27ac56d36080810a7761efb1de4875ef42b31
   - path: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
     symbol: DnvStF101Strategy._check_combined_loading
     line: 415
@@ -20208,14 +20208,14 @@ families:
     body_sha256: 7ae24692228f41be1c1ddc5b52648a889bec9438c91bd99b0813d91f59cb7255
   - path: src/digitalmodel/structural/spectral_fatigue.py
     symbol: narrow_band_damage
-    line: 130
+    line: 137
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: structural/spectral_fatigue.py
-    file_sha256: 7ac166b4ac8a8927864948427c23d59855de0d10ce638e8a40d300d4d3841aab
-    body_sha256: 73fe8317585122b12675585aa2c735ad579459c6ad14e2753441aee3fe397d84
+    file_sha256: 532d805d6470e9a47d277f2f64b2bf258fa658a12d38d9698098c399b189f1db
+    body_sha256: ac8a40ba330885c6352f3dcdbcaea2fa0ff926041967d34d0e88358e05ffddb8
   - path: src/digitalmodel/subsea/connectors/fatigue.py
     symbol: assess_jumper_fatigue
     line: 62
@@ -50042,7 +50042,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/spectral_fatigue.py
   symbol: spectral_moment
-  line: 31
+  line: 33
   families:
   - wave-spectra
   disposition: needs_review
@@ -52730,7 +52730,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/weld_strength_aisc.py
   symbol: utilization
-  line: 152
+  line: 179
   families:
   - *a794c4a707f
   disposition: needs_review
@@ -57812,7 +57812,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/structural/wall_thickness_quickcheck.py
   symbol: _resolve_path
-  line: 34
+  line: 36
   families:
   - *ada1ca9f368
   disposition: needs_review
