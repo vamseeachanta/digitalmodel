@@ -848,7 +848,61 @@ def assessment_grid(
     for curve in curves:
         if curve is not None:
             positions.update(x for x in curve.x_m if first <= x <= last)
+    positions.update(_utilization_stationary_points(result, sorted(positions), curves, wave))
     return [(f"x={x:g} m", x) for x in sorted(positions)]
+
+
+def _utilization_stationary_points(
+    result: StillWaterResult,
+    positions: list[float],
+    curves: Sequence[AllowableCurve | None],
+    wave: WaveLoads | None,
+) -> list[float]:
+    """Interior points where |demand| / allowable can peak between two knots.
+
+    ``positions`` hold every station, allowable knot and rule breakpoint, so on
+    each interval the still-water shear is quadratic, the still-water moment
+    cubic, the rule wave load linear and each allowable linear. A ratio
+    p(t)/A(t) is stationary where p'(t) A(t) - p(t) A'(t) = 0, a polynomial of
+    degree <= 3 in t. Its roots are added for every demand and every allowable
+    side (and A = 1); extra samples cost nothing, a missing one hides a peak.
+    """
+    if len(positions) < 2:
+        return []
+    knots = np.asarray(positions, dtype=float)
+    wv = None
+    if wave is not None:
+        wv = rule_wave_loads(knots, wave.beam_m, wave.block_coefficient, wave.length_m)
+    t = np.linspace(0.0, 1.0, 4)
+    found: list[float] = []
+    for k, (a, b) in enumerate(zip(knots, knots[1:])):
+        h = b - a
+        if h <= 0.0:
+            continue
+        sw = [_at(result, a + ti * h) for ti in t]
+        sf = np.array([v[0] for v in sw])
+        bm = np.array([v[1] for v in sw])
+        demands = [sf, bm]
+        if wv is not None:
+            for base, arr in ((sf, wv.shear_positive_t), (sf, wv.shear_negative_t),
+                              (bm, wv.hogging_t_m), (bm, wv.sagging_t_m)):
+                demands.append(base + arr[k] + (arr[k + 1] - arr[k]) * t)
+        limits = [(1.0, 1.0)]
+        for curve in curves:
+            if curve is not None:
+                for table in (curve.positive, curve.negative):
+                    limits.append((float(np.interp(a, curve.x_m, table)),
+                                   float(np.interp(b, curve.x_m, table))))
+        for demand in demands:
+            p = np.poly1d(np.polyfit(t, demand, 3))
+            for a0, a1 in limits:
+                g = p.deriv() * np.poly1d([a1 - a0, a0]) - p * (a1 - a0)
+                if g.order < 1:
+                    continue
+                for root in g.r:
+                    if abs(root.imag) <= 1e-9 and 0.0 < root.real < 1.0:
+                        found.append(float(a + root.real * h))
+    return found
 
 
 def _row_status(utilizations: Sequence[float | None], limit: float) -> str:

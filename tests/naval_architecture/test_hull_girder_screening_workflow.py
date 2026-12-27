@@ -426,3 +426,57 @@ def test_engine_registers_basename():
         encoding="utf-8"
     )
     assert 'basename == "hull_girder_screening"' in source
+
+
+def _interior_peak_cfg(tmp_path, wave):
+    """Second-reader case (PR #9212): the combined peak lies between knots."""
+    sym = lambda key, v: {"x_m": [0.0, 200.0], key: [v, v], "symmetric": True}
+    allowables = {"shear_force": sym("positive_t", 1e4)}
+    if wave:
+        allowables["bending_moment"] = sym("hogging_t_m", 180_000.0)
+        allowables["total_shear_force"] = sym("positive_t", 1e4)
+        allowables["total_bending_moment"] = sym("hogging_t_m", 303_000.0)
+    else:
+        allowables["bending_moment"] = {
+            "x_m": [0.0, 60.0, 80.0, 200.0],
+            "hogging_t_m": [150_000.0, 150_000.0, 110_000.0, 110_000.0],
+            "symmetric": True,
+        }
+    settings = {
+        "length_m": 200.0,
+        "n_stations": 11,
+        "weights": {
+            "lightship": [{"name": "ls", "weight_t": 20_000.0,
+                           "x_start_m": 0.0, "x_end_m": 200.0}],
+            "tanks": [],
+            "point_weights": [
+                {"name": "a", "weight_t": 6_000.0, "x_m": 20.0, "extent_m": 10.0},
+                {"name": "b", "weight_t": 6_000.0, "x_m": 100.0, "extent_m": 10.0},
+            ],
+        },
+        "buoyancy": {"method": "direct", "x_m": [0, 20, 40, 80, 100, 200],
+                     "buoyancy_per_m_t": [100, 100, 300, 300, 100, 100]},
+        "allowables": allowables,
+        "frames": [{"name": "Fr 72", "x_m": 72.0}, {"name": "Fr 70", "x_m": 70.0}],
+        "output_dir": str(tmp_path / "results"),
+    }
+    if wave:
+        settings["wave_loads"] = {"beam_m": 32.0, "block_coefficient": 0.8}
+    return {"basename": "hull_girder_screening",
+            "hull_girder_screening": settings, "_config_dir_path": str(tmp_path)}
+
+
+@pytest.mark.parametrize("wave, key, rows, peak, x_peak", [
+    # Dense 0.001 m scan of the same case: 1.0108925 at 72.086 m.
+    (True, "total_bending_utilization", "total_utilization", 1.0108925, 72.0856),
+    # Dense scan: 1.0514860 at 70.515 m (allowable falls 150 000 -> 110 000 t·m).
+    (False, "bending_utilization", "utilization", 1.0514860, 70.5149),
+])
+def test_interior_combined_peak_fails_status(tmp_path, wave, key, rows, peak, x_peak):
+    result = router(_interior_peak_cfg(tmp_path, wave))["hull_girder_screening"]
+    assert result["screening_status"] == "fail"
+    assert result[f"max_{key}"] == pytest.approx(peak, abs=1e-6)
+    assert result[f"x_max_{key}_m"] == pytest.approx(x_peak, abs=1e-3)
+    # No reporting frame may fail while the hull-wide peak passes.
+    frame_peak = max(r["bending_utilization"] for r in result[rows])
+    assert result[f"max_{key}"] >= frame_peak
