@@ -1,0 +1,8 @@
+# Review-only proposals for signed heading and positive displaced volume.
+cases:
+  - callable: digitalmodel.marine_ops.barge_environmental_loads.force_at_heading
+    parameters:
+      heading_rad: {label: heading_rad, rule: finite}
+  - callable: digitalmodel.marine_ops.barge_environmental_loads.metacentric_radius
+    parameters:
+      displaced_volume: {label: displaced_volume, rule: positive}

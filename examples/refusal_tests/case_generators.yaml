@@ -1,0 +1,62 @@
+# Axes from test_after_merge_7417.py. Writer cases use synthetic IDs.
+cases:
+  - callable: digitalmodel.subsea.on_bottom_stability.stability_cases.expand_cases
+    kwargs:
+      pipes: [{name: p324, od_m: 0.3239, wt_m: 0.0127}]
+      coating_thicknesses_m: [0.04]
+      soils: [sand_rock]
+      peak_load_sets: [{name: l1, peak_horizontal_n_per_m: 500.0, peak_lift_n_per_m: 200.0}]
+      friction_coefficients: {sand_rock: 0.6, clay: 0.4}
+      table: "3-6"
+      steel_density_kgm3: 7850.0
+      coating_density_kgm3: 3040.0
+      content_density_kgm3: 0.0
+      water_density_kgm3: 1025.0
+    scenarios:
+      - name: repeated_name
+        axes:
+          pipes:
+            - {name: p324, od_m: 0.3239, wt_m: 0.0127}
+            - {name: p324, od_m: 0.508, wt_m: 0.0191}
+        policy: reject
+        raises: ValueError
+        match: "pipe name repeated: p324"
+      - name: duplicate_input
+        axes: {soils: [sand_rock, sand_rock]}
+        policy: reject
+        raises: ValueError
+        match: "soil repeated: sand_rock"
+      - name: near_equal
+        axes: {coating_thicknesses_m: [0.04, 0.04000001]}
+        policy: reject
+        raises: ValueError
+        match: case_id repeated
+      - name: ambiguous_join
+        axes:
+          pipes:
+            - {name: a, od_m: 0.3239, wt_m: 0.0127}
+            - {name: a-c0.04-clay-l1, od_m: 0.508, wt_m: 0.0191}
+          soils: [clay]
+          peak_load_sets:
+            - {name: l1, peak_horizontal_n_per_m: 500.0, peak_lift_n_per_m: 200.0}
+            - {name: l1-c0.04-clay-l1, peak_horizontal_n_per_m: 500.0, peak_lift_n_per_m: 200.0}
+        policy: reject
+        raises: ValueError
+        match: case_id repeated
+      - name: distinct_sections
+        axes:
+          pipes:
+            - {name: p324, od_m: 0.3239, wt_m: 0.0127}
+            - {name: p508, od_m: 0.508, wt_m: 0.0191}
+        policy: unique
+        count: 2
+        id_key: case_id
+  - callable: digitalmodel.geotechnical.pipe_soil_inputs.write_case_specs
+    kwargs: {cases: [{case_id: pipe}]}
+    directory: directory
+    scenarios:
+      - name: case_insensitive_duplicate
+        axes: {cases: [{case_id: pipe}, {case_id: PIPE}]}
+        policy: reject
+        raises: PipeSoilInputError
+        match: duplicate case id

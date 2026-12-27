@@ -1,0 +1,1 @@
+- `refusal_tests` generates scalar and solver rejection tests, case ID collision checks and reviewable validation patches from YAML.

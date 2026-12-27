@@ -1,0 +1,9 @@
+{
+  "name": "refusal_tests",
+  "need": "Use when a callable needs repeatable input rejection tests, case ID checks or a scalar guard patch.",
+  "replaces": "Handwriting invalid argument matrices, pytest.raises checks, common.validate assignments and case ID collision tests.",
+  "input": "Reviewed YAML with callable names, fixture arguments and explicit rejection, guard or collision rules.",
+  "output": "Parametrized pytest tests, collision regression tests or a unified diff for review.",
+  "example": "python scripts/reusable/refusal_tests.py rejections examples/refusal_tests/scalar_cases.yaml --dry",
+  "minutes_saved_per_use": 15
+}
