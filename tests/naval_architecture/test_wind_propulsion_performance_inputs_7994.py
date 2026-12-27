@@ -247,7 +247,7 @@ def test_seeded_remainders_match_exact_cutoff(mode):
 @pytest.mark.parametrize("size", [12, 144, 1872])
 def test_normalised_matrices_are_never_refused(size):
     # x / x.sum() (NumPy) and x / (left-to-right sum) give the q of the raw
-    # values x, found with exact rational sums.
+    # values x, found with exact rational sums (allowance n * u * sum).
     rng = np.random.default_rng(size)
     for _ in range(20):
         x = rng.random(size) * 100
@@ -256,6 +256,56 @@ def test_normalised_matrices_are_never_refused(size):
         for total in (x.sum(), reduce(add_, x.tolist())):
             cells = _ranked(x / total, range(size, 0, -1))
             assert available_effective_power(cells, 10, 0.8).q == expected_q
+
+
+def test_normalised_exact_tie_at_half_keeps_raw_cutoff():
+    # Review round 3: 18.9174 + 29.9942 == 48.9116 exactly as floats, so the
+    # raw x tie at half the total and q = 1. x.sum() = 97.82320000000001, so
+    # p[0] = 1/2 - 2**-54; a q * u allowance missed it by 2**-107 (q = 2,
+    # 17.497 kW). Hand: 0.5144 * 10 / 0.8 = 6.43 kW/kN, 6.43 * 3 = 19.290 kW.
+    x = np.array([48.9116, 18.9174, 29.9942])
+    assert Fraction(18.9174) + Fraction(29.9942) == Fraction(48.9116)
+    for total in (x.sum(), reduce(add_, x.tolist())):
+        p = x / total
+        out = available_effective_power(
+            [ForceCell(0.5, 5 * i, float(w), 3 - i, 0) for i, w in enumerate(p)], 10, 0.8)
+        assert (out.q, out.probability_used) == (1, 0.5)
+        assert out.feff_peff_kw == pytest.approx(19.290, rel=1e-12)
+
+
+def _split_exactly(rng, a, places):
+    # Two decimals b, a - b whose floats sum exactly to the float a, or None.
+    for _ in range(64):
+        b = round(rng.uniform(0, a), places)
+        c = round(a - b, places)
+        if b > 0 and c > 0 and Fraction(b) + Fraction(c) == Fraction(a):
+            return [b, c]
+    return None
+
+
+@pytest.mark.parametrize("size", [3, 12, 144, 1872])
+def test_normalised_exact_ties_keep_raw_cutoff(size):
+    # Raw decimals whose k leading floats sum exactly to the rest (the same
+    # values, size - 2k of them split in two exact parts) keep the raw q = k
+    # after x / x.sum() or x / (left-to-right sum).
+    rng = Random(size)
+    cases = 0
+    while cases < 40:
+        places = rng.choice((1, 2, 4))
+        k = rng.randint(-(-size // 3), size // 2)
+        head = [round(rng.uniform(1, 100), places) for _ in range(k)]
+        tail, splits = [], size - 2 * k
+        for a in rng.sample(head, k):
+            parts = _split_exactly(rng, a, places) if splits else None
+            splits -= parts is not None
+            tail += parts or [a]
+        if splits:
+            continue
+        cases += 1
+        x = np.array(head + tail)
+        assert len(x) == size and sum(map(Fraction, head)) == sum(map(Fraction, tail))
+        for total in (x.sum(), reduce(add_, x.tolist())):
+            assert available_effective_power(_ranked(x / total, range(size, 0, -1)), 10, 0.8).q == k
 
 
 @pytest.mark.parametrize("w, expected_kw", [(0.28, 36.708), (0.29, 36.794)])
