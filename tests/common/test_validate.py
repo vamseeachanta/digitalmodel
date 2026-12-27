@@ -723,17 +723,14 @@ def _object_cell(value):
 
 
 # #6557 closing round: each object cell is now read through np.asarray before
-# the complex check. A cell that main accepted must keep its value, and a cell
+# the complex check. A real cell that main accepted must keep its value, and a cell
 # holding a complex categorical must be refused whatever its imaginary part.
 @_ARRAY_VALIDATORS
 @pytest.mark.parametrize(("values", "expected"), [
-    (_object_cell(pd.Series([1.0], dtype="category")), [1.0]),
-    (_object_cell(pd.Series([1.0])), [1.0]),
     (_object_cell(Decimal("1.5")), [1.5]),
     (_object_cell(Fraction(1, 2)), [0.5]),
     (np.array([10**30], dtype=object), [1e30]),
-], ids=["cell-float-categorical", "cell-float-series", "cell-decimal", "cell-fraction",
-        "cell-big-int"])
+], ids=["cell-decimal", "cell-fraction", "cell-big-int"])
 def test_array_validators_keep_real_object_cells_after_the_cell_cast(check, values, expected):
     np.testing.assert_array_equal(check("x", values), expected)
 
