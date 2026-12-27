@@ -53,5 +53,10 @@
     "change": "Reviewed source revision moved to 26a09cc, the merge of main into the #6564 branch. It holds the source files of revisions H and J together. No result changed.",
     "date": "2026-12-27",
     "revision": "K"
+  },
+  {
+    "change": "S-N coefficients and slopes are converted to float before evaluation, so an integer coefficient above int64 such as 10**6 * 200**6 no longer gives an object array (#6564). Reviewed source revision moved to 6ec36a6. No result of the worked example changed.",
+    "date": "2026-12-27",
+    "revision": "L"
   }
 ]

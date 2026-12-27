@@ -1,16 +1,16 @@
 {
   "artifacts": {
     "README.md": "b5321b85e480a57415c34a95ab2d32cc272fea2ef8bbfaa4c9f6c9ab67b77313",
-    "changes.json": "954e21dc68700b9f2f8ed42e5b27cc49db6151f24c173cd040390f1086ade125",
-    "index.html": "4849734ccc7c5511263dbb235ae90e14222ca78bf53ba924051c78b5d3e052e9",
+    "changes.json": "a65f6591b5a19df9c8f2354f83855e446fa9bfddc9ba24b0068e39a47922c947",
+    "index.html": "e44e1580fb8f5a7d289c0b101a49281609cbf6ca24f3c326e96a652af0319700",
     "results.json": "c0bbcf11c0186d7f51cf2fce07a6d70e6b4c86cf4bfb1726a0c3254f4327a4e4"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_fatigue_module_report.py",
-  "generator_sha256": "42e09bddb854909daff8099b11aed8ae75618bd012def2e7abb846e8b24515de",
+  "generator_sha256": "a5edc60b3db0ec448d59d768b4d1d0e11e88e3848f2598cfdd12819664503a7f",
   "kit": "scripts/reports/module_report_kit.py",
   "kit_sha256": "9c4b4f22ac561fedfe0e76d8d83edd723c91b2dd5a7a251341514474cd8171ae",
-  "reviewed_source_revision": "26a09cc3a0bcde2165ea530614b46a2d4c4ba72a",
+  "reviewed_source_revision": "6ec36a61d1f021a783d328ed1a01994e2d9f4c14",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
@@ -20,7 +20,7 @@
     "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
     "src/digitalmodel/structural/fatigue/frequency_domain.py": "817304375d77f66c597e89729e2d8832140f17c3d9e750b1079bd36bb83535d9",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",
-    "src/digitalmodel/structural/fatigue/sn_curves.py": "75703f1ff3cef804e0deac310bc6f751a4d4224ec36271e15088169927655bc9",
+    "src/digitalmodel/structural/fatigue/sn_curves.py": "7534cc6824f87419aae0cc7a0428703ea291c13bd281e35c436e50014c3c65ff",
     "tests/reporting/test_fatigue_module_report.py": "27743be9cc6ebac324da0a36bdb4267b569bc3adc6b0935009f37bba004e655b"
   }
 }
