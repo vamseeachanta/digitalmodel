@@ -1,7 +1,7 @@
 {
   "generator": "src/digitalmodel/solvers/orcaflex/parameterised_model.py",
   "table": "roundtrip.jsonl",
-  "table_sha256": "6b0ebde5470e9c2475efdeca3e7f35735d9c825d21858ed6643ec910023ebbcc",
+  "table_sha256": "143cb576cfc9e2b6e02ab4b2b5dfe72a23971bc077b521ecbc79db131922a34d",
   "schema": "digitalmodel.orcaflex.parameterised-model/0.1",
   "models": 508,
   "status": {
