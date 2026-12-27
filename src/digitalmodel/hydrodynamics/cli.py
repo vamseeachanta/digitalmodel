@@ -19,6 +19,7 @@ from .models import (
     EnvironmentalConditions,
     get_vessel_type,
 )
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from .wave_spectra import WaveSpectra
 from .coefficient_database import CoefficientDatabase
 from .ocimf_loading import OCIMFLoading

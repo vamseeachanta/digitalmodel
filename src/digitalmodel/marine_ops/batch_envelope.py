@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.hydrodynamics.diffraction.output_schemas import RAOComponent, RAOSet
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.envelope_numerics import (
     DOF_UNITS,

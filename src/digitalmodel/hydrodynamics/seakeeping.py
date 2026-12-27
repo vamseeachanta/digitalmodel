@@ -28,6 +28,7 @@ import numpy as np
 
 from digitalmodel.common.limits import within_limit
 
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from .wave_spectra import SpectrumBandCoverageError, WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz

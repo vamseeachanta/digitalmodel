@@ -9,6 +9,7 @@ from scipy.integrate import quad
 from pathlib import Path
 from typing import Any
 
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 
 

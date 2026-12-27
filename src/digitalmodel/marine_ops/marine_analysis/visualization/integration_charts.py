@@ -50,6 +50,7 @@ except ImportError:
 
 # Import Phase 1 & 2 modules
 try:
+    # Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
     from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
     from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
         OCIMFDatabase, EnvironmentalForces, EnvironmentalConditions, VesselGeometry

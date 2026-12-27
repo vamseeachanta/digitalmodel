@@ -312,6 +312,7 @@ def _resolve_wave_spectrum_func(
         return user_func
 
     try:
+        # Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
         from ...hydrodynamics.wave_spectra import WaveSpectra
     except ImportError as exc:
         raise ImportError(

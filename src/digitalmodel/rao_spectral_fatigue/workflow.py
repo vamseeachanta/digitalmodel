@@ -126,6 +126,7 @@ def _stress_psd_from_rao(
     import numpy as np
     from scipy.integrate import trapezoid
 
+    # Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
     from digitalmodel.hydrodynamics.wave_spectra import (
         RESPONSE_FREQ_MAX, RESPONSE_N_POINTS, WaveSpectra,
     )

@@ -235,6 +235,7 @@ def _spectral_fatigue_annual_damage(
         compute_spectral_moments,
         dirlik_damage,
     )
+    # Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
     from digitalmodel.hydrodynamics.wave_spectra import (
         LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
     )

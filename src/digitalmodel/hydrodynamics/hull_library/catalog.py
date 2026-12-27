@@ -35,6 +35,7 @@ from digitalmodel.hydrodynamics.models import (
     WaveParameters,
     WaveSpectrumType,
 )
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import (
     RESPONSE_FREQ_MAX, RESPONSE_N_POINTS, WaveSpectra,
 )

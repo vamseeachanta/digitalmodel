@@ -9,6 +9,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from digitalmodel.common.validate import finite, non_negative, positive, real
+# Spectrum normalisation (#9110): band, m0 = Hs^2/16 on the sampled grid.
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     EnvironmentalConditions,
