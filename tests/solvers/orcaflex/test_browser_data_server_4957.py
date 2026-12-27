@@ -190,3 +190,21 @@ def test_compact_label_keeps_time_and_stress_out(server, monkeypatch):
     result = _peak(server, monkeypatch, **{
         "dm_strut_dyn.csv": "FxMax (N),FxMaxTime (s),FxMaxStress (Pa)\n900,5000,90000000"}).get_json()
     assert result["max_force"] == 900
+
+
+@pytest.mark.parametrize("header", [
+    "MaxFx (N),Fy Max (N)",
+    "Strut 1 Max (N),Fy Max (N)",
+    "Min_Fz (N),Fy Max (N)",
+])
+def test_statistic_before_component(server, monkeypatch, header):
+    result = _peak(server, monkeypatch, **{"dm_strut_dyn.csv": f"{header}\n900,100"}).get_json()
+    assert (result["max_force"], result["force_column"]) == (900, header.split(",")[0])
+
+
+@pytest.mark.parametrize("other", ["MaxFxTime (s)", "MaxFx Stress (Pa)", "Strut 1 Max Time (s)",
+                                   "Strut 1 Max Stress (Pa)"])
+def test_statistic_before_component_keeps_time_and_stress_out(server, monkeypatch, other):
+    result = _peak(server, monkeypatch, **{
+        "dm_strut_dyn.csv": f"MaxFx (N),{other}\n900,90000000"}).get_json()
+    assert result["max_force"] == 900

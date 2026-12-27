@@ -13,6 +13,21 @@ from datetime import datetime
 logger = logging.getLogger(__name__)
 
 
+def _same_legacy_example(legacy: Dict, analysis: Dict) -> bool:
+    """True when a stem-only legacy record is the example ``analysis`` describes.
+
+    A legacy record holds no folder, so identity rests on what it does hold:
+    no category, the same file size in bytes, and the same vessel and line
+    counts. Any missing or different value leaves the record in place.
+    """
+    old, new = legacy.get('metadata') or {}, analysis['metadata']
+    if old.get('category') or old.get('file_size') is None:
+        return False
+    counts = [((record.get('components') or {}).get(kind) or {}).get('count')
+              for record in (legacy, analysis) for kind in ('vessels', 'lines')]
+    return old['file_size'] == new.get('file_size') and counts[:2] == counts[2:]
+
+
 class KnowledgeIntegrator:
     """Integrates extracted knowledge into the OrcaFlex module agent."""
     
@@ -64,11 +79,11 @@ class KnowledgeIntegrator:
             example_name = analysis['metadata']['name']
             category = analysis['metadata'].get('category')
             if category:
-                # Earlier databases keyed an example by its file stem alone and
-                # kept one record per stem. That record is this example (or an
-                # overwritten same-stem one), so it is replaced, not counted twice.
+                # Earlier databases keyed an example by its file stem alone. Such a
+                # record is replaced only when it is shown to be this example (same
+                # byte size and component counts); an ambiguous one is kept.
                 legacy = knowledge['examples'].get(example_name)
-                if legacy is not None and not legacy['features']['metadata'].get('category'):
+                if legacy is not None and _same_legacy_example(legacy['features'], analysis):
                     del knowledge['examples'][example_name]
                 example_name = f"{category}/{example_name}"
             

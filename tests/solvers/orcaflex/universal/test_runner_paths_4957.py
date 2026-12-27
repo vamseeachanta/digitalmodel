@@ -292,3 +292,37 @@ def test_yaml12_decimal_duration(tmp_path):
     path = tmp_path / "model.yml"
     path.write_text("%YAML 1.2\n---\nGeneral: {StageDuration: [010, 060]}\n")
     assert orcaflex_load(path)[0]["General"]["StageDuration"] == [10, 60]
+
+
+def test_yaml12_round_trip_keeps_numeric_looking_names(tmp_path):
+    path = tmp_path / "model.yml"
+    path.write_text('%YAML 1.2\n---\nLines: [{Name: "008"}, {Name: "8"}, {Name: "1:30"}]\n')
+    data, header = orcaflex_load(path)
+    names = ["008", "8", "1:30"]
+    assert [line["Name"] for line in data["Lines"]] == names
+    for _ in range(2):                                  # a second save must not drift
+        orcaflex_dump(data, path, "\n".join(header))
+        data, header = orcaflex_load(path)
+        assert [line["Name"] for line in data["Lines"]] == names
+
+
+def test_yaml12_round_trip_keeps_numbers(tmp_path):
+    path = tmp_path / "model.yml"
+    values = {"a": 8, "b": -3, "c": 2.5, "d": 1e300, "e": float("inf"), "f": True, "g": None}
+    orcaflex_dump({"General": values}, path, "%YAML 1.2")
+    assert orcaflex_load(path)[0]["General"] == values
+
+
+@pytest.mark.parametrize("token", ["12:00:00.0", "190:20:30", "1_000.5"])
+def test_yaml12_time_only_token_is_text(tmp_path, token):
+    path = tmp_path / "model.yml"
+    path.write_text(f"%YAML 1.2\n---\nGeneral: {{StageDuration: [10, {token}]}}\n")
+    assert orcaflex_load(path)[0]["General"]["StageDuration"] == [10, token]
+
+
+@pytest.mark.parametrize("token, value", [("1.5", 1.5), ("-.5e3", -500.0), (".inf", float("inf")),
+                                          ("1e3", 1000.0), ("+2.", 2.0)])
+def test_yaml12_floats(tmp_path, token, value):
+    path = tmp_path / "model.yml"
+    path.write_text(f"%YAML 1.2\n---\nx: {token}\n")
+    assert orcaflex_load(path)[0]["x"] == value

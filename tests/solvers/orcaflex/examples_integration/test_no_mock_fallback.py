@@ -234,3 +234,42 @@ def test_legacy_records_are_reconciled(tmp_path):
     saved = integrator.integrate_examples(FeatureAnalyzer().analyze_directory(tmp_path))
     assert sorted(saved["examples"]) == ["A01/model", "other"]
     assert saved["patterns"]["component_combinations"]["vessel_line_1_1"] == 2
+
+
+def test_yaml12_time_only_duration_is_refused(tmp_path):
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer
+
+    path = tmp_path / "run.yml"
+    path.write_text("%YAML 1.2\n---\nGeneral: {StageDuration: [10, 12:00:00.0]}\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        FeatureAnalyzer().analyze_file(path)
+    assert not YamlConverter(use_mock=True).validate_yaml(path)
+
+
+@pytest.mark.parametrize("new_text, pattern", [
+    ("Vessels: [{}]\nLines: [{}, {}]", "vessel_line_1_2"),       # different size and lines
+    ("Vessels: [{}, {}]\nLines: [{}]", "vessel_line_2_1"),       # same byte size, other counts
+])
+def test_distinct_same_stem_legacy_example_is_kept(tmp_path, new_text, pattern):
+    import json
+
+    from digitalmodel.solvers.orcaflex.examples_integration import FeatureAnalyzer, KnowledgeIntegrator
+
+    old_text = "Vessels: [{}]\nLines: [{}]"
+    a01, b02 = tmp_path / "A01", tmp_path / "B02"
+    a01.mkdir()
+    b02.mkdir()
+    (a01 / "model.yml").write_text(old_text, encoding="utf-8")
+    (b02 / "model.yml").write_text(new_text, encoding="utf-8")
+    integrator = KnowledgeIntegrator(tmp_path / "db")
+    legacy = FeatureAnalyzer().analyze_file(a01 / "model.yml")
+    legacy["metadata"]["category"] = None          # main stored the stem only
+    integrator.save_knowledge(integrator.integrate_examples([legacy]))
+    assert list(json.loads(integrator.knowledge_file.read_text())["examples"]) == ["model"]
+
+    saved = integrator.integrate_examples([FeatureAnalyzer().analyze_file(b02 / "model.yml")])
+    assert sorted(saved["examples"]) == ["B02/model", "model"]
+    combos = saved["patterns"]["component_combinations"]
+    assert (combos["vessel_line_1_1"], combos[pattern]) == (1, 1)
+    integrator.save_knowledge(saved)
+    assert "model" in json.loads(integrator.knowledge_file.read_text())["examples"]

@@ -652,8 +652,12 @@ def process_single_strut_file(file_path):
         fe_filename = None
         for col in df:
             label = col.lower()
-            # Force components may be written compactly, e.g. FxMax or Fy_min.
-            if not re.search(r"force|tension|(?<![a-z])f[xyz](?=min|max|[^a-z]|$)", label):
+            # Force components may be written compactly, with the statistic
+            # before or after: FxMax, Fy_min, MaxFx. Summary files also name
+            # the strut itself, e.g. "Strut 1 Max (N)".
+            component = r"(?:(?<![a-z])|(?<=min)|(?<=max))f[xyz](?=min|max|[^a-z]|$)"
+            named = r"force|tension|" + component + (r"|strut" if is_summary else "")
+            if not re.search(named, label):
                 continue
             if re.search(r"time|stress|moment", label):
                 continue

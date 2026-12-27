@@ -493,3 +493,21 @@ def test_invalid_rotor_inputs(changed, path, value):
         data[key] = value
     with pytest.raises(WindioError):
         changed(edit)
+
+
+@pytest.mark.parametrize("spelling, upwind", [
+    ("Upwind", True), ("upwind", True), ("UPWIND", True),
+    ("Downwind", False), ("downwind", False), ("DOWNWIND", False),
+])
+def test_documented_rotor_orientations(changed, spelling, upwind):
+    def edit(data):
+        data["assembly"]["rotor_orientation"] = spelling
+    assert changed(edit).upwind is upwind
+
+
+@pytest.mark.parametrize("value", ["uPwind", "Sidewind", "", " upwind", True, 1, ["Upwind"]])
+def test_unknown_rotor_orientation(changed, value):
+    def edit(data):
+        data["assembly"]["rotor_orientation"] = value
+    with pytest.raises(WindioError):
+        changed(edit)

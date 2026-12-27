@@ -37,6 +37,9 @@ class WindioError(ValueError):
     """The file is not a windIO v2 turbine this reader can use."""
 
 
+_ORIENTATIONS = ("Upwind", "upwind", "UPWIND", "Downwind", "downwind", "DOWNWIND")
+
+
 @dataclass
 class Table:
     """Values against the windIO grid (0 at the blade root, 1 at the tip)."""
@@ -283,8 +286,9 @@ def read_windio_rotor(path: str | Path, reynolds: float | None = None) -> Windio
     orientation = _get(data, "assembly.rotor_orientation")
     if type(count) is not int or count <= 0:
         raise WindioError("number_of_blades must be a positive integer")
-    if orientation not in ("Upwind", "Downwind"):
-        raise WindioError("rotor_orientation must be Upwind or Downwind")
+    # windIO v2 schema, assembly.rotor_orientation: enum of exactly these six spellings.
+    if orientation not in _ORIENTATIONS:
+        raise WindioError(f"rotor_orientation must be one of {', '.join(_ORIENTATIONS)}")
     diameter = _get(hub, "diameter")
     gearbox = _maybe(data, "components.drivetrain.gearbox") or {}
     ratio = gearbox.get("gear_ratio", 1.0)
@@ -298,7 +302,7 @@ def read_windio_rotor(path: str | Path, reynolds: float | None = None) -> Windio
     return WindioRotor(
         name=str(data.get("name", "Turbine")),
         blade_count=count,
-        upwind=orientation == "Upwind",
+        upwind=orientation.lower() == "upwind",
         blade=blade,
         aerofoils=_read_aerofoils(data, reynolds, notes),
         hub_radius=diameter / 2,

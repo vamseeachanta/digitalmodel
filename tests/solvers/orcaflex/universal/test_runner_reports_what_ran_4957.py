@@ -479,3 +479,70 @@ def test_numpy_integer_ramp_times_are_accepted():
     general = SimpleNamespace(StageDuration=[np.int32(300), np.int64(600)],
                               RampStartTime=np.int32(-300), RampFinishTime=np.int32(0))
     assert has_build_up(general) is True
+
+
+# --- round 3: the ramp is checked against the simulation interval ----------
+
+DONE_BEFORE_START = dict(StartTime=0, RampStartTime=-300, RampFinishTime=-10)
+
+
+def test_ramp_finished_before_start_is_no_build_up(api, tmp_path):
+    wrapper, _ = _ramped(tmp_path, **DONE_BEFORE_START)
+    assert wrapper.run_dynamic_simulation()["duration"] == 900
+
+
+def test_ramp_finished_before_start_refuses_override(api, tmp_path):
+    wrapper, general = _ramped(tmp_path, **DONE_BEFORE_START)
+    with pytest.raises(ModelError):
+        wrapper.run_dynamic_simulation(duration=900)
+    assert general.StageDuration == [300, 600]
+    assert "dynamics" not in wrapper.model.calls
+
+
+@pytest.mark.parametrize("times, expected", [
+    (DONE_BEFORE_START, False),
+    (dict(StartTime=0, RampStartTime=-300, RampFinishTime=0), False),   # ends at the start
+    (dict(StartTime=0, RampStartTime=-300, RampFinishTime=10), True),   # 10 s inside stage 1
+    (dict(StartTime=0, RampStartTime=300, RampFinishTime=400), False),  # after the first stage
+    (dict(StartTime=0, RampStartTime=290, RampFinishTime=400), True),   # begins inside it
+    (dict(StartTime=0, RampStartTime=100, RampFinishTime=0), False),    # ramp-down
+])
+def test_build_up_lies_inside_the_first_stage(times, expected):
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    assert has_build_up(SimpleNamespace(StageDuration=[300, 600], **times)) is expected
+
+
+@pytest.mark.parametrize("times", [{}, dict(StartTime=0, RampStartTime=0),
+                                   dict(StartTime=0, RampStartTime=0, RampFinishTime=1e308)])
+def test_restart_with_default_time_is_refused(times):
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    with pytest.raises(ValueError, match="restart"):
+        has_build_up(SimpleNamespace(StageDuration=[300, 600], **times), restart=True)
+
+
+def test_restart_with_explicit_times_is_read():
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    general = SimpleNamespace(StageDuration=[300, 600], StartTime=900,
+                              RampStartTime=900, RampFinishTime=1200)
+    assert has_build_up(general, restart=True) is True
+
+
+@pytest.mark.parametrize("flag", [1, "yes", np.bool_(True), None])
+def test_restart_flag_must_be_a_bool(flag):
+    from digitalmodel.solvers.orcaflex.simulation_stages import has_build_up
+
+    with pytest.raises(TypeError):
+        has_build_up(SimpleNamespace(StageDuration=[300, 600]), restart=flag)
+
+
+def test_restart_model_with_default_ramp_refuses_override(api, tmp_path):
+    path = tmp_path / "child.yml"
+    path.write_text("RestartingFrom: parent.sim\n" + MODEL_TEXT, encoding="utf-8")
+    wrapper = OrcaFlexModelWrapper()
+    wrapper.load_file(path)
+    with pytest.raises(ModelError):
+        wrapper.run_dynamic_simulation(duration=40.0)
+    assert wrapper.model.general.StageDuration == [10.0, 100.0]
