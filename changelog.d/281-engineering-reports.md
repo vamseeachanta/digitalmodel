@@ -1,0 +1,1 @@
+- Correct six module reports, distinguish midship area from displacement, guard frame and depth inputs, retain indexed pipe sizing results, resolve pressure columns and keep pipe layers consistent with their geometry.

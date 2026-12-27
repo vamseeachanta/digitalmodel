@@ -18,7 +18,7 @@ SPEC = kit.ReportSpec(
     title="Parametric hull analysis module analysis",
     subtitle="Dispersion, encounter frequency, depth classes and shallow-water factors",
     package=PACKAGE,
-    reviewed_revision="7b434eb4ded08a52c121bd37975f2119a723cb2c",
+    reviewed_revision="d559d39fc6b8b848ea37769c1f29c8950f90ea02",
     builder="scripts/reports/build_parametric_hull_analysis_module_report.py",
     report_test="tests/reporting/test_parametric_hull_analysis_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in ("__init__", "forward_speed", "models", "shallow_water", "sweep",
@@ -40,7 +40,9 @@ SPEC = kit.ReportSpec(
               "DNV-RP-C205 stated; no computed value in this report changed."},
              {"revision": "D", "date": "2026-12-27", "change":
               "Rebuilt on #6392: wave_number refuses a positive omega whose omega^2, omega^2 / g or "
-              "omega^2 h / g is not a finite normal float; no computed value in this report changed."}],
+              "omega^2 h / g is not a finite normal float; no computed value in this report changed."},
+             {"revision": "E", "date": "2026-12-27", "change":
+              "Check both dimensional fit limits and describe the zero-speed sweep and input restrictions."}],
     readme_intro=("inventories the public API of\n"
                   "`src/digitalmodel/hydrodynamics/parametric_hull_analysis`, checks the dispersion,\n"
                   "encounter-frequency, depth-class and shallow-water-factor functions against hand\n"
@@ -117,7 +119,7 @@ def sections(data):
     ])
     return [
         f"<p>The dispersion, encounter-frequency, depth-class and shallow-water-factor functions of <code>hydrodynamics/parametric_hull_analysis</code> reproduce independent hand values: the deep-water and finite-depth wave numbers [H1], encounter frequencies {e['180']:.6f}, {e['90']:.6f} and {e['0']:.6f} rad/s in head, beam and following seas at 5 m/s [H2], the PIANC h/T classes inside the bands and the package's local convention at three band edges [H3] and the shallow-water added-mass fit [H4]. Fix F1: <code>wave_number</code> refused no gravity value; g = 0 gave infinite wave numbers. Fix F5: the passing-ship sweep reduced the hull library's parameter labels such as <code>length_scale=0.9</code> to <code>scale</code>. Open finding F2: the shallow-water factor steps from {sf['heave 5']:.3f} to {sf['heave 5.0001']:.3f} at h/T = 5 (#6743); F6: two passing-ship sweep settings were ignored; main corrected them in #6775 (#6744). BEM results, passing-ship forces, squat and physical validation are NOT_EVALUATED.</p>",
-        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The package sweeps parametric hull variants through a delegated BEM solver and applies forward-speed and shallow-water corrections. This report checks the closed-form helpers; the sweep, the RAO remapping, the passing-ship route and the squat modules are covered by the knowledge pack [A] and the module tests.</p>{inventory}",
+        f"<p>Reviewed source revision: <code>{SPEC.reviewed_revision}</code> with the correction of this report. The parametric BEM sweep solves RAOs at zero forward speed only. Separate functions provide forward-speed and shallow-water corrections. This report checks the closed-form helpers; the sweep, the RAO remapping, the passing-ship route and the squat modules are covered by the knowledge pack [A] and the module tests.</p>{inventory}",
         "<p>All inputs are synthetic.</p>"
         + kit.table(["Input", "Value and units", "Basis"], [
             ("Gravity g", "9.81 m/s² (package default)", "[F]"),
@@ -127,7 +129,7 @@ def sections(data):
             ("Depth classes", "draft 10 m; depths 35, 30, 20, 15 and 12 m", "Synthetic band edges"),
             ("Shallow-water factor", "heave at h/T 2, 5 and 5.0001; sway at h/T 3", "Synthetic"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[F] Dispersion ω² = g k tanh(kh), deep water k = ω²/g, solved by Newton iteration to a relative step |Δk|/k below 1e-10 (#6391; an absolute step was used before). Encounter frequency ω_e = ω − k U cos β with β = π head seas. [M] PIANC (1992) bands as reported by ITTC (2002): deep h/T &gt; 3, medium 1.5 &lt; h/T &lt; 3, shallow 1.2 &lt; h/T &lt; 1.5, very shallow h/T &lt; 1.2. The published bands use strict inequalities and assign none of the boundaries 3.0, 1.5 and 1.2. The package assigns each boundary to the shallower class by local convention: medium 1.5 &lt; h/T ≤ 3, shallow 1.2 &lt; h/T ≤ 1.5, very shallow h/T ≤ 1.2. [S] Factor 1 + a/(h/T − 1)^b with (a, b) = (0.40, 0.80) heave and (0.30, 0.75) sway, and 1 above h/T = 5.</p>",
+        "<p>[F] Dispersion ω² = g k tanh(kh), deep water k = ω²/g, solved by Newton iteration to a relative step |Δk|/k below 1e-10 (#6391; an absolute step was used before). Encounter frequency ω_e = ω − k U cos β with β = π head seas. [M] PIANC (1992) bands as reported by ITTC (2002): deep h/T &gt; 3, medium 1.5 &lt; h/T &lt; 3, shallow 1.2 &lt; h/T &lt; 1.5, very shallow h/T &lt; 1.2. The published bands use strict inequalities and assign none of the boundaries 3.0, 1.5 and 1.2. The package assigns each boundary to the shallower class by local convention: medium 1.5 &lt; h/T ≤ 3, shallow 1.2 &lt; h/T ≤ 1.5, very shallow h/T ≤ 1.2. [S] The local fit applies for 1.05 ≤ h/T ≤ 5. Smaller ratios raise ValueError. The factor is 1 + a/(h/T − 1)^b with (a, b) = (0.40, 0.80) heave and (0.30, 0.75) sway, and 1 above h/T = 5.</p>",
         "<p>[H1] k = 0.36/9.81 = 0.036697 1/m. With k = 0.1 and h = 10 m, ω = √(9.81 × 0.1 × tanh 1) = 0.864363 rad/s; the solver must return k = 0.1.</p>"
         "<p>[H2] ω_e = 0.6 − 0.036697 × 5 × cos β: head 0.6 + 0.183486 = 0.783486, beam 0.6, following 0.416514 rad/s.</p>"
         "<p>[H3] Draft 10 m: depths 35, 30, 20, 15 and 12 m give h/T = 3.5, 3.0, 2.0, 1.5 and 1.2. The published bands give 3.5 deep and 2.0 medium. 3.0, 1.5 and 1.2 lie on boundaries that the published bands leave unassigned, so these three cases test the package's local convention, not the source: 3.0 medium, 1.5 shallow, 1.2 very shallow.</p>"

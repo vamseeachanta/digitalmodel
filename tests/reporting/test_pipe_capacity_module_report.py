@@ -137,3 +137,18 @@ def test_factored_pressure_is_not_called_the_rp1111_burst_pressure():
     for label in ("f_d × P_b, t = 15 mm", "f_d × P_b, t = 25 mm", "synthetic targets",
                   "46.658 MPa", "80.814 MPa"):
         assert label in page, label
+
+
+def test_printed_barlow_jump():
+    from digitalmodel.structural.pipe_capacity.burst_regime import barlow_required_wall
+
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert barlow_required_wall(300, 324, 20, 33) == math.nextafter(15, math.inf)
+    assert "strictly above 15.000 mm" in page
+    assert "32.4 MPa" in page and "34.105 MPa" in page
+
+
+def test_printed_cited_results():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "cited collapse pressure [psi] and minimum wall [in]" in page
+    assert "citation lookups only" not in page

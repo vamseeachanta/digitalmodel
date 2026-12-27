@@ -19,7 +19,7 @@ SPEC = kit.ReportSpec(
     title="Pipe capacity module analysis",
     subtitle="Regime-aware burst pressure and required wall, and the collapse-wall inverse",
     package=PACKAGE,
-    reviewed_revision="7b434eb4ded08a52c121bd37975f2119a723cb2c",
+    reviewed_revision="d559d39fc6b8b848ea37769c1f29c8950f90ea02",
     builder="scripts/reports/build_pipe_capacity_module_report.py",
     report_test="tests/reporting/test_pipe_capacity_module_report.py",
     sources=[f"{PACKAGE}/{name}.py" for name in
@@ -32,7 +32,9 @@ SPEC = kit.ReportSpec(
               "(burst functions refuse a wall outside 0 < t < OD/2), open findings F2 and F3."},
              {"revision": "B", "date": "2026-12-23", "change":
               "Label the RP 1111 outputs f_d × P_b, not the minimum burst pressure P_b of "
-              "Eqs. (4) and (5); 30 and 60 MPa are synthetic targets for that product. Values unchanged."}],
+              "Eqs. (4) and (5); 30 and 60 MPa are synthetic targets for that product. Values unchanged."},
+             {"revision": "C", "date": "2026-12-27", "change":
+              "Document the strict Barlow transition and cited collapse results. Check diameter and transition and resolve fluid columns."}],
     readme_intro=("inventories the public pressure-capacity API of\n"
                   "`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the\n"
                   "API RP 1111 and modified Barlow burst routes and the collapse-wall inverse\n"
@@ -140,7 +142,7 @@ def sections(data):
     inventory = kit.inventory(PACKAGE, [
         ("burst_regime", "OD and wall mm, strength MPa, transition D/t, pressure MPa → burst MPa or wall mm"),
         ("api_std_2rd", "configuration dictionary (OD, SMYS, E, ν, Fd, external pressure) → minimum collapse wall"),
-        ("api_tr_5c3", "citation lookups only; no numeric output"),
+        ("api_tr_5c3", "cited collapse pressure [psi] and minimum wall [in]"),
         ("pipe_capacity", "workflow configuration → configuration with capacity results and unused inputs"),
     ])
     return [
@@ -153,7 +155,7 @@ def sections(data):
             ("Modified Barlow terms", "hoop stress 324 MPa (0.72 × 450), transition D/t 20, wall 10 mm, external 0 MPa, net pressure 20 MPa", "Synthetic"),
             ("Collapse probe", "E 200 000 MPa, ν 0.3, Fd 0.7, demand 10 MPa; forward model Fd 2E/(1 − ν²) (t/D)³", "Synthetic probe, not API STD 2RD"),
         ], "Table 3.1. Synthetic inputs."),
-        "<p>[B] API RP 1111 (4th edition, 2009), Sec. 4.3.1, Eqs. (4) and (5) give the minimum burst pressure without a design factor: P_b = 0.45 (SMYS + SMUS) ln(D/(D − 2t)) and P_b = 0.90 (SMYS + SMUS) t/(D − t). The design factor f_d multiplies P_b in a separate pressure check ([R1], [R2]). Package convention: [B] takes the argument strength = f_d (SMYS + SMUS), so <code>rp1111_burst_pressure</code> returns f_d × P_b (equal to the check limit f_d f_e f_t P_b only when f_e = f_t = 1), using the ln form for D/t ≤ the transition ratio (an argument of [B]; 15 in this example), else the thin form. <code>rp1111_required_wall</code> solves f_d × P_b = target; the 30 and 60 MPa of this example are synthetic targets for that product, not design pressures. The licensed 2009 text was not inspected; the equation form is taken from [R1] and [R2]. Modified Barlow: 2tS/D for D/t ≥ transition, else 2tS/(D − t), plus external pressure. The required wall solves each form for the net pressure and keeps the solution that lies in its own regime (#5376, #5381). [I] The collapse inverse bisects the forward allowance between one OD ulp and OD/2 until the allowance is within relative 1e-10 above the demand.</p>",
+        "<p>[B] API RP 1111 (4th edition, 2009), Sec. 4.3.1, Eqs. (4) and (5) give the minimum burst pressure without a design factor: P_b = 0.45 (SMYS + SMUS) ln(D/(D − 2t)) and P_b = 0.90 (SMYS + SMUS) t/(D − t). The design factor f_d multiplies P_b in a separate pressure check ([R1], [R2]). Package convention: [B] takes the argument strength = f_d (SMYS + SMUS), so <code>rp1111_burst_pressure</code> returns f_d × P_b (equal to the check limit f_d f_e f_t P_b only when f_e = f_t = 1), using the ln form for D/t ≤ the transition ratio (an argument of [B]; 15 in this example), else the thin form. <code>rp1111_required_wall</code> solves f_d × P_b = target; the 30 and 60 MPa of this example are synthetic targets for that product, not design pressures. The licensed 2009 text was not inspected; the equation form is taken from [R1] and [R2]. Modified Barlow: 2tS/D for D/t ≥ transition, else 2tS/(D − t), plus external pressure. The inverse checks each root in its own regime (#5376, #5381). When a pressure jump spans the target, select the first wall in the stronger regime and round upward. For Barlow at 33 MPa, D/t = 20 belongs to the thin branch. Exactly 15.000 mm carries 32.4 MPa. The thick branch starts strictly above 15.000 mm at a limiting 34.105 MPa. [I] The collapse inverse bisects the forward allowance between one OD ulp and OD/2 until the allowance is within relative 1e-10 above the demand.</p>",
         "<p>[H1] SMYS + SMUS = 985 MPa; unfactored P_b: t = 15 mm, D/t = 20 > 15, thin form 0.90 × 985 × 15/285 = 46.658 MPa; t = 25 mm, D/t = 12, ln form 0.45 × 985 × ln(300/250) = 80.814 MPa. Package strength f_d (SMYS + SMUS) = 0.9 × 985 = 886.5 MPa gives f_d × P_b: thin form 0.9 × 886.5 × 15/285 = 41.992 MPa; ln form 0.45 × 886.5 × ln(300/250) = 72.733 MPa.</p>"
         "<p>[H2] 30 MPa: thin solution t = rD/(1 + r) with r = 30/(0.9 × 886.5) = 30/797.85 = 0.0376011, t = 10.872 mm, D/t = 27.6 > 15, so the thin form holds and returns f_d × P_b = 30 MPa. 60 MPa: thin solution 20.98 mm has D/t = 14.3 ≤ 15 and is outside the thin regime; the ln form gives t = (D/2)(1 − exp(−60/(0.45 × 886.5))) = 20.946 mm, D/t = 14.32 ≤ 15, returning f_d × P_b = 60 MPa.</p>"
         "<p>[H3] Barlow t = 10 mm: D/t = 30 ≥ 20, 2 × 10 × 324/300 = 21.6 MPa. Required wall for 20 MPa: 20 × 300/(2 × 324) = 9.259 mm, D/t = 32.4 ≥ 20.</p>"

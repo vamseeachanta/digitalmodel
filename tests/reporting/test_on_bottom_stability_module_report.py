@@ -112,3 +112,15 @@ def test_rendered_hand_steps_match_independent_values():
 def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
     module = builder()
     module.kit.check_delivery(module.SPEC, module.build, tmp_path)
+
+
+def test_printed_weight_gate():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert page.index("w &gt; 0") < page.index("η<sub>h</sub> =")
+    assert "w ≤ 0 fails" in page
+
+
+def test_printed_sweep_coordinates():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "M = V/U stays at 0.5" in page
+    assert "KC falls from 25 to 16.67" in page
