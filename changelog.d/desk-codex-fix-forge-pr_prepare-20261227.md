@@ -1,0 +1,1 @@
+- `pr_prepare` rebuilds affected records, prepares a changelog fragment and reports test selection, numeric differences and PR gate results.
