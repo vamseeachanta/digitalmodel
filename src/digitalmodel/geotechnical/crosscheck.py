@@ -491,7 +491,7 @@ def _pisa_spring_case(component: str, model: str, args: dict[str, Any],
     ``model`` ``cowden_clay`` or ``dunkirk_sand``; exactly the keys that pair needs, each a
     finite real number (``validate.finite``: bool, NumPy bool, NaN, inf, None, complex,
     text and time values are refused). The digitalmodel spring then checks the calibration
-    domain (positive Su, G0, sig, D, L and |p|; 0 <= X <= L for sand; Dr in [0, 100] %;
+    domain (positive Su, G0, sig, D, L and |p|; 0 <= X <= L, 2 <= L/D <= 6 and Dr in [45, 90] % for sand,
     a positive conic). openpile instead replaces a conic below its secant by a line.
     """
     key = (component, model)

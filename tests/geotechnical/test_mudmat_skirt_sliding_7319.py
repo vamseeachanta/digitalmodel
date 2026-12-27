@@ -90,3 +90,53 @@ def test_reaction_coefficient_out_of_range_is_refused(value):
     # A boolean is not a real number (TypeError from digitalmodel.common.validate).
     with pytest.raises((TypeError, ValueError), match="skirt_reaction_coefficient"):
         evaluate_case(_case(CLAY, True, 100.0, skirt_reaction_coefficient=value))
+
+
+def test_linear_sliding_equality_and_excess():
+    # Groundhog 0.15.0 undrained form, A su_base = 24 * 4.55, i_c = 0.5.
+    soil = dict(LINEAR, su_mudline_kpa=3.8, su_gradient_kpa_per_m=1.5)
+    case = _case(soil, False, 109.2, vertical=100.0)
+    case["resistance_factors"] = {"sliding": 1.0, "bearing": 1.0, "source": "unity check"}
+    result = evaluate_case(case)
+    assert result["status"] == result["status_factored"] == "pass"
+    assert result["bearing_utilisation"] == pytest.approx(100 / 380.950116)
+    assert result["sliding_utilisation"] == pytest.approx(1.0)
+    assert vh_envelope(case["geometry"], soil)[-1] == pytest.approx(
+        {"horizontal_kn": 109.2, "vertical_kn": 380.950116})
+    case["load_case"]["horizontal_kn"] = 109.21
+    excess = evaluate_case(case)
+    assert excess["status"] == excess["status_factored"] == "fail"
+    assert excess["governing"] == "sliding"
+
+
+def test_passive_skirt_removes_depth_credit():
+    # Groundhog 0.15.0 verticalcapacity_undrained_api with d_c = 0.
+    # H_base = 420 - 132 = 288 kN, i_c = 0.5, s_c = 0, su_base = 12 kPa.
+    case = _case(LINEAR, True, 420.0, vertical=980.0)
+    result = evaluate_case(case)
+    assert result["bearing_utilisation"] == pytest.approx(980 / 956.055)
+    assert result["status"] == "fail"
+    assert vh_envelope(case["geometry"], LINEAR, n_points=3)[-1]["vertical_kn"] == pytest.approx(956.055)
+
+
+@pytest.mark.parametrize("soil, depth, horizontal, capacity", [
+    # General bearing equation at unity depth factors, retaining surcharge.
+    # Clay: 24 [20 (pi + 2) (1 + 0.2 B/L) + 3].
+    (CLAY, 0.5, 240.0, 2869.026404),
+    # Sand: 24 [8 Nq sq + 16 Ngamma sgamma] at phi = 30 degrees.
+    (SAND, 1.0, 64.0, 9136.533346),
+])
+def test_passive_skirt_preserves_overburden(soil, depth, horizontal, capacity):
+    result = evaluate_case(_case(soil, True, horizontal, depth))
+    assert result["bearing_utilisation"] == pytest.approx(500 / capacity)
+    unloaded = evaluate_case(_case(soil, True, 0.0, depth))
+    bare = evaluate_case(_case(soil, False, 0.0, depth))
+    assert unloaded["bearing_utilisation"] == bare["bearing_utilisation"]
+
+
+@pytest.mark.parametrize("horizontal, mobilised, residual", [(100, 100, 0), (300, 240, 60)])
+def test_skirt_load_split(horizontal, mobilised, residual):
+    note = evaluate_case(_case(CLAY, True, horizontal))["notes"][-1]
+    assert "240.0 kN available" in note
+    assert f"{mobilised:.1f} kN mobilised" in note
+    assert f"base carries {residual:.1f} kN" in note

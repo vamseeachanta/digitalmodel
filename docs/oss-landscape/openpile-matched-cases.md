@@ -134,7 +134,7 @@ Both head adapters round elevations to millimetres and require positive
 embedment after rounding. The clay and PISA adapters also convert finite
 numeric inputs to Python floats before the worker starts. PISA uses depths,
 diameters and lengths in m, stresses and moduli in kPa and Dunkirk relative
-density in percent (0 to 100). The adapter checks the digitalmodel
+density in percent (45 to 90), with L/D from 2 to 6. The adapter checks the digitalmodel
 calibration domain first. At Cowden z/D = 7, for example, k = 10.6 −
 1.650 × 7 = −0.95. Openpile would silently replace the conic with a straight
 line to the ultimate point.

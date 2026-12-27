@@ -85,6 +85,9 @@ def test_catalogue_rows_carry_the_same_calibration():
     assert methods["pisa_cowden_clay_py"]["status"] == "implemented"
     assert methods["pisa_cowden_clay_py"]["constants"] == COWDEN_CLAY
     assert methods["pisa_dunkirk_sand_py"]["constants"] == DUNKIRK_SAND
+    for component in ("py", "mt", "hb", "mb"):
+        limits = methods[f"pisa_dunkirk_sand_{component}"]["gap"]
+        assert "45% <= DR <= 90%" in limits and "2 <= L/D <= 6" in limits
     assert methods["pisa_monopile"]["status"] == "not_established"
 
 
@@ -99,3 +102,31 @@ def test_case_runner_refuses_pisa_rows_without_layers(method):
             "load_case": {"head_shear_kn": 1000.0}, "numerics": {"nodes": 41}}
     with pytest.raises(ValueError, match="needs at least one layer"):
         run_lateral_pile_case(spec)
+
+
+def test_bilinear_knee():
+    # Byrne et al. (2020), Eq. 17 at n = 0, k x = y_u.
+    assert pisa_conic(9 / 11, x_u=2, n=0, k=11, y_u=9) == 9
+
+
+@pytest.mark.parametrize("density, length", [(0.95, 32), (0.44, 32), (0.75, 56), (0.75, 15)])
+def test_dunkirk_calibration_refuses_extrapolation(density, length):
+    # Burd et al. (2020), Table 6 and accompanying calibration limits.
+    from digitalmodel.geotechnical import pisa_py
+
+    args = dict(sigma_v_kpa=40.0, relative_density=density, g0_kpa=60000.0,
+                diameter_m=8.0, embedded_length_m=length)
+    for spring, extra in [(pisa_dunkirk_sand_py, {"depth_m": 4}),
+                          (pisa_py.pisa_dunkirk_sand_mt, {"depth_m": 4, "p_kn_per_m": 1}),
+                          (pisa_py.pisa_dunkirk_sand_hb, {}),
+                          (pisa_py.pisa_dunkirk_sand_mb, {})]:
+        with pytest.raises(ValueError, match="not established"):
+            spring(**args, **extra)
+
+
+@pytest.mark.parametrize("density, length", [(0.45, 16), (0.90, 48)])
+def test_dunkirk_calibration_boundaries(density, length):
+    curve = pisa_dunkirk_sand_py(depth_m=4, sigma_v_kpa=40, relative_density=density,
+                                 g0_kpa=60000, diameter_m=8, embedded_length_m=length)
+    p_u = 0.3667 + 25.89 * density + (0.3375 - 8.9 * density) * 4 / length
+    assert curve.resistances[-1] == pytest.approx(320 * p_u)

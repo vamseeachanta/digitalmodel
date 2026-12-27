@@ -98,3 +98,17 @@ def test_missing_or_invalid_soil_inputs_are_refused(kwargs):
 def test_invalid_geometry_is_refused(bad):
     with pytest.raises(PipeEmbedmentError):
         contact_width_m(bad, 0.05)
+
+
+@pytest.mark.parametrize("diameter", [0.508, 0.3, 0.3239])
+def test_undrained_half_diameter_limit(diameter):
+    limit = undrained_penetration_resistance_kn_per_m(diameter, diameter / 2, 1.0, 6.0)
+    if diameter == 0.508:
+        assert limit == pytest.approx(3.475125736068818)
+    args = dict(diameter_m=diameter, drainage="undrained", gamma_submerged_kn_per_m3=6.0,
+                su_mudline_kpa=1.0, su_gradient_kpa_per_m=0.0)
+    for weight in (limit, math.nextafter(limit, 0.0)):
+        result = static_embedment(**args, submerged_weight_kn_per_m=weight)
+        assert result.penetration_m == pytest.approx(diameter / 2, abs=1e-12)
+    with pytest.raises(PipeEmbedmentError, match="method limit"):
+        static_embedment(**args, submerged_weight_kn_per_m=math.nextafter(limit, math.inf))

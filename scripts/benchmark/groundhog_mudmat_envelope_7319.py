@@ -56,8 +56,10 @@ def _groundhog(case: dict, horizontal: float, vertical: float) -> dict:
     small, large = sorted((b_eff, case["length_l_m"]))
     v = verticalcapacity_undrained_api(
         effective_length=large, effective_width=small, su_base=su_base,
-        su_increase=case["su_gradient_kpa_per_m"], su_above_base=su_above, base_depth=depth,
-        horizontal_load=max(horizontal - skirt, 0.0), roughness_factor=0.67)
+        su_increase=case["su_gradient_kpa_per_m"], su_above_base=su_above,
+        # Omit the depth correction while the skirts carry horizontal load.
+        base_depth=0.0 if skirt and horizontal else depth,
+        horizontal_load=max(horizontal - skirt, 0.0), roughness=0.67)
     s = slidingcapacity_undrained_api(
         su_base=su_base, foundation_area=case["width_b_m"] * case["length_l_m"],
         su_above_base=su_above, embedded_section_area=depth * case["length_l_m"] if case["skirt"] else 0.0)
@@ -77,7 +79,7 @@ def main() -> None:
         soil = {"condition": "undrained", "su_mudline_kpa": case["su_mudline_kpa"],
                 "su_gradient_kpa_per_m": case["su_gradient_kpa_per_m"]}
         points = vh_envelope(base, soil, moment_knm=case["moment_knm"], n_points=6)
-        # The last point is the sliding limit, where V drops; keep the bearing branch.
+        # Compare the interior bearing points separately from the sliding limit.
         out = []
         for point in points[:-1]:
             h, v = point["horizontal_kn"], point["vertical_kn"]

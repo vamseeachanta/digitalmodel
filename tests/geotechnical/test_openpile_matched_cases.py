@@ -693,7 +693,9 @@ def test_cowden_refuses_invalid_case_before_worker(monkeypatch, change):
         crosscheck.openpile_pisa_curve("cowden_clay", **(COWDEN_ARGS | change))
 
 
-@pytest.mark.parametrize("change", [{"Dr": -1}, {"Dr": 101}, {"X": 33}, {"sig": 0}, {"L": 0}])
+@pytest.mark.parametrize("change", [
+    {"Dr": -1}, {"Dr": 0}, {"Dr": 100}, {"Dr": 101}, {"X": 33}, {"sig": 0}, {"L": 0},
+])
 def test_dunkirk_refuses_invalid_case_before_worker(monkeypatch, change):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: pytest.fail("invalid Dunkirk case sent"))
     with pytest.raises(ValueError):
@@ -703,7 +705,7 @@ def test_dunkirk_refuses_invalid_case_before_worker(monkeypatch, change):
 def test_pisa_boundary_inputs(monkeypatch):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: _curve(20))
     crosscheck.openpile_pisa_curve("cowden_clay", **(COWDEN_ARGS | {"X": 0}))
-    for density in (0, 100):
+    for density in (45, 90):
         crosscheck.openpile_pisa_curve("dunkirk_sand", **(DUNKIRK_ARGS | {"Dr": density, "X": 32}))
 
 
@@ -831,6 +833,8 @@ def test_pisa_spring_refuses_invalid_case_before_worker(monkeypatch, change):
 @pytest.mark.parametrize("component,model,change", [
     ("distributed_moment", "dunkirk_sand", {"p": 0}),
     ("distributed_moment", "dunkirk_sand", {"X": 33}),
+    ("distributed_moment", "dunkirk_sand", {"Dr": 0}),
+    ("distributed_moment", "dunkirk_sand", {"Dr": 100}),
     ("distributed_moment", "dunkirk_sand", {"Dr": 100.5}),
     ("distributed_moment", "cowden_clay", {"X": -1}),
     ("distributed_moment", "cowden_clay", {"X": 30 * 8}),  # m_u < 0 below z/D 6.07
@@ -848,7 +852,7 @@ def test_pisa_spring_refuses_out_of_domain(monkeypatch, component, model, change
 def test_pisa_spring_domain_edges(monkeypatch):
     monkeypatch.setattr(crosscheck, "run_gpl_worker", lambda *_: _spring_reply())
     mt = PISA_SPRING_CASES[3][2]
-    for change in ({"Dr": 0}, {"Dr": 100}, {"X": 0}, {"X": 32}, {"X": 0.1 * 3 * 32 / 0.3}, {"p": -500.0}):
+    for change in ({"Dr": 45}, {"Dr": 90}, {"X": 0}, {"X": 32}, {"X": 0.1 * 3 * 32 / 0.3}, {"p": -500.0}):
         crosscheck.openpile_pisa_spring("distributed_moment", "dunkirk_sand", **(mt | change))
     # A base depth built from decimal steps is on the base for the p-y spring too; just below it is refused.
     from digitalmodel.geotechnical.pisa_py import pisa_dunkirk_sand_py

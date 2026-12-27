@@ -130,7 +130,7 @@ def penetrated_area_m2(diameter_m: float, penetration_m: float) -> float:
     if z >= d / 2:
         return math.pi * d * d / 8.0 + d * (z - d / 2)
     b = contact_width_m(d, z)
-    theta = math.asin(b / d)
+    theta = math.atan2(b, d - 2.0 * z)
     return theta * d * d / 4.0 - b * d / 4.0 * math.cos(theta)
 
 

@@ -21,9 +21,10 @@ held value matches (``CALIBRATION_SOURCES``). The General Dunkirk Sand Model
 (p, m, H_B and M_B) was re-read first-hand from Burd et al. (2020),
 Geotechnique 70(11), 1048-1066, doi:10.1680/jgeot.18.P.277, Table 6, p. 1060:
 every held value matches. Table 6 is calibrated for 2 <= L/D <= 6,
-5 <= h/D <= 15 and 45% <= DR <= 90%; inputs outside that range are not
-refused here. The Bothkennar calibration is still cited through OpenPile only. This module is written
-from the equations; no OpenPile code is copied.
+5 <= h/D <= 15 and 45% <= DR <= 90%. The springs check L/D and DR.
+Load height h is not an input and requires a separate check. The Bothkennar
+calibration is still cited through OpenPile only. This module is written
+from the equations. No OpenPile code is copied.
 
 Scope: the four PISA components as springs at one station: distributed lateral
 load (p-y), distributed moment (m-theta), base shear (H_b-v) and base moment
@@ -179,6 +180,8 @@ def pisa_conic(x: float, *, x_u: float, n: float, k: float, y_u: float) -> float
         )
     if x >= x_u:
         return y_u
+    if n == 0.0:
+        return min(k * x, y_u)
     a = 1.0 - 2.0 * n
     b = 2.0 * n * x / x_u - (1.0 - n) * (1.0 + x * k / y_u)
     c = x * (k / y_u) * (1.0 - n) - n * (x / x_u) ** 2
@@ -261,7 +264,7 @@ def pisa_dunkirk_sand_py(*, depth_m: float, sigma_v_kpa: float, relative_density
                          ) -> Curve:
     """General Dunkirk Sand Model PISA p-y spring at one depth.
 
-    ``relative_density`` is a fraction in [0, 1] (not a percentage).
+    Calibration requires relative_density in [0.45, 0.90] and L/D in [2, 6].
     Normalisation: v_bar = v G0 / (sigma'_v D), p_bar = p / (sigma'_v D).
     """
     z = depth_m
@@ -272,9 +275,7 @@ def pisa_dunkirk_sand_py(*, depth_m: float, sigma_v_kpa: float, relative_density
     d = _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
     z = _depth(z, length)
-    dr = relative_density
-    if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not (0.0 <= dr <= 1.0):
-        raise ValueError("relative_density must be a fraction in [0, 1]")
+    dr = _dunkirk_density(relative_density, length / d)
     s = DUNKIRK_SAND
     v_u = s["v_pu_0"] + s["v_pu_dr"] * dr
     k = s["k_p1_0"] + s["k_p1_dr"] * dr + s["k_p2"] * z / d
@@ -344,9 +345,13 @@ def _depth(depth_m: float, length_m: float | None = None) -> float:
     return float(z)
 
 
-def _fraction(dr: float) -> float:
+def _dunkirk_density(dr: float, ld: float) -> float:
     if isinstance(dr, bool) or not isinstance(dr, (int, float)) or not (0.0 <= dr <= 1.0):
         raise ValueError("relative_density must be a fraction in [0, 1]")
+    if not 0.45 <= dr <= 0.90:
+        raise ValueError("not established: Dunkirk relative_density outside [0.45, 0.90]")
+    if not 2.0 <= ld <= 6.0:
+        raise ValueError("not established: Dunkirk embedded_length_m / diameter_m outside [2, 6]")
     return float(dr)
 
 
@@ -455,7 +460,7 @@ def pisa_dunkirk_sand_mt(*, depth_m: float, sigma_v_kpa: float, relative_density
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     length = _positive(embedded_length_m, "embedded_length_m")
     z = _depth(depth_m, length)
-    dr = _fraction(relative_density)
+    dr = _dunkirk_density(relative_density, length / d)
     if isinstance(p_kn_per_m, bool) or not isinstance(p_kn_per_m, (int, float)):
         raise ValueError("p_kn_per_m must be a finite number")
     p = _positive(abs(p_kn_per_m), "p_kn_per_m")
@@ -478,7 +483,7 @@ def pisa_dunkirk_sand_hb(*, sigma_v_kpa: float, relative_density: float, g0_kpa:
     """
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     ld = _positive(embedded_length_m, "embedded_length_m") / d
-    dr = _fraction(relative_density)
+    dr = _dunkirk_density(relative_density, ld)
     c = DUNKIRK_SAND_HB
 
     def term(name: str) -> float:
@@ -498,7 +503,7 @@ def pisa_dunkirk_sand_mb(*, sigma_v_kpa: float, relative_density: float, g0_kpa:
     """
     sig, g0, d = _positive(sigma_v_kpa, "sigma_v_kpa"), _positive(g0_kpa, "g0_kpa"), _positive(diameter_m, "diameter_m")
     ld = _positive(embedded_length_m, "embedded_length_m") / d
-    dr = _fraction(relative_density)
+    dr = _dunkirk_density(relative_density, ld)
     c = DUNKIRK_SAND_MB
     m_u = (c["m_u1_0"] + c["m_u1_dr"] * dr) + (c["m_u2_0"] + c["m_u2_dr"] * dr) * ld
     return _spring("base_moment", c["psi_u"], c["n_m_0"] + c["n_m_dr"] * dr,

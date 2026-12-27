@@ -187,6 +187,15 @@ sources:
     retrieved: not retrieved in this run
     licence: copyright; cited as fact
     evidence: tests/geotechnical/test_lateral_pile_sand_7317.py (coefficient recomputed by collocation, 2.4292)
+  burd-2020-gdsm:
+    publisher: ICE Publishing (Géotechnique)
+    title: PISA design model for monopiles for offshore wind turbines in marine sand
+    edition: Géotechnique 70(11), 2020
+    locator: Burd et al., Table 6, p. 1060 and accompanying GDSM calibration limits
+    url: https://doi.org/10.1680/jgeot.18.P.277
+    retrieved: see digitalmodel.geotechnical.pisa_py.CALIBRATION_SOURCES
+    licence: CC BY
+    evidence: tests/geotechnical/test_pisa_dunkirk_burd2020_7317.py
   openpile-pisa:
     publisher: OpenPile project (open source, GPL-3.0 code)
     title: OpenPile 1.0.3, openpile.utils py_curves, mt_curves, Hb_curves, Mb_curves and openpile.core.misc
