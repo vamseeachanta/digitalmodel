@@ -8,10 +8,13 @@ which is 3.000 OD for the 0.273 m pipe.
 """
 
 import math
+import shutil
 
 import pytest
+import yaml
 
 from digitalmodel.subsea.jumper_tools.f06_example_spool import (
+    EXAMPLE,
     f06_section,
     read_f06_spool,
 )
@@ -93,3 +96,56 @@ def test_section_matches_the_section_engine(spool):
 def test_gravity_is_required(spool):
     with pytest.raises(ValueError, match="gravity"):
         f06_section(spool, gravity_m_s2=-1.0)
+
+
+@pytest.fixture
+def includes(tmp_path):
+    return shutil.copytree(EXAMPLE / "includes", tmp_path / "includes")
+
+
+def test_coated_spool_weight(includes):
+    path = includes / "05_line_types.yml"
+    data = yaml.safe_load(path.read_text())
+    for pipe in data["LineTypes"]:
+        if "CoatingThickness" in pipe:
+            pipe.update(CoatingThickness=0.005, CoatingMaterialDensity=1.2)
+    path.write_text(yaml.safe_dump(data))
+    row = read_f06_spool(includes.parent)
+    cases = expand_cases(
+        families=["inverted_u"],
+        pipes=[{"name": "f06", "od_m": 0.273, "wt_m": row["pipe"]["wt_m"]}],
+        spans_m=[10.0, 16.362, 20.0], leg_heights_m=[2.962, 4.0],
+        section=f06_section(row, gravity_m_s2=G))
+    # F06 flooded steel plus a synthetic 1.2 te/m³ coating, both net of water.
+    steel = math.pi / 4 * (0.273**2 - 0.242824**2)
+    coating = math.pi * 0.005 * (0.273 + 0.005)
+    weight = G * (steel * (7850 - 1025) + coating * (1200 - 1025))
+    assert [c["material"]["section"]["submerged_weight_n_m"] for c in cases] == pytest.approx(
+        [weight] * 6)
+
+
+def test_coating_without_density_is_refused(includes):
+    path = includes / "05_line_types.yml"
+    path.write_text(path.read_text().replace("CoatingThickness: 0", "CoatingThickness: 0.005"))
+    with pytest.raises(ValueError, match="CoatingMaterialDensity"):
+        read_f06_spool(includes.parent)
+
+
+@pytest.mark.parametrize("bend", [[None, 0], [], [math.nan, 0], [90], [90, None]])
+def test_incomplete_bend_is_refused(includes, bend):
+    path = includes / "07_lines.yml"
+    data = yaml.safe_load(path.read_text())
+    spool = next(line for line in data["Lines"] if line["Name"] == "Spool")
+    rows = next(v for k, v in spool.items() if k.startswith("LineType, Length,"))
+    rows[1][3:] = bend
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="bend"):
+        read_f06_spool(includes.parent)
+
+
+@pytest.mark.parametrize("length", ["12:30", "12:30:00.5", "0", "-1", ".nan", ".inf", "null", "true"])
+def test_bad_length_is_refused(includes, length):
+    path = includes / "07_lines.yml"
+    path.write_text(path.read_text().replace("- 0.781", f"- {length}", 1))
+    with pytest.raises(ValueError, match="length"):
+        read_f06_spool(includes.parent)

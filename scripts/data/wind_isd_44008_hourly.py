@@ -1,7 +1,7 @@
 """Build the multi-year hourly wind file of NDBC buoy 44008 from NOAA ISD.
 
-Source: NOAA Integrated Surface Database (ISD), station 992790-99999
-("NANTUCKET 54NM SOUTHEAST OF NANTUCKET", the WMO number of buoy 44008),
+Source: NOAA Integrated Surface Database (ISD), USAF/WBAN 992790-99999
+("NANTUCKET 54NM SOUTHEAST OF NANTUCKET", WMO 44008),
 yearly files https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz
 (NOAA Open Data Dissemination, US Government work, public domain).
 

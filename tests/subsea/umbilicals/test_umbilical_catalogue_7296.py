@@ -75,7 +75,7 @@ def _expected_line_type(row_id):
         "mass_per_length_kg_m": lt["MassPerUnitLength"] * TE,
         "bending_stiffness_n_m2": float(lt["EI"][0]) * KN,
         "axial_stiffness_n": float(lt["EA"]) * KN,
-        # GJ = 0 in an OrcaFlex line type leaves torsion out; it is not a stiffness.
+        # Catalogue convention for GJ. IncludeTorsion is a separate line setting.
         "torsional_stiffness_n_m2": gj * KN if gj > 0 else None,
         "minimum_bend_radius_m": radius,
         "normal_added_mass_coefficient": lt["Ca"][0],
@@ -187,6 +187,30 @@ def test_a02_pliant_s_umb_tether(catalogue):
     spec = uc.base_case_spec("a02-pliant-s-umb-lower", DIRECTORY)
     assert spec["structure"]["tether"] == tether
     assert "tether" not in uc.base_case_spec("a02-pliant-s-umb-upper", DIRECTORY)["structure"]
+
+
+@pytest.mark.parametrize("field", ["outer_diameter_m", "mass_per_length_kg_m"])
+@pytest.mark.parametrize("bad", [0, -1, float("nan"), float("inf"), True])
+def test_line_type_rejects_invalid_row(catalogue, field, bad):
+    row = catalogue["line_types"]["a04-umbilical"]
+    with pytest.raises((TypeError, ValueError), match=field):
+        uc.line_type({**row, field: bad}, 1025)
+
+
+def test_torsion_setting_is_independent_of_stiffness(catalogue):
+    for config in ("a03-control-n", "a04-umb", "c03-umb-1"):
+        folder, name = CONFIGURATIONS[config]
+        line = _named(_model(folder, "07_lines.yml")["Lines"], name)
+        assert line["IncludeTorsion"] is False
+    assert catalogue["line_types"]["a03-umbilical"]["torsional_stiffness_n_m2"] == 80_000
+    props = uc.line_type(catalogue["line_types"]["a04-umbilical"], 1025)
+    assert "IncludeTorsion" in props["torsional_note"]
+
+
+def test_wave_labels_state_geometry_limit():
+    note = (DIRECTORY / "README.md").read_text(encoding="utf-8")
+    assert "Lazy and steep waves can share the same section order" in note
+    assert "not established here without the solved touchdown geometry" in note
 
 
 def test_spot_values(catalogue):

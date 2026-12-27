@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.data_systems.regional_metocean import (
     DATA_DIR,
@@ -128,6 +129,12 @@ def test_operational_cases_carry_scatter_and_marginal_wind(catalogue, wind):
     assert first["load_case"]["region"] == REGION
 
 
+def test_wind_citation_distinguishes_file_and_buoy(catalogue):
+    citation = operational_cases(REGION, catalogue=catalogue)[0]["environment"]["wind"]["citation"]
+    assert "USAF/WBAN 992790-99999" in citation
+    assert "WMO 44008" in citation
+
+
 def test_worked_matrix_case_count(catalogue):
     axes = {"environment.water_depth_m": [40.0, 60.0, 73.0],
             "structure.note": ["monopile 8 m", "monopile 10 m"]}
@@ -162,6 +169,7 @@ def _edit(target, change):
 
 
 @pytest.mark.parametrize("change, message", [
+    (lambda r: r["scatter_diagrams"].append(r["scatter_diagrams"][0]), "duplicate scatter"),
     (lambda r: r["scatter_diagrams"][0].update(record_id="ndbc-00000-1900"), "not in data/wave_scatter"),
     (lambda r: r["wind_resource"]["sector_frequencies"].pop(), "11 sector frequencies"),
     (lambda r: r["wind_resource"]["sector_frequencies"].__setitem__(0, 0.5), "sum to"),
@@ -173,6 +181,17 @@ def test_inconsistent_region_is_refused(tmp_path, change, message):
     target = _copy(tmp_path)
     _edit(target, change)
     with pytest.raises(RegionalMetoceanError, match=message):
+        load_regional_metocean(target)
+
+
+@pytest.mark.parametrize("field", ["title", "edition_or_date"])
+def test_incomplete_wind_citation_is_refused(tmp_path, field):
+    target = _copy(tmp_path)
+    path = target / "sources.yml"
+    sources = yaml.safe_load(path.read_text())
+    del sources["sources"]["isd_992790_44008"][field]
+    path.write_text(yaml.safe_dump(sources))
+    with pytest.raises(RegionalMetoceanError, match=field):
         load_regional_metocean(target)
 
 

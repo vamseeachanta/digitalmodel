@@ -117,6 +117,37 @@ def _case(case_id):
     return next(c for c in CASES if c["id"] == case_id)
 
 
+@pytest.mark.parametrize("maxima", [[101.2, 98.7], [101.2, 98.7, 105.3, 140.0]])
+def test_unpaired_maxima_cannot_earn_refusal_credit(maxima):
+    case = dict(_case("stats-annual-max-nan-maximum"))
+    case["inputs"] = dict(case["inputs"], maxima=maxima)
+    with pytest.raises(RuntimeError, match="input construction failed"):
+        run.run_case(case)
+
+
+def test_negative_annual_maximum_is_preserved():
+    inputs = dict(_case("stats-annual-max-gumbel-seed-maxima")["inputs"],
+                  years=[2001, 2002, 2003, 2004], maxima=[-1, 0.2, 0.4, 0.6])
+    # Independent Gumbel MLE of the four supplied maxima, evaluated at F = 0.99.
+    assert run._metocean_statistics(inputs)()[100] == pytest.approx(2.804040, abs=1e-6)
+
+
+@pytest.mark.parametrize("stamp", ["18:00", "2022-09-01", "2023-01-01", "2020-01-01T12:00"])
+def test_peak_requires_unique_day_in_record(stamp):
+    inputs = _case("stats-pot-exponential-closed-form")["inputs"]
+    with pytest.raises(ValueError, match="peak"):
+        run._metocean_statistics(dict(inputs, peaks=[*inputs["peaks"], [stamp, 2.0]]))
+
+
+def test_close_thresholds_keep_separate_counts():
+    case = dict(_case("stats-hours-below-year-boundary"))
+    case["inputs"] = dict(case["inputs"], thresholds=[2.5, 2.500001])
+    actual = run._run_adapter(case)
+    # The first 2021 sample equals 2.5 m and represents three hours.
+    assert actual["below_2.5_2021"] == 0
+    assert actual["below_2.500001_2021"] == 3
+
+
 def test_refusal_credit_needs_the_generator_to_refuse():
     """A generator that accepts Hs < 0 must fail, even if a reducer later raises."""
     from unittest.mock import patch

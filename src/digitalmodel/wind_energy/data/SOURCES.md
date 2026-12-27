@@ -64,8 +64,8 @@ repository (`worldenergydata.metocean.ndbc`) or directly from the URL above.
 
 ## Multi-year wind record of buoy 44008 (`isd_992790_44008_hourly.csv.gz`)
 
-- Source: NOAA Integrated Surface Database (ISD), station 992790-99999,
-  "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (the WMO number of NDBC 44008;
+- NOAA Integrated Surface Database (ISD), USAF/WBAN 992790-99999,
+  "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (WMO 44008,
   `isd-history.csv` position 40.500 N 69.430 W), yearly files
   `https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz`
   (NOAA Open Data Dissemination on AWS). Read 19 Dec 2026. United States

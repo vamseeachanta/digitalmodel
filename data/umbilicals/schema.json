@@ -23,7 +23,7 @@
         "mass_per_length_kg_m": "kg/m (mass in air)",
         "bending_stiffness_n_m2": "N m^2",
         "axial_stiffness_n": "N",
-        "torsional_stiffness_n_m2": "N m^2 (null where the model leaves torsion out, GJ = 0)",
+        "torsional_stiffness_n_m2": "N m^2 (null for GJ = 0, independent of IncludeTorsion)",
         "minimum_bend_radius_m": "m",
         "normal_added_mass_coefficient": "-",
         "normal_drag_coefficient": "-",

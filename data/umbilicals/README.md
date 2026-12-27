@@ -19,9 +19,11 @@ vessel motion at the host end is not established.
 
 Table 1. Line types in `data.json`, rounded here; `data.json` holds the
 source values converted to SI. MBR is the minimum bend radius stated in the
-source line type. Torsional stiffness is held for A03 only (80 kN m^2); the A04
-and C03 line types set GJ = 0, which leaves torsion out of the model, so it is
-recorded as not established. The A02 line type states no minimum bend radius.
+source line type. The line setting `IncludeTorsion` controls whether OrcaFlex
+uses the line type's torsional stiffness GJ. A03, A04 and C03 all disable
+torsion in `07_lines.yml`. A03 specifies 80 kN m^2 in `05_line_types.yml`.
+The catalogue records a zero GJ as stiffness not established. The A02 line
+type states no minimum bend radius.
 
 | Configuration | Shape | Water depth (m) | End A | End B | Sections (m) |
 |---|---|---|---|---|---|
@@ -33,8 +35,9 @@ recorded as not established. The A02 line type states no minimum bend radius.
 | `a02-pliant-s-umb-upper` | pliant S, upper line | 100 | FPSO | Arch (6D buoy) | 5 + 118 + 12 |
 | `a02-pliant-s-umb-lower` | pliant S, lower line | 100 | Arch (6D buoy) | Anchored | 9 + 95 |
 
-Table 2. Configurations in `data.json`. The shape follows the source line's
-section order: a buoyancy section between two bare sections is a lazy wave.
+Table 2. Configurations in `data.json`. The lazy-wave labels are catalogue
+assumptions. Lazy and steep waves can share the same section order. The
+distinction is not established here without the solved touchdown geometry.
 The two A02 rows are one steep-S umbilical: the upper line runs from the host
 to the mid-water arch buoy and the lower line from the arch to the seabed.
 Each A02 row holds the buoy as `arch_buoy` (6D lumped buoy `Arch`, 99 te,
