@@ -39,8 +39,13 @@ class Weibull:
 
 
 def _clean(speeds) -> np.ndarray:
-    u = np.asarray(speeds, dtype=float)
-    u = u[np.isfinite(u)]
+    """Wind speeds as a flat float array: finite, non-negative, at least two.
+
+    NaN, infinity, a negative speed, a boolean, a masked entry, a time value,
+    complex input and text are refused (``validate.non_negative_values``);
+    drop missing records before the fit.
+    """
+    u = _v.non_negative_values("speeds", speeds).ravel()
     if u.size < 2:
         raise ValueError("need at least two finite wind speeds")
     return u
@@ -72,13 +77,20 @@ def fit_weibull_moments(speeds) -> Weibull:
 
 
 def fit_weibull_mle(speeds) -> Weibull:
-    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped."""
+    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped.
+
+    Accepts what :func:`_clean` accepts. The powers are taken of ``u / max(u)``,
+    which leaves the ratios s1/s0 and s2/s0 unchanged and keeps ``u**k`` from
+    overflowing for a narrow record, whose shape factor k can exceed 100.
+    """
     u = _clean(speeds)
     u = u[u > 0.0]
+    u_max = u.max() if u.size else 0.0
+    x = u / u_max if u_max > 0 else u
     lnu = np.log(u)
     k = fit_weibull_moments(u).k
     for _ in range(100):
-        uk = u**k
+        uk = x**k
         s0, s1, s2 = uk.sum(), (uk * lnu).sum(), (uk * lnu**2).sum()
         g = s1 / s0 - 1.0 / k - lnu.mean()
         dg = (s2 * s0 - s1**2) / s0**2 + 1.0 / k**2
@@ -86,7 +98,7 @@ def fit_weibull_mle(speeds) -> Weibull:
         k -= step
         if abs(step) < 1e-10:
             break
-    A = ((u**k).mean()) ** (1.0 / k)
+    A = u_max * ((x**k).mean()) ** (1.0 / k)
     return Weibull(k=k, A=A)
 
 

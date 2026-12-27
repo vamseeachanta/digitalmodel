@@ -118,6 +118,23 @@ class TestWaveSpectrum:
         assert flank / peak == pytest.approx(math.exp(1.25 * (1 - 1 / 16)) / 32)
         assert (f[1] - f[0]) * (peak + flank) / 2 == pytest.approx(1.0)
 
+    def test_jonswap_dc_grid_keeps_hs(self):
+        # Hs 3 m: m0 = (3 / 4)² = 0.5625 m² over the grid 0 to 0.10 Hz.
+        f = np.arange(11) / 100
+        S = WaveSpectrumParams().spectral_density(f)
+        assert float(np.sum((S[1:] + S[:-1]) / 2 * np.diff(f))) == pytest.approx(0.5625)
+        S32 = WaveSpectrumParams().spectral_density(np.arange(5, dtype=np.int32))
+        assert float(np.sum((S32[1:] + S32[:-1]) / 2)) == pytest.approx(0.5625)
+
+    @pytest.mark.parametrize("bad", [
+        np.r_[np.arange(11) / 100, np.nan],  # m0 NaN skipped the scaling: Hs 2.164 m
+        [0.05, np.inf], [0.05, True], [0.05 + 0j, 0.1], ["0.05", "0.1"],
+        np.array([1, 2], dtype="timedelta64[s]"), np.ma.array([0.05, 0.1], mask=[0, 1]),
+    ])
+    def test_spectral_density_refuses_bad_frequency(self, bad):
+        with pytest.raises((TypeError, ValueError), match="f must be finite"):
+            WaveSpectrumParams().spectral_density(bad)
+
     def test_jonswap_rejects_gamma_below_one(self):
         with pytest.raises(ValidationError, match="gamma"):
             WaveSpectrumParams(gamma=0.99)

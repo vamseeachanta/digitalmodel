@@ -199,7 +199,9 @@ EXCUSED_SOURCE_FILES: dict[str, str] = {
         "input guards: return the given number as float or raise; no value is changed"
     ),
     "src/digitalmodel/common/_screening.py": (
-        "input guards: return the given number as float or raise; no value is changed"
+        "require_* input guards return the given number as float or raise; at_limit and "
+        "damage_sum move a value by up to one float step and no atlas response calls them "
+        "today: declare this file in SOURCE_FILES before one does"
     ),
     "src/digitalmodel/citations/resolver.py": (
         "locates wiki pages for citation records; no numeric output"

@@ -262,12 +262,29 @@ def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None =
     A case is often run again with only its cost or wind record changed, so the
     last tables are kept and reused when every input is equal. Their arrays are
     read-only.
+
+    Accepted inputs: ``speeds`` None or a one-dimensional array of finite,
+    non-negative speeds (m/s), possibly empty, which gives tables with no
+    speed column; ``direction_step_deg`` finite and positive;
+    ``direction_sigma_deg`` finite and non-negative; ``k`` None or finite and
+    positive. Booleans, NaN, masked entries, time values, complex input and
+    text are refused (``digitalmodel.common.validate``).
     """
+    _v.positive("direction_step_deg", direction_step_deg)
+    _v.non_negative("direction_sigma_deg", direction_sigma_deg)
+    if k is not None:
+        _v.positive("k", k)
+    if speeds is None:
+        speeds = np.arange(0.0, curve.cut_out + 0.5, 0.5)
+    else:
+        speeds = _v.non_negative_values("speeds", speeds)
+        if speeds.ndim != 1:
+            raise ValueError(f"speeds must be one-dimensional, got shape {speeds.shape}")
     # Sample both sides of each discontinuity so no interval smears the step.
-    speeds = np.arange(0.0, curve.cut_out + 0.5, 0.5) if speeds is None else np.asarray(speeds, float)
     lo, hi = curve.cut_in, curve.cut_out
     boundaries = [np.nextafter(lo, -np.inf), lo, hi, np.nextafter(hi, np.inf)]
-    speeds = np.union1d(speeds, [u for u in boundaries if speeds[0] <= u <= speeds[-1]])
+    if speeds.size:  # an empty grid stays empty: a table with no speed columns
+        speeds = np.union1d(speeds, [u for u in boundaries if speeds[0] <= u <= speeds[-1]])
     k = DEFAULT_K[model] if k is None else k
     if type(curve) is not PowerCurve:  # its methods may use more than the table
         return FarmTable(*_tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds))

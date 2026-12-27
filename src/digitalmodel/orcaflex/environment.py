@@ -21,6 +21,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, Field
 
+from digitalmodel.common import validate as _v
+
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
@@ -167,7 +169,13 @@ class WaveSpectrumParams(BaseModel):
         sampled ``f`` grid is rescaled so its trapezoidal m0 equals Hs^2/16
         (energy outside the grid is moved into it); the DNV-RP-C205 normaliser
         1 - 0.287 ln(gamma) is not used (PRO-108 audit).
+
+        ``f`` (Hz) is a real array of finite values; a value at or below zero
+        gets density 0. NaN, infinity, booleans, masked entries, time values,
+        complex input and text are refused (``validate.finite_values``): a NaN
+        bin would make m0 NaN and skip the Hs normalisation.
         """
+        f = _v.finite_values("f", f)
         g = 9.80665
         fp = self.fp
         alpha_pm = (5.0 / 16.0) * self.hs**2 * fp**4

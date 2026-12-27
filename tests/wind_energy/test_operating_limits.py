@@ -8,7 +8,7 @@ import pytest
 from digitalmodel.wind_energy import monopile_checks as mc, wake, waves, workflow
 from digitalmodel.wind_energy.monopile import SupportInputs
 from digitalmodel.wind_energy.power_curve import PowerCurve
-from digitalmodel.wind_energy.resource import fit_weibull_moments
+from digitalmodel.wind_energy.resource import fit_weibull_mle, fit_weibull_moments
 from digitalmodel.wind_energy.wake_validation import binned_turbine_power
 
 
@@ -82,6 +82,44 @@ def test_narrow_weibull():
     assert (fit.k, fit.A) == pytest.approx((63.40858, 10.08940))
 
 
+def test_narrow_weibull_mle():
+    # Moments start Newton at k 156; unscaled u**k overflowed to NaN.
+    fit = fit_weibull_mle([9.9, 10.0, 10.1] * 8)
+    assert (fit.k, fit.A) == pytest.approx((139.696795, 10.040284))
+    fit = fit_weibull_mle(np.array([9.8, 10.2] * 50, dtype=np.float32).astype(float))
+    assert fit.k == pytest.approx(59.975933)
+    assert fit_weibull_mle(np.array([3, 5, 7, 9, 11], dtype=np.int32)).k == pytest.approx(
+        fit_weibull_mle([3.0, 5.0, 7.0, 9.0, 11.0]).k)
+
+
+@pytest.mark.parametrize("bad", [
+    [9.0, np.nan, 11.0], [9.0, np.inf], [9.0, -1.0], [9.0, True], [9 + 0j, 10],
+    ["9", "10"], np.array([9, 10], dtype="timedelta64[s]"),
+    np.ma.array([9.0, 10.0, 11.0], mask=[0, 1, 0]), [9.0],
+])
+def test_weibull_fit_domain(bad):
+    for fit in (fit_weibull_mle, fit_weibull_moments):
+        with pytest.raises((TypeError, ValueError), match="speeds"):
+            fit(bad)
+
+
+def test_empty_speed_grid():
+    table = wake.farm_table(wake.grid_layout(1, 1, 0, 0), PowerCurve.generic(3000, 100, 90),
+                            speeds=[], direction_step_deg=90)
+    assert table.farm_power_kw.shape == (4, 0)
+
+
+@pytest.mark.parametrize("bad", [
+    {"speeds": [np.nan]}, {"speeds": [True, 2.0]}, {"speeds": [[1.0, 2.0]]},
+    {"speeds": np.array([1], dtype="timedelta64[s]")}, {"direction_step_deg": True},
+    {"direction_step_deg": 0}, {"direction_sigma_deg": np.nan}, {"k": np.nan},
+])
+def test_farm_table_domain(bad):
+    with pytest.raises((TypeError, ValueError)):
+        wake.farm_table(wake.grid_layout(1, 1, 0, 0), PowerCurve.generic(3000, 100, 90),
+                        **{"direction_step_deg": 90, **bad})
+
+
 @pytest.mark.parametrize("phases", [2, 10])
 def test_quadrature_peak(phases):
     # Integrated Airy inertia, rho Cm A g H/2 tanh(kd) at quadrature.
@@ -148,3 +186,39 @@ def test_resource_sensitivity_basis():
     rows = workflow.run_sensitivities(cases={"repeat": {}}, resource_basis="isd_44008_1984_2008")
     # Mean hub speed of the 18-year record, as checked in test_resource_basis.
     assert [row["hub_mean_ms"] for row in rows] == [9.507, 9.507]
+
+
+def test_resource_sensitivity_site_keys():
+    basis = "isd_44008_1984_2008"
+    rows = workflow.run_sensitivities(
+        cases={"Anemometer height 5.0 m (NDBC metadata)": {"site.anemometer_height_m": 5.0}},
+        resource_basis=basis)
+    # The examples/wind_energy/fixed_bottom_multiyear_checks.json row, set on the basis.
+    assert (rows[1]["hub_mean_ms"], rows[1]["net_cf"]) == (9.25, 0.4625)
+    assert rows[1]["lcoe_usd_per_mwh"] == pytest.approx(107.5, abs=0.05)
+    assert rows[0]["hub_mean_ms"] == 9.507
+    with pytest.raises((TypeError, ValueError)):
+        workflow.run_sensitivities(cases={"x": {"site.long_term_factor": True}},
+                                   resource_basis=basis)
+
+
+def test_resource_sensitivity_default_cases(monkeypatch):
+    seen = []
+
+    def fake_run(cfg, resource_basis=None):
+        seen.append((cfg["site"]["long_term_factor"],
+                     cfg["resource_bases"]["isd_44008_1984_2008"]["anemometer_height_m"]))
+        return {"resource": {"mean_speed_hub_ms": 0.0}, "cost": {"total_usd_per_kw": 0.0},
+                "lcoe": {"fcr_usd_per_mwh": 0.0},
+                "energy": {"main_wake_model": "m", "net_cf": 0.0, "wakes": {"m": {"wake_loss_pct": 0}}}}
+
+    monkeypatch.setattr(workflow, "run", fake_run)
+    rows = workflow.run_sensitivities(resource_basis="isd_44008_1984_2008")
+    # The "2023 only" case would repeat the base case under a false label.
+    assert [r["case"] for r in rows] == ["Base case"] + [
+        k for k in workflow.SENSITIVITIES if k != "No long-term factor (2023 only)"]
+    assert (1.07, 5.0) in seen and all(f == 1.07 for f, _ in seen)
+    seen.clear()
+    rows = workflow.run_sensitivities()
+    assert len(rows) == 1 + len(workflow.SENSITIVITIES)
+    assert (1.0, 3.8) in seen and (1.07, 3.8) in seen

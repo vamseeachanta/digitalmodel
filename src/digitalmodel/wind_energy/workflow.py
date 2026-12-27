@@ -450,16 +450,40 @@ def _set(cfg: dict, dotted: str, value) -> None:
     node[keys[-1]] = value
 
 
+# Site keys of the energy wind that a resource basis carries itself (``_energy_wind``).
+_BASIS_WIND_KEYS = {"site.anemometer_height_m": "anemometer_height_m",
+                    "site.long_term_factor": "long_term_factor"}
+
+
 def run_sensitivities(config: dict | None = None, cases: dict | None = None, *,
                       cost_basis: str | None = None, resource_basis: str | None = None) -> list[dict]:
-    """Re-run the chain with one change at a time; key outputs per case."""
+    """Re-run the chain with one change at a time; key outputs per case.
+
+    With a resource basis other than ``reference``, the energy wind reads its
+    anemometer height and long-term factor from the basis, not from ``site``.
+    A case key ``site.anemometer_height_m`` or ``site.long_term_factor`` is
+    then set on the selected basis instead, so the change reaches the energy;
+    the installation year keeps its own value, as in
+    ``examples/wind_energy/multiyear_resource.py``. Such a value must be a
+    finite positive real number (``validate.positive``). The default case
+    "No long-term factor (2023 only)" is left out under a basis: the basis is
+    itself the long-term record (factor 1.0), so that row would repeat the
+    base case under a false label.
+    """
     import copy
 
     base_cfg = apply_cost_basis(config or load_config(), cost_basis)
+    basis = resource_basis if _resource_basis(base_cfg, resource_basis) is not None else None
+    if cases is None:
+        cases = {k: v for k, v in SENSITIVITIES.items()
+                 if basis is None or "site.long_term_factor" not in v}
     out = []
-    for label, changes in {"Base case": {}, **(cases or SENSITIVITIES)}.items():
+    for label, changes in {"Base case": {}, **cases}.items():
         cfg = copy.deepcopy(base_cfg)
         for k, v in changes.items():
+            if basis is not None and k in _BASIS_WIND_KEYS:
+                v = _v.positive(k, v)
+                k = f"resource_bases.{basis}.{_BASIS_WIND_KEYS[k]}"
             _set(cfg, k, v)
         r = run(cfg, resource_basis=resource_basis)
         e = r["energy"]
