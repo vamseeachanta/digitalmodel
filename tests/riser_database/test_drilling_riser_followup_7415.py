@@ -230,4 +230,4 @@ def test_worked_matrix_is_unchanged():
 
 def test_source_yaml_is_the_held_copy():
     path = drs.DATABASE_DIR.parents[1] / drs.stackup_row(ROW)["source_dir"] / "includes" / "07_lines.yml"
-    assert "Flex Joint Rigid Piece" in [l["Name"] for l in yaml.safe_load(path.read_text())["Lines"]]
+    assert "Flex Joint Rigid Piece" in [line["Name"] for line in yaml.safe_load(path.read_text())["Lines"]]
