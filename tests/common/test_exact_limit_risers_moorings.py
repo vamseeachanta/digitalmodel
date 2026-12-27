@@ -59,8 +59,9 @@ def _assess(capacity):
                        limit={"ratio": 1.0, "source": "t"})["status"]
 
 
+# 30,000 cycles at 100 MPa give damage 0.5, so the DFF limit is 2.
 _MF_LINE = {"id": "L1", "material": "CHAIN",
-            "stress_range_bins": [{"stress_range_MPa": 100.0, "n_cycles": 1.0e5}]}
+            "stress_range_bins": [{"stress_range_MPa": 100.0, "n_cycles": 3.0e4}]}
 
 
 def _mf_settings(dff):
@@ -326,8 +327,8 @@ def _rope_line(**changes):
 
 PROBES = [
     Probe("mooring_analysis_workflow", _assess, 2000.0, 500.0, "assess_case"),
-    Probe("mooring_fatigue.workflow", _mf_router, 0.001, 1e6, "mf_router"),
-    Probe("mooring_fatigue.workflow", _mf_line, 0.001, 1e6, "mf_line"),
+    Probe("mooring_fatigue.workflow", _mf_router, 1.0, 1e6, "mf_router"),
+    Probe("mooring_fatigue.workflow", _mf_line, 1.0, 1e6, "mf_line"),
     Probe("mooring_resilience.screening", lambda u: _traffic(u, 10.0), 0.95, 2.0, "traffic_util"),
     Probe("mooring_resilience.screening", lambda m: _traffic(0.5, m), 1.5, 0.5, "traffic_fatigue"),
     Probe("orcaflex.code_check_engine",

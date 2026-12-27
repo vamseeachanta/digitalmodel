@@ -23,5 +23,10 @@
     "change": "Corrects the CALM input label. Both lines start at their minimum of 1000 kN. The cycle means are 1100 kN for L1 and 1050 kN for L2. Damage is unchanged.",
     "date": "2026-12-26",
     "revision": "E"
+  },
+  {
+    "change": "Rebuilds the CALM example with the updated mooring curve input checks. The valid stress ranges give the same damage.",
+    "date": "2026-12-27",
+    "revision": "F"
   }
 ]
