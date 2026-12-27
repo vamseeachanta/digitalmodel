@@ -81,15 +81,16 @@ class TestDDG51Hydrostatics:
         assert "drafts_ft" in cof
         assert "displacement_lt" in cof
 
-    def test_displacement_at_16ft_draft(self):
+    def test_displacement_rows_are_ddg51_readings(self):
         from digitalmodel.naval_architecture.ship_data import (
             get_curves_of_form,
         )
 
         cof = get_curves_of_form("DDG-51")
-        # EN400 table: at T=16.00, delta=3992 LT
-        idx = cof["drafts_ft"].index(16.0)
-        assert cof["displacement_lt"][idx] == pytest.approx(3992, abs=50)
+        # EN400 Ex 3.1 (21.0 ft, 8640 LT) and Ex 3.5 (20.75 ft, 8443 LT).
+        # 3992/4092 LT at 16.00/16.25 ft belong to FFG-7 (Exercise 3.5).
+        assert dict(zip(cof["drafts_ft"], cof["displacement_lt"])) == {20.75: 8443, 21.0: 8640}
+        assert 3992 not in cof["displacement_lt"]
 
 
 class TestIMOComplianceWithShipData:

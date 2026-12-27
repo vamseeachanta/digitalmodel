@@ -9,8 +9,8 @@ for specific vessel types. Requires ship data tables.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from math import isfinite
-from numbers import Real
+
+from digitalmodel.common import validate
 
 from .integration import simpsons_first_rule
 
@@ -23,9 +23,14 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
     estimates using the block coefficient method: Cb is held at its design
     value, on LOA, at every draft.
 
+    Accepted domain: ``draft_ft`` a finite positive real number; booleans,
+    NaN, None, timedelta, complex and text are refused. A table marked
+    ``interpolate: False`` (DDG-51) answers only at its listed drafts.
+
     Raises:
-        ValueError: Nonfinite or nonpositive draft, or a draft outside the
-            table. The table is not extrapolated.
+        ValueError: Nonfinite or nonpositive draft, a draft outside the
+            table, or a draft between the listed points of a table that is
+            not interpolated. The table is not extrapolated.
     """
     draft_ft = _offset_number(draft_ft, "draft_ft")
     from digitalmodel.naval_architecture.ship_data import (
@@ -34,12 +39,16 @@ def displacement_at_draft(vessel: str, draft_ft: float) -> float:
 
     cof = get_curves_of_form(vessel)
     if cof is not None:
-        if "gap_ft" in cof:
-            lower, upper = cof["gap_ft"]
-            if lower < draft_ft < upper:
-                raise ValueError("draft_ft falls in an unverified hydrostatic interval")
         drafts = cof["drafts_ft"]
         disps = cof["displacement_lt"]
+        if not cof.get("interpolate", True):
+            # Sourced readings only; a draft between them is not supported.
+            if draft_ft in drafts:
+                return float(disps[drafts.index(draft_ft)])
+            raise ValueError(
+                f"draft_ft={draft_ft} is not a sourced {vessel} draft "
+                f"({', '.join(f'{d:g}' for d in drafts)} ft); the curve is not interpolated"
+            )
         return _interpolate(drafts, disps, draft_ft)
 
     ship = get_ship(vessel)
@@ -131,16 +140,16 @@ def offset_displacement(
 
 
 def _offset_number(value: float, name: str, *, allow_zero: bool = False) -> float:
-    """Validate a real SI scalar without accepting booleans or numeric text."""
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise ValueError(f"{name} must be a finite real number")
+    """Validate a real SI scalar through digitalmodel.common.validate.
+
+    Booleans, NumPy booleans, timedelta, complex, None and numeric text are
+    refused; NaN and infinity are refused; zero only with ``allow_zero``.
+    """
+    check = validate.non_negative if allow_zero else validate.positive
     try:
-        number = float(value)
-    except OverflowError as error:
-        raise ValueError(f"{name} is outside the finite numeric range") from error
-    if not isfinite(number) or number < 0 or (number == 0 and not allow_zero):
-        raise ValueError(f"{name} must be finite and {'nonnegative' if allow_zero else 'positive'}")
-    return number
+        return check(name, value)
+    except TypeError as error:
+        raise ValueError(f"{name} must be a finite real number") from error
 
 
 def _offset_grid(half_breadths_m: Sequence[Sequence[float]]) -> list[list[float]]:

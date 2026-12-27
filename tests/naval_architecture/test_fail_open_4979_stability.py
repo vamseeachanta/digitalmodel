@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from digitalmodel.naval_architecture import (
@@ -186,8 +187,28 @@ def test_na16_draft_outside_the_table(draft_ft):
 
 
 def test_na16_table_ends_are_allowed():
-    assert curves_of_form.displacement_at_draft("DDG-51", 16.0) == 3992
-    assert curves_of_form.displacement_at_draft("DDG-51", 22.0) == 9100
+    # USNA EN400 Examples 3.5 and 3.1, the only DDG-51 readings held.
+    assert curves_of_form.displacement_at_draft("DDG-51", 20.75) == 8443
+    assert curves_of_form.displacement_at_draft("DDG-51", 21.0) == 8640
+
+
+@pytest.mark.parametrize("draft_ft", [16.0, 16.25, 18.0, 20.8, 20.9, 22.0])
+def test_na16_ffg7_rows_and_unsourced_drafts_refused(draft_ft):
+    # 16.0/16.25 ft (3992/4092 LT) are FFG-7 rows; 22.0 ft (9100 LT) had no source.
+    with pytest.raises(ValueError, match="draft_ft"):
+        curves_of_form.displacement_at_draft("DDG-51", draft_ft)
+
+
+def test_na16_numpy_draft_types():
+    assert curves_of_form.displacement_at_draft("DDG-51", np.int32(21)) == 8640
+    assert curves_of_form.displacement_at_draft("DDG-51", np.float32(20.75)) == 8443
+
+
+@pytest.mark.parametrize("draft_ft", [True, np.bool_(True), None, "21",
+                                      np.timedelta64(21, "D"), 21j])
+def test_na16_non_real_draft_refused(draft_ft):
+    with pytest.raises(ValueError, match="draft_ft"):
+        curves_of_form.displacement_at_draft("DDG-51", draft_ft)
 
 
 def _ship(monkeypatch, **record):
