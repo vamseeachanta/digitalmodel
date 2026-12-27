@@ -89,7 +89,10 @@ python scripts/reusable/module_report_tools.py ownership docs/reports/modules/th
 ```
 
 The same command takes `report.yaml` for a scanner candidate with explicit
-evidence. A successful check with no diff preserves an existing entry.
+evidence. The builder must assign `outputs` once, as a dictionary literal
+naming `index.html`, `results.json`, `changes.json` and `README.md`. It may
+only read that mapping afterwards. Any item assignment, `update`,
+`setdefault`, `|=` or alias stops the command. A successful check with no diff preserves an existing entry.
 The command runs the repository registry validator before writing.
 
 ```yaml
@@ -103,13 +106,21 @@ test: tests/reporting/test_power_module_report.py
 `rebind docs/reports/modules/ovality/manifest.json --dry` searches the
 ancestors of `origin/main` newest first in topological order. The candidate
 must contain all recorded package bytes together. Kit reports also check
-bound package tests. A missing match stops the edit.
+bound package tests. A missing match stops the edit. A bound reporting test
+may check the reviewed commit only through the kit's
+`check_reviewed_revision`. A test that pins the old SHA or makes its own
+reviewed-source statement stops the edit. The ovality report stops here:
+its test expects the two F1 files to differ from the reviewed commit.
 
 ## Review a digest patch
 
 `refresh-digests changed-files.json` always writes a patch to stdout.
-Use a JSON list such as `["src/digitalmodel/thermal/natick.py"]`. The tool
+Use a JSON list such as `["src/digitalmodel/thermal/natick.py"]`. Each entry
+must be text naming an existing repository file with forward slashes.
+Numbers, booleans, null and backslash paths stop the command. The tool
 checks each affected report before emitting any patch. It accepts only
 matching source hashes, register entries and their corresponding artifact
-hashes. A changed reviewed commit, calculation, history or prose requires
+hashes. Paths and manifest keys use forward slashes on every platform. For a
+report with a reviewed commit, each changed bound source must have the same
+bytes at that commit. Otherwise use `rebind` or a separate review. A changed reviewed commit, calculation, history or prose requires
 separate review. An empty patch means no updates were needed.

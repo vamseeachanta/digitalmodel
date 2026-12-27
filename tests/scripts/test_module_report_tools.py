@@ -111,7 +111,7 @@ def test_rollover_and_invalid_input(tmp_path, capsys):
         tool.local("../pyproject.toml")
 
 
-@pytest.mark.parametrize("slug", ["added_resistance", "ovality"])
+@pytest.mark.parametrize("slug", ["added_resistance"])
 def test_rebind_to_last_matching_tree(tmp_path, monkeypatch, capsys, slug):
     report = fixture_report(tmp_path, monkeypatch, slug)
     commit = snapshot()
@@ -127,6 +127,64 @@ def test_rebind_to_last_matching_tree(tmp_path, monkeypatch, capsys, slug):
     assert not capsys.readouterr().out
     with pytest.raises(ValueError, match="no ancestor"):
         tool.newest_match({source: "0" * 64})
+
+
+def test_rebind_refuses_independent_provenance_statement(tmp_path, monkeypatch, capsys):
+    # The ovality test expects exactly the two F1 files to differ from the
+    # reviewed commit. Any rebind to matching bytes would leave zero.
+    report = fixture_report(tmp_path, monkeypatch, "ovality")
+    snapshot()
+    path = tmp_path / report.directory / "manifest.json"
+    before = {p: (tmp_path / p).read_bytes() for p in (path, tmp_path / report.builder)}
+    with pytest.raises(SystemExit):
+        tool.main(["rebind", str(path)])
+    assert "reconcile" in capsys.readouterr().err
+    assert all(p.read_bytes() == data for p, data in before.items())
+
+
+def test_refresh_refuses_source_off_reviewed_revision(tmp_path, monkeypatch, capsys):
+    report = fixture_report(tmp_path, monkeypatch, "added_resistance")
+    commit = snapshot()
+    path = tmp_path / report.directory / "manifest.json"
+    tool.main(["rebind", str(path)])
+    assert tool.read(path)["reviewed_source_revision"] == commit
+    capsys.readouterr()
+    name = next(p for p in report.bound if p.startswith("src/") and p.endswith(".py"))
+    changed = tmp_path / name
+    changed.write_bytes(changed.read_bytes() + b"\n# documentation only\n")
+    with pytest.raises(ValueError, match="differs from reviewed revision"):
+        tool.refresh([name], None, False)
+    assert not capsys.readouterr().out
+
+
+class _AnyStr(type):
+    def __instancecheck__(cls, value):
+        return isinstance(value, str)
+
+
+class windows_str(str, metaclass=_AnyStr):
+    """Stand-in for the builtin: str(WindowsPath) uses backslashes."""
+
+    def __new__(cls, value="", *args):
+        if isinstance(value, tool.PurePath):
+            return value.as_posix().replace("/", "\\")
+        return str(value, *args)
+
+
+def test_posix_identifiers_with_windows_separators(tmp_path, monkeypatch, capsys):
+    report = fixture_report(tmp_path, monkeypatch, "thermal")
+    monkeypatch.setattr(tool, "str", windows_str, raising=False)
+    name = "src/digitalmodel/thermal/natick.py"
+    assert name in report.bound
+    changed = tmp_path / name
+    changed.write_bytes(changed.read_bytes() + b"\n# documentation only\n")
+    tool.refresh([name], None, False)
+    diff = capsys.readouterr().out
+    assert tool.digest(changed.read_bytes()) in diff
+    assert "+++ b/docs/reports/modules/thermal/manifest.json" in diff
+    assert "\\" not in "".join(
+        x for x in diff.splitlines() if x[:4] in ("+++ ", "--- ")
+    )
 
 
 @pytest.mark.parametrize("slug", ["power", "thermal"])
@@ -191,6 +249,47 @@ def test_register_missing_then_preserve(tmp_path, monkeypatch, capsys, slug, fmt
     capsys.readouterr()
     tool.ownership(cfg, path, False)
     assert not capsys.readouterr().out
+
+
+def test_ownership_example_with_windows_separators(monkeypatch, capsys):
+    monkeypatch.setattr(tool, "str", windows_str, raising=False)
+    tool.main(tool.EXAMPLE.split()[2:])
+    assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        'outputs["summary.html"] = render(data)',
+        'outputs.update({"summary.html": render(data)})',
+        'outputs.setdefault("summary.html", render(data))',
+        'outputs |= {"summary.html": render(data)}',
+        "extra = outputs",
+    ],
+)
+def test_ownership_refuses_output_mutation(tmp_path, monkeypatch, mutation):
+    builder = "scripts/reports/build_power_module_report.py"
+    code = (ROOT / builder).read_text(encoding="utf-8")
+    loop = "    for name, text in outputs.items():"
+    assert code.count(loop) == 1
+    shutil.copytree(
+        ROOT / "docs/reports/modules/power", tmp_path / "docs/reports/modules/power"
+    )
+    for name in (builder, "tests/reporting/test_power_module_report.py"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, tmp_path / name)
+    cfg = dict(
+        builder=builder,
+        test="tests/reporting/test_power_module_report.py",
+        output_dir="docs/reports/modules/power",
+    )
+    monkeypatch.setattr(tool, "ROOT", tmp_path)
+    assert tool.owner(cfg, tmp_path / "report.yaml")[0] == builder
+    (tmp_path / builder).write_text(
+        code.replace(loop, f"    {mutation}\n{loop}"), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="outputs"):
+        tool.owner(cfg, tmp_path / "report.yaml")
 
 
 def test_refusals_are_live_and_escaped(tmp_path, monkeypatch, capsys):
@@ -297,3 +396,27 @@ def test_generate_and_execute_wind_regressions(tmp_path, capsys):
     revisions[0]["assertion"] = "assert_unknown"
     with pytest.raises(ValueError, match="independent function"):
         tool.revision_tests(cfg, None, False)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        [],
+        [None],
+        [True],
+        [float("nan")],
+        [__import__("numpy").int32(1)],
+        [__import__("numpy").timedelta64(1, "s")],
+        [__import__("numpy").bool_(True)],
+        [1 + 2j],
+        ["src\\digitalmodel\\thermal\\natick.py"],
+        ["src/digitalmodel/thermal/../thermal/natick.py"],
+        ["src/digitalmodel/thermal/missing.py"],
+        "src/digitalmodel/thermal/natick.py",
+        {"path": "src/digitalmodel/thermal/natick.py"},
+    ],
+)
+def test_refresh_refuses_malformed_changed_files(value, capsys):
+    with pytest.raises(ValueError):
+        tool.refresh(value, None, False)
+    assert not capsys.readouterr().out

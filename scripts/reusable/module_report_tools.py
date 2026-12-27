@@ -16,7 +16,7 @@ from html import escape
 import json
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PurePath
 import re
 import shutil
 import subprocess
@@ -88,7 +88,14 @@ def rows(value):
     return value
 
 
+def posix(path):
+    """Repository identifiers and manifest keys always use forward slashes."""
+    return PurePath(path).as_posix()
+
+
 def local(name):
+    if isinstance(name, PurePath):
+        name = posix(name)
     path = Path(label(name))
     require(
         re.fullmatch(r"[\w./-]+", name)
@@ -128,13 +135,13 @@ def write(changes, dry):
                 difflib.unified_diff(
                     old.decode().splitlines(True),
                     new.decode().splitlines(True),
-                    f"a/{path}",
-                    f"b/{path}",
+                    f"a/{posix(path)}",
+                    f"b/{posix(path)}",
                 )
             )
         else:
             (ROOT / path).write_bytes(new)
-            print(path)
+            print(posix(path))
 
 
 def sources(manifest):
@@ -166,11 +173,11 @@ class Report:
 
     def __init__(self, directory):
         self.directory = directory
-        self.manifest = read(ROOT / local(str(directory / "manifest.json")))
+        self.manifest = read(ROOT / local(directory / "manifest.json"))
         self.builder = builder_path(self.manifest)
         self.code = (ROOT / self.builder).read_text(encoding="utf-8")
         self.files = {
-            n: (ROOT / local(str(directory / n))).read_bytes() for n in kit.ARTIFACTS
+            n: (ROOT / local(directory / n)).read_bytes() for n in kit.ARTIFACTS
         }
         self.check_artifacts(self.manifest, self.files)
         self.bound = sources(self.manifest)
@@ -227,13 +234,15 @@ class Report:
             args = [
                 sys.executable,
                 "-B",
-                str(self.builder),
+                os.fspath(self.builder),
                 "--output-dir",
-                str(output),
+                os.fspath(output),
             ]
             if "--scratch" in code or "kit" in self.manifest:
-                args.extend(["--scratch", str(Path(tmp) / "scratch")])
-            env = dict(os.environ, PYTHONPATH=str(root / "src"), PYTHONHASHSEED="0")
+                args.extend(["--scratch", os.fspath(Path(tmp) / "scratch")])
+            env = dict(
+                os.environ, PYTHONPATH=os.fspath(root / "src"), PYTHONHASHSEED="0"
+            )
             proc = subprocess.run(
                 args, cwd=root, env=env, timeout=50, capture_output=True
             )
@@ -321,7 +330,7 @@ def append_revision(cfg, path, dry):
     findings = rows(cfg["findings"])
     for finding in findings:
         require(re.fullmatch(r"[\w-]+", label(finding)), f"invalid finding {finding}")
-    support = [str(local(p)) for p in rows(cfg["sources"])]
+    support = [posix(local(p)) for p in rows(cfg["sources"])]
     merged = json.loads(git("show", f"origin/main:{report.directory}/changes.json"))
     require(
         [r["revision"] for r in merged] == [letter(i + 1) for i in range(len(merged))],
@@ -409,6 +418,32 @@ def newest_match(bindings):
     raise ValueError("no ancestor of origin/main contains all recorded package bytes")
 
 
+def pinned(report, old):
+    """Refuse reports whose own tests state their provenance independently.
+
+    A bound reporting test may check the reviewed revision only through the
+    kit's check_reviewed_revision, which a rebind keeps true. A test that
+    pins the old SHA or compares sources against the revision itself, such
+    as an expected set of corrected files, records a reviewed-source
+    statement that a rebind would silently contradict.
+    """
+    for name in report.bound:
+        if not name.startswith("tests/reporting/"):
+            continue
+        text = (ROOT / name).read_text(encoding="utf-8")
+        require(old not in text, f"{name} pins {old[:12]}, review separately")
+        for node in ast.walk(ast.parse(text)):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            body = ast.unparse(node)
+            require(
+                not re.search(r"\breviewed_(source_)?revision\b", body)
+                or "check_reviewed_revision(" in body,
+                f"{name}::{node.name} states the reviewed-source provenance "
+                "itself, reconcile it before rebinding",
+            )
+
+
 def rebind(cfg, path, dry):
     report = from_manifest(path)
     old = cfg["reviewed_source_revision"]
@@ -423,6 +458,7 @@ def rebind(cfg, path, dry):
             and not p.startswith("tests/reporting/")
         )
     }
+    pinned(report, old)
     new = newest_match(bindings)
     git("merge-base", "--is-ancestor", new, "origin/main")
     code, count = re.subn(
@@ -437,7 +473,7 @@ def rebind(cfg, path, dry):
         "builder did not publish reviewed revision",
     )
     for name, value in report.bound.items():
-        if name != str(report.builder):
+        if name != posix(report.builder):
             require(sources(after)[name] == value, f"{name} changed, review separately")
     require(
         files["changes.json"] == report.files["changes.json"],
@@ -459,6 +495,23 @@ def digest_edits(report, changed):
         new = digest((ROOT / name).read_bytes())
         if name in report.bound:
             old = report.bound[name]
+            revision = report.manifest.get("reviewed_source_revision")
+            if revision is not None:
+                require(
+                    kit.FULL_SHA.fullmatch(revision)
+                    and git("cat-file", "-t", revision).strip() == b"commit",
+                    f"{report.directory}: invalid reviewed revision",
+                )
+                shown = subprocess.run(
+                    ["git", "--literal-pathspecs", "show", f"{revision}:{name}"],
+                    cwd=ROOT,
+                    capture_output=True,
+                )
+                require(
+                    shown.returncode == 0 and digest(shown.stdout) == new,
+                    f"{report.directory}: {name} differs from reviewed revision "
+                    f"{revision[:12]}, review separately",
+                )
             sources(expected)[name] = new
             # Only replace a digest in the register row for this very path.
             row = rf"(<li>[^\n]*?{re.escape(escape(name))}(?:</code>|</a>); SHA-256: <code>){old}(</code></li>)"
@@ -477,7 +530,7 @@ def digest_edits(report, changed):
 
 
 def refresh(cfg, path, dry):
-    changed = {str(local(p)) for p in rows(cfg)}
+    changed = {posix(local(p)) for p in rows(cfg)}
     edits = {}
     for file in sorted((ROOT / MODULES).glob("*/manifest.json")):
         data = read(file)
@@ -498,7 +551,7 @@ def owner(cfg, path):
         require(len(tests) == 1, "expected exactly one reporting test")
         builder, directory, test = report.builder, report.directory, local(tests[0])
         for p in (builder, test):
-            expected = report.bound.get(str(p), cfg.get("generator_sha256"))
+            expected = report.bound.get(posix(p), cfg.get("generator_sha256"))
             require(digest((ROOT / p).read_bytes()) == expected, f"stale evidence: {p}")
     else:
         fields(cfg, "builder output_dir test")
@@ -514,19 +567,19 @@ def owner(cfg, path):
             and test.match("test_*.py"),
             "invalid builder or reporting test",
         )
-        local(str(directory / "index.html"))
+        local(directory / "index.html")
     source = (ROOT / builder).read_text(encoding="utf-8")
     evidence = (ROOT / test).read_text(encoding="utf-8")
     require(
-        str(builder) in evidence
-        and str(directory) in evidence
+        posix(builder) in evidence
+        and posix(directory) in evidence
         and "index.html" in evidence
         and "def test_" in evidence,
         f"{test} must reference the builder and destination",
     )
     destinations = set(re.findall(r"docs/reports/modules/[\w-]+", source))
     require(
-        destinations == {str(directory)}
+        destinations == {posix(directory)}
         and "--output-dir" in source
         and "index.html" in source,
         "missing or ambiguous declared destination",
@@ -546,6 +599,32 @@ def owner(cfg, path):
         == set(kit.ARTIFACTS) - {"manifest.json"},
         "cannot establish the complete set of module outputs",
     )
+    # Any later change to the mapping could add an output: allow only reads.
+    allowed = {id(t) for t in outputs_targets(tree)}
+    parents = {
+        id(child): node
+        for node in ast.walk(tree)
+        for child in ast.iter_child_nodes(node)
+    }
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Name)
+            and node.id == "outputs"
+            and id(node) not in allowed
+        ):
+            parent = parents.get(id(node))
+            grand = parents.get(id(parent))
+            read_only = (
+                isinstance(parent, ast.Attribute)
+                and parent.attr in ("items", "keys", "values")
+                and isinstance(grand, ast.Call)
+                and grand.func is parent
+                and not grand.args
+                and not grand.keywords
+            ) or (
+                isinstance(parent, (ast.For, ast.comprehension)) and parent.iter is node
+            )
+            require(read_only, "unverified change to the module outputs")
     writes = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -569,7 +648,17 @@ def owner(cfg, path):
         writes == {"output_dir / name", "output_dir / 'manifest.json'"},
         "ambiguous builder write",
     )
-    return str(builder), str(directory), str(test)
+    return posix(builder), posix(directory), posix(test)
+
+
+def outputs_targets(tree):
+    return [
+        t
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign)
+        for t in n.targets
+        if isinstance(t, ast.Name) and t.id == "outputs"
+    ]
 
 
 def ownership(cfg, path, dry):
