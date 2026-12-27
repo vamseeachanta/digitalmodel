@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/concept_selection.py: public API review of concept_selection, concept_selection_with_benchmarks and vessel_type_to_host_type, with the five-host ranking for 896 m, 100 MMbbl, 50 km, oil worked by hand (TLP 87.00, FPSO 86.00, Semi 82.34, Subsea_Tieback 75.17, Spar 0.00). No code change and no published value change; five open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  }
+]

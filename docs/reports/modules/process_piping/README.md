@@ -23,7 +23,8 @@ NumPy scalar arithmetic and numerical limits. Revision X adds
 `flexibility_screen.py` with a symmetric loop (H19). Revision Y adds
 `line_pressure_drop` of `floater_screen.py` (H20). Revision Z adds
 `ballast_time` (H21). Revision AA adds `fire_water_demand` (H22).
-All inputs are
+Revision AB withholds the H19 exemption without an edition-confirmed
+factor. All inputs are
 synthetic; code values and physical validation are `NOT_EVALUATED`.
 
 ## Rebuild
