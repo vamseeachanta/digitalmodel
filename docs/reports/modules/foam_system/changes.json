@@ -35,7 +35,7 @@
     "revision": "G"
   },
   {
-    "change": "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. Fixes F11 (input coercion) and F12 (incomplete checks). Earlier values stand. The reviewed revision holds the workflow fixes before merge.",
+    "change": "Checks workflow.router and its three CSVs for two and four hoses [H8, H9]. Fixes F11 (input coercion) and F12 (incomplete checks). Earlier values stand. The reviewed revision holds the workflow fixes and main's pump_redundancy bytes from #8824 (H6 values unchanged); it is to be rebound to the merge commit on main.",
     "date": "2026-12-26",
     "revision": "H"
   }
