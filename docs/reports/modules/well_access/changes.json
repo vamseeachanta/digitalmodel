@@ -48,5 +48,10 @@
     "change": "Part of F5: binds wed_calibration.py and the shipped worldenergydata snapshot and checks the 500-3,000 ft band against hand calculation H9: 114 wells x 0.15 per year x 48 days = 820.8 rig-days against the GoM-resident supply 2 x 365 x 0.7 = 511.0, gap 309.8, ratio 1.606 and m_access 0.6227. Two defects fixed: a misspelt supply_scope took the global ratio and returned m_access 1.0 (F6); a NaN utilisation ratio returned m_access 1.0, full access (F7). Both are now refused with ValueError. Earlier values are unchanged.",
     "date": "2026-12-27",
     "revision": "J"
+  },
+  {
+    "change": "Closes F5: checks router on the shipped example input.yml and calibration.yml against hand calculation H10: 8 wells over 25 years give 44.16 LWI, 7.8 workover and 3.04 recompletion events, 886.68 downtime days over 73,000 well-days and dry-tree uptime 0.95 x (1 - 0.012146) = 0.9385; the subsea multipliers defer 13.624 events. Two defects fixed: float() read a boolean or text deferred loss and facility availability as numbers (F8); int() truncated a fractional first_production_year and read True as year 1 (F9). All are now refused. Earlier values are unchanged.",
+    "date": "2026-12-27",
+    "revision": "K"
   }
 ]
