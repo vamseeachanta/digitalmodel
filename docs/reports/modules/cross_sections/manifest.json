@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "cfeba11d66b76c2d957700eaa6dc83bb4c649726fbfd7810733d67626841a8c9",
     "changes.json": "402de129c9ec9e9c87c63d6aac9388b704a7a4b1d04c0aba09f8a7410ec45ec0",
-    "index.html": "16d70b1e33238a692f3176cce0eace8e11f345784768d9552cfab7971d70bf83",
+    "index.html": "de881441cf78f1001a35c27a45ea9077a5087f4843f76e814d4f572548c633af",
     "results.json": "4de254c1a9a07f93febf2b7ca2399eda87f3cbf43d71685c4ecf77ded0f241ab"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,10 +13,10 @@
     "scripts/reports/build_cross_sections_module_report.py": "0d107d128b2b1b8b89e5b2d6346e725a617a54b3b3e7e15d55bab2e702b061ce",
     "src/digitalmodel/subsea/cross_sections/__init__.py": "672637bc64c707cd040f80b5663cacb36cf2fa315ebe8a0c5d2f766438965408",
     "src/digitalmodel/subsea/cross_sections/calculations.py": "0ca619da31832ad4cf92b43881795ddaaeb938df2841fc4ca92472c3f3a264a2",
-    "src/digitalmodel/subsea/cross_sections/io.py": "be3e29367d321b41848039179a275119a5d5d87270fd069d5aba6ce43077f701",
+    "src/digitalmodel/subsea/cross_sections/io.py": "59f213ec343fadcfa34e90a9bb42f776e09d8f66475655ac56d1e061a2b3576f",
     "src/digitalmodel/subsea/cross_sections/reporting.py": "a2644995057ad0634ebb8503afb8071b1a67c9118124b277a6292547af25ce0e",
     "src/digitalmodel/subsea/cross_sections/schema.py": "87758e858eb931d9b2459374f791eaf3c72758e64bd6a612cf3c6603a7cd53ab",
-    "src/digitalmodel/subsea/cross_sections/validation.py": "10f8ad436706a9dfd90edc4c5356ab05a9bbd6d6c917617a6d0c33ee7d5e5c5c",
+    "src/digitalmodel/subsea/cross_sections/validation.py": "4ff79ac8231d30314b40691a153f6f5667f894a3512977bdc70e1e4a6b4c6c0c",
     "tests/reporting/test_cross_sections_module_report.py": "e71fd8d27ee10542bdfbd2e19b7a559e27aef3248c1a881bbd17c5e9d7339685",
     "tests/subsea/cross_sections/test_schema_review_7866.py": "e7518a283dc988e3253155b85b5d9106c153c383439eb118165538275f62dbbd"
   }

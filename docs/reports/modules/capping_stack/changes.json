@@ -10,7 +10,7 @@
     "revision": "B"
   },
   {
-    "change": "Dry pickup governs at 19613.3 N and raises crane utilisation from 50% to 100%.",
+    "change": "Dry pickup governs at 19613.3 N and raises crane utilisation from 50% to 100%. The native transient peak is refined until it converges or is withheld.",
     "date": "2026-12-26",
     "revision": "C"
   }

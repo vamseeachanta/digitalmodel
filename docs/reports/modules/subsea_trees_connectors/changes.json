@@ -25,7 +25,7 @@
     "revision": "E"
   },
   {
-    "change": "Record the two-surface connector stress envelope, seal inputs and optional bend radius check.",
+    "change": "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check.",
     "date": "2026-12-26",
     "revision": "F"
   }

@@ -2,19 +2,19 @@
   "case_status": "SYNTHETIC_STATIC_ONLY",
   "files": {
     "README.md": "648abeb6876323f7b9ab2bb33d942de9e73498bf244783fa1d9c6edb52a6a6f8",
-    "changes.json": "3917b56bb0a3d8f29cb8aee3094651b2136ce0cd104d8f80db00aef7625be1fd",
-    "index.html": "6c9ff691d37df5713ef379d0b487c197ce9be47ed125bf32720d237da70137bb",
-    "results.json": "52e9d2801a9357faf302cce9be45cee87be4bf448a0ee57a0908794ac3078a81"
+    "changes.json": "4c090a5e343039768755de896bc197b84b8acce4bf8dd84389aa564b62c3be81",
+    "index.html": "124a1783cc2eaec841784a0d231da067e357f4930b33a91d2063ff028aa844dd",
+    "results.json": "47818bf36913b2ea14b2dd5318fe4df9cb4fe3f52de42606b1e5c0bd7da6383a"
   },
-  "reviewed_source_revision": "e50c6e134567bf88dc7f004cff52eefcce57e1e3",
+  "reviewed_source_revision": "bc8186a45347f43dbe02e32de898e74b1a09b763",
   "schema_version": "1",
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
-    "scripts/reports/build_subsea_trees_connectors_module_report.py": "80d38c55e9f1590cc029f2026c72a59b48296f998ef4733d739cb6d1315ab7e7",
+    "scripts/reports/build_subsea_trees_connectors_module_report.py": "01a4299e0f47e9692f4692b88598bbd4f7e33ddd1062e32906b147b0242b7cae",
     "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
     "src/digitalmodel/subsea/connectors/__init__.py": "d1814f862cd06b5de1105927b84b5fbfa3c4dfddadc398a2af76bd02a76789a2",
     "src/digitalmodel/subsea/connectors/bending_analysis.py": "d5ec8f208fde9411355f1e37d888bb206c3e32eed2cf00eba7d098b656693c13",
-    "src/digitalmodel/subsea/connectors/connector_design.py": "acc47208603fc97e220b329434e4ed546983a0a15ff27b0084f21f4f2d89eee8",
+    "src/digitalmodel/subsea/connectors/connector_design.py": "009dfaa1bf81638cffdf06159fd9418eb7d839d08d81cd1db8a9a801c749af4a",
     "src/digitalmodel/subsea/connectors/fatigue.py": "e226721822d25b7e4bb6d84e358681ca3ffb2b56710020b518c98a8fcee12bb9",
     "src/digitalmodel/subsea/connectors/jumper_catalog.py": "912712b06fad43002e99c8ac237c952ff885ac230523bb5d27e1da7a24008603",
     "src/digitalmodel/subsea/connectors/orcaflex_export.py": "b746b796b2a13006efe40d5a5bfa53372b2b2ee9e62f7467045e076a1439b23a",

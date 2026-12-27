@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVIEWED_REVISION = "e50c6e134567bf88dc7f004cff52eefcce57e1e3"
+REVIEWED_REVISION = "bc8186a45347f43dbe02e32de898e74b1a09b763"
 SCRIPT = "scripts/reports/build_subsea_trees_connectors_module_report.py"
 TEST = "tests/reporting/test_subsea_trees_connectors_module_report.py"
 DESTINATION = "docs/reports/modules/subsea_trees_connectors"
@@ -33,7 +33,7 @@ CHANGES = [{"revision": "A", "date": "2026-12-22", "change":
            {"revision": "E", "date": "2026-12-26", "change":
             "Rebinds the reviewed source revision to main commit 3e6c000b (the merge of #8491), which holds the bound package bytes. The earlier revision 3ca34e9a is not a commit of main (#8557). No reported value changes."},
            {"revision": "F", "date": "2026-12-26", "change":
-            "Record the two-surface connector stress envelope, seal inputs and optional bend radius check."}]
+            "Record the two-surface connector stress envelope, seal inputs, welded-bore end-cap thrust and optional bend radius check."}]
 
 # Synthetic input basis [H1-H4] in the report: no code-prescribed factors.
 INPUTS = {
@@ -117,7 +117,7 @@ def inventory():
         ("connectors/connector_design.py", "end_cap_force; verify_connector; ConnectorType; ConnectorMaterial; ConnectorCheckResult; ConnectorCheckResult.utilisation",
          "Section, material strength/modulus (Pa), pressure (Pa), axial/preload/seating forces (N), moment (N·m), seal diameter (m), usage factor and make-up type",
          "Pressure thrust, separating/residual force (N), stress/allowable (Pa), body/seal utilization, governing check, notes and passed",
-         "INSPECTED ONLY. Lamé pressure stresses and both bending signs are checked at each surface. Pressurised seal acceptance requires a supplied diameter."),
+         "INSPECTED ONLY. Lamé pressure stresses and both bending signs are checked at each surface. Pressurised seal acceptance requires a supplied diameter. A welded connection uses its bore and refuses a seal diameter."),
         ("connectors/thermal_expansion.py", "thermal_expansion_load; ThermalResult",
          "Section, heated length (m), temperature change (K or °C difference), expansion coefficient (1/K), modulus (Pa), restraint fraction",
          "Thermal strain, free growth (m), fully restrained stress (Pa), fraction-scaled axial force (N)",
