@@ -42,6 +42,8 @@ from assetutilities.engine import engine as au_engine
 from colorama import Fore, Style
 from colorama import init as colorama_init
 
+from digitalmodel.signal_processing.time_axis import elapsed_seconds
+
 _cumtrapz = getattr(scipy.integrate, "cumulative_trapezoid", None) or scipy.integrate.cumtrapz
 
 colorama_init()
@@ -166,12 +168,19 @@ class TimeSeriesComponents:
                     df = dm.get_transformed_df(group_cfg, df)
 
                     signal = df[group_cfg["columns"]["signal"]].to_list()
-                    time = df[group_cfg["columns"]["time"]].to_list()
-                    steps = np.diff(np.asarray(time, dtype=float))
-                    if (not steps.size or not np.isfinite(steps).all() or np.any(steps <= 0)
-                            or not np.allclose(steps, steps[0], rtol=1e-6, atol=0)):
+                    time = elapsed_seconds(
+                        df[group_cfg["columns"]["time"]], "FFT time"
+                    )
+                    steps = np.diff(time)
+                    if not steps.size or np.any(steps <= 0):
                         raise ValueError("FFT timestamps must be finite, increasing and uniform")
-                    time_step = steps[0]
+                    # Mean step over the record; one interval of a stored
+                    # timestamp carries its rounding error (epoch seconds in
+                    # a double are good to about 2.4e-7 s).
+                    time_step = (time[-1] - time[0]) / steps.size
+                    precision = 4 * np.spacing(np.max(np.abs(time)))
+                    if not np.allclose(steps, time_step, rtol=1e-6, atol=precision):
+                        raise ValueError("FFT timestamps must be finite, increasing and uniform")
                     average_fft_df = self.fft_window_analysis(cfg, signal, time_step)
                     average_fft_df = self.filter_spectrum(cfg, average_fft_df)
                     signal_dict = {"time_trace": signal, "fft": average_fft_df}
@@ -829,9 +838,8 @@ class TimeSeriesComponents:
     def integration_for_df(self, df, data_set_info):
         cfg_integration = self.cfg["default"]["analysis"]["integration"].copy()
         columns = df.columns
-        times = df[columns[0]]
-        elapsed = times - times.iloc[0]
-        seconds = elapsed.dt.total_seconds() if hasattr(elapsed, "dt") else elapsed
+        # Datetimes and calendar dates become seconds after the first sample.
+        seconds = elapsed_seconds(df[columns[0]], str(columns[0]))
         for column_index in range(1, len(columns)):
             column_name = columns[column_index]
             y = df[column_name].to_list()

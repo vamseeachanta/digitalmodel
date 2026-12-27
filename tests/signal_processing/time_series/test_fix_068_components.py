@@ -79,3 +79,66 @@ def test_passband_tone(cfg):
     tone = [1, 0, -1, 0] * 4  # 4 samples per cycle, 1 Hz
     _, filtered = TimeSeriesComponents(cfg).fft_analysis(cfg, tone)
     np.testing.assert_allclose(filtered["time_trace"], tone, atol=1e-12)
+
+
+def epoch_csv(cfg, tmp_path, times_text):
+    rows = "\n".join(f"{t},{x}" for t, x in zip(times_text, [1, 0, -1, 0] * 4))
+    (tmp_path / "tone.csv").write_text("t,x\n" + rows + "\n")
+    cfg["Analysis"] = {"analysis_root_folder": str(tmp_path)}
+    cfg["data"] = {"type": "csv", "groups": [{"label": "tone", "file_name": "tone.csv",
+                                              "columns": {"signal": "x", "time": "t"}}]}
+    cfg["fft"]["filter"]["flag"] = False
+    return cfg
+
+
+def test_epoch_timestamps(cfg, tmp_path, monkeypatch):
+    # 1700000000.0 to 1700000001.5 in exact 0.1 s decimals. Doubles round the
+    # intervals to 0.0999999 and 0.1000001 s; the record is still uniform.
+    times = [f"1700000000.{k}" if k < 10 else f"1700000001.{k - 10}" for k in range(16)]
+    cfg = epoch_csv(cfg, tmp_path, times)
+    obj = TimeSeriesComponents(cfg)
+    saved = {}
+    monkeypatch.setattr(obj, "save_fft_results",
+                        lambda c, signal, *a, **kw: saved.update(signal) or c)
+    obj.window_averaged_fft(cfg)
+    fft = saved["fft"]
+    # Four samples per cycle at 10 Hz: 2.5 Hz (1.5 s / 15 intervals = 0.1 s).
+    assert fft.loc[fft.power.idxmax(), "fft_freq"] == pytest.approx(2.5, rel=1e-9)
+
+
+@pytest.mark.parametrize("times", [
+    ["1700000000.0", "1700000000.1", "1700000000.2", "1700000000.3"] * 4,  # repeats
+    [str(1700000000 + k / 10 + (1e-5 if k == 5 else 0)) for k in range(16)],  # 10 µs jitter
+])
+def test_epoch_irregular(cfg, tmp_path, monkeypatch, times):
+    cfg = epoch_csv(cfg, tmp_path, times)
+    obj = TimeSeriesComponents(cfg)
+    monkeypatch.setattr(obj, "save_fft_results", lambda *a, **kw: cfg)
+    with pytest.raises(ValueError, match="uniform"):
+        obj.window_averaged_fft(cfg)
+
+
+@pytest.mark.parametrize("component", [TimeSeriesComponents, Bop])
+def test_date_integration(component, cfg):
+    from datetime import date
+    days = [date(2026, 1, 1), date(2026, 1, 2), date(2026, 1, 3)]
+    df = pd.DataFrame({"day": days, "a": [2.] * 3})
+    component(cfg).integration_for_df(df, {"label": "case"})
+    # One day is 86400 s: 2 × [0, 86400, 172800].
+    assert df.single_integration_a.tolist() == pytest.approx([0, 172800, 345600])
+
+
+@pytest.mark.parametrize("component", [TimeSeriesComponents, Bop])
+@pytest.mark.parametrize("times", [[0, np.nan, 2], [True, False, True], ["0", "1", "2"],
+                                   [np.timedelta64(0, "s"), 1, 2]])
+def test_integration_refuses_bad_times(component, cfg, times):
+    df = pd.DataFrame({"t": pd.Series(times, dtype=object), "a": [2.] * 3})
+    with pytest.raises((TypeError, ValueError)):
+        component(cfg).integration_for_df(df, {"label": "case"})
+
+
+@pytest.mark.parametrize("component", [TimeSeriesComponents, Bop])
+def test_int32_times(component, cfg):
+    df = pd.DataFrame({"t": np.array([0, 1, 2], dtype=np.int32), "a": [2.] * 3})
+    component(cfg).integration_for_df(df, {"label": "case"})
+    assert df.single_integration_a.tolist() == pytest.approx([0, 2, 4])

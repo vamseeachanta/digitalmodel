@@ -1,5 +1,7 @@
 import scipy.integrate
 
+from digitalmodel.signal_processing.time_axis import elapsed_seconds
+
 _cumtrapz = getattr(scipy.integrate, "cumulative_trapezoid", None) or scipy.integrate.cumtrapz
 
 
@@ -501,9 +503,8 @@ class TimeSeriesComponents:
         cfg_integration = self.cfg["default"]["analysis"]["integration"].copy()
 
         columns = df.columns
-        times = df[columns[0]]
-        elapsed = times - times.iloc[0]
-        seconds = elapsed.dt.total_seconds() if hasattr(elapsed, "dt") else elapsed
+        # Datetimes and calendar dates become seconds after the first sample.
+        seconds = elapsed_seconds(df[columns[0]], str(columns[0]))
         for column_index in range(1, len(columns)):
             column_name = columns[column_index]
             y = df[column_name].to_list()
