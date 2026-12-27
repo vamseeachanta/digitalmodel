@@ -40,10 +40,12 @@ workbook to a design manual that is not public.
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from dataclasses import dataclass
 from typing import Sequence
 
+from digitalmodel.common.validate import finite, positive
 from digitalmodel.riser.flex_joint_fatigue import (
     interpolate_clamped,
     rotation_correction_factor,
@@ -64,6 +66,12 @@ __all__ = [
 
 DEFAULT_COUNTS = (80, 121, 104)
 _CLOSURE_TOL = 1e-9 * math.pi / 180.0  # 1e-9 deg in rad
+# Bisection fallback: the smallest normal double as the absolute tolerance, so
+# brentq's relative tolerance (4 eps) governs. Halving a bracket of at most
+# pi rad down to that double takes about 1075 steps; 2000 leaves room for
+# Brent's interpolation steps.
+_FALLBACK_XTOL = sys.float_info.min
+_FALLBACK_MAXITER = 2000
 _PRE_RUN_ROTATION = 10.0 * math.pi / 180.0
 
 
@@ -161,8 +169,23 @@ def stress_joint_profile(D: float, t: float, t_top: float, L1: float, L: float, 
     ``k`` parabolic taper coefficient (1/m, 0 = linear), ``E`` Young's
     modulus, ``T`` effective tension, ``theta`` total top rotation. A very
     large ``k_fj`` models a stress joint built in at the support.
+
+    Accepted domain: ``D``, ``t``, ``t_top``, ``L1``, ``L``, ``E``, ``T``,
+    ``k_fj`` and each step are finite and positive, with ``t < D/2`` and
+    ``L1 < L``; ``k`` and ``theta`` are finite. Python and NumPy real scalars
+    (including int32) are accepted; booleans, None, NaN, infinities, complex,
+    datetime and timedelta values and text raise ``ValueError``.
     """
-    if not all(math.isfinite(x) and x > 0 for x in (D, t, t_top, E, T, k_fj)) or t >= D / 2.0:
+    try:
+        D, t, t_top, L1, L, E, T, k_fj = (
+            positive(name, value) for name, value in (
+                ("D", D), ("t", t), ("t_top", t_top), ("L1", L1), ("L", L), ("E", E),
+                ("T", T), ("k_fj", k_fj)))
+        k, theta = finite("k", k), finite("theta", theta)
+        steps = [positive("steps", step) for step in steps]
+    except TypeError as exc:
+        raise ValueError(str(exc)) from exc
+    if t >= D / 2.0:
         raise ValueError("D, t, t_top, E, T and k_fj must be positive, with t < D/2")
     if not abs(k) <= stress_joint_taper_limit(t_top, t, L1, L):
         raise ValueError("k exceeds the monotone stress joint taper limit")
@@ -187,9 +210,14 @@ def stress_joint_profile(D: float, t: float, t_top: float, L1: float, L: float, 
         f1 = residual(x1)
     if not abs(f1) < _CLOSURE_TOL:
         # The physical far-end rotation lies between zero and the imposed rotation.
+        # It can be many orders below theta (8.1e-13 rad on a 114 mm pipe at
+        # 750 kN), so no absolute tolerance is set: the bracket closes to
+        # machine relative precision, about 2 eps |x|, and the closure test
+        # below decides.
         from scipy.optimize import brentq
 
-        x1 = brentq(residual, min(0.0, theta), max(0.0, theta), xtol=1e-18)
+        x1 = brentq(residual, min(0.0, theta), max(0.0, theta), xtol=_FALLBACK_XTOL,
+                    maxiter=_FALLBACK_MAXITER)
         f1 = residual(x1)
     if not abs(f1) < _CLOSURE_TOL:
         raise RuntimeError(f"far-end rotation did not converge (residual {f1:.3e} rad)")

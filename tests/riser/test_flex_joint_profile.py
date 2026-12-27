@@ -7,7 +7,9 @@ given in mm, kN, kNm, MPa and deg; the module works in SI (m, N, Pa, rad).
 from __future__ import annotations
 
 import math
+import warnings
 
+import numpy as np
 import pytest
 
 from digitalmodel.riser.flex_joint_profile import (
@@ -268,3 +270,39 @@ def test_downward_coordinate_equations_match_profile():
     assert r.moment[i + 1] < r.moment[i] and r.phi[i + 1] < r.phi[i]
     assert "dM/dz = -T sin(phi)" in flex_joint_profile.__doc__
     assert "dphi/dz = -M / (E I)" in flex_joint_profile.__doc__
+
+
+@pytest.mark.parametrize("sign", [1, -1])
+def test_shooting_fallback_closes_a_tiny_far_end_rotation(sign):
+    # Review round 2: 114 mm pipe, 750 kN, 2 deg and a 0.2 m far step. The
+    # far-end rotation is 8.10549345e-13 rad, under the old 1e-18 bracket
+    # tolerance's resolution of the closure; independent bisection of the
+    # march gives a top moment of 25.247569 kN m.
+    geom = dict(GEOM[1], D=0.1143, t=0.010, t_top=0.020)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        r = stress_joint_profile(**geom, E=E, T=750000, k_fj=30 * KNM_PER_DEG,
+                                 theta=sign * 2 * DEG, steps=(0.025, 0.040, 0.200))
+    assert r.top_moment / 1e3 == pytest.approx(sign * 25.247569, abs=1e-6)
+    assert r.phi[-1] == pytest.approx(sign * 8.10549345e-13, rel=1e-8)
+    assert r.residual < 1e-9 * DEG
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("D", True), ("D", np.bool_(True)), ("t", None), ("T", math.nan), ("E", math.inf),
+    ("k_fj", -1.0), ("k_fj", 1 + 0j), ("theta", math.nan), ("theta", None),
+    ("theta", np.timedelta64(1, "s")), ("theta", np.datetime64("2026-01-01")),
+    ("k", "0"), ("L1", 0), ("steps", (0.025, True, 0.06)), ("steps", (0.025, math.nan, 0.06)),
+])
+def test_profile_refuses_inputs_outside_domain(field, bad):
+    args = dict(GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG, theta=6 * DEG, steps=STEPS)
+    args[field] = bad
+    with pytest.raises(ValueError, match=field):
+        stress_joint_profile(**args)
+
+
+def test_profile_accepts_numpy_integer_inputs():
+    args = dict(GEOM[1], E=E, T=TENSION[1], k_fj=30 * KNM_PER_DEG, theta=6 * DEG, steps=STEPS)
+    expected = stress_joint_profile(**args).top_moment
+    args.update(T=np.int32(1500000), E=np.int64(207000000000))
+    assert stress_joint_profile(**args).top_moment == expected
