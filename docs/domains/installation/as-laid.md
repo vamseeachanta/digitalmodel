@@ -27,9 +27,9 @@ alternative locations under the same restrained force.
 | Adverse crest uplift (N/m) | 0 | 57.205 |
 | Download margin (N/m) | not evaluated | 1192.795 |
 | Span sag (m) | 0 | 0.036 |
-| In-line frequency (Hz) | 0.520962 | 0.791864 |
-| Cross-flow frequency (Hz) | 0.520962 | 0.790729 |
-| Annual VIV damage | 0.253451 | 0.00144058 |
+| In-line frequency (Hz) | 0.520962 | 0.789593 |
+| Cross-flow frequency (Hz) | 0.520962 | 0.795587 |
+| Annual VIV damage | 0.253451 | 0.00152008 |
 
 ## What was already available
 
@@ -174,21 +174,22 @@ densities 7,850, 1,200 and 1,025 kg/m³ the submerged weight rounds from
 
 - Euler load π²EI/L² = 468.591 kN. The pinned frequency before sag correction
   is 9.87√[(EI/m)(1 − P/Pcr)]/(2πL²) = 0.789593 Hz with retention.
-  Multiply by √[1 + C(δ/D)²] with C = 0.4 in-line and 0.2 cross-flow
-  to recover the table. At or above Euler compression the span solver raises.
+  Vertical sag affects only cross-flow. Replace the axial factor inside the
+  radical by 1 − P/Pcr + 0.8(δ/D)² (PET Eq. 4.18), giving 0.795587 Hz.
+  At or above Euler compression the span solver raises.
 - At 0.30 m/s steady current and no waves, reduced in-line velocities
-  are 1.91953 and 1.26284. With total damping 0.015 and stability factor
+  are 1.91953 and 1.26648. With total damping 0.015 and stability factor
   1.15 the model gives Ks = 0.438135. In-line onset is
   (0.6 + Ks)/1.1 = 0.943759. Both cross-flow velocities are below 3/1.2 = 2.5.
 - On the first in-line response segment, divide excess reduced velocity
-  by 10 for amplitude ratios 0.097577 and 0.031908. The cyclic range
+  by 10 for amplitude ratios 0.097577 and 0.032272. The cyclic range
   2 × 4.93 × E × D(D − t)/L² = 292.71875 MPa per unit A/D (DNV-RP-F105,
   February 2006, Sec. 6.7 Eq. 6.9 with Table 6-1 pinned-pinned C4 and
   CSF = 0, both assumed pending edition verification) times the unrounded
-  ratios gives 28.56255 and 9.34021 MPa. Static curvature enters through
+  ratios gives 28.56255 and 9.44652 MPa. Static curvature enters through
   frequency only. It adds no cyclic range.
 - The low-stress branch of class F with cathodic protection in
-  `fatigue/c203_sn_tables.py` gives 64.86573 million and 17,346.71 million
+  `fatigue/c203_sn_tables.py` gives 64.86573 million and 16,392.36 million
   allowable cycles. Multiply frequency by 31,557,600 s/year and divide
   by the corresponding cycle count for the annual damage above.
 
