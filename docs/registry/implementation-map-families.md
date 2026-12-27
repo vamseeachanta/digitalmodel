@@ -23,6 +23,7 @@ Membership establishes neither numerical correctness nor design suitability.
 | 10 | 2026-12-26 | `api650_convective_period` now refuses NaN, infinity, bool and an underflowed H/D ratio (#6297), so its body digest, the `hydrodynamics/sloshing.py` file digest and five member lines were refreshed. No member was added or removed. |
 | 11 | 2026-12-26 | The regeneration at `fdeec718a` (#8397) added `gumbel_mpm` as an extreme-statistics name awaiting review; the text now states it apart from the 30 names that were read (#8510). No member was added or removed. |
 | 12 | 2026-12-26 | `LayerFriction` in `geotechnical/pile_capacity.py` (#8553) was read and rejected as a result record, so 31 other matching names were read, not 30 (#8584). No member was added or removed. |
+| 13 | 2026-12-26 | Refresh sloshing digests and definition lines after rejecting temporal dimensions (#8140). Membership is unchanged. |
 
 ## Scope and method
 

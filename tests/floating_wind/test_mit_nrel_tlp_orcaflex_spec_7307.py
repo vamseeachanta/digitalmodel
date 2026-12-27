@@ -81,6 +81,8 @@ def test_every_value_carries_unit_and_pinned_source(system):
 
 def test_platform_component_spot_values_from_elastodyn(system):
     platform = system["system"]["components"][0]
+    # ElastoDyn lines 94-96 give all three products as zero.
+    assert "PtfmXYIner, PtfmYZIner and PtfmXZIner are zero" in platform["source"]
     assert platform["mass"] == 8600410.0  # PtfmMass, ElastoDyn line 90
     assert platform["centre"] == [0.0, 0.0, -40.612]  # PtfmCMzt, line 69
     assert platform["inertia"] == [[571624000.0, 0, 0], [0, 571624000.0, 0],
@@ -126,6 +128,15 @@ def test_eight_tendons_from_the_map_input(system):
         assert fair[:2] == pytest.approx([27 * math.cos(a), 27 * math.sin(a)], abs=1e-9)
         assert anchor[:2] == pytest.approx(fair[:2], abs=1e-9)  # vertical tendon
         assert fair[2] == -47.89 and anchor[2] == -200.0
+
+
+@pytest.mark.parametrize("missing", [("anchors",), ("fairleads",), ("anchors", "fairleads")])
+def test_tlp_requires_eight_tendon_pairs(sources, missing):
+    basis, data = copy.deepcopy(sources)
+    for endpoints in missing:
+        basis["mooring"][endpoints]["value"].pop()
+    with pytest.raises(ValueError, match="eight"):
+        build_mit_nrel_tlp_spec(basis, data)
 
 
 def test_spec_carries_the_sources(spec, system):

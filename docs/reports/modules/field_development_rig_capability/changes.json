@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for field_development/rig_capability.py: public API review, the stage 1 required capability, the hard-gate screen and the weighted fit score of the four bundled rig classes for two synthetic well programmes, all worked by hand. Code change: walk speed, well-design values and scoring weights are now checked (F1 to F3); before, a NaN walk speed scored full pad mobility, a negative mud pressure made a gate every rig passed and a NaN weight gave a NaN fit score. No published value changes for finite, in-range inputs; four open findings are recorded.",
+    "date": "2026-12-27",
+    "revision": "A"
+  }
+]
