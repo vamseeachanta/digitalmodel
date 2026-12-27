@@ -8,6 +8,7 @@ other marine analysis tools.
 
 import json
 import csv
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 from typing import Dict, Any, List, Union, Optional
 import numpy as np
@@ -131,11 +132,17 @@ class ResultExporter:
             raise ValueError("Results must be dict or list of dicts")
         
         if rows:
-            # Write CSV
-            with open(filepath, 'w', newline='') as f:
-                writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-                writer.writeheader()
-                writer.writerows(rows)
+            columns = dict.fromkeys(key for row in rows for key in row)
+            stream = NamedTemporaryFile('w', dir=filepath.parent, newline='', delete=False, encoding='utf-8')
+            temporary = Path(stream.name)
+            try:
+                with stream:
+                    writer = csv.DictWriter(stream, fieldnames=columns)
+                    writer.writeheader()
+                    writer.writerows(rows)
+                temporary.replace(filepath)
+            finally:
+                temporary.unlink(missing_ok=True)
     
     def to_dataframe(self) -> pd.DataFrame:
         """
@@ -348,6 +355,12 @@ class ResultExporter:
             # Single point - create constant time history
             time = [0.0, 1.0]
             forces = forces * 2
+        elif any("time" in row for row in self.results):
+            time = [row.get("time") for row in self.results]
+            if any(isinstance(t, (bool, np.bool_)) or not isinstance(t, (int, float, np.integer, np.floating))
+                   or not np.isfinite(t) for t in time) or any(b <= a for a, b in zip(time, time[1:])):
+                raise ValueError("time must be finite and strictly increasing for every row")
+            time = list(map(float, time))
         else:
             # Multiple points - use as time series
             time = list(range(len(forces)))

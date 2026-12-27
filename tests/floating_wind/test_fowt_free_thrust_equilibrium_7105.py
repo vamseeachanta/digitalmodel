@@ -13,16 +13,17 @@ The thrust turns with the hull (a follower load, as ``external`` applies it).
 
 The comparator is written here and imports nothing from the module under
 test: its own pitch rotation, its own nested-bisection inversion of the
-grounded elastic catenary (Jonkman 2007, NREL/TP-500-41958, Sec. 4.2, zero
-seabed friction), its own hydrostatic, weight and thrust loads, and a damped
+grounded elastic catenary (Jonkman 2007, NREL/TP-500-41958, Sec. 2.5, zero
+seabed friction), its own hydrostatic, weight and thrust loads, and a
 Newton solve of the three balances with a central-difference Jacobian:
 
     Fx = sum_i H_i u_i,x + T cos(theta) = 0
     Fz = rho g Vol - m g - K33 z - sum_i V_i - T sin(theta) = 0
-    My = sum_i (r_i x f_i)_y - K55 theta + T h = 0
+    My = sum_i (r_i x F_i)_y - K55 theta + T h = 0
 
-with u_i the horizontal unit vector from fairlead to anchor, r_i the fairlead
-arm from the hull origin and h the hub height. The moment of a follower
+with u_i the horizontal unit vector from fairlead to anchor, r_i = R_y(theta) f_i
+the rotated fairlead arm in m, F_i = (H_i u_i,x, H_i u_i,y, -V_i) the line
+force in N and h the hub height. The moment of a follower
 thrust about the hull origin is T h at any pitch.
 
 Both solvers state the same rigid-body, linear-hydrostatic, quasi-static
@@ -129,7 +130,7 @@ def hand_balance(x, z, theta, thrust=THRUST, tilt_deg=0.0):
 
 
 def hand_solve(thrust=THRUST, tilt_deg=0.0):
-    """Damped Newton on hand_balance from the unloaded position, central-difference Jacobian."""
+    """Full Newton steps on hand_balance from the unloaded position, central-difference Jacobian."""
     q = np.zeros(3)
     steps = np.array([1e-4, 1e-4, 1e-6])  # m, m, rad
     for _ in range(30):

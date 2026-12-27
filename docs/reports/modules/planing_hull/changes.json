@@ -18,5 +18,10 @@
     "change": "Rebuilt on the current main branch so the embedded source digests match the inspected implementation and tests; calculated values are unchanged.",
     "date": "2026-12-22",
     "revision": "D"
+  },
+  {
+    "change": "Updated the contact law and harmonic fit description. The hydrostatic example is unchanged.",
+    "date": "2026-12-26",
+    "revision": "E"
   }
 ]

@@ -1,8 +1,8 @@
 """ROM 3.1-99 Figure 5.05: ahead thrust against tug speed by propulsion system (#7718).
 
 Source: Puertos del Estado, ROM 3.1-99 (Spanish edition, free PDF from
-puertos.es, sha256 77a5d964...8d88), Figure 5.05, p. 154: "Fuerzas de empuje a
-proa en función de la velocidad (para un remolcador de 2.000 CV)". The values
+puertos.es, sha256 77a5d964...8d88), Figure 5.05, p. 154. The ahead thrust
+interpretation is assumed pending publisher verification. The values
 below are the digitised readings in percent of the figure's 100 % thrust
 mark, written out here; they do not import the code under test.
 """
@@ -79,6 +79,7 @@ def test_gaps_name_the_limits_of_the_figure():
     assert "2000 CV" in text
     assert "push" in text and "not established" in text
     assert "reference speed" in text
+    assert "assumed" in r["references"][0]
     assert "Figure 5.05" in r["references"][0] and "p. 154" in r["references"][0]
 
 
