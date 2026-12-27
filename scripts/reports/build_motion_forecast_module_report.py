@@ -1,7 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Build the motion_forecast module report, core sub-package (#7107)."""
+"""Build the motion_forecast module report: core sub-package and the skill and feedback loop (#7107)."""
 
 import argparse
 import ast
@@ -37,9 +37,37 @@ CHANGES = [{
         "end differences with three or more samples. This reduces the initial "
         "velocity error in the worked example from 42.5% to 0.86%."
     ),
+}, {
+    "revision": "C", "date": "2026-12-26",
+    "change": (
+        "Review skill and feedback of the measured-motion loop and work them by hand: "
+        "pooled heave bias 0.125 m and RMSE 0.395285 m over two records, and the "
+        "operable fraction of eight go/no-go states. Three fixes: a DOF with no finite "
+        "residual reported RMSE and bias 0.0 from zero samples and now reports None "
+        "(F9); operability_summary read the text 'GO' as not operable and now "
+        "refuses any value that is not a DecisionState (F10); error_vs_lead_time "
+        "returned an empty curve for n_bins 0 or below and read True as one bin, "
+        "and now refuses them (F11)."
+    ),
+}, {
+    "revision": "D", "date": "2026-12-27",
+    "change": (
+        "Review wave_source, the synthetic phased-sea fallback, and work it by hand: "
+        "one bin carries the whole variance Hs^2 / 16, so a 2 m sea in one component "
+        "has amplitude 2 / (2 sqrt 2) = 0.707107 m. Two fixes: n_components 0 returned "
+        "an empty forecast for any Hs, and a float or True was not refused with the "
+        "reason (F12); a NaN or infinite heading was put on every component (F13). "
+        "Both are now refused with ValueError."
+    ),
 }]
+LOOP_MODULES = ("skill.py", "feedback.py", "wave_source.py")
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", *MODULES, "criteria_defaults.yml", "docs/agent-pack.md")] + [
+    "__init__.py", *MODULES, *LOOP_MODULES, "reconcile.py", "measured.py", "criteria_defaults.yml",
+    "docs/agent-pack.md")] + [
+    "tests/motion_forecast/test_skill.py",
+    "tests/motion_forecast/test_feedback.py",
+    "tests/motion_forecast/test_skill_feedback_inputs_7107.py",
+    "tests/motion_forecast/test_wave_source_inputs_7107.py",
     "src/digitalmodel/decision_spine.py",
     "src/digitalmodel/common/limits.py",
     "src/digitalmodel/common/validate.py",
@@ -159,7 +187,69 @@ def calculate():
                      "lead_time_to_no_go_s": dec.lead_time_to_no_go,
                      "n_samples": int(len(dec.t))},
         "amplitude_sweep": sweep,
+        "loop": calculate_loop(),
+        "wave_source": calculate_wave_source(),
     }
+
+
+def calculate_wave_source():
+    """wave_source: one-bin hand case, the default 48-bin variance and F12, F13 [H]."""
+    from digitalmodel.motion_forecast.wave_source import synthesize_forecast
+
+    one = synthesize_forecast(2.0, 8.0, n_components=1, omega_range=(0.5, 1.0))
+    many = synthesize_forecast(3.0, 10.0)
+    out = {"one_bin": {"hs_m": 2.0, "tp_s": 8.0, "omega_range_rad_s": [0.5, 1.0],
+                       "omega_rad_s": one.components[0].omega, "amplitude_m": one.components[0].amplitude},
+           "default_bins": {"hs_m": 3.0, "tp_s": 10.0, "n_components": len(many.components),
+                            "variance_m2": sum(0.5 * c.amplitude ** 2 for c in many.components)}}
+    for key, kwargs in (("zero_components_refusal", {"n_components": 0}),
+                        ("nan_heading_refusal", {"heading": float("nan")})):
+        try:
+            synthesize_forecast(2.0, 8.0, **kwargs)
+            out[key] = "accepted"
+        except ValueError as exc:
+            out[key] = str(exc)
+    return out
+
+
+def calculate_loop():
+    """Skill and operability of the measured-motion loop on synthetic records [H]."""
+    import numpy as np
+
+    from digitalmodel.marine_ops.installation.go_no_go import DecisionState
+    from digitalmodel.motion_forecast.feedback import operability_summary
+    from digitalmodel.motion_forecast.measured import MeasuredMotion
+    from digitalmodel.motion_forecast.models import DOF_NAMES, MotionForecast
+    from digitalmodel.motion_forecast.skill import SkillRecord, aggregate_skill, error_vs_lead_time
+
+    t = np.linspace(0.0, 10.0, 11)
+    records = []
+    for residual in (0.5, -0.25):
+        zeros = {k: np.zeros_like(t) for k in DOF_NAMES}
+        fc = MotionForecast(t=t, dof=dict(zeros), origin_time=0.0, horizon=10.0)
+        measured = dict(zeros, heave=np.full_like(t, residual), yaw=np.full_like(t, np.nan))
+        records.append(SkillRecord(fc, MeasuredMotion(t=t, dof=measured)))
+    agg = aggregate_skill(records)
+    names = ["GO", "GO", "MARGINAL", "NO_GO", "GO", "GO", "GO", "MARGINAL"]
+    states = [DecisionState[n] for n in names]
+    out = {"heave": {"n_samples": agg["heave"].n_samples, "bias_m": agg["heave"].bias,
+                     "rmse_m": agg["heave"].rmse, "correlation_median": agg["heave"].correlation_median},
+           "yaw": {"n_samples": agg["yaw"].n_samples, "rmse": agg["yaw"].rmse, "bias": agg["yaw"].bias,
+                   "correlation_median": agg["yaw"].correlation_median},
+           "states": names}
+    for key, flag in (("go_only", False), ("with_marginal", True)):
+        summary = operability_summary(states, marginal_operable=flag)
+        out[key] = {"operable_fraction": summary.operable_fraction,
+                    "waiting_on_weather_fraction": summary.waiting_on_weather_fraction,
+                    "longest_operable_run": summary.longest_operable_run, "n": summary.n}
+    for key, call in (("text_state_refusal", lambda: operability_summary(names)),
+                      ("zero_bins_refusal", lambda: error_vs_lead_time(records, "heave", n_bins=0))):
+        try:
+            call()
+            out[key] = "accepted"
+        except ValueError as exc:
+            out[key] = str(exc)
+    return out
 
 
 def inventory_rows():
@@ -204,6 +294,13 @@ def render(data):
         f"<tr><td>{p['amplitude_m']:.2f}</td><td>{p['peak_velocity_ms']:.4f}</td><td>{esc(p['state_now'])}</td>"
         f"<td>{fmt(p['lead_time_to_caution_s'], '.1f')}</td><td>{fmt(p['lead_time_to_no_go_s'], '.1f')}</td></tr>"
         for p in data["amplitude_sweep"])
+    lp = data["loop"]
+    ws = data["wave_source"]
+    loop_rows = "".join(
+        f"<tr><td>{esc(label)}</td><td>{lp[key]['operable_fraction']:.3f}</td>"
+        f"<td>{lp[key]['waiting_on_weather_fraction']:.3f}</td><td>{lp[key]['longest_operable_run']}</td>"
+        f"<td>{lp[key]['n']}</td></tr>"
+        for label, key in (("GO", "go_only"), ("GO and MARGINAL", "with_marginal")))
     page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -221,7 +318,7 @@ nav a {{ margin-right: 1em; }}
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <p class="caption">Table 1. Revision history.</p>
 <h2 id="s2">2. Context and scope</h2>
-<p>The package <code>{PACKAGE}</code> contains the seven modules covered here, from forecast to decision: <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The wave-forecast synthesis (<code>wave_source</code>, <code>wave_forecast</code>), the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
+<p>The package <code>{PACKAGE}</code> contains the seven core modules covered here, from forecast to decision, and, from revision C, <code>skill</code> and <code>feedback</code> of the measured-motion loop (section 5.2), and from revision D <code>wave_source</code> (section 5.3): <code>conventions</code>, <code>models</code>, <code>rao_adapter</code>, <code>reconstruct</code>, <code>derived</code>, <code>criteria</code> and <code>decision</code> [S]. The wave-forecast synthesis (<code>wave_source</code>, <code>wave_forecast</code>), the measured-motion loop (<code>measured</code>, <code>measured_source</code>, <code>reconcile</code>, <code>recalibrate</code>, <code>skill</code>, <code>feedback</code>), <code>cummins</code>, <code>irf</code>, <code>top_tension</code>, <code>reference_compare</code> and <code>workflow</code> are left to follow-up reports. The <a href="../../../../src/digitalmodel/motion_forecast/docs/agent-pack.md">knowledge pack</a> lists scope and limits [W].</p>
 <h2 id="s3">3. Input basis</h2>
 <p>All inputs are synthetic and chosen for clean hand arithmetic [H]. The RAO is the committed two-period, two-heading test file <code>{FIXTURE}</code>, not a vessel. The criterion is the bundled <code>crane_lift</code> entry of <code>criteria_defaults.yml</code>, whose own comment calls its thresholds indicative screening values [S].</p>
 <table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
@@ -245,11 +342,19 @@ nav a {{ margin-right: 1em; }}
 <p>Propagation: the asset is 50 m down-wave, so the spatial phase is -k x 50 = -2.012839 rad. Heave = 0.5 x 0.80 cos(omega t - 2.012839 + 0.523599) = 0.4 cos(omega t - 1.489240) m, so heave at t = 0 is 0.4 x cos(-1.489240) = 0.03259 m (API {data['heave_at_t0_m']:.5f}). Pitch = 0.5 x 1.5 cos(omega t - 2.012839 + 1.570796) = 0.75 cos(omega t - 0.442043) deg, 0.6779 deg at t = 0 (API {data['pitch_at_t0_deg']:.4f}) [H].</p>
 <p>Crane tip at rx = 55 m: the complex amplitude is 0.5 x (0.80 e^(i 30 deg) - 55 x 1.5 x pi / 180 x e^(i 90 deg)) = 0.5 x (0.692820 - 1.039897 i), modulus 0.624777 m. The vertical velocity amplitude is omega x 0.624777 = 0.392559 m/s, above the 0.35 m/s caution and below the 0.50 m/s limit. With phase psi = atan2(-1.039897, 0.692820) - 2.012839 = -2.995929 rad, v(t) = -0.392559 sin(omega t + psi); at t = 0 |v| = 0.05698 m/s, GO. |v| first exceeds 0.35 m/s when |sin| exceeds 0.891586, at omega t + psi = -pi + 1.100835 rad, t = 1.520 s. The API samples every 0.2 s and differentiates by central differences, which scale a sinusoid by sin(omega dt) / (omega dt) = 0.997370; its first sample beyond caution is at {fmt(d['lead_time_to_caution_s'], '.1f')} s and its peak is {data['crane_tip_velocity_peak_ms']:.4f} m/s. At t = 0 <code>numpy.gradient</code> uses (-3 z0 + 4 z1 - z2) / (2 dt), and the API gives {data['crane_tip_velocity_at_t0_ms']:.4f} m/s against the hand 0.05698 m/s (F8) [H, S]. The continuous velocity equals the limit at a = 0.50 / 0.785118 = 0.637 m. Only an exceedance gives NO-GO [H].</p>
 <p>Refusal: <code>GridRAO.H</code> at 180 deg on the 0-90 deg grid now raises "{esc(data['rao_refusals']['heading'])}"; at a 20 s period it raises "{esc(data['rao_refusals']['period'])}" [S].</p>
+<h3>5.2 Measured-motion loop: skill and feedback</h3>
+<p>Revision C covers <code>skill</code> (<code>SkillRecord</code>, <code>error_vs_lead_time</code>, <code>AggregateSkill</code>, <code>aggregate_skill</code>) and <code>feedback</code> (<code>OperabilitySummary</code>, <code>operability_summary</code>). Two synthetic records of 11 samples over 0 to 10 s each forecast zero motion. The measured heave is +0.5 m in the first and -0.25 m in the second, and yaw is not recorded (NaN) [H].</p>
+<p>Pooled over 22 samples, the heave bias is (11 x 0.5 - 11 x 0.25) / 22 = 0.125 m (API {lp['heave']['bias_m']:.6f} m). The RMSE is sqrt((11 x 0.25 + 11 x 0.0625) / 22) = sqrt(0.15625) = 0.395285 m (API {lp['heave']['rmse_m']:.6f} m). The pooled RMSE is not the mean of the two record RMSEs, (0.5 + 0.25) / 2 = 0.375 m. The residuals are constant, so no correlation is defined, and the median is {'None' if lp['heave']['correlation_median'] is None else lp['heave']['correlation_median']}. Yaw has {lp['yaw']['n_samples']} finite samples, so its RMSE and bias are None (F9) [H, S, T].</p>
+<p>The state sequence {esc(" ".join(lp['states']))} has 5 GO in 8, so 0.625 is operable with a longest run of 3 samples. With MARGINAL counted as operable it is 7 / 8 = 0.875, and the longest run is GO GO GO MARGINAL, 4 samples (Table 5) [H]. The text form of the same states now raises "{esc(lp['text_state_refusal'][:90])}" (F10). A lead-time curve with zero bins raises "{esc(lp['zero_bins_refusal'])}" (F11) [S].</p>
+<h3>5.3 Synthetic phased sea: wave_source</h3>
+<p>Revision D covers <code>wave_source</code> (<code>jonswap_spectrum</code>, <code>bin_spectrum</code>, <code>synthesize_forecast</code>). Each component has amplitude a = (2 S d&omega;)<sup>0.5</sup>, and the bins are scaled so that the sum of a<sup>2</sup> / 2 is Hs<sup>2</sup> / 16. One bin from 0.5 to 1.0 rad/s therefore holds all of it: for Hs = 2 m the component is at the bin centre, 0.75 rad/s (API {ws['one_bin']['omega_rad_s']:.6f} rad/s), with a = (2 x 4 / 16)<sup>0.5</sup> = 0.707107 m (API {ws['one_bin']['amplitude_m']:.6f} m). For Hs = 3 m, Tp = 10 s over the default {ws['default_bins']['n_components']} bins the sum is 9 / 16 = 0.5625 m<sup>2</sup> (API {ws['default_bins']['variance_m2']:.6f} m<sup>2</sup>) [H, T]. Zero components are now refused ("{esc(ws['zero_components_refusal'])}"), and so is a NaN heading ("{esc(ws['nan_heading_refusal'])}") [T].</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/motion_forecast/</code> asserts dispersion, propagation phase, predictable-zone refusals, RAO file values and phase sign, governing quantities and decision boundaries; <code>test_rao_file.py</code> now also refuses frequencies and headings outside the grid and checks the 360 deg wrap and an interior interpolation value. <code>tests/reporting/test_motion_forecast_module_report.py</code> repeats the hand oracle of section 5 on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is hand arithmetic on a single component; no solver time series, model test or measured motion is compared.</p>
 <h2 id="s7">7. Results</h2>
 <table><thead><tr><th>Wave amplitude [m]</th><th>Sampled peak velocity [m/s]</th><th>State now</th><th>Lead time to caution [s]</th><th>Lead time to NO-GO [s]</th></tr></thead><tbody>{sweep_rows}</tbody></table>
 <p class="caption">Table 4. Wave-amplitude sweep at the 55 m crane tip, caution 0.35 m/s, limit 0.50 m/s, 60 s horizon. The hand amplitude of the velocity is 0.785118 x a m/s.</p>
+<table><thead><tr><th>Counted as operable</th><th>Operable fraction [-]</th><th>Waiting on weather [-]</th><th>Longest operable run [samples]</th><th>States</th></tr></thead><tbody>{loop_rows}</tbody></table>
+<p class="caption">Table 5. Operability of the eight synthetic go/no-go states of section 5.2. Waiting on weather counts motion-driven downtime only.</p>
 <p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul>
@@ -261,10 +366,15 @@ nav a {{ margin-right: 1em; }}
 <li><b>F6, open.</b> The AQWA phase sign (lag, negated) is an assumption stated in <code>conventions</code> and not checked against a matched vessel; the sign matters for nonzero phase. The fixture assumes a phase lead in degrees relative to a crest. Check the source file conventions before applying this assumption to an OrcaFlex export [S].</li>
 <li><b>F7, open.</b> A half-symmetric RAO (0-180 deg) is not mirrored for headings strictly between 180 and 360 deg. These queries raise [S].</li>
 <li><b>F8, fixed.</b> The first-order difference gave 0.08120 m/s at t = 0. The three-point endpoint gives {data['crane_tip_velocity_at_t0_ms']:.5f} m/s against 0.05698 m/s analytically, a 0.86% difference. With only two times the derivative is the secant slope [H, S, T].</li>
+<li><b>F9, fixed.</b> <code>aggregate_skill</code> reported RMSE 0.0 and bias 0.0 for a DOF with no finite residual, such as an unrecorded MRU channel: a perfect skill from zero samples. Both are now None, with <code>n_samples</code> 0 [S, T].</li>
+<li><b>F10, fixed.</b> <code>operability_summary</code> counted any value other than <code>DecisionState.GO</code> as not operable, so the text "GO" gave an operable fraction of 0 with no error. A value that is not a <code>DecisionState</code> now raises ValueError [S, T].</li>
+<li><b>F11, fixed.</b> <code>error_vs_lead_time</code> returned an empty curve for <code>n_bins</code> 0, raised a numpy message for a negative count and read True as one bin. It now refuses any value that is not a positive integer [S, T].</li>
+<li><b>F12, fixed.</b> <code>synthesize_forecast</code> returned a forecast with no components for <code>n_components</code> 0, so a 2 m sea reconstructed as flat water. A negative count raised a numpy message, and a float raised TypeError. It now refuses any value that is not an integer of 1 or more, True included [S, T].</li>
+<li><b>F13, fixed.</b> A NaN or infinite <code>heading</code> was put on every component. It is now refused [S, T].</li>
 <li>NOT_EVALUATED: forecast skill against measured motion, large-angle kinematics, second-order and non-linear response, current and forward speed, the predictable-zone horizon itself (input here), and any acceptance of an operation.</li>
 </ul>
 <h2 id="s9">9. Way forward</h2>
-<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for the wave-forecast synthesis, the measured-motion loop and the top-tension transfer.</p>
+<p>F2 and F3 should be settled together: limits from a held edition with clause numbers, and a stated rule for alpha. F7 is recommended as a mirror option on <code>GridRAO</code> for symmetric hulls, tested on a port-starboard pair. Follow-up reports are recommended for <code>wave_forecast</code>, the measured-motion loop and the top-tension transfer.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{esc(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul>
@@ -289,6 +399,10 @@ criteria and the rolling decision). It works one synthetic wave component by
 hand through a two-period RAO test file to the crane-tip vertical velocity and
 the go/no-go lead times, and sweeps the wave amplitude. It covers grid bounds,
 finite criteria and endpoint derivatives. Four limitations remain open.
+
+Revision D reviews `wave_source`, the synthetic phased-sea fallback: one bin
+carries the variance Hs^2 / 16, worked by hand, and two input faults are fixed
+(F12: zero or non-integer component counts; F13: a non-finite heading).
 
 Rebuild from the repository root:
 

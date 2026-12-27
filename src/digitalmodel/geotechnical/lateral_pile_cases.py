@@ -75,6 +75,7 @@ from digitalmodel.geotechnical.reese_stiff_clay_py import (
 from digitalmodel.geotechnical.stiff_clay_py import modified_matlock_stiff_clay_py
 from digitalmodel.geotechnical.welch_reese_stiff_clay_py import (
     WelchReeseStiffClay,
+    welch_reese_1972_stiff_clay_cyclic_py,
     welch_reese_1972_stiff_clay_static_py,
 )
 from digitalmodel.geotechnical.weak_rock_py import reese_1997_weak_rock_py
@@ -348,13 +349,19 @@ def _curves(spec: Mapping[str, Any], depths: tuple[float, ...],
         return _reese_stiff_clay_curves(soil["layers"], depths, float(geometry["diameter_m"]),
                                         grid)
     if method == "welch_reese_1972_stiff_clay":
-        if bool(spec["load_case"].get("cyclic", False)):
-            raise ValueError(f"{method}: only the static curve is built; the cyclic curve "
-                             "(FHWA-SA-91-048 Eqs. 3.28-3.29) is not established")
+        load = spec["load_case"]
+        cycles = load.get("cycles")
+        if bool(load.get("cyclic", False)):
+            if cycles is None:
+                raise ValueError(f"{method}: cyclic loading needs load_case.cycles "
+                                 "(number of load cycles N >= 1); no default")
+        elif cycles is not None:
+            raise ValueError(f"{method}: load_case.cycles is given but load_case.cyclic "
+                             "is false")
         grid = (0.0,) + tuple(numerics["grid_first_m"] * numerics["grid_ratio"] ** i
                               for i in range(int(numerics["grid_points"])))
         return _welch_reese_curves(soil["layers"], depths, float(geometry["diameter_m"]),
-                                   grid)
+                                   grid, cycles)
     if method in _PISA_INPUTS:
         return _pisa_curves(method, soil["layers"], depths, geometry,
                             tuple(float(f) for f in numerics["pisa_normalized_displacements"]))
@@ -675,10 +682,13 @@ _WELCH_REESE_INPUTS = ("su_kpa", "effective_unit_weight_kn_m3", "eps50")
 
 
 def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float, ...],
-                        diameter_m: float, grid: tuple[float, ...]) -> tuple[Curve, ...]:
-    """Welch and Reese (1972) static stiff-clay springs with layered c_a and sigma_v.
+                        diameter_m: float, grid: tuple[float, ...],
+                        cycles: float | None = None) -> tuple[Curve, ...]:
+    """Welch and Reese (1972) stiff-clay springs with layered c_a and sigma_v.
 
     su, unit weight and eps50 have no defaults; each layer supplies them.
+    ``cycles`` None gives the static curve; a number N >= 1 gives the curve
+    after N cycles (Welch and Reese 1972, Eqs. 9.6 and 10.8, base-10 log).
     """
     method = "welch_reese_1972_stiff_clay"
     ordered = _ordered_layers(layers, method)
@@ -690,10 +700,16 @@ def _welch_reese_curves(layers: Sequence[Mapping[str, Any]], depths: tuple[float
     for depth in depths:
         layer = _layer_at(ordered, depth, method)
         soil = WelchReeseStiffClay(*(float(layer[name]) for name in _WELCH_REESE_INPUTS))
-        curves.append(welch_reese_1972_stiff_clay_static_py(
-            soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
-            average_su_kpa=_average_su_kpa(ordered, depth),
-            vertical_stress_kpa=_effective_stress_kpa(ordered, depth)).curve)
+        stress = {"average_su_kpa": _average_su_kpa(ordered, depth),
+                  "vertical_stress_kpa": _effective_stress_kpa(ordered, depth)}
+        if cycles is None:
+            built = welch_reese_1972_stiff_clay_static_py(
+                soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid, **stress)
+        else:
+            built = welch_reese_1972_stiff_clay_cyclic_py(
+                soil, depth_m=depth, diameter_m=diameter_m, displacements_m=grid,
+                cycles=cycles, **stress)
+        curves.append(built.curve)
     return tuple(curves)
 
 
@@ -767,6 +783,8 @@ def _checked_case(spec: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, An
     if not isinstance(cyclic, (bool, np.bool_)):
         raise TypeError(f"load_case.cyclic must be a boolean, got {cyclic!r}")
     load["cyclic"] = bool(cyclic)
+    if "cycles" in load:
+        load["cycles"] = validate.positive("load_case.cycles", load["cycles"])
     soil = copy.deepcopy(dict(_block(spec, "soil")))
     if not isinstance(soil["method"], str):
         raise TypeError(f"soil.method must be a string, got {soil['method']!r}")
@@ -848,8 +866,8 @@ def run_lateral_pile_case(spec: Mapping[str, Any]) -> dict[str, Any]:
     Accepted inputs, checked with ``digitalmodel.common.validate``:
     ``embedded_length_m``, ``ei_kn_m2`` and ``diameter_m`` (when given) finite
     and positive; ``head_shear_kn`` finite (required) and ``head_moment_kn_m``
-    finite (0 when absent); ``cyclic`` a boolean; ``modulus_kn_m2`` finite and
-    positive; every numeric layer field finite (each method checks its own range);
+    finite (0 when absent); ``cyclic`` a boolean; ``cycles`` (when given)
+    finite and positive; ``modulus_kn_m2`` finite and positive; every numeric layer field finite (each method checks its own range);
     ``nodes`` a whole number >= 5, ``max_iterations`` and ``grid_points`` whole
     numbers >= 1, tolerances and ``grid_first_m`` positive, ``grid_ratio`` > 1,
     ``relaxation`` in (0, 1], ``pisa_normalized_displacements`` non-negative finite values.

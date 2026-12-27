@@ -1,20 +1,30 @@
 {
+  "annuity_check": {
+    "edition": "v1.0.0",
+    "section": "pmt, Examples",
+    "source": "https://github.com/numpy/numpy-financial/blob/v1.0.0/numpy_financial/_financial.py"
+  },
   "artifacts": {
-    "README.md": "5bb843ff84dddc61427c0f3139363e88b229bc64425b9ca2ccc07aaddc4ea1a6",
-    "changes.json": "d608e98be40e485b5f145ea221b4fd9ed80986bc2f5f6db0d964e8fa64071a39",
-    "index.html": "d9c73452ccf21449441e6b25007880e390a553b9d4353a6e15d9cd4a406e8e96",
-    "results.json": "9a5727839ba00dda48e6b6504dd0b13461541945581e2959104298f8c87950df"
+    "README.md": "2aed42fd0451bee4b0697f9a44070d2a74a81d1cb9fbe5dc05bbd4e05688f7d5",
+    "changes.json": "9c7a6e7dbcf138dab2e3046e8e13ff0af30573cc271404b38af7c6dfbd64aac7",
+    "index.html": "d87054376345b3424c2b10b092a0e45746022c695a19536760ac491cd7915eb5",
+    "results.json": "5749b7ec3aadd5fa095473046750e3c245cfea12f59df76e215b012cace05e66"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_economics_module_report.py": "76f2705c401bf4bbab3d32999fddec40ed00fed8f100b551b5019673c611fea5",
+    "scripts/reports/build_economics_module_report.py": "da7ae807c20d2c487b6deeef8edb45a3f39f0063b67fd7ee86af220942c918f9",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/economics/lng_export_economics.py": "1658dbf201a97d6a48d3b86f2dcc177b69276551154e9d34dcc4820e8592d8ac",
     "src/digitalmodel/economics/lng_terminal_cost.py": "a936631a12992eb738ea5486f0df10b11d602a80e95b34e18cdbe1a42938860d",
-    "src/digitalmodel/economics/pipeline_cost_model.py": "6b9bd95c106826809e60f12f885d4521c365a69efad296313fb53e340cc8ff0a",
+    "src/digitalmodel/economics/pipeline_cost_model.py": "9db87508542cecadf930ed373123ee9a8de6627ebb3643c9a043f6f78b3d7a48",
+    "src/digitalmodel/field_development/lng_train_energy.py": "1b2b2ae0a84078213d825adbb7538bc48c08797fe8714ee491a91d15c5bbe265",
+    "tests/field_development/test_lng_export_economics.py": "d519d04825072ebcc599150fea51d122e4295d38ec2d38b22c5e475101da89bd",
     "tests/field_development/test_lng_terminal_cost.py": "d951db7e0197a822fd40aa2336d3914788e97a5584e2c9abc03a3b645461279b",
-    "tests/field_development/test_pipeline_cost_model.py": "382ddc89980f9691a714f8cc72fa77f69408997f234d9bc6062cdca49e596148",
-    "tests/reporting/test_economics_module_report.py": "4b391fc0ccac95095641015d4b42e7cb5e8d5e765334314a19efe046cdcd1352"
+    "tests/field_development/test_lng_terminal_cost_interval_8241.py": "0280b271eba9251dea69f483134d4318f2b2392d7ac2716f1b79321118c30d03",
+    "tests/field_development/test_pipeline_cost_model.py": "7daa057d386e1a3fde518f849ecc6a0a30f993a798bfcf11ec11e7011cb4d493",
+    "tests/reporting/test_economics_module_report.py": "2e0a927996eac2e292de6771799f647038a3064869d97ae41a836e4bcdde135d"
   }
 }
