@@ -290,3 +290,21 @@ def test_fender_full_capacity_on_falling_segment():
     assert result.deflection_m == pytest.approx(x[2], rel=1e-6)
     assert result.reaction_n == pytest.approx(0.0, abs=1.0)
     assert result.capacity_j == pytest.approx(energy, rel=1e-12)
+
+
+def test_full_triangular_fender_capacity():
+    x, force = [0, 0.1, 0.42], [0, 1e6, 0]
+    energy = 0.42 * 1e6 / 2
+    result = fender_response(x, force, energy)
+    assert (result.deflection_m, result.reaction_n) == (0.42, 0)
+    with pytest.raises(ValueError, match="exceeds"):
+        fender_response(x, force, energy + 0.001)
+
+
+def test_dent_inverse_at_plotted_limit():
+    tube = _tube(contact_width_m=1)
+    energy = dent_energy_j(tube, 0.5)
+    assert energy == pytest.approx(2118857.75934)
+    assert dent_depth_for_energy(tube, energy).dent_depth_m == 0.5
+    with pytest.raises(ValueError, match="exceeds"):
+        dent_depth_for_energy(tube, energy + 0.001)

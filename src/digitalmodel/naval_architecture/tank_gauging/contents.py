@@ -58,6 +58,8 @@ def density_at_temperature(
     density = positive(reference_density_kg_m3, "reference_density_kg_m3")
     reference = finite(reference_temperature_c, "reference_temperature_c")
     temperature = finite(temperature_c, "temperature_c")
+    if reference < -273.15 or temperature < -273.15:
+        raise ValueError("Reference and measured temperatures must be at least -273.15 °C")
     beta = finite(expansion_coefficient_per_c, "expansion_coefficient_per_c")
     # The unity term is the reference-volume ratio, not an empirical constant.
     factor = positive(1 + beta * (temperature - reference), "expansion factor")

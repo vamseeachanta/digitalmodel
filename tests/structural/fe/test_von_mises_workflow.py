@@ -25,6 +25,7 @@ def test_von_mises_workflow_writes_element_results_next_to_input(tmp_path):
                     "E": 2.07e11,
                     "I": 1.0e-5,
                     "A": 1.0e-2,
+                    "section": "solid_rectangle",
                 },
                 {
                     "id": 1,
@@ -33,6 +34,7 @@ def test_von_mises_workflow_writes_element_results_next_to_input(tmp_path):
                     "E": 2.07e11,
                     "I": 1.0e-5,
                     "A": 1.0e-2,
+                    "section": "solid_rectangle",
                 },
             ],
             "boundary_conditions": {"fixed_nodes": [0]},

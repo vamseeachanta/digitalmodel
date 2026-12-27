@@ -323,7 +323,7 @@ class ColumnBucklingAnalyzer:
         Check column buckling capacity.
 
         Args:
-            axial_force: Applied axial force (N)
+            axial_force: Compression magnitude (N), zero or positive
             area: Cross-sectional area (mm²)
             I_min: Minimum moment of inertia (mm⁴)
             L_eff: Effective length (mm)
@@ -333,6 +333,7 @@ class ColumnBucklingAnalyzer:
         Returns:
             BucklingResult
         """
+        axial_force = _v.non_negative("axial_force", axial_force)
         _v.positive("area", area)
         _v.positive("I_min", I_min)
         # Zero is a stub column at the squash load; negative made lambda_bar

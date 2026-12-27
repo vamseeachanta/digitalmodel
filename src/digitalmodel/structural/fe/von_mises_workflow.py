@@ -39,6 +39,11 @@ def router(cfg: dict) -> dict:
         boundary_condition_keys=("fixed_nodes",),
     )
 
+    # A and I alone cannot identify the extreme fibre used for Mc/I.
+    for element in settings["elements"]:
+        if element.get("section") != "solid_rectangle":
+            raise ValueError("von_mises requires section='solid_rectangle' on each element")
+
     solver = VonMisesSolver()
     solver.set_nodes(model.nodes)
     solver.set_elements(model.elements)

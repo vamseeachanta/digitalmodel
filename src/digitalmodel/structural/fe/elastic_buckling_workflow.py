@@ -122,7 +122,15 @@ def _validate_distinct_modes(critical_loads: list[float]) -> None:
 def _euler_reference_load(settings: dict[str, Any], model: BeamModel) -> float:
     reference = settings.get("reference", {})
     length = float(reference.get("length", sum(element.L for element in model.elements)))
-    effective_length_factor = float(reference.get("effective_length_factor", 1.0))
+    supports = model.boundary_conditions
+    fixed = supports.get("fixed_nodes", [])
+    default_factor = 1.0
+    if len(fixed) == 1 and not supports.get("pinned_nodes") and not supports.get("fixed_dofs"):
+        # A single end clamp leaves the other end free (Euler K = 2).
+        positions = [coords[0] for coords in model.nodes.values()]
+        if model.nodes[fixed[0]][0] in (min(positions), max(positions)):
+            default_factor = 2.0
+    effective_length_factor = float(reference.get("effective_length_factor", default_factor))
     if length <= 0.0 or effective_length_factor <= 0.0:
         raise ValueError("Euler reference length and effective length factor must be positive")
 

@@ -190,6 +190,9 @@ class PipeGeometry:
     fabrication_tolerance: float = 0.125
 
     def __post_init__(self):
+        self.validate()
+
+    def validate(self) -> None:
         for field_name, label in (
             ("outer_diameter", "Outer diameter"),
             ("wall_thickness", "Wall thickness"),
@@ -215,6 +218,7 @@ class PipeGeometry:
 
     def validate_remaining_wall(self) -> None:
         """Require a load-bearing section before evaluating pressure capacity."""
+        self.validate()
         if self.corrosion_allowance >= self.wall_thickness:
             raise ValueError("Remaining wall thickness must be positive")
 

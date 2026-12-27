@@ -16,10 +16,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
+
 
 def finite(value: float, label: str) -> float:
     """Normalize finite scalar inputs; refuse missing values and booleans."""
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{label} must be a finite number")
     try:
         result = float(value)
@@ -220,7 +222,7 @@ class CalibrationTable:
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> CalibrationTable:
-        """Read safe YAML, refusing duplicate keys and unsupported fields."""
+        """Require YAML 1.2 for padded integers. Refuse duplicate keys and unsupported fields."""
         import yaml
 
         class UniqueKeyLoader(yaml.SafeLoader):
@@ -233,6 +235,16 @@ class CalibrationTable:
                     mapping[key] = self.construct_object(value_node, deep=deep)
                 return mapping
 
+        def calibration_integer(loader, node):
+            # PyYAML resolves 040 as octal even under a YAML 1.2 directive.
+            digits = node.value.lstrip("+-").replace("_", "")
+            if len(digits) > 1 and digits.startswith("0") and digits.isdecimal():
+                if loader.yaml_version != (1, 2):
+                    raise ValueError("Ambiguous zero-padded calibration integer")
+                return int(node.value, 10)
+            return loader.construct_yaml_int(node)
+
+        UniqueKeyLoader.add_constructor("tag:yaml.org,2002:int", calibration_integer)
         loader = UniqueKeyLoader(Path(path).read_text(encoding="utf-8"))
         try:
             data = loader.get_single_data()

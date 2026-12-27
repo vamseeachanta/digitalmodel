@@ -351,6 +351,11 @@ class ElasticBucklingSolver(StructuralSolver):
         Raises:
             ValueError: If eigenvalue solution fails
         """
+        # A mechanism has zero strain energy. Filtering nonpositive roots
+        # would hide it and report the first bending mode as the critical load.
+        if np.linalg.matrix_rank(K, hermitian=True) < K.shape[0]:
+            raise ValueError("Singular elastic stiffness: check supports for rigid-body modes")
+
         try:
             # Solve generalized eigenvalue problem
             # Returns eigenvalues where λ = critical load factor

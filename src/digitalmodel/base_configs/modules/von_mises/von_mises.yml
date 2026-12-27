@@ -18,12 +18,14 @@ von_mises:
       E: 2.07e11
       I: 1.0e-5
       A: 1.0e-2
+      section: solid_rectangle
     - id: 1
       node1: 1
       node2: 2
       E: 2.07e11
       I: 1.0e-5
       A: 1.0e-2
+      section: solid_rectangle
   boundary_conditions:
     fixed_nodes:
       - 0

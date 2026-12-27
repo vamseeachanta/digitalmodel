@@ -174,3 +174,15 @@ def test_yaml_rejects_malformed_or_unsupported_data(tmp_path, contents):
     path.write_text(contents, encoding="utf-8")
     with pytest.raises(ValueError):
         CalibrationTable.from_yaml(path)
+
+
+def test_yaml12_padded_decimal_volume(tmp_path):
+    path = tmp_path / "table.yaml"
+    path.write_text(
+        "%YAML 1.2\n---\nreading_kind: sounding\nreference_height_m: 3\nrows:\n"
+        + "".join(f"  - {{depth_m: {i}, volume_m3: {40*i:03d}}}\n" for i in range(4))
+    )
+    assert CalibrationTable.from_yaml(path).volume_at(1) == 40
+    path.write_text(path.read_text().replace("%YAML 1.2", "%YAML 1.1"))
+    with pytest.raises(ValueError, match="zero-padded"):
+        CalibrationTable.from_yaml(path)

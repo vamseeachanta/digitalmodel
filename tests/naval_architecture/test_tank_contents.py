@@ -114,3 +114,20 @@ def test_mass_invalid_inputs(volume, density):
 def test_temperature_invalid_inputs(args):
     with pytest.raises(ValueError):
         density_at_temperature(*args)
+
+
+def test_numpy_boolean_density():
+    import numpy as np
+    from digitalmodel.naval_architecture.tank_gauging import rectangular_free_surface_moment_kg_m
+
+    with pytest.raises(ValueError, match="density"):
+        liquid_mass_kg(1, np.bool_(True))
+    with pytest.raises(ValueError, match="density"):
+        rectangular_free_surface_moment_kg_m(10, 8, np.bool_(True), fill_state="slack")
+
+
+@pytest.mark.parametrize("reference,measured", [(15, -999), (-999, 15)])
+def test_below_absolute_zero(reference, measured):
+    with pytest.raises(ValueError, match="temperature"):
+        density_at_temperature(850, reference, measured, 0.0009)
+    assert density_at_temperature(850, -273.15, -273.15, 0.0009) == 850
