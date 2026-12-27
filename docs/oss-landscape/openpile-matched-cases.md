@@ -36,6 +36,7 @@ sand pile against a closed form, Euler-Bernoulli matching, and PISA.
 | 5 | Clay pile, Example 2-3 (Euler-Bernoulli) | 1.987 in, 138.0 kip-ft at 17.1 ft | 2.026 in, 136.4 kip-ft at 16.5 ft | Plot readings (Figure 2.3): 2.0 to 2.1 in, about 137 kip-ft at 17 to 18 ft | Neither lies wholly inside the plot readings: digitalmodel's deflection is 0.013 in below 2.0 in; openpile's peak depth is 0.5 ft shallower than 17 ft. Both lie within this comparison's engineering tolerance: deflection and moment within 3 % of the readings (1.940 to 2.163 in; 132.9 to 141.1 kip-ft), peak depth within 1 ft (16 to 19 ft; openpile's 0.5 m nodes resolve depth to 0.82 ft) |
 | 6 | Clay monopile 8 m, 1 and 4 MN, API table form | Mudline 9.133e-3, 4.445e-2 m | 9.003e-3, 4.336e-2 m (Euler-Bernoulli) | Not published | +1.5 % and +2.5 %: openpile's 0.2339 and 0.3361 points are stiffer than the table's 0.23 and 0.33 (table values 'assumed', see row 2). Moments within 0.1 % |
 | 7 | PISA Cowden clay p-y, D 8 m, su 100 kPa, G0 50 MPa, z 1 to 30 m | `pisa_cowden_clay_py` gives 3.9806 at the hand point | `py_curves.cowden_clay` | Hand evaluation of the published conic (Byrne et al. 2020). At z/D 0.5, x = 0.1 x_u: p/(su D) 3.9806 | openpile equals the conic to 1e-4 at every point. Constants (x_u 241.4; k 10.6 - 1.650 z/D; n 0.9390 - 0.03345 z/D; y_u 10.7 - 7.101 exp(-0.3085 z/D)) match the second-stage values recorded from Byrne et al. Table 4 in #8603 |
+| 8 | PISA m-theta, H_B and M_B springs: Cowden (D 8 m, su 100 kPa, G0 50 MPa, z 4 m, L 32 m) and GDSM (Dr 75 %, D 8 m, L 32 m; m-theta at z 4 m, sig 40 kPa, G0 60 MPa, p 500 kN/m; base at sig 320 kPa, G0 150 MPa) | `pisa_cowden_clay_mt/hb/mb`, `pisa_dunkirk_sand_mt/hb/mb` through `pisa_spring_difference` | `mt_curves`, `Hb_curves`, `Mb_curves` | Hand: Cowden m-theta m_u 1702.56 kN m/m at 3.87852e-4 rad; GDSM M_B 30597 kN m at 0.095765 rad | All six springs agree within 4e-8 of the ultimate resistance at openpile's 20 points (float32) |
 
 Table 1. Matched cases. Lengths in m unless stated; Example 2-3 in its
 published imperial units. Tests: `test_openpile_matched_cases.py`.
@@ -104,10 +105,10 @@ conformance, are **not established** in this review.
    openpile's. openpile's curves are float32, and two discretisation choices
    (cases 2 and 3) differ from the published forms.
 
-**Not established** in this pilot are the Dunkirk constants against the
-published table, a live comparison of the other PISA components (m-psi,
-H_B and M_B), and response against a published calibration pile. These
-need the sand paper, matched component cases and field data respectively.
+**Not established** is the response of a PISA monopile against a published
+calibration pile; it needs the field test data. The Dunkirk constants were
+read from Burd et al. (2020) Table 6 in #8685, and row 8 compares the m-theta,
+H_B and M_B springs.
 
 ## Accepted inputs
 
