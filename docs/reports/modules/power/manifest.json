@@ -1,21 +1,23 @@
 {
   "artifacts": {
-    "README.md": "8a34df6315c05ec3df15f6a9ff63be2fc41c8ebe9c56d63c0bab480c25a9849f",
-    "changes.json": "6479a57c99938e3d63e3417ca5258bed926bf9c61d5c86365922d3eb840dbbad",
-    "index.html": "a657f23d21cfe7c3bdc33e473b6b91faff75a8c7cdc9dd76fc3eebc32acd8b4e",
-    "results.json": "06c40bcf76d9f6143b91f8981e31d9528f58e0e5fded4be0ae59181192546bca"
+    "README.md": "0d2303aab71a4073f377bbf4056cef81c65ecd66eefe4ea3848b66d6ac1f7ecc",
+    "changes.json": "e655fe7a6ed2a247cc7be90031f5e37fa0afcc53c162ef644896b49b0b62301a",
+    "index.html": "9a727893a697b4358ee5eadf211eac348206c9ad001d4322a7dd7589dc419ac5",
+    "results.json": "1cd6470698d0f5085c345f2f63d5f7015bb652e4f7943af16cfb5bf600e691b8"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "8f5f316f4d1ab9504dd67bc5e64bc60180f9444cbe2ed6a09a883bde7ea1d235",
+    "scripts/reports/build_power_module_report.py": "fc1a9b8c317858f6a4b105053a9867969c3d572980916d5113e3d84d7b5e8c99",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "361853bdf7fb69f9db142dc4f4c58ac94f1fb7938ad276c414239ffdddb56db8",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
     "src/digitalmodel/power/microgrid/droop_control.py": "12a3b64700e538645a2246223d57630f5425a37a80a029b56d2c6bd4775b2410",
-    "src/digitalmodel/power/protection/fault_current.py": "507fe9d0a6298285773309f511d9d01cde6f27cd62f2f5e788f724f18e81dae3",
+    "src/digitalmodel/power/microgrid/island_detector.py": "2d65882dd1da950d9046677f31a9177dbb53f51b87c6a20afd17da3699273eac",
+    "src/digitalmodel/power/protection/fault_current.py": "b444b8ccde7b877c17701204457ca76b9377c8da1bc6e1ca3d75aa90542da848",
+    "src/digitalmodel/power/protection/relay_coordination.py": "2dd23e96f58b2dc94232f2f6e6b1ccfa4eb5908f860f0c70b249b57e803e5fbe",
     "tests/power/analysis/test_load_flow.py": "48c81a946ad31c7673d0b861025122305d60ccbb68c208c8ea9da5915f0ac09b",
     "tests/power/analysis/test_load_flow_inputs_7106.py": "17bcf17fecea019b3182594b23d4610539687427f7ffeb62fef19444dadc21ea",
     "tests/power/analysis/test_load_flow_q_limits_7106.py": "d043f8093e7bdf7a106f2ce2758025c0bddeff48b5dc86043b4dc4be40897d22",
@@ -25,7 +27,11 @@
     "tests/power/microgrid/test_droop_inputs_7106.py": "a57626171573a8a94649dbcb6799c8f711725aee4d127d158caebe4e05bd6496",
     "tests/power/microgrid/test_droop_iso_saturation_7106.py": "8fb904ddedf977d9b2d5ffc33dfe14cf84bfc2ee650a4461042827d09e5fffe3",
     "tests/power/microgrid/test_droop_no_load_7106.py": "a722eb85524982ecc21fabe9b8d38a78e56096042696a0c7220e3501b5363f0d",
-    "tests/power/protection/test_fault_current_8056.py": "285130ece830034bd6a73ec5fabf2018f8cdedfe7e099df1ee161313f6df77ae",
-    "tests/reporting/test_power_module_report.py": "f4f7bf7762139755a4ec4b1104424f17246c4f8d0ccb98e3d1c2724a434406e1"
+    "tests/power/microgrid/test_island_detector.py": "8dd84db9af3de3d5758f292ae49e3abae47b1748296873ea49eafc9dd8b595ea",
+    "tests/power/microgrid/test_island_inputs_7106.py": "5d1fc60ac8a326a1c8f091de611d92f75a272b5ba3a8e7ea2476ecfe775d41d7",
+    "tests/power/protection/test_fault_current_8056.py": "75277313eec4b92fa9cdf8d005496555722646ee595a4f50a5a6328cc89c6b45",
+    "tests/power/protection/test_relay_coordination.py": "5f2c466fa052fc7e5b5fa9939ff8171bc2203b07a5d066847aa4b8105e7cd3d0",
+    "tests/power/protection/test_relay_inputs_7106.py": "4d2557bbc95c2417274aad097213bd675da8fdf89330ff86e86f924f649dda84",
+    "tests/reporting/test_power_module_report.py": "3e70c26d66254dc18c6d7e48305b79014829c907f200bd89fc36dca6f2b9a0c6"
   }
 }

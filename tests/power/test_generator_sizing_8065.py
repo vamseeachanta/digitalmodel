@@ -133,3 +133,20 @@ def test_refuses_time_values():
             _run(ambient_temp_c=bad)
     with pytest.raises((TypeError, ValueError)):
         _run(load_profile_kw=np.array([1, 2], dtype="timedelta64[s]"))
+
+
+def test_voltage_dip_is_an_inductive_bound_even_at_unity_pf():
+    r = _run(load_profile_kw=[500], step_load_kw=500, motor_starting_kva=0, power_factor=1)
+    assert r["units_running"] == 1
+    # Voltage divider with a resistive step versus a purely inductive step.
+    x = 0.15 * 500 / 1000
+    assert 100 * (1 - 1 / math.hypot(1, x)) == pytest.approx(0.2801, abs=0.0001)
+    assert r["voltage_dip_pct"] == pytest.approx(100 * x / (1 + x))
+    assert any("purely inductive" in w and "bound" in w for w in r["warnings"])
+
+
+def test_derating_basis_is_the_manufacturer_data():
+    r = _run()
+    assert r["derating_factors"]["combined"] == pytest.approx(0.95 * 0.925)
+    assert "manufacturer" in r["edition_basis"]
+    assert all("ISO" not in ref for ref in r["references"])
