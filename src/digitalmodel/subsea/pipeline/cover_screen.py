@@ -20,7 +20,8 @@ from the top of the bedding upward. The screen reports:
   gravity of the saturated layer at the springline, (gamma' + rho_w g)/(rho_w g),
   against a safety factor the caller supplies, and against 1.00: F109 Sec. 3.3
   says the pipe should not be lighter than soil that is or may be liquefied
-  when burial is required;
+  when burial is required. The caller's factor must be at least 1.0; that
+  floor is the screen's assumption (Sec. 3.3 attribution TO CONFIRM);
 - sinking, F109 Sec. 3.3: a pipe lighter than the saturated springline layer
   needs no further sinking analysis ("pass"); for a heavier pipe the depth of
   sinking is not established (it needs a bearing check of the liquefied layer).
@@ -141,7 +142,8 @@ def buried_pipe_cover_screen(
     The required download is given as ``required_download_n_per_m`` or as
     ``required_download`` (``{value, unit}``, as in ``upheaval_buckling.py``),
     not both. Demand must be positive. A supplied flotation safety factor
-    must be at least the F109 Sec. 3.3 minimum ratio of 1.0.
+    must be at least 1.0. That floor is the screen's assumption; its
+    attribution to DNV-RP-F109 (October 2010) Sec. 3.3 is TO CONFIRM.
 
     ``uplift_friction_angle_deg`` (and ``uplift_roughness`` for the KP model)
     adds the DNV-RP-F110 (October 2007) App. B.3 sand uplift resistance, with
@@ -159,7 +161,10 @@ def buried_pipe_cover_screen(
     Eq. (B.33), given by the caller because the trench here is a trapezoid.
     Only one of the three uplift models may be given. With none specified,
     one rock layer spanning the springline to the surface without a berm
-    gives the assumed F110 Table B-2 range for 2 <= H/D <= 8.
+    gives the assumed F110 Table B-2 range for 2 <= H/D <= 8 and rock particle
+    sizes of 25 to 75 mm. A layer may give ``particle_size_mm`` (finite,
+    positive); outside 25 to 75 mm the range is not established, and without
+    it the 25 to 75 mm grading is reported as an assumption.
     """
     d = _finite_positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     w_sub = _finite_positive("pipe_submerged_weight_n_per_m",
@@ -215,7 +220,10 @@ def buried_pipe_cover_screen(
         t = _finite_positive(f"layer {name!r} thickness_m", layer.get("thickness_m"))
         gamma = _finite_positive(f"layer {name!r} submerged_unit_weight_n_per_m3",
                                  layer.get("submerged_unit_weight_n_per_m3"))
-        parsed.append((name, material, z, z + t, gamma))
+        size = layer.get("particle_size_mm")
+        if size is not None:
+            size = _v.positive(f"layer {name!r} particle_size_mm", size)
+        parsed.append((name, material, z, z + t, gamma, size))
         z += t
     z_top = z
     if z_top < z_crown:
@@ -243,7 +251,7 @@ def buried_pipe_cover_screen(
     overburden = 0.0
     springline_layer = None
     warnings: list[str] = []
-    for name, material, a, b, gamma in parsed:
+    for name, material, a, b, gamma, _size in parsed:
         in_pipe = _circle_area(radius, a - z_centre, b - z_centre)
         area = _trench_area(width, slope, min(a, depth), min(b, depth)) - in_pipe
         if above and b > depth:
@@ -303,7 +311,9 @@ def buried_pipe_cover_screen(
         else:
             sf = _finite_positive("flotation_safety_factor", flotation_safety_factor)
             if sf < 1.0:
-                raise ValueError("flotation_safety_factor must be at least 1.0 (F109 Sec. 3.3)")
+                raise ValueError(
+                    "flotation_safety_factor must be at least 1.0, the screen's assumed "
+                    "floor (attribution to F109 Sec. 3.3 TO CONFIRM)")
             liquefied.update(required_ratio=sf, status="pass" if ratio >= sf else "fail")
 
     available = _v.finite("available download", w_sub + overburden)
@@ -389,7 +399,8 @@ def buried_pipe_cover_screen(
     elif uplift_friction_angle_deg is None and parsed[-1][1] == "rock":
         if one_layer:
             uplift = rock_uplift(pipe_outer_diameter_m=d, cover_height_m=cover,
-                                 submerged_unit_weight_n_per_m3=parsed[-1][4])
+                                 submerged_unit_weight_n_per_m3=parsed[-1][4],
+                                 particle_size_mm=parsed[-1][5])
             uplift["layer"] = parsed[-1][0]
         else:
             uplift = {"status": "not established", "model": "rock",

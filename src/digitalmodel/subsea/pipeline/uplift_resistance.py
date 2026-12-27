@@ -144,6 +144,11 @@ def sand_uplift_resistance(
     }
 
 
+#: Published rock-factor limits (OPT 2010 and OTC 20912, Table 1 of each).
+ROCK_H_OVER_D = (2.0, 8.0)
+ROCK_PARTICLE_MM = (25.0, 75.0)
+
+
 def _vertical_slip(d: float, h: float, g: float, f: float) -> dict:
     """F110 App. B.3 resistance terms shared by sand and rock."""
     hc = h + d / 2.0
@@ -162,23 +167,45 @@ def rock_uplift(
     pipe_outer_diameter_m: float,
     cover_height_m: float,
     submerged_unit_weight_n_per_m3: float,
+    particle_size_mm: float | None = None,
 ) -> dict:
     """Screen a uniform rock fill with H measured from the crown, in SI units.
 
+    Accepted domain: D and the unit weight finite and positive, H finite and
+    non-negative, ``particle_size_mm`` None or finite and positive (checked
+    with ``digitalmodel.common.validate``). Bools, NaN, None for a required
+    input, text, complex, datetime and timedelta values are refused.
+
     Assumed F110 Table B-2 locator (TO CONFIRM). The two 2010 papers
-    identified in data/buried_pipe_cover/sources.yml report the same bounds.
+    identified in data/buried_pipe_cover/sources.yml report the same bounds
+    for 2 <= H/D <= 8 and rock particle sizes of 25 to 75 mm. A grading
+    outside 25 to 75 mm gives ``not established``; with no grading the 25 to
+    75 mm range is stated as an assumption in the result.
     No extrapolation, sand mobilisation distance or design factor is applied.
     """
     d = _v.positive("pipe_outer_diameter_m", pipe_outer_diameter_m)
     h = _v.non_negative("cover_height_m", cover_height_m)
     g = _v.positive("submerged_unit_weight_n_per_m3", submerged_unit_weight_n_per_m3)
+    size = (None if particle_size_mm is None
+            else _v.positive("particle_size_mm", particle_size_mm))
     ratio = _v.finite("H/D", h / d)
     basis = (f"{F110} App. B.3, Eq. (B.1), (B.3) and Table B-2 (assumed, TO CONFIRM). "
-             "Rock bounds reported in OPT 2010 and OTC 20912, Table 1 of each")
-    result = {"model": "rock", "basis": basis, "h_over_d": ratio}
-    if not 2.0 <= ratio <= 8.0:
+             "Rock bounds reported in OPT 2010 and OTC 20912, Table 1 of each, "
+             f"for {ROCK_H_OVER_D[0]:g} <= H/D <= {ROCK_H_OVER_D[1]:g} and particle "
+             f"sizes of {ROCK_PARTICLE_MM[0]:g} to {ROCK_PARTICLE_MM[1]:g} mm")
+    result = {"model": "rock", "basis": basis, "h_over_d": ratio,
+              "particle_size_mm": size,
+              "particle_size_range_mm": list(ROCK_PARTICLE_MM)}
+    if not ROCK_H_OVER_D[0] <= ratio <= ROCK_H_OVER_D[1]:
         return {**result, "status": "not established",
                 "reason": "rock uplift requires 2 <= H/D <= 8"}
+    if size is not None and not ROCK_PARTICLE_MM[0] <= size <= ROCK_PARTICLE_MM[1]:
+        return {**result, "status": "not established",
+                "reason": f"rock particle size {size:g} mm is outside the 25 to 75 mm "
+                          "range of the published rock factors"}
+    if size is None:
+        result["assumption"] = ("rock particle size assumed within 25 to 75 mm, the range "
+                                "of the published rock factors; no grading supplied")
 
     def bound(f: float) -> dict:
         terms = _vertical_slip(d, h, g, f)

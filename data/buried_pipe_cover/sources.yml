@@ -15,6 +15,10 @@ sources:
       - "Wang et al., OTC 20912 (2010), Uplift resistance of buried pipelines at low cover-diameter ratios, Eq. (2) and Table 1"
     status: "assumed. Public summaries agree on the factors and cover limits. Direct paper checks remain TO CONFIRM."
     h_over_d: [2, 8]
+    particle_size_mm: [25, 75]
+    particle_size_status: "checked. Robert and Thusyanthan, J. Pipeline Syst. Eng. Pract. 6(2), 2015, 04014009, p. 2, Table 1 (Recommended values from DNV-RP-F110, DNV 2007): rock, f = 0.5-0.8, 2 <= H/D <= 8, particle size (25-75 mm). OPT 2010 Table 1 TO CONFIRM (download refused). The screen assumes this grading when none is supplied and withholds the range outside it."
+    particle_size_references:
+      - https://www.cantab.net/users/Dr_Thusyanthan/44_2015_Dr_Thusyanthan_Numerical%20and%20Experimental%20Study%20of%20Uplift%20Resistance%20of%20buried%20pipelines2015.pdf#page=2
     uplift_factor: [0.5, 0.8]
   sand_check:
     evidence: https://github.com/vamseeachanta/digitalmodel/pull/7808
@@ -25,7 +29,7 @@ sources:
   flotation:
     evidence: https://github.com/vamseeachanta/digitalmodel/pull/7785
     locators: "DNV-RP-F109, October 2010, Sec. 3.3"
-    status: "assumed, TO CONFIRM. The screen rejects caller factors below the minimum ratio."
+    status: "assumed, TO CONFIRM. The screen rejects caller factors below 1.0 as its own assumed floor; the attribution of that floor to Sec. 3.3 is not confirmed against the official document."
 checks:
   rock: >-
     Synthetic uniform rock, D = 0.5 m, crown cover = 1.5 m, submerged unit weight

@@ -1,8 +1,10 @@
 """Rock uplift, issue 7717. See data/buried_pipe_cover/sources.yml."""
 
+import datetime
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -118,3 +120,54 @@ def test_rock_invalid_inputs(field, bad):
 def test_bad_screen_inputs_cannot_give_a_pass(overrides):
     with pytest.raises((ValueError, TypeError)):
         screen(**overrides)
+
+
+def test_rock_grading_assumption_is_stated_when_no_size_is_given():
+    up = screen()["uplift_shear_resistance"]
+    assert up["status"] == "assumed"
+    assert up["particle_size_mm"] is None
+    assert up["particle_size_range_mm"] == [25.0, 75.0]
+    assert "25 to 75 mm" in up["assumption"] and "25 to 75 mm" in up["basis"]
+    bounds = yaml.safe_load(SOURCES.read_text(encoding="utf-8"))["sources"]["rock_bounds"]
+    assert bounds["particle_size_mm"] == [25, 75]
+
+
+@pytest.mark.parametrize("size", [25, 50.0, 75, np.int32(40), np.float64(75.0)])
+def test_rock_range_kept_inside_published_grading(size):
+    up = screen(layers=[dict(ROCK, particle_size_mm=size)])["uplift_shear_resistance"]
+    assert up["status"] == "assumed"
+    assert up["particle_size_mm"] == pytest.approx(float(size))
+    assert "assumption" not in up
+    assert up["low"]["eq_b1_n_per_m"] == pytest.approx(25388.827525, abs=1e-6)
+
+
+@pytest.mark.parametrize("size", [150, 24.999, 75.001, 1, np.int32(100)])
+def test_rock_range_withheld_outside_published_grading(size):
+    result = screen(layers=[dict(ROCK, name="150 mm rock", particle_size_mm=size)])
+    up = result["uplift_shear_resistance"]
+    assert up["status"] == "not established"
+    assert "25 to 75 mm" in up["reason"]
+    assert "low" not in up and "high" not in up
+    # The download check never used shear and is unchanged.
+    assert result["download"]["margin_n_per_m"] == pytest.approx(-1954.922475, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, 0, -25, True, np.bool_(True), "50",
+                                 "50 mm", 50j, np.timedelta64(50, "s"),
+                                 datetime.timedelta(seconds=50),
+                                 datetime.datetime(2026, 1, 1),
+                                 np.ma.masked_array([50.0], mask=[True])[0]])
+def test_rock_particle_size_malformed_is_refused(bad):
+    with pytest.raises((TypeError, ValueError), match="particle_size_mm"):
+        uplift_resistance.rock_uplift(pipe_outer_diameter_m=0.5, cover_height_m=1.5,
+                                      submerged_unit_weight_n_per_m3=11000,
+                                      particle_size_mm=bad)
+    with pytest.raises((TypeError, ValueError), match="particle_size_mm"):
+        screen(layers=[dict(ROCK, particle_size_mm=bad)])
+
+
+def test_flotation_floor_is_labelled_as_the_screens_assumption():
+    with pytest.raises(ValueError, match="screen's assumed floor") as err:
+        screen(flotation_safety_factor=0.5)
+    assert "TO CONFIRM" in str(err.value)
+    assert screen(flotation_safety_factor=1.0)["liquefied_backfill"]["status"] == "fail"
