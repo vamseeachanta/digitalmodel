@@ -7,9 +7,9 @@ tidy table with a per-variant verdict.
 
 Checks (closed-form / licence-free first tier)
 ----------------------------------------------
-1. **Stability** -- intact ``GM`` against a caller-set minimum (default 1.0 m,
-   an assumed screening value with no confirmed standard clause; see
-   ``ScreeningCriteria``).
+1. **Stability** -- TLPs require positive pretension and total pitch stiffness.
+   Other hulls require positive intact ``GM`` meeting a caller-set minimum
+   (default 1.0 m, an assumed screening value with no confirmed standard clause).
 2. **Motion** -- a dynamic-amplification proxy: the rigid-body natural period vs
    the load-case peak wave period ``Tp``. A hull resonant with the sea state
    amplifies; one well separated does not.
@@ -102,7 +102,8 @@ class ScreeningCriteria(BaseModel):
 
     gm_min_m: float = Field(
         1.0,
-        description=("Minimum intact metacentric height (m). Default 1.0 m is an "
+        description=("Minimum intact metacentric height (m) for hulls without "
+                     "tendons. Default 1.0 m is an "
                      "assumed screening value; no standard clause for it has been "
                      "confirmed from an official edition. Set the floor that the "
                      "governing floating-wind standard gives."),
@@ -157,7 +158,7 @@ class CheckResult(BaseModel):
     limit: float
     passed: bool
     margin: float = Field(
-        ..., description="Signed margin; >= 0 means the check passes"
+        ..., description="Signed margin. Strict positivity checks fail at zero."
     )
     basis: str = ""
 
@@ -176,13 +177,26 @@ def _daf(natural_period_s: float, tp_s: float, zeta: float) -> float:
 
 
 def _stability_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
-    limit = c.gm_min_m if p.tendon_stabilised else max(0.0, c.gm_min_m)
+    if p.tendon_stabilised:
+        value = p.tendon_pretension_kN
+        basis = "TLP tendon pretension (kN) > 0"
+        if math.isfinite(value) and value > 0:
+            if p.tlp_pitch_stiffness_Nm_per_rad is None:
+                raise ValueError("TLP stability requires total pitch stiffness")
+            value = p.tlp_pitch_stiffness_Nm_per_rad
+            basis = "TLP pretension positive and total pitch stiffness (N m/rad) > 0"
+        return CheckResult(
+            name="stability", value=value, limit=0.0, margin=value,
+            passed=math.isfinite(value) and value > 0, basis=basis,
+        )
+
+    limit = max(0.0, c.gm_min_m)
     margin = p.GM_m - limit
     return CheckResult(
         name="stability",
         value=p.GM_m,
         limit=limit,
-        passed=(p.tendon_stabilised or p.GM_m > 0) and within_limit(limit, p.GM_m),
+        passed=p.GM_m > 0 and within_limit(limit, p.GM_m),
         margin=margin,
         basis="intact GM positive without tendons and meets minimum (default 1.0 m, assumed)",
     )

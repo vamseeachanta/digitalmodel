@@ -61,6 +61,8 @@ Revision AG updates TLP and barge pitch, uses the exact section integrals for
 tower bending and holds the Table 1 mass fixed for the comparison cases.
 It keeps a separate beam-based barge roll radius of gyration (H13) and marks
 the 1.0 m GM screening default as assumed.
+Revision AH checks TLP stability using positive tendon pretension and
+positive total pitch stiffness about the keel (H12).
 The other floating_wind sub-modules are not covered yet.
 
 Rebuild from the repository root:

@@ -196,6 +196,46 @@ def test_tendon_pitch_includes_parallel_axis_term():
     assert not next(c for c in case.checks if c.name == "modal").passed
 
 
+@pytest.mark.parametrize("diameter", [14, 16, 18])
+def test_taut_tlp_passes_with_negative_hydrostatic_gm(diameter):
+    params = dict(TENDONS, column_diameter=diameter, column_radius=40, draft=30,
+                  pontoon_height=6, pontoon_volume=6000, steel_mass_t=5000,
+                  tendon_length_m=175, tendon_EA_N=2e10)
+    case = variant("tlp", params)
+    stability = next(c for c in case.checks if c.name == "stability")
+    # Hand moments about the keel. Four circular waterplanes, two tendons
+    # at the full pitch lever, steel at 0.45 draft and IEA 15 MW topside.
+    area = math.pi * diameter**2
+    buoyancy = 1025 * (6000 * 3 + area * 24 * 18 + area * (40**2 / 2 + diameter**2 / 16))
+    weight = 1000 * (5000 * 13.5 + 1017 * 180 + 1263 * 112.5)
+    stiffness = 2 * 2e10 / 175 * 40**2 + 9.80665 * (buoyancy - weight)
+    assert case.properties.GM_m < 0
+    assert stability.value == pytest.approx(stiffness)
+    assert stability.limit == 0
+    assert stability.margin == pytest.approx(stiffness)
+    assert case.passed
+
+
+def test_weak_tendons_cannot_restore_pitch_even_with_relaxed_gm():
+    # Report H12 with EA reduced to 50 MN. The keel moment deficit is
+    # 795.771 MN m/rad, greater than the tendon contribution.
+    params = dict(TENDONS, column_diameter=10, column_radius=30, draft=25,
+                  pontoon_height=6, pontoon_volume=8000, steel_mass_t=3000,
+                  tendon_length_m=175, tendon_EA_N=5e7)
+    case = variant("tlp", params, gm_min_m=-100)
+    stability = next(c for c in case.checks if c.name == "stability")
+    assert case.properties.tendon_pretension_kN > 0
+    assert stability.margin == pytest.approx(2 * 5e7 / 175 * 30**2 - 795.771e6)
+    assert not stability.passed
+    assert not case.passed
+
+
+def test_tlp_stability_requires_positive_pretension():
+    case = variant("tlp", dict(TENDONS, steel_mass_t=9000), gm_min_m=-100)
+    assert case.properties.tendon_pretension_kN == 0
+    assert not next(c for c in case.checks if c.name == "stability").passed
+
+
 def test_tlp_columns_must_fit_on_ring():
     with pytest.raises(ValueError, match="overlap"):
         TLP(**dict(TENDONS, column_radius=6))

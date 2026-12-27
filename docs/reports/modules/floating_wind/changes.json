@@ -163,5 +163,10 @@
     "change": "Corrects the TLP mass balance and pitch inertia (H12), longitudinal barge pitch (H13) and integration of tower bending (H30). The mass comparison keeps the published component sum fixed. Screening now uses the deepest modal incursion. The barge keeps a separate beam-based roll radius of gyration (H13), and the 1.0 m GM screening default is marked assumed.",
     "date": "2026-12-26",
     "revision": "AG"
+  },
+  {
+    "change": "Screens TLP stability using positive pretension and positive total pitch stiffness about the keel (H12). The GM minimum applies to hulls without tendons.",
+    "date": "2026-12-27",
+    "revision": "AH"
   }
 ]

@@ -185,6 +185,9 @@ class FloaterProperties(BaseModel):
     )
 
     tendon_pretension_kN: float = Field(0.0, description="Total vertical tendon force (kN)")
+    tlp_pitch_stiffness_Nm_per_rad: float | None = Field(
+        None, description="Static pitch stiffness from tendons, buoyancy and weight (N m/rad)"
+    )
     tendon_stabilised: bool = Field(
         False,
         description="True when vertical stability is tendon- not waterplane-derived (TLP)",
@@ -317,7 +320,13 @@ def _assemble(
             (i_vertical + total_mass_t * k_roll_horizontal_m**2) / total_mass_t
         )
 
+    tlp_pitch_stiffness = None
     if tendon_pitch_stiffness is not None:
+        # Static moments about the keel (tendon attachment plane). Buoyancy
+        # acts through the metacentre and exceeds weight by the pretension.
+        tlp_pitch_stiffness = tendon_pitch_stiffness + _KG_PER_TONNE * G_STANDARD * (
+            displacement_t * (kb_m + bm_m) - total_mass_t * kg_m
+        )
         heave_period = tendon_heave_period_s if tendon_heave_period_s else math.nan
         # Same 30% added inertia assumption as for tendon heave.
         pitch_period = 2 * math.pi * math.sqrt(
@@ -350,6 +359,7 @@ def _assemble(
         pitch_radius_gyration_m=kyy_m,
         roll_radius_gyration_m=kxx_m,
         tendon_pretension_kN=pretension,
+        tlp_pitch_stiffness_Nm_per_rad=tlp_pitch_stiffness,
         tendon_stabilised=tendon_stabilised,
         feasible=feasible,
         notes=tuple(notes),

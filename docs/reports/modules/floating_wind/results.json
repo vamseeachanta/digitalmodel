@@ -24,6 +24,7 @@
       "steel_mass_t": 3000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
+      "tlp_pitch_stiffness_Nm_per_rad": null,
       "topside_mass_t": 2280.0,
       "total_mass_t": 29212.5,
       "waterplane_area_m2": 3000.0
@@ -936,6 +937,7 @@
       "steel_mass_t": 3000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
+      "tlp_pitch_stiffness_Nm_per_rad": null,
       "topside_mass_t": 2280.0,
       "total_mass_t": 21735.894172024382,
       "waterplane_area_m2": 176.71458676442586
@@ -1007,6 +1009,7 @@
       "steel_mass_t": 4000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
+      "tlp_pitch_stiffness_Nm_per_rad": null,
       "topside_mass_t": 2280.0,
       "total_mass_t": 15155.670559658281,
       "waterplane_area_m2": 368.1553890925539
@@ -1032,6 +1035,7 @@
       "steel_mass_t": 4000.0,
       "tendon_pretension_kN": 0.0,
       "tendon_stabilised": false,
+      "tlp_pitch_stiffness_Nm_per_rad": null,
       "topside_mass_t": 2280.0,
       "total_mass_t": 16202.213612385382,
       "waterplane_area_m2": 446.69520543229874
@@ -1214,6 +1218,7 @@
       "steel_mass_t": 3000.0,
       "tendon_pretension_kN": 88634.97096384555,
       "tendon_stabilised": true,
+      "tlp_pitch_stiffness_Nm_per_rad": 50632800470.07048,
       "topside_mass_t": 2280.0,
       "total_mass_t": 5280.0,
       "waterplane_area_m2": 314.1592653589793

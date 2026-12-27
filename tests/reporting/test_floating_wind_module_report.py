@@ -203,6 +203,9 @@ def hand_tlp(n=4, d=10.0, r=30.0, t=25.0, hp=6.0, vp=8000.0, steel=3000.0, nt=4,
     light = (steel + top) * 1000.0 * 1.3
     return {"displacement_t": disp, "ballast_mass_t": 0, "waterplane_area_m2": n * a_col,
             "tendon_pretension_kN": (disp - mass) * 9.80665,
+            "tlp_pitch_stiffness_Nm_per_rad": k * r**2 / 2 + 9.80665 * (
+                rho * (vol * kb + i_wp) - 1000 * mass * kg
+            ),
             "KB_m": kb, "BM_m": i_wp / vol, "KG_m": kg, "GM_m": kb + i_wp / vol - kg,
             "heave_natural_period_s": 2 * math.pi * math.sqrt(light / k),
             "pitch_natural_period_s": 2 * math.pi * math.sqrt(1300 * i55 / (k * r**2 / 2)),
@@ -1160,9 +1163,10 @@ def test_report_records_revision_af_oc3_member_drag():
     for key in ("f46_nan_density", "f46_negative_cd", "f46_zero_diameter", "f47_negative_damping"):
         assert oc3[key].startswith("ValueError: "), key
     changes = json.loads((REPORT / "changes.json").read_text(encoding="utf-8"))
-    assert changes[-1]["revision"] == "AG"
-    assert changes[-2]["revision"] == "AF"
-    assert changes[-2]["change"].startswith("Adds the OC3 spar builder")
+    assert changes[-1]["revision"] == "AH"
+    assert changes[-2]["revision"] == "AG"
+    assert changes[-3]["revision"] == "AF"
+    assert changes[-3]["change"].startswith("Adds the OC3 spar builder")
     text = (REPORT / "index.html").read_text(encoding="utf-8")
     assert "<td>AF</td>" in text
     assert "F46, fixed (revision AF)" in text and "F47, fixed (revision AF)" in text
