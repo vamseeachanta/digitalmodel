@@ -126,6 +126,20 @@ class TestWaveSpectrum:
         S32 = WaveSpectrumParams().spectral_density(np.arange(5, dtype=np.int32))
         assert float(np.sum((S32[1:] + S32[:-1]) / 2)) == pytest.approx(0.5625)
 
+    @pytest.mark.parametrize("n", [512, 511])
+    def test_jonswap_fft_ordered_grid_keeps_hs(self, n):
+        # fftfreq wraps from +f to -f; a panel across the wrap has negative
+        # width (m0 -0.784530 m² at n 512), which skipped the scaling: Hs 2.915 m.
+        f = np.fft.fftfreq(n, d=4.0)
+        S = WaveSpectrumParams(hs=3.0, tp=9.0).spectral_density(f)
+        order = np.argsort(f)
+        fs, Ss = f[order][f[order] >= 0], S[order][f[order] >= 0]
+        m0 = float(np.sum((Ss[1:] + Ss[:-1]) / 2 * np.diff(fs)))
+        assert m0 == pytest.approx(0.5625)  # (3 / 4)² m²
+        assert np.all(S[f <= 0] == 0)
+        # Same densities as the sorted grid, returned in the caller's order.
+        np.testing.assert_allclose(S[order], WaveSpectrumParams(hs=3.0, tp=9.0).spectral_density(f[order]))
+
     @pytest.mark.parametrize("bad", [
         np.r_[np.arange(11) / 100, np.nan],  # m0 NaN skipped the scaling: Hs 2.164 m
         [0.05, np.inf], [0.05, True], [0.05 + 0j, 0.1], ["0.05", "0.1"],
