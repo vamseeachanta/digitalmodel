@@ -764,6 +764,7 @@ extras = [
 [shards.infrastructure-core]
 tests = [
   "tests/benchmarks/test_bench_drilling_window.py",
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_benchmark_classification.py",
@@ -3563,6 +3564,7 @@ tests = [
   "tests/asset_integrity/test_qra_vessel_collision.py",
   "tests/asset_integrity/test_safety_case_example.py",
   "tests/asset_integrity/test_shell_distortion_screen.py",
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_cp_benchmarks.py",
   "tests/cathodic_protection/test_abs_ships_rebuild.py",
@@ -4015,6 +4017,7 @@ tests = [
   "tests/asset_integrity/test_pipeline_defect_screen.py",
   "tests/asset_integrity/test_pipeline_ffs_assessment.py",
   "tests/benchmarks/test_bench_drilling_window.py",
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/benchmarks/test_bench_signal_statistics.py",
   "tests/benchmarks/test_bench_wind.py",
   "tests/benchmarks/test_cp_benchmarks.py",
@@ -6988,6 +6991,7 @@ tests = [
 tests = [
   "tests/asset_integrity/hull_wastage_screen/",
   "tests/asset_integrity/test_hull_wastage_screen.py",
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/naval_architecture/test_array_integrity.py",
   "tests/naval_architecture/test_ballast_transfer_screen.py",
   "tests/naval_architecture/test_brep_tessellate.py",
@@ -7091,6 +7095,7 @@ tests = [
 
 [sources."src/digitalmodel/naval_architecture/tank_gauging/"]
 tests = [
+  "tests/benchmarks/test_bench_ship_power.py",
   "tests/naval_architecture/test_docking_critical_instant.py",
   "tests/naval_architecture/test_hull_girder_s11_citation.py",
   "tests/naval_architecture/test_tank_calibration.py",

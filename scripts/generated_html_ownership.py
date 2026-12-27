@@ -356,6 +356,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_field_development_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_field_development_cost_estimators_module_report.py": (
+        "renders the field_development CAPEX and OPEX estimator analysis under "
+        "docs/reports/modules/field_development_cost_estimators, not docs/api; "
+        "tests/reporting/test_field_development_cost_estimators_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_field_development_economics_module_report.py": (
         "renders docs/reports/modules/field_development_economics/index.html "
         "outside docs/api. The economics module report test checks byte reproduction, "
