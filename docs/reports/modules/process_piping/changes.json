@@ -138,5 +138,10 @@
     "change": "H19 now requires formal analysis because the displacement factor is assumed. The screen caps displacement allowables, checks inverse pressure limits, preserves contraction and withholds the exemption for a straight run.",
     "date": "2026-12-27",
     "revision": "AB"
+  },
+  {
+    "change": "H11 now solves isothermal momentum. The drop rises from 149.642 to 152.009 kPa. The screen checks choking at all flows. Updates wall, flange, flexibility, network and membrane input checks and uses the 2022 cycle curve by default.",
+    "date": "2026-12-27",
+    "revision": "AC"
   }
 ]

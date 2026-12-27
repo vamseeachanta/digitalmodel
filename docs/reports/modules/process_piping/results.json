@@ -351,7 +351,7 @@
       "mawp_barg": 74.61114859321,
       "method_references": [
         "ASME B31.3-2024 304.1.1; 304.1.2(a) eq. (3a): wall for internal pressure, as implemented by digitalmodel process_piping.pressure.pressure_thickness",
-        "ASME B31.3 302.3.5(d) eq. (1a), SA = f(1.25Sc + 0.25Sh). Assumed 138 MPa cap on Sc and Sh for displacement from the Stressman 2022 comparison. The older cycle curve is assumed unless the caller supplies edition_confirmed_f.",
+        "ASME B31.3 302.3.5(d) eq. (1a), SA = f(1.25Sc + 0.25Sh). Assumed 138 MPa cap on Sc and Sh for displacement from the Stressman 2022 comparison. Cycle curves per Paulin Research, ASME B31 Piping Updates for Stress Range Factors.",
         "ASME B31.3 319.4.1(c) eq. (16) assumed for U (anchor distance) and SI limit, D y/(L - U)^2 <= 208000 SA/Ea (SI) (edition not checked)",
         "M. W. Kellogg Co., Design of Piping Systems, 2nd ed. (Wiley, 1956): guided cantilever, S = 3ED delta/L^2",
         "OpenStax University Physics Volume 2, section 1.3, eq. 1.2: free growth L alpha dT, as implemented by digitalmodel free_thermal_expansion"
@@ -842,11 +842,11 @@
     },
     "gas_low_drop": {
       "friction_factor": 0.01651540602541,
-      "method": "inlet_density",
-      "outlet_pressure_pa_abs": 4850358.492769,
-      "pressure_drop_pa": 149641.5072311,
+      "method": "isothermal",
+      "outlet_pressure_pa_abs": 4847990.594776,
+      "pressure_drop_pa": 152009.4052241,
       "reynolds": 2593948.766937,
-      "velocity_m_s": 6.275687566577
+      "velocity_m_s": 6.27875279282
     },
     "general_water_limit_m_s": 3.048,
     "rejected_velocity_m_s": {
