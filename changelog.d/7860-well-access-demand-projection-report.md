@@ -1,1 +1,1 @@
-- The well_access module report revision F checks `demand_projection.project_rig_days` against hand calculation H5 on a synthetic cohort and new-well pipeline (part of F5, #7860).
+- The well_access module report revision F checks `demand_projection.project_rig_days` against hand calculation H5 on a synthetic cohort and new-well pipeline (part of F5, #7860). The new results.json entries are the H5 values; no earlier reported value changes.
