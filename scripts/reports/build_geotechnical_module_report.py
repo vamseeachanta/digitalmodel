@@ -316,6 +316,16 @@ CHANGES = [{
         "and multi-layer calls; the layer shaft frictions sum to the total. No computed "
         "value changes."
     ),
+}, {
+    "revision": "AB", "date": "2026-12-27",
+    "change": (
+        "Adds the spudcan reference pressures worked by hand: clay_resistance_kpa "
+        "(Hu et al. 2015 Eq. 5 at zero sand thickness, 6.34 su + 0.56 k D = 135.2 kPa "
+        "for su 20 kPa, k 1.5 kPa/m, D 10 m) and sand_resistance_kpa (circular-plate "
+        "expression, 1611.365 kPa for D 10 m, d 5 m, gamma' 10 kN/m3, phi 30 deg). "
+        "Fix F52: the spudcan number check raised OverflowError for an integer too "
+        "large for a float; it now raises ValueError."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/piles.py",
     f"{PACKAGE}/pile_resistance.py", f"{PACKAGE}/gef_cpt.py", f"{PACKAGE}/ags4_cpt.py", f"{PACKAGE}/cpt.py",
@@ -344,6 +354,8 @@ SOURCES = [f"{PACKAGE}/__init__.py", f"{PACKAGE}/pile_capacity.py", f"{PACKAGE}/
     "tests/geotechnical/test_gravity_anchor_sliding_inputs_7103.py",
     f"{PACKAGE}/anchors.py",
     "tests/geotechnical/test_anchors_inputs_7103.py",
+    f"{PACKAGE}/spudcan.py",
+    "tests/geotechnical/test_spudcan_inputs_7103.py",
     f"{PACKAGE}/tabulated_py.py",
     "tests/geotechnical/test_tabulated_py_inputs_7103.py",
     f"{PACKAGE}/tabulated_py_curves.py",
@@ -545,6 +557,11 @@ INPUTS = {
     },
     # Revision Y: the synthetic profile of docs/examples/slope-profile-preflight.md;
     # not a site, a measurement or a design recommendation.
+    # Revision AB: synthetic spudcan reference inputs; not a site or a published case.
+    "spudcan": {
+        "su_kpa": 20.0, "gradient_kpa_m": 1.5, "diameter_m": 10.0,
+        "sand_depth_m": 5.0, "sand_gamma_kn_m3": 10.0, "sand_phi_deg": 30.0,
+    },
     "slope_profile": {
         "units": "SI",
         "ground_surface_m": [[0, 10], [10, 10], [20, 0], [40, 0]],
@@ -711,6 +728,33 @@ def _refusal(call):
     return "accepted"
 
 
+def spudcan_case(i):
+    """Revision AB: spudcan clay and sand reference pressures by hand; F52."""
+    from digitalmodel.geotechnical import spudcan as sc
+
+    s = i["spudcan"]
+    phi = math.radians(s["sand_phi_deg"])
+    nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    ngamma = 1.5 * (nq - 1.0) * math.tan(phi)
+    refusals = {
+        "clay su 10**400": _refusal(lambda: sc.clay_resistance_kpa(10**400, 0.0, 10.0)),
+        "clay diameter 10**400": _refusal(lambda: sc.clay_resistance_kpa(20.0, 0.0, 10**400)),
+        "sand unit weight 10**400": _refusal(
+            lambda: sc.sand_resistance_kpa(10.0, 5.0, 10**400, 30.0)),
+        "clay su True": _refusal(lambda: sc.clay_resistance_kpa(True, 0.0, 10.0)),
+        "sand depth 11 m on D 10 m": _refusal(lambda: sc.sand_resistance_kpa(10.0, 11.0, 10.0, 30.0)),
+    }
+    return {
+        "inputs": s,
+        "clay_kpa": sc.clay_resistance_kpa(s["su_kpa"], s["gradient_kpa_m"], s["diameter_m"]),
+        "uniform_clay_kpa": sc.clay_resistance_kpa(s["su_kpa"], 0.0, s["diameter_m"]),
+        "sand_nq": nq, "sand_ngamma": ngamma,
+        "sand_kpa": sc.sand_resistance_kpa(s["diameter_m"], s["sand_depth_m"],
+                                           s["sand_gamma_kn_m3"], s["sand_phi_deg"]),
+        "refusals": refusals,
+    }
+
+
 def _with_layers(result):
     """Result fields as a dict, with the LayerFriction records as dicts (F5)."""
     return {**vars(result), "layers": [vars(layer) for layer in result.layers]}
@@ -808,6 +852,7 @@ def calculate():
         "lateral_soil_springs": lateral_soil_springs_case(i),
         "lateral_soil_response": lateral_soil_response_case(i),
         "slope_profile": slope_profile_case(i),
+        "spudcan": spudcan_case(i),
         "pile_resistance": resistance,
         "piles": {
             "mixed": vars(mixed), "mixed_closed": vars(mixed_closed), "per_layer": mixed_layers,
@@ -1905,6 +1950,9 @@ def render(data):
     ga_refusal_rows = "".join(
         f"<tr><td>{esc(k)}</td><td><code>{esc(v)}</code></td></tr>" for k, v in gad["refusals"].items())
     and_ = data["anchors"]
+    spc = data["spudcan"]
+    spc_refusal_rows = "".join(
+        f"<tr><td>{esc(k)}</td><td><code>{esc(v)}</code></td></tr>" for k, v in spc["refusals"].items())
     and_sc = and_["suction"]
     an_rows = "".join(
         f"<tr><td>{label}</td><td>{value:.3f}</td></tr>" for label, value in (
@@ -2265,6 +2313,10 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4aw. Validated layers of the synthetic preflight profile; names as returned by <code>validate_profile</code>.</p>
 <table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{sp_refusal_rows}</tbody></table>
 <p class="caption">Table 4ax. Slope profile refusals (F49 to F51).</p>
+<h3>Spudcan reference pressures (revision AB)</h3>
+<p><code>spudcan</code> screens jack-up spudcan penetration from open research: the Hu et al. (2015) sand-over-clay peak and its underlying-clay branch, a layered bottom-up envelope and two homogeneous reference pressures. The module docstring states that the clause references do not qualify the research calculations [S]. This revision works the two reference pressures. <code>clay_resistance_kpa</code> is Hu et al. (2015) Eq. 5 at zero sand thickness, q = 6.34 s<sub>u</sub> + 0.56 k D. For the synthetic s<sub>u</sub> 20 kPa, k 1.5 kPa/m and D 10 m, the hand value is 126.8 + 8.4 = 135.2 kPa (API {spc['clay_kpa']:.3f} kPa), and with k = 0 it is 6.34 &times; 20 = 126.8 kPa (API {spc['uniform_clay_kpa']:.3f} kPa) [H, T]. <code>sand_resistance_kpa</code> is the circular-plate expression q = 0.3 &gamma;' B N<sub>&gamma;</sub> + 1.2 &gamma;' d (1 + 0.1 d/B) N<sub>q</sub> named in its docstring. For D 10 m, d 5 m, &gamma;' 10 kN/m<sup>3</sup> and &phi; 30 deg: N<sub>q</sub> = e<sup>&pi; tan 30</sup> tan<sup>2</sup> 60 = 6.133707 &times; 3 = {spc['sand_nq']:.6f} and N<sub>&gamma;</sub> = 1.5 (N<sub>q</sub> - 1) tan 30 = {spc['sand_ngamma']:.6f}. Then q = 452.094 + 1159.271 = 1611.365 kPa (API {spc['sand_kpa']:.3f} kPa) [H, T]. The peak, the layered envelope and the punch-through screen are not worked in this revision. F52 is fixed: an integer too large for a float raised <code>OverflowError</code> from the number check, and it now raises ValueError (Table 4ay) [T].</p>
+<table><thead><tr><th>Invalid input</th><th>Refusal from the public API</th></tr></thead><tbody>{spc_refusal_rows}</tbody></table>
+<p class="caption">Table 4ay. Spudcan refusals (F52 and existing checks).</p>
 <h2 id="s6">6. Checks</h2>
 <p><code>tests/geotechnical/test_pile_capacity_inputs_7103.py</code> asserts the single-layer capacity by hand, the equality of the one-layer multilayer call and the F1 and F2 refusals; the existing <code>tests/geotechnical/test_pile_capacity_composite.py</code> covers the API further. <code>tests/geotechnical/test_piles_inputs_7103.py</code> asserts the mixed-profile capacity by hand and the F7 refusals. <code>tests/geotechnical/test_pile_resistance_7103.py</code> asserts the revision C hand values and the F11 to F13 refusals; the existing <code>tests/geotechnical/test_pile_resistance_components.py</code> covers the recurrences, legacy fields and input checks further. <code>tests/geotechnical/test_cpt_readers_7103.py</code> asserts the revision D unit conversions by hand and the F16 to F18 refusals; the existing <code>tests/geotechnical/test_gef_cpt.py</code> and <code>tests/geotechnical/test_ags4_cpt.py</code> cover voids, units, test selection and the area-ratio rules further. <code>tests/geotechnical/test_cpt_correct_7103.py</code> asserts the revision E corrections by hand, the missing-u<sub>2</sub> row and the F20 message. <code>tests/geotechnical/test_cpt_normalise_7103.py</code> asserts the revision F normalisation by hand for both methods, the 2009 exponent against an independent bisection, and the unavailable row and iteration budget. <code>tests/reporting/test_geotechnical_module_report.py</code> repeats the hand oracle on the committed <a href="results.json">results.json</a> and on a fresh API call, rebuilds the report byte for byte and checks the manifest digests [T]. Revision G: <code>tests/geotechnical/test_sand_state_ic_7103.py</code> asserts the clean-sand point by hand, the I<sub>c</sub> = 1.6 bound and the F22 refusal; it failed on the unfixed code (3 failed, 3 passed). The report test repeats S<sub>u</sub>, D<sub>r</sub> and &phi;' from the equations. Revision H: the report test repeats V and the regime of each drainage case from the bands, the row count of the export, q<sub>t</sub> and S<sub>u</sub> at 5 m, and checks the round trip; written before the builder change, it failed on the revision G builder (6 failed, 14 passed). Revision I: <code>tests/geotechnical/test_pile_drivability_inputs_7103.py</code> holds the F23 and F24 tests; they failed on the unfixed code (18 failed, 1 passed). The report test repeats the masses, stiffnesses, bounds, the free-rod translation and the impact momentum from the closed forms; written before the builder change, it failed on the revision H builder (6 failed, 18 passed). The existing <code>tests/geotechnical/test_pile_drivability.py</code> holds the module's own verification cases [T]. Revision J: the report test repeats the published example, current alone, waves alone and the four branch-edge factors from an independent transcription of equations 4 and 13 to 16, and checks the printed F, S<sub>e</sub>/D and S<sub>e</sub>; written before the builder change, it failed on the revision I builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_pipeline_scour.py</code> holds the module's own cases [T]. Revision K: <code>tests/geotechnical/test_monopile_scour_lateral_inputs_7103.py</code> holds the F26 tests and the &phi;' 30&deg; hand coefficients; they failed on the unfixed code (5 failed, 1 passed). The report test repeats the coefficients, the equivalent depths and the far-field limit; written before the builder change, it failed on the revision J builder (6 failed, 22 passed). The existing <code>tests/geotechnical/test_monopile_scour_lateral.py</code> holds the comparison with Shen et al. [T]. Revision L: <code>tests/geotechnical/test_scour_inputs_7103.py</code> holds the F27 tests and the hand values; they failed on the unfixed code (31 failed, 3 passed). The report test repeats &tau;<sub>cr</sub>, u<sub>*cr</sub>, U<sub>crit</sub>, KC and the current ratio from the equations; written before the builder change, it failed on the revision K builder (6 failed, 30 passed). The existing <code>tests/geotechnical/test_sediment_motion.py</code> holds the module's own cases [T]. Revision M: <code>tests/geotechnical/test_scour_hec18_inputs_7103.py</code> holds the F28 tests and the two hand piers; they failed on the unfixed code (10 failed, 2 passed). The report test repeats Fr<sub>1</sub>, the uncapped and capped ratios and the depths from Eqs. 7.2 and 7.3; written before the builder change, it failed on the revision L builder (6 failed, 34 passed). The existing <code>tests/geotechnical/test_scour_hec18.py</code> holds HEC-18 Example 1 and the Eq. 7.2 transition [T]. Revision N: <code>tests/geotechnical/test_scour_legacy_inputs_7103.py</code> holds the F29 test and the hand values of both legacy screens; it failed on the unfixed code (1 failed, 8 passed). The report test repeats U<sub>crit</sub>, N<sub>s</sub>, the thickness and the statuses from the equations; written before the builder change, it failed on the revision M builder (6 failed, 38 passed) [T]. Revision O: <code>tests/geotechnical/test_py_curves_inputs_7103.py</code> holds the F30 tests and the soft-clay hand values; it failed on the unfixed code (4 failed, 3 passed). The report test repeats p<sub>u</sub>, y<sub>50</sub>, z<sub>r</sub>, both curves and the degraded values from the equations; written before the builder change, it failed on the revision N builder (6 failed, 42 passed) [T]. Revision P: <code>tests/geotechnical/test_py_curves_axial_inputs_7103.py</code> holds the F31 to F33 tests and the axial hand values; it failed on the unfixed code (25 failed, 4 passed). The report test repeats every point of the three curves and the degraded t-z curve from the equations; written before the builder change, it failed on the revision O builder (6 failed, 46 passed) [T]. Revision Q: <code>tests/geotechnical/test_py_family_inputs_7103.py</code> holds the F34 tests and the two-layer hand values; it failed on the unfixed code (9 failed, 2 passed). The report test repeats &sigma;'<sub>v</sub>, p<sub>u</sub>, y<sub>50</sub> and every point of the family from the equations; written before the builder change, it failed on the revision P builder (6 failed, 50 passed) [T]. Revision R: <code>tests/geotechnical/test_liquefaction_inputs_7103.py</code> holds the F35 tests and the three-layer hand values; it failed on the unfixed code (32 failed, 3 passed). The report test repeats r<sub>d</sub>, CSR, CRR<sub>7.5</sub>, MSF and FS of every layer from the equations; it failed on the committed revision Q outputs (4 failed, 56 passed) [T]. Revision S: <code>tests/geotechnical/test_gravity_anchor_sliding_inputs_7103.py</code> holds the F37 tests and the anchor hand values; it failed on the unfixed code (46 failed, 3 passed). The existing <code>tests/geotechnical/test_gravity_anchor_sliding.py</code> now expects a NumPy bool to be refused. The report test repeats every term and both ratios from the equations; it failed on the revision R builder (6 failed, 58 passed) [T]. Revision T: <code>tests/geotechnical/test_anchors_inputs_7103.py</code> holds the F38 tests and the anchor hand values; it failed on the unfixed code (27 failed, 11 passed). The report test repeats the drag capacities, both caisson mechanisms and the ratio from the equations; it failed on the revision S builder (6 failed, 62 passed) [T]. Revision U: <code>tests/geotechnical/test_tabulated_py_inputs_7103.py</code> holds the F39 and F40 tests and the hand values; it failed on the unfixed code (11 failed, 1 passed). The report test repeats every knot and every evaluation from the equations; it failed on the revision T builder (6 failed, 66 passed). The existing <code>tests/geotechnical/test_tabulated_py.py</code> holds the module's own cases [T]. Revision V: <code>tests/geotechnical/test_tabulated_py_curves_inputs_7103.py</code> holds the F41 and F42 tests and the hand values; it failed on the unfixed code (25 failed, 4 passed). The report test repeats every force, the conversions, the depth interpolation and every spring point from the equations; it failed on the revision U builder (6 failed, 70 passed). The existing <code>tests/geotechnical/tabulated_py_curves/</code> holds the module's own exact-arithmetic and validation cases [T]. Revision W: <code>tests/geotechnical/test_lateral_soil_springs_inputs_7103.py</code> holds the F43 to F45 tests and the hand values; it failed on the unfixed code (24 failed, 5 passed). The report test repeats p<sub>u</sub>, X<sub>R</sub>, every knot of the three curves and the tails from the equations; it failed on the revision V builder (6 failed, 74 passed). The existing <code>tests/geotechnical/test_lateral_soil_springs.py</code> holds the module's own cases [T]. Revision X: <code>tests/geotechnical/test_lateral_soil_response_inputs_7103.py</code> holds the F46 to F48 tests and the hand values; it failed on the unfixed code (11 failed, 31 passed). The report test repeats every coefficient, every layer value and the chain to p<sub>u</sub> from the equations; it failed on the revision W builder (6 failed, 78 passed). The existing <code>tests/geotechnical/test_lateral_soil_response.py</code> holds the module's own cases [T]. The comparator class is hand arithmetic on synthetic inputs; no load test, site data or second implementation is compared.</p>
 <h2 id="s7">7. Results</h2>
@@ -2322,6 +2374,7 @@ nav a {{ margin-right: 1em; }}
 <li><b>F49, fixed (revision Y).</b> The shared number check of <code>slope_profile</code> called <code>math.isfinite</code> on the raw value, so an integer too large for a float (10<sup>400</sup> as the model bottom or a circle radius) raised OverflowError. It is now refused with ValueError [S, T].</li>
 <li><b>F50, fixed (revision Y).</b> <code>validate_profile</code> did not check the container types: <code>layers</code> or <code>circles</code> of None raised TypeError, a layer of 5 raised TypeError, a layer given as a list raised AttributeError and a circle given as a list of its key names raised AttributeError. Each is now refused with ValueError (Table 4ax) [S, T].</li>
 <li><b>F51, fixed (revision Y).</b> Revision Y accepted NumPy integers such as <code>numpy.int64(-10)</code> for the model bottom ({spd['numpy_int_bottom_m']:.3f} m). The follow-up rejects NumPy durations as well as booleans. The profile now retains the checked floats for circle geometry, saturated unit weight, permeability, seepage element size and prescribed heads so that the workbook can use them [S, T].</li>
+<li><b>F52, fixed (revision AB).</b> The <code>spudcan</code> number check passed an integer too large for a float to <code>math.isfinite</code>, which raised <code>OverflowError</code>, for example <code>clay_resistance_kpa(10**400, 0, 10)</code>. It now raises ValueError [S, T].</li>
 <li><b>F36, open (revision R).</b> <code>magnitude_scaling_factor</code> uses the constant 174. The assumed comparison formula is 10<sup>2.24</sup> / M<sub>w</sub><sup>2.56</sup>, and 10<sup>2.24</sup> = 173.780, so the module MSF is 0.13 % higher (1.000904 against 0.999639 at M<sub>w</sub> 7.5). Attribution to Idriss and the constant printed by Youd et al. (2001) are not established here because the paper was not checked. The module retains 174 [S, H].</li>
 <li><b>F34, fixed (revision Q).</b> <code>assemble_py_family</code> raised TypeError when <code>layers</code>, <code>depths_m</code> or <code>displacements_m</code> was a number or None, and AttributeError for a layer that is not a <code>ClayLayer</code>. Each is now refused with ValueError (Table 4ac) [S, T].</li>
 <li><b>F30, fixed (revision O).</b> <code>soft_clay_py</code> read <code>degradation.strength_factor</code> without a type check, so a degradation argument that is not a <code>CyclicDegradation</code> (text, a number, a boolean or a mapping) raised AttributeError. It is now refused with ValueError (Table 4y) [S, T].</li>
@@ -2398,7 +2451,9 @@ interpolation) by hand and fixes F46 to F48. Revision Y works the
 example by hand and fixes F49 to F51. Revision Z fixes F3 and F8 (layer input
 errors now name the layer); no computed value changes. Revision AA fixes F5
 (per-layer alpha, unit friction and shaft friction in the result).
-The other geotechnical modules are not worked yet.
+Revision AB works the `spudcan` clay and sand reference pressures by hand and
+fixes F52 (huge integers raised OverflowError). The other geotechnical modules
+are not worked yet.
 
 Rebuild from the repository root:
 

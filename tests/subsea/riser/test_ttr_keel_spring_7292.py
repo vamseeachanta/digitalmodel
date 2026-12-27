@@ -98,6 +98,15 @@ def test_hinged_spring_guide_converges_to_the_rigid_screen():
     assert errors[3] < 1e-5
 
 
+@pytest.mark.parametrize("h", [0.1, 0.05])
+def test_finite_hinged_guide_preserves_upper_span_response_on_refinement(h):
+    # Independent two-span BVP for these assumed inputs (#8250 review).
+    # Zero keel moments, continuous displacement, shear jump K (X - y_k).
+    s = _spring(1e8, "hinge", h=h)
+    assert s.tensioner_reaction_n == pytest.approx(1.765946, rel=1e-5)
+    assert s.keel_angle_upper_rad == pytest.approx(7.909771e-7, rel=1e-5)
+
+
 def test_hinged_keel_angle_matches_the_rigid_screen():
     s = _spring(1.0e12, "hinge")
     assert s.keel_angle_lower_rad == pytest.approx(_rigid().keel_angle_rad, rel=1e-5)

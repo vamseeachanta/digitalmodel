@@ -92,10 +92,10 @@ class TestSchematicInstantiation:
         assert ps.n_wells == 4
         assert ps.host_type == "fixed"
 
-    def test_platform_schematic_caps_wells(self):
+    def test_platform_schematic_rejects_excess_wells(self):
         from digitalmodel.field_development.schematics import PlatformSchematic
-        ps = PlatformSchematic(water_depth_m=80, n_wells=20, host_type="fixed")
-        assert ps.n_wells <= 8  # capped at _MAX_CONDUCTORS
+        with pytest.raises(ValueError, match="n_wells"):
+            PlatformSchematic(water_depth_m=80, n_wells=20, host_type="fixed")
 
     def test_subsea_tieback_schematic(self):
         from digitalmodel.field_development.schematics import SubseaTiebackSchematic
