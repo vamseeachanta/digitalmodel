@@ -461,3 +461,16 @@ def test_annular_velocity_with_large_diameter_and_flow():
 def test_positive_flow_does_not_round_to_a_false_stop():
     well = WellboreHydraulics(4.5, 3.826, 8.5, 10.5, 1e-322, 8000, 18, 12)
     assert well.annular_velocity() == 24.51 * 1e-322 / 52
+
+
+def test_annular_velocity_preserves_subnormal_area():
+    # (3e-162)^2 - (1e-162)^2 = 8e-324 in² before binary64 rounding.
+    well = WellboreHydraulics(1e-162, 5e-163, 3e-162, 10.5, 1e-100, 8000, 18, 12)
+    assert well.annular_velocity() == pytest.approx(3.06375e224)
+
+
+def test_annular_velocity_rounds_subnormal_flow_only_after_division():
+    # In units of the least positive float, 24.51 / (0.5² - 0.3²) = 153.1875.
+    tiny = float.fromhex("0x1p-1074")
+    well = WellboreHydraulics(0.3, 0.2, 0.5, 10.5, tiny, 8000, 18, 12)
+    assert well.annular_velocity() == 153 * tiny

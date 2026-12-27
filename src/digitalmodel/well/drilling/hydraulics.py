@@ -25,7 +25,7 @@ Units throughout:
 
 
 from fractions import Fraction
-from math import isfinite
+from sys import float_info
 
 from digitalmodel.common.validate import finite, non_negative, positive
 
@@ -119,7 +119,9 @@ class WellboreHydraulics:
         hole, pipe = self.hole_diameter, self.pipe_od
         area_term = (hole - pipe) * (hole + pipe)
         numerator = 24.51 * self.flow_rate
-        if isfinite(numerator) and 0 < area_term < float("inf"):
+        # Subnormal products can lose significant digits before division.
+        if (float_info.min <= numerator <= float_info.max
+                and float_info.min <= area_term <= float_info.max):
             return positive("annular_velocity", numerator / area_term)
         # Only extreme inputs need an exact ratio before conversion to float.
         area = Fraction(hole) ** 2 - Fraction(pipe) ** 2
