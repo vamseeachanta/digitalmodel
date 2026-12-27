@@ -27,7 +27,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 17 | 2026-12-25 | Add the `dp_thrust_allocation.py` helper `_frank_wolfe` (least cost in the last widened pass when SLSQP fails) and the moved `_rate_rows`, `_least_cost` and `allocate_thrust` lines (after-merge read of #7632); correct the stated total to 160 definitions. |
 | 18 | 2026-12-26 | Add `response_evidence` for RAO conventions and out-of-band sensitivity (#2768). Refresh envelope line numbers and include the missing `floating_hosts.py` check from #8410. |
 | 19 | 2026-12-26 | Refresh thrust allocation lines after aligning the feasibility and cost constraints (#8154). |
-| 20 | 2026-12-26 | Add the `floating_hosts.py` helper `_rows` (row checks for `expand_cases`) and the moved `floating_hosts.py` lines (after-merge read of #7433: full-digit case ids, shared input checks); correct the stated total to 163 definitions. |
+| 20 | 2026-12-26 | Add the `floating_hosts.py` helper `_rows` (row checks for `expand_cases`) and the moved `floating_hosts.py` lines (after-merge read of #7433: full-digit case ids, shared input checks, refusal of a row with unknown draft); correct the stated total to 163 definitions. |
 
 ## Evidence and search scope
 
@@ -184,13 +184,13 @@ is checked against the source AST, including nested local functions and classes.
 | `failure_sequence.py` | `FailureSequence.governing` | 65 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `_number` | 78 | failure threshold ranking | helper | not mapped |
 | `failure_sequence.py` | `rank_failures` | 84 | failure threshold ranking | independent | not mapped |
-| `floating_hosts.py` | `load_hosts` | 56 | floating host catalogue | independent | not mapped |
-| `floating_hosts.py` | `_check_reread` | 114 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `_positive` | 154 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `_sea_states` | 177 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `_rows` | 204 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `_tag` | 225 | floating host catalogue | helper | not mapped |
-| `floating_hosts.py` | `expand_cases` | 235 | floating host catalogue | independent | not mapped |
+| `floating_hosts.py` | `load_hosts` | 58 | floating host catalogue | independent | not mapped |
+| `floating_hosts.py` | `_check_reread` | 116 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `_positive` | 156 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `_sea_states` | 179 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `_rows` | 206 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `_tag` | 227 | floating host catalogue | helper | not mapped |
+| `floating_hosts.py` | `expand_cases` | 237 | floating host catalogue | independent | not mapped |
 | `jackup_failure_sequence.py` | `_assumed` | 29 | jack-up failure screening | helper | not mapped |
 | `jackup_failure_sequence.py` | `JackupInputs.__post_init__` | 80 | jack-up failure screening | helper | not mapped |
 | `jackup_failure_sequence.py` | `JackupInputs.assumptions` | 97 | jack-up failure screening | helper | not mapped |

@@ -19,6 +19,8 @@ Limits: fairlead and hang-off positions, hull-library meshes and RAO sets are
 not established for any row. Spar and TLP hosts are not established (see
 ``coverage_gaps`` in ``data.json``). Water depth and sea states are
 parametric inputs from the caller, not site data of the named host.
+``expand_cases`` refuses a row whose draft is a gap (Terra Nova FPSO and the
+PRD12000-class record), because the depth-over-draft check cannot run.
 """
 
 from __future__ import annotations
@@ -244,8 +246,9 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
         TypeError: a value that is not a real number (boolean, None, text,
             complex, time value, masked entry).
         ValueError: empty, non-finite, non-positive or repeated depths, a sea
-            state without a source or with a bad name, a water depth not
-            greater than the row's draft, or two cases with one ``case_id``.
+            state without a source or with a bad name, a row whose draft is
+            unknown (null), a water depth not greater than the row's draft, or
+            two cases with one ``case_id``.
     """
     rows = _rows(rows)
     depths = _positive(water_depths_m, "water_depths_m")
@@ -254,7 +257,10 @@ def expand_cases(rows: list[dict[str, Any]], *, water_depths_m: Iterable[float],
     for row in rows:
         dims = row["principal_dimensions"]
         for depth in depths:
-            if dims["draft_m"] is not None and depth <= dims["draft_m"]:
+            if dims["draft_m"] is None:
+                raise ValueError(f"{row['id']}: draft unknown, so the water depth cannot be "
+                                 "checked against it; no case is generated")
+            if depth <= dims["draft_m"]:
                 raise ValueError(f"{row['id']}: water depth {depth:g} m does not exceed the "
                                  f"draft {dims['draft_m']:g} m")
             for state in states:

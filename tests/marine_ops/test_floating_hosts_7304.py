@@ -222,3 +222,22 @@ def test_matrix_refuses_malformed_rows(hosts):
     for rows in ([no_dims], [bad_draft], [bool_draft], [{**good, "id": ""}], ["row"], None):
         with pytest.raises((TypeError, ValueError)):
             expand_cases(rows, water_depths_m=[500.0], sea_states=SEA_STATES[:1])
+
+
+# --- Second reader, round 2: an unknown draft refuses case generation ----------
+# Main refused 8 m for this row (draft then 9.91 m); with the draft a gap the
+# water-depth check cannot run, so no case may be generated at any depth.
+
+@pytest.mark.parametrize("row_id", ["drill_gustoprd12000_1", "terra_nova_fpso"])
+@pytest.mark.parametrize("depth", [8.0, 500.0, np.int32(2500)])
+def test_matrix_refuses_a_row_with_unknown_draft(hosts, row_id, depth):
+    row = next(r for r in hosts if r["id"] == row_id)
+    assert row["principal_dimensions"]["draft_m"] is None
+    with pytest.raises(ValueError, match="draft"):
+        expand_cases([row], water_depths_m=[depth], sea_states=SEA_STATES[:1])
+
+
+def test_unknown_draft_refuses_the_whole_matrix(hosts):
+    chosen = [r for r in hosts if r["id"] in {"searose_fpso", "drill_gustoprd12000_1"}]
+    with pytest.raises(ValueError, match="drill_gustoprd12000_1.*draft"):
+        expand_cases(chosen, water_depths_m=[500.0], sea_states=SEA_STATES[:1])

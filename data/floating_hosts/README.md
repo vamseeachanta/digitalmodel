@@ -14,6 +14,9 @@ semi-submersible).
 
 Loader and case generator: `digitalmodel.marine_ops.floating_hosts`
 (`load_hosts`, `expand_cases`). Tests: `tests/marine_ops/test_floating_hosts_7304.py`.
+`expand_cases` refuses a row whose draft is null (Terra Nova FPSO and the
+PRD12000-class record): the water depth cannot be checked against an unknown
+draft, so no case is generated for it at any depth.
 
 - `reread.json`: the re-read of 26 Dec 2026. For each Wikipedia row it gives
   the article revision, and for each held value the infobox or body-text
