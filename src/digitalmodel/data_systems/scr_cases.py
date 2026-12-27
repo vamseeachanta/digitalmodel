@@ -458,6 +458,8 @@ def modular_case(row_id: str, *, layout: dict[str, Any],
         raise ValueError(f"row {row_id!r} holds its flex-joint table at End {flex['end']}, not End A")
     table = {"name": flex["source_name"], "angle_deg": list(flex["angle_deg"]),
              "moment_kn_m": [m / 1000.0 for m in flex["moment_n_m"]]}
+    if "normal_drag" not in row:
+        raise ValueError(f"row {row_id!r} has no normal_drag block")
     drag = row["normal_drag"]
     cdn = {item["line_type"]: item["cdn"] for item in drag["line_type_cdn"]}
     sources = {"flex_joint": section["line_type"], "straked": straked["line_type"],
