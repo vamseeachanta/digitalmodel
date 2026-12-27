@@ -42,7 +42,7 @@ def test_solved_suspended_length_includes_supplied_grounded_length(tmp_path):
     )
 
 
-def lazy_wave_configuration(vertical_distance=100):
+def lazy_wave_configuration(vertical_distance=100, hangoff=0):
     """Invented geometry with equal bare and buoyed weight magnitudes."""
     from digitalmodel.marine_ops.marine_analysis.catenary.lazy_wave import (
         LazyWaveConfiguration,
@@ -50,7 +50,7 @@ def lazy_wave_configuration(vertical_distance=100):
 
     return LazyWaveConfiguration(
         hangoff_angle=30,
-        hangoff_below_msl=0,
+        hangoff_below_msl=hangoff,
         hog_bend_above_seabed=60,
         sag_bend_elevation=20,
         weight_without_buoyancy=2,
@@ -85,6 +85,10 @@ def test_lazy_wave_rejects_hog_at_or_above_sea_level(depth, hangoff, hog, mutate
         hangoff_below_msl=hangoff,
         hog_bend_above_seabed=hog,
     )
+    if not mutated and hog > depth + hangoff:
+        with pytest.raises(ValueError, match="hog_bend_above_seabed"):
+            replace(config, **changes, hangoff_bend_radius=None)
+        return
     if mutated:
         for field, value in changes.items():
             setattr(config, field, value)
@@ -127,7 +131,7 @@ def test_lazy_wave_submerged_hog_uses_sea_level_datum(depth, installed):
     At depth 50: R=30, so 30*sqrt(3) + 2*40 + 2*sqrt(2700) + 5
     = 240.884573 m. At depth 100 the existing hand sum is 414.560753 m.
     """
-    config = replace(lazy_wave_configuration(depth), hangoff_below_msl=10.5)
+    config = lazy_wave_configuration(depth, hangoff=10.5)
     with localcontext() as context:
         context.prec = 1
         context.traps[Inexact] = True
@@ -137,7 +141,8 @@ def test_lazy_wave_submerged_hog_uses_sea_level_datum(depth, installed):
 
 
 def test_lazy_wave_sea_level_guard_ignores_caller_exponent_limits():
-    config = lazy_wave_configuration(50)
+    config = lazy_wave_configuration()
+    config.vertical_distance = 50
     with localcontext() as context:
         context.Emax = 0
         with pytest.raises(ValueError, match="hog_bend_above_seabed"):
