@@ -1,0 +1,1 @@
+- `marine_engineering` module report revision F: the reviewed source revision is rebound to main commit 336cbacf, the merge of #8840, which holds every bound source byte; the previous revision named 019a6d2c, a commit of #8632 that its squash merge left off main (#8791). Revision E from #8840 (CALM minimum-tension label) is kept. No reported value changes.

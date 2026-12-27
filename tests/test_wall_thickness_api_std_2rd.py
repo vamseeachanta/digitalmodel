@@ -109,6 +109,11 @@ def test_report_method1_intercepts(strategy, external, monkeypatch):
 
     monkeypatch.setattr(Figure, "to_html", capture)
     generate_mt_report(geometry, material, 0.0, external, DesignCode.API_STD_2RD)
+    # The chart axis is wall tension: T_w = T_e - p_e x pi/4 x 0.5^2.
+    # At 12 MPa the thrust is -2356.194 kN; at 20 MPa, -3926.991 kN.
+    thrust = -external * math.pi / 4 * 0.5**2 / 1e3
+    for trace in method1.values():
+        trace.x = [x - thrust for x in trace.x]
     if external == 12e6:
         # Independent hand check, in kN and kN*m at the chart's precision.
         for name in ("SLS", "ULS"):
@@ -351,3 +356,87 @@ def test_check_names(strategy):
     """API STD 2RD has burst, collapse and combined (Method 1 M-T) checks."""
     assert strategy.check_names == ["burst", "collapse", "combined"]
     assert strategy.code_name == "API-STD-2RD"
+
+
+# --- #8922: pressure capacities on t_min = t_nom - t_corr -------------------
+# Case from issue #8922: OD 0.5 m, wall 20 mm, CA 4 mm, SMYS 450 MPa,
+# SMTS 530 MPa, 24 MPa internal. Hand values on the 16 mm wall:
+#   p_b = 0.45 * 980 MPa * ln(500/468) = 29.167653 MPa
+#   SLS/ULS limit 0.80 * p_b = 23.334 MPa < 24 MPa, so burst fails.
+# On the nominal 20 mm wall p_b would be 0.45 * 980 * ln(500/460) = 36.772 MPa
+# and burst would pass at 0.816; that was the defect.
+
+@pytest.fixture
+def corroded_case():
+    geometry = PipeGeometry(
+        outer_diameter=0.5, wall_thickness=0.020, corrosion_allowance=0.004,
+    )
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    return geometry, material
+
+
+def test_burst_uses_wall_after_corrosion_allowance(strategy, corroded_case):
+    geometry, material = corroded_case
+    util, details = strategy._check_burst(
+        geometry, material, DesignLoads(internal_pressure=24e6),
+    )
+    assert details["t_min"] == pytest.approx(0.016, abs=1e-12)
+    assert details["p_b"] / 1e6 == pytest.approx(29.167653, abs=5e-7)
+    assert details["p_b_design"] / 1e6 == pytest.approx(23.334122, abs=5e-6)
+    assert util == pytest.approx(24.0 / 23.334122, rel=1e-6)
+    assert util > 1.0
+
+
+def test_collapse_uses_wall_after_corrosion_allowance(strategy, corroded_case):
+    geometry, material = corroded_case
+    _, details = strategy._check_collapse(
+        geometry, material, DesignLoads(external_pressure=10e6),
+    )
+    t, D, E, nu = 0.016, 0.5, material.youngs_modulus, material.poissons_ratio
+    p_el = 2 * E * (t / D) ** 3 / (1 - nu**2)
+    p_y = 2 * material.smys * t / D
+    assert details["t_min"] == pytest.approx(t, abs=1e-12)
+    assert details["p_el"] == pytest.approx(p_el, rel=1e-12)
+    assert details["p_y"] == pytest.approx(p_y, rel=1e-12)
+    assert details["p_c"] == pytest.approx(
+        p_el * p_y / math.sqrt(p_el**2 + p_y**2), rel=1e-12,
+    )
+
+
+def test_combined_pressure_on_t_min_capacities_on_nominal(strategy, corroded_case):
+    geometry, material = corroded_case
+    _, burst = strategy._check_burst(
+        geometry, material, DesignLoads(internal_pressure=24e6),
+    )
+    util, details = strategy._check_combined(
+        geometry, material, DesignLoads(internal_pressure=24e6),
+    )
+    # 24 MPa exceeds 0.80 p_b on the corroded wall: outside the domain.
+    assert details["p_b"] == pytest.approx(burst["p_b"], rel=1e-15)
+    assert util == math.inf
+    # T_y and M_y stay on the nominal wall.
+    assert details["yield_tension"] == pytest.approx(
+        strategy.compute_plastic_tension(geometry, material), rel=1e-15,
+    )
+    assert details["yield_moment"] == pytest.approx(
+        (math.pi / 4) * 450e6 * (0.5 - 0.020) ** 2 * 0.020, rel=1e-12,
+    )
+
+
+def test_external_combined_uses_t_min_collapse(strategy, corroded_case):
+    geometry, material = corroded_case
+    loads = DesignLoads(external_pressure=5e6)
+    _, collapse = strategy._check_collapse(geometry, material, loads)
+    _, details = strategy._check_combined(geometry, material, loads)
+    assert details["pressure_ratio"] == pytest.approx(-5e6 / collapse["p_c"], rel=1e-12)
+
+
+def test_zero_corrosion_allowance_unchanged(strategy, material):
+    geometry = PipeGeometry(outer_diameter=0.27305, wall_thickness=0.02144)
+    _, details = strategy._check_burst(
+        geometry, material, DesignLoads(internal_pressure=10e6),
+    )
+    D, t = 0.27305, 0.02144
+    assert details["p_b"] == pytest.approx(
+        0.45 * (448e6 + 531e6) * math.log(D / (D - 2 * t)), rel=1e-15,
+    )

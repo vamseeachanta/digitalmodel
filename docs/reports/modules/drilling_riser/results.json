@@ -1080,6 +1080,18 @@
     }
   },
   "tool": {
+    "check_oversize": {
+      "clearance_mm": -5.0,
+      "margin_mm": -5.0,
+      "passes": false,
+      "required_clearance_mm": 0.0
+    },
+    "check_pass": {
+      "clearance_mm": 15.0,
+      "margin_mm": 2.3000000000000007,
+      "passes": true,
+      "required_clearance_mm": 12.7
+    },
     "clearance_mm": 15.0,
     "f10_minimum_id": "ValueError: minimum riser ID is not finite: the inputs overflow the float range",
     "f10_spacing": "ValueError: spacing requirement is not finite: the inputs overflow the float range",
@@ -1128,7 +1140,8 @@
     "f1_negative_demand": "ValueError: min_top_tension_kn must be finite and nonnegative, got -5.0",
     "f1_negative_n_fail": "ValueError: n_fail must be >= 0, got -1",
     "f2_fractional_n_fail": "ValueError: n_fail must be a whole number, got 1.5",
-    "f3_depth_share_1_5_kn": -200.0,
+    "f3_depth_share_1_5": "ValueError: depth_factor must be in [0.0, 1.0], got 1.5",
+    "f4_fractional_count": "TypeError: count must be an integer, got 1.5",
     "flat_screen_kn": 625.0,
     "net_submerged_kn": 500.0,
     "system_factor": 1.3333333333333333,

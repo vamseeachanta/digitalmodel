@@ -1,0 +1,356 @@
+{
+  "base": {
+    "capex_base_from_estimate_capex_usd_bn": {
+      "Dry_Tree_Unit": 6.694,
+      "FPSO": 9.483,
+      "Semi": 7.809,
+      "Spar": 5.578,
+      "Subsea_Tieback": 2.205,
+      "TLP": 4.462
+    },
+    "governing_axis": "capex",
+    "hosts": {
+      "Dry_Tree_Unit": {
+        "capex_line_items_usd_bn": {
+          "contingency": 1.0443,
+          "drilling_completion": 1.7404,
+          "eng_pm": 0.2678,
+          "hull": 1.7404,
+          "installation": 0.3347,
+          "surf": 0.9372,
+          "topsides": 1.9413,
+          "total": 8.0061
+        },
+        "capex_source": "derived_fraction_of_base",
+        "capex_usd_bn": 8.0061,
+        "composite": 61.25,
+        "gated": false,
+        "intervention_index": 12.0,
+        "norm": {
+          "capex": 38.32,
+          "intervention": 100.0,
+          "rig_days": 100.0,
+          "schedule": 7.69
+        },
+        "rig_days": 744.8,
+        "schedule_weeks": 371.0,
+        "suitability": 94.8,
+        "weighted_axis_score": 55.33
+      },
+      "FPSO": {
+        "capex_line_items_usd_bn": {
+          "contingency": 1.4793,
+          "drilling_completion": 1.4224,
+          "eng_pm": 0.3793,
+          "hull": 2.8449,
+          "installation": 0.4742,
+          "surf": 2.0863,
+          "topsides": 2.6552,
+          "total": 11.3416
+        },
+        "capex_source": "derived_fraction_of_base",
+        "capex_usd_bn": 11.3416,
+        "composite": 23.92,
+        "gated": false,
+        "intervention_index": 18.0,
+        "norm": {
+          "capex": 0.0,
+          "intervention": 28.57,
+          "rig_days": 29.41,
+          "schedule": 0.0
+        },
+        "rig_days": 836.0,
+        "schedule_weeks": 384.0,
+        "suitability": 94.0,
+        "weighted_axis_score": 11.55
+      },
+      "Semi": {
+        "capex_line_items_usd_bn": {
+          "contingency": 1.2182,
+          "drilling_completion": 1.7961,
+          "eng_pm": 0.3124,
+          "hull": 1.5618,
+          "installation": 0.3905,
+          "surf": 1.5618,
+          "topsides": 2.4989,
+          "total": 9.3397
+        },
+        "capex_source": "derived_fraction_of_base",
+        "capex_usd_bn": 9.3397,
+        "composite": 39.37,
+        "gated": false,
+        "intervention_index": 17.4,
+        "norm": {
+          "capex": 23.0,
+          "intervention": 35.71,
+          "rig_days": 58.82,
+          "schedule": 15.38
+        },
+        "rig_days": 798.0,
+        "schedule_weeks": 358.0,
+        "suitability": 94.5,
+        "weighted_axis_score": 29.65
+      },
+      "Spar": {
+        "capex_line_items_usd_bn": {
+          "contingency": 0.8701,
+          "drilling_completion": 1.3387,
+          "eng_pm": 0.2231,
+          "hull": 1.3945,
+          "installation": 0.2789,
+          "surf": 1.004,
+          "topsides": 1.5618,
+          "total": 6.6711
+        },
+        "capex_source": "derived_fraction_of_base",
+        "capex_usd_bn": 6.6711,
+        "composite": 64.53,
+        "gated": false,
+        "intervention_index": 12.6,
+        "norm": {
+          "capex": 53.66,
+          "intervention": 92.86,
+          "rig_days": 76.47,
+          "schedule": 23.08
+        },
+        "rig_days": 775.2,
+        "schedule_weeks": 345.0,
+        "suitability": 94.5,
+        "weighted_axis_score": 59.24
+      },
+      "Subsea_Tieback": {
+        "capex_line_items_usd_bn": {
+          "contingency": 0.344,
+          "drilling_completion": 0.6174,
+          "eng_pm": 0.0882,
+          "hull": 0.0,
+          "installation": 0.1544,
+          "surf": 1.2128,
+          "topsides": 0.2205,
+          "total": 2.6373
+        },
+        "capex_source": "derived_fraction_of_base",
+        "capex_usd_bn": 2.6373,
+        "composite": 59.87,
+        "gated": false,
+        "intervention_index": 20.4,
+        "norm": {
+          "capex": 100.0,
+          "intervention": 0.0,
+          "rig_days": 0.0,
+          "schedule": 100.0
+        },
+        "rig_days": 874.0,
+        "schedule_weeks": 215.0,
+        "suitability": 59.1,
+        "weighted_axis_score": 60.0
+      },
+      "TLP": {
+        "capex_line_items_usd_bn": {
+          "contingency": 0.6961,
+          "drilling_completion": 1.1155,
+          "eng_pm": 0.1785,
+          "hull": 0.9816,
+          "installation": 0.2231,
+          "surf": 0.8032,
+          "topsides": 1.3386,
+          "total": 5.3366
+        },
+        "capex_source": "derived_fraction_of_base",
+        "capex_usd_bn": 5.3366,
+        "composite": 73.81,
+        "gated": false,
+        "intervention_index": 12.0,
+        "norm": {
+          "capex": 68.99,
+          "intervention": 100.0,
+          "rig_days": 88.24,
+          "schedule": 30.77
+        },
+        "rig_days": 760.0,
+        "schedule_weeks": 332.0,
+        "suitability": 95.0,
+        "weighted_axis_score": 70.07
+      }
+    },
+    "order": [
+      "TLP",
+      "Spar",
+      "Dry_Tree_Unit",
+      "Subsea_Tieback",
+      "Semi",
+      "FPSO"
+    ],
+    "params_basis": "generic_gom_2024",
+    "rig_day_source": "generic GoM default",
+    "selected": "TLP",
+    "weights": {
+      "capex": 0.35,
+      "intervention": 0.25,
+      "rig_days": 0.15,
+      "schedule": 0.25
+    }
+  },
+  "case": {
+    "distance_to_infra_km": 80.0,
+    "fluid_type": "oil",
+    "name": "Demo",
+    "production_capacity_bopd": 120000.0,
+    "reservoir_size_mmbbl": 300.0,
+    "water_depth_m": 1500.0,
+    "well_count": 8
+  },
+  "probes": {
+    "gated_dtu_in": {
+      "composite": {
+        "Dry_Tree_Unit": 0.0,
+        "FPSO": 23.92,
+        "Semi": 38.75,
+        "Spar": 0.0,
+        "Subsea_Tieback": 59.87,
+        "TLP": 73.81
+      },
+      "gated": {
+        "Dry_Tree_Unit": true,
+        "FPSO": false,
+        "Semi": false,
+        "Spar": true,
+        "Subsea_Tieback": false,
+        "TLP": false
+      },
+      "governing_axis": "intervention",
+      "order": [
+        "TLP",
+        "Subsea_Tieback",
+        "Semi",
+        "FPSO",
+        "Dry_Tree_Unit",
+        "Spar"
+      ],
+      "weighted": {
+        "Dry_Tree_Unit": 55.33,
+        "FPSO": 11.55,
+        "Semi": 29.65,
+        "Spar": 59.24,
+        "Subsea_Tieback": 60.0,
+        "TLP": 70.07
+      }
+    },
+    "gated_dtu_out": {
+      "composite": {
+        "FPSO": 24.42,
+        "Semi": 39.75,
+        "Spar": 0.0,
+        "Subsea_Tieback": 59.87,
+        "TLP": 75.31
+      },
+      "gated": {
+        "FPSO": false,
+        "Semi": false,
+        "Spar": true,
+        "Subsea_Tieback": false,
+        "TLP": false
+      },
+      "governing_axis": "intervention",
+      "order": [
+        "TLP",
+        "Subsea_Tieback",
+        "Semi",
+        "FPSO",
+        "Spar"
+      ],
+      "weighted": {
+        "FPSO": 12.14,
+        "Semi": 30.82,
+        "Spar": 60.77,
+        "Subsea_Tieback": 60.0,
+        "TLP": 71.84
+      }
+    },
+    "negative_capex_weight": {
+      "composite": {
+        "Dry_Tree_Unit": 5.47,
+        "FPSO": -13.96,
+        "Semi": 17.59,
+        "Spar": 46.24,
+        "Subsea_Tieback": 191.01,
+        "TLP": 70.26
+      },
+      "gated": {
+        "Dry_Tree_Unit": false,
+        "FPSO": false,
+        "Semi": false,
+        "Spar": false,
+        "Subsea_Tieback": false,
+        "TLP": false
+      },
+      "governing_axis": "intervention",
+      "order": [
+        "Subsea_Tieback",
+        "TLP",
+        "Spar",
+        "Semi",
+        "Dry_Tree_Unit",
+        "FPSO"
+      ],
+      "weighted": {
+        "Dry_Tree_Unit": -10.29,
+        "FPSO": -33.01,
+        "Semi": 4.01,
+        "Spar": 37.73,
+        "Subsea_Tieback": 214.29,
+        "TLP": 65.89
+      }
+    },
+    "single_candidate": {
+      "composite": {
+        "TLP": 99.25
+      },
+      "gated": {
+        "TLP": false
+      },
+      "governing_axis": "n/a (single candidate)",
+      "order": [
+        "TLP"
+      ],
+      "weighted": {
+        "TLP": 100.0
+      }
+    },
+    "unknown_weight_key": {
+      "composite": {
+        "Dry_Tree_Unit": 45.58,
+        "FPSO": 20.65,
+        "Semi": 30.97,
+        "Spar": 47.74,
+        "Subsea_Tieback": 42.87,
+        "TLP": 53.96
+      },
+      "gated": {
+        "Dry_Tree_Unit": false,
+        "FPSO": false,
+        "Semi": false,
+        "Spar": false,
+        "Subsea_Tieback": false,
+        "TLP": false
+      },
+      "governing_axis": "capex",
+      "order": [
+        "TLP",
+        "Spar",
+        "Dry_Tree_Unit",
+        "Subsea_Tieback",
+        "Semi",
+        "FPSO"
+      ],
+      "weighted": {
+        "Dry_Tree_Unit": 36.89,
+        "FPSO": 7.7,
+        "Semi": 19.76,
+        "Spar": 39.49,
+        "Subsea_Tieback": 40.0,
+        "TLP": 46.72
+      }
+    }
+  }
+}
