@@ -1,13 +1,14 @@
 """Replay reviewed examples against isolated copies of the real MCP contracts."""
 
 import importlib.util
+import os
 import runpy
-import shutil
 import sys
 import textwrap
 import threading
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -198,18 +199,197 @@ def test_refuse_unsafe_candidate(tmp_path, monkeypatch, changes):
 
 def test_restore_table_if_second_replacement_fails(tmp_path, monkeypatch):
     table, test, _ = isolate(tmp_path, monkeypatch, "ported", "monthly_rate")
-    before = {p: p.read_text(encoding="utf-8") for p in (table, test)}
-    replace = Path.replace
+    raw = {p: p.read_bytes() for p in (table, test)}  # bytes: CRLF must survive
+    before = {p: data.decode("utf-8") for p, data in raw.items()}
+    link = os.link
 
-    def fail_second(path, target):
-        if target == test:
+    def fail_second(source, target):
+        if Path(target) == test and not Path(source).name.endswith(".original"):
             raise OSError("cannot replace test")
-        return replace(path, target)
+        return link(source, target)
 
-    monkeypatch.setattr(Path, "replace", fail_second)
+    monkeypatch.setattr(os, "link", fail_second)
     with pytest.raises(OSError, match="cannot replace test"):
         bindings.write_pair(before, {p: "replacement" for p in before})
-    assert all(p.read_text(encoding="utf-8") == before[p] for p in before)
+    assert {p: p.read_bytes() for p in raw} == raw
+    assert not list(tmp_path.glob("*.conflict"))
+
+
+def save_during_install(monkeypatch, after, edit):
+    """Run edit() once, right after write_pair links the draft for the file `after`."""
+    link = os.link
+
+    def link_then_edit(source, target):
+        link(source, target)
+        if Path(target) == after and not edit.done:
+            edit.done = True
+            edit()
+
+    edit.done = False
+    monkeypatch.setattr(os, "link", link_then_edit)
+
+
+def test_manual_save_between_replacements_is_kept(tmp_path, monkeypatch):
+    """Second reader, round 3: an assertion saved after the YAML swap was erased."""
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    before = table.read_bytes()
+    authored = b"\n\ndef test_authored():\n    assert True\n"
+
+    def save():
+        with open(test, "ab") as handle:
+            handle.write(authored)
+
+    saved = test.read_bytes() + authored
+    save_during_install(monkeypatch, table, save)
+    with pytest.raises(ValueError, match="changed during generation"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert (table.read_bytes(), test.read_bytes()) == (before, saved)
+    assert not list(tmp_path.glob("*.conflict"))
+
+
+def test_save_through_open_handle_is_kept(tmp_path, monkeypatch):
+    """An editor holding the old file open writes into it after the first check."""
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    before = table.read_bytes()
+    handle = open(test, "ab")  # opened before generation renames the file aside
+    authored = b"\n# saved through an open handle\n"
+    saved = test.read_bytes() + authored
+
+    def save():
+        handle.write(authored)
+        handle.close()
+
+    save_during_install(monkeypatch, test, save)
+    with pytest.raises(ValueError, match="changed during generation"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert (table.read_bytes(), test.read_bytes()) == (before, saved)
+
+
+def test_new_file_saved_at_path_is_kept(tmp_path, monkeypatch):
+    """A save that recreates the path after the rename is never overwritten."""
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    before = table.read_bytes()
+    theirs = test.read_bytes() + b"\n# saved by an editor that rewrites the file\n"
+    replace = os.replace
+
+    def replace_then_save(source, target):
+        replace(source, target)
+        if Path(source) == test:
+            test.write_bytes(theirs)
+
+    monkeypatch.setattr(os, "replace", replace_then_save)
+    with pytest.raises(ValueError, match="changed during generation|exists"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert (table.read_bytes(), test.read_bytes()) == (before, theirs)
+    assert not list(tmp_path.glob("*.conflict"))  # the original was unedited
+
+
+def test_edited_original_is_kept_when_path_is_taken(tmp_path, monkeypatch):
+    """Both an edited original and a new file at the path survive, one as .conflict."""
+    table, test, _ = isolate(
+        tmp_path, monkeypatch, "ported", "absolute_stability_margin"
+    )
+    handle = open(test, "ab")
+    replace = os.replace
+    theirs = b"# new file\n"
+
+    def replace_then_save(source, target):
+        replace(source, target)
+        if Path(source) == test:
+            handle.write(b"# edited original\n")
+            handle.close()
+            test.write_bytes(theirs)
+
+    monkeypatch.setattr(os, "replace", replace_then_save)
+    with pytest.raises(ValueError, match="kept other versions"):
+        bindings.generate(EXAMPLE, dry=False)
+    assert test.read_bytes() == theirs
+    (conflict,) = tmp_path.glob(test.name + ".*.conflict")
+    assert conflict.read_bytes().endswith(b"# edited original\n")
+
+
+FINITE_VALUES = {
+    "path": "digitalmodel.common.validate.finite_values",
+    "tool": "finite_values",
+    "issue": 1,
+    "standard": "none",
+    "source": "second reader, round 3",
+    "units": {"name": "text", "values": "N/m", "output": "N/m"},
+    "limits": {"refused": "NaN"},
+    "selectors": "result",
+    "output": "loads",
+}
+
+
+@pytest.mark.parametrize("reference", [625, 0, -1000, 12345])
+def test_empty_result_fails_any_reference(tmp_path, monkeypatch, reference):
+    """Second reader, round 3: an empty array passed against every reference."""
+    table, test, row = isolate(tmp_path, monkeypatch, "candidate", "dirlik_damage")
+    before = table.read_bytes(), test.read_bytes()
+    case = dict(FINITE_VALUES, inputs={"name": "loads", "values": []})
+    with pytest.raises(ValueError, match="does not|not one finite number"):
+        bindings.generate(save_case(tmp_path, case, expected=reference), dry=False)
+    assert (table.read_bytes(), test.read_bytes()) == before
+
+
+def test_one_value_result_still_generates(tmp_path, monkeypatch):
+    """A one-element reference list matches a one-element array result."""
+    table, test, _ = isolate(tmp_path, monkeypatch, "candidate", "dirlik_damage")
+    case = dict(FINITE_VALUES, inputs={"name": "loads", "values": [625.0]})
+    case.update(selectors=["result[0]"], output=["loads"], expected=[625.0])
+    bindings.generate(save_case(tmp_path, case), dry=False)
+    assert runpy.run_path(str(test))["ENTRIES"][-1]["expected"] == [625.0]
+
+
+@pytest.mark.parametrize(
+    ("got", "expected"),
+    [
+        (np.array([]), 625),
+        ([], [625]),
+        (np.array([625.0]), 625),  # one-element array for a scalar
+        ([625.0, 1.0], [625]),
+        (np.array([[625.0]]), [625]),  # nested
+        (None, 625),
+        (float("nan"), 625),
+        (np.float64("nan"), 625),
+        (np.timedelta64(625, "s"), 625),
+        (np.datetime64("2026-12-27"), 625),
+        (625 + 0j, 625),
+        (np.ma.masked, 625),
+        (np.ma.array([625.0], mask=[True]), [625]),
+        (True, 625),
+        (np.bool_(True), 625),
+        (625.0, True),
+        ("625", 625),
+        ({}, {"1": 625}),
+        ({2.0: 625}, {"1": 625}),
+    ],
+)
+def test_result_shape_refuses(got, expected):
+    with pytest.raises(ValueError):
+        bindings.result_shape(got, expected)
+
+
+@pytest.mark.parametrize(
+    ("got", "expected"),
+    [
+        (np.int32(625), 625),
+        (np.float64(625.0), 625),
+        (np.array(625.0), 625),  # zero-dimensional
+        (np.array([625, 1], dtype=np.int32), [625, 1]),
+        ((625.0, False), [625, False]),
+        (np.bool_(False), False),
+        ({1.0: np.int32(625)}, {"1": 625}),
+    ],
+)
+def test_result_shape_accepts(got, expected):
+    bindings.result_shape(got, expected)
 
 
 @pytest.mark.parametrize(
@@ -258,15 +438,15 @@ def test_concurrent_generation_keeps_both_additions(tmp_path, monkeypatch):
     (row_b,) = [e for e in real if e["path"].endswith(".monthly_rate")]
     case_b = save_case(tmp_path, row_b, args=[1000.0, 0.4, 0.5], kwargs={"month": 12})
     paused, resume = threading.Event(), threading.Event()
-    copy2 = shutil.copy2
+    link = os.link
 
     def pause_a(*args, **kwargs):
-        if threading.current_thread().name == "A":
+        if threading.current_thread().name == "A" and not paused.is_set():
             paused.set()
             assert resume.wait(30)
-        return copy2(*args, **kwargs)
+        return link(*args, **kwargs)
 
-    monkeypatch.setattr(shutil, "copy2", pause_a)
+    monkeypatch.setattr(os, "link", pause_a)
     errors = []
 
     def run(case):

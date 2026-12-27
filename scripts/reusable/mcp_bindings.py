@@ -35,6 +35,7 @@ import tempfile
 import textwrap
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -248,6 +249,47 @@ def candidate_bindings(row, helpers):
     return bindings
 
 
+def result_value(got, expected):
+    """Refuse a reduced value unless it is one finite real number, or a bool for a bool."""
+    if isinstance(expected, bool):
+        if type(got) not in (bool, np.bool_):
+            raise ValueError(f"result {got!r} is not a pass/fail value")
+        return
+    from digitalmodel.common import validate
+
+    try:
+        validate.finite("result", got)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"result is not one finite number: {exc}") from exc
+
+
+def result_shape(got, expected):
+    """Require one reduced value for each reference value before the tolerance check.
+
+    pytest.approx accepts every element of an empty array, so an empty or missing
+    result would otherwise pass against any reference (second reader, round 3).
+    Accepted: a scalar for a scalar reference, a list, tuple or 1-D array of equal
+    length for a list, and a mapping with the same number of keys for a mapping.
+    Each value must be a finite real scalar (validate.finite), or a bool where the
+    reference is a bool. NaN, None, complex, datetime, timedelta, masked and
+    nested or empty values are refused.
+    """
+    if isinstance(expected, dict):
+        if not isinstance(got, dict) or len(got) != len(expected):
+            raise ValueError(f"result {got!r} does not match the {len(expected)} keys")
+        pairs = [(got.get(float(key)), value) for key, value in expected.items()]
+    elif isinstance(expected, list):
+        if isinstance(got, np.ndarray) and got.ndim == 1:
+            got = list(got)
+        if type(got) not in (list, tuple) or len(got) != len(expected):
+            raise ValueError(f"result {got!r} does not hold {len(expected)} values")
+        pairs = zip(got, expected)
+    else:
+        pairs = [(got, expected)]
+    for value, reference in pairs:
+        result_value(value, reference)
+
+
 def update_python(source, row, name, signature, existing):
     """Splice only at module-level bindings. Leave authored code byte-for-byte intact."""
     body = ast.parse(source).body
@@ -385,6 +427,9 @@ def generate_locked(kind, name, row, dry):
         else:
             check["test_table_is_not_empty_and_unique"]()
             check["test_entry_has_every_field"](row)
+            function = row["path"].rsplit(".", 1)[-1]
+            inputs = check["PREPARE"].get(function, dict)(row["inputs"])
+            result_shape(check["REDUCE"][function](fn(**inputs)), row["expected"])
             try:
                 check["test_worked_case"](row)
             except AssertionError as exc:
@@ -407,27 +452,75 @@ def generate_locked(kind, name, row, dry):
 
 
 def write_pair(original, proposed):
-    """Stage both files, reject stale originals and restore the first if the second fails.
+    """Install both files, or leave every version another editor saved in place.
 
     Call only while holding contract_lock(), so no cooperating writer can interleave.
+    Editors do not take that lock, so each target is first renamed aside and its
+    bytes compared with what generation read; the draft is then linked into place,
+    which fails rather than overwrite a file saved meanwhile. A save through a handle
+    opened earlier lands in the renamed file, so both are compared again at the end.
+    On any difference or error every target gets back the version it held (with the
+    edit). A version that cannot be put back is kept as <name>.<random>.conflict.
+    The only window left is a write through an old handle after that last comparison.
     """
     with tempfile.TemporaryDirectory(dir=CONTRACTS) as directory:
         stage = Path(directory)
+        drafts = {}
         for target, content in proposed.items():
-            if target.read_bytes() != original[target].encode("utf-8"):
-                raise ValueError(f"{target.name} changed during generation")
-            draft = stage / target.name
-            draft.write_bytes(content.encode("utf-8"))
-            shutil.copymode(target, draft)
-        first, second = proposed
-        backup = stage / "original"
-        shutil.copy2(first, backup)
-        (stage / first.name).replace(first)
+            drafts[target] = stage / target.name
+            drafts[target].write_bytes(content.encode("utf-8"))
+            shutil.copymode(target, drafts[target])
+        moved = []
         try:
-            (stage / second.name).replace(second)
-        except OSError:
-            backup.replace(first)
+            for target in proposed:
+                backup = stage / f"{target.name}.original"
+                os.replace(target, backup)
+                moved.append((target, backup))
+                if backup.read_bytes() != original[target].encode("utf-8"):
+                    raise ValueError(f"{target.name} changed during generation")
+                try:
+                    os.link(drafts[target], target)
+                except FileExistsError as exc:
+                    raise ValueError(
+                        f"{target.name} changed during generation"
+                    ) from exc
+            for target, backup in moved:
+                if backup.read_bytes() != original[target].encode("utf-8"):
+                    raise ValueError(f"{target.name} changed during generation")
+        except BaseException as exc:
+            kept = restore(moved, drafts, original, proposed)
+            if kept:
+                raise ValueError(f"{exc}; kept other versions as {kept}") from exc
             raise
+
+
+def restore(moved, drafts, original, proposed):
+    """Give each renamed path its earlier version back; keep any version that differs."""
+    kept = []
+
+    def keep(path, base):
+        if Path(path).read_bytes() != base.encode("utf-8"):
+            handle, name = tempfile.mkstemp(
+                dir=target.parent, prefix=target.name + ".", suffix=".conflict"
+            )
+            os.close(handle)
+            os.replace(path, name)
+            kept.append(name)
+
+    for target, backup in reversed(moved):
+        try:
+            if os.path.lexists(target) and os.path.samefile(target, drafts[target]):
+                # Our draft is in place; keep it first if someone has edited it since.
+                keep(target, proposed[target])
+                os.replace(backup, target)
+                continue
+            os.link(backup, target)
+            continue
+        except OSError:
+            pass
+        # Another file now holds the path: leave it, and keep an edited original too.
+        keep(backup, original[target])
+    return kept
 
 
 def main():
