@@ -1,18 +1,18 @@
-"""Synthetic, pre-tax hand calculations for the economics report (#7104)."""
+"""Synthetic hand calculations for the economics report (#7104)."""
 
+import math
 import sys
 from dataclasses import replace
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from digitalmodel.field_development import economics as ec
 
 
 @pytest.fixture
-def scenario(monkeypatch):
-    monkeypatch.setattr(ec, "_resolve_fiscal_calculator", lambda inp: None)
-    monkeypatch.setattr(ec, "_resolve_financial_adapter", lambda: ec._numpy_financial_metrics)
+def one_year():
     return ec.EconomicsInput(
         field_name="Synthetic", host_type="TLP", water_depth_m=1000,
         production_capacity_bopd=1e6 / 365, field_life_years=1,
@@ -20,6 +20,109 @@ def scenario(monkeypatch):
         fiscal_regime=ec.FiscalRegime.US, discount_rate=0.1,
         decline_type=ec.DeclineType.HARMONIC, decline_rate=1,
     )
+
+
+@pytest.fixture
+def scenario(one_year, monkeypatch):
+    monkeypatch.setattr(ec, "_resolve_fiscal_calculator", lambda inp: None)
+    monkeypatch.setattr(ec, "_resolve_financial_adapter", lambda: ec._numpy_financial_metrics)
+    return one_year
+
+
+@pytest.mark.parametrize("model, tail", [
+    (ec.DeclineType.EXPONENTIAL, [math.exp(-1), math.exp(-2)]),
+    (ec.DeclineType.LINEAR, [0.6, 0.2]),
+])
+def test_zero_unused_shape_and_numpy_life(scenario, model, tail):
+    case = replace(scenario, field_life_years=np.int64(5), decline_type=model, b_factor=0)
+    # Three plateau years at 10 MM margin, then two years of decline.
+    flows = [-3, 5, 8, 10, 10 * tail[0], 10 * tail[1] - 1]
+    expected = sum(cf / 1.1**t for t, cf in enumerate(flows))
+    assert ec.evaluate_economics(case).metrics.npv_usd_mm == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("price, last, mirr", [(12, 2, -1 / 3), (9, -1, math.nan)])
+def test_unrecovered_investment_preserves_npv(scenario, monkeypatch, price, last, mirr):
+    # worldenergydata.fdas.core.financial uses infinity for no payback and
+    # NaN for MIRR without both signs. The one-year margin is price - 2 - 7 - 1.
+    def provider(flows, rate):
+        assert flows == pytest.approx([-3, last])
+        return {"npv": -3 + last / 1.1, "payback_years": math.inf, "mirr_annual": mirr}
+
+    monkeypatch.setattr(ec, "_resolve_financial_adapter", lambda: provider)
+    metrics = ec.evaluate_economics(replace(scenario, oil_price_usd_per_bbl=price)).metrics
+    assert metrics.npv_usd_mm == pytest.approx(-3 + last / 1.1)
+    assert metrics.payback_years is None
+    if last > 0:
+        assert metrics.mirr == pytest.approx(-1 / 3)
+    else:
+        assert metrics.mirr is None
+
+
+@pytest.mark.parametrize("name, value", [
+    ("payback_years", math.inf), ("payback_years", -math.inf),
+    ("mirr_annual", math.nan), ("mirr_annual", math.inf), ("irr_annual", math.nan),
+])
+def test_invalid_metrics_still_rejected_on_recovered_flows(scenario, monkeypatch, name, value):
+    # [-3, 5, 2] has both signs and pays back in year one.
+    result = {"npv": -3 + 5 / 1.1 + 2 / 1.21, name: value}
+    monkeypatch.setattr(ec, "_resolve_financial_adapter", lambda: lambda *args: result)
+    with pytest.raises(ValueError, match=name):
+        ec.evaluate_economics(replace(scenario, field_life_years=2))
+
+
+def test_brazil_without_schedule_is_pre_tax(one_year):
+    result = ec.evaluate_economics(replace(one_year, fiscal_regime=ec.FiscalRegime.Brazil))
+    assert "Pre-tax only" in result.basis
+    assert result.metrics.npv_usd_mm == pytest.approx(-3 + 2 / 1.1)
+    assert result.metrics.payback_years is None
+    assert result.metrics.irr == pytest.approx(-1 / 3)
+
+
+def test_five_year_us_loss_with_provider(one_year):
+    pytest.importorskip("worldenergydata.fdas")
+    pytest.importorskip("worldenergydata.eia_us.analysis.us_fiscal")
+    case = replace(one_year, field_life_years=np.int64(5), oil_price_usd_per_bbl=1,
+                   decline_type=ec.DeclineType.LINEAR, b_factor=0)
+    metrics = ec.evaluate_economics(case).metrics
+    # FederalOnshoreFiscal charges 16.67% of gross. Even before royalties,
+    # each barrel loses one dollar. The last year includes 1 MM abandonment.
+    volumes = [0, 1, 1, 1, 0.6, 0.2]
+    costs = [3, 5, 2, 0, 0, 1]
+    expected = sum(-(c + v * 1.1667) / 1.1**t
+                   for t, (c, v) in enumerate(zip(costs, volumes, strict=True)))
+    assert metrics.npv_usd_mm == pytest.approx(expected)
+    assert metrics.payback_years is None
+    assert metrics.mirr is None
+    assert metrics.irr is None
+
+
+def test_brazil_annual_dollar_schedule(one_year):
+    br = pytest.importorskip("worldenergydata.brazil_anp.analysis.field_economics")
+    schedule = br.ParticipationSchedule(
+        "USD", "annual", ((1e6, 0), (math.inf, 0.1)), "Assumed marginal bands",
+    )
+    case = replace(one_year, fiscal_regime=ec.FiscalRegime.Brazil,
+                   brazil_participation_schedule=schedule)
+    result = ec.evaluate_economics(case)
+    # ConcessionRegime illustrative royalty below 5000 bpd and corporate tax.
+    # Only the second million of the 2 MM net revenue attracts participation.
+    taxable = 2 - 12 * 0.05 - (2 - 1) * 0.1
+    assert result.metrics.npv_usd_mm == pytest.approx(-3 + taxable * (1 - 0.34) / 1.1)
+    assert result.metrics.pre_tax_npv_usd_mm == pytest.approx(-3 + 2 / 1.1)
+    assert "Fiscal adjustment applied" in result.basis
+    case.brazil_participation_schedule = replace(schedule, period="quarter")
+    with pytest.raises(ValueError, match="period"):
+        ec.evaluate_economics(case)
+
+
+def test_norway_uses_total_tax_once(one_year):
+    pytest.importorskip("worldenergydata.sodir.npv_norway")
+    result = ec.evaluate_economics(replace(one_year, fiscal_regime=ec.FiscalRegime.Norway))
+    # NorwayNPVCalculator.calculate_taxes (PRO-106) applies both rates to 2 MM.
+    assert result.metrics.npv_usd_mm == pytest.approx(-3 + 2 * (1 - 0.22 - 0.56) / 1.1)
+    assert result.metrics.pre_tax_npv_usd_mm == pytest.approx(-3 + 2 / 1.1)
+    assert result.metrics.payback_years is None
 
 
 @pytest.mark.parametrize("years, capital, flows", [

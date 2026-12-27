@@ -59,6 +59,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from importlib import import_module, resources
 from importlib.util import module_from_spec
+from numbers import Integral
 from pkgutil import iter_modules
 from typing import TYPE_CHECKING, Callable, Optional
 
@@ -67,6 +68,7 @@ import numpy as np
 from .production_profile import ProductionPeriod, _validate_number
 
 if TYPE_CHECKING:
+    from worldenergydata.brazil_anp.analysis.field_economics import ParticipationSchedule
     from worldenergydata.economics.carbon import CarbonSensitivityResult
     from worldenergydata.economics.dcf import CashFlowSchedule
 
@@ -101,7 +103,7 @@ class FiscalRegime(str, Enum):
     - US:      ``worldenergydata.eia_us``
     - Norway:  ``worldenergydata.sodir`` (78% marginal)
     - UK:      ``worldenergydata.ukcs`` (RFCT + SC + EPL)
-    - Brazil:  ``worldenergydata.brazil_anp`` (concession + PSA)
+    - Brazil:  ``worldenergydata.brazil_anp`` (illustrative concession)
     - Nigeria: ``worldenergydata.west_africa`` (deepwater PSC)
     """
 
@@ -214,6 +216,10 @@ class EconomicsInput:
     year end through field_life_years. The optional price_deck has one entry
     per producing year. Without it, oil earns the flat input price and gas
     earns zero. Production capacity remains the cost estimation basis.
+
+    Brazil is pre-tax unless a worldenergydata ParticipationSchedule is
+    supplied with currency="USD", period="annual" and band limits in dollars.
+    The concession screen does not establish statutory quarterly liability.
     """
 
     # Required
@@ -245,6 +251,7 @@ class EconomicsInput:
     reservoir_recovery_factor: float = 0.15  # Fraction of OOIP used to derive EUR
     production_profile: tuple[ProductionPeriod, ...] | None = None
     price_deck: tuple[AnnualPrices, ...] | None = None
+    brazil_participation_schedule: ParticipationSchedule | None = None
 
     def __post_init__(self) -> None:
         try:
@@ -305,8 +312,9 @@ class EconomicsInput:
                 raise ValueError(f"{name} must be positive")
         _check_discount(self.discount_rate)
         years = self.field_life_years
-        if isinstance(years, bool) or not isinstance(years, int) or years < 1:
+        if isinstance(years, bool) or not isinstance(years, Integral) or years < 1:
             raise ValueError("field_life_years must be a positive integer")
+        self.field_life_years = int(years)
         if self.price_deck is not None and (
             len(self.price_deck) != years
             or not all(isinstance(prices, AnnualPrices) for prices in self.price_deck)
@@ -327,8 +335,10 @@ class EconomicsInput:
         if not 0 < self.reservoir_recovery_factor < 1:
             raise ValueError("reservoir_recovery_factor must be in (0, 1)")
         _validate_number("b_factor", self.b_factor)
-        if not 0 < self.b_factor <= 1:
-            raise ValueError("b_factor must be in (0, 1]")
+        if self.b_factor > 1:
+            raise ValueError("b_factor must be in [0, 1]")
+        if self.decline_type == DeclineType.HYPERBOLIC and self.b_factor == 0:
+            raise ValueError("b_factor must be in (0, 1] for hyperbolic decline")
 
 
 def _check_scenario(inp: EconomicsInput) -> None:
@@ -850,7 +860,7 @@ def _resolve_fiscal_calculator(
 
     Returns a callable ``(revenue_mm, opex_mm, capex_mm, prod_rate_bpd) ->
     government_take_mm`` or ``None`` if the regime's worldenergydata module
-    is unavailable.
+    is unavailable or the Brazil participation schedule is absent.
     """
     regime = inp.fiscal_regime
 
@@ -880,14 +890,26 @@ def _resolve_fiscal_calculator(
             return _uk
 
         if regime == FiscalRegime.Brazil:
+            schedule = inp.brazil_participation_schedule
+            if schedule is None:
+                return None
             from worldenergydata.brazil_anp.analysis.field_economics import (
                 ConcessionRegime,
+                ParticipationSchedule,
             )
 
+            if not isinstance(schedule, ParticipationSchedule):
+                raise ValueError("brazil_participation_schedule requires a ParticipationSchedule")
             fiscal = ConcessionRegime()
 
             def _br(rev: float, opex: float, capex: float, pr: float) -> float:
-                return fiscal.calculate(rev, opex, capex, pr).total_government_take
+                # The schedule thresholds are in USD. The facade uses USD MM.
+                result = fiscal.calculate(
+                    rev * 1e6, opex * 1e6, capex * 1e6, pr,
+                    participation_schedule=schedule, currency="USD", period="annual",
+                )
+                _validate_number("government_take", result.total_government_take)
+                return result.total_government_take / 1e6
 
             return _br
 
@@ -917,8 +939,8 @@ def _resolve_fiscal_calculator(
                 taxable = rev - opex - capex
                 if taxable <= 0:
                     return 0.0
-                taxes = calc_obj.calculate_taxes(taxable)
-                return sum(taxes.values())
+                # The breakdown also contains both components and a unitless rate.
+                return calc_obj.calculate_taxes(taxable)["total_tax"]
 
             return _no
 
@@ -1048,6 +1070,19 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
         if not isinstance(result, dict):
             raise ValueError("financial metrics must include npv")
         _validate_number("npv", result.get("npv"), signed=True)
+        # worldenergydata.fdas reports +inf for an investment never recovered
+        # and NaN for MIRR without both signs. Confirm each against the flows.
+        result = result.copy()
+        payback = result.get("payback_years")
+        if isinstance(payback, (float, np.floating)) and np.isposinf(payback):
+            cumulative = np.cumsum(flows)
+            negative = np.flatnonzero(cumulative < 0)
+            if negative.size and np.all(cumulative[negative[0]:] < 0):
+                result["payback_years"] = None
+        mirr = result.get("mirr_annual")
+        if isinstance(mirr, (float, np.floating)) and np.isnan(mirr):
+            if not (np.any(flows > 0) and np.any(flows < 0)):
+                result["mirr_annual"] = None
         for name in ("irr_annual", "mirr_annual", "payback_years"):
             if result.get(name) is not None:
                 _validate_number(name, result[name], signed=name != "payback_years")
@@ -1092,6 +1127,11 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
         f"discount rate={inp.discount_rate:.0%}. "
         + ("Fiscal adjustment applied." if fiscal_applied else "Pre-tax only. Tax not evaluated.")
     )
+    if inp.fiscal_regime == FiscalRegime.Brazil:
+        if inp.brazil_participation_schedule is None:
+            basis += " No Brazil participation schedule supplied."
+        elif fiscal_applied:
+            basis += " Illustrative concession with an annual USD participation schedule."
 
     return EconomicsResult(
         field_name=inp.field_name,

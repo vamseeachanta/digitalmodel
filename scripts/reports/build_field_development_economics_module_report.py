@@ -23,12 +23,20 @@ CHANGES = [{
         "last 20% was omitted. Reject invalid inputs, missing NPV, failed tax "
         "calculations and unusable index factors. Identify pre-tax results."
     ),
+}, {
+    "revision": "B", "date": "2026-12-27",
+    "change": (
+        "Keep NPV when capital is never recovered. Accept NumPy integer field lives "
+        "and zero shape for exponential and linear decline. Use the Norwegian tax total "
+        "once and require an annual USD participation schedule for the Brazil tax screen."
+    ),
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in CORE] + [
     f"{PACKAGE}/production_profile.py",
     "scripts/reports/build_field_development_economics_module_report.py",
     "tests/reporting/test_field_development_economics_module_report.py",
     "tests/field_development/test_economics_screen_7104.py",
+    "tests/field_development/test_economics.py",
     "tests/field_development/test_cost_money_year.py",
     "tests/field_development/test_economics_schedule_money_year.py",
     "docs/api/_assets/brand.css",
@@ -51,7 +59,7 @@ INVENTORY = {
     "EconomicsResult": ("Field, regime, costs and metrics", "Screen with fiscal basis"),
     "internal_rates_of_return": ("Signed periodic amounts", "Distinct real rates above −1"),
     "select_internal_rate": ("Candidate rates", "Selected and other rates, or error on ambiguity"),
-    "evaluate_economics": ("EconomicsInput", "EconomicsResult, pre-tax if fiscal module absent"),
+    "evaluate_economics": ("EconomicsInput", "EconomicsResult, pre-tax if fiscal module or Brazil schedule absent"),
     "build_economics_schedule": ("Case, optional amounts [USD MM] and money year", "Pre-tax USD and tCO₂ by year"),
     "carbon_sensitivity": ("Case, discount rate and USD/tCO₂ grid", "External NPV curve"),
     "DeclineSensitivityResult": ("Sweep outputs", "Rate grid, NPVs [USD MM] and optional crossing"),
@@ -191,7 +199,7 @@ pre, code, td, li {{ overflow-wrap: anywhere; white-space: normal; }}
 nav a {{ margin-right: 1em; }}
 </style></head><body class="hs-doc"><main class="wrap">
 <header><h1>Field development economics</h1>
-<p>Synthetic field · Capital recovery at shutdown · Revision A · 2026-12-26 · Digital Model Project · Draft for review</p></header>
+<p>Synthetic field · Capital recovery at shutdown · Revision {CHANGES[-1]['revision']} · {CHANGES[-1]['date']} · Digital Model Project · Draft for review</p></header>
 <nav aria-label="Report sections"><a href="#s1">Decision</a><a href="#s3">Inputs</a>
 <a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
 <h2 id="s1">1. Summary</h2>
@@ -222,6 +230,8 @@ nav a {{ margin-right: 1em; }}
 <p class="caption">Table 4. Pre-tax results at 10% [H, S]. Calculations use full precision. The record rounds IRR to 12 decimals [T].</p>
 <h2 id="s8">8. Code review findings and limits</h2>
 <ul><li>Fixed [S, T]. The evaluator, tax basis and USD schedule now charge all capital through shutdown. An invalid fiscal charge or missing NPV stops evaluation. Missing fiscal modules leave the result explicitly pre-tax.</li>
+<li>Fixed [S, T]. The one-year case closes with a cumulative loss of 1 million USD. Payback is absent. NPV and IRR remain defined. A stream without both positive and negative flows has no modified IRR.</li>
+<li>Fiscal screens [S, T]. Norway uses the provider’s total tax once. Brazil remains pre-tax without an explicit annual USD participation schedule. The illustrative concession screen does not establish quarterly liability.</li>
 <li>Fixed [S, T]. Numeric inputs reject booleans, text and nonfinite values. None is reserved for omitted optional inputs. The assumed index interface range is 1970 to 2040 even when the provider is absent. An actual adjustment needs a positive finite factor and covered years. An unavailable index cannot relabel benchmark costs in a schedule.</li>
 <li>Open [S]. An automatically fitted decline can exceed recoverable volume if plateau production already exhausts the target. These cases specify decline directly.</li>
 <li>NOT_EVALUATED. Live index data, fiscal regimes, external carbon curves and calibrated project costs. No governing standard edition or regulatory clause is established for this synthetic decision. No licensed solver was used.</li></ul>

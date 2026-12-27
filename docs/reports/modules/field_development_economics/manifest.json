@@ -1,8 +1,8 @@
 {
   "artifacts": {
     "README.md": "0515b6f065eda6d24754064ce6f7b60127a5e5398284e609224e58a7b2766b29",
-    "changes.json": "5e32471e245b51b465266d4ffc18c63edd3e5d8a85b19ce7c87ac8a70ceb51ad",
-    "index.html": "3d63c3c644d3bbfc0cef3aad2db084cc9a8d70dc41f1c1636ae1626368318b96",
+    "changes.json": "5a159c6053aad1382a6f3e07604e95eeb2e493188c6b8f0215b987defd33b510",
+    "index.html": "43893f25d70bb7a526520b3ba44042de9eff643f427a9d589b9d4aafaa024fa0",
     "results.json": "945ab0859ecda0a68ff932b5b67bf8f6188c0301151b2272b39ae30205572d71"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -16,13 +16,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_field_development_economics_module_report.py": "f68dea6f7c34c1d380ddd10f773158c9d049563786db905f43a89e115af43602",
+    "scripts/reports/build_field_development_economics_module_report.py": "37caf100e0e073a6dfbdf59a5116fceec2bb968099687c44f44edcdadae624ad",
     "src/digitalmodel/field_development/_money_year.py": "f1629ae952fe5ca1e7a73fd2e5b3e69c82621f73aa934492facc24214d8d330d",
-    "src/digitalmodel/field_development/economics.py": "afcc4bce83212ca9b4d707a8e6de3d4ba7d0dadb88d6f099cc78ec612b62e2e3",
+    "src/digitalmodel/field_development/economics.py": "e9904195c4b6d49c5f5dcb360d907f8c5161f2251d4eab013807b31b8db506e6",
     "src/digitalmodel/field_development/production_profile.py": "aea56d61c9a7852af5f1f6f710f44aec4e9733073a169ba8a821a30cb2ba8db9",
     "tests/field_development/test_cost_money_year.py": "441748a036c87440ab3c2028e201999b8d5c8b12d47ad3e8eb9bcbad17cb51ba",
-    "tests/field_development/test_economics_schedule_money_year.py": "1c1acd5c4f3706356152f1f1c93914fcc779cb7a8456d5b9b006431388b15b70",
-    "tests/field_development/test_economics_screen_7104.py": "4c9b980aff94b20888ca6c5f5c58572eead1d8689c60864b62c2aa394b251a63",
+    "tests/field_development/test_economics.py": "1b9b43e16e211d2dbe8ca361a287e008eb85c5aab3421ad397cae57fcebbe32c",
+    "tests/field_development/test_economics_schedule_money_year.py": "6f64c663b4fcea89f2a6222a30f65848651727f7b1cd510f184ce341de399433",
+    "tests/field_development/test_economics_screen_7104.py": "c8692d7c5eb9e711b74f36ab55886558e3376fa1a42927962440a6b23a2b8a40",
     "tests/reporting/test_field_development_economics_module_report.py": "0a9eacc547273bc7a703ad1321bc2fd204a447c1c06b8feab4368dfba7fccd4d"
   }
 }
