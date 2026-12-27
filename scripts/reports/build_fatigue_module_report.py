@@ -61,7 +61,10 @@ SPEC = kit.ReportSpec(
               "Reviewed source revision moved to 3dc40ba (#4275 item U3). "
               "Response PSD calculations interpolate array power gains from the input "
               "grid and reject duplicate input frequencies, invalid transfer function "
-              "values and nonfinite results. No report result changed."}],
+              "values and nonfinite results. No report result changed."},
+             {"revision": "H", "date": "2026-12-26", "change":
+              "The reviewed revision is 3767fce, the squash merge of #6818 on main. "
+              "It holds the source files for revision G. All calculated results are unchanged."}],
     readme_intro=("inventories the public S-N, rainflow, damage and spectral API of\n"
                   "`src/digitalmodel/structural/fatigue`, works one synthetic example against\n"
                   "independent hand calculations and records finding F1, fixed for issue #6738. All inputs are\n"
