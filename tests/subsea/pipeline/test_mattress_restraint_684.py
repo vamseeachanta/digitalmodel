@@ -208,3 +208,22 @@ def test_no_line_load_and_no_uplift_needs_no_mattress():
     assert r["max_spacing_m"] is None
     assert r["utilisation"] == 0.0
     assert r["status"] == "pass"
+
+
+def test_uplift_only_with_zero_mattress_friction_is_governed_by_lift_off():
+    # Codex review of #9043: no horizontal load on line or mattress and mu_m = 0
+    # leaves no sliding demand; only the 2000 N/m net uplift loads the mattress.
+    # Lift-off at (50 - 0) x 1000 / 2000 = 25 m; at 10 m N = 50 - 20 = 30 kN.
+    args = dict(LINE, line_horizontal_load_n_per_m=0.0, line_lift_n_per_m=2500.0,
+                mattress_friction_factor=0.0, mattress_horizontal_load_kn=0.0,
+                mattress_lift_kn=0.0)
+    r = mattress_restraint_spacing(**args, spacing_m=10.0)
+    assert r["mattress_normal_force_kn"] == pytest.approx(30.0, rel=1e-12)
+    assert r["max_spacing_m"] == pytest.approx(25.0, rel=1e-12)
+    assert r["utilisation"] == pytest.approx(0.4, rel=1e-12)
+    assert r["status"] == "pass"
+    over = mattress_restraint_spacing(**args, spacing_m=30.0)
+    assert over["status"] == "fail"
+    # With its own horizontal load and no friction the mattress still slides.
+    slides = mattress_restraint_spacing(**dict(args, mattress_horizontal_load_kn=1.0), spacing_m=10.0)
+    assert slides["status"] == "fail"
