@@ -7403,23 +7403,23 @@ families:
     body_sha256: 10d3490f1cd31e4f737e7b5f22ae4b254456021db97c418cd0540c92b3f66637
   - path: &a36228ee0c7 src/digitalmodel/solvers/orcaflex/modular_generator/extractor.py
     symbol: MonolithicExtractor._extract_simulation
-    line: 398
+    line: 400
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 287a5f33eb13656cec79d36fad78cc18626d2c6e57ce12014ae1b2494cde754a
+    file_sha256: f2ba98cc85afa32db189a7ce1f68b58e0d007ad6dcf207db9852a6e9c1c43f01
     body_sha256: 57b5ee8b2ca6ef4ad4b88522d402611a8e42c0b85f82e4297598abbc349dc725
   - path: *a36228ee0c7
     symbol: MonolithicExtractor._extract_general_properties
-    line: 598
+    line: 600
     kind: writer
     what: *ae08252f3a6
     signals: *a4abe3763d9
     relation: independent
     module: solvers/orcaflex
-    file_sha256: 287a5f33eb13656cec79d36fad78cc18626d2c6e57ce12014ae1b2494cde754a
+    file_sha256: f2ba98cc85afa32db189a7ce1f68b58e0d007ad6dcf207db9852a6e9c1c43f01
     body_sha256: ed0ebecb46fc896358b90d1c73bd98b1fc6351acfed5e8f1c945b34f2fe04601
   - path: &a5eff9ae8e2 src/digitalmodel/solvers/orcaflex/modular_generator/post_validator.py
     symbol: PostGenerationValidator._check_line_type_references
@@ -14927,33 +14927,33 @@ families:
     body_sha256: 69f22adb93901e23ed545eac9bf982f0d6fc498605d03edeed5bee90ad2c0742
   - path: &ad661d9ce6f src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
     symbol: EnvironmentBuilder._build_wave_trains
-    line: 256
+    line: 259
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: b05b6cd4b264be0db847981a62e6ab3983343b504aa266bb9d902285c33b879f
+    file_sha256: 2530120a88c02e579cd90a2ef62bb99a22b55d1ef3ef27a7efadad900405eb80
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L256-L389'
+      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L259-L392'
     delegates_to:
     - {path: *ad661d9ce6f, symbol: &add176f6eaf EnvironmentBuilder._order_wave_train}
     body_sha256: 0a51bba80875e78a2e206ce5aaa074678ed5333bc4c4f5ec2ef80b439f9c1fd6
   - path: *ad661d9ce6f
     symbol: *add176f6eaf
-    line: 391
+    line: 394
     kind: function
     what: *a28b9c3911c
     signals: *ad5eef87bc0
     relation: independent
     module: solvers/orcaflex
-    file_sha256: b05b6cd4b264be0db847981a62e6ab3983343b504aa266bb9d902285c33b879f
+    file_sha256: 2530120a88c02e579cd90a2ef62bb99a22b55d1ef3ef27a7efadad900405eb80
     defects:
     - issue: 2543
       affected: not_checked
-      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L391-L425'
+      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L394-L428'
     body_sha256: 5005e37810144c5880e8539399599524cb0e22632b881f3ffa68b3d77dd18eba
   - path: *ad8129dfbc0
     symbol: CampaignSpec.from_legacy_config
@@ -16665,14 +16665,14 @@ families:
     body_sha256: c0ca0016d6848e94255ffba89351b6c1afac85b51d184ebdee61f670563fadb6
   - path: *ad661d9ce6f
     symbol: EnvironmentBuilder.build
-    line: 158
+    line: 159
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: solvers/orcaflex
-    file_sha256: b05b6cd4b264be0db847981a62e6ab3983343b504aa266bb9d902285c33b879f
-    body_sha256: c9325a9988fd7669e0b0c3c459baf8c254f83b56451459dc300fdbbb4c696392
+    file_sha256: 2530120a88c02e579cd90a2ef62bb99a22b55d1ef3ef27a7efadad900405eb80
+    body_sha256: 2742d4dd83fe7f73686403e76b7cdcaba5a80ec4658d703135884f4b69109e3c
   - path: src/digitalmodel/solvers/orcaflex/reporting/extractors/loads_extractor.py
     symbol: extract_loads
     line: 15
@@ -27074,12 +27074,12 @@ families:
     signals: []
   - path: src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
     symbol: EnvironmentBuilder._build_wave_trains
-    line: 256
+    line: 259
     kind: function
     what: Builds deterministic or spectral wave-train inputs using the respective height and period keys.
     relation: delegate
     module: solvers/orcaflex/modular_generator/builders/environment_builder.py
-    file_sha256: b05b6cd4b264be0db847981a62e6ab3983343b504aa266bb9d902285c33b879f
+    file_sha256: 2530120a88c02e579cd90a2ef62bb99a22b55d1ef3ef27a7efadad900405eb80
     body_sha256: 0a51bba80875e78a2e206ce5aaa074678ed5333bc4c4f5ec2ef80b439f9c1fd6
     signals: []
   - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
@@ -47438,21 +47438,21 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Current.validate_speed
-  line: 418
+  line: 447
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Current.validate_profile
-  line: 428
+  line: 457
   families:
   - *a7fa80f5c67
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Wind.validate_speed
-  line: 482
+  line: 511
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -50770,7 +50770,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ad661d9ce6f
   symbol: EnvironmentBuilder._build_current_profile
-  line: 427
+  line: 430
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -62621,7 +62621,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/extractor.py
   symbol: MonolithicExtractor._extract_seabed
-  line: 258
+  line: 259
   families:
   - linear-wave-kinematics
   disposition: needs_review
@@ -62642,7 +62642,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py
   symbol: Seabed
-  line: 86
+  line: 115
   families:
   - linear-wave-kinematics
   disposition: needs_review
