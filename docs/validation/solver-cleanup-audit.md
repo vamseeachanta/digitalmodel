@@ -29,6 +29,7 @@ licence release and solver reuse remain `NOT_EVALUATED` for every entry.
 | Update | 2026-12-26 | Reviewed `orcaflex-pool` (`parallel_runner.py`, `9e1d0a05e9d3`) for #5614. The runner retains outcomes after evidence, ledger or callback failures. Broken pools still shut down without waiting and the scheduler has no job census. |
 | Update | 2026-12-26 | Reviewed `openfoam-detached` (`runner.py`, `ae43af11cf7c`) for #5614. Preflight refuses detached runs on prebuilt meshes. Recording failures retain execution status. Other detached runs still signal the group and check only the root PID. |
 | Update | 2026-12-26 | Reviewed `calculix-chain` (`fem_chain.py`, `bc98d888390f`) for #5614. The solver validates thread counts, resolves the executable and limits the child environment. Mesh order can change. The timeout and return code still cover the direct child. |
+| Update | 2026-12-27 | Re-reviewed `orcawave-batch` (`orchestrator.py`, `3c3a81d76512`) after #8613 and #8881 for #5614. Phase 2 now clears `orcawave_executed` before the dry-run check, and geometry validation fails on a blank, unsubstituted or missing directory setting. The batch `subprocess.run` call, captured-output licence check, return-code check and exception handling are unchanged, so the `ROOT_ONLY` observations stand. Only the digest is renewed. |
 
 ## Scope and method
 

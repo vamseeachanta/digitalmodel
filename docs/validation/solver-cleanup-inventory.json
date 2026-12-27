@@ -120,7 +120,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py",
-          "sha256": "39b1087c1f6855fee655ebd78db7aa2550be1b009bf41284be1811562441f143"
+          "sha256": "3c3a81d76512c0b4e89af1c1ea72585282857e18a085da5c5878c563853c87c9"
         }
       ],
       "observations": {

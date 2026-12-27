@@ -13864,8 +13864,8 @@ families:
   - search: constants_or_keys
     matching_files: 88
   reconciliation:
-    matched_definitions: 1308
-    unresolved_definitions: 1258
+    matched_definitions: 1305
+    unresolved_definitions: 1255
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: wave-spectra
@@ -26172,8 +26172,8 @@ families:
   - search: constants_or_keys
     matching_files: 8556
   reconciliation:
-    matched_definitions: 919
-    unresolved_definitions: 767
+    matched_definitions: 918
+    unresolved_definitions: 766
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: &a07dc977c19 dnv-rp-e305-on-bottom-stability
@@ -26519,8 +26519,8 @@ families:
   - search: constants_or_keys
     matching_files: 518
   reconciliation:
-    matched_definitions: 554
-    unresolved_definitions: 537
+    matched_definitions: 553
+    unresolved_definitions: 536
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: linear-wave-kinematics
