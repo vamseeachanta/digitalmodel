@@ -12,6 +12,7 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -285,3 +286,35 @@ def test_native_axial_added_mass_rejects_invalid_cells(value):
     spec = _a01_with_cells("Ca", [1.0, None, value])
     with pytest.raises(ValueError, match="axial_added_mass_coefficient"):
         upgrade_spec(spec, DetectedModelType.RISER)
+
+
+def _line_type(**kwargs):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import RiserLineType
+    return RiserLineType(name="t", outer_diameter=0.3, inner_diameter=0.2,
+                         mass_per_length=0.1, bending_stiffness=1, axial_stiffness=1, **kwargs)
+
+
+@pytest.mark.parametrize("field", ["drag_diameter", "axial_added_mass_coefficient"])
+@pytest.mark.parametrize("value", [
+    np.bool_(True), np.timedelta64(1, "s"), np.ma.masked, 1 + 0j, np.nan, np.float32("inf"),
+    "abc", "", "nan", -1, np.int32(-1), [0.3],
+])
+def test_hydrodynamic_fields_refuse_invalid_values(field, value):
+    with pytest.raises(ValueError, match=field):
+        _line_type(**{field: value})
+
+
+@pytest.mark.parametrize("value", [np.int32(1), np.float64(0.3), np.array(0.3), "4e-1", 0.5])
+def test_hydrodynamic_fields_accept_real_numbers(value):
+    line = _line_type(drag_diameter=value, axial_added_mass_coefficient=value)
+    assert line.drag_diameter == line.axial_added_mass_coefficient == float(value)
+    assert type(line.drag_diameter) is float
+
+
+def test_hydrodynamic_field_zero_and_null_domain():
+    assert _line_type(axial_added_mass_coefficient=np.int32(0)).axial_added_mass_coefficient == 0
+    assert _line_type(drag_diameter=None).drag_diameter is None
+    with pytest.raises(ValueError, match="drag_diameter"):
+        _line_type(drag_diameter=0)
+    with pytest.raises(ValueError, match="axial_added_mass_coefficient"):
+        _line_type(axial_added_mass_coefficient=None)

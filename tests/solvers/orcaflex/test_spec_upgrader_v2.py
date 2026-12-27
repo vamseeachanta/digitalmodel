@@ -542,3 +542,41 @@ def test_zone_split_preserves_independent_end_override(single_riser, tmp_path, o
     line = objects["Lines"][0]
     assert len(line[SECTIONS]) == 4
     assert line[override] == 3
+
+
+DRAG_KEYS = ("NormalDragLiftDiameter", "AxialDragLiftDiameter")
+
+
+def _feet_riser(single_riser, units):
+    """Synthetic feet line type: OD 1 ft, ID 0.75 ft, native drag diameters 1.04 ft."""
+    single_riser["generic"]["general_properties"].update(units)
+    line_type = single_riser["generic"]["line_types"][0]
+    line_type.update(outer_diameter=1.0, inner_diameter=0.75)
+    line_type["properties"].update(dict.fromkeys(DRAG_KEYS, 1.04))
+    return upgrade_spec(single_riser, DetectedModelType.RISER)
+
+
+def _drag_diameters(spec, output):
+    objects = generated_mapping(spec, output)["includes/20_generic_objects.yml"]
+    return tuple(objects["LineTypes"][0][key] for key in DRAG_KEYS)
+
+
+@pytest.mark.parametrize("units", [
+    {"UnitsSystem": "User", "LengthUnits": "ft"}, {"UnitsSystem": "User"}, {"UnitsSystem": "US"},
+])
+def test_explicit_drag_diameter_requires_metre_units(single_riser, tmp_path, units):
+    upgraded = _feet_riser(single_riser, units)
+    line_type = upgraded["riser"]["line_types"][0]
+    assert _drag_diameters(upgraded, tmp_path / "omitted") == (1.04, 1.04)
+    line_type["drag_diameter"] = None
+    assert _drag_diameters(upgraded, tmp_path / "null") == (None, None)
+    line_type["drag_diameter"] = 1.04 * 0.3048  # 0.316992 m; ft output would read 0.316992 ft
+    with pytest.raises(ValueError, match="drag_diameter.*metres"):
+        generated_mapping(upgraded, tmp_path / "edited")
+
+
+@pytest.mark.parametrize("units", [{}, {"UnitsSystem": "SI"}, {"UnitsSystem": "User", "LengthUnits": "m"}])
+def test_explicit_drag_diameter_written_in_metre_units(single_riser, tmp_path, units):
+    upgraded = _feet_riser(single_riser, units)
+    upgraded["riser"]["line_types"][0]["drag_diameter"] = 0.316992
+    assert _drag_diameters(upgraded, tmp_path / "edited") == (0.316992, 0.316992)

@@ -221,6 +221,18 @@ def _restore_scalars(obj: dict, typed: Any, fields: dict[str, str]) -> None:
                 obj.pop(generic_field, None)
 
 
+def _require_metre_lengths(fallback: GenericModel, what: str) -> None:
+    """Refuse a metre-valued typed edit when the fallback lengths are not metres.
+
+    SI implies metres; User needs LengthUnits m; any other system is refused.
+    """
+    units = fallback.general_properties
+    system = units.get("UnitsSystem", "SI")
+    length_unit = units.get("LengthUnits", "m" if system == "SI" else None)
+    if system not in ("SI", "User") or length_unit != "m":
+        raise ValueError(f"{what} requires fallback lengths in metres")
+
+
 def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     """Rebuild one generic rendering view with authoritative typed values.
 
@@ -254,6 +266,10 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         _restore_scalars(template, line_type, _LINE_TYPE_FIELDS)
         # Native diameters can differ. Only an authored common value replaces both.
         if "drag_diameter" in line_type.model_fields_set:
+            # The typed value is in metres; the fallback is written in its own
+            # length units. Explicit null (OrcaFlex default '~') has no unit.
+            if line_type.drag_diameter is not None:
+                _require_metre_lengths(fallback, f"An explicit drag_diameter ({line_type.name})")
             template["properties"]["NormalDragLiftDiameter"] = line_type.drag_diameter
             template["properties"]["AxialDragLiftDiameter"] = line_type.drag_diameter
     _restore_scalars(vessels[0], riser.vessel, _VESSEL_FIELDS)
@@ -268,11 +284,7 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         for field, native in _SECTION_FIELDS.items():
             row[columns.index(native)] = getattr(section, field)
     if typed_line.buoyancy_zone is not None:
-        units = fallback.general_properties
-        system = units.get("UnitsSystem", "SI")
-        length_unit = units.get("LengthUnits", "m" if system == "SI" else None)
-        if system not in ("SI", "User") or length_unit != "m":
-            raise ValueError("An explicit buoyancy_zone requires fallback lengths in metres")
+        _require_metre_lengths(fallback, "An explicit buoyancy_zone")
     split_rows = RiserLinesBuilder._apply_buoyancy_zone(
         rows, typed_line.buoyancy_zone,
         line_type_column=columns.index("LineType"),

@@ -115,10 +115,21 @@ class RiserLineType(BaseModel):
 
     @field_validator("drag_diameter", "axial_added_mass_coefficient", mode="before")
     @classmethod
-    def _reject_boolean_hydrodynamics(cls, value):
-        if isinstance(value, bool):
-            raise ValueError("expected a number, got a boolean")
-        return value
+    def _check_hydrodynamic_domain(cls, value, info):
+        """drag_diameter: finite > 0 or None; axial Ca: finite >= 0.
+
+        Numeric text (native PyYAML 1.1 reads '4e-1' as text) is left to the
+        float field, which refuses malformed, NaN and infinite text. Every other
+        value goes through digitalmodel.common.validate, which refuses booleans,
+        NumPy booleans, timedelta64, masked, complex and date-time values.
+        """
+        if isinstance(value, str) or (value is None and info.field_name == "drag_diameter"):
+            return value
+        check = _v.positive if info.field_name == "drag_diameter" else _v.non_negative
+        try:
+            return check(info.field_name, value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def validate_diameters(self) -> "RiserLineType":
