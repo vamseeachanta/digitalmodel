@@ -28,6 +28,7 @@ from numbers import Real
 from pydantic import BaseModel, Field, field_serializer
 
 from digitalmodel.cathodic_protection import _kernels as kernel
+from digitalmodel.common import validate as _v
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION, Edition
 from digitalmodel.cathodic_protection.b401_tables import (
     AnodeEnvironment,
@@ -349,6 +350,12 @@ def recommend_inspection_interval(
     elapsed_years : float
         Years since installation.
 
+    Input domain: when the assessment is not already critical (depleted or
+    at least 90% depleted), ``design_life_years`` must be finite and
+    positive and ``elapsed_years`` finite and non-negative; booleans, NaN,
+    None, complex, timedelta and text are refused. A critical assessment is
+    returned without reading the lifetime inputs.
+
     Returns
     -------
     InspectionRecommendation
@@ -356,8 +363,9 @@ def recommend_inspection_interval(
     """
     pct = depletion_result.depletion_percentage
     remaining_life = depletion_result.remaining_life_years
-    required_life = design_life_years - elapsed_years
 
+    # Depletion evidence alone establishes the critical case, so it is
+    # returned before the lifetime inputs are read.
     if depletion_result.is_depleted or pct >= 90.0:
         return InspectionRecommendation(
             next_inspection_years=0.0,
@@ -368,7 +376,10 @@ def recommend_inspection_interval(
                 "Immediate retrofit or replacement required."
             ),
         )
-    elif remaining_life < required_life:
+    design_life_years = _v.positive("design_life_years", design_life_years)
+    elapsed_years = _v.non_negative("elapsed_years", elapsed_years)
+    required_life = design_life_years - elapsed_years
+    if remaining_life < required_life:
         return InspectionRecommendation(
             next_inspection_years=round(min(1.0, remaining_life / 3.0), 1),
             inspection_type="detailed_underwater_inspection",

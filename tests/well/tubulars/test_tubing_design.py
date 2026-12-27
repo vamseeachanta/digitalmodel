@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.well.tubulars.casing import (
@@ -286,14 +287,81 @@ def test_free_seal_hook_load(n80_278_65):
     force = math.pi / 4 * ((16 - 2.875**2) * 7020 - (16 - 2.441**2) * 4000)
     assert result["tension"].max_load == pytest.approx(97500 + force)
     assert not result["tension"].passes
+    # Evacuated collapse: 97,500 + 6.0745 in2 * 7,020 psi = 140,143 lbf on
+    # 1.812 in2 -> 77,340 psi, equivalent yield 5,077 psi, below the API 5C3
+    # regime range: collapse is not established and fails closed.
+    collapse = result["collapse"]
+    assert math.isnan(collapse.rating) and math.isnan(collapse.min_design_factor)
+    assert not collapse.passes
+    assert "not established" in collapse.load_case
+    assert collapse.max_load == pytest.approx(7020)
+
+
+def j55_yield_collapse_under_air_weight(surface_tension_lbf):
+    """Hand oracle: API TR 5C3 equivalent yield, then yield-regime collapse."""
+    area = math.pi / 4 * (3.5**2 - 2.75**2)  # 3.681554 in2, wall 0.375 in
+    ratio = surface_tension_lbf / area / 55_000
+    ypa = 55_000 * (math.sqrt(1 - 0.75 * ratio**2) - 0.5 * ratio)
+    dt = 3.5 / 0.375
+    return 2 * ypa * (dt - 1) / dt**2
+
+
+def test_evacuated_collapse_uses_air_weight_free_seal_balance():
+    # Seal bore = OD and zero tubing pressure: both end-force terms vanish,
+    # so surface tension is the air weight 12.95 * 11,000 = 142,450 lbf.
+    # 142,450 / 3.681554 = 38,692.9 psi -> Ypa 24,267.1 psi -> 4,642.95 psi
+    # against 4,400 psi surface casing pressure: DF 1.0552 < 1.10, FAIL.
+    product = build_tubing("J55", od_in=3.5, weight_ppf=12.95)
+    result = check_production_tubing(
+        product, 12.95, TubingWell(11000, 8, 5000, 4400, 3.5))["collapse"]
+    resistance = j55_yield_collapse_under_air_weight(142_450)
+    assert resistance == pytest.approx(4_642.95, abs=0.01)
+    assert result.governing_depth_ft == 0.0
+    assert result.rating == pytest.approx(resistance, rel=1e-9)
+    assert result.min_design_factor == pytest.approx(resistance / 4_400, rel=1e-9)
+    assert result.min_design_factor == pytest.approx(1.0552, abs=0.0001)
+    assert not result.passes
+
+
+def test_evacuated_end_force_adds_to_collapse_tension(n80_278_65):
+    # Bore 4 in > OD: annulus pressure on (Ap - Ao) pulls the free seal down.
+    well = TubingWell(8000, 9, 4000, 0, 4.0)
+    end = math.pi / 4 * (16 - 2.875**2) * PPG_TO_PSI_PER_FT * 9 * 8000
+    assert end == pytest.approx(22_743.2, abs=0.1)  # 6.0745 in2 * 3,744 psi
+    with_end = check_production_tubing(n80_278_65, 6.5, well)["collapse"]
+    from digitalmodel.well.tubulars.casing_design import check_collapse
+    expected = check_collapse(
+        n80_278_65, packer_fluid_annulus_profile(9, 8000), 8000,
+        weight_ppf=6.5, axial_end_force_lbf=end)
+    assert with_end.min_design_factor == pytest.approx(expected.min_design_factor)
+    air_only = check_collapse(
+        n80_278_65, packer_fluid_annulus_profile(9, 8000), 8000, weight_ppf=6.5)
+    assert with_end.min_design_factor < air_only.min_design_factor
+
+
+@pytest.mark.parametrize("end", [math.nan, math.inf, None, True, 1j, "1", np.bool_(True), np.timedelta64(1, "s"), np.float64("nan")])
+def test_collapse_end_force_domain(n80_278_65, end):
+    from digitalmodel.well.tubulars.casing_design import check_collapse
+    with pytest.raises((TypeError, ValueError)):
+        check_collapse(n80_278_65, packer_fluid_annulus_profile(9, 8000), 8000,
+                       weight_ppf=6.5, axial_end_force_lbf=end)
+
+
+def test_collapse_end_force_needs_weight(n80_278_65):
+    from digitalmodel.well.tubulars.casing_design import check_collapse
+    with pytest.raises(ValueError):
+        check_collapse(n80_278_65, packer_fluid_annulus_profile(9, 8000), 8000,
+                       axial_end_force_lbf=1000.0)
 
 
 @pytest.mark.parametrize("mode,od,weight,well,df", [
-    ("collapse", 3.5, 12.95, TubingWell(12000, 7, 1400, 5000), 4863 / 5000),
+    # Air weight 12.95 * 12,000 = 155,400 lbf -> 42,210.4 psi -> Ypa 19,988.7
+    # psi -> collapse 3,824.37 psi against 5,000 psi at surface.
+    ("collapse", 3.5, 12.95, TubingWell(12000, 7, 1400, 5000),
+     j55_yield_collapse_under_air_weight(155_400) / 5000),
     ("burst", 4.5, 12.75, TubingWell(6000, 9, 5500, 5000), 5800 / 4900),
 ])
 def test_j55_combined_load_and_burst_limit(mode, od, weight, well, df):
-    # API TR 5C3 equivalent yield 25,419 psi at 37,693 psi tension.
     result = check_production_tubing(build_tubing("J55", od_in=od, weight_ppf=weight), weight, well)[mode]
     assert result.min_design_factor == pytest.approx(df, abs=0.0002)
     assert not result.passes
@@ -312,3 +380,13 @@ def test_invalid_weight_or_factor(n80_278_65, weight, factors):
 def test_invalid_piston_inputs(n80_278_65, bore, inside, outside):
     with pytest.raises(TypeError):
         shut_in_piston_force_lbf(bore, n80_278_65, inside, outside)
+
+
+def test_collapse_end_force_accepts_numpy_integer(n80_278_65):
+    from digitalmodel.well.tubulars.casing_design import check_collapse
+    profile = packer_fluid_annulus_profile(9, 8000)
+    a = check_collapse(n80_278_65, profile, 8000, weight_ppf=6.5,
+                       axial_end_force_lbf=np.int32(5000))
+    b = check_collapse(n80_278_65, profile, 8000, weight_ppf=6.5,
+                       axial_end_force_lbf=5000.0)
+    assert a.min_design_factor == b.min_design_factor

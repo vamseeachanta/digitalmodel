@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection import anode_depletion as depletion
@@ -30,7 +31,9 @@ def sizing_input(**changes):
 
 
 def test_proximity():
-    # B401 2005, table 10-7 note 1, 20 A at end of life.
+    # 1.3 proximity factor: attribution to B401 2005 Table 10-7 note 1 is
+    # ASSUMED, pending confirmation from the authorised edition. The adapter
+    # on main already applies this factor. 20 A at end of life.
     inputs = sizing_input(stand_off_clearance_m=.2, stand_off_resistance_factor=1.3)
     result = sizing.design_cp_system(inputs, "2005")
     assert result.number_of_anodes == math.ceil(20 * .209363 * 1.3 / .25)
@@ -85,6 +88,33 @@ def test_life_shortfall():
     rec = depletion.recommend_inspection_interval(result, 20, 1)
     assert rec.urgency != "routine"
     assert "19" in rec.notes
+
+
+@pytest.mark.parametrize("design_life,elapsed", [
+    (math.nan, 1), (20, math.nan), (None, 1), (20, None), (True, 1), (20, False),
+    (math.inf, 1), (0, 0), (20, -1), (20, "1"), (20, 1j),
+    (np.timedelta64(20, "Y"), 1), (20, np.bool_(True)),
+])
+def test_lifetime_inputs_refused(design_life, elapsed):
+    # 3.11 years remaining is short of any realistic remaining design life;
+    # an invalid lifetime input must not turn the shortfall into "routine".
+    result = remaining(100, 78.1, 1, 5, .9)
+    with pytest.raises((TypeError, ValueError)):
+        depletion.recommend_inspection_interval(result, design_life, elapsed)
+
+
+def test_lifetime_numpy_integers_accepted():
+    result = remaining(100, 78.1, 1, 5, .9)
+    rec = depletion.recommend_inspection_interval(result, np.int32(20), np.int64(1))
+    assert rec.urgency == "urgent"
+
+
+@pytest.mark.parametrize("design_life,elapsed", [(None, 1), (math.nan, None)])
+def test_critical_needs_no_lifetime(design_life, elapsed):
+    # 90 of 100 kg lost: depletion evidence alone establishes "critical".
+    result = remaining(100, 10, 1, 5, .9)
+    rec = depletion.recommend_inspection_interval(result, design_life, elapsed)
+    assert rec.urgency == "critical"
 
 
 def design_family(mean=.8, years=20, exposure=None, **changes):

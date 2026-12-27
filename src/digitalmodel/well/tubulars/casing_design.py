@@ -376,7 +376,8 @@ def check_collapse(casing_product: Casing,
                    factors: DesignFactors = DesignFactors(),
                    weight_ppf: Optional[float] = None,
                    mud_ppg_for_buoyancy: Optional[float] = None,
-                   edition: str = "tr5c3_2015"
+                   edition: str = "tr5c3_2015",
+                   axial_end_force_lbf: float = 0.0
                    ) -> ModeCheckResult:
     """Collapse design-factor check: rating vs net external pressure.
 
@@ -386,7 +387,11 @@ def check_collapse(casing_product: Casing,
     string tension at each depth per API 5C3 combined loading
     (:func:`collapse_pressure_under_tension`). If supplied, ``mud_ppg_for_buoyancy``
     must be nonnegative and below steel density (65.4 ppg). Omit it to use
-    in-air weight.
+    in-air weight. ``axial_end_force_lbf`` (finite real, lbf, positive =
+    tension) is a constant force at the string bottom, such as a free-seal
+    end force, added to the weight hanging below each depth; a nonzero value
+    needs ``weight_ppf``. A net compressive axial stress gives the uniaxial
+    rating (no compression credit).
 
     ``edition`` selects the internal-pressure treatment (issue #6015):
 
@@ -418,6 +423,9 @@ def check_collapse(casing_product: Casing,
     td_ft = _v.positive("td_ft", td_ft)
     if weight_ppf is not None:
         weight_ppf = _v.non_negative("weight_ppf", weight_ppf)
+    axial_end_force_lbf = _v.finite("axial_end_force_lbf", axial_end_force_lbf)
+    if axial_end_force_lbf != 0.0 and weight_ppf is None:
+        raise ValueError("axial_end_force_lbf needs weight_ppf")
     bf = (buoyancy_factor(mud_ppg_for_buoyancy)
           if mud_ppg_for_buoyancy is not None else 1.0)
     rating = api_round_pressure_psi(casing_product.collapse_psi)
@@ -442,6 +450,7 @@ def check_collapse(casing_product: Casing,
         return _pressure_mode_result("collapse", rating, net, z,
                                      factors.collapse, external.label)
 
+    sa_end = axial_end_force_lbf / casing_product.metal_area_in2
     if weight_ppf is None:
         sa_per_ft = 0.0
         tag = "internal-pressure-derated"
@@ -454,7 +463,7 @@ def check_collapse(casing_product: Casing,
         # Full precision: a rating rounded to 10 psi is a step function of
         # depth, so a grid can miss a step and a redundant profile anchor can
         # flip the verdict (PR #6075 review).  Round for display only.
-        s = (sa_per_ft * (td_ft - depth)
+        s = (sa_per_ft * (td_ft - depth) + sa_end
              + pi_factor * float(internal.at(depth)))
         return collapse_pressure_under_tension(
             casing_product.od_in, casing_product.wt_in, yp, s)
