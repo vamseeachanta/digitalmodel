@@ -466,6 +466,10 @@ def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
                      allow_synthetic: bool = False) -> list[dict[str, Any]]:
     """Return validated rows, each with its resolved ``citation``.
 
+    Row ids must be unique, and so must each (source folder, line name) pair,
+    with the line name compared ignoring case because OrcaFlex object names
+    are case-insensitive.
+
     Raises:
         CatalogueValidationError: files, schema, references or citations fail.
     """
@@ -501,7 +505,8 @@ def load_jumper_rows(directory: str | Path = DATABASE_DIR, *,
             raise CatalogueValidationError("duplicate row id")
         seen.add(row["id"])
         # Several physical jumpers share the same production line type.
-        source_line = (row["source_dir"], row["line_name"])
+        # OrcaFlex object names are case-insensitive, so the key is casefolded.
+        source_line = (row["source_dir"], row["line_name"].casefold())
         if source_line in source_lines:
             raise CatalogueValidationError(f"duplicate source line {row['line_name']!r}")
         source_lines.add(source_line)
@@ -924,13 +929,18 @@ def to_modular_spec_shared_can(cases: list[dict[str, Any]], *,
 
     The cases must share the host (name, position after offset, heading), the
     environment and seabed, the load case and the End B can. Jumper line
-    names must be unique, and a line type name must carry one property set.
+    names must be non-empty text and unique ignoring case (OrcaFlex names are
+    case-insensitive), and a line type name must carry one property set.
     """
     if not cases:
         raise ValueError("cases must not be empty")
+    # OrcaFlex object names are case-insensitive.
     names = [case["sources"]["line_name"] for case in cases]
-    for name in names:
-        if names.count(name) > 1:
+    if any(not isinstance(name, str) or not name for name in names):
+        raise TypeError("jumper line names must be non-empty text")
+    folded = [name.casefold() for name in names]
+    for name, key in zip(names, folded):
+        if folded.count(key) > 1:
             raise ValueError(f"duplicate jumper {name!r}: each jumper is written once")
     first = cases[0]
     host_keys = ("host_name", "host_position_m", "host_heading_deg")

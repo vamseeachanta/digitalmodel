@@ -395,6 +395,22 @@ def test_repeated_source_line_with_another_id_is_refused(tmp_path):
         load_jumper_rows(target)
 
 
+@pytest.mark.parametrize("name", ["product n in", "PRODUCT N IN", "Product n In"])
+def test_source_line_differing_only_in_case_is_refused(tmp_path, name):
+    """OrcaFlex names are case-insensitive: a recased copy is the same jumper."""
+    target = _copy(tmp_path)
+    path = target / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    original = next(r for r in data["records"] if r["line_name"] == "Product N In")
+    clone = copy.deepcopy(original)
+    clone["id"] = f"{original['id']}-copy"
+    clone["line_name"] = name
+    data["records"].append(clone)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(CatalogueValidationError, match="duplicate source line"):
+        load_jumper_rows(target)
+
+
 @pytest.mark.parametrize("bad", [None, True, "9.5", math.nan, math.inf, -math.inf])
 def test_host_coordinate_refused_before_offset(rows, bad):
     row = copy.deepcopy(rows[-1])

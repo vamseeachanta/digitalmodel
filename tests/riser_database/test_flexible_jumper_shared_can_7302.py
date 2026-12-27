@@ -111,6 +111,21 @@ def test_refuses_duplicate_jumpers_and_an_empty_list(cases, tower):
         to_modular_spec_shared_can([], tower=tower)
 
 
+def test_refuses_a_jumper_name_differing_only_in_case(cases, tower):
+    recased = copy.deepcopy(cases[1])
+    recased["sources"]["line_name"] = recased["sources"]["line_name"].swapcase()
+    with pytest.raises(ValueError, match="duplicate jumper"):
+        to_modular_spec_shared_can([cases[0], cases[1], recased], tower=tower)
+
+
+@pytest.mark.parametrize("bad", [None, "", 7, True])
+def test_refuses_a_jumper_name_that_is_not_text(cases, tower, bad):
+    other = copy.deepcopy(cases)
+    other[1]["sources"]["line_name"] = bad
+    with pytest.raises(TypeError, match="line names"):
+        to_modular_spec_shared_can(other, tower=tower)
+
+
 def test_refuses_a_line_type_name_with_two_property_sets(cases, tower):
     other = copy.deepcopy(cases)
     props = other[1]["materials"]["line_types"].pop("Gas Inject")
