@@ -180,7 +180,9 @@ def golden_workflow_test(
 
     golden = json.loads(golden_path.read_text())
     expected_hash = _golden_result_hash(golden)
-    actual_hash = env.determinism["result_hash"]
+    actual_hash = env.determinism.get("result_hash")
+    if not all(isinstance(h, str) and h.strip() for h in (actual_hash, expected_hash)):
+        raise AssertionError(f"{workflow_id}: missing or invalid result_hash")
     if actual_hash != expected_hash:
         raise AssertionError(
             diff_results(_golden_result_payload(golden), env.result)

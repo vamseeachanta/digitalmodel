@@ -919,3 +919,19 @@ class TestGenerateExecutiveWarnings:
         assert isinstance(warnings, list)
         for w in warnings:
             assert isinstance(w, str)
+
+
+def test_first_heave_root_inside_same_sign_interval():
+    # Linear A(0.8) = 1100 te. 0.8² * (1000 + 1100) = 1344 kN/m.
+    hs = _make_hydrostatic(mass=1000, c33=1344)
+    periods = compute_natural_periods(hs, {"heave": [2000, 200, 200]}, [0.6, 1, 1.2])
+    assert periods["heave"] == pytest.approx(2 * math.pi / 0.8)
+
+
+def test_damping_coupling_without_added_mass():
+    damping = np.zeros((1, 6, 6))
+    damping[0, 0, 0] = damping[0, 2, 2] = 100
+    damping[0, 0, 2] = damping[0, 2, 0] = 30
+    assert compute_coupling_significance({}, {}, damping_full=damping) == {
+        "B_13": 0.3, "B_31": 0.3,
+    }

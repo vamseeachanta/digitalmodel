@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from enum import Enum
 from pathlib import Path
 from typing import Any, Optional
@@ -212,6 +213,16 @@ class ResolverInputs(BaseModel):
     inertia_mode: str = "free_floating"
     estimate_inertia: bool = Field(default=False, strict=True)
 
+    @field_validator("water_depth", mode="before")
+    @classmethod
+    def check_depth(cls, value):
+        if value is not None and not isinstance(value, str):
+            try:
+                return validate.real("water_depth", value)
+            except TypeError as exc:
+                raise ValueError(str(exc)) from exc
+        return value
+
 
 class ResolverConfig(BaseModel):
     """Configuration for default and lookup resolution behaviour."""
@@ -337,6 +348,7 @@ def _resolve_environment(
         env["water_depth"] = inputs.water_depth
     if "water_depth" not in env:
         raise ValueError("water_depth is required")
+    env["water_depth"] = ResolverInputs.check_depth(env["water_depth"])
     if "water_density" not in env:
         env["water_density"] = config.water_density
         ledger.record(
@@ -422,6 +434,8 @@ def _resolve_solver_options(
     solver = _nested(data, "solver_options")
 
     solve_type = OUTCOME_SOLVE_TYPE.get(outcome)
+    if solve_type is not None and solver.get("solve_type", solve_type) != solve_type:
+        raise ValueError(f"{outcome.value} requires solve_type={solve_type!r}")
     if solve_type is not None and "solve_type" not in solver:
         solver["solve_type"] = solve_type
         ledger.record(
@@ -487,6 +501,15 @@ def _resolve_inertia(
     # Treat YAML null the same as omission for optional template fields.
     inertia = vessel["inertia"] = {k: v for k, v in inertia.items() if v is not None}
     inertia.setdefault("mode", inputs.inertia_mode)
+    if "mass" in inertia:
+        mass = inertia["mass"]
+        try:
+            # YAML can deliver scientific notation as text.
+            inertia["mass"] = validate.positive(
+                "vessel.inertia.mass", float(mass) if isinstance(mass, str) else mass
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError("vessel.inertia.mass must be a positive finite number") from exc
     missing = _missing_explicit_inertia(inertia)
     if missing and not inputs.estimate_inertia:
         raise MissingInertiaError(missing)
@@ -497,9 +520,10 @@ def _resolve_inertia(
             raise ValueError("metadata.tags must be a list")
         if INERTIA_ESTIMATE_TAG not in tags:
             metadata["tags"] = [*tags, INERTIA_ESTIMATE_TAG]
+    midships_x = None
     if missing and dims is None:
         geometry = _nested(vessel, "geometry")
-        dims = _derive_dimensions_from_mesh(geometry["mesh_file"], geometry, ledger)
+        dims, midships_x = _derive_dimensions_from_mesh(geometry["mesh_file"], geometry, ledger)
 
     if "mass" not in inertia:
         # Only consult the hull lookup when mass actually needs resolving, so a
@@ -517,7 +541,7 @@ def _resolve_inertia(
         )
         lookup_values = _lookup_values(dims, hull_lookup, config, ledger, rho)
         mass, source, confidence, reference, basis = _mass_from_sources(
-            dims, lookup_values, config, rho
+            dims, lookup_values, rho
         )
         inertia["mass"] = mass
         ledger.record(
@@ -533,6 +557,8 @@ def _resolve_inertia(
         if dims is None:
             raise ValueError("dimensions are required to estimate centre_of_gravity")
         cog = estimate_cog_from_dimensions(dims)
+        if midships_x is not None:
+            cog[0] = midships_x
         inertia["centre_of_gravity"] = cog
         ledger.record(
             "vessel.inertia.centre_of_gravity",
@@ -637,7 +663,7 @@ def _lookup_values(
     exceeds the target's own box. A built-in without a Cb (a semi-submersible,
     whose L x B x T box encloses open water) has no mass to give: the caller must
     supply displacement_t or block_coefficient, otherwise MissingInertiaError.
-    Other records give their displacement unscaled, as before.
+    Catalogue displacement scales with the three target-to-source dimensions.
     """
     rho = validate.positive("water_density", rho)
     if dims is None:
@@ -664,7 +690,10 @@ def _lookup_values(
         else Confidence.MEDIUM
     )
     entry = match.matched_entry
-    displacement_t = _entry_value(entry, "displacement_t")
+    displacement_t = (
+        entry.profile.displacement if match.source == "catalog"
+        else _entry_value(entry, "displacement_t")
+    )
     builtin = match.source == "builtin"
     cb = _entry_value(entry, "block_coefficient") if builtin else None
     if displacement_t is None:
@@ -696,24 +725,23 @@ def _lookup_values(
                 "x water density x target L x B x T"
             ),
         }
+    scale = math.prod(match.scaling_factors.get(axis, 1.0) for axis in ("loa", "beam", "draft"))
     return {
-        "mass": float(displacement_t) * 1000.0,
+        "mass": float(displacement_t) * 1000.0 * scale,
         "confidence": confidence,
         "reference": match.hull_id,
-        "basis": "Mass from gated nearest-neighbour hull lookup",
+        "basis": "Catalogue displacement scaled by target/source box volume",
     }
 
 
 def _mass_from_sources(
     dims: PrincipalDimensions | None,
     lookup_values: dict[str, Any] | None,
-    config: ResolverConfig,
     rho: float,
 ) -> tuple[float, AssumptionSource, Confidence, str | None, str]:
     """Mass in kg; ``rho`` is the spec's water density (kg/m^3, finite, > 0).
 
-    The supplied-Cb route uses ``rho``; the 0.65 fallback estimate keeps the
-    config density, as on main.
+    Both supplied and estimated block coefficients use the resolved density.
     """
     rho = validate.positive("water_density", rho)
     # A displacement or Cb the caller supplied wins over any hull record.
@@ -749,7 +777,7 @@ def _mass_from_sources(
     )
 
     return (
-        estimate_mass_from_dimensions(dims, config.water_density),
+        estimate_mass_from_dimensions(dims, rho),
         AssumptionSource.ESTIMATED_FROM_DATA,
         Confidence.MEDIUM,
         "estimate_mass_from_dimensions",
@@ -761,7 +789,7 @@ def _derive_dimensions_from_mesh(
     mesh_file: str,
     geometry: dict[str, Any],
     ledger: AssumptionLedger,
-) -> PrincipalDimensions:
+) -> tuple[PrincipalDimensions, float]:
     units = geometry.get("length_units", "m")
     symmetry = SymmetryType(geometry.get("symmetry", SymmetryType.NONE.value))
     waterline_z = geometry.get("waterline_z", 0.0)
@@ -772,11 +800,13 @@ def _derive_dimensions_from_mesh(
     xs = [p[0] * factor for p in points]
     ys = [p[1] * factor for p in points]
     zs = [p[2] * factor for p in points]
-    waterline = float(waterline_z) * factor
+    waterline = float(waterline_z)  # VesselGeometry already specifies metres.
+    midships_x = (min(xs) + max(xs)) / 2
     loa = max(xs) - min(xs)
     beam = max(ys) - min(ys)
     if symmetry in (SymmetryType.YZ, SymmetryType.XZ_YZ):
         loa *= 2.0
+        midships_x = 0.0
     if symmetry in (SymmetryType.XZ, SymmetryType.XZ_YZ):
         beam *= 2.0
     submerged = [z for z in zs if z <= waterline + 1e-9]
@@ -797,7 +827,7 @@ def _derive_dimensions_from_mesh(
         reference=str(mesh_file),
         impact=5,
     )
-    return dims
+    return dims, midships_x
 
 
 def _read_mesh_points(path: Path) -> list[tuple[float, float, float]]:

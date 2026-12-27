@@ -222,3 +222,11 @@ def test_buckling_reference_golden_via_template():
     assert env.determinism["result_hash"] == json.loads(
         (GOLDENS / "buckling_parametric.json").read_text()
     )["result_hash"]
+
+
+@pytest.mark.parametrize("missing", [None, "", " "])
+def test_missing_hash_cannot_match(tmp_path, missing):
+    golden = tmp_path / "reference.json"
+    golden.write_text(json.dumps({"result_hash": missing} if missing is not None else {}))
+    with pytest.raises(AssertionError, match="hash"):
+        golden_workflow_test("wf", golden, runner=_fake_runner(_make_envelope(result_hash=missing)))

@@ -66,20 +66,28 @@ class ResultExtractor:
         Returns an ExtractionResult with success=False and a descriptive
         error_message if any step fails.
         """
-        if run_result.status == RunStatus.FAILED:
+        if run_result.status != RunStatus.COMPLETED:
             return ExtractionResult(
                 success=False,
-                error_message=f"Run failed: {run_result.error_message or 'unknown'}",
+                error_message=f"Run {run_result.status.value}: {run_result.error_message or 'not completed'}",
+            )
+        if run_result.diffraction_results is not None:
+            return ExtractionResult(
+                success=True, results=run_result.diffraction_results, model_file=run_result.owr_path,
             )
 
-        if run_result.output_dir is None:
+        model_file = run_result.data_file
+        if model_file is None and run_result.owr_path is not None:
+            return ExtractionResult(success=False, error_message="No model file recorded with OWR results")
+        if model_file is None and run_result.output_dir is None:
             return ExtractionResult(
                 success=False,
                 error_message="RunResult has no output_dir set",
             )
 
-        model_file = self.find_model_file(run_result.output_dir)
         if model_file is None:
+            model_file = self.find_model_file(run_result.output_dir)
+        if model_file is None or not model_file.is_file():
             return ExtractionResult(
                 success=False,
                 error_message=f"No model file found in {run_result.output_dir}",

@@ -147,3 +147,34 @@ class TestLayoutCorrectness:
         content = path.read_text()
         assert "Surge" in content or "SURGE" in content
         assert "Yaw" in content or "YAW" in content
+
+
+def test_radian_roll_amplitude(mock_diffraction_results, tmp_path):
+    import math
+
+    roll = mock_diffraction_results.raos.roll
+    roll.unit = "rad/m"
+    roll.magnitude[:] = 0.1
+    plotter = RAOPlotter(mock_diffraction_results, tmp_path)
+    fig = plotter._create_amplitude_figure(None)
+    trace = next(trace for trace in fig.data if trace.yaxis == "y4")
+    assert trace.y[0] == pytest.approx(math.degrees(0.1))
+    assert roll.magnitude[0, 0] == 0.1
+
+
+def test_heading_axis_filters_both_views(mock_diffraction_results, tmp_path, monkeypatch):
+    import numpy as np
+
+    for dof in DOF_ORDER:
+        comp = mock_diffraction_results.raos.get_component(dof)
+        comp.frequencies.values = np.array([0.5])
+        comp.headings.values = np.array([0., 90.])
+        comp.headings.count = 2
+        comp.magnitude = np.array([[0.1, 0.8]])
+        comp.phase = np.array([[20., 50.]])
+    plotter = RAOPlotter(mock_diffraction_results, tmp_path)
+    monkeypatch.setattr(plotter, "_save_figure", lambda fig, name: fig)
+    for fig in (plotter.plot_single_dof(DOF.SURGE, [0.]), plotter._create_combined_figure([0.])):
+        assert list(fig.data[0].x) == [0.]
+        assert list(fig.data[0].y) == [0.1]
+        assert list(fig.data[1].y) == [20.]

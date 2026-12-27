@@ -1,0 +1,1 @@
+- Correct diffraction plots, resonance and inertia estimates. Reject missing report evidence, conflicting workflow inputs and output paths outside the run directory.

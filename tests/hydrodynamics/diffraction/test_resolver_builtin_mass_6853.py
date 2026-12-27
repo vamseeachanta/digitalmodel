@@ -237,9 +237,8 @@ def test_cb_routes_use_spec_water_density(tmp_path, dims, expected_kg):
         ("1.025e3", {"loa": 100.0, "beam": 18.0, "draft": 5.5, "displacement_t": 8000.0}, 8_000_000.0),
         # BOX-50, Cb 1.0: 1.0 * 1000 * 50 * 12 * 2 = 1,200,000 kg
         ("1000", {"loa": 50.0, "beam": 12.0, "draft": 2.0}, 1_200_000.0),
-        # no hull match within the lookup -> 0.65 box estimate at the config
-        # density (unchanged from main): 0.65 * 1025 * 350 * 30 * 8 = 55,965,000 kg
-        ("1000", {"loa": 350.0, "beam": 30.0, "draft": 8.0}, 55_965_000.0),
+        # No close match. Freshwater estimate = 0.65 * 1000 * 350 * 30 * 8 kg.
+        ("1000", {"loa": 350.0, "beam": 30.0, "draft": 8.0}, 54_600_000.0),
     ],
 )
 def test_water_density_as_text_is_coerced(tmp_path, density, dims, expected_kg):

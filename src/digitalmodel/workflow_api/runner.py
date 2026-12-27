@@ -166,6 +166,22 @@ def _retain_failure(
         exc.add_note(f"Failure metadata could not be recorded ({type(error).__name__})")
 
 
+def _confine_outputs(value, root: Path) -> None:
+    """Keep configured output destinations inside the fresh embed directory."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key in {"output_dir", "output_path", "output_file", "result_folder"} and child:
+                destination = (root / child).resolve()
+                if not destination.is_relative_to(root):
+                    raise ValueError(f"{key} must stay inside the workflow directory")
+                value[key] = str(destination)
+            else:
+                _confine_outputs(child, root)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _confine_outputs(item, root)
+
+
 def _run_once(
     cfg: dict, locator: ResultLocator, *, snapshot: tuple[bytes, str] | None = None,
 ):
@@ -178,14 +194,18 @@ def _run_once(
     root = tempfile.mkdtemp(prefix="dmwf_")
     phase = "engine"
     try:
+        isolated = copy.deepcopy(cfg)
+        _confine_outputs(isolated, Path(root).resolve())
         cfg_base = engine(
-            cfg=copy.deepcopy(cfg),
+            cfg=isolated,
             embed=True,
             root_folder=root,
             log_to_file=False,
         )
         phase = "extraction"
         payload, warns = extract_result(cfg_base, locator, root)
+        if locator.kind == "in_memory" and payload.get("value") is None:
+            raise ValueError(f"Missing declared workflow result {locator.key!r}")
         phase = "hashing"
         rhash = result_hash(payload)
     except BaseException as exc:
@@ -213,15 +233,16 @@ def run_workflow(
         if cfg is None:
             row = resolve_registry_row(workflow_id)
             cfg = build_cfg(row, params)
-            locator = ResultLocator.from_row(row)
         else:
+            row = resolve_registry_row(workflow_id) if workflow_id is not None else lookup_row_for_cfg(cfg)
             cfg = copy.deepcopy(cfg)
-            row = lookup_row_for_cfg(cfg)
-            locator = (
-                ResultLocator.from_row(row)
-                if row
-                else ResultLocator.default_for(cfg)
-            )
+            if params:
+                if params.get("basename", cfg.get("basename")) != cfg.get("basename"):
+                    raise ValueError("params cannot change the workflow basename")
+                cfg = update_deep_dictionary(cfg, copy.deepcopy(params))
+        if row and cfg.get("basename") != row["basename"]:
+            raise ValueError(f"Workflow {row['id']} requires basename {row['basename']!r}")
+        locator = ResultLocator.from_row(row) if row else ResultLocator.default_for(cfg)
 
         snapshot = _snapshot_input(cfg)
         ihash = snapshot[1]

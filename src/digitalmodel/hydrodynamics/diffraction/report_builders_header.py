@@ -76,7 +76,7 @@ HULL_TYPE_NOTES: Dict[str, Dict[str, str]] = {
     "cylinder": {
         "stability": "Analytical solutions available (McCamy-Fuchs). Useful for code validation.",
         "natural_periods": "Depends on draft-to-radius ratio. Analytical natural periods available for verification.",
-        "coefficients": "Axisymmetric — no coupling between translational and rotational DOFs.",
+        "coefficients": "Axisymmetry permits surge–pitch and sway–roll coupling. Values depend on the reference origin.",
         "roll_damping": "Radiation damping only. No bilge keel effects.",
         "excitation": "McCamy-Fuchs analytical solution available for comparison.",
     },
@@ -246,7 +246,8 @@ def _build_executive_summary_html(data: DiffractionReportData) -> str:
         )
 
     # Natural roll period
-    if data.natural_periods and data.natural_periods.get("roll"):
+    if (data.natural_periods and _finite(data.natural_periods.get("roll"))
+            and data.natural_periods["roll"] > 0):
         tn_roll = data.natural_periods["roll"]
         rows.append(
             f"<tr><td>Natural Roll Period</td>"
@@ -255,8 +256,11 @@ def _build_executive_summary_html(data: DiffractionReportData) -> str:
         )
 
     # Roll damping at resonance
-    if data.roll_damping and data.roll_damping.zeta_at_peak is not None:
-        zeta = data.roll_damping.zeta_at_peak
+    if data.roll_damping and (
+        data.roll_damping.zeta_at_peak is not None
+        or data.roll_damping.peak_roll_rao_period is not None
+    ):
+        zeta = data.roll_damping.peak_damping
         if not _finite(zeta):
             zeta_status, zeta_color = "NOT EVALUATED", "#7f8c8d"
         else:

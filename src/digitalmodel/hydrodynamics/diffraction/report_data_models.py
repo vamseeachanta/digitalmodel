@@ -13,10 +13,11 @@ only and does not change validation or serialization behaviour.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import Field
+from pydantic import Field, StrictFloat, model_validator
 
 from digitalmodel.reporting import ReportDataModel
 
@@ -67,6 +68,24 @@ class RollDampingData(ReportDataModel):
         None, description="Critical damping ratio at peak roll RAO period"
     )
 
+    @property
+    def peak_index(self) -> Optional[int]:
+        if self.peak_roll_rao_period is not None:
+            for index, period in enumerate(self.periods_s):
+                if math.isclose(period, self.peak_roll_rao_period):
+                    return index
+        return None
+
+    @property
+    def peak_damping(self) -> Optional[float]:
+        """Percent critical at the peak, using only a matching sample."""
+        if self.zeta_at_peak is not None:
+            return self.zeta_at_peak
+        index = self.peak_index
+        if index is not None and index < len(self.roll_damping_percent_critical):
+            return self.roll_damping_percent_critical[index]
+        return None
+
     class Config:
         arbitrary_types_allowed = True
 
@@ -92,12 +111,19 @@ class LoadRAOData(ReportDataModel):
 class MeshQualityData(ReportDataModel):
     """Panel mesh quality summary."""
 
-    panel_count: int
-    mean_area: float
-    min_area: float
-    max_area: float
+    panel_count: int = Field(gt=0)
+    mean_area: StrictFloat = Field(gt=0, allow_inf_nan=False)
+    min_area: StrictFloat = Field(gt=0, allow_inf_nan=False)
+    max_area: StrictFloat = Field(gt=0, allow_inf_nan=False)
     area_ratio: float = Field(description="max_area / min_area")
     vertex_count: Optional[int] = None
+
+    @model_validator(mode="after")
+    def derive_area_ratio(self) -> "MeshQualityData":
+        if self.min_area > self.max_area:
+            raise ValueError("min_area exceeds max_area")
+        self.area_ratio = self.max_area / self.min_area
+        return self
 
     class Config:
         arbitrary_types_allowed = True
@@ -139,8 +165,8 @@ class DiffractionReportData(ReportDataModel):
     infinite_freq_added_mass: Optional[List[List[float]]] = None
 
     # Stability (computed from hydrostatics)
-    gm_transverse: Optional[float] = None       # metres
-    gm_longitudinal: Optional[float] = None     # metres
+    gm_transverse: Optional[StrictFloat] = None       # metres
+    gm_longitudinal: Optional[StrictFloat] = None     # metres
     bm_transverse: Optional[float] = None       # metres
     bm_longitudinal: Optional[float] = None     # metres
     kb: Optional[float] = None                  # metres
@@ -148,7 +174,7 @@ class DiffractionReportData(ReportDataModel):
     radii_of_gyration: Optional[Dict[str, Optional[float]]] = None
 
     # Natural periods (computed from restoring + inertia + added mass)
-    natural_periods: Optional[Dict[str, Optional[float]]] = None
+    natural_periods: Optional[Dict[str, Optional[StrictFloat]]] = None
 
     # Peak responses (from RAO scan)
     peak_responses: Optional[Dict[str, Dict[str, Any]]] = None

@@ -12,6 +12,7 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from digitalmodel.hydrodynamics.diffraction.diffraction_units import radians_to_degrees
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults,
     DOF,
@@ -90,8 +91,6 @@ class RAOPlotter:
     ) -> Path:
         comp = self._results.raos.get_component(dof)
         h_indices = self._get_heading_indices(comp, headings)
-        colors = self._get_heading_colors(len(h_indices))
-
         fig = make_subplots(
             rows=2, cols=1,
             shared_xaxes=True,
@@ -102,51 +101,8 @@ class RAOPlotter:
             vertical_spacing=0.10,
         )
 
-        if self._heading_x_axis:
-            nfreqs = len(comp.frequencies.values)
-            x_vals = comp.headings.values
-            colors = self._get_heading_colors(nfreqs)
-            for fi in range(nfreqs):
-                period_s = comp.frequencies.periods[fi]
-                trace_label = f"{period_s:.2f} s"
-                fig.add_trace(
-                    go.Scatter(
-                        x=x_vals, y=comp.magnitude[fi, :],
-                        mode="lines+markers", name=trace_label,
-                        line=dict(color=colors[fi]), legendgroup=trace_label,
-                    ),
-                    row=1, col=1,
-                )
-                fig.add_trace(
-                    go.Scatter(
-                        x=x_vals, y=comp.phase[fi, :],
-                        mode="lines+markers", name=trace_label,
-                        line=dict(color=colors[fi]), legendgroup=trace_label,
-                        showlegend=False,
-                    ),
-                    row=2, col=1,
-                )
-        else:
-            x_vals = self._get_x_values(comp)
-            for ci, hi in enumerate(h_indices):
-                heading_label = f"{comp.headings.values[hi]:.0f}°"
-                fig.add_trace(
-                    go.Scatter(
-                        x=x_vals, y=comp.magnitude[:, hi],
-                        mode="lines", name=heading_label,
-                        line=dict(color=colors[ci]), legendgroup=heading_label,
-                    ),
-                    row=1, col=1,
-                )
-                fig.add_trace(
-                    go.Scatter(
-                        x=x_vals, y=comp.phase[:, hi],
-                        mode="lines", name=heading_label,
-                        line=dict(color=colors[ci]), legendgroup=heading_label,
-                        showlegend=False,
-                    ),
-                    row=2, col=1,
-                )
+        self._add_dof_traces(fig, comp, h_indices, 1, 1, "amplitude", True)
+        self._add_dof_traces(fig, comp, h_indices, 2, 1, "phase", False)
 
         x_label = self._x_axis_label()
         fig.update_xaxes(title_text=x_label, row=2, col=1)
@@ -239,20 +195,21 @@ class RAOPlotter:
         value_type: str,
         show_legend: bool,
     ) -> None:
+        values = component.phase
+        if value_type == "amplitude":
+            values = component.magnitude
+            if component.dof not in _TRANSLATION_DOFS and component.unit == "rad/m":
+                values = radians_to_degrees(values)
         if self._heading_x_axis:
             # Heading on x-axis; one trace per period/frequency (legend).
             # Use markers so a single-period case is still visible.
-            x_vals = component.headings.values
+            x_vals = component.headings.values[h_indices]
             nfreqs = len(component.frequencies.values)
             colors = self._get_heading_colors(nfreqs)
             for fi in range(nfreqs):
                 period_s = component.frequencies.periods[fi]
                 trace_label = f"{period_s:.2f} s"
-                y_vals = (
-                    component.magnitude[fi, :]
-                    if value_type == "amplitude"
-                    else component.phase[fi, :]
-                )
+                y_vals = values[fi, h_indices]
                 fig.add_trace(
                     go.Scatter(
                         x=x_vals,
@@ -271,11 +228,7 @@ class RAOPlotter:
             x_vals = self._get_x_values(component)
             for ci, hi in enumerate(h_indices):
                 heading_label = f"{component.headings.values[hi]:.0f}°"
-                y_vals = (
-                    component.magnitude[:, hi]
-                    if value_type == "amplitude"
-                    else component.phase[:, hi]
-                )
+                y_vals = values[:, hi]
                 fig.add_trace(
                     go.Scatter(
                         x=x_vals,

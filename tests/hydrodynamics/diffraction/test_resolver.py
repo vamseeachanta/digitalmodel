@@ -587,3 +587,91 @@ def test_opt_in_records_basis_without_mutating_template(tmp_path):
     rows = [r for r in ledger if r.field.startswith("vessel.inertia.")]
     assert len(rows) == 4
     assert all(r.basis.startswith("uncited estimate") for r in rows)
+
+
+def _box_inputs(length=100):
+    return dict(mesh_file="box.gdf", estimate_inertia=True, water_depth=50,
+                dimensions=dict(loa=length, beam=20, draft=5))
+
+
+@pytest.mark.parametrize(("source", "length", "kg"), [
+    ("catalog", 100, 10_250_000), ("panel_catalog", 80, 8_200_000),
+])
+def test_matched_box_displacement(source, length, kg):
+    from types import SimpleNamespace
+
+    from unittest.mock import Mock
+
+    from digitalmodel.hydrodynamics.hull_library.lookup import (
+        HullCatalog, HullCatalogEntry, HullLookup, PanelCatalog,
+    )
+
+    # Synthetic submerged box, displacement = 1025 kg/m³ * L * 20 * 5.
+    profile = SimpleNamespace(displacement=10250, length_bp=100, beam=20, draft=5)
+    entry = SimpleNamespace(hull_id="box", displacement_t=10250,
+                            length_m=100, beam_m=20, draft_m=5)
+    if source == "catalog":
+        catalog = Mock(spec=HullCatalog)
+        catalog.list_hulls.return_value = ["box"]
+        catalog.get_hull.return_value = Mock(spec=HullCatalogEntry, profile=profile)
+    else:
+        catalog = Mock(spec=PanelCatalog, entries=[entry])
+    spec, _ = resolve("ship_raos", _box_inputs(length), hull_lookup=HullLookup(catalog))
+    assert spec.vessel.inertia.mass == pytest.approx(kg)
+
+
+def test_mesh_waterline_and_midpoint(tmp_path):
+    mesh = tmp_path / "box.gdf"
+    mesh.write_text("-50000 -10000 -3000\n50000 10000 2000\n")
+    geometry = {"length_units": "mm", "waterline_z": 2}
+    spec, ledger = resolve("ship_raos", dict(
+        mesh_file=str(mesh), estimate_inertia=True, water_depth=50,
+        partial_spec={"vessel": {"geometry": geometry}},
+    ), hull_lookup=FakeLookup(0))
+    dims = next(r.value for r in ledger if r.field == "vessel.principal_dimensions")
+    assert dims["draft"] == pytest.approx(5)  # 2 m - (-3000 mm)
+    assert spec.vessel.inertia.centre_of_gravity[0] == 0
+
+
+def test_midships_in_centred_mesh(tmp_path):
+    mesh = tmp_path / "box.gdf"
+    mesh.write_text("-50 -10 -5\n50 10 0\n")
+    spec, _ = resolve("ship_raos", dict(mesh_file=str(mesh), estimate_inertia=True,
+                                        water_depth=50), hull_lookup=FakeLookup(0))
+    assert spec.vessel.inertia.centre_of_gravity[0] == 0
+
+
+def test_freshwater_fallback():
+    inputs = _box_inputs()
+    inputs["dimensions"] = dict(loa=200, beam=30, draft=10)
+    inputs["partial_spec"] = {"environment": {"water_density": 1000}}
+    spec, _ = resolve("ship_raos", inputs, hull_lookup=FakeLookup(0))
+    assert spec.vessel.inertia.mass == 39_000_000  # 0.65 * 200 * 30 * 10 * 1000
+
+
+def test_full_qtf_refuses_first_order():
+    with pytest.raises(ValueError, match="solve_type"):
+        resolve("full_qtf", dict(**_box_inputs(), partial_spec={
+            "solver_options": {"solve_type": "potential_only"},
+        }), hull_lookup=FakeLookup(0))
+
+
+@pytest.mark.parametrize("field", ["water_depth", "mass", "partial_depth"])
+def test_boolean_depth_or_mass(field):
+    inputs = _box_inputs()
+    if field == "water_depth":
+        inputs["water_depth"] = True
+    elif field == "partial_depth":
+        del inputs["water_depth"]
+        inputs["partial_spec"] = {"environment": {"water_depth": True}}
+    else:
+        inputs["partial_spec"] = {"vessel": {"inertia": {"mass": True}}}
+    with pytest.raises(ValueError, match="water_depth|mass"):
+        resolve("ship_raos", inputs, hull_lookup=FakeLookup(0))
+
+
+def test_numeric_mass_before_tensor_estimate():
+    spec, _ = resolve("ship_raos", dict(**_box_inputs(), partial_spec={
+        "vessel": {"inertia": {"mode": "explicit", "mass": "1.025e7"}},
+    }))
+    assert spec.vessel.inertia.inertia_tensor["Iyy"] == 6_406_250_000  # M (0.25 L)²

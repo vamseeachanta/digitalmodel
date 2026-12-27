@@ -555,3 +555,71 @@ class TestValidationSanitySection:
                 self._data(), out, validation_report=validation_report
             )
         mock_validator.assert_not_called()
+
+
+def test_boolean_gm_cannot_approve_stability():
+    from digitalmodel.hydrodynamics.diffraction.report_builders_header import (
+        _build_executive_summary_html,
+    )
+    from digitalmodel.hydrodynamics.diffraction.report_builders_hydrostatics import (
+        _build_stability_html,
+    )
+
+    with pytest.raises(ValueError, match="gm_transverse"):
+        DiffractionReportData(vessel_name="Box", gm_transverse=True)
+    data = DiffractionReportData(vessel_name="Box", hydrostatics=_make_hydrostatics())
+    data.gm_transverse = True
+    for build in (_build_executive_summary_html, _build_stability_html):
+        assert "NOT EVALUATED" in build(data)
+
+
+def test_mesh_ratio_derived_from_areas():
+    from digitalmodel.hydrodynamics.diffraction.report_builders_header import (
+        _build_executive_summary_html,
+    )
+
+    mesh = MeshQualityData(panel_count=120, min_area=0.05, mean_area=0.5,
+                           max_area=1, area_ratio=1)
+    html = _build_executive_summary_html(DiffractionReportData(vessel_name="Box", mesh_quality=mesh))
+    assert "ratio 20.0" in html and "WARN" in html
+
+
+@pytest.mark.parametrize("minimum", [0, math.nan, -1])
+def test_invalid_panel_area(minimum):
+    with pytest.raises(ValueError, match="min_area"):
+        MeshQualityData(panel_count=200, min_area=minimum, mean_area=2, max_area=10, area_ratio=0)
+
+
+@pytest.mark.parametrize("period", [0, -1, math.nan, math.inf, None])
+def test_unresolved_roll_period(period):
+    from digitalmodel.hydrodynamics.diffraction.report_builders_hydrostatics import (
+        _build_natural_periods_html,
+    )
+
+    data = DiffractionReportData(vessel_name="Box", natural_periods={"roll": period})
+    row = _build_natural_periods_html(data).split("<td>Roll</td>")[1].split("</tr>")[0]
+    assert "not evaluated" in row.lower()
+    assert "mooring" not in row.lower() and "0.0000" not in row
+
+
+def test_cylinder_coupling_depends_on_origin():
+    from digitalmodel.hydrodynamics.diffraction.report_builders_header import _get_hull_type_note
+
+    # Newman, JFM (2022), eq. 2.12, doi:10.1017/jfm.2022.709
+    note = _get_hull_type_note("cylinder", "coefficients")
+    assert "surge–pitch" in note and "sway–roll" in note and "origin" in note
+
+
+@pytest.mark.parametrize(("peak", "expected"), [(8, "1.000000 %"), (9, "not evaluated")])
+def test_optional_peak_damping(peak, expected):
+    from digitalmodel.hydrodynamics.diffraction.report_builders_responses import (
+        _build_roll_damping_html,
+    )
+
+    # B44 / (2 sqrt((I44+A44) C44)) = 200/20000 = 1%.
+    rd = RollDampingData(frequencies_rad_s=[math.pi / 4], periods_s=[8],
+                         roll_damping_percent_critical=[1], B_44=[200], A_44=[1000],
+                         C_44=10000, I_44=9000, peak_roll_rao_period=peak)
+    assert expected in _build_roll_damping_html(rd, "cdn")
+    warnings = generate_executive_warnings(DiffractionReportData(vessel_name="Box", roll_damping=rd))
+    assert any("damping" in warning.lower() for warning in warnings)

@@ -225,3 +225,12 @@ def test_failure_digest_binds_saved_bytes_without_reserializing(execution, monke
     assert envelope.provenance["input_hash"] == record["input_hash"] == hashlib.sha256(saved).hexdigest()
     assert json.loads(saved) == {"basename": "synthetic", "setting": "fixture"}
     assert serializations == ["fixture"]
+
+
+def test_absent_declared_result_fails_before_hashing(execution, monkeypatch):
+    root, cfg, _ = execution
+    monkeypatch.setattr(runner, "extract_result",
+                        lambda *args: ({"kind": "in_memory", "value": None}, []))
+    with pytest.raises(ValueError, match="mooring_mbl"):
+        runner._run_once(cfg, ResultLocator(kind="in_memory", key="mooring_mbl"))
+    assert (root / ".workflow-evidence" / "failure.json").exists()

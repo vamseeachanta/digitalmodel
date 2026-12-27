@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -153,7 +154,9 @@ def _fields_parse(line: str, *casters) -> bool:
         return False
     try:
         for caster, part in zip(casters, parts):
-            caster(part)
+            value = caster(part)
+            if caster is float and not math.isfinite(value):
+                return False
     except ValueError:
         return False
     return True
@@ -201,7 +204,8 @@ def _fdf_structural_issues(mesh_path: Path) -> list[str]:
     for line in lines[4:]:
         for token in line.split():
             try:
-                float(token)
+                if not math.isfinite(float(token)):
+                    return [f"FDF panel record {n_values // 8 + 1} has a non-finite coordinate."]
             except ValueError:
                 if n_values % 8:
                     return [
