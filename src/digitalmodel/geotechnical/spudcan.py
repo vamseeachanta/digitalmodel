@@ -31,7 +31,11 @@ def finite(name: str, value: object, *, minimum: float = 0.0, strict: bool = Fal
     """Reject Boolean, nonfinite and out-of-domain numerical inputs."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f'{name} must be a finite number')
-    if not math.isfinite(value) or value < minimum or (strict and value == minimum):
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f'{name} must be a finite number (too large for a float)') from None
+    if not math.isfinite(number) or value < minimum or (strict and value == minimum):
         raise ValueError(f'{name} is outside its finite admissible range')
 
 
