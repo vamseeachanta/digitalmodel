@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "1382b1ad301dca3f17ba49fdd4ef3591578612e053f30d8483c94cac208370d4",
     "changes.json": "52cd4d32a8464cd47c37e595aacd17255929f4de4b891ca641af6b9606e6e4e6",
-    "index.html": "b946c93b3229ff927ad431b9cdd9006438db9ef12b984bc7f8be395f4a7023f5",
+    "index.html": "5c1dc7a08c8b3c4ad9c87e26ef12be900a954b3f069ef2d9ad75301d1943331c",
     "results.json": "8591b1b93b197875fd2673c385f72441870111b118aa5f996b306dd082f44cdf"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -10,7 +10,7 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_power_module_report.py": "7bf305cdf0295e2f927115452798a0a405e4e38dfe634a556653bb4d257a3163",
+    "scripts/reports/build_power_module_report.py": "83c6ed7aaeae8ee44e38aea21b6485610605d15304a665513348364576558ca4",
     "src/digitalmodel/power/analysis/docs/reference-cases.md": "710065924c8c92b745e6b3a8dd22f0d48d0334cf08e029ff85c791ebc9512a4d",
     "src/digitalmodel/power/analysis/load_flow.py": "7dd2742f7ec84433e6c271f65fadb3558e5ad65a56f0ca64b2de9d63a775ae43",
     "src/digitalmodel/power/microgrid/bess_controller.py": "09707452856c643804c8be7e465e3dc52c6f7ab70397d5e26952966e386432d1",
