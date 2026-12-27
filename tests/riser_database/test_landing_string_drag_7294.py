@@ -17,8 +17,10 @@ The code under test is not used to build them. Rates, friction factor,
 inclination and loads are assumed example inputs.
 """
 
+import datetime
 import math
 
+import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
 
@@ -222,7 +224,7 @@ def test_curved_combined_motion_uses_one_tension_for_both_components(sign, trip)
 @pytest.mark.parametrize("condition, diameters", [("new", (8.5, 8.25)), ("premium", (8.375, 8.125))])
 def test_motion_split_follows_each_tool_joint_radius(condition, diameters):
     # DP-6.625-04 (2018-11-05) and -05 (2015-01-12), p. 1, Connection and
-    # Operational data. Only the new joints have a published torque limit.
+    # Operational data.
     rows = {r["spec_no"]: r["id"] for r in lsj.load_joints()}
     stack = [(rows["DP-6.625-04"], 10), (rows["DP-6.625-05"], 20)]
     result = lsj.tension_screen(stack, condition=condition, surface_torque_n_m=40000,
@@ -237,7 +239,9 @@ def test_motion_split_follows_each_tool_joint_radius(condition, diameters):
         torque -= weight * 0.125 * math.sin(angle) * od * IN / 2
         assert section["torque_bottom_n_m"] == pytest.approx(torque)
     assert result["hook_load_n"] == pytest.approx(hook, rel=1e-10)
-    assert (result["governing_torque"] is None) == (condition == "premium")
+    limit = 58560 if condition == "new" else 58300
+    assert result["governing_torque"]["utilisation"] == pytest.approx(
+        result["sections"][1]["torque_top_n_m"] / (limit * LBF_FT))
 
 
 def test_slack_off_bottom_stress_can_exceed_limit_even_when_top_is_below_it():
@@ -280,3 +284,97 @@ def test_tiny_build_preserves_pressure_depth_during_combined_motion():
     result = _screen(MOTION | {"build_rate_deg_per_30m": 1e-18}, torque_lbf_ft=40000)
     assert result["sections"][0]["true_vertical_depth_bottom_m"] == pytest.approx(
         100 * JOINT_M * math.sqrt(3) / 2)
+
+
+def test_combined_utilisation_sets_depth_when_wall_tension_peaks_at_top():
+    result = _screen({"inclination_deg": 75, "friction_factor": 0.28,
+                      "inclined_axial_ledger": True, "trip": "slack_off"})
+    sec = result["sections"][0]
+    assert sec["tube_wall_tension_max_n"] == sec["tube_wall_tension_top_n"]
+    # Equal heads cancel in von Mises, leaving payload divided by tube area.
+    area = math.pi / 4 * (6.625**2 - 5.375**2) * IN**2
+    assert sec["von_mises_max_pa"] == pytest.approx(PAYLOAD / area)
+    assert result["governing"]["utilisation"] == pytest.approx(0.157060, abs=1e-6)
+    assert sec["governing_depth_m"] == pytest.approx(100 * JOINT_M)
+
+
+@pytest.mark.parametrize("build", [0.0, 0.25])
+def test_pure_trip_reports_only_the_upward_drag_integration(build):
+    res = _screen({"inclination_deg": 40, "friction_factor": 0.25,
+                   "build_rate_deg_per_30m": build, "turn_rate_deg_per_30m": 1,
+                   "inclined_axial_ledger": True, "trip": "pick_up"})
+    method = res["wall_contact"]["method"]
+    assert "upward" in method and "W cos(theta) + mu N" in method
+    assert "4th-order Runge-Kutta" in method
+    assert all(term not in method for term in ("torque loss", "Gauss-Legendre", "midpoint"))
+
+
+# After-merge read of #8668: on a build the term b T reduces the normal load,
+# so taking the overpull off can raise the torque demand. Independent DOP853
+# (axial mu 0.15, circumferential mu 0.20, r 0.10795 m, 0.25 deg/30 m build):
+# bottom 1.2e6 N needs 2793.962 N m; bottom 1.0e6 N needs 3397.982 N m.
+SLIPS = {"slip_length_m": 0.4064, "taper_angle_deg": 9.4623, "friction_coefficient": 0.08}
+BUILD_MOTION = MOTION | {"build_rate_deg_per_30m": 0.25}
+
+
+def _slip_screen(torque, slips=SLIPS):
+    return lsj.tension_screen([(_row_id(), 100)], wall_contact=BUILD_MOTION,
+                              surface_torque_n_m=torque, slips=slips,
+                              **(INPUTS | {"overpull_n": 200000}))
+
+
+def test_slip_ledger_without_overpull_needs_its_own_torque_reserve():
+    # The ledger with overpull alone has 206.038 N m left at 3000 N m.
+    assert 3000 - _slip_screen(3000, None)["torque_at_bottom_n_m"] == pytest.approx(
+        2793.962109, abs=1e-5)
+    for torque in (3000, -3000, 3397.98):
+        with pytest.raises(ValueError, match="slip ledger without overpull"):
+            _slip_screen(torque)
+    ok = _slip_screen(3398.0)
+    assert ok["torque_at_bottom_n_m"] == pytest.approx(3398.0 - 2793.962109, abs=1e-5)
+    assert ok["slips"]["slip_load_n"] == pytest.approx(1519603.756725, rel=1e-9)
+
+
+BAD_SCALARS = [True, False, np.bool_(True), np.ma.masked, float("nan"), float("inf"), None,
+               np.timedelta64(1, "s"), datetime.timedelta(seconds=1),
+               np.datetime64("2026-01-01"), datetime.datetime(2026, 1, 1), 1j,
+               np.complex128(1), "1", "1,0", ""]
+
+
+@pytest.mark.parametrize("bad", BAD_SCALARS, ids=repr)
+@pytest.mark.parametrize("where, key", [
+    ("inputs", "payload_n"), ("inputs", "overpull_n"), ("inputs", "gravity_m_s2"),
+    ("inputs", "allowable_ratio"), ("inputs", "surface_torque_n_m"),
+    ("slips", "slip_length_m"), ("slips", "friction_coefficient"),
+    ("contact", "inclination_deg"), ("contact", "build_rate_deg_per_30m"),
+    ("contact", "turn_rate_deg_per_30m"), ("contact", "trip_speed_m_s"),
+    ("contact", "rotation_rpm")])
+def test_every_numeric_input_refuses_non_real_values(where, key, bad):
+    inputs = INPUTS | {"overpull_n": 200000.0, "surface_torque_n_m": 40000.0}
+    slips, contact = dict(SLIPS), dict(BUILD_MOTION)
+    {"inputs": inputs, "slips": slips, "contact": contact}[where][key] = bad
+    with pytest.raises(ValueError, match=key):
+        lsj.tension_screen([(_row_id(), 100)], wall_contact=contact, slips=slips, **inputs)
+
+
+def test_numpy_integers_are_accepted_as_reals_and_counts():
+    plain = _slip_screen(40000)
+    numpy = lsj.tension_screen(
+        [(_row_id(), np.int64(100))], wall_contact=BUILD_MOTION, slips=SLIPS,
+        surface_torque_n_m=np.int32(40000),
+        **(INPUTS | {"overpull_n": np.int64(200000), "payload_n": np.int64(1000000)}))
+    assert numpy["hook_load_n"] == plain["hook_load_n"]
+    assert numpy["slips"] == plain["slips"]
+
+
+@pytest.mark.parametrize("count", [0, -1, True, np.bool_(True), np.timedelta64(100),
+                                   100.0, np.float64(100), np.ma.masked, None, "100", 10**400])
+def test_joint_count_refuses_non_integers(count):
+    with pytest.raises(ValueError, match="joint count"):
+        lsj.tension_screen([(_row_id(), count)], **INPUTS)
+
+
+@pytest.mark.parametrize("entry", [("no-such-row", 10), (None, 10), ("", 10), ("x",), "ab"])
+def test_stack_refuses_malformed_entries(entry):
+    with pytest.raises(ValueError, match="stack"):
+        lsj.tension_screen([entry], **INPUTS)

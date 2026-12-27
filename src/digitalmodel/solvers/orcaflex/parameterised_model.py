@@ -1,6 +1,6 @@
 """Parameterised OrcaFlex model YAML: model -> spec -> model round trip.
 
-Issue #2078, phases 2 and 3, first slice. The text format only is used; no
+Issue #2078, phases 2 and 3. The text format only is used; no
 OrcaFlex licence or ``OrcFxAPI`` import is required (the optional ``.dat``
 conversion at the end of this module is the only exception and is never
 called by the licence-free path).
@@ -11,7 +11,7 @@ An OrcaFlex text model is split into two parts:
 
 * the **spec**: a small, named set of engineering parameters for the object
   types in scope (environment and its wave trains and currents, line types,
-  vessels, lines). Objects are keyed by their OrcaFlex ``Name``;
+  vessels, 6D buoys, lines). Objects are keyed by their OrcaFlex ``Name``;
 * the **base model**: the parsed source model. It carries everything the
   spec does not represent. The keys it carries are reported as the
   **residual**, by object type and key, so schema coverage is measured
@@ -377,6 +377,52 @@ VESSEL_SCOPE = ObjectScope(
     }
 )
 
+# 6D buoys: placement, mass and hydrodynamic properties. Wire-frame drawing
+# tables, stacked-buoy cylinders, wings, supports and applied loads stay residual.
+BUOY_6D_SCOPE = ObjectScope(
+    scalars={
+        "BuoyType": "buoy_type",
+        "Connection": "connection",
+        "ConnectionzRelativeTo": "z_relative_to",
+        "DegreesOfFreedomInStatics": "degrees_of_freedom_in_statics",
+        "InitialPosition": "initial_position",
+        "InitialAttitude": "initial_attitude",
+        # Legacy placement keys (pre-vector layout)
+        "InitialX": "initial_x",
+        "InitialY": "initial_y",
+        "InitialZ": "initial_z",
+        "InitialRotation1": "initial_rotation1",
+        "InitialRotation2": "initial_rotation2",
+        "InitialRotation3": "initial_rotation3",
+        "DisturbanceVessel": "disturbance_vessel",
+        "WaveCalculationMethod": "wave_calculation_method",
+        "Mass": "mass",
+        "MomentsOfInertia": "moments_of_inertia",
+        "CentreOfMass": "centre_of_mass",
+        "Volume": "volume",
+        "Height": "height",
+        "CentreOfVolume": "centre_of_volume",
+        "BulkModulus": "bulk_modulus",
+        "SeabedFrictionCoefficient": "seabed_friction_coefficient",
+        "TotalContactArea": "total_contact_area",
+        "LumpedBuoyAddedMassMethod": "lumped_buoy_added_mass_method",
+        "StackedBuoyAddedMassAndDampingMethod": "stacked_buoy_added_mass_and_damping_method",
+        "DampingRelativeTo": "damping_relative_to",
+        "UnitDampingForce": "unit_damping_force",
+        "UnitDampingMoment": "unit_damping_moment",
+        "DragArea": "drag_area",
+        "DragAreaMoment": "drag_area_moment",
+        "DragForceCoefficient": "drag_force_coefficient",
+        "DragMomentCoefficient": "drag_moment_coefficient",
+        "HydrodynamicMass": "hydrodynamic_mass",
+        "HydrodynamicInertia": "hydrodynamic_inertia",
+        "AddedMassCoefficient": "added_mass_coefficient",
+        "AddedInertiaCoefficient": "added_inertia_coefficient",
+        "FluidAccelerationForceCoefficient": "fluid_acceleration_force_coefficient",
+        "MunkMomentCoefficient": "munk_moment_coefficient",
+    }
+)
+
 LINE_SCOPE = ObjectScope(
     scalars={
         "IncludeTorsion": "include_torsion",
@@ -442,6 +488,7 @@ SECTION_SCOPES: dict[str, tuple[str, ObjectScope, bool]] = {
     "Environment": ("environment", ENVIRONMENT_SCOPE, True),
     "LineTypes": ("line_types", LINE_TYPE_SCOPE, False),
     "Vessels": ("vessels", VESSEL_SCOPE, False),
+    "6DBuoys": ("buoys_6d", BUOY_6D_SCOPE, False),
     "Lines": ("lines", LINE_SCOPE, False),
 }
 
@@ -569,8 +616,11 @@ def _named_objects(items: Any, where: str) -> list[tuple[Any, dict[str, Any]]]:
 
     OrcaFlex writes object sections as a list of mappings carrying ``Name``,
     or as a mapping keyed by name. Both are accepted; ``apply_spec`` writes
-    back into whichever form the base uses.
+    back into whichever form the base uses. A blank or ``~`` section
+    (``None`` or ``""``) is an empty section, as ``[]`` is.
     """
+    if items is None or (isinstance(items, str) and items == ""):
+        return []
     if isinstance(items, dict):
         pairs = []
         for name, obj in items.items():
@@ -633,7 +683,7 @@ def extract(model: ModelText) -> Extraction:
                 raise ModelTextError(f"{section} is not a mapping")
             spec[spec_key] = _extract_object(value, scope, section, coverage, findings, section)
         else:
-            spec[spec_key] = _extract_named_list(value or [], scope, section, coverage, findings, section)
+            spec[spec_key] = _extract_named_list(value, scope, section, coverage, findings, section)
     out_of_scope = {}
     for section, value in data.items():
         if section in SECTION_SCOPES or section in DEPENDENCY_KEYS:

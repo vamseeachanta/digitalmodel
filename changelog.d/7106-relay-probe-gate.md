@@ -1,0 +1,1 @@
+- `scripts/validation/protection_relay_probe.py` stays pinned to its pre-#9074 source as historical evidence; its `python -O` gate test pins the bytes in use, so the test passes on main again (#7106).

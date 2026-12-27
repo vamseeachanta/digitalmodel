@@ -277,6 +277,18 @@ def test_wrong_permanent_value_fails_oracle():
         assert_permanent_oracle(data)
 
 
+def test_report_distinguishes_overlap_from_rejection():
+    report = builder()
+    report.INPUTS["permanent"]["barriers"][1]["base_md_m"] = 2950.0  # 10 m overlap
+    base = report.calculate()["permanent"]["cases"][0]
+    assert base["qualified"] == ["P1", "P2"]
+    assert [name for name, _ in base["rejected"]] == ["P3", "P4"]
+    assert base["flags"] == ["independence_not_established"] and not base["meets_screen"]
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "overlapping qualified envelopes in the same zone remain qualified" in page
+    assert "rejects overlapping envelopes" not in page
+
+
 def test_report_records_revision_c_permanent():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>C</td>", "Table 11.", "screen_permanent_barriers", "independence_not_established"):
@@ -488,6 +500,30 @@ def test_report_records_revision_e_leak_path():
     page = (REPORT / "index.html").read_text(encoding="utf-8")
     for marker in ("<td>E</td>", "Table 15.", "Table 16.", "rank_leak_paths", "F7, open"):
         assert marker in page
+
+
+def test_report_names_first_order_pfd_and_source_status():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "first-order approximation q ≈ λ·τ/2" in page
+    assert "NUREG-0492" in page and "attribution assumed pending verification" in page
+
+
+def test_report_limits_rate_cutoff_to_unfailed_events():
+    report = builder()
+    case = next(c for c in report.LEAK_CASES if c["case"] == "dhsv_known_failed")
+    case["event_overrides"]["DHSV"]["proof_test_interval_h"] = 10000.0  # λ_high τ = 0.4
+    cases = report.calculate()["leak_path"]["cases"]
+    failed = next(c for c in cases if c["case"] == case["case"])
+    assert failed["rows"][0]["probability"]["nominal"] == pytest.approx(0.02019551)
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "λ_high·τ above 0.1 for unfailed events" in page
+    assert "Known-failed events use q = 1" in page
+
+
+def test_report_scopes_synchronized_test_factor():
+    page = (REPORT / "index.html").read_text(encoding="utf-8")
+    assert "exact under independent random proof-test phases" in page
+    assert "unfailed events tested together at a common interval" in page
 
 
 @pytest.mark.parametrize("blank", ["", "   "])

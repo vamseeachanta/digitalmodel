@@ -1,0 +1,1 @@
+- Gmsh INP export (#1675): element numbers run on across `*ELEMENT` blocks, and a volume mesh writes its solid blocks only. The boundary triangles are no longer written as CPS3 elements with duplicate numbers.
