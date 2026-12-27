@@ -14,6 +14,7 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from ._numbers import reject_boolean
 from .beam_blade import BeamBlade
 from .wave_drift import VesselSlowDrift, VesselTypeWaveDrift
 
@@ -62,6 +63,11 @@ class GenericLineType(GenericObject):
     )
     axial_stiffness: float | str | None = Field(default=None, description="EA (kN) or data name ref")
 
+    @field_validator("outer_diameter", mode="before")
+    @classmethod
+    def _check_od(cls, value):
+        return reject_boolean(value)
+
     def validate_displacement_override(self, properties: dict[str, Any]) -> None:
         """Check the final mass and OD after typed fields override native properties."""
         if self.routed_mass_and_od is None:
@@ -72,7 +78,12 @@ class GenericLineType(GenericObject):
 
         od = properties.get("OD")
         if isinstance(od, str):
-            valid_od = bool(od.strip())  # A named data reference is also supported.
+            try:
+                number = float(od)
+            except ValueError:
+                valid_od = bool(od.strip())  # Named data reference.
+            else:
+                valid_od = math.isfinite(number) and number > 0
         else:
             valid_od = type(od) in (float, int) and math.isfinite(od) and od > 0
         # A typed OD can explicitly confirm the original displacement.
@@ -339,10 +350,20 @@ class GenericConstraint(GenericObject):
                 raise ValueError(
                     f"StiffnessAndDampingMethod {method!r} conflicts with the matrices"
                 )
-            if self.free_dofs is not None:
+            free = self.free_dofs
+            rows = self.properties.get("DOFFree, DOFInitialValue")
+            if free is None and rows is not None:
+                if not isinstance(rows, (list, tuple)) or len(rows) != 6 or any(
+                    not isinstance(row, (list, tuple)) or not row
+                    or row[0] not in (True, False, "Yes", "No") for row in rows
+                ):
+                    raise ValueError("expected six native DOFFree flags")
+                free = [axis for axis, row in zip(CONSTRAINT_DOFS, rows)
+                        if row[0] in (True, "Yes")]
+            if free is not None:
                 ignored = [
                     dof for i, dof in enumerate(CONSTRAINT_DOFS)
-                    if dof not in self.free_dofs
+                    if dof not in free
                     and any(m is not None and m[i][i]
                             for m in (self.stiffness_matrix, self.damping_matrix))
                 ]
@@ -358,8 +379,8 @@ class GenericConstraint(GenericObject):
 
         These fields stay out of ``TYPED_FIELD_MAP``, so a model read back from
         OrcaFlex keeps them in ``properties`` as before. Data names follow the
-        OrcaFlex 12.0 data list. A matrix that is not given is written as zeros,
-        so no default can act unseen.
+        OrcaFlex 12.0 data list. An absent companion matrix defaults to zero only when the
+        native properties also omit it.
         """
         native: dict[str, Any] = {}
         if self.out_frame_connection is not None:
@@ -390,7 +411,8 @@ class GenericConstraint(GenericObject):
             ):
                 key = ", ".join(f"{prefix}{dof[0].upper()}{dof[1:]}"
                                 for dof in CONSTRAINT_DOFS)
-                native[key] = [list(row) for row in (matrix or zeros)]
+                if matrix is not None or key not in self.properties:
+                    native[key] = [list(row) for row in (matrix or zeros)]
         return native
 
 

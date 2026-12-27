@@ -83,8 +83,8 @@ def test_power_law_current_keeps_the_surface_speed(current, raw, surface):
 @pytest.mark.parametrize(
     "name, native, keys",
     [
-        ("torsethaugen", "Torsethaugen", ("WaveHs", "WaveTz")),
-        ("OCHI-HUBBLE", "Ochi-Hubble", ("WaveHs", "WaveTz")),
+        ("torsethaugen", "Torsethaugen", ("WaveHs", "WaveTp")),
+        ("OCHI-HUBBLE", "Ochi-Hubble", ("WaveHs",)),
         ("Jonswap", "JONSWAP", ("WaveHs", "WaveTz")),
         ("pierson moskowitz", "Pierson-Moskowitz", ("WaveHs", "WaveTz")),
         ("Dean_Stream", "Dean stream", ("WaveHeight", "WavePeriod")),
@@ -92,10 +92,13 @@ def test_power_law_current_keeps_the_surface_speed(current, raw, surface):
     ],
 )
 def test_wave_type_spelling_does_not_lose_height_and_period(name, native, keys):
-    period_key = "tz" if keys[1] == "WaveTz" else "period"
-    (train,) = environment(waves={"type": name, "height": 4, period_key: 9})["WaveTrains"]
+    wave = {"type": name, "height": 4}
+    if len(keys) == 2:
+        period_key = {"WaveTz": "tz", "WaveTp": "tp", "WavePeriod": "period"}[keys[1]]
+        wave[period_key] = 9
+    (train,) = environment(waves=wave)["WaveTrains"]
     assert train["WaveType"] == native
-    assert [train[key] for key in keys] == [4, 9]
+    assert [train[key] for key in keys] == [4, 9][:len(keys)]
 
 
 def test_height_that_would_be_dropped_is_refused():

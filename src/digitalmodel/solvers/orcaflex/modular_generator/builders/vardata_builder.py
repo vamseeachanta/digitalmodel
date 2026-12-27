@@ -87,13 +87,7 @@ class VarDataBuilder(BaseBuilder):
 
         # Build combined coating entries (coating + weight coating)
         for wc in weight_coatings:
-            # Generate name like "coating+CWC120" from weight coating name
-            if wc.name:
-                name = f"coating+{wc.name}"
-            else:
-                # Generate name from thickness in mm
-                thickness_mm = int(wc.thickness * 1000)
-                name = f"coating+CWC{thickness_mm}"
+            name = f"coating+{wc.weight_name}"
 
             # Layers: [corrosion_layer, weight_coating_layer]
             layers = [

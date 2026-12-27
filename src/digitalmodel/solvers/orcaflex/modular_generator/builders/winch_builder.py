@@ -83,11 +83,11 @@ class WinchBuilder(BaseBuilder):
             ],
         }
 
-        # Stiffness and damping if provided
-        if tensioner.stiffness is not None:
-            winch_def["Stiffness"] = tensioner.stiffness
-        if tensioner.damping is not None:
-            winch_def["Damping"] = tensioner.damping
+        if tensioner.stiffness is not None or tensioner.damping is not None:
+            raise ValueError(
+                "Tensioner stiffness and damping cannot specify wire EA and damping "
+                "time without an unstretched reference length"
+            )
 
         # Register winch name for downstream builders
         self._register_entity("winch_names", [winch_name])

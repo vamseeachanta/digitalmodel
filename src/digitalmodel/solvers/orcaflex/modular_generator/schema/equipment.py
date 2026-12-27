@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ._enums import RollerType
+from ._numbers import Measurement
 
 
 class TugProperties(BaseModel):
@@ -189,12 +190,12 @@ class BuoyancyModules(BaseModel):
         end_arc_length: Optional end position for BM zone (m from End A).
     """
 
-    spacing: float = Field(..., gt=0, description="Module spacing (m)")
+    spacing: Measurement = Field(..., gt=0, description="Module spacing (m)")
     properties: BuoyancyModuleProperties = Field(..., description="Module properties")
-    start_arc_length: float | None = Field(
+    start_arc_length: Measurement | None = Field(
         default=None, ge=0, description="Start of BM zone (m from End A)"
     )
-    end_arc_length: float | None = Field(
+    end_arc_length: Measurement | None = Field(
         default=None, ge=0, description="End of BM zone (m from End A)"
     )
 
@@ -221,7 +222,8 @@ class Ramp(BaseModel):
         name: Shape name for OrcaFlex.
         type: Shape type (block, curved_plate, cylinder).
         origin: [x, y, z] origin position (m). Optional for some types.
-        size: [length, width, height] dimensions (m). Optional.
+        size: [length, width, height] dimensions (m). For a curved plate
+            use [axial length, diameter, diameter] of the circular envelope.
         rotation: [rx, ry, rz] rotation angles (deg). Optional.
     """
 
@@ -280,7 +282,7 @@ class VesselProperties(BaseModel):
     beam: float = Field(..., gt=0, description="Beam width (m)")
     depth: float | None = Field(default=None, gt=0, description="Vessel depth (m); refused when given")
     draft: float = Field(..., gt=0, description="Operational draft (m)")
-    displacement: float | None = Field(default=None, ge=0, description="Displacement (te)")
+    displacement: Measurement | None = Field(default=None, gt=0, description="Displacement (te)")
     gmt: float | None = Field(
         default=None, description="Transverse metacentric height (m); refused when given"
     )
@@ -434,7 +436,7 @@ class Stinger(BaseModel):
         return self
 
 
-class Tensioner(BaseModel):
+class Tensioner(BaseModel, validate_assignment=True):
     """Tensioner configuration for S-lay pipeline installation.
 
     ``capacity_kn`` is checked against ``tension_value`` when a model is
@@ -445,14 +447,17 @@ class Tensioner(BaseModel):
 
     name: str = Field(default="Tensioner", description="Tensioner name")
     capacity_kn: float | None = Field(
-        default=None, gt=0, description="Maximum capacity (kN); None: check not evaluated"
+        default=None, gt=0, strict=True, allow_inf_nan=False,
+        description="Maximum capacity (kN). None leaves the check unevaluated",
     )
     stiffness: float | None = Field(default=None, ge=0, description="Tensioner stiffness (kN/m)")
     damping: float | None = Field(default=None, ge=0, description="Tensioner damping (kN.s/m)")
     position_on_vessel: list[float] | None = Field(
         default=None, min_length=3, max_length=3, description="Position on vessel [x, y, z] (m)"
     )
-    tension_value: float = Field(..., gt=0, description="Applied tension (kN)")
+    tension_value: float = Field(
+        ..., gt=0, strict=True, allow_inf_nan=False, description="Applied tension (kN)"
+    )
 
     def capacity_check(self) -> dict[str, float | str | None]:
         """Applied tension against tensioner capacity.

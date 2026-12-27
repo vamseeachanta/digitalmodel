@@ -32,6 +32,7 @@ from __future__ import annotations
 import math
 from typing import Literal
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from digitalmodel.common import validate
@@ -61,6 +62,20 @@ def _check_vector(value: list[float], size: int, name: str) -> list[float]:
 def _check_square(value: list[list[float]], size: int, name: str) -> list[list[float]]:
     if len(value) != size or any(len(row) != size for row in value):
         raise ValueError(f"{name} must be {size}x{size}")
+    return value
+
+
+def _check_inertia(value: Matrix3, body: str) -> Matrix3:
+    _check_square(value, 3, "matrix")
+    scale = max(abs(value[i][i]) for i in range(3))
+    if not np.allclose(value, np.transpose(value), rtol=0, atol=1e-12 * scale):
+        raise ValueError(f"{body} inertia tensor must be symmetric")
+    a, b, c = np.linalg.eigvalsh(value)
+    if a <= 0:
+        raise ValueError(f"{body} inertia tensor must be positive definite")
+    # In principal axes a + b - c is twice the integral of z² dm.
+    if c > a + b + 1e-12 * c:
+        raise ValueError(f"{body} inertia violates the principal moment triangle inequality")
     return value
 
 
@@ -132,7 +147,12 @@ class FowtHull(_FiniteModel):
     def _three(cls, value: list[float]) -> list[float]:
         return _check_vector(value, 3, "vector")
 
-    @field_validator("inertia_about_centre_of_mass", "hydrostatic_stiffness_excluding_gravity")
+    @field_validator("inertia_about_centre_of_mass")
+    @classmethod
+    def _hull_inertia(cls, value: Matrix3) -> Matrix3:
+        return _check_inertia(value, "Hull")
+
+    @field_validator("hydrostatic_stiffness_excluding_gravity")
     @classmethod
     def _three_by_three(cls, value: list[list[float]]) -> list[list[float]]:
         return _check_square(value, 3, "matrix")
@@ -145,6 +165,8 @@ class FowtHull(_FiniteModel):
     @model_validator(mode="after")
     def _infinite_frequency_present(self) -> "FowtHull":
         periods = [entry.period for entry in self.radiation]
+        if not any(period > 0 for period in periods):
+            raise ValueError("radiation needs at least one positive period")
         if periods != sorted(periods) or len(set(periods)) != len(periods):
             raise ValueError("radiation periods must be strictly increasing")
         return self
@@ -206,20 +228,7 @@ class FowtRna(_FiniteModel):
     @field_validator("inertia_about_centre_of_mass")
     @classmethod
     def _three_by_three(cls, value: list[list[float]]) -> list[list[float]]:
-        _check_square(value, 3, "matrix")
-        scale = max(abs(value[i][i]) for i in range(3))
-        if any(abs(value[i][j] - value[j][i]) > 1e-12 * scale
-               for i in range(3) for j in range(i + 1, 3)):
-            raise ValueError("RNA inertia tensor must be symmetric")
-        # Leading principal minors (Sylvester's criterion).
-        m = value
-        minors = (m[0][0], m[0][0] * m[1][1] - m[0][1] * m[1][0],
-                  m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-                  - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-                  + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
-        if any(minor <= 0 for minor in minors):
-            raise ValueError("RNA inertia tensor must be positive definite")
-        return value
+        return _check_inertia(value, "RNA")
 
 
 class FowtRotorThrust(_FiniteModel):

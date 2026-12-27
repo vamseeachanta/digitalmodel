@@ -1,4 +1,8 @@
-# Parsed master and five includes for mixed_mooring_spec, generated at 8f2234f8.
+%YAML 1.1
+# Type: Model
+# Generated from: in-memory spec
+
+---
 - includefile: includes/01_general.yml
 - includefile: includes/03_environment.yml
 - includefile: includes/04_vessel_types.yml

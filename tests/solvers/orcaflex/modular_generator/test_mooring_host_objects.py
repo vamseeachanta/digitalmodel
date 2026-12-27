@@ -407,9 +407,9 @@ def test_example_anchor_radius_matches_hand_catenary(example):
     for line in example["mooring"]["lines"]:
         segment = line["segments"][0]
         diameter = segment["diameter"]
-        mass = 21.9 * diameter**2  # Orcina Chain table: studlink, te/m.
-        displaced = example["environment"]["water"]["density"] * math.pi * diameter**2
-        weight = (mass - displaced) * 9.80665  # kN/m; assumed OD = 2d.
+        mass = 19.9 * diameter**2  # Orcina Chain table: studless, te/m.
+        displaced = example["environment"]["water"]["density"] * math.pi * (1.8 * diameter)**2 / 4
+        weight = (mass - displaced) * 9.80665  # kN/m; studless OD = 1.8d.
         fx, fy, fz = line["line_end_position"]
         ax, ay, az = line["anchor"]["position"]
         height = fz - az
@@ -419,10 +419,10 @@ def test_example_anchor_radius_matches_hand_catenary(example):
         suspended = math.sqrt(height**2 + 2 * height * a)
         grounded = segment["length"] - suspended
         span = grounded + a * math.asinh(suspended / a)
-        assert horizontal_tension == pytest.approx(299.0, abs=0.1)
-        assert suspended == pytest.approx(378.8, abs=0.1)
-        assert grounded == pytest.approx(521.2, abs=0.1)
-        assert span == pytest.approx(832.9, abs=0.1)
+        assert horizontal_tension == pytest.approx(313.90, abs=0.1)
+        assert suspended == pytest.approx(397.35, abs=0.1)
+        assert grounded == pytest.approx(502.65, abs=0.1)
+        assert span == pytest.approx(836.35, abs=0.1)
         assert math.hypot(ax - fx, ay - fy) == pytest.approx(span, abs=0.5)
         # Resolve the wire force at free End B into catenary H and w*s.
         hx, hy, hz = line["fairlead"]["position"]
@@ -450,7 +450,7 @@ def test_example_property_basis_is_independent_of_serialization(example, tmp_pat
     """Compare generated quantities with the cited public preliminary relations.
 
     Source: Orcina webhelp, Chain and Chain: Mechanical properties, accessed
-    2026-11-12; the example header gives the source URLs and discrepancies.
+    2026-11-12; the example header gives the source URLs and assumptions.
     Breaking load is a source comparator, not a factored design allowable.
     """
     includes = _generate(example, tmp_path / "out")
@@ -459,17 +459,15 @@ def test_example_property_basis_is_independent_of_serialization(example, tmp_pat
     assert segment["grade"] == "R4"
     d = segment["diameter"]  # Source equations use metres, tonnes and kN.
     (lt,) = objects["LineTypes"]
-    assert lt["MassPerUnitLength"] == pytest.approx(21.9 * d**2)  # Studlink.
+    assert lt["MassPerUnitLength"] == pytest.approx(19.9 * d**2)  # Studless.
     assert lt["EA"] == pytest.approx(0.854e8 * d**2)  # Studless.
     assert lt["AllowableTension"] == pytest.approx(2.74e4 * d**2 * (44 - 80 * d))
-    # Pin the documented disagreements; these are generation assumptions.
-    assert lt["OD"] == pytest.approx(2 * d)
-    assert lt["OD"] != pytest.approx(1.8 * d)  # Public studless equivalent OD.
-    assert lt["MassPerUnitLength"] != pytest.approx(19.9 * d**2)  # Studless.
-    assert lt["Cd"] == [2.4, None, 0.008]
+    assert lt["OD"] == pytest.approx(1.8 * d)
+    assert lt["Cd"] == [2.4, None, 1.15]
+    assert lt["Ca"] == [1, None, 0.5]
     normal_diameter, axial_diameter = _drag_diameters(lt)
-    assert normal_diameter != pytest.approx(d)
-    assert axial_diameter != pytest.approx(d / math.pi)
+    assert normal_diameter == pytest.approx(d)
+    assert axial_diameter == pytest.approx(d / math.pi)
 
 
 def test_example_matches_golden(example, tmp_path):

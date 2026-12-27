@@ -35,7 +35,7 @@ The include dumper disables aliases and binds the shared None representer; produ
 
 The General builder defaults to SI, but copies supplied generic user-unit declarations and gravity before Environment; it does not convert the engineering scalar inputs when changing that declaration. `[src/digitalmodel/solvers/orcaflex/modular_generator/builders/general_builder.py:L30-L51]`
 
-Wave direction is documented as degrees from North, going to; direction is normalized modulo a full turn and nonzero phase is rejected rather than converted to a time origin. `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L72-L133]` On main a wave type spelled "No waves" is also rejected; still water uses a zero-height Airy train. `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L104-L110]` (main 205ab782a)
+Wave, wind and current directions use global azimuth going to, measured counterclockwise from +X. For compass bearings going to, enter (model North − bearing) modulo 360°. Nonzero wave phase is rejected. See `schema/environment.py` and `builders/environment_builder.py`.
 
 Current profile depth is documented positive downward below the surface. `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L195-L205]`
 
@@ -114,8 +114,8 @@ name → Name for fresh trains; type → WaveType; direction → WaveDirection; 
 | name      | str; unit not stated in declaration                      | type only            | 'Wave 1' | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L88-L88]`  |
 | type      | str; Wave theory type                                    | type only            | 'airy'   | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L89-L89]`  |
 | height    | float; Wave height Hs (m)                                | ge=0                 | 0        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L90-L90]`  |
-| period    | float; regular-wave period (s); refused for spectral waves, which take tp or tz (#4954) | gt=0 | 8 (regular) | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L91-L91]`  |
-| direction | float; Wave direction (deg from North)                   | type only            | 0        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L92-L94]`  |
+| period    | float; regular-wave period (s); refused for spectral waves. Torsethaugen takes tp, Ochi-Hubble derives periods | gt=0 | 8 (regular) | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L91-L91]`  |
+| direction | float; Wave direction (global deg from +X)                   | type only            | 0        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L92-L94]`  |
 | phase     | float; Wave phase (deg); must be 0 — see class docstring | ge=0, lt=360         | 0        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L95-L98]`  |
 | gamma     | float; JONSWAP gamma (typically 1-7)                     | gt=1, le=7           | 3.3      | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L99-L101]` |
 
@@ -143,17 +143,17 @@ speed → RefCurrentSpeed in interpolated mode; direction → RefCurrentDirectio
 | Field     | Type / unit or declared meaning                           | Allowed field bounds | Default                     | Declaration                                                                             |
 | --------- | --------------------------------------------------------- | -------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
 | speed     | float; Surface current speed (m/s)                        | ge=0                 | 0                           | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L218-L218]` |
-| direction | float; Current direction (deg from North)                 | type only            | 0                           | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L219-L221]` |
+| direction | float; Current direction (global deg from +X)                 | type only            | 0                           | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L219-L221]` |
 | profile   | list[list[float]]; Current profile [[depth, factor], ...] | type only            | factory: lambda: [[0, 1.0]] | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L222-L225]` |
 
 #### Wind
 
-speed → WindSpeed unless dormant; direction → WindDirection; reference_height has no assignment in build. `[src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L168-L246]`
+WindSpeed uses the supplied speed when active. Wind spectra require a 10 m reference height. WindDirection uses global azimuth. See `builders/environment_builder.py`.
 
 | Field            | Type / unit or declared meaning        | Allowed field bounds | Default | Declaration                                                                             |
 | ---------------- | -------------------------------------- | -------------------- | ------- | --------------------------------------------------------------------------------------- |
 | speed            | float; Wind speed (m/s)                | ge=0                 | 0       | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L283-L283]` |
-| direction        | float; Wind direction (deg from North) | type only            | 0       | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L284-L286]` |
+| direction        | float; Wind direction (global deg from +X) | type only            | 0       | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L284-L286]` |
 | reference_height | float; Reference height (m)            | gt=0                 | 10      | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L287-L289]` |
 
 #### Environment
@@ -384,7 +384,7 @@ radius/sections/rollers/origin_position → support path; origin_orientation has
 
 #### Tensioner
 
-name → Name; tension_value → StageTension; position_on_vessel → ConnectionPoint; stiffness/damping → Stiffness/Damping; capacity_kn has no read in build. `[src/digitalmodel/solvers/orcaflex/modular_generator/builders/winch_builder.py:L35-L81]` On main tension_value is written as the value of a `"Specified tension"` row in `StageMode, StageValue` for every stage plus one, position_on_vessel is the vessel entry of the `Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo` table (default: stinger origin plus firing-line length, 10 m ahead in x), and a build without a vessel and tensioner raises `ValueError`. `[src/digitalmodel/solvers/orcaflex/modular_generator/builders/winch_builder.py:L40-L88]` (main 205ab782a)
+Stage values use the applied tension. The builder refuses stiffness and damping because the wire reference length is unspecified. See `builders/winch_builder.py`.
 
 | Field              | Type / unit or declared meaning                       | Allowed field bounds       | Default     | Declaration                                                                           |
 | ------------------ | ----------------------------------------------------- | -------------------------- | ----------- | ------------------------------------------------------------------------------------- |

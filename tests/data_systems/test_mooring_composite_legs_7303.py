@@ -8,8 +8,7 @@ Chain spot values are recomputed from the coefficients the catalogue
   (DNV-OS-E302, October 2008, Ch.2 Sec.2 Table C1, p. 22);
 - EA = 85.4 x 76^2 = 493,270.4 kN and mass = 0.0199 x 76^2 = 114.9424 kg/m
   (Orcina OrcaFlex help "Chain", studless, by construction).
-The router mass 0.0219 d^2 kg/m is the modular generator's own stud-link value
-(mooring_router.py CHAIN_DATABASE, #4363), not a catalogue value.
+The modular generator also assumes studless chain (#4363).
 Polyester 152 mm is not used: only seed sizes bridge; polyester 76 mm is
 MBL = 308e6 x 0.076^2 = 1,779.008 kN (MoorPy MoorProps_default.yaml).
 """
@@ -46,9 +45,8 @@ def test_chain_segment_matches_the_cited_r4_studless_coefficients():
     assert props["breaking_load_kn"] == pytest.approx(6001.31, abs=0.01)
     assert props["axial_stiffness_kn"] == pytest.approx(493270.4)
     assert seg["mass_note"]["catalogue_kg_per_m"] == pytest.approx(114.9424)
-    assert seg["mass_note"]["router_kg_per_m"] == pytest.approx(0.0219 * 76**2)
-    assert seg["mass_note"]["router_minus_catalogue_pct"] == pytest.approx(
-        100 * (0.0219 / 0.0199 - 1))
+    assert seg["mass_note"]["router_kg_per_m"] == pytest.approx(0.0199 * 76**2)
+    assert seg["mass_note"]["router_minus_catalogue_pct"] == pytest.approx(0)
 
 
 def test_chain_without_a_cited_breaking_load_is_refused(tmp_path):

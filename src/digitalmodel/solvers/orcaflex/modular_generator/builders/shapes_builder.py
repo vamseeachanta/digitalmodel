@@ -4,6 +4,7 @@ This builder generates Shape definitions for seabed ramps and geometry
 including Block and Curved plate shapes with stiffness properties.
 """
 
+import math
 from typing import Any
 
 from .base import BaseBuilder
@@ -130,11 +131,10 @@ class ShapesBuilder(BaseBuilder):
         origin = ramp.origin or [0, 0, 0]
         rotation = ramp.rotation or [90, 90, 0]
 
-        # Default profile for curved ramp (semicircular cross-section)
-        default_profile = [
-            [0, 1000],  # Start: [distance_along_axis, diameter]
-            [50, 1000],  # End
-        ]
+        # A cylindrical plate has one axial length and a circular envelope.
+        length, width, height = ramp.size or [50, 1000, 1000]
+        if width != height or not all(math.isfinite(v) and v > 0 for v in (length, width)):
+            raise ValueError("curved_plate size needs positive [length, diameter, diameter]")
 
         return {
             "Name": ramp.name,
@@ -145,7 +145,7 @@ class ShapesBuilder(BaseBuilder):
             "Orientation": rotation,
             "IncludedAngleOfRevolution": 10,
             "IsHollow": "No",
-            "ProfileDistanceAlongAxis, ProfileDiameter": default_profile,
+            "ProfileDistanceAlongAxis, ProfileDiameter": [[0, width], [length, width]],
             "NormalStiffness": DEFAULT_STIFFNESS["NormalStiffness"],
             "ShearStiffness": DEFAULT_STIFFNESS["ShearStiffness"],
         }

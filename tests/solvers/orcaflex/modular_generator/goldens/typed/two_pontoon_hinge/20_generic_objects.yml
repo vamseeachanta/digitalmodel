@@ -3,9 +3,12 @@ General:
 LineTypes:
 - Name: chain_38mm_R3
   Category: General
-  OD: 0.076
+  OD: 0.0684
+  OuterContactDiameter: 0.076
+  NormalDragLiftDiameter: 0.038
+  AxialDragLiftDiameter: 0.012095775674984046
   ID: 0
-  MassPerUnitLength: 0.0316236
+  MassPerUnitLength: 0.0287356
   EA: 123317.59999999999
   EI:
   - 0
@@ -15,16 +18,16 @@ LineTypes:
   Cd:
   - 2.4
   - ~
-  - 0.008
+  - 1.15
   Ca:
   - 1.0
   - ~
-  - 0
+  - 0.5
   Cm:
   - ~
   - ~
   - ~
-  CompressionIsLimited: 'No'
+  CompressionIsLimited: 'Yes'
   AllowableTension: 1318.961152
   SeabedLateralFrictionCoefficient: 1.0
   SeabedAxialFrictionCoefficient: ~

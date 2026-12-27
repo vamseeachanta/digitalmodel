@@ -12,6 +12,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_valida
 # RiserTensioner is re-exported from here for existing imports.
 from digitalmodel.common import validate as _v
 
+from ._numbers import Measurement
 from .riser_tensioner import RiserTensioner, validate_tensioners  # noqa: F401
 
 
@@ -66,8 +67,8 @@ class RiserLineType(BaseModel):
     description: str | None = Field(default=None, description="Description")
 
     # Geometry
-    outer_diameter: float = Field(..., gt=0, description="OD (m)")
-    inner_diameter: float = Field(..., ge=0, description="ID (m)")
+    outer_diameter: Measurement = Field(..., gt=0, description="OD (m)")
+    inner_diameter: Measurement = Field(..., ge=0, description="ID (m)")
     contact_diameter: float | None = Field(default=None, gt=0, description="Contact OD (m)")
 
     # Mass
@@ -108,17 +109,34 @@ class RiserLineType(BaseModel):
     )
 
     # Stress calculation diameters (if different from geometry)
-    stress_od: float | None = Field(default=None, gt=0, description="Stress calc OD (m)")
-    stress_id: float | None = Field(default=None, ge=0, description="Stress calc ID (m)")
+    stress_od: Measurement | None = Field(default=None, gt=0, description="Stress calc OD (m)")
+    stress_id: Measurement | None = Field(default=None, ge=0, description="Stress calc ID (m)")
+
+    @field_validator("drag_coefficient", mode="before")
+    @classmethod
+    def validate_drag(cls, value):
+        if isinstance(value, str) and value.strip():
+            try:
+                value = float(value)
+            except ValueError:
+                return value  # named drag table
+        try:
+            return _v.non_negative("drag_coefficient", value)
+        except TypeError as exc:
+            raise ValueError(str(exc)) from exc
 
     @model_validator(mode="after")
     def validate_diameters(self) -> "RiserLineType":
-        """Validate ID < OD."""
+        """Validate ID < OD for both geometric and effective stress sections."""
         if self.inner_diameter >= self.outer_diameter:
             raise ValueError(
                 f"inner_diameter ({self.inner_diameter}) must be less than "
                 f"outer_diameter ({self.outer_diameter})"
             )
+        od = self.outer_diameter if self.stress_od is None else self.stress_od
+        inner = self.inner_diameter if self.stress_id is None else self.stress_id
+        if inner >= od:
+            raise ValueError("effective stress_id must be less than stress_od")
         return self
 
 
@@ -149,7 +167,7 @@ class EndConnection(BaseModel):
             the height above the seabed (OrcaFlex ``Anchored``) and must be
             >= 0; for ``fixed`` it is global (#3988).
         azimuth: Azimuth angle (deg). Default 0.
-        declination: Declination angle (deg). Default 90 (vertical).
+        declination: Declination angle (deg). Default 90 (horizontal). Use 180 for vertical downward.
         gamma: Gamma rotation angle (deg). Default 0.
         bending_stiffness: End bending stiffness (kN.m/rad). Default 0 (pinned);
             ``math.inf`` is a fixed end, written as OrcaFlex ``Infinity`` (#7296).
@@ -190,7 +208,9 @@ class EndConnection(BaseModel):
                     "end in the nearest node's axes (0 unless the parent has torsion)",
     )
     azimuth: float = Field(default=0, ge=0, lt=360, description="Azimuth (deg)")
-    declination: float = Field(default=90, ge=0, le=180, description="Declination (deg)")
+    declination: float = Field(
+        default=90, ge=0, le=180, description="Declination from +Z (deg), 90 horizontal, 180 downward"
+    )
     gamma: float = Field(default=0, description="Gamma rotation (deg)")
     bending_stiffness: float = Field(default=0, ge=0, description="End stiffness (kN.m/rad)")
     z_relative_to: str | None = Field(
@@ -514,13 +534,13 @@ class LinkConnection(BaseModel):
         x: X coordinate at connection (m).
         y: Y coordinate at connection (m).
         z: Z coordinate at connection (m or arc length).
-        z_relative_to: Reference for z (e.g. "End A"). Required for lines.
+        z_relative_to: Reference end for a line arc length. Omission uses the native default.
     """
 
     object_name: str = Field(..., min_length=1, description="Connected object or 'Anchored'")
-    x: float = Field(..., description="X position (m)")
-    y: float = Field(..., description="Y position (m)")
-    z: float = Field(..., description="Z position (m or arc length)")
+    x: Measurement = Field(..., description="X position (m)")
+    y: Measurement = Field(..., description="Y position (m)")
+    z: Measurement = Field(..., description="Z position (m or arc length)")
     z_relative_to: str | None = Field(default=None, description="Z reference (e.g. 'End A')")
 
 
@@ -903,7 +923,7 @@ class RiserLine(BaseModel):
 _ARC_LENGTH_RTOL = 1e-9
 
 
-def _check_line_end_placement(child: str, end: EndConnection, parent: RiserLine) -> None:
+def _check_line_end_placement(child: str, end: EndConnection | LinkConnection, parent: RiserLine) -> None:
     """Refuse a line end that OrcaFlex would snap to a node or reject.
 
     Orcina OrcaFlex help, "Object connections" (current web edition; that
@@ -911,12 +931,17 @@ def _check_line_end_placement(child: str, end: EndConnection, parent: RiserLine)
     to a line, z is the arc length along the parent from the end
     ``z relative to`` names, and x, y may be non-zero only if the parent
     line includes torsion.
-    Domain: ``end.position`` is three finite floats (``EndConnection``); the
+    The end or link supplies three finite coordinates. The
     parent length (sum of its section lengths) is finite and positive; z in
     [0, L + 1e-9 max(1, L)] m, the slack absorbing roundoff in summing the
     sections; x = y = 0 unless ``parent.include_torsion``.
     """
-    x, y, z = end.position
+    if isinstance(end, LinkConnection):
+        x, y, z = end.x, end.y, end.z
+        if end.z_relative_to not in (None, "End A", "End B"):
+            raise ValueError(f"Link '{child}' on a line needs z_relative_to End A or End B")
+    else:
+        x, y, z = end.position
     length = _v.positive(f"Line '{parent.name}' length (m)", parent.get_total_length())
     _v.in_range(
         f"Line '{child}' end on '{parent.name}' z (arc length from "
@@ -1083,6 +1108,10 @@ class Riser(BaseModel):
                 )
         line_names = {line.name for line in self.lines}
         lines_by_name = {line.name: line for line in self.lines}
+        for link in self.links:
+            for conn in link.connections:
+                if conn.object_name in lines_by_name:
+                    _check_line_end_placement(link.name, conn, lines_by_name[conn.object_name])
         for line in self.lines:
             for end in (line.end_a, line.end_b):
                 if end.type != ConnectionType.LINE:

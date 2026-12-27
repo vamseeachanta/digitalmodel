@@ -35,8 +35,8 @@ catalogue ``data/mooring_chain`` (``mooring_chain_cases.chain_properties``) and
 anchor (End A) to the fairlead (End B), as the modular-generator router builds
 them. A chain bridges only with a cited breaking load (R4 today) and a grade the
 modular generator knows (ORQ is refused). The chain mass is the router's
-0.0219 d^2 kg/m for every grade, and ``mass_note`` reports the difference from
-the catalogue (studless 0.0199 d^2: router 10.05 % above). Every spread (single or composite segment) refuses a fairlead at or below the
+studless 0.0199 d^2 kg/m for every grade, and ``mass_note`` reports the
+difference from the catalogue. Every spread (single or composite segment) refuses a fairlead at or below the
 seabed, a fairlead radius not smaller than the anchor radius, and a leg not
 longer than the straight anchor-to-fairlead distance; no catenary or
 pretension check is made here. A fairlead above the waterline (z > 0, a deck

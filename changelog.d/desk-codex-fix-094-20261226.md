@@ -1,0 +1,1 @@
+- Correct OrcaFlex roller contact, studless chain and flooded wire loads, joint matrices and campaign profiles. Reject invalid installation, riser, mooring, environmental and floating wind inputs.

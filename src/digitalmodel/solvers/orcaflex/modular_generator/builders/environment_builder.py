@@ -233,6 +233,8 @@ class EnvironmentBuilder(BaseBuilder):
             )
 
         # Wind — WindSpeed is dormant for some wind types (e.g. Full field)
+        if wind_type in ("NPD spectrum", "API spectrum", "ESDU spectrum") and env.wind.reference_height != 10:
+            raise ValueError(f"{wind_type} requires wind speed at reference_height 10 m")
         if wind_type not in self._WIND_SPEED_DORMANT:
             environment["WindSpeed"] = env.wind.speed
         environment["WindDirection"] = env.wind.direction
@@ -249,7 +251,7 @@ class EnvironmentBuilder(BaseBuilder):
         wave type:
 
         - Deterministic (Dean stream, Airy, etc.): WaveHeight + WavePeriod
-        - Spectral (JONSWAP, Pierson-Moskowitz, etc.): WaveHs + WaveTp or WaveTz
+        - Spectral waves use WaveHs and spectrum-specific period inputs.
         - Other (User defined, User specified components, etc.): no height/period emitted
 
         When raw_properties contain WaveTrains, raw train entries are used
@@ -310,7 +312,17 @@ class EnvironmentBuilder(BaseBuilder):
                 # drop the other one from the raw base layer: OrcaFlex applies
                 # the last period key it reads, and Tz = 0.78 Tp for JONSWAP
                 # with gamma 3.3 (#4954). No conversion is made here.
-                if train.tp is not None:
+                if wave_type == "Ochi-Hubble":
+                    # Periods are derived from the spectrum.
+                    wave_train.pop("WaveTz", None)
+                    wave_train.pop("WaveTp", None)
+                elif wave_type == "Torsethaugen":
+                    tp = train.tp if train.tp is not None else wave_train.get("WaveTp")
+                    if tp is None:
+                        raise ValueError("Torsethaugen requires 'tp'")
+                    wave_train["WaveTp"] = tp
+                    wave_train.pop("WaveTz", None)
+                elif train.tp is not None:
                     if wave_train.get("WaveJONSWAPParameters") == "Automatic":
                         # Automatic JONSWAP parameters take Tz; Tp would be an
                         # inactive data item (as in workflows/subsea_lowering.py).

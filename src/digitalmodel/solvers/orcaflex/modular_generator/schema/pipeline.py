@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import math
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from digitalmodel.common import validate
+
+from ._numbers import Measurement
 
 
 def _checked(check, name: str, value: object, *args: object) -> float:
@@ -30,8 +34,8 @@ class Dimensions(BaseModel):
         wall_thickness: Pipe wall thickness (m).
     """
 
-    outer_diameter: float = Field(..., gt=0, description="Outer diameter (m)")
-    wall_thickness: float = Field(..., gt=0, description="Wall thickness (m)")
+    outer_diameter: Measurement = Field(..., gt=0, description="Outer diameter (m)")
+    wall_thickness: Measurement = Field(..., gt=0, description="Wall thickness (m)")
 
     @model_validator(mode="after")
     def validate_wall_thickness_ratio(self) -> "Dimensions":
@@ -59,9 +63,13 @@ class Coating(BaseModel):
         name: Optional coating identifier for weight coatings.
     """
 
-    thickness: float = Field(..., gt=0, description="Coating thickness (m)")
-    density: float = Field(..., gt=0, description="Coating density (te/m3)")
+    thickness: Measurement = Field(..., gt=0, description="Coating thickness (m)")
+    density: Measurement = Field(..., gt=0, description="Coating density (te/m3)")
     name: str | None = Field(default=None, description="Coating identifier")
+
+    @property
+    def weight_name(self) -> str:
+        return self.name or f"CWC{int(self.thickness * 1000)}"
 
     @field_validator("thickness")
     @classmethod
@@ -97,6 +105,16 @@ class Coatings(BaseModel):
     weight: list[Coating] = Field(
         default_factory=list, description="Weight coating layers"
     )
+
+    @field_validator("weight")
+    @classmethod
+    def unique_weights(cls, layers: list[Coating]) -> list[Coating]:
+        names = set()
+        for layer in layers:
+            if layer.weight_name in names:
+                raise ValueError(f"duplicate weight coating {layer.weight_name!r}")
+            names.add(layer.weight_name)
+        return layers
 
 
 class Segment(BaseModel):
@@ -287,7 +305,7 @@ class Pipeline(BaseModel):
     segments: list[Segment] = Field(
         ..., min_length=1, description="Pipeline segments"
     )
-    youngs_modulus: float | None = Field(
+    youngs_modulus: Measurement | None = Field(
         default=None, gt=0, description="Young's modulus override (kN/m2)"
     )
     poissons_ratio: float | None = Field(
@@ -300,9 +318,16 @@ class Pipeline(BaseModel):
     @field_validator("segments")
     @classmethod
     def validate_segments(cls, v: list[Segment]) -> list[Segment]:
-        """Validate segment list is not empty and has unique types."""
+        """An explicit start must match the section order emitted by LinesBuilder."""
         if not v:
             raise ValueError("At least one segment is required")
+        start = 0.0
+        for segment in v:
+            if segment.start_arc_length is not None and not math.isclose(
+                segment.start_arc_length, start, abs_tol=1e-9
+            ):
+                raise ValueError(f"start_arc_length must equal the preceding length {start} m")
+            start += segment.length
         return v
 
     @model_validator(mode="after")

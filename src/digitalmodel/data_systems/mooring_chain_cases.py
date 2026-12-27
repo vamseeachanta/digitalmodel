@@ -26,8 +26,7 @@ breaking load and stiffness given explicitly; it refuses a case whose breaking
 load is not established, because the router would otherwise use its own
 uncited coefficient, and a grade the segment schema does not list (ORQ). Mass
 is not passed: the segment schema refuses ``mass_per_length`` for chain, and
-the router applies 0.0219 d^2 kg/m (the stud link value) to every chain, 10 %
-above the studless catalogue value (#4363).
+the router applies the studless mass 0.0199 d^2 kg/m for every grade (#4363).
 
 Not covered here (see #7303): wire rope, polyester and other fibre ropes,
 connectors, spread, turret and CALM layouts.

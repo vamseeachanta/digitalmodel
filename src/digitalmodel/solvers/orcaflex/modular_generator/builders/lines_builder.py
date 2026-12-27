@@ -16,6 +16,7 @@ from digitalmodel.common.validate import finite
 
 from .base import BaseBuilder
 from .registry import BuilderRegistry
+from .roller_builder import roller_types
 
 
 def emitted_mm(name: str, value: object) -> float:
@@ -100,7 +101,17 @@ class LinesBuilder(BaseBuilder):
         self._register_entity("line_names", line_names)
         self._register_entity("main_pipeline_name", pipeline.name)
 
-        return {"Lines": lines_list}
+        result = {"Lines": lines_list}
+        # Write the friction table after both support types and lines exist.
+        friction = {name: station.friction_coefficient
+                    for name, station in roller_types(self.spec.equipment)}
+        if friction:
+            key = ("FrictionCoefficientSupportTypeName, SupportTypeFrictionCoefficientLineName, "
+                   "SupportTypeLateralCoefficient, SupportTypeAxialCoefficient")
+            result["FrictionCoefficients"] = {
+                key: [[name, pipeline.name, mu, mu] for name, mu in friction.items()]
+            }
+        return result
 
     def _build_pipeline_line(
         self,

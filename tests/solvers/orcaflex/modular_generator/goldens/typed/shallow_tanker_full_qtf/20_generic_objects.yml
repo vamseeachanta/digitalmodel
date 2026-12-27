@@ -1,9 +1,12 @@
 LineTypes:
 - Name: chain_100mm_R4
   Category: General
-  OD: 0.2
+  OD: 0.18000000000000002
+  OuterContactDiameter: 0.2
+  NormalDragLiftDiameter: 0.1
+  AxialDragLiftDiameter: 0.03183098861837907
   ID: 0
-  MassPerUnitLength: 0.219
+  MassPerUnitLength: 0.19899999999999998
   EA: 854000.0
   EI:
   - 0
@@ -13,16 +16,16 @@ LineTypes:
   Cd:
   - 2.4
   - ~
-  - 0.008
+  - 1.15
   Ca:
   - 1.0
   - ~
-  - 0
+  - 0.5
   Cm:
   - ~
   - ~
   - ~
-  CompressionIsLimited: 'No'
+  CompressionIsLimited: 'Yes'
   AllowableTension: 9864.0
   SeabedLateralFrictionCoefficient: 1.0
   SeabedAxialFrictionCoefficient: ~

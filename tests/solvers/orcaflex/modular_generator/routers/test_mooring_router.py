@@ -557,7 +557,7 @@ def test_polyester_displacement_for_eight_strand_reference(routed_polyester, tmp
 
 
 def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path):
-    # Capture from the merge-base generator, including its 140 mm displacement OD.
+    # Rebuild the reference with _generate_model(mixed_mooring_spec, directory).
     golden = Path(__file__).resolve().parents[1] / "goldens/typed/mixed_mooring_base"
     expected = {
         path.relative_to(golden).as_posix(): yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -567,17 +567,17 @@ def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path):
     wire = next(lt for lt in types if lt["Name"] == "wire_76mm")
     polyester = next(lt for lt in types if lt["Name"] == "polyester_140mm")
     chain = next(lt for lt in types if lt["Name"] == "chain_84mm_R3")
-    # Chain mass is unchanged by the rope fix; pin it independently of the golden capture.
-    assert chain["MassPerUnitLength"] == pytest.approx(0.0219e-3 * 84**2)
-    wire["MassPerUnitLength"] = pytest.approx(0.025, rel=0.01)
-    polyester["MassPerUnitLength"] = pytest.approx(0.011, rel=0.02)
+    # Orcina Chain, studless, nominal bar diameter 84 mm.
+    assert chain["MassPerUnitLength"] == pytest.approx(0.0199e-3 * 84**2)
+    assert wire["MassPerUnitLength"] == pytest.approx(0.025, rel=0.01)
+    assert polyester["MassPerUnitLength"] == pytest.approx(0.011, rel=0.02)
     # 10.878 kg/m divided by 1380 kg/m3 gives 0.007883 m2 of fibre,
     # equivalent to a circular displacement diameter of 100.2 mm.
-    polyester["OD"] = pytest.approx(0.1002, abs=0.00005)
+    assert polyester["OD"] == pytest.approx(0.1002, abs=0.00005)
     for key in (
         "OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"
     ):
-        polyester[key] = 0.140
+        assert polyester[key] == 0.140
 
     assert _generate_model(mixed_mooring_spec, tmp_path / "mixed") == expected
 

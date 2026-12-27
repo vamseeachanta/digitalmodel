@@ -8,6 +8,34 @@ from .base import BaseBuilder
 from ._buoy_geometry import DEFAULT_WIREFRAME_EDGES, DEFAULT_WIREFRAME_VERTICES
 
 
+def roller_types(equipment):
+    """Resolve each station to a type with one diameter and friction pair."""
+    arrangement = equipment.get_effective_rollers()
+    if not arrangement:
+        return []
+    reserved = {r.support_type for r in equipment.stinger.rollers} if equipment.stinger else set()
+    if equipment.tugs:
+        reserved.add("Support type1")
+    reserved.update(g.name for g in equipment.support_types)
+    taken = reserved | {s.support_type for s in arrangement.stations}
+    types = {}
+    result = []
+    for i, station in enumerate(arrangement.stations, 1):
+        base = station.support_type
+        key = (base, station.diameter, station.friction_coefficient)
+        if key not in types:
+            name = base
+            if base in reserved:
+                name = f"{base} roller {i}"
+                while name in taken:
+                    name += "_"
+            types[key] = name
+            taken.add(name)
+            reserved.add(base)
+        result.append((types[key], station))
+    return result
+
+
 class RollerBuilder(BaseBuilder):
     """Builds roller buoys for pipeline support arrangements.
 
@@ -28,9 +56,11 @@ class RollerBuilder(BaseBuilder):
         buoys: list[dict[str, Any]] = []
         names: list[str] = []
 
-        for idx, station in enumerate(arrangement.stations):
+        for idx, (support_name, station) in enumerate(roller_types(self.spec.equipment)):
             name = f"Roller_{idx + 1}" if len(arrangement.stations) > 1 else "Rollers"
             supports = self.get_support_geometry(station, arrangement.type)
+            for support in supports:
+                support["SupportType"] = support_name
 
             buoy: dict[str, Any] = {
                 "Name": name,
@@ -40,7 +70,7 @@ class RollerBuilder(BaseBuilder):
                 "DisturbanceVessel": "(none)",
                 "WaveCalculationMethod": "Specified by environment",
                 "InitialPosition": station.position,
-                "InitialAttitude": [90, 180, 0],
+                "InitialAttitude": [0, 0, 0],
                 "Mass": 0,
                 "MomentsOfInertia": [0, 0, 0],
                 "CentreOfMass": [0, 0, 0],
@@ -71,7 +101,6 @@ class RollerBuilder(BaseBuilder):
                 }],
                 "SupportedLine": [pipeline_name],
                 "Supports": supports,
-                "SeabedFrictionCoefficient": station.friction_coefficient,
                 "TotalContactArea": 0,
                 "WireFrameOrigin": [0, 0, 0],
                 "WireFrameSymmetry": "None",

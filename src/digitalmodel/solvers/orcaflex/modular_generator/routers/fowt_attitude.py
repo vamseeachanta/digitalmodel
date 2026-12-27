@@ -33,6 +33,12 @@ def buoy_attitude(r: list[list[float]]) -> list[float]:
     then rotation 3 about the new z (Orcina, OrcaFlex help, 6D buoys: common
     data), so R = Rx Ry Rz; rotation 2 lies in [-90, 90] degrees.
     """
+    if not all(math.isfinite(v) for row in r for v in row):
+        raise ValueError("buoy attitude requires finite rotation entries")
+    if math.hypot(r[0][0], r[0][1]) < 1e-12:
+        # At ±90° only the combined rotation is observable. Set r3 = 0.
+        return [math.degrees(math.atan2(r[2][1], r[1][1])),
+                math.copysign(90.0, r[0][2]), 0.0]
     r2 = math.asin(max(-1.0, min(1.0, r[0][2])))
     r1 = math.atan2(-r[1][2], r[2][2])
     r3 = math.atan2(-r[0][1], r[0][0])

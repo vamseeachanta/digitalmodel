@@ -312,7 +312,10 @@ class MonolithicExtractor:
             isinstance(wave_type, str)
             and native_wave_type(wave_type) in SPECTRAL_WAVE_TYPES
         )
-        if spectral and wt.get("WaveTz") is not None:
+        if spectral and native_wave_type(wave_type) in ("Ochi-Hubble", "Torsethaugen"):
+            if native_wave_type(wave_type) == "Torsethaugen" and wt.get("WaveTp") is not None:
+                train["tp"] = wt["WaveTp"]
+        elif spectral and wt.get("WaveTz") is not None:
             train["tz"] = wt["WaveTz"]
         elif spectral and wt.get("WaveTp") is not None:
             train["tp"] = wt["WaveTp"]
