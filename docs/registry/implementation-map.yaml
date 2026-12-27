@@ -3161,7 +3161,7 @@ families:
     signals: *ac227a1b9d3
     relation: independent
     module: *ae969bad8c6
-    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
+    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
     body_sha256: 57f056a7689b76b4936353e588d3b13f916c2cdb90e9dd35a69470e8f9df695b
   - path: *afcc3e87d37
     symbol: missing_channels
@@ -3171,29 +3171,29 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
+    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
     delegates_to:
     - {path: *afcc3e87d37, symbol: _missing_open_water}
-    body_sha256: 422c8a2d6965dba6011dcdc8f91a43741f6be0a1d91e2316d065f7a12af737ba
+    body_sha256: 4def33c74fa27f6342c3919ab84cbdee327c7425e427eae809649df4832d1339
   - path: *afcc3e87d37
     symbol: extract
-    line: 361
+    line: 365
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
+    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
     body_sha256: 63b22179f04e01b06a690b23a078095f4f79d1d4dd59bde88d33553325689531
   - path: *afcc3e87d37
     symbol: extract_open_water
-    line: 456
+    line: 460
     kind: function
     what: *a4cbd82cf2b
     signals: *ab91de4efe6
     relation: independent
     module: *ae969bad8c6
-    file_sha256: dd70b44f89338177bdd587a415d650c93e0c71aaa17061d802acad06f54403d2
+    file_sha256: 8a2816db2645ade812972a7803c3735fde58dcc51f42cb9d5379f639c5e160d4
     body_sha256: 340e8c86bf8b5a804374d6d7f0afac0b0b0c26461adfb8ac777b18d9bfaa82bc
   - path: &a24aaed6e8a src/digitalmodel/drilling_riser/postprocess/checks.py
     symbol: t_min
@@ -3316,7 +3316,7 @@ families:
     signals: *ab91de4efe6
     relation: caller
     module: &a7067f19883 drilling_riser/workflow.py
-    file_sha256: f510373b18e6778c7c38905ea87c47c5fd523e7821b1262e9559b522f213630e
+    file_sha256: 955bba69c2e36c150a5a558a9c55d476ea9f0e09aca4647e91671f7add9f3627
     delegates_to:
     - {path: *ac49bbe02c0, symbol: effective_tension}
     - {path: *a5b2999ef64, symbol: _write_profile_csv}
@@ -3329,8 +3329,8 @@ families:
     signals: *ab91de4efe6
     relation: independent
     module: *a7067f19883
-    file_sha256: f510373b18e6778c7c38905ea87c47c5fd523e7821b1262e9559b522f213630e
-    body_sha256: ea32b8a4996b39ca349fecee25a13a828685518ef5fe9e1fce1ac74a9ab63df8
+    file_sha256: 955bba69c2e36c150a5a558a9c55d476ea9f0e09aca4647e91671f7add9f3627
+    body_sha256: 33d2bf656b05109abc1c0a7f42fe4ecc34b5b39b7f6a6c7ba82697a06598930d
   - path: &a7352b16f04 src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py
     symbol: FatigueAnalysisComponents.add_riser_length_to_shear7_result
     line: 263
@@ -10617,18 +10617,18 @@ families:
     body_sha256: 66d95e9c18b24843d5775b3e0281de80e13132896f3c0f83a3664b19e86e947e
   - path: &aad7ea52734 src/digitalmodel/drilling_riser/global_model/raos.py
     symbol: &a65c2027ce1 parse_direction_grouped_rao_text
-    line: 30
+    line: 32
     kind: reader
     what: *aaa8e7d5515
     signals: *a721041d87f
     relation: independent
     module: *ae969bad8c6
-    file_sha256: d424518ebfb60765ca6aec625fdff941ff267918662f170eb5a24f8d238f920d
+    file_sha256: 9eae78278f1a2df262f28886f9ea1a45b848571269a125298c29f3a3298c57cf
     defects:
     - issue: 2107
       affected: not_checked
-      evidence: 'src/digitalmodel/drilling_riser/global_model/raos.py:L30-L64'
-    body_sha256: 7d9ce5d3322795021c4814444453de1be7ea3617851d62bed386b254a35d18ef
+      evidence: 'src/digitalmodel/drilling_riser/global_model/raos.py:L32-L68'
+    body_sha256: 37cbf4055cc1b413ab5182b608b1b7ba1dae4f0df521af6f4a03b5bdd04af424
   - path: &aee1a92189f src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_raos.py
     symbol: AqwaRAOs.get_natural_period_from_lis_file
     line: 271
