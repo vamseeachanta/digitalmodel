@@ -1,0 +1,1 @@
+- Pipe flexibility now requires an edition-confirmed factor for exemption, caps displacement allowables, checks MAWP limits and reports signed growth. The power screens qualify damping, generator dip and arc-flash assumptions and withhold uncertain interrupting-rating passes (#8064, #8065, #8056).

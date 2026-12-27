@@ -6,6 +6,157 @@
     3.511069576737
   ],
   "equivalent_transfer": 2.795084971875,
+  "example": {
+    "calm_water_curve": {
+      "resistance_n": [
+        0,
+        4000,
+        16000,
+        36000,
+        64000,
+        100000
+      ],
+      "speed_m_s": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10
+      ]
+    },
+    "point": {
+      "heading_deg": 0,
+      "speed_m_s": 10
+    },
+    "propulsive_efficiency": 0.5,
+    "sea_states": [
+      {
+        "added_shaft_power_w": 400000.0,
+        "available_shaft_power_w": 2000000.0,
+        "bow_acceleration_m_s2": 0.1,
+        "hs_m": 1,
+        "n_points": 2001,
+        "omega_max": 7.853981633974,
+        "omega_min": 0.7853981633974,
+        "omitted_variance_fraction": 0.001998003393821,
+        "radiated_energy_n": null,
+        "radiated_energy_status": "NOT_EVALUATED",
+        "reduced_speed_m_s": 9.304292825982,
+        "reflection_n": 20000.0,
+        "regular_table": [
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 1.402248438466,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 0.7853981633974,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 101.8591635788
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 22.9794107195,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 4.319689898686,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 3.367245076986
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 69.53900914078,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 7.853981633974,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 1.018591635788
+          }
+        ],
+        "spectral_reflection_n": 20000.0,
+        "speed_loss_m_s": 0.695707174018,
+        "tp_s": 4
+      },
+      {
+        "added_shaft_power_w": 1600000.0,
+        "available_shaft_power_w": 2000000.0,
+        "bow_acceleration_m_s2": 0.2,
+        "hs_m": 2,
+        "n_points": 2001,
+        "omega_max": 6.28318530718,
+        "omega_min": 0.628318530718,
+        "omitted_variance_fraction": 0.001998003393821,
+        "radiated_energy_n": null,
+        "radiated_energy_status": "NOT_EVALUATED",
+        "reduced_speed_m_s": 7.385606607422,
+        "reflection_n": 80000.0,
+        "regular_table": [
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 1.023102706762,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 0.628318530718,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 159.1549430919
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 15.39797324427,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 3.455751918949,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 5.26132043279
+          },
+          {
+            "amplitude_m": 1,
+            "encounter_rad_s": 45.76160291154,
+            "heading_deg": 0,
+            "method": "STAWAVE-1 spectral equivalent",
+            "omega_rad_s": 6.28318530718,
+            "reason": "Constant spectral equivalent of G-1; not a frequency-resolved response.",
+            "resistance_n": 160000.0,
+            "speed_m_s": 10,
+            "status": "EVALUATED",
+            "transfer": 3.125,
+            "wavelength_m": 1.591549430919
+          }
+        ],
+        "spectral_reflection_n": 80000.0,
+        "speed_loss_m_s": 2.614393392578,
+        "tp_s": 5
+      }
+    ],
+    "ship": {
+      "beam_m": 32,
+      "bow_length_m": 32,
+      "density_kg_m3": 1000,
+      "draft_m": 10,
+      "gravity_m_s2": 10,
+      "length_pp_m": 200
+    }
+  },
   "f1_boolean_shaft_power_refusal": "added resistance must be a number, not a boolean",
   "gate_heading_60_reason": "heading outside the +/-45 degree bow sector",
   "gate_heading_60_resistance_n": null,
@@ -69,6 +220,90 @@
   "pm_omitted_fraction": 0.005854781506918,
   "pm_variance_m2": 0.140625,
   "reduced_speed_m_s": 5.761131974665,
+  "sailsim_m7": {
+    "added_mass_kg_m": [
+      109.2861852,
+      701.7192484,
+      918.3580568,
+      2240.059598,
+      1992.716297,
+      2214.034131,
+      2213.024131,
+      1990.747794,
+      2236.601284,
+      916.4778254,
+      699.3662598,
+      109.7595399
+    ],
+    "amplitude_m": 0.1,
+    "damping_n_s_m2": [
+      651.1691644,
+      2313.944157,
+      2507.042213,
+      5330.302066,
+      4264.86456,
+      4507.810932,
+      4505.862894,
+      4261.513818,
+      5325.372545,
+      2504.351282,
+      2314.120232,
+      647.4382903
+    ],
+    "difference_n": -0.1707788267999,
+    "gravity_m_s2": 9.81,
+    "heading_deg": 0,
+    "mean_square_velocity_m2_s2": [
+      0.01786972589,
+      0.01785358709,
+      0.01818924001,
+      0.01686017551,
+      0.01461066619,
+      0.01456820209,
+      0.0212840826,
+      0.03941851121,
+      0.07237016714,
+      0.1211579338,
+      0.1838089944,
+      0.2554088202
+    ],
+    "published_n": 299,
+    "resistance_n": 298.8292211732,
+    "section_x_m": [
+      -4.125,
+      -3.375,
+      -2.625,
+      -1.875,
+      -1.125,
+      -0.375,
+      0.375,
+      1.125,
+      1.875,
+      2.625,
+      3.375,
+      4.125
+    ],
+    "speed_m_s": 2.572,
+    "wavelength_m": 12
+  },
+  "sectional_hand_case": {
+    "encounter_rad_s": 3.0,
+    "energy_per_cycle_j": 37.69911184308,
+    "linear_mass_resistance_n": 5.166666666667,
+    "mean_power_w": 18.0,
+    "omega_rad_s": 2.0,
+    "velocity_imag_m_s": [
+      0.0,
+      2.0,
+      0.0
+    ],
+    "velocity_real_m_s": [
+      1.0,
+      0.0,
+      -1.0
+    ],
+    "zero_mass_resistance_n": 6.0
+  },
   "spectral_mean_n": 20235.80027768,
   "speed_loss_iterations": 36,
   "speed_loss_m_s": 0.2388680253353,
