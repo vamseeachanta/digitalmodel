@@ -1,0 +1,1 @@
+- Add `screen_remediation_options` to the fixed-platform air-gap engine: the deck raise that restores the supplied minimum clearance over the supplied subsidence samples of a target life, beside continue and decommission, with the go/no-go left as not established.

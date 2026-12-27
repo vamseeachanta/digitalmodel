@@ -143,7 +143,7 @@ def test_combined_pressure_reduces_capacity(strategy, geometry, material):
     ],
 )
 def test_combined_matches_legacy_method1(od, t, smys, smts, pi, pe, moment, tension):
-    """New SI combined check == legacy Method 1 utilisation (machine precision).
+    """New SI combined check == legacy Method 1 utilisation (relative tolerance 1e-9).
 
     The legacy ``calculate_method1_limits`` carries inconsistent internal unit
     conversions (yield_tension via a kip->kN factor; yield_moment via a
@@ -396,3 +396,83 @@ def test_router_accepts_case_with_some_loads_omitted(tmp_path):
     cfg["riser_screening"]["load_cases"] = [{"name": "pressure_only", "internal_pressure": 30e6}]
     result = run_riser_screening(cfg)["riser_screening"]["result"]
     assert result["cases"][0]["name"] == "pressure_only"
+
+
+def test_calc_note_prints_the_pressure_limit_branches(geometry, material):
+    """The note's formula is defined at and above the pressure limit, as the code is.
+
+    At p_i = F_d * p_b (0.8 * 75.262136 = 60.209708 MPa for this pipe) F_d_corr is
+    zero, so demand / F_d_corr would be 0/0; the strategy gives 0 with no load,
+    infinity with 1 N tension and infinity just above the limit at zero tension.
+    """
+    import math
+
+    results = screen_riser_cases(geometry, material, _representative_cases())
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD, results, "screening")
+    assert "= 0 if T = M = 0, else infinite       if |p_i - p_e| = F_d * p_cap" in note
+    assert "= infinite                            if |p_i - p_e| > F_d * p_cap" in note
+    assert "below the limit (F_d_corr > 0)" in note
+    assert "machine precision" not in note
+
+    strat = ApiStd2rdStrategy()
+    p_b = 0.45 * (448e6 + 531e6) * math.log(0.27305 / (0.27305 - 2 * 0.02144))
+    assert p_b == pytest.approx(75.262136e6, rel=1e-8)
+    limit = strat.COMBINED_DESIGN_FACTOR * p_b
+    assert limit == pytest.approx(60.20970849e6, rel=1e-9)
+
+    def util(p, tension=0.0):
+        loads = DesignLoads(internal_pressure=p, effective_tension=tension)
+        return strat._check_combined(geometry, material, loads)
+
+    u, details = util(limit)
+    assert details["f_d_corrected"] == 0.0 and u == 0.0
+    assert util(limit, tension=1.0)[0] == math.inf
+    assert util(math.nextafter(limit, math.inf))[0] == math.inf
+
+def test_note_preserves_failure_when_case_names_repeat(geometry, material):
+    cases = [RiserLoadCase("same", "extreme", internal_pressure=100e6),
+             RiserLoadCase("same", "operating")]
+    results = screen_riser_cases(geometry, material, cases)
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD, results, "test")
+    assert "**Overall status:** FAIL" in note
+    rows = [line for line in note.splitlines() if "| same |" in line]
+    assert rows[0].endswith("| FAIL |") and rows[1].endswith("| PASS |")
+
+
+@pytest.mark.parametrize("bad", [float("nan"), True, -1, 1.1, float("inf")])
+def test_note_refuses_invalid_or_contradictory_pass(geometry, material, bad):
+    result = CaseScreenResult("case", "operating", checks={"combined": bad}, max_utilisation=bad)
+    with pytest.raises((ValueError, TypeError), match="utilisation"):
+        build_calc_note(geometry, material, DesignCode.API_STD_2RD, [result], "test")
+
+
+def test_note_external_pressure_limit_uses_collapse_capacity(geometry, material, strategy):
+    import math
+
+    # Model collapse capacity from the elastic and yield pressures (Pa).
+    ratio = 0.02144 / 0.27305
+    elastic = 2 * 207e9 * ratio**3 / (1 - 0.3**2)
+    plastic = 2 * 448e6 * ratio
+    capacity = elastic * plastic / math.hypot(elastic, plastic)
+    cases = [RiserLoadCase("external", "operating", external_pressure=15e6)]
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD,
+                           screen_riser_cases(geometry, material, cases), "test")
+    assert "otherwise p_c" in note and "F_d = 0.80" in note
+    assert "pressure_margin" in note
+    limit = 0.8 * strategy._collapse_pressures(geometry, material)[2]
+    assert limit == pytest.approx(0.8 * capacity, rel=1e-12)
+    for p, tension, expected in [(limit, 0, 0), (limit, 1, math.inf),
+                                 (math.nextafter(limit, math.inf), 0, math.inf)]:
+        loads = DesignLoads(external_pressure=p, effective_tension=tension)
+        assert strategy._check_combined(geometry, material, loads)[0] == expected
+    loads = DesignLoads(external_pressure=math.nextafter(limit, 0), effective_tension=1)
+    assert math.isfinite(strategy._check_combined(geometry, material, loads)[0])
+
+
+@pytest.mark.parametrize("status", [None, False, "", float("nan"), "NOT_EVALUATED"])
+def test_note_unknown_status_is_not_evaluated(geometry, material, status):
+    result = CaseScreenResult("op", "operating", checks={"combined": 0.1},
+                              max_utilisation=0.1, status=status)
+    note = build_calc_note(geometry, material, DesignCode.API_STD_2RD, [result], "test")
+    assert "**Overall status:** NOT EVALUATED" in note
+    assert "| NOT EVALUATED |" in note
