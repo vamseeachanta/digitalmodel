@@ -685,3 +685,13 @@ def test_fatigue_atlases_track_the_deterministic_power_module():
     rel = "src/digitalmodel/fatigue/_deterministic.py"
     for basename in ("mooring_fatigue", "riser_fatigue"):
         assert rel in refresh.SOURCE_FILES[basename], basename
+
+
+def test_mudmat_atlas_distinguishes_the_c212_edition_and_amendment():
+    # docs/standards/code-provision-source-check-geotechnical-drilling.yaml, geotech.mudmat.brinch_hansen
+    from digitalmodel.parametric.atlas import Atlas
+
+    expected = [{"id": "DNV-RP-C212", "edition": "2019-09", "amendment": "2021-09"}]
+    assert refresh.STANDARDS["mudmat_bearing_capacity"] == expected
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "mudmat_bearing_capacity")
+    assert atlas.provenance["standards"] == expected

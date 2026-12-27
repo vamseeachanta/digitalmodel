@@ -9,12 +9,12 @@ correlation:
 * ``line_pressure_drop``: Darcy-Weisbach head loss
   ``h = (f L / D + sum K) V^2 / (2 g)`` through
   ``process_piping.hydraulics.pipe_head_loss``. f is Colebrook-White, with
-  Swamee-Jain (1976) reported as an explicit check, and 64/Re below Re = 2300.
+  Swamee-Jain (1976) as a check at Re >= 2300. Below 2300 only 64/Re applies.
   The port takes numeric K and velocity limit inputs. For fitting counts and
   a named water service use ``service_line_pressure_drop``. The suction line,
   ring segments and mesh pipes accept the same ``fittings`` and ``service``
   keys in place of ``minor_loss_k`` and ``velocity_limit_m_s`` respectively.
-* ``ballast_time``: time = V / (n Q), or the duty per pump n Q = V / t, for one
+* ``ballast_time``: time = V / (n Q), or the duty per pump Q = V / (n t), for one
   tank set at a constant pump flow (no pump curve or head-dependent flow).
   When suction data are given, NPSH available comes from
   ``process_piping.npsh.npsh_available``, with the suction-line loss from
@@ -157,7 +157,6 @@ def line_pressure_drop(
     pipe = Pipe("in", "out", length, d, roughness_m=eps, minor_loss_k=k)
     try:
         flow = pipe_head_loss(pipe, q, fluid=fluid, method="colebrook")
-        check = pipe_head_loss(pipe, q, fluid=fluid, method="swamee_jain")
     except ArithmeticError:
         raise ValueError("flow_m3_h or pipe dimensions outside numerical range") from None
     if flow.friction_head_m <= 0 or (k > 0 and flow.minor_head_m <= 0):
@@ -168,6 +167,13 @@ def line_pressure_drop(
         regime = "transitional"
     else:
         regime = "turbulent"
+    swamee_jain = spread = None
+    if regime != "laminar":
+        try:
+            swamee_jain = pipe_head_loss(pipe, q, fluid=fluid, method="swamee_jain").friction_factor
+        except ArithmeticError:
+            raise ValueError("flow_m3_h or pipe dimensions outside numerical range") from None
+        spread = 100 * (swamee_jain / flow.friction_factor - 1)
     warnings = []
     if regime == "transitional":
         warnings.append("transitional flow (2300 <= Re < 4000): turbulent correlation used")
@@ -183,8 +189,8 @@ def line_pressure_drop(
         "tool": "line_pressure_drop",
         "velocity_m_s": flow.velocity_m_s, "reynolds": flow.reynolds, "regime": regime,
         "friction_factor": flow.friction_factor,
-        "swamee_jain_friction_factor": check.friction_factor,
-        "swamee_jain_spread_percent": 100 * (check.friction_factor / flow.friction_factor - 1),
+        "swamee_jain_friction_factor": swamee_jain,
+        "swamee_jain_spread_percent": spread,
         "friction_head_m": flow.friction_head_m, "minor_head_m": flow.minor_head_m,
         "head_loss_m": flow.head_loss_m, "elevation_change_m": dz, "total_head_m": total,
         "pressure_drop_kpa": rho * GRAVITY_M_S2 * flow.head_loss_m / 1000.0,
