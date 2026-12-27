@@ -1,0 +1,1 @@
+- Asset integrity grid parsing refuses date, duration and period readings, which a float cast read as nanoseconds of wall, and treats pandas missing cells (`pd.NA`, `None`) as unmeasured stations (follow-up to #8704).

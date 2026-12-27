@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 from pandas.io.common import get_handle
 
-from digitalmodel.common.validate import positive
+from digitalmodel.common.validate import finite_values, non_negative_values, positive
 
 # Conversion constant — 1 inch = 25.4 mm
 _MM_PER_INCH = 25.4
@@ -169,16 +169,44 @@ class GridParser:
 
     @staticmethod
     def _values(df: pd.DataFrame) -> np.ndarray:
-        """Check cell types before a cast can turn booleans into inches."""
+        """Return the grid as floats, NaN marking each unmeasured cell.
+
+        Accepted domain: a nonempty DataFrame whose columns are integer,
+        unsigned, float (NumPy or pandas nullable) or object dtype.  A cell
+        is unmeasured when it is None, a float NaN or ``pd.NA``.  Every other
+        cell must be a finite real number or text spelling one, as checked
+        by :func:`digitalmodel.common.validate.finite_values`.  Boolean,
+        complex, datetime, timedelta (including ``NaT``), period, masked and
+        malformed text cells are refused: a float cast would read a
+        timestamp or a duration as nanoseconds of wall.
+        """
         if not isinstance(df, pd.DataFrame) or df.empty:
             raise ValueError("df must be a nonempty DataFrame")
-        if any(dtype.kind in "bc" for dtype in df.dtypes) or (
-            any(dtype.kind == "O" for dtype in df.dtypes)
-            and any(isinstance(v, (bool, np.bool_, complex, np.complexfloating))
-                    for v in df.to_numpy().flat)
-        ):
-            raise ValueError("Thickness grid readings must be real, non-boolean values")
-        return df.to_numpy(dtype=float, na_value=np.nan)
+        for column, dtype in df.dtypes.items():
+            if dtype.kind not in "iufO":
+                raise ValueError(
+                    f"Thickness grid readings must be real numbers; column {column!r} is {dtype}"
+                )
+        cells = df.to_numpy(dtype=object)
+        missing = np.fromiter(
+            (cell is None or cell is pd.NA
+             or (isinstance(cell, (float, np.floating)) and np.isnan(cell))
+             for cell in cells.flat),
+            dtype=bool, count=cells.size,
+        ).reshape(cells.shape)
+        readings = cells[~missing]
+        for i, cell in enumerate(readings):
+            if isinstance(cell, str):  # np.str_ subclasses str.
+                try:
+                    readings[i] = pd.to_numeric(cell)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"Thickness grid readings must be real numbers, got {cell!r}"
+                    ) from exc
+        values = np.full(cells.shape, np.nan)
+        if readings.size:
+            values[~missing] = finite_values("Thickness grid readings", readings)
+        return values
 
     @staticmethod
     def validate_readings(df: pd.DataFrame, *, require_measured: bool = True) -> int:
@@ -201,12 +229,7 @@ class GridParser:
     @staticmethod
     def _measured(df: pd.DataFrame) -> np.ndarray:
         values = GridParser._values(df)
-        readings = values[~np.isnan(values)]
-        if not np.isfinite(readings).all():
-            raise ValueError("Thickness grid readings must be finite; infinite values found.")
-        if (readings < 0).any():
-            raise ValueError("Thickness grid readings must be nonnegative; negative values found.")
-        return readings
+        return non_negative_values("Thickness grid readings", values[~np.isnan(values)])
 
     @staticmethod
     def unmeasured_count(df: pd.DataFrame) -> int:
@@ -292,6 +315,9 @@ class GridParser:
         """
         if not isinstance(array, np.ndarray):
             raise ValueError("array must be a 2-D NumPy array")
+        # pd.DataFrame turns a masked entry into NaN, an unmeasured cell.
+        if np.ma.isMaskedArray(array) and np.ma.getmask(array).any():
+            raise ValueError("array must not hold masked entries")
         if array.ndim != 2:
             raise ValueError(
                 f"Expected a 2-D array; got ndim={array.ndim}.  "

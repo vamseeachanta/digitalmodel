@@ -1117,6 +1117,77 @@ class TestInspectionInputBoundaries:
         assert GridParser.min_thickness(grid) == 0.05
         assert GridParser.max_thickness(grid) == 0.4
 
+    # Follow-up to #8704 (after-merge read, point 1): a float cast reads a
+    # timestamp or a duration as nanoseconds of wall.
+    @pytest.mark.parametrize("readings", [
+        pd.to_datetime(["2026-01-02", "2026-01-03"]),
+        pd.to_datetime(["2026-01-02", "2026-01-03"]).tz_localize("UTC"),
+        pd.to_timedelta([1, 2], unit="s"),
+        pd.period_range("2026-01", periods=2, freq="M"),
+        pd.Series([pd.Timestamp("2026-01-02"), 0.3], dtype=object),
+        pd.Series([pd.Timedelta(seconds=1), 0.3], dtype=object),
+        pd.Series([np.timedelta64(1, "s"), 0.3], dtype=object),
+        pd.Series([np.datetime64("2026-01-02"), 0.3], dtype=object),
+        pd.Series([pd.NaT, 0.3], dtype=object),
+        pd.Series([np.bool_(True), 0.3], dtype=object),
+        pd.Series([b"0.3", 0.3], dtype=object),
+        pd.Series(["0.3 in", 0.3], dtype=object),
+        pd.Series(["nan", 0.3], dtype=object),
+        pd.Series([np.inf, 0.3]),
+    ])
+    def test_non_wall_column_cannot_clear_a_grid(self, readings):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+        from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
+
+        wall = pd.DataFrame({"wall": [0.30, 0.30]})
+        # API 579-1 Part 4 GML control on the measured wall: 0.300 / 0.400 = 0.750.
+        control = Level2Engine("GML", 12, 0.5, 0.4).evaluate(GridParser.from_dataframe(wall))
+        assert control["rsf"] == pytest.approx(0.75)
+        assert control["verdict"] == "FAIL_LEVEL_2"
+        df = wall.copy()
+        df["inspection"] = readings.to_numpy() if isinstance(readings, pd.Series) else readings
+        with pytest.raises(ValueError, match="readings"):
+            GridParser.from_dataframe(df)
+        for name in ("min_thickness", "max_thickness", "mean_thickness", "unmeasured_count"):
+            with pytest.raises(ValueError, match="readings"):
+                getattr(GridParser, name)(df)
+
+    # Follow-up to #8704 (after-merge read, point 2): pandas missing cells.
+    @pytest.mark.parametrize("grid, expected", [
+        (pd.DataFrame([[0.30, pd.NA], [0.40, pd.NA]]), (0.30, 0.40, 0.35, 2)),
+        (pd.DataFrame([[0.30, pd.NA], [0.40, 0.50]]), (0.30, 0.50, 0.40, 1)),
+        (pd.DataFrame([[0.30, None], [0.40, 0.50]], dtype=object), (0.30, 0.50, 0.40, 1)),
+        (pd.DataFrame({"a": [0.30, 0.40], "b": pd.array([pd.NA, 0.5], dtype="Float64")}),
+         (0.30, 0.50, 0.40, 1)),
+        (pd.DataFrame({"a": pd.array([3, pd.NA], dtype="Int64"), "b": [np.int64(1), np.uint8(2)]}),
+         (1.0, 3.0, 2.0, 1)),
+    ])
+    def test_pandas_missing_cell_is_unmeasured(self, grid, expected):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        low, high, mean, missing = expected
+        # (0.30 + 0.40) / 2 = 0.35; (0.30 + 0.40 + 0.50) / 3 = 0.40; (3 + 1 + 2) / 3 = 2.
+        assert GridParser.min_thickness(grid) == pytest.approx(low)
+        assert GridParser.max_thickness(grid) == pytest.approx(high)
+        assert GridParser.mean_thickness(grid) == pytest.approx(mean)
+        assert GridParser.unmeasured_count(grid) == missing
+        normalised = GridParser.from_dataframe(grid)
+        assert GridParser.unmeasured_count(normalised) == missing
+        assert GridParser.min_thickness(normalised) == pytest.approx(low)
+
+    def test_numpy_integer_grid_converts_once(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        grid = GridParser.from_numpy(np.array([[10, 20]], dtype=np.int32), input_units="mm")
+        # 10 / 25.4 = 0.393701 in; 20 / 25.4 = 0.787402 in.
+        assert grid.to_numpy()[0].tolist() == pytest.approx([0.39370079, 0.78740157])
+
+    def test_masked_entry_is_not_an_unmeasured_cell(self):
+        from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+
+        with pytest.raises(ValueError, match="masked"):
+            GridParser.from_numpy(np.ma.masked_array([[0.4, 0.05]], mask=[[False, True]]))
+
     @pytest.mark.parametrize("name", ["min_thickness", "max_thickness", "mean_thickness"])
     @pytest.mark.parametrize("raw", [None, [[-1]], [[True]]])
     def test_invalid_summary_input(self, name, raw):
