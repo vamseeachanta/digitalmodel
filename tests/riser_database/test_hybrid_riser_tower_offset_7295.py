@@ -18,6 +18,7 @@ from digitalmodel.riser_database.hybrid_riser_tower_cases import (
     can_static_offset,
     jumper_can_load,
     load_tower_rows,
+    tower_balance_with_jumpers,
 )
 
 
@@ -179,3 +180,15 @@ def test_forces_balance_at_the_accepted_shift(row, jumpers, mass, tolerance, ten
     for i, direction in enumerate(result["horizontal_direction"]):
         force = sum(j["horizontal_tension_n"] * j["horizontal_direction_on_can"][i] for j in loads)
         assert result["horizontal_force_n"] * direction == pytest.approx(force, abs=1e-6)
+
+
+def test_can_position_must_match(row, jumpers):
+    jumper = copy.deepcopy(jumpers[0])
+    jumper["end_b"]["buoy_initial_position_m"][2] -= 20
+    with pytest.raises(ValueError, match="does not hang"):
+        tower_balance_with_jumpers(row, [jumper])
+
+
+def test_offset_refuses_emerged_stack(row):
+    with pytest.raises(ValueError, match="surface"):
+        can_static_offset({**row, "water_depth_m": row["tower"]["length_m"]}, [])
