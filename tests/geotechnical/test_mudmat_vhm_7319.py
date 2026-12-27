@@ -170,3 +170,12 @@ def test_expand_rejects_non_finite_other_axis_moment():
         expand_cases(widths_m=[5.0], lengths_m=[5.0], embedments_m=[0.0], soil_profiles=[CLAY],
                      load_cases=[{"name": "v", "vertical_kn": 1.0, "horizontal_kn": 0.0,
                                   "moment_knm": 0.0, "moment_other_axis_knm": float("nan")}])
+
+
+def test_undrained_case_ignores_null_effective_cohesion():
+    case = {"case_id": "clay", "method": "test", "geometry": dict(BASE, length_l_m=10.0),
+            "soil": dict(CLAY, undrained_shear_strength_kpa=10.0, effective_cohesion_kpa=None),
+            "load_case": dict(vertical_kn=500.0, horizontal_kn=0.0, moment_knm=0.0)}
+    # V / (A su Nc sc) with sc = 1 + 0.2 B/L.
+    expected = 500.0 / (50.0 * 10.0 * (2.0 + math.pi) * 1.1)
+    assert evaluate_case(case)["bearing_utilisation"] == pytest.approx(expected)
