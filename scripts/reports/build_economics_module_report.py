@@ -333,10 +333,15 @@ def calculate_lng_interval():
             schedule_slip_months=None))
     model = fit_unit_cost_model(projects)
     base = estimate(model, ProjectSpec("base", 10.0), confidence=0.8)
-    return {"rows": [list(r) for r in LNG_INTERVAL_ROWS], "n": model.n, "p": model.p,
-            "residuals": model.residuals, "residual_variance": model.residual_sd ** 2,
-            "usd_per_tpa": base.usd_per_tpa, "low_usd_per_tpa": base.low_usd_per_tpa,
-            "high_usd_per_tpa": base.high_usd_per_tpa, "confidence": base.confidence}
+    # Rounded so that round-off of order 1e-15, which differs between platforms,
+    # does not reach the committed artifacts (+ 0.0 turns -0.0 into 0.0).
+    def r(v, nd=10):
+        return round(v, nd) + 0.0
+    return {"rows": [list(row) for row in LNG_INTERVAL_ROWS], "n": model.n, "p": model.p,
+            "residuals": {pid: r(e) for pid, e in model.residuals.items()},
+            "residual_variance": r(model.residual_sd ** 2),
+            "usd_per_tpa": r(base.usd_per_tpa, 6), "low_usd_per_tpa": r(base.low_usd_per_tpa, 6),
+            "high_usd_per_tpa": r(base.high_usd_per_tpa, 6), "confidence": base.confidence}
 
 
 def calculate_lng():

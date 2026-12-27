@@ -448,8 +448,8 @@
   },
   "lng_interval": {
     "confidence": 0.8,
-    "high_usd_per_tpa": 1347.353633335,
-    "low_usd_per_tpa": 742.1956457893,
+    "high_usd_per_tpa": 1347.353633,
+    "low_usd_per_tpa": 742.195646,
     "n": 10,
     "p": 8,
     "residual_variance": 0.02,
@@ -458,12 +458,12 @@
       "b2": -0.1,
       "b3": 0.1,
       "b4": -0.1,
-      "f_australia": -8.881784197001e-16,
-      "f_brownfield": 2.6645352591e-15,
-      "f_floating": 6.217248937901e-15,
-      "f_integrated": -8.881784197001e-16,
+      "f_australia": 0.0,
+      "f_brownfield": 0.0,
+      "f_floating": 0.0,
+      "f_integrated": 0.0,
       "f_other": 0.0,
-      "f_unknown": 8.881784197001e-16
+      "f_unknown": 0.0
     },
     "rows": [
       [
